@@ -8,7 +8,7 @@
 //   swap   Won Reward from Jelly to Devin: a fix that moves places
 //   reel   the highlight reel swiped
 //   score  the scorecard arriving, and the page under it
-//   grid   Castaways by episode: Points to Immunity to Idols, sorted by Ep 8, a square opened and stepped
+//   grid   Castaways by episode: Points to Immunity to Idols, sorted by Ep 8, a name opened, the next person's
 //   lines  one season against everyone's: another person lit, another kind
 //   doors  Kilby in Episode 8 to his season, and a square back to the episode
 //
@@ -50,9 +50,9 @@ const CLIPS = {
   swap: { at: "d=remix&ep=12", do: [wait(1200), tap('[data-moment^="12:rewardWin"]', 1200), tap('[data-fix="person"]', 1000), tap('[data-who="Devin Way"]', 1900), tap("[data-send-fix]", 5600)] },
   reel: { at: "d=reel&ep=8", do: [wait(1100), swipe(5)] },
   score: { at: "d=scorecard&ep=8", do: [wait(1600), glide("[data-everyone]"), wait(1600)] },
-  grid: { at: "tab=cast&v=grid", do: [wait(1200), tap('[data-kind="immunity"]', 1200), tap('[data-kind="idols"]', 1200), tap('[data-kind="points"]', 1000), tap('[data-grid-ep="8"]', 1300), tap('[data-cell="Cristian Chavez:8"]', 1400), tap("[data-sheet-next]", 1200)] },
+  grid: { at: "tab=cast", do: [wait(1200), tap('[data-kind="immunity"]', 1200), tap('[data-kind="idols"]', 1200), tap('[data-kind="points"]', 1000), tap('[data-grid-ep="8"]', 1300), tap('[data-season-of="Cristian Chavez"]', 1900), tap("[data-sheet-next]", 1400)] },
   lines: { at: "tab=cast&v=lines", do: [wait(1200), glide("[data-season-lines]", 90), wait(900), tap('[data-line-row="Mike Pinsky"]', 1300), tap('[data-line-row="Danny Kilby"]', 1400), tap('[data-line-row="Lewis Kelly"]', 1300)] },
-  doors: { at: "d=remix&ep=8", do: [wait(700), glide(P("Danny Kilby"), 330), wait(1100), tap(P("Danny Kilby"), 1200), tap("[data-door]", 1900), tap('[data-cell="Danny Kilby:7"]', 1500), tap("[data-door]", 1900)] },
+  doors: { at: "d=remix&ep=8", do: [wait(700), glide(P("Danny Kilby"), 330), wait(1100), tap(P("Danny Kilby"), 1200), tap('[data-door="season"]', 2300), tap('[data-one-season] [data-cell="Danny Kilby:7"]', 1600), tap('[data-door="episode"]', 1900)] },
 };
 
 const FFMPEG = (() => {

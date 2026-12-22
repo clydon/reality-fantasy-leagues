@@ -1,194 +1,187 @@
-"""Dev-only: the Episodes round's story spec (docs/design-round/episodes-*.md), for story-build.py. The frames are episodes-lab-shots.js's,
-under .ui-atlas/episodes/shots/ (ignored: real show pictures); this file is only the words and the order.
+"""Dev-only: the Episodes round's second story (docs/design-round/episodes-round2.md), for story-build.py. The frames are
+episodes-lab-shots.js's and the clips episodes-lab-film.js's, under .ui-atlas/episodes2/ (ignored: real show pictures); this file is only
+the words and the order. (Round 1's is in git: 0ada2afe.)
 
-Run: python scripts/dev-test/story-episodes.py && python scripts/dev-test/story-build.py .ui-atlas/stories/episodes/spec.json
+Run: python scripts/dev-test/story-episodes.py && python scripts/dev-test/story-build.py .ui-atlas/stories/episodes2/spec.json
 """
 import json
 import os
 
-S = ".ui-atlas/episodes/shots/"
+S = ".ui-atlas/episodes2/shots/"
 C = S + "complete/"
+F = ".ui-atlas/episodes2/film/"
 
 
-def side(caption, *cells, title=None):
-    return {"kind": "side", "title": title, "caption": caption, "cells": [{"label": a, "src": b, "note": n} for a, b, n in cells]}
+def cell(label, src, note=None):
+    return {"label": label, "src": src, "note": note}
 
 
-def film(caption, *cells, title=None):
-    return {"kind": "film", "title": title, "caption": caption, "cells": [{"label": a, "src": b, "note": n} for a, b, n in cells]}
+def clip(label, name, frame, note=None):
+    return {"label": label, "video": F + name + ".webm", "src": f"{F}frames/{name}-{frame}.png", "note": note}
+
+
+def row(caption, *cells, title=None):
+    return {"kind": "side", "title": title, "caption": caption, "cells": list(cells)}
 
 
 spec = {
-    "title": "The Episodes Record",
-    "description": "Three directions for a show's Episodes tab, where anyone can check a season and fix what's wrong.",
-    "name": "episodes-story",
-    "root": ".ui-atlas/stories/episodes",
+    "title": "Episodes, Round Two",
+    "description": "One recommended Episodes tab, the three designs it came from, and the season by episode inside Castaways.",
+    "name": "episodes2-story",
+    "root": ".ui-atlas/stories/episodes2",
     "intro": """
-<h1>The Episodes tab</h1>
+<h1>Episodes, round two</h1>
 <div class="read">
-<p><b>My recommendation: B, with C as its second view.</b> B lists what happened, a row a moment, in the show's own parts. C is the whole
-season in one grid. A tap on anything opens it, says who reported it, and lets you put it right.</p>
-<p>Every fix shows who it moves <b>before</b> you send it. Not being sure is a real answer too: have it checked again, or ask someone by name.</p>
-<p><b>Two choices are yours</b>, at the end: which direction, and how long a fix may take.</p>
-<p style="color:var(--muted)">All of this is Survivor 51's real season, with its real results, pages and photos, on a test couch (Alex, Riley, Jordan, Sam, Casey). You're
-Alex unless a caption says otherwise. The points are worked out by the app's own scoring. Sending a fix, the check's answer and a second
-opinion are mocked: nothing sends them yet.</p>
+<p><b>Episodes now does one thing: what happened.</b> No grid, no second view. I drew three designs that look nothing alike, then put their
+best parts into one. That one is first below, and it's my recommendation.</p>
+<p><b>The season grid moved into Castaways, under Stats.</b> My recommendation there is the grid, with one person's whole season behind their name.</p>
+<p><b>Two choices are yours,</b> at the end: which Episodes, and which season view.</p>
+<p style="color:var(--muted)">This is Survivor 51's real season on a test couch. You're Alex. The points are the app's own scoring. Sending a fix and
+the check's answer are mocked, and the check takes about four seconds here.</p>
 </div>""",
     "sections": [
         {
-            "id": "lead", "title": "The real mistake, start to finish", "short": "The real mistake",
-            "lede": """<p>In Episode 8, Kristin <b>and</b> Cristian are both down for "Played an idol or advantage". Each only played a Shot in the Dark. Inside
-Survivor, Pop Heist and Yahoo agree. Jelly's idol is right. This is the correction you asked for, made on the new screen.</p>""",
+            "id": "pick", "title": "My recommendation", "short": "Recommended",
+            "lede": """<p>Who left comes first and largest. Who won sits right under it. Then your team, then everyone, each with their whole night on their
+face. Every line on a card carries its points, so the lines always add up to the number.</p>""",
             "rows": [
-                side("Alex, Episode 8, direction B. Four taps and a button from finding it to sending it. Nothing typed.",
-                     ("Find it", C + "p1-find.png", "One row, three people"),
-                     ("Open it", C + "p2-open.png", "Who reported it, what it was worth, and what could be wrong"),
-                     ("Which one?", C + "p3-which.png", "Kristin"),
-                     ("What was it?", C + "p4-what.png", "Kristin's other moments that night come first, so the right answer is second in the list")),
-                side("The part no other app has. The app sees Cristian has the same two moments that night, and offers it once. It never adds anyone by itself. The season is over and nobody's place moves, so it says so.",
-                     ("Cristian too?", C + "p5-outcome.png", "The idol goes, the Shot in the Dark stays"),
-                     ("One tap", C + "p6-both.png", "Sam loses 1 in Best Ball Bash. No places change"),
-                     ("Being checked", C + "p7-checking.png", "On the row, for everyone who has seen the episode"),
-                     ("Fixed", C + "p8-fixed.png", "Only Jelly is left on it"),
-                     ("Why", C + "p9-fixed-open.png", "Who agreed, and what moved")),
-                side("The same mistake in the other two. Both put the idol and the Shot in the Dark one above the other, so it's easier to <i>spot</i> there than in B. In B it's easier to fix for both people at once.",
-                     ("A", C + "pa-person.png", "Kristin's night, opened"),
-                     ("C", C + "pc-cell.png", "Kristin's Episode 8, from the grid"),
-                     ("C, idols only", C + "pc-idols.png", "Every idol of the season. Episode 8 has three")),
+                row("Play the clip: the episode arriving, down the page, then Episode 6 and the finale from the row of episodes at the top.",
+                    clip("In motion", "tour", "013", "Pictures slide in from their edge, who left drains to grey"),
+                    cell("Episode 8", C + "remix-ep8.png", "Who left, who won and your team, before any scroll"),
+                    cell("The whole page", C + "remix-ep8-whole.png", "Your team, everyone else, how they voted, then Add"),
+                    cell("Tribes", C + "remix-ep6.png", "A tribe is always its name in its colour. The reward nobody recorded leaves a gap to fill"),
+                    cell("The finale", C + "remix-ep13.png", "The winner takes the page")),
             ],
         },
         {
-            "id": "today", "title": "Today",
-            "lede": """<p>The tab repeats Tonight's story. One tribe's win is eleven buttons. Fixing a result starts at the foot of a long page and takes six steps, ending in a note you
-type. "Wrong person" never asks who the right person was, and nothing says what a fix would change.</p>""",
-            "rows": [side("Alex, Episode 6, today's Episodes tab.",
-                          ("The list", C + "today-list.png", None), ("Episode 6", C + "today-ep6-whole.png", None),
-                          ("Something wrong?", C + "today-wrong.png", None), ("Which result?", C + "today-wrong-what.png", None),
-                          ("Why?", C + "today-wrong-why.png", None))],
-        },
-        {
-            "id": "directions", "title": "The three directions",
-            "lede": """<p>All three share Tonight's episode boxes at the top, the opened moment and the fixes. They differ in what a row is.</p>""",
+            "id": "fix", "title": "The Episode 8 fix, start to finish", "short": "The fix",
+            "lede": """<p>Kristin and Cristian are both down for playing an idol. Each only played a Shot in the Dark. On the cards the two lines sit
+together, so the mistake is easy to spot.</p>""",
             "rows": [
-                side("Alex, first views, Episode 6 and the season.",
-                     ("A · Who did what", C + "a-ep6.png", "A row is a person, your team first"),
-                     ("B · What happened", C + "b-ep6.png", "A row is a moment, in the show's own parts"),
-                     ("C · The season", C + "c-season.png", "People down, episodes across. A white line: in your lineup")),
-                side("""<b>B in full.</b> In B the bright numbers are what you got, and they add up to your total at the top. The muted ones are what it was worth to someone else.""",
-                     ("Episode 6", C + "b-ep6-whole.png", "Two tribes, one row"),
-                     ("Episode 3", C + "b-ep3-whole.png", "A quit, a vote and a mutiny"),
-                     ("The finale", C + "b-ep13-whole.png", "The winner leads")),
-            ],
-            "html": """<div class="tablewrap" style="margin-top:22px"><table>
-<tr><th></th><th>A, by person</th><th>B, by moment</th><th>C, the season</th></tr>
-<tr><td class="k">What happened?</td><td>You piece it together</td><td><b>Answered in the first view</b></td><td>Can't say it</td></tr>
-<tr><td class="k">What did one person do?</td><td><b>Best</b></td><td>Spread over the page</td><td><b>Best, across weeks</b></td></tr>
-<tr><td class="k">Something's missing</td><td>Nothing shows it</td><td><b>The gap is on the page, with Add</b></td><td>Nothing shows it</td></tr>
-<tr><td class="k">A tribe's win is wrong</td><td>Said eleven times</td><td><b>One row, one fix</b></td><td>Eleven cells</td></tr>
-<tr><td class="k">Grandma</td><td>Fine for "how did mine do?"</td><td><b>Fastest for "what happened?"</b></td><td>A wall of numbers</td></tr>
-<tr><td class="k">The data lover</td><td>One night at a time</td><td>Every moment and its pages</td><td><b>The one they'll live in</b></td></tr>
-</table></div>""",
-        },
-        {
-            "id": "cases", "title": "The other cases",
-            "rows": [
-                side("<b>A win that was missing.</b> Alex, Episode 6. The bot's first look, an hour after it aired, had only Toka. Dina won too. (Your note said Savu, but Savu lost that night and voted Ori out.) Your total goes from +3.5 to +4.5.",
-                     ("As it was", C + "1-missing.png", None), ("Another tribe too", C + "1-who.png", "A whole tribe is one tap"),
-                     ("The outcome", C + "1-outcome.png", "Everyone it moves, you first"), ("Being checked", C + "1-checking.png", None),
-                     ("Fixed", C + "1-fixed.png", None), title="Missing"),
-                side("The same gap in A and C. Neither shows that anything's missing: you'd have to know.",
-                     ("A", C + "a1-missing.png", "Sharonda, no win"), ("C", C + "c1-missing.png", "Dina's five cells are empty in column 6")),
-                side("<b>Two winners of one thing.</b> Alex. The finale had two immunity challenges, and both stand. Typing a second winner asks which you mean.",
-                     ("B, the finale", C + "b13.png", None), ("Typed, Episode 12", C + "2-add-second-chosen.png", "As well as Mike, or instead of Mike"),
-                     ("A, the finale", C + "a2-finale.png", None), ("C, Eric's finale", C + "c2-finale.png", None), title="Two winners"),
-                side("<b>A moment worth nothing.</b> Alex, Episode 3. Carter's mutiny is on the page, with a plain 0.",
-                     ("B", C + "b3-mutiny.png", None), ("Opened", C + "3-mutiny-open.png", "0 in every game"), ("A", C + "a3-mutiny.png", None), title="A mutiny"),
-                side("<b>Just \"idol\".</b> Alex, Episode 6, Add a moment. It asks which, then who, then shows the outcome.",
-                     ("Which was it?", C + "4-idol.png", "Or something else"), ("Who?", C + "4-idol-who.png", None), ("The outcome", C + "4-idol-ready.png", None), title="Idol, and nothing more"),
-                side("<b>A fix that's turned down.</b> Alex, Episode 12. You say Devin won the reward. The one page that covers it says Jelly. It stays, and says why.",
-                     ("Who was it?", C + "5-person.png", None), ("The outcome", C + "5-person-outcome.png", "Riley loses, you gain"),
-                     ("Kept", C + "5-kept.png", None), ("Why", C + "5-kept-open.png", None), ("A", C + "a5-kept.png", None), title="Kept"),
-                side("<b>A second opinion.</b> Alex, Episode 8, unsure about Kristin. Riley's answer sits beside the result. It changes nothing until someone sends it as a fix.",
-                     ("Ask", C + "6-ask.png", "Two ways"), ("On the row", C + "6-row.png", "Kristin? Riley says no"), ("The answer", C + "6-answers.png", "Fix it carries on from there"),
-                     ("A", C + "a6-opinion.png", None), title="Not sure"),
-            ],
-            "html": """<div class="callout"><h3>What a second opinion can change</h3>
-<ul class="tight"><li><b>Check it again:</b> the bot reads its pages again about that one moment. It can change the result. Before noon the next day its new answer counts at once. After that, a second look has to agree.</li>
-<li><b>Ask Riley:</b> only Riley's answer, beside the result. Someone who hasn't seen the episode can't be asked.</li>
-<li>Nobody votes, and whoever runs a game can still change it in that game only.</li></ul></div>""",
-        },
-        {
-            "id": "others", "title": "Other shows, other people", "short": "Other shows",
-            "rows": [
-                side("Direction B. The parts and the words come from each show's own rulebook.",
-                     ("The Traitors 5, Ep 10", S + "traitors/b-whole.png", "Alex, only watching. A murder and a banishment"),
-                     ("Below Deck 13, Ep 5", S + "below-deck/b-whole.png", "Alex, only watching. Nobody left, so no such part"),
-                     ("Sam, two behind", S + "after-sam/b.png", "Episodes 7 and 8 stay blank"),
-                     ("Casey, only watching", S + "after-casey/b.png", "The same record and the same fixes, no points")),
-                side("A short phone (390 by 667), and a slow connection: the page holds its shape and nothing in it changes its mind.",
-                     ("Short phone", S + "complete-667/b-ep6.png", None), ("Short, the fix", S + "complete-667/p6-both.png", "The button's still in view"),
-                     ("1 second", C + "slow-1.png", None), ("10 seconds", C + "slow-10.png", None), ("Loaded", C + "slow-loaded.png", None)),
+                row("The number that was wrong is the number that moves: the false line lifts off, Kristin rolls from −1.5 to −2.5, then the bar turns to Fixed.",
+                    clip("The whole fix", "fix", "153", "16 seconds, nothing typed"),
+                    clip("A fix that moves places", "swap", "113", "Jelly's reward goes to Devin. Your total rolls from +6.5 to +8")),
+                row("The same fix, one screen at a time.",
+                    cell("1. Spot it", C + "p1-find.png", "Kristin: a Shot in the Dark and an idol"),
+                    cell("2. Tap her", C + "p2-night.png", "Her night, a line each"),
+                    cell("3. Tap the idol", C + "p3-moment.png", "Who says so, what it was worth, what's wrong"),
+                    cell("4. What was it?", C + "p4-what.png", "Her other moments come first"),
+                    cell("5. Before you send", C + "p5-outcome.png", "Her new number, and Cristian offered once"),
+                    cell("6. Both", C + "p6-both.png", "Sam loses 1. No places change"),
+                    cell("7. Being checked", C + "p7-checking.png", "What it's reading, and Take it back"),
+                    cell("8. Fixed", C + "p8-fixed.png", "Who sent it stays the same all the way through")),
+                row("The check caught something I'd left alone: Cristian is <b>also</b> down for \"Played an idol or advantage that cancelled votes\", worth 2. If he never played an idol, that can't be right either. The fix now offers it too, and leaves it to you.",
+                    cell("Offered, never taken", C + "p6-both.png", "\"Take this off Cristian too?\""),
+                    cell("If you add it", C + "f-linked.png", "He goes to 4.5, and Sam loses 3")),
             ],
         },
         {
-            "id": "name", "title": "The tab's name and place", "short": "The name",
-            "lede": """<p><b>Keep "Episodes", and keep it second.</b> A fresh reader, shown only the tab bar, was asked where they'd go:</p>""",
-            "html": """<div class="tablewrap"><table>
-<tr><th>To</th><th>First tap</th><th>How sure</th><th>Then</th></tr>
-<tr><td>See who won immunity in Episode 6</td><td><b>Episodes</b></td><td>Sure</td><td>Castaways</td></tr>
-<tr><td>Say a result is wrong</td><td><b>Chat</b></td><td>Guessing</td><td>Episodes, to find it and look for a button beside it</td></tr>
-<tr><td>See how Kilby did all season</td><td><b>Castaways</b></td><td>Sure</td><td>Episodes</td></tr>
-</table></div>
-<p class="read" style="margin-top:14px">Two things to change. The calendar picture says "air dates", so it should be a list. And people will complain in Chat first, so a line there like "Kristin never played an idol" could offer
-"Fix it in Episode 8". That's an idea for later, not drawn here. Tonight's boxes should open this same page. The reader also stumbled on "Tonight" on a night with no episode.</p>
-<p class="read" style="color:var(--muted)">One simulated reader, not a real person.</p>""",
+            "id": "fixes", "title": "The other fixes", "short": "Other fixes",
+            "lede": "<p>Fix is always in sight at the top. It asks you to tap what's wrong, or to say what's missing.</p>",
+            "rows": [
+                row("Every fix shows what it would do before you send it.",
+                    cell("Fix", C + "f-mode.png", "Tap what's wrong, or add what's missing"),
+                    cell("Someone else too", C + "f-another-out.png", "Dina won it as well: one fix for the whole tribe"),
+                    cell("Wrong person", C + "f-person.png", "You'd go 2nd to 1st in two games"),
+                    cell("It didn't happen", C + "f-remove.png", "One tap less: nothing more to pick"),
+                    cell("Add what's missing", C + "f-add.png", "Typed, and it asks which one you meant"),
+                    cell("Not sure", C + "f-ask.png", "Have it checked again, or ask someone"),
+                    cell("Riley says no", C + "f-answer.png", "Their answer, then Fix it"),
+                    cell("No change", C + "f-kept.png", "The pages say it really was Jelly")),
+            ],
         },
         {
-            "id": "homes", "title": "Where today's jobs go", "short": "Today's jobs",
-            "html": """<div class="tablewrap"><table>
-<tr><th>On Episodes today</th><th>Goes to</th></tr>
-<tr><td>The list of episodes, who left, who's up to where</td><td>The boxes at the top, and the season grid</td></tr>
-<tr><td>Results to reveal, results to get</td><td>The same page, in place of the record: "Episode 7 is out. Seen it?"</td></tr>
-<tr><td>The write-up, your GIF, Discuss</td><td>Tonight</td></tr>
-<tr><td>Your games, best scorers</td><td>Your total at the top opens Games on that episode. The grid ranks everyone</td></tr>
-<tr><td>Calls, Prediction Sheet, bingo, waivers</td><td>The foot of the episode, unchanged. Not drawn in the lab</td></tr>
-<tr><td>Corrections, house rulings, "a twist the rulebook doesn't have"</td><td>On the moment itself, and "Changes to this episode" at the foot</td></tr>
-<tr><td>Something wrong? · Fix who went home</td><td>Every moment</td></tr>
-<tr><td>Replay the reveal, Look it up again</td><td>The foot</td></tr>
-</table></div>""",
+            "id": "season", "title": "Castaways: the season by episode", "short": "The season",
+            "lede": """<p>Stats gets a second way to count, beside Totals: <b>By episode</b>. Same tab, same buttons for who and when. All 13 episodes fit on one
+screen. Greener is more. A white top means you had them in. A red foot is the episode they left in.</p>""",
+            "rows": [
+                row("My recommendation: the grid to compare people, and a tap on any name for that person's season against everyone's.",
+                    clip("In motion", "grid", "003", "Points, Immunity, Idols, sorted by Episode 8, then a name"),
+                    cell("Points", C + "b-points.png", "Every number, the whole season"),
+                    cell("Tap Kilby", C + "b-kilby.png", "12th of 21, best night Episode 7, out in 8"),
+                    cell("Idols", C + "g-idols.png", "Outlined is got one, full is played one, half and half is both"),
+                    cell("Immunity", C + "g-immunity.png", "Full is won alone, outlined is won together"),
+                    cell("The last five", C + "g-last5.png", "A shorter span makes the squares bigger")),
+                row("The two tabs open each other. Kilby in Episode 8 opens his season. A square or a bar opens that night, where a moment can be fixed.",
+                    clip("Both ways", "doors", "053", "Episode 8, his season, his Episode 7, that whole episode"),
+                    cell("A square", C + "b-square.png", "Kilby, Episode 8: fix it, open the episode, or his season")),
+                row("The other way to draw it: <b>lines</b>. One season lit over everyone's in grey, and a small chart for each person under it. It answers \"how did Kilby do?\" in one look. It's slower for comparing people, and for Immunity and Idols the lines sit on top of each other.",
+                    clip("Lines", "lines", "043", "Tap anyone to light their season"),
+                    cell("Sharonda, the winner", C + "l-points.png"),
+                    cell("Kilby", C + "l-kilby.png"),
+                    cell("Immunity", C + "l-immunity.png", "Where lines are weakest")),
+            ],
+        },
+        {
+            "id": "three", "title": "The three it came from", "short": "The three designs",
+            "lede": """<p>All three have every fix. The recommended one takes the big picture from the rundown, the winners' bars and the faces from the scorecard, and
+the plain question from the reel.</p>""",
+            "rows": [
+                row("The show's parts as chapters, in the order the show runs them, ending on who left. The most beautiful to scroll. It's long, and the small moments are a list again.",
+                    cell("Episode 8", C + "rundown-ep8.png"), cell("The whole page", C + "rundown-ep8-whole.png"), cell("Tribes", C + "rundown-ep6.png"), cell("After the fix", C + "r-fixed.png"), title="The rundown"),
+                row("The result like a broadcast: who left and who won as bars, then everyone at once. The fastest to read, and the test reader's favourite. Less of a picture.",
+                    clip("In motion", "score", "013"), cell("Episode 8", C + "scorecard-ep8.png"), cell("The whole page", C + "scorecard-ep8-whole.png"), cell("After the fix", C + "s-fixed.png"), title="The scorecard"),
+                row("One moment a screen, swiped, with \"Not right?\" on each. The best for reliving it. Checking a whole episode takes 12 swipes.",
+                    clip("In motion", "reel", "023"), cell("Episode 8", C + "reel-ep8.png"), cell("The idol", C + "h-card.png", "All three who are down for it"), cell("A tribe's win", C + "reel-ep6.png"), title="The highlight reel"),
+            ],
+        },
+        {
+            "id": "others", "title": "Other shows, and someone who only watches", "short": "Other shows",
+            "rows": [
+                row("The same page, from each show's own rules and words.",
+                    cell("The Traitors 5", S + "traitors/remix.png", "A murder and a banishment, each in the show's word"),
+                    cell("Below Deck 13", S + "below-deck/remix.png", "Nobody leaves, so the night's biggest moment leads"),
+                    cell("Casey only watches", S + "complete-casey/remix.png", "No points, and Fix is still there"),
+                    cell("Casey, the season", S + "complete-casey/grid.png", "Starts on Immunity"),
+                    cell("A short phone", S + "complete-667/remix-ep8.png", "390 by 667")),
+            ],
+        },
+        {
+            "id": "before", "title": "Today", "short": "Today",
+            "rows": [
+                row("What's live now.",
+                    cell("Episodes", ".ui-atlas/episodes/today-list.png"),
+                    cell("Episode 8", ".ui-atlas/episodes/today-ep8.png", "\"Something wrong?\" is a line under who left"),
+                    cell("Castaways", ".ui-atlas/episodes/today-faces.png"),
+                    cell("Castaways, Stats", ".ui-atlas/episodes/today-stats.png", "One total at a time")),
+            ],
         },
         {
             "id": "check", "title": "What the check found", "short": "The check",
-            "lede": """<p>One critique (26 of 40), one perception check (69 of 100) and one cold read, each by a fresh reviewer on the frames. All three picked B, with C behind it. The scores are from before the fixes below, and
-weren't taken again.</p>""",
-            "html": """<ul class="tight read">
-<li><b>The numbers didn't add up.</b> Your total didn't move when Dina's win went in, and a row's +1 didn't say whose. Now the total moves, and what you got is bright.</li>
-<li><b>Leaving was buried.</b> Rob's quit sat under the vote counts. Now everyone who left is at the top, grey, with a red Out.</li>
-<li><b>The lower half was a long list.</b> The same moment is now one row for everyone in it, and small things fold into a quiet line.</li>
-<li><b>Points came as a jumble of names.</b> Now a small table, a column a person, you first.</li>
-<li><b>Words that said something else:</b> "Taken out", "Not Devin", "Wrong moment", "Overrule it" and "2nd" are gone.</li>
-<li><b>"idol" offered three kinds.</b> Now all of them, and "Something else".</li>
+            "html": """<div class="read">
+<p>Three fresh reviewers saw only the screens, once: a design critique (25 of 40), a first-look check (68 of 100) and a cold reader playing someone who isn't
+technical. The scores are from <b>before</b> the fixes below. I made one batch, looked once more, and stopped.</p>
+<ul class="tight">
+<li><b>Numbers didn't match their lines.</b> Jelly's lines made 3.5 under a 5. Now every line that scored is on the card with its points.</li>
+<li><b>Nothing said you could fix anything.</b> Now Fix is on every episode, and a person's night says "Not right? Tap it".</li>
+<li><b>Before sending was a riddle.</b> It was titled with the wrong fact. Now it asks "Take this off Kristin?"</li>
+<li><b>Nobody knew who was checking.</b> The bar now names the pages it's reading.</li>
+<li><b>Your team was below the first screen.</b> The winners' two big pictures became the scorecard's bars.</li>
+<li><b>Dina's red beside the red "Voted out".</b> A tribe is a smaller bar with its name on it now.</li>
+<li><b>"Out" sat one episode late in the grid.</b> It's a red foot under the right one.</li>
 </ul>
-<h3>Left open</h3>
-<ul class="tight read">
-<li>Dina's red edge under a photo is close to the red for leaving. Tribe colours are used across the app, so it's not changed here.</li>
-<li>"Played an idol or advantage" and "...that cancelled votes" are two results for one play. They should be one row, which needs the rulebook to say they belong together.</li>
-<li>"Zero votes at Tribal Council" is the rulebook's phrase. "Got no votes" would read better everywhere.</li>
-<li>In C, a fix being checked shows on the moment but not in its cell.</li>
-<li>A way to fix who went home isn't priced: it moves every game, and the lab only prices points games.</li>
-<li>The top still takes a lot of a short phone before the first row.</li>
-<li>The phone keyboard over Add hasn't been tried on a real phone.</li>
-</ul>""",
+<p><b>Kilby's season, for the cold reader:</b> "Castaways" made sense as the place to look, but they'd have found "By episode" only by luck. The way from his face in
+Episode 8 was the surer one, so that door now opens his season itself.</p>
+<p><b>What's still open</b></p>
+<ul class="tight">
+<li>With 13 episodes the grid's squares are 20 px wide and its numbers small. A miss lands on a neighbour, and arrows step you over. Longer seasons scroll sideways.</li>
+<li>On Stats, the buttons above the grid take half the first screen. They're today's own buttons, so I left them.</li>
+<li>One person with a very busy night (Cristian, seven lines) makes a tall card.</li>
+<li>Points on Castaways are your Lineup League's, and it says so. You'd said a game's points belong inside the game. I kept them because the grid is weakest without them. Say so if you'd rather not.</li>
+<li>Two fixes at once, no signal, and the maker's overrule aren't drawn.</li>
+</ul></div>""",
         },
         {
-            "id": "yours", "title": "Your choices",
-            "html": """<div class="callout"><h3>1. Which direction?</h3><p><b>B with C as its second view</b> is what I'd build. A's one strong idea, your own people first, already has a home on the Games tab.</p></div>
-<div class="callout"><h3>2. How long can a fix take?</h3><p>The bot can look within minutes of you sending one, or wait for its next look, about an hour. <b>I'd look at once:</b> a fix that answers while you're still on the sofa is the one people will use again. It costs one more look per fix.</p></div>
-<p class="read" style="margin-top:16px">Once you've picked, the Episode 8 correction is the build's test, first on a copy and then for real.</p>""",
+            "id": "choose", "title": "Your two choices", "short": "Your choices",
+            "html": """<div class="callout"><h3>1. Which Episodes design?</h3>
+<p><b>I'd pick the recommended one.</b> Or the rundown, the scorecard or the reel as they are, or tell me which part to swap.</p></div>
+<div class="callout"><h3>2. Which season view?</h3>
+<p><b>I'd pick the grid, with one person's season behind their name.</b> Or the lines instead, or the grid alone.</p></div>""",
         },
     ],
 }
+
 os.makedirs(spec["root"], exist_ok=True)
-with open(os.path.join(spec["root"], "spec.json"), "w", encoding="utf8") as f:
-    json.dump(spec, f, ensure_ascii=False, indent=1)
-print("spec written")
+with open(spec["root"] + "/spec.json", "w", encoding="utf-8") as f:
+    json.dump(spec, f, ensure_ascii=False)
+print(spec["root"] + "/spec.json")

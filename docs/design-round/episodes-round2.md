@@ -124,7 +124,58 @@ transform and opacity. Reduced motion: a short fade and the end state.
   script as an ordered ramp on the night ground (below). A loss isn't green or red: the number, muted, on the ground. Nothing at all is
   a small dot.
 - **A square says, at a glance:** how much (its step), the number itself, whether you had them in (a white top edge). Where someone left,
-  the row stops at a red "Out".
+  the row stops at that square's red foot.
 - **Kinds** (Immunity, Reward, Idols) swap the number for two marks: a full square for the bigger one (won it, played it), an outlined one for
-  the smaller (their tribe won, got one). Both named in the key over the grid, in words.
+  the smaller (won it together, got one), half and half for both. Both named in the key over the grid, in words.
 - **The number is in every square,** so the grid is its own table; nothing depends on telling two greens apart.
+
+The ramp, validated (`validate_palette.js --ordinal --mode dark --surface "#0b0e15"`, all four checks pass): #1d5a45, #237458, #2f9b75,
+#39b98a, #4fdba6; light ink on the first two, dark on the rest.
+
+## 7. The check, and its one batch
+
+Three fresh agents, frames only, once each: [the critique](episodes2-critique.md) 25 of 40, [PFD](episodes2-pfd-eval.md) 68 of 100, [the cold
+read](episodes2-cold-read.md). The scores are from before the batch. Then one batch and one confirming look.
+
+| Found | Now |
+| --- | --- |
+| A card's lines didn't add up to its number (the vote lines were left out) | every line that scored is on the card, with its points |
+| Nothing said you could fix anything | **Fix** beside the episode's date; the page then asks "Tap what's wrong" or takes what's missing. A person's night says "Not right? Tap it" |
+| The outcome was titled with the wrong fact, and "nobody's points change" sat under a changed number | "Take this off Kristin?", "Devin, not Jelly?", "Kristin in Lineup League −1.5 → −2.5", "Nobody had Kristin in, so no game changes" |
+| "Not Kristin or Cristian" read as leaving them out | their names, and the moment struck through |
+| Nobody said who checks | the lower third names the pages it's reading |
+| After the fix Cristian still "cancelled votes" with an idol he never played | the linked moment (its words begin with the one coming off) is offered once, never taken |
+| Your team was under the first view | the winners became lower thirds (the scorecard's) under the one big plate |
+| Dina's red panel by the red word | a tribe is a bar with its name on it; the big tribe plate (rundown) is the deep field with a lit top |
+| Worth said three different things | always what it was worth; "+4 to you" under it |
+| "Kept" | "No change · It was Jelly" |
+| "Out" one episode late in the grid; ties called 2nd; the lit row marked as yours | the red foot under the right one; "Tied 1st with Mike"; a plain lift |
+| The reel's marks read as weeks | "Moment 8 of 12" |
+| The card's height jumped as a fix landed (seen on film) | it holds its height until the page changes |
+
+**Which season view:** the critique picked the lines for points; PFD and the cold reader wanted the grid for comparing and the lines for one person. So the
+recommendation is both in one: the grid, and a name opens that person's line with their episodes (`?tab=cast`; `&v=grid` and `&v=lines` are each alone).
+The cold reader went to Castaways for Kilby, but would have found "By episode" only by luck, so his season's door opens it on him.
+
+## 8. The recommended design (the remix, `?d=remix`)
+
+The rundown's plate for who left · the scorecard's lower thirds for who won, and its faces for everyone's night · the reel's plain question on
+whatever you open · the checker's lower third for the fix. In order: the episodes' rail, the title and Fix, who left, who won, gaps, your team,
+everyone else, how they voted, Add.
+
+**The story:** https://claude.ai/artifact/MDpbXbNi7GRDJQuArGCY5d (private). Waiting on the user: which Episodes design, and which season view.
+
+## 9. Open, and for the build
+
+- **The grid's squares are 20 px wide at 13 episodes** (44 tall; numbers 11 px). A miss lands on a neighbour, whose sheet steps. Past 13 it scrolls.
+- **Stats' controls take half the first view.** They're today's own (Faces and Stats, chips, Who, When); folding them is its own step.
+- **Points on Castaways** are your game's, named. The settled rule keeps a game's points inside the game; the user was asked in the story.
+- **"Won Immunity" is +1 as a group and +4 alone**, by the game's own rules. The rulebook's words don't say which.
+- Not drawn: two fixes on one moment, sending with no signal, the overrule's screen, a search in "What was it?".
+- **A check found nothing wrong with "a majority of one"** (Ep 8): Devin's was the only vote left after the idol and the Shot.
+- **Taken as is from round 1:** the build notes in episodes-shape.md (pricing as `tryResults` does, the route, its states) still hold. New for it: a fix
+  carries whose moments come off and go in, so one ask can hold several, and a linked moment is found by its words.
+- **Motion:** a name rising out of a mask must be watched by the mask, never itself (it starts outside it and never counts as in view).
+- **Running it:** `node scripts/dev-test/episodes-lab-world.js up --stage=complete|traitors|below-deck`, the server on its clock
+  (tonight-lab-world.js's header), `episodes-lab-shots.js --set=views|finale|pair|fixes|season|other|before`, `episodes-lab-film.js`, then
+  `story-episodes.py` and `story-build.py`. Don't move the world while shots are running: the season's address changes with it.

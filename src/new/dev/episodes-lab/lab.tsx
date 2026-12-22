@@ -4,7 +4,7 @@
 // episode two ways, with the doors between them, on the show's real reads (useShow, the season's stats, Score it's shapes, and the lab's own
 // record: read.ts). Local development only; nothing a fix does here is sent anywhere. (Round 1's A, B and C are in git: 0ada2afe.)
 //   /show/<seasonId>/episodes-lab?d=rundown|scorecard|reel|remix[&ep=8][&hold=1][&case=missing|kept|opinions|fixed]
-//   /show/<seasonId>/episodes-lab?tab=cast[&v=grid|lines][&by=totals|episode][&view=faces][&who=Danny Kilby]
+//   /show/<seasonId>/episodes-lab?tab=cast[&v=both|grid|lines][&by=totals|episode][&view=faces][&who=Danny Kilby]
 // A case stages a real one: Ep 6 as the bot's first look had it (Toka's win, no Dina), Ep 12's reward kept, Ep 8's idol after someone's
 // second opinion, and Ep 8 once the idol is off the two who only played a Shot in the Dark. `hold`: a sent fix stays Being checked.
 import { useMemo, useState } from "react";
@@ -59,7 +59,7 @@ export function EpisodesLab({ seasonId, titles }: { seasonId: string; titles: Re
   const start = useMemo((): { fixes: Fixing[]; asked: Asked[] } | null => {
     if (asked === "fixed" && !pair.data) return null;
     const one = (f: Partial<Fixing>): Fixing => ({ id: -1, ep: 8, type: "idolPlayed", people: PAIR.map((c) => c.name), state: "fixed", landed: true, by: "You", says: "", label: "Played an idol or advantage", out: [], in: [], ...f });
-    if (asked === "fixed") return { fixes: [one({ says: "Not Kristin or Cristian", out: PAIR, moved: pair.data, why: "Inside Survivor, Pop Heist and Yahoo have them playing only a Shot in the Dark." })], asked: [] };
+    if (asked === "fixed") return { fixes: [one({ says: "Kristin and Cristian", struck: true, out: PAIR, moved: pair.data, why: "Inside Survivor, Pop Heist and Yahoo have them playing only a Shot in the Dark." })], asked: [] };
     if (asked === "kept") return { fixes: [one({ ep: 12, type: "rewardWin", people: ["Jelly Loblack", "Devin Way"], state: "kept", landed: false, says: "It was Jelly", label: "Won Reward", why: "Only Reddit covers it, and it says Jelly won." })], asked: [] };
     if (asked === "opinions") return { fixes: [], asked: riley ? [{ ep: 8, type: "idolPlayed", about: "Kristin Flickinger", who: { id: riley, name: "Riley" }, text: "No, just a Shot in the Dark.", no: true }] : [] };
     return { fixes: [], asked: [] };
@@ -82,7 +82,7 @@ export function EpisodesLab({ seasonId, titles }: { seasonId: string; titles: Re
             now={now}
             d={d && DIRECTIONS[d] ? d : "remix"}
             start={{ tab: params.get("tab") === "cast" ? "cast" : "episodes", ep, who: params.get("who") }}
-            version={params.get("v") === "lines" ? "lines" : "grid"}
+            version={params.get("v") === "lines" ? "lines" : params.get("v") === "grid" ? "grid" : "both"}
             by={params.get("by") === "totals" ? "totals" : "episode"}
             view={params.get("view") === "faces" ? "faces" : "stats"}
           />
@@ -92,7 +92,7 @@ export function EpisodesLab({ seasonId, titles }: { seasonId: string; titles: Re
   );
 }
 
-function Frame({ show, lab, stats, seasonId, couchId, record, without, now, d, start, version, by, view }: { show: ShowData; lab: Lab; stats: SeasonStats; seasonId: string; couchId: string | null; record: SeasonRecord; without?: Change[]; now: number; d: Direction; start: { tab: "episodes" | "cast"; ep: number; who: string | null }; version: "grid" | "lines"; by: "totals" | "episode"; view: "faces" | "stats" }) {
+function Frame({ show, lab, stats, seasonId, couchId, record, without, now, d, start, version, by, view }: { show: ShowData; lab: Lab; stats: SeasonStats; seasonId: string; couchId: string | null; record: SeasonRecord; without?: Change[]; now: number; d: Direction; start: { tab: "episodes" | "cast"; ep: number; who: string | null }; version: "both" | "grid" | "lines"; by: "totals" | "episode"; view: "faces" | "stats" }) {
   const nav = useNav();
   const { fixes } = useFixes();
   const [at, setAt] = useState(start);
@@ -135,7 +135,7 @@ function Frame({ show, lab, stats, seasonId, couchId, record, without, now, d, s
           <Direction ctx={ctx} lab={lab} ep={at.ep} turn={stats.turns.find((t) => t.from === at.ep)?.label ?? null} bar={<GlassBar title={season} back={back} />} onEpisode={(ep) => setAt((o) => ({ ...o, ep }))} />
         )}
       </main>
-      <LowerThird ep={at.ep} />
+      {at.tab === "cast" && <LowerThird ep={at.ep} />}
       <Tabs show={show} seasonId={seasonId} tab={at.tab} onTab={(tab) => (setAt((o) => ({ ...o, tab })), scrollTo(0, 0))} />
       <span hidden>{now}</span>
     </div>

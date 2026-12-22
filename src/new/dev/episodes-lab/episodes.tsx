@@ -4,7 +4,7 @@
 // chapters), the scorecard (lower thirds, then everyone at once), the highlight reel (one moment at a time), and the remix that takes the
 // best of each. Every one reads the same moments, opens the same sheet and carries the same fixes. Development only.
 import { useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { ChevronRight, Gamepad2, Play, Plus, RotateCcw, Users } from "lucide-react";
+import { ChevronRight, Gamepad2, List, PencilLine, Play, Plus, RotateCcw, Users } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "@/components/motion";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
@@ -15,7 +15,7 @@ import { ArtField, Tag, useShowField } from "../../show/tonight/parts";
 import { EASE, T } from "../../show/tonight/motion";
 import { Sheet } from "../../ui/sheet";
 import { AddSheet, MomentSheet, type Ctx } from "./fix";
-import { FaceCard, FaceRow, Line, News, Num, Pic, Plate, PlateFoot, Rail, StateTag, Stepper, UnitPic, VoteBoard, Worth, chipOf, tribePlate, wayOf } from "./pieces";
+import { FaceCard, FaceRow, Line, LowerThird, News, Num, Pic, Plate, Rail, StateTag, Stepper, VoteBoard, Worth, chipOf, tribeField, tribePlate, wayOf } from "./pieces";
 import { newsFor, newsOf, useFixes } from "./store";
 import { ended, eventOf, finalist, nightOf, partsOf, pointsFor, signed, startedBy, sum, whoOf, worthOf, type Moment, type Part } from "./moments";
 
@@ -100,11 +100,32 @@ function useSheets(ctx: Ctx, ep: number, e: Night) {
       {adding != null && <AddSheet ctx={ctx} ep={ep} seed={adding} onClose={() => setAdding(null)} />}
     </>
   );
-  return { open, person: setPerson, add: (t = "") => setAdding(t), sheets };
+  return {
+    open,
+    person: setPerson,
+    add: (t = "") => setAdding(t),
+    sheets: (
+      <>
+        {sheets}
+        {!moment && !person && adding == null && <LowerThird ep={ep} onAdd={() => setAdding("")} />}
+      </>
+    ),
+  };
+}
+
+/** Fix something, in sight on every episode: the page then asks for the thing that's wrong (the cold read: nothing said you could). */
+function FixButton() {
+  const { fixing, setFixing } = useFixes();
+  return (
+    <button type="button" data-fix-something aria-pressed={fixing} onClick={() => setFixing(!fixing)} className="nd-press type-row flex h-11 flex-none items-center gap-1.5 rounded-[3px] bg-[rgba(16,14,21,.6)] pl-2.5 pr-3.5 font-bold text-white outline-1 -outline-offset-1 outline-white/45">
+      <PencilLine className="size-[18px]" aria-hidden />
+      Fix
+    </button>
+  );
 }
 
 /** One person's one night: how much, what made it (each a tap from its fix), and the door to their season. */
-export function NightSheet({ ctx, name, ep, night, onMoment, onClose, stepper, toEpisode }: { ctx: Ctx; name: string; ep: number; night: Moment[]; onMoment: (m: Moment) => void; onClose: () => void; stepper?: ComponentProps<typeof Sheet>["stepper"]; /** From Castaways: the whole episode. */ toEpisode?: boolean }) {
+export function NightSheet({ ctx, name, ep, night, onMoment, onClose, stepper, toEpisode, noSeason }: { ctx: Ctx; name: string; ep: number; night: Moment[]; onMoment: (m: Moment) => void; onClose: () => void; stepper?: ComponentProps<typeof Sheet>["stepper"]; /** From Castaways: the whole episode. */ toEpisode?: boolean; /** Opened from their season already. */ noSeason?: boolean }) {
   const { game, facts, call } = ctx;
   const field = useShowField(ctx.show);
   const { fixes } = useFixes();
@@ -131,6 +152,7 @@ export function NightSheet({ ctx, name, ep, night, onMoment, onClose, stepper, t
             {f && <StateTag state={f.state} />}
           </span>
         </div>
+        {night.length > 0 && <p className="type-label pb-1 pt-4 text-muted-foreground">Not right? Tap it</p>}
         {rows.map((x, i) => {
           const u = x.units.find((y) => y.people.includes(name));
           return (
@@ -146,13 +168,21 @@ export function NightSheet({ ctx, name, ep, night, onMoment, onClose, stepper, t
           );
         })}
         {!night.length && <p className="type-row py-4 text-muted-foreground">Nothing recorded that night</p>}
-        <button type="button" data-door onClick={() => ctx.go(toEpisode ? { tab: "episodes", ep } : { tab: "cast", name })} className="nd-press type-row mt-1 flex min-h-[56px] w-full items-center gap-3 border-t border-border font-bold">
-          {toEpisode ? <Play className="size-5 flex-none text-muted-foreground" aria-hidden /> : <Users className="size-5 flex-none text-muted-foreground" aria-hidden />}
-          <span className="flex-1 text-left">{toEpisode ? `All of Episode ${ep}` : `${call(name)}’s season`}</span>
-          <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
-        </button>
+        <div className="mt-1 border-t border-border">
+          {toEpisode && <Door icon={List} attr="episode" onClick={() => ctx.go({ tab: "episodes", ep })}>{`All of Episode ${ep}`}</Door>}
+          {!(toEpisode && noSeason) && <Door icon={Users} attr="season" onClick={() => ctx.go({ tab: "cast", name })}>{`${call(name)}’s season`}</Door>}
+        </div>
       </div>
     </Sheet>
+  );
+}
+function Door({ icon: Icon, attr, onClick, children }: { icon: typeof Play; attr: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" data-door={attr} onClick={onClick} className="nd-press type-row flex min-h-[56px] w-full items-center gap-3 border-b border-border text-left font-bold last:border-b-0">
+      <Icon className="size-5 flex-none text-muted-foreground" aria-hidden />
+      <span className="flex-1">{children}</span>
+      <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+    </button>
   );
 }
 const NightPoints = ({ n }: { n: number }) => <b className={`type-num flex-none text-num ${n ? "" : "text-muted-foreground"}`}>{signed(n)}</b>;
@@ -220,7 +250,7 @@ function Gap({ p, onAdd, className = "" }: { p: Part; onAdd: (t: string) => void
 
 function Everyone({ ctx, ep, e, onPerson, className = "" }: { ctx: Ctx; ep: number; e: Night; onPerson: (n: string) => void; className?: string }) {
   const card = (n: string, i: number) => <FaceCard key={n} i={i} name={n} night={e.night(n)} points={ctx.game ? nightOf(ctx.game, ep, n) : null} ctx={ctx} ep={ep} yours={e.mine.includes(n)} onOpen={() => onPerson(n)} />;
-  const board = "grid grid-cols-3 gap-2";
+  const board = "grid grid-cols-3 gap-1.5";
   return (
     <section data-everyone className={`px-4 ${className}`}>
       {e.yours.length > 0 && (
@@ -263,7 +293,10 @@ export function Rundown(p: EpisodeProps) {
         </div>
         <div className="px-4 pt-[92px]">
           <h2 className="type-title text-headline [text-wrap:balance]">{e.title}</h2>
-          <p className="type-row mt-2 font-medium text-white/85">{e.line}</p>
+          <span className="mt-2 flex items-center justify-between gap-3">
+            <p className="type-row font-medium text-white/85">{e.line}</p>
+            <FixButton />
+          </span>
           <YourNight ctx={ctx} ep={ep} total={e.total} className="mt-2 border-t border-white/25" />
         </div>
       </ArtField>
@@ -308,19 +341,32 @@ function Third({ mo, ctx, word, onOpen, i }: { mo: Moment; ctx: Ctx; word: strin
   return (
     <m.button type="button" data-moment={mo.key} onClick={onOpen} initial={calm ? false : { x: -32, opacity: 0.3 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: T.standard, delay: 0.08 + i * 0.07, ease: EASE }} className="nd-press flex min-h-[68px] w-full items-stretch overflow-hidden bg-plate text-left text-plate-foreground">
       <span className={`type-caption relative z-[1] -mr-3 flex flex-none items-center pl-4 pr-5 leading-[1.05] [clip-path:polygon(0_0,100%_0,calc(100%_-_14px)_100%,0_100%)] ${tone} ${word.length > 11 ? "w-[132px] text-detail" : "w-[104px] text-body"}`}>{word}</span>
-      <span className="flex flex-none">
-        {mo.units.slice(0, 3).map((u) => (
-          <span key={u.name} className="relative block w-14 overflow-hidden">
-            {u.group ? <UnitPic u={u} ctx={ctx} size={68} gone={out} /> : <Pic name={u.name} ctx={ctx} gone={out} className="!absolute inset-0 !rounded-none" />}
+      {mo.units.every((u) => u.group) ? (
+        // A tribe: its colour with its name on it, its people beside it.
+        <span className="flex min-w-0 flex-1 flex-col">
+          {mo.units.map((u) => (
+            <span key={u.name} className="flex min-h-[34px] flex-1 items-center gap-2.5 pl-6 pr-2 text-white" style={{ background: `linear-gradient(90deg, ${tribeField(ctx, u.name)} 40%, transparent)` }}>
+              <b className="type-caption w-[52px] flex-none text-num leading-none">{u.name}</b>
+              <FaceRow names={u.people} ctx={ctx} size={26} max={5} on="var(--plate)" />
+            </span>
+          ))}
+          <News f={newsOf(fixes, mo.ep, mo.type)} className="py-1.5 pl-6" />
+        </span>
+      ) : (
+        <>
+          <span className="flex flex-none">
+            {mo.units.slice(0, 3).map((u) => (
+              <span key={u.name} className="relative block w-14 overflow-hidden">
+                <Pic name={u.name} ctx={ctx} gone={out} className="!absolute inset-0 !rounded-none" />
+              </span>
+            ))}
           </span>
-        ))}
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-2 pl-3">
-        <b className="type-caption text-num leading-[.98]">
-          {mo.units.length > 2 ? whoOf(mo.units, ctx.call, 2) : mo.units.map((u) => <span key={u.name} className="block">{u.group ? u.name : ctx.call(u.name)}</span>)}
-        </b>
-        <News f={newsOf(fixes, mo.ep, mo.type)} />
-      </span>
+          <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-2 pl-3">
+            <b className="type-caption text-num leading-[.98]">{mo.units.length > 3 ? `${mo.units.length} people` : mo.units.length > 2 ? whoOf(mo.units, ctx.call, 2) : mo.units.map((u) => <span key={u.name} className="block">{ctx.call(u.name)}</span>)}</b>
+            <News f={newsOf(fixes, mo.ep, mo.type)} />
+          </span>
+        </>
+      )}
       <span className="flex flex-none items-center gap-1 pr-3">
         <Worth mo={mo} ctx={ctx} />
       </span>
@@ -351,7 +397,10 @@ export function Scorecard(p: EpisodeProps) {
             </span>
           </Stepper>
         </div>
-        <div className="mt-5 flex flex-col gap-0.5">
+        <div className="mt-3 flex justify-end px-4">
+          <FixButton />
+        </div>
+        <div className="mt-3 flex flex-col gap-0.5">
           {lead.map(({ x, word }, i) => (
             <Third key={x.key} i={i} mo={x} ctx={ctx} word={word} onOpen={() => s.open(x)} />
           ))}
@@ -449,7 +498,8 @@ export function Reel(p: EpisodeProps) {
             </span>
           </Stepper>
         </div>
-        <span aria-hidden className="mt-3 flex gap-1 px-4">
+        <span className="type-small mt-3 block px-4 text-white/85">{at < cards.length ? `Moment ${at + 1} of ${cards.length}` : "Your night"}</span>
+        <span aria-hidden className="mt-1.5 flex gap-1 px-4">
           {Array.from({ length: n }, (_, i) => (
             <i key={i} className="relative h-[3px] flex-1 overflow-hidden bg-white/25">
               <m.i className="absolute inset-0 origin-left bg-white" initial={false} animate={{ scaleX: i <= at ? 1 : 0 }} transition={{ duration: T.standard, ease: EASE }} />
@@ -480,9 +530,9 @@ export function Reel(p: EpisodeProps) {
 // ---------- the remix ----------
 
 /**
- * The best of the three: who left as the scorecard's answer first, drawn at the rundown's size; what was won as a pair of plates under it;
- * everyone else's night on their face (so nothing small is a row, and two chips that can't both be true sit together); the vote as a board;
- * and the reel's one-moment screen for whatever you open.
+ * The best of the three: who left first, at the rundown's size; what was won as the scorecard's lower thirds, so your team is in the first view;
+ * everyone's night on their face with what each thing scored (nothing small is a row, and two lines that can't both be true sit together); the
+ * vote as a board; and the reel's plain question, Not right?, on whatever you open.
  */
 export function Remix(p: EpisodeProps) {
   const { ctx, lab, ep, bar, onEpisode } = p;
@@ -491,9 +541,6 @@ export function Remix(p: EpisodeProps) {
   const calm = useReducedMotion();
   const ends = together(e.left?.moments ?? []);
   const won = e.moments.filter((x) => isOutcome(ctx, x));
-  // The same people winning twice (Ep 8's pair) is one picture with a line for each.
-  const who = (x: Moment) => x.units.map((u) => u.name).join("|");
-  const wins = [...new Set(won.map(who))].map((k) => won.filter((x) => who(x) === k));
   const moved = e.moments.filter((x) => x.kind === "group");
   const gaps = e.parts.filter((x) => x.gap);
   const votes = e.moments.filter((x) => isVote(ctx, x));
@@ -510,26 +557,20 @@ export function Remix(p: EpisodeProps) {
         <AnimatePresence mode="wait" initial={false}>
           <m.div key={ep} className="px-4 pt-5" initial={calm ? { opacity: 0 } : { y: 12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: T.standard, ease: EASE }}>
             <h2 className="type-title text-headline-card [text-wrap:balance]">{e.title}</h2>
-            <p className="type-row mt-1.5 font-medium text-white/85">{e.line}</p>
+            <span className="mt-1.5 flex items-center justify-between gap-3">
+              <p className="type-row font-medium text-white/85">{e.line}</p>
+              <FixButton />
+            </span>
           </m.div>
         </AnimatePresence>
       </ArtField>
       <div key={ep} className="flex flex-col gap-0.5">
         {lead.map((x, i) => (
-          <Plate key={x.key} mo={x} ctx={ctx} h={i ? 148 : ended(x) ? 300 : 212} big={!i} onOpen={() => s.open(x)} />
+          <Plate key={x.key} mo={x} ctx={ctx} h={i ? 148 : ended(x) ? 300 : 196} big={!i} onOpen={() => s.open(x)} />
         ))}
-        <div className={`grid gap-0.5 ${wins.length > 1 ? "grid-cols-2" : ""}`}>
-          {wins.map((xs, i) => (
-            <div key={xs[0].key} data-win className={`flex flex-col ${wins.length % 2 && i === wins.length - 1 && wins.length > 1 ? "col-span-2" : ""}`}>
-              <Plate mo={xs[0]} ctx={ctx} h={wins.length > 1 ? 132 : 156} half={wins.length > 1} foot={false} />
-              {xs.map((x, k) => (
-                <button key={x.key} type="button" data-moment={x.key} onClick={() => s.open(x)} className={`nd-press block w-full flex-1 text-left ${k ? "border-t border-border" : ""}`}>
-                  <PlateFoot mo={x} ctx={ctx} door />
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
+        {won.map((x, i) => (
+          <Third key={x.key} i={i} mo={x} ctx={ctx} word={e.parts.find((q) => q.id === x.part)!.name} onOpen={() => s.open(x)} />
+        ))}
         {gaps.map((x) => <Gap key={x.id} p={x} onAdd={s.add} />)}
       </div>
       {moved.length > 0 && (

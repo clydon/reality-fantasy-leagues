@@ -12,6 +12,7 @@ import { EASE, T } from "../../show/tonight/motion";
 import { FaceWall } from "../../show/cast";
 import { CalmChoices, CalmTop, SpanPanel, StatTable, presetsOf, rangeWords } from "../../stats/stat-table";
 import { TwoWay } from "../../stats/stats-table";
+import { Sheet } from "../../ui/sheet";
 import type { Ctx } from "./fix";
 import { NightSheet } from "./episodes";
 import { Pic } from "./pieces";
@@ -30,10 +31,10 @@ interface Kind {
   part?: { types: string[]; word: string };
 }
 /** The show's own chips as kinds: each part's first moment full, a second worth saying outlined. (The words are the rulebook's marks.) */
-function kindsOf(stats: SeasonStats, points: boolean, tribe: string): Kind[] {
+function kindsOf(stats: SeasonStats, points: boolean): Kind[] {
   const has = (id: string) => stats.table.chips.some((c) => c.cols.some((x) => x.id === id));
   const known: Kind[] = [
-    { key: "immunity", label: "Immunity", full: { types: ["individualImmunity"], word: "Won it" }, part: { types: ["tribeImmunity"], word: `Their ${tribe} won` } },
+    { key: "immunity", label: "Immunity", full: { types: ["individualImmunity"], word: "Won it alone" }, part: { types: ["tribeImmunity"], word: "Won it together" } },
     { key: "reward", label: "Reward", full: { types: ["rewardWin"], word: "Won it" }, part: { types: ["chosenForReward"], word: "Chosen to join" } },
     { key: "idols", label: "Idols", full: { types: ["idolPlayed"], word: "Played one" }, part: { types: ["idolFound"], word: "Got one" } },
   ].filter((k) => has(k.full.types[0]) || has(k.part.types[0]));
@@ -46,7 +47,7 @@ function kindsOf(stats: SeasonStats, points: boolean, tribe: string): Kind[] {
 
 type Cell = { v: number; full: boolean; part: boolean };
 
-export function CastTab({ ctx, lab, stats, version, view, at, by: byAt }: { ctx: Ctx; lab: Lab; stats: SeasonStats; version: "grid" | "lines"; view: "faces" | "stats"; /** Opened on someone (their season's door). */ at: string | null; by: "totals" | "episode" }) {
+export function CastTab({ ctx, lab, stats, version, view, at, by: byAt }: { ctx: Ctx; lab: Lab; stats: SeasonStats; version: "both" | "grid" | "lines"; view: "faces" | "stats"; /** Opened on someone (their season's door). */ at: string | null; by: "totals" | "episode" }) {
   const [side, setSide] = useState(view);
   const [by, setBy] = useState(byAt);
   const w = ctx.show.words;
@@ -80,14 +81,14 @@ export function CastTab({ ctx, lab, stats, version, view, at, by: byAt }: { ctx:
   );
 }
 
-function ByEpisode({ ctx, lab, stats, version, at }: { ctx: Ctx; lab: Lab; stats: SeasonStats; version: "grid" | "lines"; at: string | null }) {
+function ByEpisode({ ctx, lab, stats, version, at }: { ctx: Ctx; lab: Lab; stats: SeasonStats; version: "both" | "grid" | "lines"; at: string | null }) {
   const { game, facts, call } = ctx;
-  const tribe = stats.groupWord || "tribe";
-  const kinds = useMemo(() => kindsOf(stats, !!game, tribe), [stats, game, tribe]);
+  const kinds = useMemo(() => kindsOf(stats, !!game), [stats, game]);
   const [kindKey, setKind] = useState(kinds[0].key);
   const kind = kinds.find((k) => k.key === kindKey) ?? kinds[0];
   const [who, setWho] = useState<"all" | "in">("all");
   const [span, setSpan] = useState<[number, number]>([1, lab.mark]);
+  const [season, setSeason] = useState<string | null>(version === "both" ? at : null);
   const [night, setNight] = useState<{ name: string; ep: number } | null>(null);
   const eps = Array.from({ length: span[1] - span[0] + 1 }, (_, i) => span[0] + i);
   const all = useMemo(() => Array.from({ length: lab.mark }, (_, i) => i + 1), [lab.mark]);
@@ -102,7 +103,7 @@ function ByEpisode({ ctx, lab, stats, version, at }: { ctx: Ctx; lab: Lab; stats
           const here = facts.filter((f) => f.ep === ep && f.name === c.name && f.kind === "event");
           const full = here.some((f) => kind.full?.types.includes(f.type));
           const part = here.some((f) => kind.part?.types.includes(f.type));
-          return { v: Number(full) + Number(part && !full), full, part };
+          return { v: Number(full) + Number(part), full, part };
         })
       );
     return of;
@@ -136,7 +137,18 @@ function ByEpisode({ ctx, lab, stats, version, at }: { ctx: Ctx; lab: Lab; stats
         who={{ words: who === "all" ? "Everyone" : "Still in", narrowed: who !== "all", label: "Who's listed", panel: <CalmChoices label="Who" data="lab-who" value={who} options={[{ id: "all", label: "Everyone" }, { id: "in", label: "Still in" }]} onPick={setWho} /> }}
         when={{ words: preset?.[0] === "Season so far" && lab.stage === "complete" ? "Whole season" : (preset?.[0] ?? rangeWords(span[0], span[1])), narrowed: !(span[0] === 1 && span[1] === lab.mark), label: "When", bare: true, panel: <SpanPanel span={span} seen={lab.mark} latest={lab.mark} turns={stats.turns} pad={12} presets={presets} onPick={setSpan} /> }}
       />
-      {version === "grid" ? <Grid {...props} at={at} /> : <Lines {...props} at={at} />}
+      {version === "lines" ? <Lines {...props} at={at} /> : <Grid {...props} at={at} onName={version === "both" ? setSeason : undefined} />}
+      {season && !night && (
+        <Sheet
+          open
+          onOpenChange={(o) => !o && setSeason(null)}
+          title={call(season)}
+          subtitle={placeOf(season, props)}
+          stepper={{ prev: names[names.indexOf(season) - 1] ? call(names[names.indexOf(season) - 1]) : null, next: names[names.indexOf(season) + 1] ? call(names[names.indexOf(season) + 1]) : null, onStep: (d) => setSeason(names[names.indexOf(season) + d]) }}
+        >
+          <OneSeason {...props} name={season} />
+        </Sheet>
+      )}
       {night && (
         <NightSheet
           ctx={ctx}
@@ -144,6 +156,7 @@ function ByEpisode({ ctx, lab, stats, version, at }: { ctx: Ctx; lab: Lab; stats
           ep={night.ep}
           night={rows}
           toEpisode
+          noSeason={version !== "both" || !!season}
           stepper={{ prev: night.ep > 1 ? `Episode ${night.ep - 1}` : null, next: night.ep < lasts(night.name) ? `Episode ${night.ep + 1}` : null, onStep: (d) => setNight({ name: night.name, ep: night.ep + d }) }}
           onMoment={() => ctx.go({ tab: "episodes", ep: night.ep })}
           onClose={() => setNight(null)}
@@ -155,7 +168,7 @@ function ByEpisode({ ctx, lab, stats, version, at }: { ctx: Ctx; lab: Lab; stats
 }
 
 /** Opened on someone (their season's door): their row comes to the middle. */
-const bring = (el: HTMLElement | null) => void (el && !el.dataset.brought && ((el.dataset.brought = "1"), setTimeout(() => el.scrollIntoView({ block: "center" }), 60)));
+const bring = (el: HTMLElement | null) => void (el && !el.dataset.brought && ((el.dataset.brought = "1"), setTimeout(() => el.scrollIntoView({ block: el.tagName === "LI" ? "start" : "center" }), 60)));
 
 interface ViewProps {
   ctx: Ctx;
@@ -170,17 +183,12 @@ interface ViewProps {
 }
 
 /** What the marks say, in words, over the picture they're in. */
-function Key({ kind, ctx, points, scale }: { kind: Kind; ctx: Ctx; points: string; scale?: boolean }) {
+function Key({ kind, ctx, points, foot }: { kind: Kind; ctx: Ctx; points: string; foot?: boolean }) {
   return (
-    <div data-key className="type-small mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-muted-foreground">
+    <div data-key className="type-small mt-3 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-muted-foreground">
       {kind.key === "points" ? (
         <span className="flex items-center gap-2">
           {points}
-          {scale && (
-            <span aria-hidden className="flex gap-px">
-              {RAMP.map((c) => <i key={c} className="block size-3" style={{ background: c }} />)}
-            </span>
-          )}
         </span>
       ) : (
         <>
@@ -201,7 +209,13 @@ function Key({ kind, ctx, points, scale }: { kind: Kind; ctx: Ctx; points: strin
       {ctx.game && (
         <span className="flex items-center gap-1.5">
           <i aria-hidden className="block h-[2px] w-4 bg-white" />
-          In your lineup
+          Yours
+        </span>
+      )}
+      {foot && (
+        <span className="flex items-center gap-1.5">
+          <i aria-hidden className="block h-[3px] w-4 bg-live" />
+          Went home
         </span>
       )}
     </div>
@@ -215,10 +229,10 @@ const NAMES = 112;
 
 /**
  * Every person down the side, every episode across, the whole season on one screen: the colour says how much before the number is read, the
- * number's always there, and the row stops at a red Out where they left. A tap on an episode's number sorts by it (as a head does in
+ * number's always there, and the row stops at the red foot of the episode they left in. A tap on an episode's number sorts by it (as a head does in
  * Totals); narrowing the span makes the squares bigger.
  */
-function Grid({ ctx, lab, kind, names, eps, cell, total, out, onCell, at }: ViewProps & { at: string | null }) {
+function Grid({ ctx, lab, kind, names, eps, cell, total, out, onCell, at, onName }: ViewProps & { at: string | null; /** Their name opens their season. */ onName?: (n: string) => void }) {
   const calm = useReducedMotion();
   const [sort, setSort] = useState<number | null>(null);
   const W = Math.max(21, Math.floor((390 - NAMES - 8) / eps.length));
@@ -230,7 +244,7 @@ function Grid({ ctx, lab, kind, names, eps, cell, total, out, onCell, at }: View
   const place = new Map(order.map((n, i) => [n, i]));
   return (
     <>
-      <Key kind={kind} ctx={ctx} points={`Points in ${ctx.game?.name ?? ""}`} scale />
+      <Key kind={kind} ctx={ctx} points={`Points in ${ctx.game?.name ?? ""}`} foot={[...out.values()].some((x) => x.home)} />
       <div data-season-grid className="-mx-4 mt-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="flex w-max min-w-full">
           <span className="sticky left-0 z-10 flex h-11 flex-none items-center bg-background pl-4" style={{ width: NAMES }} />
@@ -245,16 +259,15 @@ function Grid({ ctx, lab, kind, names, eps, cell, total, out, onCell, at }: View
           {names.map((n) => {
             const left = out.get(n);
             const last = left?.ep ?? lab.mark;
-            const past = eps.filter((e) => e > last).length;
             return (
               <div key={n} data-grid-row={n} ref={n === at ? bring : undefined} className="absolute inset-x-0 top-0 flex items-stretch border-t border-border" style={{ height: ROW, transform: `translateY(${place.get(n)! * ROW}px)`, transition: calm ? undefined : "transform 420ms cubic-bezier(.16,1,.3,1)" }}>
-                <span className={`sticky left-0 z-10 flex flex-none items-center gap-1.5 bg-background pl-4 ${n === at ? "shadow-[inset_3px_0_0_var(--foreground)]" : ""}`} style={{ width: NAMES }}>
+                <button type="button" data-season-of={n} disabled={!onName} onClick={() => onName?.(n)} className={`${onName ? "nd-press " : ""}sticky left-0 z-10 flex flex-none items-center gap-1.5 bg-background pl-4 text-left`} style={{ width: NAMES }}>
                   <Pic name={n} ctx={ctx} size={28} gone={left?.home} />
                   <span className="min-w-0 flex-1">
-                    <b className={`block truncate text-detail font-semibold leading-tight ${left?.home ? "text-muted-foreground" : ""}`}>{ctx.call(n)}</b>
+                    <b className={`block truncate text-detail font-semibold leading-tight ${onName ? "underline decoration-input underline-offset-[3px]" : ""}`}>{ctx.call(n)}</b>
                     <b className="type-num block text-num-row leading-tight">{signed(total(n)).replace("+", "")}</b>
                   </span>
-                </span>
+                </button>
                 {eps.filter((e) => e <= last).map((e) => {
                   const c = cell(n, e);
                   const yours = started.get(e)!.has(n);
@@ -269,16 +282,15 @@ function Grid({ ctx, lab, kind, names, eps, cell, total, out, onCell, at }: View
                         animate={{ opacity: 1 }}
                         transition={{ duration: T.quick }}
                         className={`type-num relative grid size-full place-items-center overflow-hidden rounded-[1px] ${wide ? "text-row" : "text-badge"}`}
-                        style={filled ? { background: kind.key === "points" ? RAMP[s] : RAMP[3], color: kind.key === "points" ? INK[s] : INK[3] } : c.part ? { boxShadow: `inset 0 0 0 2px ${RAMP[2]}` } : undefined}
+                        style={filled ? { background: kind.key === "points" ? RAMP[s] : c.part ? `linear-gradient(180deg, transparent 46%, ${RAMP[3]} 46%)` : RAMP[3], color: kind.key === "points" ? INK[s] : INK[3], boxShadow: c.part ? `inset 0 0 0 2px ${RAMP[2]}` : undefined } : c.part ? { boxShadow: `inset 0 0 0 2px ${RAMP[2]}` } : undefined}
                       >
                         {kind.key === "points" ? c.v ? <span className={c.v < 0 ? "text-muted-foreground" : ""}>{signed(c.v).replace("+", "")}</span> : <Dot /> : filled || c.part ? null : <Dot />}
                         {yours && <i data-yours aria-hidden className="absolute inset-x-0 top-0 h-[2px] bg-white" />}
                       </m.span>
-                      {home && !past && <i aria-hidden className="absolute bottom-px left-0 right-px h-[3px] bg-live" />}
+                      {home && <i aria-hidden className="absolute bottom-px left-0 right-px h-[3px] bg-live" />}
                     </button>
                   );
                 })}
-                {left?.home && past > 0 && left.ep >= eps[0] - 1 && <span className="type-kicker flex items-center pl-1.5 text-live">Out</span>}
               </div>
             );
           })}
@@ -291,12 +303,16 @@ const Dot = () => <i aria-hidden className="block size-[3px] rounded-full bg-mut
 
 // ---------- the lines ----------
 
-/** One person's season against everyone's: every season a grey line from Episode 1 to where it ended, theirs lit. Under it everyone, each a
- *  small chart on one scale; a tap lights theirs and opens their row, its episodes bars to tap. The chart stays while the list goes by. */
-function Lines({ ctx, lab, kind, names, eps, cell, total, out, onCell, at }: ViewProps & { at: string | null }) {
-  const calm = useReducedMotion();
-  const [lit, setLit] = useState<string>(at && names.includes(at) ? at : names[0]);
-  const one = names.includes(lit) ? lit : names[0];
+/** "12th of 21 · Out in Ep 8", "Tied 1st with Mike". */
+function placeOf(n: string, { ctx, names, total, out }: ViewProps): string {
+  const [mine, same] = [total(n), names.filter((x) => x !== n && total(x) === total(n))];
+  const rank = nth(1 + names.filter((x) => total(x) > mine).length);
+  const gone = out.get(n);
+  return [same.length ? `Tied ${rank} with ${same.length > 2 ? `${same.length} others` : same.map(ctx.call).join(" and ")}` : `${rank} of ${names.length}`, gone?.home ? `Out in Ep ${gone.ep}` : null].filter(Boolean).join(" · ");
+}
+
+/** Everyone's season drawn once: `chart` with one person's lit over the rest in grey, `bars` a person's episodes on the scale everyone shares. */
+function drawSeasons({ ctx, lab, kind, names, eps, cell, out, onCell }: ViewProps, calm: boolean) {
   const run = (n: string) => {
     let t = 0;
     return eps.filter((e) => e <= (out.get(n)?.ep ?? lab.mark)).map((e) => (t += cell(n, e).v));
@@ -308,9 +324,6 @@ function Lines({ ctx, lab, kind, names, eps, cell, total, out, onCell, at }: Vie
   const x = (i: number) => 4 + (i / Math.max(1, eps.length - 1)) * (W - R - 8);
   const y = (v: number) => H - 24 - ((v - lo) / (hi - lo)) * (H - 42);
   const path = (n: string) => runs.get(n)!.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join("");
-  const mine = runs.get(one)!;
-  const end = { x: x(mine.length - 1), y: y(mine[mine.length - 1] ?? 0) };
-  const left = out.get(one);
   const best = Math.max(1, ...names.flatMap((n) => eps.map((e) => cell(n, e).v)));
   const worst = Math.min(0, ...names.flatMap((n) => eps.map((e) => cell(n, e).v)));
   const bars = (n: string, h: number, tap: boolean) => {
@@ -337,45 +350,79 @@ function Lines({ ctx, lab, kind, names, eps, cell, total, out, onCell, at }: Vie
       );
     });
   };
+  const chart = (one: string) => {
+    const mine = runs.get(one)!;
+    const end = { x: x(mine.length - 1), y: y(mine[mine.length - 1] ?? 0) };
+    return (
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Everyone's running total by episode; ${ctx.call(one)} lit`} className="block w-full overflow-visible">
+        <line x1="0" x2={W - R} y1={y(0)} y2={y(0)} stroke="var(--border)" />
+        {eps.map((e, i) => (
+          <text key={e} x={x(i)} y={H - 2} textAnchor="middle" className="type-num fill-muted-foreground text-badge">{e}</text>
+        ))}
+        {names.map((n) => (
+          <path key={n} d={path(n)} fill="none" stroke="var(--edge)" strokeOpacity={0.55} strokeWidth={1.25} strokeLinejoin="round" />
+        ))}
+        {names.filter((n) => out.get(n)?.home).map((n) => {
+          const r = runs.get(n)!;
+          return <circle key={n} cx={x(r.length - 1)} cy={y(r[r.length - 1] ?? 0)} r={2} fill="var(--edge)" />;
+        })}
+        <m.g key={`${one}:${kind.key}:${eps.length}`} initial={calm ? false : { opacity: 0.2, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: T.slow, ease: EASE }}>
+          <path d={path(one)} fill="none" stroke="var(--background)" strokeWidth={7} strokeLinejoin="round" />
+          <path data-lit d={path(one)} fill="none" stroke={RAMP[4]} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
+        </m.g>
+        <foreignObject x={Math.min(end.x + 5, W - 30)} y={Math.max(0, end.y - 15)} width={30} height={30}>
+          <Pic name={one} ctx={ctx} size={30} gone={out.get(one)?.home} />
+        </foreignObject>
+      </svg>
+    );
+  };
+  return { chart, bars };
+}
+
+/** One person's whole season, opened from their name: their line against everyone's, and every episode's number, each a tap to that night. */
+function OneSeason({ name, ...p }: ViewProps & { name: string }) {
+  const { chart, bars } = drawSeasons(p, !!useReducedMotion());
+  return (
+    <div data-one-season={name}>
+      <div className="-mx-4 flex items-end gap-3 px-4 pb-1">
+        <Pic name={name} ctx={p.ctx} size={64} gone={p.out.get(name)?.home} />
+        <b className="type-score text-headline leading-none">{signed(p.total(name)).replace("+", "")}</b>
+        <span className="type-small pb-1 text-muted-foreground">{p.kind.key === "points" ? `points in ${p.ctx.game?.name}` : p.kind.label}</span>
+      </div>
+      {chart(name)}
+      {p.kind.key !== "points" && <Key kind={p.kind} ctx={{ ...p.ctx, game: undefined }} points="" />}
+      <p className="type-label pb-1 pt-4 text-muted-foreground">Episode by episode</p>
+      <div className="flex">{bars(name, 64, true)}</div>
+    </div>
+  );
+}
+
+/** One person's season against everyone's: every season a grey line from Episode 1 to where it ended, theirs lit. Under it everyone, each a
+ *  small chart on one scale; a tap lights theirs and opens their row, its episodes bars to tap. The chart stays while the list goes by. */
+function Lines({ at, ...p }: ViewProps & { at: string | null }) {
+  const { ctx, kind, names, total, out } = p;
+  const [lit, setLit] = useState<string>(at && names.includes(at) ? at : names[0]);
+  const one = names.includes(lit) ? lit : names[0];
+  const { chart, bars } = drawSeasons(p, !!useReducedMotion());
   return (
     <div data-season-lines>
       <div className="sticky top-[94px] z-10 -mx-4 bg-background px-4 pb-3 pt-3">
-        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Everyone's running total by episode; ${ctx.call(one)} lit, ${nth(names.indexOf(one) + 1)} of ${names.length}`} className="block w-full overflow-visible">
-          <line x1="0" x2={W - R} y1={y(0)} y2={y(0)} stroke="var(--border)" />
-          {eps.map((e, i) => (
-            <text key={e} x={x(i)} y={H - 2} textAnchor="middle" className="type-num fill-muted-foreground text-badge">{e}</text>
-          ))}
-          {names.map((n) => (
-            <path key={n} d={path(n)} fill="none" stroke="var(--edge)" strokeOpacity={0.55} strokeWidth={1.25} strokeLinejoin="round" />
-          ))}
-          {names.filter((n) => out.get(n)?.home).map((n) => {
-            const r = runs.get(n)!;
-            return <circle key={n} cx={x(r.length - 1)} cy={y(r[r.length - 1] ?? 0)} r={2} fill="var(--edge)" />;
-          })}
-          <m.g key={`${one}:${kind.key}:${eps.length}`} initial={calm ? false : { opacity: 0.2, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: T.slow, ease: EASE }}>
-            <path d={path(one)} fill="none" stroke="var(--background)" strokeWidth={7} strokeLinejoin="round" />
-            <path data-lit d={path(one)} fill="none" stroke={RAMP[4]} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />
-          </m.g>
-          <foreignObject x={Math.min(end.x + 5, W - 30)} y={Math.max(0, end.y - 15)} width={30} height={30}>
-            <Pic name={one} ctx={ctx} size={30} gone={left?.home} />
-          </foreignObject>
-        </svg>
+        {chart(one)}
         <Key kind={kind.key === "points" ? { key: "points", label: "" } : kind} ctx={{ ...ctx, game: undefined }} points={`Points in ${ctx.game?.name ?? ""}, added up`} />
       </div>
       <ul>
-        {names.map((n, i) => {
+        {names.map((n) => {
           const on = n === one;
           const gone = out.get(n);
           return (
-            <li key={n} ref={n === at ? bring : undefined} className={`-mx-4 border-t border-border px-4 ${on ? "chosen pb-3" : ""}`}>
+            <li key={n} ref={n === at ? bring : undefined} className={`-mx-4 border-t border-border px-4 scroll-mt-[346px] ${on ? "bg-card pb-3" : ""}`}>
               <button type="button" data-line-row={n} aria-pressed={on} onClick={() => setLit(n)} className={`nd-press flex w-full items-center gap-2.5 text-left ${on ? "h-[72px]" : "h-[52px]"}`}>
                 <Pic name={n} ctx={ctx} size={on ? 52 : 32} gone={gone?.home} />
                 <span className={`min-w-0 ${on ? "flex-1" : "w-[82px] flex-none"}`}>
                   <b className={on ? "type-caption block text-num-lead leading-none" : "type-row block truncate"}>{ctx.call(n)}</b>
                   {on && (
                     <span className="type-small mt-1 block text-muted-foreground">
-                      {nth(i + 1)} of {names.length}
-                      {gone?.home && ` · Out in Ep ${gone.ep}`}
+                      {placeOf(n, p)}
                     </span>
                   )}
                 </span>

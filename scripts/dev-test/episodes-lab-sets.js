@@ -46,6 +46,8 @@ module.exports = {
   ],
   // The other three fixes, a second opinion, and one kept.
   fixes: [
+    { name: "f-mode", at: lab("d=remix&ep=8"), steps: ["[data-fix-something]"] },
+    { name: "f-linked", at: lab("d=remix&ep=8"), steps: [...fix, "[data-twins]", "[data-linked]"] },
     { name: "f-another", at: lab("d=remix&ep=6&case=missing"), steps: ['[data-moment="6:tribeImmunity"]', '[data-fix="another"]'] },
     { name: "f-another-out", at: lab("d=remix&ep=6&case=missing"), steps: ['[data-moment="6:tribeImmunity"]', '[data-fix="another"]', '[data-who="Dina"]'] },
     { name: "f-another-fixed", at: lab("d=remix&ep=6&case=missing"), steps: ['[data-moment="6:tribeImmunity"]', '[data-fix="another"]', '[data-who="Dina"]', "[data-send-fix]", wait(5200)] },
@@ -69,7 +71,12 @@ module.exports = {
     { name: "l-kilby", at: lab("tab=cast&v=lines&who=Danny Kilby") },
     { name: "l-immunity", at: lab("tab=cast&v=lines"), steps: ['[data-kind="immunity"]'] },
     { name: "g-totals", at: lab("tab=cast&v=grid&by=totals") },
+    { name: "b-points", at: lab("tab=cast"), whole: true },
+    { name: "b-kilby", at: lab("tab=cast"), steps: ['[data-season-of="Danny Kilby"]'] },
+    { name: "b-kilby-immunity", at: lab("tab=cast"), steps: ['[data-kind="immunity"]', '[data-season-of="Danny Kilby"]'] },
+    { name: "b-square", at: lab("tab=cast"), steps: ['[data-cell="Danny Kilby:8"]'] },
     { name: "door-kilby", at: lab("d=remix&ep=8"), steps: [P("Danny Kilby")] },
+    { name: "door-kilby-season", at: lab("d=remix&ep=8"), steps: [P("Danny Kilby"), '[data-door="season"]', wait(900)] },
   ],
   // Another show, or another viewer.
   other: [
@@ -77,6 +84,6 @@ module.exports = {
     { name: "rundown", at: lab("d=rundown") },
     { name: "scorecard", at: lab("d=scorecard") },
     { name: "reel", at: lab("d=reel") },
-    { name: "grid", at: lab("tab=cast&v=grid") },
+    { name: "grid", at: lab("tab=cast") },
   ],
 };

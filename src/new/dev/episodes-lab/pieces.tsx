@@ -4,8 +4,8 @@
 // halves in their colour, drawn for people and tribes), the vote board, a face with its night on it, the season's rail, a number that rolls,
 // and the checker's lower third. One sign, one meaning (R3): leaving is a grey photo and a red word, a tribe is a field with its name on it,
 // white along the top is yours. Development only.
-import { useState, type CSSProperties, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Crown } from "lucide-react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Crown, Plus, X } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "@/components/motion";
 import { colourField } from "../../sports/team-field";
 import { Tag, useShowField } from "../../show/tonight/parts";
@@ -13,7 +13,7 @@ import { EASE, EASE_IN_OUT, T } from "../../show/tonight/motion";
 import type { Lab } from "../../show/tonight/data";
 import type { Ctx } from "./fix";
 import { newsFor, newsOf, useFixes, type Fixing } from "./store";
-import { ended, finalist, paidOf, signed, sum, whoOf, worthOf, type Moment, type Unit } from "./moments";
+import { ended, finalist, paidOf, pointsFor, signed, sum, whoOf, worthOf, type Moment, type Unit } from "./moments";
 
 // ---------- numbers ----------
 
@@ -60,8 +60,8 @@ export const tribeField = (ctx: Ctx, name: string, state: "lit" | "rest" = "lit"
   const c = ctx.sc.groups.find((g) => g.name === name)?.color;
   return c ? colourField(c, state) : "var(--secondary)";
 };
-/** A tribe's plate: lit at the top where its name is, deep at the foot where its people are. */
-export const tribePlate = (ctx: Ctx, name: string) => `linear-gradient(180deg, ${tribeField(ctx, name)}, ${tribeField(ctx, name, "rest")})`;
+/** A tribe's plate: its deep field, lit in a band along the top (a whole panel of Dina's red sat beside the red word for leaving). */
+export const tribePlate = (ctx: Ctx, name: string) => `linear-gradient(180deg, ${tribeField(ctx, name)} 0 6px, ${tribeField(ctx, name, "rest")} 6px)`;
 /** A tribe as its field with its name in it; a person as their photo. */
 export function UnitPic({ u, ctx, size = 44, gone }: { u: Unit; ctx: Ctx; size?: number; gone?: boolean }) {
   if (!u.group) return <Pic name={u.name} ctx={ctx} size={size} gone={gone} />;
@@ -93,25 +93,19 @@ export function wayOf(mo: Moment): string {
   return /^\w{5,8}ed\s/.exec(mo.label)?.[0].trim() ?? "Out";
 }
 const leftWords = (mo: Moment) => (/^other$/i.test(mo.label) ? "Went home" : mo.label);
-/** What it was worth, in words that say whose it is: "You +4" when it paid you, "+1 each" when it paid others. */
+/** What it was worth, the same sum everywhere; and when it paid you, how much, in words, under it. */
 export function Worth({ mo, ctx, className = "" }: { mo: Moment; ctx: Ctx; className?: string }) {
   const paid = paidOf(mo, ctx.game, ctx.facts);
   const each = worthOf(mo, ctx.game, ctx.facts);
   if (each == null || mo.kind === "group") return null;
   const many = sum(mo.units.map((u) => u.people.length)) > 1;
   return (
-    <span data-worth className={`flex-none whitespace-nowrap ${className}`}>
-      {paid ? (
-        <>
-          <span className="type-small font-bold">You </span>
-          <Num v={paid} className="type-num text-num" />
-        </>
-      ) : (
-        <>
-          <Num v={each} className="type-num text-num opacity-70" />
-          {many && <span className="type-small opacity-70"> each</span>}
-        </>
-      )}
+    <span data-worth className={`flex-none whitespace-nowrap text-right ${className}`}>
+      <span className="block leading-none">
+        <Num v={each} className="type-num text-num" />
+        {many && <span className="type-small opacity-70"> each</span>}
+      </span>
+      {!!paid && <b className="type-small mt-0.5 block font-bold leading-none">{signed(paid)} to you</b>}
     </span>
   );
 }
@@ -121,7 +115,7 @@ const Band = () => <span aria-hidden className="nd-busy-band motion-reduce:hidde
 export function StateTag({ state }: { state: Fixing["state"] }) {
   return (
     <Tag tone={state === "fixed" ? "good" : "quiet"} className="relative overflow-hidden">
-      {{ checking: "Being checked", fixed: "Fixed", kept: "Kept" }[state]}
+      {{ checking: "Being checked", fixed: "Fixed", kept: "No change" }[state]}
       {state === "checking" && <Band />}
     </Tag>
   );
@@ -132,7 +126,11 @@ export function News({ f, className = "" }: { f: Fixing | undefined; className?:
   return (
     <span data-news={f.state} className={`flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 ${className}`}>
       <StateTag state={f.state} />
-      <span className="type-small">{f.state === "kept" ? f.says : `${f.by}: ${f.says}`}</span>
+      <span className="type-small">
+        {f.state !== "kept" && `${f.by}: `}
+        {f.says}
+        {f.struck && <s className="ml-1 text-muted-foreground decoration-1">{f.label}</s>}
+      </span>
     </span>
   );
 }
@@ -143,16 +141,17 @@ const fadeIn = (side: "left" | "right", hold = 58): CSSProperties => {
   const mask = `linear-gradient(${side === "left" ? "90deg" : "270deg"}, #000 ${hold}%, rgba(0,0,0,.4) ${hold + 20}%, transparent 100%)`;
   return { maskImage: mask, WebkitMaskImage: mask };
 };
-const SEAM: CSSProperties = { maskImage: "linear-gradient(90deg, transparent, #000 80px)", WebkitMaskImage: "linear-gradient(90deg, transparent, #000 80px)", marginLeft: -40, paddingLeft: 60 };
+const SEAM: CSSProperties = { maskImage: "linear-gradient(90deg, transparent, #000 44px)", WebkitMaskImage: "linear-gradient(90deg, transparent, #000 44px)", marginLeft: -44, paddingLeft: 52 };
 
 /** A name rising out of its baseline as the plate comes into view (once). */
 function PlateName({ children, size, right, calm }: { children: ReactNode; size: string; right?: boolean; calm: boolean }) {
   return (
-    <span className={`block overflow-hidden pb-[.08em] ${right ? "text-right" : ""}`}>
-      <m.span className={`type-caption block leading-[.94] text-white [text-shadow:0_1px_10px_rgba(0,0,0,.55)] ${size}`} initial={calm ? false : { y: "104%" }} whileInView={{ y: 0 }} viewport={{ once: true }} transition={{ duration: T.slow, delay: 0.1, ease: EASE }}>
+    // The mask is what's watched: the name itself starts outside it, so on its own it would never count as in view.
+    <m.span className={`block overflow-hidden pb-[.08em] ${right ? "text-right" : ""}`} initial={calm ? false : "off"} whileInView="on" viewport={{ once: true }}>
+      <m.span className={`type-caption block leading-[.94] text-white [text-shadow:0_1px_10px_rgba(0,0,0,.55)] ${size}`} variants={{ off: { y: "104%" }, on: { y: 0 } }} transition={{ duration: T.slow, delay: 0.1, ease: EASE }}>
         {children}
       </m.span>
-    </span>
+    </m.span>
   );
 }
 
@@ -296,9 +295,12 @@ const voteWords = (mo: Moment) => (/^received votes/i.test(mo.label) ? "Got vote
 export function VoteBoard({ moments, ctx, onOpen, className = "" }: { moments: Moment[]; ctx: Ctx; onOpen: (m: Moment) => void; className?: string }) {
   const { fixes } = useFixes();
   if (!moments.length) return null;
+  // How they voted, then who was voted for: the rulebook lists its counts the other way round.
+  const votes = (x: Moment) => (/^voted/i.test(x.label) ? 0 : 1);
+  const rows = moments.slice().sort((a, b) => votes(a) - votes(b) || Number(/against/i.test(a.label)) - Number(/against/i.test(b.label)));
   return (
     <div data-votes className={`rounded-[4px] bg-card px-3.5 ${className}`}>
-      {moments.map((mo, i) => {
+      {rows.map((mo, i) => {
         const names = mo.units.flatMap((u) => u.people);
         return (
           <button key={mo.key} type="button" data-moment={mo.key} onClick={() => onOpen(mo)} className={`nd-press flex min-h-[60px] w-full items-center gap-3 py-2 text-left ${i ? "border-t border-border" : ""}`}>
@@ -308,7 +310,8 @@ export function VoteBoard({ moments, ctx, onOpen, className = "" }: { moments: M
               <span className="type-small block text-muted-foreground">{names.map(ctx.call).join(", ")}</span>
               <News f={newsOf(fixes, mo.ep, mo.type)} className="mt-1" />
             </span>
-            <FaceRow names={names} ctx={ctx} size={28} max={3} />
+            <FaceRow names={names} ctx={ctx} size={28} max={4} />
+            <Worth mo={mo} ctx={ctx} className="min-w-[42px] [&_.type-small]:hidden" />
           </button>
         );
       })}
@@ -318,15 +321,16 @@ export function VoteBoard({ moments, ctx, onOpen, className = "" }: { moments: M
 
 // ---------- a person's night on their face ----------
 
-/** A moment as a chip: the rulebook's mark where it's two words or more and no other moment has it ("Cancelled votes"), else its own words
- *  without their alternatives ("Played an idol", not "an idol or advantage"); a win names its part ("Won Immunity"). */
+/** A moment as a chip: the rulebook's own words without their alternatives ("Played an idol", not "an idol or advantage"), or its mark where those
+ *  run long ("Cancelled votes"). */
 export function chipOf(mo: Moment, ctx: Ctx): string {
   if (mo.kind === "elimination") return wayOf(mo);
   const { marks = {}, labels } = ctx.sc;
   const mark = marks[mo.type];
   const plain = voteWords(mo).replace(/ or \w+(?=$| (?:that|to|used|from|in|on|privately)\b)/g, "").replace(/ privately$/, "");
   const twin = Object.entries(marks).some(([k, v]) => v === mark && labels[k] !== labels[mo.type]);
-  return mark && /\s/.test(mark) && !/\bthem$/.test(mark) && !twin && !/^won /i.test(mo.label) ? mark : plain;
+  // The mark only where the words themselves run long: a mark cut to fit ("Played a Shot") says less than the words.
+  return plain.length > 30 && mark && /\s/.test(mark) && !/\bthem$/.test(mark) && !twin ? mark : plain;
 }
 
 /**
@@ -338,10 +342,16 @@ export function FaceCard({ name, night, points, ctx, ep, yours, onOpen, i = 0 }:
   const calm = useReducedMotion();
   const f = newsFor(fixes, ep, name);
   const gone = night.find((x) => x.kind === "elimination" && !ended(x) && !finalist(x));
-  // What only a few did; and how the vote fell for them, quiet, where that leaves the number unexplained.
+  // What only a few did, and every line that scored: the lines on a card always add up to its number.
   const all = night.filter((x) => x.kind !== "elimination");
-  const chips = all.filter((x) => !x.minor);
-  if (chips.length < 2) chips.push(...all.filter((x) => x.minor).slice(0, 2 - chips.length));
+  const pays = (x: Moment) => (ctx.game ? sum(pointsFor(x, ctx.game, name, ctx.facts)) : 0);
+  const chips = [...all.filter((x) => !x.minor), ...all.filter((x) => x.minor && pays(x))];
+  if (!chips.length && !gone) chips.push(...all.slice(0, 1));
+  // The card keeps its height while a fix lands, so the page under it never moves.
+  const hold = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (f?.state === "checking" && !f.landed && hold.current) hold.current.style.minHeight = `${hold.current.offsetHeight}px`;
+  }, [f?.state, f?.landed]);
   return (
     <m.button
       type="button"
@@ -359,16 +369,17 @@ export function FaceCard({ name, night, points, ctx, ep, yours, onOpen, i = 0 }:
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-1/2 bg-[linear-gradient(180deg,transparent,rgba(8,10,16,.88))]" />
         {yours && <i data-yours aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-white shadow-[0_2px_4px_rgba(0,0,0,.6)]" />}
         {gone && <Tag tone="live" className="absolute left-0 top-2">{wayOf(gone)}</Tag>}
-        <span className="absolute inset-x-2 bottom-1.5 flex items-end justify-between gap-1 text-white">
+        <span className="absolute inset-x-1.5 bottom-1.5 flex items-end justify-between gap-1 text-white">
           <b className={`type-caption min-w-0 leading-none ${ctx.call(name).length > 7 ? "text-detail" : "text-body"}`}>{ctx.call(name)}</b>
           {points != null && <Num v={points} className="type-num flex-none text-num leading-none" />}
         </span>
       </span>
-      <span className="flex flex-1 flex-col items-start gap-1.5 px-2 pb-2.5 pt-2">
+      <span ref={hold} className="flex flex-1 flex-col gap-1.5 px-1.5 pb-2.5 pt-2">
         <AnimatePresence initial={false}>
           {chips.map((x) => (
-            <m.span key={x.type} data-chip={x.type} className={`block text-detail leading-[1.22] ${x.minor ? "text-muted-foreground" : "font-medium"}`} exit={calm ? { opacity: 0 } : { y: -14, opacity: 0, transition: { duration: T.standard, ease: EASE } }} layout={calm ? false : "position"} transition={{ duration: T.standard, delay: 0.3, ease: EASE }}>
-              {chipOf(x, ctx)}
+            <m.span key={x.type} data-chip={x.type} className="flex items-baseline justify-between gap-1 text-detail font-medium leading-[1.2]" exit={calm ? { opacity: 0 } : { y: -14, opacity: 0, transition: { duration: T.standard, ease: EASE } }} layout={calm ? false : "position"} transition={{ duration: T.standard, delay: 0.3, ease: EASE }}>
+              <span className="min-w-0">{chipOf(x, ctx)}</span>
+              {pays(x) !== 0 && <b className="type-num flex-none text-detail">{signed(pays(x))}</b>}
             </m.span>
           ))}
         </AnimatePresence>
@@ -457,13 +468,13 @@ export function movedWords(f: Fixing): string {
   const say = (l: (typeof lines)[number]) => `${l.who} ${signed(l.d)} in ${l.game}`;
   const lead = lines.find((l) => l.you) ?? lines[0];
   const others = new Set(lines.filter((l) => l.who !== lead?.who).map((l) => l.who)).size;
-  const moved = !lead ? "No points change" : `${say(lead)}${others ? `, and ${others} ${others === 1 ? "other changes" : "others change"}` : ""}`;
+  const moved = !lead ? "No game changes" : `${say(lead)}${others ? `, and ${others} ${others === 1 ? "other changes" : "others change"}` : ""}`;
   return `${moved} · ${w.places.length ? `${w.places.length === 1 ? "a place changes" : `${w.places.length} places change`}` : "no places change"}`;
 }
 
 /** Over the tab bar while a fix is checked, then as it lands: a broadcast correcting itself. Several at once are one check. */
-export function LowerThird({ ep }: { ep: number }) {
-  const { fixes, takeBack } = useFixes();
+export function LowerThird({ ep, onAdd }: { ep: number; onAdd?: () => void }) {
+  const { fixes, takeBack, fixing, setFixing } = useFixes();
   const calm = useReducedMotion();
   const [shut, setShut] = useState<number[]>([]);
   const live = fixes.filter((f) => f.ep === ep && f.state !== "kept" && f.id > 0 && !shut.includes(f.id));
@@ -473,9 +484,21 @@ export function LowerThird({ ep }: { ep: number }) {
   return (
     <div aria-live="polite" className="nd-fixed-x pointer-events-none fixed bottom-[calc(66px+env(safe-area-inset-bottom,0px))] z-20 overflow-hidden">
       <AnimatePresence>
-        {f && (
+        {fixing && onAdd && (
+          <m.div key="ask" data-fixing initial={calm ? { opacity: 0 } : { y: "105%" }} animate={{ y: 0, opacity: 1 }} exit={calm ? { opacity: 0 } : { y: "105%" }} transition={{ duration: T.standard, ease: EASE }} className="pointer-events-auto flex min-h-[68px] items-center gap-3 bg-plate px-4 text-plate-foreground">
+            <b className="type-row min-w-0 flex-1">Tap what’s wrong</b>
+            <button type="button" data-fixing-add onClick={onAdd} className="nd-press type-row flex h-11 flex-none items-center gap-1.5 rounded-[3px] px-3 font-bold outline-1 -outline-offset-1 outline-edge">
+              <Plus className="size-[18px]" aria-hidden />
+              Something’s missing
+            </button>
+            <button type="button" aria-label="Stop fixing" onClick={() => setFixing(false)} className="nd-press -mr-2 grid size-11 flex-none place-items-center">
+              <X className="size-5" aria-hidden />
+            </button>
+          </m.div>
+        )}
+        {f && !fixing && (
           <m.div key="third" data-lower-third={f.state} initial={calm ? { opacity: 0 } : { y: "105%" }} animate={{ y: 0, opacity: 1 }} exit={calm ? { opacity: 0 } : { y: "105%" }} transition={{ duration: T.standard, ease: EASE }} className="pointer-events-auto relative flex min-h-[68px] items-stretch overflow-hidden bg-plate text-plate-foreground">
-            <span className={`type-caption relative flex w-[92px] flex-none items-center overflow-hidden py-2 pl-4 pr-5 text-body leading-[1.02] [clip-path:polygon(0_0,100%_0,calc(100%_-_14px)_100%,0_100%)] ${done ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>
+            <span className={`type-caption relative flex w-[88px] flex-none items-center overflow-hidden py-2 pl-4 pr-4 text-body leading-[1.02] [clip-path:polygon(0_0,100%_0,calc(100%_-_14px)_100%,0_100%)] ${done ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground"}`}>
               <AnimatePresence mode="popLayout" initial={false}>
                 <m.span key={f.state} initial={calm ? { opacity: 0 } : { y: 40 }} animate={{ y: 0, opacity: 1 }} exit={calm ? { opacity: 0 } : { y: -40 }} transition={{ duration: T.standard, ease: EASE }}>
                   {done ? "Fixed" : "Being checked"}
@@ -485,14 +508,15 @@ export function LowerThird({ ep }: { ep: number }) {
             </span>
             <span className="flex min-w-0 flex-1 flex-col justify-center py-2 pl-2">
               <b className="type-row block leading-tight">{checking.length > 1 ? `${checking.length} fixes, one check` : f.says}</b>
-              <span className="type-small block text-plate-muted">{done ? movedWords(f) : checking.length > 1 ? checking.map((x) => x.says).join(" · ") : f.label}</span>
+              {checking.length < 2 && <span className={`type-small block ${f.struck ? "text-plate-muted line-through decoration-1" : ""}`}>{f.label}</span>}
+              <span className="type-small block text-plate-muted">{done ? movedWords(f) : checking.length > 1 ? checking.map((x) => x.says).join(" · ") : f.asking}</span>
             </span>
             {done ? (
               <button type="button" data-third-close aria-label="Close" onClick={() => setShut((s) => [...s, ...live.map((x) => x.id)])} className="nd-press type-row min-h-11 flex-none px-4 font-bold">
                 OK
               </button>
             ) : (
-              <button type="button" data-take-back onClick={() => takeBack(f.id)} className="nd-press type-row min-h-11 w-[76px] flex-none pr-3 text-right font-bold leading-tight underline decoration-1 underline-offset-4">
+              <button type="button" data-take-back onClick={() => takeBack(f.id)} className="nd-press min-h-11 flex-none whitespace-nowrap pl-2 pr-4 text-detail font-bold underline decoration-1 underline-offset-4">
                 Take it back
               </button>
             )}
