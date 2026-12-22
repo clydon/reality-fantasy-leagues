@@ -154,7 +154,7 @@ async function questionGames(pool, couch, events) {
        FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId'
        JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
        JOIN season_events e ON e.season_id = ss.id AND e.episode = (l.settings->>'startEpisode')::int
-      WHERE l.couch_id = $1 AND l.settings->'questions'->0->>'id' ~ '^(total|part|most)' AND e.event_id = ANY($2::text[])`,
+      WHERE l.couch_id = $1 AND l.settings->'questions'->0->>'id' ~ '^(total|part|most|line)' AND e.event_id = ANY($2::text[])`,
     [couch, Object.values(events).map(String)]
   );
   const key = Object.fromEntries(Object.entries(events).map(([k, id]) => [String(id), k]));
@@ -206,7 +206,8 @@ async function up(pool, o = {}) {
   // the calls are: the first answer starts each question's game, later ones join. The total's line is the one the screen shows. A
   // most's answer is a person's ESPN id (the season's people hold them once its fill is in: a moment after the call made the season),
   // one of the server's two (src/lib/sports/ask-people.ts: each team's most projected in the tape's recorded week who's on its roster,
-  // else its season's leader), so each is said below as the side whose plate it is; one the game doesn't ask now is left out, noted.
+  // else its season's leader), so each is said below as the side whose plate it is; one the game doesn't ask now is left out, noted; one it asks of a single player
+  // at his own number ("line.PYDS") is answered over and under in turn.
   const ask = async (who, event, home, id, answer, line) => {
     const me = await w.call(who);
     let r;
@@ -221,8 +222,10 @@ async function up(pool, o = {}) {
   const plates = async (event, home, stat) => {
     const away = w.espn.events.find((e) => e.id === event).away;
     const r = await (await w.call("alex")).call("GET", `/api/sports/matchup?league=${encodeURIComponent(FB)}&event=${event}&away=${away}&home=${home}`);
-    const two = (r.body?.most ?? []).find((m) => m.stat === stat)?.people;
-    return two ? { [away]: two[0].id, [home]: two[1].id } : null;
+    const m = (r.body?.most ?? []).find((x) => x.stat === stat);
+    // No two close enough: one player at his own number (lane 6 part 61), answered over and under in turn.
+    if (m?.line !== undefined) return { line: m.line };
+    return m ? { [away]: m.people[0].id, [home]: m.people[1].id } : null;
   };
   const asks = [
     [BK, KC, "total", [["riley", "over"], ["alex", "under"], ["jordan", "over"]], 44.5],
@@ -246,6 +249,10 @@ async function up(pool, o = {}) {
     const two = id.startsWith("most.") ? await plates(event, home, id.slice(5)) : null;
     if (id.startsWith("most.") && !two) {
       notes.push(`${id} isn't asked on ${event} now: nobody answered it`);
+      continue;
+    }
+    if (two?.line !== undefined) {
+      for (const [i, [who]] of answers.entries()) await ask(who, event, home, id.replace("most.", "line."), i % 2 ? "under" : "over", two.line);
       continue;
     }
     for (const [who, answer] of answers) await ask(who, event, home, id, two ? two[answer] : answer, line);

@@ -51,10 +51,17 @@ export function sportsGameName(g: { name: string; gameName?: string; on: { what:
   return `${name} · ${what}`;
 }
 
+/** How an over/under was asked: the total as a question (true), a player to a number ("reach": "Mahomes gets 246 or more passing
+ *  yards?", lane 6 part 61), else a line you picked over or under yourself. */
+export type Asked = boolean | "reach";
+/** A question's (game-asks.ts's ids: "total", "line.PYDS"), shown as its answers are made. */
+export const askedAs = (q: { id: string; shown?: unknown }): Asked => (q.shown !== "picked" && q.shown !== true ? false : q.id === "total" ? true : /^line\./.test(q.id) ? "reach" : false);
+
 /** What someone said to a total. Asked as "More than 44 points?" (`asked`), its answers in the same whole numbers, "More than 44" and
  *  "44 or fewer": "Under 44.5" under that question took a second to square (lane 6 part 59). Any other line keeps its over and under. */
-export function totalSaid(mine: string, line: number | null, asked = false): string {
+export function totalSaid(mine: string, line: number | null, asked: Asked = false): string {
   const over = mine === "over";
+  if (asked === "reach" && line !== null) return over ? `${Math.ceil(line)} or more` : `${Math.floor(line)} or fewer`;
   if (asked && line !== null) return over ? `More than ${Math.floor(line)}` : `${Math.floor(line)} or fewer`;
   return `${over ? "Over" : "Under"}${line !== null ? ` ${line}` : ""}`;
 }

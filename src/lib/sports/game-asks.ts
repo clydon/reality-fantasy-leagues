@@ -1,5 +1,6 @@
 import { lineOver, makeSpec, partChoices, pointsPerGame, scoreWord, type MakeAsk } from "./make-game";
 import { sportOf } from "./index";
+import { totalSaid } from "./play-name";
 import { TeamSport } from "./sport";
 import type { LeaderRow } from "./matchup-game";
 import type { YardStat } from "./projections";
@@ -10,7 +11,8 @@ import type { YardStat } from "./projections";
 // Beside who wins (the Call it, the screen's hero) the game's own data offers more: the total ("More than 44 points in all?", from the
 // game's line, else the sport's points a game), a part's winner ("Who scores more in the 1st half?", the sport's first part), who has
 // the most of a stat (one question a leaders' category: "Most passing yards?", each team's likeliest for it, faces, or "Who has more
-// passing yards?" between two closer: ask-people.ts), and the 2nd half's winner. The first two are open on the screen; the rest are under its fold, More ways to play (`folded`). Each is a Make a
+// passing yards?" between two closer: ask-people.ts; with no fair pair, one player at his own projection, "Mahomes gets 246 or more
+// passing yards?": lane 6 part 61), and the 2nd half's winner. The first two are open on the screen; the rest are under its fold, More ways to play (`folded`). Each is a Make a
 // game question (make-game.ts makeSpec) with its own id and plain words, so the server builds its spec from the offer, never from one
 // the phone sends. Pure: the screen and the server share it; tests/sports-game-asks.test.js.
 //
@@ -38,20 +40,24 @@ export interface AskPerson {
   photo?: string | null;
   stat?: string | null;
   projected?: number | null;
+  /** Their team's id: one player's question says whose they are (a pair's are away's then home's). */
+  team?: string | null;
 }
 
 /** One most question as a game has it: the stat, its words ("passing yards") and its two people, away's then home's. `between`: they
- *  aren't both the likeliest for it (someone else may lead the game), so it asks who has more, and is settled between the two alone. */
+ *  aren't both the likeliest for it (someone else may lead the game), so it asks who has more, and is settled between the two alone.
+ *  `line` (a half point): no two are close enough to compare, so it's the one projected the most, at his own number. */
 export interface MostFacts {
   stat: string;
   words: string;
   people: AskPerson[];
   between?: true;
+  line?: number;
 }
 
 /** A question the screen offers on one game. */
 export interface GameAsk {
-  /** Its question's id in its game, and what the couch's game for it is found by: "total", "part.h1", "most.PYDS". */
+  /** Its question's id in its game, and what the couch's game for it is found by: "total", "part.h1", "most.PYDS", "line.PYDS". */
   id: string;
   /** Its words ("More than 44 points in all?"). */
   ask: string;
@@ -63,8 +69,10 @@ export interface GameAsk {
   answers: AskAnswer[];
   /** What makeSpec builds it from. */
   make: MakeAsk;
-  /** The line, for the total (a half point, said as the whole number under it). */
+  /** The line, for the total (a half point, said as the whole number under it) and one player's number (said as the one over it). */
   line: number | null;
+  /** One player's question: who. */
+  player?: AskPerson;
   /** For a part: the periods it covers, first to last (the line score's columns the result is read from). */
   periods: [number, number] | null;
   /** A part that runs to the game's end (the 2nd half): overtime's periods count in it too, as the engine's window counts them. */
@@ -99,7 +107,11 @@ export function asksMost(league: string): boolean {
 }
 
 /** The question ids this module makes: a game whose one question has one is a question on one game. */
-export const ASK_ID = /^(total|part\.[a-z0-9]{1,8}|most\.[A-Z0-9_]{1,16})$/;
+export const ASK_ID = /^(total|part\.[a-z0-9]{1,8}|(most|line)\.[A-Z0-9_]{1,16})$/;
+
+/** The stat a player question is about ("most.PYDS", "line.PYDS": passing yards), its leaders' category with its words; undefined for
+ *  any other question. */
+export const leaderOfAsk = (id: string) => LEADER_STATS.find((c) => id === `most.${c.stat}` || id === `line.${c.stat}`);
 
 /** A person's answer as the screen sends it: the provider's id for them (`espn:930291`). */
 export const PERSON_ID = /^[a-z]+:[\w.-]{1,40}$/;
@@ -163,7 +175,8 @@ export function gameAsks(league: string, f: AskFacts): GameAsk[] {
   const partAsk = (part: (typeof parts)[number], folded: boolean): GameAsk => ({
     id: `part.${part.id.replace(/[^a-z0-9]/g, "").slice(0, 8)}`,
     ask: `Who scores more in ${part.the}?`,
-    name: `Who scores more in ${part.the}?`,
+    // "Who scores more in the 2nd half?" lost its "half" on a long matchup's lists.
+    name: `Who wins ${part.the}?`,
     shape: "side",
     answers: teams,
     make: { kind: "winner", stat: "score", part: part.part, words: { label: part.label, in: part.in, the: part.the, closes: part.closes } },
@@ -177,6 +190,26 @@ export function gameAsks(league: string, f: AskFacts): GameAsk[] {
   if (first?.part) out.push(partAsk(first, false));
   // Who has the most of each leaders' category, one player a team (a choice, never one name), or who has more between two closer ones.
   for (const m of f.most ?? []) {
+    // One player at his own projection, where no two are close enough to compare: a line of his, answered in its whole numbers.
+    if (m.line !== undefined && m.people.length === 1 && /^[A-Z0-9_]{1,16}$/.test(m.stat) && sport.stat(m.stat) && !out.some((o) => o.id === `line.${m.stat}`)) {
+      const who = m.people[0];
+      const ask = `${who.name} gets ${totalSaid("over", m.line, "reach")} ${m.words}?`;
+      out.push({
+        id: `line.${m.stat}`,
+        ask,
+        // Short enough to stay whole beside the matchup and its week (60 letters: start-game.ts gameName).
+        name: `${who.name} ${Math.ceil(m.line)}+ ${m.words}`,
+        shape: "yesNo",
+        answers: ["over", "under"].map((v) => ({ value: v, label: totalSaid(v, m.line!, "reach") })),
+        make: { kind: "ou", stat: m.stat, line: m.line, of: who.id, ofName: who.name, part: null, words: whole },
+        line: m.line,
+        player: who,
+        periods: null,
+        toEnd: false,
+        folded: true,
+      });
+      continue;
+    }
     if (m.people.length < 2 || !/^[A-Z0-9_]{1,16}$/.test(m.stat) || !sport.stat(m.stat) || out.some((o) => o.id === `most.${m.stat}`)) continue;
     const ask = m.between ? `Who has more ${m.words}?` : `Most ${m.words}?`;
     out.push({

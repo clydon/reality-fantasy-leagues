@@ -13,6 +13,7 @@ import { seasonSchedules } from "../schedule";
 import { gamesHere, markOver, viewWithCalls, type GameHere, type Seat } from "../season-games";
 import { games, type Game } from "../show-space";
 import { shortOf } from "@/lib/sports/teams";
+import { askedAs } from "@/lib/sports/play-name";
 import { glanceCats } from "@/lib/sports/categories-view";
 import { matchNow, type GlanceBank, type GlanceBracket, type GlanceCats, type GlanceMatch, type GlanceSquares } from "@/lib/sports/game-glance";
 import Bracket from "@/lib/game/sequence/bracket.js";
@@ -48,8 +49,9 @@ export interface SportPick {
   last?: string | null;
   /** An over/under's line, as it played. */
   line: number | null;
-  /** The total asked as a question ("More than 44 points?": game-asks.ts), so what you said is said in its words (totalSaid). */
-  asked?: true;
+  /** The total asked as a question ("More than 44 points?": game-asks.ts), or a player to a number ("reach"), so what you said is said
+   *  in its words (play-name.ts askedAs, totalSaid). */
+  asked?: true | "reach";
   /** Right or wrong once known; off (a push, called off, a voided pick); waiting (not played or not settled yet). */
   outcome: PickOutcome;
   /** What it earned (null: counted on the question's whole, a week's pick). */
@@ -298,7 +300,7 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
       const it = named(a.answer);
       const outcome = outcomeOf(v, () => Spec.isRight(q, v as Verdict, me, list, w.facts));
       const points = outcome === "right" || outcome === "wrong" ? (earned.get(`${q.id}|${a.episode}`)?.get(h.playerId) ?? 0) : null;
-      picks.push({ q: q.id, answer: q.answer, event: null, mine: it, name: q.answer === "person" && it ? (cast.get(it) ?? null) : null, ...(q.answer === "person" ? { number: numberOf(it), last: lastOf(it) } : {}), line: lineOf(v), ...(q.id === "total" && (q as { shown?: unknown }).shown === "picked" ? { asked: true as const } : {}), outcome, points, episode: a.episode });
+      picks.push({ q: q.id, answer: q.answer, event: null, mine: it, name: q.answer === "person" && it ? (cast.get(it) ?? null) : null, ...(q.answer === "person" ? { number: numberOf(it), last: lastOf(it) } : {}), line: lineOf(v), ...((asked) => (asked ? { asked } : {}))(askedAs(q as { id: string; shown?: unknown })), outcome, points, episode: a.episode });
     }
   }
   // Head to head is scored once anyone has a record (a categories game's table has no points: lane 6 S4).
@@ -411,7 +413,7 @@ export function resultFrom(p: SportPart, game: { leagueId: string; name: string 
     winners: p.winners.map((w) => ({ id: idOf(w), name: w.name, you: w.you, bot: w.bot })),
     seats: p.seats ?? [],
     level: p.level,
-    picks: p.picks.map((x) => ({ q: x.q, answer: x.answer, event: x.episode === null ? x.event : (one ?? events.byEp.get(x.episode)?.[0] ?? null), mine: x.mine, name: x.name, ...(x.number ? { number: x.number } : {}), ...(x.last ? { last: x.last } : {}), line: x.line, ...(x.asked ? { asked: true as const } : {}), outcome: x.outcome, points: x.points })),
+    picks: p.picks.map((x) => ({ q: x.q, answer: x.answer, event: x.episode === null ? x.event : (one ?? events.byEp.get(x.episode)?.[0] ?? null), mine: x.mine, name: x.name, ...(x.number ? { number: x.number } : {}), ...(x.last ? { last: x.last } : {}), line: x.line, ...(x.asked ? { asked: x.asked } : {}), outcome: x.outcome, points: x.points })),
     asks: p.asks,
     ...(p.cats ? { cats: p.cats } : {}),
     ...(p.squares ? { squares: p.squares } : {}),

@@ -44,10 +44,10 @@ function TopBar({ league, week, onBack }: { league: string; week: string | null;
 }
 
 /** The one yellow while it's on (or, held, its way in at your own moment): Watch along, with who on the couch is watching. */
-function WatchPlate({ watching, onWatch, held }: { watching: { userId: string; name: string }[]; onWatch: () => void; held: boolean }) {
+function WatchPlate({ watching, onWatch, held, behind }: { watching: { userId: string; name: string }[]; onWatch: () => void; held: boolean; behind: string | null }) {
   const who = watching.map((w) => w.name);
   // What it is before who's in it (the cold read: the play triangle said video; it's the plays as they happen and the couch's chat).
-  const line = held ? "At your own pace · the score stays hidden" : who.length ? `Plays and chat · ${who.slice(0, 2).join(" and ")}${who.length > 2 ? ` +${who.length - 2}` : ""} ${who.length === 1 ? "is" : "are"} in` : "Every play as it happens, and the couch's chat";
+  const line = held ? (behind ?? "At your own pace, score hidden") : who.length ? `Plays and chat · ${who.slice(0, 2).join(" and ")}${who.length > 2 ? ` +${who.length - 2}` : ""} ${who.length === 1 ? "is" : "are"} in` : "Every play as it happens, and the couch's chat";
   // One line high (the check: live, the yellow outweighed the score), who's watching beside the words; cut on the seam's slant.
   return (
     <button type="button" data-matchup-watch onClick={onWatch} className="nd-press mx-4 mt-5 flex min-h-[52px] w-[calc(100%-32px)] items-center gap-3 bg-chyron py-2 pl-3.5 pr-6 text-left text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%-12px)_100%,0_100%)]">
@@ -147,7 +147,7 @@ export function MatchupScreen({ league, event }: { league: string; event: string
           )}
           {/* While it's on, the one yellow. Held, live or over, the same one state (PFD's C2: nothing tells live from final): Watch
               along at your own moment, and Show the score quiet beside it. */}
-          {(m.moment === "live" || (m.moment === "final" && m.held)) && <WatchPlate watching={m.moment === "live" ? m.watching : []} onWatch={watch} held={m.held} />}
+          {(m.moment === "live" || (m.moment === "final" && m.held)) && <WatchPlate watching={m.moment === "live" ? m.watching : []} onWatch={watch} held={m.held} behind={m.behind} />}
           {/* Show the score asks first, in place (the check: one stray tap under Watch along spoiled the game), and says its reach. */}
           {m.held && (
             <div className="mt-3 px-4" data-matchup-show-ask={asking ? "asking" : undefined}>

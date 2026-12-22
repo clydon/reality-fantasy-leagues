@@ -4,7 +4,7 @@ import { matchOf, sportMatch, type MatchIn } from "../game/match-words";
 import type { GameView } from "../game/game-view";
 import { bracketGlance } from "./bracket-words";
 import { surname } from "./matchup-game";
-import { totalSaid } from "./play-name";
+import { totalSaid, type Asked } from "./play-name";
 import { payNames } from "./squares-view";
 import { callAt } from "./call-settle";
 import { partOfAsk } from "./game-asks";
@@ -252,7 +252,7 @@ export interface SportGlanceIn {
   events: string[];
   games: GlanceGame[];
   /** Your answers: what you named on which game. */
-  picks: { answer: string; event: string | null; mine: string | null; outcome: PickOutcome; q?: string; line?: number | null; asked?: boolean; name?: string | null; number?: string | null; last?: string | null }[];
+  picks: { answer: string; event: string | null; mine: string | null; outcome: PickOutcome; q?: string; line?: number | null; asked?: Asked; name?: string | null; number?: string | null; last?: string | null }[];
   /** A game of questions (picks); a draft or squares is by place only. */
   asks: boolean;
   over: boolean;
@@ -308,8 +308,8 @@ const score = (g: GlanceGame, firstId: string) => {
   return a?.score != null && b?.score != null ? `${a.score}–${b.score}` : null;
 };
 const same = (line: string): SportGlance => ({ shape: "call", line, chip: line, watcher: line, fact: line });
-/** A question about the whole game's winner (not a part's, a stat's or the total: game-asks.ts ids "part.", "most.", "total"). */
-const wholeGame = (q: string | undefined) => !q || !/^(part\.|most\.|total)/.test(q);
+/** A question about the whole game's winner (not a part's, a stat's or the total: game-asks.ts ids "part.", "most.", "line.", "total"). */
+const wholeGame = (q: string | undefined) => !q || !/^(part\.|most\.|line\.|total)/.test(q);
 /** Your answer as its button said it: a team, "Over 41.5", "Yes", a person. */
 function answerOf(p: SportGlanceIn["picks"][number], g: GlanceGame | undefined): string | null {
   const team = teamOf(g, p.mine);

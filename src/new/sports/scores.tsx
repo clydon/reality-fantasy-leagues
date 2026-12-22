@@ -300,7 +300,7 @@ function gameScoreOf(g: GameMoment | null, { hidden, shownSet, places, recording
  * words, "Show score" for one game and "Show all" for several (how many is the row's or the head's to say: the check read a
  * number on the button as rows), a 36 px outline in a 44 px target. Asked first where it would lock
  * a game of yours in (showScores), then a toast with Hide again (a mis-tap has an easy undo: the user's rule). `name`: the game's,
- * for the toast ("Bills at Chiefs shown"). The Scores strip's tile draws the same eye in the same outline, its compact form.
+ * for the toast ("Bills at Chiefs shown"). What's hidden wears the crossed eye (the Scores strip's tile, a card); the open eye is this button's alone.
  */
 export function ShowButton({ ids, league, name, className = "", data, week = null, later = [], what = null }: { ids: string[]; league?: string; name?: string | null; className?: string; data?: Record<string, string>; /** A week's Show (lane 6 part 9): its name ("Wk 10") on the button, the ask and the toast; `later`, its games still to kick off. */ week?: string | null; later?: string[]; /** The button's words when they name what's held ("Show Broncos D/ST": lane 6 part 10). */ what?: string | null }) {
   const [busy, setBusy] = useState(false);

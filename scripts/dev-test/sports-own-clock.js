@@ -3,6 +3,7 @@
 // is place-direct-url.js --running.
 //
 //   node scripts/dev-test/sports-own-clock.js --who=alex --event=EJ --behind=20     20 minutes behind live, running
+//        [--words="Q1 9:30"]   where that is, as the watch along would have kept it
 //   node scripts/dev-test/sports-own-clock.js --who=alex --event=EJ --clear         live again (nothing kept)
 //        [--world=.ui-atlas/redesign-map/world.json] [--league=football/zt-scf] [--taped]   as if live (POST /api/sports/recordings)
 //
@@ -30,7 +31,7 @@ const league = arg("league", "football/zt-scf");
   const r = await me.call(
     "POST",
     "/api/sports/places",
-    has("clear") ? { game, league, place: null } : { game, league, place: { wall, moment: at, words: null, mode: "synced", running: true }, clock: { mode: "synced", at, wall, running: true } }
+    has("clear") ? { game, league, place: null } : { game, league, place: { wall, moment: at, words: arg("words", "") || null, mode: "synced", running: true }, clock: { mode: "synced", at, wall, running: true } }
   );
   console.log(who, has("clear") ? "live again:" : `${arg("behind", "20")} minutes behind on ${game}:`, r.status);
 })().catch((e) => (console.error(e.message), process.exit(1)));

@@ -18,6 +18,7 @@ import { cellOf, payNames, regulationOf, squaresAtMoment, squaresLead } from "@/
 import { endsPeriod, namedShareAt, sheetShareAt, tableAtMoment, weekAtMoment, weekRaceAt } from "@/lib/sports/moment-table";
 import { leadLine } from "@/lib/sports/box-words";
 import { startWord } from "@/lib/sports/make-game";
+import { leaderOfAsk } from "@/lib/sports/game-asks";
 import { partState, totalOf, totalState } from "@/lib/sports/call-settle";
 import { bankWords, banksAt, marginOf, seatBetsAt, type MatchupBank } from "@/lib/sports/bank-view";
 import { glanceCats } from "@/lib/sports/categories-view";
@@ -229,6 +230,20 @@ function partAnswer(key: string, side: Side, a: MatchupAsk, at: AtMoment): Answe
   return { key, label, second: lead(d), state, mark: { team: side }, opens: "plays", aria: `${side.name}, ${a.make.words.label.toLowerCase()}, ${lead(d).toLowerCase()}${said(state)}` };
 }
 
+/** One player at his own number (lane 6 part 61): his face, what you said ("246 or more") and his number so far at your moment. Right or
+ *  wrong only at the final (yards can go back, so no Over is safe before it): the engine's verdict where the read has it, else his line. */
+function starAnswer(key: string, value: string, a: MatchupAsk, at: AtMoment): Answer {
+  const p = a.player!;
+  const said_ = totalSaid(value, a.line, "reach");
+  const now = Object.keys(at.lines).length > 0 ? (at.lines[p.id.replace(/^[a-z]+:/, "")]?.[a.make.stat] ?? 0) : null;
+  const got = at.over && a.game?.result ? a.game.result.value : now;
+  const right = a.game?.result?.right ?? (got === null || a.line === null ? [] : [got > a.line ? "over" : "under"]);
+  const state = at.over && right.length ? (right.includes(value) ? "right" : "wrong") : null;
+  const second = at.started && got !== null ? `${got.toLocaleString("en-US")} yds${at.over ? "" : " so far"}` : null;
+  const about = `${p.name} ${leaderOfAsk(a.id)?.words ?? ""}`.trim();
+  return { key, label: said_, second, state, mark: { photo: p.photo ?? null, name: p.name }, opens: "stats", about, toward: at.started && got !== null && a.line !== null ? { now: got, line: a.line, under: value !== "over" } : undefined, aria: `${about}, ${said_}${second ? `, ${second}` : ""}${said(state)}` };
+}
+
 /** A leader: "Hurts #1", their number so far and where it ranks ("88 yds · 1st"); at the end, the engine's verdict where the couch's
  *  read has it, else the lines at your moment. */
 function leaderAnswer(key: string, value: string, a: MatchupAsk, at: AtMoment): Answer {
@@ -399,6 +414,7 @@ export function callAnswers(model: MatchupModel, at: AtMoment): Answer[] {
     if (!mine) continue;
     const key = `a:${a.id}`;
     if (a.id === "total" && a.line != null) out.push(totalAnswer(key, mine, a.line, at, true));
+    else if (a.player) out.push(starAnswer(key, mine, a, at));
     else if (a.shape === "side" && a.periods) {
       const side = at.sides.find((s) => s.id === mine);
       if (side) out.push(partAnswer(key, side, a, at));

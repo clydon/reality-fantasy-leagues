@@ -15,6 +15,7 @@ import { CallPage } from "../sports/call-page";
 import { CategoriesCard } from "../sports/categories";
 import { SquaresBoard, SquaresPlate, squaresRule } from "../sports/squares";
 import { sportsTitle } from "@/lib/sports/game-title";
+import { ASK_ID } from "@/lib/sports/game-asks";
 import { PickStatsOf, SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion, useOneGameOpen, type PickStats } from "../sports/sport-game-page";
 import { BracketCard } from "../sports/bracket";
 import { bracketPlate, tallyOf } from "@/lib/sports/bracket-words";
@@ -603,7 +604,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           // A week's Pick'em: its own name, the week said once, by the slate's heading (PFD: one week label a first view).
           // Named by what you do (piece 3, lib/sports/play-name.ts): This week's picks while a game's still open, else its week's.
           name={titleName}
-          sentence={slateQ || slatePending ? null : sportTitle?.label && severalPicks ? `${sportTitle.label} ${severalPicks}` : sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? (wg.squares ? squaresRule(wg.squares) : sportLine(inShowWords(g.sentence, show.words), sportLeague, sportOne)) : null}
+          // One of the matchup's questions is its own title, and How it plays says the rest: nothing under it ("... · Everyone answers one
+          // question: hurts gets 214 or more passing yards (213.5)", lane 6 part 61).
+          sentence={slateQ || slatePending || (sportQ && ASK_ID.test(sportQ.id)) ? null : sportTitle?.label && severalPicks ? `${sportTitle.label} ${severalPicks}` : sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? (wg.squares ? squaresRule(wg.squares) : sportLine(inShowWords(g.sentence, show.words), sportLeague, sportOne)) : null}
           onAway={setAway}
         />
         {/* On the couch, playing none of it: the join in place, as a show game's page has it (BACKLOG 558's JoinStart; the live test,

@@ -29,6 +29,25 @@ export type HeaderIn = {
 
 export const timeOf = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 
+/** How far behind a clock is ("20 min behind", "1 h 5 min behind"): the watch along's header and the game's page (behindSaid). */
+export function behindFor(ms: number): string {
+  const min = Math.round(ms / 60_000);
+  return min < 60 ? `${min} min behind` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ""} behind`;
+}
+
+/** How long ago a place may have been kept and its clock still be taken as running on (watch-from.tsx AWAY_MS: Welcome back asks after). */
+const FRESH_MS = 15 * 60_000;
+
+/** Where you are in a game you're behind in (place.ts Left), as its page says it: your moment, and how far behind while your clock runs
+ *  ("At Q2 4:10, 20 min behind", "20 min behind", "At Q2 4:10"), or null with neither. Read off your clock alone, so a game over live
+ *  says just what one still on does. */
+export function behindSaid(p: { wall: number; moment: number | null; words?: string | null; running: boolean } | null, now = Date.now()): string | null {
+  if (!p) return null;
+  const ms = p.running && p.moment !== null && now - p.wall < FRESH_MS ? p.wall - p.moment : null;
+  const far = ms !== null && ms >= 60_000 && ms < 24 * 3_600_000 ? behindFor(ms) : null;
+  return [p.words ? `At ${p.words}` : null, far].filter(Boolean).join(", ") || null;
+}
+
 /** The header's two words: `where` (big) and `state` (small, beside its dot). */
 export function headerWords(h: HeaderIn): { where: string; state: string } {
   // Before the start, both words are about the start: when it is, in the sport's word, and that it hasn't begun. Never "Live".
@@ -61,7 +80,10 @@ export function headerWords(h: HeaderIn): { where: string; state: string } {
     : h.awayMs != null
       ? `Away ${Math.round(h.awayMs / 60_000)} min`
       : before
-        ? "Not started"
+        ? // Said only once ESPN has answered: a game in its 1st quarter read "Not started" for the first moment of every visit.
+          h.asked
+          ? "Not started"
+          : ""
         : h.clock.mode === "live"
           ? h.atEnd
             ? "Over"
@@ -70,8 +92,6 @@ export function headerWords(h: HeaderIn): { where: string; state: string } {
             ? "Paused"
             : behind < 60_000 || behind >= 24 * 3_600_000
               ? "Your clock"
-              : behind < 3_600_000
-                ? `${Math.round(behind / 60_000)} min behind`
-                : `${Math.floor(behind / 3_600_000)} h ${Math.round((behind % 3_600_000) / 60_000)} min behind`;
+              : behindFor(behind);
   return { where, state };
 }

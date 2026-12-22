@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, CheckSquare, ChevronRight, Eye, Lock, Play, Star, X } from "lucide-react";
+import { Check, CheckSquare, ChevronRight, Eye, EyeOff, Lock, Play, Star, X } from "lucide-react";
 import { answersApi, useEpisodeGames, useMatchupCouch, type GameQuestions, type GameView } from "../data";
 import { Avatar } from "../ui/bars";
 import { toast } from "../ui/toast";
@@ -14,7 +14,9 @@ import type { Side } from "./live-strip";
 import { scoreWord, startWord } from "@/lib/sports/make-game";
 import { callStanding } from "@/lib/sports/game-glance";
 import { callAt } from "@/lib/sports/call-settle";
-import { totalSaid } from "@/lib/sports/play-name";
+import { behindSaid } from "@/lib/sports/watch-header";
+import { askedAs, totalSaid } from "@/lib/sports/play-name";
+import { leaderOfAsk } from "@/lib/sports/game-asks";
 
 // A one-game sports game's page (decisions.md 2026-11-30, "A sports game's place"; the mock: .impeccable/mocks/season-page): the game
 // it's on as its card with Watch along (the one yellow), the couch's picks side by side (yours outlined; everyone's once it locks), how
@@ -34,7 +36,7 @@ export function sportOneQuestion(qs: Q[] | undefined): Q | null {
 
 const optionsOf = (q: Q, sides: Side[]): { value: string; label: string; side: Side | null }[] => {
   if (q.answer === "side") return sides.map((s) => ({ value: s.id, label: s.short, side: s }));
-  if (q.answer === "overUnder") return ["over", "under"].map((v) => ({ value: v, label: totalSaid(v, q.line ?? null, q.id === "total" && q.shown), side: null }));
+  if (q.answer === "overUnder") return ["over", "under"].map((v) => ({ value: v, label: totalSaid(v, q.line ?? null, askedAs(q)), side: null }));
   if (q.answer === "yesNo") return [{ value: "yes", label: "Yes", side: null }, { value: "no", label: "No", side: null }];
   return (q.options ?? []).map((o) => ({ value: o, label: o, side: null }));
 };
@@ -109,17 +111,22 @@ function GameCardOf({ league, event, startsAt, onShown }: { league: string; even
   const over = game.status === "post";
   const score = (id: string) => scoreOf(game)[id] ?? 0;
   const lead = over ? [...sides].sort((a, b) => score(b.id) - score(a.id))[0]?.id : null;
+  const where = behindSaid(sc.place);
   const top = held ? "Score hidden" : over ? "Final" : game.status === "in" ? `Live${game.detail ? ` · ${liveClock(game, league)}` : ""}` : at ? `${dayOf(at)} ${clockOf(at)}` : "Not set yet";
   return (
     <div data-sport-game-card={event} className="relative mx-4 mt-4 overflow-hidden rounded-[10px] bg-card">
       <div className="flex items-center justify-between px-3.5 pt-2.5 text-[13.5px]">
+        <span className="min-w-0">
         <b className="inline-flex items-center gap-1.5 font-bold">
           {!held && game.status === "in" && <i className="size-[7px] rounded-full bg-live" aria-hidden />}
-          {held && <Eye className="size-4" aria-hidden />}
+          {held && <EyeOff className="size-4" aria-hidden />}
           {top}
         </b>
-        {/* BACKLOG 471, 10: a held game's one way out here besides its watch along (every held game offers both: scores.tsx). */}
-        {held && onShown && (
+        {/* Behind on your own clock: where that is (lane 6 part 61: "Score hidden" alone said nothing of why). */}
+        {held && where && <span data-sport-behind className="mt-0.5 block text-detail tabular-nums text-muted-foreground">{where}</span>}
+        </span>
+        {/* BACKLOG 471, 10: a held game's one way out here besides its watch along (every held game offers both: scores.tsx; a question's page too, which said "show the score on the game's card" with nothing there: lane 6 part 61). */}
+        {held && (
           <button
             type="button"
             data-show-score={event}
@@ -127,7 +134,7 @@ function GameCardOf({ league, event, startsAt, onShown }: { league: string; even
             onClick={async () => {
               setShowing(true);
               await showScore(event, league);
-              onShown();
+              onShown?.();
             }}
             className="nd-press -my-1 inline-flex h-11 items-center gap-1.5 rounded-[3px] px-3 text-body-small font-semibold outline-1 -outline-offset-1 outline-edge disabled:opacity-60"
           >
@@ -224,8 +231,15 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
   // come. (A side's question, a part's winner too, is the matchup's screen: game-page.tsx ToMatchup.)
   const total = q.answer === "overUnder" && q.id === "total" && q.line != null && game?.status === "in" && sides.length === 2 ? sides.reduce((n, s) => n + score(s.id), 0) : null;
   const early = said && !right && !held && total !== null ? callAt({ line: q.line!, mine: said }, { sides: ["all"], score: { all: total }, ends: [], over: false }).state : null;
-  const standing =
-    said && (q.answer === "side" || q.answer === "overUnder")
+  // One player to a number (lane 6 part 61): his number so far, as the plays have it, never the game's points.
+  const star = askedAs(q) === "reach" ? (q.settle as { stat?: string; of?: string }) : null;
+  const starYards = star?.of && star.stat && game && Object.keys(game.stateAt(Infinity).lines).length ? (game.stateAt(Infinity).lines[star.of.replace(/^[a-z]+:/, "")]?.[star.stat] ?? 0) : null;
+  const value = v && v.state === "known" && typeof v.value === "number" ? v.value : null;
+  const standing = star
+    ? said
+      ? `Your pick: ${mineLabel}${starYards === null ? "" : ` · ${starYards.toLocaleString("en-US")} yds so far`}`
+      : null
+    : said && (q.answer === "side" || (q.answer === "overUnder" && q.settle?.by === "final"))
       ? callStanding({ answer: q.answer, mine: said, label: mineLabel!, sides: sides.map((s) => ({ id: s.id, short: s.short, score: score(s.id) })) })
       : null;
   return (
@@ -235,7 +249,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
           <b className={`type-num text-[30px] ${youRight ? "text-good" : "text-muted-foreground"}`}>{youRight ? `+${q.points}` : "0"}</b>
           <span className="min-w-0">
             <b className="block text-body">
-              {winner ? `${winner.short} won ${Math.max(...sides.map((s) => score(s.id)))}–${Math.min(...sides.map((s) => score(s.id)))}` : right.length ? `It was ${options.find((o) => right.includes(o.value))?.label ?? right[0]}` : "No winner"}
+              {winner ? `${winner.short} won ${Math.max(...sides.map((s) => score(s.id)))}–${Math.min(...sides.map((s) => score(s.id)))}` : value !== null && askedAs(q) ? (star ? `${value.toLocaleString("en-US")} ${leaderOfAsk(q.id)?.words ?? ""}` : `${value} ${scoreWord(league)} in all`) : right.length ? `It was ${options.find((o) => right.includes(o.value))?.label ?? right[0]}` : "No winner"}
               {!right.length ? ": it doesn't count" : mine ? (youRight ? ": you called it" : `: you had ${options.find((o) => o.value === mine)?.label ?? mine}`) : ""}
             </b>
             <small className="mt-0.5 block text-detail text-muted-foreground">
@@ -266,7 +280,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
       )}
       {result && held && q.status === "closed" && (
         <section data-sport-held className="mx-4 mt-5 flex items-center gap-3 rounded-[8px] bg-card p-3.5">
-          <Eye className="size-5 text-muted-foreground" aria-hidden />
+          <EyeOff className="size-5 text-muted-foreground" aria-hidden />
           <span>
             <b className="block text-body">How it went is hidden</b>
             <small className="mt-0.5 block text-detail text-muted-foreground">Watch along from where you are, or show the score on the game&rsquo;s card</small>

@@ -4,9 +4,26 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { headerWords, timeOf } = jiti("../src/lib/sports/watch-header.ts");
+const { behindSaid, headerWords, timeOf } = jiti("../src/lib/sports/watch-header.ts");
 
 const startsAt = "2026-12-21T13:07:00.000Z";
+test("where you are in a game you're behind in, off your clock alone (lane 6 part 61)", () => {
+  const now = Date.parse("2026-12-21T20:00:00Z");
+  const min = 60_000;
+  const at = (o) => behindSaid({ wall: now, moment: now - 20 * min, words: "Q2 4:10", running: true, ...o }, now);
+  assert.equal(at({}), "At Q2 4:10, 20 min behind");
+  assert.equal(at({ words: null }), "20 min behind");
+  assert.equal(at({ moment: now - 65 * min }), "At Q2 4:10, 1 h 5 min behind");
+  assert.equal(at({ moment: now - 120 * min }), "At Q2 4:10, 2 h behind");
+  // Paused, or left longer ago than a clock is taken as running on: where you were alone.
+  assert.equal(at({ running: false }), "At Q2 4:10");
+  assert.equal(at({ wall: now - 16 * min, moment: now - 36 * min }), "At Q2 4:10");
+  // Under a minute is not behind; nothing known, nothing said.
+  assert.equal(at({ moment: now - 30_000, words: null }), null);
+  assert.equal(at({ moment: null, words: null }), null);
+  assert.equal(behindSaid(null, now), null);
+});
+
 const base = { league: "basketball/wnba", clock: { mode: "live" }, awayMs: null, asked: true, started: false, over: false, atEnd: false, startsAt, half: false, here: null, behindMs: 0 };
 
 test("before the start: the start in the sport's word, and never Live", () => {
@@ -34,4 +51,6 @@ test("your own clock, away, and ESPN not yet answered", () => {
   assert.equal(headerWords({ ...own, clock: { mode: "synced", running: false } }).state, "Paused");
   assert.deepEqual(headerWords({ ...own, awayMs: 5 * 60_000 }), { where: "Hidden", state: "Away 5 min" });
   assert.equal(headerWords({ ...base, started: true, asked: false }).where, "");
+  // Not asked yet is unknown, never "Not started": a game in its 1st quarter said so for the first moment of a visit (lane 6 part 61).
+  assert.equal(headerWords({ ...base, started: false, asked: false }).state, "");
 });

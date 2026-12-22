@@ -7,7 +7,7 @@
 // Before the start the grid is the control: tap squares, one Take button, Undo after. The board and its digits are nobody's spoiler; a
 // held game's pays and live square stay hidden as its score does (sports/scores.tsx useGameScore).
 import { useState } from "react";
-import { ArrowDown, ArrowRight, Eye } from "lucide-react";
+import { ArrowDown, ArrowRight, EyeOff } from "lucide-react";
 import { cellOf, cellSays, payNames, squaresLead } from "@/lib/sports/squares-view";
 import { startWord } from "@/lib/sports/make-game";
 import type { SquaresPay } from "@/lib/game/sequence/squares";
@@ -161,7 +161,7 @@ function Board({ g, v, seasonId, league, ev, inset, moment }: { g: GameView; v: 
       {when && (
         <p className="mt-0.5 inline-flex items-center gap-1.5 px-0.5 text-detail text-muted-foreground">
           {live && <i aria-hidden className="size-[7px] rounded-full bg-live" />}
-          {held && <Eye aria-hidden className="size-3.5" />}
+          {held && <EyeOff aria-hidden className="size-3.5" />}
           {when}
         </p>
       )}
