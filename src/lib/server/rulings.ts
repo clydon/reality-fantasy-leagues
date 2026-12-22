@@ -70,22 +70,18 @@ export async function couchCorrections(leagueIds: string[], seen: number, viewer
   );
   if (!rows.length) return [];
   const ids = [...new Set(rows.flatMap((r) => r.detail.facts.map((f) => f.id)))].filter(isDecision);
-  const { rows: now } = await pool.query<{ id: string; status: string; method: string; castaway_name: string }>(
-    "SELECT id, status, method, castaway_name FROM season_decisions WHERE id = ANY($1::uuid[])",
-    [ids]
-  );
+  const [{ rows: now }, { rows: rulings }, { rows: seats }, states] = await Promise.all([
+    pool.query<{ id: string; status: string; method: string; castaway_name: string }>("SELECT id, status, method, castaway_name FROM season_decisions WHERE id = ANY($1::uuid[])", [ids]),
+    pool.query<{ league_id: string; decision_id: string; created_at: Date; who: string | null }>(
+      `SELECT r.league_id, r.decision_id, r.created_at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who FROM league_rulings r LEFT JOIN "user" u ON u.id = r.ruled_by
+        WHERE r.league_id = ANY($1::uuid[]) AND r.decision_id = ANY($2::uuid[])`,
+      [leagueIds, ids]
+    ),
+    pool.query<{ league_id: string; player_id: string }>("SELECT league_id, player_id FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2 AND player_id IS NOT NULL", [leagueIds, viewerId]),
+    leagueStates(leagueIds),
+  ]);
   const current = new Map(now.map((d) => [d.id, d]));
-  const { rows: rulings } = await pool.query<{ league_id: string; decision_id: string; created_at: Date; who: string | null }>(
-    `SELECT r.league_id, r.decision_id, r.created_at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who FROM league_rulings r LEFT JOIN "user" u ON u.id = r.ruled_by
-      WHERE r.league_id = ANY($1::uuid[]) AND r.decision_id = ANY($2::uuid[])`,
-    [leagueIds, ids]
-  );
-  const { rows: seats } = await pool.query<{ league_id: string; player_id: string }>(
-    "SELECT league_id, player_id FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2 AND player_id IS NOT NULL",
-    [leagueIds, viewerId]
-  );
   const mine = new Map(seats.map((s) => [s.league_id, s.player_id]));
-  const states = await leagueStates(leagueIds);
   const playerName = (leagueId: string, playerId: string) => (states.get(leagueId) as LeagueState | undefined)?.players.find((p) => p.id === playerId)?.name ?? "someone";
 
   const out = new Map<string, Correction>();

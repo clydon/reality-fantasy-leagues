@@ -2,6 +2,7 @@ import * as Air from "@/lib/game/air-schedule.js";
 import { once } from "./request-once";
 import { finalResultsAt } from "@/lib/game/final-results.js";
 import { pool } from "./db";
+import { ask } from "./ask";
 
 // A season's episodes as the new design lists them (the show header, Up next, later the guide), on the same
 // clock lineups lock by: air-schedule.js episodeAirTime over the season_air_dates view (research's exact
@@ -48,9 +49,10 @@ export function seasonSchedules(seasonIds: string[], now?: Date): Promise<Map<st
 
 async function readSchedules(seasonIds: string[], now: Date): Promise<Map<string, SeasonSchedule>> {
   const out = new Map<string, SeasonSchedule>();
-  const ids = [...new Set(seasonIds)];
+  const ids = [...new Set(seasonIds)].sort();
   if (!ids.length) return out;
-  const { rows } = await pool.query(
+  const { rows } = await ask(
+    pool,
     `SELECT ss.id, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere_date, to_char(ss.air_time, 'HH24:MI') AS air_time, ss.air_tz,
             ss.release, ss.drop_at, ss.episode_count, ss.episode_minutes, ss.status, sad.air_dates, sad.runtimes,
             (SELECT jsonb_object_agg(se.number::text, jsonb_build_object('title', se.title, 'note', se.note))

@@ -13,6 +13,7 @@ import { logDesk } from "./desk";
 import { copyOf } from "./ours";
 import { seasonSchedules } from "./schedule";
 import { startFrom } from "./start-game";
+import { ask } from "./ask";
 
 // A season's own added moments (docs/PLAN-start-a-game-gpt.md step G1 part 4; formats/added-moments.js says what one is). A moment
 // the show's research didn't answer, typed to the GPT and rated at the bar by the feasibility ask, is offered by our check
@@ -172,7 +173,8 @@ export async function unsureMomentsFor(state: LeagueState): Promise<Map<number, 
   const asked = momentsAsked(state);
   const s = state.settings ?? {};
   if (!asked.size || !s.showId || s.wikiSeason == null) return undefined;
-  const { rows: books } = await pool.query(
+  const { rows: books } = await ask(
+    pool,
     `SELECT r.blocks->'customMoments' AS customs, ss.show_id, ss.season_number FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id
        JOIN rulebooks r ON r.owner_kind = 'season' AND r.season_id = ss.id AND r.status <> 'archived'
       WHERE sh.slug = $1 AND ss.season_number = $2`,
@@ -181,7 +183,8 @@ export async function unsureMomentsFor(state: LeagueState): Promise<Map<number, 
   const added = Added.addedOf({ customMoments: books[0]?.customs ?? [] }).filter((m) => asked.has(m.id));
   if (!added.length) return undefined;
   // Each stored answer's people, with only their name and the added moments' answers.
-  const { rows } = await pool.query(
+  const { rows } = await ask(
+    pool,
     `SELECT er.episode_number,
             (SELECT COALESCE(jsonb_agg(jsonb_build_object('name', c->'name') || COALESCE((SELECT jsonb_object_agg(k, c->k) FROM unnest($3::text[]) k WHERE c ? k), '{}'::jsonb)), '[]'::jsonb)
                FROM jsonb_array_elements(CASE WHEN jsonb_typeof(er.payload->'castaways') = 'array' THEN er.payload->'castaways' ELSE '[]'::jsonb END) c

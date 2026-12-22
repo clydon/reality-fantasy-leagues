@@ -15,6 +15,7 @@ import { EVERYTHING, seenThrough } from "./guard";
 import { latestAired, seasonSchedules, type SeasonSchedule } from "./schedule";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 import { notifyBingoCall, notifyBingoLines } from "./push-events";
+import { ask } from "./ask";
 
 // Bingo (docs/PLAN-new-design.md step 12 part 3; migration 0130 bingo_cards, bingo_marks; the pure rules are bingo.ts):
 //   GET  /api/seasons/[id]/bingo/[n]?couch=   your card for an episode (the next to air, or one that's aired), what you've
@@ -178,14 +179,27 @@ export const FLAGGED_OUT = (sq: string, shownAt: string = `(SELECT s_.shown_at F
  * (no card); never a square flagged out (FLAGGED_OUT), nor (`viewer`) one they've flagged themselves. A bank too small for a
  * card (under four) is passed over.
  */
-export async function bankFor(seasonId: string, n: number, viewer: string | null = null): Promise<{ from: "episode" | "season" | null; squares: BankSquare[] }> {
+export async function bankFor(seasonId: string, n: number, viewer: string | null = null): Promise<Bank> {
   const { rows } = await pool.query(
-    `SELECT s.id, s.episode, s.label, s.likelihood FROM bingo_squares s
-      WHERE s.season_id = $1 AND s.status = 'live' AND (s.episode = $2 OR s.episode IS NULL) AND NOT ${FLAGGED_OUT("s.id", "s.shown_at")}
+    `${BANK_SQL} AND (s.episode = $2 OR s.episode IS NULL)
         AND ($3::text IS NULL OR NOT EXISTS (SELECT 1 FROM bingo_square_flags f WHERE f.square_id = s.id AND f.user_id = $3))
       ORDER BY s.created_at, s.id`,
     [seasonId, n, viewer]
   );
+  return bankOf(rows, n);
+}
+
+type Bank = { from: "episode" | "season" | null; squares: BankSquare[] };
+const BANK_SQL = `SELECT s.id, s.episode, s.label, s.likelihood FROM bingo_squares s
+      WHERE s.season_id = $1 AND s.status = 'live' AND NOT ${FLAGGED_OUT("s.id", "s.shown_at")}`;
+
+/** bankFor for any episode of a season (no viewer), from one read of all its banks. */
+async function seasonBanks(seasonId: string): Promise<(n: number) => Bank> {
+  const { rows } = await ask(pool, `${BANK_SQL} ORDER BY s.created_at, s.id`, [seasonId]);
+  return (n) => bankOf(rows, n);
+}
+
+function bankOf(rows: { id: string; episode: number | null; label: string; likelihood: string }[], n: number): Bank {
   const of = (episode: number | null) =>
     rows.filter((r) => (r.episode ?? null) === episode).map((r) => ({ key: `${BANK}${r.id}`, label: r.label as string, likelihood: r.likelihood as Likelihood }));
   const own = of(n);
@@ -706,8 +720,9 @@ export async function bingoLines(
   // E1c: computer players' cards (the user, 2026-11-18: bingo "is settled by AI too, so sure"): dealt from each episode's bank by
   // the seat (the same card every read, never stored), each square ticked once it's settled as happened, every full line called.
   const botRows: Record<string, unknown>[] = [];
-  for (let n = Math.max(1, opts.from); bots.length && n <= upTo; n++) {
-    const bank = (await bankFor(seasonId, n)).squares;
+  const banks = bots.length ? await seasonBanks(seasonId) : null;
+  for (let n = Math.max(1, opts.from); banks && n <= upTo; n++) {
+    const bank = banks(n).squares;
     for (const b of bots) {
       const squares = dealCard(bank, seedOf(b, seasonId, n, 0));
       if (squares) botRows.push({ user_id: b, episode: n, squares, called_lines: null, ticked: null, bot: true });

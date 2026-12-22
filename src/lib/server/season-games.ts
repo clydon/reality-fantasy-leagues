@@ -280,16 +280,16 @@ async function listHere(user: SessionUser, seasonId: string, couchId: string | n
   const ids = list.map((g) => g.leagueId);
   // A sports game at its own pace (docs/PLAN-sports-ready.md step 2.6) moves its seats on by itself as the next game starts, and its
   // seats catch up as its finals arrive: readied first, so the marks read below are where that left them, not a read behind.
-  if (ids.length) {
-    const before = await leagueStates(ids);
-    for (const [id, st] of before) {
-      if (!StateLogic.GhostLogic.ownPace(st) || !StateLogic.StatsLogic.on(st)) continue;
-      await readyLeague(id, st).catch((e) => console.error(`[season-games] league ${id}:`, e));
-    }
+  if (!list.length) return { seen: await seenThrough(user.id, seasonId), list, seats: { mine: new Map(), users: new Map(), marks: new Map() } as Listed["seats"], states: new Map() };
+  const before = await leagueStates(ids);
+  let moved = false;
+  for (const [id, st] of before) {
+    if (!StateLogic.GhostLogic.ownPace(st) || !StateLogic.StatsLogic.on(st)) continue;
+    moved = true;
+    await readyLeague(id, st).catch((e) => console.error(`[season-games] league ${id}:`, e));
   }
-  const seen = await seenThrough(user.id, seasonId);
-  if (!list.length) return { seen, list, seats: { mine: new Map(), users: new Map(), marks: new Map() } as Listed["seats"], states: new Map() };
-  const [seats, states] = await Promise.all([seatsIn(user.id, ids), leagueStates(ids)]);
+  // None of them readied (every show's games, and most of a sport's): the states just read are the ones, not read and copied again.
+  const [seen, seats, states] = await Promise.all([seenThrough(user.id, seasonId), seatsIn(user.id, ids), moved ? leagueStates(ids) : before]);
   return { seen, list, seats, states };
 }
 /** The listed games `keep` keeps (from the stored state and your mark there), each read in full: ready (league-read.ts) and walked.
@@ -434,15 +434,19 @@ async function revealAlong(user: SessionUser, seasonId: string, views: { h: Game
 
 /** Each game's view, the people's marks read once for all of them (paceMarks, E2); one that can't be read costs only itself. */
 async function viewsOf(user: SessionUser, seasonId: string, here: GameHere[], memo: MarkMemo = new Map()): Promise<{ h: GameHere; view: GameView }[]> {
-  const out: { h: GameHere; view: GameView }[] = [];
-  for (const h of here) {
-    try {
-      out.push({ h, view: await viewWithCalls(user, seasonId, h, memo) });
-    } catch (e) {
-      console.error(`[season-games] league ${h.game.leagueId}:`, e);
-    }
-  }
-  return out;
+  // Side by side, in the games' order (docs/PLAN-speed.md step 3: ten games one after another were forty of a Games read's sixty waits).
+  const read = await Promise.all(
+    here.map((h) =>
+      viewWithCalls(user, seasonId, h, memo).then(
+        (view) => ({ h, view }),
+        (e) => {
+          console.error(`[season-games] league ${h.game.leagueId}:`, e);
+          return null;
+        }
+      )
+    )
+  );
+  return read.filter((x) => x !== null);
 }
 
 /** One finished game, kept small for the archive (E2): its name and kind, the episodes it ran, who won it and your place, as far as

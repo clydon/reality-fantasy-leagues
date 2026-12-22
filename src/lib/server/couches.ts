@@ -3,6 +3,7 @@ import { once } from "./request-once";
 import { pool, HttpError } from "./db";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
 import { groupDisplayName } from "./league-groups";
+import { ask } from "./ask";
 
 // Couches (db/migrations/0100): the lasting group of people a league is a game in, across seasons and shows.
 //
@@ -271,6 +272,19 @@ export type CouchRole = "owner" | "member";
 export function requireCouch(user: SessionUser, couchId: string): Promise<CouchRole | "viewer"> {
   // Once a request (request-once.ts): every part of a screen asks it.
   return once(`couch:${user.id}:${user.role ?? ""}:${couchId}`, () => readCouchRole(user, couchId));
+}
+
+/**
+ * The door of a show's reads: 404 when the season isn't there, and requireCouch when a couch is asked for. Side by side, and the season
+ * asked once a request (docs/PLAN-speed.md step 3): every read of a show began with the two in a row.
+ */
+export async function requireSeason(user: SessionUser, seasonId: string, couchId: string | null): Promise<void> {
+  if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
+  const couch = couchId ? requireCouch(user, couchId) : null;
+  couch?.catch(() => {}); // awaited below, after the season's own answer
+  const { rows } = await ask(pool, "SELECT 1 FROM show_seasons WHERE id = $1", [seasonId]);
+  if (!rows.length) throw new HttpError(404, "Season not found");
+  await couch;
 }
 
 async function readCouchRole(user: SessionUser, couchId: string): Promise<CouchRole | "viewer"> {

@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { isImpersonating, isUuid, requireAuthSession } from "@/lib/server/auth-helpers";
 import { cardsMode, differences, fallBack, shadowNow } from "@/lib/server/cards";
-import { HttpError, pool } from "@/lib/server/db";
-import { requireCouch } from "@/lib/server/couches";
+import { requireSeason } from "@/lib/server/couches";
 import { readOnlyFor } from "@/lib/server/read-only";
 import { couchOthers, seasonGames, seasonGamesViaCards } from "@/lib/server/season-games";
 
@@ -26,11 +25,8 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
   const { seasonId } = await params;
   const session = await requireAuthSession(req);
   const user = session.user;
-  if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
-  const { rows } = await pool.query("SELECT 1 FROM show_seasons WHERE id = $1", [seasonId]);
-  if (!rows.length) throw new HttpError(404, "Season not found");
   const couchId = new URL(req.url).searchParams.get("couch");
-  if (couchId) await requireCouch(user, couchId);
+  await requireSeason(user, seasonId, couchId);
   if (couchId && new URL(req.url).searchParams.get("others") === "1") return NextResponse.json(await couchOthers(user, seasonId, couchId, { over: new URL(req.url).searchParams.get("over") === "1" }));
   const running = new URL(req.url).searchParams.get("running") === "1";
   const one = new URL(req.url).searchParams.get("only");

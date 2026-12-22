@@ -24,6 +24,7 @@ import { pluralWord } from "@/lib/game/show-words";
 import { phasesFrom, seasonBlocks, type SeasonBook } from "./phase-starts";
 import { once } from "./request-once";
 import type { StatsTable } from "@/lib/stats/table";
+import { shared } from "./ask";
 
 // A season's cast stats (docs/PLAN-new-design.md step 3; GET /api/seasons/[id]/stats?from=&to=&couch=), for anyone,
 // in a game or not: the Cast tab, Tonight's Stats card, the stats page and By the numbers all read it, and the
@@ -120,12 +121,12 @@ const blocksOf = (seasonId: string, row: Awaited<ReturnType<typeof seasonRuleboo
 
 /** The facts a viewer's stats are counted from, and how to name and score them. */
 export async function seasonFactsFor(user: SessionUser, seasonId: string, couchId: string | null): Promise<SeasonFactsFor> {
-  const seen = await seenThrough(user.id, seasonId);
+  const [seen, [here, states]] = await Promise.all([
+    seenThrough(user.id, seasonId),
+    games(user.id, couchId ? { couchIds: [couchId], seasonId } : { mine: true, seasonId }).then(async (l) => [l, await leagueStates(l.map((g) => g.leagueId))] as const),
+  ]);
   const mark = seen === EVERYTHING ? Number.POSITIVE_INFINITY : seen;
-
-  const here = await games(user.id, couchId ? { couchIds: [couchId], seasonId } : { mine: true, seasonId });
   // Step R1: a game that scores by moments first (its spec's score.by), never a type compared by name.
-  const states = await leagueStates(here.map((g) => g.leagueId));
   const byMoments = new Set(here.filter((g) => { const s = states.get(g.leagueId); return !!s && StateLogic.piecesOf(s).scores === "moments"; }).map((g) => g.leagueId));
   const moments = (g: (typeof here)[number]) => byMoments.has(g.leagueId);
   const rank = (g: (typeof here)[number]) => (g.yourRole ? 0 : 2) + (moments(g) ? 0 : 1);
@@ -133,7 +134,7 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
   const state = game ? states.get(game.leagueId) : undefined;
 
   // A game stored without its people (a Pick'em: db.ts fillPeople) is given its season's, for the stats' people.
-  const [{ rows: seasonRows }, { rows: cast }, all] = await Promise.all([
+  const [{ rows: seasonRows }, { rows: cast }, all, , seat, gameRow] = await Promise.all([
     pool.query(
       `SELECT s.format, ss.tribes_from_episode AS "tribesFrom", ss.cast_approved_at IS NOT NULL AS approved
          FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
@@ -142,6 +143,9 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
     pool.query(`SELECT id, name, tribe_name AS "tribeName", photo_url AS "photoUrl", goes_by AS "goesBy", role, props, bio FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name`, [seasonId]),
     Number.isFinite(mark) && mark < 1 ? Promise.resolve([] as DecisionFact[]) : acceptedResults(seasonId),
     state ? fillPeople(pool, state) : null,
+    // Your seat in that game, and the rulebook it plays by.
+    game && state ? pool.query("SELECT player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2", [game.leagueId, user.id]).then((r) => (r.rows[0]?.player_id as string | undefined) ?? null) : null,
+    game && state ? rulebookForLeague(shared, { leagueId: game.leagueId, settings: state.settings }) : null,
   ]);
   const decisions = all.filter((d) => d.episode_number <= mark);
   const season = seasonRows[0] ?? { format: null, tribesFrom: null, approved: false };
@@ -153,17 +157,16 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
   // The season's own rulebook, where naming the moments read it already: its phases come from the same row.
   let seasonRow: Awaited<ReturnType<typeof seasonRulebook>> = null;
   if (game && state) {
-    const { rows } = await pool.query("SELECT player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2", [game.leagueId, user.id]);
-    view = StateLogic.GhostLogic.viewFor(state, rows[0]?.player_id ?? null, Number.isFinite(mark) ? mark : null);
+    view = StateLogic.GhostLogic.viewFor(state, seat, Number.isFinite(mark) ? mark : null);
     settings = Object.fromEntries(SCORING.filter((k) => state.settings[k] != null).map((k) => [k, state.settings[k]]));
     // A game that scores by moments: its own points, read as it reads them (game spec: a Weekly Lineup's points).
     if (moments(game)) Object.assign(settings, { leagueTypeId: "active-roster", eventPoints: state.settings.eventPoints });
-    const row = await rulebookForLeague(pool, { leagueId: game.leagueId, settings: state.settings });
+    const row = gameRow;
     const format = StateLogic.formatOf(view);
     book = row?.blocks ? await bookOf(row, mark) : rulebookFor(format.id, format.data);
     if (row?.blocks && row.ownerKind === "season" && row.seasonId === seasonId) seasonRow = row;
   } else {
-    const row = await seasonRulebook(pool, seasonId);
+    const row = await seasonRulebook(shared, seasonId);
     if (row?.blocks) seasonRow = row;
     const format = await resolveFormat(pool, season.format ?? null);
     settings = row?.compiled
@@ -202,12 +205,14 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
 }
 
 export async function seasonStats(user: SessionUser, seasonId: string, couchId: string | null, range: { from?: string | null; to?: string | null }): Promise<SeasonStats> {
-  const [f, properties] = await Promise.all([seasonFactsFor(user, seasonId, couchId), seasonCastProperties(seasonId)]);
+  const [f, properties, { rows: [which] }] = await Promise.all([
+    seasonFactsFor(user, seasonId, couchId),
+    seasonCastProperties(seasonId),
+    pool.query(`SELECT s.slug, ss.season_number AS n FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`, [seasonId]),
+  ]);
   // Who voted for whom, from the season's research, on the episodes you've seen (the facts stop at your mark): the stats' `votes`.
-  const { rows: [which] } = await pool.query(`SELECT s.slug, ss.season_number AS n FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`, [seasonId]);
-  if (which) await stampVoteRecords(pool, f.facts, { always: true, show: which.slug, season: Number(which.n) });
+  const [unsure] = await Promise.all([unsettledFacts(seasonId, f.mark), which ? stampVoteRecords(pool, f.facts, { always: true, show: which.slug, season: Number(which.n) }) : null]);
   const stats = castStats(f.facts, { seen: f.mark, book: f.book, from: range.from, to: range.to, colours: f.colours });
-  const unsure = await unsettledFacts(seasonId, f.mark);
   const views = propertyViews(properties);
   // What they held that tells a secret role waits until they've left, and so has whoever it names.
   const tells = secretHolding(StateLogic.formatOf(f.facts), f.book);

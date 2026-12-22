@@ -22,6 +22,7 @@ import { couchCorrections, type Correction } from "./rulings";
 import { latestAired, seasonSchedules, upNext } from "./schedule";
 import { seasonCastRefs } from "./season-decisions";
 import type { Game } from "./show-space";
+import { shared } from "./ask";
 
 // Backstage › Results (docs/PLAN-new-design.md step 5): getting an episode's results into every game the couch has on
 // a season, for whoever runs them. Two passes, both by Ask an AI (copy and paste, or One tap: results-ways.ts): the
@@ -62,9 +63,12 @@ export interface BackstageScope {
 export async function backstageScope(user: SessionUser, seasonId: string, couchId: string | null, opts: { archived?: boolean } = {}): Promise<BackstageScope> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   if (!couchId) throw new HttpError(400, "couch required");
+  // Side by side; a season that isn't there is said first.
+  const theirs = couchGames(user, seasonId, couchId);
+  theirs.catch(() => {}); // awaited below
   const { rows } = await pool.query("SELECT results_by FROM show_seasons WHERE id = $1", [seasonId]);
   if (!rows.length) throw new HttpError(404, "Season not found");
-  const { here, runs } = await couchGames(user, seasonId, couchId);
+  const { here, runs } = await theirs;
   const games = here.filter((g) => runs.has(g.leagueId) && (opts.archived || !g.archived));
   if (!games.length) throw new HttpError(403, "Only whoever runs a game here can open this");
   return { user, seasonId, couchId, games, resultsBy: rows[0].results_by };
@@ -95,14 +99,16 @@ interface Loaded {
 
 async function load(scope: BackstageScope): Promise<Loaded[]> {
   const states = await leagueStates(scope.games.map((g) => g.leagueId));
-  const out: Loaded[] = [];
-  for (const game of scope.games) {
-    const s = states.get(game.leagueId);
-    if (!s) continue;
-    const state = await readyLeague(game.leagueId, s);
-    out.push({ game, state, through: StateLogic.RevealLogic.revealedThrough(state) });
-  }
-  return out;
+  // Side by side, in the scope's order.
+  const read = await Promise.all(
+    scope.games.map(async (game): Promise<Loaded | null> => {
+      const s = states.get(game.leagueId);
+      if (!s) return null;
+      const state = await readyLeague(game.leagueId, s);
+      return { game, state, through: StateLogic.RevealLogic.revealedThrough(state) };
+    })
+  );
+  return read.filter((l) => l !== null);
 }
 
 const takes = (l: Loaded, episode: number) => l.through === null || episode <= l.through;
@@ -249,14 +255,7 @@ function rowsIn(state: LeagueState, n: number): ResultRow[] {
 
 /** The staged results for an episode that aren't in your games yet, with the season cast's photos. */
 async function waitingRows(scope: BackstageScope, first: LeagueState, n: number): Promise<{ rows: StagedResearchDecision[]; refs: CastRef }> {
-  const client = await pool.connect();
-  let refs: CastRef = [];
-  try {
-    refs = await seasonCastRefs(client, scope.seasonId);
-  } finally {
-    client.release();
-  }
-  const staged = await stagedForEpisode(pool, scope.seasonId, n);
+  const [refs, staged] = await Promise.all([seasonCastRefs(shared, scope.seasonId), stagedForEpisode(pool, scope.seasonId, n)]);
   // Someone's answer that isn't trusted enough to reach every league on its own. A result staged before step 6b and
   // never reviewed (no factStatus) is never shown (the user, 2026-10-24).
   const waits = (d: StagedResearchDecision) => d.status === "pending" && (d.factStatus === "reported" || d.factStatus === "disputed");
@@ -316,13 +315,23 @@ const day = (iso: string | null, tz: string) =>
  * you, and, for the one asked about, its newest batches in Recent changes. `show`: Show me, the names and what happened.
  */
 export async function backstageRead(scope: BackstageScope, opts: { episode?: number | null; show?: boolean } = {}): Promise<Backstage> {
-  const loaded = await load(scope);
-  const schedule = (await seasonSchedules([scope.seasonId])).get(scope.seasonId);
+  const running = scope.games.filter((g) => g.yourRole === "commissioner" || g.yourRole === "admin");
+  // The mark after the games: readying one can move it (a sport's own-pace seats).
+  const [[loaded, seen], schedules, anyone, asking] = await Promise.all([
+    load(scope).then(async (l) => [l, await seenThrough(scope.user.id, scope.seasonId)] as const),
+    seasonSchedules([scope.seasonId]),
+    couchFillsResults(scope.couchId),
+    requestsFor(running),
+  ]);
+  const schedule = schedules.get(scope.seasonId);
   const aired = latestAired(schedule);
   const coming = upNext(schedule);
   const tz = schedule?.airTz ?? "America/New_York";
   const games = scope.games.map((g) => ({ leagueId: g.leagueId, name: g.name, gameName: g.gameName, gameType: g.gameType, role: g.yourRole }));
-  const seen = await seenThrough(scope.user.id, scope.seasonId);
+  const [corrections, flags] = await Promise.all([
+    couchCorrections(scope.games.map((g) => g.leagueId), seen, scope.user.id),
+    couchFlags(scope.seasonId, scope.couchId, seen, loaded[0] ? (f) => factLabel(loaded[0].state, f) : undefined),
+  ]);
   const out: Backstage = {
     games,
     resultsBy: scope.resultsBy,
@@ -330,9 +339,9 @@ export async function backstageRead(scope: BackstageScope, opts: { episode?: num
     episode: null,
     next: null,
     needs: [],
-    fill: { anyone: await couchFillsResults(scope.couchId), episodes: [] },
-    corrections: await couchCorrections(scope.games.map((g) => g.leagueId), seen, scope.user.id),
-    flags: await couchFlags(scope.seasonId, scope.couchId, seen, loaded[0] ? (f) => factLabel(loaded[0].state, f) : undefined),
+    fill: { anyone, episodes: [] },
+    corrections,
+    flags,
   };
   // Setup (step 7): a draft that hasn't a time to start is the Commissioner's (classic's "Draft not scheduled").
   for (const l of loaded) {
@@ -356,8 +365,7 @@ export async function backstageRead(scope: BackstageScope, opts: { episode?: num
     const n = l.state.players.filter((p) => !p.disabled).length;
     if (n < 2) out.needs.push({ id: "invite", episode: 0, title: `Invite people to ${l.game.gameName}`, detail: n === 1 ? "You're the only one in it so far" : "Nobody's in it yet", leagueId: l.game.leagueId });
   }
-  const running = scope.games.filter((g) => g.yourRole === "commissioner" || g.yourRole === "admin");
-  for (const r of await requestsFor(running)) {
+  for (const r of asking) {
     out.needs.push({
       id: "request",
       episode: 0,
@@ -399,13 +407,6 @@ export async function backstageRead(scope: BackstageScope, opts: { episode?: num
   if (!loaded.length || !aired) return out;
   // The last few episodes' full scores: who filled them in, and how far the sources agree.
   const recent = Array.from({ length: Math.min(aired, 3) }, (_, i) => aired - i).reverse();
-  const filled = await fillState(scope.seasonId, recent);
-  // Another couch's people aren't named here: "filled in on another couch".
-  out.fill.episodes = recent.map((e) => {
-    const f = filled.get(e);
-    const here = f?.byCouch === scope.couchId;
-    return { episode: e, by: here ? (f?.by ?? null) : null, here, bot: !!f?.bot, sources: f?.sources ?? 0 };
-  });
 
   // Where each aired episode stands: the least far along of the games that can take it and still wait on it (not past their
   // span's end). Open: from the first that isn't final after the last that is.
@@ -426,19 +427,30 @@ export async function backstageRead(scope: BackstageScope, opts: { episode?: num
   const first = loaded.find((l) => takes(l, n)) ?? loaded[0];
   const ids = loaded.map((l) => l.game.leagueId);
   const runs = new Set(ids);
-  const { rows: waiting, refs } = await waitingRows(scope, first.state, n);
-  const questions = await openQuestions(scope.seasonId);
   const airAt = schedule?.episodes.find((e) => e.number === n)?.airAt ?? null;
   // A quick check waiting is only for an episode whose who-went-home isn't in yet.
   const waitOf = async (e: number) => (stageOf(e) === "none" ? await openWait(scope.seasonId, e, scope.couchId) : null);
-  const wait = await waitOf(n);
+  const [filled, { rows: waiting, refs }, questions, wait, quick, full] = await Promise.all([
+    fillState(scope.seasonId, recent),
+    waitingRows(scope, first.state, n),
+    openQuestions(scope.seasonId),
+    waitOf(n),
+    latestBatch(ids, n, "results.quick", runs, scope.user.id),
+    latestBatch(ids, n, "results.full", runs, scope.user.id),
+  ]);
+  // Another couch's people aren't named here: "filled in on another couch".
+  out.fill.episodes = recent.map((e) => {
+    const f = filled.get(e);
+    const here = f?.byCouch === scope.couchId;
+    return { episode: e, by: here ? (f?.by ?? null) : null, here, bot: !!f?.bot, sources: f?.sources ?? 0 };
+  });
   out.episode = {
     number: n,
     airAt,
     stage: stageOf(n),
     later: loaded.filter((l) => !takes(l, n) && needs(l, n)).map((l) => l.game.name),
-    quick: await latestBatch(ids, n, "results.quick", runs, scope.user.id),
-    full: await latestBatch(ids, n, "results.full", runs, scope.user.id),
+    quick,
+    full,
     waiting: waiting.length,
     // A count, never who or what: shown whether or not you've seen the episode.
     questions: questions.get(n) ?? 0,

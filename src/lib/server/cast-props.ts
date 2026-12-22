@@ -6,6 +6,7 @@ import type { CastBio } from "@/lib/game/formats/cast-prompt";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { groupsOverOf, type GroupsOver } from "@/lib/game/one-group";
 import { pool } from "./db";
+import { once } from "./request-once";
 
 type Db = { query: typeof pool.query };
 
@@ -96,12 +97,15 @@ async function seasonPeople(anyRow: string) {
     if (!season) return null;
     seasonOfRow.set(anyRow, season);
   }
-  // Games read side by side ask once between them.
-  const going = asking.get(season);
-  if (going) return going;
-  const ask = readSeasonPeople(season).finally(() => asking.delete(season!));
-  asking.set(season, ask);
-  return ask;
+  const of = season;
+  return once(`season-people:${of}`, () => {
+    // Games read side by side ask once between them; a request's, one after another, once for the request.
+    const going = asking.get(of);
+    if (going) return going;
+    const ask = readSeasonPeople(of).finally(() => asking.delete(of));
+    asking.set(of, ask);
+    return ask;
+  });
 }
 
 async function readSeasonPeople(season: string) {

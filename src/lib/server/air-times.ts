@@ -13,6 +13,7 @@ import { stampSecretRoles } from "./secret-roles";
 import { stampTwists } from "./twists";
 import { stampHostCards } from "./host-cards";
 import { DEFAULT_RUNTIME_MIN } from "./schedule";
+import { ask } from "./ask";
 
 // Stamps each episode with when it airs (ep.airsAt), from the league's season schedule in the
 // catalog (show_seasons' premiere/air time/zone, overridden by the wiki's own per-episode dates --
@@ -63,7 +64,8 @@ async function stampAirs(db: Pool | PoolClient, state: LeagueState): Promise<voi
     clear();
     return stampShownGames(db, state, showId, wikiSeason);
   }
-  const { rows } = await db.query(
+  const { rows } = await ask(
+    db,
     `SELECT ss.id AS season_id, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere_date, to_char(ss.air_time, 'HH24:MI') AS air_time, ss.air_tz,
             sad.air_dates AS wiki_air_dates, sad.runtimes, ss.episode_minutes, ss.release
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
@@ -100,7 +102,7 @@ async function stampAirs(db: Pool | PoolClient, state: LeagueState): Promise<voi
  */
 async function stampShownGames(db: Pool | PoolClient, state: LeagueState, showId: string, wikiSeason: number): Promise<void> {
   if (!StateLogic.StatsLogic.on(state) || Spec.gameOf(state.settings).closes !== "game") return;
-  const { rows } = await db.query("SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = $1 AND ss.season_number = $2", [showId, wikiSeason]);
+  const { rows } = await ask(db, "SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = $1 AND ss.season_number = $2", [showId, wikiSeason]);
   if (!rows.length) return;
   const seasonId = String(rows[0].id);
   await stampByes(db, state, seasonId);
@@ -183,7 +185,7 @@ export async function partBegunBy(db: Pool | PoolClient, state: LeagueState, mom
   const part = (Spec.gameOf(state.settings) as { part?: PlayWindow }).part;
   const { showId, wikiSeason } = state.settings;
   if (!part || !showId || wikiSeason == null) return false;
-  const { rows } = await db.query("SELECT ss.id FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE sh.slug = $1 AND ss.season_number = $2", [showId, Number(wikiSeason)]);
+  const { rows } = await ask(db, "SELECT ss.id FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE sh.slug = $1 AND ss.season_number = $2", [showId, Number(wikiSeason)]);
   if (!rows[0]) return false;
   const n = StateLogic.startEpisode(state) ?? 1;
   const at = (await partOpens(db, rows[0].id as string, part)).get(n);
@@ -197,7 +199,8 @@ export async function partBegunBy(db: Pool | PoolClient, state: LeagueState, mom
  */
 export async function partOpens(db: Pool | PoolClient, seasonId: string, part: PlayWindow): Promise<Map<number, number | null>> {
   const out = new Map<number, number | null>();
-  const { rows } = await db.query(
+  const { rows } = await ask(
+    db,
     `SELECT e.episode, e.provider, e.league, e.event_id, e.starts_at, f.state, f.final, f.lines, sp.plays
        FROM season_events e
        LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
@@ -225,7 +228,8 @@ async function stampPaceFloor(db: Pool | PoolClient, state: LeagueState, seasonI
   delete state.paceFloor;
   delete state.paceHours;
   if (!StateLogic.GhostLogic.ownPace(state)) return;
-  const { rows } = await db.query(
+  const { rows } = await ask(
+    db,
     `SELECT s.sports_league,
             (SELECT json_agg(json_build_object('episode', e.episode, 'at', e.starts_at)) FROM season_events e
               WHERE e.season_id = ss.id AND e.starts_at IS NOT NULL AND ${PLAYED}) AS starts
@@ -245,7 +249,8 @@ async function stampPaceFloor(db: Pool | PoolClient, state: LeagueState, seasonI
 /** Step 1.5: each episode's teams on a bye (ep.byeTeams: their names, as the linked games name them), for a league's slate's episodes
  *  whose games are all linked; never saved (StatsLogic.stampedKeys). One query. */
 async function stampByes(db: Pool | PoolClient, state: LeagueState, seasonId: string): Promise<void> {
-  const { rows } = await db.query(
+  const { rows } = await ask(
+    db,
     "SELECT e.episode, e.teams FROM season_events e WHERE e.season_id = $1 AND e.teams IS NOT NULL AND EXISTS (SELECT 1 FROM sports_slates x WHERE x.season_id = $1)",
     [seasonId]
   );
@@ -261,7 +266,7 @@ async function stampByes(db: Pool | PoolClient, state: LeagueState, seasonId: st
  *  for AnswerLogic.faces (the user, 2026-11-21: one game's players for one game's question); never saved (StatsLogic.stampedKeys).
  *  A show's season links no games: nothing. One query. */
 async function stampPlaying(db: Pool | PoolClient, state: LeagueState, seasonId: string): Promise<void> {
-  const { rows } = await db.query("SELECT episode, teams FROM season_events WHERE season_id = $1 AND teams IS NOT NULL", [seasonId]);
+  const { rows } = await ask(db, "SELECT episode, teams FROM season_events WHERE season_id = $1 AND teams IS NOT NULL", [seasonId]);
   if (!rows.length) return;
   const by = new Map<number, Set<string>>();
   for (const r of rows) {
@@ -289,12 +294,13 @@ export const PLAYED = `NOT EXISTS (SELECT 1 FROM sports_events f WHERE f.provide
  */
 async function stampGameLocks(db: Pool | PoolClient, state: LeagueState, seasonId: string): Promise<void> {
   const to = StateLogic.endEpisode(state);
-  const { rows } = await db.query(
+  const { rows } = await ask(
+    db,
     `SELECT e.episode, e.event_id, e.starts_at, e.teams FROM season_events e WHERE e.season_id = $1 AND e.episode >= $2 AND ($3::int IS NULL OR e.episode <= $3) AND ${PLAYED}`,
     [seasonId, StateLogic.startEpisode(state) ?? 1, to]
   );
   if (!rows.length) return;
-  const { rows: cast } = await db.query("SELECT id, name, tribe_name FROM season_cast WHERE season_id = $1 AND tribe_name IS NOT NULL", [seasonId]);
+  const { rows: cast } = await ask(db, "SELECT id, name, tribe_name FROM season_cast WHERE season_id = $1 AND tribe_name IS NOT NULL", [seasonId]);
   // A castaway's own row (castaway.seasonCastId: two who share a name are two rows, step 1.3), else by name.
   const teamByRow = new Map(cast.map((c) => [String(c.id), String(c.tribe_name)]));
   const teamByName = new Map(cast.map((c) => [String(c.name).toLowerCase(), String(c.tribe_name)]));
@@ -326,7 +332,8 @@ async function stampGameLocks(db: Pool | PoolClient, state: LeagueState, seasonI
  * episode at its own first game: the episode is the week. L3 part 3b: its first game played (one called off locks nothing: PLAYED).
  */
 export async function sportLocks(db: Pool | PoolClient, seasonId: string, closes: Closes, span: { from: number; to: number | null } = { from: 1, to: null }): Promise<Map<number, string>> {
-  const { rows } = await db.query(
+  const { rows } = await ask(
+    db,
     `SELECT e.episode, e.starts_at, EXISTS (SELECT 1 FROM sports_slates x WHERE x.season_id = $1) AS slate
        FROM season_events e WHERE e.season_id = $1 AND e.episode >= $2 AND ($3::int IS NULL OR e.episode <= $3) AND ${PLAYED}`,
     [seasonId, span.from, span.to]
@@ -357,7 +364,8 @@ export async function stampSeasonLength(db: Pool | PoolClient, state: LeagueStat
     delete state.playoffsBy;
     return;
   }
-  const { rows } = await db.query(
+  const { rows } = await ask(
+    db,
     `SELECT ss.episode_count, x.league, x.stage, x.regular_through FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
        LEFT JOIN sports_slates x ON x.season_id = ss.id
       WHERE s.slug = $1 AND ss.season_number = $2`,
@@ -388,7 +396,8 @@ function regularLength(row: { episode_count?: unknown; stage?: unknown; regular_
  * playoffs slate, a matchup of games picked one by one, a show's): its end is its season's.
  */
 export async function regularEnd(db: Pool | PoolClient, seasonId: string): Promise<{ through: number; fantasy: number } | null> {
-  const { rows } = await db.query(
+  const { rows } = await ask(
+    db,
     `SELECT x.league, x.regular_through AS slate, m.regular_through AS team FROM show_seasons ss
        LEFT JOIN sports_slates x ON x.season_id = ss.id AND x.stage = 'full'
        LEFT JOIN sports_matchups m ON m.season_id = ss.id
@@ -413,7 +422,8 @@ export async function stampSeasonLast(db: Pool | PoolClient, state: LeagueState)
   delete state.seasonLast;
   const { showId, wikiSeason } = state.settings;
   if (!showId || wikiSeason == null || StateLogic.endEpisode(state) !== null || StateLogic.startEpisode(state) === null) return;
-  const { rows } = await db.query(
+  const { rows } = await ask(
+    db,
     `SELECT ss.id, ss.episode_count, ss.status, x.stage, m.key, m.regular_through AS team_through, m.ended_at
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
        LEFT JOIN sports_slates x ON x.season_id = ss.id LEFT JOIN sports_matchups m ON m.season_id = ss.id
@@ -435,7 +445,8 @@ export async function stampSeasonLast(db: Pool | PoolClient, state: LeagueState)
     const team = r.stage ? null : /:season:([^:]+):\d{4}$/.exec(r.key as string)?.[1] ?? null;
     if (r.ended_at) over = true;
     else {
-      const { rows: games } = await db.query(
+      const { rows: games } = await ask(
+        db,
         `SELECT e.event_id, e.starts_at, e.note, e.best_of, e.episode, f.state, f.final, f.teams FROM season_events e
            LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
           WHERE e.season_id = $1 AND e.note IS NOT NULL`,
@@ -467,7 +478,7 @@ export async function stampSeasonLast(db: Pool | PoolClient, state: LeagueState)
  * route); a maker who picks a later week keeps it.
  */
 export async function fantasySeasonEnd(db: Pool | PoolClient, seasonId: string): Promise<number | null> {
-  const { rows } = await db.query("SELECT ss.episode_count, x.league, x.stage, x.regular_through FROM show_seasons ss JOIN sports_slates x ON x.season_id = ss.id WHERE ss.id = $1", [seasonId]);
+  const { rows } = await ask(db, "SELECT ss.episode_count, x.league, x.stage, x.regular_through FROM show_seasons ss JOIN sports_slates x ON x.season_id = ss.id WHERE ss.id = $1", [seasonId]);
   // Step 2.7: a full slate's regular season is its first episodes.
   const n = regularLength(rows[0]);
   const rest = n !== null && typeof rows[0]?.league === "string" ? playoffsEndBefore(rows[0].league) : 0;

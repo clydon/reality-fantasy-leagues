@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
-import { isImpersonating, isUuid, requireAuthSession } from "@/lib/server/auth-helpers";
+import { isImpersonating, requireAuthSession } from "@/lib/server/auth-helpers";
 import { cardsMode, differences, fallBack, shadowNow } from "@/lib/server/cards";
-import { HttpError, pool } from "@/lib/server/db";
-import { requireCouch } from "@/lib/server/couches";
+import { requireSeason } from "@/lib/server/couches";
 import { seasonArchive, seasonArchiveViaCards } from "@/lib/server/season-games";
 
 // Your finished games on a show, a page at a time (docs/PLAN-start-a-game-redo.md E2; Round 3's archive, built in B3): with `?couch=`
@@ -20,12 +19,9 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
   const { seasonId } = await params;
   const session = await requireAuthSession(req);
   const user = session.user;
-  if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
-  const { rows } = await pool.query("SELECT 1 FROM show_seasons WHERE id = $1", [seasonId]);
-  if (!rows.length) throw new HttpError(404, "Season not found");
   const q = new URL(req.url).searchParams;
   const couchId = q.get("couch");
-  if (couchId) await requireCouch(user, couchId);
+  await requireSeason(user, seasonId, couchId);
   const num = (k: string) => (q.get(k) !== null && /^\d+$/.test(q.get(k) ?? "") ? Number(q.get(k)) : null);
   const ask = { before: num("before"), limit: num("limit") ?? undefined, kind: q.get("kind") || null, record: q.get("record") === "1" };
   const acting = isImpersonating(session);

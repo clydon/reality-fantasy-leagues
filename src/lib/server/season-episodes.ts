@@ -240,8 +240,10 @@ async function episodesFrom(user: SessionUser, seasonId: string, couchId: string
   // Step R1: a game that scores by moments first (its spec's score.by), never a type compared by name.
   const moments = (h: (typeof here)[number]) => Number(h.moments);
   const order = [...here].sort((a, b) => moments(b) - moments(a));
-  for (const h of order) {
-    for (const ep of await h.seen()) {
+  // Read side by side, merged in order.
+  const read = await Promise.all(order.map((h) => h.seen()));
+  for (const eps of read) {
+    for (const ep of eps) {
       const had = seenRows.get(ep.number);
       if (!had) seenRows.set(ep.number, ep);
       else {

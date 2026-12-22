@@ -57,6 +57,7 @@ import { sportsGameNames } from "./sports/game-names";
 import { providersFor, sportsProviders } from "./sports/index";
 import { showWords, type GameLabel } from "@/lib/game/show-words";
 import { cadenceWord } from "@/lib/sports/slate";
+import { ask } from "./ask";
 
 // A game's questions (docs/PLAN-start-a-game-gpt.md step A4; migration 0200 game_answers):
 //   GET  /api/seasons/[id]/answers?league=&episode=   the game's questions as you may see them: this week's (asked each
@@ -1020,7 +1021,8 @@ export function bankView(bank: { start: number; bonus?: number; most?: number | 
 
 /** The season's word for an episode: a slate's its cadence's ("Week"), else its show's ("Episode", "Game"; show-space.ts the same). */
 async function episodeWord(seasonId: string): Promise<string> {
-  const { rows } = await pool.query(
+  const { rows } = await ask(
+    pool,
     "SELECT s.episode_term, (SELECT x.cadence FROM sports_slates x WHERE x.season_id = ss.id LIMIT 1) AS cadence FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
     [seasonId]
   );

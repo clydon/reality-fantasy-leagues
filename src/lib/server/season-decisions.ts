@@ -1,7 +1,7 @@
 import { momentName } from "@/lib/game/moment-names";
 import crypto from "crypto";
 import { holdingLabel, propLabel } from "@/lib/game/dated-fact-words";
-import type { PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueDecisionSync, LeagueState } from "@/lib/game/types";
 import { applyDecision, orderPlacementsByEpisode, ownResults, removeOwn, settledKinds, undoDetail, unitsOf, type CastRef, type DecisionRow, type LedgerDetail, type OwnResult } from "@/lib/game/decision-apply";
@@ -61,7 +61,7 @@ async function seasonForLeague(
 }
 
 /** The season's cast rows, for resolving staged names through each league's link (findSeasonCastaway). */
-export async function seasonCastRefs(client: PoolClient, seasonId: string | null): Promise<CastRef> {
+export async function seasonCastRefs(client: Pool | PoolClient, seasonId: string | null): Promise<CastRef> {
   if (!seasonId) return [];
   const { rows } = await client.query<{ id: string; name: string }>("SELECT id, name FROM season_cast WHERE season_id=$1", [seasonId]);
   return rows;

@@ -6,6 +6,7 @@ import { sportsProviders } from "./index";
 import { leagueNow } from "./league-now";
 import { teamOfKey } from "./team-season";
 import { SportsUnavailable, type SportsProvider } from "./types";
+import { ask } from "../ask";
 
 // Each game of a team's season by what it is (docs/design-round/props-table-spec.md, "Naming a game of a sport"): "Week 11 at
 // Bengals", "at Bengals", "@CIN", never "Game 10" (the user, 2026-11-23: "G10 and game 10 means nothing to users"). Read for a team's
@@ -27,7 +28,8 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
   if (!seasonIds.length) return out;
   // An event with no teams (a golf tournament, a tennis major: a tour's season, lane 6 part 25) by its own name, whatever season it's
   // in ("TOUR Championship", never "Game 1"); a team's game below takes its episode's name over it.
-  const { rows: events } = await pool.query(
+  const { rows: events } = await ask(
+    pool,
     `SELECT season_id, episode, name FROM season_events
       WHERE season_id = ANY($1::uuid[]) AND part IS NULL AND name IS NOT NULL AND btrim(name) <> ''
         AND (teams IS NULL OR jsonb_typeof(teams) <> 'array' OR jsonb_array_length(teams) = 0)
@@ -35,7 +37,8 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
     [seasonIds]
   );
   for (const e of events) out.set(e.season_id, { ...(out.get(e.season_id) ?? {}), [e.episode as number]: eventLabel(e.name as string) });
-  const { rows } = await pool.query(
+  const { rows } = await ask(
+    pool,
     `SELECT m.season_id, m.key, m.provider, m.league, m.regular_through, e.episode, COALESCE(f.teams, e.teams) AS teams, COALESCE(f.starts_at, e.starts_at) AS starts_at, e.note
        FROM sports_matchups m JOIN season_events e ON e.season_id = m.season_id
        LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
