@@ -6,6 +6,13 @@
 //   const { overlapsIn, overlapsDown } = require("./overlaps");
 //   await overlapsIn(page, viewportHeight)   -> [[word, word], ...] in the view as it stands
 //   await overlapsDown(page, viewportHeight) -> the same for the whole page, a screen at a time (scrolled back to the top after)
+//
+// Words cut short (2026-12-22, "Johnny Bananas" where "John" had been): each of `names` as it's drawn, anywhere it's said on the page,
+// against every box that clips it. Something that scrolls sideways isn't a cut; what's under a sheet or folded away isn't looked at.
+//   const { cutIn } = require("./overlaps");
+//   await cutIn(page, ["Johnny Bananas", "CT"])   -> [{ name, how, of, text, at }, ...], once each:
+//     how    ellipsis (it ends in "…"), clipped (its box ends mid-letter), off (past the screen's edge), broken (a word of it runs on to
+//            the next line)       of   the share of it that's drawn (0 to 1)       at   where: the nearest data- name, tag and classes
 // Reports; never fails a run by itself.
 
 const inView = (h) => {
@@ -87,4 +94,100 @@ async function overlapsDown(p, h) {
   return out;
 }
 
-module.exports = { overlapsIn, overlapsDown };
+const cut = (names) => {
+  const visible = (el) => {
+    if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+    for (let e = el; e; e = e.parentElement) if (e.tagName === "DETAILS" && !e.open && !e.querySelector(":scope > summary")?.contains(el)) return false;
+    return true;
+  };
+  const where = (el) => {
+    let d = null;
+    for (let e = el; e && e !== document.body && !d; e = e.parentElement) d = [...e.attributes].find((a) => /^data-/.test(a.name) && !/^data-(base|state|open|closed|slot|starting|ending|side|align|nested)/.test(a.name));
+    return `${d ? `[${d.name}${d.value && d.value.length < 24 ? `=${d.value}` : ""}] ` : ""}<${el.tagName.toLowerCase()} class="${String(el.getAttribute("class") ?? "").slice(0, 110)}">`;
+  };
+  // The longest first, so "Johnny Bananas" is never read as a "Johnny" of someone else's.
+  const all = [...names].sort((a, b) => b.length - a.length);
+  const letter = /[\p{L}\p{N}]/u;
+  // The open sheet alone where there is one: what's under it is looked at without it.
+  const sheets = [...document.querySelectorAll("[role=dialog]")].filter((e) => {
+    const b = e.getBoundingClientRect();
+    return visible(e) && b.width > 40 && b.height > 40 && b.top < innerHeight - 20 && b.bottom > 20;
+  });
+  const root = sheets.at(-1) ?? document.body;
+  const out = new Map();
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    const el = n.parentElement;
+    const text = n.textContent;
+    if (!el || !text.trim() || el.closest(".sr-only,script,style") || !visible(el)) continue;
+    const taken = [];
+    for (const name of all) {
+      for (let i = text.indexOf(name); i >= 0; i = text.indexOf(name, i + 1)) {
+        const j = i + name.length;
+        if ((text[i - 1] && letter.test(text[i - 1])) || (text[j] && letter.test(text[j])) || taken.some(([a, b]) => i < b && j > a)) continue;
+        taken.push([i, j]);
+        const range = document.createRange();
+        range.setStart(n, i);
+        range.setEnd(n, j);
+        const rects = [...range.getClientRects()].filter((r) => r.width > 0.5 && r.height > 0.5);
+        if (!rects.length) continue;
+        const width = rects.reduce((t, r) => t + r.width, 0);
+        let how = null;
+        let drawn = width;
+        let side = false;
+        for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
+          const cs = getComputedStyle(e);
+          const clipsX = cs.overflowX !== "visible";
+          const clipsY = cs.overflowY !== "visible";
+          if (!clipsX && !clipsY) continue;
+          const b = e.getBoundingClientRect();
+          if (cs.overflowX === "auto" || cs.overflowX === "scroll") side = true;
+          if (clipsX && !side) {
+            const seen = rects.reduce((t, r) => t + Math.max(0, Math.min(r.right, b.right) - Math.max(r.left, b.left)), 0);
+            // An ellipsis takes letters as soon as the words are wider than their box at all.
+            const dots = cs.textOverflow === "ellipsis";
+            if (seen < Math.min(drawn, width - (dots ? 0.1 : 1.5))) {
+              drawn = seen;
+              how = dots ? "ellipsis" : "clipped";
+            }
+          }
+          // Lines folded past a clamp ("…" at the end of the last one shown).
+          if (clipsY && cs.webkitLineClamp && cs.webkitLineClamp !== "none") {
+            const seen = rects.filter((r) => r.top + r.height / 2 < b.bottom).reduce((t, r) => t + r.width, 0);
+            if (seen < Math.min(drawn, width - 1.5)) {
+              drawn = seen;
+              how = "ellipsis";
+            }
+          }
+          if (cs.position === "fixed") break;
+        }
+        if (!how && !side && rects.some((r) => r.right > innerWidth + 1.5 || r.left < -1.5)) {
+          how = "off";
+          drawn = rects.reduce((t, r) => t + Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)), 0);
+        }
+        if (!how) {
+          let at = i;
+          for (const word of name.split(" ")) {
+            const w = document.createRange();
+            w.setStart(n, at);
+            w.setEnd(n, at + word.length);
+            const tops = [...w.getClientRects()].filter((r) => r.width > 0.5).map((r) => r.top);
+            if (tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 4) how = "broken";
+            at += word.length + 1;
+          }
+        }
+        if (!how) continue;
+        const hit = { name, how, of: Math.round((drawn / width) * 100) / 100, text: text.trim().slice(0, 80), at: where(el) };
+        const key = [name, how, hit.at].join("\u0000");
+        if (!out.has(key)) out.set(key, hit);
+      }
+    }
+  }
+  return [...out.values()];
+};
+
+async function cutIn(p, names) {
+  return p.evaluate(cut, names);
+}
+
+module.exports = { overlapsIn, overlapsDown, cutIn };
