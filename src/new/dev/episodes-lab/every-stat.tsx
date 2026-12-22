@@ -4,7 +4,7 @@
 // or who voted for whom); a person on that stat, a night at a time. Any stat is two taps from the tab, in the show's own words, built from its
 // rulebook (stats.ts). A person whole, two side by side and the table are every-stat-people.tsx. Development only.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, List, Plus, Search, SlidersHorizontal, Table2, UserRound, X } from "lucide-react";
+import { ChevronDown, Crown, ChevronLeft, ChevronRight, List, Plus, Search, SlidersHorizontal, Table2, UserRound, X } from "lucide-react";
 import type { SeasonStats } from "../../data";
 import type { Lab } from "../../show/tonight/data";
 import { CalmChoices, SpanPanel, presetsOf, rangeWords } from "../../stats/stat-table";
@@ -73,6 +73,7 @@ export function StatsHome({ ctx, lab, stats, book, page, go, mark }: PageProps &
         <>
           {!q && (
             <div data-leaders className="flex flex-col gap-0.5">
+              {lab.stage === "complete" && book.winner && <WinnerPlate p={book.winner} ctx={ctx} book={book} onOpen={() => go.to({ k: "person", name: book.winner!.name })} />}
               {book.favourites.map((s) => (
                 <LeaderPlate key={s.key} s={s} ctx={ctx} book={book} onOpen={() => go.to({ k: "stat", id: s.key })} />
               ))}
@@ -87,26 +88,54 @@ export function StatsHome({ ctx, lab, stats, book, page, go, mark }: PageProps &
   );
 }
 
+/** Once you've seen the finale, who won comes before who had the most of anything. */
+function WinnerPlate({ p, ctx, book, onOpen }: { p: Person; ctx: Ctx; book: Book; onOpen: () => void }) {
+  const how = book.parts.find((x) => x.id === "waysOut")?.stats.find((s) => valueOf(s.cell(p.name, p.last)));
+  return (
+    <button type="button" data-winner onClick={onOpen} className={`${press} flex min-h-[68px] w-full items-stretch overflow-hidden bg-good text-good-foreground`}>
+      <span className="relative block w-[84px] flex-none overflow-hidden">
+        <Pic name={p.name} ctx={ctx} className="!absolute inset-0 !size-full !rounded-none [&>img]:object-[50%_12%]" />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-2 pl-3.5">
+        <span className="type-small font-semibold leading-none">{how?.label ?? "Winner"}</span>
+        <b className="type-caption truncate text-num-lead leading-none">{ctx.call(p.name)}</b>
+      </span>
+      <Crown className="mr-1 size-6 flex-none self-center" aria-hidden />
+      <ChevronRight className="mr-3 size-4 flex-none self-center" aria-hidden />
+    </button>
+  );
+}
+
 /** Who leads a favourite, as the app's lower third: the face, the stat, the name, the number. */
 function LeaderPlate({ s, ctx, book, onOpen }: { s: Stat; ctx: Ctx; book: Book; onOpen: () => void }) {
   const rank = rankOf(s, book.people, allOf(book.mark));
   const top = topOf(s, rank);
   return (
-    <button type="button" data-leader={s.key} onClick={onOpen} className={`${press} flex min-h-[72px] w-full items-stretch overflow-hidden bg-plate text-plate-foreground`}>
+    <button type="button" data-leader={s.key} onClick={onOpen} className={`${press} flex min-h-[68px] w-full items-stretch overflow-hidden bg-plate text-plate-foreground`}>
       <span className="flex w-[84px] flex-none">
-        {top.slice(0, 3).map((r) => (
+        {top.slice(0, 2).map((r) => (
           <span key={r.name} className="relative block min-w-0 flex-1 overflow-hidden">
             <Pic name={r.name} ctx={ctx} gone={r.grey} className="!absolute inset-0 !size-full !rounded-none [&>img]:object-[50%_12%]" />
           </span>
         ))}
       </span>
       <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-2 pl-3.5">
-        <span className="type-small font-medium leading-none text-plate-muted">{s.label}</span>
-        <b className="type-caption truncate text-num-lead leading-none">{leadWords(s, rank, ctx.call).replace(/^Only /, "")}</b>
+        <span className="type-small font-medium leading-none text-plate-muted">
+          {s.label}
+          {upTo(s, book)}
+        </span>
+        <b className={`type-caption truncate leading-none ${top.length > 2 ? "text-num" : "text-num-lead"}`}>{top.length > 2 ? `${ctx.call(top[0].name)} and ${top.length - 1} more` : leadWords(s, rank, ctx.call).replace(/^Only /, "")}</b>
       </span>
-      <b className="type-num flex min-w-[64px] flex-none items-center justify-end pr-4 text-headline-card [word-spacing:.12em]">{numberOf(s, rank[0])}</b>
+      <b className="type-num flex min-w-[64px] flex-none items-center justify-end pr-1.5 text-headline-card [word-spacing:.12em]">{numberOf(s, rank[0])}</b>
+      <ChevronRight className="mr-3 size-4 flex-none self-center text-plate-muted" aria-hidden />
     </button>
   );
+}
+
+/** The nights at the end that aren't in, said beside a number that would otherwise pass for final: ", through Ep 11". */
+function upTo(s: Stat, book: Book): string {
+  const out = missingOf(s, book.people, allOf(book.mark));
+  return out.length && out.at(-1) === book.mark ? `, through Ep ${Math.max(0, ...allOf(book.mark).filter((e) => !out.includes(e)))}` : "";
 }
 
 /** Every stat by the show's parts, each with whoever leads it, and the search that finds one by any plain word. In the page, and in the sheet a
@@ -115,7 +144,7 @@ export function StatList({ ctx, lab, book, q, setQ, lately, skip = [], on, onSta
   const found = useMemo(() => (q.trim() ? findStats(book, q) : null), [book, q]);
   const names = q.trim().length > 1 ? book.people.filter((p) => [p.name, ctx.call(p.name)].some((n) => n.toLowerCase().split(" ").some((x) => x.startsWith(q.trim().toLowerCase())))) : [];
   const recent = lately.map((k) => book.by.get(k)).filter((s): s is Stat => !!s && !skip.includes(s) && s.key !== on).slice(0, 3);
-  const row = (s: Stat) => <StatRow key={s.key} s={s} ctx={ctx} lab={lab} book={book} on={s.key === on} onOpen={() => onStat(s.key)} />;
+  const row = (s: Stat) => <StatRow key={s.key} s={s} ctx={ctx} book={book} on={s.key === on} onOpen={() => onStat(s.key)} />;
   return (
     <div data-stat-list>
       {onTable && !q && (
@@ -136,6 +165,15 @@ export function StatList({ ctx, lab, book, q, setQ, lately, skip = [], on, onSta
           </button>
         )}
       </label>
+      {!q && (
+        <div data-jump role="group" aria-label="Go to" className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          {book.parts.map((p) => (
+            <button key={p.id} type="button" data-jump-to={p.id} onClick={(e) => e.currentTarget.closest("[data-stat-list]")!.querySelector(`[data-stat-part="${p.id}"]`)!.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })} className="nd-press h-11 flex-none whitespace-nowrap rounded-[3px] bg-secondary px-3 text-body-small font-semibold">
+              {p.label}
+            </button>
+          ))}
+        </div>
+      )}
       {!q && recent.length > 0 && (
         <div data-lately className="mt-3 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <span className="type-small flex-none pr-1 text-muted-foreground">Lately</span>
@@ -164,25 +202,25 @@ export function StatList({ ctx, lab, book, q, setQ, lately, skip = [], on, onSta
           )}
         </div>
       ) : (
-        book.parts.map((p) => <PartOfList key={p.id} id={p.id} label={p.label} stats={p.stats} has={(s) => s.unit === "faces" || rankOf(s, book.people, allOf(book.mark)).length > 0} row={row} over={lab.stage === "complete"} />)
+        book.parts.map((p) => <PartOfList key={p.id} id={p.id} label={p.label} stats={p.stats} has={(s) => s.unit === "faces" || rankOf(s, book.people, allOf(book.mark)).length > 0} row={row} />)
       )}
     </div>
   );
 }
 
 /** One of the show's parts: its stats, and the ones nobody has under one line. */
-function PartOfList({ id, label, stats, has, row, over }: { id: string; label: string; stats: Stat[]; has: (s: Stat) => boolean; row: (s: Stat) => ReactNode; over: boolean }) {
+function PartOfList({ id, label, stats, has, row }: { id: string; label: string; stats: Stat[]; has: (s: Stat) => boolean; row: (s: Stat) => ReactNode }) {
   const [all, setAll] = useState(false);
   const none = stats.filter((s) => !has(s));
   const fold = none.length > 1 && !all;
   return (
-    <section data-stat-part={id} className="pt-6">
+    <section data-stat-part={id} className="scroll-mt-[96px] pt-6">
       <h3 className="type-label pb-1 text-muted-foreground">{label}</h3>
       {(fold ? stats.filter(has) : stats).map(row)}
       {fold && (
         <button type="button" data-none-yet={id} onClick={() => setAll(true)} className={`${press} -mx-4 flex min-h-[52px] w-[calc(100%+32px)] items-center gap-3 border-b border-border px-4 text-muted-foreground`}>
           <span className="type-small min-w-0 flex-1 truncate">
-            Nobody {over ? "this season" : "yet"}: {none.map((s) => s.label).join(", ")}
+            None recorded: {none.map((s) => s.label).join(", ")}
           </span>
           <ChevronDown className="size-4 flex-none" aria-hidden />
         </button>
@@ -192,11 +230,10 @@ function PartOfList({ id, label, stats, has, row, over }: { id: string; label: s
 }
 
 /** A stat with whoever leads it. */
-function StatRow({ s, ctx, lab, book, on, onOpen }: { s: Stat; ctx: Ctx; lab: Lab; book: Book; on?: boolean; onOpen: () => void }) {
+function StatRow({ s, ctx, book, on, onOpen }: { s: Stat; ctx: Ctx; book: Book; on?: boolean; onOpen: () => void }) {
   const rank = rankOf(s, book.people, allOf(book.mark));
   const top = topOf(s, rank);
   const none = !rank.length;
-  const over = lab.stage === "complete";
   const chart = s.unit === "faces";
   // Everyone tied on one each: how many people is the news, not the one.
   const flat = !none && !chart && top.length === rank.length && rank.length > 2;
@@ -207,7 +244,7 @@ function StatRow({ s, ctx, lab, book, on, onOpen }: { s: Stat; ctx: Ctx; lab: La
       </span>
       <span className="min-w-0 flex-1">
         <span className={`type-row block leading-tight ${none ? "font-normal text-muted-foreground" : ""}`}>{s.label}</span>
-        <span className="type-small block text-muted-foreground">{none ? (over ? "Nobody this season" : "Nobody yet") : chart ? "Every vote, by night" : flat ? `${rank.length} people` : leadWords(s, rank, ctx.call)}</span>
+        <span className="type-small block text-muted-foreground">{none ? "None recorded" : chart ? "Every vote, by night" : flat ? `${rank.length} people` : leadWords(s, rank, ctx.call)}</span>
       </span>
       {!none && !chart && <b className="type-num flex-none text-num [word-spacing:.12em]">{flat && rank[0].v === 1 ? "" : numberOf(s, rank[0])}</b>}
       <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
@@ -251,6 +288,8 @@ export function StatPage(p: PageProps) {
   const none = people.filter((x) => !rank.some((r) => r.name === x.name));
   const out = missingOf(s, people, eps);
   const one = rank.length === 1 && s.unit === "once" && eps.filter((e) => valueOf(s.cell(rank[0].name, e))).length === 1 ? eps.find((e) => valueOf(s.cell(rank[0].name, e)))! : null;
+  // What isn't in is said where the stat is named: a total beside it would pass for final.
+  const lacks = out.length ? `${out.length === 1 ? "Episode" : "Episodes"} ${listed(out.map(String), 9)} ${out.length === 1 ? "isn’t" : "aren’t"} in yet.` : "";
   const open = (name: string, ep: number | null = null) => go.patch({ open: { name, ep } });
   const order = (s.unit === "faces" ? people.slice().sort((a, b) => b.last - a.last || a.name.localeCompare(b.name)) : rank).map((r) => r.name);
   const view = { s, ctx, lab, book, eps, rank, people, open, lit: page.name ?? null };
@@ -264,7 +303,12 @@ export function StatPage(p: PageProps) {
             <ChevronDown className="size-5" aria-hidden />
           </span>
         </button>
-        {s.def && <p className="type-small mt-0.5 text-muted-foreground">{s.def}</p>}
+        {(s.def || lacks) && (
+          <p data-def className="type-small mt-0.5 text-muted-foreground">
+            {s.def && `${s.def}. `}
+            {lacks && <b className="font-semibold text-foreground">{lacks}</b>}
+          </p>
+        )}
       </div>
       <div className="mt-1 flex items-end justify-between gap-3 border-b border-border px-4">
         {s.unit === "faces" || !rank.length ? (
@@ -287,7 +331,7 @@ export function StatPage(p: PageProps) {
         </button>
       </div>
       {!rank.length && s.unit !== "faces" ? (
-        <Nobody s={s} ctx={ctx} mark={book.mark} narrowed={narrowed} out={out} over={lab.stage === "complete"} />
+        <Nobody ctx={ctx} mark={book.mark} narrowed={narrowed} out={out} />
       ) : s.unit === "faces" ? (
         <VoteChart {...view} order={order} />
       ) : one != null ? (
@@ -298,7 +342,6 @@ export function StatPage(p: PageProps) {
         <SeasonGrid {...view} />
       )}
       {s.unit !== "faces" && rank.length > 0 && none.length > 0 && <NoneRow ctx={ctx} s={s} none={none} />}
-      {out.length > 0 && rank.length > 0 && (s.unit === "faces" || by === "totals") && <NotIn s={s} out={out} />}
       <Sheet open={picking} onOpenChange={setPicking} title="Every stat" tall>
         <StatList ctx={ctx} lab={lab} book={book} q={q} setQ={setQ} lately={go.lately} on={s.key} onStat={(id) => (setPicking(false), go.patch({ id, name: undefined, open: null }), scrollTo(0, 0))} onPerson={(name) => (setPicking(false), go.to({ k: "person", name }))} />
       </Sheet>
@@ -347,7 +390,8 @@ function NightBar({ s, p, eps, top }: { s: Stat; p: Person; eps: number[]; top: 
     );
   }
   return (
-    <span aria-hidden className="mt-1.5 flex h-1.5 gap-0.5">
+    // One length a vote for every row, the leader's plate too.
+    <span aria-hidden className="mt-1.5 flex h-1.5 w-[212px] max-w-full gap-0.5">
       {(s.most ? [best] : nights).map((v, i) => (
         <i key={i} className="block h-full min-w-[3px] rounded-[1px]" style={{ width: `calc(${(v / top) * 100}% - 2px)`, background: best > 1 && v === best ? RAMP[4] : RAMP[2] }} />
       ))}
@@ -389,7 +433,7 @@ function Totals({ s, ctx, eps, rank, open, lit }: ViewProps) {
 /** Whoever has none, folded: their faces, and their names on a tap. */
 function NoneRow({ ctx, s, none }: { ctx: Ctx; s: Stat; none: Person[] }) {
   const [all, setAll] = useState(false);
-  const words = s.unit === "share" ? "never voted" : s.noun ? `got no ${s.noun[1]}` : none.length === 1 ? "never did" : "never did";
+  const words = s.unit === "share" ? "have no vote known" : s.key === VOTES.stayed || s.key === VOTES.most ? "never survived a vote against them" : s.noun ? `never got a ${s.noun[0]}` : "never did";
   return (
     <button type="button" data-none={none.length} aria-expanded={all} onClick={() => setAll(!all)} className={`${press} flex min-h-[60px] w-full items-center gap-3 border-b border-border px-4 py-2`}>
       <span className="min-w-0 flex-1">
@@ -404,28 +448,18 @@ function NoneRow({ ctx, s, none }: { ctx: Ctx; s: Stat; none: Person[] }) {
   );
 }
 
-/** The nights whose answer isn't in, said once under what's counted. */
-function NotIn({ s, out }: { s: Stat; out: number[] }) {
-  return (
-    <p data-not-in className="type-small flex items-center gap-2 px-4 pt-3 text-muted-foreground">
-      <i aria-hidden className="block size-3.5 flex-none rounded-[2px]" style={{ background: UNKNOWN }} />
-      {out.length === 1 ? "Episode" : "Episodes"} {listed(out.map(String), 9)} {out.length === 1 ? "isn’t" : "aren’t"} in yet{s.noun?.[1] === "votes" ? ": who got votes isn’t known" : ""}
-    </p>
-  );
-}
-
 /** Nobody has any: said as that, with the way to put it right. */
-function Nobody({ s, ctx, mark, narrowed, out, over }: { s: Stat; ctx: Ctx; mark: number; narrowed: boolean; out: number[]; over: boolean }) {
+function Nobody({ ctx, mark, narrowed, out }: { ctx: Ctx; mark: number; narrowed: boolean; out: number[] }) {
   return (
     <div data-nobody className="px-4 pt-8">
-      <b className="type-section block">Nobody{narrowed ? " here" : over ? " this season" : " yet"}</b>
+      <b className="type-section block">{narrowed ? "Nobody here" : "None recorded"}</b>
       <p className="type-row mt-2 font-normal text-muted-foreground">
-        {out.length ? "It isn’t in yet." : `Nobody’s down for “${s.label}”${narrowed ? " with this filter" : over ? "" : ` through Episode ${mark}`}.`}
+        {out.length ? "It isn’t in yet." : narrowed ? "Nobody has any with this filter." : `Nobody has this one through Episode ${mark}.`}
       </p>
       {!narrowed && (
         <button type="button" data-add-missing onClick={() => ctx.go({ tab: "episodes", ep: mark })} className="nd-press type-button mt-4 flex h-12 items-center gap-2 rounded-[3px] px-4 outline-1 -outline-offset-1 outline-edge">
           <Plus className="size-[18px]" aria-hidden />
-          Somebody did? Add it
+          Did somebody? Add it
         </button>
       )}
     </div>
@@ -471,6 +505,7 @@ function Key({ items }: { items: { mark: ReactNode; words: string }[] }) {
   );
 }
 const Square = ({ style }: { style: React.CSSProperties }) => <i aria-hidden className="block size-3.5 rounded-[2px]" style={style} />;
+const DOT = <i aria-hidden className="block size-[4px] rounded-full bg-muted-foreground" />;
 const FOOT = { mark: <i aria-hidden className="block h-[3px] w-4 bg-live" />, words: "Went home" };
 
 /** The night a tap on a row landed on: the whole row's the target, so a finger never has to hit a 20 px square. One beside a night with
@@ -531,8 +566,8 @@ function SeasonGrid({ s, ctx, book, eps, rank, people, open, lit }: ViewProps) {
                   const home = r.home && r.last === e;
                   return (
                     <span key={e} data-cell={`${r.name}:${e}`} className="relative block flex-none py-px pr-px" style={{ width: W }}>
-                      <span className={`type-num grid size-full place-items-center overflow-hidden rounded-[1px] ${W > 28 ? "text-row" : "text-badge"}`} style={look(c)}>
-                        {c.k === "num" ? <span className={c.v < 0 ? "text-muted-foreground" : ""}>{numberOf(s, { v: c.v, tries: 0 })}</span> : c.k === "none" ? <i aria-hidden className="block size-[3px] rounded-full bg-muted-foreground/50" /> : null}
+                      <span className={`type-num grid size-full place-items-center overflow-hidden rounded-[1px] ${W > 28 ? "text-row" : c.k === "num" && String(c.v).length > 3 ? "text-badge tracking-[-0.06em]" : c.k === "num" && String(c.v).length < 3 ? "text-detail" : "text-badge"}`} style={look(c)}>
+                        {c.k === "num" ? <span className={c.v < 0 ? "text-muted-foreground" : ""}>{numberOf(s, { v: c.v, tries: 0 })}</span> : c.k === "none" ? <i aria-hidden className="block size-[3px] rounded-full bg-muted-foreground/60" /> : null}
                       </span>
                       {home && <i aria-hidden className="absolute bottom-px left-0 right-px h-[3px] bg-live" />}
                     </span>
@@ -546,6 +581,8 @@ function SeasonGrid({ s, ctx, book, eps, rank, people, open, lit }: ViewProps) {
       <Key
         items={[
           ...(s.unit === "share" ? [{ mark: <Square style={{ background: RAMP[3] }} />, words: "Right" }, { mark: <Square style={{ boxShadow: "inset 0 0 0 1.5px var(--edge)" }} />, words: "Wrong" }] : s.unit === "once" ? [{ mark: <Square style={{ background: RAMP[3] }} />, words: s.label.length > 22 ? "It happened" : s.label }] : []),
+          ...(s.unit === "count" ? [{ mark: <Square style={{ background: `linear-gradient(90deg, ${RAMP[0]} 0 33%, ${RAMP[2]} 33% 66%, ${RAMP[4]} 66%)` }} />, words: "Brighter is more" }] : []),
+          ...(s.noun?.[1] === "votes" ? [{ mark: DOT, words: "At the vote, got none" }] : []),
           ...(rank.some((r) => r.home) ? [FOOT] : []),
           ...(out.length ? [{ mark: <Square style={{ background: UNKNOWN }} />, words: "Not in yet" }] : []),
         ]}
@@ -606,9 +643,9 @@ function VoteChart({ s, ctx, book, eps, open, order, lit }: ViewProps & { order:
                         </span>
                       ) : s.cell(n, e).k === "unknown" ? (
                         <span className="block rounded-[2px]" style={{ width: W - 6, height: 44, background: UNKNOWN }} />
-                      ) : (
-                        <i aria-hidden className="block size-[3px] rounded-full bg-muted-foreground/50" />
-                      )}
+                      ) : s.cell(n, e).k === "none" ? (
+                        <i aria-hidden className="block size-[4px] rounded-full bg-muted-foreground/60" />
+                      ) : null}
                     </span>
                   );
                 })}
@@ -617,7 +654,12 @@ function VoteChart({ s, ctx, book, eps, open, order, lit }: ViewProps & { order:
           );
         })}
       </div>
-      <Key items={[{ mark: <i aria-hidden className="block h-1 w-4 bg-good" />, words: "Voted right" }, { mark: <i aria-hidden className="block size-[3px] rounded-full bg-muted-foreground" />, words: "No vote known" }]} />
+      <Key items={[{ mark: <i aria-hidden className="block h-1 w-4 bg-good" />, words: "They went home" }, { mark: DOT, words: "There, vote not known" }, ...(voted.some((e) => order.some((n) => s.cell(n, e).k === "unknown")) ? [{ mark: <Square style={{ background: UNKNOWN }} />, words: "Not in yet" }] : [])]} />
+      {book.unnamed.some((e) => voted.includes(e)) && (
+        <p data-unnamed className="type-small px-4 pt-3 text-muted-foreground">
+          Some votes in Episode {listed(book.unnamed.filter((e) => voted.includes(e)).map(String), 9)} were counted but not named, so they aren’t here.
+        </p>
+      )}
     </div>
   );
 }
@@ -671,8 +713,8 @@ function SpotSheet({ ctx, book, go, s, eps, order, rank, open }: PageProps & { s
                       <i aria-hidden className="mt-0.5 block w-[calc(100%-4px)] rounded-t-[1px]" style={{ height: h, background: c.k === "miss" || (c.k === "num" && c.v < 0) ? undefined : on ? RAMP[4] : RAMP[2], boxShadow: c.k === "miss" || (c.k === "num" && c.v < 0) ? "inset 0 0 0 1.5px var(--edge)" : undefined }} />
                     </>
                   ) : c.k === "unknown" ? (
-                    <i aria-hidden className="block h-full w-[calc(100%-4px)] rounded-t-[1px]" style={{ background: UNKNOWN }} />
-                  ) : inIt ? (
+                    <i aria-hidden className="block h-[14px] w-[calc(100%-4px)] rounded-t-[1px]" style={{ background: UNKNOWN }} />
+                  ) : inIt && c.k === "none" ? (
                     <i aria-hidden className="mb-0.5 block size-[3px] rounded-full bg-muted-foreground/60" />
                   ) : null}
                 </span>
@@ -703,18 +745,19 @@ function Night({ ctx, book, s, p, ep, prev, next, onPick }: { ctx: Ctx; book: Bo
   // Votes that were cancelled that night, and by whom: "survived" means something else then.
   const cancelled = voting && c.k === "num" ? ctx.facts.filter((f) => f.ep === ep && f.kind === "event" && /cancelled votes/i.test(ctx.sc.labels[f.type] ?? "")).map((f) => f.name) : [];
   const n = c.k === "num" ? c.v : 0;
-  const head = voting ? (c.k === "unknown" ? "Votes not in yet" : n ? `${n} ${s.noun![n === 1 ? 0 : 1]} against` : "No votes") : s.unit === "faces" || s.key === VOTES.right ? (to ? `Voted for ${call(to)}` : c.k === "unknown" ? "Votes not in yet" : "No vote known") : c.k === "num" ? `${numberOf(s, { v: c.v, tries: 0 })} ${s.noun ? s.noun[Math.abs(c.v) === 1 ? 0 : 1] : "times"}` : c.k === "yes" ? s.label : "Not that night";
+  const head = voting ? (c.k === "unknown" ? "Votes not known yet" : n ? `${n} ${s.noun![n === 1 ? 0 : 1]} against` : c.k === "away" ? "Not at a vote" : "No votes against") : s.unit === "faces" || s.key === VOTES.right ? (to ? `Voted for ${call(to)}` : c.k === "unknown" ? "Votes not known yet" : c.k === "away" ? "Not at a vote" : "Vote not known") : c.k === "num" ? `${numberOf(s, { v: c.v, tries: 0 })} ${s.noun ? s.noun[Math.abs(c.v) === 1 ? 0 : 1] : "times"}` : c.k === "yes" ? s.label : "Not that night";
   const arrow = "nd-press grid size-11 flex-none place-items-center rounded-[3px] disabled:opacity-30";
   return (
     <div data-readout={ep} className="mt-4 min-h-[148px]">
-      <div className="flex items-center gap-1">
-        <span className="min-w-0 flex-1">
-          <span className="type-small block text-muted-foreground">Episode {ep}{left ? " · the night they left" : ""}</span>
-          <b className="type-head block">{head}</b>
-        </span>
+      <div className="-mx-2 flex items-center gap-1">
+        {/* Around the night they change, so they're never read as the person's arrows over them. */}
         <button type="button" data-night-back aria-label="The night before" disabled={prev == null} onClick={() => prev && onPick(prev)} className={arrow}>
           <ChevronLeft className="size-5" aria-hidden />
         </button>
+        <span className="min-w-0 flex-1 text-center">
+          <span className="type-small block text-muted-foreground">Episode {ep}{left ? " · the night they left" : ""}</span>
+          <b className="type-head block">{head}</b>
+        </span>
         <button type="button" data-night-next aria-label="The next night" disabled={next == null} onClick={() => next && onPick(next)} className={arrow}>
           <ChevronRight className="size-5" aria-hidden />
         </button>
@@ -722,15 +765,16 @@ function Night({ ctx, book, s, p, ep, prev, next, onPick }: { ctx: Ctx; book: Bo
       {voting && by.length > 0 && (
         <ul data-by={by.length} className="mt-2 flex flex-wrap gap-1.5">
           {by.map((x) => (
-            <li key={x} className="w-[44px]">
-              <Pic name={x} ctx={ctx} size={44} />
-              <span className="mt-0.5 block truncate text-center text-badge text-muted-foreground">{call(x)}</span>
+            <li key={x} className="w-[48px]">
+              <Pic name={x} ctx={ctx} size={48} />
+              <span className="mt-0.5 block whitespace-nowrap text-center text-badge tracking-[-0.02em] text-muted-foreground">{call(x)}</span>
             </li>
           ))}
         </ul>
       )}
-      {voting && n > 0 && n !== by.length && <p className="type-small mt-1.5 text-muted-foreground">{by.length ? `The pages count ${n} and name ${by.length}` : "The pages don’t say whose"}</p>}
+      {voting && n > 0 && n !== by.length && <p className="type-small mt-1.5 text-muted-foreground">{by.length ? `The recaps count ${n} and name ${by.length} ${by.length === 1 ? "person" : "people"}` : "The recaps don’t say whose"}</p>}
       {cancelled.length > 0 && <p className="type-small mt-1.5 text-muted-foreground">{listed([...new Set(cancelled)].map(call))} cancelled votes that night</p>}
+      {voting && n > 0 && !left && !!book.votedOut.get(ep)?.length && <p className="type-small mt-1.5 text-muted-foreground">{listed(book.votedOut.get(ep)!.map(call))} went home instead</p>}
       {(s.unit === "faces" || s.key === VOTES.right) && to && <p className="type-row mt-1 font-normal text-muted-foreground">{book.votedOut.get(ep)?.includes(to) ? `${call(to)} went home` : book.votedOut.get(ep)?.length ? `${listed(book.votedOut.get(ep)!.map(call))} went home instead` : "Nobody went home"}</p>}
       {night.length > 0 && (
         <p className="type-small mt-2 text-muted-foreground">

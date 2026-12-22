@@ -464,7 +464,7 @@ export function MomentSheet({ ctx, moment: mo, who, onClose, onBack }: { ctx: Ct
             {ctx.game && mo.kind === "event" && f?.state !== "checking" && <Moves w={value} head="What it was worth" none={worthOf(mo, ctx.game, ctx.facts) ? `Nobody had ${mine.length ? whoOf(mine, call) : names} in` : "0 in every game"} />}
             {f?.state !== "checking" && (
               <>
-                <h4 className="type-label -mb-2.5 text-muted-foreground">What’s wrong?</h4>
+                <h4 className="type-label -mb-2.5 text-muted-foreground">Not right?</h4>
                 <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[4px] bg-border">
                   <Choice icon={UserRound} label={tribe ? "Wrong tribe" : "Wrong person"} attr="person" onClick={() => setStep(one ? { k: "who", out: one, verb: "person" } : { k: "unit", verb: "person" })} />
                   <Choice icon={TagIcon} label="It was something else" attr="moment" onClick={() => setStep(one ? { k: "what", units: one } : { k: "unit", verb: "moment" })} />

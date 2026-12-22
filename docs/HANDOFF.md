@@ -368,6 +368,12 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Every stat in Castaways, a design round** (2026-12-21, branch `episodes-round`, dev-only lab `?tab=cast`): the missing half of round 2, for the data
+  lover. Stats opens on the leaders and every stat by the show's parts; each stat has its own page (Totals, By episode), votes as numbers and as faces,
+  a person whole, two side by side, one big table. Checked once, one batch. **Waits on the user:** that structure, or today's one page with an "All stats"
+  button. docs/design-round/every-stat.md (what isn't tracked, the build notes, three things noticed); story https://claude.ai/artifact/QJubUXzUAuWYNRZhZtYDSL.
+- **Episodes tab, round 2** (2026-12-21, the same branch): the combined design and the season grid, liked by the user and being built in rfl-reddit.
+  docs/design-round/episodes-round2.md. Round 1, below, is superseded.
 - **Episodes tab, a design round** (2026-12-21, branch `episodes-round`, dev-only lab): three directions, the check run, recommended B (a
   row a moment) with C (the season grid) as its second view. **Waits on the user:** which direction, and how fast a fix is checked.
   docs/design-round/episodes-shape.md, "After the check"; story https://claude.ai/artifact/W65XipSPZ4LthrwNZWH9Vb.

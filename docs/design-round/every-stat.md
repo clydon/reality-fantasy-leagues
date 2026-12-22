@@ -124,3 +124,66 @@ the confirmation.
 - **Who voted for whom** is identity: 16 people got votes, twice what colour can tell apart, so the mark is their face.
 - **Two people** are one measure on one scale from a shared middle. Whoever's ahead is lit, the other grey: which side it's on says who.
 - **The table** is the table view of all of it, so nothing depends on a shade. The best of each column is green and bold.
+
+## 6. The check, and its one batch
+
+Three fresh agents, frames only, once each: [the critique](every-stat-critique.md) 26 of 40, [PFD](every-stat-pfd-eval.md) 71 of 100, [the cold
+read](every-stat-cold-read.md) by a superfan, then a grandmother (simulated). The scores are from before the batch. The question was answered: Devin, 10,
+with no tap; Episode 8, with one. Then one batch and one confirming look.
+
+| Found | Now |
+| --- | --- |
+| "Voted right" disagreed with the voting table (it read the record's majority results, the table read the names) | both read the names, so they can't disagree. The record's own "Voted with the majority" stays a stat of its own |
+| "Kilby and Maggie, 4 of 4", and Maggie had 3 of 3 | a tie is the same number and the same tries |
+| Episodes 12 and 13's votes missing, and Devin's 10 looked final | "through Ep 11" on the leader's plate, and which nights aren't in under the stat's name; "None recorded", never "Nobody this season" |
+| Second place's bar was longer than first's | one length a vote on every row, the nights in the order they happened |
+| "10 got no votes", of people who'd been voted out | "never survived a vote against them"; "Nights with no votes" |
+| Nobody said who won | the winner is first, once you've watched the finale |
+| Journeys two screens down | a row that jumps to each part of the show |
+| The dot meant three things | an empty square wasn't at the vote, a dot was there and got none, grey isn't in yet; all in the key |
+| "The pages count 8 and name 9" | "The recaps count 8 and name 9 people", then who cancelled votes and who went home instead |
+| Two pairs of arrows, alike | the night's stand around the night |
+| The table was hard to steer | the line over it is the stat picker, and the sorted column is always on screen |
+| Green for a loss, in the table and side by side | the lead is white there |
+| A person's page began with their photo and a button | what they lead comes right under their name; Compare after it |
+
+**Turned down, with why:** another colour for setbacks in the grids (green is "how much" there, in the season grid the user liked; a second ramp would sit beside
+the grey that means "not in yet"). **Open:** a night with two votes shows the one vote that's known each (the voting table says which episodes); Below Deck's long sentences;
+a photo that shows a whole body gives a small face on a plate; a cancelled vote isn't marked in the squares, only in the night.
+
+## 7. What isn't tracked yet
+
+| Not kept | What there is | survivoR has it for a finished season (PLAN-diy.md, "A show's own sources") |
+| --- | --- | --- |
+| Confessionals | nothing | not in the tables we read (`src/lib/game/sources/survivor-r.js`); the package lists a confessionals table, so check it first |
+| Days lasted | the episode they left in | in its castaways table: check the column before promising it |
+| Challenge placings | 1st always, 2nd twice (Eps 7 and 9), 3rd never | `challenge_results.order_of_finish`, where a challenge has an order |
+| Sit-outs | Episodes 1, 3, 4, 5 and 6 | `challenge_results.sit_out` |
+| Who an idol was played for | that one was played, and that votes were cancelled | `advantage_movement.played_for`, `votes_nullified` |
+| Jury votes | the winner only | `jury_votes` |
+| Episode 12 and 13's votes; the second vote on Eps 8 and 10's nights | counts for 8 and 10, nothing for 12 and 13 | `vote_history`, a row a vote, both councils |
+
+A later step, not this one: the reader exists and files nothing. It runs days behind an episode, so it completes a season, never a night.
+
+## 8. For the build
+
+- **Whose list:** `stats.ts` (pure) and `read.ts` (`partsOfSeason`, `votesOfSeason`) are the lab's. In the app the list belongs beside `lib/stats/show.ts`, and the votes in the
+  season's stats read (it already stamps vote-records.ts), each cut at the viewer's mark on the server.
+- **The new screens are routes,** so Back and the phone's back are the app's own: Castaways' Stats, `/stats/<stat>`, `/people/<name>`, two people, the table. The sheet's a sheet.
+- **"Lately" and the last view (Totals or By episode)** are a convenience of the phone (localStorage).
+- **It replaces round 2's top on By episode** (its chips, two menus and key), not its grid: the grid, its ramp and the red foot carry over. A name opened round 2's season line; the
+  person's sheet on a stat takes that place, its bars the same nights. For points the line against everyone's can stay in it.
+- **Greys:** someone who's left is grey only while others are still in.
+- **Motion:** a sort glides the rows (420 ms, the app's restack). Nothing else moves yet.
+- **Running it:** `episodes-lab-world.js up --stage=complete|after|traitors|below-deck`, then `episodes-lab-shots.js --set=stats|stats-other --out=.ui-atlas/every-stat/shots`,
+  `episodes-lab-film.js --only=votes,find,chart,table,statdoors --out=.ui-atlas/every-stat/film`, `story-every-stat.py`, `story-build.py`.
+
+**Noticed, left alone** (for whoever builds it, or the main session):
+- **Today's Totals leaves out every part nobody "decides"** (`lib/stats/show.ts showChips`): all of Below Deck's charter, 10 of its 13 counted things.
+- **Today's table shows, of people still in, "Completed a murder task" and "Played a recruitment offer"** on The Traitors: only a Traitor does those, and the rule is that a role is told once
+  they've left (`cast-stats.ts secretEvents` reads for the role's name, and these don't say it). The lab shows what the app does today.
+- **Survivor 51, Episode 11:** the votes have one against Thien, and the accepted results have no "Received votes and survived" for them that night, so no game scored it (in the local copy,
+  restore_finale; check production's). No result says who got no votes that night either.
+
+**The story:** https://claude.ai/artifact/QJubUXzUAuWYNRZhZtYDSL (private). Waiting on the user: Stats opening on the leaders with a page for each stat (recommended), or today's one page with an
+"All stats" button in its row.

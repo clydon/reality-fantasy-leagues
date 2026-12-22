@@ -2,13 +2,13 @@
 
 // Castaways › Stats, by person (docs/design-round/every-stat.md): someone whole (what they lead, their votes night by night, every stat with
 // their place in it), two side by side, and the table of everyone by everything. Development only.
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ChevronDown, ChevronRight, UsersRound } from "lucide-react";
 import { Sheet } from "../../ui/sheet";
 import type { Ctx } from "./fix";
 import { FaceRow, Pic } from "./pieces";
 import { listed } from "./moments";
-import { RAMP, SubBar, season, type PageProps } from "./every-stat";
+import { StatList, SubBar, season, type PageProps } from "./every-stat";
 import { VOTES, allOf, leads, nightsOf, numberOf, placeWords, rankOf, topOf, type Book, type Standing, type Stat } from "./stats";
 
 const press = "nd-press text-left";
@@ -34,29 +34,22 @@ export function PersonPage({ ctx, lab, book, page, go }: PageProps) {
   return (
     <section data-every-stat="person" data-person-page={name} className="pb-6">
       <SubBar go={go} title={season(ctx)} />
-      <div className="relative isolate h-[188px] overflow-hidden bg-plate text-white">
+      <div className="relative isolate h-[172px] overflow-hidden bg-plate text-white">
         <Pic name={name} ctx={ctx} gone={p.grey} className="!absolute inset-y-0 right-0 !size-auto !w-[68%] !rounded-none [mask-image:linear-gradient(270deg,#000_52%,transparent)] [&>img]:object-[50%_14%]" />
         <span className="absolute inset-x-4 bottom-4 flex flex-col items-start gap-1.5">
           <h2 className="type-title max-w-[70%] text-headline [text-shadow:0_1px_10px_rgba(0,0,0,.55)]">{call(name)}</h2>
           <span className="type-row [text-shadow:0_1px_6px_rgba(0,0,0,.7)]">{how ? `${how.label}, Episode ${p.last}` : lab.stage === "complete" ? "" : "Still in"}</span>
         </span>
       </div>
-      <button type="button" data-compare onClick={() => setPicking(true)} className={`${press} type-row flex min-h-[52px] w-full items-center gap-3 border-b border-border px-4`}>
-        <UsersRound className="size-5 flex-none text-muted-foreground" aria-hidden />
-        <span className="flex-1">Put someone beside {call(name)}</span>
-        <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
-      </button>
       {best.length > 0 && (
-        <div data-best className="px-4 pt-6">
-          <h3 className="type-section mb-2">Most of anyone</h3>
+        <div data-best className="px-4 pt-0.5">
           <div className="-mx-4 flex flex-col gap-0.5">
             {best.map((s) => {
-              const tied = topOf(s, ranks.get(s.key)!).length;
               return (
-                <button key={s.key} type="button" data-best-stat={s.key} onClick={() => open(s)} className={`${press} flex min-h-[68px] w-full items-center gap-3 bg-plate px-4 text-plate-foreground`}>
+                <button key={s.key} type="button" data-best-stat={s.key} onClick={() => open(s)} className={`${press} flex min-h-[68px] w-full items-center gap-3 bg-plate px-4 py-2.5 text-plate-foreground`}>
                   <span className="min-w-0 flex-1">
                     <b className="type-caption block text-num leading-none">{s.label}</b>
-                    <span className="type-small mt-1 block text-plate-muted">{[tied > 1 ? `Tied with ${tied - 1} ${tied === 2 ? "other" : "others"}` : null, nightsOf(s, p, allOf(book.mark))].filter(Boolean).join(" · ")}</span>
+                    <span className="type-small mt-1 block text-plate-muted">{[placeWords(s, ranks.get(s.key)!, name), nightsOf(s, p, allOf(book.mark))].filter(Boolean).join(" · ")}</span>
                   </span>
                   <b className="type-num flex-none text-headline-card [word-spacing:.12em]">{numberOf(s, mine(s)!)}</b>
                 </button>
@@ -65,6 +58,11 @@ export function PersonPage({ ctx, lab, book, page, go }: PageProps) {
           </div>
         </div>
       )}
+      <button type="button" data-compare onClick={() => setPicking(true)} className={`${press} type-row flex min-h-[56px] w-full items-center gap-3 border-b border-border px-4`}>
+        <UsersRound className="size-5 flex-none text-muted-foreground" aria-hidden />
+        <span className="flex-1">Compare {call(name)} with someone</span>
+        <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+      </button>
       {nights.length > 0 && <TheirVotes ctx={ctx} book={book} name={name} nights={nights} onOpen={() => go.to({ k: "stat", id: VOTES.chart, name })} />}
       {book.parts.map((part) => {
         const rows = part.stats.filter((s) => mine(s) && !(s.unit === "share" && !mine(s)!.tries));
@@ -85,7 +83,7 @@ export function PersonPage({ ctx, lab, book, page, go }: PageProps) {
           </section>
         );
       })}
-      <PickPerson open={picking} onOpenChange={setPicking} title={`Beside ${call(name)}`} ctx={ctx} book={book} except={[name]} onPick={(b) => (setPicking(false), go.to({ k: "two", name, b }))} />
+      <PickPerson open={picking} onOpenChange={setPicking} title={`${call(name)} and who?`} ctx={ctx} book={book} except={[name]} onPick={(b) => (setPicking(false), go.to({ k: "two", name, b }))} />
     </section>
   );
 }
@@ -185,6 +183,8 @@ export function TwoPage({ ctx, book, page, go }: PageProps) {
     [a, b],
     [b, a],
   ].map(([x, y]) => ({ x, y, eps: wrote(x, y) })).filter((r) => r.eps.length);
+  const ways = book.parts.find((x) => x.id === "waysOut")?.stats ?? [];
+  const wayFor = (n: string) => ways.find((s) => ranks.get(s.key)?.some((r) => r.name === n))?.label ?? "Still in";
   const head = (n: string, side: "name" | "b") => {
     const p = book.people.find((x) => x.name === n)!;
     return (
@@ -192,7 +192,10 @@ export function TwoPage({ ctx, book, page, go }: PageProps) {
         <Pic name={n} ctx={ctx} gone={p.grey} className="!absolute inset-0 !size-full !rounded-none [&>img]:object-[50%_14%]" />
         <span aria-hidden className="absolute inset-x-0 bottom-0 h-3/5 bg-[linear-gradient(180deg,transparent,rgba(8,10,16,.86))]" />
         <span className={`absolute inset-x-3 bottom-2.5 flex items-center gap-1.5 ${side === "b" ? "flex-row-reverse" : ""}`}>
-          <b className="type-caption truncate text-headline-card leading-none">{call(n)}</b>
+          <span className={`min-w-0 ${side === "b" ? "text-right" : ""}`}>
+            <b className="type-caption block truncate text-headline-card leading-none">{call(n)}</b>
+            <span className="type-small mt-1 block leading-none">{wayFor(n)}</span>
+          </span>
           <ChevronDown className="size-4 flex-none opacity-80" aria-hidden />
         </span>
       </button>
@@ -233,9 +236,9 @@ export function TwoPage({ ctx, book, page, go }: PageProps) {
               const side = (r: Standing, o: Standing, right: boolean) => (
                 <span className={`flex min-w-0 flex-1 items-center gap-2 ${right ? "" : "flex-row-reverse"}`}>
                   <i aria-hidden className={`block h-2 flex-1 ${right ? "" : "[transform:scaleX(-1)]"}`}>
-                    <i className="block h-full rounded-r-[1px]" style={{ width: `${(n(r) / top) * 100}%`, background: n(r) > n(o) ? RAMP[3] : "var(--edge)" }} />
+                    <i className="block h-full rounded-r-[1px]" style={{ width: `${(n(r) / top) * 100}%`, background: n(r) >= n(o) ? "var(--foreground)" : "var(--edge)" }} />
                   </i>
-                  <b className={`type-num min-w-[34px] flex-none whitespace-nowrap text-num ${right ? "text-right" : ""} ${n(r) > n(o) ? "" : "font-normal text-muted-foreground"}`}>{s.unit === "share" && !r.tries ? "–" : numberOf(s, r)}</b>
+                  <b className={`type-num min-w-[34px] flex-none whitespace-nowrap text-num [word-spacing:.12em] ${right ? "text-right" : ""} ${n(r) >= n(o) ? "" : "font-normal text-muted-foreground"}`}>{s.unit === "share" && !r.tries ? "–" : numberOf(s, r)}</b>
                 </span>
               );
               return (
@@ -262,7 +265,7 @@ const COL = 72;
 const NAMES = 116;
 
 /** The whole season as a table: names held at the left, the show's parts and every stat held along the top, sorted by a tap on a head. */
-export function TablePage({ ctx, book, page, go }: PageProps) {
+export function TablePage({ ctx, lab, book, page, go }: PageProps) {
   const ranks = useRanks(book);
   const parts = book.parts.map((p) => ({ ...p, stats: p.stats.filter((s) => s.unit !== "faces" && p.id !== "waysOut" && (ranks.get(s.key)?.length ?? 0) > 0) })).filter((p) => p.stats.length);
   const cols = parts.flatMap((p) => p.stats);
@@ -274,15 +277,31 @@ export function TablePage({ ctx, book, page, go }: PageProps) {
   const cell = (s: Stat, n: string) => ranks.get(s.key)!.find((r) => r.name === n);
   const best = new Map(cols.map((s) => [s.key, new Set(topOf(s, ranks.get(s.key)!).map((r) => r.name))]));
   const starts = new Set(parts.map((p) => p.stats[0].key));
+  const [picking, setPicking] = useState(false);
+  const [q, setQ] = useState("");
+  const box = useRef<HTMLDivElement>(null);
+  // The column it's sorted by is on screen, however it was picked.
+  useEffect(() => {
+    const el = box.current;
+    const col = el?.querySelector<HTMLElement>(`[data-sort="${id}"]`)?.closest("th");
+    if (!el || !col) return;
+    const [l, r] = [col.offsetLeft - NAMES, col.offsetLeft + col.offsetWidth];
+    if (l < el.scrollLeft || r > el.scrollLeft + el.clientWidth) el.scrollLeft = Math.max(0, l - 24);
+  }, [id]);
   return (
     <section data-every-stat="table" className="flex h-[calc(100svh-66px)] flex-col">
       <SubBar go={go} title={season(ctx)} />
-      <p className="type-small flex min-h-10 flex-none items-center border-b border-border px-4 text-muted-foreground">
-        <span>
-          By <b className="font-semibold text-foreground">{by.label}</b>. Tap a heading to change it
+      <button type="button" data-stat-picker onClick={() => setPicking(true)} className={`${press} flex min-h-12 flex-none items-center gap-2 border-b border-border px-4`}>
+        <span className="type-small flex-none text-muted-foreground">Most first</span>
+        <b className="type-row min-w-0 flex-1 truncate">{by.label}</b>
+        <span className="grid size-7 flex-none place-items-center rounded-[3px] bg-secondary">
+          <ChevronDown className="size-5" aria-hidden />
         </span>
-      </p>
-      <div data-table-scroll className="min-h-0 flex-1 overflow-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      </button>
+      <Sheet open={picking} onOpenChange={setPicking} title="Sort by" tall>
+        <StatList ctx={ctx} lab={lab} book={{ ...book, parts }} q={q} setQ={setQ} lately={[]} on={id} onStat={(x) => (setPicking(false), go.patch({ id: x }))} onPerson={(name) => (setPicking(false), go.to({ k: "person", name }))} />
+      </Sheet>
+      <div ref={box} data-table-scroll className="min-h-0 flex-1 overflow-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <table className="border-separate border-spacing-0">
           <thead className="sticky top-0 z-20">
             <tr>
@@ -299,8 +318,8 @@ export function TablePage({ ctx, book, page, go }: PageProps) {
               <th className="sticky left-0 z-10 border-b border-border bg-background" style={{ minWidth: NAMES }} />
               {cols.map((s) => (
                 <th key={s.key} scope="col" aria-sort={s.key === id ? "descending" : undefined} className={`border-b border-border bg-background p-0 align-bottom ${starts.has(s.key) ? "border-l" : ""}`} style={{ minWidth: COL, maxWidth: COL }}>
-                  <button type="button" data-sort={s.key} onClick={() => go.patch({ id: s.key })} title={s.label} className={`nd-press flex h-[62px] w-full flex-col items-end justify-end px-2 pb-1.5 text-right text-detail leading-[1.15] ${s.key === id ? "font-bold text-foreground" : "font-medium text-muted-foreground"}`}>
-                    <span className="line-clamp-3">{headOf(s)}</span>
+                  <button type="button" data-sort={s.key} onClick={() => go.patch({ id: s.key })} title={s.label} className={`nd-press flex h-[70px] w-full flex-col items-end justify-end px-2 pb-1.5 text-right text-detail leading-[1.15] ${s.key === id ? "font-bold text-foreground" : "font-medium text-muted-foreground"}`}>
+                    <span className="line-clamp-4">{headOf(s)}</span>
                     {s.key === id && <ArrowDown className="mt-0.5 size-3.5 flex-none" strokeWidth={3} aria-hidden />}
                   </button>
                 </th>
@@ -322,7 +341,7 @@ export function TablePage({ ctx, book, page, go }: PageProps) {
                   const lead = !!r && top.has(p.name) && top.size < 4;
                   return (
                     <td key={s.key} className={`h-11 border-b border-border p-0 ${starts.has(s.key) ? "border-l" : ""} ${s.key === id ? "bg-card" : ""}`} style={{ minWidth: COL }}>
-                      <button type="button" data-table-cell={`${p.name}:${s.key}`} tabIndex={-1} onClick={() => go.to({ k: "stat", id: s.key, name: p.name, open: { name: p.name, ep: null } })} className={`type-num flex h-full w-full items-center justify-end px-2 text-row ${r ? (lead ? "text-good" : "") : "text-muted-foreground/50"}`}>
+                      <button type="button" data-table-cell={`${p.name}:${s.key}`} tabIndex={-1} onClick={() => go.to({ k: "stat", id: s.key, name: p.name, open: { name: p.name, ep: null } })} className={`type-num flex h-full w-full items-center justify-end px-2 text-row ${r ? (lead ? "" : "font-normal text-foreground/70") : "text-muted-foreground/50"} ${lead ? "bg-secondary" : ""}`}>
                         {r ? (s.unit === "share" ? `${r.v}/${r.tries}` : numberOf(s, r)) : "·"}
                       </button>
                     </td>
