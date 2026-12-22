@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Restores a backup-leagues.js backup into a fresh scratch database on the local server, then checks every
 // table and every league's state against the backup's manifest (docs/PLAN-new-design.md, step 0a).
 //
@@ -14,6 +15,9 @@
 //
 // A backup taken before step 0b's migrations has no couches or follows (backup-common.js LATER_TABLES): they're
 // filled in from the restored leagues by the same files the migrations ran (0101, 0103), and listed as such.
+//
+// A backup from before 2026-12-22 lacks 60 tables its database may have had (backup-common.js MISSED), and says so: its secret roles
+// are dealt again and its sports games have no results. What a backup never holds (NOT_KEPT: sign-ins, cards, clocks) starts empty.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -22,21 +26,21 @@ const { Pool } = require("pg");
 const { migrate } = require("../db/migrate");
 const C = require("./backup-common");
 
+// Rows go in this many at a time, or this much of them: a picture's row is up to 800 KB, its bytes as hex.
 const CHUNK = 500;
+const CHUNK_CHARS = 16 * 1024 * 1024;
 const withDb = (url, name) => {
   const u = new URL(url);
   u.pathname = `/${name}`;
   return u.toString();
 };
 
-/** Insert order: every table after the tables it points at; a cycle is broken by filling a nullable
- *  column in afterwards (`deferred`). */
+/** Insert order: every table after the tables it points at (its own rows: parentsFirst); a cycle is broken by
+ *  filling a nullable column in afterwards (`deferred`). */
 function insertOrder(fks, tables) {
   const done = new Set();
   const order = [];
-  // A table pointing at itself fills that column in afterwards.
-  const deferred = fks.filter((f) => f.table === f.refTable && tables.includes(f.table));
-  if (deferred.some((f) => f.notNull)) throw new Error("a table points at itself through a required column");
+  const deferred = [];
   const open = (t) => fks.filter((f) => f.table === t && f.refTable !== t && tables.includes(f.refTable) && !done.has(f.refTable) && !deferred.includes(f));
   let remaining = [...tables];
   while (remaining.length) {
@@ -75,6 +79,40 @@ function insertOrder(fks, tables) {
   return { order, deferred };
 }
 
+/** A table's rows that point at each other (a stage of a game, a change to an ask), each after the one it points at. In order rather
+ *  than filled in afterwards: a CHECK can read the column (0203: a stage has stage_of and stage_key together or neither). */
+function parentsFirst(rows, fk) {
+  const byKey = new Map(rows.map((r) => [C.keyOf(r, fk.refColumns), r]));
+  const placed = new Set();
+  const out = [];
+  for (const row of rows) {
+    const chain = [];
+    for (let r = row; r && !placed.has(r) && !chain.includes(r); r = byKey.get(C.keyOf(r, fk.columns))) chain.push(r);
+    for (const r of chain.reverse()) {
+      placed.add(r);
+      out.push(r);
+    }
+  }
+  return out;
+}
+
+/** Rows as JSON arrays small enough to send. */
+function* chunks(rows) {
+  let part = [];
+  let size = 0;
+  for (const r of rows) {
+    const j = JSON.stringify(r);
+    if (part.length && (part.length >= CHUNK || size + j.length > CHUNK_CHARS)) {
+      yield `[${part.join(",")}]`;
+      part = [];
+      size = 0;
+    }
+    part.push(j);
+    size += j.length;
+  }
+  if (part.length) yield `[${part.join(",")}]`;
+}
+
 /** Rows pointing at something not in the backup: nulled where the key would null them, else left out. */
 function settleReferences(rows, fks) {
   const notes = Object.fromEntries(C.TABLES.map((t) => [t, { nulled: 0, dropped: 0 }]));
@@ -82,13 +120,15 @@ function settleReferences(rows, fks) {
     changed = false;
     for (const fk of fks) {
       if (!rows[fk.table]) continue;
-      const present = new Set((rows[fk.refTable] || []).map((r) => r[fk.refColumn]));
+      const present = new Set((rows[fk.refTable] || []).map((r) => C.keyOf(r, fk.refColumns)));
+      // One of its own rows that a CHECK wants there (a change to a typed ask) can't be nulled: the row goes instead.
+      const nulls = fk.onDelete === "n" && !fk.notNull && !(fk.checked && fk.table === fk.refTable);
       const kept = [];
       for (const r of rows[fk.table]) {
-        if (r[fk.column] == null || present.has(r[fk.column])) {
+        if (fk.columns.some((c) => r[c] == null) || present.has(C.keyOf(r, fk.columns))) {
           kept.push(r);
-        } else if (fk.onDelete === "n" && !fk.notNull) {
-          r[fk.column] = null;
+        } else if (nulls) {
+          for (const c of fk.columns) r[c] = null;
           notes[fk.table].nulled++;
           kept.push(r);
         } else {
@@ -100,6 +140,23 @@ function settleReferences(rows, fks) {
     }
   }
   return notes;
+}
+
+/** A table read back as the backup read it. */
+async function linesOf(pool, table, cols, pk) {
+  const db = await pool.connect();
+  try {
+    await db.query("BEGIN READ ONLY");
+    await C.readAsText(db);
+    const lines = await C.rowLines(db, table, cols, pk);
+    await db.query("COMMIT");
+    return lines;
+  } catch (e) {
+    await db.query("ROLLBACK").catch(() => {});
+    throw e;
+  } finally {
+    db.release();
+  }
 }
 
 async function main() {
@@ -158,37 +215,40 @@ async function main() {
     const extra = applied.map((r) => r.version).filter((m) => !manifest.migrations.includes(m));
     if (missing.length) console.log(`[restore] the backup's database had migrations this code doesn't: ${missing.join(", ")}`);
     if (extra.length) console.log(`[restore] this code has migrations the backup's database hadn't run: ${extra.join(", ")}`);
+    if (manifest.unlisted?.length) console.log(`[restore] its database had tables the backup didn't know: ${manifest.unlisted.map((t) => `${t.table} (${t.rows} rows)`).join(", ")}`);
 
     const fks = (await C.foreignKeys(pool)).filter((f) => tables.includes(f.table));
     const notes = settleReferences(rows, fks);
     const { order, deferred } = insertOrder(fks, tables);
+    for (const fk of fks.filter((f) => f.table === f.refTable)) rows[fk.table] = parentsFirst(rows[fk.table], fk);
 
     const db = await pool.connect();
     try {
       await db.query("BEGIN");
-      await db.query("SET LOCAL TIME ZONE 'UTC'");
-      await db.query(`TRUNCATE ${C.TABLES.map(C.q).join(", ")} CASCADE`); // the rows migrations seed
+      await C.readAsText(db);
+      // The rows migrations seed, in the tables this backup fills. One it hasn't got keeps its own (the switches migrations set).
+      await db.query(`TRUNCATE ${tables.map(C.q).join(", ")} CASCADE`);
       for (const t of order) {
         const targetCols = await C.columnsOf(db, t);
         // Not one Postgres fills in itself: it refuses a value for it, and a backup taken since 0477 holds one (the compare below still reads it).
         const generated = await C.generatedOf(db, t);
         const cols = manifest.tables[t].columns.filter((c) => targetCols.includes(c) && !generated.includes(c));
-        const later = deferred.filter((f) => f.table === t).map((f) => f.column);
-        for (let i = 0; i < rows[t].length; i += CHUNK) {
-          const chunk = rows[t].slice(i, i + CHUNK).map((r) => (later.length ? { ...r, ...Object.fromEntries(later.map((c) => [c, null])) } : r));
+        const later = deferred.filter((f) => f.table === t).flatMap((f) => f.columns);
+        for (const chunk of chunks(later.length ? rows[t].map((r) => ({ ...r, ...Object.fromEntries(later.map((c) => [c, null])) })) : rows[t])) {
           await db.query(
             `INSERT INTO ${C.q(t)} (${cols.map(C.q).join(", ")}) SELECT ${cols.map(C.q).join(", ")} FROM json_populate_recordset(NULL::${C.q(t)}, $1::json)`,
-            [JSON.stringify(chunk)]
+            [chunk]
           );
         }
       }
       for (const f of deferred) {
         const pk = manifest.tables[f.table].primaryKey;
-        for (const r of rows[f.table].filter((x) => x[f.column] != null)) {
-          await db.query(`UPDATE ${C.q(f.table)} SET ${C.q(f.column)} = $1 WHERE ${pk.map((c, i) => `${C.q(c)} = $${i + 2}`).join(" AND ")}`, [
-            r[f.column],
-            ...pk.map((c) => r[c]),
-          ]);
+        const n = f.columns.length;
+        for (const r of rows[f.table].filter((x) => f.columns.every((c) => x[c] != null))) {
+          await db.query(
+            `UPDATE ${C.q(f.table)} SET ${f.columns.map((c, i) => `${C.q(c)} = $${i + 1}`).join(", ")} WHERE ${pk.map((c, i) => `${C.q(c)} = $${i + 1 + n}`).join(" AND ")}`,
+            [...f.columns, ...pk].map((c) => r[c])
+          );
         }
       }
       for (const fill of [...new Set(notBackedUp.map((t) => C.LATER_TABLES[t].fill).filter(Boolean))]) {
@@ -203,10 +263,11 @@ async function main() {
     }
 
     // The check: every table read back the way the backup read it, and each league's state.
-    await pool.query("SET TIME ZONE 'UTC'");
     const width = Math.max(...C.TABLES.map((t) => t.length));
     console.log(`\n  ${"table".padEnd(width)}  backup  restored`);
-    for (const t of notBackedUp) {
+    // A table its database had, from before backups took it: what was in it is lost to this backup.
+    const missed = notBackedUp.filter((t) => C.LATER_TABLES[t].taken && manifest.migrations.some((m) => m.startsWith(C.LATER_TABLES[t].since)));
+    for (const t of notBackedUp.filter((t) => !missed.includes(t))) {
       const { rows: n } = await pool.query(`SELECT count(*)::int AS n FROM ${C.q(t)}`);
       const how = C.LATER_TABLES[t].fill ? `filled in from the leagues (${C.LATER_TABLES[t].fill})` : "none";
       console.log(`  ${t.padEnd(width)}       -  ${String(n[0].n).padStart(8)}  not in the backup (made before ${C.LATER_TABLES[t].since}): ${how}`);
@@ -215,7 +276,7 @@ async function main() {
       const m = manifest.tables[t];
       const targetCols = await C.columnsOf(pool, t);
       const cols = m.columns.filter((c) => targetCols.includes(c));
-      const lines = await C.rowLines(pool, t, cols, m.primaryKey);
+      const lines = await linesOf(pool, t, cols, m.primaryKey);
       const n = notes[t];
       const settled = n.nulled || n.dropped ? ` (${[n.nulled && `${n.nulled} references nulled`, n.dropped && `${n.dropped} rows left out`].filter(Boolean).join(", ")}: they point outside the backup)` : "";
       let verdict;
@@ -251,6 +312,10 @@ async function main() {
       const ok = h === l.stateHash;
       if (!ok) failures++;
       console.log(`  ${l.slug.padEnd(width)}  ${l.stateHash.slice(0, 8)}  ${(h || "missing").slice(0, 8)}  ${ok ? "same" : "DIFFERENT"}`);
+    }
+    for (const day of [...new Set(missed.map((t) => C.LATER_TABLES[t].taken))].sort()) {
+      const list = missed.filter((t) => C.LATER_TABLES[t].taken === day);
+      console.log(`\n  NOT IN THIS BACKUP: ${list.length} table${list.length === 1 ? "" : "s"} its database had, which backups took only from ${day}. What ${list.length === 1 ? "it" : "they"} held is gone from this copy:\n    ${list.join(", ")}`);
     }
     console.log(failures ? `\n[restore] ${failures} differences` : `\n[restore] everything matches: ${tables.length} tables, ${manifest.leagues.length} leagues' state`);
   } finally {

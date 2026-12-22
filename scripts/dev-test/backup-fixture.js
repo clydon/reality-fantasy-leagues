@@ -7,7 +7,11 @@
 // league's own copy, a library starting point) and a line in the desk's history (step 6b part 2). Also the foreign
 // key cycles (the group's favourite league, a league's ruleset, a season's and a league's rulebook); and an answer the
 // couch gave for one of its own moments (step 6b part 3), a draft result the couch scored live (community scoring, 0457), and
-// one league outside the group that a cast change points at, so a --group backup has a reference to settle.
+// one league outside the group that a cast change points at, so a --group backup has a reference to settle. Since 2026-12-22 also a
+// stage of a game (a league of its own, on no group), what's kept beside a game's state (secret roles, a twist, a host's card, the
+// couch's word, a line, the bot's call), calls on a show and mid-game, pictures as big as the database takes, a sport's game with its
+// final and plays, the bot's trivia and bingo bank, what waits for the desk, and what people keep for themselves. The rows are there to
+// be carried, not played: games that score by them are check-restored-games.js's.
 //
 //   node scripts/dev-test/backup-fixture.js up      create (or refresh) it, print the group id
 //   node scripts/dev-test/backup-fixture.js down    remove every row it made
@@ -16,12 +20,17 @@
 // Everything is keyed on zt- slugs, the zt-show / zt-format ids and zt_ usernames. Never run it against a
 // real database (it refuses a non-local one).
 require("dotenv").config({ path: ".env.local", quiet: true });
+const crypto = require("crypto");
 const { Pool } = require("pg");
 const linked = require("./linked-fixture");
 
 const SHOW = "zt-show";
 const FORMAT = "zt-format";
 const ANN = "zt_bk_ann";
+// Nobody's sports data (as the gameplay bench's is): no job asks a provider about it.
+const PROVIDER = "zt-backup";
+/** `size` bytes for a picture: every value there is, in order, then noise (what a careless text column would lose). */
+const bytes = (size) => Buffer.concat([Buffer.from(Array.from({ length: 256 }, (_, i) => i)), crypto.randomBytes(size - 256)]);
 
 async function down(pool) {
   await pool.query("DELETE FROM shows WHERE slug = $1", [SHOW]); // seasons, cast, results, research, wiki reads go with it
@@ -29,8 +38,14 @@ async function down(pool) {
   // None of these hangs off the show: the desk's history names things by id, and a library rulebook has no season.
   await pool.query("DELETE FROM admin_changes WHERE text LIKE 'zt:%'");
   await pool.query("DELETE FROM rulebooks WHERE owner_kind = 'library' AND name LIKE 'zt %'");
-  // An AI ask's row outlives everything it names (0490: each is set to null).
+  // An AI ask's row outlives everything it names (0490: each is set to null), as a report and a pasted thread do; a sport's game and a
+  // switch hang off nothing.
   await pool.query("DELETE FROM ai_usage WHERE feature = 'zt-backup'");
+  await pool.query("DELETE FROM issue_reports WHERE message LIKE 'zt:%'");
+  await pool.query("DELETE FROM reddit_picks WHERE title LIKE 'zt:%'");
+  await pool.query("DELETE FROM sports_plays WHERE provider = $1", [PROVIDER]);
+  await pool.query("DELETE FROM sports_events WHERE provider = $1", [PROVIDER]);
+  await pool.query("DELETE FROM app_settings WHERE key = 'zt_backup'");
   await linked.down(pool); // every zt- league (zt-outside included), the group, zt_tester
   await pool.query(`DELETE FROM "user" WHERE username = $1`, [ANN]);
 }
@@ -233,11 +248,146 @@ async function up(pool) {
     [me, couch, classic, season, `run:${botRun}`]
   );
 
-  console.log(`[zt] backup fixture up: group ${groupId}, ${leagues.length} linked leagues + zt-outside, every backed-up table filled`);
+  await beside(pool, { one, me, ann, classic, roster, couch, season, book, botRun, live, players });
+
+  console.log(`[zt] backup fixture up: group ${groupId}, ${leagues.length} linked leagues + a stage + zt-outside, every backed-up table filled`);
   return { groupId, leagues };
 }
 
-module.exports = { up, down };
+/** A row or two in each table backups took from 2026-12-22. */
+async function beside(pool, { one, me, ann, classic, roster, couch, season, book, botRun, live, players }) {
+  const q = (sql, params) => pool.query(sql, params);
+  const [p1, p2, p3] = players.map((p) => p.id);
+
+  // A stage of the first game (0203): a league of its own, on the couch and on no group, tied to it by both columns or neither.
+  await q(
+    `INSERT INTO leagues (name, slug, join_code, state, created_by, couch_id, stage_of, stage_key) SELECT 'ZT Stage', 'zt-stage', 'ZTSTGE', state, created_by, couch_id, id, 'pre' FROM leagues WHERE id = $1`,
+    [classic]
+  );
+
+  // Kept beside a game's state. Secret roles (0210), twists (0211: one filed, one still open), a host's card (0212), the couch's word
+  // (0472), the line an over/under plays by (0306), the bot's call (0206), votes on a change (0205), a shared seat's move (0202).
+  await q(`INSERT INTO secret_role_deals (league_id, seed, seats, holders, role) VALUES ($1, 'zt-seed', $2, $3, 'Traitor')`, [classic, JSON.stringify([p1, p2, p3]), JSON.stringify([p2])]);
+  await q(`INSERT INTO twist_choices (league_id, episode, player_id, twist, filed, how) VALUES ($1, 5, $2, 'double', true, 'chosen'), ($1, 6, $2, 'double', false, NULL)`, [roster, p1]);
+  await q(`INSERT INTO host_cards (league_id, episode, player_id, moments, filed, how) VALUES ($1, 5, $2, ARRAY['idolPlayed', 'rewardWin'], true, 'host')`, [classic, p1]);
+  await q(`INSERT INTO couch_words (league_id, question, episode, said_by, answer) VALUES ($1, 'zt-q', 1, $2, '"yes"'), ($1, 'zt-count', 0, $3, '12.5')`, [classic, me, ann]);
+  await q(`INSERT INTO question_lines (league_id, question, episode, event_id, line, read_at) VALUES ($1, 'zt-total', 1, 'zt-1', 237.5, now()), ($1, 'zt-total', 2, '', 44, NULL)`, [classic]);
+  await q(`INSERT INTO bot_calls (league_id, question, episode, answer, note, made_by) VALUES ($1, 'zt-q', 1, '"no"', 'zt: a hunch', 'stand-in')`, [classic]);
+  await q(`INSERT INTO stage_change_votes (league_id, change_key, player_id, vote, user_id) VALUES ($1, 'pre@zt', $2, 'start', $3), ($1, 'moment:zt', $2, 'skip', NULL)`, [classic, p1, me]);
+  await q(`INSERT INTO seat_moves (league_id, player_id, kind, episode_id, user_id) VALUES ($1, $2, 'lineup', 'zt-e1', $3)`, [roster, p1, ann]);
+
+  // Calls: on the show (0467: one carried into the next, a computer player's answer, what was said happened, and the couch's draft
+  // result scored from it) and mid-game (0491).
+  const calls = `INSERT INTO show_calls (season_id, episode, couch_id, made_by, ask, anchor, made_at_ms, span_ms, mode, bots, carried_from) VALUES ($1, $2, $3, $4, '{"form": "zt"}', '{"n": 1}', 61000, 300000, 'stream', 1, $5) RETURNING id`;
+  const call = (await one(calls, [season, 1, couch, ann, null])).id;
+  await one(calls, [season, 2, couch, ann, call]);
+  await one(calls, [season, 1, null, me, null]);
+  await q(`INSERT INTO show_call_answers (call_id, who, user_id, answer, at_ms) VALUES ($1, $2, $2, 'Castaway 0', 62000), ($1, 'bot:1', NULL, 'Castaway 1', NULL)`, [call, me]);
+  await q(`INSERT INTO show_call_said (call_id, user_id, answer, at_ms) VALUES ($1, $2, 'Castaway 0', 90000)`, [call, ann]);
+  await q("UPDATE live_results SET call_id = $1 WHERE id = $2", [call, live]);
+  const midgame = (await one(
+    `INSERT INTO midgame_calls (couch_id, league, event_id, play, at, make, came, came_at) VALUES ($1, 'football/zt', 'zt-1', 'zt-play', now(), '{"ask": "zt: a first down?"}', 'yes', now()) RETURNING id`,
+    [couch]
+  )).id;
+  await q(`INSERT INTO midgame_call_answers (call_id, who, user_id, answer, moment) VALUES ($1, $2, $2, 'yes', now()), ($1, 'bot:Ada', NULL, 'no', NULL)`, [midgame, ann]);
+
+  // The couch's room for a league (0314): a message, how far ann has read, and the lap it's the message of (0452).
+  const room = (await one(
+    `INSERT INTO chat_messages (couch_id, sports_league, sports_event, sports_event_name, sports_moment, user_id, author_name, type, text) VALUES ($1, 'football/zt', 'zt-1', 'ZTs at ZTs', 1766400000123, $2, $3, 'message', 'zt: what a game') RETURNING id`,
+    [couch, ann, ANN]
+  )).id;
+  await q(`INSERT INTO league_chat_reads (couch_id, league, user_id, last_read_at) VALUES ($1, 'football/zt', $2, now())`, [couch, ann]);
+  await q(
+    `INSERT INTO sports_laps (couch_id, league, game_id, user_id, team_id, message_id, skipped, team, opponent, score) VALUES
+       ($1, 'football/zt', 'zt-1', $2, '9101', $3, false, '{"name": "ZTs"}', '{"name": "Others"}', ARRAY[24, 17]), ($1, 'football/zt', 'zt-1', $4, '9101', NULL, true, '{"name": "ZTs"}', '{"name": "Others"}', ARRAY[24, 17])`,
+    [couch, ann, room, me]
+  );
+
+  // Pictures (0450, 0135, 0455), one of each at its most.
+  await q(`INSERT INTO couch_pictures (couch_id, key, picture, type, set_by) VALUES ($1, 'team:football/zt:9101', $2, 'image/webp', $3), ($1, 'team:football/zt:9102', $4, 'image/png', $3)`, [couch, bytes(102400), me, bytes(256)]);
+  await q(`INSERT INTO user_pictures (user_id, picture, type) VALUES ($1, $2, 'image/jpeg')`, [ann, bytes(102400)]);
+  await q(`INSERT INTO league_art_pictures (user_id, league, picture, type, version) VALUES ($1, 'football/zt', $2, 'image/jpeg', 1766400000123)`, [me, bytes(409600)]);
+
+  // A test couch (0151): the tester's, ann standing in for the tester.
+  await q(`INSERT INTO test_couches (couch_id, owner_id, source_couch_id, source_season_id, rules) VALUES ($1, $2, $1, $3, 'same')`, [couch, me, season]);
+  await q(`INSERT INTO test_players (user_id, couch_id, stands_for, position) VALUES ($1, $2, $3, 1)`, [ann, couch, me]);
+
+  // What the season's games are graded on: a card the bot chose (0208), an outside number and why there was none (0213), a trivia round
+  // with a flag (0140), and bingo's bank with one (0146).
+  await q(`INSERT INTO card_choices (season_id, episode, asked, moments, cannot, status, run_id) VALUES ($1, 2, '["idolPlayed", "rewardWin"]', '["rewardWin"]', '["idolPlayed"]', 'live', $2)`, [season, botRun]);
+  await q(`INSERT INTO outside_numbers (season_id, episode, source, what, after_days, value, why) VALUES ($1, 1, 'tvmaze', 'rating', 7, 8.1, NULL), ($1, 2, 'tvmaze', 'rating', 7, NULL, 'none')`, [season]);
+  const trivia = (await one(
+    `INSERT INTO trivia_questions (season_id, made_after, episode, kind, question, options, answer, why, source, status, run_id) VALUES ($1, 1, 1, 'cast', 'zt: who went home?', '["Castaway 0", "Castaway 1"]', 'Castaway 0', 'zt', 'https://example.invalid', 'live', $2) RETURNING id`,
+    [season, botRun]
+  )).id;
+  await q(`INSERT INTO trivia_flags (question_id, user_id) VALUES ($1, $2)`, [trivia, me]);
+  const square = (await one(`INSERT INTO bingo_squares (season_id, episode, label, likelihood, status, run_id, pasted_by) VALUES ($1, 2, 'zt: it rains', 'likely', 'live', $2, $3) RETURNING id`, [season, botRun, me])).id;
+  await q(`INSERT INTO bingo_square_flags (square_id, user_id) VALUES ($1, $2)`, [square, ann]);
+
+  // A sport's games (0148, 0300, 0304, 0464, 0150): each an episode's (the season's Episodes 1 and 2), one final with its line, its box
+  // score and its plays, and how the season was made of them.
+  await q(`INSERT INTO season_episodes (season_id, number, air_at) VALUES ($1, 1, now() - interval '8 days') ON CONFLICT DO NOTHING`, [season]);
+  await q(
+    `INSERT INTO season_events (season_id, episode, provider, league, event_id, name, starts_at, teams, lines_at, lines_final) VALUES
+       ($1, 1, $2, 'football/zt', 'zt-1', 'ZTs at ZTs', now() - interval '8 days', '[{"id": "9101", "name": "ZTs"}]', now(), true), ($1, 2, $2, 'football/zt', 'zt-2', 'ZTs at Others', now() + interval '1 day', NULL, NULL, false)`,
+    [season, PROVIDER]
+  );
+  await q(
+    `INSERT INTO sports_events (provider, league, event_id, name, starts_at, state, teams, final, final_at, odds, odds_at, lines, people, lines_at) VALUES
+       ($1, 'football/zt', 'zt-1', 'ZTs at ZTs', now() - interval '8 days', 'post', '[{"id": "9101", "score": 24, "winner": true}]', true, now(), '{"overUnder": 44.5}', now(), '{"4431": {"rushYds": 112}}', '{"4431": {"name": "Castaway 0"}}', now())`,
+    [PROVIDER]
+  );
+  await q(`INSERT INTO sports_plays (provider, league, event_id, plays) VALUES ($1, 'football/zt', 'zt-1', '[{"id": "1", "clock": 900, "score": [7, 0]}]')`, [PROVIDER]);
+  await q(`INSERT INTO sports_matchups (season_id, provider, league, events, key, made_by) VALUES ($1, $2, 'football/zt', ARRAY['zt-1', 'zt-2'], 'zt-backup:zt-1,zt-2', $3)`, [season, PROVIDER, ann]);
+  await q(`INSERT INTO sports_slates (season_id, provider, league, season, stage, cadence, windows, key, made_by) VALUES ($1, $2, 'football/zt', 2099, 'regular', 'week', '[["2099-01-01", "2099-01-07"]]', 'zt-backup:slate', $3)`, [season, PROVIDER, me]);
+  await q(`INSERT INTO sports_links (season_id, provider, league, linked) VALUES ($1, $2, 'football/zt', 2)`, [season, PROVIDER]);
+  await q(`INSERT INTO game_lines (season_id, episode, provider, athlete, name, team, tables, event_id) VALUES ($1, 1, $2, '4431', 'Castaway 0', 'ZTs', '[{"name": "Rushing", "labels": ["YDS"], "values": ["112"]}]', 'zt-1')`, [season, PROVIDER]);
+
+  // Written for the season (0473, 0437), an episode's own runs (0431), and what waits for the desk: a cast and a rulebook answer (0426,
+  // 0432), a show change with a vote on it (0116), who set the show up and got it ready (0122, 0160), results asked for (0152), and the
+  // catch-up with an answer held (0441).
+  await q(`INSERT INTO season_moment_suggestions (season_id, moments, made_by, made_at) VALUES ($1, '[{"label": "zt: someone cries"}]', $2, now())`, [season, me]);
+  await q(`INSERT INTO season_game_ideas (season_id, ideas, asked, made_by, made_at) VALUES ($1, '[{"name": "zt idea"}]', '{"by": "zt"}', $2, now())`, [season, me]);
+  await q(`INSERT INTO bot_research_episodes (season_id, episode_number, schedule, updated_by) VALUES ($1, 2, '[{"kind": "quick", "on": false}]', $2)`, [season, me]);
+  await q(`INSERT INTO season_cast_answers (season_id, source, answer, people, by_user) VALUES ($1, 'paste', 'zt: Castaway 0', '[{"name": "Castaway 0"}]', $2)`, [season, me]);
+  await q(`INSERT INTO rulebook_answers (rulebook_id, kind, source, answer, by_user) VALUES ($1, 'check', 'paste', 'zt: nothing changed', $2)`, [book, me]);
+  const notice = (await one(`INSERT INTO rulebook_notices (season_id, episode_number, note, run_id) VALUES ($1, 2, 'zt: a new twist', $2) RETURNING id`, [season, botRun])).id;
+  await q(`INSERT INTO rulebook_notice_votes (notice_id, user_id, couch_id, is_new) VALUES ($1, $2, $3, true)`, [notice, ann, couch]);
+  await q(
+    `INSERT INTO show_setups (season_id, started_by, couch_id, via, stage, rules_answer, cast_answer, cast_from, kind, seconds, rulebook_id, done_by, done_at) VALUES ($1, $2, $3, 'paste', 'done', 'zt: rules', 'zt: cast', 'chat', 'competition', 33.4, $4, $2, now())`,
+    [season, ann, couch, book]
+  );
+  await q(`INSERT INTO season_fills (season_id, started_by, episodes, step) VALUES ($1, $2, false, 'cast')`, [season, ann]);
+  await q(`INSERT INTO research_asks (season_id, episode_number, asked_by) VALUES ($1, 1, $2)`, [season, ann]);
+  await q(`INSERT INTO season_catchups (season_id, step) VALUES ($1, 'episodes')`, [season]);
+  await q(`INSERT INTO catchup_episodes (season_id, episode_number, status) VALUES ($1, 1, 'held')`, [season]);
+  await q(`INSERT INTO catchup_holds (season_id, episode_number, answer, facts, moves, decided_at, decided_by, decision) VALUES ($1, 1, '{"zt": 1}', '[]', '[]', now(), $2, 'left')`, [season, me]);
+  await q(`INSERT INTO catchup_answers (season_id, step, episode_number, answer, source) VALUES ($1, 'episode', 1, 'zt: an answer', 'loaded')`, [season]);
+
+  // Games typed (0214): one, a change to it, and a team's (no season) with the games picked from it, which a CHECK wants beside the ask it
+  // came from. A thread pasted (0475), a report (0001), and a switch (0027).
+  const typed = (await one(`INSERT INTO game_word_asks (user_id, season_id, couch_id, words, answer, result, seconds) VALUES ($1, $2, $3, 'zt: pick who goes home', '{}', '{"ok": true}', 12.5) RETURNING id`, [ann, season, couch])).id;
+  await q(`INSERT INTO game_word_asks (user_id, season_id, couch_id, change_of, words, change) VALUES ($1, $2, $3, $4, 'zt: pick who goes home', 'zt: three each')`, [ann, season, couch, typed]);
+  const team = (await one(`INSERT INTO game_word_asks (user_id, league, team, words) VALUES ($1, 'football/zt', '9101', 'zt: their next three') RETURNING id`, [ann])).id;
+  await q(`INSERT INTO game_word_asks (user_id, league, team, words, change_of, picked) VALUES ($1, 'football/zt', '9101', 'zt: their next three', $2, '["zt-1"]')`, [ann, team]);
+  await q(`INSERT INTO reddit_picks (key, sub, thread_id, title, url, set_by) VALUES ($1, 'ztshow', 'zt1abc', 'zt: Episode 1 Discussion', 'https://www.reddit.com/r/ztshow/comments/zt1abc/', $2)`, [`ep:${season}:1`, ann]);
+  await q(`INSERT INTO issue_reports (user_id, username, league_id, league_name, type, message) VALUES ($1, $2, $3, 'Hosers', 'issue', 'zt: the button did nothing')`, [ann, ANN, classic]);
+  await q(`INSERT INTO app_settings (key, value) VALUES ('zt_backup', '{"on": true}') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
+
+  // What people keep for themselves: days (0157), follows (0307, 0313), a saved game (0442), sports games shown, recorded and left
+  // partway (0470, 0438, 0465), a suggestion put away (0459), and the way in's two answers (0471).
+  await q(`INSERT INTO user_days (user_id, day) VALUES ($1, '2026-10-31'), ($1, '2026-11-01'), ($2, '2026-11-01')`, [ann, me]);
+  await q(`INSERT INTO team_follows (user_id, league, team_id, name, short, abbreviation, color, my_team) VALUES ($1, 'football/zt', '9101', 'The ZTs', 'ZTs', 'ZT', '35b5a5', true)`, [ann]);
+  await q(`INSERT INTO league_follows (user_id, league) VALUES ($1, 'football/zt'), ($2, 'football/zt')`, [ann, me]);
+  await q(`INSERT INTO saved_games (user_id, key, key_hash, base, name, spec, length, saved_on, season_id) VALUES ($1, 'zt', 'zt', 'outlast', 'ZT game', '{"get": {"by": "draft"}}', 'season', 'ZT Show 1', $2)`, [ann, season]);
+  await q(`INSERT INTO sports_shown (user_id, league, event_id) VALUES ($1, 'football/zt', 'zt-1')`, [ann]);
+  await q(`INSERT INTO sports_recordings (user_id, game_id, league) VALUES ($1, 'zt-2', 'football/zt')`, [me]);
+  await q(`INSERT INTO sports_places (user_id, game_id, league, place, clock) VALUES ($1, 'zt-1', 'football/zt', '{"wall": 1766400000123, "moment": null, "mode": "live", "running": true}', NULL)`, [me]);
+  await q(`INSERT INTO sports_suggestion_dismissals (user_id, key) VALUES ($1, 'rivalry:zt-1')`, [ann]);
+  await q(`INSERT INTO early_access_answers (user_id, shows, heard, heard_other) VALUES ($1, ARRAY['ZT Show', 'ZT "quoted", with a comma'], 'other', 'zt: a friend')`, [ann]);
+}
+
+module.exports = { up, down, PROVIDER };
 
 if (require.main === module) {
   const url = process.env.AUTH_DATABASE_URL || "";

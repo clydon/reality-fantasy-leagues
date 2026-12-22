@@ -1,11 +1,14 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
-// Backs up everything the couch has played, before the new design changes anything (docs/PLAN-new-design.md,
-// step 0a): the leagues with their state, members, groups, invites, rulesets, waiver claims, blind draft
-// picks, team notes, applied results and chat (the couch's own chat about a show too, step 4); their couches (step 0b);
-// their seasons' shows, formats, cast,
-// results, rule changes, research, wiki reads, who follows them, and the bot's runs and what each AI ask cost; and the people those rows point at (user,
-// settings, notification prefs: never sessions, accounts or passwords). A database from before step 0b's
-// migrations has no couches or follows yet, and its backup goes without them.
+// Backs up everything people made, chose or scored by (docs/PLAN-new-design.md, step 0a): the leagues with their state and all that's
+// kept beside it (members, answers, claims, secret roles, twists, the couch's word, the lines questions play by), their couches with
+// their chat, calls and pictures; their seasons' shows, cast, results, research, rulebooks, trivia and bingo, and a sport's games with
+// their finals; what people keep for themselves (follows, saved games, pictures, the days they came); the site's switches; and the
+// people those rows point at (user, settings, notification prefs: never sessions, accounts or passwords).
+//
+// Which tables is backup-common.js's: TABLES, and NOT_KEPT for every other one with why (made again from what a backup holds, or left
+// out on purpose: sign-ins, codes, phones' push keys, clocks, logs). tests/backup-tables.test.js fails for a migration's table in neither;
+// a database ahead of this code can still have one, and the backup says so as it ends. A database from before a table's migration goes
+// without it. The files hold people's faces, chat and emails: they stay on this machine.
 //
 //   node scripts/backup-leagues.js <outDir>                       every league, every season (the default)
 //   node scripts/backup-leagues.js <outDir> --group=<group id>    one linked group's leagues and their seasons
@@ -19,14 +22,21 @@
 //                Remove-Item Env:BACKUP_DATABASE_URL
 //
 // One read-only, repeatable-read transaction: a consistent snapshot that can't write. Writes one JSON file
-// per table (Postgres's own text for each row) and manifest.json (row counts, a hash per table, each
-// league's state hash, the migrations applied). restore-leagues.js loads it into a scratch database and
-// checks it against the manifest. backups/ is gitignored.
+// per table (Postgres's own text for each row; a picture's bytes as hex, two characters a byte) and manifest.json
+// (row counts, a hash per table, each league's state hash, the migrations applied). restore-leagues.js loads it
+// into a scratch database and checks it against the manifest. backups/ is gitignored.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
 const C = require("./backup-common");
+
+// The group's couches, its people, and its seasons' and games' rulebooks (with the library's), as the slices below name them.
+const COUCHES = "(SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[]))";
+const PEOPLE = "(SELECT user_id FROM league_memberships WHERE league_id = ANY($L::uuid[]))";
+const RULEBOOKS = "(SELECT id FROM rulebooks WHERE season_id = ANY($S::uuid[]) OR league_id = ANY($L::uuid[]) OR owner_kind = 'library')";
+const SHOW_CALLS_IN = `season_id = ANY($S::uuid[]) AND (couch_id IN ${COUCHES} OR (couch_id IS NULL AND made_by IN ${PEOPLE}))`;
+const GAMES_IN = "(provider, league, event_id) IN (SELECT provider, league, event_id FROM season_events WHERE season_id = ANY($S::uuid[]))";
 
 // Community scoring's draft results (0457, casual backend 3.7) the group's: its couches' on its seasons' episodes, and its
 // people's on their own (no couch: whoever added it).
@@ -56,7 +66,7 @@ const GROUP_SLICES = {
   episode_team_notes: "league_id = ANY($L::uuid[])",
   league_applied_decisions: "league_id = ANY($L::uuid[])",
   // A couch's chat about a show it has no game on (migration 0110: no league, its couch and season) comes with the
-  // couch when it's about one of the group's seasons; a database from before 0110 has only league chat.
+  // couch when it's about one of the group's seasons, as its sports rooms do; a database from before 0110 has only league chat.
   chat_messages: (cols) => CHAT_IN(cols),
   chat_reactions: (cols, chatCols) => `message_id IN (SELECT id FROM chat_messages WHERE ${CHAT_IN(chatCols)})`,
   chat_reads: "league_id = ANY($L::uuid[])",
@@ -87,10 +97,7 @@ const GROUP_SLICES = {
       AND season_id = ANY($S::uuid[]))`,
   // Make it ours (0114): what the group's couches answered for their own moments on its seasons.
   couch_answers: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])) AND season_id = ANY($S::uuid[])",
-  // How results get in (0115): One tap unlocked for the group's couches on its seasons, and who unlocked it. (A quick
-  // check that waits, quick_waits, isn't kept: it's what was asked, not what was played. Nor is the researched trivia the bot's
-  // runs wrote, trivia_questions and its flags (0140): a play keeps its score, and a run writes more. Nor
-  // bingo's bank, bingo_squares and its flags (0146): a kept card carries its squares' labels, and a bank can be written again.)
+  // How results get in (0115): One tap unlocked for the group's couches on its seasons, and who unlocked it.
   results_plans: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])) AND season_id = ANY($S::uuid[])",
   admin_changes: `entity = 'settings'
       OR (entity = 'season' AND entity_id IN (SELECT id::text FROM show_seasons WHERE id = ANY($S::uuid[])))
@@ -134,8 +141,8 @@ const GROUP_SLICES = {
   live_research_marks: "season_id = ANY($S::uuid[]) AND user_id IN (SELECT user_id FROM league_memberships WHERE league_id = ANY($L::uuid[]))",
   // The bot's runs (0065) on its seasons and what each AI ask cost (0490): the clock's own, and those the group's people, couches
   // and games set off (someone else's stay out: they'd bring that person along).
-  bot_research_runs: `season_id = ANY($S::uuid[]) AND (couch_id IS NULL OR couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])))
-      AND (asked_by IS NULL OR asked_by IN (SELECT user_id FROM league_memberships WHERE league_id = ANY($L::uuid[])))`,
+  // Before 0115 a run was only ever the clock's: no couch, nobody asking.
+  bot_research_runs: (cols) => `season_id = ANY($S::uuid[])${cols.includes("couch_id") ? ` AND (couch_id IS NULL OR couch_id IN ${COUCHES}) AND (asked_by IS NULL OR asked_by IN ${PEOPLE})` : ""}`,
   ai_usage: `season_id = ANY($S::uuid[]) AND (couch_id IS NULL OR couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])))
       AND (league_id IS NULL OR league_id = ANY($L::uuid[]))
       AND (user_id IS NULL OR user_id IN (SELECT user_id FROM league_memberships WHERE league_id = ANY($L::uuid[])))`,
@@ -147,11 +154,94 @@ const GROUP_SLICES = {
   episode_research_items: `league_id = ANY($L::uuid[]) AND research_id IN (SELECT er.id FROM episode_research er
       JOIN show_seasons ss ON ss.show_id = er.show_id AND ss.season_number = er.season_number WHERE ss.id = ANY($S::uuid[]))`,
   wiki_extractions: "(show_id, season_number) IN (SELECT show_id, season_number FROM show_seasons WHERE id = ANY($S::uuid[]))",
+
+  // What's kept beside a game's state and read into its score. Secret roles (0210): the deal, which a restored game would otherwise
+  // make again among other seats. Twists (0211) and the host's cards (0212): a filed one is stamped on its episode from here at every
+  // read, so without its row the episode plays the fallback. The couch's word (0472), the line an over/under was answered at (0306),
+  // the bot's own calls (0206), the votes on a change of format or a new moment (0205), and who made a shared seat's move (0202).
+  secret_role_deals: "league_id = ANY($L::uuid[])",
+  twist_choices: "league_id = ANY($L::uuid[])",
+  host_cards: "league_id = ANY($L::uuid[])",
+  couch_words: "league_id = ANY($L::uuid[])",
+  question_lines: "league_id = ANY($L::uuid[])",
+  bot_calls: "league_id = ANY($L::uuid[])",
+  stage_change_votes: "league_id = ANY($L::uuid[])",
+  seat_moves: "league_id = ANY($L::uuid[])",
+  // The calls a couch answered while a sports game was on (0491), its victory laps (0452), how far each has read its leagues' rooms
+  // (0314), and the pictures it set for its teams (0450: bytes, a few KB to 40 KB each).
+  midgame_calls: `couch_id IN ${COUCHES}`,
+  midgame_call_answers: `call_id IN (SELECT id FROM midgame_calls WHERE couch_id IN ${COUCHES})`,
+  sports_laps: `couch_id IN ${COUCHES}`,
+  league_chat_reads: `couch_id IN ${COUCHES}`,
+  couch_pictures: `couch_id IN ${COUCHES}`,
+  // A super admin's test couch (0151): its games and players are in with everyone's, and only these rows say they aren't real people.
+  test_couches: `couch_id IN ${COUCHES}`,
+  test_players: `couch_id IN ${COUCHES}`,
+  // Show calls (0467): the group's couches' on its seasons' episodes and its people's on their own, the answers and what was said happened.
+  show_calls: SHOW_CALLS_IN,
+  show_call_answers: `call_id IN (SELECT id FROM show_calls WHERE ${SHOW_CALLS_IN})`,
+  show_call_said: `call_id IN (SELECT id FROM show_calls WHERE ${SHOW_CALLS_IN})`,
+  // What a season's games are graded on: the cards the bot chose (0208), the outside numbers read once (0213), the trivia a round is
+  // (0140: its key is read from the questions every time, less those an admin pulled) and bingo's bank (0146: a computer player's card
+  // is dealt from it at every read). Everyone's flags: they decide what's left of both.
+  card_choices: "season_id = ANY($S::uuid[])",
+  outside_numbers: "season_id = ANY($S::uuid[])",
+  trivia_questions: "season_id = ANY($S::uuid[])",
+  trivia_flags: "question_id IN (SELECT id FROM trivia_questions WHERE season_id = ANY($S::uuid[]))",
+  bingo_squares: "season_id = ANY($S::uuid[])",
+  bingo_square_flags: "square_id IN (SELECT id FROM bingo_squares WHERE season_id = ANY($S::uuid[]))",
+  // A sport's season (0148, 0150, 0300, 0304, 0464): which games its episodes are, how it was made (a matchup's games, a slate's weeks),
+  // each game's final, line and plays, and its players' lines.
+  season_events: "season_id = ANY($S::uuid[])",
+  sports_events: GAMES_IN,
+  sports_plays: GAMES_IN,
+  sports_matchups: "season_id = ANY($S::uuid[])",
+  sports_slates: "season_id = ANY($S::uuid[])",
+  sports_links: "season_id = ANY($S::uuid[])",
+  game_lines: "season_id = ANY($S::uuid[])",
+  // A season's moments and games written for it (0473, 0437), an episode's own runs (0431), answers waiting for the desk (0426, 0432),
+  // what the couches say of a show change (0116), who set the show up and how (0122, 0160), results asked for (0152), and the catch-up
+  // with what it holds for the desk (0441).
+  season_moment_suggestions: "season_id = ANY($S::uuid[])",
+  season_game_ideas: "season_id = ANY($S::uuid[])",
+  bot_research_episodes: "season_id = ANY($S::uuid[])",
+  season_cast_answers: "season_id = ANY($S::uuid[])",
+  rulebook_answers: `rulebook_id IN ${RULEBOOKS}`,
+  rulebook_notices: "season_id = ANY($S::uuid[])",
+  rulebook_notice_votes: "notice_id IN (SELECT id FROM rulebook_notices WHERE season_id = ANY($S::uuid[]))",
+  show_setups: "season_id = ANY($S::uuid[])",
+  season_fills: "season_id = ANY($S::uuid[])",
+  research_asks: "season_id = ANY($S::uuid[])",
+  season_catchups: "season_id = ANY($S::uuid[])",
+  catchup_episodes: "season_id = ANY($S::uuid[])",
+  catchup_holds: "season_id = ANY($S::uuid[])",
+  catchup_answers: "season_id = ANY($S::uuid[])",
+  // The games the group's people typed (0214; a team's has no season), the Reddit threads they pasted (0475) and what they reported (0001).
+  game_word_asks: `user_id IN ${PEOPLE} AND (season_id IS NULL OR season_id = ANY($S::uuid[]))`,
+  reddit_picks: `set_by IN ${PEOPLE}`,
+  issue_reports: `league_id = ANY($L::uuid[]) OR user_id IN ${PEOPLE}`,
+  // The site's switches (0027), whole, as its lines in the desk's history are.
+  app_settings: "TRUE",
+  // What the group's people keep for themselves: the days they came (0157: couch points), their pictures (0135, 0455: bytes, 100 KB and
+  // 400 KB at most), teams and leagues followed (0307, 0313), saved games (0442), the sports games they've shown, are watching later or
+  // left partway (0470, 0438, 0465), suggestions put away (0459), and what they said on the way in (0471).
+  user_days: `user_id IN ${PEOPLE}`,
+  user_pictures: `user_id IN ${PEOPLE}`,
+  league_art_pictures: `user_id IN ${PEOPLE}`,
+  team_follows: `user_id IN ${PEOPLE}`,
+  league_follows: `user_id IN ${PEOPLE}`,
+  saved_games: `user_id IN ${PEOPLE}`,
+  sports_shown: `user_id IN ${PEOPLE}`,
+  sports_recordings: `user_id IN ${PEOPLE}`,
+  sports_places: `user_id IN ${PEOPLE}`,
+  sports_suggestion_dismissals: `user_id IN ${PEOPLE}`,
+  early_access_answers: `user_id IN ${PEOPLE}`,
 };
+// The leagues' chat, their couches' about the group's seasons (0110), and their couches' rooms for a sport's league (0314: no season).
 function CHAT_IN(chatCols) {
-  return chatCols.includes("couch_id")
-    ? "(league_id = ANY($L::uuid[]) OR (league_id IS NULL AND couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])) AND season_id = ANY($S::uuid[])))"
-    : "league_id = ANY($L::uuid[])";
+  if (!chatCols.includes("couch_id")) return "league_id = ANY($L::uuid[])";
+  const room = chatCols.includes("sports_league") ? " OR sports_league IS NOT NULL" : "";
+  return `(league_id = ANY($L::uuid[]) OR (league_id IS NULL AND couch_id IN ${COUCHES} AND (season_id = ANY($S::uuid[])${room})))`;
 }
 
 // Rows another table points at that a slice can miss (a result read from a wiki extraction of another
@@ -186,11 +276,13 @@ async function main() {
   const db = await pool.connect();
   try {
     await db.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
-    await db.query("SET LOCAL TIME ZONE 'UTC'");
+    await C.readAsText(db);
 
+    // A group's games, and their stages (0203: leagues of their own, on no group).
+    const staged = (await C.columnsOf(db, "leagues")).includes("stage_of");
     const { rows: leagues } = await db.query(
       `SELECT id, slug, name, md5(state::text) AS state_hash, state->'settings'->>'showId' AS show_slug, state->'settings'->>'wikiSeason' AS season
-         FROM leagues ${groupId ? "WHERE group_id = $1" : ""} ORDER BY slug`,
+         FROM leagues ${groupId ? `WHERE group_id = $1${staged ? " OR stage_of IN (SELECT id FROM leagues WHERE group_id = $1)" : ""}` : ""} ORDER BY slug`,
       groupId ? [groupId] : []
     );
     if (groupId && !leagues.length) throw new Error(`no leagues in group ${groupId}`);
@@ -228,14 +320,14 @@ async function main() {
       const slice = GROUP_SLICES[table];
       return typeof slice === "function" ? slice(await C.columnsOf(db, table), chatCols) : slice;
     };
-    for (const table of [...C.LEAGUE_TABLES, ...C.SEASON_TABLES].filter((t) => present.includes(t))) await take(table, groupId ? await sliceOf(table) : "TRUE");
+    for (const table of [...C.LEAGUE_TABLES, ...C.SEASON_TABLES, ...C.OWN_TABLES].filter((t) => present.includes(t))) await take(table, groupId ? await sliceOf(table) : "TRUE");
 
     // Rows pointed at from outside their slice, then the people every row so far points at.
     for (const table of PULLED) {
       const have = new Set((parsed[table] || []).map((r) => r.id));
       const want = new Set();
-      for (const fk of fks.filter((f) => f.refTable === table && parsed[f.table])) {
-        for (const r of parsed[fk.table]) if (r[fk.column] != null && !have.has(r[fk.column])) want.add(r[fk.column]);
+      for (const fk of fks.filter((f) => f.refTable === table && f.columns.length === 1 && parsed[f.table])) {
+        for (const r of parsed[fk.table]) if (r[fk.columns[0]] != null && !have.has(r[fk.columns[0]])) want.add(r[fk.columns[0]]);
       }
       if (table === "user") {
         await take("user", PEOPLE_SLICES.user, [...want]);
@@ -249,6 +341,7 @@ async function main() {
     }
 
     const { rows: migrations } = await db.query("SELECT version FROM schema_migrations ORDER BY version");
+    const unlisted = await C.unlisted(db);
     await db.query("COMMIT");
 
     fs.mkdirSync(outDir, { recursive: true });
@@ -265,12 +358,18 @@ async function main() {
       migrations: migrations.map((m) => m.version),
       leagues: leagues.map((l) => ({ id: l.id, slug: l.slug, name: l.name, stateHash: l.state_hash })),
       tables,
+      unlisted,
     };
     fs.writeFileSync(path.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n", "utf8");
 
     const width = Math.max(...present.map((t) => t.length));
     for (const t of present) console.log(`  ${t.padEnd(width)}  ${String(tables[t].rows).padStart(6)}`);
     console.log(`[backup] ${leagues.length} leagues, ${seasonIds.length} seasons, ${tables.user.rows} people -> ${outDir}`);
+    if (unlisted.length) {
+      console.log(`[backup] NOT BACKED UP, and nothing says why: ${unlisted.map((t) => `${t.table} (${t.rows} rows)`).join(", ")}. The database has ${
+        unlisted.length === 1 ? "a table" : "tables"
+      } this code doesn't know: back up again from code with its migration, or list it in scripts/backup-common.js.`);
+    }
   } catch (e) {
     await db.query("ROLLBACK").catch(() => {});
     throw e;
@@ -280,7 +379,11 @@ async function main() {
   }
 }
 
-main().catch((e) => {
-  console.error(`[backup] ${e.message}`);
-  process.exitCode = 1;
-});
+// Required (the unit test), it runs nothing and gives the slices.
+module.exports = { GROUP_SLICES };
+
+if (require.main === module)
+  main().catch((e) => {
+    console.error(`[backup] ${e.message}`);
+    process.exitCode = 1;
+  });

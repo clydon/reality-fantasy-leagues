@@ -656,7 +656,8 @@ Goal: a complete, restorable copy of everything the couch has played, before any
   it found and now guards a bug where a nulled reference dropped its row.
 - Left out on purpose: `episode_text_chunks` (embeddings, rebuilt from the wiki), operational logs
   (`reminder_log`, `auto_research_attempts`, `bot_research_runs`, `issue_reports`, `push_subscriptions`),
-  and login data. The Neon branch holds everything.
+  and login data. The Neon branch holds everything. (Since 2026-12-22 the list is every table there is, kept or left out with
+  why, in `scripts/backup-common.js`: `issue_reports`, pictures, and the trivia and bingo banks, which this plan left out, are kept.)
 - **Done 2026-10-24:** the user ran the production backup (14:16 UTC, `backups/prod-2026-10-24`, local only: 6
   leagues, 1,135 results, 6 people), and it restored into a scratch database matching exactly: 28 tables and every
   league's state hash, with production's migrations equal to the code's. How it was run, for next time:
