@@ -53,6 +53,9 @@ function e1Moves(session, gameId, personId) {
 /** `personId`'s open answers in `gameId` (the projection's questions not closed and not answered): E1b's once it's here, else the
  *  bench's seeded choice among the options. */
 function answerMoves(session, gameId, personId, seed) {
+  // A game that asks nothing has nothing to answer: reading its whole page to find that out was most of a played season's time.
+  const full = session.snapshot().games[gameId]?.state;
+  if (full && !S.AnswerLogic.questions(full).length) return [];
   const view = session.project(gameId, personId), open = (view.questions || []).filter((q) => !q.closed && (q.mine === null || q.mine === undefined));
   if (!open.length) return [];
   if (typeof Bots.answers === 'function') {
@@ -127,9 +130,39 @@ function marketMoves(session, gameId, personId, seed) {
   return [];
 }
 
+/** The bot's own call on each question played against it, before the couch's answers: one of the people it could name, by the seed (a
+ *  stand-in for db/bot-calls.js, which asks a model). None in a game without one, or once it has called. */
+function botMoves(session, gameId, personId, seed) {
+  const state = session.snapshot(), full = state.games[gameId]?.state;
+  if (!full || !state.stores.bot?.[gameId]) return [];
+  const beat = new Set(S.AnswerLogic.questions(full).filter((q) => q.beat).map((q) => q.id));
+  return (session.project(gameId, personId).questions || []).flatMap((q) => {
+    if (!beat.has(q.id) || q.closed || q.answer !== 'person' || q.pick > 1 || state.stores.bot[gameId].some((r) => r.question === q.id && r.episode === q.episode)) return [];
+    const ids = (q.options || []).map((o) => o.id ?? o);
+    return ids.length ? [{ type: 'botCall', gameId, question: q.id, episode: q.episode, answer: ids[roll(seed, gameId, 'the bot', q.id, q.episode) % ids.length] }] : [];
+  });
+}
+
+/** The week's twist, where one of `personIds` is the one who chooses it (last week's top scorer), as a person would: safe (the one that
+ *  multiplies least) once they're further ahead than half a week's points, else they go for it. A replay's own (what-if.cjs): a preview's story shows the
+ *  choice being made. */
+function twistMoves(session, gameId, personIds) {
+  const cfg = S.TwistLogic.of(session.snapshot().games[gameId]?.state);
+  if (!cfg) return [];
+  const of = [...cfg.of].sort((a, b) => (a.times ?? 1) - (b.times ?? 1));
+  return personIds.flatMap((personId) => {
+    const view = session.project(gameId, personId), next = view.twist?.next;
+    if (!next?.youChoose || next.choice) return [];
+    const me = view.game.table.find((r) => r.playerId === personId);
+    const ahead = me.total - Math.max(...view.game.table.filter((r) => r !== me).map((r) => r.total));
+    return [{ type: 'twist', gameId, personId, twist: (ahead * 2 > (me.week ?? 0) ? of[0] : of[of.length - 1]).id }];
+  });
+}
+
 /** Every move `personIds` have open now, across the definition's games, in a stable order. */
 function movesFor(session, personIds, seed) {
   const out = [];
+  for (const g of playable(session)) if (personIds.length) out.push(...botMoves(session, g.id, personIds[0], seed));
   for (const g of playable(session)) for (const pid of personIds) out.push(...e1Moves(session, g.id, pid), ...answerMoves(session, g.id, pid, seed), ...marketMoves(session, g.id, pid, seed));
   return out;
 }
@@ -144,4 +177,4 @@ function play(session, personIds, seed) {
   return done;
 }
 
-module.exports = { movesFor, play, e1Moves, answerMoves, playable };
+module.exports = { movesFor, play, e1Moves, answerMoves, twistMoves, playable };

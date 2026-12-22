@@ -98,6 +98,12 @@ export function leadTurn(seats: { id: string; name: string }[], totals: Record<s
   return { words: `${won} went in front in ${until(since)}`, who: winners };
 }
 
+/** Where a race's plot starts: at 0, but where every total sits well above it (banks from 500) or one goes well under. */
+export function raceFloor(all: number[], floor = 0): number {
+  const [min, max] = [Math.min(floor, ...all), Math.max(floor, ...all)];
+  return min > max / 2 ? Math.floor(min / 50) * 50 : min < -max / 20 ? min : 0;
+}
+
 /** Each seat's running total an episode, brought to the table's own: a bank's start added (the same for everyone), a seat cut held where
  *  it was cut, points paid only at the end put on the last night. Null when most of a total isn't in its nights (season calls, a market). */
 export function runningTotals(g: Pick<GameView, "table" | "plays">, episodes: number[]): { totals: Record<string, number[]>; floor: number } | null {
@@ -190,10 +196,7 @@ function storyOf(g: GameView, all: GameView[], words: Partial<StoryWords>): WonS
   const squares = (r: TableRow) => new Map((g.plays.rows[r.playerId] ?? []).map((x) => [x.episode, x]));
 
   const race = (totals: Record<string, number[]>, eps: number[], caption: string, unit: string, floor = 0): StoryPicture => {
-    // The plot starts at 0, but where every total sits well above it (banks from 500) or one goes well under.
-    const all = Object.values(totals).flat();
-    const [min, max] = [Math.min(floor, ...all), Math.max(floor, ...all)];
-    const low = min > max / 2 ? Math.floor(min / 50) * 50 : min < -max / 20 ? min : 0;
+    const low = raceFloor(Object.values(totals).flat(), floor);
     return {
       kind: "race",
       caption,

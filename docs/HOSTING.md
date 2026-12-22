@@ -1118,6 +1118,11 @@ art_by_hand/tmdb_season/photos_checked_at`), nothing backed up separately (it ca
 hotlinked from TMDB's, TVmaze's or Wikimedia's CDN: no Vercel image optimisation, no bytes from Neon. Headers load TMDB's
 `w1280` backdrop (~150-250 KB), cards the `w500` poster (~50-80 KB), cast avatars `w185` (~10-15 KB).
 
+**The wall's replays (2026-12-22, on branch `play`, not live; Find › The wall, site admins only)** run when an admin taps "Play every kind", never by
+themselves. Neon: one read of a season, as Start a game makes. No AI and no outside service. The server: a process of its own at the lowest
+priority, one at a time, 35 to 60 seconds on the PC and so about 2 to 3 minutes there (x 3.2, not measured there), using about 270 MB of the
+machine's 1 GB while it runs. About 6.5 MB of files for a season in the release's own folder (`.what-ifs`), gone with that release.
+
 ## Levers, cheapest first
 
 1. **Poll less** (free): one combined poll instead of three; stop polling when the window isn't focused (today

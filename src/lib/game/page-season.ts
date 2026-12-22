@@ -28,8 +28,9 @@ export interface PageSeason {
   changes?: { episodes: number[]; line: string }[];
   /** A game of goals: each scored night's, yours first; and each goal over the season, the most often asked first. */
   goals?: { nights: { episode: number; rows: GoalRow[] }[]; season: GoalSeason[] };
-  /** A market: every seat's worth, and every castaway's price, after each episode; what each seat has in cash now. */
-  worth?: { episodes: number[]; seats: Record<string, number[]>; prices: Record<string, number[]>; cash: Record<string, number> };
+  /** A market: every seat's worth, and every castaway's price, after each episode; what each seat has in cash now, and what each
+   *  started with (absent on a read kept from before it). */
+  worth?: { start?: number; episodes: number[]; seats: Record<string, number[]>; prices: Record<string, number[]>; cash: Record<string, number> };
   /** One from each: the place each castaway fills. */
   places?: Record<string, { word: string; colour?: string | null }>;
   /** A game that knocks out: the episode each seat went after, as the engine counts it. */
@@ -106,7 +107,7 @@ function worthIn(view: LeagueState, me: string): PageSeason["worth"] | null {
     for (const [id, v] of Object.entries(m.prices)) (prices[id] ??= []).push(r1(v));
   }
   const now = S.MarketLogic.view(view);
-  return { episodes: eps, seats, prices, cash: Object.fromEntries(Object.entries(now?.cash ?? {}).map(([id, v]) => [id, r1(v)])) };
+  return { start: S.MarketLogic.config(view)?.total, episodes: eps, seats, prices, cash: Object.fromEntries(Object.entries(now?.cash ?? {}).map(([id, v]) => [id, r1(v)])) };
 }
 
 /** Who plays whom in a head to head's first game, while none has been played. */

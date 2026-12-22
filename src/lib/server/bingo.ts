@@ -1,10 +1,10 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import * as Seq from "@/lib/game/sequence/index.js";
-import { countLines, dealCard, firstLineAt, fullLines, pointsPerLine, seedOf, truthOf, FREE_KEY, LINES, MIN_MOMENTS, SQUARES, type BankSquare, type BingoSquare, type CalledLine, type Likelihood, type LineCount, type Truth } from "@/lib/game/bingo";
+import { countedSquares, countLines, dealCard, firstLineAt, fullLines, pointsPerLine, seedOf, truthOf, FREE_KEY, LINES, MIN_MOMENTS, SQUARES, type BankSquare, type BingoSquare, type CalledLine, type Likelihood, type LineCount, type Truth } from "@/lib/game/bingo";
 import { settleSays, type CallBook, type EpisodeFacts } from "@/lib/game/calls";
 import { PRESENT_MS } from "@/lib/game/watch-along";
 import { kindOf } from "@/lib/game/formats/rulebook-schema.js";
-import type { BingoMove, GameCalls } from "@/lib/game/game-view";
+import type { BingoMove, BingoNight, GameCalls } from "@/lib/game/game-view";
 import { episodesByPlayer } from "@/lib/game/game-plays";
 import type { LeagueState } from "@/lib/game/types";
 import { isUuid, type SessionUser } from "./auth-helpers";
@@ -703,7 +703,7 @@ export async function bingoLinesOn(seasonId: string, n: number, only?: string[],
 export async function bingoLines(
   seasonId: string,
   userIds: string[],
-  opts: { from: number; through: number; couchId: string | null; book?: CallBook; byEpisode?: Map<number, Map<string, number>>; bots?: string[] }
+  opts: { from: number; through: number; couchId: string | null; book?: CallBook; byEpisode?: Map<number, Map<string, number>>; bots?: string[]; /** Each card as it ended, by who. */ cards?: Map<string, BingoNight[]> }
 ): Promise<Map<string, number>> {
   const out = new Map<string, number>();
   const upTo = Number.isFinite(opts.through) ? opts.through : 100000;
@@ -752,17 +752,22 @@ export async function bingoLines(
     const events = facts?.get(e)?.events;
     return events ? (events.has(k.slice(2)) ? "yes" : "no") : null;
   };
+  const keep = (r: { user_id: string; episode: number; squares: BingoSquare[] }, on: ReadonlySet<number>, t: Truth[], called: number[] | null) =>
+    opts.cards?.set(r.user_id, [...(opts.cards.get(r.user_id) ?? []), { episode: r.episode, ticked: r.squares.flatMap((s, i) => (on.has(i) || s.key === FREE_KEY ? [i] : [])), counted: countedSquares(r.squares, on, t, called) }]);
   const lines = rows.map((r) => {
     const squares = r.squares as BingoSquare[];
     const t = truthOf(squares, (k) => truthAt(r.user_id, r.episode, k));
     // A computer player ticks what's settled as happened (and the free square), and calls every line it has whole.
     if (r.bot) {
       const ticked = new Set(squares.flatMap((s, i) => (s.key === FREE_KEY || t[i] === "yes" ? [i] : [])));
+      keep(r, ticked, t, null);
       return { id: r.user_id, episode: r.episode, n: countLines(squares, ticked, t, LINES.map((_, i) => i)).standing };
     }
     // A bank's card counts its called lines (step 3); one from before the banks, every ticked line.
     const called = callsOn(squares) ? calledOf(r.called_lines).map((c) => c.line) : null;
-    return { id: r.user_id as string, episode: r.episode as number, n: countLines(squares, new Set((r.ticked as number[]).map(Number)), t, called).standing };
+    const ticked = new Set((r.ticked as number[]).map(Number));
+    keep(r, ticked, t, called);
+    return { id: r.user_id as string, episode: r.episode as number, n: countLines(squares, ticked, t, called).standing };
   });
   return Seq.tally(lines, opts.byEpisode);
 }
@@ -825,8 +830,9 @@ export async function leagueBingo(o: {
   const tallyOf = (p: string) => o.userOf(p) ?? (bots.includes(p) ? p : null);
   // U1 step 2b: each episode's lines too, for the season grid (game-plays.ts).
   const byEpisode = new Map<number, Map<string, number>>();
+  const cards = new Map<string, BingoNight[]>();
   const [lines, move] = await Promise.all([
-    from === null ? new Map<string, number>() : bingoLines(o.seasonId, userIds, { from, through, couchId: o.couchId, book: o.book, byEpisode, bots }),
+    from === null ? new Map<string, number>() : bingoLines(o.seasonId, userIds, { from, through, couchId: o.couchId, book: o.book, byEpisode, bots, cards }),
     o.playerId && from !== null ? bingoMove(o.userId, o.seasonId, mark, from, schedule, now) : Promise.resolve(null),
   ]);
   // Points per line (step A9 of docs/PLAN-start-a-game-gpt.md), 1 when the game says none: the sequence's count at a line's points.
@@ -839,6 +845,7 @@ export async function leagueBingo(o: {
   return {
     right: (p) => Seq.counted(lines.get(tallyOf(p) ?? "") ?? 0, each),
     episodes: episodesByPlayer(o.state.players, tallyOf, byEpisode, each),
+    cards: Object.fromEntries(o.state.players.map((p) => [p.id, [...(cards.get(tallyOf(p.id) ?? "") ?? [])].sort((a, b) => a.episode - b.episode)])),
     move: null,
     bingo: move && (end === null || move.episode <= end) ? move : null,
     through,

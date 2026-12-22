@@ -21,6 +21,7 @@ import { CardNight } from "./bingo";
 import { CallsNight } from "./calls";
 import { BeforeOpen, DraftOpen, EndOpen, NightOpen, OpenGame, opensOn, OverUnderFact, picksMade } from "./card-open";
 import { overUnderOf, wentHome } from "./card-rows";
+import { cardPicture, StepPicture } from "./card-picture";
 import { cardMoves, finishFact, nightWords, paceMove, teamFaces, totalAndGap, type CardMove } from "./card-words";
 import type { Door } from "./game-sheets";
 import { castName, openMoves } from "./moves";
@@ -288,7 +289,7 @@ function Moved({ by }: { by: number }) {
  * their total, and `join` (its way in) beside the night. `startOpen`: a link asked for this game's episode. `among`: the read its
  * stages are in, where it isn't yours (the couch's).
  */
-export function GameCard({ show, g, name, moves = [], draft = null, watcher = false, join = null, open: openDoor, startOpen = false, among = null }: { show: ShowData; g: GameView; name: string; moves?: YourMove[]; draft?: DraftGame | null; watcher?: boolean; join?: ReactNode; open: Opener; startOpen?: boolean; among?: GameView[] | null }) {
+export function GameCard({ show, g, name, moves = [], draft = null, watcher = false, join = null, open: openDoor, startOpen = false, among = null, tall = false, picture, faces = false }: { show: ShowData; g: GameView; name: string; moves?: YourMove[]; draft?: DraftGame | null; watcher?: boolean; join?: ReactNode; open: Opener; startOpen?: boolean; among?: GameView[] | null; /** Few enough games that each closed card has its whole picture, not the low one (docs/design-round/card-picture-shape.md). */ tall?: boolean; /** Its picture as something else plays it (a season week by week: Play and the wall), in place of the card's own. */ picture?: ReactNode; /** With `picture`: your people over it, as the tab has them. */ faces?: boolean }) {
   const seasonId = show.header?.seasonId ?? "";
   const [open, setOpen] = useState(startOpen);
   const ctx = { next: show.upNext?.number ?? null, watcher };
@@ -314,7 +315,8 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
   const from = over ? played : now;
   const team = you?.team.length ? teamFaces(from.cast, you.team, over ? -1 : n, (c) => castName(c, from)) : null;
   const main = played.page.main;
-  const marks = !watcher && counted && !over && has && !g.coop && !!nightGl.you && (main === "ballot" || main === "card");
+  // A replay has no answers of its own to read (`picture` given, a node or null: play/run-card.tsx).
+  const marks = picture === undefined && !watcher && counted && !over && has && !g.coop && !!nightGl.you && (main === "ballot" || main === "card");
   const target = { seasonId, couchId: show.couch?.id ?? null, episode: n, label: g.name, solo: !show.couch?.id };
   // A sheet's marks, a card's, your calls: the last episode's, so they're under its row (with nothing to date them they read as this one's).
   const lastMarks = marks && !isSeasonWinner(glanceLead(all, g).fact);
@@ -334,6 +336,15 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
   ) : (watcher || !counted) && g.solo !== "public" && all.byPlace.length > 1 ? (
     <Couch gl={all} g={g} counted={counted} watcher={watcher} />
   ) : null;
+
+  // The game's own picture (card-picture.tsx): the closed card's where it says more than the faces, the opened one's first.
+  const shot = counted && !over ? cardPicture(played, { closed: true, tall }) : null;
+  const inside = counted && !over ? cardPicture(played, { closed: false, tall }) : null;
+  const drawn = (x: NonNullable<typeof shot>, cls: string) => (
+    <div className={cls}>
+      <StepPicture g={played} p={x.p} size={x.size} ep={(k) => epName(show.words, k, "short")} />
+    </div>
+  );
 
   // Your moves: an own-pace game's moment first; none once it's over, archived, or somebody else's.
   // Nor of a seat that can't score any more (seat-done.js): nothing it could set would count, and its line says how its season went.
@@ -356,7 +367,7 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
   // Season calls pay at the end: "0 points" a night said nothing.
   const overUnder = counted && !over && !!overUnderOf(g) && all.field.every((p) => p.value === 0);
   const later = overUnder || isSeasonWinner(glanceLead(all, g).fact);
-  const night = over || !counted || watcher || later ? null : nightWords(nightGl.last, { alone: isAlone(played) ? { best: bestYet(nightsHere(played)) } : null, kind: nightGl.design.last, match, pick: picked ? castName(picked, played) : null, alive: nightGl.design.goal === "alive", lines: (played.linePoints ?? 1) === 1 ? sq : null, money: nightGl.design.value === "worth", calls, bank: played.page.facts.bank != null });
+  const night = over || !counted || watcher || later ? null : nightWords(nightGl.last, { alone: isAlone(played) ? { best: bestYet(nightsHere(played)) } : null, kind: nightGl.design.last, match, pick: picked ? castName(picked, played) : null, alive: nightGl.design.goal === "alive", lines: sq == null ? null : sq / (played.linePoints ?? 1), money: nightGl.design.value === "worth", calls, bank: played.page.facts.bank != null });
   const before = !counted && !draft;
   const opens = opensOn(g, { over, before, has: has && counted, draft });
   const ep = epName(show.words, n, "short");
@@ -422,10 +433,11 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
         </span>
         {w.fact && (
           <small data-card-goal className="type-small mt-0.5 block text-muted-foreground">
-            {overUnder ? <OverUnderFact show={show} g={g} watcher={watcher} /> : w.fact}
+            {overUnder ? picture === undefined ? <OverUnderFact show={show} g={g} watcher={watcher} /> : "Your guess is in" : w.fact}
           </small>
         )}
-        {people}
+        {(picture ? faces : !shot || shot.size === "rest") && people}
+        {picture ?? (shot && drawn(shot, shot.size === "low" ? "mt-3" : "mt-3.5"))}
       </NavLink>
       {behind.length > 0 && <p className="-mt-1 pb-2.5 text-detail text-muted-foreground">Hidden from {behind.length > 2 ? `${behind.slice(0, -1).join(", ")} and ${behind[behind.length - 1]}` : behind.join(" and ")} until they finish</p>}
       {rows.map((m) => (
@@ -437,7 +449,7 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
             <button type="button" data-board-toggle data-card-night aria-expanded={open} onClick={() => setOpen(!open)} className="nd-press flex min-h-[48px] min-w-0 flex-1 items-center gap-2 py-1.5 text-left">
               <span data-card-last className="min-w-0 flex-1 text-detail text-muted-foreground">
                 {nightRow}
-                {lastMarks && marked}
+                {lastMarks && shot?.p.kind !== "cards" && marked}
               </span>
               <ChevronDown className={`size-4 flex-none text-muted-foreground transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />
             </button>
@@ -458,7 +470,10 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
           ) : over ? (
             <EndOpen show={show} whole={g} wholeGl={all} stages={stages} n={n} watcher={watcher} openDoor={openDoor} />
           ) : (
-            <NightOpen show={show} g={played} gl={nightGl} whole={g} wholeGl={all} stages={stages} n={n} watcher={watcher} openDoor={openDoor} />
+            <>
+              {inside && drawn(inside, "mb-4 px-1")}
+              <NightOpen show={show} g={played} gl={nightGl} whole={g} wholeGl={all} stages={stages} n={n} watcher={watcher} openDoor={openDoor} />
+            </>
           )}
           <OpenGame show={show} whole={g} over={over} />
         </div>

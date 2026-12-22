@@ -15,6 +15,9 @@ five lines and takes about 8 minutes; the full output is in `~/.gys/releases/<co
 - **Ask the user,** every time: a release changes the live site. Any day will do, once it's checked (the user, 2026-12-22: no day is off now).
 - **Checks:** `npx tsc --noEmit`, `npx eslint` on the changed source files, `npm test` with a lane's database. The release builds the
   commit checked out, committed changes only.
+- **The wall,** when the release touches a game, its card or the engine: `node scripts/dev-test/check-wall.js` against a lane's dev server (what it needs
+  up is in its header; 2 to 4 minutes). It plays every kind of game on a season and opens each one's card, and fails if one that should play is
+  blank, has lost its picture or has no line. **Don't release on a failure.** `release.sh` doesn't run it: it needs a local world, not the server.
 - **A migration that changes data:** rehearse it first on a Neon branch of production (`scripts/rehearse-migrations.js`, the
   clipboard window in `.session-loop/`). A migration that only adds is run by the release itself.
 
@@ -35,6 +38,7 @@ five lines and takes about 8 minutes; the full output is in `~/.gys/releases/<co
 | `bash scripts/server/logs.sh [minutes]` | The app's errors grouped, failed (5xx) requests, the slowest requests (60 minutes by default) |
 | `bash scripts/server/rollback.sh` | Back to the release before. It doesn't undo a migration |
 | `CARDS_VERSIONS=off` (copy `off`, then `set-setting.ps1 CARDS_VERSIONS`) | Migration 0480's triggers off and no card served, with no release (docs/HOSTING.md, "Cards' way back") |
+| `journalctl -u gys-app \| grep play-wall` | Why the wall's replays stopped partway (Find › The wall). They're made again with a tap, and a release starts with none |
 | `journalctl -u gys-app \| grep "cards\] warmed"` | After a release: the cards it made stale made again before anyone looked, and how long it took (`CARDS_WARM=off` turns it off) |
 
 Everything in full: `ssh -i ~/.ssh/oracle-gys-app ubuntu@<server>`, then `journalctl -u gys-app` (the app) or `journalctl -u caddy`

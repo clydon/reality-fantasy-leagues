@@ -33,6 +33,8 @@ export interface Base {
   shelves?: string[];
   name: string;
   plain: string;
+  /** What you do and what decides it, for someone who's never heard of it (Play, the wall): no one show's words. */
+  line?: string;
   about: string;
   effort: string;
   len: string;

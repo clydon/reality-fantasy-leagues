@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Check, ChevronRight, Grid3x3, RefreshCw, Send, Users, X } from "lucide-react";
-import { fullLines, lineState, LINES } from "@/lib/game/bingo";
+import { countedSquares, fullLines, lineState, LINES } from "@/lib/game/bingo";
 import { airTime, dayDiff, dayOf } from "../clock";
 import { bingoApi, postToCouch, useAfterBingo, useEpisodeBingo, useRefreshBingo, type EpisodeBingo, type Truth } from "../data";
 import { useMe } from "../session";
@@ -432,7 +432,7 @@ export function squaresToLine(squares: { key: string }[], ticked: readonly numbe
 /** The squares of a card's lines that count: its called lines (a bank's card), else every full line; once what happened is known, only the
  *  lines that stand (lane 7 part 17's check: three rings over "+2 lines", one still waiting on a second say). */
 const countedOf = (b: Pick<EpisodeBingo, "squares" | "ticked" | "calls" | "called" | "truth">) =>
-  (b.calls ? b.called.map((c) => c.line) : fullLines(b.squares, new Set(b.ticked))).filter((l) => !b.truth || lineState(b.squares, l, b.truth) === "counts").flatMap((l) => [...LINES[l]]);
+  countedSquares(b.squares, new Set(b.ticked), b.truth, b.calls ? b.called.map((c) => c.line) : null);
 
 /**
  * My card (C23): the next episode's card drawn read-only (it's ticked on the watch along: bingo lives there), when it plays said

@@ -83,8 +83,9 @@ function learnedRates(season) {
 }
 
 /** The format's moments a preview can score (the season's own beyond them are left out: the world's rulebook is the format's). */
-const formatOf = (id) => Formats.formatFor(id || 'survivor');
-const knownOf = (season) => new Set(formatOf(season.format).events.map((e) => e.id));
+/** A season's format: its own rulebook where it has one ({ data, reader }), else the built-in one it names. Every reader takes either. */
+const formatOf = (x) => (x && x.rulebook && x.rulebook.data ? Formats.formatForRulebook(x.rulebook.data, x.rulebook.reader) : Formats.formatFor((x && typeof x === 'object' ? x.format : x) || 'survivor'));
+const knownOf = (season) => new Set(formatOf(season).events.map((e) => e.id));
 
 /** How someone leaves in a made-up episode: the format's own first way out that isn't its winner's or an endgame's (its own word). */
 function exitOf(id) {
@@ -115,7 +116,7 @@ function realFacts(season, participants, known) {
   const facts = [];
   for (let n = 1; n <= season.mark; n++) {
     const rows = (season.real || []).filter((x) => x.n === n);
-    const events = rows.filter((x) => x.kind === 'elimination').map((x) => ({ castawayId: id(x.name), method: x.method || exitOf(season.format) }));
+    const events = rows.filter((x) => x.kind === 'elimination').map((x) => ({ castawayId: id(x.name), method: x.method || exitOf(season) }));
     const seen = new Set();
     const scoringEvents = rows.filter((x) => x.kind === 'event' && known.has(x.type))
       .filter((x) => { const k = x.type + '|' + x.name; if (seen.has(k)) return false; seen.add(k); return true; })
@@ -127,7 +128,7 @@ function realFacts(season, participants, known) {
 
 /** Episodes after the mark and before the game starts, made up (someone goes home each, the moments at the season's rates). */
 function madeUpBefore(season, participants, facts, known, seed) {
-  const rates = ratesOf(season), out = [], way = exitOf(season.format), safe = safeOf(season.format);
+  const rates = ratesOf(season), out = [], way = exitOf(season), safe = safeOf(season);
   const gone = new Set(facts.flatMap((f) => (f.data.events || []).map((o) => o.castawayId)));
   for (let n = season.mark + 1; n < season.from; n++) {
     const still = participants.map((p) => p.id).filter((x) => !gone.has(x));
@@ -185,6 +186,8 @@ function mergeOf(season) {
 
 function build(input, o = {}) {
   const season = checked(input);
+  // The couch: made-up people for a preview, the real one's for a what-if (what-if.cjs); the first is the viewer.
+  const couch = o.people || COUCH;
   const seed = o.seed ?? 51, merge = o.merge ?? mergeOf(season), known = knownOf(season);
   const label = season.label || season.page.pack?.page || 'The season';
   const pg = G.pageFacts(season.page, { show: label });
@@ -203,7 +206,8 @@ function build(input, o = {}) {
   const participants = dealt.map((c, i) => ({ id: 'show-participant-' + (i + 1), contextId: 'show', name: c.name, photoUrl: c.photoUrl || null, ...(tribal ? { tribeId: 'tribe-' + (tribeNames.indexOf(c.tribe) + 1) } : {}) }));
   const context = {
     id: 'show', kind: 'show', label, format: { id: season.format || 'survivor' },
-    engine: { ...season.page.ctx, moments, couch: COUCH.length, pool: season.page.ctx.pool },
+    ...(season.rulebook ? { rulebook: season.rulebook } : {}),
+    engine: { ...season.page.ctx, moments, couch: couch.length, pool: season.page.ctx.pool },
     phaseStarts: { merged: merge },
     ...(tribal ? { tribes: tribeNames.length, tribeNames } : {}),
     // Its results carry the server's own facts (resultsFor: a trivia round about each episode, who says its title quote).
@@ -219,9 +223,9 @@ function build(input, o = {}) {
   const start = events.find((e) => e.number === season.from);
   return D.create({
     seed,
-    world: { contexts: [context], people: COUCH, participants, events, facts },
+    world: { contexts: [context], people: couch, participants, events, facts },
     games: [{ id: o.gameId || 'fantasy', name: o.gameName || name, contextId: 'show', spec, timing: 'live-only' }],
-    situation: { clock: new Date(Date.parse(start.airAt) - 5 * HOUR).toISOString(), viewerId: 'alex', marks: COUCH.map((p) => ({ personId: p.id, contextId: 'show', through: season.from - 1 })) },
+    situation: { clock: new Date(Date.parse(start.airAt) - 5 * HOUR).toISOString(), viewerId: couch[0].id, marks: couch.map((p) => ({ personId: p.id, contextId: 'show', through: season.from - 1 })) },
     content: { labels: 'normal' },
   });
 }
@@ -241,7 +245,7 @@ function resultsFor(season) {
     const still = world.participants.map((p) => p.id).filter((id) => !gone.has(id));
     const known = new Set(world.context.engine.moments.filter((m) => !m.auto && !m.off).map((m) => m.id));
     const last = Math.max(...world.events.map((x) => x.number));
-    const scoringEvents = shapedMoments(rates, doc.seed, n, still, data.events, known, safeOf(world.context.format?.id));
+    const scoringEvents = shapedMoments(rates, doc.seed, n, still, data.events, known, safeOf({ format: world.context.format?.id, rulebook: world.context.rulebook }));
     const events = n === last ? withVotes(data.events, doc.seed) : data.events;
     const name = new Map(world.participants.map((p) => [p.id, p.name]));
     return { ...data, events, scoringEvents, trivia: triviaRound(n, still, name, doc.seed), episodeFacts: { titleQuote: titleQuote(n, still, name, doc.seed) } };
@@ -322,4 +326,4 @@ function verdict(definition) {
   return a.runtimeSupport.status === 'supported-profile' && !a.diagnostics.length ? { ok: true, why: null, gaps: [] } : { ok: false, why: gaps[0] || a.diagnostics[0]?.message || "the runtime can't play it yet", gaps };
 }
 
-module.exports = { build, verdict, resultsFor, mixTribes, ratesOf, typicalRate, COUCH, CAST_FIELDS };
+module.exports = { build, verdict, resultsFor, realFacts, withBank, mixTribes, ratesOf, typicalRate, COUCH, CAST_FIELDS };

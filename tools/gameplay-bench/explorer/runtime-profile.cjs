@@ -176,7 +176,7 @@ function inspect(document) {
     // A bounty (score.bounty): points that move between seats when one of yours votes out one of theirs, read from who voted for
     // whom (the world's votes, as research's answer: runtime-data.cjs researchOf), stamped as the server stamps it on every read.
     if (spec.score?.bounty !== undefined && !G.bountyOf(spec)) add(game.id, p + '/score/bounty', 'A bounty needs a draft scored by moments or place');
-    if (!context.format || !F.isBuiltInFormat(context.format.id) || Object.keys(context.format).some(k => k !== 'id')) add(game.id, '/world/contexts/' + document.world.contexts.indexOf(context) + '/format', 'Provide an explicit built-in format; custom rulebook generation is not connected');
+    if (!context.format || !(context.rulebook?.data || F.isBuiltInFormat(context.format.id)) || Object.keys(context.format).some(k => k !== 'id')) add(game.id, '/world/contexts/' + document.world.contexts.indexOf(context) + '/format', 'Provide an explicit built-in format, or the season\'s own rulebook (context.rulebook)');
     // A pool that never repeats skips a night you've picked everyone still in (get.fallback 'skip'): automatic, the pool's walk.
     if (spec.get?.fallback && spec.get.fallback !== 'miss' && !(spec.get.fallback === 'skip' && spec.get.by === 'pick' && spec.get.repeat === 'never')) add(game.id, p + '/get/fallback', 'Fallback acquisition fixture adapter not implemented');
     // Weekly Calls (the show's calls, its one question: runtime-calls.cjs): a person's calls on the context, settled by the season's

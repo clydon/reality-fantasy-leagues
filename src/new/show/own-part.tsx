@@ -487,7 +487,7 @@ export function WorthChart({ show, wg, gl }: Own) {
   const [lit, setLit] = useState<string | null>(null);
   const w = wg.season?.worth;
   if (!w || w.episodes.length < 2) return null;
-  const start = wg.prices?.budget ?? 0;
+  const start = w.start ?? wg.prices?.budget ?? 0;
   const n = w.episodes.length;
   const race: Race = {
     steps: w.episodes.map((e) => epName(show.words, e, "short")),
