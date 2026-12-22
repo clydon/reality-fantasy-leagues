@@ -427,7 +427,7 @@ export function resultFrom(p: SportPart, game: { leagueId: string; name: string 
     winners: p.winners.map((w) => ({ id: idOf(w), name: w.name, you: w.you, bot: w.bot })),
     seats: p.seats ?? [],
     level: p.level,
-    picks: p.picks.map((x) => ({ q: x.q, answer: x.answer, event: x.episode === null ? x.event : (one ?? events.byEp.get(x.episode)?.[0] ?? null), mine: x.mine, name: x.name, ...(x.number ? { number: x.number } : {}), ...(x.last ? { last: x.last } : {}), line: x.line, ...(x.asked ? { asked: x.asked } : {}), ...(x.stat ? { stat: x.stat, of: x.of } : {}), outcome: x.outcome, points: x.points })),
+    picks: p.picks.map((x) => ({ q: x.q, answer: x.answer, event: x.episode === null ? x.event : (one ?? events.byEp.get(x.episode)?.[0] ?? null), mine: x.mine, name: x.name, ...(x.number ? { number: x.number } : {}), ...(x.last ? { last: x.last } : {}), line: x.line, ...(x.asked ? { asked: x.asked } : {}), ...(x.stat ? { stat: x.stat, of: x.of } : {}), ...(x.sat ? { sat: x.sat } : {}), outcome: x.outcome, points: x.points })),
     asks: p.asks,
     ...(p.cats ? { cats: p.cats } : {}),
     ...(p.squares ? { squares: p.squares } : {}),

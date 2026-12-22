@@ -405,7 +405,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // score you're looking at (lane 6 part 36).
   const oneOpen = useOneGameOpen(seasonId, sportOne ? (g.from ?? null) : null, sportLeague);
   const notYet = sportOne && begunOne && !wg.squares && wg.early == null && !wg.over && wg.through < (wg.from ?? 1);
-  const liveHeld = notYet && oneOpen === false ? "Hidden: show the score to count the points as it goes." : null;
+  // Over, and you're behind it on your own clock, or hold its score (lane 6 part 63): the page told how it ended, under "Score hidden".
+  const behindIt = sportOne && begunOne && !wg.squares && wg.over && oneOpen === false;
+  const liveHeld = notYet && oneOpen === false ? "Hidden: show the score to count the points as it goes." : behindIt ? "Hidden: show the score to see how it ended." : null;
   const liveLater = notYet && oneOpen === true ? "Points count at the final." : null;
   // A sport's one game says the score, never its episode's short name (the NBA live test: "Hidden until you show G 1's results").
   const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? (sportOne ? "Hidden until you show the score." : `Hidden until you show ${possessive(epName(show.words, revealEp, "short"))} results.`) : (liveHeld ?? liveLater);
@@ -421,9 +423,11 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       : null;
   const plateFaces = picksRow ?? teamRow;
   // A sport's one-game game at its final (lane 6 part 32: the reveal lands on it): what your picks did, then the lead.
+  // Called off over a player who never got in (lane 6 part 63): that, and who, never "Tied 1st" on nothing.
+  const calledOff = asks?.length === 1 && asks[0].verdict?.state === "off" && asks[0].verdict.sat ? `Called off · ${asks[0].verdict.why.split(":")[0]}` : null;
   const sportFinal =
     sportLeague && singleGame && !wg.squares && wg.over && wg.you
-      ? oneGameFinal(wg, picksRow?.every((p) => p.right !== null) ? `${picksRow.filter((p) => p.right).length} of ${picksRow.length} right` : teamRow ? `${num(wg.you.total)} points` : null, !!teamRow)
+      ? calledOff ?? oneGameFinal(wg, picksRow?.every((p) => p.right !== null) ? `${picksRow.filter((p) => p.right).length} of ${picksRow.length} right` : teamRow ? `${num(wg.you.total)} points` : null, !!teamRow)
       : null;
   // Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): at your own pace your move for the episode comes before its reveal.
   // While it's undone the move is the card's primary and the reveal asks first (PaceAsk: have you started it?); once it's in, the
@@ -607,7 +611,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           name={titleName}
           // One of the matchup's questions is its own title, and How it plays says the rest: nothing under it ("... · Everyone answers one
           // question: hurts gets 214 or more passing yards (213.5)", lane 6 part 61).
-          sentence={slateQ || slatePending || (sportQ && ASK_ID.test(sportQ.id)) ? null : sportTitle?.label && severalPicks ? `${sportTitle.label} ${severalPicks}` : sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? (wg.squares ? squaresRule(wg.squares) : sportLine(inShowWords(g.sentence, show.words), sportLeague, sportOne)) : null}
+          sentence={slateQ || slatePending || (asks?.length === 1 && ASK_ID.test(asks[0].id)) ? null : sportTitle?.label && severalPicks ? `${sportTitle.label} ${severalPicks}` : sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? (wg.squares ? squaresRule(wg.squares) : sportLine(inShowWords(g.sentence, show.words), sportLeague, sportOne)) : null}
           onAway={setAway}
         />
         {/* On the couch, playing none of it: the join in place, as a show game's page has it (BACKLOG 558's JoinStart; the live test,
@@ -621,7 +625,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           <>
             {/* Settled: how it went first, above the game (docs/design-round/sports-results-pfd-eval.md: the result was fourth). */}
             {/* `relative`: over the header's backdrop, as the game's card is. */}
-            {sportQ.verdict?.state === "known" && (
+            {(sportQ.verdict?.state === "known" || sportQ.verdict?.state === "off") && (
               <div className="relative">
                 <SportPicks seasonId={seasonId} leagueId={g.leagueId} league={sportLeague} q={sportQ} refetch={() => void asksQ.refetch()} part="result" />
               </div>
@@ -641,6 +645,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
                   ? { ...week, state: "" }
                   : bracketQ?.bracket && !wg.over && week.kind === "standing"
                   ? { ...week, state: bracketPlate({ champion: bracketQ.bracket.champion?.name ?? null, held: bracketQ.bracket.held, tally: tallyOf(bracketQ.bracket.standing) }, wg.players) }
+                  : behindIt && week.kind === "standing"
+                    ? { ...week, label: "Your clock is behind", tone: "behind", state: `${wg.players} playing · result hidden`, ...(plateFaces ? { picks: plateFaces.map((p) => ({ ...p, right: null })) } : {}) }
                   : wg.over && week.kind === "standing"
                     ? { ...week, state: sportFinal ?? finalLine(wg), ...(plateFaces ? { picks: plateFaces } : {}) }
                     : // BACKLOG 471: held for you (its score, or its result at your own pace), never "nothing counted yet".
@@ -689,7 +695,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       {wg.squares && !wg.squares.open && !wg.over && sportLeague && <SquaresBoard g={wg} seasonId={seasonId} league={sportLeague} />}
       {sportQ && sportLeague && (
         <>
-          <SportPicks seasonId={seasonId} leagueId={g.leagueId} league={sportLeague} q={sportQ} refetch={() => void asksQ.refetch()} part={sportQ.verdict?.state === "known" ? "picks" : "all"} />
+          <SportPicks seasonId={seasonId} leagueId={g.leagueId} league={sportLeague} q={sportQ} refetch={() => void asksQ.refetch()} part={sportQ.verdict?.state === "known" || sportQ.verdict?.state === "off" ? "picks" : "all"} />
           <SportHowItPlays q={sportQ} />
         </>
       )}
@@ -734,7 +740,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         </>
       ) : (
         // A game in stages: you in the stage being played (a pool's picks, a sheet's answers), as any game of its kind shows you.
-        wg.you && wg.plays.kind !== "staged" && !wg.squares && <YouSection g={wg} m={wm} show={show} seasonId={seasonId} drill={drill} />
+        wg.you && wg.plays.kind !== "staged" && !wg.squares && !behindIt && <YouSection g={wg} m={wm} show={show} seasonId={seasonId} drill={drill} />
       )}
       </>
       )}
