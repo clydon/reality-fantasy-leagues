@@ -326,6 +326,10 @@ declare const StateLogic: {
   WaiverLogic: {
     /** The league type has mid-season moves at all (not Eliminator Pool or shared Classic). */
     supported(state: LeagueState): boolean;
+    /** Who a week's run and its automatic fills are for: the rotation less anyone the playoffs are done with. */
+    movers(state: LeagueState): string[];
+    /** Why a seat makes no more moves (knocked out, out of the playoffs), read as the league stands; null while it can. */
+    doneProblem(state: LeagueState, playerId: string): string | null;
     normalizeWindows(state: LeagueState, w: Partial<WaiverWindows> | null | undefined): WaiverWindows;
     /** The league's waiver settings, read from the v2 keys or (not yet backfilled) the pre-v2 switches. */
     config(state: LeagueState): { replaceRule: ReplaceRule; waiverWindows: WaiverWindows; waiverFeel: WaiverFeel; autoFill: boolean };
@@ -1246,6 +1250,8 @@ declare const StateLogic: {
     endsAt(state: LeagueState): number | null;
     /** A11 part 4b: where it ended, once it has: its final played, or the season's finale if the season ended first. */
     endedAt(state: LeagueState): number | null;
+    /** The playoffs are done with a seat: seeded without them, or beaten (never once there's a champion). */
+    isOut(state: LeagueState, playerId: string): boolean;
     moveProblem(state: LeagueState, number: number): string | null;
     seatsAt(state: LeagueState, k: number): string[];
     kept(state: LeagueState): Record<string, number> | null;

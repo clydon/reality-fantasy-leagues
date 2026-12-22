@@ -1,7 +1,7 @@
 // Whether a seat can still score: the ONE rule (lane 7 part 12) for every place that asks someone for a move, so none asks for one that
 // counts for nothing. Someone who's done owes nothing: no due strip, no yellow on the page, no reminder, no bell (action-items.js: Home,
 // the strip, the Games row and the hourly job; waiver-view.ts: the page and Waivers; waiver-pushes.js; answers.ts: a sheet; the reveal's
-// claim). What they may still do is the engine's, unchanged: a lineup can still be set for fun. Pure, the state as it stands or a
+// claim). What they may still do is the engine's: a lineup can still be set for fun; no claim, pickup or trade (WaiverLogic.doneProblem). Pure, the state as it stands or a
 // seat's copy of it. Plain CommonJS like action-items.js, whose reminder job requires it under bare node. Types in seat-done.d.ts.
 //
 //   cut       knocked out: a cut, a last one standing, a game of questions' walk (KnockoutLogic.outs)
@@ -25,11 +25,7 @@ function seatDone(state, playerId, seen) {
   if (pool && pool.lives !== null && StateLogic.PickEmLogic.history(state, playerId, pool).out !== null) return "lives";
   if (!StateLogic.MatchupLogic.on(state)) return null;
   const at = Number.isInteger(seen) ? StateLogic.GhostLogic.viewFor(state, playerId, seen) : state;
-  const w = StateLogic.MatchupLogic.run(at);
-  if (!w || !w.seeds || w.champion) return null;
-  // Between teams of players, their team's; someone on none plays nobody, and never did.
-  const side = StateLogic.MatchupLogic.sideOf(at)(playerId);
-  return side !== null && !w.alive.has(side) ? "playoffs" : null;
+  return StateLogic.MatchupLogic.isOut(at, playerId) ? "playoffs" : null;
 }
 
 /** What a seat is asked to replace in `period` (WaiverLogic.replacementsOwed): nothing once it can't score any more. */
