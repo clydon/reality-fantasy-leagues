@@ -13,7 +13,7 @@ import { Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { type Couch, type CouchHub, type Home, type HomeShow } from "../data";
 import { plainName } from "../couch/where";
-import { airTime } from "../clock";
+import { comingTime } from "../clock";
 import { ordinal } from "../games";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
@@ -158,7 +158,7 @@ function ShowBand({ home, couch, show, due, hub, quiet = false }: { home: Home; 
     : show.upNext?.live
     ? "On now"
     : show.upNext?.airAt
-      ? `${ep(show.upNext.number)} · ${airTime(Date.parse(show.upNext.airAt))}`
+      ? `${ep(show.upNext.number)} · ${comingTime(Date.parse(show.upNext.airAt))}`
       : show.status === "completed"
         ? `All ${total} out`
         : null;

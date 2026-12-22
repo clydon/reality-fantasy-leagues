@@ -44,6 +44,13 @@ export function lockTime(t: number, now = Date.now()): string {
   return `${d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}, ${spoken(timeOf(t))}`;
 }
 
+/** When something still to come is on: "Thu 9 PM" within the coming week, today's too; past it the day itself ("Thu, Jan 14, 9 PM"): a season that
+ *  starts in January said "THU 9 PM" on Home in December. */
+export function comingTime(t: number, now = Date.now()): string {
+  if (dayDiff(t, now) < 7) return airTime(t);
+  return `${new Date(t).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}, ${hourOf(t)}`;
+}
+
 /** When an episode aired: "Wed 8:05 PM" within the last week; before that the day itself ("Jul 30"; "Dec 16, 2025" in another
  *  year), since a weekday alone reads as this week's (the user, 2026-11-01: every episode of a finished season said "Aired Wed"). */
 export function airedAt(t: number, now = Date.now()): string {

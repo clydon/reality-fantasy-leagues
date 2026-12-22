@@ -3,7 +3,7 @@
 import { draftRoomPage, draftSoonWords, draftWhen } from "../show/draft-words";
 import { useState } from "react";
 import { Check, ChevronDown, ChevronRight, Gamepad2, Hourglass, Link2, Plus, RotateCcw, Tv } from "lucide-react";
-import { airTime, calmWhen, ticks } from "../clock";
+import { airTime, calmWhen, comingTime, ticks } from "../clock";
 import { START_EARLY_MS } from "@/lib/game/watch-along";
 import { UNFRAMED } from "@/lib/art-frame";
 import {
@@ -79,7 +79,7 @@ function gameNameOf(show: HomeShow, episode: number | null | undefined): string 
 /** "your Survivor lineup locks Wed 8:05 PM", from the move and its show. */
 export function moveLine(m: Move, show?: HomeShow) {
   const name = show ? showName(show) : m.leagueName;
-  const when = m.deadline ? airTime(Date.parse(m.deadline)) : null;
+  const when = m.deadline ? comingTime(Date.parse(m.deadline)) : null;
   if (m.kind === "lineup") return `your ${name} lineup ${when ? `locks ${when}` : "is due"}`;
   if (m.kind === "pick") return `your ${name} pick ${when ? `locks ${when}` : "is due"}`;
   if (m.kind === "calls") return `your ${name} calls ${when ? `close ${when}` : "are due"}`;
@@ -257,7 +257,7 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
             ? move.leagueName
             : // "Couch Cup · Mon 8:00 PM": the game by its own name and the lock on one line (Home's round), the couch's count when
               // the lock is the airtime the head already says.
-              [move.leagueName, todo, lock && lockAt != null ? `${move.kind !== "pickup" ? "Locks" : show.sportsLeague ? "Due" : "Choose by"} ${airTime(lockAt)}` : null].filter(Boolean).join(" · "),
+              [move.leagueName, todo, lock && lockAt != null ? `${move.kind !== "pickup" ? "Locks" : show.sportsLeague ? "Due" : "Choose by"} ${comingTime(lockAt)}` : null].filter(Boolean).join(" · "),
       // A sport's game opens its own page (its season's Tonight is the league's page: round 21's two taps to the picks), on the move.
       // The rest of your games under it (part 13's check: one pick due hid how every other game stood, a last life among them): two at
       // most, in danger first, never one whose own move is due (that's the "Also" line's).
@@ -396,7 +396,7 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
         {!reveal && t != null && !live && (
           <div className="type-caption -mt-1.5 text-[20px] tracking-[0.02em]" data-upnext-when>
             {/* The day and time, no countdown beside it (PFD R1: each time once, in one form). */}
-            {airTime(t)}
+            {comingTime(t)}
           </div>
         )}
         {plate?.rows && kind === "set" ? (

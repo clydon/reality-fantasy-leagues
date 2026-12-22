@@ -168,6 +168,10 @@ test("calm clocks: days when it's more than a day out, a ticking countdown insid
   assert.equal(C.lockTime(at(0, 14, 30), now), "2:30 PM today");
   assert.equal(C.lockTime(at(6, 20), now), C.airTime(at(6, 20)));
   assert.match(C.lockTime(at(46, 20), now), /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 8\sPM$/);
+  // What's still to come, on Home: by its weekday within the week, by its date past it (a season that starts January 14 said "THU 9 PM").
+  assert.equal(C.comingTime(at(0, 20), now), C.airTime(at(0, 20)));
+  assert.equal(C.comingTime(at(6, 20), now), C.airTime(at(6, 20)));
+  assert.match(C.comingTime(at(7, 21), now), /^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, 9\sPM$/);
   // A whole hour as people say it; a sport's season keeps its minutes, beside its slate's (PLAN-tonight-a2 part 4).
   assert.match(C.airTime(at(4, 20)), /^Wed 8\sPM$/);
   assert.match(C.airTime(at(4, 10)), /^Wed 10\sAM$/);
