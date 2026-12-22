@@ -20,6 +20,9 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **Release 2 is checked and ready, not released** (2026-12-22, branch `release-2`; docs/RELEASE-2.md has what changes, every check, what's
+  left and the speed breakdown). When the main session releases it, this line becomes its live entry. New checks to reuse:
+  `real-leagues-same.js`, `crawl-copy.js`, `check-end-slides.js`, `home-load.js` and `screen-cost.js` (with `db-far.js`). Left: BACKLOG 651.
 - **Cards' CPU pass live** (2026-12-18 10:07 PM ET, 4c44aec9, the user's "push and release the speed work"): Home about 0.1 s of
   server work warm, live NFL seasons no longer rebuild cards every look. **Next:** read Sunday's `[timing] home` lines; the first
   look after a release and the five small review notes are done on branch `cards` (In flight); Step 7 (one ask for what changed)

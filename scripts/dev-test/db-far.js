@@ -4,7 +4,8 @@
 // AUTH_DATABASE_URL=...@localhost:5433/<db>.
 //
 //   node scripts/dev-test/db-far.js [--port=5433] [--ms=28]
-//   GET http://localhost:<port + 1>/  → { queries: { <db>: n }, conns }: ready-for-query answers so far, by database (home-load.js reads it)
+//   GET http://localhost:<port + 1>/  → { queries: { <db>: n }, conns }: ready-for-query answers so far, by database (home-load.js reads it);
+//       ?ms=0 moves the database next door (screen-cost.js: what a read costs with no distance is its work, the rest its trips)
 //
 // Local only: it listens on 127.0.0.1 and forwards to 127.0.0.1:5432.
 "use strict";
@@ -12,7 +13,7 @@ const net = require("net");
 const http = require("http");
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const PORT = Number(arg("port", "5433"));
-const MS = Number(arg("ms", "28"));
+let MS = Number(arg("ms", "28"));
 const queries = {};
 let conns = 0;
 net.createServer((from) => {
@@ -37,4 +38,8 @@ net.createServer((from) => {
   from.on("error", end);
   to.on("error", end);
 }).listen(PORT, "127.0.0.1", () => console.log(`db-far: localhost:${PORT}, ${MS} ms away`));
-http.createServer((_, res) => res.end(JSON.stringify({ queries, conns }))).listen(PORT + 1, "127.0.0.1");
+http.createServer((req, res) => {
+  const ms = /[?&]ms=(\d+)/.exec(req.url ?? "");
+  if (ms) MS = Number(ms[1]);
+  res.end(JSON.stringify({ queries, conns, ms: MS }));
+}).listen(PORT + 1, "127.0.0.1");

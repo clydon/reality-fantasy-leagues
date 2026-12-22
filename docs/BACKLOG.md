@@ -98,6 +98,39 @@ PROMPT_GAP_MS).
   everyone given 200 points to bet. You can always make a call even when you're out of points." The odds exist (call-odds.ts; the design
   round's midgame-lab/chances.ts prices all four ends of a drive). [M]
 
+**651. Release 2's check: what it noticed and left** (release 2's check, 2026-12-22; docs/RELEASE-2.md). None holds the release:
+- **Say why an own-pace game or Bingo isn't over, and let whoever runs it end it.** One person who stops watching keeps the end from
+  everyone else, and that's right: they can still change who won (the main session, 2026-12-22: don't stop waiting after a week). Home
+  says "You lead · still waiting on 1 more" (couch-hub.ts stillWatching); the game's own page and the bell should too ("Riley leads ·
+  Joanna still has to watch Ep 9 on", a name only for someone who shares where they are), with an "End it now" for whoever runs it. Ask
+  the user before building. [M · own pace]
+- **Speed:** RELEASE-2.md's "What's next: speed" has the numbers read by read. The main session starts a lane on it.
+- **A stage with playoffs, inside a game in stages scored by points:** a seat out of the playoffs is asked for nothing, though its points
+  still count to the overall (seat-done.js; WaiverLogic.doneProblem and movers). The stage's state knows its parent's id, never its
+  overall: store the overall on the stage when it's made (engine-lab.ts, change-stages.ts) and skip the rule there. No game has one;
+  Randomize's redraft can make one. [S · engine]
+- **A Traitor's secret told by name in two places still** (production has both): a vote on a new moment lists who did it earlier
+  (moment-votes.ts:123, manage/moments.tsx:181), and a question settled by a secret moment ("who did it": game-spec/answers.js:389, 944)
+  names them. Use episode-view.ts telling. calls.ts:67 keeps its own older rule: it names nobody. [S · secret roles]
+- **The strip after you've chosen:** at a waiver moment of your own, "Everyone's here: choose who comes in" stays due until the week
+  settles, since GameView.pace.gather doesn't say you've chosen (season-games.ts gatherOf). [S · own pace]
+- **Call the finale early reopens** if the season grows by an episode after it locked, with everyone's answers already shown: the lock is
+  counted back from the finale each time (AnswerLogic.closesAt). Keep the lock's time once it's passed. [S · engine]
+- **The bell's repeat after 30 days:** its rows, and their keys, go after 30 days; an ending within your mark isn't told again now
+  (gameEndRow's `was`), but a night's row read again a month on still could be. [S · bell]
+- **The bell is quiet on a finished season watched at your own pace** (production too, for a pool's night): The Traitors 3's Episode 6
+  revealed on a copy of production, ten games, wrote one row. gameNightRow takes a game whose season has really ended as on its last night
+  (`(lastEpisode(state) ?? seen) <= seen`, and lastEpisode is null to the season's end), whatever episode you're on. gameEndRow's reading
+  is right (`?? (seasonEnded ? latestWithResults : null)`): use it in all four places, then look at how many rows ten games make. [S · bell]
+- **The calls after an episode load a beat late on Tonight:** useCallsBefore isn't a kept query, so it can't start with the page's other
+  reads (tonight/body.tsx useBodyReads). [S · tonight]
+- **Home's header at 390, signed in with no couch:** the Games button touches the logo's last letter (production too). [XS]
+- **check-new-hub.js** stops at By the numbers, Previously on and the trophy shelf's older steps ("five gone, one a week"; "grows with
+  you"): screens from before this release. [S · tests]
+- **An auction draft** comes back with the bidding room: revert 1fde9eeb, and undo 265949ac's two lines for it (the bench's analyze.cjs
+  BIDS, baseline.json's hash). [lane 7] Done where release 2 meets redesign (2026-12-22): a show offers it, a sport doesn't
+  (schema.js SPORT_WAITS; tests/auction-offered.test.js). The bench plays a show's and lists a sport's as waiting; `BIDS` put back plays one.
+
 **650. "Who has more rushing yards?", between two named players: screens still to look at** (the hotfix of 2026-12-21, hotfix/ask-people).
 A matchup's most question whose two are projected too far apart now asks who has more of a closer pair (src/lib/sports/ask-people.ts), and
 the engine settles it between those two alone (`settle.of` a list of provider ids: answers.js standingIn). Proven on the server's own path
