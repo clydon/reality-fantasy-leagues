@@ -42,7 +42,8 @@ export const auth = betterAuth({
   database: authPool,
   // No schema check at a cold start: every auth request waits on it, so one that fails on a dropped connection was a first-load 500
   // and a "[Better Auth] Could not validate" line (BACKLOG 39). Our migrations (db/migrations) own the schema, not Better Auth.
-  advanced: { database: { validateSchema: false } },
+  // joins: your session and who you are in one trip, not two in a row, on every request (docs/PLAN-speed.md step 3).
+  advanced: { database: { validateSchema: false, joins: true } },
   secret: process.env.BETTER_AUTH_SECRET,
   baseURL: process.env.BETTER_AUTH_URL,
   trustedOrigins: [
