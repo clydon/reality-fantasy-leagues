@@ -1657,7 +1657,7 @@ function YourGames({ onIt, calls: yourCalls, focus, league, event, sides, on, he
         {(f) => (
           <article data-sport-card={g.leagueId} className="relative rounded-[12px] bg-card p-4">
             {seasonOf(g.leagueId) && (
-              <button type="button" data-sport-card-open aria-label={`Open ${g.name}`} onClick={() => nav.push(paths.gamePage(seasonOf(g.leagueId)!, g.leagueId))} className="absolute inset-0 rounded-[12px] focus-visible:outline-2 focus-visible:outline-foreground" />
+              <button type="button" data-sport-card-open aria-label={`Open ${g.name}`} onClick={() => nav.push(`${paths.gamePage(seasonOf(g.leagueId)!, g.leagueId)}${sheet ? `?on=${encodeURIComponent(event)}` : ""}`)} className="absolute inset-0 rounded-[12px] focus-visible:outline-2 focus-visible:outline-foreground" />
             )}
             <div className="pointer-events-none relative flex items-center gap-2">
               <b className="type-head min-w-0 truncate">{title}</b>

@@ -1,18 +1,19 @@
 "use client";
 
-import { X } from "lucide-react";
+import { ChevronRight, X } from "lucide-react";
 import { useCloseChamp, type CouchHub, type Home, type PlayingGame } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
-import { Tag } from "../show/watch-overview";
 import { PersonTile } from "../show/people-look";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 
 // Home's champion plate (docs/design-round/l1-views-shape.md §4; the user's answer 2, 2026-12-19: "The champion plate stays until the
 // next game on that show starts, and can be dismissed"). After your reveal of a season's last episode, its games' winners: a title
-// that says yours first ("YOU WON LINEUP LEAGUE"), a face a game (the winner, the game's word under it, yours ringed), then a line a
-// game. No yellow (there's no move). It stays until a game on that show starts again or you close it; closing is kept on the
+// that says yours first ("YOU WON LINEUP LEAGUE AND 2 MORE"), then a row a game, the title's first: the winner's face (yours ringed), the
+// game's name and how it ended. (The faces stood in a row of their own with each game's name in 52 px under them, and long names ran into
+// each other: the user, 2026-12-21. The redesign's part 13 has the same rows with more to say; it replaces this one.)
+// No yellow (there's no move). It stays until a game on that show starts again or you close it; closing is kept on the
 // account (/api/me/champ), with Undo. Read from the couch's hub (couch-hub.ts: each game's life, words and winners as you've seen it),
 // so nothing shows past your mark.
 
@@ -48,11 +49,13 @@ export function championOf(home: Home, hub: CouchHub | undefined): Champ | null 
 const first = (s: string) => s.split(" ")[0];
 const isYou = (meId: string, w: { userId: string | null }) => w.userId === meId;
 
-/** The title, in caps by its type: your win first ("You won Lineup League", a tie "You and Riley tied in Pool Party"), else the season. */
+/** The title, in caps by its type: your win first ("You won Lineup League and 2 more", a tie "You and Riley tied in Pool Party"), else the
+ *  season. */
 function titleOf(c: Champ, meId: string): { text: string; game: PlayingGame | null } {
   const mine = c.games.filter((g) => (g.winners ?? []).some((w) => isYou(meId, w)));
   const alone = mine.find((g) => (g.winners ?? []).length === 1);
-  if (alone) return { text: `You won ${alone.name}`, game: alone };
+  const wins = mine.filter((g) => (g.winners ?? []).length === 1).length;
+  if (alone) return { text: `You won ${alone.name}${wins > 1 ? ` and ${wins - 1} more` : ""}`, game: alone };
   const tied = mine[0];
   if (tied) {
     const others = (tied.winners ?? []).filter((w) => !isYou(meId, w)).map((w) => first(w.name));
@@ -64,8 +67,10 @@ function titleOf(c: Champ, meId: string): { text: string; game: PlayingGame | nu
 export function ChampionPlate({ champ, meId }: { champ: Champ; meId: string }) {
   const close = useCloseChamp();
   const { text, game } = titleOf(champ, meId);
-  const lines = champ.games.filter((g) => g !== game);
-  const shown = lines.slice(0, 3);
+  // The title's game first, then the rest of yours, then everyone else's.
+  const mine = (g: PlayingGame) => (g.winners ?? []).some((w) => isYou(meId, w));
+  const rows = [...(game ? [game] : []), ...champ.games.filter((g) => g !== game).sort((a, b) => Number(mine(b)) - Number(mine(a)))];
+  const shown = rows.slice(0, 4);
   const to = paths.gamePage(champ.seasonId, (game ?? champ.games[0]).leagueId);
   const long = text.length > 18;
   return (
@@ -95,41 +100,27 @@ export function ChampionPlate({ champ, meId }: { champ: Champ; meId: string }) {
           <h2 data-champion-title className={`type-caption italic leading-[0.95] [text-shadow:0_2px_20px_rgba(0,0,0,.5)] motion-safe:animate-[champ-rise_300ms_cubic-bezier(0.16,1,0.3,1)_both] ${long ? "text-[26px]" : "text-[30px]"}`}>
             {text}
           </h2>
-          <span aria-hidden className="flex flex-wrap gap-x-3.5 gap-y-2">
-            {champ.games.map((g, i) => {
-              const w = (g.winners ?? [])[0];
-              if (!w) return null;
-              const you = isYou(meId, w);
-              return (
-                <span key={g.leagueId} data-champion-face={g.leagueId} className="roll-in flex w-[52px] flex-col items-center gap-1" style={{ animationDelay: `${120 + i * 60}ms` }}>
-                  <span className="relative">
-                    <PersonTile id={w.userId ?? w.name} name={w.name} size={36} />
-                    {/* Yours ringed in the ink, drawn last. */}
-                    {you && (
-                      <i
-                        data-champion-yours
-                        className="pointer-events-none absolute inset-0 rounded-[7px] shadow-[0_0_0_2px_var(--background),0_0_0_4.5px_var(--foreground)] motion-safe:animate-[nd-fade-in_240ms_ease-out_both]"
-                        style={{ animationDelay: `${180 + champ.games.length * 60}ms` }}
-                      />
-                    )}
-                  </span>
-                  <Tag id={g.leagueId} name={g.name} square on={you} wrap />
-                </span>
-              );
-            })}
-          </span>
-          {shown.length > 0 && (
-            <span className="flex flex-col gap-1 text-body-small leading-snug">
-              {shown.map((g) => (
-                <span key={g.leagueId} data-champion-line className="truncate">
-                  <b className="font-semibold">{g.name}</b>
-                  <span className="text-muted-foreground"> · {g.line ?? ""}</span>
-                </span>
-              ))}
-              {lines.length > shown.length && <span className="text-muted-foreground">and {lines.length - shown.length} more</span>}
-            </span>
-          )}
         </NavLink>
+        <span className="-mt-1 mr-1.5 flex flex-col">
+          {shown.map((g, i) => {
+            const w = (g.winners ?? []).find((x) => isYou(meId, x)) ?? (g.winners ?? [])[0];
+            return (
+              <NavLink key={g.leagueId} href={paths.gamePage(champ.seasonId, g.leagueId)} data-champion-line className="nd-press flex min-h-[52px] items-center gap-3 border-t border-white/10 py-2 first:border-t-0">
+                <span aria-hidden data-champion-face={g.leagueId} className="roll-in relative size-9 flex-none" style={{ animationDelay: `${120 + i * 60}ms` }}>
+                  {w && <PersonTile id={w.userId ?? w.name} name={w.name} size={36} />}
+                  {/* Yours ringed in the ink. */}
+                  {mine(g) && <i data-champion-yours className="pointer-events-none absolute inset-0 rounded-[6px] shadow-[inset_0_0_0_2.5px_var(--foreground)]" />}
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col gap-px">
+                  <b className="text-row font-bold leading-tight">{g.name}</b>
+                  <span className="text-body-small leading-snug text-muted-foreground">{g.line ?? ""}</span>
+                </span>
+                <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+              </NavLink>
+            );
+          })}
+          {rows.length > shown.length && <span className="border-t border-white/10 py-2 text-body-small text-muted-foreground">and {rows.length - shown.length} more</span>}
+        </span>
       </div>
     </section>
   );

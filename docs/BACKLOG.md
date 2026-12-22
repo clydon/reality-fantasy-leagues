@@ -63,6 +63,11 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 ## Now: small and ready
 
+**644. A week's picks page, two leftovers** (noticed 2026-12-21 while opening it on the game you came from). Someone not playing, on a week that
+still takes players, sees two yellow Joins: the page's own card (who's playing, Join) and the sheet's line (You're not playing, Join). One is
+enough. And its first read is slow on the live server: `/api/seasons/<id>/answers` took 3.8 s and the page's bundle 5.3 s for a 16-game week with
+one player (the user, 10:36 PM: "it took awhile to load in"). [S each · sports]
+
 **643. Mid-game calls, later: how often by who's watching, and points on them** (the user, 2026-12-21). The look is picked: a graphic that
 slides out from under the field to ask, the Calls row to watch it (docs/design-round/midgame-calls.md on redesign-sports, story
 https://claude.ai/artifact/9eRXh33fGBz29DS5BkG7QR), being built on midgame-v1. The pace is about 12 a game (call-prompt.ts PROMPT_GAP_S and
