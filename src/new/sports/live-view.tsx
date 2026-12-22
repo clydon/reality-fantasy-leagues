@@ -32,6 +32,7 @@ import { FootballLog } from "./play-log";
 import { readLeft, useLeftPlaces, writeLeft, type Left } from "./place";
 import { AWAY_MS, Recap, WatchFrom, WelcomeBack } from "./watch-from";
 import { espn } from "@/lib/sports/direct";
+import { REDDIT_DELAY, redditDelay } from "@/lib/sports/reddit-delay";
 import { CallCard, CallTally, tallyOf, useGameCalls } from "./call-card";
 import { PlayersCard, playersLine, usePlayersNow } from "./live-players";
 import { WeekHere } from "./week-here";
@@ -1340,6 +1341,9 @@ type RedditPace = {
   moment: (pool: RedditComment[], now: number) => number;
   scored: number;
   said: RedditComment[];
+  /** How long a comment waits past its moment (a game's: redditDelay); a minute when left out (a show's watch along, whose stamps count
+   *  on it). */
+  delay?: (live: boolean, pace: RedditPaceValue) => number;
   /** Opened, or your moment jumped: the last `n` before it come at once, so the chat isn't empty until the next (the user,
    *  2026-12-16; shows). `ready`: the pool is the one for where you are now. */
   back?: { n: number; ready: boolean };
@@ -1352,9 +1356,7 @@ type RedditPace = {
   onSay: (c: RedditComment, back?: boolean) => void;
 };
 
-/** Every comment waits this long past its moment, live or behind, shows and games alike (the user, 2026-12-09: "Minute delay
- *  always"): its votes are in by then, so the top of a minute is the top. */
-export const REDDIT_DELAY = 60_000;
+export { REDDIT_DELAY };
 /** How far back past the delay a comment can still come (a slow poll, a thread read late); older ones are skipped. */
 const LOOK_BACK = 3 * 60_000;
 const MINUTE = 60_000;
@@ -1384,7 +1386,7 @@ export function useRedditPacer(p: RedditPace) {
     let paceWas: RedditPaceValue | null = null;
     let backDue = false;
     const tick = (now = Date.now(), force = false) => {
-      const { pool, live, moment, said, onSay, pace, back, held, catchUp } = ref.current;
+      const { pool, live, moment, said, onSay, pace, back, held, catchUp, delay } = ref.current;
       if (!pool.length) {
         // Reddit off, paused or nothing read: nothing comes, and what was gathered goes.
         kept.clear();
@@ -1393,7 +1395,7 @@ export function useRedditPacer(p: RedditPace) {
       }
       for (const c of pool) kept.set(c.id, c);
       const subs = new Set(pool.map((c) => c.sub));
-      const cut = (live ? now : moment(pool, now)) - REDDIT_DELAY;
+      const cut = (live ? now : moment(pool, now)) - (delay ? delay(live, pace) : REDDIT_DELAY);
       for (const [id, c] of kept) if (c.at < cut - LOOK_BACK || c.at > cut + 10 * MINUTE) kept.delete(id);
       for (const c of said) sent.add(c.id);
       // Opened, a new pace, or your moment jumped (a seek, a pause): from the last few seconds (every comment) or the last minute.
@@ -1972,7 +1974,7 @@ function LiveChat(p: {
   const [panel, setPanel] = useState<"filter" | null>(null);
   const subs = [...new Set((p.reddit?.threads ?? []).map((t) => t.sub))];
   const pool = !p.reddit || off || p.paused ? [] : p.reddit.comments.filter((c) => !hiddenSides.includes(c.sub));
-  useRedditPacer({ pool, live: p.live, moment: p.momentAt, scored: p.scored, said, onSay: (c) => setSaid((x) => [...x, c].slice(-120)) });
+  useRedditPacer({ pool, live: p.live, moment: p.momentAt, scored: p.scored, said, delay: redditDelay, onSay: (c) => setSaid((x) => [...x, c].slice(-120)) });
 
   // What's arrived since the chat opened rises in; what was there when it opened doesn't.
   const [openedAt] = useState(() => Date.now());
@@ -2097,7 +2099,7 @@ function LiveChat(p: {
             />
           )}
           <FilterSwitch data="reddit" label="Reddit's game threads" line={subs.length ? "The couch's messages always show" : "None found yet · paste a link below"} on={!off} onToggle={toggleOff} />
-          {!off && <RedditPaceRow />}
+          {!off && <RedditPaceRow live={p.live} />}
           {!off && p.eventAt && <RedditThreads threads={p.reddit?.threads ?? []} pick={redditPick} game />}
           {!off && subs.length > 1 && (
             <div className="flex min-h-[52px] items-center justify-between gap-3">

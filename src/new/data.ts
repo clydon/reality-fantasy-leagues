@@ -3206,8 +3206,8 @@ export function useRedditPick(place: RedditPlace) {
   };
 }
 
-/** A game's Reddit threads and their newest comments (docs/PLAN-live-view.md slices 3-4; /api/reddit/game), asked every 20 s while
- *  the live view's open (shared at the edge: one read a game, whoever's watching). */
+/** A game's Reddit threads and their newest comments (docs/PLAN-live-view.md slices 3-4; /api/reddit/game), asked every 10 s while
+ *  the live view's open live, 20 s behind (shared at the edge: one read a game, whoever's watching). */
 export function useRedditGame(league: string, teams: string[], names: string[], startsAt: string | null, on: boolean, win: RedditWindow | null = null) {
   const q = new URLSearchParams({ league, teams: teams.join(","), names: names.join(","), at: startsAt ?? "", ...(win ? { from: String(win.from), to: String(win.to) } : {}) });
   return useQuery({
@@ -3217,9 +3217,9 @@ export function useRedditGame(league: string, teams: string[], names: string[], 
         `/api/reddit/game?${q}${pickedV({ league, teams, at: startsAt ?? "" })}`
       ),
     enabled: on && !!startsAt && teams.length > 0,
-    refetchInterval: 20_000,
+    refetchInterval: win ? 20_000 : 10_000,
     refetchIntervalInBackground: false,
-    staleTime: 15_000,
+    staleTime: win ? 15_000 : 8_000,
     retry: 1,
   });
 }
