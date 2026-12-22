@@ -91,7 +91,7 @@ The gameplay explorer's own steps run alongside, when a step above needs them (t
 | Plan | Why |
 |---|---|
 | [PLAN-ai-access.md](PLAN-ai-access.md) | Tabled by the user (2026-11-16) until charging or ads are on the table, the bot is blocked or slow, or the couches pass a few dozen (BACKLOG 113). |
-| [PLAN-guests.md](PLAN-guests.md) | A draft (2026-12-13): guests by QR in a game or a watch along, merged into an account later; paused by the user for review, four decisions open. |
+| [PLAN-guests.md](PLAN-guests.md) | In design (2026-12-22, branch `guests`): the page spec (design-round/guests-intent.md), the first views (guests-first-view.md) and a rough sheet of every screen are waiting on three answers from the user; the plan is rewritten once they are in. |
 
 ## Done (history, kept for the reasoning)
 
