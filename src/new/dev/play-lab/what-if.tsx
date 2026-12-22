@@ -175,15 +175,15 @@ export function useRun(run: Run, on: boolean) {
 }
 
 /** The card's own picture (show/card-picture.tsx) at that week, on the season's whole scale; null for a game that has none. */
-export function picture(run: Run, g: GameView, show: ShowData, falling = false): ReactNode {
+export function picture(run: Run, g: GameView, show: ShowData, falling = false, size: "full" | "low" = "full"): ReactNode {
   const whole = pictureOf(run.weeks[run.weeks.length - 1]);
   if (!whole) return null;
   const p = pictureOf(g);
-  return <CardPicture g={g} p={p?.kind === whole.kind ? p : whole} i={p?.kind === whole.kind ? undefined : 0} whole={whole} size="full" moving falling={falling} ep={(n) => epName(show.words, n, "short")} nameOf={(k) => (sportOf("basketball/nba") as unknown as { stat?: (k: string) => { label?: string } | undefined } | null)?.stat?.(k)?.label ?? k} />;
+  return <CardPicture g={g} p={p?.kind === whole.kind ? p : whole} i={p?.kind === whole.kind ? undefined : 0} whole={whole} size={size} moving falling={falling} ep={(n) => epName(show.words, n, "short")} nameOf={(k) => (sportOf("basketball/nba") as unknown as { stat?: (k: string) => { label?: string } | undefined } | null)?.stat?.(k)?.label ?? k} />;
 }
 
 /** The app's own card, a week further on each beat; its name is where the season has got to. A tap stops it on that week. */
-export function RunCard({ run, show, r, className = "" }: { run: Run; show: ShowData; r: ReturnType<typeof useRun>; className?: string }) {
+export function RunCard({ run, show, r, size = "full", className = "" }: { run: Run; show: ShowData; r: ReturnType<typeof useRun>; /** As a list of many games draws it. */ size?: "full" | "low"; className?: string }) {
   // The card's own words wait for the blade. What it asks of you isn't asked of anyone here: nobody set these lineups. (A week by
   // categories is settled at its end: until then the card says only the day.)
   const shown = run.weeks[r.at], g = { ...shown, lineup: null, pick: null, sheet: null, plays: { ...shown.plays, next: null } } as GameView;
@@ -191,7 +191,7 @@ export function RunCard({ run, show, r, className = "" }: { run: Run; show: Show
   return (
     <div data-run-card={r.at} className={`relative ${quiet ? "[&_[data-card-goal]]:invisible [&_[data-card-goal]]:truncate [&_[data-place-chip]]:invisible" : ""} [&_[data-game-card]>div]:hidden [&_[data-game-card]]:bg-[rgba(18,24,36,.82)] [&_[data-game-card]]:outline-white/10 [&_[data-launch-name]]:type-tab [&_[data-launch-name]]:[font-size:24px] ${className}`}>
       <div inert>
-        <GameCard key={run.key} show={show} g={g} name={stepName(run, r.at)} picture={<div className={`pt-3 transition-opacity duration-200 ${r.loud ? "opacity-25" : ""}`}>{picture(run, shown, show, !r.cut)}</div>} open={() => {}} />
+        <GameCard key={run.key} show={show} g={g} name={stepName(run, r.at)} picture={<div className={`pt-3 transition-opacity duration-200 ${r.loud ? "opacity-25" : ""}`}>{picture(run, shown, show, !r.cut, size)}</div>} open={() => {}} />
       </div>
       <button type="button" data-hold={r.held || undefined} aria-label={r.done ? "Play it again" : r.held ? "Carry on" : "Stop here"} onClick={r.done ? r.again : r.hold} className="absolute inset-0" />
       <AnimatePresence>

@@ -4,6 +4,7 @@
 //
 //   BASE=http://localhost:3033 node scripts/dev-test/play-lab-shots.js --views=first,traitors-guillotine,survivor-market,nba-s-cats
 //        [--film] [--mid] [--who=alex] [--short] [--out=.ui-atlas/play/shots]
+//        [--season=survivor] [--kinds=fantasy,pot|all] [--low] (with --views=wall: each kind on its own, at its season's end)
 //   python scripts/dev-test/hub-round-film.py .ui-atlas/play/shots/film [--width=390] [--fps=24]     the films into .webp files
 //
 // --film: a folder of frames per view (film/<view>), from the season's start to a little after its end; --mid: a still at each beat of
@@ -29,7 +30,7 @@ const CLOCK = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "clock.jso
     Object.assign(D, { now: () => Real.now() + off, parse: Real.parse, UTC: Real.UTC });
     window.Date = D;
   }, Date.parse(CLOCK.at) + 5000 - Date.now());
-  const url = (v, q = "") => `${BASE}/home/play${v === "first" ? "?a=1" : v === "wall" ? "?wall=survivor" : `?w=${v}`}${q}`;
+  const url = (v, q = "") => `${BASE}/home/play${v === "first" ? "?a=1" : v === "wall" ? `?wall=${arg("season", "survivor")}${args.includes("--low") ? "&low=1" : ""}` : `?w=${v}`}${q}`;
   const at = "[data-what-if], [data-play-first], [data-wall]";
   const ready = async () => {
     await page.waitForFunction(() => document.documentElement.dataset.labReady === "yes", null, { timeout: 240_000 });
@@ -52,6 +53,17 @@ const CLOCK = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "clock.jso
       await page.waitForTimeout(1200);
       await page.screenshot({ path: path.join(OUT, `${v}.png`) });
       await page.screenshot({ path: path.join(OUT, `${v}-whole.png`), fullPage: true });
+      if (v === "wall" && arg("kinds", "")) {
+        const want = arg("kinds", "").split(",");
+        for (const s of await page.locator("[data-kind]").all()) {
+          const id = await s.getAttribute("data-kind");
+          if (want[0] !== "all" && !want.includes(id)) continue;
+          await s.scrollIntoViewIfNeeded();
+          await page.evaluate((k) => Promise.all([...document.querySelectorAll(`[data-kind="${k}"] img`)].filter((i) => !i.complete).map((i) => new Promise((r) => ((i.onload = i.onerror = r), setTimeout(r, 6000))))), id);
+          await page.waitForTimeout(350);
+          await s.screenshot({ path: path.join(OUT, `${arg("season", "survivor")}-${id}.png`) });
+        }
+      }
       if (args.includes("--short")) {
         await page.setViewportSize({ width: 390, height: 667 });
         await page.waitForTimeout(300);

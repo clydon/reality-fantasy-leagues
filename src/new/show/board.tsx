@@ -452,7 +452,7 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
             <button type="button" data-board-toggle data-card-night aria-expanded={open} onClick={() => setOpen(!open)} className="nd-press flex min-h-[48px] min-w-0 flex-1 items-center gap-2 py-1.5 text-left">
               <span data-card-last className="min-w-0 flex-1 text-detail text-muted-foreground">
                 {nightRow}
-                {lastMarks && marked}
+                {lastMarks && shot?.p.kind !== "cards" && marked}
               </span>
               <ChevronDown className={`size-4 flex-none text-muted-foreground transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />
             </button>

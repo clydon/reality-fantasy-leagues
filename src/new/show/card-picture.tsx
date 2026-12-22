@@ -2,15 +2,16 @@
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { HeartCrack } from "lucide-react";
-import { fitsClosed, hasLow, hasRest, pictureOf, raceOf, type Picture, type PicPick, type PicSeat, type PictureOf } from "@/lib/game/card-picture";
+import { fitsClosed, hasLow, hasRest, pictureOf, racePicture, raceOf, type Picture, type PicPick, type PicSeat, type PictureOf } from "@/lib/game/card-picture";
 import type { GameView } from "@/lib/game/game-view";
 import { RaceChart } from "../sports/race-chart";
 import { FitLine } from "../ui/fit-line";
 import { Hearts } from "../ui/hearts";
+import { dollars, first, GLIDE, GONE, labels, n1, SHOWN, some, Tile, type Drawn, type PictureSize } from "./card-picture-kit";
+import { Asked, Bank, Calls, Cards, Lineup, Match, Reversed, Track, Won } from "./card-picture-weekly";
 import { castName } from "./moves";
 import { useOnce } from "./night-once";
 import { Face } from "./parts";
-import { PersonTile } from "./people-look";
 
 // A game's season as one picture, in its card's one slot (docs/PLAN-play.md slice 1; docs/design-round/card-picture-shape.md): what the
 // rules do to the people you know, drawn by src/lib/game/card-picture.ts from the game itself. Two sizes: `low`, one band where the
@@ -18,37 +19,44 @@ import { PersonTile } from "./people-look";
 // whole season on Play and the wall: the same part everywhere. The key on every one is the season graph's: yours in the ink, everyone
 // else quiet; red is somebody going. Only transform and opacity move; reduced motion shows the end.
 
-const GLIDE = "transition-transform duration-[280ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none";
-const GONE = "transition-[transform,opacity] duration-[300ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none";
-const n1 = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US");
-const dollars = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
-const first = (s: PicSeat) => (s.you ? "You" : s.name.split(" ")[0]);
-const Tile = ({ s, size, out = false }: { s: PicSeat; size: number; out?: boolean }) => <PersonTile id={s.id} name={s.name} size={size} you={s.you} bot={s.bot} out={out} />;
-/** The people drawn as rows, best first: past `max`, you and the best of the rest; under your own row above (`rest`), everyone else. */
-const some = (seats: PicSeat[], rest: boolean, max = 6) => (rest ? seats.filter((s) => !s.you) : seats).slice(0, max).sort((a, b) => a.place - b.place);
-
-/** `rest`: what the card doesn't show already (everyone's picks or teams but yours, a market's lines). */
-export type PictureSize = "low" | "full" | "rest";
-interface Drawn<P extends Picture> {
-  p: P;
-  /** The game it's from: its cast. */
-  g: GameView;
-  /** After the i-th episode it played; 0, before any. */
-  i: number;
-  /** Where the season has got to by the picture's end, so nothing rescales as it runs. */
-  whole: P;
-  size: PictureSize;
-  /** Tonight's leg is being played, not shown. */
-  moving: boolean;
-}
-
 /**
  * One picture. `whole`: the same game further on, for a season played week by week (the scale and the width are its); left out, this one's
  * own. `falling`: a cut's points are in and the blade hasn't dropped yet.
  */
-export function CardPicture({ g, p, i = p.steps.length, whole = null, size, moving = false, falling = false, ep, nameOf }: { g: GameView; p: Picture; i?: number; whole?: Picture | null; size: PictureSize; moving?: boolean; falling?: boolean; /** An episode by its short name. */ ep: (n: number) => string; /** A sport's own word for a stat. */ nameOf?: (stat: string) => string }) {
+export function CardPicture({ g, p, i = p.steps.length, whole = null, size, moving = false, falling = false, coming = false, ep, nameOf }: { g: GameView; p: Picture; i?: number; whole?: Picture | null; size: PictureSize; moving?: boolean; falling?: boolean; /** The next episode's people are up and its points aren't. */ coming?: boolean; /** An episode by its short name. */ ep: (n: number) => string; /** A sport's own word for a stat. */ nameOf?: (stat: string) => string }) {
   const all = whole && whole.kind === p.kind ? whole : p;
-  const d = { g, i, size, moving };
+  const d = { g, i, size, moving, coming: coming && i < p.steps.length };
+  const drawn = drawnOf(p, d, all, { falling, ep, nameOf });
+  return p.over && size !== "low" && (size === "full" || p.kind === "team") ? (
+    <>
+      {drawn}
+      <Over g={g} p={p} now={i === p.steps.length} />
+    </>
+  ) : (
+    drawn
+  );
+}
+
+/** A rule laid over the game, in a line under its picture: what bounties moved, and a secret role. Who holds it is said only once the game
+ *  has (GameView.roles); until then, only that somebody does. */
+function Over({ g, p, now }: { g: GameView; p: Picture; now: boolean }) {
+  const { bounty, secret } = p.over!;
+  const held = secret?.out?.flatMap((h) => p.seats.filter((s) => s.playerId === h.playerId).map((s) => ({ s, points: h.points }))) ?? [];
+  const moved = now && bounty ? some(p.seats, false).filter((s) => bounty[s.playerId]) : [];
+  const lines = [
+    moved.length ? `Bounties so far: ${moved.map((s) => `${first(s)} ${bounty![s.playerId] > 0 ? "+" : "−"}${n1(Math.abs(bounty![s.playerId]))}`).join(", ")}` : g.page.facts.bounty ? `Bounties: ${n1(g.page.facts.bounty.points)} ${g.page.facts.bounty.points === 1 ? "point" : "points"} when one of yours votes out one of theirs` : null,
+    !secret ? null : held.length ? held.map((h) => `${first(h.s)} ${h.s.you ? "were" : "was"} ${secret.count === 1 ? "the" : "a"} ${secret.name}: ${n1(h.points)} ${h.points === 1 ? "point" : "points"} from it`).join(". ") : secret.count === 1 ? `One of you is secretly the ${secret.name}. Revealed at the end` : `${secret.count === 2 ? "Two" : secret.count === 3 ? "Three" : secret.count} of you are secretly ${secret.name}s. Revealed at the end`,
+  ].filter(Boolean);
+  return lines.length ? (
+    <div data-over={held.length ? "out" : "kept"} className="mt-3 grid gap-1 border-t border-border pt-2.5 text-detail text-muted-foreground">
+      {lines.map((x) => (
+        <p key={x}>{x}</p>
+      ))}
+    </div>
+  ) : null;
+}
+
+function drawnOf(p: Picture, d: Omit<Drawn<Picture>, "p" | "whole">, all: Picture, { falling, ep, nameOf }: { falling: boolean; ep: (n: number) => string; nameOf?: (stat: string) => string }): ReactNode {
   switch (p.kind) {
     case "cut":
       return <Cut {...d} p={p} whole={all as typeof p} falling={falling} />;
@@ -62,6 +70,22 @@ export function CardPicture({ g, p, i = p.steps.length, whole = null, size, movi
       return <Teams {...d} p={p} whole={all as typeof p} />;
     case "lives":
       return <Lives {...d} p={p} whole={all as typeof p} />;
+    case "lineup":
+      return <Lineup {...d} p={p} whole={all as typeof p} ep={ep} />;
+    case "match":
+      return <Match {...d} p={p} whole={all as typeof p} />;
+    case "won":
+      return <Won {...d} p={p} whole={all as typeof p} ep={ep} />;
+    case "track":
+      return <Track {...d} p={p} whole={all as typeof p} ep={ep} />;
+    case "asked":
+      return <Asked {...d} p={p} whole={all as typeof p} ep={ep} />;
+    case "bank":
+      return <Bank {...d} p={p} whole={all as typeof p} ep={ep} />;
+    case "cards":
+      return <Cards {...d} p={p} whole={all as typeof p} ep={ep} />;
+    case "calls":
+      return <Calls {...d} p={p} whole={all as typeof p} />;
     case "race":
       return <Lines {...d} p={p} whole={all as typeof p} ep={ep} />;
   }
@@ -169,13 +193,8 @@ function Lines({ p, i, whole, moving, ep }: Drawn<PictureOf<"race">> & { ep: (n:
 /** The most the plot is drawn to: the season's, once it's past what's drawn (else the graph's own top, whose end already says it). */
 const topOf = (whole: number[], now: number[]) => (Math.max(...whole) > Math.max(...now) ? Math.max(...whole) : undefined);
 const Ground = ({ children }: { children: ReactNode }) => <div className="-mt-3 pb-1" style={{ "--race-ground": "var(--card)" } as CSSProperties}>{children}</div>;
-/** The steps named under it: the first, every fourth, the season's last. */
-const labels = (steps: number[], n: number, ep: (n: number) => string) => steps.map((e, i) => (i === 0 || i === n - 1 || (i % 4 === 0 && n - 1 - i >= 3) ? ep(e) : null));
-
 // ---------- a pick an episode ----------
 
-/** A long season's latest thirteen: a photo any smaller isn't anyone. */
-const SHOWN = 13;
 /** Everyone's picks, a face an episode; one that went home falls. Low, yours. */
 function Picks({ p, g, i, whole, size }: Drawn<PictureOf<"picks">>) {
   const of = Math.max(size === "low" ? 8 : 1, Math.min(SHOWN, whole.steps.length));
@@ -236,7 +255,8 @@ function PickCell({ g, x }: { g: GameView; x: PicPick | null }) {
 // ---------- a team, kept ----------
 
 /** Everyone's team and what it has made: whoever goes home greys where they stand. */
-function Teams({ p, g, i, whole, size }: Drawn<PictureOf<"team">>) {
+function Teams({ p, g, i, whole, size, ...d }: Drawn<PictureOf<"team">>) {
+  if (size === "low") return <Reversed {...d} p={p} g={g} i={i} whole={whole} size={size} />;
   const n = i ? p.steps[i - 1] : 0;
   const seats = some(whole.seats, size === "rest");
   const most = Math.max(1, ...seats.map((s) => p.team[s.playerId]?.length ?? 0));
@@ -247,19 +267,22 @@ function Teams({ p, g, i, whole, size }: Drawn<PictureOf<"team">>) {
           <Tile s={s} size={34} />
           <span className="min-w-0">
           <ol className="flex gap-1.5">
-            {(p.team[s.playerId] ?? []).map((id) => {
+            {(p.reverse ? [...(p.team[s.playerId] ?? [])].sort((a, b) => leftAt(g, a) - leftAt(g, b)) : (p.team[s.playerId] ?? [])).map((id) => {
               const c = g.cast.find((y) => y.id === id);
               const out = !!c && !c.won && c.knocked !== false && c.out != null && c.out <= n;
               const just = out && c.out === n;
               return (
-                <li key={id} data-gone={out || undefined} className={`relative flex-none ${GONE}`} style={{ width: Math.min(38, 208 / most - 6), aspectRatio: "4 / 5", ...(out ? { transform: "translateY(3px) rotate(-6deg)", opacity: just ? 0.8 : 0.45 } : {}) }}>
-                  <Face src={c?.photo ?? null} name={c?.name} className={`size-full rounded-[2px] ${out ? "grayscale" : ""}`} />
+                <li key={id} data-gone={out || undefined} className={`relative flex-none ${GONE}`} style={{ width: Math.min(38, 208 / most - 6), aspectRatio: "4 / 5", ...(p.reverse ? { opacity: out ? 1 : 0.35 } : out ? { transform: "translateY(3px) rotate(-6deg)", opacity: just ? 0.8 : 0.45 } : {}) }}>
+                  <Face src={c?.photo ?? null} name={c?.name} className={`size-full rounded-[2px] ${out && !p.reverse ? "grayscale" : ""}`} />
                   {just && <i aria-hidden className="absolute inset-x-0 bottom-0 h-[3px] bg-live" />}
                 </li>
               );
             })}
           </ol>
-          <b className="mt-1 block text-detail font-semibold leading-tight">{first(s)}</b>
+          <span className="mt-1 flex gap-2 text-detail leading-tight text-muted-foreground">
+            <b className="font-semibold text-foreground">{first(s)}</b>
+            {p.reverse && `${(p.team[s.playerId] ?? []).filter((id) => leftAt(g, id) <= n).length} of ${(p.team[s.playerId] ?? []).length} gone`}
+          </span>
           </span>
           <b className={`type-num text-num ${s.you ? "" : "text-muted-foreground"}`}>{n1(i ? p.totals[s.playerId][i - 1] : 0)}</b>
         </li>
@@ -267,6 +290,11 @@ function Teams({ p, g, i, whole, size }: Drawn<PictureOf<"team">>) {
     </ul>
   );
 }
+/** The episode someone left in; never, for someone still in. */
+const leftAt = (g: GameView, id: string) => {
+  const c = g.cast.find((x) => x.id === id);
+  return c && !c.won && c.knocked !== false ? (c.out ?? Infinity) : Infinity;
+};
 
 // ---------- together ----------
 
@@ -357,15 +385,22 @@ function Cats({ p, i, whole, nameOf }: Drawn<PictureOf<"cats">> & { nameOf: (sta
 
 // ---------- on the card ----------
 
+const RACES = new Set<Picture["kind"]>(["lineup", "match", "won", "track", "asked", "bank", "cards"]);
+/** The kinds whose week is up before its points are. */
+const LANDS = new Set<Picture["kind"]>(["lineup", "match", "won", "track"]);
+
 /** The game's picture for its card, or null; `closed`: in the closed card (its low form, unless there's room for the whole: `tall`). */
 export function cardPicture(g: GameView, o: { closed: boolean; tall: boolean }): { p: Picture; size: PictureSize } | null {
   const p = g.over || g.archived ? null : pictureOf(g);
   if (!p) return null;
   const whole = o.tall && fitsClosed(p);
-  // Your own team is there by name, so its picture is everyone else's; a race says what the card's own line does, so it waits for the
-  // opened card.
-  if (o.closed) return whole ? { p, size: p.kind === "team" && p.seats[0].you ? "rest" : "full" } : hasLow(p) ? { p, size: "low" } : null;
-  return whole || !hasRest(p) ? null : { p, size: p.kind === "picks" && !hasLow(p) ? "full" : "rest" };
+  // Your own team is there by name, so its picture is everyone else's (gone is good in a reversed one, so that one says it all); a race
+  // says what the card's own line does, so it waits for the opened card.
+  if (o.closed) return whole ? { p, size: p.kind === "team" && !p.reverse && p.seats[0].you ? "rest" : "full" } : hasLow(p) ? { p, size: "low" } : null;
+  if (hasRest(p) && !(whole && p.kind !== "lineup")) return { p, size: p.kind === "picks" && !hasLow(p) ? "full" : "rest" };
+  // Nothing of its own left to open: the season as everyone's line, where that's not what the closed card drew.
+  const race = RACES.has(p.kind) ? racePicture(g) : null;
+  return race && { p: race, size: "rest" };
 }
 
 /**
@@ -386,7 +421,7 @@ export function StepPicture({ g, p, size, ep }: { g: GameView; p: Picture; size:
   }, [state, beat, cut]);
   return (
     <div ref={attach} data-step-picture={beat} onClick={beat === "done" ? undefined : () => setBeat("done")}>
-      <CardPicture g={g} p={p} size={size} ep={ep} whole={p} i={beat === "before" ? last - 1 : last} falling={beat === "in"} moving={state === "play"} />
+      <CardPicture g={g} p={p} size={size} ep={ep} whole={p} i={beat === "before" ? last - 1 : last} falling={beat === "in"} coming={beat === "before" && LANDS.has(p.kind)} moving={state === "play"} />
     </div>
   );
 }

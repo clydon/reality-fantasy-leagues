@@ -66,16 +66,20 @@ function gameBingo(document, world, full, mark, userOf = id => id) {
   const end = S.endEpisode(full), start = S.startEpisode(full), each = B.pointsPerLine(full);
   const latest = Math.max(0, ...world.events.filter(released).map(e => e.number));
   const through = Math.min(mark ?? Infinity, latest, end ?? Infinity), byEpisode = new Map();
+  const cards = {};
   let lines = new Map();
   if (start !== null && Number.isFinite(through) && through >= Math.max(1, start)) {
     const rows = [];
     for (let n = Math.max(1, start); n <= through; n++) rows.push(...episodeCards(document, world, full.players.map(p => p.id), n).map(r => ({ id: userOf(r.personId), episode: n, n: r.lines })));
     lines = Seq.tally(rows, byEpisode);
+    for (const p of full.players) cards[p.id] = [];
+    for (let n = Math.max(1, start); n <= through; n++) for (const r of episodeCards(document, world, full.players.map(p => p.id), n)) if (r.card) cards[r.personId].push({ episode: n, ticked: r.ticked, counted: B.countedSquares(r.card, new Set(r.ticked), truthOf(r.card, world, n)) });
   }
   const shown = Math.min(mark ?? Infinity, latest);
   return {
     right: p => Seq.counted(lines.get(userOf(p) ?? '') ?? 0, each),
     episodes: Plays.episodesByPlayer(full.players, userOf, byEpisode, each),
+    cards,
     move: null,
     bingo: null,
     through: Number.isFinite(through) ? through : shown,

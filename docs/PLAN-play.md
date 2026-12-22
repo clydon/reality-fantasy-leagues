@@ -1,8 +1,9 @@
 # Play: the games' own place
 
-> **Status (2026-12-22): slices 1 and 2 are being built on branch `play`. Slice 1's part (a) is done:** the card's one slot, the seven pictures
-> and the step after a reveal are the app's ([design-round/card-picture-shape.md](design-round/card-picture-shape.md)); the lab draws them.
-> Next: (b) pictures for the kinds that share the race, (c) the wall, the lines and its check. Slices 3 on wait for the user to have
+> **Status (2026-12-22): slices 1 and 2 are being built on branch `play`. Slice 1 is done:** (a) the card's one slot, the first seven pictures
+> and the step after a reveal; (b) a picture of its own for every kind that shared the race
+> ([design-round/card-picture-shape.md](design-round/card-picture-shape.md)); the lab draws them.
+> Next: (c) the wall, the lines and its check. Slices 3 on wait for the user to have
 > seen the wall. The shape and its reasons:
 > [design-round/play-shape.md](design-round/play-shape.md). The story: https://claude.ai/artifact/8wpY6bVjVtZLivmsiN4Aeq. Lab: `/home/play` (dev only), branch `play-round-a`.
 
@@ -62,7 +63,10 @@ Each stands on its own. The user says yes before any is built.
 1. **The card's picture.** `GameCard` gets one slot, and the pictures: the blade, the line, the pull, the picks, the lives, the race for the rest.
    They play one step after a reveal. Worth it with nothing else built. **(a) done:** `src/lib/game/card-picture.ts` picks one by the game's
    facts and holds every step back to the first episode; `src/new/show/card-picture.tsx` draws it; `node scripts/dev-test/card-picture-shots.js`
-   shoots it and checks the step. **(b) next:** the families below that still share the race.
+   shoots it and checks the step. **(b) done:** no kind draws
+   only the race any more: a lineup and its bench, a match, whose each episode was, the track to a number, answers night by night (the bot's row,
+   a pot), bets, bingo cards, a season call still open, and a reversed team. The race is what they open to. What they draw is in the game's own
+   read: `asked` (`src/lib/game/asked-nights.ts`), `cards` and `costs` (`game-view.ts`), each only as far as the viewer has seen.
 2. **The wall.** Admins' page under the desk: every kind, on one real season, on today's card. A check opens it at each release and stops the
    release if a kind is blank or has no line.
 3. **Games, the page.** What's due, my games. The hub's Games button opens it. Replaces the Games sheet.
@@ -104,9 +108,16 @@ and uploads them. Nobody takes one by hand.
   the season's, its cut the week's. With the redesign lane.
 - **A watcher's read of a market has no worth by episode** (`season.worth` is absent from the couch's other games), so its card has no lines for them.
 - **A sport's games have no card to put a picture in:** a sport's tab is `whats-on.tsx`, so the pull shows only on Play and the wall until it has a slot.
-- **34 of the 48 kinds that play have only the race, or none.** On Survivor 51 through Episode 8: 14 have a picture of their own; 23 share the race (head
-  to head now counts wins, objectives the episodes won, and a race has its finish); 11 have none, since nothing's settled yet or they're in stages
-  (Season predictions, Boot order, Who does it most, The show's calls, Over/under, Who outlasts whom, The final vote, Seal your winner, Two halves,
-  Redraft, Bingo & trivia). Head to head, Bingo, Weekly picks and Salary cap most need one; Bounty hunters and Secret Traitors
-  share the team picture and don't show their twist yet. A replay's question games know their nights now, as the server's do.
+- **39 of the 48 kinds that play have a picture of their own (part b);** none has only the race. The nine without: the wall says why.
+  - **In stages** (Two halves, Redraft, Bingo & trivia): the stage being played has its picture in the app; the wall is handed the whole game's
+    view, and `what-if.cjs` already returns each stage's (`run.stages`), so it could draw those.
+  - **Nothing honest to show yet:** Boot order, Over/under and The final vote (nothing is settled until the end), Who outlasts whom (its points come as people go, on no night of its own), Seal your winner (a
+    pick can still change until the finale, so nobody's is anyone else's to see), and The show's calls (a replay makes none).
+- **What a replay can't show of a twist:** Bounty hunters say their rule but no bounty has moved, since nobody hands the replay who voted for whom
+  (research has it for some seasons); Twist of the week's top scorer never chooses. On a real game both show. The bot in Beat the bot makes its
+  own guess in a replay now (`players.cjs` botMoves, a seeded one where the app's asks a model).
+- **Fixed on the way:** the Games tab counted archived and finished games when it decided there were few enough to draw whole, so somebody with
+  two games going and four archived got the low pictures.
+- **"Seal your winner" may tell on people, with the redesign lane:** `season-games.ts` fills `winners` ("Sharonda and Mike picked to win") for any
+  game of season calls once its first episode has played, but this one's pick can change until the finale. Read, not tried.
 - **Only 8 of the 57 have their line** (and a sport's categories). The other 49 need one each.

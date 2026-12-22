@@ -4,7 +4,7 @@
 // game-types-world.js's (every kind of game at once: `--pairwise --pools --predict`), whichever wrote --world.
 //
 //   BASE=http://localhost:3033 node scripts/dev-test/card-picture-shots.js [--world=.ui-atlas/ti/world.json] [--season=survivor] [--who=alex]
-//        [--open] [--step] [--check] [--light] [--width=390] [--all] [--out=.ui-atlas/play/cards]
+//        [--open] [--step] [--check] [--light] [--width=390] [--all] [--only=W1,W4+W5,W6] [--out=.ui-atlas/play/cards]
 //
 //   (none)    the tab whole, as it stands, and each card alone
 //   --open    each card again, opened
@@ -12,6 +12,8 @@
 //             second visit shows the end, and that a tap on an opened card's picture ends it
 //   --check   the asserts of --step without its frames
 //   --all     the folded games too
+//   --only=W1,W4+W5,W6 the couch with only those of game-types-world's games, a run for each set (two or three are few enough that
+//             each card has its whole picture); every one again after
 // It taps nothing that writes. zt people only; frames show real pictures, so they stay in .ui-atlas.
 const fs = require("fs");
 const path = require("path");
@@ -26,7 +28,7 @@ const CLOCK = path.join(".ui-atlas", "ti", "clock.json");
 let bad = 0;
 const ok = (yes, what) => (console.log(`${yes ? "ok  " : "FAIL"} ${what}`), yes || bad++);
 
-(async () => {
+const main = async (OUT) => {
   fs.mkdirSync(OUT, { recursive: true });
   const { page, errors, close } = await open({ user: `zt_nd_${arg("who", "alex")}`, pass: "zt-pass-12345", width: Number(arg("width", 390)), height: 844, motion: "on", keep: true });
   if (world.at && fs.existsSync(CLOCK)) {
@@ -76,7 +78,7 @@ const ok = (yes, what) => (console.log(`${yes ? "ok  " : "FAIL"} ${what}`), yes 
     await still(true);
     await page.goto(url, { waitUntil: "load", timeout: 240_000 });
     await settle();
-    const cards = await page.locator("[data-game-card]").evaluateAll((els) => els.map((e) => ({ id: e.dataset.gameCard, name: e.querySelector("[data-launch-name]")?.textContent ?? "", picture: e.querySelector("[data-picture]")?.dataset.picture ?? null, h: Math.round(e.getBoundingClientRect().height) })));
+    const cards = await page.locator("[data-game-card]").evaluateAll((els) => els.map((e) => ({ id: e.dataset.gameCard, name: e.querySelector("[data-launch-name]")?.textContent ?? "", picture: e.querySelector("[data-picture]")?.dataset.picture ?? null, h: Math.round(e.getBoundingClientRect().height), old: !!e.querySelector("[data-archived]") }))).then((xs) => xs.filter((x) => !x.old));
     for (const c of cards) console.log(`${c.name.padEnd(24)} ${String(c.h).padStart(4)}px  ${c.picture ?? "-"}`);
     const tag = has("light") ? "-light" : "";
     await page.screenshot({ path: path.join(OUT, `tab${tag}.png`), fullPage: true });
@@ -119,6 +121,24 @@ const ok = (yes, what) => (console.log(`${yes ? "ok  " : "FAIL"} ${what}`), yes 
     if (errors?.length) console.log("errors:", [...new Set(errors.map((e) => String(e).slice(0, 200)))].slice(0, 4).join("\n"));
   } finally {
     await close();
+  }
+};
+(async () => {
+  const sets = arg("only", "").split("+").filter(Boolean).map((x) => x.split(","));
+  if (!sets.length) await main(OUT);
+  else {
+    require("dotenv").config({ path: ".env.local", quiet: true });
+    const GT = require("./game-types-world");
+    const pool = new (require("pg").Pool)({ connectionString: process.env.AUTH_DATABASE_URL });
+    try {
+      for (const set of sets) {
+        await GT.only(pool, world, set);
+        await main(path.join(OUT, set.join("-")));
+      }
+    } finally {
+      await GT.only(pool, world, null);
+      await pool.end();
+    }
   }
   if (bad) process.exit(1);
 })().catch((e) => (console.error(e), process.exit(1)));

@@ -29,6 +29,7 @@ function botLineOf(view, rows, facts, graded) {
 const jiti = require('jiti')(__filename, { alias: { '@': path.resolve(__dirname, '../../../src') } });
 const { gameView } = jiti('../../../src/lib/game/game-view.ts');
 const { episodesOfEarned } = jiti('../../../src/lib/game/game-plays.ts');
+const { askedNights } = jiti('../../../src/lib/game/asked-nights.ts');
 // The answers the answer action takes (answers.ts takes them all): a person, yes/no, a number, confidence picks; and a live preview's
 // (2026-11-20): a ranked order (the boot order), over/under, a vote split, who outlasts whom, a trivia round, a choice.
 const ANSWER_KINDS = ['person', 'yesNo', 'number', 'confidence', 'order', 'overUnder', 'split', 'pairs', 'trivia', 'choice', 'ticket'];
@@ -363,7 +364,7 @@ function open(input, internal = {}) {
     // over (a season-long answer settled after a co-op couch lost counts for nothing); else the grade's.
     // Weekly Calls: the table from the person's calls (calls.ts leagueCalls); its one question isn't the answer grade's.
     // Weekly Bingo (runtime-bingo.cjs): a card of the show's moments each episode, each person's lines through their mark.
-    const call = isWeekly(game) ? Calls().gameCalls(worldFor(game), state.stores.calls[game.contextId], full, member ? personId : null, seen, now) : Bingo().on(full) ? Bingo().gameBingo(document, worldFor(game), full, seen) : S.AnswerLogic.questions(full).length ? { right: walk ? (id => walk.totals[id] ?? 0) : (id => grade.points.get(id) || 0), move: null, through: seen, walk, lines, bot: botLineOf(view, live, facts, grade), episodes: episodesOfEarned(grade.earned) } : undefined;
+    const call = isWeekly(game) ? Calls().gameCalls(worldFor(game), state.stores.calls[game.contextId], full, member ? personId : null, seen, now) : Bingo().on(full) ? Bingo().gameBingo(document, worldFor(game), full, seen) : S.AnswerLogic.questions(full).length ? { right: walk ? (id => walk.totals[id] ?? 0) : (id => grade.points.get(id) || 0), move: null, through: seen, walk, lines, bot: botLineOf(view, live, facts, grade), episodes: episodesOfEarned(grade.earned), asked: askedNights(view, live, grade, facts) } : undefined;
     const ref = { leagueId: present.leagueId || game.id, name: game.name || 'Synthetic game', gameName: game.name || G.typeOf(game.spec), gameType: G.typeOf(game.spec), yourRole: game.roles[personId] || 'member', ownPace: game.timing === 'own-pace', solo: full.players.length === 1 ? 'private' : null };
     // (Everything is the server's null there: season-games.ts markFor.)
     const result = gameView(ref, full, member ? personId : null, seen === Infinity ? null : seen, present.userOf || (id => id), call, { now, marks: new Map(worldFor(game).marks.map(m => [m.personId, m.through])) });

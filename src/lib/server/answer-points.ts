@@ -4,6 +4,7 @@ import * as Seq from "@/lib/game/sequence/index.js";
 import type { SheetNights } from "@/lib/game/episode-view";
 import { gameView, type BotLine, type GameCalls } from "@/lib/game/game-view";
 import { episodesOfEarned } from "@/lib/game/game-plays";
+import { askedNights } from "@/lib/game/asked-nights";
 import { pointsPerLine } from "@/lib/game/bingo";
 import type { AnswerFacts, FormatGroups, Question, Verdict } from "@/lib/game/game-spec/index.js";
 import type { AnswerLines, AnswerWalk, StageWalk } from "@/lib/game/state-logic.js";
@@ -404,7 +405,7 @@ export async function leagueAnswers(o: { leagueId: string; state: LeagueState; p
   // table reads who's out from the walk (gameView puts it on its copy of the league).
   // Graded once, for the table (unless its walk has the points), the bot's line and (U1 step 2b) the season grid's squares.
   const graded = StateLogic.AnswerLogic.grade(w.view, w.rows, w.facts);
-  return { right: pointsOf(w, w.walk && !w.facts.bot ? null : graded), move: null, walk: w.walk, bot: botLine(w, graded), episodes: episodesOfEarned(graded.earned), next: answersIn(w) };
+  return { right: pointsOf(w, w.walk && !w.facts.bot ? null : graded), move: null, walk: w.walk, bot: botLine(w, graded), episodes: episodesOfEarned(graded.earned), next: answersIn(w), asked: askedNights(w.view, w.rows, graded, w.facts) };
 }
 
 /** U1 step 2b: whose answers are in for the next episode's questions (who, never what), for the season grid's next column; null

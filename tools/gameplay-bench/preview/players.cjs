@@ -130,9 +130,23 @@ function marketMoves(session, gameId, personId, seed) {
   return [];
 }
 
+/** The bot's own call on each question played against it, before the couch's answers: one of the people it could name, by the seed (a
+ *  stand-in for db/bot-calls.js, which asks a model). None in a game without one, or once it has called. */
+function botMoves(session, gameId, personId, seed) {
+  const state = session.snapshot(), full = state.games[gameId]?.state;
+  if (!full || !state.stores.bot?.[gameId]) return [];
+  const beat = new Set(S.AnswerLogic.questions(full).filter((q) => q.beat).map((q) => q.id));
+  return (session.project(gameId, personId).questions || []).flatMap((q) => {
+    if (!beat.has(q.id) || q.closed || q.answer !== 'person' || q.pick > 1 || state.stores.bot[gameId].some((r) => r.question === q.id && r.episode === q.episode)) return [];
+    const ids = (q.options || []).map((o) => o.id ?? o);
+    return ids.length ? [{ type: 'botCall', gameId, question: q.id, episode: q.episode, answer: ids[roll(seed, gameId, 'the bot', q.id, q.episode) % ids.length] }] : [];
+  });
+}
+
 /** Every move `personIds` have open now, across the definition's games, in a stable order. */
 function movesFor(session, personIds, seed) {
   const out = [];
+  for (const g of playable(session)) if (personIds.length) out.push(...botMoves(session, g.id, personIds[0], seed));
   for (const g of playable(session)) for (const pid of personIds) out.push(...e1Moves(session, g.id, pid), ...answerMoves(session, g.id, pid, seed), ...marketMoves(session, g.id, pid, seed));
   return out;
 }

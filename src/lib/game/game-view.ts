@@ -7,6 +7,7 @@ import { seatDone, type SeatDone } from "./seat-done.js";
 import { openSeats, type StillToWatch } from "./still-to-watch";
 import * as Spec from "./game-spec/index.js";
 import { copyJson } from "./copy-state.js";
+import type { AskedNights } from "./asked-nights";
 import type { AnswerLines, AnswerWalk, CoopWalk, HandicapView, MatchupView, TeamView } from "./state-logic.js";
 import { castawayEventStats } from "./active-roster-rows";
 import { castawayPoints, teamOrder } from "./classic-view";
@@ -336,6 +337,17 @@ export interface GameCalls {
   episodes?: Map<string, Map<number, number>> | null;
   /** U1 step 2b: the next episode's questions, whose answers are in (who, never what), for the grid's next column. */
   next?: { episode: number; set: Record<string, boolean | null> } | null;
+  /** A game of questions, each settled night of each seat's answers (asked-nights.ts): the card's picture. */
+  asked?: AskedNights | null;
+  /** Weekly Bingo: each seat's card each episode it played, by player id (the card's picture). */
+  cards?: Record<string, BingoNight[]> | null;
+}
+
+/** A bingo card as it ended: the squares ticked, and those of its lines that count (indexes into its nine). */
+export interface BingoNight {
+  episode: number;
+  ticked: number[];
+  counted: number[];
 }
 
 /** Step A14 part 2: a game of questions played against the bot's own call, as far as you've seen: the windows its call is settled on,
@@ -531,6 +543,13 @@ export interface GameView extends GameRefIn {
    * each castaway went for (`filled`: a place nobody's bids filled, at the lowest price) and what each seat spent. Null otherwise.
    */
   prices?: { budget: number; paid: Record<string, { price: number; filled: boolean }>; spent: Record<string, number> } | null;
+  /** A draft under a salary cap: the cap, and what each person on a team who's still in costs now, by castaway id (a price moves with
+   *  their points). Absent for any other game (an auction's are `prices`). */
+  costs?: { cap: number; price: Record<string, number> } | null;
+  /** A game of questions, night by night as far as you've seen (asked-nights.ts); absent for any other game. */
+  asked?: AskedNights | null;
+  /** Weekly Bingo's cards, each seat's by episode as far as you've seen; absent for any other game. */
+  cards?: Record<string, BingoNight[]> | null;
   /** A game ranked by worth (a stock market, part 3c): each castaway's price now and after the episode before, by id, so a row says
    *  its money ("$38 · ▲$4 Ep 5") where a points game says points (lane 3 part 5). Null for any other game. */
   market?: { through: number; price: Record<string, { now: number; was: number | null }> } | null;
@@ -763,6 +782,9 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     handicap: StateLogic.HandicapLogic.view(view, seat ? me : null),
     bot: calls?.bot ?? null,
     prices: pricesOf(view),
+    ...((c) => (c ? { costs: c } : {}))(costsOf(view)),
+    ...(calls?.asked && !isPublic ? { asked: calls.asked } : {}),
+    ...(calls?.cards && !isPublic ? { cards: calls.cards } : {}),
     market: marketOf(view),
     // The viewer's copy (release 1's review): the full state's draft log and moves would tell a seat behind who made a later start's
     // draft, or who was dropped in an episode they haven't seen (SpoilerLogic.unsettle and WaiverLogic.redact keep them from the copy).
@@ -1045,6 +1067,15 @@ function marketOf(view: LeagueState): GameView["market"] {
   const price: Record<string, { now: number; was: number | null }> = {};
   now.forEach((v, id) => (price[id] = { now: v, was: was?.get(id) ?? null }));
   return { through, price };
+}
+
+/** What the people on teams under a salary cap cost, as the cap itself counts them (BudgetLogic, PriceLogic). */
+function costsOf(view: LeagueState): GameView["costs"] {
+  const cap = StateLogic.MarketLogic.on(view) ? null : StateLogic.BudgetLogic.cap(view);
+  if (cap === null) return null;
+  const prices = StateLogic.PriceLogic.prices(view);
+  const held = view.castaways.filter((c) => (c.ownerIds ?? []).length > 0 && c.status !== "eliminated");
+  return held.length ? { cap, price: Object.fromEntries(held.map((c) => [c.id, prices.get(c.id) ?? 0])) } : null;
 }
 
 /** An auction's prices (GameView.prices): from the draft's log, once its bids are settled; null for any other game. */

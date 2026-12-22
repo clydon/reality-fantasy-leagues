@@ -19,6 +19,7 @@ const own = (r: Run) => {
 
 export function Wall({ index, runs, withShow }: { index: WallIndex; runs: Run[]; withShow: (r: Run, f: (s: ShowData) => ReactNode) => ReactNode }) {
   const [only, setOnly] = useState<"all" | "own" | "none" | "stuck">("all");
+  const [low, setLow] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("low"));
   const by = new Map(runs.map((r) => [r.base, r]));
   const rows = index.games.map((g) => ({ g, r: by.get(g.id) ?? null })), has = rows.filter((x) => x.r && own(x.r)), race = rows.filter((x) => x.r && !own(x.r)), stuck = rows.filter((x) => !x.r);
   const shown = only === "own" ? has : only === "none" ? race : only === "stuck" ? stuck : rows;
@@ -35,6 +36,9 @@ export function Wall({ index, runs, withShow }: { index: WallIndex; runs: Run[];
         {tab("own", "Own picture", has.length)}
         {tab("none", "Points race", race.length)}
         {tab("stuck", "Can't play yet", stuck.length)}
+        <button type="button" aria-pressed={low} onClick={() => setLow(!low)} className={`nd-press h-11 flex-none rounded-[3px] px-3 text-row font-semibold ${low ? "bg-white/20" : "text-muted-foreground"}`}>
+          In a long list
+        </button>
       </div>
       <div className="mt-3 grid gap-7 [grid-template-columns:repeat(auto-fill,minmax(min(100%,358px),1fr))]">
         {shown.map(({ g, r }) => (
@@ -44,14 +48,14 @@ export function Wall({ index, runs, withShow }: { index: WallIndex; runs: Run[];
               <span className="type-small font-normal text-muted-foreground">{g.id}</span>
             </h2>
             <p className={`mt-1 type-small ${LINE[g.id] ? "text-foreground" : "text-live"}`}>{LINE[g.id] ?? "No line written yet"}</p>
-            {r ? withShow(r, (show) => <Live run={r} show={show} />) : <p className="mt-2 rounded-[4px] bg-card px-3.5 py-5 type-row font-normal text-muted-foreground">{g.why}</p>}
+            {r ? withShow(r, (show) => <Live run={r} show={show} low={low} />) : <p className="mt-2 rounded-[4px] bg-card px-3.5 py-5 type-row font-normal text-muted-foreground">{g.why}</p>}
           </section>
         ))}
       </div>
     </div>
   );
 }
-function Live({ run, show }: { run: Run; show: ShowData }) {
+function Live({ run, show, low }: { run: Run; show: ShowData; low: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [on, setOn] = useState(false);
   useEffect(() => {
@@ -63,7 +67,7 @@ function Live({ run, show }: { run: Run; show: ShowData }) {
   const r = useRun(run, on);
   return (
     <div ref={ref}>
-      <RunCard run={run} show={show} r={r} className="mt-2.5" />
+      <RunCard run={run} show={show} r={r} size={low ? "low" : "full"} className="mt-2.5" />
     </div>
   );
 }

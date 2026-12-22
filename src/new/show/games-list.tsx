@@ -139,8 +139,10 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
   const behind = seen !== null && seen < show.latestAired;
   // Early results (the final ones land at noon the next day), or held at your mark: said once, beside the count.
   const aside = (n: number) => [`${n} ${n === 1 ? "game" : "games"}`, stage === "early" ? "early results" : behind ? `at ${epName(show.words, seen!, "short")}` : null].filter(Boolean).join(" · ");
-  // Three or fewer season games: each closed card has room for its whole picture; more, and the list holds its height.
-  const tall = yours.filter((x) => !x.quick).length <= 3;
+  // Three or fewer season games going: each closed card has room for its whole picture; more, and the list holds its height. (A finished or
+  // archived one draws none, so it doesn't count.)
+  const few = (xs: { quick?: boolean; over: boolean; archived?: boolean }[]) => xs.filter((x) => !x.quick && !x.over && !x.archived).length <= 3;
+  const tall = few(yours);
   const card = (g: GameView) => (
     <GameCard key={g.leagueId} show={show} g={g} name={nameOf(g)} moves={moves.get(stageOn(g))} draft={draftOf(g)} open={open} tall={tall} startOpen={asked.game === g.leagueId && asked.ep !== null} />
   );
@@ -204,7 +206,7 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
         {quickTo.map((j) => joinRow(j, true))}
         {couchShown.shown.map((v) => {
           const j = joinOf.get(v.leagueId);
-          return <GameCard key={v.leagueId} show={show} g={v} name={v.name} watcher open={open} among={others.data?.games ?? null} join={couchId && j ? <JoinChip couchId={couchId} g={j} from={fromOf(j)} onJoin={setJoinSheet} /> : null} startOpen={asked.game === v.leagueId && asked.ep !== null} />;
+          return <GameCard key={v.leagueId} show={show} g={v} name={v.name} watcher tall={few(theirs)} open={open} among={others.data?.games ?? null} join={couchId && j ? <JoinChip couchId={couchId} g={j} from={fromOf(j)} onJoin={setJoinSheet} /> : null} startOpen={asked.game === v.leagueId && asked.ep !== null} />;
         })}
         {plain.map((j) => joinRow(j, false))}
         {couchShown.folded.length > 0 && <MoreRow n={couchShown.folded.length} names={couchShown.folded.map((v) => v.name)} data={{ "data-games-couch-fold": couchShown.folded.length }} onClick={() => setAllCouch(true)} />}
