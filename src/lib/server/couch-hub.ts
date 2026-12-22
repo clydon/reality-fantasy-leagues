@@ -23,6 +23,7 @@ import { seasonSchedules } from "./schedule";
 import { runItBack } from "./start-game";
 import { followsOf, games, seasonHeaders, type Game } from "./show-space";
 import { plansLately, type PlanHow } from "./watch-plans";
+import { momentsIn } from "./sports/places";
 import type { SportsProvider } from "./sports/types";
 import { watchingNow, type WatchingNow } from "./watching-now";
 
@@ -303,7 +304,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
   // Through cards (cards.ts), each game's standing and moves are its card's, served while nothing it was made from has moved: the
   // games aren't read in full, nor their seats, answers or calls. Your marks are kept marks (marks.ts) in place of seenThrough's, and
   // your seat in each game is the card's. Games in stages, Weekly Calls and Weekly Bingo are read today's way (a card's `hub.today`).
-  const [headers, cold, seated, schedules, points] = await Promise.all([
+  const [headers, cold, seated, schedules, points, behind] = await Promise.all([
     seasonHeaders(seasonIds),
     via ? null : today(ids, user.id, seasonIds),
     via && ids.length
@@ -311,10 +312,13 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
       : null,
     seasonSchedules(seasonIds),
     couchPointCounts(couchId, people.map((p) => p.userId)),
+    momentsIn(user.id),
   ]);
   const mine = new Map<string, string>();
   for (const r of cold ? cold.seats : (seated?.rows ?? [])) if (r.user_id === user.id && r.player_id) mine.set(r.league_id, r.player_id);
-  const marks = cold ? cold.marks : await seasonMarks(user.id, seasonIds, schedules, { readOnly: via?.readOnly });
+  // Behind live on one of a sport's games on your own clock (lane 6 part 64), its week waits for you here too: who won a game on it moves
+  // the couch's standings.
+  const marks = new Map([...(cold ? cold.marks : await seasonMarks(user.id, seasonIds, schedules, { readOnly: via?.readOnly }))].map(([id, m]) => [id, Math.min(m, behind.get(id)?.before ?? EVERYTHING)] as const));
   const cards = via
     ? await hubCards(
         list.filter((g) => !g.stageOf).map((g) => ({ leagueId: g.leagueId, seat: mine.get(g.leagueId) ?? "", markOf: () => cardMark(marks.get(g.seasonId) ?? 0) })),

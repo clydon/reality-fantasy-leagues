@@ -26,7 +26,7 @@ import { paths } from "../routes";
 import { Avatar, useNow } from "../ui/bars";
 import { toast } from "../ui/toast";
 import { clockOf, dayOf, useGameScores } from "./scores";
-import { showGames } from "./held";
+import { gameName, showGames } from "./held";
 import { HalfLogo, blendOf } from "./team-half";
 import { TeamMark } from "./parts";
 import { recordWords } from "./team-field";
@@ -290,6 +290,9 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   const shownDays: [string, QGame[]][] = lead ? [["This game", [lead]], ...without((g) => g === lead)] : folding ? without((g) => seenFinals.includes(g)) : days;
   // Started games whose score is held from you (a final you haven't seen, or every score while you hold them).
   const heldGames = games.map((g) => listed.get(g.id)).filter((w): w is WeekGame => !!w && (w.state !== "pre" || (!!w.at && Date.parse(w.at) <= now)) && !scoreOf(w).open);
+  // Every one of them waiting only for your own clock on it (or watched as if live), never the shield: said as that, and which (lane 6
+  // part 64: "1 result hidden" didn't say why the week had no places).
+  const catching = heldGames.length > 0 && heldGames.every((w) => ((s) => !!s.place || s.recording)(scoreOf(w)));
   const [askShow, setAskShow] = useState(false);
   // The race game by game (lane 6 part 2, l6-graph-shape.md): the finals seen, in start order, from the 2nd on; nothing while any is
   // hidden (a graph of the seen games alone would rewrite itself on Show).
@@ -314,7 +317,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   // every row said nothing: part 11's cold read).
   const toPick = games.some((g) => !started(g));
   const allIn = toPick && people.every((p) => pickedOf(p.id) === games.length);
-  const standings = ready && anyStarted && people.length > 0 ? <Standings table={table} look={heldGames.length ? null : look} finals={finals} total={games.length} listed={listed} games={games} graph={graph} held={heldGames.length > 0} pickedOf={pickedOf} allIn={allIn} counts={toPick && !allIn} /> : null;
+  const standings = ready && anyStarted && people.length > 0 ? <Standings table={table} look={heldGames.length ? null : look} finals={finals} total={games.length} listed={listed} games={games} graph={graph} held={catching ? "clock" : heldGames.length > 0 ? "shield" : null} pickedOf={pickedOf} allIn={allIn} counts={toPick && !allIn} /> : null;
 
   return (
     <div data-slate className="px-4">
@@ -377,7 +380,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
               </>
             ) : (
               <>
-                <span className="text-muted-foreground">{heldGames.length === 1 ? "1 result hidden" : `${heldGames.length} results hidden`}</span>
+                <span className="text-muted-foreground">{catching ? `You’re behind on ${heldGames.length === 1 ? gameName(heldGames[0]) : `${heldGames.length} games`}` : heldGames.length === 1 ? "1 result hidden" : `${heldGames.length} results hidden`}</span>
                 <button type="button" data-slate-show-ask onClick={() => setAskShow(true)} className="nd-press inline-flex h-11 items-center font-semibold underline underline-offset-[3px]">
                   Show scores
                 </button>
@@ -443,7 +446,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
 /** The standings: what must happen for you to win, the race game by game (yours white, the field faded: RaceChart), then a row a
  *  person (this week's points so far, a bar each; a row lights its person's line). While any result is hidden, who's in and how many
  *  each picked: no places, no zeros (l6-glance-spec.md, BACKLOG 590 (c)). */
-function Standings({ table, look, finals, listed, games, graph, held, pickedOf, allIn, counts }: { table: ReturnType<typeof tally>; look: Outlook | null; finals: number; total: number; listed: Map<string, WeekGame>; games: QGame[]; graph: { race: Race; labels: (React.ReactNode | null)[]; top: number } | null; held: boolean; pickedOf: (id: string) => number; allIn: boolean; counts: boolean }) {
+function Standings({ table, look, finals, listed, games, graph, held, pickedOf, allIn, counts }: { table: ReturnType<typeof tally>; look: Outlook | null; finals: number; total: number; listed: Map<string, WeekGame>; games: QGame[]; graph: { race: Race; labels: (React.ReactNode | null)[]; top: number } | null; held: "clock" | "shield" | null; pickedOf: (id: string) => number; allIn: boolean; counts: boolean }) {
   const top = Math.max(1, ...table.map((r) => r.points));
   const shown = table.length > 8 ? [...table.slice(0, 5), ...table.slice(5).filter((r) => r.you)] : table;
   const [lit, setLit] = useState<string | null>(null);
@@ -457,7 +460,7 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
       <section data-slate-standings="held" className="mt-5">
         <h2 className="type-caption text-[24px]">Who&rsquo;s in</h2>
         {/* Not "Standings" while held: nothing here is in order of a result (part 12's check). */}
-        <p className="mt-0.5 text-detail text-muted-foreground">{allIn ? "Everyone’s picks are in · places" : "Places"} show once you show the scores</p>
+        <p className="mt-0.5 text-detail text-muted-foreground">{allIn ? "Everyone’s picks are in · places" : "Places"} show once {held === "clock" ? "you’ve caught up" : "you show the scores"}</p>
         <ol className="mt-3 flex flex-col gap-2">
           {inOrder.map((r) => (
             <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className="flex min-h-10 items-center gap-2.5 rounded-[3px] py-1 pl-1 pr-2">

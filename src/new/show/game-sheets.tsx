@@ -475,6 +475,8 @@ export const opensSheet = (g: GameView, r: TableRow) => !(g.solo === "public" &&
 /** "Pool Party · 2nd of 4 · streak 4", in the game's own terms. */
 function personLine(g: GameView, r: TableRow): string {
   const place = r.rank.startsWith("T") ? r.rank : ordinal(r.place);
+  // Nothing counted as far as you've seen (lane 6 part 64: "T1 of 3 · 0 points" over "Nothing counted yet"): who's in it, no place.
+  if (!g.plays.episodes.length && g.early == null) return `${ownName(g)} · ${g.players} playing`;
   return `${ownName(g)} · ${place} of ${g.players} · ${totalWords(g, r)}`;
 }
 
