@@ -54,12 +54,15 @@ export interface StoryWords {
   last: string | null;
   /** What an episode is ("episode", "week"). */
   each: string;
+  /** From its first episode to its last: "all season", or "all the way" for a game that ends before the season does. */
+  whole?: string;
 }
-const WORDS: StoryWords = { ep: (n) => `Ep ${n}`, last: null, each: "episode" };
+const WORDS: StoryWords = { ep: (n) => `Ep ${n}`, last: null, each: "episode", whole: "all season" };
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.051;
 const first = (s: string) => String(s ?? "").split(" ")[0];
-const and = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+/** "You, Jordan and Sam". */
+export const and = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Who led and until when: "Alex led all season"; "You led from Ep 3 on" (in front for most of it: a season's first weeks are never its
@@ -81,7 +84,7 @@ export function leadTurn(seats: { id: string; name: string }[], totals: Record<s
   while (since > 0 && winners.every((id) => near(at(id, since - 1), top(since - 1)))) since--;
   const names = (xs: { name: string }[]) => and(xs.map((x) => x.name));
   const won = names(seats.filter((s) => winners.includes(s.id)));
-  if (since <= started) return { words: winners.length > 1 ? "Level all season" : `${won} led all season`, who: winners };
+  if (since <= started) return { words: winners.length > 1 ? `Level ${w.whole ?? "all season"}` : `${won} led ${w.whole ?? "all season"}`, who: winners };
   if (winners.length > 1) return { words: since === n - 1 && w.last ? `Drew level in ${w.last}` : `Level from ${until(since)}`, who: winners };
   if ((n - since) * 2 > n) return { words: `${won} led from ${until(since)} on`, who: winners };
   // Whoever was ahead the night before, if they'd led most of the way there: a lead that kept changing hands is the winner's to tell.

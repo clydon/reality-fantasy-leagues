@@ -34,6 +34,8 @@ test("the turning point: who led until when, all season, level, went in front", 
   assert.equal(turn({ ann: [3, 5, 6, 9], bo: [1, 5, 5, 6], cy: [0, 0, 0, 0] }, ["ann"]), "Ann led all season");
   // In front for most of the season: the winner's own line, never who led its first weeks.
   assert.equal(turn({ ann: [1, 6, 7, 9], bo: [3, 5, 5, 6], cy: [0, 0, 0, 0] }, ["ann"]), "Ann led from Ep 2 on");
+  // A game that ends before its season does never says the season (a three-episode one's end slide, now that it comes up).
+  assert.equal(leadTurn([{ id: "ann", name: "Ann" }, { id: "bo", name: "Bo" }], { ann: [3, 5, 6], bo: [1, 5, 5] }, [17, 18, 19], ["ann"], { ep: (n) => `Ep ${n}`, last: null, each: "episode", whole: "all the way" }).words, "Ann led all the way");
   // Nobody told apart in the first two: "all season" starts where someone was.
   assert.equal(turn({ ann: [0, 2, 6, 9], bo: [0, 2, 5, 6], cy: [0, 2, 0, 0] }, ["ann"]), "Ann led all season");
   // Bo was ahead for one night of three: the lead changed hands, so it's the winner's to tell.

@@ -18,7 +18,7 @@ import { signed } from "@/lib/game/lineup-view";
 import { splitOf } from "@/lib/game/lineup-night";
 import { recordWords } from "@/lib/game/glance";
 import { LEVEL_WORDS, playoffRun, runTail, wonFinal } from "@/lib/game/playoff-runs";
-import { wonStory, type StorySeat, type StoryWords, type WonStory } from "@/lib/game/won-story";
+import { and, wonStory, type StorySeat, type StoryWords, type WonStory } from "@/lib/game/won-story";
 import { paceOf, TheRest, WinnerField, WonPicture } from "./won-picture";
 import { CategoryStrip } from "../sports/categories";
 
@@ -662,7 +662,7 @@ export function podiumsOf(play: GameView[] | null | undefined, n: number, words:
       ahead: leadOf(g.page) !== "head-to-head" && !lives && me && me.place === 1 && winners.length === 1 && second && tot(me) > tot(second) ? { by: Math.round((tot(me) - tot(second)) * 10) / 10, of: first(second.name) } : null,
       unit: lives ? "lives" : lead === "streak" ? "run" : g.page.facts.bank != null ? "bank" : lead === "worth" ? "worth" : lead === "weeks-won" ? "episodes" : g.linePoints === 1 ? "lines" : g.page.get === "none" && g.page.questions.some((q) => q.control === "calls") ? "calls" : "points",
       seats: [...rows].sort((a, b) => placeOf(a) - placeOf(b)).map((x) => ({ id: x.userId ?? x.playerId, name: x.you ? "You" : first(x.name), you: x.you, won: coop ? coop.won : placeOf(x) === 1, place: placeOf(x) })),
-      story: wonStory(g, play ?? [], { ...words, last: g.to == null ? (words.last ?? null) : null }),
+      story: wonStory(g, play ?? [], { ...words, last: g.to == null ? (words.last ?? null) : null, whole: g.to == null ? "all season" : "all the way" }),
       ep: words.ep ?? ((x) => `Ep ${x}`),
     });
   }
@@ -670,7 +670,7 @@ export function podiumsOf(play: GameView[] | null | undefined, n: number, words:
   return out.sort((a, b) => Number(b.you?.place === 1) - Number(a.you?.place === 1));
 }
 
-const titleOf = (p: Podium) => p.together?.title ?? (p.you?.place === 1 ? (p.winners.length > 1 ? `You and ${p.winners.filter((w) => w !== "You").join(" and ")} tied` : "You won") : `${p.winners.join(" and ")} ${p.winners.length > 1 ? "tied" : "won"}`);
+const titleOf = (p: Podium) => p.together?.title ?? (p.you?.place === 1 ? (p.winners.length > 1 ? `${and(["You", ...p.winners.filter((w) => w !== "You")])} tied` : "You won") : `${and(p.winners)} ${p.winners.length > 1 ? "tied" : "won"}`);
 // A bank is whole with a comma, never points (lane 5's end: "You won · 1951.66 points"); its gap a bare number ("900 ahead of Riley").
 const bankN = (n: number) => `${n < 0 ? "−" : ""}${Math.round(Math.abs(n)).toLocaleString("en-US")}`;
 const pts = (n: number, unit: Podium["unit"] = "points") => (unit === "worth" || unit === "calls" || unit === "lines" ? amountOf(n, unit) : unit === "episodes" ? `${n} ${n === 1 ? "episode" : "episodes"} won` : unit === "bank" ? `Bank ${bankN(n)}` : unit === "run" ? `${n} in a row` : unit === "lives" ? `${n} ${n === 1 ? "life" : "lives"} left` : `${n < 0 ? `−${-n}` : n} ${Math.abs(n) === 1 ? "point" : "points"}`);
@@ -680,7 +680,7 @@ const standingLine = (p: Podium) =>
     ? p.winners.length > 1
       ? `Last ones standing · ${pts(p.you.total, "lives")}`
       : `Last one standing · ${pts(p.you.total, "lives")}`
-    : `Last one standing: ${p.winners.join(" and ")}${p.you ? ` · you were ${placeWords(p.you.place, p.you.tied).toLowerCase()}` : ""}`;
+    : `Last one standing: ${and(p.winners)}${p.you ? ` · you were ${placeWords(p.you.place, p.you.tied).toLowerCase()}` : ""}`;
 
 /** A game's decisive numbers in one line (the data lover's: the final total and the margin): "40 points, by 7 over Jordan", "Jordan
  *  won with 41 points · you 38". */
@@ -691,13 +691,13 @@ function decisive(p: Podium): string {
   if (p.h2h) {
     const how = p.h2h.final ? "won the final" : p.h2h.playoffs ? "won the playoffs" : "won";
     if (p.you?.place === 1) return `You ${how}${p.h2h.you ? ` · ${p.h2h.you}` : ""}`;
-    return `${p.winners.join(" and ")} ${how}${p.you ? ` · you were ${placeWords(p.you.place, p.you.tied).toLowerCase()}` : ""}`;
+    return `${and(p.winners)} ${how}${p.you ? ` · you were ${placeWords(p.you.place, p.you.tied).toLowerCase()}` : ""}`;
   }
   if (p.unit === "lives") return standingLine(p);
   const win = p.top.find((x) => x.place === 1);
-  if (!p.you) return win ? `${p.winners.join(" and ")} won with ${u(win.total)}` : "";
+  if (!p.you) return win ? `${and(p.winners)} won with ${u(win.total)}` : "";
   if (p.you.place === 1) return p.ahead ? `You won · ${u(p.you.total)}, by ${p.unit === "bank" ? bankN(p.ahead.by) : p.unit === "worth" ? u(p.ahead.by) : p.ahead.by} over ${p.ahead.of}` : `A tie for 1st · ${u(p.you.total)}`;
-  return `${p.winners.join(" and ")} won with ${win ? u(win.total) : "the most"} · you ${p.unit === "run" ? `${p.you.total} in a row` : p.unit === "worth" ? u(p.you.total) : p.you.total}`;
+  return `${and(p.winners)} won with ${win ? u(win.total) : "the most"} · you ${p.unit === "run" ? `${p.you.total} in a row` : p.unit === "worth" ? u(p.you.total) : p.you.total}`;
 }
 
 const wonIt = (p: Podium) => (p.together ? p.together.won : p.you?.place === 1);
