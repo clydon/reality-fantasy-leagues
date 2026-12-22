@@ -1,0 +1,161 @@
+// Who a most question is between (src/lib/sports/ask-people.ts; the user, 2026-12-21, after "Most passing yards?" asked about a
+// quarterback who was out): each team's highest projection of the stat who isn't ruled out; with nobody projected for the game, the
+// season's leader who isn't, else the next one the league's list names; a team with nobody left, no question. Then the names that match a
+// projection to a roster (projections.ts onRoster), and the screen's questions (src/new/sports/matchup/model.ts asksOf): the server's two,
+// and a question the couch has started keeping its own. Made-up rosters around that night's names. Run with `npm test`.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("path");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") }, jsx: true });
+const { askPeople, needsNext } = jiti("../src/lib/sports/ask-people.ts");
+const { ruledOut } = jiti("../src/lib/sports/live-status.ts");
+const { onRoster, playersOf, projectedYards } = jiti("../src/lib/sports/projections.ts");
+const { gameAsks, asksMost } = jiti("../src/lib/sports/game-asks.ts");
+const { asksOf } = jiti("../src/new/sports/matchup/model.ts");
+
+const NE = "17";
+const KC = "12";
+/** A roster's player; `injury`: its status there. */
+const man = (id, name, position, injury) => ({ id, name, position, photo: `https://x/${id}.png`, jersey: id.slice(-2), injury: injury ? { code: injury, status: injury } : null });
+const ROSTERS = [
+  [man("901", "Drake Maye", "QB"), man("902", "Tommy DeVito", "QB"), man("903", "Rhamondre Stevenson", "RB"), man("904", "Mack Hollins", "WR"), man("905", "Romeo Doubs", "WR"), man("906", "A.J. Brown", "WR", "Injured Reserve")],
+  [man("801", "Patrick Mahomes", "QB"), man("803", "Kenneth Walker III", "RB"), man("804", "Travis Kelce", "TE"), man("805", "Rashee Rice", "WR")],
+];
+const row = (name, team, position, stats) => ({ player_id: name, team, stats, player: { first_name: name.split(" ")[0], last_name: name.split(" ").slice(1).join(" "), position, team } });
+const ROWS = [
+  row("Drake Maye", "NE", "QB", { pass_yd: 231.2, rush_yd: 28 }),
+  row("Tommy DeVito", "NE", "QB", { pass_yd: 155.5, rush_yd: 14.4 }),
+  row("Rhamondre Stevenson", "NE", "RB", { rush_yd: 61.7, rec_yd: 15.9 }),
+  row("Mack Hollins", "NE", "WR", { rec_yd: 32.4 }),
+  row("Romeo Doubs", "NE", "WR", { rec_yd: 31.1 }),
+  row("Patrick Mahomes", "KC", "QB", { pass_yd: 245.6, rush_yd: 20.6 }),
+  row("Kenneth Walker III", "KC", "RB", { rush_yd: 103.6, rec_yd: 20.8 }),
+  row("Travis Kelce", "KC", "TE", { rec_yd: 57.9 }),
+  row("Rashee Rice", "KC", "WR", { rec_yd: 49.4 }),
+];
+const leader = (id, name, stat) => ({ id, name, jersey: id.slice(-2), position: null, photo: null, stat, line: "", value: 1 });
+const LEADERS = [
+  { key: "passing", label: "Passing", sides: [leader("901", "Maye", "2,330 yds"), leader("801", "Mahomes", "3,441 yds")] },
+  { key: "rushing", label: "Rushing", sides: [leader("903", "Stevenson", "638 yds"), leader("803", "Walker III", "991 yds")] },
+  { key: "receiving", label: "Receiving", sides: [leader("906", "Brown", "583 yds"), leader("804", "Kelce", "771 yds")] },
+];
+const hurt = (id, status, team = NE) => ({ id, name: id, team, position: null, status, why: null });
+/** The night's facts: Maye out by the game's report, unless said otherwise. */
+const facts = (o = {}) => {
+  const rosters = o.rosters ?? ROSTERS;
+  return { sides: [NE, KC], leaders: LEADERS, players: playersOf(o.rows ?? ROWS, [{ id: NE, abbreviation: "NE", roster: rosters[0] }, { id: KC, abbreviation: "KC", roster: rosters[1] }]), injuries: [hurt("901", "Out")], ...o, rosters };
+};
+/** Each question as { stat: [away's, home's] } by surname. */
+const pairs = (o) => Object.fromEntries(askPeople(facts(o)).map((m) => [m.stat, m.people.map((p) => p.name)]));
+
+test("each team's highest projection of the stat who isn't ruled out: the starter for the quarterback who's out", () => {
+  const most = askPeople(facts());
+  assert.deepEqual(pairs(), { PYDS: ["DeVito", "Mahomes"], RYDS: ["Stevenson", "Walker III"], RECYDS: ["Hollins", "Kelce"] });
+  // The plate: the provider's id, surname, number and headshot from the roster, this game's projection and no season number beside it.
+  assert.deepEqual(most[0].people[0], { id: "espn:902", name: "DeVito", jersey: "02", photo: "https://x/902.png", stat: null, projected: 156 });
+  assert.equal(gameAsks("football/nfl", { sides: [{ id: NE, name: "Patriots" }, { id: KC, name: "Chiefs" }], most }).find((a) => a.id === "most.PYDS").answers[1].projected, 246);
+  // In, he's asked about.
+  assert.deepEqual(pairs({ injuries: [] }).PYDS, ["Maye", "Mahomes"]);
+});
+
+test("ruled out: Out, Doubtful, IR, PUP and suspended; Questionable and day-to-day play", () => {
+  for (const s of ["Out", "Doubtful", "Injured Reserve", "Physically Unable to Perform", "Suspension", "Suspended", "O", "D", "IR", "PUP", "60-Day IL"]) assert.equal(ruledOut(s), true, s);
+  for (const s of ["Questionable", "Q", "Day-To-Day", "Active", "", null, undefined]) assert.equal(ruledOut(s), false, String(s));
+  assert.deepEqual(pairs({ injuries: [hurt("901", "Out"), hurt("904", "Doubtful")] }).RECYDS, ["Doubs", "Kelce"]);
+  assert.deepEqual(pairs({ injuries: [hurt("901", "Questionable")] }).PYDS, ["Maye", "Mahomes"]);
+  // The game's report lists a few a team: someone it leaves out is as their roster says (Brown on IR, projected or not).
+  const brown = [...ROWS, row("A.J. Brown", "NE", "WR", { rec_yd: 80 })];
+  assert.deepEqual(pairs({ rows: brown }).RECYDS, ["Hollins", "Kelce"]);
+  // And where both say, the report is the newer word: up from Out to Questionable, he plays.
+  const was = [ROSTERS[0].map((p) => (p.id === "904" ? { ...p, injury: { code: "O", status: "Out" } } : p)), ROSTERS[1]];
+  assert.deepEqual(pairs({ rosters: was }).RECYDS, ["Doubs", "Kelce"]);
+  assert.deepEqual(pairs({ rosters: was, injuries: [hurt("901", "Out"), hurt("904", "Questionable")] }).RECYDS, ["Hollins", "Kelce"]);
+});
+
+test("nobody projected for the game: the season's leader, else the next the league's list names, else no question", () => {
+  const none = { rows: [], injuries: [] };
+  assert.deepEqual(pairs({ ...none, rosters: [null, null] }), { PYDS: ["Maye", "Mahomes"], RYDS: ["Stevenson", "Walker III"], RECYDS: ["Brown", "Kelce"] });
+  const p = askPeople(facts({ ...none, rosters: [null, null] }))[0].people[0];
+  assert.deepEqual(p, { id: "espn:901", name: "Maye", jersey: "01", photo: null, stat: "2,330 yds" });
+  // Nobody out: the league's list isn't needed. One out: it says who's next on that team, whoever leads elsewhere.
+  assert.equal(needsNext(facts({ ...none, rosters: [null, null] })), false);
+  const out = { rows: [], leaders: LEADERS.slice(0, 1) };
+  assert.equal(needsNext(facts(out)), true);
+  assert.deepEqual(pairs(out), {}, "never a plate alone");
+  const season = [
+    { id: "801", name: "Patrick Mahomes", team: KC, headshot: null, stats: { PYDS: 3441 } },
+    { id: "901", name: "Drake Maye", team: NE, headshot: null, stats: { PYDS: 2330 } },
+    { id: "907", name: "Behren Morton", team: NE, headshot: null, stats: { PYDS: 40 } },
+    { id: "902", name: "Tommy DeVito", team: NE, headshot: null, stats: { PYDS: 1212 } },
+  ];
+  const next = askPeople(facts({ ...out, season }))[0].people;
+  assert.deepEqual(next.map((x) => [x.name, x.stat]), [["DeVito", "1,212 yds"], ["Mahomes", "3,441 yds"]]);
+  assert.equal(next[0].photo, "https://x/902.png", "the list has no headshot: his roster's");
+  // Projections in, the season's list is never asked for.
+  assert.equal(needsNext(facts()), false);
+});
+
+test("a team with nobody left for a stat: that question isn't asked, the others are", () => {
+  assert.deepEqual(Object.keys(pairs({ injuries: [hurt("901", "Out"), hurt("902", "Out")] })), ["RYDS", "RECYDS"]);
+  // Never one's projection beside the other's season: the Patriots have a season's passer, and still no question.
+  assert.deepEqual(Object.keys(pairs({ rows: ROWS.filter((r) => r.stats.pass_yd === undefined || r.team === "KC") })), ["RYDS", "RECYDS"]);
+});
+
+test("a projection of none is never picked over a real one, and someone the roster doesn't have is passed over", () => {
+  const rows = [...ROWS, row("Nobody Known", "NE", "QB", { pass_yd: 300 }), row("Romeo Doubs", "NE", "WR", { pass_yd: 0.3 })];
+  assert.deepEqual(pairs({ rows }).PYDS, ["DeVito", "Mahomes"]);
+  // A team none of whose projected players is on its roster (it wasn't read): nobody's projected for the game, so the season's leaders.
+  assert.deepEqual(pairs({ rosters: [null, ROSTERS[1]], injuries: [] }).PYDS, ["Maye", "Mahomes"]);
+  assert.equal(askPeople(facts({ rosters: [null, ROSTERS[1]], injuries: [] }))[0].people[1].projected, undefined);
+});
+
+test("a projected player's name on the roster: whole first, then surname and first initial; suffixes, punctuation and accents aside; never a guess", () => {
+  const roster = [man("1", "D.J. Moore", "WR"), man("2", "Marvin Harrison", "WR"), man("3", "Joshua Palmer", "WR"), man("4", "Ja'Marr Chase", "WR"), man("5", "Amon-Ra St. Brown", "WR"), man("6", "Jos\u00e9 Ram\u00edrez Jr.", "RB"), man("7", "Kenneth Walker III", "RB"), man("8", "Jaylen Johnson", "CB"), man("9", "Josh Johnson", "QB")];
+  const who = (name, position = null) => onRoster({ name, position }, roster)?.id ?? null;
+  assert.equal(who("DJ Moore"), "1");
+  assert.equal(who("Marvin Harrison Jr."), "2");
+  assert.equal(who("Josh Palmer"), "3");
+  assert.equal(who("JaMarr Chase"), "4");
+  assert.equal(who("Amon-Ra St. Brown"), "5");
+  assert.equal(who("Jose Ramirez"), "6");
+  assert.equal(who("Kenneth Walker"), "7");
+  // Two share a surname and initial: the one at his position, else nobody.
+  assert.equal(who("J. Johnson", "QB"), "9");
+  assert.equal(who("J. Johnson", "WR"), null);
+  assert.equal(who("Marquise Moore"), null, "a surname alone isn't him");
+  assert.equal(onRoster({ name: "DJ Moore" }, null), null);
+});
+
+test("a plate's projection is its own player's, where two share a surname", () => {
+  const roster = [man("11", "Kyle Williams", "WR"), man("12", "Jameson Williams", "WR")];
+  const players = playersOf([row("Kyle Williams", "NE", "WR", { rec_yd: 11.6 }), row("Jameson Williams", "NE", "WR", { rec_yd: 64.2 })], [{ id: NE, abbreviation: "NE", roster }]);
+  assert.deepEqual(players.map((p) => p.id), ["12", "11"]);
+  assert.equal(projectedYards(players, NE, "Williams", "RECYDS", "11"), 12);
+  assert.equal(projectedYards(players, NE, "Williams", "RECYDS", "12"), 64);
+  // Someone else of that name, not projected: never another's number.
+  assert.equal(projectedYards(players, NE, "Williams", "RECYDS", "13"), null);
+});
+
+test("the screen asks the server's two; a question the couch has started keeps its own, whoever's ruled out since", () => {
+  const game = { state: "pre", leadersOf: "season", leaders: LEADERS, sides: [{ id: NE, name: "Patriots" }, { id: KC, name: "Chiefs" }] };
+  const matchup = { line: { total: 44.5 }, most: askPeople(facts()) };
+  const people = (asks, id) => asks.find((a) => a.id === id)?.answers.map((x) => x.label);
+  const fresh = asksOf("football/nfl", game, matchup, []);
+  assert.deepEqual(people(fresh, "most.PYDS"), ["DeVito", "Mahomes"]);
+  // Started that afternoon, before Maye was ruled out: his plate and Mahomes', as its first answer found them.
+  const kept = [{ id: "espn:901", name: "Maye", jersey: "10", photo: null, stat: "2,330 yds" }, { id: "espn:801", name: "Mahomes", jersey: "15", photo: null, stat: "3,441 yds" }];
+  const started = { id: "most.PYDS", event: "e", leagueId: "l", seasonId: "s", episode: 1, at: null, begun: false, ask: "Most passing yards?", line: null, answers: [], people: kept, result: null };
+  const both = asksOf("football/nfl", game, matchup, [started]);
+  assert.deepEqual(both.find((a) => a.id === "most.PYDS").answers, kept.map((p) => ({ value: p.id, label: p.name, jersey: p.jersey, photo: null, stat: p.stat })));
+  assert.equal(both.find((a) => a.id === "most.PYDS").game, started);
+  assert.deepEqual(people(both, "most.RYDS"), ["Stevenson", "Walker III"]);
+  // Until the read is in there's nobody to show, never the season's leaders to swap for others; under way, only what was started.
+  assert.deepEqual(asksOf("football/nfl", game, undefined, []).filter((a) => a.shape === "person"), []);
+  assert.deepEqual(asksOf("football/nfl", { ...game, state: "in" }, matchup, [started]).filter((a) => a.shape === "person").map((a) => a.id), ["most.PYDS"]);
+});
+
+test("only a sport that keeps those yards asks them", () => {
+  assert.equal(asksMost("football/nfl"), true);
+  assert.equal(asksMost("football/college-football"), true);
+  for (const league of ["basketball/nba", "baseball/mlb", "hockey/nhl", "racing/f1", "nope/nope"]) assert.equal(asksMost(league), false, league);
+});

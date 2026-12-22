@@ -66,4 +66,6 @@ test("each side's players' projected yards, and a leader's by side and surname (
   assert.equal(projectedYards(players, "6", "Prescott", "RECYDS"), null);
   assert.equal(projectedYards(players, "28", "Prescott", "PYDS"), null);
   assert.equal(projectedYards(players, "6", "Prescott", "TD"), null);
+  // As projected, never rounded before a screen says it (who's most, and how close two are: ask-people.ts); no roster read, no id.
+  assert.deepEqual([players[0].PYDS, players[0].id], [264.6, null]);
 });

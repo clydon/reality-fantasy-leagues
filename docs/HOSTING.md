@@ -660,7 +660,11 @@ per query, as before); and the first three teams' and a matchup's next game from
 query for the seasons already made for its games. **A game's matchup** (`/api/sports/matchup`, since 2026-12-06, the week's picks'
 Matchup and a game's sheet; open signed out, edge-cached 10 minutes per game) is the two teams' schedules (as above, cached 12
 hours), their two rosters with injuries (cached a day: the roster calls a season's cast already makes) and one query for the game's
-line (`sports_events.odds`); read only when someone opens a game's matchup, so ESPN sees no new kind of call. **Adding** (`/api/sports/add`, signed in, ten new ones a person a day, finding
+line (`sports_events.odds`); read only when someone opens a game's matchup, so ESPN sees no new kind of call. Before an NFL or college
+football game it reads the game's summary too (2026-12-21: who each "Most passing yards?" is between, `src/lib/sports/ask-people.ts`), the
+live proxy's kept copy where it's under five minutes old, so an ask of ESPN a game per five minutes at most, whoever looks (an answer that
+starts a question asks for the newest, as before); with nobody projected and a season's leader ruled out, the league's leaders (cached
+three hours). An edge would keep that answer a minute. **Adding** (`/api/sports/add`, signed in, ten new ones a person a day, finding
 one already made free) makes a matchup as before (a game, a series, their meetings: up to 30 games), or a team's whole regular season
 (up to 200: an MLB team's 162, ~162 rows each in `season_episodes`, `season_events` and `sports_events`, ~120 KB, and its cast from
 every opponent's roster, ~30 roster calls cached a day, ~780 people ~200 KB on `season_cast`); a game already played is never asked
