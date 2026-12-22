@@ -3,7 +3,7 @@
 //
 //   empty      a phone that keeps nothing opens Tonight: the record, the episode's shapes and the fixes asked ahead, then the tap
 //   returning  the same phone opens Tonight again (a new page, its store there): none of them asked, and the tap as quick
-//   moved      their mark moved on in the database since what it keeps: asked ahead again (--moves; the mark is put back)
+//   moved      their mark moved on in the database since what it keeps: asked ahead again (--moves: the first two an episode back)
 //
 //   node scripts/dev-test/check-episodes-ahead.js --ports=<port,port> --db=<db> --user=<id> --season=<show_seasons id>
 //        [--rounds=5] [--latency=60] [--moves] [--expect=<port that asks only when it must>]
@@ -49,19 +49,27 @@ const AHEAD = /\/(record|fixes)(\/\d+)?(\?|$)/;
       await ctx.addCookies([{ name: "better-auth.session_token", value, url: base }]);
       const visit = async (name) => {
         const page = await ctx.newPage();
+        await page.bringToFront();
         const cdp = await ctx.newCDPSession(page);
         await cdp.send("Network.enable");
         await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: Number(arg("latency", "60")), downloadThroughput: 1.5e6, uploadThroughput: 7e5 });
         const asked = [];
+        // Reads in the air, and since when there have been none.
+        const out = new Set();
+        let quiet = Date.now();
+        const done = (q) => out.delete(q) && (quiet = Date.now());
+        page.on("requestfinished", done);
+        page.on("requestfailed", done);
         page.on("request", (q) => {
           const u = new URL(q.url());
           if (!u.pathname.startsWith("/api/") || q.method() !== "GET") return;
+          out.add(q);
           asked.push(...(u.pathname === "/api/screen" ? u.searchParams.getAll("p") : [u.pathname + u.search]).filter((p) => AHEAD.test(p)));
         });
         await page.goto(`${base}/show/${SEASON}/tonight`);
-        await page.waitForFunction(() => document.querySelector("[data-tab]")?.closest("[data-loaded]"), null, { timeout: 40_000 });
-        // Long past the page's own reads and its quiet second.
-        await rest(6000);
+        await page.waitForFunction(() => document.querySelector("[data-tab]")?.closest("[data-loaded]"), null, { timeout: 60_000, polling: 200 });
+        // Long past the page's own reads and its quiet second: nothing asked for four.
+        for (const t0 = Date.now(); Date.now() - t0 < 60_000 && (out.size || Date.now() - quiet < 4000); ) await rest(100);
         const ahead = [...new Set(asked.map((p) => p.split("?")[0].split("/").slice(4).join("/")))].sort();
         const tab = page.locator("nav[aria-label='Show'] a:visible").nth(1);
         const b = await tab.boundingBox();
@@ -99,12 +107,12 @@ const AHEAD = /\/(record|fixes)(\/\d+)?(\?|$)/;
         if (!ok) bad++;
         if (!r || !ok) console.log(`${ok ? "  ok  " : "  FAIL"} :${port} ${name}: asked ahead ${ahead.join(", ") || "nothing"}; the tap ${ms} ms`);
       };
+      if (process.argv.includes("--moves")) await mark(-1);
       await visit("empty");
       await visit("returning");
       if (process.argv.includes("--moves")) {
-        await mark(1);
-        await visit("moved");
         await mark(0);
+        await visit("moved"); // (from the episode before to where they are)
       }
     } finally {
       await close();
