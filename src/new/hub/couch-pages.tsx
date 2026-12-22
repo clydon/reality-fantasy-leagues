@@ -6,6 +6,7 @@ import { COUCH_POINTS, joinNames, leadWorthNaming, POINT_GROUPS, type PointGroup
 import {
   useSeasonEpisodes,
   useSeasonStats,
+  useEveryStatFor,
   useStatsFor,
   type Accolade,
   type Couch,
@@ -15,13 +16,14 @@ import {
   type HomeShow,
   type Plaque,
   type RankRow,
-  type SeasonStats,
 } from "../data";
+import { allOf, bookOf, FEW, newsOf, nightNumber, numberOf, rankOf, tellingOf, topOf, unitOf, type Standing, type Stat } from "@/lib/stats/every";
 import { openStartGame } from "../couch/start-game";
 import { ordinal } from "../games";
-import { NavLink } from "../nav";
+import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { HubStatsPage, statBoard, statOf, unitFor, useStatsPage } from "../show/stats";
+import { useOpenStats } from "../show/every/pieces";
 import { Face } from "../show/parts";
 import { Avatar } from "../ui/bars";
 import { PushedPage, usePushedPage } from "../ui/page";
@@ -58,6 +60,7 @@ function statShows(home: Home | undefined): HomeShow[] {
   return (home?.shows ?? []).filter((s) => s.following && s.seenThrough !== 0);
 }
 
+const isSport = (s: HomeShow) => s.show.kind === "sport";
 const showLabel = (s: HomeShow) => `${s.show.name.replace(/^The /, "")}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
 
 /** Where you stand in a table, in words: "You lead the couch", "You're tied 1st with riley", "You're 3rd · 12 back of riley". */
@@ -141,7 +144,7 @@ export function CouchPages({ home, couch, hub }: { home: Home | undefined; couch
       <CouchPage k="numbers">
         <ByTheNumbers shows={shows} couch={couch} accolades={hub?.accolades ?? null} />
       </CouchPage>
-      <HubStatsPage couchId={couch?.id ?? null} names={new Map(shows.map((s) => [s.seasonId, s.show.name]))} />
+      <HubStatsPage couchId={couch?.id ?? null} names={new Map(shows.filter(isSport).map((s) => [s.seasonId, s.show.name]))} />
       <CouchPage k="previously">
         <PreviouslyOn shows={shows} couch={couch} />
       </CouchPage>
@@ -392,7 +395,7 @@ function StatCard({
   stat: string;
   who: string;
   line: string;
-  n?: number;
+  n?: string;
   onClick?: () => void;
   className?: string;
   "data-accolade"?: string;
@@ -460,40 +463,107 @@ function todays(accolades: Accolade[]): Accolade[] {
   return [0, 1].map((i) => accolades[(day + i) % accolades.length]);
 }
 
+/** Who's in front on one stat: everyone sharing it, the number, and how a card and a row write it. */
+interface Lead {
+  key: string;
+  name: string;
+  who: { first: string; photo: string | null }[];
+  n: number;
+  said: string;
+  /** On a card, where a number has half the width. */
+  big: string;
+  unit: string;
+}
+interface Numbers {
+  s: HomeShow;
+  through: number;
+  /** How many could have led: its cast. */
+  field: number;
+  /** For the deck: one person alone in front, two or more, best first. */
+  deck: Lead[];
+  all: Lead[];
+  open: (key: string | null) => void;
+}
+
+/** Who leads what on each of your shows and sports. A show's is worked out of Castaways' own book (lib/stats/every.ts), so a number here is the
+ *  number on the page it opens; a sport's out of its season's stats, opening its stats page. */
+function useNumbers(shows: HomeShow[], couchId: string | null): { numbers: Numbers[]; loading: boolean } {
+  const nav = useNav();
+  const openStats = useOpenStats();
+  const page = useStatsPage();
+  const sports = useStatsFor(shows.filter(isSport).map((s) => s.seasonId), couchId);
+  const every = useEveryStatFor(shows.filter((s) => !isSport(s)).map((s) => s.seasonId), couchId);
+  const waiting = (r: { isPending: boolean; fetchStatus: string }) => r.isPending && r.fetchStatus !== "idle";
+  const numbers = shows.flatMap((s): Numbers[] => {
+    if (isSport(s)) {
+      const d = sports[shows.filter(isSport).indexOf(s)]?.data;
+      if (!d?.through || d.stats.length < 2) return [];
+      const lead = (key: string): { l: Lead; next: number } | null => {
+        const stat = statOf(d, key);
+        const board = statBoard(d, key);
+        const top = board.filter((r) => r.n === board[0].n);
+        return top.length ? { l: { key, name: stat.name, who: top.map((r) => r.c), n: top[0].n, said: String(top[0].n), big: String(top[0].n), unit: unitFor(stat.unit, top[0].n) }, next: board[1]?.n ?? 0 } : null;
+      };
+      return [
+        {
+          s,
+          through: d.through,
+          field: d.cast.length,
+          deck: d.featured.flatMap((k) => lead(k) ?? []).filter(({ l, next }) => l.n >= 2 && next < l.n).map((x) => x.l),
+          all: d.stats.filter((x) => x.key !== "points").flatMap((x) => lead(x.key)?.l ?? []),
+          open: (key) => page.openAt(key, s.seasonId),
+        },
+      ];
+    }
+    const read = every[shows.filter((x) => !isSport(x)).indexOf(s)]?.data;
+    if (!read?.mark) return [];
+    const book = bookOf(read, false);
+    const lead = (x: Stat, rank: Standing[]): Lead => {
+      const [top] = rank;
+      return { key: x.key, name: x.label, who: topOf(x, rank), n: top.v, said: numberOf(x, top), big: nightNumber(top.v), unit: unitOf(x, top.v) };
+    };
+    const all = tellingOf(book)
+      .map((x) => ({ x, rank: rankOf(x, book.people, allOf(book.mark)) }))
+      // A share led on too few tries is luck.
+      .filter(({ x, rank }) => rank[0]?.v > 0 && (x.unit !== "share" || rank[0].tries >= FEW))
+      .map(({ x, rank }) => lead(x, rank));
+    if (!all.length) return [];
+    return [
+      {
+        s,
+        through: book.mark,
+        field: book.people.length,
+        deck: newsOf(book).filter((x) => x.clear).map((x) => lead(x.s, x.rank)),
+        all,
+        open: (key) => (key ? nav.push(paths.stat(s.seasonId, key)) : openStats(s.seasonId)),
+      },
+    ];
+  });
+  return { numbers, loading: [...sports, ...every].some(waiting) };
+}
+
 /** By the numbers: a deck of stat cards (each show's leaders, a couch accolade or two), then every stat by show, each
- *  opening that show's stats page sorted by it, then the couch's accolades. Spoiler-safe: every number is counted up to
+ *  opening that stat (a show's own page of it, under Castaways), then the couch's accolades. Spoiler-safe: every number is counted up to
  *  where you are in each show (and the accolades from your copy of each game). */
 function ByTheNumbers({ shows, couch, accolades }: { shows: HomeShow[]; couch: Couch | null; accolades: Accolade[] | null }) {
-  const reads = useStatsFor(
-    shows.map((s) => s.seasonId),
-    couch?.id ?? null
-  );
-  const page = useStatsPage();
-  const counted = shows
-    .map((s, i) => ({ s, d: reads[i]?.data }))
-    .filter((x): x is { s: HomeShow; d: SeasonStats } => !!x.d && x.d.through > 0 && x.d.stats.length > 1);
+  const { numbers, loading: reading } = useNumbers(shows, couch?.id ?? null);
   // The deck: each show's featured stats with one leader alone on two or more (a headline names one person, so never a tie), a
   // show at a time, five at most.
-  const decks = counted.map(({ s, d }) =>
-    d.featured
-      .map((key) => ({ s, stat: statOf(d, key), board: statBoard(d, key) }))
-      .filter(({ board }) => board[0]?.n >= 2 && (board[1]?.n ?? 0) < board[0].n)
-      .map(({ s, stat, board }) => ({ s, stat, top: board[0] }))
-  );
+  const decks = numbers.map(({ s, deck, open }) => deck.map((l) => ({ s, l, open })));
   const deck = Array.from({ length: Math.max(0, ...decks.map((x) => x.length)) }, (_, i) => decks.map((x) => x[i]).filter(Boolean))
     .flat()
     .slice(0, 5);
   const couchCards = todays((accolades ?? []).filter((a) => !a.tied));
-  const loading = reads.some((r) => r.isPending && r.fetchStatus !== "idle") || accolades === null;
-  const cards: ReactNode[] = deck.map(({ s, stat, top }) => (
+  const loading = reading || accolades === null;
+  const cards: ReactNode[] = deck.map(({ s, l, open }) => (
     <StatCard
-      key={`${s.seasonId}-${stat.key}`}
-      data-deck-stat={`${s.seasonId}:${stat.key}`}
-      onClick={() => page.openAt(stat.key, s.seasonId)}
+      key={`${s.seasonId}-${l.key}`}
+      data-deck-stat={`${s.seasonId}:${l.key}`}
+      onClick={() => open(l.key)}
       photo={
-        top.c.photo ? (
+        l.who[0].photo ? (
           // eslint-disable-next-line @next/next/no-img-element -- cast photos come from anywhere a show's cast was imported from
-          <img src={top.c.photo} alt="" className="absolute inset-0 size-full object-cover [object-position:center_20%]" />
+          <img src={l.who[0].photo} alt="" className="absolute inset-0 size-full object-cover [object-position:center_20%]" />
         ) : (
           <span className="absolute inset-x-0 bottom-[86px] top-0 bg-[linear-gradient(160deg,var(--secondary),var(--background))]" />
         )
@@ -507,10 +577,10 @@ function ByTheNumbers({ shows, couch, accolades }: { shows: HomeShow[]; couch: C
           {showLabel(s)}
         </>
       }
-      stat={stat.name}
-      who={top.c.first}
-      line={`${unitFor(stat.unit, top.n) || "so far"} · see everyone`}
-      n={top.n}
+      stat={l.name}
+      who={l.who[0].first}
+      line={`${l.unit || "so far"} · see everyone`}
+      n={l.big}
     />
   ));
   // A couch card third (the mock's deck.splice(2, 0, …)), the other at the end.
@@ -529,45 +599,38 @@ function ByTheNumbers({ shows, couch, accolades }: { shows: HomeShow[]; couch: C
           </div>
         )
       )}
-      {!loading && !counted.length && (
+      {!loading && !numbers.length && (
         <p className="mx-3 mt-6 text-sm leading-normal text-muted-foreground">Cast stats fill in as you watch: every number is counted up to the episode you&apos;re on in each show.</p>
       )}
-      {counted.map(({ s, d }) => {
+      {numbers.map(({ s, through, field, all, open }) => {
         // Each stat's lead, named only when it says something (leadWorthNaming, the season's cast the field); the rest fold into
         // one line that opens every stat.
-        const leads = d.stats
-          .filter((st) => st.key !== "points")
-          .map((st) => {
-            const board = statBoard(d, st.key);
-            return { st, top: board.filter((r) => r.n === board[0]?.n) };
-          })
-          .filter((r) => r.top.length);
-        const named = leads.filter((r) => leadWorthNaming(r.top.length, r.top[0].n, d.cast.length));
-        const unnamed = leads.length - named.length;
+        const named = all.filter((l) => leadWorthNaming(l.who.length, l.n, field));
+        const unnamed = all.length - named.length;
         return (
           <section key={s.seasonId} className="mt-6 px-3" data-numbers-show={s.seasonId}>
-            <SectionHead title={showLabel(s)} aside={`Up to Ep ${d.through}`} flush />
-            {named.map(({ st, top }) => (
+            <SectionHead title={showLabel(s)} aside={`Up to Ep ${through}`} flush />
+            {named.map(({ key, name, who, said }) => (
               <button
-                key={st.key}
+                key={key}
                 type="button"
-                data-numbers-row={st.key}
-                data-leaders={top.length}
-                onClick={() => page.openAt(st.key, s.seasonId)}
+                data-numbers-row={key}
+                data-leaders={who.length}
+                onClick={() => open(key)}
                 className="flex min-h-[58px] w-full items-center gap-3 border-t border-border text-left"
               >
-                {top.length === 1 ? (
-                  <Face src={top[0].c.photo} name={top[0].c.first} className="size-[38px] flex-none rounded-[3px]" />
+                {who.length === 1 ? (
+                  <Face src={who[0].photo} name={who[0].first} className="size-[38px] flex-none rounded-[3px]" />
                 ) : (
-                  <Pair two={top.map((r) => r.c)} face={(c) => <Face src={c.photo} name={c.first} className="block size-[38px]" />} />
+                  <Pair two={who} face={(c) => <Face src={c.photo} name={c.first} className="block size-[38px]" />} />
                 )}
                 <span className="min-w-0 flex-1">
-                  <b className="block text-row leading-snug">{st.name}</b>
+                  <b className="block text-row leading-snug">{name}</b>
                   <small className="block text-detail leading-snug text-muted-foreground" data-numbers-who>
-                    {top.length === 1 ? `${top[0].c.first} leads` : `${joinNames(top.map((r) => r.c.first))} lead`}
+                    {who.length === 1 ? `${who[0].first} leads` : `${joinNames(who.map((c) => c.first))} lead`}
                   </small>
                 </span>
-                <b className="type-num text-num">{top[0].n}</b>
+                <b className="type-num flex-none text-num [word-spacing:.12em]">{said}</b>
                 <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
               </button>
             ))}
@@ -575,7 +638,7 @@ function ByTheNumbers({ shows, couch, accolades }: { shows: HomeShow[]; couch: C
               <button
                 type="button"
                 data-numbers-more={unnamed}
-                onClick={() => page.openAt(null, s.seasonId)}
+                onClick={() => open(null)}
                 className="flex min-h-12 w-full items-center gap-3 border-t border-border text-left text-detail text-muted-foreground"
               >
                 <span className="min-w-0 flex-1">

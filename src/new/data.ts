@@ -881,7 +881,7 @@ export function usePlayerGames(league: string | null, athlete: string | null, hi
   });
 }
 
-/** Several shows' stats at once, over all you've seen of each (By the numbers): the same reads as useSeasonStats. */
+/** Several sports' stats at once, over all you've seen of each (By the numbers): the same reads as useSeasonStats. */
 export function useStatsFor(seasonIds: string[], couchId: string | null, enabled = true) {
   return useQueries({
     queries: seasonIds.map((id) => ({
@@ -889,6 +889,17 @@ export function useStatsFor(seasonIds: string[], couchId: string | null, enabled
       queryFn: () => get<SeasonStats>(`/api/seasons/${id}/stats${couchId ? `?couch=${encodeURIComponent(couchId)}` : ""}`),
       staleTime: 5 * 60_000,
       enabled,
+    })),
+  });
+}
+
+/** Several shows' every stat at once (By the numbers): the same reads as useEveryStat. */
+export function useEveryStatFor(seasonIds: string[], couchId: string | null) {
+  return useQueries({
+    queries: seasonIds.map((id) => ({
+      queryKey: ["new-design", "stats", id, couchId, "every"],
+      queryFn: () => get<EveryStat>(`/api/seasons/${id}/every-stat${couchId ? `?couch=${encodeURIComponent(couchId)}` : ""}`),
+      staleTime: 5 * 60_000,
     })),
   });
 }

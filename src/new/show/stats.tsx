@@ -1,10 +1,8 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { ChevronRight, ListOrdered } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useSeasonStats, type CastStat, type GameView, type SeasonStats, type StatDef } from "../data";
-import { NavLink } from "../nav";
-import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
 import { PushedPage, usePushedPage } from "../ui/page";
 import { GuardChip } from "../ui/parts";
@@ -15,11 +13,10 @@ import { Face } from "./parts";
 import { Mark } from "./chapters";
 import { epName } from "@/lib/game/show-words";
 
-// Cast stats, no game needed (the mock's stats.js; docs/PLAN-new-design.md step 3): Tonight's Stats card (the stat of
-// the week, two short boards, then every stat), and the stats page it opens, "<Show> stats", every stat sorted (the
-// one you came for with everyone, the rest top five each), which links into the Cast tab's Rank. By the numbers on
-// the hub opens the same page for each show. Every number is counted on the server up to where you are
-// (GET /api/seasons/[id]/stats, season-stats.ts); the Cast tab's explorer reads the same answer.
+// A sport's stats, no game needed (the mock's stats.js; docs/PLAN-new-design.md step 3): its Tonight's Stats card (the stat of the week, two
+// short boards, then every stat), and the stats page it opens, every stat sorted (the one you came for with everyone, the rest top five
+// each), which the hub's By the numbers opens too. Every number is counted on the server up to where you are (GET /api/seasons/[id]/stats,
+// season-stats.ts). A show's are Castaways' own pages (show/every/, docs/PLAN-every-stat.md).
 
 /** "1 time", "2 times": a unit's first word loses its s for one. */
 export const unitFor = (unit: string, n: number) => (n === 1 ? unit.replace(/^(\w+?)s\b/, "$1") : unit);
@@ -103,7 +100,7 @@ export function StatOfTheWeek({ seasonId, show, className = "" }: { seasonId: st
             {/* A step under who left's name (19 px): in Last time the Out plate leads. */}
             <b className="type-caption mt-1 block text-[18px] leading-tight">{lead.name}</b>
             <small className="block text-detail text-plate-muted">
-              {top.c.first} · {top.n} {unitFor(lead.unit, top.n) || (show.header?.show.kind === "sport" ? "" : top.n === 1 ? "time" : "times")}
+              {top.c.first} · {top.n} {unitFor(lead.unit, top.n)}
             </small>
           </span>
         </button>
@@ -149,7 +146,7 @@ export function StatsCard({ seasonId, show }: { seasonId: string; show: ShowData
 // ---------- the stats page: every stat, sorted ----------
 
 /** The page's body: the stat you came for (`focus`) with everyone, then every other stat's top five. */
-function StatsBody({ d, seasonId, focus, fromHub, onCast }: { d: SeasonStats; seasonId: string; focus: string | null; fromHub?: boolean; onCast?: (name: string) => void }) {
+function StatsBody({ d, focus, onCast }: { d: SeasonStats; focus: string | null; onCast?: (name: string) => void }) {
   const focused = focus && d.stats.some((s) => s.key === focus) ? focus : null;
   const order = [...d.stats.filter((s) => s.key === focused), ...d.stats.filter((s) => s.key !== focused && s.key !== "points")];
   const refocus = (key: string) => {
@@ -163,17 +160,6 @@ function StatsBody({ d, seasonId, focus, fromHub, onCast }: { d: SeasonStats; se
   }
   return (
     <>
-      {focused && (
-        <NavLink
-          href={`${paths.show(seasonId, "cast")}?rank=${encodeURIComponent(focused)}`}
-          replace={!fromHub}
-          data-rank-link
-          className="mt-3 flex h-11 items-center justify-center gap-2 rounded-[3px] font-bold outline-1 -outline-offset-1 outline-input"
-        >
-          <ListOrdered className="size-[18px]" aria-hidden />
-          See everyone ranked by this
-        </NavLink>
-      )}
       <p className="mb-1.5 mt-3 text-detail leading-normal text-muted-foreground">
         Counted from each episode&apos;s results, up to Episode {d.through}. Nothing past where you are.
       </p>
@@ -193,14 +179,14 @@ function StatsBody({ d, seasonId, focus, fromHub, onCast }: { d: SeasonStats; se
   );
 }
 
-function StatsPageFrame({ title, d, seasonId, focus, fromHub, open, onClose, onCast }: { title: string; d: SeasonStats | undefined; seasonId: string | null; focus: string | null; fromHub?: boolean; open: boolean; onClose: () => void; onCast?: (name: string) => void }) {
+function StatsPageFrame({ title, d, focus, open, onClose, onCast }: { title: string; d: SeasonStats | undefined; focus: string | null; open: boolean; onClose: () => void; onCast?: (name: string) => void }) {
   return (
     <PushedPage open={open} onClose={onClose} title={title}>
       <div data-stats-page className="px-4 pb-12 pt-3">
-        {d && seasonId ? (
+        {d ? (
           <>
             <GuardChip seenThrough={d.seenThrough} />
-            <StatsBody d={d} seasonId={seasonId} focus={focus} fromHub={fromHub} onCast={onCast} />
+            <StatsBody d={d} focus={focus} onCast={onCast} />
           </>
         ) : (
           <div className="mt-2 h-64 animate-pulse rounded-[4px] bg-card" aria-busy />
@@ -210,7 +196,7 @@ function StatsPageFrame({ title, d, seasonId, focus, fromHub, open, onClose, onC
   );
 }
 
-/** The stats page over a show space (mounted by its frame): a row opens that castaway's sheet over the page. */
+/** The stats page over a sport's space (mounted by its frame): a row opens that castaway's sheet over the page. */
 export function ShowStatsPage({ seasonId, couchId, name, show }: { seasonId: string; couchId: string | null; name: string; show: ShowData }) {
   const page = useStatsPage();
   const focus = useSearchParams().get("stat");
@@ -218,13 +204,13 @@ export function ShowStatsPage({ seasonId, couchId, name, show }: { seasonId: str
   const drill = useGameDrill(show);
   return (
     <>
-      <StatsPageFrame title={`${name} stats`} d={data} seasonId={seasonId} focus={focus} open={page.open} onClose={page.close} onCast={(c) => drill.open({ kind: "cast", name: c, lens: null })} />
+      <StatsPageFrame title={`${name} stats`} d={data} focus={focus} open={page.open} onClose={page.close} onCast={(c) => drill.open({ kind: "cast", name: c, lens: null })} />
       {drill.sheets}
     </>
   );
 }
 
-/** The stats page over the hub (By the numbers opens it for one of your shows: &season=<id>). */
+/** The stats page over the hub (By the numbers opens it for one of your sports: &season=<id>). */
 export function HubStatsPage({ couchId, names }: { couchId: string | null; names: Map<string, string> }) {
   const page = useStatsPage();
   const params = useSearchParams();
@@ -234,9 +220,7 @@ export function HubStatsPage({ couchId, names }: { couchId: string | null; names
     <StatsPageFrame
       title={`${(seasonId && names.get(seasonId)) || "Show"} stats`}
       d={data}
-      seasonId={seasonId}
       focus={params.get("stat")}
-      fromHub
       open={page.open}
       onClose={page.close}
     />

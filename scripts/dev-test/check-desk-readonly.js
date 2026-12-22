@@ -418,6 +418,27 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     check(!/Your team/.test(castText), "Cast: no Your team");
     await shot("08-cast");
     await wide("Cast");
+    // Castaways' Stats, its pages and the way back, as the couch's people have them (docs/PLAN-every-stat.md): nothing there writes.
+    await pg.locator('[data-two-way="stats"]').click();
+    await pg.waitForSelector("[data-every-stat=home] [data-stat]", { timeout: 30000 });
+    await shot("08b-stats");
+    await wide("Castaways, Stats");
+    await pg.locator("[data-every-stat=home] [data-stat]").first().click();
+    await pg.waitForSelector("[data-stat-page]", { timeout: 15000 });
+    await pg.waitForTimeout(500);
+    check((await pg.locator("[data-grid-ep], [data-total]").count()) > 0 && (await pg.locator("[data-add-missing]").count()) === 0, "a stat opens, with nothing to add");
+    check((await pg.locator("[data-read-only-bar]").count()) === 1, "under the Read-only plate still");
+    await shot("08c-stat");
+    await pg.locator("[data-total], [data-grid-row]").first().click();
+    await pg.locator('[data-door="person"]').click();
+    await pg.waitForSelector("[data-person-page]", { timeout: 15000 });
+    await shot("08d-person");
+    await wide("a person's page");
+    await pg.locator("[data-back]").click();
+    await pg.waitForSelector("[data-stat-page]", { timeout: 15000 });
+    await pg.locator("[data-back]").click();
+    await pg.waitForSelector("[data-every-stat=home]", { timeout: 15000 });
+    check(sent.filter((s) => s.method !== "GET").length === writesBefore, "and nothing it opened wrote anything");
 
     await pg.locator("[data-read-only-back]").click();
     await pg.waitForURL(new RegExp(`/desk/game/${ids.outlast}`), { timeout: 30000 });

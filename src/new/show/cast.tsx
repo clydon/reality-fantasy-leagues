@@ -26,7 +26,7 @@ import { finishWord, goneHome } from "./finish";
 import { statValue } from "./stats";
 import { StatsHome } from "./every/home";
 import { HeldRows, useEvery } from "./every/page";
-import { keepView, readView, useSeat, type CastView } from "./every/pieces";
+import { keepView, readView, sideKey, useSeat, type CastView } from "./every/pieces";
 import { useOpenReveal } from "./reveal";
 import { markWords } from "./tonight/words";
 import { mainValue } from "@/lib/cast-props-words";
@@ -74,7 +74,7 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
   // which is read on the phone; the server's render shows Faces.
   const asked = params.get("view");
   // A link's side holds until you turn it yourself: Back to here finds the side you left.
-  const [seat, setSeat] = useSeat(`${seasonId}:side:${asked}`);
+  const [seat, setSeat] = useSeat(sideKey(seasonId, asked));
   const stored = useSyncExternalStore(() => () => {}, readView, () => "faces" as CastView);
   const [chosen, setChosen] = useState<CastView | null>(null);
   const view = chosen ?? seat.side ?? (asked === "stats" || asked === "faces" ? asked : stored);
@@ -99,7 +99,7 @@ function ShowCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
   // A value of one of the show's properties the wall shows only (The Challenge's Rookies), or everyone.
   const [only, setOnly] = useState<{ key: string; value: string } | null>(null);
   // Before anything's counted a face opens who they are (the castaway's sheet); after, their whole season.
-  const drill = useGameDrill(show, { onFlag: couchId ? (episode, who) => setTimeout(() => setFlagging({ episode, who }), 230) : null });
+  const drill = useGameDrill(show);
   // A chip shows whoever counts as its value: Nonbinary under Man and Woman too (the user, 2026-11-16).
   const filtered = (people: CastStat[]) => {
     if (!only) return people;

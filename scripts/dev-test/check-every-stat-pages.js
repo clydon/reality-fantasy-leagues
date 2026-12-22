@@ -1,8 +1,9 @@
 // Dev-only: Castaways' Stats pages by use (docs/PLAN-every-stat.md part 2), on Survivor 51's stage (episodes-lab-world.js up
 // --stage=complete), as someone who plays: any stat in two taps and at once (with the server held for 3 s), Back by the name of where you
 // were and to the same place down the page, the phone's own back, a sheet and what's under it, another stat in one's place, a reload and a link
-// straight to each page, a link asking for someone's night, an older ?rank= link, a stat and a person that aren't there, 320 to 430 px wide
-// with nothing cut sideways.
+// straight to each page, a link asking for someone's night, an older ?rank= link, a stat and a person that aren't there; the doors (Tonight's
+// stat of the week, a board's name and its people, All N stats; the hub's By the numbers; a castaway's sheet and its stat board), each opening
+// on what was tapped with Back to where it was; 320 to 430 px wide with nothing cut sideways.
 //
 //   BASE=http://localhost:3032 node scripts/dev-test/check-every-stat-pages.js [--world=.ui-atlas/ti/world.json]
 //
@@ -152,6 +153,71 @@ const check = (ok, words, more = "") => {
     check((await p.locator('[data-cell="Cristian Chavez:8"] [data-asked]').count()) === 1, "a card's door marks his night");
     await p.goto(`${base}/no/such/page`, { waitUntil: "load" });
     check((await p.locator("[data-every-stat]").count()) === 0 || /not here|not found|404/i.test(await p.locator("body").innerText()), "an address that's no page says so");
+
+    console.log("doors");
+    const show = `${BASE}/show/${W.seasonId}`;
+    const settled = async () => (await page("stat"), await settle(700));
+    const tonight = async () => {
+      await p.goto(`${show}/tonight`, { waitUntil: "load" });
+      await p.locator("[data-a2-stats]").waitFor({ timeout: 30000 });
+      await p.locator("[data-a2-stats]").scrollIntoViewIfNeeded();
+      await p.locator("[data-stat-week]").waitFor({ timeout: 15000 });
+      await p.locator("[data-all-stats]").scrollIntoViewIfNeeded();
+      await settle();
+    };
+    await tonight();
+    const key = await p.locator("[data-stat-week]").getAttribute("data-stat-week");
+    const said = /· ([\d,.]+) /.exec(await p.locator("[data-stat-week]").innerText())?.[1];
+    const down = await y();
+    const tapped = Date.now();
+    await p.locator("[data-stat-week]").click();
+    await page("stat");
+    check(Date.now() - tapped < 1200, "Tonight's stat of the week opens on the tap", `${Date.now() - tapped} ms`);
+    await settle(700);
+    await p.locator('[data-by="totals"]').click();
+    check((await p.locator("[data-stat-page]").getAttribute("data-stat-page")) === key && (await p.locator("[data-total] b.type-num").first().innerText()).trim() === said, "on that stat, with the plate's number", said);
+    check((await back()) === "Tonight", "Back says Tonight", await back());
+    await p.locator("[data-back]").click();
+    await p.locator("[data-stat-week]").waitFor({ timeout: 15000 });
+    await settle(700);
+    check(Math.abs((await y()) - down) < 12, "and finds it as you left it", `${await y()}, was ${down}`);
+    const board = p.locator("[data-board]").nth(1);
+    const boardKey = await board.getAttribute("data-board");
+    const who = await board.locator("[data-board-person]").nth(1).getAttribute("data-board-person");
+    await board.locator("[data-board-person]").nth(1).click();
+    await settled();
+    check(at() === `/stats/${boardKey}?who=${who.replace(/ /g, "+")}` || new URL(p.url()).searchParams.get("who") === who, "someone on a board opens that stat on them", at());
+    await p.goBack();
+    await p.locator("[data-stat-week]").waitFor({ timeout: 15000 });
+    await settle();
+    await p.locator("[data-all-stats]").click();
+    await page("home");
+    await settle();
+    check(at() === "/" && (await p.locator('[data-two-way="stats"]').getAttribute("aria-checked")) === "true", "All stats is Castaways, on Stats", at());
+    // The sheet every other screen opens a castaway in.
+    await tonight();
+    await p.locator("[data-a2-best] button").first().click();
+    await p.locator("[data-whole-person]").click();
+    await page("person");
+    await settle(700);
+    check((await back()) === "Tonight" && (await p.locator('[role="dialog"][data-state="open"]').count()) === 0, "a castaway's sheet leads to their page, the sheet gone, and Back says Tonight", await back());
+    await p.locator("[data-back]").click();
+    await p.locator("[data-a2-best] button").first().click();
+    await p.locator("[data-stat-open]").first().click();
+    await p.locator("[data-stat-door]").first().click();
+    await p.locator("[data-stat-nights]").click();
+    await settled();
+    check((await p.locator("[data-season-grid]").count()) === 1 && !!new URL(p.url()).searchParams.get("who"), "its stat's board leads to the stat, night by night, on them", at());
+    await p.goto(`${BASE}/home?page=numbers`, { waitUntil: "load" });
+    const row = p.locator(`[data-numbers-show="${W.seasonId}"] [data-numbers-row]`).first();
+    await row.waitFor({ timeout: 20000 });
+    const rowKey = await row.getAttribute("data-numbers-row");
+    await row.click();
+    await settled();
+    check((await p.locator("[data-stat-page]").getAttribute("data-stat-page")) === rowKey && (await back()) === "By the numbers", "By the numbers opens the stat, and Back says so", await back());
+    await p.locator("[data-back]").click();
+    await row.waitFor({ timeout: 15000 });
+    check(/page=numbers/.test(p.url()), "and goes there", p.url());
 
     console.log("widths");
     for (const w of [320, 360, 430]) {

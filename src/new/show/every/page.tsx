@@ -15,11 +15,11 @@ import { SubBar, type Ctx } from "./pieces";
 import { StatPage } from "./stat";
 import { TablePage } from "./table";
 
-/** What the pages read, once it's in. */
-export function useEvery(seasonId: string, show: ShowData): { ctx: Ctx | null; error: Error | null; retry: () => void } {
+/** What the pages read, once it's in. `on`: not before it's wanted (Tonight's boards, once they're near). */
+export function useEvery(seasonId: string, show: ShowData, on = true): { ctx: Ctx | null; error: Error | null; retry: () => void } {
   const couchId = show.couch?.id ?? null;
   // Which couch's games is known with the home: a first read without it would be a watcher's.
-  const read = useEveryStat(seasonId, couchId, !!show.header && (!!show.home || !!show.readOnly));
+  const read = useEveryStat(seasonId, couchId, on && !!show.header && (!!show.home || !!show.readOnly));
   const complete = !!show.header && stageOf(show) === "complete";
   const book = useMemo(() => (read.data ? bookOf(read.data, complete) : null), [read.data, complete]);
   const { words, header } = show;

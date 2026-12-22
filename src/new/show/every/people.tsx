@@ -5,20 +5,17 @@
 import { useState } from "react";
 import { BookOpen, ChevronDown, ChevronRight, UsersRound } from "lucide-react";
 import { bioLine, propsLine } from "@/lib/cast-props-words";
-import { VOTES, allOf, isPoints, leads, nightsOf, numberOf, placeWords, topOf, type Person, type Standing, type Stat } from "@/lib/stats/every";
+import { VOTES, allOf, leads, nightsOf, numberOf, placeWords, tellingOf, topOf, type Person, type Standing, type Stat } from "@/lib/stats/every";
 import { listed } from "../record/moments";
 import { useSeasonStats } from "../../data";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
 import { Sheet } from "../../ui/sheet";
 import { useGameDrill } from "../game-sheets";
+import { DisputeSheet } from "../something-wrong";
 import { useRanks } from "./home";
 import { Door, FaceRow, Pic, SubBar, press, type Ctx } from "./pieces";
 import { AFTER } from "./stat";
-
-/** What a stat of someone's says of the season they had: never how they left (that's under their name), a game's points, or a secret's
- *  half-told count. */
-const telling = (s: Stat) => !isPoints(s) && s.key !== VOTES.most && s.key !== VOTES.against && !s.secret;
 
 // ---------- a person, whole ----------
 
@@ -28,13 +25,14 @@ export function PersonPage({ ctx, p }: { ctx: Ctx; p: Person }) {
   const ranks = useRanks(ctx);
   const [picking, setPicking] = useState(false);
   // Their story: the castaway's sheet as every other screen opens it (who they are, what they hold, an episode at a time, who has them).
-  const drill = useGameDrill(show);
+  const [flagging, setFlagging] = useState<{ episode: number; who: string } | null>(null);
+  const drill = useGameDrill(show, { onFlag: ctx.couchId ? (episode, who) => setTimeout(() => setFlagging({ episode, who }), AFTER) : null });
   const about = useSeasonStats(seasonId, ctx.couchId).data;
   const them = about?.cast.find((c) => c.name === p.name);
   const mine = (s: Stat) => ranks.get(s.key)?.find((r) => r.name === p.name);
   const ways = book.parts.find((x) => x.id === "waysOut")?.stats ?? [];
-  const best = book.all
-    .filter((s) => telling(s) && !ways.includes(s) && s.unit !== "faces" && leads(s, ranks.get(s.key)!, p.name))
+  const best = tellingOf(book)
+    .filter((s) => leads(s, ranks.get(s.key)!, p.name))
     .sort((a, b) => topOf(a, ranks.get(a.key)!).length - topOf(b, ranks.get(b.key)!).length || mine(b)!.v - mine(a)!.v)
     .slice(0, 3);
   const how = ways.find((s) => mine(s));
@@ -87,6 +85,7 @@ export function PersonPage({ ctx, p }: { ctx: Ctx; p: Person }) {
       })}
       <PickPerson open={picking} onOpenChange={setPicking} title={`${p.first} and who?`} ctx={ctx} except={[p.name]} onPick={(name) => nav.push(paths.person(seasonId, p.name, name))} />
       {drill.sheets}
+      {flagging && ctx.couchId && <DisputeSheet seasonId={seasonId} couchId={ctx.couchId} episode={flagging.episode} who={flagging.who} onClose={() => setFlagging(null)} />}
     </section>
   );
 }

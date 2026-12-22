@@ -47,6 +47,7 @@ const fixture = require("./new-fixture");
 const hubFixture = require("./hub-fixture");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
 const { PREVIEWS } = jiti("../../src/new/preview.ts");
+const every = jiti("../../src/lib/stats/every.ts");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-new-hub runs against a local database only");
@@ -520,24 +521,23 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
           JSON.stringify(accRows)
         );
 
-        // Cast stats: each stat's lead as the stats read has it, up to where alex is.
-        const statsOf = {};
-        for (const s of seasons) statsOf[s] = (await as.alex.call("GET", `/api/seasons/${s}/stats?couch=${fx.couchId}`)).body;
+        // Cast stats: each stat's lead as Castaways' own book has it (lib/stats/every.ts), up to where alex is.
+        const books = {};
+        const bookFor = async (s) => (books[s] ??= every.bookOf((await as.alex.call("GET", `/api/seasons/${s}/every-stat?couch=${fx.couchId}`)).body, false));
         const leadersOf = (s, key) => {
-          const board = statsOf[s].cast.map((c) => ({ c, n: key === "points" ? c.points : (c.counts[key] ?? 0) })).filter((r) => r.n > 0);
-          const top = Math.max(0, ...board.map((r) => r.n));
-          return { top, second: Math.max(0, ...board.filter((r) => r.n < top).map((r) => r.n)), leaders: board.filter((r) => r.n === top).map((r) => r.c.first) };
+          const rank = every.rankOf(books[s].by.get(key), books[s].people, every.allOf(books[s].mark));
+          return { top: rank[0]?.v ?? 0, tries: rank[0]?.tries ?? 0, leaders: every.topOf(books[s].by.get(key), rank).map((r) => r.first) };
         };
         const deck = await page.$$eval(`${body} [data-deck-stat]`, (els) => els.map((e) => e.dataset.deckStat));
-        for (const s of new Set(deck.map((id) => id.split(":")[0]))) statsOf[s] ??= (await as.alex.call("GET", `/api/seasons/${s}/stats?couch=${fx.couchId}`)).body;
+        const cut = (id) => [id.slice(0, id.indexOf(":")), id.slice(id.indexOf(":") + 1)];
+        for (const id of deck) await bookFor(cut(id)[0]);
         check(
           deck.length > 0 && deck.every((id) => {
-            const [s, key] = id.split(":");
-            const l = leadersOf(s, key);
+            const l = leadersOf(...cut(id));
             return l.leaders.length === 1 && l.top >= 2;
           }),
           "the deck's headline cards: only stats with one leader alone",
-          JSON.stringify(deck.map((id) => [id, leadersOf(...id.split(":")).leaders]))
+          JSON.stringify(deck.map((id) => [id, leadersOf(...cut(id)).leaders]))
         );
         // A lead is named when one leads alone, or two share it on more than once in a cast of eight or more (couch-standings.ts
         // leadWorthNaming, the user's rule); the rest fold into "N more stats with no clear lead yet".
@@ -552,9 +552,9 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         let folded = 0;
         const off = [];
         for (const sec of sections) {
-          statsOf[sec.season] ??= (await as.alex.call("GET", `/api/seasons/${sec.season}/stats?couch=${fx.couchId}`)).body;
-          const field = statsOf[sec.season].cast.length;
-          const leads = statsOf[sec.season].stats.filter((st) => st.key !== "points").map((st) => ({ key: st.key, ...leadersOf(sec.season, st.key) })).filter((l) => l.leaders.length);
+          const book = await bookFor(sec.season);
+          const field = book.people.length;
+          const leads = every.tellingOf(book).map((st) => ({ key: st.key, share: st.unit === "share", ...leadersOf(sec.season, st.key) })).filter((l) => l.top > 0 && (!l.share || l.tries >= every.FEW));
           const named = leads.filter((l) => l.leaders.length === 1 || (l.leaders.length === 2 && l.top >= 2 && 2 <= field / 4));
           const want = named.map((l) => ({ key: l.key, n: l.leaders.length, who: l.leaders.length === 1 ? `${l.leaders[0]} leads` : `${joinNames(l.leaders)} lead`, faces: l.leaders.length === 2 ? "2" : null }));
           if (JSON.stringify(sec.rows) !== JSON.stringify(want) || sec.more !== leads.length - named.length) off.push({ season: sec.season, rows: sec.rows, want, more: sec.more });
@@ -567,8 +567,9 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         if (await more.count()) {
           await more.scrollIntoViewIfNeeded();
           await more.click();
-          await page.waitForURL(/page=stats/);
-          check(new URL(page.url()).searchParams.get("season") === sid, "and that line opens the show's every stat");
+          await page.waitForURL(`**/show/${sid}/cast`);
+          await page.locator('[data-every-stat="home"]').waitFor({ timeout: 20_000 });
+          check(true, "and that line opens the show's Stats");
           await page.goBack();
           await page.waitForURL(/page=numbers/);
           await page.waitForTimeout(600);

@@ -162,12 +162,12 @@ function stepsBack(match: (path: string) => boolean, through?: (path: string) =>
   return null;
 }
 
-/** The path of the entry right under this page's own (where a page pushed over it was opened from: the page itself, or
+/** The address of the entry right under this page's own (where a page pushed over it was opened from: the page itself, or
  *  another a link jumped from), else null; null too where the browser can't say (no Navigation API). */
 function cameFrom(): string | null {
   const nav = (window as unknown as { navigation?: Entries }).navigation;
   const url = nav?.currentEntry ? nav.entries()[nav.currentEntry.index - sheetsAbove() - 1]?.url : null;
-  return url ? new URL(url).pathname : null;
+  return url ? new URL(url).pathname + new URL(url).search : null;
 }
 
 const onEntry = (f: () => void) => {
@@ -181,6 +181,10 @@ const onEntry = (f: () => void) => {
 /** cameFrom, kept current: Next renders a page before it puts its entry on the history, so a render alone would read
  *  the entry before. */
 export function useCameFrom(): string | null {
+  return useCameFromAddress()?.split("?")[0] ?? null;
+}
+/** The same with what it was asked ("/home?page=numbers": the page pushed over the hub). */
+export function useCameFromAddress(): string | null {
   return useSyncExternalStore(onEntry, cameFrom, () => null);
 }
 

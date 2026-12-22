@@ -143,7 +143,6 @@ export function StatTable({
   span: spanIn,
   onSpan,
   castWord,
-  rank = null,
   calm = null,
 }: {
   seasonId: string;
@@ -172,8 +171,6 @@ export function StatTable({
   /** (Kept for its callers: the name column is sized by what it carries now.) */
   wide?: boolean;
   castWord?: string;
-  /** Open sorted by this column (a stat's board's foot: the Cast tab's ?rank=). */
-  rank?: string | null;
   /** The watch along's cast card (W3): Tonight counted to your moment, its groups, whether people leave. */
   calm?: Calm | null;
 }) {
@@ -297,10 +294,8 @@ export function StatTable({
       const placed = chipsFor(d.table.chips, lead);
       return { chip: placed.chip ?? chips[0]?.key, col: placed.col ?? null, flip: false };
     }
-    const ranked = rank ? chips.find((c) => c.cols.some((x) => x.id === rank)) : null;
-    if (ranked) return { chip: ranked.key, col: rank, flip: false };
     return { chip: chips[0]?.key, col: chips[0]?.cols[0]?.id ?? null, flip: false };
-  }, [d, lead, chips, rank]);
+  }, [d, lead, chips]);
 
   if (!d || !chips.length || !leadAt)
     return (

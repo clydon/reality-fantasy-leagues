@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEve
 import { useSearchParams } from "next/navigation";
 import { ChevronDown, ChevronLeft, ChevronRight, List, Plus, SlidersHorizontal, UserRound } from "lucide-react";
 import {
-  VOTES, allOf, alsoOn, isPoints, missingOf, nightNumber, nightsOf, numberOf, placeWords, rankOf, topOf, valueOf,
+  VOTES, allOf, alsoOn, isPoints, missingOf, nightNumber, nightsOf, numberOf, placeWords, rankOf, topOf, unitOf, valueOf,
   type Cell, type Person, type Standing, type Stat,
 } from "@/lib/stats/every";
 import { listed } from "../record/moments";
@@ -40,7 +40,9 @@ export function StatPage({ ctx, s }: { ctx: Ctx; s: Stat }) {
   const when = presets.find(([, a, b]) => a === span[0] && b === span[1])?.[0] ?? rangeWords(span[0], span[1]);
   const narrowed = of !== "all" || span[0] !== 1 || span[1] !== book.mark;
   const faces = s.unit === "faces";
-  const none = people.filter((x) => !rank.some((r) => r.name === x.name));
+  // Whoever had left before anyone did it never had the chance.
+  const first = eps.find((e) => rank.some((r) => valueOf(s.cell(r.name, e)))) ?? 1;
+  const none = people.filter((x) => x.last >= first && !rank.some((r) => r.name === x.name));
   const out = missingOf(s, people, eps);
   // Once all season: who and when is the whole answer.
   const hits = rank.length === 1 && s.unit === "once" ? eps.filter((e) => valueOf(s.cell(rank[0].name, e))) : [];
@@ -104,13 +106,13 @@ export function StatPage({ ctx, s }: { ctx: Ctx; s: Stat }) {
       ) : faces ? (
         <VoteChart {...view} order={order} />
       ) : once !== null ? (
-        <Once {...view} ep={once} />
+        <Once {...view} ep={once} whole={!out.length} />
       ) : by === "totals" ? (
         <Totals {...view} />
       ) : (
         <SeasonGrid {...view} />
       )}
-      {!faces && rank.length > 0 && none.length > 0 && <NoneRow s={s} none={none} />}
+      {!faces && rank.length > 0 && none.length > 0 && <NoneRow s={s} none={none} yet={out.length > 0} />}
       {picking && <Picker ctx={ctx} on={s.key} onClose={() => setPicking(false)} onStat={(key) => setTimeout(() => nav.replace(paths.stat(seasonId, key)), AFTER)} onPerson={(name) => nav.push(paths.person(seasonId, name))} />}
       <Sheet open={filter} onOpenChange={setFilter} title="Who and when">
         <div className="flex flex-col gap-4 pb-5 pt-1">
@@ -223,9 +225,9 @@ function Total({ ctx, s, eps, open, lit, r, big, gap, top }: ViewProps & { r: St
 }
 
 /** Whoever has none, folded: their faces, and their names on a tap. */
-function NoneRow({ s, none }: { s: Stat; none: Person[] }) {
+function NoneRow({ s, none, yet }: { s: Stat; none: Person[]; /** Some of its nights aren't in, so nobody's never. */ yet: boolean }) {
   const [all, setAll] = useState(false);
-  const words = isPoints(s) ? "scored nothing" : s.unit === "share" ? "have no vote known" : s.key === VOTES.stayed || s.key === VOTES.most ? "never survived a vote against them" : s.noun ? `never got a ${s.noun[0]}` : "never did";
+  const words = yet && s.unit !== "share" ? "with none so far" : isPoints(s) ? "scored nothing" : s.unit === "share" ? "have no vote known" : s.key === VOTES.stayed || s.key === VOTES.most ? "never survived a vote against them" : s.noun ? `never got a ${s.noun[0]}` : "never did";
   return (
     <button type="button" data-none={none.length} aria-expanded={all} onClick={() => setAll(!all)} className={`${press} flex min-h-[60px] w-full items-center gap-3 border-b border-border px-4 py-2`}>
       <span className="min-w-0 flex-1">
@@ -259,7 +261,7 @@ function Nobody({ ctx, narrowed, out }: { ctx: Ctx; narrowed: boolean; out: numb
 }
 
 /** Once all season: who and when is the whole answer. */
-function Once({ ctx, rank, ep, open }: ViewProps & { ep: number }) {
+function Once({ ctx, rank, ep, whole, open }: ViewProps & { ep: number; /** Every night's in: the only time there was, not the only one known. */ whole: boolean }) {
   const { mark } = ctx.book;
   return (
     <div data-once>
@@ -272,7 +274,7 @@ function Once({ ctx, rank, ep, open }: ViewProps & { ep: number }) {
           </span>
         </span>
       </button>
-      <p className="type-row border-b border-border px-4 py-4 font-normal text-muted-foreground">The only time {mark > 1 ? `in ${mark} ${ctx.episode.toLowerCase()}s` : "so far"}.</p>
+      <p className="type-row border-b border-border px-4 py-4 font-normal text-muted-foreground">The only time {whole && mark > 1 ? `in ${mark} ${ctx.episode.toLowerCase()}s` : "so far"}.</p>
     </div>
   );
 }
@@ -540,7 +542,7 @@ function SpotSheet({ ctx, s, eps, order, rank, open, onMove }: { ctx: Ctx; s: St
           {me && !chart && (
             <>
               <b className="type-score text-headline leading-none">{numberOf(s, me)}</b>
-              <span className="type-small pb-1 text-muted-foreground">{s.unit === "share" ? "votes" : s.noun ? s.noun[me.v === 1 ? 0 : 1] : me.v === 1 ? "time" : "times"}</span>
+              <span className="type-small pb-1 text-muted-foreground">{s.unit === "share" ? "votes" : unitOf(s, me.v)}</span>
             </>
           )}
         </div>
@@ -610,7 +612,7 @@ function Night({ ctx, s, p, ep, prev, next, onPick }: { ctx: Ctx; s: Stat; p: Pe
     ? c.k === "unknown" ? "Votes not known yet" : n ? `${n} ${n === 1 ? "vote" : "votes"} against` : c.k === "away" ? "Not at a vote" : left ? "The vote that sent them home" : "No votes against"
     : voted
       ? to ? `Voted for ${call(to)}` : c.k === "unknown" ? "Votes not known yet" : c.k === "away" ? "Not at a vote" : "Vote not known"
-      : c.k === "num" ? `${numberOf(s, { v: c.v, tries: 0 })} ${s.noun ? s.noun[Math.abs(c.v) === 1 ? 0 : 1] : c.v === 1 ? "time" : "times"}` : c.k === "yes" ? s.label : c.k === "unknown" ? "Not in yet" : "Not that night";
+      : c.k === "num" ? `${numberOf(s, { v: c.v, tries: 0 })} ${unitOf(s, c.v)}` : c.k === "yes" ? s.label : c.k === "unknown" ? "Not in yet" : "Not that night";
   const arrow = "nd-press grid size-11 flex-none place-items-center rounded-[3px] disabled:opacity-30";
   return (
     <div data-readout={ep} aria-live="polite" className="mt-4 min-h-[148px]">
@@ -640,12 +642,23 @@ function Night({ ctx, s, p, ep, prev, next, onPick }: { ctx: Ctx; s: Stat; p: Pe
           ))}
         </ul>
       )}
-      {voting && n > 0 && n !== by.length && <Said>{by.length ? `The recaps count ${n} and name ${by.length} ${by.length === 1 ? "person" : "people"}` : "The recaps don’t say whose"}</Said>}
+      {voting && n > 0 && by.length === 0 && <Said>The recaps don’t say whose</Said>}
+      {voting && by.length > 0 && n !== by.length && <WhyFaces key={`${p.name}:${ep}`} n={n} faces={by.length} />}
       {cancelled.length > 0 && <Said>{listed([...new Set(cancelled)].map(call))} cancelled votes that night</Said>}
       {voting && n > 0 && !out.includes(p.name) && out.length > 0 && <Said>{listed(out.map(call))} went home instead</Said>}
       {voted && to && <p className="type-row mt-1 text-center font-normal text-muted-foreground">{out.includes(to) ? `${call(to)} went home` : out.length ? `${listed(out.map(call))} went home instead` : "Nobody went home"}</p>}
       {also.length > 0 && <p className="type-small mt-2 text-muted-foreground">Also: {also.join(", ")}</p>}
     </div>
+  );
+}
+/** More faces than votes, or fewer: said to whoever wonders. */
+function WhyFaces({ n, faces }: { n: number; faces: number }) {
+  const [open, setOpen] = useState(false);
+  if (open) return <Said>{`The recaps count ${n} ${n === 1 ? "vote" : "votes"} and name ${faces} ${faces === 1 ? "person" : "people"}.`}</Said>;
+  return (
+    <button type="button" data-why-faces onClick={() => setOpen(true)} className="nd-press type-small flex min-h-11 items-center text-muted-foreground underline decoration-edge underline-offset-4">
+      Why {faces} {faces === 1 ? "face" : "faces"}?
+    </button>
   );
 }
 const Said = ({ children }: { children: ReactNode }) => <p className="type-small mt-1.5 text-muted-foreground">{children}</p>;

@@ -2,7 +2,10 @@
 
 import { epName } from "@/lib/game/show-words";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { ChartColumn, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { useNav } from "../nav";
+import { paths } from "../routes";
 import { openSports } from "../sports/sheets";
 import { useCouchOthers, usePlayerLog, useSeasonStats, type CastStat, type GameView, type SeasonStats } from "../data";
 import { GAME_NAMES } from "@/lib/server/league-season";
@@ -1114,6 +1117,7 @@ export function CastSheet({ d, c, show, seasonId, lens, go, onFlag, from = null,
       <Who d={d} c={c} words={w} onNight={(n) => go.open({ kind: "night", episode: n })} />
       <Figures d={d} c={c} go={go} words={w} span={span} />
       <SeasonChart d={d} c={c} words={w} onEpisode={toStory} span={span} />
+      <WholeRow d={d} c={c} seasonId={seasonId} />
       <GamesRows key={c.name} show={show} seasonId={seasonId} name={c.name} go={go} from={from} scored n={d.through} out={goneHome(c) ? c.out : null} span={span} onEpisode={toStory} at={leads} />
       <NumbersRows d={d} c={c} lens={lens} go={go} span={span} onEpisode={toStory} words={w} />
       <SheetCaption right="Newest first">Their story</SheetCaption>
@@ -1125,6 +1129,22 @@ export function CastSheet({ d, c, show, seasonId, lens, go, onFlag, from = null,
         </button>
       )}
     </div>
+  );
+}
+
+/** The way to their own page (Castaways' Stats): every stat of theirs with their place in it. Not over that page itself, nor before
+ *  anything's counted. */
+function WholeRow({ d, c, seasonId }: { d: SeasonStats; c: CastStat; seasonId: string }) {
+  const nav = useNav();
+  const here = usePathname();
+  const to = paths.person(seasonId, c.name);
+  if (!d.through || decodeURIComponent(here) === decodeURIComponent(to)) return null;
+  return (
+    <button type="button" data-whole-person={c.name} onClick={() => nav.push(to)} className="nd-press mt-4 flex min-h-14 w-full items-center gap-3 border-y border-border py-2 text-left">
+      <ChartColumn className="size-5 flex-none text-muted-foreground" aria-hidden />
+      <span className="type-row min-w-0 flex-1">Everything {c.first} did</span>
+      <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+    </button>
   );
 }
 

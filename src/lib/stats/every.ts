@@ -402,6 +402,38 @@ export function leadWords(s: Stat, rank: Standing[]): string {
   const top = topOf(s, rank);
   return rank.length === 1 ? `Only ${rank[0].first}` : listed(top.map((r) => r.first));
 }
+/** What tells of the season someone had, so a screen can say who leads it: never how they left, a game's points, who voted for whom, a secret's
+ *  half-told count, or the votes against someone told again. */
+export const tellingOf = (book: Pick<Book, "parts">): Stat[] =>
+  book.parts
+    .filter((p) => p.id !== "waysOut" && p.id !== "games")
+    .flatMap((p) => p.stats)
+    .filter((s) => s.unit !== "faces" && !s.secret && s.key !== VOTES.most && s.key !== VOTES.against);
+/** The stats worth a headline (Tonight's stat of the week, the hub's deck), best first: one your latest episode moved with one person alone
+ *  in front on two or more, then any with someone alone in front, then the rest by how many the leader has. A share's never one: right 3 of 3
+ *  isn't more than right 8 of 9. */
+export function newsOf(book: Pick<Book, "parts" | "people" | "mark">): { s: Stat; rank: Standing[]; clear: boolean }[] {
+  const over = allOf(book.mark);
+  const told = new Set<string>();
+  return tellingOf(book)
+    .filter((s) => s.unit !== "share")
+    .map((s, i) => {
+      const rank = rankOf(s, book.people, over);
+      const clear = rank.length > 0 && rank[0].v >= 2 && topOf(s, rank).length === 1;
+      const fresh = book.people.some((p) => p.last >= book.mark && valueOf(s.cell(p.name, book.mark)));
+      return { s, rank, clear, i, score: clear ? (fresh ? 2 : 1) : 0 };
+    })
+    .filter((x) => (x.rank[0]?.v ?? 0) > 0)
+    .sort((a, b) => b.score - a.score || b.rank[0].v - a.rank[0].v || a.i - b.i)
+    // Two that come to the same people and numbers ("Won a shield", "Got a shield") are one headline.
+    .filter(({ rank }) => {
+      const says = rank.map((r) => `${r.name}:${r.v}`).join();
+      return !told.has(says) && !!told.add(says);
+    })
+    .map(({ s, rank, clear }) => ({ s, rank, clear }));
+}
+/** What a number of it is, in words: "votes", "vote", "times", "time". */
+export const unitOf = (s: Stat, v: number) => (s.noun ? s.noun[Math.abs(v) === 1 ? 0 : 1] : v === 1 ? "time" : "times");
 /** The nights this stat isn't in for. */
 export const missingOf = (s: Stat, people: Person[], over: number[]) => over.filter((e) => people.some((p) => p.last >= e && s.cell(p.name, e).k === "unknown"));
 /** What else someone did on a night, by the stats' own names: never this one, how the vote's counts put it again, or how they left. */

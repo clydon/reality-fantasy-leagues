@@ -65,7 +65,7 @@ export function TonightBody({
       {!(complete && lab.winner) && <Roster show={show} lab={lab} open={open} />}
       {/* Players only: a watcher has no games' numbers (spec.md, A watcher). */}
       {lab.last && !lab.watcher && <BestOnTheNight lab={lab} open={open} />}
-      <StatsBoard d={stats.data ?? null} lab={lab} open={open} complete={complete} show={show} />
+      <StatsBoard d={stats.data ?? null} complete={complete} show={show} />
     </>
   );
 }

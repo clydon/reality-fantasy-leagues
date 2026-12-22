@@ -300,7 +300,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       const { page } = browser;
       await page.goto(`${BASE}/show/${sid}/cast`);
       await page.locator("[data-explorer]").first().waitFor({ timeout: 20_000 });
-      check((await page.locator("[data-no-stats]").count()) === 0 && (await page.locator("[data-slider]").count()) === 1, "the Cast tab counts now: the explorer, its episode slider");
+      check((await page.locator("[data-no-stats]").count()) === 0 && (await page.locator('[data-two-way="stats"]').count()) === 1, "the Cast tab counts now: Faces and Stats");
       check(/Try again/.test(await page.locator("[data-recaps-ask]").innerText()) && (await page.locator('[data-result-ep="3"][data-status="failed"]').count()) === 1, "its card: Episode 3 not found, Try again");
       check((await wide(page)) <= width, "the Cast tab fits the screen");
       await shot(page, "4-cast-counted");
@@ -328,7 +328,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     if (browser) {
       const { page } = browser;
       await page.goto(`${BASE}/show/${sid}/cast`);
-      await page.locator("[data-slider]").waitFor({ timeout: 20_000 });
+      await page.locator('[data-two-way="stats"]').waitFor({ timeout: 20_000 });
       check((await page.locator("[data-recaps]").count()) === 0, "with every episode's results in, the card's gone");
       await shot(page, "5-cast-all-in");
     }

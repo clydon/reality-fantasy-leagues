@@ -322,6 +322,7 @@ async function part6(pool, ids) {
     await page.waitForTimeout(800);
     check((await page.locator('[data-face-wall] [data-cast="Gus"] [data-cast-line]').innerText()).startsWith("Lead deckhand"), "6: his line under his name");
     await page.locator('[data-face-wall] button[data-cast="Gus"]').click();
+    await page.locator('[data-door="story"]').click();
     await page.locator('[data-story-change="job"]').waitFor({ timeout: 15000 });
     await page.locator('[data-story-change="job"]').scrollIntoViewIfNeeded();
     await page.waitForTimeout(500);

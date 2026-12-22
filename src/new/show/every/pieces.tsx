@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import type { Book, Person, Stat } from "@/lib/stats/every";
 import type { ShowData } from "../../screens/show-space";
-import { useCameFrom, useNav } from "../../nav";
+import { useCameFromAddress, useNav } from "../../nav";
 import { isShowTab, paths } from "../../routes";
 import { tabLabel } from "../../ui/show-bar";
 
@@ -69,10 +69,13 @@ export function FaceRow({ people, size = 28, max = 5, on = "var(--background)", 
 
 // ---------- a page's top, and its rows ----------
 
-/** What the page behind this one is called, by its address: "Votes survived", "Devin", "Episodes". */
-function nameOf(path: string | null, seasonId: string, show: ShowData, book: Book | null): string {
-  const p = (path ?? "").split("/").filter(Boolean).map(decodeURIComponent);
-  if (p[0] === "home") return "Home";
+/** The hub's pages a stat is opened from, by their name there (hub/couch-pages.tsx PAGES). */
+const HUB_PAGES: Record<string, string> = { numbers: "By the numbers", previously: "Previously on" };
+/** What the page behind this one is called, by its address: "Votes survived", "Devin", "Episodes", "By the numbers". */
+function nameOf(address: string | null, seasonId: string, show: ShowData, book: Book | null): string {
+  const [path, query] = (address ?? "").split("?");
+  const p = path.split("/").filter(Boolean).map(decodeURIComponent);
+  if (p[0] === "home") return HUB_PAGES[new URLSearchParams(query).get("page") ?? ""] ?? "Home";
   if (p[0] !== "show" || p[1] !== seasonId) return "Stats";
   if (p[2] === "cast") {
     // Named by the read this page is waiting for.
@@ -90,14 +93,15 @@ function nameOf(path: string | null, seasonId: string, show: ShowData, book: Boo
 /** The bar of a page inside the tab: Back, by the name of where you were, and the show. There while the page's read is still out. */
 export function SubBar({ ctx: { seasonId, show, book = null } }: { ctx: Pick<Ctx, "seasonId" | "show"> & { book?: Book | null } }) {
   const nav = useNav();
-  const from = useCameFrom();
+  const address = useCameFromAddress();
+  const from = address?.split("?")[0] ?? null;
   // Anywhere of this show, or the hub: that's where Back goes. From a link, or nowhere this visit knows: Stats.
   const known = !!from && (from === paths.home || from.startsWith(`/show/${seasonId}/`));
   return (
     <div className="sticky top-0 z-30 flex h-[calc(52px+env(safe-area-inset-top,0px))] items-center gap-1 border-b border-border bg-background px-1.5 pt-[env(safe-area-inset-top,0px)]">
       <button type="button" data-back onClick={() => nav.back(paths.castStats(seasonId), (p) => known && p === from)} className="nd-press flex h-11 min-w-0 max-w-[66%] flex-none items-center gap-0.5 rounded-[3px] pl-1 pr-2.5 text-row font-semibold">
         <ChevronLeft className="size-5 flex-none" aria-hidden />
-        <span className="truncate">{known ? nameOf(from, seasonId, show, book) : "Stats"}</span>
+        <span className="truncate">{known ? nameOf(address, seasonId, show, book) : "Stats"}</span>
       </button>
       <span className="type-small min-w-0 flex-1 truncate pr-2.5 text-right text-muted-foreground">{show.header ? season(show) : ""}</span>
     </div>
@@ -135,6 +139,10 @@ export interface Seat {
 const seats = new Map<string, Seat>();
 const listeners = new Set<() => void>();
 const NOWHERE: Seat = {};
+const keepSeat = (key: string, next: Partial<Seat>, start: Seat = NOWHERE) => {
+  seats.set(key, { ...(seats.get(key) ?? start), ...next });
+  listeners.forEach((l) => l());
+};
 /** This address's own memory, and changing it. `start`: what a first visit begins with. */
 export function useSeat(key: string, start: Seat = NOWHERE): [Seat, (next: Partial<Seat>) => void] {
   const kept = useSyncExternalStore(
@@ -146,13 +154,7 @@ export function useSeat(key: string, start: Seat = NOWHERE): [Seat, (next: Parti
     () => undefined
   );
   const seat = kept ?? start;
-  return [
-    seat,
-    (next) => {
-      seats.set(key, { ...(seats.get(key) ?? start), ...next });
-      listeners.forEach((l) => l());
-    },
-  ];
+  return [seat, (next) => keepSeat(key, next, start)];
 }
 /** This page's address with what it was asked, as one key. */
 export const useSeatKey = (path: string) => `${path}?${useSearchParams()}`;
@@ -178,6 +180,18 @@ const store = (key: string, v: string) => {
 export type CastView = "faces" | "stats";
 export const readView = (): CastView => (stored(VIEW) === "stats" ? "stats" : "faces");
 export const keepView = (v: CastView) => store(VIEW, v);
+/** Castaways on its Stats side, from anywhere in the app (a link from outside says ?view=stats): the side kept on the phone, and the one this
+ *  visit left the tab on. */
+export function useOpenStats(): (seasonId: string) => void {
+  const nav = useNav();
+  return (seasonId) => {
+    keepView("stats");
+    keepSeat(sideKey(seasonId), { side: "stats" });
+    nav.push(paths.show(seasonId, "cast"));
+  };
+}
+/** Where the tab's side is remembered, by what its link asked for. */
+export const sideKey = (seasonId: string, asked: string | null = null) => `${seasonId}:side:${asked}`;
 export const readBy = (): "totals" | "episode" => (stored(BY) === "episode" ? "episode" : "totals");
 export const keepBy = (v: "totals" | "episode") => store(BY, v);
 export const readLately = (seasonId: string): string => stored(`${LATELY}:${seasonId}`) ?? "";

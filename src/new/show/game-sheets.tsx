@@ -97,8 +97,8 @@ export type DrillState = ReturnType<typeof useDrill>;
 
 /** `g`: the drill's game (null: a tab's drill, each door naming its game); `wg`: the game this week is read from (a game in stages:
  *  the stage being played now; else the game itself); `runs`: you run the game (you settle its side bets); `onFlag`: Something
- *  wrong on a story's episode; `onRank`: a stat's board's foot sorts the tab's own table (else it links to the Cast tab). */
-type Ctx = { g: GameView | null; show: ShowData; seasonId: string; rules: string[]; wg?: GameView; runs?: boolean; onFlag?: ((episode: number, who: string) => void) | null; onRank?: ((key: string) => void) | null };
+ *  wrong on a story's episode. */
+type Ctx = { g: GameView | null; show: ShowData; seasonId: string; rules: string[]; wg?: GameView; runs?: boolean; onFlag?: ((episode: number, who: string) => void) | null };
 /** A level that reads a game. */
 type GameCtx = Omit<Ctx, "g"> & { g: GameView };
 
@@ -186,15 +186,7 @@ function Level({ level, drill, crumb, plain, ...ctx }: Ctx & { level: Level; dri
       : null;
     return <CastLevel show={show} seasonId={seasonId} g={g} d={d} sheet={sheet} go={go} onLens={(lens) => drill.swap(level.key, { ...d, lens })} onWeek={(n) => drill.swap(level.key, { ...d, episode: n })} onFlag={onFlag} />;
   }
-  if (d.kind === "stat") {
-    const onRank = ctx.onRank
-      ? (key: string) => {
-          drill.closeAll();
-          ctx.onRank!(key);
-        }
-      : null;
-    return <StatLevel show={show} seasonId={seasonId} d={d} sheet={sheet} go={go} onRank={onRank} />;
-  }
+  if (d.kind === "stat") return <StatLevel show={show} seasonId={seasonId} d={d} sheet={sheet} go={go} />;
   if (d.kind === "pick") return <PickLevel show={show} seasonId={seasonId} d={d} sheet={sheet} onPick={(b) => drill.swap(level.key, { kind: "versus", a: d.name, b, lens: d.lens, game: d.game })} />;
   // The night itself (no game of its own): its doors read the show, not the game the path started in.
   if (d.kind === "night") return <NightLevel show={show} seasonId={seasonId} d={d} sheet={sheet} open={drill.open} onStep={(n) => drill.swap(level.key, { ...d, episode: n })} />;
@@ -376,11 +368,11 @@ function CastLevel({ show, seasonId, g, d, sheet, go, onLens, onWeek, onFlag }: 
   );
 }
 
-const rankAll = "nd-press flex h-12 w-full items-center justify-center rounded-[6px] text-row font-bold outline-1 -outline-offset-1 outline-edge";
+const statDoor = "nd-press flex h-12 w-full items-center justify-center rounded-[6px] text-row font-bold outline-1 -outline-offset-1 outline-edge";
 
 /** A stat's board: everyone ranked on it, with who holds each in the game chosen at its head: any game you play that has teams,
  *  starting at the lens the sheet was counting by, else the game it was opened from. */
-function StatLevel({ show, seasonId, d, sheet, go, onRank }: { show: ShowData; seasonId: string; d: Extract<Door, { kind: "stat" }>; sheet: SheetBits; go: Drill; onRank: ((key: string) => void) | null }) {
+function StatLevel({ show, seasonId, d, sheet, go }: { show: ShowData; seasonId: string; d: Extract<Door, { kind: "stat" }>; sheet: SheetBits; go: Drill }) {
   const stats = useSeasonStats(seasonId, show.couch?.id ?? null);
   const s = stats.data?.stats.find((x) => x.key === d.key);
   const teams = (show.play ?? []).filter((g) => g.table.some((r) => r.team.length));
@@ -389,15 +381,10 @@ function StatLevel({ show, seasonId, d, sheet, go, onRank }: { show: ShowData; s
   const have = stats.data ? stats.data.cast.filter((c) => statValue(c, d.key) > 0).length : 0;
   const foot = (
     <div className="mt-5">
-      {onRank ? (
-        <button type="button" data-rank-all onClick={() => onRank(d.key)} className={rankAll}>
-          See it beside every stat
-        </button>
-      ) : (
-        <NavLink href={`${paths.show(seasonId, "cast")}?rank=${encodeURIComponent(d.key)}`} data-rank-all className={rankAll}>
-          See it beside every stat
-        </NavLink>
-      )}
+      {/* The stat's own page, on whoever you came from, by its nights: what the board can't show. */}
+      <NavLink href={paths.stat(seasonId, d.key, { who: d.from, by: "episode" })} data-stat-nights className={statDoor}>
+        See it {show.words.episode.toLowerCase()} by {show.words.episode.toLowerCase()}
+      </NavLink>
     </div>
   );
   return (
@@ -1142,8 +1129,8 @@ function EpisodeBody({ g, show, episode, go }: GameCtx & { episode: number; go: 
 
 /** A tab's drill (the Cast tab, the Games tab, the draft room, waivers): no game of its own, each door naming the game it reads, so
  *  a castaway, a stat's board, a compare and a person in any of your games open as levels of one path. Games are read fresh from
- *  the show each render, so a reveal under an open sheet moves it too. `onFlag` and `onRank` run after the drill has closed. */
-export function useGameDrill(show: ShowData, opts: { onFlag?: ((episode: number, who: string) => void) | null; onRank?: ((key: string) => void) | null } = {}) {
+ *  the show each render, so a reveal under an open sheet moves it too. `onFlag` runs after the drill has closed. */
+export function useGameDrill(show: ShowData, opts: { onFlag?: ((episode: number, who: string) => void) | null } = {}) {
   const drill = useDrill();
   return {
     open: drill.open,
@@ -1151,6 +1138,6 @@ export function useGameDrill(show: ShowData, opts: { onFlag?: ((episode: number,
     openPerson: (row: TableRow, game: GameView, week: number | null) => drill.open({ kind: "person", playerId: row.playerId, episode: week, game: game.leagueId }),
     /** Someone in that game (the Cast tab's game lens): their sheet, counted by that game when it counts people week by week. */
     openCast: (game: GameView, castId: string, episode?: number) => drill.open({ kind: "cast", id: castId, game: game.leagueId, ...(episode != null ? { episode } : {}) }),
-    sheets: <DrillSheets drill={drill} g={null} show={show} seasonId={show.header?.seasonId ?? ""} rules={[]} onFlag={opts.onFlag ?? null} onRank={opts.onRank ?? null} />,
+    sheets: <DrillSheets drill={drill} g={null} show={show} seasonId={show.header?.seasonId ?? ""} rules={[]} onFlag={opts.onFlag ?? null} />,
   };
 }

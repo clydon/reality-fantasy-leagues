@@ -123,6 +123,19 @@ test("someone who's left is grey only while others are still in; the winner once
   assert.deepEqual(book().people.map((p) => p.grey), [false, false, false, true, true]);
 });
 
+test("a headline: what your latest episode moved with one person alone in front, then anyone alone in front; never a share or how they left", () => {
+  const all = E.newsOf(book());
+  assert.ok(!all.some(({ s }) => [E.VOTES.right, E.VOTES.chart, E.VOTES.against, E.VOTES.most, "votedOut", "points:g1"].includes(s.key)));
+  assert.equal(all[0].s.key, E.VOTES.stayed, "Ann alone on two");
+  assert.equal(all.find(({ s }) => s.key === "won").clear, false, "Ann and Bo on two each: nobody's alone in front");
+  // Bo wins again in Episode 5, the latest: that leads.
+  const fresh = E.newsOf(book({ missing: [], did: [...read().did, [5, 1, "won", 1]] }));
+  assert.deepEqual([fresh[0].s.key, fresh[0].rank[0].first, fresh[0].clear], ["won", "Bo", true]);
+  const twice = E.newsOf(book({ parts: [...read().parts, { id: "twist:more", label: "More", full: "More", stats: [stat("again", "Won it again")] }], did: [...read().did, ...read().did.filter((d) => d[2] === "won").map(([ep, who, , n]) => [ep, who, "again", n])] }));
+  assert.equal(twice.filter(({ s }) => s.key === "won" || s.key === "again").length, 1, "the same people and numbers twice is one headline");
+  assert.deepEqual([E.unitOf(all[0].s, 2), E.unitOf(all[0].s, 1), E.unitOf(book().by.get("won"), 1), E.unitOf(book().by.get("won"), 3)], ["votes", "vote", "time", "times"]);
+});
+
 test("found by the words people use, in any order and ending; a name finds its person", () => {
   const b = book();
   const found = (q) => E.findStats(b, q).map((s) => s.key);
