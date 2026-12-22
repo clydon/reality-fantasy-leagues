@@ -52,8 +52,8 @@ takes you there.</p>
             "rows": [
                 row("From Tonight. Play the clip: the stat of the week and back, then Sharonda on a board and back.",
                     clip("In motion", "realdoors", "013", "Back finds Tonight where you left it"),
-                    cell("Before", ROOT + "before/tonight.png", "The rulebook's long names"),
-                    cell("Now", R + "o-tonight.png", "Shorter names. A tie for third says so"),
+                    cell("Before", ROOT + "before/tonight.png", "Long names, and 18 stats"),
+                    cell("Now", R + "o-tonight.png", "Shorter names, 41 stats, and a tie for third says so"),
                     cell("Tap the stat of the week", R + "o-week.png"),
                     cell("Tap Sharonda under Won Immunity", R + "o-board.png", "Same stat, her row lit")),
                 row("From the hub's By the numbers, and from a castaway's sheet on any screen.",

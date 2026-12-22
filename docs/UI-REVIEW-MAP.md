@@ -34,6 +34,7 @@ The [gameplay coverage matrix](GAMEPLAY-COVERAGE.md) is the long-form ledger of 
 | Drill sheets | A person, an episode (everyone's night), a matchup, a compare, a castaway | `src/new/show/game-sheets.tsx`, `game-week.tsx`, `cast-sheet.tsx` |
 | The reveal | An episode's beats across every game | `src/new/show/reveal.tsx`, `src/lib/game/episode-view.ts` (revealIn) |
 | Episodes | An episode's page and each game's line for it | `src/new/show/episodes.tsx` |
+| Castaways (a show's; docs/PLAN-every-stat.md) | Faces; Stats: who leads what, every stat the rulebook counts by the show's parts, then your games' points a night ("Points in Lineup League", a game that scores by moments). A stat, a person, two side by side, the table. A new kind of moment lists itself; one that gives away a secret role is `secretEvents`'. Its doors: Tonight's stats, the hub's By the numbers, any castaway's sheet | `src/new/show/cast.tsx`, `src/new/show/every/`, `src/lib/stats/every.ts`, `src/lib/server/every-stat.ts`; checks `check-every-stat.js`, `check-every-stat-pages.js` |
 | Start a game, Game settings | The gallery, a base's screen, the preview, the settings | `src/new/couch/gallery-bold/`, `src/lib/game/start-gallery/` |
 | How it plays (words) | The game in sentences | `src/lib/game/game-spec/describe.js`, `src/lib/game/game-words/` |
 | Join and catch up | Joining late, own-pace catch-up | `src/new/couch/join-game.tsx`, `src/new/show/pace-plate.tsx` |

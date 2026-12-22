@@ -368,13 +368,9 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
-- **Every stat, the build** (branch `episodes-round`, ships in release 2; the user, 2026-12-21: "Yes build stats as shown"): parts 0 to 2 done (the read, the
-  pages under Castaways). Next: the doors, motion, the check and the story. [PLAN-every-stat.md](PLAN-every-stat.md). **Ready to ship alone:** The Traitors'
-  secret-role leak, local branch `secret-role-fix` (one commit on production's code).
-- **Every stat in Castaways, a design round** (2026-12-21, branch `episodes-round`, dev-only lab `?tab=cast`): the missing half of round 2, for the data
-  lover. Stats opens on the leaders and every stat by the show's parts; each stat has its own page (Totals, By episode), votes as numbers and as faces,
-  a person whole, two side by side, one big table. Checked once, one batch. **Waits on the user:** that structure, or today's one page with an "All stats"
-  button. docs/design-round/every-stat.md (what isn't tracked, the build notes, three things noticed); story https://claude.ai/artifact/QJubUXzUAuWYNRZhZtYDSL.
+- **Every stat, built** (branch `episodes-round`, ships in release 2; the user, 2026-12-21: "Yes build stats as shown"): Castaways' Stats, its pages, the ways in from Tonight, the hub and any
+  castaway's sheet, motion, the check and its one batch. Story https://claude.ai/artifact/RRD5UcH3sAQvSFwH4R13zo. **Next, the main session's:** merge it with `tonight-motion` (the Episodes tab), then walk the
+  doors between the two both ways and Back; then Thien's Episode 11 vote. [PLAN-every-stat.md](PLAN-every-stat.md), "Noticed". It also stops the page behind from fading back over a new one, app-wide.
 - **Episodes tab, round 2** (2026-12-21, the same branch): the combined design and the season grid, liked by the user and being built in rfl-reddit.
   docs/design-round/episodes-round2.md. Round 1, below, is superseded.
 - **Episodes tab, a design round** (2026-12-21, branch `episodes-round`, dev-only lab): three directions, the check run, recommended B (a

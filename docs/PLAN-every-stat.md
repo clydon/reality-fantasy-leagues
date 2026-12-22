@@ -118,13 +118,52 @@ whom, a person on it), `people.tsx` (a person, two people), `table.tsx`, `pieces
 - The secret-role fix is merged into release 2 (branch `release-2`, b8e4834e), whose review fixed two more places that told (a game's own sheets). They come here by merge.
 - The main session merges tonight-motion into this branch between sessions, once the Episodes lane's part 2 is done, taking its moments.ts, episode-record.ts and score-it.ts.
 
-**For part 3:**
-- Tonight's leaderboards and stat of the week, the hub's By the numbers, the castaway sheet's stat board foot (`game-sheets.tsx` StatLevel's `?rank=`, which redirects now): open `paths.stat`. `ShowStatsPage`
-  and `HubStatsPage` stay for a sport only. From inside the app open Stats with `keepView("stats")` and `/cast`; `?view=stats` is for links from outside.
-- The castaway's sheet on every other screen: a row to their page. The stat board (`StatBoard`) after that: see whether anything still opens it.
-- The browser checks that read the old Castaways: check-new-show.js, check-new-stats.js, check-desk-readonly.js, check-maker-scoring.js, check-new-community.js, check-cast-props.js, check-research-asks.js,
-  census-app.js. Bring forward what they check of this tab; walk the desk's read-only look.
-- `drill.onRank` has no user left.
+## Part 3, as built: the doors
+
+A number you tap is the same number on the page it opens, because both come out of the one book (`lib/stats/every.ts`).
+- **Tonight** (`tonight/sections.tsx` StatsBoard): the stat of the week and a board's name open that stat; someone on a board opens it on them (`?who=`); All N stats opens Castaways on
+  Stats (`useOpenStats`, pieces.tsx: from inside the app; `?view=stats` is for links). `newsOf` picks them by the rule Tonight had: your latest episode moved it and one person is alone in
+  front. Two stats that come to the same people and numbers count once. Read once it's near the screen: it's the last thing on Tonight.
+- **The hub's By the numbers** (`hub/couch-pages.tsx` useNumbers): a show's rows and cards open its stat, and Back says By the numbers. A sport's keep `?page=stats` (`show/stats.tsx`, now a sport's only).
+- **The castaway's sheet, everywhere:** a row, "Everything Devin did", under the chart (not over their own page). Its stat board's foot is "See it episode by episode", on them.
+- **Back** names where you were: `useCameFromAddress` (nav.tsx) sees the page pushed over the hub.
+- **Gone:** `drill.onRank`, the table's `rank`, the stats page's "See everyone ranked by this". `StatBoard` stays: the sheet's numbers open it, and it's the one that says who holds each in a game.
+- **Put right on the way:** Something wrong on a person's story, lost in part 2 (check-new-community.js found it).
+- **The checks brought forward:** check-new-stats, check-new-show, check-new-hub, check-desk-readonly (walks Stats, a stat, a person and Back), check-new-community, check-cast-props, check-research-asks,
+  census-app; the doors are in check-every-stat-pages. All pass that can be run whole. check-new-show, check-new-hub, check-new-community, check-maker-scoring and check-research-asks stop or fail in places
+  that read other redesigned screens or the research bot; their Castaways parts pass (run apart where they stop first).
+
+## Part 4, as built: motion
+
+Only a sort moves. A stat's nights glide 420 ms (they were jumping: the tap's own 140 ms transition won), and so does the table (`useGlide`). Opening a page is the app's own slide. Considered and turned
+down: the voting table filling with faces, bars growing, the numbers of the next person rolling: a stat is read many times over. Reduced motion: no glide, the calm fade.
+**Found and fixed for the whole app** (nav.tsx): the way a page moves was let go of a frame too soon, so the page behind faded back over the new one for 250 ms after every slide; and a page of
+Castaways opened from down another page made that page jump to its top before it left, or opened halfway down.
+
+## Part 5, as built: the check
+
+Four fresh agents on 31 real frames, once each: [critique](design-round/every-stat-build-critique.md) 27 of 40, [PFD](design-round/every-stat-build-pfd-eval.md) 69 of 100,
+[a data lover](design-round/every-stat-build-cold-read-fan.md), [a grandmother](design-round/every-stat-build-cold-read-grandma.md) (simulated). The scores are from before the one batch.
+
+| Found | Now |
+| --- | --- |
+| Devin has 6 nights with no votes, the grid drew 5 | a night whose count isn't in still knows who the results say got none |
+| "At the vote, got none" on the night someone was voted out | blank, with the red foot |
+| "Through Ep 11" in one place only | beside the number wherever it's shown (`upTo`); the filter says "11 of 13 episodes counted" |
+| "8 never did" and 5 who did make 13 of 21 | "8 more had already left" |
+| A person's page opened halfway down from a sheet | at its top |
+| Went home was red in one grid and green in the other | red is went home, green is voted right |
+| Bars and squares had two rules for brightness | one (`stepOf`) |
+| The lit row was nearly invisible | the lighter grey |
+| Third place on Tonight hid who was level | "and 2 more with 1" |
+| "8 votes" over nine faces | the main session's: "Why 9 faces?" opens the line |
+| No names over the voting table; blank squares unexplained | the names of who went home; "No vote known" in the key |
+| More of a setback lit as a win, side by side | neither side lit |
+
+**Turned down:** a tick for voted right (a tick means one thing in this app); one colour for Tonight's boards (Tonight A 2.0's, approved); Back piling up as you hop stats (only the shots did that: the picker takes the
+page's place). The confirming look found nothing more.
+
+**The story:** https://claude.ai/artifact/RRD5UcH3sAQvSFwH4R13zo (`story-every-stat-build.py`).
 
 ## Running it
 
@@ -136,4 +175,13 @@ whom, a person on it), `people.tsx` (a person, two people), `table.tsx`, `pieces
 - A result the format of a couch's game has no event for scores nothing there and is missing from today's table (Survivor's Shot in the Dark, on the fixture's games). Check
   whether any of the three real leagues' rulebook copies lack one the season has.
 - What someone holds reads "Has a shields" on The Traitors (`holdings.ts holdsLine`, from the twist's plural name).
-- Survivor 51, Episode 11's vote against Thien has no accepted result (design-round/every-stat.md, "Noticed").
+- Survivor 51, Episode 11's vote against Thien has no accepted result (design-round/every-stat.md, "Noticed"). **Next with the Episodes tab's fix:** check it against the season's own record on production, and
+  offer it to the user. Never make it.
+- **The castaway's sheet says a stat the rulebook's way** ("Won the Reward challenge", "2nd of 21", nights that got votes) where the pages say Won Reward, "Tied 2nd" and count votes. The same names are in every game's
+  stats table and pick list, so it's a change of its own.
+- **Back from an episode opened on a stat's page.** `episodes.tsx` and the new tab's `record/header.tsx` go by the tab a page is in, so from `/cast/stats/…` Back says Castaways and goes to the tab, not the stat. Told
+  to the Episodes lane. The doors both ways (`?page=ep8`, `&add=1`, a card's stat) are still to be walked once the two branches are one.
+- A night with two votes shows each person's one known vote; nobody says there were two.
+- Below Deck: the stat of the week (Moe, 5) isn't among Stats' leaders, which take each part's own result; its long sentences and whole-body photos.
+- A stat's old way in for a show, `?page=stats` on Tonight, opens nothing now (nothing links to it).
+- check-new-show.js stops at the old Tonight's move cards, check-new-hub.js at the old posters (before their Castaways parts).

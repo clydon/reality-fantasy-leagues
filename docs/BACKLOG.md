@@ -3428,6 +3428,15 @@ graph and everyone's bench in L2, Outlast and the draft board in L3, the pool's 
 goes with the lane that builds each part. [M · redesign]
 Lane 1 (parts 1 to 6, BACKLOG 576) built (6)'s share for L1: the peeks and the lifecycle cards; the rest is in L2 to L4's seeds.
 
+**Every stat: what the build left** (branch `episodes-round`, 2026-12-22; no number yet, the main session gives it one at the merge; the story:
+https://claude.ai/artifact/RRD5UcH3sAQvSFwH4R13zo; PLAN-every-stat.md, "Noticed").
+(a) Survivor 51 Ep 11's vote against Thien: check production's record, then offer the user the fix through the Episodes tab. [S]
+(b) The castaway's sheet, the games' stats tables and pick lists by the stats' short names and "Tied 2nd", votes counted as votes. [M]
+(c) A night with two votes: both of them, once a source has them (survivoR's `vote_history`, design-round/every-stat.md section 7). [M]
+(d) A result a couch's game has no event for scores nothing there: check the three real leagues' rulebook copies against the season's. [S]
+(e) "Has a shields" on The Traitors (`holdings.ts holdsLine`). [S]
+(f) check-new-show.js and check-new-hub.js read screens from before Tonight A 2.0: bring them forward or retire them. [M]
+
 **574. Your settings: what piece 5 left** (the redesign lane, session 15, 2026-12-19; the story: https://claude.ai/artifact/R1fjD6CEN7QWRX6of9jdaP; docs/design-round/settings-*.md).
 (1) The user's choices, built one way each (decisions.md "Piece 5"): the notification kinds hidden until a phone gets them (Round 1 drew
 them off, "Chosen"); Couch chat said short (All · Skip spoilers · Never); the asks' two buttons equal; Your shows under its own heading;
