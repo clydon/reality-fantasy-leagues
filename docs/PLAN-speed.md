@@ -210,9 +210,12 @@ A flick down the list that starts on a card fetches that card's page about one t
 What's fetched is a page's frame, never anyone's data, so one fetched ahead can't be out of date or show a spoiler. The Tune in fetches the whole
 of the show's page at the tap (it fetched the outline).
 
-**The measured visit** (`cpu-cost.js visit`): 74 calls to 37, 114 KB to 87. The ceilings came down with it, 84 calls to 47. One went up, by hand:
-the Games tab's from the database, 48 KB to 148. It has read 118 since release 2's Games tab asks for the couch's games, the finished ones and How
-it works as well (63 games in that world), and was over before this work began.
+**The measured visit** (`cpu-cost.js visit`): 74 calls to 37, 114 KB to 87. The ceilings came down with it, 84 calls to 47. **Two went up, by
+hand,** both the Games tab's: from the database 48 KB to 148 (it reads 118, and did before this step), and to the phone 12 KB to 16 (it sends 12 to
+15, so it had no room). The 118 is mostly the couch's 63 games listed, who's on each, and the archive's cards. The ceiling is from 2026-12-18, so
+release 2's new Games tab is the likely cause; the builds between weren't measured.
+
+The live figures are each fetch's cost, measured alone on a busy PC, times how many the screen made: good to about a third.
 
 ## The first look after a release: what it would take (2026-12-22, not built)
 
