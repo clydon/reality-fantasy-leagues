@@ -14,11 +14,15 @@ import { sportsTape } from "./index";
 //
 // Only for a viewer the season shows everything to (season-games.ts asks it only for them): never a seat at its own pace or a late
 // joiner, never anyone hiding sports scores or behind. Their copies are cut at their mark besides (SpoilerLogic, GhostLogic.viewFor).
-// A read never waits long for ESPN: LIVE_WAIT_MS, then the last answer kept, else that game without live lines.
+// A read never waits for ESPN with a fresh answer in hand (KEPT_FINE_MS: the next one is asked behind it, for the next read), and never
+// long: LIVE_WAIT_MS, then the last answer kept, else that game without live lines.
 // Team sports only: a field's or a card's live calls (live-event.ts) are a later step.
 
 /** How long a read waits for a new answer before it takes the last one kept. */
 export const LIVE_WAIT_MS = 2_500;
+/** An answer this new is served as it is, the next one asked for behind it (docs/PLAN-speed.md step 5): a screen on a game asks every ten
+ *  seconds or so, so each look shows the play before the last, never a wait of up to two and a half seconds for the newest. */
+export const KEPT_FINE_MS = 20_000;
 /** A game started longer ago than this isn't asked live (a suspended game, a final the hourly job hasn't kept for hours). */
 export const LIVE_FOR_MS = 8 * 3_600_000;
 /** At most this many games asked for one read (an NFL Sunday's early slate is 9, an MLB day's 15). */
@@ -98,6 +102,8 @@ export async function liveLines(rows: LiveRow[], o: { now?: number } = {}): Prom
       const asking = liveAnswer(w.host, w.url, true, base ? { base } : {});
       // Never an unhandled rejection when the read has stopped waiting: a failure falls back to what's kept, below.
       asking.catch(() => {});
+      const had = keptAnswer(w.host, w.url, base ?? undefined);
+      if (had && Date.now() - had.at <= KEPT_FINE_MS) return { w, a: had };
       const a = await Promise.race([asking.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), LIVE_WAIT_MS))]);
       return { w, a: a ?? keptAnswer(w.host, w.url, base ?? undefined) };
     })
