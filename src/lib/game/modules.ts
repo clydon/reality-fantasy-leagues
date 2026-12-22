@@ -8,6 +8,7 @@ import { GLANCE, num, seasonWinnerOf, type GlanceDesign, type GlanceM } from "./
 export { bestWords } from "./glance";
 import type { GameView } from "./game-view";
 import { nextUp, whoAt } from "./next-up";
+import { cutFact, cutRule, cutSide, type CutSide } from "./cut-stand";
 import { NIGHT_ROWS, type NightRowDesign } from "./night-rows";
 import { someNamed, teamNamed } from "./people-named";
 import { levelWords, type Split } from "./level-split";
@@ -249,7 +250,7 @@ export interface LeadIn {
   parts?: [string, string];
   /** A cut to come (a guillotine), your side of it as the page reads it (glance.ts): whether the next cut takes you, and by how much
    *  you're safe or short. The page's plate says "At risk · 1 point from safe"; every view says the same, never "Still in · 2 left". */
-  cut?: { going: boolean; margin: number | null; after?: number | null } | null;
+  cut?: CutSide | null;
   /** Said during the episode (the watch along, lane 7 part 4): tonight's news before last week's, so head to head's fact on a bye is
    *  "You sit out Ep 6", never the loss that came before it. */
   tonight?: boolean;
@@ -483,11 +484,13 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       if (you.out) return { line: `Out · ${left} still in`, chip: "Out", watcher, fact: `${left} still in`, gone: `${you.lives != null ? "Out of lives" : "Cut"} · ${left} still in` };
       // A cut to come (lane 3 part 4: the guillotine's Games row said "Still in · 2 left" where its page said "At risk").
       if (x.cut) {
-        const m = x.cut.margin != null ? pts(x.cut.margin) : null;
-        // The cut's episode, as the reveal slide says it (lane 7 part 3): "1 point from safe · cut after Ep 6".
-        const when = x.cut.after != null ? `cut after ${ep(x.cut.after)}` : null;
-        if (x.cut.going) return { line: ["At risk", m ? `${m} from safe` : null, when].filter(Boolean).join(" · "), chip: "At risk", watcher, fact: cap1([m ? `${m} from safe` : null, when].filter(Boolean).join(" · ") || "At risk") };
-        return { line: `${placeWords(you.place, tiedWith(you).length > 0)} · safe${m ? ` · ${m} above the cut` : ""}`, chip: chipPlace(you), watcher, fact: m ? `Safe · ${m} above the cut` : "Safe" };
+        // The cut's episode, as the reveal slide says it (lane 7 part 3): "1 point from safe · cut after Ep 6". By the points it will be
+        // decided on (cut-stand.ts): right after a cut nobody's at risk or safe, so what the next one takes is said instead. A sport's week by its own word.
+        const fact = cutFact(x.cut, pts)?.replace(/\bEp (\d+)\b/g, (_, k: string) => ep(Number(k))) ?? null;
+        const place = placeWords(you.place, tiedWith(you).length > 0);
+        if (x.cut.side === "going") return { line: ["At risk", fact].filter(Boolean).join(" · "), chip: "At risk", watcher, fact: cap1(fact || "At risk") };
+        if (x.cut.side === "safe") return { line: `${place} · safe${fact ? ` · ${fact}` : ""}`, chip: chipPlace(you), watcher, fact: fact ? `Safe · ${fact}` : "Safe" };
+        if (fact) return { line: `${place} · ${fact}`, chip: chipPlace(you), watcher, fact: cap1(fact) };
       }
       // A pool on lives with others still in (lane 4, part 3): the place by lives and the gap in lives, as the page's plate and Tonight's
       // card say it ("Tied 1st with Sam · 1 life ahead of Riley"); the chip keeps the lives (hearts on the watch along).
@@ -902,18 +905,6 @@ export const firstNight = (seats: Pick<Seat, "value">[]) => seats.length > 0 && 
 
 // ---------- from today's reads ----------
 
-/** Your side of a cut to come from the seats as they stand (glance.ts's cut line, for the reads that have no glance: the Games row's
- *  hub, the watch along): the bottom `out` of those still in go, so whether you're among them and by how much you're short or safe.
- *  Null when you're out, or nobody or everybody would go. */
-export function cutSide(seats: { value: number; you: boolean; out?: boolean }[], out: number | "half"): { going: boolean; margin: number } | null {
-  const still = seats.filter((s) => !s.out).sort((a, b) => a.value - b.value);
-  const n = out === "half" ? Math.floor(still.length / 2) : out;
-  const me = still.findIndex((s) => s.you);
-  if (me < 0 || n <= 0 || still.length <= n) return null;
-  const going = me < n;
-  return { going, margin: Math.abs(still[me].value - (going ? still[n].value : still[n - 1].value)) };
-}
-
 /** Your season's winner in a game whose calls wait for the finale: the one thing in it to follow till then (lane 5, C13; the hub's too
  *  since lane 7 part 13). */
 export const seasonWinnerWords = (w: { name: string; goesBy?: string | null; out: boolean }): string => `Your pick to win: ${calledOf(w)} · ${w.out ? "out" : "still in"}`;
@@ -943,7 +934,7 @@ function aloneYard(g: Partial<Pick<GameView, "plays" | "through">>, yard: string
 }
 
 /** The lead's words for a game as its production read gives it (Tonight, the Games tab, the page: glance.ts). */
-export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now"> & Partial<Pick<GlanceM, "lines">>, g: Pick<GameView, "page" | "matchups" | "coop" | "table"> & Partial<Pick<GameView, "teams" | "cast" | "calls" | "plays" | "through">>): LeadWords {
+export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now"> & Partial<Pick<GlanceM, "lines">>, g: Pick<GameView, "page" | "matchups" | "coop" | "table"> & Partial<Pick<GameView, "twists" | "teams" | "cast" | "calls" | "plays" | "through">>): LeadWords {
   // Lane 5, C13: a game of season calls before a point: no place, your winner and whether they're still in (every view's lead).
   const winner = g.cast && g.calls ? seasonWinnerOf({ page: g.page, cast: g.cast, calls: g.calls }) : null;
   if (winner && !gl.field.some((p) => p.value !== 0)) {
@@ -951,10 +942,10 @@ export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now"> & Parti
     return { line, chip: winner.out ? "Out" : "Still in", watcher: "Nobody scores till the finale", fact: line };
   }
   // Your side of a cut to come, as glance.ts reads it for the page's plate.
-  const line = gl.lines?.find((l) => l.kind === "cut");
   const me = gl.field.find((p) => p.you && !p.out);
-  const going = !!(me && line?.going?.includes(me.playerId));
-  const cut = line && me ? { going, margin: line.between ? Math.abs(me.value - (going ? line.between[1] : line.between[0])) : null } : null;
+  const next = g.twists?.cut ?? null;
+  const side = cutSide(next?.stand, me?.playerId);
+  const cut = side ? { ...side, after: next?.after ?? null, rule: cutRule(next?.stand, next?.after, next?.out ?? 1) } : null;
   return leadWords({
     cut,
     lead: leadOf(g.page),

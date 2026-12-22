@@ -4,9 +4,10 @@ import { castawayPoints } from "@/lib/game/classic-view";
 import { tableOf, weeksOf, type TableRow } from "@/lib/game/game-view";
 import { seasonBench } from "@/lib/game/lineup-night";
 import { compileGame } from "@/lib/game/game-page/compile";
-import { aloneEnd, cutSide, endHowOf, firstNightWords, leadOf, leadWords, lifeWords, matchOf, ordinal, roundName, togetherWords, type LifeState, type MatchIn, type ModuleId } from "@/lib/game/modules";
+import { aloneEnd, endHowOf, firstNightWords, leadOf, leadWords, lifeWords, matchOf, ordinal, roundName, togetherWords, type LifeState, type MatchIn, type ModuleId } from "@/lib/game/modules";
 import { asksWords as asksOf, isBank } from "@/lib/game/first-night";
 import { nextCut } from "@/lib/game/game-twists";
+import { cutRule, cutSide } from "@/lib/game/cut-stand";
 import { num, signed } from "@/lib/game/glance";
 import { playoffRun, runWords, wonFinal } from "@/lib/game/playoff-runs";
 import { teamEpisodeBreakdown } from "@/lib/game/team-episode-breakdown";
@@ -81,7 +82,7 @@ export interface LiveSlot {
 export interface LiveDoor {
   bars: "leader" | "finish" | null;
   to?: number | null;
-  cut?: { after: number; out: number } | null;
+  cut?: { after: number; going: string[] } | null;
   tonight?: { vs: string | null; bye: number | null } | null;
   /** Head to head's final tonight, played without you (lane 7 part 11): its two and their points so far, for the row's people. */
   final?: { playerId: string; userId: string | null; name: string; points: number }[] | null;
@@ -462,9 +463,10 @@ function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n
   const rule = StateLogic.KnockoutLogic.parts(draft)?.cuts?.[0];
   const lastEp = StateLogic.endEpisode(draft) ?? StateLogic.lastEpisode(draft);
   const coming = rule ? nextCut(rule, StateLogic.GhostLogic.startFor(draft, seat ?? "") ?? 1, n - 1, lastEp) : null;
-  const side = rule && seat && !outIds.has(seat) && coming ? cutSide(season.map((r) => ({ value: r.total, you: r.you, out: outIds.has(r.playerId) })), rule.out) : null;
+  const stand = rule && coming ? StateLogic.KnockoutLogic.standing(view, { number: n, totals: new Map(season.map((r) => [r.playerId, r.total])) }) : null;
+  const side = seat && !outIds.has(seat) ? cutSide(stand, seat) : null;
   // The cut's episode with it, as Home and the slide say it ("1 point from safe · cut after Ep 6").
-  const cut = side ? { ...side, after: coming?.after ?? null } : null;
+  const cut = side ? { ...side, after: coming?.after ?? null, rule: cutRule(stand, coming?.after, rule!.out) } : null;
   // A game won by episodes won: each seat's count (the table's total is its points: the row said "21 episodes won").
   // (As the night began: the episode under way is nobody's yet.)
   const weeksWon = StateLogic.gameOf(draft).rank.by === "weeks" ? new Map(StateLogic.computeScores(view).map((r) => [r.playerId, r.weeks?.won ?? 0])) : null;
@@ -493,8 +495,6 @@ function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n
     : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
   const lead = stage ? { ...lead0, fact: `${stage} · ${lead0.fact.charAt(0).toLowerCase()}${lead0.fact.slice(1)}` } : lead0;
   // The door's ladder: its unit on each row where it isn't points, the bars where they're the measure, the cut, tonight's game, teams.
-  const still = season.filter((r) => !outIds.has(r.playerId)).length;
-  const cutN = rule && coming?.after != null ? (rule.out === "half" ? Math.floor(still / 2) : Number(rule.out) || 0) : 0;
   const sides = new Map<string, { id: string; place: number; points: number; you: boolean; seats: string[] }>();
   for (const r of season) {
     if (!r.side) continue;
@@ -508,7 +508,7 @@ function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n
   const door: LiveDoor = {
     bars: leadId === "race" ? "finish" : bank || leadId === "head-to-head" || leadId === "weeks-won" || leadId === "worth" ? null : "leader",
     to: leadId === "race" ? (page.facts.raceTo ?? null) : null,
-    cut: cutN > 0 && coming?.after != null && still > cutN ? { after: coming.after, out: cutN } : null,
+    cut: stand && coming?.after != null ? { after: coming.after, going: stand.going } : null,
     tonight: mv && seat ? { vs: match?.next ?? null, bye: match?.bye ?? null } : null,
     final: match?.out && final.length ? final : null,
     teams: leadId === "teams" && sides.size ? [...sides.values()].sort((a, b) => a.place - b.place || b.points - a.points) : null,

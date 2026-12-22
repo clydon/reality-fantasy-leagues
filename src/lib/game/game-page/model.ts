@@ -3,6 +3,7 @@ import { epName, epShort, inShowWords, type GameLabel } from "../show-words";
 import type { CastFace, GameView, TableRow } from "../game-view";
 import type { MainBlock } from "./grammar";
 import { num } from "../glance";
+import { cutLineAt, cutRule } from "../cut-stand";
 import { compileGame, has, type GamePage } from "./compile";
 import { twistWhy } from "@/lib/game/move-words.js";
 
@@ -471,12 +472,14 @@ function couchOf(g: GameView, page: GamePage, ctx: PageContext): CouchM {
   const next = g.twists?.cut;
   if (cut && !next) notes.push(`The cut${cut.every ? ` every ${plural(cut.every, E.toLowerCase())}` : cut.episode ? ` after ${epName(ctx.words, cut.episode)}` : cut.phase ? ` at ${cut.phase}` : ""}: ${cut.out === "half" ? "the bottom half go" : cut.out && cut.out > 1 ? `the bottom ${cut.out} go` : "the bottom one goes"}`);
   // The next cut's line: above it stays in, below it goes when it comes (the knocked out are below already).
-  const still = all.filter((s) => !s.out).length;
-  const going = next ? (next.out === "half" ? Math.floor(still / 2) : next.out) : 0;
-  const cutAfter = next && going > 0 && going < still ? still - going : null;
+  // (By what it goes by, cut-stand.ts: right after one, nobody's below it, and the next one's rule is the note instead.)
+  const going = next?.stand?.going ?? [];
+  const cutAfter = cutLineAt(all.filter((s) => !s.out).map((s) => s.playerId), going);
+  const rule = next?.stand?.fresh ? cutRule(next.stand, next.after, next.out, epShort(ctx.words.episode)) : null;
+  if (rule) notes.push(rule.charAt(0).toUpperCase() + rule.slice(1));
   const phaseName = next?.phase ? next.phase.charAt(0).toUpperCase() + next.phase.slice(1) : null;
   // How many go says itself on the line (a short line can say it loosely: "Lowest score is cut").
-  const cutLabel = next && cutAfter !== null ? `${(g.twists?.out ?? []).length ? "Next cut" : "The cut"} · bottom ${going} · ${next.after ? `after ${epName(ctx.words, next.after, "tag")}` : phaseName ? `when ${phaseName} starts` : "next"}` : null;
+  const cutLabel = next && cutAfter !== null ? `${(g.twists?.out ?? []).length ? "Next cut" : "The cut"} · bottom ${going.length} · ${next.after ? `after ${epName(ctx.words, next.after, "tag")}` : phaseName ? `when ${phaseName} starts` : "next"}` : null;
   if (has(page, "table", "reverse")) notes.push("Fewest points wins");
   if (has(page, "table", "bank") && page.facts.bank) notes.push(`Everyone starts with a bank of ${page.facts.bank}`);
   const teams = g.teams?.teams.length

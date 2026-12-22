@@ -1422,6 +1422,48 @@ class KnockoutLogic {
     outWith(k.out);
     return { out, ends: k.ends, series, teams: { out: k.out, sides, walked: k.walked } };
   }
+  // What the next cut goes by, as things stand (its first cut rule; the Games build's find, 2026-12-22: "3 points from safe" was the
+  // season's points where the cut reads the points since the last one): `by` (seat -> points: since the last cut for one every n
+  // episodes, else the season's), `going` (who it would take now, by the cut's own rule: Seq.cut, a tie to the season's points),
+  // `level` (whoever is tied at its line and stays for it), and `fresh`: right after a cut, when none of the points the next one goes by
+  // have been played, so nobody is in danger yet. `since`: the last cut's episode (null: by the season). `tonight`: an episode under way
+  // ({ number, totals }: each seat's season points with it in), for the watch along. Null without a cut. In teams of players, a seat's
+  // numbers are its team's (an episode under way isn't in them).
+  static standing(state, tonight){
+    const parts = KnockoutLogic.parts(state);
+    const c = parts && parts.cuts[0];
+    if(!c) return null;
+    const { out, series, teams } = KnockoutLogic.run(state);
+    const start = Spec.spanStart(gameOf(state).span);
+    const nights = (teams ? teams.walked : series).map(x => ({ number: x.number, totals: x.totals }));
+    if(tonight && !teams) nights.push({ number: tonight.number, totals: tonight.totals });
+    const last = nights.length ? nights[nights.length - 1].number : start - 1;
+    const every = Number.isInteger(c.at.every) ? c.at.every : null;
+    // An episode under way is in the window its cut closes, even when it's the one the cut falls after.
+    const walked = tonight && !teams ? last - 1 : last;
+    const since = every === null ? null : start - 1 + Math.max(0, Math.floor((walked - start + 1) / every)) * every;
+    const at = n => { const x = nights.filter(y => y.number <= n).pop(); return x ? x.totals : new Map(); };
+    const now = at(last), then = since === null ? new Map() : at(since);
+    const total = id => now.get(id) || 0;
+    const by = id => roundPoints(total(id) - (then.get(id) || 0));
+    const seats = (state.players || []).filter(p => !isGhost(p) && !p.disabled && p.active !== false);
+    const sideOf = id => teams ? TeamLogic.teamAt(state, id, last + 1) : id;
+    const gone = teams ? teams.out : out;
+    const left = [...new Set(seats.map(p => sideOf(p.id)))].filter(id => id !== null && id !== undefined && !gone.has(id) && (teams || !GhostLogic.isCatchingUp(state, id)));
+    const fresh = since !== null && (last <= since || (!!tonight && left.every(id => by(id) === 0)));
+    const n = Math.min(c.out === 'half' ? Math.floor(left.length / 2) : c.out, left.length - 1);
+    const key = id => [by(id), total(id)];
+    const going = new Set(fresh || n < 1 ? [] : Seq.cut(left, key, c));
+    const line = fresh || n < 1 ? null : left.slice().sort((a, b) => Seq.compareKeys(key(a), key(b)))[n - 1];
+    const level = line === null || going.has(line) ? [] : left.filter(id => Seq.compareKeys(key(id), key(line)) === 0);
+    const mine = seats.filter(p => left.includes(sideOf(p.id)));
+    return {
+      since, fresh,
+      by: Object.fromEntries(mine.map(p => [p.id, by(sideOf(p.id))])),
+      going: mine.filter(p => going.has(sideOf(p.id))).map(p => p.id),
+      level: mine.filter(p => level.includes(sideOf(p.id))).map(p => p.id),
+    };
+  }
   // Where the game ends early: the episode a race was won or one was left, else null. A11 part 2: a pool's too, where one or none
   // left ends it (PickEmLogic.endsAt), so lastEpisode, gameOver, spanView and endedBefore read both; part 2b, a game of questions'
   // as the walk its state carries has it (AnswerLogic.walkOf: none, the span's end).

@@ -110,8 +110,10 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // 30, on two branches too: a cast member called by the nickname in quotes in their name ("CT", never "Chris"), and what they go by in the
 // words a card is told in (release 4); a finished game keeps whose watching could still move it (`open`: still-to-watch.ts, lane 7 part 18).
 // 31: two level on a game's number say what split them (`split`: level-split.ts), and the top scorer's twist is a move (lane 7 part 19).
-// 32: release 4 (30), the redesign (31) and redesign-sports (29) as one (release 5), so a card made by any of the three is made again.
-export const CARDS_FORMAT = 32;
+// 32, on two branches too: release 4 (30), the redesign (31) and redesign-sports (29) as one (release 5); a guillotine says who the next cut
+// would take by what it goes by, the points since the last one (`cut`: cut-stand.ts, lane 7 part 20).
+// 33: those two as one, so a card made by either is made again.
+export const CARDS_FORMAT = 33;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).

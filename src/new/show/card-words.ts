@@ -238,7 +238,7 @@ export function cardMoves(ms: YourMove[], now: NowM, x: { name: (id: string) => 
  *  9"). `ids`: everyone by place; `shown`: the rows drawn. A race's finish isn't between two rows: none. */
 export function lineMarks(ids: string[], shown: string[], lines: Pick<GLine, "kind" | "label" | "going" | "after">[]): { under: string; kind: GLine["kind"]; label: string }[] {
   return lines.flatMap((l) => {
-    const after = l.kind === "playoffs" ? (l.after ?? 0) : l.kind === "cut" ? ids.findIndex((id) => l.going?.includes(id)) : 0;
+    const after = l.kind === "playoffs" || l.kind === "cut" ? (l.after ?? 0) : 0;
     if (after <= 0 || after >= ids.length) return [];
     const under = shown.filter((id) => ids.indexOf(id) < after).at(-1);
     return under ? [{ under, kind: l.kind, label: l.label }] : [];

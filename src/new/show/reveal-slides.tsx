@@ -6,6 +6,7 @@ import { Heart, ListOrdered, Ticket } from "lucide-react";
 import { Hearts } from "../ui/hearts";
 import { FitName } from "../ui/fit-line";
 import type { RevealSlide } from "@/lib/game/episode-view";
+import { cutLineAt } from "@/lib/game/cut-stand";
 import type { GameView } from "@/lib/game/game-view";
 import { amountOf, leadOf, lastWeekWords, leadWords, ordinal, placeWords, togetherWords, weeksRevealWords } from "@/lib/game/modules";
 import type { SeasonReveal } from "../data";
@@ -578,8 +579,11 @@ function Ladder({ t, say = (x) => x, figures = false }: { t: NonNullable<RevealS
   if (t.teams?.length) return <TeamLadder t={t} moved={moved} />;
   // Knockouts' next cut: a Live Red rule over the first seat below it, once the ladder has moved.
   const going = new Set(t.cut?.going ?? []);
-  const line = t.cut ? order.findIndex((id) => going.has(id)) : -1;
   const cutOut = new Set(t.outs ?? []);
+  // (Under a line where they're the bottom of the ladder; else each is said on its row: the ladder is the season's, the cut the points since
+  // the last one.)
+  const lined = cutLineAt(whole.filter((id) => !cutOut.has(id)), t.cut?.going) != null;
+  const line = lined ? order.findIndex((id) => going.has(id)) : -1;
   // The cut's own room: the seats under it move down to make it, its words above the rule at the right.
   const GAP = line > 0 ? 22 : 0;
   const BREAK = jump > 0 ? 14 : 0;
@@ -612,7 +616,7 @@ function Ladder({ t, say = (x) => x, figures = false }: { t: NonNullable<RevealS
             <span className="type-num w-9 text-num-row">{cutOut.has(x.playerId) ? "Out" : placeOf(at.rank, at.place)}</span>
             <Avatar id={x.userId ?? x.playerId} name={x.name} size={24} colour={look.colour(x.userId ?? x.playerId)} />
             <span className={`flex flex-col justify-center ${x.did && !x.ran ? "flex-none" : "min-w-0 flex-1"}`}>
-              <b className="truncate text-row font-semibold leading-tight">{x.you ? "You" : first(x.name)}</b>
+              <b className="truncate text-row font-semibold leading-tight">{x.you ? "You" : first(x.name)}{!lined && moved && going.has(x.playerId) && <small data-at-risk className="ml-2 text-detail font-semibold text-live">At risk</small>}</b>
               {/* Level with the next row, placed above it: what split them, in with the new order (lane 7 part 19). */}
               {x.split && !x.ran && !x.lives && <small data-split className={`whitespace-nowrap text-badge leading-none text-muted-foreground transition-opacity duration-300 motion-reduce:transition-none ${moved ? "" : "opacity-0"}`}>{aheadWords(x.split)}</small>}
             </span>

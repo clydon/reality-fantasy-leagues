@@ -230,7 +230,7 @@ test("a card and a row say a game one way: the chip and the fact by its life (l1
   for (const [parts, ep] of [[undefined, "Ep 6"], [["week", "weeks"], "Wk 6"]]) {
     assert.equal(M.firstNightWords({ lead: "head-to-head", match: { next: null, bye: 6 }, playing: 4, parts }), `you sit out ${ep}`);
     assert.equal(M.firstNightWords({ lead: "still-in", cutAfter: 6, cutOut: 1, playing: 4, parts }), `last place is cut after ${ep}`);
-    const risk = M.leadWords({ lead: "still-in", parts, cut: { going: true, margin: 1, after: 6 }, seats: [{ name: "Alex", place: 2, value: 9, you: true }, { name: "Jo", place: 1, value: 10, you: false }] });
+    const risk = M.leadWords({ lead: "still-in", parts, cut: { side: "going", margin: 1, after: 6 }, seats: [{ name: "Alex", place: 2, value: 9, you: true }, { name: "Jo", place: 1, value: 10, you: false }] });
     assert.equal(risk.fact, `1 point from safe · cut after ${ep}`);
   }
   // A watcher: no chip, who won.

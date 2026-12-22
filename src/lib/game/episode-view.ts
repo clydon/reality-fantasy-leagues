@@ -12,6 +12,7 @@ import { gameView, type GameCalls, type GameRefIn, type TableRow, type UserOf } 
 import { rec, recordWords } from "./glance";
 import { LEVEL_WORDS, playoffRun, runWords } from "./playoff-runs";
 import { nextUp } from "./next-up";
+import { cutRule, cutSide } from "./cut-stand";
 import { amountOf, leadOf, leadWords, matchLastWords, matchOf, ordinal, placeWords } from "./modules";
 import { signed } from "./lineup-view";
 import { categoriesOf, rotoPlaces, weekFor } from "../sports/categories-view";
@@ -1069,12 +1070,9 @@ function nightOf(o: {
   }
   // Knockouts: the next cut's line under the last safe seat (glance.ts's reading), and who this episode cut.
   const outs = S.KnockoutLogic.on(after) ? (S.KnockoutLogic.outs(after) as Map<string, number>) : null;
+  // (By what the engine will cut by, cut-stand.ts: the night a cut falls, the next one's points start again and nobody is below it.)
   const next = nowView.twists.cut;
-  if (outs && next?.after) {
-    const alive = table.rows.filter((r) => !outs.has(r.playerId)).sort((a, b) => a.after.total - b.after.total);
-    const going = typeof next.out === "number" ? next.out : Math.floor(alive.length / 2);
-    if (going > 0 && alive.length > going) extra.cut = { after: next.after, going: alive.slice(0, going).map((r) => r.playerId) };
-  }
+  if (outs && next?.after && next.stand?.going.length) extra.cut = { after: next.after, going: next.stand.going };
   // Over, everyone has a place: a cut seat says when it was cut, never "Out" beside "You finished 2nd" (lane 8 part 1).
   if (outs?.size && S.gameOver(after)) extra.rows = (extra.rows ?? table.rows).map((r) => (outs.has(r.playerId) ? { ...r, did: `Cut Ep ${outs.get(r.playerId)}` } : r));
   else if (outs?.size) extra.outs = [...outs.keys()];
@@ -1085,7 +1083,7 @@ function nightOf(o: {
     const words = { head: "you're out", body: `Cut after Ep ${outAt}` };
     return { night: { ...words, standing: words.body, cost: false, bench: null, claim: null }, table: extra };
   }
-  const cut = outs ? { you: cutNow.includes(me), names: cutNow.filter((id) => id !== me).map((id) => first(after.players.find((p) => p.id === id)?.name ?? "Someone")) } : null;
+  const cut = outs ? { you: cutNow.includes(me), names: cutNow.filter((id) => id !== me).map((id) => first(after.players.find((p) => p.id === id)?.name ?? "Someone")), over: cutRule(wasView.twists.cut?.stand, n, 1)?.replace(/^lowest (.*) is cut$/, "$1") ?? null } : null;
   // Yours who went home this episode: a whole team's, a lineup's whole roster's (best ball's too).
   const mine = pieces.hasActiveRoster ? rosterAtEpisode(after, me, ep.id) : teamOf(after, me);
   // The finale crowns the winner: everyone left finishes with a place, never "went home" (the whole team's slide says "Linnea finished 2nd").
@@ -1122,10 +1120,9 @@ function nightOf(o: {
   // Knockouts: below the next cut's line is the night's news (the check: "Still 2nd" hid it), in Live Red, with the distance to safe.
   let danger = false;
   if (extra.cut?.going.includes(me) && !cut?.you && !told.length && !o.match) {
-    const mine = table.rows.find((r) => r.you)?.after.total ?? 0;
-    const safe = Math.min(...table.rows.filter((r) => !outs?.has(r.playerId) && !extra.cut!.going.includes(r.playerId)).map((r) => r.after.total));
-    const from = Math.round((safe - mine) * 10) / 10;
-    Object.assign(words, { head: "you're below the cut", body: [from > 0 ? `${amountOf(from)} from safe` : "Tied at the line", `next cut after Ep ${extra.cut.after}`].join(" · ") });
+    const side = cutSide(next?.stand, me);
+    const from = side?.margin ?? 0;
+    Object.assign(words, { head: "you're below the cut", body: [from > 0 ? `${amountOf(from)} from safe` : side?.since ? `Level since Ep ${side.since}` : "Tied at the line", `next cut after Ep ${extra.cut.after}`].join(" · ") });
     danger = true;
   }
   // The game's last episode: never "Still 2nd" (the check): "You won", "You finished 2nd", your team's the same.
@@ -1261,7 +1258,7 @@ export function slidesOf(parts: RevealPart[]): RevealSlide[] {
 export function teamNightWords(
   part: RevealPart,
   n: number,
-  extra: { bench?: { name: string; points: number; gain: number } | null; cut?: { you: boolean; names: string[] } | null; lead?: NightLead | null; values?: Map<string, number> | null; gone?: string[] } = {}
+  extra: { bench?: { name: string; points: number; gain: number } | null; cut?: { you: boolean; names: string[]; /** What it went by ("in Ep 6", "over Ep 5 and 6"); null for the season's points. */ over?: string | null } | null; lead?: NightLead | null; values?: Map<string, number> | null; gone?: string[] } = {}
 ): { head: string; body: string } | null {
   const t = part.table;
   const me = t.rows.find((r) => r.you);
@@ -1275,7 +1272,7 @@ export function teamNightWords(
   const fresh = part.match ? t.rows.every((r) => r.before.place === t.rows[0].before.place) : t.rows.every((r) => r.before.total === 0);
   const change = fresh ? at : me.after.place < me.before.place ? `up to ${at}` : me.after.place > me.before.place ? `down to ${at}` : `still ${at}`;
   const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-  if (extra.cut?.you) return { head: "you were cut", body: `Lowest score in Ep ${n}` };
+  if (extra.cut?.you) return { head: "you were cut", body: `Lowest score ${extra.cut.over === null ? "so far" : (extra.cut.over ?? `in Ep ${n}`)}` };
   // Couch teams (lane 7 part 2): your place is your team's, said as the team's, and the gap to the team above.
   const yours = t.teams?.find((x) => x.you);
   if (yours && t.teams) {

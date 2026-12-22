@@ -2583,8 +2583,7 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
   const order = new Map(gl.byPlace.map((x, i) => [x.playerId, i]));
   const all = [...wm.couch.podium, ...wm.couch.rows].sort((a, b) => (order.get(a.playerId) ?? 99) - (order.get(b.playerId) ?? 99));
   const cut = gl.lines.find((l) => l.kind === "cut");
-  const stillIn = gl.byPlace.filter((x) => !x.out).length;
-  const gridM: PageModel = { ...wm, couch: { ...wm.couch, podium: [], rows: all, cutAfter: cut?.going ? stillIn - cut.going.length : wm.couch.cutAfter } };
+  const gridM: PageModel = { ...wm, couch: { ...wm.couch, podium: [], rows: all, cutAfter: cut ? (cut.after ?? null) : wm.couch.cutAfter } };
   const lineupGame = wg.gameType === "active-roster";
   const solo = gl.field.length === 1;
   const scored = wg.through >= Math.max(1, wg.from ?? 1);
@@ -3354,7 +3353,10 @@ function Ladder({ show, wg, gl, drill, chartOnly = false }: LeagueProps & { gl: 
         )}
         <span className="flex min-w-0 items-center justify-between gap-2">
           <span className="min-w-0">
-            <b className="block truncate text-body">{x.you ? "You" : x.first}</b>
+            <b className="block truncate text-body">
+              {x.you ? "You" : x.first}
+              {cut && cut.after == null && cut.going?.includes(x.playerId) && <small data-at-risk className="ml-2 text-detail font-semibold text-live">At risk</small>}
+            </b>
             <small data-best={pool?.by.get(x.playerId)?.best} className="block text-detail text-muted-foreground">{sub(x)}</small>
           </span>
           {chip}
@@ -3442,7 +3444,8 @@ function Ladder({ show, wg, gl, drill, chartOnly = false }: LeagueProps & { gl: 
   stillIn.forEach((x, i) => {
     out.push(rung(x));
     if (po?.after && i === po.after - 1) out.push(<Line key="po" label={po.label} quiet />);
-    if (cut?.going && stillIn.length - 1 - i === cut.going.length) out.push(<Line key="cut" label={`${cut.label} · the lowest goes`} />);
+    // (Only where the ones going are the bottom of the table: it's in the season's points, the cut in the ones since the last one.)
+    if (cut?.after != null && i === cut.after - 1) out.push(<Line key="cut" label={`${cut.label} · the lowest goes`} />);
   });
   if (outs.length) {
     out.push(<Line key="outs" label={pool ? "Out" : gl.design.goal === "alive" ? "Out of lives" : "Already cut"} quiet />);

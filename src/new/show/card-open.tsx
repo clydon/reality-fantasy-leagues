@@ -81,7 +81,7 @@ function One({ x, mine }: { x: CardPlay; mine: boolean }) {
 }
 
 /** Someone's row: where they are, their night, what it did (A3). `extra`: what a sheet's read adds (the answers they got right). */
-function Row({ r, watcher, extra = null, value = null, showNight, onOpen }: { r: CardRow; watcher: boolean; extra?: { plays?: CardPlay[]; words?: string | null } | null; value?: string | null; showNight: boolean; onOpen: () => void }) {
+function Row({ r, watcher, extra = null, value = null, showNight, risk = false, onOpen }: { r: CardRow; /** The next cut would take them, though the table has others below (cut-stand.ts): said on the row. */ risk?: boolean; watcher: boolean; extra?: { plays?: CardPlay[]; words?: string | null } | null; value?: string | null; showNight: boolean; onOpen: () => void }) {
   const me = r.p.you && !watcher;
   const first = r.p.record && r.words ? r.words : null;
   const plays = extra?.plays ?? r.plays;
@@ -93,7 +93,7 @@ function Row({ r, watcher, extra = null, value = null, showNight, onOpen }: { r:
       <span className={COLS}>
         <span className={`type-num text-num-row ${me ? "text-foreground" : "text-muted-foreground"}`}>{r.place == null ? "" : ordinal(r.place)}</span>
         <PersonTile id={r.p.userId ?? r.p.playerId} name={r.p.name} size={24} you={me} bot={r.p.bot} />
-        <span className={`truncate text-row ${me ? "font-extrabold" : r.p.out ? "text-muted-foreground" : ""}`}>{me ? "You" : r.p.first}</span>
+        <span className={`truncate text-row ${me ? "font-extrabold" : r.p.out ? "text-muted-foreground" : ""}`}>{me ? "You" : r.p.first}{risk && <small data-at-risk className="ml-2 text-detail font-semibold text-live">At risk</small>}</span>
         {showNight ? <span data-row-night className={`type-num min-w-11 text-right text-num-row ${r.night?.up ? "text-good" : "text-muted-foreground"}`}>{r.night?.text ?? ""}</span> : <span />}
         <span className="flex min-w-[52px] justify-end">{r.lives ? <Hearts left={r.lives.left} of={r.lives.of} size={12} /> : <b data-row-value className="type-num text-num-row">{value ?? r.value}</b>}</span>
       </span>
@@ -130,7 +130,8 @@ function List({ list, gl, g, title, n, over, watcher, openDoor, extras = {}, val
   const finish = over ? null : (gl.lines.find((l) => l.kind === "finish")?.label ?? null);
   const pair = gl.design.value === "record" && !over;
   const open = (r: CardRow) => openDoor(pair ? { kind: "matchup", playerId: r.p.playerId, episode: n, game: g.leagueId } : { kind: "person", playerId: r.p.playerId, episode: n, game: g.leagueId });
-  const row = (r: CardRow) => <Row key={r.p.playerId} r={r} watcher={watcher} extra={extras[r.p.playerId]} value={values?.[r.p.playerId] ?? null} showNight={!!list.nightHead} onOpen={() => open(r)} />;
+  const cut = over ? undefined : gl.lines.find((l) => l.kind === "cut");
+  const row = (r: CardRow) => <Row key={r.p.playerId} r={r} risk={!!cut && cut.after == null && !!cut.going?.includes(r.p.playerId)} watcher={watcher} extra={extras[r.p.playerId]} value={values?.[r.p.playerId] ?? null} showNight={!!list.nightHead} onOpen={() => open(r)} />;
   return (
     <section data-board-standings>
       <h3 className={`${COLS} px-1 pb-1 text-detail text-muted-foreground`}>

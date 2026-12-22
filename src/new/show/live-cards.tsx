@@ -11,6 +11,7 @@ import { Goals, GroupTag, MovedLine, StageTrack } from "./night-parts";
 import { CastFace, firstOf, segmentOfEvent } from "./live-view";
 import { called } from "@/lib/game/cast-name.js";
 import { signed } from "@/lib/game/glance";
+import { cutLineAt } from "@/lib/game/cut-stand";
 import { benchLeft, compareOf, reasonsOf, splitOf, splitWords } from "@/lib/game/lineup-night";
 import { CastCard, CastRail, momentsOf, tonightOf, type Going } from "./live-cast-card";
 import { BingoDoor } from "./bingo";
@@ -128,13 +129,15 @@ function Card({ game, sc, results, onFace, fold, own: part = null }: { game: Gam
   const door = game.door ?? null;
   const tonight = door?.tonight ?? null;
   const barMax = door?.bars === "finish" && door.to ? door.to : max;
-  // The seats the next cut would take: the bottom of those still in, as the season stands.
+  // The seats the next cut would take (cut-stand.ts: by the points since the last one, tonight's in them), under a line where they're the
+  // bottom of the ladder, else each said on its row.
   // Before anyone has a point nobody has a place (lane 5's end), and the cut would fall on a tie.
   // (A bank where everyone still has what they started with is level too: places once someone differs; the check.)
   const scored = game.life?.state !== "before" && season.some((r) => r.total !== 0) && season.some((r) => r.total !== season[0].total);
   const decided = /^You've won/.test(game.door?.need ?? "");
-  const cutting = new Set(door?.cut && scored ? season.filter((r) => !r.out).sort((a, b) => a.place - b.place).slice(-door.cut.out).map((r) => r.playerId) : []);
-  const cutAt = door?.cut ? shown.findIndex((r) => cutting.has(r.playerId)) : -1;
+  const cutting = new Set(door?.cut && scored ? door.cut.going : []);
+  const lined = cutLineAt(season.filter((r) => !r.out).sort((a, b) => a.place - b.place).map((r) => r.playerId), [...cutting]) != null;
+  const cutAt = door?.cut && lined ? shown.findIndex((r) => cutting.has(r.playerId)) : -1;
   const BAND = 22;
   // The seats already out sit under a plain gap, apart from the cut line.
   const outFrom = shown.findIndex((r) => r.out);
@@ -235,7 +238,10 @@ function Card({ game, sc, results, onFace, fold, own: part = null }: { game: Gam
             <span className={`type-num text-right text-num ${r.you ? "" : "text-muted-foreground"}`}>{r.out ? "Out" : scored ? `${r.place}${ord(r.place)}` : ""}</span>
             <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
             <span className={`flex min-w-0 flex-col justify-center text-row leading-tight ${r.you ? "font-extrabold" : ""}`}>
-              <span className="truncate">{r.you ? "You" : r.name}</span>
+              <span className="truncate">
+                {r.you ? "You" : r.name}
+                {!lined && cutting.has(r.playerId) && <small data-at-risk className="ml-2 text-detail font-semibold text-live">At risk</small>}
+              </span>
               {/* Their night, or what they need, in the game's own measure (A7); never cut. */}
               {r.sub && !r.out && (
                 <small data-row-sub className="block font-normal text-muted-foreground">

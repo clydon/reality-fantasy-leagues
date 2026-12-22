@@ -1,5 +1,6 @@
 import type { LeagueState } from "./types";
 import StateLogic from "./state-logic.js";
+import type { CutStand } from "./cut-stand";
 import { scoredEpisodes } from "./team-episode-breakdown";
 
 // A game's twists as one seat may see them (docs/PLAN-start-a-game-gpt.md U1 step 2; BACKLOG 40): what the engine already works out
@@ -22,7 +23,8 @@ export interface GameTwists {
    *  group's people (castaway ids) and, in an exclusive game, the seats already holding it for that episode (`heldBy`). */
   offered: { epId: string; groups: { id: string; name: string; size: number; members?: string[]; heldBy?: string[] }[] } | null;
   /** The next cut (rank.cut): the episode it falls after (null: at a phase, or none left), the phase by name, how many go. */
-  cut: { after: number | null; phase: string | null; out: number | "half" } | null;
+  /** `stand`: what that cut goes by as things stand, seat by seat (cut-stand.ts), as far as you've seen. */
+  cut: { after: number | null; phase: string | null; out: number | "half"; stand?: CutStand | null } | null;
   /** Seats knocked out (a cut, a race won, a pool's lives), as far as you've seen. */
   out: string[];
   /** Round 5 (B2, Designs needed 10): the episode you were knocked out after (a cut, a race won), as far as you've seen; null while
@@ -110,7 +112,8 @@ export function twistsOf(view: LeagueState, me: string, next: number, teams: Map
 
   const ko = S.KnockoutLogic.parts(view);
   const first = ko?.cuts?.[0];
-  const cut: GameTwists["cut"] = first ? nextCut(first, S.GhostLogic.startFor(view, me) ?? 1, through, last) : null;
+  const cut0: GameTwists["cut"] = first ? nextCut(first, S.GhostLogic.startFor(view, me) ?? 1, through, last) : null;
+  const cut = cut0 ? { ...cut0, stand: S.KnockoutLogic.standing(view) } : null;
   const out = ko ? (view.players ?? []).map((p) => p.id).filter((id) => S.KnockoutLogic.isOut(view, id)) : [];
   const outAfter = ko && seat ? S.KnockoutLogic.outOf(view, me) : null;
 
