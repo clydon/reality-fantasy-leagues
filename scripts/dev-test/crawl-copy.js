@@ -2,11 +2,12 @@
 // bell, each show's five tabs, each game's page, at a phone's size, looking for what breaks on real, old data: a page error, a console
 // error, a read that answers 5xx, a page that never settles, words like undefined or NaN, anything wider than the screen, an error screen.
 //
-//   node scripts/dev-test/crawl-copy.js --port=<port> --db=restore_<name> [--shows=<slug,slug>] [--height=844] [--shots=<dir>] [--sports=2]
+//   node scripts/dev-test/crawl-copy.js --port=<port> --db=restore_<name> [--shows=<slug,slug>] [--height=844] [--shots=<dir>] [--sports=2] [--deep]
 //
 // Needs a server on that database (next start or next dev). The database must be a local restore_ one (scripts/restore-leagues.js): reading
 // a page can settle what's come due in it, so never the dev database's real leagues. Sessions it makes go when it ends. --sports: how many
-// of a sport's seasons a person opens (each week is one). Prints people by number and games by id, never a name. Exit 1 on a finding.
+// of a sport's seasons a person opens (each week is one). --deep: a show's own pages too (release 3): each episode of its Episodes tab, Stats, every stat both ways, the table, each person, two side
+// by side. Prints people by number and games by id, never a name. Exit 1 on a finding.
 "use strict";
 require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
@@ -54,6 +55,20 @@ const HEIGHT = Number(arg("height", "844"));
         for (const t of ["tonight", "games", "episodes", "cast", "chat"]) list.push(`/show/${s.id}/${t}`);
         const games = (await c.query(`SELECT l.id FROM leagues l JOIN league_memberships m ON m.league_id = l.id WHERE m.user_id = $1 AND l.deleted_at IS NULL AND l.state->'settings'->>'showId' = $2 AND l.state->'settings'->>'wikiSeason' = $3 ORDER BY l.created_at`, [u.id, s.slug, String(s.season_number)])).rows;
         for (const g of games) list.push(`/show/${s.id}/games?page=g${g.id}`);
+        if (args.includes("--deep") && s.kind !== "sport") {
+          const read = async (p) => (await fetch(`${BASE}/api/seasons/${s.id}/${p}`, { headers: { cookie: `better-auth.session_token=${value}` } })).json();
+          const couch = (await c.query("SELECT m.couch_id AS id FROM couch_members m JOIN leagues l ON l.couch_id = m.couch_id WHERE m.user_id = $1 AND l.deleted_at IS NULL AND l.settings->>'showId' = $2 LIMIT 1", [u.id, s.slug])).rows[0]?.id;
+          const q = couch ? `?couch=${couch}` : "";
+          const [stats, eps] = [await read(`every-stat${q}`), (await c.query("SELECT number FROM season_episodes WHERE season_id = $1 ORDER BY number", [s.id])).rows];
+          for (const e of eps) list.push(`/show/${s.id}/episodes?page=ep${e.number}`);
+          const base = `/show/${s.id}/cast`;
+          list.push(`${base}?view=stats`, `${base}?view=faces`, `${base}/table`);
+          const kinds = (stats.parts ?? []).flatMap((p) => p.stats.map((x) => x.key)).concat(stats.votes?.length ? ["votes:stayed", "votes:against", "votes:most", "votes:right", "votes:chart"] : [], (stats.games ?? []).map((g) => `points:${g.id}`));
+          for (const k of kinds) list.push(`${base}/stats/${encodeURIComponent(k)}`, `${base}/stats/${encodeURIComponent(k)}?by=episode`);
+          const who = (stats.people ?? []).map((x) => encodeURIComponent(x.name));
+          for (const w of who) list.push(`${base}/people/${w}`);
+          if (who.length > 1) list.push(`${base}/people/${who[0]}/with/${who[who.length - 1]}`);
+        }
       }
       const { page, close } = await open({ width: 390, height: HEIGHT });
       await page.context().addCookies([{ name: "better-auth.session_token", value, url: BASE }]);
