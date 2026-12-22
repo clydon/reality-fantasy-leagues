@@ -12,10 +12,10 @@ import { usePushedPage } from "../../ui/page";
 import { dayDiff } from "../../clock";
 import { Photo } from "../../show/tonight/parts";
 import { andNames, bestStat, type HubModel, type HubShow } from "./data";
-import { Art, Bring, Ep, gameless, HowFar, OneNumber, Owe, Person, Ready, SeenBy, SoFar, SportPresence, startOn, StartOne, Talk, WASH, WatchTonight, whenLine, YourShows, hourOf } from "./parts";
+import { Art, Bring, Ep, gameless, HowFar, OneNumber, Owe, Person, Ready, SeenBy, SoFar, SportPresence, startOn, StartOne, Talk, WASH, WatchTonight, whereAll, whenLine, YourShows, hourOf } from "./parts";
 import { ScoresStrip } from "../../hub/scores-strip";
 
-const DOW = (t: number) => new Date(t).toLocaleDateString("en-US", { weekday: "short" });
+const DOW = (t: number, now: number) => (dayDiff(t, now) === 0 ? "Tonight" : new Date(t).toLocaleDateString("en-US", { weekday: "short" }));
 const MON = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short" });
 
 /** A night's date, set like a calendar's page: the day over the number; a night over a week off carries its month. */
@@ -23,7 +23,7 @@ function DateMark({ t, now, big = false }: { t: number; now: number; big?: boole
   const far = Math.abs(dayDiff(t, now)) > 6;
   return (
     <span className="flex flex-none flex-col items-center" style={{ width: big ? 100 : 52 }}>
-      <span className={`type-caption leading-none ${big ? "text-num" : "text-body-small text-muted-foreground"}`}>{far ? MON(t) : DOW(t)}</span>
+      <span className={`type-caption leading-none ${big ? "text-num" : "text-body-small text-muted-foreground"}`}>{far ? MON(t) : DOW(t, now)}</span>
       <b className={big ? "type-score" : "type-num"} style={{ fontSize: big ? 60 : 32, marginTop: big ? 2 : 3 }}>
         {new Date(t).getDate()}
       </b>
@@ -48,13 +48,13 @@ function Minutes({ ms }: { ms: number }) {
 /** The people on a night: three across with where each is; past four, the first three and how many more. */
 function Band({ show, model }: { show: HubShow; model: HubModel }) {
   const here = new Set(model.watching.filter((w) => w.seasonId === show.seasonId).map((w) => w.userId));
-  const marks = [...show.marks].sort((a, b) => +b.you - +a.you || +here.has(b.id) - +here.has(a.id) || b.seen - a.seen);
+  const marks = [...show.marks].sort((a, b) => +b.you - +a.you || +here.has(b.id) - +here.has(a.id));
   const shown = marks.length > 4 ? marks.slice(0, 3) : marks;
   const more = marks.length - shown.length;
   return (
     <span className="flex border-t border-white/15 bg-[rgba(11,14,21,.6)]" data-lab-band={marks.length}>
       {shown.map((m) => (
-        <span key={m.id} className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-2.5">
+        <span key={m.id} className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2.5 first:pl-4">
           <Person id={m.id} name={m.name} you={m.you} size={36} />
           <span className="min-w-0">
             <b className="block text-body-small font-semibold leading-tight">{m.name}</b>
@@ -64,7 +64,7 @@ function Band({ show, model }: { show: HubShow; model: HubModel }) {
                 Here now
               </span>
             ) : (
-              <Ep n={m.seen} className="text-num-row text-white/85" />
+              <Ep n={m.seen} className="text-num text-white/90" />
             )}
           </span>
         </span>
@@ -85,7 +85,7 @@ function Hero({ model, show, now }: { model: HubModel; show: HubShow; now: numbe
       <span className="flex items-end gap-3.5 px-4 pb-3.5 pt-24">
         {tonight ? <Minutes ms={left} /> : <DateMark t={at} now={now} big />}
         <span className="min-w-0 flex-1 pb-0.5">
-          <span className="block type-row">{show.next!.live ? "On now" : whenLine(at, now)}</span>
+          <span className="block type-row [text-shadow:0_1px_8px_rgba(0,0,0,.65)]">{show.next!.live ? "On now" : whenLine(at, now)}</span>
           <b className="type-title mt-1.5 block" style={{ fontSize: show.name.length > 14 ? 34 : 44 }}>
             {show.name.replace(/^The /, "")}
           </b>
@@ -132,7 +132,6 @@ function QuietHero({ model, now }: { model: HubModel; now: number }) {
 
 /** A night ahead. */
 function Ahead({ show, now, mine, first }: { show: HubShow; now: number; mine: boolean; first: boolean }) {
-  const with_ = show.marks.filter((m) => !m.you).map((m) => m.name);
   return (
     <NavLink href={paths.show(show.seasonId)} channel data-lab-ahead={show.seasonId} className={`nd-press flex min-h-[80px] items-center gap-3 pr-4 ${first ? "" : "border-t border-border"}`}>
       <DateMark t={show.next!.at!} now={now} />
@@ -142,7 +141,7 @@ function Ahead({ show, now, mine, first }: { show: HubShow; now: number; mine: b
           {[hourOf(show.next!.at!), `Episode ${show.next!.n}`].join(" · ")}
           {show.moves.length > 0 && <i className="ml-1.5 inline-block size-[7px] rounded-full bg-chyron-line align-[1px]" aria-label="You owe a move" />}
         </span>
-        {with_.length > 0 && <span className="block type-small text-muted-foreground">{`${andNames(with_)} ${with_.length > 1 ? "watch" : "watches"} ${mine ? "too" : "this"}`}</span>}
+        {show.marks.length > 0 && <span className="block type-small text-muted-foreground">{whereAll(show.marks)}</span>}
       </span>
       <span className="relative h-[56px] w-[92px] flex-none overflow-hidden rounded-[3px] bg-card">
         <Art show={show} className={`absolute inset-0 size-full ${mine ? "" : "opacity-60"}`} />
@@ -178,7 +177,7 @@ function Behind({ show, now, first }: { show: HubShow; now: number; first: boole
   );
 }
 
-export function WeekDirection({ model }: { model: HubModel }) {
+export function WeekDirection({ model }: { model: HubModel; ready?: boolean }) {
   const now = useNow(false);
   const guide = usePushedPage("guide", ["day"]);
   const ahead = [...model.shows.filter((s) => s.next?.at).map((s) => ({ s, mine: true })), ...model.theirs.filter((s) => s.next?.at).map((s) => ({ s, mine: false }))].sort((a, b) => a.s.next!.at! - b.s.next!.at!);

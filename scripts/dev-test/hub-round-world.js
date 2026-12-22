@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 // Dev-only: the couch's week for the hub's design round (docs/design-round/hub-r2-*.md; src/new/dev/home-lab/): a zt couch following
 // real seasons as they really went (real-season.js: casts, photos, exits, headlines, air dates from a local copy of the show research),
 // at a real moment of November or December 2026, one situation of the round's at a time:
@@ -54,7 +55,6 @@ const { Pool } = require("pg");
 const nf = require("./new-fixture");
 const rp = require("./real-pictures");
 const real = require("./real-season");
-const art = require("./fixture-art");
 
 /** The seasons beside Survivor 51: the research's own, on a zt show each. */
 const SEASONS = {

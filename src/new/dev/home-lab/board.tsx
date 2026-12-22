@@ -37,29 +37,31 @@ function When({ show, now }: { show: HubShow; now: number }) {
 }
 
 /** A square: the episode someone is on; behind says by how many. */
-function Square({ show, m, here, add = false }: { show: HubShow; m: Mark | undefined; here: boolean; add?: boolean }) {
+function Square({ show, m, here, add = false, asked = false }: { show: HubShow; m: Mark | undefined; here: boolean; add?: boolean; asked?: boolean }) {
+  // Someone new hasn't said how far they are yet: the question over the board asks.
+  if (asked && m) return <b className="type-num text-num-lead text-white/60">?</b>;
   // A show the couch watches and I don't: my square is the way in.
   if (!m && add)
     return (
       <span className="flex flex-col items-center gap-1 text-detail font-bold text-white">
         <Plus className="size-5" aria-hidden />
-        Add
+        Watch too
       </span>
     );
   if (!m) return <span role="img" aria-label="Not on it, or not shared" className="block h-px w-4 bg-white/25" />;
-  if (here)
-    return (
-      <span className="flex flex-col items-center gap-1.5">
-        <i className="size-2.5 animate-pulse rounded-full bg-live motion-reduce:animate-none" aria-hidden />
-        <b className="text-detail font-semibold">Here now</b>
-      </span>
-    );
   if (!show.latest) return <span className="type-small text-white/75">Waiting</span>;
   const gap = show.latest - m.seen;
   return (
-    <span className={`flex flex-col items-center gap-1 ${gap > 0 ? "text-white/60" : "text-white"}`}>
+    <span className={`grid grid-rows-[auto_13px] justify-items-center gap-1 pt-1 ${gap > 0 && !m.you ? "text-white/60" : "text-white"}`}>
       <Ep n={m.seen} size={34} />
-      {gap > 0 && m.seen > 0 && <small className="text-detail leading-none">{show.over ? `of ${show.total}` : `${gap} behind`}</small>}
+      {here ? (
+        <small className="flex items-center gap-1 whitespace-nowrap text-detail font-semibold leading-none text-white">
+          <i className="size-[7px] rounded-full bg-live" aria-hidden />
+          Here now
+        </small>
+      ) : (
+        gap > 0 && m.seen > 0 && <small className={`text-detail leading-none ${m.you ? "font-semibold text-white" : ""}`}>{show.over ? `of ${show.total}` : m.you ? `${gap} to watch` : `${gap} behind`}</small>
+      )}
     </span>
   );
 }
@@ -82,10 +84,11 @@ function BandRow({ show, model, now, columns }: { show: HubShow; model: HubModel
           // Its night leads the board: the time left is the largest thing on the page.
           mins < 60 ? (
             <span className="mt-0.5 block">
-              <b className="type-score block" style={{ fontSize: 52 }}>
+              <span className="block type-row leading-tight">Starts in</span>
+              <b className="type-score mt-1 block" style={{ fontSize: 44 }}>
                 {mins}
               </b>
-              <span className="mt-1 block type-row leading-tight">minutes to go</span>
+              <span className="mt-0.5 block type-row leading-tight">minutes</span>
             </span>
           ) : (
             <span className="type-row leading-tight">Tonight {hourOf(at!)}</span>
@@ -97,7 +100,7 @@ function BandRow({ show, model, now, columns }: { show: HubShow; model: HubModel
       {columns ? (
         columns.map((p) => (
           <span key={p.id} className="grid flex-1 place-items-center">
-            <Square show={show} m={show.marks.find((m) => m.id === p.id)} here={here.has(p.id)} add={p.you} />
+            <Square show={show} m={show.marks.find((m) => m.id === p.id)} here={here.has(p.id)} add={p.you} asked={p.you && model.fresh} />
           </span>
         ))
       ) : (
@@ -111,6 +114,9 @@ function BandRow({ show, model, now, columns }: { show: HubShow; model: HubModel
         <Art show={show} className={`absolute inset-y-0 left-0 h-full ${tonight ? "" : "opacity-80"} [mask-image:linear-gradient(90deg,#000_30%,transparent)] ${columns ? "w-[72%]" : "w-full"}`} position="50% 22%" />
       </span>
       <span aria-hidden className={`absolute inset-0 -z-[1] ${tonight ? "bg-[linear-gradient(90deg,rgba(11,14,21,.5)_0%,rgba(11,14,21,.55)_40%,rgba(19,24,36,.8)_70%)]" : "bg-[linear-gradient(90deg,rgba(11,14,21,.62)_0%,rgba(11,14,21,.72)_34%,rgba(19,24,36,.9)_60%)]"}`} />
+      <span aria-hidden className="absolute inset-x-0 bottom-0 z-[1] h-[3px] bg-white/10">
+        {show.total > 0 && <i className="block h-full bg-white/55" style={{ width: `${(show.latest / show.total) * 100}%` }} />}
+      </span>
       {mine ? (
         <NavLink href={paths.show(show.seasonId)} channel className={cls}>
           {inside}
@@ -135,7 +141,10 @@ function Groups({ show }: { show: HubShow }) {
       {groups.map((g) => (
         <span key={g.n ?? "rest"} className="flex items-baseline gap-2.5">
           <span className="w-[50px] flex-none text-right">{g.n != null ? <Ep n={g.n} className="text-num" /> : g.people.length === 1 ? <Ep n={g.people[0].seen} className="text-num" /> : <span className="type-small text-white/75">Earlier</span>}</span>
-          <span className={`min-w-0 flex-1 type-small leading-tight ${g.people.some((p) => p.you) ? "font-semibold" : "text-white/85"}`}>{andNames(g.people.map((p) => p.name), 3)}</span>
+          <span className={`min-w-0 flex-1 type-small leading-tight ${g.people.some((p) => p.you) ? "font-semibold" : "text-white/85"}`}>
+            {andNames(g.people.map((p) => p.name), 3)}
+            {g.people.some((p) => p.you && p.seen < show.latest) && ` · ${show.latest - g.people.find((p) => p.you)!.seen} to watch`}
+          </span>
         </span>
       ))}
     </span>
@@ -162,14 +171,21 @@ export function Board({ model, now, onGuide, under }: { model: HubModel; now: nu
   const on = [...model.shows.filter((s) => !s.over || partway(s)), ...model.theirs.filter((s) => !s.over || partway(s))].sort((a, b) => (a.next?.at ?? 9e15) - (b.next?.at ?? 9e15));
   const done = model.shows.filter((s) => s.over && !partway(s));
   const most = few ? 5 : 4;
-  const rows = on.length ? on.slice(0, most) : done;
-  const over = on.length ? [...on.slice(most), ...done] : [];
+  const kept = on.some((s) => s.marks.some((m) => m.you)) ? [] : done.slice(0, Math.max(0, most - on.length));
+  const rows = [...on.slice(0, most), ...kept];
+  const over = [...on.slice(most), ...done.filter((s) => !kept.includes(s))];
   const more = on.length > most ? `${over.length} more` : `${over.length} finished`;
   return (
     <section data-lab-board={rows.length} className="mt-2">
       <div className="relative">
         {few && (
-          <div className="flex items-end pb-2.5" style={{ paddingLeft: LEFT }}>
+          <div className="flex items-end pb-2.5">
+            {/* The cold read: "nothing says Ep 5 means watched". Said once, in the board's own corner. */}
+            <span className="flex-none pb-0.5 pl-4 type-small leading-tight text-muted-foreground" style={{ width: LEFT }}>
+              The episode
+              <br />
+              we&apos;ve each seen
+            </span>
             {model.people.map((p) => (
               <button key={p.id} type="button" disabled={!model.couch} onClick={() => model.couch && openCouchSheet({ kind: "person", couchId: model.couch.id, userId: p.id })} className="nd-press relative z-[1] flex flex-1 flex-col items-center gap-1.5 pt-3">
                 <Person id={p.id} name={p.name} size={52} />
@@ -192,7 +208,7 @@ export function Board({ model, now, onGuide, under }: { model: HubModel; now: nu
       <div className="flex items-center px-4 type-row">
         <button type="button" onClick={() => openWatching({ kind: "add" })} className="nd-press flex h-12 items-center gap-1.5">
           <Plus className="size-4" aria-hidden />
-          Add a show
+          Another show
         </button>
         {over.length > 0 && (
           <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="nd-press ml-auto flex h-12 items-center gap-1 text-muted-foreground">
@@ -297,12 +313,15 @@ export function Together({ model, now, className = "" }: { model: HubModel; now:
           Episode {s.next!.n}, {inDays(s.next!.at!, now).replace("Tomorrow", "tomorrow")} {hourOf(s.next!.at!)}
         </small>
       </span>
-      <CalendarPlus className="size-5 flex-none text-muted-foreground" aria-hidden />
+      <span className="flex h-9 flex-none items-center gap-1.5 rounded-[2px] px-2.5 text-body-small font-bold outline-1 -outline-offset-1 outline-edge">
+        <CalendarPlus className="size-4" aria-hidden />
+        Plan it
+      </span>
     </button>
   );
 }
 
-export function BoardDirection({ model }: { model: HubModel }) {
+export function BoardDirection({ model }: { model: HubModel; ready?: boolean }) {
   const now = useNow(false);
   const guide = usePushedPage("guide", ["day"]);
   const others = model.people.filter((p) => !p.you);

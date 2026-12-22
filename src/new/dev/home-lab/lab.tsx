@@ -44,7 +44,7 @@ export function HomeLab() {
   return (
     <div className="pb-16" data-lab={d}>
       <TopBar me={me} onProfile={() => setProfile(true)} bell={<NotesBell />} couch={couch ? { name: couch.name, onClick: () => openCouchSheet({ kind: "switch" }) } : null} onStart={() => home && openStartGame({ couchId: couch?.id ?? null })} />
-      <LookProvider look={look}>{settled ? <Direction model={model} /> : <FirstHalf d={d} />}</LookProvider>
+      <LookProvider look={look}>{model && (settled || d === "4") ? <Direction model={model} ready={settled} /> : <FirstHalf d={d} />}</LookProvider>
       <ProfileSheet open={profile} onOpenChange={setProfile} me={me} couch={couch} hub={hub} />
       <CouchPages home={home} couch={couch} hub={hub} />
       {home && <GuidePage home={home} couch={couch} />}

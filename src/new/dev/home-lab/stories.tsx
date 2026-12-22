@@ -33,7 +33,7 @@ function NextLine({ model, now }: { model: HubModel; now: number }) {
           </NavLink>
         );
       })}
-      <button type="button" onClick={() => guide.show()} aria-label="TV guide" className="nd-press grid w-10 flex-none place-items-center border-l border-border text-muted-foreground">
+      <button type="button" onClick={() => guide.show()} aria-label="TV guide" className="nd-press grid w-11 flex-none place-items-center border-l border-border text-muted-foreground">
         <ChevronRight className="size-5" aria-hidden />
       </button>
     </div>
@@ -74,26 +74,26 @@ function TonightCover({ show, model, now }: { show: HubShow; model: HubModel; no
   );
 }
 
-export function StoryCard({ show, lead, number }: { show: HubShow; lead: boolean; number: boolean }) {
+export function StoryCard({ show, lead, number, skip }: { show: HubShow; lead: boolean; number: boolean; skip?: string }) {
   const st = show.story!;
   const long = st.headline.length > 34;
   return (
     <article data-lab-story={show.seasonId} data-lead={lead || undefined}>
       <NavLink href={`${paths.show(show.seasonId, "episodes")}?ep=${st.n}`} className="dark nd-press relative block text-white">
-        <Cover show={show} faces={st.faces} crown={st.faces.some((f) => f.won)} className={lead ? "h-[340px]" : "h-[248px]"} />
+        <Cover show={show} faces={st.faces} className={lead ? "h-[340px]" : "h-[248px]"} />
         <span aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(11,14,21,.28)_0%,transparent_26%,rgba(11,14,21,.5)_60%,var(--background)_100%)]" />
         <span className="absolute inset-x-4 bottom-1">
           <span className="block type-row [text-shadow:0_1px_6px_rgba(0,0,0,.6)]">
-            {show.label}, Episode {st.n}
+            {show.label}, Episode {st.n} · you&apos;ve seen it
           </span>
-          <b className="mt-1.5 block type-title text-balance [text-shadow:0_2px_16px_rgba(0,0,0,.55)]" style={{ fontSize: lead ? (long ? 34 : 40) : 30, lineHeight: 0.92 }}>
+          <h3 className="mt-1.5 block type-title text-balance [text-shadow:0_2px_16px_rgba(0,0,0,.55)]" style={{ fontSize: lead ? (long ? 34 : 40) : 30, lineHeight: 0.92 }}>
             {st.headline}
-          </b>
+          </h3>
         </span>
       </NavLink>
       <div className="px-4 pt-2">
         <SeenBy show={show} n={st.n} className="block text-muted-foreground" />
-        <Talk show={show} story={st} className="mt-3.5" />
+        <Talk show={show} story={st} skip={skip} className="mt-3.5" />
         <Say show={show} n={st.n} className="mt-3.5" />
         {number && <OneNumber show={show} className="mt-3.5 w-full" />}
       </div>
@@ -101,7 +101,7 @@ export function StoryCard({ show, lead, number }: { show: HubShow; lead: boolean
   );
 }
 
-export function StoriesDirection({ model }: { model: HubModel }) {
+export function StoriesDirection({ model }: { model: HubModel; ready?: boolean }) {
   const now = useNow(false);
   const tonight = model.fresh ? null : (model.shows.find((s) => s.next?.at && s.next.at > now && s.next.at - now < 12 * 3600_000) ?? null);
   const stories = model.shows.filter((s) => s.story).sort((a, b) => (b.story!.at ?? 0) - (a.story!.at ?? 0));

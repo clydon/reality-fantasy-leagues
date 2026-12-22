@@ -18,7 +18,7 @@ import { moveHref } from "../../hub/sections";
 import { moveCard } from "../../show/moves";
 import { useStatsPage } from "../../show/stats";
 import { Photo } from "../../show/tonight/parts";
-import { andNames, shortShow, splitAt, type Face, type HubModel, type HubShow, type Mark, type Story } from "./data";
+import { allSeen, andNames, lastWord, shortShow, splitAt, type Face, type HubModel, type HubShow, type Mark, type Story } from "./data";
 
 /** A time never breaks across lines ("Wed 8 PM"). */
 const whole = (s: string) => s.replace(/ /g, " ");
@@ -88,9 +88,9 @@ export function Owe({ model, className = "" }: { model: HubModel; className?: st
   const first = all[0];
   const by = first?.m.deadline ? Date.parse(first.m.deadline) : null;
   const one = all.length === 1;
-  const tag = reveal ? `Ep ${reveal.reveal}` : one ? "Your move" : `${all.length} due`;
-  const title = reveal ? "Reveal the results" : one ? cardOf(first.m, first.s).title : `${all.length} moves for ${withMoves.length === 1 ? withMoves[0].label : `${withMoves.length} shows`}`;
-  const line = reveal ? reveal.label : one ? [first.s.label, by ? `by ${whole(lockTime(by, now))}` : null].filter(Boolean).join(" · ") : by ? `${all.length === 2 ? "Both" : "The first"} by ${whole(lockTime(by, now))}` : null;
+  const tag = reveal ? `Ep ${reveal.reveal}` : one ? "To do" : `${all.length} to do`;
+  const title = reveal ? "Reveal the results" : one ? cardOf(first.m, first.s).title : withMoves.length === 1 ? `Your ${withMoves[0].name.replace(/^The /, "")} games` : `Your games on ${withMoves.length} shows`;
+  const line = reveal ? reveal.label : one ? [`Your ${first.s.name.replace(/^The /, "")} game`, by ? `by ${whole(lockTime(by, now))}` : null].filter(Boolean).join(" · ") : by ? `${all.length === 2 ? "Both" : "The first"} by ${whole(lockTime(by, now))}` : null;
   const to = reveal ? paths.reveal(reveal.seasonId, reveal.reveal!) : one ? moveHref(first.m, first.s.seasonId) : paths.show(first.s.seasonId);
   return (
     <NavLink href={to} data-lab-owe={all.length} className={`nd-press mx-4 flex min-h-[60px] items-stretch overflow-hidden rounded-[3px] bg-plate text-plate-foreground shadow-plate ${className}`}>
@@ -105,9 +105,10 @@ export function Owe({ model, className = "" }: { model: HubModel; className?: st
 }
 
 /** What the couch said about an episode: a GIF whole beside the words, or the words alone; two lines at most, the newest. */
-export function Talk({ show, story, max = 2, className = "" }: { show: HubShow; story: Story; max?: number; className?: string }) {
+export function Talk({ show, story, max = 2, skip, className = "" }: { show: HubShow; story: Story; max?: number; skip?: string; className?: string }) {
   const gif = story.gifs.find((g) => !g.who.you) ?? story.gifs[0];
-  const lines = story.talk.slice(-max);
+  // (`skip`: the line the page has said already.)
+  const lines = story.talk.filter((l) => l.id !== skip).slice(-max);
   if (!gif && !lines.length) return null;
   return (
     <NavLink href={paths.show(show.seasonId, "chat")} data-lab-talk={story.n} className={`nd-press flex items-start gap-3 text-left ${className}`}>
@@ -181,7 +182,7 @@ export function Closed({ show, tall = false }: { show: HubShow; tall?: boolean }
   const have = splitAt(show, r.n).seen.filter((m) => !m.you);
   const last = r.n + r.count - 1;
   return (
-    <div data-lab-closed={show.seasonId} className={`dark relative isolate flex items-stretch overflow-hidden rounded-[4px] text-white ${tall ? "min-h-[136px]" : "min-h-[104px]"}`}>
+    <div data-lab-closed={show.seasonId} className={`dark relative isolate flex items-stretch overflow-hidden rounded-[4px] text-white ${tall ? "min-h-[136px]" : "min-h-[116px]"}`}>
       <Art show={show} className="absolute inset-0 -z-[2] size-full opacity-60" />
       <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(90deg,rgba(11,14,21,.95)_0%,rgba(11,14,21,.86)_56%,rgba(11,14,21,.5)_100%)]" />
       <NavLink href={paths.show(show.seasonId)} channel className="nd-press flex min-w-0 flex-1 flex-col justify-center gap-1 py-3 pl-3.5">
@@ -201,45 +202,67 @@ export function Closed({ show, tall = false }: { show: HubShow; tall?: boolean }
           </span>
         )}
       </NavLink>
-      <NavLink href={paths.watch(show.seasonId)} aria-label={`Watch along with ${show.label}, Episode ${r.n}`} className="nd-press grid w-[72px] flex-none place-items-center">
+      <NavLink href={paths.watch(show.seasonId)} aria-label={`Watch along with ${show.label}, Episode ${r.n}`} className="nd-press grid w-[92px] flex-none place-items-center">
         <span className="grid place-items-center gap-1 text-detail font-bold">
           <span className="grid size-11 place-items-center rounded-full bg-[rgba(11,14,21,.72)] outline-1 -outline-offset-1 outline-white/50">
             <Play className="ml-0.5 size-5 fill-current" aria-hidden />
           </span>
-          Watch
+          Watch along
         </span>
       </NavLink>
     </div>
   );
 }
 
-/** The one number, up to where you are, with the person it's about; it opens that stat. */
+/** The one number, up to where you are: the leader's face, the stat, and the three who lead it on one scale; it opens that stat. */
 export function OneNumber({ show, className = "" }: { show: HubShow; className?: string }) {
   const s = show.stat;
   // The stats page opens over the hub (couch-pages.tsx HubStatsPage), on this stat: Back is the hub.
   const page = useStatsPage();
   if (!s) return null;
   return (
-    <button type="button" onClick={() => page.openAt(s.key, show.seasonId)} data-lab-number={s.key} className={`nd-press flex items-center gap-3.5 overflow-hidden rounded-[4px] bg-card pr-3 text-left ${className}`}>
-      <Photo c={{ name: s.who.name, photo: s.who.photo, tribe: s.who.colour ? { name: "", colour: s.who.colour } : null }} size={92} className="flex-none rounded-none" />
-      <b className="type-score flex-none" style={{ fontSize: s.n > 9 ? 46 : 56 }}>
-        {s.n}
-      </b>
-      <span className="min-w-0 flex-1 py-3">
-        <b className="block type-row leading-tight">
-          {s.who.short}
-          {statSaid(s.n, s.name)}
-        </b>
-        <small className="mt-1 block type-small text-muted-foreground">
-          {show.label}
-          {s.next ? ` · next is ${s.next.short}, ${s.next.n}` : " · nobody else has"}
+    <button type="button" onClick={() => page.openAt(s.key, show.seasonId)} data-lab-number={s.key} className={`nd-press flex items-stretch overflow-hidden rounded-[4px] bg-card text-left ${className}`}>
+      <Photo c={{ name: s.who.name, photo: s.who.photo, tribe: s.who.colour ? { name: "", colour: s.who.colour } : null }} className="w-[92px] flex-none rounded-none" />
+      <span className="min-w-0 flex-1 px-3.5 py-3">
+        <b className="block type-row leading-tight">{s.name.charAt(0).toUpperCase() + s.name.slice(1)}</b>
+        <small className="mt-0.5 block type-small text-muted-foreground">
+          {show.label}, to Ep {show.seen}
         </small>
+        <span className="mt-2 grid grid-cols-[auto_1fr_auto] items-center gap-x-2.5 gap-y-1">
+          {s.top.map((t, i) => (
+            <span key={t.short} className="contents">
+              <span className={`type-small ${i ? "text-muted-foreground" : "font-semibold"}`}>{t.short}</span>
+              <span className="h-2 rounded-[1px] bg-secondary">
+                <i aria-hidden className={`block h-2 rounded-[1px] ${i ? "bg-foreground/40" : "bg-foreground"}`} style={{ width: `${(t.n / s.n) * 100}%` }} />
+              </span>
+              <b className={`type-num ${i ? "text-num-row text-muted-foreground" : "text-num"}`}>{t.n}</b>
+            </span>
+          ))}
+        </span>
       </span>
+      <ChevronRight className="mr-2 size-4 flex-none self-center text-muted-foreground" aria-hidden />
     </button>
   );
 }
-/** The stat after the name: a verb as it's written ("voted with the majority"), else a thing they have ("immunity wins"). */
-const statSaid = (n: number, name: string) => (/^(was|won|voted|played|found|survived|received|was|got|made|cast|earned|used|wore|cried|banished|murdered|recruited|completed|chosen|lost|saved|stood|added|named|picked|sent|had|gave|took|led)\b/i.test(name) ? ` ${name}, ${n} times` : `: ${name}, ${n} times`);
+
+/** The last thing a friend said, on an episode you've seen: one line, opening the chat. */
+export function Word({ model, className = "" }: { model: HubModel; className?: string }) {
+  const w = lastWord(model.shows);
+  if (!w || model.fresh) return null;
+  return (
+    <NavLink href={paths.show(w.show.seasonId, "chat")} data-lab-word={w.line.id} className={`nd-press mx-4 flex min-h-[52px] items-start gap-3 ${className}`}>
+      <Avatar id={w.line.who.id} name={w.line.who.name} size={36} />
+      <span className="min-w-0 flex-1">
+        <span className="block type-row font-normal leading-snug">
+          <b className="font-bold">{w.line.who.name}</b> {w.line.text}
+        </span>
+        <small className="block type-small text-muted-foreground">
+          {w.show.label}, Episode {w.show.story!.n}
+        </small>
+      </span>
+    </NavLink>
+  );
+}
 
 /** The couch so far: a column a person, its titles and its points; then my games in one line. Opens the tables behind it. */
 export function SoFar({ model, className = "" }: { model: HubModel; className?: string }) {
@@ -251,11 +274,20 @@ export function SoFar({ model, className = "" }: { model: HubModel; className?: 
   for (const p of hub?.trophies?.plaques ?? []) for (const w of p.winners) if (w.userId) titles.set(w.userId, (titles.get(w.userId) ?? 0) + 1);
   const few = rows.slice(0, 4);
   const games = model.fresh ? [] : (hub?.games ?? []).filter((g) => !g.archived && (g.chip || g.fact));
-  if (!few.length && !games.length) return null;
+  const shared = allSeen(model);
+  if (!few.length && !games.length && !shared) return null;
   return (
     <section className={`mt-8 ${className}`} data-lab-sofar>
       <SectionHead title="The couch so far" />
       <div className="mx-4 overflow-hidden rounded-[4px] bg-card">
+        {shared > 0 && (
+          <p className="flex items-center gap-3.5 border-b border-border px-3.5 py-3.5" data-lab-shared={shared}>
+            <b className="type-score" style={{ fontSize: 44 }}>
+              {shared}
+            </b>
+            <span className="min-w-0 type-row leading-tight">episodes {model.people.length === 2 ? "you've both" : `all ${model.people.length === 3 ? "three" : model.people.length === 4 ? "four" : model.people.length} of you have`} seen</span>
+          </p>
+        )}
         {few.length > 1 && (
           <button type="button" onClick={ranks.show} className="nd-press block w-full text-left" aria-label="Couch points: who joins in most">
             <span className="flex items-end px-1 pt-3.5">
@@ -263,12 +295,12 @@ export function SoFar({ model, className = "" }: { model: HubModel; className?: 
                 <span key={r.userId} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
                   <Person id={r.userId} name={r.name} you={r.userId === model.me.id} size={36} />
                   <span className="text-detail font-semibold">{r.userId === model.me.id ? "You" : r.name.split(" ")[0]}</span>
-                  <b className={`type-num text-num-lead ${r.place === 1 ? "" : "text-muted-foreground"}`}>{r.total}</b>
+                  <b className="type-num text-num-lead">{r.total}</b>
                 </span>
               ))}
             </span>
             <span className="flex items-center justify-center gap-1 pb-3 pt-1 type-small text-muted-foreground">
-              Couch points{rows.length > few.length ? ` · ${rows.length} on the table` : ""}
+              Couch points, for joining in{rows.length > few.length ? ` · ${rows.length} on the table` : ""}
               <ChevronRight className="size-4" aria-hidden />
             </span>
           </button>
@@ -351,9 +383,9 @@ export function StartOne({ model, className = "" }: { model: HubModel; className
 }
 
 /** "Alex and Jordan are on Ep 8", "Alex is on Ep 8, Jordan is on Ep 3"; past three, the furthest. */
-function whereAll(marks: Mark[]): string {
+export function whereAll(marks: Mark[]): string {
   const at = [...new Set(marks.map((m) => m.seen))].sort((a, b) => b - a).slice(0, 2);
-  return at.map((n) => ((xs) => `${andNames(xs)} ${xs.length > 1 ? "are" : "is"} on Ep ${n}`)(marks.filter((m) => m.seen === n).map((m) => m.name))).join(", ");
+  return at.map((n) => ((xs) => `${andNames(xs)} ${xs.length > 1 || xs[0] === "You" ? "are" : "is"} on Ep ${n}`)(marks.filter((m) => m.seen === n).map((m) => m.name))).join(", ");
 }
 
 /** Someone new: the one question that opens everything else. */
@@ -373,7 +405,7 @@ export function HowFar({ model, className = "" }: { model: HubModel; className?:
           How far are you on {show.label}?
         </h1>
         <p className="mt-2.5 type-body text-white/85">
-          {show.latest} episodes are out. {others.length ? `${whereAll(others)}.` : ""} Nothing past yours is ever shown.
+          {show.latest} episodes are out. {others.length ? `${whereAll(others)}.` : ""} You&apos;ll never see past the one you pick.
         </p>
         <div className="mt-4 overflow-hidden rounded-[4px] bg-card text-foreground">
           {[

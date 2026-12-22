@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports */
 // Dev-only: phone shots of the hub and its design lab (docs/design-round/hub-r2-*.md; src/new/dev/home-lab/), for a world brought up by
 // hub-round-world.js. Each frame is the first phone view (<view>.png, and <view>-667.png on a short phone with --short) and the whole
 // page (<view>-whole.png). Views:

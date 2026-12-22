@@ -49,7 +49,8 @@ export interface Stat {
   n: number;
   name: string;
   who: Face;
-  next: { short: string; n: number } | null;
+  /** The three who have the most of it, the leader first. */
+  top: { short: string; n: number }[];
   /** How far it stands out, to choose between shows. */
   score: number;
 }
@@ -153,7 +154,7 @@ function storyOf(name: string, total: number, over: boolean, r: Reads | undefine
   const written = e.headline ? sentence(e.headline, names) : null;
   const headline = winners.length
     ? `${winners.length > 2 ? `${winners.length} of them` : winners.map((w) => short(w.name)).join(" and ")} won ${name}`
-    : (written ?? (out ? `${faces.map((f) => f.short).join(" and ")} left` : (e.title ?? `Episode ${e.number}`)));
+    : (written ?? (out ? `${faces.map((f) => f.short).join(" and ")} left` : (e.title ? `“${e.title}”` : `Episode ${e.number}`)));
   const at = e.airAt ? Date.parse(e.airAt) : null;
   const talk = (r?.chat?.messages ?? [])
     .filter((m) => m.type === "message" && !m.folded && m.text && !m.gif && (at == null || Date.parse(m.at) >= at))
@@ -181,7 +182,7 @@ function statOf(stats: SeasonStats | undefined): Stat | null {
     if (!a || a.n < 3 || (b && b.n === a.n)) continue;
     const score = (a.n - (b?.n ?? 0)) / Math.sqrt(a.n) + (a.c.out == null || a.c.finish ? 0.4 : 0) + (rows.length < 6 ? 0.2 : 0);
     if (!best || score > best.score)
-      best = { key: s.key, n: a.n, name: lower(s.name), who: { name: a.c.name, short: a.c.first, photo: a.c.photo, colour: stats.groups?.find((g) => g.name === a.c.group)?.colour ?? null }, next: b ? { short: b.c.first, n: b.n } : null, score };
+      best = { key: s.key, n: a.n, name: lower(s.name), who: { name: a.c.name, short: a.c.first, photo: a.c.photo, colour: stats.groups?.find((g) => g.name === a.c.group)?.colour ?? null }, top: rows.slice(0, 3).map((x) => ({ short: x.c.first, n: x.n })), score };
   }
   return best;
 }
@@ -252,7 +253,8 @@ export function useHubModel(home: Home | undefined, couch: Couch | null, hub: Co
       allShare: others.every((m) => m.watching.length > 0),
       fresh: shows.length > 0 && shows.every((s) => !s.seen),
       guestGame: guest ? { name: guest.games.find((g) => g.yourRole)!.name, show: shows.find((s) => s.seasonId === guest.seasonId)!, with: others.map((m) => firstOf(m.name)) } : null,
-      watching: hub?.watching ?? [],
+      // In the couch's own order, as every list of people here.
+      watching: [...(hub?.watching ?? [])].sort((a, b) => people.findIndex((p) => p.id === a.userId) - people.findIndex((p) => p.id === b.userId)),
       hub,
       home,
     },
@@ -268,6 +270,12 @@ export const andNames = (names: string[], few = 3): string => {
 export const haveSeen = (marks: Mark[]): string => (marks.length === 1 ? (marks[0].you ? "Only you have" : `${marks[0].name} has`) : `${andNames(marks.map((m) => m.name))} have`);
 /** Who's where on an episode: who has seen it, and who hasn't got there. */
 export const splitAt = (s: HubShow, n: number) => ({ seen: s.marks.filter((m) => m.seen >= n), behind: s.marks.filter((m) => m.seen < n) });
+
+/** The last thing someone else said about an episode you've seen. */
+export const lastWord = (shows: HubShow[]) => shows.flatMap((show) => (show.story ? show.story.talk.filter((line) => !line.who.you).map((line) => ({ show, line })) : [])).sort((a, b) => b.line.at - a.line.at)[0] ?? null;
+
+/** How many episodes everyone on the couch has seen (only while everyone shares where they are, and only on shows all of them watch). */
+export const allSeen = (model: HubModel) => (model.people.length < 2 || !model.allShare ? 0 : model.shows.filter((s) => s.marks.length === model.people.length).reduce((t, s) => t + Math.min(...s.marks.map((m) => m.seen)), 0));
 
 /** What two people have both seen, show by show, the furthest along first. */
 export const between = (shows: HubShow[], id: string) =>
