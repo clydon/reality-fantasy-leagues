@@ -82,6 +82,14 @@ test("a game over live, read at your moment on it: its plays up to you, the late
     assert.equal(end.slate.get(2).get("2").status, "pre");
     assert.equal(yards(end.lines.get(2)), yards(kept.lines), "one game's, never both");
     assert.deepEqual([...new Set(asked)], ["1"], "only the game that was on is asked for");
+    // A moment for each game (lane 6 part 64): the one you're behind on cut at yours, the others as they stand now.
+    const each = { all: null, on: { 1: half } };
+    const m = gamesFrom(state, data, { live: (await liveLines(data.rows, { at: each }))?.games, at: each });
+    assert.deepEqual([m.slate.get(2).get("1").status, m.slate.get(2).get("2").status], ["in", "final"]);
+    assert.deepEqual(Object.fromEntries(m.slate.get(2).get("1").sides.map((s) => [s.id, s.score])), want.score);
+    // Watched as if live, no clock kept: still to play, whatever the server knows.
+    const taped = gamesFrom(state, data, { at: { all: null, on: { 1: 0 } } });
+    assert.equal(taped.slate.get(2).get("1").status, "pre");
     // Live (no moment): both, as ever.
     assert.ok(gamesFrom(state, data).done.has(2));
   } finally {

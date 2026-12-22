@@ -8,6 +8,7 @@ import { Sheet } from "../ui/sheet";
 import { Btn } from "../ui/parts";
 import { paths } from "../routes";
 import { useSportsHeld } from "../data";
+import { setPlaceMoved } from "./place";
 import { setShowAsker, setShownReread } from "./scores";
 
 // The user, 2026-12-13 (BACKLOG 471): at your own pace, showing a game's score "spoils it", so it locks you into the games you play
@@ -26,6 +27,9 @@ const MOVE: Record<string, { noun: string; set: string }> = {
 };
 
 const listOf = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+/** What counts a season's games for you: read again when you go behind live on one, or stop being (place.ts setPlaceMoved). */
+const COUNTS = new Set(["games", "game", "sports-results", "home", "episodes", "archive"]);
 
 export function ShowAsk() {
   const [ask, setAsk] = useState<Ask | null>(null);
@@ -50,7 +54,13 @@ export function ShowAsk() {
     });
     // A shown score, and a game counted as watched with it, reads again once it's kept: its points, its pays, its moves now closed.
     setShownReread(() => void client.invalidateQueries({ queryKey: ["new-design"] }));
-    return () => (setShowAsker(null), setShownReread(null));
+    // Behind live now: what was read live is dropped, not shown once more while the new read is asked.
+    setPlaceMoved((behind) => {
+      const counts = { queryKey: ["new-design"], predicate: (q: { queryKey: readonly unknown[] }) => COUNTS.has(String(q.queryKey[1])) };
+      if (behind) client.removeQueries({ ...counts, type: "inactive" });
+      void client.invalidateQueries(counts);
+    });
+    return () => (setShowAsker(null), setShownReread(null), setPlaceMoved(null));
   }, [client]);
   // A week that has aged out of the hold counts as seen from this read on (held.ts ageMarks): what was read beside it said it was
   // waiting for you ("Wk 11's results are waiting for you", gone on the next open: lane 6 part 59), so it's read again. Never

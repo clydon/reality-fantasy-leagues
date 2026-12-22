@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { momentMarkOf } = jiti("../src/lib/sports/moment-read.ts");
+const { momentMarkOf, momentsFrom, momentsWith, momentFor, momentsKey } = jiti("../src/lib/sports/moment-read.ts");
 
 const held = { everything: false, ownMark: false, mark: 4, episode: 5, unseen: 0 };
 
@@ -77,4 +77,56 @@ test("a game on with no plays in yet starts at its own start, never 'not played 
 test("before the start, or with no start known: nothing to watch from", () => {
   assert.equal(startMoment([], false, kick), null);
   assert.equal(startMoment([], true, null), null);
+});
+
+// Lane 6 part 64 (BACKLOG 653): a season's games as its page, Home's row and the Games sheet may tell them while you're behind on one.
+const MIN = 60_000;
+const NOW = Date.parse("2026-12-20T20:00:00Z");
+const started = NOW - 100 * MIN;
+const clock = (behind, wall = NOW, running = true) => ({ mode: "synced", at: wall - behind * MIN, wall, running });
+const row = (o) => ({ event: "1", episode: 5, clock: null, place: null, taped: false, startsAt: started, finalAt: null, ...o });
+
+test("behind live on a game being watched: it and the rest of the season at your moment", () => {
+  const m = momentsFrom([row({ clock: clock(20) })], NOW);
+  assert.deepEqual(m, { all: NOW - 20 * MIN, on: { 1: NOW - 20 * MIN }, before: 4 });
+  assert.equal(momentFor(m, "2"), NOW - 20 * MIN, "another game of the week, as the watch along has it");
+});
+
+test("a clock paused and left holds its own game, and no other", () => {
+  const wall = NOW - 60 * MIN;
+  const place = { mode: "synced", moment: wall - 5 * MIN, wall, running: false };
+  const m = momentsFrom([row({ clock: clock(5, wall, false), place })], NOW);
+  assert.deepEqual(m, { all: null, on: { 1: wall - 5 * MIN }, before: 4 });
+  assert.equal(momentFor(m, "2"), undefined, "as it stands now");
+  const just = NOW - 5 * MIN;
+  assert.equal(momentsFrom([row({ clock: clock(5, just, false), place: { ...place, moment: just - 5 * MIN, wall: just } })], NOW).all, just - 5 * MIN, "paused a moment ago: still watching");
+});
+
+test("live, past its final, or not begun: nothing is held", () => {
+  assert.equal(momentsFrom([], NOW), null);
+  assert.equal(momentsFrom([row({ clock: { mode: "live" } })], NOW), null);
+  assert.equal(momentsFrom([row({ clock: clock(20), finalAt: NOW - 30 * MIN })], NOW), null, "your clock is past it");
+  assert.equal(momentsFrom([row({ clock: clock(20), startsAt: NOW + 5 * MIN })], NOW), null);
+  assert.notEqual(momentsFrom([row({ clock: clock(20), finalAt: NOW - 10 * MIN })], NOW), null, "over live, not where you are");
+});
+
+test("watched as if live with no clock kept: as if it hadn't begun, the other games as they stand", () => {
+  assert.deepEqual(momentsFrom([row({ taped: true })], NOW), { all: null, on: { 1: 0 }, before: 4 });
+});
+
+test("two games behind at once: each at its own moment; the rest at the later one", () => {
+  const m = momentsFrom([row({ clock: clock(20) }), row({ event: "2", episode: 3, clock: clock(40) })], NOW);
+  assert.deepEqual([momentFor(m, "1"), momentFor(m, "2"), momentFor(m, "3")], [NOW - 20 * MIN, NOW - 40 * MIN, NOW - 20 * MIN]);
+  assert.equal(m.before, 2, "a pick waits at the week before the first of them");
+  // The first's watch along: the second never past yours there.
+  const at = momentsWith(NOW - 20 * MIN, "1", m);
+  assert.deepEqual([momentFor(at, "1"), momentFor(at, "2")], [NOW - 20 * MIN, NOW - 40 * MIN]);
+  assert.equal(momentsWith(NOW - 40 * MIN, "2", m), NOW - 40 * MIN, "the first is ahead of the second's: one moment does");
+  assert.notEqual(momentsKey(m), momentsKey(at));
+});
+
+test("a clock's moment moves in steps, so a page asked again at once is the same read", () => {
+  const key = (t) => momentsKey(momentsFrom([row({ clock: clock(20) })], t));
+  assert.equal(key(NOW), key(NOW + 9_000));
+  assert.notEqual(key(NOW), key(NOW + 10_000));
 });

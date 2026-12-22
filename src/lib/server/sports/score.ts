@@ -7,6 +7,7 @@ import type { SportsGameFacts } from "@/lib/game/game-spec";
 import type { LeagueState } from "@/lib/game/types";
 import type { CategoryDefs } from "@/lib/game/sequence/categories";
 import { BoutSport, PLAYOFFS, TeamSport, boutsOf, groupOf, partGame, playoffsFacts, playoffsStart, renamed, sportOf, storedFacts, type PlayWindow, type PlayoffGame, type StatBout, type StoredFinal, type StoredGame, type StoredPeople, type StoredShape, type Stats } from "@/lib/sports";
+import { momentFor, momentsKey, type At } from "@/lib/sports/moment-read";
 import { pool } from "../db";
 import { frozen } from "../request-once";
 import { sportsProviders } from "./index";
@@ -192,7 +193,7 @@ export async function leagueGames(state: LeagueState, o: { mark?: number | null;
  * `at` (lane 6 part 58, ms): every game as it stood then (live-lines.ts rowAt): one that starts later still to play, one being played
  * then its cut (`live`, a final's too), or nothing of it when it can't be cut.
  */
-export function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | null; now?: Date; live?: Map<string, StoredGame>; at?: number } = {}): LeagueGames | undefined {
+export function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: number | null; now?: Date; live?: Map<string, StoredGame>; at?: At } = {}): LeagueGames | undefined {
   const { rows, cast, slated } = data;
   if (!rows.length) return undefined;
   // Docs/PLAN-make-a-game.md step 1: a game on part of a game scores its one game's part (its plays inside it), decided the moment
@@ -279,7 +280,8 @@ export function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: numb
     const early = Number(r.episode) < (lastOf.get(`${r.provider}|${r.league}|${r.event_id}`) ?? 0);
     const stood = early && statusOf(r, now) === "final" ? "in" : statusOf(r, now);
     // At a viewer's moment (`at`): a game after it is still to play; one being played then is on, its score its cut's or none.
-    const told = o.at === undefined || stood === "off" ? "whole" : rowAt(r, o.at);
+    const at = momentFor(o.at, event);
+    const told = at === undefined || stood === "off" ? "whole" : rowAt(r, at);
     const over = told === "cut" && !!o.live?.get(keyOf(r))?.final;
     const was = told === "pre" ? "pre" : told === "cut" && !over && stood === "final" ? "in" : stood;
     // Step 1.1, part 3: a game being played, its lines so far (never a race weekend's earlier session: it's scored on its last). The
@@ -625,7 +627,7 @@ export function forgetSeasonRows() {
  * stood then, a game over since cut there too (lane 6 part 58; live-lines.ts: a viewer behind live on their own clock, at their
  * moment; season-games.ts decides who may ask).
  */
-export async function stampStats(state: LeagueState, o: { live?: boolean; at?: number } = {}): Promise<LeagueState> {
+export async function stampStats(state: LeagueState, o: { live?: boolean; at?: At } = {}): Promise<LeagueState> {
   if (!StateLogic.StatsLogic.reads(state)) return state;
   const s = (state.settings ?? {}) as { showId?: string; wikiSeason?: unknown };
   const which = `${s.showId}/${s.wikiSeason}`;
@@ -666,7 +668,7 @@ export async function stampStats(state: LeagueState, o: { live?: boolean; at?: n
     });
     if (live || o.at !== undefined) {
       // At a moment, each game as it stood then, the ones over since too (gamesFrom's `at`), with or without a game on.
-      const liveKey = o.at === undefined ? `${key}|${live!.version}` : `${print.rows}|${cast}${partKey}|${live?.version ?? ""}@${o.at}`;
+      const liveKey = o.at === undefined ? `${key}|${live!.version}` : `${print.rows}|${cast}${partKey}|${live?.version ?? ""}@${momentsKey(o.at)}`;
       // A read at a moment (`at`) kept apart from the live one, so neither puts the other out.
       const lid = o.at === undefined ? id : `${id}|at`;
       let lhit = liveStamps.get(lid);

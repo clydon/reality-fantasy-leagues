@@ -19,6 +19,7 @@ import { matchNow, type GlanceBank, type GlanceBracket, type GlanceCats, type Gl
 import Bracket from "@/lib/game/sequence/bracket.js";
 import { drawNow } from "./score";
 import { sportsProviders } from "./index";
+import { momentsIn } from "./places";
 import { stopwatch } from "../timing";
 import type { SportsProvider } from "./types";
 
@@ -445,7 +446,7 @@ export function resultFrom(p: SportPart, game: { leagueId: string; name: string 
 /** One game's result for one account graded whole, every final counted whatever they hold (the push at a sports game's final:
  *  game-pushes.ts, which decides what each reader may be told), with its season's games. Null: no seat of theirs to play. */
 export async function resultForGame(user: SessionUser, seasonId: string, leagueId: string): Promise<{ result: SportResult; events: SeasonEvents } | null> {
-  const [{ here }, events] = await Promise.all([gamesHere(user, seasonId, null, null, new Set([leagueId])), eventsOf(seasonId)]);
+  const [{ here }, events] = await Promise.all([gamesHere(user, seasonId, null, null, new Set([leagueId]), { whole: true }), eventsOf(seasonId)]);
   const h = here.find((x) => x.game.leagueId === leagueId && !x.readOnly && !x.watcher && !!x.playerId);
   return h ? { result: await resultOf(user, seasonId, { ...h, mark: null }, events), events } : null;
 }
@@ -556,9 +557,12 @@ async function viaCards(user: SessionUser, seasons: string[], via: SportsVia, sw
       return { seasonId, events, list: list.filter((g) => g.yourRole && !g.liveCall) };
     })
   );
+  // Lane 6 part 64: and every game of a season with a game you're behind on, read at your moment (a card says it as it stands live).
+  const behind = await momentsIn(user.id);
+  const inFull = (seasonId: string, g: Game) => g.ownPace || behind.has(seasonId);
   const paced = await Promise.all(
     listed.map(({ seasonId, events, list }) => {
-      const ids = new Set(list.filter((g) => g.ownPace).map((g) => g.leagueId));
+      const ids = new Set(list.filter((g) => inFull(seasonId, g)).map((g) => g.leagueId));
       return ids.size ? readToday(user, seasonId, events, sw, ids) : new Map<string, SportResult>();
     })
   );
@@ -574,7 +578,7 @@ async function viaCards(user: SessionUser, seasons: string[], via: SportsVia, sw
   for (const r of seated.rows) if (r.player_id) seat.set(r.league_id, { playerId: r.player_id, marked: r.results_seen_through });
   const wants = listed.flatMap(({ seasonId, list }) =>
     list
-      .filter((g) => !g.ownPace && seat.has(g.leagueId))
+      .filter((g) => !inFull(seasonId, g) && seat.has(g.leagueId))
       .map((g) => {
         const mine = seat.get(g.leagueId)!;
         const seen = marks.get(seasonId) ?? 0;
@@ -586,22 +590,22 @@ async function viaCards(user: SessionUser, seasons: string[], via: SportsVia, sw
   const cardOf = (leagueId: string) => cards.get(`${leagueId}|${seat.get(leagueId)?.playerId ?? ""}`);
   // The games their cards say are read today's way, and a game you have a seat in with no card or no sports part (making it failed,
   // logged: a part only another screen reads costs these results nothing, the hub's review).
-  const todays = (g: Game) => {
-    if (g.ownPace || !seat.has(g.leagueId)) return false;
+  const todays = (seasonId: string, g: Game) => {
+    if (inFull(seasonId, g) || !seat.has(g.leagueId)) return false;
     const s = cardOf(g.leagueId)?.list.sport;
     return !s || !!s.today;
   };
   const today = await Promise.all(
     listed.map(({ seasonId, events, list }) => {
-      const ids = new Set(list.filter(todays).map((g) => g.leagueId));
+      const ids = new Set(list.filter((g) => todays(seasonId, g)).map((g) => g.leagueId));
       return ids.size ? readToday(user, seasonId, events, sw, ids) : new Map<string, SportResult>();
     })
   );
   return listed.map(({ seasonId, events, list }, i) => {
     const results: SportResult[] = [];
     for (const g of list) {
-      if (g.ownPace || todays(g)) {
-        const r = (g.ownPace ? paced : today)[i].get(g.leagueId);
+      if (inFull(seasonId, g) || todays(seasonId, g)) {
+        const r = (inFull(seasonId, g) ? paced : today)[i].get(g.leagueId);
         if (r) results.push(r);
         continue;
       }

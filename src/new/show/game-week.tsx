@@ -635,7 +635,7 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                     <span className={`type-num text-num leading-none ${held || unplayed || projWhen === "before" ? "text-muted-foreground" : ""}`} data-team-points={held ? "held" : unplayed ? "to come" : points}>
                       {held || unplayed ? "–" : projWhen === "before" ? fmt(proj!) : fmt(points)}
                     </span>
-                    {projWhen === "before" && <small className="mt-1 text-detail leading-none text-muted-foreground" data-team-proj={proj}>proj</small>}
+                    {projWhen === "before" && !held && <small className="mt-1 text-detail leading-none text-muted-foreground" data-team-proj={proj}>proj</small>}
                     {projWhen === "during" && <small className="mt-1 text-detail leading-none text-muted-foreground" data-team-proj={proj}>{`of ${fmt(proj!)} proj`}</small>}
                     {projWhen === "after" && !held && (
                       <small className={`mt-1 text-detail leading-none ${points >= proj! ? "font-semibold text-good" : "text-muted-foreground"}`} data-team-proj={proj}>

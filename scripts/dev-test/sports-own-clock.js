@@ -6,6 +6,8 @@
 //        [--words="Q1 9:30"]   where that is, as the watch along would have kept it
 //   node scripts/dev-test/sports-own-clock.js --who=alex --event=EJ --clear         live again (nothing kept)
 //        [--world=.ui-atlas/redesign-map/world.json] [--league=football/zt-scf] [--taped]   as if live (POST /api/sports/recordings)
+//        [--paused=90]   the clock paused, left that many minutes ago (lane 6 part 64: it holds its own game and no other)
+//   --who=season:ann   a person of a world's own game (sports-cats-world.js, whose people are the game's: `games.<key>.users`)
 //
 // Needs the world up and the app at BASE; zt people only. The world's `down` takes the rows with its people.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
@@ -19,19 +21,21 @@ const W = JSON.parse(fs.readFileSync(arg("world", ".ui-atlas/redesign-map/world.
 const league = arg("league", "football/zt-scf");
 
 (async () => {
-  const who = arg("who", "alex");
+  const [key, name] = arg("who", "alex").includes(":") ? arg("who", "").split(":") : [null, arg("who", "alex")];
+  const who = name;
   const game = String(W.events?.[arg("event", "EJ")] ?? arg("event", ""));
-  const me = await api({ user: `zt_nd_${who}`, pass: "zt-pass-12345" });
+  const me = await api({ user: key ? W.games[key].users[who] : `zt_nd_${who}`, pass: "zt-pass-12345" });
   if (has("taped")) {
     const r = await me.call("POST", "/api/sports/recordings", { game, league, on: !has("clear") });
     return console.log(who, "as if live:", r.status);
   }
-  const wall = Date.now();
+  const running = !arg("paused", "");
+  const wall = Date.now() - Number(arg("paused", "0")) * 60_000;
   const at = wall - Number(arg("behind", "20")) * 60_000;
   const r = await me.call(
     "POST",
     "/api/sports/places",
-    has("clear") ? { game, league, place: null } : { game, league, place: { wall, moment: at, words: arg("words", "") || null, mode: "synced", running: true }, clock: { mode: "synced", at, wall, running: true } }
+    has("clear") ? { game, league, place: null } : { game, league, place: { wall, moment: at, words: arg("words", "") || null, mode: "synced", running }, clock: { mode: "synced", at, wall, running } }
   );
   console.log(who, has("clear") ? "live again:" : `${arg("behind", "20")} minutes behind on ${game}:`, r.status);
 })().catch((e) => (console.error(e.message), process.exit(1)));

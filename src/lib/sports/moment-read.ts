@@ -2,6 +2,7 @@
 // clock: a categories week so far at your moment), and at what mark. The read cuts the games being played at the moment
 // (final.ts gameAt, live-lines.ts `at`), so nothing past where you are is read; this says whose read may count that week at all.
 // Pure: season-games.ts momentMark reads the facts, tests/sports-moment-read.test.js the rule.
+import { behindAt, ownMoment } from "./moment-table";
 import type { Play } from "./sport";
 
 export interface MomentFacts {
@@ -45,6 +46,79 @@ export function toldAt(g: { startsAt: number | null; finalAt: number | null }, a
   if (g.finalAt !== null && g.finalAt <= at) return "whole";
   if (g.startsAt !== null && g.startsAt < at - OVER_BY_MS) return "whole";
   return "cut";
+}
+
+/**
+ * Where each of a season's games is read at (lane 6 part 64, BACKLOG 653): `on`, a game you're behind on, at your own moment on it;
+ * `all`, every other game (null: as it stands now). A plain number: every game at that moment.
+ */
+export type At = number | { all: number | null; on: Record<string, number> };
+/** The same, with the mark a game that can't be told part-way waits at (`before`: picks', Squares'; the week before the first one
+ *  you're behind on), as someone holding that week's scores reads it. */
+export type Moments = Exclude<At, number> & { before: number };
+
+/** The moment one game is read at; undefined: as it stands now. */
+export const momentFor = (at: At | undefined, event: string | number): number | undefined =>
+  at === undefined || typeof at === "number" ? at : (at.on[String(event)] ?? at.all ?? undefined);
+
+/** `at` as a key: two reads with the same one say the same. */
+export const momentsKey = (at: At): string =>
+  typeof at === "number"
+    ? String(at)
+    : `${at.all ?? ""}/${Object.keys(at.on)
+        .sort()
+        .map((id) => `${id}:${at.on[id]}`)
+        .join(",")}`;
+
+/** One of a season's games you've a clock of your own on, or watch as if live, and haven't shown (sports/places.ts momentsIn). */
+export interface BehindRow {
+  event: string;
+  episode: number;
+  clock: Parameters<typeof ownMoment>[0];
+  place: Parameters<typeof ownMoment>[1];
+  taped: boolean;
+  startsAt: number | null;
+  finalAt: number | null;
+}
+
+/** Away from a game longer than this, you aren't watching it now (the watch along's Welcome back: watch-from.tsx AWAY_MS). */
+const WATCHING_MS = 15 * 60_000;
+/** A clock's moment in whole steps, so a page asked again within one is answered by what was worked out. */
+const STEP_MS = 10_000;
+
+/**
+ * A season's games as someone behind live on some of them may be told them, or null with none (every read as ever). The one you're
+ * behind on is told at your moment on it, always: watched as if live with no clock kept, as if it hadn't begun. While you're watching
+ * (its clock running, or left under 15 minutes ago) the rest of the season stands at that moment too, as the watch along says the week,
+ * so the two never say two numbers; a clock you paused and left holds its own game and no other.
+ */
+export function momentsFrom(rows: BehindRow[], now: number): Moments | null {
+  const on: Record<string, number> = {};
+  let all: number | null = null;
+  let before = Infinity;
+  const wait = (r: BehindRow, at: number) => {
+    on[r.event] = at;
+    before = Math.min(before, Math.max(0, r.episode - 1));
+  };
+  for (const r of rows) {
+    if (r.startsAt !== null && r.startsAt > now) continue;
+    if (!behindAt(r.clock, r.place, r.finalAt, now)) {
+      if (r.taped) wait(r, 0);
+      continue;
+    }
+    const at = Math.floor(ownMoment(r.clock, r.place, now)! / STEP_MS) * STEP_MS;
+    wait(r, at);
+    const running = r.clock?.mode === "synced" ? !!r.clock.running : !!r.place?.running;
+    const watching = running || (!!r.place && now - r.place.wall < WATCHING_MS);
+    if (watching && (all === null || at > all)) all = at;
+  }
+  return Object.keys(on).length ? { all, on, before } : null;
+}
+
+/** The season read at `at`, your moment on `event` (the watch along's), with any other game you're behind on never past yours there. */
+export function momentsWith(at: number, event: string, m: Moments | null): At {
+  const on = Object.entries(m?.on ?? {}).filter(([id, t]) => id !== event && t < at);
+  return on.length ? { all: at, on: Object.fromEntries(on) } : at;
 }
 
 /** A game's view as the read above needs it: a team game, a categories game, the weeks it counts. */

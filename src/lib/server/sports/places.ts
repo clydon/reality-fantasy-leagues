@@ -2,6 +2,8 @@
 // place.ts) and your clock on the game, so every device you sign in on says "You're at the half" and asks Welcome back. A row a game,
 // kept 3 days (nobody comes back to a game much past that); now and then the older rows go.
 import { HttpError, pool } from "@/lib/server/db";
+import { once } from "@/lib/server/request-once";
+import { momentsFrom, type BehindRow, type Moments } from "@/lib/sports/moment-read";
 import { behindAt, ownMoment } from "@/lib/sports/moment-table";
 
 export interface PlaceRow {
@@ -102,4 +104,34 @@ export async function momentsOn(userId: string, events: string[], now = Date.now
     out.set(String(r.game_id), { moment, reached: (m) => Math.min(now, running ? wall + Math.max(0, m - at) : wall) });
   }
   return out;
+}
+
+/**
+ * Each season of someone's with a game they're behind live on, and where its games are told them (moment-read.ts momentsFrom: lane 6
+ * part 64, BACKLOG 653): every read of your games on a season asks it (season-games.ts), so a season's page, its row on Home and on the
+ * Games sheet say what the watch along says, and a picks game nothing of how it ended. A game shown isn't one of them. One read a request, both tables by their
+ * person's key: nothing for anyone with no clock kept.
+ */
+export function momentsIn(userId: string, now = Date.now()): Promise<Map<string, Moments>> {
+  return once(`moments-in:${userId}`, async () => {
+    const { rows } = await pool.query(
+      `SELECT DISTINCT ON (e.season_id, e.event_id) e.season_id, e.event_id, e.episode, k.place, k.clock, k.taped, COALESCE(f.starts_at, e.starts_at) AS starts_at,
+              CASE WHEN f.final THEN f.final_at END AS final_at
+         FROM (SELECT COALESCE(p.game_id, r.game_id) AS game_id, COALESCE(p.league, r.league) AS league, p.place, p.clock, r.game_id IS NOT NULL AS taped
+                 FROM (SELECT * FROM sports_places WHERE user_id = $1 AND updated_at > now() - interval '${KEEP}') p
+                 FULL JOIN (SELECT * FROM sports_recordings WHERE user_id = $1) r ON r.game_id = p.game_id) k
+         JOIN season_events e ON e.provider = 'espn' AND e.league = k.league AND e.event_id = k.game_id
+         LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+        WHERE NOT EXISTS (SELECT 1 FROM sports_shown s WHERE s.user_id = $1 AND s.event_id = e.event_id)
+        ORDER BY e.season_id, e.event_id, e.episode`,
+      [userId]
+    );
+    const time = (x: unknown) => (x ? new Date(x as string).getTime() : null);
+    const seasons = new Map<string, BehindRow[]>();
+    for (const r of rows) {
+      const row: BehindRow = { event: String(r.event_id), episode: Number(r.episode), clock: clockOf(r.clock) as BehindRow["clock"], place: placeOf(r.place), taped: !!r.taped, startsAt: time(r.starts_at), finalAt: time(r.final_at) };
+      seasons.set(r.season_id, [...(seasons.get(r.season_id) ?? []), row]);
+    }
+    return new Map([...seasons].flatMap(([id, list]) => ((m) => (m ? [[id, m] as const] : []))(momentsFrom(list, now))));
+  });
 }

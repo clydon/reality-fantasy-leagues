@@ -1,5 +1,5 @@
 import { TeamSport, gameAt, sportOf, storedGame, type EspnSummary, type StoredGame } from "@/lib/sports";
-import { OVER_BY_MS, toldAt } from "@/lib/sports/moment-read";
+import { OVER_BY_MS, momentFor, toldAt, type At } from "@/lib/sports/moment-read";
 import { allowed, keptAnswer, liveAnswer } from "./live-proxy";
 import { requestSports } from "./request-sports";
 import { sportsTape } from "./index";
@@ -75,9 +75,10 @@ const PARSED_MAX = 100;
  * null when none is. A league whose slug starts "zt-" is a check's: asked only of a stand-in, never ESPN. `now` is for checks.
  * `at` (lane 6 part 43, ms): each as it stood then (final.ts gameAt: its plays up to a viewer's moment behind live), one that can't be
  * cut left out; begun with nothing in yet, still a game being played (level, every count none). At a moment a game over since is read
- * too (lane 6 part 58: rowAt "cut"), its settled answer asked once; one that starts after it isn't.
+ * too (lane 6 part 58: rowAt "cut"), its settled answer asked once; one that starts after it isn't. Lane 6 part 64: a moment for each
+ * game (moment-read.ts Moments), the ones with none as they stand now.
  */
-export async function liveLines(rows: LiveRow[], o: { now?: number; at?: number } = {}): Promise<LiveLines | null> {
+export async function liveLines(rows: LiveRow[], o: { now?: number; at?: At } = {}): Promise<LiveLines | null> {
   const now = o.now ?? Date.now();
   // A check's request through `next dev` (apiRoute: its stand-in, or none), else what a check in-process set, else a local test
   // server's tape (sportsTape), else ESPN.
@@ -85,10 +86,11 @@ export async function liveLines(rows: LiveRow[], o: { now?: number; at?: number 
   const base = asked !== undefined ? asked : standIn !== undefined ? standIn : (sportsTape() ?? undefined);
   if (base === null) return null;
   const seen = new Set<string>();
-  const want: { key: string; sport: TeamSport; host: "site"; url: string }[] = [];
+  const want: { key: string; sport: TeamSport; host: "site"; url: string; at: number | undefined }[] = [];
   for (const r of rows) {
     const key = keyOf(r);
-    const ask = o.at === undefined ? beingPlayed(r, now) : rowAt(r, o.at) === "cut" && (r.final || beingPlayed(r, now));
+    const at = momentFor(o.at, r.event_id);
+    const ask = at === undefined ? beingPlayed(r, now) : rowAt(r, at) === "cut" && (r.final || beingPlayed(r, now));
     if (seen.has(key) || r.provider !== "espn" || !ask) continue;
     seen.add(key);
     const sport = sportOf(r.league);
@@ -96,7 +98,7 @@ export async function liveLines(rows: LiveRow[], o: { now?: number; at?: number 
     if (base === undefined && /(^|\/)zt-/.test(r.league)) continue;
     const path = `/apis/site/v2/sports/${r.league.split("/").map(encodeURIComponent).join("/")}/summary`;
     try {
-      want.push({ key, sport, host: "site", url: allowed("site", path, new URLSearchParams({ event: String(r.event_id) })).url });
+      want.push({ key, sport, host: "site", url: allowed("site", path, new URLSearchParams({ event: String(r.event_id) })).url, at });
     } catch {
       /* not an address the live route passes: not asked */
     }
@@ -106,7 +108,7 @@ export async function liveLines(rows: LiveRow[], o: { now?: number; at?: number 
   const answers = await Promise.all(
     want.map(async (w) => {
       // A game over never moves: its settled answer is the one to cut.
-      const had = o.at === undefined ? null : keptAnswer(w.host, w.url, base ?? undefined);
+      const had = w.at === undefined ? null : keptAnswer(w.host, w.url, base ?? undefined);
       if (had?.settled) return { w, a: had };
       const asking = liveAnswer(w.host, w.url, true, base ? { base } : {});
       // Never an unhandled rejection when the read has stopped waiting: a failure falls back to what's kept, below.
@@ -134,10 +136,10 @@ export async function liveLines(rows: LiveRow[], o: { now?: number; at?: number 
       if (parsed.size > PARSED_MAX) parsed.delete(parsed.keys().next().value!);
     }
     if (!hit.game || !Object.keys(hit.game.lines).length) continue;
-    const game = o.at === undefined ? hit.game : gameAt(hit.game, o.at);
+    const game = w.at === undefined ? hit.game : gameAt(hit.game, w.at);
     if (!game) continue;
     games.set(w.key, game);
-    version.push(`${w.key}@${a.at}${o.at === undefined ? "" : `<${o.at}`}`);
+    version.push(`${w.key}@${a.at}${w.at === undefined ? "" : `<${w.at}`}`);
   }
   return games.size ? { games, version: version.sort().join(",") } : null;
 }
