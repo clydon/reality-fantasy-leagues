@@ -2,7 +2,7 @@
 
 // The end of a guest's night (docs/design-round/guests-shape.md): who won, on every phone at once; then your night, drawn from your own
 // calls; then the one offer, the hub's own page with your animal already on it and three seats beside it. Local development only.
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import { ChevronRight, Plus } from "lucide-react";
 import type { NightRow, PointCall } from "@/lib/sports/call-points";
 import { colourField } from "../../sports/team-field";
@@ -32,7 +32,7 @@ const STAND = [
 ];
 
 /** The top three, third first, the winner's own colour behind them, the room in front; then where you came. */
-function Podium({ table, room, me, film }: { table: NightRow[]; room: Guest[]; me: NightRow; film: boolean }) {
+export function Podium({ table, room, me, film, what = "the night", unit = "" }: { table: NightRow[]; room: Guest[]; me: NightRow; film: boolean; /** What was won. */ what?: string; /** What the numbers count, where it isn't points. */ unit?: string }) {
   const t = useFilm(film, 60);
   const won = table[0];
   const three = STAND.map((s) => ({ ...s, r: table[s.at] })).filter((s) => s.r);
@@ -50,7 +50,7 @@ function Podium({ table, room, me, film }: { table: NightRow[]; room: Guest[]; m
             <span className="block">
               <Fit max={118}>{won.you ? "You" : won.name}</Fit>
             </span>
-            <span className="gl-44 mt-1.5 block">{won.you ? "win the night" : "wins the night"}</span>
+            <span className="gl-44 mt-1.5 block">{won.you ? "win" : "wins"} {what}</span>
           </h1>
         )}
       </div>
@@ -64,7 +64,8 @@ function Podium({ table, room, me, film }: { table: NightRow[]; room: Guest[]; m
                 </span>
                 {s.at > 0 && <b className="mt-2 max-w-full truncate text-body font-bold">{s.r.you ? "You" : s.r.name}</b>}
                 <span className={`mt-2 flex w-full flex-col items-center bg-[rgba(6,8,12,.5)] pt-2.5 ${s.at ? "" : "shadow-[inset_0_3px_0_#fff]"}`} style={{ height: (short ? s.h * 0.6 : s.h) + 44 }}>
-                  <b className={`type-score ${s.at ? "gl-26" : "gl-44"}`}>{s.r.bank}</b>
+                  <b className={s.at ? "type-num gl-30" : "type-score gl-44"}>{s.r.bank}</b>
+                  {unit && <span className="mt-1 text-detail font-semibold text-white/80">{unit}</span>}
                 </span>
               </span>
             )}
@@ -77,7 +78,7 @@ function Podium({ table, room, me, film }: { table: NightRow[]; room: Guest[]; m
         <p className={`flex h-[58px] items-center gap-3 border-t-[3px] border-white bg-[rgba(6,8,12,.55)] px-3 transition-opacity duration-300 ${shown(3200) ? "" : "opacity-0"}`} data-came-in>
           <Pet id={me.who} name={me.name} size={34} />
           <b className="gl-20 min-w-0 flex-1 font-bold">{me.place === 1 ? "That’s you" : `You came ${ordinal(me.place ?? table.length)} of ${room.length}`}</b>
-          <b className="type-score gl-26">{me.bank}</b>
+          {(me.place ?? 9) > 3 ? <b className="type-num gl-30">{me.bank}</b> : <span className="text-body font-semibold text-white/85">{me.place === 1 ? "" : `${won.bank! - me.bank!} behind ${won.name}`}</span>}
         </p>
       </div>
     </section>
@@ -90,17 +91,16 @@ function Podium({ table, room, me, film }: { table: NightRow[]; room: Guest[]; m
 function YourNight({ night, room, calls, me }: { night: Night; room: Guest[]; calls: PointCall[]; me: NightRow }) {
   const steps = useMemo(() => lineOf(calls, room), [calls, room]);
   const rare = useMemo(() => rareOf(night, calls, room), [night, calls, room]);
-  const [W, H, L, R, T, B] = [358, 168, 6, 46, 12, 10];
+  const [W, H, L, R, T, B] = [358, 176, 6, 82, 14, 14];
   const pts = [{ bank: 200, low: 200, mid: 200, high: 200, right: null as boolean | null }, ...steps];
-  const all = pts.flatMap((p) => [p.bank, p.low, p.high]);
+  const all = pts.flatMap((p) => [p.bank, p.mid]);
   const [min, max] = [Math.min(...all) - 12, Math.max(...all) + 12];
   const x = (i: number) => L + (i / (pts.length - 1)) * (W - L - R);
   const y = (v: number) => T + (1 - (v - min) / (max - min)) * (H - T - B);
   const line = (k: "bank" | "mid") => pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p[k]).toFixed(1)}`).join("");
-  const band = `${pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p.high).toFixed(1)}`).join("")}${pts.map((_, i) => pts.length - 1 - i).map((i) => `L${x(i).toFixed(1)} ${y(pts[i].low).toFixed(1)}`).join("")}Z`;
   const end = pts[pts.length - 1];
   const rest = room.length - 1;
-  const others = rare ? (rare.others === 0 ? "nobody else had it" : `${rare.others / rest < 0.25 ? "only " : ""}${rare.others} of the other ${rest} had it too`) : null;
+  const others = rare ? (rare.others === 0 ? "Nobody else did" : `So did ${rare.others} of the other ${rest}`) : null;
   // The two ends' numbers never sit on each other.
   const [ye, ym] = [y(end.bank), y(end.mid)];
   const apart = Math.abs(ye - ym) < 19 ? (ye <= ym ? [ye - (19 - (ym - ye)) / 2, ym + (19 - (ym - ye)) / 2] : [ye + (19 - (ye - ym)) / 2, ym - (19 - (ye - ym)) / 2]) : [ye, ym];
@@ -108,25 +108,30 @@ function YourNight({ night, room, calls, me }: { night: Night; room: Guest[]; ca
     <section data-your-night className="px-4 pb-14 pt-12">
       <h2 className="type-title gl-44">Your night</h2>
       <p className="gl-20 mt-2 font-semibold">
-        {me.right} of {me.of} right
+        {me.right} of {me.of} calls right
       </p>
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-4 block w-full" role="img" aria-label={`Your points after each of ${calls.length} calls, from 200 to ${end.bank}. The middle of the room ended on ${end.mid}`}>
-        <path d={band} fill="rgba(255,255,255,.1)" />
         <path d={line("mid")} fill="none" stroke="rgba(255,255,255,.42)" strokeWidth="1.5" />
         <path d={line("bank")} fill="none" stroke="#fff" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
         {pts.map((p, i) => i > 0 && p.right != null && <circle key={i} cx={x(i)} cy={y(p.bank)} r={5} fill={p.right ? "var(--good)" : "#06080c"} stroke={p.right ? "#06080c" : "#fff"} strokeWidth="2" />)}
-        <text x={W - R + 9} y={apart[0] + 6} className="type-num gl-22" fill="#fff">
-          {end.bank}
+        <text x={W - R + 9} y={apart[0] + 5} className="text-body font-bold" fill="#fff">
+          You {end.bank}
         </text>
-        <text x={W - R + 9} y={apart[1] + 4} className="text-detail" fill="rgba(255,255,255,.72)">
-          room
+        <text x={L} y={y(200) + (steps[0].bank > 200 ? 22 : -12)} className="text-body-small" fill="rgba(255,255,255,.72)">
+          200
+        </text>
+        <text x={W - R + 9} y={apart[1] + 5} className="text-body" fill="rgba(255,255,255,.72)">
+          Room {end.mid}
         </text>
       </svg>
       {rare && (
-        <p className="mt-4 border-t border-white/20 pt-4">
-          <b className="gl-20 block font-bold leading-snug">{rare.what}</b>
-          <span className="mt-1 block text-body text-white/80">Your best call: {others}</span>
-        </p>
+        <div className="mt-6 border-t border-white/20 pt-5">
+          <h3 className="text-body font-semibold text-white/80">The one you had that most didn&rsquo;t</h3>
+          <b className="gl-20 mt-1.5 block font-bold leading-snug">{rare.ask}</b>
+          <span className="mt-1.5 block text-body text-white/85">
+            You said {rare.said}. {others}.
+          </span>
+        </div>
       )}
     </section>
   );
@@ -148,10 +153,10 @@ interface Channel {
 }
 /** What's on after tonight. The team's next game is ESPN's schedule; the shows' pictures are the hub lab's (local, never in the repo). */
 const CHANNELS: Channel[] = [
-  { id: "rams", lines: ["Rams at Seahawks"], head: "Friday night", time: "8:15", act: "Start it", line: "A link to send, and they’re in", poster: null, teams: [{ abbr: "LAR", short: "Rams", color: "#003594" }, { abbr: "SEA", short: "Seahawks", color: "#69be28" }] },
-  { id: "survivor", lines: ["Survivor"], head: "Wednesdays at 8 PM", act: "Start it", line: "A link to send, and they’re in", poster: "/test-art/guests/survivor-poster.jpg", art: "/test-art/guests/survivor-back.jpg", cut: { src: "/test-art/hub-j/survivor.webp", far: "/test-art/hub-j/survivor-far.webp", x: 0.5, top: 0.124, behind: true } },
-  { id: "deck", lines: ["Below Deck"], head: "Any season, at your own pace", act: "Start it", line: "A link to send, and they’re in", poster: "/test-art/guests/below-deck-poster.jpg", art: "/test-art/guests/below-deck-back.jpg", cut: { src: "/test-art/hub-j/below-deck.webp", far: "/test-art/hub-j/below-deck-far.webp", x: 0.515, top: 0.158, behind: false } },
-  { id: "traitors", lines: ["Traitors"], head: "Any season, at your own pace", act: "Start it", line: "A link to send, and they’re in", poster: "/test-art/guests/traitors-poster.jpg", art: "/test-art/guests/traitors-back.jpg" },
+  { id: "rams", lines: ["Rams at Seahawks"], head: "Friday night", time: "8:15", act: "Start it", line: "Same as tonight, for your friends", poster: null, teams: [{ abbr: "LAR", short: "Rams", color: "#003594" }, { abbr: "SEA", short: "Seahawks", color: "#69be28" }] },
+  { id: "survivor", lines: ["Survivor"], head: "Wednesdays at 8 PM", act: "Start it", line: "Who goes home, every week", poster: "/test-art/guests/survivor-poster.jpg", art: "/test-art/guests/survivor-back.jpg", cut: { src: "/test-art/hub-j/survivor.webp", far: "/test-art/hub-j/survivor-far.webp", x: 0.5, top: 0.124, behind: true } },
+  { id: "deck", lines: ["Below Deck"], head: "Any season, at your own pace", act: "Start it", line: "Pick your people, week by week", poster: "/test-art/guests/below-deck-poster.jpg", art: "/test-art/guests/below-deck-back.jpg", cut: { src: "/test-art/hub-j/below-deck.webp", far: "/test-art/hub-j/below-deck-far.webp", x: 0.515, top: 0.158, behind: false } },
+  { id: "traitors", lines: ["Traitors"], head: "Any season, at your own pace", act: "Start it", line: "Who goes home, every episode", poster: "/test-art/guests/traitors-poster.jpg", art: "/test-art/guests/traitors-back.jpg" },
 ];
 
 /** A face on the hub: small and round there (home-round-b kit.tsx Face). */
@@ -212,7 +217,7 @@ function Picture({ c, dir }: { c: Channel; dir: number }) {
   );
 }
 
-const Seat = ({ children }: { children: ReactNode }) => <span className="grid size-11 flex-none place-items-center rounded-full bg-[rgba(6,8,12,.45)] text-white/90 shadow-[inset_0_0_0_2px_rgba(255,255,255,.6)]">{children}</span>;
+const Seat = () => <span aria-hidden className="size-11 flex-none rounded-full bg-[rgba(6,8,12,.45)] shadow-[inset_0_0_0_2px_rgba(255,255,255,.45)]" />;
 
 function Offer({ joined, start }: { joined: boolean; start: number }) {
   const [sel, setSel] = useState({ i: start, dir: 0, was: start });
@@ -226,7 +231,12 @@ function Offer({ joined, start }: { joined: boolean; start: number }) {
         <Picture key={c.id} c={c} dir={sel.dir} />
       </div>
       <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(6,8,12,.4),transparent_16%,transparent_34%,rgba(6,8,12,.55)_56%,rgba(6,8,12,.8)_74%,rgba(6,8,12,.7))]" />
-      {!joined && <h2 className="gl-22 absolute inset-x-4 top-9 font-bold leading-tight">Now with your own people</h2>}
+      <h2 className="gl-22 absolute left-4 top-9 font-bold leading-tight">{joined ? "It’s yours. Now fill it" : "Now with your own people"}</h2>
+      {!joined && (
+        <button type="button" className="nd-press absolute right-4 top-6 flex h-11 items-center text-row font-bold underline underline-offset-4">
+          Not now
+        </button>
+      )}
       <div key={c.id} className={`px-4 ${sel.dir ? "gl-slide" : ""}`} style={{ "--gl-dx": `${sel.dir * 26}px` } as CSSProperties}>
         {c.time && (
           <span className="mb-3 flex items-baseline gap-2">
@@ -238,20 +248,18 @@ function Offer({ joined, start }: { joined: boolean; start: number }) {
         <span className="mt-3 flex items-center gap-2.5">
           <Round id={you.id} name={you.name} you />
           {[0, 1, 2].map((i) => (
-            <Seat key={i}>
-              <Plus className="size-5" strokeWidth={2.5} aria-hidden />
-            </Seat>
+            <Seat key={i} />
           ))}
           <span className="ml-1 min-w-0 text-row font-semibold leading-tight text-white/90">You and whoever you&nbsp;ask</span>
         </span>
       </div>
       <div className="mt-4 px-4">
-        <Bar title={joined ? "Text your friends" : c.act} line={joined ? "They tap a face. That’s all" : c.line} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} data={joined ? "send" : "start"} />
+        <Bar title={joined ? "Text your friends" : c.act} line={joined ? "They open it and pick" : c.line} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} data={joined ? "send" : "start"} />
       </div>
       <h3 className="mb-2 mt-5 px-4 text-row font-bold text-white/90">{joined ? "Your shows" : "Or something else you watch"}</h3>
-      <div role="tablist" aria-label="What do you watch?" className="flex gap-2 overflow-x-auto px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] [scrollbar-width:none]">
+      <div role="tablist" aria-label="What do you watch?" className="-mt-1.5 flex gap-2 overflow-x-auto px-4 pt-2.5 pb-[calc(20px+env(safe-area-inset-bottom,0px))] [scrollbar-width:none]">
         {CHANNELS.map((x, i) => (
-          <button key={x.id} type="button" role="tab" aria-selected={i === sel.i} aria-label={x.lines[0]} onClick={() => setSel((s) => (s.i === i ? s : { i, dir: i > s.i ? 1 : -1, was: s.i }))} className={`nd-press relative h-[98px] w-[70px] flex-none overflow-hidden rounded-[3px] transition-[opacity,transform] duration-200 ${i === sel.i ? "-translate-y-1.5 shadow-[0_-3px_0_#fff]" : "opacity-75"}`}>
+          <button key={x.id} type="button" role="tab" aria-selected={i === sel.i} aria-label={x.lines[0]} onClick={() => setSel((s) => (s.i === i ? s : { i, dir: i > s.i ? 1 : -1, was: s.i }))} className={`nd-press relative h-[92px] w-[65px] flex-none overflow-hidden rounded-[3px] transition-[opacity,transform] duration-200 ${i === sel.i ? "-translate-y-1.5 shadow-[0_-3px_0_#fff]" : "opacity-75"}`}>
             {x.poster ? (
               // eslint-disable-next-line @next/next/no-img-element -- the lab's local pictures
               <img src={x.poster} alt="" className="size-full object-cover" />
@@ -262,9 +270,11 @@ function Offer({ joined, start }: { joined: boolean; start: number }) {
             )}
           </button>
         ))}
-        <button type="button" className="nd-press flex h-[98px] w-[70px] flex-none flex-col items-center justify-center gap-1 rounded-[3px] bg-white/[.14] text-detail font-bold leading-tight">
+        <button type="button" className="nd-press flex h-[92px] w-[65px] flex-none flex-col items-center justify-center gap-1 rounded-[3px] bg-white/[.14] text-detail font-bold leading-tight">
           <Plus className="size-5" aria-hidden />
-          Any show
+          Any
+          <br />
+          show
         </button>
       </div>
     </section>

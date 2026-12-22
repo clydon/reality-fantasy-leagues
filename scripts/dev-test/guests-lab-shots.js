@@ -14,12 +14,14 @@ const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)
 const has = (k) => process.argv.includes(`--${k}`);
 
 const FRAMES = (
-  "name-14 name-14-667 bad-14 account-14 slow-14 late-61 full-100 lobby-4 lobby-12 lobby-25 lobby-100 lobby-100-667 said-4 said-25 said-61 said-100 count-61 " +
-  "ask-61-k6 ask-61-k6-667 mine-61-k6 closed-4-k6 closed-12-k6 closed-61-k6 closed-100-k6 result-61-k6 result-61-k1 result-4-k6 back-61 talk-61 talk-inside-61 talk-sent-61 " +
-  "table-4-k8 table-12-k8 table-25-k8 table-100-k8 make-61 make-any-61 host-25 host-25-667 host-play-61-k6 people-61 someone-61 burst-61 big-25 " +
-  "podium-4 podium-12 podium-61 podium-100 podium-61-667 night-61-whole offer-61-c0 offer-61-c1 offer-61-c2 offer-61-c3 offer-61-c1-667 yes-61-c1 end-61-whole"
+  "name-14 name-14-667 bad-14 account-14 slow-14 bare-14 late-61 full-100 lobby-4 lobby-12 lobby-25 lobby-100 lobby-100-667 said-4 said-25 said-61 said-100 said-100-667 count-61 " +
+  "call-ask-61-k6 call-ask-61-k6-667 mine-61-k6 closed-4-k6 closed-12-k6 closed-61-k6 closed-100-k6 result-61-k6 result-61-k1 result-4-k6 back-61 lost-61-k6 talk-61 talk-inside-61 talk-sent-61 " +
+  "table-4-k8 table-12-k8 table-25-k8 table-100-k8 make-61 make-any-61 host-25 host-25-667 host-play-61-k6 people-61 ending-61 line-61 someone-61 burst-61 big-25 " +
+  "podium-4 podium-12 podium-61 podium-100 podium-61-667 night-61-whole offer-61-c0 offer-61-c1 offer-61-c2 offer-61-c3 offer-61-c1-667 yes-61-c1 end-61-whole " +
+  "text-6 ask-6 ask-6-667 early-6-whole turning-6 behind-6 picked-6 picked-6-667 picked-inside-6 later-6 taken-6 email-6 mailed-6 saved-6 saved-6-667 saved-solo-6 watched-6 right-6-whole right-6-667 wrong-6-whole season-6 for-one-6 for-any-6 " +
+  "seat-6 asked-6-whole seated-6-whole let-in-6 full-draft-6 full-draft-6-667 beside-6-whole backing-6"
 ).split(" ");
-const KNOWN = ["talk-inside", "talk-sent", "host-play", "host-count", "make-any"];
+const KNOWN = ["call-ask", "picked-inside", "saved-solo", "for-one", "for-any", "let-in", "full-draft", "talk-inside", "talk-sent", "host-play", "host-count", "make-any"];
 
 function parse(name) {
   const f = KNOWN.find((k) => name.startsWith(k + "-")) ?? name.split("-")[0];
@@ -30,6 +32,7 @@ function parse(name) {
     else if (x === "667") o.h = 667;
     else if (x === "whole") o.whole = true;
   if (f === "big") Object.assign(o, { w: 1280, h: 720 });
+  if (f === "card") Object.assign(o, { w: 1200, h: 630 });
   return o;
 }
 const urlOf = (o, more = "") => `/welcome/guests-lab?f=${o.f}&n=${o.n}${o.k ? `&k=${o.k}` : ""}${o.c ? `&c=${o.c}` : ""}${more}`;
@@ -77,6 +80,9 @@ const FILMS = {
   // Who won, on every phone at once.
   end: { url: "/welcome/guests-lab?f=podium&n=61&play=1", run: async (p) => { await wait(p, 5200); } },
   end4: { url: "/welcome/guests-lab?f=podium&n=4&play=1", run: async (p) => { await wait(p, 5200); } },
+  // A game's link: the question first, then the faces turned over, the tap, the save.
+  asking: { url: "/welcome/guests-lab?f=ask&n=6&play=1", run: async (p, t) => { await wait(p, 1300); await t.tap('[data-bar="seen"]'); await wait(p, 1500); await t.tap('[data-face-of="Steven Ramm"]'); await wait(p, 1900); } },
+  asksolo: { url: "/welcome/guests-lab?f=solo&n=6", run: async (p, t) => { await wait(p, 1200); await t.tap('[data-face-of="Steven Ramm"]'); await wait(p, 1900); } },
   // The offer: what do you watch?
   offer: { url: "/welcome/guests-lab?f=offer&n=61&c=0", run: async (p, t) => { await wait(p, 900); await t.tap('[role="tab"]:nth-child(2)'); await wait(p, 1500); await t.tap('[role="tab"]:nth-child(3)'); await wait(p, 1500); await t.tap('[role="tab"]:nth-child(4)'); await wait(p, 1600); } },
 };

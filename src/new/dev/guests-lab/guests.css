@@ -11,9 +11,9 @@
 .gl-84 { font-size: 84px; }
 .gl-104 { font-size: 104px; }
 .gl-120 { font-size: 120px; }
-.gl-190 { font-size: 190px; }
+.gl-150 { font-size: 150px; }
 .gl-240 { font-size: 240px; }
-@media (max-height: 740px) { .gl-120 { font-size: 84px; } .gl-104 { font-size: 60px; } }
+@media (max-height: 740px) { .gl-tall { display: none; } .gl-120 { font-size: 84px; } .gl-104 { font-size: 60px; } }
 /* Someone walks in: down onto the ground, once. */
 @keyframes gl-land {
   0% { transform: translateY(-90px) scale(0.7); opacity: 0; }

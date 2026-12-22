@@ -127,7 +127,7 @@ export function Crowd({ people, all, said, named = false, cheer = false, classNa
               <span className="gl-land block">
                 <span key={`${chose}`} className={`block ${cheer ? "gl-cheer" : chose ? "gl-hop" : ""}`} style={cheer ? { animationDelay: `${Math.round(p.x + p.y) % 260}ms` } : undefined}>
                   <span className={`block rounded-[3px] ${g.you ? "outline-[2.5px] outline-offset-[1.5px] outline-white" : ""}`}>
-                    <Pet id={g.id} name={g.name} size={s} />
+                    <Pet id={g.id} name={g.name} size={s} photo={named} />
                   </span>
                   {named && <span className="mt-1 block truncate text-center text-detail font-semibold leading-[1.2]">{g.you ? "You" : g.name}</span>}
                 </span>
@@ -155,11 +155,12 @@ export function Bar({ title, line, tone = "must", onClick, end, disabled, type =
 }
 
 /** Whose party it is: the host's face and name, the only one here with a mark. */
-export function Whose({ name, id }: { name: string; id: string }) {
+export function Whose({ name, id, handle }: { name: string; id: string; /** Their own username, the one thing nobody else can have. */ handle?: string }) {
   return (
     <span className="flex h-11 min-w-0 items-center gap-2.5 text-body font-bold">
       <Pet id={id} name={name} size={30} />
       <span className="min-w-0 truncate">{name}&rsquo;s watch party</span>
+      {handle && <span className="flex-none text-body-small font-semibold text-white/75">{handle}</span>}
     </span>
   );
 }

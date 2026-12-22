@@ -2,8 +2,8 @@
 // on it (the lab's own route), and a made-up room of 4 to 100 people answering them. What everyone wins is worked out by the app's own
 // points (src/lib/sports/call-points.ts), so the table, the bank and the night's line are what those answers would really come to.
 import { SIZES, TAP, fits, ledgerOf, tableOf, type NightRow, type PointAnswer, type PointCall } from "@/lib/sports/call-points";
-import { resultOf, standingOf, viewOf } from "@/lib/sports/call-view";
-import type { MakeAsk } from "@/lib/sports/make-game";
+import { viewOf } from "@/lib/sports/call-view";
+import { makeWords, type MakeAsk } from "@/lib/sports/make-game";
 import type { BoxPerson, Play } from "@/lib/sports/sport";
 import type { Side } from "../../sports/live-strip";
 import { ANIMALS } from "@/lib/faces";
@@ -61,7 +61,9 @@ export function roomOf(n: number, asHost = false): Guest[] {
 }
 /** Everyone's animal and colour: fifty animals, so past fifty people one comes round again in another colour, never the same two. */
 const ORDER = ["g:you", "g:sam", ...NAMES.map((n) => `g:${n.toLowerCase()}`)];
+const KNOWN: Record<string, [animal: string, colour: number]> = { "g:conor": ["bear", 1], "g:riley": ["cat", 0], "g:casey": ["penguin", 3], "g:joanna": ["koala", 5] };
 export function lookOf(id: string): { animal: string; colour: string } {
+  if (KNOWN[id]) return { animal: KNOWN[id][0], colour: PALETTE[KNOWN[id][1]].hex };
   if (id === "g:you") return { animal: "owl", colour: PALETTE[4].hex };
   if (id === "g:sam") return { animal: "fox", colour: PALETTE[2].hex };
   const rest = ANIMALS.filter((a) => a !== "owl" && a !== "fox");
@@ -109,9 +111,9 @@ export function lineOf(calls: PointCall[], room: Guest[]) {
 }
 
 /** The one call you had right that the fewest others did. */
-export function rareOf(night: Night, calls: PointCall[], room: Guest[]): { what: string; others: number } | null {
+export function rareOf(night: Night, calls: PointCall[], room: Guest[]): { ask: string; said: string; others: number } | null {
   const you = room.find((g) => g.you)!;
-  let best: { what: string; others: number; share: number } | null = null;
+  let best: { ask: string; said: string; others: number; share: number } | null = null;
   calls.forEach((c, k) => {
     const mine = c.answers.find((x) => x.who === you.id);
     if (!mine || !c.right?.includes(mine.answer)) return;
@@ -120,7 +122,7 @@ export function rareOf(night: Night, calls: PointCall[], room: Guest[]): { what:
     if (best && best.share <= share) return;
     const n = night.calls[k];
     const v = viewOf(n.make, n.at, night.plays, night.sides, night.people);
-    best = { what: resultOf(v, n.make, standingOf(n.make, night.plays.slice(0, n.j + 1), n.j >= night.plays.length - 1), night.sides, mine.answer).what, others, share };
+    best = { ask: makeWords(night.league, n.make).sentence, said: v.answers.find((a) => a.value === mine.answer)?.label.toLowerCase().replace(/^(?!yes$|no$)./, (x) => x.toUpperCase()) ?? "", others, share };
   });
   return best;
 }

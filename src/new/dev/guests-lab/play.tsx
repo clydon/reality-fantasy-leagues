@@ -4,7 +4,7 @@
 // chips, the chat's lines), with what a crowd changes: everyone's answer is where the seam stops, and the table is the top five and the
 // people round you. Local development only.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronRight, Lock, LockOpen, Send, X } from "lucide-react";
+import { Check, ChevronRight, Lock, LockOpen, Send, X } from "lucide-react";
 import { TAP, winOf, type NightRow, type PointCall } from "@/lib/sports/call-points";
 import { resultOf, standingOf, viewOf } from "@/lib/sports/call-view";
 import { Pet } from "./pet";
@@ -13,7 +13,7 @@ import { useChipMoves } from "../../ui/chip";
 import { CouchPlate, MyBubble } from "../../ui/live-chat";
 import { SpotStrip } from "../../sports/live-strip";
 import { TeamMark } from "../../sports/parts";
-import { Big, Mark, NightTable, Pair, Tray, kindOf } from "../../sports/midgame/parts";
+import { Big, Mark, Pair, TimeLeft, Tray, kindOf } from "../../sports/midgame/parts";
 import { useFilm } from "./room";
 import { ordinal, tableAt, type Guest, type Night } from "./night";
 
@@ -26,7 +26,7 @@ export type Phase = "watch" | "ask" | "mine" | "closed" | "result";
 /** How long each lasts in the film of a call. */
 const FILM: [Phase, number][] = [["watch", 900], ["ask", 2600], ["mine", 2400], ["closed", 3000], ["result", 4600]];
 
-export function Play({ night, room, calls, k, phase: still, at, film = false, host = false, said = null, talk = "locked", onTalk, onPeople, onTable, note }: { /** This many plays in, before any call (the kickoff). */ at?: number; night: Night; room: Guest[]; calls: PointCall[]; /** Which of the night's calls. */ k: number; phase: Phase; film?: boolean; host?: boolean; /** A line over the chat ("You're back"). */ said?: string | null; talk?: "locked" | "open"; onTalk?: () => void; onPeople?: () => void; onTable?: () => void; note?: ReactNode }) {
+export function Play({ night, room, calls, k, phase: still, at, film = false, host = false, signal = true, said = null, talk = "locked", onTalk, onPeople, onTable, note }: { /** This many plays in, before any call (the kickoff). */ at?: number; night: Night; room: Guest[]; calls: PointCall[]; /** Which of the night's calls. */ k: number; phase: Phase; film?: boolean; host?: boolean; signal?: boolean; /** A line over the chat ("You're back"). */ said?: string | null; talk?: "locked" | "open"; onTalk?: () => void; onPeople?: () => void; onTable?: () => void; note?: ReactNode }) {
   const t = useFilm(film);
   const phase = useMemo(() => {
     if (!film) return still;
@@ -60,8 +60,8 @@ export function Play({ night, room, calls, k, phase: still, at, film = false, ho
         <span className="text-right">
           <b className="type-caption gl-17 block leading-tight">{where}</b>
           <small className="flex items-center justify-end gap-1.5 text-detail text-muted-foreground">
-            <i aria-hidden className="size-2 rounded-full bg-live" />
-            Live
+            <i aria-hidden className={`size-2 rounded-full ${signal ? "bg-live" : "bg-edge"}`} />
+            {signal ? "Live" : "No signal"}
           </small>
         </span>
       </header>
@@ -150,7 +150,7 @@ function Asked({ night, k, room, call, phase, left }: { night: Night; k: number;
       <div className="mb-2.5 flex items-start gap-2.5">
         <Mark v={v} sides={night.sides} league={night.league} />
         <span className="min-w-0 flex-1">
-          <span className="type-small block text-muted-foreground">{v.lead}</span>
+          <span className="type-small block text-muted-foreground">{closed ? `Closed. ${call.answers.length} of ${room.length} answered` : v.lead}</span>
           <b className="type-head mt-0.5 block text-balance font-bold">
             <Big text={v.ask} n={v.track?.to} />
           </b>
@@ -159,10 +159,17 @@ function Asked({ night, k, room, call, phase, left }: { night: Night; k: number;
       {closed && crowd ? <Room v={v} call={call} mine={chose} /> : <Pair v={v} odds={odds} bet={bet} sides={night.sides} league={night.league} mine={chose} said={said} onAnswer={closed ? undefined : setPicked} />}
       <div className="-mb-2 mt-1 flex h-11 items-center gap-2.5">
         {!closed && <Tray bet={bet} left={left} onSize={setBet} placed={chose != null} />}
-        <small className="type-small min-w-0 truncate text-muted-foreground">{closed ? (label ? `${bet} on ${label} · wins ${winOf(bet, odds?.[chose!] ?? 50)}` : "You sat this one out") : chose ? "You can still change it" : "Gone if it’s wrong"}</small>
+        <small className="type-small min-w-0 text-muted-foreground">{closed ? `${label ? `Your ${bet} wins ${winOf(bet, odds?.[chose!] ?? 50)}. ` : ""}We’ll know ${KNOWN(night, k)}` : chose ? "You can still change it" : "Gone if it’s wrong"}</small>
       </div>
+      {phase === "ask" && <TimeLeft ms={25_000} held={false} />}
     </div>
   );
+}
+
+/** When a call's answer comes, in words. */
+function KNOWN(night: Night, k: number) {
+  const to = night.calls[k].make.part?.to;
+  return to?.kind === "unit" ? "when this drive ends" : to?.kind === "period" ? (to.period === 2 ? "by halftime" : `by the end of the ${ordinal(to.period)}`) : night.calls[k].make.call === "next" ? "when someone scores" : "by the end";
 }
 
 /** Everyone's answer at once, on every phone as the call closes: the seam between the two goes to where the room split. */
@@ -184,7 +191,8 @@ function Room({ v, call, mine, right = null }: { v: ReturnType<typeof viewOf>; c
     return (
       <span key={x.value} className={`gl-seam absolute inset-0 block ${on ? "bg-[color-mix(in_oklab,var(--foreground)_24%,var(--plate))]" : "bg-[color-mix(in_oklab,var(--foreground)_9%,var(--plate))]"}`} style={{ clipPath: clip, boxShadow: won ? "inset 0 3px 0 var(--good)" : on ? "inset 0 2px 0 var(--foreground)" : undefined, opacity: right && !won ? 0.55 : 1 }}>
         <span className={`absolute inset-y-0 flex flex-col justify-center ${i ? "right-3 items-end" : "left-3"}`}>
-          <b className={`type-num gl-26 leading-none ${won ? "text-good" : ""}`}>
+          <b className={`type-num gl-26 flex items-center gap-1 leading-none ${won ? "text-good" : ""}`}>
+            {won && <Check className="size-5" strokeWidth={3.5} aria-hidden />}
             <span className="gl-roll inline-block">{n[i]}</span>
           </b>
           <span className="type-small mt-1 font-bold">{on ? `${x.label}, with you` : x.label}</span>
@@ -249,7 +257,7 @@ const LINES: [who: number, text: string][] = [
   [1, "Welcome in, everyone"],
   [3, "How is nobody touching him"],
   [5, "This got close fast"],
-  [2, "Snacks. Back in 5"],
+  [7, "Snacks. Back in 5"],
   [1, "Watch the left side here"],
   [4, "I looked away for one minute"],
   [6, "They always run it here"],
@@ -296,7 +304,7 @@ function Composer({ talk, onTalk }: { talk: "locked" | "open"; onTalk?: () => vo
   return (
     <div className="relative z-20 flex flex-none items-center gap-1 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2">
       <button type="button" data-talk={talk} onClick={onTalk} className="h-11 min-w-0 flex-1 rounded-full bg-card px-4 text-left text-body text-muted-foreground">
-        Say something
+        {talk === "locked" ? "Sign in to talk" : "Say something"}
       </button>
       {CHEERS.map((x) => (
         <button key={x} type="button" aria-label={`React ${x}`} className="nd-press gl-22 grid size-11 place-items-center rounded-full">
@@ -314,25 +322,25 @@ function Composer({ talk, onTalk }: { talk: "locked" | "open"; onTalk?: () => vo
 
 // ---- the table ----
 
-/** The night's table for a crowd: the top five, and you with whoever's just above and below. A dozen or fewer: everyone, as it's built. */
+/** The night's table: everyone up to a dozen; past that the top five, and you with whoever's just above and below. */
 export function RoomTable({ rows }: { rows: NightRow[] }) {
-  if (rows.length <= CROWD) return <NightTable rows={rows} />;
   const at = rows.findIndex((r) => r.you);
-  const top = rows.slice(0, 5);
-  const near = at < 6 ? rows.slice(5, Math.max(5, at + 2)) : rows.slice(at - 1, at + 2);
+  const small = rows.length <= CROWD;
+  const top = small ? rows : rows.slice(0, 5);
+  const near = small ? [] : at <= 6 ? rows.slice(5, Math.max(5, at + 2)) : rows.slice(at - 1, at + 2);
   const row = (r: NightRow) => (
     <li key={r.who} data-row={r.name} className={`flex h-11 items-center gap-2.5 px-3 ${r.you ? "chosen" : ""}`}>
       <span className="type-num w-7 flex-none text-num-row text-muted-foreground">{r.place}</span>
       <Pet id={r.who} name={r.name} size={26} />
       <b className={`type-row min-w-0 flex-1 truncate ${r.you ? "font-extrabold" : ""}`}>{r.you ? "You" : r.name}</b>
-      <small className="type-small flex-none tabular-nums text-muted-foreground">{r.of ? `${r.right} of ${r.of}` : ""}</small>
+      <small className="type-small flex-none tabular-nums text-muted-foreground">{r.of ? `${r.right} of ${r.of} right` : ""}</small>
       <b className={`type-num gl-22 w-12 flex-none text-right leading-none ${r.place === 1 || r.you ? "" : "text-muted-foreground"}`}>{r.bank}</b>
     </li>
   );
   return (
     <div className="-mx-3" data-table={rows.length}>
       <ol>{top.map(row)}</ol>
-      {at >= 6 && (
+      {!small && at > 6 && (
         <p aria-hidden className="flex h-6 items-center gap-1 pl-4">
           {[0, 1, 2].map((i) => (
             <i key={i} className="size-1 rounded-full bg-edge" />

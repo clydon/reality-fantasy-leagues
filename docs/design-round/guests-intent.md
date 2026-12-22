@@ -79,7 +79,7 @@ say yes to is what they get.
   phones are 79 ms a second of the 125 it has for good; a hundred are 314. So a hundred needs the shared answer, not a tuned read.
 - **There's no check on names today,** no anonymous sign-in, no pass, and no QR drawn.
 
-## Decisions waiting on the user
+## Asked with the sheet (2 and 3 went ahead on the main session's yes; 1 is still the user's, and what changed since is in guests-shape.md)
 
 1. A link made for one named person is enough by itself (A10 to A12). Recommended: yes.
 2. The end is one offer, C2. Recommended: yes.
