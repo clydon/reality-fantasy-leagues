@@ -37,6 +37,11 @@ const SCENES = {
   new: { at: SUNDAY, through: 8 },
   link: { at: SUNDAY, through: 8 },
   twelve: { at: SUNDAY, through: 8 },
+  // Round 3 (hub-r3-*.md). A: Thursday 22 October 2026, 5:30 PM: The Traitors at 8 and the Patriots at Chicago at 8:15, both with a pick
+  // due; Survivor's Ep 5 out since last night; Jordan finished The Challenge's Ep 13 twenty minutes ago. G: Sunday 18 October, 2 PM: the
+  // Patriots leading the Jets 7-3 in the second quarter, six other games on, Survivor's Ep 4 still to watch.
+  r3a: { at: "2026-10-22T17:30:00-04:00", through: 5 },
+  r3g: { at: "2026-10-18T14:00:00-04:00", through: 4 },
 };
 const DIR = path.join(".ui-atlas", "ti");
 const CLOCK = path.join(DIR, "clock.json");
@@ -83,6 +88,17 @@ const MARKS = {
   },
 };
 MARKS.hidden = MARKS.sports = MARKS.a;
+MARKS.r3a = { traitors: { alex: 6, jordan: 6, casey: 5 }, challenge: { alex: 13, jordan: 13, casey: 11 }, survivor: { alex: 4, jordan: 5, casey: 5 }, belowdeck: { alex: 2, casey: 2 }, race: { jordan: 5, casey: 4 } };
+MARKS.r3g = { traitors: { alex: 6, jordan: 6, casey: 5 }, challenge: { alex: 12, jordan: 11, casey: 11 }, survivor: { alex: 3, jordan: 4, casey: 4 }, belowdeck: { alex: 1, casey: 1 }, race: { jordan: 4, casey: 3 } };
+/** Round 3's words, each about its episode. */
+const SAID_3 = [
+  ["challenge", 12, "jordan", "Leti sent Justin home, I did NOT see that coming", 3],
+  ["traitors", 6, "casey", "Michael with votes all over the table", 2],
+  ["traitors", 6, "jordan", "8 to 3 to 3 to 1. Nobody at that table agrees on anything", 3],
+  ["survivor", 4, "casey", "4 to 1 straight after a swap. Poor Jenna", 1],
+  ["survivor", 5, "jordan", "TWO tie votes before Linnea went", 1],
+  ["survivor", 5, "casey", "I need to talk about this one", 2],
+];
 
 /** The couch's words: [season, episode, who, text, hours after it aired]. Each is about what the research says happened. */
 const SAID = [
@@ -209,7 +225,7 @@ async function up(pool) {
   // What the couch said and sent, at its time after each airing.
   await pool.query("DELETE FROM chat_messages WHERE couch_id = $1", [made.couchId]);
   const airAt = async (key, n) => (key === "survivor" ? Date.parse(season.premiere + "T20:00:00-04:00") + (n - 1) * 7 * 864e5 + (n > 6 ? 3600_000 : 0) : new Date((await pool.query("SELECT air_at FROM season_episodes WHERE season_id = $1 AND number = $2", [seasons[key], n])).rows[0].air_at).getTime());
-  const lines = scene === "d" ? SAID_D : scene === "twelve" ? [...SAID, ...SAID_12] : SAID;
+  const lines = scene.startsWith("r3") ? SAID_3 : scene === "d" ? SAID_D : scene === "twelve" ? [...SAID, ...SAID_12] : SAID;
   for (const [key, n, who, text, hours] of lines) {
     if (!seasons[key] || !on.includes(who) || (marks[key][who] ?? -1) < n) continue;
     const at = Math.min((await airAt(key, n)) + hours * 3600_000, now - 30 * 60_000);
@@ -231,9 +247,51 @@ async function up(pool) {
     await pool.query("INSERT INTO team_follows (user_id, league, team_id, name, short, abbreviation, color, my_team) VALUES ($1, 'football/nfl', '12', 'Kansas City Chiefs', 'Chiefs', 'KC', 'e31837', true) ON CONFLICT DO NOTHING", [users.alex]);
     await pool.query("INSERT INTO sports_watching (couch_id, game_id, user_id, league) VALUES ($1, '401873062', $2, 'football/nfl') ON CONFLICT DO NOTHING", [made.couchId, users.alex]);
   }
+  if (scene.startsWith("r3")) drawn(scene, { seasons, users, now });
   const out = { scene, at: s.at, couchId: made.couchId, seasons, games, users };
   fs.writeFileSync(path.join(DIR, "world.json"), JSON.stringify(out, null, 2));
   return out;
+}
+
+/**
+ * What round 3 draws that today's reads don't send, in one file the lab's page reads (.ui-atlas/hub-r3/overlay.json; dev only): each
+ * season's own poster, backdrop and title (the database has them: show_seasons.art_url, shows.backdrop_url and logo_url), who moved on
+ * what since you were last here (show_follows.updated_at has it), the picks due on The Traitors and the Patriots (drawn: the world's real
+ * games are Survivor's), and the Patriots' game (ESPN's own, recorded: .ui-atlas/hub-r3/*.json). `hadSeen`: what this phone showed last time.
+ */
+function drawn(scene, { seasons, users, now }) {
+  const R3 = path.join(".ui-atlas", "hub-r3");
+  const file = (key, kind) => (fs.existsSync(path.join("public", "test-art", "hub-r3", `${key}-${kind}`)) ? `/test-art/hub-r3/${key}-${kind}` : null);
+  const art = Object.fromEntries(Object.entries(seasons).map(([key, id]) => [id, { key, poster: key === "survivor" ? file(key, "poster.jpg") : (file(key, "season.jpg") ?? file(key, "poster.jpg")), back: file(key, "back.jpg"), logo: file(key, "logo.png") }]));
+  const NE = { id: "17", abbr: "NE", name: "Patriots", city: "New England", color: "002a5c", alt: "c60c30", logo: "/test-art/hub-r3/logo-ne.png" };
+  const CHI = { id: "3", abbr: "CHI", name: "Bears", city: "Chicago", color: "0b1c3a", alt: "e64100", logo: "/test-art/hub-r3/logo-chi.png" };
+  const NYJ = { id: "20", abbr: "NYJ", name: "Jets", city: "New York", color: "115740", alt: "ffffff", logo: "/test-art/hub-r3/logo-nyj.png" };
+  const a = scene === "r3a";
+  const out = {
+    art,
+    moved: a ? [{ who: users.jordan, season: seasons.challenge, from: 12, to: 13, at: now - 20 * 60_000 }] : [{ who: users.casey, season: seasons.survivor, from: 3, to: 4, at: now - 14 * 3600_000 }],
+    hadSeen: a ? { [seasons.survivor]: { latest: 4 } } : {},
+    moves: a ? [{ season: seasons.traitors, title: "Pick who stays", by: "2026-10-22T20:00:00-04:00", game: "Pool Party" }, { team: true, title: "Pick a winner", by: "2026-10-22T20:15:00-04:00", game: "Pick'em" }] : [],
+    team: a
+      ? { league: "football/nfl", event: "401873010", away: { ...NE, record: "4-2" }, home: { ...CHI, record: "4-2" }, mine: "17", at: "2026-10-22T20:15:00-04:00", network: "Prime Video", line: "Bears by 3", with: [users.jordan], live: null }
+      : { league: "football/nfl", event: "401873001", away: { ...NYJ, record: "1-4" }, home: { ...NE, record: "3-2" }, mine: "17", at: "2026-10-18T13:00:00-04:00", network: "CBS", line: "Patriots by 7", with: [users.jordan], live: plays(path.join(R3, "nyj.json"), "2026-10-18T14:00:00-04:00") },
+    league: a ? { name: "NFL", week: "Week 7", on: 0, next: "13 more this week" } : { name: "NFL", week: "Week 6", on: 6, scores: board(path.join(R3, "oct18.json")) },
+  };
+  fs.writeFileSync(path.join(R3, "overlay.json"), JSON.stringify(out, null, 1));
+}
+/** A recorded game's plays from a moment on: the score, the clock and the words at each, as they happened. */
+function plays(file, from) {
+  if (!fs.existsSync(file)) return null;
+  const d = JSON.parse(fs.readFileSync(file, "utf8"));
+  const all = d.drives.previous.flatMap((x) => x.plays.map((p) => ({ at: Date.parse(p.wallclock), q: p.period.number, clock: p.clock.displayValue, away: p.awayScore, home: p.homeScore, down: p.end?.shortDownDistanceText ?? null, spot: p.end?.possessionText ?? null, ball: p.end?.team?.id ?? null, text: p.text, scored: !!p.scoringPlay }))).filter((p) => p.at);
+  const t = Date.parse(from);
+  const i = Math.max(0, all.findLastIndex((p) => p.at <= t));
+  return all.slice(i, i + 24);
+}
+/** The league's other games on at that hour, by their two teams (no score kept: it's the held rule's to show). */
+function board(file) {
+  if (!fs.existsSync(file)) return [];
+  return JSON.parse(fs.readFileSync(file, "utf8")).events.filter((e) => e.date.includes("T17:00") && !/NE/.test(e.shortName)).map((e) => ({ name: e.shortName, teams: e.competitions[0].competitors.map((c) => ({ abbr: c.team.abbreviation, color: c.team.color })) }));
 }
 
 (async () => {

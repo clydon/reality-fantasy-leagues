@@ -21,14 +21,17 @@ import { WeekDirection } from "./week";
 import { BoardDirection } from "./board";
 import { StoriesDirection } from "./stories";
 import { PickDirection } from "./pick";
+import { Lab3 } from "./r3/lab3";
+import type { Overlay } from "./r3/kit";
 
 const DIRECTIONS = { "1": WeekDirection, "2": BoardDirection, "3": StoriesDirection, "4": PickDirection } as const;
 
-export function HomeLab() {
+export function HomeLab({ overlay = null }: { overlay?: Overlay | null }) {
   clockFor(false);
   const me = useMe();
   const params = useSearchParams();
   const d = (params.get("d") ?? "1") as keyof typeof DIRECTIONS;
+  const r3 = !!overlay && ["premiere", "lit", "lineup"].includes(d);
   const { data: home } = useHome();
   const couch = useCurrentCouch(home);
   const { data: hub } = useCouchHub(couch?.id ?? null);
@@ -43,8 +46,10 @@ export function HomeLab() {
   }, [settled]);
   return (
     <div className="pb-16" data-lab={d}>
+      <div className={r3 ? "relative z-20 text-white [&_header]:bg-transparent" : ""}>
       <TopBar me={me} onProfile={() => setProfile(true)} bell={<NotesBell />} couch={couch ? { name: couch.name, onClick: () => openCouchSheet({ kind: "switch" }) } : null} onStart={() => home && openStartGame({ couchId: couch?.id ?? null })} />
-      <LookProvider look={look}>{model && (settled || d === "4") ? <Direction model={model} ready={settled} /> : <FirstHalf d={d} />}</LookProvider>
+      </div>
+      <LookProvider look={look}>{r3 ? settled && <Lab3 d={d} model={model} overlay={overlay!} /> : model && (settled || d === "4") ? <Direction model={model} ready={settled} /> : <FirstHalf d={d} />}</LookProvider>
       <ProfileSheet open={profile} onOpenChange={setProfile} me={me} couch={couch} hub={hub} />
       <CouchPages home={home} couch={couch} hub={hub} />
       {home && <GuidePage home={home} couch={couch} />}

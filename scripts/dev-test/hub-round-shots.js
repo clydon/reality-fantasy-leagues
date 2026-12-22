@@ -3,6 +3,7 @@
 // hub-round-world.js. Each frame is the first phone view (<view>.png, and <view>-667.png on a short phone with --short) and the whole
 // page (<view>-whole.png). Views:
 //   today      Home as it is             d1, d2, d3   a direction (The week, Who's where, What happened)
+//   premiere, lit, lineup   round 3's three stagings
 //
 //   BASE=http://localhost:3033 node scripts/dev-test/hub-round-shots.js --views=today,d1,d2,d3 [--who=alex] [--short]
 //        [--tap=<css>:<name>]   after each view's frames, tap that and shoot what opens (<view>-<name>.png), then Back (<view>-<name>-back.png)
@@ -21,7 +22,7 @@ const WORLD = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "world.jso
 const CLOCK = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "clock.json"), "utf8"));
 const WHO = arg("who", "alex");
 const OUT = path.join(arg("out", path.join(".ui-atlas", "hub-r2", "shots")), `${WORLD.scene}-${WHO}`);
-const url = (v) => (v === "today" ? "/home" : `/home/lab?d=${v.slice(1)}`);
+const url = (v) => (v === "today" ? "/home" : `/home/lab?d=${/^d\d$/.test(v) ? v.slice(1) : v}`);
 
 /** Words over words: leaf texts whose boxes cross, on screen and not one inside the other. */
 const overlaps = () => {
@@ -49,8 +50,17 @@ const overlaps = () => {
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
-  const { page, errors, close } = await open({ user: `zt_nd_${WHO}`, pass: "zt-pass-12345", width: 390, height: 844, motion: "off", keep: true });
-  await page.clock.setFixedTime(Date.parse(CLOCK.at) + 5_000);
+  const { page, errors, close } = await open({ user: `zt_nd_${WHO}`, pass: "zt-pass-12345", width: 390, height: 844, motion: arg("motion", "on"), keep: true });
+  // Only the date is moved: Playwright's fixed clock stops the browser's own opacity animations too.
+  await page.addInitScript((off) => {
+    const Real = Date;
+    const D = function (...a) {
+      return new.target ? Reflect.construct(Real, a.length ? a : [Real.now() + off], new.target) : new Real(Real.now() + off).toString();
+    };
+    D.prototype = Real.prototype;
+    Object.assign(D, { now: () => Real.now() + off, parse: Real.parse, UTC: Real.UTC });
+    window.Date = D;
+  }, Date.parse(CLOCK.at) + 5_000 - Date.now());
   const ready = async (v) => {
     if (v !== "today") await page.waitForFunction(() => document.documentElement.dataset.labReady === "yes", null, { timeout: 90_000 });
     else await page.locator("[data-hub]").waitFor({ timeout: 90_000 });
