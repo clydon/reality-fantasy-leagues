@@ -194,3 +194,11 @@ docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup", has the com
   games beside a standing. A game of picks shows game by game, so it does.
 - **The server keeps a live answer 4 s** (live-proxy.ts FLOOR_MS): a check that takes a replay back waits longer than that before it opens a page.
 - **ESPN's depth charts have more than one chart** (part 62): football's formations all count; hockey's power play and penalty kill don't.
+- **Who got into a game is `shape.played` on its kept final** (part 63), never a missing line: a receiver nobody threw to is in no table. Football's
+  comes off ESPN's list of the game (two more reads a final), the rest off the box score. Absent, nobody says: settle as before.
+- **`didNotPlay` isn't who sat**: most of an NFL team's inactive don't have it. Use espn.ts readPlayed.
+- **A name a question gives by the provider's id** (`espn:930191`) is found through `aliases`, which now has football's list too.
+- **results.ts sends picks through a map of its own at the end** (`picks: p.picks.map`): a new field on a pick goes there too, or no screen gets it.
+- **Your own clock on a watch along is the phone's alone.** The server's reads don't know it, so a page beside it must hold what it tells (game-page.tsx
+  behindIt; BACKLOG 653 for the season games).
+- **Hockey's rosters say "Active" of everyone fit**: no injury.

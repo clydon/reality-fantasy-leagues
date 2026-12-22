@@ -420,8 +420,8 @@ interface RawGameList {
 
 /**
  * Who of a team's own list got into its game (lane 6 part 63), or null where the list can't say. ESPN links someone's numbers once
- * they've had a snap on any unit: so for all 2,828 it linked on two weeks' NFL lists (2025's Week 15, 2026's Week 14), against the
- * league's snap counts, and for nobody else. `didNotPlay` alone misses most of the inactive. A college list links only whoever is in the
+ * they've had a snap on any unit: of the 2,891 it linked on two weeks' NFL lists (2025's Week 15, 2026's Week 14), 2,888 are in the
+ * league's snap counts (the other three's names match nobody there), and nobody it didn't link is. `didNotPlay` alone misses most of the inactive. A college list links only whoever is in the
  * box score, and calls its 22 starters alone `valid`; the NFL's says the same of both, so a list where the two differ can't say.
  */
 export function readPlayed(raw: RawGameList | null): string[] | null {

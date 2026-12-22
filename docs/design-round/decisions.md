@@ -5961,6 +5961,27 @@ solve (R1 to R5), Impeccable shape and delight, motion-design; then one check (c
 Checks: tsc, eslint (style baseline); the full unit set 3,531 pass, 2 skip, 0 fail (new: tests/midgame-questions.test.js). No long checks: nothing
 in the app changed.
 
+## 2026-12-22 · Lane 6 (sports), part 63: he never played, so nobody wins on him; one name; that game first
+
+Story https://claude.ai/artifact/U5Rxxoa7U5gWnRsvF6dQga. Impeccable: clarify on the called-off words, critique on seventeen frames (a cold reviewer and the
+detector, apart: 26/40; two of its four P1s left for part 64), polish on what it found.
+- **Off for everyone when a named player never got into the game**, as the main session decided. Between two named, one is enough. The most of a side stands.
+- **Who got in is a positive fact, never "didNotPlay".** ESPN's flag misses most of the inactive (84 in one NFL week, 513 in another). A link to someone's numbers
+  on its list of the game held against the league's snap counts over two weeks: 2,888 of the 2,891 linked had a snap (the other three's names match nobody
+  there), and nobody unlinked did. MLB's box had all 452 of a day's.
+- **A list that can't say, doesn't.** College football links only who's in the box score, so its questions settle as they did.
+- **With no line at the final, the phone waits for the server** before it says right or wrong: only the server knows whether they played.
+- **"Called off" is one phrase everywhere**, with who; "no points either way" once, on the question's page and in the bell. A half tied stays "No winner".
+- **A week's picks are "Week 12 picks", always.** "This week's picks" read well until the next screen said another name.
+- **"Who wins the 1st half?"** over "Who scores more in": shorter, and the lists had it.
+- **The reveal's last button is yellow**, on shows too: it's the one thing left to do.
+- **`?on=` puts that game first and hides nothing.** On a team game its score and yours in it; on picks its row leads the week.
+- **A head-to-head pick'em's page leads with the race**, the count under it, a final's score beside what it did to the race.
+- **Over and seen, a game's watch along isn't the page's yellow.**
+- **The final week's ask comes before last week's result**, on a row and on the page.
+- **Letters:** Tonight doesn't apply to a sport's modules (its league's Games tab and Home are where its games show), nor a list to an archived game. The
+  bracket's eleven are a tour's, parked.
+
 ## 2026-12-22 · Lane 6 (sports), part 62: nothing chosen is white; the lists say his yards; the last week, then who won
 
 Story https://claude.ai/artifact/2Li5qCL3zQeupFLWUuebY4. Impeccable: polish on the chosen things, clarify on the season's first weeks and the ends, critique on
