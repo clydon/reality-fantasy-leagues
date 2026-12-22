@@ -281,7 +281,8 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
   const nav = useNav();
   const sportGame = show.header?.sportsLeague && r?.slides?.length === 1 ? r.slides[0].leagueId : null;
   const leave = () => (sportGame ? nav.back(paths.gamePage(seasonId, sportGame)) : onClose());
-  const play = useRevealPlay(show, seasonId, (r?.slides ?? []).map((x) => x.leagueId));
+  // (Not the night's one-episode games: one beat tells those, who won each.)
+  const play = useRevealPlay(show, seasonId, (r?.slides ?? []).map((x) => x.leagueId).filter((id) => !r?.nights?.some((g) => g.leagueId === id)));
   const tableGame = r?.table ? (play.find((g) => g.leagueId === r.table!.leagueId) ?? null) : null;
   const waits = tableGame ? waitingWords(show.words, tableGame) : null;
   // Who still plays which episodes, by player: the table's "1 to play" beside a total that can still move.

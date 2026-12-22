@@ -66,6 +66,13 @@ function pickWords(p: SportResult["picks"][number], g: ResultGame | undefined): 
   return p.mine;
 }
 
+/** One player to a number (game-asks.ts "line."), said with who: "Smith for 66 or more" ("66 or more" alone, folded with the matchup's
+ *  other picks, was of nobody: bell-fold.ts), his name off the game's ("Smith 66+ receiving yards"). */
+const starSaid = (p: SportResult["picks"][number], game: string): string | null => {
+  const who = p.asked === "reach" && p.mine ? /^(.+?) \d+\+ /.exec(game)?.[1] : null;
+  return who ? `${who} for ${totalSaid(p.mine!, p.line, "reach")}` : null;
+};
+
 /** The whole game's winner, not a part's, a stat's or the total (game-glance.ts wholeGame). */
 const wholeGame = (q: string) => !/^(part\.|most\.|line\.|total)/.test(q);
 
@@ -220,7 +227,7 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
         // picks" in the bell).
         week: `${/\b(?:Week|Wk)\s*\d+/i.exec(String(r.league_name ?? ""))?.[0].replace(/^Wk\s*/i, "Week ") ?? `${(r.episode_term as string) && r.episode_term !== "Game" ? r.episode_term : "Week"} ${from}`} picks`,
         game: g,
-        pick: pick ? { mine: pick.mine, words: pickWords(pick, g ?? undefined) ?? "your pick", outcome: pick.outcome, part: /^part\./.test(pick.q), total: pick.q === "total", side: pick.answer === "side" && wholeGame(pick.q) && !!g?.sides.some((s) => s.id === pick.mine) } : null,
+        pick: pick ? { mine: pick.mine, words: starSaid(pick, String(r.league_name ?? "")) ?? pickWords(pick, g ?? undefined) ?? "your pick", outcome: pick.outcome, part: /^part\./.test(pick.q), total: pick.q === "total", side: pick.answer === "side" && wholeGame(pick.q) && !!g?.sides.some((s) => s.id === pick.mine) } : null,
         right: result.picks.filter((p) => p.outcome === "right").length,
         of: ids.length,
         seats: (result.seats ?? []).map((s) => ({ name: s.name, place: s.place, you: s.you })),

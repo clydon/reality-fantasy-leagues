@@ -398,7 +398,7 @@ export function FinishedRow({ s, sides, name, faces, meId, from }: { s: Seen; si
   const key = `${s.r.leagueId}:${s.r.events[0] ?? ""}`;
   return (
     <NavLink
-      href={paths.gamePage(s.r.seasonId, s.r.leagueId)}
+      href={s.part ? paths.gameOn(s.r.seasonId, s.r.leagueId, s.r.events[0]) : paths.gamePage(s.r.seasonId, s.r.leagueId)}
       data-result-game={s.r.leagueId}
       data-result-row={key}
       data-result-held={s.held ? "yes" : undefined}

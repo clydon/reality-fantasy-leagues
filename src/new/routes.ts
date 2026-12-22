@@ -98,6 +98,9 @@ export const paths = {
   showPage: (seasonId: string, page: "draft" | "blind" | "waivers" | "scoring") => `/show/${seasonId}/${page}`,
   /** A game's own page (U1), over the show: its title card, your move, where you stand, the couch, what happened, how it plays. */
   gamePage: (seasonId: string, leagueId: string) => `/show/${seasonId}/game/${leagueId}`,
+  /** A game over several matchups (a week's picks) opened from one of them: that matchup first (slate.tsx reads `on`; the user,
+   *  2026-12-21: "the tap in should be contextual"). A game on one matchup takes no notice. */
+  gameOn: (seasonId: string, leagueId: string, event: string) => `/show/${seasonId}/game/${leagueId}?on=${encodeURIComponent(event)}`,
   start: (step: number) => `/start/${step}`,
   join: (code: string) => `/join/${code}`,
   desk: (tab?: "find" | "settings" | "library") => `/desk${tab ? `/${tab}` : ""}`,

@@ -446,9 +446,19 @@ export function Recap(p: {
             );
             if (!board)
               return (
-                <div key={g.leagueId} data-recap-game={g.leagueId} data-sport-card={g.leagueId} className="mt-2 flex min-h-16 items-center gap-3 rounded-[8px] bg-card px-3.5 py-2.5">
+                // Its page, on this matchup (lane 6 part 61: a finished game's card opened nothing).
+                <button
+                  key={g.leagueId}
+                  type="button"
+                  data-recap-game={g.leagueId}
+                  data-sport-card={g.leagueId}
+                  disabled={!seasonId}
+                  onClick={() => seasonId && nav.push(paths.gameOn(seasonId, g.leagueId, p.event))}
+                  className="nd-press mt-2 flex min-h-16 w-full items-center gap-3 rounded-[8px] bg-card px-3.5 py-2.5 text-left"
+                >
                   {row}
-                </div>
+                  <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+                </button>
               );
             return (
               <div key={g.leagueId} data-recap-game={g.leagueId} data-sport-card={g.leagueId} className="mt-2 rounded-[8px] bg-card px-3.5 py-2.5">
@@ -465,7 +475,7 @@ export function Recap(p: {
               key={c.leagueId}
               type="button"
               data-recap-other={c.leagueId}
-              onClick={() => c.seasonId && nav.push(paths.gamePage(c.seasonId, c.leagueId))}
+              onClick={() => c.seasonId && nav.push(paths.gameOn(c.seasonId, c.leagueId, p.event))}
               className="nd-press mt-2 flex min-h-16 w-full items-center gap-3 rounded-[8px] bg-card px-3.5 py-2.5 text-left"
             >
               <span className="flex flex-none -space-x-1.5">

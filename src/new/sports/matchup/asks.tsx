@@ -325,12 +325,13 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
               <span className="relative flex min-w-0 max-w-full items-center justify-center gap-1.5">
                 <AnswerLabel a={a} value={x.value} label={x.label} sides={g.sides} number={numberOf(x.value)} sub={subOf(x.value)} team={a.shape === "person" ? (team ?? null) : null} letters={!(moment === "pre" && projBoth)} />
                 {right && <Check className="size-4 flex-none stroke-[3] text-good" aria-label="Right" />}
-                {a.shape !== "person" && <Faces people={people(x.value)} meId={meId} ticked={right} part="faces" />}
+                {/* One player's line keeps its words whole at the final, its tick beside them: the faces under it, as a player's plate has them. */}
+                {a.shape !== "person" && !(star && result) && <Faces people={people(x.value)} meId={meId} ticked={right} part="faces" />}
               </span>
 
               {/* Why it was right, on it ("51 in all", "13–10"): the row's end says only what it was worth to you. */}
               {right && outcome && <span data-ask-outcome className="text-detail font-semibold tabular-nums">{outcome}</span>}
-              <Faces people={people(x.value)} meId={meId} ticked={right} part={a.shape === "person" ? undefined : "names"} />
+              <Faces people={people(x.value)} meId={meId} ticked={right} part={a.shape === "person" || (star && result) ? undefined : "names"} />
             </>
           );
           return open ? (
