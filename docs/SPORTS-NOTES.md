@@ -178,3 +178,13 @@ docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup", has the com
 - **A league's leaders are what ranks a draft** (lane 6 part 59): a sport with no `leaders` (leaders.ts) ranks its draft room by roster order
   with no number, its computer players the same, and has no Players tab. Its first null is cached an hour (sports_cache
   `espn:leaders:<league>`): delete the row when you add one. A position one man plays (`Sport.oneStarts`) sinks its backups.
+- **A finished game with an end of its own isn't in the season's running read** (lane 6 part 61): `/api/seasons/<id>/games?running=1` drops it the
+  moment the viewer's mark passes its end. Anything drawn at the end (a reveal's end slide, the watch along's recap) reads it alone:
+  data.ts `useGameViews`, reveal.tsx `useRevealPlay`.
+- **The couch hub's reading of a sport is empty** (part 61): its stored state has no stat lines, so it says "before the start". A sport's
+  standing comes from the results read (sports/results.tsx `useGlances`), on Home's hero too.
+- **The bell reads a final's words back** (part 61): bell-fold.ts folds a matchup's by game-push.ts `callSaid`, and knows the matchup by the
+  held title ("Bills at Chiefs is over"). Change those words with tests/sports-bell-fold.test.js, which runs them through the writer.
+- **A question's over and under are said three ways** (part 61): play-name.ts `askedAs`, by the question's id: the total ("More than 41"), a
+  player's number ("246 or more"), a line you picked yourself ("Over 41.5"). Never compare a `line.` question to the game's points.
+- **Comments on Reddit live are the wall clock's** (part 61): a replayed game's never show live, only behind (check-sport-live.js).

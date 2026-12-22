@@ -5793,6 +5793,26 @@ solve (R1 to R5), Impeccable shape and delight, motion-design; then one check (c
 Checks: tsc, eslint (style baseline); the full unit set 3,531 pass, 2 skip, 0 fail (new: tests/midgame-questions.test.js). No long checks: nothing
 in the app changed.
 
+## 2026-12-22 · Lane 6 (sports), part 61: a sport's game and season end properly; one row a matchup; a star's own line
+
+Story https://claude.ai/artifact/HS68BNHadSUcd1kk5cXskh. Impeccable: clarify on the star's words, the behind line and the end strip's; shape (a settled brief) on the bell's folded row.
+- **A star's line is asked only when no fair pair exists**, one question a stat. "Mahomes gets 246 or more passing yards?", answered "246 or more" or "245 or fewer": the mid-game calls' words, never a half.
+- **It's settled at the final alone.** A total only goes up; yards can go back, so being past the number mid-game isn't being right.
+- **Out of the playoffs, no roster moves at all**, injured reserve included. The refusal is a result, so someone behind is told to see the latest results first.
+- **Behind is read off your clock alone** ("At Q1 9:30, 20 min behind"), never the game's state, so a game already over says nothing different.
+- **The crossed eye means hidden, the open one means Show.** Every held one-question page has its Show button.
+- **One matchup, one row and one buzz.** Held, how many results are hidden; seen, how many were right and which. A draft's or Squares' own end keeps its row: how it ended is the news. The tap goes to the matchup, where each question says how it came out, so there's no list to unfold in the bell.
+- **A game that's over has no field.** Who won and by how much, the points by period, the way into the recap. A last play you watched keeps the field for 9 seconds.
+- **A tied half counts neither way**, on the watch along too, and has nothing left to settle.
+- **A draft goes on to its game**, never its team's season; two drafts on one matchup are told apart by their kind.
+- **The season's last slide is its end slide**, a show's early-ending game included; a one-week game stays the night's one beat, never told twice.
+- **Roto is places, then points as they stood.** A roto player has no points of his own, so his face with a 0 says nothing.
+- **A sport has weeks, never a finale**, on Home and in the bell.
+- **Letters:** none changed; frames p61-*.
+
+Checks: tsc, eslint (style baseline) on touched files; the full unit set 3,685 pass, 2 skip, 0 fail; scoring-shapes --diff --ref=54a3873a every read the same;
+check-ask-people.js and check-sport-live.js pass. No long checks: nothing scores differently.
+
 ## 2026-12-21 · Lane 6 (sports), part 60: a call settled mid-game says so everywhere
 
 Story https://claude.ai/artifact/89fSfwejXPPnLnHtRVd4nJ. Impeccable: shape started on the bell's folded finals (not built: next), clarify on the settled words.
