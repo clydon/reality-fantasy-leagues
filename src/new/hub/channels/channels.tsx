@@ -30,7 +30,7 @@ import { useMinute } from "../guide";
 import { moveHref } from "../move-href";
 import { NotesBell } from "../notes";
 import "./channels.css";
-import { Face, Faces, sized, SinceProvider, Steps, useSince } from "./parts";
+import { Face, Faces, Fit, sized, SinceProvider, Steps, useSince } from "./parts";
 import { Row } from "./row";
 import { ShelfSheet, WhoSheet } from "./sheets";
 import { Light, Pictures, usePicturesAhead } from "./stage";
@@ -101,16 +101,19 @@ export function Channels({ home: read, couch, hub, onProfile }: { home: Home; co
   return (
     <SinceProvider h={h}>
       <div data-channels={on.w.name}>
-        <section ref={stage} aria-label={on.w.full} className="dark relative isolate flex h-[calc(100svh-46px)] min-h-[600px] flex-col justify-end text-white">
+        <section ref={stage} data-stage aria-label={on.w.full} className="dark relative isolate flex h-[calc(100svh-46px)] min-h-[600px] flex-col justify-end text-white">
           <Light w={on.w} moved={!!dir} />
           <Pictures row={row} i={shown} dir={dir} />
           <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_30%,rgba(6,8,12,.5)_52%,rgba(6,8,12,.7)_70%,rgba(6,8,12,.46)_100%)]" />
           <Top you={h.you} couch={couch} due={h.dueCount} yellow={!!on.act?.due} onProfile={onProfile} onStart={() => openStartGame({ couchId: couch?.id ?? null })} />
           <Enter c={on} enter={enter} className="absolute inset-x-0 top-[88px] h-[42%]" />
-          <h2 className="sr-only" aria-live="polite">
-            {on.w.full}
-          </h2>
+          <h1 className="sr-only">{on.w.full}</h1>
+          {/* Heard when the channel changes, never as Home opens. */}
+          <p role="status" className="sr-only">
+            {dir ? [on.w.full, on.head, on.act?.title].filter(Boolean).join(". ") : ""}
+          </p>
           <div key={on.id} data-channel={on.id} className={`pointer-events-none relative [&_a]:pointer-events-auto [&_button]:pointer-events-auto ${dir ? "ch-in" : ""}`} style={{ "--ch-dx": `${dir * 26}px` } as CSSProperties}>
+            <span aria-hidden className="ch-shade absolute inset-x-0 -top-14 bottom-0 -z-10 bg-[linear-gradient(180deg,transparent,rgba(6,8,12,.52)_34%)]" />
             <div className="px-4">
               <Says c={on} enter={enter} />
               <Where h={h} c={on} open={() => setWho(on.id)} />
@@ -121,7 +124,7 @@ export function Channels({ home: read, couch, hub, onProfile }: { home: Home; co
           <Row row={row} here={here} finished={h.finished} i={i} go={go} enter={enter} onShelf={() => setShelf(true)} onThumb={onThumb} />
         </section>
         {/* The page under the picture: the light still falls on it at night, and by day it's paper. */}
-        <div className="relative bg-background dark:bg-transparent">
+        <div data-under className="relative bg-background dark:bg-transparent">
           <Under home={home} couch={couch} hub={hub} h={h} onWho={setWho} />
         </div>
       </div>
@@ -154,7 +157,8 @@ function Enter({ c, enter, className, children }: { c: Channel; enter: () => voi
     <NavLink
       href={paths.show(c.id)}
       data-enter
-      aria-label={children ? undefined : `Open ${c.w.full}`}
+      // The picture is the head line's link again, for a thumb: once in the tab order.
+      {...(children ? {} : { tabIndex: -1, "aria-hidden": true })}
       onClick={(e) => {
         if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
@@ -251,12 +255,12 @@ function Says({ c, enter }: { c: Channel; enter: () => void }) {
             On now
           </span>
         )}
-        <b data-says className={won ? "type-title ch-head" : "ch-says"}>
-          {c.head}
+        <b data-says className={won ? "type-title mb-1.5 block min-w-0 flex-1" : "ch-says"}>
+          {won ? <Fit max={36}>{c.head}</Fit> : c.head}
         </b>
         <ChevronRight className="size-5 flex-none text-white/75" strokeWidth={2.5} aria-hidden />
       </Enter>
-      {(c.under || held) && <span className="mt-0.5 block min-h-[1.5em] text-row text-white/85">{c.under}</span>}
+      {(c.under || held) && <span className="relative mt-0.5 block min-h-[1.5em] text-row text-white/85">{c.under}</span>}
     </>
   );
 }
@@ -361,7 +365,9 @@ function Do({ c }: { c: Channel }) {
   const { done, step } = useSince();
   const held = useHeld(c);
   const first = useFirst(`do:${c.id}`);
-  const gone = first ? done(c.id) : null;
+  const made = first ? done(c.id) : null;
+  const [left, setLeft] = useState(false);
+  const gone = left ? null : made;
   const a = c.act;
   if (!a)
     return c.standing ? (
@@ -380,7 +386,7 @@ function Do({ c }: { c: Channel }) {
   return (
     <span className="relative mt-3 block h-[70px]">
       {gone && (
-        <span data-done className={`absolute inset-0 flex items-center gap-3 rounded-[3px] bg-[rgba(18,24,36,.92)] px-4 text-body font-bold ${step ? "ch-leave" : ""}`}>
+        <span data-done role="status" onAnimationEnd={() => setLeft(true)} className={`absolute inset-0 flex items-center gap-3 rounded-[3px] bg-[rgba(18,24,36,.92)] px-4 text-body font-bold ${step ? "ch-leave" : ""}`}>
           <span className="grid size-8 flex-none place-items-center rounded-full bg-good text-good-foreground">
             <Check className="size-5" strokeWidth={3} aria-hidden />
           </span>
@@ -392,13 +398,14 @@ function Do({ c }: { c: Channel }) {
         data-act={a.kind}
         // The first-time tour's moves and reveal steps light these (tour/steps.ts).
         data-status={a.kind === "move" ? "moves" : a.kind === "reveal" ? "reveal" : undefined}
-        className={`nd-press absolute inset-y-0 left-0 isolate flex items-center gap-3 px-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${seen ? "right-[104px]" : "right-0"} ${a.due ? "text-chyron-foreground" : GOOD.has(a.kind) ? "text-good-foreground" : "text-white"} ${gone ? (step ? "ch-rise" : "opacity-0") : ""}`}
+        className={`nd-press absolute inset-y-0 left-0 isolate flex items-center gap-3 px-4 ${seen ? "right-[104px]" : "right-0"} ${a.due ? "text-chyron-foreground" : GOOD.has(a.kind) ? "text-good-foreground" : "text-white"} ${made ? (step ? "ch-rise" : "opacity-0") : ""}`}
+        aria-label={`${a.title}. ${a.line}`}
       >
         <Bar a={a} seen={!!seen} />
       </NavLink>
       {/* Watched it already, on the TV, last night: my results, which ask first. (On a show I only watch, it steps on the spot: slice 3.) */}
       {seen && (
-        <NavLink href={seen} data-seen data-status="reveal" className="nd-press absolute inset-y-0 right-0 isolate flex w-[112px] items-center justify-center pl-3 text-row font-bold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+        <NavLink href={seen} data-seen data-status="reveal" className="nd-press absolute inset-y-0 right-0 isolate flex w-[112px] items-center justify-center pl-3 text-row font-bold leading-tight">
           <span aria-hidden className="absolute inset-0 -z-10 bg-white/[.13] [clip-path:polygon(15px_0,100%_0,calc(100%_-_15px)_100%,0_100%)]" />
           I&rsquo;ve seen it
         </NavLink>
@@ -417,7 +424,10 @@ function Bar({ a, seen }: { a: Act; /** It shares the line with I've seen it. */
       {/* Who's seen it, or who's in it: nothing plays here, so nothing looks as if it does. */}
       {(a.kind === "watch" || a.kind === "join") && a.faces.length > 0 && <Faces who={a.faces} size={34} max={a.kind === "join" ? 2 : 1} count={false} live={a.kind === "join"} />}
       <span className="min-w-0 flex-1 text-left">
-        <b className={`type-caption block truncate ${a.title.length > 24 ? "text-num" : "ch-do"}`}>{a.title}</b>
+        {/* As large as it fits, whole: it's the one thing to do. */}
+        <b className="type-caption block overflow-hidden">
+          <Fit max={26}>{a.title}</Fit>
+        </b>
         <span className={`mt-1 flex items-center gap-1.5 text-body-small font-semibold ${a.due || GOOD.has(a.kind) ? "opacity-80" : "text-white/85"}`}>
           {a.kind === "move" && a.soon && <i aria-hidden className="ch-blink size-2 flex-none rounded-full bg-current" />}
           <span className="truncate">{a.line}</span>
@@ -438,12 +448,12 @@ const PILL = "nd-press relative z-10 flex h-11 flex-none items-center gap-1.5 ro
 function Living({ h, c, go }: { h: Hub; c: Channel; go: (id: string) => void }) {
   const x = lineOf(h, c);
   // Its room is there with nothing in it: every line keeps its place from one channel to the next, and nothing moves when one comes.
-  if (!x) return <span className="block h-[66px]" />;
+  if (!x) return <span className="ch-empty block h-[66px]" />;
   const line = (face: ReactNode, end: ReactNode, onClick?: () => void) => (
     <div data-living={x.kind} className="mt-1.5 flex min-h-[60px] items-center gap-3 px-4">
       {face}
       {onClick ? (
-        <button type="button" onClick={onClick} className="nd-press min-h-11 min-w-0 flex-1 text-left focus-visible:outline-2 focus-visible:outline-white">
+        <button type="button" onClick={onClick} className="nd-press min-h-11 min-w-0 flex-1 text-left">
           <Words title={x.title} under={x.under} />
         </button>
       ) : (

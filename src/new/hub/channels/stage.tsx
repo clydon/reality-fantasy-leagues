@@ -12,8 +12,9 @@ import { Fit, nameLines, sized } from "./parts";
 const H = 640;
 /** Where every channel's name starts. */
 const NAME = 88;
-/** On a short phone the picture is smaller too, so its faces stay above the words. */
-const zoomOf = () => (typeof window !== "undefined" && window.innerHeight < 740 ? 0.92 : 1.2);
+/** A short phone (its own bars showing, or a small one: channels.css has the same line): the name and the picture are smaller, so the words
+ *  that stand on the row stay clear of both. */
+const isShort = () => typeof window !== "undefined" && window.innerHeight < 740;
 /** How far down a 16:9 picture its faces start, near enough. */
 const FACES = 0.14;
 
@@ -55,12 +56,13 @@ const Picture = memo(function Picture({ w, on, dir }: { w: Watch; on: boolean; d
   // The next picture comes in over the last, which stays whole under it: a fade through black is a flicker under a thumb.
   const over = { opacity: on ? 1 : 0, transition: on ? "opacity .24s ease" : "opacity 0s linear .26s", zIndex: on ? 2 : 1 } as const;
   const { the, lines } = nameLines(w.name);
-  const max = lines.length > 1 ? 84 : 118;
+  const short = isShort();
+  const max = lines.length > 1 ? (short ? 58 : 84) : short ? 92 : 118;
   // How far down the name reaches, near enough: the picture starts its faces under it.
   const foot = NAME + (the ? 24 : 0) + lines.reduce((t, l) => t + Math.min(max, 358 / (l.length * 0.47)) * 0.84, 0);
-  const zoom = zoomOf();
+  const zoom = short ? 0.92 : 1.2;
   const y = Math.min(170, foot - 8 - FACES * H * zoom);
-  const name = w.old ? <Name the={null} lines={[w.full]} max={64} /> : <Name the={the} lines={lines} max={max} />;
+  const name = w.old ? <Name the={null} lines={[w.full]} max={short ? 52 : 64} /> : <Name the={the} lines={lines} max={max} />;
   const wide = !w.old && !!w.art;
   return (
     <span data-picture={on ? "on" : ""} data-art-scope={on || undefined} className="ch-t absolute inset-0 block" style={over}>
@@ -95,7 +97,7 @@ const Picture = memo(function Picture({ w, on, dir }: { w: Watch; on: boolean; d
   );
 });
 
-const Shade = () => <span aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,8,12,.38),rgba(6,8,12,.28)_30%,transparent_48%)]" />;
+const Shade = () => <span aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,8,12,.5),rgba(6,8,12,.36)_30%,transparent_48%)]" />;
 
 /** Where a 16:9 picture sits so its middle (or what the desk framed) stands in the middle of the phone, whatever the phone's width. */
 function placed(x: number, zoom: number, y: number): CSSProperties {

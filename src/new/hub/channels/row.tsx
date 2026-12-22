@@ -6,6 +6,7 @@
 import { memo, useCallback, useEffect, useRef } from "react";
 import { Plus } from "lucide-react";
 import type { Channel, Person, Watch } from "@/lib/hub/channels";
+import { names } from "@/lib/hub/words";
 import { openWatching } from "../../watching/sheets";
 import { EASE, Face, sized, useSince } from "./parts";
 import { plainField } from "./stage";
@@ -66,7 +67,7 @@ export function Row({ row, here, finished, i, go, enter, onShelf, onThumb }: { r
         <Tile key={c.id} c={c} here={here.get(c.id)} on={k === i} gap={k > 0 && c.theirs && !row[k - 1].theirs} onTile={onTile} />
       ))}
       {finished.length > 0 && (
-        <button type="button" data-tile="finished" onClick={onShelf} className="nd-press relative ml-3 w-[70px] flex-none text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+        <button type="button" data-tile="finished" onClick={onShelf} className="nd-press relative ml-3 w-[70px] flex-none text-center">
           <span className="relative block h-[98px]">
             {finished.slice(0, 3).map((w, k) => (
               <span key={w.id} className="absolute inset-x-0 block h-[90px] overflow-hidden rounded-[4px] bg-card shadow-[0_2px_8px_rgba(0,0,0,.6)]" style={{ top: 8 - k * 4, left: k * 4, right: -k * 4, zIndex: 3 - k }}>
@@ -77,7 +78,7 @@ export function Row({ row, here, finished, i, go, enter, onShelf, onThumb }: { r
           <span className="ch-tag mt-1.5 block whitespace-nowrap font-semibold text-white/80">{finished.length} finished</span>
         </button>
       )}
-      <button type="button" data-add data-add-show-poster onClick={() => openWatching({ kind: "add" })} className="nd-press w-[70px] flex-none text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+      <button type="button" data-add data-add-show-poster aria-label="Add a show" onClick={() => openWatching({ kind: "add" })} className="nd-press w-[70px] flex-none text-center">
         <span className="grid h-[98px] place-items-center rounded-[4px] bg-white/[.12]">
           <Plus className="size-6" aria-hidden />
         </span>
@@ -117,10 +118,12 @@ const Tile = memo(function Tile({ c, here, on, gap, onTile }: { c: Channel; here
       type="button"
       data-tile={c.id}
       data-lit={c.lit || undefined}
-      aria-pressed={on}
-      aria-label={[w.full, c.tag, due && "your move", c.live && "on now", here?.length && `${here.map((p) => p.name).join(" and ")} in it`].filter(Boolean).join(", ")}
+      aria-current={on || undefined}
+      aria-label={[w.full, c.tag, due && "your move", here?.length ? `${names(here)} in it` : c.hot ? `${c.hot.p.name} ${c.hot.verb} ${w.ep} ${c.hot.n}` : others.length > 0 && `${names(others)} on it`, on && "open it"].filter(Boolean).join(", ")}
+      // Come to by keyboard, it's brought whole into the row.
+      onFocus={(e) => e.currentTarget.matches(":focus-visible") && e.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest" })}
       onClick={() => onTile(c.id)}
-      className={`relative w-[70px] flex-none text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${gap ? "ml-3.5" : ""}`}
+      className={`relative w-[70px] flex-none text-center ${gap ? "ml-3.5" : ""}`}
     >
       {/* On: it throws its light on the shelf. Standing by: dim. */}
       {c.lit && w.poster && (
@@ -139,7 +142,7 @@ const Tile = memo(function Tile({ c, here, on, gap, onTile }: { c: Channel; here
         </span>
       )}
       {faces.length > 0 && (
-        <span className="ch-t absolute bottom-[15px] right-[-5px] flex" style={landed ? { transform: step ? "none" : "translate(-8px,-64px) scale(1.25)", opacity: step ? 1 : 0, transition: `transform .46s ${EASE}, opacity .2s ease` } : undefined}>
+        <span className="ch-t absolute bottom-[21px] right-[-5px] flex" style={landed ? { transform: step ? "none" : "translate(-8px,-64px) scale(1.25)", opacity: step ? 1 : 0, transition: `transform .46s ${EASE}, opacity .2s ease` } : undefined}>
           {landed && step === 1 && <i aria-hidden className="ch-land absolute inset-0 rounded-full border-2 border-white" />}
           {faces.map((p, k) => (
             <Face key={p.id} p={p} size={faces === others ? 26 : 31} live={!!here?.length} className={k ? "-ml-2" : ""} />
