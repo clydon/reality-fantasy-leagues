@@ -5,17 +5,19 @@
 //
 //   node scripts/dev-test/call-prompts-replay.js --events=401873136,401873138 --week=2026-15 [--keep=<dir: answers saved and reused>]
 //        [--to=<ms or ISO: only the plays up to then>] [--quiet: only the totals]
+//        [--button=<minutes>]: what the game button would deal every so many minutes, ten seconds after a play, instead of the prompts
 const fs = require("fs");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
 const { sportOf } = jiti("../../src/lib/sports/index.ts");
-const { promptsOf } = jiti("../../src/lib/sports/call-prompt.ts");
+const { promptsOf, bestCalls } = jiti("../../src/lib/sports/call-prompt.ts");
 const { nextDrive } = jiti("../../src/lib/sports/make-game.ts");
 const { storedGame, partGame, keptPlays } = jiti("../../src/lib/sports/final.ts");
 const { playersOf } = jiti("../../src/lib/sports/projections.ts");
 const { readInjuries } = jiti("../../src/lib/sports/live-status.ts");
 
 const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
+const BUTTON = Number(arg("button", "0"));
 const QUIET = process.argv.includes("--quiet");
 const KEEP = arg("keep", null);
 const EVENTS = arg("events", "401873136").split(",");
@@ -53,16 +55,34 @@ const pad = (s, n) => String(s).padEnd(n);
       continue;
     }
     games++;
-    const prompts = promptsOf({
+    const input = {
       league: "football/nfl",
       plays,
       sides,
       total: s.pickcenter?.[0]?.overUnder ?? null,
+      homeBy: s.pickcenter?.[0]?.spread != null ? -s.pickcenter[0].spread : null,
       projections: playersOf(rows, sides.map((x) => ({ id: x.id, abbreviation: x.abbr }))),
       people: Object.values(box.people),
       injuries: readInjuries(s),
       calls: [],
-    });
+    };
+    const said = (x) => (x.odds ? Object.entries(x.odds).map(([k, n]) => `${sides.find((q) => q.id === k)?.short ?? k} ${n}%`).join(", ") : "");
+    if (BUTTON) {
+      console.log(`
+${sides[0].short} at ${sides[1].short} (${e})`);
+      let at = 0;
+      for (let i = 1; i < plays.length; i++) {
+        const t = Date.parse(plays[i].at) + 10_000;
+        if (plays[i].final || !(t - at >= BUTTON * 60_000)) continue;
+        at = t;
+        const best = bestCalls({ ...input, plays: plays.slice(0, i + 1) }, t, []);
+        console.log(`  Q${plays[i].period} ${plays[i].clock} ${plays[i].kind}${best.length ? "" : ": no card"}`);
+        for (const x of best) console.log(`      ${pad(x.text, 70)}${[x.note, said(x)].filter(Boolean).join(" | ")}`);
+      }
+      games++;
+      continue;
+    }
+    const prompts = promptsOf(input);
     const stored = storedGame(sport, s);
     const g = { ...stored, plays: keptPlays(plays) };
     if (!QUIET) console.log(`\n${sides[0].short} at ${sides[1].short} (${e})`);
@@ -91,7 +111,7 @@ const pad = (s, n) => String(s).padEnd(n);
       }
       const opens = w?.opensAt ? Math.round((w.opensAt - p.at) / 1000) : null;
       if (!QUIET) console.log(`  ${pad(`Q${from.period} ${from.clock}`, 9)}${pad(from.kind, 14)}${pad(p.text, 66)}${pad(p.make.line ?? "", 7)}${pad(out, 18)}${opens != null ? `closes ${opens} s after` : ""}`);
-      if (!QUIET && p.note) console.log(`${" ".repeat(25)}${p.note}`);
+      if (!QUIET && p.note) console.log(`${" ".repeat(25)}${[p.note, said(p)].filter(Boolean).join(" | ")}`);
     }
     // Whose drive comes next, against whose it was: every snap whose next drive the game has.
     for (let i = 0; i < plays.length; i++) {
