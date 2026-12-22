@@ -236,7 +236,7 @@ function KindCard({ g, at, made, show, form }: { g: Kind; at: string; made: stri
   }, []);
   const { data: run, isError } = useDesk<Run>(near ? `${at}&kind=${g.id}&made=${encodeURIComponent(made)}` : null);
   return (
-    <section ref={ref} data-kind={g.id} data-picture-kind={g.picture ?? "none"} className="relative min-w-0">
+    <section ref={ref} data-kind={g.id} data-picture-kind={g.picture ?? "none"} className="relative min-w-0 scroll-mt-44">
       <h2 className="type-section pr-12">{g.name}</h2>
       <Line g={g} />
       {run && show.header && show.space ? (

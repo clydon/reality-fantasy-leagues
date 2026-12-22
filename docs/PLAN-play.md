@@ -4,7 +4,7 @@
 > something to draw, and the step after a reveal ([design-round/card-picture-shape.md](design-round/card-picture-shape.md)). Slice 2: every
 > kind's line, the wall at `/desk/wall` ([design-round/wall-shape.md](design-round/wall-shape.md)) and its release check.
 > Next: the user looks through the wall. Slices 3 on wait for that. The shape and its reasons:
-> [design-round/play-shape.md](design-round/play-shape.md). The story: https://claude.ai/artifact/8wpY6bVjVtZLivmsiN4Aeq. Lab: `/home/play` (dev only), branch `play-round-a`.
+> [design-round/play-shape.md](design-round/play-shape.md). The story: https://claude.ai/artifact/8wpY6bVjVtZLivmsiN4Aeq. The wall's story: https://claude.ai/artifact/8NZj7RGn2rXn54pN61uh39. Lab: `/home/play` (dev only).
 
 The hub is for watching; Games is for playing, one tap from it. It holds what's due, how you're doing in each game, and kinds of game you
 haven't tried, each already played by the engine on a season you watch, with your own couch in it. The user, 2026-12-22: "something that

@@ -104,7 +104,7 @@ const fail = (what) => (bad++, console.log(`FAIL ${what}`));
       await page.locator(`[data-wall-form="${form}"]`).click();
       for (const g of wall.games.filter((x) => x.ok)) {
         const s = page.locator(`[data-kind="${g.id}"]`);
-        await s.scrollIntoViewIfNeeded();
+        await s.evaluate((el) => el.scrollIntoView());
         const card = s.locator("[data-game-card]");
         if (!(await card.waitFor({ timeout: 60_000 }).then(() => true, () => false))) {
           fail(`${g.id}: no card (${form} games)`);
