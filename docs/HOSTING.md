@@ -75,7 +75,7 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
 ## Backups
 
 `node scripts/backup-leagues.js backups/prod-<date>` reads production in one read-only transaction and writes a JSON file per table
-(126 of the 167 there are) with a manifest; `restore-leagues.js` loads it into a local `restore_*` database and checks every table's
+(129 of the 171 there are) with a manifest; `restore-leagues.js` loads it into a local `restore_*` database and checks every table's
 hash. By hand, before a release that changes data; kept on this machine only (`backups/`, never in git: people's chat, emails and
 faces are in it). 31 MB on 2026-12-20; with the tables added since, about 35 MB (estimated from local copies).
 
@@ -89,6 +89,9 @@ faces are in it). 31 MB on 2026-12-20; with the tables added since, about 35 MB 
   older checkout's scripts) lists what it's without.
 - **Also in since then:** pictures (a face up to 100 KB, a league's art up to 400 KB; as hex they take twice that in the file), and
   everyone who has opened the app since 2026-10-31, not only people with a game (their days count for couch points).
+- **Release 4's four new tables:** a result put right from the Episodes tab is kept whole (`result_fixes`, `result_fix_people`,
+  `result_opinions`, 0492: who sent it, who settled it, and why). `season_name_asks` (0494) is made again: the bot asks again what a
+  restored season's people go by, and only blanks are filled.
 - **Left out of the bot's run log:** `bot_research_runs.result`, each run's parsed answer. On a local log of 1,008 runs (rfl_playtest; no
   restore has any) it was 2.0 MB of the table's 2.4, up to 7 KB a run. Without it a run is about 400 bytes, so 1,000 runs add 0.4 MB. A
   restore shows past runs without their answers; what they found is in the episode's research, which is kept.

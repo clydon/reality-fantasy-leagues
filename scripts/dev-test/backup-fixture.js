@@ -163,6 +163,20 @@ async function up(pool) {
     season, decision, ann, couch,
   ]);
   await pool.query(`INSERT INTO league_rulings (league_id, decision_id, keeps, ruled_by) VALUES ($1, $2, '{"kind": "exiled"}', $3)`, [classic, decision, me]);
+  // The same result put right from the Episodes tab (0492): ann's fix, the tester saying so too and settling it by hand, its line in the desk's
+  // History, and what ann was asked about it first.
+  const line = (await one(`INSERT INTO admin_changes (entity, entity_id, action, text, undo, user_id) VALUES ('season', $1, 'episode', 'zt: Episode 1 fixed', '{"type": "fix"}', $2) RETURNING id`, [season, me])).id;
+  const fix = (await one(
+    `INSERT INTO result_fixes (season_id, episode_number, verb, about, takes, puts, note, state, settled_how, settled_by, settled_at, why, pages, sure, done, moved, change_id)
+     VALUES ($1, 1, 'person', '{"type": "exiled", "names": ["Castaway 0"]}', $2::jsonb, '[{"name": "Castaway 1", "type": "exiled"}]', 'zt: it was the other one', 'fixed', 'hand', $3, now(), 'zt: seen on air',
+             '["https://zt.example/recap"]', true, '{"takes": [], "puts": [{"name": "Castaway 1", "type": "exiled"}]}', $4::jsonb, $5) RETURNING id`,
+    [season, JSON.stringify([{ id: decision, name: "Castaway 0", type: "exiled" }]), me, JSON.stringify({ [classic]: { points: { [players[0].id]: -1 }, places: {} } }), line]
+  )).id;
+  await pool.query(`INSERT INTO result_fix_people (fix_id, user_id, couch_id, by_hand) VALUES ($1, $2, $4, false), ($1, $3, NULL, true)`, [fix, ann, me, couch]);
+  await pool.query(
+    `INSERT INTO result_opinions (season_id, episode_number, type, name, couch_id, asked_by, asked_of, answer, words, answered_at) VALUES ($1, 1, 'exiled', 'Castaway 0', $2, $3, $4, 'no', 'zt: it was the other one', now())`,
+    [season, couch, me, ann]
+  );
   // Rulebooks (0107; backed up since step 6b part 2) and the desk (0113): the season's, edited, which the season points
   // back at; a league's own copy, which the league points back at; a starting point in the library; a show change, a
   // suggested fix, and the desk's line for the change.
