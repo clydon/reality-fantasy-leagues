@@ -5,6 +5,9 @@ const jiti = require('jiti')(__filename, { alias: { '@': path.resolve(__dirname,
 const Compiler = jiti('../../../src/lib/game/game-page/compile.ts');
 const Grammar = jiti('../../../src/lib/game/game-page/grammar.ts');
 
+// An auction plays in the engine and here (its bids are generated): what it waits for is a screen to bid on (schema.js get.order).
+const BIDS = w => !/(^|\.)get\.order$/.test(w.at);
+
 function analyze(input, options = {}) {
   const document = D.read(input, options), requirements = [], nodes = [], diagnostics = [];
   const contextById = new Map(document.world.contexts.map(c => [c.id, c]));
@@ -20,7 +23,7 @@ function analyze(input, options = {}) {
     const base = '/games/' + document.games.indexOf(game) + '/spec' + relativePath;
     const scope = 'game:' + game.id + relativePath;
     let spec, problems = [], waits = [], type = null, page = null;
-    try { spec = G.fullSpec(raw); problems = G.specProblems(raw, engineContext); waits = G.specWaitsFor(raw); type = G.typeOf(raw); }
+    try { spec = G.fullSpec(raw); problems = G.specProblems(raw, engineContext); waits = G.specWaitsFor(raw).filter(BIDS); type = G.typeOf(raw); }
     catch (e) { problems = [{ at: '', problem: e.message }]; }
     if (spec) try { page = Compiler.compileGame(spec); } catch (e) { diagnostics.push({ kind: 'compiler-error', path: base, message: e.message }); }
     const problemPath = at => at ? '/' + at.replace(/\[(\d+)\]/g, '.$1').split('.').filter(Boolean).map(J.pointer).join('/') : '';

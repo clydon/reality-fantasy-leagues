@@ -90,8 +90,9 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
   const rail = useRef<HTMLDivElement>(null);
   // Which episodes are on screen whole (the edge hints are for anyone outside them).
   const [view, setView] = useState<[number, number]>([1, 3]);
-  // Open with your episode second from the left (the one before it whole), before the first paint.
-  const home = Math.max(0, (mine || lab.next?.n || 1) - 2);
+  // Open with your episode second from the left (the one before it whole), before the first paint; nothing seen yet, on the first (never on
+  // the next to air, thirteen past the "Ep 1 is out" over it).
+  const home = Math.max(0, mine - 2);
   useLayoutEffect(() => {
     const el = rail.current;
     if (!el) return;
