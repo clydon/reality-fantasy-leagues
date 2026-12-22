@@ -63,10 +63,15 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 ## Now: small and ready
 
-**644. A week's picks page, two leftovers** (noticed 2026-12-21 while opening it on the game you came from). Someone not playing, on a week that
-still takes players, sees two yellow Joins: the page's own card (who's playing, Join) and the sheet's line (You're not playing, Join). One is
-enough. And its first read is slow on the live server: `/api/seasons/<id>/answers` took 3.8 s and the page's bundle 5.3 s for a 16-game week with
-one player (the user, 10:36 PM: "it took awhile to load in"). [S each · sports]
+**644. A sports season's reads, faster still** (2026-12-21, after the user's "it took awhile to load in" on a week's picks). Fixed that night: each
+write of a game on had every read of the season fetch all of its box scores again (score.ts movedRows now reads only the games that moved;
+scripts/dev-test/time-sport-reads.js times it and checks it says the same). Left, from the live server's own `[timing]` lines that evening:
+- **About 28 ms a trip to the database, and some reads make 20 to 40 one after another** (a week's picks 21, a season's games 41). Ask the
+  independent ones together. [M]
+- **Home's sheet moves** (`home ... sheetMoves=` 0.9 to 4.9 s): it reads each week's sheet in full to say whether a pick is due. [M]
+- **A read waits up to 2.5 s for ESPN's newest play** (live-lines.ts LIVE_WAIT_MS) even with an answer a few seconds old in hand: take that one
+  and ask for the next behind it. [S]
+- **Two yellow Joins** on a week's picks for someone not playing while it still takes players: the page's own card and the sheet's line. [S]
 
 **643. Mid-game calls, later: how often by who's watching, and points on them** (the user, 2026-12-21). The look is picked: a graphic that
 slides out from under the field to ask, the Calls row to watch it (docs/design-round/midgame-calls.md on redesign-sports, story
