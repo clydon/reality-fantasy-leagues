@@ -293,6 +293,67 @@ stats lane's local copy.
 5. Tap "Fix it now, without a check". (The yellow button has our bot check it first, and does the same if it agrees.)
 6. The page says Fixed. To take it back: "Changes to this episode" at the foot, "Put it back"; or Undo in the desk's History.
 
+## Part 6, as built: the check, its batch, the old checks (2026-12-22, branch tonight-motion)
+
+- **The one check** and what it changed: [design-round/episodes-tab-check.md](design-round/episodes-tab-check.md). 26 of 40, no blocking problem, one batch.
+  The production copy was looked at again after it (Episodes 8, 11 and 13), and the acceptance test run again over the changed screens: it all passes.
+- **Decided on the way:**
+  - A part's result is winning the part itself. Two people winning one thing on a finale are two rows with no order; any other night they share one.
+  - A card's lines always come to its number, "For leaving" and "4 more" included. A card with a fix on it shows every line.
+  - What's "usual" on a show is judged as of that episode, so everyone who has seen it sees the same page.
+  - What one save changed is one entry in "Changes to this episode": how many, by whom, when, and its total.
+  - `useFixing().openAdd(words, type)`: a gap's Add knows what's missing and asks only who.
+- **`moments.ts` changed** (the stats lane has a copy as of 862e2704; ours wins): `eventOf`'s outcome and label ("Got no votes"), `usual` in `partsOf`, `chipOf`,
+  `wonWord` new. `FixesRead` has `scoring`: your games that score by moments.
+- **The long checks weren't run here** (the main session, 2026-12-22): they run once on the merge of this branch, episodes-round and release 2.1. season-forward.js
+  and shadow-leagues.js already wait for the new page.
+
+- **A cold read** of the finished screens, by a reader with no context: who left, who won, their team, being checked and Fixed were clear at once. Its wrong guesses were
+  words, and are fixed: "Is this right for Kristin?" answers "It's right / It's wrong" (a "Yes" could mean either), "nobody has picked yet", "nobody had Kristin", and what
+  Fix it in your games now does. Left: a place can move while your points go the other way (someone else moved further), and nothing says so.
+
+### The old dev checks
+
+Every one now waits for the new tab, and each one's Episodes part passes (run one at a time on a real-time server, 2026-12-22):
+- **Whole:** check-new-community (92), check-new-settling (104), check-new-notify (185, with `opinion`; needs push keys), check-never-left (14), check-gif-reactions (79),
+  check-new-ours (95), check-final-results (23), check-reveal-asks (60), check-show-words (34), check-show-back (18), check-waiver-weeks (20).
+- **Their Episodes part passes; they still fail or stop on older redesigns of Tonight, Games, the hub or the game page** (not this job's: BACKLOG 665): check-new-show (46, 4 fail),
+  check-new-streaming (52, stops), check-new-watching (72, stops), check-new-episode-games (118, 17 fail), check-tonight-up-next (16, stops), check-where-everyone (15, stops),
+  check-drill-doors (32, 6 fail).
+- **One real fault, left failing on purpose:** check-new-reveal (49, 1 fail): BACKLOG 663.
+- **Brought up to date, not run:** season-forward, shadow-leagues, walkthrough, capture-show-overview, check-explorer-proof, check-fidelity-study, corrections.js (used by three above),
+  shoot-finale-exits, story-writeup, story-tonight-first-view, story-numbers, redesign-map-walk.
+- **They found two faults here, fixed:** Add couldn't record a finale's ways out ("Lost fire-making" was "No game scores that"), and that answer was a dead end. It reads every way
+  out by its own words now, and "Pick from a list" has everything the show counts, ways out included.
+
+## For the merge with episodes-round and release 2.1
+
+**Changed under src/new outside the tab's own files** (`show/record/` is all its own; nav.tsx is untouched here):
+
+| File | What for |
+|---|---|
+| screens/show-space.tsx | A show's Episodes draws `EpisodesHeader` and `ShowEpisodes`; a sport keeps the bar and `Episodes`. The show's Lab is read on Episodes too, the compact progress line and the moves strip aren't on it, and its fallback is the page's own `Held` |
+| data.ts | The record, an episode's shapes, the fixes and their writes (`useResultsRecord`, `useEpisodeShapes`, `useResultFixes`, `useFixOutcome`, `resultFixes`, `useAfterFix`) |
+| show/tonight/strip.tsx | `SeasonStrip` takes `slim`: the same boxes, small, for this tab |
+| show/tonight/words.ts | A strip box's spoken label says "went home", never "Other" |
+| show/tonight.tsx, show/tonight/fixed-line.tsx (new) | "Episode 8 was fixed", one quiet line |
+| show/episodes.tsx | Still a sport's tab, and the night over a castaway's sheet: there "Something wrong?" is a door to the fix; `GameLine` is exported |
+| show/cast.tsx | A story's "Something wrong" and `?flag=N&who=` open the fix on that person |
+| show/something-wrong.tsx | `CorrectionPlate` and `CorrectionsPlate` for the foot's changes; "Something wrong?" itself is a sport's only |
+| show/show-change.tsx | Its "New?" tag is quiet, not yellow |
+| show/waivers.tsx, show/card-words.ts | "You can still swap a player"; an episode's row says "Replace Kilby in Couch Cup"; a money game's winner keeps the $ |
+| backstage/community.tsx | The couch's flags list shows its fixes |
+| hub/notes.tsx | A fix's icon and a second opinion's, in the bell |
+| ui/show-bar.tsx | A show's Episodes tab has a list for its icon (a sport's keeps the calendar) |
+
+**The doors between Castaways and Episodes, to walk once merged:**
+- *Into Episodes:* a stat's night opens `?page=ep8`; its Add opens `?page=ep8&add=1`; someone on it, `?page=ep8&who=<full name>`. Back is built here (`record/header.tsx`):
+  from `/cast/stats/<stat>` it says "Stats", from `/cast/people/<name>` what the show calls them, and goes to that page. It has the path only: use
+  `useCameFromAddress` there, or a stat opened on someone loses `?who=`.
+- *Out of Episodes, still to join:* `record/page.tsx`'s two `drill.open({ kind: "cast", name })` ("Kristin's season", and a face on an episode still to air) open their
+  story as a sheet; they should open `paths.person`. A moment's sheet gets "Everyone, all season" (`paths.stat`), beside "Kristin's whole night".
+- *Check:* Back both ways, from a sheet opened on the way, and on a page opened from the bell (no page behind it: Back says Home).
+
 ## Running it
 
 The round's world and clock carry over: `node scripts/dev-test/episodes-lab-world.js up --stage=complete|after|traitors|below-deck|premiere`, the server on

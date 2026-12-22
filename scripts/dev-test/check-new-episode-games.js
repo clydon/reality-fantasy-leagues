@@ -4,7 +4,7 @@
 // the step's parts. Part 1 was Rate it and the couch verdict (ratings.ts): shelved 2026-11-01 for React with a GIF, which
 // check-gif-reactions.js covers (its API, Tonight, Episodes, the sheet, the reveal's slide).
 //
-// Part 2 is Call it, the couch's polls, predictions as chips and Weekly Calls (calls.ts, polls.ts), on the same fixtures plus
+// Part 2 is Call it, the couch's polls and Weekly Calls (predictions went with side bets, 2026-12-21) (calls.ts, polls.ts), on the same fixtures plus
 // talk-fixture.js (ZT Talk Tonight, a talk show alex and riley follow through Episode 3, Episode 4 in two days):
 //   API, before Episode 6 airs: its two calls (Who goes home? from who's still in, one of the show's moments), the refusals
 //   (an episode not open yet, someone already out, a call that isn't one, maybe, saying what happened before it airs, a couch
@@ -77,6 +77,15 @@ const openExtras = async (page) => {
   const fold = page.locator('[data-night-extras="closed"] button').first();
   if (await fold.waitFor({ timeout: 15_000 }).then(() => true, () => false)) await fold.click();
 };
+
+/** A stretch on its own: one that stops says so, and the next still runs. */
+async function part(name, fn) {
+  try {
+    await fn();
+  } catch (e) {
+    check(false, `${name}: stopped before its end`, String(e.stack || e).split("\n").slice(0, 6).join(" "));
+  }
+}
 
 (async () => {
   const pool = new Pool({ connectionString: DB });
@@ -219,18 +228,9 @@ const openExtras = async (page) => {
     check(r.status === 200 && wk?.episode === 6 && wk.calls?.of === 2 && wk.calls.made === Object.keys(await storedCalls("alex", 6)).length, "This week only: ZT Survivor 51's Call it, and how far he's got", JSON.stringify(wk));
     check(r.body.polls.map((p) => p.id).sort().join() === [P1, P2].sort().join(), "and the couch's two polls");
 
-    // ---------- predictions as chips ----------
-    await pool.query(`UPDATE leagues SET state = jsonb_set(state, '{settings,bonusEnabled}', 'true') WHERE id = $1`, [fx.leagues.lineup]);
-    for (const label of ["Who wins immunity?", "Will an idol be played?", "How many votes does the boot get?"]) {
-      r = await as.alex.call("POST", `/api/leagues/${fx.leagues.lineup}/episodes/upcoming/bets`, { label, points: 2 });
-      check(r.status === 200, `a prediction proposed: ${label}`, JSON.stringify(r.body).slice(0, 200));
-    }
-    r = await as.alex.call("GET", `/api/seasons/${sid}/games${q(A)}`);
-    const lineupG = r.body.games.find((g) => g.leagueId === fx.leagues.lineup);
-    const pred = (label) => lineupG?.predictions.find((p) => p.label === label);
-    check(pred("Who wins immunity?")?.options?.length === outQ.options.length && pred("Who wins immunity?").options.every((o) => !gone.includes(o)), "a Who prediction's answers: everyone still in", JSON.stringify(pred("Who wins immunity?")));
-    check(JSON.stringify(pred("Will an idol be played?")?.options) === '["Yes","No"]', "a Will prediction's: Yes and No");
-    check(pred("How many votes does the boot get?")?.options === null, "anything else is answered in words");
+    // ---------- side bets: none since the redesign's release (the user, 2026-12-21) ----------
+    r = await as.alex.call("POST", `/api/leagues/${fx.leagues.lineup}/episodes/upcoming/bets`, { label: "Who wins immunity?", points: 2 });
+    check(r.status === 410, "no new prediction can be proposed (410)", `${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
 
     // ---------- Weekly Calls, the talk show's season game ----------
     r = await as.alex.call("GET", `/api/seasons/${tk.seasonId}/start${q(A)}`);
@@ -295,7 +295,26 @@ const openExtras = async (page) => {
       };
     };
 
-    if (!apiOnly) {
+    if (!apiOnly) await part("Episodes", async () => {
+      const D = await browse("alex");
+      const dp = D.pg;
+      // The episode's Bingo, in Your games that night at its foot on Episodes: Episode 5's, once he's ticked it.
+      const at5 = `/api/seasons/${sid}/bingo/5${q(A)}`;
+      const b5 = (await as.alex.call("GET", at5)).body;
+      await as.alex.call("POST", at5, { square: b5.squares.findIndex((s) => s.key !== "free"), ticked: true });
+      await dp.goto(`${BASE}/show/${sid}/episodes`, { waitUntil: "load" });
+      await dp.locator('[data-strip-ep="5"]').click({ timeout: 30_000 });
+      await dp.locator('[data-record="5"] [data-foot-games]').click({ timeout: 20_000 });
+      const epBingo = dp.locator('[data-episode-games] [data-bingo-row="5"]');
+      await epBingo.waitFor({ timeout: 20_000 });
+      await epBingo.scrollIntoViewIfNeeded();
+      await dp.waitForTimeout(500);
+      check(/Episode 5 bingo/.test(await epBingo.innerText()), "Episodes, Your games that night: its Bingo, once he's played it", await epBingo.innerText());
+      await D.shot("episode-bingo");
+      await pool.query("DELETE FROM bingo_cards WHERE user_id = $1 AND season_id = $2 AND episode = 5", [U.alex, sid]); // part 3 starts with no card kept
+    });
+
+    if (!apiOnly) await part("browser half 1", async () => {
       // ================= part 2 in the browser, before Episode 6 airs =================
       const C1 = await browse("alex");
       const cp = C1.pg;
@@ -324,26 +343,6 @@ const openExtras = async (page) => {
       mine = await storedCalls("alex", 6);
       check(mine.out === GO.key && mine[momentQ.key] === "yes" && /Called it · change until/.test(await C1.statuses()), "locked in: saved, and the toast says until when", JSON.stringify(mine));
       check(/Your calls for Episode 6 are in/.test(await crow.innerText()), "the row says his calls are in", await crow.innerText());
-
-      // The Predictions tab: a Who question's faces as chips, a Will question's Yes and No.
-      await cp.getByRole("button", { name: /predictions need your guess/ }).click();
-      const moves = C1.sheet();
-      await moves.getByRole("tab", { name: "Predictions" }).click().catch(() => {});
-      await moves.locator("[data-guess-chip]").first().waitFor({ timeout: 15_000 });
-      const yes = moves.locator(`[data-guess="${pred("Will an idol be played?").betId}"][data-guess-chip="Yes"]`);
-      const who = moves.locator(`[data-guess="${pred("Who wins immunity?").betId}"][data-guess-chip="${STAY.label}"]`);
-      check((await moves.locator(`[data-guess="${pred("Who wins immunity?").betId}"][data-guess-chip]`).count()) === outQ.options.length && (await yes.count()) === 1, "the Predictions tab: the cast as chips, and Yes / No");
-      check((await moves.locator(`input[data-guess="${pred("How many votes does the boot get?").betId}"]`).count()) === 1, "a question in words keeps its field");
-      await yes.click();
-      await who.click();
-      await moves.locator(`input[data-guess="${pred("How many votes does the boot get?").betId}"]`).fill("3");
-      await C1.shot("predict-chips");
-      await moves.getByRole("button", { name: "Save" }).click();
-      await C1.closed();
-      await cp.waitForTimeout(800);
-      r = await as.alex.call("GET", `/api/seasons/${sid}/games${q(A)}`);
-      const guessOf = (label) => r.body.games.find((g) => g.leagueId === fx.leagues.lineup)?.predictions.find((p) => p.label === label)?.guess?.text;
-      check(guessOf("Will an idol be played?") === "Yes" && guessOf("Who wins immunity?") === STAY.label && guessOf("How many votes does the boot get?") === "3", "saved through the classic routes: Yes, a name, and 3", JSON.stringify(r.body.games.find((g) => g.leagueId === fx.leagues.lineup)?.predictions));
 
       // The Games tab's This week: Call it, the couch's polls, Start a poll.
       await cp.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" });
@@ -420,7 +419,7 @@ const openExtras = async (page) => {
       await cp.waitForTimeout(600);
       await C1.shot("talk-games");
       check(C1.errors().length === 0, "no page errors (alex, part 2)", C1.errors().join(" | "));
-    }
+    });
 
     // ================= part 2, once Episode 6 (and the talk show's 4) have aired =================
     // The season moves four days back: Episode 6 aired a day ago, 7 is in three days. The talk show's 4 aired a day ago.
@@ -520,7 +519,7 @@ const openExtras = async (page) => {
     pinfo = (await solo.alex.call("GET", `/api/seasons/${soS}/pool`)).body;
     check(pinfo.game.you?.calls === 1 && pinfo.game.call?.right === 1, "he went home: one called right on the pool's board", JSON.stringify({ you: pinfo.game.you?.calls, call: pinfo.game.call }));
 
-    if (!apiOnly) {
+    if (!apiOnly) await part("browser half 2", async () => {
       // ================= part 2 in the browser, after Episode 6 =================
       const C2 = await browse("alex");
       const pg2 = C2.pg;
@@ -579,7 +578,7 @@ const openExtras = async (page) => {
       await C2.shot("talk-table");
       await C2.wide("Weekly Calls' table");
       check(C2.errors().length === 0, "no page errors (alex, after the episode)", C2.errors().join(" | "));
-    }
+    });
 
     // ================= part 3: bingo, trivia, Commercial break's This week only, Weekly Bingo =================
     // Survivor: Episode 6 aired a day ago (alex, riley and jordan have seen it, sam is on 3), 7 is in three days. The talk show's 4
@@ -808,7 +807,7 @@ const openExtras = async (page) => {
     const mine3 = (await as.alex.call("GET", `/api/me/trivia${q(A)}`)).body.rounds;
     check(mine3.some((x) => x.title === "ZT Survivor 50 trivia" && x.best?.name === u("riley") && x.best.score === 1 && x.questions === 3), "and this week's trivia, with riley's 1", JSON.stringify(mine3));
 
-    if (!apiOnly) {
+    if (!apiOnly) await part("browser half 3", async () => {
       // ================= part 3 in the browser =================
       const D = await browse("alex");
       const dp = D.pg;
@@ -843,19 +842,6 @@ const openExtras = async (page) => {
       await D.shot("bingo-ready");
       await dp.keyboard.press("Escape");
       await D.closed();
-      // The episode page's Bingo: Episode 5's (the fixture moves marks without a reveal, so 6 has no page), once he's ticked it.
-      const b5 = (await bingoOf("alex", 5)).body;
-      await tick("alex", 5, b5.squares.findIndex((s) => s.key !== "free"));
-      await dp.goto(`${BASE}/show/${sid}/episodes`, { waitUntil: "load" });
-      await dp.locator('[data-ep="5"]').waitFor({ timeout: 30_000 });
-      await dp.waitForTimeout(800);
-      await dp.locator('[data-ep="5"]').click();
-      const epBingo = dp.locator('[data-episode-bingo] [data-bingo-row="5"]');
-      await epBingo.waitFor({ timeout: 20_000 });
-      await epBingo.scrollIntoViewIfNeeded();
-      await dp.waitForTimeout(500);
-      check(/Episode 5 bingo/.test(await epBingo.innerText()), "the episode page: its Bingo, once he's played it", await epBingo.innerText());
-      await D.shot("episode-bingo");
       // The Games tab's This week: the card and this week's trivia.
       await dp.goto(`${BASE}/show/${sid}/games`, { waitUntil: "load" });
       await openExtras(dp);
@@ -973,7 +959,7 @@ const openExtras = async (page) => {
       check((await SB.page.locator("[data-trivia-option]").count()) >= 2, "it opens the round");
       await SB.page.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-solo-trivia.png`) });
       check(SB.errors.filter((x) => !/favicon/.test(x)).length === 0, "no page errors (solo trivia)", SB.errors.join(" | "));
-    }
+    });
   } catch (e) {
     console.error(e);
     failures++;

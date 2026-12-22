@@ -21,8 +21,8 @@
 //   the guide off the rail too; Up next and The couch is
 //   watching leave streaming to the rail, posters say the service or the drop day; each show space (the bar, the Streaming tag,
 //   the drop plate and its countdown, Plan a watch along for the premiere with no live airing to pick, the phase head at your own
-//   pace, You finished it with nothing to plan, the follow card's words, Episodes' "All 10 out · Apple TV+" from Episode 1 down
-//   and the drop as one line); the ＋ on a new drop (where you are, then it's his, staying on the hub); a drop minutes old (no
+//   pace, You finished it with nothing to plan, the follow card's words, Episodes' ten boxes from Episode 1 with his three seen and
+//   the fourth's page not seen yet, and the drop on its first episode's page); the ＋ on a new drop (where you are, then it's his, staying on the hub); a drop minutes old (no
 //   On air anywhere, a new drop on the rail); as sam (his private one on his rail only); as casey; as zt_so_alex on the solo hub
 //   ("Streaming", just him); part 2: Severed's Chat tab folded "from further along" and Show them, By the numbers' First to
 //   finish. Nothing wider than the screen; no page errors. Screenshots go to <outDir>.
@@ -129,9 +129,10 @@ function check(ok, what, detail = "") {
     const extra = couchOf(hc, fx.extraCouchId);
     check(of(hc, S.severed) && of(hc, S.soon) && !of(hc, S.fresh) && !of(hc, S.wire) && !extra.members.some((m) => m.watching.includes(S.fresh)), "casey (alex's other couch): what alex streams, not what couch A's others do");
     // Since step 15 part 1 each member's face comes too (their chosen colour and picture version); since part 3, how far each is in
-    // what they watch openly (`at`: What your couch sees' Where I am, on by default; check-new-sharing.js turns it off), and only that.
+    // what they watch openly (`at`: What your couch sees' Where I am, on by default; check-new-sharing.js turns it off), and only that; and
+    // which of those they're behind the latest episode of and haven't been on the app since it aired (`away`).
     check(
-      couch.members.every((m) => Object.keys(m).sort().join() === "at,colour,joinedAt,name,picture,role,userId,watching" && Object.keys(m.at).sort().join() === [...m.watching].sort().join()),
+      couch.members.every((m) => Object.keys(m).sort().join() === "at,away,colour,face,joinedAt,name,picture,role,userId,watching" && Object.keys(m.at).sort().join() === [...m.watching].sort().join() && m.away.every((id) => m.watching.includes(id))),
       "members carry what they watch openly, how far in each (Where I am), and their face: nothing else",
       JSON.stringify(couch.members[0])
     );
@@ -309,6 +310,25 @@ function check(ok, what, detail = "") {
       // ---------- alex: the rail ----------
       const A = await browse(fixture.username("alex"), PASSWORD, "alex");
       const { pg } = A;
+
+      // Episodes (first: it needs nothing of the hub's or Tonight's below).
+      await pg.goto(`${BASE}/show/${S.severed}/episodes`, { waitUntil: "load" });
+      // One at a time, a box an episode (docs/PLAN-episodes-tab.md): all ten are out, so all ten have a page.
+      await pg.locator('[data-record="3"]').waitFor({ timeout: 30_000 });
+      const boxes = await pg.locator("[data-season-strip] [data-strip-ep]").evaluateAll((xs) => xs.map((x) => ({ n: x.getAttribute("data-strip-ep"), label: x.getAttribute("aria-label") })));
+      check(boxes.map((x) => x.n).join() === "1,2,3,4,5,6,7,8,9,10", "Severed's Episodes: all 10 out, a box each from Episode 1", boxes.map((x) => x.n).join());
+      check(boxes.filter((x) => !/not seen yet/.test(x.label)).map((x) => x.n).join() === "1,2,3", "alex has seen 3, and it opens on the last of them", JSON.stringify(boxes));
+      await A.shot("severed-episodes");
+      await pg.locator('[data-strip-ep="4"]').click();
+      await pg.locator('[data-not-seen="aired"]').waitFor({ timeout: 10_000 });
+      check(/You haven.t seen this one/i.test(await A.text("[data-not-seen]")) && /I.ve watched Episode 4/.test(await A.text("[data-not-seen-act]")) && !/Aired /.test(await pg.locator("main").textContent()), "Episode 4's page: not seen yet, and the way to say he has, no airing told of a drop", await A.text("[data-not-seen]"));
+      await A.shot("severed-episode-4");
+      await pg.goto(`${BASE}/show/${S.soon}/episodes`, { waitUntil: "load" });
+      await pg.locator('[data-not-seen="next"]').waitFor({ timeout: 30_000 });
+      check(/Drops \w{3} 9(:00)? PM/i.test(await A.text("[data-not-seen]")) && /In 3 days/i.test(await A.text("[data-not-seen]")) && !/Nothing has aired/.test(await pg.locator("main").textContent()), "Coming Soon's Episodes: when it drops, on its first episode's page", await A.text("[data-not-seen]"));
+      await A.shot("soon-episodes");
+      await A.wide("Coming Soon's Episodes");
+
       await A.hub();
       const rail = pg.locator("[data-rail]");
       await rail.waitFor({ timeout: 30_000 });
@@ -425,21 +445,6 @@ function check(ok, what, detail = "") {
       await A.tonight(S.done, "[data-phase]");
       check(/You finished it/i.test(await A.text("[data-phase]")) && /All 8 episodes/.test(await A.text("[data-phase]")) && (await pg.locator("[data-plan-invite]").count()) === 0, "Done Binge: You finished it, nothing to plan");
       await A.shot("done-tonight");
-
-      // Episodes.
-      await pg.goto(`${BASE}/show/${S.severed}/episodes`, { waitUntil: "load" });
-      await pg.locator("[data-episodes-aside]").waitFor({ timeout: 30_000 });
-      await pg.locator("[data-ep-aired]").first().waitFor({ timeout: 30_000 });
-      check(/All 10 out · Apple TV\+/.test(await A.text("[data-episodes-aside]")), "Severed's Episodes: All 10 out · Apple TV+");
-      const eps = await pg.locator("[data-ep-aired]").evaluateAll((xs) => xs.map((x) => x.getAttribute("data-ep-aired")));
-      check(eps.join() === "1,2,3,4,5,6,7,8,9,10" && !/Aired /.test(await pg.locator("main").textContent()), "from Episode 1 down, without the same drop time on every row", eps.join());
-      check((await pg.locator("[data-ep-aired][data-watched='yes']").count()) === 3, "alex has seen 3");
-      await A.shot("severed-episodes");
-      await pg.goto(`${BASE}/show/${S.soon}/episodes`, { waitUntil: "load" });
-      await pg.locator("[data-ep-to-air='drop']").waitFor({ timeout: 30_000 });
-      check(/All 8 drop \w{3}/.test(await A.text("[data-episodes-aside]")) && /Drops \w{3} 9:00 PM/.test(await A.text("[data-ep-to-air='drop']")) && (await pg.locator("[data-ep-up]").count()) === 0 && !/Nothing has aired/.test(await pg.locator("main").textContent()), "Coming Soon's Episodes: the drop as one line");
-      await A.shot("soon-episodes");
-      await A.wide("Coming Soon's Episodes");
 
       // ＋ on the rail: Fresh Drop becomes his, and he stays on the hub.
       await A.hub();

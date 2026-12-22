@@ -294,14 +294,20 @@ function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: 
 
 // ---------- one you haven't ----------
 
-/** "3 of 4 lineups set · 2 of 4 picked": who's set for the next episode in your games here, a line per kind. */
+/** "All 4 lineups are set · nobody has picked yet": who's set for the next episode in your games here, a line per kind. */
 function progressLine(show: ShowData): string | null {
   const seen = new Set<string>();
   const parts = (show.play ?? [])
     .map((g) => g.progress)
     .filter((p) => !!p && !seen.has(p.label) && !!seen.add(p.label))
-    .map((p) => `${p!.done} of ${p!.of} ${p!.label === "picked" ? "picks made" : p!.label}`);
-  return parts.length ? parts.join(" · ") : null;
+    .map((p) => {
+      const { done, of, label } = p!;
+      const some = `${done} of ${of}`;
+      if (label === "picked") return done ? (done === of ? "everyone has picked" : `${some} have picked`) : "nobody has picked yet";
+      return label === "lineups set" && done === of ? `all ${of} lineups are set` : `${some} ${label}`;
+    });
+  const line = parts.join(" · ");
+  return line ? line[0].toUpperCase() + line.slice(1) : null;
 }
 
 /** Past your mark: what may be said of it, and the one thing to do; then who's still in it, as far as you've seen. Never what happened, or a

@@ -241,11 +241,11 @@ export function Outcome({ ctx, fix, only, extra, faces = true, onFix, onDone }: 
         </p>
       )}
       {fix.twins ? (
-        <Offer attr="twins" onClick={() => onFix(fix.twins!.with())} lead={<Faces units={fix.twins.units} ctx={ctx} on="var(--secondary)" />} title={`${whoOf(fix.twins.units, call)} too?`} small="Down for both that night as well" yes={`${whoOf(fix.twins.units, call, 1)} too`} />
+        <Offer attr="twins" onClick={() => onFix(fix.twins!.with())} lead={<Faces units={fix.twins.units} ctx={ctx} on="var(--secondary)" />} title={`${whoOf(fix.twins.units, call)} too?`} small="Also down for both that night" yes="Yes" />
       ) : (
         fix.linked && <Offer attr="linked" onClick={() => onFix(fix.linked!.with())} title={`Take this off ${listed(fix.linked.names.map(call))} too?`} small={fix.linked.label} yes="Take it off" />
       )}
-      <Moves w={w} failed={!!tried.error} head={only ? "What changes" : "If it checks out"} none={`${ctx.rec.game ? `Nobody had ${listed(names)} in, so no` : "No"} game changes`} places />
+      <Moves w={w} failed={!!tried.error} head={only ? "What changes" : "If it checks out"} none={`${ctx.rec.game ? `Nobody had ${listed(names)}, so no` : "No"} game changes`} places />
       {only ? (
         <Btn wide tone="must" data-change-here action={here}>
           Change it in {listed(only.map((g) => g.name))}
@@ -260,7 +260,7 @@ export function Outcome({ ctx, fix, only, extra, faces = true, onFix, onDone }: 
               {hand === "everyone" ? "Fix it now, without a check" : "Fix it in your games now"}
             </Quiet>
           )}
-          {hand === "couch" && <p className="type-small text-center text-muted-foreground">Yours change now. Everyone else’s do once another couch, or our bot, agrees</p>}
+          {hand === "couch" && <p className="type-small -mt-1 text-center text-muted-foreground">For everyone in your games. Other couches’ games wait for the check</p>}
         </div>
       )}
     </div>
@@ -325,8 +325,8 @@ export function PickWho({ ctx, groups, except, onPick }: { ctx: Ctx; groups: boo
 }
 
 /** What it really was. A way out's others, a new tribe's others, else every moment the show has by its part, their own other ones that night
- *  first (`also`): one thing written down twice is the usual mistake. */
-export function PickMoment({ ctx, kind = "event", except, also = [], onPick, onNone }: { ctx: Ctx; kind?: Moment["kind"]; except: string; also?: { type: string; label: string }[]; onPick: (type: string, label: string) => void; onNone?: () => void }) {
+ *  first (`also`): one thing written down twice is the usual mistake. `exits`: the ways out too, last (Add). */
+export function PickMoment({ ctx, kind = "event", except, also = [], exits, onPick, onNone }: { ctx: Ctx; kind?: Moment["kind"]; except: string; exits?: boolean; also?: { type: string; label: string }[]; onPick: (type: string, label: string) => void; onNone?: () => void }) {
   const { sc } = ctx;
   const row = (moment: string) => {
     const type = sc.events[moment] ?? moment;
@@ -342,6 +342,7 @@ export function PickMoment({ ctx, kind = "event", except, also = [], onPick, onN
             { name: "Also down for them that night", rows: also },
             ...stagesOf(sc).map((s) => ({ name: partName(s.segName), rows: (sc.shapes.segments.find((g) => g.id === s.id)?.entries ?? []).flatMap((e) => e.moments.map(row)) })),
             { name: "Along the way", rows: sc.shapes.anyTime.flatMap((e) => e.moments.map(row)) },
+            { name: "How they left", rows: exits ? sc.waysOut.map((w) => ({ type: `out:${sc.labels[w] ?? w}`, label: sc.labels[w] ?? w })) : [] },
           ];
   return (
     <div data-pick-moment className="flex flex-col gap-4">
@@ -536,7 +537,7 @@ export function MomentSheet({ ctx, moment: mo, who, asked: askedAt, onBack, onNi
               </Btn>
             )}
             <WhoSaysSo ctx={ctx} mo={mo} people={units.flatMap((u) => u.people)} />
-            {ctx.rec.game && mo.kind === "event" && !ro && !gameOnly && !checking && !!ctx.fix?.scoring.length && <Worths w={value} failed={!!worth.error} games={ctx.fix.scoring} own={{ id: ctx.rec.game.id, each: worthOf(mo, ctx.night, facts) ?? 0 }} nobody={worthOf(mo, ctx.night, facts) ? `nobody had ${names} in` : "nothing"} />}
+            {ctx.rec.game && mo.kind === "event" && !ro && !gameOnly && !checking && !!ctx.fix?.scoring.length && <Worths w={value} failed={!!worth.error} games={ctx.fix.scoring} own={{ id: ctx.rec.game.id, each: worthOf(mo, ctx.night, facts) ?? 0 }} nobody={worthOf(mo, ctx.night, facts) ? `nobody had ${names}` : "nothing"} />}
             {!ro && !checking && (gameOnly && !runsIt ? (
               <p className="type-row text-muted-foreground">Whoever runs {gameOnly.name} can change it there</p>
             ) : (
@@ -674,7 +675,7 @@ export function Stands({ ctx, f, onDone }: { ctx: Ctx; f: FixView; onDone: () =>
         : ctx.fix?.bot
           ? "Our bot will try again. Or ask ChatGPT now: it opens with the question written, and its answer comes back here"
           : "Our bot can’t look right now. ChatGPT can: it opens with the question written, and its answer comes back here"
-      : [f.state === "kept" ? keptOf(f, ctx.sc, ctx.call) : null, f.why ?? settledWords(f)].filter(Boolean).join(". ");
+      : [f.state === "kept" ? keptOf(f, ctx.sc, ctx.call) : settledWords(f), f.why].filter(Boolean).join(". ");
   const overrule = (to: "fixed" | "back", words: string) => async () => {
     const r = await resultFixes.overrule(ctx.seasonId, ctx.couchId, f.id, to);
     await stands();
@@ -740,13 +741,13 @@ function SecondOpinion({ ctx, mo, units, me, onAsked, onClose }: { ctx: Ctx; mo:
         </span>
         <span className="min-w-0 flex-1">
           <b className="type-row block">Check it again</b>
-          <small className="type-small block text-muted-foreground">The pages are read again. You’ll see it here</small>
+          <small className="type-small block text-muted-foreground">The articles it came from are read again. You’ll see it here</small>
         </span>
       </button>
       {others.length > 0 && (
         <div className="rounded-b-[4px] bg-secondary px-3.5 pb-3.5 pt-3">
           <b className="type-row block">Ask someone</b>
-          <small className="type-small block text-muted-foreground">Just their answer</small>
+          <small className="type-small block text-muted-foreground">They’re asked right away. Their answer changes nothing by itself</small>
           <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-2">
             {others.map((p) => {
               const n = first(p.name);
@@ -825,7 +826,7 @@ function Answer({ ctx, o }: { ctx: Ctx; o: OpinionView }) {
       <div className="grid grid-cols-3 gap-1.5">
         {(["yes", "no", "unsure"] as const).map((a) => (
           <Btn key={a} data-say={a} action={answer(a)} className="!px-1">
-            {{ yes: "Yes", no: "No", unsure: "Not sure" }[a]}
+            {{ yes: "It’s right", no: "It’s wrong", unsure: "Not sure" }[a]}
           </Btn>
         ))}
       </div>

@@ -1,20 +1,20 @@
 // Dev-only check for step 2 (docs/PLAN-new-design.md): episodes, results in stages and the one reveal, in a real
 // browser against the dev server, on new-fixture.js's couch (three linked leagues on a zt Survivor 51, results
 // through Episode 5, Episode 6 in three days):
-//   1. Results in: alex is set back to Episode 4. Tonight says "Results are in" with the one yellow (Reveal), a move
-//      that waits on them says "After you reveal Episode 5"; Episodes has the plate, a hidden row and the seen
-//      episodes (an episode page opens with who went home and your games); Games says "As of Episode 4"; the dock
-//      and the show bar say so too.
-//   2. The reveal: Reveal plays the beats (opener, who went home, your lineup, your other games, the table moving),
+//   1. Results in: alex is set back to Episode 4. Tonight says Episode 5's results are in (Seen it?), with the
+//      replacements that wait on them; the Episodes tab opens on Episode 4 (who went home, your games that night), and
+//      Episode 5's box on its strip has a page that says "Results are in" and Reveal, and nothing that happened; Games
+//      stands at Episode 4, its bar with Reveal.
+//   2. The reveal, from Episode 5's page: Reveal plays the beats (opener, who went home, then a slide a game with its own table moving),
 //      and moves alex to Episode 5 in every league of theirs on the season (the other couch's too) and in
 //      show_follows, with one chat line per chat; Share your night leaves out who went home until switched on, posts
-//      to the couch, and saves the card as an image; back, Tonight has Episode 5's recap.
+//      to the couch, and saves the card as an image; back, the tab is on Episode 5, and Tonight has its recap.
 //   3. Stages: Episode 5 at the early stage (only who went home: its scoring moments held back) reveals with Weekly
 //      Lineup "so far" and the pool's table; show_follows.early_seen and early_night (step 8: the so-far total, the
-//      starters and the table) wait on it; once final, Tonight's morning update and the dock say "Final scores are in",
-//      and the dock's See opens the morning update's sheet: so far last night against the final (as Episodes counts it),
+//      starters and the table) wait on it; once final, Tonight's morning update says "Final scores are in"
+//      and opens the morning update's sheet: so far last night against the final (as Episodes counts it),
 //      who added what this morning, the table; seeing it clears both.
-//   4. Waiting: with Episode 6 aired and no results, Tonight, Episodes and the dock say "Waiting for results".
+//   4. Waiting: with Episode 6 aired and no results, Tonight and its page on Episodes say "Waiting for results".
 //   5. The guard: sam (seen 3) gets nothing past Episode 3 from /episodes, can't reveal past Episode 4, and gets
 //      Episode 4's beats from revealing it. A show alex doesn't play answers with nothing to reveal.
 // Screenshots of each state and beat go to <outDir>. Nothing wider than the screen; no page errors.
@@ -109,14 +109,18 @@ function check(ok, what, detail = "") {
     const reveal = page.locator("[role=dialog][aria-label='The reveal']");
     /** Taps through the beats to the last, screenshotting each; returns the beats seen. */
     const beatText = {};
+    const ladders = {};
     const playBeats = async (name) => {
       const beats = [];
       await reveal.locator("[data-beat]").first().waitFor({ timeout: 20_000 });
       for (let k = 0; k < 10; k++) {
         await page.waitForTimeout(900);
-        const beat = await reveal.locator("[data-beat]").getAttribute("data-beat");
+        // A game's slide is keyed by its league: named here by which of the couch's three it is.
+        const key = await reveal.locator("[data-beat]").getAttribute("data-beat");
+        const beat = Object.keys(L).find((k) => key === `slide-${L[k]}`) ?? key;
         beats.push(beat);
         beatText[beat] = await text("[data-beat]");
+        if (beat !== key) ladders[beat] = await reveal.locator("[data-beat] [data-reveal-ladder]").getAttribute("data-reveal-ladder").catch(() => null);
         await shot(`${name}-${k}-${beat}`);
         if ((await reveal.getByRole("button", { name: /^Back to / }).count()) && (await reveal.getByRole("button", { name: /^Back to / }).isVisible())) break;
         await reveal.locator("[data-stage]").click();
@@ -131,47 +135,52 @@ function check(ok, what, detail = "") {
 
     // ---- 1. results in ----
     await go("tonight");
-    check(await page.locator("[data-results-in='5']").isVisible(), "Tonight: Episode 5's results are in");
-    // Up next's plate carries Episode 5's results; the heading over it is the next airing, TV's (docs/PLAN-up-next.md).
-    check(/Episode 6/.test(await text("[data-phase]")) && /On TV/.test(await text("[data-phase]")) && /Episode 5/i.test(await text("[data-results-in='5']")), "the heading is Episode 6 · On TV, the plate Episode 5's results", await text("[data-phase]"));
-    check((await page.locator("[data-tab=tonight] button.bg-chyron").count()) === 1, "one yellow: Reveal", `${await page.locator("[data-tab=tonight] button.bg-chyron").count()}`);
-    const pickCard = page.locator('[data-move^="pick-"]');
-    check((await pickCard.count()) > 0 && /After you reveal Episode 5/.test(await text('[data-move^="pick-"]')), "a move that waits on the results says so (noticed in step 1)", await text('[data-move^="pick-"]'));
-    check(/Ep 5 results are in/.test(await text("header, [class*=nd-showbar]")) || (await page.getByText("Ep 5 results are in").first().isVisible()), "the show bar says results are in");
+    const seenIt = page.locator("[data-seen-it='5'][data-seen-it-kind='results']");
+    check((await seenIt.isVisible()) && /Ep 5.s results are in/.test(await text("[data-seen-it='5']")), "Tonight: Episode 5's results are in", await text("[data-seen-it='5']"));
+    // The answer says what's out and what's next (Tonight A 2.0, docs/PLAN-tonight-a2.md).
+    check(/Ep 5 is out/i.test(await text("[data-a2-answer]")) && /Ep 6 airs/i.test(await text("[data-a2-answer]")), "the answer: Ep 5 is out, and when Ep 6 airs", await text("[data-a2-answer]"));
+    check((await page.locator("[data-tab=tonight] button.bg-chyron").count()) <= 1, "never two yellows", `${await page.locator("[data-tab=tonight] button.bg-chyron").count()}`);
+    check(/Choose any replacements by .+ 2 games/.test(await text("[data-seen-it-waivers]")), "the moves that wait on the results say so", await text("[data-seen-it-waivers]"));
     await fits("Tonight, results in");
     await shot("1-tonight-results-in");
 
     await go("episodes");
-    // Step 4: the reveal is the compact progress control's (no plate, no Reveal on a row).
-    check(await page.locator("[data-progress-compact] [data-progress-reveal='5']").isVisible(), "Episodes: the control's Reveal Ep 5");
-    check(await page.locator("[data-ep-hidden='5']").isVisible(), "Episode 5's row is hidden until you reveal");
-    check((await page.locator("[data-ep]").count()) === 4, "Episodes 1 to 4 as seen rows", `${await page.locator("[data-ep]").count()}`);
-    check((await page.locator("[data-dock=reveal]").count()) === 1, "the dock says Reveal");
+    // One episode at a time (docs/PLAN-episodes-tab.md): your last one, the strip over it, and an unseen one's page a tap away.
+    await page.locator('[data-record="4"]').waitFor({ timeout: 20_000 });
+    const boxes = await page.locator("[data-season-strip] [data-strip-ep]").evaluateAll((els) => els.map((e) => ({ n: Number(e.dataset.stripEp), label: e.getAttribute("aria-label"), on: e.getAttribute("aria-current") })));
+    check(boxes.filter((x) => x.n <= 4).every((x) => !/not revealed|not seen/.test(x.label)) && boxes.find((x) => x.on)?.n === 4, "Episodes 1 to 4 are the seen ones on the strip, the page on 4", JSON.stringify(boxes));
+    check(/results in, not revealed/.test(boxes.find((x) => x.n === 5)?.label ?? ""), "Episode 5's box says its results are in, not revealed", JSON.stringify(boxes[4]));
+    check((await page.locator('[data-record="4"] [data-moment="4:out:Brady Booker"], [data-record="4"] [data-moment*=":out:"]').first().getAttribute("aria-label")).includes("Brady"), "an episode's page: who went home");
+    await shot("1-episode-4");
+    await page.locator("[data-foot-games]").click();
+    await page.locator("[data-episode-games]").waitFor({ timeout: 10_000 });
+    check(/Lineup League/.test(await text("[data-episode-games]")), "and your games that night, a tap away at its foot", await text("[data-episode-games]"));
+    await shot("1-episode-4-games");
+    await page.keyboard.press("Escape");
+    await page.locator("[data-episode-games]").waitFor({ state: "detached", timeout: 10_000 });
+    await page.locator('[data-strip-ep="5"]').click();
+    await page.locator('[data-not-seen="hidden"]').waitFor({ timeout: 10_000 });
+    const page5 = await text("[data-tab=episodes]");
+    check(/Results are in/i.test(page5) && /Reveal Episode 5/.test(await text("[data-not-seen-act][data-reveal-plate]")), "Episode 5's page: results are in, and Reveal", page5.slice(0, 160));
+    check(!/\bout\b|voted out/i.test(page5) && /Carter/.test(await text("[data-still-in]")), "nothing on it says who left: Carter's still among who's in it");
     await fits("Episodes, results in");
     await shot("1-episodes-results-in");
-    await page.locator("[data-ep='4']").click();
-    await page.locator("[data-episode-page='4']").waitFor({ timeout: 10_000 });
-    await page.waitForTimeout(600);
-    const ep4 = await text("[data-episode-page='4']");
-    check(/Brady Booker/.test(ep4) && /Your games/.test(ep4) && /Weekly Lineup/.test(ep4), "an episode page: who went home and your games", ep4.slice(0, 120));
-    await shot("1-episode-4");
-    await page.goBack();
-    await page.waitForTimeout(600);
 
     await go("games");
-    check(await page.locator("[data-as-of='5']").isVisible() && /As of Episode 4/.test(await text("[data-as-of='5']")), "Games: As of Episode 4, reveal to update");
+    check(/at Ep 4/.test(await text("[data-tab=games]")) && (await page.locator("[data-progress-reveal='5']").isVisible()), "Games: at Ep 4, Reveal Ep 5 in its bar", (await text("[data-tab=games]")).slice(0, 80));
     await shot("1-games-as-of");
 
     // ---- 2. the reveal ----
-    await go("tonight");
-    // Up next's plate (docs/PLAN-up-next.md): I watched it, then Yes, show me.
-    await page.locator("[data-results-in='5'] [data-up-next-watched]").click();
+    await go("episodes");
+    // Episode 5's own page: Reveal, then Yes, show me.
+    await page.locator('[data-strip-ep="5"]').click();
+    await page.locator("[data-not-seen-act][data-reveal-plate]").click();
     await page.locator("[data-watched-yes]").click();
     await page.waitForURL(/\?page=reveal/);
     const beats = await playBeats("2-beat");
-    check(beats[0] === "open" && beats.includes("out") && beats.includes("lineup") && beats.includes("games") && beats.at(-1) === "table", "the beats: opener, who went home, lineup, other games, the table", beats.join(" > "));
+    check(beats[0] === "open" && beats[1] === "out" && beats.length === 5 && ["lineup", "outlast", "pool"].every((k) => beats.includes(k)), "the beats: opener, who went home, then a slide for each of your games", beats.join(" > "));
     await page.waitForTimeout(800);
-    check((await reveal.locator("[data-table-move=after]").count()) === 1, "the table moves to after the episode");
+    check((await reveal.locator("[data-reveal-ladder=after]").count()) === 1, "a slide's table moves to after the episode");
     const after = await marks("alex");
     check(after.every((m) => m.n === 5), "alex is on Episode 5 in every league on the season, the other couch's too", JSON.stringify(after.map((m) => m.n)));
     check((await follow("alex")).seen_through === 5, "show_follows moved to 5");
@@ -199,8 +208,11 @@ function check(ok, what, detail = "") {
     check(posts.length === 1 && !/Carter/.test(posts[0].text) && /Episode 5/.test(posts[0].text), "Post to the couch: one message, no spoiler", JSON.stringify(posts.map((p) => p.text)));
     await backFromReveal();
     check(!page.url().includes("page=reveal"), "Back closes the reveal");
-    await page.locator("[data-last-time='5']").waitFor({ timeout: 10_000 });
-    check(/Carter Krull/.test(await text("[data-last-time='5']")) && (await page.locator("[data-results-in]").count()) === 0, "Tonight: Episode 5's recap, no reveal left");
+    await page.locator('[data-record="5"]').waitFor({ timeout: 20_000 });
+    check((await page.locator('[data-record="5"] [data-moment*=":out:"]').first().getAttribute("aria-label")).includes("Carter"), "and Episodes is on Episode 5, who went home at its top");
+    await go("tonight");
+    await page.locator("[data-a2-last-time='5'] [data-card='5']").waitFor({ timeout: 10_000 });
+    check(/Carter Krull/.test(await text("[data-a2-last-time='5'] [data-card='5']")) && (await page.locator("[data-seen-it]").count()) === 0, "Tonight: Episode 5's recap, no reveal left");
     await fits("Tonight, after the reveal");
     await page.evaluate(() => window.scrollTo(0, 0));
     await shot("2-tonight-after");
@@ -209,30 +221,34 @@ function check(ok, what, detail = "") {
     await backTo("alex", 4);
     await stage5("early");
     await go("tonight");
-    check(/Early results are in/.test(await text("[data-results-in='5']")) && (await page.locator("[data-stage-bar=early]").isVisible()), "early: Early results are in, with the stage bar");
+    check(/results are in/i.test(await text("[data-seen-it='5']")), "early: Tonight says they're in", await text("[data-seen-it='5']"));
     await shot("3-tonight-early");
-    await page.locator("[data-results-in='5'] [data-up-next-watched]").click();
-    await page.locator("[data-watched-yes]").click();
+    await page.goto(`${BASE}/show/${sid}/episodes?page=ep5`, { waitUntil: "networkidle" });
+    await page.locator('[data-not-seen="hidden"]').waitFor({ timeout: 20_000 });
+    check(/Early results are in/i.test(await text("[data-not-seen]")), "and Episode 5's page: Early results are in", await text("[data-not-seen]"));
+    await shot("3-episodes-early");
+    await go("tonight");
+    await page.locator("[data-seen-it='5'] [data-seen-it-yes]").click();
     const early = await playBeats("3-beat");
     const lineupBeat = early.includes("lineup");
     check(lineupBeat, "the early reveal still shows your lineup");
-    check(/Survival Pool standings/.test(await text("[data-beat=table]")), "early: the pool's table moves, not the lineup's", await text("[data-beat=table]"));
+    check(/so far|to come/i.test(beatText.lineup || ""), "and says its points are only so far", beatText.lineup);
+    check(/5\s*in a row/.test(beatText.pool || ""), "early: the pool's run moves, not the lineup's", beatText.pool);
     await backFromReveal();
     check((await follow("alex")).early_seen === 5, "show_follows.early_seen waits on Episode 5's final scores");
     const night = (await pool.query("SELECT early_night FROM show_follows WHERE user_id = $1 AND season_id = $2", [fx.users.alex, sid])).rows[0].early_night;
-    const soFarShown = Number((/([+−-]?\d+(?:\.\d+)?)\s*so far/.exec(beatText.lineup || "") || [])[1]?.replace("−", "-"));
+    // Who went home is all that's in, and the lineup's slide says so of its starters: none has a point yet.
+    const soFarShown = (beatText.lineup || "").match(/No points/g)?.length ? 0 : null;
     check(!!night && night.leagueId === L.lineup && night.total === soFarShown && night.table.length === 4, "and early_night keeps the so-far total the reveal showed, its starters and the table", JSON.stringify([night && night.total, soFarShown, beatText.lineup]));
     check((await page.locator("[data-morning]").count()) === 0, "no morning update while it's still early");
     await stage5("final");
     await go("tonight");
     check(await page.locator("[data-morning='5']").isVisible(), "final now: the morning update says Final scores are in");
     await shot("3-tonight-morning");
-    await go("episodes");
-    check((await page.locator("[data-dock=final]").count()) === 1, "the dock says Final scores are in");
-    await page.locator("[data-dock=final]").click();
+    await page.locator("[data-morning='5']").locator("xpath=descendant-or-self::button").first().click();
     const morning = page.locator("[data-morning-sheet='5']");
     await morning.locator("[data-morning-row]").first().waitFor({ timeout: 20_000 });
-    check((await reveal.isVisible()) === false, "the morning update is a sheet, not the reveal again");
+    check((await reveal.filter({ visible: true }).count()) === 0, "the morning update is a sheet, not the reveal again");
     const soFar = Number(await morning.locator("[data-so-far]").getAttribute("data-so-far"));
     const finalTotal = Number(await morning.locator("[data-final-total]").getAttribute("data-final-total"));
     // Episodes' line for Episode 5 in Weekly Lineup, now final: what the sheet's Final should say.
@@ -258,8 +274,9 @@ function check(ok, what, detail = "") {
     check(await page.locator("[data-waiting='6']").isVisible() && (await page.locator("[data-stage-bar=waiting]").isVisible()), "Tonight: Episode 6 is waiting for results");
     await shot("4-tonight-waiting");
     await go("episodes");
-    check(await page.locator("[data-ep-waiting='6']").isVisible(), "Episodes: a waiting row for Episode 6");
-    check((await page.locator("[data-dock=waiting]").count()) === 1, "the dock says it just aired");
+    await page.locator('[data-strip-ep="6"]').click();
+    await page.locator('[data-not-seen="waiting"]').waitFor({ timeout: 10_000 }).catch(() => {});
+    check(/Waiting for results/i.test(await text('[data-not-seen="waiting"]')) && /Get them/.test(await text("[data-not-seen-act]")), "Episodes: Episode 6's page waits for results, with the way to get them", await text("[data-not-seen]"));
     await shot("4-episodes-waiting");
     await pool.query("UPDATE show_seasons SET premiere_date = premiere_date + 5 WHERE id = $1", [sid]);
 

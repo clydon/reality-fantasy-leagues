@@ -41,3 +41,10 @@ that says who a fix moves before it's sent; an unseen episode that says nothing.
 - Lower thirds and vote rows have no arrow, as approved.
 
 Detector: three findings, all false (black inside a mask, never painted). No target under 44 px, no overlap, no sideways scroll, no page error.
+
+## The cold read (after the batch)
+
+A reader with no context, 18 frames. Clear at once: which episode, who left, who won, their team, each card adding up, being checked, Fixed, and what's next.
+Its wrong guesses were words, fixed the same day: Yes and No to "Is this right for Kristin?" could be taken either way ("It's right", "It's wrong" now); "0 of 4 picks
+made" ("nobody has picked yet"); "nobody had Kristin in"; "another couch, or our bot, agrees"; "Checked by whoever runs the site"; "Just their answer". Left: a place that
+goes up as your points go down says no reason; "Caught traitor" and "Played a recruitment offer" are the rulebook's words.

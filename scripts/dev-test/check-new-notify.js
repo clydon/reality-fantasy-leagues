@@ -60,7 +60,7 @@ const apiOnly = args.includes("--api");
 const keep = args.includes("--keep");
 const PASSWORD = fixture.PASSWORD;
 const OUT6 = "Cristian Chavez";
-const NEW_ONLY = ["gameStarted", "planned", "planOff", "poll", "bingoLine", "flagSettled"];
+const NEW_ONLY = ["gameStarted", "planned", "planOff", "poll", "opinion", "bingoLine", "flagSettled"];
 
 let failures = 0;
 function check(ok, what, detail = "") {
@@ -443,8 +443,8 @@ async function person(pool, who, role = null) {
     // settle, 2026-11-20), so jordan can hear that too.
     const fl = got("jordan").filter((x) => x.tag?.startsWith("flag-"));
     check(
-      fl.length === 1 && fl[0].title === "Ep 6: you were right" && fl[0].body === "ZT Survivor 51 · Danny Kilby · individual immunity: every game has it put right." && fl[0].url === `/show/${sid}/episodes`,
-      "jordan hears how his flag went",
+      fl.length === 1 && fl[0].title === "Ep 6: you were right" && fl[0].body === "ZT Survivor 51 · Danny Kilby · individual immunity: every game has it put right." && fl[0].url === `/show/${sid}/episodes?page=ep6`,
+      "jordan hears how his flag went, and it opens that episode",
       JSON.stringify(fl)
     );
     check((await pool.query("SELECT told_at FROM fact_disputes WHERE decision_id = $1", [danny])).rows.every((x) => x.told_at), "told once (fact_disputes.told_at)");
@@ -596,7 +596,7 @@ async function person(pool, who, role = null) {
       check(await toasted(/New games, watch alongs and polls: off\. They still land in the bell/), "New games, watch alongs and polls off: saved, saying what's left");
       check((await pg.locator("[data-setting=moment-couch]").getAttribute("aria-checked")) === "false", "its switch reads off");
       const offTypes = (await prefs("alex")).disabled;
-      check(["gameStarted", "planned", "planOff", "poll", "liveCall", "bingoLine"].every((t) => offTypes[t] === true), "its six types are off on his account (moments.js: side bets' newBet left with them)", JSON.stringify(offTypes));
+      check(["gameStarted", "planned", "planOff", "poll", "opinion", "liveCall", "bingoLine"].every((t) => offTypes[t] === true), "its seven types are off on his account (moments.js: side bets' newBet left with them)", JSON.stringify(offTypes));
       await undoToast();
       await pg.waitForFunction(() => document.querySelector("[data-setting=moment-couch]")?.getAttribute("aria-checked") === "true", null, { timeout: 15000 }).catch(() => {});
       check(!(await prefs("alex")).disabled.poll, "Undo: on again");

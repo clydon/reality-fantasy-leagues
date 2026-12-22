@@ -5809,3 +5809,20 @@ first at 390 (667, a watcher, someone behind, The Traitors, Below Deck, before t
 
 Checks: tsc, eslint (style baseline), the unit set, check-episodes-tab (two worlds), check-episodes-fix, check-desk-readonly. No long checks: nothing
 scored changed.
+
+## 2026-12-22 · The Episodes tab, parts 5 and 6: proved, and the one check
+
+docs/PLAN-episodes-tab.md, "Part 5" and "Part 6, as built"; docs/design-round/episodes-tab-check.md. Impeccable critique once, then one batch.
+- **Nothing on a page is worked out that the results don't say.** "1st Immunity" and "2nd Immunity" were a guess, and two seasons' copies disagreed.
+- **Only winning the part is the part's result.** Something else won in it (a power, a shield) is on their card.
+- **A number on a card is its lines' sum, all of it on the card.** What leaving cost is a line: "For leaving −3".
+- **A short word that's cut off is worse than a long one:** where a mark doesn't read alone, the whole words show.
+- **Two people who have seen the same episode see the same page.** Nothing on it is judged by how far you've watched.
+- **What one save changed is said once:** how many, by whom, when, and what it came to.
+- **A sheet's parts hold their size from the first frame.** Nothing moves under a thumb when a number arrives.
+- **A button on an offer says what a tap does** ("Take it off", "Cristian too"), never "Add" on something that takes away.
+- **Your place "moves up to" or "drops to"** (the main session): one number, and which way.
+- **An unseen episode has no title** (the main session, confirmed).
+
+Checks: tsc, eslint (style baseline), the unit set, fix-proof (twice), check-result-fixes, check-episodes-fix, check-episodes-tab, check-desk-readonly, the old checks as
+the plan lists them. The long checks run on the merge.

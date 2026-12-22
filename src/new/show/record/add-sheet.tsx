@@ -21,8 +21,13 @@ export function AddSheet({ ctx, seed, type, onClose }: { ctx: Ctx; seed?: string
   const [text, setText] = useState(seed ?? "");
   const [telling, setTelling] = useState(false);
   const stages = useMemo(() => stagesOf(sc), [sc]);
+  const [picking, setPicking] = useState(false);
   const reads = useMemo(() => (text.trim() ? readTyped(text, { shapes: sc.shapes, labels: sc.labels, cast: sc.cast, groups: sc.groups, stages, next: null }) : []), [text, sc, stages]);
-  const r = reads[0] ?? null;
+  const said = reads[0] ?? null;
+  // The reader knows someone going home; the show's other ways to leave (a finale's "Lost fire-making") are here by their own words.
+  const left = useMemo(() => (!said || said.kind === "note" ? wayIn(text, sc) : null), [said, text, sc]);
+  const named = said && said.kind !== "who" ? said.people : [];
+  const r: Read | null = left ? { kind: "sure", people: named, group: null, choice: left, words: text } : picking ? { kind: "pick", people: named, group: null, choices: [], words: text } : said;
   // The box takes the keyboard as it opens, before the sheet can see what opened it: that has it back when it closes.
   const [opener] = useState(() => document.activeElement);
   useEffect(
@@ -42,7 +47,10 @@ export function AddSheet({ ctx, seed, type, onClose }: { ctx: Ctx; seed?: string
             data-add-box
             autoFocus
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              setPicking(false);
+            }}
             maxLength={160}
             placeholder="Who, and what happened?"
             aria-label="Who, and what happened? It's read as you type"
@@ -52,25 +60,43 @@ export function AddSheet({ ctx, seed, type, onClose }: { ctx: Ctx; seed?: string
             className="h-12 w-full flex-none rounded-[4px] bg-background px-3.5 text-body outline-1 -outline-offset-1 outline-edge placeholder:text-muted-foreground focus:outline-foreground"
           />
           {text.trim() && (!r || r.kind === "note") && (
-            <div data-read="note" className="flex min-h-[64px] items-center gap-3 rounded-[4px] bg-secondary px-3 py-2">
-              <span className="min-w-0 flex-1">
-                <b className="type-row block">No game scores that</b>
-                <small className="type-small text-muted-foreground">You can still tell whoever runs the site</small>
-              </span>
-              <Btn data-note-it onClick={() => setTelling(true)}>
-                Tell them
-              </Btn>
+            <div data-read="note" className="flex flex-col gap-2.5 rounded-[4px] bg-secondary px-3 py-3">
+              <b className="type-row block">Not one of the things the show counts</b>
+              <div className="grid grid-cols-2 gap-2">
+                <Btn data-pick-it onClick={() => setPicking(true)}>
+                  Pick from a list
+                </Btn>
+                <Btn data-note-it onClick={() => setTelling(true)}>
+                  Tell us instead
+                </Btn>
+              </div>
             </div>
           )}
-          {r && r.kind !== "note" && <ReadIt key={`${r.kind}:${r.words}`} r={r} known={known} ctx={ctx} onDone={onClose} onTell={() => setTelling(true)} />}
+          {r && r.kind !== "note" && <ReadIt key={`${r.kind}:${r.words}`} r={r} known={known} list={picking && !left} ctx={ctx} onDone={onClose} onTell={() => setTelling(true)} />}
         </div>
       )}
     </Sheet>
   );
 }
 
+/** A choice, and for a way out which one. */
+type Choice = ReadChoice & { way?: string };
+const exitOf = (id: string, sc: ScoreIt): Choice => ({ label: sc.labels[id] ?? id, entry: "out", bodies: [], how: { as: "vote" }, way: id });
+const plain = (s: string) => s.toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+/** The way out these words say in full ("ori lost fire making"), the longest where two fit. */
+function wayIn(text: string, sc: ScoreIt): Choice | null {
+  const t = ` ${plain(text)} `;
+  const fits = sc.waysOut.filter((w) => plain(sc.labels[w] ?? w) && t.includes(` ${plain(sc.labels[w] ?? w)} `));
+  const best = fits.sort((a, b) => (sc.labels[b] ?? b).length - (sc.labels[a] ?? a).length)[0];
+  return best ? exitOf(best, sc) : null;
+}
+
 /** A kind of moment as the reader's own choice of it. */
-function choiceOf(type: string, sc: ScoreIt): ReadChoice | null {
+function choiceOf(type: string, sc: ScoreIt): Choice | null {
+  if (type.startsWith("out:")) {
+    const id = sc.waysOut.find((w) => (sc.labels[w] ?? w) === type.slice(4));
+    return id ? exitOf(id, sc) : null;
+  }
   const { entry, label } = eventOf(sc, type);
   const moment = entry?.moments.find((x) => (sc.events[x] ?? x) === type);
   return entry && moment ? { label, entry: entry.key, bodies: [], how: { moment, as: entry.type === "group" ? "group" : "each" } } : null;
@@ -92,12 +118,12 @@ function everyKind(r: Read, sc: ScoreIt): ReadChoice[] {
 }
 
 /** One read: sure, it's shown with who it moves; a vague one asks which, then who with their faces. */
-function ReadIt({ r, known, ctx, onDone, onTell }: { r: Exclude<Read, { kind: "note" }>; known?: ReadChoice | null; ctx: Ctx; onDone: () => void; onTell: () => void }) {
+function ReadIt({ r, known, list, ctx, onDone, onTell }: { r: Exclude<Read, { kind: "note" }>; known?: Choice | null; /** Straight to everything the show counts. */ list?: boolean; ctx: Ctx; onDone: () => void; onTell: () => void }) {
   const { sc, call, ep, facts } = ctx;
-  const [chosen, setChosen] = useState<ReadChoice | null>(known ?? (r.kind === "sure" ? r.choice : null));
+  const [chosen, setChosen] = useState<Choice | null>(known ?? (r.kind === "sure" ? r.choice : null));
   const [who, setWho] = useState<string[]>(r.kind === "who" ? [] : r.people);
   const [replace, setReplace] = useState<boolean | null>(null);
-  const [any, setAny] = useState(false);
+  const [any, setAny] = useState(!!list);
   const [link, setLink] = useState("");
   const choices = useMemo(() => everyKind(r, sc), [r, sc]);
   const group = r.kind === "who" ? null : r.group;
@@ -105,7 +131,7 @@ function ReadIt({ r, known, ctx, onDone, onTell }: { r: Exclude<Read, { kind: "n
 
   const body: ReadBody | undefined = chosen ? bodiesFor(chosen.entry, chosen.how, who, group, 1)[0] : undefined;
   const entry = chosen ? [...sc.shapes.segments.flatMap((s) => s.entries), ...sc.shapes.anyTime].find((e) => e.key === chosen.entry) : undefined;
-  const way = body?.out ? (body.moment ?? entry?.wayOut?.[0] ?? sc.waysOut[0]) : null;
+  const way = body?.out ? (chosen?.way ?? body.moment ?? entry?.wayOut?.[0] ?? sc.waysOut[0]) : null;
   const tonight: Moment[] = useMemo(() => partsOf(facts, ep, sc).flatMap((p) => p.moments), [facts, ep, sc]);
   const read = way ? `out:${sc.labels[way] ?? way}` : body?.moment ? (sc.events[body.moment] ?? body.moment) : null;
   // The rulebook may have two of a kind under one name (Immunity as a tribe, and alone): the one that's down for tonight is meant.
@@ -125,6 +151,7 @@ function ReadIt({ r, known, ctx, onDone, onTell }: { r: Exclude<Read, { kind: "n
       <PickMoment
         ctx={ctx}
         except=""
+        exits
         onPick={(t) => setChosen(choiceOf(t, sc))}
         onNone={onTell}
       />

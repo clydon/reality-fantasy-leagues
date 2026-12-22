@@ -345,6 +345,21 @@ const M = (type, n = 8) => `[data-moment^="${n}:${type}"]`;
       check(/Not Devin/.test(await alex.locator("[data-lower-third]").innerText()), "typed: added, checked, and said plainly", await alex.locator("[data-lower-third]").innerText());
     });
 
+    // A finale's ways out by their own words, and from the list; nothing is sent.
+    await run("exits", async () => {
+      await ep8(alex, "page=ep13&add=1");
+      const box = alex.locator("[data-add-box]");
+      await box.fill("devin lost fire making");
+      await alex.locator("[data-read=sure]").waitFor();
+      check(/Lost fire-making/i.test(await alex.locator("[data-read=sure]").innerText()), "exits: \"devin lost fire making\" is read as the way out it is", await alex.locator("[data-add-sheet]").innerText());
+      await box.fill("jelly was sad");
+      await alex.locator("[data-pick-it]").click();
+      await alex.locator("[data-pick-moment] [data-moment-to^='out:']").first().waitFor();
+      await alex.locator("[data-pick-moment] [data-moment-to^='out:Lost fire']").first().click();
+      check(/Here already/.test(await alex.locator("[data-add-sheet]").innerText()), "exits: words no game counts lead to the list, ways out included, still about whoever was named", await alex.locator("[data-add-sheet]").innerText());
+      await alex.keyboard.press("Escape");
+    });
+
     await run("offline", async () => {
       await ep8(alex);
       await toIdol(alex, KRISTIN);

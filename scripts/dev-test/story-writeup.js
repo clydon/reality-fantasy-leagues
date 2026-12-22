@@ -3,8 +3,8 @@
 //
 // Situations (each its own viewer, so they can't disturb each other):
 //   survivor-watcher  zt_nd_casey follows the local copy of the REAL Survivor 51 through Ep 3, playing nothing there: Rob quit and
-//                     Patt was voted out (two Out plates), and Ep 3's real write-up, which ends in a "[Source: …](…)" link. Also its
-//                     Episodes page at Ep 3 (the write-up there, its source line gone). Real castaways: frames stay in .ui-atlas.
+//                     Patt was voted out (two Out plates), and Ep 3's real write-up, which ends in a "[Source: …](…)" link. Also Ep 3
+//                     on Episodes (What happened, at its foot, opened: the write-up there, its source line gone). Real castaways: frames stay in .ui-atlas.
 //   survivor-player   zt_nd_jordan on night-fixture's ZT Survivor 51 couch (three games), Ep 6 watched (Cristian out), with a
 //                     made-up write-up that matches the fixture's boot, at the longest a write-up runs (about 600 characters).
 //   story-show        zt_nd_alex on crew-fixture's ZT Yacht (a series standing in for Below Deck), through Ep 2, playing nothing:
@@ -211,9 +211,9 @@ async function episodes(state, { id, who, season, n }) {
   const { page: p, close } = await open({ user: NF.username(who), pass: NF.PASSWORD, width: W, height: H, motion: "off" });
   try {
     await p.goto(`${process.env.BASE || "http://localhost:3000"}/show/${season}/episodes?page=ep${n}`, { waitUntil: "domcontentloaded" });
-    await p.locator("[data-ep-happened]").first().waitFor({ timeout: 90000 });
+    await p.locator(`[data-record="${n}"] [data-foot-story]`).first().click({ timeout: 90000 });
+    await p.locator("[data-episode-story]").first().waitFor({ timeout: 15000 });
     await p.waitForTimeout(1500);
-    await scrollTo(p, "[data-ep-happened]");
     await shoot(p, `${id}.episodes`);
   } finally {
     await close();
@@ -225,14 +225,12 @@ async function episodes(state, { id, who, season, n }) {
 async function reveal(state, { id, who, season, n }) {
   const { page: p, close } = await open({ user: NF.username(who), pass: NF.PASSWORD, width: W, height: H, motion: "off" });
   try {
-    // A game's episode has its own page with Replay the reveal; a show you only watch replays from its row on Episodes.
+    // Replay the reveal is at every episode's foot, played or only watched.
     await p.goto(`${process.env.BASE || "http://localhost:3000"}/show/${season}/episodes?page=ep${n}`, { waitUntil: "domcontentloaded" });
-    await p.locator(`[data-replay-reveal], [data-ep-replay="${n}"]`).first().waitFor({ timeout: 90000 }).catch(() => {});
-    if (!(await p.locator("[data-replay-reveal]").count())) await p.goto(`${process.env.BASE || "http://localhost:3000"}/show/${season}/episodes`, { waitUntil: "domcontentloaded" });
-    const replay = p.locator(`[data-replay-reveal], [data-ep-replay="${n}"]`).first();
+    const replay = p.locator(`[data-record="${n}"] [data-foot] [data-replay-reveal]`).first();
     await replay.waitFor({ timeout: 90000 });
     await replay.click();
-    const dlg = p.locator("[role=dialog][aria-label='The reveal']");
+    const dlg = p.locator("[role=dialog][aria-label='The reveal']:not([data-pace-reveal-screen])");
     await dlg.locator("[data-beat]").first().waitFor({ timeout: 30000 });
     const beats = [];
     for (let k = 0; k < 14; k++) {
