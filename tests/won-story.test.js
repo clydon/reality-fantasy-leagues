@@ -32,6 +32,8 @@ test("the turning point: who led until when, all season, level, went in front", 
   assert.equal(turn({ ann: [1, 2, 3, 9], bo: [3, 5, 5, 6], cy: [0, 0, 0, 0] }, ["ann"]), "Bo led until the finale");
   assert.equal(turn({ ann: [1, 2, 3, 9], bo: [3, 5, 5, 6], cy: [0, 0, 0, 0] }, ["ann"], { ...W, last: null }), "Bo led until Ep 4");
   assert.equal(turn({ ann: [3, 5, 6, 9], bo: [1, 5, 5, 6], cy: [0, 0, 0, 0] }, ["ann"]), "Ann led all season");
+  // In front for most of the season: the winner's own line, never who led its first weeks.
+  assert.equal(turn({ ann: [1, 6, 7, 9], bo: [3, 5, 5, 6], cy: [0, 0, 0, 0] }, ["ann"]), "Ann led from Ep 2 on");
   // Nobody told apart in the first two: "all season" starts where someone was.
   assert.equal(turn({ ann: [0, 2, 6, 9], bo: [0, 2, 5, 6], cy: [0, 2, 0, 0] }, ["ann"]), "Ann led all season");
   // Bo was ahead for one night of three: the lead changed hands, so it's the winner's to tell.
@@ -89,6 +91,32 @@ test("a pool: the streak that counted, and lives as they went", () => {
   assert.deepEqual(lives.picture.rows[1].cells.map((c) => c.state), ["lost", "on", "lost", "none"]);
   assert.deepEqual(lives.picture.rows.map((r) => r.end), [{ lives: 2, of: 2 }, { words: "Out Ep 3" }]);
   assert.equal(lives.turn.words, "Bo went out in Ep 3");
+});
+
+test("lives add up: a buyback where it happened, a mulligan spent, two lives on one night", () => {
+  const s = wonStory(
+    game({
+      nights: { ann: [0, 0, 0, 0], bo: [0, 0, 0, 0] },
+      total: { ann: 4, bo: 2 },
+      plays: { kind: "pick", blocks: ["pick"] },
+      rows: {
+        ann: { lives: 3, picks: [1, 2, 3, 4].map((episode) => ({ episode, castawayId: "c", correct: episode !== 2, lives: 3, ...(episode === 2 ? { forgiven: true } : {}) })) },
+        bo: { lives: 0, outAt: 4, picks: [{ episode: 1, correct: false, lives: 1, lifeLost: true }, { episode: 2, correct: false, lives: 1, lifeLost: true, boughtBack: 2 }, { episode: 3, correct: true, lives: 1 }, { episode: 4, correct: false, lives: 0, lifeLost: true }] },
+      },
+    }),
+    [],
+    W
+  );
+  assert.deepEqual(s.picture.rows.map((r) => r.cells.map((c) => c.state)), [["on", "saved", "on", "on"], ["lost", "back", "on", "lost"]]);
+  assert.equal(s.picture.rows[1].cells[0].lives, 2);
+});
+
+test("a secret role is said once it's out: who, and what it paid", () => {
+  const nights = { ann: [3, 5], bo: [4, 1] };
+  const of = (holders, you) => wonStory(game({ nights, you, roles: { name: "Traitor", holders } }), [], W).secret;
+  assert.deepEqual(of([{ playerId: "bo", points: 14 }], "ann"), { words: "Bo was the Traitor all along \· it paid 14 points", who: ["bo"] });
+  assert.equal(of([{ playerId: "ann", points: 0 }], "ann").words, "You were the Traitor all along \· it paid nothing");
+  assert.equal(wonStory(game({ nights }), [], W).secret, undefined);
 });
 
 test("a head to head's playoffs are its bracket", () => {

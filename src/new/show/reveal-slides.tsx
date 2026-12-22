@@ -908,6 +908,17 @@ export function WinnerSlide({ p }: { p: Podium }) {
       <TheRest seats={rest} look={look} land={land} short={short} />
       <div className={short ? "mt-4" : "mt-6"}>
         {/* It lands with the winner: "Sam never missed" over a picture still drawing told it early. */}
+        {/* A secret role is said before the race it was part of (the game's own slide has said who, a few taps back). */}
+        {p.story?.secret && (
+          <p data-won-secret className="type-body nd-rise mb-2 flex items-center gap-2 font-semibold" style={{ animationDelay: `${land + 180}ms` }}>
+            {p.seats
+              .filter((x) => p.story!.secret!.who.includes(x.id))
+              .map((x) => (
+                <Avatar key={x.id} id={x.id} name={x.name} size={28} colour={look.colour(x.id)} />
+              ))}
+            <span className="min-w-0">{p.story.secret.words}</span>
+          </p>
+        )}
         {p.story?.turn && <p data-won-turn className="type-body nd-rise font-semibold" style={{ animationDelay: `${land + 180}ms` }}>{p.story.turn.words}</p>}
         <div ref={pictured}>{pic && <WonPicture picture={pic} turn={p.story?.turn ?? null} seats={p.seats} look={look} room={room} ep={p.ep} />}</div>
       </div>
@@ -957,18 +968,19 @@ export function YourSeasonSlide({ podiums, season }: { podiums: Podium[]; season
   // Its first game's race was here (lane 2, 576 (m)) until every game's own slide drew how it went (lane 8 part 2). As many as the screen
   // holds over the end's buttons, your wins first.
   const h = useScreenH();
+  const [all, setAll] = useState(false);
   const most = Math.max(3, Math.floor((h - 400) / 57));
-  const shown = podiums.length > most ? podiums.slice(0, most - 1) : podiums;
+  const shown = !all && podiums.length > most ? podiums.slice(0, most - 1) : podiums;
   const won = podiums.filter(wonIt).length;
   return (
     <div data-reveal-season>
       <span className="type-kicker mb-3 block text-muted-foreground">{season}</span>
       <b className="type-caption block text-headline italic leading-[0.95] [text-wrap:balance]">{won ? `You won ${won} of ${podiums.length}` : "Your season"}</b>
-      <div className="mt-5 flex flex-col">
+      <div className="mt-5 flex flex-col" style={all ? { maxHeight: most * 57 + 8, overflowY: "auto", overscrollBehavior: "contain" } : undefined}>
         {shown.map((p, i) => {
           const won = wonIt(p);
           return (
-            <div key={p.leagueId} className="nd-rise flex min-h-14 items-center gap-3 border-t border-border py-2" style={{ animationDelay: `${120 + i * 120}ms` }}>
+            <div key={p.leagueId} className="nd-rise flex min-h-14 items-center gap-3 border-t border-border py-2" style={{ animationDelay: `${all ? 0 : 120 + i * 120}ms` }}>
               <i aria-hidden className="size-2 flex-none rounded-[1px]" style={{ background: gameMark(p.leagueId, p.name).color }} />
               <span className="min-w-0 flex-1">
                 <b className="block truncate text-row font-semibold">{p.name}</b>
@@ -978,7 +990,19 @@ export function YourSeasonSlide({ podiums, season }: { podiums: Podium[]; season
             </div>
           );
         })}
-        {shown.length < podiums.length && <p className="type-small border-t border-border pt-3 text-muted-foreground">and {podiums.length - shown.length} more games</p>}
+        {shown.length < podiums.length && (
+          <button
+            type="button"
+            data-season-more
+            onClick={(e) => {
+              e.stopPropagation();
+              setAll(true);
+            }}
+            className="nd-press type-row flex min-h-11 items-center border-t border-border text-left"
+          >
+            Show {podiums.length - shown.length} more games
+          </button>
+        )}
       </div>
     </div>
   );
