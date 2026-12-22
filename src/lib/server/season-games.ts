@@ -23,6 +23,7 @@ import { moveLead } from "./pick-lead";
 import { ALL, archiveCards, gamesCards, pageCards, type CardColumn, type HomeList, type Want } from "./cards";
 import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
+import { behindSeasons } from "./sports/places";
 
 // Your games on a season, for the new design's show space (docs/PLAN-new-design.md step 1; GET
 // /api/seasons/[id]/games): each one's moves, table, rules and cast as you may see them (game-view.ts), from your
@@ -147,6 +148,17 @@ function liveFor(state: LeagueState, seat: Seat, seen: number): boolean {
 }
 
 /**
+ * A game's mark for someone behind live on one of its season's games on their own clock (`waits`: places.ts behindSeasons), though the
+ * season shows them everything: picks (a Prop sheet, Squares) can't be told part-way, so that week waits, as it does for someone holding
+ * its scores. The page of a game over live listed everyone in the order they finished, and a tap on one opened their right and wrong. Not
+ * at its own pace (its week waits for its reveal), nor yet a game scored by a sport's stats (the sports release reads it at your moment).
+ */
+function behindMark(state: LeagueState, mark: number | null, waits: number | undefined): number | null {
+  if (waits === undefined || StateLogic.StatsLogic.on(state) || StateLogic.GhostLogic.ownPace(state)) return mark;
+  return mark === null ? waits : Math.min(mark, waits);
+}
+
+/**
  * Lane 6 part 16's find (BACKLOG 590): a Squares game pays as its game goes (a quarter's end, the half), but a player hiding sports
  * scores reads it at their mark, with no game being played counted (liveFor), so the one who taps Show on its game (sports_shown, the
  * shield's Show the score: the only one a pay is told to, game-pushes.ts tellSquares) read no live score and no pay, on the page or in
@@ -242,7 +254,8 @@ export async function standingHere(leagueId: string, ready: LeagueState, userId:
  * Your games on a season (with `couchId`, that couch's that you play), each with its ready state and your mark, in
  * the couch's order; and your season mark (guard.ts). Read by /games, /episodes and the reveal. One league's
  * unreadable state costs that game, not the show space (`unread`: those games, for a write that names them: catchUpRevealMany).
- * `ro`: the one game open read-only instead, as its couch sees it. `only`: just that one (a game's questions, answers.ts).
+ * `ro`: the one game open read-only instead, as its couch sees it. `only`: just that one (a game's questions, answers.ts). `whole`: a
+ * game they're behind on told as it stands (the final's push, which decides itself what each is told: results.ts resultForGame).
  */
 export async function gamesHere(
   user: SessionUser,
@@ -250,7 +263,7 @@ export async function gamesHere(
   couchId: string | null,
   ro: ReadOnly | null = null,
   only?: string | ReadonlySet<string>,
-  o: { over?: "skip" } = {}
+  o: { over?: "skip"; whole?: boolean } = {}
 ): Promise<{ seen: number; here: GameHere[]; unread?: string[] }> {
   if (ro) return readOnlyHere(user, seasonId, ro);
   const listed = await listHere(user, seasonId, couchId, only);
@@ -260,7 +273,7 @@ export async function gamesHere(
   const stages = new Set(listed.list.filter((g) => g.stageOf).map((g) => g.leagueId));
   const skip = (state: LeagueState, mark: number | null, id: string) => o.over === "skip" && !stages.has(id) && StateLogic.endEpisode(state) !== null && overByMark(state, mark) === true;
   const unread: string[] = [];
-  const here = await readHere(user, listed, (state, mark, id) => !skip(state, mark, id), unread);
+  const here = await readHere(user, listed, (state, mark, id) => !skip(state, mark, id), unread, o.whole);
   return { seen: listed.seen, here, unread };
 }
 
@@ -271,6 +284,8 @@ interface Listed {
   list: Game[];
   seats: Awaited<ReturnType<typeof seatsIn>>;
   states: Map<string, LeagueState>;
+  /** The mark this season's picks wait at while you're behind live on one of its games (places.ts behindSeasons). */
+  waits?: number;
 }
 async function listHere(user: SessionUser, seasonId: string, couchId: string | null, only?: string | ReadonlySet<string>): Promise<Listed> {
   const wanted = (id: string) => !only || (typeof only === "string" ? id === only : only.has(id));
@@ -289,8 +304,8 @@ async function listHere(user: SessionUser, seasonId: string, couchId: string | n
   }
   const seen = await seenThrough(user.id, seasonId);
   if (!list.length) return { seen, list, seats: { mine: new Map(), users: new Map(), marks: new Map() } as Listed["seats"], states: new Map() };
-  const [seats, states] = await Promise.all([seatsIn(user.id, ids), leagueStates(ids)]);
-  return { seen, list, seats, states };
+  const [seats, states, behind] = await Promise.all([seatsIn(user.id, ids), leagueStates(ids), behindSeasons(user.id)]);
+  return { seen, list, seats, states, waits: behind.get(seasonId) };
 }
 /** The listed games `keep` keeps (from the stored state and your mark there), each read in full: ready (league-read.ts) and walked.
  *  One whose read throws is left out, its id added to `unread`. */
@@ -298,21 +313,23 @@ async function readHere(
   user: SessionUser,
   listed: Listed,
   keep: (state: LeagueState, mark: number | null, leagueId: string) => boolean,
-  unread?: string[]
+  unread?: string[],
+  whole = false
 ): Promise<GameHere[]> {
   const { seen, list, states } = listed;
   const { mine, users, marks } = listed.seats;
+  const waits = whole ? undefined : listed.waits;
   // Each game read side by side, in the listing's order (BACKLOG 475: one after another, each a few hundred ms on production).
   const read = await Promise.all(
     list.map(async (g): Promise<GameHere | null> => {
       const seat = mine.get(g.leagueId);
       const state = states.get(g.leagueId);
-      if (!seat || !state || !keep(state, markFor(state, seat, seen), g.leagueId)) return null;
+      if (!seat || !state || !keep(state, behindMark(state, markFor(state, seat, seen), waits), g.leagueId)) return null;
       try {
         // Once a request (request-once.ts): the screen's parts that read your games in full read each once.
         // Lane 6 part 18: a Squares game whose game you've shown reads as everything, its game counted as it goes (shownSquares).
         const shown = !liveFor(state, seat, seen) && (!!g.seasonId && (await shownSquares(user.id, g.seasonId, state, seat, seen)));
-        const live = shown || liveFor(state, seat, seen);
+        const live = shown || (liveFor(state, seat, seen) && behindMark(state, null, waits) === null);
         const { ready, walked, answers } = await once(`here:${user.id}:${g.leagueId}:${live ? 1 : 0}`, async () => {
           const ready = await readyLeague(g.leagueId, state, { live });
           return { ready, ...(await standingHere(g.leagueId, ready, user.id).then((r) => ({ walked: r.state, answers: r.answers }))) };
@@ -322,7 +339,7 @@ async function readHere(
           ref: refOf(g),
           state: walked,
           playerId: seat.playerId,
-          mark: shown ? null : markFor(ready, seat, seen),
+          mark: shown ? null : behindMark(ready, markFor(ready, seat, seen), waits),
           userOf: (p) => users.get(g.leagueId)?.get(p) ?? null,
           marks: marks.get(g.leagueId),
           marked: seat.marked,
@@ -346,11 +363,12 @@ async function readOnlyHere(user: SessionUser, seasonId: string, ro: ReadOnly): 
   const state = states.get(g.leagueId);
   if (!state) return { seen, here: [] };
   try {
-    const ready = await readyLeague(g.leagueId, state, { live: seen === EVERYTHING });
+    const mark = behindMark(state, seen === EVERYTHING ? null : seen, (await behindSeasons(user.id)).get(seasonId));
+    const ready = await readyLeague(g.leagueId, state, { live: mark === null });
     const { state: walked, answers } = await standingHere(g.leagueId, ready, user.id);
     return {
       seen,
-      here: [{ game: g, ref: refOf(g), state: walked, playerId: "", mark: seen === EVERYTHING ? null : seen, userOf: (p) => users.get(g.leagueId)?.get(p) ?? null, readOnly: true, ...(answers ? { answers } : {}) }],
+      here: [{ game: g, ref: refOf(g), state: walked, playerId: "", mark, userOf: (p) => users.get(g.leagueId)?.get(p) ?? null, readOnly: true, ...(answers ? { answers } : {}) }],
     };
   } catch (e) {
     // As gamesHere: an unreadable state costs that game, not the show space (the Games tab says it can't be read).
@@ -535,6 +553,7 @@ function joined(a: Listed, b: Listed, order: Game[]): Listed {
       marks: new Map([...a.seats.marks, ...b.seats.marks]),
     },
     states: new Map([...a.states, ...b.states]),
+    waits: b.waits,
   };
 }
 
@@ -548,7 +567,7 @@ function todaySource(user: SessionUser, seasonId: string, listed: Listed): Archi
     said: (id) => {
       const seat = listed.seats.mine.get(id);
       const state = listed.states.get(id);
-      return seat && state ? { over: overByMark(state, markFor(state, seat, listed.seen)), ended: endedOf(state) } : undefined;
+      return seat && state ? { over: overByMark(state, behindMark(state, markFor(state, seat, listed.seen), listed.waits)), ended: endedOf(state) } : undefined;
     },
     views: async (ids) =>
       (await viewsOf(user, seasonId, await readHere(user, listed, (_s, _m, id) => ids.has(id)), memo)).map(({ h, view }) => ({ id: h.game.leagueId, view, ended: endedOf(h.state) })),
@@ -650,9 +669,10 @@ export async function couchOthers(user: SessionUser, seasonId: string, couchId: 
     const state = states.get(g.leagueId);
     if (!state) continue;
     try {
-      const ready = await readyLeague(g.leagueId, state, { live: seen === EVERYTHING });
+      const mark = behindMark(state, seen === EVERYTHING ? null : seen, (await behindSeasons(user.id)).get(seasonId));
+      const ready = await readyLeague(g.leagueId, state, { live: mark === null });
       const { state: walked, answers } = await standingHere(g.leagueId, ready, user.id);
-      const h: GameHere = { game: g, ref: refOf(g), state: walked, playerId: "", mark: seen === EVERYTHING ? null : seen, userOf: (p) => users.get(g.leagueId)?.get(p) ?? null, readOnly: true, ...(opts.only ? { watcher: true as const } : {}), ...(answers ? { answers } : {}) };
+      const h: GameHere = { game: g, ref: refOf(g), state: walked, playerId: "", mark, userOf: (p) => users.get(g.leagueId)?.get(p) ?? null, readOnly: true, ...(opts.only ? { watcher: true as const } : {}), ...(answers ? { answers } : {}) };
       const view = await viewWithCalls(user, seasonId, h, memo);
       // `over`: Tonight's board keeps a game that ended until it's archived (BACKLOG 576 (f): a watcher sees who won, as a player does).
       if (opts.only || opts.over || !view.over) out.push(view);
@@ -921,8 +941,11 @@ interface Carded {
 /** Your games on a season as the Games tab, the archive and the episodes read list them (listHere's: a call left out), and those at their
  *  own pace. `only`: just those (a game's page). */
 export async function listedOnly(user: SessionUser, seasonId: string, couchId: string | null, only?: ReadonlySet<string>): Promise<{ list: Game[]; paced: Set<string> }> {
-  const list = (await games(user.id, couchId ? { couchIds: [couchId], seasonId, withSolo: true } : { mine: true, seasonId })).filter((g) => g.yourRole && !g.liveCall && (!only || only.has(g.leagueId)));
-  return { list, paced: new Set(list.filter((g) => g.ownPace).map((g) => g.leagueId)) };
+  const [all, behind] = await Promise.all([games(user.id, couchId ? { couchIds: [couchId], seasonId, withSolo: true } : { mine: true, seasonId }), behindSeasons(user.id)]);
+  const list = all.filter((g) => g.yourRole && !g.liveCall && (!only || only.has(g.leagueId)));
+  // Behind live on one of the season's games, a card tells it as it ended: every game here is read today's way, at your mark.
+  const waits = behind.has(seasonId);
+  return { list, paced: new Set(list.filter((g) => waits || g.ownPace).map((g) => g.leagueId)) };
 }
 
 /** Your seat in each of these games (seatsIn's: the last of yours), your season mark (kept marks: marks.ts, as the hub's), and the cards

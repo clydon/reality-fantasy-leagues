@@ -350,10 +350,10 @@ export function readTeams(league: string, raw: { sports?: { leagues?: (RawLeague
 /** ESPN's injury statuses' short tags (the fantasy apps' Q, D, O, IR; MLB's injured lists by their days); another as ESPN words it. */
 
 /** A roster's latest injury (step 1.5): `{ code, status, date }` (the codes: live-status.ts INJURY_CODES, shared with a game's
- *  report), or null for none. */
+ *  report), or null for none: hockey's lists give everyone fit an "Active", which every row then wore (lane 6 part 63). */
 export function injuryOf(i: { status?: string; date?: string } | undefined): Injury | null {
   const status = str(i?.status);
-  if (!status) return null;
+  if (!status || /^active$/i.test(status)) return null;
   return { code: INJURY_CODES[status.toLowerCase()] ?? status, status, date: str(i?.date) };
 }
 

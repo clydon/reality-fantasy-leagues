@@ -33,10 +33,17 @@ export function setShowAsker(f: typeof asker) {
   asker = f;
 }
 
+/** What a shown score changes is read again once the server has it, whoever showed it. Mounted with the asker (show-ask.tsx). */
+let reread: (() => void) | null = null;
+export function setShownReread(f: typeof reread) {
+  reread = f;
+}
+
 /** Show this game's score for the visit (and tell the server, for the seasons you follow with it). Resolves once the server has it
  *  (a page counting the game from then on reads again after it: game-page.tsx). Asks first where it would lock in a game of yours at
- *  your own pace (the asker): "no" shows nothing; "lock" shows it and counts it watched there. */
-export async function showScore(id: string, league?: string, o: { asked?: boolean; lockIn?: boolean } = {}): Promise<void> {
+ *  your own pace (the asker): "no" shows nothing; "lock" shows it and counts it watched there. `quiet`: one of several, the last
+ *  of which reads again. */
+export async function showScore(id: string, league?: string, o: { asked?: boolean; lockIn?: boolean; quiet?: boolean } = {}): Promise<void> {
   if (!o.asked && asker && league) {
     const said = await asker(id, league).catch(() => "show" as const);
     if (said === "no") return;
@@ -55,7 +62,7 @@ export async function showScore(id: string, league?: string, o: { asked?: boolea
   listeners.forEach((l) => l());
   if (!league) return Promise.resolve();
   return fetch("/api/sports/shown", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, event: id, ...(o.lockIn ? { lockIn: true } : {}) }) }).then(
-    () => undefined,
+    () => (o.quiet ? undefined : reread?.()),
     () => undefined
   );
 }
@@ -67,10 +74,11 @@ export async function showScores(ids: string[], league?: string, o: { later?: st
   // How many it shows, for the ask's words (lane 6 part 8: a week's Show named one of its games); a week's, by its name.
   const said = asker && league ? await asker(ids[0], league, ids.length, o.week ?? null).catch(() => "show" as const) : "show";
   if (said === "no") return false;
-  for (const id of ids) await showScore(id, league, { asked: true, lockIn: said === "lock" });
+  for (const id of ids) await showScore(id, league, { asked: true, lockIn: said === "lock", quiet: true });
   // Lane 6 part 9 (the main session's call): a week's Show covers its games still to kick off, shown as they play (never locked in
   // ahead: the lock-in goes with a game begun).
-  for (const id of o.later ?? []) await showScore(id, league, { asked: true });
+  for (const id of o.later ?? []) await showScore(id, league, { asked: true, quiet: true });
+  reread?.();
   return true;
 }
 
@@ -99,7 +107,7 @@ function seedShown(ids: string[]) {
  *  this phone's record: a season you follow already told by showScore keeps its mark. */
 export function unshowScore(id: string, league?: string) {
   dropped.add(id);
-  if (league) void fetch("/api/sports/shown", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, event: id }) }).catch(() => {});
+  if (league) void fetch("/api/sports/shown", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, event: id }) }).then(() => reread?.(), () => {});
   const s = new Set(read());
   if (!s.delete(id)) return;
   shown = s;

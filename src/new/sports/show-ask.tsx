@@ -4,10 +4,12 @@ import { kindOf } from "@/lib/game/spans";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
+import { forgetKeptReads } from "../kept-reads";
 import { Sheet } from "../ui/sheet";
 import { Btn } from "../ui/parts";
 import { paths } from "../routes";
-import { setShowAsker } from "./scores";
+import { setPlaceMoved } from "./place";
+import { setShowAsker, setShownReread } from "./scores";
 
 // The user, 2026-12-13 (BACKLOG 471): at your own pace, showing a game's score "spoils it", so it locks you into the games you play
 // on it: "We should warn them however: have you started yet, do you need to edit your lineups or picks". Before any Show the score
@@ -25,6 +27,9 @@ const MOVE: Record<string, { noun: string; set: string }> = {
 };
 
 const listOf = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
+
+/** What tells a season's games to you: read again when you go behind live on one, or stop being (place.ts setPlaceMoved). */
+const COUNTS = new Set(["games", "game", "answers", "sports-results", "home", "episodes", "archive"]);
 
 export function ShowAsk() {
   const [ask, setAsk] = useState<Ask | null>(null);
@@ -49,7 +54,18 @@ export function ShowAsk() {
         setAsk(a);
       });
     });
-    return () => setShowAsker(null);
+    // A shown score's games read again once it's kept: a picks game you were behind on waited for it.
+    setShownReread(() => void client.invalidateQueries({ queryKey: ["new-design"] }));
+    // Behind live now: what was read live is dropped, here and in what this phone keeps, never shown once more while it's asked again.
+    setPlaceMoved((behind) => {
+      const counts = { queryKey: ["new-design"], predicate: (q: { queryKey: readonly unknown[] }) => COUNTS.has(String(q.queryKey[1])) };
+      if (behind) {
+        forgetKeptReads();
+        client.removeQueries({ ...counts, type: "inactive" });
+      }
+      void client.invalidateQueries(counts);
+    });
+    return () => (setShowAsker(null), setShownReread(null), setPlaceMoved(null));
   }, [client]);
   if (!ask) return null;
   // Several at once (a week's Show, Home's Show all): how many, never the first one's name (lane 6 part 8).
