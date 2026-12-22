@@ -102,11 +102,13 @@ function AnswerLabel({ a, value, label, sides, number, sub, team, letters = true
 /** An answer's half (Prime Time): its inner edge on the seam's slant. Yours, one way for every kind of answer: the slate lift with
  *  the white rule along its top, green once it came true (the checks: a team-coloured answer of yours and a grey one read as two
  *  "yours"; a rule on the right answer that wasn't yours read as yours). A team's own colour is a thin edge on its outer side, on
- *  both halves alike, so it names the team and never reads as picked. */
-function cellStyle(i: number, s: { yours: boolean; right: boolean; edge: string | null }): React.CSSProperties {
+ *  both halves alike, so it names the team and never reads as picked. Yours and wrong, it keeps its rule and loses the lift, as a losing
+ *  side does in the hero (the user, 2026-12-19: "if someone wins, their team is faded"; lane 6 part 65: the wrong answer was the
+ *  brighter half). */
+function cellStyle(i: number, s: { yours: boolean; right: boolean; lost: boolean; edge: string | null }): React.CSSProperties {
   const shadows = [s.yours ? `inset 0 3px 0 ${s.right ? "var(--good)" : "var(--foreground)"}` : null, s.edge ? `inset ${i ? -3 : 3}px 0 0 ${s.edge}` : null].filter(Boolean);
   return {
-    background: s.yours ? "color-mix(in oklab, var(--foreground) 13%, var(--card))" : "var(--card)",
+    background: s.yours && !s.lost ? "color-mix(in oklab, var(--foreground) 13%, var(--card))" : "var(--card)",
     boxShadow: shadows.length ? shadows.join(", ") : undefined,
     clipPath: i ? "polygon(8px 0,100% 0,100% 100%,0 100%)" : "polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%)",
     marginLeft: i ? -5 : 0,
@@ -325,9 +327,9 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
           const team = a.shape === "side" ? g.sides.find((s) => s.id === x.value) : a.shape === "person" ? (g.sides[i] ?? null) : null;
           // An open answer shows it's a button (the cold read: flat boxes, an unanswered row a blank table): a hairline edge at rest.
           const edge = open && !yours ? "outline-1 -outline-offset-1 outline-edge/60" : "";
-          const cls = `relative flex min-h-[58px] flex-col items-center justify-center ${a.shape === "person" ? "gap-1" : "gap-1.5"} px-3 py-2.5 text-center transition-[background-color,box-shadow,opacity] duration-200 ${lost && !(yours && !held) ? "opacity-55" : ""} ${a.shape === "person" ? "!justify-start" : ""} ${edge}`;
+          const cls = `relative flex min-h-[58px] flex-col items-center justify-center ${a.shape === "person" ? "gap-1" : "gap-1.5"} px-3 py-2.5 text-center transition-[background-color,box-shadow,opacity] duration-200 ${!lost ? "" : yours && !held ? "[&>*]:opacity-60" : "opacity-55"} ${a.shape === "person" ? "!justify-start" : ""} ${edge}`;
           const ok = (c: string | null | undefined) => !!c && /^[0-9a-f]{6}$/i.test(c);
-          const style = cellStyle(i, { yours: yours && !held, right, edge: a.shape === "side" && ok(team?.color) ? teamField(team!.color, "lit") : null });
+          const style = cellStyle(i, { yours: yours && !held, right, lost, edge: a.shape === "side" && ok(team?.color) ? teamField(team!.color, "lit") : null });
           const body = (
             <>
               <span className="relative flex min-w-0 max-w-full items-center justify-center gap-1.5">

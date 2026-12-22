@@ -6409,3 +6409,28 @@ first at 390.
 
 Checks: tsc, eslint (style baseline), the unit set, check-tonight-look, check-tonight-homes, check-own-pace, check-whats-on,
 check-moves-run, check-tune-in, check-desk-readonly. No long checks: no scoring, rulebook or engine-scored results read changed.
+
+## 2026-12-22 · Lane 6 (sports), part 65: the bell waits for you; a game over leads with who won; twelve at the table
+
+Story https://claude.ai/artifact/R7SiaTD9AynufNbhxdTE5q. Impeccable's critique, with a cold reader on seven frames of twelve
+people: of its five P1s, three are fixed (a champion's record, Squares' digits, "You can't finish 1st") and two were the stand-in's own.
+- **The bell says nothing of a final to someone behind on it** (the main session: "a late notice costs nothing, an early one spoils it"), for anyone on their own
+  clock, there or gone: "Bills at Chiefs is over" in the 2nd quarter already says there's no overtime.
+- **It comes when they've caught up**, new from then, or at 9 AM their time the next morning, saying only that it's there to see: "Bills at Chiefs is over" over
+  "Your picks are in", or "6 results are in" where a draft or Squares is among them. One line and one push a matchup, a Betting pool and Pick a few in it too.
+- **The morning is the first 9 AM more than four hours after the final**, so a game over at 2 AM is that same morning's.
+- **Under Welcome back you're where you left it** until you choose, on every page and in the bell.
+- **Going behind live counts as hiding it again**, on every phone (migration 0496). Rewinding a clock that's already behind doesn't: you've seen it.
+- **A sport's game over leads with who won it**, large, with you beside them: your place, and what you had. You won: you alone. No record stands under a title, since
+  a record stops where the playoffs start. Everyone level, one matchup's score, or a game called off keep their own cards. Shows keep theirs.
+- **Squares over leads with whoever won the most**: "Nina won with 2 points · you had 1".
+- **At the end the recap is the one way in** to Plays and Stats.
+- **"You can't catch 1st: too many of your picks are theirs too"** where enough games are left for it to look possible.
+- **Twelve:** past three on a side, the matchup's band counts them and every name stands under it, yours first; an answer in More picks lists every name. A folded
+  table is six rows, you always one of them, with dots where people are left out, then All 12. The season's table keeps its own order wherever you are.
+
+- **In More picks a wrong answer of yours fades** and keeps its white rule, as a losing side does (the user, 12-19: "if someone wins, their team is faded").
+
+Checks: tsc, eslint (style baseline); the full unit set 3,929 pass, 0 fail, 2 skip (the last changes after it: check-bell-waits' and check-picks-behind's own runs, tsc);
+check-hidden-again, check-kept-pages (a sports world, its behind-live part, and a show's four tabs), check-picks-behind, check-bell-waits, check-players-sheet on three
+real games, check-call-prompts (one line failed at this machine's full load on a 3 s wait; it waits longer now and that part passes). No long checks: nothing scores differently.

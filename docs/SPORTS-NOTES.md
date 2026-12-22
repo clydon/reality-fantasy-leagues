@@ -204,8 +204,14 @@ docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup", has the com
   shows scores and is behind on a game: a game scored by stats counts it at their moment (`At`: a moment a game, moment-read.ts), and picks and
   Squares wait at the week before it (`behindMark`), exactly as a holder's do. A new read of a season's results goes through `gamesHere`, or asks
   `momentsIn` itself. The final's push reads `whole`.
-- **Away from a watch along over 15 minutes, you're where you left it** (moment-read.ts `momentsFrom`), whatever the clock ran on to. The bell doesn't
-  know that yet (places.ts `behindOn`): it tells the final once the clock would have reached it.
+- **Away from a watch along over 15 minutes, you are where you left it** (moment-read.ts `seenAt`), whatever the clock ran on to: your pages
+  (`momentsFrom`), the bell and an own-pace seat (places.ts `behindOn`, `momentsOn`). The watch along writes no place while Welcome back is up.
+- **A final for someone behind on it** is kept with `safe.wait` (its games, and 9 AM the next morning on their clock) and never pushed as it ends:
+  notify-prefs.ts leaves it out till they've caught up (`waitedAt`), and game-pushes.ts `pushWaited` says it once in the morning.
+- **A read a phone keeps** (kept-pages.ts) whose answer changes shape moves its number up: tests/kept-shapes.test.js fails till it does. What was kept
+  goes on every phone when something is hidden again: 0493 for marks and shown scores, 0496 for a game taken to your own clock behind live.
+- **People are named, counted and listed by people-named.ts** at any size: `someNamed` in a sentence, `rowsShown` for a folded list, `SkipDots` where it
+  leaves people out. The page model's `couch.podium` holds you beside its three, so a list made of `podium` and `rows` isn't in the table's order.
 - **A categories game's players have counts, never points** (part 64): `CastFace.stats` is their line in the game's categories. Its week so far is
   `glanceCats().now`, never `weekLive.you`.
 - **A bench world on `football/college-football` cuts a game to its defenses**: that league's reader finds none of the NFL recording's people. Use

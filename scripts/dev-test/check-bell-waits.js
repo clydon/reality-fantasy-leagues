@@ -82,6 +82,13 @@ const KEEP = process.argv.includes("--keep");
     say(s.length === games.length && s.every((n) => !n.held), "shown: how each went", lines(s));
     console.log(lines(s).map((l) => `       ${l}`).join("\n"));
 
+    // The score shown with a clock still kept behind on it: they've chosen to know, so it's told as it ends.
+    await wipe();
+    await place({ wall, moment: at, words: "Q2 6:10", mode: "synced", running: true }, { mode: "synced", at, wall, running: true });
+    await pushSportsFinals({ only: [w.games.callBK.leagueId], providers: sportsProviders({ base }) });
+    const t = await bell(alex);
+    say(t.length === 1 && !t[0].held && !(await pool.query("SELECT 1 FROM notifications WHERE user_id = $1 AND safe ? 'wait'", [alex.id])).rows.length, "the score shown, a clock left behind on it: told as it ends", lines(t));
+
     // Caught up the same night, the bell looked at in between: new from when they did.
     await wipe();
     await show(false);
