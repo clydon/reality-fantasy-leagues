@@ -20,7 +20,7 @@ import { useFinalWhen } from "../final-words";
 import { epName, type ShowWords } from "@/lib/game/show-words";
 import { Btn } from "../ui/parts";
 import { toast } from "../ui/toast";
-import { Block, Face } from "./parts";
+import { Block, Face, IconBox } from "./parts";
 import { SwapWindowRows, WaiversRanPlate } from "./waivers";
 import { useGameDrill, type Door } from "./game-sheets";
 import { CatchUpSheet, CatchUpStrips } from "../couch/join-game";
@@ -762,7 +762,8 @@ function NextEpisode({ seasonId, show, sit, games = true }: { seasonId: string; 
         {couchId && <PlanPlates plans={plans} me={me.id} />}
         {together && (
           <button type="button" data-next-together onClick={() => openPlan({ kind: "new", seasonId, couchId: couchId!, episode: up.number })} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left">
-            <Users className="size-5 flex-none text-muted-foreground" aria-hidden />
+            {/* A show's rows wear the Watch along row's sign, so the three read as one list. */}
+            {games ? <Users className="size-5 flex-none text-muted-foreground" aria-hidden /> : <IconBox icon={Users} />}
             <span className="min-w-0 flex-1">
               <b className="block text-row font-semibold">Watch it together</b>
               <small className="block text-detail text-muted-foreground">{show.ownPace || show.streaming ? "Pick a time, start at the same moment, anyone can pause" : "Ask the couch for the live airing, or pick a time"}</small>
@@ -770,7 +771,7 @@ function NextEpisode({ seasonId, show, sit, games = true }: { seasonId: string; 
             <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
           </button>
         )}
-        {bingo && <BingoRow target={bingoTarget(show, bingo)} title={bingo === up.number ? "Your bingo card" : undefined} />}
+        {bingo && <BingoRow target={bingoTarget(show, bingo)} icon={!games} title={bingo === up.number ? "Your bingo card" : undefined} />}
         {/* Its quick games (tonight-night-spec.md block 5): yours with your move's state, then the couch's you could join. */}
         {games && <TonightNights show={show} part="next" />}
         {games && <JoinRows show={show} ep={up.number} />}

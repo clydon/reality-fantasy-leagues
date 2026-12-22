@@ -16,6 +16,17 @@ export function until(at: number, now: number): string {
   return `in ${Math.max(1, m)} min`;
 }
 
+/** How long ago it aired, beside the couch's talk about it: "Tonight", "Last night", "Yesterday" (a matinee), else its day ("Wed Nov 11"). */
+export function agoWords(at: string | null | undefined, now: number): string | undefined {
+  if (!at) return undefined;
+  const d = new Date(at);
+  const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+  const days = Math.round((midnight(now) - midnight(d.getTime())) / 86_400_000);
+  if (days === 0) return d.getHours() >= 17 ? "Tonight" : "Today";
+  if (days === 1) return d.getHours() >= 17 ? "Last night" : "Yesterday";
+  return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "");
+}
+
 /** "tonight 8 PM", "Wed 8 PM", "Wed Dec 23 8 PM" (more than a week off). */
 export function when(at: number | null, now: number): string {
   if (at == null) return "date to come";
@@ -137,10 +148,19 @@ export function boxMoment(short: string, fit = 16): string {
   return kept.join(" ");
 }
 
+/** The names on a box's plate, a line each entry: two share a line where they fit ("Kristin & Kilby"), else stand on two ("Alexis &" /
+ *  "Linnea"), so neither is cut. A box is 84 px of type, and letters differ too much to count them (those two are 15 letters each):
+ *  each letter's width at the plate's 13 px, near enough. */
+export function plateLines(names: string[], fit = 90): string[] {
+  const one = names.join(" & ");
+  const wide = [...one].reduce((w, c) => w + (/[iljtfrI' ]/.test(c) ? 4 : /[mwMW@]/.test(c) ? 11 : /[A-Z&]/.test(c) ? 9 : 7), 0);
+  return names.length < 2 || wide <= fit ? [one] : [`${names[0]} &`, ...names.slice(1)];
+}
+
 export type BoxPerson = { id: string; name: string; place?: number | null; knocked?: boolean; method?: string | null };
 export type StripBox =
   | { kind: "winner"; winner: BoxPerson; label: string }
-  | { kind: "out"; outs: BoxPerson[]; plate: string | null; label: string }
+  | { kind: "out"; outs: BoxPerson[]; plate: string[] | null; label: string }
   | { kind: "standout"; name: string; moment: string | null; label: string }
   | { kind: "quiet"; label: string };
 
@@ -154,7 +174,7 @@ export function stripBox(n: number, out: BoxPerson[], words: string, standout: {
   if (winner) return { kind: "winner", winner, label: `Episode ${n}: the finale, ${winner.name} won` };
   const outs = mentionOrder(out.filter((o) => o.knocked), words);
   if (outs.length) {
-    const plate = outs.length === 1 ? called(outs[0].name) : outs.length === 2 ? `${called(outs[0].name)} & ${called(outs[1].name)}` : null;
+    const plate = outs.length <= 2 ? plateLines(outs.map((o) => called(o.name))) : null;
     return { kind: "out", outs, plate, label: `Episode ${n}: ${outs.map((o) => `${o.name}, ${o.method ?? "out"}`).join("; ")}` };
   }
   if (standout) {
@@ -166,18 +186,21 @@ export function stripBox(n: number, out: BoxPerson[], words: string, standout: {
 
 // ---------- the couch in words ----------
 
-export type CouchMark = { id: string; name: string; seen: number };
+/** `now`: the episode they're watching along this minute. */
+export type CouchMark = { id: string; name: string; seen: number; now?: number | null };
 
 const and = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : (names[0] ?? ""));
 
 /**
  * The couch under the strip (PFD R4: once as a picture, once in words): one sentence for those level with you ("Riley, Jordan and
  * Casey are with you on 8"), then a line for each episode someone else is on, furthest behind first ("Sam · Ep 6 · 2 behind"; four
- * ahead on 8 share one line, never four), then how many play here without sharing their place ("2 not sharing"). `others` excludes
- * you; `name` gives the name to show.
+ * ahead on 8 share one line, never four), whoever's watching one this minute before them all ("Riley · watching Ep 9 now"), then how
+ * many play here without sharing their place ("2 not sharing"). `others` excludes you; `name` gives the name to show.
  */
-export function couchWords(others: CouchMark[], mine: number, { complete = false, quiet = 0, name = (n: string) => n.split(" ")[0] }: { complete?: boolean; quiet?: number; name?: (n: string) => string } = {}): { together: string | null; elsewhere: { ids: string[]; name: string; line: string }[]; quiet: string | null } {
-  const level = others.filter((p) => p.seen === mine);
+export function couchWords(others: CouchMark[], mine: number, { complete = false, quiet = 0, name = (n: string) => n.split(" ")[0] }: { complete?: boolean; quiet?: number; name?: (n: string) => string } = {}): { together: string | null; elsewhere: { ids: string[]; name: string; line: string; live?: boolean }[]; quiet: string | null } {
+  const watching = others.filter((p) => p.now != null);
+  const still = others.filter((p) => p.now == null);
+  const level = still.filter((p) => p.seen === mine);
   const many = level.length > 1;
   const names = and(level.map((p) => name(p.name)));
   const together = !level.length
@@ -187,13 +210,17 @@ export function couchWords(others: CouchMark[], mine: number, { complete = false
       : complete
         ? `${names} ${many ? "have" : "has"} seen the finale too`
         : `${names} ${many ? "are" : "is"} with you on ${mine}`;
-  const eps = [...new Set(others.filter((p) => p.seen !== mine).map((p) => p.seen))].sort((a, b) => a - b);
-  const elsewhere = eps.map((seen) => {
-    const on = others.filter((p) => p.seen === seen);
+  const live = [...new Set(watching.map((p) => p.now!))].sort((a, b) => a - b).map((ep) => {
+    const on = watching.filter((p) => p.now === ep);
+    return { ids: on.map((p) => p.id), name: and(on.map((p) => name(p.name))), line: `watching Ep ${ep} now`, live: true };
+  });
+  const eps = [...new Set(still.filter((p) => p.seen !== mine).map((p) => p.seen))].sort((a, b) => a - b);
+  const elsewhere: { ids: string[]; name: string; line: string; live?: boolean }[] = eps.map((seen) => {
+    const on = still.filter((p) => p.seen === seen);
     const gap = Math.abs(seen - mine);
     return { ids: on.map((p) => p.id), name: and(on.map((p) => name(p.name))), line: `${seen ? `Ep ${seen}` : "Not started"} · ${gap} ${seen < mine ? "behind" : "ahead"}` };
   });
-  return { together, elsewhere, quiet: quiet > 0 ? `${quiet} not sharing` : null };
+  return { together, elsewhere: [...live, ...elsewhere], quiet: quiet > 0 ? `${quiet} not sharing` : null };
 }
 
 /**

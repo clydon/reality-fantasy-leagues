@@ -59,7 +59,8 @@ export function GlassBar({ right, title, back, menu }: { right?: ReactNode; titl
         {back?.label ?? "Home"}
       </button>
       {/* A 2.0: the show's name as the bar's title, so the answer under it can lead (not a label over a heading). */}
-      {title && <b className="min-w-0 flex-1 truncate text-center type-row font-semibold text-white/90 [text-shadow:0_1px_8px_rgba(0,0,0,.5)]">{title}</b>}
+      {/* A long one takes two smaller lines ("The Real Housewives of Salt Lake City 6"), never its season cut off. */}
+      {title && <b className={`min-w-0 flex-1 text-center text-white/90 [text-shadow:0_1px_8px_rgba(0,0,0,.5)] ${title.length > 24 ? "line-clamp-2 text-detail leading-tight [text-wrap:balance]" : "truncate type-row"} font-semibold`}>{title}</b>}
       <span className={`${title ? "" : "ml-auto "}flex min-w-0 items-center gap-1`}>
         {right}
         {menu ? (

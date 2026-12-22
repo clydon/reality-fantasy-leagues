@@ -832,7 +832,8 @@ function nightOf(o: {
   const read = { table: { ...table, ...extra }, match: o.match, game: o.part } as RevealPart;
   const words = teamNightWords(read, n, { bench, cut, lead, values, gone: gone.map((c) => calledOf(c)) });
   if (!words) return { night: null, table: extra };
-  // A replacement owed for one who went home tonight (the waivers module's question 2), and when the window closes.
+  // A replacement owed for one who went home tonight (the waivers module's question 2), and by when: the run while choices are open, as
+  // the strip, the card and the reminder say it (action-items.js); it said the next airing, a day after the choice had closed.
   let claim: NonNullable<RevealPart["night"]>["claim"] = null;
   const W = S.WaiverLogic;
   const period = gone.length && W.enabled(after) ? W.current(after) : null;
@@ -841,7 +842,7 @@ function nightOf(o: {
     const names = gone.filter((c) => owed.outIds.includes(c.id)).map((c) => calledOf(c));
     if (names.length || owed.nobodyFree) {
       const when = W.schedule(after, period);
-      claim = { names: names.length ? names : gone.map((c) => calledOf(c)), by: when.closesAt ?? when.processAt ?? null, nobodyFree: !!owed.nobodyFree && !names.length };
+      claim = { names: names.length ? names : gone.map((c) => calledOf(c)), by: (period.phase === "open" && !period.hold ? when.processAt : when.closesAt) ?? when.closesAt ?? when.processAt ?? null, nobodyFree: !!owed.nobodyFree && !names.length };
     }
   }
   // Knockouts: below the next cut's line is the night's news (the check: "Still 2nd" hid it), in Live Red, with the distance to safe.

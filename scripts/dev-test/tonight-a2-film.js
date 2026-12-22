@@ -263,7 +263,8 @@ async function route() {
   if (only !== "tonight") await games();
   for (const h of only === "games" ? [] : [844, 667]) {
     const tag = h === 844 ? "" : `-${h}`;
-    await go(`${BASE}/show/${SEASON}`, "[data-a2-answer] h1, [data-tonight-stuck]", h);
+    // (Settled: the news' motion is the clips', and the page's moved clock starts a second page's animations seconds late.)
+    await go(`${BASE}/show/${SEASON}/tonight?look=settled`, "[data-a2-answer] h1, [data-tonight-stuck]", h);
     await shot(`route-first${tag}`);
     console.log(`[a2-film] ${NAME} route ${W}x${h}:`, JSON.stringify(await holds()));
     if (h === 844) {

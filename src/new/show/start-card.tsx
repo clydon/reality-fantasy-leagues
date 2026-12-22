@@ -6,7 +6,7 @@ import { epName } from "@/lib/game/show-words";
 import { useWatchCard, type GameView } from "../data";
 import { dayDiff, hourOf, lockTime } from "../clock";
 import { knownMark } from "../couch/where";
-import { gameColour } from "../games";
+import { gameColour, ordinal } from "../games";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
@@ -173,7 +173,7 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
           data-start-go={sit.n}
           onClick={() => openWatch(sit.n)}
           data-start-yellow={yellow || undefined}
-          className={`nd-press ${bare ? "" : "mt-3"} flex h-14 w-full items-center gap-2.5 rounded-[10px] px-4 ${yellow ? "bg-chyron text-chyron-foreground" : "bg-foreground text-background"}`}
+          className={`nd-press ${bare ? "rounded-[4px]" : "mt-3 rounded-[10px]"} flex h-14 w-full items-center gap-2.5 px-4 ${yellow ? "bg-chyron text-chyron-foreground" : "bg-foreground text-background"}`}
         >
           <span className={`grid size-[30px] flex-none place-items-center rounded-full ${yellow ? "bg-chyron-foreground text-chyron" : "bg-background text-foreground"}`}>
             <svg viewBox="0 0 24 24" className="ml-0.5 size-[15px] fill-current" aria-hidden>
@@ -185,7 +185,7 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
         </button>
         {/* Show calls, behind: the couch's calls from its night on this episode, waiting on you before you start. */}
         {behindCalls && calls.waiting.length > 0 && (
-          <button type="button" data-start-calls={calls.waiting.length} onClick={() => setCallsOpen(true)} className="nd-press mt-2 flex min-h-14 w-full items-center gap-3 rounded-[10px] px-3 py-2 text-left outline-[1.5px] -outline-offset-[1.5px] outline-chyron-line">
+          <button type="button" data-start-calls={calls.waiting.length} onClick={() => setCallsOpen(true)} className={`nd-press mt-2 flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left outline-[1.5px] -outline-offset-[1.5px] outline-chyron-line ${bare ? "rounded-[4px]" : "rounded-[10px]"}`}>
             <span className="min-w-0 flex-1">
               <b className="block text-row font-bold">
                 {calls.waiting.length} {calls.waiting.length === 1 ? "call" : "calls"} from the couch on {epName(show.words, sit.n, "short")}
@@ -206,7 +206,7 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
         )}
         {/* Show calls: a game on the episode once it's aired (a call needs your point in it: the live view opens with the sheet). */}
         {sit.kind !== "early" && (
-          <button type="button" data-start-make={sit.n} onClick={() => openWatch(sit.n, { make: true })} className="nd-press mt-2 flex min-h-14 w-full items-center gap-3 rounded-[10px] px-3 text-left outline-[1.5px] -outline-offset-[1.5px] outline-edge">
+          <button type="button" data-start-make={sit.n} onClick={() => openWatch(sit.n, { make: true })} className={`nd-press mt-2 flex min-h-14 w-full items-center gap-3 px-3 text-left outline-[1.5px] -outline-offset-[1.5px] outline-edge ${bare ? "rounded-[4px]" : "rounded-[10px]"}`}>
             <span className="grid size-9 flex-none place-items-center rounded-[8px] bg-secondary text-[20px] font-bold" aria-hidden>
               +
             </span>
@@ -221,7 +221,7 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
             type="button"
             data-start-alt={sit.kind}
             onClick={() => setGuard(sit.kind === "several" ? "pick" : "one")}
-            className="nd-press mt-2 h-10 w-full rounded-[10px] text-[14.5px] font-bold outline-1 -outline-offset-1 outline-border"
+            className={`nd-press mt-2 w-full text-[14.5px] font-bold outline-1 -outline-offset-1 outline-border ${bare ? "h-11 rounded-[4px]" : "h-10 rounded-[10px]"}`}
           >
             {alt}
           </button>
@@ -336,7 +336,7 @@ function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: string)
   const groups: NightGroup[] = [];
   for (const g of play) {
     const place = placeOf(g);
-    const stat = g.gameType === "pickem" ? { big: String(g.you?.week ?? 0), of: "in a row" } : place === "—" ? null : { big: place, of: `of ${g.players}` };
+    const stat = g.gameType === "pickem" ? { big: String(g.you?.week ?? 0), of: "in a row" } : place === "—" ? null : { big: place.replace(/^T(\d+)$/, (_, n) => `Tied ${ordinal(Number(n))}`), of: `of ${g.players}` };
     const mine = night.filter((x) => x.leagueId === g.leagueId);
     if (mine.length) {
       mine.forEach((x, i) => groups.push(i ? x : { ...x, stat }));

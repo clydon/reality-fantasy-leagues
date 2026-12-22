@@ -879,8 +879,11 @@ function PlateTile({ f, i, fate, tag, dense }: { f: Plated; i: number; fate?: Fa
         <Face src={f.photo} name={f.name} out={gone} className={`aspect-[4/5] w-full text-[28px] ${gone ? "opacity-55" : ""}`} />
         {tag && <FateTag tone={fate === "out" ? "live" : fate === "won" ? "good" : "quiet"}>{tag}</FateTag>}
       </div>
-      <div className={`nd-strip relative flex h-[26px] items-center overflow-hidden rounded-b-[3px] bg-plate text-plate-foreground ${dense ? "pl-1.5 pr-[15px]" : "pl-2 pr-[17px]"}`}>
-        <b className={`type-caption truncate leading-none ${dense ? "text-detail" : "text-row"} ${gone ? "text-plate-muted" : ""}`}>{first(f.name)}</b>
+      <div className={`nd-strip relative flex h-[26px] items-center overflow-hidden rounded-b-[3px] bg-plate text-plate-foreground [container-type:inline-size] ${dense ? "pl-1.5 pr-[15px]" : "pl-2 pr-[17px]"}`}>
+        {/* Whole, never "Sharon…": a long name steps down to the plate's own width (the container's), to 10 px. */}
+        <b className={`type-caption truncate leading-none ${dense ? "text-detail" : "text-row"} ${gone ? "text-plate-muted" : ""}`} style={first(f.name).length > 6 ? { fontSize: `clamp(10px, calc(100cqw / ${(first(f.name).length * 0.6).toFixed(1)}), ${dense ? 13 : 16}px)` } : undefined}>
+          {first(f.name)}
+        </b>
         <Wedge colour={f.tribe?.colour} />
       </div>
     </div>

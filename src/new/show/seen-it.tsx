@@ -16,6 +16,7 @@ import { useOpenReveal } from "./reveal";
 import { BusyYes } from "./reveal-ask";
 import { prefetchReveal } from "./reveal-prefetch";
 import { airedOn, StepGuard } from "./step-through";
+import { seenStakes } from "./card-words";
 import { stripState } from "./strip";
 import { playsWaivers } from "./waivers";
 
@@ -68,6 +69,7 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
   // from what you've seen, maybe a spot of yours to fill: said here, where the reveal is asked, so the stake rides on the gate.
   const wv = useSeasonWaivers(seasonId ?? "", show.couch?.id ?? null, play && n != null && !!seasonId && playsWaivers(show));
   const stakes = (wv.data?.games ?? []).filter((g) => g.revealFirst !== null && g.closes);
+  const due = seenStakes(stakes.map((g) => ({ name: g.name, closes: g.closes!, soFar: g.soFar, swaps: g.window?.swaps ?? 0 })));
   // Round e3o (the user's call): playing together on the finale's eve, a seat still to see the episode before the finale can't make the
   // finale call (it opens once you've seen it, and locks as the finale airs): said here, where catching up is asked.
   const E = show.header?.episodeCount ?? show.latestAired;
@@ -140,18 +142,18 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
         )}
         <b className="text-[17px] leading-tight">{heading}</b>
         {title && !play && <small className="text-[13.5px] font-semibold leading-snug">{title}</small>}
-        {many && firstAired && <small className="text-[13.5px] font-semibold leading-snug">{epName(w, from, "short")} aired {firstAired}</small>}
         <small className="text-detail leading-snug text-muted-foreground">
-          {many ? `Seen ${epName(w, from, "short")}?` : "Seen it?"}{" "}
-          {play ? "They play when you say, not before." : <>Its results, stats and the couch&rsquo;s chat open when you say, not before.</>}
+          {/* Several out: the one it asks about, by the night it aired (a watcher doesn't always count episodes). */}
+          {many ? (firstAired ? `${epName(w, from, "short")} aired ${firstAired}. Seen it?` : `Seen ${epName(w, from, "short")}?`) : "Seen it?"}{" "}
+          {play ? (many ? "It plays when you say." : "They play when you say, not before.") : <>Its results, stats and the couch&rsquo;s chat open when you say, not before.</>}
         </small>
-        {stakes.map((g) => (
-          <small key={g.leagueId} data-seen-it-waivers={g.leagueId} className="text-detail leading-snug text-muted-foreground">
-            {g.name} · {w.names ? "waivers run" : g.soFar > 0 ? "choose replacements by" : "choose any replacements by"} <b className="font-bold text-foreground">{lockTime(Date.parse(g.closes!))}</b>
-            {g.soFar > 0 ? ` · ${g.soFar === 1 ? "1 spot" : `${g.soFar} spots`} to fill so far` : ""}
-            {g.window ? ` · an add/drop window, up to ${g.window.swaps === 1 ? "1 add/drop" : `${g.window.swaps} add/drops`}` : ""}
+        {due && (
+          <small data-seen-it-waivers={stakes.length} className="text-detail leading-snug text-muted-foreground">
+            {due.lead}
+            <b className="font-bold text-foreground">{lockTime(Date.parse(due.at))}</b>
+            {due.rest}
           </small>
-        ))}
+        )}
         {play &&
           callStakes.map(({ g, q }) => (
             <small key={`call-${g.leagueId}`} data-seen-it-call={g.leagueId} className="text-detail leading-snug text-muted-foreground">

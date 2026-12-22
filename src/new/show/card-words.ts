@@ -280,6 +280,26 @@ export function swapWindowWords(games: { name: string; left: number }[]): { titl
   return { title: `Add/drop windows open · ${games.length} games`, line: `Optional · ${games.map((g) => g.name).join(", ")}` };
 }
 
+/**
+ * What waits on a reveal, on the card that asks "Seen it?" (seen-it.tsx): the replacements due before long, in one line however many
+ * games have them (a line a game pushed the question's own buttons and everything due below the first view). One game by its name:
+ * "Couch Cup · choose replacements by" Tue 8 PM "· 1 spot to fill so far"; several: "Choose replacements by" Tue 8 PM "· 4 games · 1
+ * spot to fill so far"; not all by one time, the first. `when`: the time, said in bold between the two.
+ */
+export function seenStakes(games: { name: string; closes: string; soFar: number; swaps: number }[]): { lead: string; at: string; rest: string } | null {
+  if (!games.length) return null;
+  const spots = games.reduce((n, g) => n + g.soFar, 0);
+  const swaps = games.filter((g) => g.swaps > 0).length;
+  const by = [...games].sort((a, b) => Date.parse(a.closes) - Date.parse(b.closes));
+  const one = games.length === 1;
+  const verb = spots ? "choose replacements" : "choose any replacements";
+  return {
+    lead: `${one ? `${games[0].name} · ${verb}` : `C${verb.slice(1)}`} by `,
+    at: by[0].closes,
+    rest: [one ? null : by.every((g) => g.closes === by[0].closes) ? `${games.length} games` : `the first of ${games.length} games`, spots ? `${plural(spots, "spot")} to fill so far` : null, swaps ? (one ? `add/drops open, up to ${games[0].swaps}` : "add/drops open too") : null].filter(Boolean).map((x) => ` · ${x}`).join(""),
+  };
+}
+
 /** Someone behind: the games whose replacements are due before they've caught up, one row: "Choose replacements by Tue 8 PM · 3 games" /
  *  "2 spots to fill so far · watch Ep 7 first"; with none owed yet, the time alone. */
 export function waiversAheadWords(games: { name: string; soFar: number; window: number | null; revealFirst: number }[], when: string, ep: (n: number) => string): { title: string; line: string } {

@@ -9,6 +9,7 @@ import type { GameView } from "@/lib/game/game-view";
 import { leadOf, leadWords, ordinal, placeWords } from "@/lib/game/modules";
 import type { SeasonReveal } from "../data";
 import { gameMark } from "../ui/fold";
+import { lockTime } from "../clock";
 import { Avatar } from "../ui/bars";
 import { usePeopleLook } from "./people-look";
 import { Face } from "./parts";
@@ -177,7 +178,7 @@ const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
 function Claim({ c }: { c: NonNullable<NonNullable<RevealSlide["night"]>["claim"]> }) {
   const names = c.names.length > 1 ? `${c.names.slice(0, -1).join(", ")} and ${c.names.at(-1)}` : c.names[0];
   const by = c.by ? new Date(c.by) : null;
-  const when = by && !Number.isNaN(by.getTime()) ? ` by ${by.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }).replace(",", "")}` : "";
+  const when = by && !Number.isNaN(by.getTime()) ? ` by ${lockTime(by.getTime())}` : "";
   return (
     <p data-reveal-claim className="type-body mt-1.5 font-semibold leading-snug">
       {c.nobodyFree ? `Nobody's free to replace ${names}` : `Replace ${names}${when}`}

@@ -14,7 +14,7 @@ import { openCouchSheet } from "../../couch/couch-sheets";
 import { knownMark, marksOf } from "../../couch/where";
 import { labOf, type Lab } from "./data";
 import { ArtField, GlassBar, MarkDoor, RollWords } from "./parts";
-import { SeasonStrip } from "./strip";
+import { SeasonStrip, useWatchingNow } from "./strip";
 import { Enter, Rise, useLook } from "./motion";
 import { answerOf, couchWords } from "./words";
 
@@ -84,7 +84,7 @@ export function TonightHeader({
         ) : show.stuck ? (
           // A read that failed: said where the answer goes, with its Try again (the old control's WaitBar).
           <div role="alert" className="flex min-h-[100px] flex-col items-start justify-center gap-2" data-tonight-stuck>
-            <b className="type-row">Still loading what&rsquo;s next</b>
+            <b className="type-row">Couldn&rsquo;t load what&rsquo;s next</b>
             <button type="button" onClick={show.retry} className="nd-press h-11 rounded-[3px] bg-[rgba(16,14,21,.6)] px-4 text-row font-semibold backdrop-blur-sm">
               Try again
             </button>
@@ -114,7 +114,8 @@ export function TonightHeader({
 /** The strip's place while the page comes: its boxes as faint outlines, at their size, so nothing moves when it lands. */
 function HeldStrip() {
   return (
-    <div aria-hidden className="mt-5 flex gap-2 overflow-hidden px-4 pb-1 pt-7">
+    // (With room under it for each box's number and date, and the couch in words: what stands above them never drops as they land.)
+    <div aria-hidden className="mt-5 flex gap-2 overflow-hidden px-4 pb-[98px] pt-7">
       {[0, 1, 2, 3].map((i) => (
         <span key={i} className="h-[120px] w-[96px] flex-none rounded-[2px] bg-white/[.04] outline-1 -outline-offset-1 outline-white/15 [@media(max-height:700px)]:h-[96px]" />
       ))}
@@ -129,6 +130,7 @@ function HeldStrip() {
  */
 function CouchWords({ show, lab }: { show: ShowData; lab: Lab }) {
   const me = useMe();
+  const watching = useWatchingNow(show);
   if (show.readOnly)
     return (
       <p className="mt-2.5 px-4 type-small text-white/85" data-a2-couch>
@@ -143,8 +145,8 @@ function CouchWords({ show, lab }: { show: ShowData; lab: Lab }) {
       </p>
     );
   const { known, quiet } = marksOf(couchPeople(show, me.id), { id: me.id, name: me.name, seen: knownMark(show) });
-  const others = known.filter((w) => !w.you && w.seen != null).map((w) => ({ id: w.userId, name: w.name, seen: w.seen ?? 0 }));
-  const w = couchWords(others, lab.mark, { complete: lab.stage === "complete", quiet: quiet.length, name: (n) => lab.short[n] ?? n.split(" ")[0] });
+  const others = known.filter((w) => !w.you && w.seen != null).map((w) => ({ id: w.userId, name: w.name, seen: w.seen ?? 0, now: watching.get(w.userId) === (w.seen ?? 0) + 1 ? (w.seen ?? 0) + 1 : null }));
+  const w = couchWords(others, lab.mark, { complete: lab.stage === "complete", quiet: quiet.length, name: (n) => n.split(" ")[0] });
   if (!w.together && !w.elsewhere.length && !w.quiet) return tags ? <p className="mt-2.5 flex gap-2 px-4">{tags}</p> : null;
   const seasonId = show.header!.seasonId;
   const couchId = show.couch?.id ?? null;
@@ -157,7 +159,7 @@ function CouchWords({ show, lab }: { show: ShowData; lab: Lab }) {
             <span key={p.ids.join()} className="flex items-center gap-2 type-small text-white/85">
               <span className="flex flex-none">
                 {p.ids.map((id, i) => (
-                  <span key={id} className={`rounded-[3px] shadow-[0_0_0_2px_rgba(11,14,21,.9)] ${i ? "-ml-1.5" : ""}`} style={{ zIndex: 10 - i }}>
+                  <span key={id} className={`rounded-[3px] ${p.live ? "shadow-[0_0_0_1.5px_var(--live)]" : "shadow-[0_0_0_2px_rgba(11,14,21,.9)]"} ${i ? "-ml-1.5" : ""}`} style={{ zIndex: 10 - i }}>
                     <Avatar id={id} name={p.name} size={20} />
                   </span>
                 ))}

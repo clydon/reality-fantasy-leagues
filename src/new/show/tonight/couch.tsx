@@ -6,7 +6,7 @@
 import { MessageCircle } from "lucide-react";
 import { useCouchChat } from "../../data";
 import { useMe } from "../../session";
-import { Avatar } from "../../ui/bars";
+import { Avatar, useNow } from "../../ui/bars";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
 import { EpisodeGifStrip, showLabel } from "../react";
@@ -14,6 +14,7 @@ import { EpisodeExtras } from "../night";
 import type { ShowData } from "../../screens/show-space";
 import { first, type Lab } from "./data";
 import { Head } from "./parts";
+import { agoWords } from "./words";
 
 export function OnTheCouch({ show, lab, bingo = false }: { show: ShowData; lab: Lab; bingo?: boolean }) {
   const seasonId = show.header!.seasonId;
@@ -21,11 +22,12 @@ export function OnTheCouch({ show, lab, bingo = false }: { show: ShowData; lab: 
   const me = useMe();
   const chat = useCouchChat(seasonId, couchId, null);
   const n = lab.last!.number;
+  const now = useNow(false);
   const lines = (chat.data && "messages" in chat.data ? chat.data.messages : []).filter((m) => m.type === "message" && m.text && !m.folded).slice(-3);
   const target = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo, name: show.words.names?.[n]?.short };
   return (
     <section className="mt-7 px-4" data-a2-on-couch={n}>
-      <Head aside={lab.stage === "after" ? "Last night" : lab.stage === "complete" ? "The finale" : undefined}>{`Episode ${n} on the couch`}</Head>
+      <Head aside={lab.stage === "complete" ? "The finale" : agoWords(lab.last!.airAt, now)}>{`Episode ${n} on the couch`}</Head>
       {!lines.length && <p className="mt-2 type-small text-muted-foreground">{show.solo ? "Just you on this one so far." : "Nobody's said anything about it yet."}</p>}
       {lines.length > 0 && (
         <ul className="mt-3 flex flex-col gap-2">

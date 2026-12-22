@@ -7,7 +7,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { stripBox, shortMoment, boxMoment, couchWords, answerOf, mentionOrder, until, writeUpOf, triviaAnswers, markWords, finalWords } = jiti("../src/new/show/tonight/words.ts");
+const { stripBox, shortMoment, boxMoment, couchWords, answerOf, mentionOrder, until, writeUpOf, triviaAnswers, markWords, finalWords, plateLines, agoWords } = jiti("../src/new/show/tonight/words.ts");
 
 const first = (n) => n.split(" ")[0];
 const out = (name, place, method = "Voted Out") => ({ id: name, name, place, knocked: true, method });
@@ -25,12 +25,12 @@ test("a box with nobody out says the standout and their moment, or that nobody l
 test("a box with one out names them; two sit side by side in the episode's own order", () => {
   const one = stripBox(3, [out("Brady Booker", 18)], "", null, first);
   assert.equal(one.kind, "out");
-  assert.equal(one.plate, "Brady");
+  assert.deepEqual(one.plate, ["Brady"]);
   assert.equal(one.outs.length, 1);
   // A shared vote: the reads' places put Kilby first, the episode's words say "Kristin and Kilby", and every screen says it that way.
   const words = "Kristin and Kilby out. Kristin Flickinger was blindsided, then Danny Kilby";
   const two = stripBox(8, [out("Danny Kilby", 12), out("Kristin Flickinger", 11)], words, null, (n) => (n === "Danny Kilby" ? "Kilby" : first(n)));
-  assert.equal(two.plate, "Kristin & Kilby");
+  assert.deepEqual(two.plate, ["Kristin & Kilby"]);
   assert.deepEqual(two.outs.map((o) => o.name), ["Kristin Flickinger", "Danny Kilby"]);
 });
 
@@ -207,4 +207,27 @@ test("your games' finals: how you won each in its own words, else your place", (
   assert.equal(finalWords({ name: "Together", won: false, lost: true, place: null }), "Together lost");
   // Alone there's nobody to beat: never "won".
   assert.equal(finalWords({ name: "Mine", won: false, place: null }), "Mine");
+});
+
+test("two names on a plate: one line where they fit, else a line each, never cut", () => {
+  assert.deepEqual(plateLines(["Ben", "Joe"]), ["Ben & Joe"]);
+  assert.deepEqual(plateLines(["Kristin", "Kilby"]), ["Kristin & Kilby"]);
+  assert.deepEqual(plateLines(["Alexis", "Linnea"]), ["Alexis &", "Linnea"]);
+  assert.deepEqual(plateLines(["Christopher", "Sharonda"]), ["Christopher &", "Sharonda"]);
+  assert.deepEqual(plateLines(["Bartholomew-James"]), ["Bartholomew-James"]);
+});
+
+test("someone watching this minute is said first, and isn't with you or behind", () => {
+  const w = couchWords([{ id: "r", name: "Riley", seen: 8, now: 9 }, { id: "j", name: "Jordan", seen: 8 }, { id: "s", name: "Sam", seen: 6 }], 8);
+  assert.equal(w.together, "Jordan is with you on 8");
+  assert.deepEqual(w.elsewhere.map((p) => [p.name, p.line, !!p.live]), [["Riley", "watching Ep 9 now", true], ["Sam", "Ep 6 · 2 behind", false]]);
+});
+
+test("how long ago an episode aired, beside the couch's talk", () => {
+  const at = Date.parse("2026-11-12T19:30:00-05:00");
+  assert.equal(agoWords("2026-11-11T20:00:00-05:00", at), "Last night");
+  assert.equal(agoWords("2026-11-12T19:00:00-05:00", at), "Tonight");
+  assert.equal(agoWords("2026-11-11T13:00:00-05:00", at), "Yesterday");
+  assert.equal(agoWords("2026-11-04T20:00:00-05:00", at), "Wed Nov 4");
+  assert.equal(agoWords(null, at), undefined);
 });

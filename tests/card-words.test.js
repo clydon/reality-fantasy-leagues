@@ -232,3 +232,15 @@ test("a finish says how it was won where it wasn't by a margin", () => {
   // Tied at the top, nobody reached it first.
   assert.equal(W.finishFact([seat("Riley", 1, 51), seat("Alex", 1, 51, true)], undefined, "reached 50 first"), "51 points · shared with Riley");
 });
+
+test("what waits on a reveal is one line however many games: the time, how many, the spots so far", () => {
+  const g = (name, over = {}) => ({ name, closes: "2026-11-18T01:00:00Z", soFar: 0, swaps: 0, ...over });
+  const said = (s) => s && `${s.lead}T${s.rest}`;
+  assert.equal(W.seenStakes([]), null);
+  assert.equal(said(W.seenStakes([g("Couch Cup", { soFar: 1 })])), "Couch Cup · choose replacements by T · 1 spot to fill so far");
+  assert.equal(said(W.seenStakes([g("Couch Cup", { swaps: 2 })])), "Couch Cup · choose any replacements by T · add/drops open, up to 2");
+  assert.equal(said(W.seenStakes([g("Couch Cup", { soFar: 1 }), g("Rivals"), g("Best Ball")])), "Choose replacements by T · 3 games · 1 spot to fill so far");
+  const two = W.seenStakes([g("Rivals"), g("Couch Cup", { closes: "2026-11-17T01:00:00Z" })]);
+  assert.equal(two.at, "2026-11-17T01:00:00Z");
+  assert.equal(said(two), "Choose any replacements by T · the first of 2 games");
+});
