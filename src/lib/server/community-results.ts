@@ -308,29 +308,20 @@ interface FactRow {
 
 /** Everything one episode's facts are settled from: the facts, the submissions that count, their sources and flags. */
 async function inputsFor(db: PoolClient | typeof pool, seasonId: string, key: { showId: string; season: number }, episode: number, opts: { locked?: boolean } = {}) {
-  const factsOf = () =>
-    db.query<FactRow>(
-      `SELECT id, kind, castaway_name, method, event_type, status, fact_status, locked_at IS NOT NULL AS locked
-         FROM season_decisions
-        WHERE season_id = $1 AND episode_number = $2 AND fact_status IS NOT NULL ${opts.locked ? "" : "AND locked_at IS NULL"}
-        ORDER BY (kind = 'elimination') DESC, created_at`,
-      [seasonId, episode]
-    );
-  const subsOf = () =>
-    db.query<{ id: string; key: string; at: Date; covers: Covers | null; source: string; submitted_by: string | null; couch_id: string | null }>(
-      `SELECT id, COALESCE(submitted_by, 'bot:' || source) AS key, researched_at AS at, covers, source, submitted_by, couch_id
-         FROM episode_research
-        WHERE show_id = $1 AND season_number = $2 AND episode_number = $3 AND source <> 'combined' AND withdrawn_at IS NULL
-        ORDER BY researched_at`,
-      [key.showId, key.season, episode]
-    );
-  const flagsOf = () =>
-    db.query<{ id: string; decision_id: string | null; status: Flag["status"]; created_at: Date; user_id: string | null; couch_id: string | null; reason: string; note: string }>(
-      "SELECT id, decision_id, status, created_at, user_id, couch_id, reason, note FROM fact_disputes WHERE season_id = $1 AND episode_number = $2 ORDER BY created_at",
-      [seasonId, episode]
-    );
-  // Side by side, but for a write's own connection (it asks one thing at a time).
-  const [{ rows: facts }, { rows: subs }, { rows: flags }] = db === pool ? await Promise.all([factsOf(), subsOf(), flagsOf()]) : [await factsOf(), await subsOf(), await flagsOf()];
+  const { rows: facts } = await db.query<FactRow>(
+    `SELECT id, kind, castaway_name, method, event_type, status, fact_status, locked_at IS NOT NULL AS locked
+       FROM season_decisions
+      WHERE season_id = $1 AND episode_number = $2 AND fact_status IS NOT NULL ${opts.locked ? "" : "AND locked_at IS NULL"}
+      ORDER BY (kind = 'elimination') DESC, created_at`,
+    [seasonId, episode]
+  );
+  const { rows: subs } = await db.query<{ id: string; key: string; at: Date; covers: Covers | null; source: string; submitted_by: string | null; couch_id: string | null }>(
+    `SELECT id, COALESCE(submitted_by, 'bot:' || source) AS key, researched_at AS at, covers, source, submitted_by, couch_id
+       FROM episode_research
+      WHERE show_id = $1 AND season_number = $2 AND episode_number = $3 AND source <> 'combined' AND withdrawn_at IS NULL
+      ORDER BY researched_at`,
+    [key.showId, key.season, episode]
+  );
   const ids = facts.map((f) => f.id);
   const { rows: sources } = ids.length
     ? await db.query<{ decision_id: string; research_id: string; method: string; confidence: string }>(
@@ -338,6 +329,10 @@ async function inputsFor(db: PoolClient | typeof pool, seasonId: string, key: { 
         [ids]
       )
     : { rows: [] };
+  const { rows: flags } = await db.query<{ id: string; decision_id: string | null; status: Flag["status"]; created_at: Date; user_id: string | null; couch_id: string | null; reason: string; note: string }>(
+    "SELECT id, decision_id, status, created_at, user_id, couch_id, reason, note FROM fact_disputes WHERE season_id = $1 AND episode_number = $2 ORDER BY created_at",
+    [seasonId, episode]
+  );
   const submissions: Submission[] = subs.map((s) => ({ id: s.id, key: s.key, at: s.at.getTime(), covers: s.covers ?? { only: true } }));
   // The two looks after final (fact-status.ts, docs/PLAN-results-settle.md): the episode's final time (noon the day after it
   // airs), and whether it had results by then: an answer from before it, or a result an admin decided (classic's, whenever).
