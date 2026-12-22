@@ -26,7 +26,8 @@ nothing here is released by these sessions.
 1. The read and the page.
 2. The fix, end to end.
 3. Told: the bell and Tonight.
-4. Motion.
+4. Motion. And an episode still to air gets a page (the main session, 2026-12-22: "an empty page isn't either"): who's still in, in faces by tribe
+   or group, yours marked as the cards mark them, with its air time and what's known of it. No moves: those stay on Tonight.
 5. The acceptance test on a copy of production.
 6. The one check, one batch, the story.
 
@@ -191,7 +192,7 @@ sent, a stale one again by the cron route (`cron/bot-research`). ChatGPT's link 
   the answer has gone; its clock tries again (three goes, ten minutes apart). An answer with no page behind it counts as "couldn't tell".
 - **ChatGPT yourself:** `answer-codes.js makeClaims`, an ask of kind `fix`, home through `/r` to the episode's page.
 - **Only in one game:** `fix-here.ts`, a house ruling, for a result the season doesn't have too. Its Undo is in Recent changes (`rulings`).
-- **Who settles by hand** is the rule above, unchanged: the main session's notes had no answer yet. A test couch never counts as a couch.
+- **Who settles by hand** is the rule above, confirmed by the main session (2026-12-22). A test couch never counts as a couch.
 - **The desk:** a line in the episode's History with its Undo; a fix nobody could check is in the Inbox; "our bot decided" where it did. The
   couch's flags list in Games you run shows its fixes.
 
