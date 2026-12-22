@@ -55,7 +55,9 @@ function runWorld(run) {
 const PICKS = process.argv.includes("--picks");
 const CALLS = process.argv.includes("--calls");
 const LINEUPS = process.argv.includes("--lineups");
-const KEYS = arg("games", PICKS ? "callCG,week" : LINEUPS ? "season" : CALLS ? "" : "callBK,callLast,callEJ,week").split(",").filter(Boolean);
+// Every question on a game of the redesign world too, by world.json's `asks` ("ask.BK.total"); --games=asks.BK: all of that game's.
+Object.assign(WORLD.games, Object.fromEntries(Object.entries(WORLD.asks ?? {}).filter(([k]) => !WORLD.games[k])));
+const KEYS = arg("games", PICKS ? "callCG,week" : LINEUPS ? "season" : CALLS ? "" : "callBK,callLast,callEJ,week").split(",").filter(Boolean).flatMap((k) => (/^asks\.\w+$/.test(k) ? Object.keys(WORLD.games).filter((x) => x.startsWith(k.replace("asks", "ask") + ".")) : [k]));
 
 (async () => {
   const { pushSportsFinals } = jiti("../../src/lib/server/sports/game-pushes.ts");
@@ -75,7 +77,12 @@ const KEYS = arg("games", PICKS ? "callCG,week" : LINEUPS ? "season" : CALLS ? "
     for (const id of userIds) {
       const w = await message({ userId: id, ui: "new", tz: null, chat: "all" });
       if (!w) continue;
-      const pushed = w.pushSafe && w.safe ? w.safe : w;
+      const pushed = w.push ?? (w.pushSafe && w.safe ? w.safe : w);
+      // One of several on a matchup its first told for all (bell-fold.ts foldPushes).
+      if (w.bellOnly && !w.safe?.until) {
+        console.log(`${names.get(id) ?? id} [${type}] no push of its own; bell: ${w.title} · ${w.body}   (${w.key})`);
+        continue;
+      }
       // A pay held for an own clock (lane 6 part 34): no push; the bell shows it once their clock reaches the period's end.
       if (w.bellOnly) {
         console.log(`${names.get(id) ?? id} [${type}] no push; bell once their clock reaches ${new Date(w.safe?.until?.at ?? 0).toISOString()}: ${w.title} · ${w.body}   (${w.key})`);

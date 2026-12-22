@@ -14,6 +14,7 @@ import { bankPush, callTruePush, finalPush, gameEndPush, payWords, squaresEndPus
 import { passedAt, settledEarly, totalOf } from "@/lib/sports/call-settle";
 import { partOfAsk } from "@/lib/sports/game-asks";
 import { totalSaid } from "@/lib/sports/play-name";
+import { foldPushes } from "@/lib/sports/bell-fold";
 import { scoreWord } from "@/lib/sports/make-game";
 import { kindOf } from "@/lib/game/spans";
 import { sportOf } from "@/lib/sports";
@@ -66,7 +67,7 @@ function pickWords(p: SportResult["picks"][number], g: ResultGame | undefined): 
 }
 
 /** The whole game's winner, not a part's, a stat's or the total (game-glance.ts wholeGame). */
-const wholeGame = (q: string) => !/^(part\.|most\.|total)/.test(q);
+const wholeGame = (q: string) => !/^(part\.|most\.|line\.|total)/.test(q);
 
 /** The pick a Call it is about: a side on the whole game first. */
 const callPick = (r: SportResult) => r.picks.find((p) => p.answer === "side" && p.mine && wholeGame(p.q)) ?? r.picks.find((p) => p.mine) ?? null;
@@ -90,6 +91,7 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
   );
   let games = 0;
   let told = 0;
+  const said: { words: Map<string, PushMessage>; seasonId: string; league: string }[] = [];
   const squareTeams = teamsOf(opts.providers);
   const teams = new Map<string, Promise<Map<string, { short: string; abbreviation: string | null; color: string | null }>>>();
   const listed = (league: string) => {
@@ -238,8 +240,14 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
         ...(await heldOn(m.user_id, ids, sees, said.held, db)),
       });
     }
-    if (!words.size) continue;
-    const out = await send(pool, [...words.keys()], "finalScores", (reader) => words.get(reader.userId) ?? null, { seasonId: r.season_id });
+    if (words.size) said.push({ words, seasonId: r.season_id, league: r.league });
+  }
+  // Sent once every game of the run is worded: someone's finals on one matchup are one push (lane 6 part 61), each still kept.
+  for (const league of new Set(said.map((x) => x.league)))
+    for (const user of new Set(said.flatMap((x) => [...x.words.keys()])))
+      foldPushes(said.flatMap((x) => (x.league === league ? (x.words.get(user) ?? []) : [])), league);
+  for (const { words, seasonId } of said) {
+    const out = await send(pool, [...words.keys()], "finalScores", (reader) => words.get(reader.userId) ?? null, { seasonId });
     told += out.kept;
   }
   return { games, told };

@@ -39,6 +39,15 @@ const andList = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(
 const names = (xs: string[]) => (xs.length <= 3 ? andList(xs) : `${xs.slice(0, 2).join(", ")} and ${xs.length - 2} more`);
 const matchupOf = (g: FinalPushIn["game"]) => (g && g.sides.length === 2 ? `${g.sides[0].short} at ${g.sides[1].short}` : "Your game");
 
+/** What a call's final said, back from its title (callPush's below): right or wrong, and on what ("Mahomes #15", "Bills to win"); null
+ *  for any other line. The bell counts a matchup's by it (bell-fold.ts; tests/sports-bell-fold.test.js reads both together). */
+export function callSaid(title: string): { right: boolean; what: string } | null {
+  const said = /^(Right|Wrong): you said (.+)$/.exec(title);
+  if (said) return { right: said[1] === "Right", what: said[2] };
+  const won = /^You were (right|wrong): (.+?)( won)?$/.exec(title);
+  return won ? { right: won[1] === "right", what: won[3] ? `${won[2]} to win` : won[2] } : null;
+}
+
 /** A call's final: "You were right: Eagles won · 24 to 17 · Riley and Sam had the Jets". Null: no pick of yours, or not settled. */
 function callPush(x: FinalPushIn): { result: PushLine; held: PushLine } | null {
   const p = x.pick;

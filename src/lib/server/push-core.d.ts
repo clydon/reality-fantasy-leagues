@@ -71,6 +71,8 @@ export interface PushMessage {
   pushSafe?: boolean;
   /** Kept in the bell, never pushed (a pay held for someone behind on their own clock: a push can't wait for their clock). */
   bellOnly?: boolean;
+  /** What the phone says instead, and where it opens (one push for several finals on one matchup: sports/bell-fold.ts). */
+  push?: { title: string; body: string; next?: string };
   /** Any of these types being on is enough to push it. */
   anyOf?: NotificationType[];
 }

@@ -7,6 +7,7 @@ import { seasonSchedules } from "./schedule";
 import { stampAirTimes } from "./air-times";
 import { behindOn, momentsOn } from "./sports/places";
 import { shownAt } from "@/lib/sports/moment-table";
+import { matchupOver } from "@/lib/sports/bell-fold";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { LeagueState } from "@/lib/game/types";
 
@@ -270,6 +271,8 @@ export interface Note {
   needs: boolean;
   /** Its words are the held ones (a result behind your spoiler shield): the bell folds a matchup's into one line (lane 6 part 12). */
   held?: boolean;
+  /** A sports game's end on one matchup: which, over, and its screen (the bell folds them into one row: sports/bell-fold.ts). */
+  on?: { event: string; name: string; link: string };
 }
 
 /** Push types that ask the reader to decide something, so the bell puts them first among the new. */
@@ -309,7 +312,7 @@ const NOTES_SHOWN = 50;
 export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt: string | null }> {
   const [{ rows }, { rows: read }, seen] = await Promise.all([
     pool.query(
-      `SELECT n.id, n.type, n.key, n.title, n.body, n.link, n.created_at, n.season_id, n.spoils, n.safe, ${cardArtSql()} AS art_url
+      `SELECT n.id, n.type, n.key, n.title, n.body, n.link, n.created_at, n.season_id, n.spoils, n.safe, regexp_replace(s.sports_league, '^[a-z]+:', '') AS league, ${cardArtSql()} AS art_url
          FROM notifications n LEFT JOIN show_seasons ss ON ss.id = n.season_id LEFT JOIN shows s ON s.id = ss.show_id
         WHERE n.user_id = $1 AND n.created_at > now() - interval '${NOTES_KEPT_DAYS} days'
         ORDER BY n.created_at DESC LIMIT ${NOTES_SHOWN}`,
@@ -368,13 +371,17 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
     const open = events.filter((e) => !shownEvents.has(String(e)));
     return (!sees.get(r.season_id) && open.length > 0) || open.some((e) => behind.has(String(e)));
   };
+  // A call that came true mid-game is said again at the game's final ("Right: you said Jets"): once, by the final (lane 6 part 61).
+  const ended = new Set(rows.map((r) => /^sportsdone:([^:]+:\d+)$/.exec(r.key ?? "")?.[1]).filter(Boolean));
+  const callHolds = (key: string | null) => !ended.has(/^sportscall:([^:]+:\d+):/.exec(key ?? "")?.[1]);
   return {
     readAt: readAt ? readAt.toISOString() : null,
     notes: rows
-      .filter((r) => reminderHolds(r.key, markOn, airedAt) && turnHolds(r.key) && shown(r) !== null)
+      .filter((r) => reminderHolds(r.key, markOn, airedAt) && turnHolds(r.key) && callHolds(r.key) && shown(r) !== null)
       .sort((a, b) => shown(b)! - shown(a)!)
       .map((r) => {
         const past = (Number.isInteger(r.spoils) && (!r.season_id || (seen.get(r.season_id) ?? 0) < r.spoils)) || heldNow(r);
+        const on = matchupOver(r.safe as { title?: unknown; events?: unknown } | null, r.league ?? null);
         const words = past ? ((r.safe as { title: string; body: string } | null) ?? { title: "Results are in", body: "Reveal when you've watched." }) : { title: r.title, body: r.body };
         return {
           id: r.id,
@@ -392,6 +399,7 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
           type: /^(sportsdone|sportsweek|sportssq):/.test(r.key ?? "") ? "sportsFinal" : r.type,
           needs: NEEDS.has(r.type),
           ...(past ? { held: true } : {}),
+          ...(on ? { on } : {}),
         };
       }),
   };
