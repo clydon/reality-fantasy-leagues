@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { navKind, type NavKind } from "./routes";
 import { leaveThroughSheets, navigating, sheetsAbove } from "./ui/sheet-history";
 import { startTuneIn } from "./tune-in";
+import { useTouchAhead } from "./ahead";
 
 // Motion that grounds navigation (docs/PLAN-new-design.md step 0c; the mock's nav.js): every move says where you
 // went. The rules are in routes.ts (navKind); the animations are CSS in src/app/(new)/new.css, keyed on
@@ -80,13 +81,25 @@ let backing = false;
 let onCommit: (() => void)[] = [];
 
 /** A Link that moves the screen the right way. `channel`: a show card whose art grows into the show's header (the
- *  link's own art, or that of the card around it marked data-art-scope). */
-export function NavLink({ channel, onClick, ...props }: ComponentProps<typeof Link> & { channel?: boolean }) {
+ *  link's own art, or that of the card around it marked data-art-scope). Its page is fetched as a finger goes down on it, never for
+ *  being in view (ahead.tsx). */
+export function NavLink({ channel, onClick, onPointerDown, onPointerCancel, ...props }: ComponentProps<typeof Link> & { channel?: boolean }) {
   const pathname = usePathname();
+  const ahead = useTouchAhead(props.href);
   return (
     <Link
+      prefetch={false}
       {...props}
+      onPointerDown={(e) => {
+        onPointerDown?.(e);
+        ahead.down(e);
+      }}
+      onPointerCancel={(e) => {
+        onPointerCancel?.(e);
+        ahead.cancel();
+      }}
       onClick={(e) => {
+        ahead.cancel();
         onClick?.(e);
         if (e.defaultPrevented || !isPlainClick(e) || typeof props.href !== "string") return;
         const href = props.href;

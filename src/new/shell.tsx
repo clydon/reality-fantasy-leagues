@@ -3,6 +3,7 @@
 import { Suspense, useLayoutEffect, type ReactNode } from "react";
 import { ThemeSync, useAppearance } from "./appearance";
 import { NavMotion } from "./nav";
+import { QuietAhead } from "./ahead";
 import { TuneIn } from "./tune-in";
 import { ToastHost } from "./ui/toast";
 import { PageLock } from "./ui/busy";
@@ -40,6 +41,7 @@ export function NewShell({ children }: { children: ReactNode }) {
         <WatchReturn />
       </Suspense>
       <NavMotion />
+      <QuietAhead />
       <TuneIn />
       <ThemeSync />
     </div>

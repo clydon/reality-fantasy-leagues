@@ -8,6 +8,7 @@ import { airTime } from "./clock";
 import { useCouchForSeason, useHome, useSeasonEpisodes, useSeasonGames, useSpace, type CouchShow, type HomeShow } from "./data";
 import { clearNav, markNav } from "./nav";
 import { navigating } from "./ui/sheet-history";
+import { fetchPage } from "./ahead";
 
 // Tune in (the user, 2026-10-30; mocked and approved on a canvas first): going from the hub into a show plays a TV bumper.
 //   1. The tapped card gives, and its art blooms out of it to the whole phone, still the card's own picture; the hub sinks back.
@@ -376,7 +377,7 @@ export function TuneIn() {
       navigating();
       router.push(req.href);
     };
-    router.prefetch(req.href);
+    fetchPage(router, req.href);
     later(still ? 200 : 1000, () => (state.swept && performance.now() < state.swept ? later(state.swept - performance.now() + 40, navigate) : navigate()));
     if (still) {
       opened(els.curtain, els.curtainIn, els.plateWin, els.plateIn, els.seasonWin, els.seasonIn);

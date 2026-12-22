@@ -5,7 +5,7 @@
 //   Then ask one read and print what it cost it:
 //     node scripts/dev-test/query-log.js --log=<file> --port=3034 --db=<db> --user=<id> --path=/api/me/home [--stack=3] [--times=2]
 //
-// Prints each query's start, how long, how many of the same shape, and the app's functions that asked; a query that began after the one
+// Prints each query's start, how long, its rows and about their size, and the app's functions that asked; a query that began after the one
 // before it ended is a trip in a row ("|" before it). Local databases only; its session goes when it ends.
 "use strict";
 const fs = require("fs");
@@ -22,9 +22,9 @@ if (require.main !== module) {
         const text = typeof q === "string" ? q : (q?.text ?? "");
         const t = performance.timeOrigin + performance.now();
         const stack = new Error().stack.split("\n").slice(2).filter((l) => !/node_modules|node:internal|query-log/.test(l)).map((l) => /^\s*at (?:async )?(?:Object\.)?([\w$.<>]+)/.exec(l)?.[1]).filter((f) => f && !/^(new|C:|file|Promise|once|inRequest|AsyncLocalStorage|eval)/.test(f)).slice(0, 10);
-        const done = (rows) => fs.appendFileSync(file, `${JSON.stringify({ t, ms: performance.timeOrigin + performance.now() - t, text: text.replace(/\s+/g, " ").trim().slice(0, 400), rows, stack })}\n`);
+        const done = (rows, kb = 0) => fs.appendFileSync(file, `${JSON.stringify({ t, ms: performance.timeOrigin + performance.now() - t, text: text.replace(/\s+/g, " ").trim().slice(0, 400), rows, kb, stack })}\n`);
         const out = base.call(this, q, ...rest);
-        if (out && typeof out.then === "function") out.then((r) => done(r?.rows?.length ?? 0), () => done(-1));
+        if (out && typeof out.then === "function") out.then((r) => done(r?.rows?.length ?? 0, Math.round(JSON.stringify(r?.rows ?? []).length / 1024)), () => done(-1));
         return out;
       };
     Client.prototype.query = seen(Client.prototype.query);
@@ -65,7 +65,7 @@ url.pathname = `/${arg("db", "")}`;
         const after = q.t >= end - 0.5;
         if (after) row++;
         end = after ? q.t + q.ms : Math.min(end, q.t + q.ms);
-        console.log(`${after ? "|" : " "} ${(q.t - t0).toFixed(0).padStart(5)} +${q.ms.toFixed(0).padStart(3)} ${String(q.rows).padStart(4)}r  ${q.text.slice(0, Number(arg("width", "110"))).padEnd(Number(arg("width", "110")))}  ${q.stack.slice(0, Number(arg("stack", "3"))).join(" < ")}`);
+        console.log(`${after ? "|" : " "} ${(q.t - t0).toFixed(0).padStart(5)} +${q.ms.toFixed(0).padStart(3)} ${String(q.rows).padStart(4)}r ${String(q.kb ?? 0).padStart(4)}K  ${q.text.slice(0, Number(arg("width", "110"))).padEnd(Number(arg("width", "110")))}  ${q.stack.slice(0, Number(arg("stack", "3"))).join(" < ")}`);
       }
       console.log(`  about ${row} in a row`);
     }

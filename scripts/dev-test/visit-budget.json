@@ -3,45 +3,45 @@
   "written": "2026-12-22",
   "steps": {
     "open Home": {
-      "calls": 19,
+      "calls": 9,
       "cpuMs": 746,
       "phoneKB": 30,
       "dbKB": 214
     },
     "open the show": {
-      "calls": 12,
+      "calls": 7,
       "cpuMs": 731,
-      "phoneKB": 45,
+      "phoneKB": 40,
       "dbKB": 374
     },
     "its Games tab": {
       "calls": 6,
       "cpuMs": 279,
-      "phoneKB": 12,
-      "dbKB": 48
+      "phoneKB": 16,
+      "dbKB": 148
     },
     "a game": {
-      "calls": 6,
+      "calls": 5,
       "cpuMs": 232,
       "phoneKB": 7,
       "dbKB": 43
     },
     "the NFL slate": {
-      "calls": 23,
+      "calls": 18,
       "cpuMs": 404,
-      "phoneKB": 18,
+      "phoneKB": 16,
       "dbKB": 137
     },
     "back to Home": {
-      "calls": 15,
+      "calls": 6,
       "cpuMs": 247,
       "phoneKB": 9,
       "dbKB": 8
     },
     "the visit": {
-      "calls": 84,
+      "calls": 47,
       "cpuMs": 2112,
-      "phoneKB": 115,
+      "phoneKB": 109,
       "dbKB": 919
     }
   }
