@@ -1,0 +1,128 @@
+// The guests lab's night (local development only: docs/design-round/guests-shape.md): a real game's plays and the calls the app would ask
+// on it (the lab's own route), and a made-up room of 4 to 100 people answering them. What everyone wins is worked out by the app's own
+// points (src/lib/sports/call-points.ts), so the table, the bank and the night's line are what those answers would really come to.
+import { SIZES, TAP, fits, ledgerOf, tableOf, type NightRow, type PointAnswer, type PointCall } from "@/lib/sports/call-points";
+import { resultOf, standingOf, viewOf } from "@/lib/sports/call-view";
+import type { MakeAsk } from "@/lib/sports/make-game";
+import type { BoxPerson, Play } from "@/lib/sports/sport";
+import type { Side } from "../../sports/live-strip";
+import { ANIMALS } from "@/lib/faces";
+import { PALETTE } from "@/lib/people";
+
+export interface NightCall {
+  id: string;
+  at: number;
+  make: MakeAsk;
+  odds: Record<string, number> | null;
+  /** The play it was asked after, and the one that settled it. */
+  i: number;
+  j: number;
+  answer: string | "off";
+}
+export interface Night {
+  league: string;
+  plays: Play[];
+  sides: Side[];
+  people: Record<string, BoxPerson>;
+  calls: NightCall[];
+}
+
+export interface Guest {
+  id: string;
+  name: string;
+  you?: boolean;
+  /** The warm-up: whose side they said. */
+  side: 0 | 1;
+}
+
+const NAMES = (
+  "Priya Mo Dee Kit Jo Bea Al BigTuna Noor Lena jules_ Omar Tess Ravi Coop Mina Dex Ivy Hank Zoe Gus Nia Leo Fern Abe Wren Cal Rosa Finn Uma " +
+  "Theo2 Pip Sol Ines Beck Yara Hugo Luz Otis Vee Arlo Joss Remy Kaz Ana Boone Cleo Duke Esme Fitz Greta Hal Isla Jax Kira Lars Mabel Ned Opal Pax " +
+  "Quinn Rory Sage Tobi Ursa Vic Willa Xan Yusuf Zed Ayo Bram Cass Dov Elio Faye Gio Hope Ike Juno Kofi Lola Max Nell Ode Pia Rex Saba Tariq Ugo Vera " +
+  "Wes Xiu Yael Zara Amit Bo Coco Drew Eve Flo"
+).split(" ");
+
+/** The same room every time: a small generator, seeded. */
+const seeded = (seed: number) => () => {
+  seed = (seed * 1664525 + 1013904223) >>> 0;
+  return seed / 2 ** 32;
+};
+
+/** Who's here: the host first, then you, then everyone as they came. */
+export function roomOf(n: number, asHost = false): Guest[] {
+  const next = seeded(7 + n);
+  const all: Guest[] = [
+    { id: "g:you", name: "Theo", you: !asHost, side: 1 },
+    { id: "g:sam", name: "Sam", you: asHost, side: 0 },
+  ];
+  if (asHost) all.reverse();
+  for (let i = 0; all.length < n; i++) all.push({ id: `g:${NAMES[i].toLowerCase()}`, name: NAMES[i], side: next() < 0.64 ? 1 : 0 });
+  return all.slice(0, n);
+}
+/** Everyone's animal and colour: fifty animals, so past fifty people one comes round again in another colour, never the same two. */
+const ORDER = ["g:you", "g:sam", ...NAMES.map((n) => `g:${n.toLowerCase()}`)];
+export function lookOf(id: string): { animal: string; colour: string } {
+  if (id === "g:you") return { animal: "owl", colour: PALETTE[4].hex };
+  if (id === "g:sam") return { animal: "fox", colour: PALETTE[2].hex };
+  const rest = ANIMALS.filter((a) => a !== "owl" && a !== "fox");
+  const i = Math.max(0, ORDER.indexOf(id) - 2);
+  return { animal: rest[(i * 7) % rest.length], colour: PALETTE[(i * 5 + Math.floor(i / rest.length)) % PALETTE.length].hex };
+}
+export const HOST = "g:sam";
+
+/** Everyone's answers to the night's calls, as the app keeps them. A crowd leans to the likelier answer, and one in eight sits a call out. */
+export function answersOf(night: Night, room: Guest[]): PointCall[] {
+  const next = seeded(41);
+  const bold = new Map(room.map((g) => [g.id, next()]));
+  const calls: PointCall[] = [];
+  for (const c of night.calls) {
+    const v = viewOf(c.make, c.at, night.plays, night.sides, night.people);
+    const [a, b] = v.answers.map((x) => x.value);
+    const answers: PointAnswer[] = [];
+    for (const g of room) {
+      if (next() < 0.125 && !g.you) continue;
+      const p = (c.odds?.[a] ?? 50) / 100;
+      const said = next() < p + (p - 0.5) * 0.9 ? a : b;
+      const left = ledgerOf(calls, g.id).left;
+      const want = SIZES[bold.get(g.id)! < 0.2 ? 0 : bold.get(g.id)! < 0.7 ? 1 : 2];
+      answers.push({ who: g.id, name: g.name, you: !!g.you, answer: said, bet: fits(g.you ? TAP : want, left), t: c.at + 6000 });
+    }
+    calls.push({ at: c.at, odds: c.odds, right: c.answer === "off" ? null : [c.answer], off: c.answer === "off", settled: night.plays[c.j]?.at ? Date.parse(night.plays[c.j].at!) : null, answers });
+  }
+  return calls;
+}
+
+/** The table once these many calls are done. */
+export const tableAt = (calls: PointCall[], done: number): NightRow[] => tableOf(calls.slice(0, done));
+
+/** Your night: your bank after each call and how each went; the room's middle half beside it. */
+export function lineOf(calls: PointCall[], room: Guest[]) {
+  const you = room.find((g) => g.you)!;
+  const steps = calls.map((_, k) => {
+    const done = calls.slice(0, k + 1);
+    const banks = room.map((g) => ledgerOf(done, g.id).bank).sort((a, b) => a - b);
+    const at = (q: number) => banks[Math.min(banks.length - 1, Math.floor(banks.length * q))];
+    const mine = calls[k].answers.find((x) => x.who === you.id);
+    return { bank: ledgerOf(done, you.id).bank, low: at(0.25), mid: at(0.5), high: at(0.75), right: mine ? !!calls[k].right?.includes(mine.answer) : null };
+  });
+  return steps;
+}
+
+/** The one call you had right that the fewest others did. */
+export function rareOf(night: Night, calls: PointCall[], room: Guest[]): { what: string; others: number } | null {
+  const you = room.find((g) => g.you)!;
+  let best: { what: string; others: number; share: number } | null = null;
+  calls.forEach((c, k) => {
+    const mine = c.answers.find((x) => x.who === you.id);
+    if (!mine || !c.right?.includes(mine.answer)) return;
+    const others = c.answers.filter((x) => x.who !== you.id && c.right!.includes(x.answer)).length;
+    const share = others / Math.max(1, c.answers.length - 1);
+    if (best && best.share <= share) return;
+    const n = night.calls[k];
+    const v = viewOf(n.make, n.at, night.plays, night.sides, night.people);
+    best = { what: resultOf(v, n.make, standingOf(n.make, night.plays.slice(0, n.j + 1), n.j >= night.plays.length - 1), night.sides, mine.answer).what, others, share };
+  });
+  return best;
+}
+
+export const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;

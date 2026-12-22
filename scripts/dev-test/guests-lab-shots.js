@@ -1,0 +1,133 @@
+// Dev-only: the guests round's frames and films, shot from its lab (src/new/dev/guests-lab, /welcome/guests-lab: docs/design-round/guests-shape.md).
+//
+//   BASE=http://localhost:3024 node scripts/dev-test/guests-lab-shots.js --out=.ui-atlas/stories/guests/shots [--only=lobby-25,ask-61] [--h=667]
+//   --films=<names>: the films instead (FILMS below), <out>/<name>.webm and its first frame; --films=all
+//   --list: what there is
+// Each frame is a name with a "-": its lab frame, how many people, then anything else (k3: the fourth call; c1: the second channel; 667: a
+// short phone; whole: the full page). Needs a dev server of this checkout. Reads and writes no database rows. Prints words that overlap,
+// a page that scrolls sideways, and console errors.
+const fs = require("fs");
+const path = require("path");
+const { open } = require("./browser");
+const { film, thumb } = require("./film");
+const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
+const has = (k) => process.argv.includes(`--${k}`);
+
+const FRAMES = (
+  "name-14 name-14-667 bad-14 account-14 slow-14 late-61 full-100 lobby-4 lobby-12 lobby-25 lobby-100 lobby-100-667 said-4 said-25 said-61 said-100 count-61 " +
+  "ask-61-k6 ask-61-k6-667 mine-61-k6 closed-4-k6 closed-12-k6 closed-61-k6 closed-100-k6 result-61-k6 result-61-k1 result-4-k6 back-61 talk-61 talk-inside-61 talk-sent-61 " +
+  "table-4-k8 table-12-k8 table-25-k8 table-100-k8 make-61 make-any-61 host-25 host-25-667 host-play-61-k6 people-61 someone-61 burst-61 big-25 " +
+  "podium-4 podium-12 podium-61 podium-100 podium-61-667 night-61-whole offer-61-c0 offer-61-c1 offer-61-c2 offer-61-c3 offer-61-c1-667 yes-61-c1 end-61-whole"
+).split(" ");
+const KNOWN = ["talk-inside", "talk-sent", "host-play", "host-count", "make-any"];
+
+function parse(name) {
+  const f = KNOWN.find((k) => name.startsWith(k + "-")) ?? name.split("-")[0];
+  const rest = name.slice(f.length + 1).split("-");
+  const o = { f, n: rest[0], h: 844, w: 390 };
+  for (const x of rest.slice(1)) if (/^k\d/.test(x)) o.k = x.slice(1);
+    else if (/^c\d/.test(x)) o.c = x.slice(1);
+    else if (x === "667") o.h = 667;
+    else if (x === "whole") o.whole = true;
+  if (f === "big") Object.assign(o, { w: 1280, h: 720 });
+  return o;
+}
+const urlOf = (o, more = "") => `/welcome/guests-lab?f=${o.f}&n=${o.n}${o.k ? `&k=${o.k}` : ""}${o.c ? `&c=${o.c}` : ""}${more}`;
+
+/** Words on words, and anything wider than the phone. */
+const look = () => {
+  const out = [];
+  if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`sideways ${document.documentElement.scrollWidth}`);
+  const boxes = [];
+  const sheet = document.querySelector('[role="dialog"][data-open], [data-base-ui-portal] [role="dialog"]');
+  const walk = document.createTreeWalker(sheet ?? document.body, NodeFilter.SHOW_TEXT);
+  for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+    if (!t.textContent.trim()) continue;
+    const el = t.parentElement;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === "hidden" || el.closest('[aria-hidden="true"], .sr-only, script, style') || !el.checkVisibility({ opacityProperty: true })) continue;
+    const r = document.createRange();
+    r.selectNodeContents(t);
+    const b = r.getBoundingClientRect();
+    if (b.width < 2 || b.height < 2 || b.bottom < 0 || b.top > innerHeight) continue;
+    const mid = document.elementFromPoint(Math.min(innerWidth - 1, Math.max(0, b.left + b.width / 2)), Math.min(innerHeight - 1, Math.max(0, b.top + b.height / 2)));
+    if (mid && !el.contains(mid) && !mid.contains(el)) continue;
+    boxes.push({ s: t.textContent.trim().slice(0, 30), b });
+    if (el.scrollWidth > el.clientWidth + 1 && cs.overflow === "hidden" && cs.textOverflow === "ellipsis") out.push(`cut "${t.textContent.trim().slice(0, 40)}"`);
+  }
+  for (let i = 0; i < boxes.length; i++)
+    for (let j = i + 1; j < boxes.length; j++) {
+      const [a, b] = [boxes[i].b, boxes[j].b];
+      const [w, h] = [Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)];
+      if (w > 3 && h > 5) out.push(`over "${boxes[i].s}" / "${boxes[j].s}"`);
+    }
+  return out;
+};
+
+const wait = (p, ms) => p.waitForTimeout(ms);
+const FILMS = {
+  // Arriving: the name, Join, everyone landing round you, the warm-up answered.
+  arrive: { url: "/welcome/guests-lab?f=name&n=25&play=1", run: async (p, t) => { await wait(p, 900); await t.tap('[data-bar="join"]'); await wait(p, 2400); await t.tap('[data-side="LAR"]'); await wait(p, 3200); } },
+  arrive100: { url: "/welcome/guests-lab?f=lobby&n=100&play=1", run: async (p, t) => { await wait(p, 4600); await t.tap('[data-side="DAL"]'); await wait(p, 3400); } },
+  // The host's yellow, the count, the two fields parting on the game.
+  start: { url: "/welcome/guests-lab?f=host&n=25&play=1", run: async (p, t) => { await wait(p, 700); await t.tap('[data-bar="start"]'); await wait(p, 250); await p.evaluate(() => window.__thumb(-60, -60)); await wait(p, 4700); } },
+  // One call from the ask to what came of it.
+  call: { url: "/welcome/guests-lab?f=call&n=61&k=1", run: async (p) => { await wait(p, 13200); } },
+  call4: { url: "/welcome/guests-lab?f=call&n=4&k=6", run: async (p) => { await wait(p, 13200); } },
+  // Who won, on every phone at once.
+  end: { url: "/welcome/guests-lab?f=podium&n=61&play=1", run: async (p) => { await wait(p, 5200); } },
+  end4: { url: "/welcome/guests-lab?f=podium&n=4&play=1", run: async (p) => { await wait(p, 5200); } },
+  // The offer: what do you watch?
+  offer: { url: "/welcome/guests-lab?f=offer&n=61&c=0", run: async (p, t) => { await wait(p, 900); await t.tap('[role="tab"]:nth-child(2)'); await wait(p, 1500); await t.tap('[role="tab"]:nth-child(3)'); await wait(p, 1500); await t.tap('[role="tab"]:nth-child(4)'); await wait(p, 1600); } },
+};
+
+(async () => {
+  if (has("list")) return console.log(FRAMES.join("\n"), "\nfilms:", Object.keys(FILMS).join(" "));
+  const OUT = arg("out", ".ui-atlas/stories/guests/shots");
+  fs.mkdirSync(OUT, { recursive: true });
+  const films = arg("films", "");
+  if (films) {
+    for (const name of films === "all" ? Object.keys(FILMS) : films.split(",")) {
+      const { page, BASE, close } = await open({});
+      await page.goto(BASE + FILMS[name].url);
+      await page.waitForSelector("[data-ready]", { state: "attached", timeout: 60_000 });
+      await page.waitForTimeout(500);
+      // Compiled and its pictures in: from the top again, filmed.
+      await page.reload();
+      await page.waitForSelector("[data-ready]", { state: "attached", timeout: 60_000 });
+      const t = await thumb(page);
+      const f = await film(page);
+      await FILMS[name].run(page, t);
+      // Ten moments of it, to look at without playing it.
+      for (let i = 0; i < 10; i++) {
+        const x = f.frames[Math.min(f.frames.length - 1, Math.round(((i + 0.5) / 10) * f.frames.length))];
+        fs.writeFileSync(path.join(OUT, `${name}-at${i}.jpg`), x.jpg);
+      }
+      await f.cut(path.join(OUT, `${name}.webm`));
+      console.log("film", name, f.frames.length);
+      await close();
+    }
+    return;
+  }
+  const only = arg("only", "");
+  const names = only ? only.split(",") : FRAMES;
+  const byWidth = Map.groupBy(names, (x) => `${parse(x).w}`);
+  for (const [w, xs] of byWidth) {
+    const { page, BASE, errors, close } = await open({ width: Number(w), height: parse(xs[0]).h });
+    for (const name of xs) {
+      const o = parse(name);
+      await page.setViewportSize({ width: o.w, height: o.h });
+      await page.goto(BASE + urlOf(o));
+      await page.waitForSelector("[data-ready]", { state: "attached", timeout: 60_000 });
+      await page.waitForTimeout(1300);
+      const said = await page.evaluate(look);
+      await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: !!o.whole });
+      console.log(name, said.length ? `\n   ${said.join("\n   ")}` : "ok");
+      if (errors.length) console.log("   errors:", [...new Set(errors.splice(0))].map((e) => e.slice(0, 220)).join("\n   "));
+    }
+    await close();
+  }
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

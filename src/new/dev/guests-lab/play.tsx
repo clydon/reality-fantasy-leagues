@@ -1,0 +1,345 @@
+"use client";
+
+// Playing in a room (docs/design-round/guests-shape.md): the built watch along's own parts (the field, the call with its two answers and the
+// chips, the chat's lines), with what a crowd changes: everyone's answer is where the seam stops, and the table is the top five and the
+// people round you. Local development only.
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { ChevronRight, Lock, LockOpen, Send, X } from "lucide-react";
+import { TAP, winOf, type NightRow, type PointCall } from "@/lib/sports/call-points";
+import { resultOf, standingOf, viewOf } from "@/lib/sports/call-view";
+import { Pet } from "./pet";
+import { Chip } from "../../ui/chip";
+import { useChipMoves } from "../../ui/chip";
+import { CouchPlate, MyBubble } from "../../ui/live-chat";
+import { SpotStrip } from "../../sports/live-strip";
+import { TeamMark } from "../../sports/parts";
+import { Big, Mark, NightTable, Pair, Tray, kindOf } from "../../sports/midgame/parts";
+import { useFilm } from "./room";
+import { ordinal, tableAt, type Guest, type Night } from "./night";
+
+const SLANT = "polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)";
+/** Past this many, a face each is a wall: they're counted. */
+export const CROWD = 12;
+
+export type Phase = "watch" | "ask" | "mine" | "closed" | "result";
+
+/** How long each lasts in the film of a call. */
+const FILM: [Phase, number][] = [["watch", 900], ["ask", 2600], ["mine", 2400], ["closed", 3000], ["result", 4600]];
+
+export function Play({ night, room, calls, k, phase: still, at, film = false, host = false, said = null, talk = "locked", onTalk, onPeople, onTable, note }: { /** This many plays in, before any call (the kickoff). */ at?: number; night: Night; room: Guest[]; calls: PointCall[]; /** Which of the night's calls. */ k: number; phase: Phase; film?: boolean; host?: boolean; /** A line over the chat ("You're back"). */ said?: string | null; talk?: "locked" | "open"; onTalk?: () => void; onPeople?: () => void; onTable?: () => void; note?: ReactNode }) {
+  const t = useFilm(film);
+  const phase = useMemo(() => {
+    if (!film) return still;
+    let left = t;
+    for (const [p, ms] of FILM) if ((left -= ms) < 0) return p;
+    return "result" as Phase;
+  }, [film, t, still]);
+  const c = night.calls[k];
+  const call = calls[k];
+  const you = room.find((g) => g.you)!;
+  const settled = phase === "result";
+  const plays = night.plays.slice(0, at ?? (settled ? c.j : c.i) + 1);
+  const last = plays[plays.length - 1];
+  const table = useMemo(() => tableAt(calls, at ? 0 : settled ? k + 1 : k), [calls, k, settled, at]);
+  const me = table.find((r) => r.you) ?? null;
+  const lead = table[0] ?? null;
+  const [away, home] = night.sides;
+  const where = `${ordinal(last.period)} · ${last.clock ?? ""}`;
+  return (
+    <div role="dialog" aria-label="Sam's watch party" data-watch-along data-play={phase} className="dark absolute inset-0 flex flex-col overflow-hidden bg-[#0b0a10] text-foreground">
+      <header className="grid grid-cols-[44px_1fr_auto] items-center gap-2 px-4 pt-2.5">
+        <button type="button" aria-label="Leave" className="grid size-11 place-items-center rounded-full bg-card">
+          <X className="size-5" aria-hidden />
+        </button>
+        <span className="flex items-center gap-1.5">
+          <TeamMark abbr={away.abbr} color={away.color} size="sm" />
+          <b className={`type-num gl-30 w-8 text-center leading-none ${last.score[away.id] >= last.score[home.id] ? "" : "text-muted-foreground"}`}>{last.score[away.id] ?? 0}</b>
+          <b className={`type-num gl-30 w-8 text-center leading-none ${last.score[home.id] >= last.score[away.id] ? "" : "text-muted-foreground"}`}>{last.score[home.id] ?? 0}</b>
+          <TeamMark abbr={home.abbr} color={home.color} size="sm" />
+        </span>
+        <span className="text-right">
+          <b className="type-caption gl-17 block leading-tight">{where}</b>
+          <small className="flex items-center justify-end gap-1.5 text-detail text-muted-foreground">
+            <i aria-hidden className="size-2 rounded-full bg-live" />
+            Live
+          </small>
+        </span>
+      </header>
+      {host && (
+        <div className="mx-4 mt-2 flex h-11 flex-none items-center gap-2 rounded-[4px] bg-card pl-3" data-host-bar>
+          <button type="button" onClick={onPeople} className="nd-press flex h-11 min-w-0 flex-1 items-center gap-1 text-left text-row font-bold">
+            {room.length} here
+            <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
+          </button>
+          <Door />
+        </div>
+      )}
+      {/* You in this room: your points, your place, and the way to the table. */}
+      <button type="button" data-you-bar onClick={onTable} className="nd-press mx-4 mt-2 flex h-[52px] flex-none items-center gap-2.5 rounded-[4px] bg-card px-3 text-left">
+        <span className="rounded-[3px] outline-2 outline-offset-1 outline-foreground">
+          <Pet id={you.id} name={you.name} size={28} />
+        </span>
+        <Chip size={16} />
+        <b key={me?.bank} data-bank className="type-num gl-26 gl-roll leading-none">
+          {me?.bank ?? 200}
+        </b>
+        <span className="min-w-0 flex-1 truncate text-row font-semibold text-muted-foreground">{me?.place ? `${ordinal(me.place)} of ${room.length}` : `of ${room.length}`}</span>
+        {lead?.place && !lead.you && (
+          <span className="flex flex-none items-center gap-1.5 text-body-small font-semibold text-muted-foreground">
+            <Pet id={lead.who} name={lead.name} size={22} />
+            {lead.name} {lead.bank}
+          </span>
+        )}
+        <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+      </button>
+      <div className="mt-1.5 flex-none [&>section]:mt-0">
+        <SpotStrip sides={night.sides} plays={plays} lines={{}} people={night.people} />
+      </div>
+      <div className="relative mt-1 min-h-0 flex-1 border-t border-border">
+        <div data-mid-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10 pl-3">
+          {phase !== "watch" && <Plate key={`${k}`}>{phase === "result" ? <Came night={night} k={k} room={room} call={call} /> : <Asked night={night} k={k} room={room} call={call} phase={phase} left={me?.bank ?? 200} />}</Plate>}
+        </div>
+        {note}
+        <Talk room={room} said={said} where={`${last.clock ?? ""}`} lines={at ? 1 : LINES.length} />
+      </div>
+      <Composer talk={talk} onTalk={onTalk} />
+    </div>
+  );
+}
+
+function Door() {
+  const [locked, setLocked] = useState(false);
+  return (
+    <button type="button" aria-pressed={locked} onClick={() => setLocked(!locked)} className="nd-press flex h-11 flex-none items-center gap-1.5 px-3 text-body-small font-bold">
+      {locked ? <Lock className="size-4" aria-hidden /> : <LockOpen className="size-4" aria-hidden />}
+      {locked ? "Door’s locked" : "Lock the door"}
+    </button>
+  );
+}
+
+/** The graphic a call is on, from behind the field (midgame.tsx Plate, its own move and shape). */
+function Plate({ children }: { children: ReactNode }) {
+  return (
+    <div className="pointer-events-auto relative motion-safe:animate-[mid-in_.42s_cubic-bezier(.16,1,.3,1)_both]" style={{ width: "min(350px, calc(100% - 12px))", filter: "drop-shadow(0 10px 18px rgba(0,0,0,.5))" }}>
+      <div className="relative bg-plate text-plate-foreground" style={{ clipPath: SLANT }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function useView(night: Night, k: number) {
+  const c = night.calls[k];
+  return useMemo(() => viewOf(c.make, c.at, night.plays, night.sides, night.people), [c, night]);
+}
+
+function Asked({ night, k, room, call, phase, left }: { night: Night; k: number; room: Guest[]; call: PointCall; phase: Phase; left: number }) {
+  const v = useView(night, k);
+  const mine = call.answers.find((a) => a.you) ?? null;
+  const [picked, setPicked] = useState<string | null>(null);
+  const [bet, setBet] = useState(TAP);
+  const chose = picked ?? (phase === "ask" ? null : (mine?.answer ?? null));
+  const closed = phase === "closed";
+  useChipMoves(chose, bet);
+  const crowd = room.length > CROWD;
+  const odds = call.odds;
+  const said = closed && !crowd ? call.answers.map((a) => ({ who: a.who, name: a.name, userId: a.who, you: a.you, bot: false, answer: a.answer, bet: a.bet })) : chose ? [{ who: "g:you", name: "You", userId: "g:you", you: true, bot: false, answer: chose, bet }] : [];
+  const label = v.answers.find((a) => a.value === chose)?.label;
+  return (
+    <div data-ask={phase} className="pb-3 pl-3 pr-5 pt-2.5">
+      <div className="mb-2.5 flex items-start gap-2.5">
+        <Mark v={v} sides={night.sides} league={night.league} />
+        <span className="min-w-0 flex-1">
+          <span className="type-small block text-muted-foreground">{v.lead}</span>
+          <b className="type-head mt-0.5 block text-balance font-bold">
+            <Big text={v.ask} n={v.track?.to} />
+          </b>
+        </span>
+      </div>
+      {closed && crowd ? <Room v={v} call={call} mine={chose} /> : <Pair v={v} odds={odds} bet={bet} sides={night.sides} league={night.league} mine={chose} said={said} onAnswer={closed ? undefined : setPicked} />}
+      <div className="-mb-2 mt-1 flex h-11 items-center gap-2.5">
+        {!closed && <Tray bet={bet} left={left} onSize={setBet} placed={chose != null} />}
+        <small className="type-small min-w-0 truncate text-muted-foreground">{closed ? (label ? `${bet} on ${label} · wins ${winOf(bet, odds?.[chose!] ?? 50)}` : "You sat this one out") : chose ? "You can still change it" : "Gone if it’s wrong"}</small>
+      </div>
+    </div>
+  );
+}
+
+/** Everyone's answer at once, on every phone as the call closes: the seam between the two goes to where the room split. */
+function Room({ v, call, mine, right = null }: { v: ReturnType<typeof viewOf>; call: PointCall; mine: string | null; /** Which it was, once it's known. */ right?: string | null }) {
+  const [a, b] = v.answers;
+  const n = [a, b].map((x) => call.answers.filter((y) => y.answer === x.value).length);
+  const share = n[0] / Math.max(1, n[0] + n[1]);
+  const [open, setOpen] = useState(!!right);
+  useEffect(() => {
+    const id = setTimeout(() => setOpen(true), 180);
+    return () => clearTimeout(id);
+  }, []);
+  // Never so thin its own word goes.
+  const at = (open ? Math.max(0.27, Math.min(0.73, share)) : 0.5) * 100;
+  const half = (x: (typeof v.answers)[number], i: number) => {
+    const on = mine === x.value;
+    const won = right === x.value;
+    const clip = i ? `polygon(calc(${at}% + 6px) 0, 100% 0, 100% 100%, calc(${at}% - 2px) 100%)` : `polygon(0 0, calc(${at}% + 2px) 0, calc(${at}% - 6px) 100%, 0 100%)`;
+    return (
+      <span key={x.value} className={`gl-seam absolute inset-0 block ${on ? "bg-[color-mix(in_oklab,var(--foreground)_24%,var(--plate))]" : "bg-[color-mix(in_oklab,var(--foreground)_9%,var(--plate))]"}`} style={{ clipPath: clip, boxShadow: won ? "inset 0 3px 0 var(--good)" : on ? "inset 0 2px 0 var(--foreground)" : undefined, opacity: right && !won ? 0.55 : 1 }}>
+        <span className={`absolute inset-y-0 flex flex-col justify-center ${i ? "right-3 items-end" : "left-3"}`}>
+          <b className={`type-num gl-26 leading-none ${won ? "text-good" : ""}`}>
+            <span className="gl-roll inline-block">{n[i]}</span>
+          </b>
+          <span className="type-small mt-1 font-bold">{on ? `${x.label}, with you` : x.label}</span>
+        </span>
+      </span>
+    );
+  };
+  return (
+    <span className="relative block h-[66px]" data-room={`${n[0]}-${n[1]}`} role="img" aria-label={`${n[0]} of you said ${a.label}, ${n[1]} said ${b.label}`}>
+      {half(a, 0)}
+      {half(b, 1)}
+    </span>
+  );
+}
+
+/** What came of it, and what it did for you. */
+function Came({ night, k, room, call }: { night: Night; k: number; room: Guest[]; call: PointCall }) {
+  const c = night.calls[k];
+  const v = useView(night, k);
+  const mine = call.answers.find((a) => a.you) ?? null;
+  const st = standingOf(c.make, night.plays.slice(0, c.j + 1), c.j >= night.plays.length - 1);
+  const r = resultOf(v, c.make, st, night.sides, mine?.answer ?? null);
+  const won = !!mine && r.right === true;
+  const bet = mine?.bet ?? 0;
+  const had = call.answers.filter((a) => call.right?.includes(a.answer) && !a.you);
+  return (
+    <div data-came={r.right == null ? "off" : won ? "won" : "lost"} className="pb-3 pl-3 pr-5 pt-2.5">
+      <div className="mb-2.5 flex items-start gap-2.5">
+        <Mark v={v} sides={night.sides} league={night.league} />
+        <span className="min-w-0 flex-1">
+          <b className="type-head block text-balance">{r.what}</b>
+          <span className={`type-small mt-0.5 block ${won ? "font-bold text-good" : "text-muted-foreground"}`}>{r.how}</span>
+        </span>
+        {bet > 0 && r.right != null && (
+          <span className="flex flex-none items-center gap-1.5">
+            <Chip n={bet} kind={kindOf(bet)} size={26} className={won ? "" : "grayscale"} />
+            <b className={`type-num gl-26 ${won ? "text-good" : "text-muted-foreground"}`}>{won ? `+${winOf(bet, call.odds?.[mine!.answer] ?? 50)}` : `−${bet}`}</b>
+          </span>
+        )}
+      </div>
+      {room.length > CROWD ? (
+        <Room v={v} call={call} mine={mine?.answer ?? null} right={call.right?.[0] ?? null} />
+      ) : (
+        had.length > 0 && (
+          <span className="flex items-center gap-1.5">
+            <span className="flex flex-none gap-0.5">
+              {had.slice(0, 6).map((a) => (
+                <Pet key={a.who} id={a.who} name={a.name} size={20} />
+              ))}
+            </span>
+            <small className="type-small truncate text-muted-foreground">{had.length > 2 ? `${had.length} others` : had.map((a) => a.name).join(" and ")} called it{won ? " too" : ""}</small>
+          </span>
+        )
+      )}
+    </div>
+  );
+}
+
+// ---- the talk ----
+
+const LINES: [who: number, text: string][] = [
+  [1, "Welcome in, everyone"],
+  [3, "How is nobody touching him"],
+  [5, "This got close fast"],
+  [2, "Snacks. Back in 5"],
+  [1, "Watch the left side here"],
+  [4, "I looked away for one minute"],
+  [6, "They always run it here"],
+  [3, "Called it"],
+];
+
+function Talk({ room, said, where, lines }: { room: Guest[]; said: string | null; where: string; lines: number }) {
+  const people = room.filter((g) => !g.you);
+  return (
+    <ol className={`absolute inset-0 flex flex-col ${lines > 4 ? "justify-end" : ""} gap-2 overflow-hidden px-3 pb-2 pt-3 [mask-image:linear-gradient(transparent,#000_24px)]`}>
+      {LINES.slice(0, lines).map(([w, text], i) => {
+        const g = w === 1 ? room.find((x) => x.id === "g:sam")! : people[(w - 1) % people.length];
+        if (g.you)
+          return (
+            <MyBubble key={i} when={lines === 1 ? "Pre" : clockOf(where, LINES.length - i)} fresh={false}>
+              {text}
+            </MyBubble>
+          );
+        return (
+          <CouchPlate key={i} userId={g.id} name={g.name} when={lines === 1 ? "Pre" : clockOf(where, LINES.length - i)} fresh={false}>
+            {text}
+          </CouchPlate>
+        );
+      })}
+      {said === "talked" && (
+        <MyBubble when={where} fresh>
+          Told you
+        </MyBubble>
+      )}
+    </ol>
+  );
+}
+
+/** The talk's own times, back from now. */
+const clockOf = (now: string, back: number) => {
+  const [m, s] = now.split(":").map(Number);
+  const t = m * 60 + s + back * 23;
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+};
+
+const CHEERS = ["👏", "😮", "😂"];
+/** What you say. In a public party that takes an account, and the field is the way to one; everyone has the three reactions. */
+function Composer({ talk, onTalk }: { talk: "locked" | "open"; onTalk?: () => void }) {
+  return (
+    <div className="relative z-20 flex flex-none items-center gap-1 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2">
+      <button type="button" data-talk={talk} onClick={onTalk} className="h-11 min-w-0 flex-1 rounded-full bg-card px-4 text-left text-body text-muted-foreground">
+        Say something
+      </button>
+      {CHEERS.map((x) => (
+        <button key={x} type="button" aria-label={`React ${x}`} className="nd-press gl-22 grid size-11 place-items-center rounded-full">
+          {x}
+        </button>
+      ))}
+      {talk === "open" && (
+        <button type="button" aria-label="Send" className="grid size-11 place-items-center rounded-full bg-card text-muted-foreground">
+          <Send className="size-5" aria-hidden />
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ---- the table ----
+
+/** The night's table for a crowd: the top five, and you with whoever's just above and below. A dozen or fewer: everyone, as it's built. */
+export function RoomTable({ rows }: { rows: NightRow[] }) {
+  if (rows.length <= CROWD) return <NightTable rows={rows} />;
+  const at = rows.findIndex((r) => r.you);
+  const top = rows.slice(0, 5);
+  const near = at < 6 ? rows.slice(5, Math.max(5, at + 2)) : rows.slice(at - 1, at + 2);
+  const row = (r: NightRow) => (
+    <li key={r.who} data-row={r.name} className={`flex h-11 items-center gap-2.5 px-3 ${r.you ? "chosen" : ""}`}>
+      <span className="type-num w-7 flex-none text-num-row text-muted-foreground">{r.place}</span>
+      <Pet id={r.who} name={r.name} size={26} />
+      <b className={`type-row min-w-0 flex-1 truncate ${r.you ? "font-extrabold" : ""}`}>{r.you ? "You" : r.name}</b>
+      <small className="type-small flex-none tabular-nums text-muted-foreground">{r.of ? `${r.right} of ${r.of}` : ""}</small>
+      <b className={`type-num gl-22 w-12 flex-none text-right leading-none ${r.place === 1 || r.you ? "" : "text-muted-foreground"}`}>{r.bank}</b>
+    </li>
+  );
+  return (
+    <div className="-mx-3" data-table={rows.length}>
+      <ol>{top.map(row)}</ol>
+      {at >= 6 && (
+        <p aria-hidden className="flex h-6 items-center gap-1 pl-4">
+          {[0, 1, 2].map((i) => (
+            <i key={i} className="size-1 rounded-full bg-edge" />
+          ))}
+        </p>
+      )}
+      <ol>{near.map(row)}</ol>
+    </div>
+  );
+}
