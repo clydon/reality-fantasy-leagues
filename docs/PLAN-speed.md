@@ -117,8 +117,17 @@ the two columns against each other):
 | Episodes' seven | 205 → 83 | 62 → 13 | 530 → 180 ms | 2.7 s | **0.78 s** |
 
 Every answer is the same: 927 reads (309 of them as each of three people, on every show and game of the copy) against release 2's build, at
-today's marks and again with everyone's moved two episodes back; and `real-leagues-same.js`. With ONCE_FREEZE=1, so a writer to anything now
-shared fails, nothing new did (two old writers did, as in release 2: BACKLOG 660).
+today's marks and again with everyone's moved two episodes back; and `real-leagues-same.js`.
+
+**States shared, not copied,** proved on servers that freeze whatever is shared (ONCE_FREEZE=1), so anything that writes on it fails:
+- the walk of every page as each person (`crawl-copy.js`, 87 pages) and all 927 reads, twice: no failure. The two old writers it found (what a
+  reveal carries, the draft order tidied on a look) no longer write on what's shared.
+- the writes (`check-writes-same.js`, new): a lineup set and changed, a pick made and taken back, two reveals, a mark moved on, back and back
+  again, results shown and held. After each, 2,160 answers in all, both builds say the same to three people. Claims by check-waivers.js.
+
+**Better Auth's joins** (`check-auth.js`, new, the same 20 steps against release 2's build and this one): sign-up by username and by email, sign-in,
+a wrong password, every field of who you are, one phone signed out, every other phone signed out, a password reset, an admin acting as someone
+and back, a session renewed, run out, an account stopped or gone, reads signed out. The same on both. Not provable here: Continue with Google.
 
 ## Step 4: fewer waves
 

@@ -79,13 +79,15 @@ parts (2026-12-21, tonight-motion): the story is with the main session and the u
 Thien An Nguyen on the desk. [M · redesign]
 
 **660. What the speed work noticed and left** (docs/PLAN-speed.md, 2026-12-22):
-- **Two places write on what a request shares:** season-games.ts `revealAlong` puts `along` on a shared view, and `draftDone` tidies a shared
-  state's draft order (state-logic.js syncOrder). Harmless today (each writes the same thing twice), but a server run with ONCE_FREEZE=1 falls
-  back or leaves the game out, so the checks can't run the Games read frozen. [S]
 - **`check-sports-live-points.js` no longer runs:** its draft of three a seat fails against today's season game. tests/sports-live-lines.test.js
   covers the wait; the points as a game is played have no check of their own now. [S]
 - **Reading a game's spec (`gameOf`) is about a tenth of what's left of a page's work:** worked out afresh each time it's asked. Kept by the
   settings it was read from, it would need every writer of settings to say so. [M]
+- **The Games tab asks for nine games' pages ahead** (release 2: each game its own address, each link fetched before it's tapped), so the tab is
+  over the visit's budget for calls (11 of 6) and bytes (cpu-cost.js visit, 2026-12-22); its CPU is well under. Ask ahead for the first few,
+  or as one is touched. [S]
+- **Checks that fail on release 2 as they do now:** check-waivers (4: free agency's words), check-shared-seats (2: a couch point for a team's
+  place), check-questions --api (2: side bets went), check-moves-run, check-new-reveal and check-own-pace-lock-in (Tonight's new strip). [S]
 - **Sports results are still 29 trips in a row** (0.6 s live), the slowest read on Home: a game at your own pace is read before the others'
   cards are looked at. [M]
 
