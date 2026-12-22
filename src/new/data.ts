@@ -2664,14 +2664,16 @@ export function useTeamSchedule(league: string | null, team: string | null, agai
 
 /** A game's matchup for a pick (GET /api/sports/matchup: the line and total, each side's record, last five, points a game, who's
  *  hurt, their meetings this season), read when it's opened (docs/design-round/week-pickem-journey.md). ESPN slow to say who plays (`lineups`
- *  "late"), it's asked again a moment later, twice at most: the server has it by then. */
+ *  "late"), it's asked again a moment later, twice at most: the server has it by then. While who starts is due (from an hour before the start till it's
+ *  out), every two minutes, so a page left open through the start says who did. */
 export function useMatchup(league: string | null, event: string, away: string, home: string, enabled: boolean) {
   return useQuery({
     queryKey: ["new-design", "matchup", league, event],
     queryFn: () => get<PickMatchup>(`/api/sports/matchup?league=${encodeURIComponent(league!)}&event=${encodeURIComponent(event)}&away=${encodeURIComponent(away)}&home=${encodeURIComponent(home)}`),
     enabled: enabled && !!league,
     staleTime: 10 * 60_000,
-    refetchInterval: (q) => (q.state.data?.lineups === "late" && q.state.dataUpdateCount < 3 ? 4_000 : false),
+    refetchInterval: (q) => (q.state.data?.lineups === "late" && q.state.dataUpdateCount < 3 ? 4_000 : q.state.data?.lineups === "due" ? 2 * 60_000 : false),
+    refetchIntervalInBackground: false,
     retry: 1,
   });
 }

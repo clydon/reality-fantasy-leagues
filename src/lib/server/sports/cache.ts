@@ -16,7 +16,8 @@ import { SportsUnavailable, type SportsEvent, type SportsProvider } from "./type
 //                        an hour otherwise (today's, a future day's: games get added and moved)
 //   a roster             a day
 //   a depth chart        6 hours (~5 KB a football team's: a game's Players sheet)
-//   a game's own list    a day once it says who started (~10 KB a football team's; read anew once the game's final); 10 minutes before
+//   a game's own list    a day once it says who started (~10 KB a football team's; read anew once the game's final); 2 minutes before, asked for from an
+//                        hour before the start
 //   a team's schedule    3 minutes while one of its games is being played; an hour when one starts within the day; else 12
 //                        hours (times move, games get added)
 //   a game's box score   for good once it's final; 3 minutes while it's being played; an hour before it starts
@@ -130,7 +131,7 @@ export function withCache(p: SportsProvider, opts: { prefix?: string; db?: Query
     ...(p.gameList
       ? {
           gameList: (league: string, event: string, team: string, go?: { over?: boolean }) =>
-            cached(key("list", league, event, team, ...(go?.over ? ["final"] : [])), async () => (await p.gameList!(league, event, team, go)) ?? null, (l) => (l?.some((x) => x.started) ? DAY : 10 * MIN), at()),
+            cached(key("list", league, event, team, ...(go?.over ? ["final"] : [])), async () => (await p.gameList!(league, event, team, go)) ?? null, (l) => (l?.some((x) => x.started) ? DAY : 2 * MIN), at()),
         }
       : {}),
     boxScore: (league, event) =>
