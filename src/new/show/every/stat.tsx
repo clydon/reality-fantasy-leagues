@@ -439,7 +439,9 @@ function VoteChart(v: ViewProps & { order: Person[] }) {
   const { book } = ctx;
   const [measure, width] = useWidth();
   const voted = useMemo(() => eps.filter((e) => (book.wrote.get(e)?.length ?? 0) > 0 || order.some((p) => p.last >= e && s.cell(p.name, e).k === "unknown")), [eps, book, order, s]);
-  const W = voted.length > 6 ? 42 : Math.max(42, Math.min(72, Math.floor((width - NAMES - 8) / Math.max(1, voted.length))));
+  // A night two left needs room for "Maggie +1" under its faces.
+  const least = voted.some((e) => (book.votedOut.get(e)?.length ?? 0) > 1) ? 52 : 42;
+  const W = voted.length > 6 ? least : Math.max(least, Math.min(72, Math.floor((width - NAMES - 8) / Math.max(1, voted.length))));
   const box = useRef<HTMLDivElement>(null);
   const i = night ? voted.indexOf(night) : -1;
   useEffect(() => {
@@ -454,7 +456,7 @@ function VoteChart(v: ViewProps & { order: Person[] }) {
             Voted out
           </span>
           {voted.map((e) => (
-            <span key={e} className="grid flex-none justify-items-center gap-1" style={{ width: W }}>
+            <span key={e} className="grid flex-none grid-cols-[100%] justify-items-center gap-1" style={{ width: W }}>
               <b className="type-num text-num-row text-muted-foreground">{e}</b>
               <span className="flex overflow-hidden rounded-[2px]" style={{ width: Math.min(W - 6, 52), height: 34 }}>
                 {(book.votedOut.get(e) ?? []).slice(0, 2).map((n) => (
@@ -464,8 +466,10 @@ function VoteChart(v: ViewProps & { order: Person[] }) {
                   </span>
                 ))}
               </span>
-              <span aria-hidden className="w-full truncate px-px text-center text-badge tracking-[-0.03em] text-muted-foreground">
-                {(book.votedOut.get(e) ?? []).map(ctx.call).join(", ")}
+              {/* Two out in one night: the first by name and how many more ("Alexis +1"), never a name cut off after its comma. */}
+              <span aria-hidden data-voted-out={e} className="flex w-full justify-center gap-[2px] text-badge tracking-[-0.03em] text-muted-foreground">
+                <span className="min-w-0 truncate">{(book.votedOut.get(e) ?? []).slice(0, 1).map(ctx.call)}</span>
+                {(book.votedOut.get(e)?.length ?? 0) > 1 && <span className="flex-none">+{book.votedOut.get(e)!.length - 1}</span>}
               </span>
             </span>
           ))}
