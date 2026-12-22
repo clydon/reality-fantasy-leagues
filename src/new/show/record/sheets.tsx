@@ -88,7 +88,10 @@ export function WhoSaysSo({ ctx, mo, people }: { ctx: Ctx; mo: Moment; people: s
   const sites = sitesOf([...new Set(facts.flatMap((f) => f.pages))].map((i) => ctx.rec.pages[i]));
   const results = useEpisodeResults(ctx.seasonId, ctx.couchId, mo.ep);
   const ids = new Set(facts.map((f) => f.id));
-  const line = results.data?.people.flatMap((p) => p.results).find((r) => ids.has(r.id))?.line ?? null;
+  const said = results.data?.people.flatMap((p) => p.results).find((r) => ids.has(r.id))?.line ?? null;
+  // Put in by a fix: whoever settled it checked it. One that's here is never "Removed" (a result with no answer behind it).
+  const fixed = ctx.fixes.find((f) => f.state === "fixed" && f.ep === mo.ep && (f.done?.puts ?? []).some((p) => p.type === mo.type && people.includes(p.name)));
+  const line = fixed?.how === "bot" ? "Checked by our bot" : fixed?.how === "link" ? "Checked with ChatGPT" : said === "Removed" ? null : said;
   const only = facts.find((f) => f.only)?.only;
   const outIn = facts.find((f) => f.outIn)?.outIn;
   const by = [...new Set(facts.map((f) => f.by).filter((b): b is string => !!b))];

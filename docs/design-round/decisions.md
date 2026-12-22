@@ -5768,3 +5768,18 @@ hadn't drawn, phone first at 390.
 - **A number on a card is what the game counted,** and its lines always come to it: a captain's ×2 is a line, so is reaching the final.
 
 Checks: tsc, eslint (style baseline), the unit set, check-episodes-tab, check-desk-readonly. No long checks: nothing scored changed.
+
+## 2026-12-22 · The Episodes tab, part 2: the fix
+
+docs/PLAN-episodes-tab.md, "Part 2, as built". Impeccable harden, once, on what the round hadn't drawn (the bot away, by hand, another couch,
+no change, no signal, a second opinion answered), phone first at 390.
+- **"Not checked yet" is its own word.** Being checked while nobody was looking would have been a lie; it comes with Ask ChatGPT.
+- **One yellow a sheet: Send it to be checked.** By hand is a quiet line under it, since a check is worth having even for whoever runs it.
+- **Where one couch's hand stops, the button says so:** "Fix it in your games now", then "Everyone else's once another couch, or our bot, agrees".
+- **What it would do comes from the real tables, rolled back,** so what's said before sending is what happens (the check compares them).
+- **Waivers in what you can do** (the user, 2026-12-21: "I'm not confident if or when a waiver period is open"): "You can still swap a player in
+  4 games · Until 6:29 PM tonight", and the button says Swap. It said "Add/drop windows open · 4 games".
+- **A team's place is among teams** ("your team was 2nd"), and money keeps its sign ("$8 · Riley won with $56").
+
+Checks: tsc, eslint (style baseline), the unit set, check-result-fixes, check-episodes-fix, check-episodes-tab. No long checks: the sync and the
+settling are untouched.

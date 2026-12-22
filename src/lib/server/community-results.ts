@@ -758,7 +758,16 @@ export async function couchFlags(
       ORDER BY x.created_at DESC LIMIT 20`,
     [seasonId, couchId, Number.isFinite(seen) ? seen : 100000]
   );
-  return rows.map((r) => ({
+  // The fixes sent from the Episodes tab stand with them (result-fixes.ts), in the same words.
+  const { rows: fixes } = await pool.query<{ id: string; ep: number; state: string; about: { type: string; names: string[] }; at: Date; who: string | null }>(
+    `SELECT DISTINCT ON (f.id) f.id, f.episode_number AS ep, f.state, f.about, f.created_at AS at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who
+       FROM result_fixes f JOIN result_fix_people p ON p.fix_id = f.id AND p.couch_id = $2 JOIN "user" u ON u.id = p.user_id
+      WHERE f.season_id = $1 AND f.episode_number <= $3 AND f.state <> 'back' ORDER BY f.id, p.at`,
+    [seasonId, couchId, Number.isFinite(seen) ? seen : 100000]
+  );
+  const typed = (t: string) => label(t.startsWith("out:") ? { kind: "elimination", method: t.slice(4), eventType: "" } : t.startsWith("group:") ? { kind: "group", method: t.slice(6), eventType: "" } : { kind: "event", method: "", eventType: t });
+  const sent = fixes.map((f) => ({ id: f.id, episode: f.ep, who: f.who ?? "someone", what: `${f.about.names.length > 2 ? `${f.about.names.length} people` : f.about.names.join(" and ")} · ${typed(f.about.type)}`, reason: "fix", status: { checking: "open", fixed: "fixed", kept: "same" }[f.state] ?? f.state, at: f.at.toISOString() }));
+  const flags = rows.map((r) => ({
     id: r.id,
     episode: r.episode_number,
     who: r.who ?? "someone",
@@ -767,6 +776,7 @@ export async function couchFlags(
     status: r.status,
     at: r.created_at.toISOString(),
   }));
+  return [...sent, ...flags].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 20);
 }
 
 /** Who can fill in results on a couch: anyone on it, or only people who run games. */

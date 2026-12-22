@@ -246,7 +246,7 @@ export function SwapWindowRows({ seasonId, show }: { seasonId: string; show: Sho
                 Until <b className="whitespace-nowrap font-bold text-foreground">{until}</b> ·{" "}
               </>
             )}
-            {until ? words.line.replace(/^Optional/, "optional") : words.line}
+            {words.line}
           </small>
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -269,7 +269,7 @@ export function SwapWindowRows({ seasonId, show }: { seasonId: string; show: Sho
               {g.name} · waivers run <span className="whitespace-nowrap">{lockTime(Date.parse(g.closes!))}</span>
             </b>
             <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
-              {[g.soFar ? `${g.soFar === 1 ? "1 spot" : `${g.soFar} spots`} to fill so far` : null, g.window ? `an add/drop window, up to ${g.window.swaps === 1 ? "1 add/drop" : `${g.window.swaps} add/drops`}` : null, `watch Ep ${g.revealFirst} first`].filter(Boolean).join(" · ")}
+              {[g.soFar ? `${g.soFar === 1 ? "1 spot" : `${g.soFar} spots`} to fill so far` : null, g.window ? `you can swap up to ${g.window.swaps} too` : null, `watch Ep ${g.revealFirst} first`].filter(Boolean).join(" · ")}
             </small>
           </span>
           <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -279,9 +279,9 @@ export function SwapWindowRows({ seasonId, show }: { seasonId: string; show: Sho
         <NavLink key={g.leagueId} href={`${paths.showPage(seasonId, "waivers")}?game=${g.leagueId}`} data-swap-window={g.leagueId} className="nd-press mx-4 flex min-h-[64px] items-center gap-3 border-b border-border py-3">
           <IconBox icon={ArrowLeftRight} />
           <span className="min-w-0 flex-1">
-            <b className="block text-row font-bold leading-tight">Add/drop window open · {g.name}</b>
+            <b className="block text-row font-bold leading-tight">You can still swap a player in {g.name}</b>
             <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">
-              {g.window!.left === 1 ? "1 add/drop" : `${g.window!.left} add/drops`} you haven&apos;t used · optional · until <b className="whitespace-nowrap font-bold text-foreground">{lockTime(Date.parse(g.closes!))}</b>
+              Until <b className="whitespace-nowrap font-bold text-foreground">{lockTime(Date.parse(g.closes!))}</b> · {g.window!.left === 1 ? "1 swap" : `${g.window!.left} swaps`} left
             </small>
           </span>
           <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />

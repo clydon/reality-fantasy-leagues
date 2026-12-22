@@ -41,6 +41,8 @@ export function finishFact(seats: FinishSeat[], say: (n: number) => string = (n)
   const who = (s: FinishSeat) => (s.bot ? `${firstName(s.name)}, the computer,` : firstName(s.name));
   if (!me) return top.length ? `${andList(top.map(who))} won with ${say(top[0].total)}` : "It's over";
   const mine = say(me.total);
+  // A number after one that's already said its measure stands alone ("50 points · Riley won with 54"); money never does ("$8 · Riley won with $56").
+  const bare = (n: number) => (/^[$£€]/.test(say(n)) ? say(n) : num(n));
   if (seats.length === 1) return mine;
   const own = how && !/^won (by|with) /.test(how) ? how : null;
   if (own && top.length === 1) return `${mine} · ${me.place === 1 ? own.replace(/^won · /, "") : `${who(top[0])} ${own.replace(/^won · last one standing$/, "was the last one standing")}`}`;
@@ -48,9 +50,9 @@ export function finishFact(seats: FinishSeat[], say: (n: number) => string = (n)
     if (top.length > 1) return `${mine} · shared with ${andList(top.filter((s) => !s.you).map((s) => firstName(s.name)))}`;
     const next = [...seats].filter((s) => !s.you).sort((a, b) => b.total - a.total)[0];
     const by = me.total - next.total;
-    return by > 0 ? `${mine} · ${num(by)} ahead of ${firstName(next.name)}` : mine;
+    return by > 0 ? `${mine} · ${bare(by)} ahead of ${firstName(next.name)}` : mine;
   }
-  return `${mine} · ${andList(top.map(who))} won with ${num(top[0]?.total ?? 0)}`;
+  return `${mine} · ${andList(top.map(who))} won with ${bare(top[0]?.total ?? 0)}`;
 }
 
 // ---------- the last episode, the card's closed row ----------
@@ -191,8 +193,9 @@ export function cardMoves(ms: YourMove[], now: NowM, x: { name: (id: string) => 
       if (m.kind === "lineup" && !m.due && now.thin) Object.assign(c, { title: now.title, line: `Only ${now.thin.still} of your ${now.thin.of} ${now.thin.still === 1 ? "is" : "are"} still in`, set: false });
     }
     if (m.kind === "swaps" && !later(m)) {
-      c.title = "Add/drop window open";
-      c.line = m.line.replace(/swap up to (\d+)/, "optional, up to $1");
+      c.title = "You can still swap a player";
+      c.line = m.line.replace(/swap up to (\d+)/, (_, n: string) => (n === "1" ? "1 swap" : `up to ${n} swaps`));
+      if (m.action === "Add/drop") c.action = "Swap";
     }
     return c;
   };
@@ -273,11 +276,12 @@ export function waitingWords(eps: number[], aired: number, ep: string): { title:
 
 // ---------- Tonight's one row ----------
 
-/** The add/drop windows on Tonight, one row however many games have one: "Add/drop window open · Couch Cup" / "2 add/drops you haven't
- *  used · optional"; several: "Add/drop windows open · 4 games" / "Optional · Couch Cup, Lineup League, …". */
+/** The swaps you could still make on Tonight, one row however many games have them, in what you can do and never what a window is (the user,
+ *  2026-12-21: "I'm not confident if or when a waiver period is open"): "You can still swap a player in Couch Cup" / "2 swaps left"; several:
+ *  "You can still swap a player in 4 games" / "Couch Cup, Lineup League, …". The row says until when first. */
 export function swapWindowWords(games: { name: string; left: number }[]): { title: string; line: string } {
-  if (games.length === 1) return { title: `Add/drop window open · ${games[0].name}`, line: `${plural(games[0].left, "add/drop")} you haven't used · optional` };
-  return { title: `Add/drop windows open · ${games.length} games`, line: `Optional · ${games.map((g) => g.name).join(", ")}` };
+  if (games.length === 1) return { title: `You can still swap a player in ${games[0].name}`, line: `${plural(games[0].left, "swap")} left` };
+  return { title: `You can still swap a player in ${games.length} games`, line: games.map((g) => g.name).join(", ") };
 }
 
 /**
@@ -297,7 +301,7 @@ export function seenStakes(games: { name: string; closes: string; soFar: number;
   return {
     lead: `${one ? `${games[0].name} · ${verb}` : `C${verb.slice(1)}`} by `,
     at: by[0].closes,
-    rest: [one ? null : by.every((g) => g.closes === by[0].closes) ? `${games.length} games` : `the first of ${games.length} games`, one && spots ? `${plural(spots, "spot")} to fill so far` : null, swaps ? (one ? `add/drops open, up to ${games[0].swaps}` : "add/drops open too") : null].filter(Boolean).map((x) => ` · ${x}`).join(""),
+    rest: [one ? null : by.every((g) => g.closes === by[0].closes) ? `${games.length} games` : `the first of ${games.length} games`, one && spots ? `${plural(spots, "spot")} to fill so far` : null, swaps ? (one ? `you can swap up to ${games[0].swaps} too` : "you can swap players too") : null].filter(Boolean).map((x) => ` · ${x}`).join(""),
   };
 }
 
@@ -309,6 +313,6 @@ export function waiversAheadWords(games: { name: string; soFar: number; window: 
   const first = Math.min(...games.map((g) => g.revealFirst));
   return {
     title: `${spots ? "Choose replacements" : "Any replacements"} by ${when} · ${games.length === 1 ? games[0].name : `${games.length} games`}`,
-    line: [spots ? `${plural(spots, "spot")} to fill so far` : null, swaps ? `up to ${plural(swaps, "add/drop")}, optional` : null, `watch ${ep(first)} first`].filter(Boolean).join(" · "),
+    line: [spots ? `${plural(spots, "spot")} to fill so far` : null, swaps ? `you can swap up to ${swaps} too` : null, `watch ${ep(first)} first`].filter(Boolean).join(" · "),
   };
 }

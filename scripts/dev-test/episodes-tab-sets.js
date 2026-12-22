@@ -48,6 +48,21 @@ module.exports = {
     { name: "f-gap", at: ep(6), steps: ["[data-gap]"] },
     { name: "f-who-link", at: (s) => `${s}/cast?flag=8&who=${encodeURIComponent("Danny Kilby")}` },
   ],
+  // The fix on another show (traitors, below-deck): its own words, its ways out, no tribes, nobody leaving.
+  "fix-other": [
+    { name: "x-left", at: (s) => `${s}/episodes`, steps: ["[data-record] [data-moment]", priced] },
+    { name: "x-what", at: (s) => `${s}/episodes`, steps: ["[data-record] [data-moment]", '[data-fix="moment"]'] },
+    { name: "x-who", at: (s) => `${s}/episodes`, steps: ["[data-record] [data-moment]", '[data-fix="person"]'] },
+    { name: "x-outcome", at: (s) => `${s}/episodes`, steps: ["[data-record] [data-moment]", '[data-fix="person"]', "[data-pick-who] [data-who], [data-pick-unit] [data-unit]", priced] },
+    { name: "x-night", at: (s) => `${s}/episodes`, steps: ["[data-everyone] [data-person]"] },
+    { name: "x-add", at: (s) => `${s}/episodes`, steps: ["[data-add-moment]", { in: "[data-add-box]", type: "shield" }] },
+  ],
+  // Where else a fix shows, and the rows this part reworded.
+  around: [
+    { name: "tonight", at: (s) => s, whole: true },
+    { name: "games", at: (s) => `${s}/games`, whole: true },
+    { name: "fix-667", at: (s) => `${s}/episodes`, steps: ["[data-everyone] [data-person]", "[data-record-night] [data-moment] >> nth=1", '[data-fix="another"]', "[data-pick-who] [data-who]", priced] },
+  ],
   // Whatever world is up: the tab as it opens, whole.
   open: [{ name: "open", at: (s) => `${s}/episodes`, whole: true }],
   // An episode past your mark, or the next one (after, pre, premiere: the strip's box after yours).

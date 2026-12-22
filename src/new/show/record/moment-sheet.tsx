@@ -658,20 +658,19 @@ function SecondOpinion({ ctx, mo, units, me, onAsked, onClose }: { ctx: Ctx; mo:
   const about = units[0];
   const others = ctx.show.solo || !ctx.couchId ? [] : (ctx.show.people ?? []).filter((p) => p.userId !== me);
   const again = useAction();
+  const check = async () => {
+    await resultFixes.send(ctx.seasonId, ctx.couchId, bodyOf(ctx.ep, checkFix(mo, units)));
+    setOn(false);
+    await refresh();
+    onClose();
+  };
   return (
     <div className="flex flex-col gap-px pt-1">
       <button
         type="button"
         data-ask-bot
         aria-busy={again.state === "busy" || undefined}
-        onClick={() =>
-          void again.run(async () => {
-            await resultFixes.send(ctx.seasonId, ctx.couchId, bodyOf(ctx.ep, checkFix(mo, units)));
-            setOn(false);
-            await refresh();
-            onClose();
-          })
-        }
+        onClick={() => void again.run(check)}
         className={`nd-press relative flex min-h-[72px] items-center gap-3.5 bg-secondary px-3.5 text-left ${again.state === "idle" ? "" : "nd-held"} ${others.length ? "rounded-t-[4px]" : "rounded-[4px]"}`}
       >
         <BusyBits state={again.state} id={again.id} />

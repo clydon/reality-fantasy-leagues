@@ -238,18 +238,17 @@ function Third({ ctx, f, checking, onClose, onOpen }: { ctx: Ctx; f: FixView; ch
 export function TakeBack({ ctx, f, className = "", onDone }: { ctx: Pick<Ctx, "seasonId" | "couchId">; f: FixView; className?: string; onDone?: () => void }) {
   const { state, run, id } = useAction();
   const refresh = useAfterResults();
+  const back = async () => {
+    await resultFixes.back(ctx.seasonId, ctx.couchId, f.id);
+    await refresh();
+    onDone?.();
+  };
   return (
     <button
       type="button"
       data-take-back
       aria-busy={state === "busy" || undefined}
-      onClick={() =>
-        void run(async () => {
-          await resultFixes.back(ctx.seasonId, ctx.couchId, f.id);
-          await refresh();
-          onDone?.();
-        })
-      }
+      onClick={() => void run(back)}
       className={`nd-press relative font-bold underline decoration-1 underline-offset-4 ${state === "idle" ? "" : "nd-held"} ${className}`}
     >
       <BusyBits state={state} id={id} />

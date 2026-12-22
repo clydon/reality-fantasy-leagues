@@ -90,9 +90,23 @@ export async function couchCorrections(leagueIds: string[], seen: number, viewer
   const states = await leagueStates(leagueIds);
   const playerName = (leagueId: string, playerId: string) => (states.get(leagueId) as LeagueState | undefined)?.players.find((p) => p.id === playerId)?.name ?? "someone";
 
+  // How each result stood in each game before its first correction (the oldest row, read last): put in and taken out again, or out and back in,
+  // it's as it always was and says nothing.
+  const began = new Map<string, CorrectedFact["change"]>();
+  for (const r of rows) for (const f of r.detail.facts) began.set(`${r.league_id}|${f.id}`, f.change);
+  const cameBack = (r: CorrectionRow, f: CorrectedFact) => {
+    const start = began.get(`${r.league_id}|${f.id}`);
+    return (f.change === "removed" && start === "added") || (f.change === "added" && start !== "added");
+  };
+
   const out = new Map<string, Correction>();
+  const said = new Set<string>();
   for (const r of rows) {
     for (const f of r.detail.facts) {
+      // One game's newest correction of a result is the one that counts there.
+      if (said.has(`${r.league_id}|${f.id}`)) continue;
+      said.add(`${r.league_id}|${f.id}`);
+      if (cameBack(r, f)) continue;
       const d = current.get(f.id);
       // One changed and since changed back says what it always did.
       const asItWas = f.change === "changed" && !!d && !!f.was && (f.was.applied?.method ?? f.was.method ?? "") === (d.method ?? "") && (f.was.applied?.castawayName || f.was.castaway_name) === d.castaway_name && f.was.kind !== "event";
@@ -118,8 +132,6 @@ export async function couchCorrections(leagueIds: string[], seen: number, viewer
         };
         out.set(key, c);
       }
-      // One game's newest correction of this result is the one that counts there.
-      if (c.games.some((g) => g.leagueId === r.league_id)) continue;
       const deltas = Object.entries(r.detail.deltas ?? {}).map(([p, delta]) => ({ name: playerName(r.league_id, p), delta, player: p }));
       c.games.push({ leagueId: r.league_id, name: r.league_name, deltas: deltas.map(({ name, delta }) => ({ name, delta })) });
       const me = deltas.find((x) => x.player === mine.get(r.league_id));

@@ -56,7 +56,9 @@ const M = (type, n = 8) => `[data-moment^="${n}:${type}"]`;
     return p.page;
   };
   const ep8 = async (page, q = "page=ep8") => {
-    await page.goto(`${BASE}/show/${W.seasonId}/episodes?${q}`, { waitUntil: "load" });
+    // A write's refresh can cut a load short: asked once more.
+    const go = () => page.goto(`${BASE}/show/${W.seasonId}/episodes?${q}`, { waitUntil: "load" });
+    await go().catch(() => page.waitForTimeout(1500).then(go));
     await page.locator("[data-record]").first().waitFor({ timeout: 60000 });
   };
   const shot = async (page, name) => {
@@ -220,7 +222,8 @@ const M = (type, n = 8) => `[data-moment^="${n}:${type}"]`;
       await shot(alex, "h-outcome");
       await alex.locator("[data-by-hand]").click();
       await stateOf(alex, "fixed");
-      check(await alex.locator(`${card(KRISTIN)} [data-chip="idolPlayed"]`).count() === 0, "hand: fixed at once, without a check");
+      await gone(alex, `${card(KRISTIN)} [data-chip="idolPlayed"]`);
+      check(true, "hand: fixed at once, without a check");
       await alex.locator("[data-foot-changes]").click();
       await alex.locator("[data-changes] [data-overrule]").click();
       await alex.locator(`${card(KRISTIN)} [data-chip="idolPlayed"]`).waitFor({ timeout: 15000 });

@@ -178,6 +178,45 @@ A result only a game has (`own:` in the record) is taken out by `ownResults`/`re
 sent, a stale one again by the cron route (`cron/bot-research`). ChatGPT's link home is ai-asks.ts with a book of yes-or-no questions
 (answer-codes.js `makeBook`, the claims as `episodeFields`), landing in `/r`. Migration **0492** (0490 is in, 0491 is midgame-v1's).
 
+## Part 2, as built (2026-12-22, branch tonight-motion)
+
+**The server**
+- **The record:** migration 0492: `result_fixes` (what comes out, what goes in, the state, why, the pages, what was written, what it moved, its
+  line in History), `result_fix_people` (who said it, and whether by hand) and `result_opinions`. None holds a score.
+- **The write** is `fix-write.ts`, lifted out of the desk's `fixResults` and shared by both, in one transaction (the desk's was several). A way
+  out or a new tribe changed for the same person changes its own row. "Nobody went home" comes out with whoever did.
+- **The rules** are `src/lib/game/result-fix.ts` (pure): each thing a fix says is one yes-or-no question (a tribe's win once); what an answer
+  settles; whose hand settles it; what's written. When a fix says someone else went home, both halves must be right or neither moves.
+- **The flow** is `result-fixes.ts` behind `/api/seasons/[id]/fixes`: try, send, here, back, overrule, link, ask, answer. The bot is asked once
+  the answer has gone; its clock tries again (three goes, ten minutes apart). An answer with no page behind it counts as "couldn't tell".
+- **ChatGPT yourself:** `answer-codes.js makeClaims`, an ask of kind `fix`, home through `/r` to the episode's page.
+- **Only in one game:** `fix-here.ts`, a house ruling, for a result the season doesn't have too. Its Undo is in Recent changes (`rulings`).
+- **Who settles by hand** is the rule above, unchanged: the main session's notes had no answer yet. A test couch never counts as a couch.
+- **The desk:** a line in the episode's History with its Undo; a fix nobody could check is in the Inbox; "our bot decided" where it did. The
+  couch's flags list in Games you run shows its fixes.
+
+**The screens** (`src/new/show/record/`): `fixing.tsx` (Fix, the lower third, the tags), `moment-sheet.tsx`, `add-sheet.tsx`, `fixes.ts` (pure:
+twins, linked, the words). They match the round's frames p2 to p9 and f-*.
+- **Decided on the way:**
+  - The lower third also says "No change" to whoever asked, and "Riley asks" when a second opinion is asked of you here.
+  - Our bot away is "Not checked yet", with Ask ChatGPT; whoever runs the season has "Fix it now, without a check" under the yellow button.
+  - A settled fix's tag stays two days; its lower third until OK, on that device. After that it's in "Changes to this episode".
+  - A second fix that says something different about the same moment is a fix of its own. One that says the same joins the first.
+  - "What was it?" lists the show's ways out for someone who left, and its tribes for a move.
+  - "It isn't here", and words no game scores, go to whoever runs the site as a note with a link (today's flag, kept).
+  - A result put in and taken out again says nothing in an episode's changes.
+- **Its doors:** `?page=ep8&add=1` opens Add; `?page=ep8&who=<name>` opens that person's night. `?flag=N&who=` goes there. Today's Something
+  wrong? is a sport's only.
+- **Checks:** tests/result-fix.test.js and five more cases in tests/episode-moments.test.js; `check-result-fixes.js` (the routes, every total as
+  it was after), `check-episodes-fix.js` (tapped through at 390, `--shots`), `check-episodes-tab.js` still passes. The world's games now hold
+  their results as the season gave them, so taking one out moves them.
+- **Not run:** the long checks. The sync and the settling are untouched; the desk's fix was checked through its own route and Undo.
+- **Left for part 3 (told):** nobody is told of a fix but on the page. Today's "results changed" notice still goes out after an episode's final
+  results, and someone asked for a second opinion only finds out on the episode's page.
+- **Left for part 4 (motion):** the number changes and the tag turns at once, with no roll.
+- **Left for part 6:** scripts/dev-test's old checks that open `data-something-wrong` or `data-dispute` on a show: check-new-community,
+  check-new-settling, check-new-notify, check-never-left.
+
 ## Running it
 
 The round's world and clock carry over: `node scripts/dev-test/episodes-lab-world.js up --stage=complete|after|traitors|below-deck|premiere`, the server on

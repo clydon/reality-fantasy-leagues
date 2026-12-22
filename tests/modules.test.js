@@ -291,6 +291,9 @@ test("a game won together says so at its end (togetherWords: the watch along, Ho
     { name: "Riley", place: 2, side: "t2", you: false },
   ];
   assert.equal(M.togetherWords({ teams }), "Jordan and Sam won · your team was 2nd");
+  // A pair who won is one team before yours, not two people.
+  const pairs = [["Jordan", 1, "a"], ["Sam", 1, "a"], ["You", 3, "b"], ["Riley", 3, "b"]].map(([name, place, side]) => ({ name, place, side, you: name === "You" }));
+  assert.equal(M.togetherWords({ teams: pairs }), "Jordan and Sam won · your team was 2nd");
   assert.equal(M.togetherWords({ teams: teams.map((t) => ({ ...t, you: t.name === "Jordan" })) }), "Your team won");
   // Any other game: nothing (the life's own words stand).
   assert.equal(M.togetherWords({ teams: null }), null);

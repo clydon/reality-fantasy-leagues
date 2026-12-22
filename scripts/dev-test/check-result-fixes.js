@@ -243,6 +243,22 @@ const [KRISTIN, CRISTIAN, JELLY] = ["Kristin Flickinger", "Cristian Chavez", "Je
       check(undo.status === 200, "here: undone from Recent changes", undo.body);
     });
 
+    // The desk's own Check the results writes through the same core (fix-write.ts), with its own Undo.
+    await run("desk", async (at) => {
+      const was = (await pool.query('UPDATE "user" SET role = $2 WHERE id = $1 RETURNING (SELECT role FROM "user" WHERE id = $1) AS role', [W.users.alex, "admin"])).rows[0].role;
+      try {
+        const desk = await api({ user: "zt_nd_alex", pass: "zt-pass-12345", headers });
+        const [k] = await takes(KRISTIN);
+        const r = await desk.call("POST", `/api/desk/seasons/${W.seasonId}/episodes/${EP}/check`, { remove: [k.id], add: [{ kind: "event", name: "Devin Way", eventType: "idolPlayed" }], tell: false });
+        check(r.status === 200 && r.body.added === 1 && r.body.removed === 1, "desk: one in and one out, in one go", r);
+        check(!(await fact(KRISTIN, "idolPlayed")) && !!(await fact("Devin Way", "idolPlayed")) && diff(at, await picture()).length > 0, "desk: every game follows");
+        const u = await desk.call("POST", `/api/desk/changes/${r.body.changeId}/undo`, {});
+        check(u.status === 200, "desk: and its Undo puts it back", u);
+      } finally {
+        await pool.query('UPDATE "user" SET role = $2 WHERE id = $1', [W.users.alex, was]);
+      }
+    });
+
     await run("asked", async () => {
       const riley = (await read("riley")) && W.users.riley;
       const ask = await post("alex", { action: "ask", episode: EP, type: "idolPlayed", name: KRISTIN, of: riley });
