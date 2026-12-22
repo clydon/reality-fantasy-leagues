@@ -4995,7 +4995,8 @@ No long checks: no scoring, rulebook or engine-scored results read changed.
 
 The main session's order (9:15 AM, then 10:16 AM): bingo's end said on two sentences, then twelve people as one rule. The sports auction, first in the hand-off, moves to a part of its
 own, after four more on the show side; its structure and its perception work are written already (l7-p18-sheet-intent.md, l7-p18-sheet-pfd.md). Impeccable shape and harden for twelve
-(l7-p18-twelve-shape.md), on every witness game shot with twelve seats before anything was changed.
+(l7-p18-twelve-shape.md), on every witness game shot with twelve seats before anything was changed. Story
+https://claude.ai/artifact/Nfb9W3KcE1XYqkNVutmbCm.
 
 **A game's end, one rule for six places** (src/lib/game/still-to-watch.ts; src/lib/server/still-to-watch.ts reads who has watched; tests/still-to-watch.test.js)
 - **Whose watching could still move it** is worked out once, from the game: everyone still in it at your own pace, a late joiner catching up, everyone in Bingo; nobody in a game whose episodes lock
