@@ -21,6 +21,9 @@ export interface Me {
   /** Your own face as the layout read it with your session (release 1.3: lib/server/own-face.ts), for your avatar before the home
    *  read is in. Null where it couldn't be read. The home read's copy wins once it's in (it follows a change you make here). */
   face?: { colour: string | null; face: string | null; picture: number | null } | null;
+  /** Which hub is yours (user_settings.hub, 0497), read with your face so the first paint is of the right one: "channels", or null for
+   *  today's Home. The home read's copy wins once it's in (it follows the switch in Settings). */
+  hub?: string | null;
 }
 
 const MeContext = createContext<Me | null>(null);

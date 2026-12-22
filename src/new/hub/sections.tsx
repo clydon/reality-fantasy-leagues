@@ -44,6 +44,7 @@ import { TeamMark } from "../sports/parts";
 import { useNextGame } from "./sports-day";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { plateRows, verbOf, type PlateRow } from "./plate-rows";
+import { moveHref } from "./move-href";
 import { movesByDue, nextShow, revealing, showOfMove } from "./next-show";
 
 export { movesByDue, nextShow, showOfMove };
@@ -145,14 +146,7 @@ export function StatusLine({ home }: { home: Home }) {
 
 // ---------- Up next ----------
 
-/** Where the plate's move goes in one tap (the design round's step 7): its own page (the draft room, waivers, the blind draft), else
- *  the show with that move's sheet open (show/dock.tsx reads `?moves=`), else the show (its strip). */
-export function moveHref(m: Move, seasonId: string): string {
-  const card = moveCard(m, seasonId, false);
-  if (card.href) return card.href;
-  if (card.tab) return `${paths.show(seasonId, "tonight")}?moves=${card.tab}&game=${m.leagueId}`;
-  return paths.show(seasonId, "tonight");
-}
+export { moveHref };
 
 /**
  * The next thing (the design round's step 7, docs/design-round/step7-hub-spec.md): the show on next on its art, its episode and

@@ -75,11 +75,13 @@ function totalsMoved(before, after) {
 async function release1Schema(pool) {
   const { rows: checks } = await pool.query("SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conrelid = 'watch_reactions'::regclass AND contype = 'c'");
   const { rows: cols } = await pool.query("SELECT column_name FROM information_schema.columns WHERE table_name = 'user_settings' AND column_name IN ('champ_closed', 'face', 'reddit_names_hidden')");
+  const blank = await pool.query("SELECT count(*)::int AS n FROM show_follows WHERE seen_at IS NULL AND seen_through > 0 AND keep_up <> 'auto'");
   const defs = checks.map((r) => r.d.replace(/\s+/g, " "));
   const ok = [
     ["0483: a note may carry text (the old text-only check is gone)", !defs.some((d) => /\(kind = 'text'::text\) = \(text IS NOT NULL\)/.test(d))],
     ["0483: notes are a kind", defs.some((d) => /kind = ANY .*'note'::text/.test(d) && /'crown'::text/.test(d))],
     ["0484 to 0486: user_settings has champ_closed, face and reddit_names_hidden", cols.length === 3],
+    ["0497: show_follows.seen_at is filled in for every mark that somebody moved", !blank.rows[0].n],
   ];
   for (const [what, pass] of ok) console.log(`[rehearse] ${pass ? "ok  " : "FAIL"} ${what}`);
   return ok.every(([, pass]) => pass);

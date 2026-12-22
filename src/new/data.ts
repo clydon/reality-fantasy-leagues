@@ -264,6 +264,11 @@ export interface HomeShow extends SeasonHeader {
   seenIt: number | null;
   upNext: UpNext | null;
   latestAired: number;
+  /** When that one came out; when you took the show up, last moved on in it, and finished it (0497). */
+  latestAt?: string | null;
+  startedAt?: string;
+  movedAt?: string | null;
+  finishedAt?: string | null;
   games: GameRef[];
   /** Who's set for the next episode, per game of yours here with a weekly move. */
   progress: (WeekProgress & { leagueId: string })[];
@@ -295,6 +300,8 @@ export interface Couch {
     /** The shows they share where they're behind the latest episode and haven't been on since it aired (the design round's
      *  step 7: maybe up to date, maybe not). */
     away?: string[];
+    /** When their mark last moved on in each, this last week's (0497). */
+    moved?: Record<string, string>;
   }[];
   games: GameRef[];
   /** The seasons its games are on, newest first ("Survivor 51"), for its line in the switcher. */
@@ -304,13 +311,14 @@ export interface Couch {
 export interface CouchShow extends SeasonHeader {
   upNext: UpNext | null;
   latestAired: number;
+  latestAt?: string | null;
   week: WeekEpisode[];
 }
 
 export interface Home {
   /** You: your face, and your Appearance (step 15 part 4); whether you've seen the first-time tour (docs/PLAN-first-time-tour.md);
    *  whether you share Where I am (What your couch sees), for your own person sheet. */
-  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; theme: Theme; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; champClosed?: string[]; hidden?: number };
+  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; theme: Theme; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; hub?: string | null; champClosed?: string[]; hidden?: number };
   couches: Couch[];
   shows: HomeShow[];
   /** The couches' shows you don't follow (step 10: The couch is watching); who watches each is in the couches' members. */
@@ -1734,6 +1742,12 @@ export function useAfterTheme() {
   );
 }
 
+/** After choosing which Home you see: the home's copy, so Home is that one the next time it's drawn. */
+export function useAfterHub() {
+  const qc = useQueryClient();
+  return useCallback((hub: "channels" | null) => qc.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, user: { ...h.user, hub } } : h)), [qc]);
+}
+
 export const profileApi = {
   /** Any of your name, colour, AI, spoiler setting, a notification moment, What your couch sees or Appearance; answers the profile
    *  as it now is. */
@@ -1748,6 +1762,7 @@ export const profileApi = {
     notify?: { moment: MomentId; on: boolean } | { chat: ChatMode };
     sharing?: { preset: SharePreset } | Partial<Sharing>;
     theme?: Theme;
+    hub?: "channels" | null;
   }) => sendJson<Profile>("/api/me/profile", "PUT", body),
   /** Your picture, already made small (256 by 256). Answers its version. */
   picture: async (image: Blob): Promise<{ picture: number }> => {

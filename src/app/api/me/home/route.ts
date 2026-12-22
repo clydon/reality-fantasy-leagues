@@ -108,7 +108,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     // whether you've seen the first-time tour (docs/PLAN-first-time-tour.md, 0158). And whether you share Where I am (0137), so
     // your own person sheet says what the couch really sees of you (couch/person-sheet.tsx).
     pool.query(
-      `SELECT s.colour, s.face, s.theme, s.tour_seen_at IS NOT NULL AS tour_seen, COALESCE(s.share_where, true) AS share_where, s.hub_couch, s.champ_closed,
+      `SELECT s.colour, s.face, s.theme, s.tour_seen_at IS NOT NULL AS tour_seen, COALESCE(s.share_where, true) AS share_where, s.hub_couch, s.hub, s.champ_closed,
               (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture, (SELECT count(*) FROM user_hidden_again h WHERE h.user_id = u.id)::int AS hidden
          FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id LEFT JOIN user_pictures p ON p.user_id = u.id WHERE u.id = $1`,
       [user.id]
@@ -133,6 +133,9 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   const watching = (userId: string) => open(userId).map((f) => f.seasonId);
   // How far each is in what they watch openly (Where I am: followsOf has left out anyone who doesn't share it).
   const at = (userId: string) => Object.fromEntries(open(userId).map((f) => [f.seasonId, f.seen ?? 0]));
+  // When each last moved on in it (0497), this last week's: Channels' "Riley just watched" (docs/PLAN-hub.md).
+  const weekAgo = Date.now() - 7 * 86_400_000;
+  const moved = (userId: string) => Object.fromEntries(open(userId).flatMap((f) => (f.movedAt && f.movedAt.getTime() > weekAgo ? [[f.seasonId, f.movedAt.toISOString()]] : [])));
   // Away (the design round's step 7, the user's Joanna: "she hasn't recorded a watched episode, but she also hasn't logged in since
   // the new one aired, maybe she's up to date, who knows"): the shows someone shares where they're behind the latest aired episode
   // and haven't been on the app since it aired. Only that list leaves the server, never when anyone was last on.
@@ -231,6 +234,12 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   const nudged = new Set(early.rows.filter((r) => r.nudge_off).map((r) => r.season_id as string));
   const now = new Date();
   const seenOn = new Map(await seenOnRead);
+  /** When a season's latest aired episode came out. */
+  const airedAt = (id: string) => {
+    const schedule = schedules.get(id);
+    const n = latestAired(schedule, now);
+    return (n && schedule?.episodes.find((e) => e.number === n)?.airAt) || null;
+  };
   const shows = [];
   for (const id of seasonIds) {
     const header = headers.get(id);
@@ -253,6 +262,9 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
       seenIt: Number.isFinite(seen) ? seenItAsk({ ...keeps, seen }, latestEnded(schedule, now)) : null,
       upNext: ((u) => (u ? titledFor(u, seen) : null))(onNow(schedule, now)),
       latestAired: latestAired(schedule, now),
+      latestAt: airedAt(id),
+      // When you took it up, last moved on in it, and finished it (Channels: the row's order, "You left off Sunday", "In September").
+      ...(follow ? { startedAt: follow.startedAt.toISOString(), movedAt: follow.movedAt?.toISOString() ?? null, finishedAt: follow.finishedAt?.toISOString() ?? null } : {}),
       // The guide's episodes (step 11): when each airs around this week, no titles.
       week: weekOf(schedule, now),
       games: myGames.filter((g) => g.seasonId === id).map((g) => (via ? { ...gameOut(g), ...Cards.draftSoonOf(via, g), ...Cards.asksOfGame(via, g) } : gameOut(g, states.get(g.leagueId), { playerId: seatIn.get(g.leagueId) ?? null, seen: Number.isFinite(seen) ? seen : null }))),
@@ -287,6 +299,8 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
       shareWhere: face.rows[0]?.share_where !== false,
       // Which couch the hub shows, for your account (settings Round 2, C25): a new phone opens on it.
       hubCouch: (face.rows[0]?.hub_couch as string | null) ?? null,
+      // Which hub is yours (0497): "channels", or null for today's Home.
+      hub: (face.rows[0]?.hub as string | null) ?? null,
       // Home's champion plates you closed (0484), by season: closed on every device.
       champClosed: (face.rows[0]?.champ_closed as string[] | null) ?? [],
       // How many times something you'd been shown was hidden again (0493): the phone forgets the pages it kept when it moves.
@@ -307,6 +321,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
         watching: watching(m.userId),
         at: at(m.userId),
         away: away(m.userId),
+        moved: moved(m.userId),
       })),
       games: couchGames.filter((g) => g.couchId === c.id).map((g) => gameOut(g)),
       seasons: [...new Set(couchGames.filter((g) => g.couchId === c.id && g.seasonId).map((g) => g.seasonId as string))]
@@ -325,6 +340,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
         ...h,
         upNext: ((u) => (u ? titledFor(u, 0) : null))(onNow(schedules.get(h.seasonId), now)),
         latestAired: latestAired(schedules.get(h.seasonId), now),
+        latestAt: airedAt(h.seasonId),
         week: weekOf(schedules.get(h.seasonId), now),
       })),
     // Leagues with no season in the catalog (a league still being set up), so they're not lost.

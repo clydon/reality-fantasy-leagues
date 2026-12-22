@@ -261,22 +261,25 @@ function sportOn(h: SeasonHeader | undefined, r: { start_episode: unknown; end_e
   return sportsOn({ from, to, names: h.gameNames ?? null, season: h.seasonName || h.show.name, count: h.episodeCount });
 }
 
+/** A follow as it's read: how far they are, when that last moved on (0497), when they took it up and when they finished it. */
+type FollowRead = FollowShare & { seen: number; movedAt: Date | null; startedAt: Date; finishedAt: Date | null };
+
 /**
  * What these people follow that the viewer may see (guard.ts visibleFollows): their own, and others' open ones that they share
  * Where I am on (step 15 part 3's What your couch sees). Each with how far they are (`seen`, their mark): shown only for a follow
  * they share, so it's there only where the follow is. Someone's own progress for spoilers is guard.ts seenThrough, not this.
  */
-export async function followsOf(viewerId: string, userIds: string[]): Promise<(FollowShare & { seen: number })[]> {
+export async function followsOf(viewerId: string, userIds: string[]): Promise<FollowRead[]> {
   const ids = [...new Set(userIds)];
   if (!ids.length) return [];
   const [{ rows }, sharing] = await Promise.all([
     pool.query(
-      `SELECT user_id AS "userId", season_id AS "seasonId", following, private, seen_through AS seen FROM show_follows WHERE user_id = ANY($1::text[])`,
+      `SELECT user_id AS "userId", season_id AS "seasonId", following, private, seen_through AS seen, seen_at AS "movedAt", created_at AS "startedAt", finished_at AS "finishedAt" FROM show_follows WHERE user_id = ANY($1::text[])`,
       [ids]
     ),
     sharingOf(ids.filter((id) => id !== viewerId)),
   ]);
-  return visibleFollows(viewerId, rows as (FollowShare & { seen: number })[], sharing);
+  return visibleFollows(viewerId, rows as FollowRead[], sharing);
 }
 
 /** Who plays which of these games: league id to its players' user ids. */
