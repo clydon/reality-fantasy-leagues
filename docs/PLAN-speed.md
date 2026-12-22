@@ -34,3 +34,44 @@ Now an idle one is kept 4 minutes, with TCP keepalive after 30 quiet seconds.
   cost up to 4 more minutes of compute: look at the compute's hours a day after the release.
 - **Not covered:** a connection that dies in the up to 40 s before keepalive finds it, and is handed to a read in that time, waits on TCP
   as it did before this step.
+
+## Step 2: a show's pages kept on the phone (src/new/kept-reads.tsx, src/lib/kept-pages.ts, src/new/kept-store.ts, migration 0493)
+
+Tonight, Games, Episodes, the cast and a game's page open as they last were on this phone, and update in place. `check-kept-pages.js`, on
+a production build with **every read held back 3 seconds**, on a copy of production (ten games on The Traitors 3):
+
+| Opened from the address bar | Before (release 2, reads not held back) | Now, reads 3 s away |
+|---|---|---|
+| Tonight | nothing until every read is in | the page at 0.6 s |
+| Games · a game's page | the same | 0.5 s · 0.6 s |
+| Episodes · the cast | the same | 0.5 s · 0.5 s |
+
+What was decided:
+
+- **Where: IndexedDB,** a row a read. The season is 25 reads and 349 KB of text (its games 175); six shows are kept, newest first (each
+  sports week is one). localStorage is 5 MB for the whole site, half as many characters on an iPhone. Home stays there (it has to be back
+  before the first paint, and the store answers a few hundredths of a second later).
+- **Writing never holds the phone:** one read at a time, when the phone is idle, and only one that changed. As text: storing the games
+  object itself cost 53 ms on a phone six times slower than this PC, its text about 8.
+- **Spoilers: what's kept shows only while it still may.** Migration 0493 counts each time something shown is hidden from a person again, on
+  any device: a mark moved back, results set to wait, sports scores held, a sports game hidden again or being recorded, a game taken to
+  your own pace behind where you'd got to, a show unfollowed. The signed-in layout says the count with the page, before anything kept can
+  show, in a read it already made. Another count, or another person: everything kept is forgotten, and the page loads as it always did. The
+  home read says it too, so a phone left open forgets as well. A mark moving on costs nothing. `check-hidden-again.js` has every way.
+- **An episode that has aired since** (or a lock, or a game's start): nothing of that show is shown from the phone. Its page would say "by Wed
+  8 PM" on Thursday and offer picks that have closed, and nearly all of it is about to change. So the first look after an episode still
+  waits for the server: steps 3 and 4 are for it.
+- **Acting on it:** opening things is instant. A change sent while the page is still the kept one waits for the server's answer to the page;
+  if that answer took away what was tapped (a pick already made on another phone), it isn't sent, and the phone says "That's changed since
+  you were last here. Take another look."
+- **Nothing jumps under a thumb:** a tap within 0.35 s of the answer landing, on a control that has just moved in under it, does nothing. Scrolled into a
+  page, what's being read holds its place (Safari doesn't do that itself).
+- **The person is told:** a thin line of light along the top while it updates (after 0.4 s, so a quick answer never shows it). When it can't:
+  "Couldn't update. This is from Tue 4:41 AM." with Try again.
+- **After a release** (the main session's case): each read kept has a number for its answer's shape, in `src/lib/kept-pages.ts`.
+  **When an answer changes so the screens can't draw an old one (a field gone, renamed, now needed, or meaning something else), that
+  read's number goes up by one, in the same commit.** A new optional field needs nothing. `VERSION` in kept-reads.tsx is Home's store's own
+  layout and moves only when that does. If someone forgets, a page that fails drawing what was kept drops all of it and draws again from
+  the server, with no error screen: checked with answers made nonsense, on all five pages.
+
+A page now shows while a read made switched off is waiting for its key (`ui/loaded.tsx`): four of those held it a second.
