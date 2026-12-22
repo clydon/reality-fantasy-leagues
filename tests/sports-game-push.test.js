@@ -42,7 +42,7 @@ test("a Call it: nothing before it's settled or without a pick; a tie and a call
 
 test("a Call it on a line: what you said, then the game", () => {
   const over = finalPush({ ...call("over", "right"), pick: { mine: "over", words: "Over 41.5", outcome: "right", side: false } });
-  assert.deepEqual(over.result, { title: "You were right: Over 41.5", body: "Eagles at Jets, 24 to 17" });
+  assert.deepEqual(over.result, { title: "Right: you said Over 41.5", body: "Eagles at Jets, 24 to 17" });
 });
 
 test("two calls alike on one game: the line under each, held or said, names which of the couch's games it is", () => {
@@ -53,13 +53,14 @@ test("two calls alike on one game: the line under each, held or said, names whic
   assert.equal(b.result.body, "More than 6 goals? · Eagles at Jets, 24 to 17");
   const half = finalPush({ ...call("nyj", "wrong"), which: "Who scores more in the 1st half?", pick: { mine: "nyj", words: "Jets", outcome: "wrong", side: false, part: true } });
   assert.equal(half.result.body, "Who scores more in the 1st half? · Eagles at Jets", "the game's final isn't the half's");
+  assert.equal(finalPush({ ...call("under", "wrong"), which: "More than 44 points?", pick: { mine: "under", words: "44 or fewer", outcome: "wrong", side: false, total: true } }).result.body, "More than 44 points? · Eagles at Jets, 41 in all");
   assert.equal(b.held.body, "More than 6 goals? · your pick's result is hidden");
 });
 
 test("a Game-night draft's final: the matchup, the couch's game on it and how it ended; held, nothing of it", () => {
   const { gameEndPush } = jiti("../src/lib/sports/game-push.ts");
   assert.deepEqual(gameEndPush({ game: "Bills at Chiefs", which: "A draft", standing: "Sam won · you were 2nd" }), {
-    result: { title: "Bills at Chiefs is over", body: "A draft · Sam won · you were 2nd" },
+    result: { title: "Bills at Chiefs · Sam won · you were 2nd", body: "A draft" },
     held: { title: "Bills at Chiefs is over", body: "A draft · your result is hidden" },
   });
   assert.equal(gameEndPush({ game: "Bills at Chiefs", which: "A draft", standing: null }), null);

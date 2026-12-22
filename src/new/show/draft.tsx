@@ -468,7 +468,7 @@ function DraftList({
       )}
       {/* What the number is and why the order's what it is, said once (the round's R4). */}
       <p data-draft-lead className="mb-1 mt-3 flex items-baseline justify-between gap-2 text-detail text-muted-foreground">
-        <span className="min-w-0">{projected ? <><b className="font-bold text-foreground">Projected for this game</b> · best first</> : lead ? <><b className="font-bold text-foreground">{lead.label}</b>{scoring ? " in this game" : ""} · best first</> : "By the draft's order"}</span>
+        <span className="min-w-0">{projected ? <><b className="font-bold text-foreground">Projected for this game</b> · best first</> : lead ? <><b className="font-bold text-foreground">{scoring ? "Average points" : lead.label}</b>{scoring ? " · this draft's scoring" : ""} · best first</> : "By the draft's order"}</span>
         <span className="flex-none">{found.length === list.length ? `${list.length} free` : `${found.length} of ${list.length} free`}</span>
       </p>
       {found.length === 0 && (

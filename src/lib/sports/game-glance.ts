@@ -192,7 +192,7 @@ export function matchNow(g: Pick<GameView, "matchups" | "weekLive" | "playerId">
   };
 }
 
-/** The starters still to kick off in a week being played, each side's ("you have 2 to play, Bo 1", "1 each to play"); null while anyone's playing, with
+/** The starters still to kick off in a week being played, each side's ("you have 2 players left, Bo 1", "1 player left each"); null while anyone's playing, with
  *  nobody left, or without the two lineups. */
 export function leftToPlay(live: NonNullable<GameView["weekLive"]>, mine: string[] | null, who: string | null): string | null {
   if (!mine || !who) return null;
@@ -200,8 +200,9 @@ export function leftToPlay(live: NonNullable<GameView["weekLive"]>, mine: string
   if (all.some(([, p]) => p.state === "live")) return null;
   const pre = (yours: boolean) => all.filter(([id, p]) => p.state === "pre" && mine.includes(id) === yours).length;
   const [you, them] = [pre(true), pre(false) + (live.theirsHidden ?? 0)];
-  if (you && them) return you === them ? `${you} each to play` : `you have ${you} to play, ${who} ${them}`;
-  return you ? `you have ${you} to play` : them ? `${who} has ${them} to play` : null;
+  const players = (n: number) => `${n} ${n === 1 ? "player" : "players"} left`;
+  if (you && them) return you === them ? `${players(you)} each` : `you have ${players(you)}, ${who} ${them}`;
+  return you ? `you have ${players(you)}` : them ? `${who} has ${players(them)}` : null;
 }
 
 /** Head to head by points on the watch along, in the week of the game you're watching (lane 6 part 58): the matchup as it's played
@@ -356,8 +357,9 @@ function callWords(x: SportGlanceIn): SportGlance | null {
     const winner = g.sides.find((s) => s.winner) ?? (g.sides[0]?.score != null && g.sides[1]?.score != null ? [...g.sides].sort((a, b) => (b.score ?? 0) - (a.score ?? 0))[0] : null);
     const tied = g.sides.length === 2 && g.sides[0].score != null && g.sides[0].score === g.sides[1].score;
     if (!side) {
-      // A part's winner, the total, a stat's leader: right or wrong with what you said (the matchup's head has the score).
-      if (pick.outcome === "right" || pick.outcome === "wrong") return { ...same(`You were ${pick.outcome} · ${team}`), chip: pick.outcome === "right" ? "Right" : "Wrong", outcome: pick.outcome };
+      // A part's winner, the total, a stat's leader: right or wrong with what you said (the matchup's head has the score), as yours:
+      // "You were wrong · 44 or fewer" read as the answer (lane 6 part 59's critique), as "You were wrong · Bills won" is.
+      if (pick.outcome === "right" || pick.outcome === "wrong") return { ...same(`${pick.outcome === "right" ? "Right" : "Wrong"} · you said ${team}`), chip: pick.outcome === "right" ? "Right" : "Wrong", outcome: pick.outcome };
       // A part with no winner (its half tied) or called off: it doesn't count (lane 6 part 41).
       if (pick.outcome === "off") return { ...same("No winner · it doesn't count"), chip: "Off", outcome: null, noContest: true };
       return { ...same(`${yours} · final`), chip: team };
@@ -874,7 +876,7 @@ export function moveWords(text: string): string {
  * the slate's and Squares' pattern): what your picks did first (`outcome`: "1 of 3 right", "24.8 points"), then the lead ("Tied 1st
  * with Alex", "Won by 6.2 over Riley", "2nd of 3 · 6.2 behind Alex"). The tie is said once (the main session, part 32). Pure.
  */
-export function oneGameFinal(g: { table: { place: number; name: string; total: number; you?: boolean }[]; players: number }, outcome: string | null): string {
+export function oneGameFinal(g: { table: { place: number; name: string; total: number; you?: boolean }[]; players: number }, outcome: string | null, first = false): string {
   const you = g.table.find((r) => r.you);
   const names = (rs: { name: string }[]) => {
     const n = rs.map((r) => r.name.split(" ")[0]);
@@ -890,7 +892,7 @@ export function oneGameFinal(g: { table: { place: number; name: string; total: n
       lead = next ? `Won by ${gap(you.total, next.total)} over ${names([next])}` : "You won";
     } else if (top.length) lead = `${ordinal(you.place)} of ${g.players} · ${gap(top[0].total, you.total)} behind ${names(top)}`;
   }
-  return [outcome, lead].filter(Boolean).join(" · ") || "Final";
+  return (first ? [lead, outcome] : [outcome, lead]).filter(Boolean).join(" · ") || "Final";
 }
 
 /**
@@ -904,9 +906,9 @@ export function recapStanding(
   chip: string | null = null
 ): { sub: string; badge: string | null; won: boolean } {
   if (heldCount > 0) return { sub: resultsHidden(heldCount), badge: null, won: false };
-  // A matchup's own race or result (its chip, "Up 11.9", "Won"), never the season's place beside it: "You're 1st" in green at a title
-  // game still to be decided (lane 6 part 59).
-  if (chip && /^(Up|Down|Level|Won|Lost|Tied)( [\d.,]+)?$/.test(chip)) return { sub: "", badge: chip, won: /^(Up|Won)/.test(chip) };
+  // A matchup's own result ("Won"), never the season's place beside it: "You're 1st" in green at a title game still to be decided (lane 6
+  // part 59). Undecided, no badge: the line beside it says the race.
+  if (chip && /^(Up|Down|Level|Won|Lost|Tied)( [\d.,]+)?$/.test(chip)) return { sub: "", badge: /^(Up|Down|Level)/.test(chip) ? null : chip, won: chip === "Won" };
   const top = g.table.find((r) => r.place === 1) ?? null;
   const won = !!g.you && g.you.place === 1;
   // Level at the top says so (lane 6 part 30: "Top: Alex" beside "You're 1st" read as two winners), the tie said once, by the badge

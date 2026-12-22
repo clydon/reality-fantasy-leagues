@@ -21,7 +21,7 @@ export interface FinalPushIn {
   /** A call's game, away first, each side's final score and whether it won. */
   game?: { sides: { id: string; short: string; score: number | null; winner?: boolean | null }[] } | null;
   /** Your pick on a call: what you named (a team's id, "over", "yes"...), its words as its button said them, how it went. */
-  pick?: { mine: string | null; words: string; outcome: "right" | "wrong" | "off" | "waiting"; side: boolean; part?: boolean } | null;
+  pick?: { mine: string | null; words: string; outcome: "right" | "wrong" | "off" | "waiting"; side: boolean; part?: boolean; total?: boolean } | null;
   /** A week's: your right picks, of how many games. */
   right?: number;
   of?: number;
@@ -58,9 +58,12 @@ function callPush(x: FinalPushIn): { result: PushLine; held: PushLine } | null {
   }
   const right = p.outcome === "right";
   if (!p.side) {
-    // An over/under, a part's winner, a yes or no: what you said, then which question of the couch's on which game, and its score. A part's (the 1st half) says no
-    // score: the game's final isn't the half's ("You were wrong: Chiefs" over "Bills won 27 to 24" read as the game's winner).
-    return { result: { title: `You were ${right ? "right" : "wrong"}: ${p.words}`, body: [x.which, !p.part && final ? `${matchup}, ${final}` : matchup].filter(Boolean).join(" · ") }, held };
+    // An over/under, a part's winner, a yes or no: what you said, as yours ("You were wrong: 44 or fewer" read as what happened, as "You
+    // were wrong: Bills won" is), then which question of the couch's on which game, and its score. A part's (the 1st half) says no
+    // score: the game's final isn't the half's ("Chiefs" over "Bills won 27 to 24" read as the game's winner). The total says its sum.
+    const [a, b] = g?.sides.map((s) => s.score) ?? [];
+    const how = p.part ? null : p.total && a != null && b != null ? `${a + b} in all` : final;
+    return { result: { title: `${right ? "Right" : "Wrong"}: you said ${p.words}`, body: [x.which, how ? `${matchup}, ${how}` : matchup].filter(Boolean).join(" · ") }, held };
   }
   const others = x.others ?? [];
   // Who had the other side (when you were right), or who had it with you (when you were wrong).
@@ -323,12 +326,12 @@ export function callTruePush(x: { game: string; which?: string | null; call: { l
   return { title: `Your call came true: ${c.side} won ${c.the}`, body: `${on} · ${c.score[0]} to ${c.score[1]}` };
 }
 
-/** A one-game game with nothing to pick at its final (a Game-night draft, lane 6 part 59): "Bills at Chiefs is over" over "A draft · Sam
- *  won · you were 2nd"; held, "A draft · your result is hidden". Null: no result to say. */
+/** A one-game game with nothing to pick at its final (a Game-night draft, lane 6 part 59), how it ended first, as Squares' final says:
+ *  "Bills at Chiefs · Sam won · you were 2nd" over "A draft"; held, "Bills at Chiefs is over" over "A draft · your result is hidden".
+ *  Null: no result to say. */
 export function gameEndPush(x: { game: string; which: string; standing: string | null }): { result: PushLine; held: PushLine } | null {
   if (!x.standing) return null;
-  const title = `${x.game} is over`;
-  return { result: { title, body: `${x.which} · ${x.standing}` }, held: { title, body: `${x.which} · your result is hidden` } };
+  return { result: { title: `${x.game} · ${x.standing}`, body: x.which }, held: { title: `${x.game} is over`, body: `${x.which} · your result is hidden` } };
 }
 
 /**

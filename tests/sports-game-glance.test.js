@@ -116,16 +116,16 @@ test("squares before a pay: your squares and the lock; none, the row's move; aft
 test("a game's other questions say their own answer, never the game's winner as theirs", () => {
   const total = (outcome, more = {}) => ({ ...call(finalBK, null, more), picks: [{ q: "total", answer: "overUnder", event: "bk", mine: "over", line: 41.5, outcome }] });
   assert.equal(sportGlance(total("waiting", { games: [BK] })).line, "Your pick: Over 41.5");
-  assert.equal(sportGlance(total("right")).line, "You were right · Over 41.5");
+  assert.equal(sportGlance(total("right")).line, "Right · you said Over 41.5");
   // Asked as "More than 41 points?" (part 59): said in the question's own numbers.
   const asked = total("wrong");
   asked.picks[0] = { ...asked.picks[0], asked: true };
-  assert.equal(sportGlance(asked).line, "You were wrong · More than 41");
+  assert.equal(sportGlance(asked).line, "Wrong · you said More than 41");
   asked.picks[0] = { ...asked.picks[0], mine: "under", outcome: "right" };
-  assert.equal(sportGlance(asked).line, "You were right · 41 or fewer");
+  assert.equal(sportGlance(asked).line, "Right · you said 41 or fewer");
   assert.equal(sportGlance(total("right", { held: () => true })).line, "Your pick: Over 41.5 · game score hidden");
   const half = { ...call(finalBK, null), picks: [{ q: "part.half1", answer: "side", event: "bk", mine: "buf", outcome: "right" }] };
-  assert.equal(sportGlance(half).line, "You were right · Bills", "a half's winner isn't the game's");
+  assert.equal(sportGlance(half).line, "Right · you said Bills", "a half's winner isn't the game's");
   // Lane 6 part 41: a half that ends level has no winner (the verdict's "off"): said, and counted neither right nor to go.
   const level = sportGlance({ ...half, picks: [{ ...half.picks[0], outcome: "off" }] });
   assert.equal(level.line, "No winner · it doesn't count");
@@ -288,7 +288,7 @@ test("the recap's game: no place and no top while a game its table counts is hid
   // Riley holds Bengals at Ravens, a game the week's table counts: "Tied 1st" would tell it.
   assert.deepEqual(recapStanding(g, 1), { sub: "1 result hidden", badge: null, won: false });
   assert.deepEqual(recapStanding(g, 2).sub, "2 results hidden");
-  assert.deepEqual([recapStanding(g, 0, "Up 11.9").badge, recapStanding(g, 0, "Down 1.9").won, recapStanding(g, 0, "Lost").badge], ["Up 11.9", false, "Lost"], "a matchup's race, never the season's place");
+  assert.deepEqual([recapStanding(g, 0, "Up 11.9").badge, recapStanding(g, 0, "Won").won, recapStanding(g, 0, "Lost").badge], [null, true, "Lost"], "a matchup's race, never the season's place");
   assert.equal(recapStanding(g, 0, "1st").badge, "Tied 1st", "a chip that's a place leaves it to the table");
   const second = { ...g, table: [{ place: 1, name: "Alex Moss" }, { place: 2, name: "Riley Park", you: true }], you: { place: 2 }, players: 2 };
   assert.deepEqual(recapStanding(second, 0), { sub: "Top: Alex Moss", badge: "You: 2nd of 2", won: false });

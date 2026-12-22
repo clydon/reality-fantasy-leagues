@@ -867,8 +867,12 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
     const cap = A.captainTimes(view) ? A.captainFor(view, projEp.id, pid) : null;
     let sum = 0;
     let any = false;
+    // A draft where everyone counts, with one of the three projected, isn't the team's projection (lane 6 part 59's critique: "4.4" for
+    // one defense beside 10.5 scored): said only when all of them are.
+    const whole = StateLogic.StatsLogic.wholeTeam(view) && !pieces.hasBestBall;
     for (const id of ids) {
       const p = StateLogic.StatsLogic.projectedPoints(view, id);
+      if (p === null && whole) return null;
       if (p === null) continue;
       any = true;
       sum += p * (id === cap ? A.captainTimes(view) : 1);

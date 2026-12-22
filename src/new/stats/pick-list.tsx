@@ -119,7 +119,7 @@ export function PlayerRow({
 }) {
   let total = 0;
   if (col) for (const k in col.of) total += (r.stats[k] ?? 0) * col.of[k];
-  const how = col && col.per === "game" && r.games ? `${Math.round(total * 10) / 10} in ${r.games}` : null;
+  const how = col && col.per === "game" && r.games ? `${Math.round(total * 10) / 10} in ${r.games} ${r.games === 1 ? "game" : "games"}` : null;
   return (
     <li {...data} className={`relative flex min-h-16 items-center gap-1 border-b border-border pl-4 pr-3 ${why ? "opacity-55" : ""} ${className}`}>
       <button type="button" data-open-row={r.id} onClick={onOpen} aria-label={`${r.name}${r.sub ? `, ${r.sub}` : ""}${col ? `, ${shown(col, value)} ${col.label.toLowerCase()}` : ""}. Open`} className="nd-press grid min-h-16 min-w-0 flex-1 grid-cols-[36px_1fr_auto] items-center gap-2.5 text-left">

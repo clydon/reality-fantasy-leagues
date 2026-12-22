@@ -421,7 +421,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // A sport's one-game game at its final (lane 6 part 32: the reveal lands on it): what your picks did, then the lead.
   const sportFinal =
     sportLeague && singleGame && !wg.squares && wg.over && wg.you
-      ? oneGameFinal(wg, picksRow?.every((p) => p.right !== null) ? `${picksRow.filter((p) => p.right).length} of ${picksRow.length} right` : teamRow ? `${num(wg.you.total)} points` : null)
+      ? oneGameFinal(wg, picksRow?.every((p) => p.right !== null) ? `${picksRow.filter((p) => p.right).length} of ${picksRow.length} right` : teamRow ? `${num(wg.you.total)} points` : null, !!teamRow)
       : null;
   // Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): at your own pace your move for the episode comes before its reveal.
   // While it's undone the move is the card's primary and the reveal asks first (PaceAsk: have you started it?); once it's in, the
@@ -716,7 +716,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       {/* Lane 6: a sport's season race week by week, yours white over the field, inside the season's card (sports/season-race.tsx). */}
       {/* Roto has no weeks: its table is the categories card's (lane 6 S4; the grid drew every week 0). */}
       {/* Lane 6 part 32: a sport's one-game game keeps its table at the final (the reveal's lead moving: the table reorders in place). */}
-      {!(oneGame(wg) && wg.plays.kind === "result" && wg.players <= 2) && !(oneGame(wg) && wg.over && !sportLeague) && wg.categories?.by !== "roto" && !wg.squares && <SeasonGrid g={wg} m={wm} words={show.words} due={!!wmove?.due} drill={drill} held={heldWords} chart={sportLeague && !oneGame(wg) ? <SeasonRace wg={wg} words={show.words} /> : null} />}
+      {!(oneGame(wg) && wg.plays.kind === "result" && wg.players <= 2) && !(oneGame(wg) && wg.over && !sportLeague) && wg.categories?.by !== "roto" && !wg.squares && <SeasonGrid one={!!sportLeague && oneGame(wg)} g={wg} m={wm} words={show.words} due={!!wmove?.due} drill={drill} held={heldWords} chart={sportLeague && !oneGame(wg) ? <SeasonRace wg={wg} words={show.words} /> : null} />}
       {wg.bot && <AgainstTheBot g={wg} />}
       {(m.hero.lives || m.hero.notes.length > 0) && <Notes hero={m.hero} />}
       {wg.you && wg.you.team.length > 0 ? (

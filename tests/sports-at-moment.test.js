@@ -123,13 +123,13 @@ test("the matchup in the watched game's week: the race while it's played, its re
   // At a game's final, nobody of either side playing: who can still change it, each side's starters to come (part 59).
   const P = (state) => ({ state, at: null, points: null });
   const left = (players, more = {}) => ({ ...title, lineup: { episode: 4, starters: ["a", "b", "c"] }, weekLive: { episode: 4, you: 76.6, them: 64.7, players, ...more } });
-  assert.equal(matchHere(left({ a: P("final"), b: P("pre"), c: P("pre"), x: P("pre"), y: P("final") }), table, 4).fact, "The championship · you have 2 to play, Bo 1");
-  assert.equal(matchHere(left({ a: P("final"), b: P("pre"), c: P("final"), x: P("final") }), table, 4).fact, "The championship · you have 1 to play");
-  assert.equal(matchHere(left({ a: P("final"), b: P("final"), x: P("final") }, { theirsHidden: 2 }), table, 4).fact, "The championship · Bo has 2 to play");
+  assert.equal(matchHere(left({ a: P("final"), b: P("pre"), c: P("pre"), x: P("pre"), y: P("final") }), table, 4).fact, "The championship · you have 2 players left, Bo 1");
+  assert.equal(matchHere(left({ a: P("final"), b: P("pre"), c: P("final"), x: P("final") }), table, 4).fact, "The championship · you have 1 player left");
+  assert.equal(matchHere(left({ a: P("final"), b: P("final"), x: P("final") }, { theirsHidden: 2 }), table, 4).fact, "The championship · Bo has 2 players left");
   const one = matchHere(left({ a: P("final"), b: P("pre"), x: P("pre") }), table, 4);
-  assert.deepEqual([one.chip, one.fact, one.line], ["Up 11.9", "The championship · 1 each to play", "The championship · up 11.9 on Bo · 1 each to play"]);
+  assert.deepEqual([one.chip, one.fact, one.line], ["Up 11.9", "The championship · 1 player left each", "The championship · up 11.9 on Bo · 1 player left each"]);
   const season = matchHere({ ...left({ a: P("final"), b: P("pre"), x: P("final") }), matchups: g.matchups }, table, 4);
-  assert.deepEqual([season.chip, season.fact], ["1st", "Up 11.9 on Bo · you have 1 to play"], "a week's chip is the place, so its line keeps the race");
+  assert.deepEqual([season.chip, season.fact], ["1st", "Up 11.9 on Bo · you have 1 player left"], "a week's chip is the place, so its line keeps the race");
   assert.equal(matchHere(left({ a: P("live"), b: P("pre"), x: P("pre") }), table, 4).fact, "The championship · up 11.9 on Bo", "while someone's playing, the race alone");
   const over = { ...g, weekLive: null, matchups: { ...g.matchups, last, next: { episode: 5, round: null, opponent: "cy", stand: null } } };
   assert.deepEqual([matchHere(over, table, 4).fact, matchHere(over, table, 4).chip], ["You beat Bo · 76.6 to 64.7", "Won"]);

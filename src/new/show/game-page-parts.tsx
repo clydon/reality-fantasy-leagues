@@ -554,7 +554,7 @@ function provisionalKey(g: GameView, words: ShowData["words"]): string | null {
 
 /** The league's table as the season grid, framed in its panel (the user's pick, C): a row a person, a column an episode, a square by
  *  kind, the next episode only Set, Due or –; your row lit; every name, square and episode a door. */
-export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, held = null, chart = null, every: everyPick = false }: { g: GameView; m: PageModel; words: ShowData["words"]; due: boolean; drill: DrillState; tiles?: boolean; onPerson?: (playerId: string) => void; held?: string | null; chart?: ReactNode; every?: boolean }) {
+export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, held = null, chart = null, every: everyPick = false, one = false }: { g: GameView; m: PageModel; words: ShowData["words"]; due: boolean; drill: DrillState; tiles?: boolean; onPerson?: (playerId: string) => void; held?: string | null; chart?: ReactNode; one?: boolean; every?: boolean }) {
   // `tiles`: the league page's repaint (round 1's "the season grid's repaint", the mock's sgrid): a tile a square, the night's best in
   // bone, the latest five in view, your name in the chyron line rather than a lit row, in standings order (the caller's), a name opening
   // you and them (`onPerson`). Today's page keeps its own look.
@@ -572,8 +572,10 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   const [open, setOpen] = useState(false);
   const big = all.length > BIG;
   const rows = !big || open ? all : all.filter((s, i) => i < BIG - 2 || s.you);
-  const eps = p.episodes;
-  const latest = eps.at(-1) ?? null;
+  const latest = p.episodes.at(-1) ?? null;
+  // A sport's one game has one column, its points the total beside it, headed with a team ("BUF 24.8" over a team of three Chiefs: lane 6
+  // part 59's critique): the total alone.
+  const eps = one && !tiles && p.kind === "points" && g.last != null && g.from === g.last ? [] : p.episodes;
   const cols = eps.length + (p.next ? 1 : 0);
   const many = cols > (every ? 5 : tiles ? 6 : VISIBLE + 1);
   // The tiles fill the room exactly, so a scrolled grid never shows a sliver of a column at its edge.
