@@ -60,7 +60,7 @@ async function main() {
         `INSERT INTO chat_messages (couch_id, sports_league, sports_event, sports_event_at, sports_event_name, user_id, author_name, type, text, sports_moment) VALUES ($1, $2, $3, now(), $4, $5, $6, 'message', $7, $8)`,
         [w.couchId, w.league, w.event, `${sides[0].short} at ${sides[1].short}`, us[i % us.length].id, us[i % us.length].name, LINES[i % LINES.length], Math.round(t)]
       );
-    const answer = (who, x, value) => api[who].call("POST", `/api/sports/midgame?couch=${w.couchId}`, { league: w.league, event: w.event, play: x.id, at: x.at, make: x.make, answer: value, moment: x.at + 9000 }).then((r) => r.status === 200 || console.log("   answer", who, r.status, r.body?.error));
+    const answer = (who, x, value, bet = 20) => api[who].call("POST", `/api/sports/midgame?couch=${w.couchId}`, { league: w.league, event: w.event, play: x.id, at: x.at, make: x.make, answer: value, bet, moment: x.at + 9000 }).then((r) => r.status === 200 || console.log("   answer", who, r.status, r.body?.error));
     const wants = (n) => !ONLY.length || ONLY.includes(n);
     const values = (x) => Object.keys(x.odds);
     const other = (x, v) => values(x).find((y) => y !== v);
@@ -97,6 +97,11 @@ async function main() {
       await a.at(one.at - 4000);
       await a.wait(PLATE);
       await a.shot("a1-ask");
+      if (await a.p.locator("[data-mid-plate] [data-mid-stake]").count()) {
+        await a.p.locator('[data-mid-plate] [data-mid-size="40"]').click();
+        await a.shot("a1-ask-double");
+        await a.p.locator('[data-mid-plate] [data-mid-size="20"]').click();
+      }
       const mine = other(one, settles(one).answer);
       await a.p.locator(`${PLATE} [data-mid-answer="${mine}"]`).click();
       await a.shot("a2-mine");
@@ -169,8 +174,8 @@ async function main() {
       for (const x of plan) {
         const right = settles(x).answer;
         if (!values(x).includes(right)) continue;
-        await answer("riley", x, plan.indexOf(x) % 3 ? right : other(x, right));
-        await answer("sam", x, plan.indexOf(x) % 2 ? right : other(x, right));
+        await answer("riley", x, plan.indexOf(x) % 3 ? right : other(x, right), plan.indexOf(x) % 4 ? 20 : 40);
+        await answer("sam", x, plan.indexOf(x) % 2 ? right : other(x, right), plan.indexOf(x) % 3 ? 10 : 40);
         await answer("alex", x, plan.indexOf(x) % 4 ? right : other(x, right));
       }
       await a.at(t1 - 5000, true);

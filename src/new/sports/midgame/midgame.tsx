@@ -2,18 +2,22 @@
 
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
+import { tableOf, topOf, winOf, type NightRow } from "@/lib/sports/call-points";
 import { countOf, resultOf } from "@/lib/sports/call-view";
 import { Avatar } from "../../ui/bars";
 import type { Side } from "../live-strip";
 import { TeamMark } from "../parts";
-import { Away, Big, Climb, Mark, Pair, TimeLeft, names } from "./parts";
-import type { MidItem, MidStand, Midgame } from "./use-midgame";
+import { Away, Big, Climb, Mark, NightTable, Pair, Sizes, TimeLeft, Wins, names } from "./parts";
+import { nightOf, pointOf, type MidItem, type MidStand, type Midgame } from "./use-midgame";
 
 // A mid-game call on the watch along (docs/design-round/midgame-calls.md; the user, 2026-12-21: "Mid game calls, I'll take your recs"):
 // a graphic that slides out from under the field to ask, over the chat's oldest lines, and your games' row to watch it, a bar that
 // fills. Answered, only whose call it is goes up to the Calls chip. Settled, the graphic comes back for four seconds. Where the chat's
 // too short for it (a 667 px phone), the row asks. A person's call is the size up, their face and name on it, the line a waiting call
 // wears. What's up and for how long: use-midgame.ts.
+//
+// Its points (docs/design-round/calls-points.md): what each answer wins beside how likely it is, and one line under them, what's on it. In
+// the row, the Calls chip over it says what's on it. A win's number goes up into your bank, which is the Calls chip's.
 
 const UP_MS = 25_000;
 const SLANT = "polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)";
@@ -48,7 +52,7 @@ export function MidPlate({ mid, sides, league, onCalls }: Shown & { onCalls: () 
       {shown && (
         <Plate key={`${item?.key}:${shown.phase === "result" || shown.phase === "tally" ? shown.phase : shown.phase === "put" || shown.phase === "off" ? "put" : "ask"}`} up={!shown.leaving} label={label} wide={shown.phase === "put" || shown.phase === "off" ? 296 : item?.by && shown.phase !== "result" ? 370 : 350}>
           {shown.phase === "tally" ? (
-            <Tally list={mid.list} onOpen={() => (mid.leave(), onCalls())} />
+            <Tally mid={mid} onOpen={() => (mid.leave(), onCalls())} />
           ) : shown.phase === "put" || shown.phase === "off" ? (
             <PutAway off={shown.phase === "off"} waits={mid.list.length > 0 || !!document.querySelector('[data-wa-chip="calls"]')} onOff={mid.turnOff} />
           ) : !item ? null : shown.phase === "result" ? (
@@ -106,17 +110,40 @@ function Asks({ mid, item, sides, league, face }: Asking) {
           <Away onClick={mid.putAway} />
         </span>
       </div>
-      <Pair v={v} odds={item.odds} sides={sides} league={league} mine={mine} said={mid.said.length ? mid.said : yours(mid)} onAnswer={can ? mid.choose : undefined} />
+      <Pair v={v} odds={item.odds} bet={mid.bet} sides={sides} league={league} mine={mine} said={mid.said.length ? mid.said : yours(mid)} onAnswer={can ? mid.choose : undefined} />
       <Under mid={mid} />
     </div>
   );
 }
 /** Your own answer, before everyone's is shown. */
-const yours = (mid: Midgame) => (mid.up?.mine ? [{ who: mid.meId, name: "You", userId: mid.meId, you: true, bot: false, answer: mid.up.mine }] : []);
+const yours = (mid: Midgame) => (mid.up?.mine ? [{ who: mid.meId, name: "You", userId: mid.meId, you: true, bot: false, answer: mid.up.mine, bet: mid.bet }] : []);
 
-/** One line under the answers, only when there's something to say: someone's in before you, or you can still change it. */
+/** One line under the answers. With points: how much is on it, and what's left or who's in before you. Without: only when there's something
+ *  to say. */
 function Under({ mid }: { mid: Midgame }) {
   const phase = mid.up?.phase;
+  const { item, bet, up } = mid;
+  if (bet != null && item) {
+    const label = item.view.answers.find((a) => a.value === up?.mine)?.label;
+    const said =
+      phase === "mine"
+        ? "Tap the other to change it"
+        : phase !== "ask"
+          ? bet
+            ? `${bet} on ${label} · wins ${winOf(bet, item.odds?.[up!.mine!] ?? 50)}`
+            : "It counts for your right calls"
+          : !bet
+            ? mid.riding
+              ? "All your points are on calls. This still counts"
+              : "Out of points. Your call still counts"
+            : `on it${mid.ahead ? ` · ${mid.ahead}` : mid.fresh ? `, of your ${mid.left} this game` : `, of ${mid.left}`}`;
+    return (
+      <div className="-mb-2 mt-1 flex h-11 items-center gap-2.5">
+        {mid.size && <Sizes bet={bet} left={mid.left} onSize={mid.size} />}
+        <small className="type-small min-w-0 truncate text-muted-foreground">{said}</small>
+      </div>
+    );
+  }
   const said = phase === "mine" ? "Tap the other one to change it" : phase === "ask" ? mid.ahead : null;
   return said ? <small className="type-small mt-2 block text-muted-foreground">{said}</small> : null;
 }
@@ -185,7 +212,7 @@ function Result({ item, mine, mid, sides, league }: { item: MidItem; mine: strin
           <b className="type-head block text-balance">{r.what}</b>
           <span className={`type-small mt-0.5 block ${r.right ? "font-bold text-good" : "text-muted-foreground"}`}>{r.how}</span>
         </span>
-        {r.right && <b className="type-num flex-none pt-0.5 text-num-lead text-good motion-safe:animate-[chat-in_.42s_cubic-bezier(.16,1,.3,1)_both] [--rise:14px]">+1</b>}
+        {mid.paid?.bet ? <Won mid={mid} /> : r.right && !mid.points && <b className="type-num flex-none pt-0.5 text-num-lead text-good motion-safe:animate-[chat-in_.42s_cubic-bezier(.16,1,.3,1)_both] [--rise:14px]">+1</b>}
       </div>
       {(item.view.track || s.both) && (
         <div className="mt-2.5">
@@ -208,6 +235,23 @@ function Result({ item, mine, mid, sides, league }: { item: MidItem; mine: strin
   );
 }
 
+/** What your bet came to. A win goes up into your bank, once: the chip has it as it lands (use-midgame.ts LAND_MS). A miss is only less. */
+function Won({ mid, small = false }: { mid: Midgame; small?: boolean }) {
+  const at = useRef<HTMLElement>(null);
+  const b = mid.paid!;
+  const won = b.came === "won";
+  useEffect(() => {
+    if (!won) return;
+    const t = window.setTimeout(() => flyToCalls(at.current), 720);
+    return () => window.clearTimeout(t);
+  }, [won]);
+  return (
+    <b ref={at} data-mid-won={won ? b.win : b.came === "lost" ? -b.bet : 0} className={`type-num flex-none ${small ? "text-num-row" : "pt-0.5 text-num-lead"} ${won ? "text-good motion-safe:animate-[chat-in_.42s_cubic-bezier(.16,1,.3,1)_both] [--rise:14px]" : "text-muted-foreground"}`}>
+      {won ? `+${b.win}` : b.came === "lost" ? `−${b.bet}` : `${b.bet} back`}
+    </b>
+  );
+}
+
 /** Put away by its x: gone, and for a moment the switch that stops them, since that's when it's wanted. */
 function PutAway({ off, waits, onOff }: { off: boolean; /** There's a Calls chip for it to wait in. */ waits: boolean; onOff: () => void }) {
   return (
@@ -222,8 +266,26 @@ function PutAway({ off, waits, onOff }: { off: boolean; /** There's a Calls chip
   );
 }
 
-/** The night's calls at the final, by person: whoever answered some. A tap opens them. */
-function Tally({ list, onOpen }: { list: MidStand[]; onOpen: () => void }) {
+/** Who had the most, in a line. */
+const leaders = (rows: NightRow[]) => {
+  const first = rows.filter((r) => r.place === 1).map((r) => (r.you ? "You" : r.name));
+  return first.length === 1 ? `${first[0]} had the most tonight` : first.length === 2 ? `${first[0]} and ${first[1]} finished level` : `${first.length} of you finished level`;
+};
+
+/** The night's calls at the final, by person: whoever answered some. With points, the night's table, its first three. A tap opens them. */
+function Tally({ mid, onOpen }: { mid: Midgame; onOpen: () => void }) {
+  const { list } = mid;
+  const table = mid.points ? tableOf(list.filter((x) => x.item.play).map(pointOf), list.filter((x) => !x.item.play).map(nightOf)) : [];
+  if (table.some((r) => r.bank != null))
+    return (
+      <button type="button" data-mid-tally="points" onClick={onOpen} className="block w-full pb-2 pl-3 pr-5 pt-3 text-left focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground">
+        <span className="mb-1 flex items-center justify-between">
+          <b className="type-head">{table.length > 1 ? leaders(table) : "Your points tonight"}</b>
+          <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+        </span>
+        <NightTable rows={table} top={3} />
+      </button>
+    );
   const { rows } = countOf(list.map((x) => ({ right: x.s.answer ? [x.s.answer] : null, off: x.s.answer === "off", answers: x.said })));
   // Three at most, you always among them.
   const you = rows.findIndex((r) => r.you);
@@ -278,14 +340,23 @@ const yourSide = (w: MidStand) => {
   return a?.person || a?.team ? { ...w.item.view, person: a.person ?? null, team: a.team ?? null } : w.item.view;
 };
 
-/** The Calls chip while one of yours is on: who to watch, and how far along its foot. */
-export function MidChip({ w, sides, league }: { w: MidStand; sides: Side[]; league: string }) {
-  const t = w.item.view.track;
+/** The Calls chip while one of yours is on: who to watch, and how far along its foot. With points, your bank, always. */
+export function MidChip({ w, sides, league, bank }: { w: MidStand | null; sides: Side[]; league: string; bank: number | null }) {
+  const t = w?.item.view.track;
   const share = t ? Math.max(0, Math.min(1, (w.s.now ?? t.from) / t.to)) : 0;
   return (
-    <span aria-hidden data-mid-chip={w.item.key} className="contents">
-      <span className="flex h-[22px] items-center motion-safe:animate-[chip-land_.24s_cubic-bezier(.16,1,.3,1)_both]">
-        <Mark v={yourSide(w)} sides={sides} league={league} size={22} />
+    <span aria-hidden data-mid-chip={w?.item.key ?? ""} className="contents">
+      <span className="flex h-[22px] items-center gap-1.5">
+        {w && (
+          <span key={w.item.key} className="motion-safe:animate-[chip-land_.24s_cubic-bezier(.16,1,.3,1)_both]">
+            <Mark v={yourSide(w)} sides={sides} league={league} size={bank == null ? 22 : 20} />
+          </span>
+        )}
+        {bank != null && (
+          <b key={bank} data-mid-bank={bank} className="type-num text-num leading-none motion-safe:animate-[count-roll_.2s_cubic-bezier(.16,1,.3,1)_both]">
+            {bank}
+          </b>
+        )}
       </span>
       {t && (
         <i className="absolute inset-x-0 bottom-0 h-[3px] bg-secondary">
@@ -320,7 +391,9 @@ export function MidRow({ mid, sides, league, callsOn, more, onDoor, onAsk, onCar
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline justify-between gap-2">
             <b className="type-small truncate font-semibold">{r.what}</b>
-            <b className={`type-small flex-none ${r.right ? "text-good" : "font-normal text-muted-foreground"}`}>{r.right ? "You called it +1" : r.right == null ? "" : "Not this time"}</b>
+            <span className={`type-small flex-none ${r.right ? "font-bold text-good" : "text-muted-foreground"}`}>
+              {r.right ? `You called it${mid.points ? "" : " +1"}` : r.right == null ? "" : "Not this time"} {mid.paid?.bet ? <Won mid={mid} small /> : null}
+            </span>
           </span>
           {(item!.view.track || mid.standing.both) && (
             <span className="mt-1 block">
@@ -368,7 +441,7 @@ function RowWatches({ w, sides, league, more, onDoor }: { w: MidStand; sides: Si
       <span data-mid-watch={w.item.key} className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2">
           <b className="type-small truncate font-semibold">{v.title}</b>
-          <small className={`type-small flex-none ${settled && settled === w.mine ? "font-bold text-good" : "text-muted-foreground"}`}>{settled && settled === w.mine ? "You called it" : `You said ${said}`}</small>
+          <small className={`type-small flex-none ${settled && settled === w.mine ? "font-bold text-good" : "text-muted-foreground"}`}>{settled && settled === w.mine ? "You called it" : w.bet?.bet && !settled ? `${w.bet.bet} on ${said} · wins ${w.bet.win}` : `You said ${said}`}</small>
         </span>
         {v.track || w.s.both ? (
           <span className="mt-1 block">
@@ -405,19 +478,29 @@ function RowAsks({ mid, item, sides, league, onCard }: { mid: Midgame; item: Mid
   const named = v.answers.some((a) => a.person || a.team);
   /** What's said over the question. Between two, the question takes both lines (each one's number is at their name), and once you've
    *  tapped, what's said takes its place. */
-  const over = phase === "mine" ? "Tap the other one to change it" : item.by ? `${item.by.name}'s call` : named && phase === "ask" && v.short.length > 24 ? null : v.lead.replace(", both teams together", "");
+  const out = mid.bet === 0 ? (mid.riding ? "Points all on calls: still counts" : "Out of points: still counts") : null;
+  const over = phase === "mine" ? "Tap the other one to change it" : phase === "ask" && out ? out : item.by ? `${item.by.name}'s call` : named && phase === "ask" && v.short.length > 24 ? null : v.lead.replace(", both teams together", "");
   const alone = named && !item.by && phase !== "ask";
   return (
     <>
-      {item.by ? <Avatar id={item.by.id} name={item.by.name} size={32} /> : named ? null : <Mark v={v} sides={sides} league={league} size={32} />}
+      {item.by ? <Avatar id={item.by.id} name={item.by.name} size={32} /> : named || (mid.bet != null && phase === "ask") ? null : <Mark v={v} sides={sides} league={league} size={32} />}
       <span aria-live="polite" className="min-w-0 flex-1" data-mid-ask={item.key} data-mid-phase={phase}>
-        {phase === "said" && others.length ? (
+        {phase === "said" && others.length > 2 && mid.up?.mine ? (
+          <span className="type-small flex flex-col text-muted-foreground">
+            {[mine!, ...v.answers.map((a) => a.value).filter((a) => a !== mine)].slice(0, 2).map((value) => (
+              <span key={value}>
+                {others.filter((x) => x.answer === value).length} {value === mine ? "with you" : `on ${labelOf(value)}`}
+              </span>
+            ))}
+          </span>
+        ) : phase === "said" && others.length ? (
           <span className={`type-small flex text-muted-foreground ${alone ? "flex-col" : "items-center gap-3"}`}>
             {others.slice(0, 2).map((x) => (
               <span key={x.who} className="flex min-w-0 items-center gap-1">
                 <Avatar id={x.userId ?? x.who} name={x.name} size={16} bot={x.bot} />
                 <span className="truncate">
                   {x.name}: {labelOf(x.answer).replace(/^(Yes|No)$/, (y) => y.toLowerCase())}
+                  {x.bet ? ` · ${x.bet}` : ""}
                 </span>
               </span>
             ))}
@@ -425,7 +508,7 @@ function RowAsks({ mid, item, sides, league, onCard }: { mid: Midgame; item: Mid
         ) : over ? (
           <span className={`type-small text-muted-foreground ${alone ? "line-clamp-2 text-balance" : "block truncate"}`}>{over}</span>
         ) : null}
-        {!alone && <b className={`font-bold leading-tight ${named && !item.by ? "line-clamp-2 text-balance" : "block truncate"} ${!item.by && !named && v.short.length <= 26 ? "type-row" : "type-small"}`}>{item.by ? item.text : v.short}</b>}
+        {!alone && <b className={`font-bold leading-tight ${named && !item.by ? "line-clamp-2 text-balance" : "block truncate"} ${!item.by && !named && v.short.length <= 26 && mid.bet == null ? "type-row" : "type-small"}`}>{item.by ? item.text : v.short}</b>}
       </span>
       {wide ? (
         <button type="button" data-mid-card={item.key} onClick={onCard} className="nd-press type-button mr-3 h-11 flex-none rounded-[3px] px-4 outline-1 -outline-offset-1 outline-edge">
@@ -436,9 +519,21 @@ function RowAsks({ mid, item, sides, league, onCard }: { mid: Midgame; item: Mid
           {v.answers.map((a) => {
             const pc = mine ? null : (item.odds?.[a.value] ?? null);
             const on = mine === a.value;
+            const wins = pc != null && mid.bet != null ? winOf(mid.bet, pc) : null;
             return (
-              <button key={a.value} type="button" data-mid-answer={a.value} aria-pressed={on} aria-label={pc == null ? a.label : `${a.label}, ${pc}% likely`} disabled={!can} onClick={() => mid.choose(a.value)} className={`nd-press grid min-w-12 content-center justify-items-center border-l border-border px-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${on ? "chosen" : mine ? "text-muted-foreground" : ""}`}>
-                {named ? (
+              <button key={a.value} type="button" data-mid-answer={a.value} aria-pressed={on} aria-label={pc == null ? a.label : `${a.label}, ${pc}% likely${wins ? `, ${mid.bet} wins ${wins}` : ""}`} disabled={!can} onClick={() => mid.choose(a.value)} className={`nd-press grid min-w-12 content-center justify-items-center border-l border-border px-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${on ? "chosen" : mine ? "text-muted-foreground" : ""}`}>
+                {wins != null ? (
+                  // What a player has goes by their name: how likely and what it wins are the line under it.
+                  <span className="flex max-w-[104px] flex-col text-left leading-tight">
+                    <span className="flex min-w-0 items-baseline gap-1">
+                      <b className={`${named ? "type-small" : "type-row"} truncate font-bold leading-tight`}>{a.label}</b>
+                      {a.has != null && <span className="type-small leading-tight tabular-nums text-muted-foreground">{a.has}</span>}
+                    </span>
+                    <span data-mid-odds={pc ?? undefined} data-mid-wins={wins} className="type-small whitespace-nowrap leading-tight tabular-nums text-muted-foreground">
+                      {pc}%{wins > 0 && <> · <Wins n={wins} /></>}
+                    </span>
+                  </span>
+                ) : named ? (
                   <span className="flex items-center gap-1.5">
                     <Mark v={{ ...v, person: a.person ?? null, team: a.team ?? null }} sides={sides} league={league} size={22} />
                     <span className="flex min-w-0 max-w-[84px] flex-col text-left leading-tight">

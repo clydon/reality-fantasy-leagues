@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import Spec from "@/lib/game/game-spec";
 import { sportOf, specContextOf, windowOpenedAt, type PlayWindow, type WindowPlay } from "@/lib/sports";
+import { ledgerOf, SIZES, type PointCall } from "@/lib/sports/call-points";
 import { SAME_BREAK_MS } from "@/lib/sports/call-prompt";
 import { callKindOf, callOptions, makeSpec, makeWords, type MakeAsk } from "@/lib/sports/make-game";
 import { windowCall, windowDecidedAt } from "@/lib/sports/window";
@@ -17,10 +18,13 @@ import { liveLines } from "./live-lines";
 //
 // Nobody sees another's answer until their own is in, or it's too late to give one (its window has opened at their moment); who has
 // answered shows. Behind live an answer carries your moment, on your word as own pace is, and is refused only once the play that opens
-// the window is behind you. What was right is kept the first time a read finds it known, from the game's plays.
+// the window is behind you. What was right is kept once a read finds it known, and put right with the game's plays.
+//
+// Points (docs/design-round/calls-points.md): an answer carries what was put on it, held here to what they have left at their moment. No
+// bank is kept: call-points.ts works everyone's out from the answers, here and on each phone.
 //
 //   GET  /api/sports/midgame?couch=&league=&event=&at=
-//   POST /api/sports/midgame?couch=   { league, event, play, at, make, answer, moment?, alone? }
+//   POST /api/sports/midgame?couch=   { league, event, play, at, make, answer, bet?, moment?, alone? }
 
 export interface MidWho {
   who: string;
@@ -39,11 +43,13 @@ export interface MidCall {
   /** The question whole. */
   text: string;
   mine: string | null;
-  /** Who's answered, and what they said once you may see it (null before). */
+  /** Who's answered, and what they said once you may see it (null before), with what they put on it and where in the game they were (ms). */
   who: MidWho[];
-  answers: (MidWho & { answer: string })[] | null;
+  answers: (MidWho & { answer: string; bet: number | null; t: number | null })[] | null;
   /** What was right, once it's known and your moment's past it ("off" when it counts for nobody). */
   came: string | null;
+  /** The play that settled it (ms), known as `came` is. */
+  cameAt: number | null;
 }
 
 const LEAGUE = /^football\/[a-z0-9.-]+$/;
@@ -69,14 +75,19 @@ async function playsOf(league: string, event: string): Promise<Game> {
  *  150 ms of the live server's time a new answer of ESPN's), and all a read has from them is what the phone works out for itself from its own:
  *  what was right, and that it's too late. An answer reads them as they are. */
 const GLANCE_MS = 30_000;
+/** One settled this lately is still looked at: a play can be put right once it's been reviewed. */
+const AGAIN_MS = 10 * 60_000;
 const glances = new Map<string, { at: number; game: Promise<Game> }>();
 function glanceOf(league: string, event: string): Promise<Game> {
   const key = `${league}|${event}`;
   const last = glances.get(key);
   if (last && Date.now() - last.at < GLANCE_MS) return last.game;
   const game = playsOf(league, event);
+  const glance = { at: Date.now(), game };
   glances.delete(key);
-  glances.set(key, { at: Date.now(), game });
+  glances.set(key, glance);
+  // ESPN not saying isn't kept as long: what's settled, and everyone's bets on it, would wait on it.
+  void game.then((g) => !g && (glance.at -= GLANCE_MS - 10_000));
   if (glances.size > 50) glances.delete(glances.keys().next().value!);
   return game;
 }
@@ -93,35 +104,43 @@ interface Row {
 async function callsOf(user: SessionUser, rows: Row[], league: string, game: Game, moment: number): Promise<MidCall[]> {
   if (!rows.length) return [];
   const { rows: said } = await pool.query(
-    `SELECT a.call_id, a.who, a.user_id, a.answer, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name
+    `SELECT a.call_id, a.who, a.user_id, a.answer, a.bet, a.moment, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name
        FROM midgame_call_answers a LEFT JOIN "user" u ON u.id = a.user_id WHERE a.call_id = ANY($1::uuid[]) ORDER BY a.answered_at, a.who`,
     [rows.map((r) => r.id)]
   );
   return rows.map((r) => {
     const all = said
       .filter((a) => a.call_id === r.id)
-      .map((a) => ({ who: a.who as string, name: (a.name as string | null) ?? String(a.who).replace(/^bot:/, ""), userId: (a.user_id as string | null) ?? null, you: a.user_id === user.id, bot: !a.user_id, answer: a.answer as string }));
+      .map((a) => ({ who: a.who as string, name: (a.name as string | null) ?? String(a.who).replace(/^bot:/, ""), userId: (a.user_id as string | null) ?? null, you: a.user_id === user.id, bot: !a.user_id, answer: a.answer as string, bet: (a.bet as number | null) ?? null, t: (a.moment as Date | null)?.getTime() ?? null }));
     const mine = all.find((a) => a.you)?.answer ?? null;
     const known = r.came_at != null && r.came_at.getTime() <= moment;
     const opens = game && r.make.part ? windowOpenedAt(game.plays, r.make.part) : null;
     const shut = known || (opens != null && opens <= moment);
     const who = all.map((a) => ({ who: a.who, name: a.name, userId: a.userId, you: a.you, bot: a.bot }));
-    return { id: r.id, play: r.play, at: r.at.getTime(), make: r.make, text: makeWords(league, r.make).sentence, mine, who, answers: mine != null || shut ? all : null, came: known ? r.came : null };
+    return { id: r.id, play: r.play, at: r.at.getTime(), make: r.make, text: makeWords(league, r.make).sentence, mine, who, answers: mine != null || shut ? all : null, came: known ? r.came : null, cameAt: known ? r.came_at!.getTime() : null };
   });
 }
 
-/** What came of each call still open, kept the first time it's known. */
+/** What came of a call by these plays, and when; null while it's open. */
+function cameOf(r: Row, game: NonNullable<Game>): { came: string; at: number } | null {
+  const part = r.make.part;
+  const at = part ? windowDecidedAt(game.plays, part, game.final) : null;
+  if (!part || at == null) return null;
+  const said = windowCall(game.plays, part, game.final);
+  return { came: said == null || said === "draw" ? "off" : said, at };
+}
+
+/** What came of each call, kept once it's known, and put right where the plays now say otherwise (a score taken back, a catch given to
+ *  someone else): only by plays that reach as far as the one that had settled it. */
 async function settle(rows: Row[], game: Game): Promise<void> {
   if (!game) return;
+  const reach = Math.max(...game.plays.map((p) => (p.at ? Date.parse(p.at) : 0)));
   for (const r of rows) {
-    const part = r.make.part;
-    if (r.came != null || !part) continue;
-    const at = windowDecidedAt(game.plays, part, game.final);
-    if (at == null) continue;
-    const said = windowCall(game.plays, part, game.final);
-    r.came = said == null || said === "draw" ? "off" : said;
-    r.came_at = new Date(at);
-    await pool.query("UPDATE midgame_calls SET came = $2, came_at = $3 WHERE id = $1 AND came IS NULL", [r.id, r.came, r.came_at]);
+    const now = cameOf(r, game);
+    if ((now?.came ?? null) === r.came || (r.came_at != null && r.came_at.getTime() > reach)) continue;
+    r.came = now?.came ?? null;
+    r.came_at = now ? new Date(now.at) : null;
+    await pool.query("UPDATE midgame_calls SET came = $2, came_at = $3 WHERE id = $1 AND came IS DISTINCT FROM $2", [r.id, r.came, r.came_at]);
   }
 }
 
@@ -130,7 +149,7 @@ export async function midgameCalls(user: SessionUser, couchId: string, o: { leag
   const { league, event } = gameOf(o);
   await requireCouch(user, couchId);
   const { rows } = await pool.query<Row>("SELECT id, play, at, make, came, came_at FROM midgame_calls WHERE couch_id = $1 AND league = $2 AND event_id = $3 ORDER BY at", [couchId, league, event]);
-  const game = rows.some((r) => r.came == null) ? await glanceOf(league, event) : null;
+  const game = rows.some((r) => r.came == null || Date.now() - r.came_at!.getTime() < AGAIN_MS) ? await glanceOf(league, event) : null;
   await settle(rows, game);
   return callsOf(user, rows, league, game, moveMoment(o.at));
 }
@@ -145,7 +164,8 @@ function makeOf(league: string, raw: unknown): { make: MakeAsk; answers: string[
   const sport = sportOf(league);
   if ("why" in made || !sport || Spec.specProblems({ ...made.spec, span: { from: 1, to: 1 } } as never, specContextOf(sport, league) as never).length) throw bad();
   const odds = m.odds && typeof m.odds === "object" ? Object.entries(m.odds) : [];
-  if (odds.length === 2 && odds.every(([k, n]) => k.length <= 40 && Number.isInteger(n) && n > 0 && n < 100)) make.odds = Object.fromEntries(odds);
+  // What the picker can say (call-prompt.ts FAIR) and no more: a bet's paid by them.
+  if (odds.length === 2 && odds.every(([k, n]) => k.length <= 40 && Number.isInteger(n) && n >= 33 && n <= 67) && Number(odds[0][1]) + Number(odds[1][1]) === 100) make.odds = Object.fromEntries(odds);
   return { make, answers: answersOf(league, make) };
 }
 /** A call's answers. Two sides' are their teams' ids: the odds have them; null where there are no odds (then the plays' own). */
@@ -169,6 +189,27 @@ export function botAnswer(who: string, call: string, answers: string[], odds: Re
   return all.find((k) => (at -= odds ? (odds[k] ?? 0) : 1) < 0) ?? all[all.length - 1];
 }
 
+/** What a computer player puts on a call: Ada mostly half, Max mostly double. No more than they have, as anyone's (leftOf). */
+function botBet(name: string, call: string): number {
+  const x = feel(`${name}|bet|${call}`);
+  return name === "Max" ? (x < 0.35 ? SIZES[1] : SIZES[2]) : x < 0.55 ? SIZES[0] : SIZES[1];
+}
+
+/** A call and what some of its people said, as what they have left to bet is worked out from. */
+type Told = Row & { said: { who: string; answer: string; bet: number | null; t: number | null }[] | null };
+/** What someone has left to bet at a moment, but for this call's own: 200 and their settled bets since, less what's on the ones still open
+ *  there. */
+function leftOf(who: string, rows: Told[], but: string, moment: number, game: Game): number {
+  const calls = rows
+    .filter((r) => r.id !== but)
+    .map((r): PointCall => {
+      const came = (game && cameOf(r, game)) ?? (r.came != null && r.came_at ? { came: r.came, at: r.came_at.getTime() } : null);
+      const known = came && came.at <= moment ? came : null;
+      return { at: r.at.getTime(), odds: r.make.odds ?? null, settled: known?.at ?? null, off: known?.came === "off", right: known && known.came !== "off" ? [known.came] : null, answers: (r.said ?? []).map((a) => ({ ...a, name: "", you: false })) };
+    });
+  return ledgerOf(calls, who).left;
+}
+
 /** Answer a break's call, or change your answer to it, until its window opens at your moment. The first answer makes it; anyone else's at
  *  the same break is on that one. */
 export async function answerMidgame(user: SessionUser, couchId: string, body: Record<string, unknown>): Promise<MidCall> {
@@ -179,19 +220,23 @@ export async function answerMidgame(user: SessionUser, couchId: string, body: Re
   const play = body.play;
   const said = typeof body.answer === "string" ? body.answer : "";
   const asked = makeOf(league, body.make);
+  const bet = body.bet == null ? null : Number(body.bet);
+  if (bet != null && !(Number.isInteger(bet) && bet >= 0)) throw new HttpError(400, "A bet is a whole number of points");
   const moment = moveMoment(body.moment);
   const game = await playsOf(league, event);
   const teams = Object.keys([...(game?.plays ?? [])].reverse().find((p) => p.score)?.score ?? {});
   const row = await tx(async (c: PoolClient) => {
-    // One call a break, whoever answers first.
+    // One call a break, whoever answers first; one answer at a time, so two of yours at once can't both spend the same points.
     await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`midgame:${couchId}:${event}`]);
-    const { rows } = await c.query<Row>(
-      `SELECT id, play, at, make, came, came_at FROM midgame_calls
-        WHERE couch_id = $1 AND event_id = $2 AND (play = $3 OR abs(extract(epoch FROM at) * 1000 - $4::float8) < $5)
-        ORDER BY abs(extract(epoch FROM at) * 1000 - $4::float8) LIMIT 1`,
-      [couchId, event, play, at, SAME_BREAK_MS]
+    // The night's calls, with your answers and the computer players': which one's this break's, and what's left to bet.
+    const { rows } = await c.query<Told>(
+      `SELECT c.id, c.play, c.at, c.make, c.came, c.came_at,
+              (SELECT json_agg(json_build_object('who', a.who, 'answer', a.answer, 'bet', a.bet, 't', extract(epoch FROM a.moment) * 1000)) FROM midgame_call_answers a WHERE a.call_id = c.id AND a.who = ANY($4)) AS said
+         FROM midgame_calls c WHERE c.couch_id = $1 AND c.league = $2 AND c.event_id = $3 ORDER BY c.at`,
+      [couchId, league, event, [user.id, ...BOTS.map((b) => `bot:${b}`)]]
     );
-    const was = rows[0] ?? null;
+    const away = (r: Row) => (r.play === play ? 0 : Math.abs(r.at.getTime() - at));
+    const was = rows.filter((r) => away(r) < SAME_BREAK_MS).sort((x, y) => away(x) - away(y))[0] ?? null;
     const make = was ? was.make : asked.make;
     const answers = (was ? answersOf(league, was.make) : asked.answers) ?? teams;
     if (!answers.includes(said)) throw new HttpError(was ? 409 : 400, was ? "Your couch was asked it a little differently" : "That isn't one of its answers");
@@ -202,13 +247,18 @@ export async function answerMidgame(user: SessionUser, couchId: string, body: Re
       (
         await c.query<Row>("INSERT INTO midgame_calls (couch_id, league, event_id, play, at, make) VALUES ($1, $2, $3, $4, to_timestamp($5::float8 / 1000), $6) RETURNING id, play, at, make, came, came_at", [couchId, league, event, play, at, JSON.stringify(make)])
       ).rows[0];
+    // Points only where the answers say how likely they are, never more than double a tap's nor than they have.
+    const put = (who: string, n: number | null) => (n == null || !make.odds ? null : Math.min(n, SIZES[2], leftOf(who, rows, row.id, moment, game)));
     await c.query(
-      `INSERT INTO midgame_call_answers (call_id, who, user_id, answer, moment) VALUES ($1, $2, $2, $3, to_timestamp($4::float8 / 1000))
-       ON CONFLICT (call_id, who) DO UPDATE SET answer = EXCLUDED.answer, moment = EXCLUDED.moment, answered_at = now()`,
-      [row.id, user.id, said, moment]
+      `INSERT INTO midgame_call_answers (call_id, who, user_id, answer, moment, bet) VALUES ($1, $2, $2, $3, to_timestamp($4::float8 / 1000), $5)
+       ON CONFLICT (call_id, who) DO UPDATE SET answer = EXCLUDED.answer, moment = EXCLUDED.moment, bet = EXCLUDED.bet, answered_at = now()`,
+      [row.id, user.id, said, moment, put(user.id, bet)]
     );
     if (!was && body.alone === true)
-      for (const name of BOTS) await c.query("INSERT INTO midgame_call_answers (call_id, who, answer) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [row.id, `bot:${name}`, botAnswer(name, `${event}|${row.play}`, answers, make.odds)]);
+      for (const name of BOTS) {
+        const [who, call] = [`bot:${name}`, `${event}|${row.play}`];
+        await c.query("INSERT INTO midgame_call_answers (call_id, who, answer, moment, bet) VALUES ($1, $2, $3, to_timestamp($4::float8 / 1000), $5) ON CONFLICT DO NOTHING", [row.id, who, botAnswer(name, call, answers, make.odds), moment, put(who, botBet(name, call))]);
+      }
     return row;
   });
   return (await callsOf(user, [row], league, game, moment))[0];
