@@ -1,3 +1,4 @@
+import { byeWords } from "./match-words";
 import type { Castaway, Episode, LeagueState } from "./types";
 import StateLogic from "./state-logic.js";
 import { askedToReplace } from "./seat-done.js";
@@ -856,12 +857,12 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   const was = wasView.table;
   const nowView = gameView(game, full, me, n, userOf, sheet?.now ?? undefined);
   const now = nowView.table;
-  // Head to head: this episode's game for you, said as its result (a week you sat out says so).
+  // Head to head: this episode's game for you, said as its result (a week you sat out says so; a sport's has a bye, and weeks: lane 6 part 64).
   let match: RevealPart["match"] = null;
   const mv = nowView.matchups;
   if (mv?.last && mv.last.episode === n) {
     const m = matchOf(mv, me, (id) => now.find((r) => r.playerId === id)?.name ?? null);
-    const words = matchLastWords(m) ?? (m?.last && !m.last.vs ? `You sat out Episode ${n}` : null);
+    const words = matchLastWords(m) ?? (m?.last && !m.last.vs ? byeWords(n, StateLogic.StatsLogic.readsGames(after)) : null);
     const l = mv.last;
     const score = m?.last?.vs && l.points != null && l.against != null ? { you: l.points, them: l.against, vs: first(m.last.vs) } : null;
     if (words) match = { words, result: m?.last?.result ?? null, record: recordWords(now.find((r) => r.you)?.record ?? null), score };

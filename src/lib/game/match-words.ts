@@ -44,3 +44,7 @@ export function matchOf(v: MatchView | null | undefined, seat: string | null, na
   const out = !!po && !po.champion && !n && ((!!po.seeds && !!side && !po.seeds.includes(side)) || (l?.round != null && l.result === "loss"));
   return { next: n?.opponent ? name(n.opponent) : null, bye: n && !n.opponent && n.stand !== "median" ? n.episode : null, round: rd(n?.round ?? null), out, last, ...(v.right ? { right: true } : {}), ...(po?.seeds ? { run: playoffRun(po, side), final: wonFinal(po) } : {}) };
 }
+
+/** A week with nobody to play, as the reveal and the bell say it: a show's episode sat out, a sport's bye (its step is a week or a game,
+ *  never an episode: lane 6 part 64). */
+export const byeWords = (n: number, sport: boolean): string => (sport ? "You had a bye" : `You sat out Episode ${n}`);

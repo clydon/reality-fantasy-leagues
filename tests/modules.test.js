@@ -395,3 +395,9 @@ test("a game of season calls before a point: your winner by what the show calls 
   assert.equal(said, "Your pick to win: Kilby · still in");
   assert.deepEqual([said, "1 point behind Riley", "With Riley"].map(M.isSeasonWinner), [true, false, false]);
 });
+
+test("a week with nobody to play: a show's episode sat out, a sport's bye (lane 6 part 64)", () => {
+  const { byeWords } = jiti("../src/lib/game/match-words.ts");
+  assert.equal(byeWords(5, false), "You sat out Episode 5");
+  assert.equal(byeWords(5, true), "You had a bye");
+});

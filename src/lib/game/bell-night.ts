@@ -95,7 +95,7 @@ function poolNight(part: RevealPart, view: LeagueState, me: string, n: number): 
   // Won head to head: who you played, then where it left you and what the pick did (never the run: the game doesn't count it).
   if (part.match) {
     const head = lower(part.match.words).replace(/ by [\d.]+$/, "").replace(/ Episode (\d+)$/, " Ep $1");
-    return { head, body: say(place, /^you sat out/.test(head) ? null : did), weight: part.match.result === "win" || part.match.result === "loss" ? 4 : 2 };
+    return { head, body: say(place, /^you (sat out|had a bye)/.test(head) ? null : did), weight: part.match.result === "win" || part.match.result === "loss" ? 4 : 2 };
   }
   const lives = StateLogic.PickEmLogic.parts(view)?.lives ? (r.lives ?? null) : null;
   if (lives !== null) {
