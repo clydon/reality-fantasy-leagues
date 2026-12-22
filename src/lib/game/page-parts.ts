@@ -26,6 +26,7 @@ export function headLine(wg: Pick<GameView, "page"> & Partial<Pick<GameView, "te
   if (page.rank === "coop") return `${kind} · you win or lose together`;
   if (f.bank != null) return `Bet from your bank ${each} · the biggest bank wins`;
   if (page.get === "none" && page.rank === "total" && kind.length < 26) return `${kind} · most points wins`;
+  if (page.get === "card" && page.rank === "total") return `${kind} · most lines wins`;
   // A pool whose picks have to stay.
   if (page.main === "ladder") {
     const pick = f.waysOut ? `Pick who won't be ${f.waysOut}` : "Pick who stays";
@@ -33,8 +34,11 @@ export function headLine(wg: Pick<GameView, "page"> & Partial<Pick<GameView, "te
     if (page.rank === "streak") return `${pick} ${each} · longest streak wins`;
     if (page.rank === "matchups") return `${pick} ${each} · head to head`;
   }
+  // A secret role is the game: without it, this read word for word as the league beside it.
+  const secret = has(page, "badge", "role") && page.rank === "total" ? "someone has a secret role" : null;
   const cut = f.cut ? `${f.cut.out === "half" ? "the bottom half goes" : f.cut.out && f.cut.out > 1 ? `the last ${f.cut.out} go` : "last place goes"} ${f.cut.every ? (f.cut.every === 1 ? each : `every ${f.cut.every} ${eps}`) : f.cut.episode ? `after Ep ${f.cut.episode}` : f.cut.phase ? "partway" : "as it goes"}` : null;
   const win =
+    secret ??
     cut ??
     (f.raceTo
       ? `first to ${num(f.raceTo)} wins`
@@ -54,7 +58,7 @@ export function headLine(wg: Pick<GameView, "page"> & Partial<Pick<GameView, "te
   const does =
     page.get === "pick"
       ? (f.each ?? 1) === 1
-        ? `Pick someone ${each}`
+        ? `Pick ${f.scoreBy === "survive" ? "who stays" : "someone"} ${each}`
         : `Pick ${num(f.each!)} ${words.people} ${each}`
       : f.best
         ? `Your best ${num(f.best)} count ${each}`
@@ -111,7 +115,7 @@ export function cutSteps(wg: Pick<GameView, "page" | "table" | "from" | "through
     // Who went after it, once they have.
     const went = wg.table.filter((r) => wg.season?.cutAt?.[r.playerId] === to).map((r) => (r.you ? "You" : firstName(r.name)));
     // (Nothing's on before the first of them starts.)
-    steps.push({ key: String(at), name: `${left} left`, state: wg.through >= to ? "done" : wg.through >= from && wg.through + 1 >= at ? "now" : "next", when: to > at ? `${ep(at)} to ${to}` : ep(at), ...(went.length ? { won: `${went.join(" and ")} cut` } : {}) });
+    steps.push({ key: String(at), name: `${left} left`, state: wg.through >= to ? "done" : wg.through >= from && wg.through + 1 >= at ? "now" : "next", when: to > at ? `${ep(at)} to ${to}` : ep(at), ...(went.length ? { won: `${went.join(" and ")} out` } : {}) });
     left -= go === "half" ? Math.floor(left / 2) : go;
   }
   return steps;
@@ -183,6 +187,7 @@ function sayOf(line: string, who: string, many: boolean): string | null {
   const win = many ? "win" : "wins";
   if (/^You've won it/.test(line)) return `${who} ${many ? "have" : "has"} won it: nobody can catch ${many ? "them" : "up"}`;
   if (/^(You win|Your team wins) unless /.test(line)) return line.replace(/^(You win|Your team wins)/, `${who} ${win}`).replace(/ outscores? (you|it)\b/, (m, x) => m.replace(x, many ? "them" : who)).replace(/ on (you|it) /, ` on ${many ? "them" : who} `).replace(/ than (you|it) /, ` than ${many ? "them" : who} `);
+  if (/^(You win|Your team wins) if nobody /.test(line)) return line.replace(/^(You win|Your team wins)/, `${who} ${win}`).replace(/ outscores (you|it)\b/, " outscores them").replace(/ on (you|it) /, " on them ").replace(/ than (you|it) /, " than them ");
   if (/^First to /.test(line)) return line.replace("you need", `${who} needs`);
   return null;
 }

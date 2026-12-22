@@ -482,16 +482,16 @@ export function CardResultLine({ target, onOpen }: { target: BingoTarget; onOpen
 }
 
 /** Tonight's card's picture for a game of bingo cards (lane 5, C36): the episode's card as a mini, and its lines. */
-export function CardNight({ target }: { target: BingoTarget }) {
+export function CardNight({ target, bare = false }: { target: BingoTarget; /** The row under it says how many lines: the card alone, and nothing for no card. */ bare?: boolean }) {
   const q = useEpisodeBingo(target.seasonId, target.couchId, target.episode);
   const b = q.data;
   if (!b) return <span aria-hidden className="block h-11" />;
-  if (b.status === "none" || !b.squares.length) return <small className="type-small text-muted-foreground">No card on Ep {target.episode}</small>;
+  if (b.status === "none" || !b.squares.length) return bare ? null : <small className="type-small text-muted-foreground">No card on Ep {target.episode}</small>;
   const n = b.lines.standing;
   return (
     <span data-card-night={b.episode} className="flex items-center gap-2.5">
       <CardMini squares={b.squares} ticked={b.ticked} counted={countedOf(b)} cell={8} gap={2} />
-      <small className="type-small">{n ? lineWord(n) : "No line"}</small>
+      {!bare && <small className="type-small">{n ? lineWord(n) : "No line"}</small>}
     </span>
   );
 }

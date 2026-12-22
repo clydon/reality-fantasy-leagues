@@ -501,7 +501,9 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       // What the one above has, counted as yours is (lane 7 part 13): "1 behind Jordan" read as a point (part 1's check), and "1 episode
       // behind Jordan" as someone further on in the show. With nobody above, who shares the place.
       const near = up ?? (tiedWith(you).length ? null : below(you));
-      const gap = near ? `${first(near.name)} has ${n1(near.value)}` : null;
+      // Level on episodes and behind on the tie-break says who's ahead, never only who's below ("Riley has 3" of someone who's 2nd).
+      const level = up ? null : (seats.find((s) => s.place < you.place && s.value === you.value && !s.out) ?? null);
+      const gap = level ? `${first(level.name)} ahead on points` : near ? `${first(near.name)} has ${n1(near.value)}` : null;
       const line = [`${placeWords(you.place, tiedWith(you).length > 0)} · ${wk(you.value)}`, gap].filter(Boolean).join(" · ");
       return { line, chip: chipPlace(you), watcher, fact: gap ? `${wk(you.value)} · ${gap}` : tieAfter(wk(you.value), tiedWith(you).map((t) => first(t.name))) };
     }
@@ -527,7 +529,9 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
       }
       // A read that doesn't carry the teams (a card kept before them, the watch along's): the people's own race, as before.
       if (!sides.size) return you ? { line: placeGap(you, pts), chip: chipPlace(you), watcher: watcherGap(pts), fact: gapFact(you, pts) } : { line: watcherGap(pts), chip: "", watcher: watcherGap(pts) };
-      const teams = [...sides.values()].sort((a, b) => a.place - b.place || b.points - a.points);
+      // A team's place is among the teams (two teams: 2nd, never "3rd" after a pair who lead: lane 7 part 16).
+      const all = [...sides.values()];
+      const teams = all.map((t) => ({ ...t, place: 1 + all.filter((o) => o.place < t.place).length })).sort((a, b) => a.place - b.place || b.points - a.points);
       const mine = teams.find((t) => t.you) ?? null;
       const top = teams[0] ?? null;
       const name = (t: { names: string[] }) => andList(t.names);

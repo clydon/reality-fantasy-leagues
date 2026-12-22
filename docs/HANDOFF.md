@@ -759,6 +759,19 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   Passing: tsc; eslint at or under both sides on every file touched; the unit files 3,712 of 3,714 (2 skipped); check-auction, check-tonight-look (and
   `--reveal`), check-tonight-homes (its two trivia lines need a round played first), check-end-slides, and check-gallery-start, whose auction step starts one here.
   check-start-a-game passes 49 steps and stops at Computer players' controls, as before (BACKLOG 618). Noticed and left: BACKLOG 622, "The merge".
+  **Session 66, 2026-12-22: lane 7, part 16, a game's card on the Games tab for every kind of game** (BACKLOG 622; decisions.md "Lane 7, part 16"; Intent
+  l7-p16-card-intent.md (intent:wireframe), PFD l7-p16-card-pfd.md (solve), Impeccable shape l7-p16-card-shape.md; the check l7-p16-critique.md 27/40, l7-p16-pfd-eval.md 67,
+  l7-p16-cold-read.md, and one batch; story https://claude.ai/artifact/SkoeXEWNQn7Zqos12josWD; the grid version 25). **The fourteen tiles' list of open cells is empty** (59 to 0);
+  94 cells outside it are open (a captain, double points, bingo, trivia, sport: BACKLOG 622). New: src/new/show/card-rows.ts (the opened list, pure: tests/card-rows.test.js and
+  glance.test.js's fourteen games), src/new/show/card-open.tsx (NightOpen, BeforeOpen, DraftOpen, EndOpen), board.tsx keeps the closed card; own-part.tsx hasOwnBefore and
+  CoopNights; questions.tsx stillIn and shownAsks; calls.tsx CallsNight. Changed for every view: modules.ts (a couch team's place among the teams; weeks won level on episodes),
+  glance.ts (a market's and an Outlast's night, the best shared), finale-need.ts (what you need when more than one can still come), page-parts.ts headLine (a secret role, a card of
+  bingo). CARDS_FORMAT 28.
+  Tools: game-types-shots.js `--views=cards` (every game's card, closed and opened, a frame each and their words: about 20 s a person), W23 in its names;
+  `game-types-grid.js html --inline` (how the grid is published now: one file). .ui-atlas/scratch/shoot16.sh runs it in every state; `--state=final --rules --eve` no longer finds a
+  bench for W1 (game-types-world.js eveBench), so rules12 runs without `--eve`. Frames .ui-atlas/stories/game-types/l7p16-before|f|g-*/. Passing: tsc; eslint as HEAD; the unit files
+  3,717 of 3,719 (2 skipped). No long checks (no scoring, rulebook or ranking read changed), no migration.
+  **Next: the sports auction's sheet** (part 15's hand-off and BACKLOG 622, "A sport's auction").
   **Session 65, 2026-12-22: lane 7, part 15, the auction, and Home's and the Games row's last cells** (BACKLOG 622; decisions.md "Lane 7, part 15"; Intent
   l7-p15-auction-intent.md (intent:journey), PFD l7-p15-auction-pfd.md (solve), Impeccable shape l7-p15-auction-shape.md; the check l7-p15-critique.md 23/36,
   l7-p15-pfd-eval.md 41 before / 73 after, l7-p15-cold-read.md, and one batch; story https://claude.ai/artifact/YbHm1ytCQdsueAGsQpQjxe; the grid version 24; the list

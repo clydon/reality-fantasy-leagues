@@ -222,7 +222,7 @@ export interface LastM {
   /** Places you moved (up is positive). */
   moved: number;
   unit: string;
-  best: { name: string; value: string } | null;
+  best: { name: string; value: string; /** Everyone else on it ("You" for you): a best shared says so. */ also?: string[]; /** Everyone in the game had it. */ all?: boolean } | null;
   vs: string | null;
   score: string | null;
   /** A pool's pick that night (castaway id). */
@@ -299,6 +299,21 @@ export function outlastReachOf(g: GameView, value: number): { most: number; stil
   return { most: value + more + call, stillIn, call };
 }
 
+/** Who else had the night's best (nobody: nothing), and whether everyone did. */
+function levelWith(field: GPerson[], best: GPerson, nameOf: (p: GPerson) => string): { also?: string[]; all?: boolean } {
+  const also = field.filter((p) => p !== best && p.week === best.week);
+  return also.length ? { also: also.map(nameOf), ...(also.length === field.length - 1 ? { all: true } : {}) } : {};
+}
+
+/** A market's night is what a seat's worth did in it, in its money, never points ("no change" beside a team that rose $35); null where the
+ *  read carries no worth by episode (someone else's games). */
+function worthMove(g: GameView, playerId: string): number | null {
+  const w = g.season?.worth;
+  const i = w?.episodes.indexOf(g.through) ?? -1;
+  if (!w || i < 0) return null;
+  return Math.round(((w.seats[playerId]?.[i] ?? 0) - (i ? (w.seats[playerId]?.[i - 1] ?? 0) : (g.prices?.budget ?? 0))) * 100) / 100;
+}
+
 export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   const watcher = !!ctx.watcher;
   const page = g.page;
@@ -327,6 +342,9 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
     // The engine's lives where the row carries them (a buyback brings someone back with one: E3, the Survival pool), else worked out.
     const left = lives ? (r.lives !== undefined ? (r.lives ?? 0) : Math.max(0, lives - lost)) : null;
     const gone = r.outAt !== undefined ? r.outAt != null : left === 0;
+    // Outlast: what the episode did to the total, somebody new to the team's points with it, as the page and the season's line count it (+11,
+    // never +6 on one view and +11 on another).
+    const at = facts.scoreBy === "place" ? (g.plays?.rows?.[r.playerId]?.find((s) => s.episode === g.through)?.points ?? r.week) : r.week;
     const value = design.value === "weeks" ? (g.weeksWon?.[r.playerId] ?? 0) : design.value === "record" ? (r.record ? r.record.wins + r.record.ties / 2 : 0) : r.total;
     return {
       playerId: r.playerId,
@@ -339,7 +357,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
       tied: String(r.rank).startsWith("T"),
       value,
       total: r.total,
-      week: r.week,
+      week: design.value === "worth" ? worthMove(g, r.playerId) : at,
       record: r.record,
       out: outIds.has(r.playerId) || gone,
       lives: left,
@@ -479,7 +497,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   const ep = g.through;
   const moved = (p: GPerson) => (p.was != null ? p.was - p.place : 0);
   const best = design.last === "points" || design.last === "week" ? [...field].filter((p) => p.week != null).sort((a, b) => (b.week ?? 0) - (a.week ?? 0))[0] : null;
-  const last: LastM = { ep, words: "", tone: "flat", moved: you ? moved(you) : 0, unit: "", best: best && (best.week ?? 0) > 0 ? { name: nameOf(best), value: signed(best.week ?? 0) } : null, vs: null, score: null, pick: null };
+  const last: LastM = { ep, words: "", tone: "flat", moved: you ? moved(you) : 0, unit: "", best: best && (best.week ?? 0) > 0 ? { name: nameOf(best), value: signed(best.week ?? 0), ...levelWith(field, best, nameOf) } : null, vs: null, score: null, pick: null };
   if (you) {
     const w = you.week ?? 0;
     if (design.last === "points" || design.last === "week") {
@@ -488,7 +506,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
       // (A bank's night is the bank's move, never "pts".)
       last.unit = design.value === "worth" || g.page?.facts.bank != null ? "" : Math.abs(w) === 1 ? "pt" : "pts";
     }
-    if (design.last === "week" && best && best.playerId === you.playerId && w > 0) {
+    if (design.last === "week" && best && best.week === w && w > 0) {
       last.words = "Won it";
       last.tone = "up";
       last.unit = "";
@@ -596,7 +614,7 @@ function nowOf(g: GameView, design: GlanceDesign, you: GPerson | null, watcher: 
       now.sub = chosen.map(castName).join(", ");
     } else if (chosen.length < P.each) {
       now.state = "due";
-      now.title = pickAsk({ each: P.each, second: !!P.second, stays: g.page.main === "ladder" });
+      now.title = pickAsk({ each: P.each, second: !!P.second, stays: g.page.main === "ladder" || g.page.facts.scoreBy === "survive" });
       now.sub = g.page.main === "ladder" ? `${P.available.length} you haven't used` : "";
     } else {
       now.state = "set";

@@ -261,7 +261,7 @@ test("couch teams speak of your team, never a teammate as the one to beat; the f
   assert.equal(w.chip, "1st");
   assert.equal(w.fact, "You and Jordan · 1 point ahead");
   const them = M.leadWords({ lead: "teams", seats: seats.map((s) => ({ ...s, you: s.name === "Sam" })) });
-  assert.equal(them.line, "3rd with Riley · 1 point behind Jordan and Alex");
+  assert.equal(them.line, "2nd with Riley · 1 point behind Jordan and Alex");
   // A read without the teams: the people's own race, as before.
   assert.equal(M.leadWords({ lead: "teams", seats: seats.map(({ side, ...s }) => s) }).line, "Tied 1st · 1 point behind Jordan");
   assert.deepEqual(M.finaleNotice("Lineup League", "2nd · 2 points behind Jordan"), { title: "Finale next in Lineup League", body: "2nd · 2 points behind Jordan" });

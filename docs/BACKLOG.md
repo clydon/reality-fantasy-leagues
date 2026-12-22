@@ -184,12 +184,24 @@ game's final kept without its plays now heals at its read again (a28f838f), and 
 
 **622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
 designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
-open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316; after part 13: 221; with lane 8's parts 1 and 2: 188; after part 14: 168; after part 15: 147). From part 13 the grid is split with lane 8 (the main session,
+open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316; after part 13: 221; with lane 8's parts 1 and 2: 188; after part 14: 168; after part 15: 147; with lane 8's parts 3 and 4: 59; after part 16: 0). From part 13 the grid is split with lane 8 (the main session,
 2026-12-21): this lane has the bell and push, Home's plate and strip, and the Games row; lane 8 (C:\\Users\\conor\\rfl-release, branch
 grid-8) has the reveal's slide, the watch along and the game page.
-- **The merge of release 2 and lane 8, part 4 (2026-12-22): noticed and left** (none came from the merge; 59 open now, all Tonight's card):
-  - The Games tab's opened card of a couch's game still ranks ("tied 1st of 4", four 1sts), which the page stopped doing (lane 8 part 4's TogetherPart); a
-    couch team's says "Finished tied 3rd" beside "your team was 2nd" (board.tsx lineOf reads the seat's place, not the team's). [S · the Games tab]
+- **Part 16 done (session 66): the Games tab's card, closed and opened as one list** (decisions.md "Lane 7, part 16"; 59 open to 0, 58 by a frame and 1 marked as not
+  applying). **The list of the fourteen tiles is empty.** It never listed what no tile has on by default, so 94 cells of the whole grid are still open: a captain (13) and
+  double points (13), which any lineup game on a show can turn on, on every view but the page and the Games tab's card; bingo (12: it lives in the watch along) and trivia
+  (6); and the sports modules (categories 22, a bracket 13, a slate 9, squares 6). Left from it:
+  - The gap to the next place up reads as the gap to the leader ("3 behind Riley", Jordan leading): the card names the leader too; Home, the Games row, the page's plate and the
+    watch along don't. One rule for all of them. [S · every view]
+  - "Finale next · " begins every card on the finale's eve. The section could say it once, as Home's band does. [XS]
+  - Games that owe a move aren't first in the list (24 games, 11 moves: the first view showed two that owe nothing; the strip above says what's due). [S · the order is
+    games-shape.md's]
+  - The strip for someone behind wraps before its dot ("2 to set / · Weekly Calls: …"). [XS · Tonight's]
+  - A game's page still says the couch teams' tie as a win where the teams finish level; the card says "Tied 1st · The teams finished level on 102.75" (from the code: no frame). [XS]
+  - Not shot: nine people or more on a card, 200% text, 320 px, motion, a solo player, a card in light mode.
+  - scripts/dev-test/walks/glance-app.js and check-season-said.js read the opened card's new words; neither was run (they need glance-world.js's world).
+- **The merge of release 2 and lane 8, part 4 (2026-12-22): noticed and left** (none came from the merge):
+  - (The couch's game that ranked and the team that "finished tied 3rd" on the Games tab's card: done, part 16.)
   - Someone who only watches reads "Riley and Sam tied · 110.07 points" on the end card of couch teams, over "Won by 11.7 points" (reveal-slides.tsx podiumsOf
     names a team only for someone in the game). [XS]
   - A watcher's game page asks for the twist and the roles and is refused both (two 403s: game-page.tsx, useLeagueTwist and useLeagueRoles). [XS]

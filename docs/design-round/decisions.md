@@ -4991,6 +4991,45 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-22 · Lane 7, part 16: a game's card on the Games tab, closed and opened, for every kind of game (the redesign lane, session 66; BACKLOG 622)
+
+The grid's last column. Since release 2 the only card a game has is on a show's Games tab (board.tsx GameCard); the column was still "Tonight's card" and its three
+frames showed that. Twenty-four witnesses shot closed and opened, before the start to archived, as a player, a watcher and someone behind. Intent
+l7-p16-card-intent.md (intent:wireframe), PFD l7-p16-card-pfd.md (solve), Impeccable shape l7-p16-card-shape.md; the check l7-p16-critique.md (27/40),
+l7-p16-pfd-eval.md (67), l7-p16-cold-read.md, on the frames before the one batch that followed. Story https://claude.ai/artifact/SkoeXEWNQn7Zqos12josWD; the grid
+version 25 (59 open to 0; 58 by a frame, 1 marked as not applying).
+
+**Opened, it's one list** (card-rows.ts cardList, card-open.tsx)
+- **A row a person, by what wins the game,** with their night under their name. It was the standings, then the same people again in another order.
+- **The last column is what wins:** hearts, wins-losses-ties, episodes won, dollars, a run, a bank; its head says which. A pool on lives showed a streak.
+- **No place where nobody's placed:** the couch together (what each said, how often they've been right, the nights kept), season calls before a point (whom each picked to
+  win, "up to 44"), someone who's out ("Out after Ep 4").
+- **Couch teams are groups,** a head a team with its own place, night and number. Their place is among the teams on every view (modules.ts leadWords: 2nd of two, never "3rd").
+- **Yours says why,** each reason with what it paid or cost, then what your bench scored, or what a pool still lets you spend.
+- **A sheet's questions are a row each:** what happened, whoever got it in colour. Who said what is the page's Scores (Called It ran over 1,900 px, Bank Night over 2,300).
+- **What you need comes first on the finale's eve** (page-parts.ts pageNeed). Then the night's one line, then who has moved for the next episode, in the move's word.
+- **Before the start** it's the game set out at zero and who has whom; **a draft on,** everyone's picks in the draft's order; **over,** the season in what won it (who won each
+  episode, the cuts, the nights, the parts; else its line), what carried it, what the bench cost, the final table.
+**Closed**
+- **Before anything's played the second line is what the game is** (page-parts.ts headLine); when it starts is the last row.
+- **Nothing twice:** no chip beside the couch's hearts, "Still in" once, no "No answers on Ep 5" over "0 points". A sheet's marks sit under the night they were for.
+- **"3 behind Riley · Jordan has 30":** the gap stays to the next place up, and whoever leads is named with it (all three reviewers took Riley for the leader). **Decided here,
+  on this card only;** Home, the Games row and the watch along still name the next place alone.
+- **The best of a night counts everyone on it:** "same as everyone", "tied with Riley for best", "you and 2 more won it" (glance.ts levelWith). One word for a tie, the main
+  session's note.
+- **A week you sit out says so,** in place of a tick over a lineup that isn't playing. An owed move's button has an edge.
+**Said wrongly on more than this card, and fixed at the source**
+- **"You win if you outscore Riley by more than 6.5" wasn't enough** with someone else still able to pass you (a market did exactly that and lost): it's "You need to…", or
+  "You win if nobody outscores you by more than 9", whenever more than one can still come (finale-need.ts; the game page and the watch along's door say it too).
+- **"Led all season" of someone who was 2nd on the tie-break** (weeks won: alone ahead now); a secret role's points under the whole season's line; "the finale" of a game
+  that ended in Ep 8; "20 points" of 20 right calls; "You said · not it" of an over or under you got right (league-moments.tsx).
+- **A market's night is in its money** (glance.ts worthMove: "no change" beside a team up $35), and an Outlast's is what it did to the total, a new castaway's points with it
+  (+11 everywhere; it was +6 on the card and +11 on the season's line).
+- **A finalist isn't greyed as gone home** on the team's faces (the user, 2026-12-21: "never out").
+**Marked as not applying:** *Your answers, over.* The season question by question is the game page's Your answers; the card ends on the season's line and the table.
+**The grid:** its pictures travel in the page (game-types-grid.js `--inline`), named by what's in them: the merges had renumbered them all, and 595 names passed the 511 files a
+version holds. A sports line read `view: 'chip'`, which isn't a view, and stopped the page's script at that frame: 'wa'.
+
 ## 2026-12-22 · Lane 7, part 15: the auction, and Home's and the Games row's last cells (the redesign lane, session 65; BACKLOG 622)
 
 "An auction draft" is an option of Start a game's Fantasy league, and the engine and the route have taken sealed bids since step A10, but no screen ever sent one: the

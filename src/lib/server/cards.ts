@@ -96,7 +96,8 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // part over the season, for its page (grid-8: GameView.season: goals, a market's worth, what changed; lane 8 part 4).
 // 26: a game's view names no moment that tells a still-in castaway's secret role (its weeks' moments and a starter's why).
 // 27: the merge of release-2 (26) and grid-8 (25) into the redesign (24) raised it, so a card made by any of the three is made again.
-export const CARDS_FORMAT = 27;
+// 28: a couch team's place is among the teams, a market's night in its money (lane 7 part 16).
+export const CARDS_FORMAT = 28;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).

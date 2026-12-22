@@ -24,7 +24,8 @@ import type { DrillState } from "./game-sheets";
 import { InPlaceQuestions, TwistChooser } from "./game-page-parts";
 import { Face } from "./parts";
 import { useRevealAsk } from "./reveal";
-import { glanceHow } from "@/lib/game/modules";
+import { amountOf, glanceHow } from "@/lib/game/modules";
+import { answerWords, verdictWords } from "./questions";
 import { howWonWords, lastedWords, poolSeat, standingWords } from "@/lib/game/pool-words";
 import { PersonTile, useLook } from "./people-look";
 import { GroupTag } from "./night-parts";
@@ -364,7 +365,9 @@ export function HowTheyWon({ show, wg, gl }: { show: ShowData; wg: GameView; gl:
     const run = Object.fromEntries(gl.field.map((x) => [x.playerId, w.map((_, i) => w.slice(0, i + 1).reduce((n, y) => n + (y.winners.includes(x.playerId) ? 1 : 0), 0))]));
     const [a, b] = gl.byPlace;
     if (!a || !b || a.value <= b.value) return null;
-    const led = ledFrom(run, a.playerId, w.map((x) => x.episode));
+    // Ahead alone from then on: level on episodes isn't leading (somebody else was 1st on points).
+    let led: number | null = null;
+    for (let i = w.length - 1; i >= 0 && Object.entries(run).every(([id, c]) => id === a.playerId || c[i] < run[a.playerId][i]); i--) led = w[i].episode;
     return (
       <p data-how-won className="mx-1 mt-2.5 text-row font-semibold leading-snug">
         {`Won by ${plural(a.value - b.value, show.words.episode.toLowerCase())}${led ? (led === wg.through ? " · took 1st in the finale" : led <= Math.max(1, wg.from ?? 1) ? " · led all season" : ` · led since ${epName(show.words, led, "short")}`) : ""}`}
@@ -392,7 +395,7 @@ export function HowTheyWon({ show, wg, gl }: { show: ShowData; wg: GameView; gl:
       </p>
     );
   }
-  const line = howTheyWon(wg, champ, rows[1] ?? null, { reached: reachedAt(wg)[champ.playerId] ?? null, once: wg.page.questions.length > 0 && wg.page.get === "none" && wg.page.questions.every((q) => q.section === "once"), ep: (n) => epName(show.words, n, "short"), bot: champ.bot, tie: tie.length ? tie : undefined, how: glanceHow(gl, wg), unit: wg.season?.worth ? "worth" : wg.page.facts.bank != null ? "bank" : "points" });
+  const line = howTheyWon(wg, champ, rows[1] ?? null, { reached: reachedAt(wg)[champ.playerId] ?? null, once: wg.plays.kind === "staged" || (wg.page.questions.length > 0 && wg.page.get === "none" && wg.page.questions.every((q) => q.section === "once")), ep: (n) => epName(show.words, n, "short"), bot: champ.bot, tie: tie.length ? tie : undefined, how: glanceHow(gl, wg), unit: wg.season?.worth ? "worth" : wg.page.facts.bank != null ? "bank" : "points" });
   return (
     <p data-how-won className="mx-1 mt-2.5 text-row font-semibold leading-snug">
       {line}
@@ -511,7 +514,9 @@ export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show:
   const mine = pointsOf(you.playerId);
   const best = mine.indexOf(Math.max(...mine));
   const worst = mine.indexOf(Math.min(...mine));
-  const epW = (i: number) => (i + 1 === T && wg.over ? "the finale" : epName(show.words, i + 1, "short"));
+  // (A game that ended before the season did, a race won or the last one left, ended in that episode: never "the finale".)
+  const finale = T >= (episodesOf(show) || T);
+  const epW = (i: number) => (i + 1 === T && wg.over && finale ? "the finale" : epName(show.words, i + 1, "short"));
   const head = (b: ReactNode, line?: ReactNode) => (
     <>
       <b className="type-head block">{b}</b>
@@ -532,7 +537,7 @@ export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show:
     );
   }
   if (gl.design.value === "streak") {
-    const picks = you.picks.filter((k) => k.correct !== null).slice(-12);
+    const picks = you.picks.filter((k) => k.correct !== null).slice(inCard ? -14 : -12);
     // Last one standing (round e3p): your exit and how far you lasted first, then right picks and the best streak.
     const row = wg.table.find((r) => r.playerId === you.playerId);
     const me = row && row.lives !== undefined ? poolSeat(row, Math.max(1, wg.from ?? 1), wg.through) : null;
@@ -542,7 +547,7 @@ export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show:
         {me
           ? head(N > 1 ? `${whose} · ${standingWords(me)} · lasted ${me.lasted} of ${of}` : `Your picks`, [me.made ? `right on ${me.right} of ${me.made} picks` : null, me.best ? `best streak ${me.best}` : null, me.boughtBack != null ? `bought back Ep ${me.boughtBack}` : null].filter(Boolean).join(" · "))
           : head(`${whose} · ${placeWords(you)} · ${num(you.value)} in a row`, `${you.you ? "Your" : `${you.first}'s`} picks · ${you.picks.filter((k) => k.correct).length} of ${you.you ? "your" : "their"} ${you.picks.length} stayed`)}
-        <div className="mt-2.5 grid gap-1" style={{ gridTemplateColumns: `repeat(${Math.max(6, Math.min(12, picks.length))}, minmax(0,1fr))` }}>
+        <div className="mt-2.5 grid gap-1" style={{ gridTemplateColumns: `repeat(${inCard ? 7 : Math.max(6, Math.min(12, picks.length))}, minmax(0,1fr))`, ...(inCard ? { gap: 8 } : {}) }}>
           {picks.map((k) => {
             const c = castOf(wg, k.castawayId);
             return (
@@ -586,18 +591,21 @@ export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show:
   // table's total less the episodes' running total: 500 for a bank, 0 for a game that starts from nothing), drawn as a dashed line.
   const run = gl.field.map((p) => Array.from({ length: T }, (_, i) => rows[p.playerId]?.find((s) => s.episode === i + 1)?.total ?? 0));
   const startOf = gl.field.map((p, pi) => (wg.table.find((r) => r.playerId === p.playerId)?.total ?? run[pi][T - 1] ?? 0) - (run[pi][T - 1] ?? 0));
-  const cum = run.map((c, pi) => [startOf[pi], ...c.map((v) => v + startOf[pi])]);
+  // A secret role's points come at the end, so they're on the last episode, never under the whole season ("1st going into the finale" of
+  // someone it lifted there).
+  const late = !!wg.roles;
+  const cum = run.map((c, pi) => (late ? [0, ...c.map((v, i) => (i === c.length - 1 ? v + startOf[pi] : v))] : [startOf[pi], ...c.map((v) => v + startOf[pi])]));
   const placeAt = (pi: number, e: number) => 1 + cum.filter((c, qi) => qi !== pi && c[e + 1] > cum[pi][e + 1]).length;
   const all = cum.flat();
   // The axis starts where the season did (the review of 2026-12-12: a bank's ran from 0, so 500 to 660 sat in the top of an empty
   // plot): a game that starts from something (a bank) from its lowest point, one that starts from nothing from 0.
   const hi = Math.max(...all), lo = startOf.some((v) => v > 0) ? Math.min(...all) : Math.min(0, ...all);
-  const W = 326, H = 136, L = 40, R = 40, Tp = 10, B = 22;
+  const W = 326, H = 136, L = 46, R = 50, Tp = 10, B = 22;
   const x = (e: number) => L + (e * (W - L - R)) / Math.max(1, T);
   const y = (v: number) => Tp + ((hi - v) * (H - Tp - B)) / Math.max(1, hi - lo);
   const yi = gl.field.indexOf(you);
   const line = (pi: number) => cum[pi].map((v, e) => `${x(e).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-  const start = startOf[yi];
+  const start = late ? 0 : startOf[yi];
   const endV = cum[yi][T];
   const before = T > 1 && N > 1 ? placeAt(yi, T - 2) : null;
   const end = placeAt(yi, T - 1);
@@ -609,21 +617,24 @@ export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show:
         ? `${num(start)} to start · ${num(endV)} at the end`
         : "Your points after each episode"
       : before !== null && before !== end
-        ? `${ord(before)} going into the finale · ${end > before ? "it dropped" : "it lifted"} ${you.you ? "you" : "them"} to ${ord(end)}`
+        ? `${ord(before)} going into ${finale ? "the finale" : epName(show.words, T, "short")} · ${end > before ? "it dropped" : "it lifted"} ${you.you ? "you" : "them"} to ${ord(end)}`
         : since != null && since > 1
           ? `Led from ${epName(show.words, since, "short")} to the end`
           : since === 1
             ? "Led from the first episode to the end"
             : before !== null
-              ? `${ord(before)} going into the finale · still ${ord(end)} at the end`
+              ? `${ord(before)} going into ${finale ? "the finale" : epName(show.words, T, "short")} · still ${ord(end)} at the end`
               : "Your points after each episode";
   const colour = look.colour(you.userId ?? you.playerId);
   const banked = typeof wg.page.facts.bank === "number";
+  // In what the game counts: a season of calls or lines never turns into points at the end.
+  const unit = gl.design.value === "calls" ? "calls" : gl.design.value === "lines" ? "lines" : "points";
+  const counted = unit === "calls" ? "Right calls" : unit === "lines" ? "Lines" : "Points";
   // A bank no night moved (a seat that never bet): no best or worst night to mark on its line.
   const flat = banked && mine.every((v) => !v);
   return (
     <section data-your-season className={box}>
-      {head(N === 1 ? `${whose} · ${banked ? `bank ${Math.round(you.value).toLocaleString("en-US")}` : plural(you.value, "point")}` : `${whose} · ${placeWords(you)} of ${N} · ${banked ? `bank ${Math.round(you.value).toLocaleString("en-US")}` : plural(you.value, "point")}`, story)}
+      {head(N === 1 ? `${whose} · ${banked ? `bank ${Math.round(you.value).toLocaleString("en-US")}` : amountOf(you.value, unit)}` : `${whose} · ${placeWords(you)} of ${N} · ${banked ? `bank ${Math.round(you.value).toLocaleString("en-US")}` : amountOf(you.value, unit)}`, story)}
       {/* Everyone's line behind yours (the user, 2026-12-20: "having some faded lines of other players ... could help the user track
           there strength and compare at the same time"): the sports lane's race graph, one component for both sides (decisions.md "Lane
           1, part 6"): yours the white line, the field grey, the leader a step stronger, a line's end its face and total, a face lighting
@@ -636,8 +647,8 @@ export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show:
             Object.fromEntries(gl.field.map((p, pi) => [p.userId ?? p.playerId, cum[pi].slice(1)])),
             (i) => epName(show.words, i, "short"),
           )}
-          caption="Points after each episode"
-          unit="Points"
+          caption={`${counted} after each episode`}
+          unit={counted}
           xLabels={Array.from({ length: T }, (_, i) => (i === 0 || i === T - 1 || (i % 4 === 0 && T - 1 - i >= 2) ? epName(show.words, i + 1, "short") : null))}
           lit={lit}
           onLit={setLit}
@@ -646,7 +657,7 @@ export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show:
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`Your points after each episode: ${cum[yi].slice(1).map((v) => num(v)).join(", ")}`} className="mt-2 text-badge" data-season-graph="points">
         {[...new Set([hi, lo, ...(start && Math.abs(y(start) - y(hi)) > 12 && Math.abs(y(start) - y(lo)) > 12 ? [start] : [])])].map((v) => (
           <text key={v} x={L - 8} y={y(v) + 4} textAnchor="end" className="fill-muted-foreground">
-            {num(v)}
+            {num(Math.round(v))}
           </text>
         ))}
         {start ? <line x1={x(0)} x2={x(T)} y1={y(start)} y2={y(start)} stroke="var(--muted-foreground)" strokeOpacity={0.5} strokeDasharray="3 4" /> : null}
@@ -661,7 +672,7 @@ export function YourSeason({ show, wg, gl, who = null, inCard = false }: { show:
           <circle key={e} cx={x(e + 1)} cy={y(v)} r={!flat && (e === best || e === worst) ? 5.5 : 3} fill={flat ? colour : e === best ? "var(--good)" : e === worst ? "var(--card)" : colour} stroke={!flat && e === worst && e !== best ? "var(--muted-foreground)" : "var(--card)"} strokeWidth={!flat && (e === best || e === worst) ? 2 : 0} />
         ))}
         <text x={x(T) + 8} y={y(endV) + 4} className="fill-foreground font-extrabold">
-          {num(endV)}
+          {num(Math.round(endV))}
         </text>
       </svg>
       )}
@@ -703,14 +714,14 @@ function exitOf(wg: GameView, gl: GlanceM): string {
 }
 
 /** The season's best, three at most: the best night, the best call (the season picks settled), who carried the winner. */
-export function SeasonBest({ show, wg, gl, champ, inCard = false }: { show: ShowData; wg: GameView; gl: GlanceM; champ: GPerson | null; inCard?: boolean }) {
+export function SeasonBest({ show, wg, gl, champ, inCard = false, lean = false }: { show: ShowData; wg: GameView; gl: GlanceM; champ: GPerson | null; inCard?: boolean; /** Under the season's line, which has said the best nights (the Games tab's card): no title, and never the best night again. */ lean?: boolean }) {
   const seasonId = show.header?.seasonId ?? "";
   const q = useGameQuestions(seasonId, wg.leagueId, null, true);
   const out: [string, string, string][] = [];
   let bn: { p: GPerson; ep: number; total: number } | null = null;
   for (const p of gl.field) for (const w of p.row.weeks ?? []) if (!bn || w.total > bn.total) bn = { p, ep: w.episode, total: w.total };
-  if (bn && bn.total > 0) out.push(["good", "Best night", `${bn.p.you ? "Your" : `${bn.p.first}'s`} ${epName(show.words, bn.ep, "short")}: ${signed(bn.total)}`]);
-  const settled = (q.data?.questions ?? []).filter((x) => x.asked === "once" && x.verdict?.state === "known");
+  if (bn && bn.total > 0 && !lean) out.push(["good", "Best night", `${bn.p.you ? "Your" : `${bn.p.first}'s`} ${epName(show.words, bn.ep, "short")}: ${signed(bn.total)}`]);
+  const settled = (q.data?.questions ?? []).filter((x) => x.asked === "once" && x.verdict?.state === "known" && (x.answer === "person" || x.answer === "group" || x.answer === "order"));
   const calls = settled.flatMap((x) => (x.people ?? []).filter((p) => (p.earned ?? 0) > 0).map((p) => ({ x, p }))).sort((a, b) => (b.p.earned ?? 0) - (a.p.earned ?? 0));
   if (calls[0]) {
     const { x, p } = calls[0];
@@ -729,7 +740,7 @@ export function SeasonBest({ show, wg, gl, champ, inCard = false }: { show: Show
   return (
     <section data-season-best className={inCard ? "" : "mt-5"}>
       {/* The end card's third card titles itself as its siblings do (a card title); in the Final tab it's a group's label. */}
-      <h2 className={inCard ? "type-head mb-2.5" : "type-label mb-2 text-muted-foreground"}>The season&apos;s best</h2>
+      {!lean && <h2 className={inCard ? "type-head mb-2.5" : "type-label mb-2 text-muted-foreground"}>The season&apos;s best</h2>}
       {out.slice(0, 3).map(([tone, tag, text]) => (
         <p key={tag} className="mb-2 flex items-baseline gap-2.5 text-row">
           <span className={`flex-none rounded-[4px] px-2 py-0.5 text-[11.5px] font-extrabold uppercase tracking-[0.06em] ${tone === "good" ? "bg-good/20 text-good" : "bg-secondary text-muted-foreground"}`}>{tag}</span>
@@ -758,7 +769,12 @@ export function YourSeasonPicks({ show, wg }: { show: ShowData; wg: GameView }) 
         const me = (x.people ?? []).find((p) => p.you);
         const pts = me?.earned ?? 0;
         let words: string;
-        if (!ids.length) {
+        if (ids.length && x.answer !== "person" && x.answer !== "group") {
+          // An over or under, a yes or no: your answer and what it came to ("You said over 6.5 · right, it was 11: over · +2").
+          const faces = new Map((q.data?.cast ?? []).map((c) => [c.id, c]));
+          const came = verdictWords(x, q.data!, faces);
+          words = `You said ${answerWords(x, x.mine, faces).toLowerCase()} · ${me?.right ? "right" : "wrong"}, ${came.charAt(0).toLowerCase()}${came.slice(1)}${pts ? ` · ${signed(pts)}` : ""}`;
+        } else if (!ids.length) {
           words = champ && x.answer === "person" ? `No call · ${firstName(champ.name)} won` : "No answer";
         } else if ((x.pick ?? 1) === 1) {
           const c = castOf(wg, ids[0]);

@@ -19,7 +19,7 @@ export function Block({ title, aside, id, className = "", children }: { title?: 
 
 /** A move's way in on a Games tab card: due, the ink on the raised fill (the strip above has the tab's one yellow: BACKLOG 623's four
  *  yellow dots); set or optional, the words alone. */
-export const moveButton = (due: boolean) => `nd-press relative inline-flex min-h-11 flex-none items-center justify-center whitespace-nowrap rounded-[3px] text-row font-bold ${due ? "bg-secondary px-4" : "-mr-2 px-2 text-muted-foreground"}`;
+export const moveButton = (due: boolean) => `nd-press relative inline-flex min-h-11 flex-none items-center justify-center whitespace-nowrap rounded-[3px] text-row font-bold ${due ? "bg-secondary px-4 outline-1 -outline-offset-1 outline-edge" : "-mr-2 px-2 text-muted-foreground"}`;
 
 /** A cast member's photo, cropped to the face; greyed once they're out. No photo: their initial on a tile. */
 export function Face({ src, name, out, className = "", ...props }: { src: string | null; name?: string; out?: boolean } & Omit<ComponentProps<"img">, "src">) {

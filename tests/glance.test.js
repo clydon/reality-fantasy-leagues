@@ -13,6 +13,7 @@ const { execFileSync } = require("child_process");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const G = jiti("../src/lib/game/glance.ts");
 const CW = jiti("../src/new/show/card-words.ts");
+const CR = jiti("../src/new/show/card-rows.ts");
 
 const grammar = fs.readFileSync(path.join(__dirname, "..", "src", "lib", "game", "game-page", "grammar.ts"), "utf8");
 const MAIN = [...grammar.match(/export type MainBlock =([^;]+);/)[1].matchAll(/"([a-z]+)"/g)].map((m) => m[1]);
@@ -97,6 +98,43 @@ test("each of the world's games has a glance in words, for the viewer, a friend,
       }
     }
   }
+});
+
+test("the card opened is one list: everyone once, in the order that wins, each with their night and the measure that wins (lane 7 part 16)", { timeout: 300000 }, () => {
+  const w = world();
+  const name = (c) => c.name.split(" ")[0];
+  for (const id of Object.keys(w.games)) {
+    const g = w.games[id].views.conor.game;
+    for (const watcher of [false, true]) {
+      const at = `${id}${watcher ? " as a watcher" : ""}`;
+      const gl = G.glanceOf(g, { watcher, next: w.episodes + 1 });
+      const l = CR.cardList({ whole: g, wholeGl: gl, played: g, playedGl: gl, n: g.through, ep: (n) => `Ep ${n}`, over: false, watcher, name });
+      const rows = l.groups.flatMap((x) => x.rows);
+      assert.equal(rows.length, g.table.length, `${at}: a row each`);
+      assert.equal(new Set(rows.map((r) => r.p.playerId)).size, rows.length, `${at}: someone twice`);
+      assert.ok(l.head.trim(), `${at}: the last column has no head`);
+      for (const r of rows) {
+        assert.ok(r.value.trim(), `${at}: ${r.p.first} has no standing`);
+        assert.equal(r.place === null, !!g.coop || l.groups.length > 1 || r.p.out, `${at}: a place where nobody's placed`);
+        for (const x of r.plays) assert.ok(x.name, `${at}: ${r.p.first} played someone with no name`);
+        if (watcher) assert.equal(r.bench ?? r.plays.find((x) => x.why)?.why ?? null, null, `${at}: yours' own lines in a watcher's list`);
+      }
+      const end = CR.cardList({ whole: g, wholeGl: gl, played: g, playedGl: gl, n: g.through, ep: (n) => `Ep ${n}`, over: true, watcher, name });
+      assert.equal(end.nightHead, null, `${at}: a night in the final table`);
+      if (g.coop) continue;
+      assert.deepEqual(rows.filter((r) => r.place !== null).map((r) => r.place), rows.filter((r) => r.place !== null).map((r) => r.place).sort((a, b) => a - b), `${at}: out of order`);
+    }
+  }
+  const list = (id) => {
+    const g = w.games[id].views.conor.game;
+    const gl = G.glanceOf(g, { next: w.episodes + 1 });
+    return CR.cardList({ whole: g, wholeGl: gl, played: g, playedGl: gl, n: g.through, ep: (n) => `Ep ${n}`, over: false, name });
+  };
+  assert.equal(list("lives").head, "Lives");
+  assert.ok(list("lives").groups[0].rows.every((r) => r.lives), "a pool on lives shows its hearts, never a streak");
+  assert.equal(list("matchup").head, "W–L–T");
+  assert.ok(list("matchup").groups[0].rows.every((r) => /^(beat|lost to|tied) |^sat it out$/.test(r.words ?? "")), "each row says whom they played");
+  assert.ok(list("race").groups[0].rows.every((r) => r.share >= 0 && r.share <= 1), "a race's row says how far along");
 });
 
 test("the spec's places draw their marks: a cut line, a race's finish, the playoffs' line, a pool's lives", { timeout: 300000 }, () => {

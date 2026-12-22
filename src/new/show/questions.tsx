@@ -891,10 +891,39 @@ type CallKind = "winner" | "top" | "order" | "other";
 const callKindOf = (q: QuestionView): CallKind =>
   q.answer === "order" ? "order" : q.answer === "person" && (q.pick ?? 1) > 1 ? "top" : q.answer === "person" && /\bwin/i.test(q.ask) ? "winner" : "other";
 const callTitle = (q: QuestionView) => ({ winner: "Winner", top: `Final ${["", "one", "two", "three", "four", "five"][q.pick ?? 0] ?? q.pick}`, order: "Boot order", other: q.ask })[callKindOf(q)];
-const idList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" ? [v] : []);
+export const idList = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" ? [v] : []);
 const gone = (c: CallCast | undefined) => !!c && c.left && !c.won;
 /** Who has gone home so far as you've seen, first out first (place: the first boot finished last). */
 export const bootsOf = (cast: CallCast[]) => cast.filter(gone).sort((a, b) => (a.out ?? 99) - (b.out ?? 99) || (b.place ?? 0) - (a.place ?? 0));
+
+/** A game of season calls before a point (C13): the most each person's calls can still score at your mark (a call's points for each pick still
+ *  standing; the boot order's for each place still in reach), the most first, and whom each picked to win. Empty while none has locked. */
+export function stillIn<P extends { playerId: string; you: boolean }>(d: GameQuestions, cast: CallCast[], people: P[]): (P & { most: number; winner: { id: string; photo: string | null; gone: boolean } | null })[] {
+  const qs = d.questions.filter((q) => q.asked === "once");
+  if (qs.every((q) => q.status !== "closed")) return [];
+  const by = new Map(cast.map((c) => [c.id, c]));
+  const boots = bootsOf(cast);
+  const alive = (id: string) => !gone(by.get(id));
+  const saidOf = (q: QuestionView, pid: string) => idList(q.people.find((p) => p.playerId === pid)?.answer);
+  const most = (pid: string) =>
+    qs.reduce((n, q) => {
+      const ids = saidOf(q, pid);
+      const k = callKindOf(q);
+      if (k === "order") return n + ids.filter((id, i) => (i < boots.length ? boots[i].id === id : alive(id))).length * q.points;
+      if (k === "winner" || k === "top") return n + ids.filter(alive).length * q.points;
+      return n + (ids.length || q.people.some((p) => p.playerId === pid) ? q.points : 0);
+    }, 0);
+  const won = qs.find((q) => callKindOf(q) === "winner") ?? null;
+  return people
+    .map((p) => {
+      const c = won ? by.get(saidOf(won, p.playerId)[0] ?? "") : undefined;
+      return { ...p, most: most(p.playerId), winner: c ? { id: c.id, photo: c.photo, gone: gone(c) } : null };
+    })
+    .sort((a, b) => b.most - a.most || Number(b.you) - Number(a.you));
+}
+
+/** The questions of episode `n` that have closed and somebody answered, in the sheet's order. */
+export const shownAsks = (d: GameQuestions, n: number): QuestionView[] => d.questions.filter((q) => q.episode === n && q.status === "closed" && q.people.length > 0);
 
 /** Where a season call stands at your mark, in a line: "Sharonda · still in", "All 3 still in", "5 of 5 in place · you said Cristian next". */
 export function callStands(q: QuestionView, mine: unknown, cast: CallCast[]): string {
@@ -1154,20 +1183,8 @@ function BootBoard({ q, cast, order, said, who }: { q: QuestionView; cast: CallC
  * first. The ladder takes over once a point exists.
  */
 export function StillInPlay({ d, cast, people }: { d: GameQuestions; cast: CallCast[]; people: { playerId: string; userId: string | null; name: string; you: boolean; bot?: boolean }[] }) {
-  const qs = d.questions.filter((q) => q.asked === "once");
-  if (qs.every((q) => q.status !== "closed")) return null;
-  const by = new Map(cast.map((c) => [c.id, c]));
-  const boots = bootsOf(cast);
-  const alive = (id: string) => !gone(by.get(id));
-  const most = (pid: string) =>
-    qs.reduce((n, q) => {
-      const ids = idList(q.people.find((p) => p.playerId === pid)?.answer);
-      const k = callKindOf(q);
-      if (k === "order") return n + ids.filter((id, i) => (i < boots.length ? boots[i].id === id : alive(id))).length * q.points;
-      if (k === "winner" || k === "top") return n + ids.filter(alive).length * q.points;
-      return n + (ids.length || q.people.some((p) => p.playerId === pid) ? q.points : 0);
-    }, 0);
-  const rows = people.map((p) => ({ ...p, most: most(p.playerId) })).sort((a, b) => b.most - a.most || Number(b.you) - Number(a.you));
+  const rows = stillIn(d, cast, people);
+  if (!rows.length) return null;
   return (
     <section data-still-in-play className="rounded-[4px] bg-card p-3.5">
       <b className="type-label block text-muted-foreground">Still in play</b>
@@ -1837,7 +1854,7 @@ export function SheetDoor({ target, gone, night }: { target: SheetTarget & { epi
  * their marks (four at most); a bank's settled bets ("Carter +100", "No idol +50", "and 2 more"); a ranking's boot as you ranked them;
  * season calls, your winner and final three (one out dimmed). `out`: who's gone home as far as you've seen. Nothing while it loads.
  */
-export function SheetNight({ seasonId, leagueId, episode, out }: { seasonId: string; leagueId: string; episode: number; out: Set<string> }) {
+export function SheetNight({ seasonId, leagueId, episode, out, bare = false }: { seasonId: string; leagueId: string; episode: number; out: Set<string>; /** The card's night says it when there's nothing here (lane 7 part 16): draw nothing. */ bare?: boolean }) {
   const r = useGameQuestions(seasonId, leagueId, episode);
   const d = r.data;
   if (!d) return <span aria-hidden className="block h-11" />;
@@ -1862,7 +1879,7 @@ export function SheetNight({ seasonId, leagueId, episode, out }: { seasonId: str
         {rows.slice(0, 3).map((x) => (
           <span key={x.key} className="flex flex-none items-baseline gap-1">
             <b className="text-detail font-semibold">{x.who}</b>
-            <b className={`type-num text-num-row font-normal ${x.net > 0 ? "text-good" : "text-muted-foreground"}`}>{x.net > 0 ? `+${n0(x.net)}` : x.net < 0 ? `−${n0(-x.net)}` : "back"}</b>
+            <b className={`type-num text-num-row font-normal ${x.net > 0 ? "text-good" : "text-muted-foreground"}`}>{x.net > 0 ? `+${n0(x.net)}` : x.net < 0 ? `−${n0(-x.net)}` : "refunded"}</b>
           </span>
         ))}
         {rows.length > 3 && <small className="type-small flex-none text-muted-foreground">and {rows.length - 3} more</small>}
@@ -1882,7 +1899,7 @@ export function SheetNight({ seasonId, leagueId, episode, out }: { seasonId: str
               <Face src={c.photo} name={c.name} out={gone} className={`size-7 rounded-[2px] text-detail ${gone ? "opacity-45" : ""}`} />
               <span className="flex flex-col leading-tight">
                 <b className={`text-detail font-semibold ${gone ? "text-muted-foreground" : ""}`}>{first(c.name)}</b>
-                <small className="text-badge text-muted-foreground">{gone ? "Out" : "Still in"}</small>
+                {(gone || !bare) && <small className="text-badge text-muted-foreground">{gone ? "Out" : "Still in"}</small>}
               </span>
             </span>
           ) : null;
@@ -1890,12 +1907,19 @@ export function SheetNight({ seasonId, leagueId, episode, out }: { seasonId: str
       </span>
     );
   }
-  if (!tonight.length) return quiet(`No answers on Ep ${episode}`);
+  if (!tonight.length) return bare ? null : quiet(`No answers on Ep ${episode}`);
   return (
     <span data-sheet-night="answers" className="flex items-center gap-2.5">
-      {tonight.slice(0, 4).map((q) => (
-        <MarkedAnswer key={q.id} q={q} cast={cast} size={28} />
-      ))}
+      {(bare ? tonight.filter((q) => q.verdict?.state !== "off") : tonight).slice(0, 4).map((q) =>
+        bare && typeof mineOf(q) === "string" && cast.has(mineOf(q) as string) ? (
+          <span key={q.id} className="flex items-center gap-2">
+            <MarkedAnswer q={q} cast={cast} size={28} />
+            <b className="text-detail font-semibold text-foreground">{first(cast.get(mineOf(q) as string)!.name)}</b>
+          </span>
+        ) : (
+          <MarkedAnswer key={q.id} q={q} cast={cast} size={28} />
+        )
+      )}
     </span>
   );
 }

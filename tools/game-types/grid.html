@@ -128,7 +128,7 @@ footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line)
 
 <div class="wrap">
   <header class="top">
-    <div class="eyebrow">The game-type plan · 21 Dec 2026 · lanes 1 to 5 done: the glance views and lifecycle cards; lineups and head to head; drafts and seasons; pools and survival; questions, calls, bingo and bets</div>
+    <div class="eyebrow">The game-type plan · 22 Dec 2026 · the fourteen games you can start on a show are built on every view; still open: a captain, double points, bingo and trivia on some views, and part of sport</div>
     <h1>Game types, every view</h1>
     <p>48 modules, the parts every kind of game is drawn from, against the 8 places a game shows up, in each of its 6 stages. Each square says whether that module is built there today. Tap one to see what it should show.</p>
   </header>
@@ -156,7 +156,7 @@ footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line)
 
   <section aria-labelledby="cat-h">
     <h2 id="cat-h">The catalog</h2>
-    <p class="muted">Each module at four sizes. <b>G</b> the glance line (a chip, the plate, the bell). <b>C</b> the card (Tonight, the Games row, the watch along's row). <b>E</b> the expander, one tap down. <b>F</b> the full tab.</p>
+    <p class="muted">Each module at four sizes. <b>G</b> the glance line (a chip, the plate, the bell). <b>C</b> the card (the Games tab, the Games row, the watch along's row). <b>E</b> the expander, one tap down. <b>F</b> the full tab.</p>
     <div class="catgrid" id="catalog"></div>
   </section>
 
@@ -177,6 +177,8 @@ footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line)
 
 <script>
 const DATA = /*DATA*/null;
+// The pictures travel in the page (--inline): each once, however many cells it closes.
+if (DATA.pics) DATA.frames.forEach((f) => { f.img = DATA.pics[f.img]; });
 const $ = (s) => document.querySelector(s);
 const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === 'class') e.className = v; else if (k === 'text') e.textContent = v; else e.setAttribute(k, v); } for (const k of kids) if (k != null) e.append(k); return e; };
 const NAMES = { B: 'Built', P: 'Partly built', D: 'Designed', M: 'Missing', '-': 'Not here' };

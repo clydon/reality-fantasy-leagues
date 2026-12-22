@@ -9,6 +9,8 @@
 //   claim-W1.. the waivers page's first claim sheet opened (its swap or slot: who's free, holders' faces, the taken greyed at its foot)
 //   chip-W1.. the overview with that witness's chip opened (its row: the fact, your people), before its door
 //   pages     every game's page and all its tabs in one browser, each tab's words in pages.json (--ws=W19,W5 --tabs=standings; the quick way)
+//   cards     every game's card on the Games tab, closed and opened, a frame each (closed-W1.png, open-W1.png) and their words in
+//             cards.json (--ws=W19,W5; the quick way); cards-top.png is the tab's first view (lane 7 part 16)
 //   taps      something on a page tapped, the whole page after (--tap="W1@standings@[data-scrub] button:first-child*3;W1@?ep=3@")
 //   each      every game's row and door on one watch along, a frame each and their words in each.json (--ws=W19,W5; the quick way)
 //   pair-W1.. the door with its first differing pair opened (a lineup game's moments; lane 7 part 10)
@@ -47,7 +49,7 @@ const H = Number(arg("height", "844"));
 const OUT = arg("out", path.join(".ui-atlas", "stories", "game-types"));
 const ALL = ["home", "games", "bell", "tonight", "board", "open-W1", "page-W1", "page-W2", "page-W3", "wa", "door-W1", "door-W2", "door-W3", "reveal"];
 const VIEWS = arg("views", ALL.join(",")).split(",");
-const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals", W5: "Best Ball Bash", W14: "Race to", W14b: "Secret Roles", W15: "Weeks Won", W17: "Guillotine", W18: "The Market", W20: "Tribe Lineup", W17r: "Cut & Redraft", W17r1: "Cut & Redraft · Guillotine", W17r2: "Cut & Redraft · New draft", W6: "Pick Two", W7: "Nine Lives", W16: "Together", W8: "Called It", W9: "Long Game", W10: "Weekly Calls", W11: "Bingo Night", W12: "Bank Night", W13: "Sure Thing", W19: "Weekly Goals", W21: "Duel Picks", W22: "One From Each" };
+const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals", W5: "Best Ball Bash", W14: "Race to", W14b: "Secret Roles", W15: "Weeks Won", W17: "Guillotine", W18: "The Market", W20: "Tribe Lineup", W17r: "Cut & Redraft", W17r1: "Cut & Redraft · Guillotine", W17r2: "Cut & Redraft · New draft", W6: "Pick Two", W7: "Nine Lives", W16: "Together", W8: "Called It", W9: "Long Game", W10: "Weekly Calls", W11: "Bingo Night", W12: "Bank Night", W13: "Sure Thing", W19: "Weekly Goals", W21: "Duel Picks", W22: "One From Each", W23: "Over or Under" };
 /** Every witness a world can hold (a view of one the world hasn't made says "none"). */
 const WS = Object.keys(NAMES);
 
@@ -212,6 +214,33 @@ const STEPS = {
       await board.evaluate((el) => el.scrollIntoView({ block: "start" }));
       await p.evaluate(() => scrollBy(0, -150));
       await settle(p, 600);
+    },
+  },
+  // Every game's card on the Games tab (lane 7 part 16), the folded ones too: closed, then opened in place, each alone.
+  cards: {
+    go: async (p, dir) => {
+      await goto(p, `${show}/games`);
+      await p.locator("[data-game-card]").first().waitFor({ timeout: 30000 }).catch(() => {});
+      await settle(p, 800);
+      await p.screenshot({ path: path.join(dir, "cards-top.png") });
+      for (const f of ["[data-games-fold]", "[data-games-couch-fold]", "[data-finished-fold]"]) await tap(p.locator(f).first());
+      await p.setViewportSize({ width: W, height: 2400 });
+      await p.addStyleTag({ content: "nav{visibility:hidden!important}" });
+      await settle(p, 500);
+      const said = {};
+      for (const w of arg("ws", WS.join(",")).split(",")) {
+        const card = league(w) ? p.locator(`[data-game-card="${league(w)}"]`).first() : null;
+        if (!card || !(await card.count())) continue;
+        await card.screenshot({ path: path.join(dir, `closed-${w}.png`) });
+        said[w] = [(await card.innerText()).replace(/\s+/g, " ")];
+        if (!(await tap(card.locator("[data-board-toggle]").first()))) continue;
+        await settle(p, 500);
+        await card.screenshot({ path: path.join(dir, `open-${w}.png`) });
+        said[w].push((await card.innerText()).replace(/\s+/g, " "));
+        await tap(card.locator("[data-board-toggle]").first());
+      }
+      await p.setViewportSize({ width: W, height: H });
+      fs.writeFileSync(path.join(dir, "cards.json"), JSON.stringify(said, null, 2));
     },
   },
   "open-W1": {

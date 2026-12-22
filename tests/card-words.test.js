@@ -39,8 +39,13 @@ test("the last episode: whole words, never pts; the night's best, yours or level
   assert.equal(said(W.nightWords(last(), { kind: "points" })), "+5 points · best: Riley +6");
   assert.equal(said(W.nightWords(last({ words: "+1", unit: "pt" }), { kind: "points" })), "+1 point · best: Riley +6");
   assert.equal(said(W.nightWords(last({ best: { name: "You", value: "+5" } }), { kind: "points" })), "+5 points · the night's best");
-  assert.equal(said(W.nightWords(last({ best: { name: "Alex", value: "+5" } }), { kind: "points" })), "+5 points · level with Alex for best");
-  assert.equal(said(W.nightWords(last({ words: "Won it", unit: "" }), { kind: "week" })), "you won it");
+  assert.equal(said(W.nightWords(last({ best: { name: "Alex", value: "+5" } }), { kind: "points" })), "+5 points · tied with Alex for best");
+  assert.equal(said(W.nightWords(last({ words: "Won it", unit: "", best: { name: "You", value: "+5" } }), { kind: "week" })), "you won it");
+  // Shared, it says so: nobody alone is the best of four level (lane 7 part 16's check).
+  assert.equal(said(W.nightWords(last({ best: { name: "Riley", value: "+5", also: ["You"] } }), { kind: "points" })), "+5 points · tied with Riley for best");
+  assert.equal(said(W.nightWords(last({ best: { name: "Riley", value: "+5", also: ["You", "Jordan", "Sam"], all: true } }), { kind: "points" })), "+5 points · same as everyone");
+  assert.equal(said(W.nightWords(last({ best: { name: "Riley", value: "+6", also: ["Sam"] } }), { kind: "points" })), "+5 points · best: Riley and Sam +6");
+  assert.equal(said(W.nightWords(last({ words: "Won it", unit: "", best: { name: "Riley", value: "+5", also: ["You"] } }), { kind: "week" })), "you and Riley won it");
   assert.equal(W.nightWords(last({ ep: 0 }), { kind: "points" }), null);
   assert.equal(W.nightWords(last({ moved: -1 }), { kind: "points" }).moved, -1);
 });
@@ -72,14 +77,6 @@ test("a pool's night names the pick; lives and lines in words", () => {
 test("a market's night is money, and nothing moved is said", () => {
   assert.equal(said(W.nightWords(last({ words: "−4", unit: "", best: { name: "Riley", value: "+16" } }), { kind: "points", money: true })), "−$4 · best: Riley +$16");
   assert.equal(said(W.nightWords(last({ words: "0", unit: "", best: null }), { kind: "points" })), "no change");
-});
-
-test("the bench is said when someone on it beat a starter", () => {
-  const row = (bench) => ({ plays: [{ pts: 2.5 }, { pts: 1 }], bench });
-  assert.equal(W.benchWords(row([{ id: "a", pts: 5 }, { id: "b", pts: 1 }]), (id) => id.toUpperCase()), "On your bench: A +5");
-  assert.equal(W.benchWords(row([{ id: "b", pts: 0.5 }]), String), null);
-  assert.equal(W.benchWords({ plays: [], bench: [{ id: "a", pts: 5 }] }, String), null);
-  assert.equal(W.benchWords(null, String), null);
 });
 
 const cast = ["Jelly", "Sharonda", "Danny", "Jenna", "Eric", "Mike", "Devin", "Thien"].map((name, i) => ({ id: `c${i}`, name, left: false, out: null }));
@@ -159,7 +156,7 @@ test("a sheet of questions and a card come from the glance; one answer is named"
   const [due] = moves([], now({ state: "due", title: "Answer 4 questions", editor: "answers" }), { until: "Locks Wed 8 PM" });
   assert.deepEqual([due.title, due.line, due.action, due.due], ["Answer 4 questions", "Locks Wed 8 PM", "Answer", true]);
   const [set] = moves([], now({ state: "set", title: "Answered", editor: "answers" }), { said: "Danny Kilby" });
-  assert.deepEqual([set.title, set.action, set.set], ["Your answer: Danny Kilby", "Change", true]);
+  assert.deepEqual([set.title, set.action, set.set], ["Your answer: Danny", "Change", true]);
   assert.equal(moves([], now({ state: "due", title: "Tick your card", editor: "tick" }))[0].action, "Open");
   // A card is ticked as it airs: its airtime is no lock.
   assert.equal(moves([], now({ state: "due", title: "Tick your card", sub: "Tick a square when it happens", editor: "tick" }), { until: "Locks Wed 8 PM" })[0].line, "Tick a square when it happens");

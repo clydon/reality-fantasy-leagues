@@ -271,7 +271,7 @@ export function EpisodesWonPart({ show, wg, gl, onNight }: Own & { onNight?: (ep
   const least = Math.min(...margins.map((x) => x.margin!));
   const close = margins.filter((x) => x.margin === least);
   return (
-    <Part title={won.size ? "Who won each episode" : "One winner every episode"} aside={!won.size ? `${plural(eps.length, "episode")}` : margins.length > 1 && close.length === 1 ? `closest: ${epName(show.words, close[0].episode, "short")}, by ${num(least)}` : null} data="weeks">
+    <Part title={won.size ? "Who won each episode" : "One winner every episode"} aside={!won.size ? `${plural(eps.length, "episode")}` : margins.length > 1 && close.length === 1 && ![...won.values()].some((x) => x.winners.length > 1) ? `closest: ${epName(show.words, close[0].episode, "short")}, by ${num(least)}` : null} data="weeks">
       <ol className="mt-3 grid gap-x-1 gap-y-3" style={{ gridTemplateColumns: `repeat(${eps.length === 8 ? 8 : 7}, minmax(0, 1fr))` }}>
         {eps.map((n) => {
           const x = won.get(n) ?? null;
@@ -416,6 +416,22 @@ export function GoalsSeason({ gl, wg }: Pick<Own, "gl" | "wg">) {
 
 // ---------- the couch together ----------
 
+/** The couch's nights: a tick each it was saved, a broken heart each it cost a life. */
+export function CoopNights({ show, wg }: Pick<Own, "show" | "wg">) {
+  const asked = [...(wg.coop?.nights ?? [])].filter((n) => n.answers.length).sort((a, b) => a.episode - b.episode);
+  if (!asked.length) return null;
+  return (
+    <ol className="mt-3 grid grid-cols-7 gap-x-1 gap-y-2.5">
+      {asked.map((n) => (
+        <li key={n.episode} role="img" aria-label={`${epName(show.words, n.episode, "short")}: ${n.saved ? "saved" : "lost a life"}`} className="flex flex-col items-center gap-1">
+          <span className="type-caption text-muted-foreground">{n.episode}</span>
+          {n.saved ? <Check aria-hidden strokeWidth={3} className="size-[18px] text-good" /> : <HeartCrack aria-hidden className="size-[18px] text-foreground" />}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** Together: the lives, a heart an episode (kept or lost), then how often each was right, most first; never places. */
 export function TogetherPart({ show, wg, gl }: Own) {
   const c = wg.coop;
@@ -442,16 +458,7 @@ export function TogetherPart({ show, wg, gl }: Own) {
         {wg.over && c.result !== "lost" && asked.length ? ` · through all ${asked.length} nights` : ""}
         {rest > 0 ? ` · ${plural(rest, "night")} to get through` : ""}
       </p>
-      {asked.length > 0 && (
-        <ol className="mt-3 grid grid-cols-7 gap-x-1 gap-y-2.5">
-          {asked.map((n) => (
-            <li key={n.episode} role="img" aria-label={`${epName(show.words, n.episode, "short")}: ${n.saved ? "saved" : "lost a life"}`} className="flex flex-col items-center gap-1">
-              <span className="type-caption text-muted-foreground">{n.episode}</span>
-              {n.saved ? <Check aria-hidden strokeWidth={3} className="size-[18px] text-good" /> : <HeartCrack aria-hidden className="size-[18px] text-foreground" />}
-            </li>
-          ))}
-        </ol>
-      )}
+      <CoopNights show={show} wg={wg} />
       {people.some((p) => p.of > 0) && (
         <ul className="mt-3">
           {people.map(({ x, right, of, alone }) => (
@@ -725,6 +732,12 @@ function StakesNext({ top, points }: { top: number; points: number }) {
 
 /** Couch teams with someone on two of them (a draw's before it's kept, too). */
 const teamed = (wg: GameView) => (wg.teams?.teams.filter((t) => t.members.length).length ?? 0) > 1;
+
+/** Whether a game has a picture of its own before the start (OwnBefore draws one). */
+export function hasOwnBefore(wg: GameView): boolean {
+  const f = wg.page.facts;
+  return (wg.page.stages?.filter((s) => !s.alongside).length ?? 0) > 1 || teamed(wg) || !!f.raceTo || !!wg.coop || !!wg.season?.first || wg.page.rank === "weeks" || !!wg.card?.next || !!f.cut?.every || wg.page.questions.some((q) => q.control === "confidence" || q.riders.some((r) => r.kind === "rank"));
+}
 
 /** Before the start, the game set out and not yet played: its own picture at zero (the shape's A2). Null for one whose people say it all. */
 export function OwnBefore({ show, wg, gl, stages, lines = [], drill }: Own & { stages: StageStep[]; lines?: { key: string; name: string; line: string }[]; drill: Drill }) {
