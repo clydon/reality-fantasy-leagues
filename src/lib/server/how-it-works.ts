@@ -66,7 +66,7 @@ export async function seasonHowItWorks(user: SessionUser, seasonId: string, couc
     // A game stored without its people (a Pick'em: db.ts fillPeople) is given its season's, for the cast below.
     const [{ rows }, book] = await Promise.all([
       pool.query("SELECT player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2", [game.leagueId, user.id]),
-      rulebookForLeague(shared, { leagueId: game.leagueId, settings: state.settings }),
+      rulebookForLeague(shared, { leagueId: game.leagueId, settings: state.settings, season: seasonId }),
       fillPeople(pool, state),
     ]);
     const view = StateLogic.GhostLogic.viewFor(state, rows[0]?.player_id ?? null, mark);

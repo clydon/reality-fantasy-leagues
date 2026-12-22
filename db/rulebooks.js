@@ -179,10 +179,16 @@ async function seasonIdOf(db, settings) {
   return r ? r.id : null;
 }
 
-/** The rulebook a league plays by, as stored: its own copy, else its season's, else null. Reads only. */
-async function rulebookForLeague(db, { leagueId, settings }) {
+const OWN_RULEBOOK = "SELECT r.* FROM rulebooks r JOIN leagues l ON l.rulebook_id = r.id WHERE l.id=$1 AND r.status <> 'archived'";
+/** The rulebook a league plays by, as stored: its own copy, else its season's, else null. Reads only. `season`: its season's id, from whoever
+ *  knows it already, and both are asked for at once, not three trips in a row (a pool only, never a write's one connection). */
+async function rulebookForLeague(db, { leagueId, settings, season = null }) {
+  if (leagueId && season) {
+    const [own, theirs] = await Promise.all([one(db, OWN_RULEBOOK, [leagueId]), seasonRulebook(db, season)]);
+    return own ? rowOut(own) : theirs;
+  }
   if (leagueId) {
-    const own = await one(db, "SELECT r.* FROM rulebooks r JOIN leagues l ON l.rulebook_id = r.id WHERE l.id=$1 AND r.status <> 'archived'", [leagueId]);
+    const own = await one(db, OWN_RULEBOOK, [leagueId]);
     if (own) return rowOut(own);
   }
   const seasonId = await seasonIdOf(db, settings);

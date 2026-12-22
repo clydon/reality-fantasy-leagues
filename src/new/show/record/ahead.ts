@@ -20,20 +20,26 @@ export function useFirstReads(seasonId: string, show: ShowData, n: number) {
 }
 
 /** From Tonight, quietly, so a tap on Episodes finds your last one there: once Tonight is whole, nothing on screen is still being read and the
- *  phone has nothing else to do. */
+ *  phone has nothing else to do. Only what the phone hasn't kept, or kept before the season moved on (readEpisodeAhead): asked on every visit,
+ *  opened or not, it was a second of the live server each time (docs/PLAN-speed.md). */
 export function useEpisodesAhead(show: ShowData) {
   const client = useQueryClient();
   const seasonId = show.header?.seasonId ?? null;
   const couchId = show.couch?.id ?? null;
   const n = latestSeen(show);
   const on = useShown() && !show.readOnly;
+  // When that episode's results were made final, once they are: what was read before then has the early ones.
+  const row = show.episodes?.episodes.find((e) => e.number === n);
+  const finalAt = Date.parse(row?.finalAt ?? "") || 0;
+  const mark = n && row?.stage ? n : 0;
+  const fixed = show.episodes?.fixed?.ids.join() ?? "";
   useEffect(() => {
     if (!on || !seasonId || !n) return;
     let timer = 0;
     let idle = 0;
     const ask = () => {
       if (document.hidden || client.isFetching({ predicate: (q) => q.getObserversCount() > 0 })) timer = window.setTimeout(ask, 400);
-      else readEpisodeAhead(client, seasonId, couchId, n);
+      else readEpisodeAhead(client, seasonId, couchId, n, { mark, movedAt: finalAt <= Date.now() ? finalAt : 0, fixed: fixed ? fixed.split(",") : [] });
     };
     timer = window.setTimeout(() => {
       if ("requestIdleCallback" in window) idle = window.requestIdleCallback(ask);
@@ -43,5 +49,5 @@ export function useEpisodesAhead(show: ShowData) {
       clearTimeout(timer);
       if (idle) window.cancelIdleCallback(idle);
     };
-  }, [on, seasonId, couchId, n, client]);
+  }, [on, seasonId, couchId, n, mark, finalAt, fixed, client]);
 }

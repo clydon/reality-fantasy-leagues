@@ -1138,11 +1138,17 @@ const shapesRead = (seasonId: string, episode: number) =>
   });
 export const useEpisodeShapes = (seasonId: string, episode: number, enabled = true) => useQuery({ ...shapesRead(seasonId, episode), enabled });
 
-/** What an episode's page is drawn from, asked for before anyone opens it (show/record/ahead.ts). What's here and fresh isn't asked for again. */
-export function readEpisodeAhead(client: QueryClient, seasonId: string, couchId: string | null, episode: number) {
-  void client.prefetchQuery(recordRead(seasonId, couchId));
-  void client.prefetchQuery(shapesRead(seasonId, episode));
-  void client.prefetchQuery(fixesRead(seasonId, couchId));
+/** What an episode's page is drawn from, asked for before anyone opens it (show/record/ahead.ts). Only what the phone hasn't got, or has from
+ *  before the season moved on: an episode with results seen since (`mark`), its results made final since (`movedAt`), a fix since (`fixed`: those
+ *  Tonight tells of). The rest opens as it is and asks again then, as any page kept does. */
+export function readEpisodeAhead(client: QueryClient, seasonId: string, couchId: string | null, episode: number, o: { mark: number; movedAt: number; fixed: string[] }) {
+  const [record, shapes, fixes] = [recordRead(seasonId, couchId), shapesRead(seasonId, episode), fixesRead(seasonId, couchId)];
+  const readAt = (key: readonly unknown[]) => client.getQueryState(key)?.dataUpdatedAt ?? 0;
+  const known = client.getQueryData(fixes.queryKey)?.fixes;
+  const news = o.fixed.some((id) => known?.find((f) => f.id === id)?.state !== "fixed");
+  if (news || (client.getQueryData(record.queryKey)?.mark ?? -1) < o.mark || readAt(record.queryKey) < o.movedAt) void client.prefetchQuery(record);
+  if (!client.getQueryData(shapes.queryKey)) void client.prefetchQuery(shapes);
+  if (news || !known || readAt(fixes.queryKey) < o.movedAt) void client.prefetchQuery(fixes);
 }
 
 // ---- Fixes to an episode's results, from the Episodes tab (server/result-fixes.ts; docs/PLAN-episodes-tab.md part 2). ----

@@ -25,7 +25,7 @@ import { botAvailable, mayFill } from "./episode-recaps";
 import { changeHere, ruleHere, storedOf, type HereFix } from "./fix-here";
 import { CHANGED_SINCE, heldOn, writeFix } from "./fix-write";
 import { seenThrough } from "./guard";
-import { leagueStates } from "./league-states";
+import { leagueStates, readStates } from "./league-states";
 import type { ScoreBook } from "./live-results";
 import { notifyFixSettled, notifyOpinion } from "./push-events";
 import { leftOutOfBroadcasts } from "./push-targets";
@@ -309,18 +309,24 @@ interface Asker {
 }
 async function askerOf(user: SessionUser, seasonId: string, couchId: string | null): Promise<Asker> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
+  // Side by side, the door's own answer first.
+  const asked = Promise.all([
+    games(user.id, couchId ? { couchIds: [couchId], seasonId } : { mine: true, seasonId }),
+    // A test couch (test-couch.ts) mimics a real one's games: never a couch of its own here.
+    pool.query<{ n: number }>(
+      `SELECT count(DISTINCT COALESCE(l.couch_id::text, l.id::text))::int AS n FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId'
+         JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
+        WHERE ss.id = $1 AND l.deleted_at IS NULL AND COALESCE(l.settings->>'archivedAt', '') = '' AND NOT EXISTS (SELECT 1 FROM test_couches t WHERE t.couch_id = l.couch_id)`,
+      [seasonId]
+    ),
+  ]);
+  asked.catch(() => {}); // awaited below
   if (couchId) await requireCouch(user, couchId);
   else await mayFill(user.id, seasonId);
-  const list = (await games(user.id, couchId ? { couchIds: [couchId], seasonId } : { mine: true, seasonId })).filter((g) => !g.archived && !g.liveCall);
+  const [every, { rows }] = await asked;
+  const list = every.filter((g) => !g.archived && !g.liveCall);
   const admin = isSuperAdminUser(user);
   const runs = list.filter((g) => g.yourRole === "commissioner" || g.yourRole === "admin").map((g) => ({ id: g.leagueId, name: g.name }));
-  // A test couch (test-couch.ts) mimics a real one's games: never a couch of its own here.
-  const { rows } = await pool.query<{ n: number }>(
-    `SELECT count(DISTINCT COALESCE(l.couch_id::text, l.id::text))::int AS n FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId'
-       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
-      WHERE ss.id = $1 AND l.deleted_at IS NULL AND COALESCE(l.settings->>'archivedAt', '') = '' AND NOT EXISTS (SELECT 1 FROM test_couches t WHERE t.couch_id = l.couch_id)`,
-    [seasonId]
-  );
   return { here: list.map((g) => ({ id: g.leagueId, name: g.name, yours: !!g.yourRole })), runs, hand: handOf({ admin, runs: runs.length > 0, couches: rows[0].n }) };
 }
 
@@ -518,7 +524,7 @@ export async function settleFix(id: string, v: Verdict, from: FixState[] = ["che
   }
 
   const leagues = await leaguesOn(f.season_id);
-  const standings = async () => new Map([...(await leagueStates(leagues))].map(([lid, s]) => [lid, standingOf(s)]));
+  const standings = async () => new Map([...(await readStates(leagues))].map(([lid, s]) => [lid, standingOf(s)]));
   const exileType = await exileTypeOf(f.season_id);
   const before = await standings();
   const at = Date.now();
@@ -595,7 +601,7 @@ export async function tellFix(id: string, flagged: string[] = []): Promise<void>
     const leagues = f.state === "kept" ? [] : await leaguesOn(f.season_id);
     const { rows: members } = leagues.length ? await pool.query<{ league_id: string; user_id: string; player_id: string | null }>("SELECT league_id, user_id, player_id FROM league_memberships WHERE league_id = ANY($1::uuid[])", [leagues]) : { rows: [] };
     const moved = Object.keys(f.moved ?? {});
-    const states = leagues.length && moved.length ? await leagueStates(moved) : new Map<string, LeagueState>();
+    const states = leagues.length && moved.length ? await readStates(moved) : new Map<string, LeagueState>();
     // Someone still catching up in a game hears nothing of it (as every broadcast: push-targets.ts).
     const seats: FixSeat[] = members.filter((m) => !leftOutOfBroadcasts(states.get(m.league_id) ?? null, m.player_id, true)).map((m) => ({ userId: m.user_id, leagueId: m.league_id, playerId: m.player_id }));
     let told = toldOf({ asked: [...people.map((p) => p.user_id), ...flagged], seats, moved: f.moved, settledBy: f.settled_by });
@@ -849,10 +855,10 @@ export async function answerOpinion(user: SessionUser, id: string, body: { answe
 
 /** Every fix on the season up to your mark, newest last, and the second opinions on your couch. */
 export async function fixesFor(user: SessionUser, seasonId: string, couchId: string | null, bot?: string): Promise<FixesRead> {
-  const who = await askerOf(user, seasonId, couchId);
-  const seen = await seenThrough(user.id, seasonId);
+  const [who, seen] = await Promise.all([askerOf(user, seasonId, couchId), seenThrough(user.id, seasonId)]);
   const through = Number.isFinite(seen) ? seen : 100_000;
-  const [{ rows }, { rows: people }, { rows: asked }, available] = await Promise.all([
+  const ids = who.here.map((g) => g.id);
+  const [{ rows }, { rows: people }, { rows: asked }, available, needed, { rows: seats }] = await Promise.all([
     // Asking: our bot has it, or is about to (the route asks once its answer has gone). Landing: written, and the games are still being brought
     // in line: it isn't fixed until they are (settleFix keeps what it moved last of all).
     pool.query<FixRow & { asking: boolean; landing: boolean; fresh: boolean }>(
@@ -874,18 +880,19 @@ export async function fixesFor(user: SessionUser, seasonId: string, couchId: str
         )
       : { rows: [] },
     botAvailable(bot),
+    readStates(ids),
+    ids.length ? pool.query<{ league_id: string; player_id: string }>("SELECT league_id, player_id FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2 AND player_id IS NOT NULL", [ids, user.id]) : { rows: [] },
   ]);
-  const later = rows.some((f) => f.state === "fixed" && f.change_id) ? await heldOn(pool, seasonId) : null;
-  const ids = who.here.map((g) => g.id);
+  const hands = [...new Set(rows.map((f) => f.settled_by).filter((x): x is string => !!x))];
+  const [later, { rows: settlers }] = await Promise.all([
+    rows.some((f) => f.state === "fixed" && f.change_id) ? heldOn(pool, seasonId) : null,
+    hands.length
+      ? pool.query<{ id: string; who: string | null; here: boolean }>(`SELECT u.id, ${FIRST} AS who, (u.id = $2 OR EXISTS (SELECT 1 FROM couch_members m WHERE m.couch_id = $3 AND m.user_id = u.id)) AS here FROM "user" u WHERE u.id = ANY($1::text[])`, [hands, user.id, couchId])
+      : { rows: [] },
+  ]);
   const named = new Map(who.here.map((g) => [g.id, g.name]));
   const mine = who.here.filter((g) => g.yours).map((g) => g.id);
-  const needed = await leagueStates(ids);
-  const { rows: seats } = needed.size ? await pool.query<{ league_id: string; player_id: string }>("SELECT league_id, player_id FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2 AND player_id IS NOT NULL", [ids, user.id]) : { rows: [] };
   const seat = new Map(seats.map((s) => [s.league_id, s.player_id]));
-  const hands = [...new Set(rows.map((f) => f.settled_by).filter((x): x is string => !!x))];
-  const { rows: settlers } = hands.length
-    ? await pool.query<{ id: string; who: string | null; here: boolean }>(`SELECT u.id, ${FIRST} AS who, (u.id = $2 OR EXISTS (SELECT 1 FROM couch_members m WHERE m.couch_id = $3 AND m.user_id = u.id)) AS here FROM "user" u WHERE u.id = ANY($1::text[])`, [hands, user.id, couchId])
-    : { rows: [] };
   const person = (id: string, name: string | null, here: boolean): FixPerson => ({ id: here ? id : null, name: here ? name : null, you: id === user.id });
   const movedOf = (f: FixRow): Outcome | null => {
     if (!f.moved) return null;

@@ -97,7 +97,7 @@ export function getRulebook(db: Db, id: string): Promise<Rulebook | null>;
 export function listLibrary(db: Db, opts?: { templatesOnly?: boolean }): Promise<RulebookSummary[]>;
 export function seasonRulebook(db: Db, seasonId: string): Promise<Rulebook | null>;
 export function seasonIdOf(db: Db, settings: RuleSettings | null | undefined): Promise<string | null>;
-export function rulebookForLeague(db: Db, opts: { leagueId?: string | null; settings: RuleSettings }): Promise<Rulebook | null>;
+export function rulebookForLeague(db: Db, opts: { leagueId?: string | null; settings: RuleSettings; season?: string | null }): Promise<Rulebook | null>;
 export function createRulebook(db: Db, fields: RulebookFields & Pick<Rulebook, "name" | "ownerKind" | "blocks">): Promise<Rulebook>;
 export function copyRulebook(
   db: Db,

@@ -22,7 +22,7 @@ import { bioOf, propertyViews, propsOf, seasonCastProperties, type CastPropertyV
 import { showTable } from "@/lib/stats/show";
 import { pluralWord } from "@/lib/game/show-words";
 import { phasesFrom, seasonBlocks, type SeasonBook } from "./phase-starts";
-import { once } from "./request-once";
+import { frozenForChecks, once } from "./request-once";
 import type { StatsTable } from "@/lib/stats/table";
 import { shared } from "./ask";
 import { copyState } from "@/lib/game/copy-state.js";
@@ -83,7 +83,7 @@ async function acceptedResults(seasonId: string): Promise<DecisionFact[]> {
     [seasonId]
   );
   if (kept.size > 50) kept.clear();
-  kept.set(seasonId, { version, rows });
+  kept.set(seasonId, { version, rows: frozenForChecks(rows) });
   return rows;
 }
 
@@ -150,7 +150,7 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
     state ? fillPeople(pool, state) : null,
     // Your seat in that game, and the rulebook it plays by.
     game && state ? pool.query("SELECT player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2", [game.leagueId, user.id]).then((r) => (r.rows[0]?.player_id as string | undefined) ?? null) : null,
-    game && state ? rulebookForLeague(shared, { leagueId: game.leagueId, settings: state.settings }) : null,
+    game && state ? rulebookForLeague(shared, { leagueId: game.leagueId, settings: state.settings, season: seasonId }) : null,
   ]);
   const decisions = all.filter((d) => d.episode_number <= mark);
   const season = seasonRows[0] ?? { format: null, tribesFrom: null, approved: false };

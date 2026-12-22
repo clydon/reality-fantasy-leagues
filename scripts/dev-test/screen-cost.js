@@ -4,7 +4,7 @@
 // costs live: (in a row x --trip, 16 ms) + (CPU x --slower, 3.2), the live server as measured 2026-12-22 (docs/PLAN-speed.md). A wave's
 // live cost is its longest row of trips and all of its reads' CPU: one Node process does their work one after another.
 //
-//   node scripts/dev-test/db-far.js                                             (the far database: :5433, its control on :5434)
+//   node scripts/dev-test/db-far.js                                             (the far database: :5433, its control on :5434; another: --far=<its control>)
 //   (a build through it: next build, then node --inspect=9345 node_modules/next/dist/bin/next start -p <port>, AUTH_DATABASE_URL=...:5433/<db>)
 //   node scripts/dev-test/screen-cost.js --port=<port> --db=<db> --inspect=9345 --user=<id> --paths=/,/show/<seasonId>/tonight [--ms=28] [--times=5] [--reads="<path> <path>", these reads alone, no screen; a screen's whole call as /api/screen?p=...&p=...]
 //
@@ -29,7 +29,7 @@ const TIMES = Number(arg("times", "5"));
 const TRIP = Number(arg("trip", "16"));
 const SLOWER = Number(arg("slower", "3.2"));
 const live = (row) => Math.round(row.inRow * TRIP + row.cpu * SLOWER);
-const far = async (q = "") => (await fetch(`http://127.0.0.1:5434/${q}`)).json();
+const far = async (q = "") => (await fetch(`http://127.0.0.1:${arg("far", "5434")}/${q}`)).json();
 const median = (xs) => xs.slice().sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 const short = (p) => p.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "<id>").replace(/[?&](couch|tz)=[^&]*/g, "").replace(/^\/api\//, "");
 

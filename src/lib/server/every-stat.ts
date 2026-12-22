@@ -9,7 +9,7 @@ import { sayPart, sayStat, type EveryStat, type PartRead, type VoteNight } from 
 import { eventOf } from "@/new/show/record/moments";
 import type { SessionUser } from "./auth-helpers";
 import { pool } from "./db";
-import { leagueStates } from "./league-states";
+import { readStates } from "./league-states";
 import type { ScoreIt } from "./score-it";
 import { seasonFactsFor, seasonTurns, type SeasonFactsFor } from "./season-stats";
 import { games } from "./show-space";
@@ -26,7 +26,7 @@ import { games } from "./show-space";
 const round = (n: number) => Math.round(n * 100) / 100;
 
 export async function everyStat(user: SessionUser, seasonId: string, couchId: string | null): Promise<EveryStat> {
-  const f = await seasonFactsFor(user, seasonId, couchId);
+  const [f, yours] = await Promise.all([seasonFactsFor(user, seasonId, couchId), yourStates(user, seasonId, couchId)]);
   const cast = castStats(f.facts, { seen: f.mark, book: f.book });
   const mark = Number.isFinite(f.mark) ? f.mark : cast.through;
   const at = new Map(cast.cast.map((c, i) => [c.name, i]));
@@ -80,6 +80,7 @@ export async function everyStat(user: SessionUser, seasonId: string, couchId: st
   const parts = partsOfSeason(f, has)
     .map((p) => ({ ...p, stats: p.stats.filter((s) => !secret.has(s.key) || has.has(s.key)).map((s) => (secret.has(s.key) && p.id !== "waysOut" ? { ...s, secret: true as const } : s)) }))
     .filter((p) => p.stats.length);
+  const [votes, turns] = await Promise.all([votesIn(seasonId, mark, f.facts, did, missing, parts, at), seasonTurns(seasonId, f)]);
   return {
     mark,
     people: cast.cast.map((c) => ({ name: c.name, first: c.first, photo: c.photo, out: c.out, finish: c.finish ?? null })),
@@ -88,9 +89,9 @@ export async function everyStat(user: SessionUser, seasonId: string, couchId: st
     left,
     missing,
     early,
-    votes: await votesIn(seasonId, mark, f.facts, did, missing, parts, at),
-    games: await yourGames(user, seasonId, couchId, mark, at),
-    turns: await seasonTurns(seasonId, f),
+    votes,
+    games: yourGames(yours, mark, at),
+    turns,
   };
 }
 
@@ -191,12 +192,16 @@ async function votesIn(seasonId: string, mark: number, state: LeagueState, did: 
     });
 }
 
-/** The points of your own games here that score by moments, a night at a time, as each game scores them; only the episodes it plays. */
-async function yourGames(user: SessionUser, seasonId: string, couchId: string | null, mark: number, at: Map<string, number>): Promise<EveryStat["games"]> {
+/** Your own games here, each with its state (read only). */
+async function yourStates(user: SessionUser, seasonId: string, couchId: string | null) {
   const here = (await games(user.id, couchId ? { couchIds: [couchId], seasonId } : { mine: true, seasonId })).filter((g) => g.yourRole);
-  const states = await leagueStates(here.map((g) => g.leagueId));
-  return here.flatMap((g) => {
-    const s = states.get(g.leagueId);
+  const states = await readStates(here.map((g) => g.leagueId));
+  return here.map((g) => ({ g, s: states.get(g.leagueId) }));
+}
+
+/** The points of those that score by moments, a night at a time, as each game scores them; only the episodes it plays. */
+function yourGames(yours: Awaited<ReturnType<typeof yourStates>>, mark: number, at: Map<string, number>): EveryStat["games"] {
+  return yours.flatMap(({ g, s }) => {
     if (!s || StateLogic.piecesOf(s).scores !== "moments" || StateLogic.StatsLogic.on(s)) return [];
     const [from, to] = [StateLogic.startEpisode(s) ?? 1, StateLogic.endEpisode(s) ?? Infinity];
     const who = new Map(s.castaways.map((c) => [c.id, at.get(c.name)]));

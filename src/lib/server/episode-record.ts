@@ -7,7 +7,7 @@ import { toldLines } from "@/new/show/record/moments";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
-import { leagueStates } from "./league-states";
+import { readStates } from "./league-states";
 import { overBook, shapesOf, type ScoreIt } from "./score-it";
 import { gamesHere } from "./season-games";
 import { seasonFactsFor } from "./season-stats";
@@ -72,7 +72,7 @@ const round = (n: number) => Math.round(n * 100) / 100;
 /** Your game here whose points the season's tabs show (season-stats.ts seasonFactsFor's choice): the first of yours scored by moments. */
 async function pointsGame(user: SessionUser, seasonId: string, couchId: string | null): Promise<string | null> {
   const here = (await games(user.id, couchId ? { couchIds: [couchId], seasonId } : { mine: true, seasonId })).filter((g) => g.yourRole);
-  const states = await leagueStates(here.map((g) => g.leagueId));
+  const states = await readStates(here.map((g) => g.leagueId));
   const byMoments = (s: LeagueState | undefined) => !!s && StateLogic.piecesOf(s).scores === "moments" && !StateLogic.StatsLogic.on(s);
   return here.find((g) => byMoments(states.get(g.leagueId)))?.leagueId ?? null;
 }
@@ -89,9 +89,7 @@ interface Row {
 
 export async function resultsRecord(user: SessionUser, seasonId: string, couchId: string | null): Promise<ResultsRecord> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
-  const seen = await seenThrough(user.id, seasonId);
-  const through = seen === EVERYTHING ? 100_000 : seen;
-  const [{ rows }, { rows: cast }, view, gameId] = await Promise.all([
+  const rowsTo = (through: number) =>
     pool.query<Row>(
       `SELECT id, episode_number AS ep, kind, COALESCE(applied->>'castawayName', castaway_name) AS name, COALESCE(applied->>'eventType', event_type, '') AS type,
               COALESCE(applied->>'method', method) AS method, sources
@@ -99,12 +97,19 @@ export async function resultsRecord(user: SessionUser, seasonId: string, couchId
         WHERE season_id = $1 AND status = 'accepted' AND kind IN ('event', 'elimination', 'group', 'exiled', 'noexit') AND episode_number <= $2
         ORDER BY episode_number, (kind = 'elimination') DESC, created_at, id`,
       [seasonId, through]
-    ),
+    );
+  const seenRows = async () => {
+    const seen = await seenThrough(user.id, seasonId);
+    const { rows } = await rowsTo(seen === EVERYTHING ? 100_000 : seen);
+    return { seen, rows, hands: await handsOf(rows, couchId) };
+  };
+  const [{ seen, rows, hands }, { rows: cast }, view, [h, rulings]] = await Promise.all([
+    seenRows(),
     pool.query<{ name: string; photo_url: string | null }>("SELECT name, photo_url FROM season_cast WHERE season_id = $1", [seasonId]),
     seasonFactsFor(user, seasonId, couchId),
-    pointsGame(user, seasonId, couchId),
+    pointsGame(user, seasonId, couchId).then(async (id) => (id ? Promise.all([gamesHere(user, seasonId, couchId, null, id).then((g) => g.here[0] ?? null), rulingsIn(id)]) : ([null, []] as const))),
   ]);
-  const h = gameId ? ((await gamesHere(user, seasonId, couchId, null, gameId)).here[0] ?? null) : null;
+  const through = seen === EVERYTHING ? 100_000 : seen;
 
   // Exile is a kind of result of its own; its moment is the rulebook's.
   const exile = momentsFor(view.book.blocks).find((x) => x.exile);
@@ -126,15 +131,15 @@ export async function resultsRecord(user: SessionUser, seasonId: string, couchId
       name: r.name,
       type: r.kind === "exiled" ? exileType : r.kind === "event" ? r.type : "",
       method: r.method || null,
-      pages: (Array.isArray(r.sources) ? r.sources : []).filter((u): u is string => typeof u === "string").map(page),
+      pages: pagesOf(r).map(page),
+      ...(pagesOf(r).length ? {} : { by: hands.get(r.id) ?? null }),
     }));
-  await nameHands(facts, couchId);
 
   let game: ResultsRecord["game"] = null;
   if (h && !h.readOnly) {
     const mark = Math.min(through, h.mark ?? through);
     const { nights, own } = nightsOf(h.state, h.playerId, mark);
-    facts = await withOwn(facts, own, { id: h.game.leagueId, name: h.game.name });
+    facts = withOwn(facts, own, rulings, { id: h.game.leagueId, name: h.game.name });
     game = { id: h.game.leagueId, name: h.game.name, nights };
   }
 
@@ -161,14 +166,17 @@ export async function episodeShapes(user: SessionUser, seasonId: string, nIn: un
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   const n = Number(nIn);
   if (!Number.isInteger(n) || n < 1) throw new HttpError(400, "episode required");
-  if ((await seenThrough(user.id, seasonId)) < n) throw new HttpError(403, `Reveal Episode ${n} first`);
-  return shapesOf(seasonId, n, await overBook(seasonId));
+  const [seen, book] = await Promise.all([seenThrough(user.id, seasonId), overBook(seasonId)]);
+  if (seen < n) throw new HttpError(403, `Reveal Episode ${n} first`);
+  return shapesOf(seasonId, n, book);
 }
 
-/** Whoever entered a result nobody's page reports: someone on your couch by name, anyone else unnamed. */
-async function nameHands(facts: RecordFact[], couchId: string | null): Promise<void> {
-  const bare = facts.filter((f) => !f.pages.length);
-  if (!bare.length) return;
+const pagesOf = (r: Row) => (Array.isArray(r.sources) ? r.sources : []).filter((u): u is string => typeof u === "string");
+
+/** Whoever entered each result nobody's page reports: someone on your couch by name, anyone else unnamed. */
+async function handsOf(all: Row[], couchId: string | null): Promise<Map<string, string | null>> {
+  const bare = all.filter((r) => r.kind !== "noexit" && !pagesOf(r).length);
+  if (!bare.length) return new Map();
   const { rows } = await pool.query<{ id: string; who: string | null }>(
     `SELECT DISTINCT ON (f.decision_id) f.decision_id AS id,
             CASE WHEN EXISTS (SELECT 1 FROM couch_members m WHERE m.couch_id = $2 AND m.user_id = er.submitted_by)
@@ -178,8 +186,7 @@ async function nameHands(facts: RecordFact[], couchId: string | null): Promise<v
       ORDER BY f.decision_id, er.researched_at DESC`,
     [bare.map((f) => f.id), couchId]
   );
-  const who = new Map(rows.map((r) => [r.id, r.who]));
-  for (const f of bare) f.by = who.get(f.id) ?? null;
+  return new Map(rows.map((r) => [r.id, r.who]));
 }
 
 interface Own {
@@ -219,9 +226,15 @@ function nightsOf(state: LeagueState, seat: string, mark: number): { nights: Rec
   return { nights, own };
 }
 
+interface Ruling {
+  decision_id: string;
+  absent: boolean;
+}
+const rulingsIn = async (leagueId: string): Promise<Ruling[]> =>
+  (await pool.query<Ruling>("SELECT decision_id, COALESCE((keeps->>'absent')::boolean, false) AS absent FROM league_rulings WHERE league_id = $1", [leagueId])).rows;
+
 /** The season's results with your game's beside them: one only it has is added (`only`), one it leaves out by a ruling is marked. */
-async function withOwn(facts: RecordFact[], own: Own[], game: { id: string; name: string }): Promise<RecordFact[]> {
-  const { rows: rulings } = await pool.query<{ decision_id: string; absent: boolean }>("SELECT decision_id, COALESCE((keeps->>'absent')::boolean, false) AS absent FROM league_rulings WHERE league_id = $1", [game.id]);
+function withOwn(facts: RecordFact[], own: Own[], rulings: readonly Ruling[], game: { id: string; name: string }): RecordFact[] {
   const absent = new Set(rulings.filter((r) => r.absent).map((r) => r.decision_id));
   const key = (f: { ep: number; kind: string; name: string; type: string }) => `${f.ep}|${f.kind}|${f.name.toLowerCase()}|${f.type}`;
   const has = new Set(facts.map(key));

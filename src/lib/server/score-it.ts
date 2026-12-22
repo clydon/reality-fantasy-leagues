@@ -94,7 +94,8 @@ export async function shapesOf(seasonId: string, n: number, book: NonNullable<Sc
     if (events[m.id]) marks[events[m.id]] = marks[m.id];
     if (events[m.id]) labels[events[m.id]] = m.label;
   }
-  const [at, colors, photos, left] = await Promise.all([
+  const shapes = entryShapes(blocks);
+  const [at, colors, photos, left, twice] = await Promise.all([
     groupsAt(seasonId, n, n - 1),
     groupColors(seasonId),
     pool.query<{ name: string; photo_url: string | null }>("SELECT name, photo_url FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]),
@@ -107,6 +108,7 @@ export async function shapesOf(seasonId: string, n: number, book: NonNullable<Sc
         WHERE c.season_id = $1 ORDER BY c.name, e.episode_number DESC`,
       [seasonId, n]
     ),
+    twiceOn(seasonId, n, shapes, events),
   ]);
   // A secret role's show (the Traitors) can carry the faction as a cast member's group: never a group here, as the stats' guard
   // (cast-stats.ts rolesNamed): a group named for a role, or any group on a show whose rulebook has no real groups.
@@ -123,7 +125,6 @@ export async function shapesOf(seasonId: string, n: number, book: NonNullable<Sc
   const groups = [...new Set(cast.map((c) => c.group).filter((g): g is string => !!g))].map((name) => ({ name, color: colors.get(name.toLowerCase()) ?? colourInName(name) }));
   const c = blocks.cast;
   const word = c?.groups?.singular ?? null;
-  const shapes = entryShapes(blocks);
   return {
     shapes,
     labels: { ...labels, ...Object.fromEntries(waysOf(book).map((w) => [w.id, w.name])) },
@@ -137,6 +138,6 @@ export async function shapesOf(seasonId: string, n: number, book: NonNullable<Sc
       .filter(([, r]) => !!r && r.from <= n && (r.until == null || n <= r.until))
       .map(([id]) => id),
     waysOut: waysOf(book).map((w) => w.id),
-    twice: await twiceOn(seasonId, n, shapes, events),
+    twice,
   };
 }

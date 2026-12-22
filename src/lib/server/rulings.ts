@@ -68,14 +68,17 @@ interface CorrectionRow {
  */
 export async function couchCorrections(leagueIds: string[], seen: number, viewerId: string, episode?: number): Promise<Correction[]> {
   if (!leagueIds.length) return [];
-  const { rows } = await pool.query<CorrectionRow>(
-    `SELECT c.league_id, l.name AS league_name, c.episode, c.batch, c.created_at, c.detail
-       FROM league_changes c JOIN leagues l ON l.id = c.league_id
-      WHERE c.league_id = ANY($1::uuid[]) AND c.kind = 'results.correction' AND c.episode <= $2 AND ($3::int IS NULL OR c.episode = $3)
-      ORDER BY c.created_at DESC LIMIT 100`,
-    [leagueIds, Number.isFinite(seen) ? seen : 100000, episode ?? null]
-  );
-  if (!rows.length) return hereOnly(leagueIds, seen, episode, new Set());
+  const [{ rows }, here] = await Promise.all([
+    pool.query<CorrectionRow>(
+      `SELECT c.league_id, l.name AS league_name, c.episode, c.batch, c.created_at, c.detail
+         FROM league_changes c JOIN leagues l ON l.id = c.league_id
+        WHERE c.league_id = ANY($1::uuid[]) AND c.kind = 'results.correction' AND c.episode <= $2 AND ($3::int IS NULL OR c.episode = $3)
+        ORDER BY c.created_at DESC LIMIT 100`,
+      [leagueIds, Number.isFinite(seen) ? seen : 100000, episode ?? null]
+    ),
+    keptHere(leagueIds, seen, episode),
+  ]);
+  if (!rows.length) return hereOnly(here, new Set());
   const ids = [...new Set(rows.flatMap((r) => r.detail.facts.map((f) => f.id)))].filter(isDecision);
   const [{ rows: now }, { rows: rulings }, { rows: seats }, states] = await Promise.all([
     pool.query<{ id: string; status: string; method: string; castaway_name: string; who: string | null }>(
@@ -146,21 +149,34 @@ export async function couchCorrections(leagueIds: string[], seen: number, viewer
       if (me) c.you.push({ game: r.league_name, delta: me.delta });
     }
   }
-  return [...out.values(), ...(await hereOnly(leagueIds, seen, episode, new Set([...out.values()].map((c) => c.decisionId))))].sort((a, b) => b.at.localeCompare(a.at));
+  return [...out.values(), ...(await hereOnly(here, new Set([...out.values()].map((c) => c.decisionId))))].sort((a, b) => b.at.localeCompare(a.at));
 }
 
-/** The house rulings that answer no correction (fix-here.ts): what these games count, or don't, that the season never changed. Said as the
- *  correction each one keeps out: one the season has reads as added, one it hasn't as taken out. */
-async function hereOnly(leagueIds: string[], seen: number, episode: number | undefined, listed: Set<string>): Promise<Correction[]> {
-  const { rows } = await pool.query<{ decision_id: string; league_id: string; league_name: string; created_at: Date; who: string | null; keeps: DecisionFact & { absent?: boolean } }>(
+interface KeptHere {
+  decision_id: string;
+  league_id: string;
+  league_name: string;
+  created_at: Date;
+  who: string | null;
+  keeps: DecisionFact & { absent?: boolean };
+}
+/** Every house ruling in these games, newest first, for episodes up to `seen` or one `episode`'s. */
+async function keptHere(leagueIds: string[], seen: number, episode: number | undefined): Promise<KeptHere[]> {
+  const { rows } = await pool.query<KeptHere>(
     `SELECT r.decision_id, r.league_id, l.name AS league_name, r.created_at, r.keeps, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who
        FROM league_rulings r JOIN leagues l ON l.id = r.league_id LEFT JOIN "user" u ON u.id = r.ruled_by
       WHERE r.league_id = ANY($1::uuid[]) AND (r.keeps->>'episode_number')::int <= $2 AND ($3::int IS NULL OR (r.keeps->>'episode_number')::int = $3) ORDER BY r.created_at DESC`,
     [leagueIds, Number.isFinite(seen) ? seen : 100000, episode ?? null]
   );
-  const mine = rows.filter((r) => !listed.has(r.decision_id));
+  return rows;
+}
+
+/** The house rulings that answer no correction (fix-here.ts): what these games count, or don't, that the season never changed. Said as the
+ *  correction each one keeps out: one the season has reads as added, one it hasn't as taken out. */
+async function hereOnly(rulings: KeptHere[], listed: Set<string>): Promise<Correction[]> {
+  const mine = rulings.filter((r) => !listed.has(r.decision_id));
   if (!mine.length) return [];
-  const states = await leagueStates([...new Set(mine.map((r) => r.league_id))]);
+  const states = await readStates([...new Set(mine.map((r) => r.league_id))]);
   const out = new Map<string, Correction>();
   for (const r of mine) {
     const k = r.keeps;
@@ -336,7 +352,7 @@ export async function rulingsFor(leagueIds: string[], episode: number): Promise<
       WHERE r.league_id = ANY($1::uuid[]) AND (r.keeps->>'episode_number')::int = $2`,
     [leagueIds, episode]
   );
-  const states = await leagueStates([...new Set(rows.map((r) => r.league_id as string))]);
+  const states = await readStates([...new Set(rows.map((r) => r.league_id as string))]);
   return rows.map((r) => {
     const state = states.get(r.league_id) as LeagueState | undefined;
     const k = r.keeps as DecisionFact;

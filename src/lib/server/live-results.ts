@@ -19,6 +19,7 @@ import type { PoolClient } from "pg";
 import { finalAtOf, seasonSchedules } from "./schedule";
 import { pool } from "./db";
 import { sharesSql } from "./guard";
+import { frozenForChecks } from "./request-once";
 
 // Community scoring, the read (docs/PLAN-community-scoring.md; the rules are src/lib/game/live-results.ts; migrations 0457,
 // 0458). Watch along's poll (watch-along.ts watchRead) carries what reaches you when it asks (`rv`): the couch's results (from
@@ -90,7 +91,7 @@ export async function scoreBook(seasonId: string): Promise<ScoreBook> {
   );
   const book = rows[0] ? { blocks: rows[0].blocks, aliases: rows[0].aliases, phaseStarts: rows[0].phase_starts ?? {} } : null;
   bookKept.delete(seasonId);
-  bookKept.set(seasonId, { at: Date.now(), book });
+  bookKept.set(seasonId, { at: Date.now(), book: frozenForChecks(book) });
   if (bookKept.size > 100) bookKept.delete(bookKept.keys().next().value as string);
   return book;
 }
