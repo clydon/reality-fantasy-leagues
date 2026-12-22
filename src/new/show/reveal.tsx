@@ -386,11 +386,11 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
                 <>
                   {/* The next one in the same place: back still closes the reveal. */}
                   <Btn tone={dueMove ? undefined : "must"} wide data-reveal-next={r.next} onClick={() => setNextAsk(true)}>
-                    Reveal {sportsLeague ? epName(show.words, r.next, "short") : `Episode ${r.next}`}
+                    Reveal {sportsLeague ? epName(show.words, r.next, "long") : `Episode ${r.next}`}
                   </Btn>
                   <WatchedSheet open={nextAsk} onOpenChange={setNextAsk} show={show} seasonId={seasonId} n={r.next} play onReveal={() => askNext(seasonId, r.next!)} />
-                  <button type="button" onClick={backPassing} className="h-11 text-row font-semibold text-muted-foreground">
-                    Back to {name}
+                  <button type="button" onClick={sportsLeague ? () => (stepEnd.later(show.latestAired), leave()) : backPassing} className="h-11 text-row font-semibold text-muted-foreground">
+                    Back to {sportGame ? "the game" : name}
                   </button>
                 </>
               ) : watcherNext && !replay && !games ? (

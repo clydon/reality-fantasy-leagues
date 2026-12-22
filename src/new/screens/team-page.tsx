@@ -456,7 +456,6 @@ const PlayHead = ({ children, first = false }: { children: string; first?: boole
  */
 function TeamPlay({ league, s, live, next, left, onStart, onReady }: { league: string; s: TeamSchedule; live: Game | null; next: Game | null; left: number; onStart: (w: StartWhen) => void; onReady: () => void }) {
   const nav = useNav();
-  const now = useNow();
   const homeQ = useHome();
   const couch = useCurrentCouch(homeQ.data);
   const nextWho = useWhoWins(next ? league : null, next?.id ?? null);
