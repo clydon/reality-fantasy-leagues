@@ -102,6 +102,16 @@ test("a clock paused and left holds its own game, and no other", () => {
   assert.equal(momentsFrom([row({ clock: clock(5, just, false), place: { ...place, moment: just - 5 * MIN, wall: just } })], NOW).all, just - 5 * MIN, "paused a moment ago: still watching");
 });
 
+test("walked off with the clock running: where you left it, never the end it ran on to by itself", () => {
+  const wall = NOW - 90 * MIN;
+  const place = { mode: "synced", moment: wall - 20 * MIN, wall, running: true };
+  const left = row({ clock: clock(20, wall), place, finalAt: NOW - 60 * MIN, startsAt: NOW - 200 * MIN });
+  assert.deepEqual(momentsFrom([left], NOW), { all: null, on: { 1: wall - 20 * MIN }, before: 4 });
+  const near = NOW - 10 * MIN;
+  assert.equal(momentsFrom([row({ clock: clock(20, near), place: { ...place, moment: near - 20 * MIN, wall: near } })], NOW).all, NOW - 20 * MIN, "ten minutes away: it still runs");
+  assert.equal(momentsFrom([row({ clock: clock(20, wall), place, finalAt: wall - 30 * MIN })], NOW), null, "past its end when you left");
+});
+
 test("live, past its final, or not begun: nothing is held", () => {
   assert.equal(momentsFrom([], NOW), null);
   assert.equal(momentsFrom([row({ clock: { mode: "live" } })], NOW), null);

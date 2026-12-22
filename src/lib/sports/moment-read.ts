@@ -89,7 +89,7 @@ const STEP_MS = 10_000;
 /**
  * A season's games as someone behind live on some of them may be told them, or null with none (every read as ever). The one you're
  * behind on is told at your moment on it, always: watched as if live with no clock kept, as if it hadn't begun. While you're watching
- * (its clock running, or left under 15 minutes ago) the rest of the season stands at that moment too, as the watch along says the week,
+ * (the watch along up within 15 minutes) the rest of the season stands at that moment too, as the watch along says the week,
  * so the two never say two numbers; a clock you paused and left holds its own game and no other.
  */
 export function momentsFrom(rows: BehindRow[], now: number): Moments | null {
@@ -102,14 +102,18 @@ export function momentsFrom(rows: BehindRow[], now: number): Moments | null {
   };
   for (const r of rows) {
     if (r.startsAt !== null && r.startsAt > now) continue;
-    if (!behindAt(r.clock, r.place, r.finalAt, now)) {
+    // Gone longer than that with the clock left running, you're where you left it, as the page's own words say ("At Q2 6:10"): the clock
+    // ran on to the end by itself and the page told it, over a card still holding the score.
+    const away = !!r.place && now - r.place.wall >= WATCHING_MS;
+    const seen = away ? r.place!.wall : now;
+    if (!behindAt(r.clock, r.place, r.finalAt, seen)) {
       if (r.taped) wait(r, 0);
       continue;
     }
-    const at = Math.floor(ownMoment(r.clock, r.place, now)! / STEP_MS) * STEP_MS;
+    const at = Math.floor(ownMoment(r.clock, r.place, seen)! / STEP_MS) * STEP_MS;
     wait(r, at);
     const running = r.clock?.mode === "synced" ? !!r.clock.running : !!r.place?.running;
-    const watching = running || (!!r.place && now - r.place.wall < WATCHING_MS);
+    const watching = !away && (running || !!r.place);
     if (watching && (all === null || at > all)) all = at;
   }
   return Object.keys(on).length ? { all, on, before } : null;

@@ -5961,6 +5961,36 @@ solve (R1 to R5), Impeccable shape and delight, motion-design; then one check (c
 Checks: tsc, eslint (style baseline); the full unit set 3,531 pass, 2 skip, 0 fail (new: tests/midgame-questions.test.js). No long checks: nothing
 in the app changed.
 
+## 2026-12-22 · Lane 6 (sports), part 64: watching late never tells you how it ended; a categories week says what it counts
+
+Story https://claude.ai/artifact/8a7ffmMp7CBX6UmtzJktw2. Impeccable: clarify on the behind lines and the last week's, critique on eleven frames (a cold reviewer:
+24/40, no P0; five of its six P1s fixed whole and the season table's by its counts, seven of its thirteen P2s and P3s; the detector found nothing).
+- **Behind on your own clock is a delay you chose**, so holding off doesn't undo it (the main session, from the user's rule of 12-20): picks and Squares wait as a
+  holder's do; a game scored by stats counts the game at your moment, since its points can be told part-way.
+- **While you're watching** (the clock running, or left under 15 minutes ago) the whole season stands at your moment, as the watch along has it, so the two never say
+  two numbers. **A clock paused and left** holds its own game and no other.
+- **Two games behind at once** each stand at their own moment.
+- **Shown, or reached, everything comes back** by itself.
+- **The page says where you are**: "At Q2 6:10, 20 min behind" in place of the week's next start, and a week's picks "You're behind on Bills at Chiefs", places "once
+  you've caught up". Not "1 result hidden": that's the shield's.
+- **While points are held, a table's names are you, then by name.** The order was the result.
+- **No place before anything counts**: "3 playing", never "T1 of 3 · 0 points".
+- **A categories week is its categories**: 2 and 7 under the faces, the strip under them, the numbers further down. A player's line stands where another game has his points.
+- **A categories season's squares say how many each took**, green for a week won, since the season is won on those. A tie counts half, and is said to.
+- **What the last week asks is under who you play**, in words that name the season: "You win the season only if Cy slips". The watch along's row says it only when it's a
+  count you can reach ("Behind Bo · 2 of the 4 you need"); who must slip is the door's to say.
+- **At a final, the header has the score**, so the points by period have no total; the chip has your place, so the row says what decided it.
+- **Nobody of your own to play** says so and names whose middle you're against, never "Odd one out".
+- **A first line says how you win**, never a list of positions.
+- **A check that compared nothing isn't a pass.**
+- **Letters:** categories, slate and squares to built; the bracket's eleven are a tour's, parked.
+
+Checks: tsc, eslint (style baseline) on touched files; the full unit set 3,914 pass, 0 fail, 2 skip; scoring-shapes --diff --ref=d69a2d79 every read the same;
+real-leagues-same.js and compare-totals.js on prod-2026-12-20 against d69a2d79 the same; check-season-behind.js with cards on and off, check-picks-behind.js with cards on.
+Trying the changed checks also ran a rehearsal from prod-2026-11-20 (every invariant holds, 1,296 reads the same) and blind.js on The Challenge 41 (125 of 125 games played
+through). No golden: nothing scores differently. Trying blind.js on an empty choice wrote over The Challenge 41's last report in rfl-tapes, so that run made it anew; an empty run now
+stops before it writes.
+
 ## 2026-12-22 · Lane 6 (sports), part 63: he never played, so nobody wins on him; one name; that game first
 
 Story https://claude.ai/artifact/U5Rxxoa7U5gWnRsvF6dQga. Impeccable: clarify on the called-off words, critique on seventeen frames (a cold reviewer and the
