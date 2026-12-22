@@ -85,7 +85,7 @@ const HEIGHT = Number(arg("height", "844"));
         found = [];
         pages++;
         await page.goto(`${BASE}${at.split(" ")[0]}`, { waitUntil: "domcontentloaded" });
-        if (at.endsWith("(the bell)")) await page.locator('button[aria-label^="Notifications"]').first().click({ timeout: 30000 }).catch(() => found.push("no bell to tap"));
+        if (at.endsWith("(the bell)")) await page.locator('button[aria-label^="Notifications"]').first().click({ timeout: 20000 }).catch(() => console.log(`       person ${i + 1} has no bell (nobody lets them in yet, or no couch)`));
         let last = "";
         let since = Date.now();
         const t0 = Date.now();
@@ -97,9 +97,10 @@ const HEIGHT = Number(arg("height", "844"));
         }
         const s = await page.evaluate(() => ({ words: document.body.innerText, wide: document.documentElement.scrollWidth - innerWidth, error: !!document.querySelector("[data-tab-error],[data-error-page]"), busy: [...document.querySelectorAll('[aria-busy="true"]')].some((e) => e.getClientRects().length) }));
         if (/\b(undefined|NaN|\[object Object\])\b|Application error|Something went wrong/.test(s.words)) found.push(`words: ${(/.{0,40}(undefined|NaN|\[object Object\]|Application error|Something went wrong).{0,40}/.exec(s.words) || [""])[0].replace(/\s+/g, " ")}`);
-        // An address that isn't a page's falls back to the tab, which would read as that page being well (each game's did, till 2026-12-22).
+        // An address that isn't a page's falls back to the tab, which would read as that page being well (each game's did, till 2026-12-22). One game of a
+        // sport's is on its matchup's page.
         const there = await page.evaluate(() => location.pathname + location.search);
-        if (/\/game\/|\?page=|\/stats\/|\/people\//.test(at) && decodeURIComponent(there) !== decodeURIComponent(at)) found.push(`ended up at ${there}`);
+        if (/\/game\/|\?page=|\/stats\/|\/people\//.test(at) && decodeURIComponent(there) !== decodeURIComponent(at) && !/^\/league\/.*\/game\//.test(there)) found.push(`ended up at ${there}`);
         if (s.wide > 1) found.push(`${s.wide} px wider than the screen`);
         if (s.error) found.push("an error screen");
         if (s.busy) found.push("still loading after it settled");
