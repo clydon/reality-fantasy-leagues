@@ -1,5 +1,5 @@
 // Dev-only: every page a person can reach, on a local copy of production's backup (docs/RELEASE-2.md): as each person in it, Home, the
-// bell, each show's five tabs, each game's page, at a phone's size, looking for what breaks on real, old data: a page error, a console
+// bell, Settings, each show's five tabs, each game's page, at a phone's size, looking for what breaks on real, old data: a page error, a console
 // error, a read that answers 5xx, a page that never settles, words like undefined or NaN, anything wider than the screen, an error screen.
 //
 //   node scripts/dev-test/crawl-copy.js --port=<port> --db=restore_<name> [--shows=<slug,slug>] [--height=844] [--shots=<dir>] [--sports=2] [--deep]
@@ -54,11 +54,11 @@ const HEIGHT = Number(arg("height", "844"));
         )
       ).rows.filter((s) => !SHOWS.length || SHOWS.includes(s.slug));
       const sports = seasons.filter((s) => s.kind === "sport").slice(0, Number(arg("sports", "2")));
-      const list = ["/", "/bell"].slice(0, 1);
+      const list = ["/", "/ (the bell)", "/settings"];
       for (const s of [...seasons.filter((x) => x.kind !== "sport"), ...sports]) {
         for (const t of ["tonight", "games", "episodes", "cast", "chat"]) list.push(`/show/${s.id}/${t}`);
         const games = (await c.query(`SELECT l.id FROM leagues l JOIN league_memberships m ON m.league_id = l.id WHERE m.user_id = $1 AND l.deleted_at IS NULL AND l.state->'settings'->>'showId' = $2 AND l.state->'settings'->>'wikiSeason' = $3 ORDER BY l.created_at`, [u.id, s.slug, String(s.season_number)])).rows;
-        for (const g of games) list.push(`/show/${s.id}/games?page=g${g.id}`);
+        for (const g of games) list.push(`/show/${s.id}/game/${g.id}`);
         if (args.includes("--deep") && s.kind !== "sport") {
           const read = async (p) => (await fetch(`${BASE}/api/seasons/${s.id}/${p}`, { headers: { cookie: `better-auth.session_token=${value}` } })).json();
           const couch = (await c.query("SELECT m.couch_id AS id FROM couch_members m JOIN leagues l ON l.couch_id = m.couch_id WHERE m.user_id = $1 AND l.deleted_at IS NULL AND l.settings->>'showId' = $2 LIMIT 1", [u.id, s.slug])).rows[0]?.id;
@@ -84,7 +84,8 @@ const HEIGHT = Number(arg("height", "844"));
         if (Date.now() > until) { short = true; break; }
         found = [];
         pages++;
-        await page.goto(`${BASE}${at}`, { waitUntil: "domcontentloaded" });
+        await page.goto(`${BASE}${at.split(" ")[0]}`, { waitUntil: "domcontentloaded" });
+        if (at.endsWith("(the bell)")) await page.locator('button[aria-label^="Notifications"]').first().click({ timeout: 30000 }).catch(() => found.push("no bell to tap"));
         let last = "";
         let since = Date.now();
         const t0 = Date.now();
@@ -96,6 +97,9 @@ const HEIGHT = Number(arg("height", "844"));
         }
         const s = await page.evaluate(() => ({ words: document.body.innerText, wide: document.documentElement.scrollWidth - innerWidth, error: !!document.querySelector("[data-tab-error],[data-error-page]"), busy: [...document.querySelectorAll('[aria-busy="true"]')].some((e) => e.getClientRects().length) }));
         if (/\b(undefined|NaN|\[object Object\])\b|Application error|Something went wrong/.test(s.words)) found.push(`words: ${(/.{0,40}(undefined|NaN|\[object Object\]|Application error|Something went wrong).{0,40}/.exec(s.words) || [""])[0].replace(/\s+/g, " ")}`);
+        // An address that isn't a page's falls back to the tab, which would read as that page being well (each game's did, till 2026-12-22).
+        const there = await page.evaluate(() => location.pathname + location.search);
+        if (/\/game\/|\?page=|\/stats\/|\/people\//.test(at) && decodeURIComponent(there) !== decodeURIComponent(at)) found.push(`ended up at ${there}`);
         if (s.wide > 1) found.push(`${s.wide} px wider than the screen`);
         if (s.error) found.push("an error screen");
         if (s.busy) found.push("still loading after it settled");
