@@ -7,6 +7,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const P = jiti("../src/lib/sports/call-prompt.ts");
 const M = jiti("../src/lib/sports/make-game.ts");
+const O = jiti("../src/lib/sports/call-odds.ts");
 const { sportOf, specContextOf } = jiti("../src/lib/sports/index.ts");
 const Spec = require("../src/lib/game/game-spec/index.js");
 
@@ -23,7 +24,7 @@ const load = (f) => {
     const l = lines[p.id] ?? {};
     return { name: p.name, side: p.team, position: null, PYDS: (l.PATT ?? 0) > 5 ? 230 : 0, RYDS: (l.RATT ?? 0) > 5 ? 60 : 0, RECYDS: (l.REC ?? 0) > 2 ? 55 : 0 };
   });
-  return { league: "football/nfl", plays, sides, total: 45.5, projections, people, injuries: [], calls: [] };
+  return { league: "football/nfl", plays, sides, total: 45.5, homeBy: 3.5, projections, people, injuries: [], calls: [] };
 };
 const games = FILES.map(load);
 const clock = (p) => {
@@ -31,13 +32,16 @@ const clock = (p) => {
   return (p.period - 1) * 900 + 900 - (/^end/.test(p.kind) ? 0 : m * 60 + s);
 };
 
-test("only at a break, 5 minutes of game clock apart, and none in the last 5 of a half", () => {
+test("only at a break, 2 minutes of game clock and 5 real ones apart, none in the last 2 of a half, and the half always asks", () => {
   for (const g of games) {
     const out = P.promptsOf(g);
-    assert.ok(out.length >= 3 && out.length <= 9, `an occasional call: ${out.length} in a game`);
+    assert.ok(out.length >= 3 && out.length <= 17, `about a dozen in a whole game: ${out.length}`);
     const from = out.map((x) => g.plays.find((p) => p.id === x.id));
-    for (let i = 1; i < from.length; i++) assert.ok(clock(from[i]) - clock(from[i - 1]) >= P.PROMPT_GAP_S, "5 minutes apart");
-    for (const p of from) if (p.period % 2 === 0 && !/^end/.test(p.kind)) assert.ok(p.period * 900 - clock(p) >= 300, "the half keeps its place; a game's end asks nothing");
+    for (let i = 1; i < from.length; i++) if (from[i].kind !== "end-of-half") {
+      assert.ok(clock(from[i]) - clock(from[i - 1]) >= P.PROMPT_GAP_S, "2 minutes of game clock apart");
+      assert.ok(Date.parse(from[i].at) - Date.parse(from[i - 1].at) >= P.PROMPT_GAP_MS, "5 real minutes apart");
+    }
+    for (const p of from) if (p.period % 2 === 0 && !/^end/.test(p.kind)) assert.ok(p.period * 900 - clock(p) >= P.PROMPT_GAP_S, "the half keeps its place; a game's end asks nothing");
   }
 });
 
@@ -117,7 +121,7 @@ test("Patriots at Chiefs, 2026-12-21: Maye's ruled out, so nothing's ever asked 
   const asked = run("3912092");
   assert.equal(asked.length, 1);
   assert.match(asked[0].text, /^DeVito gets \d+ or more passing yards in the 2nd quarter\?$/);
-  assert.equal(asked[0].note, "42 so far");
+  assert.match(asked[0].note, /^Projected 82 by the half · 42 so far$/);
   assert.deepEqual(run("4431452"), [], "even with throws and nobody else to ask about");
   assert.deepEqual(run("4431452", { projections: [{ ...projections[0], name: "Drake Maye" }] }), [], "...and a projection from before he was ruled out");
 });
@@ -163,6 +167,118 @@ test("shown at your moment for a little while, gone once it's scored on or under
 test("no other sport asks yet, and nothing before the start", () => {
   assert.deepEqual(P.promptsOf({ ...games[0], league: "basketball/nba" }), []);
   assert.deepEqual(P.promptsOf({ ...games[0], plays: [] }), []);
+});
+
+// ---- the game button's ----
+
+/** Every moment of every game someone could open it at: 10 s after each play. */
+const moments = (g) => g.plays.flatMap((p, i) => (p.final || !p.at ? [] : [{ i, at: Date.parse(p.at) + 10_000, o: { ...g, plays: g.plays.slice(0, i + 1) } }]));
+
+test("the button: each deal a different kind or person, never one asked, none about something begun; what it makes is a game our check takes", () => {
+  let dealt = 0;
+  for (const g of games)
+    for (const { i, at, o } of moments(g).filter((_, n) => n % 4 === 0)) {
+      const best = P.bestCalls(o, at, []);
+      dealt += best.length;
+      assert.ok(best.length <= P.BEST);
+      assert.equal(new Set(best.map((x) => x.person ?? x.kind)).size, best.length, best.map((x) => x.text).join(" | "));
+      for (const x of best) {
+        assert.ok(M.makeSpec("football/nfl", x.make).spec);
+        assert.equal(P.promptNow(o, at)?.id === x.id && x.until < at, false);
+        if (x.make.part.from.kind === "period") assert.ok(x.make.part.from.period > g.plays[i].period, x.text);
+      }
+      if (!best.length) continue;
+      // Asked: gone, at whatever line; the rest as they were.
+      const rest = P.bestCalls(o, at, [{ at: at - 1000, text: best[0].text.replace(/\d+ or more/, "9 or more") }]);
+      assert.ok(!rest.some((x) => P.askKey(x.text) === P.askKey(best[0].text)), best[0].text);
+      assert.deepEqual(P.bestCalls(o, at, best.map((x) => ({ at, text: x.text }))).filter((x) => best.some((y) => y.text === x.text)), []);
+    }
+  assert.ok(dealt > 300);
+});
+
+test("the button's first is the popup's while it's due; asked, it's the next best", () => {
+  for (const g of games)
+    for (const x of P.promptsOf(g)) {
+      const o = { ...g, plays: g.plays.filter((p) => !p.final && Date.parse(p.at) <= x.at + 1000) };
+      assert.equal(P.bestCalls(o, x.at + 1000, [])[0].text, x.text);
+      assert.notEqual(P.bestCalls(o, x.at + 1000, [{ at: x.at, text: x.text }])[0]?.text, x.text);
+    }
+});
+
+test("the same drive's asked about once; the side's next one after it is another", () => {
+  const g = games[0];
+  const all = moments(g).flatMap(({ at, o }) => P.bestCalls(o, at, []).filter((x) => x.kind === "drive").map((x) => ({ at, o, x })));
+  const first = all[0];
+  const later = all.find((y) => y.x.text === first.x.text && y.at - first.at > 15 * 60_000);
+  assert.ok(later);
+  const asked = [{ at: first.at, text: first.x.text }];
+  assert.ok(!P.bestCalls(first.o, first.at + 1000, asked).some((x) => x.kind === "drive"));
+  assert.ok(P.bestCalls(later.o, later.at, asked).some((x) => x.text === first.x.text));
+});
+
+test("nothing good left: no card", () => {
+  const g = games[0];
+  const last = g.plays.findIndex((p) => p.period === 4 && /^0:/.test(p.clock ?? ""));
+  const o = { ...g, plays: g.plays.slice(0, last + 1) };
+  assert.deepEqual(P.bestCalls(o, Date.parse(g.plays[last].at) + 5000, []), [], "the last minute");
+  assert.deepEqual(P.bestCalls({ ...g, plays: [] }, Date.now(), []), [], "before the start");
+  assert.deepEqual(P.bestCalls({ ...g, league: "basketball/nba" }, Date.now(), []), []);
+  // A drive about to begin isn't asked about: a minute and a half and more after a score, its kickoff's due.
+  const i = g.plays.findIndex((p, n) => n && p.period === 1 && g.sides.some((s) => p.score[s.id] !== g.plays[n - 1].score[s.id]));
+  const t = Date.parse(g.plays[i].at);
+  const at = (ms) => P.bestCalls({ ...g, plays: g.plays.slice(0, i + 1) }, t + ms, []);
+  assert.ok(at(20_000).some((x) => x.kind === "drive"));
+  assert.ok(!at(100_000).some((x) => x.make.part.from.kind === "next-unit"));
+});
+
+test("the odds: whole percents adding to 100, each 3 to 95, on every card; a player's line is even; none for another league", () => {
+  let n = 0;
+  for (const g of games)
+    for (const { at, o } of moments(g).filter((_, k) => k % 3 === 0))
+      for (const x of P.bestCalls(o, at, [])) {
+        assert.ok(x.odds, x.text);
+        if (x.kind === "player") assert.deepEqual(x.odds, { over: 50, under: 50 });
+        n++;
+        const v = Object.values(x.odds);
+        assert.deepEqual(Object.keys(x.odds).sort(), M.callOptions(M.callKindOf(x.text), g.sides, x.text).map((y) => y.value).sort(), "one an answer");
+        assert.equal(v.reduce((a, b) => a + b, 0), 100);
+        assert.ok(v.every((y) => Number.isInteger(y) && y >= 3 && y <= 95), v.join());
+      }
+  assert.ok(n > 100);
+  assert.deepEqual(O.percents([1, 0, 0, 0]), [91, 3, 3, 3]);
+  assert.deepEqual(O.percents([0.999, 0.001]), [95, 5]);
+  assert.deepEqual(O.percents([1, 1, 1]), [34, 33, 33]);
+  const college = P.bestCalls({ ...games[0], league: "football/college-football", plays: games[0].plays.slice(0, 30) }, Date.parse(games[0].plays[29].at) + 5000, []);
+  assert.ok(college.length && college.every((x) => x.odds === null));
+});
+
+test("during a drive, a number's about a whole part still to come, or says it starts with the next drive; the half says how it stands", () => {
+  let n = 0;
+  for (const g of games)
+    for (const { i, at, o } of moments(g)) {
+      const p = g.plays[i];
+      const best = P.bestCalls(o, at, []);
+      for (const x of best) {
+        const f = x.make.part.from;
+        const drive = p.spot?.down === 2 && g.plays[i - 1]?.unit === p.unit && !/^end|timeout|warning/.test(p.kind);
+        if (x.make.kind === "ou" && drive && f.kind === "next-unit") assert.match(x.text, /from the .+ next drive on\?$/, "never 'the rest of' with this drive left out");
+        if (x.kind === "winner") {
+          n++;
+          assert.match(x.note, /^(Level at \d+|.+ up \d+-\d+) (at the half|now) · a tie counts for nobody$/);
+        }
+      }
+    }
+  assert.ok(n > 20);
+  assert.equal(P.askKey("12 or more points from the Rams' next drive on?"), P.askKey("Over or under 9.5 points in the rest of the game?"));
+});
+
+test("the odds lean as the game does: nearer the end zone more touchdowns, the favourite's half likelier", () => {
+  const play = (yardLine) => [{ kind: "interception", period: 1, clock: "8:00", score: { A: 0, B: 0 }, spot: { sport: "football", ball: "B", yardLine } }];
+  const line = { homeBy: 3, total: 45 };
+  const [near, far] = [O.driveOdds(play(80), "B", "B", line), O.driveOdds(play(10), "B", "B", line)];
+  assert.ok(near.Touchdown > far.Touchdown + 15 && near.Punt < far.Punt - 20, JSON.stringify([near, far]));
+  assert.ok(O.halfOdds("A", "B", { homeBy: 7, total: null }).B > 60 && O.halfOdds("A", "B", { homeBy: -7, total: null }).B < 40);
+  assert.equal(O.halfOdds("A", "B", { homeBy: null, total: 45 }), null, "no line, no number");
 });
 
 // ---- whose drive comes next ----

@@ -57,6 +57,20 @@ test("every game you play tomorrow is there, though its season has a game today 
   assert.deepEqual(ids(run(SLATE, { played })), ["pit-phi:live", "ten-dal:live", "nyj-lac:today", "sea-sf-mnf:next", "ne-lac:next"]);
 });
 
+test("tonight's live game leads yesterday's, whether theirs are finals, held, or still loading (held until their result is in)", () => {
+  const games = [game("ne-kc", "NE", "KC", -1.5 * H, "in"), game("atl-wsh", "ATL", "WSH", -26 * H, "post"), game("bal-pit", "BAL", "PIT", -22 * H, "post")];
+  const o = { yours: [`${L}|NE`, `${L}|WSH`, `${L}|PIT`] };
+  assert.deepEqual(ids(run(games, o)), ["ne-kc:live", "bal-pit:final", "atl-wsh:final"]);
+  // Before their results land, or held: the same places, so nothing jumps as they come in.
+  assert.deepEqual(ids(run(games, { ...o, hidden: (g) => g.state === "post" })), ["ne-kc:live", "bal-pit:started", "atl-wsh:started"]);
+});
+
+test("a held game that may still be on sits by its kickoff among the live ones; six hours on, with the finals", () => {
+  const games = [game("a", "A", "X", -3 * H, "post"), game("b", "B", "Y", -1 * H, "in"), game("c", "C", "Z", -7 * H, "post"), game("d", "D", "W", 2 * H)];
+  const o = { yours: [`${L}|A`, `${L}|B`, `${L}|C`, `${L}|D`], hidden: (g) => g.id === "a" || g.id === "c" };
+  assert.deepEqual(ids(run(games, o)), ["a:started", "b:live", "c:started", "d:today"]);
+});
+
 test("a final stays until seen, at most 36 hours, the latest first", () => {
   const games = [game("early", "NE", "NYJ", -20 * H, "post"), game("late", "DAL", "NYG", -4 * H, "post"), game("old", "PIT", "CLE", -(FRESH_MS + H), "post")];
   assert.deepEqual(ids(run(games)), ["late:final", "early:final"]);

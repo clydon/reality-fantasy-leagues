@@ -1,13 +1,14 @@
 // The hub's scores strip: which games it shows and in what order (docs/PLAN-sports-couch.md A1; docs/design-round/
 // hub-scorebug-shape.md, "Which games"). Yours only: your teams' games and the games you play (a Pick'em, a lineup, a draft on
 // them). A rivalry needs no rule of its own: it's your team's game against a team someone else on the couch follows, so it's
-// already here, marked by the faces on both sides. Order: live, then just finished, then today's by kickoff, then every game you play
+// already here, marked by the faces on both sides. Order: on now, then just finished, then today's by kickoff, then every game you play
 // tomorrow (Home's piece: "the games you're in, tomorrow's too"), then each of your teams' next game (and each game you play's next).
 // A final stays until you've seen it, at most 36 hours.
 //
 // Nothing here may tell a game's state to someone it's hidden from (Sports scores too, or watching it as if live: hide.ts). A
-// hidden game that has begun is only "started": it sorts by kickoff among the live ones, whether it's still on or over, and leaves
-// on the same 36 hours, so where it sits gives nothing away.
+// hidden game that has begun is only "started": for its first 6 hours it sorts by kickoff among the live ones, whether it's still on or
+// over, after that among the finals, and it leaves on the same 36 hours, so where it sits says only when it began. (Yesterday's games led
+// tonight's live one, held or while their results were still loading: the user, 2026-12-21, "not sure why live games aren't first".)
 //
 // Pure: the strip (src/new/hub/scores-strip.tsx) and the tests (tests/sports-strip.test.js) share it.
 import { begun } from "./hide";
@@ -56,8 +57,17 @@ export interface StripOptions<G extends StripGameIn> {
 /** How long a finished game stays, from its start. */
 export const FRESH_MS = 36 * 3600_000;
 
+/** How long after its start a hidden game may still be on, as far as the clock can say. */
+export const MAYBE_ON_MS = 6 * 3600_000;
+
 const RANK: Record<StripBucket, number> = { live: 0, started: 0, final: 1, today: 2, next: 3 };
 const ms = (at: string | null) => (at ? Date.parse(at) : NaN);
+const rankOf = (x: { g: StripGameIn; bucket: StripBucket }, now: number) => (x.bucket === "started" && now - ms(x.g.at) >= MAYBE_ON_MS ? RANK.final : RANK[x.bucket]);
+/** On now by kickoff; what's finished (or began too long ago to be on) the latest first; to come by kickoff. */
+const inOrder = (now: number) => (a: { g: StripGameIn; bucket: StripBucket }, b: { g: StripGameIn; bucket: StripBucket }) => {
+  const r = rankOf(a, now);
+  return r - rankOf(b, now) || (r === RANK.final ? ms(b.g.at) - ms(a.g.at) : ms(a.g.at) - ms(b.g.at)) || a.g.id.localeCompare(b.g.id);
+};
 
 export function stripGames<G extends StripGameIn>(o: StripOptions<G>): { g: G; bucket: StripBucket }[] {
   const today = o.dayOf(new Date(o.now).toISOString());
@@ -103,8 +113,7 @@ export function stripGames<G extends StripGameIn>(o: StripOptions<G>): { g: G; b
     seasons.add(p.seasonId);
     if (!shown.has(g.id)) (shown.add(g.id), out.push({ g, bucket: "next" }));
   }
-  // Live and started by kickoff; finals the latest first; to come by kickoff.
-  return out.sort((a, b) => RANK[a.bucket] - RANK[b.bucket] || (a.bucket === "final" ? ms(b.g.at) - ms(a.g.at) : ms(a.g.at) - ms(b.g.at)) || a.g.id.localeCompare(b.g.id));
+  return out.sort(inOrder(o.now));
 }
 
 /**
@@ -131,7 +140,7 @@ export function aroundGames<G extends StripGameIn>(o: Omit<StripOptions<G>, "you
     const next = games.filter((g) => !begun(g, o.now) && g.at).sort((a, b) => ms(a.at) - ms(b.at))[0];
     if (next) for (const g of games) if (!begun(g, o.now) && g.at && o.dayOf(g.at) === o.dayOf(next.at!)) out.push({ g, bucket: "next" });
   }
-  return out.sort((a, b) => RANK[a.bucket] - RANK[b.bucket] || (a.bucket === "final" ? ms(b.g.at) - ms(a.g.at) : ms(a.g.at) - ms(b.g.at)) || a.g.id.localeCompare(b.g.id));
+  return out.sort(inOrder(o.now));
 }
 
 /** Whether a team of yours has no game left in these (a bye week): the strip then reads the week after for its next. */

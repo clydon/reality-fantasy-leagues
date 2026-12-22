@@ -12,6 +12,7 @@
 // says "Started" and counts as still to come, so nothing here tells a result early.
 
 import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, TrendingUp } from "lucide-react";
 import { answersApi, couches, gameAdmin, useAfterAnswers, useAfterCouch, useCouchGames, type GameQuestions, type QuestionView, type WeekGame } from "../data";
@@ -52,6 +53,11 @@ export function slateQuestion(qs: Q[] | undefined): Q | null {
 export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, couchId = null }: { seasonId: string; leagueId: string; episode: number | null; q: Q; inGame: boolean; weekLabel: string; couchId?: string | null }) {
   const games = useMemo(() => q.games ?? [], [q.games]);
   const listed = useListedGames(games);
+  // Opened from one of its games (the matchup's On this game, the watch along's card: `?on=<event>`): that game's row first, the rest of
+  // the week open under it, the standings after (the user, 2026-12-21, on the Patriots at Chiefs: "put the NE KC game on the top row and
+  // then show the other picks rather than having to tap 'see them'").
+  const on = useSearchParams().get("on");
+  const lead = on ? (games.find((g) => g.id === on) ?? null) : null;
   // The week's games read (their state, scores and lines): until it's in, the standings and rows wait (the slow filmstrip: drawn
   // before, they changed as finals and lines arrived).
   const ready = listed.size > 0;
@@ -279,8 +285,9 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   const seenNow = games.filter((g) => { const w = listed.get(g.id); return !!g.called || (!!w && (w.state === "post" || w.final)); }).map((g) => g.id);
   if (ready && foldIds === null) setFoldIds(new Set(seenNow));
   const seenFinals = games.filter((g) => foldIds?.has(g.id) && resultOf(g) !== null);
-  const folding = !finalsOpen && seenFinals.length > 1 && seenFinals.length < games.length;
-  const shownDays = folding ? days.map(([d, list]) => [d, list.filter((g) => !seenFinals.includes(g))] as [string, QGame[]]).filter(([, list]) => list.length) : days;
+  const folding = !lead && !finalsOpen && seenFinals.length > 1 && seenFinals.length < games.length;
+  const without = (out: (g: QGame) => boolean) => days.map(([d, list]) => [d, list.filter((g) => !out(g))] as [string, QGame[]]).filter(([, list]) => list.length);
+  const shownDays: [string, QGame[]][] = lead ? [["This game", [lead]], ...without((g) => g === lead)] : folding ? without((g) => seenFinals.includes(g)) : days;
   // Started games whose score is held from you (a final you haven't seen, or every score while you hold them).
   const heldGames = games.map((g) => listed.get(g.id)).filter((w): w is WeekGame => !!w && (w.state !== "pre" || (!!w.at && Date.parse(w.at) <= now)) && !scoreOf(w).open);
   const [askShow, setAskShow] = useState(false);
@@ -325,7 +332,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
             </span>
             <p className="min-w-0 flex-1 text-detail text-muted-foreground">
               <b className="block text-[17px] font-semibold leading-tight text-foreground">{weekDone ? `${weekLabel} is over` : "You’re not playing"}</b>
-              {playingWords(players.map((p) => first(p.name)), weekDone)}
+              {lead && !heldGames.length && finals > 0 && table[0] ? (table.length === 1 ? `${table[0].name} has ${table[0].points} right of ${finals}` : `${table[0].name} leads with ${table[0].points}`) : playingWords(players.map((p) => first(p.name)), weekDone)}
             </p>
             {canJoin && (
               <Btn tone="must" data-slate-join className="h-11 flex-none px-5" disabled={joining} onClick={() => void join()}>
@@ -380,8 +387,9 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
         )}
         {fillRow}
       </section>
-      {/* Mid-week and after, the standings come before the slate (where you stand is the question); before the first lock, after. */}
-      {anyStarted && standings}
+      {/* Mid-week and after, the standings come before the slate (where you stand is the question); before the first lock, after, and after
+          it too when you came from one of its games. */}
+      {anyStarted && !lead && standings}
       <section data-slate-games className="mt-5">
         <h2 className="type-caption text-[24px]">{weekLabel}</h2>
         {!anyStarted && openGames.length > 0 && <p className="mt-0.5 text-detail text-muted-foreground">Tap a team to pick it · % is each team&rsquo;s chance to win</p>}
@@ -427,7 +435,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
           </div>
         ))}
       </section>
-      {!anyStarted && standings}
+      {(!anyStarted || lead) && standings}
     </div>
   );
 }

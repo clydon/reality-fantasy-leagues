@@ -78,6 +78,26 @@ greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the 
 parts (2026-12-21, tonight-motion): the story is with the main session and the user.** On release: Survivor 51's Goes by for Danny Kilby and
 Thien An Nguyen on the desk. [M · redesign]
 
+**644. A sports season's reads, faster still** (2026-12-21, after the user's "it took awhile to load in" on a week's picks). Fixed that night: each
+write of a game on had every read of the season fetch all of its box scores again (score.ts movedRows now reads only the games that moved;
+scripts/dev-test/time-sport-reads.js times it and checks it says the same). Left, from the live server's own `[timing]` lines that evening:
+- **About 28 ms a trip to the database, and some reads make 20 to 40 one after another** (a week's picks 21, a season's games 41). Ask the
+  independent ones together. [M]
+- **Home's sheet moves** (`home ... sheetMoves=` 0.9 to 4.9 s): it reads each week's sheet in full to say whether a pick is due. [M]
+- **A read waits up to 2.5 s for ESPN's newest play** (live-lines.ts LIVE_WAIT_MS) even with an answer a few seconds old in hand: take that one
+  and ask for the next behind it. [S]
+- **Two yellow Joins** on a week's picks for someone not playing while it still takes players: the page's own card and the sheet's line. [S]
+
+**643. Mid-game calls, later: how often by who's watching, and points on them** (the user, 2026-12-21). The look is picked: a graphic that
+slides out from under the field to ask, the Calls row to watch it (docs/design-round/midgame-calls.md on redesign-sports, story
+https://claude.ai/artifact/9eRXh33fGBz29DS5BkG7QR), being built on midgame-v1. The pace is about 12 a game (call-prompt.ts PROMPT_GAP_S and
+PROMPT_GAP_MS).
+- **How often, by who's watching:** "We should later consider something more dynamic based on how many people are watching, you could always
+  dismiss or ignore." Alone or with bots, more; a couch that's making its own calls, fewer (it already waits 10 real minutes after one). [S]
+- **Points on calls:** "the ability to bet on these, and payout based on realtime (time of the bet) projections. It'll be like bonus bets,
+  everyone given 200 points to bet. You can always make a call even when you're out of points." The odds exist (call-odds.ts; the design
+  round's midgame-lab/chances.ts prices all four ends of a drive). [M]
+
 **650. "Who has more rushing yards?", between two named players: screens still to look at** (the hotfix of 2026-12-21, hotfix/ask-people).
 A matchup's most question whose two are projected too far apart now asks who has more of a closer pair (src/lib/sports/ask-people.ts), and
 the engine settles it between those two alone (`settle.of` a list of provider ids: answers.js standingIn). Proven on the server's own path

@@ -11,7 +11,7 @@
 // someone it's hidden from (Sports scores too, or watching it as if live: hide.ts's rule, the user's 2026-11-09 call): a hidden
 // game that has begun says "Started" and its time, never live or final, a clock, a score or a record; a tap asks first.
 
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
@@ -113,6 +113,15 @@ export function useStripGames(home: Home, couch: Couch | null) {
 export function ScoresStrip({ home, couch }: { home: Home; couch: Couch | null }) {
   const { bugs, around, now, meId, moves: due } = useStripGames(home, couch);
   const [all, setAll] = useState(false);
+  // Until you've touched it, the row stands at its start. A result landing, or a game starting, reorders the games, and a snapped row
+  // stays on the one it was on: the live game went in off its left edge, a day-old final showing first (the user, 2026-12-21).
+  const reel = useRef<HTMLDivElement>(null);
+  const touched = useRef(false);
+  const order = bugs.map((b) => b.g.id).join();
+  useLayoutEffect(() => {
+    if (!touched.current && reel.current) reel.current.scrollLeft = 0;
+  }, [order]);
+  const touch = () => void (touched.current = true);
   if (!bugs.length) return null;
   const live = bugs.filter((b) => b.bucket === "live").length;
   const total = `${bugs.length} ${bugs.length === 1 ? "game" : "games"}`;
@@ -150,7 +159,11 @@ export function ScoresStrip({ home, couch }: { home: Home; couch: Couch | null }
       </button>
       {/* A spacer at the end lets the last bug snap flush to the slant too, so no fragment of the one before sits behind the fade. */}
       <div
+        ref={reel}
         data-scores-reel
+        onPointerDown={touch}
+        onWheel={touch}
+        onFocus={touch}
         className="-ml-2 flex min-w-0 flex-1 snap-x snap-mandatory scroll-pl-3.5 items-center gap-2 overflow-x-auto py-1 pl-3.5 [scrollbar-width:none] [mask-image:linear-gradient(90deg,transparent,#000_14px,#000_calc(100%_-_36px),transparent)]"
       >
         {bugs.map((b) => (
