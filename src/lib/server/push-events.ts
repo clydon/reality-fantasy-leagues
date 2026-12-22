@@ -182,12 +182,13 @@ export function notifyDraftOpen(leagueId: string, state: LeagueState, actorUserI
     if (!userIds.length) return null;
     const ls = await leagueSeason(leagueId);
     const each = StateLogic.rosterSize(state);
+    const on = ls.sport ? draftOn(ls.leagueName) : null;
     return {
       userIds,
       seasonId: ls.seasonId,
       message: {
-        title: `${ls.leagueName}: ${S === A ? "the bidding is open" : "the draft is open"}`,
-        body: S === A ? `$${StateLogic.PriceLogic.config(state)?.total ?? 100} for a team of ${each}` : `Pick your ${each} in secret`,
+        title: on ? `${on.what} is open` : `${ls.leagueName}: ${S === A ? "the bidding is open" : "the draft is open"}`,
+        body: S === A ? `$${StateLogic.PriceLogic.config(state)?.total ?? 100} for a team of ${each}` : on ? `${on.game} · pick your ${each} in secret` : `Pick your ${each} in secret`,
         url: link("/draft", leagueId),
         next: ls.seasonId ? `/show/${ls.seasonId}/${S === A ? "draft" : "blind"}?game=${leagueId}` : "/home",
         tag: `draft-${leagueId}`,
@@ -214,9 +215,9 @@ export function notifyDraftDone(leagueId: string, state: LeagueState, actorUserI
     const named = ls.sport ? await stampCastProps({ ...state }).catch(() => state) : state;
     for (const r of rows) {
       if (r.user_id === actorUserId) continue;
-      const body = draftedLine(named, r.player_id, ls.sport);
-      if (!body) continue;
-      await sendPush(pool, [r.user_id], "gameStarted", { title: `${ls.leagueName} is drafted`, body, url: link("/draft", leagueId), next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `draft-${leagueId}`, key: `ddone:${leagueId}`, seasonId: ls.seasonId } as Parameters<typeof sendPush>[3], { seasonId: ls.seasonId });
+      const line = draftedLine(named, r.player_id, ls.sport);
+      if (!line) continue;
+      await sendPush(pool, [r.user_id], "gameStarted", { ...draftedWords(ls.leagueName, line, ls.sport), url: link("/draft", leagueId), next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `draft-${leagueId}`, key: `ddone:${leagueId}`, seasonId: ls.seasonId } as Parameters<typeof sendPush>[3], { seasonId: ls.seasonId });
     }
   };
   const safe = () => send().catch((e) => console.error("[push] draft done:", e));
@@ -225,6 +226,20 @@ export function notifyDraftDone(leagueId: string, state: LeagueState, actorUserI
   } catch {
     void safe();
   }
+}
+
+/** A sport's draft for one game, by its name's two parts ("A draft · Pacers at Lakers, Mon, Dec 21"): what it is and its matchup, as its
+ *  room says them (new/show/draft.tsx draftSaid). Null for a season's draft, which has a name of its own ("Season league"). */
+function draftOn(name: string): { what: string; game: string } | null {
+  const at = name.lastIndexOf(" · ");
+  return at > 0 ? { what: name.slice(0, at).replace(/^A draft$/, "The draft"), game: name.slice(at + 3).split(", ")[0] } : null;
+}
+
+/** The drafted notice: "Couch Cup is drafted" / "You have Jenna, Ori and Mike"; a sport's for one game in its room's words, "The draft is
+ *  set" / "Pacers at Lakers · you have Brown, Huff and Jackson" (never "A draft · Pacers at Lakers, Mon, Dec 21 is drafted"). */
+export function draftedWords(name: string, line: string, sport: boolean): { title: string; body: string } {
+  const on = sport ? draftOn(name) : null;
+  return on ? { title: `${on.what} is set`, body: `${on.game} · ${line.charAt(0).toLowerCase()}${line.slice(1)}` } : { title: `${name} is drafted`, body: line };
 }
 
 /** "You have Jenna, Ori and Mike", in the order they were picked; past four, "You have Jenna, Ori, Mike and 11 more". */
@@ -473,6 +488,14 @@ async function stillToPlay(state: LeagueState, leagueId: string, end: number): P
 }
 const playedAsYouWatch = (state: LeagueState) => StateLogic.GhostLogic.ownPace(state) || StateLogic.GhostLogic.anyCatchingUp(state) || StateLogic.piecesOf(state).hasBingo;
 
+/** Whether the sports job says how a sport's game's weeks went (sports/game-pushes.ts), held there until you've shown their scores: every
+ *  game's but a season of picks', whose weeks only your reveal tells. Head to head on picks, and one week's or one game's, are the job's. */
+export function jobTells(state: LeagueState): boolean {
+  if (!StateLogic.piecesOf(state).hasQuestions || StateLogic.MatchupLogic.on(state)) return true;
+  const end = StateLogic.endEpisode(state);
+  return end !== null && end === (StateLogic.startEpisode(state) ?? 1);
+}
+
 /** The end of a game played as each of you watches, to everyone else in it who has seen it, once the last of you has (each once: the
  *  row's key). They're not in the app, so it's a push too. */
 async function tellTheOthers(userId: string, leagueId: string, seen: number, was: number | null): Promise<void> {
@@ -656,10 +679,10 @@ async function gameNightRow(userId: string, leagueId: string, seen: number): Pro
   const state = StateLogic.migrateLeagueState(structuredClone(r.state));
   if (waitsForFinal(state, seen)) return null;
   const pieces = StateLogic.piecesOf(state);
-  // A sport's week is told once, by the sports job at its last final, held as its results are ("Week 12 · You beat Sam":
-  // sports/game-pushes.ts tellWeek). A season of picks' weeks aren't its to tell: they're said here, in the sport's word for a week.
+  // A sport's week is told once, by the sports job at its last final, held as its results are ("Week 12 · You beat Sam"). A season of
+  // picks' weeks aren't its to tell (jobTells): they're said here, in the sport's word for a week.
   const sport = r.kind === "sport";
-  if (sport && (!pieces.hasQuestions || StateLogic.MatchupLogic.on(state))) return null;
+  if (sport && jobTells(state)) return null;
   if ((state.settings as { stageOf?: string }).stageOf || !StateLogic.inPlay(state, seen) || (StateLogic.gameOver(state) && (StateLogic.lastEpisode(state) ?? seen) <= seen)) return null;
   // Co-op (lane 4, A27): the couch's night, the same for everyone ("Together: the couch kept its lives" / "2 lives left · saved by Riley and Sam";
   // "the couch lost a life" / "1 left"); a night with nothing to answer for, nothing; the game's last night, its end notice.

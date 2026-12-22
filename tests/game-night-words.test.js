@@ -27,6 +27,14 @@ test("a sheet: right answers of those settled, and the episode's points", () => 
   assert.deepEqual(sheetNightWords(part, 5, new Map()), { head: "2 right", body: "+3 points" });
 });
 
+test("a week of a sport's games: each pick counts, as its row on the reveal counts them, a game called off in neither", () => {
+  const g = (home, away, status = "final") => ({ status, sides: [{ id: "h", score: home }, { id: "a", score: away }] });
+  const week = new Map([["1", g(24, 17)], ["2", g(20, 27)], ["3", g(21, 13)], ["4", g(0, 0, "off")]]);
+  const picks = (answer, earned) => read([q({ id: "winner", answer: "side", each: "game", verdict: { state: "known", right: [], each: {} }, people: [me(answer, earned > 0, earned)] })]);
+  assert.deepEqual(sheetNightWords(picks({ 1: "h", 2: "h", 3: "h", 4: "h" }, 2), 5, new Map(), week), { head: "2 of 3 right", body: "+2 points" });
+  assert.equal(sheetNightWords(picks({ 1: { answer: "a" }, 2: { answer: "h" } }, 0), 5, new Map(), week).head, "0 of 2 right", "ranked picks, none right");
+});
+
 test("a ranking: the boot as you ranked them", () => {
   const d = read([q({ answer: "confidence", people: [me(["c3", "c1", "c2"], true, 17)] })]);
   assert.deepEqual(sheetNightWords(d, 5, new Map()), { head: "your 2nd went home", body: "+17 points" });

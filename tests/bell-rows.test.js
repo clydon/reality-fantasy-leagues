@@ -8,7 +8,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@db": path.join(__dirname, "..", "db"), "@": path.join(__dirname, "..", "src") } });
 const S = require("../src/lib/game/state-logic.js");
 const { pool } = jiti("../src/lib/server/db.ts");
-const { notifyReveal, tellHeld, waitsForFinal } = jiti("../src/lib/server/push-events.ts");
+const { notifyReveal, tellHeld, waitsForFinal, jobTells } = jiti("../src/lib/server/push-events.ts");
 const { stillWatching } = jiti("../src/lib/server/couch-hub.ts");
 
 const CTX = { moments: [{ id: "individualImmunity", label: "Won immunity", defaultPoints: { exclusive: 3, shared: 4 }, answeredBy: "research" }], results: true, winner: true, roles: [], grouped: true, jury: true, phases: [] };
@@ -87,6 +87,18 @@ test("a sport's week is the sports job's to tell (sports/game-pushes.ts), so you
     await notifyReveal("u1", ["l1"], 2, new Map([["l1", 1]]));
     assert.equal(rows.has("night:l1:2"), kind !== "sport", kind);
   }
+  // Picks are the job's too, one week's ("Jordan won Week 12 picks") and head to head's, but a season of them: its weeks are your reveal's.
+  const { sportSpec } = require("../src/lib/game/start-gallery/sports.js");
+  const { bases } = require("../src/lib/game/start-gallery/sports.json");
+  const { specContextOf, sportOf } = jiti("../src/lib/sports/index.ts");
+  const picks = (id, from, to) => {
+    const g = S.defaultState();
+    g.players = SEATS.map((p) => ({ id: p, name: p, color: "#000" }));
+    S.updateSettings(g, "setupComplete", true);
+    assert.deepEqual(S.setGame(g, sportSpec(bases.find((b) => b.id === id), "football/nfl", { from, to }), { ctx: specContextOf(sportOf("football/nfl")) }), []);
+    return g;
+  };
+  assert.deepEqual([picks("sp-pickem", 12, 12), picks("sp-h2h-pickem", 12, null), picks("sp-pickem", 12, null), picks("sp-pickem", 12, 18)].map(jobTells), [true, true, false, false]);
 });
 
 test("early results: a lineup's night waits for its points, and is told once with the final ones", async () => {

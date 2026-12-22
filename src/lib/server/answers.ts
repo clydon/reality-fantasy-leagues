@@ -1496,7 +1496,7 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
   const outAt = new Map(r.view.castaways.filter((c) => c.status !== "active" && c.exitEpisodeId && epOf.has(c.exitEpisodeId)).map((c) => [c.id, epOf.get(c.exitEpisodeId!)!]));
   // The night the show's winner is crowned, a season call's news is whether you had them, never that anyone "is out".
   const champion = r.view.castaways.find((c) => finishOf(r.view, c) === "won") ?? null;
-  const words = champion && !out.length ? null : sheetNightWords(d, n, outAt);
+  const words = champion && !out.length ? null : sheetNightWords(d, n, outAt, r.facts.slate?.get(n));
   // The finale: the first of yours to leave with no place, never a finalist ("Your 3rd finished 2nd" is its row's).
   const best = out.find((a) => a.plain && a.ask === "Went home");
   const news = words ? { head: best && /^your \S+ went home$/.test(words.head) ? `your ${/^Your (\S+)/.exec(best.rule ?? "")?.[1] ?? "pick"} went home` : words.head, cost: /, is out$/.test(words.head) } : null;
@@ -1558,9 +1558,9 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
  * A game of questions' night in the bell's words (lane 5, C38), from its sheet as one person has now seen it (their reveal of `seen`):
  * a sheet "3 of 4 right" / "+6 points"; a ranking "your 1st went home" / "+18 points"; a bank "+170" / "Bank 1,217"; season calls only
  * when a call of yours went home that episode ("Jenna, your winner, is out"). Null when there's nothing of yours to say. `outAt`: the
- * episode each person went home in (the league's state), for the season calls.
+ * episode each person went home in (the league's state), for the season calls. `week`: a sport's games that week, for its picks.
  */
-export function sheetNightWords(d: GameQuestions, seen: number, outAt: Map<string, number>): { head: string; body: string } | null {
+export function sheetNightWords(d: GameQuestions, seen: number, outAt: Map<string, number>, week?: Parameters<typeof picksRight>[1]): { head: string; body: string } | null {
   const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
   const points = (x: number) => `${x > 0 ? "+" : ""}${n0(x)} ${Math.abs(Math.round(x)) === 1 ? "point" : "points"}`;
   const shortOf = (id: string) => calledOf(d.cast.find((c) => c.id === id));
@@ -1584,12 +1584,14 @@ export function sheetNightWords(d: GameQuestions, seen: number, outAt: Map<strin
     return { head: `your ${ord(order.indexOf(boot) + 1)} went home`, body: me.earned ? points(me.earned) : "No points" };
   }
   if (known.length) {
-    const right = known.filter((q) => mine(q)!.right).length;
+    // (A week's picks are one question of a game each, counted as its row on the reveal counts them: "6 of 7 right", never "1 of 1".)
+    const each = known.map((q) => (q.each === "game" ? picksRight(mine(q)!.answer, week) : { right: mine(q)!.right ? 1 : 0, of: 1 }));
+    const [right, of] = [each.reduce((s, x) => s + x.right, 0), each.reduce((s, x) => s + x.of, 0)];
     const got = known.reduce((s, q) => s + (mine(q)!.earned || 0), 0);
     // "2 of 3 right" only where all it asked is settled; else the page's own "2 right" ("2 of 2 right" read as two questions where the
     // sheet asked four: lane 5's end).
     const asked = d.questions.filter((q) => q.episode === seen && !q.ticket).length;
-    return { head: known.length === asked ? `${right} of ${known.length} right` : `${right} right`, body: got ? points(got) : "No points this episode" };
+    return { head: known.length === asked ? `${right} of ${of} right` : `${right} right`, body: got ? points(got) : "No points this episode" };
   }
   // Season calls: only a call that went home this episode is news.
   for (const q of d.questions.filter((x) => x.asked === "once" && x.answer === "person" && mine(x))) {

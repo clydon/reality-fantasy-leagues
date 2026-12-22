@@ -137,6 +137,17 @@ Thien An Nguyen on the desk. [M · redesign]
   BIDS, baseline.json's hash). [lane 7] Done where release 2 meets redesign (2026-12-22): a show offers it, a sport doesn't
   (schema.js SPORT_WAITS; tests/auction-offered.test.js). The bench plays a show's and lists a sport's as waiting; `BIDS` put back plays one.
 
+**652. The redesign in the sports lane: what the merge noticed and left** (2026-12-22, redesign 0343b640 into redesign-sports). All of it was
+in the sports screens before the merge, and none of it holds a live test:
+- **Who won, twice in a row:** a head to head's championship week on the reveal says "Bo won the season · you finished 2nd" under the week's
+  result, and the end slide right after it says "Bo won" (reveal-slides.tsx, `m.season`). Part 62's rule, the week and then the season, has
+  the other games already. [XS · lane 6]
+- **Athletes by first name in two places:** a sport's strip once the lineup's set ("Avery, Blake, Cameron ... start": strip.tsx lineupStrip;
+  moves.ts castName has their surnames), and an answer about a person on a sport's reveal (answers.ts revealAnswers, `firstOf`). [XS · lane 6]
+- **"Reveal Episode 6"** on a sport's reveal with another week waiting (reveal.tsx, `r.next`), beside the Back button lane 6 has next. [XS · lane 6]
+- **"Down to 2nd" after a game's first week:** everyone was level before it, so nobody came down (episode-view.ts teamNightWords: only head to
+  head says the place by itself, `fresh`). A show's first episode reads the same. [XS · lanes 6 and 7]
+
 **650. "Who has more rushing yards?", between two named players: screens still to look at** (the hotfix of 2026-12-21, hotfix/ask-people).
 A matchup's most question whose two are projected too far apart now asks who has more of a closer pair (src/lib/sports/ask-people.ts), and
 the engine settles it between those two alone (`settle.of` a list of provider ids: answers.js standingIn). Proven on the server's own path
