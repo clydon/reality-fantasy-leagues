@@ -1,4 +1,5 @@
 import StateLogic from "@/lib/game/state-logic.js";
+import { copyState } from "@/lib/game/copy-state.js";
 import { factsOf, waiverWeek, type FactsOf, type WaiverWeek } from "@/lib/game/waiver-view";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
@@ -28,12 +29,15 @@ export async function seasonWaivers(user: SessionUser, seasonId: string, couchId
       console.error(`[season-waivers] season ${seasonId} facts:`, e);
     }
   }
-  for (const h of here) {
+  for (const read of here) {
     try {
       const W = StateLogic.WaiverLogic;
       // The week's clock by the next episode's air time, as Tonight, the strip and the Games sheet read it (lane 2 part 3's cold read:
       // this page said "Open until Mon 6:46 AM", its opening plus a day, where every other view said "Tue 8:00 PM").
-      if (W.supported(h.state) && !h.state.episodes.some((e) => e.airsAt)) {
+      // (On a copy: the state is the request's, everyone's who reads the game in it.)
+      const untimed = W.supported(read.state) && !read.state.episodes.some((e) => e.airsAt);
+      const h = untimed ? { ...read, state: copyState(read.state) } : read;
+      if (untimed) {
         await stampAirTimes(pool, h.state, h.game.leagueId);
         W.refresh(h.state);
       }
@@ -43,7 +47,7 @@ export async function seasonWaivers(user: SessionUser, seasonId: string, couchId
       const week = waiverWeek(h.ref, h.state, h.playerId, h.mark, h.userOf, claim?.pairs ?? null, scored);
       if (week) out.push(week);
     } catch (e) {
-      console.error(`[season-waivers] league ${h.game.leagueId}:`, e);
+      console.error(`[season-waivers] league ${read.game.leagueId}:`, e);
     }
   }
   const runs = out.filter((w) => w.run).map((w) => w.leagueId);
