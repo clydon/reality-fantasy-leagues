@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { DraftFace, DraftGame, DraftSeat } from "../data";
 import { Avatar } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
 import { first } from "./moves";
 import { Face } from "./parts";
@@ -122,10 +123,16 @@ export function TeamRows({ rows, name, onFace, rounds = false, at = null, delay 
             {photo}
             {wide ? (
               <>
-                <span className="min-w-0 flex-1 truncate text-body-small font-semibold">{name(f.name)}</span>
+                <span className="min-w-0 flex-1 text-body-small font-semibold leading-tight">
+                  <FitName px={14}>{name(f.name)}</FitName>
+                </span>
                 {c.tag && <b className="type-num flex-none text-num-row">{c.tag}</b>}
               </>
-            ) : <small className={`mt-0.5 max-w-full truncate text-badge ${name(f.name).length > 9 ? "tracking-[-0.04em]" : ""}`}>{name(f.name)}</small>}
+            ) : (
+              <small className="mt-0.5 block w-full text-badge leading-tight">
+                <FitName px={11}>{name(f.name)}</FitName>
+              </small>
+            )}
           </button>
         ) : (
           <span className={`type-num text-num-row ${wide ? "pl-3" : ""} ${c.now ? (c.yours ? "text-chyron-line" : "text-foreground") : "text-muted-foreground"}`}>{c.n == null ? "" : wide ? `Pick ${c.n}` : c.n}</span>
