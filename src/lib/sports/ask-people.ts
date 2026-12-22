@@ -25,9 +25,12 @@ import type { ProjectedPlayer, YardStat } from "./projections";
 const CLOSE = 0.7;
 /** How deep in each team's most projected a closer pair is looked for, and the least yards that's a real projection of each stat there (a
  *  passer's more, so a back-up's few or a receiver's one trick pass is never half of it). */
-const DEEP = 3;
-const REAL: Record<YardStat, number> = { PYDS: 100, RYDS: 25, RECYDS: 25 };
+export const DEEP = 3;
+export const REAL: Record<YardStat, number> = { PYDS: 100, RYDS: 25, RECYDS: 25 };
 const close = (a: number, b: number) => Math.min(a, b) >= CLOSE * Math.max(a, b);
+
+/** A side's most projected of a stat first, nobody ruled out among them (`out`). */
+export const mostProjected = <P extends ProjectedPlayer>(players: P[], side: string, stat: YardStat, out: (p: P) => boolean): P[] => players.filter((p) => p.side === side && Math.round(p[stat]) >= 1 && !out(p)).sort((a, b) => b[stat] - a[stat]);
 
 /** The two projected closely enough, one a team, with the most between them: each team's `DEEP` most projected of the stat, first to
  *  last, none under its real projection; null where no two are. */
@@ -86,8 +89,8 @@ export function askPeople(o: AskPeopleFacts, provider = "espn"): MostFacts[] {
   const out = outOf(o);
   const roster = rosterOf(o);
   const projected = projectedIn(o);
-  // A side's most projected first; each one's plate from their roster (surname, number, headshot).
-  const most = (players: ProjectedPlayer[], side: string, stat: YardStat) => players.filter((p) => p.side === side && Math.round(p[stat]) >= 1 && !out(p.id!)).sort((a, b) => b[stat] - a[stat]);
+  const most = (players: ProjectedPlayer[], side: string, stat: YardStat) => mostProjected(players, side, stat, (p) => out(p.id!));
+  // Each one's plate from their roster (surname, number, headshot).
   const plate = (p: ProjectedPlayer, stat: YardStat): AskPerson => {
     const r = roster.get(p.id!)!;
     return { id: `${provider}:${r.id}`, name: surname(r.name, r.last), jersey: r.jersey ?? null, photo: r.photo ?? null, stat: null, projected: Math.round(p[stat]) };

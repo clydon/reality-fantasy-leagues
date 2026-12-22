@@ -9,6 +9,10 @@ Mocks only: the lab is `src/new/dev/midgame-lab` (dev only, over the real live v
 23 to 30). A small first version ran the same night on branch midgame-v1 (its picker: `src/lib/sports/call-prompt.ts`); this round's
 question rules (`midgame-lab/questions.ts`) move into that file once a look is picked. There's one picker, not two.
 
+**Since (2026-12-22):** the user took the recommendation (A to ask, C's row to watch), and it's built: [midgame-calls-build.md](midgame-calls-build.md)
+says where everything is. The lab, its scripts and its test went when the build was merged here, so the files named below under
+`midgame-lab` and `scripts/dev-test/midgame-*` are in git's history alone (54a3873a has them).
+
 ## 1. Structure (Intent)
 
 **The job:** give someone watching a small thing to root for in the next few minutes, and get out of the way.

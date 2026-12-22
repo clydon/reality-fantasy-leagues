@@ -25,6 +25,7 @@ import { glanceCats } from "@/lib/sports/categories-view";
 import { totalSaid } from "@/lib/sports/play-name";
 import { catsLead, chipLines, matchHere, raceAt, raceEnd, resultsHidden, weekEndFact, weekOpponent, weeksLead } from "@/lib/sports/game-glance";
 import { useGameScores } from "./scores";
+import type { NightCall } from "@/lib/sports/call-view";
 
 // The sports twin of the watch along's Yours panel (docs/design-round/wa-overview-shape.md, "The sports twin"; the show's is
 // src/new/show/watch-overview.tsx, whose GameChips and YoursPanel this feeds): a chip for each of your games on this matchup with your
@@ -418,13 +419,43 @@ export function callAnswers(model: MatchupModel, at: AtMoment): Answer[] {
   for (const a of model.asks) {
     const mine = a.game?.answers.find((x) => x.userId === model.meId)?.answer;
     if (!mine) continue;
-    const key = `a:${a.id}`;
-    if (a.id === "total" && a.line != null) out.push(totalAnswer(key, mine, a.line, at, true));
-    else if (a.player) out.push(starAnswer(key, mine, a, at));
-    else if (a.shape === "side" && a.periods) {
-      const side = at.sides.find((s) => s.id === mine);
-      if (side) out.push(partAnswer(key, side, a, at));
-    } else if (a.shape === "person") out.push(leaderAnswer(key, mine, a, at));
+    const x = askAnswer(a, mine, at);
+    if (x) out.push(x);
+  }
+  return out;
+}
+/** An answer to one of the couch's questions on this game, as it stands. */
+function askAnswer(a: MatchupAsk, value: string, at: AtMoment): Answer | null {
+  const key = `a:${a.id}`;
+  if (a.id === "total" && a.line != null) return totalAnswer(key, value, a.line, at, true);
+  if (a.player) return starAnswer(key, value, a, at);
+  if (a.shape === "side" && a.periods) {
+    const side = at.sides.find((s) => s.id === value);
+    return side ? partAnswer(key, side, a, at) : null;
+  }
+  return a.shape === "person" ? leaderAnswer(key, value, a, at) : null;
+}
+
+/** The same calls for the night's count (call-view.ts countOf): everyone's answers, and what was right once it's settled at your moment. */
+export function yourNights(model: MatchupModel, at: AtMoment): NightCall[] {
+  const out: NightCall[] = [];
+  const settled = (answers: NightCall["answers"], read: (value: string) => Answer | null) => {
+    const states = [...new Set(answers.map((a) => a.answer))].map((v) => [v, read(v)?.state ?? null] as const);
+    out.push({ right: states.some(([, s]) => s) ? states.flatMap(([v, s]) => (s === "right" ? [v] : [])) : null, answers });
+  };
+  for (const g of model.games) {
+    if (g.kind !== "call" && g.kind !== "rivalry") continue;
+    settled(
+      g.picks.map((p) => ({ who: p.userId ?? p.name, name: p.name, you: !!p.userId && p.userId === model.meId, answer: p.side })),
+      (v) => { const side = at.sides.find((s) => s.id === v); return side ? teamAnswer("", side, at) : null; }
+    );
+  }
+  for (const a of model.asks) {
+    if (!a.game) continue;
+    settled(
+      a.game.answers.map((x) => ({ who: x.userId ?? x.name, name: x.name, you: !!x.userId && x.userId === model.meId, answer: x.answer })),
+      (v) => askAnswer(a, v, at)
+    );
   }
   return out;
 }

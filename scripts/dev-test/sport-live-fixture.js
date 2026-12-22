@@ -17,6 +17,7 @@
 //                                                    // production's couch did on 2026-12-03 ("matchup": the game added as a season
 //                                                    // of its own, then a Pick'em on it; "slate": the league's season week by week,
 //                                                    // This week's Pick'em), all before kickoff. world.others has each one's ids.
+//                                                    // also: ["squares", "short"]: more of alex's games on it, by the rail's ids
 //   Once it's on, each season's status is what production's hourly job makes it (matchup.ts seasonStatuses: airing once begun), so
 //   a one-game season reads as production reads it an hour after kickoff (it was left upcoming before 2026-12-03, which hid
 //   "The season's over" from Make a game on the game on now).
@@ -58,7 +59,7 @@ async function cleanup(pool) {
     await pool.query("DELETE FROM shows WHERE id = ANY($1::uuid[])", [shows.map((s) => s.id)]);
   }
   for (const t of ["sports_events", "team_follows", "league_follows", "sports_recordings", "league_chat_reads"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]);
-  for (const t of ["sports_watching", "sports_laps"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]).catch(() => {});
+  for (const t of ["sports_watching", "sports_laps", "midgame_calls"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]).catch(() => {});
   await pool.query("DELETE FROM chat_messages WHERE sports_league = ANY($1::text[])", [LEAGUES]);
   // The stand-in Reddit's threads, kept by the reader (migration 0461): ids start "zt".
   await pool.query("DELETE FROM reddit_threads WHERE id LIKE 'zt%'").catch(() => {});
@@ -122,7 +123,7 @@ function recording(LEAGUE, file) {
   return { s, event };
 }
 
-async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", game = null, reddit = false, over = null, seasons = [] } = {}) {
+async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", game = null, reddit = false, over = null, seasons = [], also = [] } = {}) {
   let into = asked;
   const SP = SPORTS[which];
   if (!SP) throw new Error(`no recording for ${which}: ${Object.keys(SPORTS).join(", ")}`);
@@ -158,6 +159,11 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", gam
   const alex = await signIn({ user: fixture.username("alex"), pass: fixture.PASSWORD, headers });
   const started = await alex.call("POST", `/api/sports/start?couch=${fx.couchId}`, { league: LEAGUE, team: teams[0].id, games: [event], game: "pickem", tell: false });
   if (started.status !== 200) throw new Error(`couldn't start a Pick'em on the game: ${started.status} ${JSON.stringify(started.body).slice(0, 300)}`);
+  // More of alex's games on it (`also`: the rail's ids, "squares", "short": a draft), so the overview has its chips.
+  for (const g of also) {
+    const r = await alex.call("POST", `/api/sports/start?couch=${fx.couchId}`, { league: LEAGUE, team: teams[0].id, games: [event], game: g, tell: false, bots: 2 });
+    if (r.status !== 200) throw new Error(`couldn't start ${g} on the game: ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
+  }
   // The other seasons the couch plays it on (`seasons`), each with a game of alex's, before kickoff as production's were.
   const others = {};
   for (const kind of seasons) {

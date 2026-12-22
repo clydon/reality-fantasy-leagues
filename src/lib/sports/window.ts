@@ -37,6 +37,56 @@ export type WindowEnd =
 export interface PlayWindow {
   from: WindowStart;
   to: WindowEnd;
+  asks?: PlayAsk;
+}
+
+/**
+ * What a call with two answers waits for inside its window (the calls that come up during a game: call-prompt.ts), `windowCall` its
+ * answer. The first two are a yes the moment a play does it, a no once the window's over; the last two are known at its end.
+ * - `scores`: a side (either, left out) puts points on the board; `least`, in one play (6: a touchdown).
+ * - `total`: a number gets to `to`: a player's stat (`of`, their provider id, `espn:4426515`), or with neither both sides' points. The
+ *   whole game's number, as TV says it ("gets to 60"), whatever was there when it was asked.
+ * - `more`: which of two players has more of a stat, the whole game's too; the answer is their name.
+ * - `outscores`: which side scores more inside the window; the answer is the side.
+ */
+export type PlayAsk =
+  | { kind: "scores"; team?: string; least?: number }
+  | { kind: "total"; of?: string; stat?: string; to: number }
+  | { kind: "more"; stat: string; of: { id: string; name: string }[] }
+  | { kind: "outscores" };
+
+const bare = (id: string) => id.replace(/^[a-z]+:/, "");
+/** What a play adds to someone's stat, by their id or their provider's (a league's people are renamed: final.ts renamed). */
+const adds = (p: WindowPlay, id: string, stat: string) => p.deltas?.[id]?.[stat] ?? p.deltas?.[bare(id)]?.[stat] ?? 0;
+/** Someone's stat over the game's plays before `end`. */
+export const statBy = (plays: WindowPlay[], id: string, stat: string, end = plays.length) => plays.slice(0, end).reduce((n, p) => (p.final ? n : n + adds(p, id, stat)), 0);
+
+/** The play inside a window (from `first`, before `end`) that makes a yes of what it waits for, or null. */
+function doneAt(plays: WindowPlay[], ask: PlayAsk, first: number, end: number): number | null {
+  if (ask.kind === "scores") {
+    const before = scoreBefore(plays, first);
+    let last = before;
+    for (let i = first; i < end; i++) {
+      const p = plays[i];
+      if (p.final || !p.score) continue;
+      const was = last;
+      last = p.score;
+      const sides = ask.team ? [ask.team] : Object.keys(p.score);
+      if (sides.some((s) => (ask.least ? (p.score![s] ?? 0) - (was[s] ?? 0) >= ask.least : (p.score![s] ?? 0) > (before[s] ?? 0)))) return i;
+    }
+    return null;
+  }
+  if (ask.kind !== "total") return null;
+  const { of, stat } = ask;
+  let n = of && stat ? statBy(plays, of, stat, first) : 0;
+  for (let i = first; i < end; i++) {
+    const p = plays[i];
+    if (p.final) continue;
+    if (of && stat) n += adds(p, of, stat);
+    else if (p.score) n = Object.values(p.score).reduce((a, b) => a + b, 0);
+    if (n >= ask.to) return i;
+  }
+  return null;
 }
 
 const halfRank = (h: WindowPlay["half"] | undefined) => (h === "bottom" ? 1 : 0);
@@ -98,7 +148,14 @@ function scoreBefore(plays: WindowPlay[], i: number): Record<string, number> {
  * Where the window stops, given where it starts: `end`, the index of the first play past it (plays.length while nothing past it is
  * in), and `done`, whether a play past it (or, for a call's end, the play that ends it) is in. The game's final settles the rest.
  */
-function windowStop(plays: WindowPlay[], w: PlayWindow, first: number): { end: number; done: boolean } {
+function windowStop(plays: WindowPlay[], w: PlayWindow, first: number): { end: number; done: boolean; by?: boolean } {
+  const stop = windowEnd(plays, w, first);
+  const at = w.asks ? doneAt(plays, w.asks, first, stop.end) : null;
+  return at == null ? stop : { end: at + 1, done: true, by: true };
+}
+
+/** Where its boundary stops it. */
+function windowEnd(plays: WindowPlay[], w: PlayWindow, first: number): { end: number; done: boolean } {
   const t = w.to;
   if (t.kind === "end") return { end: plays.length, done: false };
   if (t.kind === "period") {
@@ -169,7 +226,7 @@ export function windowDone(plays: WindowPlay[], w: PlayWindow, final: boolean): 
 export function windowDecidedAt(plays: WindowPlay[], w: PlayWindow, final: boolean): number | null {
   const first = windowFirst(plays, w);
   const stop = first == null ? null : windowStop(plays, w, first);
-  const play = stop?.done ? (w.to.kind === "score" || w.to.kind === "reach" ? plays[stop.end - 1] : plays[stop.end]) : final ? [...plays].reverse().find((p) => !p.final && p.at) : undefined;
+  const play = stop?.done ? (stop.by || w.to.kind === "score" || w.to.kind === "reach" ? plays[stop.end - 1] : plays[stop.end]) : final ? [...plays].reverse().find((p) => !p.final && p.at) : undefined;
   const t = play ? timeOf(play) : NaN;
   return Number.isFinite(t) ? t : null;
 }
@@ -181,6 +238,7 @@ export function windowDecidedAt(plays: WindowPlay[], w: PlayWindow, final: boole
  *   interception, a lost fumble, on downs, a safety, or the other side scoring); null when the half or the game ran out first.
  * - `score` (who scores next): the side that scored, or "draw" when the game ended with no more scoring.
  * - `reach` (first to a number): the side that got there; null when the game ended first.
+ * What it waits for (`asks`) answers first: "yes" or "no", a player's name or a side; null when the two are level.
  * `kicks` and `punts`: the stat keys that mark a field goal try and a punt in a play's deltas (football's FGA, PUNT).
  */
 export function windowCall(plays: WindowPlay[], w: PlayWindow, final: boolean, o: { kicks?: string; punts?: string } = {}): string | null {
@@ -188,6 +246,7 @@ export function windowCall(plays: WindowPlay[], w: PlayWindow, final: boolean, o
   if (first == null) return null;
   const stop = windowStop(plays, w, first);
   if (!stop.done && !final) return null;
+  if (w.asks) return asked(plays, w.asks, first, stop);
   const inside = plays.slice(first, stop.end).filter((p) => !p.final);
   const before = scoreBefore(plays, first);
   const last = [...inside].reverse().find((p) => p.score)?.score ?? before;
@@ -222,6 +281,21 @@ export function windowCall(plays: WindowPlay[], w: PlayWindow, final: boolean, o
   const lastPlay = inside[inside.length - 1];
   if (lastPlay && half(next) !== half(lastPlay)) return null;
   return next.team && offense && next.team !== offense ? "Turnover" : null;
+}
+
+/** What a two-answer call's window came to, once it's over. */
+function asked(plays: WindowPlay[], ask: PlayAsk, first: number, stop: { end: number; by?: boolean }): string | null {
+  if (ask.kind === "scores" || ask.kind === "total") return stop.by ? "yes" : "no";
+  const by =
+    ask.kind === "more"
+      ? ask.of.map((x) => [x.name, statBy(plays, x.id, ask.stat, stop.end)] as const)
+      : (() => {
+          const before = scoreBefore(plays, first);
+          const last = [...plays.slice(first, stop.end)].reverse().find((p) => !p.final && p.score)?.score ?? before;
+          return Object.keys({ ...before, ...last }).map((s) => [s, (last[s] ?? 0) - (before[s] ?? 0)] as const);
+        })();
+  const top = [...by].sort((a, b) => b[1] - a[1]);
+  return top.length > 1 && top[0][1] > top[1][1] ? top[0][0] : null;
 }
 
 /** Each side's points inside the window (a part's own score: who won the half), by team id: the score after its last play less the

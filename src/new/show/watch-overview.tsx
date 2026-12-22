@@ -138,6 +138,7 @@ export function GameChips({
   fresh,
   waiting,
   callsFill = false,
+  callsMark = null,
 }: {
   games: Game[];
   calls: { right: number; decided: number } | null;
@@ -149,6 +150,8 @@ export function GameChips({
   waiting: boolean;
   /** With no game beside it, the Calls chip is the row, never a small one at its far end. */
   callsFill?: boolean;
+  /** In place of the count while one of yours is on: who to watch (sports/midgame). */
+  callsMark?: React.ReactNode;
 }) {
   const ids = [...games.map((g) => g.leagueId), ...(calls ? ["calls"] : []), ...(bingo ? ["bingo"] : [])];
   // A chip pinned at the end (Calls, Bingo) makes the row a tablist even with one game.
@@ -305,14 +308,14 @@ export function GameChips({
           className={`nd-press relative flex h-12 ${callsFill && !games.length ? "flex-1" : "w-14 flex-none border-l"} flex-col items-center justify-center gap-[3px] border-border focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${callsOn ? "chosen" : ""}`}
         >
           <small className="text-[10px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Calls</small>
-          {calls.decided ? (
+          {callsMark ?? (calls.decided ? (
             <b className="type-num flex items-center gap-0.5 text-num leading-none">
-              <Check className="size-3 text-good" strokeWidth={3} aria-hidden />
+              {calls.right > 0 && <Check className="size-3 text-good" strokeWidth={3} aria-hidden />}
               {calls.right}
             </b>
           ) : (
             <b aria-hidden className="h-5" />
-          )}
+          ))}
           {waiting && <i aria-hidden data-wa-waiting className="absolute right-1 top-1 size-[7px] rounded-full bg-chyron-line motion-safe:animate-[chat-in_.2s_ease-out_both] [--rise:0px]" />}
         </button>
       )}

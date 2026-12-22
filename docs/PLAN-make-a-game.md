@@ -179,7 +179,8 @@ in the best suggested call you can reroll or swipe to go to another call." "Show
   - *A number over a line:* 50% for a player's; both teams' points by the number (45 to 56%). The lines were reset to earn it (`MIDDLE`):
     points in the rest of the half asked in the 1st went over only 31% of the time. Now 49 to 50% for each of the four, on 23,601 asks
     in the season; on Sunday's games, not fitted: passing 44%, receiving 47, rushing 51, points 48.
-- **Two fits exist:** the sports lane's (redesign-sports, `src/new/dev/midgame-lab/chances.ts`) is the other; one of them goes.
+- **One fit is left:** the sports lane's lab had its own (`midgame-lab/chances.ts`); the two were scored on the same weeks and the better kept
+  for each kind of question (docs/design-round/midgame-calls-build.md), and the lab went when the build was merged (2026-12-22).
 - **Checks:** tests/sports-call-prompt.test.js; `scripts/dev-test/check-best-call.js`; `call-prompts-replay.js --button=<minutes>` prints
   what the button would deal through a real game.
 - **Not in it:** college football's odds (its rates are its own), other sports, a team's own number.

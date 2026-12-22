@@ -1,20 +1,20 @@
-// Dev-only: how likely each answer to a mid-game call is (src/lib/sports/call-odds.ts): fits it on a season's recorded games and checks
-// it against games it never saw; and how often each number the picker asks about goes over its line (call-prompt.ts). The drives: each one asked about twice, as it's about to begin and halfway through the drive before
-// it, graded as the app settles a call (final.ts partGame). The 2nd half: who won it, by the game's line. No server, no database.
+// Dev-only: how likely each answer to a mid-game call is (src/lib/sports/call-odds.ts): fits it on the 2025 season's recorded games and
+// holds it against weeks it never saw, graded as the app settles a call (window.ts windowCall). What it learns: how a drive ends (each
+// one as it's about to begin, and halfway through the drive before it), what a player's yards and both teams' points come to over what
+// was expected of the time left, who wins the 2nd half by the game's line, who scores next, a side behind late scoring again, a touchdown
+// in the half's last two minutes. No server, no database.
 //
-//   node scripts/dev-test/call-odds.js --season=<dir of <event>.json.gz summaries> --lines=<file> --get-lines
-//        each game's line, read from ESPN once: { event: { spread, total } }, the spread the home side's as the book has it (-3.5: by 3.5)
-//   node scripts/dev-test/call-odds.js --season=<dir> --lines=<file> [--cross] [--fit]
-//        --cross: the season against itself, each fifth from the other four; --fit: writes src/lib/sports/call-odds.json
-//        (the 2025 season: C:\Users\conor\rfl-tapes\sports\football-nfl-2025\summaries)
-//   node scripts/dev-test/call-odds.js --season=<dir> --lines=<file> --projections=<dir of Sleeper's <week>.json> --numbers [--fit]
-//        every number the game button would deal in the season's games, asked at each drive's end and every 4 minutes: how often it went
-//        over its line, by what and which part (call-prompt.ts MIDDLE is set to make each half); --fit: writes how both teams' points
-//        lean by the number. Sleeper's: https://api.sleeper.app/projections/nfl/2025/<week>?season_type=regular&position[]=QB (RB, WR, TE).
-//        With --check=<dir> in place of --season and --lines: those games
-//   node scripts/dev-test/call-odds.js --check=<dir of <event>.json summaries, their own lines in them>
-//        of the answers said about 30% likely, how many happened (call-prompts-replay.js --keep=<dir> saves such games)
+//   node scripts/dev-test/call-odds.js --check [--week=<dir>,<sleeper file>]
+//        fitted on weeks 1 to 9 alone, then every call the app would have asked (call-prompt.ts) in weeks 10 to 18, and in a later week's
+//        games: by kind, how sure it was and what came true, its log loss against saying even every time
+//   node scripts/dev-test/call-odds.js --fit        writes src/lib/sports/call-odds.json, from the whole regular season
+//   node scripts/dev-test/call-odds.js --get-lines  each 2025 game's line, read from ESPN once and kept beside the tape
+//
+// The tapes (kept on this PC, C:\Users\conor\rfl-tapes\sports; --tapes=<dir>): football-nfl-2025.json (the weeks), football-nfl-2025/
+// summaries/<event>.json.gz, projections-2025/<week>.json (Sleeper's), lines-2025.json. A later week: a folder of <event>.json
+// summaries and that week's Sleeper answer (call-prompts-replay.js --keep=<dir> saves both).
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
 const zlib = require("zlib");
 const ROOT = path.join(__dirname, "..", "..");
@@ -22,27 +22,30 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src"),
 const { sportOf } = jiti("../../src/lib/sports/index.ts");
 const { nextDrive } = jiti("../../src/lib/sports/make-game.ts");
 const { storedGame, partGame, keptPlays } = jiti("../../src/lib/sports/final.ts");
-const O = jiti("../../src/lib/sports/call-odds.ts");
-const { bestCalls } = jiti("../../src/lib/sports/call-prompt.ts");
+const { windowPlays, windowCall } = jiti("../../src/lib/sports/window.ts");
 const { playersOf } = jiti("../../src/lib/sports/projections.ts");
+const { readInjuries } = jiti("../../src/lib/sports/live-status.ts");
+const O = jiti("../../src/lib/sports/call-odds.ts");
+const P = jiti("../../src/lib/sports/call-prompt.ts");
+const FIT = jiti("../../src/lib/sports/call-odds.json");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const has = (k) => args.includes(`--${k}`);
+const TAPES = arg("tapes", path.join(os.homedir(), "rfl-tapes", "sports"));
+const LINES = path.join(TAPES, "lines-2025.json");
+const SUMMARIES = path.join(TAPES, "football-nfl-2025", "summaries");
 const OUT = path.join(ROOT, "src", "lib", "sports", "call-odds.json");
 const sport = sportOf("football/nfl");
+const ENDS = ["Touchdown", "Field goal", "Punt", "Turnover", "Missed", "Ran out"];
+const clockS = (c) => {
+  const m = /^(\d+):(\d+)/.exec(c ?? "");
+  return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+};
+const json = (f) => JSON.parse(fs.readFileSync(f, "utf8"));
 
-const readGames = (dir) =>
-  fs
-    .readdirSync(dir)
-    .filter((f) => /^\d+\.json(\.gz)?$/.test(f))
-    .map((f) => {
-      const raw = fs.readFileSync(path.join(dir, f));
-      return { event: f.split(".")[0], s: JSON.parse(f.endsWith(".gz") ? zlib.gunzipSync(raw) : raw) };
-    });
-
-async function getLines(dir, file) {
-  const ids = fs.readdirSync(dir).map((f) => f.split(".")[0]);
+async function getLines() {
+  const ids = fs.readdirSync(SUMMARIES).map((f) => f.split(".")[0]);
   const out = {};
   for (let i = 0; i < ids.length; i += 6)
     await Promise.all(
@@ -52,192 +55,204 @@ async function getLines(dir, file) {
         if (o) out[e] = { spread: o.spread, total: o.overUnder };
       })
     );
-  fs.writeFileSync(file, JSON.stringify(out));
+  fs.writeFileSync(LINES, JSON.stringify(out));
   console.log(`${Object.keys(out).length} of ${ids.length} games' lines`);
 }
 
-/** A game's drives as they'd be asked about, and its 2nd half. */
-function rowsOf({ event, s }, lines) {
+/** The games: 2025's regular season, then a later week's. `set`: "fit" (weeks 1 to 9), "check" (10 to 18) or "later". */
+function* games(later) {
+  const lines = json(LINES);
+  const weeks = {};
+  for (const e of json(path.join(TAPES, "football-nfl-2025.json")).events) {
+    const f = path.join(SUMMARIES, `${e.id}.json.gz`);
+    if (e.stage !== "regular" || !fs.existsSync(f)) continue;
+    weeks[e.week] ??= json(path.join(TAPES, "projections-2025", `${e.week}.json`));
+    yield { event: e.id, set: e.week <= 9 ? "fit" : "check", s: JSON.parse(zlib.gunzipSync(fs.readFileSync(f))), rows: weeks[e.week], line: lines[e.id] };
+  }
+  if (!later) return;
+  const [dir, sleeper] = later.split(",");
+  const rows = json(sleeper);
+  for (const f of fs.readdirSync(dir).filter((x) => /^\d+\.json$/.test(x))) yield { event: f.slice(0, -5), set: "later", s: json(path.join(dir, f)), rows, line: null };
+}
+
+/** What the picker's given for a whole game, and the game to grade against. */
+function inputOf(g) {
+  const s = g.s;
+  const sides = s.header.competitions[0].competitors.map((c) => ({ id: String(c.team.id), short: c.team.name ?? c.team.displayName.split(" ").pop(), abbr: c.team.abbreviation, home: c.homeAway === "home" })).sort((a, b) => Number(a.home) - Number(b.home));
+  const l = g.line ?? { spread: s.pickcenter?.[0]?.spread ?? null, total: s.pickcenter?.[0]?.overUnder ?? null };
   const plays = sport.timeline(s).filter((p) => !p.final);
-  const sides = s.header.competitions[0].competitors.map((c) => ({ id: String(c.team.id), home: c.homeAway === "home" })).sort((a, b) => Number(a.home) - Number(b.home));
-  const home = sides[1].id;
-  const l = lines?.[event] ?? (s.pickcenter?.[0] ? { spread: s.pickcenter[0].spread, total: s.pickcenter[0].overUnder } : null);
-  const line = { homeBy: l?.spread != null ? -l.spread : null, total: l?.total ?? null };
-  const g = { ...storedGame(sport, s), plays: keptPlays(plays) };
-  // Each next drive: every play it could have been asked at, in order.
+  return { league: "football/nfl", plays, sides, total: l.total ?? null, homeBy: l.spread != null ? -l.spread : null, projections: playersOf(g.rows, sides.map((x) => ({ id: x.id, abbreviation: x.abbr }))), people: Object.values(sport.readBox(s).people), injuries: g.set === "later" ? readInjuries(s) : [], calls: [] };
+}
+
+const TOTAL = (p, sides) => sides.reduce((n, x) => n + (p?.score?.[x.id] ?? 0), 0);
+function rowsOf(g) {
+  const o = inputOf(g);
+  const { plays, sides } = o;
+  const line = { homeBy: o.homeBy, total: o.total };
+  const stored = { ...storedGame(sport, g.s), plays: keptPlays(plays) };
+  const out = { drives: [], reach: [], again: [], next: [], touchdown: [], half: [] };
+  // Every play each next drive could have been asked at, in order: the last one, and one halfway.
   const by = new Map();
   plays.forEach((p, i) => {
     if (p.period > 4 || !p.unit) return;
     const next = plays.slice(i + 1).find((x) => x.unit && x.unit !== p.unit);
     if (next) by.set(next.unit, [...(by.get(next.unit) ?? []), i]);
   });
-  const drives = [];
   for (const at of by.values())
     for (const i of new Set([at[at.length - 1], at[Math.floor((at.length - 1) / 2)]])) {
       const seen = plays.slice(0, i + 1);
       const team = nextDrive(seen, sides);
       const after = keptPlays(seen).at(-1)?.id;
       if (!team || !after) continue;
-      const w = partGame(g, { from: { kind: "next-unit", after }, to: { kind: "unit" } });
-      const y = O.ENDS.indexOf(w?.game.call);
-      if (y >= 0) drives.push({ x: O.driveFeatures(seen, team.id, home, line), y, event });
+      const part = { from: { kind: "next-unit", after }, to: { kind: "unit" } };
+      const w = partGame(stored, part);
+      if (!windowPlays(stored.plays, part).length) continue;
+      const made = (w.game.sides.find((x) => x.id === team.id)?.score ?? 0) > 0;
+      const end = w.game.call === "Field goal" && !made ? "Missed" : (w.game.call ?? "Ran out");
+      out.drives.push({ x: O.driveFeatures(seen, team.id, sides[1].id, line), y: ENDS.indexOf(end) });
     }
-  const h2 = partGame(g, { from: { kind: "period", period: 3 }, to: { kind: "end" } });
+  // Each break, four minutes of game clock apart: everyone's number to the end of the part it would be asked over, and the rest.
+  const lines = {};
+  let last = -999;
+  const yards = (side) => o.projections.filter((p) => p.side === side).reduce((n, p) => n + p.RYDS + (p.position === "QB" ? p.PYDS : 0), 0) || 290;
+  plays.forEach((p, i) => {
+    for (const [who, d] of Object.entries(p.deltas ?? {})) for (const [k, v] of Object.entries(d)) (lines[who] ??= {})[k] = (lines[who][k] ?? 0) + v;
+    const brk = p.period <= 4 ? P.breakAt(plays, i, sides) : null;
+    if (!brk) return;
+    const between = brk === "quarter" || brk === "half";
+    const left = between ? 0 : clockS(p.clock);
+    const now = { period: p.period, left, gone: (p.period - 1) * 900 + (900 - left), between };
+    const lead = (side) => (p.score[side] ?? 0) - (p.score[sides.find((x) => x.id !== side).id] ?? 0);
+    const rest = plays.slice(i + 1);
+    const ball = nextDrive(plays.slice(0, i + 1), sides);
+    if (ball && brk === "score" && !(p.period === 4 && left < 480)) {
+      const s = rest.find((x) => TOTAL(x, sides) > TOTAL(p, sides));
+      if (s) out.next.push([(yards(ball.id) - yards(sides.find((x) => x.id !== ball.id).id)) / 60, (s.score[ball.id] ?? 0) > (p.score[ball.id] ?? 0)]);
+    }
+    const down = sides.find((x) => lead(x.id) < 0 && lead(x.id) >= -8);
+    if (p.period === 4 && left <= 440 && left >= 150 && down) out.again.push([left, rest.some((x) => (x.score[down.id] ?? 0) > (p.score[down.id] ?? 0))]);
+    if (p.period === 2 && !between && left <= 150 && left >= 75) out.touchdown.push(rest.some((x, j) => x.period === 2 && sides.some((q) => (x.score[q.id] ?? 0) - ((j ? rest[j - 1] : p).score[q.id] ?? 0) >= 6)));
+    if (now.gone - last < 240) return;
+    last = now.gone;
+    const inside = (part) => rest.filter((x) => part.to.kind === "end" || x.period <= part.to.period);
+    for (const x of P.playersNow(o, { now, plays: plays.slice(0, i + 1), lines }, false)) {
+      const part = P.partFor(now, x.num.long);
+      const base = part ? x.whole * (part.seconds / 3600) : 0;
+      if (base * 0.8 < x.num.least) continue;
+      out.reach.push([`${x.num.stat}:${P.cellOf(now, lead(x.team))}`, inside(part).reduce((n, y) => n + (y.deltas?.[x.who.id]?.[x.num.stat] ?? 0), 0) / base]);
+    }
+    const part = P.partFor(now, 480);
+    if (part && o.total) {
+      const end = inside(part).at(-1) ?? p;
+      out.reach.push([`score:${(between ? p.period + 1 : p.period) <= 2 ? "first" : "after"}`, (TOTAL(end, sides) - TOTAL(p, sides)) / (P.expected(o.total, TOTAL(p, sides), now.gone / 3600) * (part.seconds / 3600))]);
+    }
+  });
+  const h2 = partGame(stored, { from: { kind: "period", period: 3 }, to: { kind: "end" } });
   const [a, h] = sides.map((x) => h2.game.sides.find((y) => y.id === x.id).score);
-  return { drives, half: { event, by: line.homeBy, up: h - a } };
+  if (o.homeBy != null && a !== h) out.half.push([o.homeBy, h > a]);
+  return out;
 }
 
-/** Multinomial logistic, the last answer the one the others are measured from, a light pull to nothing (`ridge`). */
-function fitDrives(rows, ridge = 2) {
+/** Logistic over `k` classes, a light pull to nothing (`ridge`); `x`'s first is the constant. */
+function soft(rows, k, ridge = 2) {
   const n = rows[0].x.length;
-  const W = [0, 1, 2].map(() => new Array(n).fill(0));
+  const W = Array.from({ length: k }, () => new Array(n).fill(0));
   const V = W.map((w) => w.map(() => 0));
-  for (let step = 0; step < 1500; step++) {
+  for (let step = 0; step < 3000; step++) {
     const G = W.map((w) => w.map((a, j) => (j ? ridge * a : 0)));
     for (const r of rows) {
       const p = O.driveChances(r.x, W);
-      for (let k = 0; k < 3; k++) for (let j = 0; j < n; j++) G[k][j] += (p[k] - (r.y === k ? 1 : 0)) * r.x[j];
+      for (let c = 0; c < k; c++) for (let j = 0; j < n; j++) G[c][j] += (p[c] - (r.y === c ? 1 : 0)) * r.x[j];
     }
-    for (let k = 0; k < 3; k++) for (let j = 0; j < n; j++) W[k][j] += V[k][j] = 0.95 * V[k][j] - (0.15 * G[k][j]) / rows.length;
+    for (let c = 0; c < k; c++) for (let j = 0; j < n; j++) W[c][j] += V[c][j] = 0.95 * V[c][j] - (0.15 * G[c][j]) / rows.length;
   }
   return W.map((w) => w.map((a) => Number(a.toFixed(3))));
 }
-function fitHalf(rows) {
-  let [home, by] = [0, 0];
-  const use = rows.filter((r) => r.by != null && r.up !== 0);
-  for (let step = 0; step < 20000; step++) {
-    let [g0, g1] = [0, 0];
-    for (const r of use) {
-      const e = 1 / (1 + Math.exp(-(home + by * r.by))) - (r.up > 0 ? 1 : 0);
-      g0 += e;
-      g1 += e * r.by;
-    }
-    home -= (0.05 * g0) / use.length;
-    by -= (0.01 * g1) / use.length;
-  }
-  return { home: Number(home.toFixed(3)), by: Number(by.toFixed(4)) };
+/** One number against how often it comes true: [constant, slope]. */
+function one(rows) {
+  const m = Math.max(1, ...rows.map(([x]) => Math.abs(x)));
+  const [no, y] = soft(rows.map(([x, came]) => ({ x: [1, x / m], y: came ? 1 : 0 })), 2, 1);
+  return [Number((y[0] - no[0]).toFixed(4)), Number(((y[1] - no[1]) / m).toFixed(6))];
+}
+/** Each stat and score's ratios as 41 steps, least to most. */
+function steps(rows) {
+  const by = {};
+  for (const [k, r] of rows) (by[k] ??= []).push(r);
+  return Object.fromEntries(
+    Object.entries(by)
+      .filter(([, v]) => v.length >= 40)
+      .map(([k, v]) => {
+        v.sort((a, b) => a - b);
+        return [k, Array.from({ length: 41 }, (_, i) => { const at = (i / 40) * (v.length - 1); const f = Math.floor(at); return Number((v[f] + ((v[f + 1] ?? v[f]) - v[f]) * (at - f)).toFixed(3)); })];
+      })
+  );
+}
+function fitOf(all) {
+  const of = (k) => all.flatMap((r) => r[k]);
+  const [home, by] = one(of("half"));
+  return { ends: ENDS, drive: soft(of("drives"), ENDS.length), reach: steps(of("reach")), half: { home, by }, again: one(of("again")), next: one(of("next")), touchdown: Number((of("touchdown").filter(Boolean).length / of("touchdown").length).toFixed(3)) };
 }
 
-/** "Of what was said about 30% likely, how much happened." */
 function table(title, said) {
-  const bands = [[3, 10], [10, 20], [20, 30], [30, 40], [40, 50], [50, 60], [60, 96]];
-  console.log(`\n${title}\n  said        answers   said, on average   happened`);
-  for (const [a, b] of bands) {
-    const here = said.filter((x) => x.pc >= a && x.pc < b);
-    if (!here.length) continue;
-    const avg = here.reduce((n, x) => n + x.pc, 0) / here.length;
-    const got = (100 * here.filter((x) => x.hit).length) / here.length;
-    console.log(`  ${`${a} to ${b - 1}%`.padEnd(12)}${String(here.length).padEnd(10)}${`${avg.toFixed(0)}%`.padEnd(19)}${got.toFixed(0)}%`);
+  console.log(`  ${title} (${said.length} answers)`);
+  for (let lo = 0; lo < 100; lo += 10) {
+    const here = said.filter((x) => x[0] >= lo && x[0] < lo + 10);
+    if (here.length < 12) continue;
+    console.log(`     said ${String(Math.round(here.reduce((n, x) => n + x[0], 0) / here.length)).padStart(3)}%   came true ${String(Math.round((100 * here.filter((x) => x[1]).length) / here.length)).padStart(3)}%   of ${here.length}`);
   }
 }
-const driveSaid = (rows, fit) => rows.flatMap((r) => O.percents(O.driveChances(r.x, fit)).map((pc, k) => ({ pc, hit: r.y === k, k })));
-const halfSaid = (rows, fit) => rows.filter((r) => r.by != null && r.up !== 0).flatMap((r) => { const o = O.halfOdds("a", "h", { homeBy: r.by, total: null }, fit); return [{ pc: o.a, hit: r.up < 0 }, { pc: o.h, hit: r.up > 0 }]; });
-const loss = (rows, fit) => rows.reduce((n, r) => n - Math.log(O.driveChances(r.x, fit)[r.y]), 0) / rows.length;
-const shares = (rows) => O.ENDS.map((_, k) => rows.filter((r) => r.y === k).length / rows.length);
-const flat = (rows, s) => rows.reduce((n, r) => n - Math.log(s[r.y]), 0) / rows.length;
-const said4 = (s) => O.ENDS.map((k, i) => `${k} ${(100 * s[i]).toFixed(0)}%`).join(", ");
 
-/** Every number the button would deal in a game, with what it came to. */
-function numbersOf({ event, s }, lines, rows) {
-  const plays = sport.timeline(s).filter((p) => !p.final);
-  const g = { ...storedGame(sport, s), plays: keptPlays(plays) };
-  const sides = s.header.competitions[0].competitors.map((c) => ({ id: String(c.team.id), short: c.team.displayName.split(" ").pop(), abbr: c.team.abbreviation, home: c.homeAway === "home" })).sort((a, b) => Number(a.home) - Number(b.home));
-  const l = lines?.[event] ?? { spread: s.pickcenter?.[0]?.spread, total: s.pickcenter?.[0]?.overUnder };
-  const o = { league: "football/nfl", sides, total: l.total ?? null, homeBy: l.spread != null ? -l.spread : null, projections: playersOf(rows, sides.map((x) => ({ id: x.id, abbreviation: x.abbr }))), people: Object.values(sport.readBox(s).people), injuries: [], calls: [] };
-  const out = [];
-  let last = -999;
-  plays.forEach((p, i) => {
-    const m = /^(\d+):(\d+)/.exec(p.clock ?? "");
-    const at = Date.parse(p.at ?? "");
-    if (!m || p.period > 4 || !Number.isFinite(at)) return;
-    const gone = p.period * 900 - (/^end/.test(p.kind) ? 0 : Number(m[1]) * 60 + Number(m[2]));
-    if (!/^end/.test(p.kind) && plays[i + 1]?.unit === p.unit && gone - last < 240) return;
-    last = gone;
-    for (const x of bestCalls({ ...o, plays: plays.slice(0, i + 1) }, at + 10_000, [])) {
-      if (x.make.kind !== "ou") continue;
-      const w = partGame(g, x.make.part);
-      if (!w.decided) continue;
-      const v = x.kind === "points" ? w.game.sides.reduce((n, y) => n + y.score, 0) : (w.game.lines[x.person]?.[x.make.stat] ?? 0);
-      out.push({ stat: x.make.stat, part: x.make.words.in, line: x.make.line, v });
+/** Every call the app would ask in these games, against what happened. */
+function check(gs, title) {
+  const rows = [];
+  let [n, ls, l4, base4] = [0, 0, 0, 0];
+  const four = [];
+  for (const g of gs) {
+    const o = inputOf(g);
+    const kept = keptPlays(o.plays);
+    for (const p of P.promptsOf(o)) {
+      const came = windowCall(kept, p.make.part, true, { kicks: "FGA", punts: "PUNT" });
+      if (came == null || came === "draw" || !p.odds) continue;
+      rows.push({ kind: p.kind === "player" ? `player ${p.make.part.asks.stat}` : p.kind === "pair" ? `pair ${p.make.part.asks.stat}` : p.kind, odds: p.odds, came });
     }
-  });
-  return out;
-}
-function overs(rows) {
-  const by = (key) => {
-    const b = new Map();
-    for (const r of rows) b.set(key(r), [...(b.get(key(r)) ?? []), r]);
-    for (const [k, v] of [...b].sort((x, y) => x[0].localeCompare(y[0], "en", { numeric: true })))
-      console.log(`  ${k.padEnd(40)}${String(v.length).padEnd(7)}over ${Math.round((100 * v.filter((r) => r.v > r.line).length) / v.length)}%   line ${(v.reduce((n, r) => n + r.line, 0) / v.length).toFixed(1)}`);
-  };
-  by((r) => r.stat);
-  console.log("");
-  by((r) => `${r.stat} ${r.part.replace(/^from the .+ next drive/, "from the next drive")}`);
+    for (const d of g.r.drives) {
+      const c = O.driveChances(d.x);
+      const s = c[0] + c[1];
+      n++;
+      ls -= Math.log(d.y < 2 ? s : 1 - s);
+      if (d.y === 5) continue;
+      const f = O.fourEnds(c);
+      const y = d.y === 4 ? 1 : d.y;
+      l4 -= Math.log(f[y]);
+      base4++;
+      f.forEach((x, i) => four.push([100 * x, i === y]));
+    }
+  }
+  console.log(`\n== ${title}: ${gs.length} games, ${rows.length} calls`);
+  console.log(`  a drive's four endings: log loss ${(l4 / base4).toFixed(4)} of ${base4}; whether it scores: ${(ls / n).toFixed(4)} of ${n}`);
+  table("a drive's four endings", four);
+  table("the two-answer calls", rows.flatMap((r) => Object.entries(r.odds).map(([k, pc]) => [pc, k === r.came])));
+  const kinds = [...new Set(rows.map((r) => r.kind))].sort();
+  for (const k of [...kinds, null]) {
+    const here = k ? rows.filter((r) => r.kind === k) : rows;
+    const loss = here.reduce((x, r) => x - Math.log(r.odds[r.came] / 100), 0) / here.length;
+    const yes = here.filter((r) => "yes" in r.odds);
+    console.log(`  ${(k ?? "every call").padEnd(16)}${String(here.length).padStart(5)}   log loss ${loss.toFixed(4)} against ${Math.LN2.toFixed(4)} for even${yes.length ? `   yes ${Math.round((100 * yes.filter((r) => r.came === "yes").length) / yes.length)}%, said ${Math.round(yes.reduce((x, r) => x + r.odds.yes, 0) / yes.length)}%` : ""}`);
+  }
 }
 
 (async () => {
-  const season = arg("season");
-  if (has("numbers")) {
-    const lines = season ? JSON.parse(fs.readFileSync(arg("lines"), "utf8")) : null;
-    const weeks = new Map();
-    const week = (w) => weeks.get(w) ?? weeks.set(w, JSON.parse(fs.readFileSync(path.join(arg("projections"), `${w}.json`), "utf8"))).get(w);
-    const rows = readGames(season || arg("check")).filter((g) => g.s.header.season.type === 2).flatMap((g) => numbersOf(g, lines, week(g.s.header.week)));
-    overs(rows);
-    if (season && has("fit")) {
-      // By the number itself, pulled to even where few asked it (a game's asks aren't many games).
-      const points = {};
-      for (let n = 7; n <= 26; n++) {
-        const here = rows.filter((r) => r.stat === "score" && Math.floor(r.line) + 1 === n);
-        const p = here.filter((r) => r.v > r.line).length / here.length;
-        points[n] = Math.round(50 + (100 * p - 50) * (here.length / (here.length + 150)));
-      }
-      const was = JSON.parse(fs.readFileSync(OUT, "utf8"));
-      fs.writeFileSync(OUT, `${JSON.stringify({ ...was, points })}\n`);
-      console.log(JSON.stringify(points));
-    }
-    return;
+  if (has("get-lines")) return getLines();
+  const all = [...games(arg("week", null))].map((g) => ({ ...g, r: rowsOf(g) }));
+  const put = (fit) => Object.assign(FIT.default ?? FIT, fit);
+  if (has("check")) {
+    put(fitOf(all.filter((g) => g.set === "fit").map((g) => g.r)));
+    check(all.filter((g) => g.set === "check"), "2025, weeks 10 to 18, from weeks 1 to 9");
+    if (all.some((g) => g.set === "later")) check(all.filter((g) => g.set === "later"), "the later week, from weeks 1 to 9 of 2025");
   }
-  if (has("get-lines")) return getLines(season, arg("lines"));
-  let usual = null;
-  if (season) {
-    const lines = JSON.parse(fs.readFileSync(arg("lines"), "utf8"));
-    const all = readGames(season).map((g) => rowsOf(g, lines));
-    const drives = all.flatMap((x) => x.drives);
-    const halves = all.map((x) => x.half);
-    usual = shares(drives);
-    console.log(`${all.length} games, ${drives.length} asks: ${said4(usual)}; ${halves.filter((h) => h.up === 0).length} 2nd halves level`);
-    if (has("cross")) {
-      const events = all.map((x) => x.half.event);
-      const fold = (e) => events.indexOf(e) % 5;
-      const [said, half] = [[], []];
-      let [l, b] = [0, 0];
-      for (let f = 0; f < 5; f++) {
-        const [on, off] = [drives.filter((r) => fold(r.event) !== f), drives.filter((r) => fold(r.event) === f)];
-        const W = fitDrives(on);
-        said.push(...driveSaid(off, W));
-        l += loss(off, W) / 5;
-        b += flat(off, shares(on)) / 5;
-        half.push(...halfSaid(halves.filter((r) => fold(r.event) === f), fitHalf(halves.filter((r) => fold(r.event) !== f))));
-      }
-      console.log(`log loss ${l.toFixed(4)}, against ${b.toFixed(4)} saying the season's shares every time`);
-      table("How the next drive ends, each fifth of the season from the rest", said);
-      O.ENDS.forEach((name, k) => table(name, said.filter((x) => x.k === k)));
-      table("Who wins the 2nd half", half);
-    }
-    if (has("fit")) {
-      const was = JSON.parse(fs.readFileSync(OUT, "utf8"));
-      const fit = { ...was, from: `${all.length} games of the 2025 NFL season (scripts/dev-test/call-odds.js --fit)`, drive: fitDrives(drives), half: fitHalf(halves) };
-      fs.writeFileSync(OUT, `${JSON.stringify(fit)}\n`);
-      console.log(JSON.stringify(fit));
-    }
-  }
-  const check = arg("check");
-  if (check) {
-    const fit = JSON.parse(fs.readFileSync(OUT, "utf8"));
-    const all = readGames(check).map((g) => rowsOf(g, null));
-    const drives = all.flatMap((x) => x.drives);
-    console.log(`\n${all.length} games it never saw, ${drives.length} asks: ${said4(shares(drives))}; log loss ${loss(drives, fit.drive).toFixed(4)}${usual ? `, against ${flat(drives, usual).toFixed(4)} saying the season's shares every time` : ""}`);
-    table("How the next drive ends", driveSaid(drives, fit.drive));
-    table("Who wins the 2nd half", halfSaid(all.map((x) => x.half), fit.half));
+  if (has("fit")) {
+    const fit = { from: "2025's 272 regular-season games (scripts/dev-test/call-odds.js --fit)", ...fitOf(all.filter((g) => g.set !== "later").map((g) => g.r)) };
+    fs.writeFileSync(OUT, `${JSON.stringify(fit)}\n`);
+    console.log(JSON.stringify({ ...fit, reach: Object.keys(fit.reach) }));
   }
 })();

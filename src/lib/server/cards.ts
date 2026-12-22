@@ -95,7 +95,8 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // athlete's last name kept; `plays` (Home's hero), and the standing's words' new facts (lane 7 part 13).
 // 24: the two lanes merged (2026-12-21): a card kept at 23 by either says only its own half of the above.
 // 25: roto's points week by week (lane 6 part 61: `categories.rotoBy`), its season's graph.
-export const CARDS_FORMAT = 25;
+// 26: production's fixes, a team's players and the mid-game calls merged in (2026-12-22): one number over both sides' cards.
+export const CARDS_FORMAT = 26;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).

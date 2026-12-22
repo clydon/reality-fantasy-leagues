@@ -14,6 +14,7 @@ import { couchMembers, ensureOwner, joinedLeague, newCouch, requireCouch } from 
 import { pool, HttpError, withLeagueLock } from "./db";
 import { lateStages, seatIn } from "./stages";
 import { followLeagueProgress } from "./follows";
+import type { MakeAsk } from "@/lib/sports/make-game";
 import { EVERYTHING, seenThrough } from "./guard";
 import { joinLeague } from "./join-league";
 import { leagueStates } from "./league-states";
@@ -350,7 +351,7 @@ export interface JoinGame {
   days?: boolean;
   /** A call (Make a game step 5; BACKLOG 308): its line in the game's chat once it's there (the sports game, who made it, its
    *  question, the game's moment it was made at, else when). Null for a call whose line isn't in yet; absent for any other game. */
-  call?: { league: string; event: string; eventName: string | null; by: string; byId: string | null; text: string; at: number } | null;
+  call?: { league: string; event: string; eventName: string | null; by: string; byId: string | null; text: string; at: number; /** What it was made of (its watch along reads how it stands). */ make?: MakeAsk | null } | null;
 }
 
 /** It's over: a winner, or nobody left, or its span's last episode is in (StateLogic.gameOver); for a game scored outside its
@@ -454,7 +455,7 @@ async function couchGameList(viewer: SessionUser | null, couchId: string): Promi
       lockedDown: G.lockedDown(s),
       ownPace: G.ownPace(s),
       you: viewer ? { playing: !!g.yourRole, asked: !!ask && !ask.decided_at, letIn: ask?.outcome === "let-in" } : null,
-      ...(g.liveCall ? { call: callLine.get(g.leagueId) ?? null } : {}),
+      ...(g.liveCall ? { call: callLine.has(g.leagueId) ? { ...callLine.get(g.leagueId)!, make: (s.settings as { make?: MakeAsk }).make ?? null } : null } : {}),
       ...(g.seasonId && sports.has(g.seasonId)
         ? {
             sport: true,
