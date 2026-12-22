@@ -3,7 +3,7 @@
 // the taps that lead to it, in SHOTS; each is <name>.png (the phone's first view, or what a sheet shows) and, with `whole`, the page
 // scrolled through (<name>-whole.png).
 //
-//   BASE=http://localhost:3032 node scripts/dev-test/episodes-lab-shots.js --set=before [--only=a-ep6,b-ep6] [--who=alex]
+//   BASE=http://localhost:3032 node scripts/dev-test/episodes-lab-shots.js --set=before [--sets=tab: the real tab, episodes-tab-sets.js] [--only=a-ep6,b-ep6] [--who=alex]
 //        [--world=.ui-atlas/ti/world.json] [--out=.ui-atlas/episodes/shots] [--height=844] [--slow]
 //
 // Each frame's overlapping words are listed (overlaps.js). --slow: the slow filmstrip instead (docs/DESIGN-PROCESS.md): the set's first
@@ -22,7 +22,7 @@ const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const WORLD = JSON.parse(fs.readFileSync(arg("world", path.join(".ui-atlas", "ti", "world.json")), "utf8"));
 const H = Number(arg("height", "844"));
-const SETS = require("./episodes-lab-sets");
+const SETS = require(`./episodes-${arg("sets", "lab")}-sets`);
 const SHOTS = SETS[arg("set", "before")];
 const only = arg("only", null)?.split(",");
 const OUT = path.join(arg("out", path.join(".ui-atlas", "episodes2", "shots")), WORLD.stage + (H === 844 ? "" : `-${H}`) + (arg("who", null) ? `-${arg("who")}` : ""));
@@ -62,7 +62,7 @@ const settle = (p, ms = 900) => p.waitForLoadState("networkidle", { timeout: 600
         await new Promise((ok) => setTimeout(ok, Math.max(0, t0 + at * 1000 - Date.now())));
         await page.screenshot({ path: path.join(OUT, `slow-${at}.png`) });
       }
-      await page.locator("[data-ready]").waitFor({ timeout: 90000 });
+      await page.locator("[data-ready], [data-record], [data-not-seen]").first().waitFor({ timeout: 90000 });
       await page.waitForTimeout(1500);
       await page.screenshot({ path: path.join(OUT, "slow-loaded.png") });
       return void console.log(`[episodes-shots] slow filmstrip of ${s.name} → ${OUT}`);

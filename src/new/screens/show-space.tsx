@@ -54,6 +54,8 @@ import { epName, showWords } from "@/lib/game/show-words";
 import { MovesRun } from "../show/moves-run";
 import { markGames } from "../ui/fold";
 import { TonightHeader, useTonightLab } from "../show/tonight/header";
+import { EpisodesHeader } from "../show/record/header";
+import { Held as EpisodeHeld, ShowEpisodes } from "../show/record/page";
 import { LookProvider } from "../show/tonight/motion";
 import { EpisodeFocus } from "../show/tonight/strip";
 import { TonightAction } from "../show/tonight/action";
@@ -328,7 +330,10 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   // Tonight A 2.0 (docs/PLAN-tonight-a2.md part 1): a show's Tonight draws its art header (the answer, the season strip, the couch) in
   // the tall bar's and the progress control's place, and the one action under Due. A sport's Tonight keeps today's frame.
   const a2 = tab === "tonight" && !!show.header && show.header.show.kind !== "sport";
-  const lab = useTonightLab(show, a2);
+  // A show's Episodes is an episode at a time (docs/PLAN-episodes-tab.md): its header holds the season's strip, Tonight's own, and the
+  // episode the page under it is on. A sport's keeps the bar.
+  const eps = tab === "episodes" && !!show.header && show.header.show.kind !== "sport";
+  const lab = useTonightLab(show, a2 || eps);
   // Its motion (show/tonight/motion.tsx): news since your last look, once Tonight is whole and nothing covers it (the Tune in bumper; a
   // page pushed over it, the reveal's above all: it closes back onto the episode you've just seen, and that's the news). Read-only it's settled: a look-in isn't your last look.
   const me = useMe();
@@ -358,6 +363,8 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
       {a2 ? (
         // The page appears once (the user, 2026-12-18): the answer and the strip with the rest of Tonight, their places held till then.
         <TonightHeader show={show} lab={known ? lab : null} back={back} menu={menu} chip={fillOn ? <ReadyChip f={f} /> : undefined} line={fillOn ? <ReadyLine f={f} /> : undefined} />
+      ) : eps ? (
+        <EpisodesHeader show={show} lab={lab} back={back} menu={menu} chip={fillOn ? <ReadyChip f={f} /> : undefined} line={fillOn ? <ReadyLine f={f} /> : undefined} />
       ) : show.header ? (
         <ShowBar
           show={{ seasonId, name: show.header.show.name, seasonNumber: show.header.seasonNumber, artUrl: show.header.show.artUrl, backdropUrl: show.header.show.backdropUrl }}
@@ -374,7 +381,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
         <div className={`animate-pulse bg-card ${tab === "tonight" ? "min-h-[calc(100svh-300px)]" : "h-24"}`} aria-busy />
       )}
       <main style={{ paddingBottom: `calc(${foot}px + env(safe-area-inset-bottom, 0px))` }}>
-        {!ro && tab !== "tonight" && show.header && <ProgressControl show={show} compact />}
+        {!ro && tab !== "tonight" && !eps && show.header && <ProgressControl show={show} compact />}
         <div data-under-control hidden={tab === "tonight" && !known}>
           {/* A 2.0: Due (the strip; under a Start card its Before you watch is the card's), then the one action. */}
           {a2 && !ro && <MovesStrip show={show} tab={tab} night={!sit} />}
@@ -386,7 +393,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
           {sit && !a2 && <StartCard show={show} sit={sit} />}
           {/* Caught up with nothing on yet: the next episode as a short card in the same place (docs/PLAN-tonight-e.md). */}
           {!sit && tab === "tonight" && !a2 && !ro && !fillOn && <UpNextCard show={show} />}
-          {!ro && !a2 && tab !== "chat" && show.header && <MovesStrip show={show} tab={tab} night={!sit} />}
+          {!ro && !a2 && !eps && tab !== "chat" && show.header && <MovesStrip show={show} tab={tab} night={!sit} />}
         </div>
         <TonightShown.Provider value={setWhole}>{children}</TonightShown.Provider>
       </main>
@@ -727,7 +734,8 @@ export function TabScreen({ seasonId, tab }: { seasonId: string; tab: ShowTab })
   return (
     // The tab's sections, all at once once they're in (ui/loaded.tsx); a tab of its own each time.
     // Tonight shows nothing under the control's placeholder while it loads, never grey blocks: the placeholder is the page's one wait.
-    <Loaded key={tab} fallback={tab === "tonight" ? null : <TabSkeleton />} hold={hold}>
+    // A show's episode holds its own parts' places, as it does while its reads are out.
+    <Loaded key={tab} fallback={tab === "tonight" ? null : tab === "episodes" && show.header.show.kind !== "sport" ? <EpisodeHeld /> : <TabSkeleton />} hold={hold}>
       {tab === "tonight" && <Whole seasonId={seasonId} show={show} />}
       <div data-tab={tab}>
         {/* The one spoiler chip, where there's no progress control: the desk's read-only view (step 4 put the compact control on
@@ -738,7 +746,7 @@ export function TabScreen({ seasonId, tab }: { seasonId: string; tab: ShowTab })
           </div>
         )}
         {tab === "tonight" && (show.readOnly ? <ReadOnlyPanel game={show.readOnly} kind="tonight" /> : <Tonight seasonId={seasonId} show={show} />)}
-        {tab === "episodes" && <Episodes seasonId={seasonId} show={show} />}
+        {tab === "episodes" && (show.header.show.kind === "sport" ? <Episodes seasonId={seasonId} show={show} /> : <ShowEpisodes seasonId={seasonId} show={show} />)}
         {tab === "games" && <Games show={show} />}
         {/* A sport nobody's made a game of has a roster, not a cast with stats (show/roster.tsx). */}
         {tab === "cast" && (show.header?.show.kind === "sport" && !show.ready ? <Roster seasonId={seasonId} show={show} /> : <Cast seasonId={seasonId} show={show} />)}

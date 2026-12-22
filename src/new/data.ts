@@ -65,6 +65,7 @@ import type { EpisodeBingo } from "@/lib/server/bingo";
 import type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
 import type { OnNow, Reaction, SessionWrite, TogetherAnswer, WatchCard, WatchRead } from "@/lib/server/watch-along";
 import type { ScoreIt } from "@/lib/server/score-it";
+import type { ResultsRecord } from "@/lib/server/episode-record";
 import type { CoveredRead, StageRead } from "@/lib/server/score-stage";
 import type { GifHit } from "@/lib/server/gifs";
 import type { Gif, TogetherChange, Watcher, WatchMode } from "@/lib/game/watch-along";
@@ -126,6 +127,7 @@ export type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
 export type { TriviaOption, TriviaQuestion } from "@/lib/game/trivia";
 export type { OnNow, Reaction, SessionWrite, Together, TogetherAnswer, WatchCard, WatchFace, WatchRead, WatchStatus } from "@/lib/server/watch-along";
 export type { ScoreIt } from "@/lib/server/score-it";
+export type { ResultsRecord } from "@/lib/server/episode-record";
 export type { CoveredRead, StageRead } from "@/lib/server/score-stage";
 export type { CallsRead, CallView } from "@/lib/server/show-calls";
 import type { CallsRead } from "@/lib/server/show-calls";
@@ -1071,6 +1073,28 @@ export function useEpisodeResults(seasonId: string, couchId: string | null, epis
     enabled: !!couchId && !!episode && enabled,
     staleTime: 30_000,
     retry: (n, e) => (e as { status?: number }).status !== 403 && n < 2,
+  });
+}
+
+/** The Episodes tab's record of a show: every result as far as you've seen, who says so, and what your game makes of it
+ *  (GET /api/seasons/[id]/record; docs/PLAN-episodes-tab.md). Read when the tab opens, and again after anything about results changes. */
+export function useResultsRecord(seasonId: string, couchId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "record", seasonId, couchId],
+    queryFn: () => get<ResultsRecord>(seasonUrl(seasonId, "/record", couchQuery(couchId))),
+    staleTime: 60_000,
+    enabled,
+  });
+}
+
+/** An episode's shapes (Score it's: the show's parts and moments by name, who was in it and in which group): the same for as long as
+ *  the rulebook is. */
+export function useEpisodeShapes(seasonId: string, couchId: string | null, episode: number | null, enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "shapes", seasonId, couchId, episode],
+    queryFn: () => scoreApi.shapes(seasonId, couchId, episode!),
+    staleTime: 10 * 60_000,
+    enabled: enabled && !!episode,
   });
 }
 

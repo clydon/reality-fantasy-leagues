@@ -521,7 +521,7 @@ export function EpisodeNight({ seasonId, show, e, open, flush = false }: { seaso
 }
 
 /** A game's line on the episode page: it opens that game's table on the Games tab, on this episode (as Tonight's do). */
-function GameLine({ l, href }: { l: GameNight; href: string }) {
+export function GameLine({ l, href }: { l: GameNight; href: string }) {
   return (
     // A jump to the Games tab: it pushes, so back comes back here.
     <NavLink href={href} data-game-line={l.leagueId} className="nd-press grid grid-cols-[118px_1fr_auto] gap-x-2.5 gap-y-0.5 border-t border-border py-3">

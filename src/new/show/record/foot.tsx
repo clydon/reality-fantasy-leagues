@@ -1,0 +1,149 @@
+"use client";
+
+// Under an episode's page: what else today's episode page held, a row each (docs/PLAN-episodes-tab.md, part 0). What happened in words, your
+// games that night, the couch's GIFs and talk, the waiver week it opened, its corrections, and the reveal again. A row with nothing in it
+// isn't there.
+import { useState, type ComponentProps, type ReactNode } from "react";
+import { ChevronRight, FileText, Gamepad2, MessageCircle, Play, RotateCcw, Smile } from "lucide-react";
+import type { EpisodeRow } from "@/lib/server/season-episodes";
+import { useSeasonWaivers } from "../../data";
+import { NavLink } from "../../nav";
+import { paths } from "../../routes";
+import type { ShowData } from "../../screens/show-space";
+import { Sheet } from "../../ui/sheet";
+import { BingoResults } from "../bingo";
+import { CallResults } from "../calls";
+import { CouchMomentsCard } from "../couch-moments";
+import { openEpisodeAsk } from "../episode-ask";
+import { GameLine, NoRecap } from "../episodes";
+import { SheetResultRow } from "../questions";
+import { writeUpOf } from "../tonight/words";
+import { GifStack, openGif, showLabel, type GifTarget } from "../react";
+import { useOpenReveal } from "../reveal";
+import { ShowChangeCard } from "../show-change";
+import { CallsAfter } from "../show-calls";
+import { EpisodeCorrections } from "../something-wrong";
+import { useEpisodeResults } from "../../data";
+import { movesIn, playsWaivers, WaiverEpisodeRow } from "../waivers";
+
+const ROW = "nd-press flex min-h-[52px] w-full items-center gap-3 border-b border-border text-left last:border-b-0";
+function FootRow({ icon: Icon, small, end, children, ...rest }: { icon: typeof Play; small?: string | null; end?: ReactNode; children: ReactNode } & ComponentProps<"button">) {
+  return (
+    <button type="button" {...rest} className={ROW}>
+      <RowInside icon={Icon} small={small} end={end}>{children}</RowInside>
+    </button>
+  );
+}
+function RowInside({ icon: Icon, small, end, children }: { icon: typeof Play; small?: string | null; end?: ReactNode; children: ReactNode }) {
+  return (
+    <>
+      <Icon className="size-5 flex-none text-muted-foreground" aria-hidden />
+      <span className="min-w-0 flex-1 py-1.5">
+        <span className="type-row block">{children}</span>
+        {small && <small className="type-small line-clamp-2 block text-muted-foreground">{small}</small>}
+      </span>
+      {end}
+      <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+    </>
+  );
+}
+
+export function Foot({ show, e }: { show: ShowData; e: EpisodeRow }) {
+  const seasonId = show.header!.seasonId;
+  const couchId = show.couch?.id ?? null;
+  const n = e.number;
+  const openReveal = useOpenReveal();
+  const [open, setOpen] = useState<"story" | "games" | null>(null);
+  const ro = !!show.readOnly;
+  const results = useEpisodeResults(seasonId, couchId, n);
+  const waivers = useSeasonWaivers(seasonId, couchId, playsWaivers(show) && !ro).data?.games ?? [];
+  const target: GifTarget = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo };
+  const sheets = show.games.filter((g) => g.yourRole && g.gameType === "questions" && !g.archived);
+  const lines = e.lines ?? [];
+  const weeks = waivers.flatMap((w) => [
+    ...w.runs.filter((r) => r.episode === n && movesIn(r) > 0).map((r) => ({ w, r })),
+    ...(w.stage === "open" && w.period?.episode === n && (w.replace.length || w.swapsAllowed) ? [{ w, r: null }] : []),
+  ]);
+  const plays = !ro && show.games.some((g) => g.yourRole);
+  const talk = !show.solo && !!couchId && !ro;
+  return (
+    <>
+      {/* The couch's own, only when there's something in them. */}
+      <CallsAfter seasonId={seasonId} couchId={couchId} n={n} title={`Ep ${n}`} />
+      <div className="px-4">
+        <CouchMomentsCard seasonId={seasonId} couchId={couchId} episode={n} />
+        <ShowChangeCard seasonId={seasonId} couchId={couchId} episode={n} seasonName={`${show.header!.show.name} ${show.header!.seasonNumber ?? ""}`.trim()} />
+      </div>
+      <section data-foot className="mx-4 mt-3 rounded-[4px] bg-card px-3.5">
+        <FootRow icon={FileText} data-foot-story small={e.summary ? writeUpOf(e, (e.out ?? []).map((c) => c.name), "").sentence : ro ? "No recap yet" : "No recap yet. Anyone here can get one"} onClick={() => (e.summary || ro ? setOpen("story") : openEpisodeAsk(n))}>
+          What happened
+        </FootRow>
+        {plays && (
+          <FootRow icon={Gamepad2} data-foot-games onClick={() => setOpen("games")}>
+            Your games that night
+          </FootRow>
+        )}
+        {!ro && (
+          <FootRow icon={Smile} data-gif-row={n} end={<GifStack line={e.gifs} />} onClick={() => openGif(target)}>
+            {e.gifs?.n ? (show.solo ? "Your GIF" : "The couch’s GIFs") : "How was it? Add a GIF"}
+          </FootRow>
+        )}
+        {talk && (
+          <NavLink href={paths.show(seasonId, "chat")} data-ep-discuss className={ROW}>
+            <RowInside icon={MessageCircle}>Talk about Episode {n}</RowInside>
+          </NavLink>
+        )}
+        <FootRow icon={Play} data-replay-reveal onClick={() => openReveal(n, { replay: true })}>
+          Replay the reveal
+        </FootRow>
+        {/* Over results already in: whoever runs a game here, for now (episode-ask.ts). */}
+        {!ro && show.runs.length > 0 && (
+          <FootRow icon={RotateCcw} data-ep-again onClick={() => openEpisodeAsk(n, { again: true })}>
+            Check the whole episode again
+          </FootRow>
+        )}
+      </section>
+      {weeks.length > 0 && (
+        <section data-foot-waivers className="mx-4 mt-3 rounded-[4px] bg-card px-3.5 [&>*:first-child]:border-t-0">
+          {weeks.map(({ w, r }) => (
+            <WaiverEpisodeRow key={`${w.leagueId}-${r?.periodId ?? "open"}`} seasonId={seasonId} week={w} run={r} many={waivers.length > 1} />
+          ))}
+        </section>
+      )}
+      <div className="px-4">
+        <EpisodeCorrections key={n} results={results.data} />
+      </div>
+      {open === "story" && (
+        <Sheet open onOpenChange={(o) => !o && setOpen(null)} title="What happened" subtitle={`Episode ${n}`}>
+          <div data-episode-story className="pb-2">
+            {e.summary ? (
+              <>
+                {e.headline && <b className="type-head block leading-snug">{e.headline}</b>}
+                <p className="type-body mt-2 leading-[1.5] text-foreground/90">{e.summary}</p>
+              </>
+            ) : ro ? (
+              <p className="type-row text-muted-foreground">No recap yet</p>
+            ) : (
+              <NoRecap n={n} inCard />
+            )}
+          </div>
+        </Sheet>
+      )}
+      {open === "games" && (
+        <Sheet open onOpenChange={(o) => !o && setOpen(null)} title="Your games" subtitle={`Episode ${n}`}>
+          <div data-episode-games className="pb-2 [&>a:first-child]:border-t-0">
+            {lines.map((l) => (
+              <GameLine key={`${l.leagueId}-${l.gameType}`} l={l} href={paths.game(seasonId, l.leagueId, n)} />
+            ))}
+            {!lines.length && <p className="type-row py-2 text-muted-foreground">None of your games played this one</p>}
+            <CallResults target={target} />
+            {sheets.map((g) => (
+              <SheetResultRow key={g.leagueId} heading target={{ seasonId, leagueId: g.leagueId, episode: n, game: g.name }} />
+            ))}
+            <BingoResults target={target} />
+          </div>
+        </Sheet>
+      )}
+    </>
+  );
+}
