@@ -44,6 +44,8 @@ export interface LeagueTable extends StatsTable {
   span: string | null;
   /** What a span of the phone's own can run over (rangeOf), or null when the league has no calendar for one. */
   range: SpanRange | null;
+  /** Nobody has played yet, so these are last season's: its name ("2025"), for the table to say so over its list. */
+  lastSeason?: string;
   /** A stretch's games still being read (their box scores, once each, kept for everyone): how many are in of how many. */
   filling?: { have: number; of: number } | null;
 }
@@ -170,7 +172,7 @@ export function spanChip(chip: TableChip, ratio: number, games: number): TableCh
  * can meet yet. `last`: nobody has played, so these are last season's, said so.
  */
 export function seasonShown(chips: TableChip[], people: { games: number }[], label: string, last: string | null = null): { chips: TableChip[]; through: string } {
-  if (last) return { chips, through: `${last}, last season · nobody has played in ${label} yet` };
+  if (last) return { chips, through: last };
   const most = people.reduce((m, x) => Math.max(m, x.games), 0);
   if (!most || most >= RATE_GAMES) return { chips, through: label };
   return { chips: chips.map((c) => spanChip(c, most / RATE_GAMES, most)), through: `${label}, ${most} ${most === 1 ? "game" : "games"} in` };
@@ -222,7 +224,7 @@ async function jerseysOf(provider: string, league: string): Promise<Map<string, 
 export async function leagueTable(
   league: string,
   providers: SportsProvider[],
-  o: { hideFrom?: string | null; span?: string | null; now?: number; onMissing?: (refs: EventRef[]) => void } = {}
+  o: { hideFrom?: string | null; span?: string | null; last?: boolean; now?: number; onMissing?: (refs: EventRef[]) => void } = {}
 ): Promise<LeagueTable> {
   const sport = sportOf(league);
   if (!isLeague(league) || !sport) throw new HttpError(400, "Say which league");
@@ -239,11 +241,11 @@ export async function leagueTable(
     if (e instanceof SportsUnavailable) return { ...empty("", { line: "The numbers can't be read right now. Try again in a while." }), source: p.name };
     throw e;
   }
-  // Nobody has played yet: last season's, which hides nothing.
+  // Nobody has played yet: last season's, which hides nothing; only for a table that says so (`last`: the Players tab, never a pick's).
   const played = (l: LeagueLeaders | null) => !!l?.people.some((x) => x.games > 0);
   let last: string | null = null;
   const year = cal?.season ?? got?.season ?? null;
-  if (!played(got) && year) {
+  if (o.last && !played(got) && year) {
     const before = await p.leaders(league, year - 1).catch(() => null);
     if (played(before)) {
       last = before!.label;
@@ -364,7 +366,7 @@ export async function leagueTable(
   }));
   // The answer's own season and time: a held game's swap to the one before it reads as that one (362: `at` was the newer read's).
   const shown = seasonShown(chips, got.people, got.label, last);
-  return { ...base, season: last ?? got.label, at: got.at, chips: shown.chips, rows, through: shown.through, held, span: null };
+  return { ...base, season: last ?? got.label, at: got.at, chips: shown.chips, rows, through: shown.through, held, span: null, ...(last ? { lastSeason: last } : {}) };
 }
 
 /**

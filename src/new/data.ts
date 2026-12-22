@@ -858,12 +858,12 @@ export function useSeasonStats(seasonId: string, couchId: string | null, range: 
 /** A league's players by the numbers (docs/PLAN-player-stats.md: the Players tab, a pick's Stats side); `hide`: the first held
  *  game's start, so nothing from it counts; `span`: a stretch of it ("w4", "d15": the answer's `spans`), asked again every few
  *  seconds while its games are still being read (`filling`), for three minutes at most (a span of most of a season: two or three
- *  of the server's runs). Cached on the phone for the visit's ten
+ *  of the server's runs); `last`: before anyone has played, last season's, said so. Cached on the phone for the visit's ten
  *  minutes (the server's leaders keep hours). */
-export function useLeaguePlayers(league: string | null, hide: string | null, enabled = true, span: string | null = null) {
+export function useLeaguePlayers(league: string | null, hide: string | null, enabled = true, span: string | null = null, last = false) {
   return useQuery({
-    queryKey: ["new-design", "league-players", league, hide, span],
-    queryFn: () => get<LeagueTable>(`/api/sports/league/players?league=${encodeURIComponent(league!)}${hide ? `&hide=${encodeURIComponent(hide)}` : ""}${span ? `&span=${encodeURIComponent(span)}` : ""}`),
+    queryKey: ["new-design", "league-players", league, hide, span, last],
+    queryFn: () => get<LeagueTable>(`/api/sports/league/players?league=${encodeURIComponent(league!)}${hide ? `&hide=${encodeURIComponent(hide)}` : ""}${span ? `&span=${encodeURIComponent(span)}` : ""}${last ? "&last=1" : ""}`),
     staleTime: 10 * 60_000,
     enabled: enabled && !!league,
     placeholderData: keepPreviousData,

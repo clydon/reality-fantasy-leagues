@@ -619,6 +619,15 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   })();
   const pitch = waitHalf ?? nextHalf;
 
+  // Behind live on your own clock, each game as it stands at your moment (lane 6 part 33, the NFL live test's bug 3).
+  const yourGames = yourGamesLive.map((g) => {
+    const m = model.games.find((x) => x.leagueId === g.leagueId);
+    const g2 = atYourMoment(g, at, m ? momentShare(m, g.rows, at, seenOf(m), event) : null, m ? momentRace(m, at, seenOf(m), event) : null);
+    if (m?.kind !== "week") return g2;
+    // The week over at your moment: this game's final reached and every other game of it final (or called off).
+    const over = !!at.over && (m.week?.games ?? []).every((x) => x.id === event || x.final || x.state === "post" || !!x.called);
+    return weekEnded(weekHeld(g2, heldIn(m, event)), over);
+  });
   // The game's body (Stats, or your games and the plays), under the pinned overview in the top: a door's look away.
   const gameBody = !clock ? null : (
     <>
@@ -648,7 +657,11 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
                     const m = model.games.find((x) => x.leagueId === g.leagueId);
                     // A team or a categories game (lane 6 part 58): its table and its words at your moment, the chip's own (your week
                     // against Bo), never live's table with the games played since.
-                    if (!m?.bank && g.reads && !g.held) return [[g.leagueId, { table: g.rows.map((r) => ({ place: r.place, name: r.name, you: r.you })), sub: g.lead.line || g.lead.fact, chip: g.lead.module === "head-to-head" ? g.lead.chip : null }]];
+                    if (!m?.bank && g.reads && !g.held) return [[g.leagueId, { table: g.rows.map((r) => ({ place: r.place, name: r.name, you: r.you })), sub: g.lead.fact || g.lead.line, chip: g.lead.module === "head-to-head" ? g.lead.chip : null }]];
+                    // A week's picks: its table with this game's points at your moment, the chip's and its row's own (lane 6 part 62: "All 4
+                    // tied" on the card under a chip saying 4th). Head to head keeps the week's race; a week with a game hidden, its count.
+                    const wk = m?.kind === "week" ? yourGames.find((x) => x.leagueId === g.leagueId) : null;
+                    if (wk && !wk.held && wk.rows.some((r) => r.total)) return [[g.leagueId, { table: wk.rows.map((r) => ({ place: r.place, name: r.name, you: r.you })), sub: wk.lead.fact || wk.lead.line, chip: wk.lead.module === "head-to-head" ? wk.lead.chip : null }]];
                     if (!m?.bank) return [];
                     const rows = atYourMoment(g, at, momentShare(m, g.rows, at, seenOf(m), event)).rows;
                     return [[g.leagueId, { table: rows.map((r) => ({ place: r.place, name: r.name, you: r.you })), sub: bankSaid(m.bank, at).fact }]];
@@ -703,15 +716,6 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const hereT = clock?.mode === "live" ? now : m;
   const waitingCall = dueCalls.calls.find((g) => !g.you?.playing && g.call!.at <= hereT && hereT - g.call!.at < 3 * 60_000 && (dueCalls.stateOf(g.leagueId) ?? "open") === "open") ?? null;
   const { right, decided } = night;
-  // Behind live on your own clock, each game as it stands at your moment (lane 6 part 33, the NFL live test's bug 3).
-  const yourGames = yourGamesLive.map((g) => {
-    const m = model.games.find((x) => x.leagueId === g.leagueId);
-    const g2 = atYourMoment(g, at, m ? momentShare(m, g.rows, at, seenOf(m), event) : null, m ? momentRace(m, at, seenOf(m), event) : null);
-    if (m?.kind !== "week") return g2;
-    // The week over at your moment: this game's final reached and every other game of it final (or called off).
-    const over = !!at.over && (m.week?.games ?? []).every((x) => x.id === event || x.final || x.state === "post" || !!x.called);
-    return weekEnded(weekHeld(g2, heldIn(m, event)), over);
-  });
   // The Calls chip's place is there from the start beside your games where calls come up, so an answer has somewhere to go; with no
   // games, once there's a call to show (never the one still on its plate, so nothing moves under it).
   const onPlate = mid.up && !mid.up.leaving && mid.up.phase !== "result" ? mid.up.item?.key : null;

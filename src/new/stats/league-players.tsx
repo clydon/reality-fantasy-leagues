@@ -29,7 +29,7 @@ export function LeaguePlayers({ league }: { league: string }) {
   const [reveal, setReveal] = useState(false);
   const hide = reveal ? null : held.from;
   const [span, setSpan] = useState<string | null>(null);
-  const q = useLeaguePlayers(league, hide, held.known, span);
+  const q = useLeaguePlayers(league, hide, held.known, span, true);
   const table = q.data ?? null;
   // BACKLOG 472 (the user, 2026-12-13: "scroll thru projected individual stats, then toggle actual", Yahoo's): where the league has
   // projections, one switch at the top: Actual (the games counted, whichever span) or Projected (this week's, p<week>: leaders.ts).
@@ -155,7 +155,7 @@ export function LeaguePlayers({ league }: { league: string }) {
         when={
           table.range
             ? {
-                words: spanLabel(span, table.spans ?? []),
+                words: table.lastSeason ? "Last season" : spanLabel(span, table.spans ?? []),
                 narrowed: !!span,
                 label: "Which games",
                 bare: true,
@@ -176,6 +176,11 @@ export function LeaguePlayers({ league }: { league: string }) {
         }
       />
       <div className="pt-2" />
+      {table.lastSeason && (
+        <p data-last-season className="pb-1 pt-1 text-detail text-muted-foreground">
+          <b className="font-semibold text-foreground">Last season&rsquo;s numbers.</b> Nobody has played this season yet.
+        </p>
+      )}
       <SpanFilling filling={table.filling} />
       {table.held && (
         <p data-held className="mb-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-[6px] bg-secondary px-3 py-2.5 text-[13.5px]">

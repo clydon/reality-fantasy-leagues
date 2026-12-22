@@ -338,7 +338,7 @@ test("a season from the log where the row's held empty (the NBA live test: 0 gam
   assert.equal(T.seasonFromLog({ games: 0, stats: {} }, []), null);
 });
 
-test("a season's first weeks (lane 6 part 62): ranked on what's been played, its games said; nobody yet, last season's, said so", () => {
+test("a season's first weeks (lane 6 part 62): ranked on what's been played, its games said; nobody yet, last season's", () => {
   const X = jiti("../src/lib/server/sports/leaders.ts");
   const nfl = sportOf("football/nfl").leaders.chips;
   const td = nfl.find((c) => c.qualify?.n === 1);
@@ -352,5 +352,5 @@ test("a season's first weeks (lane 6 part 62): ranked on what's been played, its
   assert.equal(X.seasonShown(nfl, [{ games: 1 }], "2026").through, "2026, 1 game in");
   const later = X.seasonShown(nfl, [{ games: 3 }], "2026");
   assert.deepEqual([later.chips, later.through], [nfl, "2026"], "the third week on, the season's own rule");
-  assert.equal(X.seasonShown(nfl, [{ games: 17 }], "2026", "2025").through, "2025, last season · nobody has played in 2026 yet");
+  assert.equal(X.seasonShown(nfl, [{ games: 17 }], "2026", "2025").through, "2025");
 });
