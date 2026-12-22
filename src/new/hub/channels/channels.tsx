@@ -10,13 +10,13 @@
 //
 // It paints from the home read alone (kept on the phone: kept-reads.tsx). The couch's read brings who's in something now and my place in a
 // game into room already held for them (`Held`), so nothing moves when it lands.
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { START_EARLY_MS } from "@/lib/game/watch-along";
 import { hubOf, lineOf, steady, stopsOf, type Act, type Asked, type Channel, type Hub, type Person, type Watch } from "@/lib/hub/channels";
 import { when } from "@/lib/hub/words";
 import type { Couch, CouchHub, Home, WatchPlan } from "../../data";
-import { plansApi, useSetPlans } from "../../data";
+import { plansApi, useSetPlans, useStepMark } from "../../data";
 import { openCouchSheet } from "../../couch/couch-sheets";
 import { openStartGame } from "../../couch/start-game";
 import { NavLink, useNav } from "../../nav";
@@ -27,13 +27,13 @@ import { gameDoor, toTheMove } from "../../sports/sheets";
 import { usePracticeShows } from "../../tour/practice-shows";
 import { startTuneIn } from "../../tune-in";
 import { Wordmark } from "../../ui/bars";
-import { BusyBits, useAction } from "../../ui/busy";
+import { BusyBits, failWords, useAction } from "../../ui/busy";
 import { toast } from "../../ui/toast";
 import { useMinute } from "../guide";
 import { moveHref } from "../move-href";
 import { NotesBell } from "../notes";
 import "./channels.css";
-import { Face, Faces, Fit, inTwo, sized, SinceProvider, Steps, useSince } from "./parts";
+import { EASE, Face, Faces, Fit, inTwo, sized, SinceProvider, Steps, useSince } from "./parts";
 import { Row } from "./row";
 import { ShelfSheet, WhoSheet } from "./sheets";
 import { isShort, Light, Pictures, useNamesAhead, usePicturesAhead } from "./stage";
@@ -108,6 +108,7 @@ export function Channels({ home: read, couch, hub, onProfile }: { home: Home; co
   const onAsked = useCallback((a: Asked) => setAsked((askedNow = new Set([...askedNow, askKey(a)]))), []);
   const onAskClose = useCallback(() => setAsk(null), []);
   const asking = useMemo<Asking>(() => ({ ask: setAsk, asked }), [asked]);
+  const { seen, stepped, still, says } = useSeenIt();
   const couchId = couch?.id ?? null;
   const onStart = useCallback(() => openStartGame({ couchId }), [couchId]);
   const here = useMemo(() => {
@@ -133,11 +134,15 @@ export function Channels({ home: read, couch, hub, onProfile }: { home: Home; co
           <div key={on.id} data-channel={on.id} className={`pointer-events-none relative [&_a]:pointer-events-auto [&_button]:pointer-events-auto ${dir ? "ch-in" : ""}`} style={{ "--ch-dx": `${dir * 26}px` } as CSSProperties}>
             <span aria-hidden className="ch-shade absolute inset-x-0 -top-14 bottom-0 -z-10 bg-[linear-gradient(180deg,transparent,rgba(6,8,12,.52)_34%)]" />
             <div className="px-4">
-              <Says c={on} enter={enter} />
-              <Where h={h} c={on} open={setWho} />
-              <Do c={on} />
+              <div ref={says}>
+                <Says c={on} enter={enter} />
+                <Where h={h} c={on} open={setWho} stepped={stepped?.id === on.id ? stepped : null} />
+              </div>
+              <Do c={on} seen={seen} />
             </div>
             <Living h={h} c={on} go={go} asking={asking} opening={!dir} />
+            {/* The next one's own I've seen it comes up under the thumb: a second tap of a double one isn't for it. */}
+            {still && <span data-still className="pointer-events-auto absolute inset-0 z-10" />}
           </div>
           <Row row={row} here={here} finished={h.finished} i={i} go={go} enter={enter} onShelf={onShelf} onThumb={onThumb} />
         </section>
@@ -146,11 +151,70 @@ export function Channels({ home: read, couch, hub, onProfile }: { home: Home; co
           <Under home={home} couch={couch} hub={hub} h={h} onWho={setWho} asking={asking} />
         </div>
       </div>
-      <WhoSheet h={h} hub={hub} couch={couch} id={who} onClose={onWhoClose} asking={asking} />
+      <WhoSheet h={h} hub={hub} couch={couch} id={who} onClose={onWhoClose} asking={asking} seen={seen} />
       <AskSheet a={ask} couchId={couchId} onClose={onAskClose} onAsked={onAsked} />
       <ShelfSheet watches={h.finished} now={h.now} open={shelf} onOpenChange={setShelf} />
     </SinceProvider>
   );
+}
+
+/** My mark, moved from here. `from`: where my face steps from. */
+interface Stepped {
+  id: string;
+  from: number;
+}
+/**
+ * I've seen it, on a show I only watch: my mark moves on the spot, my face along the line, and Undo takes it back. The words over the bar
+ * settle to where they are now rather than jump there. `still`: for the moment a double tap takes, the page takes no other.
+ */
+function useSeenIt() {
+  const mark = useStepMark();
+  const [stepped, setStepped] = useState<Stepped | null>(null);
+  const [still, setStill] = useState(false);
+  const says = useRef<HTMLDivElement>(null);
+  /** Where the words stood as it was tapped, and when: the page draws the change a moment after. */
+  const top = useRef<{ y: number; at: number } | null>(null);
+  const held = useRef(false);
+  const seen = useCallback(
+    (w: Watch, n: number) => {
+      if (held.current) return;
+      held.current = true;
+      setStill(true);
+      setTimeout(() => {
+        held.current = false;
+        setStill(false);
+      }, 600);
+      const stands = () => (top.current = says.current && { y: says.current.getBoundingClientRect().top, at: performance.now() });
+      const wrong = (e: unknown) => {
+        setStepped(null);
+        toast.quiet(failWords(e));
+      };
+      stands();
+      setStepped({ id: w.id, from: w.mine ?? 0 });
+      setTimeout(() => setStepped(null), 1500);
+      const { saved, back } = mark(w.id, n);
+      navigator.vibrate?.(8);
+      toast(`You’ve seen ${w.word} ${n}`, {
+        undo: () => {
+          stands();
+          setStepped(null);
+          void back().catch(wrong);
+        },
+      });
+      void saved.catch(wrong);
+    },
+    [mark]
+  );
+  useLayoutEffect(() => {
+    const [el, was] = [says.current, top.current];
+    if (!el || !was) return;
+    if (performance.now() - was.at > 500) return void (top.current = null);
+    const by = was.y - el.getBoundingClientRect().top;
+    if (!by) return;
+    top.current = null;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) el.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], { duration: 420, easing: EASE });
+  });
+  return { seen, stepped, still, says };
 }
 
 /** Put away for twenty minutes and opened again: afresh. */
@@ -303,7 +367,7 @@ function useFirst(id: string) {
 }
 
 /** Where everyone is on it, with no tap: each stop on the line, or, alone on it, the season itself. A tap has everyone. */
-const Where = memo(function Where({ h, c, open }: { h: Hub; c: Channel; open: (id: string) => void }) {
+const Where = memo(function Where({ h, c, open, stepped }: { h: Hub; c: Channel; open: (id: string) => void; stepped: Stepped | null }) {
   const w = c.w;
   const { from } = useSince();
   const first = useFirst(w.id);
@@ -342,7 +406,7 @@ const Where = memo(function Where({ h, c, open }: { h: Hub; c: Channel; open: (i
             ) : (
               <span className="flex items-center">
                 {s.who.slice(0, s.who.length > 4 ? 3 : 4).map((p, j) => {
-                  const was = first ? from(p.id, w.id) : null;
+                  const was = p.you && stepped ? stepped.from : first ? from(p.id, w.id) : null;
                   const steps = was != null && was < n(p);
                   return (
                     <span key={p.id} className={`relative ${j ? "-ml-2.5" : ""}`} style={{ zIndex: steps ? 5 : p.you ? 3 : 2 - j }}>
@@ -387,7 +451,7 @@ function Meter({ w }: { w: Watch }) {
 const SLANT = "[clip-path:polygon(0_0,100%_0,calc(100%_-_15px)_100%,0_100%)]";
 
 /** The one thing to do here: due, it's the screen's yellow; something to watch, join or start is glass. With neither, how my game stands. */
-const Do = memo(function Do({ c }: { c: Channel }) {
+const Do = memo(function Do({ c, seen: onSeen }: { c: Channel; seen: (w: Watch, n: number) => void }) {
   const { done, step } = useSince();
   const held = useHeld(c);
   const first = useFirst(`do:${c.id}`);
@@ -408,7 +472,7 @@ const Do = memo(function Do({ c }: { c: Channel }) {
     ) : (
       <span className={`block ${held ? "mt-2.5 h-11" : "h-1.5"}`} />
     );
-  const seen = a.kind === "watch" ? a.seen : null;
+  const seen = a.kind === "watch";
   return (
     <span className="relative mt-3 block h-[70px]">
       {gone && (
@@ -427,18 +491,30 @@ const Do = memo(function Do({ c }: { c: Channel }) {
         className={`nd-press absolute inset-y-0 left-0 isolate flex items-center gap-3 px-4 ${seen ? "right-[104px]" : "right-0"} ${a.due ? "text-chyron-foreground" : GOOD.has(a.kind) ? "text-good-foreground" : "text-white"} ${made ? (step ? "ch-rise" : "opacity-0") : ""}`}
         aria-label={`${a.title}. ${a.line}`}
       >
-        <Bar a={a} seen={!!seen} />
+        <Bar a={a} seen={seen} />
       </NavLink>
-      {/* Watched it already, on the TV, last night: my results, which ask first. (On a show I only watch, it steps on the spot: slice 3.) */}
-      {seen && (
-        <NavLink href={seen} data-seen data-status="reveal" className="nd-press absolute inset-y-0 right-0 isolate flex w-[112px] items-center justify-center pl-3 text-row font-bold leading-tight">
-          <span aria-hidden className="absolute inset-0 -z-10 bg-white/[.13] [clip-path:polygon(15px_0,100%_0,calc(100%_-_15px)_100%,0_100%)]" />
-          I&rsquo;ve seen it
-        </NavLink>
-      )}
+      {/* Watched it already, on the TV, last night: on a show I play, its reveal, which asks first; on one I only watch, I step on here. */}
+      {a.kind === "watch" &&
+        (a.seen ? (
+          <NavLink href={a.seen} data-seen="reveal" data-status={a.results ? "reveal" : undefined} className={SEEN}>
+            <Seen />
+          </NavLink>
+        ) : (
+          <button type="button" data-seen="here" aria-label={`I’ve seen ${c.w.word} ${a.n}`} onClick={() => onSeen(c.w, a.n)} className={SEEN}>
+            <Seen />
+          </button>
+        ))}
     </span>
   );
 });
+
+const SEEN = "nd-press absolute inset-y-0 right-0 isolate flex w-[112px] items-center justify-center pl-3 text-row font-bold leading-tight";
+const Seen = () => (
+  <>
+    <span aria-hidden className="absolute inset-0 -z-10 bg-white/[.13] [clip-path:polygon(15px_0,100%_0,calc(100%_-_15px)_100%,0_100%)]" />
+    I&rsquo;ve seen it
+  </>
+);
 
 /** Good news wears the app's colour for it. */
 const GOOD = new Set<Act["kind"]>(["final", "end"]);

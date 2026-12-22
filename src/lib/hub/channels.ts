@@ -118,9 +118,10 @@ export type Act = { title: string; line: string; href: string; due: boolean } & 
   /** `end`: a season I played has just finished. */
   | { kind: "reveal" | "final" | "draft" | "game" | "end" }
   | { kind: "join" | "start"; faces: Person[] }
-  /** `n`: the one to watch. `seen`: on a show I play whose results are in, where having seen it already goes (its reveal, which asks
-   *  first): never the loud thing, since someone who hasn't would be spoiled by it. */
-  | { kind: "watch"; faces: Person[]; n: number; seen: string | null }
+  /** `n`: the one to watch. `seen`: having seen it already. On a show I play, where that goes: its reveal, which asks first, and gets the
+   *  results where there are none yet. On one I only watch it steps on the spot (null). `results`: they're in: never the loud thing, since
+   *  someone who hasn't seen it would be spoiled by it. */
+  | { kind: "watch"; faces: Person[]; n: number; seen: string | null; results: boolean }
 );
 
 export interface Channel {
@@ -236,6 +237,8 @@ function watchOf(raw: Raw, home: HomeShow | null, people: { p: Person; at: Recor
   };
 }
 
+/** A seat of mine in any game here, archived or not: where I am moves with its reveals (follows.ts setFollow refuses any other way). */
+const seated = (w: Watch) => !!w.home?.games.some((g) => !!g.yourRole);
 /** On this minute, and yours to be in: one you're up to (someone six behind has their own to watch first). */
 const liveFor = (w: Watch) => !!w.next?.live && w.yours && w.left <= 1;
 const startsSoon = (w: Watch, now: number) => w.next?.at != null && w.next.at > now && w.next.at - now < SOON && w.left === 0;
@@ -422,8 +425,8 @@ function actOf(w: Watch, x: Ctx): Act | null {
   if (final) return { kind: "final", due: false, title: "Final results", line: `${ep(final.episode)}, every point counted`, href: paths.show(w.id) };
   if (w.left > 0) {
     const n = firstOf(w);
-    const seen = reveal && reveal.episode === n ? paths.reveal(w.id, n) : null;
-    return { kind: "watch", due: false, seen, title: `Watch ${ep(n)}`, line: seen ? `Your results are in${then}` : seenBy(w, n, now), href: paths.watch(w.id, n), n, faces: others.filter((y) => y.n >= n).map((y) => y.p) };
+    const results = reveal?.episode === n;
+    return { kind: "watch", due: false, seen: seated(w) ? paths.reveal(w.id, n) : null, results, title: `Watch ${ep(n)}`, line: results ? `Your results are in${then}` : seenBy(w, n, now), href: paths.watch(w.id, n), n, faces: others.filter((y) => y.n >= n).map((y) => y.p) };
   }
   if (justOver(w, now)) {
     const g = endedOf(w, x);
@@ -608,7 +611,7 @@ export function lineOf(h: Hub, c: Channel): Line | null {
     const going = plan.people.filter((p) => p.answer === "in").length;
     return { kind: "plan", plan, title: `Watch along, ${going} going`, under: `${c.w.word} ${plan.episode}, ${when(Date.parse(plan.startsAt), h.now)}` };
   }
-  const told = (n: News) => n.w.id === c.id && ((c.act?.kind === "watch" && !c.act.seen && n.n >= c.act.n) || n.p.id === c.told?.id);
+  const told = (n: News) => n.w.id === c.id && ((c.act?.kind === "watch" && !c.act.results && n.n >= c.act.n) || n.p.id === c.told?.id);
   const n = first ? (h.hot && !told(h.hot) && !(c.live && h.hot.w.id !== c.id) ? h.hot : null) : h.news.find((y) => y.w.id === c.id && !told(y) && h.now - y.at < WARM);
   if (n) return { kind: "news", news: n, other: n.w.id !== c.id, title: `${n.p.name} ${n.verb}`, under: n.w.id !== c.id ? `${n.w.name}, ${n.w.word} ${n.n}` : `${n.w.word} ${n.n}, ${n.ago}` };
   const about = h.said.filter((x) => x.w.id === c.id);

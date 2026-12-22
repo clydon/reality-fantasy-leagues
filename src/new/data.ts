@@ -2037,6 +2037,41 @@ export function useAiredEpisodes(seasonId: string | null) {
 /** After adding, following or moving where you are: everything moves on (the hub, the show, what you can see). */
 export const useAfterWatching = useAfterReveal;
 
+/**
+ * I've seen it, on Home (Channels): where you are on a show you only watch moves to episode `n` at once and is saved behind it, with
+ * everything read again after. One that doesn't save is put back, and throws. Answers the way back (Undo), which does the same.
+ */
+export function useStepMark() {
+  const client = useQueryClient();
+  const after = useAfterWatching();
+  return useCallback(
+    (seasonId: string, n: number) => {
+      const was = client.getQueryData<Home>(HOME_KEY)?.shows.find((s) => s.seasonId === seasonId);
+      const put = (x: Partial<HomeShow>) => {
+        // A home read on its way already says the mark from before.
+        void client.cancelQueries({ queryKey: HOME_KEY });
+        client.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, shows: h.shows.map((s) => (s.seasonId === seasonId ? { ...s, ...x } : s)) } : h));
+      };
+      const before: Partial<HomeShow> = { seenThrough: was?.seenThrough ?? n - 1, movedAt: was?.movedAt, finishedAt: was?.finishedAt };
+      const now = new Date().toISOString();
+      const to: Partial<HomeShow> = { seenThrough: n, movedAt: now, finishedAt: was?.status === "completed" && n >= was.latestAired ? now : was?.finishedAt };
+      const move = async (x: Partial<HomeShow>, back: Partial<HomeShow>) => {
+        put(x);
+        try {
+          await watching.follow(seasonId, { seenThrough: x.seenThrough! });
+        } catch (e) {
+          put(back);
+          throw e;
+        } finally {
+          void after();
+        }
+      };
+      return { saved: move(to, before), back: () => move(before, to) };
+    },
+    [client, after]
+  );
+}
+
 // ---- the TV guide (step 11; guide.ts): Hide from guide. The guide itself comes with the home read; nothing polls. ----
 
 export type { WeekListing } from "@/lib/game/tv-listings";

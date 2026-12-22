@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Dev-only: nobody is told what someone past them said or sent, on any route that returns a word or a GIF of the couch's (docs/PLAN-hub.md,
 // slice 2; couch-talk.ts, chat-fold.ts, episode-gifs.ts), on the world hub-i-world.js has up at stage A3.
 //   BASE=http://localhost:3035 node scripts/dev-test/check-couch-talk.js
@@ -132,7 +133,8 @@ const GIF = (title) => JSON.stringify({ id: "7rj2ZgttvgomY", url: "https://media
     await q("DELETE FROM chat_messages WHERE id = ANY($1::uuid[])", [made.filter(Boolean)]);
     await q("DELETE FROM episode_gifs WHERE user_id = $1", [riley]);
     for (const g of gifs) await q("INSERT INTO episode_gifs (user_id, season_id, episode, gif, updated_at) VALUES ($1, $2, $3, $4, $5)", [g.user_id, g.season_id, g.episode, JSON.stringify(g.gif), g.updated_at]);
-    for (const f of before) await q("UPDATE show_follows SET seen_through = $3, private = $4, seen_at = $5, updated_at = $6, finished_at = $7 WHERE user_id = $1 AND season_id = $2", [f.user_id, f.season_id, f.seen_through, f.private, f.seen_at, f.updated_at, f.finished_at]);
+    // (Twice: a mark that moves on is timed by the database, 0497.)
+    for (const f of [...before, ...before]) await q("UPDATE show_follows SET seen_through = $3, private = $4, seen_at = $5, updated_at = $6, finished_at = $7 WHERE user_id = $1 AND season_id = $2", [f.user_id, f.season_id, f.seen_through, f.private, f.seen_at, f.updated_at, f.finished_at]);
     await q("UPDATE user_settings SET share_where = true WHERE user_id = $1", [riley]);
     await pool.end();
   }

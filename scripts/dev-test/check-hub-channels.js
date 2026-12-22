@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Dev-only: every way in, out and back of Channels, the hub (docs/PLAN-hub.md slice 1), on a phone at 390, on the world hub-i-world.js has
 // up at stage A3 (alex: two moves due, one of theirs behind; casey only watches).
 //   BASE=http://localhost:3035 node scripts/dev-test/check-hub-channels.js [--only=<words of a part>] [--shots=<dir>]
@@ -9,6 +10,13 @@
 //   twice         a double tap on the row or the bar does one thing
 //   addresses     ?start=1, ?page=break, ?page=guide, ?page=rankings; the bell, the couch switcher, your picture
 //   where         everyone on it, and someone opened from there
+//   line          the fifth line: news with Ask, the last word where the bar has told the news, never a word past me; a channel with nothing
+//                 to say closes its room
+//   ask           a question from the line and from Where everyone is: posted once however often it's tapped, in the show's chat; the way in
+//                 is the chat after
+//   on the couch  the GIFs, the words, who to ask, what waits, and each one's way in
+//   seen          I've seen it on a show only watched: at once, once for a double tap, saved, Undo; one that doesn't save goes back; on a show
+//                 played, its reveal, which asks first
 //   afresh        put away for half an hour, it opens on what can't wait
 //   tour          ?tour=1 plays through, each step lighting something of Channels'
 //   no couch      someone on none: their shows, how to start one, and nothing of a couch's
@@ -165,7 +173,8 @@ const PARTS = {
       await page.waitForTimeout(500);
       await page.evaluate(() => ((window.__plain = true), (window.__frames.length = 0)));
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: Number(arg("cpu", "4")) });
-      await cdp.send("Tracing.start", { categories: "devtools.timeline,toplevel,disabled-by-default-devtools.timeline", transferMode: "ReportEvents" });
+      // --selectors: which of the stylesheet's rules the styling's time goes on (asking slows it: its times aren't the others').
+      await cdp.send("Tracing.start", { categories: `devtools.timeline,toplevel,disabled-by-default-devtools.timeline${args.includes("--selectors") ? ",disabled-by-default-blink.debug" : ""}`, transferMode: "ReportEvents" });
       const events = [];
       cdp.on("Tracing.dataCollected", (e) => events.push(...e.value));
       for (let r = 0; r < 2; r++) {
@@ -184,6 +193,16 @@ const PARTS = {
       check(seen.seen.length >= 4, `a thumb tunes through the channels as it goes (${seen.seen.length} changes in three slides there and back)`, seen.seen);
       check(!seen.bad.length, "only transforms and opacity moved", seen.bad);
       check(seen.shift < 0.02, "nothing was laid out anew under it", seen.shift);
+      if (args.includes("--selectors")) {
+        const by = new Map();
+        for (const e of events) for (const t of e.args?.selector_stats?.selector_timings ?? []) {
+          const x = by.get(t.selector) ?? { ms: 0, tried: 0, hit: 0 };
+          by.set(t.selector, { ms: x.ms + t["elapsed (us)"] / 1000, tried: x.tried + t.match_attempts, hit: x.hit + t.match_count });
+        }
+        const all = [...by.entries()].sort((a, b) => b[1].ms - a[1].ms);
+        console.log(`      ${all.length} rules tried, ${Math.round(all.reduce((t, [, x]) => t + x.ms, 0))} ms:`);
+        for (const [k, x] of all.slice(0, 14)) console.log(`      ${x.ms.toFixed(1)} ms, tried ${x.tried}, matched ${x.hit}: ${k.slice(0, 160)}`);
+      }
       if (args.includes("--where")) {
         // Where the time went on the page's own thread, by kind; and the longest tasks' parts.
         const main = events.find((e) => e.name === "UpdateLayoutTree" || e.name === "Layout")?.tid;
@@ -269,6 +288,202 @@ const PARTS = {
       check(await page.locator("[data-who-row]").first().waitFor({ timeout: 5000 }).then(() => true, () => false), "and from Where everyone is, under the fold");
     } finally {
       await close();
+    }
+  },
+
+  line: async () => {
+    const { page, close } = await phone("alex");
+    try {
+      await home(page);
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(900);
+      const line = page.locator("[data-living]");
+      const tune = async (k) => (await page.locator(`[data-tile="${ids[k]}"]`).evaluate((e) => !e.hasAttribute("aria-current") && e.click()), await page.waitForTimeout(700));
+      check((await line.getAttribute("data-living")) === "news" && /Casey (just )?watched/.test(await line.innerText()) && (await line.locator("[data-ask]").count()) === 1, "it opens on what a friend just did, with Ask", await line.innerText());
+      const top = await page.locator("[data-says]").evaluate((e) => e.getBoundingClientRect().top);
+      await tune("the-traitors");
+      check((await line.getAttribute("data-living")) === "said" && /Fruitgate[\s\S]*Casey, Episode 8/.test(await line.innerText()), "the bar has said riley's seen it: the line is the last word, with its episode");
+      check(!/feast|said something/i.test(await page.locator("[data-stage]").innerText()), "and nothing of what riley said past me");
+      const said = await line.boundingBox();
+      check(said.height <= 61, "two lines of it stand in the line's own room", said.height);
+      await shot(page, "line-said");
+      await line.tap();
+      await page.waitForURL(/tab=chat|\/chat/, { timeout: 60000 });
+      check(page.url().includes(ids["the-traitors"]), "a tap reads it in the show's chat");
+      check(top > 0, "(the first view drawn throughout)");
+    } finally {
+      await close();
+    }
+    // Hidden, on a phone that hasn't been here: one that has shows what it kept for the first minute, as it does everything.
+    await q("UPDATE user_settings SET share_where = false WHERE user_id = ANY($1::text[])", [[WORLD.users.riley, WORLD.users.casey]]);
+    let b = await phone("alex");
+    try {
+      let page = b.page;
+      let line = page.locator("[data-living]");
+      const tune = async (k) => (await page.locator(`[data-tile="${ids[k]}"]`).evaluate((e) => !e.hasAttribute("aria-current") && e.click()), await page.waitForTimeout(700));
+      await home(page);
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(900);
+      const words = await page.locator("[data-channels]").innerText();
+      check(!/just watched|watched [A-Z]|Opens at|said something|said \d/.test(words), "both hide where they are: no news of them, and nothing of theirs waits");
+      await tune("the-traitors");
+      check(/^Casey, /m.test(await line.innerText()) && !/Episode/.test(await line.innerText()), "casey's words, with when and no episode", await line.innerText());
+      await b.close();
+      b = await phone("alex");
+      page = b.page;
+      line = page.locator("[data-living]");
+      // The couch's read with none of its talk, on its own or with the screen's others (/api/screen).
+      const bare = (x) => (x && typeof x === "object" ? (x.talk ? { ...x, talk: { bits: [], waiting: [] } } : Array.isArray(x) ? x.map(bare) : x.parts ? { ...x, parts: bare(x.parts) } : x) : x);
+      await page.route(/\/api\/(screen|couches)/, async (r) => {
+        const res = await r.fetch();
+        await r.fulfill({ response: res, json: bare(await res.json()) });
+      });
+      await home(page);
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(900);
+      check((await page.locator('[data-quiet="held"]').count()) === 1, "nothing to say on the channel it opens on: its room is held, for what may still come", await page.locator("[data-living]").innerText({ timeout: 500 }).catch(() => null));
+      await tune("the-traitors");
+      const quiet = page.locator('[data-quiet="closed"]');
+      check((await quiet.count()) === 1 && (await quiet.boundingBox()).height < 10, "a channel with nothing to say closes the line's room");
+    } finally {
+      await q("UPDATE user_settings SET share_where = true WHERE user_id = ANY($1::text[])", [[WORLD.users.riley, WORLD.users.casey]]);
+      await b.close();
+    }
+  },
+
+  ask: async () => {
+    const { page, close } = await phone("alex");
+    const posted = () => q("SELECT id, text, season_id, author_seen FROM chat_messages WHERE couch_id = $1 AND user_id = $2 AND created_at > $3", [WORLD.couchId, WORLD.users.alex, new Date(Date.parse(clock.at) - 60_000)]);
+    const had = new Set((await posted()).map((r) => r.id));
+    const fresh = async () => (await posted()).filter((r) => !had.has(r.id));
+    try {
+      await home(page);
+      await page.waitForTimeout(1500);
+      await page.locator("[data-living] [data-ask]").tap();
+      await sheet(page).waitFor();
+      await page.waitForTimeout(500);
+      check(/ask casey/i.test(await sheet(page).innerText()) && (await page.locator("[data-ask-text]").inputValue()) === "Casey, what did you think of Episode 14?", "Ask opens with the question written, saying who and which episode", await page.locator("[data-ask-text]").inputValue());
+      await page.locator("[data-ask-ready]").nth(2).tap();
+      check(/tell me everything about Episode 14/.test(await page.locator("[data-ask-text]").inputValue()) && (await page.locator('[data-ask-ready][aria-pressed="true"]').count()) === 1, "another one in its place");
+      await shot(page, "ask");
+      await page.route(/\/chat\?/, async (r) => (r.request().method() === "POST" && (await new Promise((f) => setTimeout(f, 900))), r.continue().catch(() => {})));
+      const send = page.locator("[data-ask-send]");
+      await send.evaluate((e) => (e.click(), e.click(), e.click()));
+      await page.waitForTimeout(400);
+      check((await send.getAttribute("aria-busy")) === "true", "Send says it's on its way");
+      await page.locator("[data-ask-send]").waitFor({ state: "detached", timeout: 20000 });
+      const rows = await fresh();
+      check(rows.length === 1 && rows[0].season_id === ids["the-challenge"] && rows[0].author_seen === 14, "tapped three times, it's in The Challenge's chat once, kept from whoever's behind Episode 14", rows);
+      check((await page.locator("[data-living] [data-asked]").count()) === 1, "and the way in is the chat now");
+      await page.waitForTimeout(3200);
+      await page.locator("[data-where]").tap();
+      await sheet(page).waitFor();
+      check((await page.locator("[data-who-row] [data-ask]").count()) === 2, "Where everyone is: the two who are where I am can be asked");
+      await page.locator("[data-who-row] [data-ask]").first().tap();
+      await page.locator("[data-ask-text]").waitFor({ timeout: 5000 });
+      check(/what did you think of Episode 7\?$/.test(await page.locator("[data-ask-text]").inputValue()), "from there too, about that show");
+      await page.locator("[data-ask-text]").fill("   ");
+      check(await page.locator("[data-ask-send]").isDisabled(), "nothing to send, nothing sent");
+      await page.locator("[data-ask-text]").fill("zqx not this one");
+      await page.route(/\/chat\?/, (r) => (r.request().method() === "POST" ? r.fulfill({ status: 500, body: "{}" }) : r.continue()));
+      await page.locator("[data-ask-send]").tap();
+      await page.waitForTimeout(1500);
+      check((await page.locator("[data-ask-text]").inputValue()) === "zqx not this one" && (await fresh()).length === 1, "one that doesn't send stays written, to try again");
+      await shot(page, "ask-failed");
+    } finally {
+      await close();
+      await q("DELETE FROM chat_messages WHERE id = ANY($1::uuid[])", [(await fresh()).map((r) => r.id)]);
+    }
+  },
+
+  "on the couch": async () => {
+    const { page, close } = await phone("alex");
+    try {
+      await home(page);
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      const life = page.locator("[data-life]");
+      await life.waitFor({ timeout: 15000 });
+      const words = await life.innerText();
+      check((await life.locator("[data-gifs] img[alt]").count()) >= 2, "two people's GIFs for one episode");
+      check((await life.locator("[data-said]").count()) === 2 && (await life.locator("[data-ask]").count()) === 2 && (await life.locator("[data-ahead]").count()) === 2, "two said something, two to ask, two with something waiting", words);
+      check(!/feast|Chef Moe/i.test(await page.locator("[data-channels]").innerText()), "none of it a word past me");
+      check(/Opens at The Traitors, Episode 9/.test(words) && /said 2 things/.test(words), "what waits: whose, where and how much");
+      await life.scrollIntoViewIfNeeded();
+      await shot(page, "couch");
+      await life.locator("[data-ahead]").first().tap();
+      await page.waitForURL(/\/show\//, { timeout: 60000 });
+      check(page.url().includes(ids["the-traitors"]), "it opens on the way there: the next one of mine", page.url());
+    } finally {
+      await close();
+    }
+  },
+
+  seen: async () => {
+    // On its own clock: Undo lets a tap go in its first moment (ui/toast.tsx), which on a stopped one never passes.
+    const { page, close } = await phone("alex", { clock: false });
+    const at = async () => (await q("SELECT seen_through FROM show_follows WHERE user_id = $1 AND season_id = $2", [WORLD.users.alex, ids["the-traitors"]]))[0].seen_through;
+    const was = (await q("SELECT * FROM show_follows WHERE user_id = $1 AND season_id = $2", [WORLD.users.alex, ids["the-traitors"]]))[0];
+    const saved = async (n) => {
+      for (let k = 0; k < 40 && (await at()) !== n; k++) await page.waitForTimeout(250);
+      return at();
+    };
+    try {
+      await home(page);
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(900);
+      const tune = async () => (await page.locator(`[data-tile="${ids["the-traitors"]}"]`).evaluate((e) => !e.hasAttribute("aria-current") && e.click()), await page.waitForTimeout(700));
+      await tune();
+      const where = () => page.locator("[data-where]").getAttribute("aria-label");
+      const b = await page.locator('[data-seen="here"]').boundingBox();
+      await page.touchscreen.tap(b.x + 60, b.y + 30);
+      await page.touchscreen.tap(b.x + 60, b.y + 30);
+      await page.waitForTimeout(250);
+      check(/you on Episode 9/.test(await where()) && (await page.locator("[data-seen]").count()) === 0, "I've seen it: my face is on Episode 9 before the server has said a word", await where());
+      await shot(page, "seen");
+      check((await saved(9)) === 9 && /\/home/.test(page.url()), "saved, and the second tap of a double one did nothing");
+
+      await page.waitForTimeout(700); // (Undo takes no tap in its first half second.)
+      await page.getByRole("button", { name: "Undo" }).tap();
+      await page.waitForTimeout(400);
+      check(/you on Episode 8/.test(await where()) && (await saved(8)) === 8 && (await page.locator('[data-seen="here"]').count()) === 1, "Undo puts it back, here and there");
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(700);
+      await page.route(/\/api\/me\/follows\//, (r) => r.fulfill({ status: 500, body: "{}" }));
+      await page.locator('[data-seen="here"]').tap();
+      await page.waitForTimeout(1600);
+      check(/you on Episode 8/.test(await where()) && (await at()) === 8, "one that doesn't save goes back, and says so");
+      await page.unroute(/\/api\/me\/follows\//);
+      await page.locator("[data-where]").tap();
+      await sheet(page).waitFor();
+      await page.waitForTimeout(400);
+      check((await page.locator("[data-who-seen]").count()) === 1 && (await page.locator("[data-who-row] [data-ask]").count()) === 1, "Where everyone is has it on my own row, and nobody past me to ask");
+      await shot(page, "who-seen");
+      await shut(page);
+      // A show I play: one behind, it's the reveal's to move me, and it asks first.
+      const s = ids.survivor;
+      const [f] = await q("SELECT seen_through FROM show_follows WHERE user_id = $1 AND season_id = $2", [WORLD.users.alex, s]);
+      const seats = await q("SELECT league_id, results_seen_through FROM league_memberships WHERE user_id = $1", [WORLD.users.alex]);
+      await q("UPDATE show_follows SET seen_through = 6 WHERE user_id = $1 AND season_id = $2", [WORLD.users.alex, s]);
+      await q("UPDATE league_memberships SET results_seen_through = 6 WHERE user_id = $1", [WORLD.users.alex]);
+      try {
+        await home(page);
+        await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+        await page.locator(`[data-tile="${s}"]`).evaluate((e) => !e.hasAttribute("aria-current") && e.click());
+        await page.waitForTimeout(700);
+        await page.locator('[data-seen="reveal"]').tap({ timeout: 8000 });
+        await page.waitForURL(/page=reveal&ep=7/, { timeout: 60000 });
+        await page.locator('[data-watched-sheet="7"]').waitFor({ timeout: 60000 });
+        await page.waitForTimeout(500);
+        await shot(page, "seen-played");
+        check((await q("SELECT seen_through FROM show_follows WHERE user_id = $1 AND season_id = $2", [WORLD.users.alex, s]))[0].seen_through === 6, "on a show I play it's the reveal, which asks before it moves anything");
+      } finally {
+        await q("UPDATE show_follows SET seen_through = $3 WHERE user_id = $1 AND season_id = $2", [WORLD.users.alex, s, f.seen_through]);
+        for (const x of seats) await q("UPDATE league_memberships SET results_seen_through = $3 WHERE user_id = $1 AND league_id = $2", [WORLD.users.alex, x.league_id, x.results_seen_through]);
+      }
+    } finally {
+      await close();
+      // (Twice: a mark that moves on is timed by the database.)
+      for (let k = 0; k < 2; k++) await q("UPDATE show_follows SET seen_through = $3, seen_at = $4, updated_at = $5 WHERE user_id = $1 AND season_id = $2", [WORLD.users.alex, ids["the-traitors"], was.seen_through, was.seen_at, was.updated_at]);
     }
   },
 

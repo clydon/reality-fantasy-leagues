@@ -16,7 +16,7 @@ import { Face } from "./parts";
 import { Poster } from "./row";
 import { AskPill, type Asking } from "./talk";
 
-export const WhoSheet = memo(function WhoSheet({ h, hub, couch, id, onClose, asking }: { h: Hub; hub: CouchHub | undefined; couch: Couch | null; id: string | null; onClose: () => void; asking: Asking }) {
+export const WhoSheet = memo(function WhoSheet({ h, hub, couch, id, onClose, asking, seen }: { h: Hub; hub: CouchHub | undefined; couch: Couch | null; id: string | null; onClose: () => void; asking: Asking; /** I've seen the next one of a show I only watch. */ seen: (w: Watch, n: number) => void }) {
   // The show it was opened on stays in it as it goes.
   const [last, setLast] = useState(id);
   if (id && id !== last) setLast(id);
@@ -24,16 +24,20 @@ export const WhoSheet = memo(function WhoSheet({ h, hub, couch, id, onClose, ask
   const n = w?.who.length ?? 0;
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} title={w?.name ?? ""} subtitle={w ? `${n === 1 ? "One of you" : `${n} of you`} on it, ${w.out} of ${w.total} out` : ""}>
-      {w && <Who h={h} hub={hub} couch={couch} w={w} close={onClose} asking={asking} />}
+      {w && <Who h={h} hub={hub} couch={couch} w={w} close={onClose} asking={asking} seen={seen} />}
     </Sheet>
   );
 });
 
 /** Everyone on a show, furthest first; a tap opens them, and whoever's seen no more than I have can be asked. (A note is slice 5's.) */
-function Who({ h, hub, couch, w, close, asking }: { h: Hub; hub: CouchHub | undefined; couch: Couch | null; w: Watch; close: () => void; asking: Asking }) {
+function Who({ h, hub, couch, w, close, asking, seen }: { h: Hub; hub: CouchHub | undefined; couch: Couch | null; w: Watch; close: () => void; asking: Asking; seen: (w: Watch, n: number) => void }) {
   const stats = useStatsPage();
   const game = hub?.games.find((g) => g.seasonId === w.id && !g.archived && (g.fact || g.line));
   const me = w.mine;
+  // My own row steps me on too, where the channel's bar does it on the spot.
+  const act = h.row.find((c) => c.id === w.id)?.act;
+  const next = act?.kind === "watch" && !act.seen ? act.n : null;
+  const mine = (p: Person) => p.you && next != null;
   const rows = [...w.who].sort((a, b) => b.n - a.n || Number(b.p.you) - Number(a.p.you));
   const said = (p: Person, n: number) => {
     if (n === 0) return "Not started";
@@ -60,9 +64,14 @@ function Who({ h, hub, couch, w, close, asking }: { h: Hub; hub: CouchHub | unde
                 <b className="block text-row font-bold">{p.you ? "You" : p.name}</b>
                 <span className="block text-detail text-muted-foreground">{said(p, n)}</span>
               </span>
-              {!canAsk(p, w, n) && <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
+              {!canAsk(p, w, n) && !mine(p) && <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
             </button>
-            {canAsk(p, w, n) && <AskPill short a={{ p, w, n }} asking={{ ...asking, ask: (a) => (close(), asking.ask(a)) }} className="nd-press flex h-11 flex-none items-center rounded-full bg-foreground/10 px-3.5 text-body-small font-bold" />}
+            {mine(p) && (
+              <button type="button" data-who-seen={next} onClick={() => seen(w, next!)} className={PILL}>
+                I&rsquo;ve seen {w.ep} {next}
+              </button>
+            )}
+            {canAsk(p, w, n) && <AskPill short a={{ p, w, n }} asking={{ ...asking, ask: (a) => (close(), asking.ask(a)) }} className={PILL} />}
           </div>
         ))}
       </div>
@@ -92,6 +101,8 @@ function Who({ h, hub, couch, w, close, asking }: { h: Hub; hub: CouchHub | unde
     </div>
   );
 }
+
+const PILL = "nd-press flex h-11 flex-none items-center rounded-full bg-foreground/10 px-3.5 text-body-small font-bold";
 
 const More = ({ icon, title, line }: { icon: ReactNode; title: string; line: string }) => (
   <>

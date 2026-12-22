@@ -41,7 +41,7 @@ export function progressFrom(mark: number | null | undefined, immediate: boolean
  * its own line, Sports scores too (hide_sports_scores: on by default since 2026-12-07, the spoiler shield, BACKLOG 427; held games
  * outside the hold window count as seen, src/lib/server/sports/held.ts ageMarks).
  */
-export const IMMEDIATE_SQL = (user: string, season: string) =>
+const IMMEDIATE_SQL = (user: string, season: string) =>
   // The season's own choice first (settings Round 2, A7: show_follows.results, set on the show's settings page), then the account's.
   `CASE WHEN (SELECT results FROM show_follows WHERE user_id = ${user} AND season_id = ${season}) IS NOT NULL
         THEN (SELECT results = 'now' FROM show_follows WHERE user_id = ${user} AND season_id = ${season})
