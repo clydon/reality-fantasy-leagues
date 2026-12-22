@@ -35,7 +35,7 @@ export interface MakeAsk {
   call?: CallKind;
   points?: number;
   /** Made from a prompt that came up by itself in the live view (call-prompt.ts): a call whatever its kind (its line in the game's
-   *  chat, in the Calls), and nobody's pushed. Kept only for a site admin so far (server/sports/start.ts). */
+   *  chat, in the Calls), its over/under in plain words ("55 or more"), and nobody's pushed. Kept only for a site admin so far (server/sports/start.ts). */
   prompt?: boolean;
 }
 
@@ -51,11 +51,14 @@ export type CallKind = "drive" | "next" | "reach" | "half" | "ou" | "winner";
 export const DRIVE_ENDS = ["Touchdown", "Field goal", "Punt", "Turnover"] as const;
 
 /** A call's answers, as its card and your call show them: a drive's four ends, each side (and Nobody, for who scores next), or a
- *  half inning's Yes or No (its over or under half a run). `sides` away first. */
-export function callOptions(call: CallKind | undefined, sides: { id: string; short: string }[]): { value: string; label: string }[] {
+ *  half inning's Yes or No (its over or under half a run). `sides` away first; `ask`: its question, where the answers are its number. */
+export function callOptions(call: CallKind | undefined, sides: { id: string; short: string }[], ask?: string): { value: string; label: string }[] {
   if (call === "drive") return DRIVE_ENDS.map((x) => ({ value: x, label: x }));
   if (call === "half") return [{ value: "over", label: "Yes" }, { value: "under", label: "No" }];
-  if (call === "ou") return [{ value: "over", label: "Over" }, { value: "under", label: "Under" }];
+  if (call === "ou") {
+    const n = Number(/(\d+) or more /.exec(ask ?? "")?.[1]);
+    return Number.isFinite(n) ? [{ value: "over", label: `${n} or more` }, { value: "under", label: `${n - 1} or fewer` }] : [{ value: "over", label: "Over" }, { value: "under", label: "Under" }];
+  }
   const two = sides.map((s) => ({ value: s.id, label: s.short }));
   return call === "next" ? [...two, { value: "draw", label: "Nobody" }] : two;
 }
@@ -63,7 +66,7 @@ export function callOptions(call: CallKind | undefined, sides: { id: string; sho
 /** Which call a question is, from its words (makeSpec's): a card knows it before you're in the game. */
 export function callKindOf(ask: string): CallKind {
   if (/^How does (the|the [^?]+['’]s?) next drive end/i.test(ask)) return "drive";
-  if (/^Over or under /i.test(ask)) return "ou";
+  if (/^(Over or under |(.+ gets )?\d+ or more )/i.test(ask)) return "ou";
   if (/^Who wins /i.test(ask)) return "winner";
   if (/^Do the .+ score in /i.test(ask)) return "half";
   if (/^First to /i.test(ask)) return "reach";
@@ -557,6 +560,8 @@ function ouQuestion(league: string, ask: MakeAsk, words?: Pick<PartChoice, "in">
   const what = pluralOf(league, ask.stat);
   const when = words?.in ?? "";
   const name = typeof ask.ofName === "string" && /^[\p{L} .'’-]{1,40}$/u.test(ask.ofName) ? ask.ofName : null;
+  // A prompt's says the whole number over the line, with no half and no over or under to work out (the same answers underneath).
+  if (ask.prompt && typeof ask.line === "number") return `${name ? `${name} gets ` : ""}${Math.floor(ask.line) + 1} or more ${what}${when ? ` ${when}` : ""}?`;
   return `Over or under ${ask.line} ${what}${name ? ` for ${name}` : ""}${when ? ` ${when}` : ""}?`;
 }
 

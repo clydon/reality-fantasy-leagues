@@ -32,8 +32,9 @@ import { FootballLog } from "./play-log";
 import { readLeft, useLeftPlaces, writeLeft, type Left } from "./place";
 import { AWAY_MS, Recap, WatchFrom, WelcomeBack } from "./watch-from";
 import { espn } from "@/lib/sports/direct";
-import { CallCard, CallTally, tallyOf, useGameCalls } from "./call-card";
+import { CallCard, CallTally, madeAnswers, tallyOf, useGameCalls } from "./call-card";
 import { PlayersCard, playersLine, usePlayersNow } from "./live-players";
+import { CallPromptPop, usePromptsFor, usePromptSwitch } from "./call-prompt";
 import { WeekHere } from "./week-here";
 import { SquaresBoard } from "./squares";
 import { openMakeGame } from "./make-open";
@@ -287,6 +288,10 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const [all, setAll] = useState(true);
   // Plays · Stats (stats-panel-intent.md, section 6): Plays first every time the view opens; the one you pick kept for the visit.
   const [tab, setTab] = useState<"plays" | "stats">("plays");
+  // Calls that come up by themselves (call-prompt.tsx): a site admin's own screen only so far, and their switch.
+  const asksHere = usePromptsFor(league);
+  const [promptsOn, togglePrompts] = usePromptSwitch();
+  const prompts = asksHere && promptsOn;
   // BACKLOG 566: your pick's white rule on the Stats tab's team doors (your games' one pick on this game, as a side), and a call
   // waiting on you said on Plays while you're on Stats (the couch's calls, the same read Your games makes).
   const yourPick = (useMySportsGames().data?.games ?? []).find((g) => g.league === league && g.event === event)?.pick ?? null;
@@ -315,7 +320,10 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const widen = sp.widen;
   // The overview: your games and calls on this matchup (the matchup screen's model), the chosen chip kept per game on this phone; the
   // pinned overview and its row, measured for the stops; the part a door opened.
-  const model = useMatchupModel(league, event);
+  const read = useMatchupModel(league, event);
+  // Where calls come up by themselves, a call made on the game is one of the Calls, never a game's chip of its own ("Call · Chiefs'
+  // next drive", "Nothing scored yet"), nor its side a pick of who wins.
+  const model = useMemo(() => (asksHere ? { ...read, games: read.games.filter((g) => g.join.call === undefined) } : read), [asksHere, read]);
   const [lensKept, setLens] = useLens(`${league}:${event}`);
   const topRef = useRef<HTMLDivElement>(null);
   const overRef = useRef<HTMLDivElement>(null);
@@ -524,6 +532,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   };
   // Your calls here at your moment: the Calls row's chips and its door's card (YourGames) read the same answers.
   const yourCalls = callAnswers(model, at);
+  const rowCalls = asksHere ? [...yourCalls, ...madeAnswers(dueCalls, sides, clock?.mode === "live" ? null : m)] : yourCalls;
   // Behind live, the clock on your screen (running between plays toward the next one); live, the last play's.
   const synced = clock?.mode === "synced" && !!last && !last.half ? (screenClock(league, game.plays, last, m) ?? whenOf(league, last)) : null;
   // At the half on your own clock (the end of the half's last period, its clock at 0:00): Halftime, as live says it.
@@ -683,9 +692,9 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   // leads its row.
   const hereT = clock?.mode === "live" ? now : m;
   const waitingCall = dueCalls.calls.find((g) => !g.you?.playing && g.call!.at <= hereT && hereT - g.call!.at < 3 * 60_000 && (dueCalls.stateOf(g.leagueId) ?? "open") === "open") ?? null;
-  const decided = yourCalls.filter((a) => a.state);
+  const decided = rowCalls.filter((a) => a.state);
   const right = decided.filter((a) => a.state === "right").length;
-  const hasCalls = yourCalls.length > 0 || !!waitingCall;
+  const hasCalls = rowCalls.length > 0 || !!waitingCall;
   // Behind live on your own clock, each game as it stands at your moment (lane 6 part 33, the NFL live test's bug 3).
   const yourGames = yourGamesLive.map((g) => {
     const m = model.games.find((x) => x.leagueId === g.leagueId);
@@ -735,7 +744,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
             <SportsYoursRow
               id="calls"
               kicker={decided.length ? `Your calls · ${right} of ${decided.length} right` : "Your calls"}
-              answers={yourCalls}
+              answers={rowCalls}
               league={league}
               waiting={waitingCall ? { id: waitingCall.leagueId, ask: waitingCall.call!.text } : null}
               door="Open your calls"
@@ -957,6 +966,8 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
           paused={sync}
           stamp={(at) => gameTimeAt(league, game.plays, at)}
           where={started ? here : null}
+          prompt={prompts && !atEnd && started && !sync ? <CallPromptPop league={league} event={event} game={game} plays={seenPlays} sides={sides} moment={m} couchId={couch?.id ?? null} model={model} /> : null}
+          prompts={asksHere ? { on: prompts, toggle: togglePrompts } : null}
           above={
             pitch && (
               <button
@@ -1930,6 +1941,9 @@ function LiveChat(p: {
   /** Where the game is at your moment ("Q2 12:30"), for the input's words. */
   where: string | null;
   above?: React.ReactNode;
+  /** A call that's come up by itself, over the top of the chat (call-prompt.tsx), and its switch in the filter; null where they don't. */
+  prompt?: React.ReactNode;
+  prompts?: { on: boolean; toggle: () => void } | null;
   /** The game's sides, for a call's card (step 5). */
   sides: Side[];
   /** Its players' surnames, covered in Reddit's comments when you've chosen to hide names (useNameCover). */
@@ -2034,7 +2048,7 @@ function LiveChat(p: {
           end: () => sp.keep(0.8),
         }}
       />
-      <ChatPane chat={chat} split={null} paused={p.paused} attrs={{ "data-sport-chat": true }}>
+      <ChatPane chat={chat} split={null} paused={p.paused} over={p.prompt} attrs={{ "data-sport-chat": true }}>
         {!items.length && (
           <li data-sport-chat-empty className="px-1 pb-1 text-detail leading-snug text-muted-foreground">
             {p.couchId ? "Your couch's messages and Reddit's game threads show here as the game reaches you." : "Reddit's game threads show here as the game reaches you."}
@@ -2096,6 +2110,7 @@ function LiveChat(p: {
               }}
             />
           )}
+          {p.prompts && <FilterSwitch data="prompts" label="Calls during the game" line="A quick question now and then, at a break" on={p.prompts.on} onToggle={p.prompts.toggle} />}
           <FilterSwitch data="reddit" label="Reddit's game threads" line={subs.length ? "The couch's messages always show" : "None found yet · paste a link below"} on={!off} onToggle={toggleOff} />
           {!off && <RedditPaceRow />}
           {!off && p.eventAt && <RedditThreads threads={p.reddit?.threads ?? []} pick={redditPick} game />}

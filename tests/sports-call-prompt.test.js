@@ -61,13 +61,19 @@ test("never the same kind or the same person twice running", () => {
 test("a line is a half point above nothing, on a part not begun, and every prompt's a game our check takes", () => {
   for (const g of games)
     for (const x of P.promptsOf(g)) {
-      if (x.make.kind === "ou") assert.ok(x.make.line > 5 && x.make.line % 1 === 0.5, `${x.ask} ${x.make.line}`);
+      if (x.make.kind === "ou") assert.ok(x.make.line > 5 && x.make.line % 1 === 0.5, `${x.text} ${x.make.line}`);
       const m = M.makeSpec("football/nfl", x.make);
       assert.ok(m.spec, m.why);
       assert.deepEqual(Spec.specProblems({ ...m.spec, span: { from: 1, to: 1 } }, specContextOf(sportOf("football/nfl"), "football/nfl")), []);
-      assert.ok(!/possession/i.test(x.ask + x.text));
+      assert.ok(!/possession|over or under|\.5/i.test(x.text), x.text);
+      // It starts now: at the next snap, or at the break's own quarter or half.
+      const from = g.plays.find((p) => p.id === x.id);
+      const f = x.make.part.from;
+      assert.ok(f.kind === "next-unit" || (/^end/.test(from.kind) && f.period === from.period + 1), "about what's next, not what's later");
       // The chat's card knows its answers from the question alone.
-      assert.equal(M.callKindOf(x.text), { drive: "drive", winner: "winner", player: "ou", points: "ou" }[x.kind]);
+      const kind = M.callKindOf(x.text);
+      assert.equal(kind, { drive: "drive", winner: "winner", player: "ou", points: "ou" }[x.kind]);
+      if (kind === "ou") assert.deepEqual(M.callOptions(kind, g.sides, x.text).map((o) => o.label), [`${x.make.line + 0.5} or more`, `${x.make.line - 0.5} or fewer`]);
     }
 });
 
@@ -88,6 +94,39 @@ test("someone out, or hurt in the game, is never asked about", () => {
   const words = who.name.split(" ");
   const plays = g.plays.map((p, i) => (i === at - 1 ? { ...p, text: `${p.text} ** Injury Update: ${abbr}-${words[0][0]}.${words.slice(1).join(" ")} has been ruled out.` } : p));
   assert.notEqual(P.promptsOf({ ...g, plays }).find((x) => x.id === first.id)?.person, first.person);
+});
+
+test("Patriots at Chiefs, 2026-12-21: Maye's ruled out, so nothing's ever asked about him; the passing is DeVito's", () => {
+  // The game's own report (ESPN 401873139) and Sleeper's Week 15 projections, before the kickoff; the plays are made up.
+  const injuries = [
+    { id: "4431452", name: "Drake Maye", team: "17", position: "QB", status: "Out", why: null },
+    { id: "3055899", name: "Harrison Butker", team: "12", position: "PK", status: "Out", why: null },
+  ];
+  const people = [
+    { id: "4431452", name: "Drake Maye", team: "17", position: "QB" },
+    { id: "3912092", name: "Tommy DeVito", team: "17", position: "QB" },
+  ];
+  const projections = [{ name: "Tommy DeVito", side: "17", position: "QB", PYDS: 156, RYDS: 14, RECYDS: 0 }];
+  const sides = [{ id: "17", short: "Patriots", abbr: "NE" }, { id: "12", short: "Chiefs", abbr: "KC" }];
+  const T = Date.parse("2026-12-22T01:16:00Z");
+  let n = 0;
+  const pl = (o) => ({ id: `4018731390000${10 + n}`, at: new Date(T + n++ * 40_000).toISOString(), period: 1, half: null, clock: `${14 - Math.floor(n / 2)}:00`, text: "", kind: "catch", team: "17", unit: "d1", people: [], score: { 17: 0, 12: 0 }, deltas: {}, spot: { sport: "football", ball: "17" }, ...o });
+  const throws = (who) => Array.from({ length: 6 }, () => pl({ deltas: { [who]: { PATT: 1, PYDS: 7 } } }));
+  const kick = pl({ kind: "kickoff", team: "12" });
+  const run = (who, more = {}) => P.promptsOf({ league: "football/nfl", plays: [kick, ...throws(who), pl({ kind: "end-period", clock: "0:00" })], sides, total: null, projections, people, injuries, calls: [], ...more });
+  const asked = run("3912092");
+  assert.equal(asked.length, 1);
+  assert.match(asked[0].text, /^DeVito gets \d+ or more passing yards in the 2nd quarter\?$/);
+  assert.equal(asked[0].note, "42 so far");
+  assert.deepEqual(run("4431452"), [], "even with throws and nobody else to ask about");
+  assert.deepEqual(run("4431452", { projections: [{ ...projections[0], name: "Drake Maye" }] }), [], "...and a projection from before he was ruled out");
+});
+
+test("a call said short, beside your answer", () => {
+  assert.equal(P.callAbout("How does the 49ers' next drive end?"), "49ers' next drive");
+  assert.equal(P.callAbout("Purdy gets 79 or more passing yards in the 2nd quarter?"), "Purdy, passing yards");
+  assert.equal(P.callAbout("16 or more points in the rest of the game?"), "Points, rest of the game");
+  assert.equal(P.callAbout("Who wins the 2nd half?"), "2nd half");
 });
 
 test("a call a person made has 10 minutes to itself; one made from a prompt is the prompt's", () => {

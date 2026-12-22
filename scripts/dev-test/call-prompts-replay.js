@@ -90,8 +90,8 @@ const pad = (s, n) => String(s).padEnd(n);
         }
       }
       const opens = w?.opensAt ? Math.round((w.opensAt - p.at) / 1000) : null;
-      if (!QUIET) console.log(`  ${pad(`Q${from.period} ${from.clock}`, 9)}${pad(from.kind, 14)}${pad(p.ask, 58)}${pad(p.make.line ?? "", 7)}${pad(out, 18)}${opens != null ? `closes ${opens} s after` : ""}`);
-      if (!QUIET) console.log(`           ${p.text}`);
+      if (!QUIET) console.log(`  ${pad(`Q${from.period} ${from.clock}`, 9)}${pad(from.kind, 14)}${pad(p.text, 66)}${pad(p.make.line ?? "", 7)}${pad(out, 18)}${opens != null ? `closes ${opens} s after` : ""}`);
+      if (!QUIET && p.note) console.log(`${" ".repeat(25)}${p.note}`);
     }
     // Whose drive comes next, against whose it was: every snap whose next drive the game has.
     for (let i = 0; i < plays.length; i++) {

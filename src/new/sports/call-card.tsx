@@ -8,7 +8,9 @@ import { Avatar } from "../ui/bars";
 import { ChatCallLine, type CallLineStatus } from "../ui/live-chat";
 import { FoldButton, FoldCard, JustNow, callLine, type Folds } from "../ui/fold";
 import { toast } from "../ui/toast";
+import { callAbout } from "@/lib/sports/call-prompt";
 import { TeamMark } from "./parts";
+import type { Answer } from "./watch-yours";
 import type { Side } from "./live-strip";
 
 // A call in the chat (docs/PLAN-make-a-game.md step 5; the journey's "Calls go into the chat"): a call made on the game (Make a
@@ -64,7 +66,7 @@ export function CallCard(p: {
   const done = view?.verdict?.state === "known" || view?.verdict?.state === "off";
   if (done !== settled) setSettled(done);
   const kind = MG.callKindOf(view?.ask ?? p.text);
-  const options = MG.callOptions(kind, ordered);
+  const options = MG.callOptions(kind, ordered, view?.ask ?? p.text);
   const [busy, setBusy] = useState<string | null>(null);
   // The answer on its way, shown as yours the moment you tap (null: taking yours back), until the reads after it agree (round 19: on a
   // slow connection a tap showed nothing for the join, the answer and two reads, so people tapped again, and a second tap on your own
@@ -89,7 +91,8 @@ export function CallCard(p: {
   const mine = pending !== undefined ? pending : saidMine;
   const open = !closedNow && (!view || view.status === "open");
   // Behind live on your own clock (BACKLOG 308): what happened waits until you're past the play that decided it.
-  const ahead = p.at != null && typeof view?.settledAt === "number" && view.settledAt > p.at;
+  // An over/under known before its part is over (`over` the moment it passes) waits for the part's end, as no play's said to settle it.
+  const ahead = p.at != null && (typeof view?.settledAt === "number" ? view.settledAt > p.at : kind === "ou" && view?.verdict?.state === "known");
   const v = ahead ? null : (view?.verdict ?? null);
   const right = v && v.state === "known" ? v.right.map(String) : null;
   const off = v && v.state === "off" ? v.why : null;
@@ -394,7 +397,23 @@ export function useGameCalls(couchId: string | null, league: string, event: stri
     const played = (v.verdict?.state === "known" || v.verdict?.state === "off") && !(at != null && typeof v.settledAt === "number" && v.settledAt > at);
     return played ? "settled" : v.status === "open" ? "open" : "locked";
   };
-  return { calls, tally: tallyOf(reads.map((r) => r.data?.questions[0] ?? null)), ready: !!games.data, stateOf, refetch: games.refetch };
+  return { calls, tally: tallyOf(reads.map((r) => r.data?.questions[0] ?? null)), ready: !!games.data, stateOf, viewOf: (leagueId: string) => views.get(leagueId) ?? null, refetch: games.refetch };
+}
+
+/** Your answers to the couch's made calls on the game, as the Calls row's chips have them: what you said, what about, and how it came
+ *  out once it's settled at your moment (`at`, behind live; null live). */
+export function madeAnswers(made: Pick<ReturnType<typeof useGameCalls>, "calls" | "viewOf">, sides: Side[], at: number | null): Answer[] {
+  return made.calls.flatMap((c) => {
+    const v = made.viewOf(c.leagueId);
+    const mine = typeof v?.mine === "string" ? v.mine : null;
+    if (!v || !mine || (at != null && c.call!.at > at)) return [];
+    const label = MG.callOptions(MG.callKindOf(v.ask), sides, v.ask).find((o) => o.value === mine)?.label ?? mine;
+    const known = v.verdict?.state === "known" && v.verdict.right.length > 0 && (at == null || (typeof v.settledAt === "number" && v.settledAt <= at)) ? v.verdict.right.map(String) : null;
+    const state = known ? (known.includes(mine) ? "right" : "wrong") : null;
+    const side = sides.find((s) => s.id === mine) ?? null;
+    const about = callAbout(v.ask);
+    return [{ key: `m:${c.leagueId}`, label, second: about, state, mark: side ? { team: side } : null, opens: "plays" as const, about: v.ask, aria: `${v.ask} ${label}${state ? `, ${state}` : ""}` }];
+  });
 }
 
 /** Each person's points across the calls that have settled (`[]` while none has): the tally's rows, most first, you first on a tie. */
