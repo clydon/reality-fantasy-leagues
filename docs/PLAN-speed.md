@@ -257,7 +257,8 @@ make a game in this database, as before); blind.js --bots, Survivor 49: 163 of 1
 
 `fix-rounds.js` has one line that fails on this and on release 3 alike (BACKLOG 669, the first).
 
-**Not covered:** the season rehearsal (nothing here scores or settles differently); real phones; Continue with Google; the live server's own times until it's
+**Not covered:** the crawl, `fix-rounds.js` and `marks-copy.js` ran on df6a444f1, before the last three changes to the reads (an episode's results, the record's
+kept results, the votes' own fields), which the answers and the writes cover; the season rehearsal (nothing here scores or settles differently); real phones; Continue with Google; the live server's own times until it's
 there; the four commits release 3 gained after d0aaaad59 (a fix that changes only what it says, and release 2.2's sports fixes), which aren't merged here.
 
 ## The first look after a release: what it would take (2026-12-22, not built)
