@@ -29,7 +29,7 @@ const sideOf = (v: unknown): string | null => (v && typeof v === "object" ? (((v
  *  at Week 11 after Week 12's finals, the door said "Week 12" over Week 13's games), else this week's.
  *  `first`, `onOpen` (lane 6 part 63, a head-to-head pick'em's own page: on-this-game.tsx): the game the page was opened from leads, lifted;
  *  a row opens its matchup. */
-export function WeekHere({ seasonId, leagueId, otherwise, watching = null, ahead = null, against = null, you = null, episode = null, first = null, onOpen }: { seasonId: string | null; leagueId: string; otherwise: ReactNode; watching?: string | null; ahead?: string | null; against?: { id: string; name: string; userId: string | null } | null; you?: { id: string; name: string; userId: string | null } | null; episode?: number | null; first?: string | null; onOpen?: (event: string) => void }) {
+export function WeekHere({ seasonId, leagueId, otherwise, watching = null, ahead = null, against = null, you = null, episode = null, first = null, title = null, onOpen }: { seasonId: string | null; leagueId: string; otherwise: ReactNode; watching?: string | null; ahead?: string | null; against?: { id: string; name: string; userId: string | null } | null; you?: { id: string; name: string; userId: string | null } | null; episode?: number | null; first?: string | null; title?: string | null; onOpen?: (event: string) => void }) {
   const q = slateQuestion(useGameQuestions(seasonId, leagueId, episode, !!seasonId).data?.questions);
   const theirs = against ? ((q as { people?: { playerId: string; answer?: unknown }[] } | null)?.people?.find((p) => p.playerId === against.id)?.answer ?? null) : null;
   const theirsOf = (id: string) => (theirs && typeof theirs === "object" && !Array.isArray(theirs) ? sideOf((theirs as Record<string, unknown>)[id]) : null);
@@ -64,7 +64,18 @@ export function WeekHere({ seasonId, leagueId, otherwise, watching = null, ahead
   const raceTail = [race ? `${yoursNow} right to ${theirsNow}${on ? " as it stands" : ""}` : null, hidden ? `${hidden} hidden` : null].filter(Boolean).join(" · ");
   return (
     <div data-week-here className={`relative ${onOpen ? "" : "pointer-events-none"}`}>
-      {race ? (
+      {race && onOpen ? (
+        // On its own page the race is the card's headline, the count under it.
+        <>
+          <h2 data-week-here-race className="type-head">{race}</h2>
+          <p className="mt-0.5 text-detail text-muted-foreground">{[title, raceTail].filter(Boolean).join(" · ")}</p>
+        </>
+      ) : onOpen ? (
+        <>
+          <h2 className="type-head">{against ? `Against ${against.name.split(" ")[0]}` : (title ?? "This week")}</h2>
+          <p className="mt-0.5 text-detail text-muted-foreground">{[against ? title : null, head].filter(Boolean).join(" · ")}</p>
+        </>
+      ) : race ? (
         <p data-week-here-race className="mt-1 text-detail text-muted-foreground">
           <b className="font-semibold text-foreground">{race}</b>
           {raceTail ? ` · ${raceTail}` : ""}
@@ -111,6 +122,8 @@ export function WeekHere({ seasonId, leagueId, otherwise, watching = null, ahead
                 {wa?.short ?? a?.name} at {wh?.short ?? h?.name}
               </span>
               <span className="flex flex-none items-center gap-1 text-detail tabular-nums text-muted-foreground">
+                {/* The final on its own page's rows, for whoever wants the number, beside what it did to the race. */}
+                {onOpen && settled && wa?.score != null && wh?.score != null && <span className="mr-1.5">{`${wa.score}–${wh.score}`}</span>}
                 {state === "right" && !swing && <Check className="size-3.5 text-good" strokeWidth={3} aria-hidden />}
                 {state === "live" && <i aria-hidden className="size-1.5 rounded-full bg-live" />}
                 <span data-week-here-says className={swing ? (swing === "You +1" ? "font-semibold text-foreground" : swing === "Both +1" ? "text-foreground" : "") : state === "right" ? "font-semibold text-foreground" : ""}>{says}</span>

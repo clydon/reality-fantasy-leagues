@@ -153,7 +153,8 @@ export function GameCardOf({ league, event, startsAt, onShown, quiet = false, ch
       {/* Before the start a quiet way in, as the matchup screen's (it opens at the start): the page's one yellow stays on the move due, a
           pick or the draft (lane 6 part 21: the draft's plate and this were two yellows on one screen). */}
       {children}
-      {(!sc.started && !over) || quiet ? (
+      {/* Over and seen, it's a look back, never the page's one yellow (lane 6 part 63's critique). */}
+      {(!sc.started && !over) || quiet || (over && !held) ? (
         <button type="button" data-sport-game-live={sc.started ? "quiet" : "pre"} onClick={() => openLive(league, event)} className="nd-press flex min-h-14 w-full items-center gap-3 border-t border-border px-3.5 py-2 text-left">
           <Play className="size-5 flex-none text-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1">

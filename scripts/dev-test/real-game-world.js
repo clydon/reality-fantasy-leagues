@@ -16,6 +16,8 @@
 // Nothing is written to a game's answers or results by hand; the stored start is the one thing written directly.
 //
 //   node scripts/dev-test/real-game-world.js up --event=401873138 [--league=football/nfl] [--out=.ui-atlas/real-game/world.json]
+//        [--add]   a second real game on the couch a first `up` made (the NBA and the NHL one night), with its own --out:
+//        real-game-world.js up --event=401892991 --league=hockey/nhl --add --out=.ui-atlas/real-game/nhl.json
 //   node scripts/dev-test/redesign-map-world.js up --real=401873138      (the same)
 //   node scripts/dev-test/real-game-world.js status --event=401873138   the game's state as the app's live route reads it
 //   node scripts/dev-test/real-game-world.js pick-few --alex="A,B,C" --sam="D,E,F"   Pick a few's picks by name, as if before kickoff
@@ -83,8 +85,8 @@ async function setKeptAside(pool, league, event) {
 const short = (r) => `${r.status} ${typeof r.body === "string" ? r.body.slice(0, 160) : JSON.stringify(r.body).slice(0, 200)}`;
 
 /** The zt_nd couch cut to alex, sam and casey, first names on the plates, each one's hub this couch (alex shows sports scores). */
-async function couchUp(pool, notes) {
-  await fixture.up(pool);
+async function couchUp(pool, notes, add = false) {
+  if (!add) await fixture.up(pool);
   const couch = (await pool.query("SELECT id FROM couches WHERE name = 'ZT Survivor 51' ORDER BY created_at DESC LIMIT 1")).rows[0]?.id;
   if (!couch) throw new Error("the zt_nd couch didn't come up");
   // Three on the couch: alex, sam and casey (riley and jordan off it; their Survivor seats stay as new-fixture made them).
@@ -116,7 +118,7 @@ async function up(pool, o = {}) {
   const ev = await eventOf(league, event);
   const notes = [];
   const refusals = [];
-  const { couch, call } = await couchUp(pool, notes);
+  const { couch, call } = await couchUp(pool, notes, !!o.add);
   if (o.couchOnly) return { couch, league, event, ev, games: {}, notes, refusals, password: fixture.PASSWORD, headers: {}, events: { EJ: event, live: event }, people: Object.fromEntries(PEOPLE.map((p) => [p, fixture.username(p)])) };
   const { home, away } = ev;
   const alex = await call("alex");
@@ -463,7 +465,7 @@ if (require.main === module) {
         fs.writeFileSync(file, JSON.stringify(w, null, 2));
         return console.log(JSON.stringify(w.games, null, 2));
       }
-      const w = await up(pool, { event: arg("event", arg("real", "")), league: arg("league", "football/nfl"), couchOnly: args[0] === "couch" });
+      const w = await up(pool, { event: arg("event", arg("real", "")), league: arg("league", "football/nfl"), couchOnly: args[0] === "couch", add: args.includes("--add") });
       const out = arg("out", ".ui-atlas/real-game/world.json");
       fs.mkdirSync(path.dirname(out), { recursive: true });
       fs.writeFileSync(out, JSON.stringify(w, null, 2));

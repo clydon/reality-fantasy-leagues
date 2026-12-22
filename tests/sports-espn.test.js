@@ -237,6 +237,7 @@ test("a roster's injuries (step 1.5): ESPN's latest, as a short tag the fantasy 
     { code: "Personal", status: "Personal", date: null },
   ]);
   assert.deepEqual(["Out", "Doubtful", "Day-To-Day", "Suspension"].map((status) => injuryOf({ status }).code), ["O", "D", "DTD", "SUSP"]);
+  assert.equal(injuryOf({ status: "Active", date: "2026-12-22T00:00Z" }), null, "hockey calls everyone fit Active (lane 6 part 63)");
   assert.equal(injuryOf(undefined), null);
 });
 

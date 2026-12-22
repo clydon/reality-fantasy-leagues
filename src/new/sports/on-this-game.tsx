@@ -56,7 +56,6 @@ export function PickemWeek({ seasonId, league, g, words, on }: { seasonId: strin
   const them = themId ? (g.table.find((r) => r.playerId === themId) ?? null) : null;
   return (
     <section data-pickem-week={episode} className="mx-2 mt-6 rounded-[14px] bg-card px-4 pb-2 pt-4">
-      <h2 className="type-head">{epName(words, episode, "long")}{them ? ` against ${them.name.split(" ")[0]}` : ""}</h2>
       <WeekHere
         seasonId={seasonId}
         leagueId={g.leagueId}
@@ -64,6 +63,7 @@ export function PickemWeek({ seasonId, league, g, words, on }: { seasonId: strin
         against={them ? { id: them.playerId, name: them.name, userId: them.userId ?? null } : null}
         you={{ id: me.playerId, name: me.name, userId: me.userId ?? null }}
         first={on}
+        title={epName(words, episode, "long")}
         onOpen={(event) => nav.push(paths.matchup(league, event))}
         otherwise={null}
       />

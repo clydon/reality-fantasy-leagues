@@ -378,7 +378,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
               {games && (
                 <Btn wide onClick={() => setSharing(true)}>
                   <Send className="size-[18px]" aria-hidden />
-                  Share your night
+                  {sportsLeague ? "Share your week" : "Share your night"}
                 </Btn>
               )}
               {/* A replay goes back: the next one isn't a replay's to reveal. */}
