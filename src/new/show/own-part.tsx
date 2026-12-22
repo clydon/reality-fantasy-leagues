@@ -453,9 +453,9 @@ export function TogetherPart({ show, wg, gl }: Own) {
   // (The plate above holds the lives while it runs; here only where no plate does.)
   const hearts = !asked.length || wg.over;
   return (
-    <Part title={!asked.length ? `The couch has ${plural(c.lives, "life", "lives")}` : wg.over ? "How the couch did" : "Night by night"} aside={hearts ? <Hearts left={c.lives} of={c.of} size={16} /> : null} data="together">
+    <Part title={!asked.length ? `${gl.field.length === 1 ? "You have" : "The couch has"} ${plural(c.lives, "life", "lives")}` : wg.over ? (gl.field.length === 1 ? "How you did" : "How the couch did") : "Night by night"} aside={hearts ? <Hearts left={c.lives} of={c.of} size={16} /> : null} data="together">
       <p className="mt-1 text-detail text-muted-foreground">
- {asks.size === 1 ? `${[...asks][0]} · ` : ""}{saves === "one" ? "One of you right saves the night" : saves === "most" ? "Most of you right saves the night" : "Everyone right saves the night"}
+ {asks.size === 1 ? `${[...asks][0]} · ` : ""}{gl.field.length === 1 ? "Right saves the night" : saves === "one" ? "One of you right saves the night" : saves === "most" ? "Most of you right saves the night" : "Everyone right saves the night"}
         {wg.over && c.result !== "lost" && asked.length ? ` · through all ${asked.length} nights` : ""}
         {rest > 0 ? ` · ${plural(rest, "night")} to get through` : ""}
       </p>
@@ -467,7 +467,7 @@ export function TogetherPart({ show, wg, gl }: Own) {
               <PersonTile id={x.userId ?? x.playerId} name={x.name} size={30} you={x.you} bot={x.bot} />
               <span className="min-w-0 flex-1">
                 <b className={`block text-body ${x.you ? "font-extrabold" : "font-semibold"}`}>{first(x)}</b>
-                {alone > 0 && <small className="block text-detail text-muted-foreground">Saved it alone {alone === 1 ? "once" : alone === 2 ? "twice" : `${alone} times`}</small>}
+                {alone > 0 && gl.field.length > 1 && <small className="block text-detail text-muted-foreground">Saved it alone {alone === 1 ? "once" : alone === 2 ? "twice" : `${alone} times`}</small>}
               </span>
               <span className="text-detail text-muted-foreground">
                 right <b className="type-num text-num-row text-foreground">{right}</b> of {of}

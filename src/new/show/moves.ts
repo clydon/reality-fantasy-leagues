@@ -17,7 +17,7 @@ export type MovesTab = "lineup" | "pool" | "outlast";
 
 /** Moves that are cards on Tonight, in the order a tie goes ("calls": Weekly Calls' two calls on the next show, step 12 part 2;
  *  "questions": a Prediction Sheet's, step A4 part 2 of docs/PLAN-start-a-game-gpt.md). */
-const REQUIRED = ["draftStart", "lineup", "pickup", "pick", "calls", "questions", "draftTurn", "blindDraft"];
+const REQUIRED = ["draftStart", "lineup", "pickup", "pick", "calls", "questions", "draftTurn", "blindDraft", "twist"];
 export const isRequired = (m: Move) => REQUIRED.includes(m.kind);
 
 /** "Set your episode 5 lineup (2 empty slots)" → 2. */
@@ -81,6 +81,9 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
     case "blindDraft":
       if (m.draft === "auction") return { key, title: "Place your bids", line: `$${m.budget?.total ?? 100} for a team of ${m.budget?.each ?? 1}${which}`, action: "Place my bids", href: `${paths.showPage(seasonId, "draft")}?game=${m.leagueId}` };
       return { key, title: "Lock in your draft picks", line: `Pick in private, reveal together${which}`, action: "Pick my team", href: `${paths.showPage(seasonId, "blind")}?game=${m.leagueId}` };
+    case "twist":
+      // The top scorer's twist: only its chooser has it, so the line says why it's theirs.
+      return { key, title: m.episode != null ? `Choose ${epAt(m.episode)}'s twist` : m.text, line: `${[m.detail, when ? `by ${when}` : null].filter(Boolean).join(" · ")}${which}`, action: "Choose", href: paths.gamePage(seasonId, m.leagueId) };
     case "calls":
       return { key, title: m.text, line: `Weekly Calls · closes at airtime${when ? ` · ${when}` : ""}${which}`, action: "Call it", call: m.episode ?? undefined, leagueId: m.leagueId };
     case "questions": {
@@ -230,6 +233,7 @@ export function dockWords(moves: Move[]): string {
     if (m.kind === "questions") return "your sheet";
     if (m.kind === "pickup") return m.text.charAt(0).toLowerCase() + m.text.slice(1);
     if (m.kind === "draftStart") return "the draft to start";
+    if (m.kind === "twist") return "a twist to choose";
     if (m.kind === "draftTurn") return "your draft turn";
     if (m.kind === "blindDraft") return m.draft === "auction" ? "your bids" : "draft picks";
     return m.text.charAt(0).toLowerCase() + m.text.slice(1);

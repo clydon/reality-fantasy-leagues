@@ -9,7 +9,7 @@ import { chipsOf, type PageModel, type StripM } from "@/lib/game/game-page/model
 import { has } from "@/lib/game/game-page/compile";
 import { timesWords } from "@/lib/game/game-plays";
 import type { GameView } from "@/lib/game/game-view";
-import { awardsOf, bestWords, firstName, glanceOf, num, ord, pickedOf, playsOf, plural, rec, recordWords, seasonWinnerOf, signed, tabsOf, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
+import { awardsOf, bestWords, firstName, glanceOf, goneBefore, num, ord, pickedOf, playsOf, plural, rec, recordWords, seasonWinnerOf, signed, tabsOf, type GlanceM, type GPerson, type TabKey } from "@/lib/game/glance";
 import { lockTime } from "../clock";
 import { whoAt } from "@/lib/game/next-up";
 import { headerWords, howWonWords, lastedWords, livesWords, placeWords, poolSeat, standingWords, type PoolSeat } from "@/lib/game/pool-words";
@@ -47,15 +47,18 @@ import type { DraftGame } from "@/lib/game/draft-view";
 import { oneGame } from "./this-week";
 import { RulePics, rulePicsOf, WhoIsIn } from "./first-look";
 import { BeforeLine, EndCard, FinaleCard, WhoIsInTab } from "./life-cards";
-import { glanceLife } from "@/lib/game/modules";
+import { glanceLead, glanceLife } from "@/lib/game/modules";
 import { headLine, reachedAt } from "@/lib/game/page-parts";
 import { ScrubStep, ThenRows } from "./scrub";
 import { GroupTag } from "./night-parts";
 import { ChangedPart, CutsPart, EpisodesWonPart, GoalsNight, GoalsSeason, MarketHoldings, MarketNight, RaceTrack, SlotsPart, stageLinesOf, StagesPart, stageStepsOf, TeamCards, TogetherPart, WhoHolds, WorthChart } from "./own-part";
 import { LEVEL_WORDS, playoffRun, runWords } from "@/lib/game/playoff-runs";
-import { AuctionDraftTab, CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, StageRail, stagesOf, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleAhead, finaleNext, KeptBoard, RunSheet, useFinalePicks, WaiverBlock, X2, SoloSeason, YourSeasonPicks } from "./league-moments";
+import { AuctionDraftTab, CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, StageRail, stagesOf, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleAhead, finaleNext, KeptBoard, RunSheet, useFinalePicks, WaiverBlock, X2, YourSeasonPicks } from "./league-moments";
 import { someNamed, teamNamed } from "@/lib/game/people-named";
 import { FitLine } from "../ui/fit-line";
+import { twistWhy } from "@/lib/game/move-words";
+import { aheadWords } from "@/lib/game/level-split";
+import { AloneSeason, isAlone, YoursOnTheShow } from "./alone-season";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
@@ -138,7 +141,7 @@ export function LeaguePage(p: LeagueProps) {
   const oneEp = oneGame(wg);
   // The lifecycle card (lane 1 part 5): before the start, the finale next, or the end card once it's over (a game of one keeps its Final).
   const before = life === "before" && !drafting && !oneEp;
-  const endCard = final && !oneEp && gl.field.length > 1;
+  const endCard = final && !oneEp && (gl.field.length > 1 || !!wg.coop?.result);
   const lifeCard = before ? "before" : endCard ? "end" : life === "final" && !drafting && !behind ? "finale" : null;
   // Before its one episode, its results tab is everyone's picks (the mock's state-oneep): Scores once the episode counts.
   const oneEpBefore = oneEp && wg.through < (wg.from ?? 0);
@@ -200,7 +203,7 @@ export function LeaguePage(p: LeagueProps) {
         </div>
       )}
       <div className="mx-4 mt-4">
-        <div role="tablist" aria-label="This game" className="flex w-full justify-between gap-1 rounded-[3px] bg-card p-[3px]">
+        <div role="tablist" aria-label="This game" className="flex w-full justify-between gap-1 overflow-x-auto overflow-y-hidden rounded-[3px] bg-card p-[3px] [scrollbar-width:none]">
           {tabs.map((t) => (
             <button
               key={t.key}
@@ -210,7 +213,7 @@ export function LeaguePage(p: LeagueProps) {
               data-league-tab-button={t.key}
               onClick={() => setTab(t.key)}
               // 36px drawn, a 44px target (the 4px above and below are the strip's own padding: piece 6's critique).
-              className={`nd-press type-tab relative h-9 flex-auto whitespace-nowrap rounded-[2px] px-2.5 before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] ${t.key === on ? "bg-foreground/[0.14] text-foreground shadow-[inset_0_2px_0_var(--foreground)]" : "text-muted-foreground"}`}
+              className={`nd-press type-tab relative h-9 flex-auto whitespace-nowrap rounded-[2px] px-2.5 max-[359px]:px-1 before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] ${t.key === on ? "bg-foreground/[0.14] text-foreground shadow-[inset_0_2px_0_var(--foreground)]" : "text-muted-foreground"}`}
             >
               {t.label}
               {/* Only while another tab is open: on its own tab the move's panel holds the yellow (piece 6: one yellow a screen). */}
@@ -278,7 +281,8 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
           </button>
         </span>
       </div>
-      <div className="relative mt-3">
+      {/* On the art, so Night in both themes (its name stood dark on the dark picture in Studio). */}
+      <div className="dark relative mt-3 text-foreground">
         <GameTitleCard
           kicker={show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : ""}
           name={g.name}
@@ -307,7 +311,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
       ) : (
         <>
           {m.hero.stages && <Stages stages={m.hero.stages} seasonId={show.header?.seasonId ?? ""} />}
-          {p.lifeCard === "before" || p.lifeCard === "end" ? null : p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} solo={gl.field.length === 1 && wg.gameType === "active-roster" && wg.you ? (((y) => (y ? `${y.pct}% of your best lineup` : null))(bestLineup(wg.you, slotsOf(wg)))) : null} soloLine={gl.field.length === 1 && wg.you && wg.table.some((r) => r.lives !== undefined) ? lastedWords(poolSeat(wg.table[0], Math.max(1, wg.from ?? 1), wg.through), episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase()) : gl.field.length === 1 && gl.you && typeof wg.page.facts.bank === "number" ? `${num(gl.you.value)} from your ${num(wg.page.facts.bank)}` : null} bank={typeof wg.page.facts.bank === "number"} after={typeof wg.page.facts.bank === "number" && wg.you ? <NeverBet show={show} wg={wg} /> : null} /> : wg.waitingOn ? <WaitingLine show={show} wg={wg} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over && wg.page.facts.bank == null ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
+          {p.lifeCard === "before" || p.lifeCard === "end" ? null : p.drafting ? <DraftLine d={p.drafting} /> : p.final ? <FinalLine gl={gl} champs={championsOf(wg, gl)} oneEp={p.oneEp ? epName(show.words, wg.from ?? wg.through, "short") : null} soloLine={!isAlone(wg) ? null : wg.table.some((r) => r.lives !== undefined) ? lastedWords(poolSeat(wg.table[0], Math.max(1, wg.from ?? 1), wg.through), episodesOf(show) || wg.through).replace(/^./, (c) => c.toUpperCase()) : glanceLead(gl, wg).line} bank={typeof wg.page.facts.bank === "number"} after={typeof wg.page.facts.bank === "number" && wg.you ? <NeverBet show={show} wg={wg} /> : null} /> : wg.waitingOn ? <WaitingLine show={show} wg={wg} /> : p.oneEp && wg.through < (wg.from ?? 0) ? <OneEpLine show={show} wg={wg} /> : p.firstVisit && !wg.over && wg.page.facts.bank == null ? <WhoIsIn show={show} wg={wg} /> : <YourLine {...p} gl={gl} wg={wg} />}
         </>
       )}
       {g.stageOf && <OverallLink show={show} g={g} />}
@@ -399,18 +403,18 @@ function YourLine({ show, wg, gl, week }: LeagueProps & { gl: GlanceM }) {
     }
   } else if (gl.design.measure === "hearts" && wg.coop) {
     bold = `${plural(wg.coop.lives, "life", "lives")} left`;
-    rest = `of ${wg.coop.of}, the couch together`;
+    rest = `of ${wg.coop.of}${gl.field.length === 1 ? "" : ", the couch together"}`;
   } else if (you && wg.gameType === "active-roster" && !wg.over && wg.through < Math.max(1, wg.from ?? 1)) {
     // Before anything has scored (round e3r §3): no place yet; when scoring starts, and who's playing.
     const first = Math.max(1, wg.from ?? 1);
     const air = show.upNext?.number === first && show.upNext.airAt && !wg.ownPace ? ` · ${lockTime(Date.parse(show.upNext.airAt))}` : "";
     bold = `Scoring starts with ${epName(show.words, first, "short")}${air}`;
     rest = gl.field.length > 1 ? `${gl.field.length} playing` : "";
-  } else if (you && gl.field.length === 1 && wg.gameType === "active-roster") {
-    // Alone (round e3r §3): your points against your best possible lineup, never "1st of 1".
-    const y = bestLineup(wg.you!, slotsOf(wg));
-    bold = `${num(you.value)} ${Math.abs(you.value) === 1 ? "point" : "points"}`;
-    rest = y ? `${y.pct}% of your best lineup` : "";
+  } else if (isAlone(wg) && wg.page.facts.bank == null && !seasonCallsGame(wg)) {
+    // Alone (round e3r §3; every kind of game since lane 7 part 19): the number, and what the game measures it against, never "1st of 1".
+    const w = glanceLead(gl, wg);
+    bold = w.chip;
+    rest = w.fact.charAt(0).toLowerCase() + w.fact.slice(1);
   } else if (you && bankV && !wg.over) {
     // Round e3b: "bank" names one number (R2): the bank in the bold, then the state (bets to place, placed, none yet, empty).
     const d = bankQ.data!;
@@ -779,7 +783,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
             </span>
           </p>
         )}
-        {gl.design.measure === "hearts" && wg.coop && <p className="mt-1 text-detail text-muted-foreground">The couch has {plural(wg.coop.lives, "life", "lives")} left: it&apos;s lost if nobody gets this one.</p>}
+        {gl.design.measure === "hearts" && wg.coop && <p className="mt-1 text-detail text-muted-foreground">{gl.field.length === 1 ? "You have" : "The couch has"} {plural(wg.coop.lives, "life", "lives")} left: it&apos;s lost if nobody gets this one.</p>}
         <div className={parlay ? "relative mt-1 border-l-2 border-foreground/70 pl-3 before:absolute before:-left-0.5 before:top-0 before:w-3 before:border-t-2 before:border-foreground/70 before:content-[''] after:absolute after:-left-0.5 after:bottom-0 after:w-3 after:border-b-2 after:border-foreground/70 after:content-['']" : undefined} data-parlay-bracket={parlay ? "" : undefined}>
           <InPlaceQuestions inPanel seasonId={seasonId} g={g} titledBy={!parlay && n.title && n.state === "due" ? n.title : null} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
         </div>
@@ -833,7 +837,7 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       {/* The top scorer's twist, for its chooser (slice 5): a due move, first. */}
       {m.inPlace === "twist" && p.twist?.next?.youChoose && !(p.twist.next.choice && wg.lineup) && (
         <section data-mine-panel="twist" data-due={p.twist.next.choice ? "no" : "yes"} className={`mb-3 rounded-[4px] bg-card p-3.5 ${p.twist.next.choice ? "shadow-[inset_0_0_0_1.5px_var(--edge)]" : "shadow-[inset_0_0_0_2px_var(--chyron-line)]"}`}>
-          <MineHead title={`You scored most in ${epName(show.words, p.twist.next.episode - 1, "short")}`} lock={p.twist.next.closesAt ? `Locks ${when(p.twist.next.closesAt)}` : ""} due={!p.twist.next.choice} />
+          <MineHead title={twistWhy(p.twist.twist, p.twist.next.episode - 1, null, p.twist.next.tied)} lock={p.twist.next.closesAt ? `Locks ${when(p.twist.next.closesAt)}` : ""} due={!p.twist.next.choice} />
           <p className="mt-1 text-detail text-muted-foreground">So you choose {epName(show.words, p.twist.next.episode, "short")}&apos;s twist. It applies to everyone, you too.</p>
           <TwistChooser leagueId={g.leagueId} t={p.twist} words={show.words} inPanel times={episodeTimes(show, wg)} />
           {p.twist.next.closesAt && <p className="mt-2 text-detail text-muted-foreground">No choice by {when(p.twist.next.closesAt)}: no twist.</p>}
@@ -895,7 +899,8 @@ function Panel({ children, due = false, data }: { children: ReactNode; due?: boo
 
 function MineHead({ title, lock, due = false, x2 = false, times = 1, dot = false }: { title: string; lock: ReactNode; due?: boolean; x2?: boolean; times?: number; dot?: boolean }) {
   return (
-    <div className="flex items-baseline justify-between gap-2.5">
+    // (Short of room, the lock goes under the title: at 200% text the title stood a word a line beside it.)
+    <div className="flex flex-wrap items-baseline justify-between gap-x-2.5">
       <b className="type-head min-w-0">
         {/* A move due with no yellow button of its own (a pool's faces are the pick): the 8px dot is its present mark (games-shape §2). */}
         {dot && <i aria-hidden data-head-due className="mr-2 inline-block size-2 rounded-full bg-chyron-line align-[0.12em]" />}
@@ -1044,7 +1049,7 @@ function LineupEntry(p: LeagueProps) {
           </span>
         </button>
         <span className="min-w-0">
-          <button type="button" data-cast-name onClick={() => drill.open({ kind: "cast", id: c.id })} className="block max-w-full truncate text-left text-body font-semibold">
+          <button type="button" data-cast-name onClick={() => drill.open({ kind: "cast", id: c.id })} className="block max-w-full text-left text-body font-semibold leading-tight">
             {c.name}
             {isNew.has(c.id) && <span data-new className="ml-2 rounded-[3px] bg-good/20 px-1.5 py-0.5 align-[2px] text-badge font-extrabold uppercase tracking-[0.06em] text-good">New</span>}
           </button>
@@ -1109,7 +1114,7 @@ function LineupEntry(p: LeagueProps) {
             {tw.next!.choice ? `${tw.twist.of.find((o) => o.id === tw.next!.choice)?.name ?? "A twist"} for ${epName(show.words, tw.next!.episode, "short")}` : times > 1 ? `${epName(show.words, tw.next!.episode, "short")} counts ×${num(times)} · ${chooser}'s twist makes it ${tw.twist.of.map((o) => `×${num(o.times * times)}`).join(" or ")}` : `${chooser}'s twist could make ${epName(show.words, tw.next!.episode, "short")} ${tw.twist.of.map((o) => `×${num(o.times)}`).join(" or ")}`}
           </b>
           <br />
-          {chooser} scored most in {epName(show.words, tw.next!.episode - 1, "short")} and chooses for everyone{tw.next!.closesAt ? ` · no choice by ${lockTime(Date.parse(tw.next!.closesAt))}, no twist` : ""}
+          {twistWhy(tw.twist, tw.next!.episode - 1, chooser, tw.next!.tied)}{tw.next!.tied ? "," : ""} and chooses for everyone{tw.next!.closesAt ? ` · no choice by ${lockTime(Date.parse(tw.next!.closesAt))}, no twist` : ""}
         </p>
       )}
       {L.captainless && editable && cap && (
@@ -1298,7 +1303,7 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
         <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-body ${c.left && !c.won ? "grayscale" : ""}`} />
       </button>
       <span className="min-w-0">
-        <button type="button" data-cast-name onClick={() => drill.open({ kind: "cast", id: c.id })} className="block max-w-full truncate text-left text-body font-semibold">
+        <button type="button" data-cast-name onClick={() => drill.open({ kind: "cast", id: c.id })} className="block max-w-full text-left text-body font-semibold leading-tight">
           {c.name}
         </button>
         <small className="text-detail text-muted-foreground">
@@ -1699,15 +1704,15 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
                   const c = castOf(x.id);
                   return (
                     // A 28px face at 2px, its first name under it, the points under that (games-shape §6; faces always with names).
-                    <span key={x.id} data-box-face={firstName(c?.name)} className={`grid justify-items-center gap-0.5 ${compact ? "min-w-10" : "w-10"}`}>
+                    <span key={x.id} data-box-face={firstName(c?.name)} className="grid min-w-10 justify-items-center gap-0.5">
                       <Face src={c?.photo ?? null} name={c?.name} className={`size-7 rounded-[2px] text-[12px] ${c?.left && (c.out ?? 99) <= ep ? "grayscale" : ""}`} />
-                      <small className={compact ? "whitespace-nowrap text-badge font-semibold leading-tight text-muted-foreground" : "type-kicker max-w-full truncate text-muted-foreground"}>{firstName(c?.name)}</small>
+                      <small className={compact ? "whitespace-nowrap text-badge font-semibold leading-tight text-muted-foreground" : "type-kicker whitespace-nowrap text-muted-foreground"}>{firstName(c?.name)}</small>
                       <small className={`type-num text-[12px] ${x.pts > 0 ? "text-good" : "text-muted-foreground"}`}>{x.pts ? signed(x.pts) : "0"}</small>
                     </span>
                   );
                 })
               ) : (
-                <span className="text-detail text-muted-foreground">{wg.lineup || r.bench.length ? "No lineup" : wg.page.places.some((x) => x.startsWith("move:pick")) || gl.design.value === "streak" ? "No pick" : "Nothing this episode"}</span>
+                <span className="text-detail text-muted-foreground">{goneBefore(wg, r.person.playerId, ep) ? "Out by then" : wg.lineup || r.bench.length ? "No lineup" : wg.page.places.some((x) => x.startsWith("move:pick")) || gl.design.value === "streak" ? "No pick" : "Nothing this episode"}</span>
               )}
             </span>
           );
@@ -1715,23 +1720,12 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
             <>
               <span className="type-num text-center text-num-row text-muted-foreground">{r.played ? place : "–"}</span>
               <PersonTile id={r.person.userId ?? r.person.playerId} name={r.person.name} size={30} you={you} bot={r.person.bot} />
-              {/* On the Games tab's card (`compact`) names stay whole ("Sharonda", never "SHARO…"): short of room, the plays drop under. */}
-              {compact ? (
-                <span className="col-[3/5] flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-                  <b className="text-row">{you ? "You" : r.person.first}</b>
-                  {plays}
-                </span>
-              ) : (
-                <>
-                  <span className="min-w-0">
-                    {/* A long name a step smaller, never cut ("Christo…": l7-p18-twelve-shape.md T9). */}
-                    <b className="block">
-                      <FitLine sizes={[15, 13.5, 12, 11, 10]}>{you ? "You" : r.person.first}</FitLine>
-                    </b>
-                  </span>
-                  {plays}
-                </>
-              )}
+              {/* Names stay whole ("Sharonda", never "SHARO…"): short of room (a long one, 320 px, big text), the plays drop under; the faces lay
+                  over the names at 320. */}
+              <span className="col-[3/5] flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+                <b className="text-row">{you ? "You" : r.person.first}</b>
+                {plays}
+              </span>
               <b className={`type-num text-right text-num ${r.total < 0 ? "text-muted-foreground" : r.total === 0 ? "text-muted-foreground" : ""}`}>{r.played ? signed(r.total) : ""}</b>
               {/* The door's chevron at the row's end, as every door's (games-shape §6). */}
               {!you && !compact ? <ChevronRight className="size-4 text-muted-foreground" aria-hidden /> : <span />}
@@ -2605,6 +2599,19 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
   const ranks = !solo && wg.page.questions.length === 1 && wg.page.questions[0].control === "confidence";
   const weeksWon = gl.design.value === "weeks" && !solo;
   const callsOnly = seasonCallsGame(wg) && !gl.field.some((x) => x.value !== 0) && !wg.over;
+  // Nobody else in it (lane 7 part 19, l7-p19-alone-shape.md S5): your nights where a table of one stood, then yours among everyone on the
+  // show. A pool on lives keeps its own card below.
+  if (isAlone(wg) && scored && !callsOnly && !poolMe)
+    return (
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3" data-standings="alone">
+        {!p.atEnd && <AloneSeason show={show} wg={wg} gl={gl} onNight={p.onTab ? (n) => ((resultsOpenAt = n), p.onTab!(gl.design.compare === "said" ? "answers" : gl.design.compare === "picked" ? "picks" : "scores")) : undefined} />}
+        {wg.page.main === "ladder" && <PoolRuns show={show} wg={wg} gl={gl} drill={drill} />}
+        <YoursOnTheShow wg={wg} onCast={(id) => drill.open({ kind: "cast", id })} />
+        {worth && <MarketHoldings wg={wg} gl={gl} drill={drill} />}
+        {wg.card && <GoalsSeason wg={wg} gl={gl} />}
+        <ChangedPart show={show} wg={wg} gl={gl} />
+      </div>
+    );
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3" data-standings>
       {/* A game in stages: the Overall line, above the ladder. */}
@@ -2658,8 +2665,6 @@ function StandingsTab(p: LeagueProps & { gl: GlanceM; /** Inside Final under the
             <b className="font-semibold">{poolWon.line}</b>
           </p>
         )
-      ) : lineupGame && solo ? (
-        wg.through >= Math.max(1, wg.from ?? 1) && <SoloSeason show={show} wg={wg} />
       ) : lineupGame && !scored ? (
         <p className="text-row" data-standing-goal="before">
           <b className="font-semibold">Scoring starts with {epName(show.words, Math.max(1, wg.from ?? 1), "short")}</b>
@@ -3214,7 +3219,19 @@ function Ladder({ show, wg, gl, drill, chartOnly = false }: LeagueProps & { gl: 
   // Head to head once the playoffs are seeded (lane 7 part 11, l7-p11-end-shape.md A4): how far each seat went orders the ladder, so it
   // leads the row's second line and the record steps down beside it, its points for under it.
   const runOf = (x: GPerson) => (v === "record" ? playoffRun(wg.matchups?.playoffs, x.row.side?.id ?? x.playerId) : null);
+  // Level with the next row, placed above it: what split them leads the row's second line (lane 7 part 19).
   const sub = (x: GPerson): ReactNode => {
+    const s = own || runOf(x) ? null : x.row.split;
+    const rest = facts(x);
+    if (!s) return rest;
+    return (
+      <>
+        <span data-split className="text-foreground">{aheadWords(s).replace(/^./, (c) => c.toUpperCase())}</span>
+        {rest != null && <> · {rest}</>}
+      </>
+    );
+  };
+  const facts = (x: GPerson): ReactNode => {
     const run = runOf(x);
     // Who missed them sits under the line that says so; what split a level final is the end card's, just above (cut off here at 390).
     if (run) return run.how === "missed" && po ? null : <span data-ran className="font-semibold text-foreground">{runWords({ ...run, level: false })}</span>;

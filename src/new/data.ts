@@ -238,6 +238,8 @@ export interface Move {
   deadline?: string | null;
   /** "lineup": everyone's in, and nobody is the captain (action-items.js). */
   captain?: boolean;
+  /** "twist": why it's yours ("You scored most in Ep 8"). */
+  detail?: string;
   /** For an episode that's aired, open to you because you play at your own pace (docs/PLAN-own-pace-games.md) until you've
    *  watched it; `deadline` is then the next episode's air time. */
   late?: boolean;
@@ -2274,8 +2276,8 @@ export interface LeagueRoles {
 
 /** The top scorer's twist (GET /api/leagues/[id]/twist): its options, the episode being chosen for now and whether it's yours. */
 export interface LeagueTwist {
-  twist: { of: { id: string; name: string; times: number }[] };
-  next: { episode: number; closesAt: string | null; youChoose: boolean; choice: string | null; chosen?: boolean; by?: { name: string } | null } | null;
+  twist: { of: { id: string; name: string; times: number }[]; who?: string; by?: string; fallback?: string };
+  next: { episode: number; closesAt: string | null; youChoose: boolean; choice: string | null; chosen?: boolean; tied?: boolean; by?: { name: string } | null } | null;
   played: { episode: number; twist: string | null; name: string | null; by: { playerId: string; name: string } | null }[];
 }
 

@@ -4,7 +4,7 @@ import Bots from "@/lib/game/bot-logic.js";
 import { copyState } from "@/lib/game/copy-state.js";
 import { pool, withLeagueLock } from "./db";
 import { stampAirTimes } from "./air-times";
-import { draftOver, notifyDraftDone, notifyDraftTurn } from "./push-events";
+import { draftOver, notifyDraftDone, notifyDraftOpen, notifyDraftTurn } from "./push-events";
 import { stampStats } from "./sports/score";
 import { stampProjections } from "./sports/projections";
 import { stampCastProps } from "./cast-props";
@@ -126,8 +126,13 @@ async function settleStamped(leagueId: string, state: LeagueState, sw?: ReturnTy
   if (!(await dueStamped(leagueId, state, sw))) return null;
   return writes(async () => {
     const before = draftTurn(state);
-    const next = await withLeagueLock(leagueId, () => {});
-    if (draftTurn(next) !== before) notifyDraftTurn(leagueId, next, null);
+    // A draft its set time has just opened is opened here, once, and its people told (lane 7 part 19: only a Start by hand told anyone).
+    let opened = false;
+    const next = await withLeagueLock(leagueId, (s) => {
+      opened = StateLogic.DraftLogic.openByTime(s);
+    });
+    if (opened && !draftOver(copyState(next))) notifyDraftOpen(leagueId, next, null);
+    else if (draftTurn(next) !== before) notifyDraftTurn(leagueId, next, null);
     // A blind draft that closed, an auction that settled or a draw whose time came, with nobody's tap to say so.
     else if (!draftOver(copyState(state))) notifyDraftDone(leagueId, next, null);
     return next;
@@ -139,6 +144,8 @@ async function dueStamped(leagueId: string, state: LeagueState, sw?: ReturnType<
   const waiverStepDue = !!StateLogic.WaiverLogic.due(state, Date.now());
   // A draw whose scheduled time has come (step A10 part 3): withLeagueLock draws it.
   const drawDue = StateLogic.DrawLogic.due(state);
+  // A draft its set time has opened that nobody has been told of (lane 7 part 19): withLeagueLock opens it, and its people hear.
+  const openDue = StateLogic.DraftLogic.openDue(state);
   // An auction whose bidding has closed (step A10 part 3b): withLeagueLock settles it.
   const auctionDue = StateLogic.AuctionLogic.due(state, Date.now());
   // Keepers whose draft has started (step A10 part 4): withLeagueLock locks them.
@@ -169,7 +176,7 @@ async function dueStamped(leagueId: string, state: LeagueState, sw?: ReturnType<
   const nextDue = async () =>
     !!latest && !StateLogic.episodeHasResults(latest) && StateLogic.hasAired(latest) && StateLogic.ensureNextEpisode(await stampStats(copyState(state)));
   sw?.mark("pace");
-  const quiet = !StateLogic.ensureNextEpisode(copyState(state)) && !Bots.hasWork(state) && !waiverStepDue && !drawDue && !auctionDue && !keepersDue && !squaresDue && !paceDue && !(await botsWaiting()) && !(await nextDue());
+  const quiet = !StateLogic.ensureNextEpisode(copyState(state)) && !Bots.hasWork(state) && !waiverStepDue && !drawDue && !openDue && !auctionDue && !keepersDue && !squaresDue && !paceDue && !(await botsWaiting()) && !(await nextDue());
   sw?.mark("due");
   return !quiet;
 }

@@ -17,7 +17,7 @@ import * as Explain from "./start-gallery/explain.js";
 import { twistsOf, type GameTwists } from "./game-twists";
 import { playsOf, type GamePlays, type RowPick } from "./game-plays";
 import { lineupStatus } from "./lineup-view";
-import { calledOf } from "./cast-name.js";
+import { called, calledOf } from "./cast-name.js";
 import { shownGroups } from "./one-group";
 import { pickWindow } from "./pool-view";
 import { pointsPerLine } from "./bingo";
@@ -27,6 +27,8 @@ import { momentNamer } from "./moment-names";
 import { telling, toldItems } from "./episode-view";
 import { pageSeasonOf, type PageSeason } from "./page-season";
 import { castWeeks, leagueWeek, lockedMatchup, sideBetHistory, statWeeksOf, type CastWeeks, type SideBetHistory, type WeekGame } from "./week-view";
+import { splitOf, type Split } from "./level-split";
+import { yardOf } from "./alone";
 
 // One of your season games on a show, as the new design's show space reads it (docs/PLAN-new-design.md step 1):
 // your moves for the next episode (the lineup, the pick), the game's table, its rules, its cast,
@@ -96,6 +98,11 @@ export interface TableRow {
   week: number | null;
   /** Survival Pool: right picks' points, the tie-break. */
   points: number;
+  /** Level with the next row down on the number shown, and what put this one above it (level-split.ts); absent otherwise. */
+  split?: Split;
+  /** Nobody else in the game: what its number is measured against (alone.ts yardOf), null where the game holds nothing. Absent with
+   *  anyone beside them, and in co-op. */
+  alone?: string | null;
   /** BACKLOG 471 (the user, 2026-12-13): a sport's seat's projected points for its next game or the one being played, at this game's
    *  table: who counts for it (the whole team, a lineup's starters), a captain's times. Absent when nobody's projected. */
   projected?: number | null;
@@ -868,7 +875,8 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
     const row = [...(histories?.get(playerId)?.rows ?? [])].reverse().find((x) => x.correct !== null || x.skipped);
     return row ? row.points + (row.second?.points ?? 0) - (row.boughtBack ?? 0) : 0;
   };
-  const keys = rows.map((r) => key(r).join(","));
+  const rawKeys = rows.map(key);
+  const keys = rawKeys.map((k) => k.join(","));
   // Step A11 part 5b: a handicap's points on each row (read once a table).
   const handicapOn = StateLogic.HandicapLogic.on(view);
   // Best ball (step A9 part 2) has a week as a lineup does; its "last" is who counted, as it has no lineups.
@@ -904,11 +912,39 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
     }
     return any ? Math.round(sum * 10) / 10 : null;
   };
+  // One seat and nobody beside it (lane 7 part 19): the one thing the game measures it against.
+  const spec = StateLogic.gameOf(view) as { rank: { by: string; race?: { to?: number } | null }; score: { by: string; bank?: { start?: number } | null } };
+  const furthest = (r: ScoreRow) => {
+    const last = StateLogic.gameOver(view) ? [...r.roster].filter((c) => c.placementOrder != null).sort((a, b) => b.placementOrder! - a.placementOrder!)[0] : null;
+    return last ? { name: calledOf(last), place: view.castaways.length - last.placementOrder! + 1 } : null;
+  };
+  const yardstick = (r: ScoreRow, value: number): string | null => {
+    const wk = pieces.hasActiveRoster && !pieces.hasBestBall && !worth ? weeksOf(view, r.playerId) : [];
+    const slots = wk.length ? StateLogic.ActiveRosterLogic.activeSlots(view) : 0;
+    const best = (w: LineupWeek) => [...w.started, ...w.bench].map((x) => x.points).sort((a, b) => b - a).slice(0, slots).reduce((t, p) => t + Math.max(0, p), 0);
+    const got = wk.map((w) => w.started.reduce((t, x) => t + x.points, 0));
+    const decided = pool ? (histories?.get(r.playerId)?.rows ?? []).filter((p) => p.correct !== null && !p.skipped) : [];
+    return yardOf({
+      value,
+      over: StateLogic.gameOver(view),
+      raceTo: spec.rank.race?.to ?? null,
+      bank: spec.score.bank ? (spec.score.bank.start ?? null) : null,
+      budget: worth ? (StateLogic.PriceLogic.config(view)?.total ?? null) : null,
+      lineup: wk.length ? { got: got.reduce((t, x) => t + x, 0), best: wk.reduce((t, w, i) => t + Math.max(best(w), got[i]), 0), started: wk.some((w) => w.started.length > 0) } : null,
+      team: placeCW && r.roster.length ? { still: r.roster.filter((c) => c.status === "active").length, of: r.roster.length, best: furthest(r) } : null,
+      picks: decided.length ? { right: decided.filter((p) => p.correct).length, of: decided.length } : null,
+    });
+  };
   return rows.map((r, i) => {
     const first = keys.indexOf(keys[i]);
     const tied = keys.lastIndexOf(keys[i]) !== first;
     const you = r.playerId === me;
+    const below = rows[i + 1];
+    // (Couch teams share their team's place, by its own number.)
+    const split = below && !r.team && !below.team && keys[i] !== keys[i + 1] ? splitOf(StateLogic.gameOf(view) as Parameters<typeof splitOf>[0], { row: r, key: rawKeys[i] }, { row: below, key: rawKeys[i + 1] }) : null;
     return {
+      ...(split ? { split: { ...split, over: below!.playerId === me ? "you" : called(below!.name) } } : {}),
+      ...(rows.length === 1 && spec.rank.by !== "coop" ? { alone: yardstick(r, callsGame ? right(r.playerId) : streak ? (r.longestStreak ?? 0) : worth ? (r.worth ?? 0) : r.total) } : {}),
       playerId: r.playerId,
       userId: userOf(r.playerId),
       name: r.name,

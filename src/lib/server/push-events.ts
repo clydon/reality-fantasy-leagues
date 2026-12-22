@@ -4,6 +4,7 @@ import type { Castaway, LeagueState } from "@/lib/game/types";
 import { foldFor, isFolded, byAuthorMark } from "@/lib/game/chat-fold";
 import { startWord } from "@/lib/sports/make-game";
 import { pool } from "./db";
+import { draftPickLine, sendOpened } from "./draft-pushes";
 import { notifyAfter, userIdsForPlayers, leagueMemberUserIds, leagueName, leftOutOfBroadcasts } from "./push-targets";
 import { sendPush, type PushMessage, type PushReader } from "./push-core";
 import { groupLeagueIds } from "./league-groups";
@@ -169,33 +170,23 @@ export function notifyDraftTurn(leagueId: string, state: LeagueState, actorUserI
   });
 }
 
-/** A draft made in secret opened by whoever runs it (lane 7 part 15: with no turn to come to, nobody heard it had begun): everyone else
- *  with a sheet to fill in. "Auction League: the bidding is open" / "$100 for a team of 4". */
+/** Runs a send after the response, logging what it couldn't do. */
+function sendLater(what: string, send: () => Promise<unknown>) {
+  const safe = () => send().catch((e) => console.error(`[push] ${what}:`, e));
+  try {
+    after(safe);
+  } catch {
+    void safe();
+  }
+}
+
+/** A draft has opened, by whoever runs it (lane 7 part 15) or by its set time (part 19: league-read.ts; db/reminders.js where nobody has
+ *  looked): everyone in it but whoever pressed Start hears, in draft-pushes.js's words. "Auction League: the bidding is open" / "$100 for a
+ *  team of 4"; "Couch Cup: the draft has started" / "Riley picks first · you're 3rd". */
 export function notifyDraftOpen(leagueId: string, state: LeagueState, actorUserId: string | null) {
-  notifyAfter("draftTurn", async () => {
-    const B = StateLogic.BlindDraftLogic;
-    const A = StateLogic.AuctionLogic;
-    if (!StateLogic.isDraftStarted(state)) return null;
-    const S = B.on(state) && !B.isRevealed(state) ? B : A.on(state) && A.ready(state) ? A : null;
-    if (!S) return null;
-    const userIds = (await userIdsForPlayers(leagueId, S.waitingOn(state).map((p) => p.id))).filter((id) => id !== actorUserId);
-    if (!userIds.length) return null;
+  sendLater("draft open", async () => {
     const ls = await leagueSeason(leagueId);
-    const each = StateLogic.rosterSize(state);
-    return {
-      userIds,
-      seasonId: ls.seasonId,
-      message: {
-        title: `${ls.leagueName}: ${S === A ? "the bidding is open" : "the draft is open"}`,
-        body: S === A ? `$${StateLogic.PriceLogic.config(state)?.total ?? 100} for a team of ${each}` : `Pick your ${each} in secret`,
-        url: link("/draft", leagueId),
-        next: ls.seasonId ? `/show/${ls.seasonId}/${S === A ? "draft" : "blind"}?game=${leagueId}` : "/home",
-        tag: `draft-${leagueId}`,
-        // The bell drops it once the draft's done (notify-prefs.ts readNotes: `ddone:`).
-        key: `dopen:${leagueId}`,
-        seasonId: ls.seasonId,
-      },
-    };
+    await sendOpened(pool, state, { id: leagueId, name: ls.leagueName, seasonId: ls.seasonId }, { skip: (_, userId) => userId === actorUserId });
   });
 }
 
@@ -217,12 +208,7 @@ export function notifyDraftDone(leagueId: string, state: LeagueState, actorUserI
       await sendPush(pool, [r.user_id], "gameStarted", { title: `${ls.leagueName} is drafted`, body, url: link("/draft", leagueId), next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home", tag: `draft-${leagueId}`, key: `ddone:${leagueId}`, seasonId: ls.seasonId } as Parameters<typeof sendPush>[3], { seasonId: ls.seasonId });
     }
   };
-  const safe = () => send().catch((e) => console.error("[push] draft done:", e));
-  try {
-    after(safe);
-  } catch {
-    void safe();
-  }
+  sendLater("draft done", send);
 }
 
 /** "You have Jenna, Ori and Mike", in the order they were picked; past four, "You have Jenna, Ori, Mike and 11 more". */
@@ -234,10 +220,6 @@ export function draftedLine(state: LeagueState, playerId: string): string | null
   if (!mine.length) return null;
   return `You have ${mine.length > 4 ? `${mine.slice(0, 3).join(", ")} and ${mine.length - 3} more` : andList(mine)}`;
 }
-
-/** "Couch Cup · pick 2 of 5": the draft's turn in its game, your pick of your team's size (a round where the size isn't known). */
-export const draftPickLine = (game: string, pick: number | null, of: number | null | undefined) =>
-  pick ? `${game} · ${of && of >= pick ? `pick ${pick} of ${of}` : `round ${pick}`}` : game;
 
 /** Whoever runs the game nudged the player on the clock (the draft room's Nudge): one push to them. False: no account. */
 export async function notifyDraftNudge(leagueId: string, playerId: string, byName: string, pick: number | null = null): Promise<boolean> {

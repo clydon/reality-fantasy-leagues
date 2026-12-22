@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Heart, Hourglass, Minus, MoreHorizontal, Settings } from "lucide-react";
 import { LATE_SET, LateMark } from "./lineup-sheet";
 import { useQueryClient } from "@tanstack/react-query";
-import { chooseTwist, setGroupSlot, useGameQuestions, type GameView, type LeagueTwist } from "../data";
+import { chooseTwist, setGroupSlot, useAfterSave, useGameQuestions, type GameView, type LeagueTwist } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { type ShowData } from "../screens/show-space";
@@ -28,6 +28,7 @@ import { useLookOrNull } from "./people-look";
 import { answerComplete, answerWords, openSheet, QuestionsBody, savesOnTap } from "./questions";
 import { PickedTeams } from "./answer-controls";
 import { NightBadge, PersonBody, totalWords, type DrillState } from "./game-sheets";
+import { runSaved } from "./moves-run-store";
 
 // Today's game page's parts (moved out of game-page.tsx so the league page, league-page.tsx, draws the same ones in their new homes:
 // docs/design-round/show-games-build.md, "Nothing today's page has is lost"). What each does is said on it.
@@ -395,6 +396,7 @@ export function InPlaceQuestions({ seasonId, g, onPlayer, inPanel = false, start
  *  dim), a named white confirm only while there's a change to save; once chosen it folds to one line, "Change it" opening it. */
 export function TwistChooser({ leagueId, t, words, inPanel = false, times = 1, onDone }: { leagueId: string; t: LeagueTwist; words: ShowData["words"]; inPanel?: boolean; times?: number; onDone?: () => void }) {
   const qc = useQueryClient();
+  const afterSave = useAfterSave();
   const [picked, setPicked] = useState<string | null>(t.next?.choice ?? null);
   const [saving, setSaving] = useState(false);
   // Opened from the chooser's Change (onDone given): the cards straight away, a Keep to close them unchanged.
@@ -406,10 +408,13 @@ export function TwistChooser({ leagueId, t, words, inPanel = false, times = 1, o
     setSaving(true);
     try {
       await chooseTwist(leagueId, picked);
-      await qc.invalidateQueries({ queryKey: ["new-design", "twist", leagueId] });
+      // The home's read too: a twist to choose is one of its moves (the strip, Home, the Games row).
+      await Promise.all([qc.invalidateQueries({ queryKey: ["new-design", "twist", leagueId] }), afterSave()]);
       setEditing(false);
+      // A step of the moves run says "Saved" itself.
+      const ran = runSaved();
       onDone?.();
-      toast(`${name}: it's set for ${epName(words, t.next?.episode ?? 0)}`);
+      if (!ran) toast(`${name}: it's set for ${epName(words, t.next?.episode ?? 0)}`);
     } catch (e) {
       toast.quiet(`Not saved: ${(e as Error).message}`);
     } finally {
@@ -449,7 +454,7 @@ export function TwistChooser({ leagueId, t, words, inPanel = false, times = 1, o
         )}
       </div>
       {inPanel ? (
-        <button type="button" data-twist-save disabled={saving || !picked || (!changed && !onDone)} onClick={changed ? save : onDone} className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-body font-extrabold disabled:opacity-100 ${picked && changed ? "bg-chyron text-chyron-foreground" : onDone ? "bg-secondary text-foreground" : "bg-secondary text-muted-foreground"}`}>
+        <button type="button" data-twist-save disabled={saving || !picked || (!changed && !onDone)} onClick={changed ? save : onDone} className={`nd-press mt-3 flex h-[50px] w-full items-center justify-center rounded-[10px] text-body font-extrabold disabled:opacity-100 ${picked && changed ? "bg-chyron text-chyron-foreground" : picked && onDone ? "bg-secondary text-foreground" : "bg-secondary text-muted-foreground"}`}>
           {saving ? "Saving…" : picked && changed ? `Choose ${name}` : picked && onDone ? `Keep ${name}` : "Choose one"}
         </button>
       ) : (

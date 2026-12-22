@@ -38,7 +38,7 @@ export function raceTone(race: Race, lit: string | null, colour: (id: string) =>
   const leaderIds = youLead ? new Set<string>() : new Set([...leaders].slice(0, 2));
   const band = race.lines.length >= BAND_FROM;
   return (id: string): { stroke: string; width: number; drawn: boolean } => {
-    if (you && id === you.id) return { stroke: "#fff", width: 2.5, drawn: true };
+    if (you && id === you.id) return { stroke: "var(--race-you)", width: 2.5, drawn: true };
     if (id === lit) return { stroke: colour(id) ?? LEADER, width: 2, drawn: true };
     if (leaderIds.has(id)) return { stroke: lit ? FIELD_DIM : LEADER, width: 2, drawn: true };
     return { stroke: lit ? FIELD_DIM : FIELD, width: 2, drawn: !band };
@@ -227,15 +227,15 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
             if (end !== n || Math.abs(ys[k] - y(t)) <= 3) return null;
             const isYou = ls.some((l) => l.you);
             const first = ls.find((l) => l.id === lit) ?? ls[0];
-            const ink = isYou ? "#fff" : drawn.some((l) => l.id === first.id) ? tone(first.id) : FIELD;
+            const ink = isYou ? "var(--race-you)" : drawn.some((l) => l.id === first.id) ? tone(first.id) : FIELD;
             // An elbow: flat out of the end point, down the gutter, then into the label (part 4's check: a straight run read as a crash).
             return <path key={`lead-${t}`} data-race-leader d={`M${(x(n) + 4).toFixed(1)},${y(t).toFixed(1)}H${(pw + LEAD / 2).toFixed(1)}V${ys[k].toFixed(1)}H${(pw + LEAD + 2).toFixed(1)}`} fill="none" stroke={ink} strokeOpacity={0.55} strokeWidth={1} strokeLinecap="round" strokeLinejoin="round" />;
           })}
           {you && (
             <g data-race-line="you">
               <path d={path(you)} fill="none" stroke={GROUND} strokeWidth={5} strokeLinejoin="round" strokeLinecap="round" />
-              <path d={path(you)} fill="none" stroke="#fff" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="race-draw race-draw-late" />
-              <circle cx={x(end)} cy={y(mine)} r={2.5} fill="#fff" />
+              <path d={path(you)} fill="none" stroke="var(--race-you)" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="race-draw race-draw-late" />
+              <circle cx={x(end)} cy={y(mine)} r={2.5} fill="var(--race-you)" />
             </g>
           )}
         </svg>
@@ -263,13 +263,13 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
             <>
               <span className="flex items-center">
                 {faces.slice(0, 3).map((l, i) => (
-                  <span key={l.id} className={`rounded-[3px] ${i ? (faces.length === 2 ? "ml-0.5" : "-ml-[10px]") : ""} ${l.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`} style={{ zIndex: 3 - i, ...(l.id === lit ? { outline: `1.5px solid ${look?.colour(l.id) ?? LEADER}`, outlineOffset: 1 } : {}) }}>
+                  <span key={l.id} className={`rounded-[3px] ${i ? (faces.length === 2 ? "ml-0.5" : "-ml-[10px]") : ""} ${l.you ? "outline-[1.5px] outline-offset-1 outline-[var(--race-you)]" : ""}`} style={{ zIndex: 3 - i, ...(l.id === lit ? { outline: `1.5px solid ${look?.colour(l.id) ?? LEADER}`, outlineOffset: 1 } : {}) }}>
                     <Avatar id={l.id} name={l.name} size={20} />
                   </span>
                 ))}
                 {faces.length > 3 && <span className="ml-0.5 text-badge font-semibold text-muted-foreground">+{faces.length - 3}</span>}
               </span>
-              <b className={`type-num leading-none ${isYou ? "text-[17px] text-white" : isLit ? "text-row text-foreground" : "text-row text-muted-foreground"}`}>{num(t)}</b>
+              <b className={`type-num leading-none ${isYou ? "text-[17px] text-[var(--race-you)]" : isLit ? "text-row text-foreground" : "text-row text-muted-foreground"}`}>{num(t)}</b>
             </>
           );
           if (!onLit)
@@ -286,7 +286,7 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
               onClick={() => (isYou ? onLit(null) : onLit(faces[0].id === lit ? null : faces[0].id))}
               aria-label={`${ls.map((l) => l.name).join(", ")}: ${num(t)}`}
               aria-pressed={isYou ? undefined : isLit}
-              className="nd-press absolute flex h-[22px] items-center gap-1 rounded-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="nd-press absolute flex h-[22px] items-center gap-1 rounded-[3px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--race-you)]"
               style={place}
             >
               {end}

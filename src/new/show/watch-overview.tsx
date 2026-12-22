@@ -18,6 +18,7 @@ import { GroupTag } from "./night-parts";
 import { useGameChanges } from "./live-cards";
 import { CardMini, sipsOf, sipWord, squaresToLine, useSips } from "./bingo";
 import { answerWords, momentMark, openSheet, payTag } from "./questions";
+import { levelWords } from "@/lib/game/level-split";
 
 // The watch along's overview (docs/design-round/wa-overview-intent.md, -pfd.md, -shape.md; the user, 2026-12-19: "a quick reference
 // up (show what our picks were, our lineup, predictions, etc) ... With shows it's also very important to have the cast quick
@@ -651,6 +652,12 @@ export function gapWords(g: Game): string | null {
   if (!me || g.rows.length < 2) return null;
   const first = (s: string) => s.split(" ")[0];
   const level = g.rows.filter((r) => !r.you && r.total === me.total);
+  // Level and placed apart: what split them, never "tied".
+  if (level.length && !level.some((r) => r.place === me.place)) {
+    const over = level.filter((r) => r.place < me.place).sort((a, b) => b.place - a.place)[0];
+    const words = levelWords(over ? over.split : me.split, first((over ?? level[0]).name), !over);
+    return words.charAt(0).toLowerCase() + words.slice(1);
+  }
   if (level.length) return `tied with ${first(level[0].name)}${level.length > 1 ? ` and ${level.length - 1} more` : ""}`;
   const above = nextUp(g.rows, me.total, (r) => r.total, (r) => first(r.name));
   if (above) return `${num(above.by)} behind ${above.who}`;
@@ -850,7 +857,7 @@ export function YoursRow({
       const yours = best ? (best.tonight !== 0 ? `Your best ${best.of} · ${num(best.tonight)} so far` : `Your best ${best.of} count tonight`) : mine ? (mine.in ? `${mine.in} of ${mine.team.length} still in` : `All ${mine.team.length} out`) : null;
       // Sharing the place, whom with comes first (it finishes the chip's "Tied 1st").
       const fact = game.lead.fact;
-      const standing = game.life ? game.life.line : (/^With /.test(fact) ? [level(fact), yours] : [yours, fact]).filter(Boolean).join(" · ");
+      const standing = game.life ? game.life.line : (/^With /.test(fact) ? [level(fact), yours] : yours?.toLowerCase() === fact.toLowerCase() ? [fact] : [yours, fact]).filter(Boolean).join(" · ");
       kicker = lineOf(game, standing);
       // Over: how it ended, alone.
       // Whoever's still in first: at the finale two grey faces led the one who could still win it.

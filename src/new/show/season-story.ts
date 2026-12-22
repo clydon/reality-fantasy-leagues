@@ -1,6 +1,7 @@
 import { nextUp } from "@/lib/game/next-up";
 import type { GameView, TableRow } from "../data";
 import { someNamed } from "@/lib/game/people-named";
+import { levelWords } from "@/lib/game/level-split";
 
 // How a season went, in numbers every end-of-season surface says the same way (round e3r, docs/design-round/e3r-spec.md §2-§5:
 // Tonight's finished card, the Final tab, the standings, the reveal's end). E3's review: "nothing says how the champion won", and a
@@ -83,7 +84,7 @@ export function finishLine(table: TableRow[], you: TableRow): string {
   const behind = table.filter((r) => r.playerId !== you.playerId && r.total <= you.total).sort((a, b) => b.total - a.total)[0] ?? null;
   const first = (r: TableRow) => r.name.split(" ")[0];
   if (!ahead) {
-    if (behind && behind.total === you.total) return `Tied for 1st with ${first(behind)}`;
+    if (behind && behind.total === you.total) return behind.place === you.place ? `Tied for 1st with ${first(behind)}` : `Won · ${levelWords(you.split, first(behind), true).replace(/^./, (c) => c.toLowerCase())}`;
     return behind ? `Won by ${plural(you.total - behind.total, "point")} over ${first(behind)}` : "You won";
   }
   const place = you.rank.startsWith("T") ? `tied ${ordinal(you.place)}` : ordinal(you.place);

@@ -15,7 +15,17 @@ const andThen = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, 
 
 /** The line under a game's name: what you do, then how you win ("Start 3 each episode · first to 85 wins"), in every state. `slots`: how
  *  many your lineup starts, where the game's own number isn't known. `words`: the show's for its people and its groups. */
-export function headLine(wg: Pick<GameView, "page"> & Partial<Pick<GameView, "teams">>, episode: string, slots: number | null = null, words: { people: string; group: string } = { people: "people", group: "group" }): string {
+export function headLine(wg: Pick<GameView, "page"> & Partial<Pick<GameView, "teams" | "table">>, episode: string, slots: number | null = null, words: { people: string; group: string } = { people: "people", group: "group" }): string {
+  const line = headWords(wg, episode, slots, words);
+  // Nobody else in it (lane 7 part 19): what you do, and no winning over anyone.
+  if (wg.table?.length !== 1) return line;
+  return line
+    .replace(/ · (?:most points|most lines|the biggest bank|longest streak|the most valuable team) wins$/, "")
+    .replace(/ · last one standing$/, "")
+    .replace(/(first to \S+) wins$/, "$1")
+    .replace(/ · you win or lose together$/, wg.page.facts.lives ? ` · ${plural(wg.page.facts.lives, "life", "lives")}` : "");
+}
+function headWords(wg: Pick<GameView, "page"> & Partial<Pick<GameView, "teams">>, episode: string, slots: number | null, words: { people: string; group: string }): string {
   const { page } = wg;
   const f = page.facts;
   const each = `each ${episode.toLowerCase()}`;

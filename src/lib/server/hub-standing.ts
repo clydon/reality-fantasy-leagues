@@ -67,6 +67,8 @@ function standingOf(
     ...(r.outAt != null || r.lives === 0 ? { out: true } : {}),
     ...(r.lives !== undefined ? { lives: r.lives ?? null } : {}),
     ...(r.record ? { record: { wins: r.record.wins, losses: r.record.losses, ties: r.record.ties } } : {}),
+    ...(r.split && !r.side ? { split: r.split } : {}),
+    ...(r.alone !== undefined ? { alone: r.alone } : {}),
   })).flatMap((row) => {
     const on = usersOf(row.seat);
     return on.length > 1 ? on.map((u) => ({ ...row, userId: u })) : [row];

@@ -170,6 +170,7 @@ function YourGamesHere({ show }: { show: ShowData }) {
       when: (iso) => lockTime(Date.parse(iso)),
       draft: drafts.find((d) => d.leagueId === g.leagueId),
       waivers: wv.data?.games.find((w) => w.leagueId === g.leagueId),
+      twist: show.moves.find((m) => m.kind === "twist" && m.leagueId === g.leagueId),
     });
     if (ms.length) moves.set(g.leagueId, ms);
   }

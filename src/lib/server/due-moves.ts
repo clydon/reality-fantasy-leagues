@@ -6,6 +6,7 @@ import { MEMBER_IMMEDIATE_SQL } from "./guard";
 import { leagueStates } from "./league-states";
 import { watchMark } from "./own-pace-seats";
 import { readOnce } from "./read-once";
+import { twistRows } from "./twists";
 import type { Pool } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
 
@@ -54,7 +55,7 @@ export async function dueMoves(userId: string, opts: { leagueId?: string } = {})
           : r.immediate
             ? null
             : (r.results_seen_through ?? 0);
-        let own = actionItems(r.state, r.player_id, seen, { commissioner: r.role === "commissioner" });
+        let own = actionItems(r.state, r.player_id, seen, { commissioner: r.role === "commissioner", ...(await twistRows(db as unknown as Pool, r.state, r.id)) });
         // Playing at their own pace (docs/PLAN-own-pace-games.md): the episode that aired while they haven't watched it is still
         // theirs to set, read from the league as it stood at airtime (nothing of its results), due by the next one's air time. The
         // next episode's lineup or pick waits behind it, as it would behind a reveal.

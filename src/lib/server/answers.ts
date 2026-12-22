@@ -1496,9 +1496,9 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
         : [
             mark === "right"
               ? q.share === "only"
-                ? alsoRight.length ? `${rights.length > 1 ? `${alsoRight.length > 1 ? `${alsoRight.length} others were` : `${alsoRight[0]} was`} right too` : `${someNamed(alsoRight)} said it too`}, so it pays nobody` : "Only you had it"
+                ? alsoRight.length ? `${rights.length > 1 ? `${alsoRight.length > 1 ? `${alsoRight.length} others were` : `${alsoRight[0]} was`} right too` : `${someNamed(alsoRight)} said it too`}, so it pays nobody` : others.length ? "Only you had it" : null
                 : q.share === "split"
-                  ? alsoRight.length ? `Split with ${someNamed(alsoRight)}` : "Only you had it"
+                  ? alsoRight.length ? `Split with ${someNamed(alsoRight)}` : others.length ? "Only you had it" : null
                   : q.settle?.by === "players" ? "Most of you said it" : null
               : was,
             mark === "wrong" && q.share && alsoRight.length ? `${someNamed(alsoRight)} ${q.share === "split" && alsoRight.length > 1 ? "split it" : "took it"}` : null,

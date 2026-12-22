@@ -29,4 +29,14 @@ function pickAskOf(game) {
   return pickAsk({ each: get.each || 1, second: !!get.second, stays: get.by === "pick" && !(game.score && game.score.by === "moments") });
 }
 
-module.exports = { pickAsk, pickSet, pickAskOf };
+/** Why the top scorer's twist is theirs, from its rule (game-spec twistOf) and the episode that decided it: "You scored most in Ep 8",
+ *  "You scored least in Ep 8", "You lead after Ep 8", "You're last after Ep 8"; someone else's by `name` ("Riley leads after Ep 8"). `tied`: level
+ *  with someone on the episode, the standings chose them: "scored most" beside "+5.5 points · same as everyone" read as false. */
+function twistWhy(cfg, n, name, tied) {
+  const bottom = !!cfg && cfg.who === "bottom";
+  if (tied) return `${name || "You"} tied for ${bottom ? "least" : "most"} in Ep ${n}, ${bottom ? "behind" : "ahead"} overall`;
+  if (cfg && cfg.by === "total") return `${name ? `${name} ${bottom ? "is last" : "leads"}` : bottom ? "You're last" : "You lead"} after Ep ${n}`;
+  return `${name || "You"} scored ${bottom ? "least" : "most"} in Ep ${n}`;
+}
+
+module.exports = { pickAsk, pickSet, pickAskOf, twistWhy };

@@ -4,6 +4,7 @@ import type { CastFace, GameView, TableRow } from "../game-view";
 import type { MainBlock } from "./grammar";
 import { num } from "../glance";
 import { compileGame, has, type GamePage } from "./compile";
+import { twistWhy } from "@/lib/game/move-words.js";
 
 // A game's own page, as blocks (docs/PLAN-start-a-game-gpt.md U1; the U0 mocks' render-hi.js, "The broadcast segment"): the
 // compiled page (compile.ts: what the spec says goes where) read against the game as this seat may see it (game-view.ts: the
@@ -146,7 +147,7 @@ export interface PageContext {
   /** Your secret role (the roles route, secret-roles.ts): never anyone else's before the reveal. */
   roles?: { name: string; count?: number; dealt: boolean; mine: { role: string; points: number | null; mates: { name: string }[] | null } | null; revealed: { at: number; holders: { name: string }[] } | null } | null;
   /** The top scorer's twist (the twist route, twists.ts): the episode being chosen for, whether it's yours, and what's been played. */
-  twist?: { options: { id: string; name: string; times: number }[]; next: { episode: number; closesAt: string | null; youChoose: boolean; choice: string | null } | null; played: { episode: number; name: string | null; by: { name: string } | null }[] } | null;
+  twist?: { /** Whose it is (game-spec twistOf). */ who?: string; by?: string; options: { id: string; name: string; times: number }[]; next: { episode: number; closesAt: string | null; youChoose: boolean; choice: string | null; tied?: boolean } | null; played: { episode: number; name: string | null; by: { name: string } | null }[] } | null;
   /** A game in stages: its stages' own games (each a league), as the show's games have them. */
   stageGames?: { leagueId: string; name: string; over: boolean; airsAt: string | null }[];
 }
@@ -368,7 +369,7 @@ function stripOf(g: GameView, page: GamePage, phase: Phase, ctx: PageContext): S
   // The top scorer's twist, while it's yours to choose: chosen on the page.
   const tw = ctx.twist?.next;
   if (tw?.youChoose) {
-    const lock = `You topped ${epShort(E)} ${tw.episode - 1}${tw.closesAt ? ` · by ${ctx.when(tw.closesAt)}` : ""}`;
+    const lock = `${twistWhy(ctx.twist, tw.episode - 1, null, tw.tied)}${tw.closesAt ? ` · by ${ctx.when(tw.closesAt)}` : ""}`;
     const chosen = tw.choice ? ctx.twist!.options.find((o) => o.id === tw.choice)?.name : null;
     return chosen
       ? { kind: "twist", tag: "Set", tone: "quiet", title: `Your twist: ${chosen}`, line: `${epName(ctx.words, tw.episode)} · change it until it locks`, due: false, inPlace: true, go: { twist: true } }

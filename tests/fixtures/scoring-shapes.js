@@ -75,7 +75,9 @@
 // tests/pool-parts.test.js; `--diff --ref=702bf05a~1` lists them. The co-op read's nights (lane 4 part 4, b3dfa311: each night's
 // answers on the co-op view, a read only) moved 54 reads of q-coop-one, q-coop-most and q-coop-all: walk.coop.nights, null
 // before, every other field the same; recorded by the main session at the release-1 merge. Proven in tests/coop.test.js;
-// `--diff --ref=b3dfa311~1` lists them:
+// `--diff --ref=b3dfa311~1` lists them. What split two level on a game's number (lane 7 part 19, level-split.ts: a words' field, no
+// place or total) moved 50 reads of q-lives, q-matchups, q-matchups-playoffs, q-outside-lives and q-race-lives: table rows' `split`,
+// null before, every other field the same. Proven in tests/level-split.test.js; `--diff --ref=40f8c1ac` lists them:
 //   node tests/fixtures/scoring-shapes.js --write [--ref=<git ref>]      the record, from this tree's engine (or the ref's)
 //   node tests/fixtures/scoring-shapes.js --print <shape> <seat|-> <mark|-|all> [--ref=<git ref>]   one read, in full
 //   node tests/fixtures/scoring-shapes.js --diff [<shape>] [--ref=d5222e68]   where this tree's reads part from the ref's (the

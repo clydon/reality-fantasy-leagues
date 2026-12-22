@@ -47,6 +47,8 @@
 // --lines (lane 7 part 15; every state but the draft): W23 Over or Under, Start a game's one season question ("Idols played this
 // season: over or under 6.5?"), alex and sam over, riley and jordan under, on the season's own moments.
 // --people=12 (lane 7 part 18): every game's four seats made that many (more-people.js), for each view's look with twelve.
+// --people=1 (lane 7 part 19): alex alone in every game one person can play, the games that need two taken away.
+// --twist (lane 7 part 19, with --pairwise): W14b's next twist still to choose, whoever scored most to choose it (the up line says who).
 // --through=7: the state's shape with results through another episode (a night whose votes research is sure of, for the bounty).
 // --held: alex one episode short of the latest results (the bell, the push and Home must say only "Episode N results are ready").
 // Real pictures (the user, 2026-12-19): real-pictures.js's made-up profile pictures, first names, the couch's league art and the
@@ -1308,7 +1310,19 @@ async function down(pool) {
   await nf.down(pool);
 }
 
-module.exports = { up, down, notices, moves, settle, waivers, draftOn, only, STATES, WITNESS };
+/** `--twist`: W14b's twist for the next episode left to choose, and who by (whoever scored most in the last one). */
+async function twistOpen(pool, w) {
+  const id = w.leagues.W14b;
+  await pool.query("DELETE FROM twist_choices WHERE league_id = $1 AND episode > $2", [id, w.through]);
+  const { rows } = await pool.query("SELECT state FROM leagues WHERE id = $1", [id]);
+  const { rows: filed } = await pool.query("SELECT episode, player_id, twist, how FROM twist_choices WHERE league_id = $1", [id]);
+  const s = S.migrateLeagueState(rows[0].state);
+  for (const r of filed) s.episodes.find((e) => e.number === r.episode).twist = { id: r.twist, by: r.player_id, how: r.how };
+  const who = S.TwistLogic.chooserAt(s, w.through + 1);
+  return s.players.find((p) => p.id === who.playerId)?.name ?? who.why;
+}
+
+module.exports = { up, down, notices, moves, settle, waivers, draftOn, only, twistOpen, STATES, WITNESS };
 
 /** `--real` (the main session, 2026-12-21 12:55 PM: real faces get the real season): Survivor 51 as it happened, from the Tonight
  *  round's local snapshot (tonight-round-world.js snapshot; never committed): its cast, who went home when, the finalists and the
@@ -1330,7 +1344,10 @@ if (require.main === module) {
     if (cmd === "up") {
       const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets"), predict: args.includes("--predict"), goals: args.includes("--goals"), short: args.includes("--short"), rules: args.includes("--rules"), eve: args.includes("--eve"), auction: args.includes("--auction"), lines: args.includes("--lines"), trivia: args.includes("--trivia"), captainless: args.includes("--captainless"), real: realSeason(args.includes("--real")), through: arg("through", null) == null ? null : Number(arg("through", null)) });
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS, as the rest of the file
-      if (arg("people", null)) Object.assign(w.users, await require("./more-people").add(pool, w, { people: Number(arg("people")) }));
+      if (arg("people", null) === "1") console.log(`[game-types] alone in ${(await require("./more-people").alone(pool, w)).join(", ")}`);
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS, as the rest of the file
+      else if (arg("people", null)) Object.assign(w.users, await require("./more-people").add(pool, w, { people: Number(arg("people")) }));
+      if (args.includes("--twist")) console.log(`[game-types] W14b: Ep ${w.through + 1}'s twist is ${await twistOpen(pool, w)}'s to choose`);
       const out = arg("out", path.join(".ui-atlas", "game-types", "world.json"));
       fs.mkdirSync(path.dirname(out), { recursive: true });
       for (const n of w.notes ?? []) console.log(`[game-types] ${n}`);

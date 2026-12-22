@@ -63,6 +63,7 @@ const MOVE_TAG: Record<string, string> = {
   calls: "Call it",
   questions: "Sheet",
   pickup: "Waivers",
+  twist: "Twist",
   draftTurn: "Draft",
   blindDraft: "Draft",
   lateJoin: "Start",
@@ -85,6 +86,7 @@ export function moveLine(m: Move, show?: HomeShow) {
   if (m.kind === "calls") return `your ${name} calls ${when ? `close ${when}` : "are due"}`;
   if (m.kind === "questions") return `your ${name} sheet ${when ? `locks ${when}` : "is due"}`;
   if (m.kind === "squares") return `your ${name} squares ${when ? `lock ${when}` : "are open"}`;
+  if (m.kind === "twist") return `your ${name} twist ${when ? `closes ${when}` : "is yours to choose"}`;
   if (m.kind === "pickup") return `${name} waivers ${when ? `close ${when}` : "are open"}`;
   return m.text.charAt(0).toLowerCase() + m.text.slice(1);
 }
@@ -260,7 +262,7 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
             : // "Couch Cup · Mon 8:00 PM": the game by its own name and the lock on one line (Home's round), the couch's count when
               // the lock is the airtime the head already says.
               // The episode it's for counts more: said beside the game (lane 7 part 17), since the move is the title.
-              [move.leagueName, todo, (hub?.games ?? []).find((h) => h.leagueId === move.leagueId)?.counts?.replace(/^Ep \d+ /, "").replace(/^F/, "f") ?? null, lock && lockAt != null ? `${move.kind !== "pickup" ? "Locks" : show.sportsLeague ? "Due" : "Choose by"} ${airTime(lockAt)}` : null].filter(Boolean).join(" · "),
+              [move.leagueName, todo, (hub?.games ?? []).find((h) => h.leagueId === move.leagueId)?.counts?.replace(/^Ep \d+ /, "").replace(/^F/, "f") ?? null, lock && lockAt != null ? `${move.kind === "twist" ? "Choose by" : move.kind !== "pickup" ? "Locks" : show.sportsLeague ? "Due" : "Choose by"} ${airTime(lockAt)}` : null].filter(Boolean).join(" · "),
       // A sport's game opens its own page (its season's Tonight is the league's page: round 21's two taps to the picks), on the move.
       // The rest of your games under it (part 13's check: one pick due hid how every other game stood, a last life among them): two at
       // most, in danger first, never one whose own move is due (that's the "Also" line's).
