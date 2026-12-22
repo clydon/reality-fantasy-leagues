@@ -111,7 +111,9 @@ export function liveWords(g: GameView, live: NonNullable<GameView["weekLive"]>, 
   const theirsToCome = theirs.filter(([, p]) => p.state === "pre").length + (live.theirsHidden ?? 0);
   const d1 = (x: number) => x.toFixed(1).replace("-", "−");
   const who = themName ?? "They";
-  const lead1 = Math.abs(lead) < 0.05 ? "Level" : lead > 0 ? `You lead by ${d1(lead)}` : `${who} ${who === "You" ? "lead" : "leads"} by ${d1(-lead)}`;
+  // Against the others' middle score there's nobody's number to lead till the week is in (lane 6 part 63: "You lead by 72.6").
+  const alone = live.them === null;
+  const lead1 = alone ? `${d1(live.you)} so far` : Math.abs(lead) < 0.05 ? "Level" : lead > 0 ? `You lead by ${d1(lead)}` : `${who} ${who === "You" ? "lead" : "leads"} by ${d1(-lead)}`;
   // By the roster's last name where the read stamps it (castLast: "St. Brown", never a two-word first name's second word).
   const surname = (id: string) => {
     const c = g.cast.find((x) => x.id === id);
@@ -123,7 +125,7 @@ export function liveWords(g: GameView, live: NonNullable<GameView["weekLive"]>, 
   const onWords = on.length === 1 ? `${surname(on[0])} on now` : on.length ? `${on.length} of yours on now${both ? `, ${comers.length} to come` : ""}` : null;
   // One to come by name, as one on now (the part 9 cold read: "1 of yours to come" never said Jacobs).
   const comeWords = [both ? null : toCome === 1 ? `${surname(comers[0])} to come` : toCome ? `${toCome} of yours to come` : null, held.length === 1 ? `${surname(held[0])} hidden` : held.length ? `${held.length} of yours hidden` : null].filter(Boolean).join(" · ") || null;
-  if (!left && !theirsLeft) return `${lead > 0 ? `You're up ${d1(live.you)} to ${d1(live.them ?? 0)}` : lead < 0 ? `You're down ${d1(live.you)} to ${d1(live.them ?? 0)}` : lead1} · final once the box scores are in`;
+  if (!left && !theirsLeft) return `${alone ? `Your ${d1(live.you)} is in` : lead > 0 ? `You're up ${d1(live.you)} to ${d1(live.them ?? 0)}` : lead < 0 ? `You're down ${d1(live.you)} to ${d1(live.them ?? 0)}` : lead1} · final once the box scores are in`;
   if (themName && !theirsLeft && lead > 10 * left) return ["You've clinched it", `up ${d1(lead)}`, onWords, comeWords].filter(Boolean).join(" · ");
   if (themName && !theirsLeft && lead <= 0) return [lead1, `you need ${d1(-lead + 0.1)} more`, onWords, comeWords].filter(Boolean).join(" · ");
   if (themName && !left && theirsLeft && lead < 0 && -lead > 10 * theirsLeft) return `${who} ${who === "You" ? "have" : "has"} clinched it · down ${d1(-lead)} · you're all played`;

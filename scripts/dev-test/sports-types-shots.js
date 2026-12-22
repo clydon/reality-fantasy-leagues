@@ -21,7 +21,8 @@
 //   show-<key>  (--slides=N: and its reveal's next N slides) a world game's page with its Show the score tapped (a season's: its held week's Show <it>'s results; the sports
 //               reveal: it shows on the account, so shoot it last)
 //   lineup      the Season league's lineup sheet (Change your lineup), with --run= a taped seat's at its checkpoint
-//   page-<key>  any game's page by its key in world.json (page-callEJ: Eagles at Jets' Call it; page-week: the Pick'em)
+//   page-<key>  any game's page by its key in world.json (page-callEJ: Eagles at Jets' Call it; page-week: the Pick'em);
+//               page-<key>@<event> opened from one of its games (page-h2h@EJ, or an event's own id: `?on=`, lane 6 part 63)
 //   draft-<key> a world game's draft room (its season's: lane 6 part 59)
 //   bar-<key>   a game's page scrolled past its title card (the bar that stays)    settings-<key>  its Game settings (the gear)
 //   lineup-<key> a world game's lineup sheet (Change your lineup), as `lineup` the Season league's
@@ -110,7 +111,7 @@ const firstView = (p) =>
     return out.join(" · ");
   });
 
-const game = (k) => WORLD.games[k] ?? WORLD.asks?.[k];
+const game = (key) => ((k) => WORLD.games[k] ?? WORLD.asks?.[k])(key.split("@")[0]);
 /** The season's card (its heading, the race graph, the grid) scrolled to the top of the phone's view. */
 const toRace = (p) =>
   p.evaluate(() => {
@@ -120,7 +121,9 @@ const toRace = (p) =>
     window.scrollBy({ top: -76, behavior: "instant" });
     return true;
   });
-const page = (k) => (game(k) ? `/show/${game(k).seasonId}/game/${game(k).leagueId}` : null);
+/** An event by its key in the world ("EJ"), or its own id. */
+const EVENT = (k) => (WORLD.events ?? {})[k] ?? k;
+const page = (k) => (game(k) ? `/show/${game(k).seasonId}/game/${game(k).leagueId}${k.includes("@") ? `?on=${EVENT(k.split("@")[1])}` : ""}` : null);
 const matchup = (e) => `/league/${LEAGUE}/game/${WORLD.events[e]}`;
 
 // lineup-<key> (lane 6 part 27): any world game's lineup sheet (its number head says what its numbers are), as `lineup` the Season's.

@@ -101,6 +101,7 @@ export function PlayerRow({
   end,
   data,
   unit = false,
+  projected = false,
   className = "",
 }: {
   row: TableRow;
@@ -115,11 +116,14 @@ export function PlayerRow({
   data?: Record<string, string | undefined>;
   /** Rows that don't share one column (each its own position's number): the number says its unit ("YDS/G") under it. */
   unit?: boolean;
+  /** The number is this game's projection, so the season's under it says it's the season's: "21.1 a game so far" ("126.3 in 6 games" under a
+   *  projection read as part of it: lane 6 part 63). */
+  projected?: boolean;
   className?: string;
 }) {
   let total = 0;
   if (col) for (const k in col.of) total += (r.stats[k] ?? 0) * col.of[k];
-  const how = col && col.per === "game" && r.games ? `${Math.round(total * 10) / 10} in ${r.games} ${r.games === 1 ? "game" : "games"}` : null;
+  const how = projected && col && r.games ? `${Math.round((total / r.games) * 10) / 10} a game so far` : col && col.per === "game" && r.games ? `${Math.round(total * 10) / 10} in ${r.games} ${r.games === 1 ? "game" : "games"}` : null;
   return (
     <li {...data} className={`relative flex min-h-16 items-center gap-1 border-b border-border pl-4 pr-3 ${why ? "opacity-55" : ""} ${className}`}>
       <button type="button" data-open-row={r.id} onClick={onOpen} aria-label={`${r.name}${r.sub ? `, ${r.sub}` : ""}${col ? `, ${shown(col, value)} ${col.label.toLowerCase()}` : ""}. Open`} className="nd-press grid min-h-16 min-w-0 flex-1 grid-cols-[36px_1fr_auto] items-center gap-2.5 text-left">

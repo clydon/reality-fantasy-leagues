@@ -521,6 +521,7 @@ function DraftList({
               value={v}
               bar={best > 0 && v ? Math.min(1, v / best) : 0}
               lead={!!v && v === best}
+              projected={!!projected}
               onOpen={() => onTap(c)}
               data={{ "data-tile": c.id, "data-draft-row": c.id, "aria-current": on ? "true" : undefined }}
               className={on ? "bg-secondary shadow-[inset_0_0_0_2px_var(--chyron-line)]" : ""}

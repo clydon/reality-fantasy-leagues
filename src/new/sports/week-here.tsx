@@ -26,8 +26,10 @@ const sideOf = (v: unknown): string | null => (v && typeof v === "object" ? (((v
  *  `you` (lane 6 part 54, the main session: an underline read as decoration): your pick is your face the same way, on the same corner
  *  (a face on the home side's left corner met theirs on the away side's right); a team you both picked carries both, yours just left
  *  of theirs. A settled game says what it did to the race ("Sam +1"). `episode`: the week the matchup is on at your mark (part 54: held
- *  at Week 11 after Week 12's finals, the door said "Week 12" over Week 13's games), else this week's. */
-export function WeekHere({ seasonId, leagueId, otherwise, watching = null, ahead = null, against = null, you = null, episode = null }: { seasonId: string | null; leagueId: string; otherwise: ReactNode; watching?: string | null; ahead?: string | null; against?: { id: string; name: string; userId: string | null } | null; you?: { id: string; name: string; userId: string | null } | null; episode?: number | null }) {
+ *  at Week 11 after Week 12's finals, the door said "Week 12" over Week 13's games), else this week's.
+ *  `first`, `onOpen` (lane 6 part 63, a head-to-head pick'em's own page: on-this-game.tsx): the game the page was opened from leads, lifted;
+ *  a row opens its matchup. */
+export function WeekHere({ seasonId, leagueId, otherwise, watching = null, ahead = null, against = null, you = null, episode = null, first = null, onOpen }: { seasonId: string | null; leagueId: string; otherwise: ReactNode; watching?: string | null; ahead?: string | null; against?: { id: string; name: string; userId: string | null } | null; you?: { id: string; name: string; userId: string | null } | null; episode?: number | null; first?: string | null; onOpen?: (event: string) => void }) {
   const q = slateQuestion(useGameQuestions(seasonId, leagueId, episode, !!seasonId).data?.questions);
   const theirs = against ? ((q as { people?: { playerId: string; answer?: unknown }[] } | null)?.people?.find((p) => p.playerId === against.id)?.answer ?? null) : null;
   const theirsOf = (id: string) => (theirs && typeof theirs === "object" && !Array.isArray(theirs) ? sideOf((theirs as Record<string, unknown>)[id]) : null);
@@ -35,8 +37,10 @@ export function WeekHere({ seasonId, leagueId, otherwise, watching = null, ahead
   const listed = useListedGames(games);
   const scoreOf = useGameScores();
   if (!q || !games?.length) return <>{otherwise}</>;
+  // Opened from one of them (`first`): that game first, lifted, the rest in their order.
+  const ordered = first && games.some((g) => g.id === first) ? [...games.filter((g) => g.id === first), ...games.filter((g) => g.id !== first)] : games;
   const mine = q.mine && typeof q.mine === "object" && !Array.isArray(q.mine) ? (q.mine as Record<string, unknown>) : {};
-  const rows = games.map((g) => {
+  const rows = ordered.map((g) => {
     const w = listed.get(g.id) ?? null;
     const pick = sideOf(mine[g.id]);
     const final = !!w && (w.state === "post" || w.final);
@@ -59,7 +63,7 @@ export function WeekHere({ seasonId, leagueId, otherwise, watching = null, ahead
   const race = against && (shown.length || on) ? raceWords(yoursNow, theirsNow, against.name.split(" ")[0]) : null;
   const raceTail = [race ? `${yoursNow} right to ${theirsNow}${on ? " as it stands" : ""}` : null, hidden ? `${hidden} hidden` : null].filter(Boolean).join(" · ");
   return (
-    <div data-week-here className="pointer-events-none relative">
+    <div data-week-here className={`relative ${onOpen ? "" : "pointer-events-none"}`}>
       {race ? (
         <p data-week-here-race className="mt-1 text-detail text-muted-foreground">
           <b className="font-semibold text-foreground">{race}</b>
@@ -99,7 +103,8 @@ export function WeekHere({ seasonId, leagueId, otherwise, watching = null, ahead
           const says = swing ?? (state === "right" ? "Right" : state === "wrong" ? (pick ? "Wrong" : "No pick") : state === "hidden" ? "Hidden" : state === "watching" ? "Watching" : state === "void" ? "Called off" : state === "live" ? "Live" : when);
           const yours = pick ? (w?.sides.find((x) => x.id === pick)?.abbreviation ?? g.sides.find((x) => x.id === pick)?.name ?? null) : null;
           return (
-            <li key={g.id} data-week-here-game={g.id} data-week-here-state={state} className={`flex items-center gap-2 py-1.5 ${state === "wrong" && !against ? "opacity-55" : ""}`}>
+            <li key={g.id} data-week-here-game={g.id} data-week-here-state={state} className={`relative flex items-center gap-2 ${onOpen ? "min-h-12 py-2" : "py-1.5"} ${g.id === first ? "-mx-2 rounded-[4px] bg-secondary px-2" : ""} ${state === "wrong" && !against ? "opacity-55" : ""}`}>
+              {onOpen && <button type="button" data-week-here-open={g.id} aria-label={`Open ${wa?.short ?? a?.name} at ${wh?.short ?? h?.name}`} onClick={() => onOpen(g.id)} className="nd-press absolute inset-0 z-[1] rounded-[4px]" />}
               {mark(a?.id, wa, a?.name)}
               {mark(h?.id, wh, h?.name)}
               <span className="min-w-0 flex-1 truncate text-row">

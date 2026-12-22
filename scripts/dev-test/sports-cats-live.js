@@ -17,6 +17,8 @@
 //     and ESPN's predictor, as a game's is before its start);
 //   - baseball with --over (lane 6 part 62): the whole recording, kept as the finals job keeps it, so roto's chip and door are read at a
 //     game's final (and at the season's end: the world with one week left);
+//   - basketball with --over (lane 6 part 63, categories head to head at a game's final): the plays through the 4th, every column of the
+//     box theirs added up, final an hour and three quarters ago, kept through the finals job;
 //   - with --rest: the week's other games over a day before it (last week's lines), so this one ends the week, and on the world's last
 //     week the season;
 //   - football with --over (lane 6 part 58, a lineup's head to head behind live on a game over live): the whole recording, begun 5
@@ -45,6 +47,8 @@ const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) || "").
 const WORLD = arg("world", ".ui-atlas/sports-cats/world.json");
 const KEY = arg("game", "h2h");
 const EVENT = "975001";
+/** A basketball game's final with --over, away then home. */
+const FULL = [84, 79];
 const PRE = process.argv.includes("--pre");
 const OVER = process.argv.includes("--over");
 const LATER = process.argv.includes("--later") || !!arg("later", "");
@@ -107,31 +111,39 @@ async function up() {
   const next = rows[0];
   if (!next) throw new Error("Every week is played: bring the world up with --completed below its --events");
   const kind = KINDS[league.split("/")[0]] ?? KINDS.basketball;
-  if (OVER && kind === KINDS.basketball) throw new Error("--over is football's and baseball's (sports-cats-world.js --games=season|bb|roto)");
   const kick = new Date(Date.now() + (PRE ? 2 * 60 : OVER ? -5 * 60 : -40) * 60_000);
   const [away, home] = kind.teams;
   // Basketball on: the season's castaways are the game's athletes (an espn id each, alternately on each side), the plays theirs.
   let plays = null;
   let box = null;
+  let score = kind.score;
   if (!PRE && kind === KINDS.basketball) {
     const { rows: cast } = await db.query("SELECT id, name FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [g.seasonId]);
     const people = cast.map((c, i) => ({ id: `976${String(i + 1).padStart(4, "0")}`, name: c.name, row: c.id }));
     const sides = kind.teams.map((t, k) => ({ id: t.id, people: people.filter((_, i) => i % 2 === k) }));
     // Each on their side's team (its name: a game's "yours on it" reads a castaway's team), the bench's own none.
     for (const [k, t] of sides.entries()) for (const x of t.people) await db.query("UPDATE season_cast SET provider_ids = COALESCE(provider_ids, '{}'::jsonb) || jsonb_build_object('espn', $2::text), tribe_name = $3 WHERE id = $1 AND tribe_name IS NULL", [x.row, x.id, kind.teams[k].name]);
-    plays = fakeEspn.basketballPlays({ teams: sides, score: [kind.score[1], kind.score[0]], from: kick.getTime(), to: Date.now() - 60_000, period: kind.clock.period, clock: kind.clock.display });
+    plays = fakeEspn.basketballPlays({ teams: sides, score: OVER ? FULL : [kind.score[1], kind.score[0]], from: kick.getTime(), to: OVER ? ENDED : Date.now() - 60_000, period: OVER ? 4 : kind.clock.period, clock: OVER ? "0:00" : kind.clock.display });
     // Its box score too (who's on each side; the server keeps a live game's lines only with one, as ESPN's always has): each
     // athlete's points, the plays' own.
     const pts = new Map();
     for (const p of plays) if (p.scoringPlay) pts.set(p.participants[0].athlete.id, (pts.get(p.participants[0].athlete.id) ?? 0) + p.scoreValue);
     box = Object.fromEntries(sides.map((t) => [t.id, { labels: ["PTS"], rows: t.people.map((x) => ({ id: x.id, name: x.name, position: "G", stats: [String(pts.get(x.id) ?? 0)] })) }]));
+    // Over (lane 6 part 63): the final's correction reads every column, so the box says all the plays added up to.
+    if (OVER) {
+      const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
+      const sport = jiti("../../src/lib/sports/index.ts").sportOf(league);
+      const lines = sport.reduce(sport.readPlays({ header: { competitions: [{ competitors: sides.map((t, k) => ({ homeAway: k ? "home" : "away", team: { id: t.id } })) }] }, plays }), undefined, sides.map((t) => t.id)).lines;
+      const n = (id, k) => String(lines[id]?.[k] ?? 0);
+      box = Object.fromEntries(sides.map((t) => [t.id, { labels: ["PTS", "FG", "3PT", "FT", "REB", "AST", "TO", "STL", "BLK", "OREB", "DREB"], rows: t.people.map((x) => ({ id: x.id, name: x.name, position: "G", stats: [n(x.id, "PTS"), `${n(x.id, "FGM")}-${n(x.id, "FGA")}`, `${n(x.id, "3PM")}-${n(x.id, "3PA")}`, `${n(x.id, "FTM")}-${n(x.id, "FTA")}`, n(x.id, "REB"), n(x.id, "AST"), n(x.id, "TO"), n(x.id, "STL"), n(x.id, "BLK"), n(x.id, "OREB"), n(x.id, "DREB")] })) }]));
+      score = [FULL[1], FULL[0]];
+    }
   }
   // Baseball on (lane 6 part 45, roto behind live): a recorded MLB game's plays through the middle of the 5th (tests/fixtures/espn/
   // mlb-401907924.json, ESPN's pitch-by-pitch), its wallclocks spread over the 40 minutes since the start, and its box's people the
   // season's castaways: each recorded athlete given a castaway's espn id (976xxxx), batters to hitters and pitchers to pitchers,
   // the drafted ones first, a person at a time, so everyone has someone on it. The text and the box keep the recording's names (the
   // baseball reader finds runners by them); the app shows the castaways'. The score is the plays' own at the cut.
-  let score = kind.score;
   if (!PRE && kind === KINDS.baseball) {
     const rec = JSON.parse(fs.readFileSync("tests/fixtures/espn/mlb-401907924.json", "utf8"));
     const cut = rec.plays.findIndex((p) => p.period.type === "Bottom" && p.period.number === 5);

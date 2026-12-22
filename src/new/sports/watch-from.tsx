@@ -5,7 +5,7 @@ import { ChevronDown, ChevronRight, Eye, Gamepad2, Play as PlayIcon } from "luci
 import { momentAtClock, playAt, playMoment } from "@/lib/sports/clock";
 import { readsAtMoment } from "@/lib/sports/moment-read";
 import type { Play } from "@/lib/sports/sport";
-import { recapStanding } from "@/lib/sports/game-glance";
+import { recapStanding, recapYours } from "@/lib/sports/game-glance";
 import { kindOf } from "@/lib/game/spans";
 import type { RedditComment } from "@/lib/server/reddit";
 import { useCouchGames, useGameSeasons, useLeagueRoom, useRedditBest, useGameViews, type RoomLine } from "../data";
@@ -19,7 +19,11 @@ import { clockSecs, countsDown, elapsedClock, gameTimeAt, mmss, periodSeconds, s
 import { periodOf } from "./scorebug";
 import { startWord } from "@/lib/sports/make-game";
 import { useResults } from "./results";
+import { holdingsOf } from "./watch-yours";
+import { castName } from "../show/moves";
+import { glanceCats } from "@/lib/sports/categories-view";
 import { SquaresBoard } from "./squares";
+import { rotoMine } from "./categories";
 
 // Coming to a game's watch along late or after (BACKLOG 306; docs/design-round/watch-along-late-journey.md, rounds 2 and 3):
 // - Watch from: the live view's first view when you've no clock on the game yet, held (nothing of the game shown): the periods and
@@ -353,7 +357,7 @@ export function Recap(p: {
   couchId: string | null;
   /** Your games on it, the row's (lane 6 part 31: the sports list of yours carries only games with a pick, so Squares and Pick a few
    *  were missing here). */
-  mine: { seasonId: string; leagueId: string }[];
+  mine: { seasonId: string; leagueId: string; episode: number }[];
   /** The game whose door brought you here, opened (a squares game to its board). */
   focus: string | null;
   startsAt: string | null;
@@ -422,7 +426,12 @@ export function Recap(p: {
             const standing = here ? recapStanding({ ...g, table: here.table, you: here.table.find((r) => r.you) ?? g.you }, held, here.chip ?? null) : recapStanding(g, held);
             const { badge, won } = standing;
             const sub = here && !held ? here.sub : standing.sub;
-            const seasonId = p.mine.find((m) => m.leagueId === g.leagueId)?.seasonId ?? null;
+            const mineIn = p.mine.find((m) => m.leagueId === g.leagueId) ?? null;
+            const seasonId = mineIn?.seasonId ?? null;
+            // What yours did in it (lane 6 part 63): your players on these two teams, or, once the season's over, its last week by categories.
+            const team = held || !mineIn ? [] : holdingsOf(g, mineIn.episode).filter((h) => h.team && p.sides.some((s) => s.name === h.team));
+            const cats = held || !g.over ? undefined : glanceCats(g);
+            const yours = (cats?.by === "roto" ? rotoMine(g)?.words : null) ?? recapYours({ team: team.map((h) => ({ name: castName({ name: h.name, role: h.role ?? "P", last: h.last }, { cast: team }), points: h.points, bench: h.bench || h.counts === false })), week: cats?.by === "roto" ? null : cats?.week, n: cats?.n });
             // Squares opens to its board (lane 6 part 31: its door at the final landed here, on a row with no board): the pays and whose
             // squares won, as on its page. Its row's door opens it; a tap folds it.
             const board = !!g.squares && !!seasonId;
@@ -438,6 +447,7 @@ export function Recap(p: {
                   <b className="block truncate text-row">{kindOf(g.name)}</b>
                   {/* Two lines rather than cut: a title game's says the race and who's still to play. */}
                   <small className="mt-0.5 line-clamp-2 block text-detail text-muted-foreground">{sub}</small>
+                  {yours && <small data-recap-yours className="mt-0.5 line-clamp-2 block text-detail text-foreground/85">{yours}</small>}
                 </span>
                 {badge && <span className={`flex-none text-detail font-bold ${won ? "text-good" : "text-muted-foreground"}`}>{badge}</span>}
               </>

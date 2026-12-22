@@ -643,7 +643,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
                 sides={sides}
                 score={st.score}
                 couchId={couch?.id ?? null}
-                mine={model.games.filter((g) => g.you.playing).map((g) => ({ seasonId: g.seasonId, leagueId: g.leagueId }))}
+                mine={model.games.filter((g) => g.you.playing).map((g) => ({ seasonId: g.seasonId, leagueId: g.leagueId, episode: g.episode }))}
                 focus={deep?.focus && deep.focus !== "calls" ? deep.focus : null}
                 startsAt={startedAt != null ? new Date(startedAt).toISOString() : null}
                 stoppedAt={stoppedAt}
@@ -1988,13 +1988,14 @@ function MatchHere({ g, episode = null, held = false, seasonId = null, watching 
 
 /** Yours on this game in a team game (a game-night draft, best ball: lane 6 part 21): each of your players on either side, their face,
  *  surname and number, the stats that scored most so far and their points; best ball's that count ticked. Behind live on your own
- *  clock, who they are alone (their points are the live game's). */
-function TeamHere({ g, episode, sides, league, held, lines }: { g: NonNullable<ReturnType<typeof useSeasonsGames>[number]["data"]>["games"][number]; episode: number | null; sides: Side[]; league: string; held: boolean; lines: Record<string, Stats> }) {
+ *  clock, who they are alone (their points are the live game's). `bare`: inside a card that draws its own edge (on-this-game.tsx), where
+ *  `none` says there's nobody. */
+export function TeamHere({ bare = false, none = null, g, episode, sides, league, held, lines }: { bare?: boolean; none?: string | null; g: NonNullable<ReturnType<typeof useSeasonsGames>[number]["data"]>["games"][number]; episode: number | null; sides: Side[]; league: string; held: boolean; lines: Record<string, Stats> }) {
   const names = new Set(sides.map((s) => s.name));
-  const team = episode == null ? [] : holdingsOf(g, episode).filter((h) => h.team && names.has(h.team));
-  if (!team.length) return null;
+  const team = episode == null ? [] : holdingsOf(g, episode).filter((h) => h.team && names.has(h.team)).sort((a, b) => Number(!!a.bench) - Number(!!b.bench));
+  if (!team.length) return none && sides.length ? <p className="pt-3 text-detail text-muted-foreground">{none}</p> : null;
   return (
-    <div data-sport-card-team className="pointer-events-none relative mt-3 border-t border-border pt-2.5">
+    <div data-sport-card-team className={`pointer-events-none relative pt-2.5 ${bare ? "" : "mt-3 border-t border-border"}`}>
       <p className="type-label text-muted-foreground">Yours on this game</p>
       <ul className="mt-1">
         {team.map((h) => (
@@ -2011,7 +2012,7 @@ function TeamHere({ g, episode, sides, league, held, lines }: { g: NonNullable<R
                 const side = sides.find((x) => x.name === h.team);
                 const who = [h.role, side?.abbr ?? side?.short].filter(Boolean).join(" · ");
                 // Live or behind, yards and touchdowns lead (box-words.ts leadLine, lane 6 part 47), so the two read alike.
-                const line = held ? (lineAt(h.id, lines, league) ?? who) : [h.counts ? "Counts" : h.counts === false ? "Just missed" : null, h.stats?.length ? leadLine(h.stats, league) : null].filter(Boolean).join(" · ") || who;
+                const line = held ? (lineAt(h.id, lines, league) ?? who) : [h.bench ? "Bench" : h.counts ? "Counts" : h.counts === false ? "Just missed" : null, h.stats?.length ? leadLine(h.stats, league) : null].filter(Boolean).join(" · ") || who;
                 return line ? (
                   <span className="flex min-w-0 items-center gap-1 text-detail text-muted-foreground">
                     {!held && h.counts && <Check className="size-3 flex-none text-good" strokeWidth={3} aria-label="Counts" />}
@@ -2020,7 +2021,7 @@ function TeamHere({ g, episode, sides, league, held, lines }: { g: NonNullable<R
                 ) : null;
               })()}
             </span>
-            {!held && <b className="type-num flex-none tabular-nums">{h.points == null ? "–" : fmt(h.points)}</b>}
+            {!held && <b className={`type-num flex-none tabular-nums ${h.bench ? "text-muted-foreground" : ""}`}>{h.points == null ? "–" : fmt(h.points)}</b>}
           </li>
         ))}
       </ul>

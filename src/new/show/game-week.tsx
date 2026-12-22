@@ -323,7 +323,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
               {anyLive ? <i aria-label="Live" className="size-1.5 rounded-full bg-live" /> : <span className="type-caption text-[19px] tracking-[0.06em] text-foreground/70">vs</span>}
             </span>
           ) : (
-            <span className="type-caption mt-[18px] text-[19px] tracking-[0.06em] text-foreground/70">{w.score ? `${w.score.you}–${w.score.them}` : "vs"}</span>
+            <span className="type-caption mt-[18px] text-[19px] tracking-[0.06em] text-foreground/70">{w.score ? (w.score.them === "–" ? w.score.you : `${w.score.you}–${w.score.them}`) : "vs"}</span>
           )}
           {w.them ? (
             <Side g={g} s={w.them} faces={w.theirs} small={small} compact={paired} proj={projOf(pThem)} points={live ? (w.score?.them ?? null) : null} />

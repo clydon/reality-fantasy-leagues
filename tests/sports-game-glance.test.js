@@ -629,3 +629,20 @@ test("a game over at your moment says who won on the watch along, never still a 
   assert.equal(endedLead(v([row("Cy", 1, 23), row("Bo", 2, 17)])), null, "a watcher");
   assert.equal(recapStanding({ table: [row("Ann", 1, 10, true), row("Bo", 2, 8)], you: { place: 1 }, players: 2, over: true }, 0).badge, "Won");
 });
+
+test("the recap's card says what yours did in it: who counts, best first; a week by categories against whom (lane 6 part 63)", () => {
+  const { recapYours } = jiti("../src/lib/sports/game-glance.ts");
+  const h = (name, points, bench = false) => ({ name, points, bench });
+  assert.equal(recapYours({ team: [h("Brooks", 17.5), h("Alvarez", 22.7), h("Chen", 2.5), h("Diallo", 13.3)] }), "Alvarez 22.7, Brooks 17.5 and 2 more");
+  assert.equal(recapYours({ team: [h("Brooks", 17.5), h("Alvarez", 22.7), h("Khan", 30, true)] }), "Alvarez 22.7 and Brooks 17.5", "the bench's points are nobody's");
+  assert.equal(recapYours({ team: [h("Brooks", null)] }), null);
+  assert.equal(recapYours({ team: [], n: 9, week: { episode: 6, against: "Bo Reed", median: false, won: 1, lost: 7, tied: 1 } }), "Took 1 of 9 against Bo");
+});
+
+test("a lineup against the others' middle leads nobody till the week is in (lane 6 part 63: \"You lead by 72.6\")", () => {
+  const { liveWords } = jiti("../src/new/show/this-week.ts");
+  const g = { lineup: { episode: 4, starters: ["a", "b"] }, cast: [{ id: "b", name: "Hector Garcia" }] };
+  const live = { episode: 4, you: 72.6, them: null, players: { a: { state: "final", at: null, points: 72.6 }, b: { state: "pre", at: null, points: null } } };
+  assert.equal(liveWords(g, live, null), "72.6 so far · Garcia to come");
+  assert.match(liveWords(g, { ...live, them: 70 }, "Bo"), /^You lead by 2[.]6/);
+});

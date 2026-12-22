@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Check, CheckSquare, ChevronRight, Eye, EyeOff, Lock, Play, Star, X } from "lucide-react";
 import { answersApi, useEpisodeGames, useMatchupCouch, type GameQuestions, type GameView } from "../data";
 import { Avatar } from "../ui/bars";
@@ -98,7 +98,8 @@ function PickStatsAt({ league, event, couchId, g, onStats }: { league: string; e
   return null;
 }
 
-function GameCardOf({ league, event, startsAt, onShown }: { league: string; event: string; startsAt: string | null; onShown?: () => void }) {
+/** `children`: what else this game's card says, under the score; `quiet`: its way in to the watch along isn't the page's move (on-this-game.tsx). */
+export function GameCardOf({ league, event, startsAt, onShown, quiet = false, children = null }: { league: string; event: string; startsAt: string | null; onShown?: () => void; quiet?: boolean; children?: ReactNode }) {
   const [showing, setShowing] = useState(false);
   const game = useLiveGame(league, event);
   const sides = useSides(league, game);
@@ -151,13 +152,14 @@ function GameCardOf({ league, event, startsAt, onShown }: { league: string; even
       ))}
       {/* Before the start a quiet way in, as the matchup screen's (it opens at the start): the page's one yellow stays on the move due, a
           pick or the draft (lane 6 part 21: the draft's plate and this were two yellows on one screen). */}
-      {!sc.started && !over ? (
-        <button type="button" data-sport-game-live="pre" onClick={() => openLive(league, event)} className="nd-press flex min-h-14 w-full items-center gap-3 border-t border-border px-3.5 py-2 text-left">
+      {children}
+      {(!sc.started && !over) || quiet ? (
+        <button type="button" data-sport-game-live={sc.started ? "quiet" : "pre"} onClick={() => openLive(league, event)} className="nd-press flex min-h-14 w-full items-center gap-3 border-t border-border px-3.5 py-2 text-left">
           <Play className="size-5 flex-none text-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1">
             <b className="block text-body font-semibold">Watch along</b>
             {/* Two lines rather than cut ("…from kick…" at 390: the NBA live test), the start in the sport's own word. */}
-            <span className="line-clamp-2 block text-body-small text-muted-foreground">The plays and the couch&rsquo;s chat, from {startWord(league)}</span>
+            <span className="line-clamp-2 block text-body-small text-muted-foreground">{held ? "From where you are: the score stays hidden" : over ? "The plays, the couch's chat, how your games went" : `The plays and the couch's chat${sc.started ? ", live" : `, from ${startWord(league)}`}`}</span>
           </span>
           <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
         </button>

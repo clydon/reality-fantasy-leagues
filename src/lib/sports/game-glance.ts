@@ -962,6 +962,19 @@ export function oneGameFinal(g: { table: { place: number; name: string; total: n
   return (first ? [lead, outcome] : [outcome, lead]).filter(Boolean).join(" · ") || "Final";
 }
 
+/** What yours did in a game that's over, on its card in the recap (lane 6 part 63: a season's end said "Bo won · you were 3rd" and nothing of
+ *  your team or the categories): your players in it who count, the most points first ("Alvarez 22.7, Brooks 17.5 and 4 more"), and a week
+ *  by categories against whom ("Took 1 of 9 against Bo"). Null with neither. */
+export function recapYours(x: { team: { name: string; points: number | null; bench?: boolean }[]; week?: GlanceCats["week"]; n?: number }): string | null {
+  const w = x.week;
+  if (w && x.n) return `Took ${w.won} of ${x.n}${w.against ? ` against ${w.against.split(" ")[0]}` : ""}`;
+  const on = x.team.filter((h) => !h.bench && h.points != null).sort((a, b) => b.points! - a.points!);
+  if (!on.length) return null;
+  const said = on.slice(0, on.length === 3 ? 3 : 2).map((h) => `${h.name} ${num(Math.round(h.points! * 10) / 10)}`);
+  const more = on.length - said.length;
+  return more ? `${said.join(", ")} and ${more} more` : said.length > 1 ? `${said.slice(0, -1).join(", ")} and ${said.at(-1)}` : said[0];
+}
+
 /**
  * A game of yours in the watch along's recap (watch-from.tsx Recap: "Your games on it"): who's on top and your place. The table is the
  * server's, every settled game counted, so while any game it counts is held from you (a week's Pick'em whose other games you hide: lane

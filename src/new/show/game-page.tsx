@@ -21,6 +21,7 @@ import { PickStatsOf, SportGameCard, SportHowItPlays, SportPicks, sportOneQuesti
 import { BracketCard } from "../sports/bracket";
 import { bracketPlate, tallyOf } from "@/lib/sports/bracket-words";
 import { SlatePage, slateQuestion } from "../sports/slate";
+import { OnThisGame, PickemWeek, useOnGame } from "../sports/on-this-game";
 import { SeasonRace } from "../sports/season-race";
 import { raceStep } from "@/lib/sports/race";
 import { useRegisterWeekShow } from "../sports/week-show";
@@ -317,6 +318,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const slateQ = sportLeague && singleGame ? slateQuestion(asks) : null;
   // Until its questions are read a sport's one-episode game may be a week's slate: draw neither page (the slow filmstrip: the old
   // page drew, then vanished).
+  // Opened from one of its games (`?on=`), and whether the week is picks head to head (no team, no lineup: lane 6 part 52).
+  const onGame = useOnGame();
+  const pickemWeek = !!wg.matchups?.right;
   const slatePending = !!sportLeague && singleGame && !asks && !asksQ.isError;
   // Lane 6 part 24 (S8): a bracket once it's locked: its card (sports/bracket.tsx) in place of the one game's (a draw has no one game),
   // the plate's line its glance (lib/sports/bracket-words.ts).
@@ -710,6 +714,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         <div data-wait className="mx-4 mt-4 h-[100svh] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" aria-label="Loading the week's games" />
       ) : (
       <>
+      {/* Opened from one of its games: that game first (lane 6 part 63). A head-to-head pick'em's week is here either way: its race and its
+          games were nowhere on its own page. */}
+      {sportLeague && !singleGame && (pickemWeek ? <PickemWeek seasonId={seasonId} league={sportLeague} g={wg} words={show.words} on={onGame} /> : onGame && wg.you && <OnThisGame seasonId={seasonId} league={sportLeague} g={wg} event={onGame} />)}
       {week?.tone !== "out" && <WeekGames g={wg} words={show.words} behind={week?.tone === "behind" || week?.tone === "early"} onOpen={(pid, n) => drill.open({ kind: "matchup", playerId: pid, episode: n })} />}
       {m.inPlace === "questions" && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />}
       {m.inPlace === "twist" && twist?.next && <TwistChooser leagueId={g.leagueId} t={twist} words={show.words} />}
