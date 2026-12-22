@@ -1163,6 +1163,10 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-21 11:40 PM ET, released on the user's word (e98b190d, gys-e98b190d-x64, no migration): a sports season's reads fetch only the games that moved, and three things on Home and a week's picks.**
+  - During a live game, every write of it had each read of the season fetch all of its box scores again from Neon: about 1.7 MB for an NFL season, 1 to 2 seconds a read (`[timing] readyLeague ... stats=1887`). Each game's stamp is asked for now (a few KB), and only the games whose stamp moved are read (`src/lib/server/sports/score.ts` movedRows). Watch for: `stats=` staying over about 200 ms while a game's on; and Neon's egress, which should fall on game days.
+  - Home's scores strip keeps the live game first; a finished season's games are a row each; a week's picks opened from one of its games lead with that game.
+  - A round trip from the Oracle machine to Neon is about 28 ms, and some reads make 20 to 40 one after another: what's left to win is BACKLOG 644.
 - **2026-12-21 10:05 PM ET, released on the user's word (5bdcc09e, gys-5bdcc09e-x64, no migration): the game button suggests the best call to ask, and the calls come about 12 a game.** Still site admins only. Make a game opens on the best call for right now, with each answer's odds, one tap to ask it, and Another or a swipe for the next; never one already asked. The app's own calls come at breaks, two minutes of game clock and five real ones apart (about 8 a game before). Everything's worked out on the phone from the plays and projections it already has: nothing new is asked of the server.
 - **2026-12-21, scripts only (run by hand from a PC, nothing on the server):** backups keep the bot's run log and the AI asks (Backups,
   above). `scripts/ai-usage-history.js` counts production's own runs, read-only: a few grouped queries, run by hand once.
