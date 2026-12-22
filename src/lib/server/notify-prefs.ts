@@ -350,7 +350,9 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
   // A reminder of claims due once that week has run (waiver-pushes.js `wran:<league>:<week>:<run>`), however early: "Fill 2 spots by 8 PM" sat
   // under what the run did (lane 7 part 14's check).
   const ran = new Set(rows.map((r) => /^wran:([^:]+:[^:]+):/.exec(r.key ?? "")?.[1]).filter(Boolean));
-  const dueHolds = (key: string | null) => !ran.has(/^wremind:([^:]+:[^:]+):/.exec(key ?? "")?.[1]);
+  // And a secret draft that opened (push-events.ts notifyDraftOpen) once it's done.
+  const drafted = new Set(rows.map((r) => /^ddone:(.+)$/.exec(r.key ?? "")?.[1]).filter(Boolean));
+  const dueHolds = (key: string | null) => !ran.has(/^wremind:([^:]+:[^:]+):/.exec(key ?? "")?.[1]) && !drafted.has(/^dopen:(.+)$/.exec(key ?? "")?.[1]);
   // A sports game's held result (lane 6, sports/game-pushes.ts: safe.events): the result once each of its games is shown, or the
   // season's scores aren't held; and, held or not, not before your own clock has passed each one's final (lane 6 part 33, the NFL live
   // test's bug 3: behindOn).

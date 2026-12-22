@@ -737,6 +737,17 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 65, 2026-12-22: lane 7, part 15, the auction, and Home's and the Games row's last cells** (BACKLOG 622; decisions.md "Lane 7, part 15"; Intent
+  l7-p15-auction-intent.md (intent:journey), PFD l7-p15-auction-pfd.md (solve), Impeccable shape l7-p15-auction-shape.md; the check l7-p15-critique.md 23/36,
+  l7-p15-pfd-eval.md 41 before / 73 after, l7-p15-cold-read.md, and one batch; story https://claude.ai/artifact/YbHm1ytCQdsueAGsQpQjxe; the grid version 24; the list
+  168 open to 147, 8 by a frame and 13 marked as not applying on the main session's ruling). **This lane's three views (the bell, Home, the Games row) are done.**
+  New: src/lib/game/auction-sheet.ts (a sheet's sums, pure), src/new/show/auction-opening.tsx (the bids opening), draft.tsx AuctionRoom, BidRows and AuctionDone,
+  league-moments.tsx AuctionDraftTab, draft-view.ts auctionLots, state.auction.bids (what everyone bid, kept once it's settled), push-events.ts notifyDraftOpen (bell key
+  `dopen:<league>`, dropped by `ddone:`), hub-standing.ts lineOf and draftTurnOf's `sealed`, modules.ts lineWords, action-items.js's auction move (`draft: "auction"`, `budget`,
+  `remind`; REMINDABLE takes it). CARDS_FORMAT 24 (grid-8 has 25). The option stays on for shows here; release 2 took it off until this ships.
+  Tools: draft-fixture.js `--auction`, game-types-world.js `--auction` (the draft state) and `--lines` (W23 Over or Under), check-auction.js (a whole auction through the app; one
+  run a world). Frames .ui-atlas/stories/game-types/l7p15-before|after|check|batch-*/, l7p15-batch-auction2/. Passing: tsc; eslint as HEAD (the world script's `require` lines
+  but); the unit files 3,565 of 3,567 (2 skipped); scoring-shapes --diff unchanged. No long checks (nothing scores differently), no migration.
   **Session 64, 2026-12-21: lane 7, part 14, the bell's night for every kind of game** (BACKLOG 622; decisions.md "Lane 7, part 14"; Intent
   l7-p14-bell-intent.md (intent:articulate), PFD l7-p14-bell-pfd.md (solve), Impeccable shape l7-p14-bell-shape.md; the check
   l7-p14-critique.md 20/32, l7-p14-pfd-eval.md 53 before / 69 after, l7-p14-cold-read.md, and one batch; story

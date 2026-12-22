@@ -163,7 +163,7 @@ const MODULES = [
     on: ['main:objectives', 'twist:objectives', 'dial:score.hits=objective'],
     G: '"2nd · 3 of 5 done"', chip: '"3 of 5"', watcher: '"Riley leads · 4 of 5 done"', C: 'A checklist, ticks with the face who did it', E: 'Each objective, who hit it and when', F: 'The objectives table',
     grandma: 'Ticks.', lover: 'Who completed what, count-once rules.',
-    s: V('M-PMMM', 'M-PMM-', 'M-MMM-', 'M-MMM-', 'B-PPPP', 'B-PPP-', '--BBB-', '--BBB-'),
+    s: V('M-PMMM', 'M-PMM-', 'M-MMM-', 'M-MMM-', 'B-----', 'B-----', '--BBB-', '--BBB-'),
   },
   {
     id: 'stages', group: 'lead', name: 'Stages',
@@ -191,7 +191,7 @@ const MODULES = [
     F: 'My team: Swap and Start in place with Undo; Best lately\'s swap; Your season',
     grandma: 'Faces with names; the yellow says who to start.',
     lover: 'Every player\'s points by episode, the spark, what the swap would have earned.',
-    s: V('B-BBBB', '--BB--', '--BB--', '--BB--', 'B-PPPP', 'B-BBB-', '--BBB-', '--BBB-'),
+    s: V('B-BBBB', '--BB--', '--BB--', '--BB--', 'B-BB--', 'B-BBB-', '--BBB-', '--BBB-'),
     notes: ['The reveal shows only the first game\'s lineup across all games (episode-view.ts:363-387, 538).'],
   },
   {
@@ -252,7 +252,7 @@ const MODULES = [
     on: ['twist:auction', 'dial:get.order=auction', 'dial:get.budget.gone=zero', 'dial:get.budget.gone=last', 'dial:get.budget.fallback=fill', 'dial:get.budget.fallback=short', 'dial:get.budget.left=cash', 'dial:get.budget.left=lost', 'dial:get.budget.left=bids'],
     G: '"$34 left"', C: 'The budget bar beside your column', E: 'What each player cost', F: 'The board with prices; value for money since',
     grandma: 'Money left.', lover: 'Price against points.',
-    s: V('-PBBBP', '------', '------', '------', '-M----', '-M----', '------', '------'),
+    s: V('-BBBBP', '------', '------', '------', '-B----', '-B----', '------', '------'),
   },
   {
     id: 'claims', group: 'yours', name: 'Waivers (claims)',
@@ -328,7 +328,7 @@ const MODULES = [
     on: ['dial:ask.answer=overUnder', 'dial:ask.answer=number', 'dial:ask.answer=order', 'dial:ask.answer=side', 'dial:ask.settle=final', 'dial:ask.settle=stat', 'dial:ask.settle=legs'],
     G: '"Over 41.5 · 10 so far"', C: 'The answer chip with its standing at your moment', E: 'Progress toward the line', F: 'Each answer and its settle',
     grandma: 'Winning or not, so far.', lover: 'The number against the line, the pace.',
-    s: V('--BBBB', '--BM--', '--BB--', '--BB--', '--BM--', '--BM--', '--BB--', '--BB--'),
+    s: V('--BBBB', '--BM--', '--BB--', '--BB--', '--BB--', '--BB--', '--BB--', '--BB--'),
     notes: [`Lane 6 part 40, the bell mid (built: decisions.md 'Lane 6 (sports), part 40'): a call that came true before its final (an Over past its line, a part's winner at its end: lib/sports/call-settle.ts, the watch along's ticks' rule too) is told from the hourly job to who made it alone, only while they see the score, once a call: "Your call came true: Jets won the 1st half" over "Eagles at Jets · 10 to 7" (game-push.ts callTruePush; came true only: one that failed comes with the final's line); behind live on their own clock, no push, the bell's line kept till their clock reaches the moment it came true (game-pushes.ts pushCallsSettled).`, `Lane 6 part 38, the bell while a call is live (decided, not built: decisions.md 'Lane 6 (sports), part 38'): no push for how a call stands ("You're winning" would buzz every lead change and say the score past the shield); one only where a call settles before the final (an Over passing its line, a part's winner at its end), told only to someone who sees the score, as a squares pay is (game-push.ts squaresPayPush): "Over 41.5 came true · Eagles at Jets", held "A call settled: Eagles at Jets".`, `Lane 6 part 30 (Call it after the final): the watch along at the end (the recap) carries Your calls, folded "Your calls · 4 of 6 right", the Calls row's door opening it, each call ticked or faded, the Over's bar full and green (live-view.tsx CallsAtEnd, watch-from.tsx Recap's yours); the row's chips keep their words (a side to win is its team, "BUF"; a team's or a line's chip never shrinks, a person's gives way, the rest scroll); an Under's bar is the room it has left. The recap's game a tie at the top says "Tied 1st · Tied with Alex" (built, not shot).`, 'Built on the sports watch along only (sports/watch-yours.tsx:84-168).'],
   },
   {
@@ -393,7 +393,7 @@ const MODULES = [
       'dial:extras.changes.ok=auto', 'dial:extras.changes.ok=maker', 'dial:extras.changes.ok=vote', 'dial:extras.changes.unanswered=start', 'dial:extras.changes.unanswered=carry-on'],
     G: '"Merge tonight: tribes dissolved" · "Bounty on Jenna"', C: 'A quiet tag on the episode', E: 'What changed and whom it touched', F: 'Marks on the line graph and the grid where the season turned; secret roles revealed at the end',
     grandma: 'One plain line when the game changes.', lover: 'The timeline of every change.',
-    s: V('--PPPM', '--MM--', '--MM--', '--MM--', '--MM--', '--MM--', '--BB--', '--BB--'),
+    s: V('--PPPM', '--MM--', '--MM--', '--MM--', '------', '------', '--BB--', '--BB--'),
   },
 
   // ── Marks on others ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -473,7 +473,7 @@ const MODULES = [
     on: [],
     G: '"You win if Jenna wins"', C: 'What must happen for you to win, in one sentence with the faces it hangs on', E: 'Every scenario for everyone', F: 'The finale panel',
     grandma: 'One sentence: what you need.', lover: 'Every path to the win.',
-    s: V('---B--', '---P--', '---B--', '---P--', '---P--', '---B--', '---B--', '---B--'),
+    s: V('---B--', '---P--', '---B--', '---P--', '---B--', '---B--', '---B--', '---B--'),
     notes: ["The page's finale card says what it hangs on, no guess ('Still in for you: Ori, Sharonda, Mike': decisions.md, Lane 1 part 5). The glance views say 'Finale next · <the gap>'; 'you win if ...' at a glance waits on finale scenarios (BACKLOG 576 (i), (k)). Home's set plate shows only with no move due."],
   },
   {
@@ -993,6 +993,19 @@ const FRAMES = [
   { file: 'game-types/l7p14-batch-end/end-alex/bell-whole.png', view: 'bell', state: 'end', module: 'objectives', game: `The bell after the finale (alex)`, say: `"You won Weekly Goals · By 1 episode · Sam was 2nd".` },
   { file: 'game-types/l7p14-batch-turn/draft-alex/bell.png', view: 'bell', state: 'draft', module: 'draft-card', game: `The bell on your turn (alex)`, say: `"Your turn in the draft · Couch Cup · pick 3 of 4", gone once the pick is made.` },
   { file: 'game-types/l7p14-batch-drafted/draft-alex/bell.png', view: 'bell', state: 'draft', module: 'draft-board', game: `The bell once the drafts are over (alex)`, say: `"Couch Cup is drafted · You have Jelly, Aaliyah, Brady and Lewis"; new.` },
+  // Lane 7 part 15 (2026-12-22): the auction's room and its rows, an over or under between episodes, the Games row's last cells; Survivor 51 as it happened but for the auction's own season to come.
+  { file: 'game-types/l7p15-batch-draft/draft-jordan/home.png', view: 'home', state: 'draft', module: 'budget', game: `Home with an auction's bids to make (jordan)`, say: `The yellow plate: "Place your bids · Auction League · $100 to spend"; it said nothing of the auction before.` },
+  { file: 'game-types/l7p15-batch-draft/draft-jordan/games.png', view: 'games', state: 'draft', module: 'budget', game: `The Games sheet with an auction's bids to make (jordan)`, say: `"Place your bids · $100 to spend" with the needs-you dot; it said "Set your lineup each episode".` },
+  { file: 'game-types/l7p15-batch-draft/draft-riley/games.png', view: 'games', state: 'draft', module: 'budget', game: `The Games sheet once your bids are in (riley)`, say: `"Bids in · waiting for Alex and 2 more".` },
+  { file: 'game-types/l7p15-batch-auction2/07-ready.png', view: 'page', state: 'draft', module: 'budget', game: `The auction room, which is new (alex)`, say: `A row a bid with its price, the backup marked by the prices, "$0 left" beside Lock in.` },
+  { file: 'game-types/l7p15-batch-auction2/12-page-waiting.png', view: 'page', state: 'draft', module: 'budget', game: `The game's page while the bids are out (alex)`, say: `"Your bids are in", who isn't yet, and the way to see or change them.` },
+  { file: 'game-types/l7p15-batch-midset/mid-alex/home-goals.png', view: 'home', state: 'mid', module: 'live-line', game: `Home with an over or under (alex)`, say: `"You said over 6.5 · idols played: 4 so far"; it said "Points at the finale".` },
+  { file: 'game-types/l7p15-batch-finalset/final-riley/home-goals.png', view: 'home', state: 'final', module: 'live-line', game: `Home on the finale's eve (riley)`, say: `"You said under 6.5 · wrong, idols played: 11".` },
+  { file: 'game-types/l7p15-batch-finalset/final-alex/games-goals.png', view: 'games', state: 'final', module: 'live-line', game: `The Games sheet on the finale's eve (alex)`, say: `"You said over 6.5 · right, idols played: 11".` },
+  { file: 'game-types/l7p15-after-rules7/mid-alex/games-events.png', view: 'games', state: 'mid', module: 'lineup', game: `The Games sheet with lineups to set (alex)`, say: `"Set your lineup · locks Wed 8:00 PM", your place still beside it.` },
+  { file: 'game-types/l7p15-batch-midset/mid-alex/games-goals.png', view: 'games', state: 'mid', module: 'lineup', game: `The Games sheet with the lineup set (alex)`, say: `Set, the row is where you stand: "4 points ahead of Jordan · 1st".` },
+  { file: 'game-types/l7p15-batch-finalset/final-riley/games-goals.png', view: 'games', state: 'final', module: 'lineup', game: `The Games sheet, the finale's lineup set (riley)`, say: `"9.5 points behind Alex · 3rd" under the show's "Finale next".` },
+  { file: 'game-types/l7p15-batch-finalset/final-alex/games-goals.png', view: 'games', state: 'final', module: 'finale-card', game: `The Games sheet on the finale's eve (alex)`, say: `"Finale next" once, on the show's band, each game's gap under it. "You win if Mike wins" isn't built (BACKLOG 622).` },
 ];
 
 // The witness games the coverage plan shoots (docs/PLAN-game-types.md, "The coverage plan"): real games made through Start a game's

@@ -10,7 +10,7 @@ import { lockBlindPicks, unlockBlindPicks } from "./blind-draft";
 import { plainChange, seatMoveOf, settingsSetChange, type ChangeOf, type ChangeSpec } from "./change-log";
 import { pool, withLeagueLock, HttpError } from "./db";
 import { refused } from "./game-writes";
-import { notifyDraftDone, notifyDraftNudge, notifyDraftTurn } from "./push-events";
+import { notifyDraftDone, notifyDraftNudge, notifyDraftOpen, notifyDraftTurn } from "./push-events";
 import { roleAtLeast } from "./roles";
 
 // The draft's writes (docs/PLAN-new-design.md step 7), for both designs: classic's league routes (/draft/pick,
@@ -140,6 +140,7 @@ export async function startDraft(a: DraftActor, leagueId: string): Promise<Leagu
     plainChange(a.user.id, "draft", "Started the draft", 2)
   );
   notifyDraftTurn(leagueId, state, a.user.id);
+  notifyDraftOpen(leagueId, state, a.user.id);
   return state;
 }
 
@@ -313,7 +314,9 @@ export async function lockBidsFor(a: DraftActor, leagueId: string, playerId: unk
     async (s, client) => {
       const problem = StateLogic.AuctionLogic.validateBids(s, playerId, sheet);
       if (problem) throw new HttpError(400, problem);
-      if (StateLogic.AuctionLogic.hasLocked(s, playerId)) throw new HttpError(400, "Already locked in — withdraw first to change your bids");
+      // Your own go over the ones you had in (lane 7 part 15: changing them took the old ones out first, so whoever only looked had none in
+      // at the close); someone who's in isn't bid for again by whoever runs the game.
+      if (forOther && StateLogic.AuctionLogic.hasLocked(s, playerId)) throw new HttpError(400, `${StateLogic.Core.getPlayer(s, playerId)?.name ?? "They"} locked in already`);
       await lockAuctionBids(client, leagueId, s, playerId, sheet);
     },
     // Never what they bid: only that someone locked in for them. Their own, on a team they share: who did (step A10 part 4b).

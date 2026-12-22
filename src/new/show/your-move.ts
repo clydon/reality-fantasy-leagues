@@ -3,6 +3,7 @@ import type { DraftGame, GameView, WaiverWeek } from "../data";
 import { ordinal } from "../games";
 import { paths } from "../routes";
 import { epName, type GameLabel } from "@/lib/game/show-words";
+import { andList } from "@/lib/game/modules";
 import { surname } from "@/lib/sports/matchup-game";
 import type { MovesTab } from "./moves";
 
@@ -81,6 +82,13 @@ export function movesOf(g: GameView, o: MoveContext): YourMove[] {
         action: "Draft room",
         due: soon.due,
       });
+    } else if (d.kind === "auction") {
+      const waiting = andList(d.seats.filter((s) => !d.locked.includes(s.playerId)).map((s) => first(s.name)));
+      found.push(
+        d.locked.includes(d.you)
+          ? { ...room, title: "Your bids are in", line: `Waiting for ${waiting} · change until everyone's in`, action: "Change", due: false }
+          : { ...room, title: "Place your bids", line: `$${d.auction?.total ?? 100} for a team of ${d.size}, in secret`, action: "Bid", due: true }
+      );
     } else if (d.kind === "blind") {
       const locked = d.locked.includes(d.you);
       const waiting = d.seats.length - d.locked.length;

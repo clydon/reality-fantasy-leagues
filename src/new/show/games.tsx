@@ -3,6 +3,7 @@
 import { GameCard } from "./board";
 import { LookProvider, usePeopleLook } from "./people-look";
 import { epName } from "@/lib/game/show-words";
+import { andList } from "@/lib/game/modules";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Archive, BookOpen, ChevronRight, Plus, RotateCcw } from "lucide-react";
@@ -230,12 +231,13 @@ function draftState(d: DraftGame, E: string): { words: string; up: boolean } {
     const who = first(seat(d.clock.playerId)?.name ?? "Someone");
     return { words: `${who} is picking · ${until === 1 ? "you're next" : until > 1 ? `${until} picks until yours` : "your team is full"}`, up: false };
   }
-  if (d.kind === "blind") {
+  if (d.kind === "blind" || d.kind === "auction") {
+    const bids = d.kind === "auction";
     const locked = !!d.you && d.locked.includes(d.you);
     const waiting = d.seats.filter((s) => !d.locked.includes(s.playerId));
     return locked
-      ? { words: `Locked in · waiting for ${waiting.length === 1 ? first(waiting[0].name) : `${waiting.length} more`}`, up: false }
-      : { words: `Pick ${d.size} in private · ${d.locked.length} of ${d.seats.length} in`, up: true };
+      ? { words: `${bids ? "Bids in" : "Locked in"} · waiting for ${andList(waiting.map((s) => first(s.name)))}`, up: false }
+      : { words: `${bids ? "Place your bids" : `Pick ${d.size} in private`} · ${d.locked.length} of ${d.seats.length} in`, up: true };
   }
   void E;
   return { words: "Drafting", up: false };

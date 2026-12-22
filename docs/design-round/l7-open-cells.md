@@ -5,16 +5,16 @@ Written by `node scripts/game-types-grid.js open` from tools/game-types/catalog.
 sports lane's. A cell is a module's at one view and one state; one shared by several tiles is listed once, under the most played
 tile that draws it. P partly built, D designed, M missing. The thin views come first, then the tiles most played first.
 
-Open: 168 cells (102 missing, 66 partly, 0 designed). Rerun after every part.
+Open: 147 cells (94 missing, 53 partly, 0 designed). Rerun after every part.
 
 | View | Modules with an open cell |
 |---|---|
 | Bell + push | 0 |
 | Reveal's game slide | 0 |
-| Home plate + strip | 4 |
+| Home plate + strip | 0 |
 | Watch along: chip + row | 11 |
 | Watch along: its door | 9 |
-| Games sheet row | 6 |
+| Games sheet row | 0 |
 | Tonight's card | 28 |
 | Game page | 18 |
 
@@ -28,12 +28,7 @@ Nothing open.
 
 ## Home plate + strip
 
-| First tile | Module | Open states | Also drawn by |
-|---|---|---|---|
-| Fantasy league › An auction draft | Budget (auction) (`budget`) | draft **M** | Salary cap |
-| Survival pool › Weekly goals | Objectives (`objectives`) | mid **P**, final **P**, end **P** |  |
-| Prediction sheet › Over or under | A line and where it stands (`live-line`) | final **M** | Season predictions › The order they go |
-| Outlast › Bounties | What changed this season (`events`) | mid **M**, final **M** | Secret Traitors |
+Nothing open.
 
 ## Watch along: chip + row
 
@@ -67,14 +62,7 @@ Nothing open.
 
 ## Games sheet row
 
-| First tile | Module | Open states | Also drawn by |
-|---|---|---|---|
-| Fantasy league | Lineup (`lineup`) | mid **P**, final **P**, end **P**, archived **P** | Head-to-head league; Salary cap |
-| Fantasy league | The finale card (`finale-card`) | final **P** | Survival pool; Prediction sheet; Outlast; Head-to-head league; Best ball; Confidence picks; Betting pool; Salary cap; Out of a hat; Rotating host; Season predictions; Together vs the show; Secret Traitors |
-| Fantasy league › An auction draft | Budget (auction) (`budget`) | draft **M** | Salary cap |
-| Survival pool › Weekly goals | Objectives (`objectives`) | mid **P**, final **P**, end **P**, archived **P** |  |
-| Prediction sheet › Over or under | A line and where it stands (`live-line`) | final **M** | Season predictions › The order they go |
-| Outlast › Bounties | What changed this season (`events`) | mid **M**, final **M** | Secret Traitors |
+Nothing open.
 
 ## Tonight's card
 
@@ -114,7 +102,7 @@ Nothing open.
 | First tile | Module | Open states | Also drawn by |
 |---|---|---|---|
 | Fantasy league | Points race (`points-race`) | mid **P**, final **P** | Survival pool › Picks for points; Prediction sheet; Outlast; Best ball; Confidence picks; Betting pool; Salary cap; Out of a hat; Rotating host; Season predictions; Secret Traitors |
-| Fantasy league › An auction draft | Budget (auction) (`budget`) | draft **P**, archived **P** | Salary cap |
+| Fantasy league › An auction draft | Budget (auction) (`budget`) | archived **P** | Salary cap |
 | Fantasy league › Knockouts | The cut and the playoffs (`cut-line`) | archived **P** | Head-to-head league |
 | Fantasy league › Knockouts | Lives and still in (`still-in`) | before **P** | Survival pool › Last one standing |
 | Fantasy league › Team battle | Couch teams (`teams`) | before **P**, final **M**, end **M**, archived **M** |  |

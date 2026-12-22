@@ -4141,7 +4141,15 @@ class AuctionLogic {
     });
     state.draftPicksMade = out.won.length;
     state.draftOrder = [...out.order, ...(state.draftOrder || []).filter(id => !out.order.includes(id))];
-    state.auction = { lockedPlayerIds: [], at, seed: s, order: out.order, spent: out.spent, short: out.short };
+    // Lane 7 part 15: what everyone bid, by castaway, highest first (ties in the seed's order): nobody's before now, everyone's from
+    // here, for the auction's opening (the sheets themselves go: auction.ts). Only the seats that could win, and bids that were bids.
+    const { floor } = PriceLogic.config(state);
+    const bids = {};
+    out.order.forEach(pid => ((bidsByPlayer && bidsByPlayer[pid]) || []).forEach(x => {
+      if(x && Number.isInteger(x.bid) && x.bid >= floor && Core.getCastaway(state, x.castawayId)) (bids[x.castawayId] = bids[x.castawayId] || []).push([pid, x.bid]);
+    }));
+    Object.entries(bids).forEach(([cid, list]) => list.sort((x, y) => y[1] - x[1] || hashUnit(`${s}|bid|${cid}|${x[0]}`) - hashUnit(`${s}|bid|${cid}|${y[0]}`)));
+    state.auction = { lockedPlayerIds: [], at, seed: s, order: out.order, spent: out.spent, short: out.short, bids };
     stampDraftTurn(state, true);
     return true;
   }

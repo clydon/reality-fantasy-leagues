@@ -167,6 +167,36 @@ export function notifyDraftTurn(leagueId: string, state: LeagueState, actorUserI
   });
 }
 
+/** A draft made in secret opened by whoever runs it (lane 7 part 15: with no turn to come to, nobody heard it had begun): everyone else
+ *  with a sheet to fill in. "Auction League: the bidding is open" / "$100 for a team of 4". */
+export function notifyDraftOpen(leagueId: string, state: LeagueState, actorUserId: string | null) {
+  notifyAfter("draftTurn", async () => {
+    const B = StateLogic.BlindDraftLogic;
+    const A = StateLogic.AuctionLogic;
+    if (!StateLogic.isDraftStarted(state)) return null;
+    const S = B.on(state) && !B.isRevealed(state) ? B : A.on(state) && A.ready(state) ? A : null;
+    if (!S) return null;
+    const userIds = (await userIdsForPlayers(leagueId, S.waitingOn(state).map((p) => p.id))).filter((id) => id !== actorUserId);
+    if (!userIds.length) return null;
+    const ls = await leagueSeason(leagueId);
+    const each = StateLogic.rosterSize(state);
+    return {
+      userIds,
+      seasonId: ls.seasonId,
+      message: {
+        title: `${ls.leagueName}: ${S === A ? "the bidding is open" : "the draft is open"}`,
+        body: S === A ? `$${StateLogic.PriceLogic.config(state)?.total ?? 100} for a team of ${each}` : `Pick your ${each} in secret`,
+        url: link("/draft", leagueId),
+        next: ls.seasonId ? `/show/${ls.seasonId}/${S === A ? "draft" : "blind"}?game=${leagueId}` : "/home",
+        tag: `draft-${leagueId}`,
+        // The bell drops it once the draft's done (notify-prefs.ts readNotes: `ddone:`).
+        key: `dopen:${leagueId}`,
+        seasonId: ls.seasonId,
+      },
+    };
+  });
+}
+
 /** Whether a game's teams are set by a draft of any kind that's over: a snake's last pick in, a blind draft revealed, an auction settled, a
  *  draw made. */
 export const draftOver = (state: LeagueState): boolean =>

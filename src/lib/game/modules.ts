@@ -595,7 +595,7 @@ export interface LifeIn {
   /** The end: how it was won, in place of "won" ("won by 6 points", "reached 50 first", "won with 2 lives left": endHowOf). */
   how?: string | null;
   /** The draft: whether it's your turn, whose it is, and when it starts. */
-  draft?: { yours: boolean; who?: string | null; when?: string | null } | null;
+  draft?: { yours: boolean; who?: string | null; when?: string | null; /** One made in secret, and whose sheets aren't in (lane 7 part 15). */ sealed?: { of: "bids" | "picks"; waiting: string[] } | null } | null;
   /** The finale: what must happen for you to win, in words ("Jenna wins"); null where nothing can make you win. */
   winIf?: string | null;
   /** The end: the winners (names), your place and whether you're one of them; the episode it ended. */
@@ -610,6 +610,11 @@ export function lifeWords(x: LifeIn): { line: string; chip: string } {
     case "before":
       return { line: `Starts${x.starts ? ` Ep ${x.starts}` : " soon"}${x.first ? ` · ${x.first}` : x.playing ? ` · ${x.playing} playing` : ""}`, chip: "Starts" };
     case "draft":
+      if (x.draft?.sealed) {
+        const { of, waiting } = x.draft.sealed;
+        if (x.draft.yours) return { line: of === "bids" ? "Place your bids" : "Pick your team in secret", chip: "Your turn" };
+        return { line: `${of === "bids" ? "Bids" : "Picks"} in${waiting.length ? ` · waiting for ${andList(waiting.map(first))}` : ""}`, chip: "Draft" };
+      }
       if (x.draft?.yours) return { line: "Your turn in the draft", chip: "Your turn" };
       return { line: x.draft?.who ? `${first(x.draft.who)}'s turn in the draft` : x.draft?.when ? `Draft ${x.draft.when}` : "The draft", chip: "Draft" };
     case "final":
@@ -649,10 +654,10 @@ export function firstNightWords(x: { lead: ModuleId; match?: MatchIn | null; mat
 
 /** How a game was won, in place of "won" at its end (lane 7 part 6: the end says its margin in the game's unit): "won by 6 points",
  *  "won by 2 episodes", "won by $40", "reached 50 first", "won with 2 lives left", "won · last one standing"; null where the winner's name says
- *  it all (head to head by its record alone) or nobody won by anything (a tie broken on nothing). A pool's run is its how ("won with 13
+ *  it all (head to head level on wins) or nobody won by anything (a tie broken on nothing). A pool's run is its how ("won with 13
  *  right in a row"), couch teams' the gap between the teams, the couch's the lives it kept (lane 7 part 12). `seats`: each seat's place and value
  *  in the game's unit (episodes won for weeks won), lives left where it has them, its team with the team's points. */
-export function endHowOf(x: { lead: ModuleId; seats: { place: number; value: number; lives?: number | null; out?: boolean; side?: { id: string; points: number } | null }[]; coop?: { lives: number; result?: "won" | "lost" | null } | null; unit?: LeadIn["unit"]; raceTo?: number | null; cut?: boolean; parts?: [string, string]; /** Head to head decided by a played final. */ final?: boolean }): string | null {
+export function endHowOf(x: { lead: ModuleId; seats: { place: number; value: number; lives?: number | null; out?: boolean; side?: { id: string; points: number } | null; /** Head to head: matchups won. */ wins?: number }[]; coop?: { lives: number; result?: "won" | "lost" | null } | null; unit?: LeadIn["unit"]; raceTo?: number | null; cut?: boolean; parts?: [string, string]; /** Head to head decided by a played final. */ final?: boolean }): string | null {
   if (x.lead === "head-to-head" && x.final) return "won the final";
   const kept = (n: number) => `won with ${n} ${n === 1 ? "life" : "lives"} left`;
   if (x.coop) return x.coop.result !== "lost" && x.coop.lives > 0 ? kept(x.coop.lives) : null;
@@ -669,7 +674,9 @@ export function endHowOf(x: { lead: ModuleId; seats: { place: number; value: num
     return x.cut ? "won · last one standing" : null;
   }
   if (x.lead === "streak") return win.value > 1 ? `won with ${n1(win.value)} right in a row` : null;
-  if (x.lead === "head-to-head" || x.lead === "co-op") return null;
+  // Head to head by its record: what won it, where nobody else won as many (part 15: "You won" said nothing of how).
+  if (x.lead === "head-to-head") return win.wins && x.seats.every((s) => s === win || (s.wins ?? 0) < win.wins!) ? `won with ${n1(win.wins)} ${win.wins === 1 ? "win" : "wins"}` : null;
+  if (x.lead === "co-op") return null;
   const next = x.seats.filter((s) => s.place > 1).reduce<number | null>((m, s) => (m == null || s.value > m ? s.value : m), null);
   const by = next == null ? 0 : win.value - next;
   if (!(by > 0)) return null;
@@ -801,6 +808,13 @@ export function cutSide(seats: { value: number; you: boolean; out?: boolean }[],
 /** Your season's winner in a game whose calls wait for the finale: the one thing in it to follow till then (lane 5, C13; the hub's too
  *  since lane 7 part 13). */
 export const seasonWinnerWords = (w: { name: string; out: boolean }): string => `Your pick to win: ${castCalled(w.name)} · ${w.out ? "out" : "still in"}`;
+
+/** An over or under between episodes (lane 7 part 15): your side, then the count you've seen ("You said over 6.5 · idols played: 4 so far");
+ *  once it's past the line the answer is known, though its points wait for the season's end. */
+export const lineWords = (l: { side: "over" | "under"; line: number; n: number; what: string | null }): string => {
+  const count = `${l.what ? `${l.what.charAt(0).toLowerCase()}${l.what.slice(1)}: ` : ""}${n1(l.n)}`;
+  return `You said ${l.side} ${n1(l.line)} · ${l.n > l.line ? `${l.side === "over" ? "right" : "wrong"}, ${count}` : `${count} so far`}`;
+};
 
 /** The lead's words for a game as its production read gives it (Tonight, the Games tab, the page: glance.ts). */
 export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now"> & Partial<Pick<GlanceM, "lines">>, g: Pick<GameView, "page" | "matchups" | "coop" | "table"> & Partial<Pick<GameView, "teams" | "cast" | "calls">>): LeadWords {

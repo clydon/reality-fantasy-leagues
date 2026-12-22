@@ -462,7 +462,9 @@ export function DraftWayPart({ gm, spec, pg, onSpec, person }: { gm: GM; spec: S
     requestAnimationFrame(() => document.querySelector('[data-pic="draftway"]')?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
     if (r.fitted.length) toast(r.fitted.map((f) => f.said).join("; "), { undo: () => onSpec(was) });
   };
-  const items = WAYS.map((w) => ({ ...w, why: w.id === order ? null : fitted(waySets(w.id, shared)).why }));
+  // A sport has no sheet to bid on yet (draft-control.tsx `bids`).
+  const sport = ((pg as { ctx?: { stats?: unknown[] } }).ctx?.stats?.length ?? 0) > 0;
+  const items = WAYS.filter((w) => w.id !== "auction" || !sport || order === "auction").map((w) => ({ ...w, why: w.id === order ? null : fitted(waySets(w.id, shared)).why }));
   const budget = k("budget");
   const short = k("short");
   return (

@@ -48,7 +48,7 @@ import { RulePics, rulePicsOf, WhoIsIn } from "./first-look";
 import { BeforeLine, EndCard, FinaleCard, WhoIsInTab } from "./life-cards";
 import { glanceLife } from "@/lib/game/modules";
 import { LEVEL_WORDS, playoffRun, runWords } from "@/lib/game/playoff-runs";
-import { CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, StageRail, stagesOf, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleAhead, finaleNext, KeptBoard, RunSheet, useFinalePicks, WaiverBlock, X2, SoloSeason, YourSeasonPicks } from "./league-moments";
+import { AuctionDraftTab, CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, PairSlotPanel, SlotRows, TwistLater, RoleLine, episodeTimes, OneEpLine, BotSeason, botTally, StagedStandings, StageLine, StageRail, stagesOf, BlindDraftTab, DraftBoardTab, DraftLine, draftOn, DraftRoomLink, SnakeDraftTab, championsOf, ClaimSheet, FinalePanel, FinalLine, FinalTab, finaleAhead, finaleNext, KeptBoard, RunSheet, useFinalePicks, WaiverBlock, X2, SoloSeason, YourSeasonPicks } from "./league-moments";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
@@ -201,7 +201,7 @@ export function LeaguePage(p: LeagueProps) {
       <div className="mx-4 mt-3 min-w-0" role="tabpanel">
         {on === "mine" && drafting && (
           <>
-            {drafting.kind === "snake" ? <SnakeDraftTab show={show} wg={wg} d={drafting} /> : <BlindDraftTab show={show} wg={wg} d={drafting} prev={counted ? p.stageDone[p.stageDone.length - 1] : null} />}
+            {drafting.kind === "snake" ? <SnakeDraftTab show={show} wg={wg} d={drafting} /> : drafting.kind === "auction" ? <AuctionDraftTab show={show} d={drafting} /> : <BlindDraftTab show={show} wg={wg} d={drafting} prev={counted ? p.stageDone[p.stageDone.length - 1] : null} />}
             <DraftRoomLink show={show} d={drafting} />
           </>
         )}

@@ -77,6 +77,7 @@ export function moveCard(m: Move, seasonId: string, twin: boolean, paced = false
     case "draftTurn":
       return { key, title: "Your turn in the draft", line: m.leagueName, action: "Draft", href: `${paths.showPage(seasonId, "draft")}?game=${m.leagueId}` };
     case "blindDraft":
+      if (m.draft === "auction") return { key, title: "Place your bids", line: `$${m.budget?.total ?? 100} for a team of ${m.budget?.each ?? 1}${which}`, action: "Place my bids", href: `${paths.showPage(seasonId, "draft")}?game=${m.leagueId}` };
       return { key, title: "Lock in your draft picks", line: `Pick in private, reveal together${which}`, action: "Pick my team", href: `${paths.showPage(seasonId, "blind")}?game=${m.leagueId}` };
     case "calls":
       return { key, title: m.text, line: `Weekly Calls · closes at airtime${when ? ` · ${when}` : ""}${which}`, action: "Call it", call: m.episode ?? undefined, leagueId: m.leagueId };
@@ -224,7 +225,7 @@ export function dockWords(moves: Move[]): string {
     if (m.kind === "pickup") return m.text.charAt(0).toLowerCase() + m.text.slice(1);
     if (m.kind === "draftStart") return "the draft to start";
     if (m.kind === "draftTurn") return "your draft turn";
-    if (m.kind === "blindDraft") return "draft picks";
+    if (m.kind === "blindDraft") return m.draft === "auction" ? "your bids" : "draft picks";
     return m.text.charAt(0).toLowerCase() + m.text.slice(1);
   });
   const line = [...new Set(words)].join(" · ");

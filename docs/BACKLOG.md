@@ -129,9 +129,21 @@ game's final kept without its plays now heals at its read again (a28f838f), and 
 
 **622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
 designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
-open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316; after part 13: 221; with lane 8's parts 1 and 2: 188; after part 14: 168). From part 13 the grid is split with lane 8 (the main session,
+open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316; after part 13: 221; with lane 8's parts 1 and 2: 188; after part 14: 168; after part 15: 147). From part 13 the grid is split with lane 8 (the main session,
 2026-12-21): this lane has the bell and push, Home's plate and strip, and the Games row; lane 8 (C:\\Users\\conor\\rfl-release, branch
 grid-8) has the reveal's slide, the watch along and the game page.
+- **Part 15 done (session 65): the auction, and Home's and the Games row's last cells** (decisions.md "Lane 7, part 15"; 168 open to 147, 8 by a frame and
+  13 marked as not applying). Home's, the Games row's and the bell's columns are closed: this lane's three views are done. Left from it:
+  - **A sport's auction** isn't offered in Start a game (sports.json `held`; draft-control.tsx `bids`): its sheet needs a search and positions (SportPick), fifteen
+    places, and prices to start from (projections). One already made opens the room with the sport's list, not reviewed.
+  - An auction on a season that's aired still settles the moment it opens (BACKLOG 482), and its bids would say who's out.
+  - "You win if Mike wins" on the finale's eve, on Home and the Games row.
+  - A draft that opens by its set time rings nobody (only whoever runs it opening it does: push-events.ts notifyDraftOpen); the due move and the reminders cover it.
+  - The top scorer's twist is a move only on the game's page (action-items.js has none), so whoever has to choose isn't told on Home, the strip or by a push.
+  - The finished row's place beside the winner's name ("Riley won with 6 wins · 3rd") read as Riley's place to one reviewer; Home's second move sits under rows
+    that only wait.
+  - The other two draft rooms still mark a chosen face in yellow (WallTile `selected`) and say "waiting for 2 more" where the auction names both.
+  - live-games.ts doesn't pass `wins` to endHowOf yet, so the watch along's end of a head to head says only who won (lane 8 has it, at the merge).
 - **Part 14 done (session 64): the bell's night for every kind of game** (decisions.md "Lane 7, part 14"; 188 open to 168, 20 by a frame). The bell's
   column is closed. Left from it:
   - A bounty on the finale's eve and a secret role once it's out have no frame.
@@ -147,15 +159,11 @@ grid-8) has the reveal's slide, the watch along and the game page.
   the hero's rule, and a seat out of the playoffs locked. Left from it:
   - The bell: a pool with two picks a night names only the first ("you lost a life / Jelly went home" about someone who stayed). Lane 8's
     slide-rows.ts poolPicks and leftWords name both: use them once grid-8 is merged (push-events.ts, the night row's pool branch).
-  - Weekly goals' own fact ("3 of 5 goals") beside the standing, a bounty's or a secret role's, an over or under's line, and an auction
-    draft's budget ("$34 left") on Home and the Games row: open; the auction draft still has no witness.
   - "You win if Mike wins" on the finale's eve (BACKLOG 576).
-  - A head to head decided by its record says only "You won"; "with 9 wins" would say how.
   - The couch's win shows two of its faces.
   - The page and the watch along still say "Your winner: Mike"; Home and the Games row say "Your pick to win" (told to lane 8).
   - Confidence picks' night in the bell says "Alexis, your 1st"; lane 8's slide says "Your 1st went home" ("1st at what?"). Take it in
     sheetNightWords and delete lane 8's `ranked` lines in answers.ts revealAnswers.
-  - A cold first load draws Home's plate before the couch's read is in, then its rows push the page down: hold the height.
   - Injured reserve: a seat out of the playoffs can still drop a player there (passed to the sports lane by the main session).
 - **Lane 8, part 2 done (grid-8): the reveal's end slides** (decisions.md "Lane 8, part 2"): the winner large on their own colour, how it was
   won drawn under it. Left from it:

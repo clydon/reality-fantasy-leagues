@@ -15,7 +15,7 @@ import { hiddenFromGroup } from "./late-join";
 import { gameName } from "./league-season";
 import { leagueStates } from "./league-states";
 import { gameStanding, movesOf, standingAt } from "./hub-standing";
-import { andList, cardWords, cutSide, endHowOf, firstNightWords, leadOfFlags, leadWords, lifeOf, lifeWords, seasonWinnerWords, togetherWords, type EndIn, type LifeState } from "@/lib/game/modules";
+import { andList, cardWords, cutSide, endHowOf, firstNightWords, leadOfFlags, leadWords, lifeOf, lifeWords, lineWords, seasonWinnerWords, togetherWords, type EndIn, type LifeState } from "@/lib/game/modules";
 import { nextCut } from "@/lib/game/game-twists";
 import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
@@ -199,7 +199,7 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
   const firstCut = life === "before" && lead.cut ? nextCut(lead.cut, g.from ?? 1, Math.max(0, (g.from ?? 1) - 1), g.span?.to ?? seasonLast ?? null) : null;
   const first = life === "before" ? firstNightWords({ lead: lead.module, match: g.match ?? null, mates, raceTo: lead.raceTo, cutAfter: firstCut?.after ?? null, cutOut: lead.cut?.out ?? null, coop: g.coop ? { lives: g.coop.lives } : null, asks: lead.asks ?? null, playing: fieldOf(g.rows) }) : null;
   // At the end, how it was won in the game's unit ("won by 6 points", "reached 50 first").
-  const how = life === "end" || life === "archived" ? endHowOf({ lead: lead.module, seats: rows.map((r) => ({ place: r.place, value: r.weeks ?? r.total, lives: r.lives ?? null, out: !!r.out, side: r.side && r.sidePoints != null ? { id: r.side, points: r.sidePoints } : null })), coop: g.coop ?? null, unit: lead.unit, raceTo: lead.raceTo, cut: !!lead.cut, final: !!g.match?.final }) : null;
+  const how = life === "end" || life === "archived" ? endHowOf({ lead: lead.module, seats: rows.map((r) => ({ place: r.place, value: r.weeks ?? r.total, lives: r.lives ?? null, out: !!r.out, side: r.side && r.sidePoints != null ? { id: r.side, points: r.sidePoints } : null, ...(r.record ? { wins: r.record.wins } : {}) })), coop: g.coop ?? null, unit: lead.unit, raceTo: lead.raceTo, cut: !!lead.cut, final: !!g.match?.final }) : null;
   const lw0 = lifeWords({
     life,
     game: g.name,
@@ -207,7 +207,7 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
     playing: fieldOf(g.rows),
     first,
     how,
-    draft: g.draft ? { yours: g.draft.yours, who: g.draft.turn } : null,
+    draft: g.draft ? { yours: g.draft.yours, who: g.draft.turn, sealed: g.draft.sealed ?? null } : null,
     winners: top.map((r) => (r.userId === userId ? "You" : r.name)),
     you: me ? { place: me.place, tied: rows.some((r) => r !== me && r.place === me.place), won: me.place === 1 } : null,
     ended: g.span?.to ?? g.through,
@@ -226,7 +226,7 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
   const placed = me && g.from != null && g.through >= g.from && !scoreless ? { place: me.place, tied: rows.some((r) => r !== me && r.place === me.place && !me.side) } : null;
   const w0 = cardWords(words, { life, line: lw.line }, placed, lead.finaleTimes ?? null);
   // A game that scores only at the finale says so (lane 7 part 6: Long Game's "No points yet" said nothing of when).
-  const w = scoreless && (life === "mid" || life === "final") ? { ...w0, chip: null, fact: g.winner ? seasonWinnerWords(g.winner) : lead.asks === "points at the finale" ? "Points at the finale" : life === "final" ? "Finale next" : "No points yet" } : w0;
+  const w = scoreless && (life === "mid" || life === "final") ? { ...w0, chip: null, fact: g.winner ? seasonWinnerWords(g.winner) : g.line ? lineWords(g.line) : lead.asks === "points at the finale" ? "Points at the finale" : life === "final" ? "Finale next" : "No points yet" } : w0;
   const over = life === "end" || life === "archived";
   const gone = !over && (!!me?.out || !!words.gone);
   // The couch's game has no places: it won or lost (the check: Together's green "1st" beside your own wins).
@@ -383,6 +383,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
     .filter((g) => mine.has(g.leagueId))
     .map((g) => {
       const me = g.rows.find((r) => r.userId === user.id);
+      const glance = glanceOfStanding(g, user.id, !!list.find((x) => x.leagueId === g.leagueId)?.archived, schedules.get(g.seasonId)?.episodeCount ?? null);
       return {
         leagueId: g.leagueId,
         seasonId: g.seasonId,
@@ -393,7 +394,8 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
         when: g.when ?? null,
         artUrl: g.artUrl,
         // A place only once the game has counted an episode you've seen: before its start everyone's level (no "Best 1st").
-        rank: me && g.from != null && g.through >= g.from ? me.rank : null,
+        // Nor before anyone has a point, where points are the measure (part 15: "1ST" on the show's poster for everyone in an over or under).
+        rank: me && g.from != null && g.through >= g.from && !((glance.life === "mid" || glance.life === "final") && !glance.chip) ? me.rank : null,
         // Teams, not rows: a team two people share is one (step A10 part 4b).
         of: fieldOf(g.rows),
         through: g.through,
@@ -401,7 +403,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
         ownPace: g.ownPace,
         coop: g.coop ?? null,
         archived: !!list.find((x) => x.leagueId === g.leagueId)?.archived,
-        ...glanceOfStanding(g, user.id, !!list.find((x) => x.leagueId === g.leagueId)?.archived, schedules.get(g.seasonId)?.episodeCount ?? null),
+        ...glance,
       };
     });
 

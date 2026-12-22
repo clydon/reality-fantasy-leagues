@@ -14,6 +14,7 @@ import { lockTime } from "../clock";
 import { draftAct, setGroupSlot, useGameQuestions, waivers as waiverApi, type LeagueRoles, type LeagueTwist } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
+import { BtnLink } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { StatTable } from "../stats/stat-table";
@@ -1117,7 +1118,7 @@ export function RunSheet({ show, wk, open, onClose }: { show: ShowData; wk: Waiv
 // ---------- the draft as the first tab (Draft, Board), and the blind draft ----------
 
 /** Whether the page leads with the draft: a turn-based or blind draft that isn't done (a blind one until it's revealed). */
-export const draftOn = (d: DraftGame | null | undefined): d is DraftGame => !!d && (d.kind === "snake" || d.kind === "blind") && d.phase !== "done";
+export const draftOn = (d: DraftGame | null | undefined): d is DraftGame => !!d && (d.kind === "snake" || d.kind === "blind" || d.kind === "auction") && d.phase !== "done";
 
 function useDraftWrite(seasonId: string) {
   const qc = useQueryClient();
@@ -1137,8 +1138,8 @@ function useDraftWrite(seasonId: string) {
 /** The header's line while drafting: "Drafting · round 2 of 3 · pick 8 of 18"; a blind draft's privacy; a draft waiting to start. */
 export function DraftLine({ d }: { d: DraftGame }) {
   const total = d.seats.length * d.size;
-  const bold = d.phase === "waiting" ? "The draft hasn't started" : d.kind === "blind" ? "Drafting" : `Drafting · round ${d.clock?.round ?? 1} of ${d.size}`;
-  const rest = d.phase === "waiting" ? (d.runBy ? `${firstName(d.runBy)} starts it` : d.waits ?? "") : d.kind === "blind" ? "nobody's team shows until everyone's in" : d.clock ? `pick ${d.clock.n} of ${total}` : "";
+  const bold = d.phase === "waiting" ? "The draft hasn't started" : d.kind === "auction" ? "Bidding in secret" : d.kind === "blind" ? "Drafting" : `Drafting · round ${d.clock?.round ?? 1} of ${d.size}`;
+  const rest = d.phase === "waiting" ? (d.runBy ? `${firstName(d.runBy)} starts it` : d.waits ?? "") : d.kind === "auction" ? `${d.locked.length} of ${d.seats.length} in` : d.kind === "blind" ? "nobody's team shows until everyone's in" : d.clock ? `pick ${d.clock.n} of ${total}` : "";
   return (
     <div data-your-line data-draft-line className="relative mx-4 mt-2 flex min-h-[52px] items-center rounded-none bg-card pr-5 shadow-[inset_0_3px_0_var(--foreground)] [clip-path:polygon(0_0,100%_0,calc(100%-14px)_100%,0_100%)] px-3.5 py-2.5 text-[14.5px] leading-[1.3] text-muted-foreground">
       <span className="min-w-0">
@@ -1341,8 +1342,8 @@ export function DraftRoomLink({ show, d }: { show: ShowData; d: DraftGame }) {
   return (
     <NavLink href={`${paths.showPage(show.header?.seasonId ?? "", d.kind === "blind" ? "blind" : "draft")}?game=${d.leagueId}`} data-draft-room className="nd-press mt-3 flex min-h-12 items-center justify-between px-1 text-[14.5px] font-semibold text-muted-foreground">
       <span>
-        The draft room
-        <small className="ml-2 font-normal">start, order, pick for someone, undo</small>
+        {d.kind === "auction" ? "The auction" : "The draft room"}
+        <small className="ml-2 font-normal">{d.kind === "auction" ? "place bids for someone away" : "start, order, pick for someone, undo"}</small>
       </span>
       <ChevronRight className="size-5" aria-hidden />
     </NavLink>
@@ -1411,6 +1412,32 @@ export function DraftBoardTab({ d, onCast }: { d: DraftGame; onCast: (name: stri
  *  your slots ("Choose 2 more", then "Lock in your team"); locked in, Change until everyone's in. Then the pool with rings. */
 /** A blind draft: your team in slots, who's in, Lock in. At a stage's draft (`prev`: the stage just played, the merge's draft) it's a
  *  new team for this stage, and the cast is the stats table, still in first, ranked by what each did in that stage's episodes. */
+/** An auction while its bids are out (lane 7 part 15): who's in, and the way to the bidding (draft.tsx AuctionRoom has the sheet). It drew a
+ *  blind draft's picks here, whose Lock in the server refused. */
+export function AuctionDraftTab({ show, d }: { show: ShowData; d: DraftGame }) {
+  const locked = !!d.you && d.locked.includes(d.you);
+  const href = `${paths.showPage(show.header?.seasonId ?? "", "draft")}?game=${d.leagueId}`;
+  return (
+    <section data-auction-tab className="rounded-[4px] bg-card px-3.5 py-3.5">
+      <h2 className="type-head">{locked ? "Your bids are in" : "Place your bids"}</h2>
+      <p className="type-sub mt-0.5 text-muted-foreground">{locked ? "The bids open the moment the last ones are in" : `$${d.auction?.total ?? 100} for a team of ${d.size}. Everyone bids in secret, and the highest bid wins.`}</p>
+      {d.auction?.closesAt && <p className="type-small mt-1 text-muted-foreground">Closes {lockTime(Date.parse(d.auction.closesAt))}</p>}
+      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+        {d.seats.map((s) => (
+          <li key={s.playerId} className="flex items-center gap-2">
+            <PersonTile id={s.userId ?? s.playerId} name={s.name} size={28} you={s.you} bot={s.bot} />
+            <span className="text-body-small font-semibold">{s.you ? "You" : firstName(s.name)}</span>
+            <small className="text-detail text-muted-foreground">{d.locked.includes(s.playerId) ? "In" : "Not in yet"}</small>
+          </li>
+        ))}
+      </ul>
+      <BtnLink tone={locked ? "optional" : "must"} wide href={href} className="mt-3.5">
+        {locked ? "See or change your bids" : "Place your bids"}
+      </BtnLink>
+    </section>
+  );
+}
+
 export function BlindDraftTab({ show, wg, d, prev = null }: { show: ShowData; wg: GameView; d: DraftGame; prev?: GameView | null }) {
   const seasonId = show.header?.seasonId ?? "";
   const write = useDraftWrite(seasonId);

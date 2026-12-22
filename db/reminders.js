@@ -44,7 +44,7 @@ const WINDOWS = [
   { id: "2h", within: 2 * HOUR },
   { id: "24h", within: 24 * HOUR },
 ];
-const REMINDABLE = new Set(["lineup", "pick", "prediction"]);
+const REMINDABLE = new Set(["lineup", "pick", "prediction", "blindDraft"]);
 // The morning after airtime (9am in the season's zone, at least six hours after it aired): morningAfter, which the final
 // results' time is reckoned from.
 const MORNING = "09:00";
@@ -334,7 +334,7 @@ async function remindLeague(pool, league, seasons, now, opts, queue = null) {
     // Everything still open, gathered with their other games on the show (sendQueued sends one push for them all). Someone at
     // their own pace locks as they watch, so their reminder says when it airs rather than when it locks.
     const ownPace = !!StateLogic.GhostLogic.playsOwnPace(state, m.player_id);
-    const moves = fresh.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.text, href: it.href || "/", kind: it.kind, episode: ep.number, ownPace }));
+    const moves = fresh.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.remind || it.text, href: it.href || "/", kind: it.kind, episode: ep.number, ownPace }));
     if (queue) enqueue(queue, { userId: m.user_id, season, episode: ep.number, airAt, window: win.id, moves });
     else await sendOne(pool, { userId: m.user_id, season, episode: ep.number, airAt, window: win.id, moves }, now, opts);
     sent++;

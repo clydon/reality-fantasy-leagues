@@ -4991,6 +4991,57 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-22 · Lane 7, part 15: the auction, and Home's and the Games row's last cells (the redesign lane, session 65; BACKLOG 622)
+
+"An auction draft" is an option of Start a game's Fantasy league, and the engine and the route have taken sealed bids since step A10, but no screen ever sent one: the
+page drew a blind draft whose Lock in the server refused, the room said "No draft room here", Home and the Games row said "Set your lineup each episode", and at
+Ep 1 everyone was given a team at random. The main session searched production's backup of the 20th (no league has used one) and said to build it in this part.
+Intent l7-p15-auction-intent.md (intent:journey), PFD l7-p15-auction-pfd.md (solve), Impeccable shape l7-p15-auction-shape.md; the check l7-p15-critique.md (23/36,
+Nielsen; error recovery n/a), l7-p15-pfd-eval.md (41 before, 73 after), l7-p15-cold-read.md, all on the frames before the one batch that followed. Story
+https://claude.ai/artifact/YbHm1ytCQdsueAGsQpQjxe; the grid version 24 (168 open to 147: 8 closed by a frame, 13 marked as not applying).
+
+**The bidding room**
+- **Your four biggest bids can never add up to more than $100** (auction-sheet.ts), with $1 kept for each place that has none, so whoever you win can be paid for. The
+  engine takes looser sheets and passes over what can't be paid; the room doesn't offer them.
+- **A bid arrives priced:** a fair share of what's left; a backup's just under your lowest, since it spends only what an outbid gives back (at $1 it lost to anyone's $2). Up
+  and down by $5 or $1, landing on the fives; never a typed number.
+- **"Backup" goes by the prices, not by who was tapped first:** bids settle from the highest down, so a dearer "backup" was bought first.
+- **Change leaves the bids you had in** until you lock the new ones over them (it took them out first, so whoever only looked had none in at the close). The server now lets
+  your own sheet go over itself; someone who's in still isn't bid for again by whoever runs the game.
+- **Locking in short asks once,** saying how many you'd be given and the money that goes unused. Nobody is told what isn't so: "whoever's left", drawn at random.
+- **The rule once,** before the first bid: win four with $100 of play money, in secret, the highest bid gets them and pays that much, a tie is drawn at random.
+- **Kept on the phone** (localStorage) till locked in; a bid for someone away starts empty and isn't kept.
+**The opening**
+- **What everyone bid is kept with the game once it's settled** (state.auction.bids), nobody's before. **Decided here:** anyone in the game can see everyone's bids afterwards,
+  the losing ones too.
+- **One castaway a beat, dearest first;** a tie says it was drawn; a higher bid that couldn't be used says why ("had a full team by then"). The $1 ones nobody else wanted and
+  the places filled are one last beat. "Tap for the next one" till the first tap. Once a device, then the teams with prices, a face opening its own bids again.
+**What the app says of it**
+- Home "Place your bids · Auction League · $100 to spend", the Games row and Tonight's strip the same move, a reminder "Place your bids, or be given whoever's left", and once
+  you're in "Bids in · waiting for Jordan and Sam" (not "$4 left": money you didn't spend can't be used). A blind draft gets the same: "Picks in · waiting for Sam".
+- The bell when whoever runs it opens a secret draft ("Auction League: the bidding is open / $100 for a team of 4"): with no turn to come to, nobody heard it had begun.
+- The dollar sign everywhere in an auction ("paid $5", "Everyone has $100 to bid").
+- **A sport's auction isn't offered** (sports.json `held`, and the Bids way left out for a sport): 270 players and fifteen places want a search, positions and another sheet.
+**An over or under between episodes** says your side, then the count you've seen: "You said over 6.5 · idols played: 4 so far", and past the line "right, idols played: 11"
+(hub-standing.ts lineOf; it said "Points at the finale" all season). No "1ST" on the show's poster for everyone in a game nobody has scored in.
+**Small ones on these views:** questions asked once leave nothing to set each episode, so no "All set for Ep 6" and no tick; Home holds its rows' height while the couch's
+read is on its way; a head to head decided by its record says how ("Riley won with 6 wins"); a claim is "due", never "locks", on the Games row; Home's second move says
+"Your turn in Couch Cup"; a castaway's card gives no place while everyone's level ("1st of 18" on 0 read as the best of them).
+
+**Marked as not applying** (the main session's ruling, 2026-12-22; none for being hard to build):
+- *Weekly goals (objectives):* Home mid, final, end; the Games row mid, final, end, archived (7). The row is where you stand, "4 episodes won", which the goals add up to; the
+  goals are the bell's and the reveal's.
+- *Bounties and secret roles (events):* Home and the Games row, mid and final (4). A bounty is told the night it's paid; a secret role is never on a screen someone could see
+  over your shoulder.
+- *The lineup on the Games row:* end, archived (2). It's over; the row says who won and your place.
+"You win if Mike wins" stays open, never counted as built.
+
+**Not taken from the check:** the finished row's place at the right of the winner's name ("Riley won with 6 wins · 3rd": part 13's layout); Home's second move above the rows.
+
+Checks: tsc; eslint on the 36 touched files (each at HEAD's count but the world script's own `require` lines, 3 more); the unit files 3,565 of 3,567 (2 skipped; one timed-out
+campaign case under load passes alone); tests/auction-sheet.test.js new (9 cases); scoring-shapes --diff, every read the same; scripts/dev-test/check-auction.js new, a whole auction
+through the app, all pass. No long checks: nothing scores or ranks differently (the settle keeps the bids beside what it always wrote).
+
 ## 2026-12-21 · Lane 7, part 14: the bell's night, every kind of game (the redesign lane, session 64; BACKLOG 622)
 
 At a reveal the bell says a row a game. Four kinds of game said nothing, some rows said only what happened and some only where you stood, and

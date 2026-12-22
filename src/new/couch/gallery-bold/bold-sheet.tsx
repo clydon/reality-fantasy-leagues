@@ -2027,7 +2027,7 @@ function LeftOpen({ gm, game, pg, said, nouns, onSpec }: { gm: GM; game: Game; p
             q.key === "team" ? (
               <TeamControl asked spec={game.spec} pool={pg.pool} couch={couch} person={nouns.person} people={nouns.people} {...teamWiring(gm, game.spec, pg, (s) => onSpec("play", s))} />
             ) : q.key === "draft" ? (
-              <DraftControl asked label={say(q.ask, nouns)} spec={game.spec} pool={pg.pool} couch={couch} person={nouns.person} people={nouns.people} controls={gm.changeStates(game.spec, "play", pg).find((c) => c.id === "draft")?.controls ?? []} {...settingsWiring(gm, game.spec, pg, (s) => onSpec("play", s))} />
+              <DraftControl asked bids={!((pg as { ctx?: { stats?: unknown[] } }).ctx?.stats?.length)} label={say(q.ask, nouns)} spec={game.spec} pool={pg.pool} couch={couch} person={nouns.person} people={nouns.people} controls={gm.changeStates(game.spec, "play", pg).find((c) => c.id === "draft")?.controls ?? []} {...settingsWiring(gm, game.spec, pg, (s) => onSpec("play", s))} />
             ) : (
               <ControlView k={q.control} asked onSet={(v) => onSpec(q.row, gm.setControl(game.spec, q.change, q.control.id, v, pg))} />
             );

@@ -310,6 +310,12 @@ While a game is on, the screen's one yellow (`screen.tsx`): full width less the 
 - **A lineup's moves in place** (piece 6): Swap, Start, Bench and Cancel are small actions at a fixed 76px so the spark column never moves; a lifted row is the `chosen` lift, its button Cancel, the other side's ringed in the ink at 1.5px. Best lately's swap is one outlined button sized to its words, never yellow.
 - **No legends:** a grid, a ladder or a table says nothing in a sentence under it; the plate is the one home for your place, and no tab repeats it.
 
+### The auction (sealed bids)
+`draft.tsx` AuctionRoom, its sums in `lib/game/auction-sheet.ts` (lane 7 part 15). A row a bid in one connected panel: the face, the name, down, the
+price (`type-num`), up, each a 36px outlined square in a 44px target; what's left is the page's one `type-score` number, at the foot beside Lock in. A price
+you set arrives set. The price sits on the photo's corner and the face wears the white ring. The opening (`auction-opening.tsx`) is a castaway a beat: the
+photo, the winner's band on their own colour with the price in `type-score`, the bids it beat under it, smaller and muted.
+
 ### Plates and tags
 `CaptionPlate` (classic's, re-exported): a tag cut on the forward slant, then the plate. On Night the plate is the lifted surface (#1e2534), on Studio white. Tags: chyron (now, yours to do), live (out), good (safe, won), quiet (informational, `bg-quiet-tag`). Plates are for single moments, never list items. Small caps chips (a game's twists) are the quiet tag at 2px corners.
 

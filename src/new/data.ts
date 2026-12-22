@@ -236,8 +236,11 @@ export interface Move {
   /** For an episode that's aired, open to you because you play at your own pace (docs/PLAN-own-pace-games.md) until you've
    *  watched it; `deadline` is then the next episode's air time. */
   late?: boolean;
-  /** "draftStart" (whoever runs the game's: action-items.js runnerItems): the draft's kind, for which room it opens. */
+  /** "draftStart" (whoever runs the game's: action-items.js runnerItems) and an auction's "blindDraft": the draft's kind, for which room
+   *  it opens. */
   draft?: string | null;
+  /** An auction's "blindDraft": what there is to bid with, and for how many. */
+  budget?: { total: number; each: number };
   /** "draftStart": its time is set after the game's first episode (`episode`) airs. */
   draftLate?: boolean;
   /** A week's picks (a question about each game): `deadline` is the next game's kickoff, its pick's lock, not the whole week's. */
@@ -1142,6 +1145,8 @@ export type DraftAction =
   | { action: "pick"; castawayId: string; n: number }
   | { action: "lock"; playerId: string; castawayIds: string[]; at?: number }
   | { action: "unlock"; playerId: string }
+  | { action: "bid"; playerId: string; bids: { castawayId: string; bid: number }[] }
+  | { action: "unbid"; playerId: string }
   | { action: "queue"; castawayIds: string[] }
   | { action: "start" }
   | { action: "order"; order: string[] }

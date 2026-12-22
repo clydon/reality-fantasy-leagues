@@ -90,7 +90,8 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // 20: a squares game's pays' rule (lane 6 part 32: `squares.rule`), so the watch along pays the board at your own moment.
 // 21: redesign-sports' (a sport's lineup due, part 57). 22: a seat that can't score any more is asked for nothing (seat-done.js), and
 // a pool's and couch teams' how at the end (lane 7 part 12). 23: `plays` (Home's hero), and the standing's words' new facts (part 13).
-export const CARDS_FORMAT = 23;
+// 24: an auction's bids due, a secret draft's `draft.sealed` and an over or under's `line` (lane 7 part 15).
+export const CARDS_FORMAT = 24;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).

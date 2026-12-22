@@ -39,6 +39,11 @@
 // --eve (lane 7 part 14, with --pools): what the finale's eve and the end had no witness for: W1 Lineup League starts two of its people
 // every episode, alex's best left on the bench in Ep 12 and alex 2nd by less than that (their bench's pass, and a 2nd place it cost them at the end), and W7 Nine Lives
 // has alex's one miss in Ep 12, so the mulligan is spent the night before the finale.
+// --auction (lane 7 part 15; the draft state only): Auction League beside the other two, its bidding open with riley's sheet in
+// (draft-fixture.js `auction`), so Home and the Games row show a budget still to spend (check-auction.js plays
+// the rest of it through the app).
+// --lines (lane 7 part 15; every state but the draft): W23 Over or Under, Start a game's one season question ("Idols played this
+// season: over or under 6.5?"), alex and sam over, riley and jordan under, on the season's own moments.
 // --through=7: the state's shape with results through another episode (a night whose votes research is sure of, for the bounty).
 // --held: alex one episode short of the latest results (the bell, the push and Home must say only "Episode N results are ready").
 // Real pictures (the user, 2026-12-19): real-pictures.js's made-up profile pictures, first names, the couch's league art and the
@@ -94,7 +99,7 @@ const THROUGH = { before: 5, draft: 5, mid: 5, final: 12, end: 13, archived: 13 
 /** The witnesses by their slug on the zt_nd couch. */
 // `--short`'s witnesses: the pools', the question games' and the team games' whose end the watch along reads (lane 7 part 5).
 const SHORT = ["W4", "W5", "W6", "W8", "W10", "W12", "W13", "W15", "W16", "W18", "W20"];
-const WITNESS = { W19: "zt-nd-goals", W21: "zt-nd-duels", W6: "zt-nd-picks", W7: "zt-nd-lives", W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast", W4: "zt-nd-h2h", W5: "zt-nd-bestball", W14: "zt-nd-race", W14b: "zt-nd-roles", W15: "zt-nd-weeks", W17: "zt-nd-guillotine", W18: "zt-nd-market", W20: "zt-nd-tribes", W17r: "zt-nd-stages", W17r1: "zt-nd-stage-cut", W17r2: "zt-nd-stage-redraft", W16: "zt-nd-together", W8: "zt-nd-sheet", W9: "zt-nd-season", W10: "zt-nd-calls", W11: "zt-nd-bingo", W12: "zt-nd-bank", W13: "zt-nd-confidence" };
+const WITNESS = { W19: "zt-nd-goals", W23: "zt-nd-line", W21: "zt-nd-duels", W6: "zt-nd-picks", W7: "zt-nd-lives", W1: "zt-nd-lineup", W2: "zt-nd-pool", W3: "zt-nd-outlast", W4: "zt-nd-h2h", W5: "zt-nd-bestball", W14: "zt-nd-race", W14b: "zt-nd-roles", W15: "zt-nd-weeks", W17: "zt-nd-guillotine", W18: "zt-nd-market", W20: "zt-nd-tribes", W17r: "zt-nd-stages", W17r1: "zt-nd-stage-cut", W17r2: "zt-nd-stage-redraft", W16: "zt-nd-together", W8: "zt-nd-sheet", W9: "zt-nd-season", W10: "zt-nd-calls", W11: "zt-nd-bingo", W12: "zt-nd-bank", W13: "zt-nd-confidence" };
 
 async function setState(pool, id, edit) {
   const { rows } = await pool.query("SELECT state, settings FROM leagues WHERE id = $1", [id]);
@@ -580,7 +585,7 @@ async function ruleWitnesses(pool, made, leagues, through) {
   });
 }
 
-async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false, predict = false, goals = false, short = false, rules = false, eve = false, real = null, through: at = null } = {}) {
+async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false, predict = false, goals = false, short = false, rules = false, eve = false, auction = false, lines = false, real = null, through: at = null } = {}) {
   if (!STATES.includes(state)) throw new Error(`--state is one of ${STATES.join(", ")}`);
   await down(pool);
   // `through` (the Tonight round's world, tonight-round-world.js): the state's shape with results through another episode; `real`:
@@ -855,6 +860,30 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
         if (state === "archived") s.settings.archivedAt = new Date().toISOString();
       });
   }
+  // W23 (`--lines`): Start a game's Over or under as it makes it, on Lineup League's moments; each answer as the route stores it.
+  if (lines && state !== "draft") {
+    const raw = require("../../src/lib/game/start-gallery/bases.json");
+    const spec = structuredClone((raw.bases ?? raw).find((b) => b.id === "overunder").spec);
+    const book = await require("../../db/rulebooks.js").seasonRulebook(pool, made.seasonId);
+    const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
+    const ctx = jiti("../../src/lib/game/question-choices.ts").contextOf({ blocks: book.blocks, aliases: book.aliases ?? null });
+    const L = S.migrateLeagueState((await pool.query("SELECT state FROM leagues WHERE id = $1", [leagues.W1])).rows[0].state);
+    [leagues.W23] = await nf.moreGames(pool, [{ slug: "zt-nd-line", name: "Over or Under", type: "pickem", players: ["alex", "riley", "jordan", "sam"], commissioner: "alex" }]);
+    let s23 = null;
+    await setState(pool, leagues.W23, (s) => {
+      for (const ep of s.episodes) delete ep.picks;
+      S.updateSettings(s, "leagueTypeId", "questions");
+      const problems = S.setGame(s, spec, { ctx });
+      if (problems.length) throw new Error(`W23: ${JSON.stringify(problems)}`);
+      seasonsMoments(s, L);
+      if (state === "before") s.settings.startEpisode = through + 1;
+      if (state === "archived") s.settings.archivedAt = new Date().toISOString();
+      s23 = s;
+    });
+    for (const [who, side] of [["alex", "over"], ["riley", "under"], ["jordan", "under"], ["sam", "over"]])
+      await pool.query("INSERT INTO game_answers (league_id, player_id, question, episode, answer, answered_by, late, changes) VALUES ($1, $2, $3, 0, $4::jsonb, $5, 0, 0) ON CONFLICT DO NOTHING", [leagues.W23, s23.players.find((p) => p.name.toLowerCase() === who).id, spec.ask[0].id, JSON.stringify(side), made.users[who]]);
+    await rp.load(pool, made.couchId);
+  }
   // W3's "Who wins?" called before the finale, as `moves` writes it through the answers route on the finale's eve (the route
   // refuses once it locks, so the end's are written as it stores them): alex said Linnea, riley Sharonda, the end card's two ways.
   if (state === "end" || state === "archived") {
@@ -882,7 +911,7 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
   if (state === "draft") {
     // The draft room is draft-fixture.js's couch (its own zt_dr people), with the same made-up faces and first names.
     const df = require("./draft-fixture");
-    draft = await df.up(pool, { live: 6 });
+    draft = await df.up(pool, { live: 6, auction });
     const sharp = require("sharp");
     for (const who of df.PEOPLE) {
       const file = path.join(__dirname, "..", "..", ".ui-atlas", "real-pictures", "faces", `${who}.png`);
@@ -896,6 +925,8 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
       }
       await pool.query(`UPDATE "user" SET name = $2 WHERE id = $1`, [draft.users[who], who[0].toUpperCase() + who.slice(1)]);
     }
+    // Their seats too, as real people's read ("Waiting for alex": lane 7 part 15).
+    for (const id of Object.values(draft.leagues)) await setState(pool, id, (s) => s.players.forEach((p) => (p.name = p.name[0].toUpperCase() + p.name.slice(1))));
   }
   const { rows: season } = await pool.query("SELECT ss.id, sh.slug, ss.season_number FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE ss.id = $1", [made.seasonId]);
   const show = `/show/${made.seasonId}`;
@@ -1205,7 +1236,7 @@ if (require.main === module) {
   const cmd = args[0];
   (async () => {
     if (cmd === "up") {
-      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets"), predict: args.includes("--predict"), goals: args.includes("--goals"), short: args.includes("--short"), rules: args.includes("--rules"), eve: args.includes("--eve"), through: Number(arg("through", "")) || null, real: realSeason(args.includes("--real")) });
+      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets"), predict: args.includes("--predict"), goals: args.includes("--goals"), short: args.includes("--short"), rules: args.includes("--rules"), eve: args.includes("--eve"), auction: args.includes("--auction"), lines: args.includes("--lines"), through: Number(arg("through", "")) || null, real: realSeason(args.includes("--real")) });
       const out = arg("out", path.join(".ui-atlas", "game-types", "world.json"));
       fs.mkdirSync(path.dirname(out), { recursive: true });
       for (const n of w.notes ?? []) console.log(`[game-types] ${n}`);
