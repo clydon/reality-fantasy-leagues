@@ -426,6 +426,9 @@ export function Recap(p: {
             const standing = here ? recapStanding({ ...g, table: here.table, you: here.table.find((r) => r.you) ?? g.you }, held, here.chip ?? null) : recapStanding(g, held);
             const { badge, won } = standing;
             const sub = here && !held ? here.sub : standing.sub;
+            // Your one game on it is the row pinned over this, its place and who won it (lane 6 part 64: your place was said four times on
+            // one screen): the card says what yours did in it, and is the way to its page.
+            const alone = !!here && !held && games.length + others.length === 1;
             const mineIn = p.mine.find((m) => m.leagueId === g.leagueId) ?? null;
             const seasonId = mineIn?.seasonId ?? null;
             // What yours did in it (lane 6 part 63): your players on these two teams, or, once the season's over, its last week by categories.
@@ -446,10 +449,10 @@ export function Recap(p: {
                       at Chiefs, W…" under Bills at Chiefs' own score). */}
                   <b className="block truncate text-row">{kindOf(g.name)}</b>
                   {/* Two lines rather than cut: a title game's says the race and who's still to play. */}
-                  <small className="mt-0.5 line-clamp-2 block text-detail text-muted-foreground">{sub}</small>
+                  {!alone && <small className="mt-0.5 line-clamp-2 block text-detail text-muted-foreground">{sub}</small>}
                   {yours && <small data-recap-yours className="mt-0.5 line-clamp-2 block text-detail text-foreground/85">{yours}</small>}
                 </span>
-                {badge && <span className={`flex-none text-detail font-bold ${won ? "text-good" : "text-muted-foreground"}`}>{badge}</span>}
+                {badge && !alone && <span className={`flex-none text-detail font-bold ${won ? "text-good" : "text-muted-foreground"}`}>{badge}</span>}
               </>
             );
             if (!board)

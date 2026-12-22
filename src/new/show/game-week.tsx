@@ -1,8 +1,10 @@
 "use client";
 
+import { glanceCats } from "@/lib/sports/categories-view";
+import { stakeWords } from "@/lib/sports/game-glance";
 import { startWord } from "@/lib/sports/make-game";
 import { bySlots, slotsFor, slotWord } from "./slot-words";
-import { statWords } from "@/lib/sports/box-words";
+import { leadLine, statWords } from "@/lib/sports/box-words";
 import { useWeekShow } from "../sports/week-show";
 import { ShowButton } from "../sports/scores";
 import { airTime, dayOf, timeOf } from "../clock";
@@ -122,7 +124,7 @@ function Starters({ g, faces, count, className = "" }: { g: GameView; faces: str
 /** Lane 6 part 6 (l6-p6-s3-shape.md, the block): a sport's two lineups read across, slot by slot, each starter's face, surname and
  *  number, the slot between (the before frames' two strips of 18 unnamed faces couldn't be read QB against QB). Theirs hidden until
  *  kickoff: a hatched place each, no name and no time (a kickoff would name his team). No numbers: the sheet has them. */
-function PairStrip({ g, mine, theirs, live = null, hidden = 0 }: { g: GameView; mine: string[]; theirs: string[] | "hidden" | null; live?: NonNullable<GameView["weekLive"]>["players"] | null; /** Theirs kept secret till each kicks off (lane 6 part 9). */ hidden?: number }) {
+function PairStrip({ g, mine, theirs, live = null, hidden = 0, league = null }: { league?: string | null; g: GameView; mine: string[]; theirs: string[] | "hidden" | null; live?: NonNullable<GameView["weekLive"]>["players"] | null; /** Theirs kept secret till each kicks off (lane 6 part 9). */ hidden?: number }) {
   const blank = (id: string): Line => ({ id, points: 0, why: [] });
   const shown = Array.isArray(theirs);
   const pairs = (pairLines(g, mine.map(blank), (shown ? theirs : mine).map(blank), false) ?? []).map((p) => (shown ? p : { ...p, b: null }));
@@ -148,13 +150,16 @@ function PairStrip({ g, mine, theirs, live = null, hidden = 0 }: { g: GameView; 
     const face = <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-6 flex-none rounded-[2px] text-badge" />;
     const hurt = hurtWord(c?.hurt);
     const sits = hurt?.out && !["live", "final"].includes(live?.[l.id]?.state ?? "") ? hurt : null;
+    // A categories week as it's played (lane 6 part 64): what he has so far, his first two counts, where another game has his points.
+    const line = g.categories && ["live", "final"].includes(live?.[l.id]?.state ?? "") && c?.statsOf === g.weekLive?.episode && c?.stats?.length ? leadLine(c.stats, league, 2) : null;
     // His number under his surname, in plain figures (the part 9 check: "#17 20.3" read as two scores, "C. MCCAFF…" cut for it).
     const name = (
       <span className={`flex min-w-0 flex-1 flex-col ${end ? "items-start" : "items-end"}`}>
         <b className="max-w-full truncate text-row font-semibold leading-none">{castName(c, g)}</b>
-        {(c?.number || sits) && (
-          <span className="mt-0.5 flex gap-1 text-badge leading-none tabular-nums text-muted-foreground">
+        {(c?.number || sits || line) && (
+          <span className="mt-0.5 flex max-w-full gap-1 text-badge leading-none tabular-nums text-muted-foreground">
             {c?.number && <span>#{c.number}</span>}
+            {line && <span data-week-pair-line className="truncate text-foreground/85">{line}</span>}
             {/* Ruled out (lane 6 part 58): why the side's total is short, as the lineup sheet says it. */}
             {sits && <b data-week-pair-out className="font-bold text-live">{sits.word}</b>}
           </span>
@@ -168,7 +173,8 @@ function PairStrip({ g, mine, theirs, live = null, hidden = 0 }: { g: GameView; 
     const num = !st ? null : st.state === "live" || st.state === "final" ? (
       <span className="flex flex-none items-center gap-1" data-week-pair-points={st.state}>
         {st.state === "live" && <i aria-label="playing now" data-week-live-dot className="size-1.5 rounded-full bg-live" />}
-        <b className={`type-num text-num-row leading-none ${lower ? (settled ? "font-normal text-muted-foreground" : "font-normal") : ""}`}>{proj1(st.points ?? 0)}</b>
+        {/* A categories game's player scores no points: his line is under his name. */}
+        {!g.categories && <b className={`type-num text-num-row leading-none ${lower ? (settled ? "font-normal text-muted-foreground" : "font-normal") : ""}`}>{proj1(st.points ?? 0)}</b>}
       </span>
     ) : st.state === "pre" ? (
       // A projection never reads as a score: upright plain figures in ink and its word (lane 6 part 10: muted is a settled pair's
@@ -262,6 +268,9 @@ function PickName({ name, number }: { name: string; number: string | null }) {
   );
 }
 
+/** "The final week:", in the sport's own step. */
+const epLast = (words: ShowData["words"]) => `The final ${words.episode.toLowerCase()}:`;
+
 /** This week: the matchup over the show's art (or your place and gap), its one state line, the move while it's due, last week. */
 export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false, news, onMatchup, onLast, words, league = null }: { g: GameView; w: WeekCard; colour: string | null; note?: string | null; move: ReactNode; reveal: ReactNode; /** The page draws the held week's reveal (this-week.ts weekShowOf): the card's own Show stays off. */ revealHere?: boolean; news?: boolean; onMatchup: (episode: number | null) => void; onLast: (episode: number, playerId?: string) => void; words: ShowData["words"]; league?: string | null }) {
   const small = (g.lineup?.slots ?? 2) <= 4;
@@ -274,6 +283,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
   // A side with no total to project (theirs partly secret) says nothing, never "– proj".
   const projOf = (v: number | null) => (projOn && (v !== null || !w.score) ? { value: v, of: !!w.score } : null);
   const champion = w.champion;
+  const stake = g.categories && !g.over ? glanceCats(g)?.stake : undefined;
   // When the page opened, read once (a kickoff already past is never "next").
   const [openedAt] = useState(() => Date.now());
   // Lane 6 part 8 (the shape's live state): the week counted as it's played, its points a side and each starter's game.
@@ -341,6 +351,14 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
           <b className="type-caption text-[26px] leading-[.95]" data-week-big={w.big ? "" : undefined}>{w.big ?? (w.kind === "solo" ? "Your season" : "You")}</b>
         </button>
       )}
+      {/* A categories season's last week (part 63's ask, part 64 its place): what it asks of you, under who you play and over ten pairs of
+          names, never below them all. */}
+      {stake && w.kind === "matchup" && (
+        <p data-week-stake className="mx-auto mt-3 max-w-[340px] text-center text-row">
+          <span className="text-muted-foreground">{epLast(words)} </span>
+          <b className="font-semibold">{stakeWords(stake, g.categories!.stats.length)}</b>
+        </p>
+      )}
       {/* The draft under way: your picks so far (lane 6 part 21). */}
       {w.kind === "standing" && w.label === "The draft" && !!w.mine?.length && (
         // Each pick's face with its name (a face over "QB" alone said nothing to who it was).
@@ -384,7 +402,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
       )}
       {paired && (
         <button type="button" onClick={() => onMatchup(w.episode)} aria-label={label} className="nd-press block w-full text-left">
-          <PairStrip g={g} mine={w.mine!} theirs={w.theirs} live={live?.players ?? null} hidden={w.theirsHidden ?? 0} />
+          <PairStrip g={g} mine={w.mine!} theirs={w.theirs} live={live?.players ?? null} hidden={w.theirsHidden ?? 0} league={league} />
           {/* The hatches said (the part 9 cold read: unlabelled, they read as loading). */}
           {!!w.theirsHidden && w.them && (
             <span className="flex items-center gap-1.5 border-t border-border/60 pt-2 text-detail text-muted-foreground" data-week-secret={w.theirsHidden}>
@@ -394,7 +412,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
           )}
           {/* The table opens the sheet, said (the check's P1: it read as static beside last week's chevron). */}
           <span className="flex min-h-11 items-center justify-between border-t border-border/60 text-row font-semibold" data-week-pairs-door>
-            {live ? "Each player's points" : projOn ? "Each player's projection" : "Each player's week"}
+            {live && !g.categories ? "Each player's points" : projOn ? "Each player's projection" : "Each player's week"}
             <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
           </span>
         </button>

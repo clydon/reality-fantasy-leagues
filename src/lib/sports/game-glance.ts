@@ -620,7 +620,9 @@ export function catsLead(c: GlanceCats): SportGlance | null {
   const you = (c.records ?? []).find((r) => r.you);
   if (n && you) {
     const them = n.median || !n.against ? "the middle" : first(n.against);
-    const said = n.won > n.lost ? `winning ${n.won} of ${c.n} against ${them}` : n.won < n.lost ? `losing to ${them} · taking ${n.won} of ${c.n}` : n.won + n.lost === 0 ? `level with ${them} in all ${c.n}` : `level with ${them} · taking ${n.won} of ${c.n}`;
+    // The season's last week, still in your hands (lane 6 part 64): the count you need, never only how many there are.
+    const need = c.stake?.need ? c.stake.need : null;
+    const said = need !== null ? `${n.won > n.lost ? `ahead of ${them}` : n.won < n.lost ? `behind ${them}` : `level with ${them}`} · ${n.won >= need ? `taking the ${need} you need` : `${n.won} of the ${need} you need`}` : c.stake?.need === 0 ? "you've won the season" : c.stake?.slip.length ? `${n.won > n.lost ? `winning ${n.won} of ${c.n} against ${them}` : n.won < n.lost ? `losing to ${them}, ${n.won} of ${c.n}` : `level with ${them}`} · ${c.stake.slip.map(first).join(" and ")} must slip` : n.won > n.lost ? `winning ${n.won} of ${c.n} against ${them}` : n.won < n.lost ? `losing to ${them} · taking ${n.won} of ${c.n}` : n.won + n.lost === 0 ? `level with ${them} in all ${c.n}` : `level with ${them} · taking ${n.won} of ${c.n}`;
     const place = placeWords(you.place, (c.records ?? []).filter((r) => r.place === you.place).length > 1);
     return { shape: "place", line: `${place} · ${said}`, chip: ordinal(you.place), watcher: `${place} · ${said}`, fact: said.charAt(0).toUpperCase() + said.slice(1) };
   }
@@ -630,9 +632,10 @@ export function catsLead(c: GlanceCats): SportGlance | null {
 /**
  * A game that's over, on the watch along (lane 6 part 62: a season decided by the game you watched still said "3 roto points behind Cy",
  * where its page says "Cy won"): the chip your place, or Won; the row who won and by how much of yours ("Cy won · 3 roto points ahead of
- * you", "You won by 164.6 over Bo"), the amount only where points decide it. Null while it's on, and for a watcher.
+ * you", "You won by 164.6 over Bo"), the amount only where points decide it. `fact`, beside that chip, never says your place again (lane 6
+ * part 64): what decided it instead ("Bo won · 33 categories to your 22", "Bo won · you went 7–5"). Null while it's on, and for a watcher.
  */
-export function endedLead(v: Pick<GameView, "over" | "table" | "page">): { line: string; chip: string; fact: string } | null {
+export function endedLead(v: Pick<GameView, "over" | "table" | "page"> & Partial<Pick<GameView, "categories">>): { line: string; chip: string; fact: string } | null {
   const you = v.table.find((r) => r.you);
   const tops = v.table.filter((r) => r.place === 1);
   if (!v.over || !you || v.table.length < 2 || !tops.length) return null;
@@ -646,7 +649,19 @@ export function endedLead(v: Pick<GameView, "over" | "table" | "page">): { line:
     you.place === 1
       ? others.length ? `You and ${names} tied for 1st` : byPoints && next ? `You won by ${v.page.rank === "roto" ? amountOf(gap(you.total, next.total), "roto") : num(gap(you.total, next.total))} over ${first(next.name)}` : "You won"
       : `${names} ${others.length > 1 ? "tied for 1st" : "won"} · ${byPoints ? `${amountOf(gap(tops[0].total, you.total), v.page.rank === "roto" ? "roto" : "points")} ahead of you` : `you were ${placeWords(you.place, tied).toLowerCase()}`}`;
-  return { line: said, fact: said, chip: you.place === 1 && !others.length ? "Won" : placeWords(you.place, tied) };
+  const beside = byPoints ? said : you.place === 1 ? (others.length ? said : endedBy(v, "You won", next)) : endedBy(v, `${names} ${others.length > 1 ? "tied for 1st" : "won"}`, null);
+  return { line: said, fact: beside, chip: you.place === 1 && !others.length ? "Won" : placeWords(you.place, tied) };
+}
+
+/** What a season without points was decided by, after who won it: a categories game's counts, theirs then yours (yours then `next`'s,
+ *  who came behind you), else your record; who won alone without either. */
+function endedBy(v: Pick<GameView, "table"> & Partial<Pick<GameView, "categories">>, won: string, next: GameView["table"][number] | null): string {
+  const you = v.table.find((r) => r.you)!;
+  const them = next ?? v.table.find((r) => r.place === 1)!;
+  const [a, b] = [you.record, them.record];
+  if (!a) return won;
+  if (v.categories?.by === "categories" && b) return next ? `${won} · ${a.wins} categories to ${first(them.name)}'s ${b.wins}` : `${won} · ${b.wins} categories to your ${a.wins}`;
+  return `${won} · you went ${a.wins}–${a.losses}${a.ties ? `–${a.ties}` : ""}`;
 }
 
 /** A week of picks: picked, then right of settled, then the place once nothing seen is held, then the end. */

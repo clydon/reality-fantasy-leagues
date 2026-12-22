@@ -10,8 +10,7 @@
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { sportOf } from "@/lib/sports";
-import { catValue, glanceCats, weekFor, type CategoriesView } from "@/lib/sports/categories-view";
-import { stakeWords } from "@/lib/sports/game-glance";
+import { catValue, nowFor, weekFor, type CategoriesView } from "@/lib/sports/categories-view";
 import type { GameView } from "../data";
 import { first } from "../show/moves";
 import { ordinal } from "@/lib/sports/team-season";
@@ -106,27 +105,21 @@ function More({ open, onToggle, label }: { open: boolean; onToggle: () => void; 
 function HeadToHead({ g, v, league, words }: { g: GameView; v: CategoriesView; league: string; words: Words }) {
   const [open, setOpen] = useState(false);
   const me = g.you?.playerId ?? g.playerId;
-  const latest = Math.max(0, ...(v.weeks ?? []).filter((w) => w.a === me || w.b === me).map((w) => w.episode));
-  const week = latest ? weekFor(v, me, latest) : null;
+  // This week as it's played, once it is (lane 6 part 64: last week's categories stood under a week under way), else the last one played.
+  const now = g.over ? null : nowFor(v, me);
+  const latest = now?.episode ?? Math.max(0, ...(v.weeks ?? []).filter((w) => w.a === me || w.b === me).map((w) => w.episode));
+  const week = now ?? (latest ? weekFor(v, me, latest) : null);
   if (!week) return null;
   const opp = week.against ? g.table.find((r) => r.playerId === week.against) : null;
   const them = opp ? first(opp.name) : week.median ? "the others' middle" : "nobody";
   const n = week.cats.length;
   const tieWords = week.tied ? ` · ${week.tied} tied` : "";
   // The plate over it says the result ("Beat Cy · 8 of 9 categories": the check's P1, said twice); the card says which categories.
-  const lead = `You took ${week.won} of ${n} against ${them}${tieWords}`;
+  const lead = `${now ? "You’re taking" : "You took"} ${week.won} of ${n} against ${them}${tieWords}`;
   const stats = Object.fromEntries(v.stats.map((k) => [k, statOf(league, k, v)]));
-  // The season's last week (part 63): what it asks of you, over what last week came to, as the watch along's door says it.
-  const stake = g.over ? undefined : glanceCats(g)?.stake;
   return (
     <section data-categories="h2h" className="mx-4 mt-4 rounded-[8px] bg-card px-3.5 pb-1 pt-3">
-      {stake && (
-        <div data-cat-stake className="mb-3 border-b border-border pb-3">
-          <p className="text-detail text-muted-foreground">The final week</p>
-          <b className="mt-0.5 block type-head">{stakeWords(stake, v.stats.length)}</b>
-        </div>
-      )}
-      <p className="text-detail text-muted-foreground">{`${epName(words, latest, "long")}, category by category`}</p>
+      <p className="text-detail text-muted-foreground">{`${epName(words, latest, "long")}${now ? " so far" : ""}, category by category`}</p>
       <b className="mt-0.5 block text-[18px] font-semibold leading-snug" data-cat-lead>
         {lead}
       </b>

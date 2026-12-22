@@ -630,7 +630,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   // "of 118.4" under a total only where the total is that week's points (a one-week game): never under a record ("8-1 of 113.3") or a
   // season's points (lane 6 part 10's cold read).
   const projDuring = projected && g.early != null && g.last != null && g.early === g.last && g.from === g.last && p.kind !== "result";
-  const unit = projBefore ? "Proj" : m.couch.unit === "Points" ? "Points" : p.kind === "result" && g.table.some((r) => r.record?.ties) ? "W-L-T" : g.weeksWon ? "Won" : m.couch.unit;
+  const unit = projBefore ? "Proj" : m.couch.unit === "Points" ? "Points" : p.kind === "result" && g.categories?.by === "categories" ? "Cats" : p.kind === "result" && g.table.some((r) => r.record?.ties) ? "W-L-T" : g.weeksWon ? "Won" : m.couch.unit;
   const lives = p.lives;
   // The episodes a game's rule changed (lane 8 part 4, A10): a mark under the number, its line in What changed.
   const turned = new Set(tiles ? (g.season?.changes ?? []).filter((x) => !/: nobody gained$/.test(x.line)).flatMap((x) => x.episodes) : []);
@@ -719,7 +719,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
         </div>
         {/* The totals, pinned. */}
         {!every && <div className={`${unit.length > 4 ? "w-[60px]" : p.kind === "result" ? "w-[52px]" : projected ? "w-[48px]" : "w-[40px]"} flex-none`}>
-          <div className={`type-label flex ${HH} items-center justify-end text-muted-foreground`}>{unit}</div>
+          <div aria-label={unit === "Cats" ? "Categories won, lost and tied" : undefined} className={`type-label flex ${HH} items-center justify-end text-muted-foreground`}>{unit}</div>
           {rows.map((s, i) => (
             <div key={s.playerId}>
               {cutAt(i) && <CutRow />}
@@ -753,7 +753,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
         </button>
       )}
       <p className="mt-2.5 text-detail leading-[1.4] text-muted-foreground">
-        {held ? held : projBefore ? "Projected points: each player's projected stats at this game's scoring." : g.early != null && g.last != null && g.early === g.last ? `Points so far, as the plays come in: the final box score settles them.${projDuring ? " Under each, what they were projected." : ""}` : p.episodes.length || p.kind === "staged" ? null : m.phase === "before" ? `It fills in from the first ${words.episode.toLowerCase()} with results, as far as you've watched.` : "Nothing counted yet, as far as you've watched."}
+        {held ? held : projBefore ? "Projected points: each player's projected stats at this game's scoring." : g.early != null && g.categories ? `This ${words.episode.toLowerCase()} counts once its final box scores are in.` : g.early != null && g.last != null && g.early === g.last ? `Points so far, as the plays come in: the final box score settles them.${projDuring ? " Under each, what they were projected." : ""}` : p.episodes.length || p.kind === "staged" ? null : m.phase === "before" ? `It fills in from the first ${words.episode.toLowerCase()} with results, as far as you've watched.` : "Nothing counted yet, as far as you've watched."}
         {[m.couch.note, m.couch.players > all.length ? `${m.couch.players} playing` : null].filter(Boolean).map((x) => ` ${x}.`)}
         {provisionalKey(g, words) && (
           <span data-provisional-key className="mt-1 block">

@@ -104,3 +104,15 @@ test("catsTally: a categories game's record, roto's roto points, nothing for ano
   assert.equal(catsTally(glanceCats({ categories: { ...v, by: "roto" }, table }), { total: 23.5 }), "23.5 roto points");
   assert.equal(catsTally(undefined, { total: 12 }), null);
 });
+
+test("catsLead in the final week, while it's on: the count you need, or who must slip (lane 6 part 64)", () => {
+  const c = { by: "categories", n: 9, week: null, records: [{ name: "Ann", place: 1, wins: 27, losses: 18, ties: 0, you: true }, { name: "Bo Reed", place: 2, wins: 24, losses: 21, ties: 0, you: false }] };
+  const now = (won, lost) => ({ episode: 6, against: "Bo Reed", median: false, won, lost, tied: 9 - won - lost });
+  const said = (won, lost, stake) => catsLead({ ...c, now: now(won, lost), stake }).fact;
+  assert.equal(said(2, 7, { need: 4, slip: [] }), "Behind Bo · 2 of the 4 you need");
+  assert.equal(said(4, 5, { need: 4, slip: [] }), "Behind Bo · taking the 4 you need");
+  assert.equal(said(6, 3, { need: 4, slip: [] }), "Ahead of Bo · taking the 4 you need");
+  assert.equal(said(2, 7, { need: null, slip: ["Cy Lund"] }), "Losing to Bo, 2 of 9 · Cy must slip");
+  assert.equal(said(2, 7, { need: null, slip: [] }), "Losing to Bo · taking 2 of 9", "out of reach: the week alone");
+  assert.equal(said(2, 7, { need: 0, slip: [] }), "You've won the season");
+});

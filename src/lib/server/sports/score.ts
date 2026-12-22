@@ -535,7 +535,8 @@ function stampOf(g: LeagueGames): Stamp {
   const byGame = Object.fromEntries([...g.byGame].map(([n, m]) => [n, Object.fromEntries(m)]));
   // Lane 6 part 8 (S3's live week): a week in progress, each of its games' state (pre, in, final, off), so a matchup says each
   // starter's to come, live or final. Only for a copy that counts the week (a held one's games all read pre: gamesFrom's mark).
-  const states = Object.fromEntries(early.filter((n) => g.slate.has(n)).map((n) => [n, Object.fromEntries([...g.slate.get(n)!].map(([event, f]) => [event, f.status]))]));
+  // An episode of one game says that game's (lane 6 part 64: everyone in it read "hidden" to someone who'd shown it).
+  const states = Object.fromEntries(early.map((n) => [n, Object.fromEntries([...(g.slate.get(n) ?? g.eachGame.get(n) ?? [])].map(([event, f]) => [event, f.status]))]));
   return { lines, early, states, bouts: Object.fromEntries(g.bouts), groups: g.groups, teamIds: g.teamIds, finals: [...finals, ...g.done], defs: g.defs, games, periods: g.periods, periodWords: g.periodWords, byGame };
 }
 

@@ -28,6 +28,8 @@ export function statWords(stats: { key: string; value: number }[], league: strin
     if (def.short === "YDS" || def.short === "TD") return by ? `${by} ${def.short === "YDS" ? "yds" : "TD"}` : short(def.noun, n);
     // A short that only reads in its own group ("REC" is a fumble recovered too, "NO" a punt): the noun then.
     if ((def.short === "REC" && def.group !== "receiving") || def.short === "NO" || def.short === "2PT" || def.short === "TGTS") return short(def.noun, n);
+    // A made three is a three (lane 6 part 64: "1 FG 3PM").
+    if (def.short === "3PM") return n === 1 ? "three" : "threes";
     // A kick by its distance ("1 FG 40-49", "1 FG 50+"), never a bare range.
     if (/^\d/.test(def.short)) return `FG ${def.short}`;
     return BOX_LOWER.has(def.short) ? def.short.toLowerCase() : def.short;

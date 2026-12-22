@@ -9,7 +9,7 @@ import type { Side } from "./live-strip";
 import { LineScore } from "./matchup/line-score";
 
 // The watch along's field once the game's over at your moment (lane 6 part 61: it kept the last down, its arrow and "END OF GAME" twice
-// under a Final): who won and by how much, the points by period, and the way into the recap. In the field's own place, so the row above
+// under a Final): who won and by how much, the points by period (the score itself is in the header right over it), and the way into the recap. In the field's own place, so the row above
 // and the chat below stay put.
 
 /** How long the last play keeps the field when you watched it happen (a field goal as time runs out). */
@@ -49,6 +49,7 @@ export function EndStrip({ league, sides, plays, score, regulation, periodWord, 
           league={league}
           periods={regulation}
           final
+          total={false}
           sides={[0, 1].map((i) => ({ id: sides[i].id, name: sides[i].short, full: sides[i].name, abbreviation: sides[i].abbr ?? null, color: sides[i].color ?? null, home: !!sides[i].home, record: null, score: score[sides[i].id] ?? 0, winner: !level && (score[sides[i].id] ?? 0) === top, lines: lines[i] })) as Parameters<typeof LineScore>[0]["sides"]}
         />
       )}

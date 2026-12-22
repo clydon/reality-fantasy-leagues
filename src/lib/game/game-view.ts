@@ -1170,7 +1170,8 @@ function earlyOf(view: LeagueState): number | null {
   return ep ? ep.number : null;
 }
 
-/** Each player's newest counted line at the game's table (early or final), its parts that scored most first, up to three. */
+/** Each player's newest counted line at the game's table (early or final), its parts that scored most first, up to three; in a categories
+ *  game, his counts in its categories. */
 function athleteLines(view: LeagueState): Map<string, { key: string; value: number; points: number }[]> & { ep?: Map<string, number>; pts?: Map<string, number> } {
   const out: Map<string, { key: string; value: number; points: number }[]> & { ep?: Map<string, number>; pts?: Map<string, number> } = new Map();
   // Lane 6 part 7: which week each line is from (a matchup sheet says a played week's line only on that week); part 47: its points.
@@ -1180,7 +1181,21 @@ function athleteLines(view: LeagueState): Map<string, { key: string; value: numb
   // A place that scored leads (lane 6 part 25: a golf season by place, "Won · 21 BIR"), whatever the counts beside it scored.
   const byPlace = ((StateLogic.gameOf(view) as { score?: { byPlace?: Record<string, unknown> } } | null)?.score?.byPlace ?? {}) as Record<string, unknown>;
   const placeFirst = (x: { stat: string }) => (Object.prototype.hasOwnProperty.call(byPlace, x.stat) ? 0 : 1);
+  // A categories game scores no points (lane 6 part 64: its players had no line on any screen): his counts in the game's categories, in
+  // their order, a share of them (FG%) aside.
+  const cats = StateLogic.StatsLogic.categories(view) as { categories?: string[] } | null;
+  const defs = ((view as { statDefs?: Record<string, { parts?: unknown }> }).statDefs ?? {}) as Record<string, { parts?: unknown }>;
+  const counts = cats?.categories?.filter((k) => !defs[k]?.parts) ?? null;
   for (const c of view.castaways) {
+    if (counts) {
+      const ep = eps.find((e) => e.statLines?.[c.id]);
+      const said = ep ? counts.flatMap((k) => ((v) => (v ? [{ key: k, value: v, points: 0 }] : []))(Number(ep.statLines![c.id][k]) || 0)) : [];
+      if (ep && said.length) {
+        out.set(c.id, said);
+        out.ep!.set(c.id, ep.number);
+      }
+      continue;
+    }
     for (const ep of eps) {
       const line = StateLogic.StatsLogic.lineOf(view, ep, c.id) as { parts: { stat: string; value: number; points: number }[]; points?: number } | null;
       if (!line) continue;

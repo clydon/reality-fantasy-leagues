@@ -625,6 +625,14 @@ test("a game over at your moment says who won on the watch along, never still a 
   assert.deepEqual([won.chip, won.line], ["Won", "You won by 186.7 over Cy"]);
   const level = endedLead(v([row("Ann", 1, 10, true), row("Bo", 1, 10)]));
   assert.deepEqual([level.chip, level.line], ["Tied 1st", "You and Bo tied for 1st"]);
+  // Beside the chip's place, what decided it, never the place again (lane 6 part 64).
+  const rec = (r, wins, losses, ties = 0) => ({ ...r, record: { wins, losses, ties } });
+  const cats = [rec(row("Bo", 1, 0), 33, 20, 1), rec(row("Cy", 2, 0), 32, 20, 2), rec(row("Ann", 3, 0, true), 22, 31, 1)];
+  const lost = endedLead({ ...v(cats, "categories"), categories: { by: "categories" } });
+  assert.deepEqual([lost.chip, lost.fact, lost.line], ["3rd", "Bo won · 33 categories to your 22", "Bo won · you were 3rd"]);
+  assert.equal(endedLead(v(cats, "matchups")).fact, "Bo won · you went 22–31–1");
+  const top = [rec(row("Ann", 1, 0, true), 33, 21), rec(row("Bo", 2, 0), 25, 29)];
+  assert.equal(endedLead({ ...v(top, "categories"), categories: { by: "categories" } }).fact, "You won · 33 categories to Bo's 25");
   assert.equal(endedLead({ ...v(roto, "roto"), over: false }), null, "still on");
   assert.equal(endedLead(v([row("Cy", 1, 23), row("Bo", 2, 17)])), null, "a watcher");
   assert.equal(recapStanding({ table: [row("Ann", 1, 10, true), row("Bo", 2, 8)], you: { place: 1 }, players: 2, over: true }, 0).badge, "Won");

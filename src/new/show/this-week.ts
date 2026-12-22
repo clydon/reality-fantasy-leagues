@@ -6,6 +6,8 @@ import { raceStep } from "@/lib/sports/race";
 import { surname as surnameOf } from "@/lib/sports/matchup-game";
 import { recordWords as recordInWords } from "@/lib/game/glance";
 import { playoffRun, runWords } from "@/lib/game/playoff-runs";
+import { glanceCats } from "@/lib/sports/categories-view";
+import { catsLead } from "@/lib/sports/game-glance";
 
 // This week on a game's own page (the design round's step 2: docs/design-round/step2-game-page-spec.md, "This week, by
 // situation"; the first view's requirements, step2-game-page-first-view.md): the one block that changes with the situation.
@@ -125,6 +127,15 @@ export function liveWords(g: GameView, live: NonNullable<GameView["weekLive"]>, 
   const onWords = on.length === 1 ? `${surname(on[0])} on now` : on.length ? `${on.length} of yours on now${both ? `, ${comers.length} to come` : ""}` : null;
   // One to come by name, as one on now (the part 9 cold read: "1 of yours to come" never said Jacobs).
   const comeWords = [both ? null : toCome === 1 ? `${surname(comers[0])} to come` : toCome ? `${toCome} of yours to come` : null, held.length === 1 ? `${surname(held[0])} hidden` : held.length ? `${held.length} of yours hidden` : null].filter(Boolean).join(" · ") || null;
+  // A categories week is won by categories, never points (lane 6 part 64: "Level · 0 to 0" while losing 2 to 7): this week so far as its
+  // row says it, then who's on and to come.
+  if (g.categories) {
+    const cats = glanceCats(g);
+    // What the last week asks is said over it already (game-week.tsx data-week-stake).
+    const said = cats?.now ? (catsLead({ ...cats, stake: undefined })?.fact ?? null) : null;
+    if (!left && !theirsLeft) return [said, "final once the box scores are in"].filter(Boolean).join(" · ");
+    return [said, onWords, comeWords, themName && !theirsLeft ? `${themName}'s all played` : themName && theirsToCome && !live.theirsHidden ? `${themName} has ${theirsToCome} to come` : null].filter(Boolean).join(" · ") || "Under way";
+  }
   if (!left && !theirsLeft) return `${alone ? `Your ${d1(live.you)} is in` : lead > 0 ? `You're up ${d1(live.you)} to ${d1(live.them ?? 0)}` : lead < 0 ? `You're down ${d1(live.you)} to ${d1(live.them ?? 0)}` : lead1} · final once the box scores are in`;
   if (themName && !theirsLeft && lead > 10 * left) return ["You've clinched it", `up ${d1(lead)}`, onWords, comeWords].filter(Boolean).join(" · ");
   if (themName && !theirsLeft && lead <= 0) return [lead1, `you need ${d1(-lead + 0.1)} more`, onWords, comeWords].filter(Boolean).join(" · ");
@@ -401,7 +412,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
       stand: next?.stand ?? null,
       state,
       tone,
-      score: live ? { you: fmt(live.you), them: live.them === null ? "–" : fmt(live.them), early: true } : null,
+      score: !live ? null : g.categories ? ((n) => (n ? { you: String(n.won), them: String(n.lost), early: true } : null))(glanceCats(g)?.now) : { you: fmt(live.you), them: live.them === null ? "–" : fmt(live.them), early: true },
       mine,
       theirs: lock ? (lock.theirs ?? null) : theirsBefore,
       ...(both?.open && both.hidden ? { theirsHidden: both.hidden } : {}),
