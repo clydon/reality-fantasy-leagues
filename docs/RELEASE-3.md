@@ -1,5 +1,7 @@
 # Release 3: the new Episodes tab, a result put right in a few taps, and every stat
 
+> **Live since 2026-12-22, 3:09 PM ET** (2014b3107).
+
 The cut is `release-3` (folder `C:\Users\conor\rfl-nba`) over release 2.2 (production, 2e9b6f55b): the Episodes tab's build
 ([PLAN-episodes-tab.md](PLAN-episodes-tab.md), the user's pick), every stat ([PLAN-every-stat.md](PLAN-every-stat.md), their pick too), and
 what checking the two together found. The release is the main session's, in its two halves ([DEPLOY.md](DEPLOY.md)). It goes out as soon

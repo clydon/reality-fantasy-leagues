@@ -14,10 +14,9 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
 ("$0 matters more while the app has no payments or donations"), so production runs on Oracle Cloud's Always Free tier:
 
 - **The machine:** `gys-app-micro`, VM.Standard.E2.1.Micro (x86, 1 GB, burstable), Ubuntu 24.04 Minimal, Ashburn AD-3, public IP
-  141.148.59.22, in the bot's network (`vcn-20261023-1955`) with the security group `gys-web` (80 and 443 in; SSH as before). It's
-  the stopgap: Ashburn had no Arm capacity, so `~/.oci/a1_retry.py` (a hidden process on the user's PC, log `~/.oci/a1-retry.log`,
-  PID in `~/.oci/a1-retry.pid`, done file `~/.oci/a1-retry.done`) asks for `gys-app` (VM.Standard.A1.Flex, 2 OCPU, 4 GB: 4 rather
-  than 12 so its memory use stays above Oracle's 20% idle line) until it gets one; the same scripts then set that up.
+  141.148.59.22, in the bot's network (`vcn-20261023-1955`) with the security group `gys-web` (80 and 443 in; SSH as before). It was
+  meant as a stopgap until Ashburn had room for a free Arm one (`gys-app`, VM.Standard.A1.Flex); after five days of asking (`~/.oci/a1_retry.py`
+  on the user's PC, thousands of tries) the user called that off on 2026-12-22. It's the machine: the app is made faster on it (PLAN-speed.md).
   **Pay As You Go isn't the way round it (checked 2026-12-18, the user asked):** forum reports are mixed (upgraded accounts still
   read "out of capacity"), Oracle documents no way back from a paid account to the free tier, and Oracle halved the free A1
   allowance on 2026-06-15 without notice (InfoQ, 2026-07): a free account's machine over a new limit is stopped, a paid account's
@@ -66,7 +65,7 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
 - **Slimmed, 2026-12-17:** 42 games that name nobody lost their stored roster (34.9 MB; PLAN-settle-once step 1), after a backup
   (`backups/prod-2026-12-17`). The small machine's cold Home reads had taken 17 to 35 s, parsing those rosters on 1/8 of a core.
 - **Open:** the preview service (`preview.gameyourshow.com`) is still Vercel's, paused; deploys are by hand until a GitHub Action
-  does them; the Arm machine when Oracle has one.
+  does them.
 
 ## Backups
 
@@ -1181,6 +1180,12 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-22 3:09 PM ET, released on the user's word (2014b3107, gys-2014b3107-x64, migration 0492): release 3, the new Episodes tab, a result put right in a few taps, and every stat** ([RELEASE-3.md](RELEASE-3.md)). Live 43 s after the upload began; no errors in the log; no cards to make again (their format is still 26).
+  - Nothing polls and nothing new runs on a schedule. The bot's clock has one more job: a fix it couldn't check when it was sent is tried again (three goes, ten minutes apart).
+  - **Each visit to Tonight reads the last episode ahead** (record/ahead.ts, once Tonight is whole and the phone is idle): about 1.1 s of the live server by PLAN-speed's formula, once a minute at most. The next release asks only for what the phone hasn't kept.
+  - `result_fixes` and its two tables: a row a fix, under 1 KB each. They're in the backup from the next release on.
+- **2026-12-22, about 1:32 PM ET: the first complete backup of production** (`backups/prod-2026-12-22`: 126 tables, 42 MB; restored once, everything matched). The ones before it lack 60 tables.
+- **2026-12-22, about 2:45 PM ET: the wait for Oracle's Arm machine is called off** (the user: "I think we can stop checking for the larger arm cloud machine"). The retry on the user's PC is stopped; `gys-app-micro` is the machine.
 - **2026-12-22 12:07 PM ET, released on the user's word (2e9b6f55b, gys-2e9b6f55b-x64, no migration): release 2.2, two small sports fixes.** Live 44 s after the upload began; no errors in the log, and no cards to make again (their format is 26 as before).
   - A picks game or Squares waits for someone who is behind live on their own clock: its page, its sheets and its row told how a game over live had ended (`places.ts` `behindSeasons`, `season-games.ts` `behindMark`). It costs one small read of the person's kept places, beside the reads a games page already makes at once, so nothing waits longer.
   - Hockey's players sheet no longer marks everyone ACTIVE (ESPN's rosters give everyone fit that status). Nothing new is asked of ESPN.
