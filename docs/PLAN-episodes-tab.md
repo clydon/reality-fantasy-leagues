@@ -258,6 +258,41 @@ twins, linked, the words). They match the round's frames p2 to p9 and f-*.
   server; it arrives once); `episodes-lab-film.js --sets=tab [--only=arrive,land,hand] [--reduce]` films the real tab and prints when each beat came.
 - **Not run:** the long checks (part 6, at the end of the whole job). Nothing scored is touched.
 
+## Part 5, as built: the acceptance test (2026-12-22, branch tonight-motion)
+
+Survivor 51's Episode 8, put right through the real screen on a throwaway copy of production (the backup of 2026-12-20, restored with every migration
+of this branch; pushes, AI keys, the bot and outside services blank; dropped after). **It all passes** (`scripts/dev-test/fix-proof.js`, which refuses
+any database but a `restore_fix_*` on this machine, and prints game ids, seats and points only).
+
+- **Before:** all 78 games on the copy scored and written down, places too, with all 2,387 results.
+- **The fix,** tapped at 390 as whoever runs the season: Kristin's "Played an idol or advantage" was a Shot in the Dark, which she already has, so it only comes
+  off. Cristian, down for the same two, was offered and left alone.
+- **What moved:** one seat in the lineup game (d64a8b5d), −2, same place. Nothing in the other 77 games. The same as each game's own state scored with
+  that one result gone, and the same as the sheet said before it was sent.
+- **Written down:** a line in each of the season's three games' Recent changes, with everyone's points; one in the desk's History, with Undo.
+- **Told:** by hand, by the one person it moved: nobody (0 rows). Sent by a player and settled by whoever runs it: one row, "you were right", and the
+  same row says so when it's undone.
+- **Undo,** tapped in the desk's History: every total, place, result and house ruling in all 78 games is exactly what it was.
+
+**Left for the user, and nothing done about them** (tried and rolled back on the copy; no place changes in any):
+
+| Cristian, Episode 8 | the lineup game | the other games |
+|---|---|---|
+| "Played an idol or advantage" off | one seat −2 | nothing |
+| "Cancelled votes" off | the same seat −6 | nothing |
+| both off | the same seat −8 | nothing |
+
+Thien An's Episode 11 vote ("Received votes at Tribal Council and survived") needs no decision: production has it, and all three games count it. It was only missing from the
+stats lane's local copy.
+
+**On production, once release 2 is live** (the user, or whoever is signed in as the site's admin; under a minute):
+1. Survivor 51, Episodes, box 8 on the strip.
+2. Under Your team, tap Kristin's card, then "Played an idol or advantage".
+3. "It was something else", then "Played a Shot in the Dark".
+4. The sheet says "Kristin −1 −3" and "Take this off Kristin?". Leave "Cristian too?" alone.
+5. Tap "Fix it now, without a check". (The yellow button has our bot check it first, and does the same if it agrees.)
+6. The page says Fixed. To take it back: "Changes to this episode" at the foot, "Put it back"; or Undo in the desk's History.
+
 ## Running it
 
 The round's world and clock carry over: `node scripts/dev-test/episodes-lab-world.js up --stage=complete|after|traitors|below-deck|premiere`, the server on

@@ -54,16 +54,18 @@ export function changedWords(done: { takes: FixChange[]; puts: FixChange[] }, n:
   return list([...said(into, "added for"), ...said(out, "taken off")]);
 }
 
-/** "You go 2nd to 1st in Cup and Bash.": the same step in two games said once. */
+/** What became of your place: "move up to 1st", "drop to 2nd". */
+export const placeStep = ([from, to]: [number, number]) => `${to < from ? "move up" : "drop"} to ${nth(to)}`;
+/** "You move up to 1st in Cup and Bash.": the same step in two games said once. */
 function placed(games: { name: string; place: [number, number] | null }[]): string {
   const by = new Map<string, string[]>();
   for (const g of games) {
-    const step = `${nth(g.place![0])} to ${nth(g.place![1])}`;
+    const step = placeStep(g.place!);
     by.set(step, [...(by.get(step) ?? []), g.name]);
   }
-  return [...by].map(([step, names]) => `You go ${step} in ${list(names)}.`).join(" ");
+  return [...by].map(([step, names]) => `You ${step} in ${list(names)}.`).join(" ");
 }
-/** What a reader's points and places did, in their games: "Your points: −1 in Best Ball Bash. You go 1st to 2nd in Lineup League." `null`
+/** What a reader's points and places did, in their games: "Your points: −1 in Best Ball Bash. You drop to 2nd in Lineup League." `null`
  *  games: they play none here, and nothing's said. */
 export function yoursWords(games: { name: string; points: number; place: [number, number] | null }[] | null): string {
   if (!games?.length) return "";

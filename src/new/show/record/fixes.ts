@@ -1,6 +1,7 @@
 // A fix as the Episodes tab makes and says it (docs/PLAN-episodes-tab.md part 2; the design: docs/design-round/episodes-shape.md, "The opened
 // moment" and "After the check"): each of the five things you can say about a moment as what comes out and what goes in, who else had the
 // same mistake that night, and one sent as words. Pure (tests/episode-moments.test.js); the server checks it all again (result-fixes.ts).
+import { placeStep } from "@/lib/game/fix-words";
 import { sameChange, type FixChange, type FixVerb } from "@/lib/game/result-fix";
 import type { FixView, Outcome } from "@/lib/server/result-fixes";
 import { eventOf, listed, signed, unitsOf, whoOf, type Call, type Moment, type RecordFact, type Unit } from "./moments";
@@ -126,16 +127,15 @@ export const newsOf = (fixes: FixView[], mo: Moment) =>
 /** The newest fix about someone's night. */
 export const newsFor = (fixes: FixView[], ep: number, name: string) => fixes.filter((f) => f.ep === ep && isNews(f) && [...f.takes, ...f.puts].some((c) => c.name === name)).at(-1);
 
-const nth = (n: number) => `${n}${["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) || n % 10 > 3 ? 0 : n % 10]}`;
 /** Whose place it changes: yours in words, the rest as how many. */
 export function placeWords(w: Outcome): string {
   if (!w.places.length) return "No places change";
   const you = w.places.filter((p) => p.you);
   const rest = w.places.length - you.length;
   const by = new Map<string, string[]>();
-  for (const p of you) by.set(`${nth(p.from)} to ${nth(p.to)}`, [...(by.get(`${nth(p.from)} to ${nth(p.to)}`) ?? []), p.game]);
+  for (const p of you) by.set(placeStep([p.from, p.to]), [...(by.get(placeStep([p.from, p.to])) ?? []), p.game]);
   const change = `${rest} ${you.length ? "more " : ""}${rest === 1 ? "place changes" : "places change"}`;
-  return [...[...by].map(([k, games]) => `You go ${k} in ${listed(games)}`), ...(rest ? [you.length ? change : `${change}, not yours`] : [])].join(". ");
+  return [...[...by].map(([k, games]) => `You ${k} in ${listed(games)}`), ...(rest ? [you.length ? change : `${change}, not yours`] : [])].join(". ");
 }
 /** What a settled fix moved, in a line: "You −1 in Best Ball Bash, and 2 others change · no places change". `first`: a person's own name for them. */
 export function movedWords(w: Outcome | null, first: (name: string) => string): string {

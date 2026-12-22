@@ -177,7 +177,7 @@ test("a fix's news is on its own moment and its own people, while it's checked a
 
 test("who a fix moves, in a line: you first, places in words", () => {
   const w = { also: [], turns: [], games: [{ id: "g", name: "Lineup League", players: [{ name: "Sam", you: false, delta: -1 }, { name: "Alex", you: true, delta: 2 }] }], places: [{ game: "Lineup League", name: "Alex", you: true, from: 2, to: 1 }, { game: "Lineup League", name: "Sam", you: false, from: 1, to: 2 }] };
-  assert.equal(X.placeWords(w), "You go 2nd to 1st in Lineup League. 1 more place changes");
+  assert.equal(X.placeWords(w), "You move up to 1st in Lineup League. 1 more place changes");
   assert.equal(X.movedWords(w, call), "You +2 in Lineup League, and 1 other changes · 2 places change");
   assert.equal(X.movedWords({ ...w, games: [], places: [] }, call), "No game changes");
 });

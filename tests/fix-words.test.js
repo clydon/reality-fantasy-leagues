@@ -38,9 +38,9 @@ test("what was changed, in the show's words", () => {
 test("your points and places: biggest first, a few named, said when they didn't change, nothing for a watcher", () => {
   const g = (name, points, place = null) => ({ name, points, place });
   assert.equal(F.yoursWords(null), "");
-  assert.equal(F.yoursWords([g("Cup", -1), g("Bash", 2.5, [2, 1])]), "Your points: +2.5 in Bash, −1 in Cup. You go 2nd to 1st in Bash.");
-  assert.equal(F.yoursWords([g("Cup", 0, [1, 2])]), "Your points didn’t change. You go 1st to 2nd in Cup.");
-  assert.equal(F.yoursWords([g("Cup", 1, [2, 1]), g("Bash", 1, [2, 1])]), "Your points: +1 in Cup, +1 in Bash. You go 2nd to 1st in Cup and Bash.");
+  assert.equal(F.yoursWords([g("Cup", -1), g("Bash", 2.5, [2, 1])]), "Your points: +2.5 in Bash, −1 in Cup. You move up to 1st in Bash.");
+  assert.equal(F.yoursWords([g("Cup", 0, [1, 2])]), "Your points didn’t change. You drop to 2nd in Cup.");
+  assert.equal(F.yoursWords([g("Cup", 1, [2, 1]), g("Bash", 1, [2, 1])]), "Your points: +1 in Cup, +1 in Bash. You move up to 1st in Cup and Bash.");
   assert.equal(F.yoursWords([g("A", 1), g("B", -4), g("C", 2), g("D", 3)]), "Your points: −4 in B, +3 in D and 2 more games.");
   assert.match(F.yoursWords([g("A", 1, [1, 2]), g("B", 1, [1, 2]), g("C", 1, [3, 2])]), /Your place changes in 3 games\.$/);
 });
