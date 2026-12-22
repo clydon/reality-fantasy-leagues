@@ -85,6 +85,11 @@ function faint(min) {
     // A first visit can load once more by itself (the service worker taking over), so read it once it has settled.
     await page.waitForTimeout(2500);
     await page.waitForLoadState("load").catch(() => {});
+    // Its content in: no placeholder left standing (a page still loading has no words to read, and would pass).
+    const there = await page
+      .waitForFunction(() => document.body.innerText.trim().length > 40 && !/This page could not be found/.test(document.body.innerText) && !document.querySelector('main .animate-pulse') && !(document.querySelector("[data-tab]") && !document.querySelector("[data-tab]").closest("[data-loaded]")), null, { timeout: 45_000 })
+      .then(() => true, () => false);
+    if (!there) console.log(`FAIL ${at}: never finished loading`), bad++;
     const high = await page.evaluate(() => document.documentElement.scrollHeight);
     const seen = new Map();
     for (let y = 0; y < Math.max(high, 1); y += 700) {
