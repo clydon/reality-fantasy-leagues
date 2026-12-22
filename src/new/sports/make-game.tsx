@@ -16,6 +16,9 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import * as MG from "@/lib/sports/make-game";
 import { useMakeModel, type Art, type Draft } from "./make-model";
+import { BestCall } from "./best-call";
+import type { Side } from "./live-strip";
+import { usePromptsFor } from "./call-prompt";
 
 const ord = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 import { Glyph } from "./make-glyphs";
@@ -31,6 +34,7 @@ import { Face } from "../show/parts";
 // offered, and your start, picks and calls carry that moment (step 1b). The menu is squares drawn as the answer you'll give, what
 // can change in a slot (▾); a square opens its setup (controls, the sentence one line above Start); Start makes it (make-game.ts
 // builds the spec on the server from the choice), the couch hears after the 10-second Undo, and your pick or your call opens here.
+// Over the squares, while the game's on: the best call to make right now, one tap (best-call.tsx).
 
 
 /** The sheet, mounted once beside the sports sheets. */
@@ -62,6 +66,8 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
   const M = useMakeModel(league, event, d);
   const { game, sides, ordered, couch, behind, m, at, choices, def, callOf, players, midGame, pick, missing, moved, chosen, ofP, autoLine, lineNow, askOf, busy, playerOf } = M;
   void def;
+  // The best call right now, over the squares (best-call.tsx): a site admin's own screen only so far, as the calls that come up are.
+  const best = usePromptsFor(league);
 
   // A square's picture, drawn from its data.
   const artOf = (a: Art): React.ReactNode =>
@@ -144,7 +150,10 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
         {at.status === "post" ? (
           <p className="text-row text-muted-foreground">This game is over: nothing left to make a game on.</p>
         ) : view === "menu" ? (
+          <>
+          {best && game && ordered.length === 2 && at.status === "in" && <BestCall league={league} event={event} game={game} sides={ordered as Side[]} moment={behind ? m : Infinity} now={M.now} couchId={couch?.id ?? null} onMade={onClose} />}
           <Menu chip={chip} setChip={setChip} squares={shown} onOpen={(s, slot) => open(s.d, slot === "player" ? "player" : "setup")} slotText={(s, slot) => slotText(s.d, slot)} tile={(s, slot) => tileOf(s.d, slot)} loading={!game} />
+          </>
         ) : view === "setup" && d && d.kind === "call" ? (
           <CallSetup league={league} call={callOf(d)} sides={ordered} when={at.words} />
         ) : view === "setup" && d ? (

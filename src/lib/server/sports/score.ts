@@ -110,21 +110,64 @@ export interface SeasonRows {
 /** The part of the game a league's game is played on (docs/PLAN-make-a-game.md step 1), or null for the whole of it. */
 export const partOf = (state: LeagueState): PlayWindow | null => ((StateLogic.gameOf(state) as { part?: PlayWindow } | null)?.part ?? null);
 
-/** A season's rows; `plays`, each final game's kept plays too (a part of the game's: only a league with one reads them). */
-async function seasonRows(seasonId: string, o: { plays?: boolean } = {}): Promise<SeasonRows> {
-  const [{ rows }, { rows: cast }, { rows: slated }] = await Promise.all([
-    pool.query(
-      `SELECT e.episode, e.provider, e.league, e.event_id, e.name AS title, e.starts_at, e.teams AS linked, e.note, e.best_of, f.state, f.final, f.final_at, f.teams, f.lines, f.people, f.shape, f.called,
-              (f.odds->>'overUnder')::float8 AS line, f.odds_at AS line_at, ${o.plays ? "sp.plays" : "NULL::jsonb AS plays"}
-         FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
-         ${o.plays ? "LEFT JOIN sports_plays sp ON sp.provider = e.provider AND sp.league = e.league AND sp.event_id = e.event_id" : ""}
-        WHERE e.season_id = $1 ORDER BY e.episode`,
-      [seasonId]
-    ),
+/** A season's linked games, each joined to what's kept of it. */
+const linkedGames = (plays: boolean) => `FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id
+         ${plays ? "LEFT JOIN sports_plays sp ON sp.provider = e.provider AND sp.league = e.league AND sp.event_id = e.event_id" : ""}
+        WHERE e.season_id = $1`;
+/** A game's row in a word: it moves with any write of the game (updated_at, when it was seen final, its final's lines_at, its line's, its
+ *  kept plays') or of how it's linked. */
+const rowStamp = (plays: boolean) => `md5(jsonb_build_array(e.name, e.starts_at, e.teams, e.note, e.best_of, f.state, f.final, f.final_at, f.called, f.updated_at, f.lines_at, f.odds_at${plays ? ", sp.kept_at" : ""})::text) AS stamp`;
+
+/** A season's games in one order, whatever was written last (by the episode alone, a week's came as they lay on disk, and each write
+ *  shuffled them); `events`, only those. */
+async function gameRows(seasonId: string, plays: boolean, events?: string[]): Promise<SeasonRows["rows"]> {
+  const { rows } = await pool.query(
+    `SELECT e.episode, e.provider, e.league, e.event_id, e.name AS title, e.starts_at, e.teams AS linked, e.note, e.best_of, f.state, f.final, f.final_at, f.teams, f.lines, f.people, f.shape, f.called,
+              (f.odds->>'overUnder')::float8 AS line, f.odds_at AS line_at, ${plays ? "sp.plays" : "NULL::jsonb AS plays"}, ${rowStamp(plays)}
+         ${linkedGames(plays)}${events ? " AND e.event_id = ANY($2)" : ""} ORDER BY e.episode, e.starts_at, e.event_id COLLATE "C"`,
+    events ? [seasonId, events] : [seasonId]
+  );
+  return rows;
+}
+
+/** A season's cast and slate. */
+async function seasonPeople(seasonId: string): Promise<Pick<SeasonRows, "cast" | "slated">> {
+  const [{ rows: cast }, { rows: slated }] = await Promise.all([
     pool.query("SELECT id, name, role, provider_ids FROM season_cast WHERE season_id = $1 AND provider_ids IS NOT NULL", [seasonId]),
     pool.query("SELECT stage FROM sports_slates WHERE season_id = $1", [seasonId]),
   ]);
-  return { rows, cast, slated };
+  return { cast, slated };
+}
+
+/** A season's rows; `plays`, each final game's kept plays too (a part of the game's: only a league with one reads them). */
+async function seasonRows(seasonId: string, o: { plays?: boolean } = {}): Promise<SeasonRows> {
+  const [rows, people] = await Promise.all([gameRows(seasonId, !!o.plays), seasonPeople(seasonId)]);
+  return { rows, ...people };
+}
+
+/** A linked game's own key (season_events' primary key, on its season). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const rowKey = (r: Record<string, any>) => `${r.episode}|${r.provider}|${r.league}|${r.event_id}`;
+
+/**
+ * A season's rows after something moved: each game's stamp is asked for (a few bytes a game), and only the games whose stamp moved are
+ * read again; every other row is the one already kept, and with it what's been worked out on it (keptGame). A game on is written every
+ * minute or so, and each write had all of the season's box scores read again, about 1.7 MB for an NFL season, by every read of every game
+ * on it: 1 to 2 seconds each on the live server, whose database is a trip away (the user, 2026-12-21: a week's picks "took awhile to
+ * load in"). A game linked or taken off since: the whole of it, as before.
+ */
+async function movedRows(seasonId: string, plays: boolean, was: SeasonRows, samePeople: boolean): Promise<SeasonRows> {
+  const { rows: now } = await pool.query(`SELECT e.episode, e.provider, e.league, e.event_id, ${rowStamp(plays)} ${linkedGames(plays)}`, [seasonId]);
+  const stamps = new Map(now.map((r) => [rowKey(r), r.stamp as string]));
+  if (stamps.size !== was.rows.length || was.rows.some((r) => !stamps.has(rowKey(r)))) return seasonRows(seasonId, { plays });
+  const moved = [...new Set(was.rows.filter((r) => stamps.get(rowKey(r)) !== r.stamp).map((r) => String(r.event_id)))];
+  const [fresh, people] = await Promise.all([moved.length ? gameRows(seasonId, plays, moved) : [], samePeople ? { cast: was.cast, slated: was.slated } : seasonPeople(seasonId)]);
+  const by = new Map(fresh.map((r) => [rowKey(r), r]));
+  const rows = was.rows.map((r) => by.get(rowKey(r)) ?? r);
+  // gameRows' order: a game's start can have moved.
+  const at = (r: { starts_at: Date | null }) => r.starts_at?.getTime() ?? Infinity;
+  if (moved.length) rows.sort((a, b) => a.episode - b.episode || (at(a) === at(b) ? 0 : at(a) - at(b)) || (String(a.event_id) < String(b.event_id) ? -1 : 1));
+  return { rows, ...people };
 }
 
 /**
@@ -135,7 +178,7 @@ export async function leagueGames(state: LeagueState, o: { mark?: number | null;
   const seasonId = await seasonIdOf(state);
   if (!seasonId) return undefined;
   const plays = !!partOf(state);
-  const data = await keptRows(seasonId, plays, (await fingerprint(seasonId, plays)).rows);
+  const data = await keptRows(seasonId, plays, await fingerprint(seasonId, plays));
   // `live`: the games being played as they stand too (docs/PLAN-make-a-game.md step 2: a part game's questions are decided the
   // moment its part ends, from the plays), each past `mark` still to play for its viewer as ever.
   const live = o.live ? await liveLines(data.rows).catch(() => null) : null;
@@ -452,7 +495,7 @@ const MAX_STAMPS = 200;
 const seasons = new Map<string, string>();
 // Each season's rows as last read, under the same fingerprint: a live read (step 1.1, part 3) works its stamp out again each time a
 // game's answer moves (every 10 s or so while one's on), from these, never the database's again.
-const seasonData = new Map<string, { key: string; data: SeasonRows }>();
+const seasonData = new Map<string, { key: string; people: string; data: SeasonRows }>();
 const MAX_SEASONS = 20;
 // The last live stamp each league's cast worked out, with the live answers it read (their version): every read of a 10 s window
 // shares one.
@@ -485,8 +528,9 @@ function stampOf(g: LeagueGames): Stamp {
 
 /** A season's fingerprint (its finals, links, cast and, for a part of a game, its kept plays), as it stands now. Games read side by
  *  side ask for it once between them. */
-const fingerprints = new Map<string, Promise<{ key: string; rows: string; alive: boolean }>>();
-function fingerprint(seasonId: string, plays: boolean): Promise<{ key: string; rows: string; alive: boolean }> {
+interface Print { key: string; rows: string; people: string; alive: boolean }
+const fingerprints = new Map<string, Promise<Print>>();
+function fingerprint(seasonId: string, plays: boolean): Promise<Print> {
   const k = `${seasonId}|${plays}`;
   const going = fingerprints.get(k);
   if (going) return going;
@@ -512,28 +556,33 @@ function fingerprint(seasonId: string, plays: boolean): Promise<{ key: string; r
           FROM season_events e LEFT JOIN sports_events f ON f.provider = e.provider AND f.league = e.league AND f.event_id = e.event_id WHERE e.season_id = $1),
        (SELECT string_agg(c.id::text, ',' ORDER BY c.id) FROM season_cast c WHERE c.season_id = $1 AND c.provider_ids IS NOT NULL),
        (SELECT string_agg(stage, ',' ORDER BY stage) FROM sports_slates WHERE season_id = $1))) AS rows_key,
+       -- Its cast and slate alone (seasonPeople): read again only when they move.
+       md5(concat_ws('|',
+       (SELECT string_agg(concat_ws(':', c.id, c.name, coalesce(c.role, ''), c.provider_ids), ',' ORDER BY c.id) FROM season_cast c WHERE c.season_id = $1 AND c.provider_ids IS NOT NULL),
+       (SELECT string_agg(stage, ',' ORDER BY stage) FROM sports_slates WHERE season_id = $1))) AS people_key,
        EXISTS (SELECT 1 FROM show_seasons WHERE id = $1) AS alive`,
     [seasonId, plays]
   );
-    return { key: String(rows[0]?.key), rows: `${rows[0]?.key}|${rows[0]?.rows_key}`, alive: !!rows[0]?.alive };
+    return { key: String(rows[0]?.key), rows: `${rows[0]?.key}|${rows[0]?.rows_key}`, people: String(rows[0]?.people_key), alive: !!rows[0]?.alive };
   })().finally(() => fingerprints.delete(k));
   fingerprints.set(k, ask);
   return ask;
 }
 
-/** A season's rows, read again only when its fingerprint (`key`) moves: 272 NFL games' box scores were read and parsed whole for
- *  every question game on every read (2026-12-17). Nobody changes them. */
-async function keptRows(seasonId: string, plays: boolean, key: string): Promise<SeasonRows> {
+/** A season's rows, read again only when its fingerprint moves (272 NFL games' box scores were read and parsed whole for every question
+ *  game on every read, 2026-12-17), and then only what moved (movedRows). Nobody changes them. */
+async function keptRows(seasonId: string, plays: boolean, print: Print): Promise<SeasonRows> {
+  const key = print.rows;
   const dataKey = plays ? `${seasonId}|plays` : seasonId;
   const hit = seasonData.get(dataKey);
   if (hit && hit.key === key) return hit.data;
   const askKey = `${dataKey}|${key}`;
   const going = readingRows.get(askKey);
   if (going) return going;
-  const ask = seasonRows(seasonId, { plays })
+  const ask = (hit ? movedRows(seasonId, plays, hit.data, hit.people === print.people) : seasonRows(seasonId, { plays }))
     .then((data) => {
       seasonData.delete(dataKey);
-      seasonData.set(dataKey, { key, data });
+      seasonData.set(dataKey, { key, people: print.people, data });
       if (seasonData.size > MAX_SEASONS) seasonData.delete(seasonData.keys().next().value!);
       return data;
     })
@@ -542,6 +591,13 @@ async function keptRows(seasonId: string, plays: boolean, key: string): Promise<
   return ask;
 }
 const readingRows = new Map<string, Promise<SeasonRows>>();
+
+/** For checks: forget every season's rows and what was worked out on them, so the next read reads the whole of it. */
+export function forgetSeasonRows() {
+  seasonData.clear();
+  stamps.clear();
+  liveStamps.clear();
+}
 
 /**
  * L3 part 2, the engine's hook: a game scored by a sport's stats, its games' lines stamped on `state` in place (StateLogic.StatsLogic
@@ -580,7 +636,7 @@ export async function stampStats(state: LeagueState, o: { live?: boolean; at?: n
   const key = `${seasonId}|${print.key}|${cast}${partKey}`;
   const id = `${seasonId}|${cast}${partKey}`;
   // The season's rows, read again only when its fingerprint moves (the cast's part of the key is the league's, not the rows').
-  const dataOf = () => keptRows(seasonId, !!partOf(state), print.rows);
+  const dataOf = () => keptRows(seasonId, !!partOf(state), print);
   let hit = stamps.get(id);
   if (!hit || hit.key !== key) {
     const g = gamesFrom(state, await dataOf());

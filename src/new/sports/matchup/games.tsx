@@ -10,7 +10,7 @@ import { Faces } from "../../ui/bars";
 import { toast } from "../../ui/toast";
 import { openMakeGame } from "../make-open";
 import { TeamMark } from "../parts";
-import { openSports } from "../sheets";
+import { openSports, toTheMove } from "../sheets";
 import { gameName } from "./hero";
 import { surname } from "@/lib/sports/matchup-game";
 import { usePickWriters, type Moment } from "./model";
@@ -128,7 +128,10 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
           ) : null;
           // Yours opens its page; a longer game you're not in opens its page too (the slate: Join, or a team that joins with it), never a
           // sheet of words first. A row that only opens never says Join (PFD R5).
-          const open = !here && (x.you.playing || (takes(x) && x.games > 1)) ? () => nav.push(`${paths.gamePage(x.seasonId, x.leagueId)}${x.kind === "week" && before && x.you.playing ? "?to=move" : ""}`) : null;
+          // A week's picks open on this game (slate.tsx `on`): its row first, the rest of the week under it. Told by its games, not its
+          // kind: to someone not playing it's "other" (matchup-couch.ts), and that's who found it opening on nothing (the user, 2026-12-21).
+          const at = x.games > 1 ? paths.gameOn(x.seasonId, x.leagueId, event) : paths.gamePage(x.seasonId, x.leagueId);
+          const open = !here && (x.you.playing || (takes(x) && x.games > 1)) ? () => nav.push(x.kind === "week" && before && x.you.playing ? toTheMove(at, "questions") : at) : null;
           const closed = !x.you.playing && !takes(x);
           const body = (
             <>

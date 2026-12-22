@@ -8,7 +8,7 @@ and in flight is in [HANDOFF.md](HANDOFF.md).
 - **Numbers are permanent.** Code, tests and commits cite "BACKLOG 57", so a number never changes and is never reused. A new
   item takes the next free number: **the next is 364.** Two lanes running at once take numbers from their own block so they
   never collide (2026-12-04: lane `calls` 364 to 379, lane `fixes` 380 to 399); the main session renumbers nothing at merge. The
-  main session numbers past the blocks meanwhile: 400 to 456 (2026-12-10), its next 457. (454 is the Reddit thread's, numbered on master the same day.) On 2026-12-21 the main session took 640 to 649 for itself (lanes reach 626 and up on their own branches); its next is 643.
+  main session numbers past the blocks meanwhile: 400 to 456 (2026-12-10), its next 457. (454 is the Reddit thread's, numbered on master the same day.) On 2026-12-21 the main session took 640 to 649 for itself (lanes reach 626 and up on their own branches); its next is 645.
 - **Closing an item:** delete it here and add one line under "Closed since the cleanup" at the end: the number, done or
   dropped, and the commit or the reason. Numbers closed in the cleanup itself are listed, with their full old text, in
   [archive/BACKLOG-2026-11-19.md](archive/BACKLOG-2026-11-19.md).
@@ -62,6 +62,26 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 ---
 
 ## Now: small and ready
+
+**644. A sports season's reads, faster still** (2026-12-21, after the user's "it took awhile to load in" on a week's picks). Fixed that night: each
+write of a game on had every read of the season fetch all of its box scores again (score.ts movedRows now reads only the games that moved;
+scripts/dev-test/time-sport-reads.js times it and checks it says the same). Left, from the live server's own `[timing]` lines that evening:
+- **About 28 ms a trip to the database, and some reads make 20 to 40 one after another** (a week's picks 21, a season's games 41). Ask the
+  independent ones together. [M]
+- **Home's sheet moves** (`home ... sheetMoves=` 0.9 to 4.9 s): it reads each week's sheet in full to say whether a pick is due. [M]
+- **A read waits up to 2.5 s for ESPN's newest play** (live-lines.ts LIVE_WAIT_MS) even with an answer a few seconds old in hand: take that one
+  and ask for the next behind it. [S]
+- **Two yellow Joins** on a week's picks for someone not playing while it still takes players: the page's own card and the sheet's line. [S]
+
+**643. Mid-game calls, later: how often by who's watching, and points on them** (the user, 2026-12-21). The look is picked: a graphic that
+slides out from under the field to ask, the Calls row to watch it (docs/design-round/midgame-calls.md on redesign-sports, story
+https://claude.ai/artifact/9eRXh33fGBz29DS5BkG7QR), being built on midgame-v1. The pace is about 12 a game (call-prompt.ts PROMPT_GAP_S and
+PROMPT_GAP_MS).
+- **How often, by who's watching:** "We should later consider something more dynamic based on how many people are watching, you could always
+  dismiss or ignore." Alone or with bots, more; a couch that's making its own calls, fewer (it already waits 10 real minutes after one). [S]
+- **Points on calls:** "the ability to bet on these, and payout based on realtime (time of the bet) projections. It'll be like bonus bets,
+  everyone given 200 points to bet. You can always make a call even when you're out of points." The odds exist (call-odds.ts; the design
+  round's midgame-lab/chances.ts prices all four ends of a drive). [M]
 
 **626. Tonight as the show's night, every game card on Games: the design round, waiting on the user's pick** (the redesign lane, numbered 623 until session 60 (release 1.1 took 623 on master),
 2026-12-21; the user, morning: "the game cards should live in one spot… the tonight tab should be more of a show overview and

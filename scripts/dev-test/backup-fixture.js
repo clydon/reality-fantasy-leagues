@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Dev-only test bank: linked-fixture.js's group of three leagues, filled so that every table a league backup
 // holds (scripts/backup-common.js) has rows: a zt show, season and format of its own; a second person;
 // cast, results, research, rule and cast changes, wiki reads and proposals; invites, a ruleset, waiver claims,
@@ -25,9 +26,11 @@ const ANN = "zt_bk_ann";
 async function down(pool) {
   await pool.query("DELETE FROM shows WHERE slug = $1", [SHOW]); // seasons, cast, results, research, wiki reads go with it
   await pool.query("DELETE FROM show_formats WHERE id = $1", [FORMAT]);
-  // Neither hangs off the show: the desk's history names things by id, and a library rulebook has no season.
+  // None of these hangs off the show: the desk's history names things by id, and a library rulebook has no season.
   await pool.query("DELETE FROM admin_changes WHERE text LIKE 'zt:%'");
   await pool.query("DELETE FROM rulebooks WHERE owner_kind = 'library' AND name LIKE 'zt %'");
+  // An AI ask's row outlives everything it names (0490: each is set to null).
+  await pool.query("DELETE FROM ai_usage WHERE feature = 'zt-backup'");
   await linked.down(pool); // every zt- league (zt-outside included), the group, zt_tester
   await pool.query(`DELETE FROM "user" WHERE username = $1`, [ANN]);
 }
@@ -215,6 +218,20 @@ async function up(pool) {
   await pool.query(`INSERT INTO live_result_marks (result_id, user_id, revealed_at) VALUES ($1, $2, now())`, [live, me]);
   // And one of research's results nobody scored (0458), opened by the tester.
   await pool.query(`INSERT INTO live_research_marks (season_id, episode, item, user_id, revealed_at) VALUES ($1, 1, 'rs_00000000000000000001', $2, now())`, [season, me]);
+
+  // The bot's run log (0065) and the AI ask it made (0490): the clock's quick check on Episode 1 (its parsed answer, which a backup
+  // leaves out), ann's One tap, and the ask's row, the tester's.
+  const botRun = (await one(
+    `INSERT INTO bot_research_runs (season_id, episode_number, slot, kind, finished_at, ok, message, result, seconds)
+     VALUES ($1, 1, 'quick@5', 'quick', now(), true, 'zt: one went home', '{"left": "zt-parsed-answer"}', 33.4) RETURNING id`,
+    [season]
+  )).id;
+  await pool.query(`INSERT INTO bot_research_runs (season_id, episode_number, slot, kind, couch_id, asked_by) VALUES ($1, 1, 'tap', 'full', $2, $3)`, [season, couch, ann]);
+  await pool.query(
+    `INSERT INTO ai_usage (feature, way, provider, trigger, user_id, couch_id, league_id, season_id, episode_number, ref, prompt_chars, answer_chars, est_usd, reused_by)
+     VALUES ('zt-backup', 'bot', 'chatgpt', 'person', $1, $2, $3, $4, 1, $5, 1200, 900, 0.17, '{"stored": 2}')`,
+    [me, couch, classic, season, `run:${botRun}`]
+  );
 
   console.log(`[zt] backup fixture up: group ${groupId}, ${leagues.length} linked leagues + zt-outside, every backed-up table filled`);
   return { groupId, leagues };
