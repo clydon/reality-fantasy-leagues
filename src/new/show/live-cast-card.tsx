@@ -38,14 +38,29 @@ export function tonightOf(results: LiveSeen[], sc: ScoreIt): { did: Map<string, 
       continue;
     }
     const w = whatOf(r.result, sc);
-    // The moment's segment ("Immunity"), else its own mark ("Idol": moment-mark.ts), whole words that fit under a face.
+    // The moment's segment ("Immunity"), else its own mark ("Idol": moment-mark.ts), whole words that fit under a face. A moment the show
+    // counts on its own inside a segment says itself: "Immunity" sat under everyone who sat the challenge out (lane 8 part 3).
     const own = sc.labels[r.result.moment] ?? "";
-    const label = markWords(w.what && w.what !== own && w.what !== "the night" && !/^\d/.test(w.what) ? w.what : (sc.marks?.[r.result.moment] ?? own));
+    const alone = r.result.entry === r.result.moment && !!sc.marks?.[r.result.moment];
+    const label = markWords(!alone && w.what && w.what !== own && w.what !== "the night" && !/^\d/.test(w.what) ? w.what : (sc.marks?.[r.result.moment] ?? own));
     if (!label) continue;
     if (r.result.group) groupDid.set(r.result.group, label);
     else r.result.people.forEach((p) => did.set(p, label));
   }
   return { did, groupDid, left };
+}
+
+/** What's happened at your moment, for an answer's mark: who left, which moments came up, and who did each. */
+export function momentsOf(results: LiveSeen[], sc: ScoreIt | null): { left: Set<string>; happened: Set<string>; did: Map<string, Set<string>> } {
+  const did = new Map<string, Set<string>>();
+  for (const r of results) {
+    if (r.covered || !r.result) continue;
+    const who = did.get(r.result.moment) ?? new Set<string>();
+    for (const p of r.result.people) who.add(p);
+    if (r.result.group) for (const c of sc?.cast ?? []) if (c.group === r.result.group) who.add(c.name);
+    did.set(r.result.moment, who);
+  }
+  return { left: sc ? tonightOf(results, sc).left : new Set(), happened: new Set(did.keys()), did };
 }
 
 /** Tonight's counts by person and stat key, from the results you've seen (a covered one adds nothing until you have). */

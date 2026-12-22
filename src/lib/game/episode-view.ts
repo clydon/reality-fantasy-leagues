@@ -883,7 +883,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
 
 /** A person's group where the game asks one from each (get.across): the tribe they were drafted from with its colour (it's the slot they
  *  fill, whatever tribe a swap put them in since), or the value a cast property gives them; null in any other game. */
-function groupTag(view: LeagueState, c: Castaway): { word: string; colour?: string | null } | null {
+export function groupTag(view: LeagueState, c: Castaway): { word: string; colour?: string | null } | null {
   const a = StateLogic.SpreadLogic.config(view);
   if (!a) return null;
   if (a.of === "group") {

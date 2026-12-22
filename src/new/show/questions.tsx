@@ -1,6 +1,7 @@
 "use client";
 
 import { called as first } from "@/lib/game/cast-name.js";
+import { payWords } from "@/lib/game/watch-line";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Check, ChevronRight, ListChecks, X } from "lucide-react";
 import { calm, lockTime, ticks } from "../clock";
@@ -793,7 +794,7 @@ export function SheetRow({ target, move: m, icon }: { target: SheetTarget; move:
 
 /** Your answer's face (or its word) wearing its fate (lane 5, C6; l5-pfd.md P1): right, a Win Green disc with a tick at its lower
  *  right; wrong, a Raised disc with a muted cross and the face at 55%; a void, "No points"; still to settle, the face alone. */
-export function MarkedAnswer({ q, cast, size = 32 }: { q: QuestionView; cast: Map<string, QuestionFace>; size?: number }) {
+export function MarkedAnswer({ q, cast, size = 32, at = null }: { q: QuestionView; cast: Map<string, QuestionFace>; size?: number; /** Its mark at your moment, before the sheet has one (momentMark). */ at?: boolean | null }) {
   // Yours from the couch's list once it's there, else your own copy (`mine`: the list leaves you out until it settles; lane 7 part 5's
   // door showed "–" beside every answer you'd made).
   const listed = q.people.find((p) => p.you);
@@ -803,7 +804,7 @@ export function MarkedAnswer({ q, cast, size = 32 }: { q: QuestionView; cast: Ma
   const v = me ? (boot ?? (Array.isArray(me.answer) ? me.answer[0] : me.answer)) : null;
   const face = typeof v === "string" && (q.answer === "person" || q.answer === "group" || q.answer === "confidence") ? (cast.get(v) ?? null) : null;
   const off = q.verdict?.state === "off";
-  const mark = off || !me ? null : me.right;
+  const mark = off || !me ? null : (me.right ?? at);
   const label = me ? (boot && face ? `${first(face.name)}, your ${ordinal((me.answer as string[]).indexOf(boot) + 1)}` : answerWords(q, me.answer, cast)) : "No answer";
   return (
     <span data-marked={mark === true ? "right" : mark === false ? "wrong" : off ? "void" : "open"} aria-label={`${label}${mark === true ? ", right" : mark === false ? ", wrong" : off ? ", no points" : ""}`} className="relative inline-grid flex-none justify-items-center">
@@ -1640,6 +1641,36 @@ const shortAsk = (ask: string) => {
  * season calls (W9) as My calls has them; a bank (W12): your bets tonight, each with what it wins; a ranking (W13): your top three.
  * While it's open and nothing of yours is in, the move. `gone`: who's gone home as far as you are (the watch along's), for the calls.
  */
+/** An answer at your moment, before the sheet settles it (the watch along's row and its door): right or wrong once what it asks about is in
+ *  (who left; who won the challenge; a moment that came up), null while it's open. The sheet's own verdict wins once it's there. */
+export function momentMark(q: QuestionView, answer: unknown, right: boolean | null | undefined, night: { left: Set<string>; happened: Set<string>; did: Map<string, Set<string>> }, nameOf: (id: string) => string | null): boolean | null {
+  if (q.verdict && q.verdict.state !== "waiting") return q.verdict.state === "off" ? null : (right ?? null);
+  const v = answer && typeof answer === "object" && !Array.isArray(answer) && "answer" in answer ? (answer as { answer: unknown }).answer : answer;
+  const ids = (Array.isArray(v) ? v : [v]).filter((x): x is string => typeof x === "string");
+  const s = q.settle as { by?: string; take?: string; moment?: string };
+  if (s.by === "results" && s.take === "out" && night.left.size) return ids.some((id) => night.left.has(nameOf(id) ?? ""));
+  if (s.by !== "moment" || !s.moment || !night.happened.has(s.moment)) return null;
+  if (s.take === "who") return ids.some((id) => night.did.get(s.moment!)!.has(nameOf(id) ?? ""));
+  return q.answer === "yesNo" ? v === "yes" : null;
+}
+
+/** What your answer pays beside who else gave it, for the watch along's row (lib/game/watch-line.ts payWords); null once it's settled. */
+export function payTag(q: QuestionView): string | null {
+  if (q.verdict && q.verdict.state !== "waiting") return null;
+  const said = (v: unknown) => JSON.stringify(v && typeof v === "object" && !Array.isArray(v) && "answer" in v ? (v as { answer: unknown }).answer : v);
+  const mine = q.mine ?? q.people.find((p) => p.you)?.answer ?? null;
+  const locked = q.status === "closed";
+  const answered = q.people.filter((p) => p.answer != null);
+  return payWords({
+    share: q.share,
+    byPlayers: (q.settle as { by?: string }).by === "players" && (q.settle as { take?: string }).take !== "minority",
+    pot: q.share === "split" && q.jackpot ? q.points + q.jackpot : null,
+    locked,
+    same: locked ? answered.filter((p) => !p.you && said(p.answer) === said(mine)).map((p) => first(p.name)) : [],
+    answered: Math.max(answered.length, 1),
+  });
+}
+
 /** What a waiting answer pays where its payoff isn't plain points for a right answer (lane 7 part 5): only one right, most of us, the
  *  pot. Null for a plain question. */
 function payoffOf(q: QuestionView): string | null {
@@ -1652,7 +1683,7 @@ function payoffOf(q: QuestionView): string | null {
   return q.points ? `${n0(q.points)} ${q.points === 1 ? "point" : "points"} if right` : null;
 }
 
-export function SheetDoor({ target, gone }: { target: SheetTarget & { episode: number }; gone: { name: string; episode: number }[] }) {
+export function SheetDoor({ target, gone, night }: { target: SheetTarget & { episode: number }; gone: { name: string; episode: number }[]; /** What's happened at your moment (live-cast-card.tsx momentsOf), so the door marks what the row marks. */ night: { left: Set<string>; happened: Set<string>; did: Map<string, Set<string>> } }) {
   const r = useGameQuestions(target.seasonId, target.leagueId, target.episode);
   const d = r.data;
   if (!d)
@@ -1669,7 +1700,11 @@ export function SheetDoor({ target, gone }: { target: SheetTarget & { episode: n
   const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, c]));
   const mineOf = (q: QuestionView) => q.mine ?? q.people.find((p) => p.you)?.answer ?? null;
   const ep = `Ep ${target.episode}`;
-  const tonight = d.questions.filter((q) => q.episode === target.episode && !q.ticket);
+  const markOf = (q: QuestionView, answer: unknown, right?: boolean | null) => (answer == null ? null : momentMark(q, answer, right, night, (id) => cast.get(id)?.name ?? null));
+  const mineMark = (q: QuestionView) => markOf(q, mineOf(q), q.people.find((p) => p.you)?.right);
+  // What's settled first, right before wrong, then what's still open: the news on top.
+  const rank = (q: QuestionView) => (((m) => (m === true ? 0 : m === false ? 1 : 2))(mineMark(q)));
+  const tonight = d.questions.filter((q) => q.episode === target.episode && !q.ticket).sort((a, b) => rank(a) - rank(b));
   const open = (q: QuestionView) => q.status === "open";
   // Quiet in the door: the watch along's one yellow is Score it, and the row over the door already offers the move with its dot.
   const move = (words: string) => (
@@ -1701,12 +1736,20 @@ export function SheetDoor({ target, gone }: { target: SheetTarget & { episode: n
               const v = mineOf(q);
               const me = q.people.find((p) => p.you);
               const settled = q.verdict && q.verdict.state !== "waiting";
+              const now = mineMark(q);
               return (
                 <li key={q.id} data-door-bet={q.id} className="flex items-baseline gap-2 border-t border-border py-2 first:border-t-0">
-                  <span className={`type-row min-w-0 flex-1 ${me?.right === false ? "text-muted-foreground" : ""}`}>{betWords(q, v, cast)}</span>
+                  <span className={`type-row min-w-0 flex-1 ${now === false ? "text-muted-foreground" : ""}`}>{betWords(q, v, cast)}</span>
+                  {!settled && now != null ? (
+                    <b className={`flex flex-none items-center gap-1 text-detail ${now ? "" : "text-muted-foreground"}`}>
+                      {now ? <Check aria-hidden className="size-3.5 text-good" strokeWidth={3.5} /> : <X aria-hidden className="size-3.5" strokeWidth={3} />}
+                      {now ? `Won ${n0(betWin(q, v))}` : `Lost ${n0(stakeIn(v))}`}
+                    </b>
+                  ) : (
                   <span className={`type-num flex-none text-num-row ${settled && me?.right ? "text-good" : settled ? "text-muted-foreground" : ""}`}>
                     {settled ? (me?.right ? `+${n0(me.earned)}` : q.verdict?.state === "off" ? "back" : `−${n0(stakeIn(v))}`) : `${n0(stakeIn(v))} · wins ${n0(betWin(q, v))}`}
                   </span>
+                  )}
                 </li>
               );
             })}
@@ -1764,14 +1807,15 @@ export function SheetDoor({ target, gone }: { target: SheetTarget & { episode: n
         {tonight.map((q) => {
           const others = q.status === "closed" ? q.people.filter((p) => !p.you) : [];
           const known = q.verdict && q.verdict.state !== "waiting";
+          const now = mineMark(q);
           return (
             <li key={q.id} data-door-question={q.id} className="border-t border-border py-2 first:border-t-0">
               <div className="flex items-center gap-2.5">
-                <MarkedAnswer q={q} cast={cast} size={28} />
+                <MarkedAnswer q={q} cast={cast} size={28} at={now} />
                 <span className="min-w-0 flex-1">
                   <b className="type-row block">{q.answer === "yesNo" ? shortAsk(q.ask) : q.ask}</b>
                   {/* Yours named (a face alone said nothing to a cold read); none is said, never a "–" tile. */}
-                  <small className="type-small block text-muted-foreground">{[isIn(mineOf(q)) ? `You: ${answerWords(q, mineOf(q), cast)}` : "No answer", known ? null : payoffOf(q)].filter(Boolean).join(" · ")}</small>
+                  <small className="type-small block text-muted-foreground">{[isIn(mineOf(q)) ? `You: ${answerWords(q, mineOf(q), cast)}` : "No answer", known ? null : now != null ? (now ? "right" : "wrong") : payoffOf(q)].filter(Boolean).join(" · ")}</small>
                   {known && <small className="type-small block truncate text-muted-foreground">{verdictLine(q, d, cast)}</small>}
                 </span>
               </div>
@@ -1779,9 +1823,10 @@ export function SheetDoor({ target, gone }: { target: SheetTarget & { episode: n
               {others.length > 0 && (
                 <p className="type-small mt-1 pl-[38px] text-muted-foreground">
                   {others.map((p, i) => (
-                    <span key={p.playerId} className={p.right === false ? "opacity-55" : ""}>
+                    <span key={p.playerId}>
                       {i ? " · " : ""}
                       {first(p.name)}: {answerWords(q, p.answer, cast)}
+                      {((m) => (m == null ? "" : m ? <Check aria-label="right" className="ml-0.5 inline size-3 text-good" strokeWidth={3.5} /> : <X aria-label="wrong" className="ml-0.5 inline size-3" strokeWidth={3} />))(markOf(q, p.answer, p.right))}
                     </span>
                   ))}
                 </p>

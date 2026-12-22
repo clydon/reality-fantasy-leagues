@@ -154,6 +154,15 @@ designing the game types and modifiers out overnight; the list is docs/design-ro
 open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316; after part 13: 221). From part 13 the grid is split with lane 8 (the main session,
 2026-12-21): this lane has the bell and push, Home's plate and strip, and the Games row; lane 8 (C:\\Users\\conor\\rfl-release, branch
 grid-8) has the reveal's slide, the watch along and the game page.
+- **Lane 8, part 3 done (grid-8): the watch along's row and door** (decisions.md "Lane 8, part 3"; 283 open to 244, both columns closed). Left
+  from it:
+  - At the merge with lane 7's words: pass `cutOut` to firstNightWords in live-games.ts; the chip and the ladder then agree on ties; a shared
+    place's "with Sam" on Pool Party's line becomes theirs.
+  - "You and Riley and Sam tied for 1st" (modules.ts lifeWords) should be "You, Riley and Sam"; a tie at the top says a green WON on the chip.
+  - Couch Cup's finale draws 33 and 33 as 2nd and 3rd: the engine splits them on something the ladder never says.
+  - "Your winner:" still on the game page (glance.ts, league-page.tsx, life-cards.tsx): "Your pick to win:", in part 4.
+  - The benches are still a row a person in every lineup door (the PFD check: fold them into one line).
+  - Not shot: a bounty paid on the night (the season's real votes gave none a gain), 200% text, a solo player, nine people or more.
 - **Part 13 done (session 63): Home with a real person's games** (decisions.md "Lane 7, part 13"; 316 open to 221, 60 by a frame and
   35 marked as not applying). Rows before the start, standings under a due move, a game that just ended, the season's end as rows,
   the hero's rule, and a seat out of the playoffs locked. Left from it:

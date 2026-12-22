@@ -746,6 +746,11 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Lane 8, session 3, 2026-12-21: part 3, the watch along's row and door** (branch grid-8; decisions.md "Lane 8, part 3"; Intent
+  l8-p3-wa-intent.md, PFD l8-p3-wa-pfd.md, Impeccable shape l8-p3-wa-shape.md; the check l8-p3-critique.md, l8-p3-pfd-eval.md,
+  l8-p3-cold-read.md, then one batch). Goals, stages, tribes, payoffs, best ball, double points and roles say themselves on both; the
+  finale says what makes you win (src/lib/game/finale-need.ts). Story https://claude.ai/artifact/Pic61uDVQ1zEWmgZyK5bGo. The grid 283 open to 244. Frames the quick way:
+  game-types-shots.js `--views=each`. **Next:** the game page (18 modules).
   **Session 63, 2026-12-21: lane 7, part 13, Home with a real person's games** (BACKLOG 622; decisions.md "Lane 7, part 13"; Intent
   l7-p13-home-intent.md (intent:articulate), PFD l7-p13-home-pfd.md (solve), Impeccable shape l7-p13-home-shape.md; the check
   l7-p13-critique.md 22/32, l7-p13-pfd-eval.md 50 before / 72 after, l7-p13-cold-read.md, and one batch; story https://claude.ai/artifact/L5Hf9hAiiY1SYoVpKAZTeB; the grid

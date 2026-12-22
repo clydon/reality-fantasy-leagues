@@ -490,6 +490,9 @@ export interface GameView extends GameRefIn {
   /** Step A11 part 3: a co-op game's lives (the couch's together) and its result, won or lost by all, as far as you've seen (its
    *  walk on your copy); null for any other game. What it shows is U1's. */
   coop: CoopWalk | null;
+  /** A game of secret roles, once they're out at your mark (never before: the viewer's copy carries no stamp till then): the role's name,
+   *  who had it and what it paid each of them over the season. Absent otherwise. */
+  roles?: { name: string; holders: { playerId: string; points: number }[] };
   /** Step A11 part 4: head to head, as far as you've seen: your record, this week's matchup and the last one, the playoffs (the
    *  seeds, the bracket so far, the champion); null for any other game, or with no seat. What it shows is U1's. */
   matchups: MatchupView | null;
@@ -717,6 +720,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     waiting,
     pace: null,
     coop: calls?.walk?.coop ?? null,
+    ...rolesOut(view),
     matchups,
     // The teams as the table ranked them (each row's side), not worked out again.
     teams: StateLogic.TeamLogic.view(view, seat ? me : null, everyone.map((r) => ({ playerId: r.playerId, total: r.points, team: r.side }))),
@@ -908,6 +912,14 @@ export function tableOf(view: LeagueState, me: string, userOf: UserOf, right: (p
 }
 
 /** A pool's history row as the table carries it (Round 5: with its night beyond right or wrong, game-plays.ts PickNight). */
+/** GameView.roles: the secret roles as this copy has them, nothing until they're revealed in it. */
+function rolesOut(view: LeagueState): Pick<GameView, "roles"> {
+  const R = StateLogic.SecretRoleLogic;
+  const cfg = R.of(view);
+  const known = cfg ? R.known(view) : null;
+  return cfg && known ? { roles: { name: cfg.name, holders: known.holders.map((id) => ({ playerId: id, points: R.pointsOf(view, id, known.holders) })) } } : {};
+}
+
 function rowPick(p: { episode: number; castawayId: string | null; correct: boolean | null; second?: { castawayId: string; correct: boolean | null; void?: boolean; forgiven?: boolean; lifeLost?: boolean }; forgiven?: boolean; lifeLost?: boolean; boughtBack?: number; skipped?: boolean ; leftAnyway?: string; lives?: number }): RowPick {
   const out: RowPick = { episode: p.episode, castawayId: p.castawayId, correct: p.correct };
   if (p.second) out.second = { id: p.second.castawayId, correct: p.second.void ? null : p.second.correct, void: !!p.second.void };

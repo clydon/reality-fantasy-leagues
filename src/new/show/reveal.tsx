@@ -480,6 +480,7 @@ function Beats({
   onEnd?: () => void;
 }) {
   const [k, setK] = useState(0);
+  const [allGames, setAllGames] = useState(false);
   // A swipe sideways (the user, 2026-11-02: "swipe backwards"): right goes back a beat, left on, like a story; a tap still goes on.
   // The tap a swipe ends in is the swipe's, not a Next.
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -512,7 +513,7 @@ function Beats({
               ...r.predictions.map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               // A season's end: a winner's slide a game (every kind), then your season when there's more than one.
               ...podiums.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
-              ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} season={season ? `Season ${season}` : name} /> }] : []),
+              ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} season={season ? `Season ${season}` : name} all={allGames} /> }] : []),
             ]
           : [
               ...(r.lineup ? [{ key: "lineup", node: <LineupBeat r={r} /> }] : []),
@@ -578,7 +579,7 @@ function Beats({
       <button
         type="button"
         data-stage
-        aria-label={last ? "The last beat" : "Next"}
+        aria-label={last ? (beats[at]?.key === "season" && !allGames ? "Show every game" : "The last beat") : "Next"}
         aria-keyshortcuts="ArrowLeft ArrowRight"
         onPointerDown={(e) => {
           swipe.current = { x: e.clientX, y: e.clientY };
@@ -611,7 +612,9 @@ function Beats({
             swiped.current = false;
             return;
           }
-          if (!last) setK((x) => x + 1);
+          // The end's tap opens the rest of your games where the list was cut to the screen.
+          if (last) setAllGames(true);
+          else setK((x) => x + 1);
         }}
         className={`flex min-h-0 flex-1 touch-pan-y flex-col overflow-hidden px-4 text-left ${opening ? "justify-end pb-6" : beats[at]?.key === "lineup" || /^(slide|winner|season)/.test(beats[at]?.key ?? "") ? "justify-start pt-6" : "justify-center"}`}
       >
