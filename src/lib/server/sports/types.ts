@@ -307,9 +307,10 @@ export interface SportsProvider {
   /**
    * Every player's regular season in a league now (docs/PLAN-player-stats.md 1.1: the Players tab, a pick's Stats side), in the
    * sport's keys (its leaders' field map, src/lib/sports/leaders.ts), or null for a league whose sport has no leaders. Read when a
-   * screen opens, cached hours (cache.ts), never polled. A provider without league-wide numbers leaves it out.
+   * screen opens, cached hours (cache.ts), never polled. A provider without league-wide numbers leaves it out. `season`: an earlier one's
+   * (its year), for the Players tab before anyone has played in this one (leaders.ts).
    */
-  leaders?(league: string): Promise<LeagueLeaders | null>;
+  leaders?(league: string, season?: number): Promise<LeagueLeaders | null>;
   /** A team's season a game (the stats panel: src/lib/sports/season-averages.ts): its own numbers and what its opponents did against
    *  it, read when a matchup opens, cached hours (cache.ts). A provider without them leaves it out. */
   teamSeason?(league: string, team: string): Promise<TeamSeason | null>;

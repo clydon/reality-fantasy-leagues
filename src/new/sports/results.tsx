@@ -16,7 +16,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Check, ChevronRight, Clock, EyeOff, Minus, X } from "lucide-react";
-import { useSportsResults, type ResultGame, type SportPick, type SportResult } from "../data";
+import { useMatchupGames, useSportsResults, type MatchupGame, type ResultGame, type SportPick, type SportResult } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { PushedPage } from "../ui/page";
@@ -166,9 +166,28 @@ export function useLiveScores(league: string, res: Results, now: number): LiveSc
   return out;
 }
 
-/** glancesOf with the live scores of your games on now. */
+/** Each player's yards so far in the games on now that a pick of yours on a player is in and you see, by game: his matchup's own read,
+ *  asked only while there is one. */
+export function useLiveYards(league: string, res: Results, now: number): Map<string, MatchupGame["yards"]> {
+  const on = !league || !res.ready ? [] : [...new Set(res.seen.flatMap((s) => s.r.picks.filter((p) => p.stat && p.outcome === "waiting" && p.event).map((p) => p.event!)))].filter((e) => {
+    const g = res.byId.get(e);
+    return !!g && !g.final && !!g.at && Date.parse(g.at) <= now && !res.heldOf(e);
+  });
+  const reads = useMatchupGames(league, on);
+  return new Map(
+    on.flatMap((e, i) => {
+      const g = reads[i]?.data?.game;
+      if (!g) return [];
+      // By id and by name in one: an id is a number, a name never is.
+      const keys = Object.keys(g.yards) as (keyof MatchupGame["yards"])[];
+      return [[e, Object.fromEntries(keys.map((k) => [k, { ...g.yards[k], ...g.yardsByName?.[k] }]))] as const];
+    })
+  );
+}
+
+/** glancesOf with the live scores, and your players' numbers, of your games on now. */
 export function useGlances(league: string, res: Results, now: number): Map<string, SportGlance> {
-  return glancesOf(res, now, useLiveScores(league, res, now), league);
+  return glancesOf(res, now, useLiveScores(league, res, now), league, useLiveYards(league, res, now));
 }
 
 /**
@@ -176,14 +195,14 @@ export function useGlances(league: string, res: Results, now: number): Map<strin
  * settled, then your place; held games never said), by game, from the same results read: the league's Games tab, Home's Games sheet
  * and the watch along say a game the same way (lane 6 of the game-type plan). Empty until the read and Hide sports scores are known.
  */
-export function glancesOf(res: Results, now: number, live?: LiveScores, league?: string | null): Map<string, SportGlance> {
+export function glancesOf(res: Results, now: number, live?: LiveScores, league?: string | null, yards?: ReturnType<typeof useLiveYards>): Map<string, SportGlance> {
   const out = new Map<string, SportGlance>();
   if (!res.ready) return out;
   for (const s of res.seen) {
     const games = s.r.events.map((id) => res.byId.get(id)).filter((g): g is ResultGame => !!g);
     const words = sportGlance({
       events: s.r.events,
-      games: games.map((g) => ({ id: g.id, final: g.final, live: !g.final && !!g.at && Date.parse(g.at) <= now, ...(live?.has(g.id) && !g.final ? { sides: g.sides.map((x) => ({ ...x, score: live.get(g.id)!.score.get(x.id) ?? x.score })), ends: live.get(g.id)!.ends } : { sides: g.sides }) })),
+      games: games.map((g) => ({ id: g.id, final: g.final, live: !g.final && !!g.at && Date.parse(g.at) <= now, ...(yards?.has(g.id) ? { yards: yards.get(g.id) } : {}), ...(live?.has(g.id) && !g.final ? { sides: g.sides.map((x) => ({ ...x, score: live.get(g.id)!.score.get(x.id) ?? x.score })), ends: live.get(g.id)!.ends } : { sides: g.sides }) })),
       picks: s.r.picks,
       asks: s.r.asks,
       over: s.r.over,
@@ -310,7 +329,9 @@ export function outcomeOf(s: Seen, sides: Map<string, Side>): { line: ReactNode;
       <span className={`min-w-0 shrink-[3] truncate ${won ? "font-semibold text-good" : "text-muted-foreground"}`}>{place}</span>
     </>
   );
-  if (!r.asks) return { line: place ? <span className={won ? "text-good" : ""}>{place}</span> : <span className="text-muted-foreground">{pts(r.you.points)} pts</span>, mark: null, label: place ?? "" };
+  // A draft or Squares has no pick to say while its game is held (lane 6 part 62: "Your pick: 0 points").
+  if (!r.asks && s.held) return { line: <span className="font-normal text-muted-foreground">Score hidden</span>, mark: null, label: "Score hidden" };
+  if (!r.asks) return { line: place ? <span className={won ? "text-good" : ""}>{place}</span> : <span className="text-muted-foreground">{pts(r.you.points)} {r.you.points === 1 ? "point" : "points"}</span>, mark: null, label: place ?? "" };
   // A Betting pool (lane 6 part 49): your bank, then who won ("Bank 550 · up 50 · Jordan won · you 2nd"), never its bets counted as
   // picks ("2 of 3 right · +550"); held, your bets and what's riding.
   if (r.bank) {
@@ -416,7 +437,7 @@ export function FinishedRow({ s, sides, name, faces, meId, from }: { s: Seen; si
         <span className="mt-1 flex min-w-0 items-center gap-2 text-row font-semibold leading-tight">
           {s.r.players > 1 && faces && faces.length > 1 && !s.held && <People faces={faces.map((f) => ({ id: f.userId, name: f.name }))} you={{ id: meId, in: true }} />}
           {/* Held, the line is your pick, never read as the result (part 4's critique: "Who wins · Chiefs" under Results, Bills won). */}
-          {s.held && <span className="flex-none font-normal text-muted-foreground">{s.r.bank ? "Your bets:" : "Your pick:"}</span>}
+          {s.held && s.r.asks && <span className="flex-none font-normal text-muted-foreground">{s.r.bank ? "Your bets:" : "Your pick:"}</span>}
           {o.line}
         </span>
       </span>

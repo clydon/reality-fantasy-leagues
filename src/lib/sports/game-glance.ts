@@ -7,7 +7,8 @@ import { surname } from "./matchup-game";
 import { totalSaid, type Asked } from "./play-name";
 import { payNames } from "./squares-view";
 import { callAt } from "./call-settle";
-import { partOfAsk } from "./game-asks";
+import { LEADER_STATS, partOfAsk } from "./game-asks";
+import type { MatchupGame } from "./matchup-game";
 
 // A sports game's words at the glance size (lane 6 of the game-type plan: docs/PLAN-game-types.md; the catalog's `slate`, `live-line`
 // and `answers`; docs/design-round/l6-glance-spec.md): what the league's Games tab, Home's Games sheet and sports rows and the watch
@@ -36,6 +37,9 @@ export interface GlanceGame {
   sides: { id: string; short: string; score: number | null; winner?: boolean | null }[];
   /** While it's on: each period's end passed, each side's score then (call-settle.ts endsOf), so a part's call is settled at its end. */
   ends?: Record<string, number>[];
+  /** While it's on and shown: everyone's yards so far, a leaders' category each (their matchup's: matchup-game.ts), by the provider's
+   *  id and by full name in lower case. */
+  yards?: MatchupGame["yards"];
 }
 
 /** A categories game's facts (lane 6 S4; results.ts catsOf): how many categories; head to head's latest week of yours (null before
@@ -252,7 +256,7 @@ export interface SportGlanceIn {
   events: string[];
   games: GlanceGame[];
   /** Your answers: what you named on which game. */
-  picks: { answer: string; event: string | null; mine: string | null; outcome: PickOutcome; q?: string; line?: number | null; asked?: Asked; name?: string | null; number?: string | null; last?: string | null }[];
+  picks: { answer: string; event: string | null; mine: string | null; outcome: PickOutcome; q?: string; line?: number | null; asked?: Asked; name?: string | null; number?: string | null; last?: string | null; stat?: string; of?: string }[];
   /** A game of questions (picks); a draft or squares is by place only. */
   asks: boolean;
   over: boolean;
@@ -382,6 +386,10 @@ function callWords(x: SportGlanceIn): SportGlance | null {
   }
   // Under way and shown: how your side stands, where the caller has the live score.
   if (!side) {
+    // A player's number: theirs so far, as the matchup says it ("Your pick: Allen #17 · 187 yds so far"; lane 6 part 62). Never settled
+    // before the final: yards can go back.
+    const now = yardsOf(pick, g);
+    if (now !== null) return { ...same(`${yours} · ${now.toLocaleString("en-US")} yds so far`), chip: team };
     // Settled before the final (lane 6 part 60: the 1st half's call said "under way" in the 3rd quarter, an Over past its line "so far"),
     // by the watch along's and the bell's rule (call-settle.ts), in the words the final keeps.
     const early = settledNow(pick, g, x.league ?? null);
@@ -396,6 +404,13 @@ function callWords(x: SportGlanceIn): SportGlance | null {
   if (!line || mine?.score == null) return { ...same(`${yours} · under way`), chip: team };
   const d = mine.score - (g.sides.find((s) => s.id !== pick.mine)?.score ?? 0);
   return { ...same(line), chip: d > 0 ? "Winning" : d < 0 ? "Losing" : "Tied" };
+}
+
+/** The yards so far of the player a pick is about, where the caller has the game's box; 0 for one not in it yet, as his matchup says. */
+function yardsOf(pick: SportGlanceIn["picks"][number], g: GlanceGame): number | null {
+  const key = LEADER_STATS.find((c) => c.stat === pick.stat)?.key;
+  if (!key || !pick.of || !g.yards || !Object.keys(g.yards).length) return null;
+  return g.yards[key]?.[pick.of.replace(/^[a-z]+:/, "").toLowerCase()] ?? 0;
 }
 
 /** A part's call or a total settled while its game is on, from the score the caller has; null while it isn't, or can't be read. */
@@ -432,6 +447,13 @@ export function callStanding(p: { answer: "side" | "overUnder"; mine: string; la
   if (mine?.score == null || them?.score == null) return null;
   const d = mine.score - them.score;
   return d > 0 ? `You're winning · ${p.label} up ${d}` : d < 0 ? `You're losing · ${them.short} up ${-d}` : `Tied at ${mine.score}`;
+}
+
+/** Where your pick counted, when you're in several games on this one: " in each game", or how many of them had it (lane 6 part 62: "+1 in
+ *  each game" over a Who wins with the other side picked, its own row saying 0 points). */
+export function calledSaid(picks: (string | null)[], side: string | null): string {
+  const had = picks.filter((p) => p && p === side).length;
+  return picks.length < 2 ? "" : had === picks.length ? " in each game" : ` in ${had} of your ${picks.length} games`;
 }
 
 /** Several people named on one question (Pick a few, lane 6 part 23): your picks by surname before it begins ("Your picks: Kelce,

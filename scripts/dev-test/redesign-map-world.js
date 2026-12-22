@@ -42,6 +42,8 @@
 //                --h2h-last: it began a week earlier, three of last week's finals picked (alex 3 right, jordan 2, sam 1, riley 0), so a
 //                season's totals aren't this week's (lane 6 part 57). Those rows alone are written straight: nobody can pick the past
 //   late         with --late (lane 6 part 19): jordan in Eagles at Jets' Call it with no pick (joined by its code before kickoff)
+//   leaders      with --leaders=<n> (lane 6 part 62): the league's Players tab n games into the season (each team's three leaders; 0:
+//                nobody has played, and last season's are there to ask for)
 //   casey        on the couch (Joanna's seat: Survivor and Below Deck, no team, no sports game), the hub opening on it
 // The people go by first names (real-pictures.js: user.name, seats and chat lines; their usernames stay zt_nd_alex, ...): never rename them through the profile route, which renames
 // the account's username (the sign-in and the zt key) and every seat and chat line with it.
@@ -110,6 +112,29 @@ function person(team, pos) {
   // The real team's season leader at the position (real-pictures.js), where the tape has one: their name, number and face.
   const real = rp.leader(team, pos);
   return real ? { ...made, name: real.name, headshot: real.headshot, ...(real.jersey ? { jersey: real.jersey } : {}) } : made;
+}
+/** The league's players' season as ESPN's by-athlete page, `games` games in: each team's three leaders (person), made-up counts. */
+function leadersPage(teams, year, games) {
+  const cats = [
+    { name: "general", names: ["gamesPlayed"] },
+    { name: "passing", names: ["passingAttempts", "completions", "passingYards", "passingTouchdowns", "interceptions"] },
+    { name: "rushing", names: ["rushingAttempts", "rushingYards", "rushingTouchdowns"] },
+    { name: "receiving", names: ["receptions", "receivingYards", "receivingTouchdowns"] },
+  ];
+  const athletes = teams.flatMap((t) =>
+    ["QB", "RB", "WR"].map((pos) => {
+      const p = person(t.id, pos);
+      const n = (k, lo, hi) => Math.round((lo + ((mix(`${p.id}:${k}`) % 1000) / 1000) * (hi - lo)) * games);
+      const v = {
+        general: [games],
+        passing: pos === "QB" ? [n("a", 28, 38), n("c", 18, 26), n("y", 190, 310), n("t", 0.6, 2.6), n("i", 0, 1.1)] : [0, 0, 0, 0, 0],
+        rushing: pos === "RB" ? [n("a", 12, 21), n("y", 48, 112), n("t", 0.2, 1.4)] : [0, 0, 0],
+        receiving: pos === "WR" ? [n("a", 4, 8.5), n("y", 48, 108), n("t", 0.1, 1.2)] : [0, 0, 0],
+      };
+      return { athlete: { id: p.id, displayName: p.name, shortName: p.name, teamId: t.id, teamShortName: t.abbreviation, position: { abbreviation: pos }, headshot: { href: p.headshot } }, categories: cats.map((c) => ({ name: c.name, values: v[c.name] })) };
+    })
+  );
+  return { requestedSeason: { year, displayName: String(year) }, categories: cats, athletes: games ? athletes : [] };
 }
 /** The stand-in's football teams with their three leaders on the roster (pickem-week-world's `teams`). */
 const withLeaders = (teams) => teams.map((t) => (t.league === FB ? { ...t, roster: [...(t.roster ?? []), ...["QB", "RB", "WR"].map((p) => ({ ...person(t.id, p), abbr: p }))] } : t));
@@ -650,6 +675,10 @@ async function up(pool, o = {}) {
     Object.assign(ej, { score: [last[3], last[4]], clock: { period: o.quarter, display: "8:40", detail: `8:40 - ${["", "1st", "2nd", "3rd", "4th"][o.quarter]}` } });
     await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-standin:%'");
   }
+  if (o.leaders != null) {
+    const teams = w.espn.teams.filter((t) => t.league === FB);
+    Object.assign(w.espn.leaders, { [FB]: leadersPage(teams, 2026, o.leaders), [`${FB}@2025`]: leadersPage(teams, 2025, 17) });
+  }
   if (o.h2hLast && games.h2h) await h2hLastWeek(pool, games.h2h);
   // The week's episode airs at its first game (as the hourly job keeps a slate's week): playFinals moves a lone game's episode only,
   // so a week played to its end otherwise kept its first kickoff to come, and the couch's lists still offered it to join.
@@ -906,7 +935,7 @@ if (require.main === module) {
       await pool.end();
       return;
     }
-    const w = await up(pool, { season: args.includes("--season"), squares: args.includes("--squares"), night: args.includes("--night"), few: args.includes("--few"), props: args.includes("--props"), bank: args.includes("--bank"), h2h: args.includes("--h2h") || args.includes("--h2h-last"), h2hLast: args.includes("--h2h-last"), late: args.includes("--late"), shown: arg("shown", "").split(",").filter(Boolean), off: arg("off", "").split(",").filter(Boolean), own: args.includes("--own"), phase: arg("phase", "today"), quarter: Number(arg("quarter", 0)) || 0 });
+    const w = await up(pool, { season: args.includes("--season"), squares: args.includes("--squares"), night: args.includes("--night"), few: args.includes("--few"), props: args.includes("--props"), bank: args.includes("--bank"), h2h: args.includes("--h2h") || args.includes("--h2h-last"), h2hLast: args.includes("--h2h-last"), late: args.includes("--late"), leaders: arg("leaders", "") === "" ? null : Number(arg("leaders", "")), shown: arg("shown", "").split(",").filter(Boolean), off: arg("off", "").split(",").filter(Boolean), own: args.includes("--own"), phase: arg("phase", "today"), quarter: Number(arg("quarter", 0)) || 0 });
     const out = arg("out", path.join(".ui-atlas", "redesign-map", "world.json"));
     fs.mkdirSync(path.dirname(out), { recursive: true });
     const info = {

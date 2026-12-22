@@ -13,7 +13,7 @@ import { teamsClose } from "./split-bar";
 import { recordWords, teamField } from "../team-field";
 import { HalfLogo } from "../team-half";
 import { startWord } from "@/lib/sports/make-game";
-import { callStanding } from "@/lib/sports/game-glance";
+import { callStanding, calledSaid } from "@/lib/sports/game-glance";
 
 // The matchup's hero (docs/design-round/matchup-spec.md: the matchup head, a pick row and the couch's picks, which before kickoff are one
 // thing: the two teams ARE the pick, so each team is said once). Two sides facing, each its mark, name and record (a result: held, none),
@@ -293,7 +293,7 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
   // how it went).
   // Yours in every moment (the checks: at the final a lone rule read as the header's underline); held, a pick is no spoiler.
   const yoursTab = (id: string): false | Tab => (mine !== id ? false : canPick ? "open" : moment === "live" ? "locked" : moment === "final" ? (winner === id ? "right" : "final") : false);
-  const each = plan.mineIn.length > 1 ? " in each game" : "";
+  const paid = calledSaid(plan.mineIn.map((x) => x.you.pick), plan.mine);
   const yourResult = winner && plan.mine ? (plan.mine === winner ? "right" : "wrong") : null;
   // Live and shown, how your pick stands, in the glance's words (lane 6 part 37: the live reveal lifted the score but never said what it
   // meant for you): "You're losing · Eagles up 4".
@@ -345,10 +345,10 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
       {yourResult && (
         <p data-matchup-result={yourResult} className="mt-3 text-center text-body-small">
           {yourResult === "right" ? (
-            <b className="font-semibold text-good">You called it · +1{each}</b>
+            <b className="font-semibold text-good">You called it · +1{paid}</b>
           ) : (
             <span>
-              You had the {g.sides.find((s) => s.id === plan.mine)?.name} · <b className="font-semibold">0 points</b>
+              You had the {g.sides.find((s) => s.id === plan.mine)?.name}{plan.differ ? calledSaid(plan.mineIn.map((x) => x.you.pick), plan.mine) : ""} · <b className="font-semibold">0 points</b>
             </span>
           )}
         </p>

@@ -145,7 +145,7 @@ export function WatchFrom(p: {
                   setText("");
                   setWhy(null);
                 }}
-                className={`h-11 rounded-[4px] text-row font-bold disabled:opacity-35 ${per === n ? "bg-plate text-plate-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}
+                className={`h-11 rounded-[4px] text-row font-bold disabled:opacity-35 ${per === n ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}
               >
                 {baseball ? n : periodOf(p.league, n, false, null).short}
               </button>
@@ -504,7 +504,7 @@ export function Recap(p: {
             ["scores", "Scores"],
           ] as const
         ).map(([k, t]) => (
-          <button key={k} type="button" role="radio" aria-checked={only === k} data-recap-only={k} onClick={() => setOnly(k)} className={`h-9 whitespace-nowrap rounded-full px-3 text-body-small font-bold ${only === k ? "bg-plate text-plate-foreground" : "outline-1 -outline-offset-1 outline-edge"}`}>
+          <button key={k} type="button" role="radio" aria-checked={only === k} data-recap-only={k} onClick={() => setOnly(k)} className={`h-9 whitespace-nowrap rounded-[3px] px-3 text-body-small font-bold ${only === k ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}>
             {t}
           </button>
         ))}

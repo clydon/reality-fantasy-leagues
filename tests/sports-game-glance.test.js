@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { sportGlance, shapeOf, matchupWords, listedAndRecord, callStanding, squaresFinal, tallyWords } = jiti("../src/lib/sports/game-glance.ts");
+const { sportGlance, shapeOf, matchupWords, listedAndRecord, callStanding, squaresFinal, tallyWords, calledSaid } = jiti("../src/lib/sports/game-glance.ts");
 
 test("a Prop sheet's calls as the answers glance says them: in, then right of settled once you've seen the final (lane 6 part 38)", () => {
   assert.equal(tallyWords({ asked: 3, answered: 3, settled: 0, right: 0 }, true), "Your 3 calls in");
@@ -576,4 +576,23 @@ test("a call settled before the final is said settled, never past a held score (
   assert.equal(total("over", 20.5, { held: () => true }).line, "Your pick: Over 20.5 · game score hidden");
   assert.equal(matchupWords([half("kc"), total("over", 41.5)]), "1 of 1 right · 1 to go");
   assert.equal(matchupWords([half("kc"), total("over", 41.5), sportGlance(call(third, "buf"))]), "1 of 1 right · Bills lead by 4", "the game's score stays beside what's settled");
+});
+
+test("a call on a player's number says it so far (lane 6 part 62): the one you named, or a star by his id; never held, 0 before he's in the box, nothing before the box is", () => {
+  const live = { ...BK, live: true, sides: [{ id: "buf", short: "Bills", score: 14 }, { id: "kc", short: "Chiefs", score: 17 }], yards: { passing: { 4040715: 58, "jalen hurts": 58 }, receiving: {} } };
+  const star = { answer: "overUnder", event: "bk", mine: "over", outcome: "waiting", q: "line.PYDS", line: 213.5, asked: "reach", stat: "PYDS", of: "espn:4040715" };
+  const most = { answer: "person", event: "bk", mine: "c_1", name: "Jalen Hurts", number: "1", outcome: "waiting", q: "most.PYDS", stat: "PYDS", of: "Jalen Hurts" };
+  const say = (pick, game, more = {}) => sportGlance(call(game, null, { picks: [pick], ...more })).line;
+  assert.equal(say(star, live), "Your pick: 214 or more · 58 yds so far");
+  assert.equal(say(most, live), "Your pick: Hurts #1 · 58 yds so far");
+  assert.equal(say({ ...most, of: "Josh Allen", name: "Josh Allen", number: "17" }, live), "Your pick: Allen #17 · 0 yds so far");
+  assert.equal(say(star, { ...live, yards: undefined }), "Your pick: 214 or more · under way");
+  assert.equal(say(star, live, { held: () => true }), "Your pick: 214 or more · game score hidden");
+});
+
+test("a pick that counted in some of your games says how many (lane 6 part 62)", () => {
+  assert.equal(calledSaid(["kc"], "kc"), "");
+  assert.equal(calledSaid(["kc", "kc"], "kc"), " in each game");
+  assert.equal(calledSaid(["kc", "buf", "kc"], "kc"), " in 2 of your 3 games");
+  assert.equal(calledSaid(["kc", null], "kc"), " in 1 of your 2 games");
 });

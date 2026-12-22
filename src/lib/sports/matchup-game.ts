@@ -73,6 +73,8 @@ export interface MatchupGame {
   /** Once it's begun, everyone's yards in it by the provider's id, a leaders' category each: a question's two players' numbers, leading
    *  their side or not. */
   yards: Partial<Record<LeaderRow["key"], Record<string, number>>>;
+  /** The same people by full name in lower case (two of one name in a game: neither), for a list that knows yours by name alone. */
+  yardsByName?: Partial<Record<LeaderRow["key"], Record<string, number>>>;
   /** ESPN's chance of winning before the game, each side's (0-100), away then home; null without one. */
   predictor: [number, number] | null;
   /** While it's on: the last play as ESPN words it, the down and distance ("2nd & 6"), and which team has the ball. */
@@ -196,20 +198,24 @@ function columnsOf(g: Raw, key: LeaderRow["key"]): { keys: string[]; yds: number
   return { keys, yds: keys.findIndex((k) => /Yards$/.test(k) && !/sack/i.test(k)) };
 }
 
-/** Everyone's yards in the box, a leaders' category each (MatchupGame.yards). */
-function yardsOf(box: Raw): MatchupGame["yards"] {
+/** Everyone's yards in the box, a leaders' category each (MatchupGame.yards), by the provider's id or by name. */
+function yardsOf(box: Raw, by: "id" | "name" = "id"): MatchupGame["yards"] {
   const out: MatchupGame["yards"] = {};
+  const twice = new Set<string>();
   for (const team of arr(box.players).map(obj))
     for (const g of arr(team.statistics).map(obj)) {
       const c = CATEGORIES.find((x) => x.key === g.name);
       const at = c ? columnsOf(g, c.key).yds : -1;
       if (!c || at < 0) continue;
       for (const row of arr(g.athletes).map(obj)) {
-        const id = str(obj(row.athlete).id);
+        const id = by === "id" ? str(obj(row.athlete).id) : (str(obj(row.athlete).displayName)?.toLowerCase() ?? null);
         const n = num(arr(row.stats)[at]);
-        if (id && n !== null) (out[c.key] ??= {})[id] = n;
+        if (!id || n === null) continue;
+        if (by === "name" && out[c.key]?.[id] !== undefined) twice.add(`${c.key}:${id}`);
+        (out[c.key] ??= {})[id] = n;
       }
     }
+  for (const x of twice) delete out[x.split(":")[0] as LeaderRow["key"]]![x.slice(x.indexOf(":") + 1)];
   return out;
 }
 
@@ -303,6 +309,7 @@ export function matchupGameOf(summary: unknown, event: string): MatchupGame | nu
     leaders,
     leadersOf: leaders.length ? (begun ? "game" : "season") : null,
     yards: begun ? yardsOf(box) : {},
+    ...(begun ? { yardsByName: yardsOf(box, "name") } : {}),
     predictor: begun ? null : predictorOf(s.predictor),
     live:
       state === "in"

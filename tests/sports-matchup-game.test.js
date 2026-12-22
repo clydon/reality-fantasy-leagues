@@ -35,6 +35,8 @@ test("a final on the tape: teams away then home, records, the line score, team s
   // Everyone's yards, the leaders' among them, whoever leads (a question's two people's numbers: asks.tsx).
   for (const r of g.leaders) for (const l of r.sides) assert.equal(g.yards[r.key][l.id], l.value);
   assert.ok(Object.keys(g.yards.receiving).length > 10);
+  // The same people by name, for a list that knows yours by name alone (lane 6 part 62).
+  assert.equal(g.yardsByName.passing["dak prescott"], 188);
   assert.equal(g.predictor, null);
 });
 

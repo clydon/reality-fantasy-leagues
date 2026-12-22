@@ -164,6 +164,18 @@ export function spanChip(chip: TableChip, ratio: number, games: number): TableCh
   return { ...chip, cols, qualify: { ...q, n, words } };
 }
 
+/**
+ * A season's table in its first weeks (lane 6 part 62: "Nobody to show here yet." over "a touchdown, 3+ games", in the week most people
+ * open it): under RATE_GAMES games in, it's ranked on what has been played, its games said ("2026, 2 games in"), never on a rule nobody
+ * can meet yet. `last`: nobody has played, so these are last season's, said so.
+ */
+export function seasonShown(chips: TableChip[], people: { games: number }[], label: string, last: string | null = null): { chips: TableChip[]; through: string } {
+  if (last) return { chips, through: `${last}, last season · nobody has played in ${label} yet` };
+  const most = people.reduce((m, x) => Math.max(m, x.games), 0);
+  if (!most || most >= RATE_GAMES) return { chips, through: label };
+  return { chips: chips.map((c) => spanChip(c, most / RATE_GAMES, most)), through: `${label}, ${most} ${most === 1 ? "game" : "games"} in` };
+}
+
 const isLeague = (v: string) => /^[a-z0-9-]+\/[a-z0-9.-]+$/.test(v);
 
 /** "through Week 11" (a calendar of weeks: the last week before `from`), "through Nov 22" (the day before), or null. */
@@ -226,6 +238,17 @@ export async function leagueTable(
   } catch (e) {
     if (e instanceof SportsUnavailable) return { ...empty("", { line: "The numbers can't be read right now. Try again in a while." }), source: p.name };
     throw e;
+  }
+  // Nobody has played yet: last season's, which hides nothing.
+  const played = (l: LeagueLeaders | null) => !!l?.people.some((x) => x.games > 0);
+  let last: string | null = null;
+  const year = cal?.season ?? got?.season ?? null;
+  if (!played(got) && year) {
+    const before = await p.leaders(league, year - 1).catch(() => null);
+    if (played(before)) {
+      last = before!.label;
+      got = { ...before!, label: got?.label ?? cal?.label.split(" ")[0] ?? String(year) };
+    }
   }
   if (!got) return empty("");
   const now = o.now ?? Date.now();
@@ -314,7 +337,7 @@ export async function leagueTable(
       filling: counted.of > counted.have ? { have: counted.have, of: counted.of } : null,
     };
   }
-  if (hideFrom && Date.parse(got.at) > Date.parse(hideFrom)) {
+  if (!last && hideFrom && Date.parse(got.at) > Date.parse(hideFrom)) {
     // Asked since a game you're holding began: the answer before it, if that one's older than the game.
     const before = await leadersBefore<LeagueLeaders>(p.id, league, { db: pool });
     const words = throughWords(hideFrom, cal);
@@ -340,7 +363,8 @@ export async function leagueTable(
     stats: { ...x.stats, GP: x.games },
   }));
   // The answer's own season and time: a held game's swap to the one before it reads as that one (362: `at` was the newer read's).
-  return { ...base, season: got.label, at: got.at, chips, rows, through: got.label, held, span: null };
+  const shown = seasonShown(chips, got.people, got.label, last);
+  return { ...base, season: last ?? got.label, at: got.at, chips: shown.chips, rows, through: shown.through, held, span: null };
 }
 
 /**

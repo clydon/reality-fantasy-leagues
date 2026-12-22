@@ -1,6 +1,6 @@
 "use client";
 
-import { keepPreviousData, useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { api, phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
@@ -2683,7 +2683,14 @@ import type { PickMatchup } from "@/lib/sports/pick-matchup";
 /** One game for its matchup screen (GET /api/sports/matchup/game: src/lib/sports/matchup-game.ts): teams, records, the score and line
  *  score, team stats, leaders, the predictor. Read again every 15 s while it's on (the live view's poller keeps the play by play). */
 export function useMatchupGame(league: string | null, event: string | null) {
-  return useQuery({
+  return useQuery(matchupGameRead(league, event));
+}
+/** Several at once (the games on now a list's players are in: sports/results.tsx useLiveYards), each one's read shared with its screen. */
+export function useMatchupGames(league: string, events: string[]) {
+  return useQueries({ queries: events.map((e) => matchupGameRead(league, e)) });
+}
+function matchupGameRead(league: string | null, event: string | null) {
+  return queryOptions({
     queryKey: ["new-design", "matchup-game", league, event],
     // ESPN refusing the server, the phone asks ESPN itself (direct.ts).
     queryFn: () => espn.matchup(`/api/sports/matchup/game?league=${encodeURIComponent(league!)}&event=${encodeURIComponent(event!)}`, league!, event!),

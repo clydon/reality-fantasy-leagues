@@ -237,7 +237,7 @@ function Menu({
     <>
       <div role="tablist" aria-label="Kinds of game" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
         {CHIPS.map((c) => (
-          <button key={c.id} type="button" role="tab" aria-selected={chip === c.id} data-make-chip={c.id} onClick={() => setChip(c.id)} className={`nd-press h-11 flex-none rounded-full px-4 text-row font-semibold ${chip === c.id ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}>
+          <button key={c.id} type="button" role="tab" aria-selected={chip === c.id} data-make-chip={c.id} onClick={() => setChip(c.id)} className={`nd-press h-11 flex-none rounded-[3px] px-4 text-row font-semibold ${chip === c.id ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}>
             {c.label}
           </button>
         ))}
@@ -435,13 +435,13 @@ function Setup({
                 aria-checked={d.how === id}
                 data-make-how={id}
                 onClick={() => setD({ ...d, how: id })}
-                className={`nd-press flex min-h-[76px] flex-col items-start justify-center gap-1 rounded-[8px] px-3 py-2.5 text-left ${d.how === id ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}
+                className={`nd-press flex min-h-[76px] flex-col items-start justify-center gap-1 rounded-[8px] px-3 py-2.5 text-left ${d.how === id ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}
               >
                 <span className="flex items-center gap-1.5 text-row font-bold">
                   <Glyph name={icon} className="size-4" />
                   {title}
                 </span>
-                <span className={`text-detail leading-snug ${d.how === id ? "text-background/75" : "text-muted-foreground"}`}>{line}</span>
+                <span className="text-detail leading-snug text-muted-foreground">{line}</span>
               </button>
             ))}
           </div>
@@ -485,7 +485,7 @@ function Setup({
           <Label>Most of</Label>
           <div role="radiogroup" aria-label="Most of" className="flex flex-wrap gap-2">
             {MG.amountsOf(league).map((a) => (
-              <button key={a.key} type="button" role="radio" aria-checked={d.stat === a.key} onClick={() => setD({ ...d, stat: a.key })} className={`nd-press h-11 rounded-full px-4 text-row font-semibold ${d.stat === a.key ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}>
+              <button key={a.key} type="button" role="radio" aria-checked={d.stat === a.key} onClick={() => setD({ ...d, stat: a.key })} className={`nd-press h-11 rounded-[3px] px-4 text-row font-semibold ${d.stat === a.key ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}>
                 {a.plural.replace(/^./, (x) => x.toUpperCase())}
               </button>
             ))}
@@ -501,7 +501,7 @@ function Setup({
       <Timeline league={league} choices={choices} at={at} partId={d.partId} onPick={(id) => setD({ ...d, partId: id, line: d.kind === "ou" ? null : d.line })} />
       <div role="radiogroup" aria-label="When" className="mt-3 flex flex-wrap gap-2">
         {choices.map((c) => (
-          <button key={c.id} type="button" role="radio" aria-checked={d.partId === c.id} data-make-part={c.id} onClick={() => setD({ ...d, partId: c.id, line: d.kind === "ou" ? null : d.line })} className={`nd-press h-11 rounded-full px-4 text-row font-semibold ${d.partId === c.id ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}>
+          <button key={c.id} type="button" role="radio" aria-checked={d.partId === c.id} data-make-part={c.id} onClick={() => setD({ ...d, partId: c.id, line: d.kind === "ou" ? null : d.line })} className={`nd-press h-11 rounded-[3px] px-4 text-row font-semibold ${d.partId === c.id ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}>
             {c.label}
           </button>
         ))}
@@ -517,7 +517,7 @@ function Tile({ on, onClick, label, children, data, radio = true }: { on: boolea
       {...(radio ? { role: "radio", "aria-checked": on } : {})}
       data-make-counts={data}
       onClick={onClick}
-      className={`nd-press flex h-[88px] w-[84px] flex-none flex-col items-center justify-center gap-1.5 rounded-[8px] px-1 text-center ${on ? "bg-foreground text-background" : "outline-1 -outline-offset-1 outline-edge"}`}
+      className={`nd-press flex h-[88px] w-[84px] flex-none flex-col items-center justify-center gap-1.5 rounded-[8px] px-1 text-center ${on ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}
     >
       {children}
       <span className="w-full truncate text-detail font-semibold">{label}</span>
@@ -572,7 +572,7 @@ function Timeline({ league, choices, at, partId, onPick }: { league: string; cho
                 disabled={past(n) || !starts}
                 aria-label={`${label(n)}${past(n) ? ": already played" : ""}`}
                 onClick={() => starts && onPick(starts.id)}
-                className={`type-caption h-12 w-full rounded-[4px] text-[18px] ${lit ? "bg-foreground text-background" : past(n) ? "bg-[repeating-linear-gradient(135deg,var(--secondary)_0_6px,transparent_6px_10px)] text-muted-foreground/50" : "bg-card text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
+                className={`type-caption h-12 w-full rounded-[4px] text-[18px] ${lit ? "chosen" : past(n) ? "bg-[repeating-linear-gradient(135deg,var(--secondary)_0_6px,transparent_6px_10px)] text-muted-foreground/50" : "bg-card text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
               >
                 {label(n)}
               </button>

@@ -959,7 +959,8 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
           </p>
         ) : (
           <>
-            <div ref={overRef} data-wa-overview className="sticky top-0 z-[3] flex flex-col gap-1.5 bg-background pb-1.5">
+            <div ref={overRef} data-wa-overview className="sticky top-0 z-[3] flex flex-col gap-1.5 bg-background pb-1.5 before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-background">
+              {/* Its ground reaches up over the pane's top padding, as the show's does (lane 6 part 62: the recap showed through above the chips). */}
               {yoursEl}
               {/* Where the game stands at your moment: the field, the diamond, the court or the rink (live-strip.tsx); before the
                   first play, the matchup and when it starts or how it stands. */}
@@ -1193,7 +1194,7 @@ function SyncSheet(p: {
                   data-sport-period={n}
                   disabled={!periods.includes(n)}
                   onClick={() => setPeriod(n)}
-                  className={`h-11 min-w-12 rounded-[4px] px-3 text-row font-bold disabled:opacity-35 ${shownPeriod === n ? "bg-plate text-plate-foreground" : "outline-1 -outline-offset-1 outline-border"}`}
+                  className={`h-11 min-w-12 rounded-[4px] px-3 text-row font-bold disabled:opacity-35 ${shownPeriod === n ? "chosen" : "outline-1 -outline-offset-1 outline-border"}`}
                 >
                   {periodOf(p.league, n, false, null).short}
                 </button>
@@ -1345,7 +1346,7 @@ export function SideSwitch({ subs, hidden, onToggle }: { subs: string[]; hidden:
             data-reddit-side={s}
             aria-pressed={on}
             onClick={() => onToggle(s)}
-            className={`nd-press h-9 rounded-full px-3 text-detail font-semibold ${on ? "bg-foreground text-background" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge line-through"}`}
+            className={`nd-press h-9 rounded-[3px] px-3 text-detail font-semibold ${on ? "chosen" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge line-through"}`}
           >
             r/{s}
           </button>
@@ -2383,7 +2384,7 @@ function LiveChat(p: {
         }}
         className="relative z-20 grid flex-none grid-cols-[44px_1fr_44px_44px] items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2"
       >
-        <button type="button" data-chat-filter aria-label="What shows in the chat" aria-expanded={panel === "filter"} onClick={() => setPanel((x) => (x === "filter" ? null : "filter"))} className={`relative grid size-11 place-items-center rounded-[10px] ${panel === "filter" ? "bg-foreground text-background" : "bg-card"}`}>
+        <button type="button" data-chat-filter aria-label="What shows in the chat" aria-expanded={panel === "filter"} onClick={() => setPanel((x) => (x === "filter" ? null : "filter"))} className={`relative grid size-11 place-items-center rounded-[10px] ${panel === "filter" ? "chosen" : "bg-card"}`}>
           <SlidersHorizontal className="size-5" aria-hidden />
           {filtered && <i data-chat-filtered aria-label="Something's filtered" className="absolute right-[7px] top-[7px] size-2 rounded-full bg-chyron shadow-[0_0_0_2px_var(--card)]" />}
         </button>

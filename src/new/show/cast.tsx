@@ -373,7 +373,7 @@ function PropertyChips({ d, chosen, onChoose }: { d: SeasonStats; chosen: { key:
     .filter((r) => r.values.length > 1);
   if (!rows.length) return null;
   const chip = (on: boolean) =>
-    `nd-press inline-flex h-11 flex-none items-center gap-1.5 rounded-[3px] px-3 text-body-small font-semibold ${on ? "bg-foreground text-background" : "bg-card text-foreground"}`;
+    `nd-press inline-flex h-11 flex-none items-center gap-1.5 rounded-[3px] px-3 text-body-small font-semibold ${on ? "chosen" : "bg-card text-foreground"}`;
   // One choice at a time across them all, so one All; each property's values together, wrapping rather than scrolling sideways.
   return (
     <div data-property-chips role="radiogroup" aria-label="Show only" className="mb-5 flex flex-wrap gap-x-3 gap-y-1.5">
@@ -701,7 +701,7 @@ function SportCast({ seasonId, show }: { seasonId: string; show: ShowData }) {
                       setPos(p);
                       setShown(PAGE);
                     }}
-                    className={`h-9 flex-none rounded-[3px] px-3 text-detail font-bold ${pos === p ? "bg-foreground text-background" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
+                    className={`h-9 flex-none rounded-[3px] px-3 text-detail font-bold ${pos === p ? "chosen" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
                   >
                     {p === "all" ? "All" : p}
                   </button>

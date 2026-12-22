@@ -28,6 +28,7 @@
 //   page-S5-final, page-S5-live, page-S5-before   the Squares games' pages (redesign-map-world.js --squares): Bills at Chiefs (final),
 //               Eagles at Jets (live), Cowboys at Giants (to come)
 //   watch-<event>  a matchup's watch along as it opens, no chip tapped (watch-BK: a final's; --clock=keep leaves its clock alone)
+//   recap-<event>  a finished game's watch along with its recap opened from the end's strip (--scroll=300: scrolled that far)
 //   fold-<event>  a matchup's More ways to play, opened (fold-CG); --tap=line.PYDS:over answers a question there first (an answer
 //               is the account's: use it on a throwaway world alone; lane 6 part 61)
 //   page-ask.<event>.<id>  the page of a question's own game (page-ask.EJ.part.h1; lane 6 part 60)
@@ -268,6 +269,25 @@ async function watch(p, event) {
     await settle(p, 2500);
   }
 }
+/** recap-<event> (lane 6 part 62): a finished game's watch along at its end, its recap opened from the end's strip; --scroll=N px down. */
+async function recapOf(p, event) {
+  if ((await watch(p, event)) === "none") return "none";
+  // On your own clock still (a viewer starting it from kickoff): the clock's Skip to the result.
+  if (!(await p.locator("[data-end-recap]").count())) await skipOn(p);
+  await p.locator("[data-end-recap]").first().waitFor({ timeout: 15000 }).catch(() => {});
+  if (!(await tap(p.locator("[data-end-recap]").first()))) return "none";
+  await p.locator("[data-recap]").first().waitFor({ timeout: 8000 }).catch(() => {});
+  await settle(p, 2500);
+  const by = Number(arg("scroll", 0));
+  if (by) {
+    await p.locator("[data-recap]").first().evaluate((el, y) => {
+      let at = el;
+      while (at && !(at.scrollHeight > at.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(at).overflowY))) at = at.parentElement;
+      (at ?? document.scrollingElement).scrollBy({ top: y, behavior: "instant" });
+    }, by);
+    await settle(p, 800);
+  }
+}
 /** scrub-<period>-<mmss> (the NBA live test's own-pace viewer): in the watch along, the clock's "Where are you?" sheet set to that
  *  period and game clock, I'm here (a person skipping ahead to the half: scrub-3-1200). golive: its Go live, asked first while the
  *  score's held, answered Skip to live. Each frame is the view after the jump: what it passed shows. */
@@ -382,6 +402,8 @@ async function sheetWhole(p, file) {
               ? { whole: true, go: async (q) => (await goto(q, page(v.slice(5))), ((await tapAny(q.locator("[data-show-score], [data-week-reveal] button, [data-matchup-show-open], [data-slate-show-ask], [data-matchup-show]"))) || (await tapAny(q.getByRole("button", { name: /'s results$/ })))) ? (await tapAny(q.locator("[data-matchup-show], [data-slate-show]")), await settle(q, 1200), (await tapAny(q.getByRole("button", { name: /^Show results$/ }))) && (await q.getByText(/^Revealing/).first().waitFor({ state: "detached", timeout: 30000 }).catch(() => {})), Number(arg("slides", 0)) && (await q.getByText(/^Skip$/).first().waitFor({ timeout: 30000 }).catch(() => {})), settle(q, 3000)) : "none") }
               : v.startsWith("watch-") && WORLD.events[v.slice(6)]
               ? { go: (q) => watch(q, WORLD.events[v.slice(6)]) }
+              : v.startsWith("recap-") && WORLD.events[v.slice(6)]
+              ? { go: (q) => recapOf(q, WORLD.events[v.slice(6)]) }
               : v.startsWith("fold-") && WORLD.events[v.slice(5)]
               ? { whole: true, go: (q) => foldOf(q, v.slice(5)) }
               : v.startsWith("bar-") && game(v.slice(4))

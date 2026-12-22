@@ -9,6 +9,7 @@ import { paths } from "../../routes";
 import { Faces } from "../../ui/bars";
 import { toast } from "../../ui/toast";
 import { openMakeGame } from "../make-open";
+import { SportGlanceLine } from "../glance-words";
 import { TeamMark } from "../parts";
 import { openSports, toTheMove } from "../sheets";
 import { gameName } from "./hero";
@@ -92,7 +93,8 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
                 // A game this one counts in that isn't a pick of a side (Squares, a draft, an over/under; Pick a few above, by your picks):
                 // you're in it, never "No pick yet", and its page says how you stand (the live tests, 2026-12-20: "Squares · No pick" for
                 // someone holding 40 squares; on the NBA's, four games alex had played all said it).
-                <span>You&rsquo;re in</span>
+                // How it stands or ended, in the words its row says everywhere else (lane 6 part 62: "You're in", under a final).
+                <SportGlanceLine league={league} leagueId={x.leagueId} fallback={<>You&rsquo;re in</>} />
               ) : (
                 <span>{before ? "No pick yet" : "No pick"}</span>
               )}

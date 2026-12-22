@@ -940,12 +940,12 @@ export function espn(base?: string): SportsProvider {
       return readSeasonStats(await get(`${web}/apis/common/v3/sports/${path(league)}/athletes/${encodeURIComponent(athlete)}/stats?season=${season}`), season);
     },
     // ~25 MB raw for the NFL's three asks (~1 MB gzipped on the wire), read into ~200 KB; asked hours apart at most (cache.ts).
-    async leaders(league) {
+    async leaders(league, season) {
       const def = sportOf(league)?.leaders?.espn;
       if (!def) return null;
       const answers = await Promise.all(
         def.asks.map(async (ask) => {
-          const url = (page: number) => `${web}/apis/common/v3/sports/${path(league)}/statistics/byathlete?${ask.category ? `category=${encodeURIComponent(ask.category)}&` : ""}seasontype=2&isqualified=false&limit=1000&page=${page}`;
+          const url = (page: number) => `${web}/apis/common/v3/sports/${path(league)}/statistics/byathlete?${ask.category ? `category=${encodeURIComponent(ask.category)}&` : ""}seasontype=2&${season ? `season=${season}&` : ""}isqualified=false&limit=1000&page=${page}`;
           const first = await get<RawLeaderPage & { pagination?: { pages?: number } }>(url(1));
           const more = Math.min(Math.max((first?.pagination?.pages ?? 1) - 1, 0), 2);
           const rest = await Promise.all(Array.from({ length: more }, (_, i) => get<RawLeaderPage>(url(i + 2))));

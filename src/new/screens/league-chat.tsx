@@ -255,7 +255,7 @@ export function LeagueChat({ league, name, lnow }: { league: string; name: strin
                 data-thread={e ?? "all"}
                 aria-pressed={on}
                 onClick={() => pick(e)}
-                className={`nd-press flex h-11 flex-none items-center gap-1.5 rounded-[4px] px-3 text-body-small font-semibold outline-1 -outline-offset-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "bg-foreground text-background outline-foreground" : "text-muted-foreground outline-edge"}`}
+                className={`nd-press flex h-11 flex-none items-center gap-1.5 rounded-[4px] px-3 text-body-small font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground ${on ? "chosen" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge"}`}
               >
                 {live && <i className="size-[7px] flex-none rounded-full bg-live" aria-hidden />}
                 {e ? t?.name : "All"}

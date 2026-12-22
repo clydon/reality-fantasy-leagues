@@ -399,7 +399,9 @@ async function start(opts = {}) {
       return send(200, { header, boxscore: { players, ...(teams ? { teams } : {}) }, ...more, ...(drives ? { drives } : {}) });
     }
     if ((m = u.pathname.match(/^\/apis\/common\/v3\/sports\/([^/]+)\/([^/]+)\/statistics\/byathlete$/))) {
-      const page = espn.leaders[`${m[1]}/${m[2]}`];
+      // An earlier season's asked for by its year: `leaders["football/nfl@2025"]` (lane 6 part 62).
+      const year = u.searchParams.get("season");
+      const page = espn.leaders[`${m[1]}/${m[2]}${year ? `@${year}` : ""}`];
       return page ? send(200, { pagination: { count: page.athletes.length, pages: 1 }, ...page }) : send(404, { code: 404 });
     }
     if ((m = u.pathname.match(/^\/apis\/common\/v3\/sports\/([^/]+)\/([^/]+)\/athletes\/([^/]+)\/gamelog$/))) {
