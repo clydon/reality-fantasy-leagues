@@ -1,0 +1,153 @@
+// Castaways' Stats, worked out of one read of the season (src/lib/stats/every.ts; docs/PLAN-every-stat.md): a night nobody knows is never a
+// zero, votes survived and votes against part on the night someone left, Voted right is the voting table's own names, a tie is a tie, and a
+// stat is found by the words people use. Made-up people, so no database is needed. Run with `npm test`.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("path");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
+const E = jiti("../src/lib/stats/every.ts");
+
+const stat = (key, label, extra = {}) => ({ key, label, full: label, short: label, ...extra });
+const PEOPLE = ["Ann Moss", "Bo Lund", "Cy Kim", "Di Petrov", "Ed Vale"];
+/** Five people, five episodes seen: Ed voted out in 2 and Di in 3, nobody's votes in for 4, nothing at all in for 5. */
+const read = (over = {}) => ({
+  mark: 5,
+  people: PEOPLE.map((name, i) => ({ name, first: name.split(" ")[0], photo: null, out: i === 4 ? 2 : i === 3 ? 3 : null, finish: null })),
+  parts: [
+    { id: "segment:immunity", label: "Immunity", full: "Immunity challenge", stats: [stat("won", "Won Immunity"), stat("satOut", "Sat out a challenge", { bad: true })] },
+    {
+      id: "segment:tribal", label: "Tribal Council", full: "Tribal Council",
+      stats: [stat("none", "Nights with no votes"), stat("stayed", "Got votes and stayed", { full: "Received votes at Tribal Council and survived", bad: true }), stat("right", "Voted with the majority"), stat("wrong", "Voted against the majority")],
+      vote: { none: "none", stayed: "stayed", right: "right", wrong: "wrong" },
+    },
+    { id: "twist:journeys", label: "Journeys", full: "Journeys", stats: [stat("went", "Went on a journey"), stat("lost", "Lost their vote", { bad: true })] },
+    { id: "waysOut", label: "How they left", full: "Ways out", stats: [stat("votedOut", "Voted out")] },
+  ],
+  did: [
+    [1, 0, "won", 1], [2, 0, "won", 1], [3, 1, "won", 1], [4, 1, "won", 1],
+    [1, 0, "none", 1], [2, 1, "stayed", 1], [3, 0, "stayed", 1], [2, 0, "right", 1], [4, 0, "stayed", 1],
+    [1, 2, "went", 1], [2, 4, "votedOut", 1], [3, 3, "votedOut", 1],
+  ],
+  left: [[2, 4], [3, 3]],
+  missing: [5],
+  early: [],
+  votes: [
+    { ep: 1, known: true, against: [], wrote: [], out: [] },
+    { ep: 2, known: true, against: [[4, 3], [1, 1]], wrote: [[0, 4], [1, 4], [2, 4], [4, 1]], out: [4] },
+    { ep: 3, known: true, against: [[3, 2], [0, 2]], wrote: [[0, 3], [1, 3], [2, 0], [3, 0]], out: [3] },
+    { ep: 4, known: false, against: [], wrote: [], out: [] },
+  ],
+  games: [{ id: "g1", name: "Lineup League", nights: [[1, 0, 2.5], [2, 0, -1], [3, 1, 4]] }],
+  turns: [],
+  ...over,
+});
+const book = (over, complete = false) => E.bookOf(read(over), complete);
+const rank = (b, key, eps = E.allOf(b.mark)) => E.rankOf(b.by.get(key), b.people, eps);
+const cell = (b, key, name, ep) => b.by.get(key).cell(name, ep).k;
+
+test("votes survived stops at the night they left, votes against has it", () => {
+  const b = book();
+  assert.deepEqual(rank(b, E.VOTES.stayed).map((r) => [r.first, r.v]), [["Ann", 2], ["Bo", 1]]);
+  assert.deepEqual(rank(b, E.VOTES.against).map((r) => [r.first, r.v]), [["Ed", 3], ["Ann", 2], ["Di", 2], ["Bo", 1]].sort((p, q) => q[1] - p[1]));
+  assert.ok(!b.by.has("stayed"), "the rulebook's own count of nights isn't listed beside it");
+  assert.equal(b.statOf("stayed").key, E.VOTES.stayed, "and a door to it opens votes survived");
+});
+
+test("a night nobody knows is never a zero, and someone who wasn't at a vote isn't said to have got none", () => {
+  const b = book();
+  assert.equal(cell(b, E.VOTES.stayed, "Ann Moss", 4), "unknown", "the votes aren't in");
+  assert.equal(cell(b, E.VOTES.stayed, "Ann Moss", 1), "none", "at the vote, got none");
+  assert.equal(cell(b, E.VOTES.stayed, "Cy Kim", 1), "away");
+  for (const key of ["won", "went", E.VOTES.chart, E.VOTES.right, "points:g1"]) assert.equal(cell(b, key, "Ann Moss", 5), "unknown", `${key}: nothing's in for that night`);
+  assert.equal(cell(b, "won", "Cy Kim", 4), "none", "the results are in, and it wasn't theirs");
+  assert.deepEqual(E.missingOf(b.by.get(E.VOTES.stayed), b.people, E.allOf(5)), [4, 5]);
+  assert.deepEqual(E.missingOf(b.by.get("won"), b.people, E.allOf(5)), [5]);
+  // Only who went home is in.
+  const early = book({ missing: [], early: [5] });
+  assert.equal(cell(early, "won", "Ann Moss", 5), "unknown");
+  assert.equal(cell(early, "votedOut", "Ann Moss", 5), "none");
+});
+
+test("Voted right is the voting table's own names, by rate, and a tie takes the same tries", () => {
+  const b = book();
+  const r = rank(b, E.VOTES.right);
+  assert.deepEqual(r.map((x) => [x.first, x.v, x.tries]), [["Ann", 2, 2], ["Bo", 2, 2], ["Cy", 1, 2], ["Di", 0, 1], ["Ed", 0, 1]]);
+  assert.equal(E.topOf(b.by.get(E.VOTES.right), r).length, 2);
+  assert.equal(E.placeWords(b.by.get(E.VOTES.right), r, "Ann Moss"), "Only 2 votes", "too few to say who's best");
+  assert.equal(E.nightsOf(b.by.get(E.VOTES.right), b.who.get("Cy Kim"), E.allOf(5)), "Wrong in Ep 3");
+  // A show whose pages never name who voted for whom has neither.
+  const counts = book({ votes: read().votes.map((v) => ({ ...v, wrote: [] })) });
+  assert.ok(!counts.by.has(E.VOTES.right) && !counts.by.has(E.VOTES.chart) && counts.by.has(E.VOTES.stayed));
+});
+
+test("places and nights in words", () => {
+  const b = book();
+  const won = b.by.get("won");
+  const r = rank(b, "won");
+  assert.deepEqual([E.placeWords(won, r, "Ann Moss"), E.placeWords(won, r, "Cy Kim")], ["Tied for the most", "None"]);
+  assert.equal(E.leadWords(won, r), "Ann and Bo");
+  assert.equal(E.nightsOf(won, b.who.get("Ann Moss"), E.allOf(5)), "Ep 1 and 2");
+  assert.equal(E.nightsOf(b.by.get(E.VOTES.stayed), b.who.get("Ann Moss"), E.allOf(5)), "2 in Ep 3");
+  const went = b.by.get("went");
+  assert.equal(E.placeWords(went, rank(b, "went"), "Cy Kim"), "The only one");
+  assert.equal(E.leadWords(went, rank(b, "went")), "Only Cy");
+  assert.deepEqual(rank(b, "won", [3]).map((x) => x.first), ["Bo"], "a span counts only its episodes");
+  assert.deepEqual([E.numberOf(won, { v: -1.5, tries: 0 }), E.numberOf(won, { v: 12500, tries: 0 }), E.nightNumber(12500), E.nightNumber(1250), E.nightNumber(2.5)], ["−1.5", "12,500", "13k", "1.3k", "2.5"]);
+});
+
+test("the leaders: a part's own result, the votes for the vote, never a setback, a secret or a thing nobody leads", () => {
+  const b = book();
+  // Immunity is tied two and two of two people: nobody leads it. A journey one person went on is theirs.
+  assert.deepEqual(b.favourites.map((s) => s.key), [E.VOTES.stayed, "went"]);
+  const more = book({ did: [...read().did, [3, 0, "won", 1]] });
+  assert.deepEqual(more.favourites.map((s) => s.key), ["won", E.VOTES.stayed, "went"]);
+  const secret = read();
+  secret.parts[2].stats[0].secret = true;
+  assert.ok(!E.bookOf(secret, false).favourites.some((s) => s.key === "went"));
+  assert.equal(E.bookOf(secret, false).by.get("went").def, "Told once someone has left");
+});
+
+test("parts nobody has anything in go last, and your games' points after the show", () => {
+  const b = book({ did: read().did.filter((d) => d[2] !== "went") });
+  assert.deepEqual(b.parts.map((p) => p.id), ["segment:immunity", "segment:tribal", "waysOut", "games", "twist:journeys"]);
+  assert.deepEqual(rank(b, "points:g1").map((r) => [r.first, r.v]), [["Bo", 4], ["Ann", 1.5]]);
+  assert.ok(!E.bookOf(read({ games: [] }), false).parts.some((p) => p.id === "games"), "a watcher has none");
+});
+
+test("someone who's left is grey only while others are still in; the winner once you've seen it", () => {
+  const people = read().people.map((p, i) => ({ ...p, out: p.out ?? 5, finish: i === 0 ? "won" : i < 3 ? "final" : null }));
+  const b = E.bookOf(read({ people }), true);
+  assert.equal(b.winner.first, "Ann");
+  assert.ok(b.people.every((p) => !p.grey));
+  assert.deepEqual(b.people.map((p) => p.home), [false, false, false, true, true]);
+  assert.deepEqual(book().people.map((p) => p.grey), [false, false, false, true, true]);
+});
+
+test("found by the words people use, in any order and ending; a name finds its person", () => {
+  const b = book();
+  const found = (q) => E.findStats(b, q).map((s) => s.key);
+  assert.ok(found("votes against").includes(E.VOTES.against));
+  assert.equal(found("journey")[0], "went");
+  assert.equal(found("who voted for whom")[0], E.VOTES.chart);
+  assert.ok(found("survived votes").includes(E.VOTES.stayed));
+  assert.deepEqual(found("confessionals"), []);
+  assert.deepEqual(found("   "), []);
+  assert.deepEqual(E.findPeople(b, "pet").map((p) => p.name), ["Di Petrov"]);
+  assert.deepEqual(E.findPeople(b, "a"), []);
+});
+
+test("a stat in a person's words: its part by the name people use, and only there", () => {
+  assert.equal(E.sayStat("Tribe won the Immunity challenge", "Immunity challenge"), "Tribe won Immunity");
+  assert.equal(E.sayStat("Won the Mission", "Mission"), "Won the Mission");
+  assert.equal(E.sayStat("Reached the final fire ceremony", "Any time"), "Reached the final fire ceremony");
+  assert.equal(E.sayStat("Received votes at Round Table and survived", "Round Table"), "Got votes and stayed");
+  assert.equal(E.sayStat("Each jury vote received"), "Jury votes");
+  assert.deepEqual([E.sayPart("segment:x", "Reward challenge"), E.sayPart("anyTime", "Any time"), E.sayPart("waysOut", "Ways out"), E.sayPart("waysOut", "Comings and goings")], ["Reward", "Along the way", "How they left", "Comings and goings"]);
+});
+
+test("a season with nothing in yet: every stat, and nobody has any", () => {
+  const b = E.bookOf(read({ mark: 0, did: [], left: [], missing: [], votes: [], games: [], people: read().people.map((p) => ({ ...p, out: null })) }), false);
+  assert.ok(b.all.length > 5);
+  assert.equal(b.favourites.length, 0);
+  assert.ok(b.all.every((s) => !E.rankOf(s, b.people, []).length));
+});

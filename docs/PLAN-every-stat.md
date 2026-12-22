@@ -1,0 +1,105 @@
+# Every stat: Castaways › Stats, the build
+
+The user, 2026-12-21, on the story: "Yes build stats as shown." Before it: "I don't see ways to see specific stats such as votes against and
+survived, went on a journey, etc." And for every door in the app: "the tap in should be contextual." The design is settled:
+[design-round/every-stat.md](design-round/every-stat.md) (sections 1 to 6), the lab `src/new/dev/episodes-lab`, its frames in
+`.ui-atlas/every-stat/shots`. This plan builds it on branch `episodes-round` (C:\Users\conor\rfl-nba), part by part. It ships in release 2
+with Tonight A 2.0 and the Episodes tab; nothing here is released by these sessions.
+
+## What "done" means
+
+- Castaways › Stats is the design for a player, a watcher, someone behind and the desk's read-only look: Survivor 51, The Traitors 5, Below Deck 13.
+- Every fact and control Castaways has today is in its home (part 0's list).
+- Every number comes out of one read, cut at the viewer's mark on the server; a night not in yet is never a zero; nothing tells a secret role.
+- A door opens on what it was tapped from, and Back goes where you were.
+- A sport's Castaways (Players) is untouched.
+
+## The parts
+
+0. This list and this plan.
+1. The read.
+2. The pages.
+3. The doors.
+4. Motion.
+5. The one check, one batch, the story.
+
+## Part 0: what Castaways has today, and where it lives after
+
+From `src/new/show/cast.tsx` at 5370beca. **→** its home.
+
+**The tab**
+- Faces · Stats, remembered on the phone **→ the same switch**, small, beside where you are.
+- Your mark, what's next, Reveal (the compact progress line) **→ "Watched all 13"**, a button to the same sheet (where you are, reveal from
+  there). What's next and the one action are Tonight's, Games' and Episodes'.
+- The strip of your moves due **→ Tonight and Games**, and the count on Tonight's tab: nothing here is due.
+- Fill in what happened, Getting it ready, the cast on its way, no cast yet **→ unchanged**, above.
+- Nothing counted yet (you haven't started, or no results are in) **→ Faces alone**, a tap opens who they are, as today, and the line that says why.
+- Change the scoring (whoever may) **→ the foot of both sides**.
+- `?rank=<stat>` **→ that stat's page**. `?flag=<episode>&who=` **→ unchanged** until the Episodes tab's fix takes it (its part 2).
+
+**Faces: left alone** (the design's call): the makeup strip and its jumps, the show's properties as chips (Rookies), the wall by tribe or property,
+Finalists, Out by episode. A tap opens **the person's page**, not the sheet.
+
+**Stats**
+- The parts as chips, a column a stat **→ every stat by part**, a row each; and **the table**, everything at once.
+- Below Deck's charter, left out of the chips (`showChips` drops a part nobody decides) **→ in the list like any other**.
+- Sorting by a column **→ a stat's own page**, and a tap on a head in the table.
+- Still in · Everyone; the span with its presets, turning points ("Merged"), a stop an episode **→ Who and when**, on a stat's page.
+- Rank, face, name, bar, the sorted number **→ a stat's Totals**, each with its nights in words. Out, "Out Ep 6" **→ grey while others are still in**.
+- "Through Ep 8, as far as you've watched" **→ where you are**, at the top, and "through Ep 11" where the last nights aren't in.
+- A person's group as the tag **→ Faces and their story**; who's on which tribe isn't a stat.
+
+**The castaway's sheet** (from Faces and Stats today; every other screen keeps opening it)
+- Who they are (hometown, age, job, the show's properties), their group and the one they started on, a role once told, what they hold, their season
+  as a chart, their figures, who has them in the couch's games and the points there, their story an episode at a time with "1 source" and
+  "Disputed" and Something's wrong **→ "Devin's story"**, a row on their page that opens the same sheet.
+- Their numbers with the place of each **→ their page**, by part. Compare with… **→ Compare**, side by side.
+- A stat's board and its foot, "everyone ranked by this" **→ that stat's page**.
+
+**The stats page over a show** (`?page=stats`, from Tonight's leaderboards and the hub's By the numbers) **→ a stat's page, or Stats** (part 3). A sport keeps it.
+
+**A game's own Castaways, a pick's Stats side, a lineup's:** the same table as today (`stats/stat-table.tsx`), untouched.
+
+## Addresses
+
+| | |
+| --- | --- |
+| `/show/<id>/cast` | Castaways, on the side you last used; `?view=stats` or `faces` says which |
+| `/show/<id>/cast/stats/<stat>` | a stat. `?who=<name>` brings their row to the middle, `&ep=8` marks that night, `&by=episode` or `totals` says which view, `&sheet=1` opens them on it |
+| `/show/<id>/cast/people/<name>` | a person, whole |
+| `/show/<id>/cast/people/<name>/with/<name>` | two, side by side |
+| `/show/<id>/cast/table` | everyone by everything |
+
+`<stat>` is a moment's id as the results name it (`idolPlayed`), or one worked out (`votes:stayed`, `votes:against`, `votes:most`, `votes:right`,
+`votes:chart`), or a game's points (`points:<game>`). A moment another stat counts opens that one (`survivedVotes` is Votes survived). In code: `paths.stat`, `paths.person`…
+
+**With the Episodes tab** (C:\Users\conor\rfl-reddit, branch `tonight-motion`; agreed 2026-12-22, written in its plan too):
+- A moment on a card there ("Went on a journey +1") opens `/cast/stats/<type>?who=<name>&ep=<n>&by=episode`; "Kristin's season" opens her page.
+- "All of Episode 8" here opens `/show/<id>/episodes?page=ep8`; "Did somebody? Add it" adds `&add=1`.
+- **What a moment is called and which part it's in is theirs:** `src/new/show/record/moments.ts` (`eventOf`, `partName`, `voteWords`, `listed`). Its
+  file is copied whole here with `src/lib/server/episode-record.ts` and `score-it.ts`, from their latest commit (d51fa6e2). **In the merge theirs win.**
+
+## Part 1, as built: the read
+
+`GET /api/seasons/[id]/every-stat?couch=` (`src/lib/server/every-stat.ts`), about 20 KB for a whole season: everything the rulebook counts by the show's
+parts; who did what on which night; each night's votes; your own games' points a night; the turning points. `src/lib/stats/every.ts` works every
+number out of it (pure, `tests/every-stat.test.js`).
+- The season's facts are `seasonFactsFor`'s, the ones every other stat counts, and the accepted results themselves for a moment the format scoring
+  them has no event for (the season's rulebook got it after the game's copy: today's table drops those).
+- A night with nothing in is `missing`, one with only who went home is `early`: both grey. The votes of a night can be missing on their own.
+- **A secret role** (its own commit, def947cc; on production's code: branch `secret-role-fix`): `secretEvents` covers whatever only the secret group does, by
+  the rulebook's shape (a part the secret group votes in, recruiting, a safety's "saved by") and its words. Here it's cut from a game's points too, isn't listed
+  until someone who has it has left, and never says who leads.
+- `scripts/dev-test/check-every-stat.js` checks it on any stage as three people: against the season's own results, the older read, and the season's own roles.
+
+## Running it
+
+`node scripts/dev-test/episodes-lab-world.js up --stage=complete|after|traitors|below-deck|premiere`, the server on its clock (`tonight-lab-world.js`'s header, port
+3032, the paid AI keys blank), then `check-every-stat.js`. zt people only; frames show real show pictures, so they stay in .ui-atlas.
+
+## Noticed, left alone
+
+- A result the format of a couch's game has no event for scores nothing there and is missing from today's table (Survivor's Shot in the Dark, on the fixture's games). Check
+  whether any of the three real leagues' rulebook copies lack one the season has.
+- What someone holds reads "Has a shields" on The Traitors (`holdings.ts holdsLine`, from the twist's plural name).
+- Survivor 51, Episode 11's vote against Thien has no accepted result (design-round/every-stat.md, "Noticed").
