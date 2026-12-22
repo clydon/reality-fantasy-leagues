@@ -1,8 +1,9 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Backs up everything the couch has played, before the new design changes anything (docs/PLAN-new-design.md,
 // step 0a): the leagues with their state, members, groups, invites, rulesets, waiver claims, blind draft
 // picks, team notes, applied results and chat (the couch's own chat about a show too, step 4); their couches (step 0b);
 // their seasons' shows, formats, cast,
-// results, rule changes, research, wiki reads and who follows them; and the people those rows point at (user,
+// results, rule changes, research, wiki reads, who follows them, and the bot's runs and what each AI ask cost; and the people those rows point at (user,
 // settings, notification prefs: never sessions, accounts or passwords). A database from before step 0b's
 // migrations has no couches or follows yet, and its backup goes without them.
 //
@@ -87,8 +88,8 @@ const GROUP_SLICES = {
   // Make it ours (0114): what the group's couches answered for their own moments on its seasons.
   couch_answers: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])) AND season_id = ANY($S::uuid[])",
   // How results get in (0115): One tap unlocked for the group's couches on its seasons, and who unlocked it. (A quick
-  // check that waits, quick_waits, and the bot's runs aren't kept: they're what was asked, not what was played. Nor is the
-  // researched trivia they wrote, trivia_questions and its flags (0140): a play keeps its score, and a run writes more. Nor
+  // check that waits, quick_waits, isn't kept: it's what was asked, not what was played. Nor is the researched trivia the bot's
+  // runs wrote, trivia_questions and its flags (0140): a play keeps its score, and a run writes more. Nor
   // bingo's bank, bingo_squares and its flags (0146): a kept card carries its squares' labels, and a bank can be written again.)
   results_plans: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])) AND season_id = ANY($S::uuid[])",
   admin_changes: `entity = 'settings'
@@ -131,6 +132,13 @@ const GROUP_SLICES = {
   live_result_marks: `result_id IN (SELECT id FROM live_results WHERE ${LIVE_RESULTS_IN})`,
   // Research's results nobody scored (0458): the group's people's opened and hidden ones on its seasons' episodes.
   live_research_marks: "season_id = ANY($S::uuid[]) AND user_id IN (SELECT user_id FROM league_memberships WHERE league_id = ANY($L::uuid[]))",
+  // The bot's runs (0065) on its seasons and what each AI ask cost (0490): the clock's own, and those the group's people, couches
+  // and games set off (someone else's stay out: they'd bring that person along).
+  bot_research_runs: `season_id = ANY($S::uuid[]) AND (couch_id IS NULL OR couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])))
+      AND (asked_by IS NULL OR asked_by IN (SELECT user_id FROM league_memberships WHERE league_id = ANY($L::uuid[])))`,
+  ai_usage: `season_id = ANY($S::uuid[]) AND (couch_id IS NULL OR couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])))
+      AND (league_id IS NULL OR league_id = ANY($L::uuid[]))
+      AND (user_id IS NULL OR user_id IN (SELECT user_id FROM league_memberships WHERE league_id = ANY($L::uuid[])))`,
   // The couch's polls (0129): the group's couches' polls on its seasons, and their votes.
   couch_polls: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])) AND season_id = ANY($S::uuid[])",
   couch_poll_votes: `poll_id IN (SELECT id FROM couch_polls WHERE couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[]))
@@ -201,7 +209,7 @@ async function main() {
     const lines = {};
     const parsed = {};
     const take = async (table, where, extra = []) => {
-      const cols = await C.columnsOf(db, table);
+      const cols = (await C.columnsOf(db, table)).filter((c) => !C.LEFT_OUT[table]?.includes(c));
       const pk = await C.primaryKeyOf(db, table);
       meta[table] = { columns: cols, primaryKey: pk };
       lines[table] = await C.rowLines(db, table, cols, pk, ...bind(where, { L: leagueIds, S: seasonIds, X: extra }));
