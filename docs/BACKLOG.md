@@ -190,6 +190,16 @@ and only the game lacks it, Add says "Here already". It should offer Make every 
 - **A rulebook read back from an older format** (The Traitors US, no couch's) lists three moments worked out from how someone left; picked in Add, they're refused in those words. Don't list them. [XS]
 - **What a change in one game would do, asked for as the change itself is sent,** can answer 500 (`league_rulings_pkey`, fix-here.ts): the change goes through, and nobody is shown it. [XS]
 
+**669. Fixing a result: what the last checks before the release noticed** (2026-12-22; scripts/dev-test/fix-rounds.js on copies of production). None stops anyone:
+- **"Sole Survivor" added in the middle of a season ends the game,** and its Undo brings back the next episode and its lineups but not the waiver claims people had saved. Ask first when it isn't the finale (the other ways out don't touch the week). [S]
+- **Undoing someone's exit can forget that a replacement was already taken for them** (state-logic.js `removeElimination` clears `replenishClaimed`), so that player is offered another. Rare: the exit has to be wrong, and undone after the replacement. [S]
+- **"Lineup set" can show to someone behind** for an episode past their mark after a fix there. [S]
+- **A fix by hand lists pages under "By hand, by you"** that nobody read for it. [XS]
+- **"Changes to this episode" can say one fix twice** ("Got no votes" as Fixed, "Zero votes at Tribal Council, added" as Corrected). [S]
+- **The Traitors 3 says "Fooled faithful" about people still in:** its rulebook marks no moment as a secret role's, so nothing holds it back. Its viewers know who the Traitors are from the start, so it gives nothing away there; a version of the show that
+  keeps them from its viewers would need the mark (rulebook research). [S · check the other Traitors seasons]
+- **At 320, some names on cards break** (the redesign's pass at 320 takes it).
+
 **668. Tonight asks for the Episodes tab's reads on every visit** (2026-12-22; record/ahead.ts, release 3). About 1.1 s of the live server each time by PLAN-speed's formula, opened or not, once a minute at most. Only when the phone
 has none kept, or the season has moved since, would spare most of it: with the game pages' own reads ahead, which the speed lane does. [S · speed]
 
