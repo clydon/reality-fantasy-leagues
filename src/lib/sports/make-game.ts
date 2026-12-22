@@ -1,7 +1,7 @@
 import type { PlayWindow } from "./window";
 import { lineFor, partShare } from "./lines";
 import { sportOf } from "./index";
-import type { StatDef, TeamSport } from "./sport";
+import type { Play, StatDef, TeamSport } from "./sport";
 import FREQ from "./stat-frequency.json";
 
 // Make a game on the game you're watching (docs/PLAN-make-a-game.md step 4; the design: docs/design-round/make-a-game-journey.md,
@@ -34,14 +34,18 @@ export interface MakeAsk {
   /** A call's (step 5): which one; and first to how many (`reach`). Its side's name (the half inning's batting team) is `ofName`. */
   call?: CallKind;
   points?: number;
+  /** Made from a prompt that came up by itself in the live view (call-prompt.ts): a call whatever its kind (its line in the game's
+   *  chat, in the Calls), and nobody's pushed. Kept only for a site admin so far (server/sports/start.ts). */
+  prompt?: boolean;
 }
 
 /**
  * A call (step 5, docs/PLAN-make-a-game.md; the journey's "Calls go into the chat"): one question everyone answers in a tap on what
  * happens next, settled the moment it plays out. Football: how the next drive ends, who scores next. Hockey and soccer: who scores
- * the next goal. Basketball: first to a number. Baseball: whether they score this half inning (an over/under at half a run).
+ * the next goal. Basketball: first to a number. Baseball: whether they score this half inning (an over/under at half a run). A prompt's
+ * call (`MakeAsk.prompt`) may be an over/under or a part's winner too.
  */
-export type CallKind = "drive" | "next" | "reach" | "half";
+export type CallKind = "drive" | "next" | "reach" | "half" | "ou" | "winner";
 
 /** How a drive ends, its call's four answers (schema.js DRIVE_ENDS; window.ts windowCall's words). */
 export const DRIVE_ENDS = ["Touchdown", "Field goal", "Punt", "Turnover"] as const;
@@ -51,13 +55,16 @@ export const DRIVE_ENDS = ["Touchdown", "Field goal", "Punt", "Turnover"] as con
 export function callOptions(call: CallKind | undefined, sides: { id: string; short: string }[]): { value: string; label: string }[] {
   if (call === "drive") return DRIVE_ENDS.map((x) => ({ value: x, label: x }));
   if (call === "half") return [{ value: "over", label: "Yes" }, { value: "under", label: "No" }];
+  if (call === "ou") return [{ value: "over", label: "Over" }, { value: "under", label: "Under" }];
   const two = sides.map((s) => ({ value: s.id, label: s.short }));
   return call === "next" ? [...two, { value: "draw", label: "Nobody" }] : two;
 }
 
 /** Which call a question is, from its words (makeSpec's): a card knows it before you're in the game. */
 export function callKindOf(ask: string): CallKind {
-  if (/^How does the next drive end/i.test(ask)) return "drive";
+  if (/^How does (the|the [^?]+['’]s?) next drive end/i.test(ask)) return "drive";
+  if (/^Over or under /i.test(ask)) return "ou";
+  if (/^Who wins /i.test(ask)) return "winner";
   if (/^Do the .+ score in /i.test(ask)) return "half";
   if (/^First to /i.test(ask)) return "reach";
   return "next";
@@ -76,6 +83,51 @@ export interface CallChoice {
   words: PartWords;
   points?: number;
   ofName?: string;
+}
+
+/** "Chiefs'", "Heat's": a name owning something. */
+export const owns = (name: string) => `${name}${/s$/i.test(name) ? "'" : "'s"}`;
+const TEAM_NAME = /^[\p{L}\p{N} .'’&-]{1,30}$/u;
+/** The next drive with its team named (the user, 2026-12-21: "'Next drive' is hard to decipher sometimes"): "the Chiefs' next drive";
+ *  where nobody can say whose it is yet, "the next drive, either team". */
+const driveThe = (team: string | null | undefined) => (team ? `the ${owns(team)} next drive` : "the next drive, either team");
+/** Its question: "How does the Chiefs' next drive end?". */
+export const driveAsk = (team: string | null | undefined) => (team ? `How does ${driveThe(team)} end?` : "How does the next drive end, either team?");
+
+/** What a stoppage is to the drives: no play of either side's. */
+const STOPPAGE = /timeout|warning|^end/;
+
+/**
+ * Whose drive comes next after the last of these plays (football's, up to your moment), or null when it isn't known: during a drive
+ * the other side's; after a score whoever receives (a safety's, the side that got it); after a punt or a turnover the side with the
+ * ball; at the half the side that kicked off to start the game. Not known in a half's last two minutes during a drive (the half can
+ * end first), before the first play, or going into overtime.
+ */
+export function nextDrive<S extends { id: string }>(plays: Pick<Play, "kind" | "team" | "unit" | "period" | "clock" | "score" | "spot" | "final">[], sides: S[]): S | null {
+  if (sides.length !== 2) return null;
+  const all = plays.filter((p) => !p.final);
+  const end = all[all.length - 1];
+  if (!end) return null;
+  const side = (id: string | null | undefined) => sides.find((s) => s.id === id) ?? null;
+  const other = (id: string | null | undefined) => (side(id) ? (sides.find((s) => s.id !== id) ?? null) : null);
+  // A play at 0:00 ends the half as its own end play does (a field goal as time runs out).
+  const out = /^0?0:00/.test(end.clock ?? "") && end.period % 2 === 0;
+  if (end.kind === "end-of-half" || (out && end.period === 2)) return side(all.find((p) => p.kind === "kickoff")?.team);
+  if (/^end-of/.test(end.kind) || out) return null;
+  let i = all.length - 1;
+  while (i >= 0 && STOPPAGE.test(all[i].kind)) i--;
+  const p = all[i];
+  if (!p) return null;
+  const before = all[i - 1];
+  const up = sides.find((s) => (p.score?.[s.id] ?? 0) > (before?.score?.[s.id] ?? 0));
+  if (up) return p.kind === "safety" || (p.score[up.id] ?? 0) - (before?.score?.[up.id] ?? 0) === 2 ? up : other(up.id);
+  const ball = p.spot?.sport === "football" ? p.spot.ball : null;
+  // The side whose drive this is: its snaps' (a kickoff is filed in the receiving side's drive).
+  const has = p.kind === "kickoff" ? (ball ?? other(p.team)?.id ?? null) : p.team;
+  if (p.kind !== "kickoff" && ball && ball !== has) return side(ball);
+  const m = /^(\d+):(\d+)/.exec(p.clock ?? "");
+  const left = m ? Number(m[1]) * 60 + Number(m[2]) : 900;
+  return p.period % 2 === 0 && left <= 120 ? null : other(has);
 }
 
 export type PartWords = Pick<PartChoice, "label" | "in" | "the" | "closes">;
@@ -302,6 +354,8 @@ export interface GameAt {
   left: number;
   /** The last play at your moment: the next drive is the next one after it. */
   lastPlay: string | null;
+  /** Football: whose drive that is (nextDrive), as its side is called ("Chiefs"); null or left out where it isn't known. */
+  next?: { id: string; short: string } | null;
   /** Your moment (ms): a part from a moment starts 2 minutes after it. */
   moment: number;
 }
@@ -389,7 +443,7 @@ export function partChoices(league: string, at: GameAt): { choices: PartChoice[]
   if (p + 1 <= reg) out.push(per(p + 1));
   if (p + 1 < reg) out.push(per(reg));
   if (fam === "football") {
-    if (at.lastPlay) out.push({ id: "rest", label: "From the next drive", in: "from the next drive on", the: "the rest of the game", closes: "at the next drive's first snap", part: { from: { kind: "next-unit", after: at.lastPlay }, to: { kind: "end" } }, lit: [Math.max(1, p), reg] });
+    if (at.lastPlay) out.push({ id: "rest", label: at.next ? `From the ${owns(at.next.short)} next drive` : "From the next drive", in: at.next ? `from ${driveThe(at.next.short)} on` : "from the next drive on", the: "the rest of the game", closes: at.next ? "at its first snap" : "at the next drive's first snap", part: { from: { kind: "next-unit", after: at.lastPlay }, to: { kind: "end" } }, lit: [Math.max(1, p), reg] });
   } else {
     out.push({ id: "rest", label: "The rest of the game", in: "in the rest of the game", the: "the rest of the game", closes: "in 2 minutes", part: { from: { kind: "moment", at: at.moment + FROM_NOW_MS }, to: { kind: "end" } }, lit: [Math.max(1, p), reg] });
   }
@@ -408,7 +462,7 @@ export function callChoices(league: string, at: GameAt, sides: { id: string; sho
   const words = (label: string, the: string, closes: string): PartWords => ({ label, in: `on ${the}`, the, closes });
   const out: CallChoice[] = [];
   if (fam === "football") {
-    if (at.lastPlay) out.push({ id: "drive", ask: "How does the next drive end?", title: "Next drive", closes: "at the drive's first snap", part: { from: { kind: "next-unit", after: at.lastPlay }, to: { kind: "unit" } }, words: words("Next drive", "the next drive", "at the drive's first snap") });
+    if (at.lastPlay) out.push({ id: "drive", ask: driveAsk(at.next?.short), title: at.next ? `${owns(at.next.short)} next drive` : "Next drive, either team", closes: "at the drive's first snap", part: { from: { kind: "next-unit", after: at.lastPlay }, to: { kind: "unit" } }, words: words(at.next ? `${owns(at.next.short)} next drive` : "Next drive, either team", driveThe(at.next?.short), "at the drive's first snap"), ...(at.next ? { ofName: at.next.short } : {}) });
     out.push({ id: "next", ask: "Who scores next?", title: "Next score", closes: "at the next play", part: next, words: words("Next score", "the next score", "at the next play") });
   } else if (fam === "hockey" || fam === "soccer") {
     out.push({ id: "next", ask: "Who scores the next goal?", title: "Next goal", closes: "at the next play", part: next, words: words("Next goal", "the next goal", "at the next play") });
@@ -508,8 +562,8 @@ function ouQuestion(league: string, ask: MakeAsk, words?: Pick<PartChoice, "in">
 
 /** A call's question, from its kind (and a half inning's batting side, a first-to's number): never the sheet's own words. */
 function callAsk(ask: MakeAsk, w: PartWords): string {
-  const name = typeof ask.ofName === "string" && /^[\p{L}\p{N} .'’&-]{1,30}$/u.test(ask.ofName) ? ask.ofName : null;
-  if (ask.call === "drive") return "How does the next drive end?";
+  const name = typeof ask.ofName === "string" && TEAM_NAME.test(ask.ofName) ? ask.ofName : null;
+  if (ask.call === "drive") return driveAsk(name);
   if (ask.call === "reach") return Number.isInteger(ask.points) ? `First to ${ask.points}?` : "Who gets there first?";
   if (ask.call === "half") return `Do the ${name ?? "batters"} score in ${w.the}?`;
   return w.the === "the next goal" ? "Who scores the next goal?" : "Who scores next?";

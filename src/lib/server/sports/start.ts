@@ -3,7 +3,7 @@ import { RIVALRY_SPEC } from "@/lib/sports/rivalry";
 import { makeSpec, makeWords, type MakeAsk } from "@/lib/sports/make-game";
 import { CALL_SPEC } from "@/lib/sports/fan-call";
 import { OWN_CALLS_SPEC, seasonCallSpec } from "@/lib/sports/own-calls";
-import type { SessionUser } from "../auth-helpers";
+import { isSuperAdminUser, type SessionUser } from "../auth-helpers";
 import { after } from "next/server";
 import { HttpError, pool } from "../db";
 import { startFromSpec, TELL_HOLD_MS, type SpecStarted } from "../start-spec";
@@ -146,7 +146,11 @@ export async function startSport(
   if (!o.sport) throw new HttpError(409, "That isn't a sport's season");
   // Make a game (docs/PLAN-make-a-game.md step 4): the spec from the maker's choice (make-game.ts makeSpec), never one the sheet
   // sends; one game, named and said as the sheet said it.
-  const make = game === "make" && isObj(body.make) ? (body.make as unknown as MakeAsk) : null;
+  const make = game === "make" && isObj(body.make) ? ({ ...body.make } as unknown as MakeAsk) : null;
+  // From a prompt that came up by itself (call-prompt.ts): a call whatever it asks, in the game's chat, nobody pushed. A site admin's
+  // only so far (the user, 2026-12-21: a first version for them alone); anyone else's is the made game it would be without it.
+  if (make?.prompt !== undefined && !(make.prompt === true && isSuperAdminUser(user))) delete make.prompt;
+  const call = make?.kind === "call" || make?.prompt === true;
   if (game === "make" && !make) throw new HttpError(400, "make: what the game is");
   const made = make ? makeSpec(o.sport.league, make) : null;
   if (made && "why" in made) throw new HttpError(400, made.why);
@@ -212,7 +216,7 @@ export async function startSport(
     // engine's family name, "Predictions · Game 1", on every surface).
     name: isObj(body) && typeof body.name === "string" ? body.name : pick.name,
     // A call (BACKLOG 308) tells nobody by push: it lasts a drive, and its line in the game's chat is how the couch hears.
-    tell: make?.kind === "call" || opts.ask ? false : body.tell,
+    tell: call || opts.ask ? false : body.tell,
     // Step 2.6 (docs/PLAN-sports-ready.md): how it runs (at your own pace, live or strict: checked as the sheet's is) and computer
     // players (a game alone with them), as the wizard's start takes them.
     pace: body.pace,
@@ -228,7 +232,7 @@ export async function startSport(
   }, now, { providers: opts.providers });
   // A call (step 5): its line in the game's chat, a card everyone answers, once Start's Undo has passed and the call's still there.
   const event = Array.isArray(body.games) && typeof body.games[0] === "string" ? body.games[0] : null;
-  if (make?.kind === "call" && said && couchId && event) {
+  if (make && call && said && couchId && event && !started.already) {
     const league = o.sport.league;
     const at = typeof body.at === "number" && Number.isFinite(body.at) ? Math.round(body.at) : null;
     after(async () => {
@@ -248,7 +252,9 @@ export async function startSport(
         leagueId: started.leagueId,
         moment: at,
       }).catch((e) => console.error("[start] call's line:", (e as Error).message));
-      // The couch's people watching this game, who aren't in its watch along, hear it (the user's answer, BACKLOG 308).
+      // The couch's people watching this game, who aren't in its watch along, hear it (the user's answer, BACKLOG 308); a prompt's
+      // call nobody chose to make tells nobody.
+      if (make.prompt) return;
       await pushLiveCall({ couchId, league, event, leagueId: started.leagueId, seasonId, byUserId: user.id, byName: authorName(user as { name: string; username?: string | null }), text: said.sentence }).catch((e) =>
         console.error("[start] call's push:", (e as Error).message)
       );
