@@ -1,7 +1,7 @@
 "use client";
 
 import { clockFor } from "../clock";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCouchHub, useCurrentCouch, useEarlyCouchReads, useHome, type Couch, type CouchHub, type Home } from "../data";
 import { openCouchSheet } from "../couch/couch-sheets";
@@ -58,6 +58,7 @@ export function HomeScreen() {
   const { data: hub } = useCouchHub(couch?.id ?? null);
   const asked = useSearchParams().get("hub");
   const [profile, setProfile] = useState(false);
+  const openProfile = useCallback(() => setProfile(true), []);
   const shape = home && home.couches.length === 0 ? "solo" : asked === "grow" || asked === "focus" ? asked : asked === "new" || grows(couch, me.id) ? "grow" : "focus";
   const newCouch = asked === "new" || (asked !== "grow" && (!couch || couch.games.length === 0));
   // BACKLOG 471 (12): one colour each for the couch's people on Home, and two letters where two share one (two blues, two F's on Your
@@ -90,7 +91,7 @@ export function HomeScreen() {
     return (
       <div className="pb-[110px]" data-hub={home ? "channels" : undefined}>
         <LookProvider look={look}>
-          {home ? <Channels home={home} couch={couch} hub={hub} onProfile={() => setProfile(true)} /> : <ChannelsLoading />}
+          {home ? <Channels home={home} couch={couch} hub={hub} onProfile={openProfile} /> : <ChannelsLoading />}
           <Tour home={home} hub={hub} solo={shape === "solo"} />
         </LookProvider>
         <ProfileSheet open={profile} onOpenChange={setProfile} me={me} couch={couch} hub={hub} />

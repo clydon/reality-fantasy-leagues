@@ -136,16 +136,19 @@ const PARTS = {
         const w = window;
         w.__seen = [];
         w.__frames = [];
+        const tick = (t) => (w.__frames.push(t), requestAnimationFrame(tick));
+        requestAnimationFrame(tick);
         w.__bad = new Set();
         w.__shift = 0;
         new PerformanceObserver((l) => l.getEntries().forEach((e) => (w.__shift += e.hadRecentInput ? 0 : e.value))).observe({ type: "layout-shift" });
         new MutationObserver(() => {
           const c = document.querySelector("[data-channel]")?.dataset.channel;
           if (c && w.__seen.at(-1) !== c) w.__seen.push(c);
+          // (Asking what's moving costs the page a restyle: not while its time is what's measured.)
+          if (w.__plain) return;
           for (const a of document.getAnimations()) for (const k of a.effect?.getKeyframes?.() ?? []) for (const p of Object.keys(k)) if (!["offset", "computedOffset", "easing", "composite", "opacity", "transform"].includes(p)) w.__bad.add(p);
         }).observe(document.querySelector("[data-channels]"), { subtree: true, childList: true, attributes: true });
       });
-      await cdp.send("Emulation.setCPUThrottlingRate", { rate: Number(arg("cpu", "4")) });
       const slide = async (from, to) => {
         const y = box.y + 60;
         await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: from, y }] });
@@ -156,7 +159,13 @@ const PARTS = {
         }
         await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       };
-      await cdp.send("Tracing.start", { categories: "devtools.timeline,disabled-by-default-devtools.timeline.frame", transferMode: "ReportEvents" });
+      await slide(370, 60);
+      await page.waitForTimeout(500);
+      await slide(60, 370);
+      await page.waitForTimeout(500);
+      await page.evaluate(() => ((window.__plain = true), (window.__frames.length = 0)));
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: Number(arg("cpu", "4")) });
+      await cdp.send("Tracing.start", { categories: "devtools.timeline,toplevel,disabled-by-default-devtools.timeline", transferMode: "ReportEvents" });
       const events = [];
       cdp.on("Tracing.dataCollected", (e) => events.push(...e.value));
       for (let r = 0; r < 2; r++) {
@@ -169,15 +178,23 @@ const PARTS = {
       await cdp.send("Tracing.end");
       await done;
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+      const gaps = (await page.evaluate(() => window.__frames)).map((t, k, a) => (k ? t - a[k - 1] : 0)).slice(1).sort((a, b) => a - b);
+      const busy = events.filter((e) => /RunTask/.test(e.name)).reduce((t, e) => t + (e.dur || 0), 0) / 1000;
       const seen = await page.evaluate(() => ({ seen: window.__seen, bad: [...window.__bad], shift: window.__shift }));
-      check(seen.seen.length >= 4, `a thumb tunes through the channels as it goes (${seen.seen.length} changes in two slides there and back)`, seen.seen);
+      check(seen.seen.length >= 4, `a thumb tunes through the channels as it goes (${seen.seen.length} changes in three slides there and back)`, seen.seen);
       check(!seen.bad.length, "only transforms and opacity moved", seen.bad);
       check(seen.shift < 0.02, "nothing was laid out anew under it", seen.shift);
-      const long = events.filter((e) => e.name === "RunTask" && e.dur > 50_000).map((e) => Math.round(e.dur / 1000)).sort((a, b) => b - a);
-      const dropped = events.filter((e) => e.name === "DroppedFrame").length;
-      const drawn = events.filter((e) => e.name === "DrawFrame").length;
+      if (args.includes("--where")) {
+        // Where the time went on the page's own thread, by kind; and the longest tasks' parts.
+        const main = events.find((e) => e.name === "UpdateLayoutTree" || e.name === "Layout")?.tid;
+        const by = {};
+        for (const e of events) if (e.tid === main && e.dur) by[e.name] = (by[e.name] ?? 0) + e.dur / 1000;
+        console.log(Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 16).map(([k, v]) => `${k} ${Math.round(v)}`).join(", "));
+        for (const t of events.filter((e) => e.tid === main && /RunTask/.test(e.name) && e.dur > 60_000).sort((a, b) => b.dur - a.dur).slice(0, 4)) console.log(`  ${Math.round(t.dur / 1000)} ms:`, events.filter((e) => e.tid === main && e !== t && e.ts >= t.ts && e.ts + (e.dur || 0) <= t.ts + t.dur && e.dur > 8000).map((e) => `${e.name} ${Math.round(e.dur / 1000)}${e.args?.data?.functionName ? ` ${e.args.data.functionName}` : e.args?.elementCount ? ` (${e.args.elementCount} elements)` : ""}`).join(", "));
+      }
+      const long = events.filter((e) => /RunTask/.test(e.name) && e.dur > 50_000).map((e) => Math.round(e.dur / 1000)).sort((a, b) => b - a);
       const layout = events.filter((e) => e.name === "Layout").reduce((t, e) => t + (e.dur || 0), 0) / 1000;
-      console.log(`      at a ${arg("cpu", "4")}x slower CPU: ${drawn} frames drawn, ${dropped} dropped; tasks over 50 ms: ${long.length ? long.join(", ") : "none"}; layout ${Math.round(layout)} ms in all${process.env.NODE_ENV === "production" ? "" : " (a dev build: React's own checks are in this)"}`);
+      console.log(`      at a ${arg("cpu", "4")}x slower CPU: ${gaps.length} frames, half within ${Math.round(gaps[gaps.length >> 1])} ms, 19 in 20 within ${Math.round(gaps[Math.floor(gaps.length * 0.95)])} ms, the longest ${Math.round(gaps.at(-1))} ms; tasks over 50 ms: ${long.length ? long.join(", ") : "none"}; layout ${Math.round(layout)} ms of ${Math.round(busy)} ms of work (no graphics card in a headless browser: a phone's own draws the pictures and their blur)`);
     } finally {
       await close();
     }

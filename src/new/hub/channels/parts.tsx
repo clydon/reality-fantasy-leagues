@@ -58,10 +58,44 @@ export function Faces({ who, size = 28, max = 4, live, count = true }: { who: Pe
   );
 }
 
+/** The phone's size, asked once and again when it changes: asking lays the page out, which a thumb on the row would feel each time. */
+let phone: { w: number; h: number } | null = null;
+export function phoneSize() {
+  if (typeof window === "undefined") return { w: 390, h: 844 };
+  if (!phone) {
+    phone = { w: window.innerWidth, h: window.innerHeight };
+    window.addEventListener("resize", () => (phone = null), { once: true });
+  }
+  return phone;
+}
+
 // ---------- type set to its width ----------
 
-/** Each line's size once it's been measured, by its words and its box: a channel tuned past again measures nothing. */
+/** Each line's size once it's been measured, by its words and the phone's width: a channel tuned to is drawn at it, with nothing measured. */
 const sizes = new Map<string, number>();
+const sizeKey = (words: string, max: number) => `${words}|${max}|${phoneSize().w}`;
+const sizeIn = (el: HTMLElement, room: number, max: number) => Math.min(max, Math.floor((98 * room) / Math.max(1, el.offsetWidth)));
+
+/** Lines measured before they're wanted, all in one go (the row's names, once the page is quiet): measuring one lays the page out, which a
+ *  thumb on the row would feel. `like`: a line that's up, whose type and room these have. */
+export function measureAhead(like: HTMLElement, lines: { words: string; max: number }[]) {
+  const room = like.parentElement?.clientWidth ?? 0;
+  const left = room ? lines.filter((l) => !sizes.has(sizeKey(l.words, l.max))) : [];
+  if (!left.length) return;
+  const box = document.createElement("span");
+  box.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;font-size:100px";
+  const spans = left.map((l) => {
+    const s = document.createElement("span");
+    s.style.display = "inline-block";
+    s.textContent = l.words;
+    box.append(s, document.createElement("br"));
+    return s;
+  });
+  like.parentElement!.append(box);
+  const found = spans.map((s, i) => sizeIn(s, room, left[i].max));
+  box.remove();
+  left.forEach((l, i) => sizes.set(sizeKey(l.words, l.max), found[i]));
+}
 
 /** One line, as large as its box is wide (never past `max`): a name that owns the screen, whole at any length. */
 export function Fit({ children, max }: { children: string; max: number }) {
@@ -73,10 +107,10 @@ export function Fit({ children, max }: { children: string; max: number }) {
     const box = el?.parentElement;
     if (!el || !box) return;
     const fit = (again = false) => {
-      const key = `${children}|${max}|${box.clientWidth}`;
+      const key = sizeKey(children, max);
       if (again || !sizes.has(key)) {
         el.style.fontSize = "100px";
-        sizes.set(key, Math.min(max, Math.floor((98 * box.clientWidth) / Math.max(1, el.offsetWidth))));
+        sizes.set(key, sizeIn(el, box.clientWidth, max));
       }
       el.style.fontSize = `${sizes.get(key)}px`;
     };
@@ -87,7 +121,7 @@ export function Fit({ children, max }: { children: string; max: number }) {
     return () => document.fonts?.removeEventListener("loadingdone", late);
   }, [children, max]);
   return (
-    <span ref={ref} className="inline-block whitespace-nowrap" style={{ fontSize: guess }}>
+    <span ref={ref} data-fit className="inline-block whitespace-nowrap" style={{ fontSize: guess }}>
       {children}
     </span>
   );

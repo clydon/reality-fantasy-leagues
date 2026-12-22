@@ -1,7 +1,7 @@
 "use client";
 
 // Channels' sheets (docs/design-round/hub-channels.md): everyone on one show, and the shelf of finished seasons.
-import { useState, type ReactNode } from "react";
+import { memo, useState, type ReactNode } from "react";
 import { ArrowUpRight, BarChart3, ChevronRight } from "lucide-react";
 import type { Hub, Person, Watch } from "@/lib/hub/channels";
 import { finishedWords } from "@/lib/hub/words";
@@ -15,7 +15,7 @@ import { Sheet } from "../../ui/sheet";
 import { Face } from "./parts";
 import { Poster } from "./row";
 
-export function WhoSheet({ h, hub, couch, id, onClose }: { h: Hub; hub: CouchHub | undefined; couch: Couch | null; id: string | null; onClose: () => void }) {
+export const WhoSheet = memo(function WhoSheet({ h, hub, couch, id, onClose }: { h: Hub; hub: CouchHub | undefined; couch: Couch | null; id: string | null; onClose: () => void }) {
   // The show it was opened on stays in it as it goes.
   const [last, setLast] = useState(id);
   if (id && id !== last) setLast(id);
@@ -26,7 +26,7 @@ export function WhoSheet({ h, hub, couch, id, onClose }: { h: Hub; hub: CouchHub
       {w && <Who h={h} hub={hub} couch={couch} w={w} close={onClose} />}
     </Sheet>
   );
-}
+});
 
 /** Everyone on a show, furthest first; a tap opens them. (Ask is slice 2's, I've seen it slice 3's, a note slice 5's.) */
 function Who({ h, hub, couch, w, close }: { h: Hub; hub: CouchHub | undefined; couch: Couch | null; w: Watch; close: () => void }) {

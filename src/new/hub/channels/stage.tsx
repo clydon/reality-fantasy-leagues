@@ -6,7 +6,7 @@
 import { memo, useEffect, type CSSProperties, type ReactNode } from "react";
 import type { Channel, Watch } from "@/lib/hub/channels";
 import { colourField } from "../../sports/team-field";
-import { Fit, nameLines, sized } from "./parts";
+import { Fit, measureAhead, nameLines, phoneSize, sized } from "./parts";
 
 /** The stage's height, under the phone's own bar. */
 const H = 640;
@@ -14,7 +14,7 @@ const H = 640;
 const NAME = 88;
 /** A short phone (its own bars showing, or a small one: channels.css has the same line): the name and the picture are smaller, so the words
  *  that stand on the row stay clear of both. */
-const isShort = () => typeof window !== "undefined" && window.innerHeight < 740;
+const isShort = () => phoneSize().h < 740;
 /** How far down a 16:9 picture its faces start, near enough. */
 const FACES = 0.14;
 
@@ -52,17 +52,23 @@ export function Pictures({ row, i, dir }: { row: Channel[]; i: number; dir: numb
   );
 }
 
+/** A channel's name as it's set: its lines, and the most each may stand. */
+function nameOf(w: Watch, short: boolean) {
+  if (w.old) return { the: null, lines: [w.full], max: short ? 52 : 64 };
+  const { the, lines } = nameLines(w.name);
+  return { the, lines, max: lines.length > 1 ? (short ? 58 : 84) : short ? 92 : 118 };
+}
+
 const Picture = memo(function Picture({ w, on, dir }: { w: Watch; on: boolean; dir: number }) {
   // The next picture comes in over the last, which stays whole under it: a fade through black is a flicker under a thumb.
   const over = { opacity: on ? 1 : 0, transition: on ? "opacity .24s ease" : "opacity 0s linear .26s", zIndex: on ? 2 : 1 } as const;
-  const { the, lines } = nameLines(w.name);
   const short = isShort();
-  const max = lines.length > 1 ? (short ? 58 : 84) : short ? 92 : 118;
+  const { the, lines, max } = nameOf(w, short);
   // How far down the name reaches, near enough: the picture starts its faces under it.
   const foot = NAME + (the ? 24 : 0) + lines.reduce((t, l) => t + Math.min(max, 358 / (l.length * 0.47)) * 0.84, 0);
   const zoom = short ? 0.92 : 1.2;
   const y = Math.min(170, foot - 8 - FACES * H * zoom);
-  const name = w.old ? <Name the={null} lines={[w.full]} max={short ? 52 : 64} /> : <Name the={the} lines={lines} max={max} />;
+  const name = <Name the={the} lines={lines} max={max} />;
   const wide = !w.old && !!w.art;
   return (
     <span data-picture={on ? "on" : ""} data-art-scope={on || undefined} className="ch-t absolute inset-0 block" style={over}>
@@ -117,6 +123,25 @@ function Name({ the, lines, max }: { the: string | null; lines: string[]; max: n
       ))}
     </span>
   );
+}
+
+/** The row's names measured once the page has gone quiet, so tuning to one lays nothing out. */
+export function useNamesAhead(row: Channel[], stage: { current: HTMLElement | null }) {
+  const names = row.map((c) => c.w.name + c.w.full).join();
+  useEffect(() => {
+    let off = false;
+    const t = setTimeout(() => {
+      void document.fonts?.ready.then(() => {
+        const like = off ? null : stage.current?.querySelector<HTMLElement>("[data-picture] [data-fit]");
+        if (like) measureAhead(like, row.flatMap((c) => ((n) => n.lines.map((words) => ({ words, max: n.max })))(nameOf(c.w, isShort()))));
+      });
+    }, 900);
+    return () => {
+      off = true;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- by the names alone
+  }, [names]);
 }
 
 const asked = new Set<string>();

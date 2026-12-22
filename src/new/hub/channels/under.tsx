@@ -3,7 +3,7 @@
 // The page under Channels' first view (docs/design-round/hub-channels.md): the sports as today's Home has them (until slice 4 gives a team
 // its channel), where everyone is on everything, the couch's talk (today's feed, until slice 2), a new couch's first steps, and the hub's
 // other pages, each with what's in it now. All at once when its reads are in (ui/loaded.tsx): it starts under the fold.
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import type { Hub } from "@/lib/hub/channels";
 import { dayOf } from "../../clock";
@@ -21,7 +21,7 @@ import { YourSportGames } from "../your-sport-games";
 import { sized } from "./parts";
 import { Season } from "./sheets";
 
-export function Under({ home, couch, hub, h, onWho }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; h: Hub; onWho: (id: string) => void }) {
+export const Under = memo(function Under({ home, couch, hub, h, onWho }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; h: Hub; onWho: (id: string) => void }) {
   return (
     <Loaded fallback={<UnderLoading />}>
       {/* The first thing under the row shows its head at the screen's foot: there's more below. */}
@@ -41,7 +41,7 @@ export function Under({ home, couch, hub, h, onWho }: { home: Home; couch: Couch
       </div>
     </Loaded>
   );
-}
+});
 
 const UnderLoading = () => (
   <div aria-hidden className="animate-pulse px-4 pt-2 motion-reduce:animate-none">

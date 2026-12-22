@@ -81,5 +81,24 @@ Decided while building:
 - **Nobody here watches a show yet** (only sports, or nothing): today's Home, until slice 4 and 7.
 - **On no couch:** the same page, the season in place of the faces, and today's solo ways under it.
 
+Measured (2026-12-22, a production build on this PC, the database 28 ms away, alex of the lab's world; the PC was busy):
+
+| | Today's Home | Channels |
+|---|---|---|
+| Queries · calls, a phone that's never been here | 98 · 6 | 98 · 6 |
+| All of it there | 1.7 to 1.8 s | 1.7 s (its first view at 1.2 s, "Loading your couch" at 0.26 s) |
+| Back again, every read held 3 s | from the phone | from the phone, 0.44 s; nothing in the first view moves when they answer |
+
+- **A thumb on the row, the CPU slowed 4 times:** the row scrolls by itself (the browser's own thread), only transforms and opacity move, and a
+  change of channel costs the page 60 to 100 ms of its own thread (it was up to 187: names are measured ahead, the phone's size asked once,
+  the page under it left alone). Headless Chromium has no graphics card, so this says nothing of a phone's drawing: **not tried on a real phone.**
+- **The check** (impeccable critique: a design reviewer and a browser one; 27/40 before the batch). Taken: no loud Reveal over one I haven't seen; a won
+  season said as one; live rings and dots that don't fade to grey; the picture moving further than its words; the fifth line's room on every
+  channel; the next heading showing at the screen's foot; twelve on a season's line as faces with counts, and how many episodes there are;
+  short phones (the name ran under the head line at 390 x 664); contrast over a bright sky; focus rings; what a screen reader hears.
+  Left, with why: text size on the phone is ignored (px sizes, the whole app's); "Finished" under a poster a friend just lit; the light
+  theme's hard edge under the posters (the drawing's).
+- `node scripts/dev-test/check-hub-channels.js` (every way in, out and back), `hub-shots.js` (a state beside the lab's), `check-seen-at.js`.
+
 Not in it, by the plan: Ask, words and GIFs (2), the step from Home (3), the team's channel, so the scores strip, your sports games and the
 league cards are under the row as they were (4), notes (5), the person in front of the name (6).
