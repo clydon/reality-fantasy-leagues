@@ -11,6 +11,7 @@ import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import { seasonRulebook } from "@db/rulebooks.js";
 import { resolveFormat } from "@db/show-formats.js";
+import { shared } from "./ask";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
@@ -90,7 +91,7 @@ function episodeNumber(n: unknown): number {
 
 /** The season's rulebook as its calls read it: its own, else its show's format read back as blocks. */
 export async function seasonBook(seasonId: string): Promise<CallBook> {
-  const row = await seasonRulebook(pool, seasonId);
+  const row = await seasonRulebook(shared, seasonId);
   if (row?.blocks) return { blocks: row.blocks as RulebookBlocks, aliases: row.aliases ?? null };
   const { rows } = await pool.query("SELECT s.format FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
   const format = await resolveFormat(pool, rows[0]?.format ?? null);

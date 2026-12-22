@@ -1,18 +1,22 @@
 "use client";
 
+import { useState } from "react";
 import { X } from "lucide-react";
+import { sizesOf, TAP, topOf, winOf, type NightRow } from "@/lib/sports/call-points";
 import type { CallView, Standing } from "@/lib/sports/call-view";
 import type { MidWho } from "@/lib/server/sports/midgame";
 import { Face } from "../../show/parts";
 import { Avatar } from "../../ui/bars";
+import { Chip, type ChipKind } from "../../ui/chip";
 import type { Side } from "../live-strip";
 import { TeamMark } from "../parts";
 
 // What a mid-game call is drawn from, wherever it is (docs/design-round/midgame-calls.md, 3): whose it is, the pair of answers with how
-// likely each is and then everyone's faces, the climb to the number, the time left.
+// likely each is and then everyone's faces, the climb to the number, the time left. And the points (docs/design-round/calls-points.md):
+// what's on it, and the night's table.
 
 /** Everyone's answers, as far as you may see them. */
-export type Said = (MidWho & { answer: string })[];
+export type Said = (MidWho & { answer: string; bet?: number | null; t?: number | null })[];
 
 /** ESPN's picture of a player by their id, at the size the rosters' come in; one it hasn't got is their initial (Face). */
 export const headshotOf = (league: string, id: string) => `https://a.espncdn.com/combiner/i?img=/i/headshots/${league.endsWith("college-football") ? "college-football" : "nfl"}/players/full/${id}.png&w=160&h=160&scale=crop`;
@@ -34,8 +38,8 @@ export function Mark({ v, sides, league, size = 40 }: { v: CallView; sides: Side
     );
   if (club)
     return (
-      <span className="grid flex-none place-items-center" style={{ width: size }}>
-        {mark(club, size >= 38)}
+      <span className="grid flex-none place-items-center" style={{ width: size, ...(size < 26 ? { height: size } : {}) }}>
+        {size < 26 ? <span style={{ transform: `scale(${size / 26})` }}>{mark(club, false)}</span> : mark(club, size >= 38)}
       </span>
     );
   return (
@@ -62,11 +66,19 @@ export function Big({ text, n }: { text: string; n?: number }) {
   );
 }
 
+/** Which of the three chips a bet is: half, a tap's or double (what's left, under the least, is the smallest's). */
+export const kindOf = (bet: number): ChipKind => (bet < TAP ? 0 : bet < TAP * 2 ? 1 : 2);
+
 const CUT = ["polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%)", "polygon(8px 0,100% 0,100% 100%,0 100%)"];
 
 /** The two answers, one connected pair on the forward slant (DESIGN.md, Answer pairs). Before you answer, buttons, each with how likely it
- *  is; after, yours lifted under the white rule and everyone's faces with their names, and no odds beside them (they'd read as votes). */
-export function Pair({ v, odds, sides, league, mine, said, onAnswer }: { v: CallView; odds: Record<string, number> | null; sides: Side[]; league: string; mine: string | null; said: Said; onAnswer?: (value: string) => void }) {
+ *  is; after, yours lifted under the white rule and everyone's faces with their names, and no odds beside them (they'd read as votes). With
+ *  points on it (`bet`), what each would win. */
+export function Pair({ v, odds, bet = null, sides, league, mine, said, onAnswer }: { v: CallView; odds: Record<string, number> | null; bet?: number | null; sides: Side[]; league: string; mine: string | null; said: Said; onAnswer?: (value: string) => void }) {
+  /** A crowd on one: the faces take the answer's own mark's room. */
+  const crowd = v.answers.some((a) => said.filter((x) => x.answer === a.value).length > 3);
+  /** Piles on one, so its half is taller: both answers start at the top. */
+  const piles = v.answers.some((a) => said.filter((x) => x.answer === a.value).length > 2);
   return (
     <div role="group" aria-label={`${v.lead}. ${v.ask}`} className="flex gap-[3px]" data-mid-pair>
       {v.answers.map((a, i) => {
@@ -80,7 +92,7 @@ export function Pair({ v, odds, sides, league, mine, said, onAnswer }: { v: Call
             type="button"
             data-mid-answer={a.value}
             aria-pressed={on}
-            aria-label={pc == null ? undefined : `${a.label}, ${pc}% likely${here.length ? `. ${names(here)}` : ""}`}
+            aria-label={pc == null ? undefined : `${a.label}, ${pc}% likely${bet ? `, ${bet} wins ${winOf(bet, pc)}` : ""}${here.length ? `. ${names(here)}` : ""}`}
             disabled={!onAnswer}
             onClick={() => onAnswer?.(a.value)}
             style={{ clipPath: CUT[i] }}
@@ -88,29 +100,21 @@ export function Pair({ v, odds, sides, league, mine, said, onAnswer }: { v: Call
           >
             {/* The edge is a sheet under the face: a cut corner takes no outline. */}
             <span
-              className={`flex size-full min-h-[58px] items-center gap-2 bg-plate group-focus-visible/answer:[box-shadow:inset_0_0_0_3px_var(--foreground)] ${i === 0 ? "pl-3 pr-4" : "pl-5 pr-3"} ${on ? "[background-image:linear-gradient(color-mix(in_oklab,var(--foreground)_14%,transparent),color-mix(in_oklab,var(--foreground)_14%,transparent))] [box-shadow:inset_0_2px_0_var(--foreground)]" : ""}`}
+              className={`flex size-full min-h-[58px] gap-2 bg-plate group-focus-visible/answer:[box-shadow:inset_0_0_0_3px_var(--foreground)] ${piles ? "items-start py-2" : "items-center"} ${i === 0 ? "pl-3 pr-4" : "pl-5 pr-3"} ${on ? "[background-image:linear-gradient(color-mix(in_oklab,var(--foreground)_14%,transparent),color-mix(in_oklab,var(--foreground)_14%,transparent))] [box-shadow:inset_0_2px_0_var(--foreground)]" : ""}`}
               style={{ clipPath: CUT[i] }}
             >
-              {a.person && <Face src={headshotOf(league, a.person)} name={a.label} alt="" aria-hidden className="size-8 flex-none rounded-full bg-secondary text-detail" />}
-              {side && <TeamMark abbr={side.abbr} color={side.color} size="xs" team={`team:${league}:${side.id}`} />}
+              {a.person && !crowd && <Face src={headshotOf(league, a.person)} name={a.label} alt="" aria-hidden className="size-8 flex-none rounded-full bg-secondary text-detail" />}
+              {side && !crowd && <TeamMark abbr={side.abbr} color={side.color} size="xs" team={`team:${league}:${side.id}`} />}
               <span className="flex min-w-0 flex-1 flex-col justify-center">
-                <span className="flex items-baseline justify-between gap-2">
-                  <b className="type-row truncate font-bold">{a.label}</b>
-                  {pc != null && !a.person && !side && <Odds pc={pc} />}
+                {/* On a narrow phone how likely it is goes under the answer, which is never cut for it. */}
+                <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+                  <b className="type-row max-w-full flex-none truncate font-bold">{a.label}</b>
+                  {pc != null && !a.person && !side && <Odds pc={pc} bet={bet} />}
                 </span>
                 {here.length > 0 ? (
-                  <span className="mt-1 flex items-center gap-1.5">
-                    <span className="flex flex-none gap-0.5">
-                      {here.slice(0, 4).map((w, n) => (
-                        <span key={w.who} className="motion-safe:animate-[chip-land_.24s_cubic-bezier(.16,1,.3,1)_both]" style={{ animationDelay: `${120 + n * 60}ms` }}>
-                          <Avatar id={w.userId ?? w.who} name={w.name} size={18} bot={w.bot} />
-                        </span>
-                      ))}
-                    </span>
-                    <small className="truncate text-detail text-muted-foreground">{names(here)}</small>
-                  </span>
+                  <SaidIt here={here} wins={bet && on ? winOf(bet, odds?.[a.value] ?? 50) : null} />
                 ) : (
-                  pc != null && (a.person || side) && <Odds pc={pc} />
+                  pc != null && (a.person || side) && <Odds pc={pc} bet={bet} />
                 )}
               </span>
             </span>
@@ -120,14 +124,125 @@ export function Pair({ v, odds, sides, league, mine, said, onAnswer }: { v: Call
     </div>
   );
 }
-export const names = (xs: { you: boolean; name: string }[]) => xs.map((x) => (x.you ? "You" : x.name)).join(", ");
-
-/** How likely an answer is, quieter than the answer. */
-function Odds({ pc }: { pc: number }) {
-  return (
-    <span data-mid-odds={pc} className="type-small flex-none whitespace-nowrap tabular-nums text-muted-foreground">
-      {pc}% likely
+/** Everyone on an answer. With points, their chip with their face on it, yours first; past two, a pile for each size and the faces beside
+ *  it. Never a name cut: whose they are is said aloud, and in Calls. Without points, faces and names. `wins`: beside yours while it's the
+ *  only one there. */
+function SaidIt({ here, wins }: { here: Said; wins: number | null }) {
+  const face = (w: Said[number], n: number, on = false) => (
+    <span key={w.who} className={on ? "absolute -bottom-0.5 left-[21px] rounded-[3px] [--rise:4px] [box-shadow:0_0_0_1.5px_var(--plate)] motion-safe:animate-[chat-in_.18s_cubic-bezier(.16,1,.3,1)_both]" : "motion-safe:animate-[chip-land_.24s_cubic-bezier(.16,1,.3,1)_both]"} style={{ animationDelay: `${(on ? 270 : 120) + n * 60}ms` }}>
+      <Avatar id={w.userId ?? w.who} name={w.name} size={on ? 16 : 18} bot={w.bot} />
     </span>
+  );
+  if (!here.some((w) => w.bet))
+    return (
+      <span className="mt-1 flex items-center gap-1.5">
+        <span className="flex flex-none gap-0.5">{here.slice(0, 4).map((w, n) => face(w, n))}</span>
+        <small className="truncate text-detail text-muted-foreground">{names(here)}</small>
+      </span>
+    );
+  /** Yours slides there from the tray (ui/chip.tsx); the others' drop on as they're shown. */
+  const lands = (you: boolean, n: number) => (you ? {} : { className: "motion-safe:animate-[bet-land_.26s_cubic-bezier(.3,.7,.3,1)_both]", style: { animationDelay: `${n * 60}ms` } });
+  if (here.length < 3)
+    return (
+      <span className="mt-0.5 flex items-center gap-2" aria-label={names(here)}>
+        {here.map((w, n) =>
+          w.bet ? (
+            <span key={w.who} data-bet-of={w.name} className="relative flex-none pr-[11px]">
+              <Chip n={w.bet} kind={kindOf(w.bet)} size={26} {...(w.you ? { "data-chip-on": w.bet } : {})} {...lands(w.you, n)} />
+              {face(w, n, true)}
+            </span>
+          ) : (
+            face(w, n)
+          )
+        )}
+        {wins != null && here.length === 1 && (
+          <span className="type-small whitespace-nowrap tabular-nums">
+            <Wins n={wins} />
+          </span>
+        )}
+      </span>
+    );
+  const piles = [...new Set(here.map((w) => w.bet || 0))].sort((a, b) => Number(!a) - Number(!b));
+  return (
+    <span className="mt-1.5 flex flex-col gap-[7px]" aria-label={names(here)}>
+      {piles.map((bet, i) => {
+        const who = here.filter((w) => (w.bet || 0) === bet);
+        const you = who.some((w) => w.you);
+        return (
+          <span key={bet} data-bet-pile={bet} className="flex items-center gap-1.5">
+            {bet > 0 && <Chip n={bet} kind={kindOf(bet)} size={24} pile={who.length} {...(you ? { "data-chip-on": bet } : {})} {...lands(you, i)} />}
+            <span className="flex flex-wrap gap-0.5">{who.map((w, n) => face(w, i + n))}</span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+/** Who said it, with what each of the others put on it (yours is said under the answers). */
+export const names = (xs: { you: boolean; name: string; bet?: number | null }[]) => xs.map((x) => (x.you ? "You" : `${x.name}${x.bet ? ` ${x.bet}` : ""}`)).join(", ");
+
+/** How likely an answer is, quieter than the answer; with points on it, what it would win. */
+function Odds({ pc, bet }: { pc: number; bet: number | null }) {
+  return (
+    <span data-mid-odds={pc} data-mid-wins={bet ? winOf(bet, pc) : undefined} className="type-small flex-none whitespace-nowrap tabular-nums text-muted-foreground">
+      {bet ? <>{pc}% · <Wins n={winOf(bet, pc)} /></> : `${pc}% likely`}
+    </span>
+  );
+}
+/** "wins 41", the number rolled as what's on it changes. */
+export const Wins = ({ n }: { n: number }) => (
+  <span className="text-foreground">
+    wins <b key={n} className="inline-block font-bold motion-safe:animate-[count-roll_.2s_cubic-bezier(.16,1,.3,1)_both]">{n}</b>
+  </span>
+);
+
+/** The bet: a chip for half, a tap's and double, the middle one picked as it comes (the points' one control). Tapped onto an answer
+ *  (`placed`), its place here is empty till another's picked. `over`: over the row, the Calls chip's height, its words above them. */
+export function Tray({ bet, left, onSize, placed, over = false }: { bet: number; left: number; onSize: (n: number) => void; placed: boolean; over?: boolean }) {
+  return (
+    <span role="group" aria-label={`Bet ${bet} of ${left}`} data-mid-stake={bet} className={`relative flex flex-none ${over ? "h-12 border-l border-border bg-secondary" : "-ml-1.5 h-11 items-center"}`}>
+      {over && <small aria-hidden className="pointer-events-none absolute inset-x-0 top-[5px] text-center text-badge font-bold uppercase leading-none tracking-[0.02em] text-muted-foreground">Bet, you have {left}</small>}
+      {sizesOf(left).map((n) => {
+        const on = n === bet;
+        const size = over ? (on ? 23 : 21) : on ? 32 : 28;
+        return (
+          <button key={n} type="button" data-mid-size={n} aria-pressed={on} aria-label={`Bet ${n}`} onClick={() => onSize(n)} className={`nd-press group/size flex justify-center focus-visible:outline-none ${over ? "h-12 w-10 items-end" : "h-11 w-11 items-center"}`}>
+            <span className={`grid place-items-center rounded-full group-focus-visible/size:outline-[3px] group-focus-visible/size:outline-foreground ${over ? "mb-1" : ""} ${!on ? "opacity-90" : placed ? "[box-shadow:inset_0_0_0_1.5px_var(--edge)]" : `outline-2 outline-foreground ${over ? "outline-offset-1" : "outline-offset-2"}`}`}>
+              <Chip key={String(on)} n={n} kind={kindOf(n)} size={size} data-chip-home={n} className={on && placed ? "opacity-0" : "motion-safe:animate-[chip-land_.2s_cubic-bezier(.16,1,.3,1)_both]"} />
+            </span>
+          </button>
+        );
+      })}
+    </span>
+  );
+}
+
+const FIRST = 5;
+/** The night's table: everyone's points, their right calls beside them, the most first; past six, the first five (you always among them) and
+ *  the rest a tap away. Someone answering without points is last, by their right calls. */
+export function NightTable({ rows, top = null }: { rows: NightRow[]; /** Only the first few, and nothing to open. */ top?: number | null }) {
+  const [open, setOpen] = useState(false);
+  const cut = top ?? (rows.length > FIRST + 1 && !open ? FIRST : rows.length);
+  const shown = topOf(rows, cut);
+  return (
+    <>
+      <ol data-mid-table={rows.length}>
+        {shown.map((r) => (
+          <li key={r.who} data-mid-row-of={r.name} className="flex h-9 items-center gap-2.5">
+            <span className="type-num w-4 flex-none text-num-row text-muted-foreground">{r.place ?? ""}</span>
+            <Avatar id={r.who} name={r.name} size={26} bot={r.who.startsWith("bot:")} />
+            <b className={`type-row min-w-0 flex-1 truncate ${r.you ? "font-extrabold" : ""}`}>{r.you ? "You" : r.name}</b>
+            <small className="type-small flex-none tabular-nums text-muted-foreground">{r.of ? `${r.right} of ${r.of} right` : ""}</small>
+            {r.bank == null ? <small className="type-small w-16 flex-none text-right text-muted-foreground">no points</small> : <b className={`type-num w-11 flex-none text-right text-num leading-none ${r.place === 1 || r.you ? "" : "text-muted-foreground"}`}>{r.bank}</b>}
+          </li>
+        ))}
+      </ol>
+      {top == null && rows.length > FIRST + 1 && (
+        <button type="button" data-mid-table-all aria-expanded={open} onClick={() => setOpen(!open)} className="nd-press type-small -ml-1 flex h-11 items-center px-1 font-bold underline underline-offset-[3px]">
+          {open ? "Fewer" : `All ${rows.length}`}
+        </button>
+      )}
+    </>
   );
 }
 

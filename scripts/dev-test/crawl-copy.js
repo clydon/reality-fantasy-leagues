@@ -3,11 +3,13 @@
 // error, a read that answers 5xx, a page that never settles, words like undefined or NaN, anything wider than the screen, an error screen.
 //
 //   node scripts/dev-test/crawl-copy.js --port=<port> --db=restore_<name> [--shows=<slug,slug>] [--height=844] [--shots=<dir>] [--sports=2] [--deep]
+//     [--max-minutes=<n>]
 //
 // Needs a server on that database (next start or next dev). The database must be a local restore_ one (scripts/restore-leagues.js): reading
 // a page can settle what's come due in it, so never the dev database's real leagues. Sessions it makes go when it ends. --sports: how many
-// of a sport's seasons a person opens (each week is one). --deep: a show's own pages too (release 3): each episode of its Episodes tab, Stats, every stat both ways, the table, each person, two side
-// by side. Prints people by number and games by id, never a name. Exit 1 on a finding.
+// of a sport's seasons a person opens (each week is one). --deep: a show's own pages too (release 3): each episode of its Episodes tab, Stats,
+// every stat both ways, the table, each person, two side by side. --max-minutes: it stops there by itself and says how far it got (exit 2).
+// Never a shell `timeout` instead: that kills the browser first, and reads as "Page crashed" (browser.js). Prints people by number and games by id, never a name. Exit 1 on a finding.
 "use strict";
 require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
@@ -34,6 +36,8 @@ const HEIGHT = Number(arg("height", "844"));
   const tokens = [];
   let pages = 0;
   let bad = 0;
+  const until = Date.now() + Number(arg("max-minutes", "0") || Infinity) * 60000;
+  let short = false;
   try {
     for (const [i, u] of people.entries()) {
       const token = crypto.randomBytes(24).toString("base64url");
@@ -77,6 +81,7 @@ const HEIGHT = Number(arg("height", "844"));
       page.on("console", (m) => m.type() === "error" && !/Failed to load resource|favicon|blocked by CORS policy/.test(m.text()) && found.push(`console: ${m.text().slice(0, 200)}`));
       page.on("response", (r) => r.status() >= 500 && found.push(`${r.status()} ${new URL(r.url()).pathname}`));
       for (const at of list) {
+        if (Date.now() > until) { short = true; break; }
         found = [];
         pages++;
         await page.goto(`${BASE}${at}`, { waitUntil: "domcontentloaded" });
@@ -99,6 +104,7 @@ const HEIGHT = Number(arg("height", "844"));
         if (found.length) { bad++; console.log(`p${i + 1} #${pages} ${at}\n    ${[...new Set(found)].join("\n    ")}`); }
       }
       await close();
+      if (short) { console.log(`stopped at ${arg("max-minutes")} minutes: person ${i + 1}, with ${pages} pages seen`); break; }
       console.log(`person ${i + 1}: ${list.length} pages`);
     }
   } finally {
@@ -106,5 +112,5 @@ const HEIGHT = Number(arg("height", "844"));
     await c.end();
   }
   console.log(`${pages} pages, ${bad} with something to look at`);
-  process.exit(bad ? 1 : 0);
+  process.exit(bad ? 1 : short ? 2 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

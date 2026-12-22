@@ -57,13 +57,13 @@ export function viewOf(make: MakeAsk, at: number, plays: Play[], sides: ViewSide
   const base: CallView = { ...plain, answers: options };
   if (a?.kind === "scores" && a.team) {
     const name = side(a.team)?.short ?? make.ofName ?? "They";
-    if (make.part?.to.kind === "unit") return { ...base, lead: `${name} get the ball`, ask: "Do they score on this drive?", short: "Do they score on this drive?", title: `${name} score on this drive`, team: a.team };
+    if (make.part?.to.kind === "unit") return { ...base, lead: `${name} get the ball`, ask: "Do they score on this drive?", short: "Score on this drive?", title: `${name} score on this drive`, team: a.team };
     const down = sides.reduce((n, s) => n + (s.id === a.team ? -1 : 1) * (last?.score?.[s.id] ?? 0), 0);
-    return { ...base, lead: down > 0 ? `${name} are down ${down}` : name, ask: `Do they score again ${soon}?`, short: `Do they score again ${row}?`, title: `${name} score again`, team: a.team };
+    return { ...base, lead: down > 0 ? `${name} are down ${down}` : name, ask: `Do they score again ${soon}?`, short: `Score again ${row}?`, title: `${name} score again`, team: a.team };
   }
   if (a?.kind === "scores") {
     const clock = last && !/^0?0:00/.test(last.clock ?? "") ? (/^2:00/.test(last.clock ?? "") ? "Two minutes" : last.clock) : null;
-    return { ...base, lead: clock ? `${clock} left, either team` : "Either team", ask: text, title: text.replace(/\?$/, "") };
+    return { ...base, lead: clock ? `${clock} left, either team` : "Either team", ask: text, short: text.replace(/^A touchdown/, "TD"), title: text.replace(/\?$/, "") };
   }
   if (a?.kind === "total" && a.of && a.stat) {
     const unit = pluralOf(league, a.stat);
@@ -73,7 +73,7 @@ export function viewOf(make: MakeAsk, at: number, plays: Play[], sides: ViewSide
   }
   if (a?.kind === "total") {
     const from = total(last);
-    return { ...base, lead: from ? `${from} points so far, both teams together` : "No points yet", ask: `Do they get to ${a.to} ${by}?`, short: `${a.to} points in all ${row}?`, title: "Both teams' points", track: { from, to: a.to, unit: "points" } };
+    return { ...base, lead: from ? `${from} points so far, both teams together` : "No points yet", ask: `Do they get to ${a.to} ${by}?`, short: `${a.to} in all ${row}?`, title: "Both teams' points", track: { from, to: a.to, unit: "points" } };
   }
   if (a?.kind === "more") {
     const [x, y] = a.of.map((p) => ({ ...p, has: statBy(seen, p.id, a.stat) }));
@@ -160,7 +160,7 @@ export function resultOf(v: CallView, make: MakeAsk, s: Standing, sides: ViewSid
         ? "Level: it counts for nobody"
         : "It counts for nobody"
       : a?.kind === "total"
-        ? `${a.of ? make.ofName : "They"} got to ${yes ? a.to : s.now}${a.of ? "" : " together"}${yes ? "" : `, ${a.to - (s.now ?? 0)} short`}`
+        ? `${a.of ? make.ofName : "They"} got to ${s.now ?? a.to}${a.of ? "" : " together"}${!yes ? `, ${a.to - (s.now ?? 0)} short` : (s.now ?? a.to) > a.to ? `, past ${a.to}` : ""}`
         : a?.kind === "scores"
           ? a.team
             ? `${side(a.team)} ${yes ? "scored" : "didn't score"}${make.part?.to.kind === "unit" ? "" : " again"}`

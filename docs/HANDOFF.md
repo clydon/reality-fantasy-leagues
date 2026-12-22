@@ -65,8 +65,7 @@ Newest first. The plan or archive section named holds the detail.
   team for its CPU limit; the user chose $0. `gys-app-micro` (x86, 1 GB) behind Caddy, DNS switched in Cloudflare, settings
   copied in by the user's windows, the bot's keys moved both ways, new push keys (people turn notifications on again; everyone
   signs in again: a new sign-in secret). Releases: `bash scripts/server/release.sh` (docs/DEPLOY.md); a push to master deploys
-  nothing. Step 1's slimming ran: 42 games, 34.9 MB. **Next:** the Arm machine when `~/.oci/a1_retry.py` gets one (docs/DEPLOY.md,
-  "The machine"); a GitHub Action for releases; the preview service; the bot clock's past `next` (2026-10-05).
+  nothing. Step 1's slimming ran: 42 games, 34.9 MB. The wait for the Arm machine was called off on 2026-12-22. **Next:** a GitHub Action for releases; the preview service; the bot clock's past `next` (2026-10-05).
 - **Vercel's free CPU ran out, and Home costs a tenth of what it did** (2026-12-17; pushed on the user's word, "yes, push the fixes",
   d46ee7dc; no migration). 4.36 of 4 hours in 30 days with one couch on the app: every sports game carries its league's whole roster and
   each read copied and re-scored every game. A Home read 1,953 to 188 ms of CPU on a restored copy, 204 answers identical.

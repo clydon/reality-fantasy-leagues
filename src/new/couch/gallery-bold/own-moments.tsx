@@ -23,6 +23,26 @@ export const MAX_OWN = 5;
 /** Suggestions in each world's own oddities: what its data never records (one list with the desk's Setup: suggested-moments.js). */
 export { suggestionsFor };
 
+/** The show's moments this game leaves out of its points, since no results say who did them (start-gallery leftOut): named, with the way
+ *  to have one all the same where the couch can say it. */
+export function LeftOut({ moments, own }: { moments: { id: string; label?: string }[]; own: boolean }) {
+  if (!moments.length) return null;
+  const many = moments.length > 1;
+  return (
+    <section data-gallery-left-out={moments.length} className="mt-8">
+      <PartLabel>Left out</PartLabel>
+      <Group data="left-out">
+        {moments.map((m) => (
+          <p key={m.id} className="flex min-h-[48px] items-center px-3.5 py-2 font-semibold leading-snug text-muted-foreground">{m.label ?? m.id}</p>
+        ))}
+      </Group>
+      <p className="type-small mt-2 text-muted-foreground">
+        {`The results don't say who, so ${many ? "these score" : "this scores"} nothing here.${own ? ` To play for ${many ? "one" : "it"}, add it below: the couch says who.` : ""}`}
+      </p>
+    </section>
+  );
+}
+
 export function OwnMomentsPart({ flavor, moments, onChange, alone }: { flavor: string; moments: OwnMoment[]; onChange: (m: OwnMoment[]) => void; alone: boolean }) {
   const [text, setText] = useState("");
   const full = moments.length >= MAX_OWN;
