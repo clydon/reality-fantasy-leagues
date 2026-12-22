@@ -52,6 +52,12 @@ const NO_CAST: DraftFace[] = [];
 const CastNames = createContext<{ name: (n: string | null | undefined) => string; role: (n: string | null | undefined) => string | null }>({ name: (n) => (n ? first(n) : ""), role: () => null });
 const pts = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("en-US")} ${Math.abs(n) === 1 ? "point" : "points"}`;
 
+/** A sport's draft by its name's two parts: what it is ("A draft", "Jordan's draft") and what it's on ("Cowboys at Giants, Week 12"). */
+const draftSaid = (name: string): { head: string; on: string | null } => {
+  const at = name.lastIndexOf(" · ");
+  return at > 0 ? { head: name.slice(0, at), on: name.slice(at + 3) } : { head: name, on: null };
+};
+
 /** What the draft page shows: `?game=`, else the first draft of this kind that needs you, else the first. */
 function pickGame(games: DraftGame[], asked: string | null): DraftGame | null {
   return (
@@ -134,7 +140,11 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
   const leave = () => nav.back(paths.show(seasonId), isTabOf(seasonId));
   const sport = show.header?.show.kind === "sport";
   const names = useCastNames(seasonId, sport, game?.cast ?? NO_CAST);
-  const sub = game ? [game.name, show.header ? `${name.replace(/^The /, "")}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : null, kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : "";
+  // A sport's says its kind over its matchup, each once (lane 6 part 61: "A draft · Cowboys at Giants, Week 12" over the same again, both
+  // cut), and its chips only what tells them apart.
+  const onOne = sport && games.length > 1 && new Set(games.map((g) => draftSaid(g.name).on)).size === 1;
+  const head = game ? (sport ? draftSaid(game.name).head : game.name) : "";
+  const sub = game && sport ? [draftSaid(game.name).on ?? name, kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : game ? [game.name, show.header ? `${name.replace(/^The /, "")}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : null, kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : "";
 
   return (
     <CastNames.Provider value={names}>
@@ -145,7 +155,7 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
           <X className="size-5" aria-hidden />
         </button>
         <div className="min-w-0 text-center leading-tight">
-          <b className="type-caption block truncate text-[19px]">{game ? (kind === "blind" ? "Blind draft" : /\bdraft\b/i.test(game.name) ? game.name : `${game.name} draft`) : kind === "blind" ? "Blind draft" : "Draft room"}</b>
+          <b className="type-caption block truncate text-[19px]">{game ? (kind === "blind" ? "Blind draft" : /\bdraft\b/i.test(head) ? head : `${head} draft`) : kind === "blind" ? "Blind draft" : "Draft room"}</b>
           <small className="block truncate text-xs text-muted-foreground">{sub}</small>
         </div>
         {game?.commissioner && game.phase !== "done" ? (
@@ -169,7 +179,7 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
               className={`flex h-9 flex-none items-center gap-2 rounded-[2px] px-3 text-sm font-semibold ${g.leagueId === game?.leagueId ? "bg-foreground text-background" : "bg-secondary"}`}
             >
               <i className="size-2.5 rounded-full" style={{ background: gameColour(g.gameName) }} aria-hidden />
-              {g.name}
+              {onOne ? draftSaid(g.name).head : g.name}
             </button>
           ))}
         </div>
@@ -483,7 +493,7 @@ function DraftList({
       )}
       <ul className="-mx-4">
         {found.slice(0, shown).map((c) => {
-          const got = byId.get(c.id) ?? { id: c.id, name: c.name, short: c.name, photo: c.photo, tag: null, sub: posOf(c) || null, team: null, games: 0, stats: {} };
+          const got = byId.get(c.id) ?? { id: c.id, name: c.name, short: nm.name(c.name), photo: c.photo, tag: null, sub: posOf(c) || null, team: null, games: 0, stats: {} };
           const row = { ...got, number: (got as TableRow).number ?? c.number ?? null };
           const v = values.get(c.id) ?? null;
           const on = selected(c);
@@ -938,7 +948,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                     <span className="type-num w-5 text-num text-muted-foreground">{i + 1}</span>
                     <Face src={c.photo} name={c.name} className="size-[42px] rounded-[3px]" />
                     <span className="min-w-0 flex-1">
-                      <b className="block truncate text-row">{c.name}</b>
+                      <b className="block truncate text-row">{sport ? nm.name(c.name) : c.name}</b>
                       <small className="block text-xs text-muted-foreground">{owner ? `Taken by ${seatName(game, owner)}` : [nm.role(c.name), c.tribe?.name, c.points != null ? pts(c.points) : null].filter(Boolean).join(" · ")}</small>
                     </span>
                   </button>
@@ -1097,11 +1107,12 @@ function DraftDone({ seasonId, show, game, sport }: { seasonId: string; show: Sh
           {shut ? `Closed at ${startWord(show.header?.sportsLeague)}` : "Draft complete"}
         </span>
         <h1 className="type-caption mt-3 text-[52px] leading-[.9]">
-          {game.name}
+          {sport ? draftSaid(game.name).head.replace(/^A draft$/, "The draft") : game.name}
           <br />
           is set
         </h1>
         <p className="mt-2 text-muted-foreground">
+          {sport && draftSaid(game.name).on ? `${draftSaid(game.name).on} · ` : ""}
           {shut ? (picks ? `${picks} of ${all} picks made · the game began before the rest` : "Nobody picked before the game began") : `${picks} ${picks === 1 ? "pick" : "picks"}`}
           {game.madeFor ? ` · ${game.madeFor} made for someone else` : ""}
         </p>
@@ -1112,8 +1123,9 @@ function DraftDone({ seasonId, show, game, sport }: { seasonId: string; show: Sh
       </div>
       <DraftFaceSheet seasonId={seasonId} show={show} sport={sport} face={looking} onClose={() => setLooking(null)} foot={owner ? <SheetFoot line={owner === game.you ? "On your team" : `On ${seatName(game, owner)}'s team`}>{null}</SheetFoot> : null} />
       <div className="px-4 pt-6">
-        <BtnLink tone="ink" wide href={paths.show(seasonId)} replace>
-          Go to {name}
+        {/* A sport's goes on to the game drafted for, never its team's season (the user, 2026-12-21: "the tap in should be contextual"). */}
+        <BtnLink tone="ink" wide href={sport ? paths.gamePage(seasonId, game.leagueId) : paths.show(seasonId)} replace>
+          {sport ? "Go to the game" : `Go to ${name}`}
         </BtnLink>
       </div>
     </div>

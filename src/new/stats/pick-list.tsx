@@ -54,7 +54,7 @@ export function PlainPickList({ rows, first, picked, onToggle, line, restLabel }
           <Face src={r.photo} name={r.short || r.name} out={!!r.out} className="size-9 flex-none rounded-[6px] bg-secondary" />
           <span className="min-w-0 flex-1">
             <b className="block truncate text-row font-bold">
-            {r.name}
+            {r.short || r.name}
             {r.number ? <span className="type-num ml-1.5 font-normal text-muted-foreground">#{r.number}</span> : null}
           </b>
             {(r.sub || r.out) && <small className="text-detail text-muted-foreground">{[r.sub, r.out].filter(Boolean).join(" · ")}</small>}
@@ -126,7 +126,8 @@ export function PlayerRow({
         <Face src={r.photo} name={r.short} out={!!why} className="size-9 rounded-[6px] bg-secondary" />
         <span className="min-w-0 py-2">
           <b className="block truncate text-row font-bold">
-            {r.name}
+            {/* An athlete by surname and number, as the Players tab has them (lane 6 part 61: the draft said "Jaxson Dart"). */}
+            {sport ? r.short || r.name : r.name}
             {r.number ? <span className="type-num ml-1.5 font-normal text-muted-foreground">#{r.number}</span> : null}
           </b>
           <small className="mt-0.5 flex min-w-0 items-center gap-[5px] text-detail text-muted-foreground">
