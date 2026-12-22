@@ -19,8 +19,8 @@
 //   - the hub's Up next: who's set, real;
 //   - the guard: sam, behind on results (seen 3 of 5), gets no standings, exits or cast changes past Episode 3 from
 //     /games or How it works, and their pick waits on revealing Episode 4 (its button is the reveal: check-new-reveal.js);
-//   - Cast (real since step 3; check-new-stats.js checks its numbers): Faces, Rank and By episode switch, a face opens
-//     their story, a re-sort runs Flip, ?rank=<stat> opens Rank;
+//   - Castaways (check-new-stats.js and check-every-stat-pages.js check it): Faces and Stats switch, a face opens their page, a night's
+//     head sorts the rows, which glide to their new places;
 //   - Chat: the messages and the composer, no dock;
 //   - a show alex doesn't play (the fixture's Traitors): Play it in place of the tables, no dock;
 //   - every show.* entry of the Preview registry (src/new/preview.ts) renders somewhere, a Preview tap says Coming
@@ -438,36 +438,32 @@ function check(ok, what, detail = "") {
       await fits("Cast");
       await shoot("cast-faces");
       await page.locator("[data-cast]").first().click();
-      await dialog().locator("[data-cast-sheet]").waitFor();
+      await page.locator("[data-person-page]").waitFor({ timeout: 20_000 });
       await page.waitForTimeout(400);
-      check(true, "a face opens their story");
-      await page.screenshot({ path: path.join(out, "cast-story.png") });
-      await closeSheet();
-      await page.locator("[data-view=rank]").click();
-      await page.waitForTimeout(500);
-      check(await page.getByText("Ranked by").isVisible(), "Rank switches in");
-      await shoot("cast-rank");
-      const firstRanked = () => page.locator("[data-cast]").first().getAttribute("data-cast");
-      const top = await firstRanked();
-      // The first stat (by its full name, from the rulebook) whose leader isn't the points leader.
-      let sorted = null;
-      for (const stat of (await page.locator('select[aria-label="Ranked by"] option').evaluateAll((os) => os.map((o) => o.value))).slice(1)) {
-        await page.evaluate(() => (window.__vt.length = 0));
-        await page.locator('select[aria-label="Ranked by"]').selectOption(stat);
-        await page.waitForTimeout(700);
-        sorted = await page.evaluate(() => window.__vt.at(-1) || null);
-        if ((await firstRanked()) !== top) break;
+      check(true, "a face opens their page");
+      await page.screenshot({ path: path.join(out, "cast-person.png") });
+      await page.locator("[data-back]").click();
+      await page.locator('[data-two-way="stats"]').click();
+      await page.locator('[data-every-stat="home"]').waitFor({ timeout: 20_000 });
+      check(true, "Stats switches in");
+      await shoot("cast-stats");
+      await page.locator('[data-stat="votedWithMajority"]').click();
+      await page.locator("[data-stat-page]").waitFor();
+      await page.locator('[data-by="episode"]').click();
+      await page.locator("[data-season-grid]").waitFor();
+      const places = () => page.locator("[data-grid-row]").evaluateAll((els) => els.map((e) => [e.dataset.gridRow, Math.round(e.getBoundingClientRect().top)]));
+      const was = JSON.stringify(await places());
+      let moved = null;
+      for (const head of await page.locator("[data-grid-ep]").all()) {
+        await head.click();
+        moved = await page.evaluate(() => document.getAnimations().filter((x) => x.transitionProperty === "transform" && x.effect.target.dataset.gridRow && x.effect.getTiming().duration === 420).length);
+        await page.waitForTimeout(500);
+        if (moved && JSON.stringify(await places()) !== was) break;
       }
-      check((await firstRanked()) !== top, "ranking by another stat re-sorts the cast", `${top} stayed first`);
-      check(!!sorted && sorted.anims.some((a) => a.includes("nd-flip")), "each face moves to its new place (Flip)", JSON.stringify(sorted && sorted.anims.slice(0, 4)));
-      await page.locator("[data-view=heat]").click();
-      await page.waitForTimeout(500);
-      check(await page.locator("table").isVisible(), "By episode switches in");
-      await fits("Cast, By episode");
-      await page.screenshot({ path: path.join(out, "cast-heat.png") });
-      await page.goto(`${BASE}/show/${sid}/cast?rank=votedWithMajority`, { waitUntil: "networkidle" });
-      await page.locator("[data-rank]").waitFor();
-      check((await page.locator("[data-view=rank]").getAttribute("aria-selected")) === "true", "?rank= opens Rank (the stats page's link)");
+      check(moved > 0 && JSON.stringify(await places()) !== was, "sorting by a night glides the rows to their new places", String(moved));
+      await fits("Castaways, a stat by episode");
+      await page.screenshot({ path: path.join(out, "cast-nights.png") });
+      await page.goto(`${BASE}/show/${sid}/cast`, { waitUntil: "networkidle" });
     });
 
     // ---- Chat ----

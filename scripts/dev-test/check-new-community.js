@@ -398,6 +398,8 @@ function fullAnswer(prompt, { danny = true, eric = true, devin = true } = {}) {
     await j.page.goto(`${j.BASE}/show/${sid}/cast`);
     await j.page.locator("[data-cast='Danny']").first().waitFor({ timeout: 20000 });
     await j.page.locator("[data-cast='Danny']").first().click();
+    // His page, and his story on it (docs/PLAN-every-stat.md).
+    await j.page.locator('[data-door="story"]').click();
     await j.page.locator("[data-story]").waitFor();
     await j.page.locator("[data-story-ep='6'] [data-unsure]").waitFor({ timeout: 10000 }).catch(() => {});
     check((await j.page.locator("[data-story-ep='6'] [data-unsure='reported']").count()) === 1, "Danny's story: Episode 6 marked 1 source");

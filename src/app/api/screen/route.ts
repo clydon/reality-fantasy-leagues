@@ -28,6 +28,7 @@ const LOADERS: Record<ScreenPart, () => Promise<{ GET: unknown }>> = {
   "/api/seasons/[seasonId]/archive": () => import("@/app/api/seasons/[seasonId]/archive/route"),
   "/api/seasons/[seasonId]/polls": () => import("@/app/api/seasons/[seasonId]/polls/route"),
   "/api/seasons/[seasonId]/stats": () => import("@/app/api/seasons/[seasonId]/stats/route"),
+  "/api/seasons/[seasonId]/every-stat": () => import("@/app/api/seasons/[seasonId]/every-stat/route"),
   "/api/seasons/[seasonId]/trivia": () => import("@/app/api/seasons/[seasonId]/trivia/route"),
   "/api/seasons/[seasonId]/how-it-works": () => import("@/app/api/seasons/[seasonId]/how-it-works/route"),
   "/api/seasons/[seasonId]/chat/unread": () => import("@/app/api/seasons/[seasonId]/chat/unread/route"),

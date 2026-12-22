@@ -371,6 +371,11 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Every stat, built** (branch `episodes-round`, ships in release 2; the user, 2026-12-21: "Yes build stats as shown"): Castaways' Stats, its pages, the ways in from Tonight, the hub and any
+  castaway's sheet, motion, the check and its one batch. Story https://claude.ai/artifact/RRD5UcH3sAQvSFwH4R13zo. **Next, the main session's:** merge it with `tonight-motion` (the Episodes tab), then walk the
+  doors between the two both ways and Back; then Thien's Episode 11 vote. [PLAN-every-stat.md](PLAN-every-stat.md), "Noticed". It also stops the page behind from fading back over a new one, app-wide.
+- **Episodes tab, round 2** (2026-12-21, the same branch): the combined design and the season grid, liked by the user and being built in rfl-reddit.
+  docs/design-round/episodes-round2.md. Round 1, below, is superseded.
 - **Episodes tab, a design round** (2026-12-21, branch `episodes-round`, dev-only lab): three directions, the check run, recommended B (a
   row a moment) with C (the season grid) as its second view. **Waits on the user:** which direction, and how fast a fix is checked.
   docs/design-round/episodes-shape.md, "After the check"; story https://claude.ai/artifact/W65XipSPZ4LthrwNZWH9Vb.

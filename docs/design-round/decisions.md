@@ -5867,3 +5867,19 @@ docs/PLAN-episodes-tab.md, "Part 5" and "Part 6, as built"; docs/design-round/ep
 
 Checks: tsc, eslint (style baseline), the unit set, fix-proof (twice), check-result-fixes, check-episodes-fix, check-episodes-tab, check-desk-readonly, the old checks as
 the plan lists them. The long checks run on the merge.
+
+## 2026-12-22 · Every stat, built: the doors, motion and the check
+
+docs/PLAN-every-stat.md, parts 3 to 5. The user, on the story: "Yes build stats as shown"; on every door: "the tap in should be contextual."
+Impeccable shape, animate, clarify and critique; phone first at 390.
+- **A number is the same on both sides of a door.** Tonight's boards and the hub's By the numbers are worked out of Castaways' own book, so names got
+  shorter there too ("Won Reward") and votes count votes.
+- **Someone on a board opens the stat on them,** not their sheet. A face anywhere else on Tonight still opens the sheet.
+- **A door keeps the view you use** (Totals or By episode), except from a sheet's stat board, which leads to the nights.
+- **How far a number is in goes with it everywhere** ("through Ep 11").
+- **"Never did" counts whoever was still there the first time it happened,** and says how many had already left.
+- **Red is went home. Green is how much, or voted right.** Never green for leaving.
+- **Only a sort moves.** Everything else about a stat is read.
+
+Checks: tsc, eslint (style baseline), the unit set, check-every-stat (every stage), check-every-stat-pages, check-new-stats, check-desk-readonly,
+check-cast-props. No long checks: no scoring, rulebook or engine-scored results read changed.

@@ -9,19 +9,19 @@
 //     someone banished; jordan (on 4, privately) sees through 3; casey (not following) nothing; a couch you're not on
 //     is refused; a show you don't play has each episode's who went home and what happened; a result accepted since
 //     is counted on the next read;
-//   - the Cast tab at 390 as alex: Faces by tribe (and Out), Your team, a face's story, Rank by a stat by its full
-//     name, a pattern, the episode slider (a range asks again, By episode shows its columns), Compare two, Share
-//     (posted to the couch's chat), ?rank= and &from=&to=;
-//   - Tonight's Stats card: the stat of the week opens the stats page at it, sorted, which links into Rank; All N stats;
-//   - the hub's By the numbers: real stat cards and rows, a row opens that show's stats page over the hub, back
-//     returns to By the numbers; the couch accolades are the only Preview there;
-//   - sam's slider stops at 3; riley's Traitors Cast groups Still in / Out with a role on the banished;
+//   - Castaways at 390 as alex (docs/PLAN-every-stat.md): Faces by tribe (and Out), a face opens their page, whose story is the castaway's
+//     sheet, an episode a row; Stats, whose stat ranks everyone by the results counted above, by episode a column each; who and when;
+//     an older ?rank= link opens the stat;
+//   - Tonight's stats: the stat of the week and a board's person open that stat's page, with the same number; All N stats, Castaways' Stats;
+//   - the hub's By the numbers: a row opens that show's stat, back returns to By the numbers; the couch accolades beside them;
+//   - sam's nights stop at 3; riley's Traitors: Still in / Out, a role on the banished, nobody's who's still in;
 //   - nothing wider than the screen, no page errors.
 // Screenshots of each go to <outDir>.
 //
 //   npm run dev                                                  (in another terminal)
 //   node scripts/dev-test/check-new-stats.js <outDir> [--width=390] [--keep]
 //
+// Castaways' own pages by use: check-every-stat-pages.js; their numbers on real seasons: check-every-stat.js.
 // Brings new-fixture.js up and takes it down (--keep leaves it); touches zt-nd rows only; refuses a non-local
 // database. Prints PASS/FAIL.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -146,155 +146,133 @@ const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringi
       check(wide <= 0, `${where}: nothing wider than the screen`, `${wide}px over`);
     };
     const shot = (name, p = page) => p.screenshot({ path: path.join(out, `${name}.png`) });
-    const dialog = (p = page) => p.locator("[role=dialog]:visible").last();
-    const closeSheet = async () => {
-      await page.keyboard.press("Escape");
-      await page.waitForTimeout(500);
+    const pageOf = (k, p = page) => p.locator(`[data-every-stat="${k}"]`).first().waitFor({ timeout: 30_000 });
+    const closeSheet = async (p = page) => {
+      await p.keyboard.press("Escape");
+      await p.waitForTimeout(500);
     };
-    const statsCalls = [];
-    page.on("request", (req) => req.url().includes("/stats") && statsCalls.push(req.url()));
 
     await page.goto(`${BASE}/show/${sid}/cast`, { waitUntil: "networkidle" });
     await page.locator("[data-explorer]").waitFor({ timeout: 30_000 });
     check((await page.locator("[data-preview]").count()) === 0, "the Cast tab has no Preview left");
     check((await page.locator("[data-group]").evaluateAll((els) => els.map((e) => e.dataset.group))).join() === "Toka,Savu,Dina,Out", "Faces: by tribe, then Out");
     check((await page.locator("[data-cast]").count()) === 18, "Faces shows the whole cast");
-    check((await page.getByText("Your team").count()) > 0, "alex's castaways say Your team");
-    check(/Out · Ep 5/.test((await page.locator('[data-group="Out"]').textContent()) || ""), "who's out says when");
-    await fits("Cast, Faces");
+    check((await page.locator('[data-group="Out"] [data-cast-line]').allInnerTexts()).some((x) => /Ep 5/.test(x)), "who's out says when");
+    await fits("Castaways, Faces");
     await shot("cast-faces");
     await page.locator('[data-group="Toka"] [data-cast]').first().click();
+    await pageOf("person");
+    await page.waitForTimeout(400);
+    check(/Still in/.test(await page.locator("[data-person-page]").innerText()) && (await page.locator("[data-their-stat]").count()) > 2, "a face opens their page: still in, and their stats");
+    await fits("a person's page");
+    await shot("cast-person");
+    await page.locator('[data-door="story"]').click();
     await page.locator("[data-story]").waitFor();
     await page.waitForTimeout(400);
-    check(/up to Episode 5/.test((await dialog().textContent()) || "") && (await page.locator("[data-story] .type-num.grid").count()) === 5, "a face opens their story, an episode a row");
+    check((await page.locator("[data-story-ep]").count()) === 5 && (await page.locator("[data-whole-person]").count()) === 0, "their story is the castaway's sheet, an episode a row, with no way to the page it's over");
     await shot("cast-story");
     await closeSheet();
 
-    await page.locator("[data-view=rank]").click();
-    await page.waitForTimeout(400);
-    const firstRanked = () => page.locator("[data-rank] [data-cast]").first().getAttribute("data-cast");
-    const topPoints = await firstRanked();
-    check((await page.locator("[data-points-from]").innerText()) === "Points as Lineup League counts them", "Rank by points says whose points they are");
-    await page.locator('select[aria-label="Ranked by"]').selectOption("votedWithMajority");
-    await page.waitForTimeout(600);
-    check((await page.locator("[data-rank]").getAttribute("data-rank")) === "votedWithMajority" && (await page.locator('select[aria-label="Ranked by"]').locator("option:checked").textContent()) === "Voted with the majority", "Rank by a stat's full name");
-    const leader = a.cast.filter((c) => c.out === null).sort((x, y) => (y.counts.votedWithMajority || 0) - (x.counts.votedWithMajority || 0))[0];
-    check((await firstRanked()) === leader.first || (leader.counts.votedWithMajority || 0) === (a.cast.find((c) => c.first === (topPoints)).counts.votedWithMajority || 0), "the most votes with the majority leads", `${await firstRanked()} vs ${leader.first}`);
-    await shot("cast-rank");
-    const pattern = page.locator("[data-pattern]").first();
-    const patternStat = await pattern.getAttribute("data-pattern");
-    await pattern.click();
-    await page.waitForTimeout(600);
-    check((await page.locator("[data-rank]").getAttribute("data-rank")) === patternStat, "a pattern opens the Rank that shows it", patternStat);
-    await page.locator('select[aria-label="Ranked by"]').selectOption("points");
-    await page.locator('select[aria-label="Show"]').selectOption("all");
-    await page.waitForTimeout(400);
-
-    await page.locator("[data-compare]").click();
-    await page.locator("[data-rank] [data-cast]").nth(0).click();
-    await page.locator("[data-rank] [data-cast]").nth(1).click();
-    await page.locator("[data-compare-sheet]").waitFor();
-    await page.waitForTimeout(400);
-    check((await page.locator("[data-compare-sheet] .grid").count()) === a.stats.length, "Compare two: side by side on every stat");
-    await shot("cast-compare");
+    await page.goto(`${BASE}/show/${sid}/cast`, { waitUntil: "networkidle" });
+    await page.locator('[data-two-way="stats"]').click();
+    await pageOf("home");
+    check((await page.locator("[data-leader]").count()) >= 1, "Stats: who leads what");
+    await fits("Castaways, Stats");
+    await shot("cast-stats");
+    await page.locator('[data-stat="votedWithMajority"]').click();
+    await pageOf("stat");
+    const top = Math.max(...a.cast.map((c) => c.counts.votedWithMajority || 0));
+    const rows = await page.locator("[data-total]").evaluateAll((els) => els.map((e) => [e.dataset.total, Number(e.querySelector("b.type-num").textContent)]));
+    check(rows.length > 1 && rows[0][1] === top && rows.every(([name, n], i) => n === a.cast.find((c) => c.name === name).counts.votedWithMajority && (!i || rows[i - 1][1] >= n)), "a stat ranks everyone who has it, each by the season's own count", JSON.stringify(rows.slice(0, 4)));
+    await shot("cast-stat");
+    await page.locator('[data-by="episode"]').click();
+    check((await page.locator("[data-grid-ep]").count()) === 5, "by episode: a column per episode, 1 to 5");
+    await fits("a stat, by episode");
+    await shot("cast-nights");
+    await page.locator("[data-filter]").click();
+    await page.locator('[data-stat-of="in"]').click();
     await closeSheet();
+    const inNow = new Set(a.cast.filter((c) => c.out === null).map((c) => c.name));
+    check((await page.locator("[data-grid-row]").evaluateAll((els) => els.map((e) => e.dataset.gridRow))).every((n) => inNow.has(n)), "Still in: nobody who's left");
+    await page.goto(`${BASE}/show/${sid}/cast?rank=zeroVotesSafe`, { waitUntil: "networkidle" });
+    await page.locator('[data-stat-page="zeroVotesSafe"]').waitFor({ timeout: 20_000 });
+    check(true, "an older ?rank= link opens the stat");
 
-    const before = (await pool.query(`SELECT count(*)::int AS n FROM chat_messages WHERE league_id = ANY($1::uuid[])`, [Object.values(fx.leagues)])).rows[0].n;
-    await page.locator("[data-share]").click();
-    await page.waitForTimeout(1200);
-    const posted = (await pool.query(`SELECT text FROM chat_messages WHERE league_id = ANY($1::uuid[]) ORDER BY created_at DESC LIMIT 1`, [Object.values(fx.leagues)])).rows[0];
-    const after = (await pool.query(`SELECT count(*)::int AS n FROM chat_messages WHERE league_id = ANY($1::uuid[])`, [Object.values(fx.leagues)])).rows[0].n;
-    check(after === before + 1 && /stats · ranked by points · Episodes 1–5/.test(posted?.text || ""), "Share this posts the view to the couch's chat", posted && posted.text);
-
-    // The slider: a range asks again, and By episode follows it.
-    await page.locator("[data-view=heat]").click();
-    await page.waitForTimeout(400);
-    check((await page.locator("[data-heat] thead th").count()) === 5 + 2, "By episode: a column per episode, 1 to 5");
-    await shot("cast-heat");
-    statsCalls.length = 0;
-    const fromThumb = page.locator('input[aria-label="From episode"]');
-    await fromThumb.focus();
-    await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("ArrowRight");
-    await page.waitForTimeout(1200);
-    check((await page.locator("[data-range]").textContent()) === "3 – 5" && statsCalls.some((u) => /from=3&to=5/.test(u)), "the slider's range asks again (from=3&to=5)", statsCalls.join(" "));
-    check((await page.locator("[data-heat] thead th").count()) === 3 + 2, "By episode shows only the range's episodes");
-    await fits("Cast, By episode");
-    await shot("cast-heat-range");
-
-    await page.goto(`${BASE}/show/${sid}/cast?rank=zeroVotesSafe&from=2&to=4`, { waitUntil: "networkidle" });
-    await page.locator("[data-rank]").waitFor();
-    check((await page.locator("[data-rank]").getAttribute("data-rank")) === "zeroVotesSafe" && (await page.locator("[data-range]").textContent()) === "2 – 4", "?rank=&from=&to= opens that view (Share's link)");
-
-    // ---- Tonight's Stats card and the stats page ----
-    await page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "networkidle" });
-    const card = page.locator("[data-stats-card]");
-    await card.waitFor({ timeout: 20_000 });
-    await card.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(300);
-    // The stat of the week sits in Last time since 2026-11-21 (the user: picked from your latest episode, so it's what happened last time).
-    const plate = page.locator("[data-last-time] [data-stat-week]");
-    check((await card.locator("[data-preview]").count()) === 0 && (await plate.getByText("Stat of the week").count()) === 1 && (await card.locator("[data-stat-week]").count()) === 0, "Tonight's Stats card is real, its stat of the week in Last time");
-    await card.screenshot({ path: path.join(out, "tonight-stats-card.png") });
+    // ---- Tonight's stats ----
+    const board = page.locator("[data-a2-stats]");
+    const toBoard = async () => {
+      await page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "networkidle" });
+      await board.waitFor({ timeout: 20_000 });
+      await board.scrollIntoViewIfNeeded();
+      await page.locator("[data-stat-week]").waitFor({ timeout: 20_000 });
+      await page.waitForTimeout(300);
+    };
+    await toBoard();
+    check((await page.getByText("Stat of the week").count()) === 1 && (await page.locator("[data-board]").count()) === 2, "Tonight: the stat of the week and two boards");
+    await board.screenshot({ path: path.join(out, "tonight-stats.png") });
+    const plate = page.locator("[data-stat-week]");
     const week = await plate.getAttribute("data-stat-week");
-    await plate.scrollIntoViewIfNeeded();
+    const said = /· ([\d,.]+) /.exec(await plate.innerText())?.[1];
     await plate.click();
-    await page.locator("[data-stats-page] [data-stat-section]").first().waitFor();
-    await page.waitForTimeout(500);
-    check(page.url().includes("page=stats") && page.url().includes(`stat=${week}`) && (await page.locator("[data-stats-page] [data-stat-section]").first().getAttribute("data-stat-section")) === week, "the stat of the week opens the stats page sorted by it", page.url());
-    const focusedRows = await page.locator(`[data-stat-section="${week}"] [data-board-row]`).count();
-    check(focusedRows === a.cast.filter((c) => (c.counts[week] || 0) > 0).length, "the stat you came for lists everyone who has it", `${focusedRows}`);
-    check((await page.locator("[data-stat-section]:not([data-focused]) ").first().locator("[data-board-row]").count()) <= 5, "the other stats, top five each");
-    await fits("the stats page");
-    await shot("stats-page");
-    await page.locator("[data-rank-link]").click();
-    await page.waitForURL(`**/show/${sid}/cast?rank=${week}`);
-    await page.locator("[data-rank]").waitFor();
-    check((await page.locator("[data-rank]").getAttribute("data-rank")) === week, "See everyone ranked by this: the Cast tab's Rank");
-    await page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "networkidle" });
+    await pageOf("stat");
+    await page.locator('[data-by="totals"]').click();
+    const first = (await page.locator("[data-total] b.type-num").first().innerText()).trim();
+    check((await page.locator("[data-stat-page]").getAttribute("data-stat-page")) === week && first === said, "the stat of the week opens that stat, its number the plate's", `${week}: ${said}, ${first}`);
+    await toBoard();
+    const one = page.locator("[data-board] [data-board-person]").nth(1);
+    const who = await one.getAttribute("data-board-person");
+    await one.click();
+    await pageOf("stat");
+    check(new URL(page.url()).searchParams.get("who") === who, "someone on a board opens the stat on them", page.url());
+    await toBoard();
     await page.locator("[data-all-stats]").click();
-    await page.locator("[data-stats-page] [data-stat-section]").first().waitFor();
-    check((await page.locator("[data-stats-page] [data-focused]").count()) === 0 && (await page.locator("[data-stats-page] [data-stat-section]").count()) === a.stats.length - 1, "All N stats: every stat, top five each");
+    await pageOf("home");
+    check(new URL(page.url()).pathname === `/show/${sid}/cast`, "All N stats: Castaways, on Stats");
     await page.goBack();
-    await page.waitForTimeout(500);
-    check(!page.url().includes("page=stats"), "back closes the stats page");
+    await board.waitFor({ timeout: 20_000 });
+    check(/\/tonight$/.test(new URL(page.url()).pathname), "the phone's back is Tonight");
 
     // ---- the hub's By the numbers ----
     await page.goto(`${BASE}/home?page=numbers`, { waitUntil: "networkidle" });
     await page.locator("[data-numbers-row]").first().waitFor({ timeout: 20_000 });
-    check(
-      (await page.locator("[data-stat-deck] button").count()) >= 1 && (await page.locator("[role=dialog] [data-accolade]").count()) >= 1 && (await page.locator("[role=dialog] [data-preview]").count()) === 0,
-      "By the numbers: real stat cards and the couch's accolades (step 8), nothing in Preview"
-    );
+    check((await page.locator("[data-stat-deck] button").count()) >= 1 && (await page.locator("[role=dialog] [data-accolade]").count()) >= 1, "By the numbers: stat cards and the couch's accolades");
     await fits("By the numbers");
     await shot("hub-numbers");
     const row = page.locator(`[data-numbers-show="${sid}"] [data-numbers-row]`).first();
     const rowStat = await row.getAttribute("data-numbers-row");
     await row.click();
-    await page.waitForURL((u) => u.searchParams.get("page") === "stats");
-    await page.locator("[data-stats-page] [data-stat-section]").first().waitFor();
-    check(new URL(page.url()).searchParams.get("season") === sid && (await page.locator("[data-stats-page] [data-stat-section]").first().getAttribute("data-stat-section")) === rowStat && (await page.getByRole("heading", { name: "ZT Survivor stats" }).count()) === 1, "a row opens that show's stats page over the hub, sorted by it");
-    await shot("hub-stats-page");
-    await page.goBack();
-    await page.waitForTimeout(600);
-    check(new URL(page.url()).searchParams.get("page") === "numbers", "back returns to By the numbers");
+    await pageOf("stat");
+    await page.waitForTimeout(500);
+    check((await page.locator("[data-stat-page]").getAttribute("data-stat-page")) === rowStat && /By the numbers/.test(await page.locator("[data-back]").innerText()), "a row opens that show's stat, and Back says By the numbers", page.url());
+    await shot("hub-stat");
+    await page.locator("[data-back]").click();
+    await page.locator("[data-numbers-row]").first().waitFor({ timeout: 20_000 });
+    check(new URL(page.url()).searchParams.get("page") === "numbers", "and goes there");
 
-    // ---- sam's slider, riley's Traitors ----
+    // ---- sam's nights, riley's Traitors ----
     const sb = await open({ user: fixture.username("sam"), pass: fixture.PASSWORD, width, height: 844 });
     closers.push(sb.close);
-    await sb.page.goto(`${sb.BASE}/show/${sid}/cast`, { waitUntil: "networkidle" });
-    await sb.page.locator("[data-explorer]").waitFor({ timeout: 30_000 });
-    check((await sb.page.locator('input[aria-label="To episode"]').getAttribute("max")) === "3", "sam's slider stops at Episode 3");
+    await sb.page.goto(`${sb.BASE}/show/${sid}/cast/stats/votedOut?by=episode`, { waitUntil: "networkidle" });
+    await sb.page.locator("[data-season-grid]").waitFor({ timeout: 30_000 });
+    check((await sb.page.locator("[data-grid-ep]").count()) === 3, "sam's nights stop at Episode 3");
     await shot("cast-sam", sb.page);
     const rb = await open({ user: fixture.username("riley"), pass: fixture.PASSWORD, width, height: 844 });
     closers.push(rb.close);
     await rb.page.goto(`${rb.BASE}/show/${tid}/cast`, { waitUntil: "networkidle" });
     await rb.page.locator("[data-explorer]").waitFor({ timeout: 30_000 });
     const groups = await rb.page.locator("[data-group]").evaluateAll((els) => els.map((e) => e.dataset.group));
-    const options = await rb.page.locator('select[aria-label="Show"] option').allTextContents();
-    check(groups.join() === "Still in,Out" && options.join() === "Everyone,Still in,Out", "Traitors: Still in / Out, and no faction to filter by", `${groups} | ${options}`);
-    check(/Out · Ep 2 · Traitor/.test((await rb.page.locator('[data-cast="Ivo"]').textContent()) || "") && !/Traitor|Faithful/.test((await rb.page.locator('[data-group="Still in"]').textContent()) || ""), "the banished Traitor says so; nobody still in does");
+    check(groups.join() === "Still in,Out", "Traitors: Still in / Out, never by faction", `${groups}`);
+    check(!/Traitor|Faithful/.test((await rb.page.locator('[data-group="Still in"]').textContent()) || ""), "nobody still in says a role");
+    await rb.page.locator('[data-cast="Ivo"]').click();
+    await pageOf("person", rb.page);
+    await rb.page.locator('[data-door="story"]').click();
+    await rb.page.locator("[data-story]").waitFor();
+    check(/Traitor/.test(await rb.page.locator("[data-cast-sheet]").innerText()), "the banished Traitor's story says so");
+    await closeSheet(rb.page);
+    await rb.page.locator("[data-back]").click();
     await rb.page.locator('[data-cast="Hana"]').click();
+    await pageOf("person", rb.page);
+    await rb.page.locator('[data-door="story"]').click();
     await rb.page.locator("[data-story]").waitFor();
     check(/stays secret until they leave/.test((await rb.page.locator("[data-role]").textContent()) || ""), "a story keeps someone's role secret while they're in");
     await fits("Traitors Cast", rb.page);

@@ -1,0 +1,475 @@
+import { listed, partName, sum, voteWords } from "@/new/show/record/moments";
+
+// Every stat of a season (docs/PLAN-every-stat.md; the design: docs/design-round/every-stat.md), worked out of one read of it
+// (server/every-stat.ts): what someone has on a night (a cell), what that adds up to, who leads it and where anyone stands. The list is what
+// the season's rulebook counts, never typed by hand; four more are worked out for any show whose people vote someone out (votes survived,
+// votes against, the most in a night, voted right) and one is who voted for whom. Pure (tests/every-stat.test.js).
+
+// ---------- the read ----------
+
+/** One thing the season's rulebook counts, whether or not anyone has it yet. */
+export interface StatRead {
+  key: string;
+  label: string;
+  /** The rulebook's whole sentence, and its short name. */
+  full: string;
+  short: string;
+  /** A setback (the rulebook's: it costs points, or says they were in danger). */
+  bad?: true;
+  /** It gives away a secret role, so it's only told of people who've left. */
+  secret?: true;
+}
+/** A part of the show and what it counts. */
+export interface PartRead {
+  id: string;
+  label: string;
+  full: string;
+  stats: StatRead[];
+  /** The show's vote: its four counts by what they are (got none, got some and stayed, with and against the majority), where it has them. */
+  vote?: { none: string | null; stayed: string | null; right: string | null; wrong: string | null };
+}
+/** One night's votes: how many against each person, and who wrote down whom where the pages say. */
+export interface VoteNight {
+  ep: number;
+  /** Someone was voted out (or could have been) and the votes are in: never read an absent one as nobody getting any. */
+  known: boolean;
+  against: [who: number, votes: number][];
+  wrote: [by: number, to: number][];
+  /** Whoever left by the vote (never someone murdered or who quit the same night). */
+  out: number[];
+}
+export interface EveryStat {
+  /** The last episode you've seen. */
+  mark: number;
+  people: { name: string; first: string; photo: string | null; out: number | null; finish: "won" | "final" | null }[];
+  parts: PartRead[];
+  /** Who did what on which night, and how many: people by their place in `people`. */
+  did: [ep: number, who: number, key: string, n: number][];
+  left: [ep: number, who: number][];
+  /** Episodes you've seen with no results in, and with only who went home. */
+  missing: number[];
+  early: number[];
+  votes: VoteNight[];
+  /** Your own games' points, a night at a time. */
+  games: { id: string; name: string; nights: [ep: number, who: number, points: number][] }[];
+  /** The season's turning points, for the span ("Merged"). */
+  turns: { label: string; from: number }[];
+}
+
+// ---------- the book ----------
+
+/** What a night says: a number, a yes, a miss (a wrong vote), none, not there at all (a vote they weren't at), or "not in yet" (never a zero
+ *  for what nobody knows). */
+export type Cell = { k: "num" | "yes" | "miss"; v: number } | { k: "none" } | { k: "away" } | { k: "unknown" };
+/** How its nights read: a count a night, yes or no, right out of tries, or who was written down. */
+export type Unit = "count" | "once" | "share" | "faces";
+
+export interface Stat {
+  key: string;
+  label: string;
+  /** Under its name, only where the name doesn't say it all. */
+  def?: string;
+  /** The table's head. */
+  short: string;
+  part: string;
+  unit: Unit;
+  /** What the number is, when it isn't times: "votes", "points". */
+  noun?: [one: string, many: string];
+  /** Its name on one night, where that differs from a season's ("Got no votes"). */
+  night?: string;
+  /** Everything someone might type for it. */
+  words: string;
+  cell: (name: string, ep: number) => Cell;
+  /** Whose number doesn't add up (the most in one night). */
+  most?: boolean;
+  bad?: boolean;
+  /** Told only of people who've left, so whoever has the most isn't known: it never says who leads. */
+  secret?: boolean;
+  /** The results that are this stat, by the id the Episodes tab knows them by. */
+  types: string[];
+}
+export interface StatPart {
+  id: string;
+  label: string;
+  stats: Stat[];
+}
+export interface Person {
+  name: string;
+  /** What the season calls them ("Kilby"). */
+  first: string;
+  photo: string | null;
+  /** The last episode they were in. */
+  last: number;
+  home: boolean;
+  /** Drawn in grey: they've gone home and others are still in. Once the season's over everyone's in colour again. */
+  grey: boolean;
+}
+export interface Book {
+  parts: StatPart[];
+  all: Stat[];
+  by: Map<string, Stat>;
+  /** The four parts with the most going on, each by its own result: who leads what. */
+  favourites: Stat[];
+  people: Person[];
+  who: Map<string, Person>;
+  mark: number;
+  /** A result's own type to the stat that counts it (votes survived is counted in votes, not nights). */
+  statOf: (type: string) => Stat | undefined;
+  wrote: Map<number, [by: string, to: string][]>;
+  gone: Map<number, string[]>;
+  /** Whoever the vote sent home each night. */
+  votedOut: Map<number, string[]>;
+  /** Who cancelled votes each night: "survived" means something else then. */
+  cancelled: Map<number, string[]>;
+  /** Nights whose pages count votes against someone without saying whose (two votes in one night, usually). */
+  unnamed: number[];
+  winner: Person | null;
+  turns: EveryStat["turns"];
+}
+
+export const VOTES = { stayed: "votes:stayed", against: "votes:against", most: "votes:most", right: "votes:right", chart: "votes:chart" };
+export const isPoints = (s: Stat) => s.key.startsWith("points:");
+const NONE: Cell = { k: "none" };
+const AWAY: Cell = { k: "away" };
+const UNKNOWN: Cell = { k: "unknown" };
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** The rulebook's sentence as a person says it over a season, its part by the name people use ("Tribe won the Immunity challenge": "Tribe won
+ *  Immunity"). `part`: the part's own whole name. */
+export function sayStat(label: string, part = ""): string {
+  const said = label
+    .replace(/^received votes at .+ and survived$/i, "Got votes and stayed")
+    .replace(/^zero votes at .+$/i, "Nights with no votes")
+    .replace(/^each (.+?) received$/i, (_, x: string) => `${cap(x)}s`);
+  const at = part && partName(part) !== part ? said.toLowerCase().indexOf(` the ${part.toLowerCase()}`) : -1;
+  return at < 0 ? said : `${said.slice(0, at)} ${partName(part)}${said.slice(at + part.length + 5)}`;
+}
+export const sayPart = (id: string, label: string) => (id === "anyTime" ? "Along the way" : id === "waysOut" && label === "Ways out" ? "How they left" : cap(partName(label)));
+
+/** What the vote's own counts mean, where their names could be taken two ways. */
+const sayVote = (four: NonNullable<PartRead["vote"]>, key: string): { def?: string } =>
+  key === four.none ? { def: "At the vote, and nobody voted for them" } : key === four.right ? { def: "Voted the way most people did" } : key === four.wrong ? { def: "Voted another way from most people" } : {};
+
+/** `complete`: you've seen the season's last episode. */
+export function bookOf(read: EveryStat, complete: boolean): Book {
+  const { mark } = read;
+  const people = read.people.map((c): Person => ({ name: c.name, first: c.first, photo: c.photo, last: c.out ?? mark, home: c.out !== null && !c.finish, grey: !complete && c.out !== null && !c.finish }));
+  const at = (i: number) => people[i].name;
+  const count = new Map<string, number>();
+  const busiest = new Map<string, number>();
+  const nights = new Set<string>();
+  for (const [ep, who, key, n] of read.did) {
+    count.set(`${key}|${at(who)}|${ep}`, n);
+    busiest.set(key, Math.max(busiest.get(key) ?? 0, n));
+    nights.add(`${key}|${ep}`);
+  }
+  const had = (key: string | null, name: string, ep: number) => (key ? (count.get(`${key}|${name}|${ep}`) ?? 0) : 0);
+  const has = (key: string | null, ep: number) => !!key && nights.has(`${key}|${ep}`);
+  const missing = new Set(read.missing);
+  const early = new Set(read.early);
+  const group = <T,>(xs: [number, T][]) => {
+    const out = new Map<number, T[]>();
+    for (const [ep, x] of xs) out.set(ep, [...(out.get(ep) ?? []), x]);
+    return out;
+  };
+  const gone = group(read.left.map(([ep, who]) => [ep, at(who)]));
+  const votes = new Map(read.votes.map((v) => [v.ep, { known: v.known, against: new Map(v.against.map(([w, n]) => [at(w), n])), wrote: v.wrote.map(([a, b]): [string, string] => [at(a), at(b)]), out: v.out.map(at) }]));
+  const wrote = new Map([...votes].map(([ep, v]) => [ep, v.wrote]));
+  const votedOut = new Map([...votes].map(([ep, v]) => [ep, v.out]));
+  const four = read.parts.find((p) => p.vote)?.vote;
+  /** A night with a vote where nobody's recorded for this: its answer isn't in. */
+  const lacking = (key: string | null, ep: number) => !!four && ([four.right, four.none, four.stayed].some((k) => has(k, ep)) || votes.get(ep)?.known === false) && !has(key, ep);
+  const counted = [...votes.values()].some((v) => v.against.size);
+  const named = [...votes.values()].some((v) => v.wrote.length);
+  const went = (name: string, ep: number) => !!gone.get(ep)?.includes(name);
+  /** They were at that night's vote: they voted, got votes, or the record says how it went for them. */
+  const there = (n: string, ep: number) => !!four && (!!votes.get(ep)?.against.get(n) || !!wrote.get(ep)?.some(([by]) => by === n) || [four.none, four.stayed, four.right, four.wrong].some((k) => had(k, n, ep)));
+
+  const parts = read.parts.map((p): StatPart => {
+    const own = p.stats.map((s): Stat => {
+      const many = (busiest.get(s.key) ?? 0) > 1;
+      // A vote's own counts say more than none: the night's aren't in, or they weren't there.
+      const vote = !four || !p.vote ? null : s.key === four.right || s.key === four.wrong ? four.right : s.key === four.none ? four.none : null;
+      return {
+        key: s.key,
+        label: s.label,
+        ...(s.secret ? { def: "Told once someone has left", secret: true } : four && p.vote ? sayVote(four, s.key) : {}),
+        short: s.short,
+        part: p.label,
+        unit: many ? "count" : "once",
+        words: `${s.full} ${s.label} ${s.short} ${p.full} ${p.label} ${s.key.replace(/([A-Z])/g, " $1")}`,
+        types: [s.key],
+        ...(s.bad ? { bad: true } : {}),
+        ...(voteWords({ label: s.full }) !== s.full ? { night: voteWords({ label: s.full }) } : {}),
+        cell: (n, ep) => {
+          const v = had(s.key, n, ep);
+          if (v) return { k: many ? "num" : "yes", v };
+          if (missing.has(ep) || (early.has(ep) && p.id !== "waysOut")) return UNKNOWN;
+          return vote && lacking(vote, ep) ? UNKNOWN : vote && !there(n, ep) ? AWAY : NONE;
+        },
+      };
+    });
+    if (!p.vote || !four || (!counted && !named)) return { id: p.id, label: p.label, stats: own };
+    const say = (words: string) => `${words} vote votes voted ${p.full}`;
+    const out = (ep: number) => missing.has(ep) || votes.get(ep)?.known === false;
+    const against =
+      (keep: (n: string, ep: number) => boolean) =>
+      (n: string, ep: number): Cell => {
+        // The count isn't in, but the results can say someone got none.
+        if (out(ep)) return had(four.none, n, ep) ? NONE : UNKNOWN;
+        const v = votes.get(ep)?.against.get(n) ?? 0;
+        if (v) return keep(n, ep) ? { k: "num", v } : AWAY;
+        return there(n, ep) ? NONE : AWAY;
+      };
+    const vote: [string, string] = ["vote", "votes"];
+    const worked: Stat[] = counted
+      ? [
+          { key: VOTES.stayed, label: "Votes survived", def: "Votes against them, on nights they stayed", short: "Votes survived", part: p.label, unit: "count", noun: vote, words: say("got received votes against and stayed survived safe"), types: four.stayed ? [four.stayed] : [], cell: against((n, ep) => !went(n, ep)) },
+          { key: VOTES.against, label: "Votes against", def: "Every vote against them, the night they left too", short: "Votes against", part: p.label, unit: "count", noun: vote, words: say("votes against total received got all name written down"), types: [], bad: true, cell: against(() => true) },
+          { key: VOTES.most, label: "Most votes survived in a night", def: "Their biggest night that didn’t send them home", short: "Most survived in a night", part: p.label, unit: "count", noun: vote, most: true, words: say("most in one night survived biggest record single"), types: [], cell: against((n, ep) => !went(n, ep)) },
+        ]
+      : [];
+    const chart: Stat = {
+      key: VOTES.chart,
+      label: "Who voted for whom",
+      short: "",
+      part: p.label,
+      unit: "faces",
+      words: say("who voted for whom wrote name down history chart table"),
+      types: [],
+      cell: (n, ep) => (out(ep) ? UNKNOWN : wrote.get(ep)?.some(([by]) => by === n) ? { k: "yes", v: 1 } : there(n, ep) ? NONE : AWAY),
+    };
+    // From the names themselves, so this and the voting table can never disagree.
+    const right: Stat = {
+      key: VOTES.right,
+      label: "Voted right",
+      def: "Voted for whoever went home",
+      short: "Voted right",
+      part: p.label,
+      unit: "share",
+      words: say("voted right correct correctly majority accuracy share percent"),
+      types: [],
+      cell: (n, ep) => {
+        if (out(ep)) return UNKNOWN;
+        const to = wrote.get(ep)?.find(([by]) => by === n)?.[1];
+        return to ? (votedOut.get(ep)?.includes(to) ? { k: "yes", v: 1 } : { k: "miss", v: 0 }) : there(n, ep) ? NONE : AWAY;
+      },
+    };
+    return { id: p.id, label: p.label, stats: [...worked, ...(named ? [chart, right] : []), ...own.filter((s) => !(counted && s.key === four.stayed))] };
+  });
+  if (read.games.length)
+    parts.push({
+      id: "games",
+      label: "Your games",
+      stats: read.games.map((g): Stat => {
+        const points = new Map(g.nights.map(([ep, who, v]) => [`${at(who)}|${ep}`, v]));
+        return {
+          key: `points:${g.id}`,
+          label: `Points in ${g.name}`,
+          short: g.name,
+          part: "Your games",
+          unit: "count",
+          noun: ["point", "points"],
+          words: `points score scored ${g.name} game`,
+          types: [],
+          cell: (n, ep) => {
+            const v = points.get(`${n}|${ep}`) ?? 0;
+            return v ? { k: "num", v } : missing.has(ep) ? UNKNOWN : NONE;
+          },
+        };
+      }),
+    });
+
+  const over = allOf(mark);
+  const tally = (s: Stat) => sum(people.map((p) => Math.abs(totalOf(s, p, over))));
+  const tallies = new Map(parts.flatMap((p) => p.stats).map((s) => [s, tally(s)]));
+  // Whatever anyone has first, the rest under it in the same order; a part nobody has anything in yet goes under the ones they do.
+  for (const p of parts) p.stats = [...p.stats.filter((s) => tallies.get(s)! > 0), ...p.stats.filter((s) => !tallies.get(s))];
+  const any = (p: StatPart) => p.stats.some((s) => tallies.get(s)! > 0);
+  const full = parts.filter((p) => p.stats.length);
+  const kept = [...full.filter((p) => any(p) && p.id !== "games"), ...full.filter((p) => p.id === "games"), ...full.filter((p) => !any(p) && p.id !== "games")];
+  const all = kept.flatMap((p) => p.stats);
+  // The parts with the most going on, each by its own result: the votes, what's won, the first thing got, else its good news that happens most.
+  const facing = kept.filter((p) => !["waysOut", "finale", "games"].includes(p.id) && any(p)).map((p) => ({ ...p, stats: p.stats.filter((s) => !s.secret) }));
+  const size = (p: StatPart) => sum(p.stats.filter((s) => s.key !== VOTES.against && s.key !== VOTES.most).map((s) => tallies.get(s)!));
+  const lead = (p: StatPart) =>
+    p.stats.find((s) => s.key === VOTES.stayed) ??
+    p.stats.find((s) => /^won /i.test(s.label) && tallies.get(s)) ??
+    (p.id.startsWith("twist:") ? (p.stats[0] ?? null) : (p.stats.filter((s) => !s.bad).sort((a, b) => tallies.get(b)! - tallies.get(a)!)[0] ?? null));
+  // Someone has to lead it: a thing six people did once each says nothing about anyone.
+  const led = (s: Stat) => {
+    const rank = rankOf(s, people, over);
+    return rank.length === 1 || (rank.length > 0 && topOf(s, rank).length < rank.length);
+  };
+  const favourites = facing
+    .flatMap((p) => {
+      const s = lead(p);
+      return s && led(s) ? [{ p, s }] : [];
+    })
+    .sort((a, b) => size(b.p) - size(a.p))
+    .slice(0, 4)
+    .sort((a, b) => facing.indexOf(a.p) - facing.indexOf(b.p))
+    .map((x) => x.s);
+  const by = new Map(all.map((s) => [s.key, s]));
+  const cancels = new Set(read.parts.flatMap((p) => p.stats).filter((s) => /cancell?ed votes/i.test(s.full)).map((s) => s.key));
+  const won = read.people.findIndex((p) => p.finish === "won");
+  return {
+    parts: kept,
+    all,
+    by,
+    favourites,
+    people,
+    who: new Map(people.map((p) => [p.name, p])),
+    mark,
+    wrote,
+    gone,
+    votedOut,
+    cancelled: group(read.did.filter(([, , key]) => cancels.has(key)).map(([ep, who]) => [ep, at(who)])),
+    unnamed: read.votes.filter((v) => v.known && v.against.some(([w]) => !v.wrote.some(([, to]) => to === w))).map((v) => v.ep),
+    winner: won >= 0 ? people[won] : null,
+    turns: read.turns,
+    statOf: (type) => all.find((s) => s.types.includes(type)) ?? by.get(type),
+  };
+}
+
+// ---------- numbers ----------
+
+export const allOf = (mark: number) => Array.from({ length: mark }, (_, i) => i + 1);
+export const valueOf = (c: Cell) => (c.k === "num" || c.k === "yes" || c.k === "miss" ? c.v : 0);
+
+/** What someone's nights add up to: a sum, the most in one night, or (a share) how many were right. */
+export function totalOf(s: Stat, p: Person, eps: number[]): number {
+  const vs = eps.filter((e) => e <= p.last).map((e) => valueOf(s.cell(p.name, e)));
+  return s.most ? Math.max(0, ...vs) : sum(vs);
+}
+const triesOf = (s: Stat, p: Person, eps: number[]) => eps.filter((e) => e <= p.last && ["yes", "miss"].includes(s.cell(p.name, e).k)).length;
+/** Fewer tries than this is luck: they're listed after everyone with more. */
+export const FEW = 3;
+
+export interface Standing extends Person {
+  v: number;
+  /** A share's tries. */
+  tries: number;
+}
+/** Everyone with any of it, most first; a share by its rate, whoever had more tries first at a tie. */
+export function rankOf(s: Stat, people: Person[], eps: number[]): Standing[] {
+  const share = s.unit === "share";
+  const rows = people.map((p) => ({ ...p, v: totalOf(s, p, eps), tries: share ? triesOf(s, p, eps) : 0 })).filter((r) => (share ? r.tries > 0 : r.v !== 0));
+  if (share) return rows.sort((a, b) => Number(b.tries >= FEW) - Number(a.tries >= FEW) || b.v / b.tries - a.v / a.tries || b.tries - a.tries || a.name.localeCompare(b.name));
+  return rows.sort((a, b) => b.v - a.v || b.last - a.last || a.name.localeCompare(b.name));
+}
+const same = (a: Standing, b: Standing) => a.v === b.v && a.tries === b.tries;
+/** Whoever's on top, all of them at a tie. */
+export const topOf = (_: Stat, rank: Standing[]) => rank.filter((r) => same(r, rank[0]));
+export const nth = (n: number) => `${n}${["th", "st", "nd", "rd"][(n % 100 > 10 && n % 100 < 14) || n % 10 > 3 ? 0 : n % 10]}`;
+/** Where someone stands: "Most of anyone", "Tied for the most", "3rd", "Tied 3rd". */
+export function placeWords(s: Stat, rank: Standing[], name: string): string {
+  const i = rank.findIndex((r) => r.name === name);
+  if (i < 0) return "None";
+  const me = rank[i];
+  if (rank.length === 1) return "The only one";
+  if (s.unit === "share" && me.tries < FEW) return `Only ${me.tries} ${me.tries === 1 ? "vote" : "votes"}`;
+  const above = rank.slice(0, i).filter((r) => !same(r, me)).length;
+  const tied = rank.some((r) => r !== me && same(r, me));
+  const top = s.unit === "share" ? "best" : "most";
+  if (!above) return tied ? `Tied for the ${top}` : `${cap(top)} of anyone`;
+  return `${tied ? "Tied " : ""}${nth(above + 1)}`;
+}
+/** First, alone or tied, of enough people for that to mean something. */
+export const leads = (s: Stat, rank: Standing[], name: string) => {
+  const top = topOf(s, rank);
+  return rank.length > top.length && top.some((r) => r.name === name) && (s.unit !== "share" || rank[0].tries >= FEW);
+};
+const plain = (v: number) => `${v < 0 ? "−" : ""}${Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+/** A number as it's written: "10", "8 of 9", "−1.5", "12,500". */
+export const numberOf = (s: Stat, r: { v: number; tries: number }) => (s.unit === "share" ? `${r.v} of ${r.tries}` : plain(r.v));
+/** A night's number, for a square 20 px wide: "12.5k" where the whole of it can't fit. */
+export const nightNumber = (v: number) => (Math.abs(v) < 1000 ? plain(v) : `${v < 0 ? "−" : ""}${Math.abs(v) < 9950 ? Math.round(Math.abs(v) / 100) / 10 : Math.round(Math.abs(v) / 1000)}k`);
+
+const epsWords = (xs: number[], ep: string) => (xs.length ? `${ep} ${listed(xs.map(String), 9)}` : "");
+/** Where a total came from, in words: "1 in Ep 5, 8 in Ep 8"; a yes or no by its nights, "Ep 2, 7 and 10". `ep`: the show's word. */
+export function nightsOf(s: Stat, p: Person, over: number[], ep = "Ep"): string {
+  const at = over.filter((e) => e <= p.last).map((e) => ({ e, c: s.cell(p.name, e) }));
+  if (s.unit === "share") {
+    const wrong = at.filter((x) => x.c.k === "miss").map((x) => x.e);
+    return wrong.length ? `Wrong in ${epsWords(wrong, ep)}` : "Never wrong";
+  }
+  const hits = at.filter((x) => valueOf(x.c)).map((x) => ({ e: x.e, v: valueOf(x.c) }));
+  if (!hits.length) return "";
+  const most = Math.max(...hits.map((h) => h.v));
+  if (s.most) return epsWords(hits.filter((x) => x.v === most).map((x) => x.e), ep);
+  if (s.unit === "once" || hits.every((x) => x.v === 1)) return hits.length > 6 ? `${hits.length} episodes` : epsWords(hits.map((x) => x.e), ep);
+  if (hits.length > 3) return `Most in ${ep} ${hits.find((x) => x.v === most)!.e}: ${plain(most)}`;
+  // In the order they happened, as the bar beside it is cut.
+  return hits.map((x) => `${plain(x.v)} in ${ep} ${x.e}`).join(", ");
+}
+/** Who leads, in words: "Devin", "Mike and Lewis", "Lewis, Maggie and 3 more". */
+export function leadWords(s: Stat, rank: Standing[]): string {
+  const top = topOf(s, rank);
+  return rank.length === 1 ? `Only ${rank[0].first}` : listed(top.map((r) => r.first));
+}
+/** What tells of the season someone had, so a screen can say who leads it: never how they left, a game's points, who voted for whom, a secret's
+ *  half-told count, or the votes against someone told again. */
+export const tellingOf = (book: Pick<Book, "parts">): Stat[] =>
+  book.parts
+    .filter((p) => p.id !== "waysOut" && p.id !== "games")
+    .flatMap((p) => p.stats)
+    .filter((s) => s.unit !== "faces" && !s.secret && s.key !== VOTES.most && s.key !== VOTES.against);
+/** The stats worth a headline (Tonight's stat of the week, the hub's deck), best first: one your latest episode moved with one person alone
+ *  in front on two or more, then any with someone alone in front, then the rest by how many the leader has. A share's never one: right 3 of 3
+ *  isn't more than right 8 of 9. */
+export function newsOf(book: Pick<Book, "parts" | "people" | "mark" | "favourites">): { s: Stat; rank: Standing[]; clear: boolean }[] {
+  const over = allOf(book.mark);
+  return tellingOf(book)
+    .filter((s) => s.unit !== "share")
+    .map((s, i) => {
+      const rank = rankOf(s, book.people, over);
+      const clear = rank.length > 0 && rank[0].v >= 2 && topOf(s, rank).length === 1;
+      const fresh = book.people.some((p) => p.last >= book.mark && valueOf(s.cell(p.name, book.mark)));
+      return { s, rank, clear, i, score: clear ? (fresh ? 2 : 1) : 0 };
+    })
+    .filter((x) => (x.rank[0]?.v ?? 0) > 0)
+    .sort((a, b) => b.score - a.score || b.rank[0].v - a.rank[0].v || a.i - b.i)
+    // Two that come to the same people and numbers ("Won a shield", "Got a shield") are one headline: the one that leads Stats, else the first.
+    .filter((x, i, all) => {
+      const says = (y: typeof x) => y.rank.map((r) => `${r.name}:${r.v}`).join();
+      const same = all.filter((y) => says(y) === says(x));
+      return x === (same.find((y) => book.favourites.includes(y.s)) ?? same[0]);
+    })
+    .map(({ s, rank, clear }) => ({ s, rank, clear }));
+}
+/** What a number of it is, in words: "votes", "vote", "times", "time". */
+export const unitOf = (s: Stat, v: number) => (s.noun ? s.noun[Math.abs(v) === 1 ? 0 : 1] : v === 1 ? "time" : "times");
+/** The nights this stat isn't in for. */
+export const missingOf = (s: Stat, people: Person[], over: number[]) => over.filter((e) => people.some((p) => p.last >= e && s.cell(p.name, e).k === "unknown"));
+/** What else someone did on a night, by the stats' own names: never this one, how the vote's counts put it again, or how they left. */
+export function alsoOn(book: Book, s: Stat, name: string, ep: number): string[] {
+  return book.parts
+    .filter((p) => p.id !== "waysOut" && p.id !== "games")
+    .flatMap((p) => p.stats)
+    .filter((x) => x !== s && !x.key.startsWith("votes:") && !s.types.includes(x.key) && valueOf(x.cell(name, ep)))
+    .map((x) => x.night ?? x.label);
+}
+
+// ---------- finding one ----------
+
+const stem = (w: string) => w.replace(/(ing|ed|es|s)$/, "");
+const SKIP = new Set(["the", "a", "an", "and", "of", "to", "in", "on", "had", "has", "did", "who", "was"]);
+/** Stats that answer what was typed: every word of it, in any order and ending; the ones whose own name says it first. */
+export function findStats(book: Pick<Book, "all">, q: string): Stat[] {
+  const all = q.toLowerCase().split(/[^\w]+/).filter(Boolean);
+  const said = all.filter((w) => !SKIP.has(w));
+  const ws = (said.length ? said : all).map(stem).filter(Boolean);
+  if (!ws.length) return [];
+  const hit = (text: string) => {
+    const have = text.toLowerCase().split(/[^\w]+/);
+    return ws.every((w) => have.some((h) => h.startsWith(w)));
+  };
+  return book.all.filter((s) => hit(s.words) || hit(s.label)).sort((a, b) => Number(hit(b.label)) - Number(hit(a.label)));
+}
+/** People whose name was typed, from its second letter. */
+export function findPeople(book: Pick<Book, "people">, q: string): Person[] {
+  const said = q.trim().toLowerCase();
+  if (said.length < 2) return [];
+  return book.people.filter((p) => [p.name, p.first].some((n) => n.toLowerCase().startsWith(said) || n.toLowerCase().split(" ").some((x) => x.startsWith(said))));
+}

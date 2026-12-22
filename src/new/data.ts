@@ -65,6 +65,7 @@ import type { EpisodeBingo } from "@/lib/server/bingo";
 import type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
 import type { OnNow, Reaction, SessionWrite, TogetherAnswer, WatchCard, WatchRead } from "@/lib/server/watch-along";
 import type { ScoreIt } from "@/lib/server/score-it";
+import type { EveryStat } from "@/lib/stats/every";
 import type { ResultsRecord } from "@/lib/server/episode-record";
 import type { FixesRead, Outcome } from "@/lib/server/result-fixes";
 import type { FixChange, FixVerb } from "@/lib/game/result-fix";
@@ -858,6 +859,17 @@ export function useSeasonStats(seasonId: string, couchId: string | null, range: 
   });
 }
 
+/** Castaways' Stats: everything a show's season counts, as far as you've seen it (GET /api/seasons/[id]/every-stat; docs/PLAN-every-stat.md).
+ *  Under the stats' own key, so whatever makes them read again makes this. */
+export function useEveryStat(seasonId: string, couchId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "stats", seasonId, couchId, "every"],
+    queryFn: () => get<EveryStat>(`/api/seasons/${seasonId}/every-stat${couchId ? `?couch=${encodeURIComponent(couchId)}` : ""}`),
+    staleTime: 5 * 60_000,
+    enabled,
+  });
+}
+
 /** A league's players by the numbers (docs/PLAN-player-stats.md: the Players tab, a pick's Stats side); `hide`: the first held
  *  game's start, so nothing from it counts; `span`: a stretch of it ("w4", "d15": the answer's `spans`), asked again every few
  *  seconds while its games are still being read (`filling`), for three minutes at most (a span of most of a season: two or three
@@ -884,7 +896,7 @@ export function usePlayerGames(league: string | null, athlete: string | null, hi
   });
 }
 
-/** Several shows' stats at once, over all you've seen of each (By the numbers): the same reads as useSeasonStats. */
+/** Several sports' stats at once, over all you've seen of each (By the numbers): the same reads as useSeasonStats. */
 export function useStatsFor(seasonIds: string[], couchId: string | null, enabled = true) {
   return useQueries({
     queries: seasonIds.map((id) => ({
@@ -892,6 +904,17 @@ export function useStatsFor(seasonIds: string[], couchId: string | null, enabled
       queryFn: () => get<SeasonStats>(`/api/seasons/${id}/stats${couchId ? `?couch=${encodeURIComponent(couchId)}` : ""}`),
       staleTime: 5 * 60_000,
       enabled,
+    })),
+  });
+}
+
+/** Several shows' every stat at once (By the numbers): the same reads as useEveryStat. */
+export function useEveryStatFor(seasonIds: string[], couchId: string | null) {
+  return useQueries({
+    queries: seasonIds.map((id) => ({
+      queryKey: ["new-design", "stats", id, couchId, "every"],
+      queryFn: () => get<EveryStat>(`/api/seasons/${id}/every-stat${couchId ? `?couch=${encodeURIComponent(couchId)}` : ""}`),
+      staleTime: 5 * 60_000,
     })),
   });
 }

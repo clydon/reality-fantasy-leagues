@@ -3,8 +3,9 @@
 // Development only.
 import { listed, nth, partName, sum, type Call, type SeasonRecord } from "./moments";
 
-/** What a night says: a number, a yes, a miss (a wrong vote), nothing, or "not in yet" (never a zero for what nobody knows). */
-export type Cell = { k: "num" | "yes" | "miss"; v: number } | { k: "none" } | { k: "unknown" };
+/** What a night says: a number, a yes, a miss (a wrong vote), none, not there at all (a vote they weren't at), or "not in yet" (never a zero
+ *  for what nobody knows). */
+export type Cell = { k: "num" | "yes" | "miss"; v: number } | { k: "none" } | { k: "away" } | { k: "unknown" };
 /** How its nights read: a count a night, yes or no, right out of tries, or who was written down. */
 export type Unit = "count" | "once" | "share" | "faces";
 
@@ -53,10 +54,14 @@ export interface Book {
   gone: Map<number, string[]>;
   /** Whoever the vote sent home each night. */
   votedOut: Map<number, string[]>;
+  /** Nights whose pages count votes against someone without saying whose (two votes in one night, usually). */
+  unnamed: number[];
+  winner: Person | null;
 }
 
 export const VOTES = { stayed: "votes:stayed", against: "votes:against", most: "votes:most", right: "votes:right", chart: "votes:chart" };
 const NONE: Cell = { k: "none" };
+const AWAY: Cell = { k: "away" };
 const UNKNOWN: Cell = { k: "unknown" };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -64,7 +69,7 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 export function sayStat(label: string): string {
   return label
     .replace(/^received votes at .+ and survived$/i, "Got votes and stayed")
-    .replace(/^zero votes at .+$/i, "Got no votes")
+    .replace(/^zero votes at .+$/i, "Nights with no votes")
     .replace(/^each (.+?) received$/i, (_, x: string) => `${cap(x)}s`)
     .replace(/ the ([\w-]+(?: [\w-]+)?) (challenge|competition|ceremony)\b/i, " $1");
 }
@@ -102,6 +107,10 @@ export function bookOf(rec: SeasonRecord, cast: { name: string; out: number | nu
   const counted = rec.votes.some((v) => Object.keys(v.against).length);
   const wrote = new Map(rec.votes.map((v) => [v.ep, v.wrote]));
   const went = (name: string, ep: number) => !!gone.get(ep)?.includes(name);
+  const votedOut = new Map(rec.votes.map((v) => [v.ep, v.out]));
+  /** They were at that night's vote: they voted, got votes, or the record says how it went for them. */
+  const there = (n: string, ep: number) => !!four && (!!votes.get(ep)?.against[n] || !!wrote.get(ep)?.some(([by]) => by === n) || [four.none, four.stayed, four.right, four.wrong].some((t) => had(t, n, ep)));
+  const named = rec.votes.some((v) => v.wrote.length);
 
   const parts: StatPart[] = rec.parts.map((p) => {
     const part = sayPart(p.id, p.label);
@@ -120,7 +129,7 @@ export function bookOf(rec: SeasonRecord, cast: { name: string; out: number | nu
         types: [s.id],
         cell: (n, ep) => {
           const v = had(s.id, n, ep);
-          return v ? { k: top > 1 ? "num" : "yes", v } : unsure && missing(unsure, ep) ? UNKNOWN : NONE;
+          return v ? { k: top > 1 ? "num" : "yes", v } : unsure && missing(unsure, ep) ? UNKNOWN : unsure && !there(n, ep) ? AWAY : NONE;
         },
       };
     });
@@ -132,14 +141,14 @@ export function bookOf(rec: SeasonRecord, cast: { name: string; out: number | nu
         const night = votes.get(ep);
         if (night && !night.known) return UNKNOWN;
         const v = night?.against[n] ?? 0;
-        return v && keep(n, ep) ? { k: "num", v } : NONE;
+        return v && keep(n, ep) ? { k: "num", v } : there(n, ep) ? NONE : AWAY;
       };
     const vote: [string, string] = ["vote", "votes"];
     const worked: Stat[] = counted
       ? [
           { key: VOTES.stayed, label: "Votes survived", def: "Votes against them, on nights they stayed", short: "Votes survived", part, unit: "count", noun: vote, words: say("got received votes against and stayed survived safe"), types: [four.stayed], cell: against((n, ep) => !went(n, ep)) },
           { key: VOTES.against, label: "Votes against", def: "Every vote against them, the night they left too", short: "Votes against", part, unit: "count", noun: vote, words: say("votes against total received got all name written down"), types: [], cell: against(() => true) },
-          { key: VOTES.most, label: "Most votes in one night", def: "And they stayed", short: "Most in a night", part, unit: "count", noun: vote, most: true, words: say("most in one night survived biggest record single"), types: [], cell: against((n, ep) => !went(n, ep)) },
+          { key: VOTES.most, label: "Most votes survived in a night", def: "Their biggest night that didn’t send them home", short: "Most survived in a night", part, unit: "count", noun: vote, most: true, words: say("most in one night survived biggest record single"), types: [], cell: against((n, ep) => !went(n, ep)) },
         ]
       : [];
     const chart: Stat = {
@@ -150,7 +159,7 @@ export function bookOf(rec: SeasonRecord, cast: { name: string; out: number | nu
       unit: "faces",
       words: say("who voted for whom wrote name down history chart table"),
       types: [],
-      cell: (n, ep) => (votes.get(ep)?.known === false ? UNKNOWN : wrote.get(ep)?.some(([by]) => by === n) ? { k: "yes", v: 1 } : NONE),
+      cell: (n, ep) => (votes.get(ep)?.known === false ? UNKNOWN : wrote.get(ep)?.some(([by]) => by === n) ? { k: "yes", v: 1 } : there(n, ep) ? NONE : AWAY),
     };
     const right: Stat = {
       key: VOTES.right,
@@ -161,7 +170,13 @@ export function bookOf(rec: SeasonRecord, cast: { name: string; out: number | nu
       unit: "share",
       words: say("voted right correct correctly majority accuracy share percent"),
       types: [],
-      cell: (n, ep) => (had(four.right, n, ep) ? { k: "yes", v: 1 } : had(four.wrong, n, ep) ? { k: "miss", v: 0 } : missing(four.right, ep) ? UNKNOWN : NONE),
+      // From the names themselves where the pages give them, so this and the voting table can never disagree; else as the record counts it.
+      cell: (n, ep) => {
+        if (!named) return had(four.right, n, ep) ? { k: "yes", v: 1 } : had(four.wrong, n, ep) ? { k: "miss", v: 0 } : missing(four.right, ep) ? UNKNOWN : NONE;
+        if (votes.get(ep)?.known === false) return UNKNOWN;
+        const to = wrote.get(ep)?.find(([by]) => by === n)?.[1];
+        return to ? (votedOut.get(ep)?.includes(to) ? { k: "yes", v: 1 } : { k: "miss", v: 0 }) : there(n, ep) ? NONE : AWAY;
+      },
     };
     return { id: p.id, label: part, stats: [...worked, ...(counted ? [chart] : []), right, ...own.filter((s) => !(counted && s.key === four.stayed))] };
   });
@@ -221,7 +236,7 @@ export function bookOf(rec: SeasonRecord, cast: { name: string; out: number | nu
     .sort((a, b) => facing.indexOf(a.p) - facing.indexOf(b.p))
     .map((x) => x.s);
   const by = new Map(all.map((s) => [s.key, s]));
-  return { parts: kept, all, by, favourites, people, mark, wrote, gone, votedOut: new Map(rec.votes.map((v) => [v.ep, v.out])), statOf: (type) => all.find((s) => s.types.includes(type)) ?? by.get(type) };
+  return { parts: kept, all, by, favourites, people, mark, wrote, gone, votedOut, unnamed: rec.votes.filter((v) => v.known && Object.keys(v.against).some((n) => !v.wrote.some(([, to]) => to === n))).map((v) => v.ep), winner: people.find((p) => facts.some((f) => f.kind === "elimination" && f.name === p.name && /sole survivor|^winner|^won/i.test(f.method ?? ""))) ?? null, statOf: (type) => all.find((s) => s.types.includes(type)) ?? by.get(type) };
 }
 
 export const allOf = (mark: number) => Array.from({ length: mark }, (_, i) => i + 1);
@@ -247,7 +262,7 @@ export function rankOf(s: Stat, people: Person[], eps: number[]): Standing[] {
   if (s.unit === "share") return rows.sort((a, b) => Number(b.tries >= FEW) - Number(a.tries >= FEW) || b.v / b.tries - a.v / a.tries || b.tries - a.tries || a.name.localeCompare(b.name));
   return rows.sort((a, b) => b.v - a.v || b.last - a.last || a.name.localeCompare(b.name));
 }
-const same = (s: Stat, a: Standing, b: Standing) => (s.unit === "share" ? a.v / a.tries === b.v / b.tries && a.tries >= FEW === b.tries >= FEW : a.v === b.v);
+const same = (s: Stat, a: Standing, b: Standing) => a.v === b.v && a.tries === b.tries;
 /** Whoever's on top, all of them at a tie. */
 export const topOf = (s: Stat, rank: Standing[]) => rank.filter((r) => same(s, r, rank[0]));
 /** Where someone stands: "Most of anyone", "Tied for the most", "3rd", "Tied 3rd". */
@@ -278,15 +293,15 @@ export function nightsOf(s: Stat, p: Person, over: number[]): string {
   if (s.most) return epsWords(hits.filter((x) => x.v === Math.max(...hits.map((h) => h.v))).map((x) => x.e));
   if (s.unit === "once" || hits.every((x) => x.v === 1)) return hits.length > 6 ? `${hits.length} episodes` : epsWords(hits.map((x) => x.e));
   const top = hits.slice().sort((a, b) => b.v - a.v || a.e - b.e);
-  if (hits.length > 3) return `Best ${top[0].v} in Ep ${top[0].e}`;
-  return top.map((x) => `${x.v} in Ep ${x.e}`).join(", ");
+  if (hits.length > 3) return `Most in Ep ${top[0].e}: ${top[0].v}`;
+  // In the order they happened, as the bar beside it is cut.
+  return hits.map((x) => `${x.v} in Ep ${x.e}`).join(", ");
 }
-/** Who leads, in words: "Devin", "Mike and Lewis", "5 tied". */
+/** Who leads, in words: "Devin", "Mike and Lewis", "Lewis, Maggie and 3 more". */
 export function leadWords(s: Stat, rank: Standing[], call: Call): string {
   const top = topOf(s, rank);
   if (rank.length === 1) return `Only ${call(rank[0].name)}`;
-  if (top.length < 3) return listed(top.map((r) => call(r.name)));
-  return top.length === rank.length ? `${top.length} people` : `${top.length} tied`;
+  return listed(top.map((r) => call(r.name)));
 }
 /** The nights this stat isn't in for. */
 export const missingOf = (s: Stat, people: Person[], over: number[]) => over.filter((e) => people.some((p) => p.last >= e && s.cell(p.name, e).k === "unknown"));

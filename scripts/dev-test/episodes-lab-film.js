@@ -10,6 +10,9 @@
 //   score  the scorecard arriving, and the page under it
 //   grid   Castaways by episode: Points to Immunity to Idols, sorted by Ep 8, a name opened, the next person's
 //   lines  one season against everyone's: another person lit, another kind
+//   votes, find, chart, table, statdoors   every stat: the user's question, a stat by its word, the voting table, the big table, Episodes and back
+//   realvotes, realtable, realdoors   the same on the app's own pages: Stats to who wrote his name with a sort on the way, the table sorted, and
+//          Tonight's stat of the week and back (--out=.ui-atlas/every-stat/film)
 //   doors  Kilby in Episode 8 to his season, and a square back to the episode
 //
 // --sets=tab films the real tab instead (docs/PLAN-episodes-tab.md part 4; its server and world as check-episodes-fix.js, whose stand-in bot it
@@ -57,8 +60,17 @@ const CLIPS = {
   swap: { at: "d=remix&ep=12", do: [wait(1200), tap('[data-moment^="12:rewardWin"]', 1200), tap('[data-fix="person"]', 1000), tap('[data-who="Devin Way"]', 1900), tap("[data-send-fix]", 5600)] },
   reel: { at: "d=reel&ep=8", do: [wait(1100), swipe(5)] },
   score: { at: "d=scorecard&ep=8", do: [wait(1600), glide("[data-everyone]"), wait(1600)] },
-  grid: { at: "tab=cast", do: [wait(1200), tap('[data-kind="immunity"]', 1200), tap('[data-kind="idols"]', 1200), tap('[data-kind="points"]', 1000), tap('[data-grid-ep="8"]', 1300), tap('[data-season-of="Cristian Chavez"]', 1900), tap("[data-sheet-next]", 1400)] },
+  grid: { at: "tab=cast&v=both", do: [wait(1200), tap('[data-kind="immunity"]', 1200), tap('[data-kind="idols"]', 1200), tap('[data-kind="points"]', 1000), tap('[data-grid-ep="8"]', 1300), tap('[data-season-of="Cristian Chavez"]', 1900), tap("[data-sheet-next]", 1400)] },
   lines: { at: "tab=cast&v=lines", do: [wait(1200), glide("[data-season-lines]", 90), wait(900), tap('[data-line-row="Mike Pinsky"]', 1300), tap('[data-line-row="Danny Kilby"]', 1400), tap('[data-line-row="Lewis Kelly"]', 1300)] },
+  // Every stat (docs/design-round/every-stat.md): --out=.ui-atlas/every-stat/film
+  votes: { at: "tab=cast", do: [wait(1500), tap('[data-leader="votes:stayed"]', 1600), tap('[data-by="episode"]', 1500), tap('[data-cell="Devin Way:8"]', 2000), tap("[data-night-next]", 700), tap("[data-night-next]", 1300)] },
+  find: { at: "tab=cast", do: [wait(1000), tap("[data-find-stat]", 500), async (p) => p.keyboard.type("journey", { delay: 120 }), wait(1000), tap('[data-stat="wentOnJourney"]', 1500), tap('[data-by="episode"]', 1500), tap("[data-grid-row]", 1700)] },
+  chart: { at: "tab=cast&page=stat&id=votes:chart", do: [wait(1500), (p) => p.locator("[data-vote-chart] > div").first().evaluate((el) => el.scrollTo({ left: 400, behavior: "smooth" })), wait(1700), tap('[data-vote="Mike Pinsky:8"]', 2000)] },
+  table: { at: "tab=cast&page=table", do: [wait(1300), (p) => p.locator("[data-table-scroll]").evaluate((el) => el.scrollTo({ left: 430, behavior: "smooth" })), wait(1500), tap('[data-sort="votes:stayed"]', 1500), (p) => p.locator("[data-table-scroll]").evaluate((el) => el.scrollTo({ left: 1500, behavior: "smooth" })), wait(1700)] },
+  statdoors: { at: "d=remix&ep=8", do: [wait(700), glide(P("Cristian Chavez"), 330), wait(1000), tap(P("Cristian Chavez"), 1200), tap('[data-night-sheet] [data-moment^="8:wentOnJourney"]', 1300), tap('[data-door="stat"]', 1900), tap("[data-back]", 1500)] },
+  realvotes: { real: "cast?view=stats", ready: "[data-leader]", do: [wait(1300), tap('[data-leader="votes:stayed"]', 1600), tap('[data-by="episode"]', 1200), tap('[data-grid-ep="5"]', 1300), tap('[data-grid-ep="8"]', 1500), tap('[data-cell="Devin Way:8"]', 2200)] },
+  realtable: { real: "cast/table", ready: "[data-sort]", do: [wait(1300), tap('[data-sort="individualImmunity"]', 1500), (p) => p.locator("[data-table-scroll]").evaluate((el) => el.scrollTo({ left: 372, behavior: "smooth" })), wait(1200), tap('[data-sort="votes:stayed"]', 1700)] },
+  realdoors: { real: "tonight", ready: "[data-a2-stats]", do: [wait(600), glide("[data-a2-stats]", 330), wait(1900), tap('[data-stat-week]', 1900), tap("[data-back]", 1500), tap("[data-board] >> nth=1 >> [data-board-person] >> nth=1", 1900), tap("[data-back]", 1300)] },
   doors: { at: "d=remix&ep=8", do: [wait(700), glide(P("Danny Kilby"), 330), wait(1100), tap(P("Danny Kilby"), 1200), tap('[data-door="season"]', 2300), tap('[data-one-season] [data-cell="Danny Kilby:7"]', 1600), tap('[data-door="episode"]', 1900)] },
 };
 
@@ -145,8 +157,8 @@ const FFMPEG = (() => {
         }
       }).observe(document, { subtree: true, attributes: true, attributeFilter: ["style"], attributeOldValue: true });
     }, Date.parse(clock.at) - clock.set);
-    await page.goto(`${BASE}/show/${WORLD.seasonId}/${TAB ? "episodes" : "episodes-lab"}?${c.at}`, { waitUntil: "domcontentloaded" });
-    await page.locator(TAB ? "[data-record]" : "[data-ready]").waitFor({ timeout: 60000 });
+    await page.goto(`${BASE}/show/${WORLD.seasonId}/${TAB ? `episodes?${c.at}` : (c.real ?? `episodes-lab?${c.at}`)}`, { waitUntil: "domcontentloaded" });
+    await page.locator(TAB ? "[data-record]" : (c.ready ?? "[data-ready]")).first().waitFor({ timeout: 60000 });
     const from = (Date.now() - origin) / 1000;
     try {
       for (const step of c.do) await step(page);
