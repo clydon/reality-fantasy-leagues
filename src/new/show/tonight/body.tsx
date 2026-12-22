@@ -5,13 +5,28 @@
 // couch, trivia, the roster and Gone, Best on the night, then the season's stats. The real Tonight (show/tonight.tsx) and the lab's A2
 // both draw it, so the two can't drift; the real one adds the plates above it and the asks beside Last time.
 import type { ReactNode } from "react";
-import { useSeasonStats } from "../../data";
+import { useCouchChat, useEpisodeBingo, useEpisodeGifs, useSeasonStats, useTrivia } from "../../data";
 import type { ShowData } from "../../screens/show-space";
 import type { Lab } from "./data";
 import { FinalsLine, Head } from "./parts";
 import { A2Pager } from "./pager";
 import { OnTheCouch } from "./couch";
 import { BestOnTheNight, FinalOrder, Roster, StatsBoard, Trivia } from "./sections";
+
+/**
+ * The body's own reads, asked for as Tonight mounts (hidden, beside your games' and the episodes' reads: BACKLOG 522), from your mark as
+ * Home knows it: the body draws only once those are in, and its reads after them were a second wait. By the same keys the sections ask
+ * with (OnTheCouch, Trivia, EpisodeExtras), so nothing is read twice; the season's stats are useTonightLab's.
+ */
+export function useBodyReads(show: ShowData, n: number | null) {
+  const seasonId = show.header?.seasonId ?? null;
+  const couchId = show.couch?.id ?? null;
+  const on = !show.readOnly;
+  useCouchChat(seasonId ?? "", seasonId && n ? couchId : null, null, null, false);
+  useEpisodeGifs(seasonId, couchId, n);
+  useEpisodeBingo(seasonId, couchId, n, on);
+  useTrivia(seasonId, show.solo ? null : couchId, on);
+}
 
 export function TonightBody({
   show,
@@ -39,7 +54,7 @@ export function TonightBody({
   bingo?: boolean;
 }) {
   const seasonId = show.header!.seasonId;
-  const stats = useSeasonStats(seasonId, show.couch?.id ?? null, null, show.known);
+  const stats = useSeasonStats(seasonId, show.couch?.id ?? null);
   const complete = lab.stage === "complete";
   return (
     <>

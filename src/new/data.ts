@@ -719,8 +719,9 @@ export function useRoomActions(league: string, couchId: string | null) {
  * every 5 s while it's on screen. Each poll sends the version it has, and an unchanged chat keeps what's here.
  */
 /** The open chat, polled. `since` (step 15 part 4): once you've read back (Earlier messages), everything from the message the
- *  first window started at, so it never slides away under what you've read; its time goes too, for when it's been deleted. */
-export function useCouchChat(seasonId: string, couchId: string | null, unfold: number | null, since: Pick<ChatLine, "id" | "at"> | null = null) {
+ *  first window started at, so it never slides away under what you've read; its time goes too, for when it's been deleted.
+ *  `poll` false (Tonight's last few lines): read once, and again on coming back to it, never every 5 s. */
+export function useCouchChat(seasonId: string, couchId: string | null, unfold: number | null, since: Pick<ChatLine, "id" | "at"> | null = null, poll = true) {
   const client = useQueryClient();
   const key = ["new-design", "chat", seasonId, couchId, unfold, since?.id ?? null] as const;
   return useQuery({
@@ -736,7 +737,8 @@ export function useCouchChat(seasonId: string, couchId: string | null, unfold: n
       return "unchanged" in body && have ? have : (body as ChatRead);
     },
     enabled: !!couchId,
-    refetchInterval: 5_000,
+    staleTime: poll ? 0 : 30_000,
+    refetchInterval: poll ? 5_000 : false,
     refetchIntervalInBackground: false,
     // Show them asks again with `unfold`: the folded chat stays up until the unfolded one is back (this show's only).
     placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[2] === seasonId && prevQuery?.queryKey[3] === couchId ? prev : undefined),

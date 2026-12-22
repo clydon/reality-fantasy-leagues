@@ -22,21 +22,24 @@ import { answerOf, couchWords } from "./words";
 const NO_TITLES: Record<number, string> = {};
 
 /** Tonight's one read of the show (data.ts labOf), once your games and the episodes are in; a watcher's cast and every episode's
- *  moments come from the season's stats (read only while `on`: a show's Tonight). Null until then. */
+ *  moments come from the season's stats (read only while `on`: a show's Tonight; asked for beside the games, not after them). Null until
+ *  then; a stats read that failed costs its own sections, never the page. */
 export function useTonightLab(show: ShowData, on = true, titles: Record<number, string> = NO_TITLES): Lab | null {
   const now = useNow(false);
   const watching = show.known && !(show.play ?? []).some((g) => g.cast?.length);
-  const stats = useSeasonStats(show.header?.seasonId ?? "", show.couch?.id ?? null, null, on && show.known && !!show.header);
+  const stats = useSeasonStats(show.header?.seasonId ?? "", show.couch?.id ?? null, null, on && !!show.header);
+  // (`isFetched`, not `isError`: asking again clears the error, and the page would go back to loading.)
+  const asked = !!stats.data || stats.isFetched;
   return useMemo(
-    () => (on && show.header && show.known && (!watching || stats.data) ? labOf(show, now, null, { stats: watching ? (stats.data?.cast ?? null) : null, book: stats.data ?? null, titles }) : null),
+    () => (on && show.header && show.known && (!watching || asked) ? labOf(show, now, null, { stats: watching ? (stats.data?.cast ?? null) : null, book: stats.data ?? null, titles }) : null),
     // `now` moves once a minute at most (useNow(false)); the lab is the show's, read again as its reads land.
-    [on, show, now, watching, stats.data, titles]
+    [on, show, now, watching, stats.data, asked, titles]
   );
 }
 
 /** The answer's inputs from the lab and the show: a streaming drop still to come, and a season at your own pace with nothing to air. */
 export function answerFor(show: ShowData, lab: Lab, now: number) {
-  return answerOf({ mark: lab.mark, total: lab.show.total, complete: lab.stage === "complete", next: lab.next, dropAt: show.dropAt, allOut: show.ownPace && !show.upNext }, now);
+  return answerOf({ mark: lab.mark, total: lab.show.total, complete: lab.stage === "complete", next: lab.next, dropAt: show.dropAt, aired: show.latestAired, allOut: show.ownPace && !show.upNext }, now);
 }
 
 export function TonightHeader({

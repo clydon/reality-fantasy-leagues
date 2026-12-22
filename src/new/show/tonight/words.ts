@@ -53,6 +53,8 @@ export interface AnswerIn {
   next: { n: number; at: number | null; live: boolean } | null;
   /** A season that drops at once, while its drop is still to come (ms). */
   dropAt?: number | null;
+  /** The latest episode out: behind it with nothing left to air (the finale's been on), your next one is out, never "date to come". */
+  aired?: number;
   /** Watched at your own pace with nothing left to air: every episode is out. */
   allOut?: boolean;
 }
@@ -68,6 +70,7 @@ export function answerOf(a: AnswerIn, now: number): { big: string; door: string;
   const n = a.next;
   // Your own pace with everything out: the next one for you, now.
   if (!n && a.allOut) return { big: mark < total ? `Ep ${mark + 1} is out` : "All caught up", door, after: total ? `All ${total} are out` : null };
+  if (!n && mark < (a.aired ?? 0)) return { big: `Ep ${mark + 1} is out`, door, after: null };
   if (!n) return { big: mark ? `Ep ${mark + 1} · date to come` : "Date to come", door, after: null };
   // Behind the airings: the next one for you is already out.
   if (n.n > mark + 1) return { big: `Ep ${mark + 1} is out`, door, after: n.live ? `Ep ${n.n} is on now` : `Ep ${n.n} airs ${when(n.at, now)}` };
@@ -129,6 +132,15 @@ export function nth(n: number): string {
   return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
 }
 
+/**
+ * The game whose cast Tonight's roster is: the one furthest along, never an archived one while another's on (it stands still, so whoever's
+ * left since is still in it), then the longest list (every game's is the season's whole; a game over a span's may not be).
+ */
+export function castGame<T extends { archived?: boolean; through?: number; cast?: unknown[] }>(play: T[] | null | undefined): T | undefined {
+  const size = (g: T) => g.cast?.length ?? 0;
+  return (play ?? []).filter(size).sort((a, b) => Number(!!a.archived) - Number(!!b.archived) || (b.through ?? 0) - (a.through ?? 0) || size(b) - size(a))[0];
+}
+
 // ---------- the season strip's boxes ----------
 
 /** Several who left on one night, in the order the episode's own words name them ("Kristin and Kilby"), so every screen and every
@@ -187,14 +199,17 @@ export type StripBox =
   | { kind: "winner"; winner: BoxPerson; label: string }
   | { kind: "out"; outs: BoxPerson[]; plate: string[] | null; label: string }
   | { kind: "standout"; name: string; moment: string | null; label: string }
-  | { kind: "quiet"; label: string };
+  | { kind: "quiet"; label: string }
+  | { kind: "watched"; label: string };
 
 /**
  * What a seen episode's box says (spec.md, the season strip): the finale's winner; who left (one face, two side by side, three or more
  * as a count over their faces), in the episode's own order; nobody left: the episode's standout and their moment; else "Nobody left".
- * `called` is the name the season uses for someone ("Kilby").
+ * `called` is the name the season uses for someone ("Kilby"). `left` null: no results say who left (a show nobody plays), so the box
+ * says only that you watched it, never "Nobody left".
  */
-export function stripBox(n: number, out: BoxPerson[], words: string, standout: { name: string; moment: string | null; momentLong?: string | null } | null, called: (name: string) => string): StripBox {
+export function stripBox(n: number, left: BoxPerson[] | null, words: string, standout: { name: string; moment: string | null; momentLong?: string | null } | null, called: (name: string) => string): StripBox {
+  const out = left ?? [];
   const winner = out.find((o) => o.place === 1);
   if (winner) return { kind: "winner", winner, label: `Episode ${n}: the finale, ${winner.name} won` };
   const outs = mentionOrder(out.filter((o) => o.knocked), words);
@@ -204,9 +219,9 @@ export function stripBox(n: number, out: BoxPerson[], words: string, standout: {
   }
   if (standout) {
     const long = standout.momentLong ?? standout.moment;
-    return { kind: "standout", name: called(standout.name), moment: standout.moment ? boxMoment(standout.moment) : null, label: `Episode ${n}: nobody left; ${standout.name} stood out${long ? `, ${long}` : ""}` };
+    return { kind: "standout", name: called(standout.name), moment: standout.moment ? boxMoment(standout.moment) : null, label: `Episode ${n}: ${left ? "nobody left; " : ""}${standout.name} stood out${long ? `, ${long}` : ""}` };
   }
-  return { kind: "quiet", label: `Episode ${n}: nobody left` };
+  return left ? { kind: "quiet", label: `Episode ${n}: nobody left` } : { kind: "watched", label: `Episode ${n}: watched` };
 }
 
 // ---------- the couch in words ----------

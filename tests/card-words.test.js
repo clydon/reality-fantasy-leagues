@@ -173,9 +173,23 @@ test("an own-pace game's moment is its card's move: draft, team, waivers togethe
   assert.deepEqual([wait.due, wait.action], [false, null]);
   const open = paced(pace({ gather: { episode: 4, lost: [{ name: "Jenna Roe", team: "You", yours: true }], waiting: [], open: true } }));
   assert.deepEqual([open.due, open.title, open.action], [true, "Everyone's here: choose who comes in", "Choose"]);
+  // Everyone's there and nobody of yours left: theirs to choose, nothing due of you.
+  const theirs = paced(pace({ gather: { episode: 4, lost: [{ name: "Jenna Roe", team: "Sam", yours: false }], waiting: [], open: true } }));
+  assert.deepEqual([theirs.due, theirs.title, theirs.action], [false, "Replacements after Episode 4", "See"]);
   assert.equal(paced(pace({ draft: "live" }, { archived: true })), null);
   // And it stands alone on the card: nothing else can be set until it's done.
   assert.equal(moves([mv()], now(), { pace: runs }).length, 1);
+});
+
+test("a live game's due move comes before an own-pace game's step on the strip; one that waits, or can't be said, doesn't", () => {
+  const due = { late: false, waits: false };
+  assert.equal(W.liveMoveDue(null, false, [due]), true);
+  assert.equal(W.liveMoveDue(null, false, []), false, "nothing live due: your own pace leads");
+  assert.equal(W.liveMoveDue(null, false, [{ late: false, waits: true }]), false, "after a reveal: not due yet");
+  assert.equal(W.liveMoveDue(null, true, [due]), false, "the strip only says Locked for Ep 9");
+  assert.equal(W.liveMoveDue("due", false, []), true);
+  assert.equal(W.liveMoveDue("set", false, [due]), false);
+  assert.equal(W.liveMoveDue("locked", false, [due]), false);
 });
 
 test("a cut or the playoffs is a line between two standings rows; a race's finish isn't", () => {

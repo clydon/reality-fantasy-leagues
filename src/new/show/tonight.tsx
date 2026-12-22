@@ -47,7 +47,7 @@ import { Pictogram } from "../couch/gallery-bold/icons";
 import { startWord } from "@/lib/sports/make-game";
 import { ExitTag } from "./exit-tag";
 import { useTonightLab } from "./tonight/header";
-import { TonightBody } from "./tonight/body";
+import { TonightBody, useBodyReads } from "./tonight/body";
 import { useLook } from "./tonight/motion";
 
 // Tonight (the design round's step 3: docs/design-round/step3-tonight-spec.md, its first view step3-tonight-first-view.md, its
@@ -82,6 +82,7 @@ function ShowTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const lab = useTonightLab(show);
   const { play } = useLook();
   const seen = latestSeen(show);
+  useBodyReads(show, lab ? (lab.last?.number ?? null) : seen);
   const open = (name: string) => drill.open({ kind: "cast", name });
   const calls = seen != null && <CallsAfter seasonId={seasonId} couchId={show.couch?.id ?? null} n={seen} title={epName(show.words, seen, "short")} />;
   return (
@@ -186,7 +187,7 @@ const stretchKey = (seasonId: string) => `gys.stretch.${seasonId}`;
  * A game for the final stretch?" with three one-tap starters, each Start a game opened on its game and the run that's left: Call the
  * finale early, a Survival pool on the last episodes, the next episode's Prediction sheet. Anyone who joins one starts even, so a
  * newcomer late in the season has a game to play. Quiet (one yellow stays the strip's); "Not now" puts it away for the season, on
- * this device. A show's only: a sport's weeks aren't a season's end.
+ * this device. A competition's only: a series or a talk show has nobody to win it, and a sport's weeks aren't a season's end.
  */
 function FinalStretch({ show }: { show: ShowData }) {
   const seasonId = show.header?.seasonId ?? null;
@@ -199,7 +200,7 @@ function FinalStretch({ show }: { show: ShowData }) {
       return false;
     }
   });
-  if (!seasonId || !total || !next || away || show.readOnly || show.header?.show.kind === "sport") return null;
+  if (!seasonId || !total || !next || away || show.readOnly || show.header?.show.kind !== "competition") return null;
   const left = total - next + 1;
   if (left > STRETCH.most || left < STRETCH.least) return null;
   const w = show.words;

@@ -166,10 +166,22 @@ export function paceMove(g: Pick<GameView, "pace" | "catchUp" | "yourRole" | "ar
   if (p.team) return { ...base, key: "pace", kind: "pace-team", title: "Pick your team", line: `${p.team.need} from who was still in before ${ep(week)}, yours for the whole game`, action: "Pick", go: { sheet: "team" } };
   if (p.gather) {
     const lost = list(p.gather.lost.map((l) => `${firstName(l.name)} went home from ${l.yours ? "your" : `${l.team}'s`} team`));
+    // Nobody of yours left: theirs to choose, nothing of yours is due.
+    if (p.gather.open && !p.gather.lost.some((l) => l.yours)) return { ...base, key: "pace", kind: "pace-waivers", title: `Replacements after ${ep(p.gather.episode)}`, line: `${lost}. You find out once everyone has chosen`, action: "See", due: false, go: { href: o.waiversHref } };
     if (p.gather.open) return { ...base, key: "pace", kind: "pace-waivers", title: "Everyone's here: choose who comes in", line: `${lost}. You find out once everyone has chosen`, action: "Choose", go: { href: o.waiversHref } };
     return { ...base, key: "pace", kind: "pace-waivers", title: `Replacements after ${ep(p.gather.episode)}`, line: `${lost}. Wait for ${list(p.gather.waiting)} before you watch on, so it's fair`, action: null, due: false, go: { href: o.waiversHref } };
   }
   return null;
+}
+
+/**
+ * Whether a live game's own move is the strip's to say, so an own-pace game's step (paceMove) comes after it: `night`, the episode night's
+ * strip where it speaks; `locked`, the episode's on and you haven't watched it (the strip says "Locked for Ep 9", never a later move);
+ * `moves`, what's due in them, `waits` on a reveal first (not due yet).
+ */
+export function liveMoveDue(night: string | null, locked: boolean, moves: { late: boolean; waits: boolean }[]): boolean {
+  if (night) return night === "due";
+  return !locked && moves.some((m) => m.late || !m.waits);
 }
 
 /**

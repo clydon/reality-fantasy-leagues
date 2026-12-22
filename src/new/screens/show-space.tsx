@@ -168,6 +168,8 @@ export function useShow(seasonId: string) {
       void play.refetch();
       void episodes.refetch();
       void space.refetch();
+      // The stats too, where they're on screen: a watcher's cast on Tonight comes from them.
+      void qc.refetchQueries({ queryKey: ["new-design", "stats", seasonId], type: "active" });
     },
     /** How many episodes are out is known (the space's schedule or Home's): the timeline draws "out, not watched" only then. */
     airedKnown: space.data?.schedule != null || cached?.latestAired != null,

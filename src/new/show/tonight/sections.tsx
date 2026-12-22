@@ -188,6 +188,8 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
   const gone = lab.cast.filter((c) => c.left && !c.won && c.knocked).sort((a, b) => (b.out ?? 0) - (a.out ?? 0) || (a.place ?? 0) - (b.place ?? 0));
   const word = show.words.people.toLowerCase();
   const { look } = useLook();
+  // No cast known (a show nobody's set up): no heading over nothing.
+  if (!lab.stillIn.length && !gone.length) return null;
   const tile = (c: LabCast, gone?: boolean) => {
     const mark = news.get(c.name);
     const fresh = gone && c.out === lab.mark && look === "news";

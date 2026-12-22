@@ -206,7 +206,7 @@ function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: numb
       </span>
     );
   const name = (c: { name: string }) => lab.short[c.name] ?? first(c.name);
-  const box = stripBox(n, e?.out ?? [], epWords(e), lab.standouts[n] ?? null, (who) => name({ name: who }));
+  const box = stripBox(n, e?.out ?? null, epWords(e), lab.standouts[n] ?? null, (who) => name({ name: who }));
   const outs = box.kind === "out" ? (box.outs as NonNullable<EpisodeRow["out"]>) : [];
   const label = box.label;
   let body: ReactNode;
@@ -262,7 +262,7 @@ function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: numb
         <Plate lines={[box.name]} sub={box.moment} />
       </>
     ) : (
-      <span className="absolute inset-0 grid place-items-center bg-white/[.10] px-2 text-center text-badge text-white/80">Nobody left</span>
+      <span className="absolute inset-0 grid place-items-center bg-white/[.10] px-2 text-center text-badge text-white/80">{box.kind === "watched" ? "Watched" : "Nobody left"}</span>
     );
   }
   return (

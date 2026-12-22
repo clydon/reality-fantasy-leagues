@@ -7,7 +7,7 @@ import type { EpisodeRow } from "@/lib/server/season-episodes";
 import type { CastFace, CastStat, GameView, SeasonStats } from "../../data";
 import { latestSeen } from "../../show/night";
 import type { ShowData } from "../../screens/show-space";
-import { boxMoment, finalWords, shortMoment } from "./words";
+import { boxMoment, castGame, finalWords, shortMoment } from "./words";
 import { glanceOf } from "@/lib/game/glance";
 import { glanceHow } from "@/lib/game/modules";
 
@@ -51,8 +51,7 @@ export interface Lab {
 }
 
 const castOf = (play: GameView[] | null, stats: CastStat[] | null, tribes: Map<string, string | null>): LabCast[] => {
-  // The game whose cast is the season's whole (every game's is; the longest list wins a game over a span).
-  const g = (play ?? []).slice().sort((a, b) => (b.cast?.length ?? 0) - (a.cast?.length ?? 0))[0];
+  const g = castGame(play);
   if (g?.cast?.length) return g.cast.slice();
   // Someone who only watches: the season's cast at their mark, from the stats read (the Cast tab's), its places the season's.
   const all = stats ?? [];

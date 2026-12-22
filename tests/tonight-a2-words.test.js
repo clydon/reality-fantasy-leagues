@@ -7,7 +7,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { stripBox, shortMoment, boxMoment, couchWords, answerOf, mentionOrder, until, writeUpOf, triviaAnswers, markWords, finalWords, plateLines, agoWords, rosterMarks } = jiti("../src/new/show/tonight/words.ts");
+const { stripBox, shortMoment, boxMoment, couchWords, answerOf, mentionOrder, until, writeUpOf, triviaAnswers, markWords, finalWords, plateLines, agoWords, rosterMarks, castGame } = jiti("../src/new/show/tonight/words.ts");
 
 const first = (n) => n.split(" ")[0];
 const out = (name, place, method = "Voted Out") => ({ id: name, name, place, knocked: true, method });
@@ -20,6 +20,11 @@ test("a box with nobody out says the standout and their moment, or that nobody l
   assert.match(s.label, /nobody left; Moe Ali stood out, Received praise from a charter guest/);
   const q = stripBox(6, [], "", null, first);
   assert.deepEqual(q, { kind: "quiet", label: "Episode 6: nobody left" });
+});
+
+test("a box with no results at all (a show nobody plays) says watched, never that nobody left", () => {
+  assert.deepEqual(stripBox(3, null, "Someone went home.", null, first), { kind: "watched", label: "Episode 3: watched" });
+  assert.equal(stripBox(3, null, "", { name: "Moe Ali", moment: null }, first).label, "Episode 3: Moe Ali stood out");
 });
 
 test("a box with one out names them; two sit side by side in the episode's own order", () => {
@@ -120,6 +125,19 @@ test("the answer: next episode and when, behind, on now, own pace, a drop, the s
   assert.equal(answerOf({ mark: 0, total: 8, complete: false, next: null, dropAt: wed }, now).big, "Drops Wed 8 PM");
   assert.deepEqual(answerOf({ mark: 13, total: 13, complete: true, next: null }, now), { big: "Season over", door: "Watched all 13", after: null });
   assert.equal(answerOf({ mark: 0, total: 13, complete: false, next: { n: 1, at: wed, live: false } }, now).big, "Premiere · Wed 8 PM");
+  // The finale's been on, nothing left to air, and you're behind: the next one is out, never "date to come".
+  assert.deepEqual(answerOf({ mark: 13, total: 14, complete: false, next: null, aired: 14 }, now), { big: "Ep 14 is out", door: "Watched Ep 13", after: null });
+  assert.equal(answerOf({ mark: 10, total: 14, complete: false, next: null, aired: 14 }, now).big, "Ep 11 is out");
+  assert.equal(answerOf({ mark: 8, total: 14, complete: false, next: null, aired: 8 }, now).big, "Ep 9 · date to come", "caught up, no date listed");
+});
+
+test("the roster's cast is the game furthest along's, never an archived one's that stood still", () => {
+  const g = (id, through, over = {}) => ({ id, through, archived: false, cast: [1, 2], ...over });
+  assert.equal(castGame([g("old", 5, { archived: true, cast: [1, 2, 3] }), g("live", 8)]).id, "live");
+  assert.equal(castGame([g("behind", 5), g("live", 8)]).id, "live");
+  assert.equal(castGame([g("span", 8), g("season", 8, { cast: [1, 2, 3] })]).id, "season");
+  assert.equal(castGame([g("old", 5, { archived: true }), g("nobody", 8, { cast: [] })]).id, "old", "with nothing else, what it had");
+  assert.equal(castGame(null), undefined);
 });
 
 test("until says time in words, never a bare clock", () => {
