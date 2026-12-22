@@ -1,6 +1,6 @@
 // The Games tab's one card a game, in words and in order (src/new/show/card-words.ts; docs/design-round/tonight-a2/games-shape.md,
 // PLAN-tonight-a2.md part 3): the total and its one gap, a finish, the last episode, a team's faces, a card's moves, an own-pace game's
-// moment, the list's order and fold, and Tonight's one add/drop row. Made-up games, no database. Run with `npm test`.
+// moment, the list's order and fold, and Tonight's one row for the swaps you can still make. Made-up games, no database. Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
@@ -130,10 +130,10 @@ test("what's due leads, then an add/drop window beside the week's own move; a la
   const swap = mv({ kind: "swaps", title: "Optional add/drops open", action: "Add/drop", faces: ["c0"], go: { href: "/w" } });
   const later = mv({ kind: "swaps", title: "Add/drops open after Ep 10", action: "How", faces: ["c0"], go: { href: "/w" } });
   const claim = mv({ kind: "waivers", title: "Replace Danny", action: "Claim", due: true, faces: ["c2", "c0"], out: ["c2"], go: { href: "/w" } });
-  assert.deepEqual(moves([swap, mv()]).map((m) => m.title), ["Eric, Mike and Devin start", "Add/drop window open"]);
+  assert.deepEqual(moves([swap, mv()]).map((m) => m.title), ["Eric, Mike and Devin start", "You can still swap a player"]);
   assert.deepEqual(moves([swap, mv()]).map((m) => m.optional), [false, true]);
-  assert.equal(moves([mv({ ...swap, line: "Until Wed 6:29 PM · swap up to 1" })])[0].line, "Until Wed 6:29 PM · optional, up to 1");
-  assert.deepEqual(moves([claim, mv(), swap]).map((m) => m.title), ["Replace Danny", "Add/drop window open"]);
+  assert.equal(moves([mv({ ...swap, line: "Until Wed 6:29 PM · swap up to 1" })])[0].line, "Until Wed 6:29 PM · 1 swap");
+  assert.deepEqual(moves([claim, mv(), swap]).map((m) => m.title), ["Replace Danny", "You can still swap a player"]);
   assert.deepEqual(moves([mv(), later]).map((m) => m.title), ["Eric, Mike and Devin start"]);
   assert.deepEqual(moves([later]).map((m) => m.title), ["Add/drops open after Ep 10"]);
   assert.deepEqual(moves([]), []);
@@ -224,13 +224,13 @@ test("one-episode games with nothing to do are one row", () => {
   assert.deepEqual(W.waitingWords([20, 20], 19, "Ep"), { title: "2 one-episode games", line: "Open once you've revealed the one before" });
 });
 
-test("Tonight's one add/drop row, however many games", () => {
-  assert.deepEqual(W.swapWindowWords([{ name: "Couch Cup", left: 2 }]), { title: "Add/drop window open · Couch Cup", line: "2 add/drops you haven't used · optional" });
-  assert.deepEqual(W.swapWindowWords([{ name: "Couch Cup", left: 1 }, { name: "Rivals", left: 1 }]), { title: "Add/drop windows open · 2 games", line: "Optional · Couch Cup, Rivals" });
+test("Tonight's one row for the swaps you can still make, however many games", () => {
+  assert.deepEqual(W.swapWindowWords([{ name: "Couch Cup", left: 2 }]), { title: "You can still swap a player in Couch Cup", line: "2 swaps left" });
+  assert.deepEqual(W.swapWindowWords([{ name: "Couch Cup", left: 1 }, { name: "Rivals", left: 1 }]), { title: "You can still swap a player in 2 games", line: "Couch Cup, Rivals" });
   const ahead = W.waiversAheadWords([{ name: "Couch Cup", soFar: 1, window: null, revealFirst: 7 }, { name: "Rivals", soFar: 1, window: 2, revealFirst: 7 }], "Tue 8 PM", (k) => `Ep ${k}`);
-  assert.deepEqual(ahead, { title: "Choose replacements by Tue 8 PM · 2 games", line: "2 spots to fill so far · up to 2 add/drops, optional · watch Ep 7 first" });
+  assert.deepEqual(ahead, { title: "Choose replacements by Tue 8 PM · 2 games", line: "2 spots to fill so far · you can swap up to 2 too · watch Ep 7 first" });
   // Nothing owed yet as far as you've seen: never a word that someone of yours has gone.
-  assert.deepEqual(W.waiversAheadWords([{ name: "Couch Cup", soFar: 0, window: 2, revealFirst: 7 }], "Tue 8 PM", (k) => `Ep ${k}`), { title: "Any replacements by Tue 8 PM · Couch Cup", line: "up to 2 add/drops, optional · watch Ep 7 first" });
+  assert.deepEqual(W.waiversAheadWords([{ name: "Couch Cup", soFar: 0, window: 2, revealFirst: 7 }], "Tue 8 PM", (k) => `Ep ${k}`), { title: "Any replacements by Tue 8 PM · Couch Cup", line: "you can swap up to 2 too · watch Ep 7 first" });
 });
 
 test("a finish says how it was won where it wasn't by a margin", () => {
@@ -243,6 +243,10 @@ test("a finish says how it was won where it wasn't by a margin", () => {
   // By a margin: the card's own words, with whom.
   assert.equal(W.finishFact(race, undefined, "won by 5 points"), "46 points · Riley won with 51");
   assert.equal(W.finishFact(race.map((s) => ({ ...s, you: !s.you })), undefined, "won by 5 points"), "51 points · 5 ahead of Alex");
+  // Money keeps its sign, however it's compared.
+  const market = [seat("Riley", 1, 56), seat("Alex", 2, 8, true)];
+  assert.equal(W.finishFact(market, (n) => `$${n}`), "$8 · Riley won with $56");
+  assert.equal(W.finishFact(market.map((s) => ({ ...s, you: !s.you })), (n) => `$${n}`), "$56 · $48 ahead of Alex");
   // Tied at the top, nobody reached it first.
   assert.equal(W.finishFact([seat("Riley", 1, 51), seat("Alex", 1, 51, true)], undefined, "reached 50 first"), "51 points · shared with Riley");
 });
@@ -252,7 +256,7 @@ test("what waits on a reveal is one line however many games: the time, how many,
   const said = (s) => s && `${s.lead}T${s.rest}`;
   assert.equal(W.seenStakes([]), null);
   assert.equal(said(W.seenStakes([g("Couch Cup", { soFar: 1 })])), "Couch Cup · choose replacements by T · 1 spot to fill so far");
-  assert.equal(said(W.seenStakes([g("Couch Cup", { swaps: 2 })])), "Couch Cup · choose any replacements by T · add/drops open, up to 2");
+  assert.equal(said(W.seenStakes([g("Couch Cup", { swaps: 2 })])), "Couch Cup · choose any replacements by T · you can swap up to 2 too");
   assert.equal(said(W.seenStakes([g("Couch Cup", { soFar: 1 }), g("Rivals"), g("Best Ball")])), "Choose replacements by T · 3 games");
   const two = W.seenStakes([g("Rivals"), g("Couch Cup", { closes: "2026-11-17T01:00:00Z" })]);
   assert.equal(two.at, "2026-11-17T01:00:00Z");

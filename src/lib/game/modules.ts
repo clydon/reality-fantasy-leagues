@@ -568,6 +568,9 @@ function leadForms(x: LeadIn): Omit<LeadWords, "fact"> & { fact?: string } {
 /** A couch team by its people's first names, once each ("Jordan and Sam"). */
 const teamNames = (rows: { name: string; side: string | null }[], side: string) => [...new Set(rows.filter((r) => r.side === side).map((r) => first(r.name)))].join(" and ");
 
+/** A team's place among the teams, however many people are on the ones before it (two teams: 2nd, never "3rd" after a pair who won). */
+const teamPlace = (rows: { place: number; side: string | null }[], me: { place: number }) => 1 + new Set(rows.filter((r) => r.side && r.place < me.place).map((r) => r.side)).size;
+
 /**
  * A game won together, said at its end as the reveal slide says it (lane 7 part 3): co-op "The couch won" / "The couch lost"; couch
  * teams by the team, "Your team won" or "Jordan and Sam won · your team was 2nd" (never "You and You tied for 1st"). Null for any
@@ -581,7 +584,7 @@ export function togetherWords(x: { how?: string | null; coop?: { result?: "won" 
   const win = rows.find((r) => r.place === 1 && r.side)?.side ?? null;
   const me = rows.find((r) => r.you) ?? null;
   if (!win || !me) return null;
-  return me.side === win ? `Your team ${how}` : `${teamNames(rows, win)} ${how} · your team was ${ordinal(me.place)}`;
+  return me.side === win ? `Your team ${how}` : `${teamNames(rows, win)} ${how} · your team was ${ordinal(teamPlace(rows, me))}`;
 }
 
 export interface LifeIn {
@@ -757,7 +760,7 @@ export function endNotice(game: string, x: EndIn): { title: string; body: string
   if (x.coop) return x.coop.result === "lost" ? { title: `The couch lost ${game}`, body: "No lives left" } : { title: `The couch won ${game}`, body: say(how) };
   const win = (x.teams ?? []).find((r) => r.place === 1 && r.side)?.side ?? null;
   const me = (x.teams ?? []).find((r) => r.you) ?? null;
-  if (win && me) return me.side === win ? { title: `Your team won ${game}`, body: say(how) } : { title: `${teamNames(x.teams!, win)} won ${game}`, body: after(how, `your team was ${ordinal(me.place)}`) };
+  if (win && me) return me.side === win ? { title: `Your team won ${game}`, body: say(how) } : { title: `${teamNames(x.teams!, win)} won ${game}`, body: after(how, `your team was ${ordinal(teamPlace(x.teams!, me))}`) };
   const others = x.winners.filter((w) => w !== "You").map(first);
   if (x.you?.won && x.winners.length > 1) return { title: `You and ${andList(others)} tied`, body: `For 1st in ${game}` };
   if (x.you?.won) return { title: `You won ${game}`, body: after(how, x.second ? `${first(x.second)} was 2nd` : null) };
