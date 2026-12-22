@@ -84,8 +84,8 @@ test("a number: the whole game's, a yes the moment it's there, though a loss tak
   assert.equal(V.standingOf(m, plays.slice(0, 3), false).now, 55);
   const got = V.standingOf(m, plays.slice(0, 5), false);
   assert.deepEqual([got.answer, got.now, got.at], ["yes", 63, Date.parse(plays[3].at)], "63 when it got there, though he's lost 5 since");
-  assert.equal(V.resultOf(v, m, got, sides, "yes").what, "Williams got to 60");
-  assert.deepEqual(V.resultOf(v, m, got, sides, "no"), { what: "Williams got to 60", how: "Not this time. You said No", right: false });
+  assert.equal(V.resultOf(v, m, got, sides, "yes").what, "Williams got to 63, past 60");
+  assert.deepEqual(V.resultOf(v, m, got, sides, "no"), { what: "Williams got to 63, past 60", how: "Not this time. You said No", right: false });
   const short = { ...m, part: { ...m.part, asks: { ...m.part.asks, to: 80 } } };
   const end = V.standingOf(short, plays, false);
   assert.equal(end.answer, "no", "the half's own end settles it, not the 3rd quarter's kickoff");

@@ -132,6 +132,8 @@ async function main() {
       w.replay.set(x.at + 1000);
     };
     const words = (p) => said(p, `${PLATE}`);
+    /** With who the faces are, as they're said aloud. */
+    const marked = (p) => p.locator(PLATE).first().innerHTML().catch(() => "");
 
     if (ONLY.includes("walked")) {
       const before = await outside();
@@ -149,21 +151,29 @@ async function main() {
       if (!(await p.locator(PLATE).count())) throw new Error(`no plate at ${await said(p, "[data-sport-where]")}: ${await p.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /prompt/.test(k))))}`);
       const [plate, top, chat, field] = [await box(p, "[data-mid-plate] > div"), await box(p, "[data-sport-top]"), await box(p, "[data-sport-chat]"), await box(p, "[data-wa-overview]")];
       ok(plate.y >= top.y + top.height - 1 && plate.y >= field.y + field.height - 1, "it hangs from the field's edge, clear of the field and the score", `${Math.round(plate.y)} under ${Math.round(top.y + top.height)}`);
-      ok(plate.height <= 190 && plate.y + plate.height < chat.y + chat.height * 0.5, "...over the chat's oldest lines, under half of it", `${Math.round(plate.height)} px`);
+      ok(plate.height <= 200 && plate.y + plate.height < chat.y + chat.height * 0.5, "...over the chat's oldest lines, under half of it", `${Math.round(plate.height)} px`);
       const odds = await p.locator(`${PLATE} [data-mid-odds]`).evaluateAll((els) => els.map((e) => Number(e.dataset.midOdds)));
       ok(odds.length === 2 && odds[0] + odds[1] === 100, "each answer says how likely it is", odds.join(" and "));
       ok(await p.locator(`${PLATE} [data-mid-answer]`).evaluateAll((els) => els.length === 2 && els.every((e) => e.getBoundingClientRect().height >= 48 && [...e.querySelectorAll("b")].every((b) => b.scrollWidth <= b.clientWidth))), "two answers, 48 px and whole");
       const [first, second] = [p.locator(`${PLATE} [data-mid-answer]`).first(), p.locator(`${PLATE} [data-mid-answer]`).nth(1)];
+      const tray = p.locator(`${PLATE} [data-mid-stake]`);
+      ok((await tray.getAttribute("aria-label").catch(() => "")) === "Bet 20 of 200" && (await tray.locator("[data-mid-size]").evaluateAll((els) => els.map((e) => `${e.getAttribute("aria-label")}${e.getAttribute("aria-pressed") === "true" ? " picked" : ""}${e.getBoundingClientRect().width >= 40 && e.getBoundingClientRect().height >= 40 ? "" : " small"}`).join(", "))) === "Bet 10, Bet 20 picked, Bet 40", "three chips, 20 picked, each 40 px to a thumb and said aloud");
       await first.click();
       await p.waitForTimeout(500);
-      ok(/Tap the other one to change it/.test(await words(p)) && !/Ada|Max/.test(await words(p)), "a tap is his to change, and nobody else's shows yet", await words(p));
+      const chipOn = (a) => a.locator("[data-chip-on]").getAttribute("data-chip-on", { timeout: 1500 }).catch(() => null);
+      ok((await chipOn(first)) === "20" && (await p.locator("[data-chip-on]").count()) === 1, "his 20 is on the answer he tapped");
+      await tray.locator('[data-mid-size="40"]').click();
+      ok((await chipOn(first)) === "40", "...40 takes its place");
+      await tray.locator('[data-mid-size="20"]').click();
+      await p.waitForTimeout(450);
+      ok(/20\s*wins \d+/.test(await words(p)) && /You can still change it/.test(await words(p)) && !/Ada|Max/.test(await words(p)), "a tap is his to change, and nobody else's shows yet", await words(p));
       await shot(p, "2-mine");
       ok((await rows()).length === 0, "...nothing's sent yet");
       await second.click();
       await there(p, '[data-mid-phase="said"]', 15000);
       await p.waitForTimeout(400);
       await shot(p, "3-said");
-      ok(/Ada/.test(await words(p)) && /Max/.test(await words(p)), "changed in time; then the computer players' answers, his set", await words(p));
+      ok(/Ada/.test(await marked(p)) && /Max/.test(await marked(p)), "changed in time; then the computer players' answers, his set", await words(p));
       const want = await second.getAttribute("data-mid-answer").catch(() => null);
       let r = await rows();
       ok(r.length === 1 && Object.keys(r[0].said).length === 3 && (!want || Object.entries(r[0].said).some(([k, v]) => !k.startsWith("bot:") && v === want)), "one call, his last answer and theirs", JSON.stringify(r[0]?.said));
@@ -174,7 +184,7 @@ async function main() {
       const mine = Object.entries(r[0].said).find(([k]) => !k.startsWith("bot:"))[1];
       await p.locator('[data-wa-chip="calls"]').click();
       ok(await there(p, "[data-mid-watch]", 4000), "Calls chosen, the row watches it", await said(p, "[data-mid-row]"));
-      ok(/You said/.test(await said(p, "[data-mid-watch]")) && (await p.locator("[data-mid-row] [data-mid-climb]").count()) === 1, "...the number so far, the one to reach, what he said");
+      ok(/20 on (Yes|No) · wins \d+/.test(await said(p, "[data-mid-watch]")) && (await p.locator("[data-mid-row] [data-mid-climb]").count()) === 1, "...the number so far, the one to reach, what he said");
       // Something gained since, and it's on the bar.
       const end = settles(x);
       const climbs = plays.filter((y) => Date.parse(y.at) > x.at && Date.parse(y.at) < end.at && y.deltas?.[x.people[0]]);
@@ -200,9 +210,10 @@ async function main() {
       await p.waitForTimeout(1500);
       const chip = await said(p, '[data-wa-chip="calls"]');
       await p.locator('[data-wa-door="calls"]').click();
-      await there(p, "[data-sport-calls-card] [data-call-tally]", 6000);
-      const tally = await said(p, "[data-sport-calls-card] [data-call-tally]");
-      ok(new RegExp(`You ${right ? 1 : 0}`).test(tally) && chip.endsWith(right ? "1" : "0"), "the chip and Calls tonight say the same", `${chip} | ${tally}`);
+      await there(p, "[data-sport-calls-card] [data-mid-table]", 6000);
+      const tally = await said(p, "[data-sport-calls-card] [data-mid-table]");
+      const bank = /(\d+)$/.exec(chip)?.[1];
+      ok(tally.includes(`You${right ? 1 : 0} of 1 right${bank}`) && (right ? Number(bank) > 200 : Number(bank) === 180), "the chip and the table say the same", `${chip} | ${tally}`);
       await p.waitForTimeout(900);
       await shot(p, "6b-the-calls");
       await p.locator('[data-wa-door="calls"]').click();
@@ -226,7 +237,7 @@ async function main() {
       await p.waitForTimeout(500);
       await shot(p, "8b-row-asks");
       await p.locator("[data-mid-row] [data-mid-answer]").first().click();
-      await p.waitForTimeout(6500);
+      for (let n = 0; n < 24 && (await rows()).length < 2; n++) await p.waitForTimeout(500);
       ok((await rows()).length === 2, "...and it's answered there");
       const half = plan.find((y) => y.kind === "half") ?? plan.find((y) => y.at > next.at + 5 * 60_000);
       await upTo(half, p);
@@ -260,7 +271,7 @@ async function main() {
       await p.waitForTimeout(400);
       const line = await said(p, "[data-call-tally]");
       const mineN = /You (\d+)/.exec(line)?.[1];
-      ok(mineN != null && ends.includes(`You${mineN} of`), "...the same count in the line after", `${ends} | ${line} | ${await said(p, '[data-wa-chip="calls"]')}`);
+      ok(mineN != null && new RegExp(`You\\d of \\d right${mineN}`).test(ends), "...the same points in the line after", `${ends} | ${line} | ${await said(p, '[data-wa-chip="calls"]')}`);
       r = await rows();
       ok(r[0].came === end.answer, "...and the server has what was right, kept", r.map((y) => y.came).join());
       const after = await outside();
@@ -289,13 +300,13 @@ async function main() {
       ok((await p.locator(PLATE).getAttribute("data-mid-ask").catch(() => null)) === hers, "...the same call at the same play");
       await p.waitForTimeout(700);
       await shot(p, "20-behind");
-      ok(/riley has answered\. You'll see it once you do/i.test(await words(p)), "...that she's answered, never what", await words(p));
+      ok(/riley.s in|gone if it/i.test(await words(p)), "...that she's answered (or, on a phone's first two, what a miss costs), never what", await words(p));
       const api = (await reader.call("GET", `/api/sports/midgame?couch=${w.couchId}&league=${encodeURIComponent(w.league)}&event=${w.event}&at=${x.at + 10_000}`)).body;
       ok(api.calls?.length === 1 && api.calls[0].answers === null && api.calls[0].came === null, "...nor does the server say, nor how it came out", JSON.stringify(api.calls?.[0]?.who?.map((y) => y.name)));
       await p.locator(`${PLATE} [data-mid-answer]`).first().click();
-      await p.waitForTimeout(3200);
+      await p.waitForTimeout(4200);
       await shot(p, "21-both");
-      ok(/riley/i.test(await words(p)), "his in, hers shows", await words(p));
+      ok(/riley/i.test(await marked(p)), "his in, hers shows", await words(p));
       await goes(p, PLATE, 8000);
       ok((await rows()).length === 1 && Object.keys((await rows())[0].said).length === 2, "one call, two people's answers, no computer players");
       await p.waitForTimeout(1500);

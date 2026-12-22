@@ -1207,6 +1207,11 @@ never handles it: the user does the reset and the pasting.
   - Database connections are kept 4 quiet minutes: five were still open two minutes after the warm-up, where the release before closed them after 10 seconds. **Look the next day:** Neon's compute hours against the day before (an idle connection shouldn't hold it awake), and `[timing]` lines' `auth=` after a quiet minute (144 ms at the middle before, 32 when warm).
   - The calls: about 4.6 asks a minute from each phone watching an NFL game along, 5 or 6 queries each; five phones through a game are about 5 minutes of the server's CPU. The first live game with them is Thursday, December 24, 8:15 PM ET.
   - A phone keeps a show's pages (about 350 KB a season, six shows): nothing new is asked of the server, and a row is added to `user_hidden_again` each time something is hidden from someone again.
+- **2026-12-22, points on the calls (branch `calls-points`, not released yet).** No new read, poll or trip: an answer carries its bet, and
+  the bank is worked out from the answers `/api/sports/midgame` already brings (0.005 ms a person, on a PC). An answer's own check of what's
+  left is in the query that found its call. New: a read that has the game's plays looks at every call again, not only the open ones, about
+  1 ms on a PC and 3 live; and those plays are read (once in half a minute, as before) for ten minutes after a night's last result, so one
+  put right by a review is caught. One nullable column (migration 0495).
 - **2026-12-22, release 2.1 (not released yet): the calls the app asks during a football game.** `/api/sports/midgame`: 4.6 asks a minute from
   each phone on a live NFL game's watch along (every 25 s, every 5 while one's asking), 5 or 6 queries, about 120 ms live, 41 of it CPU; a
   game's plays are read for it once in half a minute an instance (about 410 ms), never on every ask. Five phones through 3.5 hours: about 5

@@ -8,9 +8,10 @@ import { Avatar } from "../ui/bars";
 import { ChatCallLine, type CallLineStatus } from "../ui/live-chat";
 import { FoldButton, FoldCard, JustNow, callLine, type Folds } from "../ui/fold";
 import { toast } from "../ui/toast";
-import { countOf } from "@/lib/sports/call-view";
+import { tableOf } from "@/lib/sports/call-points";
 import { TeamMark } from "./parts";
 import type { Side } from "./live-strip";
+import { usePointsSwitch } from "./midgame/switches";
 
 // A call in the chat (docs/PLAN-make-a-game.md step 5; the journey's "Calls go into the chat"): a call made on the game (Make a
 // game's Call it) is a game of one question on the couch, and its line in the chat is this card. The question, its answers as
@@ -373,11 +374,11 @@ export function CallFace(p: {
 }
 
 /** The night's calls on this game, added up (step 5: "Calls tonight: Andrew 4, You 3"): each person's points across the calls. */
-export function CallTally({ rows }: { rows: { name: string; you: boolean; points: number }[] }) {
+export function CallTally({ rows, label = "Calls tonight:" }: { rows: { name: string; you: boolean; points: number }[]; label?: string }) {
   if (!rows.length) return null;
   return (
     <p data-call-tally className="mx-3 mb-2 truncate text-detail text-muted-foreground">
-      <b className="font-bold text-foreground">Calls tonight:</b> {rows.map((r) => `${r.you ? "You" : r.name} ${r.points}`).join(" · ")}
+      <b className="font-bold text-foreground">{label}</b> {rows.map((r) => `${r.you ? "You" : r.name} ${r.points}`).join(" · ")}
     </p>
   );
 }
@@ -419,11 +420,14 @@ export function rightOf(q: { line?: unknown; verdict?: { state: string; right?: 
 export function CallsRow(p: { couchId: string | null; league: string; event: string; held: boolean; over: boolean; onOpen: (live: boolean) => void }) {
   const { calls, viewOf } = useGameCalls(p.couchId, p.league, p.event);
   const mids = useMidCalls(p.couchId, p.league, p.event).data?.calls ?? [];
-  // Everyone's right ones, counted as the watch along counts them.
-  const tally = countOf([
-    ...calls.map((c) => { const v = viewOf(c.leagueId); return { right: rightOf(v), answers: (v?.people ?? []).flatMap((x) => (typeof x.answer === "string" ? [{ who: x.userId ?? x.name, name: x.name, you: x.you, answer: x.answer }] : [])) }; }),
-    ...mids.map((c) => ({ right: c.came ? [c.came] : null, off: c.came === "off", answers: c.answers ?? [] })),
-  ]).rows;
+  const [points] = usePointsSwitch();
+  // Everyone's points and right ones, counted as the watch along counts them.
+  const table = tableOf(
+    mids.map((c) => ({ right: c.came ? [c.came] : null, off: c.came === "off", at: c.at, odds: c.make.odds ?? null, settled: c.cameAt, answers: c.answers ?? [] })),
+    calls.map((c) => { const v = viewOf(c.leagueId); return { right: rightOf(v), answers: (v?.people ?? []).flatMap((x) => (typeof x.answer === "string" ? [{ who: x.userId ?? x.name, name: x.name, you: x.you, answer: x.answer }] : [])) }; })
+  );
+  const byPoints = points && table.some((r) => r.bank != null);
+  const tally = byPoints ? table.map((r) => ({ ...r, points: r.bank ?? "–" })) : table.filter((r) => r.of > 0).sort((a, b) => b.right - a.right || Number(b.you) - Number(a.you)).map((r) => ({ ...r, points: r.right }));
   const now = useNowMinute();
   const many = calls.length + mids.length;
   if (!many) return null;

@@ -142,6 +142,10 @@ export function GameChips({
   waiting,
   callsFill = false,
   callsMark = null,
+  callsWide = false,
+  callsTag = null,
+  callsLabel = null,
+  callsBet = null,
 }: {
   games: Game[];
   calls: { right: number; decided: number } | null;
@@ -155,6 +159,12 @@ export function GameChips({
   callsFill?: boolean;
   /** In place of the count while one of yours is on: who to watch (sports/midgame). */
   callsMark?: React.ReactNode;
+  /** With points on the calls: room for your bank, your place by it, and both said aloud. */
+  callsWide?: boolean;
+  callsTag?: string | null;
+  callsLabel?: string | null;
+  /** While one's asked in the row under it: how much is on it, in the chip's place. */
+  callsBet?: React.ReactNode;
 }) {
   const ids = [...games.map((g) => g.leagueId), ...(calls ? ["calls"] : []), ...(bingo ? ["bingo"] : [])];
   // A chip pinned at the end (Calls, Bingo) makes the row a tablist even with one game.
@@ -266,18 +276,20 @@ export function GameChips({
       >
         {games.map(chip)}
       </div>}
-      {calls && (
+      {calls && callsBet ? (
+        <span data-wa-chip="calls" className={callsFill && !games.length ? "flex flex-1 justify-center bg-secondary" : "flex flex-none"}>{callsBet}</span>
+      ) : calls && (
         <button
           type="button"
           role="tab"
           aria-selected={callsOn}
           tabIndex={callsOn ? 0 : -1}
           data-wa-chip="calls"
-          aria-label={`Tonight's calls, ${calls.right} right${waiting ? ", one waits for your answer" : ""}`}
+          aria-label={`${callsLabel ?? `Tonight's calls, ${calls.right} right`}${waiting ? ", one waits for your answer" : ""}`}
           onClick={() => onChoose("calls")}
-          className={`nd-press relative flex h-12 ${callsFill && !games.length ? "flex-1" : "w-14 flex-none border-l"} flex-col items-center justify-center gap-[3px] border-border focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${callsOn ? "chosen" : ""}`}
+          className={`nd-press relative flex h-12 ${callsFill && !games.length ? "flex-1" : `${callsWide ? "w-[76px]" : "w-14"} flex-none border-l`} flex-col items-center justify-center gap-[3px] border-border focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${callsOn ? "chosen" : ""}`}
         >
-          <small className="text-[10px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Calls</small>
+          <small className="text-[10px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Calls{callsTag && ` ${callsTag}`}</small>
           {callsMark ?? (calls.decided ? (
             <b className="type-num flex items-center gap-0.5 text-num leading-none">
               {calls.right > 0 && <Check className="size-3 text-good" strokeWidth={3} aria-hidden />}
