@@ -4,7 +4,8 @@
 //   node scripts/dev-test/check-kept-pages.js --port=<port> --db=<db> --user=<id> --season=<show_seasons id> [--game=<league id>]
 //        [--tabs=tonight,games,episodes,cast] [--slow=3000] [--shots=<dir>] [--only=<words of a part>]
 //
-//   opened from kept   each tab (and the game's page) whole in well under --slow, the same words as the page the server draws after
+//   opened from kept   each tab (and the game's page) whole in well under --slow, the same words as the page the server draws after, every read it
+//                      shows asked again
 //   size               what the season costs in the store, and the longest the page was held by keeping it
 //   updating           the line of light while the reads are out, gone after
 //   no network         the page there, and words that say how old it is, with Try again
@@ -79,6 +80,17 @@ const rest = (ms) => new Promise((r) => setTimeout(r, ms));
     return route.continue().catch(() => {});
   });
   const words = () => page.evaluate(() => (document.querySelector("[data-tab]")?.closest("[data-loaded]") ? document.querySelector("main")?.innerText : "") || "").catch(() => "");
+  /** The kept reads the page shows and hasn't asked for again since it opened. */
+  await page.addInitScript(() => {
+    window.__opened = Date.now();
+  });
+  const notAsked = () =>
+    page.evaluate(() => {
+      let f = document.querySelector("main");
+      f = f[Object.keys(f).find((k) => k.startsWith("__reactFiber"))];
+      while (f && !f.memoizedProps?.client?.getQueryCache) f = f.return;
+      return f.memoizedProps.client.getQueryCache().getAll().filter((q) => q.queryKey[0] === "new-design" && q.queryKey.length > 2 && q.getObserversCount() > 0 && !q.isDisabled() && q.state.dataUpdatedAt && q.state.dataUpdatedAt < window.__opened).map((q) => String(q.queryKey[1]));
+    });
   /** Go there and say when the tab's own content was first on screen, and its words then. */
   const go = async (at, until = 20000) => {
     const t0 = Date.now();
@@ -171,6 +183,8 @@ const rest = (ms) => new Promise((r) => setTimeout(r, ms));
         if (!same) console.log(`        its words changed when the answers landed: ${got.words.length} then ${after.length} characters`);
         say(line, `${name}: the line of light while it updates`);
         say(!(await page.evaluate(() => !!document.querySelector("[data-updating]"))), `${name}: gone after`);
+        const old = await notAsked();
+        say(!old.length, `${name}: every read it shows asked again${old.length ? `, but ${old.join(", ")}` : ""}`);
         slow = 0;
       }
       say(!errors.length, `no page error${errors.length ? `: ${errors.join(" | ")}` : ""}`);
