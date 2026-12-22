@@ -367,7 +367,7 @@ export function outcomeOf(s: Seen, sides: Map<string, Side>): { line: ReactNode;
         mark: null,
         label: `You picked ${what}: result hidden`,
       };
-    const tail = p.outcome === "off" ? (p.answer === "overUnder" ? "Push" : "Called off") : p.outcome === "waiting" ? "Settling" : p.outcome === "right" && p.points ? pts(p.points) : null;
+    const tail = p.outcome === "off" ? (p.answer === "overUnder" && !p.sat ? "Push" : "Called off") : p.outcome === "waiting" ? "Settling" : p.outcome === "right" && p.points ? pts(p.points) : null;
     return {
       line: (
         <span className="flex min-w-0 items-center gap-1.5">

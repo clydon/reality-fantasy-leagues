@@ -244,20 +244,26 @@ function partAnswer(key: string, side: Side, a: MatchupAsk, at: AtMoment): Answe
 function starAnswer(key: string, value: string, a: MatchupAsk, at: AtMoment): Answer {
   const p = a.player!;
   const said_ = totalSaid(value, a.line, "reach");
-  const now = Object.keys(at.lines).length > 0 ? (at.lines[p.id.replace(/^[a-z]+:/, "")]?.[a.make.stat] ?? 0) : null;
+  const sat = at.over && !!a.game?.result?.sat;
+  const line = at.lines[p.id.replace(/^[a-z]+:/, "")];
+  const now = Object.keys(at.lines).length > 0 ? (line?.[a.make.stat] ?? 0) : null;
   const got = at.over && a.game?.result ? a.game.result.value : now;
-  const right = a.game?.result?.right ?? (got === null || a.line === null ? [] : [got > a.line ? "over" : "under"]);
+  // With no line of theirs at the final, only the engine knows whether they played (lane 6 part 63: called off if not), so it waits.
+  const right = a.game?.result?.right ?? (got === null || a.line === null || !line ? [] : [got > a.line ? "over" : "under"]);
   const state = at.over && right.length ? (right.includes(value) ? "right" : "wrong") : null;
-  const second = at.started && got !== null ? `${got.toLocaleString("en-US")} yds${at.over ? "" : " so far"}` : null;
+  const second = sat ? "Didn't play" : at.started && got !== null ? `${got.toLocaleString("en-US")} yds${at.over ? "" : " so far"}` : null;
   const about = `${p.name} ${leaderOfAsk(a.id)?.words ?? ""}`.trim();
-  return { key, label: said_, second, state, mark: { photo: p.photo ?? null, name: p.name }, opens: "stats", about, toward: at.started && got !== null && a.line !== null ? { now: got, line: a.line, under: value !== "over" } : undefined, aria: `${about}, ${said_}${second ? `, ${second}` : ""}${said(state)}` };
+  return { key, label: said_, second, state, mark: { photo: p.photo ?? null, name: p.name }, opens: "stats", about, ...(sat ? { off: true as const } : {}), toward: !sat && at.started && got !== null && a.line !== null ? { now: got, line: a.line, under: value !== "over" } : undefined, aria: `${about}, ${said_}${second ? `, ${second}` : ""}${said(state)}` };
 }
 
 /** A leader: "Hurts #1", their number so far and where it ranks ("88 yds · 1st"); at the end, the engine's verdict where the couch's
  *  read has it, else the lines at your moment. */
 function leaderAnswer(key: string, value: string, a: MatchupAsk, at: AtMoment): Answer {
   const x = a.answers.find((v) => v.value === value);
-  return personAnswer(key, { value, name: x?.label ?? "", jersey: x?.jersey ?? null, photo: x?.photo ?? null }, a.make.stat, a.ask, a.game?.result?.right ?? null, at, null, a.make.between);
+  const said_ = personAnswer(key, { value, name: x?.label ?? "", jersey: x?.jersey ?? null, photo: x?.photo ?? null }, a.make.stat, a.ask, a.game?.result?.right ?? null, at, null, a.make.between);
+  // Called off, one of the two never got in (lane 6 part 63): whoever it was says so, the other keeps their number.
+  const sat = at.over ? a.game?.result?.sat : null;
+  return !sat ? said_ : { ...said_, state: null, off: true, ...(sat.includes(value) ? { second: "Didn't play", rank: undefined, aria: `${a.ask.replace(/\?$/, "")}: ${said_.label}, didn't play` } : {}) };
 }
 
 /** A person a stat settles (a leader's call, a Pick a few pick): their surname and number, their number so far at your moment and
@@ -280,7 +286,9 @@ function personAnswer(key: string, x: { value: string; name: string; jersey: str
   const read = Object.keys(at.lines).length > 0;
   // Before it begins, or nothing read at your moment: who they are ("WR · PHI") where that's known, so a face still says who it is.
   const second = at.started && read ? [`${v.toLocaleString("en-US")}${unit ? ` ${unit}` : ""}`, v > 0 ? `${tied ? "T" : ""}${tied ? rank : ord(rank)}` : null].filter(Boolean).join(" · ") : who;
-  const state = !at.over ? null : verdict ? (verdict.length ? (verdict.includes(value) ? "right" : "wrong") : null) : best > 0 ? (v === best ? "right" : "wrong") : null;
+  // Between two, one with no line of theirs: only the engine knows whether they played, so it waits for its verdict (lane 6 part 63).
+  const unsaid = !!among && !verdict && among.some((p) => !at.lines[p.replace(/^[a-z]+:/, "")]);
+  const state = !at.over || unsaid ? null : verdict ? (verdict.length ? (verdict.includes(value) ? "right" : "wrong") : null) : best > 0 ? (v === best ? "right" : "wrong") : null;
   // Right by the engine's verdict with no line of theirs read here (lane 6 part 32's "Kelce #87 ✓ 0 yds": the stand-in's live box
   // missed him): the tick alone, never a 0 that says otherwise.
   const shown = state === "right" && v === 0 && second && /^0/.test(second) ? null : second;

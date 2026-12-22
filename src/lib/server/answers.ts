@@ -7,6 +7,7 @@ import { ownKindOf } from "@/lib/sports/own-calls";
 import * as Spec from "@/lib/game/game-spec/index.js";
 import * as Wallet from "@/lib/game/wallet/index.js";
 import { moveMoment } from "./air-times";
+import { satNames, satWords } from "@/lib/sports/play-name";
 import type { AnswerFacts, FormatGroups, Question, SpecContext, SportsGameFacts, Verdict } from "@/lib/game/game-spec/index.js";
 import type { BracketField, BracketStanding } from "@/lib/game/sequence/bracket";
 import Bracket from "@/lib/game/sequence/bracket.js";
@@ -900,7 +901,8 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     }
     if (closed) {
       // Locked: everyone's answers, and how each stands as far as you've seen (the view is cut at your mark).
-      view1.verdict = v;
+      // Called off over a player who never got in (lane 6 part 63): who, by name.
+      view1.verdict = v?.state === "off" && v.sat ? { ...v, why: `${satWords(satNames(view as Parameters<typeof satNames>[0], v.sat))}: it doesn't count either way` } : v;
       const list = theirs.map((a) => ({ playerId: a.playerId, answer: a.answer }));
       // What each earned there, A9's ways of combining in (a split pot, a rollover's jackpot, a parlay, a shrinking call).
       const earned = graded.earned.get(`${q.id}|${ep}`) ?? new Map<string, number>();

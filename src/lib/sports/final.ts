@@ -30,6 +30,9 @@ export interface StoredGame {
    *  defense) under its id. */
   lines: Record<string, Stats>;
   people: StoredPeople;
+  /** Lane 6 part 63: everyone who got into the game, once it's final (TeamSport `whoPlayed`: the box score's own, or football's list,
+   *  which the provider reads apart), so a question about someone who never did is called off; left out when nobody says. */
+  played?: string[];
   /** A call's outcome (step 5, live calls: window.ts windowCall), on a call's part of the game: a drive's end ("Punt"), the side
    *  that scored next or reached the number ("draw": nobody scored again); null when it doesn't count. Left out on anything else. */
   call?: string | null;
@@ -112,9 +115,9 @@ export interface StoredCard {
 export type StoredFinal = StoredGame | StoredField | StoredCard;
 
 /** What the kept final's shape has besides its lines and people (sports_events.shape: a field's and a card's; a team game's
- *  sides are the row's own, so its shape is a penalty shootout's goals by side (L4 part 1a) and its periods' ends (L4 part 2), or
- *  null with neither). */
-export type StoredShape = Pick<StoredField, "kind" | "event" | "standings"> | Pick<StoredCard, "kind" | "card" | "byBout" | "results"> | { kind: "team"; shootout?: Record<string, number>; periods?: Record<string, number>[] };
+ *  sides are the row's own, so its shape is a penalty shootout's goals by side (L4 part 1a), its periods' ends (L4 part 2) and who
+ *  got into it (lane 6 part 63), or null with none of them). */
+export type StoredShape = Pick<StoredField, "kind" | "event" | "standings"> | Pick<StoredCard, "kind" | "card" | "byBout" | "results"> | { kind: "team"; shootout?: Record<string, number>; periods?: Record<string, number>[]; played?: string[] };
 
 /** A team game's summary as it's kept: its counts at the end of its timeline, its people, its score; null without a box score.
  *  `plays`: its kept plays too (a part of the game's: live-lines.ts, in memory; never the sports cache's few-KB rows). */
@@ -134,7 +137,8 @@ export function storedGame(sport: TeamSport, summary: EspnSummary, o: { plays?: 
   // L4 part 2: each period's end (squares' pays), as far as the plays say.
   const periods = sport.periodScores(summary);
   const plays = o.plays ? keptPlays(timeline) : [];
-  return { final: box.final, sides, ...(periods.length ? { periods } : {}), lines: state.lines, people, ...(plays.length ? { plays } : {}) };
+  const played = box.final ? sport.playedIn(summary) : null;
+  return { final: box.final, sides, ...(periods.length ? { periods } : {}), lines: state.lines, people, ...(played ? { played } : {}), ...(plays.length ? { plays } : {}) };
 }
 
 /**
@@ -177,7 +181,7 @@ export function partGame(g: StoredGame, part: PlayWindow): { game: StoredGame; d
   // A call's part (a drive, the next score, a side reaching a number): what happened in it, once it's decided.
   const isCall = !!part.asks || part.to.kind === "unit" || part.to.kind === "score" || part.to.kind === "reach";
   const call = { callAt: decided ? windowDecidedAt(g.plays, part, g.final) : null, ...(isCall ? { call: decided ? windowCall(g.plays, part, g.final, { kicks: "FGA", punts: "PUNT" }) : null } : {}) };
-  const game: StoredGame = { final: g.final, sides: g.sides.map((x) => ({ id: x.id, score: score[x.id] ?? 0 })), lines: windowLines(g.plays, part), people: g.people, plays: g.plays, ...call };
+  const game: StoredGame = { final: g.final, sides: g.sides.map((x) => ({ id: x.id, score: score[x.id] ?? 0 })), lines: windowLines(g.plays, part), people: g.people, ...(g.played ? { played: g.played } : {}), plays: g.plays, ...call };
   return { game, decided, opensAt: windowOpenedAt(g.plays, part) };
 }
 
@@ -213,8 +217,8 @@ export function shapeOf(g: StoredFinal): StoredShape | null {
   // A team game's sides are the row's own; only a shootout's goals (L4 part 1a) and its periods' ends (L4 part 2) aren't.
   const shootout = Object.fromEntries(g.sides.flatMap((s) => (typeof s.shootout === "number" ? [[s.id, s.shootout]] : [])));
   const periods = g.periods?.length ? g.periods : null;
-  if (!Object.keys(shootout).length && !periods) return null;
-  return { kind: "team", ...(Object.keys(shootout).length ? { shootout } : {}), ...(periods ? { periods } : {}) };
+  if (!Object.keys(shootout).length && !periods && !g.played) return null;
+  return { kind: "team", ...(Object.keys(shootout).length ? { shootout } : {}), ...(periods ? { periods } : {}), ...(g.played ? { played: g.played } : {}) };
 }
 
 /** A kept team game as the sport's state at its end (the reduce's shape: what statePoints and gameFacts read). */
@@ -239,6 +243,7 @@ export function storedFacts(sport: Sport, g: StoredFinal, status: SportsGameFact
   if (g.kind) return gameFacts(sport, finalState(g), { status, people: g.people, card: g.kind === "card" ? g.card : null });
   const shootout = Object.fromEntries(g.sides.flatMap((s) => (typeof s.shootout === "number" ? [[s.id, s.shootout]] : [])));
   const facts = gameFacts(sport, storedState(g), { status, sides: g.sides.map((s) => s.id), people: g.people, ...(Object.keys(shootout).length ? { shootout } : {}), ...(g.periods?.length ? { periods: g.periods } : {}) });
+  if (g.played) facts.played = g.played;
   return g.callAt === undefined && g.call === undefined ? facts : { ...facts, ...(g.call !== undefined ? { call: g.call } : {}), callAt: g.callAt ?? null };
 }
 
@@ -255,6 +260,7 @@ export function renamed<G extends StoredFinal>(g: G, idOf: (id: string) => strin
     return out;
   };
   const out = { ...g, lines: keys(g.lines), people: keys(g.people) };
+  if (!out.kind && out.played) out.played = [...new Set(out.played.map(idOf))];
   if (!out.kind && out.plays) out.plays = out.plays.map((p) => (p.deltas ? { ...p, deltas: keys(p.deltas) } : p));
   if (out.kind === "field") {
     out.event = { ...out.event, field: out.event.field.map(idOf) };

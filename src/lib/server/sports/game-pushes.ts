@@ -227,7 +227,7 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
         // picks" in the bell).
         week: `${/\b(?:Week|Wk)\s*\d+/i.exec(String(r.league_name ?? ""))?.[0].replace(/^Wk\s*/i, "Week ") ?? `${(r.episode_term as string) && r.episode_term !== "Game" ? r.episode_term : "Week"} ${from}`} picks`,
         game: g,
-        pick: pick ? { mine: pick.mine, words: starSaid(pick, String(r.league_name ?? "")) ?? pickWords(pick, g ?? undefined) ?? "your pick", outcome: pick.outcome, part: /^part\./.test(pick.q), total: pick.q === "total", side: pick.answer === "side" && wholeGame(pick.q) && !!g?.sides.some((s) => s.id === pick.mine) } : null,
+        pick: pick ? { mine: pick.mine, words: starSaid(pick, String(r.league_name ?? "")) ?? pickWords(pick, g ?? undefined) ?? "your pick", outcome: pick.outcome, ...(pick.sat ? { sat: pick.sat } : {}), part: /^part\./.test(pick.q), total: pick.q === "total", side: pick.answer === "side" && wholeGame(pick.q) && !!g?.sides.some((s) => s.id === pick.mine) } : null,
         right: result.picks.filter((p) => p.outcome === "right").length,
         of: ids.length,
         seats: (result.seats ?? []).map((s) => ({ name: s.name, place: s.place, you: s.you })),

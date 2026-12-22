@@ -1,5 +1,5 @@
 import { ordinal } from "../game/modules";
-import { totalSaid } from "./play-name";
+import { satWords, totalSaid } from "./play-name";
 import { problemsShort, type LineupProblem } from "./lineup-words";
 
 // The push and the bell's line when a sports game of picks is over (lane 6 of the game-type plan, BACKLOG 590 (a); the table in
@@ -21,7 +21,7 @@ export interface FinalPushIn {
   /** A call's game, away first, each side's final score and whether it won. */
   game?: { sides: { id: string; short: string; score: number | null; winner?: boolean | null }[] } | null;
   /** Your pick on a call: what you named (a team's id, "over", "yes"...), its words as its button said them, how it went. */
-  pick?: { mine: string | null; words: string; outcome: "right" | "wrong" | "off" | "waiting"; side: boolean; part?: boolean; total?: boolean } | null;
+  pick?: { mine: string | null; words: string; outcome: "right" | "wrong" | "off" | "waiting"; side: boolean; part?: boolean; total?: boolean; sat?: string[] } | null;
   /** A week's: your right picks, of how many games. */
   right?: number;
   of?: number;
@@ -39,9 +39,11 @@ const andList = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(
 const names = (xs: string[]) => (xs.length <= 3 ? andList(xs) : `${xs.slice(0, 2).join(", ")} and ${xs.length - 2} more`);
 const matchupOf = (g: FinalPushIn["game"]) => (g && g.sides.length === 2 ? `${g.sides[0].short} at ${g.sides[1].short}` : "Your game");
 
-/** What a call's final said, back from its title (callPush's below): right or wrong, and on what ("Mahomes #15", "Bills to win"); null
- *  for any other line. The bell counts a matchup's by it (bell-fold.ts; tests/sports-bell-fold.test.js reads both together). */
-export function callSaid(title: string): { right: boolean; what: string } | null {
+/** What a call's final said, back from its title (callPush's below): right or wrong, and on what ("Mahomes #15", "Bills to win"), or
+ *  called off over a player who never got in (`off`, "Maye didn't play": neither); null for any other line. The bell counts a matchup's by it (bell-fold.ts; tests/sports-bell-fold.test.js reads both together). */
+export function callSaid(title: string): { right: boolean; what: string; off?: true } | null {
+  const off = /^Called off: (.+ didn't play)$/.exec(title);
+  if (off) return { right: false, what: off[1], off: true };
   const said = /^(Right|Wrong): you said (.+)$/.exec(title);
   if (said) return { right: said[1] === "Right", what: said[2] };
   const won = /^You were (right|wrong): (.+?)( won)?$/.exec(title);
@@ -61,6 +63,8 @@ function callPush(x: FinalPushIn): { result: PushLine; held: PushLine } | null {
   // As the matchup reads, away first ("Bills at Chiefs, 27 to 24").
   const final = g?.sides.length === 2 && g.sides.every((s) => s.score != null) ? `${g.sides[0].score} to ${g.sides[1].score}` : null;
   const level = !!g && g.sides.length === 2 && g.sides[0].score != null && g.sides[0].score === g.sides[1].score;
+  // A player it names never got in (lane 6 part 63): its own news, whatever the score.
+  if (p.outcome === "off" && p.sat) return { result: { title: `Called off: ${satWords(p.sat)}`, body: [x.which, matchup, "no points either way"].filter(Boolean).join(" · ") }, held };
   if (p.outcome === "off" || level) {
     const s = g?.sides[0]?.score;
     return { result: level ? { title: `${matchup} ended in a tie`, body: `${s} to ${s} · no winner, no points` } : { title: `${matchup} was called off`, body: "Your pick doesn't count" }, held };

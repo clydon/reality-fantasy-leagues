@@ -13,7 +13,7 @@ import { seasonSchedules } from "../schedule";
 import { gamesHere, markOver, viewWithCalls, type GameHere, type Seat } from "../season-games";
 import { games, type Game } from "../show-space";
 import { shortOf } from "@/lib/sports/teams";
-import { askedAs } from "@/lib/sports/play-name";
+import { askedAs, satNames } from "@/lib/sports/play-name";
 import { glanceCats } from "@/lib/sports/categories-view";
 import { matchNow, type GlanceBank, type GlanceBracket, type GlanceCats, type GlanceMatch, type GlanceSquares } from "@/lib/sports/game-glance";
 import Bracket from "@/lib/game/sequence/bracket.js";
@@ -58,6 +58,8 @@ export interface SportPick {
   of?: string;
   /** Right or wrong once known; off (a push, called off, a voided pick); waiting (not played or not settled yet). */
   outcome: PickOutcome;
+  /** Off because a player its question names never got into the game (lane 6 part 63): who, by surname. */
+  sat?: string[];
   /** What it earned (null: counted on the question's whole, a week's pick). */
   points: number | null;
 }
@@ -309,9 +311,10 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
         continue;
       }
       const it = named(a.answer);
+      const sat = v?.state === "off" && v.sat ? { sat: satNames(w.view as Parameters<typeof satNames>[0], v.sat) } : {};
       const outcome = outcomeOf(v, () => Spec.isRight(q, v as Verdict, me, list, w.facts));
       const points = outcome === "right" || outcome === "wrong" ? (earned.get(`${q.id}|${a.episode}`)?.get(h.playerId) ?? 0) : null;
-      picks.push({ q: q.id, answer: q.answer, event: null, mine: it, name: q.answer === "person" && it ? (cast.get(it) ?? null) : null, ...(q.answer === "person" ? { number: numberOf(it), last: lastOf(it) } : {}), ...ofStat(q, it), line: lineOf(v), ...((asked) => (asked ? { asked } : {}))(askedAs(q as { id: string; shown?: unknown })), outcome, points, episode: a.episode });
+      picks.push({ q: q.id, answer: q.answer, event: null, mine: it, name: q.answer === "person" && it ? (cast.get(it) ?? null) : null, ...(q.answer === "person" ? { number: numberOf(it), last: lastOf(it) } : {}), ...ofStat(q, it), line: lineOf(v), ...sat, ...((asked) => (asked ? { asked } : {}))(askedAs(q as { id: string; shown?: unknown })), outcome, points, episode: a.episode });
     }
   }
   // Head to head is scored once anyone has a record (a categories game's table has no points: lane 6 S4).

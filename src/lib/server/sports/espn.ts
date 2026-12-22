@@ -415,19 +415,32 @@ export function readDepthChart(raw: RawDepth | null): DepthSpot[] | null {
 const FOOTBALL_POSITIONS: Record<string, string> = { 1: "WR", 4: "C", 7: "TE", 8: "QB", 9: "RB", 10: "FB", 12: "NT", 22: "PK", 23: "P", 29: "CB", 30: "LB", 31: "DE", 32: "DT", 35: "DB", 36: "S", 37: "DL", 39: "LS", 45: "OL", 46: "OT", 47: "G", 73: "G", 78: "LS", 264: "EDGE" };
 
 interface RawGameList {
-  entries?: { playerId?: string | number; displayName?: string; jersey?: string; starter?: boolean; didNotPlay?: boolean; position?: { $ref?: string } }[];
+  entries?: { playerId?: string | number; displayName?: string; jersey?: string; starter?: boolean; didNotPlay?: boolean; valid?: boolean; statistics?: { $ref?: string }; position?: { $ref?: string } }[];
+}
+
+/**
+ * Who of a team's own list got into its game (lane 6 part 63), or null where the list can't say. ESPN links someone's numbers once
+ * they've had a snap on any unit: so for all 2,828 it linked on two weeks' NFL lists (2025's Week 15, 2026's Week 14), against the
+ * league's snap counts, and for nobody else. `didNotPlay` alone misses most of the inactive. A college list links only whoever is in the
+ * box score, and calls its 22 starters alone `valid`; the NFL's says the same of both, so a list where the two differ can't say.
+ */
+export function readPlayed(raw: RawGameList | null): string[] | null {
+  const entries = (raw?.entries ?? []).filter((e) => idOf(e.playerId));
+  if (!entries.some((e) => e.statistics) || entries.some((e) => !!e.statistics !== (e.valid === true))) return null;
+  return entries.filter((e) => e.statistics && e.didNotPlay !== true).map((e) => idOf(e.playerId));
 }
 
 /** A football team's own list for a game (the core's …/competitors/{team}/roster, out around kickoff): everyone it dressed or left out that
  *  day, by surname, with who started and who never got in; null while there's nobody on it. */
 export function readGameList(league: string, raw: RawGameList | null): ListedPlayer[] | null {
+  const played = readPlayed(raw);
   const out = (raw?.entries ?? []).flatMap((e): ListedPlayer[] => {
     const id = idOf(e.playerId);
     const name = str(e.displayName);
     if (!id || !name) return [];
     const position = FOOTBALL_POSITIONS[/\/positions\/(\d+)/.exec(e.position?.$ref ?? "")?.[1] ?? ""] ?? null;
     const photo = sizedHeadshot(`https://a.espncdn.com/i/headshots/${league.split("/").pop()}/players/full/${id}.png`);
-    return [{ id, name, position, jersey: str(e.jersey), photo, started: e.starter === true, sat: e.didNotPlay === true }];
+    return [{ id, name, position, jersey: str(e.jersey), photo, started: e.starter === true, sat: e.didNotPlay === true || (!!played && !played.includes(id)) }];
   });
   return out.length ? out : null;
 }
@@ -857,6 +870,11 @@ export function espn(base?: string): SportsProvider {
   const core = base ?? CORE;
   const get = async <T,>(url: string): Promise<T | null> => (await answerOf(url)) as T | null;
   const path = (league: string) => league.split("/").map(encodeURIComponent).join("/");
+  // A team's own list for a game: ~28 KB raw; a 404 until ESPN has it.
+  const listOf = (league: string, event: string, team: string) => {
+    const [sport, slug, id] = [...league.split("/"), event].map(encodeURIComponent);
+    return get<RawGameList>(`${core}/v2/sports/${sport}/leagues/${slug}/events/${id}/competitions/${id}/competitors/${encodeURIComponent(team)}/roster`);
+  };
   return {
     id: "espn",
     name: "ESPN",
@@ -912,10 +930,9 @@ export function espn(base?: string): SportsProvider {
     async depthChart(league, team) {
       return readDepthChart(await get(`${site}/apis/site/v2/sports/${path(league)}/teams/${encodeURIComponent(team)}/depthcharts`));
     },
-    // ~28 KB raw, read to ~10 KB; a 404 until ESPN has it.
+    // Read to ~10 KB.
     async gameList(league, event, team) {
-      const [sport, slug, id] = [...league.split("/"), event].map(encodeURIComponent);
-      return readGameList(league, await get(`${core}/v2/sports/${sport}/leagues/${slug}/events/${id}/competitions/${id}/competitors/${encodeURIComponent(team)}/roster`));
+      return readGameList(league, await listOf(league, event, team));
     },
     // ~90 KB raw (every category, the opponents' too), read to the ~1 KB the stats panel's rows read.
     async teamSeason(league, team) {
@@ -930,7 +947,12 @@ export function espn(base?: string): SportsProvider {
       if (!sport) return null;
       if (!(sport instanceof TeamSport)) return eventFinal(sport, league, event, { site, core, web });
       const raw = await get<EspnSummary>(`${site}/apis/site/v2/sports/${path(league)}/summary?event=${encodeURIComponent(event)}`);
-      return raw ? storedGame(sport, raw) : null;
+      const g = raw ? storedGame(sport, raw) : null;
+      if (!g?.final || sport.whoPlayed !== "list") return g;
+      // Both teams' lists, or nothing said of who played (one not out yet, or refused): the final is kept without it and says once it's
+      // read again (finals.ts, a day on). Everyone with a line got in, whatever a list says.
+      const lists = await Promise.all(g.sides.map((s) => listOf(league, event, s.id).then(readPlayed, () => null)));
+      return lists.length && lists.every((l) => l) ? { ...g, played: [...new Set([...lists.flatMap((l) => l!), ...Object.keys(g.people), ...Object.keys(g.lines)])] } : g;
     },
     async plays(league, event) {
       const sport = sportOf(league);

@@ -2,6 +2,8 @@
 // wherever it's offered, no jargon a non-fan has to learn ("Call it", "Pick'em", "squares", "a draft"), and never its maker's name (the
 // faces say who's in). A game typed as a question keeps its question ("More than 44 points?"). Pure.
 
+import { surname } from "./matchup-game";
+
 export interface Nameable {
   /** A game of public picks: the couch's one-game who-wins ("call") or two fans' sides ("rivalry"). */
   picked?: "rivalry" | "call" | null;
@@ -56,6 +58,24 @@ export function sportsGameName(g: { name: string; gameName?: string; on: { what:
 export type Asked = boolean | "reach";
 /** A question's (game-asks.ts's ids: "total", "line.PYDS"), shown as its answers are made. */
 export const askedAs = (q: { id: string; shown?: unknown }): Asked => (q.shown !== "picked" && q.shown !== true ? false : q.id === "total" ? true : /^line\./.test(q.id) ? "reach" : false);
+
+/** Why a question about players it names was called off (lane 6 part 63): "Maye didn't play". */
+export function satWords(names: string[]): string {
+  return names.length ? `${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0]} didn't play` : "A player didn't play";
+}
+
+/** Those players' surnames (a verdict's `sat`: the league's ids for them, or their provider's): from the question's own kept people, else
+ *  the league's cast; one nobody names left out, so with none of them the words say "A player". */
+export function satNames(state: { settings?: unknown; castaways?: { id: string; name: string }[]; castLast?: Record<string, string> }, sat: string[]): string[] {
+  const kept = (state.settings as { askPeople?: unknown } | null | undefined)?.askPeople;
+  const people = (Array.isArray(kept) ? kept : []) as { id?: unknown; castaway?: unknown; name?: unknown }[];
+  return sat.flatMap((id) => {
+    const p = people.find((x) => x && (x.id === id || x.castaway === id));
+    if (typeof p?.name === "string" && p.name) return [p.name];
+    const c = state.castaways?.find((x) => x.id === id);
+    return c ? [surname(c.name, state.castLast?.[c.id])] : [];
+  });
+}
 
 /** What someone said to a total. Asked as "More than 44 points?" (`asked`), its answers in the same whole numbers, "More than 44" and
  *  "44 or fewer": "Under 44.5" under that question took a second to square (lane 6 part 59). Any other line keeps its over and under. */

@@ -302,7 +302,9 @@ export function gamesFrom(state: LeagueState, data: SeasonRows, o: { mark?: numb
     const idOf = (athlete: string) => who.get(`${r.provider}:${athlete}`)?.id ?? `${r.provider}:${athlete}`;
     // Each linked person's provider id by the league's id for them: a question can name a person the provider's way (Make a game).
     const aliases: Record<string, string> = {};
-    for (const athlete of Object.keys(people)) if (idOf(athlete) !== `${r.provider}:${athlete}`) aliases[idOf(athlete)] = `${r.provider}:${athlete}`;
+    // Football's list has people its box score hasn't (a receiver nobody threw to: lane 6 part 63), named the same way.
+    const kindOf = live ? null : (r.shape as StoredShape | null);
+    for (const athlete of [...Object.keys(people), ...(kindOf?.kind === "team" ? (kindOf.played ?? []) : [])]) if (idOf(athlete) !== `${r.provider}:${athlete}`) aliases[idOf(athlete)] = `${r.provider}:${athlete}`;
     const aliased = (f: SportsGameFacts): SportsGameFacts => (Object.keys(aliases).length ? { ...f, aliases } : f);
     for (const [athlete, p] of Object.entries(people)) {
       const c = who.get(`${r.provider}:${athlete}`);
@@ -474,7 +476,7 @@ function storedOf(sport: NonNullable<ReturnType<typeof sportOf>>, lines: Record<
   if (sport instanceof TeamSport) {
     const t = shape?.kind === "team" ? shape : null;
     const so = t?.shootout ?? {};
-    return { final: true, sides: sides.map((s) => (typeof so[s.id] === "number" ? { ...s, shootout: so[s.id] } : s)), ...(t?.periods?.length ? { periods: t.periods } : {}), lines, people };
+    return { final: true, sides: sides.map((s) => (typeof so[s.id] === "number" ? { ...s, shootout: so[s.id] } : s)), ...(t?.periods?.length ? { periods: t.periods } : {}), ...(t?.played ? { played: t.played } : {}), lines, people };
   }
   if (sport instanceof BoutSport) {
     const s = shape?.kind === "card" ? shape : { card: { event: "", bouts: [], field: [] }, byBout: {}, results: [] };

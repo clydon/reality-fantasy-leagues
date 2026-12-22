@@ -447,6 +447,7 @@ export class Football extends TeamSport {
   readonly name: string = "Football";
   readonly groups = GROUPS;
   readonly positions = POSITIONS;
+  readonly whoPlayed = "list" as const;
   readonly sheet = SHEET;
   readonly statGroups = [
     { key: PASSING, label: "Passing" },

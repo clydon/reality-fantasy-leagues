@@ -69,8 +69,8 @@ export interface CouchAsk {
   between?: true;
   /** A most's result once the game's over, the engine's: who had the most (provider ids; tied, each), [] when it didn't count (nobody
    *  had any), and the number; one player's, "over" or "under" and his number; null while it isn't known, and for any other question
-   *  (the screen reads those off the line score). */
-  result: { right: string[]; value: number | null } | null;
+   *  (the screen reads those off the line score). `sat`: called off, since these it's about never got into the game (provider ids). */
+  result: { right: string[]; value: number | null; sat?: string[] } | null;
 }
 
 type CastRow = { id: string; name: string; provider_ids: Record<string, string> | null };
@@ -114,7 +114,7 @@ async function castawayOf(leagueId: string, seasonId: string, person: string): P
 }
 
 /** Who had the most, once the game's over, as the engine grades the question (as it stands: the kept final's lines); null while not. */
-async function mostResult(state: LeagueState, episode: number): Promise<{ right: string[]; value: number | null } | null> {
+async function mostResult(state: LeagueState, episode: number): Promise<CouchAsk["result"]> {
   const q = StateLogic.AnswerLogic.questions(state)[0];
   if (!q) return null;
   const g = await leagueGames(state).catch(() => undefined);
@@ -123,7 +123,7 @@ async function mostResult(state: LeagueState, episode: number): Promise<{ right:
   // One player's number against its line (a half point: never level).
   if (v.state === "known" && q.answer === "overUnder") return typeof v.value === "number" && typeof q.line === "number" ? { right: [v.value > q.line ? "over" : "under"], value: v.value } : null;
   if (v.state === "known") return { right: v.right ?? [], value: typeof v.value === "number" ? v.value : null };
-  return v.state === "off" ? { right: [], value: null } : null;
+  return v.state === "off" ? { right: [], value: null, ...(v.sat ? { sat: v.sat } : {}) } : null;
 }
 
 /** A most question as the screen's own read has it now (pick-matchup.ts `most`: the one place its two people are decided), its summary
@@ -193,10 +193,10 @@ export async function couchAsks(couchId: string, league: string, event: string |
       .map(async (g) => {
         const state = states.get(g.leagueId)!;
         const result = g.begun ? await mostResult(state, g.episode) : null;
-        const ids = g.id.startsWith("line.") ? [] : [...g.answers.map((p) => p.answer), ...(result?.right ?? [])].filter((x) => !PERSON_ID.test(x));
+        const ids = g.id.startsWith("line.") ? [] : [...g.answers.map((p) => p.answer), ...(result?.right ?? []), ...(result?.sat ?? [])].filter((x) => !PERSON_ID.test(x));
         const keys = ids.length ? await providerIdsOf(state, g.seasonId, ids) : new Map<string, string>();
         g.answers = g.answers.map((p) => ({ ...p, answer: keys.get(p.answer) ?? p.answer }));
-        g.result = result ? { right: result.right.map((x) => keys.get(x) ?? x), value: result.value } : null;
+        g.result = result ? { right: result.right.map((x) => keys.get(x) ?? x), value: result.value, ...(result.sat ? { sat: result.sat.map((x) => keys.get(x) ?? x) } : {}) } : null;
       })
   );
   return list;

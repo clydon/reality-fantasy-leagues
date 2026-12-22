@@ -157,8 +157,11 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
   const projBoth = a.shape === "person" && a.answers.every((x) => projOf(x.value) !== null);
   // The season's numbers only where neither is projected: never one's game beside the other's season (the user, 2026-12-21).
   const bySeason = a.shape === "person" && a.answers.every((x) => projOf(x.value) === null);
+  // Called off: a player it's about never got into the game (lane 6 part 63), never "0 yds" for them.
+  const sat = moment === "final" && !held ? (a.game?.result?.sat ?? null) : null;
   const numberOf = (value: string): string | null => {
     if (a.shape !== "person") return null;
+    if (sat?.includes(value)) return "Didn't play";
     // Going in, this game's projection (the question is this game's); with nobody projected, the season's, said so (the cold read:
     // "3,200 yds" read as this game's).
     // Said on the plate itself (the cold read: a label at the row's far end was missed and "266 yds" read as done).
@@ -182,6 +185,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
   const starTeam = star ? (g.sides.find((s) => s.id === star.team) ?? null) : null;
   const starLine = ((): string | null => {
     if (!star) return null;
+    if (sat) return [starTeam?.name, "Didn't play"].filter(Boolean).join(" · ");
     const want = projectedYards(players, star.team ?? "", star.name, a.make.stat, bare(star.id)) ?? star.projected ?? null;
     const going = want === null ? null : `Projected ${want.toLocaleString("en-US")}`;
     const now = moment === "live" ? yardsNow(star.id) : null;
@@ -281,7 +285,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
   // Its point comes with the final; settled before it, Right or Wrong alone.
   const won = !!mine && !!result?.includes(mine);
   const you = result && result.length && mine ? (early ? (won ? "Right" : "Wrong") : won ? "+1 point" : "0 points") : null;
-  const nobody = result === null ? null : !result.length ? (a.shape === "side" ? "Tied" : "No one") : !mine && !(a.game?.answers ?? []).some((p) => result.includes(p.answer)) ? "No one" : null;
+  const nobody = result === null ? null : sat ? "Called off" : !result.length ? (a.shape === "side" ? "Tied" : "No one") : !mine && !(a.game?.answers ?? []).some((p) => result.includes(p.answer)) ? "No one" : null;
   return (
     <div data-ask-row={a.id} data-ask-mine={mine ?? undefined} className="pb-7 pt-6">
       <div className="flex min-h-9 items-center gap-2">

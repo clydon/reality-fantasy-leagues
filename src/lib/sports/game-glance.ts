@@ -4,7 +4,7 @@ import { matchOf, sportMatch, type MatchIn } from "../game/match-words";
 import type { GameView } from "../game/game-view";
 import { bracketGlance } from "./bracket-words";
 import { surname } from "./matchup-game";
-import { totalSaid, type Asked } from "./play-name";
+import { satWords, totalSaid, type Asked } from "./play-name";
 import { payNames } from "./squares-view";
 import { callAt } from "./call-settle";
 import { LEADER_STATS, partOfAsk } from "./game-asks";
@@ -256,7 +256,7 @@ export interface SportGlanceIn {
   events: string[];
   games: GlanceGame[];
   /** Your answers: what you named on which game. */
-  picks: { answer: string; event: string | null; mine: string | null; outcome: PickOutcome; q?: string; line?: number | null; asked?: Asked; name?: string | null; number?: string | null; last?: string | null; stat?: string; of?: string }[];
+  picks: { answer: string; event: string | null; mine: string | null; outcome: PickOutcome; q?: string; line?: number | null; asked?: Asked; name?: string | null; number?: string | null; last?: string | null; stat?: string; of?: string; sat?: string[] }[];
   /** A game of questions (picks); a draft or squares is by place only. */
   asks: boolean;
   over: boolean;
@@ -369,6 +369,8 @@ function callWords(x: SportGlanceIn): SportGlance | null {
       // A part's winner, the total, a stat's leader: right or wrong with what you said (the matchup's head has the score), as yours:
       // "You were wrong · 44 or fewer" read as the answer (lane 6 part 59's critique), as "You were wrong · Bills won" is.
       if (pick.outcome === "right" || pick.outcome === "wrong") return { ...same(`${pick.outcome === "right" ? "Right" : "Wrong"} · you said ${team}`), chip: pick.outcome === "right" ? "Right" : "Wrong", outcome: pick.outcome };
+      // A player it names never got in (lane 6 part 63): called off, and who.
+      if (pick.outcome === "off" && pick.sat) return { ...same(`Called off · ${satWords(pick.sat)}`), chip: "Off", outcome: null, noContest: true };
       // A part with no winner (its half tied) or called off: it doesn't count (lane 6 part 41).
       if (pick.outcome === "off") return { ...same("No winner · it doesn't count"), chip: "Off", outcome: null, noContest: true };
       return { ...same(`${yours} · final`), chip: team };

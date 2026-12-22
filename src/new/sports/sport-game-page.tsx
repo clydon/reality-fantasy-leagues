@@ -258,6 +258,13 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
           </span>
         </section>
       )}
+      {/* Called off: nobody's right (a tie, a game not played, or a player it's about who never got in: lane 6 part 63), and why. */}
+      {result && v?.state === "off" && (
+        <section data-sport-off className="mx-4 mt-5 rounded-[8px] bg-secondary p-3.5">
+          <b className="block text-body">{v.sat ? "Called off" : "No result"}</b>
+          <small className="mt-0.5 block text-detail text-muted-foreground">{v.why}</small>
+        </section>
+      )}
       {/* On and shown, before it's settled: how your call stands, in the glance's words (lane 6 part 37: the live reveal lifted the
           score but never said what it meant for you). */}
       {result && early && (
@@ -272,7 +279,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
           </span>
         </section>
       )}
-      {result && !right && !early && !held && standing && (
+      {result && !right && !early && !held && v?.state !== "off" && standing && (
         <section data-sport-standing className="mx-4 mt-5 flex items-center gap-2.5 rounded-[8px] bg-secondary px-3.5 py-3">
           {game?.status === "in" && <i className="size-[7px] flex-none rounded-full bg-live" aria-hidden />}
           <b className="text-body font-semibold">{standing}</b>

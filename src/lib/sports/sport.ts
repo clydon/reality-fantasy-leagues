@@ -670,6 +670,21 @@ export abstract class TeamSport extends Sport {
     return boxTables(summary, team).flatMap((t) => (t.athletes ?? []).flatMap((row) => listedRow(row) ?? []));
   }
 
+  /**
+   * Who says who got into a game (lane 6 part 63): "box", its box score has everyone who did (basketball's, with those who sat marked;
+   * hockey's; baseball's); "list", only the provider's own list of the game (football: a lineman, or a receiver nobody threw to, is in
+   * no table); null, nobody.
+   */
+  readonly whoPlayed: "box" | "list" | null = null;
+
+  /** Everyone a final's box score says got into it, or null where it can't say (`whoPlayed`). */
+  playedIn(summary: EspnSummary): string[] | null {
+    if (this.whoPlayed !== "box") return null;
+    const rows = (summary.boxscore?.players ?? []).flatMap((s) => s.statistics ?? []).flatMap((t) => t.athletes ?? []);
+    const got = [...new Set(rows.flatMap((r) => (r.didNotPlay === true || !idOf(r.athlete?.id) ? [] : [idOf(r.athlete!.id)])))];
+    return got.length ? got : null;
+  }
+
   /** ESPN's own box score, in the sport's keys; null when the summary has none. */
   abstract readBox(summary: EspnSummary): Box | null;
   /** ESPN's plays, in order (times that never go back: inOrder), each with its stat deltas. `issues` collects what the reader
