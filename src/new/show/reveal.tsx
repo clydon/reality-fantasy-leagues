@@ -1038,7 +1038,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
             </span>
           </div>
           <div className="relative px-3 pb-3 pr-9 pt-2">
-            <b className="type-caption block text-[34px] leading-none">{winner.name}</b>
+            <b className="type-caption name-gap block text-[34px] leading-none">{winner.name}</b>
             {winner.mine && mixed && <small className="mt-1 block text-sm font-semibold text-plate-foreground">On your team</small>}
             <Wedge colour={winner.tribe?.colour} wide />
           </div>
@@ -1078,7 +1078,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
             </span>
           </div>
           <div className="relative px-3 pb-3 pr-9 pt-2">
-            <b className={`type-caption block leading-none ${two ? "text-[22px]" : "text-[34px]"}`}>{c.name}</b>
+            <b className={`type-caption name-gap block leading-none ${two ? "text-[22px]" : "text-[34px]"}`}>{c.name}</b>
             {c.place && <small className="mt-1 block text-sm text-plate-muted">Finished {ordinal(c.place)}</small>}
             {c.mine && <small data-out-mine className="mt-1 block text-sm font-semibold">On your team</small>}
             <Wedge colour={c.tribe?.colour} wide />

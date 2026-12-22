@@ -862,7 +862,7 @@ function LineupPanel({
                 mine ? (
                   <div data-person-foot className="flex items-center gap-3">
                     <span className="min-w-0 flex-1">
-                      <b className="type-caption block truncate text-[20px]">{on ? `Starting ${first(c!.name)}` : `Start ${first(c!.name)}`}</b>
+                      <b className="type-caption name-gap block text-[20px]">{on ? `Starting ${first(c!.name)}` : `Start ${first(c!.name)}`}</b>
                       <span className="block truncate text-detail text-muted-foreground">{g.name} · Ep {l.episode}</span>
                     </span>
                     <button type="button" data-person-start onClick={() => (toggle(c!.id), setOpenedName(null))} className="nd-press type-caption h-12 flex-none rounded-[4px] bg-chyron px-5 text-[20px] text-chyron-foreground">
@@ -1820,9 +1820,10 @@ function PickPlaces({ g, first: one, second, place, onPlace, onClear, always, li
         ) : (
           <span aria-hidden className="pointer-events-none size-11 flex-none rounded-[3px] bg-background/40" />
         )}
-        <span className="pointer-events-none min-w-0 flex-1">
+        {/* Beside the second's Clear, up to its own room: the name's column is narrow there. */}
+        <span className={`pointer-events-none min-w-0 flex-1 ${key === "second" && second ? "-mr-2.5" : ""}`}>
           <small className="type-kicker block text-muted-foreground">{label}</small>
-          <b className={`block text-body-small ${c ? "font-semibold" : "truncate font-normal text-muted-foreground"}`}>{c ? <FitName px={14}>{castName(c, g)}</FitName> : empty}</b>
+          <b className={`block text-body-small ${c ? "font-semibold" : "truncate font-normal text-muted-foreground"}`}>{c ? <FitName px={14} least={10}>{castName(c, g)}</FitName> : empty}</b>
         </span>
         {key === "second" && second && (
           <button type="button" data-pick-clear onClick={onClear} aria-label="Take the second pick out" className="relative z-[1] -my-2 -mr-2 grid size-11 flex-none place-items-center text-muted-foreground">

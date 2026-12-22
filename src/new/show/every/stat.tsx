@@ -13,8 +13,9 @@ import { listed } from "../record/moments";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
 import { CalmChoices, SpanPanel, presetsOf, rangeWords } from "../../stats/stat-table";
+import { FitName, roomFor } from "../../ui/fit-line";
 import { Sheet } from "../../ui/sheet";
-import { StatList, useRanks } from "./home";
+import { PlateLine, StatList, useRanks } from "./home";
 import { Door, FaceRow, INK, MISS, Pic, RAMP, SubBar, UNKNOWN, keepBy, keepLately, press, readBy, readLately, useBring, useSeat, useSeatKey, useWidth, type Ctx, type Seat } from "./pieces";
 
 export function StatPage({ ctx, s }: { ctx: Ctx; s: Stat }) {
@@ -219,7 +220,7 @@ function Total({ ctx, s, eps, open, lit, r, big, gap, top, night }: Omit<ViewPro
         <Pic p={r} size={44} gone={r.grey} />
       )}
       <span className="min-w-0 flex-1 py-2">
-        <b className={big ? "type-caption block truncate text-num-lead leading-none" : "type-row block"}>{r.first}</b>
+        {big ? <PlateLine>{r.first}</PlateLine> : <b className="type-row block">{r.first}</b>}
         <span className={`type-small block ${big ? "mt-1 text-plate-muted" : "text-muted-foreground"}`}>{nightsOf(s, r, eps, ctx.ep)}</span>
         {(s.unit === "share" || top > 1) && <NightBar s={s} p={r} eps={eps} top={top} night={night} />}
       </span>
@@ -406,9 +407,11 @@ function GridRow({ ctx, s, eps, open, lit, night, r, y, W, top }: ViewProps & { 
     >
       <span className={`sticky left-0 z-10 flex flex-none items-center gap-1.5 pl-4 ${ground}`} style={{ width: NAMES }}>
         <Pic p={r} size={28} gone={r.grey} />
-        <span className="min-w-0 flex-1">
-          <b className="block truncate text-detail font-semibold leading-tight">{r.first}</b>
-          <b className="type-num block truncate text-num-row leading-tight">{numberOf(s, r)}</b>
+        <span className="min-w-0 flex-1 pr-1">
+          <b className="block text-detail font-semibold leading-tight">
+            <FitName px={13} least={10}>{r.first}</FitName>
+          </b>
+          <b className="type-num block truncate text-num-row">{numberOf(s, r)}</b>
         </span>
       </span>
       <span data-nights className="flex flex-none">
@@ -439,8 +442,10 @@ function VoteChart(v: ViewProps & { order: Person[] }) {
   const { book } = ctx;
   const [measure, width] = useWidth();
   const voted = useMemo(() => eps.filter((e) => (book.wrote.get(e)?.length ?? 0) > 0 || order.some((p) => p.last >= e && s.cell(p.name, e).k === "unknown")), [eps, book, order, s]);
-  // A night two left needs room for "Maggie +1" under its faces.
-  const least = voted.some((e) => (book.votedOut.get(e)?.length ?? 0) > 1) ? 52 : 42;
+  // Under its faces a night has whoever left, whole, and where two did how many more ("Maggie +1").
+  const outs = (e: number) => book.votedOut.get(e) ?? [];
+  const two = voted.some((e) => outs(e).length > 1);
+  const least = roomFor(voted.flatMap((e) => outs(e).slice(0, 1).map(ctx.call)), two ? 38 : 42) + (two ? 14 : 0);
   const W = voted.length > 6 ? least : Math.max(least, Math.min(72, Math.floor((width - NAMES - 8) / Math.max(1, voted.length))));
   const box = useRef<HTMLDivElement>(null);
   const i = night ? voted.indexOf(night) : -1;
@@ -451,7 +456,7 @@ function VoteChart(v: ViewProps & { order: Person[] }) {
   return (
     <div data-vote-chart ref={measure}>
       <div ref={box} className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        <div className="flex w-max min-w-full items-end border-b border-border pb-1.5 pt-2">
+        <div className="flex w-max min-w-full items-start border-b border-border pb-1.5 pt-2">
           <span className="type-small sticky left-0 z-10 flex flex-none items-center self-stretch bg-background pl-4 leading-tight text-muted-foreground" style={{ width: NAMES }}>
             Voted out
           </span>
@@ -459,7 +464,7 @@ function VoteChart(v: ViewProps & { order: Person[] }) {
             <span key={e} className="grid flex-none grid-cols-[100%] justify-items-center gap-1" style={{ width: W }}>
               <b className="type-num text-num-row text-muted-foreground">{e}</b>
               <span className="flex overflow-hidden rounded-[2px]" style={{ width: Math.min(W - 6, 52), height: 34 }}>
-                {(book.votedOut.get(e) ?? []).slice(0, 2).map((n) => (
+                {outs(e).slice(0, 2).map((n) => (
                   <span key={n} className="relative min-w-0 flex-1">
                     <Pic p={book.who.get(n)} wide gone className="inset-0 [&>img]:object-top" />
                     <span className="sr-only">{ctx.call(n)}</span>
@@ -467,9 +472,9 @@ function VoteChart(v: ViewProps & { order: Person[] }) {
                 ))}
               </span>
               {/* Two out in one night: the first by name and how many more ("Alexis +1"), never a name cut off after its comma. */}
-              <span aria-hidden data-voted-out={e} className="flex w-full justify-center gap-[2px] text-badge tracking-[-0.03em] text-muted-foreground">
-                <span className="min-w-0 truncate">{(book.votedOut.get(e) ?? []).slice(0, 1).map(ctx.call)}</span>
-                {(book.votedOut.get(e)?.length ?? 0) > 1 && <span className="flex-none">+{book.votedOut.get(e)!.length - 1}</span>}
+              <span aria-hidden data-voted-out={e} className="flex w-full justify-center gap-[2px] text-badge leading-none tracking-[-0.03em] text-muted-foreground">
+                <span className="min-w-0 text-center">{outs(e).length > 0 && <FitName px={11}>{ctx.call(outs(e)[0])}</FitName>}</span>
+                {outs(e).length > 1 && <span className="flex-none">+{outs(e).length - 1}</span>}
               </span>
             </span>
           ))}
@@ -496,7 +501,11 @@ function VoteRow({ ctx, s, open, lit, night, p, voted, W }: ViewProps & { p: Per
     <button ref={ref} type="button" data-vote-row={p.name} aria-label={`${p.first} voted for: ${votes.join("; ") || "not known"}`} onClick={(e) => open(p.name, nightAt(e, voted, p.last, (x) => !["none", "away"].includes(s.cell(p.name, x).k)))} className={`${press} flex w-max min-w-full items-stretch border-b border-border ${p.name === lit ? "bg-secondary" : ""}`} style={{ height: 52 }}>
       <span className={`sticky left-0 z-10 flex flex-none items-center gap-1.5 pl-4 ${p.name === lit ? "bg-secondary" : "bg-background"}`} style={{ width: NAMES }}>
         <Pic p={p} size={28} gone={p.grey} />
-        <b className="min-w-0 flex-1 truncate text-detail font-semibold leading-tight">{p.first}</b>
+        <span className="min-w-0 flex-1 pr-1">
+          <b className="block text-detail font-semibold leading-tight">
+            <FitName px={13} least={10}>{p.first}</FitName>
+          </b>
+        </span>
       </span>
       <span data-nights className="flex flex-none">
         {voted.map((e) => {
@@ -653,9 +662,11 @@ function Night({ ctx, s, p, ep, prev, next, onPick }: { ctx: Ctx; s: Stat; p: Pe
       {voting && by.length > 0 && (
         <ul data-by={by.length} className="mt-2 flex flex-wrap gap-1.5">
           {by.map((x) => (
-            <li key={x} className="w-12">
+            <li key={x} className="flex flex-col items-center" style={{ width: roomFor(by.map(call), 48) }}>
               <Pic p={book.who.get(x)} size={48} />
-              <span className="mt-0.5 block truncate text-center text-badge tracking-[-0.02em] text-muted-foreground">{call(x)}</span>
+              <span className="mt-0.5 block w-full text-center text-badge tracking-[-0.02em] text-muted-foreground">
+                <FitName px={11}>{call(x)}</FitName>
+              </span>
             </li>
           ))}
         </ul>

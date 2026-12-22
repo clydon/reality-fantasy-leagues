@@ -5,10 +5,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import { useSearchParams } from "next/navigation";
+import { called } from "@/lib/game/cast-name.js";
 import type { Book, Person, Stat } from "@/lib/stats/every";
 import type { ShowData } from "../../screens/show-space";
 import { useCameFromAddress, useNav } from "../../nav";
 import { isShowTab, paths } from "../../routes";
+import { FitLine } from "../../ui/fit-line";
 import { tabLabel } from "../../ui/show-bar";
 
 /** What every page of it reads. */
@@ -81,7 +83,7 @@ export function nameOf(address: string | null, seasonId: string, show: ShowData,
   if (p[2] === "cast") {
     // Named by the read this page is waiting for.
     if (p[3] && !book) return "Back";
-    const call = (name: string) => book?.who.get(name)?.first ?? name.split(" ")[0];
+    const call = (name: string) => book?.who.get(name)?.first ?? called(name);
     if (p[3] === "stats" && p[4]) return book?.statOf(p[4])?.label ?? "Stats";
     if (p[3] === "people" && p[4]) return p[6] ? `${call(p[4])} and ${call(p[6])}` : call(p[4]);
     if (p[3] === "table") return "The table";
@@ -90,6 +92,15 @@ export function nameOf(address: string | null, seasonId: string, show: ShowData,
   if (p[2] === "game") return show.games.find((g) => g.leagueId === p[3])?.name ?? "Games";
   return isShowTab(p[2] ?? "") ? tabLabel(p[2] as "games", { episodes: show.words.episodesTab, cast: show.words.peopleTab }) : "Stats";
 }
+
+/** Back's words beside its arrow, whole: a smaller size, then two lines ("Johnny Bananas and Cara Maria", "Most votes survived in a night"). */
+export const BackName = ({ children }: { children: string }) => (
+  <span className="min-w-0 text-left">
+    <FitLine two sizes={[15, 14, 13, 12]}>
+      {children}
+    </FitLine>
+  </span>
+);
 
 /** The bar of a page inside the tab: Back, by the name of where you were, and the show. There while the page's read is still out. */
 export function SubBar({ ctx: { seasonId, show, book = null } }: { ctx: Pick<Ctx, "seasonId" | "show"> & { book?: Book | null } }) {
@@ -102,7 +113,7 @@ export function SubBar({ ctx: { seasonId, show, book = null } }: { ctx: Pick<Ctx
     <div className="sticky top-0 z-30 flex h-[calc(52px+env(safe-area-inset-top,0px))] items-center gap-1 border-b border-border bg-background px-1.5 pt-[env(safe-area-inset-top,0px)]">
       <button type="button" data-back onClick={() => nav.back(paths.castStats(seasonId), (p) => known && p === from)} className="nd-press flex h-11 min-w-0 max-w-[66%] flex-none items-center gap-0.5 rounded-[3px] pl-1 pr-2.5 text-row font-semibold">
         <ChevronLeft className="size-5 flex-none" aria-hidden />
-        <span className="truncate">{known ? nameOf(address, seasonId, show, book) : "Stats"}</span>
+        <BackName>{known ? nameOf(address, seasonId, show, book) : "Stats"}</BackName>
       </button>
       <span className="type-small min-w-0 flex-1 truncate pr-2.5 text-right text-muted-foreground">{show.header ? season(show) : ""}</span>
     </div>

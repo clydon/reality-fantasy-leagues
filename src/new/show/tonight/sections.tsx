@@ -10,6 +10,7 @@ import { m, useInView } from "@/components/motion";
 import { newsOf, numberOf, unitOf, type Standing, type Stat } from "@/lib/stats/every";
 import { useTrivia, type SeasonStats } from "../../data";
 import { Avatar } from "../../ui/bars";
+import { FitLine, FitName } from "../../ui/fit-line";
 import { useMe } from "../../session";
 import type { ShowData } from "../../screens/show-space";
 import { openTrivia } from "../../show/trivia";
@@ -199,7 +200,7 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
     const mark = news.get(c.name);
     const fresh = gone && c.out === lab.mark && look === "news";
     return (
-      <button key={c.id} type="button" onClick={() => open(c.name)} className="nd-press min-w-0 text-left">
+      <button key={c.id} type="button" onClick={() => open(c.name)} className="nd-press min-w-0 self-start text-left">
         {fresh && c.photo ? (
           // Who left in the episode you just watched: their colour drains the first time Gone comes into view.
           <span className="relative block aspect-square w-full overflow-hidden rounded-[2px] bg-secondary">
@@ -208,7 +209,9 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
         ) : (
           <Photo c={c} gone={gone} className={`aspect-square w-full ${mark?.tone === "good" ? "shadow-[0_0_0_2px_var(--good)]" : ""}`} mark={mark && !gone && <Tag tone={mark.tone} className="absolute bottom-[3px] left-0 max-w-full whitespace-nowrap text-badge">{mark.label}</Tag>} />
         )}
-        <span className={`mt-1 block break-words text-badge font-semibold leading-tight ${gone ? "text-muted-foreground" : ""}`}>{short(c.name)}</span>
+        <span className={`mt-1 block text-badge font-semibold leading-tight ${gone ? "text-muted-foreground" : ""}`}>
+          <FitName px={11}>{short(c.name)}</FitName>
+        </span>
         {gone && <span className="block type-num text-badge text-muted-foreground">Ep {c.out}</span>}
       </button>
     );
@@ -272,7 +275,7 @@ export function FinalOrder({ lab, open, seasonId, word }: { lab: Lab; open: (nam
                 <Tag tone="good">{title}</Tag>
               </Enter>
               <b className="type-caption text-headline-card leading-[.95]">
-                <Rise delay={0.5}>{w.name}</Rise>
+                <Rise delay={0.5} className="name-gap">{w.name}</Rise>
               </b>
               <small className="type-small text-plate-muted">Outlasted {lab.cast.length - 1}</small>
             </span>
@@ -285,7 +288,13 @@ export function FinalOrder({ lab, open, seasonId, word }: { lab: Lab; open: (nam
             <Enter key={c.id} delay={0.2 + i * STEP.standard} y={12} duration={T.slow}>
               <button type="button" onClick={() => open(c.name)} className="nd-press flex w-full flex-col overflow-hidden rounded-[3px] bg-plate text-left shadow-plate">
                 <Photo c={c} className="aspect-[4/3] w-full" mark={<Tag tone="good" className="absolute left-0 top-0">{title}</Tag>} />
-                <b className="p-2.5 type-caption text-num-lead leading-none [overflow-wrap:anywhere]">{c.name}</b>
+                <span className="p-2.5">
+                  <b className="type-caption block text-num-lead leading-none">
+                    <FitLine two="first" leading={1} className="name-gap" sizes={[26, 24, 22, 20, 18, 16]}>
+                      {c.name}
+                    </FitLine>
+                  </b>
+                </span>
               </button>
             </Enter>
           ))}
@@ -310,7 +319,9 @@ export function FinalOrder({ lab, open, seasonId, word }: { lab: Lab; open: (nam
         {others.map((c, i) => (
           <Placed key={c.id} i={i} onClick={() => open(c.name)}>
             <Photo c={c} gone className="aspect-square w-full" />
-            <span className="mt-1 block break-words text-badge font-semibold leading-tight text-muted-foreground">{short(c.name)}</span>
+            <span className="mt-1 block text-badge font-semibold leading-tight text-muted-foreground">
+              <FitName px={11}>{short(c.name)}</FitName>
+            </span>
             <span className="block type-num text-badge text-muted-foreground">{c.place ? nth(c.place) : ""}</span>
           </Placed>
         ))}
@@ -329,7 +340,7 @@ function Placed({ i, onClick, children }: { i: number; onClick: () => void; chil
   const { look, hold } = useLook();
   const news = look === "news";
   return (
-    <m.button type="button" onClick={onClick} className="nd-press min-w-0 text-left" initial={news ? { opacity: 0.3 } : false} animate={hold && news ? undefined : { opacity: 1 }} transition={{ duration: T.standard, delay: 1.05 + Math.min(i * 0.012, 0.2), ease: EASE }}>
+    <m.button type="button" onClick={onClick} className="nd-press min-w-0 self-start text-left" initial={news ? { opacity: 0.3 } : false} animate={hold && news ? undefined : { opacity: 1 }} transition={{ duration: T.standard, delay: 1.05 + Math.min(i * 0.012, 0.2), ease: EASE }}>
       {children}
     </m.button>
   );
@@ -350,7 +361,9 @@ export function BestOnTheNight({ lab, open }: { lab: Lab; open: (name: string) =
           <li key={x.name}>
             <button type="button" onClick={() => open(x.name)} className="nd-press flex min-h-12 w-full items-center gap-3 px-3 py-1.5 text-left">
               <Photo c={{ name: x.name, photo: x.photo, tribe: null }} size={32} />
-              <span className="w-24 flex-none break-words type-row leading-tight">{short(x.name)}</span>
+              <span className="w-24 flex-none type-row leading-tight">
+                <FitName px={15}>{short(x.name)}</FitName>
+              </span>
               <span className="relative h-2 flex-1 overflow-hidden rounded-[1px] bg-secondary">
                 <Bar pct={(x.points / top) * 100} i={i} className="bg-foreground/70" />
               </span>
@@ -405,7 +418,9 @@ function SeasonBoards({ d, complete, show }: { d: SeasonStats; complete: boolean
                         <Photo c={r} size={32} />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-baseline justify-between gap-1">
-                            <b className="min-w-0 break-words text-detail font-semibold leading-tight">{r.first}</b>
+                            <b className="min-w-0 flex-1 text-detail font-semibold leading-tight">
+                              <FitName px={13} least={10}>{r.first}</FitName>
+                            </b>
                             <span className="type-num text-num-row">{numberOf(s, r)}</span>
                           </span>
                           <span className="relative mt-1 block h-1.5 overflow-hidden rounded-[1px] bg-secondary">

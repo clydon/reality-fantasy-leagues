@@ -503,7 +503,7 @@ function LastTime({ seasonId, show, open }: { seasonId: string; show: ShowData; 
             {/* Reaching the end isn't going home (lib/game/exits.ts): the winner Won, a finalist their place, Out (red) only for a boot. */}
             <ExitTag c={c} />
             <span className="flex flex-1 flex-col justify-center py-2 pl-5 pr-1">
-              <b className="type-caption text-[19px]">{c.name}</b>
+              <b className="type-caption name-gap text-[19px]">{c.name}</b>
               <small className="block text-detail text-plate-muted">{[c.method, c.place ? `finished ${ordinal(c.place)}` : null].filter(Boolean).join(" · ")}</small>
             </span>
             <ChevronRight className="mr-3 size-4 flex-none self-center text-plate-muted" aria-hidden />

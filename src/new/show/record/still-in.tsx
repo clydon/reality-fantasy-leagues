@@ -5,6 +5,7 @@
 // itself, and nothing to do: what's yours to set is Tonight's.
 import { called } from "@/lib/game/cast-name.js";
 import type { ShowData } from "../../screens/show-space";
+import { FitName } from "../../ui/fit-line";
 import { tribesOf, type Lab, type LabCast } from "../tonight/data";
 import { Head, Photo } from "../tonight/parts";
 
@@ -51,10 +52,12 @@ export function StillIn({ show, lab, open }: { show: ShowData; lab: Lab; open: (
                 .slice()
                 .sort((a, b) => Number(yours(b)) - Number(yours(a)))
                 .map((c) => (
-                  <button key={c.id} type="button" data-still={c.name} aria-label={`${c.name}${yours(c) ? ", yours" : ""}. Open their season`} onClick={() => open(c.name)} className="nd-press min-w-0 text-left">
+                  <button key={c.id} type="button" data-still={c.name} aria-label={`${c.name}${yours(c) ? ", yours" : ""}. Open their season`} onClick={() => open(c.name)} className="nd-press min-w-0 self-start text-left">
                     {/* No group's edge on a face here: a red one reads as someone gone. The heading says the group. */}
                     <Photo c={{ ...c, tribe: null }} className="aspect-square w-full" mark={yours(c) ? <i data-yours aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-white shadow-[0_2px_4px_rgba(0,0,0,.6)]" /> : null} />
-                    <span className="mt-1 block text-detail font-semibold leading-tight [overflow-wrap:anywhere]">{lab.short[c.name] ?? called(c.name)}</span>
+                    <span className="mt-1 block text-detail font-semibold leading-tight">
+                      <FitName px={13}>{lab.short[c.name] ?? called(c.name)}</FitName>
+                    </span>
                   </button>
                 ))}
             </div>

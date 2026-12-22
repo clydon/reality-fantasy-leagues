@@ -14,7 +14,9 @@
 //   2. What's kept: the names in the cast and in the game; each change with its sentence, in nobody's name; one line in the season's
 //      History; nothing in the Inbox.
 //   3. Episode 2's results in: asked once more, only about who's still blank; then never again. A hand-set name is as it was.
-//   4. In the browser at --width: Danny's page on the desk (Goes by, and why in his History), the Cast page, and jo's Castaways tab saying
+//   4. A fix to a result, sent by what the show calls someone ("Kilby"), is Danny Kilby's; our bot's question and the one carried to
+//      ChatGPT both name him "Danny Kilby (the show says Kilby)".
+//   5. In the browser at --width: Danny's page on the desk (Goes by, and why in his History), the Cast page, and jo's Castaways tab saying
 //      KILBY and CT. Nothing wider than the screen, no page errors.
 // Every other season's turn at the clock's last two jobs is put off while this runs, and put back after.
 //
@@ -77,6 +79,9 @@ async function down(pool) {
        UNION SELECT sc.id::text FROM season_cast sc JOIN show_seasons ss ON ss.id = sc.season_id JOIN shows s ON s.id = ss.show_id WHERE s.slug = $2)`,
     [ids, SHOW]
   );
+  // A question carried to ChatGPT, and what each ask cost, outlive the season and the person.
+  await pool.query("DELETE FROM ai_briefs WHERE created_by = ANY($1::text[])", [ids]);
+  await pool.query("DELETE FROM ai_usage WHERE season_id IN (SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = $1)", [SHOW]);
   await pool.query("DELETE FROM leagues WHERE slug LIKE 'zt-gn-%'");
   await pool.query("DELETE FROM couches WHERE name = 'ZT GN Couch'");
   await pool.query("DELETE FROM shows WHERE slug = $1", [SHOW]); // its seasons, casts, changes and asks go with it
@@ -159,6 +164,8 @@ async function up(pool) {
     const answers = [];
     const bot = await fakeBot.start({
       answer: (prompt, kind) => {
+        // A fix's question (4): an answer nobody can read leaves it being checked, to carry to ChatGPT.
+        if (/say whether each statement below is true/.test(prompt)) return "I'm not sure.";
         if (kind !== "names") throw new Error(`only what people go by is asked here, not ${kind}`);
         return answers.shift() ?? answer({});
       },
@@ -222,7 +229,29 @@ async function up(pool) {
     check(r.body.names === null && quiet(r.body.next) && bot.asked.length === 4, "and never again", JSON.stringify({ names: r.body.names, next: r.body.next }));
     check((await castRow("Jenna Doore")) === "Doore" && (await castRow("Mike Pinsky")) === null && (await castRow("Ana Sani")) === "Sani", "Doore stands, Mike stays Mike, Ana is Sani now");
 
-    // ---- 4. in the browser ----
+    // ---- 4. a fix about them ----
+    const jo = await api({ user: U("jo"), pass: PASSWORD, headers: { "x-gys-bot": bot.url } });
+    await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, 2) ON CONFLICT (user_id, season_id) DO UPDATE SET seen_through = 2", [ids.jo, ids.season]);
+    const fixes = `/api/seasons/${ids.season}/fixes?couch=${ids.couch}`;
+    const sent = await jo.call("POST", fixes, { action: "send", episode: 2, verb: "add", about: { type: "idolPlayed" }, takes: [], puts: [{ name: "kilby", type: "idolPlayed" }, { name: "CT", type: "idolPlayed" }] });
+    const fix = (await jo.call("GET", fixes)).body.fixes?.[0];
+    check(sent.status === 200 && JSON.stringify(fix?.puts.map((p) => p.name)) === JSON.stringify(["Danny Kilby", "Chris “CT” Tamburello"]), "a fix sent for kilby and CT is Danny Kilby's and Chris's", JSON.stringify(fix ?? sent.body));
+    const stranger = await jo.call("POST", fixes, { action: "send", episode: 2, verb: "add", takes: [], puts: [{ name: "Krull", type: "idolPlayed" }] });
+    check(stranger.status === 400 && /Krull isn't in this season's cast/.test(stranger.body.error), "and one for nobody in the cast is refused", JSON.stringify(stranger.body));
+    for (let i = 0; i < 40 && bot.asked.length < 5; i++) await new Promise((ok) => setTimeout(ok, 250));
+    const lines = ['Danny Kilby (the show says Kilby): "', 'Chris “CT” Tamburello: "'];
+    const q = bot.asked[4]?.prompt ?? "";
+    check(lines.every((l) => q.includes(l)), "our bot's question names him as the show does, and CT by his own name", q.slice(-400));
+    // Still being checked, with the bot's go at it over: carried by hand.
+    let link = null;
+    for (let i = 0; i < 20 && link?.status !== 200; i++) {
+      await new Promise((ok) => setTimeout(ok, 250));
+      link = await jo.call("POST", fixes, { action: "link", id: fix?.id });
+    }
+    const brief = link?.status === 200 ? await (await fetch(`${BASE}/b/${link.body.code}`)).text() : "";
+    check(lines.every((l) => brief.includes(l)), "and so does the one carried to ChatGPT", JSON.stringify(link?.body).slice(0, 200));
+
+    // ---- 5. in the browser ----
     const pages = async (user, list) => {
       const b = await open({ user: U(user), pass: PASSWORD, width, height: 844 });
       closers.push(b.close);

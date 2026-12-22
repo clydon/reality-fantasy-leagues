@@ -56,7 +56,7 @@ export function ShowEpisodes({ seasonId, show }: { seasonId: string; show: ShowD
   if (!lab) return show.stuck ? <Failed retry={async () => show.retry()} /> : <Held />;
   // Seen: with results, or (a show nobody plays) aired and watched with none in yet.
   const seen = row?.status === "seen" || (row?.status === "aired" && !!row.watched) || n <= lab.mark;
-  return seen ? <SeenEpisode key={n} seasonId={seasonId} show={show} n={n} row={row} mark={lab.mark} /> : <NotSeen key={n} seasonId={seasonId} show={show} n={n} row={row} lab={lab} />;
+  return seen ? <SeenEpisode key={n} seasonId={seasonId} show={show} n={n} row={row} lab={lab} /> : <NotSeen key={n} seasonId={seasonId} show={show} n={n} row={row} lab={lab} />;
 }
 
 function Failed({ retry }: { retry: () => Promise<unknown> }) {
@@ -73,7 +73,7 @@ function Failed({ retry }: { retry: () => Promise<unknown> }) {
 
 // ---------- an episode you've seen ----------
 
-function SeenEpisode({ seasonId, show, n, row, mark }: { seasonId: string; show: ShowData; n: number; row: EpisodeRow | null; mark: number }) {
+function SeenEpisode({ seasonId, show, n, row, lab: { mark, short } }: { seasonId: string; show: ShowData; n: number; row: EpisodeRow | null; lab: Lab }) {
   const couchId = show.couch?.id ?? null;
   const rec = useResultsRecord(seasonId, couchId);
   const shapes = useEpisodeShapes(seasonId, n);
@@ -87,7 +87,7 @@ function SeenEpisode({ seasonId, show, n, row, mark }: { seasonId: string; show:
   const e: EpisodeRow = row ?? { number: n, airAt: null, status: "seen", stage: null };
   if ((rec.error && !rec.data) || (shapes.error && !shapes.data)) return <Failed retry={() => Promise.all([rec.refetch(), shapes.refetch()])} />;
   if (!rec.data || !shapes.data) return <Held />;
-  const ctx: Ctx = { seasonId, couchId, show, rec: rec.data, facts: rec.data.facts, sc: shapes.data, ep: n, night: rec.data.game?.nights[n] ?? null, call: called, play: false, fixes: said, fix: fixes.data ?? null };
+  const ctx: Ctx = { seasonId, couchId, show, rec: rec.data, facts: rec.data.facts, sc: shapes.data, ep: n, night: rec.data.game?.nights[n] ?? null, call: (name) => short[name] ?? called(name), play: false, fixes: said, fix: fixes.data ?? null };
   return <Record ctx={ctx} e={e} turn={turn} mark={mark} />;
 }
 
@@ -118,7 +118,7 @@ function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: 
   const { openAdd, closeAdd, setOn } = useFixing();
   const [changes, setChanges] = useState(false);
   useEffect(() => {
-    if (link?.add && !ro) openAdd(link.who ? `${called(link.who)} ` : "");
+    if (link?.add && !ro) openAdd(link.who ? `${read0.call(link.who)} ` : "");
     return () => {
       closeAdd();
       setOn(false);

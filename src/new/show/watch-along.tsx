@@ -2053,7 +2053,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       {sc && landed && shown.find((r) => r.id === landed)?.result && (
         <div data-landed data-toast-floor className="mx-3 mb-2 flex flex-none items-center gap-2.5 rounded-[12px] bg-plate py-3 pl-4 pr-2.5 text-plate-foreground shadow-[0_10px_28px_rgba(0,0,0,.45)]">
           <span className="min-w-0 flex-1">
-            <b className="block truncate text-row">
+            <b className="block text-row leading-snug">
               {(() => {
                 const x = shown.find((r) => r.id === landed)!.result!;
                 const w = whatOf(x, sc);

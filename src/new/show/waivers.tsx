@@ -878,7 +878,7 @@ function SlotRow({ out, add, until, onTap }: { out: WaiverFace; add: WaiverFace 
       </span>
       <span className="min-w-0 flex-1">
         <b className={`block text-body leading-tight ${add ? "" : "text-muted-foreground"}`}>{add ? `${nm(add.name)}, coming in` : "Open spot"}</b>
-        <small className="mt-0.5 block truncate text-detail text-muted-foreground">{add ? `for ${nm(out.name)}${until ? ` · from ${until}` : ""}` : `${nm(out.name)}'s · out Ep ${out.out ?? "?"}`}</small>
+        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{add ? `for ${nm(out.name)}${until ? ` · from ${until}` : ""}` : `${nm(out.name)}'s · out Ep ${out.out ?? "?"}`}</small>
       </span>
     </button>
   );
@@ -1702,7 +1702,7 @@ function RunBeats({ week, onSeen, onClose }: { week: WaiverWeek; onSeen: () => v
                   <div key={m.add!.id} className="mb-3 flex items-center gap-3">
                     <Face src={m.add!.photo} name={m.add!.name} className="size-24 flex-none rounded-[4px]" />
                     <span>
-                      <b className="type-caption block text-[34px] leading-[.95]">{m.add!.name}</b>
+                      <b className="type-caption name-gap block text-[34px] leading-[.95]">{m.add!.name}</b>
                       <small className="block text-row text-muted-foreground">
                         For {m.drop ? nm(m.drop.name) : "a spot"}
                         {week.shared ? "" : ` · your ${ordinal(m.choice ?? 1)} choice`}

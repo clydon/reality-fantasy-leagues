@@ -12,6 +12,7 @@ import { chatLink } from "@/lib/ai-brief";
 import { resultFixes, useAfterResults, type FixView, type OpinionView } from "../../data";
 import { Btn } from "../../ui/parts";
 import { BusyBits, useAction } from "../../ui/busy";
+import { FitLine } from "../../ui/fit-line";
 import { first } from "../moves";
 import { EASE, T } from "../tonight/motion";
 import { Tag } from "../tonight/parts";
@@ -200,7 +201,11 @@ export function LowerThird({ ctx, asked, onAnswer, onOpen }: { ctx: Ctx; asked: 
           </m.div>
         ) : asked ? (
           <m.div key="asked" data-asked={asked.id} {...enter} className={BAR}>
-            <span className={`${TAG} bg-quiet-tag text-quiet-tag-foreground`}>{asked.from.name ? `${first(asked.from.name)} asks` : "A question"}</span>
+            <span className={`${TAG} bg-quiet-tag text-quiet-tag-foreground`}>
+              <span className="min-w-0 flex-1">
+                <FitLine two="first" leading={1.02} className="name-gap" sizes={[16, 14, 12, 11, 10]}>{asked.from.name ? `${first(asked.from.name)} asks` : "A question"}</FitLine>
+              </span>
+            </span>
             <span className="flex min-w-0 flex-1 flex-col justify-center py-2 pl-2">
               <b className="type-row block leading-tight">{ctx.call(asked.name)}</b>
               <span className="type-small block">{labelOf(ctx.sc, asked.type)}?</span>

@@ -93,6 +93,27 @@ test("our bot's answer, read: only a yes or no with a page behind it counts, and
   assert.equal(F.readFixAnswer('{"claims":[]}', claims), null);
 });
 
+test("it names people as the show does: what they go by beside their name, in our bot's question and in ChatGPT's; else word for word as before", () => {
+  const claims = F.claimsOf({ verb: "person", takes: [take("Danny Kilby", "idolPlayed")], puts: [put("Rob Mariano", "immunity", { as: "Blue" }), put("Ann Moss", "immunity", { as: "Blue" }), put("Chris “CT” Tamburello", "out:Quit")] });
+  const called = { "Danny Kilby": "Kilby", "Rob Mariano": "Boston Rob", "Chris “CT” Tamburello": "CT" };
+  const words = claims.map((c) => F.claimWords(c, label, called));
+  assert.deepEqual(words, [
+    'Danny Kilby (the show says Kilby): "Played an idol or advantage"',
+    'Blue (Rob Mariano (the show says Boston Rob), Ann Moss): "Won Immunity"',
+    // His name says it already.
+    "Chris “CT” Tamburello left the game for good in this episode: Quit",
+  ]);
+  const q = { show: "Survivor", season: 51, episode: 8, claims, label, pages: [] };
+  const asked = F.fixPrompt({ ...q, called });
+  assert.ok(words.every((w) => asked.includes(w)), asked);
+  assert.equal(F.fixPrompt({ ...q, called: {} }), F.fixPrompt(q));
+  assert.equal(asked.replace(/ \(the show says [^)]+\)/g, ""), F.fixPrompt(q), "nothing else of the question changes");
+  // The same words, carried: each has a code, so an answer never has to write a name.
+  const book = makeClaims({ claims: claims.map((c) => ({ id: c.id, text: F.claimWords(c, label, called) })) });
+  const carried = buildQuestion(book, { show: "Survivor", season: 51, episode: 8, origin: "https://x.com/r" });
+  assert.ok(carried.includes(`${book.questions[0].code} = ${words[0]}`), carried);
+});
+
 test("carried to ChatGPT: two addresses, a yes, no or can't tell for each, read back by its own book", () => {
   let n = 0;
   const book = makeClaims({ claims: [{ id: "A", text: "Ann: one" }, { id: "B", text: "Bo: two" }], rand: () => ((n = (n * 16807 + 11) % 2147483647), n / 2147483647) });

@@ -56,6 +56,10 @@ test("the finale's box is the winner's, whoever else left that night", () => {
 test("mentionOrder: the episode's words first, then by place (latest out first)", () => {
   const list = [out("A One", 5), out("B Two", 6), out("C Three", 4)];
   assert.deepEqual(mentionOrder(list, "C Three went home").map((o) => o.name), ["C Three", "B Two", "A One"]);
+  // By what the show calls them, which their whole name may not have in so many words.
+  const two = [out("Maggie Nestor", 6), out("Chris “CT” Tamburello", 5)];
+  assert.deepEqual(mentionOrder(two, "CT and Maggie are out").map((o) => o.name), ["Chris “CT” Tamburello", "Maggie Nestor"]);
+  assert.deepEqual(mentionOrder([out("Maggie Nestor", 6), out("Robert Mariano", 5)], "Boston goes, then Maggie", (n) => (n === "Robert Mariano" ? "Boston" : n.split(" ")[0])).map((o) => o.name), ["Robert Mariano", "Maggie Nestor"]);
 });
 
 test("a moment's short form: the rulebook's own short name, else the label up to its first preposition, three words at most", () => {

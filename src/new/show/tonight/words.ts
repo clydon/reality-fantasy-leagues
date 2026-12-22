@@ -1,6 +1,7 @@
 // Tonight A 2.0's words (docs/design-round/tonight-a2/: spec.md, first-view.md), pure so the unit cases read them without a screen
 // (tests/tonight-a2-words.test.js): the answer at the top, what one of the season strip's boxes says, a standout's moment in short, and
 // the couch in words under the strip. Each takes plain values; the header (header.tsx) and the strip (strip.tsx) draw them.
+import { called as shownAs, plainName } from "@/lib/game/cast-name.js";
 import { headlineAgrees, keepCounts, namesAnyone, onlyWhoLeft, sentenceCase } from "@/lib/game/recap-text";
 
 /** "8 PM", "8:30 PM". */
@@ -145,9 +146,11 @@ export function castGame<T extends { archived?: boolean; through?: number; cast?
 
 /** Several who left on one night, in the order the episode's own words name them ("Kristin and Kilby"), so every screen and every
  *  viewer says them the same way (a shared vote's places can differ between reads); anyone unnamed after, by place. */
-export function mentionOrder<T extends { name: string; place?: number | null }>(outs: T[], words: string): T[] {
+export function mentionOrder<T extends { name: string; place?: number | null }>(outs: T[], words: string, called: (name: string) => string = shownAs): T[] {
   const at = (c: T) => {
-    const hits = c.name.split(" ").map((w) => words.indexOf(w)).filter((i) => i >= 0);
+    // By what the show calls them ("CT went home"), else by any word of their name.
+    const own = words.indexOf(called(c.name));
+    const hits = own >= 0 ? [own] : plainName(c.name).split(" ").map((w) => words.indexOf(w)).filter((i) => i >= 0);
     return hits.length ? Math.min(...hits) : Infinity;
   };
   return outs.slice().sort((a, b) => at(a) - at(b) || (b.place ?? 0) - (a.place ?? 0));
@@ -212,7 +215,7 @@ export function stripBox(n: number, left: BoxPerson[] | null, words: string, sta
   const out = left ?? [];
   const winner = out.find((o) => o.place === 1);
   if (winner) return { kind: "winner", winner, label: `Episode ${n}: the finale, ${winner.name} won` };
-  const outs = mentionOrder(out.filter((o) => o.knocked), words);
+  const outs = mentionOrder(out.filter((o) => o.knocked), words, called);
   if (outs.length) {
     const plate = outs.length <= 2 ? plateLines(outs.map((o) => called(o.name))) : null;
     return { kind: "out", outs, plate, label: `Episode ${n}: ${outs.map((o) => `${o.name}, ${!o.method || /^other$/i.test(o.method) ? "went home" : o.method}`).join("; ")}` };

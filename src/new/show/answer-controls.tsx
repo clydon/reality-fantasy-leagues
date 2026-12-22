@@ -437,7 +437,9 @@ function Chips({ q, value, onValue }: Props) {
         return (
           <div key={f.id} className="flex min-h-[52px] items-center gap-3 border-b border-border last:border-b-0">
             <Face src={f.photo} name={f.name} className="size-9 flex-none rounded-[3px] text-sm" />
-            <span className="min-w-0 flex-1 truncate text-row font-semibold">{shortChips(f.name)}</span>
+            <span className="min-w-0 flex-1 text-row font-semibold">
+              <FitName px={15}>{shortChips(f.name)}</FitName>
+            </span>
             <Step label={`One less on ${f.name}`} disabled={!n} onClick={() => set(f.id, n - 1)} icon="minus" />
             <b className="type-num w-8 text-center text-num">{n}</b>
             <Step label={`One more on ${f.name}`} disabled={used >= total} onClick={() => set(f.id, n + 1)} icon="plus" />
@@ -495,7 +497,9 @@ function Pairs({ q, value, onValue }: Props) {
               {i === 1 && <span className="flex-none px-1 text-detail text-muted-foreground">or</span>}
               <button type="button" aria-pressed={v[p.key] === f.id} data-answer-pair={`${p.key}:${f.id}`} onClick={() => set(p.key, f.id)} className={`nd-press flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-[3px] px-1.5 ${v[p.key] === f.id ? "bg-foreground text-background" : "bg-secondary"}`}>
                 <Face src={f.photo} name={f.name} className="size-8 flex-none rounded-[2px] text-xs" />
-                <b className="type-caption truncate text-body">{shortPairs(f.name)}</b>
+                <b className="type-caption min-w-0 flex-1 text-left text-body">
+                  <FitName px={16}>{shortPairs(f.name)}</FitName>
+                </b>
               </button>
             </span>
           ))}
@@ -873,7 +877,9 @@ function EachPerson({ q, value, onValue }: Props) {
       {(q.faces ?? []).map((f) => (
         <div key={f.id} className="flex min-h-[60px] flex-wrap items-center gap-x-3 gap-y-2 border-b border-border py-2 last:border-b-0">
           <Face src={f.photo} name={f.name} className="size-9 flex-none rounded-[3px] text-sm" />
-          <b className="type-caption min-w-0 flex-1 truncate text-[17px]">{shortEach(f.name)}</b>
+          <b className="type-caption min-w-0 flex-1 text-[17px]">
+            <FitName px={17}>{shortEach(f.name)}</FitName>
+          </b>
           <span className="flex-none">{base.answer === "number" ? <NumberStep value={typeof v[f.id] === "number" ? (v[f.id] as number) : null} max={100000} onValue={(a) => set(f.id, a)} /> : <Options q={base} value={v[f.id] ?? null} onValue={(a) => set(f.id, a)} />}</span>
         </div>
       ))}
@@ -1138,7 +1144,7 @@ function BetAnswer({ q, value, onValue, others = [], onPlayer }: Props) {
         <>
           <div data-answer-picked={one.id} className="flex items-center gap-3">
             <Face src={one.photo} name={one.name} className="size-14 flex-none rounded-[8px] text-[18px]" />
-            <b className="min-w-0 flex-1 truncate text-[18px]">{one.name}</b>
+            <b className="min-w-0 flex-1 text-[18px] leading-snug">{one.name}</b>
             <button type="button" data-answer-change onClick={() => setChanging(true)} className="nd-press min-h-11 flex-none px-1 text-body-small font-semibold underline underline-offset-[3px]">
               Change
             </button>

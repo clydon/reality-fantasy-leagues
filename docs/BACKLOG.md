@@ -118,6 +118,10 @@ None holds the release:
 - **Kween Kong** (The Traitors, Australia, 3) reads "Kween". The show uses her whole name, and an answer that gives a whole name back is
   taken for one that says nothing (what keeps a lazy answer out). Typed once on her desk page (Override, Goes by), which takes a whole name
   now, it stands for good. [S]
+- **Fix has no box to type a name in**: "Who was it?" is a wall of faces. Whatever sends one may say the show's name ("Kilby": the server
+  finds him), so a box there would only need drawing. [S · design]
+- **A pool's Every pick** centres each square's face and name on purpose, so a face with two lines under it sits 6 px higher than its
+  row's. Held to the top, every short name would have the gap under it instead: with the grid's own pass, below. [S · design]
 - **Hide names on Reddit** covers every part of a full name and a nickname in quotes (name-cover.ts), so "Kilby" is covered; not a name
   that's in neither ("Boston Rob"'s "Boston"), nor one of two letters ("CT"). /api/reddit/episode can send `goes_by` with the names. [S]
 - **A pool's grid of picks** still cuts one long word to its 33 px square (game-page-parts.tsx Tile, games-pfd's named gap: "Sharonda");

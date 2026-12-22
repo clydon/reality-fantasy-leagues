@@ -48,7 +48,7 @@ function Line({ on, round, what, tag, plain, face, onClick, name, k }: { /** Who
     >
       {face && <Face src={face.src} name={face.name} className={`size-14 flex-none rounded-[4px] text-[20px] motion-safe:transition-opacity ${on ? "" : "opacity-50 grayscale"}`} />}
       <span className={`min-w-0 flex-1 motion-safe:transition-opacity ${plain && !on ? "opacity-55" : ""}`}>
-        {face && <b className="type-caption block text-[17px] leading-tight tracking-[0.02em]">{face.name}</b>}
+        {face && <b className="type-caption name-gap block text-[17px] leading-tight tracking-[0.02em]">{face.name}</b>}
         <span className={`block leading-snug ${plain ? "text-row" : face ? "mt-0.5 text-row" : "text-body font-bold"}`}>{plain ? what : <Words gone={!on}>{what}</Words>}</span>
       </span>
       {tag && <span aria-hidden className={`type-caption flex-none rounded-[3px] px-1.5 py-0.5 text-detail tracking-[0.05em] ${tag === "New" ? "bg-foreground/25" : "bg-background text-muted-foreground"}`}>{tag}</span>}

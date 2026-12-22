@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") }, jsx: true });
 const F = jiti("../src/lib/game/fix-words.ts");
+const { calledOf } = require("../src/lib/game/cast-name.js");
 
 const labels = { idol: "Played an idol", cancelled: "Played an idol that cancelled votes", shot: "Played a Shot in the Dark", reward: "Won Reward", immunity: "Won Immunity" };
 const names = { call: (n) => ({ "Kristin F": "Kristin", "Cris C": "Cristian", "Jelly L": "Jelly", "Devin W": "Devin" })[n] ?? n, label: (t) => labels[t] ?? t };
@@ -33,6 +34,12 @@ test("what was changed, in the show's words", () => {
   // How someone left, and a new tribe.
   assert.equal(F.changedWords({ takes: [c(KRIS, "out:Voted out")], puts: [c(KRIS, "out:Quit")] }, names), "Kristin: “Quit”, not “Voted out”");
   assert.equal(F.changedWords({ takes: [c(KRIS, "group:Dina")], puts: [c(KRIS, "group:Toka")] }, names), "Kristin: “Joined Toka”, not “Joined Dina”");
+});
+
+test("people by what the show calls them (result-fixes.ts namesFor's own rule): the season's word, else the nickname in their name", () => {
+  const by = new Map([["Danny Kilby", "Kilby"], ["Chris “CT” Tamburello", null]]);
+  const n = { ...names, call: (x) => (by.has(x) ? calledOf({ name: x, goesBy: by.get(x) }) : x) };
+  assert.equal(F.changedWords({ takes: [c("Danny Kilby", "reward")], puts: [c("Chris “CT” Tamburello", "reward")] }, n), "“Won Reward”: CT, not Kilby");
 });
 
 test("your points and places: biggest first, a few named, said when they didn't change, nothing for a watcher", () => {

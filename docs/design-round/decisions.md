@@ -5773,6 +5773,14 @@ docs/PLAN-tonight-a2.md, "Part 4, as built". Impeccable clarify, phone first at 
   - A crew's job isn't a position: a show's cast is never read by surname because it has one.
   - A name in a small space is never cut ("Johnn…"): it steps down a size or two, then takes two lines ("Johnny Bananas" under a small
     face), measured (`FitName`, ui/fit-line.tsx). scripts/dev-test/check-names-fit.js walks a season of long names at 390.
+  - Over a picture (an Episodes plate, someone's card, their page's head, two side by side) it wraps at its spaces at the size the others
+    beside it have, and only a word too long for its place steps down (`FitLine two="first"`): one size a row reads as one row. A column
+    of names in a table goes to 10 px for one long word; the vote chart's columns widen for it (`roomFor`).
+  - In a row of faces a button is held to the top (`self-start`): a button centres what's in it, so a name on two lines would lift its
+    face out of the row.
+  - Castaways' Stats and the Episodes tab call people as Tonight does (`lab.short`, a stat's `first`: the season's stats, whole where two
+    would read the same). A fix's question lists them as every question does, and a name typed in Add, a fix or the stats' search finds
+    whoever goes by it.
 - **After a merge, one group, whoever's asking.** The rulebook's phase says when, whatever research recorded. Named by the recorded moves,
   else by the phase ("Merged").
 - **The due strip says what to do, then which game and by when:** "Replace Kilby · 1 more move" over "Couch Cup · choose by Tue 8 PM". The

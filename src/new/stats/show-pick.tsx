@@ -207,7 +207,7 @@ export function ShowPick({
           personChoice && !personChoice.why ? (
             <div data-person-foot className="flex items-center gap-3">
               <span className="min-w-0 flex-1">
-                <b className="type-caption block truncate text-[20px]">{picked.has(personChoice.id) ? "Picked" : `${verb} ${firstName(personChoice.name)}`}</b>
+                <b className="type-caption name-gap block text-[20px]">{picked.has(personChoice.id) ? "Picked" : `${verb} ${firstName(personChoice.name)}`}</b>
                 <span className="block truncate text-detail text-muted-foreground">{pickName}</span>
               </span>
               <button

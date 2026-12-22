@@ -106,8 +106,8 @@ export function Sheet({
             {stepper && (
               // Who's next, coming in at the edge on the subtitle's line as the header moves.
               <div ref={ghosts} aria-hidden className="pointer-events-none absolute inset-x-4 bottom-3 flex justify-between">
-                <span className="type-caption max-w-[45%] truncate text-detail tracking-[0.04em] text-muted-foreground opacity-0">‹ {stepper.prev}</span>
-                <span className="type-caption max-w-[45%] truncate text-detail tracking-[0.04em] text-muted-foreground opacity-0">{stepper.next} ›</span>
+                <span className="type-caption name-gap max-w-[45%] truncate text-detail tracking-[0.04em] text-muted-foreground opacity-0">‹ {stepper.prev}</span>
+                <span className="type-caption name-gap max-w-[45%] truncate text-detail tracking-[0.04em] text-muted-foreground opacity-0">{stepper.next} ›</span>
               </div>
             )}
             {back ? (

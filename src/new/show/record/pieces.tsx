@@ -11,6 +11,7 @@ import { TOLD_LATER, TOLD_LATER_KEY } from "@/lib/game/told-later";
 import type { FixesRead, FixView, ScoreIt } from "../../data";
 import type { ShowData } from "../../screens/show-space";
 import { colourField } from "../../sports/team-field";
+import { FitLine } from "../../ui/fit-line";
 import { EASE, EASE_IN_OUT, T } from "../tonight/motion";
 import { Tag, useShowField } from "../tonight/parts";
 import { newsFor, newsOf } from "./fixes";
@@ -164,13 +165,17 @@ const SEAM: CSSProperties = { maskImage: "linear-gradient(90deg, transparent, #0
 /** Who left: a drained ground, never a colour. */
 const GONE = "#171c28";
 
+/** A plate's names, by how big it is and how many are on it: each wraps at its spaces, and only a word too long for its place steps down. */
+const NAME_AT = { "text-headline": [40, 36, 32, 28, 24], "text-headline-card": [30, 27, 24, 21, 18], "text-num": [22, 20, 18, 16, 14, 12] };
 /** A name rising out of its baseline as the plate comes into view (once). */
-function PlateName({ children, size, right, calm }: { children: ReactNode; size: string; right?: boolean; calm: boolean }) {
+function PlateName({ children, size, right, calm }: { children: string; size: keyof typeof NAME_AT; right?: boolean; calm: boolean }) {
   return (
     // The mask is what's watched: the name itself starts outside it, so on its own it would never count as in view.
     <m.span className={`block overflow-hidden pb-[.08em] ${right ? "text-right" : ""}`} initial={calm ? false : "off"} whileInView="on" viewport={{ once: true }}>
-      <m.span className={`type-caption block leading-[.94] text-white [overflow-wrap:anywhere] [text-shadow:0_1px_10px_rgba(0,0,0,.55)] ${size}`} variants={{ off: { y: "104%" }, on: { y: 0 } }} transition={{ duration: T.slow, delay: 0.1, ease: EASE }}>
-        {children}
+      <m.span className={`type-caption block leading-[.94] text-white [text-shadow:0_1px_10px_rgba(0,0,0,.55)] ${size}`} variants={{ off: { y: "104%" }, on: { y: 0 } }} transition={{ duration: T.slow, delay: 0.1, ease: EASE }}>
+        <FitLine two="first" leading={0.94} className="name-gap" sizes={NAME_AT[size]}>
+          {children}
+        </FitLine>
       </m.span>
     </m.span>
   );
@@ -220,7 +225,7 @@ export function Plate({ mo, ctx, h, onOpen, big, still, foot = true }: { mo: Mom
     </span>
   ) : ns.length > 4 ? (
     <span className={`absolute inset-0 flex flex-col justify-between p-3.5 ${tagged ? "pt-12" : ""}`}>
-      <PlateName size={size} calm={calm}>{ns.length} people</PlateName>
+      <PlateName size={size} calm={calm}>{`${ns.length} people`}</PlateName>
       <FaceRow names={ns} ctx={ctx} size={40} max={9} on={ground} />
     </span>
   ) : (
@@ -293,6 +298,8 @@ export function Plate({ mo, ctx, h, onOpen, big, still, foot = true }: { mo: Mom
 
 // ---------- the lower third: what was won ----------
 
+/** Who won it: one or two at the size a win has, a third or a longer name smaller. */
+const [WON, WON_SMALL] = [[22, 20, 18, 16, 15], [15, 14, 13, 12]];
 /** One result as a lower third: what it was on the slanted tag, the faces, the names, what it was worth. */
 export function Third({ mo, ctx, word, onOpen, i }: { mo: Moment; ctx: Ctx; word: string; onOpen: () => void; i: number }) {
   const calm = !!useReducedMotion() || !ctx.play;
@@ -300,6 +307,9 @@ export function Third({ mo, ctx, word, onOpen, i }: { mo: Moment; ctx: Ctx; word
   // The pictures give way to the words, never the words to them ("7 PEO PLE", three pictures wide): as many as there's room for, each whole.
   const crowd = mo.units.length > 3;
   const shown = mo.units.slice(0, crowd ? 2 : 3);
+  const names = mo.units.map((u) => (u.group ? u.name : ctx.call(u.name)));
+  // One name takes the size it fits; two or three are all one size.
+  const sizes = names.length > 1 && Math.max(...names.map((n) => n.length)) > 7 ? WON_SMALL : WON;
   return (
     <m.button type="button" data-moment={mo.key} onClick={onOpen} aria-label={`${word}: ${whoOf(mo.units, ctx.call, 4)}${worthWords(mo, ctx)}. Open it`} initial={calm ? false : { x: -32, opacity: 0.3 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: T.standard, delay: 0.08 + i * 0.07, ease: EASE }} className="nd-press flex min-h-[68px] w-full items-stretch overflow-hidden bg-plate text-left text-plate-foreground">
       <span className={`type-caption relative z-[1] -mr-3 flex flex-none items-center bg-quiet-tag pl-4 pr-5 leading-[1.05] text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_14px)_100%,0_100%)] ${word.length > 11 ? "w-[132px] text-detail" : "w-[104px] text-body"}`}>{word}</span>
@@ -329,7 +339,19 @@ export function Third({ mo, ctx, word, onOpen, i }: { mo: Moment; ctx: Ctx; word
           {/* As wide as its words, three names and a fix's own line apart: those run on, so they're given a width to wrap in. */}
           <span className="flex min-w-0 flex-col justify-center gap-1 py-2 pl-3" style={{ flex: `1 1 ${news ? "132px" : mo.units.length === 3 ? "104px" : "auto"}` }}>
             <Swap of={mo.units.map((u) => u.name).join("|")} className="block">
-            <b className={`type-caption leading-[.98] ${crowd ? "whitespace-nowrap" : "[overflow-wrap:anywhere]"} ${crowd || Math.max(...mo.units.map((u) => ctx.call(u.name).length)) > (mo.units.length > 1 ? 7 : 10) ? "text-row" : "text-num"}`}>{crowd ? `${new Set(mo.units.flatMap((u) => u.people)).size} people` : mo.units.length > 2 ? whoOf(mo.units, ctx.call, 2) : mo.units.map((u) => <span key={u.name} className="block">{u.group ? u.name : ctx.call(u.name)}</span>)}</b>
+              <b className={`type-caption block leading-[.98] ${crowd || sizes === WON_SMALL ? "text-row" : "text-num"}`}>
+                {crowd ? (
+                  <span className="whitespace-nowrap">{new Set(mo.units.flatMap((u) => u.people)).size} people</span>
+                ) : names.length > 2 ? (
+                  <FitLine two="first" leading={0.98} className="name-gap" sizes={sizes}>{whoOf(mo.units, ctx.call, 2)}</FitLine>
+                ) : (
+                  names.map((n, k) => (
+                    <span key={k} className="block">
+                      <FitLine two leading={0.98} className="name-gap" sizes={sizes}>{n}</FitLine>
+                    </span>
+                  ))
+                )}
+              </b>
             </Swap>
             <News f={news} ctx={ctx} />
           </span>
@@ -454,7 +476,9 @@ export function FaceCard({ name, night, ctx, onOpen, i = 0 }: { name: string; ni
         {came?.yours && <i data-yours aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-white shadow-[0_2px_4px_rgba(0,0,0,.6)]" />}
         {gone && <Tag tone="live" className="absolute left-0 top-2">{wayOf(gone)}</Tag>}
         <span className="absolute inset-x-1.5 bottom-1.5 flex items-end justify-between gap-1 text-white">
-          <b className={`type-caption min-w-0 leading-none [overflow-wrap:anywhere] ${called.length > 11 ? "text-badge [word-break:normal] [overflow-wrap:break-word]" : called.length > 7 ? "text-detail" : "text-body"}`}>{called}</b>
+          <b className="type-caption min-w-0 flex-1 text-body leading-none">
+            <FitLine two="first" leading={1} className="name-gap" sizes={[16, 15, 14, 13, 12, 11]}>{called}</FitLine>
+          </b>
           {came && <Num v={came.points} className="type-num flex-none text-num leading-none" />}
         </span>
       </span>
