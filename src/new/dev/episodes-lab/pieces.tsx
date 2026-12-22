@@ -87,7 +87,11 @@ export function FaceRow({ names, ctx, size = 28, max = 5, on = "var(--card)", go
 // ---------- what a moment says ----------
 
 /** How someone left, as the red word on them: the show's own where it's short ("Banished", "Murdered", "Quit"), else Out. */
-export const wayOf = (mo: Moment) => (mo.label.length <= 9 && !/^other$/i.test(mo.label) ? mo.label : "Out");
+export function wayOf(mo: Moment): string {
+  if (mo.label.length <= 9 && !/^other$/i.test(mo.label)) return mo.label;
+  // "Banished at the Round Table": the way itself.
+  return /^\w{5,8}ed\s/.exec(mo.label)?.[0].trim() ?? "Out";
+}
 const leftWords = (mo: Moment) => (/^other$/i.test(mo.label) ? "Went home" : mo.label);
 /** What it was worth, in words that say whose it is: "You +4" when it paid you, "+1 each" when it paid others. */
 export function Worth({ mo, ctx, className = "" }: { mo: Moment; ctx: Ctx; className?: string }) {
@@ -167,7 +171,7 @@ export function Plate({ mo, ctx, h, onOpen, big, half, still, foot = true }: { m
   const ns = units.flatMap((u) => u.people);
   const ground = out ? "#171c28" : won ? "color-mix(in oklab, var(--good) 34%, #0b0e15)" : field.lit;
   const seen = { viewport: { once: true, amount: 0.35 }, transition: { duration: T.slow, ease: EASE } };
-  const size = half && ns.length > 1 && !tribes ? "text-num" : big && ns.length < 3 ? "text-headline" : ns.length < 3 || tribes ? "text-headline-card" : "text-num";
+  const size = half && ns.length > 2 && !tribes ? "text-row" : half && ns.length > 1 && !tribes ? "text-num" : big && ns.length < 3 ? "text-headline" : ns.length < 3 || tribes ? "text-headline-card" : "text-num";
   const photo = (name: string, side: "left" | "right" | null, x: number) => {
     const src = ctx.record.photos[name];
     if (!src) return null;
@@ -320,7 +324,7 @@ export function chipOf(mo: Moment, ctx: Ctx): string {
   if (mo.kind === "elimination") return wayOf(mo);
   const { marks = {}, labels } = ctx.sc;
   const mark = marks[mo.type];
-  const plain = voteWords(mo).replace(/ or \w+(?=\s|$)/g, "").replace(/ privately$/, "");
+  const plain = voteWords(mo).replace(/ or \w+(?=$| (?:that|to|used|from|in|on|privately)\b)/g, "").replace(/ privately$/, "");
   const twin = Object.entries(marks).some(([k, v]) => v === mark && labels[k] !== labels[mo.type]);
   return mark && /\s/.test(mark) && !/\bthem$/.test(mark) && !twin && !/^won /i.test(mo.label) ? mark : plain;
 }

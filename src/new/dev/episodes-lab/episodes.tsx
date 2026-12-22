@@ -307,7 +307,7 @@ function Third({ mo, ctx, word, onOpen, i }: { mo: Moment; ctx: Ctx; word: strin
   const tone = out ? "bg-live text-live-foreground" : ended(mo) ? "bg-good text-good-foreground" : "bg-quiet-tag text-quiet-tag-foreground";
   return (
     <m.button type="button" data-moment={mo.key} onClick={onOpen} initial={calm ? false : { x: -32, opacity: 0.3 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: T.standard, delay: 0.08 + i * 0.07, ease: EASE }} className="nd-press flex min-h-[68px] w-full items-stretch overflow-hidden bg-plate text-left text-plate-foreground">
-      <span className={`type-caption relative z-[1] -mr-3 flex w-[104px] flex-none items-center pl-4 pr-5 text-body leading-[1.02] [clip-path:polygon(0_0,100%_0,calc(100%_-_14px)_100%,0_100%)] ${tone}`}>{word}</span>
+      <span className={`type-caption relative z-[1] -mr-3 flex flex-none items-center pl-4 pr-5 leading-[1.05] [clip-path:polygon(0_0,100%_0,calc(100%_-_14px)_100%,0_100%)] ${tone} ${word.length > 11 ? "w-[132px] text-detail" : "w-[104px] text-body"}`}>{word}</span>
       <span className="flex flex-none">
         {mo.units.slice(0, 3).map((u) => (
           <span key={u.name} className="relative block w-14 overflow-hidden">

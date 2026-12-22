@@ -37,7 +37,10 @@ function kindsOf(stats: SeasonStats, points: boolean, tribe: string): Kind[] {
     { key: "reward", label: "Reward", full: { types: ["rewardWin"], word: "Won it" }, part: { types: ["chosenForReward"], word: "Chosen to join" } },
     { key: "idols", label: "Idols", full: { types: ["idolPlayed"], word: "Played one" }, part: { types: ["idolFound"], word: "Got one" } },
   ].filter((k) => has(k.full.types[0]) || has(k.part.types[0]));
-  const rest: Kind[] = known.length ? [] : stats.table.chips.slice(0, 4).map((c) => ({ key: c.key, label: c.label, full: { types: [c.cols[0].id], word: c.cols[0].label } }));
+  // A show without those: its four moments that happened most, of the ones only some of the cast had.
+  const often = (id: string) => sum(stats.cast.map((c) => c.counts[id] ?? 0));
+  const cols = [...new Map(stats.table.chips.flatMap((c) => c.cols).map((c) => [c.id, c])).values()];
+  const rest: Kind[] = known.length ? [] : cols.filter((c) => often(c.id) > 1).sort((a, b) => often(b.id) - often(a.id)).slice(0, 4).map((c) => ({ key: c.id, label: c.short || c.label, full: { types: [c.id], word: c.label } }));
   return [...(points ? [{ key: "points", label: "Points" }] : []), ...known, ...rest];
 }
 
