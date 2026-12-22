@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { sportGlance, shapeOf, matchupWords, listedAndRecord, callStanding, squaresFinal, tallyWords, calledSaid } = jiti("../src/lib/sports/game-glance.ts");
+const { sportGlance, shapeOf, matchupWords, listedAndRecord, callStanding, squaresFinal, tallyWords, calledSaid, endedLead, recapStanding } = jiti("../src/lib/sports/game-glance.ts");
 
 test("a Prop sheet's calls as the answers glance says them: in, then right of settled once you've seen the final (lane 6 part 38)", () => {
   assert.equal(tallyWords({ asked: 3, answered: 3, settled: 0, right: 0 }, true), "Your 3 calls in");
@@ -612,4 +612,20 @@ test("a drafted team where everyone scores is said as a lineup is, each one's po
   assert.equal(wholeTeamScores({ hasRoster: true, counts: "all", scores: "stats" }), true);
   assert.equal(wholeTeamScores({ hasRoster: true, counts: "all", scores: "lasting" }), false, "a show's whole team tells who went home");
   assert.equal(wholeTeamScores({ hasRoster: true, counts: "best", scores: "stats" }), false);
+});
+
+test("a game over at your moment says who won on the watch along, never still a race (lane 6 part 62)", () => {
+  const page = (rank) => ({ rank, facts: {}, get: "draft", main: "table", questions: [] });
+  const row = (name, place, total, you = false) => ({ name, place, total, you });
+  const v = (rows, rank = "total") => ({ over: true, table: rows, page: page(rank) });
+  const roto = [row("Cy", 1, 23), row("Ann", 2, 20, true), row("Bo", 3, 17)];
+  assert.deepEqual(endedLead(v(roto, "roto")), { line: "Cy won · 3 roto points ahead of you", fact: "Cy won · 3 roto points ahead of you", chip: "2nd" });
+  assert.equal(endedLead(v([row("Cy", 1, 23, true), row("Ann", 2, 20)], "roto")).line, "You won by 3 roto points over Ann");
+  const won = endedLead(v([row("Ann", 1, 1193.4, true), row("Cy", 2, 1006.7), row("Bo", 3, 1000)]));
+  assert.deepEqual([won.chip, won.line], ["Won", "You won by 186.7 over Cy"]);
+  const level = endedLead(v([row("Ann", 1, 10, true), row("Bo", 1, 10)]));
+  assert.deepEqual([level.chip, level.line], ["Tied 1st", "You and Bo tied for 1st"]);
+  assert.equal(endedLead({ ...v(roto, "roto"), over: false }), null, "still on");
+  assert.equal(endedLead(v([row("Cy", 1, 23), row("Bo", 2, 17)])), null, "a watcher");
+  assert.equal(recapStanding({ table: [row("Ann", 1, 10, true), row("Bo", 2, 8)], you: { place: 1 }, players: 2, over: true }, 0).badge, "Won");
 });

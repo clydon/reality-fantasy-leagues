@@ -23,7 +23,7 @@ import { partState, totalOf, totalState } from "@/lib/sports/call-settle";
 import { bankWords, banksAt, marginOf, seatBetsAt, type MatchupBank } from "@/lib/sports/bank-view";
 import { glanceCats } from "@/lib/sports/categories-view";
 import { totalSaid } from "@/lib/sports/play-name";
-import { catsLead, chipLines, matchHere, raceAt, raceEnd, resultsHidden, weekEndFact, weekOpponent, weeksLead } from "@/lib/sports/game-glance";
+import { catsLead, chipLines, endedLead, matchHere, raceAt, raceEnd, resultsHidden, weekEndFact, weekOpponent, weeksLead } from "@/lib/sports/game-glance";
 import { useGameScores } from "./scores";
 import type { NightCall } from "@/lib/sports/call-view";
 
@@ -120,7 +120,9 @@ export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: bo
     // Won by weeks won (lane 6 part 50): this week's race while it's counted ("1st" · "Up 1.9 on Ann this week"), else the season in
     // weeks ("2nd" · "1 week won · Ann has 3"), never the season's points read as weeks ("536.9 episodes won").
     const wk = v && !hold && !cats ? weeksLead(v) : null;
-    const lead = hold || (none && !said && !h2h) ? { module: leadId, line: "", chip: "–", fact: "" } : said ? { module: "categories" as const, line: said.line, chip: said.chip, fact: said.fact } : h2h ? { module: leadId, line: h2h.line, chip: h2h.chip, fact: h2h.fact ?? h2h.line } : wk ? { module: leadId, line: wk.line, chip: wk.chip, fact: wk.fact } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
+    // Over at your moment: who won, as its page says it (game-glance.ts endedLead), never still a race.
+    const end = v && !hold && !v.squares ? endedLead(v) : null;
+    const lead = hold || (none && !said && !h2h) ? { module: leadId, line: "", chip: "–", fact: "" } : end ? { module: said ? ("categories" as const) : leadId, ...end } : said ? { module: "categories" as const, line: said.line, chip: said.chip, fact: said.fact } : h2h ? { module: leadId, line: h2h.line, chip: h2h.chip, fact: h2h.fact ?? h2h.line } : wk ? { module: leadId, line: wk.line, chip: wk.chip, fact: wk.fact } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
     return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held: hold, reads: !!v && readsAtMoment(v), named: namedOf(g.named, v), squares: v?.squares ?? null, me: v?.playerId ?? null, counted: g.counted ?? null, against: againstOf(v, g.episode) };
   });
 }

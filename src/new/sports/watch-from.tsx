@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight, Eye, Gamepad2, Play as PlayIcon } from "lucide-react";
 import { momentAtClock, playAt, playMoment } from "@/lib/sports/clock";
+import { readsAtMoment } from "@/lib/sports/moment-read";
 import type { Play } from "@/lib/sports/sport";
 import { recapStanding } from "@/lib/sports/game-glance";
 import { kindOf } from "@/lib/game/spans";
@@ -314,8 +315,9 @@ type Item = { id: string; at: number; kind: "score" | "couch" | "reddit"; play?:
 
 /** Your games on this game, how each stands now (the recap's first look: the top and your place), each with how many of the games
  *  its table counts are held from you (lane 6 part 31: a week's Pick'em counts the week's other games; the shield is the results
- *  read's, the Games tab's own). */
-function useRecapGames(league: string, mine: { seasonId: string; leagueId: string }[]) {
+ *  read's, the Games tab's own). A team's game is read through your mark, which stops before anything hidden, so only this game itself
+ *  can hold it (lane 6 part 62: "5 results hidden" under a chip saying Won). */
+function useRecapGames(league: string, event: string, mine: { seasonId: string; leagueId: string }[]) {
   const views = useGameViews(mine.map((g) => ({ seasonId: g.seasonId, leagueId: g.leagueId })), false);
   const res = useResults(league, null);
   const leagues = new Set(mine.map((g) => g.leagueId));
@@ -324,7 +326,7 @@ function useRecapGames(league: string, mine: { seasonId: string; leagueId: strin
     .map((g) => {
       const r = res.seen.find((s) => s.r.leagueId === g.leagueId);
       // Unknown yet (the read or the Hide setting): held, as the Games tab is until it knows.
-      const held = !res.ready ? 1 : (r?.games ?? []).filter((x) => (x.final || (!!x.at && Date.parse(x.at) <= Date.now())) && res.heldOf(x.id)).length;
+      const held = !res.ready ? 1 : (r?.games ?? []).filter((x) => (!readsAtMoment(g) || x.id === event) && (x.final || (!!x.at && Date.parse(x.at) <= Date.now())) && res.heldOf(x.id)).length;
       return { g, held };
     });
 }
@@ -370,7 +372,7 @@ export function Recap(p: {
   const room = useLeagueRoom(p.league, p.couchId).data;
   const parts = partsOf(p.league, plays);
   const best = useRedditBest(p.league, p.sides.map((s) => s.abbr ?? "").filter(Boolean), p.sides.map((s) => s.short), p.startsAt, parts, parts.length > 0).data?.best ?? [];
-  const games = useRecapGames(p.league, p.mine);
+  const games = useRecapGames(p.league, p.event, p.mine);
   const others = useCouchOthers(p.league, p.event, p.couchId);
   const nav = useNav();
   const [only, setOnly] = useState<"all" | "couch" | "reddit" | "scores">("all");

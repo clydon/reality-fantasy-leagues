@@ -1,5 +1,5 @@
 import { num } from "../game/glance";
-import { leadWords, ordinal, placeWords, type LeadWords } from "../game/modules";
+import { amountOf, leadOf, leadWords, ordinal, placeWords, type LeadWords } from "../game/modules";
 import { matchOf, sportMatch, type MatchIn } from "../game/match-words";
 import type { GameView } from "../game/game-view";
 import { bracketGlance } from "./bracket-words";
@@ -612,6 +612,28 @@ export function catsLead(c: GlanceCats): SportGlance | null {
   return catsWords({ over: false, winners: [] } as unknown as SportGlanceIn, c);
 }
 
+/**
+ * A game that's over, on the watch along (lane 6 part 62: a season decided by the game you watched still said "3 roto points behind Cy",
+ * where its page says "Cy won"): the chip your place, or Won; the row who won and by how much of yours ("Cy won · 3 roto points ahead of
+ * you", "You won by 164.6 over Bo"), the amount only where points decide it. Null while it's on, and for a watcher.
+ */
+export function endedLead(v: Pick<GameView, "over" | "table" | "page">): { line: string; chip: string; fact: string } | null {
+  const you = v.table.find((r) => r.you);
+  const tops = v.table.filter((r) => r.place === 1);
+  if (!v.over || !you || v.table.length < 2 || !tops.length) return null;
+  const others = tops.filter((r) => !r.you).map((r) => first(r.name));
+  const names = others.length <= 2 ? others.join(" and ") : `${others[0]} and ${others.length - 1} more`;
+  const tied = v.table.filter((r) => r.place === you.place).length > 1;
+  const byPoints = leadOf(v.page) === "points-race" || v.page.rank === "roto";
+  const gap = (a: number, b: number) => Math.round((a - b) * 10) / 10;
+  const next = v.table.filter((r) => !r.you).sort((a, b) => b.total - a.total)[0];
+  const said =
+    you.place === 1
+      ? others.length ? `You and ${names} tied for 1st` : byPoints && next ? `You won by ${v.page.rank === "roto" ? amountOf(gap(you.total, next.total), "roto") : num(gap(you.total, next.total))} over ${first(next.name)}` : "You won"
+      : `${names} ${others.length > 1 ? "tied for 1st" : "won"} · ${byPoints ? `${amountOf(gap(tops[0].total, you.total), v.page.rank === "roto" ? "roto" : "points")} ahead of you` : `you were ${placeWords(you.place, tied).toLowerCase()}`}`;
+  return { line: said, fact: said, chip: you.place === 1 && !others.length ? "Won" : placeWords(you.place, tied) };
+}
+
 /** A week of picks: picked, then right of settled, then the place once nothing seen is held, then the end. */
 function weekWords(x: SportGlanceIn): SportGlance | null {
   const n = x.events.length;
@@ -964,6 +986,6 @@ export function recapStanding(
   const tops = g.table.filter((r) => r.place === 1 && !r.you).map((r) => r.name.split(" ")[0]);
   const ended = !won && g.over && tops.length ? (tops.length === 1 ? `${tops[0]} won` : `${tops.slice(0, -1).join(", ")} and ${tops.at(-1)} tied for 1st`) : null;
   const sub = all ? `All ${g.players} tied` : level.length ? `Top: ${level.length > 2 ? `you, ${level.slice(0, 2).join(", ")} and ${level.length - 2} more` : level.length === 2 ? `you, ${level[0]} and ${level[1]}` : `you and ${level[0]}`}` : ended ? ended : top && !top.you ? `Top: ${top.name}` : `${g.players} ${g.players === 1 ? "player" : "players"}`;
-  const badge = g.you && !all ? (won ? (level.length ? "Tied 1st" : "You're 1st") : `You: ${ordinal(g.you.place)} of ${g.players}`) : null;
+  const badge = g.you && !all ? (won ? (level.length ? "Tied 1st" : g.over ? "Won" : "You're 1st") : `You: ${ordinal(g.you.place)} of ${g.players}`) : null;
   return { sub, badge, won };
 }
