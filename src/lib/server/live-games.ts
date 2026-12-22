@@ -11,7 +11,7 @@ import { num, signed } from "@/lib/game/glance";
 import { playoffRun, runWords, wonFinal } from "@/lib/game/playoff-runs";
 import { teamEpisodeBreakdown } from "@/lib/game/team-episode-breakdown";
 import { draftState, type LiveResult } from "@/lib/game/live-results";
-import { groupTag } from "@/lib/game/episode-view";
+import { groupTag } from "@/lib/game/page-season";
 import { finaleNeed } from "@/lib/game/finale-need";
 import { bountyRows, goalCounts, goalsOf, ruleLine, seasonChanges, stageTrack, type GoalRow, type MovedRow, type StageStep } from "@/lib/game/slide-rows";
 import type { Episode, LeagueState } from "@/lib/game/types";
@@ -401,11 +401,11 @@ function boundsOf(draft: LeagueState, answers: { playerId: string; question: str
 }
 
 /** A game's first night in its own terms (lane 7 part 4): modules.ts firstNightWords, with who you're with in couch teams. */
-function firstNight(leadId: ModuleId, x: { draft: LeagueState; season: TableRow[]; match: MatchIn | null; raceTo: number | null; cutAfter: number | null; coop: { lives: number } | null; asks?: string | null }): string {
+function firstNight(leadId: ModuleId, x: { draft: LeagueState; season: TableRow[]; match: MatchIn | null; raceTo: number | null; cutAfter: number | null; cutOut?: number | "half" | null; coop: { lives: number } | null; asks?: string | null }): string {
   const me = x.season.find((r) => r.you) ?? null;
   const mates = leadId === "teams" && me?.side ? x.season.filter((r) => !r.you && r.side?.id === me.side!.id).map((r) => r.name) : [];
   if (mates.length) return `you and ${mates.map((m) => m.split(" ")[0]).join(" and ")}`;
-  return firstNightWords({ lead: leadId, match: x.match, mates, raceTo: x.raceTo, cutAfter: x.cutAfter, coop: x.coop, asks: x.asks, playing: x.season.length });
+  return firstNightWords({ lead: leadId, match: x.match, mates, raceTo: x.raceTo, cutAfter: x.cutAfter, cutOut: x.cutOut, coop: x.coop, asks: x.asks, playing: x.season.length });
 }
 
 /** A game's lead and lifecycle words over the season as you've seen it, tonight's counted results in (the game-type plan's composer),
@@ -522,7 +522,7 @@ function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n
   else if (start > n) state = "before";
   // A game's first night at your moment, before anyone in it has scored: "New", never a place everyone shares.
   // (Level on something else, a market's worth or an Outlast's head start, it's still the first night till the episode has a result.)
-  else if (start === n && (season.every((r) => r.total === 0) || !draft.episodes.some((e) => e.number === n && StateLogic.episodeHasResults(e)))) return { lead, door, life: { state: "before", line: `First night · ${firstNight(leadId, { draft, season, match, raceTo: page.facts.raceTo ?? null, cutAfter: cut?.after ?? null, coop, asks: goals ? `${goals.of} goals an episode` : StateLogic.SecretRoleLogic.of(draft)?.count === 1 ? `one of you is the ${StateLogic.SecretRoleLogic.of(draft)!.name}` : asksOf(draft) })}`, chip: "New" } };
+  else if (start === n && (season.every((r) => r.total === 0) || !draft.episodes.some((e) => e.number === n && StateLogic.episodeHasResults(e)))) return { lead, door, life: { state: "before", line: `First night · ${firstNight(leadId, { draft, season, match, raceTo: page.facts.raceTo ?? null, cutAfter: cut?.after ?? null, cutOut: rule?.out ?? null, coop, asks: goals ? `${goals.of} goals an episode` : StateLogic.SecretRoleLogic.of(draft)?.count === 1 ? `one of you is the ${StateLogic.SecretRoleLogic.of(draft)!.name}` : asksOf(draft) })}`, chip: "New" } };
   else if (last != null && n === last) state = "final";
   // The finale: what makes you win, and what each one has to make up. A pool's lives, a run and episodes won are read as the night began
   // (the draft counts tonight for them already); points as they stand at your moment.

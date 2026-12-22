@@ -5,7 +5,7 @@ Written by `node scripts/game-types-grid.js open` from tools/game-types/catalog.
 sports lane's. A cell is a module's at one view and one state; one shared by several tiles is listed once, under the most played
 tile that draws it. P partly built, D designed, M missing. The thin views come first, then the tiles most played first.
 
-Open: 108 cells (63 missing, 45 partly, 0 designed). Rerun after every part.
+Open: 59 cells (38 missing, 21 partly, 0 designed). Rerun after every part.
 
 | View | Modules with an open cell |
 |---|---|
@@ -16,7 +16,7 @@ Open: 108 cells (63 missing, 45 partly, 0 designed). Rerun after every part.
 | Watch along: its door | 0 |
 | Games sheet row | 0 |
 | Tonight's card | 28 |
-| Game page | 18 |
+| Game page | 0 |
 
 ## Bell + push
 
@@ -77,26 +77,7 @@ Nothing open.
 
 ## Game page
 
-| First tile | Module | Open states | Also drawn by |
-|---|---|---|---|
-| Fantasy league | Points race (`points-race`) | mid **P**, final **P** | Survival pool › Picks for points; Prediction sheet; Outlast; Best ball; Confidence picks; Betting pool; Salary cap; Out of a hat; Rotating host; Season predictions; Secret Traitors |
-| Fantasy league › An auction draft | Budget (auction) (`budget`) | archived **P** | Salary cap |
-| Fantasy league › Knockouts | The cut and the playoffs (`cut-line`) | archived **P** | Head-to-head league |
-| Fantasy league › Knockouts | Lives and still in (`still-in`) | before **P** | Survival pool › Last one standing |
-| Fantasy league › Team battle | Couch teams (`teams`) | before **P**, final **M**, end **M**, archived **M** |  |
-| Fantasy league › Race to a target | Race to a target (`race`) | before **M**, end **P**, archived **P** |  |
-| Fantasy league › A season of mini-games | Stages (`stages`) | before **M**, archived **P** | Fantasy league › Two halves; Fantasy league › A redraft on a shake-up |
-| Survival pool › Weekly goals | Objectives (`objectives`) | before **M**, mid **P**, final **M**, end **M**, archived **M** |  |
-| Survival pool › Weekly goals | Weeks won (`weeks-won`) | before **M**, final **M**, end **P**, archived **P** |  |
-| Survival pool › Head-to-head picks | Head to head (`head-to-head`) | before **M** | Head-to-head league |
-| Outlast › One from each | Group slots (`group-slots`) | before **P**, mid **P**, final **P**, end **M**, archived **M** |  |
-| Outlast › Bounties | What changed this season (`events`) | mid **P**, final **P**, end **P**, archived **M** | Secret Traitors |
-| Best ball | Best ball (counted) (`best-ball`) | before **M**, archived **P** |  |
-| Confidence picks | Stakes (confidence, chips) (`stakes`) | before **M**, final **P**, end **M**, archived **M** |  |
-| Betting pool | Bets (a bank) (`bank`) | end **P**, archived **M** |  |
-| Salary cap › Buy and sell | Worth (market) (`worth`) | before **M**, end **M**, archived **M** |  |
-| Season predictions | Season calls (`season-calls`) | archived **M** |  |
-| Together vs the show | Together (co-op) (`co-op`) | before **M**, final **P**, end **P**, archived **P** |  |
+Nothing open.
 
 <!-- parts -->
 ## The parts

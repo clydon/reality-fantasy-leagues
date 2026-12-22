@@ -124,8 +124,8 @@ export function MovedLine({ x }: { x: NonNullable<RevealSlide["moved"]>[number] 
  *  goal nobody of yours hit, quiet. */
 export function Goals({ list, live = false }: { list: (Omit<GoalRow, "also"> & { also: Person[] })[]; /** The episode still plays: the ones nobody's hit are still to come. */ live?: boolean }) {
   const look = usePeopleLook(list.flatMap((g) => g.also));
-  // A goal nobody on the couch hit says nothing about anyone: those share one quiet line.
-  const told = list.filter((g) => g.hit.length || g.also.length);
+  // A goal nobody on the couch hit says nothing about anyone: those share one quiet line. (Points nobody hit: what's told once they've left.)
+  const told = list.filter((g) => g.hit.length || g.also.length || g.points);
   const none = list.filter((g) => !told.includes(g));
   return (
     <ul data-reveal-goals className={`grid gap-3 ${live ? "mt-2" : "mt-5 px-2.5"}`}>
@@ -134,14 +134,14 @@ export function Goals({ list, live = false }: { list: (Omit<GoalRow, "also"> & {
         <NightRow
           key={g.label}
           data={g.hit.length ? "goal-hit" : "goal"}
-          tile={g.hit.length ? <Tile photo={g.hit[0].photo} name={g.hit[0].name} mark="right" at={i} /> : <Tile word={<X aria-hidden className="size-4 text-muted-foreground" strokeWidth={3} />} />}
+          tile={g.hit.length ? <Tile photo={g.hit[0].photo} name={g.hit[0].name} mark="right" at={i} /> : <Tile word={g.points ? <VenetianMask aria-hidden className="size-5" /> : <X aria-hidden className="size-4 text-muted-foreground" strokeWidth={3} />} />}
           name={g.label}
-          dim={!g.hit.length}
+          dim={!g.hit.length && !g.points}
           also={{ people: g.also, colour: look.colour }}
           verb="Also hit by"
-          amount={g.hit.length ? signed(g.points) : null}
+          amount={g.hit.length || g.points ? signed(g.points) : null}
         >
-          {g.hit.length ? g.hit.map((c) => first(c.name)).join(" and ") : "None of yours"}
+          {g.hit.length ? g.hit.map((c) => first(c.name)).join(" and ") : g.points ? null : "None of yours"}
         </NightRow>
       ))}
       {/* While the episode plays, each one still to come on its own line: the night's list to watch for. */}

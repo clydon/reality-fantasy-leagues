@@ -177,13 +177,25 @@ grid-8) has the reveal's slide, the watch along and the game page.
   - The six-hour waiver reminder keeps the show's name and wraps; "waivers ran" is still what someone who hasn't revealed reads.
   - Couch teams' margins keep two decimals at the end ("By 26.25 points").
   - The bench in a game that counts episodes ("starting Mike would've won you Ep 12") isn't worked out: points games only.
+- **Lane 8, part 4 done (grid-8): the game page** (decisions.md "Lane 8, part 4"; 149 open to 100; the page's column is closed but for the
+  auction's draft, lane 7's). Left from it:
+  - The engine prices everyone at $0 once a market's season is over, the winner too (PriceLogic counts a finalist as gone): "What you held"
+    is three $0s. A scoring change: the user's word first, then golden and blind.
+  - Two people level on points are 3rd and 4th (One From Each 44 and 44, Weeks Won 4 and 4) and nothing says what split them.
+  - Rows elsewhere (Tonight, Home, the bell, the watch along) should open the page on the episode they're about:
+    `paths.gamePage(id, league, { ep })` is ready.
+  - At the merge with redesign: keep its auction bidding room and AuctionDraftTab; add `...(r.record ? { wins: r.record.wins } : {})` to
+    endHowOf's seats in live-games.ts; CARDS_FORMAT is 25 here, 24 there. Done (2026-12-22; CARDS_FORMAT 27 there).
+  - "Waivers open" and "add/drop" on My team are not a new player's words.
+  - At 320 px the tabs cut "Castaways" and Sure Thing's grid cells touch. Scores cuts "SHARO..." at 390.
+  - Weeks Won's grid says again what the strip of winners says; the bank grid's key reads "+4 Top that episode" where every number is a bank.
+  - Not shot: 200% text, a solo player, nine people or more, a bounty that paid.
 - **Lane 8, part 3 done (grid-8): the watch along's row and door** (decisions.md "Lane 8, part 3"; 283 open to 244, both columns closed). Left
   from it:
   - At the merge with lane 7's words: pass `cutOut` to firstNightWords in live-games.ts; the chip and the ladder then agree on ties; a shared
-    place's "with Sam" on Pool Party's line becomes theirs.
+    place's "with Sam" on Pool Party's line becomes theirs. Done (part 4 passes it; the words came with the merge).
   - "You and Riley and Sam tied for 1st" (modules.ts lifeWords) should be "You, Riley and Sam"; a tie at the top says a green WON on the chip.
   - Couch Cup's finale draws 33 and 33 as 2nd and 3rd: the engine splits them on something the ladder never says.
-  - "Your winner:" still on the game page (glance.ts, league-page.tsx, life-cards.tsx): "Your pick to win:", in part 4.
   - The benches are still a row a person in every lineup door (the PFD check: fold them into one line).
   - Not shot: a bounty paid on the night (the season's real votes gave none a gain), 200% text, a solo player, nine people or more.
 - **Part 13 done (session 63): Home with a real person's games** (decisions.md "Lane 7, part 13"; 316 open to 221, 60 by a frame and

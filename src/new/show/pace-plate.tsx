@@ -672,7 +672,7 @@ function FinishPlate({ show, g }: { show: ShowData; g: GameView }) {
       ? lastedWords(poolMe, Math.max(g.through, poolMe.lasted)).split(" · ").slice(1).join(" · ") || null
       : (poolWon?.line ?? null)
     : champ && !solo
-      ? howTheyWon(g, champ, second, { ep: (n) => epName(show.words, n, "short"), bot: champ.bot, tie }).replace(/^[^·]*?won by/, "By").replace(/^[^·]*?tied for 1st/, "A tie")
+      ? howTheyWon(g, champ, second, { ep: (n) => epName(show.words, n, "short"), bot: champ.bot, tie }).replace(/^[^·]*?won by/i, "By").replace(/^[^·]*?tied for 1st/, "A tie").replace(/^[^·]*? won(?: · |$)/, "").replace(/^./, (c) => c.toUpperCase())
       : null;
   return (
     <div data-pace-finish={g.leagueId} data-finish-card className="flex flex-col gap-2 rounded-[4px] bg-plate p-3.5 text-plate-foreground shadow-plate">

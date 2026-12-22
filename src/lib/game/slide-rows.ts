@@ -2,6 +2,7 @@ import type { Castaway, Episode, LeagueState } from "./types";
 import { calledOf } from "./cast-name.js";
 import StateLogic from "./state-logic.js";
 import { momentNamer } from "./moment-names";
+import { telling, TOLD_LATER } from "./episode-view";
 import { finishOf, publicMediaSrc } from "./selectors";
 import { andList, ordinal } from "./modules";
 
@@ -213,6 +214,7 @@ export interface GoalRow {
   hit: { name: string; photo: string | null }[];
   /** The other seats who hit it, by player id. */
   also: string[];
+  /** What it paid you; on a row nobody hit, what the goals told later did (TOLD_LATER). */
   points: number;
 }
 
@@ -243,7 +245,9 @@ export function goalCounts(view: LeagueState, ep: Episode): { of: number; once: 
   return { of: card.length, once, seats };
 }
 
-/** The episode's goals, the ones you hit first, in the card's order; null for a game with no card, or none chosen yet. */
+/** The episode's goals, the ones you hit first, in the card's order; null for a game with no card, or none chosen yet. One that tells the
+ *  secret role of someone still in names nobody till they've left, and never says nobody hit it: what those paid you is one line of its own,
+ *  as on a game's other sheets (episode-view.ts toldItems). */
 export function goalsOf(view: LeagueState, ep: Episode, me: string): GoalRow[] | null {
   const card = S.ActiveRosterLogic.cardAt(view, ep.number);
   if (!card?.length) return null;
@@ -253,15 +257,17 @@ export function goalsOf(view: LeagueState, ep: Episode, me: string): GoalRow[] |
   const mine = picks(me);
   const others = (view.players ?? []).filter((p) => p.id !== me && !p.ghost && p.active !== false).map((p) => ({ id: p.id, ids: picks(p.id) }));
   const once = S.ActiveRosterLogic.hits(view) === "objective";
-  const rows = card.map((g) => {
+  const tells = telling(view);
+  let later = 0;
+  const rows = card.flatMap((g) => {
     const did = new Set(evs.filter((e) => e.type === g.id && e.castawayId).map((e) => e.castawayId!));
-    const hit = mine.filter((id) => did.has(id)).map((id) => castOf(view, id)).filter((c): c is Castaway => !!c);
-    return {
-      label: say(g.id),
-      hit: hit.map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl) })),
-      also: others.filter((o) => o.ids.some((id) => did.has(id))).map((o) => o.id),
-      points: r1(g.worth * (once ? Math.min(1, hit.length) : hit.length)),
-    };
+    const told = new Set([...did].filter((id) => ((c) => !c || !tells(c, g.id))(castOf(view, id))));
+    const worth = (n: number) => g.worth * (once ? Math.min(1, n) : n);
+    const hit = mine.filter((id) => told.has(id)).map((id) => castOf(view, id)).filter((c): c is Castaway => !!c);
+    const also = others.filter((o) => o.ids.some((id) => told.has(id))).map((o) => o.id);
+    later += worth(mine.filter((id) => did.has(id)).length) - worth(hit.length);
+    if (told.size < did.size && !hit.length && !also.length) return [];
+    return [{ label: say(g.id), hit: hit.map((c) => ({ name: c.name, photo: publicMediaSrc(c.photoUrl) })), also, points: r1(worth(hit.length)) }];
   });
-  return [...rows.filter((r) => r.hit.length), ...rows.filter((r) => !r.hit.length)];
+  return [...rows.filter((r) => r.hit.length), ...(r1(later) ? [{ label: TOLD_LATER, hit: [], also: [], points: r1(later) }] : []), ...rows.filter((r) => !r.hit.length)];
 }

@@ -8,7 +8,7 @@
 //   FinaleCard  the finale next: what it hangs on, your people still in, with their faces (no finale scenarios reach the page yet);
 //   EndCard     won, ended or archived: a sideways track of three cards (who won and your finish over the podium; the season on the
 //               line; the season's bests), the next one peeking, dots under;
-//   WhoIsInTab  Standings before the start, for every kind: faces and names, no places, no zeros.
+//   WhoIsInTab  Standings before the start: the game's own part at zero, then everyone and whom they hold; no places, no zeros.
 // Nothing here is a result past the reader's mark: every card reads the page's own copy of the game (wg, the person's).
 
 import { useRef, useState, type ReactNode } from "react";
@@ -25,6 +25,10 @@ import { championsOf, episodeTimes, SeasonBest, YourSeason } from "./league-mome
 import { Face } from "./parts";
 import { PersonTile } from "./people-look";
 import { EndPodium, podiumsOf } from "./reveal-slides";
+import { OwnBefore, WhoHolds } from "./own-part";
+import type { Door } from "./game-sheets";
+import type { StageStep } from "@/lib/game/slide-rows";
+import { pageNeed } from "@/lib/game/page-parts";
 
 /** The panel every lifecycle card is (Night Panel, 4 px corners, a 1 px Control Edge ring, 16 px in). */
 const PANEL = "rounded-[4px] bg-card p-4 shadow-[inset_0_0_0_1px_var(--edge)]";
@@ -98,32 +102,17 @@ export function HowItPlaysPictures({ wg }: { wg: GameView }) {
   );
 }
 
-/** Standings before the start (every kind): who's in, a row each, no place and no number; the couch's others not in yet under them. */
-export function WhoIsInTab({ show, wg, onPerson }: { show: ShowData; wg: GameView; onPerson: (playerId: string) => void }) {
-  const rows = [...wg.table].sort((a, b) => Number(!!a.bot) - Number(!!b.bot) || Number(b.playerId === wg.you?.playerId) - Number(a.playerId === wg.you?.playerId) || a.name.localeCompare(b.name));
-  const inIds = new Set(rows.map((r) => r.userId).filter(Boolean) as string[]);
+/** Standings before the start: the game set out at zero (own-part.tsx), then who's in and whom they hold, no places; the couch's others not in
+ *  yet under them (l8-p4-page-shape.md A2). */
+export function WhoIsInTab({ show, wg, gl, stages, lines, drill }: { show: ShowData; wg: GameView; gl: GlanceM; /** A game in stages' track, and what each part is. */ stages: StageStep[]; lines: { key: string; name: string; line: string }[]; drill: { open: (d: Door) => void } }) {
+  const inIds = new Set(wg.table.map((r) => r.userId).filter(Boolean) as string[]);
   const notIn = show.solo ? [] : (show.people ?? []).filter((p) => !inIds.has(p.userId));
-  const from = Math.max(1, wg.from ?? 1);
   return (
     <div data-who-is-in-tab>
-      <p className="mb-2 text-detail text-muted-foreground">No places until {epName(show.words, from, "long")} counts</p>
-      <ul className="overflow-hidden rounded-[4px] bg-card">
-        {rows.map((r, i) => {
-          const you = r.playerId === wg.you?.playerId;
-          return (
-            <li key={r.playerId} className={i ? "border-t border-border" : ""}>
-              <button type="button" disabled={you || r.bot} onClick={() => onPerson(r.playerId)} className={`nd-press flex min-h-[52px] w-full items-center gap-3 px-3.5 text-left ${you ? "chosen" : ""}`}>
-                <PersonTile id={r.userId ?? r.playerId} name={r.name} size={32} you={you} bot={r.bot} />
-                <span className="min-w-0 flex-1">
-                  <b className={`block truncate text-body ${you ? "font-extrabold" : "font-semibold"}`}>{you ? "You" : r.name}</b>
-                  {r.bot && <small className="block text-detail text-muted-foreground">Computer player</small>}
-                </span>
-                {!you && !r.bot && <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="grid gap-3">
+        <OwnBefore show={show} wg={wg} gl={gl} stages={stages} lines={lines} drill={drill} />
+        <WhoHolds wg={wg} gl={gl} drill={drill} />
+      </div>
       {notIn.length > 0 && (
         <>
           <p className="mb-2 mt-5 type-label text-muted-foreground">Not in yet</p>
@@ -197,8 +186,10 @@ export function FinaleCard({ show, wg, gl }: { show: ShowData; wg: GameView; gl:
       faces = wg.cast.filter((c) => !c.left);
     }
   }
-  const shown = faces.slice(0, 4);
-  // Your season call once it's made (lane 3 part 2, season-calls C): "Your winner: Linnea · still in". A call not made yet is the
+  // (Five are five: "and 1 more" took a line to hide one name.)
+  const shown = faces.length <= 5 ? faces : faces.slice(0, 4);
+  const need = rivals.length ? null : pageNeed(wg, gl).line;
+  // Your season call once it's made (lane 3 part 2, season-calls C): "Your pick to win: Linnea · still in". A call not made yet is the
   // move (Tonight, the strip, the Games row, the page's panel), never said twice here.
   const q = useGameQuestions(show.header?.seasonId ?? null, wg.leagueId, null, !!gl.you);
   const call = rivals.length ? undefined : (q.data?.questions ?? []).find((x) => x.asked === "once" && (x.settle as { take?: string } | undefined)?.take === "winner" && (x.pick ?? 1) === 1 && x.verdict?.state !== "known");
@@ -211,6 +202,12 @@ export function FinaleCard({ show, wg, gl }: { show: ShowData; wg: GameView; gl:
         {/* When it airs, for someone with no lock left to say it (lane 7 part 12). */}
         {rivals.length > 0 && show.upNext?.number === last && show.upNext.airAt && <span className="text-muted-foreground"> · {lockTime(Date.parse(show.upNext.airAt))}</span>}
       </h2>
+      {/* What makes you win comes first (l8-p4-page-shape.md A15), where it's sure. */}
+      {need && (
+        <p data-life-need className="type-body mt-2 font-semibold leading-snug [text-wrap:balance]">
+          {need}
+        </p>
+      )}
       <div data-life-finale className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-body">
         {rivals.length > 0 ? (
           <>
@@ -225,10 +222,7 @@ export function FinaleCard({ show, wg, gl }: { show: ShowData; wg: GameView; gl:
           </>
         ) : (
           <>
-            <span>
-              {label}
-              {shown.length ? ":" : ""}
-            </span>
+            <span className="basis-full text-detail text-muted-foreground">{label}</span>
             {shown.map((c) => (
               <Inline key={c.id} c={c} />
             ))}
@@ -238,7 +232,7 @@ export function FinaleCard({ show, wg, gl }: { show: ShowData; wg: GameView; gl:
       </div>
       {called && (
         <div data-life-call className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-2.5 text-body">
-          <span>Your winner:</span>
+          <span>Your pick to win:</span>
           <Inline c={called} />
           <span className="text-row text-muted-foreground">{called.left ? `out ${epName(show.words, called.out ?? 0, "short")}` : "still in"}</span>
         </div>
@@ -264,7 +258,7 @@ export function EndCard({ show, wg, gl, archived }: { show: ShowData; wg: GameVi
   const cards: { key: string; label: string; node: ReactNode }[] = [
     // A stage of a game in stages says it's the stage that's over, not the game ("Stage over after Ep 4 · you were 4th").
     { key: "podium", label: "Who won", node: <EndPodium p={p} before={wg.stageOf ? `Stage over after ${epName(show.words, ended, "short")}` : archived ? `Ended ${epName(show.words, ended, "long")}` : null} /> },
-    ...(season ? [{ key: "line", label: "The season", node: <YourSeason show={show} wg={wg} gl={gl} who={season} inCard /> }] : []),
+    ...(season && !wg.coop ? [{ key: "line", label: "The season", node: <YourSeason show={show} wg={wg} gl={gl} who={season} inCard /> }] : []),
     ...(bests ? [{ key: "bests", label: "The season's bests", node: <SeasonBest show={show} wg={wg} gl={gl} champ={champ} inCard /> }] : []),
   ];
   const STEP = 330 + 8;

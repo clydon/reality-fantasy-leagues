@@ -14,6 +14,7 @@ import { amountOf, leadOf, leadWords, matchLastWords, matchOf, ordinal, placeWor
 import { signed } from "./lineup-view";
 import { categoriesOf, weekFor } from "../sports/categories-view";
 import { finishOf, isBetSettled, isKnockedOut, publicMediaSrc } from "./selectors";
+import { groupTag } from "./page-season";
 import { bountyRows, extrasLeft, goalsOf, leftWords, poolDid, poolPicks, roleRow, ruleLine, stageTrack, type MovedRow, type StageStep } from "./slide-rows";
 import { momentNamer } from "./moment-names";
 import { teamEpisodeBreakdown } from "./team-episode-breakdown";
@@ -890,19 +891,6 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
   const team = new Set(at(now, me)?.team ?? []);
   const out = outsOf(after, ep).map((o) => (team.has(o.id) ? { ...o, mine: true } : o));
   return { leagueId: game.leagueId, stageOf: game.stageOf ?? null, gameType: game.gameType, scores: pieces.scores, stage, out, happened: happenedIn(after, ep), lineup, game: part, predictions, table, match, night: night?.night ?? null, name: game.name || game.gameName, ...(note ? { note } : {}), ...(moved.length ? { moved } : {}), ...(goals ? { goals } : {}), ...(stages.length > 1 ? { stages } : {}), ...(ended ? { ended } : {}), ...(!part && sheet?.answers?.length ? { answers: sheet.answers } : {}) };
-}
-
-/** A person's group where the game asks one from each (get.across): the tribe they were drafted from with its colour (it's the slot they
- *  fill, whatever tribe a swap put them in since), or the value a cast property gives them; null in any other game. */
-export function groupTag(view: LeagueState, c: Castaway): { word: string; colour?: string | null } | null {
-  const a = StateLogic.SpreadLogic.config(view);
-  if (!a) return null;
-  if (a.of === "group") {
-    const t = tribeIn(view, c, Math.max(0, (StateLogic.startEpisode(view) ?? 1) - 1));
-    return t ? { word: t.name, colour: t.colour } : null;
-  }
-  const v = StateLogic.CastPropLogic.valueOf(view, c, a.of);
-  return v ? { word: v } : null;
 }
 
 /** Episodes won by each seat, as the table's numbers before and after the episode (StateLogic.computeScores' weeks.won). */

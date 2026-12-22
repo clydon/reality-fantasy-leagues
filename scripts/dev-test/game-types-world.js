@@ -510,7 +510,7 @@ async function predictGames(pool, made, leagues, through, ended, real = false) {
 }
 
 /** `--rules` (see the header): the reveal's rule witnesses, on the season's real votes and tribes where the snapshot has them. */
-async function ruleWitnesses(pool, made, leagues, through) {
+async function ruleWitnesses(pool, made, leagues, through, before = false) {
   const SNAP = path.join(".ui-atlas", "tonight-round", "real-votes.json");
   if (!fs.existsSync(SNAP)) throw new Error(`--rules needs ${SNAP}`);
   const snap = JSON.parse(fs.readFileSync(SNAP, "utf8"));
@@ -589,11 +589,17 @@ async function ruleWitnesses(pool, made, leagues, through) {
     // Three each, at least one from each of the two starting tribes: a snake down each tribe's cast, the longest lasting first.
     const epOf = new Map(s.episodes.map((e) => [e.id, e.number]));
     const lasts = (c) => (c.status === "eliminated" ? (epOf.get(c.exitEpisodeId) ?? 99) : 99);
-    const down = (tribe) => s.castaways.filter((c) => snap.at[0][c.name] === tribe).sort((a, b) => lasts(b) - lasts(a) || a.name.localeCompare(b.name));
-    const pools = [down("Toka"), down("Savu")];
+    // (A game that starts at Ep 6 is drafted from the tribes as they are then: the season's three, one of each.)
+    const then = (name) => (before ? Array.from({ length: through + 1 }, (_, i) => snap.at[through - i]?.[name]).find((t) => t !== undefined) : snap.at[0][name]);
+    const down = (tribe) => s.castaways.filter((c) => then(c.name) === tribe && !(before && c.status === "eliminated")).sort((a, b) => lasts(b) - lasts(a) || a.name.localeCompare(b.name));
+    const pools = before ? [...new Set(s.castaways.filter((c) => c.status !== "eliminated").map((c) => then(c.name)))].filter(Boolean).map(down).sort((a, b) => a.length - b.length) : [down("Toka"), down("Savu")];
     for (const c of s.castaways) c.ownerIds = [];
     const seats = people.map((w) => s.players.find((p) => p.name.toLowerCase() === w).id);
-    for (let r = 0; r < 3; r++) for (const [i, pid] of (r % 2 ? [...seats].reverse() : seats).entries()) pools[r === 2 ? i % 2 : r].shift().ownerIds = [pid];
+    for (let r = 0; r < 3; r++) for (const [i, pid] of (r % 2 ? [...seats].reverse() : seats).entries()) {
+      const from = pools[pools.length > 2 ? r : r === 2 ? i % 2 : r];
+      // (Savu is down to three by Ep 6, for four seats: the last takes from the biggest, as the engine's spread falls back.)
+      (from.length ? from : pools.at(-1)).shift().ownerIds = [pid];
+    }
     const g = S.gameOf(s);
     const problems = S.setGame(s, { ...g, get: { ...g.get, across: { of: "group" } } }, {});
     if (problems.length) throw new Error(`W22: ${JSON.stringify(problems)}`);
@@ -762,7 +768,7 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
     Object.assign(leagues, await redraftStages(pool, through, { from: state === "before" ? through + 1 : 1, to: short && state === "mid" ? through : null }));
   }
   if (eve && state !== "draft") await setState(pool, leagues.W1, (s) => eveBench(s));
-  if (rules && pairwise && pools && state !== "draft") await ruleWitnesses(pool, made, leagues, through);
+  if (rules && pairwise && pools && state !== "draft") await ruleWitnesses(pool, made, leagues, through, state === "before");
   // --eve with --rules: alex's W14 team without Brady, whom everyone holds, so Ep 7's bounty on Brady pays alex and costs the rest.
   if (rules && eve && leagues.W14) await setState(pool, leagues.W14, (s) => {
     const alex = s.players.find((p) => p.name.toLowerCase() === "alex").id;

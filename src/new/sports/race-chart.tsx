@@ -72,7 +72,7 @@ export function raceSentence(race: Race, unit: string): string {
   return `${head} You're ${tied}${above ? `, ${num(above.t - you.t)} behind ${above.l.name}` : ""}.`;
 }
 
-export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, lit, onLit, aside = null, height: PLOT_H = PLOT, paint }: {
+export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, lit, onLit, aside = null, height: PLOT_H = PLOT, paint, money = false, finish = null, at = null, onAt }: {
   race: Race;
   /** Names the measure ("Right picks, game by game"): the graph's only y label. */
   caption: string;
@@ -94,6 +94,13 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
   height?: number;
   /** Some lines in a colour of the caller's, by person (the end slide's: the winner's, and whoever its line is about); yours stays white. */
   paint?: Record<string, string>;
+  /** Totals are dollars (a market's worth). */
+  money?: boolean;
+  /** The top is a finish to reach (a race's target): its line in the ink, said by this word. */
+  finish?: string | null;
+  /** The step picked (1 to n; null: now), and what picks one: the plot is a slider (a tap, a drag, the arrow keys). */
+  at?: number | null;
+  onAt?: (step: number | null) => void;
 }) {
   const look = useLookOrNull();
   const box = useRef<HTMLDivElement>(null);
@@ -108,10 +115,13 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
   const n = race.steps.length;
   const big = Math.max(0, ...race.lines.flatMap((l) => l.totals));
   // Totals past 1,000 end whole (the check: "1,353.3" ran off the card); the rows below keep the tenths.
-  const num = (v: number) => (big >= 1000 ? Math.round(v).toLocaleString("en-US") : numOf(v));
-  const pairs = race.lines.some((l, i) => race.lines.some((m, j) => j !== i && (m.totals.at(-1) ?? 0) === (l.totals.at(-1) ?? 0)));
+  const num = (v: number) => `${money ? "$" : ""}${big >= 1000 ? Math.round(v).toLocaleString("en-US") : numOf(v)}`;
+  // The ends say the picked step's totals (lane 8 part 4's check: the rows went back to Ep 9 and the faces stayed at Ep 12).
+  const end = at ?? n;
+  const endOf = (l: { totals: number[] }) => l.totals[end] ?? l.totals.at(-1) ?? 0;
+  const pairs = race.lines.some((l, i) => race.lines.some((m, j) => j !== i && endOf(m) === endOf(l)));
   // The labels sit LEAD px past the plot, room for a leader's run (a steep one read as the line dropping at its end).
-  const gutter = (big >= 100 ? 64 : 56) + (pairs ? 22 : 0) + LEAD;
+  const gutter = (big >= 100 ? 64 : 56) + (money ? 8 : 0) + (pairs ? 22 : 0) + LEAD;
   const pw = Math.max(120, w - gutter);
   const yTop = Math.max(lo + 1, top ?? big);
   const x = (i: number) => 2 + (i * (pw - 6)) / Math.max(1, n);
@@ -152,9 +162,9 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
   // End labels: one a total (ties share), pushed apart; past the room, the least needed go (yours, the leader, the lit kept first).
   const labelled = levelAll ? race.lines : band ? race.lines.filter((l) => l.you || leaderIds.has(l.id) || l.id === lit || leaders.has(l.id)) : race.lines;
   const groups = new Map<number, typeof race.lines>();
-  for (const l of labelled) groups.set(l.totals.at(-1) ?? 0, [...(groups.get(l.totals.at(-1) ?? 0) ?? []), l]);
+  for (const l of labelled) groups.set(endOf(l), [...(groups.get(endOf(l)) ?? []), l]);
   const room = Math.floor((PLOT_H - PAD * 2) / PITCH) + 1;
-  const mine = you?.totals.at(-1) ?? 0;
+  const mine = you ? endOf(you) : 0;
   const rank = ([t, ls]: [number, typeof race.lines]) => (ls.some((l) => l.you) ? 0 : ls.some((l) => leaders.has(l.id)) ? 1 : ls.some((l) => l.id === lit) ? 2 : 3 + Math.abs(t - mine) / (yTop || 1));
   const kept = [...groups.entries()].sort((a, b) => rank(a) - rank(b)).slice(0, room);
   const ys = spreadLabels(kept.map(([t]) => y(t)), PITCH, PAD, PLOT_H - PAD);
@@ -186,13 +196,15 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
       <div ref={box} className="relative" style={{ height: PLOT_H + xH }}>
         <svg role="img" aria-label={sentence} width={pw} height={PLOT_H} className="absolute left-0 top-0 overflow-visible" onClick={onLit ? () => lit && onLit(null) : undefined}>
           <line x1={0} x2={pw} y1={floor} y2={floor} stroke="var(--border)" strokeWidth={1} />
-          <line x1={0} x2={pw} y1={y(yTop)} y2={y(yTop)} stroke="var(--border)" strokeWidth={1} />
+          <line x1={0} x2={pw} y1={y(yTop)} y2={y(yTop)} stroke={finish ? "var(--foreground)" : "var(--border)"} strokeWidth={finish ? 2 : 1} />
           {/* The scale's one number, unless the leader's label already says it (the main session's note: "1,231" twice). */}
           {!(top == null && kept.some(([t]) => t === yTop)) && (
             <text x={0} y={y(yTop) - 3} className="type-num fill-muted-foreground" fontSize={11}>
               {num(yTop)}
+              {finish ? ` ${finish}` : ""}
             </text>
           )}
+          {at != null && at < n && <line data-race-at={at} x1={x(at)} x2={x(at)} y1={y(yTop)} y2={floor} stroke="var(--foreground)" strokeWidth={1.5} />}
           {lo !== 0 && (
             // Over its line, as the top's number sits over its gridline: under it, it shared the steps' row and met the first step's
             // label on a long season (x(1) about 19 px at 17 steps; the main session's note, part 17).
@@ -205,13 +217,13 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
             <g key={l.id} data-race-line={l.id} data-race-tone={l.id === lit ? "lit" : leaderIds.has(l.id) ? "leader" : "field"}>
               {l.id === lit && <path d={path(l)} fill="none" stroke={GROUND} strokeWidth={4} strokeLinejoin="round" strokeLinecap="round" />}
               <path d={path(l)} fill="none" stroke={tone(l.id)} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="race-draw transition-[stroke] duration-150 motion-reduce:transition-none" />
-              <circle cx={x(n)} cy={y(l.totals.at(-1) ?? 0) + nudge(l.id, n)} r={2} fill={tone(l.id)} />
+              <circle cx={x(end)} cy={y(endOf(l)) + nudge(l.id, end)} r={2} fill={tone(l.id)} />
             </g>
           ))}
           {/* A label pushed off its line's end is tied back to it: a 1 px leader in the line's own tone from the end point to the label
               (lane 1's cold read: at 60 and 62 the nudged labels couldn't be told apart). */}
           {kept.map(([t, ls], k) => {
-            if (Math.abs(ys[k] - y(t)) <= 3) return null;
+            if (end !== n || Math.abs(ys[k] - y(t)) <= 3) return null;
             const isYou = ls.some((l) => l.you);
             const first = ls.find((l) => l.id === lit) ?? ls[0];
             const ink = isYou ? "#fff" : drawn.some((l) => l.id === first.id) ? tone(first.id) : FIELD;
@@ -222,10 +234,24 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
             <g data-race-line="you">
               <path d={path(you)} fill="none" stroke={GROUND} strokeWidth={5} strokeLinejoin="round" strokeLinecap="round" />
               <path d={path(you)} fill="none" stroke="#fff" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" pathLength={1} className="race-draw race-draw-late" />
-              <circle cx={x(n)} cy={y(mine)} r={2.5} fill="#fff" />
+              <circle cx={x(end)} cy={y(mine)} r={2.5} fill="#fff" />
             </g>
           )}
         </svg>
+        {onAt && n > 1 && (
+          <input
+            type="range"
+            min={1}
+            max={n}
+            step={1}
+            value={at ?? n}
+            aria-label={`${caption}: pick a step to see the standings then`}
+            aria-valuetext={race.steps[(at ?? n) - 1]}
+            onChange={(e) => onAt(Number(e.target.value) >= n ? null : Number(e.target.value))}
+            className="absolute left-0 top-0 m-0 cursor-pointer touch-pan-y appearance-none bg-transparent opacity-0"
+            style={{ width: pw, height: PLOT_H }}
+          />
+        )}
         {/* The ends: a face (stacked where totals tie) and the total, by its line, a leader line where it was moved. */}
         {kept.map(([t, ls], k) => {
           const faces = [...ls].sort((a, b) => Number(b.you) - Number(a.you) || Number(b.id === lit) - Number(a.id === lit));
@@ -268,7 +294,8 @@ export function RaceChart({ race, caption, unit, top, floor: lo = 0, xLabels, li
         })}
         {/* The steps' labels: a few, 11 px caps, the ones the caller named. */}
         {xLabels.map((s, i) =>
-          s === null ? null : typeof s === "string" ? (
+          // The one before the last goes where the two would touch (320 px).
+          s === null || (typeof s === "string" && i + 1 < n && typeof xLabels[n - 1] === "string" && x(n) - 40 - x(i + 1) < 22) ? null : typeof s === "string" ? (
             <span key={i} aria-hidden className="absolute text-[12px] font-semibold text-muted-foreground" style={{ top: PLOT_H + 2, left: x(i + 1), transform: i + 1 === n ? "translateX(-100%)" : "translateX(-50%)" }}>
               {s}
             </span>

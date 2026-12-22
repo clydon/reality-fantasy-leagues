@@ -388,7 +388,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   } else if (winner && !field.some((p) => p.value !== 0)) {
     // Lane 5, C13: a game whose points all settle at the finale, before a point: no place ("Tied 1st with everyone" said nothing),
     // your winner and whether they're still in.
-    standing = `Your winner: ${calledOf(winner)}`;
+    standing = `Your pick to win: ${calledOf(winner)}`;
     goal = winner.out ? "out" : "still in";
   } else if (design.measure === "hearts") {
     const c = g.coop;
@@ -400,7 +400,7 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
       const second = byPlace.find((p) => p !== leader && p.value < leader.value);
       standing = ties.length ? `${leader.first} and ${ties.length === 1 ? ties[0].first : plural(ties.length, "other")} lead` : `${leader.first} leads`;
       // A streak's bare number reads oddly ("lead · on 5"): it says what it is (piece 6's cold read).
-      goal = design.value === "record" ? `at ${rec(leader.record)}` : design.value === "streak" ? `streak of ${num(leader.value)}` : ties.length ? `on ${amount(leader.value)}` : second ? `by ${gapOf(leader.value - second.value)}` : "";
+      goal = design.value === "record" ? `at ${rec(leader.record)}` : design.value === "streak" ? `streak of ${num(leader.value)}` : ties.length ? `on ${amount(leader.value)}` : second ? `by ${design.value === "weeks" ? plural(leader.value - second.value, "episode") : gapOf(leader.value - second.value)}` : "";
     }
   } else if (design.goal === "line") {
     if (you.out) {

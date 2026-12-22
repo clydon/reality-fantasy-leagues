@@ -37,7 +37,7 @@ export async function moveLead(leagueId: string, state: LeagueState, name: strin
   const l = leadOfMove(spec as typeof game, ctx);
   if (l.kind !== "table") return null;
   // Named for what it counts: how often each has done one of this card's objectives (not the first moment's own name, "Won").
-  return card.length ? { ...l.col, short: "This card", label: `Times each has done one of Ep ${next}'s card's objectives` } : l.col;
+  return card.length ? { ...l.col, short: "This card", label: `How often each has hit one of Ep ${next}'s goals` } : l.col;
 }
 
 /** A question's lead: a table's column (who's likelier), a moment's track record, or nothing. */

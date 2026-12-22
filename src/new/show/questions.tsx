@@ -886,7 +886,7 @@ export function SheetResultRow({ target, heading, onOpen, short = false }: { tar
 // ---------- lane 5, part 4: a game of season calls (l5-shape.md C12, C14) ----------
 
 /** A castaway as the game's view sees them at your mark (GameView.cast): gone home or not, when, where they finished. */
-export type CallCast = { id: string; name: string; photo: string | null; left: boolean; won?: boolean; out: number | null; place: number | null };
+export type CallCast = { id: string; name: string; photo: string | null; left: boolean; won?: boolean; knocked?: boolean; out: number | null; place: number | null };
 type CallKind = "winner" | "top" | "order" | "other";
 const callKindOf = (q: QuestionView): CallKind =>
   q.answer === "order" ? "order" : q.answer === "person" && (q.pick ?? 1) > 1 ? "top" : q.answer === "person" && /\bwin/i.test(q.ask) ? "winner" : "other";
@@ -923,7 +923,8 @@ function CallFace({ c, size, label = true }: { c: CallCast | undefined; size: nu
     <span data-call-face={c.id} data-out={out ? "yes" : "no"} className="grid flex-none justify-items-center gap-0.5" style={{ minWidth: Math.max(size, 60) }}>
       <Face src={c.photo} name={c.name} out={out} className={`rounded-[2px] text-detail ${out ? "opacity-45" : ""}`} style={{ width: size, height: size }} />
       {label && <small className={`whitespace-nowrap text-detail font-semibold ${out ? "text-muted-foreground" : ""}`}>{first(c.name)}</small>}
-      {label && out && <small className="text-badge text-muted-foreground">Out Ep {c.out ?? "?"}</small>}
+      {label && c.won && <small className="text-badge font-semibold text-good">Won</small>}
+      {label && out && <small className="text-badge text-muted-foreground">{c.knocked === false && c.place ? `Finished ${ordinal(c.place)}` : `Out Ep ${c.out ?? "?"}`}</small>}
     </span>
   );
 }
@@ -989,9 +990,11 @@ export function SeasonCalls({ d, cast }: { d: GameQuestions; cast: CallCast[] })
  * out, their name under); the boot order a grid, positions down and people across, a Win Green disc where one landed. Sealed until
  * the lock.
  */
-export function CallsBoard({ d, cast, people }: { d: GameQuestions; cast: CallCast[]; people: { playerId: string; name: string; you: boolean }[] }) {
+export function CallsBoard({ d, cast, people, order: withOrder = true }: { d: GameQuestions; cast: CallCast[]; people: { playerId: string; name: string; you: boolean }[]; /** The boot order's board too (Final has its slots already). */ order?: boolean }) {
   const by = new Map(cast.map((c) => [c.id, c]));
-  const qs = d.questions.filter((q) => q.asked === "once");
+  const qs = d.questions.filter((q) => q.asked === "once" && (withOrder || q.answer !== "order"));
+  // What a call paid, once it's settled ("+5"), beside whoever made it (lane 8 part 4).
+  const paid = (q: QuestionView, pid: string) => (q.verdict?.state === "known" ? (q.people.find((p) => p.playerId === pid)?.earned ?? 0) : null);
   const sealed = qs.every((q) => q.status !== "closed");
   if (sealed) return <p className="type-row text-muted-foreground">Calls show at the lock</p>;
   const said = (q: QuestionView, pid: string) => idList(q.people.find((p) => p.playerId === pid)?.answer);
@@ -1005,7 +1008,7 @@ export function CallsBoard({ d, cast, people }: { d: GameQuestions; cast: CallCa
         if (k === "winner" || k === "top") {
           // Grouped by the answer (the main session's 9:00 PM notes): "Sharonda: You, Riley · Mike: Jordan, Sam", yours first, then the
           // most said; the same final three said by three people is one row.
-          const groups: { ids: string[]; who: string[]; you: boolean }[] = [];
+          const groups: { ids: string[]; who: string[]; you: boolean; paid: number | null }[] = [];
           for (const p of order) {
             const ids = said(q, p.playerId);
             const key = [...ids].sort().join("|");
@@ -1013,7 +1016,7 @@ export function CallsBoard({ d, cast, people }: { d: GameQuestions; cast: CallCa
             if (g) {
               g.who.push(who(p));
               g.you ||= p.you;
-            } else groups.push({ ids, who: [who(p)], you: p.you });
+            } else groups.push({ ids, who: [who(p)], you: p.you, paid: paid(q, p.playerId) });
           }
           groups.sort((a, b) => Number(b.you) - Number(a.you) || Number(!!b.ids.length) - Number(!!a.ids.length) || b.who.length - a.who.length);
           return (
@@ -1031,7 +1034,8 @@ export function CallsBoard({ d, cast, people }: { d: GameQuestions; cast: CallCa
                     ) : (
                       <small className="type-small w-[60px] flex-none text-muted-foreground">No call</small>
                     )}
-                    <span className="type-row min-w-0">{g.who.join(", ")}</span>
+                    <span className="type-row min-w-0 flex-1">{g.who.join(", ")}</span>
+                    {g.paid != null && <b className={`type-num flex-none text-num-row ${g.paid > 0 ? "" : "text-muted-foreground"}`}>{g.paid > 0 ? `+${g.paid}` : "0"}</b>}
                   </li>
                 ))}
               </ul>
