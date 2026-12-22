@@ -1,4 +1,4 @@
-import { TeamSport, addStats, cleanDeltas, count as stat, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, shotAt, str, val as n, type Box, type BoxPerson, type EspnPlay, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type StatDef, type Stats } from "./sport";
+import { TeamSport, addStats, cleanDeltas, count as stat, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, shotAt, str, val as n, type Box, type BoxPerson, type EspnPlay, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type SheetShape, type StatDef, type Stats } from "./sport";
 import { RATE_GAMES, perGame, rateCol, total, type SportLeaders } from "./leaders";
 
 // Basketball (the NBA and the WNBA; college basketball, its own feed, below): its vocabulary and ESPN's readers.
@@ -174,6 +174,8 @@ export class Basketball extends TeamSport {
   readonly name: string = "Basketball";
   readonly groups = GROUPS;
   readonly positions = POSITIONS;
+  /** Its box score marks the five who started (from the tip-off; nobody before it). */
+  readonly sheet: SheetShape = { starts: "box" };
   readonly statGroups = [{ key: BOX, label: "Box score" }, { key: "plays", label: "The play-by-play" }];
   readonly stats = [...STATS, ...kindStats(BASKETBALL_KINDS)];
   readonly kinds = BASKETBALL_KINDS;

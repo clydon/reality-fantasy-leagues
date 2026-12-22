@@ -1,4 +1,4 @@
-import { TeamSport, addStats, cleanDeltas, count, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, str, val as n, type Box, type BoxPerson, type BoxTeam, type EspnPlay, type EspnSummary, type EspnTable, type Flag, type Hold, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type Spot, type StatDef, type Stats } from "./sport";
+import { TeamSport, addStats, cleanDeltas, count, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, pair, position as pos, per, rosterOf, str, val as n, type Box, type BoxPerson, type BoxTeam, type EspnPlay, type EspnSummary, type EspnTable, type Flag, type Hold, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type SheetShape, type Spot, type StatDef, type Stats } from "./sport";
 import { GAMES, RATE_GAMES, perGame, rateCol, total, type SportLeaders } from "./leaders";
 
 // Football (the NFL; college football's plays are written otherwise: college-football.ts reads them on this vocabulary and box
@@ -265,6 +265,18 @@ const POSITIONS: Position[] = [
   pos("DEF", "Team defense", "team"),
 ];
 
+/** The Players sheet (players-sheet.ts): its three units, each place where football says it: ESPN's depth chart spots ("LT", "LILB", "KR")
+ *  with the rosters' positions beside the spots they fill. ESPN lists who started around kickoff; its depth charts say who's first before. */
+const SHEET: SheetShape = {
+  starts: "list",
+  units: [
+    { key: "offense", label: "Offense", places: ["QB", "RB", "FB", "WR", "TE", "LT", "OT", "LG", "G", "C", "RG", "RT", "OL"] },
+    // The line, the linebackers, the corners, the safeties.
+    { key: "defense", label: "Defense", places: ["LDE", "DE", "EDGE", "LDT", "DT", "NT", "RDT", "DL", "RDE", "WLB", "LILB", "MLB", "RILB", "SLB", "LB", "LCB", "CB", "RCB", "NB", "DB", "SS", "FS", "S"], says: { LDE: "DE", RDE: "DE", LDT: "DT", RDT: "DT", WLB: "OLB", SLB: "OLB", LILB: "ILB", RILB: "ILB", LCB: "CB", RCB: "CB" } },
+    { key: "special", label: "Special teams", places: ["PK", "P", "KR", "PR", "LS"], says: { PK: "Kicker", P: "Punter", KR: "Kick returner", PR: "Punt returner", LS: "Long snapper" }, charted: true },
+  ],
+};
+
 /** A team's defense and special teams as one of a game's people (Yahoo's DEF): its line in a GameState and a Box. */
 export const defenseId = (team: string) => `def:${team}`;
 
@@ -435,6 +447,7 @@ export class Football extends TeamSport {
   readonly name: string = "Football";
   readonly groups = GROUPS;
   readonly positions = POSITIONS;
+  readonly sheet = SHEET;
   readonly statGroups = [
     { key: PASSING, label: "Passing" },
     { key: RUSHING, label: "Rushing" },

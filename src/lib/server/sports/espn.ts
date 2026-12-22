@@ -3,6 +3,7 @@ import { readOdds, type EspnOdds } from "@/lib/sports/matchup";
 import { FieldSport, LiveEvent, TeamSport, feedOf, idOf, sportOf, storedCard, storedField, storedGame, str, type BoutAnswer, type BoutSport, type EspnSummary, type EventFeed, type FieldAnswer, type Play, type StoredCard, type StoredField } from "@/lib/sports";
 import type { CalendarStage, CalendarWeek, LeagueCalendar } from "@/lib/sports/slate";
 import { INJURY_CODES } from "@/lib/sports/live-status";
+import type { DepthSpot, ListedPlayer } from "@/lib/sports/players-sheet";
 import { readTeamSeason } from "@/lib/sports/season-averages";
 import type { StandingEntry, StandingGroup, Standings, StatKey } from "@/lib/sports/standings";
 import type { LeaderField, SportLeaders } from "@/lib/sports/leaders";
@@ -14,7 +15,7 @@ import { SportsUnavailable, type LeagueName, type LeagueTeams, type BoxScore, ty
 //   site.api.espn.com       a league's scoreboard on a day (with its line before a game), a team's roster and schedule, a game's
 //                           summary (its box score, and its line in pickcenter)
 //   site.web.api.espn.com   search (teams and leagues by name), an athlete's stats by season
-//   sports.core.api.espn.com the index of every sport and league
+//   sports.core.api.espn.com the index of every sport and league, and a football team's own list for a game (who started)
 // and, for a field's or a card's final (L3 part 3: eventFinal), the calls the phone's poller makes for it, asked once.
 // A league's id is ESPN's own path for it ("baseball/mlb", "australian-football/afl", "soccer/eng.1", "racing/f1"), read from
 // its answers (search's sport and league slug, the index's refs), never from a table here. The readers below turn ESPN's
@@ -388,6 +389,45 @@ export function readRoster(raw: { athletes?: (RawAthlete & { position?: unknown;
     else add(g, null);
   }
   return out;
+}
+
+interface RawDepth {
+  depthchart?: { positions?: Record<string, { position?: { abbreviation?: string }; athletes?: RawAthlete[] }> }[];
+}
+
+/** A team's depth chart (site.api …/teams/{id}/depthcharts): every formation's places ("3WR 1TE", "Base 3-4 D", "Special Teams"), each with
+ *  its people first to last and what it says of their health; null for a league without them (college's answer has none). */
+export function readDepthChart(raw: RawDepth | null): DepthSpot[] | null {
+  const out: DepthSpot[] = [];
+  for (const formation of raw?.depthchart ?? []) {
+    for (const spot of Object.values(formation.positions ?? {})) {
+      const at = str(spot.position?.abbreviation)?.toUpperCase();
+      const people = (spot.athletes ?? []).filter((a) => idOf(a.id)).map((a) => ({ id: idOf(a.id), injury: injuryOf(a.injuries?.[0]) }));
+      if (at && people.length) out.push({ at, people });
+    }
+  }
+  return out.length ? out : null;
+}
+
+/** ESPN's football positions by id, as its rosters abbreviate them: a game's own list names a position by its address alone. */
+const FOOTBALL_POSITIONS: Record<string, string> = { 1: "WR", 4: "C", 7: "TE", 8: "QB", 9: "RB", 10: "FB", 12: "NT", 22: "PK", 23: "P", 29: "CB", 30: "LB", 31: "DE", 32: "DT", 35: "DB", 36: "S", 37: "DL", 39: "LS", 45: "OL", 46: "OT", 47: "G", 73: "G", 78: "LS", 264: "EDGE" };
+
+interface RawGameList {
+  entries?: { playerId?: string | number; displayName?: string; jersey?: string; starter?: boolean; didNotPlay?: boolean; position?: { $ref?: string } }[];
+}
+
+/** A football team's own list for a game (the core's …/competitors/{team}/roster, out around kickoff): everyone it dressed or left out that
+ *  day, by surname, with who started and who never got in; null while there's nobody on it. */
+export function readGameList(league: string, raw: RawGameList | null): ListedPlayer[] | null {
+  const out = (raw?.entries ?? []).flatMap((e): ListedPlayer[] => {
+    const id = idOf(e.playerId);
+    const name = str(e.displayName);
+    if (!id || !name) return [];
+    const position = FOOTBALL_POSITIONS[/\/positions\/(\d+)/.exec(e.position?.$ref ?? "")?.[1] ?? ""] ?? null;
+    const photo = sizedHeadshot(`https://a.espncdn.com/i/headshots/${league.split("/").pop()}/players/full/${id}.png`);
+    return [{ id, name, position, jersey: str(e.jersey), photo, started: e.starter === true, sat: e.didNotPlay === true }];
+  });
+  return out.length ? out : null;
 }
 
 /**
@@ -865,6 +905,15 @@ export function espn(base?: string): SportsProvider {
     async roster(league, team) {
       const raw = await get<Parameters<typeof readRoster>[0]>(`${site}/apis/site/v2/sports/${path(league)}/teams/${encodeURIComponent(team)}/roster`);
       return raw ? readRoster(raw) : null;
+    },
+    // ~220 KB raw (each player's links and news), read to ~5 KB.
+    async depthChart(league, team) {
+      return readDepthChart(await get(`${site}/apis/site/v2/sports/${path(league)}/teams/${encodeURIComponent(team)}/depthcharts`));
+    },
+    // ~28 KB raw, read to ~10 KB; a 404 until ESPN has it.
+    async gameList(league, event, team) {
+      const [sport, slug, id] = [...league.split("/"), event].map(encodeURIComponent);
+      return readGameList(league, await get(`${core}/v2/sports/${sport}/leagues/${slug}/events/${id}/competitions/${id}/competitors/${encodeURIComponent(team)}/roster`));
     },
     // ~90 KB raw (every category, the opponents' too), read to the ~1 KB the stats panel's rows read.
     async teamSeason(league, team) {

@@ -1,5 +1,6 @@
-import { TeamSport, addStats, count, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, ordinal, position as pos, per, str, val as n, type Box, type BoxPerson, type EspnPlay, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type StatDef, type Stats } from "./sport";
+import { TeamSport, addStats, boxTables, count, headerTeams, kindStats, listedRow, type PlayKind, idOf, inOrder, isFinal, num, ordinal, position as pos, per, str, val as n, type Box, type BoxPerson, type EspnPlay, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type SheetShape, type StatDef, type Stats } from "./sport";
 import { rateCol, total, type SportLeaders } from "./leaders";
+import type { ListedPlayer } from "./players-sheet";
 
 // Baseball (the MLB; college baseball is CollegeBaseball, on its vocabulary and this reader): its vocabulary and ESPN's
 // readers. ESPN's per-player batting lines have no doubles, triples or total bases (its labels are H-AB AB R H RBI HR BB K #P
@@ -347,6 +348,7 @@ export class Baseball extends TeamSport {
   readonly name: string = "Baseball";
   readonly groups = GROUPS;
   readonly positions = POSITIONS;
+  readonly sheet: SheetShape = { starts: "box", startWord: "Batting order", apart: [{ group: "pitchers", opener: "Starting pitcher" }] };
   readonly statGroups = [
     { key: BATTING, label: "Batting" },
     { key: PITCHING, label: "Pitching" },
@@ -382,6 +384,24 @@ export class Baseball extends TeamSport {
   /** "Top 3rd", "Bottom 10th". */
   where(play: Pick<Play, "period" | "half" | "clock" | "shootout">): string {
     return `${play.half === "bottom" ? "Bottom" : "Top"} ${ordinal(play.period)}`;
+  }
+
+  /** The nine in their batting order, each where he started, and the starting pitcher: the first listed, whatever his row's own flag says
+   *  (readBox). A two-way player's two rows are one person. */
+  listed(summary: EspnSummary, team: string): ListedPlayer[] {
+    const out = new Map<string, ListedPlayer>();
+    for (const table of boxTables(summary, team)) {
+      const pitching = (str(table.type) ?? str(table.name)) === PITCHING;
+      (table.athletes ?? []).forEach((row, i) => {
+        const p = listedRow(row);
+        if (!p) return;
+        const had = out.get(p.id) ?? { ...p, started: false };
+        const opens = pitching && i === 0;
+        const order = !pitching && p.started && row.batOrder ? row.batOrder : null;
+        out.set(p.id, { ...had, ...(opens ? { started: true, opens: true as const } : {}), ...(order ? { started: true, order, at: str(row.position?.abbreviation) ?? undefined } : {}) });
+      });
+    }
+    return [...out.values()];
   }
 
   readBox(summary: EspnSummary): Box | null {
