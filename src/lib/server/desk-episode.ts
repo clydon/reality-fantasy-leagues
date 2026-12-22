@@ -595,8 +595,8 @@ async function episodeHistory(s: SeasonRow, n: number, factIds: string[], meId: 
   return all.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 
-export const logEpisode = (user: SessionUser, seasonId: string, n: number, text: string, undo: Record<string, unknown> | null, before?: unknown) =>
-  logDesk(pool, { entity: "season", entityId: seasonId, action: "episode", text, before, after: { episode: n }, undo, userId: user.id });
+export const logEpisode = (user: SessionUser, seasonId: string, n: number, text: string, undo: Record<string, unknown> | null, before?: unknown, db: Parameters<typeof logDesk>[0] = pool) =>
+  logDesk(db, { entity: "season", entityId: seasonId, action: "episode", text, before, after: { episode: n }, undo, userId: user.id });
 
 /** The facts an episode's page would say are waiting now (Accept all, Clear only what's waiting). */
 async function waitingFacts(user: SessionUser, id: string, n: number, seen: unknown): Promise<EpisodeFact[]> {

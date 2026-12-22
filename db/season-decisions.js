@@ -8,6 +8,10 @@ const StateLogic = require("../src/lib/game/state-logic.js");
 
 const CONFIDENCE_RANK = { low: 1, medium: 2, high: 3 };
 
+/** A fix's own answer (src/lib/server/fix-write.ts), as its episode_research row says it, in SQL: one from the Episodes tab, or the desk's Check the
+ *  results. It speaks for what it put in, so nothing that asks when an episode was answered, or how much of it, counts it. */
+const OF_A_FIX = "COALESCE(source = 'hand' AND (provenance->>'via' = 'fix' OR provenance ? 'check'), false)";
+
 /** show_seasons.id for (show id, season number), or null. */
 async function seasonIdFor(pool, showId, seasonNumber) {
   const { rows } = await pool.query("SELECT id FROM show_seasons WHERE show_id=$1 AND season_number=$2", [
@@ -147,4 +151,4 @@ async function stageDecisions(pool, seasonId, items, source, refId, scope = {}) 
   return { inserted, updated, withdrawn };
 }
 
-module.exports = { seasonIdFor, seasonCastState, canonicalName, stageDecisions };
+module.exports = { seasonIdFor, seasonCastState, canonicalName, stageDecisions, OF_A_FIX };

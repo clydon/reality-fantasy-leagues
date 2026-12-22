@@ -391,7 +391,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // score you're looking at (lane 6 part 36).
   const oneOpen = useOneGameOpen(seasonId, sportOne ? (g.from ?? null) : null, sportLeague);
   const notYet = sportOne && begunOne && !wg.squares && wg.early == null && !wg.over && wg.through < (wg.from ?? 1);
-  const liveHeld = notYet && oneOpen === false ? "Hidden: show the score to count the points as it goes." : null;
+  // Over, and you're behind it on your own clock, or hold its score: the page told how it ended, under "Score hidden".
+  const behindIt = sportOne && begunOne && !wg.squares && wg.over && oneOpen === false;
+  const liveHeld = notYet && oneOpen === false ? "Hidden: show the score to count the points as it goes." : behindIt ? "Hidden: show the score to see how it ended." : null;
   const liveLater = notYet && oneOpen === true ? "Points count at the final." : null;
   // A sport's one game says the score, never its episode's short name (the NBA live test: "Hidden until you show G 1's results").
   const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? (sportOne ? "Hidden until you show the score." : `Hidden until you show ${possessive(epName(show.words, revealEp, "short"))} results.`) : (liveHeld ?? liveLater);
@@ -621,6 +623,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
                   ? { ...week, state: "" }
                   : bracketQ?.bracket && !wg.over && week.kind === "standing"
                   ? { ...week, state: bracketPlate({ champion: bracketQ.bracket.champion?.name ?? null, held: bracketQ.bracket.held, tally: tallyOf(bracketQ.bracket.standing) }, wg.players) }
+                  : behindIt && week.kind === "standing"
+                    ? { ...week, label: "Your clock is behind", tone: "behind", state: `${wg.players} playing · result hidden`, ...(plateFaces ? { picks: plateFaces.map((p) => ({ ...p, right: null })) } : {}) }
                   : wg.over && week.kind === "standing"
                     ? { ...week, state: sportFinal ?? finalLine(wg), ...(plateFaces ? { picks: plateFaces } : {}) }
                     : // BACKLOG 471: held for you (its score, or its result at your own pace), never "nothing counted yet".
@@ -713,7 +717,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         </>
       ) : (
         // A game in stages: you in the stage being played (a pool's picks, a sheet's answers), as any game of its kind shows you.
-        wg.you && wg.plays.kind !== "staged" && !wg.squares && <YouSection g={wg} m={wm} show={show} seasonId={seasonId} drill={drill} />
+        wg.you && wg.plays.kind !== "staged" && !wg.squares && !behindIt && <YouSection g={wg} m={wm} show={show} seasonId={seasonId} drill={drill} />
       )}
       </>
       )}

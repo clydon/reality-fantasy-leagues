@@ -23,7 +23,7 @@ import { seasonGroups } from "./desk-facts";
 import { undoDesk } from "./desk-undo";
 import { botAvailable, mayFill } from "./episode-recaps";
 import { changeHere, ruleHere, storedOf, type HereFix } from "./fix-here";
-import { CHANGED_SINCE, heldOn, writeFix } from "./fix-write";
+import { CHANGED_SINCE, heldOn, undoOf, writeFix } from "./fix-write";
 import { seenThrough } from "./guard";
 import { leagueStates, readStates } from "./league-states";
 import type { ScoreBook } from "./live-results";
@@ -402,7 +402,9 @@ export async function tryFix(user: SessionUser, seasonId: string, couchId: strin
     }
     if (!only) {
       const plan = await planOf(client, seasonId, fix.episode, fix.takes, fix.puts, fix.exileType);
-      await writeFix(client, { seasonId, episode: fix.episode, ...plan, by: null, sender: { userId: user.id, couchId }, provenance: { via: "try" } });
+      const w = await writeFix(client, { seasonId, episode: fix.episode, ...plan, by: null, sender: { userId: user.id, couchId }, provenance: { via: "try" } });
+      // With its line, which each game reads to know this from the results coming in (season-decisions.ts).
+      await logDesk(client, { entity: "season", entityId: seasonId, action: "episode", text: "", undo: { ...undoOf(w), fixId: "try" }, userId: null });
     }
     for (const g of ready) {
       if (only) await ruleHere(client, g.id, g.state, hereOf(seasonId, fix), user.id);
@@ -542,7 +544,7 @@ export async function settleFix(id: string, v: Verdict, from: FixState[] = ["che
       action: "episode",
       text: `Episode ${f.episode_number} fixed from the Episodes tab: ${n || "nothing left to change"} · ${people[0]?.who ? `${people[0].who} sent it, ` : ""}${settled}`,
       after: { episode: f.episode_number },
-      undo: { type: "fix", researchId: w.researchId, quiet: false, at, list: w.list, counts: w.counts, recap: null, fixId: id },
+      undo: { ...undoOf(w), quiet: false, at, recap: null, fixId: id },
       userId: v.by,
     });
     await close(client, "fixed", { changeId, done: { takes: v.takes, puts: v.puts } });

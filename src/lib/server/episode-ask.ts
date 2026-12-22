@@ -15,6 +15,7 @@ import { couchGames } from "./league-changes";
 import { askEpisode, episodeAsked, openToWatchers } from "./research-asks";
 import { tapPlan } from "./results-ways";
 import { latestEnded, seasonSchedules } from "./schedule";
+import { BEFORE_FIXES } from "./season-decisions";
 
 // One episode looked up from the show's own page (the user, 2026-12-15: "i want the episode research to be available on the
 // show's page ... i might want to re-research an episode straight from the page rather than the admin settings (and this will
@@ -106,12 +107,13 @@ async function seasonOf(seasonId: string): Promise<Season> {
   return { id: r.id, showId: r.show_id, slug: r.slug, name: r.name, askedAs: askedAs(r as { name: string }), number: r.season_number, kind: r.kind, ready: r.ready };
 }
 
-/** How far an episode's results are, from what's been sent for it. */
+/** How far an episode's results are, from what's been sent for it: a moment someone added isn't all of them (season-decisions.ts, the same of a game's). */
 async function resultsOf(s: Season, n: number): Promise<"none" | "early" | "final"> {
   const { rows } = await pool.query(
-    `SELECT EXISTS (SELECT 1 FROM episode_research er WHERE er.show_id = $2 AND er.season_number = $3 AND er.episode_number = $4 AND er.source <> 'combined'
+    `WITH f AS (${BEFORE_FIXES})
+     SELECT EXISTS (SELECT 1 FROM episode_research er WHERE er.show_id = $2 AND er.season_number = $3 AND er.episode_number = $4 AND er.source <> 'combined'
                        AND er.withdrawn_at IS NULL AND (er.covers IS NULL OR jsonb_typeof(er.covers->'kinds') = 'null')) AS full,
-            EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = $1 AND d.episode_number = $4 AND d.status = 'accepted' AND d.kind NOT IN ('elimination', 'noexit')) AS moments,
+            EXISTS (SELECT 1 FROM season_decisions d LEFT JOIN f ON f.id = d.id::text WHERE d.season_id = $1 AND d.episode_number = $4 AND COALESCE(f.was, d.status = 'accepted') AND d.kind NOT IN ('elimination', 'noexit')) AS moments,
             EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = $1 AND d.episode_number = $4 AND d.status = 'accepted') AS any`,
     [s.id, s.showId, s.number, n]
   );

@@ -54,8 +54,13 @@ export const readLeft = (event: string): Left | null => all()[event] ?? null;
 /** Your clock on a game, as the live view keeps it (live-view.tsx clockKey: the same key). */
 const clockKey = (league: string, event: string) => `gys-sport-clock:${league}:${event}`;
 
-/** Send a place to your account (fire and forget: kept on this phone either way). */
-function send(event: string, league: string, v: Left | null) {
+// The server holds a picks game for you while you're behind live on it, from the place it was sent (places.ts behindSeasons), so what
+// this phone had read is no good once you go behind, or stop being: told once the place is in (show-ask.tsx reads them again).
+let moved: ((behind: boolean) => void) | null = null;
+export const setPlaceMoved = (f: ((behind: boolean) => void) | null) => void (moved = f);
+
+/** Send a place to your account (fire and forget: kept on this phone either way). `turned`: it says whether you're behind live anew. */
+function send(event: string, league: string, v: Left | null, turned: boolean) {
   let clock: unknown = null;
   try {
     clock = JSON.parse(localStorage.getItem(clockKey(league, event)) ?? "null");
@@ -67,7 +72,9 @@ function send(event: string, league: string, v: Left | null) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ game: event, league, place: v, clock }),
     keepalive: true,
-  }).catch(() => {});
+  })
+    .then(() => turned && moved?.(v?.mode === "synced"))
+    .catch(() => {});
 }
 
 /**
@@ -83,7 +90,7 @@ export function writeLeft(event: string, v: Left | null, sync?: { league: string
     /* storage off */
   }
   const said = (x: Left | null) => (x ? `${x.mode}|${x.words}|${x.running}` : "");
-  if (sync && (sync.flush || said(was) !== said(v)) && (v || was)) send(event, sync.league, v);
+  if (sync && (sync.flush || said(was) !== said(v)) && (v || was)) send(event, sync.league, v, (was?.mode === "synced") !== (v?.mode === "synced"));
   if (said(was) === said(v)) {
     // Only the time moved: the same snapshot, updated in place (no screen redraws for it).
     if (v) all()[event] = v;

@@ -4,9 +4,9 @@ import { holdingLabel, propLabel } from "@/lib/game/dated-fact-words";
 import type { PoolClient } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
 import { researchItems } from "@db/episode-research.js";
-import { canonicalName, seasonCastState } from "@db/season-decisions.js";
+import { canonicalName, OF_A_FIX, seasonCastState } from "@db/season-decisions.js";
 import { seasonFormat } from "@db/season-rule-changes.js";
-import { settleEpisode, sourcesLine, type Covers, type FactInput, type FactOutcome, type FactStatus, type Flag, type Submission } from "@/lib/game/fact-status";
+import { hadResultsBy, settleEpisode, sourcesLine, type Covers, type FactInput, type FactOutcome, type FactStatus, type Flag, type Submission } from "@/lib/game/fact-status";
 import type { LeagueState } from "@/lib/game/types";
 import { questionsGame } from "@/lib/game/game-spec/schema.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
@@ -57,6 +57,8 @@ export interface SubmitInput {
    *  a question added since would otherwise count against every result of it (fact-status.ts: any answer not reporting a
    *  fact holds it back). */
   replaces?: boolean;
+  /** A fix's own answer (fix-write.ts), which decides its results itself: filed, and nothing on the episode is settled by it. */
+  fix?: boolean;
 }
 
 /** What settling an episode moved: facts that now reach every league, ones that came out, ones whose content changed. */
@@ -111,7 +113,7 @@ export async function submit(input: SubmitInput): Promise<{ researchId: string; 
 }
 
 /** submit's work inside the caller's transaction (under the episode's lock, taken here): the catch-up's try runs it and rolls back, and a
- *  correction files what it puts in with it (fix-write.ts). */
+ *  correction files what it puts in with it (fix-write.ts, which settles nothing: `fix`). */
 export async function submitIn(client: PoolClient, input: SubmitInput): Promise<{ researchId: string; settled: Settled; facts: string[] }> {
   {
     await lockEpisode(client, input.seasonId, input.episode);
@@ -141,7 +143,7 @@ export async function submitIn(client: PoolClient, input: SubmitInput): Promise<
     );
     const researchId: string = rows[0].id;
     const facts = await fileFacts(client, input.seasonId, input.episode, researchId, input.facts);
-    const settled = await settle(client, input.seasonId, key, input.episode);
+    const settled = input.fix ? { live: [], out: [], changed: [] } : await settle(client, input.seasonId, key, input.episode);
     return { researchId, settled, facts };
   }
 }
@@ -306,6 +308,20 @@ interface FactRow {
   locked: boolean;
 }
 
+/** Whether an admin decided a result of the episode (classic's, or one on the desk): one that's locked, and not only by a fix. Every fix standing keeps
+ *  how it found what it locked (its line in the desk's History), so its own locks are the ones it found open. */
+async function decidedOn(db: PoolClient | typeof pool, seasonId: string, episode: number): Promise<boolean> {
+  const { rows } = await db.query(
+    `SELECT 1 FROM season_decisions d WHERE d.season_id = $1 AND d.episode_number = $2 AND d.locked_at IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM admin_changes c CROSS JOIN LATERAL jsonb_array_elements(c.undo->'list') AS x
+                         WHERE c.entity = 'season' AND c.entity_id = $3 AND c.undo->>'type' = 'fix' AND c.undone_at IS NULL
+                           AND x->>'id' = d.id::text AND x->'before'->>'locked_at' IS NULL)
+      LIMIT 1`,
+    [seasonId, episode, seasonId]
+  );
+  return rows.length > 0;
+}
+
 /** Everything one episode's facts are settled from: the facts, the submissions that count, their sources and flags. */
 async function inputsFor(db: PoolClient | typeof pool, seasonId: string, key: { showId: string; season: number }, episode: number, opts: { locked?: boolean } = {}) {
   const { rows: facts } = await db.query<FactRow>(
@@ -315,8 +331,8 @@ async function inputsFor(db: PoolClient | typeof pool, seasonId: string, key: { 
       ORDER BY (kind = 'elimination') DESC, created_at`,
     [seasonId, episode]
   );
-  const { rows: subs } = await db.query<{ id: string; key: string; at: Date; covers: Covers | null; source: string; submitted_by: string | null; couch_id: string | null }>(
-    `SELECT id, COALESCE(submitted_by, 'bot:' || source) AS key, researched_at AS at, covers, source, submitted_by, couch_id
+  const { rows: subs } = await db.query<{ id: string; key: string; at: Date; covers: Covers | null; source: string; submitted_by: string | null; couch_id: string | null; fix: boolean }>(
+    `SELECT id, COALESCE(submitted_by, 'bot:' || source) AS key, researched_at AS at, covers, source, submitted_by, couch_id, ${OF_A_FIX} AS fix
        FROM episode_research
       WHERE show_id = $1 AND season_number = $2 AND episode_number = $3 AND source <> 'combined' AND withdrawn_at IS NULL
       ORDER BY researched_at`,
@@ -333,15 +349,12 @@ async function inputsFor(db: PoolClient | typeof pool, seasonId: string, key: { 
     "SELECT id, decision_id, status, created_at, user_id, couch_id, reason, note FROM fact_disputes WHERE season_id = $1 AND episode_number = $2 ORDER BY created_at",
     [seasonId, episode]
   );
-  const submissions: Submission[] = subs.map((s) => ({ id: s.id, key: s.key, at: s.at.getTime(), covers: s.covers ?? { only: true } }));
+  const submissions: Submission[] = subs.map((s) => ({ id: s.id, key: s.key, at: s.at.getTime(), covers: s.covers ?? { only: true }, fix: s.fix }));
   // The two looks after final (fact-status.ts, docs/PLAN-results-settle.md): the episode's final time (noon the day after it
-  // airs), and whether it had results by then: an answer from before it, or a result an admin decided (classic's, whenever).
+  // airs), and whether it had results by then (hadResultsBy): an answer from before it, or a result an admin decided (classic's, whenever).
   const finalIso = finalAtOf((await seasonSchedules([seasonId])).get(seasonId))(episode);
   const finalAt = finalIso ? Date.parse(finalIso) : null;
-  const hadResults =
-    finalAt !== null &&
-    (submissions.some((s) => s.at <= finalAt) ||
-      (await db.query("SELECT 1 FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND locked_at IS NOT NULL LIMIT 1", [seasonId, episode])).rows.length > 0);
+  const hadResults = hadResultsBy(finalAt, submissions, false) || (finalAt !== null && (await decidedOn(db, seasonId, episode)));
   const inputs: FactInput[] = facts.map((f) => ({
     id: f.id,
     kind: f.kind,
@@ -356,10 +369,11 @@ async function inputsFor(db: PoolClient | typeof pool, seasonId: string, key: { 
   return { facts, subs, submissions, inputs, flags, when: { finalAt, hadResults } };
 }
 
-/** Settles one episode's facts again from their sources and flags, and writes what moved. Inside the caller's transaction. */
-async function settle(client: PoolClient, seasonId: string, key: { showId: string; season: number }, episode: number): Promise<Settled> {
+/** Settles one episode's facts again from their sources and flags, and writes what moved. Inside the caller's transaction. `only`: these facts and
+ *  nothing else of the episode's (a fix's Undo). */
+async function settle(client: PoolClient, seasonId: string, key: { showId: string; season: number }, episode: number, only?: ReadonlySet<string>): Promise<Settled> {
   const { facts, submissions, inputs, flags, when } = await inputsFor(client, seasonId, key, episode);
-  const outcomes = settleEpisode(inputs, submissions, { confirmAt: await confirmAt(client), ...when });
+  const outcomes = settleEpisode(only ? inputs.filter((f) => only.has(f.id)) : inputs, submissions, { confirmAt: await confirmAt(client), ...when });
   const out: Settled = { live: [], out: [], changed: [] };
   for (const o of outcomes) {
     const f = facts.find((x) => x.id === o.id)!;
@@ -382,6 +396,7 @@ async function settle(client: PoolClient, seasonId: string, key: { showId: strin
   for (const o of outcomes) {
     for (const s of o.settle) await client.query("UPDATE fact_disputes SET status = $2, settled_at = now() WHERE id = $1 AND status = 'open'", [s.id, s.status]);
   }
+  if (only) return out;
   // "Something's missing": looked at again once a full answer for the episode comes in after it.
   const full = submissions.filter((s) => !("only" in s.covers) && s.covers.kinds === null);
   for (const x of flags.filter((f) => !f.decision_id && f.status === "open")) {
@@ -390,8 +405,22 @@ async function settle(client: PoolClient, seasonId: string, key: { showId: strin
   return out;
 }
 
-/** The same in a caller's transaction that has the episode's lock (an Undo that puts results back, then settles: results-check.ts restoreFix). */
-export const settleIn = async (client: PoolClient, seasonId: string, episode: number): Promise<Settled> => settle(client, seasonId, await seasonKey(client, seasonId), episode);
+/** The same in a caller's transaction that has the episode's lock; `only`: a fix's Undo settles what the fix touched, never the rest of the episode
+ *  (results-check.ts restoreFix). */
+export const settleIn = async (client: PoolClient, seasonId: string, episode: number, only?: ReadonlySet<string>): Promise<Settled> => settle(client, seasonId, await seasonKey(client, seasonId), episode, only);
+
+/** Whether anything has been said of an episode since a moment that these facts would be settled by: an answer filed or taken back (never a fix's:
+ *  it speaks for its own), or a flag on one of them. */
+export async function saidSince(client: PoolClient, seasonId: string, episode: number, facts: string[], at: Date): Promise<boolean> {
+  const key = await seasonKey(client, seasonId);
+  const { rows } = await client.query<{ said: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM episode_research WHERE show_id = $1 AND season_number = $2 AND episode_number = $3 AND source <> 'combined' AND NOT ${OF_A_FIX}
+                       AND (researched_at > $4 OR withdrawn_at > $4))
+         OR EXISTS (SELECT 1 FROM fact_disputes WHERE decision_id = ANY($5::uuid[]) AND created_at > $4) AS said`,
+    [key.showId, key.season, episode, at, facts]
+  );
+  return rows[0].said;
+}
 
 /** Settles one episode again on its own (a flag, a withdrawal), in a transaction under the episode's lock. */
 export async function settleNow(seasonId: string, episode: number, before?: (client: PoolClient) => Promise<void>): Promise<Settled> {

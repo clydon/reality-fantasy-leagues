@@ -113,6 +113,8 @@ function notesOf(f: SheetFacts): Map<string, Note> {
   for (const p of f.roster) newer(p.id, p.injury);
   for (const s of f.depth ?? []) for (const p of s.people) newer(p.id, p.injury);
   for (const r of f.report) out.set(r.id, { code: INJURY_CODES[r.status.toLowerCase()] ?? r.status, status: r.status, date: r.date ?? null });
+  // Hockey's lists say "Active" of everyone fit: nothing to say, and newer than an old Out it means they're back (lane 6 part 63).
+  for (const [id, n] of out) if (/^active$/i.test(n.status)) out.delete(id);
   return out;
 }
 

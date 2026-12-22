@@ -31,6 +31,8 @@ export interface Submission {
   key: string;
   at: number;
   covers: Covers;
+  /** A fix's own answer (server/fix-write.ts): it speaks for what it put in, and says nothing of when the episode had its results. */
+  fix?: boolean;
 }
 
 export interface FactSource {
@@ -99,6 +101,16 @@ export interface SettleOptions {
   finalAt?: number | null;
   /** The episode had results by its final time (an answer from before it, or a result an admin decided). */
   hadResults?: boolean;
+}
+
+/**
+ * Whether an episode had its results by its final time (`hadResults`): an answer from before it, or a result an admin decided, whenever (`decided`).
+ * Never what a fix left there, its answer or the lock on what it changed: a fix changes what it says and nothing else, and on an episode filled in
+ * by one late look it would have every other result held back for a second look, the next time anything settled it (The Traitors 3, 2026-12-22: 78
+ * results of one episode, out of every game).
+ */
+export function hadResultsBy(finalAt: number | null, answers: Pick<Submission, "at" | "fix">[], decided: boolean): boolean {
+  return finalAt !== null && (decided || answers.some((a) => !a.fix && a.at <= finalAt));
 }
 
 /** A bot's answer filed after the episode's final results: a voice of its own, apart from what the bot said before them. */

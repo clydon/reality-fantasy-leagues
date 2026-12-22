@@ -164,6 +164,8 @@ export async function seasonGroups(seasonId: string): Promise<string[]> {
 }
 
 export type Before = { status: string; fact_status: string | null; locked_at: string | null; locked_by: string | null; applied: unknown; decided_at: string | null; decided_by: string | null };
+/** All a result says, as a fix keeps it (fix-write.ts): put back, it's the row it was. */
+export type WholeBefore = Before & { method: string; post_merge: boolean; confidence: string; from_research: boolean; sources: string[] | null; units: string | null; jury_votes: number | null };
 
 /**
  * The admin decides a fact: `yes` (it happened) or `no` (it didn't) makes it canonical and locked; `edit` decides it
@@ -250,6 +252,17 @@ export async function restoreFacts(list: { id: string; before: Before }[], userI
   }
   for (const at of settled.values()) await settleNow(at.season_id, at.episode_number);
   if (season) await syncSeasonLeagues(season, userId, { quiet: opts.quiet });
+}
+
+/** One result as a fix found it, whole, in the caller's transaction (results-check.ts restoreFix): when it was decided too, which isn't when the fix
+ *  decided it, so every league takes it again. False when it's gone since. */
+export async function putBackWhole(db: PoolClient, id: string, b: WholeBefore): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `UPDATE season_decisions SET status = $2, fact_status = $3, locked_at = $4, locked_by = $5, applied = $6::jsonb, decided_at = $7, decided_by = $8,
+            method = $9, post_merge = $10, confidence = $11, from_research = $12, sources = $13, units = $14, jury_votes = $15 WHERE id = $1`,
+    [id, b.status, b.fact_status, b.locked_at, b.locked_by, b.applied == null ? null : JSON.stringify(b.applied), b.decided_at, b.decided_by, b.method, b.post_merge, b.confidence, b.from_research, b.sources, b.units, b.jury_votes]
+  );
+  return !!rowCount;
 }
 
 /** One result as it was before a change to it. `db`: a caller's transaction (a fix's Undo, results-check.ts). */

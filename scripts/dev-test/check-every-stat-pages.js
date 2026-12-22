@@ -22,7 +22,7 @@ const check = (ok, words, more = "") => {
 };
 
 (async () => {
-  const { page: p, close } = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width: 390, height: 844, motion: "reduce", keep: true });
+  const { page: p, close } = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width: 390, height: 844, motion: "reduce", keep: true, patient: true });
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   const clock = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "clock.json"), "utf8"));

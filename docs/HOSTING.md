@@ -1185,6 +1185,9 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-22 12:07 PM ET, released on the user's word (2e9b6f55b, gys-2e9b6f55b-x64, no migration): release 2.2, two small sports fixes.** Live 44 s after the upload began; no errors in the log, and no cards to make again (their format is 26 as before).
+  - A picks game or Squares waits for someone who is behind live on their own clock: its page, its sheets and its row told how a game over live had ended (`places.ts` `behindSeasons`, `season-games.ts` `behindMark`). It costs one small read of the person's kept places, beside the reads a games page already makes at once, so nothing waits longer.
+  - Hockey's players sheet no longer marks everyone ACTIVE (ESPN's rosters give everyone fit that status). Nothing new is asked of ESPN.
 - **2026-12-22 7:22 AM ET, released on the user's word (56aeb640, gys-56aeb640-x64, migrations 0491 and 0493): release 2.1, the calls during a game, a show that opens at once, and a team's players in order** ([RELEASE-2.1.md](RELEASE-2.1.md)). Live 46 s after the upload began; 17 cards made again in 9.3 s; no errors in the log.
   - Database connections are kept 4 quiet minutes: five were still open two minutes after the warm-up, where the release before closed them after 10 seconds. **Look the next day:** Neon's compute hours against the day before (an idle connection shouldn't hold it awake), and `[timing]` lines' `auth=` after a quiet minute (144 ms at the middle before, 32 when warm).
   - The calls: about 4.6 asks a minute from each phone watching an NFL game along, 5 or 6 queries each; five phones through a game are about 5 minutes of the server's CPU. The first live game with them is Thursday, December 24, 8:15 PM ET.

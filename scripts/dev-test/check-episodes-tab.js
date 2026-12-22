@@ -25,7 +25,7 @@ const num = (s) => Number(s.replace("−", "-").replace("+", ""));
 
 (async () => {
   for (const who of people) {
-    const { page, close } = await open({ user: `zt_nd_${who}`, pass: "zt-pass-12345", width: 390, height: 844, motion: "reduce" });
+    const { page, close } = await open({ user: `zt_nd_${who}`, pass: "zt-pass-12345", width: 390, height: 844, motion: "reduce", keep: true });
     await page.addInitScript((by) => {
       const D = Date;
       window.Date = class extends D {
@@ -108,7 +108,7 @@ const num = (s) => Number(s.replace("−", "-").replace("+", ""));
   }
   // An episode arrives once: the first time it's news, and never on a return visit, nor on an older one.
   if (people.includes("alex")) {
-    const { page, close } = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width: 390, height: 844, motion: "on" });
+    const { page, close } = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width: 390, height: 844, motion: "on", keep: true });
     try {
       const plays = async (q = "") => {
         await page.goto(`${BASE}/show/${W.seasonId}/episodes${q}`, { waitUntil: "load" });
@@ -141,7 +141,7 @@ const num = (s) => Number(s.replace("−", "-").replace("+", ""));
     };
     const FIRST = (n) => ["/record", `/record/${n}`, "/fixes"];
     for (const way of ["address", "tonight"]) {
-      const { page, close, quiet } = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width: 390, height: 844, motion: "reduce" });
+      const { page, close, quiet } = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width: 390, height: 844, motion: "reduce", keep: true });
       try {
         const log = asks(page);
         const shown = page.locator("[data-loaded] [data-record]").first();
@@ -175,7 +175,7 @@ const num = (s) => Number(s.replace("−", "-").replace("+", ""));
   }
   if (people.includes("alex"))
     for (const width of [390, 320]) {
-      const { page, close } = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width, height: 844, motion: "reduce", patient: true });
+      const { page, close } = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width, height: 844, motion: "reduce", keep: true, patient: true });
       try {
         await page.goto(`${BASE}/show/${W.seasonId}/episodes`, { waitUntil: "load" });
         await page.locator("[data-record]").first().waitFor({ timeout: 60000 });

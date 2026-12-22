@@ -69,6 +69,7 @@ const StateLogic = require("../src/lib/game/state-logic.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
 const SeasonClock = require("./season-clock.js");
 const Research = require("./episode-research.js");
+const { OF_A_FIX } = require("./season-decisions.js");
 const Trivia = require("./trivia-research.js");
 const Bingo = require("./bingo-research.js");
 const FactsRun = require("./facts-research.js");
@@ -277,8 +278,8 @@ async function tiebreakOn(pool) {
  * Every episode with a question open on a shared result (any season, whatever its schedule; or one season's), with what
  * tiebreakNext reads: [{ seasonId, episode, flags, disputed, newest, tries, from }]. A question: a split, a result waiting for
  * its second look after final results (reported and not in the games: fact-status.ts), or a flag. Its newest answer leaves the
- * tie-break's own out, so an answer after a tie-break opens a new question and the tie-break's doesn't. One query for the
- * questions, one for their history, one for the desk's Settle again.
+ * tie-break's own out, so an answer after a tie-break opens a new question and the tie-break's doesn't; and a fix's, which says
+ * nothing of the rest of the episode. One query for the questions, one for their history, one for the desk's Settle again.
  */
 async function tiebreakQuestions(pool, seasonId = null) {
   const { rows } = await pool.query(
@@ -296,7 +297,7 @@ async function tiebreakQuestions(pool, seasonId = null) {
      SELECT q.season_id, q.episode_number,
             array_agg(q.flag_at) FILTER (WHERE q.flag_at IS NOT NULL) AS flags, bool_or(q.disputed) AS disputed,
             (SELECT max(er.researched_at) FROM episode_research er JOIN show_seasons ss ON ss.show_id = er.show_id AND ss.season_number = er.season_number
-              WHERE ss.id = q.season_id AND er.episode_number = q.episode_number AND er.source NOT IN ('combined', 'tiebreak') AND er.withdrawn_at IS NULL) AS newest
+              WHERE ss.id = q.season_id AND er.episode_number = q.episode_number AND er.source NOT IN ('combined', 'tiebreak') AND er.withdrawn_at IS NULL AND NOT ${OF_A_FIX}) AS newest
        FROM q GROUP BY q.season_id, q.episode_number`,
     [seasonId]
   );
