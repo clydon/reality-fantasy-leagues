@@ -7,6 +7,7 @@ import StateLogic from "../game/state-logic.js";
 import type { LeagueState } from "../game/types";
 import { squaresPays, type SquaresDigits, type SquaresPay } from "../game/sequence/squares";
 import type { SquaresParts } from "../game/game-spec";
+import { someNamed } from "../game/people-named";
 import { sportOf } from ".";
 
 export interface SquaresView {
@@ -156,6 +157,13 @@ export function cellSays(o: { open: boolean; yours: boolean; holder: string | nu
   return o.yours ? { who: "yours", tap: "Your square" } : { who: "nobody's", tap: `Nobody's square · locked at ${o.start}` };
 }
 
+/** Whoever won the most on a board: one, or everyone level on it, named together ("Christopher and Sam", `each`); null with nobody on it. */
+export function squaresLeader(rows: { name: string; points: number }[]): { name: string; points: number; each: boolean } | null {
+  const points = Math.max(0, ...rows.map((r) => r.points));
+  const top = rows.filter((r) => r.points === points);
+  return top.length ? { name: someNamed(top.map((r) => r.name)), points, each: top.length > 1 } : null;
+}
+
 /**
  * The board's lead, the one sentence that answers a squares game's state, and the line under it (the page's board and the watch along's
  * row kicker say the same: lane 6 part 31, the row said "Nothing scored yet" under a board saying "On Sam's square · 7–3"). `now`: the
@@ -171,7 +179,7 @@ export function squaresLead(o: {
   over: boolean;
   begun: boolean;
   seatName: (seat: string) => string;
-  leader: { name: string; points: number } | null;
+  leader: ReturnType<typeof squaresLeader>;
   names: (at: PayAt) => { tag: string; words: string; when: string };
   kick: string | null;
   finalLine: string | null;
@@ -195,13 +203,13 @@ export function squaresLead(o: {
   if (mineWon.length) {
     const pts = mineWon.reduce((t, p) => t + p.points, 0);
     // Over, whoever won the most leads, as every game's end does; the pays under it say which were yours (lane 6 part 65).
-    if (o.over && o.leader && o.leader.points > pts) return { lead: `${o.leader.name} won with ${plural(o.leader.points, "point")} · you had ${pts}`, when: o.finalLine };
+    if (o.over && o.leader && o.leader.points > pts) return { lead: `${o.leader.name} won with ${plural(o.leader.points, "point")}${o.leader.each ? " each" : ""} · you had ${pts}`, when: o.finalLine };
     const lead = mineWon.length === 1 ? `You won ${names(mineWon[0].at).words} · ${plural(pts, "point")}` : `You won ${plural(pts, "point")} · ${mineWon.map((p) => names(p.at).tag).join(", ")}`;
     return { lead, when: o.over ? o.finalLine : next ? `Next, ${next}` : null };
   }
   if (settled.length) {
     // Over with every pay on a square nobody took: no "yet" (the NBA live test's final read "No points for you yet"; 7bcc2bf8).
-    const lead = o.over && o.leader && o.leader.points > 0 ? `${o.leader.name} won ${plural(o.leader.points, "point")} · none for you` : o.over ? "Nobody's square won" : "No points for you yet";
+    const lead = o.over && o.leader && o.leader.points > 0 ? `${o.leader.name} won ${plural(o.leader.points, "point")}${o.leader.each ? " each" : ""} · none for you` : o.over ? "Nobody's square won" : "No points for you yet";
     return { lead, when: o.over ? o.finalLine : next ? `Next, ${next}` : null };
   }
   return { lead: mine ? `Your ${plural(mine, "square")}` : "You have no squares", when: v.digits ? `Digits drawn${o.kick && !o.begun ? ` · ${o.start ?? "starts"} ${o.kick}` : ""}` : null };

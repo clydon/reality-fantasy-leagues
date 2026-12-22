@@ -8,7 +8,7 @@
 // held game's pays and live square stay hidden as its score does (sports/scores.tsx useGameScore).
 import { useState } from "react";
 import { ArrowDown, ArrowRight, EyeOff } from "lucide-react";
-import { cellOf, cellSays, payNames, squaresLead } from "@/lib/sports/squares-view";
+import { cellOf, cellSays, payNames, squaresLead, squaresLeader } from "@/lib/sports/squares-view";
 import { startWord } from "@/lib/sports/make-game";
 import type { SquaresPay } from "@/lib/game/sequence/squares";
 import { FitLine } from "../ui/fit-line";
@@ -112,7 +112,7 @@ function Board({ g, v, seasonId, league, ev, inset, moment }: { g: GameView; v: 
   const finalLine = fin ? `Final · ${across!.short} ${fin[across!.id] ?? 0}, ${down!.short} ${fin[down!.id] ?? 0}` : null;
   // The lead: the one sentence that answers the state; the line under it, when (squares-view.ts, the watch along's row says the same),
   // in the sport's start word (the live test's fix: "Locks at tip-off", "Digits drawn · tip-off").
-  const leader = [...seats.values()].sort((a, b) => b.points - a.points)[0] ?? null;
+  const leader = squaresLeader([...seats.values()]);
   const { lead, when } = squaresLead({ v: moment ? { ...v, pays: moment.pays } : v, me, picked: picked.size, held, now, over, begun: moment ? moment.started : !!game?.status?.match(/in|post/), seatName: (s) => seats.get(s)?.name ?? "someone", leader, names, kick, finalLine, start: startWord(league) });
 
   const tap = (c: number) => {

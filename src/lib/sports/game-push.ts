@@ -362,13 +362,15 @@ export function gameEndPush(x: { game: string; which: string; standing: string |
  * "Sam won 3 points in Squares" over "Bills at Chiefs · none for you"; "Squares is over" when no square won. Held: "Bills at Chiefs is
  * over" over "Squares · your result is hidden".
  */
-export function squaresEndPush(x: { game: string; name: string; won: { at: string; points: number }[]; leader: { name: string; points: number } | null }): { result: PushLine; held: PushLine } {
+export function squaresEndPush(x: { game: string; name: string; won: { at: string; points: number }[]; leader: { name: string; points: number; each?: boolean } | null }): { result: PushLine; held: PushLine } {
   const held = { title: `${x.game} is over`, body: `${x.name} · your result is hidden` };
   const pts = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
   if (x.won.length) {
     const total = x.won.reduce((t, p) => t + p.points, 0);
+    // Somebody won more: they lead, as the board does (lane 6 part 65).
+    if (x.leader && x.leader.points > total) return { result: { title: `${x.game} · ${x.leader.name} won with ${pts(x.leader.points)}${x.leader.each ? " each" : ""}`, body: `${x.name} · you had ${total}` }, held };
     return { result: { title: `${x.game} · You won ${pts(total)}`, body: `${x.name} · ${andList(x.won.map((p) => p.at))}` }, held };
   }
-  if (x.leader && x.leader.points > 0) return { result: { title: `${x.game} · ${x.leader.name.split(" ")[0]} won ${pts(x.leader.points)}`, body: `${x.name} · none for you` }, held };
+  if (x.leader && x.leader.points > 0) return { result: { title: `${x.game} · ${x.leader.name} won ${pts(x.leader.points)}${x.leader.each ? " each" : ""}`, body: `${x.name} · none for you` }, held };
   return { result: { title: `${x.game} is over`, body: `${x.name} · no square won` }, held };
 }

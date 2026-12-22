@@ -14,7 +14,7 @@ import type { Side } from "./live-strip";
 import type { MatchupAsk, MatchupModel } from "./matchup/model";
 import type { MatchupCouchGame } from "../data";
 import type { GameView } from "@/lib/game/game-view";
-import { cellOf, payNames, regulationOf, squaresAtMoment, squaresLead } from "@/lib/sports/squares-view";
+import { cellOf, payNames, regulationOf, squaresAtMoment, squaresLead, squaresLeader } from "@/lib/sports/squares-view";
 import { endsPeriod, namedShareAt, sheetShareAt, tableAtMoment, weekAtMoment, weekRaceAt } from "@/lib/sports/moment-table";
 import { leadLine } from "@/lib/sports/box-words";
 import { startWord } from "@/lib/sports/make-game";
@@ -522,8 +522,7 @@ export function squaresWords(g: Pick<Game, "squares" | "me" | "held" | "rows">, 
   const finalLine = over && down && across ? `Final · ${across.short} ${at.score[across.id] ?? 0}, ${down.short} ${at.score[down.id] ?? 0}` : null;
   const first = (name: string) => name.split(/\s+/)[0] ?? name;
   const total = (id: string) => (moment ? (moment.totals[id] ?? 0) : (g.rows.find((r) => r.playerId === id)?.total ?? 0));
-  const top = [...g.rows].sort((a, b) => total(b.playerId) - total(a.playerId))[0];
-  const leader = top ? { name: top.playerId === g.me ? "You" : first(top.name), points: total(top.playerId) } : null;
+  const leader = squaresLeader(g.rows.map((r) => ({ name: r.playerId === g.me ? "You" : first(r.name), points: total(r.playerId) })));
   const seatName = (id: string) => first(g.rows.find((r) => r.playerId === id)?.name ?? "someone");
   const { lead } = squaresLead({ v: moment ? { ...v, pays: moment.pays } : v, me: g.me, picked: v.mine.length, held: false, now, over, begun: at.started, seatName, leader, names: payNames(league), kick: null, finalLine, start: startWord(league) });
   // Your moment's place once anything's paid (the server's would be live's): ranked by points, ties sharing a place.

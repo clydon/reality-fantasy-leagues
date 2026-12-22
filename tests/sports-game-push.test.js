@@ -156,7 +156,8 @@ test("squares: a pay to its winner, the final to everyone (lane 6 part 15)", () 
   assert.deepEqual(squaresPayPush({ game: "Bills at Chiefs", at: "the half", digits: "7–3", points: 1 }), { title: "Bills at Chiefs · Your square won the half", body: "Squares · 7–3 · 1 point" });
   const end = (won, leader) => squaresEndPush({ game: "Bills at Chiefs", name: "Squares", won, leader });
   assert.deepEqual(end([{ at: "the half", points: 1 }, { at: "the final", points: 2 }], null).result, { title: "Bills at Chiefs · You won 3 points", body: "Squares · the half and the final" });
-  assert.deepEqual(end([], { name: "Sam Lee", points: 3 }).result, { title: "Bills at Chiefs · Sam won 3 points", body: "Squares · none for you" });
+  assert.deepEqual(end([], { name: "Sam", points: 3 }).result, { title: "Bills at Chiefs · Sam won 3 points", body: "Squares · none for you" });
+  assert.deepEqual(end([{ at: "the half", points: 1 }], { name: "Sam and Jo", points: 2, each: true }).result, { title: "Bills at Chiefs · Sam and Jo won with 2 points each", body: "Squares · you had 1" });
   assert.deepEqual(end([], null).result, { title: "Bills at Chiefs is over", body: "Squares · no square won" });
   assert.deepEqual(end([], null).held, { title: "Bills at Chiefs is over", body: "Squares · your result is hidden" });
 });

@@ -769,20 +769,21 @@ function squareNow(b: NonNullable<GlanceSquares["board"]>, g: GlanceGame | undef
 }
 
 /** A squares game's final in the board's words (squares-view.ts squaresLead's): yours, "You won the half · 1 point", "You won 3 points ·
- *  Q1, Half, Q3"; else whoever won most, "Riley won 3 points · none for you" (tied: "Alex and Sam won 2 points each"); nobody paid, null. */
+ *  Q1, Half, Q3"; whoever won more than you leads, "Nina won with 2 points · you had 1"; none of yours, "Riley won 3 points · none for you" (tied: "Alex and Sam won 2 points each"); nobody paid, null. */
 export function squaresFinal(paid: NonNullable<GlanceSquares["paid"]>, names: ReturnType<typeof payNames>): string | null {
   const pts = (n: number) => `${n} ${n === 1 ? "point" : "points"}`;
   const mine = paid.filter((p) => p.who === "you");
-  if (mine.length) {
-    const won = mine.reduce((t, p) => t + p.points, 0);
-    return mine.length === 1 ? `You won ${names(mine[0].at).words} · ${pts(won)}` : `You won ${pts(won)} · ${mine.map((p) => names(p.at).tag).join(", ")}`;
-  }
   const by = new Map<string, number>();
   for (const p of paid) if (p.who) by.set(p.who, (by.get(p.who) ?? 0) + p.points);
   const top = Math.max(0, ...by.values());
-  if (!top) return null;
   const lead = [...by].filter(([, n]) => n === top).map(([who]) => who);
   const who = someNamed(lead);
+  if (mine.length) {
+    const won = mine.reduce((t, p) => t + p.points, 0);
+    if (top > won) return `${who} won with ${pts(top)}${lead.length > 1 ? " each" : ""} · you had ${won}`;
+    return mine.length === 1 ? `You won ${names(mine[0].at).words} · ${pts(won)}` : `You won ${pts(won)} · ${mine.map((p) => names(p.at).tag).join(", ")}`;
+  }
+  if (!top) return null;
   return `${who} won ${pts(top)}${lead.length > 1 ? " each" : ""} · none for you`;
 }
 

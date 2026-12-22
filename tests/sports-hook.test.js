@@ -914,7 +914,7 @@ test("a question about each game's answers: its games' sides only, each rank onc
 });
 
 test("a squares game's lead (lane 6 part 31, squares-view.ts squaresLead): the board and the watch along's row say one sentence", () => {
-  const { squaresLead, payNames } = jiti("../src/lib/sports/squares-view.ts");
+  const { squaresLead, squaresLeader, payNames } = jiti("../src/lib/sports/squares-view.ts");
   const names = payNames("football/nfl");
   const pay = (at, state, seat, points = 1) => ({ at, points, state, score: null, cell: null, seat, rolled: 0 });
   const base = { me: "p1", picked: 22, held: false, now: null, over: false, begun: true, seatName: (s) => ({ p2: "Sam" })[s] ?? "someone", leader: null, names, kick: null, finalLine: null };
@@ -930,6 +930,8 @@ test("a squares game's lead (lane 6 part 31, squares-view.ts squaresLead): the b
   assert.equal(squaresLead({ ...base, v: done, over: true, finalLine: "Final · Jets 17, Eagles 24" }).lead, "You won the half · 1 point");
   // Somebody won more: they lead, and yours beside it (lane 6 part 65).
   assert.equal(squaresLead({ ...base, v: done, over: true, leader: { name: "Sam", points: 3 }, finalLine: "Final" }).lead, "Sam won with 3 points · you had 1");
+  // Two level on the most are both named, never the first alone.
+  assert.deepEqual(squaresLeader([{ name: "Sam", points: 2 }, { name: "Jo", points: 0 }, { name: "Lee", points: 2 }]), { name: "Sam and Lee", points: 2, each: true });
   const none = { ...v, pays: [pay(1, "paid", "p2"), pay("final", "paid", "p2", 2)] };
   assert.equal(squaresLead({ ...base, v: none, over: true, leader: { name: "Sam", points: 3 } }).lead, "Sam won 3 points · none for you");
   // Over with every pay on a square nobody took: nobody's won, never "yet" (the NBA live test's fix, 7bcc2bf8); still on, "yet".

@@ -14,6 +14,7 @@ import { bankPush, callTruePush, finalPush, gameEndPush, payWords, squaresEndPus
 import { passedAt, settledEarly, totalOf } from "@/lib/sports/call-settle";
 import { partOfAsk } from "@/lib/sports/game-asks";
 import { totalSaid } from "@/lib/sports/play-name";
+import { squaresLeader } from "@/lib/sports/squares-view";
 import { foldNotes, foldPushes, matchupOver } from "@/lib/sports/bell-fold";
 import { scoreWord } from "@/lib/sports/make-game";
 import { kindOf } from "@/lib/game/spans";
@@ -423,9 +424,8 @@ async function tellSquares(o: { r: Record<string, unknown>; state: LeagueState; 
       if ((await db.query("SELECT 1 FROM notifications WHERE user_id = $1 AND key = $2", [m.user_id, key])).rows.length) continue;
       const won = paid.filter((p) => p.who === "you").map((p) => ({ at: payWords(p.at, per.word, per.regulation), points: p.points }));
       const seatsNow = got.result.seats ?? [];
-      const top = seatsNow.find((s) => s.place === 1 && !s.you) ?? null;
       // The game's own name ("Squares"), its league name's head ("Squares · Bills at Chiefs, Week 12" says the matchup again).
-      const said = squaresEndPush({ game, name: got.result.name.split(" · ")[0] || "Squares", won, leader: top ? { name: top.name, points: top.points } : null });
+      const said = squaresEndPush({ game, name: got.result.name.split(" · ")[0] || "Squares", won, leader: squaresLeader(seatsNow.map((s) => ({ name: s.name.split(" ")[0], points: s.points }))) });
       words.set(m.user_id, { ...said.result, ...base, tag: `sportssq-${r.league_id}-${ep}`, key, ...(await heldOn(m.user_id, ids, await sees(), said.held, db)) });
       continue;
     }
