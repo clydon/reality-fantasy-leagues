@@ -5074,6 +5074,22 @@ Checks: tsc, eslint (style baseline) on touched src files; the sports unit set 1
 scoring-shapes --diff --ref=HEAD every read the same; check-sports-couch.js --api's Show the score case passes (3 unrelated cases
 fail). No long checks: nothing scores differently.
 
+## 2026-12-21 · Mid-game calls, the design round (mocks; the user picks the look and the count)
+
+Story https://claude.ai/artifact/9eRXh33fGBz29DS5BkG7QR; the whole round: docs/design-round/midgame-calls.md. Intent (the three carriers), PFD
+solve (R1 to R5), Impeccable shape and delight, motion-design; then one check (critique, PFD evaluate, a cold read), one batch, one look.
+- **The app's questions have two answers,** a drive's asked as "Do they score on this drive?"; four endings stay a person's to ask.
+- **A total to reach, never a part's own number:** "J. Williams has 45 rushing yards. Gets to 60 by the end of the game?"
+- **Nothing likelier than two in three is asked,** and a target is the round number nearest to even.
+- **Nobody's answer shows before yours is set;** you can switch for two seconds, and then theirs show.
+- **Not answering isn't a state:** no mark, no "missed", not in the tally.
+- **The app's never wear yellow;** a person's call does, with their face and name, and quiets the app for 10 minutes.
+- **Never over the field, not even on its way out:** only the player's face goes up to Calls, along the right edge.
+- **Its time left is a line that shortens,** no digits, no colour; four steps under reduced motion.
+
+Checks: tsc, eslint (style baseline); the full unit set 3,531 pass, 2 skip, 0 fail (new: tests/midgame-questions.test.js). No long checks: nothing
+in the app changed.
+
 ## 2026-12-21 · Lane 6 (sports), part 60: a call settled mid-game says so everywhere
 
 Story https://claude.ai/artifact/89fSfwejXPPnLnHtRVd4nJ. Impeccable: shape started on the bell's folded finals (not built: next), clarify on the settled words.
