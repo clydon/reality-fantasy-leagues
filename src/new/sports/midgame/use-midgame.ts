@@ -391,7 +391,7 @@ export function useMidgame(o: {
   const reopen = () => q && raise({ item: q, phase: "ask", mine: null, row: true, stays: true });
 
   // ---- what's shown ----
-  const inPlate = up && !up.leaving ? up.item?.key : null;
+  const inPlate = up && !up.leaving && up.phase !== "result" ? up.item?.key : null;
   const running = list.filter((x) => x.mine && !x.s.answer && x.item.key !== inPlate);
   /** The one of yours still running that's watched: the newest. Just settled, it holds the row while it's told. */
   const watched = (up?.phase === "result" ? list.find((x) => x.item.key === up.item?.key) : null) ?? running[running.length - 1] ?? null;

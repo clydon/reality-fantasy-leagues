@@ -274,8 +274,10 @@ export function MidChip({ w, sides, league }: { w: MidStand; sides: Side[]; leag
   const t = w.item.view.track;
   const share = t ? Math.max(0, Math.min(1, (w.s.now ?? t.from) / t.to)) : 0;
   return (
-    <span aria-hidden data-mid-chip={w.item.key} className="flex h-[22px] items-center motion-safe:animate-[chip-land_.24s_cubic-bezier(.16,1,.3,1)_both]">
-      <Mark v={w.item.view} sides={sides} league={league} size={22} />
+    <span aria-hidden data-mid-chip={w.item.key} className="contents">
+      <span className="flex h-[22px] items-center motion-safe:animate-[chip-land_.24s_cubic-bezier(.16,1,.3,1)_both]">
+        <Mark v={w.item.view} sides={sides} league={league} size={22} />
+      </span>
       {t && (
         <i className="absolute inset-x-0 bottom-0 h-[3px] bg-secondary">
           <i className="absolute inset-0 origin-left bg-foreground transition-transform duration-500 motion-reduce:transition-none" style={{ transform: `scaleX(${share})` }} />

@@ -23,7 +23,7 @@ export function Mark({ v, sides, league, size = 40 }: { v: CallView; sides: Side
   const mark = (s: Side, big: boolean) => <TeamMark abbr={s.abbr} color={s.color} size={big ? "sm" : "xs"} team={`team:${league}:${s.id}`} />;
   if (v.person)
     return (
-      <span className="relative flex-none" style={{ width: size, height: size }} aria-hidden>
+      <span className="relative block flex-none" style={{ width: size, height: size }} aria-hidden>
         <Face src={headshotOf(league, v.person)} name={v.title} alt="" className="absolute inset-0 size-full rounded-full bg-secondary object-cover" />
         {club && size >= 30 && (
           <span className="absolute -bottom-1 -right-1 origin-bottom-right" style={{ transform: `scale(${(size * 0.5) / 26})` }}>
@@ -39,7 +39,7 @@ export function Mark({ v, sides, league, size = 40 }: { v: CallView; sides: Side
       </span>
     );
   return (
-    <span className="relative flex-none" style={{ width: size, height: size }} aria-hidden>
+    <span className="relative block flex-none" style={{ width: size, height: size }} aria-hidden>
       {sides.map((s, i) => (
         <span key={s.id} className={`absolute ${i ? "bottom-0 right-0" : "left-0 top-0"}`} style={{ transform: `scale(${(size * 0.66) / 26})`, transformOrigin: i ? "bottom right" : "top left" }}>
           {mark(s, false)}
@@ -72,7 +72,7 @@ export function Pair({ v, odds, sides, league, mine, said, onAnswer }: { v: Call
       {v.answers.map((a, i) => {
         const on = mine === a.value;
         const side = a.team ? sides.find((s) => s.id === a.team) : null;
-        const here = said.filter((x) => x.answer === a.value);
+        const here = said.filter((x) => x.answer === a.value).sort((x, y) => Number(y.you) - Number(x.you));
         const pc = odds?.[a.value] ?? null;
         return (
           <button

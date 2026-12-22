@@ -249,7 +249,7 @@ export function GameChips({ games, calls, chosen, onChoose, fresh, waiting, call
           <small className="text-[10px] font-extrabold uppercase tracking-[0.06em] text-muted-foreground">Calls</small>
           {callsMark ?? (calls.decided ? (
             <b className="type-num flex items-center gap-0.5 text-num leading-none">
-              <Check className="size-3 text-good" strokeWidth={3} aria-hidden />
+              {calls.right > 0 && <Check className="size-3 text-good" strokeWidth={3} aria-hidden />}
               {calls.right}
             </b>
           ) : (

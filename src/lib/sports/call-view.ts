@@ -42,6 +42,8 @@ export function viewOf(make: MakeAsk, at: number, plays: Play[], sides: ViewSide
   const a = make.part?.asks;
   const by = make.part ? byWords(make.part) : "";
   const soon = by.replace("by the end of the game", "by the end");
+  /** On the strip's one line. */
+  const row = soon.replace(/ quarter$/, "");
   const side = (id: string | undefined) => sides.find((s) => s.id === id) ?? null;
   const next = nextDrive(seen, sides);
   const plain = { lead: "", ask: text, short: text, title: text.replace(/\?$/, ""), team: null, person: null, track: null };
@@ -51,7 +53,7 @@ export function viewOf(make: MakeAsk, at: number, plays: Play[], sides: ViewSide
     const name = side(a.team)?.short ?? make.ofName ?? "They";
     if (make.part?.to.kind === "unit") return { ...base, lead: `${name} get the ball`, ask: "Do they score on this drive?", short: "Do they score on this drive?", title: `${name} score on this drive`, team: a.team };
     const down = sides.reduce((n, s) => n + (s.id === a.team ? -1 : 1) * (last?.score?.[s.id] ?? 0), 0);
-    return { ...base, lead: down > 0 ? `${name} are down ${down}` : name, ask: `Do they score again ${soon}?`, short: `Do they score again ${soon}?`, title: `${name} score again`, team: a.team };
+    return { ...base, lead: down > 0 ? `${name} are down ${down}` : name, ask: `Do they score again ${soon}?`, short: `Do they score again ${row}?`, title: `${name} score again`, team: a.team };
   }
   if (a?.kind === "scores") {
     const clock = last && !/^0?0:00/.test(last.clock ?? "") ? (/^2:00/.test(last.clock ?? "") ? "Two minutes" : last.clock) : null;
@@ -61,11 +63,11 @@ export function viewOf(make: MakeAsk, at: number, plays: Play[], sides: ViewSide
     const unit = pluralOf(league, a.stat);
     const from = statBy(seen, a.of, a.stat);
     const name = make.ofName ?? "";
-    return { ...base, lead: from ? `${name} has ${from} ${unit}` : `${name} has no ${unit} yet`, ask: `Gets to ${a.to} ${by}?`, short: `Gets to ${a.to} ${soon}?`, title: `${name}, ${unit}`, team: people[bare(a.of)]?.team ?? null, person: bare(a.of), track: { from, to: a.to, unit } };
+    return { ...base, lead: from ? `${name} has ${from} ${unit}` : `${name} has no ${unit} yet`, ask: `Gets to ${a.to} ${by}?`, short: `Gets to ${a.to} ${row}?`, title: `${name}, ${unit}`, team: people[bare(a.of)]?.team ?? null, person: bare(a.of), track: { from, to: a.to, unit } };
   }
   if (a?.kind === "total") {
     const from = total(last);
-    return { ...base, lead: from ? `${from} points so far, both teams together` : "No points yet", ask: `Do they get to ${a.to} ${by}?`, short: `Both teams to ${a.to} ${soon}?`, title: "Both teams' points", track: { from, to: a.to, unit: "points" } };
+    return { ...base, lead: from ? `${from} points so far, both teams together` : "No points yet", ask: `Do they get to ${a.to} ${by}?`, short: `Both teams to ${a.to} ${row}?`, title: "Both teams' points", track: { from, to: a.to, unit: "points" } };
   }
   if (a?.kind === "more") {
     const [x, y] = a.of.map((p) => ({ ...p, has: statBy(seen, p.id, a.stat) }));
@@ -74,7 +76,7 @@ export function viewOf(make: MakeAsk, at: number, plays: Play[], sides: ViewSide
       ...base,
       lead: x.has || y.has ? `${x.name} has ${x.has}, ${y.name} ${y.has}` : "Neither has any yet",
       ask: `Who has more ${unit} ${soon}?`,
-      short: `More ${unit} ${soon}?`,
+      short: `More ${unit} ${row}?`,
       title: `Most ${unit} of the two`,
       answers: a.of.map((p) => ({ value: p.name, label: p.name, person: bare(p.id) })),
     };

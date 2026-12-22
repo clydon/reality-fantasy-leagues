@@ -713,7 +713,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   });
   // The Calls chip's place is there from the start beside your games where calls come up, so an answer has somewhere to go; with no
   // games, once there's a call to show (never the one still on its plate, so nothing moves under it).
-  const onPlate = mid.up && !mid.up.leaving ? mid.up.item?.key : null;
+  const onPlate = mid.up && !mid.up.leaving && mid.up.phase !== "result" ? mid.up.item?.key : null;
   const hasCalls = yourCalls.some((a) => a.key !== onPlate) || !!waitingCall || (mid.on && mid.asks && !atEnd && yourGames.length > 0);
   const lensIds = [...yourGames.map((g) => g.leagueId), ...(hasCalls ? ["calls"] : [])];
   const chosen = lensOf(lensKept, lensIds);
