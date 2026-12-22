@@ -107,35 +107,38 @@ export function AskChatGpt({ ctx, f, wide }: { ctx: Pick<Ctx, "seasonId" | "couc
 
 // ---------- the lower third ----------
 
-// The settled ones someone has said OK to, on this device: the news is told once.
-const SEEN = "gys-fixes-seen";
-const listeners = new Set<() => void>();
-let seen: string[] | null = null;
-const readSeen = () => {
-  if (seen) return seen;
-  try {
-    seen = JSON.parse(localStorage.getItem(SEEN) ?? "[]") as string[];
-  } catch {
-    seen = [];
-  }
-  return seen;
-};
+// What of the fixes this device has been told: `closed`, the settled ones someone said OK to here; `looked`, the ones whose episode they've
+// opened since, which Tonight's line needn't say (tonight/fixed-line.tsx).
 const NONE: string[] = [];
-export function useSeenFixes(): [string[], (ids: string[]) => void] {
-  const ids = useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), readSeen, () => NONE);
-  return [
-    ids,
-    (more) => {
-      seen = [...new Set([...readSeen(), ...more])].slice(-200);
-      try {
-        localStorage.setItem(SEEN, JSON.stringify(seen));
-      } catch {
-        /* storage blocked: it's closed until the page is opened again */
-      }
-      listeners.forEach((l) => l());
-    },
-  ];
-}
+const kept = (key: string) => {
+  const listeners = new Set<() => void>();
+  let ids: string[] | null = null;
+  const read = () => {
+    if (ids) return ids;
+    try {
+      ids = JSON.parse(localStorage.getItem(key) ?? "[]") as string[];
+    } catch {
+      ids = [];
+    }
+    return ids;
+  };
+  const add = (more: string[]) => {
+    if (more.every((id) => read().includes(id))) return;
+    ids = [...new Set([...read(), ...more])].slice(-200);
+    try {
+      localStorage.setItem(key, JSON.stringify(ids));
+    } catch {
+      /* storage blocked: it's closed until the page is opened again */
+    }
+    listeners.forEach((l) => l());
+  };
+  return { read, add, on: (l: () => void) => (listeners.add(l), () => void listeners.delete(l)) };
+};
+const CLOSED = kept("gys-fixes-seen");
+const LOOKED = kept("gys-fixes-looked");
+const useKept = (k: ReturnType<typeof kept>): [string[], (ids: string[]) => void] => [useSyncExternalStore(k.on, k.read, () => NONE), k.add];
+export const useSeenFixes = () => useKept(CLOSED);
+export const useLookedFixes = () => useKept(LOOKED);
 
 const BAR = "pointer-events-auto relative flex min-h-[68px] overflow-hidden bg-plate text-plate-foreground";
 const TAG = "type-caption relative flex w-[88px] flex-none items-center overflow-hidden py-2 pl-4 pr-4 text-body leading-[1.02] [clip-path:polygon(0_0,100%_0,calc(100%_-_14px)_100%,0_100%)]";

@@ -25,6 +25,7 @@ import { revealIn } from "@/lib/game/episode-view";
 import { exitLine } from "@/lib/game/exits";
 import { PERSON_NAME_SQL, personName } from "./person-name";
 import { endNotice, finaleNotice, joinedNotice, placeWords } from "@/lib/game/modules";
+import { fixNotice, opinionAnswered, opinionAsked, whatOf, yoursWords, type Names, type SettledFix } from "@/lib/game/fix-words";
 
 // One function per pushable event, so each route's trigger is a single line and all the "who gets this, and what does it say"
 // decisions live together in one reviewable place.
@@ -50,6 +51,9 @@ function truncate(text: string, max = 120) {
 
 const plain = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").trim() || name;
 const DEFAULT_TZ = "America/New_York";
+
+/** An episode's own page on its show (the Episodes tab). */
+const episodePage = (seasonId: string, n: number, more = "") => `/show/${seasonId}/episodes?page=ep${n}${more}`;
 
 /** "Survivor 51": a season the way pushes name it. */
 export function seasonLabel(showName: string, seasonNumber: number | null | undefined): string {
@@ -1239,7 +1243,7 @@ export function notifyBingoLines(o: { seasonId: string; episode: number; lines: 
         return {
           title: yours ? "You got a bingo line" : `${first.name} got a bingo line`,
           body: `${info.label} · ${ep}.`,
-          next: `/show/${o.seasonId}/episodes`,
+          next: episodePage(o.seasonId, o.episode),
           tag: `bingo-${o.seasonId}-${o.episode}`,
           key: `bingo:${o.seasonId}:${o.episode}:${first.userId}`,
           seasonId: o.seasonId,
@@ -1318,7 +1322,7 @@ export function notifyResearched(o: { userId: string; seasonId: string; episode:
           body: found ? `${label} · ${found === 1 ? "1 result" : `${found} results`}. The ${w.peopleTab} tab counts them now.` : `${label} · Nothing it found was sure enough to count.`,
           next: `/show/${o.seasonId}/cast`,
         }
-      : { title: `${ep}: couldn't find its results`, body: `${label} · Our bot asked twice. Try again from the ${w.episodesTab} tab.`, next: `/show/${o.seasonId}/episodes` };
+      : { title: `${ep}: couldn't find its results`, body: `${label} · Our bot asked twice. Try again from the ${w.episodesTab} tab.`, next: episodePage(o.seasonId, o.episode) };
     return {
       userIds: [o.userId],
       seasonId: o.seasonId,
@@ -1344,6 +1348,7 @@ export function notifyReady(o: { userId: string; seasonId: string; episodes: num
       message: {
         title: `${label} is ready`,
         body: o.episodes ? `All ${o.episodes} ${o.episodes === 1 ? w.episode.toLowerCase() : w.episodes.toLowerCase()} are in, each there once you've seen it.` : "Its rules and cast are in.",
+        // No one episode's news: the tab opens on the last one they've seen, or the first.
         next: `/show/${o.seasonId}/episodes`,
         tag: `ready-${o.seasonId}`,
         key: `ready:${o.seasonId}`,
@@ -1419,7 +1424,7 @@ export function notifyResultsChanged(o: { seasonId: string; batch: string; games
         title: seen.length === 1 ? `${pushEp(names, seen[0], "tag")} results changed` : `Eps ${andList(seen.map(String))} results changed`,
         body: `${info.label} · ${what}${pointsLine}`,
         url: link("/episodes", mine[0].game.leagueId),
-        next: `/show/${o.seasonId}/episodes`,
+        next: episodePage(o.seasonId, seen[seen.length - 1]),
         tag: `changed-${o.seasonId}-${o.batch}`,
         key: `changed:${o.seasonId}:${o.batch}`,
         seasonId: o.seasonId,
@@ -1447,10 +1452,81 @@ export function notifyFlagsSettled(flags: { id: string; userId: string; seasonId
       return {
         userIds: [f.userId],
         seasonId: f.seasonId,
-        message: { ...words, next: `/show/${f.seasonId}/episodes`, tag: `flag-${f.id}`, key: `flag:${f.id}`, seasonId: f.seasonId },
+        message: { ...words, next: episodePage(f.seasonId, f.episode), tag: `flag-${f.id}`, key: `flag:${f.id}`, seasonId: f.seasonId },
       };
     });
   }
+}
+
+/** What a reader's games gained or lost by a fix (their seats among the ones it moved). */
+export interface FixGame {
+  userId: string;
+  name: string;
+  points: number;
+  place: [number, number] | null;
+}
+
+/**
+ * A fix sent from a show's Episodes tab, settled (docs/PLAN-episodes-tab.md part 3; result-fixes.ts tellFix says who): once, in words, to
+ * whoever sent it and to anyone whose points or place it moved. Never to someone behind that episode. One line a fix in the bell: one
+ * overruled later, or undone, says how it stands now, in the same row. `hold`: settled by hand, it waits to see it isn't put straight back.
+ */
+export function notifyFixSettled(o: { id: string; seasonId: string; episode: number; fix: SettledFix; names: () => Promise<Names>; told: { userId: string; asked: boolean }[]; games: FixGame[]; plays: Set<string>; hold?: { ms: number; still: () => Promise<boolean> } }) {
+  if (!o.told.length) return;
+  notifyAfter("resultsChanged", async () => {
+    if (o.hold) {
+      await new Promise((r) => setTimeout(r, o.hold!.ms));
+      if (!(await o.hold.still())) return null;
+    }
+    const info = await seasonInfo(o.seasonId);
+    if (!info) return null;
+    const names = await o.names();
+    const ep = pushEp(await gameNames(o.seasonId, info.sport), o.episode, "tag");
+    const message = async (reader: PushReader): Promise<PushMessage | null> => {
+      if ((await markOf(reader.userId, o.seasonId, null)) < o.episode) return null;
+      const mine = o.games.filter((g) => g.userId === reader.userId);
+      const yours = o.fix.state === "kept" ? "" : mine.length ? yoursWords(mine) : o.plays.has(reader.userId) ? "Your points didn’t change." : "";
+      const words = fixNotice(o.fix, { ep, asked: !!o.told.find((t) => t.userId === reader.userId)?.asked, yours, ...names });
+      return {
+        title: words.title,
+        body: `${info.label} · ${words.body}`,
+        next: episodePage(o.seasonId, o.episode),
+        tag: `fix-${o.id}`,
+        key: `fix:${o.id}`,
+        fold: true,
+        seasonId: o.seasonId,
+        spoils: o.episode,
+        safe: { title: `${ep}: a result was looked at again`, body: `${info.label} · See it once you’ve watched.` },
+      };
+    };
+    return { userIds: o.told.map((t) => t.userId), seasonId: o.seasonId, message };
+  });
+}
+
+/** A second opinion on a result (part 3): whoever's asked hears the question, then whoever asked hears the answer. Never someone behind. */
+export function notifyOpinion(o: { id: string; seasonId: string; episode: number; to: string; from: string; about: { type: string; name: string }; names: () => Promise<Names>; said?: { answer: "yes" | "no" | "unsure"; words: string | null } }) {
+  notifyAfter("opinion", async () => {
+    const info = await seasonInfo(o.seasonId);
+    if (!info || (await markOf(o.to, o.seasonId, null)) < o.episode) return null;
+    const names = await o.names();
+    const base = { from: o.from, ep: pushEp(await gameNames(o.seasonId, info.sport), o.episode, "tag"), show: info.label, who: names.call(o.about.name), what: whatOf(o.about.type, names) };
+    return {
+      userIds: [o.to],
+      seasonId: o.seasonId,
+      message: {
+        ...(o.said ? opinionAnswered({ ...base, ...o.said }) : opinionAsked(base)),
+        next: episodePage(o.seasonId, o.episode, `&asked=${o.id}`),
+        tag: `opinion-${o.id}`,
+        key: `opinion:${o.id}:${o.said ? "answer" : "ask"}`,
+        fold: true,
+        seasonId: o.seasonId,
+        spoils: o.episode,
+        safe: { title: `${o.from} asked about an episode`, body: `${info.label} · See it once you’ve watched.` },
+        // Whoever turned the couch's polls off hasn't asked for these either.
+        anyOf: ["poll"],
+      },
+    };
+  });
 }
 
 /**

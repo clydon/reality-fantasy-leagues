@@ -1,4 +1,6 @@
 import type { PoolClient } from "pg";
+import { calledOf } from "@/lib/game/cast-name.js";
+import { toldOf, type FixMoved, type FixSeat, type Names } from "@/lib/game/fix-words";
 import StateLogic from "@/lib/game/state-logic.js";
 import { buildQuestion, makeClaims } from "@/lib/game/formats/answer-codes.js";
 import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
@@ -24,9 +26,12 @@ import { seenThrough } from "./guard";
 import { leagueStates } from "./league-states";
 import { scoreBook } from "./live-results";
 import { seasonBlocks } from "./phase-starts";
+import { notifyFixSettled, notifyOpinion } from "./push-events";
+import { leftOutOfBroadcasts } from "./push-targets";
 import { shapesOf } from "./score-it";
 import { syncLeagueDecisions, syncSeasonLeagues } from "./season-decisions";
 import { games } from "./show-space";
+import { TELL_HOLD_MS } from "./start-spec";
 import { refuseTestPlayer } from "./test-players";
 
 // A fix to an episode's results, from a show's Episodes tab (docs/PLAN-episodes-tab.md part 2; the user, 2026-12-21: "ease of viewing data
@@ -41,6 +46,8 @@ import { refuseTestPlayer } from "./test-players";
 //   settleFix     the write, its line in the desk's History, the sync, and what it moved in each game
 //   overrule      whoever runs the season, either way; fixHere: in one couch's games only (fix-here.ts)
 //   askOpinion    someone on the couch asked what they saw; only their answer
+//   tellFix       a settled one told, once, to whoever sent it and whoever it moved (part 3; push-events.ts notifyFixSettled);
+//                 fixNews: the same on Tonight, for whoever's points it changed
 //
 // Who settles by hand (result-fix.ts handOf): a site admin for everyone; whoever runs a game, for everyone while theirs is the only couch
 // playing the season, else for their own games at once and as one couch's word until a second couch, or the bot, agrees.
@@ -70,7 +77,7 @@ interface FixRow {
   pages: string[];
   sure: boolean | null;
   done: { takes: FixChange[]; puts: FixChange[] } | null;
-  moved: Record<string, { points: Record<string, number>; places: Record<string, [number, number]> }> | null;
+  moved: FixMoved | null;
   change_id: string | null;
   asked_at: Date | null;
   asking_until: Date | null;
@@ -315,8 +322,17 @@ async function mustHaveSeen(user: SessionUser, seasonId: string, episode: number
 
 // ---------- what it would do ----------
 
-const placeIn = (t: Map<string, number>, id: string) => 1 + [...t.values()].filter((v) => v > (t.get(id) ?? 0)).length;
-const totalsOf = (s: LeagueState) => new Map((StateLogic.computeScores(s) as { playerId: string; total: number }[]).map((r) => [r.playerId, round(Number(r.total))]));
+/** Where a game stands: each player's points, and their place as the game itself ranks them (matchups won, a streak: rankKey, as its table
+ *  does), those level sharing one. */
+interface Standing {
+  points: Map<string, number>;
+  places: Map<string, number>;
+}
+function standingOf(s: LeagueState): Standing {
+  const rows = StateLogic.computeScores(s).map((r) => ({ id: r.playerId, total: round(Number(r.total)), key: StateLogic.rankKey(s, r) }));
+  const ahead = (a: number[], b: number[]) => StateLogic.PickEmScoringStrategy.compareKeys(a, b) > 0;
+  return { points: new Map(rows.map((r) => [r.id, r.total])), places: new Map(rows.map((r) => [r.id, 1 + rows.filter((x) => ahead(x.key, r.key)).length])) };
+}
 /** Games whose points come from outside the episode's (Weekly Calls, bingo): a try says they're reached, never by how much. */
 const outside = (s: LeagueState) => ["answers", "lines", "squares"].includes(String((StateLogic.piecesOf(s) as { scores?: string } | null)?.scores));
 
@@ -349,7 +365,7 @@ export async function tryFix(user: SessionUser, seasonId: string, couchId: strin
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const ready: { id: string; name: string; state: LeagueState; was: Map<string, number>; nights: Map<string, number> }[] = [];
+    const ready: { id: string; name: string; state: LeagueState; was: Standing; nights: Map<string, number> }[] = [];
     const names = [...new Set([...fix.takes, ...fix.puts].map((c) => c.name))];
     for (const g of list) {
       const stored = states.get(g.id);
@@ -359,7 +375,7 @@ export async function tryFix(user: SessionUser, seasonId: string, couchId: strin
       // As it would be with everything revealed: an episode a game hasn't reached still counts when it does.
       delete (state.settings as { revealedThroughEpisode?: number }).revealedThroughEpisode;
       await syncLeagueDecisions(client, g.id, state, { noCorrections: true });
-      ready.push({ ...g, state, was: totalsOf(state), nights: new Map(names.map((n) => [n, nightIn(state, fix.episode, n)])) });
+      ready.push({ ...g, state, was: standingOf(state), nights: new Map(names.map((n) => [n, nightIn(state, fix.episode, n)])) });
     }
     if (!only) {
       const plan = await planOf(client, seasonId, fix.episode, fix.takes, fix.puts, fix.exileType);
@@ -368,14 +384,14 @@ export async function tryFix(user: SessionUser, seasonId: string, couchId: strin
     for (const g of ready) {
       if (only) await ruleHere(client, g.id, g.state, hereOf(seasonId, fix), user.id);
       else await syncLeagueDecisions(client, g.id, g.state, { noCorrections: true });
-      const now = totalsOf(g.state);
+      const now = standingOf(g.state);
       const you = seat.get(g.id);
-      const players = g.state.players.map((p) => ({ name: p.name, you: p.id === you, delta: round((now.get(p.id) ?? 0) - (g.was.get(p.id) ?? 0)) })).filter((p) => p.delta);
+      const players = g.state.players.map((p) => ({ name: p.name, you: p.id === you, delta: round((now.points.get(p.id) ?? 0) - (g.was.points.get(p.id) ?? 0)) })).filter((p) => p.delta);
       if (players.length) out.games.push({ id: g.id, name: g.name, players: players.sort((a, b) => Number(b.you) - Number(a.you) || b.delta - a.delta) });
       else if (outside(g.state)) out.also.push(g.name);
       for (const p of g.state.players) {
-        const [from, to] = [placeIn(g.was, p.id), placeIn(now, p.id)];
-        if (from !== to) out.places.push({ game: g.name, name: p.name, you: p.id === you, from, to });
+        const [from, to] = [g.was.places.get(p.id), now.places.get(p.id)];
+        if (from && to && from !== to) out.places.push({ game: g.name, name: p.name, you: p.id === you, from, to });
       }
     }
     // Your game's numbers on their faces, the ones the page will turn.
@@ -478,18 +494,16 @@ export async function settleFix(id: string, v: Verdict, from: FixState[] = ["che
       `UPDATE result_fixes SET state = $2, settled_how = $3, settled_by = $4, settled_at = now(), why = $5, pages = COALESCE($6::jsonb, pages), sure = $7, done = $8::jsonb, change_id = $9, asking_until = NULL WHERE id = $1 AND state = ANY($10::text[])`,
       [id, state, v.how, v.by, v.why ?? null, v.pages ? JSON.stringify(v.pages) : null, v.sure ?? true, more.done ? JSON.stringify(more.done) : null, more.changeId ?? null, from]
     );
-  if (v.state === "kept") return ((await close(pool, "kept")).rowCount ?? 0) > 0;
+  if (v.state === "kept") {
+    const kept = ((await close(pool, "kept")).rowCount ?? 0) > 0;
+    if (kept) await tellFix(id);
+    return kept;
+  }
 
-  const leagues = (
-    await pool.query<{ id: string }>(
-      `SELECT l.id FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId' JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
-        WHERE ss.id = $1 AND l.deleted_at IS NULL AND COALESCE(l.settings->>'archivedAt', '') = ''`,
-      [f.season_id]
-    )
-  ).rows.map((l) => l.id);
-  const totals = async () => new Map([...(await leagueStates(leagues))].map(([lid, s]) => [lid, totalsOf(s)]));
+  const leagues = await leaguesOn(f.season_id);
+  const standings = async () => new Map([...(await leagueStates(leagues))].map(([lid, s]) => [lid, standingOf(s)]));
   const exileType = await exileTypeOf(f.season_id);
-  const before = await totals();
+  const before = await standings();
   const at = Date.now();
   const wrote = await tx(async (client) => {
     const { rows } = await client.query<{ state: FixState }>("SELECT state FROM result_fixes WHERE id = $1 FOR UPDATE", [id]);
@@ -509,32 +523,143 @@ export async function settleFix(id: string, v: Verdict, from: FixState[] = ["che
       userId: v.by,
     });
     await close(client, "fixed", { changeId, done: { takes: v.takes, puts: v.puts } });
-    return true;
+    // Whoever had flagged one of these results asked too: they hear of the fix, and not again of their flag (tellSettledFlags).
+    const { rows: flagged } = await client.query<{ user_id: string }>("UPDATE fact_disputes SET told_at = now() WHERE decision_id = ANY($1::uuid[]) AND status = 'upheld' AND told_at IS NULL AND user_id IS NOT NULL RETURNING user_id", [w.list.map((x) => x.id)]);
+    return { flagged: flagged.map((x) => x.user_id) };
   });
   if (!wrote) return false;
-  await syncSeasonLeagues(f.season_id, v.by);
-  const after = await totals();
+  // Quiet: the fix's own notice says it (tellFix), so "results changed" never says it twice.
+  await syncSeasonLeagues(f.season_id, v.by, { quiet: true });
+  const after = await standings();
   const moved: NonNullable<FixRow["moved"]> = {};
   for (const [lid, was] of before) {
     const now = after.get(lid);
     if (!now) continue;
-    const points = Object.fromEntries([...now].map(([p, t]) => [p, round(t - (was.get(p) ?? 0))]).filter(([, d]) => d !== 0));
-    const places = Object.fromEntries([...now.keys()].map((p) => [p, [placeIn(was, p), placeIn(now, p)]] as const).filter(([, [a, b]]) => a !== b));
+    const points = Object.fromEntries([...now.points].map(([p, t]) => [p, round(t - (was.points.get(p) ?? 0))]).filter(([, d]) => d !== 0));
+    const places = Object.fromEntries([...now.places].map(([p, to]) => [p, [was.places.get(p) ?? to, to]] as const).filter(([, [a, b]]) => a !== b));
     if (Object.keys(points).length || Object.keys(places).length) moved[lid] = { points, places } as (typeof moved)[string];
   }
   await pool.query("UPDATE result_fixes SET moved = $2::jsonb WHERE id = $1", [id, JSON.stringify(moved)]);
+  await tellFix(id, wrote.flagged);
   return true;
 }
 
+/** Every game on the season that isn't put away. */
+const leaguesOn = async (seasonId: string) =>
+  (
+    await pool.query<{ id: string }>(
+      `SELECT l.id FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId' JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
+        WHERE ss.id = $1 AND l.deleted_at IS NULL AND COALESCE(l.settings->>'archivedAt', '') = ''`,
+      [seasonId]
+    )
+  ).rows.map((l) => l.id);
+
+// ---------- told (part 3) ----------
+
+/** What to call this season's people and moments, in a notice. */
+async function namesFor(seasonId: string, episode: number): Promise<Names> {
+  const [{ rows: cast }, labels] = await Promise.all([pool.query<{ name: string; goes_by: string | null }>("SELECT name, goes_by FROM season_cast WHERE season_id = $1", [seasonId]), labelsOf(seasonId, episode)]);
+  const by = new Map(cast.map((c) => [c.name, c.goes_by]));
+  // A tribe asked about by its name stays whole.
+  return { call: (n) => (by.has(n) ? calledOf({ name: n, goesBy: by.get(n) ?? undefined }) : n), label: (t) => labels[t] ?? t };
+}
+
+/** Tells a fix as it stands now: fixed or no change, to whoever sent it (`flagged`: or had flagged the same result) and anyone it moved; undone,
+ *  to whoever had been told of it. Never throws: a fix is settled whether or not anyone hears. */
+export async function tellFix(id: string, flagged: string[] = []): Promise<void> {
+  try {
+    const { rows } = await pool.query<FixRow>("SELECT * FROM result_fixes WHERE id = $1", [id]);
+    const f = rows[0];
+    if (!f || f.state === "checking") return;
+    const back = f.state === "back";
+    // What they were told before is out of date once they've settled it themselves.
+    if (f.settled_by) await pool.query("DELETE FROM notifications WHERE user_id = $1 AND key = $2", [f.settled_by, `fix:${id}`]);
+    const { rows: people } = await pool.query<{ user_id: string }>("SELECT user_id FROM result_fix_people WHERE fix_id = $1", [id]);
+    const leagues = f.state === "kept" ? [] : await leaguesOn(f.season_id);
+    const { rows: members } = leagues.length ? await pool.query<{ league_id: string; user_id: string; player_id: string | null }>("SELECT league_id, user_id, player_id FROM league_memberships WHERE league_id = ANY($1::uuid[])", [leagues]) : { rows: [] };
+    const moved = Object.keys(f.moved ?? {});
+    const states = leagues.length && moved.length ? await leagueStates(moved) : new Map<string, LeagueState>();
+    // Someone still catching up in a game hears nothing of it (as every broadcast: push-targets.ts).
+    const seats: FixSeat[] = members.filter((m) => !leftOutOfBroadcasts(states.get(m.league_id) ?? null, m.player_id, true)).map((m) => ({ userId: m.user_id, leagueId: m.league_id, playerId: m.player_id }));
+    let told = toldOf({ asked: [...people.map((p) => p.user_id), ...flagged], seats, moved: f.moved, settledBy: f.settled_by });
+    if (back) {
+      const { rows: had } = await pool.query<{ user_id: string }>("SELECT user_id FROM notifications WHERE key = $1", [`fix:${id}`]);
+      told = told.filter((t) => had.some((h) => h.user_id === t.userId));
+    }
+    const { rows: named } = moved.length ? await pool.query<{ id: string; name: string }>("SELECT id, name FROM leagues WHERE id = ANY($1::uuid[])", [moved]) : { rows: [] };
+    const gameName = new Map(named.map((l) => [l.id, l.name]));
+    const games = seats.flatMap((s) => {
+      const m = s.playerId ? f.moved?.[s.leagueId] : undefined;
+      if (!m || (!m.points[s.playerId!] && !m.places[s.playerId!])) return [];
+      const [d, p] = [m.points[s.playerId!] ?? 0, m.places[s.playerId!] ?? null];
+      return [{ userId: s.userId, name: gameName.get(s.leagueId) ?? "Your game", points: back ? -d : d, place: p && back ? ([p[1], p[0]] as [number, number]) : p }];
+    });
+    const at = f.settled_at?.getTime();
+    notifyFixSettled({
+      id,
+      seasonId: f.season_id,
+      episode: f.episode_number,
+      fix: { verb: f.verb, state: f.state, takes: f.takes, puts: f.puts, done: f.done, sure: f.sure, why: f.why },
+      names: () => namesFor(f.season_id, f.episode_number),
+      told,
+      games,
+      plays: new Set(members.filter((m) => m.player_id).map((m) => m.user_id)),
+      // By hand, there's no check to catch a slip: put straight back, nobody hears of either.
+      ...(f.settled_how === "hand" && !back
+        ? { hold: { ms: TELL_HOLD_MS, still: async () => (await pool.query<{ state: string; settled_at: Date | null }>("SELECT state, settled_at FROM result_fixes WHERE id = $1", [id])).rows.some((r) => r.state === f.state && r.settled_at?.getTime() === at) } }
+        : {}),
+    });
+  } catch (e) {
+    console.error(`[fixes] telling ${id}:`, e);
+  }
+}
+
+/** A fix that changed your points, for Tonight's quiet line: its episode, and by how much in each game here. */
+export interface FixNews {
+  ids: string[];
+  ep: number;
+  games: { name: string; points: number }[];
+}
+/** How long Tonight may still say it: a week, one episode to the next. */
+const NEWS_DAYS = 7;
+/** The newest episode you've seen where a fix moved your points in these games, however many fixes it took; null for none. Never one you
+ *  settled yourself. Most seasons have no fix at all, and stop at the first read. */
+export async function fixNews(userId: string, seasonId: string, couchId: string | null): Promise<FixNews | null> {
+  const { rows } = await pool.query<{ id: string; ep: number; moved: FixMoved }>(
+    `SELECT id, episode_number AS ep, moved FROM result_fixes WHERE season_id = $1 AND state = 'fixed' AND settled_at > now() - interval '${NEWS_DAYS} days' AND settled_by IS DISTINCT FROM $2
+        AND moved IS NOT NULL AND moved <> '{}'::jsonb ORDER BY settled_at DESC`,
+    [seasonId, userId]
+  );
+  if (!rows.length) return null;
+  const [seen, { rows: seats }] = await Promise.all([
+    seenThrough(userId, seasonId),
+    pool.query<{ id: string; name: string; player_id: string }>(
+      `SELECT l.id, l.name, m.player_id FROM league_memberships m JOIN leagues l ON l.id = m.league_id
+        WHERE m.user_id = $1 AND m.player_id IS NOT NULL AND l.id = ANY($2::uuid[]) AND l.deleted_at IS NULL AND COALESCE(l.settings->>'archivedAt', '') = '' AND ($3::uuid IS NULL OR l.couch_id = $3) ORDER BY l.name`,
+      [userId, [...new Set(rows.flatMap((r) => Object.keys(r.moved)))], couchId]
+    ),
+  ]);
+  const mine = rows.filter((r) => r.ep <= seen && seats.some((s) => r.moved[s.id]?.points[s.player_id]));
+  if (!mine.length) return null;
+  const here = mine.filter((r) => r.ep === mine[0].ep);
+  const games = seats.map((s) => ({ name: s.name, points: round(here.reduce((t, r) => t + (r.moved[s.id]?.points[s.player_id] ?? 0), 0)) })).filter((g) => g.points);
+  return games.length ? { ids: here.map((r) => r.id), ep: mine[0].ep, games: games.sort((a, b) => Math.abs(b.points) - Math.abs(a.points)) } : null;
+}
+
 // ---------- asking ----------
+
+/** Each moment's words on an episode, by the show's rulebook (or its format's, where it has none). */
+async function labelsOf(seasonId: string, episode: number): Promise<Record<string, string>> {
+  const book = await scoreBook(seasonId);
+  const plain = book?.blocks ? null : await seasonBlocks(seasonId);
+  return (await shapesOf(seasonId, episode, book?.blocks ? book : { blocks: plain!.blocks, aliases: null, phaseStarts: plain!.phaseStarts })).labels;
+}
 
 /** The questions a fix asks, in the show's own words, with what to read first. */
 async function questionOf(f: FixRow) {
   const { rows } = await pool.query<{ slug: string; name: string; listing: unknown; number: number }>("SELECT s.slug, s.name, s.listing, ss.season_number AS number FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [f.season_id]);
   const s = rows[0];
-  const book = await scoreBook(f.season_id);
-  const plain = book?.blocks ? null : await seasonBlocks(f.season_id);
-  const { labels } = await shapesOf(f.season_id, f.episode_number, book?.blocks ? book : { blocks: plain!.blocks, aliases: null, phaseStarts: plain!.phaseStarts });
+  const labels = await labelsOf(f.season_id, f.episode_number);
   const own = pagesFor({ name: s.name }, { season: s.number, episode: f.episode_number }) as { url: string; what?: string }[];
   return { show: askedAs(s), season: s.number, episode: f.episode_number, claims: claimsOf(f), label: (t: string) => labels[t] ?? t, own };
 }
@@ -680,18 +805,30 @@ export async function askOpinion(user: SessionUser, seasonId: string, couchId: s
   if (!rowCount) throw new HttpError(404, "They aren't on this couch");
   if ((await seenThrough(of, seasonId)) < episode) throw new HttpError(409, "They haven't seen this episode yet");
   // Asked again, they're asked afresh.
-  await pool.query(
+  const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO result_opinions (season_id, episode_number, type, name, couch_id, asked_by, asked_of) VALUES ($1, $2, $3, $4, $5, $6, $7)
-     ON CONFLICT (season_id, episode_number, type, name, couch_id, asked_of) DO UPDATE SET asked_by = EXCLUDED.asked_by, answer = NULL, words = NULL, answered_at = NULL, created_at = now()`,
+     ON CONFLICT (season_id, episode_number, type, name, couch_id, asked_of) DO UPDATE SET asked_by = EXCLUDED.asked_by, answer = NULL, words = NULL, answered_at = NULL, created_at = now() RETURNING id`,
     [seasonId, episode, type, name, couchId, user.id, of]
   );
+  notifyOpinion({ id: rows[0].id, seasonId, episode, to: of, from: await firstNameOf(user.id), about: { type, name }, names: () => namesFor(seasonId, episode) });
 }
+
+const firstNameOf = async (id: string) => (await pool.query<{ who: string | null }>(`SELECT ${FIRST} AS who FROM "user" u WHERE u.id = $1`, [id])).rows[0]?.who ?? "Someone";
 
 export async function answerOpinion(user: SessionUser, id: string, body: { answer?: unknown; words?: unknown }): Promise<void> {
   const answer = String(body.answer ?? "");
   if (!isUuid(id) || !["yes", "no", "unsure"].includes(answer)) throw new HttpError(400, "Yes, no, or not sure");
-  const { rowCount } = await pool.query("UPDATE result_opinions SET answer = $3, words = $4, answered_at = now() WHERE id = $1 AND asked_of = $2", [id, user.id, answer, text(body.words, 200)]);
-  if (!rowCount) throw new HttpError(404, "That question isn't yours");
+  const words = text(body.words, 200);
+  // The answer they gave before, for a second tap that says nothing new.
+  const { rows } = await pool.query<{ season_id: string; episode_number: number; type: string; name: string; asked_by: string; was: string | null; had: string | null }>(
+    `UPDATE result_opinions o SET answer = $3, words = $4, answered_at = now() FROM (SELECT id, answer, words FROM result_opinions WHERE id = $1 FOR UPDATE) b
+      WHERE o.id = b.id AND o.asked_of = $2 RETURNING o.season_id, o.episode_number, o.type, o.name, o.asked_by, b.answer AS was, b.words AS had`,
+    [id, user.id, answer, words]
+  );
+  const o = rows[0];
+  if (!o) throw new HttpError(404, "That question isn't yours");
+  if (o.was === answer && o.had === words) return;
+  notifyOpinion({ id, seasonId: o.season_id, episode: o.episode_number, to: o.asked_by, from: await firstNameOf(user.id), about: { type: o.type, name: o.name }, names: () => namesFor(o.season_id, o.episode_number), said: { answer: answer as "yes" | "no" | "unsure", words } });
 }
 
 // ---------- the read ----------

@@ -5783,3 +5783,15 @@ no change, no signal, a second opinion answered), phone first at 390.
 
 Checks: tsc, eslint (style baseline), the unit set, check-result-fixes, check-episodes-fix, check-episodes-tab. No long checks: the sync and the
 settling are untouched.
+
+## 2026-12-22 · The Episodes tab, part 3: told
+
+docs/PLAN-episodes-tab.md, "Part 3, as built". Impeccable harden, phone first at 390.
+- **A fix is one row in the bell, and it always says how things stand now.** Fixed, then undone, isn't two rows that disagree.
+- **"You were right" is only for whoever said so.** Anyone else it moved hears "Ep 8 was fixed" and by how much.
+- **Tonight's line is quiet and goes once you've looked.** A total that moved with nothing said reads as a mistake. Never yellow: nothing's asked.
+- **A correction's icon is the Fix button's pencil,** not a trophy: it may have cost you points.
+- **A place is the game's own ranking,** never worked out from points alone.
+- **A notice opens the thing it's about:** the episode, and for a second opinion the question itself.
+
+Checks: tsc, eslint (style baseline), the unit set, check-result-fixes, check-episodes-fix --only=told. No long checks: nothing scored changed.

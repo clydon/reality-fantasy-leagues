@@ -592,7 +592,11 @@ export async function restoreFix(u: Record<string, unknown>, userId: string): Pr
   if (r) await pool.query("UPDATE season_episodes SET summary = $3, headline = $4, summary_at = now() WHERE season_id = $1 AND number = $2 AND summary = $5", [r.seasonId, r.n, r.was.summary, r.was.headline, r.now]);
   // Taken back while its notice was still held: nobody was told, so nobody is told of the Undo either.
   const held = typeof u.at === "number" && Date.now() - u.at < TELL_HOLD_MS + 2000;
-  await restoreFacts(u.list as Parameters<typeof restoreFacts>[0], userId, { quiet: !!u.quiet || held });
-  // One sent from the Episodes tab (result-fixes.ts) is taken back with it.
-  if (typeof u.fixId === "string") await pool.query("UPDATE result_fixes SET state = 'back', settled_by = $2, settled_at = now() WHERE id = $1", [u.fixId, userId]);
+  const fixId = typeof u.fixId === "string" ? u.fixId : null;
+  await restoreFacts(u.list as Parameters<typeof restoreFacts>[0], userId, { quiet: !!u.quiet || held || !!fixId });
+  // One sent from the Episodes tab (result-fixes.ts) is taken back with it, and whoever was told of it hears that it was.
+  if (fixId) {
+    await pool.query("UPDATE result_fixes SET state = 'back', settled_by = $2, settled_at = now() WHERE id = $1", [fixId, userId]);
+    await (await import("./result-fixes")).tellFix(fixId);
+  }
 }

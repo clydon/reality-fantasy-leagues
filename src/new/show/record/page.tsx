@@ -32,7 +32,7 @@ import { ended, isOutcome, isVote, nightOf, partsOf, together, worthOf, type Mom
 import { FaceCard, Line, Num, Plate, Third, VoteBoard, type Ctx } from "./pieces";
 import { AddHost } from "./add-sheet";
 import { newsOf } from "./fixes";
-import { LowerThird, useFixing } from "./fixing";
+import { LowerThird, useFixing, useLookedFixes } from "./fixing";
 import { MomentSheet } from "./moment-sheet";
 import { NightSheet } from "./sheets";
 
@@ -131,6 +131,20 @@ function Record({ ctx, e, turn }: { ctx: Ctx; e: EpisodeRow; turn: string | null
   // A second opinion asked of you here, still to answer (its moment may have been fixed since: then there's nothing to say).
   const about = (o: OpinionView) => moments.find((x) => x.type === o.type && x.units.some((u) => u.name === o.name || u.people.includes(o.name)));
   const asked = (ctx.fix?.opinions ?? []).filter((o) => o.ep === ep && o.who.you && !o.answer && about(o)).at(-1) ?? null;
+  // A notice's link to one (?asked=): its moment open, on the question while it's still yours to answer. Followed once, when it's here.
+  const [followed, setFollowed] = useState(false);
+  const linkedAsk = linked && !followed && !ro && params.get("asked") ? (ctx.fix?.opinions.find((o) => o.id === params.get("asked")) ?? null) : null;
+  if (linkedAsk) {
+    setFollowed(true);
+    const mo = about(linkedAsk);
+    if (mo) setMoment({ mo, who: linkedAsk.name, asked: linkedAsk.who.you && !linkedAsk.answer ? linkedAsk : undefined });
+  }
+  // Its fixes are on this page: Tonight has no need to say them (tonight/fixed-line.tsx).
+  const [, looked] = useLookedFixes();
+  const settled = ctx.fixes.filter((f) => f.ep === ep && f.state === "fixed").map((f) => f.id).join();
+  useEffect(() => {
+    if (settled) looked(settled.split(","));
+  }, [settled, looked]);
   // A fix opens on its moment; one whose moment is gone, in the episode's changes.
   const openFix = (f: FixView) => {
     const mo = moments.find((x) => newsOf(ctx.fixes, x)?.id === f.id);

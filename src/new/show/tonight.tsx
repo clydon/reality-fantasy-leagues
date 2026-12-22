@@ -48,6 +48,7 @@ import { startWord } from "@/lib/sports/make-game";
 import { ExitTag } from "./exit-tag";
 import { useTonightLab } from "./tonight/header";
 import { TonightBody } from "./tonight/body";
+import { FixedLine } from "./tonight/fixed-line";
 import { useLook } from "./tonight/motion";
 
 // Tonight (the design round's step 3: docs/design-round/step3-tonight-spec.md, its first view step3-tonight-first-view.md, its
@@ -90,6 +91,7 @@ function ShowTonight({ seasonId, show }: { seasonId: string; show: ShowData }) {
       <DropPlate show={show} />
       {!playing && <Following show={show} />}
       {playing && <WaiversRanPlate seasonId={seasonId} show={show} />}
+      {playing && <FixedLine seasonId={seasonId} show={show} />}
       {playing && <SwapWindowRows seasonId={seasonId} show={show} />}
       {playing && <CatchUpStrips show={show} onOpen={setCatchUp} />}
       <CatchUpSheet show={show} game={catchUp} onOpenChange={(o) => !o && setCatchUp(null)} />

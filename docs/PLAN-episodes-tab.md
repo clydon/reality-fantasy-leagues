@@ -218,6 +218,25 @@ twins, linked, the words). They match the round's frames p2 to p9 and f-*.
 - **Left for part 6:** scripts/dev-test's old checks that open `data-something-wrong` or `data-dispute` on a show: check-new-community,
   check-new-settling, check-new-notify, check-never-left.
 
+## Part 3, as built: told (2026-12-22, branch tonight-motion)
+
+- **Who hears of a settled fix** (`fix-words.ts` `toldOf`, pure): whoever sent it, whoever had flagged the same result, and anyone whose points or place
+  it moved. Never whoever settled it by hand, nor someone behind that episode, nor someone still catching up in the game.
+- **What they hear** (`fixNotice`): "Ep 8: you were right", "partly fixed", "no change" and why, "couldn't tell"; to anyone else, "Ep 8 was fixed".
+  Then what changed, their points and their place.
+- **Once.** A fix is one row in the bell (`fix:<id>`): overruled or undone later, the same row says how it stands now. The season sync is quiet for
+  it, so "results changed" never says it too, and a flag it answered isn't told apart. By hand it waits ten seconds, as the desk's does: put
+  straight back, nobody hears.
+- **A second opinion** is a notice of its own (type `opinion`): the question leads the bell until it's answered, then whoever asked hears. Both open the
+  moment (`?page=ep8&asked=<id>`). It follows the Polls switch.
+- **Episode addresses:** bingo, results changed (the latest episode of them), a flag answered and "couldn't find its results" open `?page=epN`. "It's
+  ready" stays on the tab alone, on purpose: it's about every episode, and the tab opens on their last one.
+- **Tonight's line** (`tonight/fixed-line.tsx`, from `fixNews` on the episodes read): "Episode 8 was fixed · You −1 in Best Ball Bash", for a week, until
+  you've opened that episode on this phone. One line however many fixes; the newest episode's.
+- **A fault of part 2 found here:** places were worked out from total points, so a game of matchups said one that wasn't its table's. Both the outcome
+  before sending and what a fix moved now rank as the game does (`rankKey`).
+- **Checks:** tests/fix-words.test.js; `check-result-fixes.js --only=told`; `check-episodes-fix.js --only=told`.
+
 ## Running it
 
 The round's world and clock carry over: `node scripts/dev-test/episodes-lab-world.js up --stage=complete|after|traitors|below-deck|premiere`, the server on

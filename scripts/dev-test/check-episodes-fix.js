@@ -1,6 +1,6 @@
 // The fix on a show's Episodes tab, tapped through at 390 on the real routes with a stand-in bot (docs/PLAN-episodes-tab.md part 2): sent, being
 // checked, fixed with what moved, put back; taken back; no change; our bot away, and ChatGPT; by hand; only in one game, and its Undo; a second
-// opinion asked and answered; typed and added; no signal; the old doors. Everything is as it was at the end (check-result-fixes.js proves the
+// opinion asked and answered; typed and added; no signal; the old doors; told (part 3): Tonight's line, the bell's rows and where they open. Everything is as it was at the end (check-result-fixes.js proves the
 // numbers; this is the screens).
 //
 //   node scripts/dev-test/episodes-lab-world.js up --stage=complete
@@ -79,6 +79,7 @@ const M = (type, n = 8) => `[data-moment^="${n}:${type}"]`;
   const clear = async () => {
     await pool.query("DELETE FROM result_fixes WHERE season_id = $1", [W.seasonId]);
     await pool.query("DELETE FROM result_opinions WHERE season_id = $1", [W.seasonId]);
+    await pool.query("DELETE FROM notifications WHERE user_id = ANY($1::text[]) AND (key LIKE 'fix:%' OR key LIKE 'opinion:%')", [Object.values(W.users)]);
   };
   const run = async (name, fn) => {
     if (only.length && !only.includes(name)) return;
@@ -267,6 +268,63 @@ const M = (type, n = 8) => `[data-moment^="${n}:${type}"]`;
       check(/No\. Just a Shot in the Dark/.test(await alex.locator('[data-opinion="Riley"]').innerText()), "asked: Riley's answer is on the moment", await alex.locator('[data-opinion="Riley"]').innerText());
       check(await alex.locator("[data-opinion-fix]").count() === 1, "asked: and Fix it carries on from a no");
       await shot(alex, "f-answer");
+    });
+
+    await run("told", async () => {
+      bot.answer = answers({ [KRISTIN]: "no", [CRISTIAN]: "no", [JELLY]: "no" }, "They only played a Shot in the Dark.");
+      const riley = await as("riley");
+      const url = `/api/seasons/${W.seasonId}/fixes?couch=${W.couchId}`;
+      await ep8(riley);
+      const facts = await riley.evaluate(async (u) => (await (await fetch(u)).json()).facts.filter((f) => f.ep === 8 && f.type === "idolPlayed"), `/api/seasons/${W.seasonId}/record?couch=${W.couchId}`);
+      const takes = facts.filter((f) => [KRISTIN, CRISTIAN, JELLY].includes(f.name)).map((f) => ({ id: f.id, name: f.name, type: f.type }));
+      await riley.evaluate(([u, body]) => fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }), [url, { action: "send", episode: 8, verb: "remove", about: { type: "idolPlayed", names: takes.map((t) => t.name) }, takes, puts: [] }]);
+      for (let i = 0; i < 60 && !(await pool.query("SELECT 1 FROM result_fixes WHERE season_id = $1 AND moved IS NOT NULL", [W.seasonId])).rowCount; i++) await alex.waitForTimeout(500);
+      await alex.waitForTimeout(1500);
+      const tonight = async (page) => {
+        await page.goto(`${BASE}/show/${W.seasonId}/tonight`, { waitUntil: "load" });
+        await page.locator("[data-a2-couch]").first().waitFor({ timeout: 60000 });
+        await page.waitForTimeout(1200);
+      };
+      await tonight(alex);
+      const line = alex.locator("[data-fixed-line]");
+      check(/Episode 8 was fixed/.test(await line.innerText()) && /You −1 in Best Ball Bash/.test(await line.innerText()), "told: Tonight has a line for whoever's points it changed", await line.innerText());
+      await up(alex, "[data-fixed-line]");
+      await shot(alex, "t-line");
+      await line.click();
+      await alex.locator('[data-record="8"]').waitFor({ timeout: 30000 });
+      await stateOf(alex, "fixed");
+      check(true, "told: it opens that episode, where the fix says what it moved");
+      await tonight(alex);
+      check((await line.count()) === 0, "told: and once you've looked, it's gone");
+      await alex.goto(`${BASE}/home`, { waitUntil: "load" });
+      await alex.locator("[data-bell]").first().click();
+      await alex.locator("[data-note] >> text=Ep 8 was fixed").waitFor({ timeout: 30000 });
+      await shot(alex, "t-bell");
+      await alex.locator("[data-note]", { hasText: "Ep 8 was fixed" }).click();
+      await alex.locator('[data-record="8"]').waitFor({ timeout: 30000 });
+      check(true, "told: the bell's row opens it too");
+      await alex.locator("[data-foot-changes]").click();
+      await alex.locator("[data-changes] [data-overrule]").click();
+      await gone(alex, "[data-changes]");
+      // A second opinion: its notice opens on the question, and the answer's on the moment.
+      await alex.evaluate(([u, body]) => fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }), [url, { action: "ask", episode: 8, type: "idolPlayed", name: KRISTIN, of: W.users.riley }]);
+      await riley.waitForTimeout(2000);
+      await riley.goto(`${BASE}/home`, { waitUntil: "load" });
+      await riley.locator("[data-bell]").first().click();
+      const ask = riley.locator('[data-note][data-needs="1"]', { hasText: "Alex asks about Ep 8" });
+      await ask.waitFor({ timeout: 30000 });
+      await shot(riley, "t-ask");
+      await ask.click();
+      await riley.locator("[data-answer]").waitFor({ timeout: 30000 });
+      check(true, "told: a second opinion's notice opens on the question");
+      await shot(riley, "t-ask-open");
+      await riley.locator('[data-say="no"]').click();
+      await gone(riley, "[data-answer]");
+      await alex.waitForTimeout(2000);
+      const row = (await pool.query("SELECT link FROM notifications WHERE user_id = $1 AND key LIKE 'opinion:%:answer'", [W.users.alex])).rows[0];
+      await alex.goto(`${BASE}${row.link}`, { waitUntil: "load" });
+      await alex.locator('[data-moment-sheet="main"] [data-opinion="Riley"]').waitFor({ timeout: 30000 });
+      check(true, "told: and the answer's opens the moment it's about");
     });
 
     await run("typed", async () => {

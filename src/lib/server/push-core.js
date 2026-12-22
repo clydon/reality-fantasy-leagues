@@ -61,6 +61,8 @@ const NOTIFICATION_TYPES = [
     sample: { title: "alex called off Wednesday's watch along", body: "Survivor 50 · Episode 5." } },
   { id: "poll", label: "Polls", description: "When someone on your couch starts a poll.",
     sample: { title: "riley started a poll", body: "Survivor 50 · Episode 5: Who goes home?" } },
+  { id: "opinion", label: "Second opinions", description: "When someone on your couch asks what you saw in an episode, and when someone answers you.",
+    sample: { title: "riley asks about Ep 5", body: "Survivor 50 · Kyle: “Found an idol”? Say what you saw." } },
   { id: "liveCall", label: "Calls on what you're watching", description: "When someone on your couch makes a call on a game or an episode you're watching and you're not in its watch along.",
     sample: { title: "alex's call", body: "How does the next drive end?" } },
   { id: "bingoLine", label: "Bingo", description: "When someone on your couch calls BINGO (on an older card, when a line of yours or theirs counts).",
