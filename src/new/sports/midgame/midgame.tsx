@@ -384,9 +384,9 @@ function RowWatches({ w, sides, league, more, onDoor }: { w: MidStand; sides: Si
   );
 }
 
-const RowOdds = ({ pc }: { pc: number }) => (
-  <span data-mid-odds={pc} className="type-small leading-tight tabular-nums text-muted-foreground">
-    {pc}%
+const RowOdds = ({ pc, has }: { pc: number | null; /** What a player has so far, beside their name. */ has?: number }) => (
+  <span data-mid-odds={pc ?? undefined} className="type-small whitespace-nowrap leading-tight tabular-nums text-muted-foreground">
+    {[has == null ? null : `has ${has}`, pc == null ? null : `${pc}%`].filter(Boolean).join(" · ")}
   </span>
 );
 
@@ -400,27 +400,29 @@ function RowAsks({ mid, item, sides, league, onCard }: { mid: Midgame; item: Mid
   const wide = v.answers.length > 2;
   /** Between two players or two sides: each answer has its face or mark and its name, in the question's own mark's room. */
   const named = v.answers.some((a) => a.person || a.team);
+  /** What's said over the question. Between two, the question takes both lines (each one's number is at their name), and once you've
+   *  tapped, what's said takes its place. */
+  const over = phase === "mine" ? "Tap the other one to change it" : item.by ? `${item.by.name}'s call` : named && phase === "ask" && v.short.length > 24 ? null : v.lead.replace(", both teams together", "");
+  const alone = named && !item.by && phase !== "ask";
   return (
     <>
       {item.by ? <Avatar id={item.by.id} name={item.by.name} size={32} /> : named ? null : <Mark v={v} sides={sides} league={league} size={32} />}
       <span aria-live="polite" className="min-w-0 flex-1" data-mid-ask={item.key} data-mid-phase={phase}>
-        <span className="type-small flex items-center gap-3 truncate text-muted-foreground">
-          {phase === "said" && others.length
-            ? others.slice(0, 2).map((x) => (
-                <span key={x.who} className="flex min-w-0 items-center gap-1">
-                  <Avatar id={x.userId ?? x.who} name={x.name} size={16} bot={x.bot} />
-                  <span className="truncate">
-                    {x.name} {labelOf(x.answer).replace(/^(Yes|No)$/, (y) => y.toLowerCase())}
-                  </span>
+        {phase === "said" && others.length ? (
+          <span className={`type-small flex text-muted-foreground ${alone ? "flex-col" : "items-center gap-3"}`}>
+            {others.slice(0, 2).map((x) => (
+              <span key={x.who} className="flex min-w-0 items-center gap-1">
+                <Avatar id={x.userId ?? x.who} name={x.name} size={16} bot={x.bot} />
+                <span className="truncate">
+                  {x.name} {labelOf(x.answer).replace(/^(Yes|No)$/, (y) => y.toLowerCase())}
                 </span>
-              ))
-            : phase === "mine"
-              ? "Tap the other one to change it"
-              : item.by
-                ? `${item.by.name}'s call`
-                : v.lead}
-        </span>
-        <b className={`font-bold leading-tight ${named && !item.by ? "line-clamp-2 text-balance" : "block truncate"} ${!item.by && !named && v.short.length <= 26 ? "type-row" : "type-small"}`}>{item.by ? item.text : v.short}</b>
+              </span>
+            ))}
+          </span>
+        ) : over ? (
+          <span className={`type-small text-muted-foreground ${alone ? "line-clamp-2 text-balance" : "block truncate"}`}>{over}</span>
+        ) : null}
+        {!alone && <b className={`font-bold leading-tight ${named && !item.by ? "line-clamp-2 text-balance" : "block truncate"} ${!item.by && !named && v.short.length <= 26 ? "type-row" : "type-small"}`}>{item.by ? item.text : v.short}</b>}
       </span>
       {wide ? (
         <button type="button" data-mid-card={item.key} onClick={onCard} className="nd-press type-button mr-3 h-11 flex-none rounded-[3px] px-4 outline-1 -outline-offset-1 outline-edge">
@@ -436,9 +438,9 @@ function RowAsks({ mid, item, sides, league, onCard }: { mid: Midgame; item: Mid
                 {named ? (
                   <span className="flex items-center gap-1.5">
                     <Mark v={{ ...v, person: a.person ?? null, team: a.team ?? null }} sides={sides} league={league} size={22} />
-                    <span className="flex min-w-0 max-w-[62px] flex-col text-left leading-tight">
+                    <span className="flex min-w-0 max-w-[84px] flex-col text-left leading-tight">
                       <b className="type-small truncate font-bold">{a.label}</b>
-                      {pc != null && <RowOdds pc={pc} />}
+                      {(pc != null || (a.has != null && !mine)) && <RowOdds pc={pc} has={a.has} />}
                     </span>
                   </span>
                 ) : (

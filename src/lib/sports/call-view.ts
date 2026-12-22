@@ -20,7 +20,8 @@ export interface CallView {
   /** The question on one line of the strip, and what it's about once you've answered ("J. Williams, rushing yards"). */
   short: string;
   title: string;
-  answers: { value: string; label: string; team?: string; person?: string }[];
+  /** `has`: what a player had as it was asked, between two. */
+  answers: { value: string; label: string; team?: string; person?: string; has?: number }[];
   /** Whose it is: a side's, or a player's by their provider id, bare. */
   team: string | null;
   person: string | null;
@@ -31,11 +32,16 @@ export interface CallView {
 const bare = (id: string) => id.replace(/^[a-z]+:/, "");
 const timeOf = (p: Play) => (p.at ? Date.parse(p.at) : NaN);
 const total = (p: Play | undefined) => Object.values(p?.score ?? {}).reduce((n, v) => n + v, 0);
-const upTo = (plays: Play[], at: number) => plays.filter((p) => !p.final && !(timeOf(p) > at));
+/** The plays there were as it was asked: up to the play it came after, where it says, else up to its time (a flagged play's moves on). */
+const upTo = (plays: Play[], at: number, make: MakeAsk) => {
+  const from = make.part?.from;
+  const i = from && "after" in from && from.after ? plays.findIndex((p) => p.id === from.after) : -1;
+  return i >= 0 ? plays.slice(0, i + 1).filter((p) => !p.final) : plays.filter((p) => !p.final && !(timeOf(p) > at));
+};
 
 /** How a call reads. `at`: when it was asked on the game's timeline (ms); `people`: the game's, for whose side a player's on. */
 export function viewOf(make: MakeAsk, at: number, plays: Play[], sides: ViewSide[], people: Record<string, { team: string | null }> = {}, league = "football/nfl"): CallView {
-  const seen = upTo(plays, at);
+  const seen = upTo(plays, at, make);
   const last = seen[seen.length - 1];
   const text = makeWords(league, make).sentence;
   const kind = callKindOf(text);
@@ -78,7 +84,7 @@ export function viewOf(make: MakeAsk, at: number, plays: Play[], sides: ViewSide
       ask: `Who has more ${unit} ${soon}?`,
       short: `More ${unit.replace(/ yards$/, "")} ${row}?`,
       title: `More ${unit}`,
-      answers: a.of.map((p) => ({ value: p.name, label: p.name, person: bare(p.id) })),
+      answers: [x, y].map((p) => ({ value: p.name, label: p.name, person: bare(p.id), has: p.has })),
     };
   }
   if (a?.kind === "outscores") {

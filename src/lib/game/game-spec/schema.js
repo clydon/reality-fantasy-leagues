@@ -2652,6 +2652,7 @@ function partProblems(s, ctx, add) {
     if (f.team !== undefined && (typeof f.team !== 'string' || !f.team)) add('part.from.team', "A team's next drive names the team");
   } else if (f.kind === 'moment') {
     if (!Number.isFinite(f.at)) add('part.from.at', 'A part starting at a moment names it (ms)');
+    if (f.after !== undefined && (typeof f.after !== 'string' || !f.after)) add('part.from.after', "A moment's play is its id");
   } else if (f.kind !== 'start') add('part.from.kind', 'A part starts at the start, a period, the next drive or a moment');
   const t = p.to;
   if (!isObj(t)) add('part.to', "A part ends at the game's end or a period's");

@@ -198,8 +198,10 @@ interface Stand {
   now: Now;
   plays: Play[];
   lines: Record<string, Stats>;
-  /** The question's window opens at the first play from this moment on. */
+  /** The question's window opens at the first play from this moment on: the first after `after`, the break's own play, for one that comes up
+   *  by itself. */
   from: number;
+  after?: string;
 }
 
 const addLines = (lines: Record<string, Stats>, p: Play) => {
@@ -270,7 +272,7 @@ function ofKind(o: PromptIn, k: PromptKind, at: Stand, used: Used): Made[] {
   const { now, plays } = at;
   const last = plays[plays.length - 1];
   const [away, home] = o.sides;
-  const from: PlayWindow["from"] = { kind: "moment", at: at.from };
+  const from: PlayWindow["from"] = { kind: "moment", at: at.from, ...(at.after ? { after: at.after } : {}) };
   const next = nextDrive(plays, o.sides);
   const call = (kind: MakeAsk["call"], part: PlayWindow, w: PartWords, ofName?: string): MakeAsk => ({ kind: "call", stat: "", call: kind, part, words: w, ...(ofName ? { ofName } : {}) });
   if (k === "drive" || k === "ends") {
@@ -410,7 +412,7 @@ export function promptsOf(o: PromptIn): CallPrompt[] {
     if ((p.period === 2 && !between && left < 75) || gone < 150 || (p.period === 4 && left < 150)) continue;
     // A call someone made: 10 minutes to itself.
     if (o.calls.some((c) => c.at <= at && at - c.at < AFTER_CALL_MS)) continue;
-    const stand: Stand = { now: { period: p.period, left, gone, between }, plays: plays.slice(0, i + 1), lines, from: at + 1 };
+    const stand: Stand = { now: { period: p.period, left, gone, between }, plays: plays.slice(0, i + 1), lines, from: at + 1, after: p.id };
     let made: Made | undefined;
     for (const k of kindsAt(kind, out)) if ((made = ofKind(o, k, stand, out).find((x) => fairOf(o, x)))) break;
     if (!made) continue;

@@ -7,7 +7,7 @@
 //
 //   const live = require("./sport-live-fixture");
 //   const world = await live.up(pool, { into: 70, speed: 1, sport: "nfl" });   // into: minutes past the first play; speed: 1 real
-//                                                    // time, 60 fast; sport: "nfl" (49ers-Cardinals) or "mlb" (Red Sox at Yankees)
+//                                                    // time, 60 fast; sport: "nfl" (49ers-Cardinals), "mlb" (Red Sox at Yankees), "nba", "nhl"
 //                                                    // game: another of the sport's recordings in tests/fixtures/espn/ in place of
 //                                                    // its default ("nfl-401873105.json": Bills at Patriots, 2026-12-06, 26-24, the
 //                                                    // couch's game; record one with record-espn.js, one call, the game final)
@@ -40,10 +40,12 @@ const fakeReddit = require("./fake-reddit");
 const { bounds } = require("./espn-replay");
 
 // Each sport's recording on its own stand-in league (`sport`: "nfl", the default; "mlb" a Wild Card game, Red Sox at Yankees, for
-// baseball's half-innings and first pitch).
+// baseball's half-innings and first pitch; "nba" and "nhl").
 const SPORTS = {
   nfl: { league: "football/zt-live", file: "nfl-401872958.json", teams: "nfl-teams.json", name: "ZT Live Football", short: "ZTLF" },
   mlb: { league: "baseball/zt-live", file: "mlb-401907924.json", teams: "mlb-teams.json", name: "ZT Live Baseball", short: "ZTLB" },
+  nba: { league: "basketball/zt-live", file: "nba-401909093.json", teams: "nba-teams.json", name: "ZT Live Basketball", short: "ZTLK" },
+  nhl: { league: "hockey/zt-live", file: "nhl-401892547.json", teams: "nhl-teams.json", name: "ZT Live Hockey", short: "ZTLH" },
 };
 const LEAGUES = Object.values(SPORTS).map((x) => x.league);
 const LEAGUE = SPORTS.nfl.league;
@@ -144,9 +146,9 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", gam
   const day = (ms) => `${new Date(ms).toLocaleDateString("en-CA", { timeZone: "America/New_York" })}T08:00Z`;
   const w = Date.now() - 3 * D;
   const weeks = Array.from({ length: 18 }, (_, i) => ({ type: 2, label: `Week ${i + 1}`, from: day(w + (i - 11) * 7 * D), to: day(w + (i - 10) * 7 * D) }));
-  // Football's calendar is weeks; baseball's, game days (every day a month either side).
+  // Football's calendar is weeks; the others', game days (every day a month either side).
   const days = Array.from({ length: 61 }, (_, i) => day(Date.now() + (i - 30) * D).slice(0, 10));
-  const calendar = which === "mlb" ? { season: 2026, label: "2026", now: 2, days, stages: [{ type: 2, name: "Regular Season", from: day(Date.now() - 30 * D), to: day(Date.now() + 30 * D) }] } : { season: 2026, label: "2026", now: 2, weeks, stages: [{ type: 2, name: "Regular Season", from: weeks[0].from, to: weeks[17].to }] };
+  const calendar = which !== "nfl" ? { season: 2026, label: "2026", now: 2, days, stages: [{ type: 2, name: "Regular Season", from: day(Date.now() - 30 * D), to: day(Date.now() + 30 * D) }] } : { season: 2026, label: "2026", now: 2, weeks, stages: [{ type: 2, name: "Regular Season", from: weeks[0].from, to: weeks[17].to }] };
   // The two teams' players' seasons, so a pick shows the picker with faces and numbers as production's does (the user, 2026-12-04,
   // round 20's story: a pool's pick fell back to names alone on the stand-in, which had no numbers).
   const snap = path.join(__dirname, "..", "..", ".ui-atlas", "fixtures", "espn", "football-nfl-2026-11-15.json");
