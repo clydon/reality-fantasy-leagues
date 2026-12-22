@@ -5,11 +5,11 @@ Written by `node scripts/game-types-grid.js open` from tools/game-types/catalog.
 sports lane's. A cell is a module's at one view and one state; one shared by several tiles is listed once, under the most played
 tile that draws it. P partly built, D designed, M missing. The thin views come first, then the tiles most played first.
 
-Open: 188 cells (113 missing, 75 partly, 0 designed). Rerun after every part.
+Open: 168 cells (102 missing, 66 partly, 0 designed). Rerun after every part.
 
 | View | Modules with an open cell |
 |---|---|
-| Bell + push | 13 |
+| Bell + push | 0 |
 | Reveal's game slide | 0 |
 | Home plate + strip | 4 |
 | Watch along: chip + row | 11 |
@@ -20,21 +20,7 @@ Open: 188 cells (113 missing, 75 partly, 0 designed). Rerun after every part.
 
 ## Bell + push
 
-| First tile | Module | Open states | Also drawn by |
-|---|---|---|---|
-| Fantasy league | Left on the bench (`bench-left`) | final **M**, end **M** | Head-to-head league |
-| Fantasy league | Why it scored (`point-why`) | mid **P**, final **P** | Outlast; Head-to-head league; Best ball |
-| Fantasy league | Waivers (claims) (`claims`) | mid **P**, final **P** |  |
-| Fantasy league | The draft board (`draft-board`) | draft **P** | Outlast; Head-to-head league; Best ball; Salary cap; Out of a hat; Secret Traitors |
-| Fantasy league | The draft card (`draft-card`) | draft **P** | Outlast; Head-to-head league; Best ball; Salary cap; Out of a hat; Secret Traitors |
-| Fantasy league › Knockouts | The cut and the playoffs (`cut-line`) | mid **M** | Head-to-head league |
-| Fantasy league › Team battle | Couch teams (`teams`) | mid **P** |  |
-| Fantasy league › Race to a target | Race to a target (`race`) | final **M** |  |
-| Survival pool › Last one standing | Extras left (mulligan, buyback) (`extras`) | mid **M**, final **M** |  |
-| Survival pool › Picks for points | Fresh picks (`fresh-picks`) | mid **P** |  |
-| Survival pool › Weekly goals | Objectives (`objectives`) | mid **M**, final **M**, end **M** |  |
-| Prediction sheet › The show's calls | Calls through the episode (`live-calls`) | mid **P** |  |
-| Outlast › Bounties | What changed this season (`events`) | mid **M**, final **M** | Secret Traitors |
+Nothing open.
 
 ## Reveal's game slide
 

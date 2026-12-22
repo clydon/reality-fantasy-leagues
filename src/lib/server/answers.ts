@@ -1479,10 +1479,9 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
   // The night the show's winner is crowned, a season call's news is whether you had them, never that anyone "is out".
   const champion = r.view.castaways.find((c) => finishOf(r.view, c) === "won") ?? null;
   const words = champion && !out.length ? null : sheetNightWords(d, n, outAt);
-  // A ranking's news says who your 1st was to do what ("Your 1st went home"), never "Alexis, your 1st" (the check: 1st at what?).
-  const ranked = words ? /, your (\S+)$/.exec(words.head) : null;
+  // The finale: the first of yours to leave with no place, never a finalist ("Your 3rd finished 2nd" is its row's).
   const best = out.find((a) => a.plain && a.ask === "Went home");
-  const news = ranked ? { head: `your ${best ? (/^Your (\S+)/.exec(best.rule ?? "")?.[1] ?? ranked[1]) : ranked[1]} went home` } : words ? { head: words.head, cost: /, is out$/.test(words.head) } : null;
+  const news = words ? { head: best && /^your \S+ went home$/.test(words.head) ? `your ${/^Your (\S+)/.exec(best.rule ?? "")?.[1] ?? "pick"} went home` : words.head, cost: /, is out$/.test(words.head) } : null;
   if (out.length) return { answers: out, news, note: null };
   // Season calls: where each of yours stands once this episode is seen: the winner won, a finalist by their place, never "Out" (lane 8
   // part 1: the finale greyed out the winner you had called).
@@ -1539,7 +1538,7 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
 
 /**
  * A game of questions' night in the bell's words (lane 5, C38), from its sheet as one person has now seen it (their reveal of `seen`):
- * a sheet "3 of 4 right" / "+6 points"; a ranking "Carter, your 1st" / "+18 points"; a bank "+170" / "Bank 1,217"; season calls only
+ * a sheet "3 of 4 right" / "+6 points"; a ranking "your 1st went home" / "+18 points"; a bank "+170" / "Bank 1,217"; season calls only
  * when a call of yours went home that episode ("Jenna, your winner, is out"). Null when there's nothing of yours to say. `outAt`: the
  * episode each person went home in (the league's state), for the season calls.
  */
@@ -1555,7 +1554,7 @@ export function sheetNightWords(d: GameQuestions, seen: number, outAt: Map<strin
     const night = d.bank.nights.find((x) => x.episode === seen);
     if (!night || !night.staked) return null;
     const net = Math.round(night.net);
-    return { head: net > 0 ? `+${n0(net)}` : net < 0 ? `−${n0(-net)}` : "even on the night", body: `Bank ${n0(night.after)}` };
+    return { head: net > 0 ? `+${n0(net)}` : net < 0 ? `−${n0(-net)}` : "you broke even", body: `Bank ${n0(night.after)}` };
   }
   const known = d.questions.filter((q) => q.episode === seen && !q.ticket && mine(q) && q.verdict?.state === "known");
   const rank = known.find((q) => q.answer === "confidence");
@@ -1565,7 +1564,7 @@ export function sheetNightWords(d: GameQuestions, seen: number, outAt: Map<strin
     const right = (rank.verdict as { right?: string[] }).right ?? [];
     const boot = order.find((id) => right.includes(id));
     if (!boot) return null;
-    return { head: `${first(nameOf(boot))}, your ${ord(order.indexOf(boot) + 1)}`, body: me.earned ? points(me.earned) : "No points" };
+    return { head: `your ${ord(order.indexOf(boot) + 1)} went home`, body: me.earned ? points(me.earned) : "No points" };
   }
   if (known.length) {
     const right = known.filter((q) => mine(q)!.right).length;

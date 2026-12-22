@@ -29,7 +29,7 @@ test("a sheet: right answers of those settled, and the episode's points", () => 
 
 test("a ranking: the boot as you ranked them", () => {
   const d = read([q({ answer: "confidence", people: [me(["c3", "c1", "c2"], true, 17)] })]);
-  assert.deepEqual(sheetNightWords(d, 5, new Map()), { head: "Carter, your 2nd", body: "+17 points" });
+  assert.deepEqual(sheetNightWords(d, 5, new Map()), { head: "your 2nd went home", body: "+17 points" });
 });
 
 test("a bank: the night's net and the bank after it, whole numbers", () => {

@@ -845,7 +845,7 @@ function FeedRow({ e }: { e: FeedItem }) {
             : e.kind === "planned"
               ? "planned a watch along"
               : e.kind === "bingo"
-                ? `got a line in Ep ${e.episode} · look at their card`
+                ? `got a bingo line in Ep ${e.episode}`
                 : null;
   const body = (
     <>

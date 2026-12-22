@@ -144,24 +144,19 @@ function justProcessed(before, state) {
   return p;
 }
 
-/** "Free agency until Ep 4 airs" ("" with free agency off). */
-function freeAgencyLine(state, period) {
-  if (!W.freeAgencyOn(state)) return "";
-  const n = period.episode + 1;
-  return period.closesAt ? `Free agency until Ep ${n} airs` : `Free agency until Ep ${n}'s results`;
-}
-
 /**
  * One message per member for a week that just processed, or none for them. Not revealed: the same
  * "Waivers processed" for everyone. Revealed: who you got, or that your claims missed, or that a
  * pickup's still yours to make; nothing at all for someone the week didn't touch, except on an
  * add/drop week with free agency, where an unused add/drop is still theirs.
+ * In the bell's grammar (lane 7 part 14): the game and what happened, then what's left to do, on a line each ("Couch Cup: you got Ori" / "On
+ * your team for Ep 6"); four games that got Jelly said "You got Jelly" four times.
  */
 function processedMessages(state, period, name, people, label = null) {
   const n = period.episode;
-  const fa = freeAgencyLine(state, period);
+  const fa = W.freeAgencyOn(state);
   const base = waiversHref(state);
-  const at = where(label, name);
+  const cap = (s) => s.replace(/^./, (c) => c.toUpperCase());
   const out = [];
   // Step 2.5 (docs/PLAN-sports-ready.md): a game day's period (waivers every game day) tells only who got someone or missed: a push a
   // day to everyone ("waivers ran", "reveal first") would be noise.
@@ -170,34 +165,39 @@ function processedMessages(state, period, name, people, label = null) {
     if (m.done && !period.run.results.some((r) => r.playerId === m.playerId && (r.outcome === "got" || r.outcome === "missed"))) continue;
     if (m.seen < n) {
       if (daily) continue;
-      out.push({ userId: m.userId, message: { title: `${name} waivers ran`, body: `${at} · Reveal Ep ${n} to see every move`, url: base, run: false } });
+      out.push({ userId: m.userId, message: { title: `${name}: waivers ran`, body: [label, `reveal Ep ${n} to see every move`].filter(Boolean).join(" · "), url: base, run: false } });
       continue;
     }
     const mine = period.run.results.filter((r) => r.playerId === m.playerId);
     const got = mine.filter((r) => r.outcome === "got" && r.castawayId);
     const missed = mine.some((r) => r.outcome === "missed");
-    const owed = m.done ? 0 : W.replacementsOwed(state, m.playerId, period).count;
+    const left = m.done ? { count: 0 } : W.replacementsOwed(state, m.playerId, period);
+    const owed = left.count;
     const until = `Ep ${n + 1} ${period.closesAt ? "airs" : "is in"}`;
     const fill = W.freeAgencyOn(state)
-      ? `Choose from free agency before ${until}`
+      ? `pick a free agent before ${until}`
       : W.autoFillOn(state)
-        ? `The top free agent comes in when ${until}`
-        : "No claim, no replacement this week";
-    const stillOwed = owed ? `Still someone to replace: ${fill.replace(/^./, (c) => c.toLowerCase())}` : "";
+        ? `the top free agent comes in when ${until}`
+        : "no claim, no replacement this week";
     let title;
     let body;
     if (got.length) {
-      title = `You got ${andList(got.map((r) => firstName(state, r.castawayId)))}`;
-      body = [at, stillOwed || fa].filter(Boolean).join(" · ");
+      title = `${name}: you got ${andList(got.map((r) => firstName(state, r.castawayId)))}`;
+      body = owed ? `${owed} more to replace before ${until}` : `On your team for Ep ${n + 1}`;
     } else if (missed) {
-      title = "Your claim didn’t go through";
-      body = [at, "Someone ahead of you got there first", stillOwed || fa].filter(Boolean).join(" · ");
+      // Who it was for, their first choice (lane 7 part 14): "Your claim didn't go through" left them to work out which.
+      const wanted = [...new Set(mine.filter((r) => r.outcome === "missed").flatMap((r) => (r.passed || []).map((x) => x.castawayId)))].slice(0, 1);
+      title = `${name}: ${wanted.length ? `you didn’t get ${firstName(state, wanted[0])}` : "your claim didn’t go through"}`;
+      body = `Someone ahead of you did${owed ? ` · ${fill}` : ""}`;
     } else if (owed) {
-      title = "You still have someone to replace";
-      body = [at, fill].join(" · ");
+      title = `${name}: still ${owed === 1 ? "someone" : owed} to replace`;
+      body = cap(fill);
+    } else if (left.nobodyFree) {
+      title = `${name}: your spot stays empty`;
+      body = `Nobody free you can have before ${until}`;
     } else if (!daily && fa && W.swapsLeft(state, period, m.playerId) > 0) {
-      title = `${name} waivers ran`;
-      body = [at, fa, "Your add/drop is still unused"].join(" · ");
+      title = `${name}: swaps are still open`;
+      body = `One of yours for a free agent, until ${until}`;
     } else continue;
     out.push({ userId: m.userId, message: { title, body: body.trim(), url: `${base}/results/${n}`, run: true } });
   }
@@ -212,7 +212,7 @@ async function sendProcessed(db, leagueId, state, period, opts = {}) {
     for (const { userId, message } of msgs) {
       // Someone who's seen the episode opens the run itself; anyone else the Waivers page, which asks them to reveal first.
       const { run, ...words } = message;
-      const full = { ...words, url: link(message.url, leagueId), next: run ? runNext(season.id, leagueId) : waiversNext(season.id), tag: `waivers-${leagueId}`, seasonId: season.id };
+      const full = { ...words, url: link(message.url, leagueId), next: run ? runNext(season.id, leagueId) : waiversNext(season.id), tag: `waivers-${leagueId}`, key: `wran:${leagueId}:${period.id}:${Date.parse(period.run.at) || 0}`, seasonId: season.id };
       if (opts.log) opts.log(`${opts.dry ? "(dry) " : ""}${userId} -- ${full.title}: ${full.body}`);
       if (!opts.dry) await sendPush(db, [userId], "waivers", full, { seasonId: season.id });
     }
@@ -260,7 +260,7 @@ async function remindWaivers(db, league, now, opts = {}) {
       kind = "waiverPickup";
       // The strip's own words for the move (step 8: the same move, the same words everywhere).
       title = W.fillsSpots(state, p) ? `Fill ${owed.count === 1 ? "a spot" : `${owed.count} spots`} by ${due}` : `Replace ${andList(owed.lossIds.map((id) => firstName(state, id)))} by ${due}`;
-      body = `${at} · ${W.autoFillOn(state) ? "Forget, and the best one free comes in" : "Forget, and the spot stays empty"}`;
+      body = `${at} · ${W.autoFillOn(state) ? "Or the best one free joins your team" : "Or the spot stays empty"}`;
     } else if (!p.claimsIn.includes(m.playerId) && W.isWindow(p) && W.swapsMade(state, p, m.playerId) === 0 && W.couldSwap(state, p, m.playerId)) {
       kind = "waiverSwap";
       const k = W.swapsLeft(state, p, m.playerId);

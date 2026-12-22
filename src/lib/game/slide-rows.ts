@@ -146,6 +146,18 @@ export function extrasLeft(view: LeagueState, me: string, next: number): string 
   return xs.length ? `You can still ${xs.join(" and ")}` : null;
 }
 
+/** What a seat in a pool on lives has left, in the bell's words: "2 lives, a mulligan and a buyback left". The same reading as
+ *  extrasLeft's: a buyback past its deadline isn't said. */
+export function extrasHeld(view: LeagueState, me: string, next: number, lives: number): string {
+  const parts = S.PickEmLogic.parts(view);
+  const h = S.pickEmHistory(view, me) as { mulligans?: number; buybacks?: number };
+  const ml = parts?.mulligans ? Math.max(0, h.mulligans ?? parts.mulligans) : 0;
+  const bb = parts?.buyback && S.PickEmLogic.canBuyBack(view, parts.buyback, next) ? Math.max(0, h.buybacks ?? parts.buyback.times) : 0;
+  const some = (n: number, one: string) => (n ? [n === 1 ? `a ${one}` : `${n} ${one}s`] : []);
+  const xs = [`${lives} ${lives === 1 ? "life" : "lives"}`, ...some(ml, "mulligan"), ...some(bb, "buyback")];
+  return `${xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : xs[0]} left`;
+}
+
 export interface StageStep {
   key: string;
   name: string;

@@ -741,14 +741,16 @@ export interface EndIn {
   you: { place: number; tied: boolean; won: boolean } | null;
   how?: string | null;
   second?: string | null;
+  /** You were 2nd and the points left on your bench all season would have made up the gap (bell-night.ts benchHadIt). */
+  bench?: boolean;
   coop?: { result?: "won" | "lost" | null } | null;
   teams?: { name: string; place: number; side: string | null; you: boolean }[] | null;
 }
 
 /** A game's end as a push and a bell line (l1-views-shape.md §5: the lock screen cuts a title after a dozen letters, so who won leads,
  *  then the game; lane 7 part 12: the body says how, in Home's words without the "won" the title has said, then your finish): "Jordan won
- *  Lineup League" / "By 8 points · you were 3rd"; "You won The Market" / "By $48 · Alex was 2nd"; "You and Riley tied" / "For 1st in Pool
- *  Party"; "Your team won Tribe Lineup" / "By 6 points"; "The couch lost Together" / "No lives left". */
+ *  Lineup League" / "By 8 points · you were 3rd"; "You won The Market" / "By $48 · Alex was 2nd"; "You and Riley tied in Pool Party" /
+ *  "For 1st"; "Your team won Tribe Lineup" / "By 6 points"; "The couch lost Together" / "No lives left". */
 export function endNotice(game: string, x: EndIn): { title: string; body: string } {
   const how = x.how ? cap1(x.how.replace(/^won (?:· )?(?=by |with |last )/, "")) : null;
   const say = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(" · ") || "It's over";
@@ -759,10 +761,11 @@ export function endNotice(game: string, x: EndIn): { title: string; body: string
   const me = (x.teams ?? []).find((r) => r.you) ?? null;
   if (win && me) return me.side === win ? { title: `Your team won ${game}`, body: say(how) } : { title: `${teamNames(x.teams!, win)} won ${game}`, body: after(how, `your team was ${ordinal(me.place)}`) };
   const others = x.winners.filter((w) => w !== "You").map(first);
-  if (x.you?.won && x.winners.length > 1) return { title: `You and ${andList(others)} tied`, body: `For 1st in ${game}` };
+  if (x.you?.won && x.winners.length > 1) return { title: `You and ${andList(others)} tied in ${game}`, body: "For 1st" };
   if (x.you?.won) return { title: `You won ${game}`, body: after(how, x.second ? `${first(x.second)} was 2nd` : null) };
   if (!others.length) return { title: `${game} is over`, body: say(mine && cap1(mine)) };
   if (others.length > 1) return { title: `${andList(others)} tied in ${game}`, body: say("For 1st", mine) };
+  if (x.bench && mine) return { title: `${others[0]} won ${game}`, body: `${cap1(mine)} · your bench would've won it` };
   return { title: `${others[0]} won ${game}`, body: after(how, mine) };
 }
 

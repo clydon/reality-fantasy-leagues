@@ -129,9 +129,19 @@ game's final kept without its plays now heals at its read again (a28f838f), and 
 
 **622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
 designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
-open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316; after part 13: 221). From part 13 the grid is split with lane 8 (the main session,
+open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316; after part 13: 221; with lane 8's parts 1 and 2: 188; after part 14: 168). From part 13 the grid is split with lane 8 (the main session,
 2026-12-21): this lane has the bell and push, Home's plate and strip, and the Games row; lane 8 (C:\\Users\\conor\\rfl-release, branch
 grid-8) has the reveal's slide, the watch along and the game page.
+- **Part 14 done (session 64): the bell's night for every kind of game** (decisions.md "Lane 7, part 14"; 188 open to 168, 20 by a frame). The bell's
+  column is closed. Left from it:
+  - A bounty on the finale's eve and a secret role once it's out have no frame.
+  - "12 episodes survived" on the eve, "5 in a row" mid-season and "13 right in a row" at the end: one word for a run (the shared lead words: every
+    view).
+  - "33.5 points to go" and "44 points to the finish" in one game: the race's lead words shorten by length (leadWords).
+  - The first finale row can still wrap ("Finale next · 30.5 points to the finish · Jordan needs 16.5").
+  - The six-hour waiver reminder keeps the show's name and wraps; "waivers ran" is still what someone who hasn't revealed reads.
+  - Couch teams' margins keep two decimals at the end ("By 26.25 points").
+  - The bench in a game that counts episodes ("starting Mike would've won you Ep 12") isn't worked out: points games only.
 - **Part 13 done (session 63): Home with a real person's games** (decisions.md "Lane 7, part 13"; 316 open to 221, 60 by a frame and
   35 marked as not applying). Rows before the start, standings under a due move, a game that just ended, the season's end as rows,
   the hero's rule, and a seat out of the playoffs locked. Left from it:

@@ -737,6 +737,18 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 64, 2026-12-21: lane 7, part 14, the bell's night for every kind of game** (BACKLOG 622; decisions.md "Lane 7, part 14"; Intent
+  l7-p14-bell-intent.md (intent:articulate), PFD l7-p14-bell-pfd.md (solve), Impeccable shape l7-p14-bell-shape.md; the check
+  l7-p14-critique.md 20/32, l7-p14-pfd-eval.md 53 before / 69 after, l7-p14-cold-read.md, and one batch; story
+  https://claude.ai/artifact/Cbg9aPGA3PacxEsbqLm8DC; the grid version 23; the list 188 open to 168, 20 by a frame).
+  New: src/lib/game/bell-night.ts (bellNight, eveWords, benchHadIt: pure), season-episodes.ts nightPart (one game's reveal part for the bell) and
+  outsideSheet, push-events.ts notifyDraftDone, draftOver and draftedLine, slide-rows.ts extrasHeld. Bell keys: `ddone:<league>` (a draft's end),
+  `wran:<league>:<week>:<run>` (waivers ran: notify-prefs.ts drops that week's `wremind:`). game-types-world.js: `--eve` (Lineup League with a
+  bench to the end, a mulligan spent in Ep 12; with `--rules`, Ep 7's bounty pays alex), `waivers` (the reminder, then each week run by the app),
+  `draft --picks=3|all`. game-types-shots.js: the bell's whole list as bell-whole.png. `--rules` needs .ui-atlas/tonight-round/real-votes.json
+  (copied from rfl-release, local only). Frames .ui-atlas/stories/game-types/l7p14-before|after-*|batch-*/. Passing: tsc; eslint on the touched
+  files (clean but the world and shots scripts' own `require` lines); the unit files 3,556 of 3,558 (2 skipped); tests/bell-night.test.js new (8
+  cases). No long checks (no scoring, rulebook or ranking read changed), no migration, CARDS_FORMAT unchanged.
   **Session 63, 2026-12-21: lane 7, part 13, Home with a real person's games** (BACKLOG 622; decisions.md "Lane 7, part 13"; Intent
   l7-p13-home-intent.md (intent:articulate), PFD l7-p13-home-pfd.md (solve), Impeccable shape l7-p13-home-shape.md; the check
   l7-p13-critique.md 22/32, l7-p13-pfd-eval.md 50 before / 72 after, l7-p13-cold-read.md, and one batch; story https://claude.ai/artifact/L5Hf9hAiiY1SYoVpKAZTeB; the grid

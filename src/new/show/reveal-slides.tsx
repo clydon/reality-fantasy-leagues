@@ -377,7 +377,7 @@ function MovedLine({ x }: { x: NonNullable<RevealSlide["moved"]>[number] }) {
 /**
  * Yours on a team game's slide (lane 7 part 2, l7-p2-slide-shape.md; the one row since lane 8 part 1): a row a starter or a pick, why they
  * scored and who else started them, a tribe slot's, what a rule moved, what no row carries, then the bench's best at 55%, said as the pass
- * it cost ("Starting Ori would've passed Jordan"), best ball's as not counted.
+ * it cost ("Starting Ori would've put you 1st"), best ball's as not counted.
  */
 function Yours({ l, passes, moved = [] }: { l: NonNullable<RevealSlide["lineup"]>; passes: string | null; moved?: RevealSlide["moved"] }) {
   const people = l.starters.flatMap((x) => x.also ?? []);

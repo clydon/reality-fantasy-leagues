@@ -235,7 +235,7 @@ test("a game's end leads its push with the news, the game named once (l1-views-s
   assert.deepEqual(say("Guillotine", { winners: ["Alex"], you: at(3), how: "won · last one standing" }), ["Alex won Guillotine", "Last one standing · you were 3rd"]);
   assert.deepEqual(say("Rivals", { winners: ["Alex"], you: at(4) }), ["Alex won Rivals", "You were 4th"]);
   assert.deepEqual(say("Couch Cup", { winners: ["You"], you: won }), ["You won Couch Cup", "It's over"]);
-  assert.deepEqual(say("Pool Party", { winners: ["Riley", "You"], you: { ...won, tied: true } }), ["You and Riley tied", "For 1st in Pool Party"]);
+  assert.deepEqual(say("Pool Party", { winners: ["Riley", "You"], you: { ...won, tied: true } }), ["You and Riley tied in Pool Party", "For 1st"]);
   assert.deepEqual(say("Couch Cup", { winners: ["Riley", "Sam"], you: at(3, true) }), ["Riley and Sam tied in Couch Cup", "For 1st · you were tied 3rd"]);
   // Won together: the team, the couch.
   const teams = [["Jordan", 1, "b"], ["Sam", 1, "b"], ["Alex", 2, "a"], ["Riley", 2, "a"]].map(([name, place, side]) => ({ name, place, side, you: name === "Riley" }));

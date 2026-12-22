@@ -1033,7 +1033,7 @@ function nightOf(o: {
     const mine = table.rows.find((r) => r.you)?.after.total ?? 0;
     const safe = Math.min(...table.rows.filter((r) => !outs?.has(r.playerId) && !extra.cut!.going.includes(r.playerId)).map((r) => r.after.total));
     const from = Math.round((safe - mine) * 10) / 10;
-    Object.assign(words, { head: "you're below the cut", body: [from > 0 ? `${amountOf(from)} from safe` : "Tied at the line", `Cut after Ep ${extra.cut.after}`].join(" · ") });
+    Object.assign(words, { head: "you're below the cut", body: [from > 0 ? `${amountOf(from)} from safe` : "Tied at the line", `next cut after Ep ${extra.cut.after}`].join(" · ") });
     danger = true;
   }
   // The game's last episode: never "Still 2nd" (the check): "You won", "You finished 2nd", your team's the same.
@@ -1211,8 +1211,13 @@ export function teamNightWords(
   const bench = extra.bench && (!own || own.module === "race") && extra.lead?.module !== "teams" && above && me.after.total + extra.bench.gain > above.after.total ? extra.bench : null;
   // A night's points only where points are what it counts (episodes won or worth say their own).
   const points = own && own.module !== "race" ? null : night;
-  // The bench as the pass it cost (the check: "Ori scored 2 on your bench" read as good news), naming the seat just above.
-  if (bench) return { head, body: `Starting ${bench.name} would've passed ${above!.name.split(" ")[0]}` };
+  // The bench as the pass it cost (the check: "Ori scored 2 on your bench" read as good news)
+  // ("would've passed Jordan" read as Mike being someone else's: lane 7 part 14's cold read), so it says where it would have put you.
+  if (bench) {
+    const had = me.after.total + bench.gain;
+    const place = 1 + t.rows.filter((r) => r !== me && r.after.total > had).length;
+    return { head, body: `Starting ${bench.name} would've ${me.before.place === place && me.after.place !== place ? "kept" : "put"} you ${placeWords(place, t.rows.some((r) => r !== me && r.after.total === had)).toLowerCase()}` };
+  }
   // Worth (a market): the team's worth and the gap in dollars, the night's change when you lead.
   if (own?.module === "worth") {
     const mine = seats.find((x) => x.you)!.value;

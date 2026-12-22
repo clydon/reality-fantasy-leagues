@@ -4991,6 +4991,46 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-21 · Lane 7, part 14: the bell's night, every kind of game (the redesign lane, session 64; BACKLOG 622)
+
+At a reveal the bell says a row a game. Four kinds of game said nothing, some rows said only what happened and some only where you stood, and
+"still 1st" was the bold line of six of Alex's rows. Intent l7-p14-bell-intent.md (intent:articulate), PFD l7-p14-bell-pfd.md (solve),
+Impeccable shape l7-p14-bell-shape.md (A1 to A8, and what the check changed); the check l7-p14-critique.md (20/32, Nielsen; error prevention
+and help n/a), l7-p14-pfd-eval.md (53 before, 69 after), l7-p14-cold-read.md, all on the frames before the one batch that followed. Story
+https://claude.ai/artifact/Cbg9aPGA3PacxEsbqLm8DC; the grid version 23 (188 open to 168: 20 closed by a frame, none marked as not applying).
+
+- **One grammar: the title is what happened, the body is where it left you** ("Called It: you got 2 right" / "Still 1st · 6 points ahead of
+  Riley"). A place is the title only when it moved. The body holds 46 characters: past that the night's points go, never a name.
+- **One read with the reveal's slide,** for every kind of game (season-episodes.ts nightPart), and the bell's own grammar over it in one pure
+  place (src/lib/game/bell-night.ts). Weekly Goals, fresh picks, the show's calls and a game in stages are told now.
+- **What the title says when your place held,** the first that's true: a bounty or a secret role that moved your points ("Brady's bounty won you
+  12"), who won the episode where episodes are counted ("you won Ep 5"), a rule ("+20 points, double night"), who scored most for you
+  ("Maggie scored 5"), how many of your people are left ("2 of your 3 still in"), what your team gained ("−$14"), else the night's points.
+- **The same news in several lineup games is said once,** by the row nearest the top: the scorer, and someone who went home. The others say
+  their own points. A game of whole teams keeps its own leaver.
+- **A ranking says what the one who left earned you** ("+34 for calling Alexis"): "your 1st went home" is a loss's words in every other game. The
+  slide keeps "Your 1st went home", with its rows under it.
+- **A pool with two picks a night names whoever left** (it named the first pick, who had stayed), and says what can still save you: "2 lives and a
+  buyback left". Bought back in is "you bought back in", never "your lives ran out". Won head to head, it says who you played.
+- **Being out of a game is told once,** the night it happens. A cut to come says "next cut after Ep 6".
+- **The finale's eve:** "Finale next" is on the first game going into it only; your lives come before your place ("Your last life · tied 2nd with
+  Sam"); a semifinal is "you won the semifinal" / "You play Jordan in the final".
+- **The bench says where it would have put you** ("Starting Mike would've kept you 1st"; it was "would've passed Jordan", which read as someone
+  else's Mike). On the slide too. At the end, only to whoever came 2nd by less than their best lineups would have added: "You were 2nd · your
+  bench would've won it". **Named choice for the user:** the PFD review would keep the end's line on the game's page.
+- **Order:** a game you won, are out of or in danger in; games that ended; what you won or lost and who left; a place that moved; news; a place
+  that held.
+- **The draft's end is told** (new: "Couch Cup is drafted" / "You have Jelly, Aaliyah, Brady and Lewis"), once, to everyone but whoever's pick ended
+  it: a snake, a blind draft, an auction, a draw. It rings as a new game does, so muting a show quiets it.
+- **Waivers in the same grammar:** "Couch Cup: you got Ori" / "On your team for Ep 6"; "you didn't get Carter" / "Someone ahead of you did · pick
+  a free agent before Ep 6 airs"; "your spot stays empty"; "swaps are still open". The show's name left these lines: the game is in the title. A
+  reminder of claims due leaves the bell once that week has run, however early.
+- **Not told, on purpose:** Bingo's night (its count moves while others watch, and its lines have rows), a season call that's still in, the moment a
+  player scored for (too long for a title; the reveal and the page have it).
+- **Two small ones from the main session:** the couch's feed says "Jordan got a bingo line in Ep 5" (it said "look at their card"; the row opens the
+  card as before). Checked in the code, no change needed: "All set · 3 games start" isn't shown to someone with a draft or a first pick to make,
+  since Home's plate is their move, or the draft it waits for, first.
+
 ## 2026-12-21 · Lane 7, part 13: Home with a real person's games (the redesign lane, session 63; BACKLOG 622)
 
 Home's plate and the Games row, seen with three games at a time as a real person has them, in every state. Intent

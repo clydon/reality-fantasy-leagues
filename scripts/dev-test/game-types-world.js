@@ -36,6 +36,9 @@
 // the finale, its bounties read those votes; W14b's top scorer plays Double points on Ep 5, 12 and 13; W15 starts two of its three, so a
 // bench lasts to the end; W17 cuts every four (Ep 12's is the last); W20's seats each hold a tribe; W21 Weekly Goals (the objectives base: five goals an
 // episode, three picks, most episodes won) and W22 One From Each (an Outlast that takes at least one from each starting tribe).
+// --eve (lane 7 part 14, with --pools): what the finale's eve and the end had no witness for: W1 Lineup League starts two of its people
+// every episode, alex's best left on the bench in Ep 12 and alex 2nd by less than that (their bench's pass, and a 2nd place it cost them at the end), and W7 Nine Lives
+// has alex's one miss in Ep 12, so the mulligan is spent the night before the finale.
 // --through=7: the state's shape with results through another episode (a night whose votes research is sure of, for the bounty).
 // --held: alex one episode short of the latest results (the bell, the push and Home must say only "Episode N results are ready").
 // Real pictures (the user, 2026-12-19): real-pictures.js's made-up profile pictures, first names, the couch's league art and the
@@ -63,6 +66,13 @@
 // `settle` (lane 7 part 3): every move Home lists for that person made through the app's routes (a pool's pick, a lineup as last
 // episode's, a claim where a replacement is owed, each open question answered with its first choice), so Home shows the set plate
 // with nothing due. What a route refuses is said and left due.
+//
+//   BASE=http://localhost:3027 node scripts/dev-test/game-types-world.js waivers      (after settle: alex's claims are in)
+//   BASE=http://localhost:3027 node scripts/dev-test/game-types-world.js draft --picks=3      (the draft state; `all` finishes it)
+// `waivers` (lane 7 part 14): the bell's waiver lines by the app's own writers: the reminder six hours before (waiver-pushes.js, for whoever
+// owes a replacement and has no claim in), then each open week run by alex through the app ("You got Ori"). `draft`: the next picks of Couch
+// Cup's draft through the app, each by whoever is up (the best free by the cast's order), so the next one hears it's their turn; `all` ends
+// it and locks everyone's blind picks in Lineup League too, so both say they're drafted.
 //
 // `notices` (lane 2, l2-shape.md A6): the bell's real lines, written by the app's own writer. Each zt player who has seen the latest
 // results is put one episode back and reveals it again through the reveal route (POST /api/seasons/<id>/reveal), so the finale's
@@ -570,7 +580,7 @@ async function ruleWitnesses(pool, made, leagues, through) {
   });
 }
 
-async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false, predict = false, goals = false, short = false, rules = false, real = null, through: at = null } = {}) {
+async function up(pool, { state = "mid", held = false, art = false, pairwise = false, bestBall = true, pools = false, bets = false, predict = false, goals = false, short = false, rules = false, eve = false, real = null, through: at = null } = {}) {
   if (!STATES.includes(state)) throw new Error(`--state is one of ${STATES.join(", ")}`);
   await down(pool);
   // `through` (the Tonight round's world, tonight-round-world.js): the state's shape with results through another episode; `real`:
@@ -643,7 +653,7 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
       const g = S.gameOf(s);
       const problems = S.setGame(s, { ...g, get: { ...g.get, second: { fallback: "counts" } }, score: { ...g.score, lives: 3, mulligans: 1, buyback: { times: 1, before: null, cost: 2 } }, rank: { by: "standing" } }, {});
       if (problems.length) throw new Error(`W7: ${JSON.stringify(problems)}`);
-      handPicks(s, through, { alex: { wrong: [4, 10] }, riley: { wrong: [2, 5, 9], wrongSecond: [11] }, jordan: { wrong: [1, 3, 4, 5, 8] }, sam: { wrong: [3, 7], wrongSecond: [6, 12] } }, { second: true, ahead: ["riley", "sam"] });
+      handPicks(s, through, { alex: { wrong: eve ? [12] : [4, 10] }, riley: { wrong: [2, 5, 9], wrongSecond: [11] }, jordan: { wrong: [1, 3, 4, 5, 8] }, sam: { wrong: [3, 7], wrongSecond: [6, 12] } }, { second: true, ahead: ["riley", "sam"] });
     });
   }
   // Lane 7 part 13 (`--goals`): Start a game's Weekly goals and Head-to-head picks (start-gallery/bases.json objectives, h2hpicks).
@@ -725,7 +735,15 @@ async function up(pool, { state = "mid", held = false, art = false, pairwise = f
     });
     Object.assign(leagues, await redraftStages(pool, through));
   }
+  if (eve && state !== "draft") await setState(pool, leagues.W1, (s) => eveBench(s));
   if (rules && pairwise && pools && state !== "draft") await ruleWitnesses(pool, made, leagues, through);
+  // --eve with --rules: alex's W14 team without Brady, whom everyone holds, so Ep 7's bounty on Brady pays alex and costs the rest.
+  if (rules && eve && leagues.W14) await setState(pool, leagues.W14, (s) => {
+    const alex = s.players.find((p) => p.name.toLowerCase() === "alex").id;
+    const brady = s.castaways.find((c) => c.name.startsWith("Brady"));
+    brady.ownerIds = brady.ownerIds.filter((id) => id !== alex);
+    for (const ep of s.episodes) if (ep.lineups?.[alex]) ep.lineups[alex] = ep.lineups[alex].filter((id) => id !== brady.id);
+  });
   // Lane 5 (`--bets`, BACKLOG 607: side bets dropped, their history kept): W1 carries the side bets posted before the release, two
   // settled on Ep 4 (alex and riley right on the first, nobody on the second) and, from mid-season on, one posted on the next episode
   // with alex's call, so the page shows what stays (each episode's points) and what goes (posting, calling, the row and its sheet).
@@ -964,6 +982,101 @@ async function moves(pool, world, { call = null } = {}) {
   return out;
 }
 
+/** `--eve`'s Lineup League: two start of three, everyone's best two each episode, but alex leaves the best one out in Ep 12, and one or two other
+ *  nights go the same way so alex is 2nd by less than that. */
+function eveBench(s) {
+  const g = S.gameOf(s);
+  const problems = S.setGame(s, { ...g, count: { ...g.count, start: 2 } }, {});
+  if (problems.length) throw new Error(`W1 --eve: ${JSON.stringify(problems)}`);
+  const alex = s.players.find((p) => p.name.toLowerCase() === "alex").id;
+  const eps = s.episodes.filter((e) => Object.keys(e.lineups ?? {}).length).sort((a, b) => b.number - a.number);
+  const worth = (ep, id) => (ep.scoringEvents ?? []).filter((e) => e.castawayId === id).reduce((t, e) => t + (S.ActiveRosterLogic.eventPoints(s, e, ep.number) || 0), 0);
+  const full = new Map(eps.map((ep) => [ep.id, Object.fromEntries(Object.entries(ep.lineups).map(([pid, ids]) => [pid, [...ids].sort((a, b) => worth(ep, b) - worth(ep, a))]))]));
+  for (const ep of eps) for (const [pid, ids] of Object.entries(full.get(ep.id))) ep.lineups[pid] = ids.slice(0, 2);
+  const leave = (ep, pid) => {
+    const ids = full.get(ep.id)[pid] ?? [];
+    if (ids.length < 3) return 0;
+    ep.lineups[pid] = ids.slice(1, 3);
+    return worth(ep, ids[0]) - worth(ep, ids[2]);
+  };
+  const last = eps.find((e) => e.number === 12);
+  const cost = last ? leave(last, alex) : 0;
+  const near = () => {
+    const [a, b, c] = S.computeScores(s).sort((x, y) => y.total - x.total);
+    return b.playerId === alex && a.total > b.total && a.total - b.total < cost && b.total > c.total;
+  };
+  // One or two more nights, alex's or another's, until alex is 2nd by less than Ep 12's bench had.
+  const nights = eps.filter((e) => e.number < 12).flatMap((ep) => Object.keys(full.get(ep.id)).map((pid) => [ep, pid]));
+  const back = ([ep, pid]) => (ep.lineups[pid] = full.get(ep.id)[pid].slice(0, 2));
+  const found = () => {
+    if (near()) return true;
+    for (const x of nights) {
+      leave(...x);
+      if (near()) return true;
+      for (const y of nights) {
+        if (y === x) continue;
+        leave(...y);
+        if (near()) return true;
+        back(y);
+      }
+      back(x);
+    }
+    return false;
+  };
+  if (last && !found()) throw new Error("W1 --eve: no lineups put alex 2nd by less than the bench had");
+}
+
+/** `waivers`: see the header. */
+async function waivers(pool, world) {
+  const { api } = require("./browser");
+  const WP = require("../../src/lib/server/waiver-pushes.js");
+  const a = await api({ user: "zt_nd_alex", pass: "zt-pass-12345" });
+  const out = [];
+  for (const [w, id] of Object.entries(world.leagues)) {
+    const { rows } = await pool.query("SELECT name, state FROM leagues WHERE id = $1", [id]);
+    const state = S.migrateLeagueState(rows[0].state);
+    const p = S.WaiverLogic.enabled(state) ? S.WaiverLogic.current(state) : null;
+    if (!p || p.phase !== "open" || !p.processAt) continue;
+    const sent = await WP.remindWaivers(pool, { id, name: rows[0].name, state }, Date.parse(p.processAt) - 3 * 3600_000);
+    const r = await a.call("POST", `/api/leagues/${id}/waivers/process`, {});
+    out.push(`${w} ${rows[0].name}: ${sent} reminded, run ${r.status}${r.status === 200 ? "" : ` ${JSON.stringify(r.body).slice(0, 120)}`}`);
+  }
+  await new Promise((ok) => setTimeout(ok, 3000));
+  return out;
+}
+
+/** `draft`: see the header. */
+async function draftOn(pool, world, picks) {
+  const { api } = require("./browser");
+  if (!world.draft) throw new Error("draft: up --state=draft first");
+  const url = `/api/seasons/${world.draft.seasonId}/draft`;
+  const as = {};
+  const me = async (who) => (as[who] ??= await api({ user: `${world.draft.login}${who}`, pass: "zt-pass-12345" }));
+  const out = [];
+  for (let k = 0; picks === "all" || k < Number(picks); k++) {
+    const s = S.migrateLeagueState((await pool.query("SELECT state FROM leagues WHERE id = $1", [world.draft.leagues.outlast])).rows[0].state);
+    const turn = S.currentDraftTurn(s);
+    if (!turn || turn.isComplete) break;
+    const who = s.players.find((p) => p.id === turn.playerId).name.toLowerCase();
+    const free = s.castaways.find((c) => !(c.ownerIds ?? []).length);
+    const r = await (await me(who)).call("POST", url, { leagueId: world.draft.leagues.outlast, action: "pick", castawayId: free.id, n: turn.overallPickNumber });
+    out.push(`${who} picks ${free.name}: ${r.status}`);
+    if (r.status !== 200) break;
+  }
+  if (picks === "all") {
+    const s = S.migrateLeagueState((await pool.query("SELECT state FROM leagues WHERE id = $1", [world.draft.leagues.lineup])).rows[0].state);
+    if (!S.isDraftStarted(s)) out.push(`start: ${(await (await me("alex")).call("POST", url, { leagueId: world.draft.leagues.lineup, action: "start" })).status}`);
+    for (const [i, p] of s.players.entries()) {
+      const who = p.name.toLowerCase();
+      const team = s.castaways.filter((_, j) => j % 4 === i || j % 5 === i).slice(0, S.rosterSize(s)).map((c) => c.id);
+      const r = await (await me(who)).call("POST", url, { leagueId: world.draft.leagues.lineup, action: "lock", castawayIds: team });
+      out.push(`${who} locks ${team.length}: ${r.status}${r.status === 200 ? "" : ` ${JSON.stringify(r.body).slice(0, 120)}`}`);
+    }
+  }
+  await new Promise((ok) => setTimeout(ok, 3000));
+  return out;
+}
+
 /** `settle`: every move Home lists for `who` made through the app's own routes; returns a line a move (done, or what refused it). */
 async function settle(pool, world, { who = "alex" } = {}) {
   const { api } = require("./browser");
@@ -1072,7 +1185,7 @@ async function down(pool) {
   await nf.down(pool);
 }
 
-module.exports = { up, down, notices, moves, settle, only, STATES, WITNESS };
+module.exports = { up, down, notices, moves, settle, waivers, draftOn, only, STATES, WITNESS };
 
 /** `--real` (the main session, 2026-12-21 12:55 PM: real faces get the real season): Survivor 51 as it happened, from the Tonight
  *  round's local snapshot (tonight-round-world.js snapshot; never committed): its cast, who went home when, the finalists and the
@@ -1092,7 +1205,7 @@ if (require.main === module) {
   const cmd = args[0];
   (async () => {
     if (cmd === "up") {
-      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets"), predict: args.includes("--predict"), goals: args.includes("--goals"), short: args.includes("--short"), rules: args.includes("--rules"), through: Number(arg("through", "")) || null, real: realSeason(args.includes("--real")) });
+      const w = await up(pool, { state: arg("state", "mid"), held: args.includes("--held"), art: args.includes("--art"), pairwise: args.includes("--pairwise"), pools: args.includes("--pools"), bets: args.includes("--bets"), predict: args.includes("--predict"), goals: args.includes("--goals"), short: args.includes("--short"), rules: args.includes("--rules"), eve: args.includes("--eve"), through: Number(arg("through", "")) || null, real: realSeason(args.includes("--real")) });
       const out = arg("out", path.join(".ui-atlas", "game-types", "world.json"));
       fs.mkdirSync(path.dirname(out), { recursive: true });
       for (const n of w.notes ?? []) console.log(`[game-types] ${n}`);
@@ -1108,6 +1221,9 @@ if (require.main === module) {
     } else if (cmd === "settle") {
       const world = JSON.parse(fs.readFileSync(arg("out", path.join(".ui-atlas", "game-types", "world.json")), "utf8"));
       for (const line of await settle(pool, world, { who: arg("who", "alex") })) console.log(`[game-types] ${line}`);
+    } else if (cmd === "waivers" || cmd === "draft") {
+      const world = JSON.parse(fs.readFileSync(arg("out", path.join(".ui-atlas", "game-types", "world.json")), "utf8"));
+      for (const line of cmd === "waivers" ? await waivers(pool, world) : await draftOn(pool, world, arg("picks", "3"))) console.log(`[game-types] ${line}`);
     } else if (cmd === "only") {
       const world = JSON.parse(fs.readFileSync(arg("out", path.join(".ui-atlas", "game-types", "world.json")), "utf8"));
       const list = arg("w", "all");
