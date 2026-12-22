@@ -207,6 +207,10 @@ function playerItems(state, playerId, seenThrough) {
     const view = G.viewFor(state, playerId, seenThrough);
     return liveItems(view, playerId).filter((it) => it.kind === "lineup" || it.kind === "pick");
   }
+  // A game that's over asks nothing either: one that ends before its season (a race's finish reached, the last seat standing) still has an
+  // episode to come, and Tonight's strip asked the winner's couch for a lineup in it. Read at your mark: a move stays asked until your
+  // reveal says it ended, as a seat's going does (seat-done.js).
+  if (StateLogic.gameOver(state) && (!Number.isInteger(seenThrough) || StateLogic.gameOver(G.viewFor(state, playerId, seenThrough)))) return [];
   return [...liveItems(state, playerId, seenThrough), ...waiverItems(state, playerId, seenThrough)];
 }
 
