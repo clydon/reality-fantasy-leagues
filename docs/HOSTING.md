@@ -1181,6 +1181,10 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-22 7:22 AM ET, released on the user's word (56aeb640, gys-56aeb640-x64, migrations 0491 and 0493): release 2.1, the calls during a game, a show that opens at once, and a team's players in order** ([RELEASE-2.1.md](RELEASE-2.1.md)). Live 46 s after the upload began; 17 cards made again in 9.3 s; no errors in the log.
+  - Database connections are kept 4 quiet minutes: five were still open two minutes after the warm-up, where the release before closed them after 10 seconds. **Look the next day:** Neon's compute hours against the day before (an idle connection shouldn't hold it awake), and `[timing]` lines' `auth=` after a quiet minute (144 ms at the middle before, 32 when warm).
+  - The calls: about 4.6 asks a minute from each phone watching an NFL game along, 5 or 6 queries each; five phones through a game are about 5 minutes of the server's CPU. The first live game with them is Thursday, December 24, 8:15 PM ET.
+  - A phone keeps a show's pages (about 350 KB a season, six shows): nothing new is asked of the server, and a row is added to `user_hidden_again` each time something is hidden from someone again.
 - **2026-12-22, release 2.1 (not released yet): the calls the app asks during a football game.** `/api/sports/midgame`: 4.6 asks a minute from
   each phone on a live NFL game's watch along (every 25 s, every 5 while one's asking), 5 or 6 queries, about 120 ms live, 41 of it CPU; a
   game's plays are read for it once in half a minute an instance (about 410 ms), never on every ask. Five phones through 3.5 hours: about 5
