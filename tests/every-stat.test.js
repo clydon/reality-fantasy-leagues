@@ -157,6 +157,16 @@ test("found by the words people use, in any order and ending; a name finds its p
   assert.deepEqual(E.findPeople(b, "a"), []);
 });
 
+test("someone's found by what the show calls them, and led by it: quotes and accents aside, any word of it", () => {
+  const people = [["Chris “CT” Tamburello", "CT"], ["Rob Mariano", "Boston Rob"], ["John “Johnny Bananas” DeVenanzio", "Johnny Bananas"], ["Théo Kilby", "Kilby"], ["Cat O'Brien", "Cat"]];
+  const b = book({ people: people.map(([name, first]) => ({ name, first, photo: null, out: null, finish: null })), left: [] });
+  const found = (q) => E.findPeople(b, q).map((p) => p.first);
+  assert.deepEqual(["ct", "CT ", "boston", "rob", "mariano", "bananas", "johnny b", "theo", "Théo", "kilby", "o'brien", "chris"].map((q) => found(q).join()), ["CT", "CT", "Boston Rob", "Boston Rob", "Boston Rob", "Johnny Bananas", "Johnny Bananas", "Kilby", "Kilby", "Kilby", "Cat", "CT"]);
+  assert.deepEqual(found("anas"), [], "from the start of a word, never the middle");
+  assert.deepEqual(found("“"), []);
+  assert.equal(E.leadWords(b.by.get("won"), rank(b, "won")), "CT and Boston Rob");
+});
+
 test("a stat in a person's words: its part by the name people use, and only there", () => {
   assert.equal(E.sayStat("Tribe won the Immunity challenge", "Immunity challenge"), "Tribe won Immunity");
   assert.equal(E.sayStat("Won the Mission", "Mission"), "Won the Mission");

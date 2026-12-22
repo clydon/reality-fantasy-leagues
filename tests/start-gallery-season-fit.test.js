@@ -184,6 +184,30 @@ test("A moment someone chose is never swapped: one the season doesn't track stay
   assert.ok(C.check(chosen, DWTS).ok);
 });
 
+test("A moment only the couch can say is left out of a team game's points, never the reason there's no team game (The Traitors 5)", () => {
+  const couch = [{ id: "pickedFirst", label: "Picked first for a Mission team", defaultPoints: 1, answeredBy: "league" }, { id: "pickedLast", label: "Picked last for a Mission team", defaultPoints: { exclusive: -0.5, shared: -0.5 }, answeredBy: "league" }];
+  const ctx = T.ctxOf({ show: "The Traitors (US)", season: 5, rulebook: "traitors" });
+  const pg = C.pageFacts({ ...ctx, moments: [...ctx.moments, ...couch] }, { show: "The Traitors" });
+  for (const id of ["fantasy", "h2h", "bestball", "cap", "market", "guillotine", "picks", "race", "twist"]) {
+    // (Not an auction: none is offered until there's a room to bid in, auction-off.test.js.)
+    const s = plays(id, pg);
+    assert.deepEqual([s.score.points.pickedFirst, s.score.points.pickedLast], [0, 0], id);
+    assert.deepEqual(C.leftOut(s, pg).map((m) => m.label), couch.map((m) => m.label), id);
+    assert.equal(verdict(id, pg).state, verdict(id, TRAITORS).state, id);
+  }
+  // The rest of the show's points are untouched, and a game that scores by lasting leaves nothing out.
+  assert.deepEqual(gameOf("fantasy", pg).score.points, { ...(gameOf("fantasy", TRAITORS).score.points ?? {}), pickedFirst: 0, pickedLast: 0 });
+  assert.deepEqual(C.leftOut(plays("outlast", pg), pg), []);
+  // Changing how it scores and back, or what's shared, leaves them out again.
+  const there = C.setControl(C.setControl(gameOf("fantasy", pg), "what", "by", "place", pg), "what", "by", "moments", pg);
+  assert.deepEqual([there.score.points.pickedFirst, C.check(there, pg).ok], [0, true]);
+  // Nothing on Survivor or a show with no such moment: the game is the base's own.
+  assert.deepEqual(C.leftOut(gameOf("fantasy", TRAITORS), TRAITORS), []);
+  // Every moment the couch's word: there'd be nothing to play for, so it stays off and says why.
+  const none = C.pageFacts({ ...ctx, moments: couch }, { show: "The Traitors" });
+  assert.deepEqual([verdict("fantasy", none).state, /couch's word/.test(verdict("fantasy", none).why)], ["off", true]);
+});
+
 test("A season whose research answers no moment: the cards that need one say so in its terms", () => {
   assert.equal(SNL.moments.length, 0);
   assert.deepEqual([verdict("overunder", SNL).state, verdict("overunder", SNL).why], ["off", "This season's research answers no moment to ask it about"]);

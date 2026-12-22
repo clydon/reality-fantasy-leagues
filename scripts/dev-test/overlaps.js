@@ -12,7 +12,13 @@
 //   const { cutIn } = require("./overlaps");
 //   await cutIn(page, ["Johnny Bananas", "CT"])   -> [{ name, how, of, text, at }, ...], once each:
 //     how    ellipsis (it ends in "…"), clipped (its box ends mid-letter), off (past the screen's edge), broken (a word of it runs on to
-//            the next line)       of   the share of it that's drawn (0 to 1)       at   where: the nearest data- name, tag and classes
+//            the next line), over (whole, but wider than the place it's in)       of   the share of it that's drawn (0 to 1)
+//     at     where: the nearest data- name, tag and classes
+//
+// Faces out of line (2026-12-22): in a row of faces, one that sits higher than the others because its name takes two lines (a button
+// centres what's in it: `self-start` holds it to the top).
+//   const { offLine } = require("./overlaps");
+//   await offLine(page)   -> [[words, pixels], ...]
 // Reports; never fails a run by itself.
 
 const inView = (h) => {
@@ -166,14 +172,20 @@ const cut = (names) => {
           drawn = rects.reduce((t, r) => t + Math.max(0, Math.min(r.right, innerWidth) - Math.max(r.left, 0)), 0);
         }
         if (!how) {
-          let at = i;
-          for (const word of name.split(" ")) {
+          // The place it's in: the first block around it that isn't the measured line itself (ui/fit-line.tsx).
+          let box = el;
+          while (box !== document.body && /^inline/.test(getComputedStyle(box).display)) box = box.parentElement;
+          const b = box.getBoundingClientRect();
+          if (b.width > 1 && !side && rects.some((r) => r.right > b.right + 2 || r.left < b.left - 2)) how = "over";
+        }
+        if (!how) {
+          // At a space or after a hyphen is where a name may break.
+          for (const word of name.matchAll(/[^\s-]+-?/g)) {
             const w = document.createRange();
-            w.setStart(n, at);
-            w.setEnd(n, at + word.length);
+            w.setStart(n, i + word.index);
+            w.setEnd(n, i + word.index + word[0].length);
             const tops = [...w.getClientRects()].filter((r) => r.width > 0.5).map((r) => r.top);
             if (tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 4) how = "broken";
-            at += word.length + 1;
           }
         }
         // None of it drawn: another week's pane of a pager, or a fold that's shut. Not a cut.
@@ -191,4 +203,37 @@ async function cutIn(p, names) {
   return p.evaluate(cut, names);
 }
 
-module.exports = { overlapsIn, overlapsDown, cutIn };
+const rows = () => {
+  // A square that centres its face and its name on purpose (a pool's picks) isn't a row of faces.
+  const centred = (face, cell) => {
+    for (let e = face.parentElement; e; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.alignContent === "center" || (/flex/.test(cs.display) && cs.justifyContent === "center")) return true;
+      if (e === cell) return false;
+    }
+    return false;
+  };
+  const out = [];
+  for (const grid of document.querySelectorAll("*")) {
+    if (!/grid$/.test(getComputedStyle(grid).display) || grid.children.length < 2) continue;
+    const by = new Map();
+    for (const c of grid.children) {
+      const face = c.querySelector("img");
+      const [a, b] = [c.getBoundingClientRect(), face?.getBoundingClientRect()];
+      if (!b || !b.height || centred(face, c)) continue;
+      by.set(Math.round(a.top), [...(by.get(Math.round(a.top)) ?? []), [c.innerText.trim().replace(/\s+/g, " ").slice(0, 40), b.top]]);
+    }
+    for (const row of by.values()) {
+      const tops = row.map(([, t]) => t).sort((x, y) => x - y);
+      const usual = tops[Math.floor(tops.length / 2)];
+      // (A line of a name at most: faces a chart stands at different heights are meant to be.)
+      for (const [words, t] of row) if (Math.abs(t - usual) > 3 && Math.abs(t - usual) < 20) out.push([words, Math.round((t - usual) * 10) / 10]);
+    }
+  }
+  return out;
+};
+async function offLine(p) {
+  return p.evaluate(rows).catch(() => []);
+}
+
+module.exports = { overlapsIn, overlapsDown, cutIn, offLine };

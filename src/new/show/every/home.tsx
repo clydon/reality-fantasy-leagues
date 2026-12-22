@@ -7,6 +7,7 @@ import { ChevronDown, ChevronRight, Crown, Search, Table2, X } from "lucide-reac
 import { allOf, findPeople, findStats, leadWords, missingOf, numberOf, rankOf, topOf, valueOf, type Person, type Standing, type Stat } from "@/lib/stats/every";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
+import { FitLine } from "../../ui/fit-line";
 import { FaceRow, Pic, press, readLately, season, useSeat, type Ctx } from "./pieces";
 
 /** Every stat's standings over the season so far, once. */
@@ -60,13 +61,22 @@ function WinnerPlate({ p, ctx, onOpen }: { p: Person; ctx: Ctx; onOpen: () => vo
       </span>
       <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-2 pl-3.5">
         <span className="type-small font-semibold leading-none">{how?.label ?? "Winner"}</span>
-        <b className="type-caption truncate text-num-lead leading-none">{p.first}</b>
+        <PlateLine>{p.first}</PlateLine>
       </span>
       <Crown className="mr-1 size-6 flex-none self-center" aria-hidden />
       <ChevronRight className="mr-3 size-4 flex-none self-center" aria-hidden />
     </button>
   );
 }
+
+/** Whoever a plate is about, whole on its one line, or two where even its least size won't hold them ("Johnny Bananas and Cara Maria"). */
+export const PlateLine = ({ from = 26, children }: { from?: number; children: string }) => (
+  <b className="type-caption block text-num-lead leading-none">
+    <FitLine two className="name-gap" sizes={[26, 24, 22, 20, 18, 16].filter((s) => s <= from)}>
+      {children}
+    </FitLine>
+  </b>
+);
 
 /** Who leads a favourite, as the app's lower third: the face, the stat, the name, the number. */
 function LeaderPlate({ s, ctx, rank, onOpen }: { s: Stat; ctx: Ctx; rank: Standing[]; onOpen: () => void }) {
@@ -85,7 +95,7 @@ function LeaderPlate({ s, ctx, rank, onOpen }: { s: Stat; ctx: Ctx; rank: Standi
           {s.label}
           {upTo(s, ctx)}
         </span>
-        <b className={`type-caption truncate leading-none ${top.length > 2 ? "text-num" : "text-num-lead"}`}>{top.length > 2 ? `${top[0].first} and ${top.length - 1} more` : leadWords(s, rank).replace(/^Only /, "")}</b>
+        <PlateLine from={top.length > 2 ? 22 : 26}>{top.length > 2 ? `${top[0].first} and ${top.length - 1} more` : leadWords(s, rank).replace(/^Only /, "")}</PlateLine>
       </span>
       <b className="type-num flex min-w-[64px] flex-none items-center justify-end pr-1.5 text-headline-card [word-spacing:.12em]">{numberOf(s, rank[0])}</b>
       <ChevronRight className="mr-3 size-4 flex-none self-center text-plate-muted" aria-hidden />

@@ -4,8 +4,10 @@ import { useLayoutEffect, useRef, type CSSProperties } from "react";
 
 /** One line of words that's never cut: the largest of `sizes` (px, largest first) that fits its box, measured; past the smallest it
  *  runs over its box rather than lose a letter or, with `two`, goes on two lines, broken at its space or its hyphen, at the largest
- *  size its longest word fits. For a name or a mark in a fixed small space (the watch along's cast rail). */
-export function FitLine({ sizes, two = false, className = "", style, children }: { sizes: number[]; two?: boolean; className?: string; style?: CSSProperties; children: string }) {
+ *  size its longest word fits. For a name or a mark in a fixed small space (the watch along's cast rail). `two="first"`: it wraps at
+ *  the full size, and only a word too long for the box steps it down (a name over a picture, as big as the others beside it).
+ *  `least`: how much further than `sizes` one word too long for the box may go, before it runs over. `leading`: between its lines. */
+export function FitLine({ sizes, two = false, least, leading = 1.1, className = "", style, children }: { sizes: number[]; two?: boolean | "first"; least?: number; leading?: number; className?: string; style?: CSSProperties; children: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   const key = sizes.join(",");
   useLayoutEffect(() => {
@@ -13,12 +15,15 @@ export function FitLine({ sizes, two = false, className = "", style, children }:
     const box = el?.parentElement;
     if (!el || !box) return;
     const all = key.split(",").map(Number);
+    const low = all[all.length - 1];
+    const further = [...all, ...Array.from({ length: Math.max(0, low - (least ?? low)) }, (_, i) => low - 1 - i)];
+    const wraps = !!two && /[\s-]/.test(children);
     const fit = () => {
-      for (const wrap of two && /[\s-]/.test(children) ? [false, true] : [false]) {
+      for (const wrap of wraps ? (two === "first" ? [true] : [false, true]) : [false]) {
         // (Unset for one line, the class's own: a page of names that all fit is measured in one go, nothing written between.)
         el.style.whiteSpace = wrap ? "normal" : "";
-        el.style.lineHeight = wrap ? "1.1" : "";
-        for (const s of all) {
+        el.style.lineHeight = wrap ? String(leading) : "";
+        for (const s of wrap === wraps ? further : all) {
           el.style.fontSize = `${s}px`;
           if (el.offsetWidth <= box.clientWidth) return;
         }
@@ -31,9 +36,10 @@ export function FitLine({ sizes, two = false, className = "", style, children }:
     return () => {
       on = false;
     };
-  }, [children, key, two]);
+  }, [children, key, two, least, leading]);
   return (
-    <span ref={ref} className={`inline-block whitespace-nowrap ${className}`} style={{ fontSize: sizes[0], ...style }}>
+    // (Whatever's around it may break a word anywhere, a sheet's head among them: here that would pass for fitting.)
+    <span ref={ref} className={`inline-block whitespace-nowrap [overflow-wrap:normal] ${className}`} style={{ fontSize: sizes[0], ...style }}>
       {children}
     </span>
   );
@@ -41,11 +47,15 @@ export function FitLine({ sizes, two = false, className = "", style, children }:
 
 /** What someone goes by where room is short (under their face, in a narrow column), never cut: `px` is its size there, which steps down a
  *  little, never under 10, then it takes two lines ("Johnny Bananas", "Smith-Njigba" under a small face). Goes inside the block that sets
- *  its look and its width, which doesn't truncate. In the condensed caps its words stand apart (globals.css name-gap), measured so. */
-export function FitName({ px, children }: { px: number; children: string }) {
+ *  its look and its width, which doesn't truncate. In the condensed caps its words stand apart (globals.css name-gap), measured so.
+ *  `least`: in a very narrow column, how far one long word may step down (FitLine's). */
+export function FitName({ px, least, children }: { px: number; least?: number; children: string }) {
   return (
-    <FitLine two className="name-gap" sizes={[px, px - 1, px - 2].filter((s) => s >= 10)}>
+    <FitLine two least={least} className="name-gap" sizes={[px, px - 1, px - 2].filter((s) => s >= 10)}>
       {children}
     </FitLine>
   );
 }
+/** How wide a column under faces is for what these people go by, at the small type's least (10 px): two words take two lines, so the longest
+ *  word of them decides; never under `least`. */
+export const roomFor = (names: string[], least: number) => Math.max(least, Math.ceil(5.2 * Math.max(0, ...names.flatMap((n) => n.split(/[\s-]+/)).map((w) => w.length))) + 2);

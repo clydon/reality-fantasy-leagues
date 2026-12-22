@@ -31,7 +31,7 @@ five lines and takes about 8 minutes; the full output is in `~/.gys/releases/<co
 
 | | |
 |---|---|
-| `bash scripts/server/status.sh` | The app, the release live, memory, disk, the last hour's requests and errors, which ESPN address answers the server, the certificate, the Arm machine's retry |
+| `bash scripts/server/status.sh` | The app, the release live, memory, disk, the last hour's requests and errors, which ESPN address answers the server, the certificate |
 | `bash scripts/server/logs.sh [minutes]` | The app's errors grouped, failed (5xx) requests, the slowest requests (60 minutes by default) |
 | `bash scripts/server/rollback.sh` | Back to the release before. It doesn't undo a migration |
 | `CARDS_VERSIONS=off` (copy `off`, then `set-setting.ps1 CARDS_VERSIONS`) | Migration 0480's triggers off and no card served, with no release (docs/HOSTING.md, "Cards' way back") |
@@ -56,7 +56,7 @@ Everything in full: `ssh -i ~/.ssh/oracle-gys-app ubuntu@<server>`, then `journa
 - **A new machine:** `scp -r scripts/server ubuntu@<ip>:/tmp/gys-server && ssh ubuntu@<ip> 'sudo bash /tmp/gys-server/setup.sh'`
   (swap, the firewall, Node 24, Caddy, the app's user, logs, security updates). Oracle's network: the `gys-web` security group
   (80 and 443).
-- **When the Arm machine arrives** (the retry writes `~/.oci/a1-retry.done`): set it up as above; copy `/etc/gys/app.env` from the
+- **Moving to another machine** (the wait for Oracle's free Arm one was called off on 2026-12-22; an arm64 one would go like this): set it up as above; copy `/etc/gys/app.env` from the
   small machine to it through a pipe; put its address and `arm64` in `target.sh`; release (an arm64 build here runs emulated and is
   slow: build on the Arm machine itself if that's quicker); install the Caddyfile; point the two DNS records at it; stop the small
   machine once the new one has served a day.

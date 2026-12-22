@@ -78,6 +78,11 @@ const GROUP_SLICES = {
   league_rulings: "league_id = ANY($L::uuid[])",
   fact_sources: "decision_id IN (SELECT id FROM season_decisions WHERE season_id = ANY($S::uuid[]))",
   fact_disputes: "season_id = ANY($S::uuid[])",
+  // Results put right from the Episodes tab (0492): every fix to its seasons, whoever sent it, as the flags are; the second opinions its own
+  // couches asked for.
+  result_fixes: "season_id = ANY($S::uuid[])",
+  result_fix_people: "fix_id IN (SELECT id FROM result_fixes WHERE season_id = ANY($S::uuid[]))",
+  result_opinions: `season_id = ANY($S::uuid[]) AND couch_id IN ${COUCHES}`,
   // Rulebooks (0107, backed up since step 6b part 2): the seasons' and the leagues' own, every library one (the
   // starting points they come from: a handful), their edits and suggested fixes, and what the desk changed about any
   // of it (0113: an entity id, no foreign key), the site's settings with it.

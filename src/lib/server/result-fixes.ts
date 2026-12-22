@@ -3,6 +3,7 @@ import { calledOf } from "@/lib/game/cast-name.js";
 import { toldOf, type FixMoved, type FixSeat, type Names } from "@/lib/game/fix-words";
 import StateLogic from "@/lib/game/state-logic.js";
 import { buildQuestion, makeClaims } from "@/lib/game/formats/answer-codes.js";
+import { calledIn, whoIs } from "@/lib/game/formats/cast-listed.js";
 import { storedNames } from "@/lib/game/formats/rulebook-entry.js";
 import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
 import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
@@ -221,8 +222,8 @@ async function resolve(seasonId: string, body: FixBody, o: { here?: boolean } = 
   if (!Number.isInteger(episode) || episode < 1) throw new HttpError(400, "Which episode?");
   const verb = body.verb as FixVerb;
   if (!VERBS.has(verb)) throw new HttpError(400, "What's wrong with it?");
-  const [{ rows: cast }, format, groups, book] = await Promise.all([
-    pool.query<{ name: string }>("SELECT name FROM season_cast WHERE season_id = $1", [seasonId]),
+  const [cast, format, groups, book] = await Promise.all([
+    castOf(seasonId),
     seasonFormat(pool, seasonId, { episode }) as Promise<{ data: { events: { id: string; implied?: boolean }[]; exitMethods: string[] } }>,
     seasonGroups(seasonId),
     overBook(seasonId),
@@ -230,6 +231,8 @@ async function resolve(seasonId: string, body: FixBody, o: { here?: boolean } = 
   const exileType = exileIn(book);
   const live = await liveOf(pool, seasonId, episode, exileType);
   const canonical = new Map(cast.map((c) => [c.name.toLowerCase(), c.name]));
+  // Whoever it says, by their name or by what the show calls them ("Kilby").
+  const who = (said: unknown) => (typeof said === "string" ? (canonical.get(said.trim().toLowerCase()) ?? whoIs(said, cast.map((c) => c.name), calledIn(cast))) : null);
   // Whatever the page lists, which is the season's rulebook's (episodeShapes), and what the format its research asks by has besides: a rulebook
   // can name moments the format hasn't got (Survivor 51's lost votes, its Shots in the Dark), and research files those all the same.
   const named = storedNames(book.blocks as RulebookBlocks, book.aliases);
@@ -252,7 +255,7 @@ async function resolve(seasonId: string, body: FixBody, o: { here?: boolean } = 
   }
   const puts: FixChange[] = [];
   for (const p of listOf(body.puts)) {
-    const name = typeof p.name === "string" ? canonical.get(p.name.trim().toLowerCase()) : undefined;
+    const name = who(p.name);
     if (!name) throw new HttpError(400, `${typeof p.name === "string" ? p.name : "That person"} isn't in this season's cast`);
     let type = String(p.type ?? "");
     if (isExit(type)) {
@@ -581,12 +584,15 @@ const leaguesOn = async (seasonId: string) =>
 
 // ---------- told (part 3) ----------
 
+/** The season's people, each with what they go by. */
+const castOf = async (seasonId: string) => (await pool.query<{ name: string; goesBy: string | null }>('SELECT name, goes_by AS "goesBy" FROM season_cast WHERE season_id = $1', [seasonId])).rows;
+
 /** What to call this season's people and moments, in a notice. */
 async function namesFor(seasonId: string, episode: number): Promise<Names> {
-  const [{ rows: cast }, labels] = await Promise.all([pool.query<{ name: string; goes_by: string | null }>("SELECT name, goes_by FROM season_cast WHERE season_id = $1", [seasonId]), labelsOf(seasonId, episode)]);
-  const by = new Map(cast.map((c) => [c.name, c.goes_by]));
+  const [cast, labels] = await Promise.all([castOf(seasonId), labelsOf(seasonId, episode)]);
+  const by = new Map(cast.map((c) => [c.name, c]));
   // A tribe asked about by its name stays whole.
-  return { call: (n) => (by.has(n) ? calledOf({ name: n, goesBy: by.get(n) ?? undefined }) : n), label: (t) => labels[t] ?? t };
+  return { call: (n) => (by.has(n) ? calledOf(by.get(n)) : n), label: (t) => labels[t] ?? t };
 }
 
 /** Tells a fix as it stands now: fixed or no change, to whoever sent it (`flagged`: or had flagged the same result) and anyone it moved; undone,
@@ -676,13 +682,13 @@ export async function fixNews(userId: string, seasonId: string, couchId: string 
 /** Each moment's words on an episode, by the show's rulebook (or its format's, where it has none). */
 const labelsOf = async (seasonId: string, episode: number): Promise<Record<string, string>> => (await shapesOf(seasonId, episode, await overBook(seasonId))).labels;
 
-/** The questions a fix asks, in the show's own words, with what to read first. */
+/** The questions a fix asks, in the show's own words and about its people as it calls them, with what to read first. */
 async function questionOf(f: FixRow) {
   const { rows } = await pool.query<{ slug: string; name: string; listing: unknown; number: number }>("SELECT s.slug, s.name, s.listing, ss.season_number AS number FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [f.season_id]);
   const s = rows[0];
-  const labels = await labelsOf(f.season_id, f.episode_number);
+  const [labels, cast] = await Promise.all([labelsOf(f.season_id, f.episode_number), castOf(f.season_id)]);
   const own = pagesFor({ name: s.name }, { season: s.number, episode: f.episode_number }) as { url: string; what?: string }[];
-  return { show: askedAs(s), season: s.number, episode: f.episode_number, claims: claimsOf(f), label: (t: string) => labels[t] ?? t, own };
+  return { show: askedAs(s), season: s.number, episode: f.episode_number, claims: claimsOf(f), label: (t: string) => labels[t] ?? t, called: calledIn(cast), own };
 }
 
 /** Our bot's go at a fix: asked, read and settled. Never throws; one that comes to nothing is tried again by the bot's clock (runDueFix). */
@@ -736,7 +742,7 @@ export async function fixByLink(user: SessionUser, id: string, origin: string): 
   const f = await fixFor(user, id);
   if (f.state !== "checking") throw new HttpError(409, "That one is settled");
   const q = await questionOf(f);
-  const book = (makeClaims as unknown as (o: Record<string, unknown>) => Book)({ claims: q.claims.map((c) => ({ id: c.id, text: claimWords(c, q.label) })), rand: serverRand });
+  const book = (makeClaims as unknown as (o: Record<string, unknown>) => Book)({ claims: q.claims.map((c) => ({ id: c.id, text: claimWords(c, q.label, q.called) })), rand: serverRand });
   const pages = [...q.own, ...(f.link ? [{ url: f.link }] : []), ...f.pages.filter((p) => p !== f.link && !q.own.some((o) => o.url === p)).map((url) => ({ url }))].slice(0, 6);
   const question = (buildQuestion as unknown as (book: Book, o: Record<string, unknown>) => string)(book, { show: q.show, season: q.season, episode: q.episode, origin: `${origin}/r`, pages });
   const code = await saveBrief(question, user.id);

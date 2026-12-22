@@ -14,6 +14,7 @@ import { paths } from "../../routes";
 import { useMe } from "../../session";
 import { Avatar } from "../../ui/bars";
 import { BusyBits, useAction } from "../../ui/busy";
+import { FitName } from "../../ui/fit-line";
 import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
 import { toast } from "../../ui/toast";
@@ -63,8 +64,10 @@ export function Moves({ w, error, head, none, places }: { w: Moved | undefined; 
             <tr>
               <th className="w-[84px] p-0" />
               {cols.map((p) => (
-                <th key={p.name} className={`truncate p-0 pb-1 pl-1 text-right text-detail ${p.you ? "font-extrabold" : "font-semibold text-muted-foreground"}`}>
-                  {p.you ? "You" : first(p.name)}
+                <th key={p.name} className={`p-0 pb-1 pl-1 text-right align-bottom text-detail ${p.you ? "font-extrabold" : "font-semibold text-muted-foreground"}`}>
+                  <span className="block">
+                    <FitName px={13} least={10}>{p.you ? "You" : first(p.name)}</FitName>
+                  </span>
                 </th>
               ))}
               {more > 0 && (
@@ -124,10 +127,10 @@ function Worths({ w, failed, games, own, nobody }: { w: Moved | undefined; faile
               ) : !w ? (
                 <span aria-busy className="ml-auto h-4 w-24 rounded-[2px] bg-secondary/60" />
               ) : had.length ? (
-                <span className="flex min-w-0 flex-1 justify-end gap-x-3.5 overflow-hidden">
+                <span className="flex min-w-0 flex-1 flex-wrap justify-end gap-x-3.5">
                   {had.slice(0, had.length > 3 ? 2 : 3).map((p) => (
-                    <span key={p.name} className="flex min-w-0 items-baseline gap-1.5">
-                      <span className={`truncate text-detail ${p.you ? "font-extrabold" : "font-semibold text-muted-foreground"}`}>{p.you ? "You" : first(p.name)}</span>
+                    <span key={p.name} className="flex items-baseline gap-1.5">
+                      <span className={`text-detail ${p.you ? "font-extrabold" : "font-semibold text-muted-foreground"}`}>{p.you ? "You" : first(p.name)}</span>
                       <b className="type-num flex-none text-body">{signed(at!.players.find((x) => x.name === p.name && x.you === p.you)!.delta)}</b>
                     </span>
                   ))}
@@ -323,7 +326,9 @@ export function PickWho({ ctx, groups, except, onPick }: { ctx: Ctx; groups: boo
         {sc.cast.filter((c) => !no.has(c.name)).map((c) => (
           <button key={c.name} type="button" data-who={c.name} onClick={() => onPick({ name: c.name, group: false, people: [c.name] })} className="nd-press flex min-w-0 flex-col items-center gap-1">
             <Pic name={c.name} ctx={ctx} size={80} />
-            <span className="w-full truncate text-center text-detail font-semibold">{call(c.name)}</span>
+            <span className="w-full text-center text-detail font-semibold">
+              <FitName px={13}>{call(c.name)}</FitName>
+            </span>
           </button>
         ))}
       </div>
@@ -803,7 +808,9 @@ function AskFace({ p, behind, ask }: { p: { id: string; name: string }; behind: 
       <span className={behind ? "opacity-40 grayscale" : ""}>
         <Avatar id={p.id} name={p.name} size={48} />
       </span>
-      <span className="w-full truncate text-center text-detail font-semibold">{p.name}</span>
+      <span className="w-full text-center text-detail font-semibold">
+        <FitName px={13} least={10}>{p.name}</FitName>
+      </span>
       {behind && <span className="-mt-1 text-badge text-muted-foreground">{behind}</span>}
     </button>
   );

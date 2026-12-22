@@ -35,7 +35,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { open, api, BASE } = require("./browser");
-const { cutIn, overlapsDown, overlapsIn } = require("./overlaps");
+const { cutIn, offLine, overlapsDown, overlapsIn } = require("./overlaps");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
@@ -543,10 +543,12 @@ async function only(w) {
     await p.context().addCookies([{ name: "gys_tour", value: "off", url: BASE }]).catch(() => {});
     let cut = [];
     let down = [];
+    let off = new Map();
     if (WORLD.names) {
       const shoot = p.screenshot.bind(p);
       p.screenshot = async (o) => {
         for (const c of await cutIn(p, WORLD.names)) cut.push({ frame: path.basename(o.path, ".png"), ...c });
+        for (const [words, by] of await offLine(p)) off.set(words, by);
         // A whole page's frame: words over words all the way down it (a name run over the next square's).
         if (o.fullPage) down.push(...(await overlapsDown(p, H).catch(() => [])));
         return shoot(o);
@@ -558,6 +560,7 @@ async function only(w) {
       const t0 = Date.now();
       cut = [];
       down = [];
+      off = new Map();
       try {
         const r = await step.go(p, dir);
         if (r === "none") {
@@ -569,7 +572,7 @@ async function only(w) {
         const words = await firstView(p);
         const over = [...(await overlapsIn(p, H).catch(() => [])), ...down];
         if (step.sheet) await sheetWhole(p, path.join(dir, `${view}${tag}-whole.png`));
-        record[`${who}/${view}${tag}`] = { words, over, ...(WORLD.names ? { cut } : {}), ms: Date.now() - t0 };
+        record[`${who}/${view}${tag}`] = { words, over, ...(WORLD.names ? { cut, off: [...off] } : {}), ms: Date.now() - t0 };
       } catch (e) {
         record[`${who}/${view}${tag}`] = { error: String(e.message || e).split("\n")[0] };
       }

@@ -249,7 +249,8 @@ type Made = Omit<CallPrompt, "id" | "at" | "until" | "text"> & { chances: number
 type Used = Pick<CallPrompt, "kind" | "team" | "people">[];
 
 /** The odds are the NFL's own (a check's stand-in league replays its games). */
-const oddsIn = (o: PromptIn) => /^football\/(nfl|zt-)/.test(o.league);
+export const saysOdds = (league: string) => /^football\/(nfl|zt-)/.test(league);
+const oddsIn = (o: PromptIn) => saysOdds(o.league);
 const lineOf = (o: PromptIn) => ({ homeBy: o.homeBy ?? null, total: o.total });
 const nearest = (xs: number[], p: (x: number) => number) => xs.reduce((a, b) => (Math.abs(p(b) - 0.5) < Math.abs(p(a) - 0.5) - 0.005 ? b : a));
 /** A side's attack this week: its passer's yards and everyone's running. */

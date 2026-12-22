@@ -6,7 +6,7 @@ import { railItems, RAIL_FEW, whoLine, type RailItem, type StreamShow } from "@/
 import { useOnNow, type Couch, type CouchShow, type Home } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
-import { airTime } from "../clock";
+import { airTime, comingTime } from "../clock";
 import { TinyFace } from "../ui/bars";
 import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
@@ -90,7 +90,7 @@ function Tag({ item }: { item: RailItem }) {
   const t = item.tag;
   const [text, tone] =
     t.kind === "drops"
-      ? [`Drops ${airTime(t.at)}`, "text-muted-foreground"]
+      ? [`Drops ${comingTime(t.at)}`, "text-muted-foreground"]
       : t.kind === "continue"
         ? [`Continue · Ep ${t.episode}`, "bg-chyron py-0.5 pl-[5px] pr-[9px] text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_6px)_100%,0_100%)]"]
         : t.kind === "new"

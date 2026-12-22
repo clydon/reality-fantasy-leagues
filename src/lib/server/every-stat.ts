@@ -13,6 +13,7 @@ import { readStates } from "./league-states";
 import type { ScoreIt } from "./score-it";
 import { seasonFactsFor, seasonTurns, type SeasonFactsFor } from "./season-stats";
 import { games } from "./show-space";
+import { voteFields, votesSql } from "./vote-records";
 
 // Castaways' Stats, one read of the season (docs/PLAN-every-stat.md; GET /api/seasons/[id]/every-stat?couch=): everything the season's
 // rulebook counts, by the show's own parts in the order it runs them; who did what on which night; each night's votes; and the points of
@@ -152,13 +153,14 @@ function partsOfSeason(f: SeasonFactsFor, has: Set<string>): PartRead[] {
 /** Each night's votes from the season's research, the answers vote-records.ts reads who voted for whom from, with the count beside them: the
  *  pages often give a count without every name. */
 async function votesIn(seasonId: string, mark: number, state: LeagueState, did: EveryStat["did"], missing: number[], parts: PartRead[], at: Map<string, number>): Promise<VoteNight[]> {
-  const defs = Formats.votesOf(StateLogic.formatOf(state));
+  const format = StateLogic.formatOf(state);
+  const defs = Formats.votesOf(format);
   const vote = parts.find((p) => p.vote)?.vote;
   if (!defs.length || !vote || mark < 1) return [];
   const { rows } = await pool.query<{ ep: number; cast: unknown }>(
-    `SELECT er.episode_number AS ep, er.payload->'castaways' AS cast FROM episode_research er JOIN show_seasons ss ON ss.show_id = er.show_id AND ss.season_number = er.season_number
+    `SELECT er.episode_number AS ep, ${votesSql("er.payload", "$3")} AS cast FROM episode_research er JOIN show_seasons ss ON ss.show_id = er.show_id AND ss.season_number = er.season_number
       WHERE ss.id = $1 AND er.source = 'combined' AND er.episode_number <= $2`,
-    [seasonId, mark]
+    [seasonId, mark, voteFields(format)]
   );
   const by = new Map(rows.map((r) => [Number(r.ep), Array.isArray(r.cast) ? (r.cast as Record<string, unknown>[]) : []]));
   const known = new Map<string, number | null>();

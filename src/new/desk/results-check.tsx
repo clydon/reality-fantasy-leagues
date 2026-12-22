@@ -534,7 +534,7 @@ export function ResultsCheck({
                               className="nd-press flex min-h-[56px] w-full items-center gap-3 px-3 py-2 text-left"
                             >
                               <Face src={p.photo} name={p.name} className="size-10 flex-none rounded-[3px]" />
-                              <b className="type-caption min-w-0 flex-1 text-[19px] tracking-[0.02em]">{p.name}</b>
+                              <b className="type-caption name-gap min-w-0 flex-1 text-[19px] tracking-[0.02em]">{p.name}</b>
                               <ChevronRight aria-hidden className="size-5 flex-none text-muted-foreground" />
                             </button>
                             {rows.map((m) => (

@@ -10,6 +10,7 @@ import { listed } from "../record/moments";
 import { useSeasonStats } from "../../data";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
+import { FitLine, FitName } from "../../ui/fit-line";
 import { Sheet } from "../../ui/sheet";
 import { useGameDrill } from "../game-sheets";
 import { upTo, useRanks } from "./home";
@@ -43,7 +44,11 @@ export function PersonPage({ ctx, p }: { ctx: Ctx; p: Person }) {
       <div className="relative isolate h-[172px] overflow-hidden bg-plate text-white">
         <Pic p={p} wide gone={p.grey} className="inset-y-0 right-0 w-[68%] [mask-image:linear-gradient(270deg,#000_52%,transparent)] [&>img]:object-[50%_14%]" />
         <span className="absolute inset-x-4 bottom-4 flex flex-col items-start gap-1.5">
-          <h1 className="type-title max-w-[70%] text-headline [overflow-wrap:anywhere] [text-shadow:0_1px_10px_rgba(0,0,0,.55)]">{p.first}</h1>
+          <h1 className="type-title w-[70%] text-headline [text-shadow:0_1px_10px_rgba(0,0,0,.55)]">
+            <FitLine two="first" leading={0.86} sizes={[40, 36, 32, 28, 24]}>
+              {p.first}
+            </FitLine>
+          </h1>
           <span className="type-row [text-shadow:0_1px_6px_rgba(0,0,0,.7)]">{how ? `${how.label}, ${ctx.episode} ${p.last}` : ctx.complete ? "" : "Still in"}</span>
         </span>
       </div>
@@ -124,7 +129,9 @@ function TheirVotes({ ctx, p, nights, onOpen }: { ctx: Ctx; p: Person; nights: n
                     {right && <i aria-hidden className="absolute inset-x-0 bottom-0 h-1 bg-good" />}
                   </span>
                   <span className="min-w-0">
-                    <span className="type-row block truncate leading-tight">{to.first}</span>
+                    <span className="type-row block leading-tight">
+                      <FitName px={15}>{to.first}</FitName>
+                    </span>
                     {right && <span className="block text-badge text-muted-foreground">Voted right</span>}
                   </span>
                 </>
@@ -166,10 +173,12 @@ function PickPerson({ open, onOpenChange, title, ctx, except, onPick }: { open: 
                 onOpenChange(false);
                 onPick(p.name);
               }}
-              className="nd-press min-w-0 text-center"
+              className="nd-press min-w-0 self-start text-center"
             >
               <Pic p={p} gone={p.grey} className="aspect-square w-full" />
-              <span className="mt-1 block truncate text-detail font-semibold">{p.first}</span>
+              <span className="mt-1 block text-detail font-semibold">
+                <FitName px={13}>{p.first}</FitName>
+              </span>
             </button>
           ))}
       </div>
@@ -202,7 +211,11 @@ export function TwoPage({ ctx, a, b }: { ctx: Ctx; a: Person; b: Person }) {
       <span aria-hidden className="absolute inset-x-0 bottom-0 h-3/5 bg-[linear-gradient(180deg,transparent,rgba(8,10,16,.86))]" />
       <span className={`absolute inset-x-3 bottom-2.5 flex items-center gap-1.5 ${side === "b" ? "flex-row-reverse" : ""}`}>
         <span className={`min-w-0 ${side === "b" ? "text-right" : ""}`}>
-          <b className="type-caption block truncate text-headline-card leading-none">{p.first}</b>
+          <b className="type-caption block text-headline-card leading-[.94]">
+            <FitLine two="first" leading={0.94} className="name-gap" sizes={[30, 27, 24, 21, 18]}>
+              {p.first}
+            </FitLine>
+          </b>
           <span className="type-small mt-1 block truncate leading-none">{wayFor(p)}</span>
         </span>
         <ChevronDown className="size-4 flex-none opacity-80" aria-hidden />

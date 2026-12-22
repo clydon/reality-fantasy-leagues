@@ -7,6 +7,7 @@ import { ArrowDown, ChevronDown } from "lucide-react";
 import { isPoints, numberOf, topOf, type Person, type Stat } from "@/lib/stats/every";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
+import { FitName } from "../../ui/fit-line";
 import { useRanks } from "./home";
 import { Pic, SubBar, press, useGlide, useSeat, type Ctx } from "./pieces";
 import { Picker } from "./stat";
@@ -84,7 +85,9 @@ export function TablePage({ ctx }: { ctx: Ctx }) {
                 <th scope="row" className="sticky left-0 z-10 border-b border-border bg-background p-0 text-left shadow-[1px_0_0_var(--border)]" style={{ minWidth: NAMES, maxWidth: NAMES }}>
                   <button type="button" onClick={() => nav.open(paths.person(seasonId, p.name))} className="nd-press flex h-11 w-full items-center gap-2 pl-4 pr-1">
                     <Pic p={p} size={28} gone={p.grey} />
-                    <span className="min-w-0 truncate text-detail font-semibold">{p.first}</span>
+                    <span className="min-w-0 flex-1 text-left text-detail font-semibold">
+                      <FitName px={13} least={10}>{p.first}</FitName>
+                    </span>
                   </button>
                 </th>
                 {cols.map((s) => {

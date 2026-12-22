@@ -29,7 +29,10 @@ const LEAGUE_TABLES = [
 const SEASON_TABLES = [
   "shows", "show_formats", "show_seasons", "season_cast", "season_cast_changes", "season_decisions",
   "season_rule_changes", "episode_research", "episode_research_items", "wiki_extractions", "season_episodes", "show_follows",
-  "fact_sources", "fact_disputes", "rulebooks", "rulebook_edits", "rulebook_suggestions", "admin_changes", "rulebook_checks",
+  "fact_sources", "fact_disputes",
+  // A result put right from the Episodes tab: who sent it, who settled it and why, and what someone said they saw.
+  "result_fixes", "result_fix_people", "result_opinions",
+  "rulebooks", "rulebook_edits", "rulebook_suggestions", "admin_changes", "rulebook_checks",
   "guide_hidden", "episode_ratings", "episode_calls", "episode_call_says", "bingo_cards", "bingo_marks", "trivia_plays",
   "watch_reactions", "episode_gifs", "live_results", "live_result_taps", "live_result_marks", "live_research_marks",
   "bot_research_runs", "ai_usage",
@@ -76,6 +79,7 @@ const NOT_KEPT = {
     cast_fills: "the hold while a season's people are asked for: the next ask makes its own",
     episode_fills: "the hold while a season's recaps are asked for: the next ask makes its own",
     stat_fills: "the hold while a season's stats are read: the next read makes its own",
+    season_name_asks: "which times the bot has been asked what a season's people go by: it asks again, and only blanks are ever filled (the names are in season_cast, kept)",
     user_last_seen: "stamped again at each person's next visit (the days they came, which count, are user_days, kept)",
   },
   // Left out on purpose.
@@ -159,6 +163,9 @@ const LATER_TABLES = {
   // then has none, whatever its migrations: `taken`, the day backups began to take a table its database already had.
   bot_research_runs: { since: "0065", fill: null, taken: "2026-12-21" },
   ai_usage: { since: "0490", fill: null, taken: "2026-12-21" },
+  result_fixes: { since: "0492", fill: null },
+  result_fix_people: { since: "0492", fill: null },
+  result_opinions: { since: "0492", fill: null },
 };
 // Missed until 2026-12-22, when the list was held against every migration: each with the migration that made it.
 const MISSED = {

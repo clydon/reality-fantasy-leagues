@@ -4,6 +4,7 @@
 // tab, each on the one read of the season (useEveryStat).
 import { useMemo, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { called } from "@/lib/game/cast-name.js";
 import { bookOf } from "@/lib/stats/every";
 import { useEveryStat } from "../../data";
 import { NavLink } from "../../nav";
@@ -23,7 +24,7 @@ export function useEvery(seasonId: string, show: ShowData, on = true): { ctx: Ct
   const complete = !!show.header && stageOf(show) === "complete";
   const book = useMemo(() => (read.data ? bookOf(read.data, complete) : null), [read.data, complete]);
   const { words, header } = show;
-  const ctx = useMemo((): Ctx | null => (book && header ? { seasonId, couchId, show, book, complete, call: (name) => book.who.get(name)?.first ?? name.split(" ")[0], ep: words.ep, episode: words.episode } : null), [book, header, seasonId, couchId, show, complete, words]);
+  const ctx = useMemo((): Ctx | null => (book && header ? { seasonId, couchId, show, book, complete, call: (name) => book.who.get(name)?.first ?? called(name), ep: words.ep, episode: words.episode } : null), [book, header, seasonId, couchId, show, complete, words]);
   return { ctx, error: read.error as Error | null, retry: () => void read.refetch() };
 }
 

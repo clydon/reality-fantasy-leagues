@@ -1,3 +1,4 @@
+import { fold } from "@/lib/game/formats/cast-listed.js";
 import { listed, partName, sum, voteWords } from "@/new/show/record/moments";
 
 // Every stat of a season (docs/PLAN-every-stat.md; the design: docs/design-round/every-stat.md), worked out of one read of it
@@ -467,9 +468,10 @@ export function findStats(book: Pick<Book, "all">, q: string): Stat[] {
   };
   return book.all.filter((s) => hit(s.words) || hit(s.label)).sort((a, b) => Number(hit(b.label)) - Number(hit(a.label)));
 }
-/** People whose name was typed, from its second letter. */
+/** People whose name was typed, from its second letter: any word of it, or of what the show calls them, quotes and accents aside ("CT",
+ *  "boston", "johnny b"). */
 export function findPeople(book: Pick<Book, "people">, q: string): Person[] {
-  const said = q.trim().toLowerCase();
+  const said = fold(q);
   if (said.length < 2) return [];
-  return book.people.filter((p) => [p.name, p.first].some((n) => n.toLowerCase().startsWith(said) || n.toLowerCase().split(" ").some((x) => x.startsWith(said))));
+  return book.people.filter((p) => [p.name, p.first].some((n) => ` ${fold(n)}`.includes(` ${said}`)));
 }

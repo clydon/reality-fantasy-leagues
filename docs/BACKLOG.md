@@ -78,7 +78,14 @@ greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the 
 parts (2026-12-21, tonight-motion): the story is with the main session and the user.** On release: Survivor 51's Goes by for Danny Kilby and
 Thien An Nguyen on the desk. [M · redesign]
 
-**660. What the speed work noticed and left** (docs/PLAN-speed.md, 2026-12-22):
+**671. What the speed work noticed and left** (docs/PLAN-speed.md, 2026-12-22):
+- **Someone behind can see that a later exit was taken back:** when a fix takes out who went home in an episode they haven't seen, Home's "Set your
+  lineup (1 empty slot)" becomes 2, and a game says somebody else's lineup is or isn't whole. Release 3's code does the same (`fix-rounds.js
+  --only=behind`). It names nobody. [S]
+- **Whoever runs the games has every correction read whole on Tonight:** 244 KB from the database for Survivor 51's last hundred
+  (rulings.ts couchCorrections), where who, what and the points would do. [S]
+- **A season's rulebook is read whole by most calls** (43 KB, once each): kept while it hasn't changed, as the record's results are. Everyone who
+  writes to one would have to be looked at first. [M]
 - **`check-sports-live-points.js` no longer runs:** its draft of three a seat fails against today's season game. tests/sports-live-lines.test.js
   covers the wait; the points as a game is played have no check of their own now. [S]
 - **Reading a game's spec (`gameOf`) is about a tenth of what's left of a page's work:** worked out afresh each time it's asked. Kept by the
@@ -99,14 +106,17 @@ scripts/dev-test/time-sport-reads.js times it and checks it says the same). Left
   2026-12-22). A week's sheet is still read whole for Home while a game on its season is being played, in about half the trips.
 - **Two yellow Joins** on a week's picks for someone not playing while it still takes players: the page's own card and the sheet's line. [S]
 
-**643. Mid-game calls, later: how often by who's watching, and points on them** (the user, 2026-12-21). The picked look is
+**643. Mid-game calls, later: how often by who's watching** (the user, 2026-12-21; **points on them are built**, 2026-12-22, on `calls-points`: docs/design-round/calls-points.md). The picked look is
 built on midgame-v1 for everyone on a couch: the graphic that slides out from under the field to ask, the Calls row to watch it, about 12 a
 game (docs/design-round/midgame-calls-build.md: what lives where, the odds, the numbers). Left:
 - **How often, by who's watching:** "We should later consider something more dynamic based on how many people are watching, you could always
   dismiss or ignore." Alone or with bots, more; a couch that's making its own calls, fewer (it already waits 10 real minutes after one). [S]
-- **Points on calls:** "the ability to bet on these, and payout based on realtime (time of the bet) projections. It'll be like bonus bets,
-  everyone given 200 points to bet. You can always make a call even when you're out of points." The odds exist (call-odds.ts), and are
-  kept with each call as it was asked. [M]
+- **The chip on the other bets:** `src/new/ui/chip.tsx` is the sign for "points on it", and knows nothing of the calls. The betting pool and
+  its bonus bets could wear it: what's on an answer (show/answer-controls.tsx, the bet's own control), everyone's bets at the reveal
+  (reveal-slides.tsx, your-answers.tsx), its bank (game-page-parts.tsx). Any amount goes on a bet there, so the colours need their own rule
+  (its three kinds are half, a tap's and double), and four digits don't fit the disc. Not changed on purpose. [M · design first]
+- **Points on a call a person makes:** calls-points.md says what it would take (its odds kept, a bet beside each answer from the four places
+  one's given, what's left read there). [M]
 - **An invitation to make a call** ("Ask Casey and Sam?"), drawn in the round and not built. [S]
 - **A player who leaves the game** should call his number off. [S]
 - **Noticed, left alone:** answering a call a *person* made still joins their game, which tells its players "X joined" by push and bell
@@ -118,6 +128,10 @@ None holds the release:
 - **Kween Kong** (The Traitors, Australia, 3) reads "Kween". The show uses her whole name, and an answer that gives a whole name back is
   taken for one that says nothing (what keeps a lazy answer out). Typed once on her desk page (Override, Goes by), which takes a whole name
   now, it stands for good. [S]
+- **Fix has no box to type a name in**: "Who was it?" is a wall of faces. Whatever sends one may say the show's name ("Kilby": the server
+  finds him), so a box there would only need drawing. [S · design]
+- **A pool's Every pick** centres each square's face and name on purpose, so a face with two lines under it sits 6 px higher than its
+  row's. Held to the top, every short name would have the gap under it instead: with the grid's own pass, below. [S · design]
 - **Hide names on Reddit** covers every part of a full name and a nickname in quotes (name-cover.ts), so "Kilby" is covered; not a name
   that's in neither ("Boston Rob"'s "Boston"), nor one of two letters ("CT"). /api/reddit/episode can send `goes_by` with the names. [S]
 - **A pool's grid of picks** still cuts one long word to its 33 px square (game-page-parts.tsx Tile, games-pfd's named gap: "Sharonda");
@@ -129,7 +143,7 @@ None holds the release:
   move 2 px on 8 of them (the due strip, Home's plate). A look over the type's own pass, the draft room's bar first. [S · design]
 
 **652. Release 2.1's check: what it noticed and left** (2026-12-22; docs/RELEASE-2.1.md). None holds the release:
-- **Mid-game calls:** "Tap the other one to change it" is up two seconds, short for a slow reader (use-midgame.ts MINE_MS); the first to
+- **Mid-game calls:** an answer is yours to change for three seconds (it was two), still short for a slow reader (use-midgame.ts MINE_MS); the first to
   answer sees the others' only at the result; computer players still answer for up to two minutes after a friend joins (useWatching's 120 s).
 - **A write that waits on a refetch after it** (league-page.tsx setStarters: the save, then every read again) shows nothing meanwhile: its
   button should be a `Btn action`. [S]

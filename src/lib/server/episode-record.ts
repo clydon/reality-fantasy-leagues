@@ -8,6 +8,7 @@ import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
 import { readStates } from "./league-states";
+import { frozenForChecks } from "./request-once";
 import { overBook, shapesOf, type ScoreIt } from "./score-it";
 import { gamesHere } from "./season-games";
 import { seasonFactsFor } from "./season-stats";
@@ -84,23 +85,45 @@ interface Row {
   name: string;
   type: string;
   method: string | null;
-  sources: unknown;
+  /** The pages that reported it. */
+  pages: string[];
+}
+
+/** Seasons' results with their pages, kept while no row of theirs has changed: a season's are a quarter of a megabyte from the database (each
+ *  result's pages in full), read again by every look at the tab. Everyone's: never written to. */
+const kept = new Map<string, { version: string; rows: Row[] }>();
+const KEPT_SEASONS = 12;
+
+/** Every result of a season that counts, past anyone's mark or not (the caller stops at theirs). */
+async function rowsOf(seasonId: string): Promise<Row[]> {
+  // Any write of any row of the season moves it, its pages alone too.
+  const { rows: v } = await pool.query<{ version: string }>("SELECT count(*)::text || ':' || coalesce(sum(hashtext(d.ctid::text || d.xmin::text)::bigint), 0)::text AS version FROM season_decisions d WHERE d.season_id = $1", [seasonId]);
+  const { version } = v[0];
+  const had = kept.get(seasonId);
+  if (had?.version === version) return had.rows;
+  const { rows } = await pool.query<Omit<Row, "pages"> & { sources: unknown }>(
+    `SELECT id, episode_number AS ep, kind, COALESCE(applied->>'castawayName', castaway_name) AS name, COALESCE(applied->>'eventType', event_type, '') AS type,
+            COALESCE(applied->>'method', method) AS method, sources
+       FROM season_decisions
+      WHERE season_id = $1 AND status = 'accepted' AND kind IN ('event', 'elimination', 'group', 'exiled', 'noexit')
+      ORDER BY episode_number, (kind = 'elimination') DESC, created_at, id`,
+    [seasonId]
+  );
+  // A page's address once in memory, however many results it reported.
+  const once = new Map<string, string>();
+  const one = (u: string) => once.get(u) ?? (once.set(u, u), u);
+  const list = frozenForChecks(rows.map(({ sources, ...x }): Row => ({ ...x, pages: (Array.isArray(sources) ? sources : []).filter((u): u is string => typeof u === "string").map(one) })));
+  kept.delete(seasonId); // re-inserted last, so the oldest is the first one out
+  kept.set(seasonId, { version, rows: list });
+  if (kept.size > KEPT_SEASONS) kept.delete(kept.keys().next().value!);
+  return list;
 }
 
 export async function resultsRecord(user: SessionUser, seasonId: string, couchId: string | null): Promise<ResultsRecord> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
-  const rowsTo = (through: number) =>
-    pool.query<Row>(
-      `SELECT id, episode_number AS ep, kind, COALESCE(applied->>'castawayName', castaway_name) AS name, COALESCE(applied->>'eventType', event_type, '') AS type,
-              COALESCE(applied->>'method', method) AS method, sources
-         FROM season_decisions
-        WHERE season_id = $1 AND status = 'accepted' AND kind IN ('event', 'elimination', 'group', 'exiled', 'noexit') AND episode_number <= $2
-        ORDER BY episode_number, (kind = 'elimination') DESC, created_at, id`,
-      [seasonId, through]
-    );
   const seenRows = async () => {
-    const seen = await seenThrough(user.id, seasonId);
-    const { rows } = await rowsTo(seen === EVERYTHING ? 100_000 : seen);
+    const [seen, all] = await Promise.all([seenThrough(user.id, seasonId), rowsOf(seasonId)]);
+    const rows = all.filter((r) => r.ep <= seen);
     return { seen, rows, hands: await handsOf(rows, couchId) };
   };
   const [{ seen, rows, hands }, { rows: cast }, view, [h, rulings]] = await Promise.all([
@@ -131,8 +154,8 @@ export async function resultsRecord(user: SessionUser, seasonId: string, couchId
       name: r.name,
       type: r.kind === "exiled" ? exileType : r.kind === "event" ? r.type : "",
       method: r.method || null,
-      pages: pagesOf(r).map(page),
-      ...(pagesOf(r).length ? {} : { by: hands.get(r.id) ?? null }),
+      pages: r.pages.map(page),
+      ...(r.pages.length ? {} : { by: hands.get(r.id) ?? null }),
     }));
 
   let game: ResultsRecord["game"] = null;
@@ -171,11 +194,9 @@ export async function episodeShapes(user: SessionUser, seasonId: string, nIn: un
   return shapesOf(seasonId, n, book);
 }
 
-const pagesOf = (r: Row) => (Array.isArray(r.sources) ? r.sources : []).filter((u): u is string => typeof u === "string");
-
 /** Whoever entered each result nobody's page reports: someone on your couch by name, anyone else unnamed. */
 async function handsOf(all: Row[], couchId: string | null): Promise<Map<string, string | null>> {
-  const bare = all.filter((r) => r.kind !== "noexit" && !pagesOf(r).length);
+  const bare = all.filter((r) => r.kind !== "noexit" && !r.pages.length);
   if (!bare.length) return new Map();
   const { rows } = await pool.query<{ id: string; who: string | null }>(
     `SELECT DISTINCT ON (f.decision_id) f.decision_id AS id,

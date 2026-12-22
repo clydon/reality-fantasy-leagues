@@ -6,6 +6,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Ellipsis, Settings, Tv } from "lucide-react";
 import { useNav, NavLink } from "../../nav";
 import { paths } from "../../routes";
+import { FitLine } from "../../ui/fit-line";
 import { ShowArt } from "../../ui/show-bar";
 import { useShowColour } from "../../tune-in";
 import { colourField } from "../../sports/team-field";
@@ -57,7 +58,11 @@ export function GlassBar({ right, title, back, menu }: { right?: ReactNode; titl
     <div className="relative z-10 flex items-center gap-1.5 px-2 pt-[calc(8px+env(safe-area-inset-top,0px))]">
       <button type="button" data-back onClick={back?.onClick ?? (() => nav.back(paths.home))} className="nd-press flex h-11 max-w-[46%] flex-none items-center gap-0.5 rounded-[3px] bg-[rgba(16,14,21,.45)] pl-1 pr-2.5 text-row font-semibold text-white backdrop-blur-sm">
         <ChevronLeft className="size-5 flex-none" aria-hidden />
-        <span className="truncate">{back?.label ?? "Home"}</span>
+        <span className="min-w-0 text-left">
+          <FitLine two sizes={[15, 14, 13, 12]}>
+            {back?.label ?? "Home"}
+          </FitLine>
+        </span>
       </button>
       {/* A 2.0: the show's name as the bar's title, so the answer under it can lead (not a label over a heading). */}
       {/* A long one takes two smaller lines ("The Real Housewives of Salt Lake City 6"), never its season cut off. */}
@@ -127,7 +132,7 @@ export function OutPlate({ c, onOpen, big, narrow }: { c: NonNullable<Lab["last"
       <Photo c={c} className={`flex-none ${big ? "w-[84px]" : "w-16"}`} gone={false} />
       <span className="type-caption -mr-[13px] flex items-center bg-live py-0 pl-3 pr-[22px] text-sm tracking-[0.04em] text-live-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]">Out</span>
       <span className="flex min-w-0 flex-1 flex-col justify-center py-2 pl-5 pr-1">
-        <b className={`type-caption leading-none ${narrow ? "text-num" : "truncate text-headline-card"}`}>{c.name}</b>
+        <b className={`type-caption name-gap leading-none ${narrow ? "text-num" : "text-headline-card"}`}>{c.name}</b>
         <small className="mt-1 block text-detail text-plate-muted">{[c.method, c.place ? `finished ${nth(c.place)}` : null].filter(Boolean).join(" · ")}</small>
       </span>
       <ChevronRight className="mr-3 size-4 flex-none self-center text-plate-muted" aria-hidden />
