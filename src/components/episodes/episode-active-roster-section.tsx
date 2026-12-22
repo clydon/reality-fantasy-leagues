@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { calledOf } from "@/lib/game/cast-name.js";
 import type { Episode, LeagueState } from "@/lib/game/types";
 import StateLogic from "@/lib/game/state-logic.js";
 import { useLeagueStore, useCanManage, useMyPlayerId } from "@/lib/store";
@@ -225,13 +226,13 @@ export function EpisodeActiveRosterSection({ ep, state }: { ep: Episode; state: 
             // the lineup was set, since the scorers are right there.
             const preview = scorers
               .slice(0, 2)
-              .map((cid) => `${StateLogic.getCastaway(state, cid)?.name.split(" ")[0] ?? "?"} ${fmt(pointsOf(cid))}`)
+              .map((cid) => `${calledOf(StateLogic.getCastaway(state, cid)) || "?"} ${fmt(pointsOf(cid))}`)
               .join(" · ");
             const how = [ids.length > 0 && ids.length < activeSlots && `${ids.length} of ${activeSlots} started`, carried && "Last lineup reused"]
               .filter(Boolean)
               .join(" · ");
             // Before any scoring there's nothing to open or total: the row just says who's starting.
-            const starting = ids.map((cid) => StateLogic.getCastaway(state, cid)?.name.split(" ")[0] ?? "?").join(", ");
+            const starting = ids.map((cid) => calledOf(StateLogic.getCastaway(state, cid)) || "?").join(", ");
             const sub =
               ids.length === 0
                 ? "No lineup set"
@@ -346,7 +347,7 @@ function YouPlate({
 }) {
   const terms = useShowTerms();
   const place = `${rank.tied ? "tied " : ""}${ordinal(rank.n)} of ${of}`;
-  const topName = top ? StateLogic.getCastaway(state, top)?.name.split(" ")[0] : null;
+  const topName = top ? calledOf(StateLogic.getCastaway(state, top)) || null : null;
   return (
     <CaptionPlate
       tag="You"

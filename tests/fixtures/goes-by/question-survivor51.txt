@@ -1,0 +1,30 @@
+Search the web, then answer about the cast of Survivor season 51 (CBS, fall 2026).
+
+For each person below, what does the show itself call them, nearly every time: the name on screen under their face and in the sentences of its recaps? Give it ONLY when it isn't their first name: a surname, as "Penner" for Jonathan Penner; a nickname everyone uses, as "Boston Rob" for Rob Mariano; two first names, as "Mary Jane" for Mary Jane Smith. "" when it's their first name, and when you can't find it.
+
+It has to be the name used all season. A joke, a one-episode nickname, a headline's play on words, or what one friend calls them is "": if some pages say their first name in ordinary sentences, that's what they go by.
+
+- Aaliyah Puglia
+- Alexis Levine
+- Ana Sani
+- Brady Booker
+- Carter Krull
+- Cristian Chavez
+- Danny Kilby
+- Devin Way
+- Eric Macksoud
+- Jelly Loblack
+- Jenna Doore
+- Kristin Flickinger
+- Lewis Kelly
+- Linnea Capobianco
+- Maggie Nestor
+- Mike Pinsky
+- Ori Jean-Charles
+- Patt Cannaday
+- Rob Antonson
+- Sharonda Cox
+- Thien An Nguyen
+
+Answer with ONE JSON object and nothing else: each full name exactly as given above, what the show calls them, and "says": a short sentence from a page about the show that uses it ("" where the name is "").
+{"<full name>": {"goesBy": "", "says": ""}}

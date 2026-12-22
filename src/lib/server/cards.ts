@@ -93,7 +93,9 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // nothing (tonight-motion); `plays` (Home's hero), and the standing's words' new facts (redesign, lane 7 part 13).
 // 24: another merge's. 25: the merge of the two 23s raised it, so a card made by either is made again.
 // 26: a game's view names no moment that tells a still-in castaway's secret role (its weeks' moments and a starter's why).
-export const CARDS_FORMAT = 26;
+// 27 to 29: other branches' (2026-12-22). 30: a cast member called by the nickname in quotes in their name ("CT", never "Chris"), and
+// what they go by in the words a card is told in.
+export const CARDS_FORMAT = 30;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).

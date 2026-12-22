@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { CalendarClock, Check, CircleQuestionMark, KeyRound, Users } from "lucide-react";
+import { called } from "@/lib/game/cast-name.js";
 import { backstage, useAfterResults, type Backstage, type Correction, type PreviewLine } from "../data";
 import { Block } from "../show/parts";
 import { GuardSheet } from "../ui/guards";
@@ -16,9 +17,8 @@ import { toast } from "../ui/toast";
 // 2; Drop the ruling), and the flags sent from this couch.
 
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}`;
-const first = (name: string) => name.split(" ")[0];
 // "Brady · Found an idol"; a fact about no one ("Nobody went home", step 6c) is its label alone.
-const what = (name: string, label: string) => (name ? `${first(name)} · ${label}` : label);
+const what = (name: string, label: string) => (name ? `${called(name)} · ${label}` : label);
 
 /** "Removed: Brady · Found an idol", "Added: Devin · Found an idol", "Changed: Mike · Voted Out → Quit". */
 export function correctionTitle(c: Pick<Correction, "name" | "label" | "change" | "to">): string {

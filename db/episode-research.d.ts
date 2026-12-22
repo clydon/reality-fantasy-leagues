@@ -104,7 +104,7 @@ export function resolveResearchContext(
   pool: Pool,
   leagueId: string,
   episodeNumber: number
-): Promise<{ showId: string; showSlug: string; showName: string; season: number; seasonId: string | null; episodeNumber: number; castNames: string[]; terms: { castaways: string; castaway: string }; format: { id: string; exitMethods: string[] } }>;
+): Promise<{ showId: string; showSlug: string; showName: string; season: number; seasonId: string | null; episodeNumber: number; castNames: string[]; called: Record<string, string>; terms: { castaways: string; castaway: string }; format: { id: string; exitMethods: string[] } }>;
 
 /**
  * The commissioner panel's read: coverage for one episode of the league's season and, unless everyone
@@ -191,4 +191,4 @@ export function resolveSeasonResearchContext(
   showSlug: string,
   season: number,
   episodeNumber: number
-): Promise<{ showName: string; season: number; episodeNumber: number; castNames: string[]; terms: { castaways: string; castaway: string }; format: { id: string; exitMethods: string[] } }>;
+): Promise<{ showName: string; season: number; episodeNumber: number; castNames: string[]; called: Record<string, string>; terms: { castaways: string; castaway: string }; format: { id: string; exitMethods: string[] } }>;

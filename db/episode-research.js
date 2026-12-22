@@ -51,6 +51,7 @@ const { z } = require("zod");
 const { termsFor } = require("./wiki-sync.js");
 const StateLogic = require("../src/lib/game/state-logic.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
+const { listedAs, listedNote, whoIs, rosterOf, calledIn } = require("../src/lib/game/formats/cast-listed.js");
 // The show's game rules (docs/PLAN-show-formats.md): what the checklist asks, which contradictions to
 // flag, and which answers become which results are the format's. The run, the providers, the
 // coverage rules and the cache are the same for every format.
@@ -478,7 +479,7 @@ const BetAnswers = z
 // Provider-neutral on purpose: it says "search" and never names a tool, because the three providers
 // expose search as three different mechanisms (a server tool, a grounding flag, a search parameter)
 // and none of them needs to be told what its own search is called.
-function buildPrompt({ showName, season, episodeNumber, castNames, castGroups = {}, formatGoingIn = null, groupWord = null, terms, domains = [], format, bets = [] }) {
+function buildPrompt({ showName, season, episodeNumber, castNames, called = {}, castGroups = {}, formatGoingIn = null, groupWord = null, terms, domains = [], format, bets = [] }) {
   // The season's word for its groups when the timeline says it (F3 part 2: the context's), else the show's own.
   const group = String(groupWord || terms.tribe || "tribe").toLowerCase();
   const groupOf = (n) => (format.hasGroups && castGroups[n] ? castGroups[n] : null);
@@ -510,8 +511,9 @@ function buildPrompt({ showName, season, episodeNumber, castNames, castGroups = 
     "",
     `Research what happened in this episode and fill in the checklist for each of these ${castNames.length} ${terms.castaways}:`,
     "",
-    ...castNames.map((n, i) => `${i + 1}. ${n}` + (groupOf(n) ? ` -- ${groupOf(n)}` : "")),
+    ...castNames.map((n, i) => `${i + 1}. ${listedAs(n, called[n])}` + (groupOf(n) ? ` -- ${groupOf(n)}` : "")),
     "",
+    ...(listedNote(castNames, called) ? [listedNote(castNames, called), ""] : []),
     // Who is with whom, and any change to it, is the format section's (below) wherever it's asked: each person's new group
     // is worked out from it (F3), and newGroup is only for whoever moved and went home the same night.
     ...(anyGroups && labelsOnly(castNames, groupOf, format, formatGoingIn)
@@ -1418,10 +1420,16 @@ function sumUsage(a, b) {
 // `opts.partial` (the per-league paste, which merges): someone left unanswered is a note, not a refusal --
 // they keep whatever's stored, and the next pass is asked about just them. Still fatal if NOBODY asked
 // about was answered, which is far likelier to be wrong names than a real answer.
+// `opts.called`: what the show calls people (cast-listed.js). An entry for "Kilby" is Danny Kilby's, and takes his name on the list.
 function validateResearch(parsed, castNames, terms, format, opts = {}) {
   const problems = [];
   const fatal = [];
   const byName = new Map();
+  const answers = (name) => (parsed.castaways || []).some((e) => e && String(e.name || "").trim().toLowerCase() === name.toLowerCase());
+  for (const entry of parsed.castaways || []) {
+    const who = entry && entry.name ? whoIs(entry.name, castNames, opts.called) : null;
+    if (who && !answers(who)) entry.name = who;
+  }
 
   for (const entry of parsed.castaways || []) {
     const name = String((entry && entry.name) || "").trim();
@@ -1471,7 +1479,7 @@ function validateResearch(parsed, castNames, terms, format, opts = {}) {
   let fromState = null;
   if (parsed && parsed.formatState) {
     const asked = (name) => castNames.find((n) => n.toLowerCase() === String(name || "").trim().toLowerCase()) || null;
-    const roster = { castaways: castNames.map((name, i) => ({ id: String(i), name })) };
+    const roster = rosterOf(castNames, opts.called);
     const resolve = (name) => {
       const exact = asked(name);
       if (exact) return exact;
@@ -1644,13 +1652,14 @@ async function groupsGoingInto(pool, seasonId, episodeNumber, league = null) {
   return out;
 }
 
-async function stagedCastNames(pool, seasonId) {
-  if (!seasonId) return [];
+// The season's people, and what the show calls them where the season says (season_cast.goes_by): { names, called }.
+async function stagedCast(pool, seasonId) {
+  if (!seasonId) return { names: [], called: {} };
   const { rows } = await pool.query(
-    "SELECT name FROM season_cast WHERE season_id=$1 ORDER BY sort_order ASC, name ASC",
+    "SELECT name, goes_by AS \"goesBy\" FROM season_cast WHERE season_id=$1 ORDER BY sort_order ASC, name ASC",
     [seasonId]
   );
-  return rows.map((c) => c.name);
+  return { names: rows.map((c) => c.name), called: calledIn(rows) };
 }
 
 // The sites research may search: the show's own list (shows.research_domains, editable in its
@@ -1672,7 +1681,7 @@ function domainsFor(entry) {
 // anything. Who's gone is taken from what this season already knows -- eliminations in the cached
 // wiki extraction, and "left the game" in earlier episodes' research -- matched by name the same
 // forgiving way everything else here matches names.
-async function stillInGame(pool, showId, season, episodeNumber, castNames) {
+async function stillInGame(pool, showId, season, episodeNumber, castNames, called = {}) {
   const gone = new Set();
   const { rows: ext } = await pool.query(
     "SELECT payload FROM wiki_extractions WHERE show_id=$1 AND season_number=$2 AND kind='episodes'",
@@ -1687,7 +1696,7 @@ async function stillInGame(pool, showId, season, episodeNumber, castNames) {
   );
   for (const r of prior) for (const c of (r.payload && r.payload.castaways) || []) if (c.leftTheGame === "yes") gone.add(c.name);
 
-  const roster = { castaways: castNames.map((name, i) => ({ id: String(i), name })) };
+  const roster = rosterOf(castNames, called);
   const goneIdx = new Set();
   for (const name of gone) {
     const { castaway } = StateLogic.Core.findCastawayByName(roster, name);
@@ -1713,7 +1722,7 @@ function seasonFormatFor(entry, episodeNumber) {
   }
 }
 
-function contextFrom(entry, showSlug, season, episodeNumber, castNames, castFrom, skippedCast = []) {
+function contextFrom(entry, showSlug, season, episodeNumber, castNames, called, castFrom, skippedCast = []) {
   const { format, changes } = seasonFormatFor(entry, episodeNumber);
   return {
     domains: domainsFor(entry),
@@ -1726,6 +1735,8 @@ function contextFrom(entry, showSlug, season, episodeNumber, castNames, castFrom
     seasonName: entry.season_name || null,
     episodeNumber,
     castNames,
+    // What the show calls them, where it isn't their first name: the questions say it, and an answer's name is matched by it.
+    called,
     castFrom,
     terms: termsFor(entry).terms,
     format,
@@ -1738,7 +1749,7 @@ function contextFrom(entry, showSlug, season, episodeNumber, castNames, castFrom
 
 async function resolveSeasonResearchContext(pool, showSlug, season, episodeNumber) {
   const entry = await catalogEntry(pool, showSlug, season, `Season ${showSlug} ${season}`);
-  const castNames = await stagedCastNames(pool, entry.season_id);
+  const { names: castNames, called } = await stagedCast(pool, entry.season_id);
   if (!castNames.length) {
     // No league fallback here on purpose: the admin path has no league to borrow a roster from, and
     // researching a season whose cast nobody has staged would ask about nobody.
@@ -1747,12 +1758,12 @@ async function resolveSeasonResearchContext(pool, showSlug, season, episodeNumbe
         "the checklist is one question per person, so it needs the list of people."
     );
   }
-  const { active, skipped } = await stillInGame(pool, entry.show_id, season, episodeNumber, castNames);
+  const { active, skipped } = await stillInGame(pool, entry.show_id, season, episodeNumber, castNames, called);
   const [castGroups, timeline] = await Promise.all([
     groupsGoingInto(pool, entry.season_id, episodeNumber),
     FormatTimelines.seasonFormatTimeline(pool, { showId: entry.show_id, season, cast: castNames, before: episodeNumber }),
   ]);
-  return fromTimeline(contextFrom(entry, showSlug, season, episodeNumber, active, "season", skipped), castNames, castGroups, timeline);
+  return fromTimeline(contextFrom(entry, showSlug, season, episodeNumber, active, called, "season", skipped), castNames, castGroups, timeline);
 }
 
 // What the context reads of the format's state over time (F3 part 2; the timeline of the episodes before this one, from the
@@ -1815,10 +1826,12 @@ async function resolveResearchContext(pool, leagueId, episodeNumber) {
 
   const entry = await catalogEntry(pool, showSlug, season, `League "${league.name}"`);
   let castFrom = "season";
-  let castNames = await stagedCastNames(pool, entry.season_id);
+  let { names: castNames, called } = await stagedCast(pool, entry.season_id);
   if (!castNames.length) {
     castFrom = "league";
-    castNames = ((league.state && league.state.castaways) || []).map((c) => c.name).filter(Boolean);
+    const own = (league.state && league.state.castaways) || [];
+    castNames = own.map((c) => c.name).filter(Boolean);
+    called = calledIn(own);
   }
   if (!castNames.length) {
     throw new Error(
@@ -1826,12 +1839,12 @@ async function resolveResearchContext(pool, leagueId, episodeNumber) {
         "cast in Admin > Shows & Seasons first, or enter the cast in the league."
     );
   }
-  const { active, skipped } = await stillInGame(pool, entry.show_id, season, episodeNumber, castNames);
+  const { active, skipped } = await stillInGame(pool, entry.show_id, season, episodeNumber, castNames, called);
   const [castGroups, timeline] = await Promise.all([
     groupsGoingInto(pool, entry.season_id, episodeNumber, castFrom === "league" ? league : null),
     FormatTimelines.seasonFormatTimeline(pool, { showId: entry.show_id, season, cast: castNames, before: episodeNumber }),
   ]);
-  return { league, ...fromTimeline(contextFrom(entry, showSlug, season, episodeNumber, active, castFrom, skipped), castNames, castGroups, timeline) };
+  return { league, ...fromTimeline(contextFrom(entry, showSlug, season, episodeNumber, active, called, castFrom, skipped), castNames, castGroups, timeline) };
 }
 
 // ---------- side bets ----------
@@ -2239,8 +2252,9 @@ async function storeMergedResearch(pool, ctx, payload, provenance, mergeOpts = {
 // checklist's own people, so "Nicole" matches "Nicole Mazullo".
 // `episode` is the episode the answers are for: rules a season change added only apply from its
 // effective episode, and with no episode they don't apply at all (formats/rules.js EPISODE GATING).
-function itemsFromChecklist(entry, format, payload, episode) {
-  const roster = { castaways: ((payload && payload.castaways) || []).map((c, i) => ({ id: String(i), name: c.name })) };
+// `called`: what the show calls people, so a vote for "Kilby" is one for Danny Kilby.
+function itemsFromChecklist(entry, format, payload, episode, called = {}) {
+  const roster = rosterOf(((payload && payload.castaways) || []).map((c) => c.name), called);
   const who = (name) => {
     const { castaway } = StateLogic.Core.findCastawayByName(roster, name);
     return castaway ? castaway.id : String(name || "").trim().toLowerCase();
@@ -2282,10 +2296,10 @@ function itemsFromChecklist(entry, format, payload, episode) {
 // identity the unique index enforces, which is also what collapses two answers that imply the same
 // result (Survivor's individual and tribe reward both mean rewardWin). Computed once because the
 // answers are identical for every league on the season; only the reveal gate below varies per league.
-function candidatesFor(payload, format, episode) {
+function candidatesFor(payload, format, episode, called = {}) {
   const byKey = new Map();
   for (const entry of payload.castaways || []) {
-    for (const item of itemsFromChecklist(entry, format, payload, episode)) {
+    for (const item of itemsFromChecklist(entry, format, payload, episode, called)) {
       const key = `${item.castawayName.toLowerCase()}|${item.kind}|${item.eventType}`;
       if (!byKey.has(key)) byKey.set(key, item);
     }
@@ -2342,7 +2356,7 @@ async function researchItems(pool, seasonId, run, payload) {
     const canon = decisions.canonicalName(castState, name);
     return canon.toLowerCase() !== String(name).trim().toLowerCase() && own.has(canon.toLowerCase()) ? name : canon;
   };
-  return candidatesFor(payload, run.format, run.episodeNumber).map((c) => ({
+  return candidatesFor(payload, run.format, run.episodeNumber, run.called).map((c) => ({
     episode: run.episodeNumber,
     postMerge,
     kind: c.kind,
@@ -2940,6 +2954,7 @@ async function pastedRun(pool, ctx, episodeNumber, trimmed, opts) {
 
   const review = validateResearch(parsed, ctx.castNames, ctx.terms, ctx.format, {
     partial: !!opts.merge,
+    called: ctx.called,
     groups: ctx.castGroups,
     formatGoingIn: ctx.formatGoingIn,
     episode: episodeNumber,
@@ -3016,7 +3031,7 @@ async function runFor(pool, ctx, opts) {
 
   const cached = await cachedResearch(pool, ctx, episodeNumber, opts);
   if (cached) {
-    const review = validateResearch(cached.payload, ctx.castNames, ctx.terms, ctx.format, { groups: ctx.castGroups, formatGoingIn: ctx.formatGoingIn, episode: episodeNumber });
+    const review = validateResearch(cached.payload, ctx.castNames, ctx.terms, ctx.format, { called: ctx.called, groups: ctx.castGroups, formatGoingIn: ctx.formatGoingIn, episode: episodeNumber });
     // `id` matters even on a cache hit: staging needs a research_id to file decisions against, and
     // re-staging a cached episode must not require paying for the search again.
     return { ...ctx, ...review, payload: cached.payload, provenance: cached.provenance, cached: true, id: cached.id };
@@ -3040,7 +3055,7 @@ async function runFor(pool, ctx, opts) {
   // Stored with the bets' own wording (the model answered by number), for the suggested-answer route.
   if (bets.length) out.parsed.betAnswers = betAnswersFrom(out.parsed, bets);
 
-  const review = validateResearch(out.parsed, ctx.castNames, ctx.terms, ctx.format, { groups: ctx.castGroups, formatGoingIn: ctx.formatGoingIn, episode: episodeNumber });
+  const review = validateResearch(out.parsed, ctx.castNames, ctx.terms, ctx.format, { called: ctx.called, groups: ctx.castGroups, formatGoingIn: ctx.formatGoingIn, episode: episodeNumber });
   // Answers that strayed outside a fixed list and were set to its catch-all (validateLeniently).
   review.problems.unshift(...(out.parsed.repairs || []));
   for (const problem of review.problems) console.log(`[research] ! ${problem}`);

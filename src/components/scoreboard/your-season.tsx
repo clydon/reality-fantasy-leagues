@@ -1,5 +1,6 @@
 "use client";
 
+import { calledOf } from "@/lib/game/cast-name.js";
 import type { Castaway, LeagueState } from "@/lib/game/types";
 import StateLogic from "@/lib/game/state-logic.js";
 import { castawayEarnedStats, castawayRosterStats, castawaysEverOwned } from "@/lib/game/active-roster-rows";
@@ -56,7 +57,7 @@ export function YourSeason({ state, playerId }: { state: LeagueState; playerId: 
                 className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-muted text-[11px] font-bold text-muted-foreground [&_img]:object-top"
               />
               <span className="flex min-w-0 flex-col">
-                <span className="truncate text-[15px] font-semibold">{c.name.split(/\s+/)[0]}</span>
+                <span className="truncate text-[15px] font-semibold">{calledOf(c)}</span>
                 <span className={cn("type-num truncate text-[20px]", quiet && "text-muted-foreground")}>{value}</span>
               </span>
             </span>

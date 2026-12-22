@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronRight } from "lucide-react";
+import { calledOf } from "@/lib/game/cast-name.js";
 import type { Castaway, LeagueState, ScoreRow } from "@/lib/game/types";
 import { useCanManage, useLeagueStore, useMyPlayerId } from "@/lib/store";
 import { latestScoredEpisode } from "@/lib/game/episode-team-summary";
@@ -199,7 +200,7 @@ function ClassicBoard({ state, scores }: { state: LeagueState; scores: ScoreRow[
                           )}
                         />
                         <span className={cn("type-num text-[15px]", out ? "text-live" : "text-good")}>{castawayPoints(state, c)}</span>
-                        <span className="w-full truncate text-center text-[11px] text-muted-foreground">{c.name.split(" ")[0]}</span>
+                        <span className="w-full truncate text-center text-[11px] text-muted-foreground">{calledOf(c)}</span>
                       </span>
                     );
                   })}

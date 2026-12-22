@@ -6,9 +6,11 @@ import { Check, ChevronRight } from "lucide-react";
 import { backstage, gameAdmin, moves, useMembers, type GameSettings, type LeagueRole, type Member, type WaiverAdminGame } from "../data";
 import { Face } from "../show/parts";
 import { Btn } from "../ui/parts";
+import { FitName } from "../ui/fit-line";
 import { ComputerPlayers } from "../backstage/computer-players";
 import { ClaimFor } from "../backstage/waivers";
 import { airTime } from "../clock";
+import { called } from "@/lib/game/cast-name.js";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { manageApi, type OutOfGame } from "../settings/api";
 import { Avatar } from "../ui/bars";
@@ -353,7 +355,9 @@ function MoveFor({ leagueId, missing, who, name, onClose }: { leagueId: string; 
             return (
               <button key={o.id} type="button" data-move-option={o.id} aria-pressed={on} onClick={() => tap(o.id)} className={`nd-press flex flex-col items-center gap-1 rounded-[4px] p-1.5 ${on ? "bg-secondary outline-[1.5px] -outline-offset-[1.5px] outline-foreground" : ""}`}>
                 <Face src={o.photo} name={o.name} className="h-[60px] w-[46px] rounded-[2px] text-row" />
-                <span className="w-full truncate text-center text-detail font-semibold">{o.name.split(" ")[0]}</span>
+                <span className="w-full text-center text-detail font-semibold">
+                  <FitName px={13}>{called(o.name)}</FitName>
+                </span>
               </button>
             );
           })}

@@ -4,6 +4,7 @@ import { called as first } from "@/lib/game/cast-name.js";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Heart, ListOrdered, Ticket } from "lucide-react";
 import { Hearts } from "../ui/hearts";
+import { FitName } from "../ui/fit-line";
 import type { RevealSlide } from "@/lib/game/episode-view";
 import type { GameView } from "@/lib/game/game-view";
 import { amountOf, leadOf, leadWords, ordinal, placeWords, togetherWords } from "@/lib/game/modules";
@@ -157,7 +158,9 @@ export function GameSlide({
           {[...s.lineup.starters.map((x) => ({ x, benched: false })), ...(s.lineup.bench ?? []).filter((x) => x.out).map((x) => ({ x, benched: true }))].map(({ x, benched }) => (
             <span key={x.name} className={`flex w-[64px] flex-col items-center gap-1 ${same ? "mt-2" : ""}`}>
               <Face src={x.photo} name={x.name} className={`size-11 rounded-[3px] ${x.out ? "grayscale" : ""} ${benched ? "opacity-55" : ""}`} />
-              <span className={`w-full truncate text-center text-detail font-semibold ${benched ? "text-muted-foreground" : ""}`}>{first(x.name)}</span>
+              <span className={`w-full text-center text-detail font-semibold ${benched ? "text-muted-foreground" : ""}`}>
+                <FitName px={13}>{first(x.name)}</FitName>
+              </span>
               {benched ? <small className="text-badge font-bold uppercase text-muted-foreground">Bench</small> : <b className={`type-num text-num-row leading-none ${x.points ? "text-foreground" : "text-muted-foreground"}`}>{signed(x.points)}</b>}
             </span>
           ))}
@@ -169,7 +172,9 @@ export function GameSlide({
           {own.faces.slice(0, 6).map((f) => (
             <span key={f.name} className={`flex w-[64px] flex-col items-center gap-1 ${f.fate === "gone" ? "opacity-55" : ""}`}>
               <Face src={f.photo} name={f.name} className={`size-11 rounded-[3px] ${f.fate === "out" || f.fate === "gone" ? "grayscale" : ""}`} />
-              <span className="w-full truncate text-center text-detail font-semibold">{first(f.name)}</span>
+              <span className="w-full text-center text-detail font-semibold">
+                <FitName px={13}>{first(f.name)}</FitName>
+              </span>
               {/* One from each: the group they fill, in its colour. */}
               {f.slot && <GroupTag word={f.slot.word} colour={f.slot.colour} />}
               <small className={`text-badge font-bold uppercase ${f.fate === "out" ? "text-live" : "text-muted-foreground"}`}>

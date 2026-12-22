@@ -11,6 +11,7 @@ import { BANDS, bandOf, type Band } from "@/lib/game/moment-bands";
 import { gameColour, ordinal } from "../games";
 import type { ShowData } from "../screens/show-space";
 import { Avatar, Faces } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { FaceWall, PastSeasons, StoryBody } from "./cast";
 import type { Door } from "./game-sheets";
 import { AthleteChart, slotWord } from "./game-week";
@@ -1326,7 +1327,9 @@ export function StatBoard({ d, statKey, from, lens, games = [], onLens, onCast, 
             {none.map((r) => (
               <button key={r.c.name} type="button" data-stat-row={r.c.first} onClick={() => onCast(r.c.name)} className="nd-press min-w-0 text-left" aria-label={`${r.c.name}: none${goneHome(r.c) ? `, out in episode ${r.c.out}` : ""}`}>
                 <Face src={r.c.photo} name={r.c.first} out={goneHome(r.c)} className={`aspect-square w-full rounded-[3px] ${goneHome(r.c) ? "opacity-60" : ""}`} />
-                <span className={`type-caption mt-0.5 block truncate text-[12px] leading-tight ${goneHome(r.c) ? "text-muted-foreground" : ""}`}>{r.c.first}</span>
+                <span className={`type-caption mt-0.5 block text-[12px] leading-tight ${goneHome(r.c) ? "text-muted-foreground" : ""}`}>
+                  <FitName px={12}>{r.c.first}</FitName>
+                </span>
               </button>
             ))}
           </div>

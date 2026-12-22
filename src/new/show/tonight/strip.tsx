@@ -15,6 +15,7 @@ import { m } from "@/components/motion";
 import { useWatchCard } from "../../data";
 import { useStartSituation } from "../start-card";
 import { Avatar } from "../../ui/bars";
+import { FitName } from "../../ui/fit-line";
 import { useMe } from "../../session";
 import type { ShowData } from "../../screens/show-space";
 import { first, type Lab } from "./data";
@@ -215,9 +216,11 @@ function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: numb
     // The finale: who won, by name. The crowning (the portrait) is the final order's, just below (one winner's portrait a view: the blind
     // review); "Winner crowned below" was a pointer where the season's one answer belongs (the check).
     body = (
-      <span className="absolute inset-0 grid place-content-center bg-[color-mix(in_oklab,var(--good)_16%,transparent)] px-2 text-center">
+      <span className="absolute inset-0 grid grid-cols-[minmax(0,1fr)] place-content-center bg-[color-mix(in_oklab,var(--good)_16%,transparent)] px-2 text-center">
         <Crown className="mx-auto size-6 text-good" aria-hidden />
-        <b className={`mt-1 type-caption block truncate leading-tight ${name(box.winner).length > 10 ? "text-detail" : name(box.winner).length > 6 ? "text-row" : "text-num"}`}>{name(box.winner)}</b>
+        <b className="mt-1 type-caption block leading-tight">
+          <FitName px={name(box.winner).length > 10 ? 13 : name(box.winner).length > 6 ? 15 : 22}>{name(box.winner)}</FitName>
+        </b>
         <small className="text-detail text-white/85">won</small>
         <Foot tone="win" />
       </span>

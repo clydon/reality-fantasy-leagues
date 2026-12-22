@@ -874,7 +874,7 @@ function CastRow({ g, id, line, end, dim, go, at }: { g: GameView; id: string; l
     <button type="button" data-door-cast={id} onClick={() => go.open({ kind: "cast", id, ...(at ?? {}) })} className={`nd-press flex min-h-14 w-full items-center gap-3 border-t border-border py-1.5 text-left ${dim ? "text-muted-foreground" : ""}`}>
       <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className={`size-10 flex-none rounded-[3px] ${dim ? "opacity-55 grayscale-[0.5]" : ""}`} />
       <span className="min-w-0 flex-1">
-        <b className="block truncate text-row font-semibold">{c?.name ?? "Someone"}</b>
+        <b className="block text-row font-semibold leading-snug">{c?.name ?? "Someone"}</b>
         {line && <small className="block truncate text-detail text-muted-foreground">{line}</small>}
       </span>
       {end}

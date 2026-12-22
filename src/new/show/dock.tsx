@@ -8,6 +8,7 @@ import { NavLink } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
 import { Btn } from "../ui/parts";
+import { FitName } from "../ui/fit-line";
 import { BusyBits, useAction } from "../ui/busy";
 import { Sheet } from "../ui/sheet";
 import { SwipePager, type PagerHandle } from "../ui/swipe-pager";
@@ -15,6 +16,7 @@ import { toast } from "../ui/toast";
 import { ordinal } from "../games";
 import { castName, closeMoves, faceIn, first, openMoves, sheetTabs, useMovesSheet, type MovesTab, type SheetTab } from "./moves";
 import { catchingUpIn } from "./pace-plate";
+import { called } from "@/lib/game/cast-name.js";
 import { epName } from "@/lib/game/show-words";
 import { Face, IconBox } from "./parts";
 import { PersonSheet, ShowPick } from "../stats/show-pick";
@@ -1192,7 +1194,7 @@ function BackupRows({ g, order, onOrder }: { g: GameView; order: string[]; onOrd
             className="nd-press grid w-full grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 text-left"
           >
             <Face src={c.photo} name={c.name} className="size-10 rounded-[8px] text-row" />
-            <b className="block truncate text-row">{c.name}</b>
+            <b className="block text-row leading-snug">{c.name}</b>
             <span className={`rounded-full px-2.5 py-1 text-[12.5px] font-bold ${i === 0 ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>{ord[i] ?? `${i + 1}th`} backup</span>
           </button>
         );
@@ -1234,7 +1236,7 @@ function PickBackupRows({ g, pick, order, onOrder }: { g: GameView; pick: string
             className="nd-press grid w-full grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 text-left"
           >
             <Face src={c.photo} name={c.name} className="size-10 rounded-[8px] text-row" />
-            <b className="block truncate text-row">{c.name}</b>
+            <b className="block text-row leading-snug">{c.name}</b>
             <span className={`rounded-full px-2.5 py-1 text-[12.5px] font-bold ${i === 0 ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>{ord[i]} backup</span>
           </button>
         );
@@ -1376,7 +1378,7 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, se
           >
             <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-body ${c.left ? "grayscale" : ""}`} />
             <span className="min-w-0">
-              <b className="block truncate text-row">{c.name}</b>
+              <b className="block text-row leading-snug">{c.name}</b>
               <small className="text-detail text-muted-foreground">
                 {c.left ? `Went home${c.out ? ` Ep ${c.out}` : ""}` : stuck.has(c.id) ? "Locked · game on" : !scored ? `Plays Ep ${ep}` : `${c.points ?? 0} ${c.points === 1 ? "point" : "points"} this season`}
                 {!c.left && on && slotOf(c.id) ? ` · ${slotOf(c.id)}` : ""}
@@ -1397,11 +1399,11 @@ function LineupRows({ g, starters, onStarters, toggle, stuck, filled, slotOf, se
   );
 }
 
-/** Round 5 (B2): a group by its people's first names ("Finley & Cameron"), as research names it ("Finley Fischer & Cameron Chen"). */
+/** Round 5 (B2): a group by what its people are called ("Finley & Cameron"), as research names it ("Finley Fischer & Cameron Chen"). */
 export function groupShort(name: string | null | undefined): string | null {
   if (!name) return null;
   const parts = name.split(/\s*&\s*/);
-  return parts.length > 1 ? parts.map((x) => x.trim().split(" ")[0]).join(" & ") : name;
+  return parts.length > 1 ? parts.map((x) => called(x)).join(" & ") : name;
 }
 
 /** Round 5 (B2): what a group's people have scored so far in this game, between them. */
@@ -1678,7 +1680,9 @@ function PoolPanel({ g, chosen, onPick, pieces, seasonId, couchId, league = null
                 </span>
               )}
               <span className="block px-1.5 pb-1.5 pt-1">
-                <b className="type-caption block truncate text-body-small">{castName(c, g)}</b>
+                <b className="type-caption block text-body-small">
+                  <FitName px={14}>{castName(c, g)}</FitName>
+                </b>
                 <small className="block truncate text-badge text-plate-muted">{no ? `Used Ep ${no.episode}` : (c.tribe?.name ?? "Still in")}</small>
               </span>
             </button>
@@ -1766,7 +1770,9 @@ function PageFaces({ g, choices, blocked, chosen, second = null, onTap }: { g: G
                     <Face src={c.photo} name={c.name} className="aspect-square w-full rounded-[2px] text-[22px]" />
                     {c.tribe?.colour && <i className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: c.tribe.colour }} aria-hidden />}
                   </span>
-                  <b className={`max-w-full truncate text-[13.5px] font-bold ${used ? "text-muted-foreground" : ""}`}>{castName(c, g)}</b>
+                  <b className={`min-w-0 max-w-full text-[13.5px] font-bold ${used ? "text-muted-foreground" : ""}`}>
+                    <FitName px={13.5}>{castName(c, g)}</FitName>
+                  </b>
                   {(on || used) && (
                     <small className={`type-caption max-w-full truncate text-[12px] tracking-[0.04em] ${on ? "text-foreground" : "text-muted-foreground"}`}>{isSecond ? "Also stays" : on ? "Your pick" : used}</small>
                   )}
@@ -1816,7 +1822,7 @@ function PickPlaces({ g, first: one, second, place, onPlace, onClear, always, li
         )}
         <span className="pointer-events-none min-w-0 flex-1">
           <small className="type-kicker block text-muted-foreground">{label}</small>
-          <b className={`block truncate text-body-small ${c ? "font-semibold" : "font-normal text-muted-foreground"}`}>{c ? castName(c, g) : empty}</b>
+          <b className={`block text-body-small ${c ? "font-semibold" : "truncate font-normal text-muted-foreground"}`}>{c ? <FitName px={14}>{castName(c, g)}</FitName> : empty}</b>
         </span>
         {key === "second" && second && (
           <button type="button" data-pick-clear onClick={onClear} aria-label="Take the second pick out" className="relative z-[1] -my-2 -mr-2 grid size-11 flex-none place-items-center text-muted-foreground">

@@ -19,6 +19,7 @@ import { pool, HttpError } from "./db";
 import { deskEpisode, logEpisode } from "./desk-episode";
 import { restoreFacts, type Before } from "./desk-facts";
 import { aboutOthers, saveRecaps } from "./episode-recaps";
+import { calledIn, type Called } from "@/lib/game/formats/cast-listed.js";
 import { capRecap, plainHeadline, plainRecap } from "@/lib/game/recap-text";
 import { syncSeasonLeagues } from "./season-decisions";
 import { TELL_HOLD_MS } from "./start-spec";
@@ -258,7 +259,7 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
       const episodeFields = data?.research?.episodeFields ?? [];
       await Promise.all(
         feeds.map(async (source) => {
-          const ask = { show: covers(source, show), season: season.number, episode: n, people: ctx.castNames, checklist, episodeFields, exitMethods: data?.exitMethods ?? [], hasMerge: !!ctx.format.hasMerge };
+          const ask = { show: covers(source, show), season: season.number, episode: n, people: ctx.castNames, called: ctx.called, checklist, episodeFields, exitMethods: data?.exitMethods ?? [], hasMerge: !!ctx.format.hasMerge };
           try {
             const answer = await readFeed(source, ask);
             sources.push({ id: source.id, name: source.name, has: !!answer.found, through: answer.found ? null : (answer.through ?? null), failed: false, ai: false });
@@ -410,7 +411,8 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
   // The new write-up beside the one there, for someone who has seen it.
   let recap: ResultsCheck["recap"] = null;
   const told = fresh?.story?.summary ? capRecap(plainRecap(fresh.story.summary), 1000) : null;
-  if (told && (await seenThrough(user.id, seasonId)) >= n && !aboutOthers([told], (await pool.query<{ name: string }>("SELECT name FROM season_cast WHERE season_id = $1", [seasonId])).rows.map((r) => r.name))) {
+  const { rows: known } = told ? await pool.query<{ name: string; goesBy: string | null }>('SELECT name, goes_by AS "goesBy" FROM season_cast WHERE season_id = $1', [seasonId]) : { rows: [] };
+  if (told && (await seenThrough(user.id, seasonId)) >= n && !aboutOthers([told], known.map((r) => r.name), calledIn(known))) {
     const { rows } = await pool.query<{ summary: string | null }>("SELECT summary FROM season_episodes WHERE season_id = $1 AND number = $2", [seasonId, n]);
     if (rows[0]?.summary !== told) recap = { was: rows[0]?.summary ?? null, now: told };
   }
@@ -435,7 +437,7 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
 }
 
 /** What a question someone carries to ChatGPT would ask (checkResults hands it to askYourself). */
-type AskPlan = { ctx: { castNames: string[] }; checklist: { key: string }[]; episodeFields: { key: string }[]; exitMethods: string[]; answered: string[]; rest: string[]; showName: string; askedAs: string; seasonNumber: number };
+type AskPlan = { ctx: { castNames: string[]; called: Called }; checklist: { key: string }[]; episodeFields: { key: string }[]; exitMethods: string[]; answered: string[]; rest: string[]; showName: string; askedAs: string; seasonNumber: number };
 
 /**
  * The AI's look by hand (the user, 2026-12-14: "a parallel short link 3 button press option in case i dont want to use our
@@ -454,6 +456,7 @@ export async function askYourself(user: SessionUser, seasonId: string, nIn: unkn
   const whole = !p.answered.length;
   const question = (buildQuestion as unknown as (book: Book, o: Record<string, unknown>) => string)(book, {
     show: p.askedAs,
+    called: p.ctx.called,
     season: p.seasonNumber,
     episode: n,
     origin: `${origin}/r`,

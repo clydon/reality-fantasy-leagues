@@ -13,6 +13,7 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { isTabOf, useShow, type ShowData } from "../screens/show-space";
 import { Avatar, useNow } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { Btn, BtnLink, EmptyState } from "../ui/parts";
 import { Recommended } from "../ui/recommended";
 import { Sheet } from "../ui/sheet";
@@ -276,7 +277,11 @@ function YourSlots({ game, ids, needs, onFace }: { game: DraftGame; ids: string[
           return c ? (
             <button key={k} type="button" className="nd-press min-w-0 text-left" data-slot-filled={c.id} data-door-cast={c.name} aria-label={`${c.name}: their season`} disabled={!onFace} onClick={() => onFace?.(c)}>
               <Face src={c.photo} name={c.name} title={c.name} className="aspect-square w-full rounded-[3px] text-xs" />
-              {!many && <small className="mt-0.5 block truncate text-badge text-muted-foreground">{nm.name(c.name)}</small>}
+              {!many && (
+                <small className="mt-0.5 block text-badge text-muted-foreground">
+                  <FitName px={11}>{nm.name(c.name)}</FitName>
+                </small>
+              )}
             </button>
           ) : (
             <span key={k} className="type-num grid aspect-square place-items-center rounded-[3px] text-num-row text-muted-foreground outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-input">
@@ -324,7 +329,9 @@ function WallTile({ face, selected, taken, starred, onTap, onStar, disabled }: {
           name={face.name}
           className={`mb-1 aspect-[4/5] w-full rounded-[3px] transition-shadow duration-200 ${taken ? "opacity-45 grayscale" : ""} ${selected ? "shadow-[0_0_0_3px_var(--chyron-line)]" : ""}`}
         />
-        <b className={`type-caption block truncate text-body-small leading-tight ${taken ? "text-muted-foreground" : ""}`}>{nm.name(face.name)}</b>
+        <b className={`type-caption block text-body-small leading-tight ${taken ? "text-muted-foreground" : ""}`}>
+          <FitName px={14}>{nm.name(face.name)}</FitName>
+        </b>
         {sub && <small className="block truncate text-[12px] leading-tight text-muted-foreground">{sub}</small>}
       </button>
       {!taken && onStar && (
@@ -564,7 +571,9 @@ function PicksRow({ r, cols, at, game, faces, name, onFace }: { r: number; cols:
             {face ? (
               <button type="button" data-door-cast={face.name} disabled={!onFace} onClick={() => onFace?.(face)} className="nd-press flex w-full min-w-0 flex-col items-center">
                 <Face src={face.photo} name={face.name} className="size-9 rounded-[3px] text-xs" />
-                <small className="mt-0.5 max-w-full truncate text-badge">{name(face.name)}</small>
+                <small className="mt-0.5 max-w-full text-center text-badge">
+                  <FitName px={11}>{name(face.name)}</FitName>
+                </small>
               </button>
             ) : (
               <span className={`type-num grid size-9 place-items-center text-detail ${now ? "text-chyron-line" : "text-muted-foreground/60"}`}>{n + 1}</span>
@@ -930,7 +939,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                     <span className="type-num w-5 text-num text-muted-foreground">{i + 1}</span>
                     <Face src={c.photo} name={c.name} className="size-[42px] rounded-[3px]" />
                     <span className="min-w-0 flex-1">
-                      <b className="block truncate text-row">{c.name}</b>
+                      <b className="block text-row leading-snug">{c.name}</b>
                       <small className="block text-xs text-muted-foreground">{owner ? `Taken by ${seatName(game, owner)}` : [nm.role(c.name), c.tribe?.name, c.points != null ? pts(c.points) : null].filter(Boolean).join(" · ")}</small>
                     </span>
                   </button>
@@ -1243,7 +1252,9 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                 className="relative isolate flex aspect-square items-end overflow-hidden rounded-[3px] p-1 text-white"
               >
                 <Face src={c.photo} name={c.name} className="absolute inset-0 -z-10 size-full" />
-                <b className="type-caption truncate text-[12px] [text-shadow:0_1px_4px_#000]">{nm.name(c.name)}</b>
+                <b className="type-caption w-full min-w-0 text-[12px] [text-shadow:0_1px_4px_#000]">
+                  <FitName px={12}>{nm.name(c.name)}</FitName>
+                </b>
               </button>
             ) : (
               <span key={i} className="type-num grid aspect-square place-items-center rounded-[3px] text-num text-muted-foreground outline-2 -outline-offset-2 outline-dashed outline-input">

@@ -336,7 +336,7 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
             return (
               <FaceDoor key={s.id} id={s.id} onFace={onFace} attrs={{ "data-bench": s.id }} className="flex min-h-[52px] w-full items-center gap-3 border-t border-border">
                 <Face src={c?.photo ?? null} name={c?.name} draggable={false} className="size-9 rounded-[3px] opacity-55 grayscale-[0.5]" />
-                <span className="min-w-0 flex-1 truncate text-row font-semibold text-muted-foreground">{c?.name}</span>
+                <span className="min-w-0 flex-1 text-row font-semibold leading-snug text-muted-foreground">{c?.name}</span>
                 <b className="type-num flex-none text-num text-muted-foreground">{signed(s.points)}</b>
               </FaceDoor>
             );
@@ -382,7 +382,7 @@ function SeasonTeam({ g, r, words, onFace }: { g: GameView; r: TableRow; words: 
         <FaceDoor key={id} id={id} onFace={onFace} attrs={{ "data-team-row": id }} className={`flex min-h-14 w-full items-center gap-3 border-t border-border py-1.5 ${gone ? "opacity-(--nd-dim)" : ""}`}>
           <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} draggable={false} className="size-10 rounded-[3px]" />
           <span className="min-w-0 flex-1">
-            <b className="block truncate text-row font-semibold">{c?.name}</b>
+            <b className="block text-row font-semibold leading-snug">{c?.name}</b>
             <small className="block text-detail text-muted-foreground">{line}</small>
           </span>
           <b className="type-num text-num">{earned < 0 ? `−${fmt(-earned)}` : fmt(earned)}</b>

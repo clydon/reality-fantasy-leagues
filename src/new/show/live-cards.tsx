@@ -466,7 +466,7 @@ function Compare({ pic, me, vs, sc, onFace, rows, everyone = rows, lead = false,
         <span className={`flex w-full items-center gap-2 ${right ? "flex-row-reverse" : ""}`}>
           <CastFace name={f.name} sc={sc} size={28} />
           <b className="type-row min-w-0 flex-1">
-            <FitLine sizes={[15, 13.5, 12, 11]}>{firstOf(sc, f.name)}</FitLine>
+            <FitLine two sizes={[15, 13.5, 12, 11]}>{firstOf(sc, f.name)}</FitLine>
           </b>
           <span className={`type-num flex-none text-num-row ${f.points > 0 ? "" : "text-muted-foreground"}`}>{signed(f.points)}</span>
         </span>
@@ -698,7 +698,7 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
                         {out && <i aria-hidden className={`absolute inset-0 rounded-[4px] ${r.you ? "bg-[#121018]/45" : "bg-card/60"} ${tonight ? "animate-in fade-in duration-700 motion-reduce:animate-none" : ""}`} />}
                       </span>
                       <b className={`block w-full text-center text-[12.5px] leading-tight ${out ? (r.you ? "opacity-60" : "text-muted-foreground") : ""}`}>
-                        <FitLine sizes={[12.5, 11.5, 10.5]}>{first}</FitLine>
+                        <FitLine two sizes={[12.5, 11.5, 10.5]}>{first}</FitLine>
                       </b>
                       {/* Whose place they fill, where the team is one from each (never their tribe now: a swap moves them). */}
                       {f.slot && !out && <GroupTag word={f.slot.word} colour={f.slot.colour} />}
@@ -783,7 +783,7 @@ function Picks({ picks, livesOf, scored = false, coop = null, rows, sc, onFace }
               <Avatar id={r.userId ?? r.playerId} name={r.name} size={28} />
               <span className="min-w-0">
                 <b className={`block truncate text-row ${r.you ? "font-extrabold" : "font-semibold"}`}>{r.you ? "You" : r.name}</b>
-                <small className={`block truncate text-detail ${p.out ? "font-semibold text-live" : "text-muted-foreground"}`}>{p.out ? `${what} · went home` : [what, run].filter(Boolean).join(" · ")}</small>
+                <small className={`block text-detail ${p.out ? "font-semibold text-live" : "text-muted-foreground"}`}>{p.out ? `${what} · went home` : [what, run].filter(Boolean).join(" · ")}</small>
                 {/* The extras they still hold, on a line of their own (never cut beside two picks). */}
                 {p.extra && !p.out && <small data-pick-extra className="block text-detail text-muted-foreground">{p.extra.charAt(0).toUpperCase()}{p.extra.slice(1)}</small>}
               </span>

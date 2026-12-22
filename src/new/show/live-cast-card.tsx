@@ -7,7 +7,7 @@ import { CastShell, type CastSide } from "../ui/cast-card";
 import { StatTable } from "../stats/stat-table";
 import { firstOf, whatOf } from "./live-view";
 import { markWords } from "@/lib/game/moment-mark";
-import { FitLine } from "../ui/fit-line";
+import { FitLine, FitName } from "../ui/fit-line";
 
 // The watch along's cast card (docs/PLAN-watch-along-split.md W3; first designed in docs/design-round/live-cast-card-spec.md: "helpful
 // for people who are bad at names"), pinned first in the top. Folded, it's a rail: one row of faces with first names and each group's
@@ -122,9 +122,9 @@ function Face({ p, sc, n, size, onOpen, lift = false, did = null }: { p: Person;
           {!out && p.color && <i aria-hidden className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: p.color }} />}
           {out && <i aria-hidden className="absolute inset-0 bg-card/55" />}
         </span>
-        {/* A first name is never cut (lane 7 part 11: "Sharo…"): it may use the gap beside its face, then steps down. */}
-        <b className={`-mx-[3px] block h-[16px] w-[56px] font-semibold leading-[16px] ${out ? "text-muted-foreground" : ""}`}>
-          <FitLine sizes={[12.5, 11.5, 10.5, 9.5]}>{first}</FitLine>
+        {/* A first name is never cut (lane 7 part 11: "Sharo…"): it may use the gap beside its face, then steps down, then takes two lines. */}
+        <b className={`-mx-[3px] block min-h-[16px] w-[56px] font-semibold leading-[16px] ${out ? "text-muted-foreground" : ""}`}>
+          <FitLine two sizes={[12.5, 11.5, 10.5, 9.5]}>{first}</FitLine>
         </b>
         <span className="-mx-[3px] flex h-[14px] w-[56px] items-center justify-center">
           {p.out === n ? (
@@ -157,7 +157,9 @@ function Face({ p, sc, n, size, onOpen, lift = false, did = null }: { p: Person;
         )}
       </span>
       {/* The name may use the gap beside its face (lane 5's end: "Sharo…" on the rail; a first name whole up to about nine letters). */}
-      <b className={`-mx-1.5 block truncate leading-tight ${rail ? "text-[12.5px]" : "text-body-small"} ${out ? "text-muted-foreground" : ""}`}>{first}</b>
+      <b className={`-mx-1.5 block leading-tight ${rail ? "text-[12.5px]" : "text-body-small"} ${out ? "text-muted-foreground" : ""}`}>
+        <FitName px={rail ? 12.5 : 14}>{first}</FitName>
+      </b>
       {rail ? (
         <i aria-hidden className="mx-auto -mt-0.5 block h-[3px] w-6 rounded-full" style={{ background: out ? "var(--border)" : (p.color ?? "var(--border)") }} />
       ) : out ? (

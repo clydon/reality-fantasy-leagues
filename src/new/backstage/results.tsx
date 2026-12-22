@@ -12,6 +12,7 @@ import { Btn, Chip, EmptyState } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { useWakeLock } from "../ui/keep-awake";
+import { called } from "@/lib/game/cast-name.js";
 import { AskAiSheet, BetaChip, checkFull, checkQuick, priceOf } from "./ask-ai";
 import { Corrections, CouchFlags, FillState, QuestionCard } from "./community";
 
@@ -670,14 +671,14 @@ function ByHandSheet({ seasonId, couchId, episode, onClose, onNext }: { seasonId
                   className={`flex flex-col items-center gap-1 rounded-[3px] p-1 text-center text-[12px] font-semibold ${on ? "bg-foreground text-background" : ""}`}
                 >
                   <Face src={c.photo} name={c.name} className="aspect-square w-full rounded-[3px]" />
-                  <span className="line-clamp-1">{c.name.split(" ")[0]}</span>
+                  <span className="line-clamp-2 leading-tight">{called(c.name)}</span>
                 </button>
               );
             })}
           </div>
           {[...picked].map(([name, method]) => (
             <div key={name} className="mt-3">
-              <b className="block text-body-small">How {name.split(" ")[0]} left</b>
+              <b className="block text-body-small">How {called(name)} left</b>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {methods.map((m) => (
                   <Chip key={m} on={m === method} onClick={() => setPicked((p) => new Map(p).set(name, m))}>

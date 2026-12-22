@@ -28,6 +28,8 @@ const MEASURED = 6;
 /** What the season tapes measured, by show (its slug): each fact's { asked, settled }, and the seasons measured (fact-measures.json). */
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as everything in formats/
 const TAPES = require('./fact-measures.json').shows || {};
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as everything in formats/
+const { quotedName } = require('../cast-name.js');
 /** The seasons of a show the tapes' measure counts (its stored research isn't counted again). Pure. */
 const measuredSeasons = (show) => ((TAPES[show] && Array.isArray(TAPES[show].seasons) ? TAPES[show].seasons : []).filter((n) => Number.isInteger(n)));
 /** A rate's rating: reliable from 90% of the episodes asked, usually from 70%, else patchy. */
@@ -124,17 +126,19 @@ const norm = (name) =>
     .trim();
 
 /**
- * Who in `cast` ([{ id, name }]) a name research gave is: exactly the same name (case, accents and punctuation aside), as the prompt
+ * Who in `cast` ([{ id, name, goesBy? }]) a name research gave is: exactly the same name (case, accents and punctuation aside), as the prompt
  * asks it to give someone on the list; null for nobody, or more than one. Stricter than Core.findCastawayByName on purpose: someone
  * who isn't in the cast must never be read as a castaway (the host Jeff Probst as a castaway called Jeff; a castaway's sister Kelly as
- * Kelly Wentworth), so a name research shortened is someone it couldn't be sure of, and the episode is void. `loose` (the proof's
+ * Kelly Wentworth), so a name research shortened is someone it couldn't be sure of, and the episode is void; but a name the show has for
+ * one person alone (`goesBy`, or a nickname in quotes in theirs) is theirs. `loose` (the proof's
  * scoring, against truth written in first names) also takes the one person whose name has every word of it. Pure.
  */
 function personIn(cast, name, loose = false) {
   const want = norm(name);
   if (!want) return null;
   const list = Array.isArray(cast) ? cast.filter((c) => c && c.id != null) : [];
-  const same = list.filter((c) => norm(c.name) === want);
+  const named = list.filter((c) => norm(c.name) === want);
+  const same = named.length ? named : list.filter((c) => norm(c.goesBy || quotedName(c.name)) === want);
   if (same.length || !loose) return same.length === 1 ? same[0].id : null;
   const words = want.split(' ');
   const has = list.filter((c) => {

@@ -13,6 +13,7 @@ import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { isTabOf, useShow, type ShowData } from "../screens/show-space";
 import { Avatar, useNow } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { usePushedPage, PushedPage } from "../ui/page";
 import { Btn, EmptyState, SectionHead } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
@@ -642,7 +643,9 @@ function PoolTile({ f, week, taken }: { f: WaiverFace; week: WaiverWeek; taken: 
         <Face src={f.photo} name={f.name} className={`size-14 rounded-[3px] ${taken ? "opacity-55 grayscale" : ""}`} />
         <HolderFaces who={who} />
       </span>
-      <span className={`w-full truncate text-center text-detail font-semibold ${taken ? "text-muted-foreground" : ""}`}>{nm(f.name).replace(/ D\/ST$/, "")}</span>
+      <span className={`w-full text-center text-detail font-semibold ${taken ? "text-muted-foreground" : ""}`}>
+        <FitName px={13}>{nm(f.name).replace(/ D\/ST$/, "")}</FitName>
+      </span>
       <small className="-mt-1 w-full truncate text-center text-[12px] text-muted-foreground">{taken ? `${first(who[0]?.name ?? "Someone")}'s` : `${Math.round(f.points * 10) / 10} points`}</small>
     </li>
   );
@@ -1368,7 +1371,7 @@ function PickSheet({
                     <span className="size-11 flex-none" aria-hidden />
                     <span className="min-w-0 flex-1">
                       {/* The name whole; Your pick and Backup on the line under it (round e3r check: "Aubry B…"). */}
-                      <b className="block truncate text-row">{f.name}</b>
+                      <b className="block text-row leading-snug">{f.name}</b>
                       {k === 0 && <span className="type-kicker mr-1.5 inline-block rounded-[2px] bg-secondary px-1 text-foreground">Your pick</span>}
                       {k > 0 && <span className="type-kicker mr-1.5 inline-block rounded-[2px] px-1 outline-1 -outline-offset-1 outline-input">Backup</span>}
                       {f.tag ? <small className="line-clamp-2 block text-[12.5px] font-semibold text-good">{f.tag}</small> : <small className="block text-detail text-muted-foreground">{[role(f.name), f.group?.name].filter(Boolean).join(" · ")}</small>}

@@ -102,6 +102,17 @@ game (docs/design-round/midgame-calls-build.md: what lives where, the odds, the 
   (couch-joins.ts notifyMemberJoined), 12-21; the app's own calls no longer do. And scripts/dev-test/check-strip-calls.js opens the live
   view by a door that's gone (`[data-game-live] button`), so it stops at its first step, as it did before this. [S]
 
+**667. What the show calls people: what it noticed and left** (2026-12-22; decisions.md "One name a person", src/lib/server/goes-by.ts).
+None holds the release:
+- **Kween Kong** (The Traitors, Australia, 3) reads "Kween". The show uses her whole name, and an answer that gives a whole name back is
+  taken for one that says nothing (what keeps a lazy answer out). Typed once on her desk page (Override, Goes by), which takes a whole name
+  now, it stands for good. [S]
+- **Hide names on Reddit** covers every part of a full name and a nickname in quotes (name-cover.ts), so "Kilby" is covered; not a name
+  that's in neither ("Boston Rob"'s "Boston"), nor one of two letters ("CT"). /api/reddit/episode can send `goes_by` with the names. [S]
+- **A pool's grid of picks** still cuts one long word to its 33 px square (game-page-parts.tsx Tile, games-pfd's named gap: "Sharonda");
+  two words take a line each now. [S · design]
+- **Someone who joins a cast after its second asking** isn't asked about: their desk page is the way. [S]
+
 **652. Release 2.1's check: what it noticed and left** (2026-12-22; docs/RELEASE-2.1.md). None holds the release:
 - **Mid-game calls:** "Tap the other one to change it" is up two seconds, short for a slow reader (use-midgame.ts MINE_MS); the first to
   answer sees the others' only at the result; computer players still answer for up to two minutes after a friend joins (useWatching's 120 s).

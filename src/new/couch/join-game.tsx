@@ -11,6 +11,7 @@ import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
 import { useMeMaybe } from "../session";
 import { Avatar } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { Btn, BtnLink } from "../ui/parts";
 import { BusyBits, useAction, type ActionState } from "../ui/busy";
 import { Sheet } from "../ui/sheet";
@@ -471,7 +472,9 @@ export function JoinStart({ couchId, game, inPlace, onJoined, noPlaying = false,
                     </span>
                   )}
                   <span className="block px-1.5 pb-1.5 pt-1">
-                    <b className="block truncate text-detail font-semibold">{first(c.name)}</b>
+                    <b className="block text-detail font-semibold">
+                      <FitName px={13}>{first(c.name)}</FitName>
+                    </b>
                     {c.tribe && <small className="block truncate text-badge text-plate-muted">{c.tribe.name}</small>}
                   </span>
                 </button>

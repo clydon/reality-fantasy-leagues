@@ -83,7 +83,7 @@ export async function scoreItFor(user: SessionUser, seasonId: string, couchId: s
   const [at, colors, photos, left] = await Promise.all([
     groupsAt(seasonId, n, n - 1),
     groupColors(seasonId),
-    pool.query<{ name: string; photo_url: string | null }>("SELECT name, photo_url FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]),
+    pool.query<{ name: string; goes_by: string | null; photo_url: string | null }>("SELECT name, goes_by, photo_url FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name", [seasonId]),
     pool.query<{ name: string; episode: number; method: string | null; grp: string | null }>(
       `SELECT DISTINCT ON (c.name) c.name, e.episode_number AS episode, e.method,
               NULLIF(COALESCE((SELECT d.method FROM season_decisions d WHERE d.season_id = c.season_id AND d.kind = 'group' AND d.status = 'accepted'
@@ -99,7 +99,7 @@ export async function scoreItFor(user: SessionUser, seasonId: string, couchId: s
   const roles = (blocks.twists ?? []).flatMap((t) => (t.type === "secretRole" ? t.roles : []));
   const says = roles.length ? new RegExp(`\\b(${roles.map((r) => r.replace(/[^\w ]/g, "")).join("|")})s?\\b`, "i") : null;
   const groupOk = (g: string | null | undefined) => (g && !(says && (!blocks.cast?.groups || says.test(g))) ? g : null);
-  const cast = photos.rows.filter((r) => at.has(r.name)).map((r) => ({ name: r.name, photo: publicMediaSrc(r.photo_url), group: groupOk(at.get(r.name)) }));
+  const cast = photos.rows.filter((r) => at.has(r.name)).map((r) => ({ name: r.name, ...(r.goes_by ? { goesBy: r.goes_by } : {}), photo: publicMediaSrc(r.photo_url), group: groupOk(at.get(r.name)) }));
   // Someone back in the game (a returnee) is in `at`, so never also gone.
   const photoOf = new Map(photos.rows.map((r) => [r.name, publicMediaSrc(r.photo_url)]));
   const gone = left.rows

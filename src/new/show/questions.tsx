@@ -7,6 +7,7 @@ import { Check, ChevronRight, ListChecks, X } from "lucide-react";
 import { calm, lockTime, ticks } from "../clock";
 import { answersApi, useAfterAnswers, useGameQuestions, useSeasonStats, type GameQuestions, type QuestionFace, type QuestionView, type SheetMove } from "../data";
 import { Avatar, useNow } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { Btn } from "../ui/parts";
 import { picked as hasPick } from "@/lib/sports/week-pick";
 import { sortRows } from "@/lib/stats/table";
@@ -1319,7 +1320,9 @@ export function SheetRows({ target, d, lock, onPlayer, last }: { target: SheetTa
                 {face ? (
                   <span data-sheet-answer={face.id} className="grid flex-none justify-items-center gap-0.5">
                     <Face src={face.photo} name={face.name} className="size-10 rounded-[2px] text-body" />
-                    <small className="max-w-14 truncate text-detail font-semibold">{first(face.name)}</small>
+                    <small className="max-w-14 text-center text-detail font-semibold">
+                      <FitName px={13}>{first(face.name)}</FitName>
+                    </small>
                   </span>
                 ) : isIn(v) ? (
                   <b data-sheet-answer className="type-row flex-none">{answerWords(q, v, cast)}</b>
@@ -1494,7 +1497,9 @@ export function BankRows({ target, d, lock, onPlayer, last }: { target: SheetTar
                   {face ? (
                     <span className="grid flex-none justify-items-center gap-0.5">
                       <Face src={face.photo} name={face.name} className="size-10 rounded-[2px] text-body" />
-                      <small className="max-w-14 truncate text-detail font-semibold">{first(face.name)}</small>
+                      <small className="max-w-14 text-center text-detail font-semibold">
+                        <FitName px={13}>{first(face.name)}</FitName>
+                      </small>
                     </span>
                   ) : isIn(v) ? (
                     <b className="type-row flex-none">{answerWords(q, v, cast)}</b>
@@ -1765,7 +1770,9 @@ export function SheetDoor({ target, gone, night }: { target: SheetTarget & { epi
               return c ? (
                 <span key={id} className="grid w-[60px] justify-items-center gap-0.5">
                   <Face src={c.photo} name={c.name} className="size-10 rounded-[2px] text-detail" />
-                  <small className="max-w-full truncate text-detail font-semibold">{first(c.name)}</small>
+                  <small className="min-w-0 max-w-full text-center text-detail font-semibold">
+                    <FitName px={13}>{first(c.name)}</FitName>
+                  </small>
                   <small className="text-badge text-muted-foreground">{ordinal(i + 1)}</small>
                 </span>
               ) : null;

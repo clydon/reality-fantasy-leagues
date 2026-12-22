@@ -8,6 +8,7 @@ import { shown, sortRows, valueOf, type TableCol, type TableRow } from "@/lib/st
 import { useSeasonStats } from "../data";
 import { Face } from "../show/parts";
 import { Sheet } from "../ui/sheet";
+import { FitName } from "../ui/fit-line";
 import { PickStatsSwitch } from "./pick-list";
 import { spanWords, StatTable, type Span } from "./stat-table";
 import type { GameView } from "@/lib/game/game-view";
@@ -144,7 +145,9 @@ export function ShowPick({
                   className={`nd-press grid justify-items-center gap-1 rounded-[12px] px-1 pb-2.5 pt-2 text-center ${c.why ? "opacity-40" : ""} ${on ? "shadow-[inset_0_0_0_2.5px_var(--chyron-line)]" : ""}`}
                 >
                   <Face src={c.photo} name={c.name} className="size-16 rounded-[8px] text-[24px]" />
-                  <b className="max-w-full truncate text-[13.5px] font-bold">{firstName(c.name)}</b>
+                  <b className="min-w-0 max-w-full text-[13.5px] font-bold">
+                    <FitName px={13.5}>{firstName(c.name)}</FitName>
+                  </b>
                   {c.owner && <small data-pick-owner className={`-mt-1 max-w-full truncate text-[11.5px] font-semibold ${c.owner === "Yours" ? "text-foreground" : "text-muted-foreground"}`}>{c.owner}</small>}
                   <small className="max-w-full truncate text-[11.5px] font-semibold text-muted-foreground">{on ? (verb === "Answer" ? "Your answer" : "Your pick") : (c.why ?? (noStats ? "" : capOf(lead, v, shown)))}</small>
                 </button>

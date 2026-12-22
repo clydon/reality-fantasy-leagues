@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode }
 import { waitingWords } from "./waiting-words";
 import { BellRing, Bot as BotIcon, Check, ChevronLeft, ChevronRight, MoreHorizontal, Settings, X } from "lucide-react";
 import { Hearts } from "../ui/hearts";
+import { FitName } from "../ui/fit-line";
 import { epName } from "@/lib/game/show-words";
 import { chipsOf, type PageModel, type StripM } from "@/lib/game/game-page/model";
 import { has } from "@/lib/game/game-page/compile";
@@ -1021,7 +1022,7 @@ function LineupEntry(p: LeagueProps) {
           </span>
         </button>
         <span className="min-w-0">
-          <button type="button" data-cast-name onClick={() => drill.open({ kind: "cast", id: c.id })} className="block max-w-full truncate text-left text-body font-semibold">
+          <button type="button" data-cast-name onClick={() => drill.open({ kind: "cast", id: c.id })} className="block max-w-full text-left text-body font-semibold">
             {c.name}
             {isNew.has(c.id) && <span data-new className="ml-2 rounded-[3px] bg-good/20 px-1.5 py-0.5 align-[2px] text-badge font-extrabold uppercase tracking-[0.06em] text-good">New</span>}
           </button>
@@ -1250,7 +1251,7 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
         <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] text-body ${c.left && !c.won ? "grayscale" : ""}`} />
       </button>
       <span className="min-w-0">
-        <button type="button" data-cast-name onClick={() => drill.open({ kind: "cast", id: c.id })} className="block max-w-full truncate text-left text-body font-semibold">
+        <button type="button" data-cast-name onClick={() => drill.open({ kind: "cast", id: c.id })} className="block max-w-full text-left text-body font-semibold">
           {c.name}
         </button>
         <small className="text-detail text-muted-foreground">
@@ -1643,7 +1644,7 @@ function BoxBody({ wg, gl, drill, ep, show, compact = false }: PlaysProps) {
                     // A 28px face at 2px, its first name under it, the points under that (games-shape §6; faces always with names).
                     <span key={x.id} data-box-face={firstName(c?.name)} className={`grid justify-items-center gap-0.5 ${compact ? "min-w-10" : "w-10"}`}>
                       <Face src={c?.photo ?? null} name={c?.name} className={`size-7 rounded-[2px] text-[12px] ${c?.left && (c.out ?? 99) <= ep ? "grayscale" : ""}`} />
-                      <small className={compact ? "whitespace-nowrap text-badge font-semibold leading-tight text-muted-foreground" : "type-kicker max-w-full truncate text-muted-foreground"}>{firstName(c?.name)}</small>
+                      <small className={compact ? "whitespace-nowrap text-badge font-semibold leading-tight text-muted-foreground" : "type-kicker min-w-0 max-w-full text-center text-muted-foreground"}>{compact ? firstName(c?.name) : <FitName px={11}>{firstName(c?.name)}</FitName>}</small>
                       <small className={`type-num text-[12px] ${x.pts > 0 ? "text-good" : "text-muted-foreground"}`}>{x.pts ? signed(x.pts) : "0"}</small>
                     </span>
                   );
@@ -2038,7 +2039,7 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
                     return (
                       <span key={id || String(t.answer)} data-tally={id} className="grid w-16 justify-items-center gap-0.5">
                         {f ? <Face src={f.photo} name={f.name} className="size-8 rounded-[2px] text-detail" /> : <b className="type-row">{said1(t.answer)}</b>}
-                        <small className="max-w-full truncate text-detail font-semibold">{f ? firstName(f.name) : ""}</small>
+                        <small className="min-w-0 max-w-full text-center text-detail font-semibold">{f ? <FitName px={13}>{firstName(f.name)}</FitName> : ""}</small>
                         <b className="type-num text-num-row">{t.n}</b>
                       </span>
                     );

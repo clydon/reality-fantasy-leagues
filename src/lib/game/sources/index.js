@@ -18,8 +18,8 @@
 //               tables   the files it needs: [{ name, url }], or (ask) => that list when the address depends on the season
 //               read     (tables, ask) => answer      pure: no network, no clock
 //
-//   ask       { show, season, episode, people, checklist, episodeFields, exitMethods, hasMerge }
-//             `people` are the app's own names for everyone still in; the checklist is the show's (formats/checklist.js)
+//   ask       { show, season, episode, people, called, checklist, episodeFields, exitMethods, hasMerge }
+//             `people` are the app's own names for everyone still in, `called` what the show calls them (../formats/cast-listed.js); the checklist is the show's (formats/checklist.js)
 //   answer    { found: false, through }                       the source doesn't have this episode yet (`through`: the last it has)
 //             { found: true, through, people, episode, repeats, answered, unanswered, unmatched, sources }
 //             people and episode are answers by checklist key, as formats/answer-codes.js readAnswer gives them, so

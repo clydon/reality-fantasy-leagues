@@ -81,6 +81,8 @@ const PALETTE = ['#45a89a','#d9704a','#a76bb0','#5089c4','#86a34c','#c99a3e','#b
 // A new group's colour: the one its name says ("Blue Team" is blue: group-colour.js), else the palette's next.
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as fnv.js below
 const colourInName = require('./group-colour.js').colourInName;
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as group-colour.js above
+const { fromName } = require('./cast-name.js');
 // A copy as JSON gives it back, a roster person by person (docs/PLAN-settle-once.md step 1c).
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as group-colour.js above
 const { copyJson } = require('./copy-state.js');
@@ -463,6 +465,10 @@ class Core {
     return (
       // 1. the same name, ignoring case, accents and punctuation.
       tier(c => normalizeName(c.name) === wanted) ||
+      //    what they're called (cast-name.js): what the season says they go by, else a nickname in quotes in their name, else their
+      //    first name. It needn't be in their full name ('Boston Rob' for Rob Mariano), and it tells two people with one first name
+      //    apart ('Chris' is Chris Underwood where the other Chris is only ever CT). Two people called the same still refuse.
+      tier(c => normalizeName(c.goesBy || fromName(c.name)) === wanted) ||
       // 2. every word of the wanted name appears in theirs: 'Kilby' in 'Kimberly Kilby Kilbourne',
       //    'Thien An' in 'Thien An Nguyen', 'Matt' in 'Matt Blankinship'. Still strict in the way the
       //    old comment cared about -- 'Matt Blankinship' can't match a different Matt, because BOTH

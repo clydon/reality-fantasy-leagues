@@ -587,10 +587,15 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   const shown = Math.min(cols, every ? 5 : 6);
   const tileW = room ? (room - 3 * (shown - 1)) / shown : 34;
   const tmpl = many ? `repeat(${cols}, ${tiles ? tileW : 30}px)` : `repeat(${cols}, minmax(0, 1fr))`;
-  // A pool's tiles carry the pick's first name under its face (faces always with names: piece 6's check), so their rows are taller.
-  // Every pick with a counted second pick in it draws two names a tile, so its rows grow (lane 4 part 5).
-  const twoPicks = every && all.some((s) => p.rows[s.playerId]?.some((x) => !!x.pick?.second && !x.pick.second.void));
-  const RH = tiles ? (p.kind === "pick" ? (twoPicks ? "h-[64px]" : "h-[50px]") : "h-[38px]") : ROW;
+  // A pool's tiles carry the pick's first name under its face (faces always with names: piece 6's check), so their rows are as tall as
+  // the tallest one's names: Every pick draws a counted second pick's under the first's (lane 4 part 5), and a name of two words too long
+  // for its column takes two lines ("Johnny Bananas").
+  const linesOf = (id: string | null | undefined) => {
+    const n = calledOf(g.cast.find((f) => f.id === id));
+    return n.length > 8 && /\s/.test(n) ? 2 : 1;
+  };
+  const nameLines = p.kind !== "pick" ? 1 : Math.max(1, ...all.flatMap((s) => (p.rows[s.playerId] ?? []).map((x) => linesOf(x.pick?.id) + (every && x.pick?.second && !x.pick.second.void ? linesOf(x.pick.second.id) : 0))));
+  const RH = tiles ? (p.kind === "pick" ? ["h-[50px]", "h-[64px]", "h-[75px]", "h-[86px]"][nameLines - 1] : "h-[38px]") : ROW;
   const line = tiles ? "" : "border-t border-border";
   const box = useRestack(rows.map((s) => s.playerId));
   // On the league page, everyone in the colour the rest of the page gives them.
@@ -689,7 +694,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
                   <div data-restack={s.playerId} data-row-out={s.out && p.kind !== "result" ? "" : undefined} className={`grid ${RH} ${line} ${s.you && !tiles ? "bg-secondary" : ""} ${tiles ? "items-center" : ""} ${s.out && p.kind !== "result" ? "[&>*]:opacity-55" : ""}`} style={{ gridTemplateColumns: tmpl, columnGap: tiles ? 3 : undefined }}>
                     {sq.map((x) => (
                       <button key={x.episode} type="button" data-square={`${s.playerId}:${x.episode}`} data-late={x.late ? "" : undefined} aria-label={`${s.name}, ${epName(words, x.episode, "long")}${x.result ? `: ${x.result.r === "W" ? "won" : x.result.r === "L" ? "lost" : "tied"}` : x.pick?.id ? `: picked ${g.cast.find((c) => c.id === x.pick!.id)?.name ?? "someone"}${x.pick.correct === true ? ", stayed" : x.pick.correct === false ? ", went home" : ""}` : x.points !== null && x.points !== undefined ? `: ${num(x.points)} points` : ""}${x.late ? `. ${LATE_SET}` : ""}`} onClick={() => square(s.playerId, x.episode)} className={`nd-press relative grid place-items-center ${!tiles && x.episode === latest ? (s.you ? "bg-input/45" : "bg-secondary/60") : ""}`}>
-                        {tiles ? <Tile g={g} x={x} lone={lone.has(x.episode)} bare={every} tall={twoPicks} ink={said} /> : <Cell g={g} x={x} />}
+                        {tiles ? <Tile g={g} x={x} lone={lone.has(x.episode)} bare={every} lines={nameLines} ink={said} /> : <Cell g={g} x={x} />}
                         {x.late && <LateMark className="right-px top-px" />}
                       </button>
                     ))}
@@ -817,22 +822,23 @@ export function CutRow({ label }: { label?: string }) {
 
 /** One square as a tile (the league page's grid, the mock's sgrid .sc): the night's best in bone, a won week in teal, a loss in muted
  *  ink (red is for leaving), a pick's face with its tick or cross, W or L, a running total, who's left; nothing, a quiet dash. */
-function Tile({ g, x, lone = true, bare = false, tall = false, ink = false }: { g: GameView; x: Square; lone?: boolean; bare?: boolean; tall?: boolean; ink?: boolean }) {
+function Tile({ g, x, lone = true, bare = false, lines = 1, ink = false }: { g: GameView; x: Square; lone?: boolean; bare?: boolean; lines?: number; ink?: boolean }) {
   const k = g.plays.kind;
-  const frame = `type-num relative grid ${k === "pick" ? (tall ? "h-[58px]" : "h-[44px]") : "h-[30px]"} w-full place-items-center rounded-[2px]`;
+  const frame = `type-num relative grid ${k === "pick" ? ["h-[44px]", "h-[58px]", "h-[69px]", "h-[80px]"][lines - 1] : "h-[30px]"} w-full place-items-center rounded-[2px]`;
   const base = `${frame} text-[12.5px]`;
   // A long number a step smaller to fit (BACKLOG 601: the 12.5px beside the 11px always won, so it never shrank).
   const fit = (w: string) => (w.length > 4 ? `${frame} text-[11px]` : base);
   const quiet = <span className={`${base} bg-secondary/45 text-muted-foreground`}>–</span>;
   if (k === "pick") {
     if (!x.pick) return quiet;
-    // The face, then its first name cut to the square (a 33px column can't hold "Sharonda": games-pfd's named gap).
+    // The face, then its first name: one long word is cut to the square (a 33px column can't hold "Sharonda": games-pfd's named gap),
+    // two take a line each.
     const c = x.pick.id ? g.cast.find((f) => f.id === x.pick!.id) : null;
     // A second pick that counted, on Every pick (W7; lane 4 part 5's check: its pip lay over the name, and "two picks" showed one
     // face): both faces, the second tucked under the first's edge, and both names.
     const two = bare && x.pick.second && !x.pick.second.void ? x.pick.second : null;
     const c2 = two ? (g.cast.find((f) => f.id === two.id) ?? null) : null;
-    const nm = `type-caption block max-w-full text-[9.5px] not-italic tracking-[0.02em] text-muted-foreground ${bare ? "whitespace-nowrap" : "truncate"}`;
+    const nm = (name: string) => `type-caption block max-w-full text-[9.5px] not-italic tracking-[0.02em] text-muted-foreground ${/\s/.test(name) ? "text-center leading-[1.1]" : bare ? "whitespace-nowrap" : "truncate"}`;
     if (two && c2) {
       return (
         <span className={`${base} content-center gap-[3px] bg-secondary px-0.5`}>
@@ -841,8 +847,8 @@ function Tile({ g, x, lone = true, bare = false, tall = false, ink = false }: { 
             <Face src={c2.photo} name={c2.name} className={`-ml-2.5 size-6 rounded-[2px] text-badge shadow-[0_0_0_1.5px_var(--secondary)] ${two.correct === false ? "opacity-50 grayscale" : ""}`} />
           </span>
           <span className="leading-[1.15]">
-            {c && <small className={nm}>{calledOf(c)}</small>}
-            <small className={nm}>{calledOf(c2)}</small>
+            {c && <small className={nm(calledOf(c))}>{calledOf(c)}</small>}
+            <small className={nm(calledOf(c2))}>{calledOf(c2)}</small>
           </span>
         </span>
       );
@@ -850,7 +856,7 @@ function Tile({ g, x, lone = true, bare = false, tall = false, ink = false }: { 
     return (
       <span className={`${base} content-center gap-[3px] bg-secondary px-0.5`}>
         <NightCell g={g} pk={x.pick} tile bare={bare} />
-        {c && <small className={nm}>{calledOf(c)}</small>}
+        {c && <small className={nm(calledOf(c))}>{calledOf(c)}</small>}
       </span>
     );
   }

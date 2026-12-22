@@ -3,11 +3,13 @@
 import { useState, type ComponentType, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, Check, ChevronRight, CircleHelp, Grid3x3, Plus, Repeat, Split, User, Users, X, Zap } from "lucide-react";
+import { called } from "@/lib/game/cast-name.js";
 import { AskAiPasteSheet, checkFull } from "../backstage/ask-ai";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { Face } from "../show/parts";
 import { Avatar } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { GuardSheet, HoldSheet } from "../ui/guards";
 import { Btn, EmptyState } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
@@ -445,7 +447,7 @@ function apartLine(g: DeskEpisode["apart"][number], named: boolean): string {
   const own = !g.own.length
     ? null
     : named
-      ? `${g.own.map((o) => `${o.name.split(" ")[0]} · ${o.label}`).join(", ")} ${goes(g.own.length)} out`
+      ? `${g.own.map((o) => `${called(o.name)} · ${o.label}`).join(", ")} ${goes(g.own.length)} out`
       : `${plural(g.own.length, "result")} of its own ${goes(g.own.length)} out`;
   const missing = g.missing ? `${plural(g.missing, "result")} it's missing ${goes(g.missing)} in` : null;
   return [own, missing].filter(Boolean).join("; ");
@@ -513,7 +515,7 @@ function QueueRow({ f, onOpen, onWho, onYes, onNo }: { f: EpisodeFact; onOpen: (
 
 /** One result in every game (the mock's rsGRow): up to three faces, what, who, and how sure. */
 function GroupRow({ label, facts, onClick }: { label: string; facts: EpisodeFact[]; onClick: () => void }) {
-  const names = facts.map((f) => (f.kind === "noexit" ? "Nobody" : f.name.split(" ")[0]));
+  const names = facts.map((f) => (f.kind === "noexit" ? "Nobody" : called(f.name)));
   const who = names.length > 3 ? `${names.slice(0, 2).join(", ")} and ${names.length - 2} more` : names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
   const canon = facts.find((f) => f.state === "canon");
   const least = Math.min(...facts.map((f) => f.sources));
@@ -748,7 +750,11 @@ function CorrectSheet({ e, f, onClose, decide }: { e: DeskEpisode; f: EpisodeFac
             className={`nd-press flex flex-col overflow-hidden rounded-[3px] bg-card text-left ${c.name === name ? "outline-2 -outline-offset-2 outline-chyron" : ""}`}
           >
             <Face src={c.photo} name={c.name} className="aspect-square w-full text-xl" />
-            <span className="truncate px-1.5 py-1 text-center text-detail font-semibold">{c.name.split(" ")[0]}</span>
+            <span className="px-1.5 py-1 text-center text-detail font-semibold">
+              <b className="block font-semibold">
+                <FitName px={13}>{called(c.name)}</FitName>
+              </b>
+            </span>
           </button>
         ))}
       </div>
@@ -776,7 +782,7 @@ function CorrectSheet({ e, f, onClose, decide }: { e: DeskEpisode; f: EpisodeFac
           void decide(
             f,
             { edit: { castawayName: name, ...(f.kind === "elimination" || f.kind === "group" ? { method: value } : f.kind === "event" ? { eventType: value } : {}) } },
-            `Corrected · ${name.split(" ")[0]} · ${label}, in ${allGames(e.games)}`
+            `Corrected · ${called(name)} · ${label}, in ${allGames(e.games)}`
           );
         }}
       >

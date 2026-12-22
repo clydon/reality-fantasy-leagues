@@ -4,12 +4,14 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ClipboardPaste, Lock, Zap } from "lucide-react";
 import { pickOf } from "@/lib/desk-cast-diff";
+import { calledOf, fromName, quotedName } from "@/lib/game/cast-name.js";
 import { bioLine, genderGuessed, mainValue, propsLine } from "@/lib/cast-props-words";
 import { AskAiPasteSheet, type AnswerCheck } from "../backstage/ask-ai";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { Face } from "../show/parts";
 import { Btn, EmptyState } from "../ui/parts";
+import { FitName } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { deskGet, deskSend, useAfterDesk, type CastFace, type CastPicks, type CastReviewChange, type DeskCast, type MoveLine } from "./data";
@@ -29,7 +31,6 @@ import { SeasonDeleteRow } from "./setup";
 
 const NOTE = "mt-2.5 text-detail leading-snug text-muted-foreground";
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const firstOf = (name: string) => name.split(" ")[0];
 
 /** A pasted answer looks whole: JSON with a list of castaways. */
 const checkCast: AnswerCheck = (text) => {
@@ -361,7 +362,9 @@ function CastGrid({ d, secret }: { d: DeskCast; secret: boolean }) {
                 >
                   <Face src={c.photo} name={c.name} className={`aspect-square w-full text-xl ${c.out ? "grayscale" : ""}`} />
                   <span className="px-1.5 py-1">
-                    <b className="type-caption block truncate text-[12px]">{firstOf(c.name)}</b>
+                    <b className="type-caption block text-[12px]">
+                      <FitName px={12}>{calledOf(c)}</FitName>
+                    </b>
                     <small data-castaway-line className="block truncate text-badge text-plate-muted">
                       {c.out ? `Out · Ep ${c.out}` : c.locked ? "Locked" : (mainValue(c.props, d.properties) ?? "Still in")}
                     </small>
@@ -380,6 +383,7 @@ function DiffSheet({ open, onClose, d, picks, setPicks, onSend }: { open: boolea
   const r = d.review!;
   const T = d.terms;
   const pick = (c: CastReviewChange["change"]) => pickOf(c, picks);
+  const short = (id: string, name: string) => calledOf(d.cast.find((x) => x.id === id) ?? { name });
   const seg = (c: CastReviewChange["change"], opts: [string, string][]) => (
     <div className="mt-2.5 flex gap-[3px] rounded-[3px] bg-background p-[3px] outline-1 -outline-offset-1 outline-input" role="radiogroup" aria-label={c.k === "spell" ? "Same person?" : c.k === "props" ? "Their details" : c.k === "bio" ? "Their bio" : c.k === "goesBy" ? "What they go by" : `Starting ${T.group}`}>
       {opts.map(([v, t]) => (
@@ -415,13 +419,13 @@ function DiffSheet({ open, onClose, d, picks, setPicks, onSend }: { open: boolea
             ["same", "Same person"],
             ["new", "Someone new"],
           ])}
-          <p className={NOTE}>{pick(c) === "same" ? `${firstOf(c.from)} is renamed in every game. Teams, picks and results keep them.` : `${c.to} joins every game as nobody's, beside ${firstOf(c.from)}. Usually it's a spelling.`}</p>
+          <p className={NOTE}>{pick(c) === "same" ? `${short(c.id, c.from)} is renamed in every game. Teams, picks and results keep them.` : `${c.to} joins every game as nobody's, beside ${short(c.id, c.from)}. Usually it's a spelling.`}</p>
         </>
       );
     if (c.k === "group")
       return (
         <>
-          {head(`The answer says ${firstOf(c.name)} started on ${c.to}`, note ?? `We have ${c.from ?? `no ${T.group}`}.`)}
+          {head(`The answer says ${short(c.id, c.name)} started on ${c.to}`, note ?? `We have ${c.from ?? `no ${T.group}`}.`)}
           {seg(c, [
             ["ours", c.from ? `Keep ${c.from}` : `Keep no ${T.group}`],
             ["theirs", `Use ${c.to}`],
@@ -437,7 +441,7 @@ function DiffSheet({ open, onClose, d, picks, setPicks, onSend }: { open: boolea
       return (
         <>
           {head(
-            `${firstOf(c.name)}: ${propsLine(c.to, d.properties)}${genderGuessed(c.to) ? " (gender guessed)" : ""}`,
+            `${short(c.id, c.name)}: ${propsLine(c.to, d.properties)}${genderGuessed(c.to) ? " (gender guessed)" : ""}`,
             Object.keys(c.from).length ? `We have ${propsLine(c.from, d.properties) || "nothing"}.` : "We have nothing yet: it fills in."
           )}
           {Object.keys(c.from).length > 0 && pickOf(c) === "ours" &&
@@ -450,7 +454,7 @@ function DiffSheet({ open, onClose, d, picks, setPicks, onSend }: { open: boolea
     if (c.k === "bio")
       return (
         <>
-          {head(`${firstOf(c.name)}'s bio: ${bioLine(c.to) || c.to.line || "a line"}`, c.from ? `We have ${bioLine(c.from) || "one"}.` : c.to.line ? `“${c.to.line}”` : "We have none: it fills in.")}
+          {head(`${short(c.id, c.name)}'s bio: ${bioLine(c.to) || c.to.line || "a line"}`, c.from ? `We have ${bioLine(c.from) || "one"}.` : c.to.line ? `“${c.to.line}”` : "We have none: it fills in.")}
           {c.from &&
             seg(c, [
               ["ours", "Keep ours"],
@@ -462,7 +466,7 @@ function DiffSheet({ open, onClose, d, picks, setPicks, onSend }: { open: boolea
     if (c.k === "goesBy")
       return (
         <>
-          {head(`${c.name} goes by ${c.to}`, c.from ? `We have ${c.from}.` : `We have ${firstOf(c.name)}, their first name: it fills in.`)}
+          {head(`${c.name} goes by ${c.to}`, c.from ? `We have ${c.from}.` : `We have ${fromName(c.name)}, ${quotedName(c.name) ? "the nickname in their name" : "their first name"}: it fills in.`)}
           {c.from &&
             seg(c, [
               ["ours", `Keep ${c.from}`],
@@ -476,7 +480,7 @@ function DiffSheet({ open, onClose, d, picks, setPicks, onSend }: { open: boolea
           <Face src={photo} name={c.name} className="size-11 flex-none rounded-[3px] text-base opacity-50" />
           <Face src={c.to} name={c.name} className="size-11 flex-none rounded-[3px] text-base" />
           <span className="min-w-0 flex-1">
-            <b className="block text-row font-semibold leading-snug">{`This season's photo of ${firstOf(c.name)}`}</b>
+            <b className="block text-row font-semibold leading-snug">{`This season's photo of ${short(c.id, c.name)}`}</b>
             <small className="block text-body-small leading-snug text-muted-foreground">{c.from ? "In place of the TV listing's" : "They had none"}</small>
           </span>
         </div>

@@ -1,3 +1,4 @@
+import { calledOf } from "@/lib/game/cast-name.js";
 import { momentName } from "@/lib/game/moment-names";
 import crypto from "crypto";
 import StateLogic from "@/lib/game/state-logic.js";
@@ -160,7 +161,7 @@ export async function keepOldResult(scope: BackstageScope, decisionId: string, o
       const any = states.get(rows[0].league_id) as LeagueState | undefined;
       const who = any?.castaways.find((c) => c.name === fact.name);
       const absent = (keeps as { absent?: boolean }).absent === true;
-      const lines: PreviewLine[] = [{ face: { kind: "castaway", name: fact.name, photo: publicMediaSrc(who?.photoUrl) }, label: `${fact.name.split(" ")[0]} · ${fact.label} · Episode ${episode}`, change: absent ? "Not counted here" : "Counts here", dir: null }];
+      const lines: PreviewLine[] = [{ face: { kind: "castaway", name: fact.name, photo: publicMediaSrc(who?.photoUrl) }, label: `${calledOf(who ?? { name: fact.name })} · ${fact.label} · Episode ${episode}`, change: absent ? "Not counted here" : "Counts here", dir: null }];
       const { rows: ledger } = absent
         ? await client.query("SELECT league_id, detail FROM league_applied_decisions WHERE decision_id = $1 AND league_id = ANY($2::uuid[])", [decisionId, rows.map((r) => r.league_id)])
         : { rows: [] as { league_id: string; detail: LedgerDetail }[] };

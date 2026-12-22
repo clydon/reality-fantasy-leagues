@@ -2,6 +2,7 @@ import { randomBytes } from "crypto";
 import { askedAs } from "@/lib/game/show-asked.js";
 import { researchFromPaste, researchItems, resolveSeasonResearchContext } from "@db/episode-research.js";
 import { buildQuestion, makeBook, planParts, toPayload, mendAddress } from "@/lib/game/formats/answer-codes.js";
+import { calledIn, type Called } from "@/lib/game/formats/cast-listed.js";
 import { capRecap, plainHeadline, plainRecap } from "@/lib/game/recap-text";
 import { pagesFor } from "@/lib/game/sources/index.js";
 import { asksOn, createAsk, noteOnAsk, refuseAsk, serverRand, type Ask, type Book, bringHome } from "./ai-asks";
@@ -234,6 +235,7 @@ export async function episodeAsk(user: SessionUser, seasonId: string, couchId: s
 
 type Context = {
   castNames: string[];
+  called: Called;
   showName: string;
   format: { exitMethods?: string[]; data?: { exitMethods?: string[]; research?: { checklist?: { key: string }[]; episodeFields?: { key: string }[] } } };
 };
@@ -291,9 +293,11 @@ export async function askByLink(user: SessionUser, seasonId: string, couchId: st
       })
     : make({ story: true, rand: serverRand });
   const show = { name: s.season.name };
+  const who = book.questions.length ? [] : await castOf(seasonId);
   const question = (buildQuestion as unknown as (book: Book, o: Record<string, unknown>) => string)(book, {
     show: s.season.askedAs,
-    cast: book.questions.length ? [] : (await castOf(seasonId)).slice(0, 40),
+    cast: book.questions.length ? [] : who.map((c) => c.name).slice(0, 40),
+    called: ctx?.called ?? calledIn(who),
     season: s.season.number,
     episode: s.n,
     origin: `${origin}/r`,
@@ -318,8 +322,8 @@ export async function askByBot(user: SessionUser, seasonId: string, couchId: str
 
 const isAdmin = async (userId: string) => (await pool.query(`SELECT 1 FROM "user" WHERE id = $1 AND role = 'admin'`, [userId])).rows.length > 0;
 
-/** Who's in the season, by name. */
-const castOf = async (seasonId: string): Promise<string[]> => (await pool.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY sort_order ASC, name ASC", [seasonId])).rows.map((r) => r.name as string);
+/** Who's in the season, by name, and what the show calls them. */
+const castOf = async (seasonId: string): Promise<{ name: string; goesBy: string | null }[]> => (await pool.query('SELECT name, goes_by AS "goesBy" FROM season_cast WHERE season_id = $1 ORDER BY sort_order ASC, name ASC', [seasonId])).rows;
 
 const factsOf = (items: Awaited<ReturnType<typeof researchItems>>): SubmittedFact[] =>
   items.map((i) => ({ kind: i.kind, castawayName: i.name, method: i.method, eventType: i.eventType, units: i.units, juryVotes: i.juryVotes, postMerge: i.postMerge, confidence: i.confidence, sources: i.sources }) as SubmittedFact);
@@ -358,7 +362,8 @@ export async function landEpisodeAsk(ask: Ask): Promise<"in" | "refused"> {
 
   const told = answer.story?.summary ? capRecap(plainRecap(answer.story.summary), 1000) : null;
   // A write-up about another country's version is never kept (2026-12-15); results beside it were asked by name, so they stand.
-  const others = !!told && aboutOthers([told], await castOf(ask.seasonId));
+  const cast = told ? await castOf(ask.seasonId) : [];
+  const others = !!told && aboutOthers([told], cast.map((c) => c.name), calledIn(cast));
   if (others && about.kind === "recap") {
     await refuseAsk(ask.id, "other-show");
     return "refused";

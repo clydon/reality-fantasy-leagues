@@ -67,6 +67,7 @@
 const Air = require("../src/lib/game/air-schedule.js");
 const StateLogic = require("../src/lib/game/state-logic.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
+const { calledIn, listed, listedNote, rosterOf } = require("../src/lib/game/formats/cast-listed.js");
 const SeasonClock = require("./season-clock.js");
 const Research = require("./episode-research.js");
 const Trivia = require("./trivia-research.js");
@@ -735,7 +736,7 @@ function buildQuickPrompt(ctx, airedAt, tz) {
     "",
     "Answer two things:",
     `1. Who left the game in this episode${exits.length ? ` (${exits.filter((e) => e !== "Other").join(", ")}, or any other way)` : ""}?`,
-    `   These are the ${term.toLowerCase()} still in the game; use their names exactly as written: ${ctx.castNames.join(", ")}.`,
+    `   These are the ${term.toLowerCase()} still in the game; use their names exactly as written: ${listed(ctx.castNames, ctx.called).join(", ")}.${listedNote(ctx.castNames, ctx.called) ? ` ${listedNote(ctx.castNames, ctx.called)}` : ""}`,
     "2. The headline: the one fact a fan would text a friend about this episode. One sentence, at most 25 words.",
     "",
     "If you can't find a source about this exact episode yet, set \"found\" to false and leave the rest empty.",
@@ -747,10 +748,10 @@ function buildQuickPrompt(ctx, airedAt, tz) {
   ].join("\n");
 }
 
-/** The quick check's answer, with each name matched to the cast where it can be. */
-function parseQuickAnswer(text, castNames) {
+/** The quick check's answer, with each name matched to the cast where it can be (`called`: what the show calls them). */
+function parseQuickAnswer(text, castNames, called = {}) {
   const raw = JSON.parse(Research.extractJsonObject(String(text || "")));
-  const roster = { castaways: castNames.map((name, i) => ({ id: String(i), name })) };
+  const roster = rosterOf(castNames, called);
   const left = (Array.isArray(raw.left) ? raw.left : [])
     .filter((p) => p && String(p.name || "").trim())
     .map((p) => {
@@ -995,8 +996,9 @@ async function runJob(pool, job, { ask: askAny, send = null, dry = false, record
       // Two asks in one call, sharing the route's budget: the questions, then the check, in a chat of its own.
       const about = await Trivia.castFor(pool, season.id, episode);
       const names = about.cast.map((c) => c.name);
+      const called = calledIn(about.cast);
       const { answer } = await ask(Trivia.buildTriviaPrompt({ ...about, episode }), { budgetMs: TRIVIA_WRITE_MS });
-      const parsed = Trivia.parseTriviaAnswer(answer, episode, names);
+      const parsed = Trivia.parseTriviaAnswer(answer, episode, names, called);
       if (!parsed.found) return finish(false, `No usable trivia about episode ${episode} yet`, { dropped: parsed.dropped });
       const { answer: checked } = await ask(Trivia.buildCheckPrompt({ ...about, episode, questions: parsed.questions }), {
         budgetMs: TRIVIA_TOTAL_MS - (Date.now() - started),
@@ -1021,7 +1023,7 @@ async function runJob(pool, job, { ask: askAny, send = null, dry = false, record
       const ctx = await Research.resolveSeasonResearchContext(pool, season.slug, season.season_number, episode);
       const airedAt = Air.episodeAirTime(season.schedule, episode, season.wikiAirDates);
       const { answer } = await ask(buildQuickPrompt(ctx, airedAt, season.air_tz), { progress: progressFor() });
-      const q = parseQuickAnswer(answer, ctx.castNames);
+      const q = parseQuickAnswer(answer, ctx.castNames, ctx.called);
       // Too early is a failed attempt, so it's asked again a few minutes later.
       if (!q.found) return finish(false, "No source about this episode yet", q);
       if (send && !dry) {
@@ -1128,7 +1130,7 @@ async function bingoJob(pool, job, { ask, dry, runId, started, finish }) {
   const airedAt = Air.episodeAirTime(season.schedule, episode, season.wikiAirDates);
   const ctx = await Bingo.bingoContext(pool, season.id, forSeason ? null : episode, { airAt: airedAt ? Air.formatInTz(airedAt, season.air_tz) : null });
   const { answer } = await ask(Bingo.buildBingoPrompt(ctx), { budgetMs: BINGO_WRITE_MS });
-  const parsed = Bingo.parseBingoAnswer(answer, { avoid: ctx.avoid, names: ctx.cast, anyone: !forSeason });
+  const parsed = Bingo.parseBingoAnswer(answer, { avoid: ctx.avoid, names: ctx.cast, called: ctx.called, anyone: !forSeason });
   const kept = parsed.squares.filter((s) => s.status === "live");
   if (kept.length < Bingo.BOT_MIN) {
     return finish(false, `${which}: only ${kept.length} of ${parsed.squares.length} passed the parse (a bank needs ${Bingo.BOT_MIN})`, { forSeason, squares: parsed.squares });

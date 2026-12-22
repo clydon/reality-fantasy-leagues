@@ -14,6 +14,7 @@
 // The prompt and parse are pure (tests/facts-research.test.js); factsFor and storeFacts read and write the database.
 const Facts = require("../src/lib/game/formats/episode-facts.js");
 const { askedAs } = require("../src/lib/game/show-asked.js");
+const { listed, listedNote } = require("../src/lib/game/formats/cast-listed.js");
 const Research = require("./episode-research.js");
 
 const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
@@ -44,9 +45,10 @@ const unsureIn = (section) => Facts.FACT_IDS.filter((id) => !Facts.sureOf(isObj(
 
 /**
  * The run's prompt: the episode (its title when known, else find it), the facts asked (`facts`, ids of Facts.FACTS: those its
- * section left unsure), the names research was asked about (`cast`, as the full run listed them), and the JSON to answer in. Pure.
+ * section left unsure), the names research was asked about (`cast`, as the full run listed them; `called`, what the show calls them),
+ * and the JSON to answer in. Pure.
  */
-function buildFactsPrompt({ showName, season, episode, title = null, cast = [], term = "cast members", facts = Facts.FACT_IDS }) {
+function buildFactsPrompt({ showName, season, episode, title = null, cast = [], called = {}, term = "cast members", facts = Facts.FACT_IDS }) {
   const asked = facts.filter((id) => ASKS[id]);
   return [
     `${showName} season ${season}, episode ${episode}${title ? `, titled "${title}"` : ""}.`,
@@ -54,7 +56,8 @@ function buildFactsPrompt({ showName, season, episode, title = null, cast = [], 
     "",
     ...asked.flatMap((id) => [...ASKS[id].look, ""]),
     `The ${term} in this episode (use their names exactly as written):`,
-    ...cast.map((name, i) => `${i + 1}. ${name}`),
+    ...listed(cast, called).map((name, i) => `${i + 1}. ${name}`),
+    ...(listedNote(cast, called) ? [listedNote(cast, called)] : []),
     "",
     "Reply with only this JSON, in a ```json code block:",
     `{"episodeTitle": "", "episodeFacts": {${asked.map((id) => ASKS[id].json).join(", ")}}}`,
@@ -119,7 +122,8 @@ async function factsFor(pool, seasonId, n) {
             er.payload->>'episodeTitle' AS title, se.title AS listed,
             (SELECT array_agg(c->>'name') FROM jsonb_array_elements(CASE WHEN jsonb_typeof(er.payload->'castaways') = 'array' THEN er.payload->'castaways' ELSE '[]'::jsonb END) c
               WHERE c->>'name' IS NOT NULL) AS asked,
-            (SELECT array_agg(sc.name ORDER BY sc.sort_order, sc.name) FROM season_cast sc WHERE sc.season_id = ss.id) AS cast_names
+            (SELECT array_agg(sc.name ORDER BY sc.sort_order, sc.name) FROM season_cast sc WHERE sc.season_id = ss.id) AS cast_names,
+            (SELECT json_object_agg(sc.name, sc.goes_by) FROM season_cast sc WHERE sc.season_id = ss.id AND sc.goes_by IS NOT NULL) AS called
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
        LEFT JOIN episode_research er ON er.show_id = ss.show_id AND er.season_number = ss.season_number AND er.episode_number = $2 AND er.source = 'combined'
        LEFT JOIN season_episodes se ON se.season_id = ss.id AND se.number = $2
@@ -138,6 +142,7 @@ async function factsFor(pool, seasonId, n) {
     stored: !!r.research_id,
     title: str(r.title) || str(r.listed),
     cast: (r.asked && r.asked.length ? r.asked : r.cast_names) || [],
+    called: r.called || {},
     section,
     ask: unsureIn(section),
   };

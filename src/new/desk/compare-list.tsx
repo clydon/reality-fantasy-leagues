@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Check, ChevronDown } from "lucide-react";
+import { called } from "@/lib/game/cast-name.js";
 import type { CheckMoment, ResultsCheck } from "@/lib/server/results-check";
 import { Face } from "../show/parts";
 
@@ -20,7 +21,6 @@ export type CompareMoment = CheckMoment & { byHand?: boolean };
 
 const short = (label: string) => label.replace(/\s*\([^)]*\)\s*$/, "");
 const lower = (s: string) => s.trim().toLowerCase();
-const first = (name: string) => name.split(" ")[0];
 const isExit = (m: CompareMoment) => m.kind === "elimination" || m.kind === "noexit";
 
 /** Every row the two answers don't share. */
@@ -62,7 +62,7 @@ function Line({ on, round, what, tag, plain, face, onClick, name, k }: { /** Who
 /** Both answers have it and tell it differently: two lines, one picked. `on`: the new one is. */
 export function Pick({ m, on, set }: { m: CompareMoment; on: boolean; set: (on: boolean) => void }) {
   const how = m.theirMethod != null;
-  const ask = how ? (m.kind === "elimination" ? `How did ${first(m.name)} leave?` : `Which is right for ${first(m.name)}?`) : `${short(m.label)}: how many?`;
+  const ask = how ? (m.kind === "elimination" ? `How did ${called(m.name)} leave?` : `Which is right for ${called(m.name)}?`) : `${short(m.label)}: how many?`;
   const was = how ? short(m.method ?? m.label) : String(m.units ?? 1);
   const now = how ? short(m.theirMethod!) : String(m.theirUnits);
   return (

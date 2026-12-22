@@ -377,7 +377,7 @@ export async function pasteSquares(user: SessionUser, id: string, body: { bank?:
   const { ctx } = await contextFor(id, b === "season" ? 1 : b, bankScope(b), now);
   let parsed: ReturnType<typeof parseBingoAnswer>;
   try {
-    parsed = parseBingoAnswer(answer, { avoid: ctx.avoid, names: ctx.cast, anyone: b !== "season" });
+    parsed = parseBingoAnswer(answer, { avoid: ctx.avoid, names: ctx.cast, called: ctx.called, anyone: b !== "season" });
   } catch {
     throw new HttpError(400, "That answer has no JSON in it: paste the chat's whole reply");
   }

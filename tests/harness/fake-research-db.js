@@ -59,11 +59,11 @@ function fakeResearchDb({ shows = [], seasons = [], seasonCast = [], leagues = [
         },
       ]);
     }
-    if (s.startsWith("SELECT name FROM season_cast WHERE season_id=$1")) {
-      return rows(db.seasonCast.filter((c) => c.season_id === params[0]).map((c) => ({ name: c.name })));
+    if (s.startsWith('SELECT name, goes_by AS "goesBy" FROM season_cast WHERE season_id=$1')) {
+      return rows(db.seasonCast.filter((c) => c.season_id === params[0]).map((c) => ({ name: c.name, goesBy: c.goes_by || null })));
     }
-    if (s.startsWith("SELECT id, name, tribe_name FROM season_cast WHERE season_id=$1")) {
-      return rows(db.seasonCast.filter((c) => c.season_id === params[0]).map((c, i) => ({ id: `sc-${i}`, name: c.name, tribe_name: null })));
+    if (s.startsWith("SELECT id, name, goes_by, tribe_name FROM season_cast WHERE season_id=$1")) {
+      return rows(db.seasonCast.filter((c) => c.season_id === params[0]).map((c, i) => ({ id: `sc-${i}`, name: c.name, goes_by: c.goes_by || null, tribe_name: null })));
     }
     // Each person's group going into an episode (episode-research.js groupsGoingInto): the cast's, then staged moves.
     if (s.startsWith("SELECT name, tribe_name FROM season_cast WHERE season_id=$1")) {

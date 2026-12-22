@@ -14,6 +14,7 @@ import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { episodesOf, type ShowData } from "../screens/show-space";
 import { Avatar } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { Btn } from "../ui/parts";
 import { JoinButton, JoinGameSheet } from "../couch/join-game";
 import { askOf, LaunchRow, People, startWords } from "./whats-on";
@@ -272,7 +273,11 @@ function PickFace({ g, p, size, onOpen, motion, named }: { g: GameView; p: PickO
     <>
       {face}
       {p.points !== undefined && <small className={`type-num mt-1 block text-center leading-none ${size >= 32 ? "text-detail" : "text-badge"} ${p.points > 0 ? "" : "text-muted-foreground"}`}>{signed(p.points)}</small>}
-      {named && p.points === undefined && <small className="mt-1 block max-w-16 truncate text-center text-[12px] leading-none text-muted-foreground">{castName(c, g)}</small>}
+      {named && p.points === undefined && (
+        <small className="mt-1 block max-w-16 text-center text-[12px] leading-none text-muted-foreground">
+          <FitName px={12}>{castName(c, g)}</FitName>
+        </small>
+      )}
     </>
   );
   return onOpen ? (

@@ -14,6 +14,7 @@ import { lockTime } from "../clock";
 import { draftAct, setGroupSlot, useGameQuestions, waivers as waiverApi, type LeagueRoles, type LeagueTwist } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
+import { FitName } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { StatTable } from "../stats/stat-table";
@@ -1168,7 +1169,7 @@ function PoolRow({ f, line, control, taken }: { f: DraftFace; line: ReactNode; c
     <div data-pool-row={f.id} className={`grid grid-cols-[48px_minmax(0,1fr)_44px] items-center gap-3 border-t border-border py-2 ${taken ? "opacity-55" : ""}`}>
       <Face src={f.photo} name={f.name} className="size-12 rounded-[10px]" />
       <span className="min-w-0">
-        <b className="block truncate text-[17px]">{f.name}</b>
+        <b className="block text-[17px] leading-snug">{f.name}</b>
         <small className="block truncate text-detail text-muted-foreground">{line}</small>
       </span>
       <span className="grid place-items-center">{control}</span>
@@ -1264,7 +1265,7 @@ export function SnakeDraftTab({ show, wg, d }: { show: ShowData; wg: GameView; d
             return (
               <span key={n} className="flex w-[72px] flex-col items-center text-center">
                 {f ? <Face src={f.photo} name={f.name} className="size-[72px] rounded-[10px]" /> : <span className={`type-num grid size-[72px] place-items-center rounded-[10px] text-num-lead ${up && n === clock?.n ? "bg-chyron/15 text-chyron-line shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "border-2 border-dashed border-edge text-muted-foreground"}`}>{n}</span>}
-                <b className="mt-1 max-w-full truncate text-[14.5px]">{f ? firstName(f.name) : `Pick ${n}`}</b>
+                <b className="mt-1 max-w-full text-[14.5px]">{f ? <FitName px={14.5}>{firstName(f.name)}</FitName> : `Pick ${n}`}</b>
                 {f && <small className="text-detail text-muted-foreground">Pick {n}</small>}
               </span>
             );
@@ -1402,7 +1403,9 @@ export function DraftBoardTab({ d, onCast }: { d: DraftGame; onCast: (name: stri
             return f ? (
               <button key={k} type="button" data-board-cell={k} aria-label={`Pick ${k}: ${f.name}`} onClick={() => onCast(f.name)} className={`nd-press flex min-w-0 flex-col items-center rounded-[8px] px-0.5 py-1.5 ${you ? "bg-secondary" : "bg-card"}`}>
                 <Face src={f.photo} name={f.name} className="size-9 rounded-[6px]" />
-                <small className="mt-0.5 max-w-full truncate text-[12px] font-bold">{firstName(f.name)}</small>
+                <small className="mt-0.5 max-w-full text-center text-[12px] font-bold">
+                  <FitName px={12}>{firstName(f.name)}</FitName>
+                </small>
               </button>
             ) : (
               <span key={k} data-board-cell={k} data-clock={clock ? "yes" : undefined} className={`type-num flex min-h-[64px] flex-col items-center justify-center rounded-[8px] text-num-row ${clock ? "text-foreground shadow-[inset_0_0_0_2px_var(--foreground)]" : `text-muted-foreground shadow-[inset_0_0_0_1.5px_var(--edge)] ${you ? "bg-secondary" : ""}`}`}>
@@ -1481,7 +1484,7 @@ export function BlindDraftTab({ show, wg, d, prev = null }: { show: ShowData; wg
             return (
               <span key={i} className="flex min-w-0 flex-col items-center text-center">
                 {f ? <Face src={f.photo} name={f.name} className="aspect-square w-full rounded-[10px]" /> : <span className="grid aspect-square w-full place-items-center rounded-[10px] border-2 border-dashed border-edge text-muted-foreground"><Plus className="size-5" aria-hidden /></span>}
-                <b className={`mt-1 max-w-full truncate text-body-small ${f ? "" : "text-muted-foreground"}`}>{f ? firstName(f.name) : "Open"}</b>
+                <b className={`mt-1 max-w-full text-body-small ${f ? "" : "text-muted-foreground"}`}>{f ? <FitName px={14}>{firstName(f.name)}</FitName> : "Open"}</b>
               </span>
             );
           })}
@@ -1955,7 +1958,9 @@ function OutlastChip({ c, size = 40, onTap }: { c: OFace; size?: number; onTap: 
   return (
     <button type="button" data-outlast-face={c.won ? "won" : gone ? "out" : "in"} onClick={onTap} aria-label={`${c.name}${c.won ? ", won it all" : gone ? `, went home Ep ${c.out ?? ""}` : ", still in"}`} className="flex flex-col items-center text-center" style={{ width: size + 12 }}>
       <Face src={c.photo} name={c.name} className={`rounded-[8px] ${gone ? "opacity-40 grayscale" : ""}`} style={{ width: size, height: size }} />
-      <b className={`mt-0.5 max-w-full truncate text-[11.5px] leading-tight ${gone ? "font-semibold text-muted-foreground" : ""}`}>{firstName(c.name)}</b>
+      <b className={`mt-0.5 max-w-full text-[11.5px] leading-tight ${gone ? "font-semibold text-muted-foreground" : ""}`}>
+        <FitName px={11.5}>{firstName(c.name)}</FitName>
+      </b>
       {c.won ? <small className="text-[10.5px] font-bold leading-tight text-good">Won</small> : gone && <small className="text-[10.5px] leading-tight text-muted-foreground">Ep {c.out ?? "?"}</small>}
     </button>
   );
@@ -2011,7 +2016,9 @@ export function OutlastStandings({ show, wg, gl, drill }: { show: ShowData; wg: 
                     <span className="relative">
                       <Face src={c.photo} name={c.name} out={!c.won} className={`size-12 rounded-[3px] object-cover object-[50%_18%] ${c.won ? "" : "grayscale"}`} />
                     </span>
-                    <span className="w-full truncate text-[12.5px] font-semibold">{firstName(c.name)}</span>
+                    <span className="w-full text-[12.5px] font-semibold">
+                      <FitName px={12.5}>{firstName(c.name)}</FitName>
+                    </span>
                     <span className={`text-[10.5px] font-extrabold uppercase leading-none tracking-[0.04em] ${c.won ? "text-good" : "text-live"}`}>{c.won ? "Won it all" : "Went home"}</span>
                     <span className="flex min-h-[18px] items-center justify-center gap-0.5">
                       {owners.length ? owners.slice(0, 3).map((o) => <PersonTile key={o.playerId} id={o.userId ?? o.playerId} name={o.name} size={18} you={o.you} bot={o.bot} />) : <span className="text-badge text-muted-foreground">nobody&apos;s</span>}
@@ -2310,7 +2317,9 @@ function BoardRow({ r, logged, seats, wg, steal, stealWord, onCast, words }: { r
         return (
           <button key={x.id} type="button" data-board-pick={c.id} onClick={() => onCast(c.id)} aria-label={`${c.name}, ${num(c.points ?? 0)} points${typeof pk.price === "number" ? `, bought for $${num(pk.price)}` : ""}${note ? `, ${note}` : ""}${isSteal ? `, ${stealWord.toLowerCase()}` : ""}`} className={`nd-press flex min-w-0 flex-col items-center px-0.5 pb-2.5 text-center ${x.person?.you ? "chosen" : ""}`}>
             <Face src={c.photo} name={c.name} className={`size-11 rounded-[8px] object-cover object-[50%_18%] ${gone || dropped ? "opacity-40 grayscale" : ""}`} />
-            <b className={`mt-1 max-w-full truncate text-[11.5px] leading-tight ${gone || dropped ? "font-semibold text-muted-foreground" : ""}`}>{firstName(c.name)}</b>
+            <b className={`mt-1 max-w-full text-[11.5px] leading-tight ${gone || dropped ? "font-semibold text-muted-foreground" : ""}`}>
+              <FitName px={11.5}>{firstName(c.name)}</FitName>
+            </b>
             <small className="text-badge leading-tight text-muted-foreground">
               {plural(c.points ?? 0, "point")}
             </small>

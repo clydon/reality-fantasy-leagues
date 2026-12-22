@@ -14,7 +14,8 @@ import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { castPhotosFor } from "./show-art";
 import { bioOf, propertyViews, propsOf, seasonCastProperties, type CastPropertyView } from "./cast-props";
 import { bioLine, propsLine } from "@/lib/cast-props-words";
-import { cleanBio, cleanGoesBy, type CastBio } from "@/lib/game/formats/cast-prompt.js";
+import { cleanBio, setGoesBy, type CastBio } from "@/lib/game/formats/cast-prompt.js";
+import { calledOf, fromName, quotedName } from "@/lib/game/cast-name.js";
 import { applyApprovedCastToLeagues, renameInSeasonDecisions, seasonCastRows, tribesDue } from "./season-cast";
 
 // A season and its cast on the desk (docs/PLAN-new-design.md step 6b part 2; docs/PLAN-desk-parity.md step 5): a season's
@@ -42,7 +43,6 @@ const secretRoles = async (id: string) => secretRolesOf((await ensureSeasonRuleb
 
 /** "Toka", "Faithful and Traitor", "A, B and C". */
 const and = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
-const firstOf = (name: string) => name.split(" ")[0];
 
 interface SeasonRow {
   id: string;
@@ -145,6 +145,8 @@ interface CastRow {
   bio: unknown;
   goes_by: string | null;
 }
+/** Their short name everywhere (cast-name.js). */
+const shortOf = (c: Pick<CastRow, "name" | "goes_by">) => calledOf({ name: c.name, goesBy: c.goes_by });
 
 async function castRow(id: string): Promise<CastRow> {
   if (!isUuid(id)) throw new HttpError(404, "Not in any season's cast");
@@ -198,9 +200,9 @@ async function usesOf(c: CastRow, seasonId: string): Promise<CastawayUse> {
 export interface DeskCastaway {
   id: string;
   name: string;
-  /** Their short name everywhere: what they go by, else their first name. */
+  /** Their short name everywhere: what they go by, else what their name says by itself (cast-name.js). */
   first: string;
-  /** What they go by where the season says so (season_cast.goes_by); null: their first name. */
+  /** What they go by where the season says so (season_cast.goes_by); null: a nickname in quotes in their name, else their first name. */
   goesBy: string | null;
   group: string | null;
   /** Their starting group is named like a secret role: the page says it's hidden. */
@@ -239,7 +241,7 @@ export async function deskCastaway(id: string): Promise<DeskCastaway> {
     groupColors(s.id),
     secretRoles(s.id),
     pool.query(
-      `SELECT c.field, c.before, c.after, c.changed_at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who, l.name AS league
+      `SELECT c.field, c.before, c.after, c.why, c.changed_at, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who, l.name AS league
          FROM season_cast_changes c LEFT JOIN "user" u ON u.id = c.changed_by LEFT JOIN leagues l ON l.id = c.by_league
         WHERE c.season_cast_id = $1 ORDER BY c.changed_at DESC LIMIT 30`,
       [id]
@@ -255,7 +257,7 @@ export async function deskCastaway(id: string): Promise<DeskCastaway> {
     seasonCastProperties(s.id),
   ]);
   const views = propertyViews(properties);
-  const first = c.goes_by ?? firstOf(c.name);
+  const first = shortOf(c);
   const groupSecret = !!c.tribe_name && isSecretRole(c.tribe_name, roles);
   const joined = changes.some((r) => r.field === "added" && s.cast_approved_at && r.changed_at > s.cast_approved_at);
   const tag: DeskCastaway["tag"] = out.length ? "Out" : joined && !use.teams ? "New" : "Still in";
@@ -264,11 +266,11 @@ export async function deskCastaway(id: string): Promise<DeskCastaway> {
     : c.tribe_name && !groupSecret
       ? `Started on ${c.tribe_name}`
       : s.name;
-  const field = (r: { field: string; before: string | null; after: string | null }) =>
+  const field = (r: { field: string; before: string | null; after: string | null; why: string | null }) =>
     r.field === "name"
       ? `Renamed ${r.after} (was ${r.before})`
       : r.field === "goesBy"
-        ? goesByLine(r.after, r.before)
+        ? `${goesByLine(r.after, r.before, c.name)}${r.why ? `: “${r.why}”` : ""}`
         : r.field === "tribe"
         ? `Starting ${terms.group}: ${r.after ?? "none"} (was ${r.before ?? "none"})`
         : r.field === "photo"
@@ -344,8 +346,11 @@ function whyNot(first: string, use: CastawayUse): { line: string; why: string } 
 }
 
 type CastField = "name" | "goesBy" | "group" | "photo" | "props" | "bio";
-/** "Goes by Kilby (was their first name)". */
-const goesByLine = (after: string | null, before: string | null) => `Goes by ${after ?? "their first name"} (was ${before ?? "their first name"})`;
+/** "Goes by Kilby (was their first name)"; "Goes by Chris (was CT)" for a name with a nickname in it. */
+const goesByLine = (after: string | null, before: string | null, name: string) => {
+  const own = quotedName(name) ?? "their first name";
+  return `Goes by ${after ?? own} (was ${before ?? own})`;
+};
 const jsonOr = (s: string | null): unknown => {
   if (!s) return null;
   try {
@@ -449,25 +454,26 @@ export async function overrideCastaway(user: SessionUser, id: string, body: { fi
   if (!["name", "goesBy", "group", "photo", "props", "bio"].includes(field)) throw new HttpError(400, "field is name, goesBy, group, photo, props or bio");
   if (field === "props" || field === "bio") return overrideDetails(user, id, field, body.value);
   const given = typeof body.value === "string" && body.value.trim() ? body.value.trim().slice(0, 300) : null;
-  // What they go by: their first name (or nothing) is none of its own.
-  const value = field === "goesBy" ? cleanGoesBy(given, (await castRow(id)).name) : given;
+  // What they go by, as it's typed: their whole name too (a stage name), or their first name where their own name has a nickname in it.
+  // Nothing, or what their name says by itself, is none of its own.
+  const value = field === "goesBy" ? setGoesBy(given, (await castRow(id)).name) : given;
   if (field === "goesBy" && given && given.length > 30) throw new HttpError(400, "That's too long to go by: 30 letters at most.");
   if (field === "name" && !value) throw new HttpError(400, "A name can't be blank.");
   if (field === "photo" && value && !/^https?:\/\/\S+$/i.test(value)) throw new HttpError(400, "That isn't a link. It starts https://");
   const was = await castRow(id);
   if (field === "name" && value === was.name) throw new HttpError(409, "That's their name already");
-  if (field === "goesBy" && value === was.goes_by) throw new HttpError(409, value ? "They go by that already" : "They go by their first name already");
+  if (field === "goesBy" && value === was.goes_by) throw new HttpError(409, `They go by ${shortOf(was)} already`);
   const plan = field === "photo" || field === "goesBy" ? null : await planSettle(was.season_id, id, field, value);
   const { before, c, s } = await writeCastField(user.id, id, field, value);
   const settled = plan ? await settle(c.season_id, plan) : false;
   const games = await gamesOn(s.id);
   const T = termsOf(s).group;
-  const first = firstOf(field === "name" ? value! : c.name);
+  const first = field === "name" ? fromName(value) : shortOf(c);
   const line =
     field === "name"
       ? `Renamed ${value} (was ${before})`
       : field === "goesBy"
-        ? goesByLine(value, before)
+        ? goesByLine(value, before, c.name)
         : field === "photo"
         ? value
           ? /tmdb\.org/i.test(value)
@@ -482,7 +488,7 @@ export async function overrideCastaway(user: SessionUser, id: string, body: { fi
     field === "name"
       ? `Renamed ${value}${where}`
       : field === "goesBy"
-        ? `${c.name} goes by ${value ?? first}${where}`
+        ? `${c.name} goes by ${value ?? fromName(c.name)}${where}`
         : field === "photo"
         ? value
           ? `${first}'s photo changed${where}`
@@ -507,7 +513,7 @@ export async function overrideCastaway(user: SessionUser, id: string, body: { fi
  */
 async function overrideDetails(user: SessionUser, id: string, field: "props" | "bio", raw: unknown): Promise<DeskCastaway & { changeId: string; text: string }> {
   const was = await castRow(id);
-  const first = firstOf(was.name);
+  const first = shortOf(was);
   let value: string | null;
   let line: string;
   if (field === "props") {
@@ -568,7 +574,7 @@ export async function lockCastaway(user: SessionUser, id: string, locked: boolea
   const c = await castRow(id);
   await pool.query("UPDATE season_cast SET locked_at = CASE WHEN $2 THEN now() ELSE NULL END WHERE id = $1", [id, locked]);
   const changeId = await logDesk(pool, { entity: "castaway", entityId: id, action: locked ? "lock" : "unlock", text: locked ? "Locked" : "Unlocked", undo: { type: "castawayLock", id, locked: !locked }, userId: user.id });
-  return { ...(await deskCastaway(id)), changeId, text: `${firstOf(c.name)} ${locked ? "locked" : "unlocked"}` };
+  return { ...(await deskCastaway(id)), changeId, text: `${shortOf(c)} ${locked ? "locked" : "unlocked"}` };
 }
 
 export async function setCastawayLock(id: string, locked: boolean) {
@@ -589,7 +595,7 @@ export async function lookPhoto(id: string, listings?: string): Promise<{ photo:
 export async function removeCastaway(user: SessionUser, id: string): Promise<{ seasonId: string; text: string }> {
   const c = await castRow(id);
   const s = await seasonRow(c.season_id);
-  const why = whyNot(firstOf(c.name), await usesOf(c, s.id));
+  const why = whyNot(shortOf(c), await usesOf(c, s.id));
   if (why) throw new HttpError(409, why.why);
   await tx(async (db) => {
     const { rowCount } = await db.query("DELETE FROM season_cast WHERE id = $1 AND season_id = $2", [id, s.id]);

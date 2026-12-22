@@ -74,7 +74,11 @@ test("what an answer says once its person is found in the cast: who, someone out
   // whole name is one of its words.
   assert.equal(F.personIn(cast, "rizo velovic"), "c");
   assert.equal(F.personIn([{ id: "x", name: "José Ñuñez" }], "Jose Nunez"), "x");
-  assert.equal(F.personIn(cast, "Kilby"), null, "a shortened name isn't sure");
+  assert.equal(F.personIn(cast, "Rizo"), null, "a shortened name isn't sure");
+  // What the show calls one person alone is theirs, by the nickname in quotes in their name or as the season says it (cast-name.js).
+  assert.equal(F.personIn(cast, "Kilby"), "a", "the nickname she's billed with");
+  assert.equal(F.personIn(cast, "Kimberly"), null, "her first name alone isn't");
+  assert.equal(F.personIn([{ id: "r", name: "Rob Mariano", goesBy: "Boston Rob" }, { id: "b", name: "Rob Antonson" }], "Boston Rob"), "r");
   assert.equal(F.personIn(cast, "Jeff Probst"), null, "the host isn't the castaway called Jeff");
   assert.equal(F.personIn([{ id: "k", name: "Kelly Wentworth" }], "Kelly"), null, "a castaway's sister Kelly isn't Kelly Wentworth");
   assert.equal(F.personIn(cast, "Jeff"), "b");

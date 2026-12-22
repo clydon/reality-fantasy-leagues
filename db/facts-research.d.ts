@@ -12,6 +12,8 @@ export interface FactsAbout {
   stored: boolean;
   title: string | null;
   cast: string[];
+  /** What the show calls them, where it isn't their first name (cast-listed.js). */
+  called: Record<string, string>;
   section: EpisodeFactsSection | null;
   /** The facts its section isn't sure of: the ones the run asks. */
   ask: FactId[];
@@ -20,6 +22,6 @@ export function unsureIn(section: EpisodeFactsSection | null): FactId[];
 /** What a facts run about episode `n` reads. */
 export function factsFor(pool: Pool, seasonId: string, n: number): Promise<FactsAbout>;
 /** The facts run's question. */
-export function buildFactsPrompt(o: { showName: string; season: number; episode: number; title?: string | null; cast?: string[]; term?: string; facts?: FactId[] }): string;
+export function buildFactsPrompt(o: { showName: string; season: number; episode: number; title?: string | null; cast?: string[]; called?: Record<string, string>; term?: string; facts?: FactId[] }): string;
 export function parseFactsAnswer(text: string, facts?: FactId[]): { found: boolean; episodeFacts: Partial<EpisodeFactsSection> | null; episodeTitle: string | null; repairs: string[] };
 export function factsLine(section: unknown): string;

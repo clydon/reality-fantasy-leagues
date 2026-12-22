@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Check, Plus, X } from "lucide-react";
+import { calledOf } from "@/lib/game/cast-name.js";
 import type { Episode, LeagueState, Player } from "@/lib/game/types";
 import StateLogic from "@/lib/game/state-logic.js";
 import { useMyPlayerId } from "@/lib/store";
@@ -163,7 +164,7 @@ function PickItem({ slot, href }: { slot: PickSlot; href?: string }) {
       &ndash;
     </span>
   );
-  const label = c ? c.name.split(" ")[0] : "No pick";
+  const label = c ? calledOf(c) : "No pick";
   const status = correct === null ? (href ? "Change" : "Locked in") : correct ? "Survived" : c ? "Went home" : "Missed";
   return (
     <li className="flex min-w-0 flex-col items-center gap-1" aria-label={`Episode ${slot.episode}: ${c ? c.name : "no pick"}, ${status.toLowerCase()}`}>

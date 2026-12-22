@@ -5756,13 +5756,23 @@ reading the live score and a glance read moved into a shared module).
 docs/PLAN-tonight-a2.md, "Part 4, as built". Impeccable clarify, phone first at 390.
 - **One name a person, and how a screen picks it.** Two columns, two rules, never mixed:
   - `season_cast.goes_by` (0489) is a show's: what the show calls someone where it isn't their first name ("Kilby" for Danny Kilby, "Thien
-    An"). A person sets it, or the cast research does. Null, the default, is the first name.
+    An"). A person sets it, or the cast research does. Null, the default, is the nickname in quotes in their own name ("Chris “CT”
+    Tamburello" is CT; never an apostrophe's: O'Brien), else the first name.
+  - Our bot looks it up by itself, for every season of any show someone follows or plays (goes-by.ts, 0494; the user, 2026-12-22: "we just
+    need to make sure this isn't a code fix we need to do every season on every show"): once the cast is in, and once more after the second
+    episode's results, when the recaps show what the show says. A name counts only with a sentence that says it; it fills blanks, and a name
+    a person set, or took off, stands for good. Nothing waits for a review: the season's History says what it found.
+  - Two people in a cast who'd read the same are told apart by their first names: neither is filled in.
+  - Every question that lists a season's people says it ("Danny Kilby (the show says Kilby)"), and an answer in it lands on them
+    (cast-listed.js; findCastawayByName).
   - `season_cast.last_name` (0488, on redesign-sports) is an athlete's: the roster's surname, written at every roster read, never by hand.
   - A screen asks one place. `castName(face, game)` (moves.ts) where a game's cast is at hand: a defense by its nickname; else `goesBy`;
     else a face with a sport's position by surname (`last` where the roster gives it); else the first name, with an initial only when two
     would read the same. `calledOf(person)` or `called(name)` (cast-name.js) anywhere else on a show. A new screen never takes a name's
     first word itself.
   - A crew's job isn't a position: a show's cast is never read by surname because it has one.
+  - A name in a small space is never cut ("Johnn…"): it steps down a size or two, then takes two lines ("Johnny Bananas" under a small
+    face), measured (`FitName`, ui/fit-line.tsx). scripts/dev-test/check-names-fit.js walks a season of long names at 390.
 - **After a merge, one group, whoever's asking.** The rulebook's phase says when, whatever research recorded. Named by the recorded moves,
   else by the phase ("Merged").
 - **The due strip says what to do, then which game and by when:** "Replace Kilby · 1 more move" over "Couch Cup · choose by Tue 8 PM". The

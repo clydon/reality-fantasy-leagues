@@ -104,6 +104,7 @@ async function readFeed(source, ask) {
         season: row.number,
         episode,
         people: ctx.castNames,
+        called: ctx.called,
         checklist,
         episodeFields,
         exitMethods: data.exitMethods || [],

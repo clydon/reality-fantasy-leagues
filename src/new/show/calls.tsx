@@ -7,6 +7,7 @@ import { airTime } from "../clock";
 import { callsApi, useAfterCalls, useEpisodeCalls, type CallOption, type CallQuestion, type EpisodeCalls, type Verdict } from "../data";
 import { useMe } from "../session";
 import { Avatar } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { Btn, Chip } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -431,7 +432,9 @@ export function CallRows({ target, last }: { target: CallTarget; last?: ReactNod
                   {face ? (
                     <span data-call-answer={face.key} className="grid flex-none justify-items-center gap-0.5">
                       <Face src={face.photo} name={face.label} className="size-10 rounded-[2px] text-body" />
-                      <small className="max-w-14 truncate text-detail font-semibold">{first(face.label)}</small>
+                      <small className="max-w-14 text-center text-detail font-semibold">
+                        <FitName px={13}>{first(face.label)}</FitName>
+                      </small>
                     </span>
                   ) : open ? (
                     <span className="flex flex-none items-center gap-0.5 text-body font-semibold text-muted-foreground">

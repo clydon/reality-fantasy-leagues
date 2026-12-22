@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Check, Users } from "lucide-react";
 import { answerCouchMoment, useAfterResults, useCouchMoments, type CouchMoments } from "../data";
 import { Btn } from "../ui/parts";
+import { FitName } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { Face } from "./parts";
@@ -101,7 +102,11 @@ function AnswerSheet({ seasonId, couchId, episode, m, data, onClose }: { seasonI
               className={`nd-press relative flex flex-col overflow-hidden rounded-[3px] text-left ${n ? "outline-2 -outline-offset-2 outline-good" : "bg-card"}`}
             >
               <Face src={c.photo} name={c.name} className="aspect-square w-full text-xl" />
-              <b className="truncate px-1.5 py-1 text-detail">{first(c.name)}</b>
+              <span className="px-1.5 py-1">
+                <b className="block text-detail">
+                  <FitName px={13}>{first(c.name)}</FitName>
+                </b>
+              </span>
               {n ? <span className="type-num absolute right-1 top-1 grid min-w-6 place-items-center rounded-[3px] bg-good px-1 text-num-row text-background">{each ? `×${n}` : "✓"}</span> : null}
             </button>
           );

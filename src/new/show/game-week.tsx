@@ -17,6 +17,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { moves as moveWrites, type GameView, type TableRow, type WaiverWeek } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { Avatar, Faces } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { ordinal } from "../games";
 import { Btn, Chip } from "../ui/parts";
 import { Segmented } from "../settings/controls";
@@ -247,7 +248,9 @@ function NewsPlate({ last, onOpen, words }: { last: NonNullable<WeekCard["last"]
 function PickName({ name, number }: { name: string; number: string | null }) {
   return (
     <span className="flex w-full flex-col items-center">
-      <span className="w-full truncate text-detail font-semibold leading-tight">{name}</span>
+      <span className="w-full text-detail font-semibold leading-tight">
+        <FitName px={13}>{name}</FitName>
+      </span>
       {number && <span className="text-badge leading-none tabular-nums text-muted-foreground">#{number}</span>}
     </span>
   );
@@ -1277,7 +1280,9 @@ export function PersonSeason({ g, r, words, sport, at = null, onMatchup, onWeek,
                   <th scope="row" className="sticky left-0 z-[1] bg-card pr-1 text-left font-normal">
                     <button type="button" data-door-cast={id} onClick={() => onFace(id)} className="flex min-h-11 max-w-[104px] items-center gap-1.5">
                       <Face src={c?.photo ?? null} name={c?.name} out={c?.knocked} className="size-6 flex-none rounded-[2px] text-badge" />
-                      <span className={`truncate text-detail font-semibold ${c?.knocked ? "text-muted-foreground" : ""}`}>{castName(c, g)}</span>
+                      <span className={`min-w-0 text-detail font-semibold ${c?.knocked ? "text-muted-foreground" : ""}`}>
+                        <FitName px={13}>{castName(c, g)}</FitName>
+                      </span>
                       {c?.role && <span className="text-badge font-bold text-muted-foreground">{c.role}</span>}
                     </button>
                   </th>

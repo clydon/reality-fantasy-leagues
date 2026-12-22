@@ -10,7 +10,10 @@
 // photos, groups) and StateLogic.applyCastRoles (roles) already take -- in that order, since roles
 // match castaways by name and the first call is what creates them.
 //
-// Plain CommonJS with no dependencies, so it runs in the browser (the review screen) and the route alike.
+// Plain CommonJS, so it runs in the browser (the review screen) and the route alike.
+
+/* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as everything in formats/ */
+const { fromName, plainName, quotedName } = require('../cast-name.js');
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const text = (v) => (typeof v === 'string' ? v.trim() : '');
@@ -62,15 +65,32 @@ function cleanBio(raw, repairs, at) {
   return Object.keys(out).filter((k) => k !== 'source').length ? out : null;
 }
 
+// What someone goes by, in the words every question asks it with: this file's, and the short one a season is asked by itself (goes-by.js).
+// Strict on purpose. Tried on four seasons (2026-12-22): asked loosely, ChatGPT took a recap's joke ("Pantsless Patt") and a headline's
+// nickname for someone it calls Nelson everywhere else; asked like this it dropped both and kept every real one.
+const GOES_BY = {
+  ask: 'nearly every time: the name on screen under their face and in the sentences of its recaps',
+  only: 'a surname, as "Penner" for Jonathan Penner; a nickname everyone uses, as "Boston Rob" for Rob Mariano; two first names, as "Mary Jane" for Mary Jane Smith',
+  none: '"" when it\'s their first name, and when you can\'t find it.',
+  strict: 'It has to be the name used all season. A joke, a one-episode nickname, a headline\'s play on words, or what one friend calls them is "": if some pages say their first name in ordinary sentences, that\'s what they go by.',
+};
+
 /**
- * What someone goes by as answered, or null: only where it says more than their first name does. A nickname the show bills in quotes
- * ("Danny “Kilby” Kilby") says it too, where the answer leaves the field empty.
+ * What someone goes by as answered, or null: only where it says more than their first name does, and isn't their whole name given back.
+ * A nickname the show bills in quotes ("Danny “Kilby” Kilby") says it too, where the answer leaves the field empty (cast-name.js
+ * quotedName).
  */
 function cleanGoesBy(raw, name) {
-  const quoted = /[“"‘]([^”"’]+)[”"’]/.exec(text(name));
-  const s = (text(raw) || (quoted ? quoted[1].trim() : '')).replace(/\s+/g, ' ').replace(/^[“"‘]|[”"’]$/g, '');
-  if (!s || s.length > 30 || /^(not stated|unknown|n\/a|none|same)$/i.test(s)) return null;
-  return sameName(s, text(name).split(/\s+/)[0]) || sameName(s, name) ? null : s;
+  const s = (text(raw) || quotedName(name) || '').replace(/\s+/g, ' ').replace(/^[“"‘]|[”"’]$/g, '');
+  if (!s || s.length > 30 || /^(not stated|unknown|n\/a|none|same|(their )?first name)$/i.test(s)) return null;
+  return [text(name).split(/\s+/)[0], name, plainName(name)].some((n) => sameName(s, n)) ? null : s;
+}
+
+/** The same as a person sets it by hand on the desk: what they type stands, a whole name or the first name beside a nickname in quotes
+ *  too; null for nothing, or for what the name says by itself. */
+function setGoesBy(raw, name) {
+  const s = text(raw).replace(/\s+/g, ' ');
+  return !s || sameName(s, fromName(name)) ? null : s;
 }
 
 /** Each declared property's value as answered -> { key: value }: a listed one matched to its own spelling (else dropped, said),
@@ -105,7 +125,7 @@ function buildCastPrompt(format, { seasonName, showName, year, known } = {}) {
 
   const row = {
     name: 'Full name, as the show credits them',
-    goesBy: 'What the show itself calls them for short, on screen and in its write-ups, ONLY when it isn\'t their first name (a surname, as "Kilby" for Danny Kilby; a nickname; two first names, as "Thien An"). "" when it\'s their first name.',
+    goesBy: `What the show itself calls them, ${GOES_BY.ask}. ONLY when it isn't their first name (${GOES_BY.only}). ${GOES_BY.none} ${GOES_BY.strict}`,
     photoUrl: 'A direct image file URL of their official cast photo for THIS season, from the same page as everyone else\'s. An empty string "" if that page has none -- never a page URL, never a guess.',
   };
   if (hasGroups) row.startingGroup = `Their starting ${group.toLowerCase()} at the very start of the season, exactly as the show names it`;
@@ -265,4 +285,4 @@ function toCastRoles(parsed, format) {
   };
 }
 
-module.exports = { buildCastPrompt, parseCastImport, toCastImport, toCastRoles, roleChoices, cleanBio, cleanGoesBy, cleanProps, BIO_KEYS };
+module.exports = { buildCastPrompt, parseCastImport, toCastImport, toCastRoles, roleChoices, cleanBio, cleanGoesBy, setGoesBy, cleanProps, BIO_KEYS, GOES_BY };

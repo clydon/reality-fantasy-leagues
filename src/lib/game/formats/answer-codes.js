@@ -29,8 +29,11 @@
 // apostrophe, so it still needs no encoding:  &h=<headline>&s=<two or three sentences>.  A story alone (nothing to answer about
 // anyone, or a show with no cast) is a book with no questions: its two addresses say found and not found.
 //
-// Works from a checklist as data (./checklist.js: a list of fields), for any show. Plain CommonJS, no dependencies; `rand`
+// Works from a checklist as data (./checklist.js: a list of fields), for any show. Plain CommonJS; `rand`
 // (0 to 1) is handed in so a server can use its own source and a test a fixed one.
+
+/* eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, like the formats */
+const { listedAs, listed } = require('./cast-listed.js');
 
 const LETTERS = 'BCDFGHJKMNPQRSTVWXZ'; // no vowels (no words), nothing that reads as a digit
 const MIXED = 'BCDFGHJKMNPQRSTVWXZ23456789';
@@ -184,10 +187,11 @@ function questionLine(q, book) {
  *   pages                   pages about this very episode to read first: [{ url, what }] (a show's own sources:
  *                           src/lib/game/sources pagesFor)
  *   cast                    who's in the season, when only the write-up is asked: which country's version it is
+ *   called                  what the show calls people, where it isn't their first name ({ "Danny Kilby": "Kilby" }: cast-listed.js)
  */
-function buildQuestion(book, { show, season, episode, episodeWords = `Episode ${episode}`, origin, sites = [], pages = [], about = '', cast = [] }) {
+function buildQuestion(book, { show, season, episode, episodeWords = `Episode ${episode}`, origin, sites = [], pages = [], about = '', cast = [], called = {} }) {
   const address = (a) => `${origin}/?r=${book.run}-${a.code}`;
-  if (!book.questions.length) return storyQuestion(book, { show, season, episode, episodeWords, address, sites, pages, about, cast });
+  if (!book.questions.length) return storyQuestion(book, { show, season, episode, episodeWords, address, sites, pages, about, cast: listed(cast, called) });
   const mine = book.questions.filter((q) => q.of === 'person');
   const theirs = book.questions.filter((q) => q.of === 'episode');
   const by = (n) => book.anchors.filter((a) => a.who && a.who.length === n);
@@ -195,8 +199,9 @@ function buildQuestion(book, { show, season, episode, episodeWords = `Episode ${
   const none = book.anchors.find((a) => a.who === null);
   const [p0, p1 = p0] = book.people.map((p) => p.code);
   const part = book.others.length > 0;
+  const line = (p) => `${p.code} = ${listedAs(p.name, called[p.name])}`;
   return [
-    `Search the web for ${show} season ${season}, episode ${episode}, and answer a fixed checklist about ${part ? `these ${book.people.length} people: ${book.people.map((p) => p.name).join(', ')}` : 'every person still in the game'}.`,
+    `Search the web for ${show} season ${season}, episode ${episode}, and answer a fixed checklist about ${part ? `these ${book.people.length} people: ${listed(book.people.map((p) => p.name), called).join(', ')}` : 'every person still in the game'}.`,
     '',
     'RULES, in order of importance:',
     '1. SEARCH. Do not answer from memory. Every answer must come from a page you actually read in this conversation.',
@@ -225,8 +230,8 @@ function buildQuestion(book, { show, season, episode, episodeWords = `Episode ${
     `If you can't find a page about this exact episode, the two lines are: "I couldn't find ${episodeWords}'s results yet." and "## [Tap here to go back](the last address in the list)".`,
     '',
     'People:',
-    ...book.people.map((p) => `${p.code} = ${p.name}`),
-    ...(part ? ['', 'Others still in the game. They get NO entry of their own: use their code only to say who someone voted for.', ...book.others.map((p) => `${p.code} = ${p.name}`)] : []),
+    ...book.people.map(line),
+    ...(part ? ['', 'Others still in the game. They get NO entry of their own: use their code only to say who someone voted for.', ...book.others.map(line)] : []),
     '',
     'About each person:',
     ...mine.map((q) => questionLine(q, book)),
