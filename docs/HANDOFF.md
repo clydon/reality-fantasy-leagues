@@ -737,6 +737,12 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Lane 8, session 2, 2026-12-21: part 2, the reveal's end slides** (branch grid-8; decisions.md "Lane 8, part 2"; Impeccable bolder and the
+  craft floor; story https://claude.ai/artifact/N2jnds9cGRy4zfWv5j5nHu). src/lib/game/won-story.ts (each game's picture and turning point,
+  pure), src/new/show/won-picture.tsx (the winner's field, the pictures), reveal-slides.tsx WinnerSlide, EndPodium (the page's card, as it
+  was) and podiumsOf; race-chart.tsx `height`, `paint`, `onLit` optional. game-types-shots.js: view `ends` (a frame a game's end slide),
+  `--film=W1`, `--height=`, `--motion=reduce`. Frames .ui-atlas/stories/game-types/l8p2-after|w2|short/. Passing: tsc; eslint; the unit
+  files 3,494 of 3,496 (2 skipped). No long checks, no migration.
   **Lane 8, session 1, 2026-12-21: part 1, the reveal's game slide for every kind of game** (branch grid-8; BACKLOG 622; decisions.md
   "Lane 8, part 1"; Intent l8-p1-slide-intent.md, PFD l8-p1-slide-pfd.md, Impeccable shape l8-p1-slide-shape.md; the check
   l8-p1-critique.md 15/24, l8-p1-pfd-eval.md 45 before / 70 after, l8-p1-cold-read.md, and one batch; story

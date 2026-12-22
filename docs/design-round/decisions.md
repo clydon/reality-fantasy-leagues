@@ -4991,6 +4991,36 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-21 · Lane 8, part 2: the reveal's end slides (grid-8; the main session, 8:10 PM: "two-thirds empty")
+
+A season's end was "YOU WON", three small faces and a black screen. Impeccable alone (bolder, then the craft floor), as the note asked: no
+new round. Story https://claude.ai/artifact/N2jnds9cGRy4zfWv5j5nHu.
+
+- **The winner owns the slide as a team owns its half of a matchup** (won-picture.tsx WinnerField): their face at 184 px, crowned, on a
+  field of their own couch colour that fades into the ground, the title over the ground at its left. A tie, a couch team and the couch:
+  each face on its colour, the colours blending where they meet. The crown is green only when you won, as the title is. Everyone else is
+  under it by place, each a step smaller.
+- **How it was won, one picture a kind** (src/lib/game/won-story.ts, pure): points and a bank a race; a pool on lives a line a person,
+  broken by a cracked heart where a life went; a streak its nights, bright through the best run; a head to head's playoffs the bracket with
+  the winner's way through; questions, calls and lines a bar an episode; episodes won a cell an episode; Together everyone's right
+  answers under the nights the couch lost a life; a game in stages its stages' nights in one race. Season calls and a market keep no
+  nights, so they are totals. A picture whose numbers don't come to the table's is never drawn.
+- **One key for all of them, the race graph's:** yours white, the winner in the colour of their field, whoever the line names in theirs,
+  everyone else quiet.
+- **The turning point:** "Jordan led until Ep 5" only of someone who had led most of the way; where the lead kept changing hands,
+  "Jordan went in front in Ep 11" (the first frames said "Riley led until Ep 11" over a graph led by somebody else).
+- **Motion:** the picture draws an episode at a time (up to 0.9 s), then the winner, the crown and the line land with it: about 1.5 s,
+  and a tap goes on at any moment. The line waits for the winner, since "Sam never missed" told it early. Reduced motion: all there.
+- **It fits the phone it's on:** the picture takes what the stage has left, measured (360 by 667 holds every kind).
+- **Decided here:** a stage that ends with its whole game has no slide of its own ("Jordan won" twice, a tap apart). "Your season" says
+  "You won 3 of 5" and drops its race, which was the first game's again. The game page's end card keeps its small podium.
+- **RaceChart** (the sports lane's, shared) takes `height`, `paint` and no `onLit`: without it the graph is a picture, no buttons in it
+  (the "button inside a button" on the end slide, BACKLOG 624).
+
+Checks: tsc; eslint clean on the touched source files; the unit files 3,494 of 3,496 (2 skipped, 0 failing), tests/won-story.test.js new
+(8 cases). tests/game-spec.test.js's round trip left out the show's word for its groups, which game-rules.ts passes: it failed only with
+the One From Each witness in the database. No engine, scoring or rulebook code changed, so no long checks.
+
 ## 2026-12-21 · Lane 8, part 1: the reveal's game slide, every kind of game (grid-8; BACKLOG 622)
 
 Lane 8 has the reveal, the watch along's chip, row and door, and the game page; lane 7 the bell, Home and the Games row. Intent

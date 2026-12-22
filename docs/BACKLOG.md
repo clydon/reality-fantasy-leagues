@@ -93,9 +93,6 @@ strip's "3 more" not saying more of what, the finished games' white See the fina
 - **The watch along's cast card still reds a finalist at a finale:** src/new/show/live-cast-card.tsx reads "out" from Score it's live
   `left` set and the session's `gone`, with no finish, so on finale night everyone who leaves is a red Out, greyed. It should take
   lib/game/exits.ts's rule (the format's end-of-game exits) as Tonight, the episode page and the reveal now do. [the show lane]
-- **The reveal's end slide logged a React "button inside a button" hydration error** for sam once, after Skip went to the end of the
-  finale's reveal (shoot-finale-exits.js's first runs). Not from 1.2's changes (it doesn't touch that slide); stepping the reveal by
-  its stage didn't hit it. [the redesign lane]
 - **A finale's places come from two orders:** an exit's `place` (episode-view.ts outsOf) counts back from placementOrder, while
   finishOrder (state-logic.js) orders the finalists by jury votes. They agreed on every frame here; a finale filed out of order could
   show 2nd and 3rd swapped on the tags. [the engine]
@@ -125,6 +122,11 @@ designing the game types and modifiers out overnight; the list is docs/design-ro
 open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316). From part 13 the grid is split with lane 8 (the main session,
 2026-12-21): this lane has the bell and push, Home's plate and strip, and the Games row; lane 8 (C:\\Users\\conor\\rfl-release, branch
 grid-8) has the reveal's slide, the watch along and the game page.
+- **Lane 8, part 2 done (grid-8): the reveal's end slides** (decisions.md "Lane 8, part 2"): the winner large on their own colour, how it was
+  won drawn under it. Left from it:
+  - A market's week by week isn't on the game's read (only now and the episode before), so The Market shows totals.
+  - Not shot: a winner with an uploaded photo, nine people or more, 200% text, a sport's season, a pool the whole couch lost.
+  - Two level on lives at the end by a tie-break say only when the last of them went out.
 - **Lane 8, part 1 done (grid-8): the reveal's game slide for every kind of game** (decisions.md "Lane 8, part 1"; 316 open to 283; the
   reveal's column closed). Left from it:
   - A whole team's faces carry no points (One From Each pays +6 and nothing says why), and The Market shows no team: a market's people

@@ -24,7 +24,7 @@ import { Draw, type HowPeople } from "../couch/gallery-bold/how-it-plays";
 import { championsOf, episodeTimes, SeasonBest, YourSeason } from "./league-moments";
 import { Face } from "./parts";
 import { PersonTile } from "./people-look";
-import { podiumsOf, WinnerSlide } from "./reveal-slides";
+import { EndPodium, podiumsOf } from "./reveal-slides";
 
 /** The panel every lifecycle card is (Night Panel, 4 px corners, a 1 px Control Edge ring, 16 px in). */
 const PANEL = "rounded-[4px] bg-card p-4 shadow-[inset_0_0_0_1px_var(--edge)]";
@@ -263,7 +263,7 @@ export function EndCard({ show, wg, gl, archived }: { show: ShowData; wg: GameVi
   const ended = wg.to ?? wg.last ?? wg.through;
   const cards: { key: string; label: string; node: ReactNode }[] = [
     // A stage of a game in stages says it's the stage that's over, not the game ("Stage over after Ep 4 · you were 4th").
-    { key: "podium", label: "Who won", node: <WinnerSlide p={p} inCard before={wg.stageOf ? `Stage over after ${epName(show.words, ended, "short")}` : archived ? `Ended ${epName(show.words, ended, "long")}` : null} /> },
+    { key: "podium", label: "Who won", node: <EndPodium p={p} before={wg.stageOf ? `Stage over after ${epName(show.words, ended, "short")}` : archived ? `Ended ${epName(show.words, ended, "long")}` : null} /> },
     ...(season ? [{ key: "line", label: "The season", node: <YourSeason show={show} wg={wg} gl={gl} who={season} inCard /> }] : []),
     ...(bests ? [{ key: "bests", label: "The season's bests", node: <SeasonBest show={show} wg={wg} gl={gl} champ={champ} inCard /> }] : []),
   ];
