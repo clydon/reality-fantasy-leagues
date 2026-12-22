@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { callAtBreak, opened, openPrompt, promptNow, type CallPrompt } from "@/lib/sports/call-prompt";
+import { fits, ledgerOf, TAP, type Bet, type PointCall } from "@/lib/sports/call-points";
+import { callAtBreak, opened, openPrompt, promptNow, saysOdds, type CallPrompt } from "@/lib/sports/call-prompt";
 import { chipOf, countOf, standingOf, viewOf, viewable, type CallView, type NightCall, type Standing } from "@/lib/sports/call-view";
 import { playMoment } from "@/lib/sports/clock";
 import type { LiveGame } from "@/lib/sports/live";
@@ -15,6 +16,7 @@ import type { Side } from "../live-strip";
 import { makeOpen, subscribeMake } from "../make-open";
 import type { Answer } from "../watch-yours";
 import { headshotOf, type Said } from "./parts";
+import { known, nowKnown, usePointsSwitch, usePromptSwitch } from "./switches";
 
 // The calls that come up by themselves while you watch, and a person's call beside them: which one's up, for how long, your answer on
 // its way, and how each stands at your moment (the user, 2026-12-21; docs/design-round/midgame-calls.md). What and when is
@@ -22,12 +24,15 @@ import { headshotOf, type Said } from "./parts";
 //
 // It comes 8 seconds after the play that made the break, one thing at a time: a call that's just settled first, then a person's call,
 // then the app's. It never comes while you're typing, making a game or in the chat's filter. Left alone it goes after 25 seconds, at
-// once when someone scores or the next play starts, and nothing says so after. Your tap is yours to change for two seconds; then it's
+// once when someone scores or the next play starts, and nothing says so after. Your tap is yours to change for three seconds; then it's
 // sent, and everyone's answers show. Nobody's told anything anywhere else.
+//
+// Points (docs/design-round/calls-points.md; call-points.ts has the rules): a tap puts 20 of your 200 on it, one more touch half or double that, and
+// every bank is worked out from the answers as they stand at your moment. Turned off, a call is answered for the count of right ones.
 
 const UP_MS = 25_000;
 /** Yours, still to change: the others' answers wait till it's set, so nobody switches after seeing them. */
-const MINE_MS = 2_000;
+const MINE_MS = 3_000;
 const SAID_MS = 1_900;
 const RESULT_MS = 4_000;
 const PUT_MS = 4_000;
@@ -38,44 +43,10 @@ const GONE_MS = 440;
 const NEWS_MS = 90_000;
 /** A play's drawn on the field before a call says what it did: this long after it, and never while the score's held for the ball. */
 const DRAWN_MS = 5_000;
+/** A win's chips go up to your bank and it has them as they land (midgame.tsx Won says when, `land`); by now whatever happened to them. */
+const LAND_MS = 3_000;
 /** Under this much chat (a small phone, the split drawn down) the plate would be most of it: your games' row asks instead. */
 const SHORT_PX = 280;
-
-// ---- the switch, kept on this phone ----
-
-const KEY = "gys-call-prompts";
-/** Set once you've answered one on this phone: until then a game's first two say what they are. */
-const KNOWN = "gys-call-known";
-const known = () => {
-  try {
-    return localStorage.getItem(KNOWN) === "1";
-  } catch {
-    return false;
-  }
-};
-const listeners = new Set<() => void>();
-const isOn = () => {
-  try {
-    return localStorage.getItem(KEY) !== "off";
-  } catch {
-    return true;
-  }
-};
-const heard = (l: () => void) => (listeners.add(l), () => void listeners.delete(l));
-/** "Calls during the game", on unless you've turned it off on this phone. */
-export function usePromptSwitch(): [boolean, () => void] {
-  const on = useSyncExternalStore(heard, isOn, () => true);
-  const toggle = useCallback(() => {
-    try {
-      if (isOn()) localStorage.setItem(KEY, "off");
-      else localStorage.removeItem(KEY);
-    } catch {
-      // A private window: it stays on.
-    }
-    listeners.forEach((l) => l());
-  }, []);
-  return [on, toggle];
-}
 
 /** The chat's input has the keyboard. */
 function useTyping(): boolean {
@@ -114,6 +85,8 @@ export interface MidStand {
   mine: string | null;
   said: Said;
   s: Standing;
+  /** What you put on it as it counts, and what it wins or won; null without points. */
+  bet: Bet | null;
 }
 
 export type Phase = "ask" | "mine" | "sending" | "said" | "result" | "put" | "off" | "tally";
@@ -121,6 +94,8 @@ export interface Up {
   item: MidItem | null;
   phase: Phase;
   mine: string | null;
+  /** What you put on it, once you've tapped: 0 for the count alone, null where it carries no points. */
+  bet: number | null;
   /** In your games' row, where the chat's too short for the plate, or where you opened it there (`stays`: till its window opens). */
   row: boolean;
   stays: boolean;
@@ -153,9 +128,12 @@ export function useMidgame(o: {
   const { league, event, game, sides, moment, over, drawing, paused, couchId, meId, made } = o;
   const live = moment === Infinity;
   const [asks, toggle] = usePromptSwitch();
+  const [counts, togglePoints] = usePointsSwitch();
   /** Whether calls come up here at all: football, on a couch (a call is answered with one). */
   const here = !!couchId && league.startsWith("football/");
   const on = here && !!game && game.status !== "pre" && moment !== -Infinity && sides.length === 2;
+  /** Whether there are points on them: only where the answers say how likely they are, and you haven't turned them off. */
+  const points = on && counts && saysOdds(league);
 
   const plays = (game?.plays ?? []).filter((p) => !p.final && (playMoment(p) ?? (live ? -Infinity : Infinity)) <= moment);
   const last = plays[plays.length - 1];
@@ -205,7 +183,7 @@ export function useMidgame(o: {
   const people = game?.people;
   /** Behind live, your moment to the 5 seconds: a call made ahead of you comes into it. */
   const step = Number.isFinite(moment) ? Math.floor(moment / 5000) : moment;
-  const list = useMemo<MidStand[]>(() => {
+  const list = useMemo<Omit<MidStand, "bet">[]>(() => {
     if (!game || moment === -Infinity || !sides.length) return [];
     const at = live ? Infinity : moment;
     const stand = (make: MG.MakeAsk | null) => (make ? standingOf(make, plays.slice(0, drawn), done) : NONE);
@@ -239,6 +217,13 @@ export function useMidgame(o: {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the plays and the people grow in place, and move with the last play (`at0`)
   }, [game, step, mids, made, at0, drawn, over, live, league, sides.length]);
 
+  /** Your points at your moment, from your answers. */
+  const { ledger, stands } = useMemo(() => {
+    const apps = list.filter((x) => x.item.play);
+    const mine = ledgerOf(apps.map(pointOf), meId ?? "");
+    return { ledger: mine, stands: list.map((x): MidStand => ({ ...x, bet: mine.bets.get(apps.indexOf(x)) ?? null })) };
+  }, [list, meId]);
+
   // The break's call still to answer: the couch's own where someone's made it, so everyone at it is asked the one thing.
   const theirs = open ? callAtBreak(open, mids ?? []) : null;
   const q = useMemo<MidItem | null>(() => {
@@ -258,7 +243,8 @@ export function useMidgame(o: {
   // What's settled and not told yet: only as it happens.
   const toldKey = `${seenKey(league, event)}:told`;
   const [told, setTold] = useState<ReadonlySet<string>>(() => readTold(toldKey));
-  const news = list.find((x) => x.mine && x.item.make && x.s.answer && x.s.at != null && askAt - x.s.at < NEWS_MS && !told.has(x.item.key)) ?? null;
+  const untold = stands.filter((x) => x.mine && x.item.make && x.s.answer && x.s.at != null && askAt - x.s.at < NEWS_MS && !told.has(x.item.key));
+  const news = untold[0] ?? null;
   const tell = (key: string) => {
     const next = new Set([...told, key]);
     setTold(next);
@@ -276,10 +262,19 @@ export function useMidgame(o: {
   const short = chat < SHORT_PX;
   const quiet = typing || making || panel || paused;
   const count = countOf(list.map((x) => nightOf(x)));
-  const raise = (x: Omit<Up, "leaving" | "stays" | "row"> & { row?: boolean; stays?: boolean }) => {
+  // What a tap puts on the one that's up: 20 each time one comes, never the last one's.
+  const [put, setPut] = useState(TAP);
+  // Your bank as it's shown: what the graphic hasn't said yet isn't in it, nor a win still on its way up to it.
+  const [landing, setLanding] = useState(0);
+  const lands = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(lands.current), []);
+  const land = useCallback(() => setLanding(0), [setLanding]);
+  const bank = ledger.bank - landing - untold.reduce((n, x) => n + netOf(x.bet), 0);
+  const raise = (x: Omit<Up, "leaving" | "stays" | "row" | "bet"> & { row?: boolean; stays?: boolean }) => {
     window.clearTimeout(gone.current);
     hold(false);
-    setUp({ row: short && !!document.querySelector("[data-wa-row]"), stays: false, leaving: false, ...x });
+    setPut(TAP);
+    setUp({ bet: null, row: short && !!document.querySelector("[data-wa-row]"), stays: false, leaving: false, ...x });
   };
 
   /** Asked on this phone already, by its break's time: only then is it one let go by. */
@@ -297,6 +292,11 @@ export function useMidgame(o: {
     if (!up) {
       if (news) {
         tell(news.item.key);
+        if (points && news.bet?.came === "won") {
+          setLanding(news.bet.win);
+          window.clearTimeout(lands.current);
+          lands.current = window.setTimeout(() => setLanding(0), LAND_MS);
+        }
         return raise({ item: news.item, phase: "result", mine: news.mine });
       }
       if (person) return raise({ item: person.item, phase: "ask", mine: null });
@@ -324,7 +324,7 @@ export function useMidgame(o: {
 
   // Gone the moment it can't be answered: someone scored, or its window opened. An answer still changing is sent as it was tapped.
   const answerable = !up?.item ? true : up.item.play ? (up.stays ? open?.id != null && q?.key === up.item.key : dueKey === up.item.key) : list.some((x) => x.item.key === up.item!.key && !x.shut);
-  const tapped = useRef<{ item: MidItem; value: string; moment: number } | null>(null);
+  const tapped = useRef<{ item: MidItem; value: string; moment: number; bet: number | null } | null>(null);
   const write = useAnswerMidgame(couchId, league, event);
   const watching = useWatching(on ? couchId : null, league).data?.watching;
   const after = useAfterReveal();
@@ -335,7 +335,8 @@ export function useMidgame(o: {
     tapped.current = null;
     setUp((x) => (x?.phase === "mine" ? { ...x, phase: "sending" } : x));
     try {
-      if (t.item.play) await write({ play: t.item.play, at: t.item.at, make: t.item.make!, answer: t.value, moment: t.moment, alone });
+      let bet = t.bet;
+      if (t.item.play) bet = (await write({ play: t.item.play, at: t.item.at, make: t.item.make!, answer: t.value, bet, moment: t.moment, alone })).answers?.find((a) => a.you)?.bet ?? null;
       else {
         const g = t.item.game!;
         if (!g.playing) await couches.joinGame(couchId, g.leagueId, {});
@@ -343,12 +344,8 @@ export function useMidgame(o: {
         await made.refetch();
         void after();
       }
-      setUp((x) => (x?.phase === "sending" ? { ...x, phase: "said" } : x));
-      try {
-        localStorage.setItem(KNOWN, "1");
-      } catch {
-        // A private window: said again next time.
-      }
+      setUp((x) => (x?.phase === "sending" ? { ...x, phase: "said", bet } : x));
+      nowKnown();
     } catch (e) {
       const why = (e as Error).message || "";
       toast.quiet(/begun|closed|under way/i.test(why) ? "Too late: it's under way" : /fetch|network|failed/i.test(why) || !why ? "That didn't go through" : why);
@@ -386,6 +383,7 @@ export function useMidgame(o: {
   const stays = !!up?.stays;
   const leaving = !!up?.leaving;
   const mine = up?.mine ?? null;
+  const upBet = up?.bet ?? null;
   useEffect(() => {
     if (!phase || leaving || phase === "sending" || (phase === "ask" && (held || stays))) return;
     const ms = { ask: leftMs.current, mine: MINE_MS, said: SAID_MS, result: RESULT_MS, put: PUT_MS, off: PUT_MS, tally: TALLY_MS }[phase];
@@ -395,17 +393,28 @@ export function useMidgame(o: {
       window.clearTimeout(t);
       if (phase === "ask") leftMs.current = Math.max(1_000, leftMs.current - (Date.now() - from));
     };
-  }, [phase, itemKey, mine, held, stays, leaving, leave]);
+  }, [phase, itemKey, mine, upBet, held, stays, leaving, leave]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   // Someone's answered the break's while it's up: theirs is the one that's asked.
   const item = up?.phase === "ask" && q && up.item?.key === q.key ? q : (up?.item ?? null);
 
   // ---- what a tap does ----
+  const changes = !!up && !up.leaving && (up.phase === "ask" || up.phase === "mine");
+  /** What's on the one that's up, or what a tap would put there: never more than you have; null where it carries no points. */
+  const bet = up?.phase !== "ask" ? upBet : points && item?.play && item.odds ? fits(put, ledger.left) : null;
   const choose = (value: string) => {
-    if (!item || !up || up.leaving || (up.phase !== "ask" && up.phase !== "mine")) return;
-    tapped.current = { item, value, moment: tapped.current?.moment ?? Math.round(Math.min(askAt, Date.now())) };
-    setUp({ ...up, item, phase: "mine", mine: value });
+    if (!item || !up || !changes) return;
+    tapped.current = { item, value, moment: tapped.current?.moment ?? Math.round(Math.min(askAt, Date.now())), bet };
+    setUp({ ...up, item, phase: "mine", mine: value, bet });
+  };
+  /** Half, a tap's or double on it, before you answer or while it's still yours to change. */
+  const size = (n: number) => {
+    if (!up || !changes || !bet) return;
+    setPut(n);
+    if (up.phase !== "mine" || !tapped.current) return;
+    tapped.current.bet = n;
+    setUp({ ...up, bet: n });
   };
   const putAway = () => {
     if (!up?.item) return leave();
@@ -425,16 +434,28 @@ export function useMidgame(o: {
 
   // ---- what's shown ----
   const inPlate = up && !up.leaving && up.phase !== "result" ? up.item?.key : null;
-  const running = list.filter((x) => x.mine && !x.s.answer && x.item.key !== inPlate);
+  const running = stands.filter((x) => x.mine && !x.s.answer && x.item.key !== inPlate);
   /** The one of yours still running that's watched: the newest. Just settled, it holds the row while it's told. */
-  const watched = (up?.phase === "result" ? list.find((x) => x.item.key === up.item?.key) : null) ?? running[running.length - 1] ?? null;
-  const shown = up?.item ? (list.find((x) => x.item.key === up.item!.key) ?? null) : null;
+  const watched = (up?.phase === "result" ? stands.find((x) => x.item.key === up.item?.key) : null) ?? running[running.length - 1] ?? null;
+  const shown = up?.item ? (stands.find((x) => x.item.key === up.item!.key) ?? null) : null;
   return {
     /** The switch, and whether there's one here. */
     here,
     asks,
     toggle,
     on,
+    /** Points: whether there are any here, the switch, your bank as it's shown, what's left to bet and what's held on calls still open. */
+    points,
+    counts,
+    togglePoints,
+    priced: here && saysOdds(league),
+    bank,
+    left: ledger.left,
+    riding: ledger.held,
+    bet,
+    size: changes && bet ? size : null,
+    /** One of a game's first two on a phone that's never answered one: what this is gets said. */
+    fresh: !known() && asked.length < 3,
     meId: meId ?? "you",
     up,
     item,
@@ -450,9 +471,11 @@ export function useMidgame(o: {
     reopen,
     /** Everyone's answers on the one that's up, yours alone till it's set; who's in before you are. */
     said: up?.phase === "said" || up?.phase === "result" ? (shown?.said ?? []) : [],
-    ahead: up?.phase === "ask" ? (ahead(up.item!, mids, shown) ?? (up.item?.play && !known() && asked.length < 3 ? "Just for fun. Tap one, or let it go by" : null)) : null,
+    ahead: up?.phase === "ask" ? (ahead(up.item!, mids, shown, !!bet) ?? (up.item?.play && !bet && !known() && asked.length < 3 ? "Just for fun. Tap one, or let it go by" : null)) : null,
     standing: shown?.s ?? NONE,
-    list,
+    paid: shown?.bet ?? null,
+    land,
+    list: stands,
     watched,
     /** The break's one you haven't answered, once it's gone from the plate. */
     letGo: waiting && q && asked.some((t) => Math.abs(t - q.at) < 4 * 60_000) && !up ? q : null,
@@ -460,10 +483,12 @@ export function useMidgame(o: {
   };
 }
 
-/** Who's answered already, by name: only that they have. */
-function ahead(item: MidItem, mids: { play: string; who: { name: string; you: boolean; bot: boolean }[] }[] | undefined, shown: MidStand | null): string | null {
+/** Who's answered already, by name: only that they have. `brief`: beside what's on it. */
+function ahead(item: MidItem, mids: { play: string; who: { name: string; you: boolean; bot: boolean }[] }[] | undefined, shown: MidStand | null, brief: boolean): string | null {
   const who = (item.play ? mids?.find((c) => c.play === item.play)?.who : shown?.said)?.filter((x) => !x.you && !x.bot) ?? [];
   if (!who.length) return null;
+  // A name's never cut: too long for the line beside the sizes, how many.
+  if (brief) return who.length === 1 ? `${who[0].name}\u2019s in` : who.length === 2 && who[0].name.length + who[1].name.length <= 11 ? `${who[0].name} and ${who[1].name} are in` : `${who.length} are in`;
   return who.length === 1 ? `${who[0].name} has answered. You'll see it once you do` : `${who[0].name} and ${who.length === 2 ? who[1].name : `${who.length - 1} more`} answered. Answer to see theirs`;
 }
 
@@ -473,12 +498,17 @@ function plainView(text: string, sides: Side[]): CallView {
   return { lead: "", ask: text, short: text, title: text.replace(/\?$/, ""), answers: MG.callOptions(kind, sides, text).map((o) => ({ ...o, ...(sides.some((s) => s.id === o.value) ? { team: o.value } : {}) })), team: null, person: null, track: null };
 }
 
+/** One of the app's, for everyone's points. */
+export const pointOf = (x: Pick<MidStand, "item" | "said" | "s">): PointCall => ({ ...nightOf(x), at: x.item.at, odds: x.item.odds, settled: x.s.at, answers: x.said });
+/** What a bet did to a bank. */
+export const netOf = (b: Bet | null) => (b?.came === "won" ? b.win : b?.came === "lost" ? -b.bet : 0);
+
 /** One, for the night's count. */
 export const nightOf = (x: Pick<MidStand, "said" | "s">): NightCall => ({ right: x.s.answer ? [x.s.answer] : null, off: x.s.answer === "off", answers: x.said });
 
 /** Your answers to the night's calls as the Calls row's chips and the door's list have them. */
-export function midAnswers(list: MidStand[], sides: Side[], league: string): Answer[] {
-  return list.flatMap(({ item, mine, s }) => {
+export function midAnswers(list: MidStand[], sides: Side[], league: string, points: boolean): Answer[] {
+  return list.flatMap(({ item, mine, s, bet }) => {
     if (!mine) return [];
     const v = item.view;
     const said = v.answers.find((a) => a.value === mine)?.label ?? mine;
@@ -497,6 +527,7 @@ export function midAnswers(list: MidStand[], sides: Side[], league: string): Ans
         mark: face ? { photo: headshotOf(league, face), name: v.title } : side ? { team: side } : null,
         opens: "plays" as const,
         about: item.by ? `${item.by.name}'s call` : undefined,
+        points: !points || !bet?.bet ? undefined : bet.came === "won" ? { text: `+${bet.win}`, won: true } : bet.came === "lost" ? { text: `−${bet.bet}` } : bet.came === "back" ? { text: `${bet.bet} back` } : { text: `${bet.bet} on it` },
         toward: v.track ? { now: s.now ?? v.track.from, line: v.track.to } : undefined,
         aria: `${item.text} You said ${said}${state ? `, ${state}` : ""}`,
       },

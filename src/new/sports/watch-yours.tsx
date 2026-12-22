@@ -118,6 +118,8 @@ export type Answer = {
   state: "right" | "wrong" | null;
   mark: { team: Side } | { photo: string | null; name: string } | null;
   aria: string;
+  /** What's on it, or what it came to, where the calls have points ("20 on it", "+41"). */
+  points?: { text: string; won?: boolean };
   /** What a tap opens: the plays, or the stats (a leader's numbers). */
   opens: "plays" | "stats";
   /** A person's place among the game's lines at your moment (1: the most), once they've any of it; absent otherwise. */
@@ -506,6 +508,7 @@ function AnswerChip({ a, league, onOpen }: { a: Answer; league: string; onOpen: 
         {(a.second || a.state === "right") && (
           <span className="flex min-w-0 items-center gap-1 text-[12px] tabular-nums text-muted-foreground">
             {a.state === "right" && <Check className="size-3 flex-none text-good" strokeWidth={3} aria-hidden />}
+            {a.points && a.state && <span className={`flex-none ${a.points.won ? "font-bold text-good" : ""}`}>{a.points.text}</span>}
             <span className="truncate">{a.second}</span>
           </span>
         )}

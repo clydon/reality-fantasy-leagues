@@ -91,4 +91,4 @@ A critique (Impeccable), an evaluation (PFD) and a cold read, on the real render
 - **An invitation to make a call** ("Ask Casey and Sam?"), drawn in the round, isn't built: it wasn't in the order.
 - A player who leaves the game doesn't call his number off.
 - A yes or no the other sports could ask: the design's section 7.
-- Points on calls, and a pace that knows who's watching: BACKLOG 643.
+- A pace that knows who's watching: BACKLOG 643. Points on them were built on 2026-12-22: [calls-points.md](calls-points.md).

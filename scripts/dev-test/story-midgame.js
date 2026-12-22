@@ -4,6 +4,7 @@
 // route as anyone's.
 //
 //   node scripts/dev-test/story-midgame.js --out=<dir> [--game=<a recording: an ESPN summary's json, from the repo's root>] [--only=ask,settled,...]
+//   --only=film: the chips in motion, with a thumb (put, change, win, miss: <out>/<name>.webm, film.js); --only=looks: the chips in light mode, at 320 wide and with reduced motion
 // Default game: .ui-atlas/midgame/week15/401873136.json (Cowboys at Rams, 2026-12-20: call-prompts-replay.js --keep saves it).
 // Needs the dev server (BASE) running this checkout and the local database. Rows: the fixture's only; removed after.
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -11,6 +12,7 @@ const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
 const { open, api: signIn } = require("./browser");
+const { film, thumb } = require("./film");
 const fixture = require("./new-fixture");
 const live = require("./sport-live-fixture");
 const ROOT = path.join(__dirname, "..", "..");
@@ -24,6 +26,7 @@ const OUT = arg("out", ".ui-atlas/midgame/story");
 const GAME = path.resolve(ROOT, arg("game", ".ui-atlas/midgame/week15/401873136.json"));
 const ONLY = arg("only", "").split(",").filter(Boolean);
 const BASE = process.env.BASE || "http://localhost:3000";
+const FILMS = arg("films", "put,change,win,miss").split(",");
 const NAMES = { alex: "Alex", riley: "Casey", sam: "Sam", jordan: "Jordan" };
 const LINES = ["Here we go", "How is nobody touching him", "He's so good in space", "This got close fast", "Snacks. Back in 5", "Two minute drill, my favourite", "Where was this in the 1st half", "I looked away for one minute", "Just run it", "Oh no", "Not done yet", "Going to need a nap after this"];
 
@@ -60,7 +63,7 @@ async function main() {
         `INSERT INTO chat_messages (couch_id, sports_league, sports_event, sports_event_at, sports_event_name, user_id, author_name, type, text, sports_moment) VALUES ($1, $2, $3, now(), $4, $5, $6, 'message', $7, $8)`,
         [w.couchId, w.league, w.event, `${sides[0].short} at ${sides[1].short}`, us[i % us.length].id, us[i % us.length].name, LINES[i % LINES.length], Math.round(t)]
       );
-    const answer = (who, x, value) => api[who].call("POST", `/api/sports/midgame?couch=${w.couchId}`, { league: w.league, event: w.event, play: x.id, at: x.at, make: x.make, answer: value, moment: x.at + 9000 }).then((r) => r.status === 200 || console.log("   answer", who, r.status, r.body?.error));
+    const answer = (who, x, value, bet = 20) => api[who].call("POST", `/api/sports/midgame?couch=${w.couchId}`, { league: w.league, event: w.event, play: x.id, at: x.at, make: x.make, answer: value, bet, moment: x.at + 9000 }).then((r) => r.status === 200 || console.log("   answer", who, r.status, r.body?.error));
     const wants = (n) => !ONLY.length || ONLY.includes(n);
     const values = (x) => Object.keys(x.odds);
     const other = (x, v) => values(x).find((y) => y !== v);
@@ -94,9 +97,14 @@ async function main() {
     if (wants("ask")) {
       await answer("riley", one, other(one, settles(one).answer));
       await answer("sam", one, settles(one).answer);
-      await a.at(one.at - 4000);
+      await a.at(one.at - 14_000);
       await a.wait(PLATE);
       await a.shot("a1-ask");
+      if (await a.p.locator("[data-mid-plate] [data-mid-stake]").count()) {
+        await a.p.locator('[data-mid-plate] [data-mid-size="40"]').click();
+        await a.shot("a1-ask-double");
+        await a.p.locator('[data-mid-plate] [data-mid-size="20"]').click();
+      }
       const mine = other(one, settles(one).answer);
       await a.p.locator(`${PLATE} [data-mid-answer="${mine}"]`).click();
       await a.shot("a2-mine");
@@ -115,15 +123,102 @@ async function main() {
       await a.wait("[data-mid-result]");
       await a.shot("a5-settled-missed");
     }
+    if (ONLY.includes("film")) {
+      const BOX = [0, 92, 390, 432];
+      const mine = other(one, settles(one).answer);
+      const no = other(one, mine);
+      const clear = () => pool.query('DELETE FROM midgame_call_answers WHERE who = (SELECT id FROM "user" WHERE username = $1)', [fixture.username("alex")]);
+      /** From a moment, once `sel` is up: rolling, `act`, cut. */
+      const scene = async (name, t, sel, act, keep = false) => {
+        await a.at(t, keep);
+        const hand = await thumb(a.p);
+        const f = await film(a.p);
+        await a.wait(sel);
+        const from = f.now();
+        await act(hand);
+        const frames = await f.stop();
+        const dir = path.join(OUT, name);
+        fs.rmSync(dir, { recursive: true, force: true });
+        fs.mkdirSync(dir, { recursive: true });
+        for (const x of frames.filter((x) => x.at >= from - 300)) fs.writeFileSync(path.join(dir, `${String(Math.round(x.at - from + 300)).padStart(5, "0")}.jpg`), x.jpg);
+        const cut = await f.cut(path.join(OUT, `${name}.webm`), { crop: BOX, from: Math.max(0, from - 300) });
+        console.log(`   ${name}.webm ${cut.ms} ms from ${cut.frames} frames`);
+      };
+      const on = (v) => `[data-mid-answer="${v}"]`;
+      if (FILMS.includes("put") || FILMS.includes("change")) {
+        await answer("riley", one, no, 40);
+        await answer("sam", one, mine, 10);
+      }
+      if (FILMS.includes("put"))
+        await scene("put", one.at - 14_000, PLATE, async (hand) => {
+          await a.p.waitForTimeout(1100);
+          await hand.tap(on(mine));
+          await a.p.waitForTimeout(500);
+          await hand.lift();
+          await a.wait('[data-mid-phase="said"]');
+          await a.p.waitForTimeout(1500);
+        });
+      if (FILMS.includes("change")) {
+        await clear();
+        await scene("change", one.at - 14_000, PLATE, async (hand) => {
+          await a.p.waitForTimeout(1000);
+          await hand.tap(on(mine));
+          await a.p.waitForTimeout(550);
+          await hand.tap('[data-mid-size="40"]');
+          await a.p.waitForTimeout(650);
+          await hand.tap(on(no));
+          await a.p.waitForTimeout(650);
+          await hand.tap('[data-mid-size="10"]');
+          await a.p.waitForTimeout(500);
+          await hand.lift();
+          await a.p.waitForTimeout(700);
+        });
+      }
+      for (const [name, answerOf] of [["win", (x) => settles(x).answer], ["miss", (x) => other(x, settles(x).answer)]]) {
+        if (!FILMS.includes(name)) continue;
+        const x = plan.filter((y) => y.kind === "player" || y.kind === "points").find((y) => settles(y).answer === "yes" && y.id !== one.id) ?? plan[6];
+        await pool.query("DELETE FROM midgame_calls WHERE couch_id = $1", [w.couchId]);
+        await answer("alex", x, answerOf(x), 40);
+        await answer("sam", x, "yes");
+        await scene(name, settles(x).at - 14_000, "[data-mid-result]", () => a.p.waitForTimeout(3300));
+      }
+    }
+    if (ONLY.includes("looks")) {
+      await answer("riley", one, other(one, settles(one).answer), 40);
+      await answer("sam", one, settles(one).answer, 10);
+      const clear = () => pool.query('DELETE FROM midgame_call_answers WHERE who = (SELECT id FROM "user" WHERE username = $1)', [fixture.username("alex")]);
+      for (const [name, o] of [["light", {}], ["320", { width: 320 }], ["320-short", { width: 320, height: 667 }], ["reduced", { motion: "reduce" }]]) {
+        await clear();
+        const b = await phone(o);
+        await b.at(one.at - 14_000);
+        await b.wait("[data-mid-answer]");
+        // The watch along is dark in either theme: light's tokens, for a chip that's ever outside it.
+        if (name === "light") await b.p.evaluate(() => [document.documentElement, ...document.querySelectorAll(".dark")].forEach((e) => (e.classList.remove("dark"), e.classList.add("light"))));
+        await b.shot(`look-${name}-ask`);
+        await b.p.locator('[data-mid-answer="no"]').click();
+        if (name === "reduced") console.log(`   reduced: ${await b.p.evaluate(() => `chip there ${getComputedStyle(document.querySelector("[data-chip-on]")).opacity}, ${document.querySelector("[data-chip-on]").getAnimations().length} moving`)}`);
+        await b.shot(`look-${name}-mine`);
+        await b.wait('[data-mid-phase="said"]');
+        await b.shot(`look-${name}-said`);
+      }
+    }
     if (wants("right")) {
       const x = plan.filter((y) => y.kind === "player" || y.kind === "points").find((y) => y.id !== one.id && settles(y).answer === "yes") ?? plan[6];
       await answer("riley", x, "no");
       await answer("sam", x, "yes");
       await answer("alex", x, "yes");
-      await a.at(settles(x).at - 6000, true);
+      await a.at(settles(x).at - 14_000, true);
+      await a.p.locator('[data-wa-chip="calls"]').waitFor({ timeout: 12_000 }).catch(() => {});
       await a.calls();
+      const bank = () => a.p.locator("[data-mid-bank]").first().getAttribute("data-mid-bank", { timeout: 1000 }).catch(() => "none");
       await a.wait("[data-mid-result]");
       await a.shot("a4-settled-right");
+      const was = await bank();
+      await a.p.waitForTimeout(150);
+      await a.shot("a4-on-its-way");
+      await a.p.waitForTimeout(900);
+      await a.shot("a4-landed");
+      console.log(`   the bank as the graphic says it: ${was}, and once it's landed: ${await bank()}`);
     }
     if (wants("pair")) {
       const x = of("pair");
@@ -169,8 +264,8 @@ async function main() {
       for (const x of plan) {
         const right = settles(x).answer;
         if (!values(x).includes(right)) continue;
-        await answer("riley", x, plan.indexOf(x) % 3 ? right : other(x, right));
-        await answer("sam", x, plan.indexOf(x) % 2 ? right : other(x, right));
+        await answer("riley", x, plan.indexOf(x) % 3 ? right : other(x, right), plan.indexOf(x) % 4 ? 20 : 40);
+        await answer("sam", x, plan.indexOf(x) % 2 ? right : other(x, right), plan.indexOf(x) % 3 ? 10 : 40);
         await answer("alex", x, plan.indexOf(x) % 4 ? right : other(x, right));
       }
       await a.at(t1 - 5000, true);
@@ -222,6 +317,26 @@ async function main() {
         await b.at(settles(x).at - 6000, true);
         await b.wait("[data-mid-row] [data-mid-result]");
         await b.shot("short-settled");
+      }
+    }
+    if (wants("out")) {
+      // Down to nothing, to 7, and with all of it on calls still open; the last on a short phone too.
+      const ask = plan[6];
+      const lost = plan.slice(0, 5).find((x) => settles(x).at < ask.at - 60_000 && settles(x).answer !== "off");
+      const open = plan.slice(0, 6).find((x) => settles(x).at > ask.at + 60_000);
+      const me = (await pool.query('SELECT id FROM "user" WHERE username = $1', [fixture.username("alex")])).rows[0].id;
+      for (const [name, x, bet, height] of [["out", lost, 200], ["out-7", lost, 193], ["out-short", lost, 200, 667], ["out-riding", open, 200]]) {
+        if (!x) continue;
+        await pool.query("DELETE FROM midgame_calls WHERE couch_id = $1", [w.couchId]);
+        await answer("alex", x, other(x, settles(x).answer), 20);
+        await pool.query("UPDATE midgame_call_answers SET bet = $2 WHERE who = $1", [me, bet]);
+        const b = height ? await phone({ height }) : a;
+        await b.at(ask.at - 4000);
+        await b.wait(height ? "[data-mid-row] [data-mid-answer]" : PLATE);
+        await b.shot(name);
+        await b.p.locator("[data-mid-answer]").first().click().catch(() => {});
+        await b.p.waitForTimeout(3600);
+        await b.shot(`${name}-said`);
       }
     }
     if (wants("button")) {

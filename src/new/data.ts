@@ -3556,7 +3556,7 @@ const midKey = (couchId: string | null, league: string, event: string) => ["new-
 export function useAnswerMidgame(couchId: string | null, league: string, event: string) {
   const client = useQueryClient();
   return useCallback(
-    async (body: { play: string; at: number; make: MakeAsk; answer: string; moment?: number; alone?: boolean }) => {
+    async (body: { play: string; at: number; make: MakeAsk; answer: string; bet?: number | null; moment?: number; alone?: boolean }) => {
       // keepalive: a tap just before the watch along's left still counts, and one never waits on a kept page (kept-reads.tsx): a break's short.
       const { call } = await sendJson<{ call: MidCall }>(`/api/sports/midgame?couch=${couchId}`, "POST", { league, event, ...body }, { keepalive: true });
       client.setQueryData<{ calls: MidCall[] }>(midKey(couchId, league, event), (was) => ({ calls: [...(was?.calls ?? []).filter((c) => c.id !== call.id), call].sort((a, b) => a.at - b.at) }));

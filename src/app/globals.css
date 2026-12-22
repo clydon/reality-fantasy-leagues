@@ -900,6 +900,14 @@
 /* A mid-game call's graphic (midgame.tsx) slides out from behind the field's edge; with less motion asked for, it fades in. */
 @keyframes mid-in { from { transform: translateY(calc(-100% - 24px)); } to { transform: none; } }
 @keyframes mid-fade { from { opacity: 0; } to { opacity: 1; } }
+/* A bet's chip (src/new/ui/chip.tsx): someone's dropping onto their answer; what a win brings, out from behind yours; a miss's, away. */
+@keyframes bet-land {
+  0% { transform: translateY(-12px) scale(1.18) rotate(-24deg); opacity: 0; }
+  70% { transform: scale(0.97) rotate(3deg); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes bet-more { from { transform: translateX(-65%) rotate(-60deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes bet-slip { from { transform: none; opacity: 1; } to { transform: translateY(16px) rotate(24deg); opacity: 0; } }
 @keyframes chip-land {
   0% { transform: scale(0.86); opacity: 0.5; }
   100% { transform: scale(1); opacity: 1; }
