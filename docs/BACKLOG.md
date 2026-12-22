@@ -83,11 +83,12 @@ Thien An Nguyen on the desk. [M · redesign]
   covers the wait; the points as a game is played have no check of their own now. [S]
 - **Reading a game's spec (`gameOf`) is about a tenth of what's left of a page's work:** worked out afresh each time it's asked. Kept by the
   settings it was read from, it would need every writer of settings to say so. [M]
-- **The Games tab asks for nine games' pages ahead** (release 2: each game its own address, each link fetched before it's tapped), so the tab is
-  over the visit's budget for calls (11 of 6) and bytes (cpu-cost.js visit, 2026-12-22); its CPU is well under. Ask ahead for the first few,
-  or as one is touched. [S]
+- (The Games tab's nine pages fetched for nobody: done, PLAN-speed.md step 7.)
+- **The couch's games send every member of every game** (32 KB from the database for 63 games, on the Games tab and Start a game): enough would be
+  who's on each by id, and the names once. [S]
 - **Checks that fail on release 2 as they do now:** check-waivers (4: free agency's words), check-shared-seats (2: a couch point for a team's
-  place), check-questions --api (2: side bets went), check-moves-run, check-new-reveal and check-own-pace-lock-in (Tonight's new strip). [S]
+  place), check-questions --api (2: side bets went), check-moves-run, check-new-reveal and check-own-pace-lock-in (Tonight's new strip), check-show-back (`data-night-line` is gone),
+  check-new-shell (the hub's poster link), check-phone-back's five of classic, and check-tune-in's slow show (a kept page opens it at once). [S]
 - **Sports results are still 29 trips in a row** (0.6 s live), the slowest read on Home: a game at your own pace is read before the others'
   cards are looked at. [M]
 

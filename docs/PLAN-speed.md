@@ -1,6 +1,6 @@
 # Plan: Home, Tonight and Games well under 2 seconds on the live server, never blank
 
-> **Status (2026-12-22): steps 1 and 2 live since 7:22 AM (release 2.1, 56aeb640). Steps 3 to 6 built on branch `speed`, one commit a family of reads.**
+> **Status (2026-12-22): steps 1 and 2 live since 7:22 AM (release 2.1, 56aeb640). Steps 3 to 7 built on branch `speed`: the release after release 3.**
 
 The user's standard (2026-12-13): "I don't think it's acceptable for the hub to take 5 seconds. Even 2 seconds feels long." "I much rather
 a loading indicator than ever see a blank screen." "Our goal is not only faster, but cheap too." And on 2026-12-21, of a week's picks: "it
@@ -173,6 +173,61 @@ phone that has kept its pages shows them meanwhile. What was looked at and left:
   move when a card's shape does, but the engine's own hash has been catching the times nobody moved it, since a new hash makes every card
   again; serving the old ones would turn a forgotten number into a page that fails for everyone's first look.
 - **The order of the warm-up** is already the cards looked at last, first, which with a couch of three is the order people come back.
+
+## Step 7: a page is fetched when a finger goes down on it (src/new/ahead.tsx; BACKLOG 660)
+
+Next fetches every link that comes into view. These pages are made as they're asked for, so what that brought was only their outline: **the tap
+asked the server for the page again anyway**. It bought nothing, on a server with one slow core. Now a link fetches nothing until a finger goes
+down on it, and then the whole page, which is on its way for the tenth of a second a tap takes. And once the phone has been quiet two seconds on
+a page with games to open, one game's page is fetched (its code, and the way every game's address is laid out), once a visit.
+
+**From the finger down to the next page on screen** (`time-taps.js`, new: a real touch held 90 ms, a phone 60 ms from the server that has kept
+nothing, the median of five):
+
+| Tap | Before | After |
+|---|---|---|
+| The first game opened | 453 ms | **238 ms** |
+| The second | 250 ms | **161 ms** |
+| Episodes | 279 ms | **186 ms** |
+| Back to Games (a page asked for in the last five minutes isn't asked again) | 266 ms | **182 ms** |
+
+Tried and measured against each other: nothing ahead at all (the same as before, give or take: 460, 267, 269 ms), the finger alone (the first game
+still 450 to 480 ms: its address has to be learned first), the quiet one alone (the second game 253 ms), and both.
+
+**What a screen's links cost the live server** (looked at and scrolled to the end; an outline is about 13 ms of its core, a page ahead 25, a
+whole page 28; none touches the database):
+
+| Screen | Pages fetched | Live server, before | After |
+|---|---|---|---|
+| Home, ten games | 22 | 440 ms | **40 ms** |
+| A show's Games, ten games | 18 | 380 ms | **40 ms** |
+| A sport's Games | 24 | 550 ms | **40 ms** |
+| Tonight | 9 | 200 ms | **0** |
+| Episodes · Castaways | 7 | 150 ms | **0** |
+| A sport's Schedule | 5 | 125 ms | **0** |
+
+A flick down the list that starts on a card fetches that card's page about one time in three (it waits two frames for the finger to move off).
+What's fetched is a page's frame, never anyone's data, so one fetched ahead can't be out of date or show a spoiler. The Tune in fetches the whole
+of the show's page at the tap (it fetched the outline).
+
+**The measured visit** (`cpu-cost.js visit`): 74 calls to 37, 114 KB to 87. The ceilings came down with it, 84 calls to 47. One went up, by hand:
+the Games tab's from the database, 48 KB to 148. It has read 118 since release 2's Games tab asks for the couch's games, the finished ones and How
+it works as well (63 games in that world), and was over before this work began.
+
+## The first look after a release: what it would take (2026-12-22, not built)
+
+Every card is made again after a release that changes any of the 465 files a card is made with. The last four changed 34, 85, 21 and 30 of them.
+
+- **How long it lasts now:** the server makes them again itself as it starts, 18 to 52 cards in 10 to 31 seconds. Only someone who looks in that
+  half minute waits, and a phone that has kept its pages (step 2) shows them meanwhile.
+- **A finer hash** (each screen's own files) wouldn't help: nearly every one of those files is shared by all the screens' parts.
+- **Checking that a new card says the same as the old** means making the new one, which is the whole cost.
+- **What would be safe:** the new release makes the cards before it takes over. deploy.sh would start it on another port after the migrations, let
+  it warm and stop it, then switch as now. About twenty lines, and two costs: both versions share a 1 GB machine and its one core for about 40
+  seconds, so whoever is on then is slowed; and the new code settles games before its own health check has passed, so a release that's rolled
+  back has already written.
+- **Recommended: leave it.** It moves half a minute from after the switch to before it. Worth another look if the couch grows past a few people,
+  when the warm-up would run for minutes.
 
 ## The long checks (2026-12-22, once, on 1de9f8ef5, master a2f71003 merged in)
 
