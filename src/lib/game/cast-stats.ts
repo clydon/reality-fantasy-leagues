@@ -1,6 +1,6 @@
 import StateLogic from "./state-logic.js";
 import { applyDecision, orderPlacementsByEpisode, type DecisionFact } from "./decision-apply";
-import type { GameFormat } from "./formats/index";
+import { voteExits, type GameFormat } from "./formats/index";
 import { momentsFor } from "./formats/rulebook-moments.js";
 import { typicalOf } from "./moment-bands";
 import type { RulebookAliases, RulebookBlocks } from "./formats/rulebook-schema";
@@ -158,8 +158,26 @@ function roleAnswers(format: GameFormat): Set<string> {
 }
 
 /**
+ * What only the secret role's side of the show does, in words: the part it decides alone (a segment the secret group votes in: "Murder"),
+ * recruiting where a role can change, and anything called secret. "Completed a murder task" and "Played a recruitment offer" name no
+ * role, and tell one all the same. Without the rulebook (`book` null), that part is the one a way out no open vote decides is named
+ * for ("Murdered").
+ */
+function secretDeeds(format: GameFormat, book: StatsBook | null): RegExp {
+  const open = new Set(voteExits(format));
+  const parts = book
+    ? (book.blocks.segments ?? []).filter((s) => (s as { voters?: string }).voters === "secretGroup").map((s) => s.name)
+    : (format.eventCategories ?? []).map((c) => c.label).filter((l) => (format.exitMethods ?? []).some((x) => !open.has(x) && x.toLowerCase().startsWith(l.toLowerCase())));
+  const recruits = (format.roles?.values ?? []).some((v) => /^recruit/i.test(v));
+  const words = [...parts.map((n) => n.replace(/^the /i, "").replace(/[^\w ]/g, "").trim()).filter(Boolean).map((n) => `${n}\\w*`), ...(recruits ? ["recruit\\w*"] : []), "secret"];
+  return new RegExp(`\\b(${words.join("|")})\\b`, "i");
+}
+
+/**
  * The results that give away someone's secret role: any a rule awards by testing a role (a fact, a role answer, a
- * vote by role), any whose name says one ("As a Traitor…", "…by the Traitors…"), and the secret role's own moments.
+ * vote by role), any whose name says one ("As a Traitor…", "…by the Traitors…"), the secret role's own moments, and
+ * anything on its side of the show (secretDeeds: a murder done, planned, survived or stopped by a shield; an offer to
+ * join). A way out says itself when they go, so only one named for a role is here.
  */
 export function secretEvents(format: GameFormat, book: StatsBook | null): Set<string> {
   const out = new Set<string>();
@@ -177,14 +195,32 @@ export function secretEvents(format: GameFormat, book: StatsBook | null): Set<st
     for (const k of ["award", "otherwise", "roleOnRole", "otherOnRole", "roleOnOther", "otherOnOther"]) if (typeof r[k] === "string") out.add(r[k] as string);
   }
   const says = rolesNamed(format, book)!;
-  for (const e of format.events) if (says.test(e.label)) out.add(e.id);
+  const deeds = secretDeeds(format, book);
+  // Kept safe by something: from the secret group's pick, wherever the show has one (deeds then has a word of its own).
+  const saved = (id: string) => /SavedBy(Other)?$/.test(id);
+  for (const e of format.events) if (says.test(e.label) || (!e.implied && (deeds.test(e.label) || saved(e.id)))) out.add(e.id);
   if (book) {
-    const twists = (book.blocks.twists ?? []).filter((t) => t.type === "secretRole").map((t) => t.id);
+    const twists = (book.blocks.twists ?? []).filter((t) => t.type === "secretRole" || deeds.test(t.name)).map((t) => t.id);
+    const parts = (book.blocks.segments ?? []).filter((s) => (s as { voters?: string }).voters === "secretGroup").map((s) => s.id);
     for (const m of momentsFor(book.blocks)) {
-      if (says.test(m.label) || (m.from.twist && twists.includes(m.from.twist))) out.add(book.aliases?.events?.[m.id] ?? m.id);
+      const theirs = (!!m.from.twist && twists.includes(m.from.twist)) || (!!m.from.segment && parts.includes(m.from.segment));
+      if (says.test(m.label) || (!m.from.wayOut && (theirs || deeds.test(m.label) || saved(m.id)))) out.add(book.aliases?.events?.[m.id] ?? m.id);
     }
   }
   return out;
+}
+
+/** Whether something held, or how it went ("<twist>:<how>:<name>", holdings.ts), gives a secret role away: an offer to recruit is the
+ *  Traitors' to make, so "Played a recruitment offer" is told as secretEvents tells it. */
+export function secretHolding(format: GameFormat, book: StatsBook | null): (eventType: string) => boolean {
+  if (!format.roles) return () => false;
+  const [says, deeds] = [rolesNamed(format, book)!, secretDeeds(format, book)];
+  const twists = new Map((book?.blocks.twists ?? []).map((t) => [t.id, t]));
+  return (eventType) => {
+    const [twist, , name = ""] = eventType.split(":");
+    const t = twists.get(twist);
+    return [t?.name ?? twist, name.replace(/-/g, " ")].some((x) => says.test(x) || deeds.test(x)) || t?.type === "secretRole";
+  };
 }
 
 /** Matches a name that says a secret role ("Traitor", "the Traitors", "Faithful"); null for a show without one. */

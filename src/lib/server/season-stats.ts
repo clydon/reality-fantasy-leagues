@@ -1,7 +1,7 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import { holdsAt, holdsLine, holdingFact, ledger, type Holding, type HoldingFact } from "@/lib/game/holdings";
 import { holdingLabel, holdingType } from "@/lib/game/dated-fact-words";
-import { castStats, seasonFacts, type CastStats, type StatsBook } from "@/lib/game/cast-stats";
+import { castStats, seasonFacts, secretHolding, type CastStats, type StatsBook } from "@/lib/game/cast-stats";
 import type { DecisionFact } from "@/lib/game/decision-apply";
 import { isBuiltInFormat } from "@/lib/game/formats/index.js";
 import { rulebookFor } from "@/lib/game/formats/blocks/index.js";
@@ -188,6 +188,10 @@ export async function seasonStats(user: SessionUser, seasonId: string, couchId: 
   const stats = castStats(f.facts, { seen: f.mark, book: f.book, from: range.from, to: range.to, colours: f.colours });
   const unsure = await unsettledFacts(seasonId, f.mark);
   const views = propertyViews(properties);
+  // What they held that tells a secret role waits until they've left, and so has whoever it names.
+  const tells = secretHolding(StateLogic.formatOf(f.facts), f.book);
+  const gone = new Set(stats.cast.filter((c) => c.out !== null).map((c) => c.name.toLowerCase()));
+  const told = (h: { twist: string; how?: string; name: string }, ...who: string[]) => !tells(holdingType(h.twist, h.how ?? "", h.name)) || who.every((x) => !x || gone.has(x.toLowerCase()));
   const cast = stats.cast.map((c) => {
       const about = f.about[c.name.toLowerCase()];
       // A property's changes up to where you are (chunk 6: accepted 'prop' results, applied to the facts at your mark), over the
@@ -201,8 +205,8 @@ export async function seasonStats(user: SessionUser, seasonId: string, couchId: 
       }
       // Holdings (chunk 6b): what they hold at your mark, and each change for their story.
       const at = Number.isFinite(f.mark) ? f.mark : Number.MAX_SAFE_INTEGER;
-      const holds = holdsAt(f.holdings, c.name, at).map(holdsLine);
-      const held: [number, string][] = f.holdingFacts.filter((h) => h.holder.toLowerCase() === c.name.toLowerCase()).map((h) => [h.episode, holdingLabel(holdingType(h.twist, h.how, h.name), h.other)]);
+      const holds = holdsAt(f.holdings, c.name, at).filter((h) => told(h, c.name, h.from.other)).map(holdsLine);
+      const held: [number, string][] = f.holdingFacts.filter((h) => h.holder.toLowerCase() === c.name.toLowerCase() && told(h, c.name, h.other)).map((h) => [h.episode, holdingLabel(holdingType(h.twist, h.how, h.name), h.other)]);
       return {
         ...c,
         position: f.positions[c.name.toLowerCase()] ?? null,
