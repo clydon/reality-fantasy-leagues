@@ -86,7 +86,10 @@ if (typeof window !== "undefined" && !(window as { __gysKept?: boolean }).__gysK
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, window.location.href);
     if (url.origin !== window.location.origin || !url.pathname.startsWith("/api/") || url.pathname.startsWith("/api/auth/")) return base(input, init);
     const by = tapped && Date.now() - tapped.at < 1000 ? tapped : null;
+    // What was tapped breathes while it waits, whatever its own busy look (a one-tap pick has none: it's the server's word it waits for).
+    by?.el.classList.add("nd-kept-wait");
     await answered();
+    by?.el.classList.remove("nd-kept-wait");
     // Two frames, so the answer is drawn.
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     if (by?.gone) throw new Error(CHANGED);

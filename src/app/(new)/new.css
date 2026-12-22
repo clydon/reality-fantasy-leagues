@@ -1086,21 +1086,34 @@ html[data-nav="right"] .nd-dock {
 }
 
 /* A page opened from what this phone kept, while the server's answer is on its way (kept-reads.tsx Updating): a line of light along the
-   very top. White taken against what's under it (difference), so it reads on a show's dark art and on Studio's light page alike.
+   very top, in the text's colour; white over a show's art, which is dark in every theme.
    Reduced motion: the line stands still. */
 @keyframes nd-updating {
   from { transform: translateX(-100%); }
   to { transform: translateX(250%); }
 }
-.nd-updating {
-  mix-blend-mode: difference;
+/* A change sent on a page that's still the kept one: what was tapped, until the server's answer (kept-reads.tsx). */
+@keyframes nd-kept-wait {
+  50% { opacity: 0.55; }
+}
+.nd-kept-wait {
+  animation: nd-kept-wait 1.1s ease-in-out 0.15s infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nd-kept-wait {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+body:has(.nd-showbar) .nd-updating {
+  color: #fff;
 }
 .nd-updating::after {
   content: "";
   position: absolute;
   inset: 0;
   width: 40%;
-  background: linear-gradient(90deg, transparent, #fff, transparent);
+  background: linear-gradient(90deg, transparent, currentColor, transparent);
   animation: nd-updating 1.3s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
