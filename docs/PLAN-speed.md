@@ -173,3 +173,11 @@ phone that has kept its pages shows them meanwhile. What was looked at and left:
   move when a card's shape does, but the engine's own hash has been catching the times nobody moved it, since a new hash makes every card
   again; serving the old ones would turn a forgotten number into a page that fails for everyone's first look.
 - **The order of the warm-up** is already the cards looked at last, first, which with a couch of three is the order people come back.
+
+## The long checks (2026-12-22, once, on 1de9f8ef5, master a2f71003 merged in)
+
+- golden.js against a2f71003: 5 seasons, 118 games, 14,140 reads, every one the same (Below Deck 11 and 12 can't make a game in this database,
+  as before).
+- blind.js --bots: The Traitors 4, 113 of 114 played through; Survivor 49, 163 of 164. The one in each is game 34, a computer player's trivia
+  answers; master's code says the same of it.
+- 3,720 unit tests, none failing; types clean. The season rehearsal wasn't run: nothing here scores or settles anything differently.
