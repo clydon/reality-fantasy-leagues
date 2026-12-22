@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
 import * as Formats from "@/lib/game/formats/index.js";
+import type { GameFormat } from "@/lib/game/formats/index.js";
 import type { LeagueState } from "@/lib/game/types";
 
 // A bounty (docs/PLAN-start-a-game-gpt.md step A14 part 3; game-spec schema.js's score.bounty): who voted for whom in each episode,
@@ -13,6 +14,13 @@ import type { LeagueState } from "@/lib/game/types";
 // taken off).
 //
 // Read with the caller's `db`, in a savepoint inside a write, as card-choices.ts is.
+
+/** What of a person's answer their episode's votes are read from (formats/votes.js): the rest of it is nine tenths of the answer. */
+export const voteFields = (format: GameFormat): string[] => ["name", "leftTheGame", "exitMethod", ...Formats.votesOf(format).flatMap((v) => (v.count ? [v.key, v.count] : [v.key]))];
+/** An answer's castaways with only those fields (`$n`: a text[]), in its order; as it is where someone in it isn't an object. */
+export const votesSql = (payload: string, fields: string) =>
+  `(SELECT jsonb_agg(CASE WHEN jsonb_typeof(x.c) = 'object' THEN (SELECT jsonb_object_agg(e.key, e.value) FROM jsonb_each(x.c) e WHERE e.key = ANY(${fields}::text[])) ELSE x.c END ORDER BY x.o)
+      FROM jsonb_array_elements(CASE WHEN jsonb_typeof(${payload}->'castaways') = 'array' THEN ${payload}->'castaways' ELSE '[]'::jsonb END) WITH ORDINALITY AS x(c, o))`;
 
 /** Stamps a league's episodes with their records of who voted for whom. A failure is logged and leaves the stamps it had. */
 /** `always`: stamp a state that has no bounty too (the season's stats read: Start a game's votes line draws the last five, B2). */
@@ -34,10 +42,10 @@ export async function stampVoteRecords(db: Pool | PoolClient, state: LeagueState
   try {
     if (inWrite) await db.query("SAVEPOINT vote_records");
     const { rows } = await db.query(
-      `SELECT er.episode_number, er.payload->'castaways' AS castaways
+      `SELECT er.episode_number, ${votesSql("er.payload", "$4")} AS castaways
          FROM episode_research er JOIN shows sh ON sh.id = er.show_id
         WHERE sh.slug = $1 AND er.season_number = $2 AND er.source = 'combined' AND er.episode_number = ANY($3::int[])`,
-      [s.showId, Number(s.wikiSeason), numbers]
+      [s.showId, Number(s.wikiSeason), numbers, voteFields(format)]
     );
     if (inWrite) await db.query("RELEASE SAVEPOINT vote_records");
     said = new Map(rows.map((r) => [Number(r.episode_number), r.castaways]));

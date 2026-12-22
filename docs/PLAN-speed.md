@@ -1,6 +1,7 @@
 # Plan: Home, Tonight and Games well under 2 seconds on the live server, never blank
 
-> **Status (2026-12-22): steps 1 and 2 live since 7:22 AM (release 2.1, 56aeb640). Steps 3 to 7 built on branch `speed`: the release after release 3.**
+> **Status (2026-12-22): steps 1 and 2 live since 7:22 AM (release 2.1, 56aeb640). Steps 3 to 8 built on branch `speed`, with release 3 (d0aaaad59) merged
+> in and proven against it ("With release 3", below): the release after release 3.**
 
 The user's standard (2026-12-13): "I don't think it's acceptable for the hub to take 5 seconds. Even 2 seconds feels long." "I much rather
 a loading indicator than ever see a blank screen." "Our goal is not only faster, but cheap too." And on 2026-12-21, of a week's picks: "it
@@ -174,7 +175,7 @@ phone that has kept its pages shows them meanwhile. What was looked at and left:
   again; serving the old ones would turn a forgotten number into a page that fails for everyone's first look.
 - **The order of the warm-up** is already the cards looked at last, first, which with a couch of three is the order people come back.
 
-## Step 7: a page is fetched when a finger goes down on it (src/new/ahead.tsx; BACKLOG 660)
+## Step 7: a page is fetched when a finger goes down on it (src/new/ahead.tsx; BACKLOG 669)
 
 Next fetches every link that comes into view. These pages are made as they're asked for, so what that brought was only their outline: **the tap
 asked the server for the page again anyway**. It bought nothing, on a server with one slow core. Now a link fetches nothing until a finger goes
@@ -216,6 +217,49 @@ hand,** both the Games tab's: from the database 48 KB to 148 (it reads 118, and 
 release 2's new Games tab is the likely cause; the builds between weren't measured.
 
 The live figures are each fetch's cost, measured alone on a busy PC, times how many the screen made: good to about a third.
+
+## Step 8: the Episodes tab and the stats pages (release 3's)
+
+Release 3's reads were written before steps 3 and 4: they copied game states to look at them, and asked one thing after another. Same formula, release
+3's code against this, in turns, two rounds of seven (live ms):
+
+| Read | The Traitors 3, ten games | Survivor 51, three games |
+|---|---|---|
+| The record (every result as far as you've seen) | 600 → **270** | 535 → **300** |
+| An episode's shapes | 185 → **85** | 165 → **85** |
+| Its fixes | 320 → **90** | 270 → **85** |
+| Its results (under the episode) | 540 → **215** | 485 → **200** |
+| Every stat | 515 → **190** | 410 → **210** |
+| The season's stats | 490 → **210** | 460 → **220** |
+| The episodes | 985 → **450** | 185 → **135** |
+| **What Tonight asks ahead** (the first three, one call) | 670 → **245** | 575 → **235** |
+
+- **Tonight asks ahead only for what the phone hasn't got**, or has from before the season moved on: an episode seen since, its results made final since,
+  a fix since (`show/record/ahead.ts`, `readEpisodeAhead`). It asked on every visit, opened or not. A phone that has kept the show asks nothing; one
+  whose mark moved on asks for the record and the new episode alone.
+- **The tap from Tonight is as quick** (`check-episodes-ahead.js`, new, finger down to the episode drawn, the phone 60 ms away, the median of
+  three): a phone that keeps nothing 351 → 343 ms, a returning one 348 → 270, one whose season has moved on 337 → 280.
+- **Less from the database:** a season's results with their pages are kept while no row of theirs has changed (240 KB a look at Survivor 51's record);
+  who voted for whom is read by its own fields, not each person's answer whole (207 KB of a finished season's Tonight).
+
+## With release 3: what was proven (2026-12-22, on the merged code)
+
+| Check | What it says |
+|---|---|
+| The same answers (`copy-paths.js`, new, with `cpu-cost.js same`), against release 3's own build | 2,235 reads as three people at today's marks and 2,235 with everyone two episodes back: the same, but for ids made up afresh each time for a show with no game, and a season that doesn't exist, which is now refused (it said "no results"). Before it, 1,566 more with fixes standing, undone, waiting and in one couch's games only |
+| Nothing writes on what's shared (`ONCE_FREEZE=1`) | `crawl-copy.js --deep`: 909 pages, nothing to look at. `check-writes-same.js`: 24 steps, 6,336 answers, a fix sent, settled, undone and undone out of turn among them. `fix-rounds.js` on three copies (season over, a week open, waivers on) and `marks-copy.js` (four seasons at every mark). No write on a frozen state in any log |
+| A page kept by what's live, opened by this (`check-kept-version.js`) | From release 2.1: every page of three people, no error, nothing dropped; the Episodes and Castaways tabs wait for the server once (they need reads 2.1 never kept). From release 3: the same, and every page of the three is there from the phone |
+| The kept reads' numbers (`src/lib/kept-pages.ts`) | All still 1: every answer is release 3's, and what this branch adds is optional |
+| The visit's ceilings | 38 calls, 95 KB to the phone, 811 KB from the database. **Two raised by hand,** the show's page: to the phone 40 KB to 48 (it sends 42), from the database 374 to 400 (375). A phone that keeps nothing asks for the Episodes tab ahead, which is release 3's |
+
+**The long checks** (once, c1e34c387 against d0aaaad59): golden.js, 5 seasons, 118 games, 14,140 reads, every one the same (Below Deck 11 and 12 can't
+make a game in this database, as before); blind.js --bots, Survivor 49: 163 of 164 played through, the one a computer player's trivia answers (game 34), as before. The unit set: 3,765 pass, none fail, 2 skipped.
+
+`fix-rounds.js` has one line that fails on this and on release 3 alike (BACKLOG 669, the first).
+
+**Not covered:** the crawl, `fix-rounds.js` and `marks-copy.js` ran on df6a444f1, before the last three changes to the reads (an episode's results, the record's
+kept results, the votes' own fields), which the answers and the writes cover; the season rehearsal (nothing here scores or settles differently); real phones; Continue with Google; the live server's own times until it's
+there; the four commits release 3 gained after d0aaaad59 (a fix that changes only what it says, and release 2.2's sports fixes), which aren't merged here.
 
 ## The first look after a release: what it would take (2026-12-22, not built)
 

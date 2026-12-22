@@ -78,7 +78,14 @@ greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the 
 parts (2026-12-21, tonight-motion): the story is with the main session and the user.** On release: Survivor 51's Goes by for Danny Kilby and
 Thien An Nguyen on the desk. [M · redesign]
 
-**660. What the speed work noticed and left** (docs/PLAN-speed.md, 2026-12-22):
+**669. What the speed work noticed and left** (docs/PLAN-speed.md, 2026-12-22):
+- **Someone behind can see that a later exit was taken back:** when a fix takes out who went home in an episode they haven't seen, Home's "Set your
+  lineup (1 empty slot)" becomes 2, and a game says somebody else's lineup is or isn't whole. Release 3's code does the same (`fix-rounds.js
+  --only=behind`). It names nobody. [S]
+- **Whoever runs the games has every correction read whole on Tonight:** 244 KB from the database for Survivor 51's last hundred
+  (rulings.ts couchCorrections), where who, what and the points would do. [S]
+- **A season's rulebook is read whole by most calls** (43 KB, once each): kept while it hasn't changed, as the record's results are. Everyone who
+  writes to one would have to be looked at first. [M]
 - **`check-sports-live-points.js` no longer runs:** its draft of three a seat fails against today's season game. tests/sports-live-lines.test.js
   covers the wait; the points as a game is played have no check of their own now. [S]
 - **Reading a game's spec (`gameOf`) is about a tenth of what's left of a page's work:** worked out afresh each time it's asked. Kept by the
