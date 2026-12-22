@@ -368,6 +368,9 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Every stat, the build** (branch `episodes-round`, ships in release 2; the user, 2026-12-21: "Yes build stats as shown"): parts 0 to 2 done (the read, the
+  pages under Castaways). Next: the doors, motion, the check and the story. [PLAN-every-stat.md](PLAN-every-stat.md). **Ready to ship alone:** The Traitors'
+  secret-role leak, local branch `secret-role-fix` (one commit on production's code).
 - **Every stat in Castaways, a design round** (2026-12-21, branch `episodes-round`, dev-only lab `?tab=cast`): the missing half of round 2, for the data
   lover. Stats opens on the leaders and every stat by the show's parts; each stat has its own page (Totals, By episode), votes as numbers and as faces,
   a person whole, two side by side, one big table. Checked once, one batch. **Waits on the user:** that structure, or today's one page with an "All stats"

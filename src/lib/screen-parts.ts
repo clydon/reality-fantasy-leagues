@@ -14,6 +14,7 @@ export const SCREEN_PARTS = [
   "/api/seasons/[seasonId]/archive",
   "/api/seasons/[seasonId]/polls",
   "/api/seasons/[seasonId]/stats",
+  "/api/seasons/[seasonId]/every-stat",
   "/api/seasons/[seasonId]/trivia",
   "/api/seasons/[seasonId]/how-it-works",
   "/api/seasons/[seasonId]/chat/unread",

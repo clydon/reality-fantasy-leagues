@@ -226,6 +226,24 @@ export function useNav() {
       router.push(href);
     },
     /**
+     * Another page of the tab you're on, all of it already on the phone (a stat, a person: show/every/page.tsx, which reads the
+     * address itself): there at once, with nothing asked of the server. Its own entry, so Back works as ever; opened from a link
+     * or reloaded, the address is a route like any other.
+     */
+    open(href: string) {
+      markNav(navKind(pathname, href));
+      navigating();
+      window.history.pushState(null, "", href);
+      window.scrollTo(0, 0);
+    },
+    /** Another in this one's place (a stat for another on its own page): back never finds the one you left. */
+    replace(href: string) {
+      markNav(navKind(pathname, href));
+      navigating();
+      replacing = true;
+      router.replace(href);
+    },
+    /**
      * Up to `parent`: the browser's back when the page you came from is it (or is one `accepts`, e.g. any tab of the
      * show), else a navigation there that takes this page's place (a page opened from a link, a notification or a reload
      * has nothing of this visit to go back to), so the phone's back never returns to the page you just left.

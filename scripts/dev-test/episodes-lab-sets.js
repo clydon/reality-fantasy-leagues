@@ -136,4 +136,6 @@ module.exports = {
     { name: "reel", at: lab("d=reel") },
     { name: "grid", at: lab("tab=cast&v=both") },
   ],
+  // Every stat, on its real pages.
+  ...require("./every-stat-sets"),
 };

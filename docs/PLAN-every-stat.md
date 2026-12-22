@@ -92,6 +92,31 @@ number out of it (pure, `tests/every-stat.test.js`).
   until someone who has it has left, and never says who leads.
 - `scripts/dev-test/check-every-stat.js` checks it on any stage as three people: against the season's own results, the older read, and the season's own roles.
 
+## Part 2, as built: the pages
+
+`src/new/show/every/`: `page.tsx` (which page the address names, and its waits), `home.tsx` (the leaders, find, every stat), `stat.tsx` (Totals, By episode, who voted for
+whom, a person on it), `people.tsx` (a person, two people), `table.tsx`, `pieces.tsx` (faces, the bar, what a page remembers). Castaways itself is still `show/cast.tsx`.
+- **A tap waits for nothing.** The tabs' frame draws these pages from the address, and `nav.open` puts the address on without asking the server (all of it is on the
+  phone already). The route behind it (`(tabs)/cast/[...page]`) is for a link and a reload. From inside a sheet it goes through the router, which the sheets' own history
+  expects; one page in another's place waits for the sheet's entry to go (`AFTER`).
+- **Back** says where you were ("Votes survived", "Devin", "Home"), and finds it as you left it: the view, the filter, the search, the place down the page. From a link it's Stats.
+- **Kept on the phone:** Faces or Stats, Totals or By episode, the last stats opened (localStorage).
+- **Decided in the build:** "Devin's story" is a row on his page, opening the castaway's sheet, so nothing that sheet holds is lost. "Watched all 13" is a button to where you
+  are. Once the season's over the filter says Reached the end, not Still in. Someone behind sees the whole phrase on two lines. A stat told only of people who've left never
+  leads: not in the leaders, on a person's page or lit in the table.
+- **A long season** (30 episodes) opens its grid on the latest nights with the names held; a person's nights are numbered every fifth.
+- Checked: `check-every-stat-pages.js` (by use, with the server held 3 s, 320 to 430 wide), `every-stat-stress.js` (30 episodes, dollars, a night missing, a read that fails or is
+  slow), and every approved frame beside its real one (`every-stat-sheet.py`; `.ui-atlas/every-stat/real`): Survivor 51 after and complete, The Traitors 5, Below Deck 13, a watcher,
+  someone behind, a premiere, 390 x 667.
+
+**For part 3:**
+- Tonight's leaderboards and stat of the week, the hub's By the numbers, the castaway sheet's stat board foot (`game-sheets.tsx` StatLevel's `?rank=`, which redirects now): open `paths.stat`. `ShowStatsPage`
+  and `HubStatsPage` stay for a sport only. From inside the app open Stats with `keepView("stats")` and `/cast`; `?view=stats` is for links from outside.
+- The castaway's sheet on every other screen: a row to their page. The stat board (`StatBoard`) after that: see whether anything still opens it.
+- The browser checks that read the old Castaways: check-new-show.js, check-new-stats.js, check-desk-readonly.js, check-maker-scoring.js, check-new-community.js, check-cast-props.js, check-research-asks.js,
+  census-app.js. Bring forward what they check of this tab; walk the desk's read-only look.
+- `drill.onRank` has no user left.
+
 ## Running it
 
 `node scripts/dev-test/episodes-lab-world.js up --stage=complete|after|traitors|below-deck|premiere`, the server on its clock (`tonight-lab-world.js`'s header, port

@@ -65,6 +65,7 @@ import type { EpisodeBingo } from "@/lib/server/bingo";
 import type { TriviaCard, TriviaRound } from "@/lib/server/trivia";
 import type { OnNow, Reaction, SessionWrite, TogetherAnswer, WatchCard, WatchRead } from "@/lib/server/watch-along";
 import type { ScoreIt } from "@/lib/server/score-it";
+import type { EveryStat } from "@/lib/stats/every";
 import type { CoveredRead, StageRead } from "@/lib/server/score-stage";
 import type { GifHit } from "@/lib/server/gifs";
 import type { Gif, TogetherChange, Watcher, WatchMode } from "@/lib/game/watch-along";
@@ -840,6 +841,17 @@ export function useSeasonStats(seasonId: string, couchId: string | null, range: 
     staleTime: 5 * 60_000,
     enabled,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Castaways' Stats: everything a show's season counts, as far as you've seen it (GET /api/seasons/[id]/every-stat; docs/PLAN-every-stat.md).
+ *  Under the stats' own key, so whatever makes them read again makes this. */
+export function useEveryStat(seasonId: string, couchId: string | null, enabled = true) {
+  return useQuery({
+    queryKey: ["new-design", "stats", seasonId, couchId, "every"],
+    queryFn: () => get<EveryStat>(`/api/seasons/${seasonId}/every-stat${couchId ? `?couch=${encodeURIComponent(couchId)}` : ""}`),
+    staleTime: 5 * 60_000,
+    enabled,
   });
 }
 
