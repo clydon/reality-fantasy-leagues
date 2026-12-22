@@ -56,8 +56,9 @@ export async function readyLeague(leagueId: string, state: LeagueState, o: { liv
 }
 
 /** readyLeague, once a request (request-once.ts): a screen's parts that read a game in full (your games' views, the episodes, waivers,
- *  Backstage) ready it once between them. The state is theirs together: read, never written to. */
-export const readyOnce = (leagueId: string, state: LeagueState, o: { live?: boolean } = {}): Promise<LeagueState> => once(`ready:${leagueId}:${o.live ? 1 : 0}`, () => readyLeague(leagueId, state, o));
+ *  Backstage) ready it once between them. The state is theirs together: read, never written to. `state` as it was read (league-states.ts
+ *  readStates): copied here, once. */
+export const readyOnce = (leagueId: string, state: LeagueState, o: { live?: boolean } = {}): Promise<LeagueState> => once(`ready:${leagueId}:${o.live ? 1 : 0}`, () => readyLeague(leagueId, copyState(state), o));
 
 /** readyLeague on a game whose waiting work is already done (cards.ts makeCards settles it first: settleLeague): its stamps alone, so
  *  the state is the one readyLeague would hand back, and making a card never writes (cards-clock.js makes them at a moved clock). */

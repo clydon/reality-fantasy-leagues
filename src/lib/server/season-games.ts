@@ -13,7 +13,7 @@ import { pool } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
 import { readyLeague, readyOnce } from "./league-read";
 import { carriedTo, lateMarkOf } from "./late-join";
-import { leagueStates } from "./league-states";
+import { leagueStates, readStates } from "./league-states";
 import { paceMarks, type MarkMemo } from "./own-pace-seats";
 import type { ReadOnly } from "./read-only";
 import { games, type Game } from "./show-space";
@@ -23,6 +23,7 @@ import { moveLead } from "./pick-lead";
 import { ALL, archiveCards, gamesCards, pageCards, type CardColumn, type HomeList, type Want } from "./cards";
 import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
+import { copyState } from "@/lib/game/copy-state.js";
 
 // Your games on a season, for the new design's show space (docs/PLAN-new-design.md step 1; GET
 // /api/seasons/[id]/games): each one's moves, table, rules and cast as you may see them (game-view.ts), from your
@@ -265,7 +266,7 @@ export async function gamesHere(
 }
 
 /** Your games on a season before any is read in full (E2: a read chooses which to read from these): the listing, your season mark,
- *  each one's seats and accounts (seatsIn) and stored state. */
+ *  each one's seats and accounts (seatsIn) and stored state (read only: league-states.ts readStates). */
 interface Listed {
   seen: number;
   list: Game[];
@@ -281,15 +282,15 @@ async function listHere(user: SessionUser, seasonId: string, couchId: string | n
   // A sports game at its own pace (docs/PLAN-sports-ready.md step 2.6) moves its seats on by itself as the next game starts, and its
   // seats catch up as its finals arrive: readied first, so the marks read below are where that left them, not a read behind.
   if (!list.length) return { seen: await seenThrough(user.id, seasonId), list, seats: { mine: new Map(), users: new Map(), marks: new Map() } as Listed["seats"], states: new Map() };
-  const before = await leagueStates(ids);
+  const before = await readStates(ids);
   let moved = false;
   for (const [id, st] of before) {
     if (!StateLogic.GhostLogic.ownPace(st) || !StateLogic.StatsLogic.on(st)) continue;
     moved = true;
-    await readyLeague(id, st).catch((e) => console.error(`[season-games] league ${id}:`, e));
+    await readyLeague(id, copyState(st)).catch((e) => console.error(`[season-games] league ${id}:`, e));
   }
   // None of them readied (every show's games, and most of a sport's): the states just read are the ones, not read and copied again.
-  const [seen, seats, states] = await Promise.all([seenThrough(user.id, seasonId), seatsIn(user.id, ids), moved ? leagueStates(ids) : before]);
+  const [seen, seats, states] = await Promise.all([seenThrough(user.id, seasonId), seatsIn(user.id, ids), moved ? readStates(ids) : before]);
   return { seen, list, seats, states };
 }
 /** The listed games `keep` keeps (from the stored state and your mark there), each read in full: ready (league-read.ts) and walked.

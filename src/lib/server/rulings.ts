@@ -7,7 +7,7 @@ import { previewLines, type PreviewLine } from "@/lib/game/results-changes";
 import type { LeagueState } from "@/lib/game/types";
 import type { BackstageScope } from "./backstage";
 import { pool, withLeagueLock, HttpError } from "./db";
-import { leagueStates } from "./league-states";
+import { leagueStates, readStates } from "./league-states";
 import { notifyResultsChanged, type ChangedGame } from "./push-events";
 import { finalAtOf, seasonSchedules } from "./schedule";
 import { seasonCastRefs, syncLeagueDecisions, type CorrectedFact } from "./season-decisions";
@@ -78,7 +78,7 @@ export async function couchCorrections(leagueIds: string[], seen: number, viewer
       [leagueIds, ids]
     ),
     pool.query<{ league_id: string; player_id: string }>("SELECT league_id, player_id FROM league_memberships WHERE league_id = ANY($1::uuid[]) AND user_id = $2 AND player_id IS NOT NULL", [leagueIds, viewerId]),
-    leagueStates(leagueIds),
+    readStates(leagueIds),
   ]);
   const current = new Map(now.map((d) => [d.id, d]));
   const mine = new Map(seats.map((s) => [s.league_id, s.player_id]));

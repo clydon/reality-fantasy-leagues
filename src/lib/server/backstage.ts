@@ -16,7 +16,7 @@ import { inLeague, stagedForEpisode } from "./episode-research-apply";
 import { seenThrough } from "./guard";
 import { couchGames, latestBatch, type ChangeLine } from "./league-changes";
 import { readyOnce } from "./league-read";
-import { leagueStates } from "./league-states";
+import { readStates } from "./league-states";
 import { closeWaits, keepWait, openWait, type WaitVia } from "./quick-waits";
 import { couchCorrections, type Correction } from "./rulings";
 import { latestAired, seasonSchedules, upNext } from "./schedule";
@@ -98,7 +98,7 @@ interface Loaded {
 }
 
 async function load(scope: BackstageScope): Promise<Loaded[]> {
-  const states = await leagueStates(scope.games.map((g) => g.leagueId));
+  const states = await readStates(scope.games.map((g) => g.leagueId));
   // Side by side, in the scope's order.
   const read = await Promise.all(
     scope.games.map(async (game): Promise<Loaded | null> => {

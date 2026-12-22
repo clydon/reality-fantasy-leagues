@@ -13,11 +13,12 @@ import { resolveFormat } from "@db/show-formats.js";
 import type { SessionUser } from "./auth-helpers";
 import { fillPeople, pool, HttpError } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
-import { leagueStates } from "./league-states";
+import { readStates } from "./league-states";
 import { checkState, type CheckState } from "./rulebook-checks";
 import { seasonCastRows } from "./season-cast";
 import { games, seasonHeaders } from "./show-space";
 import { shared } from "./ask";
+import { copyState } from "@/lib/game/copy-state.js";
 
 // How it works for a season (docs/PLAN-new-design.md step 1; GET /api/seasons/[id]/how-it-works), for everyone,
 // playing or not: R1's view model (formats/rulebook-describe.js) on the rulebook the couch's games here play by, else
@@ -39,7 +40,7 @@ export async function seasonHowItWorks(user: SessionUser, seasonId: string, couc
   const [headers, seen, [here, states]] = await Promise.all([
     seasonHeaders([seasonId]),
     seenThrough(user.id, seasonId),
-    games(user.id, couchId ? { couchIds: [couchId], seasonId } : { mine: true, seasonId }).then(async (l) => [l, await leagueStates(l.map((g) => g.leagueId))] as const),
+    games(user.id, couchId ? { couchIds: [couchId], seasonId } : { mine: true, seasonId }).then(async (l) => [l, await readStates(l.map((g) => g.leagueId))] as const),
   ]);
   const header = headers.get(seasonId);
   if (!header) throw new HttpError(404, "Season not found");
@@ -52,7 +53,8 @@ export async function seasonHowItWorks(user: SessionUser, seasonId: string, couc
   const moments = (g: (typeof here)[number]) => byMoments.has(g.leagueId);
   const rank = (g: (typeof here)[number]) => (g.yourRole ? 0 : 2) + (moments(g) ? 0 : 1);
   const game = [...here].sort((a, b) => rank(a) - rank(b))[0] ?? null;
-  const state = game ? states.get(game.leagueId) : undefined;
+  const read = game ? states.get(game.leagueId) : undefined;
+  const state = read && copyState(read);
 
   let format: GameFormat;
   let row: Rulebook | null;

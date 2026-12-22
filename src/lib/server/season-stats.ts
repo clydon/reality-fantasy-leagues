@@ -16,7 +16,7 @@ import { unsettledFacts } from "./community-results";
 import { fillPeople, pool } from "./db";
 import { stampVoteRecords } from "./vote-records";
 import { EVERYTHING, seenThrough } from "./guard";
-import { leagueStates } from "./league-states";
+import { readStates } from "./league-states";
 import { games } from "./show-space";
 import { bioOf, propertyViews, propsOf, seasonCastProperties, type CastPropertyView } from "./cast-props";
 import { showTable } from "@/lib/stats/show";
@@ -25,6 +25,7 @@ import { phasesFrom, seasonBlocks, type SeasonBook } from "./phase-starts";
 import { once } from "./request-once";
 import type { StatsTable } from "@/lib/stats/table";
 import { shared } from "./ask";
+import { copyState } from "@/lib/game/copy-state.js";
 
 // A season's cast stats (docs/PLAN-new-design.md step 3; GET /api/seasons/[id]/stats?from=&to=&couch=), for anyone,
 // in a game or not: the Cast tab, Tonight's Stats card, the stats page and By the numbers all read it, and the
@@ -123,7 +124,7 @@ const blocksOf = (seasonId: string, row: Awaited<ReturnType<typeof seasonRuleboo
 export async function seasonFactsFor(user: SessionUser, seasonId: string, couchId: string | null): Promise<SeasonFactsFor> {
   const [seen, [here, states]] = await Promise.all([
     seenThrough(user.id, seasonId),
-    games(user.id, couchId ? { couchIds: [couchId], seasonId } : { mine: true, seasonId }).then(async (l) => [l, await leagueStates(l.map((g) => g.leagueId))] as const),
+    games(user.id, couchId ? { couchIds: [couchId], seasonId } : { mine: true, seasonId }).then(async (l) => [l, await readStates(l.map((g) => g.leagueId))] as const),
   ]);
   const mark = seen === EVERYTHING ? Number.POSITIVE_INFINITY : seen;
   // Step R1: a game that scores by moments first (its spec's score.by), never a type compared by name.
@@ -131,7 +132,8 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
   const moments = (g: (typeof here)[number]) => byMoments.has(g.leagueId);
   const rank = (g: (typeof here)[number]) => (g.yourRole ? 0 : 2) + (moments(g) ? 0 : 1);
   const game = [...here].sort((a, b) => rank(a) - rank(b))[0] ?? null;
-  const state = game ? states.get(game.leagueId) : undefined;
+  const read = game ? states.get(game.leagueId) : undefined;
+  const state = read && copyState(read);
 
   // A game stored without its people (a Pick'em: db.ts fillPeople) is given its season's, for the stats' people.
   const [{ rows: seasonRows }, { rows: cast }, all, , seat, gameRow] = await Promise.all([

@@ -23,12 +23,17 @@ function remember(id: string, hash: string, state: LeagueState) {
 
 /** The current state of each league that exists, by id (a missing league is simply absent), each a copy of your own. */
 export async function leagueStates(ids: string[]): Promise<Map<string, LeagueState>> {
+  const out = await readStates(ids);
+  for (const [id, state] of out) out.set(id, copyState(state));
+  return out;
+}
+
+/** The same, the states themselves: **read only**, as statesAt's. For whoever only looks, or copies the few they'd change. */
+export async function readStates(ids: string[]): Promise<Map<string, LeagueState>> {
   const unique = [...new Set(ids)];
   if (!unique.length) return new Map();
   const { rows } = await pool.query("SELECT id, updated_at::text AS hash FROM leagues WHERE id = ANY($1::uuid[])", [unique]);
-  const out = await statesAt(rows);
-  for (const [id, state] of out) out.set(id, copyState(state));
-  return out;
+  return statesAt(rows);
 }
 
 /**

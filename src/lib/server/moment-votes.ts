@@ -4,7 +4,7 @@ import type { SessionUser } from "./auth-helpers";
 import { pool, withLeagueLock, HttpError } from "./db";
 import { seenThrough } from "./guard";
 import { couchGames } from "./league-changes";
-import { leagueStates } from "./league-states";
+import { leagueStates, readStates } from "./league-states";
 
 // Settings Round 3b (A17, BACKLOG 230; docs/design-round/settings-r3b-spec.md, "The players are told, either way"): a game whose
 // rule is "let the players vote" records a moment its rules gained mid-season from the next episode (db/rulebooks.js
@@ -90,12 +90,13 @@ export async function openVotes(user: SessionUser, seasonId: string, couchId: st
   const { here } = await couchGames(user, seasonId, couchId);
   const mine = here.filter((g) => g.yourRole);
   if (!mine.length) return { votes: [] };
-  const { rows: seats } = await pool.query<{ league_id: string; player_id: string | null }>(
-    "SELECT league_id, player_id FROM league_memberships WHERE user_id = $1 AND league_id = ANY($2::uuid[])",
-    [user.id, mine.map((g) => g.leagueId)]
-  );
+  const [{ rows: seats }, stood, seen] = await Promise.all([
+    pool.query<{ league_id: string; player_id: string | null }>("SELECT league_id, player_id FROM league_memberships WHERE user_id = $1 AND league_id = ANY($2::uuid[])", [user.id, mine.map((g) => g.leagueId)]),
+    readStates(mine.map((g) => g.leagueId)),
+    seenThrough(user.id, seasonId),
+  ]);
   const seatOf = new Map(seats.filter((r) => r.player_id).map((r) => [r.league_id, r.player_id as string]));
-  let states = await leagueStates(mine.map((g) => g.leagueId));
+  let states = stood;
   // Settle what's due (a close passed), then read again.
   let settled = false;
   for (const g of mine) {
@@ -106,8 +107,7 @@ export async function openVotes(user: SessionUser, seasonId: string, couchId: st
       settled = true;
     }
   }
-  if (settled) states = await leagueStates(mine.map((g) => g.leagueId));
-  const seen = await seenThrough(user.id, seasonId);
+  if (settled) states = await readStates(mine.map((g) => g.leagueId));
   const out: OpenVote[] = [];
   for (const g of mine) {
     const s = states.get(g.leagueId);
