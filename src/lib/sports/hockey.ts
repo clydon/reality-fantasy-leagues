@@ -1,4 +1,4 @@
-import { TeamSport, addStats, cleanDeltas, count, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, position as pos, per, rosterOf, shotAt, str, val as n, type Box, type BoxPerson, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type Spot, type StatDef, type Stats } from "./sport";
+import { TeamSport, addStats, cleanDeltas, count, headerTeams, kindStats, type PlayKind, idOf, inOrder, isFinal, num, position as pos, per, rosterOf, shotAt, str, val as n, type Box, type BoxPerson, type EspnSummary, type LockCadence, type Periods, type Play, type Position, type PositionGroup, type SheetShape, type Spot, type StatDef, type Stats } from "./sport";
 
 // Hockey (the NHL): its vocabulary and ESPN's readers.
 //
@@ -121,6 +121,8 @@ export class Hockey extends TeamSport {
   readonly name = "Hockey";
   readonly groups = GROUPS;
   readonly positions = POSITIONS;
+  /** ESPN never says who starts a hockey game: its three groups instead. */
+  readonly sheet: SheetShape = { apart: [{ group: "forwards" }, { group: "defense" }, { group: "goalies" }] };
   readonly statGroups = [
     { key: SKATING, label: "Skating" },
     { key: GOALTENDING, label: "Goaltending" },

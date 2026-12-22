@@ -10,7 +10,7 @@ const { withCache } = jiti("../src/lib/server/sports/cache.ts");
 test("the cache keeps every method of the provider it wraps, a final's plays passed through", async () => {
   const plays = [{ id: "p1", period: 1, at: 0, score: { a: 7, b: 0 } }];
   const stub = { id: "espn", name: "ESPN" };
-  for (const m of ["leagues", "find", "eventsOn", "eventsIn", "calendar", "schedule", "standings", "teams", "roster", "boxScore", "game", "leaders", "teamSeason", "gameLog"]) stub[m] = async () => null;
+  for (const m of ["leagues", "find", "eventsOn", "eventsIn", "calendar", "schedule", "standings", "teams", "roster", "depthChart", "gameList", "boxScore", "game", "leaders", "teamSeason", "gameLog"]) stub[m] = async () => null;
   stub.plays = async (league, event) => (league === "football/nfl" && event === "401" ? plays : null);
   const wrapped = withCache(stub, { prefix: "zt-test:" });
   const missing = Object.keys(stub).filter((k) => typeof stub[k] === "function" && typeof wrapped[k] !== "function");

@@ -6,6 +6,7 @@
 // stats come for free. Every call goes through the cache (cache.ts), so a season costs a handful of calls.
 
 import type { StoredFinal, StoredPlay } from "@/lib/sports/final";
+import type { DepthSpot, ListedPlayer } from "@/lib/sports/players-sheet";
 import type { LeagueCalendar } from "@/lib/sports/slate";
 import type { Standings } from "@/lib/sports/standings";
 import type { TeamSeason } from "@/lib/sports/season-averages";
@@ -272,6 +273,12 @@ export interface SportsProvider {
   teams(league: string): Promise<LeagueTeams | null>;
   /** A team's players, or null when the provider has no such team. Can be empty (AFL's rosters on ESPN are). */
   roster(league: string, team: string): Promise<RosterPlayer[] | null>;
+  /** A team's depth chart now (a game's Players sheet before the game's own list is out: src/lib/sports/players-sheet.ts), or null for a
+   *  league without them. A provider without them leaves it out. */
+  depthChart?(league: string, team: string): Promise<DepthSpot[] | null>;
+  /** A team's own list for a game: who's in it, who started, who never got in. Null before it's out (around the start). `over`: the game's
+   *  final, so it's the last word (its starters corrected, and who sat), kept apart from one read while it was on. */
+  gameList?(league: string, event: string, team: string, o?: { over?: boolean }): Promise<ListedPlayer[] | null>;
   /** Each team's player lines in a game, in the provider's own columns, or null when it has none. */
   boxScore(league: string, event: string): Promise<BoxScore | null>;
   /**
