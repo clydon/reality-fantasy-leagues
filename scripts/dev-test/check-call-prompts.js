@@ -182,7 +182,8 @@ async function main() {
       if (some) {
         const was = await p.locator("[data-mid-row] [data-mid-climb]").getAttribute("data-mid-climb");
         w.replay.set(Date.parse(some.at) + 2000);
-        await p.waitForTimeout(9000);
+        // Read every 5 s, shown 5 s after it's drawn.
+        await p.waitForFunction((x) => document.querySelector("[data-mid-row] [data-mid-climb]")?.getAttribute("data-mid-climb") !== x, was, { timeout: 20000 }).catch(() => {});
         const now = await p.locator("[data-mid-row] [data-mid-climb]").getAttribute("data-mid-climb").catch(() => null);
         ok(now !== null && now !== was, "the bar follows the play", `${was} to ${now}`);
         await shot(p, "4-watch");

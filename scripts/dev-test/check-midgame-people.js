@@ -5,6 +5,7 @@
 //             made a pick here, on a 667 phone, answering now and then; sam, who opens it at the half. For each phone at each break: that
 //             it came, how long after the play, what it covers, that it went by itself, and at the end who's told what
 //   both      two phones tap the two answers of one call in the same moment
+//   tonight   a call tapped, straight to a show's Tonight (kept on the phone), and back
 //   behind    sam 20 minutes behind on his own clock, at three breaks alex has answered live: every number the plate says is the number at
 //             his moment, and nothing says how it went
 //   later     the game over for hours, watched from its start on a clock of your own
@@ -345,6 +346,43 @@ async function later() {
   });
 }
 
+async function tonight() {
+  console.log("\n== from the watch along to a show's Tonight and back");
+  await football({}, async (w, { plan }) => {
+    const S = (await db.query("SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = 'zt-nd-survivor'")).rows[0].id;
+    const b = await phone("alex", w);
+    const p = b.page;
+    // Tonight kept on the phone first.
+    await p.goto(`${BASE}/show/${S}/tonight`, { waitUntil: "load" });
+    await p.waitForFunction(() => document.querySelector("[data-tab]")?.closest("[data-loaded]"), null, { timeout: 60000 });
+    await p.waitForTimeout(6000);
+    const words = (await p.locator("main").first().innerText().catch(() => p.locator("body").innerText())).length;
+    const x = plan[1];
+    w.replay.set(x.at - 60_000);
+    await watch(b, w);
+    w.replay.set(x.at - 12_000);
+    await p.waitForTimeout(7000);
+    w.replay.set(x.at + 1000);
+    ok(await there(p, `${ASK}[data-mid-phase="ask"]`, 30000), "asked");
+    // Tapped, and left inside the two seconds it's his to change: it counts.
+    await p.locator(`${ASK} [data-mid-answer]`).first().click();
+    await p.waitForTimeout(300);
+    const t0 = Date.now();
+    await p.goto(`${BASE}/show/${S}/tonight`, { waitUntil: "commit" });
+    await p.waitForFunction(() => document.querySelector("[data-tab]")?.closest("[data-loaded]"), null, { timeout: 30000 });
+    console.log(`       Tonight there in ${Date.now() - t0} ms (a dev server's)`);
+    await p.waitForTimeout(5000);
+    ok(!(await p.locator("[data-mid-plate], [data-mid-chip]").count()) && !(await p.evaluate(() => !!document.querySelector("[data-updating]"))), "Tonight has nothing of the calls, and is up to date");
+    ok(Math.abs((await p.locator("main").first().innerText().catch(() => p.locator("body").innerText())).length - words) < 200, "the same page as before");
+    await shot(p, "tonight");
+    const said = await answersIn(w);
+    ok(said.length === 1 && !!said[0].said[fixture.username("alex")], "a tap just before leaving counts", JSON.stringify(said));
+    await p.goBack({ waitUntil: "load" });
+    ok(await there(p, "[data-mid-chip]", 40000), "back on the watch along, his call's in the chip");
+    await shot(p, "tonight-back");
+  });
+}
+
 async function others(sport) {
   {
     console.log(`\n== ${sport.toUpperCase()}`);
@@ -398,7 +436,7 @@ async function cost() {
 
 (async () => {
   try {
-    const all = { whole, both, behind, later, nba: () => others("nba"), nhl: () => others("nhl"), cost };
+    const all = { whole, both, tonight, behind, later, nba: () => others("nba"), nhl: () => others("nhl"), cost };
     const which = ONLY.flatMap((k) => (k === "others" ? ["nba", "nhl"] : [k]));
     // A world to a process: the app's own pool ends with the fixture's.
     if (which.length === 1) await all[which[0]]();

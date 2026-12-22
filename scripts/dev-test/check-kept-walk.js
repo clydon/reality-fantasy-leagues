@@ -44,7 +44,8 @@ const q = async (sql, params) => (await db.query(sql, params)).rows;
 async function phone(who, o = {}) {
   const b = await open({ user: who && fixture.username(who), pass: fixture.PASSWORD, width: 390, height: 844, ...o });
   const p = b.page;
-  const me = { ...b, slow: 0, slowWrites: 0, writes: [], errors: [] };
+  const me = { ...b, slow: 0, slowWrites: 0, writes: [], errors: [], drops: 0 };
+  p.on("console", (m) => /\[kept\] dropped/.test(m.text()) && me.drops++);
   p.on("pageerror", (e) => me.errors.push(e.message));
   await p.context().addInitScript(() => {
     const t0 = performance.now();
@@ -337,8 +338,7 @@ async function fields() {
   }
   a.slow = 0;
   say(!bad.length, `${mine.length} of ${once.length} fields taken away, one at a time: ${drawn} pages drawn`, bad.slice(0, 12).join(", "));
-  const threw = [...new Set(a.errors)];
-  console.log(`       errors the page caught and drew past: ${threw.length}${threw.length ? ` (${threw.slice(0, 3).join(" | ").slice(0, 200)})` : ""}`);
+  console.log(`       of them, ${a.drops} the page couldn't draw: it dropped what was kept and drew from the server`);
   await a.close();
 }
 
