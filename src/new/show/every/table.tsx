@@ -8,7 +8,7 @@ import { isPoints, numberOf, topOf, type Person, type Stat } from "@/lib/stats/e
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
 import { useRanks } from "./home";
-import { Pic, SubBar, press, useSeat, type Ctx } from "./pieces";
+import { Pic, SubBar, press, useGlide, useSeat, type Ctx } from "./pieces";
 import { Picker } from "./stat";
 
 const COL = 72;
@@ -33,6 +33,7 @@ export function TablePage({ ctx }: { ctx: Ctx }) {
     const [l, r] = [col.offsetLeft - NAMES, col.offsetLeft + col.offsetWidth];
     if (l < el.scrollLeft || r > el.scrollLeft + el.clientWidth) el.scrollLeft = Math.max(0, l - 24);
   }, [key]);
+  const glide = useGlide(key);
   if (!by) return null;
   const rank = ranks.get(by.key)!;
   const rows: Person[] = [...rank, ...book.people.filter((p) => !rank.some((r) => r.name === p.name)).sort((a, b) => b.last - a.last || a.name.localeCompare(b.name))];
@@ -77,7 +78,7 @@ export function TablePage({ ctx }: { ctx: Ctx }) {
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody ref={glide}>
             {rows.map((p) => (
               <tr key={p.name} data-table-row={p.name}>
                 <th scope="row" className="sticky left-0 z-10 border-b border-border bg-background p-0 text-left shadow-[1px_0_0_var(--border)]" style={{ minWidth: NAMES, maxWidth: NAMES }}>

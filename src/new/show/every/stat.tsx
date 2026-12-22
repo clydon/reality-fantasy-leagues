@@ -390,7 +390,8 @@ function GridRow({ ctx, s, eps, open, lit, night, r, y, W, top }: ViewProps & { 
       data-grid-row={r.name}
       onClick={(e) => open(r.name, nightAt(e, eps, r.last, (x) => !["none", "away"].includes(s.cell(r.name, x).k)))}
       aria-label={`${r.first}: ${numberOf(s, r)}. ${nightsOf(s, r, eps, ctx.ep)}`}
-      className={`${press} absolute inset-x-0 top-0 flex items-stretch border-b border-border transition-transform duration-[420ms] ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${r.name === lit ? "bg-card" : ""}`}
+      // (Not nd-press: its own transition is the tap's, and would have the row jump.)
+      className={`absolute inset-x-0 top-0 flex items-stretch border-b border-border text-left transition-transform duration-[420ms] ease-[cubic-bezier(.16,1,.3,1)] active:opacity-80 motion-reduce:transition-none ${r.name === lit ? "bg-card" : ""}`}
       style={{ height: ROW, transform: `translateY(${y}px)` }}
     >
       <span className={`sticky left-0 z-10 flex flex-none items-center gap-1.5 pl-4 ${ground}`} style={{ width: NAMES }}>

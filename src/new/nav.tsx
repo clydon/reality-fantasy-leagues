@@ -61,7 +61,9 @@ function clearAfterTransition() {
   const running = document.documentElement
     .getAnimations({ subtree: true })
     .filter((a) => (a.effect as KeyframeEffect | null)?.pseudoElement?.startsWith("::view-transition"));
-  Promise.allSettled(running.map((a) => a.finished)).then(() => clearNav(seq));
+  // Two frames on, once the transition itself is over: cleared in the frame its animations end, the page behind faded over the new one for a
+  // quarter of a second more (the browser's own crossfade, which these names replace).
+  Promise.allSettled(running.map((a) => a.finished)).then(() => requestAnimationFrame(() => requestAnimationFrame(() => clearNav(seq))));
 }
 
 function isPlainClick(e: MouseEvent) {

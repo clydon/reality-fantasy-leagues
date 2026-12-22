@@ -435,7 +435,7 @@ function check(ok, what, detail = "") {
     let moved = null;
     for (const head of await page.locator("[data-grid-ep]").all()) {
       await head.click();
-      moved = await page.evaluate(() => document.getAnimations().filter((x) => x.transitionProperty === "transform" && x.effect.target.dataset.gridRow).length);
+      moved = await page.evaluate(() => document.getAnimations().filter((x) => x.transitionProperty === "transform" && x.effect.target.dataset.gridRow && x.effect.getTiming().duration === 420).length);
       await page.waitForTimeout(500);
       if (moved && JSON.stringify(await places()) !== was) break;
     }

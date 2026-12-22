@@ -2,7 +2,7 @@
 
 // What Castaways' Stats is drawn with (docs/PLAN-every-stat.md; the design: docs/design-round/every-stat.md): a face, a few faces, a page's
 // own top with Back named for where you were, a row that goes somewhere; and what a page remembers while the app is open.
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import type { Book, Person, Stat } from "@/lib/stats/every";
@@ -211,6 +211,24 @@ export function useWidth(): [(el: HTMLElement | null) => void, number] {
     return () => seen.disconnect();
   }, [el]);
   return [setEl, w];
+}
+/** A table's rows gliding to their new places when what it's sorted by changes (the app's restack, 420 ms), whatever order they were in. */
+export function useGlide(sortedBy: string | undefined) {
+  const box = useRef<HTMLTableSectionElement>(null);
+  const was = useRef<Map<Element, number> | null>(null);
+  const last = useRef(sortedBy);
+  useLayoutEffect(() => {
+    const rows = [...(box.current?.children ?? [])] as HTMLElement[];
+    const now = new Map<Element, number>(rows.map((r) => [r, r.offsetTop]));
+    if (last.current !== sortedBy && was.current && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+      for (const r of rows) {
+        const by = (was.current.get(r) ?? now.get(r)!) - now.get(r)!;
+        if (by) r.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], { duration: 420, easing: "cubic-bezier(.16,1,.3,1)" });
+      }
+    was.current = now;
+    last.current = sortedBy;
+  });
+  return box;
 }
 /** Brings a row to the middle once, as the page opens on it. */
 export function useBring(on: boolean) {
