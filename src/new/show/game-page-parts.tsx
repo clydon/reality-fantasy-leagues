@@ -618,7 +618,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   const po = p.kind === "result" ? g.matchups?.playoffs : null;
   const cut = m.couch.cutAfter ?? (po && all.length > po.teams ? po.teams : null);
   // A sport's playoff cut, as its spec has it (round e3n): the line, not a heading over the seats under it.
-  const cutLabel = m.couch.cutLabel ?? (po ? (g.lineup?.games || g.lineup?.eachGame ? "Playoff line" : "Playoffs") : null);
+  const cutLabel = m.couch.cutLabel ?? (po ? (g.lineup?.games || g.lineup?.eachGame ? "Playoff line" : po.seeds?.length ? "Missed" : "Playoffs") : null);
   const cutAt = (i: number) => cut !== null && cut === i && i > 0;
   // BACKLOG 471 (the user, 2026-12-13: projections "before a game starts, even during"): before it, the column is each seat's projected
   // points (PROJ, quiet); while it's played, its points so far with the projection under; after, the points alone.

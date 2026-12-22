@@ -3,6 +3,7 @@ import { categoriesOf, type CategoriesView } from "../sports/categories-view";
 import { squaresOf, type SquaresView } from "../sports/squares-view";
 import type { Castaway, LeagueState, ScoreRow } from "./types";
 import StateLogic from "./state-logic.js";
+import { seatDone, type SeatDone } from "./seat-done.js";
 import * as Spec from "./game-spec/index.js";
 import { copyJson } from "./copy-state.js";
 import type { AnswerLines, AnswerWalk, CoopWalk, HandicapView, MatchupView, TeamView } from "./state-logic.js";
@@ -138,7 +139,8 @@ export interface LineupWeek {
   total: number;
   predictions: number;
   /** Biggest first; `why` names what scored, biggest first (the rulebook's labels, at most three). */
-  started: { id: string; points: number; why: string[] }[];
+  started: { id: string; points: number; why: string[]; /** Each `why` label's points that episode, in `why`'s order (lane 7 part 7 (2): Final's Your team names
+   *  the reason that scored most over the season). */ whyPts?: number[] }[];
   /** What each scored that episode, which didn't count. */
   bench: { id: string; points: number }[];
   /** Round 5 (B2): the captain that episode (one of `started`, their points already multiplied) and by how much; absent without one. */
@@ -392,6 +394,9 @@ export interface GameView extends GameRefIn {
   draftShut?: { at: string; mine: number; of: number; made: number } | null;
   /** It's over as far as you've seen: its season, or its span's last episode (StateLogic.gameOver). */
   over: boolean;
+  /** Your seat can't score any more, as far as you've seen (seat-done.js): the page asks it for nothing and says how its season went.
+   *  Absent while it can, and on a read kept from before it. */
+  done?: SeatDone;
   /** At your own pace, a pool decided as far as you've watched but with seats still standing that haven't played to there (E3's pool,
    *  the user 2026-12-09): not over yet (no champion), who leads, and who still has which episodes to play. Null otherwise. */
   waitingOn?: { leaders: string[]; seats: { name: string; from: number; to: number }[] } | null;
@@ -603,7 +608,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   // Set without spoilers: that lineup, on the team as this seat has seen it, in place of the locked week's (asked for by the seat).
   // A sport's is the open week's lineup as it stands (rule 2): nobody goes home there, so who's on your team gives nothing away.
   const blind = ahead0 && own?.aheadBlind && lineup ? (sportLineup(full) ? lineupOf(full, me, now) : blindLineupOf(view, full, me, now)) : null;
-  const due0 = seat && !drafting ? lineupNeeds(full, me, now ?? Date.now()) : null;
+  const due0 = seat && !drafting ? lineupNeeds(full, me, now ?? Date.now(), seen) : null;
   const ahead = ahead0;
   // Or that pick, from who the seat has seen still in.
   const pick = ahead0 && own?.aheadBlind && !lineup ? (blindPickOf(view, full, me, now) ?? pick0) : pick0;
@@ -670,6 +675,7 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
     last,
     early: earlyOf(view),
     over,
+    ...((d) => (d ? { done: d } : {}))(seat ? seatDone(view, me) : null),
     waitingOn,
     // A draft that hasn't started (docs/design-round/draft-start-spec.md): the strip's "Waiting for Riley to start the draft".
     draftSoon: draftSoonOf(full, game.runnerIds),
@@ -1013,7 +1019,7 @@ export function weeksOf(view: LeagueState, playerId: string): LineupWeek[] {
         episode: ep.number,
         total: b.total,
         predictions: b.predictions,
-        started: b.started.map((l) => ({ id: l.c.id, points: l.points, why: whyOf(l.items) })),
+        started: b.started.map((l) => { const why = whyOf(l.items); return { id: l.c.id, points: l.points, why, whyPts: why.map((w) => l.items.filter((i) => i.label === w).reduce((t, i) => t + i.points, 0)) }; }),
         bench: b.benched.map((l) => ({ id: l.c.id, points: l.points })),
       };
       if (b.captain && b.started.some((l) => l.c.id === b.captain)) week.captain = { id: b.captain, times: b.captainTimes };

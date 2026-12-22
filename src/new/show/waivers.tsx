@@ -475,8 +475,12 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
           <MissedLine week={week} />
         </div>
       )}
-      {!week.revealFirst && <WindowHead week={week} show={show} />}
-      {week.revealFirst ? (
+      {!week.revealFirst && week.over == null && !week.done && <WindowHead week={week} show={show} />}
+      {week.over != null && !week.revealFirst ? (
+        <OverWeek week={week} show={show} />
+      ) : week.done ? (
+        <Done week={week} show={show} />
+      ) : week.revealFirst ? (
         <EmptyState
           icon={ArrowLeftRight}
           title={`Reveal Episode ${week.revealFirst} first`}
@@ -517,7 +521,7 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
       ) : (
         <Quiet week={week} show={show} />
       )}
-      {!week.revealFirst && <FreePool week={week} />}
+      {!week.revealFirst && week.over == null && <FreePool week={week} />}
       {!week.revealFirst && rows}
       <WaiversHow open={how} onOpenChange={setHow} how={week.how} gameName={week.name} />
       <div className="h-28" />
@@ -1022,6 +1026,26 @@ function Order({ week, due }: { week: WaiverWeek; due: string | null }) {
   );
 }
 
+/** Someone who can't score any more (lane 7 part 12): no claim to make, and why, over the last moves anyone made. */
+function Done({ week, show }: { week: WaiverWeek; show: ShowData }) {
+  const drill = useGameDrill(show);
+  const last = [...week.runs].reverse().find((r) => movesIn(r) > 0) ?? null;
+  return (
+    <>
+      <section data-wv-week="done" className="mt-4 px-3">
+        <MovePlate due={false} tag="Waivers" title="Nothing to claim" line={`You're out of ${week.name}, so nobody you add can score for you`} />
+      </section>
+      {last && (
+        <section data-wv-last className="mt-[22px] px-4">
+          <SectionHead title="Last time" aside={`After Ep ${last.episode}`} flush />
+          <MovesList moves={[...last.moves.filter((m) => m.outcome === "got"), ...last.freeAgency.filter((m) => m.add)]} shared={week.shared} open={drill.open} game={week.leagueId} />
+        </section>
+      )}
+      {drill.sheets}
+    </>
+  );
+}
+
 function Quiet({ week, show }: { week: WaiverWeek; show: ShowData }) {
   // Who moved and whom they got open their sheets over the page (the drill pass, 2026-11-17).
   const drill = useGameDrill(show);
@@ -1050,12 +1074,39 @@ function Quiet({ week, show }: { week: WaiverWeek; show: ShowData }) {
   );
 }
 
+/**
+ * A game that's over (lane 7 part 7 (2), l7-p7-page-shape.md): said in the past, never "Nothing to do this week", with every move the
+ * season made, oldest first (who got whom, for whom, after which episode), yours in bold; each face opens its season.
+ */
+function OverWeek({ week, show }: { week: WaiverWeek; show: ShowData }) {
+  const drill = useGameDrill(show);
+  return (
+    <>
+      <section data-wv-head-window="over" className="mt-4 px-4">
+        <b className="type-head block">Over · no more moves</b>
+        <p className="mt-1 text-detail leading-snug text-muted-foreground">
+          {week.name} ended Ep {week.over}
+        </p>
+      </section>
+      <section data-wv-season className="mt-[22px] px-4">
+        <SectionHead title="This season's moves" aside={week.season.length ? `${week.season.length} ${week.season.length === 1 ? "move" : "moves"}` : undefined} flush />
+        {week.season.length ? (
+          <MovesList moves={week.season.map((m) => ({ ...m, why: [m.why, m.episode != null ? `after Ep ${m.episode}` : null].filter(Boolean).join(" · ") }))} shared={false} open={drill.open} game={week.leagueId} />
+        ) : (
+          <p className="text-detail text-muted-foreground">Nobody moved this season.</p>
+        )}
+      </section>
+      {drill.sheets}
+    </>
+  );
+}
+
 // ---------- after the run: who you got, everyone's moves, free agency ----------
 
 function moveLine(m: WaiverMove, shared: boolean, nm: Namer): { title: string; line: string } {
   const who = m.you ? "You" : m.name;
   if (m.outcome !== "got" || !m.add) return { title: `${who}: no change`, line: m.why };
-  return { title: `${who} got ${nm(m.add.name)}`, line: `for ${m.drop ? nm(m.drop.name) : "a spot"}${shared ? "" : ` · ${m.why}`}` };
+  return { title: `${who} got ${nm(m.add.name)}`, line: `for ${m.drop ? nm(m.drop.name) : "a spot"}${shared || !m.why ? "" : ` · ${m.why}`}` };
 }
 
 function RanWeek({ week, show }: { week: WaiverWeek; show: ShowData }) {

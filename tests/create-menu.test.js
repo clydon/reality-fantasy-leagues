@@ -73,3 +73,37 @@ test("B5 (e-week): a sport's This week holds its week's pick'em and confidence p
   assert.ok(!week.includes("sp-league"), "a season league stays The season's");
   assert.ok(M.chipBases("season", sport).some((b) => b.id === "sp-pickem"), "and the season's pick'em stays The season's too");
 });
+
+// The gallery pass (docs/design-round/gallery-pass-shape.md; the user took every verdict, 2026-12-20: "take them all").
+test("the gallery pass: every base is a tile, an option or moved out, once; 14 tiles, 35 options and Call the finale early", () => {
+  const placed = [...M.TILES, ...Object.keys(M.FOLDS), ...Object.keys(M.MOVED)];
+  assert.equal(M.TILES.length, 14);
+  assert.equal(Object.keys(M.FOLDS).length, 36, "the 35, and Call the finale early (short games)");
+  assert.equal(new Set(placed).size, placed.length, "never placed twice");
+  assert.deepEqual(new Set(placed), new Set(C.BASES.map((b) => b.id)), "every base placed");
+  for (const f of Object.values(M.FOLDS)) assert.ok(M.TILES.includes(f.into), `${f.as} folds into a tile`);
+  for (const [id, home] of Object.entries(M.MOVED)) assert.ok(["watch", "tonight", "dropped"].includes(home), id);
+});
+
+test("the gallery pass on Survivor 51: three groups of tiles that play, by how often played; options inside their tile", () => {
+  const groups = M.tileGroups(show);
+  assert.deepEqual(groups.map((g) => g.id), ["team", "each", "other"]);
+  assert.equal(groups[0].bases[0].id, "fantasy", "the most played first");
+  for (const g of groups) for (const b of g.bases) assert.ok(M.TILES.includes(b.id), `${g.id}: ${b.id} is a tile`);
+  const ways = M.foldsOf("fantasy", show).map((w) => w.base.id);
+  assert.ok(ways.includes("guillotine") && ways.includes("auction"), ways.join());
+  for (const w of M.foldsOf("bank", show)) assert.equal(verdict.get(w.base.id), "plays", w.base.id);
+  assert.equal(M.tileOf("guillotine"), "fantasy");
+  assert.equal(M.tileOf("fantasy"), "fantasy");
+  assert.equal(M.tileOf("bingo"), null, "moved to the watch along: no tile");
+  assert.equal(M.tileOf("twist"), null, "dropped: no tile");
+});
+
+test("the gallery pass: a folded option's recipe is its own base's spec, unchanged (typing it still makes the same game)", () => {
+  for (const id of Object.keys(M.FOLDS)) {
+    const b = C.baseById(id);
+    if (verdict.get(id) !== "plays") continue;
+    const s = C.baseSpec(b, { from: pg.from, to: null }, pg);
+    assert.ok(s && C.check(s, pg).ok, `${id} plays from its own recipe`);
+  }
+});

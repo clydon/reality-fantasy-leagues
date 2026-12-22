@@ -47,7 +47,8 @@
 //      casey. A step finds its row by the `[data-group=<id>]` both designs keep, else by its words
 //   g  a game's pages by game type, the most played first (piece 6): the Lineup League's tabs (your team, Scores, Standings,
 //      Castaways) and the doors in them (a castaway, someone else's row), then Pool Party's (your pick, a face tapped, Picks,
-//      Standings, Castaways); walk it as alex (in both) and casey (in neither: each game's Join)
+//      Standings, Castaways); walk it as alex (in both) and casey (in neither: each game's Join); a step marked `player` (your
+//      team, your pick) is skipped where the game shows its Join tab instead, which is that step's check for casey
 //   t  the stats panel: a game's numbers before kickoff (the chance, projected, the season a game), live and final, each opened by
 //      View team stats; a team's roster; the watch along's Stats tab live and on your own clock half way through the plays (--scores=shown)
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -781,10 +782,10 @@ const ROUTES = {
       { id: "games-tab", say: "Tap Games", do: (c) => c.tap(c.p.locator("nav a, nav button, [role=tab]").filter({ hasText: /^Games$/ }).first()) },
       { id: "lineup", say: "Tap the Lineup League (its first tab)", do: (c) => gameFrom(c, /Lineup League/) },
       { id: "lineup-down", say: "Look down it", do: (c) => c.scroll(700) },
-      { id: "lineup-lift", say: "Tap Start on the last bench row (piece 6: it lifts, every starter reads Bench; before, the lineup sheet)", do: (c) => c.tap(c.p.locator("[data-lineup-act=Start]:visible").last()) },
-      { id: "lineup-swap", say: "Tap Bench on the last starter: saved, the toast says the swap", do: async (c) => { const b = c.p.locator("[data-lineup-act=Bench]:visible").last(); if (await b.count()) { await c.tap(b); await c.p.waitForTimeout(600); } } },
-      { id: "lineup-undo", say: "Tap the toast's Undo (Back to Cristian), past its half-second guard: the lineup as it was", do: async (c) => { const u = c.p.getByRole("button", { name: /^(Undo|Back to .+|Put it back)$/ }).last(); if (await u.count()) await c.tap(u); else await c.p.keyboard.press("Escape"); } },
-      { id: "lineup-door", say: "Tap the first castaway on your team", do: (c) => c.tap(c.p.locator("[data-cast-name]:visible").first()) },
+      { id: "lineup-lift", player: true, say: "Tap Start on the last bench row (piece 6: it lifts, every starter reads Bench; before, the lineup sheet)", do: (c) => c.tap(c.p.locator("[data-lineup-act=Start]:visible").last()) },
+      { id: "lineup-swap", player: true, say: "Tap Bench on the last starter: saved, the toast says the swap", do: async (c) => { const b = c.p.locator("[data-lineup-act=Bench]:visible").last(); if (await b.count()) { await c.tap(b); await c.p.waitForTimeout(600); } } },
+      { id: "lineup-undo", player: true, say: "Tap the toast's Undo (Back to Cristian), past its half-second guard: the lineup as it was", do: async (c) => { const u = c.p.getByRole("button", { name: /^(Undo|Back to .+|Put it back)$/ }).last(); if (await u.count()) await c.tap(u); else await c.p.keyboard.press("Escape"); } },
+      { id: "lineup-door", player: true, say: "Tap the first castaway on your team", do: (c) => c.tap(c.p.locator("[data-cast-name]:visible").first()) },
       { id: "lineup-scores", say: "Close it, then Scores", do: (c) => gameTab(c, /Scores|Matchup/) },
       { id: "lineup-person", say: "Tap someone else's row", do: (c) => c.tap(c.p.locator("button[data-box-row]:visible").first()) },
       { id: "lineup-standings", say: "Close it, then Standings", do: (c) => gameTab(c, /Standings/) },
@@ -792,8 +793,8 @@ const ROUTES = {
       { id: "lineup-castaways", say: "Castaways", do: (c) => gameTab(c, /Castaways/) },
       { id: "pool", say: "Back to Games, then Pool Party (its first tab)", do: async (c) => { await c.goto(`/show/${(await showGames(c)).seasonId}/games`); await gameFrom(c, /Pool Party/); } },
       { id: "pool-down", say: "Look down it", do: (c) => c.scroll(700) },
-      { id: "pool-face", say: "Tap a castaway's face (the pick, saved at once since piece 6; before it, a face chosen for the button)", do: async (c) => { await c.tap(c.p.locator("[data-pick]:visible:not([disabled])").nth(1)); await c.p.waitForTimeout(600); } },
-      { id: "pool-undo", say: "Tap the toast's Undo (Take it back), past its half-second guard: the pick as it was", do: async (c) => { const u = c.p.getByRole("button", { name: /^(Take it back|Back to .+|Undo)$/ }).last(); if (await u.count()) await c.tap(u); } },
+      { id: "pool-face", player: true, say: "Tap a castaway's face (the pick, saved at once since piece 6; before it, a face chosen for the button)", do: async (c) => { await c.tap(c.p.locator("[data-pick]:visible:not([disabled])").nth(1)); await c.p.waitForTimeout(600); } },
+      { id: "pool-undo", player: true, say: "Tap the toast's Undo (Take it back), past its half-second guard: the pick as it was", do: async (c) => { const u = c.p.getByRole("button", { name: /^(Take it back|Back to .+|Undo)$/ }).last(); if (await u.count()) await c.tap(u); } },
       { id: "pool-picks", say: "Close it, then Picks", do: (c) => gameTab(c, /Picks/) },
       { id: "pool-standings", say: "Standings", do: (c) => gameTab(c, /Standings/) },
       { id: "pool-castaways", say: "Castaways", do: (c) => gameTab(c, /Castaways/) },
@@ -1041,19 +1042,26 @@ const ROUTES = {
       n++;
       const tag = `${String(n).padStart(2, "0")}-${s.id}`;
       let error = null;
-      try {
-        await s.do(ctx);
-      } catch (e) {
-        error = String(e.message || e).split("\n")[0].slice(0, 200);
+      let skipped = null;
+      // A player's own step (your team, your pick) on a game the walker isn't in: the page owes a Join tab instead, and that's the check.
+      const out = s.player && (await p.getByRole("tab", { name: /^Join$/ }).count().catch(() => 0)) > 0;
+      if (out) skipped = "not in this game: its Join tab shows instead";
+      else if (s.player && WHO === "casey") error = "a player's step, and no Join tab for someone in neither game";
+      else {
+        try {
+          await s.do(ctx);
+        } catch (e) {
+          error = String(e.message || e).split("\n")[0].slice(0, 200);
+        }
       }
       const fv = await firstView(p).catch(() => ({ text: "", words: 0, sheet: null }));
       // Words over words in this view (overlaps.js: the screenshot story's rule), listed with the step.
       const overlaps = await overlapsIn(p, H).catch(() => []);
       await p.screenshot({ path: path.join(dir, `${tag}.png`) }).catch(() => {});
       const screens = await whole(p, path.join(dir, `${tag}-whole.png`)).catch(() => null);
-      const rec = { route: key, who: WHO, step: tag, say: s.say, url: p.url().replace(BASE, ""), taps, scrolls, sheet: fv.sheet, screens, words: fv.words, firstView: fv.text.slice(0, 1200), overlaps, error };
+      const rec = { route: key, who: WHO, step: tag, say: s.say, url: p.url().replace(BASE, ""), taps, scrolls, sheet: fv.sheet, screens, words: fv.words, firstView: fv.text.slice(0, 1200), overlaps, error, skipped };
       record.push(rec);
-      console.log(`${key} ${tag}: taps ${taps}${scrolls ? ` (+${scrolls} scrolls)` : ""}, ${fv.words} words, ${screens ?? "?"} screens${fv.sheet ? `, sheet "${fv.sheet}"` : ""}, ${rec.url}${overlaps.length ? `  OVERLAP: ${overlaps.map((o) => o.join(" / ")).join(" · ")}` : ""}${error ? `  NOT TAKEN: ${error}` : ""}`);
+      console.log(`${key} ${tag}: taps ${taps}${scrolls ? ` (+${scrolls} scrolls)` : ""}, ${fv.words} words, ${screens ?? "?"} screens${fv.sheet ? `, sheet "${fv.sheet}"` : ""}, ${rec.url}${overlaps.length ? `  OVERLAP: ${overlaps.map((o) => o.join(" / ")).join(" · ")}` : ""}${error ? `  NOT TAKEN: ${error}` : ""}${skipped ? `  (${skipped})` : ""}`);
     }
   }
   fs.writeFileSync(path.join(OUT, `walk-${ROUTES_ASKED.join("")}-${WHO}.json`), JSON.stringify(record, null, 2));

@@ -24,7 +24,8 @@ export type LockedNeed = LineupNeed & { lock: number };
 
 export function sportLineup(state: LeagueState): boolean;
 export function openWeek(state: LeagueState, now: number): LeagueState["episodes"][number] | null;
-export function lineupNeeds(state: LeagueState, playerId: string, now: number): { episode: number; epId: string; needs: LineupNeed[] } | null;
+/** `seen`: the seat's mark, for whether it can still score (seat-done.js); left out, the state as it stands. */
+export function lineupNeeds(state: LeagueState, playerId: string, now: number, seen?: number | null): { episode: number; epId: string; needs: LineupNeed[] } | null;
 export function firstLock(needs: LineupNeed[]): number | null;
 export function dueNeeds(needs: LineupNeed[], now: number, lead: number, told?: Set<string>): LockedNeed[];
 export function needKey(league: string, week: number, needs: LineupNeed[]): string;

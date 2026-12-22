@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, KeyRound, Medal, Settings, Star, Zap } from "lucide-react";
+import { ChevronRight, Grid3x3, KeyRound, Medal, Settings, Star, Zap } from "lucide-react";
 import { couchLine, FaceStack, openCouchSheet } from "../couch/couch-sheets";
 import type { Couch, CouchHub } from "../data";
 import { useDesk, type Inbox } from "../desk/data";
@@ -74,6 +74,11 @@ function YourNumbers({ hub, close }: { hub: CouchHub | undefined; close: () => v
         {y.bestFinish && (
           <span data-your-finish className="contents">
             <Row icon={Medal} title={`Best finish: ${ordinal(Number(y.bestFinish.rank))}`} detail={`${y.bestFinish.name || y.bestFinish.gameName} · ${y.bestFinish.label}`} href={paths.gamePage(y.bestFinish.seasonId, y.bestFinish.leagueId)} />
+          </span>
+        )}
+        {(y.bingos ?? 0) > 0 && (
+          <span data-your-bingos={y.bingos} className="contents">
+            <Row icon={Grid3x3} title={`Bingo: ${y.bingos} ${y.bingos === 1 ? "line" : "lines"} called`} detail="On every show's card, from the watch along" />
           </span>
         )}
         {y.called > 0 && (

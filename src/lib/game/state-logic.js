@@ -1575,6 +1575,15 @@ class MatchupLogic {
     const finale = seasonEnded(state) ? finaleEpisodeOf(state) : null;
     return finale && finale.number < end ? finale.number : null;
   }
+  // Whether the playoffs are done with a seat: seeded without them, or beaten in them (theirs, or between teams of players their
+  // team's; someone on none plays nobody). Never once there's a champion: the game's end says it. No later lineup, claim or trade of
+  // theirs moves anyone (Seq.recordKey), so src/lib/game/seat-done.js asks them for nothing and WaiverLogic takes no move of theirs.
+  static isOut(state, playerId){
+    const w = MatchupLogic.on(state) ? MatchupLogic.run(state) : null;
+    if(!w || !w.seeds || w.champion) return false;
+    const side = MatchupLogic.sideOf(state)(playerId);
+    return side !== null && !w.alive.has(side);
+  }
   // Why a move for episode `number` can't be made: the game ended with its final before it. Null when it can.
   static moveProblem(state, number){
     const end = MatchupLogic.endsAt(state);
@@ -8224,6 +8233,17 @@ class WaiverLogic {
   }
   // A11 part 1: nobody knocked out of the game (KnockoutLogic): they make no more moves.
   static rotation(state){ const outs = KnockoutLogic.outs(state); return state.players.filter(p => inLeagueRotation(p) && !outs.has(p.id)).map(p => p.id); }
+  // Who a week's run and its automatic fills are for: the rotation less anyone the playoffs are done with (lane 7 part 13, the main
+  // session, 2026-12-21: as Yahoo's "Lock eliminated teams", so nobody out takes a castaway a finalist could use). Whoever they hold
+  // stays theirs. The rotation itself keeps them: the settings' suggestion counts the league's teams by it (teamsFor).
+  static movers(state){ return WaiverLogic.rotation(state).filter(id => !MatchupLogic.isOut(state, id)); }
+  // Why a seat makes no more moves (a claim, free agency, a trade of one for another), or null: knocked out, or out of the playoffs.
+  // Read as the league stands. Whoever hasn't watched the week's episode never gets here (waiver-actor.ts: "Reveal episode 11 first",
+  // the same for everyone), so the words tell nobody a result.
+  static doneProblem(state, playerId){
+    if(KnockoutLogic.isOut(state, playerId)) return 'You’re out of this game';
+    return MatchupLogic.isOut(state, playerId) ? 'Out of the playoffs: no more pickups' : null;
+  }
   // A window opens on its own after episode n of the league's own season: every episode, or every
   // `every`. Not when it would allow nothing (no swaps, and replacements don't wait for windows).
   static isWindowEpisode(state, n){
@@ -8390,7 +8410,7 @@ class WaiverLogic {
   // someone a swap because of someone else's timing; otherwise the week waits for its set time. A held week (an Undo) never does.
   static runsEarly(state, period){
     if(!period || period.phase !== 'open' || period.hold) return false;
-    const people = state.players.filter(p => !p.automated && !p.disabled);
+    const people = state.players.filter(p => !p.automated && !p.disabled && !WaiverLogic.doneProblem(state, p.id));
     const inn = new Set(period.claimsIn || []);
     const owed = people.filter(p => WaiverLogic.replacementsOwed(state, p.id, period).count > 0);
     if(!owed.length || !owed.every(p => inn.has(p.id))) return false;
@@ -8744,7 +8764,8 @@ class WaiverLogic {
   static checkClaim(state, period, playerId, input){
     if(!period || period.phase !== 'open') return { error: 'Claims are closed for this week' };
     if(!inLeagueRotation(Core.getPlayer(state, playerId))) return { error: 'Not in this league’s waivers' };
-    if(KnockoutLogic.isOut(state, playerId)) return { error: 'You’re out of this game' };
+    const done = WaiverLogic.doneProblem(state, playerId);
+    if(done) return { error: done };
     const parsed = WaiverLogic.pairsOf(state, period, playerId, input);
     const owed = WaiverLogic.replacementsOwed(state, playerId, period);
     const swapsLeft = WaiverLogic.swapsLeft(state, period, playerId);
@@ -8833,7 +8854,7 @@ class WaiverLogic {
     if(!p || p.phase !== 'open') return null;
     const at = new Date((opts && opts.now) || Date.now()).toISOString();
     const meta = { via: 'waivers', periodId: p.id, episode: p.episode, at };
-    const orderBefore = MidSeasonLogic.order(state, WaiverLogic.rotation(state));
+    const orderBefore = MidSeasonLogic.order(state, WaiverLogic.movers(state));
     // C4: each kind of move holds as the waivers say (MidSeasonLogic.ownOf).
     const moveOf = kind => (kind === 'pickup' ? 'replace' : 'swap');
     const sharedFor = { pickup: MidSeasonLogic.isShared(state, 'replace'), addDrop: MidSeasonLogic.isShared(state, 'swap') };
@@ -8934,7 +8955,7 @@ class WaiverLogic {
 
     const orderAfter = WaiverLogic.rolling(state)
       ? [...orderBefore.filter(id => !movers.has(id)), ...orderBefore.filter(id => movers.has(id))]
-      : MidSeasonLogic.order(state, WaiverLogic.rotation(state));
+      : MidSeasonLogic.order(state, WaiverLogic.movers(state));
     if(WaiverLogic.rolling(state)) state.midSeason.priority = orderAfter;
     p.run = { at, by: (opts && opts.by) || 'schedule', orderBefore, orderAfter, results };
     p.phase = 'processed';
@@ -8951,7 +8972,8 @@ class WaiverLogic {
     if(!p || p.phase !== 'processed') return 'Free agency isn’t open';
     if(!WaiverLogic.freeAgencyOn(state)) return 'This league has no free agency';
     if(!inLeagueRotation(Core.getPlayer(state, playerId))) return 'Not in this league’s waivers';
-    if(KnockoutLogic.isOut(state, playerId)) return 'You’re out of this game';
+    const done = WaiverLogic.doneProblem(state, playerId);
+    if(done) return done;
     if(!addId || !MidSeasonLogic.isAvailableFor(state, addId, playerId)) return 'They’re not a free agent any more';
     const meta = { via: 'freeAgency', periodId: p.id, episode: p.episode, at: new Date(now || Date.now()).toISOString() };
     // A10 part 3b and 3c: a salary cap's or a stock market's prices, read once (a market's move records what it sold and paid).
@@ -9020,7 +9042,7 @@ class WaiverLogic {
     const hadFreeAgency = !!p.run && Date.parse(p.run.at) < at;
     if(p.phase === 'processed' && hadFreeAgency && WaiverLogic.enabled(state) && WaiverLogic.autoFillOn(state)){
       const meta = { via: 'auto', periodId: p.id, episode: p.episode, at: new Date(at).toISOString() };
-      MidSeasonLogic.order(state, WaiverLogic.rotation(state)).forEach(pid => {
+      MidSeasonLogic.order(state, WaiverLogic.movers(state)).forEach(pid => {
         for(let n = 0; n < 50; n++){
           const owed = WaiverLogic.replacementsOwed(state, pid, p);
           const pick = owed.count ? WaiverLogic.autoPick(state, p, pid, n, owed.lossIds[0] || null) : null;
@@ -9785,10 +9807,16 @@ class AnswerLogic {
   }
   // The episode whose start closes a question's answers: its window's first (asked each, every N or by phase: `episode`, the
   // answers' key), the game's first (asked once: null while it waits for its phase), or the season's last (closes at the
-  // finale: `finale`, from its schedule; null when unknown).
+  // finale: `finale`, from its schedule; null when unknown). Called early (`early: N`, the gallery pass): the episode N before the
+  // finale, still settled by it; never before the game's first.
   static closesAt(state, q, episode, finale){
     if(q.asked !== 'once') return episode;
-    if(q.closes === 'finale') return Number.isInteger(finale) ? finale : null;
+    if(q.closes === 'finale'){
+      if(!Number.isInteger(finale)) return null;
+      if(!Number.isInteger(q.early) || q.early < 1) return finale;
+      const first = startEpisode(state);
+      return Math.max(finale - q.early, Number.isInteger(first) ? first : 1);
+    }
     return startEpisode(state);
   }
   // A question open only for the season's last episodes (`opens: { last: n }`, the finale among them: asked once, closing at the

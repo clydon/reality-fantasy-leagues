@@ -5,7 +5,7 @@ import { useOnce } from "./night-once";
 import { EpisodeGames } from "./game-week";
 import { LookProvider, usePeopleLook } from "./people-look";
 import { useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, X } from "lucide-react";
 import { kindOf } from "@/lib/game/spans";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { nightRowOf, type NightChange, type NightLine } from "@/lib/game/night-rows";
@@ -16,6 +16,7 @@ import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { episodesOf, type ShowData } from "../screens/show-space";
 import { Avatar } from "../ui/bars";
+import { Btn } from "../ui/parts";
 import { JoinButton, JoinGameSheet } from "../couch/join-game";
 import { askOf, LaunchRow, People, startWords } from "./whats-on";
 import { openBingo } from "./bingo";
@@ -640,23 +641,98 @@ export function EpisodeExtras({ show, n }: { show: ShowData; n: number }) {
   const hit = b?.hit ?? [];
   const theirs = t?.couch ?? [];
   const playedTrivia = !!t?.played;
-  if (!on || !seasonId || (!cards.length && !theirs.length && !playedTrivia)) return null;
+  const last = t?.last?.questions.length ? t.last : null;
+  // Once this week's is played, last week's lists only what this week didn't ask again (a season airing can ask who left first each
+  // week): the same question twice reads as one quiz shown twice (the step's check, PFD 1).
+  const lastAsked = last ? last.questions.filter((q) => !(playedTrivia && t!.questions.some((x) => x.id === q.id))) : [];
+  const tally = t?.tally ?? null;
+  // Trivia is always on (the gallery pass, part 4): the row shows whenever the round has questions, or there's a round to read back.
+  const hasTrivia = !!t && (t.questions.length > 0 || !!last || !!tally);
+  const canPlay = !!t && t.questions.length > 0 && !playedTrivia;
+  if (!on || !seasonId || (!cards.length && !hasTrivia)) return null;
+  const triviaTarget = { seasonId, couchId: show.solo ? null : couchId };
+  const openable = cards.length > 0 || playedTrivia || !!last || !!tally;
   const nameOf = (id: string, name: string) => (id === me.id ? "you" : first(name));
   const firstLine = b?.first ? nameOf(b.first.userId, b.first.name) : null;
-  // The closed row's words: who got bingo, how trivia went for you.
+  // The closed row's words: who got bingo, how trivia went for you (or what's waiting, and who's played it).
   const bingoWords = cards.length ? (firstLine ? `${firstLine === "you" ? "You" : firstLine} got bingo` : hit.length ? `${hit.length} ${hit.length === 1 ? "moment" : "moments"} hit` : "No bingo") : null;
-  const triviaWords = playedTrivia ? `trivia ${t!.played!.score}/${t!.played!.of}` : theirs.length ? "trivia to play" : null;
-  const summary = [bingoWords, triviaWords].filter(Boolean).join(" · ");
-  const label = (s: string) => <p className="type-label mb-1.5 mt-3 text-muted-foreground first:mt-0">{s}</p>;
+  const best = theirs[0];
+  const triviaWords = playedTrivia
+    ? `You got ${t!.played!.score} of ${t!.played!.of}${best ? ` · ${first(best.name)} ${best.score}` : ""}`
+    : canPlay
+      ? `${t!.questions.length} ${t!.questions.length === 1 ? "question" : "questions"} to play${best ? ` · ${first(best.name)} got ${best.score}` : ""}`
+      : last
+        ? `Last time you got ${last.score} of ${last.of}`
+        : null;
+  const summary = [bingoWords, cards.length ? triviaWords?.replace(/^You got/, "trivia") : triviaWords].filter(Boolean).join(" · ");
+  const title = cards.length && hasTrivia ? "Bingo and trivia" : cards.length ? "Bingo" : "Trivia";
+  const label = (s: string) => <p className="type-label mb-1.5 text-muted-foreground">{s}</p>;
+  const couchOf = (ids: string[]) => ids.flatMap((id) => (last?.couch.find((p) => p.userId === id) ? [{ userId: id, name: last.couch.find((p) => p.userId === id)!.name }] : []));
+  // A round's answers, this week's or the last: the right one with its face (✓ when it was yours, else what you said), and the couch
+  // who got it, by face (never anyone's wrong answer).
+  type Answered = { id: string; lead: string; what: string | null; answer: { label: string; photo: string | null }; yours: string | null; right: boolean; got: { userId: string; name: string }[] };
+  const answers = (list: Answered[], data: string) => (
+    <ol className="flex flex-col gap-3">
+      {list.map((q) => (
+        <li key={q.id} {...{ [data]: q.id }} data-right={q.right ? "yes" : "no"}>
+          <p className="text-detail leading-snug text-muted-foreground">
+            {q.lead}
+            {q.what ? ` ${q.what}` : ""}
+          </p>
+          <p className="mt-1 flex items-center gap-2">
+            {q.answer.photo && <Face src={q.answer.photo} name={q.answer.label} className="size-7 flex-none rounded-[3px] text-xs" />}
+            <b className="min-w-0 flex-1 text-row font-semibold leading-tight">
+              {q.answer.label}
+              {q.right && <Check className="ml-1 inline size-4 align-[-2px] text-good" aria-label="You got it" />}
+            </b>
+            {q.got.length > 0 && (
+              <span className="flex flex-none items-center gap-1" aria-label={`Also right: ${q.got.map((x) => first(x.name)).join(", ")}`}>
+                <Check className="size-3.5 text-good" aria-hidden />
+                {q.got.slice(0, 4).map((x) => (
+                  <Avatar key={x.userId} id={x.userId} name={x.name} size={20} />
+                ))}
+              </span>
+            )}
+          </p>
+          {/* A miss said in words, never red (a quiz, not a failure): the bold name is the right answer, this line is yours. */}
+          {!q.right && (
+            <small className="mt-0.5 flex items-center gap-1 text-detail text-muted-foreground">
+              <X className="size-3.5 flex-none" aria-hidden />
+              {q.yours ? `Not your answer: you said ${q.yours}` : "You skipped it"}
+            </small>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
   return (
-    <div data-episode-extras={open ? "open" : "closed"} className="border-t border-border">
-      <button type="button" data-episode-extras-toggle onClick={() => setOpen(!open)} aria-expanded={open} className="nd-press flex min-h-12 w-full items-center gap-2 text-left">
-        <b className="flex-none text-row font-semibold">Bingo and trivia</b>
-        <small className="min-w-0 flex-1 truncate text-detail text-muted-foreground">{summary}</small>
-        <ChevronDown className={`size-4 flex-none text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`} aria-hidden />
-      </button>
-      {open && (
-        <div data-episode-extras-body className="mb-3 rounded-[4px] bg-card px-3 py-3">
+    <div data-episode-extras={open ? "open" : "closed"} data-extras-title={title} className="border-t border-border">
+      <div className="flex min-h-14 items-center gap-2">
+        <button
+          type="button"
+          data-episode-extras-toggle
+          onClick={() => (openable ? setOpen(!open) : openTrivia(triviaTarget))}
+          aria-expanded={openable ? open : undefined}
+          className="nd-press flex min-h-14 min-w-0 flex-1 items-center gap-2 text-left"
+        >
+          <span className="min-w-0 flex-1">
+            <b className="block text-row font-semibold">{title}</b>
+            {summary && <small className="block truncate text-detail text-muted-foreground">{summary}</small>}
+          </span>
+          {openable ? (
+            <ChevronDown className={`size-4 flex-none text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`} aria-hidden />
+          ) : (
+            !canPlay && <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+          )}
+        </button>
+        {canPlay && (
+          <Btn className="h-10 flex-none px-4" data-trivia-play onClick={() => openTrivia(triviaTarget)}>
+            Play
+          </Btn>
+        )}
+      </div>
+      {open && openable && (
+        <div data-episode-extras-body className="mb-3 rounded-[4px] bg-card px-3 py-3 [&>section+section]:mt-3 [&>section+section]:border-t [&>section+section]:border-border [&>section+section]:pt-3">
           {cards.length > 0 && (
             <section data-episode-bingo-hits>
               {label(`Bingo · ${epName(show.words, n, "tag")}`)}
@@ -693,39 +769,58 @@ export function EpisodeExtras({ show, n }: { show: ShowData; n: number }) {
               </button>
             </section>
           )}
-          {(theirs.length > 0 || playedTrivia) && (
-            <section data-episode-trivia className={cards.length ? "mt-2 border-t border-border pt-3" : ""}>
+          {playedTrivia && t && (
+            <section data-episode-trivia>
               {label("Trivia · this week")}
-              {playedTrivia && t ? (
-                <ol className="flex flex-col gap-3">
-                  {t.questions.map((q) => {
-                    const answer = q.options.find((o) => o.key === q.answer);
-                    const mine = t.played!.answers[q.id] === q.answer;
-                    const got = [...(mine ? [{ userId: me.id, name: "You" }] : []), ...theirs.filter((x) => x.right?.includes(q.id))];
-                    return (
-                      <li key={q.id} data-trivia-question={q.id}>
-                        <p className="text-detail leading-snug text-muted-foreground">{q.lead}</p>
-                        <p className="mt-1 flex items-center gap-2">
-                          {answer?.photo && <Face src={answer.photo} name={answer.label} className="size-7 flex-none rounded-[3px] text-xs" />}
-                          <b className="min-w-0 flex-1 text-row font-semibold leading-tight">{answer?.label ?? "—"}</b>
-                          <span className="flex flex-none items-center gap-1" aria-label={got.length ? `Right: ${got.map((x) => x.name).join(", ")}` : "Nobody got it"}>
-                            {got.length ? (
-                              got.slice(0, 4).map((x) => <Avatar key={x.userId} id={x.userId} name={x.name} size={20} />)
-                            ) : (
-                              <small className="text-detail text-muted-foreground">Nobody</small>
-                            )}
-                          </span>
-                        </p>
-                      </li>
-                    );
-                  })}
-                </ol>
-              ) : (
-                <button type="button" onClick={() => openTrivia({ seasonId, couchId: show.solo ? null : couchId })} className="nd-press flex min-h-11 items-center gap-1 text-body-small font-semibold">
-                  Play this week&apos;s round
-                  <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-                </button>
+              {answers(
+                t.questions.map((q) => {
+                  const yours = t.played!.answers[q.id];
+                  return {
+                    id: q.id,
+                    lead: q.lead,
+                    what: q.what,
+                    answer: q.options.find((o) => o.key === q.answer) ?? { label: q.answer, photo: null },
+                    yours: q.options.find((o) => o.key === yours)?.label ?? yours ?? null,
+                    right: yours === q.answer,
+                    got: theirs.filter((x) => x.right?.includes(q.id)),
+                  };
+                }),
+                "data-trivia-question"
               )}
+            </section>
+          )}
+          {last && (
+            <section data-trivia-last>
+              {label(lastAsked.length ? (last.episode ? `${epName(show.words, last.episode, "tag")}'s answers` : "Last week's answers") : last.episode ? `${epName(show.words, last.episode, "tag")}'s round` : "Last week")}
+              <p className={`text-body-small ${lastAsked.length ? "mb-2.5" : ""}`} data-trivia-last-score>
+                <b className="font-semibold">
+                  You got {last.score} of {last.of}
+                </b>
+                {last.couch.length > 0 && <span className="text-muted-foreground"> · {last.couch.map((p) => `${first(p.name)} ${p.score}`).join(" · ")}</span>}
+              </p>
+              {lastAsked.length > 0 &&
+                answers(
+                  lastAsked.map((q) => ({ ...q, got: couchOf(q.couch) })),
+                  "data-trivia-last-question"
+                )}
+            </section>
+          )}
+          {tally && (
+            <section data-trivia-tally>
+              {label(`${tally.label} so far`)}
+              <ol className="flex flex-col">
+                {tally.people.slice(0, 6).map((p, i) => (
+                  <li key={p.userId} data-trivia-tally-person={p.you ? "you" : first(p.name)} className="flex min-h-9 items-center gap-2">
+                    <span className="text-num-row w-4 flex-none text-muted-foreground tabular-nums">{i + 1}</span>
+                    <Avatar id={p.userId} name={p.name} size={20} />
+                    <b className="min-w-0 flex-1 truncate text-row font-semibold">{p.you ? "You" : first(p.name)}</b>
+                    <span className="flex-none text-body-small tabular-nums">
+                      <b className="font-semibold">{p.right} right</b>
+                      <span className="text-muted-foreground"> of {p.of}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
             </section>
           )}
         </div>

@@ -175,7 +175,8 @@ test("head to head's playoffs at the game's own end: a regular season's game by 
 test("Start a game's How long on a season that goes on into its playoffs: the regular season (the default), or through the final", () => {
   const M = jiti("../src/new/couch/gallery-bold/model.ts");
   const playoffs = { through: 18, fantasy: 17, final: "the Super Bowl" };
-  const input = { from: 15, ep: "week", eps: "weeks", stages: [], ownPace: false, playoffs };
+  // A sport's (`sport`): a show's How long also offers the next 3 (the gallery pass), a sport's goes by its own runs.
+  const input = { from: 15, ep: "week", eps: "weeks", stages: [], ownPace: false, playoffs, sport: true };
   const stats = { score: { by: "stats" } };
   const answers = { score: { by: "answers" } };
   // A stats game's regular season ends with the fantasy season's (Week 17); any other's with the regular season's.

@@ -8,24 +8,30 @@
 //   waivers-W1.. the witness's waivers page (first view and -whole)
 //   claim-W1.. the waivers page's first claim sheet opened (its swap or slot: who's free, holders' faces, the taken greyed at its foot)
 //   chip-W1.. the overview with that witness's chip opened (its row: the fact, your people), before its door
+//   pair-W1.. the door with its first differing pair opened (a lineup game's moments; lane 7 part 10)
 //   cast-W1   the person's sheet from W1's (or W4's) first lineup row, scrolled to the game's split (For, No points, Against)
 //   tabs-W1.. every tab of the witness's game page, a whole-page frame each (tabs-W1-standings.png ...)
 //   reveal    the reveal (when one is waiting: --held), its first game slides
 //   beats     every beat of that reveal, a frame each (beats-1.png ...): the game slides, a season's winners and your season
+//   ends      only its end slides, a frame a game (end-lineup-league.png ...) and your season; --film=W1 a game's slide as it plays
 //   life-W1.. the game page's lifecycle card (lane 1 part 5) scrolled to the top: before the start, the finale, the end card; at the
 //             end each of its cards swiped in (life-W1-1.png, -2, -3), and the page's Standings ("Who's in" before the start)
 // Each frame: <out>/<label>/<state>-<who>/<view>.png (the first phone view) and <view>-whole.png for the long ones, plus shots.json
 // (each frame's words in the first view and any words over words). The draft state's views are draft-fixture's couch (zt_dr_).
 //
 //   node scripts/dev-test/game-types-shots.js --label=before|after [--who=alex,casey,sam] [--views=home,games,...] [--beats=14]
-//        [--world=.ui-atlas/game-types/world.json] [--out=.ui-atlas/stories/game-types] [--width=390]
+//        [--world=.ui-atlas/game-types/world.json] [--out=.ui-atlas/stories/game-types] [--width=390] [--height=844] [--motion=reduce] [--scored]
+//        [--groups="lives=W17,W7,W16;wins=W4,W15,W14"]
+// --groups (lane 7 part 13): each group of witnesses alone on the couch's screens (game-types-world.js `only`), its views shot as
+//   <view>-<group>.png (home-lives.png): Home's plate names three games at most. Every game is put back at the end.
+// --scored: the watch along's episode under way, its real moments before 14:00 scored through Score it (scoreTonight; --real worlds).
 //
 // Needs game-types-world.js up and the app at BASE (the lane's: BASE=http://localhost:3027). Reads only: it taps open a sheet, a card
 // or a door and never makes a move. zt people only; the frames are private (.ui-atlas is ignored), never committed.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
-const { open, BASE } = require("./browser");
+const { open, api, BASE } = require("./browser");
 const { overlapsIn } = require("./overlaps");
 
 const args = process.argv.slice(2);
@@ -34,11 +40,11 @@ const WORLD = JSON.parse(fs.readFileSync(arg("world", path.join(".ui-atlas", "ga
 const LABEL = arg("label", "now");
 const WHO = arg("who", "alex,casey,sam").split(",");
 const W = Number(arg("width", "390"));
-const H = 844;
+const H = Number(arg("height", "844"));
 const OUT = arg("out", path.join(".ui-atlas", "stories", "game-types"));
 const ALL = ["home", "games", "bell", "tonight", "board", "open-W1", "page-W1", "page-W2", "page-W3", "wa", "door-W1", "door-W2", "door-W3", "reveal"];
 const VIEWS = arg("views", ALL.join(",")).split(",");
-const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals", W5: "Best Ball Bash", W14: "Race to 50", W14b: "Secret Roles", W15: "Weeks Won", W17: "Guillotine", W18: "The Market", W20: "Tribe Lineup", W17r: "Cut & Redraft", W17r1: "Cut & Redraft · Guillotine", W17r2: "Cut & Redraft · New draft", W6: "Pick Two", W7: "Nine Lives", W16: "Together", W8: "Called It", W9: "Long Game", W10: "Weekly Calls", W11: "Bingo Night", W12: "Bank Night", W13: "Sure Thing" };
+const NAMES = { W1: "Lineup League", W2: "Pool Party", W3: "Couch Cup", W4: "Rivals", W5: "Best Ball Bash", W14: "Race to 50", W14b: "Secret Roles", W15: "Weeks Won", W17: "Guillotine", W18: "The Market", W20: "Tribe Lineup", W17r: "Cut & Redraft", W17r1: "Cut & Redraft · Guillotine", W17r2: "Cut & Redraft · New draft", W6: "Pick Two", W7: "Nine Lives", W16: "Together", W8: "Called It", W9: "Long Game", W10: "Weekly Calls", W11: "Bingo Night", W12: "Bank Night", W13: "Sure Thing", W19: "Weekly Goals", W21: "Duel Picks" };
 /** Every witness a world can hold (a view of one the world hasn't made says "none"). */
 const WS = Object.keys(NAMES);
 
@@ -101,9 +107,46 @@ async function aired(on) {
     await pool.end();
   }
 }
+/** `--scored` (lane 7 part 10): the episode's real moments before your clock's 14:00 scored through Score it as this person (each
+ *  of --who who plays: a result is yours once you've scored or agreed with it), so the watch along shows a night under way (who
+ *  scored and why, the bench, a face's split). From the `--real` snapshot (.ui-atlas/tonight-round/real-seasons.json): journeys,
+ *  advantages learned of and found, a reward and who joined it, the immunity a tribe or one person won, who sat out; never a vote,
+ *  so nobody goes home early. */
+const SCORED = args.includes("--scored");
+const scoredBy = new Set();
+async function scoreTonight(who) {
+  if (!SCORED || scoredBy.has(who) || who === WORLD.people?.watcher) return;
+  scoredBy.add(who);
+  const snap = path.join(".ui-atlas", "tonight-round", "real-seasons.json");
+  if (!fs.existsSync(snap)) throw new Error(`--scored needs ${snap} (tonight-round-world.js snapshot)`);
+  const real = JSON.parse(fs.readFileSync(snap, "utf8")).s51.decisions.filter((d) => d.e === EP && d.k === "event");
+  const me = await api({ user: `zt_nd_${who}`, pass: "zt-pass-12345" });
+  const url = `/api/seasons/${seasonId}/watch/${EP}`;
+  const sit = (await me.call("GET", `${url}/score-it?couch=${WORLD.couchId}`)).body;
+  const who_ = (t) => real.filter((d) => d.t === t).map((d) => d.n);
+  const MIN = 60_000;
+  const groupOf = (n) => sit?.cast?.find((c) => c.name === n)?.group ?? null;
+  const posts = [
+    { entry: "journeysWent", people: who_("wentOnJourney"), at: 3 * MIN },
+    { entry: "learnedOfAdvantage", people: who_("learnedOfAdvantage"), at: 4 * MIN },
+    { entry: "advantagesGot", people: who_("idolFound"), at: 6 * MIN },
+    { entry: "rewardChallenge", moment: "rewardChallengeWon", people: who_("rewardWin").slice(0, 1), at: 5 * MIN },
+    { entry: "chosenForReward", people: who_("chosenForReward"), at: 5 * MIN + 30_000 },
+    { entry: "immunityChallengeGroup", group: groupOf(who_("tribeImmunity")[0]), at: 10 * MIN },
+    { entry: "immunityChallenge", moment: "immunityChallengeWon", people: who_("individualImmunity").slice(0, 1), at: 11 * MIN },
+    { entry: "satOut", moment: "satOut", people: who_("satOut"), at: 10 * MIN + 30_000 },
+  ].filter((x) => (x.people ? x.people.length : x.group));
+  for (const body of posts) {
+    const r = await me.call("POST", `${url}/results?couch=${WORLD.couchId}`, { ...body, mode: "stream" });
+    if (r.status !== 200) console.warn(`[game-types-shots] --scored ${who} ${body.entry}: ${r.status} ${JSON.stringify(r.body).slice(0, 160)}`);
+  }
+}
+
+let current = null;
 async function watchIn(p, extra = "") {
   if (EP > 13) return "none";
   if (!schedule) await aired(true);
+  if (current) await scoreTonight(current);
   if (!p.url().startsWith(BASE)) await goto(p, show);
   await p.evaluate(({ k, at }) => localStorage.setItem(k, JSON.stringify({ at, mode: "stream", savedAt: Date.now() - 60_000 })), { k: `gys-watch:${seasonId}:${EP}`, at: 14 * 60_000 });
   await goto(p, `${show}/tonight?page=watch&ep=${EP}${extra}`);
@@ -112,6 +155,25 @@ async function watchIn(p, extra = "") {
     await p.request.delete(`${BASE}/api/seasons/${seasonId}/lock-in`, { data: { episode: EP } }).catch(() => {});
   }
   await settle(p, 6000);
+}
+
+/** An open sheet whole: the phone grown to the sheet's scroll height for one frame, then back to its size. */
+async function sheetWhole(p, file) {
+  const extra = await p.evaluate(() => {
+    // The open sheet's own scroller (the first [role=dialog] can be another, closed one): the page's tallest inner scroller.
+    let most = 0;
+    for (const el of document.querySelectorAll("body *")) {
+      const y = getComputedStyle(el).overflowY;
+      if ((y === "auto" || y === "scroll") && el.scrollHeight > el.clientHeight + 4) most = Math.max(most, el.scrollHeight - el.clientHeight);
+    }
+    return most;
+  });
+  if (!extra) return p.screenshot({ path: file });
+  await p.setViewportSize({ width: W, height: H + extra + 40 });
+  await p.waitForTimeout(600);
+  await p.screenshot({ path: file });
+  await p.setViewportSize({ width: W, height: H });
+  await p.waitForTimeout(300);
 }
 
 /** A tap that gives up quickly (a disabled or missing control costs seconds, not Playwright's half minute); false when not taken. */
@@ -124,8 +186,19 @@ async function tap(loc) {
 const STEPS = {
   home: { whole: true, go: (p) => goto(p, "/home") },
   // Shot once its rows have loaded (lane 5's end: a frame caught the sheet as skeletons).
-  games: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-top-start]").first())) ? (await settle(p, 1500), await loaded(p)) : "none") },
-  bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? settle(p, 1200) : "none") },
+  // `sheet`: games-whole.png is the sheet's list scrolled through (the phone grown to its height: a sheet scrolls inside itself).
+  // At the archived state the Archive group is opened, so its rows' end lines show (lane 7 part 6).
+  games: {
+    sheet: true,
+    go: async (p) => {
+      await goto(p, "/home");
+      if (!(await tap(p.locator("[data-top-start]").first()))) return "none";
+      await settle(p, 1500);
+      await loaded(p);
+      if (WORLD.state === "archived" && (await tap(p.locator("[data-your-archive]").first()))) await settle(p, 800);
+    },
+  },
+  bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? p.waitForSelector("[data-note], [data-notes-empty]", { timeout: 10000 }).catch(() => {}).then(() => settle(p, 1200)) : "none") },
   tonight: { whole: true, go: (p) => goto(p, show) },
   board: {
     go: async (p) => {
@@ -278,6 +351,8 @@ const STEPS = {
     WS.map((w) => [
       `door-${w}`,
       {
+        // The door whole too (lane 7 part 10: a lineup's compare and bench sit under the first view).
+        sheet: true,
         go: async (p) => {
           await watchIn(p);
           const chip = p.locator(`[data-wa-chip][aria-label^="${NAMES[w]}"]`).first();
@@ -290,6 +365,30 @@ const STEPS = {
       },
     ])
   ),
+  // Lane 7 part 10: the door with its first pair that differs opened (a lineup game's moments, for, nothing and against), scrolled to.
+  ...Object.fromEntries(
+    WS.map((w) => [
+      `pair-${w}`,
+      {
+        sheet: true,
+        go: async (p) => {
+          await watchIn(p);
+          const chip = p.locator(`[data-wa-chip][aria-label^="${NAMES[w]}"]`).first();
+          if (!(await chip.count())) return "none";
+          await tap(chip);
+          await p.waitForTimeout(500);
+          if (!(await tap(p.locator("[data-wa-door]").first()))) return "none";
+          await settle(p, 1500);
+          const card = `[data-game-card="${league(w)}"]`;
+          const face = p.locator(`${card} [data-compare-face]`).first();
+          if (!(await tap(face))) return "none";
+          await p.waitForTimeout(500);
+          await p.locator(`${card} [role=region]`).first().scrollIntoViewIfNeeded().catch(() => {});
+          await p.waitForTimeout(400);
+        },
+      },
+    ])
+  ),
   reveal: {
     go: async (p) => {
       // The latest results' reveal (a replay when it's been seen), past its first beat to the games.
@@ -297,12 +396,55 @@ const STEPS = {
       await settle(p, 2500);
     },
   },
+  // Only its end slides (lane 8 part 2), one frame a game by its name (end-lineup-league.png ...) and your season (end-season.png), each once
+  // its picture has drawn and its winner landed. --film=W1: that game's slide again, a frame every 200 ms from its first (film-1.png ...).
+  ends: {
+    go: async (p, dir) => {
+      await goto(p, `${show}/tonight?page=reveal&ep=${WORLD.through}&watched=1`);
+      await p.waitForFunction(() => /Skip/.test(document.body.innerText), null, { timeout: 40000 }).catch(() => {});
+      await settle(p, 1500);
+      const film = NAMES[arg("film", "")] ?? null;
+      const next = async (key) => {
+        await p.locator("[data-stage]").focus();
+        await p.keyboard.press(key);
+        await p.evaluate(() => document.activeElement?.blur());
+      };
+      for (let k = 0; k < 90; k++) {
+        const at = await p.evaluate(() => {
+          const w = document.querySelector("[data-reveal-winner]");
+          if (w) return w.firstElementChild.textContent.split(" · ").slice(0, -1).join(" · ").trim();
+          return document.querySelector("[data-reveal-season]") ? "season" : null;
+        });
+        if (!at) {
+          await next("ArrowRight");
+          await p.waitForTimeout(60);
+          continue;
+        }
+        await p.waitForTimeout(2400);
+        await p.screenshot({ path: path.join(dir, `end-${at.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png`) });
+        if (at === film) {
+          await next("ArrowLeft");
+          await p.waitForTimeout(300);
+          await next("ArrowRight");
+          for (let i = 1; i <= 10; i++) {
+            await p.screenshot({ path: path.join(dir, `film-${i}.png`) });
+            await p.waitForTimeout(110);
+          }
+        }
+        if (at === "season") break;
+        await next("ArrowRight");
+        await p.waitForTimeout(60);
+      }
+    },
+  },
   // Every beat of that reveal, one frame each (beats-1.png, beats-2.png, ...): the game slides, the winners' slides, your season.
   // Saved by the step itself; the runner's own frame is the last beat.
   beats: {
     go: async (p, dir) => {
       await goto(p, `${show}/tonight?page=reveal&ep=${WORLD.through}&watched=1`);
-      await settle(p, 2500);
+      // The reveal's answer is in once its top button is Skip (a cold server takes longer than a settle).
+      await p.waitForFunction(() => /Skip/.test(document.body.innerText), null, { timeout: 40000 }).catch(() => {});
+      await settle(p, 1500);
       let last = "";
       for (let k = 1; k <= Number(arg("beats", "14")); k++) {
         await p.waitForTimeout(1400);
@@ -318,13 +460,29 @@ const STEPS = {
   },
 };
 
+const GROUPS = arg("groups", "").split(";").filter(Boolean).map((g) => ({ tag: g.split("=")[0], w: g.split("=")[1].split(",") }));
+/** One group of witnesses alone on the couch's screens (null: every game again). */
+async function only(w) {
+  const { Pool } = require("pg");
+  const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL || "" });
+  try {
+    await require("./game-types-world").only(pool, WORLD, w);
+  } finally {
+    await pool.end();
+  }
+}
+
 (async () => {
   const record = {};
+  for (const g of GROUPS.length ? GROUPS : [null]) {
+  if (g) await only(g.w);
+  const tag = g ? `-${g.tag}` : "";
   for (const who of WHO) {
     const user = draft ? `zt_dr_${who}` : `zt_nd_${who}`;
+    current = who;
     const dir = path.join(OUT, LABEL, `${WORLD.state}${WORLD.held ? "-held" : ""}-${who}`);
     fs.mkdirSync(dir, { recursive: true });
-    const b = await open({ user, pass: "zt-pass-12345", width: W, height: H });
+    const b = await open({ user, pass: "zt-pass-12345", width: W, height: H, motion: arg("motion", undefined) });
     const p = b.page;
     await p.context().addInitScript(() => {
       try {
@@ -344,14 +502,17 @@ const STEPS = {
       try {
         const r = await step.go(p, dir);
         if (r === "none") {
-          record[`${who}/${view}`] = { none: true };
+          record[`${who}/${view}${tag}`] = { none: true };
           continue;
         }
-        await p.screenshot({ path: path.join(dir, `${view}.png`) });
-        if (step.whole) await p.screenshot({ path: path.join(dir, `${view}-whole.png`), fullPage: true });
-        record[`${who}/${view}`] = { words: await firstView(p), over: await overlapsIn(p, H).catch(() => []), ms: Date.now() - t0 };
+        await p.screenshot({ path: path.join(dir, `${view}${tag}.png`) });
+        if (step.whole) await p.screenshot({ path: path.join(dir, `${view}${tag}-whole.png`), fullPage: true });
+        const words = await firstView(p);
+        const over = await overlapsIn(p, H).catch(() => []);
+        if (step.sheet) await sheetWhole(p, path.join(dir, `${view}${tag}-whole.png`));
+        record[`${who}/${view}${tag}`] = { words, over, ms: Date.now() - t0 };
       } catch (e) {
-        record[`${who}/${view}`] = { error: String(e.message || e).split("\n")[0] };
+        record[`${who}/${view}${tag}`] = { error: String(e.message || e).split("\n")[0] };
       }
     }
     await b.close();
@@ -359,8 +520,10 @@ const STEPS = {
       await aired(false);
       schedule = null;
     }
-    console.log(`[game-types-shots] ${LABEL} ${WORLD.state} ${who}: ${dir}`);
+    console.log(`[game-types-shots] ${LABEL} ${WORLD.state} ${who}${tag}: ${dir}`);
   }
+  }
+  if (GROUPS.length) await only(null);
   const file = path.join(OUT, LABEL, `${WORLD.state}${WORLD.held ? "-held" : ""}-shots.json`);
   // Merged into what's there, so a run per person (or per view) keeps the others' words.
   const kept = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};

@@ -1,6 +1,6 @@
 import { num } from "../game/glance";
 import { leadWords, ordinal, placeWords, type LeadWords } from "../game/modules";
-import { matchOf, type MatchIn } from "../game/match-words";
+import { matchOf, sportMatch, type MatchIn } from "../game/match-words";
 import type { GameView } from "../game/game-view";
 import { bracketGlance } from "./bracket-words";
 import { surname } from "./matchup-game";
@@ -79,9 +79,10 @@ export interface GlanceMatch {
  *  under the chip "Up 1.9"; between weeks "2nd · Ann next", the last result on the chip; "Out of the playoffs". A sport's last round is
  *  the championship (the matchup sheet's word), never "Final", which reads as a game's final. */
 export function matchLead(m: GlanceMatch, o: { on?: boolean } = {}): LeadWords {
-  const match = m.match ? { ...m.match, round: m.match.round === "Final" ? "The championship" : m.match.round } : null;
+  const match = sportMatch(m.match);
   const words = leadWords({
     lead: "head-to-head",
+    parts: ["week", "weeks"],
     seats: m.seats.map((s) => ({ name: s.name, place: s.place, value: s.record ? s.record.wins + s.record.ties / 2 : 0, you: s.you, lives: null, record: s.record })),
     next: match?.next ?? null,
     result: m.result,
@@ -519,8 +520,8 @@ function placeLead(x: SportGlanceIn, shape: GlanceShape, fact0: string | null, u
     return { shape, line: withFact, chip, watcher: line, fact: won && x.winners.length === 1 && fact ? fact : line };
   }
   if (!seats.length || x.you.place == null) return null;
-  // Won by weeks won (lane 6 part 50, the gallery's Weekly high score): the weeks-won module's words, in weeks ("2nd · 1 week won · 2
-  // behind Ann"), never a points race ("92.8 points behind Ann": the season is the weeks').
+  // Won by weeks won (lane 6 part 50, the gallery's Weekly high score): the weeks-won module's words, in weeks ("2nd · 1 week won · Ann
+  // has 3"), never a points race ("92.8 points behind Ann": the season is the weeks').
   if (seats.some((s) => s.weeks != null)) {
     const w = leadWords({ lead: "weeks-won", parts: ["week", "weeks"], seats: seats.map((s) => ({ name: s.name, place: s.place, value: s.weeks ?? 0, you: s.you })) });
     return { shape, ...w };
@@ -758,7 +759,7 @@ export function weekRace(g: Pick<GameView, "weeksWon" | "table" | "plays">): Wee
 /**
  * A season won by weeks won on the watch along (lane 6 part 50): while a week is counted, this week's race (the chip your place in
  * it, "1st"; the fact the gap, "Up 1.9 on Ann this week", "1.9 behind Ann this week", "Level with Ann this week"); else the season
- * in weeks ("2nd · 1 week won · 2 behind Ann", the weeks-won module's words), never a points race ("536.9 episodes won": the season's
+ * in weeks ("2nd · 1 week won · Ann has 3", the weeks-won module's words), never a points race ("536.9 episodes won": the season's
  * points read as weeks). `held`: behind live on your own clock, nobody is you (the read is live's).
  */
 export function weeksLead(g: Pick<GameView, "weeksWon" | "table" | "plays">, held = false): { line: string; chip: string; fact: string; week: boolean } | null {
@@ -778,7 +779,7 @@ export function weeksLead(g: Pick<GameView, "weeksWon" | "table" | "plays">, hel
   return { line: w.line, chip: w.chip, fact: w.fact, week: false };
 }
 
-/** A season won by weeks won, in weeks ("2nd · 1 week won · 2 behind Ann"; the fact "1 week won · 2 behind Ann"); null for any other game. */
+/** A season won by weeks won, in weeks ("2nd · 1 week won · Ann has 3"; the fact "1 week won · Ann has 3"); null for any other game. */
 export function weeksSeason(g: Pick<GameView, "weeksWon" | "table">, held = false): LeadWords | null {
   if (!g.weeksWon) return null;
   return leadWords({ lead: "weeks-won", parts: ["week", "weeks"], seats: g.table.map((r) => ({ name: r.name, place: r.place, value: g.weeksWon![r.playerId] ?? 0, you: r.you && !held })) });

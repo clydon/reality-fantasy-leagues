@@ -12,7 +12,8 @@ import { Face } from "../../show/parts";
 import { TeamMark } from "../../sports/parts";
 import { Pictogram } from "./icons";
 import { FOCUS, PICKED } from "./parts";
-import { epOf, lockWords, say, stretchLine, withSpan, type Community, type Input, type Span } from "./model";
+import { epOf, howLongOf, lockWords, say, stretchLine, withSpan, type Community, type HowLong, type Input, type Span } from "./model";
+import { Seg } from "./setup";
 import type { HowItem } from "./how-it-plays";
 import { nextGame, sidesOf, sportIcon, type Mark, type SportView } from "./sport";
 import type { SavedRow } from "./saved";
@@ -185,12 +186,14 @@ const Blocks = ({ words }: { words: string[] }) => (
   </span>
 );
 
+// A sheet of questions drawn, not quoted: a question cut to "Who goes …" reads as broken (the step's check, note 4), so each row is
+// its "?" and a rule, and the questions themselves wait in the tile's own screen.
 const QLines = ({ asks }: { asks: string[] }) => (
   <span className="flex min-w-0 flex-col gap-0.5" aria-hidden>
-    {asks.slice(0, 3).map((a, i) => (
-      <span key={i} className="flex h-[22px] min-w-0 items-center gap-[7px] text-detail font-semibold text-muted-foreground">
+    {asks.slice(0, 3).map((_, i) => (
+      <span key={i} className="flex h-[22px] min-w-0 items-center gap-[7px]">
         <b className="grid size-[22px] flex-none place-items-center rounded-[6px] bg-foreground/[0.08] text-detail text-foreground">?</b>
-        <span className="truncate">{a.replace(/\?$/, "")}</span>
+        <i className={`h-1.5 rounded-full bg-foreground/[0.12] ${["w-16", "w-12", "w-14"][i]}`} />
       </span>
     ))}
   </span>
@@ -308,26 +311,56 @@ export const HowMark = ({ name, onHow, className = "" }: { name: string; onHow: 
   </button>
 );
 
-export function MenuSquare({ id, name, d, onOpen, onHow, lead = false }: { id: string; name: string; d: Drawn; onOpen: () => void; onHow?: () => void; lead?: boolean }) {
+/** A tile's name, upright or wide (one size for every tile, Your own too). */
+const TILE_NAME = "text-[17px] font-extrabold leading-[1.15]";
+
+/** `wide`: a group's last tile alone in its row spans it, drawn sideways (the step's check, note 5: no orphan). */
+export function MenuSquare({ id, name, d, onOpen, onHow, lead = false, off = null, wide = false }: { id: string; name: string; d: Drawn; onOpen: () => void; onHow?: () => void; lead?: boolean; off?: string | null; wide?: boolean }) {
   const hold = useHold(onHow);
+  if (wide)
+    return (
+      <div className="relative col-span-2 min-w-0">
+        <button
+          type="button"
+          data-gallery-base={id}
+          data-wide
+          onClick={onOpen}
+          {...hold}
+          {...(off ? { "data-off": off } : {})}
+          aria-label={off ? `${name}: ${off}` : d.line ? `${name}: ${d.line}` : name}
+          className={`nd-press flex min-h-[96px] w-full min-w-0 items-center gap-3.5 rounded-[16px] p-3.5 pr-12 text-left transition-transform [-webkit-touch-callout:none] active:scale-[0.98] ${FOCUS} ${off ? "outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70" : "bg-secondary"}`}
+        >
+          <span className={`flex h-[60px] flex-none items-center ${off ? "opacity-50" : ""}`} aria-hidden>
+            {d.art}
+          </span>
+          <span className="min-w-0">
+            <b className={`block ${TILE_NAME}`}>{name}</b>
+            {(off ?? d.line) && <span className="mt-[3px] block text-detail leading-[1.3] text-muted-foreground">{off ?? d.line}</span>}
+          </span>
+        </button>
+        {onHow && <HowMark name={name} onHow={onHow} />}
+      </div>
+    );
   return (
-    <div className="relative min-w-0">
+    <div className="relative h-full min-w-0">
       <button
         type="button"
         data-gallery-base={id}
         {...(lead ? { "data-gallery-lead": id } : {})}
         onClick={onOpen}
         {...hold}
-        aria-label={d.line ? `${name}: ${d.line}` : name}
-        className={`nd-press flex min-h-[164px] w-full min-w-0 flex-col rounded-[16px] bg-secondary p-3.5 text-left transition-transform [-webkit-touch-callout:none] active:scale-[0.98] ${FOCUS}`}
+        {...(off ? { "data-off": off } : {})}
+        aria-label={off ? `${name}: ${off}` : d.line ? `${name}: ${d.line}` : name}
+        className={`nd-press flex h-full min-h-[164px] w-full min-w-0 flex-col rounded-[16px] p-3.5 text-left transition-transform [-webkit-touch-callout:none] active:scale-[0.98] ${FOCUS} ${off ? "outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70" : "bg-secondary"}`}
       >
         {/* The drawing leaves the mark its corner (PFD's caveat: one fixed place on every square). */}
-        <span className={`flex h-[60px] min-w-0 items-center gap-1.5 ${onHow ? "pr-9" : ""}`} aria-hidden>
+        <span className={`flex h-[60px] min-w-0 items-center gap-1.5 ${onHow ? "pr-9" : ""} ${off ? "opacity-50" : ""}`} aria-hidden>
           {d.art}
         </span>
-        <b className="mt-2.5 text-[17px] font-extrabold leading-[1.15]">{name}</b>
-        {d.line && <span className="mt-[3px] line-clamp-2 text-detail leading-[1.3] text-muted-foreground">{d.line}</span>}
-        {d.slots.length > 0 && <span className="mt-auto flex flex-wrap gap-[5px] pt-2.5">{d.slots}</span>}
+        <b className={`mt-2.5 ${TILE_NAME}`}>{name}</b>
+        {/* The gallery pass (G2): a tile that can't run on the chosen length says why, dashed, and opens on its own length. */}
+        {(off ?? d.line) && <span className="mt-[3px] line-clamp-2 text-detail leading-[1.3] text-muted-foreground">{off ?? d.line}</span>}
+        {!off && d.slots.length > 0 && <span className="mt-auto flex flex-wrap gap-[5px] pt-2.5">{d.slots}</span>}
       </button>
       {onHow && <HowMark name={name} onHow={onHow} />}
     </div>
@@ -392,7 +425,7 @@ export function OwnSquare({ line, onOpen, name = "Your own", art }: { line: stri
       data-gallery-own
       onClick={onOpen}
       aria-label={`${name}: ${line}`}
-      className={`nd-press flex min-h-[164px] min-w-0 flex-col rounded-[16px] p-3.5 text-left outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70 transition-transform active:scale-[0.98] ${FOCUS}`}
+      className={`nd-press flex h-full min-h-[164px] min-w-0 flex-col rounded-[16px] p-3.5 text-left outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70 transition-transform active:scale-[0.98] ${FOCUS}`}
     >
       <span className="flex h-[60px] items-center gap-2" aria-hidden>
         {art ?? (
@@ -401,7 +434,7 @@ export function OwnSquare({ line, onOpen, name = "Your own", art }: { line: stri
           </span>
         )}
       </span>
-      <b className="mt-2.5 text-[17px] font-extrabold leading-[1.15]">{name}</b>
+      <b className={`mt-2.5 ${TILE_NAME}`}>{name}</b>
       <span className="mt-[3px] text-detail leading-[1.3] text-muted-foreground">{line}</span>
     </button>
   );
@@ -438,6 +471,9 @@ export interface MenuProps {
   thisGame?: ThisGame | null;
   /** B5b: How it plays, opened from a square's mark or a held press: the list it steps through, where, and the faces it draws. */
   onHow?: (h: HowOpen) => void;
+  /** The gallery pass (G2): a show's How long, kept by the sheet while you go a level down and come Back. */
+  howLong?: HowLong["id"] | null;
+  setHowLong?: (id: HowLong["id"]) => void;
 }
 
 export interface HowOpen {
@@ -484,7 +520,7 @@ const OWN_EXAMPLE: Record<string, string> = { football: "A fan runs on the field
 
 /** The spec a square draws and a tap opens: the base's, on its usual length; a sport's ready one, on the next game for This game;
  *  the over/under on the season's own per-episode line (the first over/under kind the season counts beyond the plain one). */
-function squareSpec(gm: GM, b: Base, input: Input, sport: SportView | null, chip: string, chosen: { episode: number } | null = null): Spec | null {
+function squareSpec(gm: GM, b: Base, input: Input, sport: SportView | null, chip: string, chosen: { episode: number } | null = null, run: Span | null = null): Spec | null {
   if (sport) {
     const ready = sport.specs.get(b.id) ?? null;
     const g = chip === "game" ? (chosen ?? nextGame(sport.pack)) : null;
@@ -499,7 +535,7 @@ function squareSpec(gm: GM, b: Base, input: Input, sport: SportView | null, chip
     }
     return ready;
   }
-  const span: Span = b.len === "1 episode" ? { from: input.from, to: input.from } : { from: input.from, to: null };
+  const span: Span = run ?? (b.len === "1 episode" ? { from: input.from, to: input.from } : { from: input.from, to: null });
   const s = gm.baseSpec(b, span, input.pg);
   if (!s || b.id !== "overunder") return s;
   const kind = gm.questionKindsFor(input.pg).find((k) => k.answer === "overUnder" && k.id !== "ou");
@@ -548,6 +584,89 @@ export function MenuBody(p: MenuProps) {
     tg && draftV && ["plays", "needs", "small"].includes(draftV.state) && p.bases.some((b) => b.id === "sp-game-draft") ? (
       <DraftLead key={`draft-${tg.chosen.id}`} league={tg.league} sides={tg.chosen.sides} marks={p.marks} small={draftV.state === "small"} onOpen={(team) => tg.onTeamGame("sp-game-draft", team)} />
     ) : null;
+
+  // The gallery pass (gallery-pass-shape.md G1, G2): a show's first view is How long, then fourteen tiles in three groups, no chips.
+  if (!sport) {
+    const hl = howLongOf(input);
+    const runId = hl.options.some((x) => x.id === p.howLong) ? p.howLong! : hl.preset;
+    const run = hl.options.find((x) => x.id === runId)!;
+    const groups = Menu.tileGroups({ bases: p.bases, state });
+    const saved = p.saved.length + p.community.length;
+    // A tile on the chosen run, else (dashed, with why) on its own length.
+    const tileOf = (b: Base) => {
+      const v = p.verdicts.get(b.id);
+      if (v?.state !== "plays") return { spec: null, off: v?.state === "small" ? smallWhy(v as never) : "Needs setting up" };
+      const spec = squareSpec(gm, b, input, null, "now", null, run.span);
+      const verdict = spec ? gm.check(spec, input.pg) : null;
+      if (spec && verdict?.ok) return { spec, off: null };
+      // Its own length plays (its verdict says so), so what the run broke is its length: said plainly, the engine's words in How it plays.
+      return { spec: squareSpec(gm, b, input, null, "now"), off: `Needs more ${input.eps}` };
+    };
+    const howGroup = (bs: Base[], i: number, name: string) => {
+      if (!p.onHow) return;
+      const kin = kinOf(gm, input, p.bases, p.verdicts, null);
+      const items = bs.map((b) => {
+        const t = tileOf(b);
+        return howOf(gm, input, b, t.spec, p.verdicts.get(b.id), kin, null, { label: "Set it up", go: () => p.onGame(b, t.spec) });
+      });
+      p.onHow({ items, i, group: name, people });
+    };
+    return (
+      <div data-gallery-menu="tiles" className="flex flex-col">
+        <SayIt value={p.typed} onChange={p.setTyped} onGo={p.onSay} tries={tries} fieldRef={p.fieldRef} placeholder={p.ownMode ? "Your question, in your words" : "Say the game you want"} label={p.ownMode ? "Your own question, in your words: our AI sets it up" : "Say the game you want, and our AI sets it up"} />
+        {p.resume}
+        <section data-gallery-howlong={runId} aria-labelledby="gallery-howlong" className="mt-[18px]">
+          <h3 id="gallery-howlong" className="mb-2 type-kicker text-muted-foreground">
+            How long
+          </h3>
+          {hl.options.length > 1 && <Seg data="howlong" label="How long" options={hl.options.map((x) => [x.id, x.label] as [HowLong["id"], string])} value={runId} onPick={(id) => p.setHowLong?.(id)} />}
+          <p data-gallery-howlong-line className="mt-1.5 text-detail text-muted-foreground">
+            {run.line}
+          </p>
+        </section>
+        {groups.map((g, gi) => (
+          <section key={g.id} data-gallery-group={g.id} aria-labelledby={`gallery-group-${g.id}`} className="mt-6">
+            <h3 id={`gallery-group-${g.id}`} className="mb-2.5 type-kicker text-muted-foreground">
+              {g.name}
+            </h3>
+            <div className="grid grid-cols-2 gap-2.5">
+              {g.bases.map((b, i) => {
+                const t = tileOf(b);
+                const name = say(b.name, input.nouns, true);
+                // The first view tells the games apart (the step's check, notes 2 and 3): the drawing, the name, one plain whole line;
+                // the counts ("5 each", "3 play") and the questions wait in the tile's own screen.
+                const d = drawn(gm, b, t.spec, input, people);
+                const line = Menu.TILE_LINES[b.id] ? say(Menu.TILE_LINES[b.id], input.nouns, true) : d.line;
+                const count = g.bases.length + (gi === groups.length - 1 ? 1 : 0);
+                const wide = count % 2 === 1 && i === g.bases.length - 1 && gi !== groups.length - 1;
+                return <MenuSquare key={b.id} id={b.id} lead={gi === 0} wide={wide} name={name} off={t.off} d={{ ...d, line, slots: [] }} onOpen={() => p.onGame(b, t.spec)} onHow={p.onHow ? () => howGroup(g.bases, i, g.name) : undefined} />;
+              })}
+              {gi === groups.length - 1 && <OwnSquare line={ownLine} onOpen={p.onOwn} />}
+            </div>
+          </section>
+        ))}
+        {saved > 0 && (
+          <section data-gallery-group="saved" aria-labelledby="gallery-group-saved" className="mt-6">
+            <h3 id="gallery-group-saved" className="mb-2.5 type-kicker text-muted-foreground">
+              Saved
+            </h3>
+            <div className="grid grid-cols-2 gap-2.5">
+              {p.saved.map((r) => (
+                <MenuSquare key={r.s.key} id={r.base?.id ?? r.s.key} name={r.s.name} d={{ art: <Pictogram id={r.base?.id ?? "sheet"} className="size-10" />, line: r.why ?? r.line, slots: [] }} onOpen={() => p.onSaved(r)} />
+              ))}
+              {p.community.map((c) => (
+                <MenuSquare key={`c${c.i}`} id={c.base?.id ?? `c${c.i}`} name={c.name} d={{ art: <Pictogram id={c.base?.id ?? "sheet"} className="size-10" />, line: c.hook || `Made for ${input.label}`, slots: [] }} onOpen={() => p.onCommunity(c.i)} />
+              ))}
+            </div>
+          </section>
+        )}
+        <button type="button" data-gallery-every onClick={p.onEvery} className={`nd-press mt-3 flex min-h-[52px] w-full items-center justify-center gap-1 font-bold text-muted-foreground ${FOCUS}`}>
+          Find a game by name
+          <ChevronRight className="size-4" aria-hidden />
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div data-gallery-menu={chip} className="flex flex-col">
@@ -667,10 +786,18 @@ export function EveryBody(p: EveryProps) {
   const { gm, input, sport } = p;
   // On a matchup a game made for a team's games plays (on the home team's games: teamGame), so its tile isn't dashed.
   const state = (id: string) => (p.teamGame && sport?.away.has(id) ? "plays" : (p.verdicts.get(id)?.state as Menu.GameState | undefined));
-  const cats = Menu.everyKind({ bases: p.bases, cats: sport ? sport.cats : gm.CATS, state, story: p.story });
-  const all = new Map(cats.flatMap((c) => c.bases).map((b) => [b.id, b]));
+  // The gallery pass (G4): a show's list is its fourteen tiles by group; a search finds them and the 35 options, each option saying
+  // its tile ("Knockouts · in Fantasy league") and opening as itself, its tile's Ways to play it showing it chosen.
+  const cats = sport ? Menu.everyKind({ bases: p.bases, cats: sport.cats, state, story: p.story }) : Menu.tileGroups({ bases: p.bases, state });
+  const findable = sport ? cats.flatMap((c) => c.bases) : p.bases.filter((b) => Menu.tileOf(b.id) && ["plays", "small", "needs"].includes(state(b.id) ?? ""));
+  const all = new Map(findable.map((b) => [b.id, b]));
   const found = p.q.trim() ? new Set(gm.searchKnown(p.q, [...all.values()]).map((r) => r.base.id)) : null;
-  const shownCats = found ? cats.map((c) => ({ ...c, bases: c.bases.filter((b) => found.has(b.id)) })).filter((c) => c.bases.length) : cats;
+  const shownCats = found
+    ? sport
+      ? cats.map((c) => ({ ...c, bases: c.bases.filter((b) => found.has(b.id)) })).filter((c) => c.bases.length)
+      : [{ id: "found", name: "Found", bases: findable.filter((b) => found.has(b.id)) }].filter((c) => c.bases.length)
+    : cats;
+  const tileName = (id: string) => say(p.bases.find((b) => b.id === Menu.tileOf(id))?.name ?? "", input.nouns, true);
   // Same-named games: each shows its line, so two Pick'ems read apart.
   const names = new Map<string, number>();
   for (const b of all.values()) names.set(b.name, (names.get(b.name) ?? 0) + 1);
@@ -739,8 +866,15 @@ export function EveryBody(p: EveryProps) {
                     className={`nd-press flex min-h-[104px] min-w-0 flex-col rounded-[12px] p-2.5 text-left transition-transform active:scale-[0.97] ${FOCUS} ${dashed ? "outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-edge/70" : "bg-secondary"}`}
                   >
                     <Pictogram id={sport ? sportIcon(b.id) : b.id} className={`size-9 flex-none ${dashed ? "opacity-50" : ""}`} />
-                    <b className={`mt-2 text-[14.5px] font-extrabold leading-[1.15] ${dashed ? "text-muted-foreground" : ""}`}>{say(b.name, input.nouns, true)}</b>
-                    {twin && <span className="mt-0.5 line-clamp-2 text-[12px] leading-[1.25] text-muted-foreground">{say(b.plain, input.nouns, true)}</span>}
+                    <b className={`mt-2 text-[14.5px] font-extrabold leading-[1.15] ${dashed ? "text-muted-foreground" : ""}`}>{say((!sport && Menu.wayName(b.id)) || b.name, input.nouns, true)}</b>
+                    {/* One name end to end: an option is found by its recipe's name too, and shows (and makes) the game by its own. */}
+                    {!sport && Menu.FOLDS[b.id] ? (
+                      <span data-tile-in className="mt-0.5 line-clamp-2 text-detail leading-[1.25] text-muted-foreground">
+                        In {tileName(b.id)}
+                      </span>
+                    ) : (
+                      twin && <span className="mt-0.5 line-clamp-2 text-[12px] leading-[1.25] text-muted-foreground">{say(b.plain, input.nouns, true)}</span>
+                    )}
                     {dashed && <span data-tile-why className="mt-auto pt-1 text-[12px] font-semibold text-muted-foreground">{st === "coming" ? "Coming" : st === "small" ? smallWhy(p.verdicts.get(b.id)) : "Needs setting up"}</span>}
                   </button>
                 );

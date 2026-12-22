@@ -164,6 +164,14 @@ export function useOpenMorning() {
   return (n: number) => askMorning(n);
 }
 
+/** An episode's names for the end slides' pictures: "Ep 9", "the finale"; a sport's week by its own. */
+const endWords = (show: ShowData) => ({
+  ep: (n: number) => epName(show.words, n, "short"),
+  last: show.header?.sportsLeague ? null : "the finale",
+  each: show.words.episode.toLowerCase(),
+  ...(show.header?.sportsLeague ? { final: "the championship" } : {}),
+});
+
 const noop = () => () => {};
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : "0");
 
@@ -320,7 +328,7 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
         error={error}
         replay={replay}
         endings={endingsOf(show.play, n)}
-        podiums={podiumsOf(show.play, n)}
+        podiums={podiumsOf(show.play, n, endWords(show))}
         gifs={hasGifs ? { node: <GifsBeat target={gifTarget} />, action: <GifsAction target={gifTarget} /> } : undefined}
         art={show.header ? { seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
         ending={ending}
@@ -496,7 +504,13 @@ function Beats({
               // Round 3: the night's one-episode games, ended tonight, one beat between them.
               ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} episode={episodeName} /> }] : []),
               // A slide a game, every game in the page's order, each with its own lineup and table (l1-views-shape.md §6).
-              ...r.slides!.filter((s) => !nightIds.has(s.leagueId) && (s.table || s.lineup || s.game)).map((s) => ({ key: `slide-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} league={league} episode={episodeName} /> })),
+              ...r.slides!.filter((s) => !nightIds.has(s.leagueId) && (s.table || s.lineup || s.game)).map((s, i, all) => {
+                // A lineup shared across games shows its rows once; a later slide names the first (the check's cold read).
+                const key = (x: typeof s) => x.lineup?.starters.map((y) => `${y.name}:${y.points}`).join("|") ?? "";
+                const first = key(s) ? all.slice(0, i).find((x) => key(x) === key(s) && x.night) : undefined;
+                const same = first && s.night ? (first.name ?? first.lineup?.gameName ?? null) : null;
+                return { key: `slide-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} same={same} league={league} episode={episodeName} /> };
+              }),
               ...r.predictions.map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               // A season's end: a winner's slide a game (every kind), then your season when there's more than one.
               ...podiums.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
@@ -680,7 +694,7 @@ export function PaceRevealScreen({ show, reveals, end, onClose }: { show: ShowDa
           n={reveals[0].episode}
           r={paceBeats(reveals)}
           endings={endingsOf(show.play, Math.max(...reveals.map((x) => x.episode)))}
-          podiums={podiumsOf(show.play, Math.max(...reveals.map((x) => x.episode)))}
+          podiums={podiumsOf(show.play, Math.max(...reveals.map((x) => x.episode)), endWords(show))}
           error={null}
           art={show.header ? { seasonId: show.header.seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
           end={end}

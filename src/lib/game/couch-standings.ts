@@ -90,13 +90,27 @@ export interface GameStanding {
   matchups?: boolean;
   /** How it's won, for its words at a glance (modules.ts leadOf, from its compiled page: the game-type plan's lead), its race's finish
    *  and the unit its values count in. Absent on a card made before it was kept: the read falls back to its flags. */
-  lead?: { module: ModuleId; raceTo: number | null; unit: "points" | "lines" | "worth"; /** Its first cut rule (rank.cut), for your side of the next cut (lane 3 part 4: "At risk" on the Games row as on the page). Absent on a card kept before it. */ cut?: CutRule | null; /** Lane 4, A19: what the finale's points multiply by, when it isn't 1 (the card's "Finale counts double"). */ finaleTimes?: number | null } | null;
+  lead?: { module: ModuleId; raceTo: number | null; unit: "points" | "lines" | "worth" | "bank" | "calls"; /** Lane 7 part 6: what its night asks
+    (first-night.ts asksWords: "pick 2 a night", "4 questions"), for the Games row before the start; absent where it asks nothing of its
+    own or on a card kept before it. */ asks?: string | null; /** Lane 7 part 13: a game in stages, whose places are the overall's. */ stages?: boolean; /** Its first cut rule (rank.cut), for your side of the next cut (lane 3 part 4: "At risk" on the Games row as on the page). Absent on a card kept before it. */ cut?: CutRule | null; /** Lane 4, A19: what the finale's points multiply by, when it isn't 1 (the card's "Finale counts double"). */ finaleTimes?: number | null } | null;
   /** Step A11 part 5: a game played in teams of players: its places are its teams' (every member shares their team's), so its plaque
    *  gives no margin in anyone's own points; its winners are the winning team's members, each credited. */
   teams?: boolean;
   /** Lane 2: head to head as the reader's seat stands (modules.ts matchOf): who's next or the episode they sit out, the playoffs'
    *  round, out of them, the last game. Absent on a card made before it was kept (the row says the record then). */
   match?: MatchIn | null;
+  /** A sport's word for one of its episodes, one and many ("week", "weeks"), for its words at a glance ("Beat Sam in Wk 12", "3 weeks
+   *  won"); absent for a show, whose word is "episode". */
+  part?: [string, string];
+  /** Lane 7 part 6: a turn-based draft on now, whose turn it is (that seat's name) and whether it's the reader's, for the Games row
+   *  ("Alex's turn in the draft"). Absent once it's done, before it starts, or on a card kept before it. */
+  draft?: { turn: string; yours: boolean } | null;
+  /** Lane 7 part 13: the reader's own call for who wins the season, in a game with one asked once, as far as they've seen: who, and
+   *  whether they've gone home. Absent with no such question or no call. */
+  winner?: { name: string; out: boolean } | null;
+  /** Over for the reader while others in it still have episodes to watch that can move it (Bingo, a game at your own pace): their names
+   *  (couch-hub.ts stillWatching). Absent when nobody has. */
+  waiting?: string[];
 }
 
 export interface Person {
@@ -418,6 +432,8 @@ export interface YourNumbers {
   /** The show you do best at: the most points per game. */
   bestShow: { showId: string; name: string; seasonId: string; artUrl: string | null } | null;
   called: number;
+  /** Lines you've called on bingo cards, every show (the gallery pass, part 3; the server adds it: couch-hub.ts). */
+  bingos?: number;
   /** Your best finish in a season that's over, and its game (the profile's row opens it). */
   bestFinish: { rank: string; label: string; /** Its own name (one name a game). */ name: string; gameName: string; seasonId: string; leagueId: string } | null;
 }

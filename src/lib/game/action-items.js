@@ -8,6 +8,8 @@ const StateLogic = require("./state-logic.js");
 const { pickAskOf } = require("./move-words.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const LineupDue = require("../sports/lineup-due.js");
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
+const { askedToReplace, seatDone } = require("./seat-done.js");
 
 // Everything in one league that's waiting on this player right now, as a pure function of league
 // state. Most urgent first: turns (others are waiting on you) before weekly choices (a deadline, but
@@ -54,8 +56,16 @@ function draftKindOf(state) {
 // or null (best ball, Outlast after its draft, Out of a hat: nothing of yours to set, so its plate says where you stand).
 function asksOf(state) {
   const p = StateLogic.piecesOf(state);
-  if (p.hasActiveRoster || p.hasWeeklyPicks || p.hasCalls || p.hasQuestions || p.hasDraftQuestions || p.hasBingo || p.hasGroupSlots) return "each";
+  // Best ball's lineup is its best scores, counted for you (lane 7 part 6: it said "each", so the Games row offered "Set your lineup").
+  if ((p.hasActiveRoster && !p.hasBestBall) || p.hasWeeklyPicks || p.hasCalls || p.hasQuestions || p.hasDraftQuestions || p.hasBingo || p.hasGroupSlots) return "each";
   return p.supportsFinalePredictions ? "finale" : null;
+}
+
+// Whether a game can still move for a seat, as far as it has watched (`seen`; left out, as it stands): not over, and not one they're out
+// of (seat-done.js). Home's hero leads with a show you play on (new/hub/next-show.ts; the main session, 2026-12-21).
+function playsOn(state, playerId, seen) {
+  if (!playerId || seatDone(state, playerId, seen)) return false;
+  return !StateLogic.gameOver(Number.isInteger(seen) ? StateLogic.GhostLogic.viewFor(state, playerId, seen) : state);
 }
 
 // A draft that waits for whoever runs the game (docs/design-round/draft-start-spec.md). One with a time set starts by itself then
@@ -201,21 +211,21 @@ function playerItems(state, playerId, seenThrough, now) {
   if (G.needsStart(state, playerId)) return [{ kind: "lateJoin", text: "Choose where to start", href: "/late-join" }];
   // A sport's season lineup is due by the live state, wherever this seat is (rule 2: it locks at the real starts for everyone), by the
   // reminder's own rule (lineup-due.js): never "All set" while the open week needs them.
-  const sport = LineupDue.sportLineup(state) ? sportLineupItems(state, playerId, now) : null;
+  const sport = LineupDue.sportLineup(state) ? sportLineupItems(state, playerId, seenThrough, now) : null;
   const withSport = (items) => (sport ? [...items.filter((it) => it.kind !== "lineup"), ...sport] : items);
   if (G.isCatchingUp(state, playerId)) {
     if (!Number.isInteger(seenThrough)) return sport ?? [];
     const view = G.viewFor(state, playerId, seenThrough);
     return withSport(liveItems(view, playerId).filter((it) => it.kind === "lineup" || it.kind === "pick"));
   }
-  return [...withSport(liveItems(state, playerId)), ...waiverItems(state, playerId, seenThrough)];
+  return [...withSport(liveItems(state, playerId, seenThrough)), ...waiverItems(state, playerId, seenThrough)];
 }
 
 // What a sport's season lineup needs of this player on its open week (lineup-due.js), as one move: `needs` for the words
 // (sports/lineup-words.ts), its deadline the first of their locks. The state needs its week's games and its people's injuries stamped
-// (server/sports/lineup-stamp.ts).
-function sportLineupItems(state, playerId, now) {
-  const read = LineupDue.lineupNeeds(state, playerId, now || Date.now());
+// (server/sports/lineup-stamp.ts). `seenThrough`: the seat's mark, for whether it can still score (seat-done.js, read by the rule).
+function sportLineupItems(state, playerId, seenThrough, now) {
+  const read = LineupDue.lineupNeeds(state, playerId, now || Date.now(), seenThrough);
   if (!read || !read.needs.length) return [];
   const { needs, episode } = read;
   const unset = needs[0].kind === "unset";
@@ -243,8 +253,15 @@ function waiverItems(state, playerId, seenThrough) {
   const W = StateLogic.WaiverLogic;
   const p = W.enabled(state) ? W.current(state) : null;
   if (!p || (Number.isInteger(seenThrough) && seenThrough < p.episode)) return [];
-  const owed = W.replacementsOwed(state, playerId, p);
+  const owed = askedToReplace(state, playerId, p, seenThrough);
   if (!owed.count) return [];
+  // A market or a cap nobody free fits (lane 7 part 3: The Market's "Fill a spot" stayed due with $8 to spend and every free player
+  // at 17 or more): no move Home can't let you make. The claim route refuses the same pairs (BudgetLogic.moveProblem).
+  if (StateLogic.MarketLogic.on(state) || StateLogic.BudgetLogic.cap(state) !== null) {
+    const prices = StateLogic.PriceLogic.prices(state);
+    const free = StateLogic.MidSeasonLogic.availableFor(state, playerId, "replace");
+    if (!free.some((c) => !StateLogic.BudgetLogic.moveProblem(state, playerId, owed.lossIds[0], typeof c === "string" ? c : c.id, prices))) return [];
+  }
   const names = owed.lossIds.map((id) => (StateLogic.getCastaway(state, id)?.name ?? "").split(" ")[0]).filter(Boolean);
   // Only when short (round e3m), the move is spots to fill: the engine pairs a claim with the oldest exits, so their names read as
   // news ("Replace Ana", out in Ep 2) while someone else had just gone.
@@ -271,10 +288,12 @@ function waiverItems(state, playerId, seenThrough) {
   return [{ kind: "pickup", text, href: `${base}/free-agency?drop=${encodeURIComponent(owed.lossIds[0])}`, by: p.closesAt, deadline: p.closesAt, detail: "free agency · first come", episode: p.episode }];
 }
 
-// The checks themselves, on whichever copy of the league the player is playing in.
-function liveItems(state, playerId) {
+// The checks themselves, on whichever copy of the league the player is playing in. A seat that can't score any more owes no lineup and
+// no pick (seat-done.js: read at its mark, so the ask going never tells someone behind that they're out).
+function liveItems(state, playerId, seenThrough) {
   const type = StateLogic.getLeagueType(state);
   const items = [];
+  const done = (type.hasActiveRoster || type.hasWeeklyPicks) && !!seatDone(state, playerId, seenThrough);
 
   // Draft: a snake-draft turn, or a blind draft still open to your picks (a draw, A10 part 3: nothing to do, the draw deals).
   if (type.hasRoster && StateLogic.isDraftStarted(state)) {
@@ -292,7 +311,7 @@ function liveItems(state, playerId) {
   }
 
   // Active Roster: this episode's lineup has open slots you could fill.
-  if (type.hasActiveRoster) {
+  if (type.hasActiveRoster && !done) {
     const ep = StateLogic.currentEpisode(state);
     if (ep && !StateLogic.ActiveRosterLogic.isLineupLocked(state, ep.id)) {
       const available = state.castaways.filter((c) => c.ownerIds.includes(playerId) && c.status !== "eliminated");
@@ -313,7 +332,7 @@ function liveItems(state, playerId) {
   }
 
   // Eliminator Pool: no pick yet for the upcoming episode, and someone left to pick.
-  if (type.hasWeeklyPicks) {
+  if (type.hasWeeklyPicks && !done) {
     const ep = StateLogic.pickEmUpcomingEpisode(state);
     if (
       ep &&
@@ -341,4 +360,4 @@ function liveItems(state, playerId) {
   return items;
 }
 
-module.exports = { actionItems, runnerItems, draftStartDue, draftNeeds, draftLate, draftKindOf, asksOf, resultsDueEpisode, resultsDueBy, resultsDueAt, resultsHref, waiversHref, dueAt, byDue };
+module.exports = { actionItems, runnerItems, draftStartDue, draftNeeds, draftLate, draftKindOf, asksOf, playsOn, resultsDueEpisode, resultsDueBy, resultsDueAt, resultsHref, waiversHref, dueAt, byDue };

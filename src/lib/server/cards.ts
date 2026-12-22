@@ -1,5 +1,5 @@
 import StateLogic from "@/lib/game/state-logic.js";
-import { actionItems, asksOf, resultsDueAt, runnerItems, type ActionItem } from "@/lib/game/action-items.js";
+import { actionItems, asksOf, playsOn, resultsDueAt, runnerItems, type ActionItem } from "@/lib/game/action-items.js";
 import { commissionerItems, type CommissionerItem } from "@/lib/game/commissioner-items";
 import { copyState } from "@/lib/game/copy-state.js";
 import { draftSoonOf, type DraftSoon } from "@/lib/game/draft-soon";
@@ -90,8 +90,11 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // 19: a surname keeps its suffix (lane 6 part 26: "Cook III", as the page says it), in a sport's matchup and result names.
 // 20: a squares game's pays' rule (lane 6 part 32: `squares.rule`), so the watch along pays the board at your own moment.
 // 21: a sports lineup due by the live week's one rule (lane 6 part 57: sports/lineup-due.js), its `needs` on the move and on its view.
-// 23: a sport's result's total asked as a question says so (`asked`, lane 6 part 59: "44 or fewer"), and an athlete's last name kept.
-export const CARDS_FORMAT = 23;
+// 22: a seat that can't score any more is asked for nothing (seat-done.js), and a pool's and couch teams' how at the end (lane 7 part 12).
+// 23: twice, one on each lane: a sport's result's total asked as a question says so (`asked`, lane 6 part 59: "44 or fewer"), and an
+// athlete's last name kept; `plays` (Home's hero), and the standing's words' new facts (lane 7 part 13).
+// 24: the two lanes merged (2026-12-21): a card kept at 23 by either says only its own half of the above.
+export const CARDS_FORMAT = 24;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).
@@ -131,6 +134,8 @@ export interface HomeList {
   calls: boolean;
   /** Whether it asks you something an episode (action-items.js asksOf): Home says "All set" only where it does. Absent on an older card. */
   asks?: "each" | "finale" | null;
+  /** Whether it can still move for this seat at the card's mark (action-items.js playsOn), for Home's hero. Absent on an older card. */
+  plays?: boolean;
   /** A sheet of questions: whether it keeps answers, a draft's finale predictions, and whether its questions are a fan's own calls. */
   sheet: { keeps: boolean; finale: boolean; call: boolean };
   /** Its sheet's move on Home (answers.ts homeSheetOf; null: none) at mark `at` (gameQuestions', ALL: everything), for a seat one account
@@ -1340,6 +1345,7 @@ export async function homeList(
     // What today's Weekly Calls, sheet and still-asking reads take of a state, by their own readers (BACKLOG 506).
     calls: hasCalls(s0),
     asks: asksOf(s0),
+    ...(player ? { plays: playsOn(s0, player, seen) } : {}),
     sheet: { keeps: keepsAnswers(s0), finale: finaleOn(s0), call: askedAsCalls(s0) },
     ...(sheetMove !== undefined ? { sheetMove } : {}),
     ask: { over: asked.over(), ownPace: asked.ownPace(), replay: asked.replay(), lj: player ? asked.late(player) : null },

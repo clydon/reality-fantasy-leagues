@@ -181,7 +181,12 @@ export function lengthsOf(spec: Spec | null, input: Input, gm: G): Length[] {
   // rest of the season; started in the playoffs, through the final alone.
   const reg = regularTo(input, spec);
   if (input.playoffs) out.splice(1, 0, ...(reg !== null ? [{ id: "regular", label: "Regular season", span: { from, to: reg } }] : []), { id: "final", label: `Through ${input.playoffs.final}`, span: { from, to: null } });
-  else out.splice(1, 0, { id: "rest", label: input.ownPace ? "The whole season" : "The rest of the season", span: { from, to: null } });
+  else {
+    out.splice(1, 0, { id: "rest", label: input.ownPace ? "The whole season" : "The rest of the season", span: { from, to: null } });
+    // The gallery pass (G2): the first view's Next 3, kept on the game's own screen while it differs from the rest.
+    const left = typeof input.total === "number" ? input.total - from + 1 : null;
+    if (!input.sport && (left === null || left > 4)) out.splice(1, 0, { id: "few", label: "The next 3", span: { from, to: from + 2 } });
+  }
   return out.map((l) => {
     if (!spec) return { ...l, ok: true, why: null, full: null };
     // A game in stages runs over its stages (withSpan moves only its first stage's start): any other length would look chosen and
@@ -203,6 +208,17 @@ export function withSpan(spec: Spec, span: Span): Spec {
     return { ...spec, stages };
   }
   return { ...spec, span: { from: span.from, to: span.to } };
+}
+/** Call the finale early on a run of no more than N + 1 episodes to the finale: its lock would be the game's first anyway
+ *  (AnswerLogic.closesAt never locks before it), so it's a call made before the game starts, said so ("Before it starts: Who
+ *  wins?", never "Before the last three episodes" on a game of three; BACKLOG 617). `early` and `closes` go; the finale settles it. */
+export function earlyFits(spec: Spec, span: Span, total: number | null | undefined): Spec {
+  const ask = (spec as { ask?: { early?: unknown; closes?: unknown }[] }).ask;
+  if (span.to !== null || typeof span.from !== "number" || typeof total !== "number" || !Array.isArray(ask)) return spec;
+  const left = total - span.from + 1;
+  const first = (q: { early?: unknown }) => Number.isInteger(q.early) && (q.early as number) + 1 >= left;
+  if (!ask.some(first)) return spec;
+  return { ...spec, ask: ask.map((q) => (first(q) ? Object.fromEntries(Object.entries(q).filter(([k]) => k !== "early" && k !== "closes")) : q)) } as Spec;
 }
 /** The engine's reason, shortened for a chip: its first clause. */
 export function shortWhy(why: string): string {
@@ -228,6 +244,8 @@ export function lengthId(span: Span | undefined, input: Input): string {
   const f = span.from;
   const t = span.to;
   if (typeof f === "number" && t === f) return "next";
+  // The gallery pass (G2): the first view's Next 3.
+  if (typeof f === "number" && f === input.from && t === f + 2 && !input.playoffs) return "few";
   // Step 2.7: a sport's season that goes on into its playoffs: through the final (no end), or its regular season.
   if (input.playoffs && typeof f === "number" && t === null) return "final";
   if (input.playoffs && typeof f === "number" && (t === input.playoffs.through || t === input.playoffs.fantasy)) return "regular";
@@ -302,6 +320,35 @@ export function stripOf(input: Input, span: Span): { cells: Cell[]; stages: { id
     }
   }
   return { cells, stages: stages.length > 1 ? runs : [] };
+}
+
+/** How long, up front (the gallery pass, gallery-pass-shape.md G2): the first view's runs, from where the season is. */
+export interface HowLong {
+  id: "next" | "few" | "rest";
+  /** The segment's word: "Just Ep 6", "Next 3", "Whole season", "Last 3", "To the finale". */
+  label: string;
+  span: Span;
+  /** The line under the segment: "Ep 6 to the finale · 9 episodes". */
+  line: string;
+}
+/** The runs a show's first view offers and the one preset: the whole run while more than four are left, the last N from four to
+ *  two, just the finale in finale week (the user, 2026-12-20: "it could come up as the show is about to end"). "Next 3" only while
+ *  it differs from the rest. An own-pace show counts from your own next episode (input.from is already yours). */
+export function howLongOf(input: Pick<Input, "from" | "total" | "ep" | "eps" | "names" | "listed">): { options: HowLong[]; preset: HowLong["id"] } {
+  const { from, total } = input;
+  const left = typeof total === "number" && total >= from ? total - from + 1 : null;
+  const eps = (n: number) => `${n} ${n === 1 ? input.ep : input.eps}`;
+  const day = shortDate(input.listed.find((e) => e.number === from)?.airAt ?? null);
+  if (left === 1) {
+    const one: HowLong = { id: "next", label: "The finale", span: { from, to: from }, line: `Just the finale${day ? ` · ${day}` : ""}` };
+    return { options: [one], preset: "next" };
+  }
+  // "Just Ep 6", never a bare "Ep 6": a bare episode reads as when, not as one episode (the step's cold read).
+  const options: HowLong[] = [{ id: "next", label: `Just ${epOf(input, from, "tag")}`, span: { from, to: from }, line: `Just ${epOf(input, from)}${day ? ` · ${day}` : ""}` }];
+  if (left === null || left > 4) options.push({ id: "few", label: "Next 3", span: { from, to: from + 2 }, line: `${epOf(input, from)} to ${epOf(input, from + 2)} · 3 ${input.eps}` });
+  const rest = left !== null && left <= 4 ? `Last ${left}` : from <= 1 ? "Whole season" : "To the finale";
+  options.push({ id: "rest", label: rest, span: { from, to: null }, line: `${epOf(input, from)} to the finale${left ? ` · ${eps(left)}` : ""}` });
+  return { options, preset: "rest" };
 }
 
 /** Start's line: the stretch and the first lock ("Episode 9 to the finale · picks by Wed 8 PM"). */

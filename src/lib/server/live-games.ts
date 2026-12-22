@@ -1,9 +1,13 @@
 import StateLogic from "@/lib/game/state-logic.js";
 import { castawayPoints } from "@/lib/game/classic-view";
-import { tableOf, type TableRow } from "@/lib/game/game-view";
+import { tableOf, weeksOf, type TableRow } from "@/lib/game/game-view";
+import { seasonBench } from "@/lib/game/lineup-night";
 import { compileGame } from "@/lib/game/game-page/compile";
-import { cutSide, leadOf, leadWords, lifeWords, matchOf, roundName, type LifeState, type MatchIn, type ModuleId } from "@/lib/game/modules";
+import { cutSide, endHowOf, firstNightWords, leadOf, leadWords, lifeWords, matchOf, roundName, togetherWords, type LifeState, type MatchIn, type ModuleId } from "@/lib/game/modules";
+import { asksWords as asksOf, isBank } from "@/lib/game/first-night";
 import { nextCut } from "@/lib/game/game-twists";
+import { num } from "@/lib/game/glance";
+import { playoffRun, runWords, wonFinal } from "@/lib/game/playoff-runs";
 import { teamEpisodeBreakdown } from "@/lib/game/team-episode-breakdown";
 import { draftState, type LiveResult } from "@/lib/game/live-results";
 import type { LeagueState } from "@/lib/game/types";
@@ -17,6 +21,7 @@ import { leagueCalls } from "./calls";
 import { groupColors } from "./desk-cast";
 import { groupsAt, scoreBook } from "./live-results";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
+import { seasonSchedules } from "./schedule";
 import type { LiveSeen } from "./live-results";
 
 // The live view's game cards (docs/PLAN-community-scoring.md slice 3b; the design: Round 2c's Elevator with bars, the user's pick):
@@ -38,6 +43,34 @@ export interface LiveGameRow {
   place: number;
   /** The game's own measure: points, a best streak, worth. */
   total: number;
+  /** The door's number in the game's unit where it isn't points (lane 7 part 4): "4 won", "$180", a record "2–0–2". */
+  shown?: string;
+  /** Cut from the game (Knockouts) or out of lives: the door says "Out" in the place's column. */
+  out?: boolean;
+  /** Couch teams: the seat's team. */
+  side?: string;
+  /** Head to head once the playoffs are seeded (lane 7 part 11): how far the seat went, as you've seen it ("Lost the final"), which is
+   *  what orders the ladder; `shown` (the record) goes under it. */
+  ran?: string;
+}
+
+/** How the door draws a game's ladder (lane 7 part 4, l7-p4-wa-shape.md): bars against the leader (points), the finish (a race) or none
+ *  (a record, episodes won, worth: the bar isn't the measure); the next cut as a line; head to head's game tonight; couch teams a row a team. */
+export interface LiveDoor {
+  bars: "leader" | "finish" | null;
+  to?: number | null;
+  cut?: { after: number; out: number } | null;
+  tonight?: { vs: string | null; bye: number | null } | null;
+  /** Head to head's final tonight, played without you (lane 7 part 11): its two and their points so far, for the row's people. */
+  final?: { playerId: string; userId: string | null; name: string; points: number }[] | null;
+  teams?: { id: string; place: number; points: number; you: boolean; seats: string[] }[] | null;
+  /** One line under the card's head (lane 7 part 5): a rule the ladder can't show ("Plus a tribe slot · yours: Toka"). */
+  note?: string | null;
+  /** A lineup game over before tonight (lane 7 part 10, bench-left at the end): each seat's season on the bench, in the ladder's order
+   *  (lib/game/lineup-night.ts seasonBench: what scored there that didn't count, and the episode it cost most). */
+  bench?: { playerId: string; points: number; most: { episode: number; points: number; faces: { name: string; points: number }[] } | null }[] | null;
+  /** The server's own: each row's extras for the door (never sent). */
+  row?: (r: TableRow) => Pick<LiveGameRow, "shown" | "out" | "side" | "ran">;
 }
 
 /** One castaway on a card: their name, points, and what scored them tonight (a lineup's) or their group (a team's). */
@@ -47,6 +80,9 @@ export interface LiveGameFace {
   sub: string;
   /** What scored most for them tonight (its event id): the card names it by its segment ("Reward"). */
   event?: string;
+  /** Lane 7 part 10 (a lineup's night on the watch along): every moment that counted for them tonight, in the show's words, with its
+   *  points from the game's own table (0 too), so the door can split it for, none and against (lib/game/lineup-night.ts). */
+  moments?: { label: string; points: number; type?: string }[];
 }
 
 /**
@@ -60,7 +96,7 @@ export type LiveGamePicture =
    *  as Picks' "Picked"): picked, but not who. */
   | { kind: "picks"; livesOf?: number | null; /** Fresh picks scored by their moments (lane 4, A21): each pick's points tonight, never a
      *  streak; `second` is the night's second pick. */ scored?: boolean; /** Co-op (lane 4, A27): tonight's answers (`castaway`: the answer,
-     *  sealed until the lock) and the couch's lives at your mark. */ coop?: { lives: number; of: number; question: string | null } | null; picks: { playerId: string; castaway: string | null; second?: string | null; streak: number; out: boolean; sealed?: boolean; lives?: number | null; runs?: boolean[]; /** Scored: each pick's points tonight, in the picks' order, and their sum. */ points?: number[]; total?: number }[] }
+     *  sealed until the lock) and the couch's lives at your mark. */ coop?: { lives: number; of: number; question: string | null; /** The couch's result once the game's over (lane 7 part 5). */ result?: "won" | "lost" | null } | null; picks: { playerId: string; castaway: string | null; second?: string | null; streak: number; out: boolean; sealed?: boolean; lives?: number | null; runs?: boolean[]; /** A pool's extras still held (lane 7 part 5), for the door: "1 mulligan left", "a buyback left", "1 mulligan and a buyback left". */ extra?: string | null; /** The one that can save you tonight, for the row (Home's rule, A11): a mulligan unspent, or on the last life a buyback. */ save?: string | null; /** Scored: each pick's points tonight, in the picks' order, and their sum. */ points?: number[]; total?: number }[] }
   /** Lane 5 (C20, C21): a game scored by the show's calls, or by bingo cards: tonight's calls or card are the calls' and the card's
    *  own reads (the client's, at your moment), so the picture only names which. */
   | { kind: "calls"; episode: number }
@@ -85,6 +121,8 @@ export interface LiveGame {
   life: { state: LifeState; line: string; chip: string } | null;
   /** The season's places (a lineup game's; the others' `rows` are the season's already). */
   season: LiveGameRow[];
+  /** The door's ladder (lane 7 part 4); absent where the card draws as before. */
+  door?: LiveDoor;
   /** Lane 3 part 3 (season-calls): your season call made ("Who wins?": the person, and whether they're out in the draft of
    *  tonight), so the finale's row says it; null without one made. */
   call?: { name: string; out: boolean } | null;
@@ -98,6 +136,9 @@ export interface LiveGames {
    *  id; only each game's newest eight results you can count, so a long night's read stays cheap. */
   moved: Record<string, Record<string, number>>;
 }
+
+/** A row's door extras, only those it has (a row of a points game carries none). */
+const doorRow = (x: Pick<LiveGameRow, "shown" | "out" | "side" | "ran"> | undefined): Pick<LiveGameRow, "shown" | "out" | "side" | "ran"> => ({ ...(x?.shown ? { shown: x.shown } : {}), ...(x?.ran ? { ran: x.ran } : {}), ...(x?.out ? { out: true } : {}), ...(x?.side ? { side: x.side } : {}) });
 
 /** The results you can count, as the rules take them: uncovered (yours, or opened) and counting. */
 function countable(seen: LiveSeen[]): (Pick<LiveResult, "kind" | "moment" | "method" | "people" | "units" | "group" | "on" | "onMoment" | "member" | "votes" | "slot"> & { id: string })[] {
@@ -160,7 +201,7 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[]): LiveGamePic
         const b = teamEpisodeBreakdown(draft, ep.id, r.playerId);
         const face = (l: (typeof b.started)[number]) => {
           const why = [...l.items].filter((i) => i.points !== 0).sort((x, y) => Math.abs(y.points) - Math.abs(x.points))[0];
-          return { name: l.c.name, points: l.points, sub: why?.label ?? "nothing yet", ...(why?.type ? { event: why.type } : {}) };
+          return { name: l.c.name, points: l.points, sub: why?.label ?? "nothing yet", ...(why?.type ? { event: why.type } : {}), moments: l.items.map((i) => ({ label: i.label, points: i.points, ...(i.type ? { type: i.type } : {}) })) };
         };
         return { playerId: r.playerId, total: b.total, faces: b.started.map(face), bench: b.benched.map(face) };
       }),
@@ -186,7 +227,8 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[]): LiveGamePic
   }
   if (pieces.hasWeeklyPicks && !StateLogic.PickEmLogic.byMoments(draft)) {
     if (!ep) return null;
-    const livesOf = StateLogic.PickEmLogic.parts(draft)?.lives ?? null;
+    const parts = StateLogic.PickEmLogic.parts(draft) as { lives?: number | null; mulligans?: number | null; buyback?: { times: number } | null } | null;
+    const livesOf = parts?.lives ?? null;
     return {
       kind: "picks",
       livesOf: typeof livesOf === "number" && Number.isInteger(livesOf) && livesOf > 0 ? livesOf : null,
@@ -194,7 +236,16 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[]): LiveGamePic
         const pick = StateLogic.pickEmPickFor(draft, ep.id, r.playerId) as { castawayId: string; second?: string } | null;
         // The door's row a person (lane 4, A14): the last five decided nights before tonight, kept or broken, and the lives left.
         const runs = r.picks.filter((k) => k.episode < n && k.correct !== null).slice(-5).map((k) => (k.correct === true || !!k.forgiven || !!k.skipped) && !k.lifeLost);
-        const mine = { runs, lives: r.lives ?? null };
+        // The extra still held while it can save them (Home's rule, A11): a mulligan unspent; on the last life, a buyback unspent.
+        const h = parts ? (StateLogic.pickEmHistory(draft, r.playerId) as { mulligans?: number; buybacks?: number; lives?: number }) : null;
+        const ml = parts?.mulligans ? Math.max(0, h?.mulligans ?? parts.mulligans) : 0;
+        const bb = parts?.buyback ? Math.max(0, h?.buybacks ?? parts.buyback.times) : 0;
+        const spent = r.outAt != null || r.lives === 0;
+        const mulls = ml > 0 ? `${ml} ${ml === 1 ? "mulligan" : "mulligans"}` : null;
+        const buys = bb > 0 ? (bb === 1 ? "a buyback" : `${bb} buybacks`) : null;
+        const extra = spent || (!mulls && !buys) ? null : `${[mulls, buys].filter(Boolean).join(" and ")} left`;
+        const save = spent ? null : mulls ? `${mulls} left` : r.lives === 1 && buys ? `${buys.charAt(0).toUpperCase()}${buys.slice(1)} left` : null;
+        const mine = { runs, lives: r.lives ?? null, extra, save };
         // One sealed gate (A4): another's pick shows once the episode's lock has passed by the real clock (watching on your own clock
         // before it airs, it's only "Picked").
         if (pick && !r.you && ep.airsAt && Date.parse(ep.airsAt) > Date.now()) return { playerId: r.playerId, castaway: null, streak: r.week ?? 0, out: false, sealed: true, ...mine };
@@ -238,33 +289,67 @@ function pictureOf(draft: LeagueState, n: number, rows: TableRow[]): LiveGamePic
   return null;
 }
 
-/** A game's lead and lifecycle words over the season as you've seen it, tonight's counted results in (the game-type plan's composer). */
-function leadOfLive(draft: LeagueState, season: TableRow[], n: number, coop: { lives: number; result: "won" | "lost" | null } | null = null, byCalls = false): Pick<LiveGame, "lead" | "life"> {
+/** A game's first night in its own terms (lane 7 part 4): modules.ts firstNightWords, with who you're with in couch teams. */
+function firstNight(leadId: ModuleId, x: { draft: LeagueState; season: TableRow[]; match: MatchIn | null; raceTo: number | null; cutAfter: number | null; coop: { lives: number } | null; asks?: string | null }): string {
+  const me = x.season.find((r) => r.you) ?? null;
+  const mates = leadId === "teams" && me?.side ? x.season.filter((r) => !r.you && r.side?.id === me.side!.id).map((r) => r.name) : [];
+  return firstNightWords({ lead: leadId, match: x.match, mates, raceTo: x.raceTo, cutAfter: x.cutAfter, coop: x.coop, asks: x.asks, playing: x.season.length });
+}
+
+/** A game's lead and lifecycle words over the season as you've seen it, tonight's counted results in (the game-type plan's composer),
+ *  said as Home's glance says them (couch-hub.ts glanceOfStanding; lane 7 part 4): episodes won counted, couch teams by the team, the
+ *  cut with its episode, the end's "Your team won" and "The couch won", and tonight first (head to head's bye or game). `stage`: a game
+ *  in stages' stage tonight, named before the fact ("New draft · 2.5 points behind Riley"). `view`: the league as you've seen it, through
+ *  the episode before this one: what's settled (whether it's over, how far each seat went, who's next) is read there, never in tonight's
+ *  draft, where the first moment scored read as the final's result (lane 7 part 11: "Jordan won" 15 minutes into it). */
+function leadOfLive(draft: LeagueState, view: LeagueState, season: TableRow[], n: number, coop: { lives: number; result: "won" | "lost" | null } | null = null, byCalls = false, stage: string | null = null, seasonLast: number | null = null): Pick<LiveGame, "lead" | "life"> & { door: LiveDoor } {
   const page = compileGame(StateLogic.gameOf(draft) as unknown as Record<string, unknown>);
   const leadId = leadOf(page);
   const outIds = new Set(season.filter((r) => r.outAt != null || r.lives === 0).map((r) => r.playerId));
   // Head to head (BACKLOG 572.2, l2-shape.md §D): tonight's matchup at your moment, its score as counted so far ("Riley · up 3").
   const seat = season.find((r) => r.you)?.playerId ?? null;
   const mv = seat && StateLogic.MatchupLogic.on(draft) ? StateLogic.MatchupLogic.view(draft, seat) : null;
+  const seen = mv && seat ? StateLogic.MatchupLogic.view(view, seat) : null;
   const nameOf = (id: string) => season.find((r) => r.playerId === id)?.name ?? null;
   let match: MatchIn | null = null;
   let live: { you: number; them: number } | null = null;
-  if (mv) {
+  let finalNow: string | null = null;
+  let final: NonNullable<LiveDoor["final"]> = [];
+  if (mv && seen) {
     const played = mv.last && mv.last.episode === n ? mv.last : null;
-    const tonight = played ?? (mv.next && mv.next.episode === n ? mv.next : null);
-    match = matchOf(mv, seat, nameOf);
+    const tonight = played ?? (seen.next && seen.next.episode === n ? seen.next : null);
+    match = matchOf(seen, seat, nameOf);
     if (tonight?.opponent && match) {
       live = { you: played?.points ?? 0, them: played?.against ?? 0 };
       match = { ...match, next: nameOf(tonight.opponent), round: tonight.round != null && mv.playoffs ? roundName(tonight.round, mv.playoffs.rounds) : null };
     }
+    // The final being played: its two and their points so far, on the ladder for everyone and in the row of whoever's out of it ("The
+    // final: Alex 3, Jordan 1.5").
+    const po = mv.playoffs;
+    const fin = po && po.bracket.length === po.rounds ? po.bracket[po.rounds - 1] : null;
+    const g = fin?.episode === n ? fin.games[0] : null;
+    const [a, b] = [g?.a, g?.b].map((id) => (id ? (nameOf(id)?.split(" ")[0] ?? null) : null));
+    if (match?.out && g && a && b) finalNow = fin!.played ? `The final: ${a} ${num(g.aPoints ?? 0)}, ${b} ${num(g.bPoints ?? 0)}` : `The final: ${a} and ${b}`;
+    const two = g && a && b ? ([[g.a!, g.aPoints], [g.b!, g.bPoints]] as const).map(([id, points]) => ({ row: season.find((r) => r.playerId === id), points: points ?? 0 })) : [];
+    if (two.length && two.every((t) => t.row)) final = two.map((t) => ({ playerId: t.row!.playerId, userId: t.row!.userId, name: t.row!.name, points: t.points }));
   }
   // A cut to come (a guillotine): your side of it after tonight's episode, as the page's plate says it ("At risk · 1 point from safe").
   const rule = StateLogic.KnockoutLogic.parts(draft)?.cuts?.[0];
-  const cut = rule && seat && !outIds.has(seat) && nextCut(rule, StateLogic.GhostLogic.startFor(draft, seat) ?? 1, n - 1, StateLogic.endEpisode(draft) ?? StateLogic.lastEpisode(draft)) ? cutSide(season.map((r) => ({ value: r.total, you: r.you, out: outIds.has(r.playerId) })), rule.out) : null;
+  const lastEp = StateLogic.endEpisode(draft) ?? StateLogic.lastEpisode(draft);
+  const coming = rule ? nextCut(rule, StateLogic.GhostLogic.startFor(draft, seat ?? "") ?? 1, n - 1, lastEp) : null;
+  const side = rule && seat && !outIds.has(seat) && coming ? cutSide(season.map((r) => ({ value: r.total, you: r.you, out: outIds.has(r.playerId) })), rule.out) : null;
+  // The cut's episode with it, as Home and the slide say it ("1 point from safe · cut after Ep 6").
+  const cut = side ? { ...side, after: coming?.after ?? null } : null;
+  // A game won by episodes won: each seat's count (the table's total is its points: the row said "21 episodes won").
+  const weeksWon = StateLogic.gameOf(draft).rank.by === "weeks" ? new Map(StateLogic.computeScores(draft).map((r) => [r.playerId, r.weeks?.won ?? 0])) : null;
+  // Couch teams: a seat's place is its team's (the row read seat by seat: "3rd · tied with 2 others").
+  const placeOf = (r: TableRow) => r.side?.place ?? r.place;
   const words = leadWords({
     lead: leadId,
     cut,
-    seats: season.map((r) => ({ name: r.name, place: r.place, value: r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you, out: outIds.has(r.playerId), lives: r.lives ?? null, record: r.record ?? null })),
+    tonight: true,
+    finalNow,
+    seats: season.map((r) => ({ name: r.name, place: placeOf(r), value: weeksWon ? (weeksWon.get(r.playerId) ?? 0) : r.record ? r.record.wins + r.record.ties / 2 : r.total, you: r.you, out: outIds.has(r.playerId), lives: r.lives ?? null, record: r.record ?? null, side: r.side ? { id: r.side.id, points: r.side.points } : null })),
     raceTo: page.facts.raceTo,
     unit: page.main === "card" ? "lines" : byCalls ? "calls" : page.rank === "worth" ? "worth" : "points",
     match,
@@ -273,31 +358,85 @@ function leadOfLive(draft: LeagueState, season: TableRow[], n: number, coop: { l
   });
   // No place before a point (lane 5's end: Long Game's chip said "1st" with every call waiting on the finale): a game of season calls
   // says when it scores; any other points game nobody has scored in yet, that nobody has.
-  const scoreless = leadId === "points-race" && season.length > 1 && season.every((r) => !r.total && !r.record && r.lives == null) && !coop;
+  // A bank where everyone still holds what they started with (the check: "1st" beside "New", every seat "1st · 500") is level too.
+  const bankStart = (StateLogic.gameOf(draft) as unknown as { score?: { bank?: { start?: number } | null } }).score?.bank?.start ?? 0;
+  const scoreless = leadId === "points-race" && season.length > 1 && season.every((r) => (r.total === 0 || r.total === bankStart) && r.total === season[0].total && !r.record && r.lives == null) && !coop;
   const seasonOnly = page.questions.length > 0 && page.questions.every((q) => q.section === "once");
-  const lead = scoreless
+  const lead0 = scoreless
     ? { module: leadId, line: seasonOnly ? "Points at the finale" : "No points yet", chip: seasonOnly ? "Finale" : "New", fact: seasonOnly ? "Points at the finale" : "No points yet" }
     : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
+  const lead = stage ? { ...lead0, fact: `${stage} · ${lead0.fact.charAt(0).toLowerCase()}${lead0.fact.slice(1)}` } : lead0;
+  // The door's ladder: its unit on each row where it isn't points, the bars where they're the measure, the cut, tonight's game, teams.
+  const still = season.filter((r) => !outIds.has(r.playerId)).length;
+  const cutN = rule && coming?.after != null ? (rule.out === "half" ? Math.floor(still / 2) : Number(rule.out) || 0) : 0;
+  const sides = new Map<string, { id: string; place: number; points: number; you: boolean; seats: string[] }>();
+  for (const r of season) {
+    if (!r.side) continue;
+    const t = sides.get(r.side.id) ?? { id: r.side.id, place: r.side.place, points: r.side.points, you: false, seats: [] };
+    t.seats.push(r.playerId);
+    t.you ||= r.you;
+    sides.set(r.side.id, t);
+  }
+  // A bank (lane 7 part 5): its standing is the bank, whole, never a points race with bars.
+  const bank = isBank(draft);
+  // Group slots: the slot said once under the card's head, with the group you hold (the show's own word for a group).
+  const slotCfg = StateLogic.GroupSlotLogic.config(draft) as { slots?: number } | null;
+  let note: string | null = null;
+  if (slotCfg && seat) {
+    const word = String((StateLogic.formatOf(draft) as { terms?: { tribe?: string } }).terms?.tribe ?? "group").toLowerCase();
+    const held = StateLogic.GroupSlotLogic.standing(draft, seat, 0, n) as { pick: string | null; status: string };
+    const name = held.pick && held.status !== "dropped" ? (draft.tribes ?? []).find((t) => t.id === held.pick)?.name : null;
+    note = `Plus a ${word} slot · ${name ? `yours: ${name}` : "yours is empty"}`;
+  }
+  const door: LiveDoor = {
+    note,
+    bars: leadId === "race" ? "finish" : bank || leadId === "head-to-head" || leadId === "weeks-won" || leadId === "worth" ? null : "leader",
+    to: leadId === "race" ? (page.facts.raceTo ?? null) : null,
+    cut: cutN > 0 && coming?.after != null && still > cutN ? { after: coming.after, out: cutN } : null,
+    tonight: mv && seat ? { vs: match?.next ?? null, bye: match?.bye ?? null } : null,
+    final: match?.out && final.length ? final : null,
+    teams: leadId === "teams" && sides.size ? [...sides.values()].sort((a, b) => a.place - b.place || b.points - a.points) : null,
+  };
+  // Each row's number in the unit where it isn't points, as the slide's ladder says it ("2–0–2", "4 won", "$180").
+  const shown = (r: TableRow): string | undefined =>
+    leadId === "head-to-head" ? `${r.record?.wins ?? 0}–${r.record?.losses ?? 0}–${r.record?.ties ?? 0}` : weeksWon ? `${weeksWon.get(r.playerId) ?? 0} won` : bank ? Math.round(r.total).toLocaleString("en-US") : leadId === "worth" ? `$${(Math.round(r.total * 10) / 10).toLocaleString("en-US")}` : undefined;
+  const ran = (r: TableRow) => {
+    const run = seen ? playoffRun(seen.playoffs, r.side?.id ?? r.playerId) : null;
+    // Tonight's points in the final beside it: what puts one over the other so far (the check: two rows "In the final", 1st and 2nd).
+    const tonight = run?.how === "in" ? final.find((f) => f.playerId === r.playerId) : null;
+    return run ? [runWords(run), tonight ? num(tonight.points) : null].filter((x) => x != null).join(" · ") : undefined;
+  };
+  door.row = (r: TableRow) => ({ shown: shown(r), ran: ran(r), out: outIds.has(r.playerId) || undefined, side: r.side?.id });
   const start = StateLogic.GhostLogic.startFor(draft, season.find((r) => r.you)?.playerId ?? "") || 1;
-  const last = StateLogic.lastEpisode(draft);
+  // The game's last episode: where it ends early or by its span, else the season's last (the finale read as mid-season without it).
+  const last = StateLogic.lastEpisode(view) ?? StateLogic.endEpisode(view) ?? seasonLast;
   let state: LifeState = "mid";
-  if (StateLogic.gameOver(draft)) state = "end";
+  if (StateLogic.gameOver(view)) state = "end";
   else if (start > n) state = "before";
   // A game's first night at your moment, before anyone in it has scored: "New", never a place everyone shares.
-  else if (start === n && season.every((r) => r.total === 0)) return { lead, life: { state: "before", line: `First night · ${season.length} playing`, chip: "New" } };
+  else if (start === n && season.every((r) => r.total === 0)) return { lead, door, life: { state: "before", line: `First night · ${firstNight(leadId, { draft, season, match, raceTo: page.facts.raceTo ?? null, cutAfter: cut?.after ?? null, coop, asks: asksOf(draft) })}`, chip: "New" } };
   else if (last != null && n === last) state = "final";
-  if (state === "mid") return { lead, life: null };
-  const me = season.find((r) => r.you) ?? null;
-  const top = season.filter((r) => r.place === 1);
+  if (state === "mid") return { lead, door, life: null };
+  const me0 = season.find((r) => r.you) ?? null;
+  const me = me0 ? { ...me0, place: placeOf(me0) } : null;
+  const top = season.filter((r) => placeOf(r) === 1);
+  // How it was won, as Home and the Games row say it (couch-hub.ts): "reached 50 first", "won the final", "won by 6 points".
+  const how = state === "end" ? endHowOf({ lead: leadId, seats: season.map((r) => ({ place: placeOf(r), value: weeksWon ? (weeksWon.get(r.playerId) ?? 0) : r.total, lives: r.lives ?? null, out: outIds.has(r.playerId), side: r.side ? { id: r.side.id, points: r.side.points } : null })), coop, unit: bank ? "bank" : page.main === "card" ? "lines" : byCalls ? "calls" : page.rank === "worth" ? "worth" : "points", raceTo: page.facts.raceTo, cut: !!rule, final: !!seen && wonFinal(seen.playoffs) }) : null;
   const w = lifeWords({
     life: state,
     game: "",
     starts: start,
     playing: season.length,
     winners: top.map((r) => (r.you ? "You" : r.name)),
-    you: me ? { place: me.place, tied: season.some((r) => r !== me && r.place === me.place), won: me.place === 1 } : null,
+    how,
+    you: me ? { place: me.place, tied: season.some((r) => r.playerId !== me.playerId && placeOf(r) === me.place && r.side?.id !== me.side?.id), won: me.place === 1 } : null,
   });
-  return { lead, life: { state, line: w.line, chip: w.chip } };
+  // A game won together says so at its end, as Home and the slide do ("The couch won", "Your team won").
+  const together = state === "end" ? togetherWords({ how, coop, teams: leadId === "teams" ? season.map((r) => ({ name: r.name, place: placeOf(r), side: r.side?.id ?? null, you: r.you })) : null }) : null;
+  // The finale is the episode you're watching (lane 7 part 4): "Finale · 2 points behind Jordan", never "Finale next".
+  // A playoff round leads its own line ("Final · up 3 on Jordan", "The final: Alex 3, Jordan 1.5").
+  const finale = state !== "final" ? null : (live && match?.round) || finalNow ? lead0.fact : `Finale · ${lead0.fact.charAt(0).toLowerCase()}${lead0.fact.slice(1)}`;
+  return { lead, door, life: { state, line: together ?? finale ?? w.line, chip: w.chip } };
 }
 
 export async function liveGames(userId: string, seasonId: string, n: number, couchId: string | null, seen: LiveSeen[]): Promise<LiveGames> {
@@ -322,7 +461,17 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
   // A game in stages is one game here (lane 3 part 5: the watch along listed it and each stage, its own chip "1st · tied" off its own
   // empty table): its stages are left out, and the game reads its overall through the stages' walk at your mark, as its page does.
   // (Tonight's live points in its current stage don't move the overall until results: BACKLOG 579.)
+  // The season's last episode (a game without its own end finishes with it: its finale is the season's, as Home reads it).
+  const seasonLast = (await seasonSchedules([seasonId])).get(seasonId)?.episodeCount ?? null;
   const stageIds = new Set(leagues.filter((l) => (states.get(l.id) as LeagueState | undefined)?.settings?.stageOf).map((l) => l.id));
+  // Each stage's own name and episodes, for its game's row (lane 7 part 4: "New draft · 2.5 points behind Riley").
+  const stageSpans = leagues
+    .filter((l) => stageIds.has(l.id))
+    .map((l) => {
+      const st = StateLogic.migrateLeagueState(structuredClone(states.get(l.id))) as LeagueState;
+      return { of: (st.settings as { stageOf?: string }).stageOf ?? "", name: l.name.split(" · ").slice(1).join(" · ") || l.name, from: (StateLogic.startEpisode(st) as number | null) ?? 1 };
+    });
+  const stageTonight = (id: string) => stageSpans.filter((s) => s.of === id && s.from <= n).sort((a, b) => b.from - a.from)[0]?.name ?? null;
   for (const id of stageIds) leagues.splice(leagues.findIndex((l) => l.id === id), 1);
   const walks = new Map(
     await Promise.all(
@@ -374,8 +523,12 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
       return { rows: picture?.kind === "lineup" ? tonightOf(t, picture) : t, season: t, picture };
     };
     const table = (with_: typeof counted): TableRow[] => ranked(draftState(view, n, with_, cast, postMerge)).rows;
-    const drafted = draftState(view, n, counted, cast, postMerge);
-    const { rows, season, picture: shaped } = ranked(drafted);
+    // A game over before tonight (a short game; lane 7 part 5) has no tonight: its ladder is the season's, never tonight's lineups' (part
+    // 11: a head to head's end ranked everyone on the points of a night it didn't play).
+    const over = StateLogic.gameOver(view);
+    const drafted = over ? view : draftState(view, n, counted, cast, postMerge);
+    const { rows: nightly, season, picture: shaped } = ranked(drafted);
+    const rows = over ? season : nightly;
     // Co-op (lane 4, A27): the couch's lives at your mark (its answers walked as the page walks them) and tonight's answers, another's
     // sealed until the episode's lock (A4's one gate), for the chip's hearts, the row's "Your answer" and the door's rows.
     const walk = StateLogic.piecesOf(view).hasCoop ? StateLogic.AnswerLogic.walk(view, answersOf(l.id), StateLogic.AnswerLogic.facts(view)) : null;
@@ -398,13 +551,22 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
       : out
         ? { kind: out.kind, episode: n }
         : (shaped ?? (StateLogic.piecesOf(view).hasQuestions ? { kind: "sheet", episode: n } : null));
-    const { lead, life } = leadOfLive(drafted, season, n, coop ? { lives: coop.lives, result: coop.result } : null, out?.kind === "calls");
-    const rowOf = (r: TableRow): LiveGameRow => ({ playerId: r.playerId, userId: r.userId, name: r.name, color: view.players.find((p) => p.id === r.playerId)?.color ?? "#75708a", you: r.you, rank: r.rank, place: r.place, total: r.total });
+    const { lead, life, door: { row: extras, ...door } } = leadOfLive(drafted, view, season, n, coop ? { lives: coop.lives, result: coop.result } : null, out?.kind === "calls", stageTonight(l.id), seasonLast);
+    // A game over has no picks, answers or calls tonight, only how it ended (co-op keeps the couch's hearts with its result).
+    // A lineup game over (lane 7 part 10): the season's bench for each seat, for the door (its tonight is gone).
+    if (over && StateLogic.piecesOf(view).hasActiveRoster) {
+      const nameOf = (id: string) => view.castaways.find((c) => c.id === id)?.name ?? "";
+      door.bench = season.map((r) => ({ playerId: r.playerId, ...seasonBench(weeksOf(view, r.playerId).map((w) => ({ episode: w.episode, bench: w.bench.map((b) => ({ name: nameOf(b.id), points: b.points })) }))) }));
+    }
+    const pictured: LiveGamePicture | null = over ? (picture?.kind === "picks" && picture.coop ? { ...picture, coop: { ...picture.coop, result: coop?.result ?? null }, picks: [] } : null) : picture;
+    const rowOf = (r: TableRow): LiveGameRow => ({ playerId: r.playerId, userId: r.userId, name: r.name, color: view.players.find((p) => p.id === r.playerId)?.color ?? "#75708a", you: r.you, rank: r.rank, place: r.place, total: r.total, ...doorRow(extras?.(r)) });
     // What each result is worth to you (your first game's: the line's +1.5; every game's newest eight: the moment card's "LL +5"),
     // as the draft with it less the draft without it.
     const mine = (t: TableRow[]) => t.find((r) => r.you)?.total ?? 0;
     const all = mine(rows);
-    for (const r of i === 0 ? counted : counted.slice(-8)) {
+    // Nor does a night move a head to head you're out of (the check: "Rivals +1.5" for a seat beaten in the semifinal).
+    const run = StateLogic.MatchupLogic.on(view) ? playoffRun(StateLogic.MatchupLogic.view(view, l.player_id)?.playoffs, StateLogic.MatchupLogic.sideOf(view)(l.player_id)) : null;
+    for (const r of over || (run && run.how !== "in") ? [] : i === 0 ? counted : counted.slice(-8)) {
       const d = all - mine(table(counted.filter((x) => x.id !== r.id)));
       if (!d) continue;
       const v = Math.round(d * 100) / 100;
@@ -419,15 +581,18 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
       leagueId: l.id,
       name: l.name,
       call: callee ? { name: callee.name, out: callee.status !== "active" } : null,
-      measure: picture?.kind === "lineup" ? "tonight" : out ? (out.kind === "card" ? "lines" : "right") : measureOf(view),
-      picture,
+      measure: pictured?.kind === "lineup" ? "tonight" : out && !over ? (out.kind === "card" ? "lines" : "right") : measureOf(view),
+      picture: pictured,
       rows: rows.map(rowOf),
       lead,
       life,
-      season: picture?.kind === "lineup" ? season.map(rowOf) : [],
+      door,
+      season: pictured?.kind === "lineup" ? season.map(rowOf) : [],
     };
   });
-  return { games, yours, moved };
+  // Games still playing first; a game over before tonight after them (lane 7 part 5).
+  const ended = (g: LiveGame) => (g.life?.state === "end" ? 1 : 0);
+  return { games: [...games].sort((a, b) => ended(a) - ended(b)), yours, moved };
 }
 
 /** What locks when you start an episode (Round 2k's start sheet): each of your couch games on the season with a move for it, and what you've set. */

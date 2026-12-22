@@ -64,6 +64,20 @@ function againstCouch(r: TriviaRound, score: number, of: number): string {
   return `${best.name} still holds the couch record`;
 }
 
+/** "This season: you 3 of 6 right · Riley leads with 5", or "the most on the couch". */
+function seasonLine(people: NonNullable<TriviaRound["tally"]>["people"]): string {
+  const you = people.find((p) => p.you);
+  const top = people[0];
+  if (!you) return `This season: ${top.name} leads with ${top.right} right`;
+  const mine = `This season: you ${you.right} of ${you.of} right`;
+  if (people.length < 2) return mine;
+  if (top.you || top.right === you.right) {
+    const level = people.filter((p) => !p.you && p.right === you.right);
+    return level.length ? `${mine}, level with ${level[0].name} at the top` : `${mine}, the most on the couch`;
+  }
+  return `${mine} · ${top.name} leads with ${top.right}`;
+}
+
 function TriviaSheet({ target, onOpenChange }: { target: TriviaTarget | null; onOpenChange: (open: boolean) => void }) {
   const open = !!target;
   const q = useTrivia(target?.seasonId ?? null, target?.couchId ?? null, open);
@@ -124,7 +138,7 @@ function Round({ target, r }: { target: TriviaTarget; r: TriviaRound }) {
     return (
       <div data-trivia-sheet data-trivia-done className="pb-2">
         <div className="nd-beat py-2 text-center">
-          <b data-trivia-score className="type-num block text-[96px] leading-none text-chyron-line">
+          <b data-trivia-score className="type-num block text-[96px] leading-none">
             {score}/{of}
           </b>
           <p className="mt-1.5 text-[17px] font-semibold" data-trivia-against>
@@ -136,6 +150,11 @@ function Round({ target, r }: { target: TriviaTarget; r: TriviaRound }) {
                 .slice(0, 3)
                 .map((p) => `${p.name} ${p.score}`)
                 .join(" · ")}
+            </p>
+          )}
+          {r.tally && (
+            <p className="mt-1 text-detail text-muted-foreground" data-trivia-tally-line>
+              {seasonLine(r.tally.people)}
             </p>
           )}
         </div>

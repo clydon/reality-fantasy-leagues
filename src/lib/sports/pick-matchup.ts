@@ -1,3 +1,4 @@
+import type { MostFacts } from "./game-asks";
 import type { ProjectedPlayer } from "./projections";
 import type { TeamSeason } from "./season-averages";
 import { MONEYLINE } from "./matchup";
@@ -26,6 +27,8 @@ export interface MatchupScheduleGame {
 export interface MatchupRosterPlayer {
   id: string;
   name: string;
+  /** Their last name as the roster gives it (lane 6 part 53), for their surname; absent when it gives none. */
+  last?: string | null;
   position: string | null;
   /** Their headshot, when the roster has one (a face goes with the name). */
   photo?: string | null;
@@ -103,6 +106,9 @@ export interface PickMatchup {
   line: { favorite: string | null; by: number | null; even: boolean; total: number | null } | null;
   /** Each side's players' projected yards for this game, where the league has projections (lib/sports/projections.ts playersOf). */
   players?: ProjectedPlayer[];
+  /** Who each of the matchup screen's most questions is between (ask-people.ts), before it starts; absent once it has, and for a sport
+   *  that asks none. */
+  most?: MostFacts[];
   /** Away first, home second. */
   sides: [MatchupSide, MatchupSide];
   /** Their finals against each other this season, the newest first: the winner's id (null for a tie) and the score, winner first. */

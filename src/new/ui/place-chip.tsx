@@ -8,11 +8,13 @@
  * naming who shares it, the fact beside it now names only who). `form` null: its seats haven't loaded, a quiet block holds its place,
  * never a guess. `roll`: the numeral rolls in once (after a reveal).
  */
-export function PlaceChip({ form, tone = "ink", roll = false }: { form: string | null; tone?: "ink" | "good"; roll?: boolean }) {
+export function PlaceChip({ form, tone = "ink", roll = false }: { form: string | null; tone?: "ink" | "good" | "muted" | "danger"; roll?: boolean }) {
   if (form == null) return <span aria-hidden data-place-chip="" className="block h-[22px] w-[34px] rounded-[2px] bg-secondary" />;
   const tied = /^Tied (?=\d)/.test(form.trim());
   const m = /^(\d+(?:\.\d+)?)(st|nd|rd|th)?(?: (.+))?$/.exec(form.trim().replace(/^Tied /, ""));
-  const ink = tone === "good" ? "text-good" : "text-foreground";
+  // "muted": a finish in the Games sheet's Archive (lane 7 part 6), quiet beside the games still playing.
+  // "danger": what can still be lost ("At risk", "1 life"), in Live Red as Home's row has it (part 13).
+  const ink = tone === "good" ? "text-good" : tone === "danger" ? "text-live" : tone === "muted" ? "text-muted-foreground" : "text-foreground";
   if (!m)
     return (
       <b aria-hidden data-place-chip={form} className={`type-num block min-w-11 whitespace-nowrap text-right text-num leading-none ${form === "Out" ? "text-muted-foreground" : ink} ${roll ? "count-roll" : ""}`}>

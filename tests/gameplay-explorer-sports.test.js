@@ -515,6 +515,37 @@ test("head to head by categories on its page: each seat's record and each week w
   } finally { s.dispose(); }
 });
 
+test("a sport's week in the reveal: a season won by weeks counts weeks, never episodes; a lineup's rows leave nothing over", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS, like the rest of this file
+  const jiti = require("jiti")(__filename, { alias: { "@": path.join(root, "src"), "@db": path.join(root, "db") } });
+  const { revealIn } = jiti(path.join(root, "src/lib/game/episode-view.ts"));
+  const ref = { leagueId: "g", name: "Game", gameType: "", gameName: "Game", yourRole: null, solo: null };
+  const night = (s, who, n) => revealIn(ref, s.snapshot().games.g.state, who, n, () => null);
+  const short = Bench.resolve("football/nfl", "short").row.spec;
+  const s = R.open(proofOf({ league: "football/nfl", game: { ...short, rank: { by: "weeks" } }, timing: "live-only", ann: 2, bo: 2, cy: 2 }));
+  try {
+    for (const who of ["ann", "bo", "cy"]) for (const n of [1, 2]) {
+      const { night: w } = night(s, who, n);
+      assert.match(w.body, /\bweeks? won\b/, `${who} ${n}: ${w.body}`);
+      assert.doesNotMatch(`${w.head} ${w.body} ${w.standing}`, /episode/);
+    }
+  } finally { s.dispose(); }
+  // Points to hundredths (a fighter's 69.35): six rows' rounding was "Everything else +0.1" beside them.
+  let hundredths = 0;
+  for (const league of ["mma/ufc", "football/nfl", "soccer/eng.1"]) for (const seed of [42, 7, 11]) {
+    const l = R.open(proofOf({ league, seed, game: "season", timing: "live-only", ann: 2, bo: 2, cy: 2 }));
+    try {
+      for (const who of ["ann", "bo", "cy"]) for (const n of [1, 2]) {
+        const { lineup } = night(l, who, n);
+        if (!lineup) continue;
+        if (lineup.starters.some((x) => Math.round(x.points * 100) % 10 !== 0)) hundredths++;
+        assert.equal(lineup.other, undefined, `${league} ${who} ${n}: ${JSON.stringify(lineup.other)}`);
+      }
+    } finally { l.dispose(); }
+  }
+  assert.ok(hundredths > 0, "a night with points to hundredths among them");
+});
+
 // ---- Fourth slice (core-runtime-36): points by place, a field's results (golf's, racing's). ----
 
 test("the points-by-place oracle is the rule: a place's or its range's points, nothing out of the table or with no place, a placed stat never a count too", () => {

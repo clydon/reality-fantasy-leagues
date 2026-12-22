@@ -34,6 +34,8 @@ const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const isInt = (v, min = -Infinity) => Number.isInteger(v) && v >= min;
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 const asks = (s) => (isObj(s) && Array.isArray(s.ask) ? s.ask : []);
+/** A call the finale settles (who wins, who makes the final few): what can wait for the finale, or lock before it (schema.js). */
+const finaleCall = (q) => isObj(q) && (q.asked === 'once' || q.closes === 'finale') && isObj(q.settle) && q.settle.by === 'results' && (q.settle.take === 'winner' || q.settle.take === 'top');
 const eachAsks = (s) => asks(s).filter((q) => q.asked === 'each');
 const T = Object.fromEntries(R.PIECES.TWISTS.map((t) => [t.id, t]));
 const W = Object.fromEntries(R.PIECES.WINS.map((w) => [w.id, w]));
@@ -1384,6 +1386,19 @@ const CHANGES = [
     controls: [segment('per', 'Worth less for each', 'ask.shrink.per', [['episode', 'Episode that has aired'], ['change', 'Change you make']], 'episode', {
       read: (s) => { const q = asks(s).find((x) => isObj(x.shrink)); return (q && q.shrink.per) || 'episode'; },
       write: (s, v) => ({ ...s, ask: asks(s).map((q) => (isObj(q.shrink) ? { ...q, shrink: { ...q.shrink, per: v } } : q)) }),
+    })],
+  },
+  // Call the finale early (the gallery pass; the user, 2026-12-20: "results only come from the finale but locks 2-3 episodes
+  // before the finale"): the finale's calls lock N episodes before it, the finale settling them (schema.js `early`).
+  {
+    id: 'callearly', row: 'twists', kinds: ['questions'], name: 'Call the finale early', line: 'Your finale calls lock a few episodes before it', icon: 'clock',
+    fits: (s) => fitsOr(isQuestions(s) && asks(s).some(finaleCall), 'This goes with a call on who wins, or who makes the end'),
+    on: (s) => asks(s).some((q) => isInt(q.early, 1)),
+    apply: (s) => ({ ...s, ask: asks(s).map((q) => (finaleCall(q) ? { ...q, asked: 'once', closes: 'finale', early: 2 } : q)) }),
+    off: (s) => ({ ...s, ask: asks(s).map((q) => Object.fromEntries(Object.entries(q).filter(([k]) => k !== 'early'))) }),
+    controls: [stepper('early', 'Locks this many episodes before the finale', [1, S.MAX_WINDOW], 2, {
+      read: (s) => { const q = asks(s).find((x) => isInt(x.early, 1)); return (q && q.early) || 2; },
+      write: (s, v) => ({ ...s, ask: asks(s).map((q) => (isInt(q.early, 1) ? { ...q, early: v } : q)) }),
     })],
   },
   {

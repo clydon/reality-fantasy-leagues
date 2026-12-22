@@ -63,6 +63,29 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 
 ## Now: small and ready
 
+**626. Tonight as the show's night, every game card on Games: the design round, waiting on the user's pick** (the redesign lane, numbered 623 until session 60 (release 1.1 took 623 on master),
+2026-12-21; the user, morning: "the game cards should live in one spot… the tonight tab should be more of a show overview and
+last-episode than a dumping ground for everything"; "Mock up at least 3-4 designs… pre watch, mid season, and show completion").
+Mocks only (docs/design-round/tonight-r2-*.md; story https://claude.ai/artifact/B8qHdJZXAyWag12k86P9Mu): A Broadcast, B Cover
+story, C The board, D The season line, on Survivor 51 as it happened and Below Deck, with the Games tab taking every card. The
+round recommended D with parts of A, B and C. **The user picked A (2026-12-21, about 11:30 AM, through the main session):** the
+couch-first Tonight, with B's rosters and greyed Gone faces, the final order, A's couch reactions, the stats leaderboards, a better
+trivia and a top bar for several leaving at once. An A 2.0 is being mocked in motion in rfl-reddit (branch tonight-motion), from A's
+plain answer line and named couch row; its build comes to this lane once the user approves it. The headline's case: a short caps
+headline with the sentence under it (the main session's call; the user can overturn it). For the Games build, noticed in today's parts and left:
+"Sharo…" cut on a night card, four yellow dots beside the strip's yellow, Couch Cup listing Jenna "Out Ep 4" four episodes on, the
+strip's "3 more" not saying more of what, the finished games' white See the final buttons. [M · redesign]
+
+**650. "Who has more rushing yards?", between two named players: screens still to look at** (the hotfix of 2026-12-21, hotfix/ask-people).
+A matchup's most question whose two are projected too far apart now asks who has more of a closer pair (src/lib/sports/ask-people.ts), and
+the engine settles it between those two alone (`settle.of` a list of provider ids: answers.js standingIn). Proven on the server's own path
+(scripts/dev-test/check-ask-people.js) and the panel read as text, not in a browser:
+- **At 390 on a real game:** More picks before kickoff, live (both plates now have their own yards, leading their side or not) and at the
+  final; the watch along's chip (its place is among the two); the game's own page (only the two faces offered); the result's push. [S]
+- **A starter ruled out late can leave his stat unasked:** the projections are kept six hours (projections.ts KEEP_MS), so until they're
+  read again his back-up has none, and the question is left out rather than asked of a third-stringer. A shorter keep in a game's last
+  hours would close it (one ask of Sleeper, ~2 MB). [S · hosting]
+
 **625. Release 1.3: what its work noticed and left (release prep, 2026-12-21; docs/RELEASE-1.3.md).**
 - **An animal whose body is its ground's colour reads weakly at 30 px:** on Squares, sam's tiger on his orange is mostly its white face.
   The brief puts each animal on the person's couch colour. A thin ring, a lighter ground under the drawing, or the default skipping an
@@ -80,9 +103,6 @@ instead of opening a new one each time, or the Arm VM. Describe waits on it unti
 - **The watch along's cast card still reds a finalist at a finale:** src/new/show/live-cast-card.tsx reads "out" from Score it's live
   `left` set and the session's `gone`, with no finish, so on finale night everyone who leaves is a red Out, greyed. It should take
   lib/game/exits.ts's rule (the format's end-of-game exits) as Tonight, the episode page and the reveal now do. [the show lane]
-- **The reveal's end slide logged a React "button inside a button" hydration error** for sam once, after Skip went to the end of the
-  finale's reveal (shoot-finale-exits.js's first runs). Not from 1.2's changes (it doesn't touch that slide); stepping the reveal by
-  its stage didn't hit it. [the redesign lane]
 - **A finale's places come from two orders:** an exit's `place` (episode-view.ts outsOf) counts back from placementOrder, while
   finishOrder (state-logic.js) orders the finalists by jury votes. They agreed on every frame here; a finale filed out of order could
   show 2nd and 3rd swapped on the tags. [the engine]
@@ -106,6 +126,202 @@ game's final kept without its plays now heals at its read again (a28f838f), and 
 - **Two old lint errors in src,** unchanged since 2026-11-15: src/components/ui/use-sheet-swipe.ts:40 (react-hooks: "This value cannot
   be modified") and src/lib/game/formats/format-timeline.js:22 (a `require()` in the engine's CommonJS). [S · whoever next touches them]
 [S · release 1.1's leftovers]
+
+**622. Lane 7: the open cells of the 14 kept tiles** (the redesign lane, sessions 49 on, 2026-12-21; the user, 12:35 AM: keep
+designing the game types and modifiers out overnight; the list is docs/design-round/l7-open-cells.md, `node scripts/game-types-grid.js
+open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316; after part 13: 221). From part 13 the grid is split with lane 8 (the main session,
+2026-12-21): this lane has the bell and push, Home's plate and strip, and the Games row; lane 8 (C:\\Users\\conor\\rfl-release, branch
+grid-8) has the reveal's slide, the watch along and the game page.
+- **Part 13 done (session 63): Home with a real person's games** (decisions.md "Lane 7, part 13"; 316 open to 221, 60 by a frame and
+  35 marked as not applying). Rows before the start, standings under a due move, a game that just ended, the season's end as rows,
+  the hero's rule, and a seat out of the playoffs locked. Left from it:
+  - The bell: a pool with two picks a night names only the first ("you lost a life / Jelly went home" about someone who stayed). Lane 8's
+    slide-rows.ts poolPicks and leftWords name both: use them once grid-8 is merged (push-events.ts, the night row's pool branch).
+  - Weekly goals' own fact ("3 of 5 goals") beside the standing, a bounty's or a secret role's, an over or under's line, and an auction
+    draft's budget ("$34 left") on Home and the Games row: open; the auction draft still has no witness.
+  - "You win if Mike wins" on the finale's eve (BACKLOG 576).
+  - A head to head decided by its record says only "You won"; "with 9 wins" would say how.
+  - The couch's win shows two of its faces.
+  - The page and the watch along still say "Your winner: Mike"; Home and the Games row say "Your pick to win" (told to lane 8).
+  - Confidence picks' night in the bell says "Alexis, your 1st"; lane 8's slide says "Your 1st went home" ("1st at what?"). Take it in
+    sheetNightWords and delete lane 8's `ranked` lines in answers.ts revealAnswers.
+  - A cold first load draws Home's plate before the couch's read is in, then its rows push the page down: hold the height.
+  - Injured reserve: a seat out of the playoffs can still drop a player there (passed to the sports lane by the main session).
+- **Lane 8, part 2 done (grid-8): the reveal's end slides** (decisions.md "Lane 8, part 2"): the winner large on their own colour, how it was
+  won drawn under it. Left from it:
+  - A market's week by week isn't on the game's read (only now and the episode before), so The Market shows totals.
+  - Not shot: a winner with an uploaded photo, nine people or more, 200% text, a sport's season, a pool the whole couch lost.
+  - Two level on lives at the end by a tie-break say only when the last of them went out.
+- **Lane 8, part 1 done (grid-8): the reveal's game slide for every kind of game** (decisions.md "Lane 8, part 1"; 316 open to 283; the
+  reveal's column closed). Left from it:
+  - A whole team's faces carry no points (One From Each pays +6 and nothing says why), and The Market shows no team: a market's people
+    and what each is worth tonight.
+  - Head to head: three people level on record are 1st, 2nd and 3rd and nothing says what split them.
+  - "Same lineup as Lineup League" shows faces only; whoever skipped ahead never saw the reasons (part 2's choice, kept).
+  - Season calls: who else said each of the final three; nobody's standing before the finale.
+  - The next cut is read against the episodes made so far, not the season's length (game-view.ts twistsOf's `last`), so a guillotine that
+    cuts every four never says its next cut until the episode before it: every view, the engine's reader.
+  - The Pool's bell row names only the first of two picks (push-events.ts; lane 7 told). The bell's ranking still says "Alexis, your 1st"
+    where the slide says "Your 1st went home" (sheetNightWords: lane 7 told).
+  - Motion, 200% text, a solo player and the slow filmstrip weren't shot.
+- **Part 12 done (session 62): out of it, and over** (decisions.md "Lane 7, part 12"; 347 open to 316). Nobody who can't score any more is
+  asked for a move (src/lib/game/seat-done.js), and the bell's end line says who won, how and your finish, in Home's words, for every kind
+  of game. Left from it:
+  - An end told late: a game that ended at an earlier episode and was never told is told at your next reveal (question games made before
+    this part, once).
+  - Tonight's final cards say a race and a knockout were won "by 3.5 points"; the bell and Games say "reached 50 first", "last one
+    standing" (the Tonight build's card: it should take endHowOf).
+  - The bell's sheet opens short while it loads, then grows; hold its height.
+  - Waivers: a finished game keeps its tab, and the chosen tab can sit under the edge's fade; the blue dots on the tabs read as "do
+    something" (the cold read).
+  - Matchup doesn't name the semifinal on its own card ("Ep 12 · You and Alex").
+  - A new screen's frame for "Missed the playoffs", a tie from outside and a couch loss: unit cases only.
+- **Part 11 done (session 61): head to head's final and its end** (decisions.md "Lane 7, part 11"; 352 open to 347). A game is over only once
+  its last night's results are in; a head to head's ladder says how far each seat went on every view; the watch along's cut names and marks
+  are whole. Left from it:
+  - The mark "Learned" (Survivor's rulebook short for "Learned of an idol or advantage") says nothing alone: the rulebook's own short name,
+    the desk's to change.
+  - "Final" is the last round, a finished game's tab and any settled week's stamp on Matchup (the Ep 12 semifinal is stamped FINAL).
+  - The page's finale week says "Ep 13 · Next" while Ep 13 is playing at your clock ("Playing now").
+  - The season grid's key never says what a dash is, and "Champ" replaces the winner's seed.
+  - Matchup: both sides with the same starters could fold as the door does.
+  - The row's first line sits tight under the chips on the watch along (every game's row; the held height).
+  - A feed line of five people is cut before its verb ("Carter, Eric, Mike, Sharonda, Th…").
+- **Part 1 done (session 49): the bell's night for the team games** (decisions.md "Lane 7, part 1"). Left from it:
+  - The rows all weigh the same: two that hurt ("Rivals: you lost to Riley by 2 points", "Couch Cup: Carter went home") sit among
+    "still 2nd" rows. Ordering the bell's new rows by how much happened, or folding the nights where nothing moved, is a layout
+    change for the bell as a whole (the check's one choice; not taken).
+  - A game in stages' own night (its slide is the overall's): not told yet; a stage's end is.
+  - Knockouts' cut and Secret Traitors' roles have no frame (the witness night cut nobody); unit cases only.
+  - Head to head's record names zeros in one row ("0 wins, 2 losses, 2 ties") and drops them in another ("2 wins, 2 ties"):
+    glance.ts recordWords, every view.
+  - The bell's before, final and end cells for the team games (the start, "Finale next", the end card's line): frames needed.
+- **Part 2 done (session 50): the reveal's game slide for the team games** (decisions.md "Lane 7, part 2"; 534 open to 512). Left
+  from it:
+  - A game in stages' Overall slide has no night of its own (its parent isn't a team game to nightOf): no "+6 points", no news.
+  - The Market (a whole team bought at auction) draws none of your team on its slide; Outlast's faces are the only whole-team look.
+  - A player's scoring on the slide says what scored and what cost; the moments worth nothing aren't drawn (player-scoring: P).
+  - A game that ended before the episode (a race won, Knockouts down to one) keeps its old slide ("Still 1st · 2 points ahead of
+    Jordan" beside seats that are out); the bell says nothing for it.
+  - The bench's pass and "Same lineup": a game whose lineup was shown on an earlier slide shows faces only, so its own bench pass
+    (Guillotine's, Secret Roles') isn't said on its slide; the bell still says it.
+  - A seat cut from Knockouts gets "You're out / Cut after Ep 4" in the bell at every reveal after; quieter would be once.
+  - Bench-left, claims and cut-line at the final and the end, and stages, race at the final: no frame shows them yet.
+- **Part 3 done (session 51): Home's plate and strip** (decisions.md "Lane 7, part 3"; 512 open to 500). Left from it:
+  - Home's open cells that no frame reaches: the set plate names three games, so bench-left, cut-line's Knockouts, still-in, couch
+    teams, a race, weeks won, worth (but its end), stages, the pools' extras, objectives, head to head, the question games' modules and
+    group-slots/events/stakes/bank/payoff aren't witnessed on Home. Their glance words are the hub's (the Games row's), fixed in this
+    part where they were wrong (head to head, worth, Knockouts' cut episode, co-op and couch teams at the end); their frames come with
+    the Games row's part, or a world where one of them leads the plate.
+  - The art isn't re-anchored when the plate grows: the show's name rides up onto the host's face (the check).
+  - A row says more than a glance needs ("tied with 2 others" names nobody; "5 in a row" has no unit): the hub's fact, every view.
+  - The hero rule: riley's final Home leads with ZT Traitors (the soonest airing; riley only follows it), so the finale plate never
+    shows; riley's end Home stacks the champion plate over that near-empty plate. Should a show you play on lead one you only follow?
+    The user's (Home's round decided the order).
+  - "13 games start Ep 6" (every game waiting on one episode) has no frame: the before world's Together is already running.
+  - A cap's or a market's owed replacement with nobody affordable now makes no move; the waivers page and the slide still say "Replace
+    Carter" there (part 2's "Nobody's free" counts who's free, not who fits your money).
+- **Part 4 done (session 52): the watch along's chip, row and door for the team games** (decisions.md "Lane 7, part 4"; 500 open to
+  465). Left from it:
+  - The pools' and question games' chips, rows and doors (extras, fresh-picks, objectives, answers, live-calls, payoff, group-slots,
+    events, stakes, bank, season-calls, co-op before and end): not reached; the next part.
+  - Head to head's door: standings points beside the record (it ranks Jordan's 2–1–6 over Riley's 3–2–4 by ties; the check's
+    product-owner choice, not taken); who's in the playoffs' final isn't drawn on the finale's ladder.
+  - A cut seat says "Out", not when ("Out Ep 4": the place column is too narrow; the check asked for it).
+  - A game in stages: the stage tonight is named on the row, but its lineup (the stage league's) isn't the row's faces and the door is
+    the overall's points table.
+  - The cast rail under the row still cuts long first names ("Sharo…": its own component).
+  - Teams, co-op, weeks won and worth at the end: their games end with the finale, so the watch along never reads them over (no frame).
+  - "tied with 2 others" names nobody (the hub's fact, every view; FACT_ROOM is Home's and the Games row's room).
+  - Bench-left, point-why, ownership and player-scoring on the watch along: untouched.
+- **Part 5 done (session 53): the watch along's chip, row and door for the pools and question games** (decisions.md "Lane 7, part 5";
+  465 open to 433). Left from it:
+  - Weekly goals (objectives) and head-to-head picks: no witness game in game-types-world.js, and their own pages are missing too;
+    a part of their own (a world witness, then every view).
+  - What changed this season (a bounty, a role) on the watch along: no read of tonight's change.
+  - Long Game's chip says "Finale" mid-season (the check read it as the finale); a season-calls chip from your calls ("3 of 3 still
+    in") wants the client's read or a server one.
+  - A pool's others read "Not yet" after the lock: someone on their own pace may not have watched, and the client can't tell.
+  - Head to head's end on the watch along: Rivals made short (`--short`) has no playoffs and its ladder disagreed with its row.
+  - Co-op's first night (the before world's Together already runs), and a seat holding an extra that saves it tonight (the row's
+    cell: P).
+  - The extras in the door: every extra each seat holds (the check asked for Home's rule there too; the named choice kept the tally).
+  - The cast rail's cut names ("Sharo…") and the "Early" tag's contrast (the check; out of this part).
+- **Part 6 done (session 54): the Games sheet's row** (decisions.md "Lane 7, part 6"; 433 open to 397; the Games row 27 modules
+  open to 18). Left from it:
+  - Not in the hub's read, so their Games cells stay partly built: what wins you the finale ("You win if Jenna wins": finale-card),
+    the season calls still alive (season-calls), extras held (extras), the bench (bench-left), this week's bounty or role (events),
+    a question game's "4 of 6 right" (answers, live-calls at the final), a confidence game's stakes, a lineup's own G ("Start 3 ·
+    locks", "All set · locks": lineup), best ball's "Your best 3 scored 14 points".
+  - Weekly goals (objectives), head-to-head picks and an auction draft's budget ("$34 left") have no witness game.
+  - Home's champion plate titles co-op "You and 3 more tied in Together" (riley, the archived world: Home's plate, not the row).
+  - The draft fixture (draft-fixture.js) names its people in lower case ("Waiting for alex to start the draft"); the zt_nd world's are
+    capitalized. Its frames read so; a fixture fix, not the row's.
+  - A show whose games end at different episodes says "Ended Ep 6" only on the early ones; a band line for the Archive was the check's
+    ask, not taken (the rows hold it).
+- **The Tonight round ran (session 55, BACKLOG 626, then 623) and the user picked A; Tonight's card cells leave this list** (they move to the
+  Games tab with the Tonight build). The list resumes: Home's hero rule (.session-loop/notes.md, 10:20 AM), then the game page's
+  open cells, then the watch along's leftovers.
+- **Part 7 (1) done (session 56): Home's hero names the week under way** (decisions.md "Lane 7, part 7 (1)"; schedule.ts onNow; a
+  sport's week with a game in progress is on now, never the week after; tests/on-now.test.js). Left from it, for the sports lane at
+  the merge:
+  - Under the live hero, On TV says "Nothing of yours on this week" while your week is on.
+  - Home's plate row for a sport held by the spoiler shield: "Season league · Starts Ep 1" three weeks in (the hub's standing reads a
+    held season as before the start, and lifeWords says "Ep" on a sport).
+  - The repro's scripts (sports-cats-live.js, sports-cats-world.js `--games=season`) come with the sports merge.
+- **Part 7 (2) done (session 57): a finished lineup game's page** (decisions.md "Lane 7, part 7 (2)"; 397 open to 388; Your team under
+  Final's ladder, the bench kept, Castaways on Everyone, waivers in the past tense). Left from it:
+  - The castaway's sheet from a Your team row leads with their whole season (31.5) where the row says 22 for you: a "22 for you ·
+    started 8 of 10" line, each episode tagged Started / On your bench / Not yours.
+  - Castaways once over: "Season so far" says "Whole season"; a finalist's tag ("Finished 2nd", not the boot's "Ep 13").
+  - Waivers once over: "This season's moves" (broadcast caps) is louder than "Over · no more moves"; group the moves by episode.
+  - Points-race (mid, final P): the scrub, an episode tapped on the race showing the standings then.
+  - Folded options at archived: Knockouts' cut-line and still-in, an auction's budget (W5's kept board), stages, race, teams: not
+    shot this part.
+  - Rivals' grid: the "Playoffs" cut label sits in dashes above a seat that missed them.
+  - The witness's W1 move log (the demo builder's "trade" entries) names Danny, whom alex's lineups never held: a fixture fix.
+- **Part 8 done (session 58): a finished pool's page** (decisions.md "Lane 7, part 8"; 388 open to 381; the game page 25 modules open
+  to 22; Your picks under Final's chart, each night's mark what it cost you, the extras with what they did; Castaways' "Whole season"
+  done). Left from it:
+  - The lives chart (PoolRuns) can't tell 2 lives from 1 by its fill (the cold read).
+  - Pick Two's faces have no names, and a night's tap opens one pick (the critique).
+  - Nothing on the page says a second pick going home costs a life (Rules does), nor what a lives pool's points are for beyond "the
+    tie-break".
+  - W7's winner row keeps "Lost a life Ep 13 · mulligan Ep 4" (the latest) beside Your picks' "Lost a life Ep 10 and Ep 13".
+  - The castaway sheet's "22 for you" line (part 7 (2)'s leftover) not taken: the sheet is shared by every game; its own part.
+  - Weekly goals (objectives, weeks-won) and head-to-head picks: still no witness game (their page cells stay M/P).
+  - Pick Two's "doubled" is now the small line's style (done in part 9); its faces' names stay: a night's tap opening its two picks,
+    each with a first name and its own points (the main session's note on 046-a6).
+- **Part 9 done (session 59): a question game's season on its page** (decisions.md "Lane 7, part 9"; 381 open to 368; the game page
+  22 modules open to 18; Your answers under the season grid on Standings and Final, the payoff rules' season, the boot order as slots;
+  Your team's "Started 9 of 9"; game-types-world.js `--real`, Survivor 51 as it happened). Left from it:
+  - Each night's cell doesn't say your answer ("Ep 4 · Lewis · right · +2"); a cell is a mark and the row opens "Each night on
+    Answers" at the latest night only.
+  - Someone who lost has no side-by-side with the winner by question (the cold read: the reason a loser opens the card).
+  - Season picks (who wins, the final three) stay a paragraph under the boot order's card, not inside it.
+  - Weekly Calls' rows have no number in the number column.
+  - The real season never settles W8's "Who wins immunity?" (every night "didn't happen" in the witness): no frame shows the
+    only-one-right line (unit cases only). Check the S51 rulebook's immunity moment against the witness's settle.
+  - The Answers tab's finale says the finalists "went home" ("Mike and Jelly and Devin and Eric went home").
+  - Long Game's season grid is thirteen columns of 0 (a once-asked game's grid; the grid is shared).
+  - Named choices kept: rows by what they earned (not the game's question order); a solo player sees no card.
+- **Part 10 done (session 60): a lineup game's night on the watch along** (decisions.md "Lane 7, part 10"; 366 open to 352; the
+  watch along's chip and row 13 modules open to 11, its door 14 to 12). The row signs each starter and pins your bench; the door folds
+  the starters both have, compares the pairs that differ with a reason, opens a pair to its moments by sign with who else started
+  them, and lists everyone's bench (a game over: its season's). Left from it:
+  - Bench-left at the finale (chip and door, final): the witness's finale benches nobody (every lineup is its last three), so no
+    frame shows it; the design is mid-season's (P/M left).
+  - The opened pair is taller than the door's window at 390 (the critique's P1): the batch hid the repeated reason and tightened the
+    number column; stacking the two sides full width under the heads, or scrolling the pair's head under the sticky row, is left.
+  - "Only you started Mike" doesn't say among whom (the cold read): "of the 5" or the game's name; not taken.
+  - The bench table lists every seat; the critique asked for yours and the compared seat's first, then "Everyone's bench" (named
+    choice kept: the catalog's E is everyone's bench).
+  - The finale's kicker could say the stakes ("6 behind Jordan · Devin and Mike still to score": the critique).
+  - A finale with nobody on a bench says nothing; one line ("Nobody's on a bench tonight") was asked.
+  - Intent's "most from Ori, 9" (a face's season on the bench) needs seasonBench to sum by face; it says the episode that cost most.
+  - Pre-existing on the door, untouched: the Card's 12 px corner and the hand-typed 10.5 px "Early" tag; a hard-coded #121018 at
+    live-cards.tsx (the critique's detector); the cast rail's cut tags ("LEARNE…", "IMMUNI…") and names ("Sharo…").
+[lane 7 · redesign, release 2]
 
 **621. Release 1's final cut: what its checks noticed and left (release prep, 2026-12-21; docs/RELEASE-1.md).**
 - **Score it reads "<someone> won immunity" as one person's moment while there are tribes,** and offers the yellow Score it; the
@@ -1068,6 +1284,53 @@ witnesses and FRAMES, `game-types-grid.js check`, the grid republished, lane 5's
    read the row's (OwnNight).
 [L5 or the gallery pass · redesign]
 
+**618. The gallery pass and short games: what's left after the step's end** (the redesign lane, session 48, 2026-12-21; decisions.md
+"The gallery pass, part 4 and the step's end"; the check: PFD evaluate 66/100, Impeccable critique, a cold read). The step is built and
+shown (617). Left, none blocking release 2:
+- **Trivia's facts' questions repeat week to week** on a season still airing ("Who left first?" every week): only researched questions
+  are never asked again (trivia.ts `askedBefore`). Deal a facts' question you were asked last round only when nothing else is left.
+- **Start a game's footer:** the heart beside Start it and "Tells 3 who watch it" read unclear to a newcomer (a "Save" label; "We'll
+  tell the 3 others on your couch"). Ways to play it's summary under Knockouts doesn't say the lowest score goes out, and the options'
+  lines say "each week" where the summary says "each episode".
+- **Call the finale early beside Season predictions and Seal your winner** read alike in the cold read: give each a first word that
+  names its difference; the nudge's line, the header and the summary should say the same span and question count.
+- **Sips:** the card's title still says Bingo with Sips on; "line" and "1 line called" are jargon ("No rows to win while Sips is on";
+  "Bingo: 1 row done, all shows"); the profile's row looks tappable and isn't. The Sips chip's yellow outline.
+- **Dashed tiles** ("Needs more episodes") stay dashed (the user's create-a-game mock kept dashes; never stripped unasked).
+- **check-start-a-game.js** passes the gallery and the base screen through a rule's change screen, then fails at Computer players'
+  controls (`[data-gallery-controls] [data-control="n"]`): bring its steps past Who's playing up to today's setup.
+- **Find a game by name's sheet** is still titled "Every kind of game · 56 games" (it lists the fourteen and finds the 35).
+- **The walker** (redesign-map-walk.js): route g's 18 of 21 was casey's walk, and the check was wrong, not the page (lane 7,
+  2026-12-21): casey is in neither game, so the page rightly shows Join, and the steps for your own team and pick (lift a bench row,
+  tap your castaway, tap a face) had nothing to tap. Those steps are marked `player` and skipped where the Join tab shows; alex takes
+  21 of 21, casey 15 with 6 skipped and none failing. h all 12; route l can't run in this lane's world (its season is
+  undefined: "/show/undefined/tonight"), so it needs its world brought up before it checks anything.
+- **Ways to play it on a sport's tile** and on a Run it back game (617's last item): still not shown; decide once a sport's catalog is
+  cut.
+[gallery follow-ups · redesign, release 2]
+
+**617. The gallery pass and short games: what's left after parts 1 and 2** (the redesign lane, session 46, 2026-12-21;
+decisions.md "The gallery pass and short games, parts 1 and 2"; BACKLOG 614 the step). Built: the fourteen tiles, How long, Ways to
+play it, Find a game by name, Call the finale early (engine, words, Start a game), the late-season nudge (efdf8846, 076b776d).
+- **Part 3 built (session 47, 6b642c1f):** the watch along's Bingo chip for everyone, Sips, Title quote as a call, your called lines
+  on your profile (decisions.md "The gallery pass, part 3").
+- **Done (session 48, f86838cf, f006c8a0 and the docs):** Trivia always on, on Tonight; the step's check and its batch; the stale
+  check's base-screen steps; Call the finale early's sentence; the nudge reshot. What's left: 618.
+- **Next, the rest of the step:** Trivia always on, on Tonight (after you've
+  watched, last week's answers beside it, the couch's scores, a season tally). Tonight already has a "Bingo and trivia" row a watched
+  episode (night.tsx EpisodeExtras, useTrivia, useEpisodeBingo): build on it, don't add a second.
+- **Then:** the step's one check (Impeccable critique, PFD evaluate, a cold read) and one batch, the story at 390 (the seed's list),
+  the keep-passing checks, and golden and blind once (Call the finale early is an engine change).
+- **check-start-a-game.js is stale past the gallery** (it fails after the Start on "your own moments shown" and
+  `[data-gallery-stretch]`: the base screen's own moments and stretch line moved under rows before this pass). Bring its
+  base-screen steps up to today's screen.
+- **Call the finale early when fewer are left than N:** with three left and early 2 it locks as the next episode starts (the game's
+  first), so the sentence reads "before the last three episodes" on a game of three. Say "before it starts" when the lock is the
+  game's first (describe.js knows the span, not the finale; the gallery's input does).
+- **The nudge's frame** hid under the tab bar in an element shot (gallery-pass-shots.js now centres it; reshoot).
+- **Ways to play it on a sport's tile** and on a Run it back game: not shown (sports keep their own catalog; again opens as it
+  was). Decide whether a sport's tiles get the same once its catalog is cut.
+
 **616. Busy buttons: what's left after the main flows** (the redesign lane, session 45, 2026-12-21; decisions.md "Busy buttons"; the
 user, 2026-12-20: "an action button should indicate that it's been pressed and we are in a "loading" state"). The control and the main
 flows are built (story https://claude.ai/artifact/UQjTvPcCfZJs3YB8WaAgtb). Left: (1) the ratchet's 379 flagged taps in 129 files
@@ -1093,7 +1356,7 @@ an episode; the end chart's bank label 1951.7 (league-moments.tsx's season chart
 before the lock says "Ep 6 · your answers" (season calls aren't an episode's); the "Locked in for Episode 6" toast over Score it; the
 lane's own pre-existing lint error in lineup-sheet.tsx:186 (Date.now in render, not lane 5's). [Gallery pass or later · redesign]
 
-**614. The gallery pass and short games: release 2's first step** (the user, 2026-12-20: every verdict on the keep/fold/drop list,
+**614. The gallery pass and short games: release 2's first step** (parts 1 and 2 built 2026-12-21, session 46; what's left is 617) (the user, 2026-12-20: every verdict on the keep/fold/drop list,
 "take them all", https://claude.ai/artifact/2RMHbsCuq1E6kaFXNEQkUN; and short games, "yes, add short games to that step"; memory
 gallery-keep-fold-drop, redesign-release-plan). Runs on `redesign` after lane 5 (release 1 is cut at lane 5's end); the seed is
 .session-loop/inputs/seed-gallery.md. **What it covers:** Start a game from 56 game types to 14 tiles, the other 35 becoming options

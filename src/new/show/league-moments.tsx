@@ -7,6 +7,7 @@ import { useGameSettingsPage } from "../backstage/game-settings";
 import type { DraftFace, DraftGame } from "@/lib/game/draft-view";
 import type { WaiverMove, WaiverWeek } from "@/lib/game/waiver-view";
 import { epName } from "@/lib/game/show-words";
+import { LEVEL_WORDS } from "@/lib/game/playoff-runs";
 import type { GameView } from "@/lib/game/game-view";
 import { firstName, glanceOf, num, ord, playsOf, plural, rec, signed, type GlanceM, type GPerson } from "@/lib/game/glance";
 import { lockTime } from "../clock";
@@ -644,9 +645,9 @@ function exitOf(wg: GameView, gl: GlanceM): string {
         const them = g.a === you.playerId ? g.b : g.a;
         const mine = g.a === you.playerId ? g.aPoints : g.bPoints;
         const theirs = g.a === you.playerId ? g.bPoints : g.aPoints;
-        return `${bestRec}out in the ${ri === po.bracket.length - 1 ? "final" : "semifinal"} to ${name(them)}, ${num(mine ?? 0)} to ${num(theirs ?? 0)}`.replace(/^./, (c) => c.toUpperCase());
+        return `${bestRec}${ri === po.bracket.length - 1 ? "lost the final" : "out in the semifinal"} to ${name(them)}, ${num(mine ?? 0)} to ${num(theirs ?? 0)}${mine === theirs ? ` · ${name(them)} had the ${LEVEL_WORDS}` : ""}`.replace(/^./, (c) => c.toUpperCase());
       }
-  return "Champion";
+  return "Won the final";
 }
 
 /** The season's best, three at most: the best night, the best call (the season picks settled), who carried the winner. */
@@ -691,7 +692,8 @@ export function SeasonBest({ show, wg, gl, champ, inCard = false }: { show: Show
 export function YourSeasonPicks({ show, wg }: { show: ShowData; wg: GameView }) {
   const q = useGameQuestions(show.header?.seasonId ?? "", wg.leagueId, null, true);
   // Settled, yours or not: a call you never made is said too ("No call · Aubry won": round e3o, the Forgetter's Final said nothing).
-  const settled = (q.data?.questions ?? []).filter((x) => x.asked === "once" && x.verdict?.state === "known");
+  // The boot order (an order question) is Your answers' slots (lane 7 part 9), never a paragraph of names here.
+  const settled = (q.data?.questions ?? []).filter((x) => x.asked === "once" && x.verdict?.state === "known" && x.answer !== "order");
   if (!settled.length) return null;
   const champ = wg.cast.find((c) => c.won);
   const finalists = new Set(rightOf(settled.find((x) => (x.pick ?? 1) > 1)?.verdict));

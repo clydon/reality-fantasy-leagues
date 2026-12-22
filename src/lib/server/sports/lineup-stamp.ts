@@ -1,16 +1,24 @@
 import type { LeagueState } from "@/lib/game/types";
 import StateLogic from "@/lib/game/state-logic.js";
-import { sportLineup } from "@/lib/sports/lineup-due";
+import { openWeek, sportLineup } from "@/lib/sports/lineup-due";
 import { stampCastProps } from "../cast-props";
 import { stampStats } from "./score";
 
 /**
  * What a sport's lineup rule (sports/lineup-due.js) reads beyond the air times, stamped for a read that hasn't got it (your moves, the
- * reminder): each player's injury and last name; and where the game knocks people out (a cut, a race: KnockoutLogic), the finals its
- * weeks are scored from, so someone out is never told to set a lineup. Any other game: as it is, nothing asked.
+ * reminder): each player's injury and last name; and where the game puts people out (a cut, a race: KnockoutLogic; a head to head's
+ * playoffs, once its open week is one of them), the finals its weeks are scored from, so someone who can't score any more is never told
+ * to set a lineup (seat-done.js). Any other game: as it is, nothing asked.
  */
 export async function stampLineupDue(state: LeagueState): Promise<LeagueState> {
   if (!sportLineup(state)) return state;
   const s = await stampCastProps(state);
-  return StateLogic.KnockoutLogic.on(s) ? stampStats(s, { live: false }) : s;
+  return StateLogic.KnockoutLogic.on(s) || inPlayoffs(s) ? stampStats(s, { live: false }) : s;
+}
+
+/** Whether a head to head's open week is one of its playoffs' (nobody can be out of them before). */
+function inPlayoffs(state: LeagueState): boolean {
+  const from = StateLogic.MatchupLogic.on(state) ? StateLogic.MatchupLogic.playoffsFrom(state) : null;
+  const open = from === null ? null : openWeek(state, Date.now());
+  return from !== null && !!open && open.number >= from;
 }

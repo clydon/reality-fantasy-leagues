@@ -53,6 +53,9 @@ export function draftKindOf(state: LeagueState): DraftKindOf | null;
 /** Whether it asks you something an episode ("each"), only at the finale, or never (best ball, Outlast after its draft). */
 export function asksOf(state: LeagueState): "each" | "finale" | null;
 
+/** Whether the game can still move for a seat, as far as it has watched: not over, and not one they're out of. */
+export function playsOn(state: LeagueState, playerId: string | null, seen?: number | null): boolean;
+
 /** `seenThrough`: the player's results-seen mark, which a late joiner catching up needs for their own week's alerts. */
 /** `opts.commissioner`: add the commissioner's own to-do, an aired episode's results to fill in. */
 export function actionItems(

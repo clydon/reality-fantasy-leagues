@@ -1,5 +1,6 @@
 import type { LeagueState, WaiverPair, WaiverPeriod, WaiverResult } from "./types";
 import StateLogic from "./state-logic.js";
+import { askedToReplace, seatDone, type SeatDone } from "./seat-done.js";
 import { castawayEventStats } from "./active-roster-rows";
 import { castOf, type CastFace, type GameRefIn, type UserOf } from "./game-view";
 import { phaseWord, ruleAnswers, waiversAhead } from "@/components/waivers/waivers-words";
@@ -57,6 +58,8 @@ export interface WaiverRunView {
 
 export interface WaiverWeek extends GameRefIn {
   playerId: string;
+  /** You can't score any more, as far as you've seen (seat-done.js): nothing here is asked of you, and a claim would count for nothing. */
+  done: SeatDone | null;
   /** Shared ownership: anyone can have the same castaway, so no order and no backups. */
   shared: boolean;
   /** The week's episode isn't revealed yet: reveal it first (nothing here says who left). */
@@ -119,6 +122,12 @@ export interface WaiverWeek extends GameRefIn {
   run: WaiverRunView | null;
   /** Every run you may see, oldest first (each week's moves where they happened: Episodes, 2026-10-31). */
   runs: WaiverRunView[];
+  /** The game's over as far as you've seen (lane 7 part 7 (2)): its last episode with results, else null. The page then says it's
+   *  over and lists `season`, never "Nothing to do this week". */
+  over: number | null;
+  /** Every move the season logged that you may see (a run's pickups, free agency, a replacement filled for you), oldest first, each
+   *  with the episode whose results opened it. */
+  season: (WaiverMove & { episode: number | null })[];
   /** How it works here: the three answers and When moves happen. */
   how: {
     out: string;
@@ -295,11 +304,12 @@ export function waiverWeek(game: GameRefIn, full: LeagueState, playerId: string,
   if (!W.enabled(view) && !week) return null;
   const faces = new Map(castOf(view).map((c) => [c.id, c]));
   const shared = view.settings.ownershipMode === "shared";
-  const inRotation = W.rotation(view).includes(playerId);
+  const done = seatDone(view, playerId);
+  const inRotation = W.rotation(view).includes(playerId) && !done;
   const hidden = !!current?.hidden || !!ahead;
   const live = !!current && !hidden && inRotation;
-  const stage: WaiverWeek["stage"] = !current || hidden ? "none" : current.phase === "open" ? "open" : "processed";
-  const owed = live ? W.replacementsOwed(view, playerId, current) : { count: 0, lossIds: [] as string[], outIds: [] as string[] };
+  const stage: WaiverWeek["stage"] = !current || hidden || done ? "none" : current.phase === "open" ? "open" : "processed";
+  const owed = live ? askedToReplace(view, playerId, current) : { count: 0, lossIds: [] as string[], outIds: [] as string[] };
   const mine = view.castaways.filter((c) => c.ownerIds.includes(playerId));
   const team = [...mine.filter((c) => c.status !== "eliminated"), ...mine.filter((c) => c.status === "eliminated")]
     .map((c) => faceOf(view, faces.get(c.id), scored))
@@ -367,6 +377,23 @@ export function waiverWeek(game: GameRefIn, full: LeagueState, playerId: string,
         })),
     }));
   const run = runs[runs.length - 1] ?? null;
+  const seenTo = StateLogic.SpoilerLogic.latestWithResults(view);
+  const over = StateLogic.gameOver(view) ? seenTo || null : null;
+  const season = (view.midSeason?.log ?? [])
+    .filter((tx) => tx.addedCastawayId && (typeof tx.episode !== "number" || tx.episode <= seenTo))
+    .map((tx) => ({
+      playerId: tx.playerId,
+      userId: userOf(tx.playerId),
+      name: view.players.find((pl) => pl.id === tx.playerId)?.name ?? "someone",
+      you: tx.playerId === playerId,
+      kind: tx.type === "replenish" ? ("replace" as const) : ("swap" as const),
+      add: faceOf(view, faces.get(tx.addedCastawayId!), scored),
+      drop: faceOf(view, tx.droppedCastawayId ? faces.get(tx.droppedCastawayId) : undefined, scored),
+      outcome: "got" as const,
+      choice: null,
+      why: tx.via === "freeAgency" ? "Free agency" : "",
+      episode: typeof tx.episode === "number" ? tx.episode : null,
+    }));
   // A week you haven't revealed still has its time (the schedule's) and what you're owed from what you've seen (the view is yours).
   const open = !!week && inRotation && week.phase === "open";
   const soFar = live ? owed.count : open ? W.replacementsOwed(view, playerId, week).count : 0;
@@ -386,11 +413,14 @@ export function waiverWeek(game: GameRefIn, full: LeagueState, playerId: string,
   return {
     ...game,
     playerId,
+    done,
     shared,
     window,
     missedWindow,
     nextWindow,
-    revealFirst: hidden ? week!.episode : null,
+    over,
+    season,
+    revealFirst: hidden && !done ? week!.episode : null,
     closes: open ? (week!.hold ? week!.closesAt : week!.processAt) || null : null,
     soFar,
     spotsRule: W.fillsSpots(view, week),

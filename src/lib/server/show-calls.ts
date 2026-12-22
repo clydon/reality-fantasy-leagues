@@ -35,6 +35,8 @@ import { firstAfter, type NightNext } from "./night";
 import { notifyShowCall } from "./push-events";
 import { DEFAULT_RUNTIME_MIN, seasonSchedules } from "./schedule";
 import { watchAccess } from "./watch-along";
+import { factContextForSeason } from "./episode-facts";
+import * as Facts from "@/lib/game/formats/episode-facts.js";
 
 // Show calls, the server (docs/PLAN-show-calls.md step 2; the rules: src/lib/game/show-calls.ts; migration 0467). Under
 // /api/seasons/[seasonId]/watch/[n]/calls, on a couch (`?couch=`; none: yours alone):
@@ -170,11 +172,17 @@ async function callAccess(user: SessionUser, seasonId: string, couchId: string |
  * refused (`strict`), reading answers quietly with nothing offered (BACKLOG 381, 386: Tonight and a game page read it on any show).
  */
 async function offersAt(seasonId: string, n: number, results: CallResult[], at: number, strict = false): Promise<{ offers: CallAsk[]; people: string[] }> {
-  const [book, cast, schedules, usual] = await Promise.all([bookOf(seasonId), castAt(seasonId, n), seasonSchedules([seasonId]), usualAt(seasonId, n)]);
+  const [book, cast, schedules, usual, facts] = await Promise.all([
+    bookOf(seasonId),
+    castAt(seasonId, n),
+    seasonSchedules([seasonId]),
+    usualAt(seasonId, n),
+    factContextForSeason(seasonId).catch(() => ({}) as Record<string, Facts.FactEntry>),
+  ]);
   if (!book && strict) throw new HttpError(409, "This show has no rulebook to make a game on yet");
   if (!book) return { offers: [], people: cast.people };
   const last = schedules.get(seasonId)?.episodeCount ?? null;
-  const offers = callOffers({ blocks: book.blocks as never, episode: n, lastEpisode: last, phaseStarts: book.phaseStarts, groups: cast.groups, scored: scoredAt(results, at), aliases: book.aliases as never, usual, people: cast.people.length });
+  const offers = callOffers({ blocks: book.blocks as never, episode: n, lastEpisode: last, phaseStarts: book.phaseStarts, groups: cast.groups, scored: scoredAt(results, at), aliases: book.aliases as never, usual, people: cast.people.length, quote: !Facts.factProblem("titleQuote", facts.titleQuote) });
   return { offers, people: cast.people };
 }
 
@@ -196,6 +204,28 @@ interface CallRow {
 
 /** A timestamp as ms, whether pg gave a Date or a string. */
 const msOf = (t: string | Date) => new Date(t).getTime();
+
+/**
+ * What research says of a call: its stored word, or for Title quote (the gallery pass, part 3), the episode's title-quote fact from
+ * the season's stored research (episode-facts.ts reads the same section for a game a fact settles): who said it, someone outside
+ * the cast by name, none said (not shown), or nothing yet.
+ */
+async function researchOf(r: CallRow, seasonId: string, n: number): Promise<ResearchWord | null> {
+  if (r.ask.form !== "quote") return r.research;
+  const { rows } = await pool.query<{ facts: unknown }>(
+    `SELECT er.payload->'episodeFacts' AS facts FROM episode_research er
+       JOIN show_seasons ss ON ss.show_id = er.show_id AND ss.season_number = er.season_number
+      WHERE ss.id = $1 AND er.episode_number = $2 AND er.source = 'combined' LIMIT 1`,
+    [seasonId, n]
+  );
+  if (!rows.length) return null;
+  const cast = (await castAt(seasonId, n)).people.map((name) => ({ id: name, name }));
+  const o = Facts.outcomeOf(Facts.looseEpisodeFacts(rows[0].facts), "titleQuote", cast);
+  if (!o) return null;
+  if (o.state === "who" || o.state === "outside") return { answer: o.name };
+  if (o.state === "none") return { notShown: true };
+  return null;
+}
 
 const asCall = (r: CallRow): ShowCall => ({ id: r.id, ask: r.ask, anchor: r.anchor, madeAtMs: r.made_at_ms, spanMs: r.span_ms, ended: !!r.ended_at || !!r.let_go_at });
 
@@ -312,7 +342,7 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
     const call = asCall(r);
     const mine = r.made_by === user.id;
     const all = answers.rows.filter((a) => a.call_id === r.id && !a.taken_back_at);
-    const d = decisionOf(call, results, r.research, said.rows.filter((s) => s.call_id === r.id).map((s) => ({ userId: s.user_id, answer: s.answer, confirmedAt: msOf(s.confirmed_at), atMs: s.at_ms })), early, opts);
+    const d = decisionOf(call, results, await researchOf(r, seasonId, n), said.rows.filter((s) => s.call_id === r.id).map((s) => ({ userId: s.user_id, answer: s.answer, confirmedAt: msOf(s.confirmed_at), atMs: s.at_ms })), early, opts);
     moments.push(r.made_at_ms, closesAtMs(call));
     if (d.atMs != null) moments.push(d.atMs);
     // It reaches you once you've seen the episode (research's word only then), or once your clock passes the moment it was scored;
@@ -488,7 +518,7 @@ export async function undoCall(user: SessionUser, seasonId: string, couchId: str
     const call = asCall(row);
     if (row.ended_at || openFor(call, { atMs: at, started: true }) !== "open") throw new HttpError(409, "It's closed: it can't be deleted now");
     if (!saysOf(row.ask)) {
-      const d = decisionOf(call, await resultsFor(seasonId, n, row.couch_id, user.id), row.research, [], await researchEarly(seasonId, n), decideAt(await endOf(seasonId, n), at, false));
+      const d = decisionOf(call, await resultsFor(seasonId, n, row.couch_id, user.id), await researchOf(row, seasonId, n), [], await researchEarly(seasonId, n), decideAt(await endOf(seasonId, n), at, false));
       if (d.answer && d.atMs != null && at >= d.atMs) throw new HttpError(409, "It's been decided at your point: it can't be deleted now");
     }
   }
@@ -537,7 +567,7 @@ export async function actOnCall(user: SessionUser, seasonId: string, couchId: st
   if (openFor(call, { atMs: at, started: begun }) !== "open") throw new HttpError(409, before ? "You've started watching: it's closed for you" : "It's closed at your point");
   // Decided at your point (someone scored it before your clock): closed, so nobody calls what they've seen.
   if (at != null && !saysOf(row.ask)) {
-    const d = decisionOf(call, await resultsFor(seasonId, n, row.couch_id, user.id), row.research, [], await researchEarly(seasonId, n), decideAt(await endOf(seasonId, n), at, false));
+    const d = decisionOf(call, await resultsFor(seasonId, n, row.couch_id, user.id), await researchOf(row, seasonId, n), [], await researchEarly(seasonId, n), decideAt(await endOf(seasonId, n), at, false));
     if (d.answer && d.atMs != null && at >= d.atMs) throw new HttpError(409, "It's been decided at your point");
   }
   if (body.answer === null) {
@@ -570,7 +600,7 @@ async function carryOrLetGo(user: SessionUser, seasonId: string, n: number, couc
     return { ok: true };
   }
   const results = await resultsFor(seasonId, n, couch, user.id);
-  const d = decisionOf(asCall(row), results, row.research, [], await researchEarly(seasonId, n), decideAt(await endOf(seasonId, n), null, true));
+  const d = decisionOf(asCall(row), results, await researchOf(row, seasonId, n), [], await researchEarly(seasonId, n), decideAt(await endOf(seasonId, n), null, true));
   if (!d.notShown || !carries(asCall(row))) throw new HttpError(409, "Only a call research says wasn't shown, on someone leaving, can carry");
   if (row.let_go_at) throw new HttpError(409, "It's been let go");
   const client = await pool.connect();

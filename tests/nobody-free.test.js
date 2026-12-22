@@ -96,3 +96,21 @@ test("a shared game: anyone still in who isn't yours can come in, so the replace
   const s = league({ type: "active-roster", shared: true });
   assert.deepEqual(W.replacementsOwed(s, "sam", W.current(s)), { count: 1, lossIds: ["jelly"], outIds: ["jelly"] });
 });
+
+test("a market nobody free is affordable in: nothing asks to fill the spot (lane 7 part 3)", () => {
+  // The Market's "Fill a spot" stayed due with $8 to spend and every free player at 17 or more; the claim route refuses the same
+  // pairs (BudgetLogic.moveProblem), so the move list does too. Stand-ins for the market's prices (a market fixture is the world's).
+  const s = league({ free: ["f1", "f2"] });
+  const on = S.MarketLogic.on;
+  const problem = S.BudgetLogic.moveProblem;
+  try {
+    S.MarketLogic.on = () => true;
+    S.BudgetLogic.moveProblem = () => "f1 costs 17: you'd have 8 to spend";
+    assert.deepEqual(actionItems(s, "sam", null).filter((i) => i.kind === "pickup"), []);
+    S.BudgetLogic.moveProblem = (_s, _p, _d, add) => (add === "f2" ? null : "costs too much");
+    assert.equal(actionItems(s, "sam", null).filter((i) => i.kind === "pickup").length, 1);
+  } finally {
+    S.MarketLogic.on = on;
+    S.BudgetLogic.moveProblem = problem;
+  }
+});

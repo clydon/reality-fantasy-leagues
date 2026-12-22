@@ -9,7 +9,8 @@
 // everyone, so a seat behind still sets this week's. Nor does it need the season's box scores stamped: a week is over once its last game
 // has started, which is how it's told from the open one (part 57: your moves read a state without them, whose current episode is the
 // first with no results stored, so every sports season past Week 1 read as locked and Home said "All set"). It says a week, a slot, a
-// lock and roster news (a bye, who's ruled out), never a result.
+// lock and roster news (a bye, who's ruled out), never a result. The one thing it reads at the seat's mark is whether they can still
+// score (seat-done.js: out of the playoffs asks for nothing), from the finals lineup-stamp.ts stamps once the playoffs are on.
 //
 // What needs you, on the first week still open (a lineup locking at each game: the week until its last game starts):
 //   unset   no lineup at all: none set this week and none carried in (a full lineup carried in from last week is set: the user,
@@ -24,6 +25,8 @@
 const StateLogic = require("../game/state-logic.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { ruledOut } = require("./ruled-out.js");
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
+const { seatDone } = require("../game/seat-done.js");
 
 const AR = StateLogic.ActiveRosterLogic;
 
@@ -60,14 +63,16 @@ function openWeek(state, now) {
 
 /**
  * What a seat's lineup needs on its open week at `now`, each with its lock; null for a game with no lineup (not a season lineup scored
- * by a sport's stats), a seat that doesn't play (a computer player, knocked out) or has no team yet, or no week open. [] when it's fine.
+ * by a sport's stats), a seat that doesn't play (a computer player, knocked out), can't score any more (seat-done.js, the one rule every
+ * ask reads: out of a head to head's playoffs, at its mark `seen` where it's given, so the ask going never tells someone behind) or has
+ * no team yet, or no week open. [] when it's fine.
  */
-function lineupNeeds(state, playerId, now) {
+function lineupNeeds(state, playerId, now, seen) {
   if (!sportLineup(state)) return null;
   const slots = AR.activeSlots(state);
   if (!slots) return null;
   const p = StateLogic.getPlayer(state, playerId);
-  if (!p || p.automated || p.disabled || p.active === false || p.ghost || StateLogic.KnockoutLogic.outs(state).has(playerId)) return null;
+  if (!p || p.automated || p.disabled || p.active === false || p.ghost || StateLogic.KnockoutLogic.outs(state).has(playerId) || seatDone(state, playerId, seen)) return null;
   const held = state.castaways.filter((c) => c.status === "active" && (c.ownerIds ?? []).includes(playerId)).map((c) => c.id);
   if (!held.length) return null;
   const ep = openWeek(state, now);

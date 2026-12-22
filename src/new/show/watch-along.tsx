@@ -57,6 +57,7 @@ import {
   useRedditEpisode,
   useRedditHistory,
   useRedditPick,
+  useEpisodeBingo,
   useRefreshBingo,
   useRefreshChatBadge,
   useWatchCard,
@@ -104,6 +105,8 @@ import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { useWakeLock } from "../ui/keep-awake";
 import { LiveStack } from "./live-cards";
+import { fullLines } from "@/lib/game/bingo";
+import { openBingo } from "./bingo";
 import { GameChips, lensOf, MomentCard, useChipChanges, useLens, YoursPanel, YoursRow, type YourCall } from "./watch-overview";
 import { CastRail, tonightOf } from "./live-cast-card";
 import { callLine, FoldMark, gameMark } from "../ui/fold";
@@ -377,6 +380,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   // The overview (docs/design-round/wa-overview-shape.md): the chosen chip, kept per season; the pinned overview and its people row,
   // measured for the split's stops; a door's look into the top (the part it opened, and a game's card to open there).
   const [lensKept, setLens] = useLens(seasonId);
+  // Bingo for everyone watching (the gallery pass, part 3): the episode's card, dealt when the watch along opens, no game to start.
+  const bingoQ = useEpisodeBingo(seasonId, couchId, n);
   const topRef = useRef<HTMLDivElement>(null);
   const overRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -1720,7 +1725,10 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const lay = useStopLayout({ top: topRef, pane: chat.pane, over: overRef, row: rowRef, stop: sp.stop, nonce: sp.nonce, pad: 6, on: overviewOn });
   const yourCalls: YourCall[] = (calls?.calls ?? []).map((v) => ({ id: v.id, question: v.question, yours: v.yours, openness: v.openness, segmentName: v.segmentName, decision: v.decision ? { answer: v.decision.answer, covered: v.decision.covered } : null }));
   const callsDecided = yourCalls.filter((c) => c.yours && c.decision?.answer && !c.decision.covered);
-  const lensIds = [...gamesShown.map((g) => g.leagueId), ...(yourCalls.length ? ["calls"] : [])];
+  // A Bingo Night game already has the card on its own chip; otherwise the card is pinned last when the show has squares.
+  const bingoCard = bingoQ.data && bingoQ.data.status !== "none" && bingoQ.data.squares.length && !gamesShown.some((g) => g.picture?.kind === "card") ? bingoQ.data : null;
+  const bingoChip = bingoCard ? { squares: bingoCard.squares, ticked: bingoCard.ticked, lines: bingoCard.calls ? bingoCard.called.length : fullLines(bingoCard.squares, new Set(bingoCard.ticked)).length } : null;
+  const lensIds = [...gamesShown.map((g) => g.leagueId), ...(yourCalls.length ? ["calls"] : []), ...(bingoChip ? ["bingo"] : [])];
   const chosen = lensOf(lensKept, lensIds);
   const chosenGame = gamesShown.find((g) => g.leagueId === chosen) ?? null;
   const stopText = sp.stop === "compact" ? "Chat largest" : sp.stop === "reference" ? "Overview" : "Overview open";
@@ -1846,21 +1854,23 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         className={`relative min-h-0 ${overviewOn ? "pt-1.5" : `mt-2 overflow-y-auto ${phase === "on" ? "flex-1 pb-7 [mask-image:linear-gradient(#000_calc(100%-28px),transparent)]" : "flex-1"}`}`}
       >
         {overviewOn && (
-          <div ref={overRef} data-wa-overview className="sticky top-0 z-[3] flex flex-col gap-1.5 bg-background pb-1.5">
+          <div ref={overRef} data-wa-overview className="sticky top-0 z-[3] flex flex-col gap-1.5 bg-background pb-1.5 before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-background">
+            {/* Its ground reaches up over the pane's top padding (lane 7 part 4: a card's words showed through above the chips). */}
             {lensIds.length > 0 && (
               <YoursPanel
                 rowRef={rowRef}
-                chips={<GameChips games={gamesShown} calls={yourCalls.length ? { right: callsDecided.filter((c) => c.decision!.answer === c.yours).length, decided: callsDecided.length } : null} chosen={chosen} onChoose={setLens} fresh={chipChanges.fresh} waiting={!!waiting} />}
+                chips={<GameChips games={gamesShown} calls={yourCalls.length ? { right: callsDecided.filter((c) => c.decision!.answer === c.yours).length, decided: callsDecided.length } : null} bingo={bingoChip} chosen={chosen} onChoose={setLens} fresh={chipChanges.fresh} waiting={!!waiting} />}
                 row={
                   sp.stop === "compact" ? null : (
                     <YoursRow
-                      game={chosen === "calls" ? null : chosenGame}
+                      game={chosen === "calls" || chosen === "bingo" ? null : chosenGame}
                       calls={chosen === "calls" ? yourCalls : null}
+                      bingo={chosen === "bingo"}
                       sc={sc}
                       n={n}
                       night={{ seasonId, couchId, left: sc ? tonightOf(shown, sc).left : new Set(), happened: new Set(shown.filter((r) => !r.covered && r.result).map((r) => r.result!.moment)) }}
                       onFace={(name) => drill.open({ kind: "cast", name })}
-                      onDoor={() => (chosen === "calls" ? lookInto("stack", null) : chosenGame ? lookInto("stack", `g:${chosenGame.leagueId}`) : undefined)}
+                      onDoor={() => (chosen === "bingo" ? openBingo({ seasonId, couchId, episode: n, label, solo: show.solo }) : chosen === "calls" ? lookInto("stack", null) : chosenGame ? lookInto("stack", `g:${chosenGame.leagueId}`) : undefined)}
                       onAnswer={showCallCard}
                     />
                   )
@@ -1898,7 +1908,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
           const stack = stackEl(deep?.focus ?? null, null, overviewOn ? tonight : null);
           return (
             <>
-              <div data-wa-part="stack" className="pb-4">{stack}</div>
+              {/* A door's look (lane 7 part 4): room under the last card, so the game it opened can come up under the overview (the last
+                  games' doors showed the bottom of the game before them). Only while looking; it goes with the look. */}
+              <div data-wa-part="stack" className="pb-4" style={deep?.focus ? { paddingBottom: "70dvh" } : undefined}>
+                {stack}
+              </div>
               {(!overviewOn || !stack) && tonight}
             </>
           );

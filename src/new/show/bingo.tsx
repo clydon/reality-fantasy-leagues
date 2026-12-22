@@ -12,6 +12,7 @@ import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import type { ShowData } from "../screens/show-space";
 import { IconBox } from "./parts";
+import { SwitchRow } from "../settings/controls";
 
 // Bingo (docs/PLAN-new-design.md step 12 part 3; the mock's index.html bingoSheet, show.js's bingo job and during-the-episode row,
 // episode.js "sam got a line first"), opened from anywhere signed in with openBingo: your card for an episode, three by three, the
@@ -71,6 +72,46 @@ export function BingoSheets() {
   );
   return <BingoSheet key={n} target={target} onOpenChange={(o) => !o && close()} />;
 }
+
+// ---------- Sips (the gallery pass, part 3) ----------
+
+// Sips: the same card played as a drinking game, a sip when a square happens, instead of lines (seed-gallery.md: "off by default,
+// sips with any drink, never shots, and no contest for who drank most"). Kept on this phone only, never sent: nobody else sees your
+// sips, so nothing can be compared. While it's on, the card counts sips and asks for no line; your ticks are saved as ever.
+const SIPS_KEY = "gys-bingo-sips";
+const sipsListeners = new Set<() => void>();
+function readSips(): boolean {
+  try {
+    return localStorage.getItem(SIPS_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+/** Whether this phone plays bingo as Sips, and the switch. Off by default; off on the server's first draw. */
+export function useSips(): [boolean, (on: boolean) => void] {
+  const on = useSyncExternalStore(
+    (l) => {
+      sipsListeners.add(l);
+      return () => sipsListeners.delete(l);
+    },
+    readSips,
+    () => false
+  );
+  const set = (v: boolean) => {
+    try {
+      if (v) localStorage.setItem(SIPS_KEY, "1");
+      else localStorage.removeItem(SIPS_KEY);
+    } catch {
+      // A private window: it lasts the visit only as far as this draw.
+    }
+    sipsListeners.forEach((l) => l());
+  };
+  return [on, set];
+}
+/** "3 sips": a square ticked is a sip (the free one isn't). */
+export const sipsOf = (b: { squares: { key: string }[] }, ticked: readonly number[]) => ticked.filter((i) => b.squares[i]?.key !== "free").length;
+export const sipWord = (n: number) => `${n} ${n === 1 ? "sip" : "sips"}`;
+const SIPS_LINE = "A sip when a square happens · any drink, never shots";
 
 // ---------- the words ----------
 
@@ -159,7 +200,7 @@ function Card({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
     setMine([...next].sort((x, y) => x - y));
     setLast(on ? i : null);
     // An older card's line counts by itself: Bingo! at once. A bank's waits to be called.
-    if (on && made.length && !b.calls) cheer(made.flatMap((l) => LINES[l]));
+    if (on && made.length && !b.calls && !sips) cheer(made.flatMap((l) => LINES[l]));
     try {
       after(await bingoApi.tick(target.seasonId, target.couchId, b.episode, i, on), target.couchId);
     } catch (e) {
@@ -197,6 +238,8 @@ function Card({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
     }
   };
   const until = b.airAt ? airTime(Date.parse(b.airAt)) : "it airs";
+  const [sips, setSips] = useSips();
+  const sipped = sipsOf(b, mine);
   // Watching it together (step 13 part 3): who's here with you, on the squares they've ticked (they're where you are).
   const mates = b.together ?? [];
   const matesOn = (key: string) => mates.filter((m) => m.keys.includes(key));
@@ -233,9 +276,18 @@ function Card({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
           Watching together · {mates.map((m) => `${m.name} ticked ${m.keys.length}`).join(" · ")}
         </p>
       )}
-      {pending.length > 0 && <CallPanel b={b} line={pending[0]} busy={calling} onCall={() => void call(pending[0])} onUndo={() => undo(pending[0])} />}
+      {pending.length > 0 && !sips && <CallPanel b={b} line={pending[0]} busy={calling} onCall={() => void call(pending[0])} onUndo={() => undo(pending[0])} />}
       {b.truth ? (
         <HowItWent target={target} b={b} me={me.id} />
+      ) : sips ? (
+        <div className="mt-3">
+          <p data-bingo-line data-bingo-sips={sipped} className="text-row font-semibold">
+            {b.status === "ready" ? `Ticks open ${until}` : sipped ? `${sipWord(sipped)} so far` : "Tap a square when it happens"}
+          </p>
+          <small data-bingo-count className="mt-1 block text-detail text-muted-foreground">
+            {SIPS_LINE} · only you see your sips
+          </small>
+        </div>
       ) : (
         <div className="mt-3">
           <p data-bingo-line className="text-row font-semibold">
@@ -261,6 +313,11 @@ function Card({ target, b }: { target: BingoTarget; b: EpisodeBingo }) {
               Tell the couch
             </Btn>
           )}
+        </div>
+      )}
+      {!b.truth && (
+        <div data-bingo-sips-switch className="mt-3 border-t border-border">
+          <SwitchRow on={sips} title="Play it as Sips" line={sips ? "Just on this phone · lines are off while it's on" : SIPS_LINE} onChange={setSips} data="bingo-sips" />
         </div>
       )}
       {b.calls && <FlagSquares target={target} b={b} />}

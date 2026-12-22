@@ -285,7 +285,10 @@ async function browserHalf(pool, fx, bot) {
   // The gallery: its step line, the ready game, the chips, no yellow yet.
   await openSheet();
   const head = await sheet.innerText();
-  check(/Choose a game/.test(head) && (await page.locator("[data-gallery-chip]").count()) >= 4, `the gallery opens: Choose a game, ${await page.locator("[data-gallery-chip]").count()} chips`);
+  // The gallery pass (gallery-pass-shape.md G1, G2): How long, then the tiles in their groups, no chips.
+  const groups = await page.locator("[data-gallery-group]").count();
+  const tiles = await page.locator("[data-gallery-group] [data-gallery-base]").count();
+  check(/Start a game/i.test(head) && groups >= 3 && tiles >= 10 && tiles <= 14 && (await page.locator("[data-gallery-chip]").count()) === 0 && (await page.locator("[data-gallery-howlong]").count()) === 1, `the gallery opens: How long, ${tiles} tiles in ${groups} groups, no chips`);
   const ready = (await page.locator("[data-gallery-ready-start]").count()) === 1;
   console.log(`      (${ready ? "a ready game for the next episode" : "no ready game on this season: tonight's Prediction sheet instead"})`);
   check((await yellows()) === 0, `...no yellow before a game is chosen (${await yellows()})`);
@@ -299,10 +302,12 @@ async function browserHalf(pool, fx, bot) {
     await page.locator("[data-gallery=done]").waitFor({ timeout: 10000 });
     check(/Ready to start/.test(await sheet.innerText()) && (await page.locator("[data-gallery-start]").count()) === 1, "the ready game opens Ready to start, its Start bar docked");
   } else {
-    await tap('[data-gallery-lead="sheet"], [data-gallery-base="sheet"]');
+    // How long up front: the next episode, then the sheet opens on it (its own How long says so).
+    await tap('[data-setup-seg=howlong] [data-option="next"]');
+    await tap('[data-gallery-base="sheet"]');
     await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
-    await tap("[data-gallery-option=length-next]");
-    check((await page.locator("[data-gallery-option=length-next][data-chosen]").count()) === 1, "tonight's Prediction sheet: Just Episode 6 chosen");
+    await tap('[data-setup-row="length"]');
+    check((await page.locator("[data-gallery-option=length-next][data-chosen]").count()) === 1, "tonight's Prediction sheet: How long's next episode carried in, Just Episode 6 chosen");
   }
   await shot("02-ready");
   await page.locator("[data-gallery-start]").click();
@@ -319,16 +324,22 @@ async function browserHalf(pool, fx, bot) {
   await openSheet();
   await tap('[data-gallery-lead="fantasy"], [data-gallery-base="fantasy"]');
   await page.locator("[data-gallery=base]").waitFor({ timeout: 10000 });
+  await tap('[data-setup-row="length"]');
   check((await page.locator("[data-gallery-option^=length-]").count()) >= 2, `How long?: ${await page.locator("[data-gallery-option^=length-]").count()} length cards`);
+  await tap('[data-setup-row="pace"]');
   check((await page.locator("[data-gallery-option=lock-live]").count()) === 1 && (await page.locator("[data-gallery-option=lock-own]").count()) === 1, "Together, or at your own pace?: the two plain cards");
   // What's held back is what flags.ts holds back (Try it went on with the preview's release, step 15): each shown just when it plays.
-  const held = [["[data-gallery-preview]", FLAGS.TRY_IT, "Try it"], ["[data-gallery-ask]", FLAGS.ASK_FIRST, "Ask the couch first"], ["[data-gallery-row=own]", FLAGS.OWN_MOMENTS, "your own moments"]];
+  // Your own moments live in How it scores (opened from its row), no longer a row of their own on the base screen.
+  const held = [["[data-gallery-preview]", FLAGS.TRY_IT, "Try it"], ["[data-gallery-ask]", FLAGS.ASK_FIRST, "Ask the couch first"]];
   for (const [sel, on, name] of held) check(((await page.locator(sel).count()) > 0) === !!on, `...${name} ${on ? "shown: it plays" : "held back until it plays"}`);
   check((await yellows()) === 1, `...Start the one yellow (${await yellows()})`);
   await shot("04-base");
   await wide("a game's screen");
   await tap("[data-gallery-option=lock-live]");
-  check(/Together/.test(await page.locator("[data-gallery-stretch]").innerText()), `the Start bar says Together: ${await page.locator("[data-gallery-stretch]").innerText()}`);
+  // The Start bar's line says the stretch and how it locks when it has one; the pace card's choice is what's checked.
+  check((await page.locator("[data-gallery-option=lock-live][data-chosen]").count()) === 1, "Together chosen");
+  // Who's playing sits under More rules when it's folded there (the setup's rows since round e3).
+  if (!(await page.locator("[data-gallery-row=who]").count())) await tap("[data-gallery-row=more]");
   await tap("[data-gallery-row=who]");
   await page.locator("[data-gallery=change]").waitFor({ timeout: 10000 });
   check((await page.locator("[data-gallery-choice]").count()) >= 2, `a rule's change screen: ${await page.locator("[data-gallery-choice]").count()} choices`);

@@ -276,13 +276,13 @@ export function weekResultPush(x: WeekPushIn): { result: PushLine; held: PushLin
     return { result: { title: `${x.week} · ${verdict(h.result, h)}`, body: h.round != null ? body(`playoffs round ${h.round}`, score) : body(score, next ?? place) }, held };
   }
   // Won by weeks won (lane 6 part 50): the week's news is who won it, the season after ("Week 4 · Ann won the week" over "Weekly high
-  // score · you scored 142.9 to Ann's 151.8 · 1 week won · 2 behind Ann"; it said "You're 2nd", the season's place, as the week's news).
+  // score · you scored 142.9 to Ann's 151.8 · 1 week won · Ann has 3"; it said "You're 2nd", the season's place, as the week's news).
   const top = x.points?.top;
   if (top && (top.you || top.names.length)) {
     const them = top.names.map((n) => n.split(" ")[0]);
     const who = top.you ? (them.length ? `You and ${them.length > 1 ? `${them.length} others` : them[0]} tied for the week` : "You won the week") : them.length > 1 ? `${them.slice(0, -1).join(", ")} and ${them.at(-1)} tied for the week` : `${them[0]} won the week`;
     const score = top.you ? (them.length ? `${pts(x.points!.points)} each` : `${pts(x.points!.points)}, the top score`) : top.points != null ? `you scored ${pts(x.points!.points)} to ${them.length > 1 ? "their" : `${them[0]}'s`} ${pts(top.points)}` : `you scored ${pts(x.points!.points)}`;
-    // The standing less its place (the place is the season's, said by the weeks: "1 week won · 2 behind Ann").
+    // The standing less its place (the place is the season's, said by the weeks: "1 week won · Ann has 3").
     const rest = x.standing ? x.standing.split(" · ").filter((s) => !/^(Tied )?\d+(st|nd|rd|th)$/.test(s)) : [];
     return { result: { title: `${x.week} · ${who}`, body: body(score, ...rest) }, held };
   }

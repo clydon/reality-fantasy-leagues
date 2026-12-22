@@ -144,7 +144,7 @@ export function seasonRaceOf(o: {
   const step = (ep: number) => o.names?.[ep]?.tag ?? `Wk ${ep}`;
   return {
     race: seasonRace(people, byWeek, (i) => step(eps[i - 1])),
-    labels: eps.map((ep, i) => (i === 0 || i === n - 1 || (i % 4 === 0 && n - 1 - i >= 2) ? step(ep) : null)),
+    labels: eps.map((ep, i) => (i === 0 || i === n - 1 || (i % 4 === 0 && n - 1 - i >= 3) ? step(ep) : null)),
     h2h,
     top: wins || measure === "weeks" ? n : undefined,
     measure,

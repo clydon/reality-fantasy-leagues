@@ -147,10 +147,16 @@ function md() {
 function html() {
   const dir = path.resolve(arg("out", path.join(ROOT, ".ui-atlas/stories/game-types-grid")));
   fs.mkdirSync(path.join(dir, "img"), { recursive: true });
-  const frames = C.FRAMES.map((f, i) => ({ ...f, img: `img/${String(i + 1).padStart(2, "0")}-${f.view}-${path.basename(f.file, ".png")}.jpg` }));
-  const py = `import sys\nfrom PIL import Image\nfor a in sys.argv[1:]:\n    src, dst = a.split('::')\n    im = Image.open(src).convert('RGB')\n    w = 390\n    im = im.resize((w, round(im.height * w / im.width)))\n    im.save(dst, quality=82)\n`;
-  const r = spawnSync("python", ["-c", py, ...frames.map((f) => `${path.join(ROOT, ".ui-atlas/stories", f.file)}::${path.join(dir, f.img)}`)], { encoding: "utf8" });
-  if (r.status) throw new Error(r.stderr);
+  // A frame is read from this folder's .ui-atlas/stories, else another lane's (--frames-from=<folder,...>; the sports lane's folder by
+  // default, whose frames never travel with a merge); one found nowhere is left out of the page and named.
+  const roots = [ROOT, ...arg("frames-from", path.join(ROOT, "..", "rfl-sports-l6")).split(",")].map((r) => path.join(path.resolve(r), ".ui-atlas/stories"));
+  const all = C.FRAMES.map((f, i) => ({ ...f, src: roots.map((r) => path.join(r, f.file)).find((p) => fs.existsSync(p)), img: `img/${String(i + 1).padStart(2, "0")}-${f.view}-${path.basename(f.file, ".png")}.jpg` }));
+  const frames = all.filter((f) => f.src);
+  for (const f of all) if (!f.src) console.error(`left out (no frame): ${f.file}`);
+  // The list goes on stdin: 190 frames' paths passed Windows' command-line limit and the copy failed with no error (lane 7 part 2).
+  const py = `import sys\nfrom PIL import Image\nfor a in sys.stdin.read().splitlines():\n    src, dst = a.split('::')\n    im = Image.open(src).convert('RGB')\n    w = 390\n    im = im.resize((w, round(im.height * w / im.width)))\n    im.save(dst, quality=82)\n`;
+  const r = spawnSync("python", ["-c", py], { encoding: "utf8", input: frames.map((f) => `${f.src}::${path.join(dir, f.img)}`).join("\n") });
+  if (r.error || r.status) throw new Error(r.error?.message ?? r.stderr);
   const data = {
     states: C.STATES, views: C.VIEWS, groups: C.GROUPS, status: STATUS, rules: C.RULES,
     modules: C.MODULES.map((m) => ({ id: m.id, group: m.group, name: m.name, G: m.G, chip: m.chip || null, watcher: m.watcher || null, C: m.C, E: m.E, F: m.F, grandma: m.grandma, lover: m.lover, on: m.on, s: m.s, notes: [...(m.test ? [`Its cold-read test: ${m.test.join(' ')}`] : []), ...(m.notes || [])] })),
@@ -165,6 +171,63 @@ function html() {
   console.log(JSON.stringify({ page: path.join(dir, "game-types-grid.html"), files: frames.map((f) => f.img) }, null, 1));
 }
 
-const run = { check, md, html }[cmd];
+// Lane 7: the open cells (P, D, M) of the fourteen kept tiles (tools/game-types/tiles.cjs), thin views first, then the most played
+// tile first. A cell is a module's, so one shared by several tiles is listed once, under the first that draws it, with the others named.
+function open() {
+  const T = require("../tools/game-types/tiles.cjs");
+  const byId = new Map(C.MODULES.map((m) => [m.id, m]));
+  const owners = new Map(); // module -> [{ tile, option }]
+  const own = (mod, tile, option) => { if (!byId.has(mod)) throw new Error(`tiles.cjs: no module ${mod}`); owners.set(mod, [...(owners.get(mod) || []), { tile, option }]); };
+  for (const t of T.TILES) {
+    for (const m of [...t.modules, ...T.LIFE, ...(t.drafts ? ["draft-card"] : [])]) own(m, t, null);
+    for (const [opt, mods] of Object.entries(t.options)) for (const m of mods) own(m, t, opt);
+  }
+  const Menu = require("../src/lib/game/start-gallery/menu.js");
+  const label = ({ tile, option }) => (option ? `${tile.name} › ${Menu.FOLDS[option] ? Menu.FOLDS[option].as : option}` : tile.name);
+  const viewName = Object.fromEntries(C.VIEWS.map((v) => [v.id, v.name]));
+  const lines = [];
+  const total = { P: 0, D: 0, M: 0 };
+  const perView = [];
+  for (const v of T.VIEW_ORDER) {
+    const rows = [];
+    for (const t of T.TILES) {
+      for (const [mod, list] of owners) {
+        const first = list[0];
+        if (first.tile !== t) continue;
+        const m = byId.get(mod);
+        const open = C.STATES.map((st, i) => ({ st, x: m.s[v][i] })).filter((c) => "PDM".includes(c.x));
+        if (!open.length) continue;
+        for (const c of open) total[c.x]++;
+        const others = [...new Set(list.slice(1).map(label))].filter((n) => n !== label(first));
+        rows.push(`| ${cell(label(first))} | ${cell(m.name)} (\`${mod}\`) | ${open.map((c) => `${c.st.id} **${c.x}**`).join(", ")} | ${cell(others.join("; ") || "")} |`);
+      }
+    }
+    perView.push([v, rows.length]);
+    lines.push(`## ${viewName[v]}`, "");
+    if (!rows.length) { lines.push("Nothing open.", ""); continue; }
+    lines.push("| First tile | Module | Open states | Also drawn by |", "|---|---|---|---|", ...rows, "");
+  }
+  const head = [
+    "# Lane 7: the open cells of the 14 kept tiles",
+    "",
+    "Written by `node scripts/game-types-grid.js open` from tools/game-types/catalog.cjs (the statuses) and tools/game-types/tiles.cjs",
+    "(each tile's modules, and the modules its folded options add where they show differently). Shows only: sports cells are the",
+    "sports lane's. A cell is a module's at one view and one state; one shared by several tiles is listed once, under the most played",
+    "tile that draws it. P partly built, D designed, M missing. The thin views come first, then the tiles most played first.",
+    "",
+    `Open: ${total.P + total.D + total.M} cells (${total.M} missing, ${total.P} partly, ${total.D} designed). Rerun after every part.`,
+    "",
+    "| View | Modules with an open cell |",
+    "|---|---|",
+    ...perView.map(([v, n]) => `| ${viewName[v]} | ${n} |`),
+    "",
+  ];
+  const file = path.join(ROOT, "docs/design-round/l7-open-cells.md");
+  const parts = fs.existsSync(file) ? (fs.readFileSync(file, "utf8").split("<!-- parts -->")[1] || "") : "";
+  fs.writeFileSync(file, [...head, ...lines].join("\n") + "\n<!-- parts -->" + (parts || "\n## The parts\n\nNone done yet.\n"));
+  console.log(`${file}: ${total.P + total.D + total.M} open (M ${total.M}, P ${total.P}, D ${total.D})`);
+}
+
+const run = { check, md, html, open }[cmd];
 if (run) run();
-else console.error(`unknown command ${cmd}: check | md | html --out=<dir>`);
+else console.error(`unknown command ${cmd}: check | md | html --out=<dir> | open`);

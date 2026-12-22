@@ -1,5 +1,7 @@
 import { momentName } from "@/lib/game/moment-names";
+import { finishOf } from "@/lib/game/selectors";
 import StateLogic from "@/lib/game/state-logic.js";
+import { seatDone, type SeatDone } from "@/lib/game/seat-done.js";
 import { ownKindOf } from "@/lib/sports/own-calls";
 import * as Spec from "@/lib/game/game-spec/index.js";
 import * as Wallet from "@/lib/game/wallet/index.js";
@@ -28,6 +30,7 @@ import { drawNow, sidesFor } from "./sports/score";
 import { keepLines } from "./question-lines";
 import { PLAYOFFS } from "@/lib/sports/playoffs";
 import { picked as hasPick, picksRight } from "@/lib/sports/week-pick";
+import { askCast } from "@/lib/sports/game-asks";
 import { pickStats, type PickStats } from "./pick-stats";
 import { leadContext, questionLead } from "./pick-lead";
 import type { LeadContext } from "@/lib/stats/lead";
@@ -258,6 +261,8 @@ export interface GameQuestions {
   /** Step A11 part 2b: in a game that knocks players out, the last episode that counted for you once you're out (as far as you've
    *  seen), else null: you answer nothing more. */
   out: number | null;
+  /** You can't score any more, as far as you've seen (seat-done.js: a head to head's playoffs too): its sheet is no move. */
+  done: SeatDone | null;
   /** Where the game ended early (a race won, one left; step A11 part 3: a co-op game's last life lost; part 4b: head to head's
    *  final played), as far as you've seen, else null: nothing after it is asked. */
   ended: number | null;
@@ -440,7 +445,8 @@ function pairsOf(state: LeagueState, q: Question): { key: string; ids: [string, 
 
 /** Who a person answer can name, as the viewer sees it: who's still in (from your own team, yours); for a group answer (A6), the
  *  groups someone still in is on (after any swap you've seen, never one you haven't; `fg`, F3 part 2: on a season played in
- *  pairs, the format's state over time's groups going into the episode); for a question about each person, each of those still in. */
+ *  pairs, the format's state over time's groups going into the episode); for a question about each person, each of those still in; for
+ *  one between the players it names (a matchup's "Who has more rushing yards?"), those alone. */
 function facesFor(view: LeagueState, q: Question, playerId: string, fg?: FormatGroups | null, episode?: number | null): QuestionFace[] {
   // F3 part 2: on a season played in groups the league doesn't hold (pairs), the groups going into the lock, from the format's
   // state over time ("Ann & Bea"); none when that isn't sure, unless the question follows the people (carry-on). A14 part 2: the
@@ -454,7 +460,8 @@ function facesFor(view: LeagueState, q: Question, playerId: string, fg?: FormatG
     const p = view.players.find((x) => x.id === owners[0]);
     return p ? `${p.name.split(/\s+/)[0]}'s` : "Free";
   };
-  return StateLogic.AnswerLogic.faces(view, q, { playerId, groups: fg ?? null, episode: episode ?? null }).map((f) => {
+  const named = askCast(view.settings, q);
+  return StateLogic.AnswerLogic.faces(view, q, { playerId, groups: fg ?? null, episode: episode ?? null }).filter((f) => !named || named.has(f.id)).map((f) => {
     const team = teamOf(f.id);
     return { id: f.id, name: f.name, photo: publicMediaSrc(f.photoUrl), ...(team ? { team } : {}) };
   });
@@ -938,6 +945,7 @@ async function readQuestions(r: Read, episodeIn?: unknown, sports?: string | nul
     mark: h.mark,
     untilWatching,
     out: StateLogic.KnockoutLogic.outOf(view, me),
+    done: seatDone(view, me),
     // Step C2 part 4c: a draft's own questions, where its knockouts or head to head ended it.
     ended: r.walk || r.lines ? endedAt(view) : null,
     coop: r.walk?.coop ?? null,
@@ -1284,7 +1292,7 @@ const finaleSkip = (on: boolean): Set<string> => new Set(on ? ["top3", "winner"]
 /** A read's questions as a move: none once you're out (step A11 part 2b: you answer nothing more). `skip`: the questions it doesn't
  *  count (step C2 part 4c: a draft's finale predictions beside its own questions). */
 export function summaryOf(g: GameQuestions, finale: boolean, skip: Set<string> = new Set()): SheetMove | null {
-  if (g.out !== null) return null;
+  if (g.out !== null || g.done) return null;
   // Round e3b: a bank's bets are one move, every bet optional (the ticket a way to bet, never owed): due until a stake is placed, set
   // once one is; a bank at zero with nothing on the line has nothing to stake, so nothing is asked. Round e3b: unless a bet can still
   // take a stake (an empty bank with bonus bets still has them to place: the read's own room for each bet says so).
@@ -1364,64 +1372,180 @@ export function bankBehindProblem(o: { bonus: number; stake: number; bonusRoom: 
 }
 
 /**
- * Your answers on the reveal of episode `n` (lane 5, C39), graded as you'll have seen it (the sheet read at mark n): each question of
- * that episode you answered, or, with none, your season's calls (a person asked once) where they stand. The payoff in the sheet's
- * words, said once ("Only you · +6", "A tie · no points").
+ * Your answers on the reveal of episode `n` (lane 5, C39; lane 8 part 1), graded as you'll have seen it (the sheet read at mark n): each
+ * question of that episode you answered, or, with none, your season's calls (asked once) where they stand. A row says what it paid, the
+ * rule that decided it or what was right ("Only you", "It was Alexis"), and who else on the couch said the same; a ranking a row for each
+ * person who went home, with where the others had them. `news`: the night in the bell's words (sheetNightWords); `note`: whose season call
+ * went home tonight, when it isn't yours.
  */
-export async function revealAnswers(h: GameHere, seasonId: string, n: number): Promise<RevealAnswer[]> {
+export async function revealAnswers(h: GameHere, seasonId: string, n: number): Promise<{ answers: RevealAnswer[]; news: { head: string; cost?: boolean } | null; note: string | null }> {
   const r = await readFrom({ ...h, mark: n }, seasonId, new Date(), undefined, h.userOf(h.playerId));
   const d = await readQuestions(r, n);
   const photo = (id: string) => d.cast.find((c) => c.id === id)?.photo ?? null;
   const nameOf = (id: string) => d.cast.find((c) => c.id === id)?.name ?? (d.groups ?? []).find((g) => g.id === id)?.name ?? "";
+  const firstOf = (id: string) => (d.cast.some((c) => c.id === id) ? nameOf(id).split(" ")[0] : nameOf(id));
   const ids = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : typeof v === "string" ? [v] : []);
   const ord = (k: number) => `${k}${k % 10 === 1 && k % 100 !== 11 ? "st" : k % 10 === 2 && k % 100 !== 12 ? "nd" : k % 10 === 3 && k % 100 !== 13 ? "rd" : "th"}`;
-  const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
+  const n0 = (x: number) => (Number.isInteger(x) || Math.abs(x) >= 100 ? Math.round(x) : Math.round(x * 10) / 10).toLocaleString("en-US");
+  const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : (xs[0] ?? ""));
+  const pickOf = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) && "answer" in v ? (v as { answer: unknown }).answer : v);
+  const seatOf = (p: QuestionPerson) => ({ id: p.userId ?? p.playerId, name: p.name });
+  // How someone left, in words: a finalist by their place, never "went home" (lib/game/exits.ts).
+  const leftHow = (id: string) => {
+    const c = StateLogic.getCastaway(r.view, id);
+    const place = c && typeof c.placementOrder === "number" ? r.view.castaways.length - c.placementOrder + 1 : null;
+    return c && finishOf(r.view, c) === "final" && place ? `Finished ${ord(place)}` : "Went home";
+  };
+  const paid = (x: number) => (x > 0 ? `+${n0(x)}` : x < 0 ? `−${n0(-x)}` : null);
   const out: RevealAnswer[] = [];
   for (const q of d.questions.filter((x) => x.episode === n && !x.ticket)) {
     const me = q.people.find((p) => p.you);
     if (!me || me.answer == null) continue;
     const v = q.verdict;
-    const pick = me.answer && typeof me.answer === "object" && !Array.isArray(me.answer) && "answer" in me.answer ? (me.answer as { answer: unknown }).answer : me.answer;
+    const pick = pickOf(me.answer);
+    const others = q.people.filter((p) => !p.you && p.answer != null);
     const stake = me.answer && typeof me.answer === "object" && "stake" in (me.answer as object) ? Number((me.answer as { stake?: unknown }).stake) || 0 : 0;
-    const order = q.answer === "confidence" ? ids(pick) : [];
-    const boot = order.find((id) => v?.state === "known" && v.right.includes(id));
-    const first = boot ?? ids(pick)[0] ?? null;
+    // A ranking: a row for each person who went home, yours and where the others had them.
+    if (q.answer === "confidence" && v?.state === "known" && v.right.length) {
+      const order = ids(pick);
+      const boots = v.right.filter((id) => order.includes(id)).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      // What each paid (the surest worth the most, a point less a place), worked back from what the night earned; when it doesn't come out
+      // whole, the night's sum sits on the first.
+      const top = boots.length ? (me.earned + boots.reduce((t, id) => t + order.indexOf(id), 0)) / boots.length : 0;
+      const adds = Number.isInteger(top) && top >= order.length;
+      for (const [i, id] of boots.entries()) {
+        const theirs = others.map((p) => ({ name: p.name.split(" ")[0], at: ids(pickOf(p.answer)).indexOf(id) })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at);
+        const amount = adds ? paid(top - order.indexOf(id)) : i === 0 ? paid(me.earned) : null;
+        out.push({ ask: leftHow(id), said: firstOf(id), photo: photo(id), mark: "right", plain: true, payoff: amount ?? "No points", amount, rule: [`Your ${ord(order.indexOf(id) + 1)}`, ...theirs.map((x) => `${x.name}'s ${ord(x.at + 1)}`)].join(" · ") });
+      }
+      if (boots.length) continue;
+    }
+    const first = ids(pick)[0] ?? null;
     const said =
       q.answer === "confidence"
-        ? boot
-          ? `${nameOf(boot).split(" ")[0]}, your ${ord(order.indexOf(boot) + 1)}`
-          : `Your 1st: ${nameOf(order[0] ?? "").split(" ")[0]}`
+        ? `Your 1st: ${firstOf(first ?? "")}`
         : q.answer === "yesNo"
           ? pick === "yes" ? "Yes" : "No"
           : q.answer === "person" || q.answer === "group"
-            ? ids(pick).map((id) => nameOf(id).split(" ")[0]).join(" or ")
+            ? ids(pick).map(firstOf).join(" or ")
             : typeof pick === "number" || typeof pick === "string" ? String(pick) : "Answered";
     // A week's picks (lane 6 part 54): how many came true, never "Answered" (week-pick.ts picksRight).
     const week = q.each === "game" ? picksRight(me.answer, r.facts.slate?.get(n)) : null;
     const off = v?.state === "off";
     const mark: RevealAnswer["mark"] = off ? "off" : me.right === true ? "right" : me.right === false ? "wrong" : "open";
     const offWhy = off ? (v as { why?: string }).why ?? "" : "";
-    const payoff = off
-      ? `${/^it was a tie/i.test(offWhy) ? "A tie" : offWhy.replace(/:\s*it doesn['’]t count either way\.?$/i, "") || "Off"} · no points`
+    // A count of our own answers that came out level says who with ("A tie: Alexis and Linnea").
+    const level = off ? ((v as { tally?: { answer: string; n: number }[] }).tally ?? []) : [];
+    const tops = level.filter((x) => x.n === level[0]?.n).map((x) => firstOf(x.answer) || x.answer);
+    const offSaid = /^it was a tie/i.test(offWhy) ? (tops.length > 1 ? `Our picks tied: ${and(tops)}` : "A tie") : offWhy.replace(/:\s*it doesn['’]t count either way\.?$/i, "").replace(/\.$/, "") || "It didn't count";
+    const payoff = off ? `${offSaid} · no points` : mark === "open" ? "Still to settle" : stake ? (mark === "right" ? `+${n0(me.earned)}` : `−${n0(stake)}`) : me.earned ? `+${n0(me.earned)}` : "No points";
+    // Who else had it right, and what was right when yours wasn't.
+    const alsoRight = others.filter((p) => p.right === true).map((p) => p.name.split(" ")[0]);
+    const rights = v?.state === "known" ? v.right : [];
+    const was = q.answer === "yesNo" ? (rights[0] === "yes" ? "It happened" : "It didn't happen") : rights.length ? `${q.settle?.by === "players" ? "Most of you said" : "It was"} ${and(rights.map((id) => firstOf(id) || id))}` : null;
+    const pot = q.points + (q.jackpot ?? 0);
+    const rule = off
+      ? offSaid
       : mark === "open"
         ? "Still to settle"
-        : stake
-          ? mark === "right" ? `+${n0(me.earned)}` : `−${n0(stake)}`
-          : me.earned
-            ? q.share === "only" ? `Only you · +${n0(me.earned)}` : `+${n0(me.earned)}`
-            : mark === "right" && q.share === "only" ? "Not alone · no points" : "No points";
-    out.push({ ask: q.ask, said: week ? `${week.right} of ${week.of} right` : said, ...(week ? { short: `${week.right}/${week.of}` } : {}), photo: q.answer === "person" || q.answer === "confidence" ? (first ? photo(first) : null) : null, mark, payoff });
+        : [
+            mark === "right"
+              ? q.share === "only"
+                ? alsoRight.length ? `${and(alsoRight)} said it too, so it pays nobody` : "Only you had it"
+                : q.share === "split"
+                  ? alsoRight.length ? `Split with ${and(alsoRight)}` : "Only you had it"
+                  : q.settle?.by === "players" ? "Most of you said it" : null
+              : was,
+            mark === "wrong" && q.share && alsoRight.length ? `${and(alsoRight)} ${q.share === "split" && alsoRight.length > 1 ? "split it" : "took it"}` : null,
+            stake && mark === "right" ? `${n0(stake)} on it` : null,
+            q.rollover && v?.state === "known" && !alsoRight.length && mark !== "right" ? `${n0(pot)} rolls over` : null,
+          ].filter(Boolean).join(" · ") || null;
+    const same = JSON.stringify([...ids(pick)].sort()) + (typeof pick === "number" ? pick : "");
+    // (A week's picks are a pick a game: nobody "also said" them for having picked the same week.)
+    const also = week ? [] : others.filter((p) => JSON.stringify([...ids(pickOf(p.answer))].sort()) + (typeof pickOf(p.answer) === "number" ? pickOf(p.answer) : "") === same).map(seatOf);
+    out.push({
+      ask: q.ask,
+      said: week ? `${week.right} of ${week.of} right` : said,
+      ...(week ? { short: `${week.right}/${week.of}` } : {}),
+      photo: q.answer === "person" || q.answer === "confidence" ? (first ? photo(first) : null) : null,
+      mark,
+      payoff,
+      amount: mark === "open" || mark === "off" ? null : stake && mark === "wrong" ? `−${n0(stake)}` : paid(me.earned),
+      ...(rule ? { rule } : {}),
+      ...(also.length && q.answer !== "confidence" ? { also } : {}),
+    });
   }
-  if (out.length) return out;
-  // Season calls: where each of yours stands once this episode is seen.
-  for (const q of d.questions.filter((x) => x.asked === "once" && x.answer === "person")) {
+  // A ticket (several of your answers in one bet), so the rows add up to the bank's night.
+  for (const q of d.questions.filter((x) => x.episode === n && x.ticket)) {
     const me = q.people.find((p) => p.you);
-    for (const id of ids(me?.answer ?? q.mine)) {
-      const left = StateLogic.getCastaway(r.view, id)?.status !== "active";
-      out.push({ ask: (q.pick ?? 1) > 1 ? `Final ${q.pick === 3 ? "three" : q.pick}` : "Winner", said: nameOf(id).split(" ")[0], photo: photo(id), mark: left ? "wrong" : "open", payoff: left ? "Out" : "Still in" });
+    const bet = me?.answer && typeof me.answer === "object" ? (me.answer as { legs?: string[]; stake?: number }) : null;
+    if (!me || !bet?.legs?.length || !bet.stake) continue;
+    const legs = bet.legs.map((id) => d.questions.find((x) => x.id === id && x.episode === n)?.people.find((p) => p.you)?.right ?? null);
+    const mark = me.right === true ? ("right" as const) : me.right === false ? ("wrong" as const) : ("open" as const);
+    const amount = mark === "open" ? null : mark === "right" ? paid(me.earned) : `−${n0(bet.stake)}`;
+    out.push({ ask: "Your ticket", said: `${legs.filter((x) => x === true).length} of ${legs.filter((x) => x !== null).length} right`, photo: null, icon: "ticket", mark, payoff: amount ?? "Still to settle", amount, rule: [mark === "wrong" ? null : `${n0(bet.stake)} on it`, legs.some((x) => x === null) && mark !== "open" ? `${legs.filter((x) => x === null).length} didn't count` : null].filter(Boolean).join(" · ") || null });
+  }
+  const epOf = new Map(r.view.episodes.map((e) => [e.id, e.number]));
+  const outAt = new Map(r.view.castaways.filter((c) => c.status !== "active" && c.exitEpisodeId && epOf.has(c.exitEpisodeId)).map((c) => [c.id, epOf.get(c.exitEpisodeId!)!]));
+  // The night the show's winner is crowned, a season call's news is whether you had them, never that anyone "is out".
+  const champion = r.view.castaways.find((c) => finishOf(r.view, c) === "won") ?? null;
+  const words = champion && !out.length ? null : sheetNightWords(d, n, outAt);
+  // A ranking's news says who your 1st was to do what ("Your 1st went home"), never "Alexis, your 1st" (the check: 1st at what?).
+  const ranked = words ? /, your (\S+)$/.exec(words.head) : null;
+  const best = out.find((a) => a.plain && a.ask === "Went home");
+  const news = ranked ? { head: `your ${best ? (/^Your (\S+)/.exec(best.rule ?? "")?.[1] ?? ranked[1]) : ranked[1]} went home` } : words ? { head: words.head, cost: /, is out$/.test(words.head) } : null;
+  if (out.length) return { answers: out, news, note: null };
+  // Season calls: where each of yours stands once this episode is seen: the winner won, a finalist by their place, never "Out" (lane 8
+  // part 1: the finale greyed out the winner you had called).
+  const people = d.questions.filter((x) => x.asked === "once" && x.answer === "person");
+  const takesWinner = (q: QuestionView) => (q.settle as { take?: string } | undefined)?.take === "winner";
+  const stands = (id: string, top: number): { mark: "right" | "wrong" | "open"; line: string } => {
+    const c = StateLogic.getCastaway(r.view, id);
+    if (!c || c.status === "active") return { mark: "open", line: "Still in" };
+    const place = typeof c.placementOrder === "number" ? r.view.castaways.length - c.placementOrder + 1 : null;
+    const how = finishOf(r.view, c);
+    return { mark: how === "won" || (place !== null && place <= top) ? "right" : "wrong", line: how === "won" ? "Won" : how === "final" && place ? `Finished ${ord(place)}` : `Out Ep ${outAt.get(id) ?? "?"}` };
+  };
+  for (const q of people) {
+    const me = q.people.find((p) => p.you);
+    const mine = ids(me?.answer ?? q.mine);
+    if (!mine.length) continue;
+    const top = q.pick ?? 1;
+    const amount = me && q.verdict?.state === "known" ? paid(me.earned) : null;
+    const also = q.people.filter((p) => !p.you && JSON.stringify([...ids(p.answer)].sort()) === JSON.stringify([...mine].sort())).map(seatOf);
+    if (top > 1) {
+      const faces = mine.map((id) => ({ name: nameOf(id), photo: photo(id), ...stands(id, top) }));
+      out.push({ ask: `Final ${top === 3 ? "three" : top}`, said: and(mine.map(firstOf)), photo: null, mark: faces.every((f) => f.mark === "wrong") ? "wrong" : faces.some((f) => f.mark === "open") ? "open" : "right", payoff: "", amount, faces, ...(also.length ? { also } : {}) });
+    } else {
+      const at = stands(mine[0], 1);
+      out.push({ ask: takesWinner(q) ? "Winner" : q.ask, said: firstOf(mine[0]), photo: photo(mine[0]), mark: at.mark, payoff: at.line, amount, rule: at.line, ...(at.mark === "wrong" ? { out: true } : {}), ...(also.length ? { also } : {}) });
     }
   }
-  return out;
+  // Any other call made once, on the night it's settled: what it paid, so the rows add up to the night.
+  for (const q of d.questions.filter((x) => x.asked === "once" && x.answer !== "person" && x.verdict?.state === "known")) {
+    const me = q.people.find((p) => p.you);
+    if (!me || me.answer == null) continue;
+    const order = q.answer === "order" ? ids(me.answer) : null;
+    const right = (q.verdict as { right: string[] }).right;
+    // What paid: each one in its spot, or within the spots the game allows.
+    const exact = order ? order.filter((id, i) => right[i] === id).length : null;
+    const paying = order && q.points > 0 && Number.isInteger(me.earned / q.points) && me.earned / q.points <= order.length ? me.earned / q.points : exact;
+    const spots = q.within ? `within ${q.within === 1 ? "a spot" : `${q.within} spots`}` : "in the right spot";
+    out.push({ ask: q.ask, icon: "list", said: paying !== null ? `${paying} of ${order!.length} ${paying === exact ? "in the right spot" : spots}` : me.right ? "Right" : "Not this time", photo: null, mark: me.earned > 0 ? "right" : "wrong", payoff: paid(me.earned) ?? "No points", amount: paid(me.earned) });
+  }
+  const gone = people
+    .filter((q) => (q.pick ?? 1) <= 1 && takesWinner(q))
+    .flatMap((q) => q.people.filter((p) => !p.you).map((p) => ({ who: p.name.split(" ")[0], id: ids(p.answer)[0] })))
+    .filter((x) => !champion && x.id && outAt.get(x.id) === n && finishOf(r.view, StateLogic.getCastaway(r.view, x.id)!) === null);
+  const open = out.filter((a) => a.mark === "open").length;
+  const all: { mark: RevealAnswer["mark"] }[] = out.flatMap((a): { mark: RevealAnswer["mark"] }[] => a.faces ?? [a]);
+  const winnerCall = champion ? people.filter(takesWinner).map((q) => q.people.find((p) => p.you)).find((p) => p?.answer != null) : null;
+  const standing = champion
+    ? winnerCall
+      ? { head: winnerCall.right ? `you called ${firstOf(champion.id)} to win` : `${firstOf(champion.id)} won, you said ${firstOf(ids(winnerCall.answer)[0] ?? "")}` }
+      : null
+    : open ? { head: all.some((a) => a.mark === "wrong") ? `${all.filter((a) => a.mark !== "wrong").length} of ${all.length} calls still in` : "Your calls all still in" } : null;
+  return { answers: out, news: news ?? standing, note: gone.length ? gone.map((x) => `${x.who}'s winner, ${firstOf(x.id!)}, is out`).join(" · ") : null };
 }
 
 /**

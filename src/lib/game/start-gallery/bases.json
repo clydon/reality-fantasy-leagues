@@ -1113,6 +1113,62 @@
    }
   },
   {
+   "id": "callearly",
+   "cat": "predict",
+   "name": "Call the finale early",
+   "aka": [
+    "finale call",
+    "early finale pick",
+    "lock it early"
+   ],
+   "plain": "Call the winner before the end; the finale settles it",
+   "about": "Call who wins and who makes the final three, then live with it: your calls lock a few episodes before the finale, and the finale settles them. A short game for the final stretch: anyone can join on an even start.",
+   "effort": "Once, then just watch",
+   "len": "Season",
+   "ref": "the gallery pass, 2026-12-21 (the user, 2026-12-20: \"a game that results only come from the finale but locks 2-3 episodes before the finale\")",
+   "spec": {
+    "get": {
+     "by": "none"
+    },
+    "score": {
+     "by": "answers"
+    },
+    "rank": {
+     "by": "total"
+    },
+    "ask": [
+     {
+      "id": "winner",
+      "ask": "Who wins?",
+      "answer": "person",
+      "points": 5,
+      "asked": "once",
+      "closes": "finale",
+      "early": 2,
+      "settle": {
+       "by": "results",
+       "take": "winner"
+      }
+     },
+     {
+      "id": "top3",
+      "ask": "Who makes the final three?",
+      "answer": "person",
+      "pick": 3,
+      "points": 1,
+      "asked": "once",
+      "closes": "finale",
+      "early": 2,
+      "settle": {
+       "by": "results",
+       "take": "top",
+       "place": 3
+      }
+     }
+    ]
+   }
+  },
+  {
    "id": "bank",
    "cat": "bets",
    "name": "Betting pool",

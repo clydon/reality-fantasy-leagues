@@ -737,6 +737,261 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Session 63, 2026-12-21: lane 7, part 13, Home with a real person's games** (BACKLOG 622; decisions.md "Lane 7, part 13"; Intent
+  l7-p13-home-intent.md (intent:articulate), PFD l7-p13-home-pfd.md (solve), Impeccable shape l7-p13-home-shape.md; the check
+  l7-p13-critique.md 22/32, l7-p13-pfd-eval.md 50 before / 72 after, l7-p13-cold-read.md, and one batch; story https://claude.ai/artifact/L5Hf9hAiiY1SYoVpKAZTeB; the grid
+  version 22; the list 316 open to 221, 60 by a frame and 35 marked as not applying on the main session's rulings).
+  New files: src/new/hub/next-show.ts (the hero's rule), src/new/hub/plate-rows.ts (Home's rows), src/lib/game/cast-called.ts (a
+  castaway's short name in the server's words: the Tonight build's cast-name.js takes it over). couch-hub.ts standingWords: `together`,
+  `waiting`, `winner`; stillWatching. action-items.js playsOn, home's `plays`. state-logic.js MatchupLogic.isOut, WaiverLogic.movers and
+  doneProblem. CARDS_FORMAT 23. game-types-world.js: `--goals` (W19 Weekly Goals, W21 Duel Picks), `only --w=W17,W16` (just those games on
+  Home; the other show set aside), settle makes several picks a night and Weekly Calls; Race to 75 at final. game-types-shots.js
+  `--groups="lives=W17,W7;..."` shoots each group alone (<view>-<group>.png). Frames .ui-atlas/stories/game-types/l7p13-before|after|batch/
+  and l7p13-batch-short/. Passing: tsc; the unit files 3,493 of 3,495 (2 skipped); golden (118 games, every read the same) and blind on
+  The Challenge 41 (125 games played through), for the engine's lock. No migration. The world is left up at final, on the real season.
+
+  **Lane 8, session 2, 2026-12-21: part 2, the reveal's end slides** (branch grid-8; decisions.md "Lane 8, part 2"; Impeccable bolder and the
+  craft floor; story https://claude.ai/artifact/N2jnds9cGRy4zfWv5j5nHu). src/lib/game/won-story.ts (each game's picture and turning point,
+  pure), src/new/show/won-picture.tsx (the winner's field, the pictures), reveal-slides.tsx WinnerSlide, EndPodium (the page's card, as it
+  was) and podiumsOf; race-chart.tsx `height`, `paint`, `onLit` optional. game-types-shots.js: view `ends` (a frame a game's end slide),
+  `--film=W1`, `--height=`, `--motion=reduce`. Frames .ui-atlas/stories/game-types/l8p2-after|w2|short/. Passing: tsc; eslint; the unit
+  files 3,494 of 3,496 (2 skipped). No long checks, no migration.
+  **Lane 8, session 1, 2026-12-21: part 1, the reveal's game slide for every kind of game** (branch grid-8; BACKLOG 622; decisions.md
+  "Lane 8, part 1"; Intent l8-p1-slide-intent.md, PFD l8-p1-slide-pfd.md, Impeccable shape l8-p1-slide-shape.md; the check
+  l8-p1-critique.md 15/24, l8-p1-pfd-eval.md 45 before / 70 after, l8-p1-cold-read.md, and one batch; story
+  https://claude.ai/artifact/UU3RLWhRfzoBgdBDJuHTHv; the list 316 open to 283). reveal-slides.tsx: one row (NightRow) for every game,
+  the winners' slides in the game's unit (the page's end card reads them too). src/lib/game/slide-rows.ts: what a rule did, pure.
+  episode-view.ts plainNight, slidesOf (a game in stages takes its stage's team; an ended game has no slide). answers.ts revealAnswers
+  returns the rows, the news and the note. game-types-world.js `--rules` and `--through=`. Frames
+  .ui-atlas/stories/game-types/l8p1-before|after|batch/ and l8p1-batch-ep7/. Passing: tsc; eslint; the unit files 3,486 of 3,488 (2
+  skipped); scoring-shapes the same. No migration. Next: the watch along's door and row, then the game page.
+  **Session 62, 2026-12-21: lane 7, part 12, out of it, and over** (BACKLOG 622; decisions.md "Lane 7, part 12"; Intent
+  l7-p12-end-intent.md (intent:articulate), PFD l7-p12-end-pfd.md (solve), Impeccable shape l7-p12-end-shape.md; the check
+  l7-p12-critique.md 26/36, l7-p12-pfd-eval.md 39 before / 72 after, l7-p12-cold-read.md, and one batch; story
+  https://claude.ai/artifact/FWzF4Ca1zzja3cBt4ZHFnp; the grid version 21; the list 347 open to 316). src/lib/game/seat-done.js: the one
+  rule for a seat that can't score any more, read by action-items.js, waiver-view.ts (`done`), game-view.ts (`done`), waiver-pushes.js,
+  answers.ts, backstage.ts and episode-view.ts. push-events.ts: a reveal's rows are made (gameEndRow, finaleRow, gameNightRow) then written
+  by how much they're about you (notifyReveal; reveal.ts tellReveal, one call a reveal), the end and the finale from the hub's standing
+  (couch-hub.ts gameWordsAt, standingWords); `rankedOutside` is gone. modules.ts endNotice, endHowOf (a streak, couch teams, the couch,
+  a bank), togetherWords `how`, LeadWords `gone`. CARDS_FORMAT 22 (21 is redesign-sports': at the merge keep the higher and both notes).
+  scripts/dev-test/seat-asks.js lists what each seat that's out is still asked. game-types-world.js `notices` waits between people.
+  Frames .ui-atlas/stories/game-types/l7p12-before|after|batch/. Passing: tsc; eslint (each at HEAD's count); the unit files 3,479 of
+  3,481 (2 skipped). No long checks (the engine untouched). No migration. The world is left up at end, on the real season. Next: this
+  lane's own views from now on (bell and push, Home's plate and strip, the Games row); lane 8 has the reveal, the watch along and the page.
+  **Session 61, 2026-12-21: lane 7, part 11, head to head's final and its end** (BACKLOG 622; decisions.md "Lane 7, part 11"; Intent
+  l7-p11-end-intent.md (intent:articulate), PFD l7-p11-end-pfd.md (solve), Impeccable shape l7-p11-end-shape.md; the check
+  l7-p11-critique.md 21/32, l7-p11-pfd-eval.md 43 before / 69 after, l7-p11-cold-read.md, and one batch; story
+  https://claude.ai/artifact/RK9TuU2oRU1EJEPNyBzQVs; the grid version 20; the list 352 open to 347). The watch along called a game over on the night
+  of its own last episode, from the draft's first moment ("Jordan won" 15 minutes into the final): live-games.ts leadOfLive takes the league
+  as you've seen it (`view`) for what's settled. src/lib/game/playoff-runs.ts (how far each seat went; LEVEL_WORDS "better season") is read
+  by the page's ladder, the door (`ran`), the reveal's ladder and slide, the end card, Home and the Games row. The main session's cut words:
+  lib/game/moment-mark.ts, ui/fit-line.tsx (score-it.ts sends `marks`). tonight-motion's src/new/show/tonight/words.ts has a like rule
+  (`shortMoment`) for its boxes: at the merge keep both, or point its boxes at `marks`. Frames
+  .ui-atlas/stories/game-types/l7p11-before|after|batch/. Passing: tsc; eslint (each at HEAD's count or under); the unit files 3,474 of
+  3,476 (2 skipped). No long checks (no engine, scoring or ranking read changed). No migration.
+  **Session 60, 2026-12-21: lane 7, part 10, a lineup game's night on the watch along** (BACKLOG 622; decisions.md "Lane 7, part
+  10"; Intent l7-p10-wa-intent.md (intent:articulate), PFD l7-p10-wa-pfd.md (solve), Impeccable shape l7-p10-wa-shape.md; the check
+  l7-p10-critique.md 22/32 (Nielsen; error prevention and recovery n/a), l7-p10-pfd-eval.md 49 before / 73 after, l7-p10-cold-read.md,
+  and one batch; story https://claude.ai/artifact/UknCqkVD6PSyV8mmaHqmvB; the grid version 19; the list 366 open to 352). Fantasy
+  league's and Head-to-head league's watch along: the row signs each starter ("+1 −0.5") and pins your bench in view (watch-overview.tsx
+  `pinned`); the door (live-cards.tsx Compare, BenchTonight, BenchSeason) folds the starters both have ("Both started"), compares the
+  pairs that differ with a reason, opens a pair to its moments by sign with who else started them, lists everyone's bench, and a game
+  over its season's. lib/game/lineup-night.ts (tests/lineup-night.test.js, 11 cases); live-games.ts sends each face's `moments` and an
+  over game's `door.bench`. BACKLOG's Tonight round renumbered 623 to 626 (release 1.1 holds 623). Shooter: `--scored` (Episode N's
+  real moments through Score it), `pair-W1..`, doors shot whole. Frames .ui-atlas/stories/game-types/l7p10-before|scored|after|batch/.
+  Passing: tsc; eslint on the touched files (each at HEAD's count or under); the unit files 3,465 of 3,467 (2 skipped, 0 failing). No
+  long checks: no scoring, rulebook or results read changed. No migration. The world is left up at mid on the real season with Ep 6's
+  moments scored (`up --state=<s> --pairwise --pools --predict --real`; a fresh `up` clears them). Next: head to head over (the
+  checks' P0: the row's champion against the ladder's season table), then the remaining game-page tiles (Outlast's group-slots and
+  events, Best ball and Confidence picks before the start).
+  **Session 59, 2026-12-21: lane 7, part 9, a question game's season on its page** (BACKLOG 622; decisions.md "Lane 7, part 9";
+  Intent l7-p9-page-intent.md (intent:wireframe), PFD l7-p9-page-pfd.md (solve), Impeccable shape l7-p9-page-shape.md; the check
+  l7-p9-critique.md 19/32 (Nielsen; error prevention and recovery n/a; its design-review pass 21/36), l7-p9-pfd-eval.md 44 before / 67
+  after, l7-p9-cold-read.md, and one batch; story https://claude.ai/artifact/W4YjUKLwuEM66irs4FirPs; the grid version 17; the list 381 open to 368, the game page 22
+  modules open to 18). Your answers (src/new/show/your-answers.tsx, lib/game/answer-season.ts, data.ts useEpisodesCalls) under the
+  season grid of a game of questions and Weekly Calls, mid-season ("so far") and once over: the verdict as the card's number, a row a
+  question with a mark a night and what its payoff rule did to you, the couch one tap down, a never-came-up line at the foot, bonus
+  bets covered; the boot order as slots against Survivor 51's real exits. Folded in: Your team's "Started 9 of 9", Pick Two's
+  "doubled" in the small line, and part 7 (2)'s and part 8's stories now open with the made-up-season line (the main session, 12:55
+  PM). The world: game-types-world.js `--real` (the Tonight round's local snapshot; every frame of this part is the real season).
+  Frames .ui-atlas/stories/game-types/l7p9-before|after|batch/<state>-<who>/. Passing: tsc; eslint on the touched files (each at
+  HEAD's count); the unit files 3,407 of 3,411 at the check (2 skipped; tests/gameplay-matrix.test.js's two gates time out under the
+  full run's load and pass alone, 7 of 7), tests/answer-season.test.js new (11 cases); scoring-shapes --diff --ref=ac4759ed: every
+  read the same. No long checks: no scoring, rulebook or results read changed (a page's card, a pure reader, a world flag). No
+  migration. The world is left up at the archived state, on the real season (`up --state=<s> --pairwise --pools --predict --real`).
+  Next: the watch along's leftovers (BACKLOG 622's part 4 and 5 lists), then the remaining game-page tiles (Outlast's group-slots and
+  events, Best ball and Confidence picks before the start).
+  **Session 58, 2026-12-21: lane 7, part 8, a finished pool's page** (BACKLOG 622; decisions.md "Lane 7, part 8"; Intent
+  l7-p8-page-intent.md (intent:wireframe), PFD l7-p8-page-pfd.md (solve), Impeccable shape l7-p8-page-shape.md; the check
+  l7-p8-critique.md 22/32 (Nielsen; error prevention and recovery n/a), l7-p8-pfd-eval.md 64 before / 69 after, l7-p8-cold-read.md,
+  and one batch; story https://claude.ai/artifact/UYiK1ibYSRjW8Sth1oRvEX; the grid version 16; the list 388 open to 381, the game page
+  25 modules open to 22). Final once a pick game is over (end and archived; W2, W6, W7): Your picks under the chart (league-page.tsx
+  YourPicks, lib/game/pick-season.ts): the summary in the game's terms, a cell a night five a row (the face that decided it, one mark
+  for what the night cost you, a second pick small on its corner, who went home greyed; Pick Two's faces and points, "doubled"), the
+  extras each with what it did. The ladder once over: "Last one standing", an out row's line only its tie-break, "13 in a row, to the
+  end", no "ended Ep N" beside a best run. Picks: "Nobody picked for Ep 13". Castaways: "Whole season" once over, "Last Ep N" where you
+  picked someone twice. The witness: W6's and W7's finale picks (handPicks found nobody: every finalist is out at Ep 13). Frames
+  .ui-atlas/stories/game-types/l7p8-before|after/<state>-<who>/. Passing: tsc; eslint on the touched files (each at HEAD's count); the
+  unit files (3,399 of 3,401 before the batch's test updates, 2 skipped, 0 failing; tests/pick-season.test.js new, 7 cases);
+  scoring-shapes --diff --ref=3c076d38: every read the same. No long checks: no scoring, rulebook or results read changed (the page's
+  words, a pure display reader, a fixture's finale picks). No migration. The world is left up at the archived state. Next: the game
+  page's next tile, Prediction sheet (answers archived; live-calls mid, final, end, archived; payoff at the end and archived), then the
+  watch along's leftovers.
+  **Session 57, 2026-12-21: lane 7, part 7 (2), a finished lineup game's page** (BACKLOG 622; decisions.md "Lane 7, part 7 (2)";
+  Intent l7-p7-page-intent.md (intent:wireframe), PFD l7-p7-page-pfd.md (solve), Impeccable shape l7-p7-page-shape.md; the check
+  l7-p7-critique.md 21/32 (Nielsen; error prevention and recovery n/a), l7-p7-pfd-eval.md 65 before / 71 after, l7-p7-cold-read.md,
+  and one batch; story https://claude.ai/artifact/WCp5mr4dieq818vhkf4mhq; the grid version 15; the list 397 open to 388, the game
+  page 31 modules open to 25). Final, once over (end and archived): Your team under the ladder (league-page.tsx YourTeamSeason,
+  lib/game/team-season.ts: a row a castaway you held, the finish by the name, "Started 8 of 10", the reason that scored most for
+  you (game-view.ts's started lines carry `whyPts`), "only yours" / "also Jordan's" only where unusual, the points while started,
+  each opening the castaway's split; Your predictions last, so it adds up to your total); Left on the bench kept at the end; Castaways
+  opens on Everyone; waivers once over (waiver-view.ts `over`, `season`; waivers.tsx OverWeek) "Over · no more moves" and every move
+  of the season; head to head's header "a tie is half a win". Frames .ui-atlas/stories/game-types/l7p7-before|after/<state>-<who>/.
+  Passing: tsc; eslint on the touched files (each at HEAD's count); the unit files (3,392 of 3,394 at the batch, 2 skipped, 0
+  failing; tests/team-season.test.js new); scoring-shapes --diff --ref=c640c176: every read the same. No long checks: no scoring,
+  rulebook or results read changed (the page's words and a display field). No migration. The world is left up at the archived state
+  (`up --state=end` to go back). Next: the game page's next tile, Survival pool (W2, and W7 for the folded options), then the watch
+  along's leftovers.
+  **Session 56, 2026-12-21: lane 7, part 7 (1), Home's hero names the week under way** (BACKLOG 622; decisions.md "Lane 7, part 7
+  (1)"). A sport's week with a game in progress is on now (schedule.ts onNow, the schedule's `underway` from sports_events), never the
+  week after: Home's hero said "All set for Wk 4" with the week's game live on the strip (notes.md 10:20 AM). Home and the show's
+  header read it; frames .ui-atlas/stories/l7-p7/hero-before|hero-after; reproduced on the sports lane's scripts, borrowed for the run
+  and put back. Impeccable alone (detector clean). Passing: tsc; eslint (the test file's require() as every test file's); the unit
+  files 3,387 of 3,389 (2 skipped, 0 failing); tests/on-now.test.js. No long checks: Up next's episode only, no scoring, rulebook or
+  results read. No migration. Confirmed on frames, from notes.md: the reveal's "Also started" over the faces (l7p2-after/mid-alex
+  beats-4; one shared rows part, so every slide that shows the faces) and the watch along's row kicker in sentence case on a show row
+  (l7p5-after/mid-alex wa.png: "2 of 3 still in · 2 points ahead of Jordan"; the chips' game names stay caps as short labels). Next:
+  part 7 (2), the game page's open cells (the world is left up at the end state).
+  **Session 55, 2026-12-21: Tonight, round 2, the show's night with every game card on Games: mocks for the user's pick** (BACKLOG
+  623; decisions.md "Tonight, round 2"; Intent tonight-r2-intent.md, PFD tonight-r2-pfd.md, Impeccable shape tonight-r2-shape.md; the
+  check tonight-r2-critique.md (A 23, B 26, C 22, D 24 of 36), tonight-r2-pfd-eval.md (today 41, A 70, B 64, C 56, D 74), and
+  tonight-r2-cold-read.md, then one batch; story https://claude.ai/artifact/B8qHdJZXAyWag12k86P9Mu). Four directions as a dev-only
+  mock route (`/show/<id>/tonight-round?d=a|b|c|d|games`, src/new/dev/tonight-round/; development and localhost only, linked from
+  nothing) on the real reads, shot in three stages of Survivor 51 as it happened and on Below Deck: tonight-round-world.js (the zt
+  couch's witness games on the real season from a local snapshot, `.ui-atlas/tonight-round/real-seasons.json`, never committed:
+  S51 Eps 1-12 and Below Deck from restore_finale, Ep 13 from production's season_episodes and season_decisions, read once) and
+  tonight-round-shots.js. new-fixture.js and game-types-world.js take `real` and `through`; the demo builder a real merge and real
+  moments (its tests pass). Recommended D with parts of A, B and C; waiting on the user's pick and the headline's case. No long
+  checks: no scoring, rulebook or results read changed (mocks, fixtures' opt-in options). No migration. The world is left up at pre.
+  **Session 54, 2026-12-21: lane 7, part 6, the Games sheet's row for the kept tiles** (BACKLOG 622; decisions.md "Lane 7, part 6";
+  Intent l7-p6-games-intent.md, PFD l7-p6-games-pfd.md, Impeccable shape l7-p6-games-shape.md; the check l7-p6-critique.md 26/40,
+  l7-p6-pfd-eval.md 67/100, l7-p6-cold-read.md, and one batch; story https://claude.ai/artifact/6ZJxAVLCEa4ib3QRATeTTy; the grid
+  version 14; the list 433 open to 397). A fact a show's games share is said once on its band in the Games sheet ("Finale next",
+  "Every game starts Ep 6" / "Games start Ep 6") and the rows drop it. One fact a row (modules.ts, so Home's plate, Tonight's card and
+  the watch along too): the gap above, else the tie named ("Tied with Riley and 2 more", never "2 others"), else the gap below; a
+  pool's run "5 episodes survived"; a bank "Bank 1,047 · 380 ahead of Riley" (lead.unit "bank"); the finale's fact whole (cardWords cut
+  it to its first part). Before the start, what the game asks (modules.ts firstNightWords, shared with the watch along; first-night.ts
+  asksWords moved from live-games.ts, its "points at the finale" no longer said of Outlast), else Join In's words; a draft whose turn
+  (hub-standing.ts draftTurnOf) or the strip's draftSoon words; an end how it was won (modules.ts endHowOf: "won by 7 points", "reached
+  50 first", "with 1 life left", "last one in"). The batch: a due game first under its band, the won line in the one ink, the Archive
+  one fact a row with a muted finish chip (PlaceChip tone "muted"), the lock's time whole, names wrap. Fixed on the way: "you and You
+  tied for 1st", "jordan and Sam won", best ball's asks (action-items.js asksOf said "each": the main session's rule, a game with no move
+  never says "All set"; tests/asks-of.test.js). New: game-types-shots.js `games-whole.png` (the sheet's list scrolled through) and the
+  archived state's Archive opened. Passing: tsc; eslint on the touched source (start-game.tsx 6 of HEAD's 7, the rest clean); the unit
+  files 3,383 of 3,385 (2 skipped, 0 failing; tests updated with reasons: modules, sports-game-glance); scoring-shapes --diff
+  --ref=eaaa4ada: every read the same. No long checks: no scoring, rulebook or results read changed (glance words, the sheet, a move's
+  "asks"). No migration. The world is left up at the end state.
+  **Session 53, 2026-12-21: lane 7, part 5, the watch along's chip, row and door for the pools and question games** (BACKLOG 622;
+  decisions.md "Lane 7, part 5"; Intent l7-p5-wa-intent.md, PFD l7-p5-wa-pfd.md, Impeccable shape l7-p5-wa-shape.md; the check
+  l7-p5-critique.md 25/40, l7-p5-pfd-eval.md 62/100, l7-p5-cold-read.md, and one batch; story https://claude.ai/artifact/WkxSFefrDRzXzX8LqMQGVZ; the grid version 12; the list
+  465 open to 433). The answers door showed "–" for every answer you'd made (MarkedAnswer read the couch's list): it reads yours, names
+  it with what it pays ("You: Cristian · Only one right scores"), and the couch's answers in words once locked. Every question game's
+  door is its card: its own part (answers, bets, ranking, calls, card) then "Standings" in the game's unit (live-cards.tsx Card `own`).
+  A bank is its standing, whole: "Bank 1,047 · 2 bets open", the ladder without bars. A question game's row says news, else the
+  standing (no label like "Your ranking"). A pool's extras: the door every extra each seat holds, the row the one that saves you
+  tonight. A game over before tonight (a short game): no tonight, its end line, the final ladder, its chip last. First nights say what
+  the night asks ("4 questions", "rank who goes home", "everyone starts with 500"). Group slots' line under the head. Caps for a short
+  label only: the sports row's kicker is sentence case now (DESIGN.md). New: game-types-world.js `--short` (eleven witnesses end with
+  Ep 5's results) and `settle` answers bets, rankings and yes/no; game-types-set.js matches a module's own line (an `answers` group
+  took its letters). Passing: tsc; eslint on the touched source (each file HEAD's count); the unit files 3,381 of 3,384 with the
+  gameplay matrix's gates test failing under the shooter's load and passing alone (7 of 7), then the touched files' tests again;
+  scoring-shapes --diff --ref=5b0952fa: every read the same. No long checks: no scoring, rulebook or results read changed (the watch
+  along's words, layout and the live read's picture). No migration.
+  **Session 52, 2026-12-21: lane 7, part 4, the watch along's chip, row and door for the team games** (BACKLOG 622; decisions.md
+  "Lane 7, part 4"; Intent l7-p4-wa-intent.md, PFD l7-p4-wa-pfd.md, Impeccable shape l7-p4-wa-shape.md; the check l7-p4-critique.md
+  24/36 (error recovery n/a), l7-p4-pfd-eval.md 65/100, l7-p4-cold-read.md, and one batch; story https://claude.ai/artifact/PAFFg16hhffjBWnAmVfrKj;
+  the grid version 11; the list 500 open to 465). The watch along's live read (live-games.ts leadOfLive) says each game as Home and
+  the reveal do: episodes won counted (it said "21 episodes won"), couch teams by the team, the cut with its episode, the end's
+  "Your team won" / "The couch won" (modules.ts togetherWords, Home's too); tonight first (LeadIn `tonight`): a bye "You sit out Ep 6",
+  a game "Level with Ada", the stage tonight ("New draft · ..."), "Finale · ..." (the finale found from the season's episode count:
+  most games read as mid-season at the finale), the first night in the game's terms ("First night · cut after Ep 7"). The door
+  (live-cards.tsx Card, LiveGame `door`): head to head tonight's lineups then the whole record ladder ("2–0–2", "Won–lost–tied"),
+  episodes won "4 won", worth "$180" (no bars), a race's bars to the finish ("First to 50"), Knockouts' Live Red cut rule with seats
+  already out last, couch teams a row a team; no places or bars before a point; compare preset to the seat just above you, said when
+  it's the only one; no "Early" on a game that's over. The door's look scrolls the game under the overview (room under the stack while
+  looking); the overview's ground covers the pane's top edge; whole first names in the row. New: scripts/dev-test/wa-glance.js (each
+  game's chip, row and ladder from the watch along's route, no browser). Passing: tsc; eslint on the touched source (no new errors:
+  each file has HEAD's count); the unit files (see the hand-off); scoring-shapes --diff --ref=238504f5: every read the same. No long
+  checks: no scoring, rulebook or results read changed (the watch along's words and layout). No migration.
+  **Session 51, 2026-12-21: lane 7, part 3, Home's plate and strip** (BACKLOG 622; decisions.md "Lane 7, part 3"; Intent
+  l7-p3-home-intent.md, PFD l7-p3-home-pfd.md, Impeccable shape l7-p3-home-shape.md; the check l7-p3-critique.md 26/40,
+  l7-p3-pfd-eval.md 67/100, l7-p3-cold-read.md, and one batch; story https://claude.ai/artifact/GD7XXZXDB4QzL7FJN4Q6oc; the grid version
+  10; the list 512 open to 500). With nothing due Home's plate keeps "All set for Ep 6" and puts your games under it, a row each in the
+  game's unit (sections.tsx PlateWithRows, plateRows): what can still be lost first with its word in Live Red ("Last life", "At risk"),
+  then standings, then games still to start, a game you're out of last; three at most, "and N more games" opens the Games sheet. The
+  champion plate: wins first and tallied ("You won Couch Cup and 3 more"), faces for the games it names, a line a game each its own
+  link. The hub's words: head to head "Lost to Riley by 2 points", worth "$74 behind Riley", Knockouts "cut after Ep 6", co-op "The
+  couch won", couch teams "Your team won" (was "You and You tied"). action-items.js: no "Fill a spot" nobody can afford. New:
+  game-types-world.js `settle --who=` (every due move through the app's routes), hub-glance.js (each game's hub glance). Passing: tsc;
+  eslint on the touched source (no new errors; sections.tsx's 12 hand-typed sizes are HEAD's); the unit files (3,381 of 3,383, 0
+  failing; one new case in nobody-free.test.js); scoring-shapes --diff --ref=b9d162bb: every read the same. No long checks: no scoring,
+  rulebook or results read changed (glance words, Home's plate and the move list). No migration.
+  **Session 50, 2026-12-21: lane 7, part 2, the reveal's game slide for the team games** (BACKLOG 622; decisions.md "Lane 7, part
+  2"; Intent l7-p2-slide-intent.md, PFD l7-p2-slide-pfd.md, Impeccable shape l7-p2-slide-shape.md; the check l7-p2-critique.md 24/40,
+  l7-p2-pfd-eval.md 64/100, l7-p2-cold-read.md, and one batch; story https://claude.ai/artifact/9Mc6P9CCPrsReDKnJ7v3bR; the grid
+  version 9; the list 534 open to 512). One read of a team game's night, `night` on the reveal's part (episode-view.ts nightOf), for
+  the slide and the bell (push-events.ts now reads it): the news (cut, went home, below the cut, the match, the move), the standing in
+  the game's own unit (a race, episodes won, worth, couch teams), the bench's pass, a replacement owed with the window's close; the
+  ladder in that unit (episodes won, $, a row a team, the next cut's Live Red rule, the cut seats "Out"); a starter a row (why with
+  points, "Also started" faces, Predictions so the rows add up); the last episode "You finished 2nd" / "Your team won"; a lineup
+  shared with an earlier slide says "Same lineup as Lineup League". Also: game-types-world.js's Together witness at the end state
+  (the finale's wrong answers had nobody to name), and game-types-grid.js html's frames now go to Python on stdin (190 paths passed
+  Windows' command line and the copy failed silently). Passing: tsc; eslint on the touched source (reveal.tsx's 51 hand-typed sizes
+  are HEAD's); the unit files (3,380 of 3,382, 0 failing); scoring-shapes --diff --ref=c5f6529c: every read the same. No long checks:
+  nothing scores differently (the reveal's and the bell's words and layout). No migration.
+  **Session 49, 2026-12-21: lane 7, parts 0 and 1** (cb3ac069, 6bbf6207 and the batch; BACKLOG 622; decisions.md "Lane 7, part 1";
+  story https://claude.ai/artifact/7mbgkHXqCsCLtaAX7dZzjy; the grid republished (version 8); the list docs/design-round/l7-open-cells.md, 543 open at the start, 534 after). Part 0: the walker's route g, 18 of 21, was casey's
+  walk and the check's fault (casey plays neither game, so the page rightly shows Join): player steps are skipped where Join shows,
+  alex 21 of 21, casey none failing. Part 1: the bell's night for the team games at your reveal, in the reveal slide's words
+  (episode-view.ts teamNightWords, push-events.ts notifyGameNight): "Lineup League: up to tied 2nd / +3 points · 1 point behind
+  Jordan", "Couch Cup: Carter went home", "Rivals: you lost to Riley by 2 points", "Starting Ori would've passed Jordan" (only when it
+  would have), episodes won, a race, worth in their own words; a stage's end a night ("Cut & Redraft: Jordan won the Guillotine / You
+  were 4th · New draft starts Ep 5"), never a trophy. Weeks won's gap says episodes everywhere ("1 episode behind Jordan").
+  game-types-set.js sets catalog letters. The check: Impeccable critique 26/40, PFD evaluate 63/100, a cold read; one batch.
+  Passing: tsc; eslint on the touched source; the unit files (see the hand-off); the walker's g. No long checks: no scoring, rulebook
+  or results read changed (notification words only). No migration.
+  **Session 48, 2026-12-21: the gallery pass, part 4 and the step's end** (f86838cf, f006c8a0, 7e6388e5 and the docs; release 2's
+  first step, BACKLOG 614 built and shown, 617 done, 618 what's left; decisions.md "The gallery pass, part 4 and the step's end";
+  story https://claude.ai/artifact/AHGB42yUN42bmWoJ7mCfb1). Trivia always on in Tonight's one row (night.tsx EpisodeExtras: shown
+  whenever the round has questions, Play beside the toggle, last week's answers read back from their ids (trivia.ts readBack,
+  pastAnswers; the server's `last`), the season tally (`tally`)); the step's check (Impeccable critique, PFD evaluate 66/100, a cold
+  read, the main session's six notes) and its batch (an option names its game: Knockouts end to end; TILE_LINES, no count chips,
+  drawn question sheets, even rows and a wide last tile; Just Ep 6; Call the finale early whose lock is the game's first said
+  before it starts (earlyFits); trivia's misses in words, its score in ink); check-start-a-game.js's base-screen steps brought up to
+  today (it now stops at Computer players' controls: 618). Passing: tsc; eslint on the touched files (no new errors: night.tsx 9 of
+  HEAD's 10, menu.tsx 9 of 10, the rest equal); the unit files (3,320 of 3,321: the local round trip, as before); check-moves-run,
+  check-reveal-wait (pace, airing, steps), check-busy-buttons, check-watch-ads, check-reddit-pick; the walker's h (12 of 12) and g (18
+  of 21: three Survival pool steps on a castaways tab, not this step's screens), l not runnable in this world (618). The long checks, once, on 7e6388e5 (Call the finale early and Title quote
+  changed the engine): golden.js against efdf8846~1 (the branch before this step): 118 games, 14,140 reads, every one the same (Below
+  Deck 11 and 12 can't start a game in this lane's database, as before); blind.js run --bots on Survivor 49 (166 games, 165 played
+  through) and The Challenge 41 (125 games, 124 played through), each's one problem tracker game 35's computer player not answering
+  trivia (BACKLOG 571, as before); season-forward's rehearsal not run (it needs a production backup: the main session's). No recorded
+  read moved (scoring-shapes --diff --ref=efdf8846~1: every read the same).
+  No migration (a past trivia round is read back, not stored).
+  **Session 47, 2026-12-21: the gallery pass, part 3, the watch along's games** (6b642c1f and the docs; decisions.md "The gallery
+  pass, part 3"; BACKLOG 617 what's left). A Bingo chip pinned last in the watch along's Yours for everyone when the episode has
+  squares (its row opens the card), Sips (a per-phone switch on the card, off by default), Title quote as a show call settled by
+  research's title-quote fact (an engine change in show-calls.ts, with a unit case), called lines on your profile (couch-hub.ts
+  you.bingos), Next's dev indicator hidden in every shooter (browser.js). tsc, eslint (no new errors on the touched files), the
+  show-calls and couch-standings units. No migration. Next: part 4 (Trivia on Tonight), then the step's end.
+  **Session 46, 2026-12-21: the gallery pass and short games, parts 1 and 2** (efdf8846, 076b776d and the docs; release 2's first
+  step, BACKLOG 614; decisions.md "The gallery pass and short games, parts 1 and 2"; BACKLOG 617 what's left). Start a game's first
+  view is How long then fourteen tiles in three groups (start-gallery/menu.js TILE_GROUPS, FOLDS, MOVED; menu.tsx), the 35 options
+  as Ways to play it inside their tile (bold-sheet.tsx WaysToPlay), Find a game by name; Call the finale early, an engine change (a
+  finale call's `early: N`: schema.js, AnswerLogic.closesAt, describe.js, the gallery's change and recipe); the late-season nudge on
+  Tonight (tonight.tsx FinalStretch). tsc, eslint on the touched files, the unit files (3,315 of 3,317, then both fixed or known: the
+  local round trip as before; a playoffs test whose input now says it's a sport's), scoring-shapes --diff every read the same. Not yet
+  run: the step's keep-passing browser checks and golden/blind (the step's end runs them once). No migration.
   **Session 44, 2026-12-21: lane 5's end: release 1's cut** (dd42bf4d, 123a3234 the line endings alone, 83039ae8 the check's
   batch, and the docs; decisions.md "Lane 5, the lane's end"; BACKLOG 612 closed, 615 what's left, 614 the gallery pass). The main session's shot
   notes (Long Game's Calls and Standings, no place before a point on every surface, one yellow, one lock line, "points", Settings'

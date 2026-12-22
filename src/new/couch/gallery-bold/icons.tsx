@@ -122,6 +122,8 @@ const ART: Record<string, () => Art> = {
   pairs: () => only([bust(13, 15, 0.95, "a"), bust(35, 15, 0.95, "b"), <rect key="br" x="11" y="8" width="26" height="2.6" rx="1.3" />, arrowUp(35, 0, 9, "u")]),
   split: () => ({ fill: [<circle key="p" cx="24" cy="24" r="19" />], knock: [<path key="w" d="M24 24V3.6a20.6 20.6 0 0 1 18.4 11.2z" />, <rect key="ln" x="23" y="5" width="2" height="19" />] }),
   quote: () => ({ fill: [bubble(4, 6, 40, 30)], knock: [<path key="q1" d="M13 26c0-6 3-10 7-11v3c-2 1-3 3-3 5h3v6h-7z" />, <path key="q2" d="M25 26c0-6 3-10 7-11v3c-2 1-3 3-3 5h3v6h-7z" />] }),
+  // Call the finale early (the gallery pass): the winner's star on a lock, locked before the end.
+  callearly: () => ({ fill: [<path key="sh" d="M15 22v-6a9 9 0 0 1 18 0v6h-4.5v-6a4.5 4.5 0 0 0-9 0v6z" />, <rect key="b" x="9" y="21" width="30" height="22" rx="3" />], knock: [star(24, 32, 5.2)] }),
   seal: () => ({ fill: [<rect key="e" x="4" y="11" width="40" height="27" rx="3" />, <circle key="s" cx="24" cy="31" r="8.5" />], knock: [<path key="f" d="M6 13l18 13 18-13v3L24 29 6 16z" />, star(24, 31, 4.6)] }),
   bank: () => ({
     fill: [<rect key="a" x="8" y="31" width="32" height="10" rx="5" />, <rect key="b" x="8" y="19" width="32" height="10" rx="5" />, <rect key="c" x="8" y="7" width="32" height="10" rx="5" />],

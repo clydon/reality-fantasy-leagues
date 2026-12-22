@@ -59,9 +59,35 @@ const nameOf = (slug) => slug.split("-").map((w) => w[0].toUpperCase() + w.slice
 const TRIBES = [["toka", "Toka", "#e0b23a"], ["savu", "Savu", "#9b6bd0"], ["dina", "Dina", "#f3214a"]];
 // A longer season (more than 17 episodes) adds made-up castaways after the real 18, no photos, so someone goes home each episode.
 const MORE = ["Quinn Ash", "Remy Bell", "Sage Cole", "Tess Dunn", "Uri Eke", "Vida Faye", "Wes Gale", "Xan Hart", "Yuki Iles", "Zane Joy", "Abe Kerr", "Bo Lane", "Cy Moss"];
-const castOf = () => [...FACES.map((slug) => ({ name: nameOf(slug), photo: `/mock/showcase/img/survivor-51/${slug}.jpg` })), ...MORE.slice(0, Math.max(0, EPISODES + 1 - FACES.length)).map((name) => ({ name, photo: null }))];
+// A real season instead (`real`: the Tonight round's world, tonight-round-world.js): its cast, boot order, moments, write-ups and
+// air days as they happened, read from a local snapshot the caller passes (never committed). Survivor 51: two starting tribes,
+// merged at Ep 7.
+let REAL = null;
+const photoOf = (url) => (url ? (url.startsWith("http") || url.startsWith("/") ? url : `/${url}`) : null);
+/** The real cast in the order they left (first out first, the winner last); anyone with no exit (none, in a finished season) last. */
+const realOrder = () => {
+  const outs = REAL.decisions.filter((d) => d.k === "elimination");
+  const at = (n) => outs.findIndex((d) => d.n === n);
+  return [...REAL.cast].sort((a, b) => (at(a.name) < 0 ? 1e3 : at(a.name)) - (at(b.name) < 0 ? 1e3 : at(b.name)) || a.sort_order - b.sort_order);
+};
+const castOf = () => REAL ? realOrder().map((c) => ({ name: c.name, photo: photoOf(c.photo_url), tribe: c.tribe_name })) : [...FACES.map((slug) => ({ name: nameOf(slug), photo: `/mock/showcase/img/survivor-51/${slug}.jpg` })), ...MORE.slice(0, Math.max(0, EPISODES + 1 - FACES.length)).map((name) => ({ name, photo: null }))];
 const dataOf = () => {
   const cast = castOf();
+  if (REAL) {
+    const out = new Map(REAL.decisions.filter((d) => d.k === "elimination").map((d) => [d.n, d]));
+    const key = new Map(cast.map((c, i) => [c.name, `k${i}`]));
+    const tribes = [...new Set(cast.map((c) => c.tribe))].map((name) => TRIBES.find((t) => t[1] === name) ?? [name.toLowerCase(), name, "#888"]);
+    return {
+      id: "zt-nd", showId: SHOW, showName: "ZT Survivor", seasonName: "ZT Survivor 51", episodeCount: EPISODES, mergeEpisode: 7,
+      players: ["alex", "riley", "jordan", "sam"].map((k) => ({ key: k, name: k, color: "#888" })),
+      groups: tribes.map(([k, name, color]) => ({ key: k, name, color })),
+      castaways: cast.map((c, i) => ({
+        key: `k${i}`, name: c.name, placement: i + 1, photoUrl: c.photo, groupKey: tribes.find((t) => t[1] === c.tribe)[0],
+        exitEpisode: out.get(c.name)?.e ?? EPISODES, exitMethod: out.get(c.name)?.m ?? "Sole Survivor",
+      })),
+      scoringEvents: REAL.decisions.filter((d) => d.k === "event" && key.has(d.n)).map((d) => ({ episode: d.e, castawayKey: key.get(d.n), type: d.t })),
+    };
+  }
   return {
     id: "zt-nd", showId: SHOW, showName: "ZT Survivor", seasonName: "ZT Survivor 51", episodeCount: EPISODES,
     players: ["alex", "riley", "jordan", "sam"].map((key) => ({ key, name: key, color: "#888" })),
@@ -157,8 +183,9 @@ async function down(pool) {
   await pool.query(`DELETE FROM "user" WHERE username LIKE 'zt\\_nd\\_%'`); // sessions, accounts, follows cascade
 }
 
-async function up(pool, { art = false, episodes = 13, through = 5, seen = null, finalists = false } = {}) {
+async function up(pool, { art = false, episodes = 13, through = 5, seen = null, real = null, finalists = false } = {}) {
   await down(pool);
+  REAL = real;
   EPISODES = episodes;
   FINALISTS = finalists;
   CURSOR = through;
@@ -180,12 +207,15 @@ async function up(pool, { art = false, episodes = 13, through = 5, seen = null, 
     ]);
   }
 
-  // The episode after the results (Episode 6 by default) airs three days from today at 8 PM Eastern, weekly from the premiere.
+  // The episode after the results (Episode 6 by default) airs three days from today at 8 PM Eastern, weekly from the premiere. A
+  // real season keeps its day: the next episode airs on the coming Wednesday (today's, before 8 PM), so the finale of a finished
+  // one aired last Wednesday.
+  const ahead = real ? (3 - new Date().getDay() + 7) % 7 : 3;
   const show = (await one(`INSERT INTO shows (slug, name, created_by) VALUES ($1, 'ZT Survivor', $2) RETURNING id`, [SHOW, users.alex])).id;
   const season = (await one(
     `INSERT INTO show_seasons (show_id, season_number, name, status, premiere_date, air_time, air_tz, episode_minutes, episode_count)
-     VALUES ($1, 51, 'ZT Survivor 51', 'airing', current_date + 3 - $3::int, '20:00', 'America/New_York', 90, $2) RETURNING id`,
-    [show, EPISODES, 7 * CURSOR]
+     VALUES ($1, 51, 'ZT Survivor 51', 'airing', current_date + $4::int - $3::int, '20:00', 'America/New_York', 90, $2) RETURNING id`,
+    [show, EPISODES, 7 * CURSOR, ahead]
   )).id;
   const traitorsShow = (await one(`INSERT INTO shows (slug, name, format, created_by) VALUES ($1, 'ZT Traitors', 'traitors', $2) RETURNING id`, [TRAITORS, users.alex])).id;
   const traitorsSeason = (await one(
@@ -228,11 +258,20 @@ async function up(pool, { art = false, episodes = 13, through = 5, seen = null, 
   const lineupState = (await one(`SELECT state FROM leagues WHERE id = $1`, [leagues.lineup])).state;
   for (const [i, c] of castOf().entries()) {
     await pool.query(`INSERT INTO season_cast (season_id, name, tribe_name, photo_url, sort_order) VALUES ($1, $2, $3, $4, $5)`, [
-      season, c.name, TRIBES[i % 3][1], c.photo, i,
+      season, c.name, c.tribe ?? TRIBES[i % 3][1], c.photo, i,
     ]);
   }
   await pool.query(`UPDATE show_seasons SET cast_approved_at = now() WHERE id = $1`, [season]);
-  await insertResults(pool, season, decisionsFrom(lineupState));
+  if (real) {
+    // The season's own accepted results through the latest, every moment the research found (not only those a game scores), and
+    // its episodes' write-ups and headlines: only those aired by then, as the season would hold them.
+    await insertResults(pool, season, real.decisions.filter((d) => d.e <= CURSOR).map((d) => [d.e, d.k, d.n, d.m, d.t]));
+    for (const e of real.episodes.filter((x) => x.number <= EPISODES))
+      await pool.query(
+        `INSERT INTO season_episodes (season_id, number, runtime_min, headline, summary, summary_at, source) VALUES ($1, $2, $3, $4, $5, CASE WHEN $5::text IS NULL THEN NULL ELSE now() END, 'research')`,
+        [season, e.number, e.runtime_min, e.number <= CURSOR ? e.headline : null, e.number <= CURSOR ? e.summary : null]
+      );
+  } else await insertResults(pool, season, decisionsFrom(lineupState));
   for (const [i, who] of TRAITORS_CAST.entries()) {
     await pool.query(`INSERT INTO season_cast (season_id, name, tribe_name, sort_order) VALUES ($1, $2, $3, $4)`, [traitorsSeason, who, TRAITOR.has(who) ? "Traitor" : "Faithful", i]);
   }
@@ -254,7 +293,7 @@ async function up(pool, { art = false, episodes = 13, through = 5, seen = null, 
   }
   await pool.query(`INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, 5)`, [users.casey, season]);
 
-  await seedChat(pool, { couch, season, traitorsSeason, leagues, users });
+  await seedChat(pool, { couch, season, traitorsSeason, leagues, users, chat: real?.chat ?? CHAT });
 
   console.log(`[zt] up: sign in as ${PEOPLE.map(username).join(" / ")} (password ${PASSWORD}); couch "ZT Survivor 51", 3 linked leagues, episode ${CURSOR + 1} in 3 days`);
   // Bingo's squares (docs/PLAN-bingo-bank.md): a season bank of eight, so every card has the same eight in its own places and two
@@ -292,11 +331,11 @@ const TRAITORS_CHAT = [
   ["jordan", "no way the shield goes to Eli again", 3, "2 days"],
 ];
 
-async function seedChat(pool, { couch, season, traitorsSeason, leagues, users }) {
+async function seedChat(pool, { couch, season, traitorsSeason, leagues, users, chat = CHAT }) {
   // When episode n airs, from the season's own schedule (weekly from the premiere, as schedule.ts works it out).
   const at = `CASE WHEN $2::int IS NULL THEN now() ELSE (((premiere_date + ($2::int - 1) * 7) + air_time) AT TIME ZONE air_tz) END + $3::interval`;
   const ids = [];
-  for (const [where, who, type, text, n, offset] of CHAT) {
+  for (const [where, who, type, text, n, offset] of chat) {
     const { rows } = await pool.query(
       `INSERT INTO chat_messages (league_id, user_id, author_name, type, text, created_at)
        SELECT $4, $5, $6, $7, $8, ${at} FROM show_seasons WHERE id = $1 RETURNING id`,
@@ -305,9 +344,11 @@ async function seedChat(pool, { couch, season, traitorsSeason, leagues, users })
     ids.push(rows[0].id);
   }
   const react = (i, who, emoji) => pool.query(`INSERT INTO chat_reactions (message_id, user_id, emoji) VALUES ($1, $2, $3)`, [ids[i], users[who], emoji]);
-  await react(0, "jordan", "😂");
-  await react(0, "sam", "😂");
-  await react(2, "jordan", "😮");
+  if (ids.length > 2) {
+    await react(0, "jordan", "😂");
+    await react(0, "sam", "😂");
+    await react(2, "jordan", "😮");
+  }
   for (const [who, text, n, offset] of TRAITORS_CHAT) {
     await pool.query(
       `INSERT INTO chat_messages (couch_id, season_id, user_id, author_name, type, text, created_at)

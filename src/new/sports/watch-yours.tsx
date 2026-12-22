@@ -116,7 +116,7 @@ export function useYourMatchupGames(model: MatchupModel, held: boolean, poll: bo
     // and once it's decided it's this week's result (matchHere).
     const h2h = v && !hold && !cats && leadId === "head-to-head" && v.matchups && !v.over ? matchHere(v, v.table, g.episode) : null;
     // Won by weeks won (lane 6 part 50): this week's race while it's counted ("1st" · "Up 1.9 on Ann this week"), else the season in
-    // weeks ("2nd" · "1 week won · 2 behind Ann"), never the season's points read as weeks ("536.9 episodes won").
+    // weeks ("2nd" · "1 week won · Ann has 3"), never the season's points read as weeks ("536.9 episodes won").
     const wk = v && !hold && !cats ? weeksLead(v) : null;
     const lead = hold || (none && !said && !h2h) ? { module: leadId, line: "", chip: "–", fact: "" } : said ? { module: "categories" as const, line: said.line, chip: said.chip, fact: said.fact } : h2h ? { module: leadId, line: h2h.line, chip: h2h.chip, fact: h2h.fact ?? h2h.line } : wk ? { module: leadId, line: wk.line, chip: wk.chip, fact: wk.fact } : { module: leadId, line: words.line, chip: words.chip, fact: words.fact };
     return { leagueId: g.leagueId, name: v?.name ?? g.join.name, measure: "pts", picture: null, rows, lead, life: null, season: [], team: holdingsOf(v, g.episode), held: hold, reads: !!v && readsAtMoment(v), named: namedOf(g.named, v), squares: v?.squares ?? null, me: v?.playerId ?? null, counted: g.counted ?? null, against: againstOf(v, g.episode) };
@@ -233,13 +233,14 @@ function partAnswer(key: string, side: Side, a: MatchupAsk, at: AtMoment): Answe
  *  read has it, else the lines at your moment. */
 function leaderAnswer(key: string, value: string, a: MatchupAsk, at: AtMoment): Answer {
   const x = a.answers.find((v) => v.value === value);
-  return personAnswer(key, { value, name: x?.label ?? "", jersey: x?.jersey ?? null, photo: x?.photo ?? null }, a.make.stat, a.ask, a.game?.result?.right ?? null, at);
+  return personAnswer(key, { value, name: x?.label ?? "", jersey: x?.jersey ?? null, photo: x?.photo ?? null }, a.make.stat, a.ask, a.game?.result?.right ?? null, at, null, a.make.between);
 }
 
 /** A person a stat settles (a leader's call, a Pick a few pick): their surname and number, their number so far at your moment and
- *  where it ranks among everyone's lines ("88 yds · 1st"); right or wrong once it's over at your moment, by the engine's verdict where
- *  there is one (`verdict`: who was right), else the lines. Nothing read at your moment: no second line, never "0 yds". */
-function personAnswer(key: string, x: { value: string; name: string; jersey: string | null; photo: string | null; line?: string }, stat: string, ask: string, verdict: string[] | null, at: AtMoment, who: string | null = null): Answer {
+ *  where it ranks among everyone's lines ("88 yds · 1st"), or, on a question between two (`among`), among theirs alone; right or wrong
+ *  once it's over at your moment, by the engine's verdict where there is one (`verdict`: who was right), else the lines. Nothing read at
+ *  your moment: no second line, never "0 yds". */
+function personAnswer(key: string, x: { value: string; name: string; jersey: string | null; photo: string | null; line?: string }, stat: string, ask: string, verdict: string[] | null, at: AtMoment, who: string | null = null, among?: string[]): Answer {
   const name = x.name;
   const label = x.jersey ? `${name} #${x.jersey}` : name;
   const value = x.value;
@@ -247,7 +248,7 @@ function personAnswer(key: string, x: { value: string; name: string; jersey: str
   // Its line at your moment by the provider's id (a game's castaway's: `line`, lane 6 part 34), else the value's own.
   const id = (x.line ?? value).replace(/^[a-z]+:/, "");
   const v = at.lines[id]?.[stat] ?? 0;
-  const all = Object.values(at.lines).map((l) => l[stat] ?? 0);
+  const all = among ? among.map((p) => at.lines[p.replace(/^[a-z]+:/, "")]?.[stat] ?? 0) : Object.values(at.lines).map((l) => l[stat] ?? 0);
   const best = Math.max(0, ...all);
   const rank = 1 + all.filter((n) => n > v).length;
   const tied = all.filter((n) => n === v).length > 1;
@@ -654,7 +655,8 @@ export function SportsYoursRow({ id, kicker, answers, league, waiting, door, onD
   return (
     <div data-wa-row={id} role="tabpanel" aria-label={kicker} className="relative flex h-[52px] items-stretch">
       <div className="flex min-w-0 flex-1 flex-col justify-center pl-3">
-        <small className="type-label block truncate text-muted-foreground">{kicker}</small>
+        {/* A fact, so sentence case as the show row's kicker (lane 7 part 5: caps are for a short label only; DESIGN.md's type roles). */}
+        <small className="block truncate text-detail font-medium leading-none text-muted-foreground">{kicker.charAt(0).toUpperCase() + kicker.slice(1)}</small>
         {items.length > 0 && (
           <div className="-mb-1.5 -mt-0.5 flex min-w-0 gap-1.5 overflow-x-auto pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ maskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)" }}>
             {items}

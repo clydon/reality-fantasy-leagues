@@ -200,6 +200,9 @@ sheet's list or a row is normal width, and a sentence is never set in caps. A pa
 - **Section head** (900 italic condensed caps, 24px; 19px a sub-section; `type-section`, `h2.type-caption`): names a stretch of the page or a sheet, on the ground only ("Your shows", "Stats"); never inside a panel. A **Sheet title** (900 italic, 26px) and the **Top bar title** (800, 20px: the bar shares 56px with the show's line) are a sheet's and a bar's page title. A sheet's caps are italic like a page's (BACKLOG 601).
 - **Tab** (900 italic condensed caps, 16px): the page's tab strip. The two controls named for a feature, **Watch along** (20px) and **Score it**, keep their caps as the tabs do.
 - **Tag** (800 condensed caps, 11 to 14px, on a fill): a mark ("EP 5", "FINAL", "USED EP 4", a plate's tag). **Tab label** (11px, 700, uppercase, 0.08em): "Your pick".
+- **Caps are for a short label only** (lane 7 part 5, the main session's note): a word or two that names a thing ("STANDINGS", "BENCH",
+  "FINAL"). A line that says a fact or a sentence ("On your square · 4–7", "Tied 1st with Sam · 1 life ahead of Riley") is sentence
+  case in the reading layer, as the watch along's row kicker is for shows and sports alike (13px, 500, muted).
 - **Headline** (800 italic condensed caps, line-height .95, balanced; `text-headline` 40px on a full-screen slide, `text-headline-card` 30px in a card or for a long winner's title: two named steps since lane 5's C41, never a hand-typed size): the one statement a slide or a card leads with when its news is words ("UP TO 2ND", "JORDAN WON", "NOBODY WENT HOME", the reveal's "LAST TIME ON"). One a card. Italic like every other broadcast cap (the user, 2026-12-20: one caps style across the app; it was upright to stand apart from the title over it, and read as a second voice). A **name on a picture** stays upright: it's a name, not a statement.
 
 *The reading layer (normal width):*
@@ -319,6 +322,13 @@ Never a white bar. A **choice** of two or three sits side by side on Night Raise
 overrides, with no control of its own. What Undo can't take back **asks** in place under its control: the question, one line, two equal
 outlined 44px buttons, the keeping one first, the other's words red only when it's leaving (Sign out); it scrolls into view and takes
 focus.
+
+### Start a game's tiles
+A tile on the first view tells its game apart and nothing more: its drawing, its name, one plain whole line of what you do (start-gallery
+menu.js `TILE_LINES`, written to fit one line at 390). No count chips and no quoted questions there (a sheet of questions is drawn); the
+counts live in the tile's own screen. Tiles in a row are one height, and a group's odd last tile spans the row, drawn sideways. An option
+chosen inside a tile names the game ("Knockouts"), so a person picks one name and gets that name everywhere (the gallery pass's check,
+2026-12-21).
 
 ### Buttons
 `Btn` (`src/new/ui/parts.tsx`), 52px, 3px corners, 15px bold, a 0.98 press: **must** (Chyron Yellow, the one yellow), **optional** (the panel with a Field Line outline), **ink** (a strong action that isn't a duty), **danger** (Live Red, only to clear something for good). **Small action**: 32px tall in a 44px target, 2px corners, a Control Edge outline, 14px bold sentence case ("Take back", "Swap").

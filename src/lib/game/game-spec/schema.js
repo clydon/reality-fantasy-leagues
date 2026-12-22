@@ -459,6 +459,10 @@ const VOCAB = {
 //           once you've seen the one before them (last 1: "who wins?" once you've seen the episode before the finale; no spoiler mark,
 //           once it's aired). Before then it isn't yours to answer and asks nothing of you (AnswerLogic.opensAfter, notOpenYet).
 //           A finale nobody's listed yet leaves it open, as it leaves it unlocked. Never with shrink
+//   early   N (asked once, closing at the finale: "Call the finale early"): its answers lock as the episode N before the finale
+//           starts, not the finale itself; still settled by the finale (AnswerLogic.closesAt). 1 to MAX_WINDOW; with opens, its
+//           last must be more than N (it opens before it locks). A finale nobody's listed yet leaves it open, as it leaves the
+//           finale's lock
 //   points  a right answer's (a right pick's; asked of each person, each right answer's), 0 to MAX_QUESTION_POINTS
 //   asked   once (for the game) | each (every episode it plays, each its own answer) | every (A7: once for each run of
 //           `every` episodes from the game's first, about that run) | phase (A7: once for each phase of the season the game
@@ -538,7 +542,8 @@ const VOCAB = {
 //               podium: { take: 'top', place: 3 }, a person answer picking up to 3, each who finishes in it right; ties at the
 //               last place all in), a card's bout's (of: 'main', the main event,
 //               the default, or the bout's id); | { by: 'stat', stat, take: most | least | value, of? } a stat in the game:
-//               who has the most or least of it (of: a team, among its players), or how many (of: a player's, a team's; left
+//               who has the most or least of it (of: a team, among its players; for the most, a list of players by their
+//               provider's ids, ['espn:4240391', ...]: between them alone), or how many (of: a player's, a team's; left
 //               out, the game's). A game an episode: asked each episode (once, on a game of one). Graded from the sports'
 //               facts (answers.js sportsVerdict: facts.games, the game as of the viewer's moment)
 //   beat    (A14 part 2) { by: 'bot', none? }: played against the bot's own call ("beat the bot: the AI makes its call too; you
@@ -3069,7 +3074,11 @@ function questionProblems(q, at, s, ids, league) {
   if ((st.by === 'final' || st.by === 'stat') && windowed(q)) add('asked', `A game's ${st.by === 'final' ? 'final is' : 'stats are'} that game's or the whole game's: ask it each episode, or once`);
   if (st.of !== undefined && (st.by === 'stat' || st.by === 'final')) {
     if (!(st.by === 'stat' || st.take === 'winner' || st.take === 'bracket' || st.take === 'wins')) add('settle.of', "Only a stat, who wins a card's bout, a draw's bracket or a team's wins says whose");
-    else if (typeof st.of !== 'string' || !st.of) add('settle.of', "Whose: a player's or a team's id (a card's bout: 'main' or its id)");
+    // Between players it names, by their provider's ids (never names, which nothing would settle by): who has the most among them.
+    else if (Array.isArray(st.of)) {
+      const ids = st.of.filter((x) => typeof x === 'string' && /^[a-z]+:[\w.-]{1,40}$/.test(x));
+      if (st.by !== 'stat' || st.take !== 'most' || q.answer !== 'person' || ids.length < 2 || ids.length !== st.of.length || ids.length > MAX_OPTIONS || new Set(ids).size !== ids.length) add('settle.of', "Between whom: who has the most of a stat among two or more players, by their provider's ids");
+    } else if (typeof st.of !== 'string' || !st.of) add('settle.of', "Whose: a player's or a team's id (a card's bout: 'main' or its id)");
   }
   // C4 (docs/PLAN-sports-couch.md, the season call): how many of the game's games a team wins, the span's, asked once.
   if (st.by === 'final' && st.take === 'wins') {
@@ -3198,6 +3207,13 @@ function questionProblems(q, at, s, ids, league) {
     else if (!(q.asked === 'once' && q.closes === 'finale')) add('opens', 'Only a call that closes at the finale opens late: asked once, closing at the finale');
     else if (q.shrink !== undefined) add('opens', 'A call that opens late can\'t shrink: nobody can make it early');
   }
+  // Call the finale early (the gallery pass, 2026-12-21; the user, 2026-12-20: "a game that results only come from the finale but
+  // locks 2-3 episodes before the finale"): a finale call that locks `early` episodes before the finale starts, settled by it.
+  if (q.early !== undefined) {
+    if (!(isInt(q.early, 1) && q.early <= MAX_WINDOW)) add('early', `Lock 1 to ${MAX_WINDOW} episodes before the finale`);
+    else if (!(q.asked === 'once' && q.closes === 'finale')) add('early', 'Only a call that waits for the finale can lock before it: asked once, closing at the finale');
+    else if (isObj(q.opens) && isInt(q.opens.last, 1) && q.opens.last <= q.early) add('early', 'It has to open before it locks: open for more of the last episodes than it locks before the finale');
+  }
   // F3 part 2: a group question asked each episode about one episode reads its groups from the format's state over time on a
   // season played in groups the league doesn't hold (pairs); `fallback` says what it does when they aren't sure.
   if (q.fallback !== undefined) {
@@ -3320,7 +3336,7 @@ const KEYS = {
   windows: ['schedule', 'every', 'swaps'],
   draft: ['at', 'timer', 'away', 'opens'],
   bets: ['points'],
-  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'split', 'share', 'rollover', 'shrink', 'opens', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
+  question: ['id', 'ask', 'answer', 'points', 'settle', 'asked', 'closes', 'pick', 'from', 'line', 'options', 'each', 'every', 'over', 'within', 'chips', 'pairs', 'wager', 'odds', 'split', 'share', 'rollover', 'shrink', 'opens', 'early', 'fallback', 'beat', 'legs', 'pays', 'card', 'draw', 'rounds', 'confidence', 'shown', 'own', 'unit'],
   settle: ['by', 'take', 'moment', 'role', 'phase', 'stat', 'place', 'fact', 'of', 'tie', 'source', 'after', 'who', 'about', 'ways'],
   beat: ['by', 'none'],
 };

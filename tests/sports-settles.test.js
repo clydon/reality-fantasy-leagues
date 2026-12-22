@@ -106,6 +106,44 @@ test("what doesn't count either way: a game called off, a tie, nobody with the s
   assert.equal(verdictOf(q("person", { by: "stat", stat: "HR", take: "most" }, { asked: "once" }), 0, { ...season, over: true }).state, "known");
 });
 
+test("who has more of two named players (`of` a list): whoever leads the game, a tie both, and what doesn't count either way", () => {
+  const nfl = sportOf("football/nfl");
+  const more = (of, extra = {}) => q("person", { by: "stat", stat: "RECYDS", take: "most", of, ...extra }, { asked: "each" });
+  const two = more(["espn:11", "espn:22"]);
+  // The game's lines by the league's castaways, each with their provider's id (score.ts aliases); someone the league doesn't have by theirs.
+  const at = (lines, status = "final") => factsOf({ status, sides: [{ id: "17", score: 20 }, { id: "12", score: 24 }], lines, teams: { h: "17", d: "12", k: "12" }, aliases: { h: "espn:11", d: "espn:22", k: "espn:33" } });
+  const verdict = (lines, question = two) => verdictOf(question, 1, at(lines));
+  // Kelce leads the game with 90: a most's answer, and nothing to do with which of the two has more.
+  const night = { h: { RECYDS: 41 }, d: { RECYDS: 38 }, k: { RECYDS: 90 } };
+  assert.deepEqual(verdict(night), { state: "known", right: ["h"], value: 41 });
+  assert.deepEqual(verdict(night, q("person", { by: "stat", stat: "RECYDS", take: "most" }, { asked: "each" })), { state: "known", right: ["k"], value: 90 });
+  const points = (lines) => Object.fromEntries(pointsFor(two, verdict(lines), [{ playerId: "a", answer: "h" }, { playerId: "b", answer: "d" }, { playerId: "c", answer: "k" }], at(lines)));
+  assert.deepEqual(points(night), { a: 1 }, "the game's leader isn't one of the two");
+  // Level: each of them is right, as a most's ties are.
+  assert.deepEqual(verdict({ h: { RECYDS: 40 }, d: { RECYDS: 40 }, k: { RECYDS: 90 } }).right, ["h", "d"]);
+  assert.deepEqual(points({ h: { RECYDS: 40 }, d: { RECYDS: 40 } }), { a: 1, b: 1 });
+  // One without a catch, or who never played: the other has more. Under 0 against a 0 he played for: the 0.
+  assert.deepEqual(verdict({ h: { RECYDS: 5 }, d: { TGT: 3 } }).right, ["h"]);
+  assert.deepEqual(verdict({ h: { RECYDS: 5 }, k: { RECYDS: 90 } }).right, ["h"]);
+  assert.deepEqual(verdict({ h: { RECYDS: -3 }, d: { TGT: 1 } }).right, ["d"]);
+  // Neither with any, or nothing but someone who never played ahead of a loss: it doesn't count either way.
+  assert.equal(verdict({ h: { TGT: 2 }, d: { TGT: 1 }, k: { RECYDS: 90 } }).state, "off");
+  assert.equal(verdict({ h: { RECYDS: -3 }, k: { RECYDS: 90 } }).state, "off");
+  assert.equal(verdict({ k: { RECYDS: 90 } }).state, "off");
+  // Someone the league's people don't have, by the provider's own id.
+  assert.deepEqual(verdict({ "espn:11": { RECYDS: 41 }, d: { RECYDS: 38 } }).right, ["espn:11"]);
+  // While it's on, where it stands.
+  assert.deepEqual(verdictOf(two, 1, at(night, "in")), { state: "waiting", live: { right: ["h"], value: 41 } });
+  // The check: two or more players by their provider's ids, for who has the most of a stat; never names.
+  const ctx = specContextOf(nfl);
+  assert.deepEqual(problems(quiz([two]), ctx), []);
+  const why = "ask[0].settle.of: Between whom: who has the most of a stat among two or more players, by their provider's ids";
+  for (const bad of [more(["espn:11"]), more(["espn:11", "espn:11"]), more(["Mack Hollins", "Josh Downs"]), more([]), more(["espn:11", 22]), more(["espn:11", "espn:22"], { take: "least" }), q("number", { by: "stat", stat: "RECYDS", take: "value", of: ["espn:11", "espn:22"] }, { asked: "each" })]) assert.deepEqual(problems(quiz([bad]), ctx).filter((p) => /settle\.of/.test(p)), [why], JSON.stringify(bad.settle));
+  // One player's or one team's is as it was.
+  assert.deepEqual(problems(quiz([q("overUnder", { by: "stat", stat: "RECYDS", take: "value", of: "espn:11" }, { line: 30.5 })]), ctx), []);
+  assert.deepEqual(verdict(night, q("person", { by: "stat", stat: "RECYDS", take: "most", of: "12" }, { asked: "each" })).right, ["k"]);
+});
+
 test("a stat asked once, over the game's span: the Red Sox-Yankees series' home runs, its two games added up", () => {
   const ex = examples.redSoxYankees;
   const baseball = sportById("baseball");
