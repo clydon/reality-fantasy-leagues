@@ -15,6 +15,7 @@ import { sportIntro } from "./sport-line";
 import { useWithRoles } from "../sports/faces";
 import { CallPage } from "../sports/call-page";
 import { CategoriesCard } from "../sports/categories";
+import { HeldSheet } from "../sports/held-sheet";
 import { SquaresBoard, SquaresPlate, squaresRule } from "../sports/squares";
 import { sportsTitle } from "@/lib/sports/game-title";
 import { ASK_ID } from "@/lib/sports/game-asks";
@@ -418,6 +419,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const liveLater = notYet && oneOpen === true ? "Points count at the final." : null;
   // A sport's one game says the score, never its episode's short name (the NBA live test: "Hidden until you show G 1's results").
   const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? (sportOne ? "Hidden until you show the score." : `Hidden until you show ${possessive(epName(show.words, revealEp, "short"))} results.`) : (liveHeld ?? liveLater);
+  // Several questions on one game, its score held: what you said, in the place of a table of dashes (lane 6 part 64).
+  const heldSheet = (liveHeld || (sportOne && !!heldWords && heldWords !== liveLater)) && !!wg.you && (asks?.length ?? 0) > 1 && asksQ.data ? asksQ.data : null;
   // Lane 6 part 32: a sport's one-game draft, done, has your team as named faces in its card, as Pick a few's picks are (who you have
   // isn't a spoiler); each one's points once they count as far as you've seen, nothing under them while held.
   const teamRow =
@@ -737,7 +740,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       {/* Lane 6: a sport's season race week by week, yours white over the field, inside the season's card (sports/season-race.tsx). */}
       {/* Roto has no weeks: its table is the categories card's (lane 6 S4; the grid drew every week 0). */}
       {/* Lane 6 part 32: a sport's one-game game keeps its table at the final (the reveal's lead moving: the table reorders in place). */}
-      {!(oneGame(wg) && wg.plays.kind === "result" && wg.players <= 2) && !(oneGame(wg) && wg.over && !sportLeague) && wg.categories?.by !== "roto" && !wg.squares && <SeasonGrid one={!!sportLeague && oneGame(wg)} g={wg} m={wm} words={show.words} due={!!wmove?.due} drill={drill} held={heldWords} chart={sportLeague && !oneGame(wg) ? <SeasonRace wg={wg} words={show.words} /> : null} />}
+      {!(oneGame(wg) && wg.plays.kind === "result" && wg.players <= 2) && !(oneGame(wg) && wg.over && !sportLeague) && wg.categories?.by !== "roto" && !wg.squares && !heldSheet && <SeasonGrid one={!!sportLeague && oneGame(wg)} g={wg} m={wm} words={show.words} due={!!wmove?.due} drill={drill} held={heldWords} chart={sportLeague && !oneGame(wg) ? <SeasonRace wg={wg} words={show.words} /> : null} />}
+      {heldSheet && <HeldSheet d={heldSheet} g={wg} />}
       {wg.bot && <AgainstTheBot g={wg} />}
       {(m.hero.lives || m.hero.notes.length > 0) && <Notes hero={m.hero} />}
       {wg.you && wg.you.team.length > 0 ? (
@@ -751,7 +755,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         </>
       ) : (
         // A game in stages: you in the stage being played (a pool's picks, a sheet's answers), as any game of its kind shows you.
-        wg.you && wg.plays.kind !== "staged" && !wg.squares && !behindIt && <YouSection g={wg} m={wm} show={show} seasonId={seasonId} drill={drill} />
+        wg.you && wg.plays.kind !== "staged" && !wg.squares && !behindIt && !heldSheet && <YouSection g={wg} m={wm} show={show} seasonId={seasonId} drill={drill} />
       )}
       </>
       )}

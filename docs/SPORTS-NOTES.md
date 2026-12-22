@@ -204,8 +204,8 @@ docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup", has the com
   shows scores and is behind on a game: a game scored by stats counts it at their moment (`At`: a moment a game, moment-read.ts), and picks and
   Squares wait at the week before it (`behindMark`), exactly as a holder's do. A new read of a season's results goes through `gamesHere`, or asks
   `momentsIn` itself. The final's push reads `whole`.
-- **A clock left running reaches the end by itself on the server; the phone holds the score until you're back** (place.ts keeps the place 3 days), so
-  the two can differ for someone who walked off. Not settled.
+- **Away from a watch along over 15 minutes, you're where you left it** (moment-read.ts `momentsFrom`), whatever the clock ran on to. The bell doesn't
+  know that yet (places.ts `behindOn`): it tells the final once the clock would have reached it.
 - **A categories game's players have counts, never points** (part 64): `CastFace.stats` is their line in the game's categories. Its week so far is
   `glanceCats().now`, never `weekLive.you`.
 - **A bench world on `football/college-football` cuts a game to its defenses**: that league's reader finds none of the NFL recording's people. Use

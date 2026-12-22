@@ -5968,7 +5968,8 @@ Story https://claude.ai/artifact/8a7ffmMp7CBX6UmtzJktw2. Impeccable: clarify on 
 - **Behind on your own clock is a delay you chose**, so holding off doesn't undo it (the main session, from the user's rule of 12-20): picks and Squares wait as a
   holder's do; a game scored by stats counts the game at your moment, since its points can be told part-way.
 - **While you're watching** (the clock running, or left under 15 minutes ago) the whole season stands at your moment, as the watch along has it, so the two never say
-  two numbers. **A clock paused and left** holds its own game and no other.
+  two numbers. **Paused and left, or walked off with the clock running,** it holds its own game where you left it, and no other.
+- **A held Prop sheet shows what you said**, in the place of a table of dashes.
 - **Two games behind at once** each stand at their own moment.
 - **Shown, or reached, everything comes back** by itself.
 - **The page says where you are**: "At Q2 6:10, 20 min behind" in place of the week's next start, and a week's picks "You're behind on Bills at Chiefs", places "once
