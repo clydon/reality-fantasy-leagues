@@ -132,8 +132,8 @@ function Odds({ pc }: { pc: number }) {
 }
 
 /** The climb: from nothing to the number asked for, what was there as it was asked quieter than what's come since; a pair's two numbers
- *  read across one bar, split by share. `mine`: your side of a pair. */
-export function Climb({ v, s, tall = false }: { v: CallView; s: Standing; tall?: boolean }) {
+ *  read across one bar, split by share, each at its own face. */
+export function Climb({ v, s, league, tall = false }: { v: CallView; s: Standing; league: string; tall?: boolean }) {
   const t = v.track;
   const num = tall ? "text-num" : "text-num-row";
   const bar = `relative min-w-0 flex-1 overflow-hidden rounded-[1px] bg-secondary ${tall ? "h-2" : "h-1.5"}`;
@@ -141,15 +141,18 @@ export function Climb({ v, s, tall = false }: { v: CallView; s: Standing; tall?:
   if (s.both) {
     const [a, b] = s.both;
     const lead = a === b ? 0 : a > b ? 1 : -1;
+    const face = (i: number) => v.answers[i]?.person && <Face src={headshotOf(league, v.answers[i].person!)} name={v.answers[i].label} alt="" aria-hidden className={`flex-none rounded-full bg-secondary text-badge ${tall ? "size-7" : "size-5"}`} />;
     const share = a + b > 0 ? Math.max(0, Math.min(1, a / (a + b))) : 0.5;
     return (
       <span className="flex min-w-0 items-center gap-2" data-mid-climb={`${a}-${b}`} aria-label={`${v.answers[0]?.label} ${a}, ${v.answers[1]?.label} ${b}`}>
+        {face(0)}
         <b className={`type-num flex-none ${num} ${lead < 0 ? "text-muted-foreground" : ""}`}>{a}</b>
         <span aria-hidden className={`flex min-w-0 flex-1 gap-[3px] ${tall ? "h-2" : "h-1.5"}`}>
           <i className={`rounded-[1px] ${lead >= 0 ? "bg-foreground" : "bg-edge"}`} style={{ width: `${share * 100}%` }} />
           <i className={`flex-1 rounded-[1px] ${lead <= 0 ? "bg-foreground" : "bg-edge"}`} />
         </span>
         <b className={`type-num flex-none ${num} ${lead > 0 ? "text-muted-foreground" : ""}`}>{b}</b>
+        {face(1)}
       </span>
     );
   }

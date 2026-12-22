@@ -256,6 +256,8 @@ export function useMidgame(o: {
     setUp({ row: short && !!document.querySelector("[data-wa-row]"), stays: false, leaving: false, ...x });
   };
 
+  /** Asked on this phone already, by its break's time: only then is it one let go by. */
+  const [asked, setAsked] = useState<number[]>(() => readSeen(seenKey(league, event)).map((x) => x.at));
   const [begun, setBegun] = useState(false);
   if (on && !over && !begun) setBegun(true);
   const [tallied, setTallied] = useState(false);
@@ -278,6 +280,7 @@ export function useMidgame(o: {
         const seen = readSeen(key);
         if (seen.some((x) => Math.abs(x.at - due.at) < 4 * 60_000)) return;
         writeSeen(key, [...seen, { id: due.id, at: due.at, text: due.text }]);
+        setAsked((x) => [...x, due.at]);
         return raise({ item: q, phase: "ask", mine: null });
       }
       if (over && begun && !tallied && count.rows.length) {
@@ -413,6 +416,7 @@ export function useMidgame(o: {
     choose,
     putAway,
     turnOff,
+    leave,
     reopen,
     /** Everyone's answers on the one that's up, yours alone till it's set; who's in before you are. */
     said: up?.phase === "said" || up?.phase === "result" ? (shown?.said ?? []) : [],
@@ -421,15 +425,16 @@ export function useMidgame(o: {
     list,
     watched,
     /** The break's one you haven't answered, once it's gone from the plate. */
-    letGo: waiting && q && (!up || up.item?.key !== q.key) ? q : null,
+    letGo: waiting && q && asked.some((t) => Math.abs(t - q.at) < 4 * 60_000) && up?.phase !== "result" && up?.item?.key !== q.key ? q : null,
     askAt,
   };
 }
 
-/** Someone who's answered already, by name: only that they have. */
+/** Who's answered already, by name: only that they have. */
 function ahead(item: MidItem, mids: { play: string; who: { name: string; you: boolean; bot: boolean }[] }[] | undefined, shown: MidStand | null): string | null {
   const who = (item.play ? mids?.find((c) => c.play === item.play)?.who : shown?.said)?.filter((x) => !x.you && !x.bot) ?? [];
-  return who.length ? (who.length === 1 ? who[0].name : `${who[0].name} and ${who.length - 1} more`) : null;
+  if (!who.length) return null;
+  return who.length === 1 ? `${who[0].name} has answered. You'll see it once you do` : `${who[0].name} and ${who.length === 2 ? who[1].name : `${who.length - 1} more`} are in. You'll see once you do`;
 }
 
 /** A call told by its question alone (one of the kinds the plate doesn't make: first to 60, an old over/under). */

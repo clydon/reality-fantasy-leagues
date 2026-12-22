@@ -168,7 +168,7 @@ export function CallAsk(p: { league: string; prompt: CallPrompt; plays: Play[]; 
             const on = p.answer === o.value;
             const pc = q.odds?.[o.value] ?? null;
             return (
-              <button key={o.value} type="button" data-mid-answer={o.value} aria-pressed={on} aria-label={pc == null ? undefined : `${o.label}, ${pc}% likely`} disabled={p.answer != null} onClick={() => go(o.value)} className={`nd-press flex min-h-[58px] flex-col items-center justify-center rounded-[3px] px-0.5 text-center text-detail font-bold leading-tight ${on ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}>
+              <button key={o.value} type="button" data-mid-answer={o.value} aria-pressed={on} aria-label={pc == null ? undefined : `${o.label}, ${pc}% likely`} disabled={p.answer != null} onClick={() => go(o.value)} className={`nd-press flex min-h-[60px] flex-col items-center justify-center rounded-[3px] px-0.5 text-center text-detail font-bold leading-tight ${on ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}>
                 <span className="max-w-full truncate">{o.label}</span>
                 {pc != null && (
                   <span data-mid-odds={pc} className="type-small tabular-nums text-muted-foreground">

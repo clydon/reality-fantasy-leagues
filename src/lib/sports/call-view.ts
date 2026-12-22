@@ -43,7 +43,7 @@ export function viewOf(make: MakeAsk, at: number, plays: Play[], sides: ViewSide
   const by = make.part ? byWords(make.part) : "";
   const soon = by.replace("by the end of the game", "by the end");
   /** On the strip's one line. */
-  const row = soon.replace(/ quarter$/, "");
+  const row = soon.replace("by the end of the 1st quarter", "by the 2nd").replace("by the end of the 3rd quarter", "by the 4th");
   const side = (id: string | undefined) => sides.find((s) => s.id === id) ?? null;
   const next = nextDrive(seen, sides);
   const plain = { lead: "", ask: text, short: text, title: text.replace(/\?$/, ""), team: null, person: null, track: null };
@@ -76,17 +76,17 @@ export function viewOf(make: MakeAsk, at: number, plays: Play[], sides: ViewSide
       ...base,
       lead: x.has || y.has ? `${x.name} has ${x.has}, ${y.name} ${y.has}` : "Neither has any yet",
       ask: `Who has more ${unit} ${soon}?`,
-      short: `More ${unit} ${row}?`,
-      title: `Most ${unit} of the two`,
+      short: `More ${unit.replace(/ yards$/, "")} ${row}?`,
+      title: `More ${unit}`,
       answers: a.of.map((p) => ({ value: p.name, label: p.name, person: bare(p.id) })),
     };
   }
-  if (a?.kind === "outscores") return { ...base, lead: "A tie counts for nobody", ask: text, title: "More points in the 2nd half" };
+  if (a?.kind === "outscores") return { ...base, lead: "A tie counts for nobody", ask: text, short: "More in the 2nd half?", title: "More points in the 2nd half" };
   if (kind === "next") return { ...base, lead: next ? `${next.short} get the ball` : "", ask: "Who scores next?", short: "Who scores next?", title: "Who scores next" };
   if (kind === "drive") {
     const name = make.ofName ?? "";
     const theirs = sides.find((s) => s.short === name) ?? null;
-    return { ...base, lead: name ? `${name}' next drive`.replace(/([^s])' next/, "$1's next") : "The next drive", ask: "How does it end?", short: "How does their drive end?", title: name ? `${name}' next drive`.replace(/([^s])' next/, "$1's next") : "The next drive", team: theirs?.id ?? null };
+    return { ...base, lead: name ? `${name}' next drive`.replace(/([^s])' next/, "$1's next") : "The next drive", ask: "How does it end?", short: "How does it end?", title: name ? `${name}' next drive`.replace(/([^s])' next/, "$1's next") : "The next drive", team: theirs?.id ?? null };
   }
   return base;
 }
