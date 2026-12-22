@@ -118,6 +118,10 @@ PROMPT_GAP_MS).
   counted back from the finale each time (AnswerLogic.closesAt). Keep the lock's time once it's passed. [S · engine]
 - **The bell's repeat after 30 days:** its rows, and their keys, go after 30 days; an ending within your mark isn't told again now
   (gameEndRow's `was`), but a night's row read again a month on still could be. [S · bell]
+- **The bell is quiet on a finished season watched at your own pace** (production too, for a pool's night): The Traitors 3's Episode 6
+  revealed on a copy of production, ten games, wrote one row. gameNightRow takes a game whose season has really ended as on its last night
+  (`(lastEpisode(state) ?? seen) <= seen`, and lastEpisode is null to the season's end), whatever episode you're on. gameEndRow's reading
+  is right (`?? (seasonEnded ? latestWithResults : null)`): use it in all four places, then look at how many rows ten games make. [S · bell]
 - **The calls after an episode load a beat late on Tonight:** useCallsBefore isn't a kept query, so it can't start with the page's other
   reads (tonight/body.tsx useBodyReads). [S · tonight]
 - **Home's header at 390, signed in with no couch:** the Games button touches the logo's last letter (production too). [XS]
