@@ -44,7 +44,7 @@ const SHORT_PX = 280;
 // ---- the switch, kept on this phone ----
 
 const KEY = "gys-call-prompts";
-/** Set once you've answered one on this phone: the first ones say what they are. */
+/** Set once you've answered one on this phone: until then a game's first two say what they are. */
 const KNOWN = "gys-call-known";
 const known = () => {
   try {
@@ -450,7 +450,7 @@ export function useMidgame(o: {
     reopen,
     /** Everyone's answers on the one that's up, yours alone till it's set; who's in before you are. */
     said: up?.phase === "said" || up?.phase === "result" ? (shown?.said ?? []) : [],
-    ahead: up?.phase === "ask" ? (ahead(up.item!, mids, shown) ?? (up.item?.play && !known() ? "Just for fun. Tap one, or let it go by" : null)) : null,
+    ahead: up?.phase === "ask" ? (ahead(up.item!, mids, shown) ?? (up.item?.play && !known() && asked.length < 3 ? "Just for fun. Tap one, or let it go by" : null)) : null,
     standing: shown?.s ?? NONE,
     list,
     watched,
