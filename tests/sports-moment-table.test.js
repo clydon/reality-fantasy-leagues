@@ -164,3 +164,19 @@ test("a Prop sheet's share at your moment counts all three calls, never its winn
   assert.deepEqual(sheetShareAt(s, { ...at, score: { BUF: 10, KC: 10 } }), { alex: 2, riley: 0, jordan: 1 });
   assert.equal(sheetShareAt(s, { ...at, started: false }), null);
 });
+
+test("a season's picks wait at the week before the first game you're behind on; shown, live or past its final, none do", () => {
+  const { waitsBefore } = jiti("../src/lib/sports/moment-table.ts");
+  const MIN = 60_000;
+  const now = Date.parse("2026-12-20T20:00:00Z");
+  const clock = (behind, running = true) => ({ mode: "synced", at: now - behind * MIN, wall: now, running });
+  const row = (o) => ({ episode: 5, clock: null, place: null, taped: false, startsAt: now - 200 * MIN, finalAt: now - 10 * MIN, ...o });
+  assert.equal(waitsBefore([row({ clock: clock(90) })], now), 4, "over live, you're at its 2nd quarter");
+  assert.equal(waitsBefore([row({ clock: clock(90), finalAt: null })], now), 4, "still being played");
+  assert.equal(waitsBefore([row({ clock: clock(5) })], now), null, "your clock is past its final");
+  assert.equal(waitsBefore([row({ clock: { mode: "live" } }), row({})], now), null);
+  assert.equal(waitsBefore([row({ clock: clock(90), startsAt: now + 5 * MIN })], now), null, "not begun: nothing to hold");
+  assert.equal(waitsBefore([row({ taped: true })], now), 4, "watched as if live, no clock kept yet");
+  assert.equal(waitsBefore([row({ clock: clock(90) }), row({ episode: 1, clock: clock(300, false) })], now), 0, "two at once: before the earlier");
+  assert.equal(waitsBefore([], now), null);
+});

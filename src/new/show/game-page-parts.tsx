@@ -569,7 +569,9 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   // "Top that episode": the episode's top is its square's figure in full ink, the rest muted.
   const said = g.page.get === "none" && p0.kind !== "pick" && p0.kind !== "result";
   const p = every || said ? { ...p0, next: null } : p0;
-  const all = [...m.couch.podium, ...m.couch.rows];
+  const placed = [...m.couch.podium, ...m.couch.rows];
+  // Held, the rows say no order either ("–" beside each name, the names as they finished): you, then by name.
+  const all = held ? [...placed].sort((a, b) => Number(b.you) - Number(a.you) || a.name.localeCompare(b.name)) : placed;
   const [open, setOpen] = useState(false);
   const big = all.length > BIG;
   const rows = !big || open ? all : all.filter((s, i) => i < BIG - 2 || s.you);

@@ -52,6 +52,23 @@ export function behindAt(
   return finalAt === null || moment < finalAt;
 }
 
+/** One of a season's games someone has a clock of their own on, or watches as if live (`taped`), and hasn't shown. */
+export interface BehindRow {
+  episode: number;
+  clock: Parameters<typeof behindAt>[0];
+  place: Parameters<typeof behindAt>[1];
+  taped: boolean;
+  startsAt: number | null;
+  finalAt: number | null;
+}
+
+/** The mark a season's picks wait at for someone behind live on its games: the week before the first of them, as someone holding that
+ *  week's scores reads it; null when they're behind on none. */
+export function waitsBefore(rows: BehindRow[], now: number): number | null {
+  const held = rows.filter((r) => (r.startsAt === null || r.startsAt <= now) && (r.taped || behindAt(r.clock, r.place, r.finalAt, now)));
+  return held.length ? Math.max(0, Math.min(...held.map((r) => r.episode)) - 1) : null;
+}
+
 /** When a period's end shows on your own clock (lane 6 part 34, Squares' pays held for an own clock): the next period's first play
  *  (the watch along counts a period over once you're into the next: watch-yours.tsx endsAt); null while none has come. `at`: a
  *  play's time as ESPN stamps it (ISO) or ms. */
