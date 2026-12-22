@@ -3,14 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, MessageCircleQuestion, MoreHorizontal, X as Cross } from "lucide-react";
 import * as MG from "@/lib/sports/make-game";
-import { answersApi, couches, sportsApi, useCouchGames, useGamesQuestions } from "../data";
+import { answersApi, couches, sportsApi, useCouchGames, useGamesQuestions, useMidCalls } from "../data";
 import { Avatar } from "../ui/bars";
 import { ChatCallLine, type CallLineStatus } from "../ui/live-chat";
 import { FoldButton, FoldCard, JustNow, callLine, type Folds } from "../ui/fold";
 import { toast } from "../ui/toast";
-import { callAbout } from "@/lib/sports/call-prompt";
+import { countOf } from "@/lib/sports/call-view";
 import { TeamMark } from "./parts";
-import type { Answer } from "./watch-yours";
 import type { Side } from "./live-strip";
 
 // A call in the chat (docs/PLAN-make-a-game.md step 5; the journey's "Calls go into the chat"): a call made on the game (Make a
@@ -384,7 +383,7 @@ export function CallTally({ rows }: { rows: { name: string; you: boolean; points
 }
 
 /** The calls on one game (step 5; BACKLOG 308), from the couch's games (each call's line says which game it's on), oldest first; the
- *  ones you're in read for how they went (asked again every 20 s while `poll`), and the night's tally from those that settled.
+ *  ones you're in read for how they went (asked again every 20 s while `poll`),.
  *  `stateOf`: a call you're in, as its card would draw it at `at` (your moment, behind live): open, locked, or settled (null: not
  *  read yet, or you're not in it). */
 export function useGameCalls(couchId: string | null, league: string, event: string, poll = false, at: number | null = null) {
@@ -399,49 +398,16 @@ export function useGameCalls(couchId: string | null, league: string, event: stri
     const played = (v.verdict?.state === "known" || v.verdict?.state === "off") && !(at != null && typeof v.settledAt === "number" && v.settledAt > at);
     return played ? "settled" : v.status === "open" ? "open" : "locked";
   };
-  return { calls, tally: tallyOf(reads.map((r) => r.data?.questions[0] ?? null)), ready: !!games.data, stateOf, viewOf: (leagueId: string) => views.get(leagueId) ?? null, refetch: games.refetch };
+  return { calls, ready: !!games.data, stateOf, viewOf: (leagueId: string) => views.get(leagueId) ?? null, refetch: games.refetch };
 }
 
 /** What was right in a call's question once it's known: its answers', or an over/under's side of its line (the engine keeps the number,
  *  never a list: its card said "No result" on every one). Null while it isn't known; [] when it counts for nobody. */
-function rightOf(q: { line?: unknown; verdict?: { state: string; right?: string[]; value?: number } | null } | null): string[] | null {
+export function rightOf(q: { line?: unknown; verdict?: { state: string; right?: string[]; value?: number } | null } | null): string[] | null {
   const v = q?.verdict;
   if (v?.state !== "known") return null;
   if (!v.right?.length && typeof v.value === "number" && typeof q?.line === "number") return [v.value > q.line ? "over" : "under"];
   return (v.right ?? []).map(String);
-}
-
-/** Your answers to the couch's made calls on the game, as the Calls row's chips have them: what you said, what about, and how it came
- *  out once it's settled at your moment (`at`, behind live; null live). */
-export function madeAnswers(made: Pick<ReturnType<typeof useGameCalls>, "calls" | "viewOf">, sides: Side[], at: number | null): Answer[] {
-  return made.calls.flatMap((c) => {
-    const v = made.viewOf(c.leagueId);
-    const mine = typeof v?.mine === "string" ? v.mine : null;
-    if (!v || !mine || (at != null && c.call!.at > at)) return [];
-    const label = MG.callOptions(MG.callKindOf(v.ask), sides, v.ask).find((o) => o.value === mine)?.label ?? mine;
-    const known = at == null || (typeof v.settledAt === "number" && v.settledAt <= at) ? rightOf(v) : null;
-    const state = known?.length ? (known.includes(mine) ? "right" : "wrong") : null;
-    const side = sides.find((s) => s.id === mine) ?? null;
-    const about = callAbout(v.ask);
-    return [{ key: `m:${c.leagueId}`, label, second: about, state, mark: side ? { team: side } : null, opens: "plays" as const, about: v.ask, aria: `${v.ask} ${label}${state ? `, ${state}` : ""}` }];
-  });
-}
-
-/** Each person's points across the calls that have settled (`[]` while none has): the tally's rows, most first, you first on a tie. */
-export function tallyOf(questions: ({ verdict?: { state: string } | null; settledAt?: number | null; people: { name: string; you: boolean; earned?: number | null }[] } | null)[], at: number | null = null) {
-  const by = new Map<string, { name: string; you: boolean; points: number }>();
-  let settled = false;
-  for (const q of questions) {
-    if (!q || q.verdict?.state !== "known") continue;
-    // Behind live (`at`, your moment): a call that's played out past it isn't counted yet.
-    if (at != null && typeof q.settledAt === "number" && q.settledAt > at) continue;
-    settled = true;
-    for (const person of q.people) {
-      const was = by.get(person.name) ?? { name: person.name, you: person.you, points: 0 };
-      by.set(person.name, { ...was, points: was.points + (person.earned ?? 0) });
-    }
-  }
-  return settled ? [...by.values()].sort((a, b) => b.points - a.points || Number(b.you) - Number(a.you)) : [];
 }
 
 /**
@@ -451,28 +417,35 @@ export function tallyOf(questions: ({ verdict?: { state: string } | null; settle
  * watch along, where the cards are.
  */
 export function CallsRow(p: { couchId: string | null; league: string; event: string; held: boolean; over: boolean; onOpen: (live: boolean) => void }) {
-  const { calls, tally } = useGameCalls(p.couchId, p.league, p.event);
+  const { calls, viewOf } = useGameCalls(p.couchId, p.league, p.event);
+  const mids = useMidCalls(p.couchId, p.league, p.event).data?.calls ?? [];
+  // Everyone's right ones, counted as the watch along counts them.
+  const tally = countOf([
+    ...calls.map((c) => { const v = viewOf(c.leagueId); return { right: rightOf(v), answers: (v?.people ?? []).flatMap((x) => (typeof x.answer === "string" ? [{ who: x.userId ?? x.name, name: x.name, you: x.you, answer: x.answer }] : [])) }; }),
+    ...mids.map((c) => ({ right: c.came ? [c.came] : null, off: c.came === "off", answers: c.answers ?? [] })),
+  ]).rows;
   const now = useNowMinute();
-  if (!calls.length) return null;
-  const newest = calls[calls.length - 1];
+  const many = calls.length + mids.length;
+  if (!many) return null;
+  const newest = calls[calls.length - 1] ?? null;
   // Just made, you're not in it, and the game's yours to see: Call it, straight into the watch along live (held, it waits there too).
-  const fresh = !p.over && !p.held && !newest.you?.playing && now - newest.call!.at < 3 * 60_000 && now >= newest.call!.at;
-  const n = `${calls.length} ${calls.length === 1 ? "call" : "calls"}`;
-  const ago = Math.max(1, Math.round((now - newest.call!.at) / 60_000));
-  const title = fresh ? `${newest.call!.by}'s call · ${ago} min ago` : p.over ? n : `${n} tonight`;
+  const fresh = !!newest && !p.over && !p.held && !newest.you?.playing && now - newest.call!.at < 3 * 60_000 && now >= newest.call!.at;
+  const n = `${many} ${many === 1 ? "call" : "calls"}`;
+  const ago = newest ? Math.max(1, Math.round((now - newest.call!.at) / 60_000)) : 0;
+  const title = fresh ? `${newest!.call!.by}'s call · ${ago} min ago` : p.over ? n : `${n} tonight`;
   const line = fresh
-    ? newest.call!.text
+    ? newest!.call!.text
     : p.held
       ? "In the watch along"
       : tally.length
         ? tally.map((r) => `${r.you ? "You" : r.name} ${r.points}`).join(" · ")
-        : calls.some((c) => c.you?.playing)
+        : calls.some((c) => c.you?.playing) || mids.some((c) => c.mine) || !newest
           ? "Waiting for them to play out"
           : `${newest.call!.by}'s, in the watch along`;
   return (
     <button
       type="button"
-      data-game-calls={calls.length}
+      data-game-calls={many}
       data-calls-state={fresh ? "fresh" : p.held ? "held" : "tally"}
       onClick={() => p.onOpen(fresh)}
       aria-label={`Calls on this game: ${title}. ${line}. Opens the watch along.`}

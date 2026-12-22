@@ -736,6 +736,13 @@ function answerFor(state, playerId, q0, faces, ep, answered, ctx) {
   // { facts, faces: Map "question|episode" -> the faces answers.ts checks against (factFaces), now }. None: no answer.
   const fx = ctx && ctx.faces ? ctx.faces.get(`${q0.id}|${ep}`) : undefined;
   const sure = level.read >= LEVELS.sharp.read ? 0.75 : level.read >= LEVELS.solid.read ? 0.6 : 0.45;
+  // A call that came up by itself in a live game (make-game.ts MakeAsk.odds): each answer as often as it was said to be likely.
+  const odds = q.settle && q.settle.take === "call" && state.settings && state.settings.make ? state.settings.make.odds : null;
+  if (odds) {
+    const all = Object.keys(odds).sort();
+    let at = feel("odds") * all.reduce((n, k) => n + odds[k], 0);
+    return all.find((k) => (at -= odds[k]) < 0) ?? all[all.length - 1] ?? null;
+  }
   // A question about each game: a pick for each of the window's games still to start (a started one's pick can't be added), ranked
   // by how sure it is where the question asks (1 to the games' count, each once).
   if (q.each === "game") {

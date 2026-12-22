@@ -3022,6 +3022,8 @@ export const sportsApi = {
 export type { MakeOptions, MakePlayer, MakeAgain, MakeLineGame } from "@/lib/server/sports/make";
 import type { MakeOptions, MakeLineGame } from "@/lib/server/sports/make";
 import type { MakeAsk } from "@/lib/sports/make-game";
+import type { MidCall } from "@/lib/server/sports/midgame";
+export type { MidCall } from "@/lib/server/sports/midgame";
 
 /** Make a game's options (docs/PLAN-make-a-game.md step 4): the two teams' players with their averages, and the couch's Again. */
 export function useMakeOptions(league: string | null, teams: string[], couchId: string | null) {
@@ -3407,6 +3409,35 @@ export function useWatching(couchId: string | null, league: string) {
     staleTime: 30_000,
     refetchInterval: 120_000,
   });
+}
+
+/** The calls the app asks while the couch watches a game (server/sports/midgame.ts), as you may see them at your moment (`at()`: ms, null
+ *  live, read as it asks). `every`: asked again that often (ms), or not. */
+export function useMidCalls(couchId: string | null, league: string, event: string, o: { at?: () => number | null; every?: number | false; on?: boolean } = {}) {
+  const { at } = o;
+  return useQuery({
+    queryKey: midKey(couchId, league, event),
+    queryFn: () => {
+      const m = at?.() ?? null;
+      return get<{ calls: MidCall[] }>(`/api/sports/midgame?couch=${couchId}&league=${encodeURIComponent(league)}&event=${encodeURIComponent(event)}${m != null ? `&at=${Math.round(m)}` : ""}`);
+    },
+    enabled: !!couchId && league.startsWith("football/") && o.on !== false,
+    staleTime: 10_000,
+    refetchInterval: o.every ?? false,
+  });
+}
+const midKey = (couchId: string | null, league: string, event: string) => ["new-design", "midgame", couchId, league, event];
+/** Answer one; its call as it stands goes in the read at once. */
+export function useAnswerMidgame(couchId: string | null, league: string, event: string) {
+  const client = useQueryClient();
+  return useCallback(
+    async (body: { play: string; at: number; make: MakeAsk; answer: string; moment?: number; alone?: boolean }) => {
+      const { call } = await post<{ call: MidCall }>(`/api/sports/midgame?couch=${couchId}`, { league, event, ...body });
+      client.setQueryData<{ calls: MidCall[] }>(midKey(couchId, league, event), (was) => ({ calls: [...(was?.calls ?? []).filter((c) => c.id !== call.id), call].sort((a, b) => a.at - b.at) }));
+      return call;
+    },
+    [client, couchId, league, event]
+  );
 }
 
 export function useSetWatching(couchId: string | null, league: string) {

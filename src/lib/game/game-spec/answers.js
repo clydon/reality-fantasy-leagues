@@ -468,6 +468,8 @@ function standingIn(st, g, q) {
   if (st.by === 'final' && st.take === 'call') {
     if (g.call === undefined) return { off: 'Not decided yet' };
     if (g.call === null) return { off: "It didn't play out (the half or the game ended first): it doesn't count either way" };
+    // Who scores next, asked without Nobody as an answer: no more scoring counts for nobody.
+    if (g.call === DRAW && !(q && q.draw === true)) return { off: "Nobody scored again: it doesn't count either way" };
     return { right: [g.call] };
   }
   // C4: a team's wins over the span (spanWins).

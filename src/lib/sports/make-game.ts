@@ -1,4 +1,4 @@
-import type { PlayWindow } from "./window";
+import type { PlayAsk, PlayWindow } from "./window";
 import { lineFor, partShare } from "./lines";
 import { sportOf } from "./index";
 import type { Play, StatDef, TeamSport } from "./sport";
@@ -36,18 +36,21 @@ export interface MakeAsk {
   /** A call's (step 5): which one; and first to how many (`reach`). Its side's name (the half inning's batting team) is `ofName`. */
   call?: CallKind;
   points?: number;
-  /** Made from a prompt that came up by itself in the live view (call-prompt.ts): a call whatever its kind (its line in the game's
-   *  chat, in the Calls), its over/under in plain words ("55 or more"), and nobody's pushed. Kept only for a site admin so far (server/sports/start.ts). */
+  /** On a few games of 2026-12-21 alone, the first version's (a prompt's call was a game then; now server/sports/midgame.ts keeps them): a
+   *  call whatever its kind, its over/under in plain words ("55 or more"). Nothing sets it any more. */
   prompt?: boolean;
+  /** How likely each answer was as it was asked, whole percent by its value: what the computer players answer by. */
+  odds?: Record<string, number>;
 }
 
 /**
  * A call (step 5, docs/PLAN-make-a-game.md; the journey's "Calls go into the chat"): one question everyone answers in a tap on what
  * happens next, settled the moment it plays out. Football: how the next drive ends, who scores next. Hockey and soccer: who scores
  * the next goal. Basketball: first to a number. Baseball: whether they score this half inning (an over/under at half a run). A prompt's
- * call (`MakeAsk.prompt`) may be an over/under or a part's winner too.
+ * call (`MakeAsk.prompt`) may be an over/under or a part's winner too. The two-answer ones (window.ts PlayAsk): `yes` (do they score on
+ * this drive, does he get to 60, a touchdown before the half), `more` (one player against another) and `outscores` (the 2nd half).
  */
-export type CallKind = "drive" | "next" | "reach" | "half" | "ou" | "winner";
+export type CallKind = "drive" | "next" | "reach" | "half" | "ou" | "winner" | "yes" | "more" | "outscores";
 
 /** How a drive ends, its call's four answers (schema.js DRIVE_ENDS; window.ts windowCall's words). */
 export const DRIVE_ENDS = ["Touchdown", "Field goal", "Punt", "Turnover"] as const;
@@ -56,18 +59,27 @@ export const DRIVE_ENDS = ["Touchdown", "Field goal", "Punt", "Turnover"] as con
  *  half inning's Yes or No (its over or under half a run). `sides` away first; `ask`: its question, where the answers are its number. */
 export function callOptions(call: CallKind | undefined, sides: { id: string; short: string }[], ask?: string): { value: string; label: string }[] {
   if (call === "drive") return DRIVE_ENDS.map((x) => ({ value: x, label: x }));
+  if (call === "yes") return [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }];
+  if (call === "more") {
+    const m = /, (.+) or (.+)\?$/.exec(ask ?? "");
+    return m ? [m[1], m[2]].map((x) => ({ value: x, label: x })) : [];
+  }
   if (call === "half") return [{ value: "over", label: "Yes" }, { value: "under", label: "No" }];
   if (call === "ou") {
     const n = Number(/(\d+) or more /.exec(ask ?? "")?.[1]);
     return Number.isFinite(n) ? [{ value: "over", label: `${n} or more` }, { value: "under", label: `${n - 1} or fewer` }] : [{ value: "over", label: "Over" }, { value: "under", label: "Under" }];
   }
   const two = sides.map((s) => ({ value: s.id, label: s.short }));
-  return call === "next" ? [...two, { value: "draw", label: "Nobody" }] : two;
+  // Asked between the two sides alone, Nobody isn't one.
+  return call === "next" && !/ or .+\?$/.test(ask ?? "") ? [...two, { value: "draw", label: "Nobody" }] : two;
 }
 
 /** Which call a question is, from its words (makeSpec's): a card knows it before you're in the game. */
 export function callKindOf(ask: string): CallKind {
   if (/^How does (the|the [^?]+['’]s?) next drive end/i.test(ask)) return "drive";
+  if (/^Do the .+ score (on their next drive|again )|^.+ gets to \d+ |^Do the two teams get to \d+ |^A touchdown /i.test(ask)) return "yes";
+  if (/^Who has more .+, .+ or .+\?$/i.test(ask)) return "more";
+  if (/^Who scores more /i.test(ask)) return "outscores";
   if (/^(Over or under |(.+ gets )?\d+ or more )/i.test(ask)) return "ou";
   if (/^Who wins /i.test(ask)) return "winner";
   if (/^Do the .+ score in /i.test(ask)) return "half";
@@ -527,10 +539,20 @@ export function makeSpec(league: string, ask: MakeAsk): { spec: Record<string, u
   const q = { id: ask.kind, points: 1, asked: "each", closes: "start", shown: "picked" };
   if (ask.kind === "call") {
     const t = ask.part?.to.kind;
-    const said = callAsk(ask, w);
+    const said = callAsk(ask, w, league);
     if (ask.call === "drive" && t === "unit") return { spec: { ...QUESTION_BASE, ask: [{ ...q, ask: said, answer: "choice", options: [...DRIVE_ENDS], settle: { by: "final", take: "call" } }], ...part } };
-    if (ask.call === "next" && t === "score") return { spec: { ...QUESTION_BASE, ask: [{ ...q, ask: said, answer: "side", draw: true, settle: { by: "final", take: "call" } }], ...part } };
+    if (ask.call === "next" && t === "score") return { spec: { ...QUESTION_BASE, ask: [{ ...q, ask: said, answer: "side", ...(/ or /.test(ask.ofName ?? "") ? {} : { draw: true }), settle: { by: "final", take: "call" } }], ...part } };
     if (ask.call === "reach" && t === "reach") return { spec: { ...QUESTION_BASE, ask: [{ ...q, ask: said, answer: "side", settle: { by: "final", take: "call" } }], ...part } };
+    const w2 = ask.part?.asks;
+    if (w2) {
+      const stat = "stat" in w2 ? w2.stat : undefined;
+      if (!said || (stat !== undefined && !s.stat(stat))) return { why: "That call isn't one on this game" };
+      const call = { ...q, ask: said, settle: { by: "final", take: "call" } };
+      if (ask.call === "yes" && (w2.kind === "scores" || w2.kind === "total")) return { spec: { ...QUESTION_BASE, ask: [{ ...call, answer: "yesNo" }], ...part } };
+      if (ask.call === "more" && w2.kind === "more") return { spec: { ...QUESTION_BASE, ask: [{ ...call, answer: "choice", options: w2.of.map((x) => x.name) }], ...part } };
+      if (ask.call === "outscores" && w2.kind === "outscores") return { spec: { ...QUESTION_BASE, ask: [{ ...call, answer: "side" }], ...part } };
+      return { why: "That call isn't one on this game" };
+    }
     if (ask.call === "half" && t === "period") return { spec: { ...QUESTION_BASE, ask: [{ ...q, ask: said, answer: "overUnder", line: 0.5, settle: { by: "final", take: "total" } }], ...part } };
     return { why: "That call isn't one on this game" };
   }
@@ -570,17 +592,37 @@ function ouQuestion(league: string, ask: MakeAsk, words?: Pick<PartChoice, "in">
 }
 
 /** A call's question, from its kind (and a half inning's batting side, a first-to's number): never the sheet's own words. */
-function callAsk(ask: MakeAsk, w: PartWords): string {
+function callAsk(ask: MakeAsk, w: PartWords, league: string): string {
   const name = typeof ask.ofName === "string" && TEAM_NAME.test(ask.ofName) ? ask.ofName : null;
+  if (ask.part?.asks) return askedOf(league, ask.part, ask.part.asks, name) ?? "";
   if (ask.call === "drive") return driveAsk(name);
   if (ask.call === "reach") return Number.isInteger(ask.points) ? `First to ${ask.points}?` : "Who gets there first?";
   if (ask.call === "half") return `Do the ${name ?? "batters"} score in ${w.the}?`;
+  if (ask.call === "next" && name && / or /.test(name)) return `Who scores next, ${name}?`;
   return w.the === "the next goal" ? "Who scores the next goal?" : "Who scores next?";
+}
+
+/** When a part's over, as a question says it: "by halftime", "by the end of the game". */
+export function byWords(part: Pick<PlayWindow, "to">): string {
+  const t = part.to;
+  if (t.kind !== "period") return "by the end of the game";
+  return t.period === 2 ? "by halftime" : `by the end of the ${ord(t.period)} quarter`;
+}
+/** A two-answer call's question, whole, as every screen away from the plate says it; null where a name it needs isn't one. */
+function askedOf(league: string, part: PlayWindow, a: PlayAsk, name: string | null): string | null {
+  const by = byWords(part);
+  if (a.kind === "outscores") return "Who scores more in the 2nd half?";
+  if (a.kind === "scores") {
+    if (!a.team) return `A touchdown ${by === "by halftime" ? "before halftime" : by}?`;
+    return name && `Do the ${name} score ${part.to.kind === "unit" ? "on their next drive" : `again ${by}`}?`;
+  }
+  if (a.kind === "total") return a.of && a.stat ? name && `${name} gets to ${a.to} ${pluralOf(league, a.stat)} ${by}?` : `Do the two teams get to ${a.to} ${scoreWord(league)} between them ${by}?`;
+  return a.of?.length === 2 && a.of.every((x) => TEAM_NAME.test(x.name)) ? `Who has more ${pluralOf(league, a.stat)} ${by}, ${a.of[0].name} or ${a.of[1].name}?` : null;
 }
 
 /** The game in one sentence, the same on the sheet, the push and the card (R3), and its name and close. */
 export function makeWords(league: string, ask: MakeAsk, part: PartWords = ask.words): { name: string; sentence: string; closes: string; how: string } {
-  if (ask.kind === "call") return { name: `Call · ${part.label}`, sentence: callAsk(ask, part), closes: `Calls close ${part.closes}`, how: "One tap each: everyone calls it" };
+  if (ask.kind === "call") return { name: `Call · ${part.label}`, sentence: callAsk(ask, part, league), closes: `Calls close ${part.closes}`, how: "One tap each: everyone calls it" };
   if (ask.kind === "pool") {
     const c = countedOf(league, ask.stat);
     const n = ask.count ?? 1;

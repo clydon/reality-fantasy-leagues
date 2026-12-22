@@ -88,15 +88,19 @@ scripts/dev-test/time-sport-reads.js times it and checks it says the same). Left
   and ask for the next behind it. [S]
 - **Two yellow Joins** on a week's picks for someone not playing while it still takes players: the page's own card and the sheet's line. [S]
 
-**643. Mid-game calls, later: how often by who's watching, and points on them** (the user, 2026-12-21). The look is picked: a graphic that
-slides out from under the field to ask, the Calls row to watch it (docs/design-round/midgame-calls.md on redesign-sports, story
-https://claude.ai/artifact/9eRXh33fGBz29DS5BkG7QR), being built on midgame-v1. The pace is about 12 a game (call-prompt.ts PROMPT_GAP_S and
-PROMPT_GAP_MS).
+**643. Mid-game calls, later: how often by who's watching, and points on them** (the user, 2026-12-21). The picked look is
+built on midgame-v1 for everyone on a couch: the graphic that slides out from under the field to ask, the Calls row to watch it, about 12 a
+game (docs/design-round/midgame-calls-build.md: what lives where, the odds, the numbers). Left:
 - **How often, by who's watching:** "We should later consider something more dynamic based on how many people are watching, you could always
   dismiss or ignore." Alone or with bots, more; a couch that's making its own calls, fewer (it already waits 10 real minutes after one). [S]
 - **Points on calls:** "the ability to bet on these, and payout based on realtime (time of the bet) projections. It'll be like bonus bets,
-  everyone given 200 points to bet. You can always make a call even when you're out of points." The odds exist (call-odds.ts; the design
-  round's midgame-lab/chances.ts prices all four ends of a drive). [M]
+  everyone given 200 points to bet. You can always make a call even when you're out of points." The odds exist (call-odds.ts), and are
+  kept with each call as it was asked. [M]
+- **An invitation to make a call** ("Ask Casey and Sam?"), drawn in the round and not built. [S]
+- **A player who leaves the game** should call his number off. [S]
+- **Noticed, left alone:** answering a call a *person* made still joins their game, which tells its players "X joined" by push and bell
+  (couch-joins.ts notifyMemberJoined), 12-21; the app's own calls no longer do. And scripts/dev-test/check-strip-calls.js opens the live
+  view by a door that's gone (`[data-game-live] button`), so it stops at its first step, as it did before this. [S]
 
 **651. Release 2's check: what it noticed and left** (release 2's check, 2026-12-22; docs/RELEASE-2.md). None holds the release:
 - **Say why an own-pace game or Bingo isn't over, and let whoever runs it end it.** One person who stops watching keeps the end from
