@@ -550,15 +550,17 @@ async function readToday(user: SessionUser, seasonId: string, seasonEvents: Seas
  * pace, read first, since today's read readies such a game before it reads your mark; a game in stages; Weekly Calls and Bingo.
  */
 async function viaCards(user: SessionUser, seasons: string[], via: SportsVia, sw: Watch): Promise<{ events: SeasonEvents; results: SportResult[] }[]> {
-  const listed = await Promise.all(
-    seasons.map(async (seasonId) => {
-      const [list, events] = await Promise.all([games(user.id, { mine: true, seasonId }), eventsOf(seasonId)]);
-      // listHere's: your games on the season, a call (a moment of its game's watch along) left out.
-      return { seasonId, events, list: list.filter((g) => g.yourRole && !g.liveCall) };
-    })
-  );
-  // Lane 6 part 64: and every game of a season with a game you're behind on, read at your moment (a card says it as it stands live).
-  const behind = await momentsIn(user.id);
+  const [listed, behind] = await Promise.all([
+    Promise.all(
+      seasons.map(async (seasonId) => {
+        const [list, events] = await Promise.all([games(user.id, { mine: true, seasonId }), eventsOf(seasonId)]);
+        // listHere's: your games on the season, a call (a moment of its game's watch along) left out.
+        return { seasonId, events, list: list.filter((g) => g.yourRole && !g.liveCall) };
+      })
+    ),
+    // Lane 6 part 64: and every game of a season with a game you're behind on, read at your moment (a card says it as it stands live).
+    momentsIn(user.id),
+  ]);
   const inFull = (seasonId: string, g: Game) => g.ownPace || behind.has(seasonId);
   const paced = await Promise.all(
     listed.map(({ seasonId, events, list }) => {

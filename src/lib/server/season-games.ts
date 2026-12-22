@@ -370,7 +370,8 @@ async function readHere(
         // Once a request (request-once.ts): the screen's parts that read your games in full read each once.
         // Lane 6 part 18: a Squares game whose game you've shown reads as everything, its game counted as it goes (shownSquares).
         // Lane 6 part 59: showing scores, but watching the week's game behind live: at its own pace the week waits for them (heldWeek).
-        const held = g.seasonId && seen === EVERYTHING ? await heldWeek(user.id, g.seasonId, state) : null;
+        // (Asked only of someone with a game of this season's to be behind on: five trips in a row for each such game of everyone else's.)
+        const held = g.seasonId && seen === EVERYTHING && listed.behind ? await heldWeek(user.id, g.seasonId, state) : null;
         const shown = !liveFor(state, seat, seen) && (!!g.seasonId && (await shownSquares(user.id, g.seasonId, state, seat, seen)));
         // Lane 6 part 43: read at your moment behind live on its game (`moment`), when you may be (momentMark), its mark there.
         const atMark = moment && g.seasonId && held === null ? await momentMark(user.id, g.seasonId, state, seat, seen, moment) : undefined;

@@ -615,7 +615,7 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
   // empty table): its stages are left out, and the game reads its overall through the stages' walk at your mark, as its page does.
   // Tonight's points in its current stage are added to the walk below, so they move the overall as the night goes (BACKLOG 579).
   // The season's last episode (a game without its own end finishes with it: its finale is the season's, as Home reads it).
-  const seasonLast = (await seasonSchedules([seasonId])).get(seasonId)?.episodeCount ?? null;
+  const seasonEnd = seasonSchedules([seasonId]).then((m) => m.get(seasonId)?.episodeCount ?? null);
   const stageIds = new Set(leagues.filter((l) => (states.get(l.id) as LeagueState | undefined)?.settings?.stageOf).map((l) => l.id));
   // Each stage's own name and episodes, for its game's row (lane 7 part 4: "New draft · 2.5 points behind Riley").
   const stageSpans = leagues
@@ -626,34 +626,37 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
     });
   const stageNow = (id: string) => stageSpans.filter((s) => s.of === id && s.from <= n).sort((a, b) => b.from - a.from)[0] ?? null;
   for (const id of stageIds) leagues.splice(leagues.findIndex((l) => l.id === id), 1);
-  const walks = new Map(
-    await Promise.all(
+  const ids = leagues.map((l) => l.id);
+  // What the rest hangs on, asked together (they were asked one after another, seven waits a look every few seconds of a night).
+  const [seasonLast, walks, { rows: seats }, serverKnows, { rows: answerRows }, deals] = await Promise.all([
+    seasonEnd,
+    Promise.all(
       leagues
         .filter((l) => StateLogic.StageLogic.on(StateLogic.migrateLeagueState(structuredClone(states.get(l.id)))))
         .map(async (l) => [l.id, await stageWalk(l.id, StateLogic.migrateLeagueState(structuredClone(states.get(l.id))), { userId })] as const)
-    )
-  );
-  // Each seat's account, for faces (a computer player has none).
-  const { rows: seats } = await pool.query<{ league_id: string; player_id: string; user_id: string | null }>("SELECT league_id, player_id, user_id FROM league_memberships WHERE league_id = ANY($1::uuid[])", [leagues.map((l) => l.id)]);
-  const userOf = (leagueId: string) => (pid: string) => seats.find((s) => s.league_id === leagueId && s.player_id === pid)?.user_id ?? null;
-  const counted = countable(seen);
-  // What only the server knows of a game's answers (a trivia round's key, an episode's facts, the couch's word), as you've seen it: graded
-  // without it, a game of trivia said "New · No points yet" on the watch along all season (lane 7 part 17).
-  const serverKnows = new Map(
-    await Promise.all(
+    ).then((xs) => new Map(xs)),
+    // Each seat's account, for faces (a computer player has none).
+    pool.query<{ league_id: string; player_id: string; user_id: string | null }>("SELECT league_id, player_id, user_id FROM league_memberships WHERE league_id = ANY($1::uuid[])", [ids]),
+    // What only the server knows of a game's answers (a trivia round's key, an episode's facts, the couch's word), as you've seen it: graded
+    // without it, a game of trivia said "New · No points yet" on the watch along all season (lane 7 part 17).
+    Promise.all(
       leagues.map(async (l) => {
         const st = StateLogic.migrateLeagueState(structuredClone(states.get(l.id))) as LeagueState;
         if (!StateLogic.piecesOf(st).hasQuestions) return [l.id, {}] as const;
         const facts = await serverFacts(st, StateLogic.GhostLogic.viewFor(st, l.player_id, n - 1), l.id, n - 1).catch((e) => (console.error("[live-games] couldn't read a game's facts:", e), {}));
         return [l.id, facts] as const;
       })
-    )
-  );
-  // A game of questions ranks by its graded answers (round e3b: a bank's rows read "1st · 0.0", every seat level on nothing).
-  const { rows: answerRows } = await pool.query<{ league_id: string; player_id: string; question: string; episode: number; answer: unknown; late: number; changes: number }>(
-    "SELECT league_id, player_id, question, episode, answer, late, changes FROM game_answers WHERE league_id = ANY($1::uuid[])",
-    [leagues.map((l) => l.id)]
-  );
+    ).then((xs) => new Map(xs)),
+    // A game of questions ranks by its graded answers (round e3b: a bank's rows read "1st · 0.0", every seat level on nothing).
+    pool.query<{ league_id: string; player_id: string; question: string; episode: number; answer: unknown; late: number; changes: number }>(
+      "SELECT league_id, player_id, question, episode, answer, late, changes FROM game_answers WHERE league_id = ANY($1::uuid[])",
+      [ids]
+    ),
+    // A game of secret roles: whether you're one of them, for your own door only (roles.ts: each seat learns its own).
+    Promise.all(leagues.filter((l) => StateLogic.SecretRoleLogic.of(StateLogic.migrateLeagueState(structuredClone(states.get(l.id))))).map(async (l) => [l.id, (await readDeal(pool, l.id).catch(() => null))?.holders ?? null] as const)).then((xs) => new Map(xs)),
+  ]);
+  const userOf = (leagueId: string) => (pid: string) => seats.find((s) => s.league_id === leagueId && s.player_id === pid)?.user_id ?? null;
+  const counted = countable(seen);
   const answersOf = (id: string) => answerRows.filter((a) => a.league_id === id).map((a) => ({ playerId: a.player_id, question: a.question, episode: a.episode, answer: a.answer, late: a.late, changes: a.changes }));
   const postMerge = !!merged[0]?.post_merge;
   // Lane 5 (C17, C20): a game scored by the show's calls or by bingo lines ranks by them (they're outside its state), as its page does
@@ -670,10 +673,6 @@ export async function liveGames(userId: string, seasonId: string, n: number, cou
         return [l.id, read ? { read, kind: pieces.hasBingo ? ("card" as const) : ("calls" as const) } : null] as const;
       })
     )
-  );
-  // A game of secret roles: whether you're one of them, for your own door only (roles.ts: each seat learns its own).
-  const deals = new Map(
-    await Promise.all(leagues.filter((l) => StateLogic.SecretRoleLogic.of(StateLogic.migrateLeagueState(structuredClone(states.get(l.id))))).map(async (l) => [l.id, (await readDeal(pool, l.id).catch(() => null))?.holders ?? null] as const))
   );
   const yours: Record<string, number> = {};
   const moved: Record<string, Record<string, number>> = {};

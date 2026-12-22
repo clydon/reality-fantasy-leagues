@@ -332,27 +332,31 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
   const readAt = (read[0]?.notes_read_at as Date | null) ?? null;
   // A reminder's episode times, only for the seasons a reminder in the list is about.
   const reminded = [...new Set(rows.map((r) => /^remind:([^:]+):/.exec(r.key ?? "")?.[1]).filter((id): id is string => !!id && isUuid(id)))];
-  const schedules: Awaited<ReturnType<typeof seasonSchedules>> = reminded.length ? await seasonSchedules(reminded) : new Map();
+  // What the lines below still hang on, each only where a line of its kind is in the list, asked together: up to five waits in a row.
+  const asks = rows.map((r) => ASKED.exec(r.key ?? "")?.[1]).filter((id): id is string => !!id && isUuid(id));
+  const twists = rows.map((r) => /^twist:([^:]+):(\d+):/.exec(r.key ?? "")).filter((m): m is RegExpExecArray => !!m && isUuid(m[1]));
+  const turns = rows.map((r) => /^dturn:([^:]+):(\d+)(?::nudge)?$/.exec(r.key ?? "")).filter((m): m is RegExpExecArray => !!m && isUuid(m[1]));
+  const sportsHeld = rows.filter((r) => eventsOf(r).length);
+  const [schedules, made, open, chosen, [shownEvents, sees, behind]] = await Promise.all([
+    reminded.length ? seasonSchedules(reminded) : (new Map() as Awaited<ReturnType<typeof seasonSchedules>>),
+    turns.length ? picksMade([...new Set(turns.map((m) => m[1]))]) : new Map<string, number>(),
+    asks.length ? pool.query<{ id: string }>("SELECT id FROM result_opinions WHERE id = ANY($1::uuid[]) AND answer IS NULL", [asks]).then((x) => new Set(x.rows.map((o) => o.id))) : new Set<string>(),
+    twists.length ? pool.query("SELECT league_id, episode FROM twist_choices WHERE league_id = ANY($1::uuid[])", [[...new Set(twists.map((m) => m[1]))]]).then((x) => new Set(x.rows.map((y) => `${y.league_id}:${y.episode}`))) : new Set<string>(),
+    sportsHeld.length
+      ? Promise.all([
+          shownGames(userId),
+          Promise.all([...new Set(sportsHeld.map((r) => r.season_id as string).filter(Boolean))].map(async (s) => [s, await immediateOn(userId, s)] as const)).then((xs) => new Map(xs)),
+          behindOn(userId, [...new Set(sportsHeld.flatMap(eventsOf))]),
+        ])
+      : ([new Map<string, number>(), new Map<string, boolean>(), new Set<string>()] as const),
+  ]);
   const airedAt = (seasonId: string, n: number) => {
     const at = schedules.get(seasonId)?.episodes.find((e) => e.number === n)?.airAt;
     return at ? Date.parse(at) : null;
   };
   const markOn = (seasonId: string) => seen.get(seasonId) ?? 0;
   // A draft's turn (push-events.ts notifyDraftTurn, `dturn:<league>:<pick>`, and its nudge's `…:nudge`): gone once that pick is made (lane 6 part 21: three
-  // "Your turn in the draft" lines sat in New after every one of those turns had passed and one draft was done).
-  const turns = rows.map((r) => /^dturn:([^:]+):(\d+)(?::nudge)?$/.exec(r.key ?? "")).filter((m): m is RegExpExecArray => !!m && isUuid(m[1]));
-  // Gone too once its game's kickoff closed the draft (rule 2 for a draft, lane 6 part 22: the pick was never made), read from the
-  // league with its air times stamped, as every read is.
-  const made = turns.length
-    ? new Map(
-        await Promise.all(
-          (await pool.query<{ id: string; state: LeagueState }>("SELECT id, state FROM leagues WHERE id = ANY($1::uuid[])", [[...new Set(turns.map((m) => m[1]))]])).rows.map(async (x) => {
-            await stampAirTimes(pool, x.state, x.id);
-            return [x.id, StateLogic.DraftLogic.shut(x.state) ? Infinity : (x.state.draftPicksMade ?? 0)] as const;
-          })
-        )
-      )
-    : new Map<string, number>();
+  // "Your turn in the draft" lines sat in New after every one of those turns had passed and one draft was done: picksMade).
   // A turn its runner has nudged is said once, by the nudge (lane 6 part 27: two "Your turn in the draft" lines for one pick).
   const nudged = new Set(rows.map((r) => /^(dturn:[^:]+:\d+):nudge$/.exec(r.key ?? "")?.[1]).filter(Boolean));
   const turnHolds = (key: string | null) => {
@@ -360,8 +364,6 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
     return !m || ((made.get(m[1]) ?? 0) < Number(m[2]) && !nudged.has(key ?? ""));
   };
   // A second opinion asked of you (push-events.ts notifyOpinion): gone once you've answered it.
-  const asks = rows.map((r) => ASKED.exec(r.key ?? "")?.[1]).filter((id): id is string => !!id && isUuid(id));
-  const open = asks.length ? new Set((await pool.query<{ id: string }>("SELECT id FROM result_opinions WHERE id = ANY($1::uuid[]) AND answer IS NULL", [asks])).rows.map((o) => o.id)) : new Set<string>();
   const askHolds = (key: string | null) => {
     const m = ASKED.exec(key ?? "");
     return !m || open.has(m[1]);
@@ -373,10 +375,6 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
   const drafted = new Set(rows.map((r) => /^ddone:(.+)$/.exec(r.key ?? "")?.[1]).filter(Boolean));
   const dueHolds = (key: string | null) => !ran.has(/^wremind:([^:]+:[^:]+):/.exec(key ?? "")?.[1]) && !drafted.has(/^dopen:(.+)$/.exec(key ?? "")?.[1]);
   // A twist to choose, once their choice is in.
-  const twists = rows.map((r) => /^twist:([^:]+):(\d+):/.exec(r.key ?? "")).filter((m): m is RegExpExecArray => !!m && isUuid(m[1]));
-  const chosen = new Set(
-    twists.length ? (await pool.query("SELECT league_id, episode FROM twist_choices WHERE league_id = ANY($1::uuid[])", [[...new Set(twists.map((m) => m[1]))]])).rows.map((x) => `${x.league_id}:${x.episode}`) : []
-  );
   const twistHolds = (key: string | null) => {
     const m = /^twist:([^:]+):(\d+):/.exec(key ?? "");
     return !m || !chosen.has(`${m[1]}:${m[2]}`);
@@ -384,15 +382,6 @@ export async function readNotes(userId: string): Promise<{ notes: Note[]; readAt
   // A sports game's held result (lane 6, sports/game-pushes.ts: safe.events): the result once each of its games is shown, or the
   // season's scores aren't held; and, held or not, not before your own clock has passed each one's final (lane 6 part 33, the NFL live
   // test's bug 3: behindOn). One that waited for someone behind (`safe.wait`) is out of the list till they've caught up or the morning.
-  const eventsOf = (r: { safe: unknown }) => [...((r.safe as { events?: unknown[] } | null)?.events ?? []), ...(waitOf(r)?.events ?? [])].map(String);
-  const sportsHeld = rows.filter((r) => eventsOf(r).length);
-  const [shownEvents, sees, behind] = sportsHeld.length
-    ? await Promise.all([
-        shownGames(userId),
-        Promise.all([...new Set(sportsHeld.map((r) => r.season_id as string).filter(Boolean))].map(async (s) => [s, await immediateOn(userId, s)] as const)).then((xs) => new Map(xs)),
-        behindOn(userId, [...new Set(sportsHeld.flatMap(eventsOf))]),
-      ])
-    : [new Map<string, number>(), new Map<string, boolean>(), new Set<string>()];
   // A pay kept till your own clock reaches its period's end (lane 6 part 34, sports/game-pushes.ts: safe.until): out of the list till
   // then, and new from when your clock got there.
   const shown = await heldShown(userId, rows, { shown: shownEvents, behind });
@@ -450,6 +439,20 @@ export async function markNotesRead(userId: string): Promise<void> {
 
 type Kept = { created_at: Date | string; safe: unknown };
 const waitOf = (r: { safe: unknown }) => (r.safe as { wait?: Waits } | null)?.wait ?? null;
+/** The sports games a notice's words wait on: those whose scores it says, and those it waited for someone behind on. */
+const eventsOf = (r: { safe: unknown }) => [...((r.safe as { events?: unknown[] } | null)?.events ?? []), ...(waitOf(r)?.events ?? [])].map(String);
+
+/** How many picks each of these drafts has made, every one once its game's kickoff closed it (rule 2 for a draft, lane 6 part 22: the pick
+ *  was never made), read from the league with its air times stamped, as every read is. */
+const picksMade = async (leagueIds: string[]): Promise<Map<string, number>> =>
+  new Map(
+    await Promise.all(
+      (await pool.query<{ id: string; state: LeagueState }>("SELECT id, state FROM leagues WHERE id = ANY($1::uuid[])", [leagueIds])).rows.map(async (x) => {
+        await stampAirTimes(pool, x.state, x.id);
+        return [x.id, StateLogic.DraftLogic.shut(x.state) ? Infinity : (x.state.draftPicksMade ?? 0)] as const;
+      })
+    )
+  );
 
 /** The sports games someone has shown, each with when (ms). */
 const shownGames = (userId: string): Promise<Map<string, number>> =>
