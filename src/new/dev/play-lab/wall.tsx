@@ -4,7 +4,7 @@
 // tool: flip through, spot what looks old, send it back. It's today's look because it's today's card. Dev only here; admins' in the app.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ShowData } from "../../screens/show-space";
-import { picture, RunCard, useRun, WORDS, type Run } from "./what-if";
+import { picture, RunCard, useRun, LINE, type Run } from "./what-if";
 
 export interface WallIndex {
   label: string;
@@ -42,7 +42,7 @@ export function Wall({ index, runs, withShow }: { index: WallIndex; runs: Run[];
               {g.name}
               <span className="type-small font-normal text-muted-foreground">{g.id}</span>
             </h2>
-            <p className={`mt-1 type-small ${WORDS[g.id] ? "text-foreground" : "text-live"}`}>{WORDS[g.id]?.line ?? "No line written yet"}</p>
+            <p className={`mt-1 type-small ${LINE[g.id] ? "text-foreground" : "text-live"}`}>{LINE[g.id] ?? "No line written yet"}</p>
             {r ? withShow(r, (show) => <Live run={r} show={show} />) : <p className="mt-2 rounded-[4px] bg-card px-3.5 py-5 type-row font-normal text-muted-foreground">{g.why}</p>}
           </section>
         ))}

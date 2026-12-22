@@ -79,7 +79,38 @@ const CLOCK = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "clock.jso
         await page.goto(url(v), { waitUntil: "commit" });
         await page.waitForFunction((s) => document.querySelector(s), at, { polling: "raf", timeout: 180_000 });
         const began = Date.now() / 1000 + 0.15;
-        await page.waitForTimeout(Number(arg("secs", 9)) * 1000);
+        // Games: down to the first what-if, let it play, then the next one swiped in. The wall: down it.
+        const glide = (sel, prop, to, ms) =>
+          page.evaluate(
+            ([sel, prop, to, ms]) =>
+              new Promise((done) => {
+                const el = sel ? document.querySelector(sel) : document.scrollingElement, from = el[prop], t0 = performance.now();
+                if (sel) el.style.scrollSnapType = "none";
+                const step = (t) => {
+                  const p = Math.min(1, (t - t0) / ms), e = p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2;
+                  el[prop] = from + (to - from) * e;
+                  if (p < 1) requestAnimationFrame(step);
+                  else {
+                    if (sel) el.style.scrollSnapType = "";
+                    done();
+                  }
+                };
+                requestAnimationFrame(step);
+              }),
+            [sel, prop, to, ms]
+          );
+        if (v === "first") {
+          await page.waitForTimeout(1300);
+          await glide(null, "scrollTop", 376, 900);
+          await page.waitForTimeout(6600);
+          await glide("[data-reel]", "scrollLeft", 364, 600);
+          await page.waitForTimeout(5600);
+          await glide(null, "scrollTop", 1900, 2600);
+          await page.waitForTimeout(900);
+        } else if (v === "wall") {
+          await page.waitForTimeout(700);
+          await glide(null, "scrollTop", 6200, 9000);
+        } else await page.waitForTimeout(Number(arg("secs", 9)) * 1000);
         await cdp.send("Page.stopScreencast");
         const got = frames;
         frames = null;

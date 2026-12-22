@@ -11,13 +11,13 @@ import { moveCard } from "../../show/moves";
 import { PlaceChip } from "../../ui/place-chip";
 import type { HubModel } from "../home-lab/data";
 import { byWords, type Overlay } from "../home-lab/r3/kit";
-import { picture, Reel, WORDS, type Run } from "./what-if";
+import { picture, Reel, LINE, type Run } from "./what-if";
 
 const shape = "[clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]";
 
 /** How a kind of game feels to play, never what it's called: a tag on each kind, by hand, beside its line. */
 const FEELS: { name: string; of: string[] }[] = [
-  { name: "One tap a week", of: ["pool", "lives", "picks", "norepeat"] },
+  { name: "One tap a week", of: ["lives", "picks", "norepeat", "confidence"] },
   { name: "Pick once, just watch", of: ["bestball", "outlast", "reverse", "hat"] },
   { name: "Everybody against the show", of: ["coop"] },
   { name: "Chaos", of: ["guillotine", "bounty", "traitors", "twist"] },
@@ -32,7 +32,8 @@ export function First({ model, runs, tiles, overlay, one }: { model: HubModel; r
   const games = (model.hub?.games ?? []).filter((g) => !g.archived && g.chip);
   const card = lead && show ? moveCard(lead, show.seasonId, false) : null;
   const render = one(!card, true);
-  const by = new Map(tiles.map((t) => [t.base, t]));
+  // What's already playing above isn't here again.
+  const by = new Map(tiles.filter((t) => !runs.some((r) => r.base === t.base)).map((t) => [t.base, t]));
   return (
     <div data-play-first>
       <section className="dark relative isolate overflow-hidden pt-[74px] text-white">
@@ -126,7 +127,7 @@ function Tile({ run }: { run: Run }) {
         </span>
         <span className="block px-3 pb-3 pt-2">
           <b className="type-caption block text-num">{run.name}</b>
-          <span className="mt-1 block min-h-[34px] type-small text-white/75">{WORDS[run.base]?.line ?? run.plain}</span>
+          <span className="mt-1 block min-h-[34px] type-small text-white/75">{LINE[run.base] ?? run.plain}</span>
         </span>
       </NavLink>
     </li>

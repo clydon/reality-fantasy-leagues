@@ -12,7 +12,7 @@ import type { ShowData } from "../../screens/show-space";
 import { GameCard } from "../../show/board";
 import { castName } from "../../show/moves";
 import { FitLine } from "../../ui/fit-line";
-import { CatsRun, CutRun, EASE, LivesRun, PicksRun, RaceRun, Who, WorthRun } from "./runs";
+import { CatsRun, CutRun, EASE, LivesRun, PicksRun, RaceRun, TeamsRun, Who, WorthRun } from "./runs";
 
 export interface Run {
   key: string;
@@ -40,18 +40,19 @@ const first = (n: string) => n.split(" ")[0];
 const isBot = (x: Seat) => x.playerId.startsWith("bot-");
 
 /**
- * The words written by hand for a kind of game, and nothing else is: `line`, what it is; `never`, why it's this one, said only when
- * nobody here has played it. They live beside the game's own definition (start-gallery); a check fails for a kind with no line.
+ * The one thing written by hand for a kind of game: its line, what you do and what decides it. It lives beside the game's own definition
+ * (start-gallery); a check fails for a kind with none.
  */
-export const WORDS: Record<string, { line: string; never: string }> = {
-  guillotine: { line: "Lowest score goes, until one's left", never: "You've never played one that cuts the lowest" },
-  market: { line: "Buy and sell them like shares", never: "You've never traded a castaway" },
-  "s-cats": { line: "Win more stats than they do", never: "You've never drafted for stats" },
-  pool: { line: "Who stays? One tap a week", never: "One tap a week, and that's it" },
-  lives: { line: "Pick who stays. Wrong twice, you're out", never: "You've never had a second life" },
-  coop: { line: "All of you against the show", never: "You've never played on the same side" },
-  bank: { line: "Bet on what happens. Points, never money", never: "You've never bet on an episode" },
-  bestball: { line: "Pick five. Your best three count", never: "Pick once, then just watch" },
+export const LINE: Record<string, string> = {
+  guillotine: "Pick a team. The lowest each week is out.",
+  market: "Buy castaways. Sell before they go home.",
+  "s-cats": "Draft players. Win more stats than they do.",
+  pool: "Pick who stays. One tap a week.",
+  lives: "Pick who stays. Two misses and you're out.",
+  coop: "Guess together. Three misses and you lose.",
+  bank: "Bet points on the episode. Never money.",
+  bestball: "Pick five once. Your best three count.",
+  outlast: "Pick three once. They score by lasting.",
 };
 
 // ---------- what happened ----------
@@ -77,7 +78,7 @@ export function loudOf(run: Run): Loud | null {
     if (falls && falls.d > 0) {
       const held = run.weeks[falls.i].table.find((x) => x.you)?.team ?? [], gone = held.map((id) => ({ id, was: falls.i ? (w.prices[id]?.[falls.i - 1] ?? 0) : 0 })).filter((x) => x.was > 0 && w.prices[x.id]?.[falls.i] === 0).sort((a, b) => b.was - a.was)[0];
       const c = gone ? end.cast.find((k) => k.id === gone.id) : null;
-      return { at: falls.i + 1, who: you, photo: c?.photo ?? null, words: c ? `${castName(c, end)}'s gone` : "Down you go", sub: `You lose $${Math.round(falls.d)}` };
+      return { at: falls.i + 1, who: you, photo: c?.photo ?? null, words: c ? `${castName(c, end)}'s gone` : "Down you go", sub: `Down $${Math.round(falls.d)} this week` };
     }
   }
   // A pick a week: the first of you to miss.
@@ -101,14 +102,21 @@ export function endWords(run: Run): string {
     const who = [...still].sort((a, b) => +!!b.you - +!!a.you || +isBot(a) - +isBot(b)).map(call);
     return who.length === 2 ? `${who.join(" or ")} goes next` : who[0] === "You" ? "You're the last one in" : `${who[0]} outlasts everyone`;
   }
-  if (run.base === "guillotine") return `${still.length} left`;
-  const lead = g.table[0], you = g.table.find((x) => x.you), tied = g.table.filter((x) => x.place === 1);
-  if (g.season?.worth) return lead.you ? "You'd be the richest" : `${call(lead)}'s on top with $${Math.round(lead.total)}`;
+  if (run.base === "guillotine") {
+    const low = still.reduce((a, b) => ((b.week ?? 0) < (a.week ?? 0) ? b : a));
+    return low.you ? "You're next to go" : `${call(low)}'s closest to the blade`;
+  }
+  const ranked = [...g.table].sort((a, b) => (a.place ?? 99) - (b.place ?? 99)), lead = ranked[0], you = g.table.find((x) => x.you), tied = g.table.filter((x) => x.place === 1);
   const match = g.matchups?.last as { result?: string; points?: number; against?: number } | null | undefined;
-  if (g.categories && match) return match.result === "win" ? "Want to run it back?" : `${first(g.table.find((x) => !x.you)?.name ?? "They")} takes it, ${match.against} to ${match.points}`;
-  if (g.coop) return (g.coop as { lives: number }).lives ? "Still alive, together" : `The show beat you in ${g.plays.episodes.length}`;
+  if (g.categories && match) return match.result === "win" ? "Again on Monday?" : `${first(g.table.find((x) => !x.you)?.name ?? "They")} takes it, ${match.against} to ${match.points}`;
+  if (g.coop) return (g.coop as { lives: number }).lives ? `${(g.coop as { lives: number }).lives} lives left` : "Three misses. The show wins";
   if (tied.length > 1) return tied.length === g.table.length ? "Nobody's cracked" : `${tied.map(call).sort((a) => (a === "You" ? -1 : 0)).join(" and ")} haven't missed`;
-  return lead.you ? `You're ahead of ${first(g.table[1]?.name ?? "")}` : you ? `${call(lead)}'s ahead of you` : `${call(lead)}'s ahead`;
+  // What's open: how far you are from whoever's just above you, or they from you.
+  const unit = (n: number) => (g.season?.worth ? `$${Math.max(1, Math.round(n))}` : `${Math.round(n * 10) / 10}`);
+  if (!you) return `${call(lead)}'s ahead`;
+  if (lead.you) return ranked[1] ? `${call(ranked[1])} needs ${unit(you.total - ranked[1].total)} to catch you` : "";
+  const above = ranked.filter((x) => (x.place ?? 99) < (you.place ?? 99)).at(-1) ?? lead;
+  return `${unit(above.total - you.total)} to catch ${call(above)}`;
 }
 
 const DAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -128,11 +136,11 @@ function beatsOf(run: Run, loud: Loud | null): Beat[] {
   const each = Math.min(420, Math.max(250, 3200 / last)), out: Beat[] = [{ at: 0, cut: true, loud: false, ms: 420 }];
   for (let at = 1; at <= last; at++) {
     if (two) out.push({ at, cut: false, loud: false, ms: 290 });
-    out.push({ at, cut: true, loud: false, ms: two ? 300 : each });
-    if (loud?.at === at) out.push({ at, cut: true, loud: true, ms: 1350 });
+    const big = loud?.at === at;
+    out.push({ at, cut: true, loud: false, ms: big ? 620 : two ? 300 : each });
+    // Held, then cleared before anything else moves.
+    if (big) out.push({ at, cut: true, loud: true, ms: 1300 }, { at, cut: true, loud: false, ms: 420 });
   }
-  // It always comes to rest on where the season is.
-  if (out[out.length - 1].loud) out.push({ at: last, cut: true, loud: false, ms: 0 });
   return out;
 }
 export function useRun(run: Run, on: boolean) {
@@ -164,26 +172,29 @@ export function useRun(run: Run, on: boolean) {
 }
 
 /** A game's picture, whichever suits it: its own, or its points as a race. */
-export function picture(run: Run, g: GameView, cut = true, rest = false): ReactNode {
+/** Games you draft once and keep, whose team is the story. */
+const KEPT = ["outlast", "bestball", "reverse", "hat", "spread", "traitors", "bounty", "onemoment"];
+export function picture(run: Run, g: GameView, cut = true, rest = false, short = false): ReactNode {
   const of = run.weeks.length - 1, full = run.weeks[of];
   if (g.categories || run.base === "s-cats") return <CatsRun g={g} nameOf={(k) => (sportOf("basketball/nba") as unknown as { stat?: (k: string) => { label?: string } | undefined } | null)?.stat?.(k)?.label ?? k} />;
   if (full.season?.worth) return <WorthRun g={g} of={of} full={full.season.worth} />;
-  if (run.base === "guillotine") return <CutRun g={g} cut={cut} rest={rest} />;
+  if (run.base === "guillotine") return <CutRun g={g} cut={cut} rest={rest} height={short ? 190 : 250} />;
   if (g.coop) return <LivesRun g={g} />;
   if (g.plays.kind === "pick" && Object.values(full.plays.rows).some((r) => (r as { pick?: unknown }[]).some((x) => x.pick))) return <PicksRun g={g} of={of} />;
+  if (KEPT.includes(run.base) && full.table.some((x) => x.team.length)) return <TeamsRun g={g} />;
   return <RaceRun g={g} series={run.series} at={run.weeks.indexOf(g)} />;
 }
 
 /** The app's own card, a week further on each beat; its name is where the season has got to. A tap stops it on that week. */
-export function RunCard({ run, show, r, className = "" }: { run: Run; show: ShowData; r: ReturnType<typeof useRun>; className?: string }) {
+export function RunCard({ run, show, r, short = false, className = "" }: { run: Run; show: ShowData; r: ReturnType<typeof useRun>; /** Less height, under other things. */ short?: boolean; className?: string }) {
   // The card's own words wait for the blade. What it asks of you isn't asked of anyone here: nobody set these lineups. (A week by
   // categories is settled at its end: until then the card says only the day.)
-  const shown = run.weeks[r.at], w = r.cut ? shown : run.weeks[Math.max(0, r.at - 1)], g = { ...w, lineup: null, pick: null, sheet: null, plays: { ...w.plays, next: null } } as GameView;
-  const quiet = !r.at || (r.at === 1 && !r.cut) || (!!run.days && r.at < run.weeks.length - 1);
+  const shown = run.weeks[r.at], g = { ...shown, lineup: null, pick: null, sheet: null, plays: { ...shown.plays, next: null } } as GameView;
+  const quiet = !r.at || !r.cut || (!!run.days && r.at < run.weeks.length - 1);
   return (
-    <div data-run-card={r.at} className={`relative ${quiet ? "[&_[data-card-goal]]:invisible [&_[data-card-goal]]:truncate" : ""} [&_[data-game-card]>div]:hidden [&_[data-game-card]]:bg-[rgba(18,24,36,.82)] [&_[data-game-card]]:outline-white/10 [&_[data-launch-name]]:type-tab [&_[data-launch-name]]:[font-size:24px] ${className}`}>
+    <div data-run-card={r.at} className={`relative ${quiet ? "[&_[data-card-goal]]:invisible [&_[data-card-goal]]:truncate [&_[data-place-chip]]:invisible" : ""} [&_[data-game-card]>div]:hidden [&_[data-game-card]]:bg-[rgba(18,24,36,.82)] [&_[data-game-card]]:outline-white/10 [&_[data-launch-name]]:type-tab [&_[data-launch-name]]:[font-size:24px] ${className}`}>
       <div inert>
-        <GameCard key={run.key} show={show} g={g} name={stepName(run, r.at)} picture={<div className={`pt-3 transition-opacity duration-200 ${r.loud ? "opacity-25" : ""}`}>{picture(run, shown, r.cut, r.done)}</div>} open={() => {}} />
+        <GameCard key={run.key} show={show} g={g} name={stepName(run, r.at)} picture={<div className={`pt-3 transition-opacity duration-200 ${r.loud ? "opacity-25" : ""}`}>{picture(run, shown, r.cut, r.done, short)}</div>} open={() => {}} />
       </div>
       <button type="button" data-hold={r.held || undefined} aria-label={r.done ? "Play it again" : r.held ? "Carry on" : "Stop here"} onClick={r.done ? r.again : r.hold} className="absolute inset-0" />
       <AnimatePresence>
@@ -196,7 +207,7 @@ export function RunCard({ run, show, r, className = "" }: { run: Run; show: Show
               <Who x={r.loud.who} size={104} className="shadow-[0_0_0_5px_#fff,0_18px_50px_rgba(0,0,0,.6)]" />
             )}
             <span>
-              <b className="type-title block [text-shadow:0_6px_30px_rgba(0,0,0,.7)]" style={{ fontSize: 58, lineHeight: 0.88 }}>
+              <b className="type-title block [text-shadow:0_6px_30px_rgba(0,0,0,.7)]" style={{ fontSize: 50, lineHeight: 0.88 }}>
                 {r.loud.words}
               </b>
               <b className="type-tab mt-1.5 block" style={{ fontSize: 24 }}>
@@ -239,9 +250,9 @@ export function WhatIf({ run, show, art, from, on, yellow = true, under = false 
   const last = run.weeks[run.weeks.length - 1];
   return (
     <section data-what-if={run.key} data-at={r.at} data-done={r.done || undefined} className="dark relative isolate text-white">
-      <span aria-hidden className={`absolute inset-x-0 -z-10 block h-[392px] overflow-hidden ${under ? "-top-[56px]" : "top-0"} ${under ? "[mask-image:linear-gradient(180deg,transparent_12%,#000_22%,#000_58%,transparent)]" : "[mask-image:linear-gradient(180deg,#000_58%,transparent)]"}`}>{art}</span>
-      <span aria-hidden className={`absolute inset-x-0 -z-10 h-[392px] ${under ? "-top-[56px]" : "top-0"} bg-[linear-gradient(180deg,rgba(6,8,12,.7)_0%,transparent_24%,transparent_38%,rgba(11,14,21,.82)_62%,var(--background)_100%)]`} />
-      <div className={`px-4 ${under ? "pt-[150px]" : "pt-[206px]"}`}>
+      <span aria-hidden className={`absolute inset-x-0 -z-10 block h-[392px] overflow-hidden ${under ? "-top-[84px]" : "top-0"} ${under ? "[mask-image:linear-gradient(180deg,transparent_12%,#000_22%,#000_58%,transparent)]" : "[mask-image:linear-gradient(180deg,#000_58%,transparent)]"}`}>{art}</span>
+      <span aria-hidden className={`absolute inset-x-0 -z-10 h-[392px] ${under ? "-top-[84px]" : "top-0"} bg-[linear-gradient(180deg,rgba(6,8,12,.7)_0%,transparent_24%,transparent_38%,rgba(11,14,21,.82)_62%,var(--background)_100%)]`} />
+      <div className={`px-4 ${under ? "pt-[122px]" : "pt-[206px]"}`}>
         <h1 className="block w-full">
           {linesOf(run.name).map((l) => (
             <span key={l} className="block w-full">
@@ -252,11 +263,12 @@ export function WhatIf({ run, show, art, from, on, yellow = true, under = false 
           ))}
         </h1>
         <p className="mt-2 type-row [text-shadow:0_1px_10px_rgba(0,0,0,.8)]">
-          {WORDS[run.base]?.never ?? run.plain}. <span className="font-normal text-white/85">What if {names(last)} had?</span>
+          {LINE[run.base] ?? run.plain}
+          <span className="mt-0.5 block type-small text-white/85">{under ? "" : "You've never played it. "}What if {names(last)} had?</span>
         </p>
       </div>
       <div ref={card}>
-        <RunCard run={run} show={show} r={r} className="mt-3.5 px-4" />
+        <RunCard run={run} show={show} r={r} short={under} className={under ? "mt-2.5 px-4" : "mt-3.5 px-4"} />
       </div>
       <div className="relative mt-2.5 px-4">
         <p className="flex min-h-[34px] items-center justify-between">
@@ -271,7 +283,7 @@ export function WhatIf({ run, show, art, from, on, yellow = true, under = false 
             </button>
           )}
         </p>
-        <button type="button" data-play-it className={`nd-press mt-1 flex h-[58px] w-full items-center gap-3 px-4 [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)] ${yellow ? "bg-chyron text-chyron-foreground" : "bg-white/18"}`}>
+        <button type="button" data-play-it className={`nd-press mt-1 flex h-[58px] w-full items-center gap-3 px-4 ${yellow ? "bg-chyron text-chyron-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_13px)_100%,0_100%)]" : "rounded-[3px] border-2 border-white/55"}`}>
           <b className="type-tab flex-1 text-left" style={{ fontSize: 23 }}>
             Play it for real
           </b>
@@ -279,7 +291,8 @@ export function WhatIf({ run, show, art, from, on, yellow = true, under = false 
           <ChevronRight className="mr-2 size-6" strokeWidth={2.75} aria-hidden />
         </button>
         <p className="mt-2 type-small text-white/75">
-          {run.label}, as it happened. Teams dealt at random{run.bots ? `, ${run.bots} of them the computer's` : ""}.
+          {run.label}, as it happened. {last.table.some((x) => x.team.length) ? "Teams dealt at random." : "The computer picked for you."}
+          {run.bots ? ` ${run.bots} computer players.` : ""}
         </p>
       </div>
     </section>

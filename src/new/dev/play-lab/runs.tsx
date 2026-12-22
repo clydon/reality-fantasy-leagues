@@ -52,7 +52,7 @@ export function CutRun({ g, cut = true, rest = false, height = 250 }: { g: GameV
   const n = g.through, bot = (x: Seat) => x.playerId.startsWith("bot-"), xs = seats(g).sort((a, b) => +bot(a) - +bot(b));
   const gone = (x: Seat) => outAt(x) !== null && (outAt(x)! < n || cut), now = (x: Seat) => outAt(x) === n;
   const still = xs.filter((x) => outAt(x) === null || outAt(x)! >= n), pts = (x: Seat) => Math.max(0, x.week ?? 0);
-  const size = xs.length > 5 ? 38 : 60, foot = 22, room = height - size - foot - 34;
+  const size = xs.length > 8 ? 30 : xs.length > 5 ? 38 : 60, foot = 22, room = height - size - foot - 34;
   const top = Math.max(6, ...still.map(pts));
   const h = (x: Seat) => Math.round(8 + (pts(x) / top) * room);
   const low = n > 0 && still.length > 1 ? (still.find(now) ?? still.reduce((a, b) => (pts(b) < pts(a) ? b : a))) : null;
@@ -137,7 +137,7 @@ export function WorthRun({ g, of, full = null, height = 164 }: { g: GameView; /*
               {c?.photo && <img src={c.photo} alt="" className="size-full object-cover object-top" />}
             </span>
             <b className="mt-1 block truncate text-detail font-semibold">{castName(c, g)}</b>
-            <b className={`type-num block text-num-row ${p === null || b === null || p === b ? "" : p > b ? "text-good" : "text-live"}`}>{p === null ? "" : money(p)}</b>
+            <b className={`type-num block text-num-row ${p === null || b === null || p === b ? "" : p > b ? "text-good" : "text-live"}`}>{p === null ? "\u00a0" : money(p)}</b>
           </li>
         ))}
       </ol>
@@ -151,7 +151,7 @@ type Cat = { stat: string; a: number | null; b: number | null; won: string | nul
 /** A stat as people say it, where its own label is a stat sheet's. */
 const PLAIN: Record<string, string> = { "FG%": "Shooting", "FT%": "Free throws", "3PM": "Threes" };
 /** A pull between two people, a row a stat: both numbers, and the bar dragged to whoever leads it. */
-export function CatsRun({ g, nameOf, height = 262 }: { g: GameView; /** The sport's own word for a stat. */ nameOf: (stat: string) => string; height?: number }) {
+export function CatsRun({ g, nameOf }: { g: GameView; /** The sport's own word for a stat. */ nameOf: (stat: string) => string }) {
   const v = g.categories, week = v?.weeks?.at(-1) as { a: string; b: string; cats: Cat[] } | undefined;
   const you = g.table.find((x) => x.you) ?? g.table[0], them = g.table.find((x) => x !== you);
   const stats: string[] = v?.stats ?? [];
@@ -173,15 +173,15 @@ export function CatsRun({ g, nameOf, height = 262 }: { g: GameView; /** The spor
         <span className="px-2" />
         {them && <Side x={them} n={theirs} right />}
       </div>
-      <ul className="mt-2.5 grid" style={{ height, gridTemplateRows: `repeat(${cats.length}, 1fr)` }}>
+      <ul className="mt-2 grid gap-[9px] pb-1">
         {cats.map((c) => (
-          <li key={c.stat} data-cat={c.stat} data-mine={c.mine ?? undefined} className="grid content-center">
-            <span className="grid grid-cols-[52px_1fr_52px] items-baseline">
+          <li key={c.stat} data-cat={c.stat} data-mine={c.mine ?? undefined}>
+            <span className="grid h-[17px] grid-cols-[52px_1fr_52px] items-center">
               <b className={`type-num text-num-row transition-opacity duration-300 ${c.mine === false ? "opacity-60" : ""}`}>{c.us}</b>
-              <span className="text-center text-body-small font-semibold">{PLAIN[c.stat] ?? nameOf(c.stat)}</span>
+              <span className="text-center text-body-small font-semibold leading-none">{PLAIN[c.stat] ?? nameOf(c.stat)}</span>
               <b className={`type-num text-right text-num-row transition-opacity duration-300 ${c.mine ? "opacity-60" : ""}`}>{c.they}</b>
             </span>
-            <span className="relative mt-[3px] block h-[7px] overflow-hidden rounded-full bg-white/20">
+            <span className="relative mt-[2px] block h-[6px] overflow-hidden rounded-full bg-white/20">
               <m.i className={`absolute inset-y-0 left-0 block w-full origin-left transition-colors duration-300 ${c.mine === false ? "bg-white/45" : "bg-white"}`} initial={false} animate={{ scaleX: c.open }} transition={{ duration: 0.34, ease: EASE }} />
             </span>
           </li>
@@ -194,7 +194,7 @@ function Side({ x, n, right = false }: { x: Seat; n: number; right?: boolean }) 
   return (
     <span className={`flex items-center gap-3 ${right ? "flex-row-reverse" : ""}`}>
       <Who x={x} size={44} className={x.you ? "shadow-[0_0_0_3px_#fff]" : "shadow-[0_0_0_2px_rgba(255,255,255,.35)]"} />
-      <b className="type-score leading-[.8]" style={{ fontSize: 64 }}>
+      <b className="type-score leading-[.8]" style={{ fontSize: 56 }}>
         {n}
       </b>
     </span>
@@ -205,7 +205,7 @@ function Side({ x, n, right = false }: { x: Seat; n: number; right?: boolean }) 
 
 /** Everyone's picks, a face a week, landing as the weeks pass: still in, it stands; gone home, it falls and takes a life. */
 export function PicksRun({ g, of }: { g: GameView; of: number }) {
-  const xs = seats(g);
+  const xs = seats(g), lives = (g.page.facts.lives as number | null) ?? 1;
   return (
     <div data-run="picks" className="grid gap-3.5">
       {xs.map((x) => {
@@ -233,10 +233,47 @@ export function PicksRun({ g, of }: { g: GameView; of: number }) {
             </ol>
             <span className="col-start-2 -mt-2 text-detail text-white/80">
               <b className="font-semibold text-white">{said(x)}</b> {wrong ? `${picks.length - wrong} right, ${wrong} wrong` : `${picks.length} right`}
+              {lives > 1 && (
+                <span className="ml-2 inline-flex translate-y-[2px] gap-[3px]" aria-label={`${Math.max(0, lives - wrong)} lives left`}>
+                  {Array.from({ length: lives }, (_, i) => (
+                    <svg key={i} viewBox="0 0 24 22" className={`w-3.5 ${i < lives - wrong ? "text-white" : "text-white/25"}`} aria-hidden>
+                      <path fill="currentColor" d="M12 21.4 2.6 12A6 6 0 0 1 11 3.5l1 1 1-1a6 6 0 0 1 8.4 8.5z" />
+                    </svg>
+                  ))}
+                </span>
+              )}
             </span>
           </div>
         );
       })}
+    </div>
+  );
+}
+
+// ---------- a team, kept ----------
+
+/** Everyone's team and what it has made: whoever has gone home greys where they stand. The picture of a game you draft once. */
+export function TeamsRun({ g }: { g: GameView }) {
+  const xs = seats(g), n = g.through, most = Math.max(...xs.map((x) => x.team.length)), many = xs.length > 4;
+  return (
+    <div data-run="teams" className="grid gap-2.5">
+      {xs.map((x) => (
+        <div key={x.playerId} className="grid grid-cols-[40px_1fr_auto] items-center gap-3">
+          <Who x={x} size={40} className={x.you ? "shadow-[0_0_0_3px_#fff]" : ""} />
+          <ol className="flex gap-1.5">
+            {x.team.map((id) => {
+              const c = g.cast.find((y) => y.id === id), out = c?.out != null && c.out <= n;
+              return (
+                <m.li key={id} className="block flex-none overflow-hidden rounded-[3px] bg-white/8" style={{ width: Math.min(52, 196 / most - 6), aspectRatio: "4 / 5" }} initial={false} animate={{ y: out ? 5 : 0, rotate: out ? -7 : 0, opacity: out ? 0.4 : 1 }} transition={{ duration: 0.3, ease: EASE }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- the season's own photo of them */}
+                  {c?.photo && <img src={c.photo} alt={castName(c, g)} className={`size-full object-cover object-top ${out ? "grayscale" : ""}`} />}
+                </m.li>
+              );
+            })}
+          </ol>
+          <b className={`type-num text-num-lead ${x.you ? "" : "text-white/75"}`}>{many ? Math.round(x.total) : x.total}</b>
+        </div>
+      ))}
     </div>
   );
 }
@@ -290,19 +327,20 @@ export function LivesRun({ g }: { g: GameView }) {
         );
       })}
       </div>
+      <p className="mb-2 text-center text-detail text-white/75">Who you said would go home</p>
       <ol className="flex justify-center gap-2">
         {c.nights.map((n) => {
           const who = g.cast.find((x) => x.id === most(n.answers));
           return (
             <li key={n.episode} className="w-[62px] text-center">
               <span className="relative block aspect-square">
-                <span className={`block size-full overflow-hidden rounded-[4px] bg-white/8 ${n.saved ? "" : "opacity-60 grayscale"}`}>
+                <span className="block size-full overflow-hidden rounded-[4px] bg-white/8">
                   {/* eslint-disable-next-line @next/next/no-img-element -- the season's own photo of them */}
                   {who?.photo && <img src={who.photo} alt="" className="size-full object-cover object-top" />}
                 </span>
-                {!n.saved && <i aria-hidden className="absolute -inset-x-1 top-1/2 block h-[3px] -rotate-[24deg] bg-live" />}
               </span>
               <b className="mt-1.5 block text-detail font-semibold">{who ? castName(who, g) : ""}</b>
+              <span className="block text-detail text-white/75">{n.saved ? "went" : "stayed"}</span>
             </li>
           );
         })}
