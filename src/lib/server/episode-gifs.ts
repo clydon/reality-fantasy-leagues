@@ -1,9 +1,10 @@
+import type { GifRow } from "@/lib/game/couch-talk";
 import { cleanGif, type Gif } from "@/lib/game/watch-along";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { requireCouch } from "./couches";
 import { HttpError, pool } from "./db";
 import { gifFrom, type GifSource } from "./gifs";
-import { EVERYTHING, seenThrough, sharesSql } from "./guard";
+import { EVERYTHING, IMMEDIATE_SQL, seenThrough, sharesSql, switchOn } from "./guard";
 import { latestAired, seasonSchedules } from "./schedule";
 
 // React with a GIF (docs/PLAN-gif-reactions.md; migration 0162 episode_gifs), in place of Rate it's stars (shelved 2026-11-01):
@@ -144,6 +145,27 @@ export async function reactToEpisode(
     await pool.query("DELETE FROM episode_gifs WHERE user_id = $1 AND season_id = $2 AND episode = $3", [user.id, seasonId, episode]);
   }
   return episodeGifs(user, seasonId, couchId, episode);
+}
+
+/**
+ * The couch's GIFs on every show the reader follows, for Home (couch-talk.ts): on each, everyone's at the last episode they've seen that
+ * someone else sent one for, and who has one further on, without it. Only from who shares where they are as well: a GIF here is said with
+ * its episode. One query, before the reader's marks are worked out: it goes by their follow's own, and what's shown is decided by
+ * seenThrough's after it (the narrower of the two wins, since a GIF left out here isn't there to show). Never a sport's.
+ */
+export async function couchGifs(userId: string, couchId: string): Promise<GifRow[]> {
+  const { rows } = await pool.query(
+    `WITH g AS (
+       SELECT g.user_id, g.season_id, g.episode, g.gif, g.updated_at, CASE WHEN ${IMMEDIATE_SQL("$1", "g.season_id")} THEN 100000 ELSE COALESCE(me.seen_through, 0) END AS lim
+         FROM episode_gifs g JOIN couch_members c ON c.user_id = g.user_id AND c.couch_id = $2 JOIN show_follows me ON me.user_id = $1 AND me.season_id = g.season_id
+        WHERE g.user_id = $1 OR (${OPEN} AND ${switchOn("where", "g.user_id")})),
+     top AS (SELECT season_id, max(episode) AS episode FROM g WHERE episode <= lim AND user_id <> $1 GROUP BY season_id)
+     SELECT g.user_id, g.season_id, g.episode, g.updated_at, CASE WHEN g.episode <= g.lim THEN g.gif END AS gif FROM g LEFT JOIN top USING (season_id)
+      WHERE (g.episode = top.episode OR (g.episode > g.lim AND g.user_id <> $1))
+        AND NOT EXISTS (SELECT 1 FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = g.season_id AND s.kind = 'sport')`,
+    [userId, couchId]
+  );
+  return rows.map((r) => ({ userId: r.user_id, seasonId: r.season_id, episode: r.episode, at: r.updated_at, gif: r.gif && keptGif(r.gif) }));
 }
 
 /** Each episode's GIFs through `mark` (the Episodes read): the couch's with someone else on it, else only yours. */

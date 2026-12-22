@@ -86,6 +86,7 @@ export function measureAhead(like: HTMLElement, lines: { words: string; max: num
   box.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;font-size:100px";
   const spans = left.map((l) => {
     const s = document.createElement("span");
+    s.className = "ch-fit";
     s.style.display = "inline-block";
     s.textContent = l.words;
     box.append(s, document.createElement("br"));
@@ -121,7 +122,7 @@ export function Fit({ children, max }: { children: string; max: number }) {
     return () => document.fonts?.removeEventListener("loadingdone", late);
   }, [children, max]);
   return (
-    <span ref={ref} data-fit className="inline-block whitespace-nowrap" style={{ fontSize: guess }}>
+    <span ref={ref} data-fit className="ch-fit inline-block whitespace-nowrap" style={{ fontSize: guess }}>
       {children}
     </span>
   );
@@ -131,16 +132,21 @@ export function Fit({ children, max }: { children: string; max: number }) {
 export function nameLines(name: string): { the: string | null; lines: string[] } {
   const the = /^The /.test(name) ? "The" : null;
   const rest = the ? name.slice(4) : name;
-  if (rest.length <= 11 || !rest.includes(" ")) return { the, lines: [rest] };
-  const words = rest.split(" ");
-  let best = [rest];
+  return { the, lines: inTwo(rest, 11) };
+}
+
+/** A line past `n` letters as two, as even as its words let them be. */
+export function inTwo(line: string, n: number): string[] {
+  if (line.length <= n || !line.includes(" ")) return [line];
+  const words = line.split(" ");
+  let best = [line];
   let score = Infinity;
   for (let i = 1; i < words.length; i++) {
     const l = [words.slice(0, i).join(" "), words.slice(i).join(" ")];
     const s = Math.max(...l.map((x) => x.length));
     if (s < score) [best, score] = [l, s];
   }
-  return { the, lines: best };
+  return best;
 }
 
 /** A picture's file at another of its host's sizes (TMDB's); any other host's, as it is. */
@@ -186,12 +192,15 @@ export function SinceProvider({ h, children }: { h: Hub; children: ReactNode }) 
     const t = setTimeout(() => setStep(1), 420);
     return () => clearTimeout(t);
   }, [before]);
-  const moves = h.row.flatMap((c) => (c.act?.kind === "move" ? [[c.id, [c.act.title, c.act.at]] as [string, [string, number | null]]] : []));
-  const now = JSON.stringify({
-    marks: Object.fromEntries(h.watches.flatMap((w) => w.who.map((x) => [`${x.p.id}|${w.id}`, x.n]))),
-    out: Object.fromEntries(h.watches.map((w) => [w.id, w.out])),
-    due: Object.fromEntries(moves),
-  } satisfies Kept);
+  // (Made when what it's of changes, not each time a thumb on the row draws the page again.)
+  const now = useMemo(() => {
+    const moves = h.row.flatMap((c) => (c.act?.kind === "move" ? [[c.id, [c.act.title, c.act.at]] as [string, [string, number | null]]] : []));
+    return JSON.stringify({
+      marks: Object.fromEntries(h.watches.flatMap((w) => w.who.map((x) => [`${x.p.id}|${w.id}`, x.n]))),
+      out: Object.fromEntries(h.watches.map((w) => [w.id, w.out])),
+      due: Object.fromEntries(moves),
+    } satisfies Kept);
+  }, [h]);
   useEffect(() => {
     // Once it's been seen: a page passed through on the way to a show leaves its news for next time.
     const t = setTimeout(() => {

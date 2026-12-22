@@ -63,7 +63,7 @@ export function AppearanceGroup({ p }: { p: Profile | undefined }) {
         <Segmented<Theme> label="Appearance" options={THEMES} value={theme} disabled={!p} attrs={(id) => ({ "data-choice": `theme-${id}` })} onPick={(t) => void pick(t)} />
       </div>
       <Panel data="hub" className="mt-2.5">
-        <SwitchRow on={channels} title="Channels on Home" line="One show fills Home at a time. Slide the posters to change it" data="hub" disabled={!home} onChange={(on) => void pickHub(on)} />
+        <SwitchRow on={channels} title="The new Home" line="One show at a time, on the whole screen. Switch back any time" data="hub" disabled={!home} onChange={(on) => void pickHub(on)} />
       </Panel>
     </Group>
   );

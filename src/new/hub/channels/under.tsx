@@ -1,7 +1,7 @@
 "use client";
 
 // The page under Channels' first view (docs/design-round/hub-channels.md): the sports as today's Home has them (until slice 4 gives a team
-// its channel), where everyone is on everything, the couch's talk (today's feed, until slice 2), a new couch's first steps, and the hub's
+// its channel), where everyone is on everything, the couch's life (talk.tsx), a new couch's first steps, and the hub's
 // other pages, each with what's in it now. All at once when its reads are in (ui/loaded.tsx): it starts under the fold.
 import { memo, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
@@ -15,13 +15,14 @@ import { usePushedPage } from "../../ui/page";
 import { openWatching } from "../../watching/sheets";
 import { LeagueCard, useLeagueCards } from "../league-cards";
 import { ScoresStrip } from "../scores-strip";
-import { Feed } from "../sections";
+
 import { SoloWays } from "../solo-hub";
 import { YourSportGames } from "../your-sport-games";
 import { sized } from "./parts";
 import { Season } from "./sheets";
+import { Life, type Asking } from "./talk";
 
-export const Under = memo(function Under({ home, couch, hub, h, onWho }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; h: Hub; onWho: (id: string) => void }) {
+export const Under = memo(function Under({ home, couch, hub, h, onWho, asking }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; h: Hub; onWho: (id: string) => void; asking: Asking }) {
   return (
     <Loaded fallback={<UnderLoading />}>
       {/* The first thing under the row shows its head at the screen's foot: there's more below. */}
@@ -33,7 +34,7 @@ export const Under = memo(function Under({ home, couch, hub, h, onWho }: { home:
         </>
       )}
       <Everyone h={h} onWho={onWho} />
-      {couch && <Feed hub={hub} sports={home.shows.some((s) => s.show.kind === "sport")} />}
+      {couch && <Life h={h} asking={asking} />}
       <StartHere h={h} couch={couch} />
       {!couch && <SoloWays home={home} />}
       {home.sports !== false && <Leagues home={home} couch={couch} hub={hub} />}

@@ -13,7 +13,7 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { START_EARLY_MS } from "@/lib/game/watch-along";
-import { hubOf, lineOf, steady, stopsOf, type Act, type Channel, type Hub, type Person, type Watch } from "@/lib/hub/channels";
+import { hubOf, lineOf, steady, stopsOf, type Act, type Asked, type Channel, type Hub, type Person, type Watch } from "@/lib/hub/channels";
 import { when } from "@/lib/hub/words";
 import type { Couch, CouchHub, Home, WatchPlan } from "../../data";
 import { plansApi, useSetPlans } from "../../data";
@@ -33,16 +33,19 @@ import { useMinute } from "../guide";
 import { moveHref } from "../move-href";
 import { NotesBell } from "../notes";
 import "./channels.css";
-import { Face, Faces, Fit, sized, SinceProvider, Steps, useSince } from "./parts";
+import { Face, Faces, Fit, inTwo, sized, SinceProvider, Steps, useSince } from "./parts";
 import { Row } from "./row";
 import { ShelfSheet, WhoSheet } from "./sheets";
-import { Light, Pictures, useNamesAhead, usePicturesAhead } from "./stage";
+import { isShort, Light, Pictures, useNamesAhead, usePicturesAhead } from "./stage";
+import { AskPill, AskSheet, askKey, LockedFace, placeOf, SmallGif, type Asking } from "./talk";
 import { Under } from "./under";
 
 /** Where I was in the row, while the app's open: back from a show lands on the channel I left by, its posters where they were. Gone after
  *  twenty minutes away: opened afresh, it opens on what can't wait. */
 let left: { id: string | null; order: string[] | null } = { id: null, order: null };
 const AFRESH_MS = 20 * 60_000;
+/** Who's been asked about what, while the app's open. */
+let askedNow: ReadonlySet<string> = new Set();
 
 /** Whether there's anything to put on: with no show anyone watches, today's Home says how to start (screens/home.tsx). */
 export const hasChannels = (home: Home, couch: Couch | null) => {
@@ -100,6 +103,11 @@ export function Channels({ home: read, couch, hub, onProfile }: { home: Home; co
   const [shelf, setShelf] = useState(false);
   const onWhoClose = useCallback(() => setWho(null), []);
   const onShelf = useCallback(() => setShelf(true), []);
+  const [ask, setAsk] = useState<Asked | null>(null);
+  const [asked, setAsked] = useState(askedNow);
+  const onAsked = useCallback((a: Asked) => setAsked((askedNow = new Set([...askedNow, askKey(a)]))), []);
+  const onAskClose = useCallback(() => setAsk(null), []);
+  const asking = useMemo<Asking>(() => ({ ask: setAsk, asked }), [asked]);
   const couchId = couch?.id ?? null;
   const onStart = useCallback(() => openStartGame({ couchId }), [couchId]);
   const here = useMemo(() => {
@@ -129,16 +137,17 @@ export function Channels({ home: read, couch, hub, onProfile }: { home: Home; co
               <Where h={h} c={on} open={setWho} />
               <Do c={on} />
             </div>
-            <Living h={h} c={on} go={go} />
+            <Living h={h} c={on} go={go} asking={asking} opening={!dir} />
           </div>
           <Row row={row} here={here} finished={h.finished} i={i} go={go} enter={enter} onShelf={onShelf} onThumb={onThumb} />
         </section>
         {/* The page under the picture: the light still falls on it at night, and by day it's paper. */}
         <div data-under className="relative bg-background dark:bg-transparent">
-          <Under home={home} couch={couch} hub={hub} h={h} onWho={setWho} />
+          <Under home={home} couch={couch} hub={hub} h={h} onWho={setWho} asking={asking} />
         </div>
       </div>
-      <WhoSheet h={h} hub={hub} couch={couch} id={who} onClose={onWhoClose} />
+      <WhoSheet h={h} hub={hub} couch={couch} id={who} onClose={onWhoClose} asking={asking} />
+      <AskSheet a={ask} couchId={couchId} onClose={onAskClose} onAsked={onAsked} />
       <ShelfSheet watches={h.finished} now={h.now} open={shelf} onOpenChange={setShelf} />
     </SinceProvider>
   );
@@ -258,15 +267,22 @@ const Says = memo(function Says({ c, enter }: { c: Channel; enter: () => void })
   const won = c.act?.kind === "end" && c.won;
   return (
     <>
-      <Enter c={c} enter={enter} className="-mb-2.5 -mt-2 flex min-h-11 items-center gap-1.5">
+      <Enter c={c} enter={enter} className={`-mb-2.5 -mt-2 flex min-h-11 items-center gap-1.5 ${won ? "py-1.5" : "py-2.5"}`}>
         {c.live && (
           <span className="type-caption mr-1 flex items-center gap-1.5 bg-live py-1.5 pl-2 pr-4 text-body-small text-live-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
             <i aria-hidden className="ch-blink size-1.5 rounded-full bg-current" />
             On now
           </span>
         )}
-        <b data-says className={won ? "type-title mb-1.5 block min-w-0 flex-1" : "ch-says"}>
-          {won ? <Fit max={36}>{c.head}</Fit> : c.head}
+        <b data-says className={won ? "mb-1.5 block min-w-0 flex-1" : "ch-says"}>
+          {/* Whole at any length: a long game's name takes a second line before it's small (a short phone has no room for one), and its slant stays clear of the arrow. */}
+          {won
+            ? inTwo(c.head, isShort() ? 99 : 21).map((l) => (
+                <span key={l} className="type-title mr-3 block">
+                  <Fit max={36}>{l}</Fit>
+                </span>
+              ))
+            : c.head}
         </b>
         <ChevronRight className="size-5 flex-none text-white/75" strokeWidth={2.5} aria-hidden />
       </Enter>
@@ -459,10 +475,12 @@ const doneWords = (move: string) => (/lineup/i.test(move) ? "Your lineup is set"
 const PILL = "nd-press relative z-10 flex h-11 flex-none items-center gap-1.5 rounded-full bg-white/[.18] px-4 text-row font-bold";
 
 /** The newest thing anyone did, always in the same place, with one way to answer it (lib/hub/channels.ts lineOf says which). */
-const Living = memo(function Living({ h, c, go }: { h: Hub; c: Channel; go: (id: string) => void }) {
+const Living = memo(function Living({ h, c, go, asking, opening }: { h: Hub; c: Channel; go: (id: string) => void; asking: Asking; /** The channel the page opened on: whatever's new is still on its way to it. */ opening: boolean }) {
   const x = lineOf(h, c);
-  // Its room is there with nothing in it: every line keeps its place from one channel to the next, and nothing moves when one comes.
-  if (!x) return <span className="ch-empty block h-[66px]" />;
+  // Its room is what it was as the channel was put up: held while something may still come to it, closed on one with nothing to say. A line
+  // that comes to a closed one waits till the channel's next on: nothing in the first view moves when a read lands.
+  const [room] = useState(() => !!x || ((opening || !h.read) && h.friends.length > 0));
+  if (!x || !room) return <span data-quiet={room ? "held" : "closed"} className={`block ${room ? "h-[66px]" : "h-2"}`} />;
   const line = (face: ReactNode, end: ReactNode, onClick?: () => void) => (
     <div data-living={x.kind} className="mt-1.5 flex min-h-[60px] items-center gap-3 px-4">
       {face}
@@ -525,9 +543,24 @@ const Living = memo(function Living({ h, c, go }: { h: Hub; c: Channel; go: (id:
         ) : (
           <Face p={x.news.p} size={40} ring="none" />
         ),
-        null,
+        // Past where I am there's nothing to ask: their answer would be what I haven't seen.
+        x.news.open ? <AskPill a={x.news} asking={asking} className={PILL} /> : null,
         x.other ? () => go(x.news.w.id) : undefined
       );
+    case "said":
+      return (
+        <NavLink href={placeOf(x.said)} data-living="said" className="nd-press mt-1.5 flex min-h-[60px] items-center gap-3 px-4">
+          <Face p={x.said.p} size={40} ring="none" />
+          <span className="min-w-0 flex-1">
+            {/* Two lines of it fit the room every channel's line has. */}
+            <b className="line-clamp-2 text-row font-bold leading-tight text-pretty [overflow-wrap:anywhere]">{x.title}</b>
+            <span className="block text-body-small text-white/85">{x.under}</span>
+          </span>
+          {x.said.gif && <SmallGif x={x.said} />}
+        </NavLink>
+      );
+    case "ahead":
+      return line(<LockedFace p={x.ahead.p} />, null);
   }
 });
 

@@ -14,7 +14,7 @@ const H = 640;
 const NAME = 88;
 /** A short phone (its own bars showing, or a small one: channels.css has the same line): the name and the picture are smaller, so the words
  *  that stand on the row stay clear of both. */
-const isShort = () => phoneSize().h < 740;
+export const isShort = () => phoneSize().h < 740;
 /** How far down a 16:9 picture its faces start, near enough. */
 const FACES = 0.14;
 

@@ -3,7 +3,7 @@
 // Channels' sheets (docs/design-round/hub-channels.md): everyone on one show, and the shelf of finished seasons.
 import { memo, useState, type ReactNode } from "react";
 import { ArrowUpRight, BarChart3, ChevronRight } from "lucide-react";
-import type { Hub, Person, Watch } from "@/lib/hub/channels";
+import { canAsk, type Hub, type Person, type Watch } from "@/lib/hub/channels";
 import { finishedWords } from "@/lib/hub/words";
 import type { Couch, CouchHub } from "../../data";
 import { openCouchSheet } from "../../couch/couch-sheets";
@@ -14,8 +14,9 @@ import { useStatsPage } from "../../show/stats";
 import { Sheet } from "../../ui/sheet";
 import { Face } from "./parts";
 import { Poster } from "./row";
+import { AskPill, type Asking } from "./talk";
 
-export const WhoSheet = memo(function WhoSheet({ h, hub, couch, id, onClose }: { h: Hub; hub: CouchHub | undefined; couch: Couch | null; id: string | null; onClose: () => void }) {
+export const WhoSheet = memo(function WhoSheet({ h, hub, couch, id, onClose, asking }: { h: Hub; hub: CouchHub | undefined; couch: Couch | null; id: string | null; onClose: () => void; asking: Asking }) {
   // The show it was opened on stays in it as it goes.
   const [last, setLast] = useState(id);
   if (id && id !== last) setLast(id);
@@ -23,13 +24,13 @@ export const WhoSheet = memo(function WhoSheet({ h, hub, couch, id, onClose }: {
   const n = w?.who.length ?? 0;
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} title={w?.name ?? ""} subtitle={w ? `${n === 1 ? "One of you" : `${n} of you`} on it, ${w.out} of ${w.total} out` : ""}>
-      {w && <Who h={h} hub={hub} couch={couch} w={w} close={onClose} />}
+      {w && <Who h={h} hub={hub} couch={couch} w={w} close={onClose} asking={asking} />}
     </Sheet>
   );
 });
 
-/** Everyone on a show, furthest first; a tap opens them. (Ask is slice 2's, I've seen it slice 3's, a note slice 5's.) */
-function Who({ h, hub, couch, w, close }: { h: Hub; hub: CouchHub | undefined; couch: Couch | null; w: Watch; close: () => void }) {
+/** Everyone on a show, furthest first; a tap opens them, and whoever's seen no more than I have can be asked. (A note is slice 5's.) */
+function Who({ h, hub, couch, w, close, asking }: { h: Hub; hub: CouchHub | undefined; couch: Couch | null; w: Watch; close: () => void; asking: Asking }) {
   const stats = useStatsPage();
   const game = hub?.games.find((g) => g.seasonId === w.id && !g.archived && (g.fact || g.line));
   const me = w.mine;
@@ -38,30 +39,31 @@ function Who({ h, hub, couch, w, close }: { h: Hub; hub: CouchHub | undefined; c
     if (n === 0) return "Not started";
     const gap = p.you || me == null ? null : n - me;
     const news = h.news.find((x) => x.p.id === p.id && x.w.id === w.id);
-    return [`${w.word} ${n}`, gap == null ? null : gap === 0 ? "with you" : `${Math.abs(gap)} ${gap > 0 ? "ahead" : "behind"}`].filter(Boolean).join(", ") + (news ? `. Watched ${news.ago}` : "");
+    return [`${w.word} ${n}`, gap == null ? null : gap === 0 ? "with you" : `${Math.abs(gap)} ${gap > 0 ? "ahead" : "behind"}`].filter(Boolean).join(", ") + (news ? `. Seen ${news.ago}` : "");
   };
   return (
     <div>
       <Season w={w} />
       <div className="mt-4">
         {rows.map(({ p, n }) => (
-          <button
-            key={p.id}
-            type="button"
-            data-who-row={p.id}
-            onClick={() => {
-              close();
-              openCouchSheet({ kind: "person", couchId: couch?.id ?? "", userId: p.id });
-            }}
-            className="nd-press flex min-h-[64px] w-full items-center gap-3.5 border-t border-border text-left first:border-t-0"
-          >
-            <Face p={p} size={40} ring={p.you ? "you" : "none"} />
-            <span className="min-w-0 flex-1">
-              <b className="block text-row font-bold">{p.you ? "You" : p.name}</b>
-              <span className="block text-detail text-muted-foreground">{said(p, n)}</span>
-            </span>
-            <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
-          </button>
+          <div key={p.id} data-who-row={p.id} className="flex items-center gap-3 border-t border-border first:border-t-0">
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                openCouchSheet({ kind: "person", couchId: couch?.id ?? "", userId: p.id });
+              }}
+              className="nd-press flex min-h-[64px] min-w-0 flex-1 items-center gap-3.5 text-left"
+            >
+              <Face p={p} size={40} ring={p.you ? "you" : "none"} />
+              <span className="min-w-0 flex-1">
+                <b className="block text-row font-bold">{p.you ? "You" : p.name}</b>
+                <span className="block text-detail text-muted-foreground">{said(p, n)}</span>
+              </span>
+              {!canAsk(p, w, n) && <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
+            </button>
+            {canAsk(p, w, n) && <AskPill short a={{ p, w, n }} asking={{ ...asking, ask: (a) => (close(), asking.ask(a)) }} className="nd-press flex h-11 flex-none items-center rounded-full bg-foreground/10 px-3.5 text-body-small font-bold" />}
+          </div>
         ))}
       </div>
       {/* For whoever wants more than where we are: my place in the game on it, and the season's own numbers, up to my episode. */}

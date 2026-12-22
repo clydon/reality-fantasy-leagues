@@ -6,6 +6,7 @@
 // A sport has no channel of its own yet (slice 4): its due move is still said (`sportDue`).
 import { frameWindow, splitFrame } from "@/lib/art-frame";
 import { showWords } from "@/lib/game/show-words";
+import type { Gif } from "@/lib/game/watch-along";
 import { dayDiff, hourOf } from "@/new/clock";
 import { plainName } from "@/new/couch/where";
 import type { Couch, CouchHub, GameRef, Home, HomeShow, Move, PlayingGame, WatchPlan } from "@/new/data";
@@ -81,6 +82,27 @@ export interface News {
   open: boolean;
 }
 
+/** The last thing someone said or sent about a show, up to where I am. `n`: its episode; null where they don't share where they are. */
+export interface Said {
+  key: string;
+  p: Person;
+  w: Watch;
+  n: number | null;
+  at: number;
+  text: string | null;
+  gif: Gif | null;
+  /** Their GIF for the episode itself, not one sent in the chat. */
+  react: boolean;
+}
+/** Someone has something waiting further on than I am in a show of mine: who, at which episode it opens, how many things. Never what. */
+export interface Ahead {
+  key: string;
+  p: Person;
+  w: Watch;
+  n: number;
+  count: number;
+}
+
 /** Someone's in something this minute: a show's episode, or a game (`w` null). */
 export interface Now {
   p: Person;
@@ -146,6 +168,12 @@ export interface Hub {
   hot: News | null;
   here: Now[];
   plans: WatchPlan[];
+  /** What the others said and sent, the newest first; my own GIFs, which stand beside theirs; and what waits, the soonest first. */
+  said: Said[];
+  sent: Said[];
+  ahead: Ahead[];
+  /** The couch's read is in: what it says is all there is. */
+  read: boolean;
 }
 
 const time = (s: string | null | undefined) => (s ? Date.parse(s) : null);
@@ -296,6 +324,19 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
     return [w ? { p, what: `${w.name}${n ? `, ${w.word} ${n}` : ""}`, w, n } : { p, what: x.what, w: null, n: null }];
   });
 
+  const bits: Said[] = (hub?.talk?.bits ?? []).flatMap((b) => {
+    const [p, w] = [person(b.userId), of(b.seasonId)];
+    // Never past my mark, whatever the couch's read said: one kept on the phone can be older than the home read beside it.
+    if (!p || !w || (b.episode ?? 0) > (w.mine ?? 0)) return [];
+    return [{ key: `${b.userId}|${b.seasonId}|${b.at}`, p, w, n: b.episode, at: Date.parse(b.at), text: b.gif ? null : (b.text ?? ""), gif: b.gif ?? null, react: !!b.react }];
+  });
+  const ahead: Ahead[] = (hub?.talk?.waiting ?? [])
+    .flatMap((x) => {
+      const [p, w] = [person(x.userId), of(x.seasonId)];
+      return p && !p.you && w?.mine != null && x.episode > w.mine ? [{ key: `${x.userId}|${x.seasonId}|${x.episode}`, p, w, n: x.episode, count: x.n }] : [];
+    })
+    .sort((a, b) => a.n - a.w.mine! - (b.n - b.w.mine!));
+
   // ---- the row: what it opens on; mine that have something for me; mine that don't; then what only the others watch. Inside each, the
   // order I took them up in, so a poster stays where I left it. By the home read alone: nothing the couch's brings moves one.
   const done = (w: Watch) => w.yours && w.over && w.left === 0 && w.id !== lead && w.id !== hot?.w.id && !justOver(w, now) && (w.who.every((x) => x.p.you || x.n >= w.out) || leftAlone(w, news, now));
@@ -322,6 +363,10 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
     hot,
     here,
     plans,
+    said: bits.filter((b) => !b.p.you),
+    sent: bits.filter((b) => b.p.you),
+    ahead,
+    read: x.read,
   };
 }
 
@@ -341,6 +386,11 @@ interface Ctx {
   plans: WatchPlan[];
   couch: Couch | null;
 }
+
+/** The game of mine a season I've just finished is said by: one I won before any other. */
+const endedOf = (w: Watch, x: Ctx) => ((over) => over.find((g) => g.won) ?? over[0])(x.games.filter((g) => g.seasonId === w.id && g.ended));
+/** How it ended, in a line: "You won by 20 points"; where I didn't, only where I came (who won is the page's own headline). */
+const endLine = (g: PlayingGame) => ((parts) => (g.won ? parts.join(", ") : cap(parts[parts.length - 1])))((g.line ?? "").split(" · "));
 
 /** The one thing to do: a move that's due (after an episode I haven't seen whose results are in, unless it locks today: what the next one
  *  asks can wait till I've seen this one), else what's on, else the final scores, else the first one I haven't seen, else a draft to come or a game to join; on someone else's show, starting it. */
@@ -376,8 +426,8 @@ function actOf(w: Watch, x: Ctx): Act | null {
     return { kind: "watch", due: false, seen, title: `Watch ${ep(n)}`, line: seen ? `Your results are in${then}` : seenBy(w, n, now), href: paths.watch(w.id, n), n, faces: others.filter((y) => y.n >= n).map((y) => y.p) };
   }
   if (justOver(w, now)) {
-    const g = x.games.find((y) => y.seasonId === w.id && y.ended);
-    return { kind: "end", due: false, title: "See how it ended", line: g?.line ? g.line.replace(/ · /g, ", ") : ownName(w.games[0]), href: paths.gamePage(w.id, g?.leagueId ?? w.games[0].leagueId) };
+    const g = endedOf(w, x);
+    return { kind: "end", due: false, title: "See how it ended", line: g?.line ? endLine(g) : ownName(w.games[0]), href: paths.gamePage(w.id, g?.leagueId ?? w.games[0].leagueId) };
   }
   const draft = w.games.find((g) => g.draftSoon && !g.draftSoon.waits);
   if (draft?.draftSoon) {
@@ -413,7 +463,8 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
     : w.over ? "You finished it"
     : "You’re up to date";
   // How my game on it ended ("You won Lineup League"), once the couch's read has it.
-  const ended = justOver(w, now) && game?.ended ? (game.won ? `You won ${game.name}` : (game.line ?? null)) : null;
+  const last = justOver(w, now) ? endedOf(w, x) : undefined;
+  const ended = !last ? null : last.won ? `You won ${last.name}` : last.winners?.length === 1 ? `${last.winners[0].name} won ${last.name}` : null;
   const head =
     starter ? `${starter.p.name} ${starter.n > 3 ? "is watching" : "just started"} it`
     : live ? ep(w.next!.n)
@@ -456,7 +507,7 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
     told: starter?.p ?? null,
     standing: !act && game && (game.fact || game.line) ? { name: game.name, fact: (game.fact || game.line || "").replace(/ · /g, ", "), place: game.rank && !game.ended ? ordinal(Number(game.rank.replace(/^T/, ""))) : null, href: paths.gamePage(w.id, game.leagueId) } : null,
     waits: !x.read && w.games.length > 0,
-    won: justOver(w, now) && !!game?.won,
+    won: !!last?.won,
   };
 }
 
@@ -529,12 +580,15 @@ export type Line = { title: string; under: string } & (
   | { kind: "now"; who: Person[]; w: Watch | null; n: number | null }
   | { kind: "plan"; plan: WatchPlan }
   | { kind: "news"; news: News; other: boolean }
+  | { kind: "said"; said: Said }
+  | { kind: "ahead"; ahead: Ahead }
 );
 
 /**
  * The newest thing, in this order: a move that's due when something live took the page (or a sport's, which has no channel); who's in it
- * now; a night planned on it; who just finished one. On the channel it opens on, whatever happened anywhere; on any other, that show's.
- * What the bar has just said isn't said again. (Slice 2 puts in Ask and the last word or GIF; slice 5 notes.)
+ * now; a night planned on it; who just finished one; the last word about it, else the last GIF, with its episode; what waits further on. On
+ * the channel it opens on, whatever happened anywhere; on any other, that show's. What the bar has just said isn't said again: its line
+ * goes to the last word. (Slice 5 puts notes before that.)
  */
 export function lineOf(h: Hub, c: Channel): Line | null {
   const first = c.id === h.lead;
@@ -556,5 +610,75 @@ export function lineOf(h: Hub, c: Channel): Line | null {
   }
   const told = (n: News) => n.w.id === c.id && ((c.act?.kind === "watch" && !c.act.seen && n.n >= c.act.n) || n.p.id === c.told?.id);
   const n = first ? (h.hot && !told(h.hot) && !(c.live && h.hot.w.id !== c.id) ? h.hot : null) : h.news.find((y) => y.w.id === c.id && !told(y) && h.now - y.at < WARM);
-  return n ? { kind: "news", news: n, other: n.w.id !== c.id, title: `${n.p.name} ${n.verb}`, under: n.w.id !== c.id ? `${n.w.name}, ${n.w.word} ${n.n}` : `${n.w.word} ${n.n}, ${n.ago}` } : null;
+  if (n) return { kind: "news", news: n, other: n.w.id !== c.id, title: `${n.p.name} ${n.verb}`, under: n.w.id !== c.id ? `${n.w.name}, ${n.w.word} ${n.n}` : `${n.w.word} ${n.n}, ${n.ago}` };
+  const about = h.said.filter((x) => x.w.id === c.id);
+  const last = about.find((x) => x.text) ?? about.find((x) => x.gif);
+  if (last) {
+    const ep = last.n ? `${c.w.word} ${last.n}` : agoOf(last.at, h.now);
+    return last.text ? { kind: "said", said: last, title: last.text, under: `${last.p.name}, ${ep}` } : { kind: "said", said: last, title: `${last.p.name} sent a GIF`, under: cap(ep) };
+  }
+  const wait = h.ahead.find((x) => x.w.id === c.id);
+  return wait ? { kind: "ahead", ahead: wait, title: `${wait.p.name} ${somethings(wait.count)}`, under: `It opens at ${c.w.word} ${wait.n}` } : null;
+}
+
+/** Said of what waits: that there's something, and how much. */
+export const somethings = (n: number) => (n > 1 ? `said ${n} things` : "said something");
+
+// ---------- on the couch ----------
+
+/** The couch's life past the first thing: the GIFs two people sent for one episode, what was said, who I could ask, what waits for me. */
+export interface Life {
+  gifs: { w: Watch; n: number; who: Said[] } | null;
+  said: Said[];
+  ask: News[];
+  ahead: Ahead[];
+}
+
+/** Each person once in each part, and nothing the page's first view has just said (the line on the channel it opens on). */
+export function lifeOf(h: Hub): Life | null {
+  const lead = h.row.find((c) => c.id === h.lead);
+  const line = lead ? lineOf(h, lead) : null;
+  const once = <T extends { p: Person }>(xs: T[], max: number) => xs.filter((x, i) => xs.findIndex((y) => y.p.id === x.p.id) === i).slice(0, max);
+  const first = line?.kind === "said" ? line.said.key : null;
+  // Two of us on one episode before one alone, the episode I'm on before an older one, then whatever was sent last.
+  const gifs = h.said
+    .filter((x) => x.gif && x.n && x.key !== first)
+    .map((g) => ({ w: g.w, n: g.n!, who: once([...h.said, ...h.sent].filter((x) => x.gif && x.w.id === g.w.id && x.n === g.n), 2) }))
+    .sort((a, b) => b.who.length - a.who.length || Number(b.n === b.w.mine) - Number(a.n === a.w.mine));
+  const life: Life = {
+    gifs: gifs[0] ?? null,
+    said: once(h.said.filter((x) => x.text && x.key !== first), 2),
+    // Nobody I'd have to catch up with first: the show itself says that.
+    ask: once(h.news.filter((x) => x.open && !(line?.kind === "news" && line.news.key === x.key)), 2),
+    ahead: once(h.ahead.filter((x) => !(line?.kind === "ahead" && line.ahead.p.id === x.p.id && line.ahead.w.id === x.w.id)), 2),
+  };
+  return life.gifs || life.said.length || life.ask.length || life.ahead.length ? life : null;
+}
+
+// ---------- asking someone ----------
+
+/** Someone to ask, about the last one they've seen: one I've seen too, or a show that isn't mine. Someone past me isn't asked: their answer
+ *  would be what I haven't watched. */
+export interface Asked {
+  p: Person;
+  w: Watch;
+  n: number;
+}
+export const canAsk = (p: Person, w: Watch, n: number) => !p.you && n > 0 && (w.mine == null || w.mine >= n);
+
+/** The questions ready to send, as a button says them and as they're posted: the whole couch reads the show's chat, so what's posted says
+ *  who's asked, and about which episode. */
+export function questionsFor({ p, w, n }: Asked): { short: string; text: string }[] {
+  const ep = `${w.word} ${n}`;
+  return w.yours
+    ? [
+        { short: "What did you think?", text: `${p.name}, what did you think of ${ep}?` },
+        { short: "Did you see that coming?", text: `${p.name}, did you see that coming in ${ep}?` },
+        { short: "Tell me everything", text: `${p.name}, tell me everything about ${ep}` },
+      ]
+    : [
+        { short: "Is it good?", text: `${p.name}, is it good?` },
+        { short: "Should I start it?", text: `${p.name}, should I start it?` },
+        { short: "What’s it about?", text: `${p.name}, what’s it about?` },
+      ];
 }

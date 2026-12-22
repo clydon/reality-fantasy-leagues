@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
-const { hubOf, stopsOf, lineOf, steady, placeSentence } = jiti("../src/lib/hub/channels.ts");
+const { hubOf, stopsOf, lineOf, lifeOf, canAsk, questionsFor, steady, placeSentence } = jiti("../src/lib/hub/channels.ts");
 const { byWords, when, startsIn } = jiti("../src/lib/hub/words.ts");
 
 const NOW = new Date(2026, 10, 10, 19, 30).getTime(); // a Tuesday evening, on this machine's clock
@@ -210,6 +210,68 @@ test("news of an episode past mine says who and which, never more, and isn't one
   const h = make({ shows: [show("a", { seenThrough: 6 }), show("b", { seenThrough: 7 })], people: [member("riley", { a: 7 }, { a: lately(2) })] });
   assert.equal(h.hot.open, false);
   assert.equal(h.news[0].n, 7);
+});
+
+const bit = (who, season, episode, o = {}) => ({ userId: who, seasonId: season, episode, at: lately(o.hours ?? 30), ...(o.gif ? { gif: { id: "g", url: "u", w: 200, h: 100, title: o.gif }, react: true } : { text: o.text ?? `${who} on ${episode}` }) });
+const talk = (bits, waiting = []) => ({ games: [], watching: [], talk: { bits, waiting } });
+
+test("the last word takes the line news has left, with its episode; a GIF where nobody's said a word; then what waits", () => {
+  const w = { shows: [show("s", { seenThrough: 6 })], people: [member("riley", { s: 7 }, { s: lately(2) }), member("casey", { s: 6 })] };
+  const line = (o) => ((h) => lineOf(h, h.row[0]))(make({ ...w, ...o }));
+  const waits = [{ userId: "riley", seasonId: "s", episode: 7, n: 2 }];
+  const word = line({ hub: talk([bit("casey", "s", 6, { gif: "gasp", hours: 1 }), bit("casey", "s", 6, { text: "What a merge" })], waits) });
+  assert.deepEqual([word.kind, word.title, word.under], ["said", "What a merge", "Casey, Episode 6"]);
+  const gif = line({ hub: talk([bit("casey", "s", 6, { gif: "gasp" })], waits) });
+  assert.deepEqual([gif.title, gif.under, gif.said.gif.title], ["Casey sent a GIF", "Episode 6", "gasp"]);
+  const ahead = line({ hub: talk([], waits) });
+  assert.deepEqual([ahead.kind, ahead.title, ahead.under], ["ahead", "Riley said 2 things", "It opens at Episode 7"]);
+  const fresh = line({ shows: [show("s")], hub: talk([bit("casey", "s", 6)]) });
+  assert.equal(fresh.kind, "news", "someone who's just finished one comes before the last word");
+  assert.equal(line({ hub: talk([bit("casey", "s", null, { hours: 3 })]) }).under, "Casey, 3 hours ago", "no episode for someone who hides where they are");
+});
+
+test("a word past my mark is never drawn, whatever an older couch's read on the phone says", () => {
+  const h = make({ shows: [show("s", { seenThrough: 5 })], people: [member("casey", { s: 7 })], hub: talk([bit("casey", "s", 6, { text: "the secret" })], [{ userId: "casey", seasonId: "s", episode: 5, n: 1 }]) });
+  assert.doesNotMatch(JSON.stringify([h.said, lineOf(h, h.row[0]), lifeOf(h)]), /the secret/);
+  assert.equal(h.ahead.length, 0, "and what I've reached no longer waits");
+});
+
+test("on the couch: two of us on one episode before one alone, each person once in each part, and nothing the first line has said", () => {
+  const people = [member("casey", { s: 7, t: 3 }, { t: lately(3), s: lately(80) }), member("riley", { s: 7, t: 4 }, { t: lately(5) })];
+  const h = make({
+    shows: [show("s"), show("u", { seenThrough: 4, startedAt: at(-90) })],
+    couchShows: [show("t")],
+    people,
+    hub: talk(
+      [bit("alex", "s", 7, { gif: "mine" }), bit("riley", "s", 7, { gif: "gasp" }), bit("casey", "u", 4, { gif: "alone", hours: 1 }), bit("casey", "s", 7, { text: "one" }), bit("casey", "u", 4, { text: "two" }), bit("riley", "s", 7, { text: "three" })],
+      [{ userId: "riley", seasonId: "u", episode: 7, n: 1 }, { userId: "riley", seasonId: "u", episode: 5, n: 1 }]
+    ),
+  });
+  const first = lineOf(h, h.row.find((c) => c.id === h.lead));
+  assert.equal(first.news.p.name, "Casey");
+  const life = lifeOf(h);
+  assert.deepEqual([life.gifs.w.id, life.gifs.n, life.gifs.who.map((x) => x.p.name)], ["s", 7, ["Riley", "Alex"]]);
+  assert.deepEqual(life.said.map((x) => x.text), ["one", "three"]);
+  assert.deepEqual(life.ask.map((n) => `${n.p.name} ${n.w.id}`), ["Riley t", "Casey s"]);
+  assert.deepEqual(life.ahead.map((x) => x.n), [5], "the first that opens");
+  assert.equal(lifeOf(make({ shows: [show("s")], people: [member("casey", { s: 7 })] })), null);
+});
+
+test("ask on what we've both seen, or what isn't mine; the question says who and which episode", () => {
+  const h = make({ shows: [show("s", { seenThrough: 6 })], couchShows: [show("t")], people: [member("riley", { s: 7, t: 3 }), member("casey", { s: 5 })] });
+  const [s, t] = [the(h, "s").w, the(h, "t").w];
+  const [riley, casey] = h.friends;
+  assert.deepEqual([canAsk(riley, s, 7), canAsk(casey, s, 5), canAsk(riley, t, 3), canAsk(casey, s, 0), canAsk(h.you, s, 6)], [false, true, true, false, false]);
+  assert.equal(questionsFor({ p: casey, w: s, n: 5 })[0].text, "Casey, what did you think of Episode 5?");
+  assert.equal(questionsFor({ p: riley, w: t, n: 3 })[0].text, "Riley, is it good?");
+});
+
+test("a season I played and lost: who won it, and where I came; one I won before one I lost", () => {
+  const lost = { leagueId: "l1", seasonId: "s", name: "Pool Party", ended: true, won: false, fact: "2nd of 4", line: "Riley won with 9 right in a row · you were 2nd", winners: [{ userId: "riley", name: "Riley" }] };
+  const h = (games) => the(make({ shows: [show("s", { ...over, finishedAt: at(-2), games: [game()] })], hub: { games, watching: [] } }), "s");
+  assert.deepEqual([h([lost]).head, h([lost]).act.line, h([lost]).won], ["Riley won Pool Party", "You were 2nd", false]);
+  const both = h([lost, { leagueId: "l2", seasonId: "s", name: "Lineup League", ended: true, won: true, fact: "You won", line: "You won by 20 points" }]);
+  assert.deepEqual([both.head, both.act.line, both.won], ["You won Lineup League", "You won by 20 points", true]);
 });
 
 test("a sport's due move has no channel yet: it's said on the first one", () => {

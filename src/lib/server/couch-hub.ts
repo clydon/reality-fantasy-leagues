@@ -2,6 +2,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { asItStands } from "./answer-points";
 import { foldFor, isFolded, repeatedReveals, revealedThrough } from "@/lib/game/chat-fold";
 import { accoladesOf, fieldOf, rankingsOf, trophiesOf, yourNumbers, type Accolade, type GameStanding, type Person, type Rankings, type TrophyShelf, type YourNumbers } from "@/lib/game/couch-standings";
+import { talkOf, type CouchTalk } from "@/lib/game/couch-talk";
 import type { SessionUser } from "./auth-helpers";
 import { ALL, hubCards, madeOf } from "./cards";
 import { AUTHOR_SEEN, REVEAL_SHARED, withReactions } from "./chat";
@@ -10,6 +11,7 @@ import { movesCounted } from "@/lib/game/couch-moves";
 import { couchMembers, requireCouch } from "./couches";
 import { stopwatch } from "./timing";
 import { pool } from "./db";
+import { couchGifs } from "./episode-gifs";
 import { EVERYTHING, seenThrough, sharesSql, switchOn } from "./guard";
 import { hiddenFromGroup } from "./late-join";
 import { gameName } from "./league-season";
@@ -114,6 +116,8 @@ export interface CouchHub {
   accolades: Accolade[];
   you: YourNumbers;
   feed: FeedItem[];
+  /** The same talk by show, for Channels (couch-talk.ts): words and GIFs up to where you are, and who has something waiting past it. */
+  talk?: CouchTalk;
   /** Who on the couch is watching something right now, a show or a game, live or at their own pace (watching-now.ts): the top of On
    *  the couch, and the one piece of sports activity it carries (docs/design-round/couch-quiet-journey.md). */
   watching: WatchingNow[];
@@ -416,7 +420,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
 
   const finished = standings.filter((g) => g.ended && yours.some((y) => y.leagueId === g.leagueId));
   sw.mark("rank");
-  const [accolades, feed, again, watching, lined] = await Promise.all([
+  const [accolades, { feed, talk }, again, watching, lined] = await Promise.all([
     sw.time("accolades", accoladesFor(user, couchId, people, list, standings)),
     sw.time("feed", feedFor(user, couchId, people, list, marks, schedules)),
     sw.time("again", runItBack(user, couchId, finished.map((g) => ({ leagueId: g.leagueId, seasonId: g.seasonId, gameType: g.gameType, span: g.span ?? null })))),
@@ -439,6 +443,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
     accolades,
     you: { ...yourNumbers(standings, rankings, trophies, user.id), bingos: Number(lined.rows[0]?.n ?? 0) },
     feed,
+    talk,
     watching,
     again,
   };
@@ -561,7 +566,7 @@ async function feedFor(
   list: (Game & { seasonId: string })[],
   marks: Map<string, number>,
   schedules: Awaited<ReturnType<typeof seasonSchedules>>
-): Promise<FeedItem[]> {
+): Promise<{ feed: FeedItem[]; talk: CouchTalk }> {
   // A sport's seasons (a team's, a league's slate, a matchup's) and their games are left out from the start (the shield, above).
   const { rows: sporting } = await pool.query(
     "SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.kind = 'sport' AND ss.id = ANY($1::uuid[])",
@@ -571,15 +576,22 @@ async function feedFor(
   const shows = list.filter((g) => !sport.has(g.seasonId));
   const seasonOf = new Map(shows.map((g) => [g.leagueId, g.seasonId]));
   const ids = shows.map((g) => g.leagueId);
-  const { rows: said } = await pool.query(
-    `SELECT id, league_id, season_id, user_id, author_name, type, text, gif, created_at, ${AUTHOR_SEEN} FROM chat_messages
-      WHERE (league_id = ANY($1::uuid[]) OR (league_id IS NULL AND couch_id = $2 AND sports_league IS NULL AND (season_id IS NULL OR season_id NOT IN (${SPORT_SEASONS}))))
-        AND type IN ('message', 'reveal') AND ${REVEAL_SHARED("$3")}
-      ORDER BY created_at DESC LIMIT 40`,
-    [ids, couchId, user.id]
-  );
+  // How far each author is on it, where they share that (couch-talk.ts: the episode their words are said with), never sent as it is.
+  const [{ rows: said }, gifs] = await Promise.all([
+    pool.query(
+      `SELECT id, league_id, season_id, user_id, author_name, type, text, gif, created_at, ${AUTHOR_SEEN},
+              CASE WHEN ${switchOn("where", "chat_messages.user_id")} THEN (SELECT f.seen_through FROM show_follows f
+                WHERE f.user_id = chat_messages.user_id AND f.season_id = COALESCE(gs.gs_season, chat_messages.season_id) AND f.following AND NOT f.private) END AS author_at
+         FROM chat_messages LEFT JOIN unnest($1::uuid[], $4::uuid[]) AS gs(gs_league, gs_season) ON gs.gs_league = chat_messages.league_id
+        WHERE (league_id = ANY($1::uuid[]) OR (league_id IS NULL AND couch_id = $2 AND sports_league IS NULL AND (season_id IS NULL OR season_id NOT IN (${SPORT_SEASONS}))))
+          AND type IN ('message', 'reveal') AND ${REVEAL_SHARED("$3")}
+        ORDER BY created_at DESC LIMIT 40`,
+      [ids, couchId, user.id, shows.map((g) => g.seasonId)]
+    ),
+    couchGifs(user.id, couchId),
+  ]);
   // Seasons a chat mentions that the couch has no game on (a show it only watches) need their own marks and schedules.
-  const extra = [...new Set(said.map((m) => m.season_id as string | null).filter((id): id is string => !!id && !marks.has(id)))];
+  const extra = [...new Set([...said.map((m) => m.season_id as string | null), ...gifs.map((g) => g.seasonId)].filter((id): id is string => !!id && !marks.has(id)))];
   const [moreMarks, moreSchedules, headers, out] = await Promise.all([
     Promise.all(extra.map(async (id) => [id, await seenThrough(user.id, id)] as const)),
     seasonSchedules(extra),
@@ -603,12 +615,18 @@ async function feedFor(
     return folds.get(seasonId)!;
   };
   const items: FeedItem[] = [];
-  const shown = said.filter((m) => {
-    const seasonId = m.league_id ? seasonOf.get(m.league_id) : m.season_id;
-    // A late joiner catching up has no chat in the couch's games yet (Chat opens later), and folded words stay folded.
-    if (!seasonId || (m.league_id && out.has(seasonId))) return false;
-    return !isFolded(m, foldOf(seasonId), user.id);
+  const seasonOfLine = (m: (typeof said)[number]) => (m.league_id ? seasonOf.get(m.league_id) : m.season_id) as string | undefined;
+  // A late joiner catching up has no chat in the couch's games yet (Chat opens later), and folded words stay folded.
+  const open = said.filter((m) => {
+    const seasonId = seasonOfLine(m);
+    return !!seasonId && !(m.league_id && out.has(seasonId));
   });
+  const shown = open.filter((m) => !isFolded(m, foldOf(seasonOfLine(m)!), user.id));
+  const talk = talkOf(
+    open.map((m) => ({ user_id: m.user_id, type: m.type, created_at: m.created_at, author_seen: m.author_seen, text: m.text, gif: m.gif, seasonId: seasonOfLine(m)!, authorAt: m.author_at })),
+    gifs,
+    { me: user.id, members: new Set(people.map((p) => p.userId)), markOf: (id) => markOf.get(id) ?? 0, foldOf, airsOf: (id) => (schedules.get(id) ?? moreSchedules.get(id))?.episodes ?? [] }
+  );
   // An episode someone revealed in two of the couch's games is one thing to say (a person and a show together, oldest first).
   const again = repeatedReveals(
     [...shown].reverse().map((m) => ({ id: m.id, userId: m.user_id && `${m.user_id}|${m.league_id ? seasonOf.get(m.league_id) : m.season_id}`, type: m.type, text: m.text }))
@@ -735,5 +753,5 @@ async function feedFor(
       label: `${h.show.name.replace(/^The /, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`,
     });
   }
-  return items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, FEED_SIZE);
+  return { feed: items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, FEED_SIZE), talk };
 }

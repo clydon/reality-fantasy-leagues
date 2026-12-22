@@ -2,17 +2,19 @@
    transform and opacity, under half a second a move; what loops says someone is there now, or a clock is running out, and nothing else. */
 .ch-says { font-size: 20px; font-weight: 700; line-height: 1.2; }
 .ch-the { font-size: 26px; }
+/* Spaces by the size it ends up (parts.tsx Fit), not the size it was before. */
+.ch-fit { letter-spacing: 0.01em; word-spacing: 0.08em; }
 .ch-ep { font-size: 17px; }
 .ch-tag { font-size: 12px; }
 .ch-head { font-size: 34px; }
 .ch-more { font-size: 20px; }
+.ch-quote { font-size: 22px; font-weight: 600; line-height: 1.22; letter-spacing: -0.012em; }
 .ch-name { text-shadow: 0 6px 26px rgba(0, 0, 0, 0.45); }
 
-/* On a short phone the words ride up the picture: they bring their own shade, and an empty fifth line gives up its room. */
+/* On a short phone the words ride up the picture: they bring their own shade. */
 .ch-shade { display: none; }
 @media (max-height: 739px) {
   .ch-shade { display: block; }
-  .ch-empty { height: 8px; }
 }
 [data-stage] :is(a, button):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 [data-under] :is(a, button):focus-visible { outline: 2px solid var(--foreground); outline-offset: -2px; }
