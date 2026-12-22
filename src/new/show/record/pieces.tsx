@@ -100,19 +100,21 @@ const tribeField = (ctx: Ctx, name: string, state: "lit" | "rest" = "lit") => {
 };
 /** A tribe's plate: its deep field, lit in a band along the top (a whole panel of a red tribe sat beside the red word for leaving). */
 const tribePlate = (ctx: Ctx, name: string) => `linear-gradient(180deg, ${tribeField(ctx, name)} 0 6px, ${tribeField(ctx, name, "rest")} 6px)`;
+/** How big a tribe's name is in a square of its colour: a third of it, or as its longest word fits, and never under ten pixels. */
+const nameIn = (name: string, size: number) => Math.max(10, Math.min(size / 3, (size - 6) / (0.48 * Math.max(...name.split(/\s+/).map((w) => w.length)))));
 /** A tribe as its field with its name in it; a person as their photo. */
 export function UnitPic({ u, ctx, size = 44, gone }: { u: Unit; ctx: Ctx; size?: number; gone?: boolean }) {
   if (!u.group) return <Pic name={u.name} ctx={ctx} size={size} gone={gone} />;
   return (
-    <span className="type-caption grid flex-none place-items-center overflow-hidden rounded-[2px] text-white" style={{ width: size, height: size, fontSize: Math.round(size * (u.name.length > 5 ? 0.24 : 0.33)), background: tribeField(ctx, u.name) }}>
+    <span className="type-caption grid flex-none place-items-center overflow-hidden rounded-[2px] text-center text-white" style={{ width: size, height: size, fontSize: nameIn(u.name, size), background: tribeField(ctx, u.name) }}>
       {u.name}
     </span>
   );
 }
-/** A few faces overlapped. */
-export function FaceRow({ names, ctx, size = 28, max = 5, on = "var(--card)" }: { names: string[]; ctx: Ctx; size?: number; max?: number; on?: string }) {
+/** A few faces overlapped. `fit`: only as many as there's room for, each of them whole. */
+export function FaceRow({ names, ctx, size = 28, max = 5, on = "var(--card)", fit }: { names: string[]; ctx: Ctx; size?: number; max?: number; on?: string; fit?: boolean }) {
   return (
-    <span className="flex flex-none items-center" aria-hidden>
+    <span className={fit ? "flex min-w-0 flex-1 flex-wrap gap-y-1 overflow-hidden" : "flex flex-none items-center"} style={fit ? { height: size } : undefined} aria-hidden>
       {names.slice(0, max).map((n, i) => (
         <span key={n} className="rounded-[2px]" style={{ marginLeft: i ? -size * 0.26 : 0, boxShadow: `0 0 0 2px ${on}`, zIndex: max - i }}>
           <Pic name={n} ctx={ctx} size={size} />
@@ -295,6 +297,9 @@ export function Plate({ mo, ctx, h, onOpen, big, still, foot = true }: { mo: Mom
 export function Third({ mo, ctx, word, onOpen, i }: { mo: Moment; ctx: Ctx; word: string; onOpen: () => void; i: number }) {
   const calm = !!useReducedMotion() || !ctx.play;
   const news = newsOf(ctx.fixes, mo);
+  // The pictures give way to the words, never the words to them ("7 PEO PLE", three pictures wide): as many as there's room for, each whole.
+  const crowd = mo.units.length > 3;
+  const shown = mo.units.slice(0, crowd ? 2 : 3);
   return (
     <m.button type="button" data-moment={mo.key} onClick={onOpen} aria-label={`${word}: ${whoOf(mo.units, ctx.call, 4)}${worthWords(mo, ctx)}. Open it`} initial={calm ? false : { x: -32, opacity: 0.3 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: T.standard, delay: 0.08 + i * 0.07, ease: EASE }} className="nd-press flex min-h-[68px] w-full items-stretch overflow-hidden bg-plate text-left text-plate-foreground">
       <span className={`type-caption relative z-[1] -mr-3 flex flex-none items-center bg-quiet-tag pl-4 pr-5 leading-[1.05] text-quiet-tag-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_14px)_100%,0_100%)] ${word.length > 11 ? "w-[132px] text-detail" : "w-[104px] text-body"}`}>{word}</span>
@@ -303,24 +308,28 @@ export function Third({ mo, ctx, word, onOpen, i }: { mo: Moment; ctx: Ctx; word
         <span className="flex min-w-0 flex-1 flex-col">
           {mo.units.map((u) => (
             <span key={u.name} className="flex min-h-[34px] flex-1 items-center gap-2.5 pl-6 pr-2 text-white" style={{ background: `linear-gradient(90deg, ${tribeField(ctx, u.name)} 40%, transparent)` }}>
-              <b className="type-caption min-w-[52px] flex-none text-num leading-none">{u.name}</b>
-              <FaceRow names={u.people} ctx={ctx} size={26} max={5} on="var(--plate)" />
+              <b className={`type-caption min-w-[52px] flex-initial leading-none ${u.name.length > 9 ? "text-row" : "text-num"}`}>{u.name}</b>
+              <FaceRow names={u.people} ctx={ctx} size={26} max={5} on="var(--plate)" fit />
             </span>
           ))}
           <News f={news} ctx={ctx} className={news ? "py-1.5 pl-6 pr-2" : ""} />
         </span>
       ) : (
         <>
-          <Swap of={mo.units.map((u) => u.name).join("|")} className="flex flex-none">
-            {mo.units.slice(0, 3).map((u) => (
-              <span key={u.name} className="relative block w-14 overflow-hidden">
-                {u.group ? <span className="absolute inset-0 grid place-items-center text-white" style={{ background: tribeField(ctx, u.name) }}><b className="type-caption text-detail">{u.name}</b></span> : <Pic name={u.name} ctx={ctx} className="!absolute inset-0 !rounded-none" />}
-              </span>
-            ))}
-          </Swap>
-          <span className="flex min-w-0 flex-1 flex-col justify-center gap-1 py-2 pl-3">
+          <span className="relative block min-w-11" style={{ flex: `0 99999 ${sum(shown.map((u) => (u.group ? 76 : 56)))}px` }}>
+            <Swap of={mo.units.map((u) => u.name).join("|")} className="absolute inset-0 flex flex-wrap overflow-hidden">
+              {shown.map((u, at) => (
+                // A tribe among people is a picture of its name: wider than a face, and clear of the tag's slant.
+                <span key={u.name} className={`relative block h-full overflow-hidden ${u.group ? "min-w-14 flex-[1.4]" : "min-w-11 flex-1"}`}>
+                  {u.group ? <span className={`absolute inset-0 grid place-items-center text-center text-white ${at ? "px-1" : "pl-3 pr-1"}`} style={{ background: tribeField(ctx, u.name) }}><b className="type-caption leading-none" style={{ fontSize: Math.min(13, nameIn(u.name, 64)) }}>{u.name}</b></span> : <Pic name={u.name} ctx={ctx} className="!absolute inset-0 !rounded-none" />}
+                </span>
+              ))}
+            </Swap>
+          </span>
+          {/* As wide as its words, three names and a fix's own line apart: those run on, so they're given a width to wrap in. */}
+          <span className="flex min-w-0 flex-col justify-center gap-1 py-2 pl-3" style={{ flex: `1 1 ${news ? "132px" : mo.units.length === 3 ? "104px" : "auto"}` }}>
             <Swap of={mo.units.map((u) => u.name).join("|")} className="block">
-            <b className={`type-caption leading-[.98] [overflow-wrap:anywhere] ${Math.max(...mo.units.map((u) => ctx.call(u.name).length)) > (mo.units.length > 1 ? 7 : 10) ? "text-row" : "text-num"}`}>{mo.units.length > 3 ? `${mo.units.length} people` : mo.units.length > 2 ? whoOf(mo.units, ctx.call, 2) : mo.units.map((u) => <span key={u.name} className="block">{u.group ? u.name : ctx.call(u.name)}</span>)}</b>
+            <b className={`type-caption leading-[.98] ${crowd ? "whitespace-nowrap" : "[overflow-wrap:anywhere]"} ${crowd || Math.max(...mo.units.map((u) => ctx.call(u.name).length)) > (mo.units.length > 1 ? 7 : 10) ? "text-row" : "text-num"}`}>{crowd ? `${new Set(mo.units.flatMap((u) => u.people)).size} people` : mo.units.length > 2 ? whoOf(mo.units, ctx.call, 2) : mo.units.map((u) => <span key={u.name} className="block">{u.group ? u.name : ctx.call(u.name)}</span>)}</b>
             </Swap>
             <News f={news} ctx={ctx} />
           </span>

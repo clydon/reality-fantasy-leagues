@@ -1,6 +1,7 @@
 // A show's Episodes tab, checked on the real route (docs/PLAN-episodes-tab.md): nothing past a viewer's mark leaves the server or is on the
 // page; each thing the old tab had is in its new home; a person's lines add up to their number, and your team to its total;
-// an episode still to come says who's still in as far as they've seen and no more; an episode arrives once, and never on a return visit.
+// an episode still to come says who's still in as far as they've seen and no more; an episode arrives once, and never on a return visit; no name
+// or count is broken across two lines on any episode, at 390 and 320 ("7 PEO PLE").
 //
 //   node scripts/dev-test/episodes-lab-world.js up --stage=complete|after
 //   BASE=http://localhost:3031 node scripts/dev-test/check-episodes-tab.js [--who=alex,casey,sam]
@@ -123,6 +124,38 @@ const num = (s) => Number(s.replace("−", "-").replace("+", ""));
       await close();
     }
   }
+  if (people.includes("alex"))
+    for (const width of [390, 320]) {
+      const { page, close } = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width, height: 844, motion: "reduce", patient: true });
+      try {
+        await page.goto(`${BASE}/show/${W.seasonId}/episodes`, { waitUntil: "load" });
+        await page.locator("[data-record]").first().waitFor({ timeout: 60000 });
+        const last = Number(await page.locator("[data-record]").getAttribute("data-record"));
+        const broken = [];
+        for (let n = last; n >= 1; n--) {
+          if (n < last) await page.locator(`[data-strip-ep="${n}"]`).click();
+          await page.locator(`[data-record="${n}"]`).waitFor({ timeout: 30000 });
+          broken.push(
+            ...(await page.locator("[data-record] button[data-moment] .type-caption").evaluateAll((els, at) =>
+              els.flatMap((el) => {
+                const out = [];
+                const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+                for (let t = texts.nextNode(); t; t = texts.nextNode())
+                  for (const m of t.data.matchAll(/\S+/g)) {
+                    const r = document.createRange();
+                    r.setStart(t, m.index);
+                    r.setEnd(t, m.index + m[0].length);
+                    if (new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1) out.push(`Ep ${at}: ${m[0]} in "${el.innerText.replace(/\s+/g, " ")}"`);
+                  }
+                return out;
+              }), n))
+          );
+        }
+        check(!broken.length, `no word broken across two lines in ${last} episodes' rows at ${width}`, broken);
+      } finally {
+        await close();
+      }
+    }
   console.log(bad ? `${bad} FAILED` : "all passed");
   process.exit(bad ? 1 : 0);
 })().catch((e) => {
