@@ -1,6 +1,6 @@
 # Plan: Home, Tonight and Games well under 2 seconds on the live server, never blank
 
-> **Status (2026-12-22): step 1 built on branch `speed` (cut from release 2, 01b19c93), wanted in the next release by itself.**
+> **Status (2026-12-22): steps 1 and 2 live since 7:22 AM (release 2.1, 56aeb640). Steps 3 to 6 built on branch `speed`, one commit a family of reads.**
 
 The user's standard (2026-12-13): "I don't think it's acceptable for the hub to take 5 seconds. Even 2 seconds feels long." "I much rather
 a loading indicator than ever see a blank screen." "Our goal is not only faster, but cheap too." And on 2026-12-21, of a week's picks: "it
@@ -75,3 +75,92 @@ What was decided:
   the server, with no error screen: checked with answers made nonsense, on all five pages.
 
 A page now shows while a read made switched off is waiting for its key (`ui/loaded.tsx`): four of those held it a second.
+
+## Step 3: less work for each read
+
+Found by profile and by listing every query a read makes, with who asked (`query-log.js`, `cpu-top.js`, both new). Three things were most
+of it:
+
+1. **The same season asked about by every game on it, one after another.** Ten games on a show each asked for its schedule, its length and
+   its sport's games: sixty of Backstage's seventy trips. Now once a request (`ask.ts`), and your games are read side by side.
+2. **Copying.** Each game's whole state was copied some forty times for one look at ten games, its rulebook (nearly half of it) with it, and
+   the format built from the rulebook built again for each copy: half of a Games read's work. The rules are now shared by the copies, a copy is
+   made by hand (0.06 ms, not 0.44), and whoever only looks reads the state itself (`readStates`, `statesAt`).
+3. **Trips in a row that didn't need to be:** who you are (session, then user: one trip now), the season and the couch at the door, a mark
+   (three trips: one), Home's cards, the hub, How it works, Backstage.
+
+**Each read alone,** the player with ten games on The Traitors 3 (a copy of production; "live" is the formula above; the PC was busy, so read
+the two columns against each other):
+
+| Read | Queries | In a row | CPU here | Live, before | Live, after |
+|---|---|---|---|---|---|
+| Backstage | 71 → 29 | 74 → 12 | 154 → 53 ms | 1,680 ms | **360 ms** |
+| Games (yours that are on) | 101 → 36 | 67 → 12 | 319 → 125 ms | 2,090 ms | **590 ms** |
+| Home (`me/home`, on every screen) | 125 → 84 | 37 → 20 | 160 → 52 ms | 1,100 ms | **490 ms** |
+| Episodes | 61 → 25 | 23 → 12 | 231 → 65 ms | 1,110 ms | **400 ms** |
+| Waivers | 61 → 26 | 25 → 16 | 139 → 54 ms | 850 ms | **430 ms** |
+| Sports results | 108 → 97 | 41 → 29 | 53 → 38 ms | 830 ms | **580 ms** |
+| How it works | 21 → 21 | 21 → 12 | 62 → 22 ms | 530 ms | **260 ms** |
+| The hub's call | 66 → 66 | 24 → 17 | 75 → 41 ms | 620 ms | **400 ms** |
+| The cast's stats | 21 → 19 | 19 → 9 | 54 → 13 ms | 480 ms | **190 ms** |
+| The archive's first page | 24 → 17 | 22 → 12 | 65 → 16 ms | 560 ms | **240 ms** |
+| The couch's games | 19 → 18 | 14 → 11 | 80 → 31 ms | 480 ms | **280 ms** |
+| A question game's answers | 17 → 14 | 16 → 9 | 38 → 22 ms | 380 ms | **210 ms** |
+| The chat · its badge · moment votes | 13 → 10 · 8 → 6 · 9 → 7 | 12 → 7 · 8 → 5 · 9 → 4 | | 290 · 190 · 210 ms | **150 · 100 · 90 ms** |
+
+**Each page's one call,** its parts sharing what they read, the median of two rounds taken in turns:
+
+| Call | Queries | In a row | CPU here | Live, before | Live, after |
+|---|---|---|---|---|---|
+| Tonight's twelve reads | 251 → 123 | 64 → 13 | 610 → 170 ms | 3.0 s | **0.75 s** |
+| Games' nine | 220 → 94 | 63 → 12 | 535 → 170 ms | 2.7 s | **0.74 s** |
+| Episodes' seven | 205 → 83 | 62 → 13 | 530 → 180 ms | 2.7 s | **0.78 s** |
+
+Every answer is the same: 927 reads (309 of them as each of three people, on every show and game of the copy) against release 2's build, at
+today's marks and again with everyone's moved two episodes back; and `real-leagues-same.js`. With ONCE_FREEZE=1, so a writer to anything now
+shared fails, nothing new did (two old writers did, as in release 2: BACKLOG 660).
+
+## Step 4: fewer waves
+
+- **Home is asked once, not twice,** on Tonight and Games. The second ask was for a game settled as it was looked at; the games read now says
+  so when it happens (`settled`), and only then is Home read again.
+- **A question game's answers,** one read a game after everything else, go in one call, sharing what they read; so do what's aired, the watch
+  card and Start a game's options. A page's call passes its parts on as text (they were read back and written again).
+- **Nothing was moved to land after the page.** The reason to was Backstage (2.9 s of Tonight's wait); the page's whole call is now about a
+  second, and a page that appears whole is the user's own rule (2026-12-18). Asking a show's reads beside Home rather than after it, where the
+  phone knows the couch, was worked out (not built): on one core their work queues behind Home's, so it would save little.
+
+**Each screen, first look on a phone that has kept nothing** (its waves added up, live):
+
+| Screen, the player | Waves before | Waves after | Before | After |
+|---|---|---|---|---|
+| Tonight | Home → the show's reads → Home again | Home → the show's reads → one episode's calls | 5.2 s | **1.4 s** |
+| Games | Home → the show's reads → answers, archive, Home again | Home → the show's reads → answers, archive | 5.7 s | **2.1 s** |
+| Episodes | Home → the show's reads → Home again | Home → the show's reads → recaps | 4.9 s | **1.4 s** |
+| Home | Home → the hub → results | the same | 2.5 s | **1.5 s** |
+
+| Screen, a watcher | Before | After |
+|---|---|---|
+| Tonight | 1.2 s | 0.6 s |
+| Games | 2.5 s | 0.9 s |
+| Home | 1.4 s | 0.9 s |
+
+On a phone that has kept them (step 2), each is there in about half a second, and these are how long the line of light runs.
+
+## Step 5: a game being played
+
+- **ESPN's newest play is never waited for with one up to 20 seconds old in hand** (`KEPT_FINE_MS`): that one is served and the next asked
+  for behind it. It was up to 2.5 s a look. tests/sports-live-lines.test.js.
+- **Whether a week's pick is due** (Home's `sheetMoves`) still reads the sheet whole while a game on its season is being played (a card made
+  then isn't kept); that read went from about 26 trips in a row to 13, and never waits for ESPN as above.
+
+## Step 6: the first look after a release
+
+Making every card again costs a third to a half less of the server (Home for the player, cold: 1,060 ms of work here to 750; the hub 950
+to 500). A
+phone that has kept its pages shows them meanwhile. What was looked at and left:
+
+- **The old card standing while the new one is made: no.** A card's words are drawn by the new release's screens. `CARDS_FORMAT` is meant to
+  move when a card's shape does, but the engine's own hash has been catching the times nobody moved it, since a new hash makes every card
+  again; serving the old ones would turn a forgotten number into a page that fails for everyone's first look.
+- **The order of the warm-up** is already the cards looked at last, first, which with a couch of three is the order people come back.
