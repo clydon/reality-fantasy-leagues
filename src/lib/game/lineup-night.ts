@@ -130,8 +130,9 @@ export interface Compared<F extends NightFace = NightFace> {
 
 /** Two lineups side by side with the starters both have set apart (ownership in the compare). */
 export function compareOf<F extends NightFace>(a: { faces: F[] }, b: { faces: F[] }): Compared<F> {
-  const theirs = new Set(b.faces.map((f) => f.name));
-  const both = a.faces.filter((f) => theirs.has(f.name));
+  // Someone both have who pays each a different sum (one's captain) isn't shared: they're part of what decides it.
+  const theirs = new Map(b.faces.map((f) => [f.name, f.points]));
+  const both = a.faces.filter((f) => theirs.get(f.name) === f.points);
   const shared = new Set(both.map((f) => f.name));
   const mine = a.faces.filter((f) => !shared.has(f.name));
   const rest = b.faces.filter((f) => !shared.has(f.name));

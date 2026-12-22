@@ -1,15 +1,18 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, VenetianMask } from "lucide-react";
 import { Avatar } from "../ui/bars";
 import { Hearts } from "../ui/hearts";
 import type { LiveGames, LiveSeen, ScoreIt } from "../data";
 import { FoldButton, FoldCard, FoldGroup, FoldMark, JustNow, gameMark, useFolds, type FoldChange, type FoldItem, type FoldLineProps } from "../ui/fold";
+import { Check } from "lucide-react";
+import { FitLine } from "../ui/fit-line";
+import { Goals, GroupTag, MovedLine, StageTrack } from "./night-parts";
 import { CastFace, firstOf, segmentOfEvent } from "./live-view";
 import { signed } from "@/lib/game/glance";
 import { benchLeft, compareOf, reasonsOf, splitOf, splitWords } from "@/lib/game/lineup-night";
-import { CastCard, CastRail, tonightOf, type Going } from "./live-cast-card";
+import { CastCard, CastRail, momentsOf, tonightOf, type Going } from "./live-cast-card";
 import { BingoDoor } from "./bingo";
 import { SheetDoor } from "./questions";
 import { CallRows } from "./calls";
@@ -76,10 +79,20 @@ function Count({ value, delay }: { value: number; delay: number }) {
   return <>{fmt(shown)}</>;
 }
 
-function Card({ game, sc, results, onFace, fold, own = null }: { game: Game; sc: ScoreIt | null; results: LiveSeen[]; onFace?: (name: string) => void; fold: { onFold: () => void; just: boolean }; /** A game whose night is its own part (a sheet, a bank, a ranking, calls, a card; lane 7 part 5): drawn under the head, the standings under it. */ own?: React.ReactNode }) {
+function Card({ game, sc, results, onFace, fold, own: part = null }: { game: Game; sc: ScoreIt | null; results: LiveSeen[]; onFace?: (name: string) => void; fold: { onFold: () => void; just: boolean }; /** A game whose night is its own part (a sheet, a bank, a ranking, calls, a card; lane 7 part 5): drawn under the head, the standings under it. */ own?: React.ReactNode }) {
+  const goals = game.door?.goals ?? null;
+  // A game played on goals: tonight's, over its standings (lane 8 part 3, A5).
+  const own = part ?? (goals ? (
+    <div data-door-goals>
+      <p className="type-label flex justify-between text-muted-foreground">
+        Tonight&apos;s goals
+        {goals.some((g) => g.also.length) && <span style={{ marginRight: 48 }}>Also hit</span>}
+      </p>
+      <Goals list={goals} live />
+    </div>
+  ) : null);
   const rows = game.rows;
   const me = rows.find((r) => r.you) ?? null;
-  const max = Math.max(1, ...rows.map((r) => r.total));
   const pic = sc ? game.picture : null;
   // A lineup's card (Round 2i): the near table, one of them compared with you (tap anyone); the whole card folds in the stack (W2).
   // An Outlast team's is everyone's team at once (docs/design-round/outlast-live-card-journey.md): nothing to compare.
@@ -90,8 +103,10 @@ function Card({ game, sc, results, onFace, fold, own = null }: { game: Game; sc:
   // Seats cut or out of lives go last (lane 7 part 4's check: the cut line read over seats already out).
   const season0 = game.season.length ? game.season : rows;
   const season = season0.some((r) => r.out) ? [...season0].sort((a, b) => Number(!!a.out) - Number(!!b.out) || a.place - b.place) : season0;
+  // The bars are the season's, so their longest is too (in a lineup game `rows` are tonight's: every bar was full).
+  const max = Math.max(1, ...season.map((r) => r.total));
   // Head to head's door and a cut's have no choice to narrow to, so the whole ladder shows (lane 7 part 4).
-  const shown = near && !game.door?.tonight && !game.door?.cut && !season.some((r) => r.out) ? nearOf(season) : windowOf(near ? season : rows.some((r) => r.out) ? season : rows);
+  const shown = near && season.length > WINDOW && !game.door?.tonight && !game.door?.cut ? nearOf(season) : windowOf(near ? season : rows.some((r) => r.out) ? season : rows);
   // Where each row was: a row that moves slides to its new place first, then its bar and number move (move, bar, number).
   const was = useRef(new Map<string, number>());
   const [moving, setMoving] = useState(false);
@@ -115,7 +130,8 @@ function Card({ game, sc, results, onFace, fold, own = null }: { game: Game; sc:
   // The seats the next cut would take: the bottom of those still in, as the season stands.
   // Before anyone has a point nobody has a place (lane 5's end), and the cut would fall on a tie.
   // (A bank where everyone still has what they started with is level too: places once someone differs; the check.)
-  const scored = season.some((r) => r.total !== 0) && season.some((r) => r.total !== season[0].total);
+  const scored = game.life?.state !== "before" && season.some((r) => r.total !== 0) && season.some((r) => r.total !== season[0].total);
+  const decided = /^You've won/.test(game.door?.need ?? "");
   const cutting = new Set(door?.cut && scored ? season.filter((r) => !r.out).sort((a, b) => a.place - b.place).slice(-door.cut.out).map((r) => r.playerId) : []);
   const cutAt = door?.cut ? shown.findIndex((r) => cutting.has(r.playerId)) : -1;
   const BAND = 22;
@@ -126,7 +142,8 @@ function Card({ game, sc, results, onFace, fold, own = null }: { game: Game; sc:
   // A game that's over (a race won, the last one standing) is no draft of tonight: no "Early", nobody to compare with.
   const over = game.life?.state === "end";
   // No bars until someone has a point (the check: an empty track on your plate read as a full bar).
-  const barless = (door && !door.bars) || !scored;
+  // At the finale each name's line says the gap in words, and takes the bars' room (they ran over them).
+  const barless = (door && !door.bars) || !scored || season.some((r) => r.sub?.includes(" · "));
   // Whom you compare with: head to head's opponent tonight (no choice); else one the card shows, just above you (1st: the one below).
   const opponent = tonight?.vs ? (season.find((r) => r.name === tonight.vs && !r.you) ?? null) : null;
   const mine = me ? (shown.find((r) => r.you) ?? me) : null;
@@ -135,7 +152,9 @@ function Card({ game, sc, results, onFace, fold, own = null }: { game: Game; sc:
   // The preset: the seat just above you on points, else one level with you, else the one just below (one rule on every door).
   const rivals = shown.filter(other);
   const at = mine?.total ?? 0;
-  const above = rivals.filter((r) => r.total > at).sort((a, b) => a.total - b.total)[0] ?? rivals.find((r) => r.total === at) ?? rivals.filter((r) => r.total < at).sort((a, b) => b.total - a.total)[0] ?? null;
+  // (At the finale whoever can still take it: the one on top, or right behind you.)
+  const final = game.life?.state === "final" ? ([...rivals].sort((a, b) => a.place - b.place)[0] ?? null) : null;
+  const above = final ?? rivals.filter((r) => r.total > at).sort((a, b) => a.total - b.total)[0] ?? rivals.find((r) => r.total === at) ?? rivals.filter((r) => r.total < at).sort((a, b) => b.total - a.total)[0] ?? null;
   const vs = near && me && !over ? (tonight ? opponent : (rivals.find((r) => r.playerId === vsId) ?? above ?? season.find(other) ?? null)) : null;
   const teams = pic?.kind !== "team" && pic?.kind !== "picks" ? (door?.teams ?? null) : null;
 
@@ -145,7 +164,7 @@ function Card({ game, sc, results, onFace, fold, own = null }: { game: Game; sc:
       <header className="flex items-center gap-2">
         <b className="min-w-0 truncate text-row">{game.name}</b>
         {fold.just && <JustNow />}
-        {door?.bars === "finish" && door.to ? <span className="ml-auto flex-none text-detail text-muted-foreground">First to {door.to}</span> : null}
+        {door?.bars === "finish" && door.to && !door.need ? <span className="ml-auto flex-none text-detail text-muted-foreground">First to {door.to}</span> : null}
         {/* A pool's picks are settled by who goes home, never early or final (A14: the tag goes). */}
         {!over && (!picks || (pic?.kind === "picks" && pic.scored)) && (
           <span className="ml-auto flex flex-none items-center rounded-[2px] bg-secondary px-1.5 py-[2px] text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-muted-foreground">
@@ -155,9 +174,21 @@ function Card({ game, sc, results, onFace, fold, own = null }: { game: Game; sc:
         {(over || (picks && !(pic?.kind === "picks" && pic.scored))) && <span className="ml-auto" />}
         <FoldButton onFold={fold.onFold} label={game.name} />
       </header>
-      {door?.note && <p data-door-note className="mt-1 text-detail text-muted-foreground">{door.note}</p>}
+      {/* What makes you win at the finale, else what a rule did to tonight, in the ink (A4); the game's standing rules quiet under it. */}
+      {[door?.need ?? door?.rule, door?.need ? door.rule : null, ...(door?.rules ?? [])].map((x, i) => x && (
+        <p key={x} data-door-rule className={i ? "type-small mt-1 text-muted-foreground" : "type-body mt-1.5 font-semibold leading-snug [text-wrap:balance]"}>
+          {x}
+        </p>
+      ))}
+      {game.call && !over && game.picture?.kind !== "sheet" && (
+        <p data-door-call className="type-small mt-1 text-muted-foreground">
+          Your pick to win: {game.call.name.split(" ")[0]} · {game.call.out ? "out" : game.call.pays ? `pays ${num(game.call.pays)}` : "still in"}
+        </p>
+      )}
+      {door?.role && <Role role={door.role} />}
+      {door?.stages && door.stages.length > 1 && <StageTrack steps={door.stages} detail />}
       {own && <div className="mt-3">{own}</div>}
-      {picks && sc ? (
+      {picks && sc && !goals ? (
         <Picks picks={picks} livesOf={pic?.kind === "picks" ? (pic.livesOf ?? null) : null} scored={pic?.kind === "picks" && !!pic.scored} coop={pic?.kind === "picks" ? (pic.coop ?? null) : null} rows={season} sc={sc} onFace={onFace} />
       ) : team && sc ? (
         <Teams teams={team} rows={windowOf(rows, 4)} sc={sc} results={results} onFace={onFace} name={game.name} />
@@ -169,10 +200,10 @@ function Card({ game, sc, results, onFace, fold, own = null }: { game: Game; sc:
         // Head to head's night first (PFD R5): tonight's two lineups, the ladder under them.
         <div data-tonight-vs={vs.name} className="mt-3">
           <p className="type-label text-muted-foreground">Tonight · {vs.name}</p>
-          <Compare key={vs.playerId} pic={pic} me={me} vs={vs} sc={sc} onFace={onFace} rows={[me, vs]} everyone={season} lead />
+          <Compare key={vs.playerId} pic={pic} me={me} vs={vs} sc={sc} onFace={onFace} rows={[me, vs]} everyone={season} lead final={!!final && !decided} slots={door?.slotsBy ?? null} />
         </div>
       )}
-      {own && !tonight && <p className="type-label mt-4 text-muted-foreground">Standings</p>}
+      {(own || (door?.stages && !over)) && !tonight && <p className="type-label mt-4 text-muted-foreground">{door?.stages ? "Overall" : "Standings"}</p>}
       {tonight && (
         <p className="type-label mt-4 flex justify-between text-muted-foreground">
           <span>Standings</span>
@@ -180,7 +211,7 @@ function Card({ game, sc, results, onFace, fold, own = null }: { game: Game; sc:
           {!season.some((r) => r.ran) && <span>Won–lost–tied</span>}
         </p>
       )}
-      <ol className={`relative ${tonight || own ? "mt-1.5" : "mt-3"}`} style={{ height: shown.length * ROW + (cutAt >= 0 ? BAND : 0) + GAP }} aria-label={`${game.name} standings`}>
+      <ol className={`relative ${tonight || own || (door?.stages && !over) ? "mt-1.5" : "mt-3"}`} style={{ height: shown.length * ROW + (cutAt >= 0 ? BAND : 0) + GAP }} aria-label={`${game.name} standings`}>
         {cutAt >= 0 && door?.cut && (
           // The next cut (Knockouts): a Live Red rule and its episode in its own band, above the seats it would take.
           <li aria-label={`Cut after Episode ${door.cut.after}`} data-cut-line={door.cut.after} className="absolute inset-x-0 flex items-center gap-2 px-2" style={{ top: cutAt * ROW, height: BAND }}>
@@ -200,8 +231,14 @@ function Card({ game, sc, results, onFace, fold, own = null }: { game: Game; sc:
           >
             <span className={`type-num text-right text-num ${r.you ? "" : "text-muted-foreground"}`}>{r.out ? "Out" : scored ? `${r.place}${ord(r.place)}` : ""}</span>
             <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
-            <span className={`flex min-w-0 items-center gap-1.5 text-row ${r.you ? "font-extrabold" : ""}`}>
+            <span className={`flex min-w-0 flex-col justify-center text-row leading-tight ${r.you ? "font-extrabold" : ""}`}>
               <span className="truncate">{r.you ? "You" : r.name}</span>
+              {/* Their night, or what they need, in the game's own measure (A7); never cut. */}
+              {r.sub && !r.out && (
+                <small data-row-sub className="block font-normal text-muted-foreground">
+                  <FitLine sizes={[12, 11, 10]}>{r.sub}</FitLine>
+                </small>
+              )}
             </span>
             {pic?.kind === "team" ? (
               <span className={`text-right text-body-small font-bold ${r.you ? "" : "text-muted-foreground"}`}>{pic.players.find((p) => p.playerId === r.playerId)?.in ?? 0} in</span>
@@ -246,7 +283,7 @@ function Card({ game, sc, results, onFace, fold, own = null }: { game: Game; sc:
           {/* Six seats (l7-p10-wa-shape.md A12): each chip its whole name; past four the group scrolls under a fade, the cut-off chip in view. */}
           <div role="radiogroup" aria-label="Compare with" className="mt-1.5 flex overflow-x-auto rounded-[3px] bg-secondary [scrollbar-width:none] [&>*+*]:border-l [&>*+*]:border-border" style={rivals.length > 4 ? { maskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)" } : undefined}>
             {shown
-              .filter((r) => !r.you && !r.out)
+              .filter(other)
               .map((r) => (
                 <button
                   key={r.playerId}
@@ -264,8 +301,48 @@ function Card({ game, sc, results, onFace, fold, own = null }: { game: Game; sc:
           </div>
         </div>
       )}
-      {near && me && vs && sc && pic && !tonight && <Compare key={vs.playerId} pic={pic} me={me} vs={vs} sc={sc} onFace={onFace} rows={season} />}
+      {near && me && vs && sc && pic && !tonight && <Compare key={vs.playerId} pic={pic} me={me} vs={vs} sc={sc} onFace={onFace} rows={season} final={!!final && !decided} slots={door?.slotsBy ?? null} first={game.life?.state === "before"} />}
+      {/* Points a bounty moved tonight. */}
+      {!!door?.moved?.length && (
+        <ul data-door-moved className="mt-4 grid gap-3">
+          {door.moved.map((x) => (
+            <MovedLine key={x.label} x={x} />
+          ))}
+        </ul>
+      )}
+      {!!door?.changes?.length && <Changes list={door.changes} />}
     </section>
+  );
+}
+
+/** Whether you hold the secret role, behind a tap for everyone alike: the phone lies on the couch's table (lane 8 part 3, A11). */
+function Role({ role }: { role: { name: string; mine: boolean } }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <button type="button" data-door-role aria-expanded={shown} onClick={() => setShown((x) => !x)} className="nd-press flex min-h-11 items-center gap-2 text-detail font-semibold">
+      <VenetianMask aria-hidden className="size-4" />
+      {shown ? (role.mine ? `You're the ${role.name}` : `You're not the ${role.name}`) : "Show your role"}
+    </button>
+  );
+}
+
+/** What the game's own rules did this season (lane 8 part 3, A9): an episode, what happened and to whom, newest first; four, then how many
+ *  more. */
+function Changes({ list }: { list: { episodes: number[]; line: string }[] }) {
+  const eps = (xs: number[]) => (xs.length > 1 ? `Ep ${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : `Ep ${xs[0]}`);
+  return (
+    <div data-door-changes className="mt-4">
+      <p className="type-label text-muted-foreground">What changed this season</p>
+      <ul className="mt-1.5 grid gap-1.5">
+        {list.slice(0, 4).map((x) => (
+          <li key={x.line} className="flex gap-3 text-detail">
+            <span className="flex-none text-muted-foreground">{eps(x.episodes)}</span>
+            <span className="min-w-0">{x.line}</span>
+          </li>
+        ))}
+        {list.length > 4 && <li className="type-small text-muted-foreground">and {list.length - 4} earlier</li>}
+      </ul>
+    </div>
   );
 }
 
@@ -280,7 +357,7 @@ function TeamRows({ teams, rows, name }: { teams: NonNullable<NonNullable<Game["
         const words = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : (names[0] ?? "");
         return (
           <li key={t.id} data-team={t.id} data-you={t.you ? "1" : undefined} className={`grid min-h-11 grid-cols-[34px_auto_1fr_auto] items-center gap-2 rounded-[6px] px-2 py-1 ${t.you ? "chosen" : "border-b border-border"}`}>
-            <span className={`type-num text-right text-num ${t.you ? "" : "text-muted-foreground"}`}>{`${t.place}${ord(t.place)}`}</span>
+            <span className={`type-num text-right text-num ${t.you ? "" : "text-muted-foreground"}`}>{teams.some((x) => x.points !== teams[0].points) ? `${t.place}${ord(t.place)}` : ""}</span>
             <span className="flex -space-x-1.5">
               {people.slice(0, 3).map((r) => (
                 <Avatar key={r.playerId} id={r.userId ?? r.playerId} name={r.name} size={24} />
@@ -305,7 +382,7 @@ const reasonOf = (sc: ScoreIt, f: LineupFace) => {
   const words = reasonsOf(f).map((m) => (m.points > 0 && m.type && segmentOfEvent(sc, m.type)) || m.label);
   // A mixed night leads with its split, as the row says it ("+1 −0.5 · Immunity · Sat out a challenge"; the check: one face, one notation).
   const split = splitWords(f, signed);
-  return [split, ...words].filter(Boolean).join(" · ") || "Nothing yet";
+  return [f.captain ? `Captain ×${f.captain}` : null, split, ...words].filter(Boolean).join(" · ") || "Nothing yet";
 };
 
 /** Who else started someone (A7), said only where it matters: over the seats beyond the ones named; nothing in a game of two, or where
@@ -360,7 +437,7 @@ function Moments({ f, sc, owners, onFace }: { f: LineupFace; sc: ScoreIt; owners
 
 /** Yours against theirs (Round 2i; lane 7 part 10, l7-p10-wa-shape.md A5–A9): the two lineups' totals, the starters both have on one
  *  quiet line, the pairs that differ read across (each opens to its moments), then everyone's bench tonight. */
-function Compare({ pic, me, vs, sc, onFace, rows, everyone = rows, lead = false }: { pic: Picture; /** Every seat, for who else started someone (a head to head's `rows` are its two: "Also started by" named nobody). */ everyone?: Row[]; me: Row; vs: Row; sc: ScoreIt; onFace?: (name: string) => void; /** The bench table's seats, in the ladder's order. */ rows: Row[]; /** Head to head: the totals are the card's lead numbers. */ lead?: boolean }) {
+function Compare({ pic, me, vs, sc, onFace, rows, everyone = rows, lead = false, final = false, slots = null, first = false }: { /** Each side's group slots, the last pair (their points are in the totals). */ slots?: NonNullable<Game["door"]>["slotsBy"]; /** Before the first point: no benches of zeros. */ first?: boolean; /** The finale: the pairs that differ are what decides it. */ final?: boolean; pic: Picture; /** Every seat, for who else started someone (a head to head's `rows` are its two: "Also started by" named nobody). */ everyone?: Row[]; me: Row; vs: Row; sc: ScoreIt; onFace?: (name: string) => void; /** The bench table's seats, in the ladder's order. */ rows: Row[]; /** Head to head: the totals are the card's lead numbers. */ lead?: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   if (pic.kind !== "lineup") return null;
   const mine = pic.players.find((p) => p.playerId === me.playerId);
@@ -387,7 +464,9 @@ function Compare({ pic, me, vs, sc, onFace, rows, everyone = rows, lead = false 
       >
         <span className={`flex w-full items-center gap-2 ${right ? "flex-row-reverse" : ""}`}>
           <CastFace name={f.name} sc={sc} size={28} />
-          <b className="type-row min-w-0 flex-1">{firstOf(sc, f.name)}</b>
+          <b className="type-row min-w-0 flex-1">
+            <FitLine sizes={[15, 13.5, 12, 11]}>{firstOf(sc, f.name)}</FitLine>
+          </b>
           <span className={`type-num flex-none text-num-row ${f.points > 0 ? "" : "text-muted-foreground"}`}>{signed(f.points)}</span>
         </span>
         {/* Opened, the moments below say it (the check: "Nothing yet" over "Nothing has counted for Devin yet"). */}
@@ -432,6 +511,7 @@ function Compare({ pic, me, vs, sc, onFace, rows, everyone = rows, lead = false 
           )}
         </div>
       )}
+      {n > 0 && final && shared && <p className="type-label mt-3 text-muted-foreground">It comes down to</p>}
       {n > 0 && (
         <div className="mt-2 grid grid-cols-2 gap-x-1.5">
           {Array.from({ length: n }, (_, i) => {
@@ -459,19 +539,44 @@ function Compare({ pic, me, vs, sc, onFace, rows, everyone = rows, lead = false 
           })}
         </div>
       )}
-      <BenchTonight pic={pic} rows={rows} sc={sc} />
+      {slots && (slots[me.playerId]?.length || slots[vs.playerId]?.length) ? (
+        <div data-compare-slots className="mt-1.5 grid grid-cols-2 gap-1.5">
+          {[slots[me.playerId], slots[vs.playerId]].map((list, side) => (
+            <div key={side} className="grid gap-1">
+              {(list ?? []).map((s, i) => (
+                <div key={i} className={`rounded-[4px] bg-secondary p-2 ${side ? "text-right" : ""}`}>
+                  <span className={`flex items-center gap-2 ${side ? "flex-row-reverse" : ""}`}>
+                    <span className="type-row min-w-0 flex-1">{s.group ? <SlotName s={s} right={!!side} /> : `No ${s.word}`}</span>
+                    <span className={`type-num flex-none text-num-row ${s.points > 0 ? "" : "text-muted-foreground"}`}>{s.group ? signed(s.points) : "–"}</span>
+                  </span>
+                  <small className="mt-1 block text-detail text-muted-foreground">{s.group ? `${s.word.charAt(0).toUpperCase()}${s.word.slice(1)} slot: ${s.members.map((m) => firstOf(sc, m.name)).join(", ")}` : "Empty slot"}</small>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {!first && <BenchTonight pic={pic} rows={rows} sc={sc} />}
     </div>
   );
 }
+
+const SlotName = ({ s, right }: { s: { group: string | null; colour: string | null }; right: boolean }) => (
+  <span className={`flex items-center gap-1.5 ${right ? "justify-end" : ""}`}>
+    {s.colour && <i aria-hidden className="size-2 flex-none rounded-[1px] outline-1 -outline-offset-1 outline-foreground/35" style={{ background: s.colour }} />}
+    {s.group}
+  </span>
+);
 
 /** Everyone's bench tonight (A9, bench-left): a row a seat in the ladder's order, its faces that scored with their points, then the
  *  rest by first name, and the bench's signed sum at the right (in the ink above 0). */
 function BenchTonight({ pic, rows, sc }: { pic: Extract<Picture, { kind: "lineup" }>; rows: Row[]; sc: ScoreIt }) {
   const seats = rows.flatMap((r) => {
     const seat = pic.players.find((p) => p.playerId === r.playerId);
-    return seat ? [{ r, seat }] : [];
+    // Someone with nobody on theirs has nothing to say.
+    return seat?.bench.length ? [{ r, seat }] : [];
   });
-  if (!seats.some((x) => x.seat.bench.length)) return null;
+  if (!seats.length) return null;
   return (
     <div data-bench-tonight className="mt-4">
       <p className="type-label text-muted-foreground">Bench</p>
@@ -533,13 +638,23 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
   const { did, groupDid, left } = tonightOf(results, sc);
   const groupOf = (n: string) => sc.cast.find((c) => c.name === n)?.group ?? null;
   const tagOf = (n: string) => did.get(n) ?? (groupOf(n) ? groupDid.get(groupOf(n)!) : undefined) ?? null;
-  const cols = Math.max(1, ...teams.map((t) => t.team.length));
+  // Four faces a line, each its whole name (lane 8 part 3, A8: at eight they read "Kri…", "IM…"); past four, whoever's gone is one line.
+  const COLS = 4;
+  const best = teams.some((t) => t.best);
+  // No places before anyone's apart (the ladder's rule).
+  const apart = rows.some((r) => r.total !== rows[0].total);
+  const over = teams.some((t) => t.team.some((f) => f.counted));
   return (
-    <ol className="mt-3 flex flex-col gap-1" aria-label={`${name}: everyone's team`}>
+    <>
+    {over && <p className="type-label mt-3 text-muted-foreground">How often each one counted</p>}
+    <ol className={`${over ? "mt-1.5" : "mt-3"} flex flex-col gap-1`} aria-label={`${name}: everyone's team`}>
       {rows.map((r) => {
         const t = teams.find((x) => x.playerId === r.playerId);
         if (!t) return null;
         const whose = r.you ? "yours" : `${r.name}'s`;
+        const gone = t.team.length > COLS ? t.team.filter((f) => f.outEp != null && !left.has(f.name) && !f.counted) : [];
+        // Whoever's still in first: they're the ones who can still score (someone going home tonight keeps their place).
+        const shown = t.team.filter((f) => !gone.includes(f)).sort((a, b) => Number(a.outEp != null && !left.has(a.name)) - Number(b.outEp != null && !left.has(b.name)));
         return (
           <li
             key={r.playerId}
@@ -549,15 +664,18 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
             className={`rounded-[8px] px-2 pb-2 pt-1.5 ${r.you ? "chosen" : "bg-secondary/60"}`}
           >
             <div className="grid grid-cols-[26px_24px_1fr_auto] items-center gap-2">
-              <span className={`type-num text-right text-num ${r.you ? "" : "text-muted-foreground"}`}>{`${r.place}${ord(r.place)}`}</span>
+              <span className={`type-num text-right text-num ${r.you ? "" : "text-muted-foreground"}`}>{apart ? `${r.place}${ord(r.place)}` : ""}</span>
               <Avatar id={r.userId ?? r.playerId} name={r.name} size={24} />
-              <b className={`truncate text-row ${r.you ? "font-extrabold" : "font-semibold"}`}>{r.you ? "You" : r.name}</b>
-              <span className={`text-right text-row tabular-nums ${r.you ? "font-extrabold" : ""}`}>
+              <span className="min-w-0 leading-tight">
+                <b className={`block truncate text-row ${r.you ? "font-extrabold" : "font-semibold"}`}>{r.you ? "You" : r.name}</b>
+                {r.sub && <small data-row-sub className="block text-detail text-muted-foreground">{r.sub}</small>}
+              </span>
+              <span className={`flex items-baseline gap-2 text-right text-row tabular-nums ${r.you ? "font-extrabold" : ""}`}>
                 <Count value={r.total} delay={300} />
               </span>
             </div>
-            <ul className="mt-1.5 grid gap-1 pl-1" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 72px))` }}>
-              {t.team.map((f) => {
+            <ul className="mt-1.5 grid gap-1 pl-1" style={{ gridTemplateColumns: `repeat(${COLS}, minmax(0, 72px))` }}>
+              {shown.map((f) => {
                 const tonight = left.has(f.name);
                 const out = f.outEp != null || tonight;
                 const tag = tonight ? null : out ? null : tagOf(f.name);
@@ -570,7 +688,7 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
                       data-out={out ? (tonight ? "tonight" : "1") : undefined}
                       disabled={!onFace}
                       onClick={onFace ? () => onFace(f.name) : undefined}
-                      aria-label={`${f.name}, ${whose}, ${tonight ? "out tonight" : out ? `out in episode ${f.outEp}` : "still in"}${tag ? `, ${tag} tonight` : ""}`}
+                      aria-label={`${f.name}, ${whose}, ${tonight ? "out tonight" : out ? `out in episode ${f.outEp}` : "still in"}${f.counted ? `, counted ${f.counted.n} of ${f.counted.of} episodes` : best && !out ? `, ${signed(f.points)} tonight${f.counts ? ", counting" : ""}` : tag ? `, ${tag} tonight` : ""}`}
                       className="nd-press flex w-full min-w-0 flex-col items-center gap-0.5 rounded-[6px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
                     >
                       {/* Out: grey under a scrim of the row's own ground (the plate's ink on yours), so it never tints. */}
@@ -578,14 +696,30 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
                         <CastFace name={f.name} sc={sc} size={44} />
                         {out && <i aria-hidden className={`absolute inset-0 rounded-[4px] ${r.you ? "bg-[#121018]/45" : "bg-card/60"} ${tonight ? "animate-in fade-in duration-700 motion-reduce:animate-none" : ""}`} />}
                       </span>
-                      <b className={`block w-full truncate text-center text-[12.5px] leading-tight ${out ? (r.you ? "opacity-60" : "text-muted-foreground") : ""}`}>{first}</b>
+                      <b className={`block w-full text-center text-[12.5px] leading-tight ${out ? (r.you ? "opacity-60" : "text-muted-foreground") : ""}`}>
+                        <FitLine sizes={[12.5, 11.5, 10.5]}>{first}</FitLine>
+                      </b>
+                      {/* Whose place they fill, where the team is one from each (never their tribe now: a swap moves them). */}
+                      {f.slot && !out && <GroupTag word={f.slot.word} colour={f.slot.colour} />}
                       <span className="flex h-[17px] w-full justify-center">
-                        {tonight ? (
+                        {f.counted ? (
+                          <small className="block text-detail leading-[17px] text-muted-foreground">
+                            {f.counted.n} of {f.counted.of}
+                          </small>
+                        ) : best && !out ? (
+                          // Tonight's number, a tick where it counts.
+                          <small className={`flex items-center gap-0.5 text-detail leading-[17px] ${f.counts ? "" : "text-muted-foreground"}`}>
+                            {f.counts && <Check aria-hidden className="size-3" strokeWidth={3.5} />}
+                            <b className="type-num">{signed(f.points)}</b>
+                          </small>
+                        ) : tonight ? (
                           <small className="out-wipe block max-w-full truncate rounded-[3px] bg-live px-1 text-badge font-bold leading-[17px] text-live-foreground">Out tonight</small>
                         ) : out ? (
                           <small className={`block truncate text-[11.5px] leading-[17px] ${r.you ? "opacity-70" : "text-muted-foreground"}`}>Ep {f.outEp}</small>
                         ) : tag ? (
-                          <small className={`block max-w-full truncate rounded-[3px] px-1 text-badge font-bold leading-[17px] animate-in fade-in slide-in-from-bottom-1 duration-300 motion-reduce:animate-none bg-quiet-tag uppercase text-muted-foreground`}>{tag}</small>
+                          <small className="block max-w-full rounded-[3px] bg-quiet-tag px-1 text-badge font-bold uppercase leading-[17px] text-muted-foreground animate-in fade-in slide-in-from-bottom-1 duration-300 motion-reduce:animate-none">
+                            <FitLine sizes={[11, 10, 9]}>{tag}</FitLine>
+                          </small>
                         ) : null}
                       </span>
                     </button>
@@ -593,10 +727,12 @@ function Teams({ teams, rows, sc, results, onFace, name }: { teams: Team[]; rows
                 );
               })}
             </ul>
+            {gone.length > 0 && <p className="mt-1 pl-1 text-detail text-muted-foreground">Out: {gone.map((f) => firstOf(sc, f.name)).join(", ")}</p>}
           </li>
         );
       })}
     </ol>
+    </>
   );
 }
 
@@ -639,12 +775,14 @@ function Picks({ picks, livesOf, scored = false, coop = null, rows, sc, onFace }
                   ? "Not answered"
                   : "No pick"
                 : "Not yet";
+          // A run says how long each one's is: what puts one over another (the check: only bars said it).
+          const run = !livesOf && !scored && !coop && r.total > 0 ? `${num(r.total)} in a row` : null;
           return (
             <li key={p.playerId} data-pick={r.name} data-out={p.out ? "1" : undefined} className={`grid min-h-12 grid-cols-[28px_minmax(0,1fr)_auto_auto] items-center gap-2.5 py-1.5 ${r.you ? "chosen rounded-[6px] px-2" : "border-b border-border px-2 last:border-b-0"}`}>
               <Avatar id={r.userId ?? r.playerId} name={r.name} size={28} />
               <span className="min-w-0">
                 <b className={`block truncate text-row ${r.you ? "font-extrabold" : "font-semibold"}`}>{r.you ? "You" : r.name}</b>
-                <small className={`block truncate text-detail ${p.out ? "font-semibold text-live" : "text-muted-foreground"}`}>{p.out ? `${what} · went home` : what}</small>
+                <small className={`block truncate text-detail ${p.out ? "font-semibold text-live" : "text-muted-foreground"}`}>{p.out ? `${what} · went home` : [what, run].filter(Boolean).join(" · ")}</small>
                 {/* The extras they still hold, on a line of their own (never cut beside two picks). */}
                 {p.extra && !p.out && <small data-pick-extra className="block text-detail text-muted-foreground">{p.extra.charAt(0).toUpperCase()}{p.extra.slice(1)}</small>}
               </span>
@@ -853,7 +991,7 @@ export function LiveStack({ night, n, games: all, sc, cast = null, calls, after,
           own={
             cast && g.picture?.kind === "sheet" ? (
               <div data-game-door="sheet">
-                <SheetDoor target={{ seasonId: cast.seasonId, leagueId: g.leagueId, episode: n, game: g.name }} gone={[...(sc?.gone ?? []).map((x) => ({ name: x.name, episode: x.episode })), ...(sc ? [...tonightOf(cast.results, sc).left].map((name) => ({ name, episode: n })) : [])]} />
+                <SheetDoor target={{ seasonId: cast.seasonId, leagueId: g.leagueId, episode: n, game: g.name }} gone={[...(sc?.gone ?? []).map((x) => ({ name: x.name, episode: x.episode })), ...(sc ? [...tonightOf(cast.results, sc).left].map((name) => ({ name, episode: n })) : [])]} night={momentsOf(cast.results, sc)} />
               </div>
             ) : cast && (g.picture?.kind === "card" || g.picture?.kind === "calls") ? (
               <div data-game-door={g.picture.kind}>

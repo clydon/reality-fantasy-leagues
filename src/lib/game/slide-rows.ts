@@ -92,6 +92,27 @@ export function ruleLine(view: LeagueState, ep: Episode, me: string): string | n
   return null;
 }
 
+/** What a game's own rules did this season, newest first (lane 8 part 3, the door's "What changed this season"): a double night and who
+ *  chose it, each bounty and whom it moved, the secret role once it's out. From the viewer's own copy, so never past their mark. */
+export function seasonChanges(view: LeagueState, me: string): { episodes: number[]; line: string }[] {
+  const cfg = S.BountyLogic.of(view);
+  const out: { episode: number; line: string }[] = [];
+  for (const ep of [...(view.episodes ?? [])].sort((a, b) => b.number - a.number)) {
+    if (!S.inPlay(view, ep.number) || !S.episodeHasResults(ep)) continue;
+    const rule = ruleLine(view, ep, me);
+    if (rule) out.push({ episode: ep.number, line: rule.replace(" tonight", "") });
+    const moved = cfg ? S.BountyLogic.episodeLines(view, ep, cfg) : null;
+    const seats = moved ? [...moved].filter(([, v]) => v).sort((a, b) => b[1] - a[1]) : [];
+    if (!moved) continue;
+    const who = [...new Set(S.BountyLogic.votesAt(view, ep).map(([, t]) => t))].map((id) => first(castOf(view, id)?.name)).filter(Boolean);
+    out.push({ episode: ep.number, line: !seats.length ? `Bounty on ${andList(who)}: nobody gained` : `Bounty on ${andList(who)}: ${seats.map(([pid, v]) => `${nameOf(view, pid, me)} ${v > 0 ? "+" : "\−"}${Math.abs(r1(v))}`).join(", ")}` });
+  }
+  // The same thing on several nights is one line ("Ep 5, 6 and 12").
+  const by = new Map<string, number[]>();
+  for (const x of out) by.set(x.line, [x.episode, ...(by.get(x.line) ?? [])]);
+  return [...by].map(([line, episodes]) => ({ episodes, line }));
+}
+
 interface PoolRow {
   episode: number;
   castawayId: string | null;
@@ -150,18 +171,27 @@ export interface StageStep {
   key: string;
   name: string;
   state: "done" | "now" | "next";
+  /** The watch along's door (lane 8 part 3): its episodes ("Ep 1 to 4", "From Ep 5"), and once it's over who won it ("Jordan won"). */
+  when?: string;
+  won?: string;
 }
 
-/** A game in stages' track at an episode: each of its own stages, done, on tonight, or still to come. */
+/** A game in stages' track at an episode: each of its own stages, done, on tonight, or still to come; its episodes where they're known,
+ *  and who won one that's over. */
 export function stageTrack(view: LeagueState, n: number): StageStep[] {
   if (!S.StageLogic.on(view)) return [];
   return S.StageLogic.standings(view)
     .filter((s) => !s.side && !s.alongside)
-    .map((s, i) => ({
-      key: s.key,
-      name: s.name || `Stage ${i + 1}`,
-      state: s.from != null && s.from <= n && (s.to == null || s.to >= n) ? ("now" as const) : s.over || (s.to != null && s.to < n) ? ("done" as const) : ("next" as const),
-    }));
+    .map((s, i) => {
+      const won = s.over ? (view.players ?? []).filter((p) => (s.rows as { playerId: string; place: number }[]).some((r) => r.playerId === p.id && r.place === 1)) : [];
+      return {
+        key: s.key,
+        name: s.name || `Stage ${i + 1}`,
+        state: s.from != null && s.from <= n && (s.to == null || s.to >= n) ? ("now" as const) : s.over || (s.to != null && s.to < n) ? ("done" as const) : ("next" as const),
+        ...(s.from != null ? { when: s.to == null ? `From Ep ${s.from}` : s.to > s.from ? `Ep ${s.from} to ${s.to}` : `Ep ${s.from}` } : {}),
+        ...(won.length ? { won: won.length > 1 ? `${andList(won.map((p) => first(p.name)))} tied` : `${first(won[0].name)} won` } : {}),
+      };
+    });
 }
 
 /** One of an episode's goals (a card of moments, score.only 'card'): who of yours hit it, who else on the couch did, what it paid. */
@@ -173,16 +203,40 @@ export interface GoalRow {
   points: number;
 }
 
+/** Who a seat has on an episode's goals: its picks, else its lineup. */
+const goalPicks = (view: LeagueState, ep: Episode, pid: string): string[] => {
+  const p = S.pickEmPickFor(view, ep.id, pid) as { castawayId: string; more?: string[] } | null;
+  return p?.castawayId ? [p.castawayId, ...(p.more ?? [])] : S.activeRosterLineupFor(view, ep.id, pid);
+};
+
+/** How many of the episode's goals each seat has hit, as the game counts them (`once`: a goal once a night; else each of its people's hits
+ *  counts), and each of its people (lane 8 part 3, the watch along's row and ladder); null for a game with no card, or none chosen yet. */
+export function goalCounts(view: LeagueState, ep: Episode): { of: number; once: boolean; seats: Map<string, { hit: number; people: { name: string; hit: number }[] }> } | null {
+  const card = S.ActiveRosterLogic.cardAt(view, ep.number);
+  if (!card?.length) return null;
+  const evs = S.ActiveRosterLogic.episodeEvents(view, ep) as { castawayId?: string; type: string }[];
+  const did = new Map(card.map((g) => [g.id, new Set(evs.filter((e) => e.type === g.id && e.castawayId).map((e) => e.castawayId!))]));
+  const once = S.ActiveRosterLogic.hits(view) === "objective";
+  const seats = new Map(
+    (view.players ?? []).map((p) => {
+      const ids = goalPicks(view, ep, p.id);
+      const people = ids.flatMap((id) => {
+        const c = castOf(view, id);
+        return c ? [{ name: c.name, hit: card.filter((g) => did.get(g.id)!.has(id)).length }] : [];
+      });
+      return [p.id, { hit: once ? card.filter((g) => ids.some((id) => did.get(g.id)!.has(id))).length : people.reduce((t, x) => t + x.hit, 0), people }];
+    })
+  );
+  return { of: card.length, once, seats };
+}
+
 /** The episode's goals, the ones you hit first, in the card's order; null for a game with no card, or none chosen yet. */
 export function goalsOf(view: LeagueState, ep: Episode, me: string): GoalRow[] | null {
   const card = S.ActiveRosterLogic.cardAt(view, ep.number);
   if (!card?.length) return null;
   const say = momentNamer(view);
   const evs = S.ActiveRosterLogic.episodeEvents(view, ep) as { castawayId?: string; type: string }[];
-  const picks = (pid: string): string[] => {
-    const p = S.pickEmPickFor(view, ep.id, pid) as { castawayId: string; more?: string[] } | null;
-    return p?.castawayId ? [p.castawayId, ...(p.more ?? [])] : S.activeRosterLineupFor(view, ep.id, pid);
-  };
+  const picks = (pid: string): string[] => goalPicks(view, ep, pid);
   const mine = picks(me);
   const others = (view.players ?? []).filter((p) => p.id !== me && !p.ghost && p.active !== false).map((p) => ({ id: p.id, ids: picks(p.id) }));
   const once = S.ActiveRosterLogic.hits(view) === "objective";

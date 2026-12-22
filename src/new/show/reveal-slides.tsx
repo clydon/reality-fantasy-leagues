@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Check, Heart, ListOrdered, Ticket, VenetianMask, X } from "lucide-react";
+import { Heart, ListOrdered, Ticket } from "lucide-react";
 import { Hearts } from "../ui/hearts";
 import type { RevealSlide } from "@/lib/game/episode-view";
 import type { GameView } from "@/lib/game/game-view";
@@ -11,6 +11,7 @@ import { gameMark } from "../ui/fold";
 import { Avatar } from "../ui/bars";
 import { usePeopleLook } from "./people-look";
 import { Face } from "./parts";
+import { AlsoHead, GroupTag, Goals, MovedLine, NightRow, SlotLine, StageTrack, Tile, toneOf } from "./night-parts";
 import { signed } from "@/lib/game/lineup-view";
 import { splitOf } from "@/lib/game/lineup-night";
 import { recordWords } from "@/lib/game/glance";
@@ -224,7 +225,6 @@ function Note({ children }: { children: React.ReactNode }) {
   );
 }
 
-type Person = { id: string; name: string };
 const NB = "\u00a0";
 
 /** Points no row carries (predictions, the rest), quiet, so the rows add up to the night. */
@@ -267,110 +267,6 @@ function Why({ items, most = 6 }: { items: { label: string; points: number }[] |
       })}
       {more > 0 && `${more} more`}
     </>
-  );
-}
-
-/** A row's tile, 40 px: a face, else a word ("Yes"), else empty; `mark` a tick or a cross on its corner, landing in turn. */
-function Tile({ photo, name, word = null, out = false, mark = null, at = 0, colour = null }: { photo?: string | null; name?: string | null; word?: React.ReactNode; out?: boolean; mark?: "right" | "wrong" | null; at?: number; colour?: string | null }) {
-  return (
-    <span className="relative size-10 flex-none">
-      {name ? (
-        <Face src={photo ?? null} name={name} className={`size-10 rounded-[3px] ${out ? "grayscale" : ""}`} />
-      ) : (
-        <b className="type-row grid size-10 place-items-center rounded-[3px] bg-secondary" style={colour ? { background: colour, color: "#0b0a10" } : undefined}>
-          {word}
-        </b>
-      )}
-      {mark && (
-        <i
-          aria-hidden
-          className={`absolute -bottom-1 -right-1 grid size-[18px] place-items-center rounded-full motion-safe:animate-[chip-land_.3s_cubic-bezier(.16,1,.3,1)_both] ${mark === "right" ? "bg-good text-good-foreground" : "bg-edge text-foreground"}`}
-          style={{ animationDelay: `${300 + at * 250}ms` }}
-        >
-          {mark === "right" ? <Check className="size-3" strokeWidth={4} /> : <X className="size-3" strokeWidth={4} />}
-        </i>
-      )}
-    </span>
-  );
-}
-
-/** A group's name in its own colour (a tribe): a square of it, then the word. */
-function GroupTag({ word, colour }: { word: string; colour?: string | null }) {
-  return (
-    <small className="type-small inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground">
-      {colour && <i aria-hidden className="size-2 flex-none rounded-[1px]" style={{ background: colour }} />}
-      {word}
-    </small>
-  );
-}
-
-/**
- * The slide's one row (lane 8 part 1, l8-p1-slide-shape.md A1), for anything of yours that night: a starter, a pick, an answer, a goal, a
- * tribe slot, points a rule moved. A 40 px tile; what it asked, the name, why; who else chose it; what it paid, at the ladder's right
- * edge. Names and reasons wrap, never cut.
- */
-function NightRow({ tile, ask = null, name, tag = null, also = null, verb = "Also started by", amount = null, tone = "up", dim = false, sr = null, data, children }: { tile: React.ReactNode; ask?: string | null; name: React.ReactNode; tag?: { word: string; colour?: string | null } | null; also?: { people: Person[]; colour: (id: string) => string } | null; verb?: string; amount?: string | null; tone?: "up" | "flat"; dim?: boolean; sr?: string | null; data?: string; children?: React.ReactNode }) {
-  return (
-    <li data-reveal-row={data ?? ""} className="flex items-start gap-3">
-      <span className={dim ? "opacity-55" : ""}>{tile}</span>
-      <span className="min-w-0 flex-1">
-        {ask && <small className="type-small block text-muted-foreground">{ask}</small>}
-        <span className="flex items-baseline gap-2">
-          <span className={`min-w-0 flex-1 ${dim ? "text-muted-foreground" : ""}`}>
-            <b className="type-row">{name}</b>
-            {tag && (
-              <span className="ml-1.5">
-                <GroupTag word={tag.word} colour={tag.colour} />
-              </span>
-            )}
-          </span>
-          {also && also.people.length > 0 && (
-            <span className="flex flex-none self-center" role="img" aria-label={`${verb} ${also.people.map((y) => first(y.name)).join(" and ")}`}>
-              {also.people.slice(0, 4).map((y, i) => (
-                <span key={y.id} className={i ? "-ml-1.5" : ""}>
-                  <Avatar id={y.id} name={y.name} size={18} colour={also.colour(y.id)} />
-                </span>
-              ))}
-            </span>
-          )}
-          <b className={`type-num min-w-10 flex-none text-right text-num-row ${tone === "flat" || dim ? "text-muted-foreground" : "text-foreground"}`}>{amount}</b>
-        </span>
-        {children && <small className="type-small block text-muted-foreground">{children}</small>}
-        {sr && <span className="sr-only">{sr}</span>}
-      </span>
-    </li>
-  );
-}
-
-// Points lost are said by their minus, in the ink the pluses have: red is for leaving (DESIGN.md).
-const toneOf = (n: number) => (n === 0 ? ("flat" as const) : ("up" as const));
-
-/** What the faces beside a row are, said once over their column (the check's cold read: every reader stopped on them). */
-function AlsoHead({ children }: { children: React.ReactNode }) {
-  return (
-    <li className="-mb-1.5 flex justify-end">
-      <small className="text-badge font-bold uppercase text-muted-foreground" style={{ marginRight: 40 + 8 }}>
-        {children}
-      </small>
-    </li>
-  );
-}
-
-/** A tribe slot's night: the tribe in its colour, its people, its points; an empty one says so. */
-function SlotLine({ x }: { x: NonNullable<NonNullable<RevealSlide["lineup"]>["slots"]>[number] }) {
-  return (
-    <NightRow data="slot" tile={<Tile word={x.group ? x.group.charAt(0) : ""} colour={x.colour} />} name={x.group ?? `Your ${x.word} slot is empty`} dim={!x.group} amount={x.group ? signed(x.points) : null} tone={toneOf(x.points)}>
-      {x.group ? `Your ${x.word}: ${x.members.map((m) => first(m.name)).join(", ")}` : null}
-    </NightRow>
-  );
-}
-
-/** Points a rule moved ("Bounty on Linnea · Voted out by your Maggie"), as a row beside yours. */
-function MovedLine({ x }: { x: NonNullable<RevealSlide["moved"]>[number] }) {
-  return (
-    <NightRow data="moved" tile={<Tile photo={x.photo} name={x.face} out={x.out} word={<VenetianMask aria-hidden className="size-5" />} />} name={x.label} amount={signed(x.points)} tone={toneOf(x.points)}>
-      {x.line}
-    </NightRow>
   );
 }
 
@@ -475,54 +371,6 @@ function Answers({ list }: { list: NonNullable<NonNullable<RevealSlide["game"]>[
         );
       })}
     </ul>
-  );
-}
-
-/** An episode's goals (lane 8 part 1): each goal, who of yours hit it (their face and a tick), who else on the couch did, what it paid; a
- *  goal nobody of yours hit, quiet. */
-function Goals({ list }: { list: NonNullable<RevealSlide["goals"]> }) {
-  const look = usePeopleLook(list.flatMap((g) => g.also));
-  // A goal nobody on the couch hit says nothing about anyone: those share one quiet line.
-  const told = list.filter((g) => g.hit.length || g.also.length);
-  const none = list.filter((g) => !told.includes(g));
-  return (
-    <ul data-reveal-goals className="mt-5 grid gap-3 px-2.5">
-      {told.some((g) => g.also.length) && <AlsoHead>{told.some((g) => g.hit.length) ? "Also hit" : "Hit"}</AlsoHead>}
-      {told.map((g, i) => (
-        <NightRow
-          key={g.label}
-          data={g.hit.length ? "goal-hit" : "goal"}
-          tile={g.hit.length ? <Tile photo={g.hit[0].photo} name={g.hit[0].name} mark="right" at={i} /> : <Tile word={<X aria-hidden className="size-4 text-muted-foreground" strokeWidth={3} />} />}
-          name={g.label}
-          dim={!g.hit.length}
-          also={{ people: g.also, colour: look.colour }}
-          verb="Also hit by"
-          amount={g.hit.length ? signed(g.points) : null}
-        >
-          {g.hit.length ? g.hit.map((c) => first(c.name)).join(" and ") : "None of yours"}
-        </NightRow>
-      ))}
-      {none.length > 0 && (
-        <li className="type-small text-muted-foreground">
-          Nobody hit: {none.map((g) => g.label).join(" · ")}
-        </li>
-      )}
-    </ul>
-  );
-}
-
-/** A game in stages' track (lane 8 part 1): a bar a stage, done full, tonight's lit, those to come faint, each named under it. */
-function StageTrack({ steps }: { steps: NonNullable<RevealSlide["stages"]> }) {
-  return (
-    <ol data-reveal-stages className="mt-4 flex gap-2">
-      {steps.map((x) => (
-        <li key={x.key} className="min-w-0 flex-1" aria-current={x.state === "now" ? "step" : undefined}>
-          <i aria-hidden className={`block h-1 rounded-[1px] ${x.state === "now" ? "bg-foreground" : x.state === "done" ? "bg-muted-foreground" : "bg-secondary"}`} />
-          <span className={`type-small mt-1.5 block ${x.state === "now" ? "font-semibold text-foreground" : "text-muted-foreground"}`}>{x.name}</span>
-          <span className="sr-only">{x.state === "now" ? "Tonight" : x.state === "done" ? "Over" : "To come"}</span>
-        </li>
-      ))}
-    </ol>
   );
 }
 
@@ -964,11 +812,10 @@ export function EndPodium({ p, before = null }: { p: Podium; /** Said first on t
 }
 
 /** After the winners' slides, one "Your season": how many you won, a row a game, your finish big and who won. */
-export function YourSeasonSlide({ podiums, season }: { podiums: Podium[]; season: string }) {
+export function YourSeasonSlide({ podiums, season, all = false }: { podiums: Podium[]; season: string; /** Every game, once the stage is tapped (reveal.tsx: the stage is the button, so nothing in it can be one). */ all?: boolean }) {
   // Its first game's race was here (lane 2, 576 (m)) until every game's own slide drew how it went (lane 8 part 2). As many as the screen
   // holds over the end's buttons, your wins first.
   const h = useScreenH();
-  const [all, setAll] = useState(false);
   const most = Math.max(3, Math.floor((h - 400) / 57));
   const shown = !all && podiums.length > most ? podiums.slice(0, most - 1) : podiums;
   const won = podiums.filter(wonIt).length;
@@ -991,17 +838,9 @@ export function YourSeasonSlide({ podiums, season }: { podiums: Podium[]; season
           );
         })}
         {shown.length < podiums.length && (
-          <button
-            type="button"
-            data-season-more
-            onClick={(e) => {
-              e.stopPropagation();
-              setAll(true);
-            }}
-            className="nd-press type-row flex min-h-11 items-center border-t border-border text-left"
-          >
+          <span data-season-more className="type-row flex min-h-11 items-center border-t border-border">
             Show {podiums.length - shown.length} more games
-          </button>
+          </span>
         )}
       </div>
     </div>

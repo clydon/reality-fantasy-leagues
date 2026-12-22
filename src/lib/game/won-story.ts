@@ -152,7 +152,7 @@ function secretOf(g: GameView): Turn | null {
   if (!g.roles || !held.length) return null;
   const many = held.length > 1;
   const paid = held.every((h) => h.points === 0) ? "nothing" : `${and(held.map((h) => String(h.points)))} ${!many && held[0].points === 1 ? "point" : "points"}`;
-  return { words: `${and(held.map((h) => h.name))} ${many || held[0].you ? "were" : "was"} the ${g.roles.name}${many ? "s" : ""} all along \· it paid ${paid}`, who: held.map((h) => h.id) };
+  return { words: `${and(held.map((h) => h.name))} ${many || held[0].you ? "were" : "was"} the ${g.roles.name}${many ? "s" : ""} · it paid ${paid}`, who: held.map((h) => h.id) };
 }
 
 /** The game's story, or null with nobody to tell it about. `all`: the couch's other games on the season (a game in stages is its stages'

@@ -31,7 +31,7 @@
 // --real: Survivor 51 as it happened (its cast, exits, finalists and winner) from the Tonight round's local snapshot (realSeason).
 // --rules (lane 8 part 1, with --pairwise --pools): the reveal's rule witnesses, on the real season's own votes and tribes
 // (.ui-atlas/tonight-round/real-votes.json, local only: who voted for whom, each episode's tribes): W14 runs to 85 so the race lasts to
-// the finale, its bounties read those votes; W14b's top scorer plays Double points on Ep 5, 12 and 13; W15 starts two of its three, so a
+// the finale, its bounties read those votes; W14b's top scorer plays Double points on Ep 5, 6, 12 and 13; W15 starts two of its three, so a
 // bench lasts to the end; W17 cuts every four (Ep 12's is the last); W20's seats each hold a tribe; W21 Weekly Goals (the objectives base: five goals an
 // episode, three picks, most episodes won) and W22 One From Each (an Outlast that takes at least one from each starting tribe).
 // --through=7: the state's shape with results through another episode (a night whose votes research is sure of, for the bounty).
@@ -492,7 +492,7 @@ async function ruleWitnesses(pool, made, leagues, through) {
   // The top scorer's Double points on three nights, filed as the server files a choice (twists.ts).
   let who = null;
   await setState(pool, leagues.W14b, (s) => (who = s.players.find((p) => p.name.toLowerCase() === "jordan").id));
-  for (const n of [5, 12, 13]) await pool.query("INSERT INTO twist_choices (league_id, episode, player_id, twist, filed, how) VALUES ($1, $2, $3, 'double', true, 'chosen') ON CONFLICT (league_id, episode) DO NOTHING", [leagues.W14b, n, who]);
+  for (const n of [5, 6, 12, 13]) await pool.query("INSERT INTO twist_choices (league_id, episode, player_id, twist, filed, how) VALUES ($1, $2, $3, 'double', true, 'chosen') ON CONFLICT (league_id, episode) DO NOTHING", [leagues.W14b, n, who]);
   // The real tribes, an episode at a time (the swap in Ep 4).
   const tribed = (s) => {
     s.tribes = snap.tribes.map((t, i) => ({ id: `zt_t${i}`, name: t.name, color: t.color }));
@@ -524,6 +524,13 @@ async function ruleWitnesses(pool, made, leagues, through) {
   const records = await slotRecordsFor(pool, S.migrateLeagueState(w20));
   const on = records?.get(4)?.end.groups ?? [];
   const e5 = on.length ? w20.episodes.find((e) => e.number === 5) : null;
+  // And for the next episode, from the groups going into it, while the show is still in them (the watch along's slot, lane 8 part 3).
+  const next = records?.get(through)?.end;
+  if (next?.divided && next.groups.length)
+    await setState(pool, leagues.W20, (s) => {
+      const ep = s.episodes.find((e) => e.number === through + 1);
+      if (ep) ep.groupSlots = Object.fromEntries(people.map((w, i) => [s.players.find((p) => p.name.toLowerCase() === w).id, { 0: next.groups[i % next.groups.length] }]));
+    });
   if (e5) await setState(pool, leagues.W20, (s) => (s.episodes.find((e) => e.number === 5).groupSlots = Object.fromEntries(people.map((w, i) => [s.players.find((p) => p.name.toLowerCase() === w).id, { 0: on[i % on.length] }]))));
   // W21, the objectives base as Start a game makes it, on Lineup League's own moments: each seat's three picks lean to who did the most.
   const raw = require("../../src/lib/game/start-gallery/bases.json");
@@ -961,6 +968,12 @@ async function settle(pool, world, { who = "alex" } = {}) {
       for (const c of [...live.filter((c) => !before.includes(c.id)), ...live]) {
         r = await me.call("PUT", `${base}/picks`, { playerId: pid, castawayId: c.id });
         if (r.status === 200) break;
+      }
+      // A game of several picks a night (Weekly Goals' three): the rest beside the first.
+      const each = S.gameOf(s).get?.each ?? 1;
+      if (r?.status === 200 && each > 1) {
+        const more = (await me.call("PUT", `${base}/picks`, { playerId: pid, castawayIds: [...new Set([...live.filter((c) => !before.includes(c.id)), ...live].map((c) => c.id))].slice(0, each) }));
+        if (more.status === 200) r = more;
       }
     } else if (m.kind === "lineup" && base && pid) {
       const last = [...s.episodes].filter((e) => e.number < m.episode).sort((a, b) => b.number - a.number).map((e) => e.lineups?.[pid]).find((l) => l?.length);

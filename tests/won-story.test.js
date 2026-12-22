@@ -114,8 +114,8 @@ test("lives add up: a buyback where it happened, a mulligan spent, two lives on 
 test("a secret role is said once it's out: who, and what it paid", () => {
   const nights = { ann: [3, 5], bo: [4, 1] };
   const of = (holders, you) => wonStory(game({ nights, you, roles: { name: "Traitor", holders } }), [], W).secret;
-  assert.deepEqual(of([{ playerId: "bo", points: 14 }], "ann"), { words: "Bo was the Traitor all along \· it paid 14 points", who: ["bo"] });
-  assert.equal(of([{ playerId: "ann", points: 0 }], "ann").words, "You were the Traitor all along \· it paid nothing");
+  assert.deepEqual(of([{ playerId: "bo", points: 14 }], "ann"), { words: "Bo was the Traitor · it paid 14 points", who: ["bo"] });
+  assert.equal(of([{ playerId: "ann", points: 0 }], "ann").words, "You were the Traitor · it paid nothing");
   assert.equal(wonStory(game({ nights }), [], W).secret, undefined);
 });
 

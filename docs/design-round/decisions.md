@@ -4991,6 +4991,47 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-21 · Lane 8, part 3: the watch along's row and door, the games that said nothing of their own (grid-8; BACKLOG 622)
+
+Intent l8-p3-wa-intent.md (intent:articulate), PFD l8-p3-wa-pfd.md (solve), Impeccable shape l8-p3-wa-shape.md (A1 to A12); the check
+l8-p3-critique.md (16/28, seven heuristics apply), l8-p3-pfd-eval.md (43 before, 68 after, both before the batch), l8-p3-cold-read.md, then one
+batch. Story https://claude.ai/artifact/Pic61uDVQ1zEWmgZyK5bGo. Both columns are closed: 39 cells (283 open to 244).
+
+- **One order on both.** The row's line: what the game's own rule did, then the standing while it fits (watch-line.ts; a part that doesn't
+  fit goes whole, a word is never cut). Under each face one thing, in the game's measure. The door: what makes you win or what a rule did,
+  the game's own part, everyone with a small line under each name.
+- **Goals** are the slide's own rows (night-parts.tsx, shared): hit, by whom, who else did, what each paid, then the ones still to come.
+  They're counted as the game counts them (each pick's hit, or a goal once), so "3 goals · Riley has 4".
+- **Stages:** the track with who won a finished one; tonight's lineup is the stage's; tonight counts in the overall (BACKLOG 579's last
+  piece). The row names both numbers: "3rd in New draft · 4.5 behind overall".
+- **What a tribe is for:** "for Toka" under a face; a tribe you hold is a cell where the bench was (a bench never counts, the tribe does) and the
+  last pair of the compare. It scores as the night goes, while the tribes are as they went in; a swap tonight waits for the results.
+- **What an answer pays, beside who else said it:** "wins immunity · only you", "Sam too", "2 of 3 said it". Settled answers come first, on the row
+  and in the door, with their mark and what they paid.
+- **The finale says what has to happen** (finale-need.ts, pure, tested): "You win if you outscore Jordan by more than 6 from here", "First to 85: you
+  need 10.5, Jordan needs 4.5", "You win if your pick stays and Sam's doesn't". Under each name what tonight added and what's left to make
+  up. Where the night can't close the gap: "You've won it: nobody can catch you", "Can't win it now", "Nobody left". Nothing where it isn't sure.
+- **A secret role is behind a tap**, "Show your role", the same for everyone: the phone lies on the table (the shape's A11, changed by the check).
+- **Named choices, the defaults taken (the user can overturn them):**
+  - Episodes won stand as the night began; tonight's points say who's ahead in this one ("+1.5 tonight · leading").
+  - With the need in words at the finale, the ladder drops its bars and gives the line their room.
+  - The tick on who counts in best ball is the ink's, not green: it sat beside a minus.
+  - Whoever's still in comes first on a team, in the row and the door (it was the draft's order).
+- **Wrong before this part, found by the checks and fixed:** every season bar in a lineup game was full (measured against tonight's points); a person
+  asked for by name ("Who wins immunity?") was marked wrong as soon as anyone won it; "Immunity" sat under everyone who sat the challenge
+  out; Bank Night's row had last week's bank and called a settled bet open; a captain's double was in the total and nowhere on the card;
+  one of four players was left off every lineup ladder; a bounty's votes and a chosen twist reached the watch along only once the
+  league was written again.
+- **The end slides' three fixes** (the main session): a life bought back and a mulligan drawn where they happened, so the hearts add up; who the
+  Traitor was and what it paid, over the turning point; "You led from Ep 3 on" where the winner led most of the season. "Show 16 more games" is
+  the stage's own tap, since a button can't sit in a button.
+- **Lane 7's words** (5b1523fb) reach these views at the merge. first-night.ts is theirs already, copied whole; modules.ts isn't, so until then a chip
+  can say "Tied 1st" over 1st and 2nd.
+
+Checks: tsc; eslint clean on the touched source files; the unit files 3,506 of 3,508 (2 skipped, 0 failing), new tests/finale-need.test.js (8
+cases) and tests/watch-line.test.js; scoring-shapes every read the same against 752f11e9. No engine, scoring or rulebook code changed, so
+no long checks.
+
 ## 2026-12-21 · Lane 8, part 2: the reveal's end slides (grid-8; the main session, 8:10 PM: "two-thirds empty")
 
 A season's end was "YOU WON", three small faces and a black screen. Impeccable alone (bolder, then the craft floor), as the note asked: no
