@@ -21,7 +21,7 @@ import { games } from "./show-space";
 import { bioOf, propertyViews, propsOf, seasonCastProperties, type CastPropertyView } from "./cast-props";
 import { showTable } from "@/lib/stats/show";
 import { pluralWord } from "@/lib/game/show-words";
-import { phasesFrom, seasonBlocks } from "./phase-starts";
+import { phasesFrom, seasonBlocks, type SeasonBook } from "./phase-starts";
 import { once } from "./request-once";
 import type { StatsTable } from "@/lib/stats/table";
 
@@ -114,8 +114,9 @@ async function bookOf(row: { id: string; blocks: unknown; aliases: unknown }, ma
   return { blocks, aliases: row.aliases as StatsBook["aliases"] };
 }
 
-/** The season's rules as blocks, read once a request: the facts and the turning points both ask. */
-const blocksOf = (seasonId: string) => once(`blocks:${seasonId}`, () => seasonBlocks(seasonId));
+/** The season's rules as blocks, read once a request: the facts and the turning points both ask. `row`: its rulebook, already read. */
+const blocksOf = (seasonId: string, row: Awaited<ReturnType<typeof seasonRulebook>> = null) =>
+  once<SeasonBook>(`blocks:${seasonId}`, async () => (row?.blocks ? { blocks: row.blocks as RulebookBlocks, compiled: row.compiled ?? null, phaseStarts: row.phaseStarts ?? {} } : seasonBlocks(seasonId)));
 
 /** The facts a viewer's stats are counted from, and how to name and score them. */
 export async function seasonFactsFor(user: SessionUser, seasonId: string, couchId: string | null): Promise<SeasonFactsFor> {
@@ -149,6 +150,8 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
   let settings: Partial<LeagueSettings>;
   let book: StatsBook;
   let view: LeagueState | null = null;
+  // The season's own rulebook, where naming the moments read it already: its phases come from the same row.
+  let seasonRow: Awaited<ReturnType<typeof seasonRulebook>> = null;
   if (game && state) {
     const { rows } = await pool.query("SELECT player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2", [game.leagueId, user.id]);
     view = StateLogic.GhostLogic.viewFor(state, rows[0]?.player_id ?? null, Number.isFinite(mark) ? mark : null);
@@ -158,8 +161,10 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
     const row = await rulebookForLeague(pool, { leagueId: game.leagueId, settings: state.settings });
     const format = StateLogic.formatOf(view);
     book = row?.blocks ? await bookOf(row, mark) : rulebookFor(format.id, format.data);
+    if (row?.blocks && row.ownerKind === "season" && row.seasonId === seasonId) seasonRow = row;
   } else {
     const row = await seasonRulebook(pool, seasonId);
+    if (row?.blocks) seasonRow = row;
     const format = await resolveFormat(pool, season.format ?? null);
     settings = row?.compiled
       ? { rulebook: { data: row.compiled, reader: row.reader } as LeagueSettings["rulebook"] }
@@ -169,7 +174,7 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
 
   // The season's results, or (none accepted yet) the game's own as you've seen them. Once the phase that ends the groups has begun (the
   // merge), everyone still in is on one, recorded or not (one-group.ts), so a watcher's cast reads as a player's does.
-  const phases = await blocksOf(seasonId).catch(() => null);
+  const phases = await blocksOf(seasonId, seasonRow).catch(() => null);
   const over = phases ? groupsOverOf(phases.blocks, phases.phaseStarts) : [];
   // A group in the couch's games' own colour, so every read draws it alike.
   const colours = Object.fromEntries((view?.tribes ?? []).map((t) => [t.name.toLowerCase(), t.color]));

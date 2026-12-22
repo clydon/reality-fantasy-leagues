@@ -23,6 +23,7 @@ import { pointsPerLine } from "./bingo";
 import { isKnockedOut, publicMediaSrc } from "./selectors";
 import { scoredEpisodes, teamEpisodeBreakdown } from "./team-episode-breakdown";
 import { momentNamer } from "./moment-names";
+import { telling, toldItems } from "./episode-view";
 import { castWeeks, leagueWeek, lockedMatchup, sideBetHistory, statWeeksOf, type CastWeeks, type SideBetHistory, type WeekGame } from "./week-view";
 
 // One of your season games on a show, as the new design's show space reads it (docs/PLAN-new-design.md step 1):
@@ -1008,6 +1009,8 @@ function weeksOrLines(view: LeagueState, playerId: string): LineupWeek[] {
 }
 
 export function weeksOf(view: LeagueState, playerId: string): LineupWeek[] {
+  // The why (and its points) names nothing that tells a still-in castaway's secret role (toldItems); the points stay the game's own.
+  const tells = telling(view);
   return [...scoredEpisodes(view)]
     .sort((a, b) => a.number - b.number)
     .map((ep) => {
@@ -1016,7 +1019,7 @@ export function weeksOf(view: LeagueState, playerId: string): LineupWeek[] {
         episode: ep.number,
         total: b.total,
         predictions: b.predictions,
-        started: b.started.map((l) => { const why = whyOf(l.items); return { id: l.c.id, points: l.points, why, whyPts: why.map((w) => l.items.filter((i) => i.label === w).reduce((t, i) => t + i.points, 0)) }; }),
+        started: b.started.map((l) => { const items = toldItems(l.items, (t) => tells(l.c, t)); const why = whyOf(items); return { id: l.c.id, points: l.points, why, whyPts: why.map((w) => items.filter((i) => i.label === w).reduce((t, i) => t + i.points, 0)) }; }),
         bench: b.benched.map((l) => ({ id: l.c.id, points: l.points })),
       };
       if (b.captain && b.started.some((l) => l.c.id === b.captain)) week.captain = { id: b.captain, times: b.captainTimes };
@@ -1047,12 +1050,14 @@ function cardDays(view: LeagueState, next: number | null): { next: CardDay | nul
  *  earned, and why), oldest first. Only scored episodes, so nobody's picks show before their episode has results. */
 function pickWeeksOf(view: LeagueState, playerId: string): LineupWeek[] {
   const nameOf = momentNamer(view);
+  const tells = telling(view);
+  const held = (id: string) => { const c = view.castaways.find((x) => x.id === id); return (type: string) => !!c && tells(c, type); };
   return [...scoredEpisodes(view)]
     .sort((a, b) => a.number - b.number)
     .map((ep) => {
       const sc = StateLogic.ActiveRosterLogic.episodeScore(view, ep, playerId) as { total: number; lines: { castawayId: string; points: number }[] };
       const evs = StateLogic.ActiveRosterLogic.episodeEvents(view, ep) as { castawayId?: string; type: string }[];
-      const why = (id: string) => whyOf(evs.filter((e) => e.castawayId === id).map((e) => ({ label: nameOf(e.type), points: StateLogic.ActiveRosterLogic.eventPoints(view, e, ep.number) as number })));
+      const why = (id: string) => whyOf(toldItems(evs.filter((e) => e.castawayId === id).map((e) => ({ type: e.type, label: nameOf(e.type), points: StateLogic.ActiveRosterLogic.eventPoints(view, e, ep.number) as number })), held(id)));
       return { episode: ep.number, total: sc.total, predictions: 0, started: sc.lines.map((l) => ({ id: l.castawayId, points: l.points, why: why(l.castawayId) })), bench: [] };
     })
     .filter((w) => w.started.length > 0);

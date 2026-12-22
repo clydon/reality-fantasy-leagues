@@ -177,3 +177,52 @@ test("a deed only the secret role does is as secret as its name: a murder, an of
   assert.deepEqual(now.cast.map((c) => c.counts), [{ standout: 1 }, { undercover: 1 }]);
   assert.ok(!JSON.stringify(now.cast[0]).includes("inPlainSight"));
 });
+
+// Production's couch on The Traitors (2026-12-21): the game's own views named what the stats held back.
+test("a game's views name no moment that tells a still-in castaway's secret role, and count its points all the same", () => {
+  const { gameView } = jiti("../src/lib/game/game-view.ts");
+  const { factsOf } = jiti("../src/lib/game/waiver-view.ts");
+  const { teamSeasonOf } = jiti("../src/lib/game/team-season.ts");
+  const names = ["Ada Moss", "Bea Lund", "Cy Vale", "Dee Orr", "Eli Poe", "Fay Kim", "Gus Lee", "Hal Ito", "Ivy Fox", "Jo Day", "Kit Roe", "Lou Ash"];
+  const traitors = {
+    id: "t", showId: "traitors", showName: "Test", seasonName: "Test", episodeCount: EPISODES, scoringEvents: [],
+    players: data.players, castaways: names.map((name, i) => ({ key: `c${i}`, name, placement: i + 1, exitEpisode: i + 1, exitMethod: "Banished" })),
+  };
+  const state = S.migrateLeagueState(JSON.parse(JSON.stringify(buildDemoState(traitors, "active-roster", 5))));
+  const me = state.players[0].id;
+  const ep = state.episodes.find((e) => e.number === 3);
+  // Someone of yours who goes home in Ep 5: still in at 3, gone at 5.
+  const eli = state.castaways.find((c) => c.name === "Eli Poe");
+  ep.lineups[me] = [eli.id, ...(ep.lineups[me] ?? []).filter((id) => id !== eli.id)].slice(0, 3);
+  for (const [i, type] of ["onMurderShortlist", "declinedRecruitment", "accusedAtRoundTable"].entries()) ep.scoringEvents.push({ id: `s${i}`, type, castawayId: eli.id });
+  const game = { leagueId: "g", name: "g", gameType: "active-roster", gameName: "Weekly Lineup", yourRole: "member" };
+  const secret = /murder|recruit|traitor/i;
+  const read = (seen) => {
+    const g = gameView(game, state, me, seen, () => null);
+    const cw = g.castWeeks;
+    const i = cw.episodes.indexOf(3);
+    return {
+      points: cw.points[eli.id][i],
+      sum: (cw.moments.of[eli.id]?.[i] ?? []).reduce((t, m) => t + m[1], 0),
+      moments: (cw.moments.of[eli.id]?.[i] ?? []).map(([l]) => cw.moments.keys[l]),
+      labels: cw.moments.labels,
+      line: g.table.find((r) => r.you).weeks.find((w) => w.episode === 3).started.find((s) => s.id === eli.id),
+      season: teamSeasonOf(g.table, me).find((x) => x.id === eli.id),
+      tag: factsOf(S.GhostLogic.viewFor(state, me, seen))("Eli Poe").tag,
+    };
+  };
+  const still = read(3);
+  // Its points as one line that names nothing, so the week adds up ("+6" beside "Nothing recorded" would be false).
+  assert.deepEqual([...still.moments].sort(), ["accusedAtRoundTable", "toldLater"]);
+  assert.ok(still.line.why.includes("Told once they've left"), still.line.why.join());
+  assert.equal(still.sum, still.points, "the week's lines add up to its points");
+  assert.ok(!still.labels.some((l) => secret.test(l)), still.labels.join());
+  assert.equal(still.line.why.length, still.line.whyPts.length);
+  for (const said of [...still.line.why, still.season.why?.label ?? "", still.tag ?? ""]) assert.ok(!secret.test(said), said);
+  const gone = read(5);
+  assert.deepEqual([...gone.moments].sort(), ["accusedAtRoundTable", "declinedRecruitment", "onMurderShortlist"]);
+  assert.ok(gone.line.why.some((w) => secret.test(w)) && gone.line.why.length === gone.line.whyPts.length);
+  assert.ok(secret.test(gone.tag), gone.tag);
+  assert.equal(still.points, gone.points, "the points are the game's either way");
+  assert.equal(still.line.points, gone.line.points);
+});

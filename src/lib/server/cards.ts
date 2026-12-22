@@ -92,7 +92,8 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // a pool's and couch teams' how at the end (lane 7 part 12). 23, on two branches at once: a game that ended before its season asks for
 // nothing (tonight-motion); `plays` (Home's hero), and the standing's words' new facts (redesign, lane 7 part 13).
 // 24: another merge's. 25: the merge of the two 23s raised it, so a card made by either is made again.
-export const CARDS_FORMAT = 25;
+// 26: a game's view names no moment that tells a still-in castaway's secret role (its weeks' moments and a starter's why).
+export const CARDS_FORMAT = 26;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).
