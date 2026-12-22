@@ -190,6 +190,8 @@ async function main() {
       const v = (q.body?.questions ?? [])[0];
       ok(v?.verdict?.state === "known", `settled: ${v?.ask}`, JSON.stringify(v?.verdict ?? q.status));
     }
+    const lines = await p.locator("[data-call-chat-line]").allTextContents();
+    ok(lines.length === rows.length && !lines.some((x) => /No result/.test(x)), "...and every call says how it came out", lines.join(" | "));
     await shoot("10-settled");
 
     // The switch.
