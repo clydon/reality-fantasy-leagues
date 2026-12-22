@@ -1,0 +1,281 @@
+// A fix to an episode's results, end to end on the real routes (src/lib/server/result-fixes.ts; docs/PLAN-episodes-tab.md part 2), with a
+// stand-in bot (fake-bot.js): what it would do before it's sent (and nothing written), sent and agreed with, in part, kept, couldn't tell,
+// the bot away, carried to ChatGPT, taken back, joined, by hand, overruled both ways, in one game only and back, a second opinion; and who
+// may do which. Every total and every result is as it was at the end.
+//
+//   node scripts/dev-test/episodes-lab-world.js up --stage=complete
+//   BASE=http://localhost:3031 node scripts/dev-test/check-result-fixes.js [--only=sent,link]
+//
+// The server on the world's clock (tonight-lab-world.js's header), its bot's address blank. zt people only. Exits 1 on a failure.
+require("dotenv").config({ path: ".env.local", quiet: true });
+const fs = require("fs");
+const path = require("path");
+const { Pool } = require("pg");
+const { api, BASE } = require("./browser");
+const Fake = require("./fake-bot");
+const S = require("../../src/lib/game/state-logic.js");
+
+const DB = process.env.AUTH_DATABASE_URL || "";
+if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("a local database only");
+const W = JSON.parse(fs.readFileSync(path.join(".ui-atlas", "ti", "world.json"), "utf8"));
+const only = (process.argv.find((a) => a.startsWith("--only=")) || "").slice(7).split(",").filter(Boolean);
+let bad = 0;
+const check = (ok, what, more) => {
+  if (!ok) bad++;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${what}${ok || more === undefined ? "" : `  (${JSON.stringify(more).slice(0, 500)})`}`);
+};
+const EP = 8;
+const [KRISTIN, CRISTIAN, JELLY] = ["Kristin Flickinger", "Cristian Chavez", "Jelly Loblack"];
+
+(async () => {
+  const pool = new Pool({ connectionString: DB });
+  const bot = await Fake.start();
+  const headers = { "x-gys-bot": bot.url };
+  const url = `/api/seasons/${W.seasonId}/fixes?couch=${W.couchId}`;
+  const people = {};
+  for (const who of ["alex", "riley", "sam", "casey"]) people[who] = await api({ user: `zt_nd_${who}`, pass: "zt-pass-12345", headers });
+  // Alex's other couch plays the season too: out of the way, so theirs is the only one, but for the part about two couches.
+  const extra = (on) => pool.query("UPDATE leagues SET deleted_at = CASE WHEN $2 THEN NULL ELSE now() END WHERE settings->>'showId' = $3 AND NOT (id = ANY($1::uuid[]))", [Object.values(W.leagues), on, W.show.slug]);
+  const post = (who, body) => people[who].call("POST", url, body);
+  const read = async (who) => (await people[who].call("GET", url)).body;
+  const record = async (who = "alex") => (await people[who].call("GET", `/api/seasons/${W.seasonId}/record?couch=${W.couchId}`)).body;
+  const fact = async (name, type) => (await record()).facts.find((f) => f.ep === EP && f.name === name && f.type === type);
+  /** Everything a fix could move: each result that counts, each ruling, each player's total in each game. */
+  const picture = async () => {
+    const d = (await pool.query("SELECT id, status, applied, units FROM season_decisions WHERE season_id = $1 AND status = 'accepted' ORDER BY id", [W.seasonId])).rows;
+    const r = (await pool.query("SELECT league_id, decision_id, keeps FROM league_rulings WHERE league_id = ANY($1::uuid[]) ORDER BY 1, 2", [Object.values(W.leagues)])).rows;
+    const l = (await pool.query("SELECT id, name, state FROM leagues WHERE id = ANY($1::uuid[]) ORDER BY id", [Object.values(W.leagues)])).rows;
+    return { results: JSON.stringify(d), rulings: JSON.stringify(r), totals: Object.fromEntries(l.map((x) => [x.name, Object.fromEntries(S.computeScores(x.state).map((p) => [x.state.players.find((q) => q.id === p.playerId)?.name, Math.round(p.total * 100) / 100]))])) };
+  };
+  const same = (a, b) => a.results === b.results && a.rulings === b.rulings && JSON.stringify(a.totals) === JSON.stringify(b.totals);
+  const diff = (a, b) => Object.entries(b.totals).flatMap(([g, t]) => Object.entries(t).filter(([p, v]) => v !== a.totals[g][p]).map(([p, v]) => `${g}|${p}|${Math.round((v - a.totals[g][p]) * 100) / 100}`)).sort();
+  /** The bot answers each statement by who it's about. */
+  const answers = (by, more = {}) => (prompt) => JSON.stringify({ claims: [...prompt.matchAll(/^([A-Z])\. (.+)$/gm)].map(([, id, words]) => { const who = Object.keys(by).find((n) => words.includes(n)); return { id, answer: by[who] ?? "unknown", why: more.why ?? `${who} is what the page says.`, pages: ["https://insidesurvivor.com/ep8"] }; }) });
+  const settled = async (id, who = "alex") => {
+    for (let i = 0; i < 120; i++) {
+      const f = (await read(who)).fixes.find((x) => x.id === id);
+      if (f && f.state !== "checking") return f;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    throw new Error("never settled");
+  };
+  const run = async (name, fn) => {
+    if (only.length && !only.includes(name)) return;
+    const at = await picture();
+    bot.asked.length = 0;
+    bot.down = false;
+    try {
+      await fn(at);
+    } catch (e) {
+      check(false, `${name}: ${e.message}`, e.stack?.split("\n")[1]);
+    }
+    check(same(at, await picture()), `${name}: everything's back as it was`, diff(at, await picture()));
+  };
+  try {
+    await pool.query("DELETE FROM result_fixes WHERE season_id = $1", [W.seasonId]);
+    await pool.query("DELETE FROM result_opinions WHERE season_id = $1", [W.seasonId]);
+    await extra(false);
+    const takes = async (...who) => Promise.all(who.map(async (n) => ({ id: (await fact(n, "idolPlayed")).id, name: n, type: "idolPlayed" })));
+    const about = { type: "idolPlayed", names: [KRISTIN, CRISTIAN] };
+    const first = await read("alex");
+    console.log(`alex settles by hand for ${first.hand}; runs ${first.runs.map((r) => r.name).join(", ")}; sam ${(await read("sam")).hand}; bot ${first.bot}`);
+
+    await run("sent", async (at) => {
+      const body = { episode: EP, verb: "moment", about, takes: await takes(KRISTIN, CRISTIAN), puts: [] };
+      const would = await post("riley", { action: "try", ...body });
+      check(would.status === 200, "sent: what it would do is said first", would.body);
+      check(same(at, await picture()), "sent: trying it writes nothing");
+      bot.answer = answers({ [KRISTIN]: "no", [CRISTIAN]: "no" }, { why: "They only played a Shot in the Dark." });
+      bot.delayMs = 1500;
+      const sent = await post("riley", { action: "send", ...body });
+      check(sent.status === 200, "sent: a player sends it", sent.body);
+      const now = (await read("sam")).fixes.at(-1);
+      check(now.state === "checking" && now.by[0].name === "Riley", "sent: the couch sees it being checked, and who sent it", now);
+      const f = await settled(sent.body.id, "riley");
+      check(f.state === "fixed" && f.how === "bot" && f.by[0].you, "sent: our bot agreed, so it's fixed", f);
+      check(f.why === "They only played a Shot in the Dark." && f.pages.includes("https://insidesurvivor.com/ep8"), "sent: why, and the page", [f.why, f.pages]);
+      const p = bot.asked[0].prompt;
+      check(/Played an idol or advantage/.test(p) && !/idolPlayed/.test(p) && /https?:\/\//.test(p), "sent: asked in the show's words, with the pages it came from");
+      const flat = (o) => o.games.flatMap((g) => g.players.map((x) => `${g.name}|${x.name}|${x.delta}`)).sort();
+      const after = await picture();
+      const mine = new Set(would.body.games.map((g) => g.name));
+      check(JSON.stringify(flat(would.body)) === JSON.stringify(diff(at, after).filter((x) => mine.has(x.split("|")[0]))), "sent: it did what it said it would", [flat(would.body), diff(at, after)]);
+      check(JSON.stringify(flat(f.moved)) === JSON.stringify(flat(would.body)), "sent: and says what it moved", f.moved);
+      check(!(await fact(KRISTIN, "idolPlayed")) && !!(await fact(JELLY, "idolPlayed")), "sent: the record has it off, and Jelly's still there");
+      const again = await post("riley", { action: "send", ...body });
+      check(again.status === 409, "sent: the same again is refused: it's changed since", again);
+      const h = (await pool.query("SELECT text, undo FROM admin_changes WHERE entity_id = $1 AND undo->>'fixId' = $2", [W.seasonId, f.id])).rows[0];
+      check(/Episode 8 fixed from the Episodes tab: 2 taken out · Riley sent it, our bot agreed/.test(h?.text), "sent: the desk's History has it", h?.text);
+      check((await post("sam", { action: "overrule", id: f.id, to: "back" })).status === 403, "sent: a player can't put it back by hand");
+      const back = await post("alex", { action: "overrule", id: f.id, to: "back" });
+      check(back.status === 200 && (await read("alex")).fixes.find((x) => x.id === f.id).state === "back", "sent: whoever runs the season can", back.body);
+      const u = (await pool.query("SELECT undone_at FROM admin_changes WHERE undo->>'fixId' = $1", [f.id])).rows[0];
+      check(!!u.undone_at, "sent: and History says it was undone");
+    });
+
+    await run("part", async () => {
+      bot.delayMs = 0;
+      bot.answer = answers({ [KRISTIN]: "no", [CRISTIAN]: "yes" });
+      const s = await post("alex", { action: "send", episode: EP, verb: "remove", about, takes: await takes(KRISTIN, CRISTIAN), puts: [] });
+      const f = await settled(s.body.id);
+      check(f.state === "fixed" && f.done.takes.length === 1 && f.done.takes[0].name === KRISTIN, "part: what it agrees with goes, the rest stays", f.done);
+      check(!!(await fact(CRISTIAN, "idolPlayed")), "part: Cristian's stays");
+      await post("alex", { action: "overrule", id: f.id, to: "back" });
+    });
+
+    await run("kept", async () => {
+      bot.answer = answers({ [KRISTIN]: "yes" }, { why: "Kristin did play one." });
+      const s = await post("riley", { action: "send", episode: EP, verb: "remove", about, takes: await takes(KRISTIN), puts: [] });
+      const f = await settled(s.body.id);
+      check(f.state === "kept" && f.sure && f.why === "Kristin did play one.", "kept: no change, and why", f);
+      const o = await post("alex", { action: "overrule", id: f.id, to: "fixed" });
+      const g = (await read("riley")).fixes.find((x) => x.id === f.id);
+      check(o.status === 200 && g.state === "fixed" && g.how === "hand" && g.settledBy.name === "Alex", "kept: overruled by whoever runs the season, by name", g);
+      await post("alex", { action: "overrule", id: f.id, to: "back" });
+      bot.answer = () => JSON.stringify({ claims: [{ id: "A", answer: "yes", why: "I remember it.", pages: [] }] });
+      const u = await settled((await post("riley", { action: "send", episode: EP, verb: "remove", about, takes: await takes(KRISTIN), puts: [] })).body.id);
+      check(u.state === "kept" && u.sure === false, "kept: said from memory is couldn't tell", u);
+      bot.answer = answers({ [KRISTIN]: "yes", [CRISTIAN]: "yes", [JELLY]: "yes" });
+      const c = await settled((await post("casey", { action: "send", episode: EP, verb: "check", about, takes: await takes(KRISTIN, CRISTIAN, JELLY), puts: [] })).body.id, "casey");
+      check(c.state === "kept" && c.verb === "check", "kept: a watcher has it checked again, and it stands", c);
+    });
+
+    await run("person", async (at) => {
+      const winner = (await record()).facts.find((f) => f.ep === 12 && f.type === "rewardWin" || (f.ep === 12 && /reward/i.test(f.type) && /win/i.test(f.type)));
+      const body = { episode: 12, verb: "person", about: { type: winner.type, names: [winner.name] }, takes: [{ id: winner.id, name: winner.name, type: winner.type }], puts: [{ name: "Devin Way", type: winner.type }] };
+      bot.answer = answers({ [winner.name]: "no", "Devin Way": "yes" });
+      const f = await settled((await post("riley", { action: "send", ...body })).body.id);
+      const rec = await record("riley");
+      const now = rec.facts.filter((x) => x.ep === 12 && x.type === winner.type);
+      check(f.state === "fixed" && now.length === 1 && now[0].name === "Devin Way", "person: Devin's now, and only his", now);
+      check(now[0].pages.map((i) => rec.pages[i]).includes("https://insidesurvivor.com/ep8"), "person: with the page that says so", now);
+      check(diff(at, await picture()).length > 0, "person: points moved");
+      await post("alex", { action: "overrule", id: f.id, to: "back" });
+    });
+
+    await run("exit", async () => {
+      const out = (await record()).facts.find((f) => f.ep === EP && f.kind === "elimination");
+      const type = `out:${out.method}`;
+      const body = { episode: EP, verb: "person", about: { type, names: [out.name] }, takes: [{ id: out.id, name: out.name, type }], puts: [{ name: JELLY, type }] };
+      const t = await post("alex", { action: "try", ...body });
+      check(t.status === 200 && t.body.games.length > 0, "exit: someone else going home is priced, places and all", t.body);
+      bot.answer = answers({ [out.name]: "yes", [JELLY]: "no" });
+      const f = await settled((await post("alex", { action: "send", ...body })).body.id);
+      check(f.state === "kept", "exit: neither moves unless both are right", f);
+      const way = await post("alex", { action: "send", hand: true, episode: EP, verb: "moment", about: { type, names: [out.name] }, takes: [{ id: out.id, name: out.name, type }], puts: [{ name: out.name, type: "out:Quit" }] });
+      const how = (await record()).facts.filter((x) => x.ep === EP && x.kind === "elimination" && x.name === out.name);
+      check(way.status === 200 && how.length === 1 && how[0].method === "Quit", "exit: how they left, changed in place", [way.body, how]);
+      await post("alex", { action: "overrule", id: way.body.id, to: "back" });
+    });
+
+    await run("away", async () => {
+      bot.down = true;
+      const s = await post("riley", { action: "send", episode: EP, verb: "remove", about, takes: await takes(KRISTIN), puts: [] });
+      await new Promise((r) => setTimeout(r, 6000));
+      let f = (await read("riley")).fixes.find((x) => x.id === s.body.id);
+      check(f.state === "checking" && !f.asking && (await read("riley")).bot === false, "away: still open, and nobody has it", f);
+      const j = await post("alex", { action: "send", episode: EP, verb: "remove", about, takes: await takes(KRISTIN), puts: [] });
+      f = (await read("riley")).fixes.find((x) => x.id === s.body.id);
+      check(j.body.id === s.body.id && f.by.length === 2, "away: someone else's same fix joins it", f.by);
+      await new Promise((r) => setTimeout(r, 5000));
+      const link = await post("riley", { action: "link", id: s.body.id });
+      const q = (await pool.query("SELECT body AS text FROM ai_briefs WHERE code = $1", [link.body.code])).rows[0]?.text ?? "";
+      const go = /Copy this exactly: (\S+)/.exec(q)?.[1];
+      const code = /^([A-Z]{2}) = Kristin/m.exec(q)?.[1];
+      check(!!go && !!code, "away: the question to carry has an address and a code", q.slice(0, 300));
+      const u = new URL(go);
+      const home = await people.riley.raw("GET", `${u.pathname}${u.search}&a=EP_${code}n`);
+      f = (await read("riley")).fixes.find((x) => x.id === s.body.id);
+      check(f.state === "fixed" && f.how === "link", "away: ChatGPT's answer settles it the same", [home.status, home.url, f]);
+      await post("alex", { action: "overrule", id: s.body.id, to: "back" });
+    });
+
+    await run("taken", async () => {
+      bot.answer = answers({ [KRISTIN]: "no" });
+      bot.delayMs = 4000;
+      const s = await post("riley", { action: "send", episode: EP, verb: "remove", about, takes: await takes(KRISTIN), puts: [] });
+      check((await post("sam", { action: "back", id: s.body.id })).status === 403, "taken: only whoever sent it takes it back");
+      const b = await post("riley", { action: "back", id: s.body.id });
+      await new Promise((r) => setTimeout(r, 6000));
+      const f = (await read("riley")).fixes.find((x) => x.id === s.body.id);
+      check(b.status === 200 && f.state === "back" && !!(await fact(KRISTIN, "idolPlayed")), "taken: the bot's answer comes back to nothing", f);
+      bot.delayMs = 0;
+    });
+
+    await run("couches", async (at) => {
+      await extra(true);
+      bot.down = true;
+      const body = { episode: EP, verb: "remove", about, takes: await takes(JELLY), puts: [] };
+      check((await read("alex")).hand === "couch", "couches: another couch plays it, so a hand settles its own games'");
+      const s = await post("alex", { action: "send", hand: true, ...body });
+      const f = (await read("alex")).fixes.find((x) => x.id === s.body.id);
+      const d = diff(at, await picture());
+      check(s.status === 200 && f.state === "checking" && !!s.body.batch, "couches: it's one couch's word until another agrees, or the bot does", [s.body, f]);
+      check(d.length > 0, "couches: their games have it at once", d);
+      check(!!(await pool.query("SELECT 1 FROM season_decisions WHERE id = $1 AND status = 'accepted'", [body.takes[0].id])).rowCount, "couches: the season's results wait");
+      await pool.query("INSERT INTO result_fix_people (fix_id, user_id, couch_id, by_hand) SELECT $1, $2, couch_id, true FROM leagues WHERE settings->>'showId' = $3 AND NOT (id = ANY($4::uuid[])) LIMIT 1", [s.body.id, W.users.sam, W.show.slug, Object.values(W.leagues)]);
+      const o = await post("alex", { action: "overrule", id: s.body.id, to: "fixed" });
+      const g = (await read("alex")).fixes.find((x) => x.id === s.body.id);
+      check(o.status === 200 && g.state === "fixed" && g.how === "hand", "couches: a second couch's word settles it for everyone", [o.body, g]);
+      const all = (await people.alex.call("GET", `/api/seasons/${W.seasonId}/changes?couch=${W.couchId}`)).body;
+      for (const b of new Set((JSON.stringify(all).match(/[0-9a-f-]{36}/g) ?? []).filter((x) => x === s.body.batch || x === o.body.batch))) await people.alex.call("POST", `/api/seasons/${W.seasonId}/changes/${b}/undo?couch=${W.couchId}`, {});
+      const change = (await pool.query("SELECT change_id FROM result_fixes WHERE id = $1", [s.body.id])).rows[0].change_id;
+      await extra(false);
+      const back = await post("alex", { action: "overrule", id: s.body.id, to: "back" });
+      check(back.status === 200 && !!change, "couches: and it's put back", back.body);
+    });
+
+    await run("here", async (at) => {
+      const game = first.runs.find((g) => g.name === "Lineup League");
+      const body = { episode: EP, verb: "remove", about, takes: await takes(JELLY), puts: [{ name: "Devin Way", type: "idolPlayed" }], only: [game.id] };
+      check((await post("sam", { action: "here", ...body })).status === 403, "here: a player can't");
+      const t = await post("alex", { action: "try", ...body });
+      const h = await post("alex", { action: "here", ...body });
+      check(h.status === 200, "here: changed in one game", h.body);
+      const d = diff(at, await picture());
+      check(d.length > 0 && d.every((x) => x.startsWith(game.name)), "here: only that game moved", d);
+      check(JSON.stringify(t.body.games.flatMap((g) => g.players.map((p) => `${g.name}|${p.name}|${p.delta}`)).sort()) === JSON.stringify(d), "here: as it said it would", [t.body.games, d]);
+      const r = await record();
+      check(!!r.facts.find((f) => f.ep === EP && f.name === JELLY && f.type === "idolPlayed").outIn, "here: the record says it doesn't count in that game");
+      const res = (await people.alex.call("GET", `/api/seasons/${W.seasonId}/results/${EP}?couch=${W.couchId}`)).body;
+      check(res.corrections.filter((c) => c.hereOnly).length === 2, "here: listed with the episode's changes", res.corrections);
+      const undo = await people.alex.call("POST", `/api/seasons/${W.seasonId}/changes/${h.body.batch}/undo?couch=${W.couchId}`, {});
+      check(undo.status === 200, "here: undone from Recent changes", undo.body);
+    });
+
+    await run("asked", async () => {
+      const riley = (await read("riley")) && W.users.riley;
+      const ask = await post("alex", { action: "ask", episode: EP, type: "idolPlayed", name: KRISTIN, of: riley });
+      const o = (await read("riley")).opinions.at(-1);
+      check(ask.status === 200 && o.who.you && o.from.name === "Alex" && o.answer === null, "asked: Riley sees who asked, and what", [ask.body, o]);
+      check((await post("sam", { action: "answer", id: o.id, answer: "no" })).status === 404, "asked: nobody answers for them");
+      await post("riley", { action: "answer", id: o.id, answer: "no", words: "Just a Shot in the Dark" });
+      const a = (await read("alex")).opinions.at(-1);
+      check(a.answer === "no" && a.words === "Just a Shot in the Dark", "asked: the answer comes back, and changes nothing", a);
+    });
+
+    await run("refused", async () => {
+      const no = async (who, body, status, what) => {
+        const r = await post(who, { action: "send", episode: EP, verb: "add", takes: [], puts: [], ...body });
+        check(r.status === status, `refused: ${what}`, r);
+      };
+      await no("riley", { puts: [{ name: "Nobody Here", type: "idolPlayed" }] }, 400, "someone not in the cast");
+      await no("riley", { puts: [{ name: JELLY, type: "wonTheLottery" }] }, 400, "a moment the show hasn't got");
+      await no("riley", { puts: [{ name: JELLY, type: "idolPlayed" }] }, 409, "what's there already");
+      await no("riley", { episode: 99, puts: [{ name: JELLY, type: "idolPlayed" }] }, 403, "an episode they haven't seen");
+      await no("sam", { hand: true, verb: "remove", takes: await takes(KRISTIN) }, 403, "a player, by hand");
+      await no("riley", { takes: [{ id: "own:x:8|event|jelly|idolPlayed", name: JELLY, type: "idolPlayed" }] }, 409, "one only a game has, for everyone");
+    });
+  } finally {
+    await extra(true).catch(() => {});
+    await pool.query("DELETE FROM result_fixes WHERE season_id = $1", [W.seasonId]).catch(() => {});
+    await pool.query("DELETE FROM result_opinions WHERE season_id = $1", [W.seasonId]).catch(() => {});
+    await bot.close();
+    await pool.end();
+  }
+  console.log(bad ? `${bad} FAILED` : "all passed", BASE);
+  process.exit(bad ? 1 : 0);
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

@@ -67,6 +67,8 @@ export interface Settled {
 }
 
 const lockKey = (seasonId: string, episode: number) => `facts:${seasonId}:${episode}`;
+/** One writer at a time on an episode's results, in the caller's transaction. */
+export const lockEpisode = (client: PoolClient, seasonId: string, episode: number) => client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [lockKey(seasonId, episode)]);
 
 /**
  * A full answer's facts, with "nobody went home" when it names nobody who left (step 6c): a full answer speaks for every
@@ -108,10 +110,11 @@ export async function submit(input: SubmitInput): Promise<{ researchId: string; 
   }
 }
 
-/** submit's work inside the caller's transaction (under the episode's lock, taken here): the catch-up's try runs it and rolls back. */
-async function submitIn(client: PoolClient, input: SubmitInput): Promise<{ researchId: string; settled: Settled; facts: string[] }> {
+/** submit's work inside the caller's transaction (under the episode's lock, taken here): the catch-up's try runs it and rolls back, and a
+ *  correction files what it puts in with it (fix-write.ts). */
+export async function submitIn(client: PoolClient, input: SubmitInput): Promise<{ researchId: string; settled: Settled; facts: string[] }> {
   {
-    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [lockKey(input.seasonId, input.episode)]);
+    await lockEpisode(client, input.seasonId, input.episode);
     const key = await seasonKey(client, input.seasonId);
     if (input.replaces) {
       await client.query(
@@ -392,7 +395,7 @@ export async function settleNow(seasonId: string, episode: number, before?: (cli
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [lockKey(seasonId, episode)]);
+    await lockEpisode(client, seasonId, episode);
     if (before) await before(client);
     const settled = await settle(client, seasonId, await seasonKey(client, seasonId), episode);
     await client.query("COMMIT");

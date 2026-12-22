@@ -73,6 +73,23 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("a local 
     for (const f of facts)
       n += (await pool.query("UPDATE season_decisions SET sources = $5, confidence = $6 WHERE season_id = $1 AND episode_number = $2 AND kind = $3 AND castaway_name = $4 AND ($3 <> 'event' OR event_type = $7)", [zt, f.e, f.k, f.n, f.sources, f.confidence, f.t])).rowCount;
     console.log(`[episodes-world] ${groups.length} tribe changes, sources on ${n} results`);
+    // The games' results as the season gave them, never their own: the fixture starts with them in, so the first sync would mark each one the
+    // game's already, and taking one out of the season would leave it there (a fix has to move it).
+    const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } });
+    const { applyDecision } = jiti("../../src/lib/game/decision-apply.ts");
+    const { rows: cast } = await pool.query("SELECT id, name FROM season_cast WHERE season_id = $1", [zt]);
+    const { rows: results } = await pool.query("SELECT * FROM season_decisions WHERE season_id = $1 AND status = 'accepted' ORDER BY episode_number, (kind = 'elimination') DESC, created_at", [zt]);
+    const { rows: leagues } = await pool.query("SELECT id, state FROM leagues WHERE settings->>'showId' = $1", [w.show.slug]);
+    let given = 0;
+    for (const l of leagues) {
+      for (const f of results) {
+        const { detail } = applyDecision(l.state, f, cast);
+        if (!detail?.preexisting) continue;
+        const { preexisting, ...row } = detail;
+        given += (await pool.query("INSERT INTO league_applied_decisions (league_id, decision_id, decided_at, detail) VALUES ($1, $2, $3, $4) ON CONFLICT (league_id, decision_id) DO UPDATE SET detail = EXCLUDED.detail, decided_at = EXCLUDED.decided_at", [l.id, f.id, f.decided_at, JSON.stringify(row)])).rowCount;
+      }
+    }
+    console.log(`[episodes-world] ${given} results the games have from the season, ${leagues.length} games`);
   } finally {
     await pool.end();
     await src.end();

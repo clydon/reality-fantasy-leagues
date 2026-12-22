@@ -12,6 +12,7 @@ import { notifyResearched } from "@/lib/server/push-events";
 import { fillsNextAt, runDueFill, tellAllReady } from "@/lib/server/season-fill";
 import { runNext, planRuns } from "@db/bot-research.js";
 import { catchUpsNextAt, runDueCatchUp } from "@/lib/server/catch-up";
+import { fixesNextAt, runDueFix } from "@/lib/server/result-fixes";
 import { askedBeforeRecaps, recapsNextAt, runDueRecaps } from "@/lib/server/episode-recaps";
 
 // The bot research clock (db/bot-research.js): the ask-AI bot's VM calls this, and each call runs at most
@@ -45,6 +46,9 @@ import { askedBeforeRecaps, recapsNextAt, runDueRecaps } from "@/lib/server/epis
 // those asks for the earliest season someone follows or plays whose newest aired episodes lack a write-up and headline
 // (`recaps`: its season and how many it filled), two hours after an episode ends; `next` counts it.
 //
+// Before all of those but the research, a fix someone sent from an Episodes tab that our bot couldn't check when it was sent
+// (result-fixes.ts runDueFix; `fix`: its id): a person is waiting on it. `next` counts it.
+//
 // Authorization: Bearer <CRON_SECRET>, the same value in Vercel and the VM's .env.
 export const maxDuration = 300;
 
@@ -63,7 +67,7 @@ export const GET = apiRoute(async (req) => {
   requireCron(req);
   const now = nowFrom(req);
   const { due, next: research } = await planRuns(pool, { now });
-  const next = earliest(earliest(earliest(research, await fillsNextAt()), await catchUpsNextAt()), await recapsNextAt(now));
+  const next = earliest(earliest(earliest(earliest(research, await fixesNextAt()), await fillsNextAt()), await catchUpsNextAt()), await recapsNextAt(now));
   return NextResponse.json({
     due: due.map((d) => ({ season: d.season.slug, seasonNumber: d.season.season_number, episode: d.episode, slot: d.slot, at: d.at })),
     next,
@@ -82,13 +86,14 @@ export const POST = apiRoute(async (req) => {
   }
   // A job whose last episode just came in (or gave up) is all in: whoever added it hears so, once.
   await tellAllReady().catch((e) => console.error("[season-fill] tell:", e));
-  const fill = out.job ? null : await runDueFill({ base, bot, budgetMs: 280_000 - (Date.now() - t0) });
-  const catchup = out.job || fill ? null : await runDueCatchUp({ bot, budgetMs: 280_000 - (Date.now() - t0) });
-  const recaps = askedBeforeRecaps({ job: out.job, fill, catchup }) ? null : await runDueRecaps({ bot, budgetMs: 280_000 - (Date.now() - t0), now: nowFrom(req) });
-  const next = earliest(earliest(earliest(out.next, await fillsNextAt()), await catchUpsNextAt()), await recapsNextAt(nowFrom(req)));
+  const fix = out.job ? null : await runDueFix({ bot, budgetMs: 280_000 - (Date.now() - t0) });
+  const fill = out.job || fix ? null : await runDueFill({ base, bot, budgetMs: 280_000 - (Date.now() - t0) });
+  const catchup = out.job || fix || fill ? null : await runDueCatchUp({ bot, budgetMs: 280_000 - (Date.now() - t0) });
+  const recaps = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) ? null : await runDueRecaps({ bot, budgetMs: 280_000 - (Date.now() - t0), now: nowFrom(req) });
+  const next = earliest(earliest(earliest(earliest(out.next, await fixesNextAt()), await fillsNextAt()), await catchUpsNextAt()), await recapsNextAt(nowFrom(req)));
   const listings = !out.job && (await listingsDue());
   if (listings) after(() => refreshListings(base, { how: "clock" }).catch((e) => console.error("[listings] the daily run:", e)));
   // Shows set to move along by themselves (keep-up.ts): marks moved for everyone, so a couch sees each other where they are.
   after(() => advanceAllAuto().catch((e) => console.error("[keep-up] auto:", e)));
-  return NextResponse.json({ ...out, next, fill, catchup, recaps, listings });
+  return NextResponse.json({ ...out, next, fix, fill, catchup, recaps, listings });
 });

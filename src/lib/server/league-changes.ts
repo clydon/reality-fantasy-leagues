@@ -1,5 +1,6 @@
 import type { PoolClient } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
+import { applyDecision, orderPlacementsByEpisode, type DecisionFact } from "@/lib/game/decision-apply";
 import { undoResults } from "@/lib/game/results-changes";
 import type { LeagueState } from "@/lib/game/types";
 import type { ChangeUndo, GameUndo, MemberUndo, Tier } from "./change-log";
@@ -273,6 +274,15 @@ export async function undoBatch(user: SessionUser, seasonId: string, couchId: st
         // The house ruling comes off: the shared result applies here again.
         await client.query("DELETE FROM league_rulings WHERE league_id = $1 AND decision_id = $2", [r.league_id, undo.decisionId]);
         await syncLeagueDecisions(client, r.league_id, s, { noCorrections: true });
+      } else if (undo.type === "rulings") {
+        // A result changed in these games only (fix-here.ts): each ruling as it was, and the game's own results back.
+        for (const w of undo.was) {
+          await client.query("DELETE FROM league_rulings WHERE league_id = $1 AND decision_id = $2", [r.league_id, w.decisionId]);
+          if (w.keeps) await client.query("INSERT INTO league_rulings (league_id, decision_id, keeps, ruled_by) VALUES ($1, $2, $3::jsonb, $4)", [r.league_id, w.decisionId, JSON.stringify(w.keeps), user.id]);
+        }
+        await syncLeagueDecisions(client, r.league_id, s, { noCorrections: true });
+        for (const o of undo.own as DecisionFact[]) applyDecision(s, o, []);
+        if ((undo.own as DecisionFact[]).some((o) => o.kind === "elimination")) orderPlacementsByEpisode(s);
       } else if (undo.type === "waivers") {
         const p = currentWeek(s);
         if (!p || p.id !== undo.periodId || p.phase !== "processed" || !p.run) throw new HttpError(409, "That waiver run can't be taken back any more");

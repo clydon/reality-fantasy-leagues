@@ -10,14 +10,16 @@ import { askByRun, createAsk, keepLook, serverRand, type Ask, type Book } from "
 import { saveBrief } from "./ai-briefs";
 import { askBot, askBotConfigured } from "./ask-bot";
 import type { SessionUser } from "./auth-helpers";
-import { submit, withdrawResults, withNobodyOut, type SubmittedFact } from "./community-results";
+import { withdrawResults, withNobodyOut, type SubmittedFact } from "./community-results";
 import { holdingLabel, propLabel } from "@/lib/game/dated-fact-words";
 import { closeRound, roundAnswers } from "./episode-ask";
 import { seenThrough } from "./guard";
-import { pool, HttpError } from "./db";
+import { tx, pool, HttpError } from "./db";
+import { writeFix } from "./fix-write";
+import { refuseTestPlayer } from "./test-players";
 
 import { deskEpisode, logEpisode } from "./desk-episode";
-import { restoreFacts, type Before } from "./desk-facts";
+import { restoreFacts } from "./desk-facts";
 import { aboutOthers, saveRecaps } from "./episode-recaps";
 import { capRecap, plainHeadline, plainRecap } from "@/lib/game/recap-text";
 import { syncSeasonLeagues } from "./season-decisions";
@@ -536,21 +538,6 @@ export async function fixResults(
   const removeIds = [...new Set(Array.isArray(body.remove) ? (body.remove as unknown[]).filter((x): x is string => typeof x === "string") : [])].filter((id) => live.some((f) => f.id === id));
   if (!adds.length && !removeIds.length && !changed.length && !recap) throw new HttpError(409, "Nothing to change: it's all as it is in the games already");
 
-  const SNAP = "SELECT id, status, fact_status, locked_at, locked_by, applied, decided_at, decided_by FROM season_decisions WHERE id = ANY($1::uuid[])";
-  const befores: (Before & { id: string })[] = removeIds.length ? (await pool.query<Before & { id: string }>(SNAP, [removeIds])).rows : [];
-  const counts: { id: string; units: number | null }[] = [];
-  if (changed.length) {
-    const ids = changed.map((m) => m.factId!);
-    befores.push(...(await pool.query<Before & { id: string }>(SNAP, [ids])).rows);
-    counts.push(...(await pool.query<{ id: string; units: string | null }>("SELECT id, units FROM season_decisions WHERE id = ANY($1::uuid[])", [ids])).rows.map((r) => ({ id: r.id, units: r.units == null ? null : Number(r.units) })));
-    for (const m of changed)
-      await pool.query(
-        `UPDATE season_decisions SET applied = CASE WHEN $3::text IS NULL THEN applied ELSE COALESCE(applied, '{}'::jsonb) || jsonb_build_object('method', $3::text) END, units = COALESCE($4, units),
-                status = 'accepted', fact_status = 'canonical', locked_at = now(), locked_by = $2, decided_at = clock_timestamp(), decided_by = $2 WHERE id = $1`,
-        [m.factId, user.id, m.theirMethod, m.theirUnits]
-      );
-    await pool.query("UPDATE fact_disputes SET status = 'upheld', settled_at = now() WHERE decision_id = ANY($1::uuid[]) AND status = 'open'", [ids]);
-  }
   let told: { was: { summary: string | null; headline: string | null }; now: string } | null = null;
   if (recap && again) {
     const { rows } = await pool.query<{ summary: string | null; headline: string | null }>("SELECT summary, headline FROM season_episodes WHERE season_id = $1 AND number = $2", [seasonId, n]);
@@ -558,35 +545,27 @@ export async function fixResults(
     const headline = plainHeadline((await newAnswer(seasonId, n, again)).story?.headline);
     await saveRecaps(seasonId, new Map([[n, recap.now]]), headline ? new Map([[n, headline]]) : new Map(), pool, { over: true });
   }
-  let researchId: string | null = null;
-  let addIds: string[] = [];
-  if (adds.length) {
-    const from = Array.isArray(body.sources) ? (body.sources as unknown[]).filter((s): s is string => typeof s === "string").slice(0, 8) : [];
-    // An answer by hand of the person's own, for only what it says (a vouch: it's against nothing).
-    const sent = await submit({ seasonId, episode: n, source: "hand", userId: user.id, couchId: null, covers: { only: true }, facts: adds, provenance: { via: "desk", check: true, sources: from } });
-    researchId = sent.researchId;
-    addIds = sent.facts;
-    befores.push(...(await pool.query<Before & { id: string }>(SNAP, [addIds])).rows);
-    await pool.query(
-      `UPDATE season_decisions SET status = 'accepted', fact_status = 'canonical', locked_at = now(), locked_by = $2, decided_at = clock_timestamp(), decided_by = $2 WHERE id = ANY($1::uuid[])`,
-      [addIds, user.id]
-    );
-    await pool.query("UPDATE fact_disputes SET status = 'kept', settled_at = now() WHERE decision_id = ANY($1::uuid[]) AND status = 'open'", [addIds]);
-  }
-  if (removeIds.length) {
-    await pool.query(
-      `UPDATE season_decisions SET status = 'rejected', fact_status = 'removed', locked_at = now(), locked_by = $2, decided_at = clock_timestamp(), decided_by = $2 WHERE id = ANY($1::uuid[])`,
-      [removeIds, user.id]
-    );
-    await pool.query("UPDATE fact_disputes SET status = 'upheld', settled_at = now() WHERE decision_id = ANY($1::uuid[]) AND status = 'open'", [removeIds]);
-  }
+  await refuseTestPlayer(user.id, "fill in results");
+  const from = Array.isArray(body.sources) ? (body.sources as unknown[]).filter((s): s is string => typeof s === "string").slice(0, 8) : [];
+  const { researchId, addIds, list, counts } = await tx((client) =>
+    writeFix(client, {
+      seasonId,
+      episode: n,
+      add: adds,
+      remove: removeIds,
+      change: changed.map((m) => ({ id: m.factId!, method: m.theirMethod, units: m.theirUnits })),
+      by: user.id,
+      sender: { userId: user.id, couchId: null },
+      provenance: { via: "desk", check: true, sources: from },
+    })
+  );
   const what = [addIds.length && `${addIds.length} added`, removeIds.length && `${removeIds.length} taken out`, changed.length && `${changed.length} changed`, told && "a new recap"].filter(Boolean).join(", ");
   const changeId = await logEpisode(user, seasonId, n, `Episode ${n} corrected: ${what}, by you${tell ? "" : " · nobody told"}`, {
     type: "fix",
     researchId,
     quiet: !tell,
     at: Date.now(),
-    list: befores.map(({ id, ...before }) => ({ id, before })),
+    list,
     counts,
     recap: told && { seasonId, n, ...told },
   });
@@ -614,4 +593,6 @@ export async function restoreFix(u: Record<string, unknown>, userId: string): Pr
   // Taken back while its notice was still held: nobody was told, so nobody is told of the Undo either.
   const held = typeof u.at === "number" && Date.now() - u.at < TELL_HOLD_MS + 2000;
   await restoreFacts(u.list as Parameters<typeof restoreFacts>[0], userId, { quiet: !!u.quiet || held });
+  // One sent from the Episodes tab (result-fixes.ts) is taken back with it.
+  if (typeof u.fixId === "string") await pool.query("UPDATE result_fixes SET state = 'back', settled_by = $2, settled_at = now() WHERE id = $1", [u.fixId, userId]);
 }
