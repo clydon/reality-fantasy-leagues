@@ -47,7 +47,10 @@ test("who won each episode, by how much, a tie and a night nobody scored", () =>
 
 test("the episode a race was won in, and nobody who fell short", () => {
   const plays = { episodes: [1, 2], rows: { a: sq([[40, false, 40], [46, false, 86]]), b: sq([[41, false, 41], [41, false, 82]]) } };
-  assert.deepEqual(P.reachedAt({ plays, ...page({ ...lineup, rank: { by: "total", race: { to: 85 } } }) }), { a: 2 });
+  const race = page({ ...lineup, rank: { by: "total", race: { to: 85 } } });
+  assert.deepEqual(P.reachedAt({ plays, ...race }), { a: 2 });
+  // b there by a bounty's 4, which no episode's plays have: the night the race ended (never "0 short" of a race they won).
+  assert.deepEqual(P.reachedAt({ plays: { ...plays, rows: { b: plays.rows.b } }, ...race, through: 2, table: [{ playerId: "b", total: 86 }, { playerId: "c", total: 80 }] }), { b: 2 });
 });
 
 test("a guillotine's track: who's left between the cuts, to the last episode", () => {

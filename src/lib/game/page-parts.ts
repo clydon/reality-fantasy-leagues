@@ -84,8 +84,9 @@ export function episodesWon(wg: Pick<GameView, "plays">): { episode: number; win
   });
 }
 
-/** The episode each seat got to a race's target in, by player id; nobody who hasn't. */
-export function reachedAt(wg: Pick<GameView, "plays" | "page">): Record<string, number> {
+/** The episode each seat got to a race's target in, by player id; nobody who hasn't. Points a rule moved (a bounty) are in the total and in no
+ *  episode's plays: whoever's there by them got there in the last one, since the race ends that night. */
+export function reachedAt(wg: Pick<GameView, "plays" | "page"> & Partial<Pick<GameView, "table" | "through">>): Record<string, number> {
   const to = wg.page.facts.raceTo;
   if (!to) return {};
   const out: Record<string, number> = {};
@@ -93,6 +94,7 @@ export function reachedAt(wg: Pick<GameView, "plays" | "page">): Record<string, 
     const at = xs.find((s) => (s.total ?? 0) >= to);
     if (at) out[id] = at.episode;
   }
+  for (const r of wg.table ?? []) if (wg.through != null && !out[r.playerId] && r.total >= to) out[r.playerId] = wg.through;
   return out;
 }
 

@@ -16,6 +16,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
 const fixture = require("./new-fixture");
+const S = require("../../src/lib/game/state-logic.js");
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const ONLY = arg("only", "").split(",").filter(Boolean);
@@ -89,11 +90,13 @@ const ok = (yes, what, why = "") => {
         const plays = await s.page.locator('[data-gallery-tile="auction"][data-state="plays"]').count();
         ok(plays === 1, "auction: found by name, it plays");
         await s.tap('[data-gallery-tile="auction"]');
+        await s.tap("[data-how-setup]");
         await step(s.page, "auction-setup");
         await s.start();
         await step(s.page, "auction-made");
         const g = await newest(fx.users.alex, t);
-        ok(!!g && g.settings.game?.get?.order === "auction", "auction: started, its team bid for", JSON.stringify(g && g.settings.game?.get));
+        ok(!!g && S.gameOf({ settings: g.settings }).get.order === "auction", "auction: started, its team bid for", JSON.stringify(g && S.gameOf({ settings: g.settings }).get));
+        ok((await s.page.locator("[data-auction-tab]").count()) === 1, "auction: its page opens the bidding");
       }
       ok(!s.errors.length, "no page errors", s.errors.join(" | "));
       await s.close();

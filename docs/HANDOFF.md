@@ -749,6 +749,16 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   files (the known lineup-sheet error only), the unit files (3,303 of 3,304: the local round trip, as before), check-moves-run and
   check-reveal-wait (pace, airing, steps) pass. No long checks: nothing scores differently (buttons and the page's lock only). No
   migration.
+  **Release 2 and lane 8's game page merged into redesign, 2026-12-22** (release-2 at 774e8e4d as 5c8ab874, grid-8 at 880b24c9 as 3f1d98aa, release-2's final
+  head 647f28c1 as b9a2a7b6). CARDS_FORMAT 27. The grid: 59 cells open, every one on Tonight's card. What the merge decided:
+  - **The auction** is offered for shows (1fde9eeb undone) and held for sports by every way in: sports.json `held`, draft-words.ts waysNow, and schema.js
+    SPORT_WAITS for a typed or sent one. tests/auction-offered.test.js is auction-off's place; the bench plays a show's and lists a sport's as waiting.
+  - **How a game was won** is one line by both sides' rules (season-story.ts howTheyWon, league-moments.tsx HowTheyWon), and a head to head's "won with 6 wins" is on
+    the watch along, the Games tab's card and Tonight's finals too. A race won with a bounty's points says its night (page-parts.ts reachedAt).
+  - **A goal that tells a still-in castaway's secret role** is "Told once they've left" on the page, the reveal and the watch along (slide-rows.ts goalsOf).
+  Passing: tsc; eslint at or under both sides on every file touched; the unit files 3,712 of 3,714 (2 skipped); check-auction, check-tonight-look (and
+  `--reveal`), check-tonight-homes (its two trivia lines need a round played first), check-end-slides, and check-gallery-start, whose auction step starts one here.
+  check-start-a-game passes 49 steps and stops at Computer players' controls, as before (BACKLOG 618). Noticed and left: BACKLOG 622, "The merge".
   **Session 65, 2026-12-22: lane 7, part 15, the auction, and Home's and the Games row's last cells** (BACKLOG 622; decisions.md "Lane 7, part 15"; Intent
   l7-p15-auction-intent.md (intent:journey), PFD l7-p15-auction-pfd.md (solve), Impeccable shape l7-p15-auction-shape.md; the check l7-p15-critique.md 23/36,
   l7-p15-pfd-eval.md 41 before / 73 after, l7-p15-cold-read.md, and one batch; story https://claude.ai/artifact/YbHm1ytCQdsueAGsQpQjxe; the grid version 24; the list

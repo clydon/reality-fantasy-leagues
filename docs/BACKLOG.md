@@ -187,6 +187,15 @@ designing the game types and modifiers out overnight; the list is docs/design-ro
 open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316; after part 13: 221; with lane 8's parts 1 and 2: 188; after part 14: 168; after part 15: 147). From part 13 the grid is split with lane 8 (the main session,
 2026-12-21): this lane has the bell and push, Home's plate and strip, and the Games row; lane 8 (C:\\Users\\conor\\rfl-release, branch
 grid-8) has the reveal's slide, the watch along and the game page.
+- **The merge of release 2 and lane 8, part 4 (2026-12-22): noticed and left** (none came from the merge; 59 open now, all Tonight's card):
+  - The Games tab's opened card of a couch's game still ranks ("tied 1st of 4", four 1sts), which the page stopped doing (lane 8 part 4's TogetherPart); a
+    couch team's says "Finished tied 3rd" beside "your team was 2nd" (board.tsx lineOf reads the seat's place, not the team's). [S · the Games tab]
+  - Someone who only watches reads "Riley and Sam tied · 110.07 points" on the end card of couch teams, over "Won by 11.7 points" (reveal-slides.tsx podiumsOf
+    names a team only for someone in the game). [XS]
+  - A watcher's game page asks for the twist and the roles and is refused both (two 403s: game-page.tsx, useLeagueTwist and useLeagueRoles). [XS]
+  - The pool's run chart on a season of 20: "Ep 17" runs into "Ep 20" under the end slide. [XS]
+  - One claim, two words: "Choose by Tue 8 PM" on Home (hub/sections.tsx) and "due Tue 8 PM" on the Games sheet (couch/start-game.tsx). [XS]
+  - walks/glance-app.js looks for a goals game's old card on Scores (`[data-card-strip="played"]`); it's `[data-goals-night]` now. [XS]
 - **Part 15 done (session 65): the auction, and Home's and the Games row's last cells** (decisions.md "Lane 7, part 15"; 168 open to 147, 8 by a frame and
   13 marked as not applying). Home's, the Games row's and the bell's columns are closed: this lane's three views are done. Left from it:
   - **A sport's auction** isn't offered in Start a game (sports.json `held`; draft-control.tsx `bids`): its sheet needs a search and positions (SportPick), fifteen
