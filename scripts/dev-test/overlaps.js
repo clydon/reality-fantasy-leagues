@@ -176,7 +176,8 @@ const cut = (names) => {
             at += word.length + 1;
           }
         }
-        if (!how) continue;
+        // None of it drawn: another week's pane of a pager, or a fold that's shut. Not a cut.
+        if (!how || drawn < 0.5) continue;
         const hit = { name, how, of: Math.round((drawn / width) * 100) / 100, text: text.trim().slice(0, 80), at: where(el) };
         const key = [name, how, hit.at].join("\u0000");
         if (!out.has(key)) out.set(key, hit);

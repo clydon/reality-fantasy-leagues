@@ -2072,9 +2072,8 @@ function SaidBody({ show, wg, gl, drill, ep }: PlaysProps) {
                         return (
                           <button key={id} type="button" aria-label={`${f?.name ?? name}${hit ? ", right" : ""}`} onClick={() => f && drill.open({ kind: "cast", name: f.name, lens: null })} className="grid w-[60px] justify-items-center gap-1">
                             <Face src={f?.photo ?? null} name={f?.name} className={`size-11 rounded-[8px] text-body ${state === "known" && !hit ? "opacity-50" : ""}`} />
-                            <small className={`max-w-full truncate text-detail font-bold ${hit ? "text-good" : state === "known" ? "text-muted-foreground" : ""}`}>
-                              {name}
-                              {hit && " ✓"}
+                            <small className={`min-w-0 max-w-full text-center text-detail font-bold ${hit ? "text-good" : state === "known" ? "text-muted-foreground" : ""}`}>
+                              <FitName px={13}>{hit ? `${name}\u00a0✓` : name}</FitName>
                             </small>
                           </button>
                         );
@@ -2217,7 +2216,9 @@ function MatchupTab(p: LeagueProps & { gl: GlanceM }) {
       <button type="button" onClick={() => drill.open({ kind: "cast", id: x.id, episode: l?.episode })} className="grid min-w-0 grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-x-1.5 text-left">
         <Face src={castOf(x.id)?.photo ?? null} name={castOf(x.id)?.name} className="size-9 rounded-[8px] text-detail" />
         <span className="min-w-0">
-          <b className="block truncate text-[13.5px]">{firstName(castOf(x.id)?.name)}</b>
+          <b className="block text-[13.5px]">
+            <FitName px={13.5}>{firstName(castOf(x.id)?.name)}</FitName>
+          </b>
           <small className="block truncate text-badge text-muted-foreground">{x.why[0] ?? "—"}</small>
         </span>
         <b className={`type-num text-num-row ${x.pts > 0 ? "text-good" : "text-muted-foreground"}`}>{x.pts ? signed(x.pts) : "0"}</b>
@@ -2817,8 +2818,8 @@ function YourPicks({ show, wg, gl, drill }: { show: ShowData; wg: GameView; gl: 
                   )}
                 </span>
               )}
-              <span className={`max-w-full truncate text-badge ${x.picks.length ? "text-foreground" : "text-muted-foreground"}`}>
-                {!x.picks.length ? "No pick" : pts ? (x.points != null ? signed(x.points) : "") : name(first!.id)}
+              <span className={`max-w-full text-center text-badge ${x.picks.length ? "text-foreground" : "text-muted-foreground"}`}>
+                {!x.picks.length ? "No pick" : pts ? (x.points != null ? signed(x.points) : "") : <FitName px={11}>{name(first!.id)}</FitName>}
               </span>
               {/* A doubled night says so under its points, which are already doubled ("+6 ×2" read as 12: the check). */}
               {pts && x.times === 2 && x.picks.length > 0 && <span className="-mt-1 text-detail font-normal normal-case not-italic tracking-normal text-muted-foreground">doubled</span>}

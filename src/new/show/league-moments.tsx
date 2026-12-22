@@ -1909,7 +1909,7 @@ export function SlotRows({ wg, group = null }: { wg: GameView; /** The show's wo
               </span>
             )}
             <span className="min-w-0">
-              <b className={`block truncate text-row ${held ? "" : "text-muted-foreground"}`}>{held ? faces.map((c) => firstName(c!.name)).join(" & ") || x.group || `Your ${word}` : offered.length ? `No ${word} yet` : `No ${word}`}</b>
+              <b className={`block text-row leading-snug ${held ? "" : "text-muted-foreground"}`}>{held ? faces.map((c) => firstName(c!.name)).join(" & ") || x.group || `Your ${word}` : offered.length ? `No ${word} yet` : `No ${word}`}</b>
               <small className="text-detail text-muted-foreground">
                 {held
                   ? `Scores the ${word === "pair" ? "two" : "group"}'s average`

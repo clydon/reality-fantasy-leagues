@@ -112,6 +112,10 @@ None holds the release:
 - **A pool's grid of picks** still cuts one long word to its 33 px square (game-page-parts.tsx Tile, games-pfd's named gap: "Sharonda");
   two words take a line each now. [S · design]
 - **Someone who joins a cast after its second asking** isn't asked about: their desk page is the way. [S]
+- **Titles in the condensed caps run together** ("COUCH CUPDRAFT" on the draft room's bar): the face's space is that narrow. A page
+  title's words stand .14em apart, and names' do now (globals.css `--name-gap`). Given to the whole type (`type-caption`) it would fix
+  them all, but not for free: over 21 pages at 390 nothing wraps, Settings' "Your phones and computers" is cut, and the words beside a tag
+  move 2 px on 8 of them (the due strip, Home's plate). A look over the type's own pass, the draft room's bar first. [S · design]
 
 **652. Release 2.1's check: what it noticed and left** (2026-12-22; docs/RELEASE-2.1.md). None holds the release:
 - **Mid-game calls:** "Tap the other one to change it" is up two seconds, short for a slow reader (use-midgame.ts MINE_MS); the first to

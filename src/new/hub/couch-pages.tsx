@@ -414,7 +414,9 @@ function StatCard({
       </span>
       <span className="absolute inset-x-0 bottom-0 flex min-h-[86px] items-end gap-3 bg-plate px-3.5 py-2.5 text-plate-foreground">
         <span className="min-w-0 flex-1">
-          <b className="type-caption block truncate text-[32px] leading-none">{who}</b>
+          <b className="type-caption block text-[32px] leading-none">
+            <FitLine two className="name-gap" sizes={[32, 28, 24, 22]}>{who}</FitLine>
+          </b>
           <small className="mt-1 block text-detail text-plate-muted">{line}</small>
         </span>
         {n != null && <span className="type-num text-[64px] leading-[.8]">{n}</span>}
@@ -711,7 +713,7 @@ function ShowRecap({ s, shows, couch, onPick }: { s: HomeShow; shows: HomeShow[]
                     </span>
                     <span className="absolute inset-x-0 bottom-0 min-h-[70px] bg-plate px-3 py-2.5 text-plate-foreground">
                       <b className="type-caption block text-[30px] leading-none">
-                        <FitLine two sizes={[30, 26, 22]}>{calledOf(c)}</FitLine>
+                        <FitLine two className="name-gap" sizes={[30, 26, 22]}>{calledOf(c)}</FitLine>
                       </b>
                       {c.place && <small className="mt-1 block text-detail text-plate-muted">Finished {ordinal(c.place)}</small>}
                     </span>

@@ -604,7 +604,7 @@ export function CatchUpResult({ done }: { done: CatchUpReveal }) {
           {done.out.map((o) => (
             <div key={o.id} className="w-24 overflow-hidden rounded-[3px] bg-plate text-plate-foreground">
               <Face src={o.photo} name={o.name} out className="aspect-[4/4.2] w-full text-[28px]" />
-              <b className="block truncate px-1.5 py-1 text-detail font-semibold">{first(o.name)} out</b>
+              <b className="block px-1.5 py-1 text-detail font-semibold leading-tight">{first(o.name)} out</b>
             </div>
           ))}
         </div>

@@ -838,7 +838,7 @@ function Tile({ g, x, lone = true, bare = false, lines = 1, ink = false }: { g: 
     // face): both faces, the second tucked under the first's edge, and both names.
     const two = bare && x.pick.second && !x.pick.second.void ? x.pick.second : null;
     const c2 = two ? (g.cast.find((f) => f.id === two.id) ?? null) : null;
-    const nm = (name: string) => `type-caption block max-w-full text-[9.5px] not-italic tracking-[0.02em] text-muted-foreground ${/\s/.test(name) ? "text-center leading-[1.1]" : bare ? "whitespace-nowrap" : "truncate"}`;
+    const nm = (name: string) => `type-caption name-gap block max-w-full text-[9.5px] not-italic tracking-[0.02em] text-muted-foreground ${/\s/.test(name) ? "text-center leading-[1.1]" : bare ? "whitespace-nowrap" : "truncate"}`;
     if (two && c2) {
       return (
         <span className={`${base} content-center gap-[3px] bg-secondary px-0.5`}>

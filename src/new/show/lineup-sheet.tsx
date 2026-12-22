@@ -9,6 +9,7 @@ import { airTime } from "../clock";
 import { gameColour, ordinal } from "../games";
 import { Btn } from "../ui/parts";
 import { useNow } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { SwipePager, type PagerHandle } from "../ui/swipe-pager";
 import { castName, faceIn, openMoves } from "./moves";
 import { Face } from "./parts";
@@ -230,7 +231,9 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
                 return (
                   <span key={id} className="w-[62px]">
                     <Face src={c?.photo ?? null} name={c?.name} draggable={false} out={c?.knocked} className="size-[62px] rounded-[3px] text-2xl" />
-                    <small className="mt-1.5 block truncate text-detail font-semibold">{castName(c, g)}</small>
+                    <small className="mt-1.5 block text-detail font-semibold">
+                      <FitName px={13}>{castName(c, g)}</FitName>
+                    </small>
                   </span>
                 );
               })}
@@ -297,7 +300,9 @@ function WeekPane({ g, r, it, next, words, onClose, onFace: face, openEpisode }:
                 {captain && <span className="type-kicker absolute left-1.5 top-1.5 rounded-[2px] bg-foreground px-1.5 py-0.5 text-background">Captain ×{cap!.times}</span>}
               </span>
               <div className="mt-[7px] flex items-baseline justify-between gap-1.5">
-                <b className="min-w-0 truncate text-row font-semibold">{castName(c, g)}</b>
+                <b className="min-w-0 text-row font-semibold">
+                  <FitName px={15}>{castName(c, g)}</FitName>
+                </b>
                 <b className="type-num flex-none text-num">{signed(s.points)}</b>
               </div>
               {/* What scored most: a rulebook's labels run long ("Voted with the majority (voted for who went home)"). */}

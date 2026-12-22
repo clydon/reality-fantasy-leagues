@@ -1807,7 +1807,9 @@ function SwapCard({ m, shared }: { m: WaiverMove; shared: boolean }) {
           <>
             <Face src={m.drop.photo} name={m.drop.name} className="size-10 flex-none rounded-[3px] text-sm opacity-55 grayscale" />
             <span className="min-w-0">
-              <b className="block truncate text-row font-semibold text-muted-foreground">{nm(m.drop.name)}</b>
+              <b className="block text-row font-semibold text-muted-foreground">
+                <FitName px={15}>{nm(m.drop.name)}</FitName>
+              </b>
               <small className="block text-[12px] text-muted-foreground">{m.drop.out ? `Out Ep ${m.drop.out}` : m.kind === "swap" ? "Swapped out" : "Out"}</small>
             </span>
           </>
@@ -1819,7 +1821,9 @@ function SwapCard({ m, shared }: { m: WaiverMove; shared: boolean }) {
       <span className="flex min-w-0 flex-1 items-center gap-2">
         <Face src={add.photo} name={add.name} className="size-11 flex-none rounded-[3px] text-sm" />
         <span className="min-w-0">
-          <b className="block truncate text-row font-semibold">{nm(add.name)}</b>
+          <b className="block text-row font-semibold">
+            <FitName px={15}>{nm(add.name)}</FitName>
+          </b>
           <small className={`block text-[12px] leading-tight ${add.out ? "text-muted-foreground" : "text-good"}`}>{add.out ? `Out Ep ${add.out}` : "Still in"}</small>
           {why && <small className="block text-[12px] leading-tight text-muted-foreground">{why}</small>}
         </span>

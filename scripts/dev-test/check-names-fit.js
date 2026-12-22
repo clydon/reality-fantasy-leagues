@@ -16,6 +16,8 @@
 // a full name ("John “Johnny Bananas” DeVenanzio") cut short is said too, as a note. A name drawn over other words fails too (the
 // shots tool's views). Exit 1 on a failure.
 //   --through=5  results through Ep 5 instead, seen by everyone: he's still in on every page, the watch along's too
+//   --his=11     the episode he goes home in (default 6): 11, with --through=6, deals him onto everyone's team in the lineup games (their
+//                rows, scores, matchups and lineup sheets)
 //   --photos     faces for the cast (a file of your own, outside git); without it they wear their letter
 //   --keep       leaves the world up; --walk-only looks at one that's up (its world.json in <outDir>)
 //
@@ -39,10 +41,10 @@ const OUT = args.find((a) => !a.startsWith("--"));
 if (!OUT && !has("down")) throw new Error("usage: check-names-fit.js <outDir> [--who=...] [--views=...] [--pages=...] [--keep] | --down");
 const W = Number(arg("width", "390"));
 /** The episode he goes home in, and the one the results are through. */
-const HIS = 6;
-const THROUGH = Number(arg("through", String(HIS)));
+const HIS = Number(arg("his", "6"));
+const THROUGH = Number(arg("through", String(Math.min(HIS, 6))));
 
-// In the order they go: one an episode, the last six in the finale (the winner last).
+// In the order they go: one an episode, the last six in the finale (the winner last); he goes in his own (`--his`).
 const TEAMS = [["blue-team", "Blue Team", "#4a90d9"], ["orange-team", "Orange Team", "#e0813a"], ["gray-team", "Gray Team", "#9aa3ad"]];
 const CAST = [
   ["Reilly Smedley", 0], ["Brad Fiorenza", 0], ["Leonardo “Leo” Dionicio", 2], ["Nurys Mateo", 2], ["Isabella “Izzy” Fairthorne", 1],
@@ -50,6 +52,7 @@ const CAST = [
   ["Alexis “Lete” Lete", 0], ["Adrienne Naylor", 2], ["Michele Fitzgerald", 1], ["Cassidy Clark", 2], ["Will Gagnon", 1],
   ["Victoria “Tori” Deal", 1], ["Chris “CT” Tamburello", 1], ["Cara Maria Sorbello", 0, "Cara Maria"],
 ];
+CAST.splice(HIS - 1, 0, ...CAST.splice(5, 1));
 const EPISODES = 13;
 const calls = ([name, , by]) => by ?? fromName(name);
 /** Some of what happens in an episode, the long names in most of it (new-fixture.js `real`'s events: [episode, name, type]). */
@@ -65,7 +68,7 @@ function events() {
     add(["Anna Leigh", "Lete", "Cara Maria"][e % 3], "wentOnJourney");
     if (e === HIS) add("Johnny Bananas", "idolPlayed");
     // A reward won together: a plate each, side by side, in the reveal.
-    if (e === HIS - 1) for (const n of ["Johnny Bananas", "Anna Leigh", "Tori"]) add(n, "rewardWin");
+    if (e === 5) for (const n of ["Johnny Bananas", "Anna Leigh", "Tori"]) add(n, "rewardWin");
   }
   return out;
 }
@@ -123,13 +126,40 @@ const PAGES = {
   previously: (p, w, go) => go("/home?page=previously"),
   // An episode seen already, replayed: he wins immunity in it, and a reward with two more.
   "reveal-before": async (p, w, go, frame) => {
-    await go(`${show(w)}/tonight?page=reveal&ep=${HIS - 1}&watched=1`);
+    await go(`${show(w)}/tonight?page=reveal&ep=5&watched=1`);
     await p.waitForFunction(() => /Skip/.test(document.body.innerText), null, { timeout: 40000 });
     for (let k = 1; k <= 5; k++) {
       await p.waitForTimeout(2600);
       await frame(`reveal-before-${k}`);
       await p.mouse.click(Math.round(W / 2), 460);
     }
+  },
+  // The desk's Cast page of the season, whoever's looking a site admin for the visit.
+  "desk-cast": async (p, w, go, frame, pool, user) => {
+    await pool.query(`UPDATE "user" SET role = 'admin' WHERE username = $1`, [user]);
+    try {
+      await go(`/desk/season/${w.seasonId}/cast`);
+      await p.locator("[data-castaway]").first().waitFor({ timeout: 30000 });
+      await settle(p);
+      await frame("desk-cast", true);
+      await p.screenshot({ path: path.join(OUT, "pages", "desk-cast-whole.png"), fullPage: true });
+    } finally {
+      await pool.query(`UPDATE "user" SET role = NULL WHERE username = $1`, [user]);
+    }
+  },
+  // "Something wrong in this episode?": who it's about.
+  wrong: async (p, w, go) => {
+    await PAGES.episode(p, w, go);
+    await p.locator("[data-something-wrong]").first().click({ timeout: 15000 });
+    await p.locator("[data-dispute-who]").first().waitFor({ timeout: 15000 });
+    await settle(p);
+  },
+  // Your sheet in a lineup game, week by week: the latest week's starters as cards.
+  "lineup-sheet": async (p, w, go) => {
+    await go(`${show(w)}/game/${w.leagues.W1}`);
+    await p.locator("[data-week-by-week]").first().click({ timeout: 15000 });
+    await p.locator("[data-lineup-sheet]:visible").first().waitFor({ timeout: 15000 });
+    await settle(p);
   },
   // The picker a question of a sheet opens.
   picker: async (p, w, go) => {
@@ -159,7 +189,7 @@ function report(where, cuts, over = []) {
 /** `--draft`: draft-fixture's couch with six picks made, its cast given our names (its games' and the season's), and its rooms looked at. */
 async function drafts(pool, photos) {
   const df = require("./draft-fixture");
-  const { open, BASE } = require("./browser");
+  const { open, api, BASE } = require("./browser");
   const d = await df.up(pool, { live: 6 });
   try {
     // His first: the best still free or first taken is him, Cara Maria and Anna Leigh after.
@@ -194,6 +224,38 @@ async function drafts(pool, photos) {
       report(`draft ${name}`, await cutIn(b.page, names), over);
       await b.page.screenshot({ path: path.join(dir, `${name}.png`), fullPage: true });
     }
+    // The blind draft: started, the other three locked in (him on every team), then alex's own, and the teams turn over.
+    await b.page.goto(BASE + at("blind", "lineup"), { waitUntil: "load" });
+    await settle(b.page, 2000);
+    await b.page.locator("[data-draft-start]").first().click({ timeout: 15000 });
+    await b.page.locator("[data-my-team]").first().waitFor({ timeout: 15000 });
+    const st = (await pool.query("SELECT state FROM leagues WHERE id = $1", [d.leagues.lineup])).rows[0].state;
+    const id = (n) => st.castaways.find((c) => (c.goesBy ?? fromName(c.name)) === n).id;
+    const teams = { riley: ["Johnny Bananas", "Cara Maria", "CT", "Tori"], jordan: ["Johnny Bananas", "Anna Leigh", "Lete", "Leo"], sam: ["Anna Leigh", "Cara Maria", "Johnny Bananas", "Michele"] };
+    for (const [who, team] of Object.entries(teams)) {
+      const one = await api({ user: `zt_dr_${who}`, pass: df.PASSWORD });
+      const r = await one.call("POST", `/api/seasons/${d.seasonId}/draft`, { leagueId: d.leagues.lineup, action: "lock", playerId: st.players.find((p) => p.name === who).id, castawayIds: team.map(id) });
+      if (r.status !== 200) throw new Error(`${who} couldn't lock in: ${r.status} ${JSON.stringify(r.body).slice(0, 160)}`);
+    }
+    await b.page.reload({ waitUntil: "load" });
+    await settle(b.page, 2000);
+    // A tap opens their sheet; its button picks them.
+    for (const n of ["Johnny Bananas", "Cara Maria", "Anna Leigh", "CT"]) {
+      await b.page.locator(`[data-tile="${id(n)}"]`).first().click({ timeout: 8000 });
+      await b.page.locator("[data-sheet-pick]:visible").first().click({ timeout: 15000 });
+      await b.page.waitForTimeout(900);
+    }
+    const rooms = async (name) => {
+      const over = [...(await overlapsIn(b.page, 844)), ...(await overlapsDown(b.page, 844))].filter((o) => o.some((t) => names.some((n) => t.includes(n))));
+      report(`draft ${name}`, await cutIn(b.page, names), over);
+      await b.page.screenshot({ path: path.join(dir, `${name}.png`), fullPage: true });
+    };
+    await b.page.waitForTimeout(800);
+    await rooms("blind-picking");
+    await b.page.locator("[data-lock]").first().click({ timeout: 8000 });
+    await b.page.locator("[data-blind-reveal]").first().waitFor({ timeout: 20000 });
+    await b.page.waitForTimeout(6500);
+    await rooms("blind-reveal");
     await b.close();
   } finally {
     await df.down(pool);
@@ -246,12 +308,12 @@ async function drafts(pool, photos) {
       };
       for (const k of pages) {
         try {
-          await PAGES[k](b.page, w, go, frame);
+          await PAGES[k](b.page, w, go, frame, pool, `zt_nd_${one}`);
         } catch (e) {
           console.log(`none  ${one} ${k}: ${String(e.message || e).split("\n")[0]}`);
           continue;
         }
-        if (/^reveal/.test(k)) continue;
+        if (/^(reveal|desk)/.test(k)) continue;
         await frame(k, true);
         await b.page.screenshot({ path: path.join(dir, `${k}-whole.png`), fullPage: true });
       }

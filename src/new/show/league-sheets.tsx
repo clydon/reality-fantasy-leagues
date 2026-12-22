@@ -7,6 +7,7 @@ import type { GameView } from "@/lib/game/game-view";
 import { useGamePoints } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { usePushedPage } from "../ui/page";
+import { FitName } from "../ui/fit-line";
 import { HowItPlaysPictures, threeBeats } from "./life-cards";
 import { Face } from "./parts";
 import { PersonTile, useLook } from "./people-look";
@@ -128,8 +129,8 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
                       return (
                         <button key={x.id} type="button" onClick={() => onCast(x.id)} className="my-1 grid w-full grid-cols-[30px_minmax(0,1fr)_auto] items-center gap-1.5 text-left text-[13.5px]">
                           <Face src={c?.photo ?? null} name={c?.name} className="size-[30px] rounded-[6px] text-[12px]" />
-                          <span className="truncate">
-                            {firstName(c?.name)}
+                          <span className="min-w-0">
+                            <FitName px={13.5}>{firstName(c?.name)}</FitName>
                             {shared.has(x.id) && <em className="ml-1 text-[10.5px] font-extrabold uppercase not-italic tracking-[0.04em] text-muted-foreground">both</em>}
                           </span>
                           <b className={`type-num ${x.pts > 0 ? "text-good" : x.pts < 0 ? "text-muted-foreground" : "text-muted-foreground"}`}>{x.pts ? signed(x.pts) : "0"}</b>

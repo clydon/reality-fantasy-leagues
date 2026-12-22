@@ -908,7 +908,7 @@ function PlateTile({ f, i, fate, tag, dense }: { f: Plated; i: number; fate?: Fa
       </div>
       <div className={`nd-strip relative flex h-[26px] items-center overflow-hidden rounded-b-[3px] bg-plate text-plate-foreground [container-type:inline-size] ${dense ? "pl-1.5 pr-[15px]" : "pl-2 pr-[17px]"}`}>
         {/* Whole, never "Sharon…": a long name steps down to the plate's own width (the container's), to 10 px, then takes two lines. */}
-        <b className={`type-caption min-w-0 leading-none ${dense ? "text-detail" : "text-row"} ${gone ? "text-plate-muted" : ""}`} style={first(f.name).length > 6 ? { fontSize: `clamp(10px, calc(100cqw / ${(first(f.name).length * 0.6).toFixed(1)}), ${dense ? 13 : 16}px)` } : undefined}>
+        <b className={`type-caption name-gap min-w-0 leading-none ${dense ? "text-detail" : "text-row"} ${gone ? "text-plate-muted" : ""}`} style={first(f.name).length > 6 ? { fontSize: `clamp(10px, calc(100cqw / ${(first(f.name).length * 0.6).toFixed(1)}), ${dense ? 13 : 16}px)` } : undefined}>
           {first(f.name)}
         </b>
         <Wedge colour={f.tribe?.colour} />
@@ -924,7 +924,7 @@ function PlateHero({ f, i }: { f: Plated; i: number }) {
       <Face src={f.photo} name={f.name} className="aspect-[4/5] h-full flex-none rounded-l-[3px] text-[40px]" />
       <div className="nd-strip relative flex min-w-0 flex-1 flex-col justify-center overflow-hidden rounded-r-[3px] bg-plate pl-4 pr-9 text-plate-foreground">
         <b className="type-caption block text-[44px] leading-[.9]">
-          <FitLine two sizes={[44, 38, 32, 28]}>{first(f.name)}</FitLine>
+          <FitLine two className="name-gap" sizes={[44, 38, 32, 28]}>{first(f.name)}</FitLine>
         </b>
         {f.tribe && <small className="mt-1.5 block truncate text-body-small font-semibold text-plate-muted">{f.tribe.name}</small>}
         <Wedge colour={f.tribe?.colour} wide />
@@ -1259,7 +1259,7 @@ function PoolBeat({ g, f }: { g: FacedGame; f: GameFace }) {
           </div>
           <div className="nd-strip relative flex h-[40px] items-center overflow-hidden rounded-b-[4px] bg-plate pl-3 pr-8 text-plate-foreground">
             <b className="type-caption min-w-0 flex-1 text-[26px] leading-none">
-              <FitLine sizes={[26, 23, 20, 18, 16]}>{first(f.name)}</FitLine>
+              <FitLine className="name-gap" sizes={[26, 23, 20, 18, 16]}>{first(f.name)}</FitLine>
             </b>
             <Wedge colour={f.tribe?.colour} wide />
           </div>

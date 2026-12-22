@@ -1436,7 +1436,7 @@ function CaptainRow({ g, starters, times, captain, onCaptain }: { g: GameView; s
               className={`nd-press flex min-h-11 flex-none items-center gap-2 rounded-[3px] px-3 text-left ${on ? "bg-foreground text-background" : "bg-background text-foreground outline-1 -outline-offset-1 outline-border"}`}
             >
               {on && <Check className="size-4" strokeWidth={3} aria-hidden />}
-              <b className="type-caption text-row">{first(c?.name ?? "")}</b>
+              <b className="type-caption name-gap text-row">{first(c?.name ?? "")}</b>
               <small className={`text-[12px] ${on ? "text-background/70" : "text-muted-foreground"}`}>{c?.points ?? 0} {c?.points === 1 ? "point" : "points"}</small>
             </button>
           );

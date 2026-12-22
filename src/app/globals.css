@@ -338,6 +338,13 @@
   text-transform: uppercase;
   letter-spacing: 0.01em;
   line-height: 1;
+  --name-gap: 0.14em;
+}
+/* Someone's name wherever it's drawn (FitName's always): in the condensed caps its words stand apart by the role's --name-gap (a page
+   title's own word-spacing, below), since the face's space is so narrow there that two words read as one ("JOHNNYBANANAS"). The reading
+   layer has none: normal. */
+@utility name-gap {
+  word-spacing: var(--name-gap, normal);
 }
 /* Type roles (DESIGN.md, Typography; docs/design-round/type-shape.md): the broadcast layer (on a picture or the ground) is condensed
    caps; the reading layer (inside a card, a sheet or a row) is normal width, and a sentence is never caps. A card's title: */
@@ -366,6 +373,7 @@
   text-transform: uppercase;
   letter-spacing: 0.08em;
   line-height: 1;
+  --name-gap: 0.14em;
 }
 /* A page's title on its art (a game's name over the show's: show/game-title.tsx): the caps' italic black, wrapped, never cut off. Its
    size steps down by measured lines (ui/title-card.ts: 48, 40, 34) and is set on the element; 48 here is the first step. */

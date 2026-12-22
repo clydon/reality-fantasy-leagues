@@ -1244,7 +1244,9 @@ export function BoardRow({ c, v, place, max, colour, from, holders, onTap, small
       <Face src={c.photo} name={c.first} out={out} className={`flex-none rounded-[3px] ${small ? "size-[30px]" : "size-8"}`} />
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-baseline gap-1.5">
-          <b className={`truncate text-row ${from ? "font-bold" : "font-semibold"} ${out ? "text-muted-foreground" : ""}`}>{c.first}</b>
+          <b className={`min-w-0 text-row ${from ? "font-bold" : "font-semibold"} ${out ? "text-muted-foreground" : ""}`}>
+            <FitName px={15}>{c.first}</FitName>
+          </b>
           {!small && (said || what || c.position) && <small className="flex-none text-detail text-muted-foreground">{said ?? what ?? c.position}</small>}
         </span>
         {small && said && <small className="block text-badge text-muted-foreground">{said}</small>}

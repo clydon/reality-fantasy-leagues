@@ -262,7 +262,7 @@ function NameTag({ sc, name, line, out }: { sc: ScoreIt; name: string; line: str
     <div data-name-tag={name} className="flex h-[76px] items-stretch overflow-hidden rounded-[4px] bg-plate text-plate-foreground shadow-plate">
       <CastFace name={name} sc={sc} size={76} />
       <span className="flex min-w-0 flex-1 flex-col justify-center px-3">
-        <b className="type-caption truncate text-[28px] leading-[.95]">{firstOf(sc, name)}</b>
+        <b className="type-caption name-gap truncate text-[28px] leading-[.95]">{firstOf(sc, name)}</b>
         <small className="mt-1 truncate text-[12.5px] font-bold text-plate-muted">{line}</small>
       </span>
       {out && <span className="type-caption grid flex-none place-items-center bg-live px-2.5 text-detail text-live-foreground">Out</span>}

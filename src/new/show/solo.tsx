@@ -7,6 +7,7 @@ import { moves, solo, useAfterSolo, usePool, type GameView, type PoolInfo } from
 import { ordinal } from "../games";
 import type { ShowData } from "../screens/show-space";
 import { Avatar } from "../ui/bars";
+import { FitName } from "../ui/fit-line";
 import { PushedPage, usePushedPage } from "../ui/page";
 import { HoldSheet } from "../ui/guards";
 import { Btn } from "../ui/parts";
@@ -356,7 +357,9 @@ function Tiles(props: { g: GameView; ids: string[]; chosen: string | null; busy:
                 <Check className="size-3" strokeWidth={3} aria-hidden />
               </span>
             )}
-            <b className="type-caption mt-1 block truncate text-body-small">{first(c?.name ?? "")}</b>
+            <b className="type-caption mt-1 block text-body-small">
+              <FitName px={14}>{first(c?.name ?? "")}</FitName>
+            </b>
           </button>
         );
       })}

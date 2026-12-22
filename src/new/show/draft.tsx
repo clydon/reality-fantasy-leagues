@@ -13,7 +13,7 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { isTabOf, useShow, type ShowData } from "../screens/show-space";
 import { Avatar, useNow } from "../ui/bars";
-import { FitName } from "../ui/fit-line";
+import { FitLine, FitName } from "../ui/fit-line";
 import { Btn, BtnLink, EmptyState } from "../ui/parts";
 import { Recommended } from "../ui/recommended";
 import { Sheet } from "../ui/sheet";
@@ -971,7 +971,9 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
               <Face src={selected.photo} name={selected.name} className="size-[46px] rounded-[3px]" />
               <span className="min-w-0 flex-1">
                 <small className="block text-xs text-muted-foreground">{forWho ? `For ${onClock} · round ${clock.round}` : `Your round ${clock.round} pick`}</small>
-                <b className="type-caption block truncate text-[22px]">{nm.name(selected.name)}</b>
+                <b className="type-caption block text-[22px]">
+                  <FitLine two className="name-gap" sizes={[22, 20, 18]}>{nm.name(selected.name)}</FitLine>
+                </b>
               </span>
               <Btn tone="must" data-draft-go disabled={busy} action={() => draft()} className="h-12">
                 Draft {nm.name(selected.name)}
@@ -1443,7 +1445,9 @@ function BlindReveal({ seasonId, show, game }: { seasonId: string; show: ShowDat
                       <div className="nd-flip-front flex items-end p-[5px] text-white">
                         <Face src={c?.photo ?? null} name={c?.name} out={c?.left} className="absolute inset-0 -z-10 size-full" />
                         <span className="absolute inset-0 -z-10 bg-[linear-gradient(transparent_50%,rgba(10,8,14,.9))]" aria-hidden />
-                        <b className={`type-caption relative truncate ${teams.length === 1 ? "text-[18px]" : "text-detail"}`}>{nm.name(c?.name)}</b>
+                        <b className={`type-caption relative w-full min-w-0 ${teams.length === 1 ? "text-[18px]" : "text-detail"}`}>
+                          <FitName px={teams.length === 1 ? 18 : 13}>{nm.name(c?.name)}</FitName>
+                        </b>
                         {n > 1 && <span className="absolute right-1 top-1 rounded-[2px] bg-chyron px-[5px] py-0.5 text-badge font-extrabold text-chyron-foreground">×{n}</span>}
                       </div>
                       <div className="nd-flip-back" aria-hidden />

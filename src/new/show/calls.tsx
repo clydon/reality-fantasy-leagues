@@ -214,7 +214,9 @@ function FaceGrid({ options, chosen, onTap }: { options: CallOption[]; chosen: s
                 <Check className="size-3" strokeWidth={3} aria-hidden />
               </span>
             )}
-            <b className="type-caption mt-1 block truncate text-body-small">{first(o.label)}</b>
+            <b className="type-caption mt-1 block text-body-small">
+              <FitName px={14}>{first(o.label)}</FitName>
+            </b>
           </button>
         );
       })}

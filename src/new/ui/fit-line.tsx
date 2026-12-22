@@ -41,10 +41,10 @@ export function FitLine({ sizes, two = false, className = "", style, children }:
 
 /** What someone goes by where room is short (under their face, in a narrow column), never cut: `px` is its size there, which steps down a
  *  little, never under 10, then it takes two lines ("Johnny Bananas", "Smith-Njigba" under a small face). Goes inside the block that sets
- *  its look and its width, which doesn't truncate. */
+ *  its look and its width, which doesn't truncate. In the condensed caps its words stand apart (globals.css name-gap), measured so. */
 export function FitName({ px, children }: { px: number; children: string }) {
   return (
-    <FitLine two sizes={[px, px - 1, px - 2].filter((s) => s >= 10)}>
+    <FitLine two className="name-gap" sizes={[px, px - 1, px - 2].filter((s) => s >= 10)}>
       {children}
     </FitLine>
   );

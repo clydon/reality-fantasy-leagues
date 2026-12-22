@@ -189,7 +189,7 @@ function SplitLine({ sides, sc, onSide }: { sides: LiveSeen[]; sc: ScoreIt; onSi
             <button key={s.id} type="button" data-side={s.id} data-counts={s.counts ? "1" : "0"} onClick={() => onSide(s)} className={`flex min-w-0 flex-1 items-center gap-2 rounded-[3px] bg-secondary p-2 text-left ${s.mine ? "outline-2 -outline-offset-2 outline-foreground" : ""} ${s.counts ? "" : "opacity-60"}`}>
               {s.result?.group ? <GroupChip name={s.result.group} sc={sc} /> : s.result?.people[0] ? <CastFace name={s.result.people[0]} sc={sc} size={30} /> : null}
               <span className="min-w-0">
-                <b className="block truncate text-row">{s.result ? (s.result.group ?? s.result.people.map((n) => firstOf(sc, n)).join(", ")) : ""}</b>
+                <b className="block text-row leading-tight">{s.result ? (s.result.group ?? s.result.people.map((n) => firstOf(sc, n)).join(", ")) : ""}</b>
                 <small className="block truncate text-detail text-muted-foreground">
                   {s.counts ? (
                     <span className="inline-flex items-center gap-0.5 font-bold text-good">
@@ -695,7 +695,9 @@ function ExactlySheet({ sc, e, moment, names, because, mine, act, onBack, onClos
           {names.map((name) => (
             <button key={name} type="button" onClick={() => void tap(name)} className="flex flex-col items-center gap-1">
               <CastFace name={name} sc={sc} size={76} mark={on.includes(name) ? <b className="absolute right-0.5 top-0.5 grid size-5 place-items-center rounded-full bg-chyron text-chyron-foreground"><Check className="size-3.5" strokeWidth={3} aria-hidden /></b> : null} />
-              <span className="w-full truncate text-center text-detail font-semibold">{name}</span>
+              <span className="w-full text-center text-detail font-semibold">
+                <FitName px={13}>{name}</FitName>
+              </span>
             </button>
           ))}
         </div>
