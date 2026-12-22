@@ -6,7 +6,7 @@ import { epName } from "@/lib/game/show-words";
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { Archive, BookOpen, ChevronRight, Plus, RotateCcw } from "lucide-react";
-import { airTime } from "../clock";
+import { airTime, lockTime } from "../clock";
 import { backstage, gamesApi, useAfterReveal, useCouchOthers, useHowItWorks, useSeasonDraft, useSeasonPolls, useSeasonWaivers, useStartOptions, type DraftGame, type GameView, type TableRow, type WaiverWeek } from "../data";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
@@ -166,7 +166,7 @@ function YourGamesHere({ show }: { show: ShowData }) {
       episode: sport ? show.words.episode : show.words.ep,
       names: show.words.names,
       sport: show.header?.sportsLeague ?? null,
-      when: (iso) => airTime(Date.parse(iso)),
+      when: (iso) => lockTime(Date.parse(iso)),
       draft: drafts.find((d) => d.leagueId === g.leagueId),
       waivers: wv.data?.games.find((w) => w.leagueId === g.leagueId),
     });

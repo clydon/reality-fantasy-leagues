@@ -135,7 +135,7 @@ function Under({ face, name, under, quiet = false }: { face: ReactNode; name: st
  *  the red foot the season strip gives them (tonight/strip.tsx). */
 function Team({ t, g }: { t: ReturnType<typeof teamFaces>; g: GameView }) {
   return (
-    <span aria-hidden data-card-team className="mt-2.5 flex flex-wrap gap-x-2 gap-y-1.5">
+    <span aria-hidden data-card-team className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1.5">
       {t.shown.map(({ c, gone, just }) => (
         <Under
           key={c.id}
@@ -381,7 +381,7 @@ export function GameCard({ show, g, name, moves = [], draft = null, watcher = fa
               <span data-card-last className="min-w-0 flex-1 text-detail text-muted-foreground">
                 {nightRow}
               </span>
-              <ChevronDown className={`size-4 flex-none text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`} aria-hidden />
+              <ChevronDown className={`size-4 flex-none text-muted-foreground transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />
             </button>
           ) : (
             <span data-card-last className="min-w-0 flex-1 py-2 text-detail text-muted-foreground">

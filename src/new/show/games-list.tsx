@@ -7,7 +7,7 @@ import { spanName } from "@/lib/game/spans";
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { joinable, JoinButton, JoinGameSheet } from "../couch/join-game";
 import { openStartGame } from "../couch/start-game";
-import { airTime } from "../clock";
+import { airTime, lockTime } from "../clock";
 import { useCouchGames, useCouchOthers, useSeasonArchive, useStartOptions, type DraftGame, type GameView, type JoinGame } from "../data";
 import { ownName } from "../games";
 import { paths } from "../routes";
@@ -21,6 +21,7 @@ import { hasPacePlate } from "./pace-plate";
 import { Block } from "./parts";
 import { oneGame } from "./this-week";
 import { useOpenWatch } from "./watch-along";
+import { useRevealStakes } from "./seen-it";
 import { AgainLine, ArchivePage, askOf, LaunchRow, People, QuickRow, RecordRowDoor, sortGames, startWords, tally } from "./whats-on";
 import type { YourMove } from "./your-move";
 
@@ -131,6 +132,7 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
   const nameOf = (g: GameView) => (g.solo === "public" ? "Everyone" : g.name?.trim() || (GAME_NAMES[g.gameName] ?? g.gameName));
   const held = yours.filter((x) => !x.over && !x.archived && !x.g.done && x.g.revealFirst !== null && !moves.get(x.id)?.some((m) => m.due)).map((x) => x.g.revealFirst as number);
   const revealFirst = held.length ? Math.min(...held) : null;
+  const stakes = useRevealStakes(show, revealFirst !== null);
   const stage = seen === null ? null : (show.episodes?.episodes.find((e) => e.number === seen)?.stage ?? null);
   const behind = seen !== null && seen < show.latestAired;
   // Early results (the final ones land at noon the next day), or held at your mark: said once, beside the count.
@@ -212,7 +214,18 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
       {yours.length > 0 && (
         <Block title="Your games" aside={aside(yours.length)}>
           {/* Behind, or at your own pace: no card asks for a move until the next results are seen, so it's said once. */}
-          {revealFirst !== null && <p className="type-small -mt-1 mb-3 text-muted-foreground">{`Your next moves open once you reveal ${epName(show.words, revealFirst, "short")}: who went home decides who you can pick.`}</p>}
+          {revealFirst !== null && (
+            <p className="type-small -mt-1 mb-3 text-muted-foreground">
+              {`Your next moves open once you reveal ${epName(show.words, revealFirst, "short")}: who went home decides who you can pick.`}
+              {stakes && (
+                <span data-games-stakes className="mt-1 block">
+                  {stakes.lead}
+                  <b className="font-bold text-foreground">{lockTime(Date.parse(stakes.at))}</b>
+                  {stakes.rest}
+                </span>
+              )}
+            </p>
+          )}
           <div data-games-season className="flex flex-col gap-2.5">
             {shown.map((x) => (x.quick ? quick(x.g) : card(x.g)))}
             {folded.length > 0 && <MoreRow n={folded.length} names={folded.map((x) => nameOf(x.g))} data={{ "data-games-fold": folded.length }} onClick={() => setAll(true)} />}
@@ -232,7 +245,7 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
         </Block>
       )}
       {!yours.length && !couch && (onCouch && others.isPending ? (
-        <div aria-busy className="mx-4 mt-[26px] h-48 animate-pulse rounded-[4px] bg-card" />
+        <div aria-busy className="mx-4 mt-[26px] h-48 motion-safe:animate-pulse rounded-[4px] bg-card" />
       ) : (
         <Block title={playing ? "Your games" : "The couch's games"}>
           <p data-games-none className="type-small -mt-1 text-muted-foreground">{`No game on this show yet. One ${show.words.episode.toLowerCase()} is enough to start.`}</p>
@@ -255,7 +268,7 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
         <div data-night-extras={extras ? "open" : "closed"} className="border-t border-border">
           <button type="button" aria-expanded={extras} onClick={() => setExtras(!extras)} className="flex min-h-12 w-full items-center gap-1.5 text-left text-body-small font-semibold text-muted-foreground">
             {`Also each ${show.words.episode.toLowerCase()}: bingo, trivia, calls and polls`}
-            <ChevronDown className={`size-4 flex-none transition-transform duration-200 ${extras ? "rotate-180" : ""}`} aria-hidden />
+            <ChevronDown className={`size-4 flex-none transition-transform duration-200 motion-reduce:transition-none ${extras ? "rotate-180" : ""}`} aria-hidden />
           </button>
           {extras && oneNight}
         </div>

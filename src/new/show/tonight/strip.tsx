@@ -85,7 +85,7 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
   });
   const on = new Map<number, Person[]>();
   for (const p of people) if (p.at != null && p.at > 0) on.set(p.at, [...(on.get(p.at) ?? []), p].sort((a, b) => Number(b.you) - Number(a.you)));
-  const { look, ride, hold, priorMark, priorPeople } = useLook();
+  const { look, ride, hold, reduced, priorMark, priorPeople } = useLook();
   const focus = useEpisodeFocus();
   const rail = useRef<HTMLDivElement>(null);
   // Which episodes are on screen whole (the edge hints are for anyone outside them).
@@ -104,8 +104,8 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
   }, [home]);
   const scrollTo = useCallback((n: number, behavior: ScrollBehavior = "smooth") => {
     const el = rail.current;
-    if (el) el.scrollTo({ left: Math.max(0, (n - 2) * STEP_PX), behavior });
-  }, []);
+    if (el) el.scrollTo({ left: Math.max(0, (n - 2) * STEP_PX), behavior: reduced ? "auto" : behavior });
+  }, [reduced]);
   // The pager moved: bring its episode into view when it isn't (the strip follows; it never fights a finger on itself).
   useEffect(() => {
     if (focus.by !== "pager" || focus.at == null) return;
@@ -174,8 +174,8 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
               >
                 <Box n={n} kind={kind} e={e} lab={lab} focused={focused} news={look === "news" && n === mine && lab.stage !== "complete"} newsAt={newsAt} next={isNext ? (lab.next!.live ? { big: "On now", small: null } : nextWhen(lab.next!.at, now)) : null} onOpen={e ? () => openEpisode(n) : undefined} />
               </m.div>
-              <b className={`mt-1.5 block type-num text-num-row leading-none ${kind === "ahead" ? "text-white/45" : "text-white"}`}>EP {n}</b>
-              {date && <small className={`mt-0.5 block whitespace-nowrap text-badge ${kind === "ahead" ? "text-white/40" : "text-white/70"}`}>{date}</small>}
+              <b className={`mt-1.5 block type-num text-num-row leading-none ${kind === "ahead" ? "text-white/70" : "text-white"}`}>EP {n}</b>
+              {date && <small className={`mt-0.5 block whitespace-nowrap text-badge ${kind === "ahead" ? "text-white/70" : "text-white/85"}`}>{date}</small>}
             </div>
           );
         })}
@@ -197,7 +197,7 @@ function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: numb
   if (kind === "ahead") return <span aria-label={`Episode ${n}, not seen yet`} role="img" className={`${base} bg-white/[.04] outline-1 -outline-offset-1 outline-white/15`} />;
   if (kind === "next")
     return (
-      <span role="img" aria-label={`Episode ${n}, ${next?.small ? `next: ${next.big} ${next.small}` : "on now"}`} className={`${base} grid place-content-center bg-white/[.14] text-center`}>
+      <span role="img" aria-label={`Episode ${n}, ${next?.small ? `next: ${next.big} ${next.small}` : "on now"}`} className={`${base} grid place-content-center bg-[linear-gradient(rgba(255,255,255,.12),rgba(255,255,255,.12)),linear-gradient(rgba(11,14,21,.55),rgba(11,14,21,.55))] text-center`}>
         {/* On now: the live red on its edge and its dot, never yesterday's "Tonight 8 PM". */}
         <Draw className={`absolute inset-x-0 top-0 h-[2px] ${next?.small ? "bg-white" : "bg-live"}`} delay={newsAt} />
         {!next?.small && <i aria-hidden className="mx-auto mb-1.5 size-2 rounded-full bg-live motion-safe:animate-pulse" />}
@@ -211,12 +211,13 @@ function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: numb
   const label = box.label;
   let body: ReactNode;
   if (box.kind === "winner") {
-    // The finale: the crowning is the final order's, just below (one winner's portrait a view: the blind review); the box says so.
+    // The finale: who won, by name. The crowning (the portrait) is the final order's, just below (one winner's portrait a view: the blind
+    // review); "Winner crowned below" was a pointer where the season's one answer belongs (the check).
     body = (
       <span className="absolute inset-0 grid place-content-center bg-[color-mix(in_oklab,var(--good)_16%,transparent)] px-2 text-center">
         <Crown className="mx-auto size-6 text-good" aria-hidden />
-        <b className="mt-1 type-caption text-row leading-tight">Finale</b>
-        <small className="text-badge text-white/80">Winner crowned below</small>
+        <b className={`mt-1 type-caption block truncate leading-tight ${name(box.winner).length > 10 ? "text-detail" : name(box.winner).length > 6 ? "text-row" : "text-num"}`}>{name(box.winner)}</b>
+        <small className="text-detail text-white/85">won</small>
         <Foot tone="win" />
       </span>
     );
@@ -265,7 +266,7 @@ function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: numb
     );
   }
   return (
-    <button type="button" onClick={onOpen} aria-label={`${label}. Open its recap`} aria-current={focused ? "true" : undefined} className={`nd-press ${base} bg-secondary text-left`}>
+    <button type="button" onClick={onOpen} aria-label={`${label}. Show its recap below`} aria-current={focused ? "true" : undefined} className={`nd-press ${base} bg-secondary text-left`}>
       {body}
     </button>
   );
@@ -331,7 +332,7 @@ function EdgeHints({ side, people, go, cue }: { side: "left" | "right"; people: 
                 </span>
               ))}
             </span>
-            <span className="whitespace-nowrap type-num text-num-row">{n}</span>
+            <span className="whitespace-nowrap type-num text-num-row">Ep {n}</span>
           </m.button>
         );
       })}

@@ -7,7 +7,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { stripBox, shortMoment, boxMoment, couchWords, answerOf, mentionOrder, until, writeUpOf, triviaAnswers, markWords, finalWords, plateLines, agoWords } = jiti("../src/new/show/tonight/words.ts");
+const { stripBox, shortMoment, boxMoment, couchWords, answerOf, mentionOrder, until, writeUpOf, triviaAnswers, markWords, finalWords, plateLines, agoWords, rosterMarks } = jiti("../src/new/show/tonight/words.ts");
 
 const first = (n) => n.split(" ")[0];
 const out = (name, place, method = "Voted Out") => ({ id: name, name, place, knocked: true, method });
@@ -64,13 +64,14 @@ test("a moment's short form: the rulebook's own short name, else the label up to
 
 test("a box's moment line keeps whole words that fit one line, never an ellipsis (fix 3: Below Deck's boxes)", () => {
   assert.equal(boxMoment("Received praise"), "Received praise");
-  assert.equal(boxMoment("Accompanied charter"), "Accompanied");
+  // Only its first word would fit: nothing (the box keeps the name), never "Accompanied" whom.
+  assert.equal(boxMoment("Accompanied charter"), null);
   assert.equal(boxMoment("Fired a deckhand"), "Fired a deckhand");
   assert.equal(boxMoment("Went on a date"), "Went on a date");
   assert.equal(boxMoment("Hooked up with a guest"), "Hooked up");
   assert.equal(boxMoment("Extraordinarily"), "Extraordinarily");
   const s = stripBox(4, [], "", { name: "Kerry Titheradge", moment: "Accompanied charter", momentLong: "Accompanied charter guests on an excursion" }, first);
-  assert.equal(s.moment, "Accompanied");
+  assert.equal(s.moment, null);
   assert.match(s.label, /Accompanied charter guests on an excursion/);
 });
 
@@ -117,7 +118,7 @@ test("the answer: next episode and when, behind, on now, own pace, a drop, the s
   assert.equal(answerOf({ mark: 8, total: 13, complete: false, next: { n: 9, at: tonight, live: true } }, now).big, "Ep 9 · on now");
   assert.deepEqual(answerOf({ mark: 3, total: 8, complete: false, next: null, allOut: true }, now), { big: "Ep 4 is out", door: "Watched Ep 3", after: "All 8 are out" });
   assert.equal(answerOf({ mark: 0, total: 8, complete: false, next: null, dropAt: wed }, now).big, "Drops Wed 8 PM");
-  assert.deepEqual(answerOf({ mark: 13, total: 13, complete: true, next: null }, now), { big: "The season's over", door: "Watched all 13", after: null });
+  assert.deepEqual(answerOf({ mark: 13, total: 13, complete: true, next: null }, now), { big: "Season over", door: "Watched all 13", after: null });
   assert.equal(answerOf({ mark: 0, total: 13, complete: false, next: { n: 1, at: wed, live: false } }, now).big, "Premiere · Wed 8 PM");
 });
 
@@ -184,7 +185,7 @@ test("trivia's answers: this week's once played (yours said, a skip said), last 
 });
 
 test("where you are, on every tab of a show, in the answer's words", () => {
-  assert.equal(markWords(0, 3, 13), "Not started");
+  assert.equal(markWords(0, 3, 13), "You haven't started");
   assert.equal(markWords(8, 8, 13), "Watched Ep 8");
   assert.equal(markWords(6, 8, 13), "Watched Ep 6 · 2 behind");
   assert.equal(markWords(13, 13, 13), "Watched all 13");
@@ -244,4 +245,24 @@ test("a research headline: in sentence case, its names and the write-up's own ca
   assert.equal(onlyWhoLeft("The crew sent home", []), false);
   const w = writeUpOf({ headline: "Kristin and Kilby Were Voted Out Together", summary: "Kristin and Danny Kilby left." }, ["Kristin Flickinger", "Danny Kilby"], "Kristin and Kilby out", ["Kristin", "Kilby"]);
   assert.deepEqual(w, { sentence: null, summary: "Kristin and Danny Kilby left." });
+});
+
+test("before anything has aired nobody has failed to start: the couch is who you're watching with", () => {
+  const two = [{ id: "r", name: "Riley", seen: 0 }, { id: "j", name: "Jordan", seen: 0 }];
+  assert.equal(couchWords(two, 0, { aired: false }).together, "Watching with Riley and Jordan");
+  assert.equal(couchWords(two, 0).together, "Riley and Jordan haven't started either");
+});
+
+test("the roster's marks: immunity leads for someone who won both; a mark most of a group wears is said once", () => {
+  const people = ["Ann", "Bo", "Cy", "Di", "Ed", "Flo"];
+  const one = rosterMarks([{ label: "Reward", names: ["Ann", "Bo"] }, { label: "Immunity", names: ["Ann"] }], [{ name: "—", people }]);
+  assert.deepEqual([...one.marks], [["Ann", { label: "Immune", tone: "good" }], ["Bo", { label: "Reward", tone: "quiet" }]]);
+  assert.equal(one.said.size, 0);
+  const most = rosterMarks([{ label: "Immunity", names: people.slice(0, 5) }, { label: "Reward", names: ["Flo"] }], [{ name: "Toka", people }]);
+  assert.equal(most.said.get("Toka"), "Immune, all but 1");
+  assert.deepEqual([...most.marks.keys()], ["Flo"]);
+  const all = rosterMarks([{ label: "Mission", names: ["Ann", "Bo", "Cy", "Di"] }], [{ name: "—", people: ["Ann", "Bo", "Cy", "Di"] }]);
+  assert.equal(all.said.get("—"), "Mission, all of them");
+  // A small group keeps its marks on its faces.
+  assert.equal(rosterMarks([{ label: "Mission", names: ["Ann", "Bo"] }], [{ name: "—", people: ["Ann", "Bo", "Cy"] }]).marks.size, 2);
 });

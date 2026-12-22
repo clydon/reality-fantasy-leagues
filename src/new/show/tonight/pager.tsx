@@ -132,7 +132,9 @@ export function A2Pager({ lab, open, className = "", ask, recap }: { lab: Lab; o
   return (
     <div className={className} data-recap-pager>
       {active && <style>{DEPTH}</style>}
-      <div ref={rail} data-a2-depth={active ? "" : undefined} className="flex snap-x snap-mandatory items-start gap-2.5 overflow-y-hidden overflow-x-auto transition-[height] duration-300 ease-[cubic-bezier(.16,1,.3,1)] scroll-pl-[34px] px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Episodes you've seen" role="group">
+      {/* The strip's box moved it from further up the page: said, since nothing where the tap was has changed. */}
+      <p aria-live="polite" className="sr-only">{focus.by === "strip" ? `Episode ${cards[at]?.number}: ${cards[at] ? capsHeadline(cards[at], lab) : ""}` : ""}</p>
+      <div ref={rail} data-a2-depth={active ? "" : undefined} className="flex snap-x snap-mandatory items-start gap-2.5 overflow-y-hidden overflow-x-auto transition-[height] duration-300 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none scroll-pl-[34px] px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Episodes you've seen" role="group">
         {cards.map((e, i) => (
           <Card key={e.number} e={e} lab={lab} open={open} arrive={active && !reduced && arrived.has(i)} ask={ask} recap={recap} />
         ))}
@@ -140,16 +142,16 @@ export function A2Pager({ lab, open, className = "", ask, recap }: { lab: Lab; o
       </div>
       {cards.length > 1 && (
         <div className="mt-2 flex items-center gap-1 px-2">
-          <button type="button" onClick={() => go(at - 1)} disabled={at === 0} aria-label={at > 0 ? `Episode ${cards[at - 1].number}` : "No earlier episode"} className="nd-press grid size-11 flex-none place-items-center rounded-[3px] text-foreground disabled:text-muted-foreground/40">
+          <button type="button" onClick={() => go(at - 1)} disabled={at === 0} aria-label={at > 0 ? `Earlier: Episode ${cards[at - 1].number}` : "No earlier episode"} className="nd-press grid size-11 flex-none place-items-center rounded-[3px] text-foreground disabled:text-muted-foreground/40">
             <ChevronLeft className="size-5" aria-hidden />
           </button>
           <ol className="flex min-w-0 flex-1 items-center justify-center gap-1 overflow-hidden">
             {cards.map((e, i) => {
-              const shown = (k: number) => Math.abs(k - at) <= 2 || k === 0 || k === cards.length - 1;
+              const shown = (k: number) => Math.abs(k - at) <= 1 || k === 0 || k === cards.length - 1;
               if (!shown(i)) return shown(i - 1) ? <li key={e.number} aria-hidden className="px-0.5 text-muted-foreground">…</li> : null;
               return (
                 <li key={e.number}>
-                  <button type="button" onClick={() => go(i)} aria-current={i === at ? "true" : undefined} aria-label={`Episode ${e.number}`} className={`nd-press grid h-11 min-w-8 place-items-center rounded-[3px] px-1 type-num text-num-row ${i === at ? "text-foreground" : "text-muted-foreground"}`}>
+                  <button type="button" onClick={() => go(i)} aria-current={i === at ? "true" : undefined} aria-label={`Episode ${e.number}`} className={`nd-press grid h-11 min-w-11 place-items-center rounded-[3px] px-1 type-num text-num-row ${i === at ? "text-foreground" : "text-muted-foreground"}`}>
                     <span className="relative pb-1">
                       {e.number}
                       {i === at && (active ? <m.i aria-hidden layoutId="a2-at" className="absolute inset-x-0 bottom-0 h-[2px] bg-foreground" transition={{ duration: T.standard, ease: EASE }} /> : <i aria-hidden className="absolute inset-x-0 bottom-0 h-[2px] bg-foreground" />)}
@@ -159,7 +161,7 @@ export function A2Pager({ lab, open, className = "", ask, recap }: { lab: Lab; o
               );
             })}
           </ol>
-          <button type="button" onClick={() => go(at + 1)} disabled={at === cards.length - 1} aria-label={at < cards.length - 1 ? `Episode ${cards[at + 1].number}` : "Your last episode"} className="nd-press grid size-11 flex-none place-items-center rounded-[3px] text-foreground disabled:text-muted-foreground/40">
+          <button type="button" onClick={() => go(at + 1)} disabled={at === cards.length - 1} aria-label={at < cards.length - 1 ? `Later: Episode ${cards[at + 1].number}` : "Your last episode"} className="nd-press grid size-11 flex-none place-items-center rounded-[3px] text-foreground disabled:text-muted-foreground/40">
             <ChevronRight className="size-5" aria-hidden />
           </button>
         </div>
@@ -252,7 +254,7 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
       )}
       {recap && (
         <NavLink href={recap(e.number)} data-last-recap={e.number} className="nd-press flex h-12 items-center justify-between border-t border-border type-row font-semibold">
-          Ep {e.number} recap
+          Ep {e.number} in full
           <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
         </NavLink>
       )}

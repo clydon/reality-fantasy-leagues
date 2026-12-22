@@ -225,7 +225,7 @@ function FinalStretch({ show }: { show: ShowData }) {
         {left} {(left === 1 ? w.episode : w.episodes).toLowerCase()} left. A game for the final stretch?
       </h3>
       <p className="mt-0.5 text-detail text-muted-foreground">Anyone who joins starts even.</p>
-      <div className="mt-2.5 overflow-hidden rounded-[14px] bg-secondary [&>*+*]:border-t [&>*+*]:border-border/70">
+      <div className="mt-2.5 overflow-hidden rounded-[4px] bg-secondary [&>*+*]:border-t [&>*+*]:border-border/70">
         {starters.map((s) => (
           <button
             key={s.base}
@@ -761,12 +761,12 @@ function NextEpisode({ seasonId, show, sit, games = true }: { seasonId: string; 
         )}
         {couchId && <PlanPlates plans={plans} me={me.id} />}
         {together && (
-          <button type="button" data-next-together onClick={() => openPlan({ kind: "new", seasonId, couchId: couchId!, episode: up.number })} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left">
+          <button type="button" data-next-together onClick={() => openPlan({ kind: "new", seasonId, couchId: couchId!, episode: up.number })} className={`nd-press flex min-h-[60px] w-full items-center gap-3 border-border py-2 text-left ${games ? "border-t" : "border-t first:border-t-0"}`}>
             {/* A show's rows wear the Watch along row's sign, so the three read as one list. */}
             {games ? <Users className="size-5 flex-none text-muted-foreground" aria-hidden /> : <IconBox icon={Users} />}
             <span className="min-w-0 flex-1">
-              <b className="block text-row font-semibold">Watch it together</b>
-              <small className="block text-detail text-muted-foreground">{show.ownPace || show.streaming ? "Pick a time, start at the same moment, anyone can pause" : "Ask the couch for the live airing, or pick a time"}</small>
+              <b className="block text-row font-semibold">{games ? "Watch it together" : "Plan it with the couch"}</b>
+              <small className="block text-detail text-muted-foreground">{show.ownPace || show.streaming ? "Pick a time, start at the same moment, anyone can pause" : games ? "Ask the couch for the live airing, or pick a time" : `Ask who's in for ${epName(show.words, up.number, "short")} live, or pick a time`}</small>
             </span>
             <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
           </button>

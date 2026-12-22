@@ -3,7 +3,7 @@
 import { epName } from "@/lib/game/show-words";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { ChevronRight } from "lucide-react";
-import { airTime, calmWhen, justAired, ticks } from "../clock";
+import { airTime, calmWhen, dayDiff, justAired, lockTime, ticks } from "../clock";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { knownMark, marksOf, type Where } from "../couch/where";
 import { couchPeople, episodesOf, openWhere, seasonOver, type ShowData } from "../screens/show-space";
@@ -64,7 +64,7 @@ export function progressWords(show: ShowData, now: number): ProgressWords {
     else mark = `Through ${epName(show.words, seen, "short")}`;
   }
   const at = (t: number) => (sport ? `· ${calmWhen(t, now)}` : `· ${when(t, now)}, ${until(t, now)}`);
-  const over = sport ? "Season over" : "The season's over";
+  const over = "Season over";
   let next: string | null = null;
   const t = up?.airAt ? Date.parse(up.airAt) : null;
   if (show.dropAt != null && show.dropAt > now) next = sport ? `Drops ${airTime(show.dropAt)}` : `Drops ${at(show.dropAt).slice(2)}`;
@@ -289,7 +289,8 @@ export function ProgressControl({
     // and NextEpisode's row), never before a drop or read-only.
     const dropping = show.dropAt != null && show.dropAt > now;
     const watchN = action ? action.n : up && !up.live && !dropping && !show.readOnly ? up.number : null;
-    const opens = action?.kind === "live" ? "On now" : up && !up.live && up.number === watchN && t != null ? `Opens at ${clock(t)}` : "Opens when you start";
+    // The day too, unless it's today ("Opens at 8 PM" under an episode six days off read as tonight).
+    const opens = action?.kind === "live" ? "On now" : up && !up.live && up.number === watchN && t != null ? (dayDiff(t, now) === 0 ? `Opens at ${clock(t)}` : `Opens ${lockTime(t, now)}`) : "Opens when you start";
     const sub = `${opens}${show.solo ? "" : ", with the couch"}`;
     const reveal =
       action && !behind && action.kind !== "live" ? (
@@ -317,11 +318,11 @@ export function ProgressControl({
       <div data-progress data-progress-ground className="px-4 pt-3">
         {/* Behind, the question about the next one (its styles are the art's, so on the ground it sits on the night's plate). */}
         {(asking || (behind && later)) && (
-          <div className="dark rounded-[4px] bg-plate px-3 py-2.5 text-white">
+          <div className="dark rounded-[4px] bg-card px-3.5 py-3 text-foreground outline-1 -outline-offset-1 outline-border">
             {asking ? (
-              <StepLine show={show} seen={seen!} latest={latest} primary={action!.primary} onYes={() => setGuard(true)} onLater={setLater} />
+              <StepLine show={show} seen={seen!} latest={latest} primary={action!.primary} onYes={() => setGuard(true)} onLater={setLater} ground />
             ) : (
-              <StepLaterLine show={show} seen={seen!} play={action!.kind === "reveal"} primary={action!.primary} onYes={() => setGuard(true)} onWatch={() => openWatch(seen! + 1)} />
+              <StepLaterLine ground show={show} seen={seen!} play={action!.kind === "reveal"} primary={action!.primary} onYes={() => setGuard(true)} onWatch={() => openWatch(seen! + 1)} />
             )}
           </div>
         )}

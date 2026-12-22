@@ -14,6 +14,7 @@ import { openCouchSheet } from "../../couch/couch-sheets";
 import { knownMark, marksOf } from "../../couch/where";
 import { labOf, type Lab } from "./data";
 import { ArtField, GlassBar, MarkDoor, RollWords } from "./parts";
+import { WaitBar } from "../wait-bar";
 import { SeasonStrip, useWatchingNow } from "./strip";
 import { Enter, Rise, useLook } from "./motion";
 import { answerOf, couchWords } from "./words";
@@ -81,19 +82,13 @@ export function TonightHeader({
               </MarkDoor>
             </Enter>
           </>
-        ) : show.stuck ? (
-          // A read that failed: said where the answer goes, with its Try again (the old control's WaitBar).
-          <div role="alert" className="flex min-h-[100px] flex-col items-start justify-center gap-2" data-tonight-stuck>
-            <b className="type-row">Couldn&rsquo;t load what&rsquo;s next</b>
-            <button type="button" onClick={show.retry} className="nd-press h-11 rounded-[3px] bg-[rgba(16,14,21,.6)] px-4 text-row font-semibold backdrop-blur-sm">
-              Try again
-            </button>
-          </div>
         ) : (
-          // Held until the page is known (the user, 2026-12-18: never a guessed answer that changes): the answer's two lines as quiet shapes.
-          <div aria-busy className="min-h-[100px]" data-tonight-held>
-            <span className="block h-[46px] w-[78%] rounded-[3px] bg-white/10" />
-            <span className="mt-3 block h-5 w-[52%] rounded-[3px] bg-white/10" />
+          // Held until the page is known (the user, 2026-12-18: never a guessed answer that changes): the answer's line as a quiet shape,
+          // and the old control's wait under it (wait-bar.tsx: a light sweeping it, "Loading what's next…" after 5 s, Try again after 20
+          // or once a read has failed), at the answer's height, so nothing moves as it lands.
+          <div aria-busy={!show.stuck} className="flex min-h-[105px] flex-col justify-end" data-tonight-held={!show.stuck || undefined} data-tonight-stuck={show.stuck || undefined}>
+            {!show.stuck && <span aria-hidden className="block h-[42px] w-[78%] rounded-[3px] bg-white/10" />}
+            <WaitBar stuck={show.stuck} onRetry={show.retry} />
           </div>
         )}
       </div>
@@ -146,7 +141,7 @@ function CouchWords({ show, lab }: { show: ShowData; lab: Lab }) {
     );
   const { known, quiet } = marksOf(couchPeople(show, me.id), { id: me.id, name: me.name, seen: knownMark(show) });
   const others = known.filter((w) => !w.you && w.seen != null).map((w) => ({ id: w.userId, name: w.name, seen: w.seen ?? 0, now: watching.get(w.userId) === (w.seen ?? 0) + 1 ? (w.seen ?? 0) + 1 : null }));
-  const w = couchWords(others, lab.mark, { complete: lab.stage === "complete", quiet: quiet.length, name: (n) => n.split(" ")[0] });
+  const w = couchWords(others, lab.mark, { complete: lab.stage === "complete", quiet: quiet.length, aired: show.latestAired > 0, name: (n) => n.split(" ")[0] });
   if (!w.together && !w.elsewhere.length && !w.quiet) return tags ? <p className="mt-2.5 flex gap-2 px-4">{tags}</p> : null;
   const seasonId = show.header!.seasonId;
   const couchId = show.couch?.id ?? null;
@@ -182,8 +177,9 @@ function CouchWords({ show, lab }: { show: ShowData; lab: Lab }) {
   return (
     <Enter delay={0.7} y={4} className="mt-1.5 px-2">
       {couchId ? (
-        <button type="button" data-a2-couch onClick={() => openCouchSheet({ kind: "where", couchId, seasonId })} aria-label="Where everyone is" className="nd-press block w-full rounded-[3px] px-2 py-1 text-left">
+        <button type="button" data-a2-couch onClick={() => openCouchSheet({ kind: "where", couchId, seasonId })} className="nd-press flex min-h-11 w-full flex-col justify-center rounded-[3px] px-2 py-1 text-left">
           {body}
+          <span className="sr-only">: where everyone is</span>
         </button>
       ) : (
         <div data-a2-couch className="px-2 py-1">{body}</div>

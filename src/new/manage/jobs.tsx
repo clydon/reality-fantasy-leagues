@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ArrowLeftRight, CalendarClock, ChevronRight, UserPlus, UserRoundSearch, X } from "lucide-react";
-import { airTime } from "../clock";
+import { airTime, lockTime } from "../clock";
 import { couches, useAfterCouch, useBackstage, type Need } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { openCouchSheet } from "../couch/couch-sheets";
@@ -180,7 +180,7 @@ export function RunnerLine({ show }: { show: ShowData }) {
   // On a show's strip the window is said by what it's for (PLAN-tonight-a2 part 4); Manage this game keeps "Waivers close", its rule's name.
   const w = job.waivers;
   const plain = show.header?.show.kind !== "sport";
-  const words = job.id === "waivers" && plain && w?.kind === "closing" ? { title: `${w.picked} of ${w.of} replaced${w.due ? ` · by ${airTime(Date.parse(w.due))}` : ""}` } : job.id === "waivers" ? waiverJobWords(job) : { title: job.request ? `${job.request.name} asked to join` : job.title, detail: job.detail };
+  const words = job.id === "waivers" && plain && w?.kind === "closing" ? { title: w.of > w.picked ? `${w.of - w.picked} ${w.of - w.picked === 1 ? "replacement" : "replacements"} due${w.due ? ` ${lockTime(Date.parse(w.due))}` : ""}` : "Every replacement is chosen" } : job.id === "waivers" ? waiverJobWords(job) : { title: job.request ? `${job.request.name} asked to join` : job.title, detail: job.detail };
   const more = jobs.length - 1;
   return (
     <section className="px-3 pt-1.5" data-runner-line={job.id}>

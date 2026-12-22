@@ -103,7 +103,7 @@ export function StatOfTheWeek({ seasonId, show, className = "" }: { seasonId: st
             {/* A step under who left's name (19 px): in Last time the Out plate leads. */}
             <b className="type-caption mt-1 block text-[18px] leading-tight">{lead.name}</b>
             <small className="block text-detail text-plate-muted">
-              {top.c.first} · {top.n} {unitFor(lead.unit, top.n)}
+              {top.c.first} · {top.n} {unitFor(lead.unit, top.n) || (show.header?.show.kind === "sport" ? "" : top.n === 1 ? "time" : "times")}
             </small>
           </span>
         </button>

@@ -52,6 +52,16 @@ export function resultsAsk(show: ShowData): { from: number; n: number } | null {
   return { from: seen + 1, n };
 }
 
+/** The replacements due before long that wait on a reveal, in one line (card-words.ts seenStakes): the card's here, and the Games tab's
+ *  over your cards, so the two never disagree about someone behind's one real deadline. Null: none. */
+export function useRevealStakes(show: ShowData, on: boolean) {
+  const seasonId = show.header?.seasonId ?? "";
+  const wv = useSeasonWaivers(seasonId, show.couch?.id ?? null, on && !!seasonId && playsWaivers(show));
+  const games = on ? (wv.data?.games ?? []).filter((g) => g.revealFirst !== null && g.closes) : [];
+  const said = seenStakes(games.map((g) => ({ name: g.name, closes: g.closes!, soFar: g.soFar, swaps: g.window?.swaps ?? 0 })));
+  return said && { ...said, games: games.length };
+}
+
 export function SeenItCard({ show, play = false }: { show: ShowData; play?: boolean }) {
   const ask = play ? resultsAsk(show) : null;
   const n = play ? (ask?.n ?? null) : show.seenIt;
@@ -67,9 +77,7 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
   const aired = useAiredEpisodes(n != null && (show.following || play) ? seasonId : null);
   // Round e3m: a waiver week open behind an episode you haven't said you've seen has a time everyone may know (the schedule's) and,
   // from what you've seen, maybe a spot of yours to fill: said here, where the reveal is asked, so the stake rides on the gate.
-  const wv = useSeasonWaivers(seasonId ?? "", show.couch?.id ?? null, play && n != null && !!seasonId && playsWaivers(show));
-  const stakes = (wv.data?.games ?? []).filter((g) => g.revealFirst !== null && g.closes);
-  const due = seenStakes(stakes.map((g) => ({ name: g.name, closes: g.closes!, soFar: g.soFar, swaps: g.window?.swaps ?? 0 })));
+  const due = useRevealStakes(show, play && n != null);
   // Round e3o (the user's call): playing together on the finale's eve, a seat still to see the episode before the finale can't make the
   // finale call (it opens once you've seen it, and locks as the finale airs): said here, where catching up is asked.
   const E = show.header?.episodeCount ?? show.latestAired;
@@ -140,15 +148,15 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
             Live
           </span>
         )}
-        <b className="text-[17px] leading-tight">{heading}</b>
+        <h2 className="text-[17px] font-bold leading-tight">{heading}</h2>
         {title && !play && <small className="text-[13.5px] font-semibold leading-snug">{title}</small>}
         <small className="text-detail leading-snug text-muted-foreground">
           {/* Several out: the one it asks about, by the night it aired (a watcher doesn't always count episodes). */}
           {many ? (firstAired ? `${epName(w, from, "short")} aired ${firstAired}. Seen it?` : `Seen ${epName(w, from, "short")}?`) : "Seen it?"}{" "}
-          {play ? (many ? "It plays when you say." : "They play when you say, not before.") : <>Its results, stats and the couch&rsquo;s chat open when you say, not before.</>}
+          {play ? (many ? "Its results play when you say." : "They play when you say, not before.") : <>Its results, stats and the couch&rsquo;s chat open when you say, not before.</>}
         </small>
         {due && (
-          <small data-seen-it-waivers={stakes.length} className="text-detail leading-snug text-muted-foreground">
+          <small data-seen-it-waivers={due.games} className="text-detail leading-snug text-muted-foreground">
             {due.lead}
             <b className="font-bold text-foreground">{lockTime(Date.parse(due.at))}</b>
             {due.rest}

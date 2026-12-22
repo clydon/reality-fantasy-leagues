@@ -34,7 +34,8 @@ export function ArtField({ show, className = "", wash = "default", children, pos
   const washes = {
     default: `linear-gradient(180deg, rgba(11,14,21,.28) 0%, rgba(11,14,21,.58) 45%, rgba(11,14,21,.88) 78%, var(--background) 100%)`,
     low: `linear-gradient(180deg, rgba(11,14,21,.1) 0%, rgba(11,14,21,.2) 40%, rgba(11,14,21,.82) 80%, var(--background) 100%)`,
-    side: `linear-gradient(180deg, transparent 40%, var(--background) 100%), linear-gradient(90deg, ${field.rest} 0%, color-mix(in oklab, ${field.rest} 78%, transparent) 38%, transparent 80%)`,
+    // (The top's own shade: the bar's title and your mark's line stay legible over a bright sky, past the side wash's end.)
+    side: `linear-gradient(180deg, rgba(11,14,21,.5) 0%, transparent 34%), linear-gradient(180deg, transparent 40%, var(--background) 100%), linear-gradient(90deg, ${field.rest} 0%, color-mix(in oklab, ${field.rest} 78%, transparent) 38%, transparent 80%)`,
   };
   return (
     <div className={`dark relative isolate overflow-hidden text-white ${className}`}>

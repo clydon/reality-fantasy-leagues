@@ -148,7 +148,6 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
   const before = plate && <NightPlate s={plate} settled={false} seasonId={header.seasonId} lockable={windowEpisode(show) === sit.n} />;
   return (
     <>
-      {bare && before}
       <section data-start-card={sit.kind} data-start-bare={bare || undefined} className={bare ? "px-4 pt-3" : "mx-4 mt-3 rounded-[10px] bg-card px-4 pb-3 pt-3.5"}>
         {/* Led by the timeline's mark for its episode (docs/PLAN-tonight-e.md): outlined, ringed red while it's on. "Tonight" only
             when it airs tonight; otherwise it's what's up next for you. */}
@@ -181,8 +180,11 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
             </svg>
           </span>
           <span className="type-caption whitespace-nowrap text-[24px]">{go}</span>
-          {sit.kind === "early" && air != null && <small className="ml-auto whitespace-nowrap text-detail font-semibold">Score it opens at {hourOf(air).replace(/\s?[AP]M$/, "")}</small>}
+          {sit.kind === "early" && air != null && <small className="ml-auto whitespace-nowrap text-detail font-semibold">{bare ? `Opens at ${hourOf(air)}` : `Score it opens at ${hourOf(air).replace(/\s?[AP]M$/, "")}`}</small>}
         </button>
+        {/* On Tonight the way in leads and Before you watch follows it (the check: "ON NOW" over a first view of homework, the button off
+            the phone's end; what's still to set keeps the yellow, right under it, and starting asks about it first). */}
+        {bare && <div className="-mx-4">{before}</div>}
         {/* Show calls, behind: the couch's calls from its night on this episode, waiting on you before you start. */}
         {behindCalls && calls.waiting.length > 0 && (
           <button type="button" data-start-calls={calls.waiting.length} onClick={() => setCallsOpen(true)} className={`nd-press mt-2 flex min-h-14 w-full items-center gap-3 px-3 py-2 text-left outline-[1.5px] -outline-offset-[1.5px] outline-chyron-line ${bare ? "rounded-[4px]" : "rounded-[10px]"}`}>

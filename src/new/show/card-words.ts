@@ -283,8 +283,9 @@ export function swapWindowWords(games: { name: string; left: number }[]): { titl
 /**
  * What waits on a reveal, on the card that asks "Seen it?" (seen-it.tsx): the replacements due before long, in one line however many
  * games have them (a line a game pushed the question's own buttons and everything due below the first view). One game by its name:
- * "Couch Cup · choose replacements by" Tue 8 PM "· 1 spot to fill so far"; several: "Choose replacements by" Tue 8 PM "· 4 games · 1
- * spot to fill so far"; not all by one time, the first. `when`: the time, said in bold between the two.
+ * "Couch Cup · choose replacements by" Tue 8 PM "· 1 spot to fill so far"; several: "Choose replacements by" Tue 8 PM "· 4 games" (the
+ * spots across them said nothing: the cold read's "4 games · 1 spot"); not all by one time, the first. `at`: the time, said in bold
+ * between the two.
  */
 export function seenStakes(games: { name: string; closes: string; soFar: number; swaps: number }[]): { lead: string; at: string; rest: string } | null {
   if (!games.length) return null;
@@ -296,7 +297,7 @@ export function seenStakes(games: { name: string; closes: string; soFar: number;
   return {
     lead: `${one ? `${games[0].name} · ${verb}` : `C${verb.slice(1)}`} by `,
     at: by[0].closes,
-    rest: [one ? null : by.every((g) => g.closes === by[0].closes) ? `${games.length} games` : `the first of ${games.length} games`, spots ? `${plural(spots, "spot")} to fill so far` : null, swaps ? (one ? `add/drops open, up to ${games[0].swaps}` : "add/drops open too") : null].filter(Boolean).map((x) => ` · ${x}`).join(""),
+    rest: [one ? null : by.every((g) => g.closes === by[0].closes) ? `${games.length} games` : `the first of ${games.length} games`, one && spots ? `${plural(spots, "spot")} to fill so far` : null, swaps ? (one ? `add/drops open, up to ${games[0].swaps}` : "add/drops open too") : null].filter(Boolean).map((x) => ` · ${x}`).join(""),
   };
 }
 

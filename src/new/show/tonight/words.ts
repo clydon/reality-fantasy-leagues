@@ -56,8 +56,8 @@ export interface AnswerIn {
  *  mark, the door to Where you are. */
 export function answerOf(a: AnswerIn, now: number): { big: string; door: string; after: string | null } {
   const { total, mark } = a;
-  if (a.complete) return { big: "The season's over", door: `Watched all ${total}`, after: null };
-  const door = mark ? `Watched Ep ${mark}` : "Not started";
+  if (a.complete) return { big: "Season over", door: `Watched all ${total}`, after: null };
+  const door = mark ? `Watched Ep ${mark}` : "You haven't started";
   // A streaming season before its drop: when it drops (the old DropPlate's line), every episode at once.
   if (a.dropAt != null && a.dropAt > now) return { big: `Drops ${when(a.dropAt, now)}`, door, after: `${until(a.dropAt, now)} · all ${total || "of it"} at once` };
   const n = a.next;
@@ -75,9 +75,9 @@ export function answerOf(a: AnswerIn, now: number): { big: string; door: string;
 }
 
 /** Where you are, on a show's bar on every tab (PLAN-tonight-a2 part 4: one fact, one phrase), as the answer's door says it: "Watched Ep
- *  8", "Watched Ep 6 · 2 behind", "Watched all 13", "Not started". `total`: the season's episodes, 0 while nobody knows how many. */
+ *  8", "Watched Ep 6 · 2 behind", "Watched all 13", "You haven't started" (never "Not started": beside a time it read as the show). `total`: the season's episodes, 0 while nobody knows how many. */
 export function markWords(mark: number, aired: number, total: number): string {
-  if (mark <= 0) return "Not started";
+  if (mark <= 0) return "You haven't started";
   if (total && mark >= total) return `Watched all ${total}`;
   return mark < aired ? `Watched Ep ${mark} · ${aired - mark} behind` : `Watched Ep ${mark}`;
 }
@@ -96,6 +96,25 @@ export function finalWords(f: { name: string; won: boolean; tied?: boolean; lost
   if (how === "won · last one standing") return `Won ${f.name}, last one standing`;
   const by = /^won((?: by| with) .+)?$/.exec(how);
   return by ? `Won ${f.name}${by[1] ?? ""}` : `${how.replace(/^./, (c) => c.toUpperCase())} in ${f.name}`;
+}
+
+/** Which marks the last episode's winners wear on the roster, and which are said once instead: a mark most of a group wears ("Immune", 11
+ *  of 13) sorts nobody, so it goes in the group's heading. Immunity leads for someone who won both (the box score has the other). */
+export function rosterMarks(won: { label: string; names: string[] }[], groups: { name: string; people: string[] }[]): { marks: Map<string, { label: string; tone: "good" | "quiet" }>; said: Map<string, string> } {
+  const immune = (l: string) => /immunity/i.test(l);
+  const marks = new Map<string, { label: string; tone: "good" | "quiet" }>();
+  for (const w of [...won].sort((a, b) => Number(immune(b.label)) - Number(immune(a.label)))) for (const n of w.names) if (!marks.has(n)) marks.set(n, { label: immune(w.label) ? "Immune" : w.label, tone: immune(w.label) ? "good" : "quiet" });
+  const said = new Map<string, string>();
+  for (const g of groups) {
+    const by = new Map<string, string[]>();
+    for (const n of g.people) if (marks.has(n)) by.set(marks.get(n)!.label, [...(by.get(marks.get(n)!.label) ?? []), n]);
+    for (const [label, names] of by) {
+      if (names.length < 4 || names.length * 2 <= g.people.length) continue;
+      said.set(g.name, names.length === g.people.length ? `${label}, all of them` : `${label}, all but ${g.people.length - names.length}`);
+      for (const n of g.people) if (marks.get(n)?.label === label) marks.delete(n);
+    }
+  }
+  return { marks, said };
 }
 
 /** "14th". */
@@ -136,8 +155,9 @@ export function shortMoment(label: string, short?: string | null): string {
 }
 
 /** A box's moment line (fix 3): whole words that fit its one line (a box is 84 px of type, about 16 letters), never an ellipsis;
- *  never ending on a small word. The box's label keeps the moment whole. */
-export function boxMoment(short: string, fit = 16): string {
+ *  never ending on a small word, and nothing where only its first word would fit ("Accompanied" whom?). The box's label keeps the
+ *  moment whole. */
+export function boxMoment(short: string, fit = 16): string | null {
   const words = short.trim().split(/\s+/);
   const kept: string[] = [];
   for (const w of words) {
@@ -145,7 +165,7 @@ export function boxMoment(short: string, fit = 16): string {
     kept.push(w);
   }
   while (kept.length > 1 && LOOSE.test(kept[kept.length - 1])) kept.pop();
-  return kept.join(" ");
+  return kept.length === 1 && words.length > 1 ? null : kept.join(" ");
 }
 
 /** The names on a box's plate, a line each entry: two share a line where they fit ("Kristin & Kilby"), else stand on two ("Alexis &" /
@@ -197,7 +217,7 @@ const and = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(
  * ahead on 8 share one line, never four), whoever's watching one this minute before them all ("Riley · watching Ep 9 now"), then how
  * many play here without sharing their place ("2 not sharing"). `others` excludes you; `name` gives the name to show.
  */
-export function couchWords(others: CouchMark[], mine: number, { complete = false, quiet = 0, name = (n: string) => n.split(" ")[0] }: { complete?: boolean; quiet?: number; name?: (n: string) => string } = {}): { together: string | null; elsewhere: { ids: string[]; name: string; line: string; live?: boolean }[]; quiet: string | null } {
+export function couchWords(others: CouchMark[], mine: number, { complete = false, quiet = 0, aired = true, name = (n: string) => n.split(" ")[0] }: { complete?: boolean; quiet?: number; /** Something has aired: before a season's first night, nobody could have started. */ aired?: boolean; name?: (n: string) => string } = {}): { together: string | null; elsewhere: { ids: string[]; name: string; line: string; live?: boolean }[]; quiet: string | null } {
   const watching = others.filter((p) => p.now != null);
   const still = others.filter((p) => p.now == null);
   const level = still.filter((p) => p.seen === mine);
@@ -205,7 +225,9 @@ export function couchWords(others: CouchMark[], mine: number, { complete = false
   const names = and(level.map((p) => name(p.name)));
   const together = !level.length
     ? null
-    : !mine
+    : !mine && !aired
+      ? `Watching with ${names}`
+      : !mine
       ? `${names} ${many ? "haven't" : "hasn't"} started either`
       : complete
         ? `${names} ${many ? "have" : "has"} seen the finale too`

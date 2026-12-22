@@ -16,7 +16,7 @@ import { StatOfTheWeek, statBoard, statValue, useStatsPage } from "../../show/st
 import { placeOf, placeWord, statColour } from "../../show/cast-sheet";
 import { first, nth, tribesOf, winnersOf, type Lab, type LabCast } from "./data";
 import { FinalsLine, Head, Photo, Tag } from "./parts";
-import { triviaAnswers, type Answered } from "./words";
+import { rosterMarks, triviaAnswers, type Answered } from "./words";
 import { ColourShift, EASE, Enter, Rise, STEP, T, useLook, Waits } from "./motion";
 
 const shortOf = (lab: Lab) => (name: string) => lab.short[name] ?? first(name);
@@ -88,7 +88,7 @@ export function Trivia({ show, lab }: { show: ShowData; lab: Lab }) {
             </b>
             {/* Who on the couch got it (never anyone's wrong answer). */}
             {q.got.length > 0 && (
-              <span className="flex flex-none items-center" aria-label={`Got it: ${q.got.map((id) => faces.get(id) ?? "").join(", ")}`}>
+              <span role="img" className="flex flex-none items-center" aria-label={`Got it: ${q.got.map((id) => faces.get(id) ?? "").join(", ")}`}>
                 {q.got.slice(0, 4).map((id, k) => (
                   <span key={id} className={`rounded-[3px] shadow-[0_0_0_2px_var(--card)] ${k ? "-ml-1" : ""}`}>
                     <Avatar id={id} name={faces.get(id) ?? ""} size={20} />
@@ -104,7 +104,7 @@ export function Trivia({ show, lab }: { show: ShowData; lab: Lab }) {
   return (
     <section className="mt-8 px-4" data-a2-trivia>
       <Head aside={`${lab.show.name}${lab.show.season ? ` ${lab.show.season}` : ""}`}>Trivia</Head>
-      <div className="mt-3 rounded-[4px] bg-card px-4 pb-1 pt-3.5 outline-1 -outline-offset-1 outline-border">
+      <div className={`mt-3 rounded-[4px] bg-card px-4 pt-3.5 outline-1 -outline-offset-1 outline-border ${opens ? "pb-1" : "pb-3.5"}`}>
         <div className="flex items-center gap-3">
           <span className="min-w-0 flex-1">
             <b className="block type-caption text-num leading-none">{t.played ? `You got ${t.played.score} of ${t.played.of}` : n ? `${n} new ${n === 1 ? "question" : "questions"}` : "Nothing new yet"}</b>
@@ -182,9 +182,8 @@ export function Trivia({ show, lab }: { show: ShowData; lab: Lab }) {
 /** Everyone still in, under their group, the last episode's Immunity and Reward on their faces; then Gone, small greyed faces. */
 export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (name: string) => void }) {
   const short = shortOf(lab);
-  const news = new Map<string, { label: string; tone: "good" | "quiet" }>();
-  for (const w of winnersOf(lab.last)) for (const f of w.faces) if (!news.has(f.name)) news.set(f.name, { label: w.label === "Immunity" ? "Immune" : w.label, tone: w.label === "Immunity" ? "good" : "quiet" });
   const tribes = tribesOf(lab.stillIn);
+  const { marks: news, said } = rosterMarks(winnersOf(lab.last).map((w) => ({ label: w.label, names: w.faces.map((f) => f.name) })), tribes.map((t) => ({ name: t.name, people: t.people.map((p) => p.name) })));
   const grouped = tribes.some((t) => t.name !== "—") && tribes.length > 1;
   const gone = lab.cast.filter((c) => c.left && !c.won && c.knocked).sort((a, b) => (b.out ?? 0) - (a.out ?? 0) || (a.place ?? 0) - (b.place ?? 0));
   const word = show.words.people.toLowerCase();
@@ -200,7 +199,7 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
             <ColourShift src={c.photo} mode="drain" to={0} delay={0.15} className="absolute inset-0" imgClassName="object-top" greyClassName="opacity-55" inView />
           </span>
         ) : (
-          <Photo c={c} gone={gone} className={`aspect-square w-full ${mark?.tone === "good" ? "shadow-[0_0_0_2px_var(--good)]" : ""}`} mark={mark && !gone && <Tag tone={mark.tone} className="absolute left-0 top-0">{mark.label}</Tag>} />
+          <Photo c={c} gone={gone} className={`aspect-square w-full ${mark?.tone === "good" ? "shadow-[0_0_0_2px_var(--good)]" : ""}`} mark={mark && !gone && <Tag tone={mark.tone} className="absolute bottom-[3px] left-0 max-w-full whitespace-nowrap text-badge">{mark.label}</Tag>} />
         )}
         <span className={`mt-1 block break-words text-badge font-semibold leading-tight ${gone ? "text-muted-foreground" : ""}`}>{short(c.name)}</span>
         {gone && <span className="block type-num text-badge text-muted-foreground">Ep {c.out}</span>}
@@ -218,9 +217,10 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
                 <div className="mb-2 flex items-center gap-2">
                   <i aria-hidden className="h-[3px] w-5 rounded-[1px]" style={{ background: t.colour ?? "var(--edge)" }} />
                   <b className="type-caption text-row tracking-[0.06em]">{t.name}</b>
-                  <span className="type-small text-muted-foreground">{t.people.length}</span>
+                  <span className="type-small text-muted-foreground">{[t.people.length, said.get(t.name)].filter(Boolean).join(" · ")}</span>
                 </div>
               )}
+              {!grouped && said.has(t.name) && <p className="-mt-1.5 mb-2.5 type-small text-muted-foreground">{said.get(t.name)}</p>}
               <div className="grid grid-cols-5 gap-x-2 gap-y-2.5">{t.people.map((c) => tile(c))}</div>
             </div>
           ))}
@@ -337,7 +337,7 @@ export function BestOnTheNight({ lab, open }: { lab: Lab; open: (name: string) =
   const top = Math.max(...s.map((x) => x.points), 1);
   return (
     <section className="mt-8 px-4" data-a2-best>
-      <Head aside={`Ep ${lab.last!.number}`}>Best on the night</Head>
+      <Head aside={`Ep ${lab.last!.number} · points`}>Best on the night</Head>
       <ol className="mt-3 overflow-hidden rounded-[4px] bg-card [&>*+*]:border-t [&>*+*]:border-border">
         {s.map((x, i) => (
           <li key={x.name}>
