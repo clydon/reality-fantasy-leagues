@@ -6,6 +6,7 @@ import type { GameView, TableRow } from "./game-view";
 import { pickAsk, pickSet } from "./move-words";
 import { matchOf } from "./match-words";
 import { nextUp } from "./next-up";
+import { cutFact, cutLineAt, cutRule, cutSide } from "./cut-stand";
 import { runWords } from "./playoff-runs";
 import { levelWords } from "./level-split";
 
@@ -210,11 +211,11 @@ export type LineKind = "cut" | "finish" | "playoffs";
 export interface GLine {
   kind: LineKind;
   label: string;
-  /** cut: the ids still in that go at it; playoffs: how many rows (by place) it follows; finish: the target. */
+  /** cut: the ids still in that go at it, and `after` when they're the bottom of the table (else each wears its own mark: the cut goes by
+   *  the points since the last one, the table by the season's); playoffs: how many rows (by place) it follows; finish: the target. */
   going?: string[];
   after?: number;
   at?: number;
-  between?: [number, number];
 }
 
 export type Tone = "up" | "down" | "flat";
@@ -381,16 +382,13 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
   });
   const you = field.find((p) => p.you) ?? null;
   const byPlace = [...field].sort((a, b) => a.place - b.place || b.value - a.value);
-  const stillIn = field.filter((p) => !p.out);
   const leader = byPlace[0] ?? null;
 
   // ---- the lines a spec draws into the field ----
   const lines: GLine[] = [];
   if (cut) {
-    const safe = [...stillIn].sort((a, b) => a.value - b.value);
-    const going = typeof cut.out === "number" ? cut.out : Math.floor(safe.length / 2);
-    if (going > 0 && safe.length > going)
-      lines.push({ kind: "cut", between: [safe[going - 1].value, safe[going].value], label: `Cut after Ep ${cut.after}`, going: safe.slice(0, going).map((p) => p.playerId) });
+    // (By what the engine will cut by, cut-stand.ts: right after a cut nobody's in danger, so there's no line to draw.)
+    if (cut.stand?.going.length) lines.push({ kind: "cut", label: `Cut after Ep ${cut.after}`, going: cut.stand.going, after: cutLineAt(byPlace.filter((p) => !p.out).map((p) => p.playerId), cut.stand.going) ?? undefined });
   }
   if (facts.raceTo) lines.push({ kind: "finish", at: facts.raceTo, label: `First to ${num(facts.raceTo)}` });
   const po = g.matchups?.playoffs ?? null;
@@ -438,15 +436,14 @@ export function glanceOf(g: GameView, ctx: GlanceCtx = {}): GlanceM {
       standing = "Cut";
       goal = `your ${plural(you.total, "pt")} stand`;
     } else {
-      const l = lines.find((x) => x.kind === "cut");
-      const danger = !!l?.going?.includes(you.playerId);
-      const margin = l?.between ? Math.abs(you.value - (danger ? l.between[1] : l.between[0])) : null;
+      const side = cutSide(cut?.stand, you.playerId);
+      const danger = side?.side === "going";
       // Lane 3 part 3 (W17, the catalog's cut-line: "Safe or not"): at risk or safe in words, never a place that hides it ("2nd" of
       // two left was the one the next cut takes).
-      standing = danger ? "At risk" : `${ord(you.place)} · safe`;
+      standing = danger ? "At risk" : `${ord(you.place)}${side?.side === "safe" ? " · safe" : ""}`;
       // At risk says when the cut lands (lane 3 part 4's check: the plate gave the standing, not the episode it's decided after).
-      const when = danger && l?.label ? l.label.charAt(0).toLowerCase() + l.label.slice(1) : null;
-      goal = [margin != null ? (danger ? `${amount(margin)} from safe` : `${amount(margin)} above the cut`) : null, when].filter(Boolean).join(" · ");
+      // (Someone still catching up can't be cut yet: what the next one takes, as right after a cut.)
+      goal = cutFact(cut ? { ...(side ?? { side: "fresh", margin: null }), after: cut.after ?? null, rule: cutRule(cut.stand, cut.after, cut.out) } : null, amount) ?? "";
     }
   } else if (design.goal === "alive") {
     standing = you.out ? "Out" : "Still in";

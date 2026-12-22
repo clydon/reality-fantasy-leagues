@@ -200,9 +200,11 @@ test("a live game's due move comes before an own-pace game's step on the strip; 
 test("a cut or the playoffs is a line between two standings rows; a race's finish isn't", () => {
   const ids = ["a", "b", "c", "d", "e"];
   assert.deepEqual(W.lineMarks(ids, ids, [{ kind: "playoffs", label: "Top 4 make the playoffs", after: 4 }]), [{ under: "d", kind: "playoffs", label: "Top 4 make the playoffs" }]);
-  assert.deepEqual(W.lineMarks(ids, ids, [{ kind: "cut", label: "Cut after Ep 9", going: ["d", "e"] }])[0].under, "c");
+  assert.deepEqual(W.lineMarks(ids, ids, [{ kind: "cut", label: "Cut after Ep 9", going: ["d", "e"], after: 3 }])[0].under, "c");
+  // The ones going aren't the bottom of the table (it goes by the season, the cut by the points since the last one): no line, each row says it.
+  assert.deepEqual(W.lineMarks(ids, ids, [{ kind: "cut", label: "x", going: ["a"] }]), []);
   // Rows left out: under the last one shown above it.
-  assert.equal(W.lineMarks(ids, ["a", "b", "e"], [{ kind: "cut", label: "x", going: ["d", "e"] }])[0].under, "b");
+  assert.equal(W.lineMarks(ids, ["a", "b", "e"], [{ kind: "cut", label: "x", going: ["d", "e"], after: 3 }])[0].under, "b");
   assert.deepEqual(W.lineMarks(ids, ids, [{ kind: "finish", label: "First to 50", at: 50 }]), []);
 });
 

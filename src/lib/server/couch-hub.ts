@@ -15,8 +15,9 @@ import { hiddenFromGroup } from "./late-join";
 import { gameName } from "./league-season";
 import { leagueStates } from "./league-states";
 import { gameStanding, movesOf, standingAt } from "./hub-standing";
-import { aloneEnd, andList, cardWords, countsWords, cutSide, endHowOf, firstNightWords, leadOfFlags, leadWords, lifeOf, lifeWords, lineWords, seasonWinnerWords, togetherWords, type EndIn, type LifeState } from "@/lib/game/modules";
+import { aloneEnd, andList, cardWords, countsWords, endHowOf, firstNightWords, leadOfFlags, leadWords, lifeOf, lifeWords, lineWords, seasonWinnerWords, togetherWords, type EndIn, type LifeState } from "@/lib/game/modules";
 import { nextCut } from "@/lib/game/game-twists";
+import { cutRule, cutSide } from "@/lib/game/cut-stand";
 import { waitsOnWords } from "@/lib/game/still-to-watch";
 import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
@@ -179,9 +180,9 @@ export function standingWords(g: GameStanding, userId: string, archived: boolean
   });
   // A cut to come (a guillotine): your side of it, as the page's plate says it ("At risk · 1 point from safe").
   const coming = lead.cut && me && !me.out ? nextCut(lead.cut, g.from ?? 1, g.through, g.span?.to ?? seasonLast ?? null) : null;
-  const side = lead.cut && coming ? cutSide(rows.map((r) => ({ value: r.total, you: r === me, out: !!r.out })), lead.cut.out) : null;
+  const side = coming ? cutSide(g.cut, me?.seat) : null;
   // The cut's episode with it (lane 7 part 3: "1 point from safe · cut after Ep 6", as the reveal slide says it).
-  const cut = side ? { ...side, after: coming?.after ?? null } : null;
+  const cut = side ? { ...side, after: coming?.after ?? null, rule: cutRule(g.cut, coming?.after, lead.cut!.out) } : null;
   const words0 = leadWords({
     lead: lead.module,
     cut,

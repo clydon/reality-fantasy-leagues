@@ -102,7 +102,8 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // that counts more (`counts`), and the watch along's moments at what they paid (lane 7 part 17).
 // 30: a finished game keeps whose watching could still move it (`open`: still-to-watch.ts, lane 7 part 18).
 // 31: two level on a game's number say what split them (`split`: level-split.ts), and the top scorer's twist is a move (lane 7 part 19).
-export const CARDS_FORMAT = 31;
+// 32: a guillotine says who the next cut would take by what it goes by, the points since the last one (`cut`: cut-stand.ts, part 20).
+export const CARDS_FORMAT = 32;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).

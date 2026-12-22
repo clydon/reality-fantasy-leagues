@@ -11,6 +11,7 @@ import { asksWords, isBank } from "@/lib/game/first-night";
 import { showWords } from "@/lib/game/show-words";
 import { spanName } from "@/lib/game/spans";
 import { openSeats } from "@/lib/game/still-to-watch";
+import type { CutStand } from "@/lib/game/cut-stand";
 import type { LeagueState } from "@/lib/game/types";
 import { answerStanding, draftLines, keepsAnswers, storedAnswers } from "./answer-points";
 import { bingoLines } from "./bingo";
@@ -36,7 +37,7 @@ function standingOf(
   calls?: { right: (p: string) => number; through: number; ended: boolean; walk?: AnswerWalk | null },
   usersOf: (p: string) => string[] = () => [],
   lines: AnswerLines | null = null
-): { rows: StandingRow[]; through: number; ended: boolean; coop: GameStanding["coop"]; matchups: boolean; teams: boolean; pool: boolean; match: GameStanding["match"]; open: GameStanding["open"] } {
+): { rows: StandingRow[]; through: number; ended: boolean; coop: GameStanding["coop"]; matchups: boolean; teams: boolean; pool: boolean; match: GameStanding["match"]; cut: CutStand | null; open: GameStanding["open"] } {
   // Step A11 part 2b: a game of questions' walk on your copy (answer-points.ts answerStanding): who's out, ranked as it ranks.
   const seenView = StateLogic.GhostLogic.viewFor(state, playerId, mark);
   const view = calls?.walk ? StateLogic.AnswerLogic.withWalk(seenView, calls.walk) : lines ? StateLogic.AnswerLogic.withLines(seenView, lines) : seenView;
@@ -89,7 +90,9 @@ function standingOf(
   const ended = calls ? calls.ended : StateLogic.gameOver(view);
   // Over for you: whose watching could still move it (one rule for every view: still-to-watch.ts).
   const open = ended ? [...openSeats(state, view, through)].map(([id, s]) => [id, { to: s.episodes[s.episodes.length - 1], ...(s.at !== null ? { at: s.at } : {}) }] as const) : [];
-  return { rows, through, ended, coop, matchups, teams, pool, match, open: open.length ? Object.fromEntries(open) : undefined };
+  // A cut to come (a guillotine): what it goes by, seat by seat, as far as you've seen (cut-stand.ts).
+  const cut = ended ? null : StateLogic.KnockoutLogic.standing(view);
+  return { rows, through, ended, coop, matchups, teams, pool, match, cut, open: open.length ? Object.fromEntries(open) : undefined };
 }
 
 /** A Weekly Calls game's right calls, or a Weekly Bingo game's lines (at its points per line), through `through`, by player (on its
@@ -129,6 +132,8 @@ export interface HubStanding {
   counts?: GameStanding["counts"];
   /** How it's won (GameStanding.lead). */
   lead?: GameStanding["lead"];
+  /** What its next cut goes by (GameStanding.cut). */
+  cut?: CutStand;
   /** A turn-based draft on now (GameStanding.draft). */
   draft?: GameStanding["draft"];
   /** The seat's call for who wins the season (GameStanding.winner). */
@@ -245,6 +250,7 @@ export async function standingAt(
     ...(now.match ? { match: now.match } : {}),
     ...(now.open ? { open: now.open } : {}),
     lead: leadOfState(state),
+    ...(now.cut ? { cut: now.cut } : {}),
     ...((c) => (c ? { counts: c } : {}))(countsNext(state, me, mark, now.through)),
     ...(draftTurnOf(state, me) ? { draft: draftTurnOf(state, me) } : {}),
     ...((w) => (w ? { winner: w } : {}))(winnerOf(state, me, mark, rows)),
@@ -281,6 +287,7 @@ export function gameStanding(g: Game & { seasonId: string }, header: SeasonHeade
     ...(s.matchups ? { matchups: true } : {}),
     ...(s.teams ? { teams: true } : {}),
     ...(s.lead ? { lead: s.lead } : {}),
+    ...(s.cut ? { cut: s.cut } : {}),
     ...(s.counts ? { counts: s.counts } : {}),
     ...(s.match ? { match: s.match } : {}),
     ...(s.open ? { open: s.open } : {}),

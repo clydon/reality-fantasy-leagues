@@ -1232,6 +1232,9 @@ declare const StateLogic: {
     series(state: LeagueState): KnockoutEpisode[];
     /** `teams`: C2 part 4b, teams of players knocked out or racing (null without teams). */
     run(state: LeagueState): KnockoutRun;
+    /** What the next cut goes by as things stand (its first rule): each seat's points in it, who it would take now, who's level at its
+     *  line, and `fresh` right after a cut, when none of those points have been played. `tonight`: an episode under way. */
+    standing(state: LeagueState, tonight?: { number: number; totals: Map<string, number> } | null): import("./cut-stand").CutStand | null;
     endsAt(state: LeagueState): number | null;
     outs(state: LeagueState): Map<string, number>;
     outOf(state: LeagueState, playerId: string): number | null;

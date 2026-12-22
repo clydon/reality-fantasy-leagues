@@ -11,6 +11,7 @@
 
 import type { MatchIn, ModuleId } from "./modules";
 import type { Split } from "./level-split";
+import type { CutStand } from "./cut-stand";
 
 /** A game's first cut rule (rank.cut), as its lead keeps it. */
 export interface CutRule {
@@ -98,6 +99,9 @@ export interface GameStanding {
   lead?: { module: ModuleId; raceTo: number | null; unit: "points" | "lines" | "worth" | "bank" | "calls"; /** Lane 7 part 6: what its night asks
     (first-night.ts asksWords: "pick 2 a night", "4 questions"), for the Games row before the start; absent where it asks nothing of its
     own or on a card kept before it. */ asks?: string | null; /** Lane 7 part 13: a game in stages, whose places are the overall's. */ stages?: boolean; /** Its first cut rule (rank.cut), for your side of the next cut (lane 3 part 4: "At risk" on the Games row as on the page). Absent on a card kept before it. */ cut?: CutRule | null; /** Lane 4, A19: what the finale's points multiply by, when it isn't 1 (the card's "Finale counts double"). */ finaleTimes?: number | null } | null;
+  /** What its next cut goes by, seat by seat (cut-stand.ts), as far as the reader's seen: a guillotine's, for "At risk" and what the next one
+   *  takes. Absent without a cut to come, or on a card kept before it. */
+  cut?: CutStand;
   /** Lane 7 part 17: the next episode when its points count more than usual, by the game's own rule: which, and by how much ("Ep 6 counts
    *  double" on Home and the Games row). Absent otherwise, or on a card kept before it. */
   counts?: { episode: number; times: number } | null;
