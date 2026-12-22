@@ -32,7 +32,7 @@ const check = (ok, what, more = "") => {
 const [DEVIN, KRISTIN] = ["Devin Way", "Kristin Flickinger"];
 
 (async () => {
-  const { page: p, close } = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width: Number(arg("width", "390")), height: 844, motion: "reduce", keep: true });
+  const { page: p, close, quiet } = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width: Number(arg("width", "390")), height: 844, motion: "reduce", keep: true });
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
   await p.addInitScript((by) => {
@@ -48,12 +48,13 @@ const [DEVIN, KRISTIN] = ["Devin Way", "Kristin Flickinger"];
     };
   }, Date.parse(C.at) - C.set);
   const show = `${BASE}/show/${W.seasonId}`;
-  const settle = (ms = 700) => p.waitForTimeout(ms);
-  // Opened and settled: a tap in the third of a second after a kept page's answers land does nothing, by design (kept-reads.tsx onTap), and a
-  // check taps faster than a person.
+  const settle = async (ms = 700) => {
+    await p.waitForTimeout(ms);
+    await quiet();
+  };
   const go = async (to) => {
     await p.goto(`${show}${to}`, { waitUntil: "load" });
-    await settle(2000);
+    await settle(1200);
   };
   const back = async () => (await p.locator("[data-back]").first().innerText()).trim();
   const goBack = () => p.locator("[data-back]").first().click();

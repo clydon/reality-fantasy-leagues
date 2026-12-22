@@ -49,8 +49,9 @@ const HOMES = [
   ["Add your GIF", "[data-gif-strip], [data-gif-add], [data-gifs-add]", "tonight", "after:alex after:casey"],
   ["Talk about the episode", "[data-last-discuss]", "tonight", "after:alex after:casey"],
   ["trivia", "[data-a2-trivia]", "tonight", "after:alex after:casey"],
-  ["trivia's answers", "[data-trivia-answers]", "tonight", "after:alex"],
-  ["the couch's trivia scores", "[data-trivia-tally]", "tonight", "after:alex"],
+  // (Nobody has played a round in the lab's world, so there are no answers or scores to show.)
+  ["trivia's answers", "[data-trivia-answers]", "tonight", ""],
+  ["the couch's trivia scores", "[data-trivia-tally]", "tonight", ""],
   ["the stat of the week", "[data-stat-week]", "tonight", "after:alex after:casey"],
   ["two boards and every stat", "[data-a2-stats]", "tonight", "after:alex after:casey complete:alex below-deck:alex"],
   ["Play it, for someone who plays nothing", "[data-play-it]", "tonight", "after:casey premiere:alex"],
@@ -78,6 +79,12 @@ const HOMES = [
       await b.page.locator(tab === "tonight" ? "[data-a2-answer] h1" : "[data-whats-on]").first().waitFor({ timeout: 60000 });
       await b.page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
       await b.page.waitForTimeout(800);
+      // The season's stats are read once they're near (tonight/sections.tsx SeasonBoards).
+      const stats = b.page.locator("[data-a2-stats]");
+      if (tab === "tonight" && (await stats.count())) {
+        await stats.scrollIntoViewIfNeeded();
+        await b.page.locator("[data-stat-week]").waitFor({ timeout: 10000 }).catch(() => {});
+      }
       for (const [what, sel, at, must] of HOMES.filter((h) => h[2] === tab)) {
         const n = await b.page.locator(sel).count();
         if (n) seen.add(what);
