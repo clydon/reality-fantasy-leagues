@@ -28,7 +28,7 @@ Part 20 adds the couch outside a game: who's where, who's talking, who's in (l7-
 |---|---|---|---|
 | T10 Faces standing on a place (an episode, a hint at the edge) | up to four | three and "+2" | three and "+8" |
 | T11 The couch elsewhere, under the strip | a line a place, up to three | the three nearest, whoever is watching now first; the rest are one line | the same |
-| T12 Who's in, before a draft can go on | each with a face, a name and "In" | the same | "7 of 12 are in", then whoever isn't, a face and a name each, wrapping |
+| T12 Who's in, before a draft can go on | each with a face, a name and "In" | the same | "6 of 12 are in"; once you are, "Still picking" and whoever isn't, a face and a name each, wrapping |
 | T13 Doing it for someone | a button each, up to three | one button, then the list | the same |
 | T14 A draft's board, and everyone's teams | a column a person; a team as large cards | the same | a row a person, whole name, their castaways across it; yours as large cards above the teams |
 | T15 A sheet of people that ends in a button | the button after the list | the same | the button stays at the foot |

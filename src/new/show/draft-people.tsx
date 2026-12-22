@@ -28,7 +28,7 @@ export function WaitingOn({ game, verb }: { game: DraftGame; /** "picking", "bid
   return (
     <section data-waiting-on={live ? list.length : "before"} className="mx-4 mt-4">
       {/* (Once you're in, the count is at the foot, beside Change.) */}
-      <p className="type-row">{!live ? `${game.seats.length} in this draft` : youIn ? `Still ${verb}` : n ? `${n} of ${game.seats.length} are in` : "Nobody is in yet"}</p>
+      <p className="type-row">{!live ? `${game.seats.length} people playing` : youIn ? `Still ${verb}` : n ? `${n} of ${game.seats.length} are in` : "Nobody is in yet"}</p>
       {list.length > 0 && (
         <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
           {list.map((s) => (
@@ -83,9 +83,10 @@ export interface TeamCell {
   face: DraftFace | null;
   /** The pick's number, where it's still to come. */
   n?: number;
-  /** On the clock. */
+  /** On the clock, and whether it's you. */
   now?: boolean;
-  /** Said on the photo's corner: what they cost ("$36"), or how many teams they're on ("×3"). */
+  yours?: boolean;
+  /** Said on the photo's corner, or at the row's end with one or two each: what they cost ("$36", "tie · $36"). */
   tag?: string | null;
 }
 
@@ -106,11 +107,12 @@ export function TeamRows({ rows, name, onFace, rounds = false, at = null, delay 
   }, [at]);
   const cell = (c: TeamCell, k: number) => {
     const f = c.face;
-    const ring = c.now ? "outline-2 -outline-offset-2 outline-chyron-line" : "";
+    // Yellow is your move (DESIGN.md): someone else's turn is the quiet outline.
+    const ring = c.now ? `outline-2 -outline-offset-2 ${c.yours ? "outline-chyron-line" : "outline-edge"}` : "";
     const photo = f && (
       <span className="relative flex-none">
         <Face src={f.photo} name={f.name} className={`${wide ? "size-9" : "size-11"} rounded-[3px] text-xs`} />
-        {c.tag && !wide && <span className="type-num absolute -right-1 -top-1 rounded-[2px] bg-background px-1 text-badge leading-[15px] text-foreground">{c.tag}</span>}
+        {c.tag && !wide && <span className="type-num absolute -right-1 -top-1 rounded-[2px] bg-background px-1 text-badge leading-[15px] text-foreground">{c.tag.replace("tie · ", "")}</span>}
       </span>
     );
     return (
@@ -123,10 +125,10 @@ export function TeamRows({ rows, name, onFace, rounds = false, at = null, delay 
                 <span className="min-w-0 flex-1 truncate text-body-small font-semibold">{name(f.name)}</span>
                 {c.tag && <b className="type-num flex-none text-num-row">{c.tag}</b>}
               </>
-            ) : <small className={`mt-0.5 max-w-full whitespace-nowrap text-badge ${name(f.name).length > 9 ? "tracking-[-0.04em]" : ""}`}>{name(f.name)}</small>}
+            ) : <small className={`mt-0.5 max-w-full truncate text-badge ${name(f.name).length > 9 ? "tracking-[-0.04em]" : ""}`}>{name(f.name)}</small>}
           </button>
         ) : (
-          <span className={`type-num text-num-row ${wide ? "pl-3" : ""} ${c.now ? "text-chyron-line" : "text-muted-foreground"}`}>{c.n == null ? "" : wide ? `Pick ${c.n}` : c.n}</span>
+          <span className={`type-num text-num-row ${wide ? "pl-3" : ""} ${c.now ? (c.yours ? "text-chyron-line" : "text-foreground") : "text-muted-foreground"}`}>{c.n == null ? "" : wide ? `Pick ${c.n}` : c.n}</span>
         )}
       </span>
     );
@@ -153,7 +155,7 @@ export function TeamRows({ rows, name, onFace, rounds = false, at = null, delay 
               <span className={`flex-none rounded-[3px] ${s.you ? "shadow-[0_0_0_2px_var(--foreground)]" : ""}`}>
                 <Avatar id={s.userId ?? s.playerId} name={s.name} size={28} />
               </span>
-              <b className={`min-w-0 leading-tight ${s.you ? "font-extrabold" : "font-semibold"} ${called(s).length > 9 ? "text-detail tracking-[-0.02em]" : "text-row"}`}>{called(s)}</b>
+              <b className={`min-w-0 leading-tight [overflow-wrap:anywhere] ${s.you ? "font-extrabold" : "font-semibold"} ${called(s).length > 9 ? "text-detail tracking-[-0.02em]" : "text-row"}`}>{called(s)}</b>
             </span>
             {cells.map(cell)}
           </div>

@@ -7,7 +7,7 @@ session runs unattended: the choices below are the builder's.
 - **Direction.** The exception is drawn, the rest is counted. No new look: the panel, hairlines, the small line, `type-num`, the white ring for you.
 - **The one new part: a team row.** A face and a whole name at the left, that person's castaways across it (44 px photos with names under, a pick's number where there isn't one yet, an auction's price under the
   name). It is the board past five, a finished draft, a blind draft's other teams and an auction's. Past what fits it scrolls sideways as one, under names that stay, with the next column half in view.
-- **The waiting room.** Under the head: "7 of 12 are in" in the row's weight, then the ones who aren't, face and name, wrapping at 44 px a line when a tap does something and tighter when it doesn't. You are never in
+- **The waiting room.** Under the head: "6 of 12 are in" while you're still picking; once you're in, "Still picking" and whoever isn't, face and name, wrapping. You are never in
   your own waiting list; your own state is the dock's. Before the start: "12 in this draft", all of them, you first.
 - **Helping someone** (whoever runs it): a quiet button, "Pick for someone", at the foot of the page where the buttons were; a sheet with a row a person.
 - **Yellow** stays the one move. "×3" (on three teams) was a yellow tag on nearly every card at twelve: it's the quiet tag now, at every size.

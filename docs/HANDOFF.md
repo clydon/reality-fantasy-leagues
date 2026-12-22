@@ -759,6 +759,12 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   Passing: tsc; eslint at or under both sides on every file touched; the unit files 3,712 of 3,714 (2 skipped); check-auction, check-tonight-look (and
   `--reveal`), check-tonight-homes (its two trivia lines need a round played first), check-end-slides, and check-gallery-start, whose auction step starts one here.
   check-start-a-game passes 49 steps and stops at Computer players' controls, as before (BACKLOG 618). Noticed and left: BACKLOG 622, "The merge".
+  **Session 70, 2026-12-22: lane 7, part 20, twelve people outside a game** (BACKLOG 622; decisions.md "Lane 7, part 20"; the rule is T10 to T16 in l7-p18-twelve-shape.md; the check 26/40, PFD 69, a cold
+  read, one batch after them; story https://claude.ai/artifact/1r6qAoSBPsc5xKoPhLn6mx). New: src/new/show/draft-people.tsx (a draft room past five people), src/new/ui/game-mark.ts (one colour a game), src/lib/game/cut-stand.ts with KnockoutLogic.standing
+  (what the next cut goes by; every view's "At risk"), src/lib/game/season-picks.ts (a season call's count, once it has locked). CARDS_FORMAT 33; no migration. The last two are commits of their own (37dc34d6f, e1bf839dc).
+  Tools: `couch-night.js`, `draft-rooms-shots.js --people=N`, and game-types-shots.js's views of the couch.
+  Long checks: @@LONG@@ **Next:** the sports auction, a part of its own (BACKLOG 622, part 18's order, 5: l7-p18-sheet-intent.md and l7-p18-sheet-pfd.md are written; Impeccable shape is next; tell the sports lane first).
+
   **Session 69, 2026-12-22: lane 7, part 19, three that are how a game works, and one person in a game** (BACKLOG 622; decisions.md "Lane 7, part 19"; shape l7-p19-alone-shape.md; the check 27/40, PFD 66,
   cold read, one batch after them; story https://claude.ai/artifact/B4AS26wXEr64R8HzbJECZ1). New: src/lib/game/alone.ts (one person: the number, the yardstick, the nights), src/lib/game/level-split.ts (what split two level), both read off a table's row
   (game-view.ts tableOf `alone`, `split`); action-items.js `opts.twists`; DraftLogic.openByTime and src/lib/server/draft-pushes.js (the app's and the hourly job's one set of words); db/reminders.js openDrafts and

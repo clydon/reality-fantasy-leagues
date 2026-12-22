@@ -4991,6 +4991,45 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-22 · Lane 7, part 20: twelve people outside a game (the redesign lane, session 70; BACKLOG 622)
+
+The main session's order (10:16 AM's 4), with two of its own while it ran: a guillotine's cut, and a season call's secret. Intent l7-p20-twelve-intent.md (intent:organize), PFD
+l7-p20-twelve-pfd.md (solve), Impeccable shape l7-p20-twelve-shape.md; the rule is T10 to T16 in l7-p18-twelve-shape.md, so there is one rule; the check l7-p20-critique.md (26/40),
+l7-p20-pfd-eval.md (69), l7-p20-cold-read.md, one batch after it. Story https://claude.ai/artifact/1r6qAoSBPsc5xKoPhLn6mx.
+
+**Tonight, the couch's chat and a planned night** (tonight/words.ts couchWords, tonight/strip.tsx, people-named.ts facesShown; tests/tonight-a2-words.test.js, people-named.test.js)
+- **A person stands in one place.** Past four on an episode, three faces and "+3". The hint for someone further along lay over the people standing there, at four as well as at twelve; it's drawn only where nobody
+  stands, and the line under the strip has them either way.
+- **Under the strip, three lines and one more:** whoever is watching now first, then the nearest to you, then "3 more further back". At six places the move that's due had left the first view.
+- **Three names, then two and how many more, and "Everyone is with you on 5"** in the couch's words, the chat's "revealed Ep 5", who's on it now and a planned night. It was up to eleven.
+- **A planned night's sheet** keeps its button at the foot past six people; it was under twelve rows.
+- **What held:** where everyone is (a row each), the chat, the GIFs, the watch along's own chat, the turn order's list, the auction's opening.
+
+**The draft rooms** (src/new/show/draft-people.tsx; past five people, five and under as they were)
+- **A waiting room lists whoever isn't in.** Not in yourself, it's a count ("6 of 12 are in"); once you are, "Still picking" and a face and a name each. It was twelve faces of one weight, four of them off the edge.
+- **The board turns on its side:** a row a person, whole names, their picks across; past what fits, the rounds go sideways under names that stay (a football draft's fifteen). A finished draft, everyone's teams after
+  a secret draft and an auction's are the same rows, with yours large and first.
+- **Twelve teams are all in by two seconds.** They turned over one by one for eleven.
+- **Doing it for someone is one button and a list** past three people away.
+- "×3" (on three teams) was a yellow tag on nearly every photo: yellow is the one move, so it's a quiet tag, at every size.
+- A game whose names come out of a hat said "None of yours still in" before the draw. It says nothing until there's a team.
+
+**A game's colour is one colour** (src/new/ui/game-mark.ts). It was worked out over the games still going, so one that ended moved another's; the strip, the dock, the draft's tabs and a player's sheet used the
+kind's colour instead. One function now, over every game of the couch's on the show. Your profile and Backstage's lists still use the kind's.
+
+**A guillotine says who the next cut takes, by what the engine cuts by** (KnockoutLogic.standing; src/lib/game/cut-stand.ts; tests/cut-stand.test.js; 37dc34d6f; found by the Games build)
+- A cut every n episodes takes the lowest over the points since the last one. Every view said the season's gap. All of them read one thing now: "At risk · 3 points from safe · cut after Ep 6", "level since Ep 4".
+- **Right after a cut nobody is at risk or safe:** the points the next one goes by haven't been played. "Lowest in Ep 6 is cut."
+- The line in the standings is drawn only where the ones going are its bottom; the season's leader can be the one, and then their row says "At risk".
+
+**Who the couch picked to win is counted only once that call has locked** (src/lib/game/season-picks.ts; tests/season-picks.test.js; e1bf839dc; found by the Games build)
+- The count came with the first result, but "Seal your winner" can change its pick until the finale, so on a small couch it said who picked whom weeks early.
+
+CARDS_FORMAT 33 (32 the cut, 33 the count). No score or place moves: scoring-shapes says every read the same.
+
+**Tools.** `couch-night.js` (a couch that talks: where each is, its chat, GIFs, who's on it now, a planned night, an episode just out) over `game-types-world.js up … --people=N`; `draft-rooms-shots.js --people=N` (every
+draft room at every moment); game-types-shots.js views `where`, `gifs`, `chat`, `plan`, `together`, `wastart`. More people wear a fixed face, so a before and an after show the same twelve.
+
 ## 2026-12-22 · Lane 7, part 19: three that are how a game works, and one person in a game (the redesign lane, session 69; BACKLOG 622)
 
 The main session's order (10:16 AM). Intent l7-p19-alone-intent.md (intent:wireframe), PFD l7-p19-alone-pfd.md (solve), Impeccable shape l7-p19-alone-shape.md; the check l7-p19-critique.md (27/40),

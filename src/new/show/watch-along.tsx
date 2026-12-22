@@ -34,6 +34,7 @@ import {
   PAUSED_BEAT_FOR_MS,
   runClock,
   runtimeText,
+  nightDue,
   START_EARLY_MS,
   stopClock,
   TEXT_MAX,
@@ -344,8 +345,6 @@ function writeSaved(seasonId: string, n: number, v: Saved | null) {
 /** The watch along keeps the screen on for as long as it's open (ui/keep-awake.ts; no wait's cap: an episode runs for hours). */
 const WATCHING = { maxMs: Infinity };
 
-/** A planned night is due: the live airing has started, or a shared start is 15 minutes off (or past). */
-const nightDue = (night: { how: string; startsAt: string }, now: number) => Date.parse(night.startsAt) - (night.how === "live" ? 0 : START_EARLY_MS) <= now;
 
 function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = false, onClose }: { show: ShowData; episode: number; planId: string | null; make?: boolean; onClose: () => void }) {
   const header = show.header!;
@@ -2643,7 +2642,7 @@ function TogetherStart({ show, episode: n, night, tg, me, onStart, onClose }: { 
               </>
             ) : ins.length ? (
               <>
-                <b className="font-semibold">{namesLine(ins.map((p) => p.name))}</b> <span className="text-muted-foreground">{ins.length === 1 ? "is" : "are"} in · nobody&apos;s here yet</span>
+                <b className="font-semibold">{namesLine(ins.map((p) => p.name))}</b> <span className="text-muted-foreground">{ins.length === 1 ? "is" : "are"} in{due ? " · nobody’s here yet" : ""}</span>
               </>
             ) : (
               <span className="text-muted-foreground">Just you so far</span>

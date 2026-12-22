@@ -274,6 +274,8 @@ export const TOGETHER_STOP_AFTER_MS = 60 * 60_000;
 export const COUNTDOWN_MS = 5000;
 /** A shared start can be started this long before its planned time (and the live airing at its airtime). */
 export const START_EARLY_MS = 15 * 60_000;
+/** Whether a planned night's watch along is open: the live airing has started, or a shared start is 15 minutes off (or past). */
+export const nightDue = (night: { how: string; startsAt: string }, now: number) => Date.parse(night.startsAt) - (night.how === "live" ? 0 : START_EARLY_MS) <= now;
 
 export type TogetherChange = "start" | "pause" | "resume" | "ad" | "show" | "move";
 export const TOGETHER_CHANGES: readonly TogetherChange[] = ["start", "pause", "resume", "ad", "show", "move"];

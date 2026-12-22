@@ -324,6 +324,12 @@ price (`type-num`), up, each a 36px outlined square in a 44px target; what's lef
 you set arrives set. The price sits on the photo's corner and the face wears the white ring. The opening (`auction-opening.tsx`) is a castaway a beat: the
 photo, the winner's band on their own colour with the price in `type-score`, the bids it beat under it, smaller and muted.
 
+### More than five in a draft, more than four on an episode
+`draft-people.tsx`, `lib/game/people-named.ts` (lane 7 part 20; l7-p18-twelve-shape.md T10 to T16). Up to four faces stand together, past it three and
+"+3" in `type-num`; a face never lies over another person's. Past five people a waiting room names only whoever isn't in, and a board or everyone's teams
+is a row a person: the face and whole name at the left, which stay as the rounds slide by, then their castaways. Yours is first and large. An outline on
+the board is yellow only on your own turn. Past six people the palette repeats, so nobody is known by colour alone.
+
 ### Plates and tags
 `CaptionPlate` (classic's, re-exported): a tag cut on the forward slant, then the plate. On Night the plate is the lifted surface (#1e2534), on Studio white. Tags: chyron (now, yours to do), live (out), good (safe, won), quiet (informational, `bg-quiet-tag`). Plates are for single moments, never list items. Small caps chips (a game's twists) are the quiet tag at 2px corners.
 

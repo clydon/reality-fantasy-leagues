@@ -7,13 +7,14 @@ import { airTime, calm, dayDiff, dayOf } from "../clock";
 import { plansApi, useHome, usePlanOptions, useSetPlans, type PlanEpisode, type PlanHow, type PlanOptions, type WatchPlan } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
-import { Avatar } from "../ui/bars";
+import { Avatar, useNow } from "../ui/bars";
 import { Btn, Chip } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { namesOf } from "../hub/sections";
 import { useOpenTogether } from "../show/watch-along";
+import { nightDue, START_EARLY_MS } from "@/lib/game/watch-along";
 import { openCouchSheet } from "./couch-sheets";
 
 // Planned nights (docs/PLAN-new-design.md step 11 part 3; the mock's watching.js inviteWatch and wTonight's w-plan / w-inv,
@@ -97,6 +98,7 @@ export function PlanPlates({ plans, me }: { plans: WatchPlan[]; me: string }) {
   const setPlans = useSetPlans();
   const openTogether = useOpenTogether();
   const [busy, setBusy] = useState<string | null>(null);
+  const now = useNow(false);
   if (!plans.length) return null;
   const answer = async (p: WatchPlan) => {
     setBusy(p.id);
@@ -128,7 +130,9 @@ export function PlanPlates({ plans, me }: { plans: WatchPlan[]; me: string }) {
               </small>
             </button>
             <span className="flex flex-none items-center pr-3">
-              {yours ? (
+              {yours && !nightDue(p, now) ? (
+                <span data-plan-yours className="type-row whitespace-nowrap pl-1">You&rsquo;re in</span>
+              ) : yours ? (
                 // The night's watch along, together: one clock for everyone in it (step 13 part 3).
                 <button type="button" data-plan-together onClick={() => openTogether(p)} className="nd-press h-11 rounded-[3px] bg-plate-foreground px-4 text-row font-bold text-plate">
                   Open
@@ -544,11 +548,15 @@ function PlanSheet({ planId, onOpenChange }: { planId: string | null; onOpenChan
   };
 
   const at = p ? Date.parse(p.startsAt) : 0;
+  const now = useNow(false);
   // Past six people the buttons stay at the sheet's foot (l7-p18-twelve-shape.md T15: twelve rows stood over the way in).
   const footed = !!p && p.people.length > 6;
   const acts = p && (
     <div className={`${footed ? "" : "mt-3 "}flex flex-col gap-2.5`}>
-      {p.you === "host" || p.you === "in" ? (
+      {(p.you === "host" || p.you === "in") && !nightDue(p, now) ? (
+        // Before it opens the button led to a start screen that couldn't start (the check): what's true instead.
+        <p data-plan-waits className="type-row py-2 text-center">You&rsquo;re in · it opens {airTime(at - (p.how === "live" ? 0 : START_EARLY_MS))}</p>
+      ) : p.you === "host" || p.you === "in" ? (
         <Btn
           tone="ink"
           wide
@@ -611,6 +619,11 @@ function PlanSheet({ planId, onOpenChange }: { planId: string | null; onOpenChan
               {p.name} · Episode {p.episode} · {calm(at)}
             </small>
           </div>
+          {p.people.length > 3 && (
+            <p data-plan-count className="type-row pb-2">
+              {p.people.filter((x) => x.answer === "in" || x.userId === p.host.userId).length} of {p.people.length} are in
+            </p>
+          )}
           <div data-plan-people-list>
             {p.people.map((x) => (
               <div key={x.userId} data-plan-row={x.name} data-answer={x.answer} className="flex min-h-[52px] items-center gap-3 border-t border-border py-1.5 first:border-t-0">

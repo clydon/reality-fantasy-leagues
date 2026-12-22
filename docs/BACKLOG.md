@@ -187,6 +187,18 @@ designing the game types and modifiers out overnight; the list is docs/design-ro
 open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316; after part 13: 221; with lane 8's parts 1 and 2: 188; after part 14: 168; after part 15: 147; with lane 8's parts 3 and 4: 59; after part 16: 0; the cells outside the list, 94 to 50 after part 17). From part 13 the grid is split with lane 8 (the main session,
 2026-12-21): this lane has the bell and push, Home's plate and strip, and the Games row; lane 8 (C:\\Users\\conor\\rfl-release, branch
 grid-8) has the reveal's slide, the watch along and the game page.
+- **Part 20 done (session 70): twelve people on Tonight, the couch's chat, a planned night and the draft rooms, one colour a game, a guillotine's cut by what the engine cuts by, and a season call's count kept till it
+  locks** (decisions.md "Lane 7, part 20"; no cell of the grid moves). Next, on its own: the sports auction (part 18's order, 5, below).
+  Left from this part:
+  - The market's slide says "Team up $15 from $100" and never what moved it (carried from part 19). [S]
+  - At 320 px the matchup's reasons are cut ("Receive…") and the other games' records stand a word a line (carried from part 19). [S]
+  - Your profile, Backstage's lists and a game's invite still mark a game by its kind's colour, not its own. [XS · game-mark.ts knows only the show that's open]
+  - "6 replacements due 8 PM tonight · See who" opens the game's settings, not the six who owe one. [S · manage/jobs.tsx]
+  - The order in Draft settings is faces with no names; the page behind it has both. [XS]
+  - A large phone text (200%) still cuts what a full-width button says ("Open the watch along", "Start the draft now"): Btn is 52 px tall whatever its words need. [S · every page]
+  - Where everyone is says "Watching Episode 6 now" for anyone whose watch along is open, before it airs too; Tonight waits for it to be out. The fixture put them there; a real one can be early by minutes. [XS]
+  - A cut after a night nobody went home, set to skip it: the next one is still said for its own window. The engine agrees. Not shot. [XS]
+  - Not shot: twelve on a couch where several watch together (one clock for all of them); more than twelve.
 - **Part 19 done (session 69): the twist as a move, timed drafts, level places, one person in a game, and light, 320 px and 200% text on the cards and the page** (decisions.md "Lane 7, part 19"; no cell of the
   grid moves). Next, in the order's numbers below: 4 (twelve on Tonight, the chat, the people sheet, the draft rooms), then 5 (the sports auction).
   Left from this part:
@@ -196,7 +208,7 @@ grid-8) has the reveal's slide, the watch along and the game page.
   - Alone, "My answers" and "Answers", "My bets" and "Bets" read as one thing twice (the cold read). "Past answers" is a rename of a tab four people use too: one rule for both. [S]
   - Alone, a finished row on Home whose game holds no yardstick says "Final" (best ball, questions, bingo): the hub's read has no nights to say the best of. [S · the speed lane's files]
   - The market's slide says "Team up $15 from $100" and never what moved it. [S]
-  - A game's colour square differs between the reveal's slides and the watch along, and between two reveals. [S · one colour a game]
+  - (Done, part 20.) A game's colour square differs between the reveal's slides and the watch along, and between two reveals. [S · one colour a game]
   - "Who wins immunity? It didn't happen" on a night a tribe won it: nobody won it alone. [XS · the question's words]
   - "Start Jelly, bench Eric" under a set lineup doesn't say it's advice. [XS]
   - A draw or an auction's people hear when it's done, but a draw's set time is told only by its deal. [XS]
@@ -210,7 +222,7 @@ grid-8) has the reveal's slide, the watch along and the game page.
      `dopen:<league>`); two level on points share the place, or say in three words what split them, on every view. [M each]
   2. (Done, part 19.) **Alone:** one person, no computer players, every way to win. Shaped once, as twelve was. [L]
   3. (Done, part 19.) **Light mode on the cards and the game page, then 320 px and 200% text on the same.** Fix what breaks, don't redraw. [M]
-  4. **Twelve on Tonight, the watch along's chat and its people sheet, and the draft rooms.** The auction's and the blind draft's row of who's in is twelve faces with names in 358 px. [M]
+  4. (Done, part 20.) **Twelve on Tonight, the watch along's chat and its people sheet, and the draft rooms.** The auction's and the blind draft's row of who's in is twelve faces with names in 358 px. [M]
   5. **The sports auction,** a part of its own. Its engine: SlotLogic.draftKeeps already picks for a legal team; AuctionLogic.outcome's fill, bot-logic.js auctionBids and a winning
      bid that would leave a position empty should use it, best first by `castValues` (stamped on every write: db.ts), a show's fill untouched. Its sheet: l7-p18-sheet-intent.md and
      l7-p18-sheet-pfd.md (Players and Your team, the need in the position's filter, a first price from the season's points at the game's table, ten beats at the opening); Impeccable

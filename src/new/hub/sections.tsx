@@ -1,6 +1,6 @@
 "use client";
 
-import { draftRoomPage, draftSoonWords, draftWhen } from "../show/draft-words";
+import { draftRoomPage, draftSoonWords, draftWhen, startWords } from "../show/draft-words";
 import { useState } from "react";
 import { Check, ChevronDown, ChevronRight, Gamepad2, Hourglass, Link2, Plus, RotateCcw, Tv } from "lucide-react";
 import { airTime, calmWhen, ticks } from "../clock";
@@ -255,7 +255,7 @@ export function UpNext({ home, show, couch, hub }: { home: Home; show: HomeShow;
       title: card.title,
       line:
         move.kind === "draftStart"
-          ? `${move.draftLate ? "It's set for after it airs" : "Nobody can pick until you do"} · ${move.leagueName}`
+          ? `${move.draftLate ? "It's set for after it airs" : startWords(move.draft).line} · ${move.leagueName}`
           : move.kind === "draftTurn"
             ? move.leagueName
             : move.budget

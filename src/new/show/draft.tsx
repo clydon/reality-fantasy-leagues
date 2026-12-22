@@ -336,7 +336,7 @@ function WallTile({ face, selected, price, taken, starred, onTap, onStar, disabl
         <Face
           src={face.photo}
           name={face.name}
-          className={`mb-1 aspect-[4/5] w-full rounded-[3px] transition-shadow duration-200 ${taken ? "opacity-45 grayscale" : ""} ${selected ? "shadow-[0_0_0_3px_var(--chyron-line)]" : price !== undefined ? "shadow-[0_0_0_2px_var(--foreground)]" : ""}`}
+          className={`mb-1 aspect-[4/5] w-full rounded-[3px] transition-shadow duration-200 ${taken ? "opacity-45 grayscale" : ""} ${selected ? "shadow-[0_0_0_3px_var(--foreground)]" : price !== undefined ? "shadow-[0_0_0_2px_var(--foreground)]" : ""}`}
         />
         {price !== undefined && <span className="type-num absolute right-0 top-0 rounded-[2px] bg-background px-1.5 py-0.5 text-num-row text-foreground">{`$${price}`}</span>}
         <b className={`type-caption block truncate text-body-small leading-tight ${taken ? "text-muted-foreground" : ""}`}>{nm.name(face.name)}</b>
@@ -549,7 +549,7 @@ function PicksBoard({ game, onFace }: { game: DraftGame; onFace?: (c: DraftFace)
       Array.from({ length: rounds }, (_, r) => {
         const n = cell(r, col);
         const pick = n < 0 ? undefined : game.picks[n];
-        return { face: (pick?.castawayId && faces.get(pick.castawayId)) || null, n: n < 0 ? undefined : n + 1, now: n === game.made && game.phase === "live" };
+        return { face: (pick?.castawayId && faces.get(pick.castawayId)) || null, n: n < 0 ? undefined : n + 1, now: n === game.made && game.phase === "live", yours: order[col] === game.you };
       });
     return (
       <div data-picks-board className="pb-6 pt-3">
@@ -588,15 +588,16 @@ function PicksRow({ r, cols, at, game, faces, name, onFace }: { r: number; cols:
         const pick = game.picks[n];
         const face = pick?.castawayId ? faces.get(pick.castawayId) : null;
         const now = n === game.made && game.phase === "live";
+        const yours = game.turns[n] === game.you;
         return (
-          <span key={c} data-pick-cell={n + 1} data-now={now || undefined} className={`flex min-w-0 flex-col items-center rounded-[3px] py-1 ${now ? "outline-2 -outline-offset-2 outline-chyron-line" : ""}`}>
+          <span key={c} data-pick-cell={n + 1} data-now={now || undefined} className={`flex min-w-0 flex-col items-center rounded-[3px] py-1 ${now ? `outline-2 -outline-offset-2 ${yours ? "outline-chyron-line" : "outline-edge"}` : ""}`}>
             {face ? (
               <button type="button" data-door-cast={face.name} disabled={!onFace} onClick={() => onFace?.(face)} className="nd-press flex w-full min-w-0 flex-col items-center">
                 <Face src={face.photo} name={face.name} className="size-9 rounded-[3px] text-xs" />
                 <small className="mt-0.5 max-w-full truncate text-badge">{name(face.name)}</small>
               </button>
             ) : (
-              <span className={`type-num grid size-9 place-items-center text-detail ${now ? "text-chyron-line" : "text-muted-foreground/60"}`}>{n + 1}</span>
+              <span className={`type-num grid size-9 place-items-center text-detail ${now ? (yours ? "text-chyron-line" : "text-foreground") : "text-muted-foreground/60"}`}>{n + 1}</span>
             )}
           </span>
         );
@@ -998,10 +999,18 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
               </Btn>
             </>
           ) : (
-            <span className="flex-1">
-              <small className="block text-xs text-muted-foreground">{forWho ? `Picking for ${onClock}` : "You're up"}</small>
-              <b className="text-base">Tap a {sport ? "player" : show.words.person.toLowerCase()}</b>
-            </span>
+            <>
+              <span className="flex-1">
+                <small className="block text-xs text-muted-foreground">{forWho ? `Picking for ${onClock}` : "You're up"}</small>
+                <b className="text-base">{view === "board" ? "Tap" : "Choose"} a {sport ? "player" : show.words.person.toLowerCase()}</b>
+              </span>
+              {/* On Picks or Queue there's nobody to tap: the way to them (the check). */}
+              {view !== "board" && (
+                <Btn tone="must" data-see-available onClick={() => setView("board")} className="h-12">
+                  See who&rsquo;s free
+                </Btn>
+              )}
+            </>
           )}
         </div>
       )}
@@ -1225,8 +1234,8 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
               <EyeOff className="size-5" aria-hidden />
             </span>
           }
-          kick={forName ? `Picking for ${forName}` : "Pick in private"}
-          line={lockedHere ? "Locked in · waiting for the couch" : short ? `Only ${need} left to pick: choose ${need === 1 ? "them" : `all ${need}`}. Nobody sees until everyone's in.` : `Choose ${game.size}. Nobody sees until everyone's in.`}
+          kick={forName ? `Picking for ${forName}` : lockedHere ? "You're in" : "Pick in private"}
+          line={lockedHere ? "You can change your team until everyone's in" : short ? `Only ${need} left to pick: choose ${need === 1 ? "them" : `all ${need}`}. Nobody sees until everyone's in.` : `Choose ${game.size}. Nobody sees until everyone's in.`}
         />
       ) : (
         <WaitingCard seasonId={seasonId} show={show} game={game} onSettings={onSettings} />
@@ -1326,8 +1335,8 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
       {live && game.runs && away.length > 3 && !forWho && (
         <HelpSomeone
           seats={away}
-          title="Pick for someone"
-          line="Someone away? You won't see anything they picked."
+          title="Pick for someone away"
+          line="You won't see anything they picked."
           onPick={(id) => {
             setForWho(id);
             setTeam([]);
@@ -1669,8 +1678,8 @@ function AuctionRoom({ seasonId, show, game, onSettings, sport }: { seasonId: st
       {live && game.runs && away.length > 3 && !forWho && (
         <HelpSomeone
           seats={away}
-          title="Place someone's bids"
-          line="Someone away? You won't see anything they bid themselves."
+          title="Bid for someone away"
+          line="You won't see anything they bid themselves."
           onPick={(id) => {
             setForWho(id);
             setRows([]);
@@ -1838,6 +1847,8 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
   // Whether it had been seen when the page opened: the animation plays this once, then the mark is set.
   const [still] = useState(() => game.kind === "auction" || readRevealSeen().split(",").includes(game.leagueId));
   const paid = new Map((game.auction?.lots ?? []).map((l) => [l.castawayId, l.price]));
+  // Won on a tie, drawn at random: said beside the price, or someone who bid the same reads it as a mistake (the cold read).
+  const tied = new Set((game.auction?.lots ?? []).filter((l) => l.tied).map((l) => l.castawayId));
   useEffect(() => {
     if (!seenRaw.split(",").includes(game.leagueId)) {
       const t = setTimeout(() => markRevealSeen(game.leagueId), 1500);
@@ -1861,6 +1872,12 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
   const small = crowded(game) ? teams.filter((t) => t.playerId !== game.you) : [];
   const told = small.length ? (big.length ? 0.9 : 0) + small.length * 0.1 : teams.length * 0.9;
   // Your team alone fills the screen (round e3r check: five small faces over half a screen of black): three across, the faces large.
+  const next = show.upNext && (
+    <BtnLink tone="must" wide href={paths.gamePage(seasonId, game.leagueId)} replace data-draft-next className="h-auto min-h-[52px] flex-col gap-0 py-1.5 leading-tight">
+      Set your {epName(show.words, show.upNext.number, "short")} lineup
+      {show.upNext.airAt && <small className="text-detail font-semibold opacity-75">It airs {lockTime(Date.parse(show.upNext.airAt))}</small>}
+    </BtnLink>
+  );
   const cols = teams.length === 1 ? "grid-cols-3" : game.size > 5 ? "grid-cols-5" : game.size === 5 ? "grid-cols-5" : "grid-cols-4";
   return (
     <div data-blind-reveal className={`dark -mb-28 flex-1 bg-[#0b0a10] [--row-ground:#0b0a10] px-4 pb-36 pt-6 text-foreground ${still ? "nd-still" : ""}`}>
@@ -1893,7 +1910,7 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
                         <b className={`type-caption relative truncate ${teams.length === 1 ? "text-[18px]" : "text-detail"}`}>{nm.name(c?.name)}</b>
                         {paid.has(id) && <span className="type-num absolute right-0 top-0 rounded-[2px] bg-background px-1.5 py-0.5 text-num-row text-foreground">{cash(paid.get(id)!)}</span>}
                         {onAgain && <button type="button" data-auction-face={nm.name(c?.name)} aria-label={`${c?.name}: every bid`} onClick={() => onAgain(id)} className="absolute inset-0" />}
-                        {n > 1 && <span className="absolute right-1 top-1 rounded-[2px] bg-background px-[5px] py-0.5 text-badge font-extrabold text-foreground">×{n}</span>}
+                        {n > 1 && <span className="absolute right-1 top-1 rounded-[2px] bg-background px-[5px] py-0.5 text-badge font-extrabold text-foreground">On {n} teams</span>}
                       </div>
                       <div className="nd-flip-back" aria-hidden />
                     </div>
@@ -1907,7 +1924,7 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
       {small.length > 0 && (
         <div className="-mx-4 mb-5 mt-6">
           <TeamRows
-            rows={small.flatMap((t) => (seatOf(game, t.playerId) ? [{ seat: seatOf(game, t.playerId)!, cells: t.castawayIds.map((id) => ({ face: faces.get(id) ?? null, tag: paid.has(id) ? cash(paid.get(id)!) : (count.get(id) ?? 1) > 1 ? `×${count.get(id)}` : null })) }] : []))}
+            rows={small.flatMap((t) => (seatOf(game, t.playerId) ? [{ seat: seatOf(game, t.playerId)!, cells: t.castawayIds.map((id) => ({ face: faces.get(id) ?? null, tag: paid.has(id) ? `${tied.has(id) ? "tie · " : ""}${cash(paid.get(id)!)}` : null })) }] : []))}
             name={nm.name}
             onFace={onAgain ? (c) => onAgain(c.id) : undefined}
             delay={big.length ? 0.9 : 0}
@@ -1929,13 +1946,12 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
         {/* The next step leads (round e3r §7: the reveal ended on a white "Go to the show" with nothing about what's next). */}
         {show.upNext ? (
           <>
-            <BtnLink tone="must" wide href={paths.gamePage(seasonId, game.leagueId)} replace data-draft-next className="h-auto min-h-[52px] flex-col gap-0 py-1.5 leading-tight">
-              Set your {epName(show.words, show.upNext.number, "short")} lineup
-              {show.upNext.airAt && <small className="text-detail font-semibold opacity-75">It airs {lockTime(Date.parse(show.upNext.airAt))}</small>}
-            </BtnLink>
-            <BtnLink wide href={paths.show(seasonId)} replace className="mt-2">
+            {small.length ? null : next}
+            <BtnLink wide href={paths.show(seasonId)} replace className={small.length ? "" : "mt-2"}>
               Go to {name}
             </BtnLink>
+            {/* Under twelve teams the next step was a screen down: it waits at the foot (T15). */}
+            {small.length > 0 && <div data-teams-foot className="nd-fixed-x nd-dock fixed bottom-0 z-30 border-t border-border bg-card px-4 pb-[calc(14px+env(safe-area-inset-bottom,0px))] pt-3">{next}</div>}
           </>
         ) : (
           <BtnLink tone="must" wide href={paths.show(seasonId)} replace>
