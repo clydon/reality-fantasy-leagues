@@ -63,12 +63,15 @@ export function asksOf(league: string, game: MatchupGame | null, matchup: PickMa
   const [a, h] = game.sides;
   const going = game.state === "pre" ? (matchup?.most ?? []) : [];
   const most = LEADER_STATS.flatMap((c) => {
-    const kept = couch.find((x) => x.id === `most.${c.stat}`)?.people;
-    return kept && kept.length >= 2 ? [{ stat: c.stat, words: c.words, people: kept }] : going.filter((m) => m.stat === c.stat);
+    const asked = couch.find((x) => x.id === `most.${c.stat}`);
+    const kept = asked?.people;
+    return kept && kept.length >= 2 ? [{ stat: c.stat, words: c.words, people: kept, ...(asked.between ? { between: true as const } : {}) }] : going.filter((m) => m.stat === c.stat);
   });
   const offers = gameAsks(league, { sides: [{ id: a.id, name: a.name }, { id: h.id, name: h.name }], total: matchup?.line?.total ?? null, lineComing, most });
   return offers.map((o) => {
     const g = couch.find((c) => c.id === o.id) ?? null;
+    // A most's words are its game's own too, as it asked them.
+    if (g && o.shape === "person") return { ...o, ask: g.ask, game: g };
     if (!g || o.id !== "total" || g.line === null || g.line === o.line) return { ...o, game: g };
     // The couch's game asked its own line: its words and its line stand.
     return { ...o, ask: g.ask, line: g.line, make: { ...o.make, line: g.line }, game: g };

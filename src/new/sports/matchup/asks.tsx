@@ -130,16 +130,17 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
   // null. A most's is the engine's verdict on the couch's read; the total's and a part's are read off the final's line score.
   const result = moment === "final" && !held ? (a.shape === "person" ? (a.game?.result?.right ?? null) : ((r) => (r === null ? null : r === "none" ? [] : [r]))(askResult(a, g.sides))) : null;
   const [away, home] = g.sides;
-  // A player's number: their projection going in (below); once it's on and shown, the game's so far (the read's leaders: each side's
-  // top), the game's at the final; held, none.
+  // A player's number: their projection going in (below); once it's on and shown, theirs in the game so far (0 before they've any, once
+  // the box says anyone's), and at the final; held, none.
   const leaderKey = a.shape === "person" ? LEADER_STATS.find((c) => `most.${c.stat}` === a.id)?.key : undefined;
-  const gameLeader = (value: string) => (held || g.leadersOf !== "game" ? null : (g.leaders.find((r) => r.key === leaderKey)?.sides.find((l) => l && `espn:${l.id}` === value) ?? null));
+  const bare = (value: string) => value.replace(/^[a-z]+:/, "");
+  const yardsNow = (value: string): number | null => (held || !leaderKey || g.leadersOf !== "game" ? null : (g.yards?.[leaderKey]?.[bare(value)] ?? 0));
   // Each one's projected yards in this game (Sleeper's lines, theirs by who they are), as they stand now, else as the question was made
   // with them: said going in when both have one.
   const projOf = (value: string): number | null => {
     const i = a.answers.findIndex((x) => x.value === value);
     const side = g.sides[i]?.id;
-    return a.shape === "person" && side ? (projectedYards(players, side, a.answers[i].label, a.make.stat, value.replace(/^[a-z]+:/, "")) ?? a.answers[i].projected ?? null) : null;
+    return a.shape === "person" && side ? (projectedYards(players, side, a.answers[i].label, a.make.stat, bare(value)) ?? a.answers[i].projected ?? null) : null;
   };
   const projBoth = a.shape === "person" && a.answers.every((x) => projOf(x.value) !== null);
   // The season's numbers only where neither is projected: never one's game beside the other's season (the user, 2026-12-21).
@@ -150,7 +151,8 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
     // "3,200 yds" read as this game's).
     // Said on the plate itself (the cold read: a label at the row's far end was missed and "266 yds" read as done).
     if (moment === "pre") return projBoth ? `Projected ${projOf(value)!.toLocaleString("en-US")}` : bySeason ? (a.answers.find((x) => x.value === value)?.stat ?? null) : null;
-    return gameLeader(value)?.stat ?? null;
+    const n = yardsNow(value);
+    return n === null ? null : `${n.toLocaleString("en-US")} yds`;
   };
   // A leader's plate under their number: while it's on, where they're heading (so far plus the projection for the time left); once
   // it's over, their projection. Held, nothing.
@@ -160,8 +162,8 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
     // Both plates or neither (the check: one plate projected beside one without read as one player ahead of nothing).
     if (a.shape !== "person" || !projBoth || want === null || held) return null;
     if (moment === "final") return `Projected ${want.toLocaleString("en-US")}`;
-    const now = gameLeader(value);
-    return moment === "live" && played !== null && now ? `Projected ${onPace(want, now.value, played).toLocaleString("en-US")}` : null;
+    const now = yardsNow(value);
+    return moment === "live" && played !== null && now !== null ? `Projected ${onPace(want, now, played).toLocaleString("en-US")}` : null;
   };
   // The question's projection, under it, in plain numbers (BACKLOG 551): the total's (the line's, whole), the first part's (its share
   // of each team's projected score, each team named: the cold read couldn't tell which was which); while it's on and shown, where it's
@@ -194,7 +196,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
     const next = value === null || was === value ? null : value;
     setPending({ id: a.id, answer: next });
     setSaving(true);
-    const run = (v: string | null) => write({ event, team: home.id, id: a.id, answer: v, line: a.line, ...(a.shape === "person" ? { people: a.answers.map((x) => x.value) } : {}) }).then(onChanged);
+    const run = (v: string | null) => write({ event, team: home.id, id: a.id, answer: v, line: a.line, ...(a.shape === "person" ? { people: a.answers.map((x) => x.value), ask: a.ask } : {}) }).then(onChanged);
     try {
       await run(next);
       // One undo a state (PFD's R10): a first answer's is Take back, on the row; a change's and a take-back's is the toast's.

@@ -32,6 +32,9 @@ test("a final on the tape: teams away then home, records, the line score, team s
   assert.equal(passing.sides[0].name, "Prescott");
   assert.equal(passing.sides[0].stat, "188 yds");
   assert.equal(passing.sides[0].line, "21/34");
+  // Everyone's yards, the leaders' among them, whoever leads (a question's two people's numbers: asks.tsx).
+  for (const r of g.leaders) for (const l of r.sides) assert.equal(g.yards[r.key][l.id], l.value);
+  assert.ok(Object.keys(g.yards.receiving).length > 10);
   assert.equal(g.predictor, null);
 });
 
@@ -47,6 +50,7 @@ test("before kickoff: no stats, the season's leaders and the predictor's split",
   assert.equal(g.state, "pre");
   assert.deepEqual(g.sides.map((s) => s.name), ["Cowboys", "Giants"]);
   assert.deepEqual(g.stats, []);
+  assert.deepEqual(g.yards, {});
   assert.equal(g.leadersOf, "season");
   assert.equal(g.leaders[0].sides[0].stat, "3,054 yds");
   assert.equal(g.leaders[0].sides[0].line, "21 TD · 8 INT");

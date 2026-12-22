@@ -1,8 +1,9 @@
 // Who a most question is between (src/lib/sports/ask-people.ts; the user, 2026-12-21, after "Most passing yards?" asked about a
 // quarterback who was out): each team's highest projection of the stat who isn't ruled out; with nobody projected for the game, the
-// season's leader who isn't, else the next one the league's list names; a team with nobody left, no question. Then the names that match a
-// projection to a roster (projections.ts onRoster), and the screen's questions (src/new/sports/matchup/model.ts asksOf): the server's two,
-// and a question the couch has started keeping its own. Made-up rosters around that night's names. Run with `npm test`.
+// season's leader who isn't, else the next one the league's list names; a team with nobody left, no question; the two too far apart, who
+// has more between a closer pair, or no question. Then the names that match a projection to a roster (projections.ts onRoster), and the
+// screen's questions (src/new/sports/matchup/model.ts asksOf): the server's two, and a question the couch has started keeping its own.
+// Made-up rosters around that night's names. Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
@@ -10,8 +11,10 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const { askPeople, needsNext } = jiti("../src/lib/sports/ask-people.ts");
 const { ruledOut } = jiti("../src/lib/sports/live-status.ts");
 const { onRoster, playersOf, projectedYards } = jiti("../src/lib/sports/projections.ts");
-const { gameAsks, asksMost } = jiti("../src/lib/sports/game-asks.ts");
+const { gameAsks, asksMost, askSpec, askIdOf, askCast } = jiti("../src/lib/sports/game-asks.ts");
+const { sportOf, specContextOf } = jiti("../src/lib/sports/index.ts");
 const { asksOf } = jiti("../src/new/sports/matchup/model.ts");
+const Spec = require("../src/lib/game/game-spec/index.js");
 
 const NE = "17";
 const KC = "12";
@@ -24,10 +27,10 @@ const ROSTERS = [
 const row = (name, team, position, stats) => ({ player_id: name, team, stats, player: { first_name: name.split(" ")[0], last_name: name.split(" ").slice(1).join(" "), position, team } });
 const ROWS = [
   row("Drake Maye", "NE", "QB", { pass_yd: 231.2, rush_yd: 28 }),
-  row("Tommy DeVito", "NE", "QB", { pass_yd: 155.5, rush_yd: 14.4 }),
-  row("Rhamondre Stevenson", "NE", "RB", { rush_yd: 61.7, rec_yd: 15.9 }),
-  row("Mack Hollins", "NE", "WR", { rec_yd: 32.4 }),
-  row("Romeo Doubs", "NE", "WR", { rec_yd: 31.1 }),
+  row("Tommy DeVito", "NE", "QB", { pass_yd: 205.5, rush_yd: 14.4 }),
+  row("Rhamondre Stevenson", "NE", "RB", { rush_yd: 81.7, rec_yd: 15.9 }),
+  row("Mack Hollins", "NE", "WR", { rec_yd: 52.4 }),
+  row("Romeo Doubs", "NE", "WR", { rec_yd: 51.1 }),
   row("Patrick Mahomes", "KC", "QB", { pass_yd: 245.6, rush_yd: 20.6 }),
   row("Kenneth Walker III", "KC", "RB", { rush_yd: 103.6, rec_yd: 20.8 }),
   row("Travis Kelce", "KC", "TE", { rec_yd: 57.9 }),
@@ -52,7 +55,7 @@ test("each team's highest projection of the stat who isn't ruled out: the starte
   const most = askPeople(facts());
   assert.deepEqual(pairs(), { PYDS: ["DeVito", "Mahomes"], RYDS: ["Stevenson", "Walker III"], RECYDS: ["Hollins", "Kelce"] });
   // The plate: the provider's id, surname, number and headshot from the roster, this game's projection and no season number beside it.
-  assert.deepEqual(most[0].people[0], { id: "espn:902", name: "DeVito", jersey: "02", photo: "https://x/902.png", stat: null, projected: 156 });
+  assert.deepEqual(most[0].people[0], { id: "espn:902", name: "DeVito", jersey: "02", photo: "https://x/902.png", stat: null, projected: 206 });
   assert.equal(gameAsks("football/nfl", { sides: [{ id: NE, name: "Patriots" }, { id: KC, name: "Chiefs" }], most }).find((a) => a.id === "most.PYDS").answers[1].projected, 246);
   // In, he's asked about.
   assert.deepEqual(pairs({ injuries: [] }).PYDS, ["Maye", "Mahomes"]);
@@ -70,6 +73,68 @@ test("ruled out: Out, Doubtful, IR, PUP and suspended; Questionable and day-to-d
   const was = [ROSTERS[0].map((p) => (p.id === "904" ? { ...p, injury: { code: "O", status: "Out" } } : p)), ROSTERS[1]];
   assert.deepEqual(pairs({ rosters: was }).RECYDS, ["Doubs", "Kelce"]);
   assert.deepEqual(pairs({ rosters: was, injuries: [hurt("901", "Out"), hurt("904", "Questionable")] }).RECYDS, ["Hollins", "Kelce"]);
+});
+
+/** The night as it was: DeVito 155.5 to Mahomes' 245.6, Stevenson 61.7 to Walker's 103.6, and receivers all over. */
+const NIGHT = [
+  row("Tommy DeVito", "NE", "QB", { pass_yd: 155.5, rush_yd: 14.4 }),
+  row("Rhamondre Stevenson", "NE", "RB", { rush_yd: 61.7, rec_yd: 15.9 }),
+  row("Mack Hollins", "NE", "WR", { rec_yd: 32.4 }),
+  row("Romeo Doubs", "NE", "WR", { rec_yd: 31.1 }),
+  row("Patrick Mahomes", "KC", "QB", { pass_yd: 245.6, rush_yd: 20.6 }),
+  row("Kenneth Walker III", "KC", "RB", { rush_yd: 103.6, rec_yd: 20.8 }),
+  row("Travis Kelce", "KC", "TE", { rec_yd: 57.9 }),
+  row("Rashee Rice", "KC", "WR", { rec_yd: 49.4 }),
+  row("Josh Downs", "KC", "WR", { rec_yd: 46.2 }),
+];
+const DEEP = [ROSTERS[0], [...ROSTERS[1], man("806", "Josh Downs", "WR"), man("807", "Xavier Worthy", "WR")]];
+/** Each question as { stat: "away 32 · home 46", "?" when it's between the two alone }. */
+const said = (o) => Object.fromEntries(askPeople(facts({ rosters: DEEP, ...o })).map((m) => [m.stat, `${m.people.map((p) => `${p.name} ${p.projected}`).join(" · ")}${m.between ? " ?" : ""}`]));
+
+test("too far apart: who has more between the closest pair worth it from each team's top three, or no question", () => {
+  // 155 to 246 and 62 to 104, nobody else with a real projection: neither's asked. Of the receivers, Hollins and Downs are 70% apart.
+  assert.deepEqual(said({ rows: NIGHT }), { RECYDS: "Hollins 32 · Downs 46 ?" });
+  const with_ = (...more) => [...NIGHT.filter((r) => !more.some((m) => m.player_id === r.player_id)), ...more];
+  // The pair with the most between them, not the closest (Rice's 49 over Downs' 46); the two tops close enough, who has the most.
+  assert.equal(said({ rows: with_(row("Mack Hollins", "NE", "WR", { rec_yd: 40.2 }), row("Travis Kelce", "KC", "TE", { rec_yd: 80 })) }).RECYDS, "Hollins 40 · Rice 49 ?");
+  assert.equal(said({ rows: with_(row("Mack Hollins", "NE", "WR", { rec_yd: 41 })) }).RECYDS, "Hollins 41 · Kelce 58");
+  // Exactly 70% is close enough; a hair under isn't.
+  assert.equal(said({ rows: with_(row("Mack Hollins", "NE", "WR", { rec_yd: 70 }), row("Travis Kelce", "KC", "TE", { rec_yd: 100 })) }).RECYDS, "Hollins 70 · Kelce 100");
+  assert.equal(said({ rows: with_(row("Mack Hollins", "NE", "WR", { rec_yd: 69.9 }), row("Travis Kelce", "KC", "TE", { rec_yd: 100 })) }).RECYDS, "Hollins 70 · Rice 49 ?");
+  // Under 25 yards isn't a real projection to compare by, nor under 100 passing (two back-ups), nor anyone ruled out, nor a fourth.
+  assert.equal(said({ rows: with_(row("Mack Hollins", "NE", "WR", { rec_yd: 24 }), row("Romeo Doubs", "NE", "WR", { rec_yd: 23 }), row("Josh Downs", "KC", "WR", { rec_yd: 24 })) }).RECYDS, undefined);
+  assert.equal(said({ rows: with_(row("Drake Maye", "NE", "QB", { pass_yd: 40 }), row("Travis Kelce", "KC", "TE", { rec_yd: 57.9, pass_yd: 42 })), injuries: [] }).PYDS, undefined);
+  assert.equal(said({ rows: NIGHT, injuries: [hurt("806", "Out", KC)] }).RECYDS, undefined);
+  assert.equal(said({ rows: with_(row("Josh Downs", "KC", "WR", { rec_yd: 47.9 }), row("Travis Kelce", "KC", "TE", { rec_yd: 90 }), row("Rashee Rice", "KC", "WR", { rec_yd: 80 }), row("Kenneth Walker III", "KC", "RB", { rush_yd: 103.6, rec_yd: 70 })) }).RECYDS, undefined);
+  // Nobody projected: the season's leaders as they are, however far apart.
+  assert.deepEqual(pairs({ rows: [], injuries: [] }).PYDS, ["Maye", "Mahomes"]);
+});
+
+test("between two alone it asks who has more, names them in its spec, and is found again as that stat's question", () => {
+  const sides = [{ id: NE, name: "Patriots" }, { id: KC, name: "Chiefs" }];
+  const ask = (rows) => gameAsks("football/nfl", { sides, most: askPeople(facts({ rows, rosters: DEEP })) }).find((a) => a.id === "most.RECYDS");
+  const two = ask(NIGHT);
+  assert.equal(two.ask, "Who has more receiving yards?");
+  assert.equal(two.name, two.ask);
+  const spec = { ...askSpec("football/nfl", two), span: { from: 3, to: 3 } };
+  assert.deepEqual(spec.ask[0].settle, { by: "stat", stat: "RECYDS", take: "most", of: ["espn:904", "espn:806"] });
+  assert.equal(spec.ask[0].ask, two.ask);
+  assert.deepEqual(Spec.specProblems(spec, specContextOf(sportOf("football/nfl"), "football/nfl")), []);
+  assert.equal(askIdOf(spec), "most.RECYDS");
+  // The two likeliest: as it always was, the game's most, nobody named.
+  const most = ask(ROWS);
+  assert.equal(most.ask, "Most receiving yards?");
+  assert.deepEqual(askSpec("football/nfl", most).ask[0].settle, { by: "stat", stat: "RECYDS", take: "most" });
+  // Kept so by the couch: its own words and two, whatever the night's offer is now, and settled between them.
+  const kept = { id: "most.RECYDS", event: "e", leagueId: "l", seasonId: "s", episode: 1, at: null, begun: true, ask: two.ask, line: null, answers: [], people: [{ id: "espn:904", name: "Hollins" }, { id: "espn:806", name: "Downs" }], between: true, result: null };
+  const [mine] = asksOf("football/nfl", { state: "in", leadersOf: "game", leaders: [], yards: {}, sides }, { line: null }, [kept]).filter((a) => a.shape === "person");
+  assert.equal(mine.ask, "Who has more receiving yards?");
+  assert.deepEqual(mine.make.between, ["espn:904", "espn:806"]);
+  // Only they can be answered, wherever it's asked; any other question names anyone.
+  const settings = { askPeople: [{ id: "espn:904", name: "Hollins", castaway: "c_h" }, { id: "espn:806", name: "Downs", castaway: "c_d" }] };
+  assert.deepEqual([...askCast(settings, spec.ask[0])], ["c_h", "c_d"]);
+  assert.equal(askCast(settings, askSpec("football/nfl", most).ask[0]), null);
+  assert.equal(askCast({}, spec.ask[0]), null);
 });
 
 test("nobody projected for the game: the season's leader, else the next the league's list names, else no question", () => {
@@ -148,6 +213,7 @@ test("the screen asks the server's two; a question the couch has started keeps i
   const both = asksOf("football/nfl", game, matchup, [started]);
   assert.deepEqual(both.find((a) => a.id === "most.PYDS").answers, kept.map((p) => ({ value: p.id, label: p.name, jersey: p.jersey, photo: null, stat: p.stat })));
   assert.equal(both.find((a) => a.id === "most.PYDS").game, started);
+  assert.equal(asksOf("football/nfl", game, matchup, [{ ...started, ask: "Who throws for the most?" }]).find((a) => a.id === "most.PYDS").ask, "Who throws for the most?", "its own words, whatever they are now");
   assert.deepEqual(people(both, "most.RYDS"), ["Stevenson", "Walker III"]);
   // Until the read is in there's nobody to show, never the season's leaders to swap for others; under way, only what was started.
   assert.deepEqual(asksOf("football/nfl", game, undefined, []).filter((a) => a.shape === "person"), []);

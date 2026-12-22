@@ -31,11 +31,13 @@ import type { SportsProvider } from "./types";
 // the game's answer must be one of its castaways, so it's made the castaway the season's cast links to that id (season_cast's
 // provider_ids, then the castaway of that row's name, as score.ts matches a line's person), and the couch's read makes each answer
 // that id again. Once the game's over, who had the most is the engine's verdict (answers.js standingIn, on the kept final's lines).
+// Two who aren't both the likeliest for it (ask-people.ts `between`: "Who has more rushing yards?") are named in its spec (settle.of,
+// their provider ids), so it's settled between them alone, and only they can be answered anywhere (answers.ts facesFor).
 //
 //   POST /api/sports/ask?couch=   { league, event, team, id, answer | null, line?, people? }   your answer (null takes it back); `team`
 //        is the home team (its season holds the game, as a call's does); `line`, the total's line as the screen showed it (a half
 //        point), used only to start the game; once it's started, its own line stands; a most's answer, one of its two's provider id,
-//        with `people`, the two the screen showed (409 when they aren't the question's any more)
+//        with `people` and `ask`, the two and the words the screen showed (409 when they aren't the question's any more)
 
 const LEAGUE = /^[a-z0-9-]+\/[a-z0-9.-]+$/;
 const ID = /^[\w.-]{1,40}$/;
@@ -60,6 +62,8 @@ export interface CouchAsk {
   answers: { userId: string; name: string; answer: string }[];
   /** A most's two people as its first answer found them (its plates, from the first answer to the final); null for any other. */
   people: AskPerson[] | null;
+  /** A most asked between those two alone ("Who has more rushing yards?"), whoever leads the game. */
+  between?: true;
   /** A most's result once the game's over, the engine's: who had the most (provider ids; tied, each), [] when it didn't count (nobody
    *  had any), and the number; null while it isn't known, and for any other question (the screen reads those off the line score). */
   result: { right: string[]; value: number | null } | null;
@@ -148,7 +152,7 @@ export async function couchAsks(couchId: string, league: string, event: string |
   const states = new Map<string, LeagueState>();
   for (const r of rows) {
     const state = r.state as LeagueState;
-    const spec = StateLogic.gameOf(state) as { ask?: { id: string; ask: string; line?: number }[] };
+    const spec = StateLogic.gameOf(state) as { ask?: { id: string; ask: string; line?: number; settle?: { of?: unknown } }[] };
     const id = askIdOf(spec);
     if (!id || StateLogic.startEpisode(state) !== r.episode) continue;
     const key = `${id}:${r.event_id}`;
@@ -156,7 +160,7 @@ export async function couchAsks(couchId: string, league: string, event: string |
     const at = r.starts_at ? new Date(r.starts_at).toISOString() : null;
     const q = spec.ask![0];
     const most = id.startsWith("most.");
-    games.set(key, { id, event: r.event_id, leagueId: r.league_id, seasonId: r.season_id, episode: r.episode, at, begun: !!at && Date.parse(at) <= now.getTime(), ask: q.ask, line: typeof q.line === "number" ? q.line : null, answers: [], people: most ? peopleOf(state) : null, result: null });
+    games.set(key, { id, event: r.event_id, leagueId: r.league_id, seasonId: r.season_id, episode: r.episode, at, begun: !!at && Date.parse(at) <= now.getTime(), ask: q.ask, line: typeof q.line === "number" ? q.line : null, answers: [], people: most ? peopleOf(state) : null, ...(most && Array.isArray(q.settle?.of) ? { between: true as const } : {}), result: null });
     if (most) states.set(r.league_id, state);
   }
   if (!games.size) return [];
@@ -220,11 +224,11 @@ export async function answerAsk(user: SessionUser, couchId: string, body: Record
   if (answer === undefined) throw new HttpError(400, "answer: one of the question's answers, or null to take it back");
   const most = id.startsWith("most.");
   if (most && answer !== null && !PERSON_ID.test(answer)) throw new HttpError(400, "Pick one of the two players");
-  // The two the screen showed: never who it's between, only whether they still are (one ruled out since, or someone on the couch started
-  // it with others): a tap on a plate is never kept against someone the person didn't see.
+  // The two the screen showed, and what it asked of them: never who it's between, only whether they still are (one ruled out since, or
+  // someone on the couch started it with others): a tap on a plate is never kept against someone the person didn't see.
   const shown = most && answer !== null && Array.isArray(body.people) ? body.people : null;
-  const asShown = (two: AskPerson[] | null | undefined) => {
-    if (shown && !(two && two.length === shown.length && two.every((p) => shown.includes(p.id)))) throw new HttpError(409, "The two players changed: look again");
+  const asShown = (two: AskPerson[] | null | undefined, ask: string | undefined) => {
+    if (shown && !(two && two.length === shown.length && two.every((p) => shown.includes(p.id)) && (typeof body.ask !== "string" || body.ask === ask))) throw new HttpError(409, "The two players changed: look again");
   };
   await requireCouch(user, couchId);
   const now = opts.now ?? new Date();
@@ -247,25 +251,28 @@ export async function answerAsk(user: SessionUser, couchId: string, body: Record
       // A most's two people as the screen's read has them now (never the phone's word), kept on the game once it's made.
       const going = most ? await mostNow(league, event, id.slice(5), pair, opts) : null;
       const people = going?.people ?? null;
-      if (most) asShown(people);
-      if (most && !people) throw new HttpError(409, "Nobody's known for that on this game now");
       const offer = await offerFor(league, event, id, pair, body.line, going);
+      if (most) asShown(people, offer?.ask);
+      if (most && !people) throw new HttpError(409, "Nobody's known for that on this game now");
       const spec = offer ? askSpec(league, offer) : null;
       if (!offer || !spec) throw new HttpError(400, "That question isn't one on this game");
       if (offer.shape === "side" && !pair.includes(answer!)) throw new HttpError(400, "Pick one of the game's two teams");
       if (offer.shape === "yesNo" && answer !== "over" && answer !== "under") throw new HttpError(400, "Yes (over) or No (under)");
       if (offer.shape === "person" && !offer.answers.some((x) => x.value === answer)) throw new HttpError(400, "Pick one of the two players");
       const started = await startSport(user, couchId, { league, team, games: [event], game: "ask", name: offer.name, tell: false, only: true }, { ...opts, ask: { spec, name: offer.name } });
-      if (people)
+      if (people) {
+        // Between the two alone, each one's castaway beside them: who can be answered, on the game's own page too.
+        const cast = going?.between ? await Promise.all(people.map((p) => castawayOf(started.leagueId, started.seasonId, p.id))) : null;
         await withLeagueLock(started.leagueId, (s) => {
-          (s.settings as unknown as { askPeople?: AskPerson[] }).askPeople = people;
+          (s.settings as unknown as { askPeople?: (AskPerson & { castaway?: string | null })[] }).askPeople = cast ? people.map((p, i) => ({ ...p, castaway: cast[i] })) : people;
         });
+      }
       const { rows } = await pool.query("SELECT episode, starts_at FROM season_events WHERE season_id = $1 AND event_id = $2 LIMIT 1", [started.seasonId, event]);
       const at = rows[0]?.starts_at ? new Date(rows[0].starts_at).toISOString() : null;
-      game = { id, event, leagueId: started.leagueId, seasonId: started.seasonId, episode: rows[0]?.episode ?? 1, at, begun: false, ask: offer.ask, line: offer.line, answers: [], people, result: null };
+      game = { id, event, leagueId: started.leagueId, seasonId: started.seasonId, episode: rows[0]?.episode ?? 1, at, begun: false, ask: offer.ask, line: offer.line, answers: [], people, ...(going?.between ? { between: true as const } : {}), result: null };
       fresh = true;
     } else if (most && answer !== null && game.people) {
-      asShown(game.people);
+      asShown(game.people, game.ask);
       if (!game.people.some((p) => p.id === answer)) throw new HttpError(400, "Pick one of the two players");
     }
     if (game.begun) throw new HttpError(409, "It's started: picks closed at the start");

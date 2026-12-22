@@ -27,6 +27,8 @@ export interface MakeAsk {
   of?: string | null;
   /** Whose name an over/under says ("Jeanty"): the sentence's, never trusted for anything else. */
   ofName?: string | null;
+  /** The most's, between these players alone (their provider ids): who has more of the two, whoever leads the game. */
+  between?: string[];
   /** The part of the game and its window (a PartChoice's at the moment it was made); null: the whole game, before it starts. */
   part: PlayWindow | null;
   /** The part's words, as the sheet showed them (the sentence's: never trusted for anything else). */
@@ -478,7 +480,9 @@ export function makeSpec(league: string, ask: MakeAsk): { spec: Record<string, u
   if (ask.kind === "winner") return { spec: { ...QUESTION_BASE, ask: [{ ...q, ask: `Who wins ${w.the}?`, answer: "side", settle: { by: "final", take: "winner" } }], ...part } };
   if (ask.kind === "most") {
     if (!s.stat(ask.stat)) return { why: "Say which number" };
-    return { spec: { ...QUESTION_BASE, ask: [{ ...q, ask: `Who has the most ${pluralOf(league, ask.stat)} ${w.in}?`, answer: "person", from: "cast", settle: { by: "stat", stat: ask.stat, take: "most" } }], ...part } };
+    const of = ask.between;
+    if (of !== undefined && !(Array.isArray(of) && of.length >= 2 && of.every((x) => typeof x === "string" && /^[a-z]+:[\w.-]{1,40}$/.test(x)))) return { why: "Say whose number" };
+    return { spec: { ...QUESTION_BASE, ask: [{ ...q, ask: `Who has ${of ? "more" : "the most"} ${pluralOf(league, ask.stat)} ${w.in}?`, answer: "person", from: "cast", settle: { by: "stat", stat: ask.stat, take: "most", ...(of ? { of } : {}) } }], ...part } };
   }
   if (ask.kind === "ou") {
     const line = ask.line;

@@ -9,8 +9,8 @@ import type { YardStat } from "./projections";
 // game, one quiet couch game a question, started by the first answer and joined by each later one, its answers public as they're made.
 // Beside who wins (the Call it, the screen's hero) the game's own data offers more: the total ("More than 44 points in all?", from the
 // game's line, else the sport's points a game), a part's winner ("Who scores more in the 1st half?", the sport's first part), who has
-// the most of a stat (one question a leaders' category: "Most passing yards?", each team's likeliest for it, faces: ask-people.ts), and
-// the 2nd half's winner. The first two are open on the screen; the rest are under its fold, More ways to play (`folded`). Each is a Make a
+// the most of a stat (one question a leaders' category: "Most passing yards?", each team's likeliest for it, faces, or "Who has more
+// passing yards?" between two closer: ask-people.ts), and the 2nd half's winner. The first two are open on the screen; the rest are under its fold, More ways to play (`folded`). Each is a Make a
 // game question (make-game.ts makeSpec) with its own id and plain words, so the server builds its spec from the offer, never from one
 // the phone sends. Pure: the screen and the server share it; tests/sports-game-asks.test.js.
 //
@@ -40,11 +40,13 @@ export interface AskPerson {
   projected?: number | null;
 }
 
-/** One most question as a game has it: the stat, its words ("passing yards") and its two people, away's then home's. */
+/** One most question as a game has it: the stat, its words ("passing yards") and its two people, away's then home's. `between`: they
+ *  aren't both the likeliest for it (someone else may lead the game), so it asks who has more, and is settled between the two alone. */
 export interface MostFacts {
   stat: string;
   words: string;
   people: AskPerson[];
+  between?: true;
 }
 
 /** A question the screen offers on one game. */
@@ -173,16 +175,17 @@ export function gameAsks(league: string, f: AskFacts): GameAsk[] {
   // The sport's first part after the whole game: the 1st half, the 1st period, the first 5 innings.
   const first = parts.find((c) => c.part !== null);
   if (first?.part) out.push(partAsk(first, false));
-  // Who has the most of each leaders' category, one player a team (a choice, never one name).
+  // Who has the most of each leaders' category, one player a team (a choice, never one name), or who has more between two closer ones.
   for (const m of f.most ?? []) {
     if (m.people.length < 2 || !/^[A-Z0-9_]{1,16}$/.test(m.stat) || !sport.stat(m.stat) || out.some((o) => o.id === `most.${m.stat}`)) continue;
+    const ask = m.between ? `Who has more ${m.words}?` : `Most ${m.words}?`;
     out.push({
       id: `most.${m.stat}`,
-      ask: `Most ${m.words}?`,
-      name: `Most ${m.words}?`,
+      ask,
+      name: ask,
       shape: "person",
       answers: m.people.map((p) => ({ value: p.id, label: p.name, jersey: p.jersey ?? null, photo: p.photo ?? null, stat: p.stat ?? null, ...(p.projected != null ? { projected: p.projected } : {}) })),
-      make: { kind: "most", stat: m.stat, part: null, words: whole },
+      make: { kind: "most", stat: m.stat, part: null, words: whole, ...(m.between ? { between: m.people.map((p) => p.id) } : {}) },
       line: null,
       periods: null,
       toEnd: false,
@@ -201,6 +204,15 @@ export function gameAsks(league: string, f: AskFacts): GameAsk[] {
  */
 export function castawayFor<C extends { id: string; name: string; seasonCastId?: string | null }>(cast: C[], row: { id: string; name: string }): C | null {
   return cast.find((c) => c.seasonCastId === row.id) ?? cast.find((c) => !c.seasonCastId && c.name.toLowerCase() === row.name.toLowerCase()) ?? null;
+}
+
+/** Who can answer a question between the players it names ("Who has more rushing yards?": a list in settle.of), as castaway ids, from the
+ *  two its game keeps (settings.askPeople, each with their castaway: asks.ts); null for any other question, or none kept: anyone. */
+export function askCast(settings: unknown, q: { settle?: unknown }): Set<string> | null {
+  if (!Array.isArray((q.settle as { of?: unknown } | null | undefined)?.of)) return null;
+  const kept = (settings as { askPeople?: unknown } | null | undefined)?.askPeople;
+  const ids = (Array.isArray(kept) ? kept : []).flatMap((p: { castaway?: unknown } | null) => (typeof p?.castaway === "string" ? [p.castaway] : []));
+  return ids.length ? new Set(ids) : null;
 }
 
 /** A season_cast row's provider id as a most's answers say it (`espn:930291`): ESPN's, else its first; null without one. */

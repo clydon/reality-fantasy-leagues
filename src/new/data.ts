@@ -2690,11 +2690,11 @@ export type { CouchAsk } from "@/lib/server/sports/asks";
 import type { CouchAsk } from "@/lib/server/sports/asks";
 
 /** Your answer to one of the couch's questions on a game (POST /api/sports/ask: asks.ts), null taking it back; the question as it
- *  stands after, or null once nobody's in it. `people`: a most's two as the screen showed them. */
+ *  stands after, or null once nobody's in it. `people`, `ask`: a most's two, and its words, as the screen showed them. */
 export function useAnswerAsk(couchId: string | null, league: string) {
   const client = useQueryClient();
   return useCallback(
-    async (body: { event: string; team: string; id: string; answer: string | null; line?: number | null; people?: string[] }) => {
+    async (body: { event: string; team: string; id: string; answer: string | null; line?: number | null; people?: string[]; ask?: string }) => {
       const r = await post<{ ask: CouchAsk | null }>(`/api/sports/ask?couch=${couchId}`, { league, ...body }).catch((e) => {
         // Refused as the game stands now (the two players aren't the question's any more): both reads again, so the next tap is on who is.
         if ((e as { status?: number }).status === 409) {
