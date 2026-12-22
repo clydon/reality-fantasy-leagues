@@ -1089,12 +1089,11 @@ export function useResultsRecord(seasonId: string, couchId: string | null, enabl
 
 /** An episode's shapes (Score it's: the show's parts and moments by name, who was in it and in which group): the same for as long as
  *  the rulebook is. */
-export function useEpisodeShapes(seasonId: string, couchId: string | null, episode: number | null, enabled = true) {
+export function useEpisodeShapes(seasonId: string, episode: number) {
   return useQuery({
-    queryKey: ["new-design", "shapes", seasonId, couchId, episode],
-    queryFn: () => scoreApi.shapes(seasonId, couchId, episode!),
+    queryKey: ["new-design", "shapes", seasonId, episode],
+    queryFn: () => get<ScoreIt>(`/api/seasons/${seasonId}/record/${episode}`),
     staleTime: 10 * 60_000,
-    enabled: enabled && !!episode,
   });
 }
 

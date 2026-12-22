@@ -7,6 +7,9 @@ import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
 import { leagueStates } from "./league-states";
+import { scoreBook } from "./live-results";
+import { seasonBlocks } from "./phase-starts";
+import { shapesOf, type ScoreIt } from "./score-it";
 import { gamesHere } from "./season-games";
 import { seasonFactsFor } from "./season-stats";
 import { games } from "./show-space";
@@ -149,6 +152,19 @@ export async function resultsRecord(user: SessionUser, seasonId: string, couchId
     game,
     nobody: rows.filter((r) => r.kind === "noexit").map((r) => r.ep),
   };
+}
+
+/** One episode's shapes for the tab (score-it.ts ScoreIt): the show's parts and moments by name, who was in it and in which group. By the
+ *  season's rulebook, or its format's where it has none of its own (Score it, live, waits for a rulebook). Only an episode you've seen. */
+export async function episodeShapes(user: SessionUser, seasonId: string, nIn: unknown): Promise<ScoreIt> {
+  if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
+  const n = Number(nIn);
+  if (!Number.isInteger(n) || n < 1) throw new HttpError(400, "episode required");
+  if ((await seenThrough(user.id, seasonId)) < n) throw new HttpError(403, `Reveal Episode ${n} first`);
+  const book = await scoreBook(seasonId);
+  if (book?.blocks) return shapesOf(seasonId, n, book);
+  const plain = await seasonBlocks(seasonId);
+  return shapesOf(seasonId, n, { blocks: plain.blocks, aliases: null, phaseStarts: plain.phaseStarts });
 }
 
 /** Whoever entered a result nobody's page reports: someone on your couch by name, anyone else unnamed. */

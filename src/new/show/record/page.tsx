@@ -35,32 +35,36 @@ export function ShowEpisodes({ seasonId, show }: { seasonId: string; show: ShowD
   const lab = useTonightLab(show);
   const [n] = useEpisodeOn(seasonId, show, lab);
   const row = show.episodes?.episodes.find((e) => e.number === n) ?? null;
-  if (!lab) return <Held />;
+  // The episodes or your games didn't come back: said, with a way on, never a wait for something that isn't coming.
+  if (!lab) return show.stuck ? <Failed retry={async () => show.retry()} /> : <Held />;
   // Seen: with results, or (a show nobody plays) aired and watched with none in yet.
   const seen = row?.status === "seen" || (row?.status === "aired" && !!row.watched) || n <= lab.mark;
   return seen ? <SeenEpisode key={n} seasonId={seasonId} show={show} n={n} row={row} /> : <NotSeen key={n} seasonId={seasonId} show={show} n={n} row={row} mark={lab.mark} />;
 }
 
+function Failed({ retry }: { retry: () => Promise<unknown> }) {
+  return (
+    <div role="alert" data-record-error className="px-4 pt-8">
+      <b className="type-section block">Couldn&rsquo;t load this episode</b>
+      <p className="type-row mt-2 text-muted-foreground">Check your connection, then try again.</p>
+      <Btn wide className="mt-4" action={retry}>
+        Try again
+      </Btn>
+    </div>
+  );
+}
+
 // ---------- an episode you've seen ----------
+
 
 function SeenEpisode({ seasonId, show, n, row }: { seasonId: string; show: ShowData; n: number; row: EpisodeRow | null }) {
   const couchId = show.couch?.id ?? null;
   const rec = useResultsRecord(seasonId, couchId);
-  const shapes = useEpisodeShapes(seasonId, couchId, n);
+  const shapes = useEpisodeShapes(seasonId, n);
   const stats = useSeasonStats(seasonId, couchId);
   const turn = stats.data?.turns.find((t) => t.from === n)?.label ?? null;
   const e: EpisodeRow = row ?? { number: n, airAt: null, status: "seen", stage: null };
-  const failed = rec.error ?? shapes.error;
-  if (failed && !(rec.data && shapes.data))
-    return (
-      <div role="alert" data-record-error className="px-4 pt-8">
-        <b className="type-section block">Couldn&rsquo;t load this episode</b>
-        <p className="type-row mt-2 text-muted-foreground">Check your connection, then try again.</p>
-        <Btn wide className="mt-4" action={() => Promise.all([rec.refetch(), shapes.refetch()])}>
-          Try again
-        </Btn>
-      </div>
-    );
+  if ((rec.error && !rec.data) || (shapes.error && !shapes.data)) return <Failed retry={() => Promise.all([rec.refetch(), shapes.refetch()])} />;
   if (!rec.data || !shapes.data) return <Held />;
   const ctx: Ctx = { seasonId, couchId, show, rec: rec.data, facts: rec.data.facts, sc: shapes.data, ep: n, night: rec.data.game?.nights[n] ?? null, call: called, play: false };
   return <Record ctx={ctx} e={e} turn={turn} />;
@@ -103,6 +107,8 @@ function Record({ ctx, e, turn }: { ctx: Ctx; e: EpisodeRow; turn: string | null
   const coming = filling?.status === "going" && filling.steps.some((s) => s.key === "episodes") ? <EpisodesComing f={filling} /> : !ro ? <RecapsCard seasonId={ctx.seasonId} show={show} eps={show.episodes} /> : null;
   return (
     <div data-record={ep}>
+      {/* The desk's read-only look: whether the game that's open counted it. */}
+      {roGame && <p className="type-small px-4 py-3 text-muted-foreground">{roGame.from === null || ep < roGame.from ? `Before ${roGame.name} started` : roGame.to !== null && ep > roGame.to ? `After ${roGame.name} ended` : `Scored in ${roGame.name}`}</p>}
       {!moments.length && coming}
       <div className="flex flex-col gap-0.5">
         {lead.map((x, i) => (
@@ -112,15 +118,13 @@ function Record({ ctx, e, turn }: { ctx: Ctx; e: EpisodeRow; turn: string | null
         {won.map((x, i) => (
           <Third key={x.key} i={i} mo={x} ctx={ctx} word={partOf(x)} onOpen={() => open(x)} />
         ))}
-        {parts.filter((p) => p.gap).map((p) => (
+        {/* Early results are who left and no more: nobody's missing from the rest yet. */}
+        {e.stage !== "early" && parts.filter((p) => p.gap).map((p) => (
           <p key={p.id} data-gap={p.gap!.type} className="type-row flex min-h-[56px] items-center bg-card px-4 font-normal text-muted-foreground">
             {p.name}: no winner recorded
           </p>
         ))}
       </div>
-      {roGame && (roGame.from === null || ep < roGame.from || (roGame.to !== null && ep > roGame.to)) && (
-        <p className="type-small px-4 pt-4 text-muted-foreground">{roGame.from !== null && ep > roGame.from ? `After ${roGame.name} ended` : `Before ${roGame.name} started`}</p>
-      )}
       {moved.length > 0 && (
         <section className="px-4 pt-8">
           <h2 className="type-section mb-2">{parts.find((p) => p.id === "moved")?.name}</h2>
@@ -129,7 +133,8 @@ function Record({ ctx, e, turn }: { ctx: Ctx; e: EpisodeRow; turn: string | null
           ))}
         </section>
       )}
-      {moments.length > 0 && (
+      {/* Only who left in so far (early results): they're above, and nobody else has a night yet. */}
+      {(read.yours.length > 0 || moments.some((x) => x.kind !== "elimination")) && (
         <section data-everyone className="px-4 pt-8">
           {read.yours.length > 0 && (
             <>
@@ -266,7 +271,7 @@ function NotSeen({ seasonId, show, n, row, mark }: { seasonId: string; show: Sho
       <h2 className="type-section mt-3">{s.big}</h2>
       {s.small && <p className="type-row mt-1.5 text-muted-foreground">{s.small}</p>}
       {s.act && (
-        <Btn wide tone={s.act.yellow ? "must" : "optional"} data-not-seen-act className="mt-5" onClick={s.act.run}>
+        <Btn wide tone={s.act.yellow ? "must" : "optional"} data-not-seen-act data-reveal-plate={hidden || undefined} className="mt-5" onClick={s.act.run}>
           {s.act.label}
         </Btn>
       )}

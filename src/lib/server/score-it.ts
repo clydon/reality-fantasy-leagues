@@ -8,7 +8,7 @@ import { HttpError, pool } from "./db";
 import { groupColors } from "./desk-cast";
 import { colourInName } from "@/lib/game/group-colour.js";
 import { phaseRanges } from "@/lib/game/formats/rulebook-compile.js";
-import { groupsAt, scoreBook, waysOf } from "./live-results";
+import { groupsAt, scoreBook, waysOf, type ScoreBook } from "./live-results";
 import { scheduleOf } from "./phase-starts";
 import { watchAccess } from "./watch-along";
 
@@ -70,6 +70,11 @@ export async function scoreItFor(user: SessionUser, seasonId: string, couchId: s
   const { n } = await watchAccess(user, seasonId, couchId, nIn, now);
   const book = await scoreBook(seasonId);
   if (!book || !book.blocks) throw new HttpError(409, "This show has no rulebook to score it by yet");
+  return shapesOf(seasonId, n, book);
+}
+
+/** An episode's shapes by a rulebook's blocks (scoreItFor's, and the Episodes tab's for one that's over: episode-record.ts). */
+export async function shapesOf(seasonId: string, n: number, book: NonNullable<ScoreBook>): Promise<ScoreIt> {
   const blocks = book.blocks as RulebookBlocks;
   const events = ((book.aliases ?? {}) as { events?: Record<string, string> }).events ?? {};
   const labels: Record<string, string> = {};

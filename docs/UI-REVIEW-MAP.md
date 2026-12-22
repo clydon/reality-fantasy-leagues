@@ -33,7 +33,8 @@ The [gameplay coverage matrix](GAMEPLAY-COVERAGE.md) is the long-form ledger of 
 | A sport's Games tab | The next game's quick games, a row a longer game (`LongRow`, from `NIGHT_ROWS`), longer games to join, your record | `src/new/show/whats-on.tsx` (WhatsOn, LaunchRow), `games.tsx` (LongRow) |
 | Drill sheets | A person, an episode (everyone's night), a matchup, a compare, a castaway | `src/new/show/game-sheets.tsx`, `game-week.tsx`, `cast-sheet.tsx` |
 | The reveal | An episode's beats across every game | `src/new/show/reveal.tsx`, `src/lib/game/episode-view.ts` (revealIn) |
-| Episodes | An episode's page and each game's line for it | `src/new/show/episodes.tsx` |
+| Episodes (a show's: docs/PLAN-episodes-tab.md) | One episode at a time. What of a game reaches it: the first of yours that scores by moments (its points on every card, your team and its total, a captain's ×, a house ruling); every game's line for the night under Your games that night | `src/new/show/record/`, `src/lib/server/episode-record.ts` |
+| A sport's Episodes tab, and the night over a castaway's sheet | An episode's page and each game's line for it | `src/new/show/episodes.tsx` |
 | Start a game, Game settings | The gallery, a base's screen, the preview, the settings | `src/new/couch/gallery-bold/`, `src/lib/game/start-gallery/` |
 | How it plays (words) | The game in sentences | `src/lib/game/game-spec/describe.js`, `src/lib/game/game-words/` |
 | Join and catch up | Joining late, own-pace catch-up | `src/new/couch/join-game.tsx`, `src/new/show/pace-plate.tsx` |

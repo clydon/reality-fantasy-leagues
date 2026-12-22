@@ -5756,3 +5756,15 @@ first at 390.
 
 Checks: tsc, eslint (style baseline), the unit set, check-tonight-look, check-tonight-homes, check-own-pace, check-whats-on,
 check-moves-run, check-tune-in, check-desk-readonly. No long checks: no scoring, rulebook or engine-scored results read changed.
+
+## 2026-12-21 · The Episodes tab, part 1: one episode at a time
+
+docs/PLAN-episodes-tab.md, "Part 1, as built". The design is docs/design-round/episodes-round2.md's; Impeccable harden, once, on the states it
+hadn't drawn, phone first at 390.
+- **What leaving cost sits beside the red word, on the picture.** It was said twice (the tag, then a row). The tag says the whole way out.
+- **The strip is one component in two sizes.** Slim on Episodes: its one job is which episode. Where the couch is stays Tonight's.
+- **An unseen episode has a page, and it says nothing of the episode:** its number, its day, and the one thing to do.
+- **No moves strip on Episodes.** Nothing there is due; Tonight's tab carries the count.
+- **A number on a card is what the game counted,** and its lines always come to it: a captain's ×2 is a line, so is reaching the final.
+
+Checks: tsc, eslint (style baseline), the unit set, check-episodes-tab, check-desk-readonly. No long checks: nothing scored changed.

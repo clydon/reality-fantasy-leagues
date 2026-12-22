@@ -102,6 +102,53 @@ Written 2026-12-21 from the code at b291dd80. "The page" is an episode on the ne
   the Inbox **→ unchanged**. A fix is a line in the episode's History there, with Undo, and an open one is in the Inbox (part 2).
 - Score it, live: a couch's draft, never the results **→ unchanged**.
 
+## Part 1, as built (2026-12-21, branch tonight-motion)
+
+- **The reads.** `src/lib/server/episode-record.ts`:
+  - `GET /api/seasons/[id]/record?couch=` (`resultsRecord`): every accepted result up to your mark, with its pages or who entered it, and your
+    game's nights (each moment's points, who counted for you, the total as the game itself counts it). The game is the one the season's
+    stats choose: your first that scores by moments. A result only your game has, or leaves out by a house ruling, is marked (`only`, `outIn`).
+  - `GET .../record/[episode]` (`episodeShapes`): Score it's shapes for an episode you've seen, by the season's rulebook, or its format's
+    where it has none (score-it.ts `shapesOf`).
+- **The page** is `src/new/show/record/`: `moments.ts` (results into moments and parts, points; pure), `pieces.tsx` (the plate, the lower
+  third, the face card, the vote board), `header.tsx`, `pick.ts` (which episode), `page.tsx`, `sheets.tsx` (a person's night, a moment),
+  `foot.tsx`. show-space.tsx draws them for a show; a sport keeps the bar and `episodes.tsx`. The lab stays as it was until the every-stat
+  lane has merged (it builds in the same folder).
+- **The main session's notes:** (1) what leaving cost is beside the red word on the picture, and the row under it is gone; the word is whole
+  there ("Lost fire-making"), so a row never repeats it. (2) The strip is Tonight's `SeasonStrip`, `slim`. (3) `called` everywhere. (4) A
+  watcher has no points. (5) waits on part 2.
+- **Decided on the way:**
+  - The address is still `?page=epN`. A tap on the strip isn't in the address or in Back's way; the tab keeps the episode you were on until
+    your mark moves.
+  - An episode you haven't seen has a page: what may be said of it and the one thing to do (Reveal, Get them, I've watched it, Watch along, when
+    it airs), its number and day only, never its title.
+  - "No winner recorded" isn't said over early results, nor "Nobody left" on a show where nobody ever has.
+  - Your captain's card says "Counted for you ×2" under its lines, so they still add up. A finalist's or the winner's points are a line.
+  - The foot holds what today's page had under the news, a row each, with its details in a sheet.
+  - "Kristin's season" opens their story sheet over the page, as a face on today's page did.
+- **Until part 2:** today's "Something wrong in this episode?" stands at the foot, a gap says so without an Add, and there's no Fix button.
+- **Checks:** tests/episode-moments.test.js; `check-episodes-tab.js` (new: nothing past the mark, every home, the sums; alex, casey, sam);
+  check-desk-readonly.js (its Episodes steps brought up to date). Frames: `episodes-lab-shots.js --sets=tab --out=.ui-atlas/episodes-tab`
+  (complete, after, premiere, The Traitors, Below Deck, 667, 30 episodes, long names, solo, no count, a slow server); set beside the round's
+  they match but for the changes above. Impeccable harden ran once on what the round hadn't drawn.
+- **Not run:** the long checks (nothing scored is touched).
+- **Left:** scripts/dev-test's other checks that walk a show's old list or page fail on their markup until they're brought up to date. By
+  selector, `data-ep`, `data-ep-hidden`, `data-ep-aired`, `data-episode-page`, `data-ep-who`, `data-ep-happened`, `data-ep-scorers`:
+  capture-show-overview, check-explorer-proof, check-new-show, check-drill-doors, check-fidelity-study, check-gif-reactions,
+  check-new-episode-games, check-new-settling, check-final-results, check-new-community, check-new-ours, check-new-reveal,
+  check-new-streaming, check-new-watching, check-reveal-asks, check-show-words, check-show-back, check-tonight-up-next, check-waiver-weeks,
+  check-where-everyone, season-forward, shadow-leagues, walkthrough. Part 6 does them (season-forward first: it's a long check), together
+  with the ones part 2 changes (`data-something-wrong`, `data-dispute`).
+
+## With the every-stat lane (C:\Users\conor\rfl-nba, branch episodes-round; agreed 2026-12-21)
+
+- It copies `record/moments.ts` and `episode-record.ts` whole and reads every moment's name and part through them. Ours win in the merge.
+- Its doors (its own routes.ts entries, `paths.stat` and `paths.person`): a stat, `/show/<id>/cast/stats/<moment type>`, on someone
+  `?who=<full name>&ep=8&by=episode`; a person, `/show/<id>/cast/people/<full name>`. Once merged: a moment's sheet gets "Everyone, all season", and
+  "Kristin's season" opens the person's page.
+- Its doors into ours: `?page=ep8`, and `?page=ep8&add=1` opens Add (part 2).
+- Its secretEvents fix (def947cc: "Completed a murder task" told on people still in The Traitors) reaches the record by merge.
+
 ## Part 2's rules (settled before it's built)
 
 **What a fix is.** What comes out and what goes in, each a person and a moment (or a way out), on one episode; who sent it and from which couch.
@@ -123,6 +170,13 @@ line (what changed, everyone's points), and Undo puts back exactly what was ther
 **The outcome before sending** is `tryResults`: settled on the real tables and rolled back, in every game of yours, who went home included.
 
 **Two fixes on one moment:** the second joins the first while it's being checked ("Riley asked about this too"); after, it's a new one.
+
+**What part 2 builds on:** `fixResults` and `restoreFix` (results-check.ts) are the write and its Undo: lift their core out so the desk and a fix share
+it, with who decided left empty for the bot. `keepOldResult` (rulings.ts) keeps an old result in a couch's games; "only in Lineup League"
+needs it for a result nobody corrected yet, and for one the season doesn't have (a `season_decisions` row that's removed, kept by the ruling).
+A result only a game has (`own:` in the record) is taken out by `ownResults`/`removeOwn`. The bot is asked with `askBot` after the answer is
+sent, a stale one again by the cron route (`cron/bot-research`). ChatGPT's link home is ai-asks.ts with a book of yes-or-no questions
+(answer-codes.js `makeBook`, the claims as `episodeFields`), landing in `/r`. Migration **0492** (0490 is in, 0491 is midgame-v1's).
 
 ## Running it
 

@@ -388,28 +388,25 @@ const REAL_LEAGUES = `SELECT md5(string_agg(id || name || join_code || coalesce(
     check(!sent.some((s) => /\/chat/.test(s.path)), "nothing reads the couch's chat (nor its count)", sent.filter((s) => /\/chat/.test(s.path)).map((s) => s.path).join(","));
 
     await tab("episodes");
-    await pg.waitForSelector('[data-ep="3"]', { timeout: 30000 });
-    const e3 = (await pg.locator('[data-ep="3"]').innerText()).replace(/\s+/g, " ");
-    check(/Scored in ZT RO Outlast/.test(e3) && !/\bYou\b/.test(e3), "Episodes: \"Scored in ZT RO Outlast\", nobody's night", e3);
-    check((await pg.locator("[data-ep]").count()) === 3 && (await pg.locator("[data-ep-hidden]").count()) === 2, "three seen, two hidden past your mark");
+    // An episode at a time (docs/PLAN-episodes-tab.md): it opens on your last, Episode 3; the strip holds the rest.
+    await pg.waitForSelector('[data-record="3"]', { timeout: 30000 });
+    const e3 = (await pg.locator('[data-record="3"]').innerText()).replace(/\s+/g, " ");
+    check(/Scored in ZT RO Outlast/.test(e3) && !/Your team/i.test(e3), "Episodes: \"Scored in ZT RO Outlast\", nobody's night", e3);
+    check((await pg.locator('[data-strip-ep][aria-label*="results in, not revealed"]').count()) === 2, "two hidden past your mark");
     await shot("06-episodes");
     await wide("Episodes");
+    await pg.locator('[data-strip-ep="4"]').click();
+    await pg.waitForSelector('[data-not-seen="hidden"]', { timeout: 15000 });
     await pg.locator("[data-reveal-plate]").click();
     check((await toasted(/Read-only/)) === SAYS, "Reveal says Read-only");
     await pg.waitForTimeout(400);
     check((await pg.locator("[data-reveal-screen], [data-reveal]").count()) === 0, "and nothing opens");
-    await pg.locator('[data-ep="2"]').click();
-    await pg.waitForSelector('[data-episode-page="2"]', { timeout: 15000 });
+    await pg.locator('[data-strip-ep="2"]').click();
+    await pg.waitForSelector('[data-record="2"]', { timeout: 15000 });
     await pg.waitForTimeout(700);
     await shot("07-episode");
-    const flag = pg.locator("[data-something-wrong]").first();
-    if (await flag.count()) {
-      await flag.click();
-      check((await toasted(/Read-only/)) === SAYS, "an episode's \"Something wrong?\" says Read-only");
-    }
+    check((await pg.locator("[data-something-wrong], [data-fix-something], [data-add-moment]").count()) === 0, "nothing on it to change");
     check(sent.filter((s) => s.method !== "GET").length === writesBefore, "no write left the tab", JSON.stringify(sent.filter((s) => s.method !== "GET").slice(-3)));
-    await pg.goBack();
-    await pg.waitForTimeout(700);
 
     await tab("cast");
     await pg.waitForSelector("[data-explorer], [data-cast]", { timeout: 30000 });
