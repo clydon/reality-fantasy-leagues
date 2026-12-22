@@ -83,3 +83,15 @@ test("copyJson shares nothing with the state", () => {
   c.castaways[0].ownerIds.push("p9");
   assert.deepEqual(s.castaways[0].ownerIds, ["p1", "p2"]);
 });
+
+test("the rules a game plays by are the same ones in every copy, the rest of its settings its own, the keys in order", () => {
+  const s = { ...state(), settings: { showId: "the-traitors", rulebook: { id: "r", version: 2, data: { events: [{ id: "murder" }] }, reader: "traitors" }, showFormatData: null, game: { ask: [{ id: "q1" }] }, wikiSeason: 3 } };
+  for (const copy of [copyState, copyJson]) {
+    const c = copy(s);
+    assert.equal(c.settings.rulebook, s.settings.rulebook);
+    assert.equal(shared({ ...s, settings: s.settings.game }, { ...c, settings: c.settings.game }), 0);
+    assert.equal(JSON.stringify(c), JSON.stringify(s));
+    c.settings.rulebook = { data: {} };
+    assert.equal(s.settings.rulebook.version, 2, "replacing them in a copy leaves the state's");
+  }
+});

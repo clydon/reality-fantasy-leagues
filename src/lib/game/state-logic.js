@@ -10600,7 +10600,8 @@ class SpoilerLogic {
       if(s.midSeason.waivers) s.midSeason.waivers.periods = [];
     }
   }
-  static viewThrough(state, seenThrough){
+  // `own`: `state` is already a copy of the caller's own (viewAt's), so it's cut in place, not copied again.
+  static viewThrough(state, seenThrough, own){
     const hidden = SpoilerLogic.hiddenEpisodes(state, seenThrough);
     // A season rule change from an episode this viewer hasn't seen would say a twist is coming
     // (docs/PLAN-season-rule-changes.md, decided 2026-10-06): it's left out of their copy -- offered or
@@ -10612,7 +10613,7 @@ class SpoilerLogic {
     // A start or an end by a phase they haven't watched up to (spanAhead).
     const ahead = SpoilerLogic.spanAhead(state, seenThrough);
     if(!hidden.length && !hidesChanges && !ahead) return state;
-    const s = copyJson(state);
+    const s = own ? state : copyJson(state);
     if(ahead) SpoilerLogic.unsettle(s, ahead);
     // A game of questions' walk (A11 part 2b), and a draft's own questions' lines (C2 part 4c), were worked out on more than this copy
     // holds: they're the copy's to work out again.
@@ -11178,7 +11179,7 @@ class GhostLogic {
     delete s.answerWalk;
     delete s.answerLines;
     if(others.size) GhostLogic.stripPlayers(s, others);
-    if(catchingUp || !full) s = SpoilerLogic.viewThrough(s, full ? seenThrough + 1 : seenThrough);
+    if(catchingUp || !full) s = SpoilerLogic.viewThrough(s, full ? seenThrough + 1 : seenThrough, true);
     if(catchingUp) GhostLogic.rewindTo(s, seenThrough);
     // A14 part 4: secret roles revealed after the episode they're about to reveal stay hidden with its results.
     if(catchingUp && s.secretRoles && !(s.secretRoles.at <= (full ? seenThrough + 1 : seenThrough))) delete s.secretRoles;

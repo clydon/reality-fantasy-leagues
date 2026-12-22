@@ -14,14 +14,46 @@ function copyPerson(c) {
   return out;
 }
 
-/** A copy of `state` that shares nothing with it. */
+/**
+ * The rules a game plays by, whole, as its settings carry them: read, or replaced whole (db/rulebooks.js, ours.ts), never changed in
+ * place, so every copy holds the same ones. They're nearly half of a show's state (a Traitors game's 37 KB of 82), copied some forty times
+ * for one look at ten games; and the format built from them is kept by the object (formats/index.js), so each copy built it again
+ * (docs/PLAN-speed.md step 3: together half of a Games read's work). Under ONCE_FREEZE=1 (the checks' servers) they're frozen as they're
+ * shared, so a writer fails loudly.
+ */
+const SHARED = ["rulebook", "leagueRulesetData", "showFormatData"];
+const freezing = typeof process !== "undefined" && process.env && process.env.ONCE_FREEZE === "1";
+function freezeDeep(v) {
+  if (!v || typeof v !== "object" || Object.isFrozen(v)) return v;
+  Object.freeze(v);
+  Object.values(v).forEach(freezeDeep);
+  return v;
+}
+
+/** Settings copied by `copy`, but for the rules (SHARED); the keys in their order. */
+function copySettings(settings, copy) {
+  if (!settings || typeof settings !== "object" || Array.isArray(settings) || !SHARED.some((k) => settings[k] && typeof settings[k] === "object")) return copy(settings);
+  const own = { ...settings };
+  for (const k of SHARED) delete own[k];
+  const copied = copy(own);
+  const out = {};
+  for (const k of Object.keys(settings)) {
+    if (!SHARED.includes(k)) {
+      if (Object.prototype.hasOwnProperty.call(copied, k)) out[k] = copied[k];
+    } else if (settings[k] && typeof settings[k] === "object") out[k] = freezing ? freezeDeep(settings[k]) : settings[k];
+    else if (settings[k] !== undefined) out[k] = settings[k];
+  }
+  return out;
+}
+
+/** A copy of `state` that shares nothing with it but the rules it plays by (SHARED). */
 function copyState(state) {
   if (!state || typeof state !== "object" || !Array.isArray(state.castaways)) return structuredClone(state);
-  const { castaways, ...rest } = state;
+  const { castaways, settings, ...rest } = state;
   const copied = structuredClone(rest);
   // The keys keep their order (a state written back reads as it did).
   const out = {};
-  for (const k of Object.keys(state)) out[k] = k === "castaways" ? castaways.map(copyPerson) : copied[k];
+  for (const k of Object.keys(state)) out[k] = k === "castaways" ? castaways.map(copyPerson) : k === "settings" ? copySettings(settings, structuredClone) : copied[k];
   return out;
 }
 
@@ -43,14 +75,17 @@ function jsonPerson(c) {
   return out;
 }
 /** As JSON.parse(JSON.stringify(state)), which the spoiler guard's copies used (state-logic.js viewThrough, viewAt; game-view.ts
- *  openLate), the roster copied person by person. */
+ *  openLate), the roster copied person by person, the rules it plays by shared (SHARED: they came from JSON as they are). */
 function copyJson(state) {
   if (!state || typeof state !== "object" || !Array.isArray(state.castaways) || typeof state.toJSON === "function") return JSON.parse(JSON.stringify(state));
-  const { castaways, ...rest } = state;
+  const { castaways, settings, ...rest } = state;
   const copied = JSON.parse(JSON.stringify(rest));
   const out = {};
   for (const k of Object.keys(state)) {
     if (k === "castaways") out[k] = castaways.map(jsonPerson);
+    else if (k === "settings") {
+      if (settings !== undefined) out[k] = copySettings(settings, (x) => JSON.parse(JSON.stringify(x)));
+    }
     else if (Object.prototype.hasOwnProperty.call(copied, k)) out[k] = copied[k];
   }
   return out;
