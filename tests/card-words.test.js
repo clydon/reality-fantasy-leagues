@@ -218,3 +218,17 @@ test("Tonight's one add/drop row, however many games", () => {
   // Nothing owed yet as far as you've seen: never a word that someone of yours has gone.
   assert.deepEqual(W.waiversAheadWords([{ name: "Couch Cup", soFar: 0, window: 2, revealFirst: 7 }], "Tue 8 PM", (k) => `Ep ${k}`), { title: "Any replacements by Tue 8 PM · Couch Cup", line: "up to 2 add/drops, optional · watch Ep 7 first" });
 });
+
+test("a finish says how it was won where it wasn't by a margin", () => {
+  const seat = (name, place, total, you = false) => ({ name, you, place, total });
+  const race = [seat("Riley Ross", 1, 51), seat("Alex", 2, 46, true)];
+  assert.equal(W.finishFact(race, undefined, "reached 50 first"), "46 points · Riley reached 50 first");
+  assert.equal(W.finishFact(race.map((s) => ({ ...s, you: !s.you })), undefined, "reached 50 first"), "51 points · reached 50 first");
+  assert.equal(W.finishFact(race, undefined, "won · last one standing"), "46 points · Riley was the last one standing");
+  assert.equal(W.finishFact(race.map((s) => ({ ...s, you: !s.you })), undefined, "won · last one standing"), "51 points · last one standing");
+  // By a margin: the card's own words, with whom.
+  assert.equal(W.finishFact(race, undefined, "won by 5 points"), "46 points · Riley won with 51");
+  assert.equal(W.finishFact(race.map((s) => ({ ...s, you: !s.you })), undefined, "won by 5 points"), "51 points · 5 ahead of Alex");
+  // Tied at the top, nobody reached it first.
+  assert.equal(W.finishFact([seat("Riley", 1, 51), seat("Alex", 1, 51, true)], undefined, "reached 50 first"), "51 points · shared with Riley");
+});

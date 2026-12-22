@@ -295,3 +295,17 @@ test("a game won together says so at its end (togetherWords: the watch along, Ho
   // Any other game: nothing (the life's own words stand).
   assert.equal(M.togetherWords({ teams: null }), null);
 });
+
+test("a finished game's how, from its glance: a race by its finish, a cut by who was left, else the margin; a couch game's lives", () => {
+  const page = (facts, rank = "total", main = "table") => ({ main, rank, facts });
+  const seat = (playerId, place, value, o = {}) => ({ playerId, name: playerId, place, value, lives: null, out: false, you: false, ...o });
+  const gl = (byPlace, value = "total") => ({ byPlace, design: { value } });
+  const two = [seat("r", 1, 51), seat("a", 2, 46)];
+  assert.equal(M.glanceHow(gl(two), { page: page({ raceTo: 50 }), matchups: null }), "reached 50 first");
+  assert.equal(M.glanceHow(gl(two), { page: page({}), matchups: null }), "won by 5 points");
+  assert.equal(M.glanceHow(gl([two[0], { ...two[1], out: true }]), { page: page({ cut: { every: 2 } }), matchups: null }), "won · last one standing");
+  // Two still in at the end of a game with a cut: the points between them.
+  assert.equal(M.glanceHow(gl(two), { page: page({ cut: { every: 2 } }), matchups: null }), "won by 5 points");
+  assert.equal(M.glanceHow(gl(two), { page: page({}, "coop"), matchups: null, coop: { lives: 2, result: "won" } }), "won with 2 lives left");
+  assert.equal(M.glanceHow(gl(two, "worth"), { page: page({}, "worth"), matchups: null }), "won by $5");
+});

@@ -806,8 +806,31 @@ export function glanceLead(gl: Pick<GlanceM, "field" | "design" | "now"> & Parti
   });
 }
 
+/** How a finished game was won (endHowOf), from its glance and its read, as Home and the bell say it from the standing: the Games tab's
+ *  card, its opened season and Tonight's finals line. A cut that left one seat standing is won by that, whatever it's ranked by: the
+ *  margin over someone knocked out weeks before says nothing. Null where nothing but the winner's name says it. */
+export function glanceHow(gl: Pick<GlanceM, "byPlace" | "design">, g: Pick<GameView, "page" | "matchups"> & Partial<Pick<GameView, "coop" | "teams">>): string | null {
+  const lead = leadOf(g.page);
+  const top = gl.byPlace.filter((p) => p.place === 1);
+  const cut = !!g.page.facts.cut;
+  if (cut && lead !== "teams" && top.length === 1 && gl.byPlace.length > 1 && gl.byPlace.every((p) => p === top[0] || p.out)) return endHowOf({ lead: "still-in", seats: top.map((p) => ({ place: 1, value: p.value })), cut });
+  const sideOf = (id: string) => (g.teams?.set ? g.teams.teams.find((t) => t.members.includes(id)) : null);
+  return endHowOf({
+    lead,
+    seats: gl.byPlace.map((p) => {
+      const side = sideOf(p.playerId);
+      return { place: p.place, value: p.value, lives: p.lives, out: p.out, side: side ? { id: side.id, points: side.points } : null };
+    }),
+    coop: g.coop ? { lives: g.coop.lives, result: g.coop.result ?? null } : null,
+    unit: g.page.facts.bank != null ? "bank" : gl.design.value === "lines" || gl.design.value === "calls" || gl.design.value === "worth" ? gl.design.value : "points",
+    raceTo: g.page.facts.raceTo,
+    cut,
+    final: !!g.matchups && wonFinal(g.matchups.playoffs),
+  });
+}
+
 /** A game's lifecycle and its words, from its production read (the season's episode count where the game has no end of its own). */
-export function glanceLife(gl: Pick<GlanceM, "byPlace" | "you" | "watcher">, g: Pick<GameView, "archived" | "over" | "drafting" | "pace" | "from" | "through" | "last" | "players" | "to" | "name"> & Partial<Pick<GameView, "matchups">>, seasonLast?: number | null): { life: LifeState; line: string; chip: string } {
+export function glanceLife(gl: Pick<GlanceM, "byPlace" | "you" | "watcher" | "design">, g: Pick<GameView, "archived" | "over" | "drafting" | "pace" | "from" | "through" | "last" | "players" | "to" | "name" | "page" | "matchups"> & Partial<Pick<GameView, "coop" | "teams">>, seasonLast?: number | null): { life: LifeState; line: string; chip: string } {
   const life = lifeOf(g, seasonLast);
   const top = gl.byPlace.filter((p) => p.place === 1);
   const you = gl.you;
@@ -816,7 +839,7 @@ export function glanceLife(gl: Pick<GlanceM, "byPlace" | "you" | "watcher">, g: 
     game: g.name,
     starts: g.from,
     playing: g.players,
-    how: g.matchups && wonFinal(g.matchups.playoffs) ? "won the final" : null,
+    how: life === "end" || life === "archived" ? glanceHow(gl, g) : null,
     winners: top.map((p) => (p.you ? "You" : p.name)),
     you: you ? { place: you.place, tied: gl.byPlace.some((p) => p !== you && p.place === you.place), won: you.place === 1 } : null,
     ended: g.to ?? g.last ?? g.through,

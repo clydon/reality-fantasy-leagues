@@ -46,9 +46,9 @@ export interface MoveContext {
 
 const names = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
-/** This game's moves, most pressing first. */
+/** This game's moves, most pressing first. None once it's over, or once your seat can't score any more (seat-done.js). */
 export function movesOf(g: GameView, o: MoveContext): YourMove[] {
-  if (g.over) return [];
+  if (g.over || g.done) return [];
   const E = o.episode;
   // Mid-sentence: a team's game by its matchup ("Chiefs at Bills"), a show's by its whole word ("Episode 4").
   const epAt = (n: number) => epName({ episode: o.episode, ep: o.episode, names: o.names }, n, "short");

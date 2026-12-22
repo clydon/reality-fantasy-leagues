@@ -121,7 +121,7 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
       .map((g) => ({ id: g.leagueId, g, archived: !!g.archived, over: g.over, quick: nights.includes(g), waits: !!draftOf(g) || (hasPacePlate(g) && !g.over), started: g.from !== null && g.from <= airing, from: g.from, end: g.to ?? episodesOf(show) })),
     seen
   );
-  const dueOf = (g: GameView) => !!moves.get(g.leagueId)?.some((m) => m.due) || (!!g.sheet && g.sheet.of > 0 && g.sheet.answered < g.sheet.of);
+  const dueOf = (g: GameView) => !g.done && (!!moves.get(g.leagueId)?.some((m) => m.due) || (!!g.sheet && g.sheet.of > 0 && g.sheet.answered < g.sheet.of));
   // One-episode games with nothing to do now (answered and waiting on your reveal, or opening after one): a row for all of them, after
   // the games you're playing, never nine cards above them.
   const waits = yours.filter((x) => x.quick && !dueOf(x.g) && x.id !== asked.game && ((x.g.from as number) <= show.latestAired || !!x.g.sheet?.behind));
@@ -129,7 +129,7 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
   const { shown, folded } = foldGames(yours.filter((x) => !waits.includes(x)), (x) => dueOf(x.g) || x.id === asked.game, all);
   // Its own name (Start a game names it after what was made: E2's review, BACKLOG 447), its kind's only where it has none.
   const nameOf = (g: GameView) => (g.solo === "public" ? "Everyone" : g.name?.trim() || (GAME_NAMES[g.gameName] ?? g.gameName));
-  const held = yours.filter((x) => !x.over && !x.archived && x.g.revealFirst !== null && !moves.get(x.id)?.some((m) => m.due)).map((x) => x.g.revealFirst as number);
+  const held = yours.filter((x) => !x.over && !x.archived && !x.g.done && x.g.revealFirst !== null && !moves.get(x.id)?.some((m) => m.due)).map((x) => x.g.revealFirst as number);
   const revealFirst = held.length ? Math.min(...held) : null;
   const stage = seen === null ? null : (show.episodes?.episodes.find((e) => e.number === seen)?.stage ?? null);
   const behind = seen !== null && seen < show.latestAired;

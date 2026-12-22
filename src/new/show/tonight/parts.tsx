@@ -154,12 +154,15 @@ export function WatchRow({ n, sub, onClick }: { n: number; sub: string; onClick?
 export function FinalsLine({ lab, seasonId }: { lab: Lab; seasonId: string }) {
   if (!lab.finals.length) return null;
   const won = lab.finals.filter((f) => f.won).length;
+  // What you won first; six games said, the rest counted.
+  const said = [...lab.finals].sort((a, b) => Number(b.won) - Number(a.won)).slice(0, 6).map((f) => f.words);
+  const more = lab.finals.length - said.length;
   return (
     <NavLink href={paths.show(seasonId, "games")} className="nd-press flex min-h-[56px] items-center gap-3 rounded-[3px] bg-card px-3.5 py-2.5 outline-1 -outline-offset-1 outline-border">
       <span className="min-w-0 flex-1">
-        <b className="block type-row">{won ? `You won ${won} of your ${lab.finals.length} games` : `Your ${lab.finals.length} games are final`}</b>
+        <b className="block type-row">{won ? (lab.finals.length === 1 ? "You won your game" : `You won ${won} of your ${lab.finals.length} games`) : lab.finals.length === 1 ? "Your game is final" : `Your ${lab.finals.length} games are final`}</b>
         {/* Every game whole, never cut (the main session, 2026-12-21): the line wraps. */}
-        <small className="block type-small text-muted-foreground">{lab.finals.map((f) => `${f.place ? nth(f.place) : "–"} in ${f.name}`).join(" · ")}</small>
+        <small className="block type-small text-muted-foreground">{[...said, ...(more > 0 ? [`and ${more} more`] : [])].join(" · ")}</small>
       </span>
       <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
     </NavLink>

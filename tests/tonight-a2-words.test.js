@@ -7,7 +7,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { stripBox, shortMoment, boxMoment, couchWords, answerOf, mentionOrder, until, writeUpOf, triviaAnswers, markWords } = jiti("../src/new/show/tonight/words.ts");
+const { stripBox, shortMoment, boxMoment, couchWords, answerOf, mentionOrder, until, writeUpOf, triviaAnswers, markWords, finalWords } = jiti("../src/new/show/tonight/words.ts");
 
 const first = (n) => n.split(" ")[0];
 const out = (name, place, method = "Voted Out") => ({ id: name, name, place, knocked: true, method });
@@ -191,4 +191,20 @@ test("where you are, on every tab of a show, in the answer's words", () => {
   // A season whose length isn't listed is never finished by a guess (Below Deck: "You finished it" with Ep 6 to come).
   assert.equal(markWords(5, 5, 0), "Watched Ep 5");
   assert.equal(answerOf({ mark: 8, total: 13, complete: false, next: null }, Date.now()).door, markWords(8, 8, 13), "one fact, one phrase");
+});
+
+test("your games' finals: how you won each in its own words, else your place", () => {
+  const f = (o) => finalWords({ name: "Race to 50", won: true, place: 1, ...o });
+  assert.equal(f({ how: "reached 50 first" }), "Reached 50 first in Race to 50");
+  assert.equal(f({ name: "Couch Cup", how: "won by 6 points" }), "Won Couch Cup by 6 points");
+  assert.equal(f({ name: "Pool Party", how: "won with 2 lives left" }), "Won Pool Party with 2 lives left");
+  assert.equal(f({ name: "Guillotine", how: "won · last one standing" }), "Won Guillotine, last one standing");
+  assert.equal(f({ name: "Rivals", how: "won the final" }), "Won the final in Rivals");
+  assert.equal(f({ how: null }), "Won Race to 50");
+  assert.equal(f({ tied: true, how: null }), "Tied 1st in Race to 50");
+  assert.equal(finalWords({ name: "Rivals", won: false, place: 3 }), "3rd in Rivals");
+  assert.equal(finalWords({ name: "Rivals", won: false, tied: true, place: 2 }), "Tied 2nd in Rivals");
+  assert.equal(finalWords({ name: "Together", won: false, lost: true, place: null }), "Together lost");
+  // Alone there's nobody to beat: never "won".
+  assert.equal(finalWords({ name: "Mine", won: false, place: null }), "Mine");
 });

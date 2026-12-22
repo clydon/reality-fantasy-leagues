@@ -72,7 +72,7 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
   // finale call (it opens once you've seen it, and locks as the finale airs): said here, where catching up is asked.
   const E = show.header?.episodeCount ?? show.latestAired;
   const callStakes = (show.play ?? [])
-    .filter((g) => !g.over && !g.ownPace && show.upNext?.number === E && g.through < E - 1 && !g.cast.some((c) => c.won) && !(g.sheet && g.sheet.of > 0))
+    .filter((g) => !g.over && !g.done && !g.ownPace && show.upNext?.number === E && g.through < E - 1 && !g.cast.some((c) => c.won) && !(g.sheet && g.sheet.of > 0))
     .map((g) => ({ g, q: g.page.questions.find((x) => x.lock === "finale" && x.section === "once") }))
     .filter((x) => !!x.q);
   if (n == null || !seasonId) return null;

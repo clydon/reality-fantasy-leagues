@@ -31,15 +31,19 @@ export interface FinishSeat {
 /**
  * A finished game ranked by a number, under its chip ("Won", "Finished 2nd"): yours first, then who won it and with what, so the gap is
  * there to read: "50 points · Riley won with 54"; won, whom by: "54 points · 4 ahead of Alex"; a shared win: "54 points · shared
- * with Alex"; alone, the total. `say`: an amount in the game's own measure ("6 episodes survived").
+ * with Alex"; alone, the total. `say`: an amount in the game's own measure ("6 episodes survived"). `how`: how the game was won
+ * (modules.ts glanceHow), said where it wasn't by a margin: "51 points · reached 50 first", "44 points · Riley reached 50 first",
+ * "49.5 points · last one standing".
  */
-export function finishFact(seats: FinishSeat[], say: (n: number) => string = (n) => amountOf(n)): string {
+export function finishFact(seats: FinishSeat[], say: (n: number) => string = (n) => amountOf(n), how: string | null = null): string {
   const me = seats.find((s) => s.you);
   const top = seats.filter((s) => s.place === 1);
   const who = (s: FinishSeat) => (s.bot ? `${firstName(s.name)}, the computer,` : firstName(s.name));
   if (!me) return top.length ? `${andList(top.map(who))} won with ${say(top[0].total)}` : "It's over";
   const mine = say(me.total);
   if (seats.length === 1) return mine;
+  const own = how && !/^won (by|with) /.test(how) ? how : null;
+  if (own && top.length === 1) return `${mine} · ${me.place === 1 ? own.replace(/^won · /, "") : `${who(top[0])} ${own.replace(/^won · last one standing$/, "was the last one standing")}`}`;
   if (me.place === 1) {
     if (top.length > 1) return `${mine} · shared with ${andList(top.filter((s) => !s.you).map((s) => firstName(s.name)))}`;
     const next = [...seats].filter((s) => !s.you).sort((a, b) => b.total - a.total)[0];

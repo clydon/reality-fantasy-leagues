@@ -7,7 +7,9 @@ import type { EpisodeRow } from "@/lib/server/season-episodes";
 import type { CastFace, CastStat, GameView, SeasonStats } from "../../data";
 import { latestSeen } from "../../show/night";
 import type { ShowData } from "../../screens/show-space";
-import { shortMoment } from "./words";
+import { finalWords, shortMoment } from "./words";
+import { glanceOf } from "@/lib/game/glance";
+import { glanceHow } from "@/lib/game/modules";
 
 /** Where the season is for you: an episode to come tonight or soon (pre), just after one (after), or the whole thing seen (complete). */
 export type Stage = "pre" | "after" | "complete";
@@ -31,7 +33,7 @@ export interface Lab {
   /** Your games here (Tonight's game cards' data, which move to Games). */
   games: GameView[];
   /** Your place in each game, for the one slim line at the season's end. */
-  finals: { leagueId: string; name: string; place: number | null; of: number; won: boolean }[];
+  finals: { leagueId: string; name: string; won: boolean; words: string }[];
   /** You only watch here: no game of yours on the season (every direction must read whole without one). */
   watcher: boolean;
   /** The episode you've seen through (0 before the premiere). */
@@ -102,7 +104,12 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
   const stage = forced ?? stageOf(show, now);
   const winner = stage === "complete" ? (cast.find((c) => c.won || c.place === 1) ?? null) : null;
   const games = (show.play ?? []).filter((g) => g.yourRole !== null || g.you);
-  const finals = games.map((g) => ({ leagueId: g.leagueId, name: g.name, place: g.you?.place ?? null, of: g.table.length, won: g.you?.place === 1 }));
+  // (A stage of a game is its game's; one stopped before the end has no finish.)
+  const finals = games.filter((g) => !g.stageOf && (g.over || !g.archived)).map((g) => {
+    const won = g.coop ? g.coop.result === "won" : g.table.length > 1 && g.you?.place === 1;
+    const tied = !g.coop && !g.teams?.set && g.table.filter((r) => r.place === g.you?.place).length > 1;
+    return { leagueId: g.leagueId, name: g.name, won, words: finalWords({ name: g.name, won, tied, lost: g.coop?.result === "lost", place: g.table.length > 1 ? (g.you?.place ?? null) : null, how: won ? glanceHow(glanceOf(g), g) : null }) };
+  });
   const up = show.upNext;
   return {
     stage,
@@ -220,12 +227,7 @@ export function whereWords(lab: Lab, now: number): { watched: string; next: stri
 /** "Carter" from "Carter Krull"; "Kilby" where the season says so (cast-name.js). */
 export const first = called;
 
-/** "14th". */
-export function nth(n: number): string {
-  const s = ["th", "st", "nd", "rd"];
-  const v = n % 100;
-  return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
-}
+export { nth } from "./words";
 
 /** Each tribe still in, with its people, biggest first. */
 export function tribesOf(cast: LabCast[]): { name: string; colour: string | null; people: LabCast[] }[] {

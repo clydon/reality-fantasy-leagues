@@ -71,6 +71,29 @@ export function markWords(mark: number, aired: number, total: number): string {
   return mark < aired ? `Watched Ep ${mark} · ${aired - mark} behind` : `Watched Ep ${mark}`;
 }
 
+/**
+ * One of your games in the finals line under the final order (parts.tsx FinalsLine), how you won it in the game's own words (modules.ts
+ * endHowOf): "Won Couch Cup by 6 points", "Reached 50 first in Race to 50", "Won Guillotine, last one standing", "Won the final in
+ * Rivals", "Tied 1st in Pool Party"; else your place, "3rd in Pool Party"; a game the couch lost together, "Together lost"; alone, its
+ * name.
+ */
+export function finalWords(f: { name: string; won: boolean; tied?: boolean; lost?: boolean; place: number | null; how?: string | null }): string {
+  if (f.lost) return `${f.name} lost`;
+  if (!f.won) return f.place ? `${f.tied ? "Tied " : ""}${nth(f.place)} in ${f.name}` : f.name;
+  if (f.tied) return `Tied 1st in ${f.name}`;
+  const how = f.how ?? "won";
+  if (how === "won · last one standing") return `Won ${f.name}, last one standing`;
+  const by = /^won((?: by| with) .+)?$/.exec(how);
+  return by ? `Won ${f.name}${by[1] ?? ""}` : `${how.replace(/^./, (c) => c.toUpperCase())} in ${f.name}`;
+}
+
+/** "14th". */
+export function nth(n: number): string {
+  const s = ["th", "st", "nd", "rd"];
+  const v = n % 100;
+  return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`;
+}
+
 // ---------- the season strip's boxes ----------
 
 /** Several who left on one night, in the order the episode's own words name them ("Kristin and Kilby"), so every screen and every
