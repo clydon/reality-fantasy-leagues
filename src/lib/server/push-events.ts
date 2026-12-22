@@ -312,7 +312,9 @@ export function waitsForFinal(state: LeagueState, n: number): boolean {
 }
 
 /** Episode n's final results after its early ones: a game that waited for them says how the night went (or how it ended) to each person
- *  told of the early ones and past the episode already. The bell only; an end is a push too for whoever sees results straight away. */
+ *  told of the early ones and past the episode already. The bell only. Never whoever sees results straight away: they reveal nothing, so
+ *  no night of theirs was held back (the results' own notice and the game's end are told them as ever), and a row past the mark they'd
+ *  have if they hid scores again has no safe words (check-new-notify). */
 export async function tellHeld(leagueId: string, state: LeagueState, n: number): Promise<void> {
   if (!countsMore(state, n)) return;
   const { seasonId } = await leagueSeason(leagueId);
@@ -322,10 +324,10 @@ export async function tellHeld(leagueId: string, state: LeagueState, n: number):
     const late = StateLogic.GhostLogic.lateJoinOf(state, r.player_id);
     if (late?.catchingUp && (late.seenThrough ?? 0) < n) continue;
     const mark = await markOf(r.user_id, seasonId, leagueId);
-    if (mark < n || !(await keysOf(r.user_id, [`results:${seasonId ?? leagueId}:${n}`])).size) continue;
+    if (mark < n || mark === EVERYTHING || !(await keysOf(r.user_id, [`results:${seasonId ?? leagueId}:${n}`])).size) continue;
     const end = await gameEndRow(r.user_id, leagueId, n, n - 1);
     const row = end ?? (await gameNightRow(r.user_id, leagueId, n));
-    if (row) await sendRow(r.user_id, row, !!end && mark === EVERYTHING);
+    if (row) await sendRow(r.user_id, row, false);
   }
 }
 

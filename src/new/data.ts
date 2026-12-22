@@ -496,6 +496,14 @@ export function useGameViews(games: { seasonId: string; leagueId: string }[], ev
     const r = reads[seasons.indexOf(g.seasonId)];
     return !!r?.data && !r.data.games.some((x) => x.leagueId === g.leagueId);
   });
+  return [...running, ...useGamesAlone(gone)];
+}
+
+/** A season's games that have left its running list, each read alone (the reveal's end slides). */
+export const useEndedGames = (seasonId: string, ids: string[]): GameView[] => useGamesAlone(ids.map((leagueId) => ({ seasonId, leagueId })));
+
+/** Games read alone, as each one's page reads it (useSeasonGame's cache). */
+function useGamesAlone(gone: { seasonId: string; leagueId: string }[]): GameView[] {
   const pages = useQueries({
     queries: gone.map((g) => ({
       queryKey: ["new-design", "game", g.seasonId, null, g.leagueId],
@@ -503,7 +511,7 @@ export function useGameViews(games: { seasonId: string; leagueId: string }[], ev
       staleTime: 60_000,
     })),
   });
-  return [...running, ...pages.flatMap((q) => q.data?.games ?? [])];
+  return pages.flatMap((q) => q.data?.games ?? []);
 }
 
 export type { ArchivedGame, SeasonRecord };

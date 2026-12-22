@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useParams, useSearchParams } from "next/navigation";
 import { ChevronRight, Eye, Send, X } from "lucide-react";
 import { useGameDrill } from "./game-sheets";
-import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useEpisodeGifs, type CatchUpReveal, type SeasonReveal } from "../data";
+import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useEndedGames, useEpisodeGifs, type CatchUpReveal, type SeasonReveal } from "../data";
 import { ordinal } from "../games";
 import type { ShowData } from "../screens/show-space";
 import type { GameView } from "@/lib/game/game-view";
@@ -237,6 +237,16 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
   );
 }
 
+/** The season's games as a reveal's end reads them: the running list, and each game of the reveal that has just left it. A game with an
+ *  end of its own goes to the archive the moment your mark passes it, so its end slide, the season's best moment, never came (lane 6
+ *  part 61: a sport's season league, and a show's game that ends before the finale). Each read alone, as its page reads it, never the
+ *  running list again (100 queries on a couch with ten games). */
+function useRevealPlay(show: ShowData, seasonId: string, ids: string[]): GameView[] {
+  const running = show.play;
+  const left = useEndedGames(seasonId, running ? ids.filter((id) => !running.some((g) => g.leagueId === id)) : []);
+  return [...(running ?? []), ...left];
+}
+
 function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; seasonId: string; n: number; replay: boolean; onClose: () => void }) {
   // Written already by its ask's Yes (reveal-prefetch.ts): its first card at once, no loading frame (the user, 2026-12-19).
   const [r, setR] = useState<SeasonReveal | null>(() => (replay ? null : keptReveal(seasonId, n)));
@@ -266,7 +276,12 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
   const due0 = !replay ? stripState(show) : null;
   const dueMove = due0 && due0.tone === "due" && due0.tag !== "Draft" ? due0 : null;
   // The table's game at its end: who's still to play, or how it ended for you (never "You're 1st" after the last episode).
-  const tableGame = r?.table ? ((show.play ?? []).find((g) => g.leagueId === r.table!.leagueId) ?? null) : null;
+  // A sport's one game goes back to that game, where its Show was tapped, never to its season's page ("Week 6 airs Mon": lane 6 part 61).
+  const nav = useNav();
+  const sportGame = show.header?.sportsLeague && r?.slides?.length === 1 ? r.slides[0].leagueId : null;
+  const leave = () => (sportGame ? nav.back(paths.gamePage(seasonId, sportGame)) : onClose());
+  const play = useRevealPlay(show, seasonId, (r?.slides ?? []).map((x) => x.leagueId));
+  const tableGame = r?.table ? (play.find((g) => g.leagueId === r.table!.leagueId) ?? null) : null;
   const waits = tableGame ? waitingWords(show.words, tableGame) : null;
   // Who still plays which episodes, by player: the table's "1 to play" beside a total that can still move.
   const toPlay = tableGame ? Object.fromEntries(tableGame.table.filter((x) => x.toPlay?.length).map((x) => [x.playerId, x.toPlay!.length])) : {};
@@ -325,8 +340,8 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
         r={r}
         error={error}
         replay={replay}
-        endings={endingsOf(show.play, n)}
-        podiums={podiumsOf(show.play, n, endWords(show))}
+        endings={endingsOf(play, n)}
+        podiums={podiumsOf(play, n, endWords(show))}
         gifs={hasGifs ? { node: <GifsBeat target={gifTarget} />, action: <GifsAction target={gifTarget} /> } : undefined}
         art={show.header ? { seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
         ending={ending}
@@ -409,12 +424,12 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
                   </>
                 )
               ) : dueMove ? (
-                <button type="button" onClick={onClose} className="h-11 text-row font-semibold text-muted-foreground">
-                  Back to {name}
+                <button type="button" data-reveal-back onClick={leave} className="h-11 text-row font-semibold text-muted-foreground">
+                  Back to {sportGame ? "the game" : name}
                 </button>
               ) : (
-                <Btn tone="ink" wide onClick={onClose}>
-                  Back to {name}
+                <Btn tone="ink" wide data-reveal-back onClick={leave}>
+                  Back to {sportGame ? "the game" : name}
                 </Btn>
               )}
             </>
@@ -674,6 +689,7 @@ export function paceBeats(reveals: CatchUpReveal[]): SeasonReveal {
  */
 export function PaceRevealScreen({ show, reveals, end, onClose }: { show: ShowData; reveals: CatchUpReveal[] | null; end: ReactNode; onClose: () => void }) {
   const mounted = useSyncExternalStore(noop, () => true, () => false);
+  const play = useRevealPlay(show, show.header?.seasonId ?? "", show.header ? (reveals ?? []).map((x) => x.leagueId) : []);
   if (!mounted) return null;
   const name = (show.header?.show.name ?? "The show").replace(/^The /, "");
   return createPortal(
@@ -694,8 +710,8 @@ export function PaceRevealScreen({ show, reveals, end, onClose }: { show: ShowDa
           season={show.header?.seasonNumber ?? null}
           n={reveals[0].episode}
           r={paceBeats(reveals)}
-          endings={endingsOf(show.play, Math.max(...reveals.map((x) => x.episode)))}
-          podiums={podiumsOf(show.play, Math.max(...reveals.map((x) => x.episode)), endWords(show))}
+          endings={endingsOf(play, Math.max(...reveals.map((x) => x.episode)))}
+          podiums={podiumsOf(play, Math.max(...reveals.map((x) => x.episode)), endWords(show))}
           error={null}
           art={show.header ? { seasonId: show.header.seasonId, artUrl: show.header.show.backdropUrl || show.header.show.artUrl } : null}
           end={end}
@@ -1468,7 +1484,7 @@ function TableBeat({ r, ending = null, toPlay = {}, endings = [] }: { r: SeasonR
 /** The card's words: who it's from, the headline, and its line. */
 function cardWords(r: SeasonReveal, show: ShowData, withOut: boolean) {
   const showName = `${(show.header?.show.name ?? "").replace(/^The /, "")}${show.header?.seasonNumber ? ` ${show.header.seasonNumber}` : ""}`;
-  const line = [r.lineup ? `${signed(r.lineup.total)}${r.lineup.soFar ? " so far" : ""} in ${r.lineup.gameName}` : r.games[0]?.title, `${showName}, Episode ${r.episode}`]
+  const line = [r.lineup ? `${signed(r.lineup.total)}${r.lineup.soFar ? " so far" : ""} in ${r.lineup.gameName}` : r.games[0]?.title, `${showName}, ${show.header?.sportsLeague ? epName(show.words, r.episode, "long") : `Episode ${r.episode}`}`]
     .filter(Boolean)
     .join(" · ");
   const out = withOut && r.out.length ? `${r.out.map((c) => c.name).join(" and ")} ${r.out.length > 1 ? "went home" : (r.out[0].method ?? "went home").toLowerCase()}` : null;
