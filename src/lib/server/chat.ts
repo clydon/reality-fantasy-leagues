@@ -62,9 +62,10 @@ export async function authorMark(userId: string, place: ChatPlace): Promise<numb
   return Math.max(seen, (along[0]?.n as number | null) ?? 0);
 }
 
-/** Posts a message, signed with the author's name and, where the fold goes by it, their mark (authorMark). */
-export async function insertMessage(user: { id: string; name: string; username?: string | null }, place: ChatPlace, text: string, gif: Gif | null = null): Promise<RawMessage> {
-  const mark = await authorMark(user.id, place);
+/** Posts a message, signed with the author's name and, where the fold goes by it, their mark (authorMark). `about`: the episode it's about,
+ *  known (a question asked from Home: couch-chat.ts askedAbout), which the fold goes by instead. */
+export async function insertMessage(user: { id: string; name: string; username?: string | null }, place: ChatPlace, text: string, gif: Gif | null = null, about: number | null = null): Promise<RawMessage> {
+  const mark = about ?? (await authorMark(user.id, place));
   const couch = "couchId" in place && !place.leagueId ? place : null;
   const { rows } = await pool.query(
     `INSERT INTO chat_messages (league_id, couch_id, season_id, user_id, author_name, type, text, author_seen, gif)

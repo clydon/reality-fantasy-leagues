@@ -1,7 +1,7 @@
 # Plan: Channels, the hub
 
 > **Status (2026-12-22): the user said yes to the drawing ([design-round/hub-channels.md](design-round/hub-channels.md): the rules, the
-> states, where today's things went). Slice 1 is built on branch `hub`, not released ("Slice 1, as built", below); slice 2 is next.** Its
+> states, where today's things went). Slices 1, 2 and 3 are built on branch `hub`, not released ("as built", below); slice 4 is next.** Its
 > sibling, the place Games opens, is being built by another session; today's Games sheet stays behind the button until then.
 
 One show fills the phone and a row of posters changes it: what's due, where everyone is and the newest thing anyone did, with no scroll.
@@ -100,5 +100,66 @@ Measured (2026-12-22, a production build on this PC, the database 28 ms away, al
   theme's hard edge under the posters (the drawing's).
 - `node scripts/dev-test/check-hub-channels.js` (every way in, out and back), `hub-shots.js` (a state beside the lab's), `check-seen-at.js`.
 
-Not in it, by the plan: Ask, words and GIFs (2), the step from Home (3), the team's channel, so the scores strip, your sports games and the
+Not in it, by the plan: Ask, words and GIFs (2) and the step from Home (3), both built since; the team's channel, so the scores strip, your sports games and the
 league cards are under the row as they were (4), notes (5), the person in front of the name (6).
+
+## Slice 2, as built: the living line (2026-12-22, branch `hub`)
+
+`src/lib/game/couch-talk.ts` decides what one reader may know of what the couch said and sent (pure, `tests/couch-talk.test.js`);
+`couch-hub.ts feedFor` hands it the 40 rows it reads already and `episode-gifs.ts couchGifs`; the answer is `CouchHub.talk` (optional, so
+`HOME_READS` stays). `lib/hub/channels.ts` says it (`lineOf`, `lifeOf`, `canAsk`), `lib/hub/questions.ts` has the ready questions, and
+`src/new/hub/channels/talk.tsx` draws Ask and On the couch.
+
+- **The fifth line:** a due move, a sport's, who's in it, a planned night, who just finished one with **Ask**, the last word (else the last
+  GIF) with its episode, what waits further on. News the bar has said gives its line to the last word.
+- **From the server:** words and GIFs up to my mark, each with its episode (the last one out when it was said, never past its author's own);
+  past it who, which episode opens it and how many. Whether something's past me is the chat's own answer (`isFolded`), not a second one.
+  Someone who hides where they are, or watches that show privately: their words with when and no episode, no GIF, nothing waiting.
+- **On the couch** takes the feed's place (switch on only): two people's GIFs for one episode, whole, side by side at one height; what two of
+  them said; two to ask; two with something waiting. Nothing the first line has just said.
+- **The room** of a line with nothing to say closes when a channel's tuned to. On the channel Home opens on it's held, since what's new is
+  still on its way there and nothing in the first view may move when it lands. (The main session's note 2, as far as that rule allows.)
+
+Decided while building:
+- **A question carries its episode** (`chat_messages.author_seen`, from the POST's new `about`). On a season still on, the chat keeps from
+  anyone behind whatever's said since the next one aired, so "what did you think of Episode 8?" would never have reached someone on 8 once 9
+  was out. Only a ready question, which says nothing of what happened, or words from someone who's seen no further themselves
+  (`couch-chat.ts askedAbout`); so asking someone behind me, I pick one of the three and can't write my own.
+- **Ask is offered only where the answer can reach me:** on what we've both seen, and on a season still on only once I've seen the newest one
+  out (else the chat keeps their answer from me). That's narrower than the plan's words. Slice 5's `for_user` could let an answer carry its
+  question's episode, and then it widens.
+- **On a show that isn't mine** Ask stays, as drawn, and the sheet says the chat hides the answer until I ask to see it.
+- **The sheet says first that it's the show's chat** and the couch reads it: under "Ask Casey" it looked like a message to one person.
+- **"Said something"**, never "left you a note"; two or more, "sent 2 things" (a GIF isn't said).
+- **A season I've finished playing:** one I won before one I lost; lost, "Riley won Pool Party" and where I came. A long game's name takes
+  two lines, one small one on a short phone, clear of the arrow (the main session's note 1).
+- **Settings' words:** "The new Home. One show at a time, on the whole screen. Switch back any time."
+
+## Slice 3, as built: I've seen it (2026-12-22, branch `hub`)
+
+- **On a show I only watch** the bar's second part steps my mark at once (`data.ts useStepMark`): my face steps along, the words over the bar
+  settle, Undo for five seconds; one that doesn't save goes back and says so. A second tap within 0.6 s does nothing: the next episode's own
+  I've seen it comes up in the same place. Also on my own row in Where everyone is.
+- **On a show I play** it goes to its reveal, whether the results are in or not. The reveal asks ("Watched all of Episode 8?") and moves
+  nothing till then; with no results yet, the Yes opens Get Episode 8's results and the reveal follows. Any seat counts, an archived game's
+  too, since the follows route refuses those.
+
+## Slices 2 and 3: measured, checked, left
+
+- **The hub read:** 43 queries to 46 on the lab's couch of three (the GIFs', and two for a season only GIFs mention), none in a row; the GIFs'
+  is 0.7 ms in the database and 0.7 ms to plan.
+- **A change of channel** (a production build, the CPU slowed 4 times): its longest tasks are 52 to 87 ms. In one: styling the new channel's
+  66 elements and the pictures' 30 to 50 ms, laying out 9, painting 10 to 20, React the rest. No one rule of the 460 tried stands out
+  (`check-hub-channels.js --only=thumb --where`, or `--selectors`), no picture decodes in it, nothing outside the stage is drawn. The one
+  waste found is gone (what changed since last time was worked out anew at each change). Less than this means fewer elements: the faces'
+  line is 37 of the 66. Not tried on a real phone.
+- **Checks:** `check-hub-channels.js` (new parts: line, ask, on the couch, seen), all of it on the production build before the review's batch
+  and the parts it touched again after; `check-couch-talk.js` (a reader behind, at and past; hidden; private; off the couch; on the hub's
+  read, the chat and its earlier messages, the GIFs, Episodes, the show and Home's page); `check-hidden-again.js`; the unit set.
+  `check-tune-in.js`'s five failures were the check's: a show opened before now opens from the phone. It forgets that first; all pass.
+- **The check** (impeccable: polish, with one separate reviewer). Taken: Ask that couldn't be answered, the sheet's "private" look, whose
+  words the line says, when news was, what waits said plainly, GIFs whole, which chat a link opens. Left: a ready question replaces what
+  you'd typed; the quotes keep the drawing's order (words, then who), since a face stands beside them.
+- **Left:** a GIF in the first view loops (hidden where motion's reduced). Someone who starts hiding is still said by a phone that
+  read the hub in the last minute, as before.
+- No long checks: nothing here scores a game.

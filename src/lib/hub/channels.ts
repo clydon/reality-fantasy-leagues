@@ -5,6 +5,7 @@
 // Spoilers: a mark is someone's who shares it (the home read leaves out the rest), and an episode past mine is a number and who, never what.
 // A sport has no channel of its own yet (slice 4): its due move is still said (`sportDue`).
 import { frameWindow, splitFrame } from "@/lib/art-frame";
+import { SETTLED_MS } from "@/lib/game/chat-fold";
 import { showWords } from "@/lib/game/show-words";
 import type { Gif } from "@/lib/game/watch-along";
 import { dayDiff, hourOf } from "@/new/clock";
@@ -16,7 +17,8 @@ import { movesByDue, showOfMove } from "@/new/hub/next-show";
 import { paths } from "@/new/routes";
 import { draftRoomPage } from "@/new/show/draft-words";
 import { moveCard } from "@/new/show/moves";
-import { agoOf, byWords, cap, DAY, finishedWords, HOUR, MIN, names, NOW_KINDS, outSince, shortDay, SOON, startsIn, when } from "./words";
+import { readyQuestions } from "./questions";
+import { agoOf, byWords, cap, DAY, finishedWords, HOUR, JUST, MIN, names, NOW_KINDS, outSince, shortDay, SOON, startsIn, when } from "./words";
 
 /** A season this long over before you got to it has no dates on it. */
 const OLD = 540 * DAY;
@@ -48,6 +50,8 @@ export interface Watch {
   mine: number | null;
   /** Who's on it and how far: you, then the furthest. */
   who: { p: Person; n: number }[];
+  /** Watched at everyone's own pace, so its chat goes by how far each of us was (chat-fold.ts marksAuthor), not by what's out. */
+  paced: boolean;
   /** The last one out (0: none yet), and how many there'll be. */
   out: number;
   total: number;
@@ -76,9 +80,10 @@ export interface News {
   w: Watch;
   n: number;
   at: number;
-  verb: "just watched" | "watched";
+  /** "just watched", or "watched last night". */
+  verb: string;
   ago: string;
-  /** You can talk about it: you've seen it too, or it isn't one of yours. */
+  /** You can ask about it (canAsk). */
   open: boolean;
 }
 
@@ -193,7 +198,7 @@ export function placeSentence(g: Pick<PlayingGame, "rank" | "chip" | "fact">): s
 
 type Raw = Home["shows"][number] | Home["couchShows"][number];
 
-function watchOf(raw: Raw, home: HomeShow | null, people: { p: Person; at: Record<string, number> }[], now: number): Watch {
+function watchOf(raw: Raw, home: HomeShow | null, people: { p: Person; at: Record<string, number> }[], now: number, played: boolean): Watch {
   const name = plainName(raw.show.name);
   const words = showWords(raw.show.terms);
   const out = raw.latestAired;
@@ -220,6 +225,7 @@ function watchOf(raw: Raw, home: HomeShow | null, people: { p: Person; at: Recor
     yours: !!home,
     mine,
     who,
+    paced: raw.release === "binge" || (over && !played && raw.latestAt != null && now - Date.parse(raw.latestAt) >= SETTLED_MS),
     out,
     total: Math.max(raw.episodeCount ?? 0, out),
     // A talk show is tonight's: nobody catches up on forty of them.
@@ -273,9 +279,10 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
   ];
   const person = (id: string) => all.find((x) => x.p.id === id)?.p;
   const own = home.shows.filter((s) => s.show.kind !== "sport");
+  const played = new Set(couch?.games.map((g) => g.seasonId));
   const watches = [
-    ...own.map((s) => watchOf(s, s, all, now)),
-    ...home.couchShows.filter((s) => s.show.kind !== "sport" && !own.some((m) => m.seasonId === s.seasonId)).map((s) => watchOf(s, null, all, now)),
+    ...own.map((s) => watchOf(s, s, all, now, played.has(s.seasonId))),
+    ...home.couchShows.filter((s) => s.show.kind !== "sport" && !own.some((m) => m.seasonId === s.seasonId)).map((s) => watchOf(s, null, all, now, played.has(s.seasonId))),
   ];
   const of = (id: string | undefined) => watches.find((w) => w.id === id) ?? null;
   const yours = watches.filter((w) => w.yours);
@@ -312,7 +319,7 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
         const n = at[id];
         if (!w || !n) return [];
         const t = Date.parse(iso);
-        return [{ key: `${p.id}|${id}|${n}`, p, w, n, at: t, verb: now - t < 100 * MIN ? ("just watched" as const) : ("watched" as const), ago: agoOf(t, now), open: w.mine == null || w.mine >= n }];
+        return [{ key: `${p.id}|${id}|${n}`, p, w, n, at: t, verb: now - t < JUST ? "just watched" : `watched ${agoOf(t, now)}`, ago: agoOf(t, now), open: canAsk(p, w, n) }];
       })
     )
     .sort((a, b) => b.at - a.at);
@@ -613,19 +620,19 @@ export function lineOf(h: Hub, c: Channel): Line | null {
   }
   const told = (n: News) => n.w.id === c.id && ((c.act?.kind === "watch" && !c.act.results && n.n >= c.act.n) || n.p.id === c.told?.id);
   const n = first ? (h.hot && !told(h.hot) && !(c.live && h.hot.w.id !== c.id) ? h.hot : null) : h.news.find((y) => y.w.id === c.id && !told(y) && h.now - y.at < WARM);
-  if (n) return { kind: "news", news: n, other: n.w.id !== c.id, title: `${n.p.name} ${n.verb}`, under: n.w.id !== c.id ? `${n.w.name}, ${n.w.word} ${n.n}` : `${n.w.word} ${n.n}, ${n.ago}` };
+  if (n) return { kind: "news", news: n, other: n.w.id !== c.id, title: `${n.p.name} ${n.verb}`, under: n.w.id !== c.id ? `${n.w.name}, ${n.w.word} ${n.n}` : `${n.w.word} ${n.n}` };
   const about = h.said.filter((x) => x.w.id === c.id);
   const last = about.find((x) => x.text) ?? about.find((x) => x.gif);
   if (last) {
-    const ep = last.n ? `${c.w.word} ${last.n}` : agoOf(last.at, h.now);
-    return last.text ? { kind: "said", said: last, title: last.text, under: `${last.p.name}, ${ep}` } : { kind: "said", said: last, title: `${last.p.name} sent a GIF`, under: cap(ep) };
+    // Whose words they are comes first: read alone they'd be the page's own.
+    return { kind: "said", said: last, title: last.text ? `${last.p.name}: ${last.text}` : `${last.p.name} sent a GIF`, under: last.n ? `${c.w.word} ${last.n}` : cap(agoOf(last.at, h.now)) };
   }
   const wait = h.ahead.find((x) => x.w.id === c.id);
-  return wait ? { kind: "ahead", ahead: wait, title: `${wait.p.name} ${somethings(wait.count)}`, under: `It opens at ${c.w.word} ${wait.n}` } : null;
+  return wait ? { kind: "ahead", ahead: wait, title: `${wait.p.name} ${somethings(wait.count)}`, under: `Watch ${c.w.word} ${wait.n} to see ${wait.count > 1 ? "them" : "it"}` } : null;
 }
 
-/** Said of what waits: that there's something, and how much. */
-export const somethings = (n: number) => (n > 1 ? `said ${n} things` : "said something");
+/** Said of what waits, a word or a GIF: that there's something, and how much. */
+export const somethings = (n: number) => (n > 1 ? `sent ${n} things` : "said something");
 
 // ---------- on the couch ----------
 
@@ -660,28 +667,20 @@ export function lifeOf(h: Hub): Life | null {
 
 // ---------- asking someone ----------
 
-/** Someone to ask, about the last one they've seen: one I've seen too, or a show that isn't mine. Someone past me isn't asked: their answer
- *  would be what I haven't watched. */
+/** Someone to ask, about the last one they've seen. */
 export interface Asked {
   p: Person;
   w: Watch;
   n: number;
 }
-export const canAsk = (p: Person, w: Watch, n: number) => !p.you && n > 0 && (w.mine == null || w.mine >= n);
+/**
+ * One I've seen too, or a show that isn't mine. Someone past me isn't asked: their answer would be what I haven't watched. Nor is anyone
+ * while a newer one of mine is out that I haven't seen: the chat keeps what's said since from me (chat-fold.ts, by airtime), their answer
+ * with it. (A season at everyone's own pace goes by how far they are, so theirs comes through.)
+ */
+export const canAsk = (p: Person, w: Watch, n: number) => !p.you && n > 0 && (w.mine == null || (w.mine >= n && (w.paced || w.mine >= w.out)));
 
-/** The questions ready to send, as a button says them and as they're posted: the whole couch reads the show's chat, so what's posted says
- *  who's asked, and about which episode. */
-export function questionsFor({ p, w, n }: Asked): { short: string; text: string }[] {
-  const ep = `${w.word} ${n}`;
-  return w.yours
-    ? [
-        { short: "What did you think?", text: `${p.name}, what did you think of ${ep}?` },
-        { short: "Did you see that coming?", text: `${p.name}, did you see that coming in ${ep}?` },
-        { short: "Tell me everything", text: `${p.name}, tell me everything about ${ep}` },
-      ]
-    : [
-        { short: "Is it good?", text: `${p.name}, is it good?` },
-        { short: "Should I start it?", text: `${p.name}, should I start it?` },
-        { short: "What’s it about?", text: `${p.name}, what’s it about?` },
-      ];
-}
+/** The questions ready to send, as a button says them and as they're posted. */
+export const questionsFor = ({ p, w, n }: Asked) => readyQuestions(p.name, `${w.word} ${n}`, w.yours);
+/** My own words, only where they can't be past whoever's asked: I've seen no more of it than they have. */
+export const canWrite = ({ w, n }: Asked) => w.mine == null || w.mine <= n;

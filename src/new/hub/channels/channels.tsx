@@ -629,10 +629,18 @@ const Living = memo(function Living({ h, c, go, asking, opening }: { h: Hub; c: 
           <Face p={x.said.p} size={40} ring="none" />
           <span className="min-w-0 flex-1">
             {/* Two lines of it fit the room every channel's line has. */}
-            <b className="line-clamp-2 text-row font-bold leading-tight text-pretty [overflow-wrap:anywhere]">{x.title}</b>
+            <span className="line-clamp-2 text-row leading-tight text-pretty [overflow-wrap:anywhere]">
+              {x.said.text ? (
+                <>
+                  <b className="font-bold">{x.said.p.name}:</b> {x.said.text}
+                </>
+              ) : (
+                <b className="font-bold">{x.title}</b>
+              )}
+            </span>
             <span className="block text-body-small text-white/85">{x.under}</span>
           </span>
-          {x.said.gif && <SmallGif x={x.said} />}
+          {x.said.gif ? <SmallGif x={x.said} /> : <ChevronRight className="size-5 flex-none text-white/75" aria-hidden />}
         </NavLink>
       );
     case "ahead":
@@ -642,7 +650,7 @@ const Living = memo(function Living({ h, c, go, asking, opening }: { h: Hub; c: 
 
 const Words = ({ title, under }: { title: string; under: string }) => (
   <>
-    <b className="block text-row font-bold leading-snug">{title}</b>
+    <b className="block text-row font-bold leading-tight">{title}</b>
     <span className="block text-body-small text-white/85">{under}</span>
   </>
 );

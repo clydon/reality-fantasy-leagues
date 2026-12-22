@@ -130,6 +130,9 @@ function check(ok, what, detail = "") {
     await page.screenshot({ path: path.join(out, "5-back-home.png") });
 
     // ---- a card under Your shows (else Up next: Home's posters are gone, BACKLOG 526), with a slow show ----
+    // A show that's been open opens from what the phone kept, slow or not (src/new/kept-store.ts): each part below is a first visit.
+    const forget = () => page.evaluate(() => new Promise((f) => Object.assign(indexedDB.deleteDatabase("gys-kept"), { onsuccess: f, onerror: f, onblocked: f })));
+    await forget();
     await hub(page, BASE);
     let slow = 2200;
     // Every read of the show's own, alone or in a screen call (as check-flashes.js --slow holds them).
@@ -151,6 +154,7 @@ function check(ok, what, detail = "") {
     const slowFold = (await page.evaluate(() => window.__folds)).at(-1);
     check(!!slowFold && slowFold.at > 2200 && slowFold.why === "ready", "it folded once the show was in, not at the 8 s cap", JSON.stringify(slowFold));
     // Slower than the hold: a tap from 1.5 s folds it at once, onto the page with its placeholder.
+    await forget();
     await page.goto(BASE + "/home", { waitUntil: "load" });
     await page.locator("[data-upnext]").waitFor();
     slow = 12000;
@@ -183,6 +187,7 @@ function check(ok, what, detail = "") {
       await route.fulfill({ response: res, json: body });
       if (hit) failedAt = Date.now();
     };
+    await forget();
     await page.goto(BASE + "/home", { waitUntil: "load" });
     await page.locator("[data-upnext]").waitFor();
     await page.waitForTimeout(600);

@@ -5,7 +5,7 @@
 import { memo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Lock, Send } from "lucide-react";
-import { lifeOf, questionsFor, somethings, type Asked, type Hub, type News, type Person, type Said } from "@/lib/hub/channels";
+import { canWrite, lifeOf, questionsFor, somethings, type Asked, type Hub, type News, type Person, type Said } from "@/lib/hub/channels";
 import { agoOf, cap, names } from "@/lib/hub/words";
 import { postToCouch } from "../../data";
 import { NavLink, useNav } from "../../nav";
@@ -58,15 +58,20 @@ function Ask({ a, couchId, onClose, onAsked }: { a: Asked; couchId: string; onCl
   const nav = useNav();
   const ready = questionsFor(a);
   const [text, setText] = useState(ready[0].text);
+  const chat = chatName(a.w.name);
   const send = async () => {
-    await postToCouch(a.w.id, couchId, text.trim());
+    await postToCouch(a.w.id, couchId, text.trim(), undefined, a.n);
     onAsked(a);
     onClose();
-    toast(`You asked ${a.p.name}`, { label: "Open chat", undo: () => nav.push(paths.show(a.w.id, "chat")) });
+    toast(`Asked in the ${chat}`, { label: "Open chat", undo: () => nav.push(paths.show(a.w.id, "chat")) });
     void client.invalidateQueries({ queryKey: ["new-design", "chat", a.w.id] });
   };
   return (
     <div>
+      {/* Said before the question: it looks like a message to one person, and it isn't. */}
+      <p data-ask-where className="-mt-1 mb-4 text-row leading-snug text-pretty">
+        It goes in the {chat}, where the couch can read it, and {a.p.name}&rsquo;s answer.{!a.w.yours && " The chat hides the answer until you ask to see it: you haven’t watched this one."}
+      </p>
       <div role="group" aria-label="Ready to send" className="flex flex-wrap gap-2">
         {ready.map((q) => (
           <button
@@ -81,30 +86,38 @@ function Ask({ a, couchId, onClose, onAsked }: { a: Asked; couchId: string; onCl
           </button>
         ))}
       </div>
-      <textarea
-        value={text}
-        rows={2}
-        maxLength={2000}
-        onChange={(e) => setText(e.target.value)}
-        aria-label={`Your question for ${a.p.name}`}
-        data-ask-text
-        className="mt-4 block w-full resize-none rounded-[3px] border border-input bg-background px-3 py-3 text-body leading-snug outline-0 focus:border-chyron-line"
-      />
-      <div className="mt-3 flex items-center gap-4">
-        <span className="min-w-0 flex-1 text-body-small leading-snug text-balance text-muted-foreground">The couch can read it in the {a.w.name.replace(/^The /, "")} chat</span>
-        <Btn tone="must" data-ask-send disabled={!text.trim()} action={send} fail="It didn’t send. Try again">
-          Send
-          <Send className="size-4" aria-hidden />
-        </Btn>
-      </div>
+      {canWrite(a) ? (
+        <textarea
+          value={text}
+          rows={2}
+          maxLength={2000}
+          onChange={(e) => setText(e.target.value)}
+          aria-label={`Your question for ${a.p.name}`}
+          data-ask-text
+          className="mt-4 block w-full resize-none rounded-[3px] border border-input bg-background px-3 py-3 text-body leading-snug outline-0 focus:border-chyron-line"
+        />
+      ) : (
+        // I'm further on than they are: what I'd write could be what they haven't seen, so it's one of these.
+        <p data-ask-text className="mt-4 text-body font-semibold leading-snug">{text}</p>
+      )}
+      <Btn tone="must" wide className="mt-3" data-ask-send disabled={!text.trim()} action={send} fail="It didn’t send. Try again">
+        Send to the chat
+        <Send className="size-4" aria-hidden />
+      </Btn>
     </div>
   );
 }
 
+/** "Challenge chat". */
+const chatName = (show: string) => `${show.replace(/^The /, "")} chat`;
+
+/** How wide a GIF is for its height: whole, since its words are often at its edge. Never a sliver, nor a strip. */
+const wideOf = (x: Said) => Math.min(2.2, Math.max(0.7, x.gif!.w / x.gif!.h));
+
 /** A GIF somebody sent, small. Not where motion's turned down: the words beside it say it's there, and a tap goes to it. */
 export const SmallGif = ({ x }: { x: Said }) => (
   // eslint-disable-next-line @next/next/no-img-element -- a GIF from KLIPY's own hosts (gifs.ts)
-  <img src={x.gif!.url} alt={x.gif!.title || "Their GIF"} draggable={false} onError={(e) => (e.currentTarget.style.display = "none")} className="h-[52px] w-[74px] flex-none rounded-[3px] object-cover motion-reduce:hidden" />
+  <img src={x.gif!.url} alt={x.gif!.title || "Their GIF"} draggable={false} onError={(e) => (e.currentTarget.style.display = "none")} style={{ width: Math.min(96, Math.round(52 * wideOf(x))) }} className="h-[52px] flex-none rounded-[3px] object-cover motion-reduce:hidden" />
 );
 
 /** Where something said is read: an episode's own GIF on its episode, everything else in the show's chat. */
@@ -134,17 +147,18 @@ export function Life({ h, asking }: { h: Hub; asking: Asking }) {
       <div className="flex items-baseline justify-between px-4">
         <h2 className="type-section ch-head">On the couch</h2>
         {chat && (
-          <NavLink href={paths.show(chat.id, "chat")} aria-label={`Open the ${chat.name} chat`} className="nd-press -my-2 flex h-11 items-center text-body-small font-bold">
-            Open chat
+          <NavLink href={paths.show(chat.id, "chat")} aria-label={`Open the ${chatName(chat.name)}`} className="nd-press -my-2 flex h-11 items-center text-body-small font-bold">
+            {chatName(chat.name)}
           </NavLink>
         )}
       </div>
       {gifs && (
         // (One alone is half as wide, its words beside it: blown up, it's only its dots.)
         <NavLink href={placeOf(gifs.who[0])} data-gifs={gifs.who.length} className={`nd-press mt-4 ${gifs.who.length > 1 ? "block" : "flex items-center"}`}>
-          <span className={`grid gap-1 ${gifs.who.length > 1 ? "grid-cols-2" : "w-1/2 flex-none"}`}>
+          {/* Side by side at one height, each as wide as its own shape asks: nothing of a joke is cut off. */}
+          <span className={`flex gap-1 ${gifs.who.length > 1 ? "" : "w-1/2 flex-none"}`}>
             {gifs.who.map((x) => (
-              <span key={x.p.id} className="relative block h-[196px] overflow-hidden bg-card">
+              <span key={x.p.id} className="relative block overflow-hidden bg-card" style={{ flex: `${wideOf(x)} 1 0`, aspectRatio: String(wideOf(x)) }}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- a GIF from KLIPY's own hosts (gifs.ts) */}
                 <img src={x.gif!.url} alt={x.gif!.title || "A GIF"} loading="lazy" draggable={false} className="size-full object-cover" />
                 <Face p={x.p} size={36} className="!absolute bottom-2.5 left-3" />
@@ -152,7 +166,7 @@ export function Life({ h, asking }: { h: Hub; asking: Asking }) {
             ))}
           </span>
           <span className={`block px-4 text-row font-semibold ${gifs.who.length > 1 ? "mt-3" : ""}`}>
-            {cap(names([...gifs.who].sort((a, b) => Number(b.p.you) - Number(a.p.you)).map((x) => (x.p.you ? { name: "you" } : x.p))))}{" "}
+            {gifs.who.length > 1 ? "GIFs" : "A GIF"} from {names([...gifs.who].sort((a, b) => Number(b.p.you) - Number(a.p.you)).map((x) => (x.p.you ? { name: "you" } : x.p)))}{" "}
             <span className="font-normal text-muted-foreground">
               on {gifs.w.name}, {gifs.w.word} {gifs.n}
             </span>
@@ -178,7 +192,7 @@ export function Life({ h, asking }: { h: Hub; asking: Asking }) {
           {ahead.map((x) => (
             <NavLink key={x.key} href={paths.watch(x.w.id, x.w.mine! + 1)} data-ahead={x.p.id} className="nd-press flex min-h-[72px] items-center gap-3.5 px-4 py-2">
               <LockedFace p={x.p} page />
-              <Two title={<><b className="font-bold">{x.p.name}</b> {somethings(x.count)}</>} line={`Opens at ${x.w.name}, ${x.w.word} ${x.n}`} />
+              <Two title={<><b className="font-bold">{x.p.name}</b> {somethings(x.count)}</>} line={`Watch ${x.w.name}, ${x.w.word} ${x.n} to see ${x.count > 1 ? "them" : "it"}`} />
               <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
             </NavLink>
           ))}

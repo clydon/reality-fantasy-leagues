@@ -45,7 +45,7 @@ const GIF = (title) => JSON.stringify({ id: "7rj2ZgttvgomY", url: "https://media
 
 (async () => {
   const get = await signIn("alex");
-  const before = await q("SELECT * FROM show_follows WHERE user_id = ANY($1::text[])", [[alex, riley]]);
+  const before = await q("SELECT * FROM show_follows WHERE user_id = ANY($1::text[])", [[alex, riley, casey]]);
   const gifs = await q("SELECT * FROM episode_gifs WHERE user_id = $1", [riley]);
   const made = [];
   const set = (who, key, n) => q("UPDATE show_follows SET seen_through = $3 WHERE user_id = $1 AND season_id = $2", [who, WORLD.seasons[key].seasonId, n]);
@@ -117,6 +117,20 @@ const GIF = (title) => JSON.stringify({ id: "7rj2ZgttvgomY", url: "https://media
     await set(casey, "the-challenge", 14);
     check((await as(`/api/couches/${couch}/hub`)).json.talk.bits.some((b) => /^zqx Casey/.test(b.text ?? "") && b.episode === 14), "and there, they read it, with its episode");
     await set(casey, "the-challenge", was);
+
+    // Asked on one that's on, a newer one out than either of them has seen: it says which episode it's about, so it reaches casey (the chat
+    // keeps anything else said since then from her). In my own words from further on, it doesn't.
+    const t = WORLD.seasons["the-traitors"].seasonId;
+    await set(alex, "the-traitors", 9);
+    for (const [text, about, sees] of [["Casey, what did you think of Episode 8?", 8, true], ["zqx Casey, the feast, wow", 8, false]]) {
+      const r = await get(`/api/seasons/${t}/chat?couch=${couch}`, { text, about });
+      made.push(r.json?.message?.id);
+      const c = await as(`/api/seasons/${t}/chat?couch=${couch}`);
+      check(r.status === 200 && c.text.includes(text) === sees, sees ? "a ready question about Episode 8 reaches casey there, though 9 is out" : "my own words from Episode 9 don't, whatever they say they're about");
+    }
+    await set(casey, "the-traitors", 7);
+    check(!(await as(`/api/seasons/${t}/chat?couch=${couch}`)).text.includes("think of Episode 8"), "nor the question, one behind it");
+    await set(casey, "the-traitors", 8);
 
     // Off the couch: the one who said it, then the one who reads.
     for (const [who, uid] of [["riley", riley], ["alex", alex]]) {

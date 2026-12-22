@@ -43,7 +43,7 @@ function Who({ h, hub, couch, w, close, asking, seen }: { h: Hub; hub: CouchHub 
     if (n === 0) return "Not started";
     const gap = p.you || me == null ? null : n - me;
     const news = h.news.find((x) => x.p.id === p.id && x.w.id === w.id);
-    return [`${w.word} ${n}`, gap == null ? null : gap === 0 ? "with you" : `${Math.abs(gap)} ${gap > 0 ? "ahead" : "behind"}`].filter(Boolean).join(", ") + (news ? `. Seen ${news.ago}` : "");
+    return [`${w.word} ${n}`, gap == null ? null : gap === 0 ? "with you" : `${Math.abs(gap)} ${gap > 0 ? "ahead" : "behind"}`].filter(Boolean).join(", ") + (news ? `. Watched ${news.ago}` : "");
   };
   return (
     <div>

@@ -5,8 +5,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
-const { hubOf, stopsOf, lineOf, lifeOf, canAsk, questionsFor, steady, placeSentence } = jiti("../src/lib/hub/channels.ts");
+const { hubOf, stopsOf, lineOf, lifeOf, canAsk, canWrite, questionsFor, steady, placeSentence } = jiti("../src/lib/hub/channels.ts");
 const { byWords, when, startsIn } = jiti("../src/lib/hub/words.ts");
+const { isReadyQuestion, readyQuestions } = jiti("../src/lib/hub/questions.ts");
 
 const NOW = new Date(2026, 10, 10, 19, 30).getTime(); // a Tuesday evening, on this machine's clock
 const at = (days, hour = 20, min = 0) => new Date(2026, 10, 10 + days, hour, min).toISOString();
@@ -220,14 +221,14 @@ test("the last word takes the line news has left, with its episode; a GIF where 
   const line = (o) => ((h) => lineOf(h, h.row[0]))(make({ ...w, ...o }));
   const waits = [{ userId: "riley", seasonId: "s", episode: 7, n: 2 }];
   const word = line({ hub: talk([bit("casey", "s", 6, { gif: "gasp", hours: 1 }), bit("casey", "s", 6, { text: "What a merge" })], waits) });
-  assert.deepEqual([word.kind, word.title, word.under], ["said", "What a merge", "Casey, Episode 6"]);
+  assert.deepEqual([word.kind, word.title, word.under], ["said", "Casey: What a merge", "Episode 6"]);
   const gif = line({ hub: talk([bit("casey", "s", 6, { gif: "gasp" })], waits) });
   assert.deepEqual([gif.title, gif.under, gif.said.gif.title], ["Casey sent a GIF", "Episode 6", "gasp"]);
   const ahead = line({ hub: talk([], waits) });
-  assert.deepEqual([ahead.kind, ahead.title, ahead.under], ["ahead", "Riley said 2 things", "It opens at Episode 7"]);
+  assert.deepEqual([ahead.kind, ahead.title, ahead.under], ["ahead", "Riley sent 2 things", "Watch Episode 7 to see them"]);
   const fresh = line({ shows: [show("s")], hub: talk([bit("casey", "s", 6)]) });
   assert.equal(fresh.kind, "news", "someone who's just finished one comes before the last word");
-  assert.equal(line({ hub: talk([bit("casey", "s", null, { hours: 3 })]) }).under, "Casey, 3 hours ago", "no episode for someone who hides where they are");
+  assert.equal(line({ hub: talk([bit("casey", "s", null, { hours: 3 })]) }).under, "3 hours ago", "no episode for someone who hides where they are");
 });
 
 test("a word past my mark is never drawn, whatever an older couch's read on the phone says", () => {
@@ -258,12 +259,25 @@ test("on the couch: two of us on one episode before one alone, each person once 
 });
 
 test("ask on what we've both seen, or what isn't mine; the question says who and which episode", () => {
-  const h = make({ shows: [show("s", { seenThrough: 6 })], couchShows: [show("t")], people: [member("riley", { s: 7, t: 3 }), member("casey", { s: 5 })] });
+  const of = (o) => make({ shows: [show("s", o)], couchShows: [show("t")], people: [member("riley", { s: 7, t: 3 }), member("casey", { s: 5 })] });
+  const h = of({});
   const [s, t] = [the(h, "s").w, the(h, "t").w];
   const [riley, casey] = h.friends;
-  assert.deepEqual([canAsk(riley, s, 7), canAsk(casey, s, 5), canAsk(riley, t, 3), canAsk(casey, s, 0), canAsk(h.you, s, 6)], [false, true, true, false, false]);
+  assert.deepEqual([canAsk(riley, s, 7), canAsk(casey, s, 5), canAsk(riley, t, 3), canAsk(casey, s, 0), canAsk(h.you, s, 7)], [true, true, true, false, false]);
+  // One behind the newest: the chat keeps from me what's said since it aired, an answer with it.
+  const behind = the(of({ seenThrough: 6 }), "s").w;
+  assert.deepEqual([canAsk(riley, behind, 7), canAsk(casey, behind, 5)], [false, false]);
+  // Long over, nobody playing: its chat goes by how far each of us is, so an answer from where I am comes through.
+  const paced = the(of({ ...over, seenThrough: 6 }), "s").w;
+  assert.deepEqual([canAsk(riley, paced, 7), canAsk(casey, paced, 5)], [false, true]);
+  assert.deepEqual([canWrite({ p: casey, w: s, n: 5 }), canWrite({ p: riley, w: s, n: 7 }), canWrite({ p: riley, w: t, n: 3 })], [false, true, true], "further on than they are, only the ready ones");
   assert.equal(questionsFor({ p: casey, w: s, n: 5 })[0].text, "Casey, what did you think of Episode 5?");
   assert.equal(questionsFor({ p: riley, w: t, n: 3 })[0].text, "Riley, is it good?");
+});
+
+test("only a ready question, naming no more than an episode, passes for one", () => {
+  for (const yours of [true, false]) for (const q of readyQuestions("Casey", "Leg 7", yours)) assert.equal(isReadyQuestion(q.text), true, q.text);
+  for (const text of ["Casey, what did you think of Brady going home?", "Casey, tell me everything about Episode 14 and Brady", "is it good?", "Casey, is it good? Brady went", "Casey, did you see that coming in Brady Booker 14?"]) assert.equal(isReadyQuestion(text), false, text);
 });
 
 test("a season I played and lost: who won it, and where I came; one I won before one I lost", () => {

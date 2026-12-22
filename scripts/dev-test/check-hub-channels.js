@@ -302,7 +302,7 @@ const PARTS = {
       check((await line.getAttribute("data-living")) === "news" && /Casey (just )?watched/.test(await line.innerText()) && (await line.locator("[data-ask]").count()) === 1, "it opens on what a friend just did, with Ask", await line.innerText());
       const top = await page.locator("[data-says]").evaluate((e) => e.getBoundingClientRect().top);
       await tune("the-traitors");
-      check((await line.getAttribute("data-living")) === "said" && /Fruitgate[\s\S]*Casey, Episode 8/.test(await line.innerText()), "the bar has said riley's seen it: the line is the last word, with its episode");
+      check((await line.getAttribute("data-living")) === "said" && /Casey: Victor[\s\S]*Fruitgate[\s\S]*Episode 8/.test(await line.innerText()), "the bar has said riley's seen it: the line is the last word, with its episode");
       check(!/feast|said something/i.test(await page.locator("[data-stage]").innerText()), "and nothing of what riley said past me");
       const said = await line.boundingBox();
       check(said.height <= 61, "two lines of it stand in the line's own room", said.height);
@@ -325,9 +325,9 @@ const PARTS = {
       await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
       await page.waitForTimeout(900);
       const words = await page.locator("[data-channels]").innerText();
-      check(!/just watched|watched [A-Z]|Opens at|said something|said \d/.test(words), "both hide where they are: no news of them, and nothing of theirs waits");
+      check(!/just watched|watched [A-Z]| to see (it|them)|said something|sent \d/.test(words), "both hide where they are: no news of them, and nothing of theirs waits");
       await tune("the-traitors");
-      check(/^Casey, /m.test(await line.innerText()) && !/Episode/.test(await line.innerText()), "casey's words, with when and no episode", await line.innerText());
+      check(/^Casey: /m.test(await line.innerText()) && !/Episode/.test(await line.innerText()), "casey's words, with when and no episode", await line.innerText());
       await b.close();
       b = await phone("alex");
       page = b.page;
@@ -407,7 +407,7 @@ const PARTS = {
       check((await life.locator("[data-gifs] img[alt]").count()) >= 2, "two people's GIFs for one episode");
       check((await life.locator("[data-said]").count()) === 2 && (await life.locator("[data-ask]").count()) === 2 && (await life.locator("[data-ahead]").count()) === 2, "two said something, two to ask, two with something waiting", words);
       check(!/feast|Chef Moe/i.test(await page.locator("[data-channels]").innerText()), "none of it a word past me");
-      check(/Opens at The Traitors, Episode 9/.test(words) && /said 2 things/.test(words), "what waits: whose, where and how much");
+      check(/Watch The Traitors, Episode 9 to see them/.test(words) && /sent 2 things/.test(words), "what waits: whose, where and how much");
       await life.scrollIntoViewIfNeeded();
       await shot(page, "couch");
       await life.locator("[data-ahead]").first().tap();
@@ -456,7 +456,7 @@ const PARTS = {
       await page.locator("[data-where]").tap();
       await sheet(page).waitFor();
       await page.waitForTimeout(400);
-      check((await page.locator("[data-who-seen]").count()) === 1 && (await page.locator("[data-who-row] [data-ask]").count()) === 1, "Where everyone is has it on my own row, and nobody past me to ask");
+      check((await page.locator("[data-who-seen]").count()) === 1 && (await page.locator("[data-who-row] [data-ask]").count()) === 0, "Where everyone is has it on my own row, and nobody to ask while the newest one out is still to see: the chat would keep their answer from me");
       await shot(page, "who-seen");
       await shut(page);
       // A show I play: one behind, it's the reveal's to move me, and it asks first.

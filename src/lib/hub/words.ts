@@ -38,6 +38,8 @@ export function startsIn(t: number, now: number): [string, string | null] {
   return [`Starts in ${COUNT[w]} week${w > 1 ? "s" : ""}`, `${new Date(t).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} at ${hourOf(t)}`];
 }
 
+/** Within this long, it's just happened: nobody needs the minutes. */
+export const JUST = 30 * MIN;
 /** How lately something was: "just now", "20 minutes ago", "last night", "Sunday". */
 export function agoOf(t: number, now: number): string {
   const min = Math.round((now - t) / MIN);

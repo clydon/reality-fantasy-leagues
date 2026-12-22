@@ -636,10 +636,11 @@ async function chatSend<T = unknown>(url: string, method: "POST" | "PATCH" | "DE
   return out as T;
 }
 
-/** Post to the couch's chat about this show: Share this, the reveal's Post to the couch, and the composer. */
-export async function postToCouch(seasonId: string, couchId: string, text: string, gif?: GifHit): Promise<ChatLine> {
+/** Post to the couch's chat about this show: Share this, the reveal's Post to the couch, and the composer. `about`: the episode a question
+ *  from Home is about. */
+export async function postToCouch(seasonId: string, couchId: string, text: string, gif?: GifHit, about?: number): Promise<ChatLine> {
   // A GIF goes as Watch along's do: its kept fields only (no preview), checked on the server (0156).
-  const body = gif ? { gif: { id: gif.id, url: gif.url, w: gif.w, h: gif.h, title: gif.title } } : { text };
+  const body = gif ? { gif: { id: gif.id, url: gif.url, w: gif.w, h: gif.h, title: gif.title } } : { text, about };
   return (await chatSend<{ message: ChatLine }>(chatUrl(seasonId, couchId), "POST", body)).message;
 }
 

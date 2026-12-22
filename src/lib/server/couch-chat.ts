@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { byAuthorMark, foldFor, isFolded, revealedBy, type AirTime } from "@/lib/game/chat-fold";
 import type { ChatMessage, ChatReaction } from "@/lib/game/types";
+import { isReadyQuestion } from "@/lib/hub/questions";
 import type { Gif } from "@/lib/game/watch-along";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
 import { AUTHOR_SEEN, authorName, insertMessage, MESSAGE_COLUMNS, messageText, REVEAL_SHARED, withReactions } from "./chat";
@@ -261,8 +262,18 @@ export async function readEarlierChat(
   return { messages, more: got.length > CHAT_PAGE };
 }
 
+/**
+ * The episode a question asked from Home is about (docs/PLAN-hub.md, slice 2), when the fold may go by it: whoever's seen that one reads
+ * it, though a later one is out, and whoever hasn't doesn't. One of the ready questions (lib/hub/questions.ts), which say nothing of what
+ * happened, or anything from someone who's seen no further themselves; else null, and it folds as any words do.
+ */
+async function askedAbout(userId: string, seasonId: string, text: string, about: unknown): Promise<number | null> {
+  if (!Number.isInteger(about) || (about as number) < 1) return null;
+  return isReadyQuestion(text) || (await seenThrough(userId, seasonId)) <= (about as number) ? (about as number) : null;
+}
+
 /** Posts a message to the couch's chat about the show: into its first game there, else the couch and season. */
-export async function postCouchChat(user: SessionUser, scope: ChatScope, rawText: unknown, rawGif?: unknown, src?: GifSource | null): Promise<ChatLine> {
+export async function postCouchChat(user: SessionUser, scope: ChatScope, rawText: unknown, rawGif?: unknown, src?: GifSource | null, about?: unknown): Promise<ChatLine> {
   if (scope.role === "viewer") throw new HttpError(403, "Only people on the couch can post here");
   if (scope.out) throw new HttpError(403, "Chat opens once you're caught up and in the game");
   // A GIF (0156: KLIPY's, from /api/gifs) is its own message, its text "GIF" for whatever reads only text (classic, the push).
@@ -278,7 +289,8 @@ export async function postCouchChat(user: SessionUser, scope: ChatScope, rawText
     user as { id: string; name: string; username?: string | null },
     scope.postTo ? { leagueId: scope.postTo, seasonId: scope.seasonId } : { couchId: scope.couchId, seasonId: scope.seasonId },
     text,
-    gif
+    gif,
+    gif ? null : await askedAbout(user.id, scope.seasonId, text, about)
   );
   // Everyone in the conversation hears, as it would show them it (step 15 part 2: folded, quiet or not at all).
   notifyCouchChat({ messageId: m.id, authorId: user.id, authorName: name, text, leagueId: scope.postTo, couchId: scope.couchId, seasonId: scope.seasonId });
