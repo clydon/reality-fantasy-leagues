@@ -15,13 +15,14 @@ export const GET = apiRoute(async (req) => {
   if (sports === null) return NextResponse.json({ days: [], down: [] });
   // `only=1`: just `also`'s leagues, and `to` a week longer than seven days (a league's page, docs/PLAN-sports-couch.md B1).
   // The hub's two parts (src/lib/sports/week-parts.ts; BACKLOG 475), each for `also`'s leagues alone:
-  //   part=schedule            who plays and when, nothing of a result: the same for an hour, kept half an hour at the edge;
+  //   part=schedule            who plays and when, nothing of a result: the same for an hour, kept half an hour at the edge (`to`: a day past
+  //                            the seven, for a league's week that ends then);
   //   part=scores&events=a,b   those games' results, `from` to `to`: asked for the games a person may see, once their page is up.
   const part = q.get("part");
   if (part === "schedule" || part === "scores") {
     const events = new Set((q.get("events") ?? "").split(",").filter((id) => /^[A-Za-z0-9._-]{1,40}$/.test(id)).slice(0, 200));
     if (!also.length || (part === "scores" && !events.size)) return NextResponse.json(part === "scores" ? { games: [] } : { days: [], down: [] });
-    const read = await sportsWeek({ from: q.get("from"), to: part === "scores" ? q.get("to") : null, also, only: true, ...(sports ? { providers: sportsProviders({ base: sports }) } : {}) });
+    const read = await sportsWeek({ from: q.get("from"), to: q.get("to"), also, only: true, ...(sports ? { providers: sportsProviders({ base: sports }) } : {}) });
     if (part === "schedule") return NextResponse.json(scheduleOnly(read), { headers: { "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600" } });
     const games = resultsOf(read, events);
     const live = games.some((g) => g.state === "in");

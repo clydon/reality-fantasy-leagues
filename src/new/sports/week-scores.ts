@@ -19,8 +19,10 @@ import { useGameScores, useHideSports, useNow } from "./scores";
 const NONE: WeekGame[] = [];
 const NO_IDS = new Set<string>();
 
-export function useWeekWithScores(from: string | null, leagues: string[], enabled = true) {
-  const schedule = useSportsSchedule(from, leagues, enabled);
+/** `kept`: until this week's schedule is in, another day's of the same leagues that this phone kept (yesterday's has nearly all of today's).
+ *  `to`: its last day, past the seven. `live`: while one of these is on, the results are asked for again each minute. */
+export function useWeekWithScores(from: string | null, leagues: string[], enabled = true, o: { kept?: boolean; live?: boolean; to?: string } = {}) {
+  const schedule = useSportsSchedule(from, leagues, enabled, o);
   const now = useNow();
   const score = useGameScores(enabled);
   const hide = useHideSports(enabled);
@@ -41,18 +43,18 @@ export function useWeekWithScores(from: string | null, leagues: string[], enable
   const fromDay = wanted.length ? wanted.map((w) => w.day).sort()[0] : null;
   const toDay = wanted.length ? wanted.map((w) => w.day).sort().at(-1)! : null;
   // Last: only once the page is on screen (ui/loaded.tsx), so a page never waits on a score.
-  const scores = useSportsScores(leagues, fromDay, toDay, ids, enabled && shown);
+  const scores = useSportsScores(leagues, fromDay, toDay, ids, enabled && shown, o.live);
   const results = scores.data?.games;
   const key = ids.join(",");
   return useMemo(() => {
     const base = (days ?? []).flatMap((d) => d.games);
-    if (!base.length) return { games: NONE, waiting: NO_IDS, loading: false, isFetched: schedule.isFetched, data: schedule.data };
+    if (!base.length) return { games: NONE, waiting: NO_IDS, loading: false, isFetched: schedule.isFetched, isError: schedule.isError, data: schedule.data };
     const by = new Map((results ?? []).map((r) => [r.id, r]));
     const want = new Set(key ? key.split(",") : []);
     // Only the results asked for now (a kept answer for other games isn't laid over a game since held).
     for (const id of [...by.keys()]) if (!want.has(id)) by.delete(id);
     const waiting = new Set(wanted.filter((w) => w.begun && !by.has(w.id)).map((w) => w.id));
-    return { games: withResults(base, by), waiting, loading: waiting.size > 0 && (scores.isFetching || !scores.isFetched), isFetched: schedule.isFetched, data: schedule.data };
+    return { games: withResults(base, by), waiting, loading: waiting.size > 0 && (scores.isFetching || !scores.isFetched), isFetched: schedule.isFetched, isError: schedule.isError, data: schedule.data };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- wanted is `key`'s
-  }, [days, results, key, now, schedule.isFetched, schedule.data, scores.isFetching, scores.isFetched]);
+  }, [days, results, key, now, schedule.isFetched, schedule.isError, schedule.data, scores.isFetching, scores.isFetched]);
 }

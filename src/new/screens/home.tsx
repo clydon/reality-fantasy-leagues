@@ -86,12 +86,15 @@ export function HomeScreen() {
   // Which Home is theirs (user_settings.hub, 0497: Settings, Appearance): Channels, one show filling the phone (docs/PLAN-hub.md), unless
   // nobody here watches a show yet; the layout's own read says it before the home's is in, so neither shows in the other's place. A look
   // asked for by address (`?hub=`) is today's.
-  const channels = !error && !asked && (home ? (home.user.hub ?? null) : (me.hub ?? null)) === "channels" && (!home || hasChannels(home, couch));
+  // (Or nothing of theirs is on after all, a sport out of season and no show: known only once their sport's reads are in. Until they add one.)
+  const [none, setNone] = useState<Home["shows"] | null>(null);
+  const onNone = useCallback(() => setNone(read?.shows ?? null), [read]);
+  const channels = !error && !asked && !(none && none.length === home?.shows.length) && (home ? (home.user.hub ?? null) : (me.hub ?? null)) === "channels" && (!home || hasChannels(home, couch));
   if (channels)
     return (
       <div className="pb-[110px]" data-hub={home ? "channels" : undefined}>
         <LookProvider look={look}>
-          {home ? <Channels home={home} couch={couch} hub={hub} onProfile={openProfile} /> : <ChannelsLoading />}
+          {home ? <Channels home={home} couch={couch} hub={hub} onProfile={openProfile} onNone={onNone} /> : <ChannelsLoading />}
           <Tour home={home} hub={hub} solo={shape === "solo"} />
         </LookProvider>
         <ProfileSheet open={profile} onOpenChange={setProfile} me={me} couch={couch} hub={hub} />

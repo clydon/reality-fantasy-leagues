@@ -6,6 +6,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
 const { hubOf, stopsOf, lineOf, lifeOf, canAsk, canWrite, questionsFor, steady, placeSentence } = jiti("../src/lib/hub/channels.ts");
+const { matchOf, clockWords, scoredWords, runsFor } = jiti("../src/lib/hub/sports.ts");
 const { byWords, when, startsIn } = jiti("../src/lib/hub/words.ts");
 const { isReadyQuestion, readyQuestions } = jiti("../src/lib/hub/questions.ts");
 
@@ -21,9 +22,9 @@ const over = { status: "completed", upNext: null, latestAired: 13, seenThrough: 
 const member = (id, marks = {}, moved = {}) => ({ userId: id, name: id[0].toUpperCase() + id.slice(1), at: marks, moved });
 const game = (o = {}) => ({ leagueId: "l1", name: "Lineup League", gameName: "Weekly Lineup", yourRole: "member", ...o });
 const lineup = (o = {}) => ({ kind: "lineup", text: "Set your episode 8 lineup (2 empty slots)", leagueId: "l1", leagueName: "Lineup League", episode: 8, deadline: at(1), ...o });
-const make = ({ shows = [], couchShows = [], moves = [], plans = [], people = [], hub, now = NOW, games = [] }) => {
+const make = ({ shows = [], couchShows = [], moves = [], plans = [], people = [], hub, now = NOW, games = [], sports = null }) => {
   const couch = { id: "c", name: "Couch", members: [member("alex"), ...people], games, seasons: [] };
-  return hubOf({ user: { id: "alex", name: "Alex" }, couches: [couch], shows, couchShows, moves, plans }, couch, hub, now);
+  return hubOf({ user: { id: "alex", name: "Alex" }, couches: [couch], shows, couchShows, moves, plans }, couch, hub, now, sports);
 };
 const order = (h) => h.row.map((c) => c.id);
 const the = (h, id) => h.row.find((c) => c.id === id);
@@ -288,13 +289,172 @@ test("a season I played and lost: who won it, and where I came; one I won before
   assert.deepEqual([both.head, both.act.line, both.won], ["You won Lineup League", "You won by 20 points", true]);
 });
 
-test("a sport's due move has no channel yet: it's said on the first one", () => {
-  const nfl = show("nfl", { show: { kind: "sport" }, games: [game({ leagueId: "n" })], upNext: null });
-  const h = make({ shows: [show("s"), nfl], moves: [lineup({ kind: "questions", text: "Make your picks", leagueId: "n", leagueName: "Week 10 picks", deadline: at(0, 22) })] });
-  assert.deepEqual(order(h), ["s"]);
+// ---- my sport
+
+const NFL = "football/nfl";
+const T = { NE: ["17", "Patriots", "NE"], NYJ: ["20", "Jets", "NYJ"], DET: ["8", "Lions", "DET"], KC: ["12", "Chiefs", "KC"], CHI: ["3", "Bears", "CHI"], BOS: ["1", "Bruins", "BOS"], NYR: ["13", "Rangers", "NYR"], OKC: ["25", "Thunder", "OKC"], DAL: ["6", "Mavericks", "DAL"] };
+/** A game as the week's read has it; `score`: the league's own word of it, on (or `final`) with these points. */
+const raw = (id, away, home, when, o = {}) => ({
+  id, league: o.league ?? NFL, at: when, state: o.score ? (o.final ? "post" : "in") : "pre", final: !!o.final, called: o.called ?? null, tbd: o.tbd, network: "CBS", place: o.place, line: o.line ?? null, clock: o.clock ?? null,
+  sides: [away, home].map((k, i) => ({ id: T[k][0], short: T[k][1], abbreviation: T[k][2], color: "002244", home: i === 1, score: o.score ? String(o.score[i]) : null, record: o.records?.[i] ?? null })),
+});
+const say = (g, o = {}) => matchOf(g, { open: true, waiting: false, place: null, now: NOW, key: (l, id) => `team:${l}:${id}`, ...o });
+const held = (g, now = NOW) => say(g, { open: false, now });
+const team = (k, o = {}) => ({ league: NFL, id: T[k][0], name: T[k][1], abbr: T[k][2], color: "002244", key: k, first: true, since: Date.parse(at(-30)), fans: [], ...o });
+const nfl = (o = {}) => ({ league: NFL, name: "NFL", follows: true, fans: [], art: null, week: "Week 10", weeks: [{ label: "Week 10", from: "2026-11-04", to: "2026-11-10" }, { label: "Week 11", from: "2026-11-11", to: "2026-11-17" }], on: true, back: null, ...o });
+const sportsOf = (o = {}) => ({ teams: [team("NE")], leagues: [nfl()], matches: [], seen: () => false, plays: new Map(), ...o });
+const NEID = `team:${NFL}:17`;
+const all = (h) => JSON.stringify(h, (k, v) => (v instanceof Map ? [...v] : v));
+
+test("a team's channel before its game: the day, the city, who shows it; a record or the line, never a price", () => {
+  const c = the(make({ sports: sportsOf({ matches: [say(raw("g", "NE", "DET", at(5, 9, 30), { place: "Munich", records: ["5-4", "6-2"] }))] }) }), NEID);
+  assert.deepEqual([c.full, c.head, c.under, c.tag, c.lit, c.live], ["Patriots at Lions", "Sunday, in Munich, on CBS", "Patriots 5-4, Lions 6-2", "Sun 9:30 AM", false, false]);
+  assert.deepEqual([c.act.kind, c.act.title, c.act.due], ["matchup", "See the matchup", false]);
+  const line = (league, l) => the(make({ sports: sportsOf({ teams: [team("NE", { league })], leagues: [nfl({ league })], matches: [say(raw("g", "NE", "DET", at(1, 13), { league, line: l }))] }) }), `team:${league}:17`);
+  assert.deepEqual([line(NFL, "DET by 3").under, line("hockey/nhl", "DET by 155").under, line(NFL, null).under], ["Lions favored by 3", "Lions favored", null]);
+  assert.deepEqual([line(NFL, null).tag, line(NFL, null).lit], ["Tomorrow", true]);
+  assert.equal(the(make({ sports: sportsOf({ matches: [say(raw("g", "NE", "DET", at(0, 20, 15)))] }) }), NEID).tag, "Tonight 8:15");
+  const tbd = the(make({ sports: sportsOf({ matches: [say(raw("g", "NE", "DET", at(5, 13), { tbd: true }))] }) }), NEID);
+  assert.deepEqual([tbd.head, tbd.tag], ["Sunday, time still to be set", "Sunday"]);
+});
+
+test("held, a game says it's on by the clock alone: a blowout, overtime and a final all read the same, on the hub, its poster and the league's line", () => {
+  const start = at(0, 18);
+  const states = [{ score: [3, 10] }, { score: [45, 0], final: true }, {}];
+  const drawn = states.map((o) => {
+    const h = make({ sports: sportsOf({ matches: [held(raw("g", "NYJ", "NE", start, o)), held(raw("x", "KC", "CHI", start, o))] }) });
+    const c = the(h, NEID);
+    assert.deepEqual([c.head, c.under, c.tag, c.act.title, c.act.due, h.lead], ["On now", "The score’s hidden till you ask", "On now", "Watch along", true, NEID]);
+    assert.deepEqual([h.leagues[0].line, h.leagues[0].told.length, h.leagues[0].held], ["1 more on now", 0, ["x"]]);
+    return all([h.row, h.leagues, lineOf(h, c)]);
+  });
+  assert.equal(new Set(drawn).size, 1, "nothing of how it stands is in what's handed to the page");
+  assert.doesNotMatch(drawn[0], /"score":\d/);
+});
+
+test("held, once a game like it has run its length nobody says it's on, nor that it's over, till no game could be", () => {
+  const g = raw("g", "NYJ", "NE", at(0, 13));
+  const c = (hours) => the(make({ now: Date.parse(at(0, 13)) + hours * 3_600_000, sports: sportsOf({ matches: [held(g, Date.parse(at(0, 13)) + hours * 3_600_000)] }) }), NEID);
+  assert.deepEqual([c(1).tag, c(3.5).tag, c(6).tag], ["On now", "Since 1 PM", "Final"]);
+  assert.deepEqual([c(3.5).head, c(3.5).act.kind, c(3.5).act.due, c(3.5).live], ["Started at 1 PM", "join", false, false], "the way in stays, with no yellow");
+  assert.deepEqual([c(6).head, c(6).act], ["It’s over", null]);
+  assert.ok(runsFor("basketball/nba") < runsFor(NFL));
+});
+
+test("told, the clock and the score; over, who won and the next one", () => {
+  const on = make({ sports: sportsOf({ matches: [say(raw("g", "NYJ", "NE", at(0, 18), { score: [3, 10], clock: { period: 2, display: "0:24", detail: "0:24 - 2nd", half: false } }))] }) });
+  const c = the(on, NEID);
+  assert.deepEqual([c.head, c.under, c.match.away.score, c.match.home.score, c.act.due], ["0:24 left · 2nd", "On CBS", 3, 10, true]);
+  assert.doesNotMatch([c.tag, c.full, c.head, c.act.title, c.act.line].join(), /\b10\b/, "its words never carry the score");
+  const over = (score) => the(make({ sports: sportsOf({ matches: [say(raw("g", "NYJ", "NE", at(0, 13), { score, final: true })), say(raw("n", "NE", "CHI", at(2)))] }) }), NEID);
+  assert.deepEqual([over([19, 26]).head, over([19, 26]).under, over([19, 26]).act, over([19, 26]).tag], ["The Patriots won", "Next: at the Bears, Thursday", null, "Final"]);
+  assert.deepEqual([over([26, 19]).head, over([20, 20]).head], ["The Patriots lost", "It ended level"]);
+  const waits = the(make({ sports: sportsOf({ matches: [say(raw("g", "NYJ", "NE", at(0, 18)), { waiting: true })] }) }), NEID);
+  assert.deepEqual([waits.head, waits.under, waits.match.told], ["On now", "On CBS", false], "on its way: no score, and nothing to ask for");
+});
+
+test("which game: today's before one that's over; that one a day and a half, till it's been seen; then the next; none in sight, no channel", () => {
+  const last = raw("last", "NYJ", "NE", at(-1, 13), { score: [1, 2], final: true });
+  const of = (games, o) => the(make({ shows: [show("s")], sports: sportsOf({ matches: games.flatMap((g) => say(g) ?? []), ...o }) }), NEID)?.match.id;
+  assert.equal(of([last, raw("next", "NE", "CHI", at(5))]), "last");
+  assert.equal(of([last, raw("next", "NE", "CHI", at(5))], { seen: (id) => id === "last" }), "next");
+  assert.equal(of([last, raw("tonight", "NE", "CHI", at(0, 21))]), "tonight");
+  assert.equal(of([raw("old", "NYJ", "NE", at(-3), { score: [1, 2], final: true }), raw("bye", "NE", "CHI", at(12))]), "bye", "a week off: the one after it");
+  assert.equal(of([]), undefined, "out of season");
+  assert.equal(of([raw("off", "NYJ", "NE", at(0, 21), { called: "postponed" })]), undefined, "called off: not played");
+});
+
+test("what it opens on: a game that's on, before a show that is; one today, four hours before a move; a team's poster is in the order I took it up", () => {
+  const live = show("live", { latestAired: 8, latestAt: at(0, 19), upNext: { number: 8, airAt: at(0, 19), runtimeMin: 90, live: true } });
+  const due = show("due", { games: [game()] });
+  const s = (g, o) => sportsOf({ matches: [g], ...o });
+  assert.equal(make({ shows: [live, due], moves: [lineup({ deadline: at(0, 21) })], sports: s(held(raw("g", "NYJ", "NE", at(0, 18)))) }).lead, NEID);
+  assert.equal(make({ shows: [due], moves: [lineup({ deadline: at(0, 21) })], sports: s(say(raw("g", "NYJ", "NE", at(0, 22)))) }).lead, NEID);
+  assert.equal(make({ shows: [due], moves: [lineup({ deadline: at(0, 20) })], sports: s(say(raw("g", "NYJ", "NE", at(5)))) }).lead, "due");
+  const h = make({ shows: [show("a", { startedAt: at(-90) }), show("b", { startedAt: at(-3) }), show("lead", { seenThrough: 6 })], sports: s(say(raw("g", "NYJ", "NE", at(5)))) });
+  assert.deepEqual(order(h), ["lead", "a", NEID, "b"]);
+  assert.equal(make({ sports: s(say(raw("g", "NYJ", "NE", at(5)))) }).lead, NEID, "only a team: it's the page");
+});
+
+test("who's watching it lights its poster and never moves it; their game is on its channel, anyone else's on the first's line", () => {
+  const w = { shows: [show("a", { startedAt: at(-90) }), show("b", { seenThrough: 6 })], people: [member("riley", {})], sports: sportsOf({ matches: [say(raw("g", "NYJ", "NE", at(5)))] }) };
+  const hub = { games: [], watching: [{ userId: "riley", name: "Riley", what: "Jets at Patriots", league: NFL, game: "g" }] };
+  assert.deepEqual(order(make(w)), order(make({ ...w, hub })));
+  const h = make({ ...w, hub });
+  assert.deepEqual([the(h, NEID).lit, the(h, NEID).watchers.map((p) => p.name)], [true, ["Riley"]]);
   const l = lineOf(h, h.row[0]);
-  assert.deepEqual([l.kind, l.title, l.under], ["sport", "Make your picks", "Week 10 picks, by 10 PM tonight"]);
-  assert.equal(h.dueCount, 1);
+  assert.deepEqual([l.kind, l.title, l.under], ["now", "Riley is watching", "Jets at Patriots"]);
+  // Someone with no sport has only that.
+  const none = make({ ...w, sports: null, hub });
+  assert.deepEqual([none.leagues, none.row.every((c) => c.kind === "show"), lineOf(none, none.row[0]).title], [[], true, "Riley is watching"]);
+  const on = make({ ...w, hub, sports: sportsOf({ matches: [held(raw("g", "NYJ", "NE", at(0, 18)))] }) });
+  assert.deepEqual([the(on, NEID).act.line, lineOf(on, the(on, NEID))], ["Riley is in", null], "the bar has said it");
+});
+
+test("two teams: one poster for a game they're both in, my own team's; a league I follow with no team in it is a channel of its own", () => {
+  const both = make({ sports: sportsOf({ teams: [team("NYJ", { first: false }), team("NE")], matches: [say(raw("g", "NYJ", "NE", at(5)))] }) });
+  assert.deepEqual(order(both), [NEID]);
+  const apart = make({ sports: sportsOf({ teams: [team("KC", { first: false, since: 1 }), team("NE")], matches: [say(raw("g", "NYJ", "NE", at(5))), say(raw("k", "KC", "CHI", at(5)))] }) });
+  assert.deepEqual(order(apart).sort(), [`team:${NFL}:12`, NEID]);
+  const alone = make({ sports: sportsOf({ teams: [], leagues: [nfl({ fans: [{ id: "riley", name: "Riley", you: false }] })], matches: [say(raw("g", "NYJ", "NE", at(2))), say(raw("k", "KC", "CHI", at(5)))] }) });
+  const c = the(alone, `league:${NFL}`);
+  assert.deepEqual([c.full, c.head, c.under, c.act.title, c.games.length], ["NFL, Week 11", "2 games, from Thursday", "Week 11", "See the games", 2]);
+  assert.deepEqual([lineOf(alone, c).title, lineOf(alone, c).under, alone.leagues], ["Riley follows it too", "The NFL, same as you", []], "said there, so not again in a line");
+  const off = make({ shows: [show("s")], sports: sportsOf({ teams: [], leagues: [nfl({ on: false, week: null, back: "2027-08-05" })] }) });
+  assert.deepEqual([order(off), off.leagues[0].line], [["s"], "Back August 5"]);
+});
+
+test("a sport's due move is on the team its game is on, else my own in its league, else the league; while its game's on, the fifth line has it", () => {
+  const season = show("nfl", { show: { kind: "sport" }, games: [game({ leagueId: "n" })], upNext: null });
+  const m = lineup({ kind: "questions", text: "Make your picks", leagueId: "n", leagueName: "Week 10 picks", deadline: at(0, 22) });
+  const plays = new Map([["n", { league: NFL, events: [] }]]);
+  const go = (o) => make({ shows: [show("s", { upNext: { number: 8, airAt: at(5), runtimeMin: 60, live: false } }), season], moves: [m], sports: sportsOf({ plays, matches: [say(raw("g", "NYJ", "NE", at(5)))], ...o }) });
+  const c = the(go(), NEID);
+  assert.deepEqual([go().lead, c.act.kind, c.act.title, c.act.line, c.act.due], [NEID, "move", "Make your picks", "Week 10 picks, by 10 PM tonight", true]);
+  assert.match(c.act.href, /to=move/, "to the picks, not the season they're filed under");
+  assert.equal(the(go({ teams: [] }), `league:${NFL}`).act.kind, "move");
+  const two = go({ plays: new Map([["n", { league: NFL, events: ["k"] }]]), teams: [team("NE"), team("KC", { first: false })], matches: [say(raw("g", "NYJ", "NE", at(5))), say(raw("k", "KC", "CHI", at(5)))] });
+  assert.deepEqual([the(two, NEID).act.kind, the(two, `team:${NFL}:12`).act.kind], ["matchup", "move"]);
+  const on = go({ matches: [held(raw("g", "NYJ", "NE", at(0, 18)))] });
+  const l = lineOf(on, the(on, NEID));
+  assert.deepEqual([the(on, NEID).act.title, l.kind, l.title, l.under, l.chan], ["Watch along", "sport", "Make your picks", "Week 10 picks, by 10 PM tonight", null]);
+  // Before my sport's reads are in, the first channel's line says it, as it did.
+  const h = make({ shows: [show("s"), season], moves: [m] });
+  assert.deepEqual([order(h), lineOf(h, h.row[0]).kind, lineOf(h, h.row[0]).title, h.dueCount], [["s"], "sport", "Make your picks", 1]);
+});
+
+test("a live page's fifth line has the soonest move of all, a show's or a sport's, and where it is", () => {
+  const season = show("nfl", { show: { kind: "sport" }, games: [game({ leagueId: "n" })], upNext: null });
+  const picks = lineup({ kind: "questions", text: "Make your picks", leagueId: "n", leagueName: "Week 10 picks", deadline: at(0, 22) });
+  const s = sportsOf({ teams: [team("NE"), team("BOS", { league: "hockey/nhl" })], leagues: [nfl(), nfl({ league: "hockey/nhl", name: "NHL", weeks: [] })], plays: new Map([["n", { league: NFL, events: [] }]]), matches: [say(raw("g", "NYJ", "NE", at(5))), held(raw("b", "BOS", "NYR", at(0, 19), { league: "hockey/nhl" }))] });
+  const go = (deadline) => make({ shows: [show("due", { games: [game()] }), season], moves: [picks, lineup({ deadline })], sports: s });
+  const [a, b] = [go(at(1)), go(at(0, 21))];
+  assert.equal(a.lead, "team:hockey/nhl:1");
+  assert.deepEqual([lineOf(a, a.row[0]).kind, lineOf(a, a.row[0]).chan.id], ["sport", NEID]);
+  assert.deepEqual([lineOf(b, b.row[0]).kind, lineOf(b, b.row[0]).w.id], ["due", "due"]);
+});
+
+test("each league in a line: its week's games past mine, the next week's once this one's done; a sport that plays daily, its next day; what's on, and its scores where they've been asked for", () => {
+  const lines = (matches, o = {}) => make({ shows: [show("s")], sports: sportsOf({ matches, ...o }) }).leagues.map((l) => `${l.title}: ${l.line}`);
+  const mine = say(raw("g", "NYJ", "NE", at(5)));
+  assert.deepEqual(lines([mine, say(raw("a", "KC", "CHI", at(2))), say(raw("b", "DET", "KC", at(5)))]), ["NFL Week 11: 2 more games, from Thursday"]);
+  assert.deepEqual(lines([mine, say(raw("a", "KC", "CHI", at(0, 20, 15)))]), ["NFL Week 10: 1 game, tonight at 8:15 PM"]);
+  assert.deepEqual(lines([say(raw("g", "NYJ", "NE", at(0, 13), { score: [1, 2], final: true }))]), ["NFL Week 10: That’s the week"]);
+  const nba = nfl({ league: "basketball/nba", name: "NBA", week: "Week 4", weeks: [] });
+  const okc = team("OKC", { league: "basketball/nba" });
+  const g = (id, when, o) => raw(id, "DAL", "OKC", when, { league: "basketball/nba", ...o });
+  const daily = lines([say(g("a", at(1, 20))), say({ ...g("b", at(1, 21)), sides: raw("b", "KC", "CHI", at(1, 21)).sides }), say({ ...g("c", at(2)), sides: raw("c", "KC", "CHI", at(2)).sides })], { teams: [okc], leagues: [nba] });
+  assert.deepEqual(daily, ["NBA Week 4: 1 more game, tomorrow at 9 PM"]);
+  const h = make({ shows: [show("s")], sports: sportsOf({ matches: [held(raw("g", "NYJ", "NE", at(0, 18))), held(raw("a", "KC", "CHI", at(0, 18))), say(raw("b", "DET", "KC", at(0, 18), { score: [7, 3] }))] }) });
+  assert.deepEqual([h.leagues[0].line, h.leagues[0].held, h.leagues[0].told.map((m) => m.id)], ["2 more on now", ["a"], ["b"]]);
+  assert.deepEqual(lines([mine], { leagues: [nfl(), nba] }).length, 2);
+});
+
+test("where a game is, and what a score was, in the sport's own words", () => {
+  const c = (league, period, display, o = {}) => clockWords(league, { period, display, detail: null, half: false, ...o });
+  assert.deepEqual([c(NFL, 5, "3:10"), c(NFL, 2, "0:00"), c(NFL, 2, "0:00", { half: true }), c("hockey/nhl", 4, "1:00"), c("basketball/nba", 3, "4:12")], ["3:10 left · overtime", "End of the 2nd", "Halftime", "1:00 left · overtime", "4:12 left · 3rd"]);
+  assert.equal(c("baseball/mlb", 5, null, { detail: "Top 5th" }), "Top 5th");
+  assert.deepEqual([scoredWords(NFL, 6), scoredWords(NFL, 3), scoredWords(NFL, 1), scoredWords("hockey/nhl", 1), scoredWords("basketball/nba", 2), scoredWords("baseball/mlb", 3)], ["Touchdown", "Field goal", null, "Goal", null, "3 runs in"]);
 });
 
 // ---- words

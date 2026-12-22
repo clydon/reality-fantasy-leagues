@@ -98,6 +98,12 @@ export function keepMonth(events: SportsEvent[], month: string, now: number): Ke
   return keepSchedule(events, now);
 }
 
+/** The last day's games of a league kept from anyone's asking, however old: for who plays who, never how it stands. Null: never asked. */
+export async function keptDay(league: string, date: string, opts: { providerId?: string; prefix?: string; db?: Queryable } = {}): Promise<SportsEvent[] | null> {
+  const { rows } = await (opts.db ?? pool).query("SELECT value FROM sports_cache WHERE key = $1", [`${opts.prefix ?? ""}${opts.providerId ?? "espn"}:events:${league}:${date}`]);
+  return (rows[0]?.value as SportsEvent[] | undefined) ?? null;
+}
+
 /**
  * A provider whose every answer goes through the cache. `prefix` keeps a check's rows apart ("zt-sports:"), so it can remove
  * them after; `db` and `now` are for checks too.

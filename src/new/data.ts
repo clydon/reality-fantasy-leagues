@@ -2938,14 +2938,23 @@ export function useLeagueSlates(league: string | null) {
  * nothing of a result, so it keeps half an hour (and on this phone between visits: kept-reads.tsx). The hub's; its results come
  * last (useSportsScores, through sports/week-scores.ts).
  */
-export function useSportsSchedule(from: string | null, leagues: string[], enabled = true) {
+export function useSportsSchedule(from: string | null, leagues: string[], enabled = true, o: { kept?: boolean; to?: string } = {}) {
+  const { kept, to } = o;
   const extra = [...new Set(leagues)].sort().join(",");
+  const qc = useQueryClient();
+  /** The newest one here of the same leagues, whatever day it's from. */
+  const other = () =>
+    qc
+      .getQueryCache()
+      .findAll({ queryKey: ["new-design", "sports-schedule"] })
+      .filter((q) => q.queryKey[3] === extra && q.state.data !== undefined && typeof q.queryKey[2] === "string" && !!from && q.queryKey[2] <= from)
+      .sort((a, b) => String(b.queryKey[2]).localeCompare(String(a.queryKey[2])))[0]?.state.data as SportsWeek | undefined;
   return useQuery({
-    queryKey: ["new-design", "sports-schedule", from, extra],
-    queryFn: () => get<SportsWeek>(`/api/sports/week?part=schedule&${from ? `from=${from}&` : ""}also=${encodeURIComponent(extra)}`),
+    queryKey: ["new-design", "sports-schedule", from, extra, ...(to ? [to] : [])],
+    queryFn: () => get<SportsWeek>(`/api/sports/week?part=schedule&${from ? `from=${from}&` : ""}${to ? `to=${to}&` : ""}also=${encodeURIComponent(extra)}`),
     enabled: enabled && !!extra,
     staleTime: 30 * 60_000,
-    placeholderData: keepPreviousData,
+    placeholderData: (was: SportsWeek | undefined) => was ?? (kept ? other() : undefined),
   });
 }
 
@@ -2954,7 +2963,7 @@ export function useSportsSchedule(from: string | null, leagues: string[], enable
  * (shown, or with hiding off), and only once `enabled` (the page is up: scores come last). A change of the games keeps the results
  * already in until the new ones land.
  */
-export function useSportsScores(leagues: string[], from: string | null, to: string | null, events: string[], enabled = true) {
+export function useSportsScores(leagues: string[], from: string | null, to: string | null, events: string[], enabled = true, live = false) {
   const extra = [...new Set(leagues)].sort().join(",");
   const ids = [...new Set(events)].sort().join(",");
   return useQuery({
@@ -2962,6 +2971,7 @@ export function useSportsScores(leagues: string[], from: string | null, to: stri
     queryFn: () => get<{ games: GameResult[] }>(`/api/sports/week?part=scores&from=${from}&to=${to}&also=${encodeURIComponent(extra)}&events=${encodeURIComponent(ids)}`),
     enabled: enabled && !!extra && !!ids && !!from && !!to,
     staleTime: 60_000,
+    refetchInterval: (q) => (live && q.state.data?.games.some((g) => g.state === "in") ? 60_000 : false),
     placeholderData: keepPreviousData,
     retry: 1,
   });

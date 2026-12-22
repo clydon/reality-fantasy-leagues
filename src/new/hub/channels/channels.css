@@ -9,12 +9,17 @@
 .ch-head { font-size: 34px; }
 .ch-more { font-size: 20px; }
 .ch-quote { font-size: 22px; font-weight: 600; line-height: 1.22; letter-spacing: -0.012em; }
+.ch-big { font-size: 96px; line-height: 0.86; }
+.ch-half { font-size: 28px; }
+.ch-flash { font-size: 54px; }
 .ch-name { text-shadow: 0 6px 26px rgba(0, 0, 0, 0.45); }
 
 /* On a short phone the words ride up the picture: they bring their own shade. */
 .ch-shade { display: none; }
 @media (max-height: 739px) {
   .ch-shade { display: block; }
+  .ch-big { font-size: 72px; }
+  .ch-half { font-size: 24px; }
 }
 [data-stage] :is(a, button):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 [data-under] :is(a, button):focus-visible { outline: 2px solid var(--foreground); outline-offset: -2px; }
@@ -69,6 +74,18 @@
 }
 .ch-leave { animation: ch-leave 0.3s cubic-bezier(0.5, 0, 0.9, 0.4) 0.7s both; }
 
+/* A new score rolls up into its place; what it was crosses the page, held in the middle. */
+@keyframes ch-roll {
+  from { transform: translateY(70%); opacity: 0; }
+}
+.ch-roll { animation: ch-roll 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+@keyframes ch-sweep {
+  0% { transform: translateX(-102%); }
+  18%, 82% { transform: none; }
+  100% { transform: translateX(102%); }
+}
+.ch-sweep { animation: ch-sweep 2.4s cubic-bezier(0.7, 0, 0.18, 1) both; }
+
 /* The picture lags the page as it scrolls away: near and far. Browsers without scroll timelines show it still. */
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: scroll()) {
@@ -78,12 +95,17 @@
     .ch-far { animation: ch-far linear both; animation-timeline: scroll(root); animation-range: 0 520px; }
   }
 }
+@keyframes ch-held {
+  0%, 100% { opacity: 0; }
+  10%, 90% { opacity: 1; }
+}
 @keyframes ch-gone {
   to { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ch-breathe, .ch-blink { animation: none; opacity: 0.8; }
-  .ch-in, .ch-step, .ch-slide { animation: none; }
+  .ch-in, .ch-step, .ch-slide, .ch-roll { animation: none; }
+  .ch-sweep { animation: ch-held 2.4s both; }
   .ch-leave { animation: ch-gone 0.2s both; }
   .ch-rise { animation: ch-fade 0.2s both; }
   .ch-t { transition: none !important; }

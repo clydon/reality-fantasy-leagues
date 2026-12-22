@@ -86,6 +86,9 @@ interface RawCompetition {
   broadcasts?: { market?: string; names?: string[] }[];
   /** False when its time isn't set yet (a flexed game, a playoff's to-be-decided slot): its `date` is the day only. */
   timeValid?: boolean;
+  /** Neither team is at home, and where it's played. */
+  neutralSite?: boolean;
+  venue?: { address?: { city?: string } };
 }
 /** A sportsbook's line: a scoreboard's `odds[]`, a summary's `pickcenter[]` (read by matchup.ts's readOdds). */
 type RawOdds = EspnOdds;
@@ -268,6 +271,7 @@ export function readScoreboard(league: string, raw: { events?: RawEvent[]; leagu
       networks: networksOf(comps[0]),
       // docs/PLAN-casual-backend.md 1.6: a time not set yet (ESPN's timeValid false): the day is known, the time isn't.
       ...(comps[0]?.timeValid === false ? { tbd: true } : {}),
+      ...(comps[0]?.neutralSite && str(comps[0].venue?.address?.city) ? { place: str(comps[0].venue?.address?.city)! } : {}),
       clock: clockOfStatus(e.status ?? comps[0]?.status),
       leagueName: (e.league && (!e.league.slug || e.league.slug === slug) ? named(e.league) : null) ?? board,
     });

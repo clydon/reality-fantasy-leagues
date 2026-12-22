@@ -1,11 +1,10 @@
 "use client";
 
-// The page under Channels' first view (docs/design-round/hub-channels.md): the sports as today's Home has them (until slice 4 gives a team
-// its channel), where everyone is on everything, the couch's life (talk.tsx), a new couch's first steps, and the hub's
-// other pages, each with what's in it now. All at once when its reads are in (ui/loaded.tsx): it starts under the fold.
+// The page under Channels' first view (docs/design-round/hub-channels.md), past each league's line (league-line.tsx): where everyone is on
+// everything, the couch's life (talk.tsx), a new couch's first steps, and the hub's other pages, each with what's in it now. All at once when its reads are in (ui/loaded.tsx): it starts under the fold.
 import { memo, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import type { Hub } from "@/lib/hub/channels";
+import { isShow, type Hub } from "@/lib/hub/channels";
 import { dayOf } from "../../clock";
 import type { Couch, CouchHub, Home } from "../../data";
 import { openCouchSheet } from "../../couch/couch-sheets";
@@ -13,11 +12,7 @@ import { openStartGame } from "../../couch/start-game";
 import { Loaded } from "../../ui/loaded";
 import { usePushedPage } from "../../ui/page";
 import { openWatching } from "../../watching/sheets";
-import { LeagueCard, useLeagueCards } from "../league-cards";
-import { ScoresStrip } from "../scores-strip";
-
 import { SoloWays } from "../solo-hub";
-import { YourSportGames } from "../your-sport-games";
 import { sized } from "./parts";
 import { Season } from "./sheets";
 import { Life, type Asking } from "./talk";
@@ -25,19 +20,12 @@ import { Life, type Asking } from "./talk";
 export const Under = memo(function Under({ home, couch, hub, h, onWho, asking }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; h: Hub; onWho: (id: string) => void; asking: Asking }) {
   return (
     <Loaded fallback={<UnderLoading />}>
-      {/* The first thing under the row shows its head at the screen's foot: there's more below. */}
-      <div className="[&>:first-child]:!mt-0 [&>:first-child]:!pt-2">
-      {home.sports !== false && (
-        <>
-          <ScoresStrip home={home} couch={couch} />
-          <YourSportGames home={home} />
-        </>
-      )}
+      {/* The first thing under the row shows its head at the screen's foot, where no league's line does: there's more below. */}
+      <div className={h.leagues.length ? "" : "[&>:first-child]:!mt-0 [&>:first-child]:!pt-2"}>
       <Everyone h={h} onWho={onWho} />
       {couch && <Life h={h} asking={asking} />}
       <StartHere h={h} couch={couch} />
       {!couch && <SoloWays home={home} />}
-      {home.sports !== false && <Leagues home={home} couch={couch} hub={hub} />}
       <More home={home} hub={hub} h={h} />
       </div>
     </Loaded>
@@ -58,7 +46,7 @@ const UnderLoading = () => (
 
 /** Every show with somebody on it, its season as a line and us along it. Not for one show, nor for someone on their own: it's said above. */
 function Everyone({ h, onWho }: { h: Hub; onWho: (id: string) => void }) {
-  const rows = h.row.map((c) => c.w).filter((w) => w.out > 0 && w.who.length > 0);
+  const rows = h.row.flatMap((c) => (isShow(c) ? [c.w] : [])).filter((w) => w.out > 0 && w.who.length > 0);
   if (!h.friends.length || rows.length < 2) return null;
   return (
     <section data-everyone className="px-4 pt-12">
@@ -81,32 +69,15 @@ function Everyone({ h, onWho }: { h: Hub; onWho: (id: string) => void }) {
   );
 }
 
-/** Your leagues' cards, as today's Your shows ends with them (docs/PLAN-sports-couch.md A2), until a league has its line (slice 4). */
-function Leagues({ home, couch, hub }: { home: Home; couch: Couch | null; hub: CouchHub | undefined }) {
-  const cards = useLeagueCards(home, couch, hub);
-  if (!cards?.length) return null;
-  return (
-    <section data-leagues className="px-4 pt-12">
-      <h2 className="type-section ch-head">Your leagues</h2>
-      <div className="mt-4 flex flex-col gap-2.5">
-        {[...cards]
-          .sort((a, b) => a.name.localeCompare(b.name) || a.league.localeCompare(b.league))
-          .map((c) => (
-            <LeagueCard key={c.league} card={c} />
-          ))}
-      </div>
-    </section>
-  );
-}
-
 /** A new couch's first steps: what makes the page fill up. Gone once there's a second show, or a game. */
 function StartHere({ h, couch }: { h: Hub; couch: Couch | null }) {
   const mine = h.row.filter((c) => !c.theirs);
+  const show = mine.find(isShow);
   if (!couch || couch.games.length || mine.length + h.finished.length > 1) return null;
   const steps = [
     { k: "add", title: "Add what you watch", line: "A show or a team", go: () => openWatching({ kind: "add" }) },
     { k: "invite", title: "Invite someone", line: "They see where you are, you see them", go: () => openCouchSheet({ kind: "invite", couchId: couch.id }) },
-    { k: "game", title: "Make it a game", line: `Something to play on ${mine[0]?.w.name ?? "a show"}`, go: () => openStartGame({ couchId: couch.id, seasonId: mine[0]?.id ?? null }) },
+    { k: "game", title: "Make it a game", line: `Something to play on ${show?.w.name ?? "what you watch"}`, go: () => openStartGame({ couchId: couch.id, seasonId: show?.id ?? null }) },
   ];
   return (
     <section data-get-going className="px-4 pt-12">
