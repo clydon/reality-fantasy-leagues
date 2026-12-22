@@ -28,6 +28,7 @@ import { toast } from "../ui/toast";
 import { signed } from "./lineup-sheet";
 import { hurtWord } from "@/lib/sports/lineup-words";
 import { castName, faceIn, first, openMoves } from "./moves";
+import { FitLine } from "../ui/fit-line";
 import { Face } from "./parts";
 import { liveWords, oneGame, recordWords, scoreWords, type WeekCard, type WeekSide, weekShowOf } from "./this-week";
 import { num, recordWords as recordSaid } from "@/lib/game/glance";
@@ -269,14 +270,25 @@ function NewsPlate({ last, onOpen, words }: { last: NonNullable<WeekCard["last"]
 
 /** A picked player's surname and, under it in plain figures, their number (athlete-last-name-number: "Kelce" over "#87"; the
  *  lineup slot's pattern, so a number never reads as a score beside it). */
-function PickName({ name, number }: { name: string; number: string | null }) {
+function PickName({ name, number, out = null }: { name: string; number: string | null; /** Ruled out before it starts ("Out"). */ out?: string | null }) {
   return (
     <span className="flex w-full flex-col items-center">
-      <span className="w-full truncate text-detail font-semibold leading-tight">{name}</span>
-      {number && <span className="text-badge leading-none tabular-nums text-muted-foreground">#{number}</span>}
+      {/* Whole, a step smaller where it's long ("K. Ande…": the live test of 12-22). */}
+      <span className="w-full min-w-0 text-center font-semibold leading-tight">
+        <FitLine sizes={[13, 12, 11, 10]}>{name}</FitLine>
+      </span>
+      {(number || out) && (
+        <span className="text-badge leading-none tabular-nums text-muted-foreground">
+          {number && `#${number}`}
+          {out && <b data-pick-out className="font-bold text-live">{number ? " " : ""}{out}</b>}
+        </span>
+      )}
     </span>
   );
 }
+
+/** "Out", "Suspended": who won't play, never a doubt (lineup-words.ts hurtWord). */
+const ruledOut = (code: string | undefined): string | null => ((h) => (h?.out ? h.word : null))(hurtWord(code));
 
 /** Nobody of your own to play (an odd number in it): what you play instead, by name while there are few ("No opponent this week: beat the
  *  middle score of Bo and Cy"; lane 6 part 64's critique: "Odd one out" told a beginner nothing). */
@@ -417,7 +429,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
             return (
               <li key={p.id} data-pick-right={p.right === null ? "" : String(p.right)} className={`flex flex-col items-center gap-1 text-center ${w.picks!.some((x) => x.stat) ? "w-[76px]" : "w-16"} ${p.right === false ? "opacity-60" : ""}`}>
                 <Face src={c?.photo ?? p.photo} name={c?.name ?? p.name} className="size-10 rounded-[2px] text-detail" />
-                <PickName name={c ? castName(c, g) : p.name} number={c?.number ?? null} />
+                <PickName name={c ? castName(c, g) : p.name} number={c?.number ?? null} out={p.scored === null && g.weekBegun == null ? ruledOut(c?.hurt) : null} />
                 {/* The stat the game is about, so far (the main session, 12-21: the data lover's biggest gap); open scores only. */}
                 {p.stat && (
                   <span className={`whitespace-nowrap text-detail tabular-nums leading-none ${p.stat.lead ? "font-semibold text-foreground" : "text-muted-foreground"}`} data-pick-stat={p.stat.line}>
@@ -695,6 +707,8 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                     <span className="truncate">{league ? castName(c, g) : c.name}</span>
                     {/* An athlete's number beside his name (the cold read: "Chase #1" on the lineup read as Chase Brown here). */}
                     {league && c.number && <span className="type-num flex-none text-detail font-normal text-muted-foreground">#{c.number}</span>}
+                    {/* Ruled out before it starts, said where you'd look for him (the live test of 12-22: a drafted player who was out said nothing). */}
+                    {league && yours && unplayed && ruledOut(c.hurt) && <span data-team-out className="flex-none text-detail font-bold text-live">{ruledOut(c.hurt)}</span>}
                     {isCap && cap && (
                       <span data-team-captain className="type-kicker flex-none rounded-[2px] bg-foreground px-1 leading-[16px] text-background" aria-label="captain">
                         C
