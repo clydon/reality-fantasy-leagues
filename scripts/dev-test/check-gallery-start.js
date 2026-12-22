@@ -9,6 +9,7 @@
 //   BASE=http://localhost:3035 node scripts/dev-test/check-gallery-start.js [--only=one,door,bots,auction] [--out=<dir>] [--keep]
 //
 // Brings new-fixture.js up and takes it down. It IS the zt_nd couch: never beside another check on it. Local database only.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other dev checks */
 "use strict";
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
