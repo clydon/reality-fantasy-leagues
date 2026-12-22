@@ -97,7 +97,7 @@ const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString("en-US").rep
  *  surname) apart from who's still to come, an opponent all played; and once it's settled in all but the box scores, said: "You've
  *  clinched it" (they've all played and no one of yours left could lose the lead: 10 points a man, more than a bad game takes),
  *  "You need 12.5 more" (they've all played, you trail). The page's state line and the sheet's subline say the same. */
-export function liveWords(g: GameView, live: NonNullable<GameView["weekLive"]>, themName: string | null): string {
+export function liveWords(g: GameView, live: NonNullable<GameView["weekLive"]>, themName: string | null, o: { /** A categories week's count is said over it already (its page's strip): who's on alone. */ counted?: boolean } = {}): string {
   const lead = live.you - (live.them ?? 0);
   const mine = g.lineup?.episode === live.episode ? g.lineup.starters : [];
   const stateOf = (id: string) => live.players[id]?.state ?? "";
@@ -132,7 +132,7 @@ export function liveWords(g: GameView, live: NonNullable<GameView["weekLive"]>, 
   if (g.categories) {
     const cats = glanceCats(g);
     // What the last week asks is said over it already (game-week.tsx data-week-stake).
-    const said = cats?.now ? (catsLead({ ...cats, stake: undefined })?.fact ?? null) : null;
+    const said = o.counted && cats?.now ? null : cats?.now ? (catsLead({ ...cats, stake: undefined })?.fact ?? null) : null;
     if (!left && !theirsLeft) return [said, "final once the box scores are in"].filter(Boolean).join(" · ");
     return [said, onWords, comeWords, themName && !theirsLeft ? `${themName}'s all played` : themName && theirsToCome && !live.theirsHidden ? `${themName} has ${theirsToCome} to come` : null].filter(Boolean).join(" · ") || "Under way";
   }
@@ -357,7 +357,7 @@ export function thisWeek(g: GameView, c: WeekContext): WeekCard | null {
       state = `You're up to ${epName(W, w - 1, "tag")}. ${more} waiting for you.${on === null ? "" : ` ${epName(W, on, "tag")} is on now.`}`;
       tone = early ? "early" : "behind";
     } else if (live) {
-      state = liveWords(g, live, them?.name ?? null);
+      state = liveWords(g, live, them?.name ?? null, { counted: true });
       tone = "live";
     } else if (c.move && c.move.kind !== "lineup" && c.move.kind !== "pick") {
       state = "";

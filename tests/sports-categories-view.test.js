@@ -74,7 +74,7 @@ test("the season's last week says what it asks of you (lane 6 part 45: the grid'
   assert.equal(seasonStake(recs, [{ a: "bo", b: "ann" }], "bo", 9).need, 3);
   assert.equal(seasonStake(recs, [], "bo", 9), null);
   const said = (need, slip = []) => stakeWords({ need, slip }, 9);
-  assert.deepEqual([said(3), said(0), said(null), said(null, ["Cy Chen"]), said(null, ["Cy", "Ann"]), said(9)], ["Take 3 of 9 and you win the season", "You've won the season, whatever happens", "1st is out of reach", "You can still win it if Cy slips", "You can still win it if Cy and Ann slip", "Take all 9 and you win the season"]);
+  assert.deepEqual([said(3), said(0), said(null), said(null, ["Cy Chen"]), said(null, ["Cy", "Ann"]), said(9)], ["Take 3 of 9 and you win the season", "You've won the season, whatever happens", "1st is out of reach", "You win the season only if Cy slips", "You win the season only if Cy and Ann slip", "Take all 9 and you win the season"]);
   // Only in the last week, and only while it's on: glanceCats leaves it out otherwise.
   const cats = (lastWeek) => ({ by: "categories", stats: ["A", "B", "C"], better: {}, rates: [], weeks: [], now: [{ episode: 6, a: "bo", b: "ann", median: false, cats: [{ stat: "A", a: 1, b: 0, won: "a" }] }], lastWeek });
   const table = [{ playerId: "bo", name: "Bo", place: 1, you: true, record: { wins: 10, losses: 5, ties: 0 } }, { playerId: "ann", name: "Ann", place: 2, you: false, record: { wins: 8, losses: 7, ties: 0 } }];

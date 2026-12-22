@@ -361,7 +361,7 @@ function Court({ sides, plays, ball }: { sides: Side[]; plays: Play[]; ball: str
         </span>
         {run && (
           <span data-sport-run className="flex-none text-muted-foreground">
-            <b className="text-foreground">{run.side.abbr ?? run.side.short}</b> on a {run.points}–0 run
+            <b className="text-foreground">{run.side.abbr ?? run.side.short}</b> on {/^(8|11|18)$|^8\d$/.test(String(run.points)) ? "an" : "a"} {run.points}–0 run
           </span>
         )}
       </div>

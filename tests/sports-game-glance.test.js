@@ -629,7 +629,7 @@ test("a game over at your moment says who won on the watch along, never still a 
   const rec = (r, wins, losses, ties = 0) => ({ ...r, record: { wins, losses, ties } });
   const cats = [rec(row("Bo", 1, 0), 33, 20, 1), rec(row("Cy", 2, 0), 32, 20, 2), rec(row("Ann", 3, 0, true), 22, 31, 1)];
   const lost = endedLead({ ...v(cats, "categories"), categories: { by: "categories" } });
-  assert.deepEqual([lost.chip, lost.fact, lost.line], ["3rd", "Bo won · 33 categories to your 22", "Bo won · you were 3rd"]);
+  assert.deepEqual([lost.chip, lost.fact, lost.line], ["3rd", "Bo won · 33.5 categories to your 22.5", "Bo won · you were 3rd"]);
   assert.equal(endedLead(v(cats, "matchups")).fact, "Bo won · you went 22–31–1");
   const top = [rec(row("Ann", 1, 0, true), 33, 21), rec(row("Bo", 2, 0), 25, 29)];
   assert.equal(endedLead({ ...v(top, "categories"), categories: { by: "categories" } }).fact, "You won · 33 categories to Bo's 25");

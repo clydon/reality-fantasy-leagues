@@ -461,7 +461,9 @@ function Standings({ table, look, finals, listed, games, graph, held, pickedOf, 
         <h2 className="type-caption text-[24px]">Who&rsquo;s in</h2>
         {/* Not "Standings" while held: nothing here is in order of a result (part 12's check). */}
         <p className="mt-0.5 text-detail text-muted-foreground">{allIn ? "Everyone’s picks are in · places" : "Places"} show once {held === "clock" ? "you’ve caught up" : "you show the scores"}</p>
-        <ol className="mt-3 flex flex-col gap-2">
+        {/* A row each only while it says how many they've picked; else their faces and names, side by side (the critique: four names filled a
+            quarter of the view). */}
+        <ol className={counts ? "mt-3 flex flex-col gap-2" : "mt-2 flex flex-wrap gap-x-4 gap-y-1"}>
           {inOrder.map((r) => (
             <li key={r.id} data-slate-standing={r.you ? "you" : r.id} className="flex min-h-10 items-center gap-2.5 rounded-[3px] py-1 pl-1 pr-2">
               <span className={`rounded-[3px] ${r.you ? "outline-[1.5px] outline-offset-1 outline-white" : ""}`}>

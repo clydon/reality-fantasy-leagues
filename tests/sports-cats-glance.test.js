@@ -112,7 +112,7 @@ test("catsLead in the final week, while it's on: the count you need, or who must
   assert.equal(said(2, 7, { need: 4, slip: [] }), "Behind Bo · 2 of the 4 you need");
   assert.equal(said(4, 5, { need: 4, slip: [] }), "Behind Bo · taking the 4 you need");
   assert.equal(said(6, 3, { need: 4, slip: [] }), "Ahead of Bo · taking the 4 you need");
-  assert.equal(said(2, 7, { need: null, slip: ["Cy Lund"] }), "Losing to Bo, 2 of 9 · Cy must slip");
+  assert.equal(said(2, 7, { need: null, slip: ["Cy Lund"] }), "Losing to Bo · taking 2 of 9", "the door says who must slip");
   assert.equal(said(2, 7, { need: null, slip: [] }), "Losing to Bo · taking 2 of 9", "out of reach: the week alone");
   assert.equal(said(2, 7, { need: 0, slip: [] }), "You've won the season");
 });

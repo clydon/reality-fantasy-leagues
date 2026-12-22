@@ -9,7 +9,7 @@ import { useLiveGame, useOpenSportLive, useSides } from "./live-view";
 import { liveClock } from "./matchup/hero";
 import { namedAnswers, namedOf, type AtMoment } from "./watch-yours";
 import { PlayPlate, TeamMark } from "./parts";
-import { clockOf, dayOf, showScore, useGameScore } from "./scores";
+import { clockOf, dayOf, showScore, useGameScore, useGameScores } from "./scores";
 import type { Side } from "./live-strip";
 import { scoreWord, startWord } from "@/lib/sports/make-game";
 import { callStanding } from "@/lib/sports/game-glance";
@@ -62,6 +62,19 @@ export function useOneGameOpen(seasonId: string, episode: number | null, league:
   const sc = useGameScore(ev ? { id: ev.event, league: ev.league, at: ev.startsAt, state: "in", final: false } : null);
   // Null until its game is read: neither line, never a "Hidden" flashed at someone who has shown it.
   return ev ? sc.open : null;
+}
+
+/** Where you are in a week's game you're behind live in on your own clock ("At Q2 6:10, 20 min behind"), for the page of a season that
+ *  counts it (lane 6 part 64: its points are as of there); the furthest behind of several, null when you're behind in none. */
+export function useBehindIn(seasonId: string | null, episode: number | null, league: string | null): string | null {
+  const games = useEpisodeGames(seasonId, episode).data?.games ?? [];
+  const scores = useGameScores(!!league);
+  if (!league) return null;
+  const held = games.flatMap((x) => {
+    const sc = scores({ id: x.event, league: x.league, at: x.startsAt, state: "in", final: false });
+    return sc.started && !sc.open && sc.place ? [sc.place] : [];
+  });
+  return behindSaid(held.sort((a, b) => (a.moment ?? 0) - (b.moment ?? 0))[0] ?? null);
 }
 
 export type PickStats = Record<string, { line: string; lead: boolean }>;

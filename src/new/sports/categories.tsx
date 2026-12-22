@@ -115,25 +115,28 @@ function HeadToHead({ g, v, league, words }: { g: GameView; v: CategoriesView; l
   const n = week.cats.length;
   const tieWords = week.tied ? ` · ${week.tied} tied` : "";
   // The plate over it says the result ("Beat Cy · 8 of 9 categories": the check's P1, said twice); the card says which categories.
-  const lead = `${now ? "You’re taking" : "You took"} ${week.won} of ${n} against ${them}${tieWords}`;
+  const lead = `You took ${week.won} of ${n} against ${them}${tieWords}`;
   const stats = Object.fromEntries(v.stats.map((k) => [k, statOf(league, k, v)]));
   return (
     <section data-categories="h2h" className="mx-4 mt-4 rounded-[8px] bg-card px-3.5 pb-1 pt-3">
       <p className="text-detail text-muted-foreground">{`${epName(words, latest, "long")}${now ? " so far" : ""}, category by category`}</p>
-      <b className="mt-0.5 block text-[18px] font-semibold leading-snug" data-cat-lead>
-        {lead}
-      </b>
-      <Strip
+      {/* While it's played the count and the strip are under the score at the top of the page: this is each category's numbers. */}
+      {!now && (
+        <b className="mt-0.5 block text-[18px] font-semibold leading-snug" data-cat-lead>
+          {lead}
+        </b>
+      )}
+      {!now && <Strip
         cells={week.cats.map((c) => ({
           key: c.stat,
           short: stats[c.stat].short,
           tone: c.won === "us" ? "yours" : c.won === "them" ? "theirs" : "tie",
           aria: `${stats[c.stat].label}: ${c.won === "us" ? "yours" : c.won === "them" ? `${them}'s` : "tied"}, ${catValue(c.us, stats[c.stat])} to ${catValue(c.them, stats[c.stat])}`,
         }))}
-      />
-      <More open={open} onToggle={() => setOpen((o) => !o)} label="Every category" />
-      {open && (
-        <div data-cat-bars className="pb-2">
+      />}
+      {!now && <More open={open} onToggle={() => setOpen((o) => !o)} label="Every category" />}
+      {(open || now) && (
+        <div data-cat-bars className={`pb-2 ${now ? "mt-2" : ""}`}>
           <div className="flex justify-between pb-1 text-detail font-semibold text-muted-foreground">
             <span>You</span>
             <span>{them.replace(/^the /, "The ")}</span>

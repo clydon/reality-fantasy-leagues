@@ -199,6 +199,15 @@ docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup", has the com
 - **`didNotPlay` isn't who sat**: most of an NFL team's inactive don't have it. Use espn.ts readPlayed.
 - **A name a question gives by the provider's id** (`espn:930191`) is found through `aliases`, which now has football's list too.
 - **results.ts sends picks through a map of its own at the end** (`picks: p.picks.map`): a new field on a pick goes there too, or no screen gets it.
-- **Your own clock on a watch along is the phone's alone.** The server's reads don't know it, so a page beside it must hold what it tells (game-page.tsx
-  behindIt; BACKLOG 653 for the season games).
+- **The server knows your clock on a watch along** (part 64; `sports_places`, places.ts `momentsIn`, one read a request): every read of your games on
+  a season asks it (season-games.ts `readHere`, `listedOnly` so no card answers instead, results.ts, player-log.ts, couch-hub.ts). For someone who
+  shows scores and is behind on a game: a game scored by stats counts it at their moment (`At`: a moment a game, moment-read.ts), and picks and
+  Squares wait at the week before it (`behindMark`), exactly as a holder's do. A new read of a season's results goes through `gamesHere`, or asks
+  `momentsIn` itself. The final's push reads `whole`.
+- **A clock left running reaches the end by itself on the server; the phone holds the score until you're back** (place.ts keeps the place 3 days), so
+  the two can differ for someone who walked off. Not settled.
+- **A categories game's players have counts, never points** (part 64): `CastFace.stats` is their line in the game's categories. Its week so far is
+  `glanceCats().now`, never `weekLive.you`.
+- **A bench world on `football/college-football` cuts a game to its defenses**: that league's reader finds none of the NFL recording's people. Use
+  `--link=football/zt-cats`.
 - **Hockey's rosters say "Active" of everyone fit**: no injury.

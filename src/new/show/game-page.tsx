@@ -11,13 +11,14 @@ import { num, plural } from "@/lib/game/glance";
 const possessive = (name: string) => (/s$/.test(name) ? `${name}'` : `${name}'s`);
 import { useGameArt } from "./game-art";
 import { RuleText, sportLine } from "./rule-text";
+import { sportIntro } from "./sport-line";
 import { useWithRoles } from "../sports/faces";
 import { CallPage } from "../sports/call-page";
 import { CategoriesCard } from "../sports/categories";
 import { SquaresBoard, SquaresPlate, squaresRule } from "../sports/squares";
 import { sportsTitle } from "@/lib/sports/game-title";
 import { ASK_ID } from "@/lib/sports/game-asks";
-import { PickStatsOf, SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion, useOneGameOpen, type PickStats } from "../sports/sport-game-page";
+import { PickStatsOf, SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion, useBehindIn, useOneGameOpen, type PickStats } from "../sports/sport-game-page";
 import { BracketCard } from "../sports/bracket";
 import { bracketPlate, tallyOf } from "@/lib/sports/bracket-words";
 import { SlatePage, slateQuestion } from "../sports/slate";
@@ -407,6 +408,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // A squares game's board holds its own pays and live square by the score's hold (sports/squares.tsx): never "score hidden" over it.
   // Shown (or never held), a game whose points come only at its final (Pick a few: who tops the stat) says so, never "Hidden" over a
   // score you're looking at (lane 6 part 36).
+  // Behind live on one of the week's games, a season counts it as of there (lane 6 part 64): the plate says where that is.
+  const behindIn = useBehindIn(sportLeague && wg.weekLive ? seasonId : null, week?.episode ?? null, sportLeague);
   const oneOpen = useOneGameOpen(seasonId, sportOne ? (g.from ?? null) : null, sportLeague);
   const notYet = sportOne && begunOne && !wg.squares && wg.early == null && !wg.over && wg.through < (wg.from ?? 1);
   // Over, and you're behind it on your own clock, or hold its score (lane 6 part 63): the page told how it ended, under "Score hidden".
@@ -615,7 +618,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           name={titleName}
           // One of the matchup's questions is its own title, and How it plays says the rest: nothing under it ("... · Everyone answers one
           // question: hurts gets 214 or more passing yards (213.5)", lane 6 part 61).
-          sentence={slateQ || slatePending || (asks?.length === 1 && ASK_ID.test(asks[0].id)) ? null : sportTitle?.label && severalPicks ? `${sportTitle.label} ${severalPicks}` : sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? (wg.squares ? squaresRule(wg.squares) : sportLine(inShowWords(g.sentence, show.words), sportLeague, sportOne)) : null}
+          sentence={slateQ || slatePending || (asks?.length === 1 && ASK_ID.test(asks[0].id)) ? null : sportTitle?.label && severalPicks ? `${sportTitle.label} ${severalPicks}` : sportTitle?.label ? `${sportTitle.label}${firstVisit && g.sentence ? ` · ${g.sentence}` : ""}` : firstVisit && g.sentence && !introDone ? (wg.squares ? squaresRule(wg.squares) : sportIntro(sportLine(inShowWords(g.sentence, show.words), sportLeague, sportOne), sportLeague ? (wg.categories ?? null) : null, show.words.episode)) : null}
           onAway={setAway}
         />
         {/* On the couch, playing none of it: the join in place, as a show game's page has it (BACKLOG 558's JoinStart; the live test,
@@ -669,6 +672,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
               reveal={moveDue && movePart ? null : reveal}
               revealHere={weekRevealHere}
               words={show.words}
+              behind={behindIn}
               league={sportLeague}
               onMatchup={(n) => (week.kind === "matchup" && n !== null ? drill.open({ kind: "matchup", playerId: wg.playerId, episode: n }) : wg.you && drill.open({ kind: "person", playerId: wg.you.playerId, episode: n }))}
               onLast={(n, pid) => drill.open({ kind: "matchup", playerId: pid ?? wg.playerId, episode: n })}

@@ -1,6 +1,7 @@
 "use client";
 
-import { glanceCats } from "@/lib/sports/categories-view";
+import { glanceCats, nowFor } from "@/lib/sports/categories-view";
+import { CategoryStrip } from "../sports/categories";
 import { stakeWords } from "@/lib/sports/game-glance";
 import { startWord } from "@/lib/sports/make-game";
 import { bySlots, slotsFor, slotWord } from "./slot-words";
@@ -88,7 +89,7 @@ const byPosition = (g: GameView, ids: string[]) =>
   });
 
 /** Starters as faces (a sport's with their position under each); "hidden": the other side before it locks (dashed places). */
-function Starters({ g, faces, count, className = "" }: { g: GameView; faces: string[] | "hidden"; count?: number; className?: string }) {
+function Starters({ g, faces, count, open = 0, className = "" }: { g: GameView; faces: string[] | "hidden"; count?: number; /** A sport's lineup: how many places are still to fill, drawn after the ones that are. */ open?: number; className?: string }) {
   const slots = Array.isArray(faces) ? slotsFor(faces, g.lineup?.lineupSlots) : new Map<string, string>();
   if (faces === "hidden") {
     const n = count ?? g.lineup?.slots ?? 2;
@@ -117,6 +118,12 @@ function Starters({ g, faces, count, className = "" }: { g: GameView; faces: str
           </span>
         );
       })}
+      {Array.from({ length: open }, (_, i) => (
+        <span key={`open-${i}`} className="flex w-[32px] flex-col items-center" data-week-open>
+          <span aria-hidden className="size-[30px] rounded-[2px] outline-1 -outline-offset-1 outline-edge" />
+          <span className="mt-0.5 whitespace-nowrap text-badge font-bold tracking-[0.02em] text-foreground">Open</span>
+        </span>
+      ))}
     </span>
   );
 }
@@ -135,6 +142,8 @@ function PairStrip({ g, mine, theirs, live = null, hidden = 0, league = null }: 
     const st = l ? live?.[l.id] : null;
     return !st ? null : st.state === "live" || st.state === "final" ? (st.points ?? 0) : st.state === "bye" ? 0 : null;
   };
+  // Everyone on at once: the week's own Live says it, never a red dot a name (the critique: twenty of them).
+  const allOn = !!live && Object.values(live).length > 1 && Object.values(live).every((x) => x.state === "live");
   const settledOf = (l: Line | null) => ["final", "bye"].includes((l ? live?.[l.id]?.state : null) ?? "");
   const half = (l: Line | null, end: boolean, lower = false, settled = false) => {
     if (!l)
@@ -151,7 +160,7 @@ function PairStrip({ g, mine, theirs, live = null, hidden = 0, league = null }: 
     const hurt = hurtWord(c?.hurt);
     const sits = hurt?.out && !["live", "final"].includes(live?.[l.id]?.state ?? "") ? hurt : null;
     // A categories week as it's played (lane 6 part 64): what he has so far, his first two counts, where another game has his points.
-    const line = g.categories && ["live", "final"].includes(live?.[l.id]?.state ?? "") && c?.statsOf === g.weekLive?.episode && c?.stats?.length ? leadLine(c.stats, league, 2) : null;
+    const line = g.categories && ["live", "final"].includes(live?.[l.id]?.state ?? "") && c?.statsOf === g.weekLive?.episode && c?.stats?.length ? leadLine(c.stats, league, 2) : g.categories && live?.[l.id]?.state === "live" ? "nothing yet" : null;
     // His number under his surname, in plain figures (the part 9 check: "#17 20.3" read as two scores, "C. MCCAFF…" cut for it).
     const name = (
       <span className={`flex min-w-0 flex-1 flex-col ${end ? "items-start" : "items-end"}`}>
@@ -172,7 +181,7 @@ function PairStrip({ g, mine, theirs, live = null, hidden = 0, league = null }: 
     const pr = st?.state === "pre" && g.projFor === g.weekLive?.episode ? (c?.projected ?? null) : null;
     const num = !st ? null : st.state === "live" || st.state === "final" ? (
       <span className="flex flex-none items-center gap-1" data-week-pair-points={st.state}>
-        {st.state === "live" && <i aria-label="playing now" data-week-live-dot className="size-1.5 rounded-full bg-live" />}
+        {st.state === "live" && !(allOn && g.categories) && <i aria-label="playing now" data-week-live-dot className="size-1.5 rounded-full bg-live" />}
         {/* A categories game's player scores no points: his line is under his name. */}
         {!g.categories && <b className={`type-num text-num-row leading-none ${lower ? (settled ? "font-normal text-muted-foreground" : "font-normal") : ""}`}>{proj1(st.points ?? 0)}</b>}
       </span>
@@ -268,11 +277,19 @@ function PickName({ name, number }: { name: string; number: string | null }) {
   );
 }
 
+/** Nobody of your own to play (an odd number in it): what you play instead, by name while there are few ("No opponent this week: beat the
+ *  middle score of Bo and Cy"; lane 6 part 64's critique: "Odd one out" told a beginner nothing). */
+function oddWords(g: GameView, words: ShowData["words"]): string {
+  const others = g.table.filter((r) => !r.you).map((r) => first(r.name));
+  const who = others.length <= 3 ? `${others.slice(0, -1).join(", ")}${others.length > 1 ? " and " : ""}${others.at(-1) ?? "the others"}` : "everyone else";
+  return `No opponent this ${words.episode.toLowerCase()}: beat the middle ${g.categories ? "number" : "score"} of ${who}${g.categories ? " in each category" : ""}`;
+}
+
 /** "The final week:", in the sport's own step. */
 const epLast = (words: ShowData["words"]) => `The final ${words.episode.toLowerCase()}:`;
 
 /** This week: the matchup over the show's art (or your place and gap), its one state line, the move while it's due, last week. */
-export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false, news, onMatchup, onLast, words, league = null }: { g: GameView; w: WeekCard; colour: string | null; note?: string | null; move: ReactNode; reveal: ReactNode; /** The page draws the held week's reveal (this-week.ts weekShowOf): the card's own Show stays off. */ revealHere?: boolean; news?: boolean; onMatchup: (episode: number | null) => void; onLast: (episode: number, playerId?: string) => void; words: ShowData["words"]; league?: string | null }) {
+export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false, news, onMatchup, onLast, words, league = null, behind = null }: { /** Behind live on one of the week's games on your own clock (lane 6 part 64): where you are in it ("At Q2 6:10, 20 min behind"). */ behind?: string | null; g: GameView; w: WeekCard; colour: string | null; note?: string | null; move: ReactNode; reveal: ReactNode; /** The page draws the held week's reveal (this-week.ts weekShowOf): the card's own Show stays off. */ revealHere?: boolean; news?: boolean; onMatchup: (episode: number | null) => void; onLast: (episode: number, playerId?: string) => void; words: ShowData["words"]; league?: string | null }) {
   const small = (g.lineup?.slots ?? 2) <= 4;
   // A sport's lineup of five or more reads as one paired table under smaller heads (lane 6 part 6).
   const paired = !small && w.kind === "matchup" && !!w.mine && !!w.them && w.mine.some((id) => !!faceIn(g, id)?.role);
@@ -284,13 +301,16 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
   const projOf = (v: number | null) => (projOn && (v !== null || !w.score) ? { value: v, of: !!w.score } : null);
   const champion = w.champion;
   const stake = g.categories && !g.over ? glanceCats(g)?.stake : undefined;
+  const catsNow = g.categories && !g.over ? nowFor(g.categories, g.you?.playerId ?? g.playerId) : null;
   // When the page opened, read once (a kickoff already past is never "next").
   const [openedAt] = useState(() => Date.now());
   // Lane 6 part 8 (the shape's live state): the week counted as it's played, its points a side and each starter's game.
   const live = paired && g.weekLive && g.weekLive.episode === w.episode ? g.weekLive : null;
-  const anyLive = !!live && Object.values(live.players).some((x) => x.state === "live");
+  // (Against the others' middle there's no pair of lineups, and the week's as live: lane 6 part 64, "First game Wed" over "8 of yours on now".)
+  const played = w.kind === "matchup" && g.weekLive && g.weekLive.episode === w.episode ? g.weekLive : null;
+  const anyLive = !!played && Object.values(played.players).some((x) => x.state === "live");
   // The tag row's words for a sport's week under way: LIVE while a game of the matchup is on, else its next kickoff.
-  const kicks = paired ? [...Object.values(live?.players ?? {}).map((x) => (x.state === "pre" ? x.at : null)), ...(!live && g.lineup?.games && g.lineup.episode === w.episode ? Object.values(g.lineup.games).map((x) => (!x.locked ? x.at : null)) : [])] : [];
+  const kicks = paired || played ? [...Object.values(played?.players ?? {}).map((x) => (x.state === "pre" ? x.at : null)), ...(!live && g.lineup?.games && g.lineup.episode === w.episode ? Object.values(g.lineup.games).map((x) => (!x.locked ? x.at : null)) : [])] : [];
   const nextKick = kicks.filter((x): x is string => !!x).map((x) => Date.parse(x)).filter((t) => t > openedAt).sort((a, b) => a - b)[0] ?? null;
   // Begun and held for you: the whole week (not shown yet), or a game kicked off since you showed it.
   // Lane 6 part 9: while the week counts for you, only a game of a starter's still held asks for a Show.
@@ -299,9 +319,9 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
   const weekShow = !!begunHeld && !!league && weekShowOf(w.tone, { revealEp: revealHere ? w.episode ?? 0 : null, begunHeld: true }) === "week";
   // The part 10 check: in a week that counts, the Show names whose score it shows ("Show Broncos D/ST"), never the whole week.
   const heldNames = live ? (w.mine ?? []).filter((id) => live.players[id]?.state === "held").map((id) => castName(faceIn(g, id), g)) : [];
-  const sportTag = anyLive ? "Live" : nextKick !== null && (live || begunHeld) ? `Next game ${airTime(nextKick)}` : null;
+  const sportTag = anyLive ? "Live" : nextKick !== null && (played || begunHeld) ? `Next game ${airTime(nextKick)}` : null;
   const [tag, ...rest0] = w.label.split(" · ");
-  const rest = sportTag ? [sportTag] : rest0;
+  const rest = behind && played ? [behind] : sportTag ? [sportTag] : rest0;
   const label = w.them ? `Open the matchup: you, ${w.you.record ?? ""}, against ${w.them.name}, ${w.them.record ?? ""}` : "Open your week";
   return (
     <section className="relative px-4 pb-1" data-week-card data-week-tone={w.tone} data-week-kind={w.kind}>
@@ -312,7 +332,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
           </span>
         )}
         <span className="flex min-w-0 items-center gap-1.5 truncate text-row font-semibold text-foreground/85" data-week-tag-words>
-          {anyLive && <i className="size-1.5 flex-none rounded-full bg-live" aria-hidden />}
+          {anyLive && !behind && <i className="size-1.5 flex-none rounded-full bg-live" aria-hidden />}
           {rest.join(" · ")}
         </span>
       </p>
@@ -341,7 +361,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
             <div className="flex min-w-0 flex-col items-center text-center">
               <span className="type-caption grid size-14 place-items-center rounded-[3px] border border-dashed border-edge text-row text-muted-foreground">–</span>
               <b className="type-caption mt-2 text-[22px] leading-[.95] text-muted-foreground">{w.stand === "median" ? (g.categories ? "The others' middle" : "The middle score") : "A bye"}</b>
-              <span className="mt-1 text-detail leading-snug text-muted-foreground">{w.stand === "median" ? (g.categories ? "Odd one out: beat the others' middle in each category" : "Odd one out: beat the others' middle score") : "Nobody to play"}</span>
+              <span className="mt-1 text-detail leading-snug text-muted-foreground">{w.stand === "median" ? oddWords(g, words) : "Nobody to play"}</span>
             </div>
           )}
         </button>
@@ -351,10 +371,21 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
           <b className="type-caption text-[26px] leading-[.95]" data-week-big={w.big ? "" : undefined}>{w.big ?? (w.kind === "solo" ? "Your season" : "You")}</b>
         </button>
       )}
+      {/* The week by category, once it's being played: the contest itself, right under how many each side is taking (the critique: "2" and
+          "7" over ten pairs of names said nothing of what they counted). */}
+      {catsNow && league && w.kind === "matchup" && w.tone === "live" && (
+        <div data-week-cats className="mt-3">
+          <p className="flex items-baseline justify-between gap-2 text-row">
+            <b className="font-semibold">{`You’re taking ${catsNow.won} of ${catsNow.cats.length} categories`}</b>
+            <span className="flex-none text-detail text-muted-foreground">Yours in white</span>
+          </p>
+          <CategoryStrip league={league} cells={catsNow.cats} />
+        </div>
+      )}
       {/* A categories season's last week (part 63's ask, part 64 its place): what it asks of you, under who you play and over ten pairs of
           names, never below them all. */}
       {stake && w.kind === "matchup" && (
-        <p data-week-stake className="mx-auto mt-3 max-w-[340px] text-center text-row">
+        <p data-week-stake className="mx-auto mt-3 max-w-[340px] text-balance text-center text-row">
           <span className="text-muted-foreground">{epLast(words)} </span>
           <b className="font-semibold">{stakeWords(stake, g.categories!.stats.length)}</b>
         </p>
@@ -422,7 +453,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
         // every fantasy app shows your opponent's lineup all week), each row under its owner's name; else theirs in one line.
         <div className="mt-3" data-week-rows>
           {w.them && Array.isArray(w.theirs) && w.theirs.length > 0 && <p className="mb-1 text-badge font-bold uppercase tracking-[0.06em] text-muted-foreground">You</p>}
-          <Starters g={g} faces={w.mine} />
+          <Starters g={g} faces={w.mine} open={league && !w.theirsHidden ? Math.max(0, (g.lineup?.slots ?? 0) - w.mine.length) : 0} />
           {w.them && Array.isArray(w.theirs) && w.theirs.length > 0 ? (
             <div data-week-theirs>
               <p className="mb-1 mt-2.5 text-badge font-bold uppercase tracking-[0.06em] text-muted-foreground">{w.them.name}</p>

@@ -62,7 +62,8 @@ export function stakeWords(stake: { need: number | null; slip: string[] }, n: nu
   if (stake.need !== null) return `Take ${stake.need === n ? `all ${n}` : `${stake.need} of ${n}`} and you win the season`;
   if (!stake.slip.length) return "1st is out of reach";
   const who = stake.slip.map(first);
-  return `You can still win it if ${who.length > 1 ? `${who.slice(0, -1).join(", ")} and ${who.at(-1)} slip` : `${who[0]} slips`}`;
+  // "It" read as this week (lane 6 part 64's critique): the season, by name.
+  return `You win the season only if ${who.length > 1 ? `${who.slice(0, -1).join(", ")} and ${who.at(-1)} slip` : `${who[0]} slips`}`;
 }
 
 /** The same for a row, before the week begins (part 63): "final week: take 8 of 9 to win". */
@@ -622,7 +623,7 @@ export function catsLead(c: GlanceCats): SportGlance | null {
     const them = n.median || !n.against ? "the middle" : first(n.against);
     // The season's last week, still in your hands (lane 6 part 64): the count you need, never only how many there are.
     const need = c.stake?.need ? c.stake.need : null;
-    const said = need !== null ? `${n.won > n.lost ? `ahead of ${them}` : n.won < n.lost ? `behind ${them}` : `level with ${them}`} · ${n.won >= need ? `taking the ${need} you need` : `${n.won} of the ${need} you need`}` : c.stake?.need === 0 ? "you've won the season" : c.stake?.slip.length ? `${n.won > n.lost ? `winning ${n.won} of ${c.n} against ${them}` : n.won < n.lost ? `losing to ${them}, ${n.won} of ${c.n}` : `level with ${them}`} · ${c.stake.slip.map(first).join(" and ")} must slip` : n.won > n.lost ? `winning ${n.won} of ${c.n} against ${them}` : n.won < n.lost ? `losing to ${them} · taking ${n.won} of ${c.n}` : n.won + n.lost === 0 ? `level with ${them} in all ${c.n}` : `level with ${them} · taking ${n.won} of ${c.n}`;
+    const said = need !== null ? `${n.won > n.lost ? `ahead of ${them}` : n.won < n.lost ? `behind ${them}` : `level with ${them}`} · ${n.won >= need ? `taking the ${need} you need` : `${n.won} of the ${need} you need`}` : c.stake?.need === 0 ? "you've won the season" : n.won > n.lost ? `winning ${n.won} of ${c.n} against ${them}` : n.won < n.lost ? `losing to ${them} · taking ${n.won} of ${c.n}` : n.won + n.lost === 0 ? `level with ${them} in all ${c.n}` : `level with ${them} · taking ${n.won} of ${c.n}`;
     const place = placeWords(you.place, (c.records ?? []).filter((r) => r.place === you.place).length > 1);
     return { shape: "place", line: `${place} · ${said}`, chip: ordinal(you.place), watcher: `${place} · ${said}`, fact: said.charAt(0).toUpperCase() + said.slice(1) };
   }
@@ -660,7 +661,9 @@ function endedBy(v: Pick<GameView, "table"> & Partial<Pick<GameView, "categories
   const them = next ?? v.table.find((r) => r.place === 1)!;
   const [a, b] = [you.record, them.record];
   if (!a) return won;
-  if (v.categories?.by === "categories" && b) return next ? `${won} · ${a.wins} categories to ${first(them.name)}'s ${b.wins}` : `${won} · ${b.wins} categories to your ${a.wins}`;
+  // A tie counts half, as the season's graph counts it.
+  const worth = (r: { wins: number; ties: number }) => num(r.wins + r.ties / 2);
+  if (v.categories?.by === "categories" && b) return next ? `${won} · ${worth(a)} categories to ${first(them.name)}'s ${worth(b)}` : `${won} · ${worth(b)} categories to your ${worth(a)}`;
   return `${won} · you went ${a.wins}–${a.losses}${a.ties ? `–${a.ties}` : ""}`;
 }
 

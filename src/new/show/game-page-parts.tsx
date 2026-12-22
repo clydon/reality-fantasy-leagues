@@ -1,5 +1,6 @@
 "use client";
 
+import { weekFor } from "@/lib/sports/categories-view";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { timesWords } from "@/lib/game/game-plays";
 import { epName } from "@/lib/game/show-words";
@@ -580,6 +581,9 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
   // part 59's critique): the total alone.
   const eps = one && !tiles && p.kind === "points" && g.last != null && g.from === g.last ? [] : p.episodes;
   const cols = eps.length + (p.next ? 1 : 0);
+  // A categories season is its categories, so a week's square says how many they took, never a W a lower place had more of (lane 6 part
+  // 64's critique: three W's sat under two).
+  const catsTook = p.kind === "result" && g.categories?.by === "categories" ? new Map(all.flatMap((s) => eps.flatMap((n) => ((w) => (w ? [[`${s.playerId}|${n}`, String(w.won)] as const] : []))(weekFor(g.categories!, s.playerId, n))))) : null;
   const many = cols > (every ? 5 : tiles ? 6 : VISIBLE + 1);
   // The tiles fill the room exactly, so a scrolled grid never shows a sliver of a column at its edge.
   const [room, setRoom] = useState<number | null>(null);
@@ -697,7 +701,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
                   <div data-restack={s.playerId} data-row-out={s.out && p.kind !== "result" ? "" : undefined} className={`grid ${RH} ${line} ${s.you && !tiles ? "bg-secondary" : ""} ${tiles ? "items-center" : ""} ${s.out && p.kind !== "result" ? "[&>*]:opacity-55" : ""}`} style={{ gridTemplateColumns: tmpl, columnGap: tiles ? 3 : undefined }}>
                     {sq.map((x) => (
                       <button key={x.episode} type="button" data-square={`${s.playerId}:${x.episode}`} data-late={x.late ? "" : undefined} aria-label={`${s.name}, ${epName(words, x.episode, "long")}${x.result ? `: ${x.result.r === "W" ? "won" : x.result.r === "L" ? "lost" : "tied"}` : x.pick?.id ? `: picked ${g.cast.find((c) => c.id === x.pick!.id)?.name ?? "someone"}${x.pick.correct === true ? ", stayed" : x.pick.correct === false ? ", went home" : ""}` : x.points !== null && x.points !== undefined ? `: ${num(x.points)} points` : ""}${x.late ? `. ${LATE_SET}` : ""}`} onClick={() => square(s.playerId, x.episode)} className={`nd-press relative grid place-items-center ${!tiles && x.episode === latest ? (s.you ? "bg-input/45" : "bg-secondary/60") : ""}`}>
-                        {tiles ? <Tile g={g} x={x} lone={lone.has(x.episode)} bare={every} tall={twoPicks} ink={said} /> : <Cell g={g} x={x} />}
+                        {tiles ? <Tile g={g} x={x} lone={lone.has(x.episode)} bare={every} tall={twoPicks} ink={said} /> : <Cell g={g} x={x} says={catsTook?.get(`${s.playerId}|${x.episode}`)} />}
                         {x.late && <LateMark className="right-px top-px" />}
                       </button>
                     ))}
@@ -753,7 +757,7 @@ export function SeasonGrid({ g, m, words, due, drill, tiles = false, onPerson, h
         </button>
       )}
       <p className="mt-2.5 text-detail leading-[1.4] text-muted-foreground">
-        {held ? held : projBefore ? "Projected points: each player's projected stats at this game's scoring." : g.early != null && g.categories ? `This ${words.episode.toLowerCase()} counts once its final box scores are in.` : g.early != null && g.last != null && g.early === g.last ? `Points so far, as the plays come in: the final box score settles them.${projDuring ? " Under each, what they were projected." : ""}` : p.episodes.length || p.kind === "staged" ? null : m.phase === "before" ? `It fills in from the first ${words.episode.toLowerCase()} with results, as far as you've watched.` : "Nothing counted yet, as far as you've watched."}
+        {held ? held : catsTook ? `How many categories each took. The most over the season wins; a tie counts half.${g.early != null ? ` This ${words.episode.toLowerCase()} counts once its final box scores are in.` : ""}` : projBefore ? "Projected points: each player's projected stats at this game's scoring." : g.early != null && g.last != null && g.early === g.last ? `Points so far, as the plays come in: the final box score settles them.${projDuring ? " Under each, what they were projected." : ""}` : p.episodes.length || p.kind === "staged" ? null : m.phase === "before" ? `It fills in from the first ${words.episode.toLowerCase()} with results, as far as you've watched.` : "Nothing counted yet, as far as you've watched."}
         {[m.couch.note, m.couch.players > all.length ? `${m.couch.players} playing` : null].filter(Boolean).map((x) => ` ${x}.`)}
         {provisionalKey(g, words) && (
           <span data-provisional-key className="mt-1 block">
@@ -911,14 +915,14 @@ function Tile({ g, x, lone = true, bare = false, tall = false, ink = false }: { 
 }
 
 /** One square, by kind: a pick's face (right or wrong), W or L, the points (the week's best bright), a running total, who's left. */
-function Cell({ g, x }: { g: GameView; x: Square }) {
+function Cell({ g, x, says }: { g: GameView; x: Square; /** What it says in place of W or L (a categories week: how many they took). */ says?: string }) {
   const k = g.plays.kind;
   if (k === "pick") return x.pick ? <NightCell g={g} pk={x.pick} /> : <span className="text-detail text-muted-foreground">–</span>;
   if (k === "result") {
     if (!x.result) return <span className="text-detail text-muted-foreground">–</span>;
     // Waiting on a late move (someone playing at their own pace): not won or lost yet.
     if (x.waiting) return <b data-waiting className="type-num grid size-6 place-items-center rounded-[2px] border border-dashed border-edge text-num-row text-muted-foreground">…</b>;
-    return <b className={`type-num grid size-6 place-items-center rounded-[2px] text-num-row ${x.result.r === "W" ? "bg-good text-good-foreground" : "bg-input text-foreground"}`}>{x.result.r}</b>;
+    return <b className={`type-num grid size-6 place-items-center rounded-[2px] text-num-row ${x.result.r === "W" ? "bg-good text-good-foreground" : "bg-input text-foreground"}`} aria-label={says ? `${x.result.r === "W" ? "won" : x.result.r === "L" ? "lost" : "tied"}, took ${says}` : undefined}>{says ?? x.result.r}</b>;
   }
   if (g.plays.blocks.includes("boots") && x.held && x.points !== null) {
     return (
