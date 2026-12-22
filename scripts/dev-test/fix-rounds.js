@@ -3,6 +3,10 @@
 // game's own state, its totals and places, every result and house ruling. "Exactly as it was" is that picture.
 //
 //   undo      a result taken out, put in and changed, one at a time: only this season's games move, and Undo brings every state back
+//   add       every moment and way out the page lists, put in on someone still in: it lands, each game scores as its own state does with that one
+//             moment in it (as research brings it), and Undo takes it out again; and one research brought, taken out and put in by hand
+//   others    on every episode, two unrelated moments put in, one taken out after them, then each undone: nothing changes but those (an episode
+//             filled in after it was final had all its one-source results held back by the second)
 //   doubted   a result the answers disagree on, held out of the games: put in, then undone, it's out again
 //   exit      someone else went home on the last episode with results, whoever is on the most teams (a lineup, a pool pick or a waiver week still
 //             open for the next one): no error, no team left broken, and Undo brings back every lineup, team and pick
@@ -189,6 +193,97 @@ function tableOf(state) {
       if (id) await back(id);
     }
     await asItWas(was, `${kinds.length} taken out, ${kinds.length} put in, one changed, each undone`);
+  });
+
+  await section("add", async () => {
+    const was = await picture();
+    const sc = (await boss("GET", `/api/seasons/${season}/record/${EP}`)).body;
+    const on = await facts(EP);
+    const gone = new Set((await q("SELECT castaway_name AS name FROM season_decisions WHERE season_id = $1 AND kind = 'elimination' AND status = 'accepted' AND episode_number <= $2", [season, EP])).map((r) => r.name));
+    const cast = (await q("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY name", [season])).map((c) => c.name).filter((n) => !gone.has(n));
+    const raw = Object.fromEntries((await q("SELECT id, state FROM leagues WHERE id = ANY($1::uuid[])", [games.map((g) => g.id)])).map((r) => [r.id, r.state]));
+    let landed = 0;
+    let scored = 0;
+    const refused = [];
+    const kinds = [...new Set([...Object.keys(sc.labels), ...arg("types").split(",").filter(Boolean)])];
+    const exits = (sc.waysOut ?? []).map((w) => `out:${sc.labels[w] ?? w}`);
+    for (const type of [...kinds, ...exits]) {
+      const who = cast.find((n) => !on.some((f) => f.name === n && f.type === type));
+      const r = await run({ action: "send", hand: true, episode: EP, verb: "add", about: { type, names: [who] }, takes: [], puts: [{ name: who, type }] });
+      if (r.status !== 200) { refused.push(`${type}: ${r.status} ${r.body.error ?? ""}`); continue; }
+      landed++;
+      const now = await picture();
+      const m = moved(was, now);
+      if (m.length) scored++;
+      const wrong = type.startsWith("out:") ? [] : games.filter((g) => {
+        const s = JSON.parse(JSON.stringify(raw[g.id]));
+        const e = s.episodes.find((x) => x.number === EP);
+        const c = s.castaways.find((x) => x.name === who);
+        const known = s.settings.format?.events?.some((x) => x.id === type) ?? true;
+        if (e && c && known && !(S.startEpisode(s) > EP)) e.scoringEvents.push({ id: "x", castawayId: c.id, type });
+        return !same(tableOf(s), now.tables[g.id]);
+      }).map((g) => g.id.slice(0, 8));
+      if (wrong.length || !inSeason(was, now)) check(false, `${type}: each game scores as it does with that one moment in it`, { wrong, m });
+      if (DETAIL) console.log(`      ${type}: ${m.join("; ") || "no points"}`);
+      const b = await back(r.body.id);
+      const end = await picture();
+      if (b.status !== 200 || !same(was.tables, end.tables) || !same(was.results, end.results)) check(false, `${type}: undone, it's out again`, [b.status, moved(was, end)]);
+    }
+    check(landed > 0, `${landed} of ${kinds.length + exits.length} kinds and ways out landed, ${scored} of them moved somebody's points`);
+    for (const x of refused) console.log(`      refused: ${x}`);
+    const mine = new Set((await q("SELECT DISTINCT COALESCE(applied->>'eventType', event_type) AS t FROM season_decisions WHERE season_id = $1 AND kind = 'event' AND status = 'accepted'", [season])).map((r) => r.t));
+    check(!refused.some((x) => mine.has(x.split(":")[0])), "none of them is a kind the season has results of");
+    // One research brought: out, then in by hand, and every game is where it was.
+    for (const f of [...new Map(on.filter((x) => x.kind === "event").map((x) => [x.type, x])).values()]) {
+      const a = await hand({ episode: EP, verb: "remove", about: { type: f.type, names: [f.name] }, takes: [{ id: f.id, name: f.name, type: f.type }], puts: [] });
+      const b = await hand({ episode: EP, verb: "add", about: { type: f.type, names: [f.name] }, takes: [], puts: [{ name: f.name, type: f.type }] });
+      const now = await picture();
+      if (!same(was.tables, now.tables)) check(false, `${f.type}: put in by hand, it scores as research's did`, moved(was, now));
+      await back(b);
+      await back(a);
+    }
+    await asItWas(was, "each kind the episode has, out and put in by hand scores as research's did; all undone");
+  });
+
+  await section("others", async () => {
+    const was = await picture();
+    const cast = (await q("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY name DESC", [season])).map((c) => c.name);
+    let ran = 0;
+    const behind = [];
+    for (let ep = 1; ep <= last; ep++) {
+      const on = await facts(ep);
+      const types = [...new Set(on.filter((f) => f.kind === "event").map((f) => f.type))].sort();
+      const touched = new Set();
+      const ids = [];
+      let no = null;
+      for (const type of types) {
+        if (ids.length === 2 || no) break;
+        const name = cast.find((n) => !on.some((f) => f.name === n && f.type === type));
+        if (!name) continue;
+        const r = await run({ action: "send", hand: true, episode: ep, verb: "add", about: { type, names: [name] }, takes: [], puts: [{ name, type }] });
+        if (r.status !== 200) { if (r.status === 403) no = r; continue; }
+        ids.push(r.body.id);
+        touched.add(`${name}|${type}`);
+      }
+      if (no) { behind.push(ep); continue; }
+      if (ids.length < 2) continue;
+      ran++;
+      const f = on.find((x) => x.kind === "event");
+      ids.push(await hand({ episode: ep, verb: "remove", about: { type: f.type, names: [f.name] }, takes: [{ id: f.id, name: f.name, type: f.type }], puts: [] }));
+      touched.add(`${f.name}|${f.type}`);
+      const others = (a, b) => [...new Set([...Object.keys(a.results), ...Object.keys(b.results)])].filter((id) => !same(a.results[id], b.results[id])).filter((id) => { const x = b.results[id] ?? a.results[id]; return !touched.has(`${x.castaway_name}|${x.event_type}`); });
+      const bad3 = others(was, await picture());
+      if (bad3.length) check(false, `Episode ${ep}: three fixes change three results`, { others: bad3.length, of: on.length });
+      // Each undone in turn: what's left standing is still all that's changed.
+      while (ids.length) {
+        const r = await back(ids.pop());
+        const o = others(was, await picture());
+        if (r.status !== 200 || o.length) check(false, `Episode ${ep}: undone, with ${ids.length} still standing, nothing else changes`, { status: r.status, others: o.length });
+      }
+      const now = await picture();
+      if (!same(was.results, now.results) || !same(was.tables, now.tables)) check(false, `Episode ${ep}: all undone, every result and total is what it was`, { results: paths(was.results, now.results).length, points: moved(was, now) });
+    }
+    check(ran > 0, `${ran} of ${last} episodes: two put in and one taken out, each undone${behind.length ? ` (still behind on ${behind.join(", ")}, an own-pace game)` : ""}`);
   });
 
   await section("doubted", async () => {
