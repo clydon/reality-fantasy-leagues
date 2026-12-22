@@ -203,8 +203,8 @@ and only the game lacks it, Add says "Here already". It should offer Make every 
 - **Home opened again within a minute isn't asked for again** (its reads' own minute, as it is live): a show's pages are, however lately they were kept (kept-reads.tsx `putBack`). [XS · speed]
 
 **667. Fixing a result: what the long checks found and left** (2026-12-22; release 3; scripts/dev-test/fix-rounds.js, check-result-fixes.js). What they found that was wrong for a person is fixed; these stand:
-- **What an admin decides on the desk still holds an older episode's other results back** (one result decided, or Accept all: community-results.ts `decidedOn`): on an episode filled in by one late look it counts as the
-  episode having had its results, so the next answer or flag there sends every other result out for a second look, as a fix did (The Traitors 3). Live now; a fix never does it any more. [S · needs a decision: should it count?]
+- **A result decided on the desk held an older episode's other results back too** (The Traitors 3, live now): fixed on branch `settle-by-hand`, not in release 3 (PLAN-results-settle.md, "Two looks after final"; check-settle-order.js).
+  Before it merges: read on a copy of production which of Survivor 51's Episodes 1 to 3 were decided on exits only.
 - **An episode with only who went home in stays early, however many moments people add to it** (season-decisions.ts `momentsFixed`): it's final once its full results are in, or from the desk. A couch that types a whole
   episode in on the Episodes tab has no way to say that's all of it. [S · design]
 - **A waiver week that ran while a wrong fix was in** isn't run again when the fix is undone: whoever got whom by it keeps them. [M · needs the user: run it again, or say so]

@@ -6,7 +6,7 @@ import StateLogic from "@/lib/game/state-logic.js";
 import { researchItems } from "@db/episode-research.js";
 import { canonicalName, OF_A_FIX, seasonCastState } from "@db/season-decisions.js";
 import { seasonFormat } from "@db/season-rule-changes.js";
-import { hadResultsBy, settleEpisode, sourcesLine, type Covers, type FactInput, type FactOutcome, type FactStatus, type Flag, type Submission } from "@/lib/game/fact-status";
+import { firstDecided, hadResultsBy, isExitKind, settleEpisode, sourcesLine, type Covers, type Decided, type DecisionChange, type FactInput, type FactOutcome, type FactStatus, type Flag, type Submission } from "@/lib/game/fact-status";
 import type { LeagueState } from "@/lib/game/types";
 import { questionsGame } from "@/lib/game/game-spec/schema.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
@@ -308,22 +308,69 @@ interface FactRow {
   locked: boolean;
 }
 
-/** Whether an admin decided a result of the episode (classic's, or one on the desk): one that's locked, and not only by a fix. Every fix standing keeps
- *  how it found what it locked (its line in the desk's History), so its own locks are the ones it found open. */
-async function decidedOn(db: PoolClient | typeof pool, seasonId: string, episode: number): Promise<boolean> {
-  const { rows } = await db.query(
-    `SELECT 1 FROM season_decisions d WHERE d.season_id = $1 AND d.episode_number = $2 AND d.locked_at IS NOT NULL
-        AND NOT EXISTS (SELECT 1 FROM admin_changes c CROSS JOIN LATERAL jsonb_array_elements(c.undo->'list') AS x
-                         WHERE c.entity = 'season' AND c.entity_id = $3 AND c.undo->>'type' = 'fix' AND c.undone_at IS NULL
-                           AND x->>'id' = d.id::text AND x->'before'->>'locked_at' IS NULL)
-      LIMIT 1`,
-    [seasonId, episode, seasonId]
+type Db = PoolClient | typeof pool;
+
+/** When a person first decided a result of the episode (classic's, or one on the desk), who went home apart from the moments: what it had when a later
+ *  answer came (fact-status.ts). A fix's lock isn't one, nor a result left to the answers again, nor what's about a person and not the episode (a property,
+ *  something they hold). Every change standing on a result keeps how it found it (the desk's History), so one decided twice was decided the first time. */
+async function decidedFrom(db: Db, seasonId: string, episode: number): Promise<Decided> {
+  const { rows } = await db.query<{ kind: string; at: Date; changes: { fix: boolean; reopen: boolean; was: string | null }[] }>(
+    `SELECT d.kind, d.locked_at AS at,
+            COALESCE((SELECT jsonb_agg(jsonb_build_object('fix', c.undo->>'type' = 'fix', 'reopen', c.action = 'reopen', 'was', b.was) ORDER BY c.created_at)
+                        FROM admin_changes c
+                        CROSS JOIN LATERAL (SELECT c.undo->'before'->>'locked_at' AS was WHERE c.entity = 'fact'
+                                            UNION ALL
+                                            SELECT x->'before'->>'locked_at' FROM jsonb_array_elements(CASE WHEN jsonb_typeof(c.undo->'list') = 'array' THEN c.undo->'list' END) AS x WHERE c.entity = 'season' AND x->>'id' = d.id::text) AS b
+                       WHERE c.undone_at IS NULL
+                         AND ((c.entity = 'fact' AND c.entity_id = d.id::text) OR (c.entity = 'season' AND c.entity_id = d.season_id::text AND c.undo->>'type' IN ('fix', 'facts')))), '[]'::jsonb) AS changes
+       FROM season_decisions d WHERE d.season_id = $1 AND d.episode_number = $2 AND d.locked_at IS NOT NULL AND d.kind NOT IN ('prop', 'holding')`,
+    [seasonId, episode]
   );
-  return rows.length > 0;
+  const out: Decided = { exits: null, moments: null };
+  for (const r of rows) {
+    const at = firstDecided(r.at.getTime(), r.changes.map((c): DecisionChange => ({ ...c, was: c.was === null ? null : Date.parse(c.was) })));
+    const kind = isExitKind(r.kind) ? "exits" : "moments";
+    if (at !== null && (out[kind] === null || at < out[kind])) out[kind] = at;
+  }
+  // Only who went home was decided, and its games have their moments already, from before results were shared: they had them then too.
+  if (out.exits !== null && (out.moments === null || out.moments > out.exits) && (await momentsOfOwn(db, seasonId, episode))) out.moments = out.exits;
+  return out;
+}
+
+/** Whether the episode's moments stand in a game from before results were shared: a game's own (nothing the season gave it), or the season's as classic
+ *  left it (accepted, with no status since no answer has reported it). Neither keeps when. */
+async function momentsOfOwn(db: Db, seasonId: string, episode: number): Promise<boolean> {
+  const { rows } = await db.query<{ own: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = $1 AND d.episode_number = $2 AND d.status = 'accepted' AND d.fact_status IS NULL AND d.kind NOT IN ('elimination', 'noexit'))
+         OR EXISTS (SELECT 1 FROM leagues l JOIN shows s ON s.slug = l.settings->>'showId' JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
+                      CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(l.state->'episodes') = 'array' THEN l.state->'episodes' END) AS e CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(e->'scoringEvents') = 'array' THEN e->'scoringEvents' END) AS v
+                     WHERE ss.id = $1 AND l.deleted_at IS NULL AND (e->>'number')::int = $2
+                       AND NOT EXISTS (SELECT 1 FROM league_applied_decisions a WHERE a.league_id = l.id AND a.detail->>'eventId' = v->>'id' AND a.detail->'preexisting' IS NULL)) AS own`,
+    [seasonId, episode]
+  );
+  return rows[0].own;
+}
+
+/** When each of these answers' senders first said what it says, the way it says it, by answer and result: one asked again takes the place of that sender's
+ *  earlier one, withdrawn in the same moment (submitIn's `replaces`), so what it repeats was said then. */
+async function firstSaid(db: Db, key: { showId: string; season: number }, episode: number, answers: string[]): Promise<Map<string, number>> {
+  const { rows } = await db.query<{ answer: string; decision: string; at: Date }>(
+    `WITH RECURSIVE was AS (
+       SELECT id AS answer, id, source, submitted_by, couch_id, researched_at FROM episode_research WHERE id = ANY($4::uuid[])
+       UNION
+       SELECT w.answer, e.id, e.source, e.submitted_by, e.couch_id, e.researched_at FROM was w JOIN episode_research e
+         ON e.show_id = $1 AND e.season_number = $2 AND e.episode_number = $3 AND e.source = w.source AND e.withdrawn_at = w.researched_at
+        AND e.submitted_by IS NOT DISTINCT FROM w.submitted_by AND e.couch_id IS NOT DISTINCT FROM w.couch_id
+     )
+     SELECT w.answer, f.decision_id AS decision, min(w.researched_at) AS at
+       FROM was w JOIN fact_sources f ON f.research_id = w.id JOIN fact_sources now ON now.research_id = w.answer AND now.decision_id = f.decision_id AND now.method = f.method GROUP BY 1, 2`,
+    [key.showId, key.season, episode, answers]
+  );
+  return new Map(rows.map((r) => [`${r.answer}|${r.decision}`, r.at.getTime()]));
 }
 
 /** Everything one episode's facts are settled from: the facts, the submissions that count, their sources and flags. */
-async function inputsFor(db: PoolClient | typeof pool, seasonId: string, key: { showId: string; season: number }, episode: number, opts: { locked?: boolean } = {}) {
+async function inputsFor(db: Db, seasonId: string, key: { showId: string; season: number }, episode: number, opts: { locked?: boolean } = {}) {
   const { rows: facts } = await db.query<FactRow>(
     `SELECT id, kind, castaway_name, method, event_type, status, fact_status, locked_at IS NOT NULL AS locked
        FROM season_decisions
@@ -351,10 +398,13 @@ async function inputsFor(db: PoolClient | typeof pool, seasonId: string, key: { 
   );
   const submissions: Submission[] = subs.map((s) => ({ id: s.id, key: s.key, at: s.at.getTime(), covers: s.covers ?? { only: true }, fix: s.fix }));
   // The two looks after final (fact-status.ts, docs/PLAN-results-settle.md): the episode's final time (noon the day after it
-  // airs), and whether it had results by then (hadResultsBy): an answer from before it, or a result an admin decided (classic's, whenever).
+  // airs), whether it had results by then (an answer from before it), and for the bot's answers since, what a person had decided when each came.
   const finalIso = finalAtOf((await seasonSchedules([seasonId])).get(seasonId))(episode);
   const finalAt = finalIso ? Date.parse(finalIso) : null;
-  const hadResults = hadResultsBy(finalAt, submissions, false) || (finalAt !== null && (await decidedOn(db, seasonId, episode)));
+  const hadResults = hadResultsBy(finalAt, submissions);
+  const late = finalAt !== null && !hadResults ? submissions.filter((s) => s.key.startsWith("bot:") && s.at > finalAt).map((s) => s.id) : [];
+  const decided = late.length ? await decidedFrom(db, seasonId, episode) : { exits: null, moments: null };
+  const first = decided.exits !== null || decided.moments !== null ? await firstSaid(db, key, episode, late) : new Map<string, number>();
   const inputs: FactInput[] = facts.map((f) => ({
     id: f.id,
     kind: f.kind,
@@ -363,10 +413,10 @@ async function inputsFor(db: PoolClient | typeof pool, seasonId: string, key: { 
     live: f.status === "accepted",
     factStatus: f.fact_status,
     locked: f.locked,
-    sources: sources.filter((s) => s.decision_id === f.id).map((s) => ({ researchId: s.research_id, method: s.method, confidence: s.confidence })),
+    sources: sources.filter((s) => s.decision_id === f.id).map((s) => ({ researchId: s.research_id, method: s.method, confidence: s.confidence, first: first.get(`${s.research_id}|${f.id}`) })),
     flags: flags.filter((x) => x.decision_id === f.id).map((x) => ({ id: x.id, status: x.status, at: x.created_at.getTime() })),
   }));
-  return { facts, subs, submissions, inputs, flags, when: { finalAt, hadResults } };
+  return { facts, subs, submissions, inputs, flags, when: { finalAt, hadResults, decided } };
 }
 
 /** Settles one episode's facts again from their sources and flags, and writes what moved. Inside the caller's transaction. `only`: these facts and
