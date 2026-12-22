@@ -1,9 +1,11 @@
 // A fix to an episode's results, end to end on the real routes (src/lib/server/result-fixes.ts; docs/PLAN-episodes-tab.md part 2), with a
 // stand-in bot (fake-bot.js): what it would do before it's sent (and nothing written), sent and agreed with, in part, kept, couldn't tell,
 // the bot away, carried to ChatGPT, taken back, joined, by hand, overruled both ways, in one game only and back, a second opinion; two fixes to one
-// result, undone in either order and at once; one the answers disagree on, put in and back out; everything the page lists is taken (`kinds`: on any
-// stage, --stage=traitors and below-deck too); a guess from someone behind; who's told of each (part 3: the bell's rows, once, never someone behind);
-// and who may do which. Every total and every result is as it was at the end.
+// result, undone in either order and at once; one the answers disagree on, put in and back out; an episode that came from one late look, fixed twice,
+// where every other result stays exactly as it was, and one with only who went home in, which stays early (`alone`, `early`: every row, every total and
+// every game's own state counted); everything the page lists is taken (`kinds`: on any stage, --stage=traitors and below-deck too); a guess from someone
+// behind; who's told of each (part 3: the bell's rows, once, never someone behind); and who may do which. Every total and every result is as it was at
+// the end.
 //
 //   node scripts/dev-test/episodes-lab-world.js up --stage=complete
 //   BASE=http://localhost:3031 node scripts/dev-test/check-result-fixes.js [--only=sent,link]
@@ -17,6 +19,7 @@ const { api, BASE } = require("./browser");
 const Fake = require("./fake-bot");
 const S = require("../../src/lib/game/state-logic.js");
 const { seasonFormat } = require("../../db/season-rule-changes.js");
+const Bot = require("../../db/bot-research.js");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("a local database only");
@@ -317,14 +320,254 @@ const [KRISTIN, CRISTIAN, JELLY] = ["Kristin Flickinger", "Cristian Chavez", "Je
       }
     });
 
+    // A fix changes what it says and nothing else (docs/PLAN-episodes-tab.md, part 2's rules): the next two rounds count everything, not only what they
+    // expect. Every row of the season's results whole, every flag, and every game's own state, what's in it and its totals.
+    const [season] = (await pool.query("SELECT show_id, season_number FROM show_seasons WHERE id = $1", [W.seasonId])).rows;
+    const cast = (await pool.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY name", [W.seasonId])).rows.map((c) => c.name);
+    const text = (r) => r && JSON.stringify(Object.entries(r).sort());
+    const rows = async () => new Map((await pool.query("SELECT id, to_jsonb(d) - 'created_at' AS r FROM season_decisions d WHERE season_id = $1", [W.seasonId])).rows.map((x) => [x.id, x.r]));
+    /** A game's state without its results' ids or their order: one put back is filed afresh, last. */
+    const LISTS = new Set(["scoringEvents", "events", "groups", "exiled", "roles"]);
+    const plain = (x, at = "") => {
+      if (Array.isArray(x)) return LISTS.has(at) ? x.map((v) => { const o = plain(v); delete o.id; return o; }).sort((p, q) => (JSON.stringify(p) < JSON.stringify(q) ? -1 : 1)) : x.map((v) => plain(v));
+      return x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, plain(x[k], k)])) : x;
+    };
+    const whole = async () => {
+      const games = (await pool.query("SELECT name, state FROM leagues WHERE state->'settings'->>'showId' = $1 AND deleted_at IS NULL ORDER BY id", [W.show.slug])).rows.map((l) => ({ name: l.name, state: S.migrateLeagueState(l.state) }));
+      return {
+        rows: await rows(),
+        flags: JSON.stringify((await pool.query("SELECT id, status, settled_at, told_at FROM fact_disputes WHERE season_id = $1 ORDER BY id", [W.seasonId])).rows),
+        totals: Object.fromEntries(games.flatMap((g) => S.computeScores(g.state).map((q) => [`${g.name}|${g.state.players.find((y) => y.id === q.playerId)?.name}`, Math.round(q.total * 100) / 100]))),
+        results: Object.fromEntries(games.map((g) => [g.name, g.state.episodes.flatMap((e) => ["events", "scoringEvents", "exiled", "groups"].flatMap((k) => (e[k] ?? []).map((x) => `${e.number} ${k} ${x.castawayId} ${x.type ?? x.method ?? x.tribeId ?? ""} ${x.units ?? ""}`)))])),
+        stages: Object.fromEntries(games.map((g) => [g.name, g.state.episodes.map((e) => `${e.number} ${S.EpisodeLogic.resultsStage(e)}`)])),
+        states: Object.fromEntries(games.map((g) => [g.name, JSON.stringify(plain(g.state))])),
+      };
+    };
+    /** Every row that isn't what it was, but for one a fix made and its Undo left rejected (there was none). */
+    const moved = (a, b) => [...new Set([...a.rows.keys(), ...b.rows.keys()])].filter((id) => text(a.rows.get(id)) !== text(b.rows.get(id)) && !(!a.rows.has(id) && b.rows.get(id)?.status === "rejected"));
+    /** How many results differ, in each game. */
+    const inGames = (a, b) => Object.keys(b.results).map((g) => [...a.results[g].filter((x) => !b.results[g].includes(x)), ...b.results[g].filter((x) => !a.results[g].includes(x))].length);
+    const named = (x, ids) => ids.map((id) => ((r) => `Ep ${r?.episode_number} ${r?.castaway_name} ${r?.event_type || r?.kind} ${r?.status}/${r?.fact_status}`)(x.rows.get(id))).sort();
+    const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const like = (a, b) => !moved(a, b).length && a.flags === b.flags && eq(a.totals, b.totals) && eq(a.states, b.states);
+    const off = (a, b) => [named(b, moved(a, b)).slice(0, 8), Object.keys(b.totals).filter((k) => b.totals[k] !== a.totals[k]), Object.keys(b.states).filter((g) => a.states[g] !== b.states[g])];
+    /** Exactly `n` of the season's results differ, `n` in every game, and nothing else of the episode's. */
+    const only_ = (a, b, n) => moved(a, b).length === n && inGames(a, b).every((x) => x === n) && a.flags === b.flags && eq(a.stages, b.stages);
+    /** An episode's rows as they were, by hand (every game follows at the next sync), and its flags gone. */
+    const reset = async (to, ep) => {
+      await pool.query("DELETE FROM fact_disputes WHERE season_id = $1 AND episode_number = $2", [W.seasonId, ep]);
+      for (const [id, r] of await rows()) {
+        const was = to.rows.get(id);
+        if (!was) await pool.query("DELETE FROM season_decisions WHERE id = $1", [id]);
+        else if (text(was) !== text(r))
+          await pool.query(
+            `UPDATE season_decisions d SET (status, fact_status, method, units, jury_votes, applied, locked_at, locked_by, decided_at, decided_by, sources, post_merge, confidence, from_research)
+               = (r.status, r.fact_status, r.method, r.units, r.jury_votes, r.applied, r.locked_at, r.locked_by, r.decided_at, r.decided_by, r.sources, r.post_merge, r.confidence, r.from_research)
+               FROM jsonb_populate_record(NULL::season_decisions, $2::jsonb) AS r WHERE d.id = $1`,
+            [id, JSON.stringify(was)]
+          );
+      }
+    };
+    /** An episode given answers of its own, and put back as it was after. */
+    const withLooks = async (ep, fn) => {
+      const orig = await whole();
+      const looks = [];
+      const look = async (source, covers, at) => {
+        looks.push((await pool.query("INSERT INTO episode_research (show_id, season_number, episode_number, payload, provenance, source, covers, researched_at) VALUES ($1, $2, $3, '{}', '{\"zt\": true}', $4, $5::jsonb, $6) RETURNING id", [season.show_id, season.season_number, ep, source, JSON.stringify(covers), at])).rows[0].id);
+        return looks.at(-1);
+      };
+      try {
+        await fn(look, orig);
+      } finally {
+        await pool.query("DELETE FROM fact_sources WHERE research_id = ANY($1::uuid[])", [looks]);
+        await pool.query("DELETE FROM episode_research WHERE id = ANY($1::uuid[]) OR (show_id = $2 AND season_number = $3 AND episode_number = $4 AND source = 'hand')", [looks, season.show_id, season.season_number, ep]);
+        await reset(orig, ep);
+        await match(ep);
+      }
+    };
+    /** Every game brought along with an episode's results (the desk's Make every game match). */
+    const match = (ep) => onDesk((_, desk) => desk.call("POST", `/api/desk/seasons/${W.seasonId}/episodes/${ep}`, { match: true }));
+    /** Alex on the desk for a round: `fn(check, desk)`, where a check there answers how to undo it. */
+    const onDesk = async (fn) => {
+      const was = (await pool.query('UPDATE "user" SET role = $2 WHERE id = $1 RETURNING (SELECT role FROM "user" WHERE id = $1) AS role', [W.users.alex, "admin"])).rows[0].role;
+      try {
+        const desk = await api({ user: "zt_nd_alex", pass: "zt-pass-12345", headers });
+        await fn(async (ep, body) => {
+          const r = await desk.call("POST", `/api/desk/seasons/${W.seasonId}/episodes/${ep}/check`, { add: [], remove: [], tell: false, ...body });
+          if (r.status !== 200) throw new Error(`the desk's check was refused: ${JSON.stringify(r)}`);
+          return () => desk.call("POST", `/api/desk/changes/${r.body.changeId}/undo`, {});
+        }, desk);
+      } finally {
+        await pool.query('UPDATE "user" SET role = $2 WHERE id = $1', [W.users.alex, was]);
+      }
+    };
+    /** What our bot's tie-break waits on for an episode, and when it would ask. */
+    const tiebreak = async (ep) => ((q) => JSON.stringify([q ?? null, q ? Bot.tiebreakNext(q) : null]))((await Bot.tiebreakQuestions(pool, W.seasonId)).find((q) => q.episode === ep));
+
+    // On an episode filled in by one late look (nearly every older one), a lock counted as the episode having had its results, so the next thing to
+    // settle it held all the rest of it back (The Traitors 3, 2026-12-22). Episode 10 made such a one: every result on it reported once, by the bot,
+    // weeks after it was final; one person's split by a second look, one of theirs held out by it; one more left waiting, which only an ordinary settle
+    // may let in. Then a fix and a second unrelated one, on the tab and on the desk, their Undos in both orders; one in one game only; and an ordinary
+    // settle (a flag on something else) with a fix there, sent as far as anyone can tell the night it aired.
+    await run("alone", () =>
+      withLooks(10, async (look) => {
+        const N = 10;
+        const all = (await record()).facts.filter((f) => f.ep === N && f.kind === "event");
+        const split = all.find((f) => all.filter((x) => x.name === f.name).length > 1).name;
+        const without = (type) => cast.find((n) => !all.some((f) => f.name === n && f.type === type) && n !== split);
+        const catchup = await look("catchup", { people: cast, kinds: null }, "2026-12-10T12:00:00Z");
+        await look("tiebreak", { people: [split], kinds: ["event"] }, "2026-12-11T12:00:00Z");
+        const put = (name, type, status, fact) => pool.query("INSERT INTO season_decisions (season_id, episode_number, post_merge, kind, castaway_name, event_type, from_research, status, fact_status) VALUES ($1, $2, true, 'event', $3, $4, true, $5, $6)", [W.seasonId, N, name, type, status, fact]);
+        await pool.query("UPDATE season_decisions SET fact_status = CASE WHEN kind = 'event' AND castaway_name = $3 THEN 'disputed' ELSE 'reported' END WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted'", [W.seasonId, N, split]);
+        await put(split, "idolFound", "pending", "disputed");
+        await put(without("wentOnJourney"), "wentOnJourney", "pending", "reported");
+        await pool.query("INSERT INTO fact_sources (decision_id, research_id, method) SELECT id, $3, method FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND status IN ('accepted', 'pending')", [W.seasonId, N, catchup]);
+        const start = await whole();
+        const asks = await tiebreak(N);
+        const late = [...start.rows.values()].filter((r) => r.episode_number === N && r.status !== "rejected");
+        console.log(`       Episode ${N}: ${late.length} results from one late look, ${late.filter((r) => r.fact_status === "disputed").length} of them split, ${late.filter((r) => r.status === "pending").length} waiting; ${start.rows.size} rows on the season, ${Object.keys(start.results).length} games, ${Object.keys(start.totals).length} totals`);
+        const tab = async (body) => ((id) => () => back(id))(await byHand({ episode: N, ...body }));
+        const add = (type) => tab({ verb: "add", about: { type, names: [without(type)] }, puts: [{ name: without(type), type }] });
+        const gone = all.find((f) => f.name !== split);
+        const taken = { verb: "remove", about: { type: gone.type, names: [gone.name] }, takes: [{ id: gone.id, name: gone.name, type: gone.type }], puts: [] };
+        const take = () => tab(taken);
+        await onDesk(async (check1) => {
+          const deskAdd = (type) => check1(N, { add: [{ kind: "event", name: without(type), eventType: type }] });
+          const deskTake = () => check1(N, { remove: [gone.id] });
+          for (const [what, one, two] of [
+            ["one put in, then another", () => add("tribeImmunity"), () => add("idolPlayed")],
+            ["one put in, then one taken out", () => add("tribeImmunity"), take],
+            ["one taken out, then one put in", take, () => add("idolPlayed")],
+            ["one put in on the desk, then one on the tab", () => deskAdd("tribeImmunity"), () => add("idolPlayed")],
+            ["one put in on the tab, then one taken out on the desk", () => add("tribeImmunity"), deskTake],
+          ])
+            for (const order of ["newest first", "oldest first"]) {
+              const a = await one();
+              const w1 = await whole();
+              const b = await two();
+              const w2 = await whole();
+              check(only_(start, w1, 1) && only_(start, w2, 2), `alone: ${what}: one result differs, then two, in every game`, [off(start, w1), inGames(start, w1), off(start, w2), inGames(start, w2)]);
+              check((await tiebreak(N)) === asks, `alone: ${what}: our bot's tie-break has nothing new to ask`, [asks, await tiebreak(N)]);
+              const u1 = await (order === "newest first" ? b : a)();
+              const w3 = await whole();
+              check(u1.status === 200 && only_(start, w3, 1), `alone: ${what}, undone ${order}: after the first, one still differs`, [u1.body, off(start, w3), inGames(start, w3)]);
+              const u2 = await (order === "newest first" ? a : b)();
+              const w4 = await whole();
+              check(u2.status === 200 && like(start, w4), `alone: ${what}, undone ${order}: every row is the row it was, and every game's own state`, [u2.body, off(start, w4)]);
+            }
+        });
+        const h = await post("alex", { action: "here", episode: N, ...taken, only: [first.runs.find((g) => g.name === "Lineup League").id] });
+        const own = await whole();
+        check(h.status === 200 && !moved(start, own).length && inGames(start, own).sort().join() === [...inGames(start, start).slice(1), 1].join(), "alone: in one game only, no result of the season's differs, and one in that game", [h.body, off(start, own), inGames(start, own)]);
+        await people.alex.call("POST", `/api/seasons/${W.seasonId}/changes/${h.body.batch}/undo?couch=${W.couchId}`, {});
+        check(like(start, await whole()), "alone: and undone, everything is as it was", off(start, await whole()));
+        bot.delayMs = 0;
+        bot.answer = answers({ [gone.name]: "no" });
+        const asked = await settled((await post("riley", { action: "send", episode: N, ...taken })).body.id);
+        const later = await add("idolPlayed");
+        const w5 = await whole();
+        check(asked.state === "fixed" && asked.how === "bot" && only_(start, w5, 2), "alone: settled by our bot, then another by hand: two results differ", [off(start, w5), inGames(start, w5)]);
+        await later();
+        await back(asked.id);
+        check(like(start, await whole()), "alone: and both undone, everything is as it was", off(start, await whole()));
+        // What an ordinary settle changes with a fix there is what it changes with none.
+        const other = all.find((f) => f.name !== split && f.id !== gone.id && f.type !== gone.type);
+        const flag = () => people.jordan.call("POST", `/api/seasons/${W.seasonId}/disputes?couch=${W.couchId}`, { episode: N, decisionId: other.id, reason: "didnt-happen" });
+        check((await flag()).status === 200, "alone: a flag settles the episode");
+        const none = await whole();
+        check(moved(start, none).length === 2, "alone: with no fix there, it marks what's flagged and lets in the one waiting", off(start, none));
+        await reset(start, N);
+        const undo = await add("tribeImmunity");
+        await pool.query("UPDATE episode_research SET researched_at = '2026-11-26T03:00:00Z' WHERE show_id = $1 AND season_number = $2 AND episode_number = $3 AND source = 'hand' AND withdrawn_at IS NULL", [season.show_id, season.season_number, N]);
+        const fixed = await whole();
+        check(moved(start, fixed).length === 1, "alone: (a fix, on it as it was)", off(start, fixed));
+        await flag();
+        const both = await whole();
+        check(eq(named(both, moved(fixed, both)), named(none, moved(start, none))), "alone: with a fix there, it changes the same two", { without: named(none, moved(start, none)), with: named(both, moved(fixed, both)).slice(0, 12) });
+        await reset(fixed, N);
+        await undo();
+        check(like(start, await whole()), "alone: the fix undone after it, everything is as it was", off(start, await whole()));
+      })
+    );
+
+    // The night it airs, with only who went home in: a moment someone adds isn't the full results. Every game stays early (nobody's told the final scores
+    // are in, no matchup is settled on one moment), the full results can still be asked for, and once they're in it's final, the fix with them.
+    await run("early", () =>
+      withLooks(13, async (look, orig) => {
+        const N = 13;
+        const exits = "season_id = $1 AND episode_number = $2 AND status = 'accepted' AND kind = 'elimination'";
+        const first_ = await look("bot", { people: [], kinds: ["elimination", "noexit"] }, "2026-12-17T03:00:00Z");
+        await pool.query("UPDATE season_decisions SET status = 'rejected', fact_status = 'removed', decided_at = clock_timestamp() WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' AND kind <> 'elimination'", [W.seasonId, N]);
+        await pool.query(`UPDATE season_decisions SET fact_status = 'reported' WHERE ${exits}`, [W.seasonId, N]);
+        await pool.query(`INSERT INTO fact_sources (decision_id, research_id, method) SELECT id, $3, method FROM season_decisions WHERE ${exits}`, [W.seasonId, N, first_]);
+        const event = [...orig.rows.values()].filter((r) => r.episode_number === N && r.kind === "event" && r.status === "accepted");
+        const name = cast.find((n) => !event.some((e) => e.castaway_name === n));
+        const body = { episode: N, verb: "add", about: { type: "idolFound", names: [name] }, takes: [], puts: [{ name, type: "idolFound" }] };
+        const add = async () => ((id) => () => back(id))(await byHand(body));
+        const stage = (w) => [...new Set(Object.values(w.stages).map((l) => l.find((x) => x.startsWith(`${N} `))?.split(" ")[1]))].join();
+        const ask = async (who = "sam") => (await people[who].call("GET", `/api/seasons/${W.seasonId}/ask?couch=${W.couchId}&episode=${N}`)).body;
+        // (One sent and taken back brings every game in line.)
+        await (await add())();
+        const start = await whole();
+        const asks = await ask();
+        const bells = async () => (await pool.query("SELECT key, count(*)::int AS n FROM notifications WHERE user_id = ANY($1::text[]) AND (key LIKE 'final:%' OR key LIKE 'results:%') GROUP BY 1 ORDER BY 1", [Object.values(W.users)])).rows;
+        const rung = await bells();
+        check(stage(start) === "early" && asks.results === "early", "early: only who went home is in, and every game says so", [start.stages, asks]);
+        const would = await post("alex", { action: "try", ...body });
+        const undo = await add();
+        const w = await whole();
+        check(only_(start, w, 1) && stage(w) === "early", "early: a moment put in: one result differs, and every game is still early", [off(start, w), w.stages]);
+        const said_ = would.body.games.flatMap((g) => g.players.map((x) => `${g.name}|${x.name}|${x.delta}`)).sort();
+        const did = Object.keys(w.totals).filter((k) => w.totals[k] !== start.totals[k]).map((k) => `${k}|${Math.round((w.totals[k] - start.totals[k]) * 100) / 100}`).sort();
+        check(eq(said_, did.filter((x) => would.body.games.some((g) => x.startsWith(`${g.name}|`)))), "early: it did what it said it would", [said_, did]);
+        check(eq(await ask(), asks), "early: the full results can still be asked for", [asks, await ask()]);
+        await new Promise((r) => setTimeout(r, 2500));
+        check(eq(await bells(), rung), "early: and nobody's told the final results are ready", [rung, await bells()]);
+        await undo();
+        check(like(start, await whole()), "early: undone, everything is as it was", off(start, await whole()));
+        const h = await post("alex", { action: "here", ...body, only: [first.runs.find((g) => g.name === "Lineup League").id] });
+        const own = await whole();
+        check(h.status === 200 && inGames(start, own).filter(Boolean).join() === "1" && stage(own) === "early", "early: in one game only, that game is still early too", [h.body, inGames(start, own), own.stages]);
+        await people.alex.call("POST", `/api/seasons/${W.seasonId}/changes/${h.body.batch}/undo?couch=${W.couchId}`, {});
+        check(like(start, await whole()), "early: and undone, everything is as it was", off(start, await whole()));
+        // The full results, the next morning: they make it final, and what a fix put in is there with them; the fix undone, they're as they came. (A flag
+        // settles them, and each game is brought along.)
+        const flag = async () => people.jordan.call("POST", `/api/seasons/${W.seasonId}/disputes?couch=${W.couchId}`, { episode: N, decisionId: (await pool.query(`SELECT id FROM season_decisions WHERE ${exits} ORDER BY id LIMIT 1`, [W.seasonId, N])).rows[0].id, reason: "other", note: "zt" });
+        const again = await add();
+        const full = await look("bot", { people: cast, kinds: null }, "2026-12-17T16:50:00Z");
+        await pool.query("INSERT INTO fact_sources (decision_id, research_id, method) SELECT id, $3, method FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND ((status = 'rejected' AND fact_status = 'removed' AND castaway_name || event_type = ANY($4::text[])) OR (status = 'accepted' AND kind = 'elimination')) ON CONFLICT DO NOTHING", [W.seasonId, N, full, event.map((e) => e.castaway_name + e.event_type)]);
+        await flag();
+        await match(N);
+        const all = await whole();
+        check(stage(all) === "final" && inGames(start, all).every((n) => n === event.length + 1) && (await ask()).results === "final", "early: the full results in, it's final in every game, with the one put in", [all.stages, inGames(start, all), event.length]);
+        await again();
+        const left = await whole();
+        check(stage(left) === "final" && inGames(start, left).every((n) => n === event.length), "early: and the fix undone, it stays final, with what they said", [left.stages, inGames(start, left)]);
+        // The other way: an episode typed in by hand, one moment and no whole look, is final. That moment put right is the same episode, still final.
+        await pool.query("UPDATE episode_research SET withdrawn_at = now() WHERE id = $1", [full]);
+        const kept = event[0];
+        await pool.query("UPDATE season_decisions SET status = 'rejected', fact_status = 'removed', decided_at = clock_timestamp() WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted' AND kind = 'event' AND id <> $3", [W.seasonId, N, kept.id]);
+        await (await add())();
+        const typed = await whole();
+        check(stage(typed) === "final" && inGames(start, typed).every((n) => n === 1), "early: an episode typed in by hand, one moment in all, is final", [typed.stages, inGames(start, typed)]);
+        const swap = { episode: N, verb: "person", about: { type: kept.event_type, names: [kept.castaway_name] }, takes: [{ id: kept.id, name: kept.castaway_name, type: kept.event_type }], puts: [{ name, type: kept.event_type }] };
+        const id = await byHand(swap);
+        const right = await whole();
+        check(only_(typed, right, 2), "early: that moment put right, it's still final", [off(typed, right), inGames(typed, right), right.stages]);
+        await back(id);
+        check(like(typed, await whole()), "early: and undone, everything is as it was", off(typed, await whole()));
+        const only1 = await post("alex", { action: "here", ...swap, only: [first.runs.find((g) => g.name === "Lineup League").id] });
+        const one = await whole();
+        check(only1.status === 200 && eq(one.stages, typed.stages), "early: put right in one game only, that game is still final", [only1.body, one.stages]);
+        await people.alex.call("POST", `/api/seasons/${W.seasonId}/changes/${only1.body.batch}/undo?couch=${W.couchId}`, {});
+      })
+    );
+
     // Everything the page lists is taken; and a moment the season's rulebook names and its format hasn't got (Survivor 51's lost votes), put in by
     // hand, is what it is when research brings it: the same row, the same points in every game.
     await run("kinds", async (at) => {
       const was = (await pool.query('UPDATE "user" SET role = $2 WHERE id = $1 RETURNING (SELECT role FROM "user" WHERE id = $1) AS role', [W.users.alex, "admin"])).rows[0].role;
       const alex = people.alex;
-      // Every other result held still: a fix settles the whole episode, which lets in whatever was waiting on it (BACKLOG 667) and takes out what
-      // The Traitors and Below Deck are copied here without (the answers their results came from).
-      const free = (await pool.query("UPDATE season_decisions SET locked_at = now() WHERE season_id = $1 AND locked_at IS NULL AND fact_status IS NOT NULL RETURNING id", [W.seasonId])).rows.map((r) => r.id);
       try {
         people.alex = await api({ user: "zt_nd_alex", pass: "zt-pass-12345", headers });
         const facts = (await record()).facts;
@@ -362,7 +605,6 @@ const [KRISTIN, CRISTIAN, JELLY] = ["Kristin Flickinger", "Cristian Chavez", "Je
           await back(c);
         }
       } finally {
-        await pool.query("UPDATE season_decisions SET locked_at = NULL WHERE id = ANY($1::uuid[])", [free]);
         people.alex = alex;
         await pool.query('UPDATE "user" SET role = $2 WHERE id = $1', [W.users.alex, was]);
       }
@@ -482,7 +724,8 @@ const [KRISTIN, CRISTIAN, JELLY] = ["Kristin Flickinger", "Cristian Chavez", "Je
         b = await heard(10000);
         const m2 = (await pool.query("SELECT moved FROM result_fixes WHERE id = $1", [h.body.id])).rows[0].moved;
         const who = (w) => seats.some((x) => x.user_id === W.users[w] && (m2[x.league_id]?.points[x.player_id] || m2[x.league_id]?.places[x.player_id]));
-        check(b.alex.length === 0 && ["riley", "jordan"].every((w) => b[w].length === (who(w) ? 1 : 0)), "told: then whoever it moved, never whoever settled it", [m2, said(b)]);
+        // Jordan's flag was a question again once the fix that answered it was undone, so this one answers it.
+        check(b.alex.length === 0 && b.riley.length === (who("riley") ? 1 : 0) && b.jordan.length === 1 && b.jordan[0].title === "Ep 8: you were right", "told: then whoever it moved, and whoever had flagged it, never whoever settled it", [m2, said(b)]);
         await post("alex", { action: "overrule", id: h.body.id, to: "back" });
         await heard(1500);
         await wipe();

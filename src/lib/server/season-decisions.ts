@@ -360,10 +360,14 @@ export async function syncLeagueDecisions(client: PoolClient, leagueId: string, 
   const restage = new Set([...touched, ...early]);
   if (restage.size) {
     const finals = season ? await fullAnswers(client, season.showId, season.season) : new Set<number>();
+    // A fix changes what it says and nothing else: a moment someone adds the night it airs isn't the full results coming in, and one taken out is no
+    // less part of them.
+    const fixed = seasonId && [...restage].some((n) => !finals.has(n)) ? await momentsFixed(client, seasonId, leagueId) : [];
+    const putIn = new Set(fixed.filter((f) => !f.was).map((f) => f.event));
     for (const n of restage) {
       const ep = state.episodes.find((e) => e.number === n);
       if (!ep) continue;
-      const scored = (ep.scoringEvents ?? []).length > 0 || finals.has(n);
+      const scored = finals.has(n) || fixed.some((f) => f.was && f.n === n) || (ep.scoringEvents ?? []).some((e) => !putIn.has(e.id));
       StateLogic.setResultsStage(state, ep.id, !StateLogic.episodeHasResults(ep) || scored ? "final" : "early");
     }
   }
@@ -482,6 +486,27 @@ async function fullAnswers(client: PoolClient, showId: string, season: number): 
     [showId, season]
   );
   return new Set(rows.map((r) => r.n));
+}
+
+/** What a season's results were before any fix from its Episodes tab, for each result one changed, in SQL ($1 the season): in the games, or not. The
+ *  first fix standing on it kept that, in its line in the desk's History (fix-write.ts undoOf). The desk's own check isn't one of these: it's a look at
+ *  the whole episode, so what it puts in is the results. */
+export const BEFORE_FIXES = `SELECT DISTINCT ON (x->>'id') x->>'id' AS id, x->'before'->>'status' = 'accepted' AS was
+  FROM admin_changes c CROSS JOIN LATERAL jsonb_array_elements(c.undo->'list') AS x
+ WHERE c.entity = 'season' AND c.entity_id = $1::uuid::text AND c.undo->>'type' = 'fix' AND c.undo ? 'fixId' AND c.undone_at IS NULL
+ ORDER BY x->>'id', c.created_at`;
+
+/** The moments a fix changed, for everyone or in this game only (a ruling, fix-here.ts): whether each was in the results before, and the one it is in
+ *  this game's (null: not in it, or this game's own from before). */
+async function momentsFixed(client: PoolClient, seasonId: string, leagueId: string): Promise<{ n: number; was: boolean; event: string | null }[]> {
+  const { rows } = await client.query<{ n: number; was: boolean; event: string | null }>(
+    `WITH f AS (${BEFORE_FIXES})
+     SELECT d.episode_number AS n, COALESCE(f.was, d.status = 'accepted') AS was, CASE WHEN a.detail->'preexisting' IS NULL THEN a.detail->>'eventId' END AS event
+       FROM season_decisions d LEFT JOIN f ON f.id = d.id::text LEFT JOIN league_applied_decisions a ON a.decision_id = d.id AND a.league_id = $2
+      WHERE d.season_id = $1 AND d.kind = 'event' AND (f.id IS NOT NULL OR EXISTS (SELECT 1 FROM league_rulings r WHERE r.decision_id = d.id AND r.league_id = $2))`,
+    [seasonId, leagueId]
+  );
+  return rows;
 }
 
 /**

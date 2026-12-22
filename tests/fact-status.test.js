@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { settleEpisode, coversFact, sourcesLine } = jiti("../src/lib/game/fact-status.ts");
+const { settleEpisode, coversFact, sourcesLine, hadResultsBy } = jiti("../src/lib/game/fact-status.ts");
 
 const CAST = ["Brady", "Devin", "Kristin", "Mike"];
 const full = (id, key, at) => ({ id, key, at, covers: { people: CAST, kinds: null } });
@@ -158,6 +158,25 @@ test("after final, a result only a late look reports waits for a second one; an 
   // With no final time known, nothing is after it.
   const unknown = one(idol([yes("c")]), [full("a", "bot:autopilot", 50), full("c", "bot:autopilot", 200)], { finalAt: null, hadResults: true });
   assert.deepEqual([unknown.factStatus, unknown.live], ["reported", true]);
+});
+
+test("a fix isn't the episode having had results: neither its answer nor its lock holds the rest of a late look back (2026-12-22)", () => {
+  const FINAL = 100;
+  const late = [{ at: 200 }];
+  assert.equal(hadResultsBy(FINAL, late, false), false);
+  // An answer from before it was final, or a result an admin decided: it had them.
+  assert.equal(hadResultsBy(FINAL, [{ at: 50 }, ...late], false), true);
+  assert.equal(hadResultsBy(FINAL, late, true), true);
+  // A fix put in the night it aired says what it says, and nothing of when the results came.
+  assert.equal(hadResultsBy(FINAL, [{ at: 50, fix: true }, ...late], false), false);
+  assert.equal(hadResultsBy(null, [{ at: 50 }], true), false);
+  // The Traitors 3's Episode 2: all of it from the catch-up's one look, long after. Settled again once a fix has been made there, all of it stays.
+  const all = CAST.map((castawayName, i) => idol([yes("c")], { id: `f${i}`, castawayName, live: true }));
+  const subs = [{ ...full("c", "bot:catchup", 200) }, { ...vouch("fix", "alex", 300), fix: true }];
+  const live = (hadResults) => settleEpisode(all, subs, { finalAt: FINAL, hadResults }).filter((o) => o.live).length;
+  assert.equal(live(hadResultsBy(FINAL, subs, false)), CAST.length);
+  // (What it did: every one of them held for a second look.)
+  assert.equal(live(true), 0);
 });
 
 test("an admin's decision stays as it is", () => {

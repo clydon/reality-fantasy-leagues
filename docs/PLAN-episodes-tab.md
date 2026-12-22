@@ -159,6 +159,11 @@ It has one state: being checked, fixed, no change, taken back. It's a row of its
 filed as an answer and decided, what comes out is decided out, then one season sync. So every game follows by the one path there is, each game's Recent changes has its
 line (what changed, everyone's points), and Undo puts back exactly what was there. There is no second way to write a score.
 
+**A fix changes what it says and nothing else** (added 2026-12-22, after a second fix on The Traitors 3 sent the rest of its episode out of every game). Writing one, or undoing it, settles only the
+results it touches. What it leaves behind, its answer and its locks, never counts as the episode having had its results by its final time, as something new for the bot's tie-break, or as the full
+results being in: an episode with only who went home stays early. (The desk's Check the results is a look at the whole episode, so what that puts in is its results.) `check-result-fixes.js
+--only=alone,early` counts every row, every total and every game's state.
+
 **Who settles it.**
 1. **The bot,** asked only about that moment: each thing coming out and going in is a yes-or-no question, with the pages it read. What it agrees
    with goes in for everyone; what it doesn't stays, and says why. "Couldn't tell" changes nothing and says so.

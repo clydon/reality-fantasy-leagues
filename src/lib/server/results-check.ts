@@ -10,16 +10,16 @@ import { askByRun, createAsk, keepLook, serverRand, type Ask, type Book } from "
 import { saveBrief } from "./ai-briefs";
 import { askBot, askBotConfigured } from "./ask-bot";
 import type { SessionUser } from "./auth-helpers";
-import { lockEpisode, settleIn, withNobodyOut, type SubmittedFact } from "./community-results";
+import { lockEpisode, saidSince, settleIn, withNobodyOut, type SubmittedFact } from "./community-results";
 import { holdingLabel, propLabel } from "@/lib/game/dated-fact-words";
 import { closeRound, roundAnswers } from "./episode-ask";
 import { seenThrough } from "./guard";
 import { tx, pool, HttpError } from "./db";
-import { CHANGED_SINCE, heldOn, writeFix } from "./fix-write";
+import { CHANGED_SINCE, heldOn, undoOf, writeFix } from "./fix-write";
 import { refuseTestPlayer } from "./test-players";
 
 import { deskEpisode, logEpisode } from "./desk-episode";
-import { putBack, type Before } from "./desk-facts";
+import { putBack, putBackWhole, type Before, type WholeBefore } from "./desk-facts";
 import { aboutOthers, saveRecaps } from "./episode-recaps";
 import { capRecap, plainHeadline, plainRecap } from "@/lib/game/recap-text";
 import { syncSeasonLeagues } from "./season-decisions";
@@ -547,8 +547,9 @@ export async function fixResults(
   }
   await refuseTestPlayer(user.id, "fill in results");
   const from = Array.isArray(body.sources) ? (body.sources as unknown[]).filter((s): s is string => typeof s === "string").slice(0, 8) : [];
-  const { researchId, addIds, list, counts } = await tx((client) =>
-    writeFix(client, {
+  // Its line in History with what it wrote: the line is how anything else knows whose locks those are (community-results.ts decidedOn).
+  const { changeId, addIds } = await tx(async (client) => {
+    const w = await writeFix(client, {
       seasonId,
       episode: n,
       add: adds,
@@ -557,17 +558,10 @@ export async function fixResults(
       by: user.id,
       sender: { userId: user.id, couchId: null },
       provenance: { via: "desk", check: true, sources: from },
-    })
-  );
-  const what = [addIds.length && `${addIds.length} added`, removeIds.length && `${removeIds.length} taken out`, changed.length && `${changed.length} changed`, told && "a new recap"].filter(Boolean).join(", ");
-  const changeId = await logEpisode(user, seasonId, n, `Episode ${n} corrected: ${what}, by you${tell ? "" : " · nobody told"}`, {
-    type: "fix",
-    researchId,
-    quiet: !tell,
-    at: Date.now(),
-    list,
-    counts,
-    recap: told && { seasonId, n, ...told },
+    });
+    const what = [w.addIds.length && `${w.addIds.length} added`, removeIds.length && `${removeIds.length} taken out`, changed.length && `${changed.length} changed`, told && "a new recap"].filter(Boolean).join(", ");
+    const text = `Episode ${n} corrected: ${what}, by you${tell ? "" : " · nobody told"}`;
+    return { changeId: await logEpisode(user, seasonId, n, text, { ...undoOf(w), quiet: !tell, at: Date.now(), recap: told && { seasonId, n, ...told } }, undefined, client), addIds: w.addIds };
   });
   if (again) await closeRound((await newAnswer(seasonId, n, again)).asks);
   // Told once its Undo has left the toast, and only if it wasn't used.
@@ -588,29 +582,37 @@ export async function keepAsIs(user: SessionUser, seasonId: string, nIn: unknown
  * goes back as it was, and every league follows (told or not, as the fix was). Refused while a later change to one of the same results stands:
  * what this one found would go back over it. All of it in one transaction under the episode's lock, its line marked undone with it, so two taps
  * at once, or a fix landing as one is undone, can't cross.
+ *
+ * It changes what the fix changed and nothing else on the episode. What was there is the row it was, and is settled again only if something has
+ * been said of the episode since; what the fix made goes, now its answer is withdrawn, unless somebody else has reported it too.
  */
 export async function restoreFix(changeId: string, u: Record<string, unknown>, userId: string): Promise<void> {
   // Taken back while its notice was still held: nobody was told, so nobody is told of the Undo either.
   const held = typeof u.at === "number" && Date.now() - u.at < TELL_HOLD_MS + 2000;
   const researchId = typeof u.researchId === "string" ? u.researchId : null;
   const fixId = typeof u.fixId === "string" ? u.fixId : null;
-  const line = (await pool.query<{ season: string; episode: number }>("SELECT entity_id AS season, (after->>'episode')::int AS episode FROM admin_changes WHERE id = $1", [changeId])).rows[0];
+  const line = (await pool.query<{ season: string; episode: number; at: Date }>("SELECT entity_id AS season, (after->>'episode')::int AS episode, created_at AS at FROM admin_changes WHERE id = $1", [changeId])).rows[0];
   await tx(async (client) => {
     await lockEpisode(client, line.season, line.episode);
     if (!(await client.query("SELECT 1 FROM admin_changes WHERE id = $1 AND undone_at IS NULL", [changeId])).rowCount) throw new HttpError(409, "That's already been undone");
     if ((await heldOn(client, line.season)).has(changeId)) throw new HttpError(409, CHANGED_SINCE);
     if (researchId && !(await client.query("UPDATE episode_research SET withdrawn_at = COALESCE(withdrawn_at, now()) WHERE id = $1", [researchId])).rowCount) throw new HttpError(404, "That answer isn't here any more");
-    for (const c of (u.counts as { id: string; units: number | null }[] | undefined) ?? []) await client.query("UPDATE season_decisions SET units = $2 WHERE id = $1", [c.id, c.units]);
     const r = u.recap as { seasonId: string; n: number; was: { summary: string | null; headline: string | null }; now: string } | null | undefined;
     // Only while it's still the one this fix wrote.
     if (r) await client.query("UPDATE season_episodes SET summary = $3, headline = $4, summary_at = now() WHERE season_id = $1 AND number = $2 AND summary = $5", [r.seasonId, r.n, r.was.summary, r.was.headline, r.now]);
-    // One that's gone since (its episode cleared) has nothing to go back to.
-    let open = !!researchId;
-    for (const { id, before } of u.list as { id: string; before: Before }[]) {
-      const there = await putBack(id, before, client).catch((e) => (e instanceof HttpError && e.status === 404 ? null : Promise.reject(e)));
-      if (there && !before.locked_at && before.fact_status) open = true;
+    // One that's gone since (its episode cleared) has nothing to go back to. (A line written before 2026-12-22 keeps less of each: its count apart, and
+    // not which ones it made.)
+    const list = u.list as { id: string; before: Before | WholeBefore }[];
+    const made = u.made as string[] | undefined;
+    for (const { id, before } of list) {
+      if ("sources" in before) await putBackWhole(client, id, before);
+      else await putBack(id, before, client).catch((e) => (e instanceof HttpError && e.status === 404 ? null : Promise.reject(e)));
     }
-    if (open) await settleIn(client, line.season, line.episode);
+    for (const c of (u.counts as { id: string; units: number | null }[] | undefined) ?? []) await client.query("UPDATE season_decisions SET units = $2 WHERE id = $1", [c.id, c.units]);
+    await client.query("UPDATE fact_disputes SET status = 'open', settled_at = NULL, told_at = NULL WHERE id = ANY($1::uuid[]) AND status IN ('kept', 'upheld')", [(u.flags as string[] | undefined) ?? []]);
+    const ids = list.map((x) => x.id);
+    const again = !made || (await saidSince(client, line.season, line.episode, ids, line.at)) ? ids : made;
+    if (again.length) await settleIn(client, line.season, line.episode, new Set(again));
     // One sent from the Episodes tab (result-fixes.ts) is taken back with it.
     if (fixId) await client.query("UPDATE result_fixes SET state = 'back', settled_by = $2, settled_at = now() WHERE id = $1", [fixId, userId]);
     await client.query("UPDATE admin_changes SET undone_at = now(), undone_by = $2 WHERE id = $1", [changeId, userId]);
