@@ -100,8 +100,11 @@ function tableOf(state) {
       try { return { status: r.status, body: JSON.parse(text) }; } catch { return { status: r.status, body: text.slice(0, 200) }; }
     };
   };
+  // A game with a secret role whose deal the backup hasn't got (secret_role_deals) is dealt again by the first write on the copy: left out.
+  const dealt = (await q("SELECT id FROM leagues WHERE state->'settings'->'secretRoles' IS NOT NULL AND id NOT IN (SELECT league_id FROM secret_role_deals)")).map((r) => r.id);
+  if (dealt.length) console.log(`${dealt.length} game left out: its secret role's deal isn't in the backup`);
   const picture = async () => {
-    const leagues = await q("SELECT id, state FROM leagues WHERE jsonb_typeof(state->'episodes') = 'array' ORDER BY id");
+    const leagues = (await q("SELECT id, state FROM leagues WHERE jsonb_typeof(state->'episodes') = 'array' ORDER BY id")).filter((l) => !dealt.includes(l.id));
     return {
       states: Object.fromEntries(leagues.map((l) => [l.id, sorted(l.state)])),
       tables: Object.fromEntries(leagues.map((l) => { try { return [l.id, tableOf(l.state)]; } catch (e) { return [l.id, `can't be scored: ${e.message}`]; } })),
@@ -215,7 +218,7 @@ function tableOf(state) {
       const now = await picture();
       const m = moved(was, now);
       if (m.length) scored++;
-      const wrong = type.startsWith("out:") ? [] : games.filter((g) => {
+      const wrong = type.startsWith("out:") ? [] : games.filter((g) => !dealt.includes(g.id)).filter((g) => {
         const s = JSON.parse(JSON.stringify(raw[g.id]));
         const e = s.episodes.find((x) => x.number === EP);
         const c = s.castaways.find((x) => x.name === who);
@@ -269,7 +272,8 @@ function tableOf(state) {
       if (ids.length < 2) continue;
       ran++;
       const f = on.find((x) => x.kind === "event");
-      ids.push(await hand({ episode: ep, verb: "remove", about: { type: f.type, names: [f.name] }, takes: [{ id: f.id, name: f.name, type: f.type }], puts: [] }));
+      const third = await hand({ episode: ep, verb: "remove", about: { type: f.type, names: [f.name] }, takes: [{ id: f.id, name: f.name, type: f.type }], puts: [] }).catch((e) => (check(false, `Episode ${ep}: a third after two`, e.message), null));
+      if (third) ids.push(third);
       touched.add(`${f.name}|${f.type}`);
       const others = (a, b) => [...new Set([...Object.keys(a.results), ...Object.keys(b.results)])].filter((id) => !same(a.results[id], b.results[id])).filter((id) => { const x = b.results[id] ?? a.results[id]; return !touched.has(`${x.castaway_name}|${x.event_type}`); });
       const bad3 = others(was, await picture());
@@ -323,13 +327,14 @@ function tableOf(state) {
     const held = new Map();
     for (const g of games) {
       const s = was.states[g.id];
+      if (!s) continue;
       const name = new Map(s.castaways.map((c) => [c.id, c.name]));
       const text = JSON.stringify([s.players, s.episodes.at(-1)]);
       for (const [id, n] of name) if (!gone.has(n)) held.set(n, (held.get(n) ?? 0) + (text.split(id).length - 1));
     }
     const who = [...held].sort((a, b) => b[1] - a[1])[0]?.[0];
     if (!who) return console.log("      nobody is still in: the season is over");
-    const next = games.map((g) => was.states[g.id].episodes.at(-1)).filter((e) => e && !S.EpisodeLogic.resultsStage(e)).length;
+    const next = games.map((g) => was.states[g.id]?.episodes.at(-1)).filter((e) => e && !S.EpisodeLogic.resultsStage(e)).length;
     console.log(`      ${next} of ${games.length} games have an episode still to come; the person put out is held ${held.get(who)} times`);
     for (const [what, puts] of [["someone else went home", [{ name: who, type: out.type }]], ["nobody went home", []]]) {
       const body = { episode: last, verb: puts.length ? "person" : "remove", about: { type: out.type, names: [out.name] }, takes: [{ id: out.id, name: out.name, type: out.type }], puts };
@@ -481,7 +486,7 @@ function tableOf(state) {
       await pool.query(`INSERT INTO ${table} (${cols.map((c) => `"${c}"`).join(", ")}) SELECT ${cols.map((c) => (c === "id" ? "$2" : keys.includes(c) ? `$${keys.indexOf(c) + 3}` : `"${c}"`)).join(", ")} FROM ${table} WHERE id = $1`, [id, to, ...Object.values(set)]);
     };
     const whole = (await picture()).states;
-    const model = games.find((g) => S.piecesOf(S.migrateLeagueState(JSON.parse(JSON.stringify(whole[g.id])))).scores === "moments") ?? games[0];
+    const model = games.find((g) => !dealt.includes(g.id) && S.piecesOf(S.migrateLeagueState(JSON.parse(JSON.stringify(whole[g.id])))).scores === "moments") ?? games[0];
     await copy("couches", couch, nd, {});
     await copy("leagues", model.id, nl, { couch_id: nd, slug: `zt-${nl.slice(0, 8)}`, join_code: `zt-${nl.slice(0, 8)}` });
     // What of it came from the season (else its results would read as its own, and a fix leaves those alone).
