@@ -7,6 +7,7 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronRight, Crown } from "lucide-react";
 import { AnimatePresence, m, useReducedMotion } from "@/components/motion";
+import { TOLD_LATER, TOLD_LATER_KEY } from "@/lib/game/told-later";
 import type { FixesRead, FixView, ScoreIt } from "../../data";
 import type { ShowData } from "../../screens/show-space";
 import { colourField } from "../../sports/team-field";
@@ -14,7 +15,7 @@ import { EASE, EASE_IN_OUT, T } from "../tonight/motion";
 import { Tag, useShowField } from "../tonight/parts";
 import { newsFor, newsOf } from "./fixes";
 import { News, StateTag } from "./fixing";
-import { broughtBy, chipOf, ended, leaving, paidOf, pointsFor, signed, sum, voteWords, wayOf, wayWords, whoOf, worthOf, type Call, type Moment, type RecordFact, type RecordNight, type ResultsRecord, type Unit } from "./moments";
+import { broughtBy, chipOf, ended, heldOf, leaving, paidOf, pointsFor, signed, sum, voteWords, wayOf, wayWords, whoOf, worthOf, type Call, type Moment, type RecordFact, type RecordNight, type ResultsRecord, type Unit } from "./moments";
 
 /** What every part of an episode's page reads. */
 export interface Ctx {
@@ -414,8 +415,11 @@ export function FaceCard({ name, night, ctx, onOpen, i = 0 }: { name: string; ni
   const came = ctx.night ? broughtBy(ctx.night, name) : null;
   const called = ctx.call(name);
   const news = newsFor(ctx.fixes, ctx.ep, name);
+  // Points that would tell a secret role: a line of their own, or the others wouldn't come to the number.
+  const held = heldOf(ctx.night, name);
+  const room = held ? LINES - 1 : LINES;
   // A card with a fix on it keeps every line: the one it's about may be any of them.
-  const lines = every.length > LINES && !news ? every.slice(0, LINES - 1) : every;
+  const lines = every.length > room && !news ? every.slice(0, room - 1) : every;
   const rest = every.slice(lines.length);
   const over = sum(rest.map((x) => x.points));
   // The card keeps its height while a fix lands, so the page under it never moves.
@@ -428,7 +432,7 @@ export function FaceCard({ name, night, ctx, onOpen, i = 0 }: { name: string; ni
       type="button"
       data-person={name}
       onClick={onOpen}
-      aria-label={`${name}${gone ? `, ${wayWords(gone)}` : ""}${came ? `, ${signed(came.points)}${came.yours ? " for you" : ""}` : ""}: ${every.map((x) => `${chipOf(x.mo, ctx.sc)}${x.points ? ` ${signed(x.points)}` : ""}`).join(", ") || "a quiet night"}. Open their night`}
+      aria-label={`${name}${gone ? `, ${wayWords(gone)}` : ""}${came ? `, ${signed(came.points)}${came.yours ? " for you" : ""}` : ""}: ${[...every.map((x) => `${chipOf(x.mo, ctx.sc)}${x.points ? ` ${signed(x.points)}` : ""}`), ...(held ? [`${TOLD_LATER} ${signed(held)}`] : [])].join(", ") || "a quiet night"}. Open their night`}
       className="nd-press relative flex min-w-0 flex-col overflow-hidden rounded-[3px] bg-card text-left"
       initial={calm ? false : { y: 8, opacity: 0.4 }}
       whileInView={{ y: 0, opacity: 1 }}
@@ -464,6 +468,12 @@ export function FaceCard({ name, night, ctx, onOpen, i = 0 }: { name: string; ni
             </m.span>
           ))}
         </AnimatePresence>
+        {held !== 0 && (
+          <span data-chip={TOLD_LATER_KEY} className="flex items-baseline justify-between gap-1 text-detail font-medium leading-[1.2] text-muted-foreground">
+            <span className="min-w-0">{TOLD_LATER}</span>
+            <b className="type-num flex-none text-detail">{signed(held)}</b>
+          </span>
+        )}
         {rest.length > 0 && (
           <span data-more={rest.length} className="flex items-baseline justify-between gap-1 text-detail font-medium leading-[1.2] text-muted-foreground">
             <span className="min-w-0">{rest.length} more</span>
@@ -477,7 +487,7 @@ export function FaceCard({ name, night, ctx, onOpen, i = 0 }: { name: string; ni
             <b className="type-num flex-none text-detail">×{came.times}</b>
           </span>
         )}
-        {!lines.length && !gone && <span className="text-detail text-muted-foreground">Quiet night</span>}
+        {!lines.length && !gone && !held && <span className="text-detail text-muted-foreground">Quiet night</span>}
         {news && (
           <span className="mt-auto pt-1">
             <StateTag f={news} />

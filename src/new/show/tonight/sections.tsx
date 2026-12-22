@@ -427,7 +427,8 @@ function SeasonBoards({ d, complete, show }: { d: SeasonStats; complete: boolean
           </div>
         </>
       ) : error ? null : (
-        <div aria-busy data-held className="mt-3">
+        // Busy only once it's being read: Tonight waits, hidden, for whatever says it's busy (ui/loaded.tsx), and hidden this is never near.
+        <div aria-busy={near || undefined} data-held className="mt-3">
           <div className="h-[90px] rounded-[4px] bg-card" />
           <div className="mt-3 h-[212px] rounded-[4px] bg-card" />
         </div>

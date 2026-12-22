@@ -3,6 +3,7 @@
 // show's own parts in the order its rulebook runs them; and what each was worth in your game, from the lines the game itself scored.
 // Pure (tests/episode-moments.test.js).
 import { stagesOf } from "@/lib/game/score-stages";
+import { TOLD_LATER_KEY } from "@/lib/game/told-later";
 import { shortFlags } from "@/lib/stats/words";
 import type { Entry } from "@/lib/game/formats/rulebook-entry";
 import type { RecordFact, RecordNight, ResultsRecord } from "@/lib/server/episode-record";
@@ -247,6 +248,19 @@ export function pointsFor(m: Pick<Moment, "kind" | "type" | "ep">, night: Record
   const own = new Set(facts.filter((f) => f.ep === m.ep && f.name === name && f.kind === "event").map((f) => f.type));
   return sum(mine.filter(([, t, , exit]) => exit || !own.has(t)).map(([, , p]) => p));
 }
+/** A night's lines as they may be told: what gives away a secret role of someone still in as one line of its points (none where it's worth
+ *  nothing here), the rest as they are, as every sheet of the game says them (episode-view.ts toldItems). */
+export function toldLines(lines: RecordNight["lines"], told: (type: string, name: string) => boolean): RecordNight["lines"] {
+  const held = new Map<string, number>();
+  const out = lines.filter(([name, type, points]) => {
+    if (told(type, name)) return true;
+    held.set(name, sum([held.get(name) ?? 0, points]));
+    return false;
+  });
+  return [...out, ...[...held].filter(([, points]) => points).map(([name, points]): RecordNight["lines"][number] => [name, TOLD_LATER_KEY, points])];
+}
+/** What of someone's night the game counted and can't say what for yet (toldLines). */
+export const heldOf = (night: RecordNight | null | undefined, name: string) => sum((night?.lines ?? []).filter(([n, t]) => n === name && t === TOLD_LATER_KEY).map(([, , p]) => p));
 /** Everything someone scored that night, plainly. */
 export const nightOf = (night: RecordNight | null | undefined, name: string) => sum((night?.lines ?? []).filter(([n]) => n === name).map(([, , p]) => p));
 /** What a moment is worth to each person in it (they all score the same for the same moment); null without a game. */

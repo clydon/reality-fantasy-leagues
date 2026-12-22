@@ -3,17 +3,18 @@
 // One person's night, line by line, opened over an episode's page (docs/PLAN-episodes-tab.md): a line opens its moment about that person
 // (moment-sheet.tsx), and Back goes to the night. And who says a result is so.
 import { useState, type ReactNode } from "react";
-import { ChevronRight, ExternalLink, Users } from "lucide-react";
+import { ChevronRight, ExternalLink, UserRound, type LucideIcon } from "lucide-react";
+import { TOLD_LATER } from "@/lib/game/told-later";
 import { useEpisodeResults } from "../../data";
 import { ordinal } from "../../games";
 import { Sheet } from "../../ui/sheet";
 import { Tag, useShowField } from "../tonight/parts";
-import { broughtBy, leaving, listed, pointsFor, signed, sitesOf, wayOf, type Moment } from "./moments";
+import { broughtBy, heldOf, leaving, listed, pointsFor, signed, sitesOf, wayOf, type Moment } from "./moments";
 import { newsOf } from "./fixes";
 import { News } from "./fixing";
 import { Num, Pic, type Ctx } from "./pieces";
 
-export function Door({ icon: Icon, attr, onClick, children }: { icon: typeof Users; attr: string; onClick: () => void; children: ReactNode }) {
+export function Door({ icon: Icon, attr, onClick, children }: { icon: LucideIcon; attr: string; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" data-door={attr} onClick={onClick} className="nd-press type-row flex min-h-[56px] w-full items-center gap-3 border-b border-border text-left font-bold last:border-b-0">
       <Icon className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -29,6 +30,7 @@ export function NightSheet({ ctx, name, night, onMoment, onSeason, onClose }: { 
   const called = ctx.call(name);
   const gone = night.find(leaving);
   const came = ctx.night ? broughtBy(ctx.night, name) : null;
+  const held = heldOf(ctx.night, name);
   const place = (ctx.show.episodes?.episodes.find((e) => e.number === ctx.ep)?.out ?? []).find((o) => o.name === name)?.place ?? null;
   const rows = night.slice().sort((a, b) => Number(b.kind === "elimination") - Number(a.kind === "elimination") || Number(a.minor) - Number(b.minor));
   return (
@@ -69,14 +71,19 @@ export function NightSheet({ ctx, name, night, onMoment, onSeason, onClose }: { 
             </button>
           );
         })}
+        {held !== 0 && (
+          <p data-held className="type-row flex min-h-[52px] items-center justify-between gap-3 border-t border-border font-normal text-muted-foreground">
+            {TOLD_LATER} <b className="type-num pr-7 text-num">{signed(held)}</b>
+          </p>
+        )}
         {came && came.times !== 1 && (
           <p className="type-row flex min-h-[52px] items-center justify-between border-t border-border">
             Counted for you <b className="type-num text-num">×{came.times}</b>
           </p>
         )}
-        {!night.length && <p className="type-row py-4 text-muted-foreground">Nothing recorded that night</p>}
+        {!night.length && !held && <p className="type-row py-4 text-muted-foreground">Nothing recorded that night</p>}
         <div className="mt-1 border-t border-border">
-          <Door icon={Users} attr="season" onClick={onSeason}>{`${called}’s season`}</Door>
+          <Door icon={UserRound} attr="season" onClick={onSeason}>{`${called}’s season`}</Door>
         </div>
       </div>
     </Sheet>

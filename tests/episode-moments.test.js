@@ -143,6 +143,11 @@ test("the episode the tab is on: a fresh link, then your tap, then your last epi
   assert.equal(pickedOf({ n: 5, link: 3, mark: 8 }, 3, 8, 8), 5);
   assert.equal(pickedOf({ n: 5, link: 3, mark: 8 }, 6, 8, 8), 6);
   assert.equal(pickedOf({ n: 5, link: null, mark: 8 }, null, 9, 9), 9);
+  // Turned to 5 on a page a link to 3 opened: Back to that page finds 5; the same link opened again, from a stat's night say, is 3.
+  const turned = { n: 5, link: 3, at: "entry-1", mark: 8 };
+  assert.equal(pickedOf(turned, 3, 8, 8, "entry-1"), 5);
+  assert.equal(pickedOf(turned, 3, 8, 8, "entry-2"), 3);
+  assert.equal(pickedOf(turned, 3, 8, 8, null), 5, "a browser that can't say");
 });
 
 // ---------- a fix, made and said (src/new/show/record/fixes.ts) ----------
@@ -234,4 +239,14 @@ test("the faces keep their order under a fix, and take a new one when the night 
   assert.deepEqual(X.heldOrder(["Ann", "Bo", "Cy"], ["Bo", "Cy", "Ann"]), ["Ann", "Bo", "Cy"]);
   assert.deepEqual(X.heldOrder(["Ann", "Bo", "Cy"], ["Di", "Cy", "Ann"]), ["Ann", "Cy", "Di"], "one out, one in: at the end");
   assert.deepEqual(X.heldOrder(["Ann"], ["Bo", "Cy", "Di", "Ann"]), ["Bo", "Cy", "Di", "Ann"]);
+});
+
+test("what would tell a secret role keeps its points, as one line until they've left, so a night adds up", () => {
+  const lines = [["Ann", "missionWon", 2], ["Ann", "murder", 5], ["Ann", "recruited", 2], ["Bo", "murder", 0], ["Cy", "murder", 3]];
+  const told = (type, name) => !["murder", "recruited"].includes(type) || name === "Cy";
+  const night = { lines: M.toldLines(lines, told), yours: [["Ann", 9]], total: 9, captainTimes: 1, times: 1 };
+  assert.deepEqual(night.lines, [["Ann", "missionWon", 2], ["Cy", "murder", 3], ["Ann", "toldLater", 7]], "nothing said of one it's worth nothing for");
+  assert.equal(M.heldOf(night, "Ann"), 7);
+  assert.equal(M.heldOf(night, "Cy"), 0, "she's left: hers is said");
+  assert.equal(M.nightOf(night, "Ann"), M.broughtBy(night, "Ann").points, "her lines come to what she brought you");
 });

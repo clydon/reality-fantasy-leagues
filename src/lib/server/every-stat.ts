@@ -20,8 +20,8 @@ import { games } from "./show-space";
 //
 // The season's results as you've seen them (season-stats.ts seasonFactsFor, the facts the season's other stats count), nothing past your
 // mark. What gives away a secret role is told only of someone who's left by then (cast-stats.ts secretEvents), and isn't listed until
-// there is someone; in a game's points too. A night whose results aren't in is said to be missing: never read as nobody having any. Not
-// polled: read when a page opens, and after anything about results changes.
+// there is someone; a game's points are the game's own, as its sheets tell them all along (told-later.ts). A night whose results aren't in is
+// said to be missing: never read as nobody having any. Not polled: read when a page opens, and after anything about results changes.
 
 const round = (n: number) => Math.round(n * 100) / 100;
 
@@ -89,7 +89,7 @@ export async function everyStat(user: SessionUser, seasonId: string, couchId: st
     missing,
     early,
     votes: await votesIn(seasonId, mark, f.facts, did, missing, parts, at),
-    games: await yourGames(user, seasonId, couchId, mark, at, told),
+    games: await yourGames(user, seasonId, couchId, mark, at),
     turns: await seasonTurns(seasonId, f),
   };
 }
@@ -192,7 +192,7 @@ async function votesIn(seasonId: string, mark: number, state: LeagueState, did: 
 }
 
 /** The points of your own games here that score by moments, a night at a time, as each game scores them; only the episodes it plays. */
-async function yourGames(user: SessionUser, seasonId: string, couchId: string | null, mark: number, at: Map<string, number>, told: (type: string, who: number) => boolean): Promise<EveryStat["games"]> {
+async function yourGames(user: SessionUser, seasonId: string, couchId: string | null, mark: number, at: Map<string, number>): Promise<EveryStat["games"]> {
   const here = (await games(user.id, couchId ? { couchIds: [couchId], seasonId } : { mine: true, seasonId })).filter((g) => g.yourRole);
   const states = await leagueStates(here.map((g) => g.leagueId));
   return here.flatMap((g) => {
@@ -206,7 +206,7 @@ async function yourGames(user: SessionUser, seasonId: string, couchId: string | 
       const points = new Map<number, number>();
       for (const ev of StateLogic.ActiveRosterLogic.episodeEvents(s, e)) {
         const p = who.get(ev.castawayId);
-        if (p === undefined || !told(ev.type, p)) continue;
+        if (p === undefined) continue;
         points.set(p, round((points.get(p) ?? 0) + StateLogic.ActiveRosterLogic.eventPoints(s, ev, e.number)));
       }
       for (const [p, v] of points) if (v) nights.push([e.number, p, v]);

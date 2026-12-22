@@ -1,4 +1,5 @@
-import { telling, TOLD_LATER } from "./episode-view";
+import { telling } from "./episode-view";
+import { TOLD_LATER, TOLD_LATER_KEY } from "./told-later";
 import { momentNamer } from "./moment-names";
 import StateLogic from "./state-logic.js";
 import type { LeagueState } from "./types";
@@ -173,7 +174,7 @@ export function castWeeks(view: LeagueState): CastWeeks | null {
       let at = labels.indexOf(label);
       if (at < 0) {
         at = labels.push(label) - 1;
-        keys.push(later ? "toldLater" : ev.type);
+        keys.push(later ? TOLD_LATER_KEY : ev.type);
       }
       const week = ((of[ev.castawayId] ??= eps.map(() => []))[i] ??= []);
       const had = week.find((x) => x[0] === at);

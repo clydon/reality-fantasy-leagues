@@ -61,14 +61,17 @@ export function useFillSync(seasonId: string, f: FillState | undefined) {
     if (now.cast !== before.cast) {
       again("stats", seasonId);
       again("space", seasonId);
+      again("shapes", seasonId);
     }
     if (now.lit !== before.lit) {
       again("episodes", seasonId);
       again("recaps", seasonId);
       again("stats", seasonId);
+      again("record", seasonId);
     }
     if (now.steps !== before.steps || now.status !== before.status) {
       again("space", seasonId);
+      again("shapes", seasonId);
       again("home");
       again("make", seasonId);
     }

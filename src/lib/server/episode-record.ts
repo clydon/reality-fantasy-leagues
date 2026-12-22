@@ -3,6 +3,7 @@ import { secretEvents } from "@/lib/game/cast-stats";
 import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import type { LeagueState } from "@/lib/game/types";
+import { toldLines } from "@/new/show/record/moments";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
@@ -44,7 +45,8 @@ export interface RecordFact {
 
 /** One episode of your game: what each moment scored, and your own night. */
 export interface RecordNight {
-  /** [name, moment, points]: every line that scored or could have, the ones a way out makes marked `exit`. */
+  /** [name, moment, points]: every line that scored or could have, the ones a way out makes marked `exit`; what would tell a secret role of
+   *  someone still in, as one line of its points (told-later.ts). */
   lines: [name: string, type: string, points: number, exit?: 1][];
   /** Your people that counted: [name, what they brought you, captain]. */
   yours: [name: string, points: number, captain?: 1][];
@@ -138,12 +140,13 @@ export async function resultsRecord(user: SessionUser, seasonId: string, couchId
     game = { id: h.game.leagueId, name: h.game.name, nights };
   }
 
-  // A result that gives away a secret role (the Traitors) only of someone who's left, as the season's stats tell it (cast-stats.ts).
+  // A result that gives away a secret role (the Traitors) only of someone who's left, as the season's stats tell it (cast-stats.ts). Its points
+  // stay the game's, so a night still adds up to what it brought.
   const secret = secretEvents(StateLogic.formatOf(view.facts), view.book);
   const left = new Set(facts.filter((f) => f.kind === "elimination").map((f) => f.name));
   const told = (type: string, name: string) => !secret.has(type) || left.has(name);
   facts = facts.filter((f) => told(f.type, f.name));
-  if (game) for (const n of Object.values(game.nights)) n.lines = n.lines.filter(([name, type]) => told(type, name));
+  if (game) for (const n of Object.values(game.nights)) n.lines = toldLines(n.lines, told);
   return {
     mark: seen === EVERYTHING ? rows.reduce((n, r) => Math.max(n, r.ep), 0) : seen,
     facts,

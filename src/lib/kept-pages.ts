@@ -22,6 +22,12 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
   answers: 1,
   waivers: 1,
   stats: 1,
+  // Castaways' Stats, its pages and Tonight's boards (data.ts useEveryStat, under the stats' own key: pageRead).
+  "every-stat": 1,
+  // A show's Episodes tab: the season's results, the episode's shapes (one an episode) and its fixes.
+  record: 1,
+  shapes: 1,
+  fixes: 1,
   how: 1,
   aired: 1,
   calls: 1,
@@ -67,6 +73,7 @@ export function pageRead(key: readonly unknown[]): { name: string; group: string
   if (key[1] === "couch") return key[3] === "games" && key.length === 4 && key[2] ? { name: "couch-games", group: `couch:${key[2]}` } : null;
   const name = String(key[1]);
   if (!(name in PAGE_READS) || typeof key[2] !== "string" || !key[2]) return null;
+  if (name === "stats" && key[4] === "every") return { name: "every-stat", group: key[2] };
   if ((name === "stats" || name === "chat") && (key[4] != null || key[5] != null)) return null;
   if (name === "start" && (key[4] != null || key[5] || key[6] != null)) return null;
   if (name === "backstage" && (key[4] != null || key[5])) return null;
