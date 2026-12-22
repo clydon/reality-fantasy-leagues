@@ -295,6 +295,7 @@ stats lane's local copy.
 
 ## Part 6, as built: the check, its batch, the old checks (2026-12-22, branch tonight-motion)
 
+- **The story:** https://claude.ai/artifact/A16RfReGZdGDfhv1KpGhKe (private). It waits for the user.
 - **The one check** and what it changed: [design-round/episodes-tab-check.md](design-round/episodes-tab-check.md). 26 of 40, no blocking problem, one batch.
   The production copy was looked at again after it (Episodes 8, 11 and 13), and the acceptance test run again over the changed screens: it all passes.
 - **Decided on the way:**
