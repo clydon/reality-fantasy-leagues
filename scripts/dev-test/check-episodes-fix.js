@@ -1,7 +1,7 @@
 // The fix on a show's Episodes tab, tapped through at 390 on the real routes with a stand-in bot (docs/PLAN-episodes-tab.md part 2): sent, being
 // checked, fixed with what moved, put back; taken back; no change; our bot away, and ChatGPT; by hand; only in one game, and its Undo; a second
-// opinion asked and answered; typed and added; no signal; the old doors; told (part 3): Tonight's line, the bell's rows and where they open. Everything is as it was at the end (check-result-fixes.js proves the
-// numbers; this is the screens).
+// opinion asked and answered; typed and added; no signal; the old doors; told (part 3): Tonight's line, the bell's rows and where they open; two to
+// one result, the older waiting for the later. Everything is as it was at the end (check-result-fixes.js proves the numbers; this is the screens).
 //
 //   node scripts/dev-test/episodes-lab-world.js up --stage=complete
 //   BASE=http://localhost:3031 node scripts/dev-test/check-episodes-fix.js [--only=sent,away] [--shots=.ui-atlas/episodes-tab/fix]
@@ -38,7 +38,7 @@ const M = (type, n = 8) => `[data-moment^="${n}:${type}"]`;
   const people = {};
   const as = async (who) => {
     if (people[who]) return people[who].page;
-    const p = await open({ user: `zt_nd_${who}`, pass: "zt-pass-12345", width: 390, height: 844, motion: "reduce", keep: true, headers: { "x-gys-bot": bot.url } });
+    const p = await open({ user: `zt_nd_${who}`, pass: "zt-pass-12345", width: 390, height: 844, motion: "reduce", keep: true, patient: true, headers: { "x-gys-bot": bot.url } });
     await p.page.addInitScript((by) => {
       const D = Date;
       window.Date = class extends D {
@@ -343,6 +343,89 @@ const M = (type, n = 8) => `[data-moment^="${n}:${type}"]`;
       await shot(alex, "a-checking");
       await stateOf(alex, "kept");
       check(/Not Devin/.test(await alex.locator("[data-lower-third]").innerText()), "typed: added, checked, and said plainly", await alex.locator("[data-lower-third]").innerText());
+    });
+
+    // Two by hand to one result. A page read before the second still offers the first's Put it back: refused in words, and shown as it stands.
+    await run("twice", async () => {
+      const url = `/api/seasons/${W.seasonId}/fixes?couch=${W.couchId}`;
+      const byHand = (body) => alex.evaluate(([u, b]) => fetch(u, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.status), [url, { action: "send", hand: true, episode: 8, about: { type: "idolPlayed", names: [KRISTIN] }, takes: [], puts: [], ...body }]);
+      await ep8(alex);
+      await toIdol(alex, KRISTIN);
+      await alex.locator('[data-fix="remove"]').click();
+      await alex.locator("[data-by-hand]").click();
+      await stateOf(alex, "fixed");
+      await gone(alex, `${card(KRISTIN)} [data-chip="idolPlayed"]`);
+      await alex.locator("[data-foot-changes]").click();
+      const stands = alex.locator("[data-changes] [data-stands]");
+      await stands.first().waitFor();
+      check(await byHand({ verb: "add", puts: [{ name: KRISTIN, type: "idolPlayed" }] }) === 200, "twice: put in again by a second fix, from somewhere else");
+      await stands.first().locator("[data-overrule]").click();
+      await stands.first().locator("[data-later]").waitFor({ timeout: 15000 });
+      const said = await alex.locator("[data-toast]").innerText();
+      check(/changed again since: undo the later change first/.test(said), "twice: the first's Put it back is refused in plain words", said);
+      check(await stands.count() === 2 && await stands.nth(0).locator("[data-overrule]").count() === 0 && await stands.nth(1).locator("[data-overrule]").count() === 1, "twice: and only the later one offers it now", await alex.locator("[data-changes]").innerText());
+      await shot(alex, "c-later");
+      await stands.nth(1).locator("[data-overrule]").click();
+      await gone(alex, "[data-changes]");
+      await alex.locator("[data-foot-changes]").click();
+      await stands.nth(0).locator("[data-overrule]").waitFor({ timeout: 15000 });
+      check(await alex.locator("[data-changes] [data-later]").count() === 0, "twice: that one back, the first can be");
+      await shot(alex, "c-later-back");
+      await stands.nth(0).locator("[data-overrule]").click();
+      await gone(alex, "[data-changes]");
+      await alex.locator(`${card(KRISTIN)} [data-chip="idolPlayed"]`).waitFor({ timeout: 15000 });
+      check(true, "twice: and it's there again");
+    });
+
+    // What only the season's rulebook names, typed: read, priced and put in. A way out by its name is leaving. Refused, the server's own sentence and
+    // nothing to send; no answer at all is the only one that's the connection's.
+    await run("named", async () => {
+      await ep8(alex, "page=ep8&add=1");
+      const box = alex.locator("[data-add-box]");
+      const sheet = alex.locator("[data-add-sheet]");
+      await box.fill("mike lost his vote");
+      await alex.locator("[data-add-sheet] [data-send-fix]").waitFor({ timeout: 15000 });
+      await alex.locator("[data-add-sheet] [data-moves] table, [data-add-sheet] [data-moves] p").first().waitFor();
+      const said = await sheet.innerText();
+      check(/Mike/.test(said) && /Lost their vote/.test(said) && /If it checks out\s+No game changes/i.test(said), "named: \"mike lost his vote\" is read, and what it moves is said: nothing, though Mike's on a team (no game here scores it)", said);
+      await shot(alex, "a-lost-vote");
+      await alex.locator("[data-by-hand]").click();
+      await stateOf(alex, "fixed");
+      const night = async () => {
+        await alex.locator(card("Mike Pinsky")).click();
+        await alex.locator("[data-record-night]").waitFor();
+        const has = await alex.locator(`[data-record-night] ${M("lostVote")}`).count();
+        await shot(alex, `a-mikes-night-${has}`);
+        await alex.keyboard.press("Escape");
+        await gone(alex, "[data-record-night]");
+        return has;
+      };
+      await alex.waitForTimeout(1500);
+      check((await night()) === 1, "named: put in, it's in his night");
+      await alex.locator("[data-foot-changes]").click();
+      await alex.locator("[data-changes] [data-overrule]").click();
+      await gone(alex, "[data-changes]");
+      await alex.waitForTimeout(1500);
+      check((await night()) === 0, "named: put back, it isn't");
+      await ep8(alex, "page=ep8&add=1");
+      await box.fill("mike quit");
+      await alex.locator("[data-add-sheet] [data-send-fix]").waitFor({ timeout: 15000 });
+      check(/Quit/.test(await sheet.innerText()) && !/work it out|isn.t one of/.test(await sheet.innerText()), "named: \"mike quit\" is a way out", await sheet.innerText());
+      const answer = async (words, how) => {
+        await alex.route("**/fixes?*", (r) => (r.request().method() === "POST" ? how(r) : r.continue()));
+        await box.fill(words);
+        await alex.locator("[data-add-sheet] [data-refused], [data-add-sheet] [data-moves] p").first().waitFor({ timeout: 15000 });
+        await alex.waitForTimeout(2500);
+        const t = await sheet.innerText();
+        await alex.unroute("**/fixes?*");
+        return t;
+      };
+      const no = await answer("eric found an idol", (r) => r.fulfill({ status: 400, contentType: "application/json", body: '{"error":"That isn\'t one of this show\'s moments"}' }));
+      check(/That isn't one of this show's moments/.test(no) && !/connection/i.test(no) && (await alex.locator("[data-add-sheet] [data-send-fix]").count()) === 0, "named: refused, it's the server's own sentence, and nothing to send", no);
+      await shot(alex, "a-refused");
+      const cut = await answer("maggie found an idol", (r) => r.abort());
+      check(/Check your connection/.test(cut), "named: no answer at all is the connection's", cut);
+      await alex.keyboard.press("Escape");
     });
 
     // A finale's ways out by their own words, and from the list; nothing is sent.

@@ -9,7 +9,7 @@ import { groupColors } from "./desk-cast";
 import { colourInName } from "@/lib/game/group-colour.js";
 import { phaseRanges } from "@/lib/game/formats/rulebook-compile.js";
 import { groupsAt, scoreBook, waysOf, type ScoreBook } from "./live-results";
-import { scheduleOf } from "./phase-starts";
+import { scheduleOf, seasonBlocks } from "./phase-starts";
 import { watchAccess } from "./watch-along";
 
 // Score it for an episode (docs/PLAN-community-scoring.md slice 3; the designs: Round 2f's universal tap-through and Round 2l's
@@ -71,6 +71,15 @@ export async function scoreItFor(user: SessionUser, seasonId: string, couchId: s
   const book = await scoreBook(seasonId);
   if (!book || !book.blocks) throw new HttpError(409, "This show has no rulebook to score it by yet");
   return shapesOf(seasonId, n, book);
+}
+
+/** The rulebook an episode that's over is read by, and a fix to it held to (episode-record.ts, result-fixes.ts): the season's, else its format's
+ *  read back as one (Score it, live, waits for a rulebook). */
+export async function overBook(seasonId: string): Promise<NonNullable<ScoreBook>> {
+  const book = await scoreBook(seasonId);
+  if (book?.blocks) return book;
+  const plain = await seasonBlocks(seasonId);
+  return { blocks: plain.blocks, aliases: null, phaseStarts: plain.phaseStarts };
 }
 
 /** An episode's shapes by a rulebook's blocks (scoreItFor's, and the Episodes tab's for one that's over: episode-record.ts). */

@@ -3,7 +3,9 @@ import { calledOf } from "@/lib/game/cast-name.js";
 import { toldOf, type FixMoved, type FixSeat, type Names } from "@/lib/game/fix-words";
 import StateLogic from "@/lib/game/state-logic.js";
 import { buildQuestion, makeClaims } from "@/lib/game/formats/answer-codes.js";
+import { storedNames } from "@/lib/game/formats/rulebook-entry.js";
 import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
+import type { RulebookBlocks } from "@/lib/game/formats/rulebook-schema";
 import { claimsOf, claimWords, couchesAgree, fixPrompt, handOf, isExit, isGroup, readFixAnswer, saysTheSame, settleClaims, writesOf, type ClaimAnswer, type FixChange, type FixState, type FixVerb } from "@/lib/game/result-fix";
 import { askedAs } from "@/lib/game/show-asked.js";
 import { pagesFor } from "@/lib/game/sources/index.js";
@@ -24,11 +26,10 @@ import { changeHere, ruleHere, storedOf, type HereFix } from "./fix-here";
 import { CHANGED_SINCE, heldOn, writeFix } from "./fix-write";
 import { seenThrough } from "./guard";
 import { leagueStates } from "./league-states";
-import { scoreBook } from "./live-results";
-import { seasonBlocks } from "./phase-starts";
+import type { ScoreBook } from "./live-results";
 import { notifyFixSettled, notifyOpinion } from "./push-events";
 import { leftOutOfBroadcasts } from "./push-targets";
-import { shapesOf } from "./score-it";
+import { overBook, shapesOf } from "./score-it";
 import { syncLeagueDecisions, syncSeasonLeagues } from "./season-decisions";
 import { games } from "./show-space";
 import { TELL_HOLD_MS } from "./start-spec";
@@ -180,13 +181,12 @@ const VERBS = new Set<FixVerb>(["person", "moment", "another", "remove", "add", 
 const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 const listOf = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x): x is Record<string, unknown> => !!x && typeof x === "object") : []).slice(0, 60);
 
-/** The moment exile is, in this season's rulebook: stored as a kind of result of its own (episode-record.ts). */
-async function exileTypeOf(seasonId: string): Promise<string | null> {
-  const book = (await scoreBook(seasonId)) ?? { ...(await seasonBlocks(seasonId)), aliases: null };
-  if (!book.blocks) return null;
+/** The moment exile is, in a rulebook: stored as a kind of result of its own (episode-record.ts). */
+function exileIn(book: NonNullable<ScoreBook>): string | null {
   const exile = momentsFor(book.blocks as Parameters<typeof momentsFor>[0]).find((x) => x.exile);
   return exile ? ((book.aliases as { events?: Record<string, string> } | null)?.events?.[exile.id] ?? exile.id) : null;
 }
+const exileTypeOf = async (seasonId: string) => exileIn(await overBook(seasonId));
 
 type Db = PoolClient | typeof pool;
 interface LiveRow {
@@ -221,15 +221,20 @@ async function resolve(seasonId: string, body: FixBody, o: { here?: boolean } = 
   if (!Number.isInteger(episode) || episode < 1) throw new HttpError(400, "Which episode?");
   const verb = body.verb as FixVerb;
   if (!VERBS.has(verb)) throw new HttpError(400, "What's wrong with it?");
-  const [{ rows: cast }, format, groups, exileType] = await Promise.all([
+  const [{ rows: cast }, format, groups, book] = await Promise.all([
     pool.query<{ name: string }>("SELECT name FROM season_cast WHERE season_id = $1", [seasonId]),
     seasonFormat(pool, seasonId, { episode }) as Promise<{ data: { events: { id: string; implied?: boolean }[]; exitMethods: string[] } }>,
     seasonGroups(seasonId),
-    exileTypeOf(seasonId),
+    overBook(seasonId),
   ]);
+  const exileType = exileIn(book);
   const live = await liveOf(pool, seasonId, episode, exileType);
   const canonical = new Map(cast.map((c) => [c.name.toLowerCase(), c.name]));
-  const events = new Set(format.data.events.filter((e) => !e.implied).map((e) => e.id));
+  // Whatever the page lists, which is the season's rulebook's (episodeShapes), and what the format its research asks by has besides: a rulebook
+  // can name moments the format hasn't got (Survivor 51's lost votes, its Shots in the Dark), and research files those all the same.
+  const named = storedNames(book.blocks as RulebookBlocks, book.aliases);
+  const derived = new Set(format.data.events.filter((e) => e.implied).map((e) => e.id));
+  const events = new Set([...format.data.events.map((e) => e.id), ...named.moments].filter((id) => !derived.has(id)));
   const as = (v: unknown) => (typeof v === "string" && groups.includes(v) ? { as: v } : {});
   const takes: FixChange[] = [];
   for (const t of listOf(body.takes)) {
@@ -251,12 +256,13 @@ async function resolve(seasonId: string, body: FixBody, o: { here?: boolean } = 
     if (!name) throw new HttpError(400, `${typeof p.name === "string" ? p.name : "That person"} isn't in this season's cast`);
     let type = String(p.type ?? "");
     if (isExit(type)) {
-      const way = format.data.exitMethods.find((m) => m.toLowerCase() === type.slice(4).toLowerCase());
+      const said = type.slice(4).toLowerCase();
+      const way = format.data.exitMethods.find((m) => m.toLowerCase() === said) ?? named.ways.get(said);
       if (!way) throw new HttpError(400, "That isn't a way to leave this show");
       type = `out:${way}`;
     } else if (isGroup(type)) {
       if (!groups.includes(type.slice(6))) throw new HttpError(400, "That isn't one of this season's groups");
-    } else if (!events.has(type) && type !== exileType) throw new HttpError(400, "That isn't one of this show's moments");
+    } else if (type !== exileType && !events.has(type)) throw new HttpError(400, derived.has(type) ? "The games work that one out from how they left. Put that in instead." : "That isn't one of this show's moments");
     const there = live.some((r) => r.type === type && r.name.toLowerCase() === name.toLowerCase());
     if ((!there || o.here) && !puts.some((x) => x.name === name && x.type === type)) puts.push({ name, type, ...as(p.as) });
   }
@@ -660,11 +666,7 @@ export async function fixNews(userId: string, seasonId: string, couchId: string 
 // ---------- asking ----------
 
 /** Each moment's words on an episode, by the show's rulebook (or its format's, where it has none). */
-async function labelsOf(seasonId: string, episode: number): Promise<Record<string, string>> {
-  const book = await scoreBook(seasonId);
-  const plain = book?.blocks ? null : await seasonBlocks(seasonId);
-  return (await shapesOf(seasonId, episode, book?.blocks ? book : { blocks: plain!.blocks, aliases: null, phaseStarts: plain!.phaseStarts })).labels;
-}
+const labelsOf = async (seasonId: string, episode: number): Promise<Record<string, string>> => (await shapesOf(seasonId, episode, await overBook(seasonId))).labels;
 
 /** The questions a fix asks, in the show's own words, with what to read first. */
 async function questionOf(f: FixRow) {

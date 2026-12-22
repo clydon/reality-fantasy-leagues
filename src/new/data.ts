@@ -995,6 +995,12 @@ export function useAfterSave() {
 
 const seasonUrl = (seasonId: string, rest: string, query: Record<string, string>) => `/api/seasons/${seasonId}${rest}?${new URLSearchParams(query)}`;
 
+/** The server's own sentence for why it won't, from a call that failed: null when it gave none, or nothing answered. */
+export const refusal = (e: unknown): string | null => {
+  const { status = 0, message } = (e ?? {}) as { status?: number; message?: string };
+  return status >= 400 && status < 500 && message ? message : null;
+};
+
 async function post<T>(url: string, body?: unknown): Promise<T> {
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body ?? {}) });
   const out = await res.json().catch(() => ({}));
@@ -1181,7 +1187,8 @@ export function useFixOutcome(seasonId: string, couchId: string | null, body: Fi
     queryFn: () => resultFixes.try(seasonId, couchId, body!),
     enabled: !!body,
     staleTime: 60_000,
-    retry: 1,
+    // Refused, it's refused again: only one that got no answer is asked once more.
+    retry: (n, e) => n < 1 && !refusal(e),
   });
 }
 

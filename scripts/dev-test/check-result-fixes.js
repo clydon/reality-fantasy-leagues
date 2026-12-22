@@ -1,8 +1,9 @@
 // A fix to an episode's results, end to end on the real routes (src/lib/server/result-fixes.ts; docs/PLAN-episodes-tab.md part 2), with a
 // stand-in bot (fake-bot.js): what it would do before it's sent (and nothing written), sent and agreed with, in part, kept, couldn't tell,
 // the bot away, carried to ChatGPT, taken back, joined, by hand, overruled both ways, in one game only and back, a second opinion; two fixes to one
-// result, undone in either order and at once; one the answers disagree on, put in and back out; a guess from someone behind; who's told of each
-// (part 3: the bell's rows, once, never someone behind); and who may do which. Every total and every result is as it was at the end.
+// result, undone in either order and at once; one the answers disagree on, put in and back out; everything the page lists is taken (`kinds`: on any
+// stage, --stage=traitors and below-deck too); a guess from someone behind; who's told of each (part 3: the bell's rows, once, never someone behind);
+// and who may do which. Every total and every result is as it was at the end.
 //
 //   node scripts/dev-test/episodes-lab-world.js up --stage=complete
 //   BASE=http://localhost:3031 node scripts/dev-test/check-result-fixes.js [--only=sent,link]
@@ -15,6 +16,7 @@ const { Pool } = require("pg");
 const { api, BASE } = require("./browser");
 const Fake = require("./fake-bot");
 const S = require("../../src/lib/game/state-logic.js");
+const { seasonFormat } = require("../../db/season-rule-changes.js");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("a local database only");
@@ -312,6 +314,57 @@ const [KRISTIN, CRISTIAN, JELLY] = ["Kristin Flickinger", "Cristian Chavez", "Je
       } finally {
         await pool.query("DELETE FROM season_decisions WHERE id = $1", [row]);
         await pool.query("DELETE FROM episode_research WHERE id = ANY($1::uuid[])", [[yes, no]]);
+      }
+    });
+
+    // Everything the page lists is taken; and a moment the season's rulebook names and its format hasn't got (Survivor 51's lost votes), put in by
+    // hand, is what it is when research brings it: the same row, the same points in every game.
+    await run("kinds", async (at) => {
+      const was = (await pool.query('UPDATE "user" SET role = $2 WHERE id = $1 RETURNING (SELECT role FROM "user" WHERE id = $1) AS role', [W.users.alex, "admin"])).rows[0].role;
+      const alex = people.alex;
+      // Every other result held still: a fix settles the whole episode, which lets in whatever was waiting on it (BACKLOG 667) and takes out what
+      // The Traitors and Below Deck are copied here without (the answers their results came from).
+      const free = (await pool.query("UPDATE season_decisions SET locked_at = now() WHERE season_id = $1 AND locked_at IS NULL AND fact_status IS NOT NULL RETURNING id", [W.seasonId])).rows.map((r) => r.id);
+      try {
+        people.alex = await api({ user: "zt_nd_alex", pass: "zt-pass-12345", headers });
+        const facts = (await record()).facts;
+        const n = facts.some((f) => f.ep === EP) ? EP : Math.max(...facts.map((f) => f.ep));
+        const sc = (await people.alex.call("GET", `/api/seasons/${W.seasonId}/record/${n}?couch=${W.couchId}`)).body;
+        const listed = [...new Set([...sc.shapes.segments.flatMap((s) => s.entries), ...sc.shapes.anyTime].flatMap((e) => e.moments).filter((m) => !sc.waysOut.includes(m)).map((m) => sc.events[m] ?? m))];
+        const ways = sc.waysOut.map((w) => `out:${sc.labels[w] ?? w}`);
+        const left = new Set(facts.filter((f) => f.kind === "elimination").map((f) => f.name));
+        const none = (t) => sc.cast.find((c) => !left.has(c.name) && !facts.some((f) => f.ep === n && f.name === c.name && f.type === t))?.name ?? sc.cast[0].name;
+        const no = [];
+        for (const t of [...listed, ...ways]) {
+          const r = await post("alex", { action: "try", episode: n, verb: "add", about: { type: t, names: [none(t)] }, takes: [], puts: [{ name: none(t), type: t }] });
+          if (r.status !== 200 && !(r.status === 409 && /how it is already/.test(r.body.error))) no.push(`${t}: ${r.status} ${r.body.error}`);
+        }
+        check(!no.length, `kinds: all ${listed.length} moments and ${ways.length} ways out the page lists on Episode ${n} are taken`, no);
+        const own = new Set((await seasonFormat(pool, W.seasonId, { episode: n })).data.events.map((e) => e.id));
+        const only = listed.filter((t) => !own.has(t));
+        console.log(`       ${only.length ? `only its rulebook names: ${only.join(", ")}` : "its format has them all"}`);
+        for (const t of only.length ? only : listed.filter((x) => facts.some((f) => f.type === x)).slice(0, 2)) {
+          const f = facts.find((x) => x.type === t && x.kind === "event");
+          const say = sc.labels[t] ?? t;
+          if (f) {
+            // As research has it, out and in again.
+            const a = await byHand({ episode: f.ep, verb: "remove", about: { type: t, names: [f.name] }, takes: [{ id: f.id, name: f.name, type: t }] });
+            const worth = diff(at, await picture());
+            const b = await byHand({ episode: f.ep, verb: "add", about: { type: t, names: [f.name] }, puts: [{ name: f.name, type: t }] });
+            const now = await picture();
+            check(same(at, now), `kinds: "${say}" put in by hand counts as research's does (${worth.length ? `out, ${worth.length} totals moved` : "no game here scores it for whoever had them"})`, diff(at, now));
+            await back(b);
+            await back(a);
+          }
+          const who = none(t);
+          const c = await byHand({ episode: n, verb: "add", about: { type: t, names: [who] }, puts: [{ name: who, type: t }] });
+          check((await record()).facts.some((x) => x.ep === n && x.name === who && x.type === t), `kinds: "${say}" goes on someone who hasn't got it (${diff(at, await picture()).join("; ") || "no totals move"})`);
+          await back(c);
+        }
+      } finally {
+        await pool.query("UPDATE season_decisions SET locked_at = NULL WHERE id = ANY($1::uuid[])", [free]);
+        people.alex = alex;
+        await pool.query('UPDATE "user" SET role = $2 WHERE id = $1', [W.users.alex, was]);
       }
     });
 

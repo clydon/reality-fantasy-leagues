@@ -33,6 +33,10 @@
 //            ids] } (named by any of tonight's results for them) or 'self' (whoever played it, for whom).
 //   picker   whose winner picks ({ wonAt: segment }: pickedBy), so a screen can name them ("Angela holds the Veto").
 //
+//   storedNames(blocks, aliases) -> { moments, ways }   what a season keeps those by, for whoever puts one in by hand: the entries' moments as
+//                    its events (a Set: the rulebook's own id, or the one an older format had for it), and the ways out by their words, lower
+//                    case, as it writes them (a Map). A way out's own moment isn't a moment to put in: leaving is, and it follows.
+//
 // Only moments that are on are recorded (momentsFor); a segment with nothing to record has no entries. Plain CommonJS,
 // browser-safe, like everything in formats/.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see index.js */
@@ -202,4 +206,13 @@ function entryShapes(blocks) {
   return { unit, segments, anyTime };
 }
 
-module.exports = { entryShapes };
+function storedNames(blocks, aliases) {
+  const { events = {}, exits = {} } = isObj(aliases) ? aliases : {};
+  const ways = list(isObj(blocks) && blocks.waysOut).filter((w) => isObj(w) && typeof w.id === 'string');
+  const leaving = new Set(ways.map((w) => w.id));
+  const { segments, anyTime } = entryShapes(blocks);
+  const moments = [...segments.flatMap((s) => s.entries), ...anyTime].flatMap((e) => e.moments).filter((m) => !leaving.has(m));
+  return { moments: new Set(moments.map((m) => events[m] || m)), ways: new Map(ways.map((w) => [String(w.name || w.id).toLowerCase(), exits[w.id] || w.name || w.id])) };
+}
+
+module.exports = { entryShapes, storedNames };

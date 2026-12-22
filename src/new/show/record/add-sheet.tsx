@@ -131,7 +131,8 @@ function ReadIt({ r, known, list, ctx, onDone, onTell }: { r: Exclude<Read, { ki
 
   const body: ReadBody | undefined = chosen ? bodiesFor(chosen.entry, chosen.how, who, group, 1)[0] : undefined;
   const entry = chosen ? [...sc.shapes.segments.flatMap((s) => s.entries), ...sc.shapes.anyTime].find((e) => e.key === chosen.entry) : undefined;
-  const way = body?.out ? (chosen?.way ?? body.moment ?? entry?.wayOut?.[0] ?? sc.waysOut[0]) : null;
+  // Leaving, whichever way it was read: a vote's own, or a way out by its name ("mike quit").
+  const way = body?.out ? (chosen?.way ?? body.moment ?? entry?.wayOut?.[0] ?? sc.waysOut[0]) : body?.moment && sc.waysOut.includes(body.moment) ? body.moment : null;
   const tonight: Moment[] = useMemo(() => partsOf(facts, ep, sc).flatMap((p) => p.moments), [facts, ep, sc]);
   const read = way ? `out:${sc.labels[way] ?? way}` : body?.moment ? (sc.events[body.moment] ?? body.moment) : null;
   // The rulebook may have two of a kind under one name (Immunity as a tribe, and alone): the one that's down for tonight is meant.

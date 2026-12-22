@@ -59,7 +59,10 @@ function findChrome() {
 // `video: <dir>` records the page as a .webm there at the viewport's size (story-motion.js: a design's motion, filmed); the file is
 // written when the browser closes (`page.video().path()`).
 // `keep: true` (open's and api's): the user's session kept and reused rather than signing in again (sessionOf, below).
-async function open({ user, pass, width = 390, height = 844, motion = process.env.MOTION || "on", watch = !!process.env.MOTION_WATCH, headers, tour = false, video = null, keep = false, phone = null } = {}) {
+// `quiet` (what open gives back): waits until the page's own reads are in, and none has gone out for half a second. `patient: true`: every click
+// waits for that first. A phone that kept a page shows it at once and asks again behind it, and a tap on something new in the third of a second
+// after the answers land does nothing, by design (src/new/kept-reads.tsx onTap): no person is that quick, and a check is.
+async function open({ user, pass, width = 390, height = 844, motion = process.env.MOTION || "on", watch = !!process.env.MOTION_WATCH, headers, tour = false, video = null, keep = false, phone = null, patient = false } = {}) {
   const exe = findChrome();
   const browser = await findPlaywright().chromium.launch(exe ? { executablePath: exe } : {});
   const context = await browser.newContext({
@@ -109,7 +112,36 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
     if (phone) await context.storageState({ path: phone }).catch(() => {});
     await browser.close();
   };
-  return { page, errors, BASE, close, settle: () => motionTools.settle(page), motion: motionTools.motionApi(page) };
+  const quiet = readsOf(page);
+  if (patient) patientOn(page, quiet);
+  return { page, errors, BASE, close, quiet, settle: () => motionTools.settle(page), motion: motionTools.motionApi(page) };
+}
+
+/** Waits for a page's reads (its /api/ requests): none out, and none gone out for `still` ms; `most` at the longest. */
+function readsOf(page) {
+  let out = 0;
+  let last = 0;
+  const ours = (r) => new URL(r.url()).pathname.startsWith("/api/");
+  page.on("request", (r) => ours(r) && (out++, (last = Date.now())));
+  for (const e of ["requestfinished", "requestfailed"]) page.on(e, (r) => ours(r) && ((out = Math.max(0, out - 1)), (last = Date.now())));
+  return async (still = 500, most = 15000) => {
+    const from = Date.now();
+    while ((out > 0 || Date.now() - last < still) && Date.now() - from < most) await page.waitForTimeout(50);
+  };
+}
+/** Every click on `page` waits for its reads first. */
+const PATIENT = new WeakMap();
+function patientOn(page, quiet) {
+  const locator = Object.getPrototypeOf(page.locator("body"));
+  if (!locator.click.patient) {
+    const click = locator.click;
+    locator.click = async function (...a) {
+      await PATIENT.get(this.page())?.();
+      return click.apply(this, a);
+    };
+    locator.click.patient = true;
+  }
+  PATIENT.set(page, quiet);
 }
 
 // The API as one signed-in user, without a browser: for checks that only need the routes (claims,

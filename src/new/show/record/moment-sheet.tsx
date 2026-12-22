@@ -8,7 +8,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowRight, ChartColumn, ChevronRight, Gavel, Plus, Search, Tag as TagIcon, Trash2, UserRound, UsersRound } from "lucide-react";
 import { m, useReducedMotion } from "@/components/motion";
 import { stagesOf } from "@/lib/game/score-stages";
-import { backstage, flagResult, resultFixes, useAfterFix, useAfterResults, useFixOutcome, type FixBody, type FixView, type OpinionView, type Outcome as Moved } from "../../data";
+import { backstage, flagResult, refusal, resultFixes, useAfterFix, useAfterResults, useFixOutcome, type FixBody, type FixView, type OpinionView, type Outcome as Moved } from "../../data";
 import { useNav } from "../../nav";
 import { paths } from "../../routes";
 import { useMe } from "../../session";
@@ -37,19 +37,21 @@ export const bodyOf = (ep: number, fix: Pick<Fix, "verb" | "type" | "takes" | "p
   ...more,
 });
 
-/** Who a change moves, a line a game and a column a person, you first. */
-export function Moves({ w, failed, head, none, places }: { w: Moved | undefined; failed?: boolean; head: string; none: string; places?: boolean }) {
+/** Who a change moves, a line a game and a column a person, you first. `error`: why it isn't known, in the server's own words where it won't have it. */
+export function Moves({ w, error, head, none, places }: { w: Moved | undefined; error?: unknown; head: string; none: string; places?: boolean }) {
   const [every, setEvery] = useState(false);
   const who = [...new Map((w?.games ?? []).flatMap((g) => g.players).map((p) => [`${p.you}|${p.name}`, p])).values()].sort((a, b) => Number(b.you) - Number(a.you));
   // Four columns fit beside the game's name at 390; past that, whoever's left is counted, and a tap has them in rows of their own.
   const lots = who.length > 4;
   const runs = every ? Array.from({ length: Math.ceil(who.length / 4) }, (_, i) => who.slice(i * 4, i * 4 + 4)) : [who.slice(0, lots ? 3 : 4)];
   const more = who.length - runs.flat().length;
+  const no = refusal(error);
+  if (no) return <p data-refused role="alert" className="type-row">{no}</p>;
   return (
     <div data-moves>
       <h3 className="type-label pb-1.5 text-muted-foreground">{head}</h3>
-      {failed ? (
-        <p className="type-row font-normal text-muted-foreground">Couldn’t work it out. Check your connection</p>
+      {error ? (
+        <p className="type-row font-normal text-muted-foreground">Couldn’t work it out{(error as { status?: number }).status ? "" : ". Check your connection"}</p>
       ) : !w ? (
         <div aria-busy className="h-[60px] rounded-[3px] bg-secondary/60" />
       ) : !w.games.length ? (
@@ -200,6 +202,8 @@ export function Outcome({ ctx, fix, only, extra, faces = true, onFix, onDone }: 
     </span>
   );
   const names = [...new Set([...fix.takes, ...fix.puts].map((c) => call(c.name)))];
+  // Their night's number turns and nobody's does: nobody had them. Else it's nothing the games score.
+  const nobody = !!ctx.rec.game && !!w?.turns.length;
   return (
     <div data-outcome={fix.verb} className="flex flex-col gap-4 pt-1">
       {faces && (
@@ -248,8 +252,8 @@ export function Outcome({ ctx, fix, only, extra, faces = true, onFix, onDone }: 
       ) : (
         fix.linked && <Offer attr="linked" onClick={() => onFix(fix.linked!.with())} title={`Take this off ${listed(fix.linked.names.map(call))} too?`} small={fix.linked.label} yes="Take it off" />
       )}
-      <Moves w={w} failed={!!tried.error} head={only ? "What changes" : "If it checks out"} none={`${ctx.rec.game ? `Nobody had ${listed(names)}, so no` : "No"} game changes`} places />
-      {only ? (
+      <Moves w={w} error={tried.error} head={only ? "What changes" : "If it checks out"} none={`${nobody ? `Nobody had ${listed(names)}, so no` : "No"} game changes`} places />
+      {refusal(tried.error) ? null : only ? (
         <Btn wide tone="must" data-change-here action={here}>
           Change it in {listed(only.map((g) => g.name))}
         </Btn>
@@ -331,10 +335,12 @@ export function PickWho({ ctx, groups, except, onPick }: { ctx: Ctx; groups: boo
  *  first (`also`): one thing written down twice is the usual mistake. `exits`: the ways out too, last (Add). */
 export function PickMoment({ ctx, kind = "event", except, also = [], exits, onPick, onNone }: { ctx: Ctx; kind?: Moment["kind"]; except: string; exits?: boolean; also?: { type: string; label: string }[]; onPick: (type: string, label: string) => void; onNone?: () => void }) {
   const { sc } = ctx;
-  const row = (moment: string) => {
-    const type = sc.events[moment] ?? moment;
-    return { type, label: eventOf(sc, type).label };
-  };
+  // A way out has a moment of its own ("Quit"), and leaving is what's put in: it's listed with how they left.
+  const rowsOf = (moments: string[]) =>
+    moments.filter((m) => !sc.waysOut.includes(m)).map((moment) => {
+      const type = sc.events[moment] ?? moment;
+      return { type, label: eventOf(sc, type).label };
+    });
   const theirs = new Set(also.map((r) => r.type));
   const parts =
     kind === "elimination"
@@ -343,8 +349,8 @@ export function PickMoment({ ctx, kind = "event", except, also = [], exits, onPi
         ? [{ name: "", rows: sc.groups.map((g) => ({ type: `group:${g.name}`, label: g.name })) }]
         : [
             { name: "Also down for them that night", rows: also },
-            ...stagesOf(sc).map((s) => ({ name: partName(s.segName), rows: (sc.shapes.segments.find((g) => g.id === s.id)?.entries ?? []).flatMap((e) => e.moments.map(row)) })),
-            { name: "Along the way", rows: sc.shapes.anyTime.flatMap((e) => e.moments.map(row)) },
+            ...stagesOf(sc).map((s) => ({ name: partName(s.segName), rows: (sc.shapes.segments.find((g) => g.id === s.id)?.entries ?? []).flatMap((e) => rowsOf(e.moments)) })),
+            { name: "Along the way", rows: sc.shapes.anyTime.flatMap((e) => rowsOf(e.moments)) },
             { name: "How they left", rows: exits ? sc.waysOut.map((w) => ({ type: `out:${sc.labels[w] ?? w}`, label: sc.labels[w] ?? w })) : [] },
           ];
   return (

@@ -8,9 +8,7 @@ import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
 import { leagueStates } from "./league-states";
-import { scoreBook } from "./live-results";
-import { seasonBlocks } from "./phase-starts";
-import { shapesOf, type ScoreIt } from "./score-it";
+import { overBook, shapesOf, type ScoreIt } from "./score-it";
 import { gamesHere } from "./season-games";
 import { seasonFactsFor } from "./season-stats";
 import { games } from "./show-space";
@@ -164,10 +162,7 @@ export async function episodeShapes(user: SessionUser, seasonId: string, nIn: un
   const n = Number(nIn);
   if (!Number.isInteger(n) || n < 1) throw new HttpError(400, "episode required");
   if ((await seenThrough(user.id, seasonId)) < n) throw new HttpError(403, `Reveal Episode ${n} first`);
-  const book = await scoreBook(seasonId);
-  if (book?.blocks) return shapesOf(seasonId, n, book);
-  const plain = await seasonBlocks(seasonId);
-  return shapesOf(seasonId, n, { blocks: plain.blocks, aliases: null, phaseStarts: plain.phaseStarts });
+  return shapesOf(seasonId, n, await overBook(seasonId));
 }
 
 /** Whoever entered a result nobody's page reports: someone on your couch by name, anyone else unnamed. */
