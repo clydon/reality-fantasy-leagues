@@ -100,7 +100,29 @@ test("the couch in words: one sentence for those with you, a line for each elsew
 test("the couch in words: several on one other episode share its line (Sam's view, four ahead on 8)", () => {
   const w = couchWords(["Alex", "Riley", "Jordan", "Casey"].map((n) => ({ id: n, name: n, seen: 8 })), 6);
   assert.equal(w.together, null);
-  assert.deepEqual(w.elsewhere, [{ ids: ["Alex", "Riley", "Jordan", "Casey"], name: "Alex, Riley, Jordan and Casey", line: "Ep 8 · 2 ahead" }]);
+  assert.deepEqual(w.elsewhere, [{ ids: ["Alex", "Riley", "Jordan", "Casey"], name: "Alex, Riley and 2 more", line: "Ep 8 · 2 ahead" }]);
+});
+
+test("the couch in words at twelve: three names at most, everyone when they all are, three lines and the rest in one", () => {
+  const on = (seen, ...names) => names.map((n) => ({ id: n, name: n, seen }));
+  const couch = [...on(5, "Riley", "Jordan", "Casey", "Priya"), ...on(4, "Jo", "Max", "Dana", "Lee"), ...on(3, "Sam"), ...on(1, "Nina"), ...on(0, "Theo", "Omar")];
+  const w = couchWords(couch, 5, { quiet: 1 });
+  assert.equal(w.together, "Riley, Jordan and 2 more are with you on 5");
+  assert.deepEqual(w.elsewhere.map((p) => `${p.name} · ${p.line}`), ["Nina · Ep 1 · 4 behind", "Sam · Ep 3 · 2 behind", "Jo, Max and 2 more · Ep 4 · 1 behind"]);
+  assert.equal(w.quiet, "2 more further back · 1 not sharing");
+  // Someone watching now keeps a line, so the farthest gives theirs up.
+  const live = couchWords(couch.map((p) => (p.id === "Priya" ? { ...p, now: 6 } : p)), 5);
+  assert.deepEqual(live.elsewhere.map((p) => p.line), ["watching Ep 6 now", "Ep 3 · 2 behind", "Ep 4 · 1 behind"]);
+  assert.equal(live.quiet, "3 more further back");
+  assert.equal(couchWords([...on(8, "A"), ...on(7, "B"), ...on(4, "C"), ...on(1, "D"), ...on(12, "E")], 5).quiet, "2 elsewhere");
+  // All of them level.
+  const all = on(5, "Riley", "Jordan", "Casey", "Priya");
+  assert.equal(couchWords(all, 5).together, "Everyone is with you on 5");
+  assert.equal(couchWords(all, 5, { quiet: 1 }).together, "Riley, Jordan and 2 more are with you on 5", "someone who doesn't share isn't counted in");
+  assert.equal(couchWords(all, 5, { complete: true }).together, "Everyone has seen the finale");
+  const none = on(0, "Riley", "Jordan", "Casey", "Priya");
+  assert.equal(couchWords(none, 0).together, "Nobody has started yet");
+  assert.equal(couchWords(none, 0, { aired: false }).together, "Watching with everyone here");
 });
 
 test("the couch in words: one person, nobody started, the finale, nobody else", () => {

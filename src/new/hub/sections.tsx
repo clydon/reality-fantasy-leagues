@@ -44,6 +44,7 @@ import { TeamMark } from "../sports/parts";
 import { useNextGame } from "./sports-day";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { plateRows, verbOf, type PlateRow } from "./plate-rows";
+import { someNamed } from "@/lib/game/people-named";
 import { movesByDue, nextShow, revealing, showOfMove } from "./next-show";
 
 export { movesByDue, nextShow, showOfMove };
@@ -821,8 +822,7 @@ export function YourShows({ home, hub, couch = null }: { home: Home; hub: CouchH
 
 /** "jordan", "riley and jordan", "riley, jordan and 2 more". */
 export function namesOf(who: string[]) {
-  if (who.length <= 2) return who.join(" and ");
-  return `${who.slice(0, 2).join(", ")} and ${who.length - 2} more`;
+  return someNamed(who);
 }
 
 /** Who else on the couch openly watches a season (and shares Where I am: guard.ts; each member's `at` says how far they are). */

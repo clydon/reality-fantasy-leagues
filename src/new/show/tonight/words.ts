@@ -2,6 +2,7 @@
 // (tests/tonight-a2-words.test.js): the answer at the top, what one of the season strip's boxes says, a standout's moment in short, and
 // the couch in words under the strip. Each takes plain values; the header (header.tsx) and the strip (strip.tsx) draw them.
 import { headlineAgrees, keepCounts, namesAnyone, onlyWhoLeft, sentenceCase } from "@/lib/game/recap-text";
+import { someNamed } from "@/lib/game/people-named";
 
 /** "8 PM", "8:30 PM". */
 export const clock = (at: number) => new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(":00", "");
@@ -229,7 +230,6 @@ export function stripBox(n: number, left: BoxPerson[] | null, words: string, sta
 /** `now`: the episode they're watching along this minute. */
 export type CouchMark = { id: string; name: string; seen: number; now?: number | null };
 
-const and = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : (names[0] ?? ""));
 
 /**
  * The couch under the strip (PFD R4: once as a picture, once in words): one sentence for those level with you ("Riley, Jordan and
@@ -242,27 +242,40 @@ export function couchWords(others: CouchMark[], mine: number, { complete = false
   const still = others.filter((p) => p.now == null);
   const level = still.filter((p) => p.seen === mine);
   const many = level.length > 1;
-  const names = and(level.map((p) => name(p.name)));
+  // Three are named, then two and how many more; all of a couch past three is everyone (people-named.ts).
+  const all = level.length > 3 && level.length === others.length && !quiet;
+  const names = someNamed(level.map((p) => name(p.name)));
   const together = !level.length
     ? null
     : !mine && !aired
-      ? `Watching with ${names}`
+      ? `Watching with ${all ? "everyone here" : names}`
       : !mine
-      ? `${names} ${many ? "haven't" : "hasn't"} started either`
+      ? all ? "Nobody has started yet" : `${names} ${many ? "haven't" : "hasn't"} started either`
       : complete
-        ? `${names} ${many ? "have" : "has"} seen the finale too`
-        : `${names} ${many ? "are" : "is"} with you on ${mine}`;
+        ? all ? "Everyone has seen the finale" : `${names} ${many ? "have" : "has"} seen the finale too`
+        : all ? `Everyone is with you on ${mine}` : `${names} ${many ? "are" : "is"} with you on ${mine}`;
   const live = [...new Set(watching.map((p) => p.now!))].sort((a, b) => a - b).map((ep) => {
     const on = watching.filter((p) => p.now === ep);
-    return { ids: on.map((p) => p.id), name: and(on.map((p) => name(p.name))), line: `watching Ep ${ep} now`, live: true };
+    return { ids: on.map((p) => p.id), name: someNamed(on.map((p) => name(p.name))), line: `watching Ep ${ep} now`, live: true };
   });
   const eps = [...new Set(still.filter((p) => p.seen !== mine).map((p) => p.seen))].sort((a, b) => a - b);
   const elsewhere: { ids: string[]; name: string; line: string; live?: boolean }[] = eps.map((seen) => {
     const on = still.filter((p) => p.seen === seen);
     const gap = Math.abs(seen - mine);
-    return { ids: on.map((p) => p.id), name: and(on.map((p) => name(p.name))), line: `${seen ? `Ep ${seen}` : "Not started"} · ${gap} ${seen < mine ? "behind" : "ahead"}` };
+    return { ids: on.map((p) => p.id), name: someNamed(on.map((p) => name(p.name))), line: `${seen ? `Ep ${seen}` : "Not started"} · ${gap} ${seen < mine ? "behind" : "ahead"}` };
   });
-  return { together, elsewhere: [...live, ...elsewhere], quiet: quiet > 0 ? `${quiet} not sharing` : null };
+  // A line a place, three at most (l7-p18-twelve-shape.md T11): whoever's watching now, then the nearest to you; the rest are one line, so
+  // the move that's due under them stays in the first view whatever the couch looks like.
+  const LINES = 3;
+  const kept = new Set(eps.slice().sort((a, b) => Math.abs(a - mine) - Math.abs(b - mine) || b - a).slice(0, Math.max(0, LINES - live.length)));
+  const rest = live.length + eps.length > LINES ? eps.filter((e) => !kept.has(e)) : [];
+  const far = still.filter((p) => rest.includes(p.seen)).length;
+  const where = !far ? null : rest.every((e) => e < mine) ? "further back" : rest.every((e) => e > mine) ? "further along" : "elsewhere";
+  return {
+    together,
+    elsewhere: [...live.slice(0, LINES), ...elsewhere.filter((_, i) => !rest.includes(eps[i]))],
+    quiet: [far ? `${far} ${where === "elsewhere" ? "" : "more "}${where}` : null, quiet > 0 ? `${quiet} not sharing` : null].filter(Boolean).join(" · ") || null,
+  };
 }
 
 /**

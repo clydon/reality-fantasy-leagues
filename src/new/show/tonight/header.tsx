@@ -18,6 +18,7 @@ import { WaitBar } from "../wait-bar";
 import { SeasonStrip, useWatchingNow } from "./strip";
 import { Enter, Rise, useLook } from "./motion";
 import { answerOf, couchWords } from "./words";
+import { facesShown } from "@/lib/game/people-named";
 
 const NO_TITLES: Record<number, string> = {};
 
@@ -156,7 +157,7 @@ function CouchWords({ show, lab }: { show: ShowData; lab: Lab }) {
           {w.elsewhere.map((p) => (
             <span key={p.ids.join()} className="flex items-center gap-2 type-small text-white/85">
               <span className="flex flex-none">
-                {p.ids.map((id, i) => (
+                {facesShown(p.ids).faces.map((id, i) => (
                   <span key={id} className={`rounded-[3px] ${p.live ? "shadow-[0_0_0_1.5px_var(--live)]" : "shadow-[0_0_0_2px_rgba(11,14,21,.9)]"} ${i ? "-ml-1.5" : ""}`} style={{ zIndex: 10 - i }}>
                     <Avatar id={id} name={p.name} size={20} />
                   </span>

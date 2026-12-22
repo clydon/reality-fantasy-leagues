@@ -3,7 +3,7 @@
 import { called as firstName } from "@/lib/game/cast-name.js";
 import { useCallback, useRef } from "react";
 import { lockIn as locks, useAfterSave } from "../data";
-import { gameColour } from "../games";
+import { gameMark } from "../ui/game-mark";
 import type { ShowData } from "../screens/show-space";
 import { toast } from "../ui/toast";
 import type { MovesTab } from "./moves";
@@ -128,7 +128,7 @@ export function nightGroups(show: ShowData, n: number, due: Set<string>, replace
       const c = g.cast.find((x) => x.id === id);
       return { id, name: c?.name ?? "", photo: c?.photo ?? null };
     };
-    const base = { leagueId: g.leagueId, name, colour: gameColour(g.gameName), due: due.has(g.leagueId), frozen: show.header?.show.kind === "sport" };
+    const base = { leagueId: g.leagueId, name, colour: gameMark(g.leagueId, name).color, due: due.has(g.leagueId), frozen: show.header?.show.kind === "sport" };
     const L = g.lineup;
     if (L && L.episode === n) {
       const starters = L.starters.slice(0, L.slots);
@@ -147,7 +147,7 @@ export function nightGroups(show: ShowData, n: number, due: Set<string>, replace
     const id = decodeURIComponent(/[?&]drop=([^&]+)/.exec(r.href)?.[1] ?? "");
     const c = g.cast.find((x) => x.id === id);
     const name = g.name || (GAME_NAMES[g.gameName] ?? g.gameName);
-    out.push({ key: `replace-${g.leagueId}`, leagueId: g.leagueId, name, colour: gameColour(g.gameName), tab: "outlast", kind: "replace", href: r.href, faces: [], left: c ? firstName(c.name) : undefined, open: 1, due: true, locked: false });
+    out.push({ key: `replace-${g.leagueId}`, leagueId: g.leagueId, name, colour: gameMark(g.leagueId, name).color, tab: "outlast", kind: "replace", href: r.href, faces: [], left: c ? firstName(c.name) : undefined, open: 1, due: true, locked: false });
   }
   return out;
 }

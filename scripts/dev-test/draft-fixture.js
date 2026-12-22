@@ -30,6 +30,9 @@
 //   node scripts/dev-test/draft-fixture.js up --live=6 --sport
 //   node scripts/dev-test/draft-fixture.js up --sport --slots   Gridiron with NFL's lineup slots (cast properties, chunk 5): its draft
 //        done by position, Week 1 in three days with lineups due
+//   node scripts/dev-test/draft-fixture.js up --people=12 --auction --draw   (lane 7 part 20) that many people in each game, by first name,
+//        alex 7th in the order: each team as many of the cast of 18 as there's room for where a castaway is on one team (one each at
+//        twelve), four each where they're shared; `draw` adds "Hat Night", its names out of a hat (draft-rooms-shots.js shoots them all)
 require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
 const { Pool } = require("pg");
@@ -41,7 +44,14 @@ const DB = process.env.AUTH_DATABASE_URL || "";
 const PASSWORD = "zt-pass-12345";
 const PEOPLE = ["alex", "riley", "jordan", "sam"];
 const ORDER = ["riley", "alex", "jordan", "sam"];
-const username = (who) => `zt_dr_${who}`;
+const username = (who) => `zt_dr_${who.toLowerCase()}`;
+/** Everyone past the four (`people: 12`), names of every length (more-people.js's), and the order with alex 7th. */
+const MORE = ["Christopher", "Priya", "Jo", "Maximilian", "Dana", "Theo", "Nina", "Omar"];
+const orderOf = (players) => {
+  if (players.length <= PEOPLE.length) return ORDER.filter((w) => players.includes(w));
+  const rest = players.filter((w) => w !== "alex");
+  return [...rest.slice(0, 6), "alex", ...rest.slice(6)];
+};
 const SHOW = "zt-dr-survivor";
 const SPORT_SHOW = "zt-dr-football";
 // The bench's real-size NFL pool (tools/gameplay-bench/explorer/runtime-sports.cjs REAL.football).
@@ -127,27 +137,28 @@ function leagueState(type, shared, size, players, cast) {
   s.settings.wikiSeason = 52;
   s.settings.setupComplete = true;
   if (type === "active-roster") {
-    s.settings.activeSlots = size - 1;
-    s.settings.benchSlots = 1;
+    s.settings.activeSlots = Math.max(1, size - 1);
+    s.settings.benchSlots = size > 1 ? 1 : 0;
   } else s.settings.teamSize = size;
   S.applyCastImport(s, {
     tribes: TRIBES.map(([name, color]) => ({ name, color })),
     castaways: cast.map((c) => ({ id: c.id, name: c.name, photoUrl: c.photo, tribeName: c.tribe })),
   });
   // The mock's order: riley first.
-  s.draftOrder = ORDER.filter((w) => players.includes(w)).map((w) => s.players.find((p) => p.name === w).id);
+  s.draftOrder = orderOf(players).map((w) => s.players.find((p) => p.name === w).id);
   return S.migrateLeagueState(s);
 }
 
 async function up(pool, opts = {}) {
   await down(pool);
-  const size = opts.size ?? 4;
-  const players = opts.players ?? PEOPLE;
+  const everyone = opts.people > PEOPLE.length ? [...PEOPLE, ...MORE.slice(0, opts.people - PEOPLE.length)] : PEOPLE;
+  const players = opts.players ?? everyone;
+  const size = opts.size ?? Math.min(4, Math.floor(FACES.length / players.length));
   const { hashPassword } = await import("better-auth/crypto");
   const hash = await hashPassword(PASSWORD);
   const one = async (sql, params) => (await pool.query(sql, params)).rows[0];
   const users = {};
-  for (const who of PEOPLE) {
+  for (const who of everyone) {
     users[who] = id();
     await pool.query(
       `INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", "createdAt", "updatedAt")
@@ -196,17 +207,19 @@ async function up(pool, opts = {}) {
     // `auction` (lane 7 part 15; CLI --auction): Start a game's auction draft ($100 each, four a team, three start), its bidding open:
     // riley's sheet is in, everyone else's to do.
     ...(opts.auction ? [["auction", "zt-dr-auction", "Auction League", "active-roster", false]] : []),
+    ...(opts.draw ? [["draw", "zt-dr-draw", "Hat Night", "classic-draft", true]] : []),
   ];
   const live = opts.live ?? 0;
   for (const [i, [key, slug, name, type, shared]] of games.entries()) {
-    const state = leagueState(type, shared, size, players, cast);
+    const each = shared ? (opts.size ?? 4) : size;
+    const state = leagueState(type, shared, each, players, cast);
     // Cast properties (chunk 4): `needs` (CLI --needs) makes Couch Cup's draft need two men and two women (a team of four).
     if (key === "outlast" && opts.needs) state.settings.draftNeeds = [{ of: "gender", value: "Man", n: 2 }, { of: "gender", value: "Woman", n: 2 }];
     // Mid-draft (step 6): Couch Cup started with `live` picks in, best first by a fixed ranking of the cast.
     if (key === "outlast" && live > 0) draftSome(state, live, seeded(state.castaways.map((c) => c.id)));
     let sheet = null;
     if (key === "auction") {
-      const problems = S.setGame(state, { ...S.gameOf(state), get: { by: "draft", each: size, order: "auction", budget: { total: 100 }, own: "exclusive" }, count: { start: size - 1 } }, {});
+      const problems = S.setGame(state, { ...S.gameOf(state), get: { by: "draft", each: size, order: "auction", budget: { total: 100 }, own: "exclusive" }, count: { start: Math.max(1, size - 1) } }, {});
       if (problems.length) throw new Error(`the auction: ${JSON.stringify(problems)}`);
       S.forceStartDraft(state);
       const riley = state.players.find((p) => p.name === "riley")?.id;
@@ -214,6 +227,10 @@ async function up(pool, opts = {}) {
         sheet = { riley, bids: S.AuctionLogic.sheetFor(state, seeded(state.castaways.map((c) => c.id), 5), riley) };
         S.AuctionLogic.setLockedPlayerIds(state, [riley]);
       }
+    }
+    if (key === "draw") {
+      const problems = S.setGame(state, { ...S.gameOf(state), get: { by: "draft", each, order: "draw", own: "shared" } }, {});
+      if (problems.length) throw new Error(`the draw: ${JSON.stringify(problems)}`);
     }
     leagues[key] = (await one(
       `INSERT INTO leagues (name, slug, join_code, state, created_by, group_id, group_position, couch_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
@@ -233,12 +250,22 @@ async function up(pool, opts = {}) {
   }
   let sport = null;
   if (opts.sport) sport = await upSport(pool, { one, users, couch, players, live, slots: !!opts.slots });
-  for (const who of PEOPLE) {
+  for (const who of everyone) {
     await pool.query(`INSERT INTO couch_members (couch_id, user_id, role) VALUES ($1, $2, $3)`, [couch, users[who], who === "alex" ? "owner" : "member"]);
     await pool.query(`INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, 0)`, [users[who], season]);
   }
+  // By first name, as real people's read ("Waiting for Alex"), with more than the four.
+  if (opts.people) {
+    await require("./real-pictures").looks(pool, "zt_dr_");
+    for (const who of everyone) await pool.query(`UPDATE "user" SET name = $2 WHERE id = $1`, [users[who], who[0].toUpperCase() + who.slice(1)]);
+    for (const lid of [...Object.values(leagues), ...(sport ? [sport.leagueId] : [])]) {
+      const state = (await one("SELECT state FROM leagues WHERE id = $1", [lid])).state;
+      for (const p of state.players) p.name = p.name[0].toUpperCase() + p.name.slice(1);
+      await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [lid, JSON.stringify(state)]);
+    }
+  }
   console.log(
-    `[zt] up: sign in as ${PEOPLE.map(username).join(" / ")} (password ${PASSWORD}); couch "ZT Draft Night", a snake and a blind draft, ${live ? `the snake ${live} picks in` : "not started"}; /show/${season}/draft` +
+    `[zt] up: sign in as ${everyone.map(username).join(" / ")} (password ${PASSWORD}); couch "ZT Draft Night", a snake and a blind draft, ${live ? `the snake ${live} picks in` : "not started"}; /show/${season}/draft` +
       (sport ? `; ZT Football ${sport.real ? "(real athletes)" : "(generated athletes)"} /show/${sport.seasonId}/draft` : "")
   );
   return { couchId: couch, seasonId: season, groupId: group, leagues: { ...leagues, ...(sport ? { gridiron: sport.leagueId } : {}) }, users, cast: cast.map(({ id: cid, name }) => ({ id: cid, name })), sport };
@@ -310,7 +337,7 @@ async function upSport(pool, { one, users, couch, players, live, slots }) {
     tribes: teams.map((name) => ({ name, color: "#8a8f98" })),
     castaways: cast.map((c) => ({ id: c.id, name: c.name, photoUrl: c.photo_url, tribeName: c.tribe_name })),
   });
-  s.draftOrder = ORDER.filter((w) => players.includes(w)).map((w) => s.players.find((p) => p.name === w).id);
+  s.draftOrder = orderOf(players).map((w) => s.players.find((p) => p.name === w).id);
   const state = S.migrateLeagueState(s);
   // `slots` (chunk 5): football's standard lineup slots, the draft done by position, an episode in three days with lineups due.
   if (slots) {
@@ -331,7 +358,7 @@ async function upSport(pool, { one, users, couch, players, live, slots }) {
       leagueId, users[who], state.players.find((p) => p.name === who).id, who === "alex" ? "commissioner" : "member",
     ]);
   }
-  for (const who of PEOPLE) await pool.query(`INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, 0)`, [users[who], season]);
+  for (const who of Object.keys(users)) await pool.query(`INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, 0)`, [users[who], season]);
   return { seasonId: season, leagueId, real, athletes: cast.length };
 }
 
@@ -343,7 +370,7 @@ if (require.main === module) {
   const cmd = process.argv[2];
   const flag = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3);
   const world = flag("world");
-  (cmd === "up" ? up(pool, { live: Number(flag("live") ?? 0), sport: process.argv.includes("--sport"), auction: process.argv.includes("--auction"), slots: process.argv.includes("--slots") }).then((r) => {
+  (cmd === "up" ? up(pool, { live: Number(flag("live") ?? 0), sport: process.argv.includes("--sport"), auction: process.argv.includes("--auction"), draw: process.argv.includes("--draw"), people: Number(flag("people") ?? 0), slots: process.argv.includes("--slots") }).then((r) => {
     // (glance-before.js's world shape: the season, each person's sign-in, each game's league; nothing else is read.)
     if (world) require("fs").writeFileSync(world, JSON.stringify({ people: PEOPLE.map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1) })), games: { outlast: { name: "Couch Cup" }, lineup: { name: "Lineup League" } }, live: { key: "zt-dr", seasonId: r.seasonId, couchId: r.couchId, leagues: r.leagues, users: Object.fromEntries(PEOPLE.map((id) => [id, username(id)])) } }));
   }) : cmd === "down" ? down(pool).then(() => console.log("[zt] down")) : Promise.reject(new Error("usage: up | down")))

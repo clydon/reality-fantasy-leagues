@@ -1321,6 +1321,8 @@ function TeamEntry({ show, wg, drill }: LeagueProps) {
       {c.left || outlast ? <span /> : <Spark points={series(c.id).slice(-5)} />}
     </div>
   );
+  // Before the draft (a draw waiting to be dealt): no team yet, and "None of yours still in" read as one that had all gone home (part 20).
+  if (!team.length && wg.through < (wg.from ?? 1)) return null;
   return (
     <Panel data="team">
       <MineHead title="Your team" lock={champ.length ? `${firstName(champ[0].name)} won it all` : `${inn.length} of ${team.length} still in`} />

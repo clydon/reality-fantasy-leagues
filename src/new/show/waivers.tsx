@@ -8,7 +8,8 @@ import { ArrowLeftRight, ArrowRight, Calendar, Check, ChevronDown, ChevronRight,
 import { airTime, lockTime } from "../clock";
 import { claimPlays } from "./league-moments";
 import { useSeasonStats, useSeasonWaivers, waivers as write, type SeasonStats, type WaiverFace, type WaiverMove, type WaiverRunView, type WaiverWeek } from "../data";
-import { gameColour, gameInk, ordinal } from "../games";
+import { gameInk, ordinal } from "../games";
+import { gameMark } from "../ui/game-mark";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
 import { isTabOf, useShow, type ShowData } from "../screens/show-space";
@@ -441,7 +442,7 @@ function WaiversScreenBody({ seasonId }: { seasonId: string }) {
                   onClick={() => setGame(g.leagueId)}
                   className={`flex h-9 flex-none items-center gap-2 rounded-[2px] px-3 text-sm font-semibold ${g.leagueId === week.leagueId ? "bg-secondary shadow-[inset_0_2px_0_var(--foreground)]" : "bg-card text-muted-foreground"}`}
                 >
-                  <i className="size-2.5 rounded-full" style={{ background: gameColour(g.gameName) }} aria-hidden />
+                  <i className="size-2.5 rounded-full" style={{ background: gameMark(g.leagueId, g.name).color }} aria-hidden />
                   {g.name}
                 </button>
               ))}

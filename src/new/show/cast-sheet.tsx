@@ -8,7 +8,8 @@ import { useCouchOthers, usePlayerLog, useSeasonStats, type CastStat, type GameV
 import { GAME_NAMES } from "@/lib/server/league-season";
 import { bioLine, mainValue, propsLine } from "@/lib/cast-props-words";
 import { BANDS, bandOf, type Band } from "@/lib/game/moment-bands";
-import { gameColour, ordinal } from "../games";
+import { ordinal } from "../games";
+import { gameMark } from "../ui/game-mark";
 import type { ShowData } from "../screens/show-space";
 import { Avatar, Faces } from "../ui/bars";
 import { FaceWall, PastSeasons, StoryBody } from "./cast";
@@ -438,7 +439,7 @@ function GameWeeks({ g, id, n, out, words, name, span, onEpisode, at = null }: {
   const all = Object.values(g.castWeeks.points).flat().filter((v): v is number => typeof v === "number");
   return (
     <div className="pb-1" data-game-weeks={g.leagueId}>
-      <Columns cols={cols} colour={() => gameColour(g.gameName)} out={out} counted={counted} words={words} aria={`${first(name)}'s points in ${gameName(g)} each ${words.episode.toLowerCase()}`} onEpisode={onEpisode} fixedW={fitW(n, span)} cap h={72} scale={{ top: Math.max(1, ...all), bot: Math.min(0, ...all) }} at={at} />
+      <Columns cols={cols} colour={() => gameMark(g.leagueId, g.name).color} out={out} counted={counted} words={words} aria={`${first(name)}'s points in ${gameName(g)} each ${words.episode.toLowerCase()}`} onEpisode={onEpisode} fixedW={fitW(n, span)} cap h={72} scale={{ top: Math.max(1, ...all), bot: Math.min(0, ...all) }} at={at} />
       <ChartKey items={[]} out={null} counted={countedWord(counted, cols)} words={words} />
     </div>
   );
@@ -1169,7 +1170,7 @@ export function AthleteSheet({ seasonId, show, p, lens, lenses, onLens, go, from
           <ChartHead left={`Each ${w.episode.toLowerCase()}`} right={gameHeadline(lens, p.name)} />
           {cols.some((x) => x.parts.length) ? (
             <>
-              <Columns cols={cols} colour={() => gameColour(lens.gameName)} out={null} counted={counted} words={w} aria={`${p.name}'s points in ${gameName(lens)}`} />
+              <Columns cols={cols} colour={() => gameMark(lens.leagueId, lens.name).color} out={null} counted={counted} words={w} aria={`${p.name}'s points in ${gameName(lens)}`} />
               <ChartKey items={[]} out={null} counted={countedWord(counted, cols)} words={w} />
             </>
           ) : (

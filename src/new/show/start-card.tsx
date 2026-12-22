@@ -6,7 +6,8 @@ import { epName } from "@/lib/game/show-words";
 import { useWatchCard, type GameView } from "../data";
 import { dayDiff, hourOf, lockTime } from "../clock";
 import { knownMark } from "../couch/where";
-import { gameColour, ordinal } from "../games";
+import { ordinal } from "../games";
+import { gameMark } from "../ui/game-mark";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import type { ShowData } from "../screens/show-space";
@@ -350,7 +351,7 @@ function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: string)
           key: `ahead-${g.leagueId}`,
           leagueId: g.leagueId,
           name: `${epName(show.words, a.episode, "short")} lineup`,
-          colour: gameColour(g.gameName),
+          colour: gameMark(g.leagueId, g.name).color,
           tab: "lineup",
           kind: "none",
           faces: [],
@@ -370,7 +371,7 @@ function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: string)
       key: `none-${g.leagueId}`,
       leagueId: g.leagueId,
       name: g.name || (GAME_NAMES[g.gameName] ?? g.gameName),
-      colour: gameColour(g.gameName),
+      colour: gameMark(g.leagueId, g.name).color,
       tab: "lineup",
       kind: "none",
       faces: isBingo ? [] : team.map((c) => ({ id: c.id, name: c.name, photo: c.photo ?? null })),

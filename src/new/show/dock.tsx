@@ -26,7 +26,7 @@ import { Spark } from "./people-look";
 import { askAfterSave } from "./remind";
 import { useRevealAsk } from "./reveal";
 import { lockedInEpisode, useLockIn, windowEpisode } from "./strip-night";
-import { gameColour } from "../games";
+import { gameMark } from "../ui/game-mark";
 import { fitsWith, matchSlots } from "@/lib/lineup-slots";
 import { shortName, slotWord } from "./slot-words";
 import { Tally } from "../ui/tally";
@@ -581,7 +581,7 @@ function MovesBody({
               onClick={() => pager.current?.go(i)}
               className="relative z-[1] h-9 flex-[1_0_auto] whitespace-nowrap rounded-[2px] px-2.5 text-detail font-bold text-muted-foreground transition-colors duration-200 data-[lit=true]:text-background"
             >
-              {game(t.leagueId) && <i aria-hidden className="mr-1.5 inline-block size-1.5 rounded-full align-middle" style={{ background: gameColour(game(t.leagueId)!.gameName) }} />}
+              {game(t.leagueId) && <i aria-hidden className="mr-1.5 inline-block size-1.5 rounded-full align-middle" style={{ background: gameMark(t.leagueId!, "").color }} />}
               {t.label}
               {open(t) && <i className="absolute right-1 top-1.5 size-1.5 rounded-full bg-chyron-line" aria-label="To do" />}
             </button>

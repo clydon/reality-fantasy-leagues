@@ -128,6 +128,7 @@ async function add(pool, world, { people = 12 } = {}) {
       if (card[0]) await pool.query("INSERT INTO bingo_marks (card_id, square) SELECT $1, m.square FROM bingo_marks m JOIN bingo_cards c ON c.id = m.card_id WHERE c.user_id = $2 AND c.season_id = $3 AND c.episode = $4 ON CONFLICT DO NOTHING", [card[0].id, src(k, n), world.seasonId, n]);
     }
   }
+  await require("./real-pictures").looks(pool, "zt_nd_");
   return users;
 }
 

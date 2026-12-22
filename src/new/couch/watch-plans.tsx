@@ -84,7 +84,7 @@ export function whoLine(p: WatchPlan, me: string): string {
   const asked = others.filter((x) => x.answer === "invited").map((x) => x.name);
   const parts: string[] = [];
   if (p.you === "invited") parts.push(`You're invited · ${p.host.name} planned it`);
-  else if (ins.length) parts.push(`${p.you === "host" || p.you === "in" ? "You, " : ""}${namesOf(ins)} ${ins.length === 1 && !(p.you === "host" || p.you === "in") ? "is" : "are"} in`);
+  else if (ins.length) parts.push(`${namesOf(p.you === "host" || p.you === "in" ? ["You", ...ins] : ins)} ${ins.length === 1 && !(p.you === "host" || p.you === "in") ? "is" : "are"} in`);
   else if (p.you === "host" || p.you === "in") parts.push("You're in so far");
   if (p.you !== "invited" && asked.length) parts.push(`${namesOf(asked)} invited`);
   return parts.join(" · ");
@@ -544,8 +544,58 @@ function PlanSheet({ planId, onOpenChange }: { planId: string | null; onOpenChan
   };
 
   const at = p ? Date.parse(p.startsAt) : 0;
+  // Past six people the buttons stay at the sheet's foot (l7-p18-twelve-shape.md T15: twelve rows stood over the way in).
+  const footed = !!p && p.people.length > 6;
+  const acts = p && (
+    <div className={`${footed ? "" : "mt-3 "}flex flex-col gap-2.5`}>
+      {p.you === "host" || p.you === "in" ? (
+        <Btn
+          tone="ink"
+          wide
+          data-plan-watch
+          onClick={() => {
+            close();
+            openTogether(p);
+          }}
+        >
+          <Tv className="size-5" aria-hidden />
+          Open the watch along
+        </Btn>
+      ) : (
+        <Btn tone="ink" wide data-plan-yes disabled={busy} onClick={() => run(() => plansApi.answer(p.id, "in"), `You're in · ${p.label} Episode ${p.episode}`)}>
+          <Check className="size-5" aria-hidden />
+          I&rsquo;m in
+        </Btn>
+      )}
+      {p.you === "host" ? (
+        <Btn
+          wide
+          data-plan-cancel
+          disabled={busy}
+          onClick={() =>
+            run(
+              () => plansApi.cancel(p.id, true),
+              `Watch along called off · ${p.label} Episode ${p.episode}`,
+              () => plansApi.cancel(p.id, false)
+            ).then(close)
+          }
+        >
+          Call it off
+        </Btn>
+      ) : p.you !== "out" ? (
+        <Btn wide data-plan-no disabled={busy} onClick={() => run(() => plansApi.answer(p.id, "out"), "Got it · they'll watch along without you")}>
+          Can&rsquo;t make it
+        </Btn>
+      ) : null}
+      {!pathname.startsWith(`/show/${p.seasonId}/`) && (
+        <NavLink href={paths.show(p.seasonId)} className="grid h-11 place-items-center text-sm font-semibold text-muted-foreground underline-offset-2 hover:underline">
+          Open the show
+        </NavLink>
+      )}
+    </div>
+  );
   return (
-    <Sheet open={!!planId} onOpenChange={onOpenChange} title="Watch along" subtitle={p ? `${p.label} · Episode ${p.episode}` : undefined}>
+    <Sheet open={!!planId} onOpenChange={onOpenChange} title="Watch along" subtitle={p ? `${p.label} · Episode ${p.episode}` : undefined} foot={footed ? acts : undefined}>
       {!p ? (
         <p className="pb-4 text-row text-muted-foreground">This watch along was called off or is over.</p>
       ) : (
@@ -575,52 +625,7 @@ function PlanSheet({ planId, onOpenChange }: { planId: string | null; onOpenChan
               </div>
             ))}
           </div>
-          <div className="mt-3 flex flex-col gap-2.5">
-            {p.you === "host" || p.you === "in" ? (
-              <Btn
-                tone="ink"
-                wide
-                data-plan-watch
-                onClick={() => {
-                  close();
-                  openTogether(p);
-                }}
-              >
-                <Tv className="size-5" aria-hidden />
-                Open the watch along
-              </Btn>
-            ) : (
-              <Btn tone="ink" wide data-plan-yes disabled={busy} onClick={() => run(() => plansApi.answer(p.id, "in"), `You're in · ${p.label} Episode ${p.episode}`)}>
-                <Check className="size-5" aria-hidden />
-                I&rsquo;m in
-              </Btn>
-            )}
-            {p.you === "host" ? (
-              <Btn
-                wide
-                data-plan-cancel
-                disabled={busy}
-                onClick={() =>
-                  run(
-                    () => plansApi.cancel(p.id, true),
-                    `Watch along called off · ${p.label} Episode ${p.episode}`,
-                    () => plansApi.cancel(p.id, false)
-                  ).then(close)
-                }
-              >
-                Call it off
-              </Btn>
-            ) : p.you !== "out" ? (
-              <Btn wide data-plan-no disabled={busy} onClick={() => run(() => plansApi.answer(p.id, "out"), "Got it · they'll watch along without you")}>
-                Can&rsquo;t make it
-              </Btn>
-            ) : null}
-            {!pathname.startsWith(`/show/${p.seasonId}/`) && (
-              <NavLink href={paths.show(p.seasonId)} className="grid h-11 place-items-center text-sm font-semibold text-muted-foreground underline-offset-2 hover:underline">
-                Open the show
-              </NavLink>
-            )}
-          </div>
+          {!footed && acts}
         </div>
       )}
     </Sheet>

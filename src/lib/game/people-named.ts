@@ -11,6 +11,11 @@ export function someNamed(xs: string[], of?: number, all = "everyone"): string {
   return xs.length < 3 ? xs.join(" and ") : `${xs[0]}, ${xs[1]} and ${xs[2]}`;
 }
 
+/** Faces standing together: up to `few` of them, past it three and how many more (lane 7 part 20, T10). Past four a stack is a texture. */
+export function facesShown<T>(xs: T[], few = 4): { faces: T[]; more: number } {
+  return xs.length <= few ? { faces: xs, more: 0 } : { faces: xs.slice(0, 3), more: xs.length - 3 };
+}
+
 /** A couch team by its people (your own name "You", first): "You and Riley" while there are three or fewer, then "Your team", "Jordan's team". */
 export function teamNamed(xs: string[]): string {
   if (xs.length <= 3) return someNamed(xs);

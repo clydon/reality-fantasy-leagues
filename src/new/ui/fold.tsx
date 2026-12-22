@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, CircleHelp, Check, Gamepad2 } from "lucide-react";
 import type { CallLineStatus } from "./live-chat";
 
+export { gameMark, markGames } from "./game-mark";
+
 // The live views' folding (docs/PLAN-watch-along-split.md W2), one part for a show's watch along and a sport's live view: every card
 // and call in the top folds to one line (its mark, one fact, your place, a chevron) unless it's waiting on you or just changed.
 // The rules: a call waiting on you opens full, outlined; a card that just changed says so on its line (a light sweeps it, the
@@ -156,40 +158,6 @@ export function FoldMark({ color, children }: { color: string; children: React.R
       {children}
     </span>
   );
-}
-
-/** A game's mark from its name ("Lineup League" LL) on a colour of its own, the same every night. Content hues only (Home's round,
- *  BACKLOG 572 (4)): no gold (a second yellow, the move's) and no red-pink (Live's); each holds 4.5:1 with the mark's ink. */
-const MARKS = ["#5b8def", "#a76bb0", "#35b5a5", "#e88a3c", "#7fb069", "#8fe6d8"];
-const hashOf = (id: string) => {
-  let h = 0;
-  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return h;
-};
-/** The show's games, each on a colour no other of them has (up to six): set when a show's games are read (show-space.ts), so two
- *  games side by side never share a square (lane 1 part 5, BACKLOG 576 (o): Lineup League and Pool Party were both teal). */
-let ALLOC = new Map<string, string>();
-let ALLOC_KEY = "";
-export function markGames(ids: readonly string[]) {
-  const sorted = [...new Set(ids)].sort();
-  const key = sorted.join(",");
-  if (key === ALLOC_KEY) return;
-  const out = new Map<string, string>();
-  const used = new Set<number>();
-  for (const id of sorted) {
-    let k = hashOf(id) % MARKS.length;
-    for (let i = 0; i < MARKS.length && used.has(k); i++) k = (k + 1) % MARKS.length;
-    used.add(k);
-    if (used.size >= MARKS.length) used.clear();
-    out.set(id, MARKS[k]);
-  }
-  ALLOC = out;
-  ALLOC_KEY = key;
-}
-export function gameMark(id: string, name: string) {
-  const words = name.replace(/[^\p{L}\p{N}\s]/gu, "").split(/\s+/).filter(Boolean);
-  const letters = (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? "?").slice(0, 2)).toUpperCase();
-  return { letters, color: ALLOC.get(id) ?? MARKS[hashOf(id) % MARKS.length] };
 }
 
 /** "Just now" on an opened card that changed (white: the screen's yellow is Score it's). */

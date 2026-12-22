@@ -20,6 +20,7 @@ import type { ShowData } from "../../screens/show-space";
 import { first, type Lab } from "./data";
 import { ColourShift, Draw, EASE, STEP, T, useLook } from "./motion";
 import { mentionOrder as byMention, stripBox } from "./words";
+import { facesShown } from "@/lib/game/people-named";
 
 /** A box's width and the gap after it: one step along the rail. */
 const BOX = 96;
@@ -123,9 +124,19 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
   const off = people.filter((p) => p.at != null && p.at > 0);
   const left = off.filter((p) => p.at! < view[0]);
   const right = off.filter((p) => p.at! > view[1]);
+  // A pill lies over the row the faces stand in, so it's drawn only over a box nobody stands on (lane 7 part 20, T10: at twelve it lay over
+  // three of them): the first at the box at that edge, the second at the one beside it. Whoever has none is in the words under the strip.
+  const standing = (n: number) => on.get(n)?.length ?? 0;
+  const clear = (side: "left" | "right") => {
+    const eps = pillEpisodes(side === "left" ? left : right, side);
+    const over = (i: number) => (side === "left" ? standing(view[0] + i) : standing(view[1] - i));
+    const at = eps.findIndex((_, i) => over(i) > (side === "right" && i === 0 ? 3 : 0));
+    return at < 0 ? eps : eps.slice(0, at);
+  };
+  const pills = { left: clear("left"), right: clear("right") };
   // The episodes a pill stands for: where one peeks in, the pill lies over its own faces, so those wait until it's on screen whole
   // (the same four faces drawn twice, one row over the other).
-  const pilled = new Set([...pillEpisodes(left, "left"), ...pillEpisodes(right, "right")]);
+  const pilled = new Set([...pills.left, ...pills.right]);
   return (
     <div className="relative mt-5" data-season-strip>
       <div
@@ -139,6 +150,7 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
           const e = seen.get(n) ?? null;
           const row = eps.get(n);
           const here = on.get(n) ?? [];
+          const standers = facesShown(here);
           const isNext = lab.next?.n === n && lab.stage !== "complete";
           const kind = e ? "seen" : isNext ? "next" : "ahead";
           const date = shortDate(row?.airAt ?? e?.airAt);
@@ -148,7 +160,7 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
             <div key={n} role="listitem" className="w-[96px] flex-none snap-start" data-ep={n}>
               {/* The couch on this episode: faces standing on top of its box, yours first and ringed white. */}
               <div className={`flex h-7 items-end gap-0 pb-1 transition-opacity duration-150 motion-reduce:transition-none ${pilled.has(n) ? "opacity-0" : ""}`} aria-hidden>
-                {here.map((p, k) => {
+                {standers.faces.map((p, k) => {
                   const from = p.you ? priorMark : (priorPeople[p.id] ?? null);
                   // One box at most (104 px, under a third of the screen: the 1/3 rule); a face that hasn't moved just arrives.
                   const back = from == null ? 0 : Math.max(-1, Math.min(1, from - n));
@@ -167,6 +179,7 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
                     </m.span>
                   );
                 })}
+                {standers.more > 0 && <span data-standing-more={standers.more} className="type-num ml-1.5 text-num-row leading-[22px] text-white [text-shadow:0_1px_4px_rgba(0,0,0,.9)]">+{standers.more}</span>}
               </div>
               <m.div
                 initial={plays ? { y: 10, opacity: 0.35 } : false}
@@ -184,8 +197,8 @@ export function SeasonStrip({ show, lab, now }: { show: ShowData; lab: Lab; now:
       </div>
       {/* The edges: who's off screen that way, or (before the first swipe, with nobody there) that the season goes on. */}
       {/* No "Earlier" cue: it sat over the first box's faces, and the box peeking at the left edge already says the season goes on. */}
-      <EdgeHints side="left" people={left} go={(n) => scrollTo(n)} cue={null} />
-      <EdgeHints side="right" people={right} go={(n) => scrollTo(n)} cue={null} />
+      <EdgeHints side="left" people={left} eps={pills.left} go={(n) => scrollTo(n)} cue={null} />
+      <EdgeHints side="right" people={right} eps={pills.right} go={(n) => scrollTo(n)} cue={null} />
     </div>
   );
 }
@@ -305,11 +318,10 @@ const pillEpisodes = (people: Person[], side: "left" | "right") => [...new Set(p
 
 /** Who's off screen at one edge, grouped by the episode they're on (one pill an episode, faces overlapped: "Sam · 6"; you too, once
  *  you've swiped away from your own), each a tap to that episode; or a quiet cue that the season goes on that way. */
-function EdgeHints({ side, people, go, cue }: { side: "left" | "right"; people: Person[]; go: (n: number) => void; cue: string | null }) {
+function EdgeHints({ side, people, eps, go, cue }: { side: "left" | "right"; people: Person[]; /** The episodes with room for a pill. */ eps: number[]; go: (n: number) => void; cue: string | null }) {
   const { look, hold } = useLook();
-  if (!people.length && !cue) return null;
+  if (!eps.length && (people.length || !cue)) return null;
   const Chev = side === "left" ? ChevronLeft : ChevronRight;
-  const eps = pillEpisodes(people, side);
   return (
     <div className={`pointer-events-none absolute top-0 flex gap-1 ${side === "left" ? "left-0" : "right-0 flex-row-reverse"}`}>
       {eps.map((n) => {
@@ -327,13 +339,13 @@ function EdgeHints({ side, people, go, cue }: { side: "left" | "right"; people: 
           >
             <Chev className="size-3.5 flex-none text-white/70" aria-hidden />
             <span className="flex">
-              {here.map((p, k) => (
+              {facesShown(here, 3).faces.map((p, k) => (
                 <span key={p.id} className={`rounded-[3px] ${k ? "-ml-1.5" : ""} ${p.live ? "shadow-[0_0_0_1.5px_var(--live)]" : p.you ? "shadow-[0_0_0_1.5px_#fff]" : ""}`} style={{ zIndex: 10 - k }}>
                   <Avatar id={p.id} name={p.name} size={20} />
                 </span>
               ))}
             </span>
-            <span className="whitespace-nowrap type-num text-num-row">Ep {n}</span>
+            <span className="whitespace-nowrap type-num text-num-row">{here.length > 3 ? `+${here.length - 3} · ` : ""}Ep {n}</span>
           </m.button>
         );
       })}
