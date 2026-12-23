@@ -109,7 +109,7 @@ export type { WatchingNow } from "@/lib/server/watching-now";
 export type { Accolade, CouchRecord, HeadToHead, Plaque, RankRow, Rankings, TrophyShelf, YourNumbers } from "@/lib/game/couch-standings";
 export type { EarlyNight } from "@/lib/server/season-episodes";
 export type { CouchInvite, CouchSeason, JoinGame, JoinOptions, LeaveCouch } from "@/lib/server/couch-joins";
-export type { CatchUpMany, CatchUpReveal } from "@/lib/server/season-episodes";
+export type { CatchUpMany, CatchUpReveal, PaceNight } from "@/lib/server/season-episodes";
 export type { CallMove } from "@/lib/game/game-view";
 export type { BotLevel, PoolInfo, SoloSeason } from "@/lib/server/solo";
 export type { MakeReview, MakeState } from "@/lib/server/make-game";

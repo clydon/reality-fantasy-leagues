@@ -120,7 +120,9 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // its season has a game linked (position-groups.ts, lane 7 part 21).
 // 35: above both, before they were one.
 // 36: a sport's auction, the live test of 2026-12-22 and release 4.1 in release 5, once for the three, so a card made by any of them is made again.
-export const CARDS_FORMAT = 36;
+// 37: whoever wins after a merge nobody recorded is named, never the tribe they started on, in the episodes a card keeps (the persona pass).
+// 38: that and release 4.2 in release 5, so a card made by either alone is made again.
+export const CARDS_FORMAT = 38;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).

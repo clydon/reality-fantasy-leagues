@@ -1288,7 +1288,7 @@ export function SheetRows({ target, d, lock, onPlayer, last }: { target: SheetTa
     <div data-sheet-rows={target.leagueId} data-sheet-episode={d.episode ?? ""}>
       <b className="type-head block">
         {open.length > answered && <i aria-hidden data-head-due className="mr-2 inline-block size-2 rounded-full bg-chyron-line align-[0.12em]" />}
-        {live.every((q) => q.asked === "once") ? `Make your ${live.length === 1 ? "call" : `${live.length} season calls`}` : open.length ? `${ep} · answer ${live.length === 1 ? "1 question" : `${live.length} questions`}` : behind?.catchUp ? `${ep} · see Ep ${behind.catchUp} first` : `${ep} · ${live.length} questions`}
+        {live.every((q) => q.asked === "once") ? `Make your ${live.length === 1 ? "call" : `${live.length} season calls`}` : open.length ? (answered >= open.length ? `${ep} · your ${live.length === 1 ? "answer is" : `${live.length} answers are`} in` : `${ep} · answer ${live.length === 1 ? "1 question" : `${live.length} questions`}`) : behind?.catchUp ? `${ep} · see Ep ${behind.catchUp} first` : `${ep} · ${live.length} questions`}
       </b>
       {/* The count and the lock on one line under the head (at 390 the head and the lock beside it wrapped). */}
       <p data-sheet-pips={`${answered}/${open.length}`} className="mt-1.5 flex items-center gap-2">

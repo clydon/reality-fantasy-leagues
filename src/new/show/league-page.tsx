@@ -148,11 +148,12 @@ export function LeaguePage(p: LeagueProps) {
   // A stage's draft once an earlier stage has counted (the merge's draft): the game's Scores and Standings stay beside the Draft.
   const counted = !!drafting && p.g.plays.kind === "staged" && p.stageDone.length > 0;
   const tabs = drafting
-    ? [{ key: "mine" as TabKey, label: "Draft" }, ...(drafting.kind === "snake" ? [{ key: "board" as TabKey, label: "Board" }] : []), ...(counted ? [{ key: "scores" as TabKey, label: "Scores" }, { key: "standings" as TabKey, label: "Standings" }] : []), { key: "castaways" as TabKey, label: "Castaways" }]
+    ? [{ key: "mine" as TabKey, label: "Draft" }, ...(drafting.kind === "snake" ? [{ key: "board" as TabKey, label: "Board" }] : []), ...(counted ? [{ key: "scores" as TabKey, label: "Scores" }, { key: "standings" as TabKey, label: "Standings" }] : []), { key: "castaways" as TabKey, label: show.words.peopleTab }]
     : tabsOf(gl, wg)
         // Once over, Final is the final standings (the end card says the rest): no Standings tab beside it.
         .filter((t) => !(oneEp && t.key === "standings") && !(endCard && t.key === "standings"))
-        .map((t, i) => (final && i === 0 ? { ...t, label: "Final" } : oneEpBefore && t.key === "scores" ? { ...t, label: "Picks" } : before && t.key === "standings" ? { ...t, label: "Who's in" } : t));
+        // Its people by the show's own word, as the show's tab beside it says them ("Players" on The Traitors, "Cast" on Below Deck).
+        .map((t, i) => (t.key === "castaways" ? { ...t, label: show.words.peopleTab } : final && i === 0 ? { ...t, label: "Final" } : oneEpBefore && t.key === "scores" ? { ...t, label: "Picks" } : before && t.key === "standings" ? { ...t, label: "Who's in" } : t));
   const [tab, setTabState] = useState<TabKey>(() => {
     if (typeof window === "undefined") return "mine";
     const asked = new URL(window.location.href).searchParams;
@@ -562,16 +563,16 @@ function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
   if (!reveal) return null;
   const out = Math.max(show.latestAired ?? 0, wg.through + 1);
   const from = wg.through + 1;
-  const eps = out > from ? (out === from + 1 ? `${epName(show.words, from, "short")} and ${out}` : `${epName(show.words, from, "short")} to ${out}`) : epName(show.words, from, "short");
+  const left = out - wg.through;
   return (
     <div data-behind-alert className="mx-4 mt-2.5 grid gap-2 rounded-[12px] bg-chyron/10 px-3 py-2.5 shadow-[inset_0_0_0_1.5px_var(--chyron-line)]">
       <span>
-        <b className="block text-row">
-          {eps} {out > from ? "are" : "is"} out
-        </b>
+        {/* About you, never that they're out (the user, 2026-12-22: "I know that episode 8 is out"), as the control says it. */}
+        <b className="block text-row">Up next: {epName(show.words, from, "long")}</b>
         <small className="text-detail text-muted-foreground">
           {/* One short line (BACKLOG 466: two muted clauses sat above the move saying the same thing; "your team" in a game of bets). */}
-          {wg.through > 0 ? <>Results wait until you&apos;ve watched</> : <>Watch it to see how you did</>} · {reveal.note}
+          {left} to watch ·{" "}
+          {wg.through > 0 ? <>results wait for you</> : <>watch it to see how you did</>} · {reveal.note}
         </small>
       </span>
       {/* Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): your move for the episode first, while it's still yours (open
@@ -2330,7 +2331,8 @@ function MatchupTab(p: LeagueProps & { gl: GlanceM }) {
           <b className="block text-[13.5px]">
             <FitName px={13.5}>{firstName(castOf(x.id)?.name)}</FitName>
           </b>
-          <small className="block truncate text-badge text-muted-foreground">{x.why[0] ?? "—"}</small>
+          {/* Two lines: every one of six read "Zero votes at Rou…". */}
+          <small className="line-clamp-2 text-badge leading-tight text-muted-foreground">{x.why[0] ?? "—"}</small>
         </span>
         <b className={`type-num text-num-row ${x.pts > 0 ? "text-good" : "text-muted-foreground"}`}>{x.pts ? signed(x.pts) : "0"}</b>
       </button>

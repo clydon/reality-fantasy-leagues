@@ -137,7 +137,8 @@ export function RunBar({ sheet }: { sheet: "moves" | "questions" | "pickup" | "t
   const r = useRun();
   if (!r || r.phase === "end") return null;
   const step = r.steps[r.at];
-  if (!step || sheetOf(step) !== sheet) return null;
+  // One move is no run: "1 of 1 · Last one" over it said nothing.
+  if (!step || sheetOf(step) !== sheet || r.steps.length < 2) return null;
   const next = r.steps[r.at + 1] ?? null;
   return (
     <div data-run-bar={`${r.at + 1}/${r.steps.length}`} className="flex min-h-9 items-center gap-2.5 px-4 pb-2">

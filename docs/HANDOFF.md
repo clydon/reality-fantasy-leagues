@@ -370,13 +370,18 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **The whole app as two people** (2026-12-23, branch `persona-pass`, folder rfl-redesign, cut from release-5 at 457a30afe): scored and ranked in [PERSONA-PASS.md](PERSONA-PASS.md), story
+  https://claude.ai/artifact/7e5hrbdLrCcmCvqMuzigYf. Small fixes, and one that's more than small: the own-pace reveal plays every slide Replay does (`catchUpRevealMany`'s `night`). No migration; CARDS_FORMAT 37. In
+  release-5 up to 680631260; its branch goes on. **Next:** the user's order for BACKLOG 700 to 709.
 - **Release 5, joined with everything since** (2026-12-23, branch `release-5`, folder rfl-nba): the redesign's part 21, a sport's auction (291759dd8); the sports redesign's live test of two real games (8bf54aa04); and
   release-4.1, with GitHub's master, Channels, catching up, results looked up by themselves, the calls' odds and Play alone (24bafe3bd). The reveal is one story of several episodes with every kind of game's slide in it
-  (`check-run-slides.js`). What git joined by itself and wrongly is in the merges' messages and 20ff28d35. CARDS_FORMAT 36; migrations 0488, 0496 and 0497; kept reads: home, games, a game, others' games, the sports week and
+  (`check-run-slides.js`). What git joined by itself and wrongly is in the merges' messages and 20ff28d35. CARDS_FORMAT 38; migrations 0488, 0496 and 0497; kept reads: home, games, a game, others' games, the sports week and
   its schedule at 3. What 4.1 brings by itself is [RELEASE-4.1.md](RELEASE-4.1.md)'s and [RELEASE-PLAY.md](RELEASE-PLAY.md)'s.
   Then release-4.2: swiping between episodes, light mode gone, /play's two faults, a lighter package, and the last doors a live game's score reached somebody behind on it by. Both sides had mended those; this
   branch's reading at your moment (places.ts `momentsIn`) stays, with 4.2's rules on it: going behind takes back a score you'd asked for on every phone, nothing live had closed opens again (`seenTo`), and what's said of a
-  game waits too (push-events.ts `waitingOn`). Its proofs: `check-gone-behind.js`, `check-bell-waits.js`, `check-season-behind.js`, `check-picks-behind.js`.
+  game waits too (push-events.ts `waitingOn`). Its proofs, all passing with the kept cards on: `check-gone-behind.js`, `check-bell-waits.js`, `check-season-behind.js`, `check-picks-behind.js`.
+  Found on the way: a week's Pick'em lost a pick tapped soon after another (d919801f4, live too: `check-week-picks.js`), and one final buzzed somebody holding scores twice (946714ed8).
+  Then the persona pass (680631260), whose own-pace reveal plays this branch's slides.
   **Next, the main session's:** the long checks, the copies of production (`reveal-copy.js` and `home-copy.js` too), the release.
 - **Release 5, merged and walked** (2026-12-22, branch `release-5`, folder rfl-nba, over release-4's cd158d11d): the redesign to part 20 (3afc867bb), the sports redesign's 65 parts (f6032cf9f) and Play's pictures
   and wall (d26ea5a32) as one. Walked at 390 x 844, the main screens at 667 too; the branches' own checks pass on it (`check-start-a-game.js` stops where it did, at Computer players' controls: 618), on a server that freezes what's shared, with the kept

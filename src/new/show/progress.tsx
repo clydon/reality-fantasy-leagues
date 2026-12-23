@@ -71,7 +71,8 @@ export function progressWords(show: ShowData, now: number): ProgressWords {
   else if (up?.live && !(seen != null && seen >= up.number)) next = `${epName(show.words, up.number, "tag")} · ${sport ? "on air now" : "on now"}`;
   else if (total > 0 && seen != null && seen >= total && seen >= aired) next = over;
   else if (show.plays && show.episodes?.reveal) next = `${epName(show.words, show.episodes.reveal.episode, "short")} ${show.episodes.reveal.stage === "early" ? "early results are in" : "results are in"}`;
-  else if (show.plays && show.episodes?.waiting) next = `${epName(show.words, show.episodes.waiting.episode, "short")} ${justAired(show.episodes.waiting.airAt) ? "just aired" : "aired"} · results soon`;
+  // Only once they're up to it: somebody on Episode 6 is told what's next for them, never that 11 has aired.
+  else if (show.plays && show.episodes?.waiting && (seen == null || seen >= show.episodes.waiting.episode - 1)) next = `${epName(show.words, show.episodes.waiting.episode, "short")} ${justAired(show.episodes.waiting.airAt) ? "just aired" : "aired"} · results soon`;
   // Some out you haven't seen: the next one for you, never that they're out (the user, 2026-12-22, at their own pace: "I know"). A sport says its own.
   else if (seen != null && seen < aired) next = !sport ? `Up next: ${epName(show.words, seen + 1, "short")}` : aired - seen === 1 ? `${epName(show.words, aired, "short")} is out` : aired - seen === 2 ? `${ep} ${seen + 1} and ${aired} are out` : `${ep} ${seen + 1} to ${aired} are out`;
   // (Watched while it's still on: nothing more to say about it.)

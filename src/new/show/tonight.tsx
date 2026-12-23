@@ -390,7 +390,9 @@ function AfterEpisode({ show }: { show: ShowData }) {
     );
   }
   if (eps.reveal) return null;
-  if (eps.waiting) {
+  // Partway through a season (one of the commonest people here), results on their way for an episode they're not up to yet are nobody's
+  // news: it reads once it's the next one they'd watch, or they've seen it.
+  if (eps.waiting && (eps.seenThrough ?? eps.waiting.episode) >= eps.waiting.episode - 1) {
     return (
       <Block title={epName(show.words, eps.waiting.episode, "tag")} aside={justAired(eps.waiting.airAt) ? "Just aired" : "Aired"}>
         <div data-waiting={eps.waiting.episode} className="flex items-start gap-3 rounded-[4px] bg-card p-4">
