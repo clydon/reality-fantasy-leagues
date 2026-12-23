@@ -396,7 +396,9 @@ export function Talk({
   const shown = useMemo(() => {
     if (amount === "all") return now.cs.slice(-ALL_MOST);
     if (!quiet && !alone) return few;
-    const earlier = few.length ? now.cs.filter((c) => c.place < few[0].place) : now.cs;
+    // (Each pick is the best of what's new, so they aren't in the order they were said.)
+    const first = Math.min(...few.map((c) => c.place));
+    const earlier = few.length ? now.cs.filter((c) => c.place < first) : now.cs;
     return [...topOf(earlier.slice(-60), Math.max(0, FEW_MOST - few.length), mine), ...few];
   }, [amount, now, few, quiet, alone, mine]);
 

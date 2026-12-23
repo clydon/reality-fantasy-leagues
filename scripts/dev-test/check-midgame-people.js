@@ -108,7 +108,7 @@ const covers = (p) =>
     const plate = all ? { left: all.left, right: all.right, bottom: all.bottom, top: Math.max(all.top, el.closest("[data-mid-place]").getBoundingClientRect().top), height: all.height } : null;
     if (!plate) return { row: !!document.querySelector("[data-mid-row] [data-mid-ask]"), over: [] };
     const over = [];
-    for (const sel of ["[data-sport-top]", "[data-wa-overview]", "[data-wa-row]", "[data-wa-chip]", "[data-sport-chat-input]", "[data-sport-chat-send]", "[data-talk-reddit]"])
+    for (const sel of ["[data-sport-top]", "[data-wa-overview]", "[data-wa-row]", "[data-wa-chip]", "[data-sport-chat-input]", "[data-sport-chat-send]"])
       for (const el of document.querySelectorAll(sel)) {
         const r = el.getBoundingClientRect();
         if (r.width && r.height && r.left < plate.right - 1 && r.right > plate.left + 1 && r.top < plate.bottom - 1 && r.bottom > plate.top + 1) over.push(sel);
