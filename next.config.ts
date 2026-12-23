@@ -67,6 +67,8 @@ const { engineHash } = require("./scripts/cards-engine.js");
 const SESSIONS = ["better-auth.session_token", "__Secure-better-auth.session_token"];
 
 const nextConfig: NextConfig = {
+  // An address that isn't one of ours is a page by itself (app/global-not-found.tsx), never inside the layout and the old design's frame.
+  experimental: { globalNotFound: true },
   env: { CARDS_ENGINE: engineHash() },
   // A server build (NEXT_OUTPUT=standalone, scripts/server/build.sh) is one folder with its own server.js and only the node_modules
   // its routes use, copied to the Oracle machine as it is (docs/HOSTING.md, "Oracle"). Vercel's builds leave it unset.
@@ -115,7 +117,9 @@ const nextConfig: NextConfig = {
   // Here rather than in the page, so it's answered before anything renders; /home checks the session itself. A
   // device without the cookie yet gets there through AuthGate, which asks /api/me (and that sets the cookie).
   async redirects() {
-    return SESSIONS.map((session) => ({
+    // The old design's page for asking: sign-in's own sheet asks now.
+    const forgot = { source: "/forgot-password", destination: "/signin?forgot=1", permanent: false };
+    const home = SESSIONS.map((session) => ({
       source: "/",
       has: [
         { type: "cookie" as const, key: UI_COOKIE, value: "new" },
@@ -124,6 +128,7 @@ const nextConfig: NextConfig = {
       destination: "/home",
       permanent: false,
     }));
+    return [forgot, ...home];
   },
   async rewrites() {
     return {
