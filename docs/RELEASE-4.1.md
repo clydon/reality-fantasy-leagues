@@ -28,18 +28,22 @@ else changed. **Rolled back** (`rollback.sh` to release 4): nothing to undo. Rel
 
 ## Checks
 
+On the final build unless a row says otherwise: the reveals and recaps on real seasons, nothing past a mark, `check-tonight-homes`, `check-tune-in`, `check-new-reveal` (run again on the built
+release), `check-reveal-linked`, `check-reveal-wait`, `check-strip-settle`, `check-own-pace` and the bot's clock ran on the builds just before it. What came after them: the three spoilers, the Undo plate,
+"Got a Shield" and a space before "Loading…".
+
 | Check | Result |
 |---|---|
 | tsc · eslint with the style baseline · production build | clean (one warning, in call-odds.ts) |
 | Unit set, on a migrated database | 3,947 tests: 3,945 pass, 0 fail, 2 skipped |
-| **The switch off: the same answers as release 4** (`cpu-cost.js same --all`), today's whole copy | On the hub alone: 749 reads as each of the couch's three people, and again with everyone two episodes back. With everything else in: 710 reads as one of them. What differs: new fields on Home's reads that today's Home never looks at, a reveal's title and date, and ids made fresh each read. No value that was there changed |
-| **The switch off: the same picture** (`home-copy.js same`, new) | Home whole, for each of the three, at 844 and 667: the same words and picture (47 dots of one differ, on a scaled picture's edge) |
-| **The switch on** | `check-hub-channels.js` 72 of 72, `check-couch-talk.js` 44 of 44, `check-hub-sport.js` 60 of 60, `check-tonight-homes.js`, `check-tune-in.js` |
+| **The switch off: the same answers as release 4** (`cpu-cost.js same --all`), today's whole copy | 2,247 reads as the couch's three people on the final build, and 2,247 with everyone two episodes back on the hub's own. What differs: new fields on Home's two reads and on Fill in what happened's, which today's Home never looks at, and ids made fresh each read. No value that was there changed |
+| **The switch off: the same picture** (`home-copy.js same`, new) | Home whole on the final build, for each of the three, at 844 and 667: the same words and picture. (On a fresh copy, whichever build is opened first still has Andrew's Watch along on Thursday's game: that first visit catches his football mark up. Tried both ways round) |
+| **The switch on** | `check-hub-channels.js` 72 of 72, `check-couch-talk.js` 44 of 44, `check-hub-sport.js` whole (its scores part run again: it looked for the stand-in ESPN at another port), `check-tonight-homes.js`, `check-tune-in.js` |
 | **The copy, as each of the three** (`home-copy.js look` and `walk`, new) | on in Settings as they would; every channel at both heights; into each show and back to the same channel; I've seen it on one only watched (and Undo) and on one played (its reveal, which asks); who's where; Ask; On the couch; off again, today's Home word for word. No error, nothing cut, no picture missing. Somebody's private show is on nobody else's row |
 | Tonight's real games (Warriors, Bruins, Golden Knights) | held everywhere on Home, and in every answer the phone got, till asked for |
 | A phone that's never been here, on the real couch | Channels in 0.6 to 0.8 s for each of the three, as today's Home. Nothing on the page moves (today's moves once) |
 | The row under a thumb, the processor slowed 4 times | half the frames within 20 ms, 19 in 20 within 60 to 85; a channel change's longest task 80 to 120 ms on a busy PC (52 to 68 on a quiet one) |
-| **The reveal and recaps on real seasons** (`reveal-copy.js`, new), 844 and 667, some at 412 | Below Deck 13 as a watcher (one, three and ten in a row), Survivor 51 as a player (one, three, the finale) and as a watcher from nothing to the end, The Traitors 3 and The Challenge 42 at their own pace, The Traitors 5 and The Challenge 42 as a watcher, four football weeks: every slide read, about 60 looked at. Each says its episode; no later episode is named |
+| **The reveal and recaps on real seasons** (`reveal-copy.js`, new), 844 and 667, some at 412 | Below Deck 13 as a watcher (one, three and ten in a row), Survivor 51 as a player (one, three, the finale) and as a watcher from nothing to the end, The Traitors 3 and The Challenge 42 at their own pace, The Traitors 5 and The Challenge 42 as a watcher, four football weeks: every slide's words read, about 45 looked at. Each says its episode; no later episode is named |
 | **Nothing past anybody's mark** (`marks-copy.js --page`, new) | Below Deck 13, Survivor 51, The Traitors 3 and The Challenge 42 at every mark: the records, the stats, and Tonight's boxes and cards say the same with everything after the mark taken out |
 | A player's moves between two episodes, Undo, reload, slow, tiles (`check-step-through.js`) | 86 of 86 |
 | `check-new-reveal` · `check-reveal-first-link` · `check-reveal-linked` · `check-reveal-wait` · `check-strip-settle` · `check-own-pace` | pass |
