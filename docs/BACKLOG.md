@@ -1823,6 +1823,10 @@ lossless rename (step 1's second half) and their place in the ratchet. [M · des
   the matcher unit tested), but check-reddit-covers.js is a show's; a sports game with a stand-in thread would prove it. The sports
   chat also has no "thread up to your mark" (the ask was the show's watch along; a game thread follows the game clock): offer it if
   the user wants it. [S · check; M · build]
+- **690. The watch along's talk** (2026-12-22, branch watch-along: [PLAN-watch-along-talk.md](PLAN-watch-along-talk.md)): drawn, waiting on the user's look. Five slices: the talk, each
+  thread's switch, finding a thread (a migration), the tidy, who's here (a game's needs a new beat). Its slice 1 takes in 602 (the switch leaves the chat) and 606. [L · build]
+- **691. Reddit's stars show in a comment** ("**GIVE IT UP**" with its stars, seen on the finale's thread): RedditBody draws GIFs and spoiler tags and leaves the rest as typed. The lab strips
+  them (`plain`, src/new/dev/watch-lab/chat.tsx); the app's own line should. [XS]
 - **605. A show with only post-episode threads** (a streaming drop: The Traitors USA's double episodes) finds none, on purpose (its
   comments come from people who've seen the end). Could be offered once you've finished the episode. [S]
 - **606. At "All", a huge thread's history keeps its newest 1,500;** nothing loads earlier ones yet (Top N a minute covers the whole

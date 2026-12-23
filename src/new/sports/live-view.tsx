@@ -13,7 +13,7 @@ import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
 import { TeamSport, type GameState, type Play, type Stats } from "@/lib/sports/sport";
-import { useCouchGames, useGameQuestions, useGamesQuestions, profileApi, redditWindow, useAfterProfile, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRedditPick, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
+import { useYourTeams, useCouchGames, useGameQuestions, useGamesQuestions, profileApi, redditWindow, useAfterProfile, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRedditPick, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { MatchupCouchGame, ThreadInUse } from "../data";
 import { useNav } from "../nav";
@@ -65,6 +65,8 @@ import { leadLine } from "@/lib/sports/box-words";
 import { castName } from "../show/moves";
 import { StartWord } from "@/lib/sports/make-game";
 import { headerWords } from "@/lib/sports/watch-header";
+import { subredditOf } from "@/lib/sports/subreddits";
+import { LabChat, LabTidy, useWatchLab, type LabItem } from "../dev/watch-lab/chat";
 
 // A sport's live view (docs/PLAN-live-view.md slice 1; the design: Round 2m, .impeccable/mocks/casual-r2g/sports.part.js, decisions.md
 // 2026-11-28 "Sports during a live game"): the same live view as a show's, with the game as its clock. Across the top the score and
@@ -2326,6 +2328,10 @@ function LiveChat(p: {
     }
   };
   const filtered = off || hiddenSides.length > 0;
+  // The second round's two ways for the talk, on this machine only (docs/design-round/watch-along-2/).
+  const lab = useWatchLab();
+  const tidy = lab;
+  const follows = useYourTeams().data;
   const shownSwearing = profile?.redditSwearing === true;
 
   return (
@@ -2345,6 +2351,37 @@ function LiveChat(p: {
           end: () => sp.keep(0.8),
         }}
       />
+      {lab ? (
+        <LabChat
+          threads={p.reddit?.threads ?? []}
+          subs={p.reddit?.subs ?? []}
+          ready={!!p.reddit}
+          asOf={p.live || !Number.isFinite(p.moment) ? null : p.moment}
+          tints={Object.fromEntries(p.sides.flatMap((x) => { const s = subredditOf(p.league, x.abbr); return s ? [[s.toLowerCase(), x.color]] : []; }))}
+          mine={(() => { const t = follows?.teams.find((x) => p.sides.some((q) => q.id === x.id)); return t ? subredditOf(p.league, t.abbreviation) : null; })()}
+          pane={chat.pane}
+          text={text}
+          cover={cover}
+          here={[...new Map((room?.messages ?? []).filter((x) => x.event === p.event && x.userId && x.userId !== me).map((x) => [x.userId!, { id: x.userId!, name: x.name, where: "", state: "with" as const }])).values()]}
+          over={p.mid.here ? <MidPlate mid={p.mid} sides={p.sides} league={p.league} onCalls={p.onCalls} /> : null}
+          items={items.map((it): LabItem => {
+            const when = p.stamp(it.at) ?? "Pre";
+            if (it.kind === "reddit") return { key: `r:${it.id}`, when, fresh: it.fresh, reddit: it.c };
+            if (it.call)
+              return {
+                key: `c:${it.id}`,
+                when,
+                fresh: it.fresh,
+                node: (
+                  <li key={`c:${it.id}`} data-chat-call>
+                    <CallCard league={p.league} leagueId={it.call} couchId={p.couchId} sides={p.sides} text={it.text} by={{ name: it.name, userId: it.userId, mine: it.mine }} when={when} at={p.live || !Number.isFinite(p.moment) ? null : Math.round(p.moment)} line={{ onShow: showCall, inStrip: stripCalls.has(it.call) }} />
+                  </li>
+                ),
+              };
+            return { key: `c:${it.id}`, when, fresh: it.fresh, person: { id: it.userId ?? it.id, name: it.name, mine: it.mine, body: it.text, said: nowT - Math.max(0, items[items.length - 1].at - it.at) } };
+          })}
+        />
+      ) : (
       <ChatPane chat={chat} split={null} paused={p.paused} over={p.mid.here ? <MidPlate mid={p.mid} sides={p.sides} league={p.league} onCalls={p.onCalls} /> : null} attrs={{ "data-sport-chat": true }}>
         {!items.length && (
           <li data-sport-chat-empty className="px-1 pb-1 text-detail leading-snug text-muted-foreground">
@@ -2390,6 +2427,7 @@ function LiveChat(p: {
           );
         })}
       </ChatPane>
+      )}
 
       {p.above}
       {p.byPoints ? <CallTally label="Tonight:" rows={topOf(p.tally).map((r) => ({ ...r, points: r.bank ?? 0 }))} /> : <CallTally rows={p.tally.map((r) => ({ ...r, points: r.right }))} />}
@@ -2434,9 +2472,10 @@ function LiveChat(p: {
           e.preventDefault();
           void send();
         }}
-        className="relative z-20 grid flex-none grid-cols-[44px_1fr_44px_44px] items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2"
+        className={`relative z-20 grid flex-none ${tidy ? "grid-cols-[1fr_44px]" : "grid-cols-[44px_1fr_44px_44px]"} items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2`}
       >
-        <button type="button" data-chat-filter aria-label="What shows in the chat" aria-expanded={panel === "filter"} onClick={() => setPanel((x) => (x === "filter" ? null : "filter"))} className={`relative grid size-11 place-items-center rounded-[10px] ${panel === "filter" ? "chosen" : "bg-card"}`}>
+        {tidy && <LabTidy />}
+        <button type="button" hidden={tidy} data-chat-filter aria-label="What shows in the chat" aria-expanded={panel === "filter"} onClick={() => setPanel((x) => (x === "filter" ? null : "filter"))} className={`relative grid size-11 place-items-center rounded-[10px] ${panel === "filter" ? "chosen" : "bg-card"}`}>
           <SlidersHorizontal className="size-5" aria-hidden />
           {filtered && <i data-chat-filtered aria-label="Something's filtered" className="absolute right-[7px] top-[7px] size-2 rounded-full bg-chyron shadow-[0_0_0_2px_var(--card)]" />}
         </button>
@@ -2445,16 +2484,16 @@ function LiveChat(p: {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           disabled={!p.couchId}
-          placeholder={!p.couchId ? "Chat's for a couch's games" : p.where ? `Chat at ${p.where}…` : "Chat about the game…"}
+          placeholder={!p.couchId ? "Chat's for a couch's games" : tidy ? "Tell your friends…" : p.where ? `Chat at ${p.where}…` : "Chat about the game…"}
           maxLength={500}
           aria-label="Chat"
           className="h-11 min-w-0 rounded-full bg-card px-4 text-body outline-none placeholder:text-muted-foreground focus:outline-1 focus:outline-foreground disabled:opacity-60"
         />
         {/* Make a game at your moment (docs/PLAN-make-a-game.md step 4: the live view's door; its calls come with step 5). */}
-        <button type="button" data-live-calls data-make-door={p.event} aria-label="Make a game on this" onClick={() => (setPanel(null), openMakeGame({ league: p.league, event: p.event }))} className="nd-press grid size-11 place-items-center rounded-full bg-card text-foreground">
+        <button type="button" hidden={tidy && !!draft.trim()} data-live-calls data-make-door={p.event} aria-label="Make a game on this" onClick={() => (setPanel(null), openMakeGame({ league: p.league, event: p.event }))} className="nd-press grid size-11 place-items-center rounded-full bg-card text-foreground">
           <Gamepad2 className="size-[22px]" aria-hidden />
         </button>
-        <button type="submit" data-sport-chat-send aria-label="Send" disabled={!draft.trim() || busy || !p.couchId} className="grid size-11 place-items-center rounded-full bg-plate text-plate-foreground disabled:bg-card disabled:text-muted-foreground">
+        <button type="submit" hidden={tidy && !draft.trim()} data-sport-chat-send aria-label="Send" disabled={!draft.trim() || busy || !p.couchId} className="grid size-11 place-items-center rounded-full bg-plate text-plate-foreground disabled:bg-card disabled:text-muted-foreground">
           <Send className="size-5" aria-hidden />
         </button>
       </form>

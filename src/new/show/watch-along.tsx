@@ -101,6 +101,7 @@ import { colourField } from "../sports/team-field";
 import { Backdrop } from "./game-page-parts";
 import { Face } from "./parts";
 import { LookProvider, usePeopleLook } from "./people-look";
+import { LabChat, LabTidy, useWatchLab, type LabItem } from "../dev/watch-lab/chat";
 import { GifSheet } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
@@ -963,6 +964,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   }, [watchingNow, lockDue, n, reread]);
 
   const jump = (to: { byMs: number } | { toMs: number }) => {
+    // eslint-disable-next-line react-hooks/purity -- only ever a tap's (the chat's lines are drawn by a function since the lab, which the rule reads as calling it)
     const t = Date.now();
     const c = moveClock(clock, t, to);
     setLag(moveLag(lag, t, c.at - clockAt(clock, t)));
@@ -1515,6 +1517,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const talk = heldAt == null ? allTalk : allTalk.filter((t) => t.at < heldAt || yoursToSay(t));
   const heldCount = heldAt == null ? 0 : allTalk.length - talk.length;
   const chat = useChatScroll(talk.length);
+  // The second round's two ways for the talk, on this machine only (docs/design-round/watch-along-2/).
+  const lab = useWatchLab();
+  const tidy = lab;
   const redditText = useRedditText();
   // Hide names (Settings): the season's cast (everyone it's had, read with the thread) covered in Reddit's comments.
   const nameCover = useNameCover(reddit?.names ?? histRead.data?.names ?? []);
@@ -1733,8 +1738,73 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const bingoChip = bingoCard ? { squares: bingoCard.squares, ticked: bingoCard.ticked, lines: bingoCard.calls ? bingoCard.called.length : fullLines(bingoCard.squares, new Set(bingoCard.ticked)).length } : null;
   const lensIds = [...gamesShown.map((g) => g.leagueId), ...(yourCalls.length ? ["calls"] : []), ...(bingoChip ? ["bingo"] : [])];
   const chosen = lensOf(lensKept, lensIds);
+  const waitingTop = tidy && (!games || !watchers.at);
   const chosenGame = gamesShown.find((g) => g.leagueId === chosen) ?? null;
   const stopText = sp.stop === "compact" ? "Chat largest" : sp.stop === "reference" ? "Overview" : "Overview open";
+  /** A line of the chat: a result covered or told, a call, a comment, what someone said. */
+  const drawTalk = (t: Talk, i: number) => {
+    const when = runtimeText(t.at);
+    const before = talk[i - 1];
+    if ("covered" in t) {
+      // Its line opens it in Tonight (the top widened to half if the chat had been dragged up over it; the line brings itself into view).
+      return (
+        <Fragment key={`h:${t.covered.id}`}>
+          <CoveredDivider
+            at={t.at}
+            onOpen={() => {
+              setCoverOpen(t.covered.id);
+              lookInto("tonight", null);
+            }}
+          />
+          <ChatHeld count={heldCount} />
+        </Fragment>
+      );
+    }
+    if ("reddit" in t) return <RedditChatLine key={`r:${t.reddit.id}`} c={t.reddit} when={when} text={redditText} fresh={!t.reddit.back} run={!!before && "reddit" in before && before.reddit.sub === t.reddit.sub} cover={nameCover} />;
+    if ("result" in t) {
+      // A scored moment as a card at its time (wa-overview-shape.md): what happened, who scored it, each of your games it moved.
+      const moved = Object.entries(games?.moved?.[t.result.id] ?? {})
+        .map(([id, plus]) => ({ id, plus, name: gamesShown.find((g) => g.leagueId === id)?.name ?? "" }))
+        .filter((m) => m.name && m.plus > 0);
+      return <MomentCard key={`d:${t.result.id}`} r={t.result} sc={sc!} when={when} moved={moved} onTap={t.result.research ? undefined : () => setScoreOpen({ k: "edit", r: t.result })} />;
+    }
+    if ("call" in t) {
+      return (
+        <li key={`c:${t.call.id}`} data-chat-call>
+          <ChatCallLine
+            by={{ userId: t.call.maker.userId, name: t.call.maker.name, mine: t.call.maker.you }}
+            ask={t.call.question}
+            status={callStatus(t.call)}
+            attrs={{ "data-call-chat-line": t.call.id }}
+            onClick={() => showCallCard(t.call.id)}
+          />
+        </li>
+      );
+    }
+    const r = t.line;
+    if (r.kind === "note")
+      return (
+        <ChatNote key={`l:${r.id}`} data-chat-note={r.id} when={when} name={r.name} mine={r.mine}>
+          {r.text}
+        </ChatNote>
+      );
+    const body =
+      r.kind === "gif" && r.gif ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a GIF from its own hosts
+        <img src={r.gif.url} alt={r.gif.title || "GIF"} className="mt-0.5 block max-h-[150px] w-[170px] max-w-full rounded-[6px] object-cover" style={{ aspectRatio: `${r.gif.w} / ${r.gif.h}` }} />
+      ) : (
+        r.text
+      );
+    return r.mine ? (
+      <MyBubble key={`l:${r.id}`} when={when} fresh={!!r.fresh} onTakeBack={() => void takeBack(r)}>
+        {body}
+      </MyBubble>
+    ) : (
+      <CouchPlate key={`l:${r.id}`} userId={r.userId} name={r.name} when={when} fresh={!!r.fresh}>
+        {body}
+      </CouchPlate>
+    );
+  };
 
   return (
     <Layer className={paused || ad ? "nd-wa-paused" : ""}>
@@ -1742,7 +1812,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       <header
         data-watch-head
         style={{ background: `linear-gradient(90deg, ${colourField(showColour, "rest")} 0%, color-mix(in oklab, ${colourField(showColour, "rest")} 45%, transparent) 38%, transparent 72%)` }}
-        className={`grid items-center px-4 pb-2 pt-2.5 ${mode === "live" && !together ? "grid-cols-[44px_1fr_auto_44px_44px] gap-2" : "grid-cols-[44px_1fr_auto_44px] gap-2.5"}`}>
+        className={`grid items-center px-4 pb-2 pt-2.5 ${mode === "live" && !together && !tidy ? "grid-cols-[44px_1fr_auto_44px_44px] gap-2" : "grid-cols-[44px_1fr_auto_44px] gap-2.5"}`}>
         <button type="button" aria-label="Close" onClick={close} className="grid size-11 place-items-center rounded-[3px] bg-card">
           <X className="size-5" aria-hidden />
         </button>
@@ -1754,7 +1824,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             <i className={`size-2 flex-none rounded-full ${ad || paused || counting ? "bg-muted-foreground" : mode === "live" || together ? "bg-live" : "bg-good"}`} aria-hidden />
             {stateWord}
             {together && withLine ? <span className="font-medium text-muted-foreground"> · {withLine}</span> : null}
-            {held && (
+            {held && !tidy && (
               <span data-wake-lock title="Screen stays on" aria-label="Screen stays on" className="ml-1 inline-flex flex-none items-center text-muted-foreground">
                 <Zap className="size-3" aria-hidden />
               </span>
@@ -1772,18 +1842,21 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         >
           {preAir ? hourOf(clock.since!) : counting ? Math.ceil((clock.since! - now) / 1000) : runtimeText(pos)}
         </button>
-        {mode === "live" && !together && (
+        {mode === "live" && !together && !(tidy && paused) && (
           <button type="button" data-watch-ad aria-pressed={ad} onClick={adBreak} aria-label={ad ? "Back to the show" : "Ad break"} className={`grid size-11 place-items-center rounded-[3px] ${ad ? "chosen" : "outline-1 -outline-offset-1 outline-border"}`}>
-            <Tv className="size-5" aria-hidden />
+            {tidy ? <span className="type-caption text-center text-detail leading-[13px]">Ad<br />break</span> : <Tv className="size-5" aria-hidden />}
           </button>
         )}
+        {!(tidy && mode === "live" && !together && !paused) && (
           <button type="button" data-watch-pause onClick={ad && redditLive ? adBreak : pause} disabled={counting} aria-label={paused || ad ? `Resume${together ? " for everyone" : ""}` : `Pause${together ? " for everyone" : ""}`} className="grid size-11 place-items-center rounded-[3px] outline-1 -outline-offset-1 outline-border disabled:opacity-50">
             {paused || ad ? <Play className="size-5" aria-hidden /> : <Pause className="size-5" aria-hidden />}
           </button>
+        )}
       </header>
 
       {/* The bar: how far in, and tonight's results where they happened (yours, the couch's, and covered ones). */}
-      <div className={overviewOn ? "mx-4 mt-1 flex h-8 flex-none items-center gap-3" : "contents"}>
+      {tidy && <LabTidy />}
+      <div className={overviewOn ? `mx-4 flex h-8 flex-none items-center gap-3 ${tidy ? "" : "mt-1"}` : "contents"}>
       <div className={`relative h-4 ${overviewOn ? "min-w-0 flex-1" : "mx-4 mt-3"}`} aria-hidden data-watch-bar>
         <span className="absolute inset-x-0 top-[7px] h-[3px] rounded-sm bg-card" />
         <span className="absolute left-0 top-[7px] h-[3px] rounded-sm bg-edge" style={{ width: pct(pos) }} />
@@ -1827,7 +1900,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
           </span>
         </div>
       )}
-      {nearLine && (
+      {nearLine && !lab && (
         <div data-watch-near className="mx-4 mt-1 flex min-h-8 items-center gap-2 text-detail text-muted-foreground">
           <i className="size-[7px] flex-none animate-pulse rounded-full bg-good" aria-hidden />
           <span className="min-w-0 flex-1">{nearLine}</span>
@@ -1859,7 +1932,10 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         {overviewOn && (
           <div ref={overRef} data-wa-overview className="sticky top-0 z-[3] flex flex-col gap-1.5 bg-background pb-1.5 before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-background">
             {/* Its ground reaches up over the pane's top padding (lane 7 part 4: a card's words showed through above the chips). */}
-            {lensIds.length > 0 && (
+            {/* (The lab: what isn't read yet holds its place, wordless, so nothing on the screen changes what it is.) */}
+            {waitingTop && <div aria-busy className="mx-4 h-[107px] animate-pulse rounded-[4px] bg-card" />}
+            {waitingTop && !sc && <div aria-busy className="mx-4 h-[82px] animate-pulse rounded-[4px] bg-card" />}
+            {!waitingTop && lensIds.length > 0 && (
               <YoursPanel
                 rowRef={rowRef}
                 chips={<GameChips games={gamesShown} calls={yourCalls.length ? { right: callsDecided.filter((c) => c.decision!.answer === c.yours).length, decided: callsDecided.length } : null} bingo={bingoChip} chosen={chosen} onChoose={setLens} fresh={chipChanges.fresh} waiting={!!waiting} />}
@@ -1932,7 +2008,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                 sp.keep(lay.settle(v, px));
               }}
               chat={chat}
-              chip={sc ? filterButton("seam") : undefined}
+              chip={sc && !lab ? filterButton("seam") : undefined}
               stops={{
                 text: stopText,
                 reset: () => sp.keep("reference"),
@@ -1942,6 +2018,36 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
               }}
             />
           )}
+          {lab ? (
+            <LabChat
+              pane={chat.pane}
+              text={redditText}
+              cover={nameCover}
+              over={sc && filterPanel}
+              threads={reddit?.threads ?? []}
+              subs={reddit?.subs ?? []}
+              ready={!!reddit}
+              failed={redditRead.isError}
+              known={watchers.at > 0}
+              asOf={redditLive ? null : (reddit?.airAt ?? 0) + pos}
+              onCatchUp={(h) => {
+                jump({ toMs: pos + (h.ahead ?? 0) });
+                toast(`Caught up with ${h.name}`);
+              }}
+              here={[...(tg?.people ?? []).filter((x) => x.here && x.userId !== me).map((x) => ({ id: x.userId, name: x.name, where: "with you", state: "with" as const })), ...others.map((o) => ({ id: o.userId, name: o.name, where: o.ad ? "Ad break" : !o.running ? `Paused at ${runtimeText(o.pos)}` : offsetText(o.pos - pos), ahead: together ? 0 : o.pos - pos, state: o.ad ? ("ad" as const) : !o.running ? ("paused" as const) : Math.abs(o.pos - pos) > 3000 ? ("apart" as const) : ("with" as const) }))]}
+              items={talk.map((t, i): LabItem => {
+                const when = runtimeText(t.at);
+                if ("reddit" in t) return { key: `r:${t.reddit.id}`, when, fresh: !t.reddit.back, reddit: t.reddit };
+                if ("line" in t && t.line.kind === "gif" && t.line.gif) {
+                  // eslint-disable-next-line @next/next/no-img-element -- a GIF from its own hosts
+                  const gif = <img src={t.line.gif.url} alt={t.line.gif.title || "GIF"} className="mt-0.5 block max-h-[120px] w-[150px] max-w-full rounded-[4px] object-cover" style={{ aspectRatio: `${t.line.gif.w} / ${t.line.gif.h}` }} />;
+                  return { key: `l:${t.line.id}`, when, fresh: !!t.line.fresh, person: { id: t.line.userId, name: t.line.name, mine: t.line.mine, body: gif, said: now - Math.max(0, pos - t.at) } };
+                }
+                if ("line" in t && t.line.kind === "text") return { key: `l:${t.line.id}`, when, fresh: !!t.line.fresh, person: { id: t.line.userId, name: t.line.name, mine: t.line.mine, body: t.line.text, said: now - Math.max(0, pos - t.at) } };
+                return { key: `o:${i}:${t.at}`, when, fresh: false, node: drawTalk(t, i) };
+              })}
+            />
+          ) : (
           <ChatPane
             chat={chat}
             split={null}
@@ -1979,75 +2085,14 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                 )}
               </li>
             )}
-            {talk.map((t, i) => {
-              const when = runtimeText(t.at);
-              const before = talk[i - 1];
-              if ("covered" in t) {
-                // Its line opens it in Tonight (the top widened to half if the chat had been dragged up over it; the line brings itself into view).
-                return (
-                  <Fragment key={`h:${t.covered.id}`}>
-                    <CoveredDivider
-                      at={t.at}
-                      onOpen={() => {
-                        setCoverOpen(t.covered.id);
-                        lookInto("tonight", null);
-                      }}
-                    />
-                    <ChatHeld count={heldCount} />
-                  </Fragment>
-                );
-              }
-              if ("reddit" in t) return <RedditChatLine key={`r:${t.reddit.id}`} c={t.reddit} when={when} text={redditText} fresh={!t.reddit.back} run={!!before && "reddit" in before && before.reddit.sub === t.reddit.sub} cover={nameCover} />;
-              if ("result" in t) {
-                // A scored moment as a card at its time (wa-overview-shape.md): what happened, who scored it, each of your games it moved.
-                const moved = Object.entries(games?.moved?.[t.result.id] ?? {})
-                  .map(([id, plus]) => ({ id, plus, name: gamesShown.find((g) => g.leagueId === id)?.name ?? "" }))
-                  .filter((m) => m.name && m.plus > 0);
-                return <MomentCard key={`d:${t.result.id}`} r={t.result} sc={sc!} when={when} moved={moved} onTap={t.result.research ? undefined : () => setScoreOpen({ k: "edit", r: t.result })} />;
-              }
-              if ("call" in t) {
-                return (
-                  <li key={`c:${t.call.id}`} data-chat-call>
-                    <ChatCallLine
-                      by={{ userId: t.call.maker.userId, name: t.call.maker.name, mine: t.call.maker.you }}
-                      ask={t.call.question}
-                      status={callStatus(t.call)}
-                      attrs={{ "data-call-chat-line": t.call.id }}
-                      onClick={() => showCallCard(t.call.id)}
-                    />
-                  </li>
-                );
-              }
-              const r = t.line;
-              if (r.kind === "note")
-                return (
-                  <ChatNote key={`l:${r.id}`} data-chat-note={r.id} when={when} name={r.name} mine={r.mine}>
-                    {r.text}
-                  </ChatNote>
-                );
-              const body =
-                r.kind === "gif" && r.gif ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- a GIF from its own hosts
-                  <img src={r.gif.url} alt={r.gif.title || "GIF"} className="mt-0.5 block max-h-[150px] w-[170px] max-w-full rounded-[6px] object-cover" style={{ aspectRatio: `${r.gif.w} / ${r.gif.h}` }} />
-                ) : (
-                  r.text
-                );
-              return r.mine ? (
-                <MyBubble key={`l:${r.id}`} when={when} fresh={!!r.fresh} onTakeBack={() => void takeBack(r)}>
-                  {body}
-                </MyBubble>
-              ) : (
-                <CouchPlate key={`l:${r.id}`} userId={r.userId} name={r.name} when={when} fresh={!!r.fresh}>
-                  {body}
-                </CouchPlate>
-              );
-            })}
+            {talk.map(drawTalk)}
             {waitingPast > 0 && (
               <li data-watch-waiting className="pt-1 text-center text-[12px] text-muted-foreground">
                 {waitingPast} more {waitingPast === 1 ? "waits" : "wait"} past your {runtimeText(pos)}
               </li>
             )}
           </ChatPane>
+          )}
         </>
       )}
 
@@ -2116,7 +2161,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             waiting={calls ? waitingOf(calls.calls).length : 0}
           />
         ) : (
-          filterButton("bar")
+          tidy ? <i aria-hidden className="h-[43px] w-[95px] flex-none rounded-[10px] bg-card" /> : filterButton("bar")
         )}
         <span className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 focus-within:outline-1 focus-within:outline-foreground">
           <input
@@ -2125,7 +2170,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             maxLength={TEXT_MAX}
             onChange={(e) => setText(e.target.value)}
             disabled={phase !== "on"}
-            placeholder={`Chat at ${runtimeText(pos)}…`}
+            placeholder={tidy ? "Tell your friends…" : `Chat at ${runtimeText(pos)}…`}
             aria-label="Chat at this moment"
             enterKeyHint="send"
             className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground disabled:opacity-60"
