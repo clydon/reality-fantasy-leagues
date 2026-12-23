@@ -1112,6 +1112,16 @@ look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as 
 - **694. `GetGoing` in hub/sections.tsx has no caller** (three numbered steps on a new couch; next-thing.tsx took its place). Left in while release 5
   is being joined, which changes that file. [XS]
 
+### The small print's leftovers (2026-12-23, branch `small-print`; src/lib/small-print.json, src/new/welcome/about.tsx)
+
+- **695. An address for somebody with no account, and /terms.** `/about` tells a stranger who wants something taken down to sign in first, until
+  `address` in small-print.json is one that takes mail (the domain takes none yet; asked of the user: support@gameyourshow.com). When /terms is live its
+  link goes under About's last part. [XS, waits on the user]
+- **696. Every signed-out page of the app asks `/api/me/home` twice and is refused** (/signin, /about, the page before the front page): the shell's own
+  parts read Home's data without knowing nobody's signed in. Nothing shows; it's two wasted trips. For whoever next works on shell.tsx. [XS]
+- **697. src/front (the front page that was taken down) still has a foot of its own words.** If it's ever turned back on (scripts/play/build.js
+  FRONT_PAGE), it takes the shared lines; if front page C goes live instead, it goes with 691. [XS]
+
 ### Fix the stale and flaky checks
 
 **525. Tonight's "You last watched" chapter shows for about 120 ms on a fresh load, then goes** (check-flashes.js load-tonight and

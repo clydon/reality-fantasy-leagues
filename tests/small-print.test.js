@@ -19,6 +19,7 @@ test("each short line is one string, in one place", () => {
 test("the AI's line is on the pages about shows, and not on /play, where nothing is AI's", () => {
   assert.match(ABOUT, /SMALL\.ai/);
   assert.match(LIVE, /SMALL\.ai/);
+  assert.match(PLAY, /SMALL\.apartPlay/);
   assert.doesNotMatch(PLAY, /SMALL\.ai\b/);
 });
 

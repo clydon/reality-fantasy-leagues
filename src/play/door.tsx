@@ -114,7 +114,7 @@ export function Door({ me, onMe, offer, onPlay, code }: { me: Me | null; onMe: (
         <footer data-small className="mt-9 grid gap-2 border-t border-white/15 pt-4 type-small text-white/70">
           <p>{SMALL.fun}</p>
           <p>
-            {SMALL.apart} Scores and photos from ESPN.{" "}
+            {SMALL.apartPlay} Scores and photos from ESPN.{" "}
             <a href={`${SITE}/about`} className="-my-3 inline-flex min-h-11 items-center font-bold text-white underline underline-offset-[3px]">
               About
             </a>

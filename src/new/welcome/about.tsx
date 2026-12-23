@@ -43,7 +43,7 @@ const FROM: [id: string, of: string, whose: ReactNode][] = [
     "espn",
     "Sports scores, stats and photos",
     <>
-      <A href="https://www.espn.com">ESPN</A>. Football projections are from <A href="https://sleeper.com">Sleeper</A>, and Formula 1’s drivers from <A href="https://jolpi.ca">Jolpica</A>.
+      <A href="https://www.espn.com">ESPN</A>, which we aren’t connected with. Football projections are from <A href="https://sleeper.com">Sleeper</A>, and Formula 1’s drivers from <A href="https://jolpi.ca">Jolpica</A>.
     </>,
   ],
   [
@@ -80,7 +80,7 @@ const Part = ({ id, title, children }: { id: string; title: string; children: Re
 export function About({ onReport }: { onReport?: () => void }) {
   return (
     <div data-about className="mx-auto max-w-[640px]">
-      <Part id="fun" title="It’s just for fun">
+      <Part id="fun" title="Points, not money">
         <p>{SMALL.fun}</p>
         <p>There’s nothing to bet and no prize to win. Any odds you see are only for points.</p>
       </Part>
