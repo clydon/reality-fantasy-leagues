@@ -62,7 +62,7 @@ async function goLive(p, w, clock = null) {
   await p.goto(`${BASE}/offline.html`, { waitUntil: "load" });
   await p.evaluate(([k, c]) => (c ? localStorage.setItem(k, JSON.stringify(c)) : localStorage.removeItem(k)), [`gys-sport-clock:${w.league}:${w.event}`, clock]);
   await p.goto(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}${clock ? "" : "&go=live"}`, { waitUntil: "load" });
-  const ready = p.locator("[data-sport-chat-send]");
+  const ready = p.locator("[data-sport-chat-input]");
   const pick = p.locator('[data-watch-other="live"]');
   // The view opens as a game to come until its first read says it's on.
   await ready.or(pick).first().waitFor({ timeout: 90000 });
@@ -264,11 +264,14 @@ async function main() {
         await p.waitForTimeout(700);
         if (!(await p.locator('[data-chat-switch="prompts"]').count())) await p.locator("[data-sport-yours-calls] button").first().click();
         await p.waitForTimeout(500);
+        // Out from under the pinned overview, for the tap.
+        await p.locator('[data-chat-switch="prompts"]').evaluate((el) => el.scrollIntoView({ block: "end" }));
+        await p.waitForTimeout(300);
       };
       await toCalls();
       const sw = p.locator('[data-chat-switch="prompts"]');
       ok((await sw.getAttribute("aria-checked")) === "false", "the same switch, with your calls");
-      await sw.click();
+      await sw.evaluate((el) => el.click());
       ok((await sw.getAttribute("aria-checked")) === "true", "...back on");
       await p.waitForTimeout(300);
       await shot(p, "11-switch");

@@ -81,7 +81,7 @@ async function main() {
           await p.goto(`${BASE}/offline.html`);
           await p.evaluate(([k, at, keep]) => { if (!keep) for (const x of Object.keys(localStorage)) if (/prompt/.test(x)) localStorage.removeItem(x); localStorage.setItem(k, JSON.stringify({ mode: "synced", at, wall: Date.now(), running: true })); }, [`gys-sport-clock:${w.league}:${w.event}`, t, keep]);
           await p.goto(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}`, { waitUntil: "load" });
-          await p.locator("[data-sport-chat-send]").waitFor({ timeout: 90000 });
+          await p.locator("[data-sport-chat-input]").waitFor({ timeout: 90000 });
         },
         shot: async (name) => (await p.waitForTimeout(500), await p.screenshot({ path: path.join(OUT, `${name}.png`) }), console.log(`   ${name}`)),
         calls: () => p.locator('[data-wa-chip="calls"]').click({ timeout: 5000 }).catch(() => console.log("   no Calls chip")),

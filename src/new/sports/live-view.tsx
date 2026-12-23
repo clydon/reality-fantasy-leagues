@@ -2139,8 +2139,9 @@ function LiveChat(p: {
     const mine = !!me && m.userId === me;
     // Where it was said in the game: its author's moment when they were behind live (kept with it), else when it was sent.
     const at = saidAtMoment.get(m.id) ?? m.moment ?? Date.parse(m.at);
-    // Someone else's waits for your moment (said when they were there or later); yours are always yours.
-    if (!mine && !p.live && at > p.moment) continue;
+    // Said further on in the game than you are: it waits for your moment. Yours too, as on a show (a moment's grace, for one just sent): what
+    // you said live, before going back, sat after everything here and Reddit was folded away behind it.
+    if (!p.live && at > p.moment + (mine ? 2000 : 0)) continue;
     const line = { key: `c:${m.id}`, place: at, when: p.stamp(at) ?? "Pre", fresh: Date.parse(m.at) > openedAt };
     lines.push(
       m.call

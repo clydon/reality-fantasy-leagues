@@ -278,7 +278,7 @@ function Won({ mid, small = false }: { mid: Midgame; small?: boolean }) {
 function PutAway({ off, waits, onOff }: { off: boolean; /** There's a Calls chip for it to wait in. */ waits: boolean; onOff: () => void }) {
   return (
     <span data-mid-put role="status" className="type-small flex min-h-11 items-center gap-1 pl-3 pr-5">
-      <span className="text-muted-foreground">{off ? "Off. The sliders by the chat turn them on" : waits ? "Still in Calls" : "Put away"}</span>
+      <span className="text-muted-foreground">{off ? "Off. The switch is with your calls, in Plays" : waits ? "Still in Calls" : "Put away"}</span>
       {!off && (
         <button type="button" data-mid-off onClick={onOff} className="h-11 px-2 text-body-small font-bold underline underline-offset-[3px]">
           Turn these calls off

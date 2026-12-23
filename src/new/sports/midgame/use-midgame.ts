@@ -23,7 +23,7 @@ import { known, nowKnown, usePointsSwitch, usePromptSwitch } from "./switches";
 // call-prompt.ts's, from the plays up to your moment, so live or behind it's the same one at the same play; what's drawn is midgame.tsx's.
 //
 // It comes 8 seconds after the play that made the break, one thing at a time: a call that's just settled first, then a person's call,
-// then the app's. It never comes while you're typing, making a game or in the chat's filter. Left alone it goes after 25 seconds, at
+// then the app's. It never comes while you're typing, making a game or in Reddit's panel. Left alone it goes after 25 seconds, at
 // once when someone scores or the next play starts, and nothing says so after. Your tap is yours to change for three seconds; then it's
 // sent, and everyone's answers show. Nobody's told anything anywhere else.
 //
