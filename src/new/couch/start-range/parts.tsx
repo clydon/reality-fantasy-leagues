@@ -1,7 +1,7 @@
 "use client";
 
-import { Fragment, useEffect, useRef, type ReactNode } from "react";
-import { Check, Undo2 } from "lucide-react";
+import { Fragment, useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
+import { Check, ChevronDown, Undo2 } from "lucide-react";
 import { Pictogram } from "../gallery-bold/icons";
 import { FOCUS, PICKED } from "../gallery-bold/parts";
 import type { Fact, Turn } from "./glance";
@@ -109,8 +109,22 @@ export type FactArt = Partial<Record<string, ReactNode>>;
 export function Facts({ facts, art, open, onOpen, children }: { facts: Fact[]; art: FactArt; open: string | null; onOpen: (id: string | null) => void; children: ReactNode }) {
   const top = facts.length > 4 ? Math.ceil(facts.length / 2) : facts.length;
   const rows = [facts.slice(0, top), facts.slice(top)].filter((r) => r.length);
+  // What opens is seen whole, under the field at the foot of the sheet: the page moves up for it, as far as the block's own top.
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const panel = open ? box.current?.querySelector("[data-range-open]") : null;
+    const root = box.current?.closest(".overflow-y-auto");
+    if (!panel || !root) return;
+    const [p, r, b] = [panel, root, box.current!].map((e) => e.getBoundingClientRect());
+    const by = Math.min(p.bottom - r.bottom + 28, b.top - r.top - 8);
+    if (by > 0) root.scrollBy({ top: by, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [open]);
   return (
-    <div data-range-facts className="flex flex-col gap-px overflow-hidden rounded-[4px] bg-border">
+    <section aria-label="How it’s set">
+    <p className="mb-1 text-detail leading-tight text-muted-foreground">
+      Ready as it is. Tap <ChevronDown className="inline size-3.5 -translate-y-px" aria-label="an arrow" /> to change it.
+    </p>
+    <div ref={box} data-range-facts className="flex flex-col gap-px overflow-hidden rounded-[4px] bg-border">
       {rows.map((row, k) => {
         const at = row.find((f) => f.label === open);
         return (
@@ -124,13 +138,16 @@ export function Facts({ facts, art, open, onOpen, children }: { facts: Fact[]; a
                   aria-expanded={f.label === open}
                   aria-label={`${f.label}: ${f.value}`}
                   onClick={() => onOpen(f.label === open ? null : f.label)}
-                  className={`flex min-h-[66px] min-w-0 flex-col items-center px-1 pb-1.5 pt-1.5 text-center transition-colors duration-150 ${FOCUS} ${f.label === open ? "bg-[color-mix(in_oklab,var(--color-foreground)_16%,var(--color-secondary))]" : "bg-secondary"}`}
+                  className={`flex min-h-[62px] min-w-0 flex-col items-center px-1 pb-1.5 pt-1 text-center transition-colors duration-150 ${FOCUS} ${f.label === open ? "bg-[color-mix(in_oklab,var(--color-foreground)_16%,var(--color-secondary))]" : "bg-secondary"}`}
                 >
                   <span className="flex h-[20px] items-center justify-center" aria-hidden>
                     {art[f.label] ?? art[f.id] ?? null}
                   </span>
                   <span className={`mt-0.5 flex min-h-[31px] items-center text-detail font-bold leading-[1.2] ${f.plain ? "text-muted-foreground" : ""}`}>{f.value}</span>
-                  <span className="text-badge leading-none text-muted-foreground">{f.label}</span>
+                  <span className="flex items-center gap-px text-badge leading-none text-muted-foreground">
+                    {f.label}
+                    {!f.fixed && <ChevronDown className={`-mr-1 size-3 flex-none transition-transform ${f.label === open ? "rotate-180" : ""}`} strokeWidth={3} aria-hidden />}
+                  </span>
                 </button>
               ))}
             </div>
@@ -143,6 +160,7 @@ export function Facts({ facts, art, open, onOpen, children }: { facts: Fact[]; a
         );
       })}
     </div>
+    </section>
   );
 }
 
@@ -165,18 +183,18 @@ export function Choices({ list, onPick, line, children }: { list: { id: string; 
 }
 
 /** What it could become: one tap each, on or off, with what it does. Undo takes back the last thing changed, here or in the block. */
-export function Turns({ turns, onTurn, onUndo }: { turns: Turn[]; onTurn: (id: string) => void; onUndo?: (() => void) | null }) {
+export function Turns({ turns, onTurn, onUndo, undoes }: { turns: Turn[]; onTurn: (id: string) => void; onUndo?: (() => void) | null; undoes?: string | null }) {
   if (!turns.length && !onUndo) return null;
   return (
     <section data-range-turns aria-labelledby="range-turns">
       <div className="mb-1 flex min-h-9 items-center justify-between gap-3">
         <h4 id="range-turns" className="text-row font-bold">
-          {turns.length ? "Make it…" : ""}
+          {turns.length ? "Make it different" : ""}
         </h4>
         {onUndo && (
           <button type="button" data-range-undo onClick={onUndo} className={`-my-1 flex min-h-11 items-center gap-1.5 rounded-[4px] px-1 text-body-small font-bold ${FOCUS}`}>
             <Undo2 className="size-4" aria-hidden />
-            Undo
+            Undo{undoes ? ` ${undoes}` : ""}
           </button>
         )}
       </div>

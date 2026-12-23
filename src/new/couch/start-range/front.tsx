@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import { Plus } from "lucide-react";
 import { Avatar } from "../../ui/bars";
 import { Pictogram } from "../gallery-bold/icons";
 import { momentRows } from "../gallery-bold/moment-points";
@@ -68,13 +69,13 @@ export function factArt(gm: GM, g: { spec: Spec; span: Span; bots: { n: number }
       ) : (
         icon("star")
       ),
-    "You get them": icon("order"),
+    "Your picks": icon("order"),
     [`Each ${input.ep}`]: kind === "pick" ? icon("target") : icon("sheet"),
     "You answer": icon("sheet"),
-    "Right is worth": icon("star"),
+    "A right one": icon("star"),
     compete: icon(change("compete")?.icon ?? "trophy"),
     bets: icon(change("bets")?.icon ?? "coin", !change("bets")),
-    twists: icon(change("twists")?.icon ?? "dice", !change("twists")),
+    extras: <Plus className="size-5" strokeWidth={3} />,
   };
 }
 
@@ -93,6 +94,8 @@ export interface RangeProps {
   onTurn: (id: string) => void;
   /** Something was changed since it was dealt: the last change taken back. */
   onUndo?: (() => void) | null;
+  /** What that was ("head to head"), for the button to say. */
+  undoes?: string | null;
   /** A fact opened: what changes it. */
   drawer: (id: string) => ReactNode;
   /** Under it all: the settings nobody needs to start, and it played back. */
@@ -112,19 +115,19 @@ export function RangeFront(p: RangeProps) {
   return (
     <div data-range-front={p.kind ?? ""} className="flex flex-col">
       <GroupChips groups={p.groups} value={group} onPick={(g) => setPicked({ group: g, kind: p.kind })} onAll={p.onAll} />
-      <div className="mt-2">
+      <div className="mt-1.5">
         <KindRow kinds={kinds} chosen={p.kind} onPick={p.onKind} />
       </div>
-      <div className="mt-3">{p.card}</div>
+      <div className="mt-2.5">{p.card}</div>
       {p.facts.length > 0 && (
-        <div className="mt-3">
+        <div className="mt-2.5">
           <Facts facts={p.facts} art={p.art} open={at ? open : null} onOpen={setOpen}>
             {at ? p.drawer(at.id) : null}
           </Facts>
         </div>
       )}
       <div className="mt-4">
-        <Turns turns={p.turns} onTurn={p.onTurn} onUndo={p.onUndo} />
+        <Turns turns={p.turns} onTurn={p.onTurn} onUndo={p.onUndo} undoes={p.undoes} />
       </div>
       {p.after}
     </div>

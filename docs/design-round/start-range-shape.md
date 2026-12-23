@@ -39,3 +39,21 @@ never a form; a custom match lists its rules as values, not fields; a pizza menu
 | **C. The sentence** | the game, said | a row under the game | words in the sentence itself, each one a tap | understanding: a setting is read as what it does | numbers: points don't fit in a sentence, so scoring opens under it |
 
 Same in all three: the pictures, the counts, one tap on a face starts it, what it could become (one tap, Undo), say your own.
+
+## Picked: A, with All 35 (the user, 2026-12-23), and as it was built
+
+- **All** is first in the row, with this show's own number (35 on Below Deck, 42 on The Challenge, 24 on tonight's Pistons at Hawks). It opens every kind by group on a page of its own; a tap there is back on the dial with
+  that kind up. Your own question, your saved games and the ones made for the season are at the page's end.
+- **The settings are in the first view at 390 x 844 whatever the cast**: ten faces or fewer are two rows of five; more are two rows that run off the edge. A team's start sits beside the question, counting up ("Start 0/5"), and each
+  person's points are on their picture. **At 667** the faces are one row, the words under the kinds' pictures go, and the block shows its first row and the top of its second.
+- **The block** is two rows that share what they have (4 and 3, 3 and 3), so no cell is empty. It opens with "Ready as it is. Tap ▾ to change it."; what can't be changed (a sport's lock, who settles it) has no ▾. What opens is brought
+  whole above the field at the sheet's foot.
+- **A change isn't yellow.** Start is the screen's one yellow. What changed is said where it is (the value itself, "2 added"), and beside "Make it different" there's an Undo that says what it takes back ("Undo head to head"). A look at
+  another kind after setting one up is undone the same way ("Undo to Fantasy league"), so a setup is never lost to a look.
+- **Every other setting** opens the older setup screen on the same game: rules in stages, waivers, when the draft opens, who can join.
+- **A sport** is the same front on one matchup. A team tapped is your pick, made with the game (`first`, as a show's start has it: first-move.ts).
+
+**Two people who'd never seen it read it from the pictures alone** (one new to games: 6 of 10; one who runs leagues: 7). What it changed, once: the block looked like a caption (the line and the ▾); "Your own / Pace" read as "make your own" (now
+"When you watch / You each play"); "In private" (now "Pick anyone"); "+3 to −0.5" (now "13 ways to score"); bare numbers on faces (now "4 pts"); "0 of 5" looked dead (now "Start 0/5"); Twists said None with two things ticked (now Extras, which
+counts whatever's ticked); an opened setting hid behind the field; Undo didn't say what it undid; a setup was lost to a look at another kind; "a captain" on a show with a captain (now "Double points"); a green tick on somebody in the
+first picture read as picked. **Left as they are:** a kind that needs a budget or bids has no first pick on the card, only Start it (BACKLOG 720); a head to head with three of you doesn't say who sits out (721).

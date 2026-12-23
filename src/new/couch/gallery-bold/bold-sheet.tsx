@@ -62,7 +62,7 @@ import { ReadyCard, type Moved, type Person } from "../ready/ready-card";
 import { Made, type MadeGame } from "../ready/made";
 import { Replay } from "../../play/replay";
 import { factArt, RangeFront } from "../start-range/front";
-import { factsOf, turned, turnsOf } from "../start-range/glance";
+import { EXTRA_ROWS, factsOf, turned, turnLine, turnsOf } from "../start-range/glance";
 import { SportRange } from "../start-range/sport-range";
 import { AllKinds, Choices, KindTile, type KindGroup } from "../start-range/parts";
 
@@ -900,7 +900,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
 
   // ---------- the range: every kind, and the game that's up with everything it's set to (start-range/) ----------
   // What's been changed on the front, each as the game was before it: Undo takes back the last.
-  const [undos, setUndos] = useState<Game[]>([]);
+  const [undos, setUndos] = useState<{ g: Game; what: string }[]>([]);
   // A sport's page of every kind, over its front.
   const [allOpen, setAllOpen] = useState(false);
   const here = { bases, state: (id: string) => verdicts.get(id)?.state as GameState | undefined };
@@ -917,7 +917,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     const b = bases.find((x) => x.id === id);
     const g = b ? readyOf(b, seatsFor(b)) : null;
     if (!g) return;
-    setUndos([]);
+    // One you'd set up your way is an Undo away, never lost to a look at another.
+    setUndos((u) => (u.length && game ? [...u, { g: game, what: `to ${say(game.name, input.nouns, true)}` }] : []));
     setDealt(true);
     setGame(g);
   };
@@ -926,28 +927,31 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     const pgG = { ...pg, bots: g.bots?.n ?? 0 };
     const paceOf = (x: Game) => input.ownPace || lockOf(x.spec, x.span, input, x.pace).value === "own";
     const own = paceOf(g);
-    const facts = factsOf(gm, g, input, pgG, own);
+    const kind = gm.kindOf(g.spec);
+    const turns = turnsOf(gm, g, input, pgG);
+    const facts = factsOf(gm, g, input, pgG, own, turns);
     // As it was dealt, for a turn that has nothing else to go back to.
     const first = readyOf(g.base, seatsFor(g.base));
-    const put = (next: Game) => {
-      setUndos((u) => [...u.slice(-19), g]);
+    const put = (next: Game, what: string) => {
+      setUndos((u) => [...u.slice(-19), { g, what }]);
       setGame(next);
     };
-    const set = (spec: Spec, row: string) => put({ ...g, spec, before: row in g.before ? g.before : { ...g.before, [row]: g.spec } });
-    const turns = turnsOf(gm, g, input, pgG);
+    const what = (id: string) => (facts.find((f) => f.id === id)?.label ?? "that").replace(/^./, (c) => c.toLowerCase());
+    const set = (spec: Spec, row: string, name = what(row)) => put({ ...g, spec, before: row in g.before ? g.before : { ...g.before, [row]: g.spec } }, name);
     const turn = (id: string) => {
       const row = gm.changeById(id)?.row ?? "compete";
       const t = turns.find((x) => x.id === id);
       if (!t) return;
-      if (id === "bot") put({ ...g, bots: g.bots ? null : { n: 1, level: "normal" } });
+      const name = t.name.replace(/^./, (c) => c.toLowerCase());
+      if (id === "bot") put({ ...g, bots: g.bots ? null : { n: 1, level: "normal" } }, name);
       else if (t.on) {
         const off = gm.dropChange(g.spec, id, pgG);
         const same = JSON.stringify(off) === JSON.stringify(g.spec);
-        set(!same && gm.check(off, pgG).ok ? off : (g.before[row] ?? first?.spec ?? g.spec), row);
+        set(!same && gm.check(off, pgG).ok ? off : (g.before[row] ?? first?.spec ?? g.spec), row, name);
       } else {
         const next = turned(gm, g.spec, id, pgG);
         if (!next) return toast.quiet("That doesn’t fit this game as it’s set");
-        set(next, row);
+        set(next, row, name);
       }
     };
     return (
@@ -968,7 +972,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
             people={people}
             busy={busy}
             off={cantStart(g.spec, g.bots?.n ?? 0)}
-            wait={people.length ? null : `The ${input.nouns.people} aren’t out yet. Start it now, and pick as soon as they are.`}
+            wait={!people.length ? `The ${input.nouns.people} aren’t out yet. Start it now, and pick as soon as they are.` : kind === "draft" ? ((g.spec.get as { order?: string } | undefined)?.order === "draw" ? "Everyone’s dealt theirs once it’s started." : "You pick your people right after.") : kind === "questions" ? "You answer right after." : null}
             onMove={(m) => (setGame(g), void startGame(g, {}, false, m))}
             compact
           />
@@ -981,11 +985,12 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         onUndo={
           undos.length
             ? () => {
-                setGame(undos[undos.length - 1]);
+                setGame(undos[undos.length - 1].g);
                 setUndos(undos.slice(0, -1));
               }
             : null
         }
+        undoes={undos.at(-1)?.what}
         after={
           <>
             <button type="button" data-range-more onClick={() => (setGame(g), push({ k: "base" }))} className={`nd-press mt-4 flex min-h-[52px] w-full items-center gap-3 rounded-[4px] bg-secondary px-3.5 text-left ${FOCUS}`}>
@@ -1008,7 +1013,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
                   value={at?.id ?? null}
                   onPick={(x) => {
                     const r = runs.find((y) => y.id === x)!;
-                    put({ ...g, span: r.span, spec: gm.fitToLimits(withSpan(g.spec, r.span), pgG).spec });
+                    put({ ...g, span: r.span, spec: gm.fitToLimits(withSpan(g.spec, r.span), pgG).spec }, what(id));
                   }}
                 />
                 {at && <p className="mt-2 text-detail text-muted-foreground">{at.line}</p>}
@@ -1031,36 +1036,41 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
                     ["own", "Your own pace"],
                   ]}
                   value={own ? "own" : "live"}
-                  onPick={(x) => put({ ...g, pace: x as Pace })}
+                  onPick={(x) => put({ ...g, pace: x as Pace }, what(id))}
                 />
                 <p className="mt-2 text-detail leading-snug text-muted-foreground">{PLAIN_LOCK[own ? "own" : "live"].line(input, ownTeamsOf(g.spec))}</p>
               </>
             );
-          if (id === "team") return <TeamPart gm={gm} spec={g.spec} pg={pgG} onSpec={(s) => set(s, "play")} />;
+          if (id === "team") return <TeamPart gm={gm} spec={g.spec} pg={pgG} onSpec={(s) => set(s, "play", "your team")} />;
           if (id === "play" && gm.kindOf(g.spec) === "questions")
             return <QuestionList asks={(g.spec.ask ?? []) as never} input={input} onOpen={(i) => (setGame(g), push({ k: "question", i }))} staked={!!(g.spec.score as { bank?: unknown } | undefined)?.bank} skip={(q) => q.answer === "ticket"} />;
           // How you win, bets, twists, who: what this game can have, by name; the one that's on says what it does and shows its own values.
-          if (["compete", "bets", "twists", "who"].includes(id)) {
-            const all = gm.changeStates(g.spec, id, pgG).filter((c) => !c.sheet && !c.coming && (c.on || !c.why));
+          if (["compete", "bets", "extras", "who"].includes(id)) {
+            // Extras: whatever can be added, from every row of the catalog it's kept in.
+            const extras = turns.filter((t) => EXTRA_ROWS.has(t.row));
+            const rowOf = (x: string) => gm.changeById(x)?.row ?? id;
+            const states = id === "extras" ? [...new Set(["twists", ...extras.map((t) => t.row)])].flatMap((r) => gm.changeStates(g.spec, r, pgG)).filter((c) => rowOf(c.id) === "twists" || extras.some((t) => t.id === c.id)) : gm.changeStates(g.spec, id, pgG);
+            const all = states.filter((c) => !c.sheet && !c.coming && (c.on || !c.why));
+            const nameOf = (c: ChangeState) => turns.find((t) => t.id === c.id)?.name ?? c.name;
             const isOn = (c: ChangeState) => (c.start === "bot" ? !!g.bots : c.on);
             const on = [...all].reverse().find(isOn);
             const onOff = !EXCLUSIVE.has(id);
             return (
               <Choices
-                list={all.map((c) => ({ id: c.id, name: c.name, icon: c.icon, on: isOn(c) }))}
-                line={on ? say(on.line, input.nouns) : all.length ? "Tap one to add it." : `Nothing here goes with ${say(g.name, input.nouns, true)}.`}
+                list={all.map((c) => ({ id: c.id, name: nameOf(c), icon: c.icon, on: isOn(c) }))}
+                line={on ? turnLine(on.id, say(on.line, input.nouns), input.ep) : all.length ? "Tap one to add it." : `Nothing here goes with ${say(g.name, input.nouns, true)}.`}
                 onPick={(x) => {
                   const c = all.find((y) => y.id === x)!;
-                  if (c.start === "bot") return put({ ...g, bots: g.bots ? null : { n: 1, level: "normal" } });
-                  if (c.on) return onOff ? set(gm.dropChange(g.spec, x, pgG), id) : undefined;
+                  if (c.start === "bot") return put({ ...g, bots: g.bots ? null : { n: 1, level: "normal" } }, "a computer player");
+                  if (c.on) return onOff ? set(gm.dropChange(g.spec, x, pgG), rowOf(x), nameOf(c).toLowerCase()) : undefined;
                   const next = turned(gm, g.spec, x, pgG);
-                  if (next) set(next, id);
+                  if (next) set(next, rowOf(x), nameOf(c).toLowerCase());
                   else toast.quiet("That doesn’t fit this game as it’s set");
                 }}
               >
                 {on && on.controls.length > 0 && !on.start && (
                   <div className="-mx-3 mt-1">
-                    <PicAndCtls c={on} spec={g.spec} onSet={(k, v) => set(gm.setControl(g.spec, on.id, k, v, pgG), id)} />
+                    <PicAndCtls c={on} spec={g.spec} onSet={(k, v) => set(gm.setControl(g.spec, on.id, k, v, pgG), rowOf(on.id), nameOf(on).toLowerCase())} />
                   </div>
                 )}
               </Choices>
@@ -1080,7 +1090,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
               onFocus={() => {}}
               onSheet={(sheet) => sheet === "question" && (setGame(g), push({ k: "addq" }))}
               onSay={setSaid}
-              onBots={(b) => put({ ...g, bots: b, spec: gm.fitToLimits(g.spec, { ...pg, bots: b?.n ?? 0 }).spec })}
+              onBots={(b) => put({ ...g, bots: b, spec: gm.fitToLimits(g.spec, { ...pg, bots: b?.n ?? 0 }).spec }, what(id))}
             />
           );
         }}
@@ -1289,7 +1299,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   // The game on the front: the one that's been put up or changed, else the one dealt, else the first kind that plays here.
   const upNow = game ?? readyNow ?? ((b) => (b ? readyOf(b, seatsFor(b)) : null))(bases.find((x) => x.id === kinds[0]?.kinds[0]?.id));
   // Say your own: always in reach under the front.
-  const sayField = <SayIt value={typed} onChange={setTyped} onGo={sayIt} tries={[]} fieldRef={sayRef} placeholder="Or say the game you want" label="Say the game you want, and our AI sets it up" />;
+  const sayField = <SayIt value={typed} onChange={setTyped} onGo={sayIt} tries={[]} fieldRef={sayRef} placeholder="Or type the game you want" label="Say the game you want, and our AI sets it up" />;
   if (level.k === "front") {
     subtitle = `${input.label} · ${input.ownPace ? `from ${epOf(input, input.from, "long")}, where you are` : `from ${epOf(input, input.from, "long")}`}`;
     body = (

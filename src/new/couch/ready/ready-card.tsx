@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { Shuffle, SlidersHorizontal } from "lucide-react";
+import { useState } from "react";
+import { Shuffle } from "lucide-react";
 import { BusyBits, useHeld } from "../../ui/busy";
 import { Btn } from "../../ui/parts";
 import { Face } from "../../show/parts";
@@ -52,10 +52,7 @@ export interface ReadyCardProps {
   off?: string | null;
   /** With no move to make yet, what it waits for ("The cast isn't out yet"). */
   wait?: string | null;
-  /** It played back on this season (play/replay.tsx): in the picture's place where there's no move to make, else under the card. */
-  replay?: ReactNode;
   onAnother?: (() => void) | null;
-  onChange?: (() => void) | null;
   /** Beside everything else there is (start-range/): the question smaller, two rows of faces that run off the edge where there are more than ten
    *  (one row on a short phone), a team's start up beside the question, and nothing under the faces. */
   compact?: boolean;
@@ -102,9 +99,11 @@ export function ReadyCard(p: ReadyCardProps) {
       className={`nd-press type-caption relative flex items-center justify-center overflow-hidden rounded-[3px] bg-chyron text-chyron-foreground disabled:bg-secondary disabled:text-muted-foreground ${size} ${p.busy ? "nd-held" : ""}`}
     >
       <BusyBits {...held} />
-      <span className="relative">{p.busy ? "Starting…" : several ? (left > 0 ? `${chosen.length} of ${n}` : small ? "Start it" : `Start with these ${n}`) : "Start it"}</span>
+      <span className="relative">{p.busy ? "Starting…" : several ? (left > 0 ? (small ? `Start ${chosen.length}/${n}` : `${chosen.length} of ${n}`) : small ? "Start it" : `Start with these ${n}`) : "Start it"}</span>
     </button>
   );
+  // Nothing scored yet says nothing about anybody.
+  const scored = ask?.kind === "team" && ask.scored && people.some((c) => c.points);
   return (
     <section data-ready={p.id} data-ready-ask={ask?.kind ?? "none"} aria-labelledby={`ready-${p.id}`} className="flex flex-col">
       {p.why && (
@@ -122,15 +121,16 @@ export function ReadyCard(p: ReadyCardProps) {
       {ask && !p.off && (
         <p data-ready-how role="status" className={`font-bold leading-snug ${small ? "mt-1 text-body-small" : "mt-1.5 text-body"}`}>
           {p.busy ? "Starting your game…" : !several ? "Tap one and it’s started." : left === n ? `Tap ${n}.` : left > 0 ? `${left} more.` : ask.kind === "team" ? "That’s your team." : "That’s your picks."}
-          {!p.busy && ask.kind === "team" && ask.starts > 0 && left > 0 ? <span className="font-medium text-muted-foreground">{small ? ` The first ${ask.starts} play.` : ` Your first ${ask.starts} play, the rest wait on the bench.`}</span> : null}
-          {!p.busy && !several && p.tells ? <span className="font-medium text-muted-foreground">{small ? " " : " Then "}{p.tells} hear{/ and /.test(p.tells) ? "" : "s"}{small ? " next." : " about it."}</span> : null}
+          {!p.busy && ask.kind === "team" && ask.starts > 0 && left > 0 ? <span className="font-medium text-muted-foreground">{small ? ` The first ${ask.starts} score for you.` : ` Your first ${ask.starts} play, the rest wait on the bench.`}</span> : null}
+          {!p.busy && !several && small ? <span className="font-medium text-muted-foreground"> You can take it back.</span> : null}
+          {!p.busy && !several && !small && p.tells ? <span className="font-medium text-muted-foreground"> Then {p.tells} hear{/ and /.test(p.tells) ? "" : "s"} about it.</span> : null}
         </p>
       )}
       </div>
       {beside && startButton("h-11 w-auto min-w-[104px] flex-none px-3 text-body")}
       </div>
       {faces.length > 0 && (
-        <div role="group" aria-label={p.question} className={small ? `mt-2.5 grid gap-x-1.5 gap-y-2 ${faces.length > 10 ? `${ROWS} grid-rows-[auto_auto]` : `grid-cols-5 ${SHORT}`}` : `mt-3.5 grid ${faces.length > 12 ? "grid-cols-5" : "grid-cols-4"} gap-x-2 gap-y-2.5`}>
+        <div role="group" aria-label={p.question} className={small ? `mt-2 grid gap-x-1.5 gap-y-1.5 ${faces.length > 10 ? `${ROWS} grid-rows-[auto_auto]` : `grid-cols-5 ${SHORT}`}` : `mt-3.5 grid ${faces.length > 12 ? "grid-cols-5" : "grid-cols-4"} gap-x-2 gap-y-2.5`}>
           {faces.map((c) => {
             const at = chosen.indexOf(c.name);
             const on = several ? at >= 0 : tapped === c.name;
@@ -153,10 +153,10 @@ export function ReadyCard(p: ReadyCardProps) {
                 }}
                 className={`nd-press flex flex-col items-center gap-1 rounded-[4px] text-center transition-opacity duration-200 min-w-0 ${FOCUS} ${quiet ? "opacity-40" : ""}`}
               >
-                <span className={`relative block w-full overflow-hidden ${small ? "aspect-[5/4]" : "aspect-square"} rounded-[3px] bg-secondary`}>
+                <span className={`relative block w-full overflow-hidden ${small ? "aspect-[4/3]" : "aspect-square"} rounded-[3px] bg-secondary`}>
                   <Face src={c.photo} name={c.first} className="size-full text-num-lead" />
                   {c.colour && <i aria-hidden className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: c.colour }} />}
-                  {small && ask?.kind === "team" && ask.scored && typeof c.points === "number" && <span className="type-num absolute bottom-0 right-0 rounded-tl-[3px] bg-black/75 px-1 text-badge leading-[16px] text-white">{pts(c.points)}</span>}
+                  {small && scored && typeof c.points === "number" && <span className="type-num absolute bottom-0 right-0 rounded-tl-[3px] bg-black/75 px-1 text-badge leading-[16px] text-white">{Math.round(c.points * 10) / 10} pts</span>}
                   {on && <i aria-hidden className="absolute inset-0 rounded-[3px] outline outline-[3px] -outline-offset-[3px] outline-foreground" />}
                   {several && on && (
                     <b aria-hidden className="type-num absolute left-0 top-0 grid h-[24px] min-w-[24px] place-items-center rounded-br-[3px] bg-foreground px-1 text-row text-background">
@@ -191,9 +191,8 @@ export function ReadyCard(p: ReadyCardProps) {
           ))}
         </div>
       )}
-      {!ask && p.replay}
       {!ask && !small && (
-        <div className="mt-4 flex [[data-replay-of]+&]:hidden items-center gap-4 rounded-[4px] bg-secondary p-4">
+        <div className="mt-4 flex items-center gap-4 rounded-[4px] bg-secondary p-4">
           <Pictogram id={p.id} className="size-14 flex-none" />
         </div>
       )}
@@ -205,21 +204,11 @@ export function ReadyCard(p: ReadyCardProps) {
       )}
       {(several || !ask) && !beside && startButton("mt-3 h-[52px] w-full px-4 text-num")}
 
-      {(p.onAnother || p.onChange) && (
-        <div className="mt-4 flex gap-2">
-          {p.onAnother && (
-            <Btn data-ready-another disabled={p.busy} onClick={p.onAnother} className="min-w-0 flex-1 max-[359px]:px-2 max-[359px]:text-body-small">
-              <Shuffle className="size-[18px]" aria-hidden />
-              Another game
-            </Btn>
-          )}
-          {p.onChange && (
-            <Btn data-ready-change disabled={p.busy} onClick={p.onChange} className="min-w-0 flex-1 max-[359px]:px-2 max-[359px]:text-body-small">
-              <SlidersHorizontal className="size-[18px]" aria-hidden />
-              Change it
-            </Btn>
-          )}
-        </div>
+      {p.onAnother && (
+        <Btn data-ready-another wide disabled={p.busy} onClick={p.onAnother} className="mt-4">
+          <Shuffle className="size-[18px]" aria-hidden />
+          Another game
+        </Btn>
       )}
     </section>
   );

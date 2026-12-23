@@ -117,11 +117,10 @@ const PICS: Record<string, () => ReactNode> = {
   ),
   // Each episode
   pool: () => (
-    <span className="relative">
-      <Head i={0} size={46} />
-      <span className="absolute -bottom-1 -right-2 grid size-[22px] place-items-center rounded-full bg-good text-good-foreground">
-        <Check className="size-3.5" strokeWidth={4} />
-      </span>
+    <span className="flex items-center gap-[3px]">
+      <Head i={4} size={24} dim />
+      <Head i={0} size={44} />
+      <Head i={3} size={24} dim />
     </span>
   ),
   sheet: () => (

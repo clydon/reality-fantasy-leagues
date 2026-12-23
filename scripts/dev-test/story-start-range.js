@@ -12,6 +12,7 @@
 //
 // Files: <shots>/<frame><tag>.png. Exits 1 on a NO. A restore_ copy only (drive.js refuses any other).
 "use strict";
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 const { spawnSync } = require("child_process");
 const path = require("path");
 const arg = (k, d = "") => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
@@ -63,6 +64,7 @@ if (ONLY.includes("show"))
     ok(/Head to head/.test(await text("[data-range-facts]")), "a setting changed says so in the block");
     await press('[data-range-fact="compete"]'); await press('[data-range-turn="captain"]'); await scroll("[data-range-turns]", -330); await shot("turn" + tag);
     ok((await page.locator('[data-range-turn="captain"]').getAttribute("aria-pressed")) === "true", "a turn is on");
+    ok(/2 added|Double points/.test(await text("[data-range-facts]")), "and the block says it's been added", await text("[data-range-facts]")); ok(/double points/.test(await text("[data-range-undo]")), "and Undo says what it takes back");
     await press("[data-range-undo]"); ok((await page.locator('[data-range-turn="captain"]').getAttribute("aria-pressed")) === "false", "Undo takes back the turn");
     await press("[data-range-undo]"); ok((await text("[data-range-facts]")) === was, "and then the setting", [was, await text("[data-range-facts]")]);
     ok(!(await page.locator("[data-range-undo]").count()), "and there's nothing left to undo");
@@ -85,6 +87,6 @@ if (ONLY.includes("start")) {
   const gone = `for (const id of made) await q("DELETE FROM leagues WHERE id = $1", [id]);`;
   run(`const made = []; await show("${SHOW}"); const who = await page.locator("[data-ready-face]").nth(1).getAttribute("data-ready-face"); await page.locator("[data-ready-face]").nth(1).click(); await page.waitForSelector("[data-made]", { timeout: 60000 }); await page.waitForTimeout(1500); await shot("made" + tag);
     made.push(await page.locator("[data-made]").getAttribute("data-made")); const [g] = await q("SELECT state FROM leagues WHERE id = $1", [made[0]]); ok(JSON.stringify(g.state).includes(g.state.castaways.find((c) => c.name === who)?.id ?? "?") && g.state.episodes.some((e) => JSON.stringify(e.pickEm ?? e.picks ?? e).includes(g.state.castaways.find((c) => c.name === who).id)), "started, with " + who + " picked"); ${gone}`);
-  if (SPORT) run(`const made = []; await sport("${SPORT}"); await page.locator("[data-range-side]").first().click(); await page.waitForFunction(() => !document.querySelector("[data-range-front]"), null, { timeout: 90000 }); await page.waitForTimeout(3500); await shot("sport-made" + tag);
+  if (SPORT) run(`const made = []; await sport("${SPORT}"); await page.locator("[data-range-side]").first().click(); await page.waitForFunction(() => !document.querySelector("[data-range-front]"), null, { timeout: 90000 }); await page.getByText(/^your pick$/i).first().waitFor({ timeout: 45000 }).catch(() => {}); await page.waitForTimeout(1200); await shot("sport-made" + tag);
     const [g] = await q("SELECT id FROM leagues WHERE created_by = (SELECT id FROM \\"user\\" WHERE username = $1) ORDER BY created_at DESC LIMIT 1", [${JSON.stringify(arg("who"))}]); made.push(g.id); ok(/your pick/i.test(await page.locator("body").innerText()), "the sport's game is started, and its page says that side is your pick"); ${gone}`);
 }

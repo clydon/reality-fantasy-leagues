@@ -15,8 +15,10 @@ export interface Fact {
   id: string;
   label: string;
   value: string;
-  /** Only how it always is ("No twists"): said quieter. */
+  /** Only how it always is ("None"): said quieter. */
   plain?: boolean;
+  /** How it is and no other way: a tap says why, and it isn't marked as something to change. */
+  fixed?: boolean;
 }
 
 type Loose = {
@@ -26,7 +28,7 @@ type Loose = {
   extras?: { join?: string };
   ask?: { points?: number; asked?: string; answer?: string }[];
 };
-const DRAFT_WAY: Record<string, string> = { draw: "Out of a hat", blind: "In private", auction: "By bids", snake: "In turns" };
+const DRAFT_WAY: Record<string, string> = { draw: "Out of a hat", blind: "Pick anyone", auction: "By bidding", snake: "Take turns" };
 
 const onOf = (gm: GM, spec: Spec, row: string, pg: PageFacts) => gm.changeStates(spec, row, pg).filter((c) => c.on);
 
@@ -39,7 +41,7 @@ export function longWords(gm: GM, spec: Spec, span: Span, input: Input): string 
 }
 
 /** The game's facts, in the order people ask them: who, what you do, how it's scored and won, how long and when. */
-export function factsOf(gm: GM, g: { spec: Spec; span: Span; bots: { n: number } | null }, input: Input, pg: PageFacts, own: boolean): Fact[] {
+export function factsOf(gm: GM, g: { spec: Spec; span: Span; bots: { n: number } | null }, input: Input, pg: PageFacts, own: boolean, turns: Turn[] = []): Fact[] {
   const spec = gm.expand(g.spec) as Spec & Loose;
   const kind = gm.kindOf(g.spec);
   const out: Fact[] = [];
@@ -49,11 +51,11 @@ export function factsOf(gm: GM, g: { spec: Spec; span: Span; bots: { n: number }
   out.push({ id: "who", label: "Who plays", value: teams ? (teams.id === "teams" ? "In teams" : "Sharing teams") : `${mine ? (bots ? "You" : "Just you") : input.couch.members === 2 ? "Both of you" : `All ${input.couch.members} of you`}${bots}` });
   if (kind === "draft") {
     const t = teamOf(g.spec);
-    out.push({ id: "team", label: "Your team", value: t.way === "all" || t.n === t.each ? `${t.each} each` : t.way === "best" ? `${t.each} each, best ${t.n} count` : `${t.each} each, ${t.n} play` });
+    out.push({ id: "team", label: "Your team", value: t.way === "all" || t.n === t.each ? `${t.each} each` : t.way === "best" ? `Best ${t.n} of ${t.each}` : `${t.n} of ${t.each} play` });
     const way = draftOf(g.spec).way as string;
     const b = spec.get?.budget;
     const budget = typeof b === "number" ? b : b?.total;
-    out.push({ id: "play", label: "You get them", value: budget && way !== "auction" ? `Under $${budget}` : (DRAFT_WAY[way] ?? "In turns") });
+    out.push({ id: "play", label: "Your picks", value: budget && way !== "auction" ? `Under $${budget}` : (DRAFT_WAY[way] ?? "Take turns") });
   } else if (kind === "pick") {
     const n = spec.get?.each ?? 1;
     out.push({ id: "play", label: `Each ${input.ep}`, value: `${n} ${n === 1 ? "pick" : "picks"}${spec.get?.repeat === "never" ? ", no repeats" : ""}` });
@@ -62,21 +64,21 @@ export function factsOf(gm: GM, g: { spec: Spec; span: Span; bots: { n: number }
     out.push({ id: "play", label: spec.ask[0].asked === "once" ? "You answer" : `Each ${input.ep}`, value: `${n} ${n === 1 ? "question" : "questions"}` });
   }
   if (spec.score?.by === "moments") {
-    const line = momentsLine(gm, g.spec, pg);
-    out.push({ id: "scoring", label: "Scoring", value: line ? line.split(", ").slice(-1)[0] : "The show’s" });
+    const n = parseInt(momentsLine(gm, g.spec, pg) ?? "", 10);
+    out.push({ id: "scoring", label: "Scoring", value: n ? `${n} ${n === 1 ? "way" : "ways"} to score` : "The show’s" });
   } else if (kind === "draft") out.push({ id: "scoring", label: "Scoring", value: spec.score?.by === "place" ? "How long they last" : input.sport ? "Every stat" : "The show’s" });
   else if (kind === "questions" && !spec.score?.bank) {
     const pts = [...new Set((spec.ask ?? []).map((q) => Number(q.points ?? 0)))].filter((x) => x > 0).sort((a, b) => a - b);
-    if (pts.length) out.push({ id: "play", label: "Right is worth", value: pts.length === 1 ? `${pts[0]} ${pts[0] === 1 ? "point" : "points"}` : `${pts[0]} to ${pts[pts.length - 1]} points` });
+    if (pts.length) out.push({ id: "play", label: "A right one", value: pts.length === 1 ? `${pts[0]} ${pts[0] === 1 ? "point" : "points"}` : `${pts[0]} to ${pts[pts.length - 1]} points` });
   }
   out.push({ id: "compete", label: "Who wins", value: onOf(gm, g.spec, "compete", pg)[0]?.name ?? "Most points" });
   out.push({ id: "length", label: "How long", value: longWords(gm, g.spec, g.span, input) });
-  out.push({ id: "pace", label: "Pace", value: own ? "Your own" : "Together" });
+  out.push({ id: "pace", label: "You each play", value: own ? "When you watch" : input.sport ? "As it’s on" : "As it airs" });
   const bets = onOf(gm, g.spec, "bets", pg).filter((c) => c.id !== "nobets");
   if (kind !== "draft" || bets.length) out.push({ id: "bets", label: "Bets", value: bets.length ? (spec.score?.bank ? `${spec.score.bank.start ?? 100} to bet` : bets[0].name) : "None", plain: !bets.length });
-  const tw = onOf(gm, g.spec, "twists", pg);
-  const all = gm.changeStates(g.spec, "twists", pg);
-  if (all.length) out.push({ id: "twists", label: "Twists", value: tw.length ? (tw.length > 1 ? `${tw.length} on` : tw[0].name) : "None", plain: !tw.length });
+  // What's been added to it, wherever the catalog keeps it: whatever's ticked under the block is said in it.
+  const extra = turns.filter((t) => t.on && EXTRA_ROWS.has(t.row) && t.id !== "cap");
+  if (turns.some((t) => EXTRA_ROWS.has(t.row)) || extra.length) out.push({ id: "extras", label: "Extras", value: extra.length ? (extra.length > 1 ? `${extra.length} added` : extra[0].name) : "None", plain: !extra.length });
   // Eight at most, one block: where a game has more, the quietest go first.
   while (out.length > 8) {
     const i = out.findIndex((f) => f.plain);
@@ -84,6 +86,9 @@ export function factsOf(gm: GM, g: { spec: Spec; span: Span; bots: { n: number }
   }
   return out;
 }
+
+/** The catalog's rows whose changes are added to a game, not how it's played, won or bet on. */
+export const EXTRA_ROWS = new Set(["play", "scoring", "twists", "season", "details"]);
 
 /** What a game could become, by what it is: the ones that change it most first. */
 const TURNS: Record<string, string[]> = {
@@ -98,7 +103,7 @@ const SAYS: Record<string, [string, string]> = {
   cap: ["On a budget", "Everybody has a price"],
   traitors: ["Secret roles", "One of you is playing against the rest"],
   teams: ["In teams", "Split up, score together"],
-  captain: ["A captain", "One of yours scores double"],
+  captain: ["Double points", "One of yours scores double"],
   replacements: ["A second chance", "Pick again when one goes home"],
   standing: ["A second chance", "One miss isn’t the end"],
   race: ["A race", "First to 50 wins"],
@@ -126,7 +131,12 @@ export interface Turn {
   line: string;
   icon: string;
   on: boolean;
+  /** The catalog's row it belongs to. */
+  row: string;
 }
+
+/** What a change does, as it's said here; the catalog's own line where it has none. */
+export const turnLine = (id: string, own: string, ep: string) => (SAYS[id]?.[1] ?? own).replace("{ep}", ep);
 
 /** The game with a turn made, or null where this game, this couch or this season can't have it. */
 export function turned(gm: GM, spec: Spec, id: string, pg: PageFacts): Spec | null {
@@ -155,7 +165,7 @@ export function turnsOf(gm: GM, g: { spec: Spec; bots: { n: number } | null }, i
     if (id === "bot" && gm.botsFit(g.spec)) continue;
     if (!on && id !== "bot" && !turned(gm, g.spec, id, pg)) continue;
     const [name, line] = SAYS[id] ?? [c.name, c.line];
-    out.push({ id, name, line: line.replace("{ep}", input.ep), icon: c.icon, on });
+    out.push({ id, name, line: line.replace("{ep}", input.ep), icon: c.icon, on, row: c.row });
   }
   return out;
 }

@@ -3193,11 +3193,11 @@ desk's button. Then a sport's season. Done when a newly set-up season has a libr
 client (ai-jobs.ts runJob makes one), openAsk keeping the ask under it, and a GET by that id (game-words.ts askState), so a phone
 that slept through the wait still gets its game; check with scripts/dev-test/check-describe-wait.js's steps. [S · wizard]
 
-### Games and Start a game's first card: what's left (2026-12-23, branch `games-page`; 710 to 719)
+### Games and Start a game's first card: what's left (2026-12-23, branch `games-page`; 710 to 722)
 
 - **710** Older checks of Start a game walk the gallery by a note on the phone (`gys_start=gallery`, set by `scripts/dev-test/browser.js` unless `front: true` or START_FRONT=1). Port the ones worth
   keeping to the first card, then drop the note and flags.ts `plainStart`.
-- **711** A sport's Start a game opens as it did: no first card, no replays on the wall (a week of games would need its own what-if). Its made moment is the toast; Send it is on its game's page.
+- **711** A sport's Start a game has its first card since the dial (start-range/sport-range.tsx, 2026-12-23): no replays on it still (a week of games would need its own what-if), and its made moment is the toast; Send it is on its game's page.
 - **712** Four words on a sport's older setup screens: "Before each of their games", "Your season" beside "Game 1", "Who wins" said twice on a matchup's, and a saved game's name cut.
 - **713** "The show's calls" (two calls an episode) never says on the card what the calls are about: its questions are made when the episode airs. Say who writes them.
 - **714** A friend's animal differs between two phones for a day: each phone deals one animal each among its own couches' people (faces.ts distinctFaces), so somebody in one couch sees another set. Seen on the arrivals
@@ -3208,6 +3208,9 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **718** Tried on a machine the live one's size (2026-12-23; HOSTING.md, "Games played back for the wall"): it holds. Left: look at `scripts/server/status.sh` the first evening it's live, for what a container can't
   show (the real core's burst), and at `journalctl -u gys-app | grep what-ifs` for any kind that says it stopped.
 - **719** Somebody who joins from further back can't pick until they've caught up. If it happens much: let the seat start where they are and play the earlier episodes against the results in.
+- **720** A kind on the dial with a budget or bids (Salary cap, Auction draft, Buy and sell) has no first pick on its card: Start it, then the picks on its page. Give the card a budget that counts down as faces are tapped.
+- **721** Head to head with an odd number of you: the dial doesn't say who sits out a week, nor who you'd face first. Say both where it's turned on.
+- **722** A sport's kinds that need a team's games (a draft, squares, a bank) open their older setup from the dial ("Set it up"), where a show's are set on it.
 
 ### Start a game's held choices: the screen each one wants (2026-12-23; 750 to 754)
 

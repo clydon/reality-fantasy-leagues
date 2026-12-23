@@ -81,7 +81,7 @@ export function SportRange({ gm, input, sport, bases, marks, game, tells, onOpen
   const h = game.sides.find((s) => s.home) ?? game.sides[1];
   const team = marks.get(h.id)?.short ?? h.name;
   const groups: KindGroup[] = [
-    { id: "game", name: "This game", kinds: [...own, ...here.sort((a, b) => Number(b.id === "sp-game-draft") - Number(a.id === "sp-game-draft")).map(kindOf)] },
+    { id: "game", name: "This matchup", kinds: [...own, ...here.sort((a, b) => Number(b.id === "sp-game-draft") - Number(a.id === "sp-game-draft")).map(kindOf)] },
     { id: "week", name: "This week", kinds: chip("week").map(kindOf) },
     { id: "season", name: "The season", kinds: [{ id: "season", name: `Every ${team} game`, line: "Pick’em on each", pic: <TeamMark abbr={marks.get(h.id)?.abbr ?? team.slice(0, 3).toUpperCase()} color={marks.get(h.id)?.color ?? null} size="md" /> }, ...chip("season").filter((b) => !chip("week").includes(b)).map(kindOf)] },
   ].filter((g) => g.kinds.length);
@@ -99,12 +99,12 @@ export function SportRange({ gm, input, sport, bases, marks, game, tells, onOpen
   const who = input.couch.members <= 1 ? "Just you" : input.couch.members === 2 ? "Both of you" : `All ${input.couch.members} of you`;
   const facts: Fact[] = now
     ? [
-        { id: "who", label: "Who plays", value: who },
-        ...(now.kind === "pool" ? [{ id: "count", label: "You pick", value: `${now.count} ${now.count === 1 ? "player" : "players"}` }] : now.kind === "ou" ? [{ id: "line", label: "The line", value: String(now.line ?? M.autoLine(now)) }] : [{ id: "ask", label: "You call", value: now.kind === "winner" ? "The winner" : "One player" }]),
+        { id: "who", label: "Who plays", value: who, fixed: true },
+        ...(now.kind === "pool" ? [{ id: "count", label: "You pick", value: `${now.count} ${now.count === 1 ? "player" : "players"}` }] : now.kind === "ou" ? [{ id: "line", label: "The line", value: String(now.line ?? M.autoLine(now)) }] : [{ id: "ask", label: "The question", value: now.kind === "winner" ? "Who wins" : "Who gets most", fixed: true }]),
         { id: "part", label: "Which part", value: part?.id === "whole" ? "The whole game" : (part?.label ?? "The whole game") },
-        { id: "worth", label: "Right is worth", value: "1 point" },
-        { id: "lock", label: "Picks lock", value: `At ${startWord(league)}` },
-        { id: "settle", label: "Who settles it", value: "The box score" },
+        { id: "worth", label: "A right one", value: "1 point", fixed: true },
+        { id: "lock", label: "Picks lock", value: `At ${startWord(league)}`, fixed: true },
+        { id: "settle", label: "Decided by", value: "The final score", fixed: true },
       ]
     : spec
       ? factsOf(gm, { spec, span: (spec.span as never) ?? { from: input.from, to: null }, bots: null }, one ? gameInput(input) : input, input.pg, input.ownPace)
@@ -143,7 +143,7 @@ export function SportRange({ gm, input, sport, bases, marks, game, tells, onOpen
         Who wins {part?.id === "whole" ? "tonight" : part?.the}?
       </h3>
       <p className="mt-1 text-body-small font-bold leading-snug">
-        Tap one and it’s started. {tells && <span className="font-medium text-muted-foreground">{tells} hear next.</span>}
+        Tap one and it’s started. <span className="font-medium text-muted-foreground">You can take it back.</span>
       </p>
       <div className="mt-2.5 grid grid-cols-2 gap-1.5">
         {M.ordered.map((s) => (
@@ -178,7 +178,7 @@ export function SportRange({ gm, input, sport, bases, marks, game, tells, onOpen
     </section>
   );
 
-  const turns: Turn[] = (mine ? NEXT.winner : []).filter(([id]) => id === "season" || sport.away.has(id) || state(id) === "plays").map(([id, name, line]) => ({ id, name: id === "season" ? `Every ${team} game` : name, line, icon: id === "season" ? "calendar" : sportIcon(id), on: false }));
+  const turns: Turn[] = (mine ? NEXT.winner : []).filter(([id]) => id === "season" || sport.away.has(id) || state(id) === "plays").map(([id, name, line]) => ({ id, name: id === "season" ? `Every ${team} game` : name, line, icon: id === "season" ? "calendar" : sportIcon(id), on: false, row: "compete" }));
   const pick = (id: string) => {
     if (id === "season") return onTeamSeason();
     setD(own.find((k) => k.id === id)?.d ?? null);
