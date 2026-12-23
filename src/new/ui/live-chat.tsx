@@ -390,21 +390,14 @@ export function FilterSwitch({ data, label, line, on, busy, onToggle }: { data: 
 }
 
 /**
- * The Reddit threads in use, under the panel's Reddit switch, and a field to paste one the finder missed (the user, 2026-12-09:
- * "Says there isn't a reddit thread. Definitely is. We should have a way to manually enter in one. Or two if opposing teams for
- * sports"). A pasted thread stands for its subreddit, for everyone watching; Put back hands that subreddit to the finder again, with
- * Undo for a mis-tap. Pasting a link checks it at once (no Add to find); Add is there for a typed one.
+ * A field to paste a Reddit thread the finder missed (the user, 2026-12-09: "Says there isn't a reddit thread. Definitely is. We should
+ * have a way to manually enter in one. Or two if opposing teams for sports"). Pasting a link checks it at once (no Add to find); Add is
+ * there for a typed one.
  */
-export function RedditThreads({ threads, pick, game }: { threads: ThreadInUse[]; pick: ReturnType<typeof useRedditPick>; game?: boolean }) {
+export function PasteThread({ threads, pick, game }: { threads: ThreadInUse[]; pick: ReturnType<typeof useRedditPick>; game?: boolean }) {
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [undo, setUndo] = useState<ThreadInUse | null>(null);
-  useEffect(() => {
-    if (!undo) return;
-    const t = setTimeout(() => setUndo(null), 6000);
-    return () => clearTimeout(t);
-  }, [undo]);
   const add = async (raw: string) => {
     const l = raw.trim();
     if (!l || busy) return;
@@ -413,20 +406,6 @@ export function RedditThreads({ threads, pick, game }: { threads: ThreadInUse[];
     try {
       await pick.paste(l);
       setLink("");
-      setUndo(null);
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const putBack = async (t: ThreadInUse) => {
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await pick.putBack(t.sub);
-      setUndo(t);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -435,32 +414,6 @@ export function RedditThreads({ threads, pick, game }: { threads: ThreadInUse[];
   };
   return (
     <div data-reddit-threads className="border-b border-border pb-3 last:border-b-0">
-      {threads.map((t) => (
-        <div key={t.id} data-reddit-thread={t.sub} className="flex min-h-[52px] items-center justify-between gap-3">
-          <span className="min-w-0">
-            <b className="block text-body-small font-semibold">
-              r/{t.sub}
-              {t.pasted && <span className="font-normal text-muted-foreground"> · pasted</span>}
-            </b>
-            <small className="block truncate text-detail text-muted-foreground" title={t.title}>
-              {t.title}
-            </small>
-          </span>
-          {t.pasted && (
-            <button type="button" data-reddit-put-back disabled={busy} onClick={() => putBack(t)} className="nd-press relative h-8 flex-none rounded-full bg-secondary px-3 text-[12.5px] font-bold before:absolute before:-inset-1.5 before:content-[''] disabled:opacity-50">
-              Put back
-            </button>
-          )}
-        </div>
-      ))}
-      {undo && (
-        <div role="status" className="flex min-h-11 items-center justify-between gap-3 text-detail text-muted-foreground">
-          <span className="min-w-0 truncate">r/{undo.sub}&apos;s pasted thread put back</span>
-          <button type="button" data-reddit-undo disabled={busy} onClick={() => add(undo.url)} className="nd-press relative h-8 flex-none rounded-full px-2 text-detail font-bold text-foreground before:absolute before:-inset-1.5 before:content-['']">
-            Undo
-          </button>
-        </div>
-      )}
       <form
         className="mt-1 flex gap-2"
         noValidate

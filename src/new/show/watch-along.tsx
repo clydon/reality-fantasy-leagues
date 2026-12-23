@@ -88,8 +88,8 @@ import { Avatar, useNow } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
 import { Layer } from "../ui/live-layer";
 import { SportLiveForEpisode, useNameCover, useRedditText } from "../sports/live-view";
-import { ChatCallLine, ChatNote, RedditThreads, Seam, useStopLayout, useStops, type CallLineStatus } from "../ui/live-chat";
-import { useAmount } from "../ui/reddit-panel";
+import { ChatCallLine, ChatNote, PasteThread, Seam, useStopLayout, useStops, type CallLineStatus } from "../ui/live-chat";
+import { useAmount, useSilenced } from "../ui/reddit-panel";
 import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
 import { Talk, type TalkLine } from "../ui/talk";
 import { Here, type InIt } from "../ui/here";
@@ -179,7 +179,6 @@ type Line = Reaction & { fresh?: boolean };
 const wallClock = () => Date.now();
 const POLL_MS = 5000;
 const NO_COMMENTS: RedditComment[] = [];
-const NO_SUBS: string[] = [];
 
 // ---------- Tonight's card ----------
 
@@ -388,6 +387,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const talkPane = useRef<HTMLDivElement>(null);
   const talkList = useRef<HTMLOListElement>(null);
   const [amount] = useAmount();
+  const [silenced] = useSilenced();
   const redditOff = amount === "off";
   const sp = useStops("show", useMe().id ?? null);
   // The overview (docs/design-round/wa-overview-shape.md): the chosen chip, kept per season; the pinned overview and its people row,
@@ -1545,7 +1545,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   // How far of it has reached you: on your own clock, a minute short of your moment, those that came before you went back too.
   const redditTo = redditLive ? upTo : Math.min(upTo, placeOf(airAt + broadcastAt(pos, runtimeMs, copyMs) - REDDIT_DELAY) + 1000);
   const redditEnd = heldAt == null ? redditTo : Math.min(heldAt, redditTo);
-  const reached = useRedditTalk({ came, before: redditOff ? null : histRead.data, placeOf, end: redditEnd, off: NO_SUBS });
+  const reached = useRedditTalk({ came, before: redditOff ? null : histRead.data, placeOf, end: redditEnd, off: silenced });
   const heldCount = heldAt == null ? 0 : allTalk.length - talk.length + (redditOff ? 0 : reached.count(heldAt, redditTo).n);
   // Opened, or your moment jumped (a seek; never a pause, which only stands still): the history for where you are now.
   const momentRef = useRef<(wall: number) => number>(() => 0);
@@ -1985,14 +1985,14 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
               said: reached.said,
               count: reached.count,
               end: redditEnd,
-              threads: reddit?.threads ?? [],
+              threads: (reddit?.threads ?? []).map((t) => ({ ...t, line: t.title, by: t.pasted ? "Pasted" : null, onTakeOut: t.pasted ? () => void redditPick.putBack(t.sub) : undefined })),
               ready: !!reddit,
               failed: redditRead.isError,
               momentOf: (place) => (liveOff != null ? place - liveOff : airAt + broadcastAt(place, runtimeMs, copyMs)),
               placeOf,
               read: (win) => readReddit({ season: seasonId, n }, win),
             }}
-            panel={<RedditThreads threads={reddit?.threads ?? []} pick={redditPick} />}
+            add={<PasteThread threads={reddit?.threads ?? []} pick={redditPick} />}
             left={
               <Here
                 here={inHere}

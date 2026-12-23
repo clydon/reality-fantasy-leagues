@@ -4,12 +4,12 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronUp, Loader, X } from "lucide-react";
 import { countWords, foldTalk, footFor, isQuiet, nextNow, readNext, standsFor, topOf, TWO_LINES, type Count, type Placed, type Stretch } from "@/lib/talk";
 import type { RedditComment } from "@/lib/server/reddit";
-import type { RedditWindow, ThreadInUse } from "../data";
+import type { RedditWindow } from "../data";
 import { inkOf } from "../games";
 import { Avatar, usePersonColour } from "./bars";
 import { RedditBody } from "./live-chat";
 import { pieces, type NameCover } from "./name-cover";
-import { AMOUNTS, RedditPanel, useAmount } from "./reddit-panel";
+import { AMOUNTS, RedditPanel, useAmount, useSilenced, type PanelThread } from "./reddit-panel";
 
 // The watch along's talk (docs/PLAN-watch-along-talk.md): one conversation, and people always win. A show's watch along and a game's draw
 // it alike. What friends say keeps its place, on a plate with a face; Reddit between two of them is one row that opens where it is; what
@@ -33,7 +33,7 @@ export type TalkReddit = {
   count: (from: number, to: number) => Count;
   /** Nothing from this place on is counted (your moment; a covered result's). */
   end: number;
-  threads: ThreadInUse[];
+  threads: PanelThread[];
   /** The first look for threads is in; it couldn't be had. */
   ready: boolean;
   failed?: boolean;
@@ -327,7 +327,7 @@ export function Talk({
   over,
   hidden = false,
   still = false,
-  panel: panelBody,
+  add,
   onPanel,
 }: {
   lines: TalkLine[];
@@ -348,11 +348,14 @@ export function Talk({
   hidden?: boolean;
   /** Paused: what Reddit's saying now stands still too. */
   still?: boolean;
-  /** What's in Reddit's panel under how much: its threads. */
-  panel: React.ReactNode;
+  /** In Reddit's panel under its threads: the way to another. */
+  add: React.ReactNode;
   onPanel?: (open: boolean) => void;
 } & Words) {
   const [amount, setAmount] = useAmount();
+  const [silenced] = useSilenced();
+  // Every thread here switched off: Reddit's off, for as long as that's so.
+  const allOff = reddit.threads.length > 0 && reddit.threads.every((t) => silenced.includes(t.sub.toLowerCase()));
   const [panel, setPanel] = useState(false);
   const openPanel = (x: boolean) => {
     setPanel(x);
@@ -524,6 +527,14 @@ export function Talk({
           <span className="font-bold text-foreground underline underline-offset-[3px]">Add one</span>
         </button>
       </li>
+    ) : amount !== "off" && allOff ? (
+      <li data-talk-none="off" className="flex-none">
+        <button type="button" onClick={() => openPanel(true)} className="flex h-11 w-full items-center gap-2 px-1 text-left text-body-small text-muted-foreground">
+          <i aria-hidden className="size-1.5 flex-none rounded-full bg-edge" />
+          {reddit.threads.length > 1 ? (reddit.threads.length === 2 ? "Both threads are off" : "Every thread is off") : `r/${reddit.threads[0].sub} is off`}
+          <span className="font-bold text-foreground underline underline-offset-[3px]">Turn on</span>
+        </button>
+      </li>
     ) : null;
 
   return (
@@ -531,7 +542,7 @@ export function Talk({
       <div ref={pane} style={{ flex: "1 1 0" }} className="relative flex min-h-0 flex-col">
         <div data-talk-head className="flex h-10 flex-none items-center gap-2 px-3">
           {left}
-          <AmountWord amount={amount} none={none && amount !== "off"} open={panel} onOpen={() => openPanel(true)} />
+          <AmountWord amount={allOff ? "off" : amount} none={none && amount !== "off"} open={panel} onOpen={() => openPanel(true)} />
         </div>
         {/* What friends say, said once to a screen reader; Reddit's lines never interrupt it. */}
         <p aria-live="polite" data-talk-said className="sr-only">
@@ -555,7 +566,7 @@ export function Talk({
                   key={r.key}
                   s={r.stretch}
                   reddit={reddit}
-                  off={NO_SUBS}
+                  off={silenced}
                   not={atFoot?.id ?? null}
                   {...words}
                   open={openAt === r.key}
@@ -599,7 +610,9 @@ export function Talk({
               pinned.current = true;
               setAmount(a);
             }}
-            threads={panelBody}
+            threads={reddit.threads}
+            dotOf={dots.of}
+            add={add}
             onClose={() => openPanel(false)}
           />
         )}
@@ -609,4 +622,3 @@ export function Talk({
   );
 }
 const NONE: Placed[] = [];
-const NO_SUBS: string[] = [];

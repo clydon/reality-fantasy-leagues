@@ -20,8 +20,8 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Layer } from "../ui/live-layer";
 import { Avatar } from "../ui/bars";
-import { FilterSwitch, RedditThreads, Seam, useStopLayout, useStops } from "../ui/live-chat";
-import { useAmount } from "../ui/reddit-panel";
+import { FilterSwitch, PasteThread, Seam, useStopLayout, useStops } from "../ui/live-chat";
+import { useAmount, useSilenced } from "../ui/reddit-panel";
 import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
 import { Talk, type TalkLine } from "../ui/talk";
 import { LookProvider, usePeopleLook } from "../show/people-look";
@@ -1357,55 +1357,6 @@ export function useNameCover(names: string[]): NameCover | null {
 /** A sport's players as Reddit names them: by surname (the user, 2026-12-20), a suffix left off ("Jr.", "III"). */
 export const surnames = (names: string[]) => names.map((n) => n.replace(/\s+(jr\.?|sr\.?|ii|iii|iv|v)$/i, "").trim().split(/\s+/).pop() ?? "").filter((x) => x.length > 2);
 
-// Which teams' game threads you're hiding in a game (the user, 2026-11-29: both teams' threads, a switch a side beside swearing's).
-// Kept for the visit, per game: hiding one side's thread is about this matchup, not the team for good.
-const hiddenSides = new Map<string, string[]>();
-const sideListeners = new Set<() => void>();
-const NONE: string[] = [];
-export function useRedditSides(event: string): [string[], (sub: string, all: string[]) => void] {
-  const hidden = useSyncExternalStore(
-    (l) => {
-      sideListeners.add(l);
-      return () => sideListeners.delete(l);
-    },
-    () => hiddenSides.get(event) ?? NONE,
-    () => NONE
-  );
-  const toggle = (sub: string, all: string[]) => {
-    const was = hiddenSides.get(event) ?? NONE;
-    const next = was.includes(sub) ? was.filter((x) => x !== sub) : [...was, sub];
-    // Never every side hidden: the last one shown stays on (hide the line from the room's layer instead).
-    if (all.every((x) => next.includes(x))) return;
-    hiddenSides.set(event, next);
-    sideListeners.forEach((l) => l());
-  };
-  return [hidden, toggle];
-}
-
-/** The room's Reddit layer's side switches: one chip a thread (r/eagles, r/nyjets), on while its comments show. Only with two. */
-export function SideSwitch({ subs, hidden, onToggle }: { subs: string[]; hidden: string[]; onToggle: (sub: string) => void }) {
-  if (subs.length < 2) return null;
-  return (
-    <span role="group" aria-label="Whose thread" className="flex flex-wrap items-center gap-1.5">
-      {subs.map((s) => {
-        const on = !hidden.includes(s);
-        return (
-          <button
-            key={s}
-            type="button"
-            data-reddit-side={s}
-            aria-pressed={on}
-            onClick={() => onToggle(s)}
-            className={`nd-press h-9 rounded-[3px] px-3 text-detail font-semibold ${on ? "chosen" : "text-muted-foreground outline-1 -outline-offset-1 outline-edge line-through"}`}
-          >
-            r/{s}
-          </button>
-        );
-      })}
-    </span>
-  );
-}
-
 /** ESPN's play text without its formation and its long snapper's and holder's names: "(Shotgun) B.Purdy pass … Center-J.Weeks,
  *  Holder-C.Waitman." reads "B.Purdy pass …". */
 const playWords = (t: string) =>
@@ -2143,17 +2094,16 @@ function LiveChat(p: {
   const act = useRoomActions(p.league, p.couchId);
   const text = useRedditText();
   const cover = useNameCover(p.names);
-  const [hiddenSides, toggleSide] = useRedditSides(p.event);
+  const [silenced] = useSilenced();
   const [amount] = useAmount();
   const off = amount === "off";
   const follows = useYourTeams().data;
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
-  const subs = [...new Set((p.reddit?.threads ?? []).map((t) => t.sub))];
   const came = useRedditPacer({ pool: !p.reddit || off || p.paused ? NO_COMMENTS : p.reddit.comments, live: p.live, moment: p.momentAt, delay: redditDelay(p.live), catchUp: REDDIT_BACK });
   // One that came while you were live is out of sight once you've set your place earlier in the game, a minute short of there.
   const end = p.live ? Infinity : p.moment - redditDelay(false) + 1000;
-  const reached = useRedditTalk({ came, placeOf: itself, end, off: hiddenSides.map((x) => x.toLowerCase()) });
+  const reached = useRedditTalk({ came, placeOf: itself, end, off: silenced });
 
   // What's arrived since the chat opened rises in; what was there when it opened doesn't.
   const [openedAt] = useState(() => Date.now());
@@ -2238,7 +2188,7 @@ function LiveChat(p: {
           said: reached.said,
           count: reached.count,
           end,
-          threads: p.reddit?.threads ?? [],
+          threads: (p.reddit?.threads ?? []).map((t) => ({ ...t, line: t.title, by: t.pasted ? "Pasted" : null, onTakeOut: t.pasted ? () => void redditPick.putBack(t.sub) : undefined })),
           ready: !!p.reddit,
           momentOf: itself,
           placeOf: itself,
@@ -2247,17 +2197,7 @@ function LiveChat(p: {
           mine: yourTeam ? subredditOf(p.league, yourTeam.abbreviation) : null,
         }}
         onPanel={p.mid.setPanel}
-        panel={
-          <>
-            {p.eventAt && <RedditThreads threads={p.reddit?.threads ?? []} pick={redditPick} game />}
-            {subs.length > 1 && (
-              <div className="flex min-h-[52px] items-center justify-between gap-3">
-                <b className="text-row font-semibold">Whose threads</b>
-                <SideSwitch subs={subs} hidden={hiddenSides} onToggle={(s) => toggleSide(s, subs)} />
-              </div>
-            )}
-          </>
-        }
+        add={p.eventAt && <PasteThread threads={p.reddit?.threads ?? []} pick={redditPick} game />}
         over={p.mid.here ? <MidPlate mid={p.mid} sides={p.sides} league={p.league} onCalls={p.onCalls} /> : null}
         empty={
           <li data-sport-chat-empty className="px-1 pb-1 text-detail leading-snug text-muted-foreground">

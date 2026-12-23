@@ -2,12 +2,15 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { X } from "lucide-react";
+import { flipThread } from "@/lib/reddit-added";
 import type { RedditAmount } from "@/lib/talk";
+import type { ThreadInUse } from "../data";
+import { Switch } from "../settings/controls";
 import { useSheetHistory } from "./sheet-history";
 
 // What's behind "Reddit a few" on the talk's edge (docs/PLAN-watch-along-talk.md; the user, 2026-12-22: "we need a way to manually add a
-// reddit thread, and optionally silence one thread (for sports teamA vs teamB), or turn it off all together"): how much of it, and its
-// threads.
+// reddit thread, and optionally silence one thread (for sports teamA vs teamB), or turn it off all together"): how much of it, and each
+// of its threads with a switch of its own.
 
 export const AMOUNTS: { k: RedditAmount; word: string }[] = [
   { k: "off", word: "Off" },
@@ -44,16 +47,31 @@ export function useAmount(): [RedditAmount, (a: RedditAmount) => void] {
   const v = useKept("gys-reddit-amount");
   return [AMOUNTS.find((x) => x.k === v)?.k ?? "few", (a) => write("gys-reddit-amount", a)];
 }
+/** The subreddits you've switched off (lower case), wherever they come up again. */
+export function useSilenced(): [string[], (list: string[]) => void] {
+  const v = useKept("gys-reddit-silenced");
+  return [(v ?? "").split(",").filter(Boolean), (list) => write("gys-reddit-silenced", [...new Set(list.map((x) => x.toLowerCase()))].join(","))];
+}
 
-/** Over the talk, from its edge. A tap outside closes it, and so does Back. `threads`: its threads. */
-export function RedditPanel({ amount, setAmount, threads, onClose }: { amount: RedditAmount; setAmount: (a: RedditAmount) => void; threads: React.ReactNode; onClose: () => void }) {
+/** A thread as the panel has it. `line`: what's under its name (its title, unless that's past where you are). */
+export type PanelThread = ThreadInUse & { line: string; /** Added by hand: who by, and taking it out again where it's yours to. */ by?: string | null; onTakeOut?: () => void };
+
+/** Over the talk, from its edge. A tap outside closes it, and so does Back. `add`: the way to another thread. */
+export function RedditPanel({ amount, setAmount, threads, dotOf, add, onClose }: { amount: RedditAmount; setAmount: (a: RedditAmount) => void; threads: PanelThread[]; dotOf: (sub: string) => string; add: React.ReactNode; onClose: () => void }) {
   useSheetHistory(true, onClose);
+  const [silenced, setSilenced] = useSilenced();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const from = document.activeElement as HTMLElement | null;
     box.current?.focus({ preventScroll: true });
     return () => from?.focus?.({ preventScroll: true });
   }, []);
+  const on = (sub: string) => amount !== "off" && !silenced.includes(sub.toLowerCase());
+  const flip = (sub: string) => {
+    const next = flipThread(sub, { subs: threads.map((t) => t.sub), amount, silenced });
+    setSilenced(next.silenced);
+    if (next.amount !== amount) setAmount(next.amount);
+  };
   return (
     <>
       <button type="button" aria-label="Close" onClick={onClose} className="fixed inset-0 z-10 cursor-default" />
@@ -82,7 +100,32 @@ export function RedditPanel({ amount, setAmount, threads, onClose }: { amount: R
             ))}
           </span>
         </div>
-        <div className="min-h-0 overflow-y-auto px-3">{threads}</div>
+        <div className="min-h-0 overflow-y-auto overscroll-contain px-3">
+          {threads.map((t) => (
+            <div key={t.id} data-reddit-thread={t.id} className="border-t border-border">
+              <button type="button" role="switch" aria-checked={on(t.sub)} data-reddit-switch={t.sub} onClick={() => flip(t.sub)} className="flex min-h-14 w-full items-center gap-3 py-2 text-left">
+                <i aria-hidden className={`size-2 flex-none rounded-full ${on(t.sub) ? "" : "opacity-40"}`} style={{ background: dotOf(t.sub) }} />
+                <span className="min-w-0 flex-1">
+                  <b className={`block truncate text-row font-semibold ${on(t.sub) ? "" : "text-muted-foreground"}`}>r/{t.sub}</b>
+                  <small className="block truncate text-detail text-muted-foreground">{amount !== "off" && !on(t.sub) ? "Off wherever it comes up" : t.line}</small>
+                </span>
+                <Switch on={on(t.sub)} />
+              </button>
+              {(t.by || t.onTakeOut) && (
+                <p className="-mt-2.5 flex min-h-9 items-center pl-5 text-detail text-muted-foreground">
+                  {t.by ?? "Added by hand"}
+                  {t.onTakeOut && (
+                    <button type="button" data-reddit-take-out={t.sub} onClick={t.onTakeOut} className="relative h-9 px-2 font-bold text-foreground underline underline-offset-[3px] before:absolute before:-inset-y-1 before:inset-x-0 before:content-['']">
+                      Take it out
+                    </button>
+                  )}
+                </p>
+              )}
+            </div>
+          ))}
+          {!threads.length && <p className="border-t border-border py-3 text-body-small text-muted-foreground">No Reddit thread found for this one yet.</p>}
+          {add}
+        </div>
       </div>
     </>
   );
