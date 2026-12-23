@@ -101,7 +101,7 @@ import { colourField } from "../sports/team-field";
 import { Backdrop } from "./game-page-parts";
 import { Face } from "./parts";
 import { LookProvider, usePeopleLook } from "./people-look";
-import { LabChat, useWatchLab, type LabItem } from "../dev/watch-lab/chat";
+import { LabChat, LabTidy, useLabTidy, useWatchLab, type LabItem } from "../dev/watch-lab/chat";
 import { GifSheet } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
@@ -1515,6 +1515,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const chat = useChatScroll(talk.length);
   // The second round's two ways for the talk, on this machine only (docs/design-round/watch-along-2/).
   const lab = useWatchLab();
+  const tidy = useLabTidy();
   const redditText = useRedditText();
   // Hide names (Settings): the season's cast (everyone it's had, read with the thread) covered in Reddit's comments.
   const nameCover = useNameCover(reddit?.names ?? histRead.data?.names ?? []);
@@ -1742,7 +1743,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       <header
         data-watch-head
         style={{ background: `linear-gradient(90deg, ${colourField(showColour, "rest")} 0%, color-mix(in oklab, ${colourField(showColour, "rest")} 45%, transparent) 38%, transparent 72%)` }}
-        className={`grid items-center px-4 pb-2 pt-2.5 ${mode === "live" && !together ? "grid-cols-[44px_1fr_auto_44px_44px] gap-2" : "grid-cols-[44px_1fr_auto_44px] gap-2.5"}`}>
+        className={`grid items-center px-4 pb-2 pt-2.5 ${mode === "live" && !together && !tidy ? "grid-cols-[44px_1fr_auto_44px_44px] gap-2" : "grid-cols-[44px_1fr_auto_44px] gap-2.5"}`}>
         <button type="button" aria-label="Close" onClick={close} className="grid size-11 place-items-center rounded-[3px] bg-card">
           <X className="size-5" aria-hidden />
         </button>
@@ -1754,7 +1755,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             <i className={`size-2 flex-none rounded-full ${ad || paused || counting ? "bg-muted-foreground" : mode === "live" || together ? "bg-live" : "bg-good"}`} aria-hidden />
             {stateWord}
             {together && withLine ? <span className="font-medium text-muted-foreground"> · {withLine}</span> : null}
-            {held && (
+            {held && !tidy && (
               <span data-wake-lock title="Screen stays on" aria-label="Screen stays on" className="ml-1 inline-flex flex-none items-center text-muted-foreground">
                 <Zap className="size-3" aria-hidden />
               </span>
@@ -1772,18 +1773,21 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         >
           {preAir ? hourOf(clock.since!) : counting ? Math.ceil((clock.since! - now) / 1000) : runtimeText(pos)}
         </button>
-        {mode === "live" && !together && (
+        {mode === "live" && !together && !(tidy && paused) && (
           <button type="button" data-watch-ad aria-pressed={ad} onClick={adBreak} aria-label={ad ? "Back to the show" : "Ad break"} className={`grid size-11 place-items-center rounded-[3px] ${ad ? "chosen" : "outline-1 -outline-offset-1 outline-border"}`}>
             <Tv className="size-5" aria-hidden />
           </button>
         )}
+        {!(tidy && mode === "live" && !together && !paused) && (
           <button type="button" data-watch-pause onClick={ad && redditLive ? adBreak : pause} disabled={counting} aria-label={paused || ad ? `Resume${together ? " for everyone" : ""}` : `Pause${together ? " for everyone" : ""}`} className="grid size-11 place-items-center rounded-[3px] outline-1 -outline-offset-1 outline-border disabled:opacity-50">
             {paused || ad ? <Play className="size-5" aria-hidden /> : <Pause className="size-5" aria-hidden />}
           </button>
+        )}
       </header>
 
       {/* The bar: how far in, and tonight's results where they happened (yours, the couch's, and covered ones). */}
-      <div className={overviewOn ? "mx-4 mt-1 flex h-8 flex-none items-center gap-3" : "contents"}>
+      {tidy && <LabTidy />}
+      <div className={overviewOn ? `mx-4 flex h-8 flex-none items-center gap-3 ${tidy ? "" : "mt-1"}` : "contents"}>
       <div className={`relative h-4 ${overviewOn ? "min-w-0 flex-1" : "mx-4 mt-3"}`} aria-hidden data-watch-bar>
         <span className="absolute inset-x-0 top-[7px] h-[3px] rounded-sm bg-card" />
         <span className="absolute left-0 top-[7px] h-[3px] rounded-sm bg-edge" style={{ width: pct(pos) }} />
@@ -1950,6 +1954,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
               text={redditText}
               cover={nameCover}
               over={sc && filterPanel}
+              threads={reddit?.threads ?? []}
+              subs={reddit?.subs ?? []}
+              ready={!!reddit}
               here={others.map((o) => ({ id: o.userId, name: o.name, where: o.ad ? "Ad break" : !o.running ? `Paused at ${runtimeText(o.pos)}` : offsetText(o.pos - pos), state: o.ad ? "ad" : !o.running ? "paused" : Math.abs(o.pos - pos) > 3000 ? "apart" : "with" }))}
               items={talk.map((t): LabItem => {
                 const when = runtimeText(t.at);
@@ -2143,7 +2150,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             maxLength={TEXT_MAX}
             onChange={(e) => setText(e.target.value)}
             disabled={phase !== "on"}
-            placeholder={`Chat at ${runtimeText(pos)}…`}
+            placeholder={tidy ? "Say something…" : `Chat at ${runtimeText(pos)}…`}
             aria-label="Chat at this moment"
             enterKeyHint="send"
             className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground disabled:opacity-60"

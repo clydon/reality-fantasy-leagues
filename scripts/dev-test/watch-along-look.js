@@ -2,7 +2,7 @@
 // counted (things to read, controls, how many of the chat's lines are people's), and what moves by itself over a while, with a film.
 //
 //   node scripts/dev-test/watch-along-look.js --url="/?page=live&league=basketball%2Fnba&event=401910169&go=live" --name=nba
-//        [--user=zt_nd_alex] [--heights=844,667] [--width=390] [--watch=60] [--film] [--headers='{"x-gys-reddit":"http://…"}'] [--click="Go live"]
+//        [--user=zt_nd_alex] [--heights=844,667] [--width=390] [--watch=60] [--film] [--headers='{"x-gys-reddit":"http://…"}'] [--click="Jump to live>Show it"]
 //        [--pace=5|all|2|10] [--out=.ui-atlas/stories/watch-along-2/now]
 //
 // Frames: <out>/<name>-<height>.png, and -end.png after --watch seconds; <out>/<name>.webm with --film; the counts in <out>/<name>.json.
@@ -111,7 +111,7 @@ async function main() {
     try {
       if (opt("pace")) await p.context().addInitScript((v) => localStorage.setItem("gys-reddit-pace", v), opt("pace"));
       await p.goto(BASE + opt("url", "/"), { waitUntil: "load", timeout: 120000 });
-      if (opt("click")) await p.getByRole("button", { name: new RegExp(opt("click"), "i") }).first().click({ timeout: 12000 }).catch(() => {});
+      for (const c of (opt("click") ?? "").split(">").filter(Boolean)) await p.getByRole("button", { name: new RegExp(c, "i") }).first().click({ timeout: 12000 }).catch(() => {});
       await p.locator(":is([data-sport-chat],[data-watch-chat],[data-lab-list])").waitFor({ timeout: 90000 });
       await b.quiet();
       await p.waitForTimeout(Number(opt("settle", "9000")));

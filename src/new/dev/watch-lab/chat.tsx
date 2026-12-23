@@ -1,30 +1,46 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronUp, X } from "lucide-react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronUp } from "lucide-react";
 import type { RedditComment } from "@/lib/server/reddit";
 import { inkOf } from "../../games";
 import { Avatar, usePersonColour } from "../../ui/bars";
 import { RedditBody } from "../../ui/live-chat";
 import type { NameCover } from "../../ui/name-cover";
+import { AMOUNTS, RedditPanel, useAmount, useSilenced, type LabThread, type RedditAmount } from "./reddit-panel";
 
 // The watch along's second round (docs/design-round/watch-along-2/): the talk under the seam, two ways, drawn inside the real watch along on
 // its real reads. Local development only, asked for in the address (?wa=a or ?wa=b): nobody else ever has it.
 //   a  one conversation, and people always win: Reddit between two people's messages is one row; under the last message its live lines fill
 //      the room that's left, and never push a person off
+//   new  a, with the rest of the screen tidied: one hold button, no line of who's watching, the cast's words on their faces, the box plain
 //   b  two rooms, one door: Couch and the subreddit as tabs on the seam; a friend's message comes over the thread on a plate
 
 export type LabWay = "a" | "b";
 const never = () => () => {};
-/** The way asked for in the address, on this machine only. */
-export function useWatchLab(): LabWay | null {
-  const v = useSyncExternalStore(
+const useAsked = () =>
+  useSyncExternalStore(
     never,
     () => (process.env.NODE_ENV === "development" ? new URLSearchParams(location.search).get("wa") : null),
     () => null
   );
-  return v === "a" || v === "b" ? v : null;
+/** The way asked for in the address, on this machine only. */
+export function useWatchLab(): LabWay | null {
+  const v = useAsked();
+  return v === "a" || v === "new" ? "a" : v === "b" ? v : null;
 }
+/** The rest of the screen tidied too. */
+export const useLabTidy = () => useAsked() === "new";
+/** The tidy's parts that are only room and place: your game's row its full height, the cast's words on their faces. */
+export const LabTidy = () => (
+  <style>{`
+    [data-wa-row] { height: 58px; }
+    [data-wa-row]:not(:has(small + div)) { height: 40px; }
+    [data-cast-face] { position: relative; }
+    [data-cast-face] > span:last-child { position: absolute; top: 32px; left: 0; right: 0; width: auto; margin: 0; }
+    [data-cast-face] > span:last-child > * { background: var(--card); border-radius: 2px; padding: 0 5px; line-height: 14px; }
+  `}</style>
+);
 
 export type LabItem = {
   key: string;
@@ -36,31 +52,12 @@ export type LabItem = {
   node?: React.ReactNode;
 };
 export type LabHere = { id: string; name: string; where: string; state: "with" | "apart" | "paused" | "ad" | "lost" };
-export type RedditAmount = "off" | "few" | "all";
 
-const AMOUNTS: { k: RedditAmount; word: string }[] = [
-  { k: "off", word: "Off" },
-  { k: "few", word: "A few" },
-  { k: "all", word: "All" },
-];
-const KEY = "gys-reddit-amount";
-function useAmount(): [RedditAmount, (a: RedditAmount) => void] {
-  const [a, set] = useState<RedditAmount>(() => {
-    try {
-      return AMOUNTS.find((x) => x.k === localStorage.getItem(KEY))?.k ?? "few";
-    } catch {
-      return "few";
-    }
-  });
-  const keep = (v: RedditAmount) => {
-    set(v);
-    try {
-      localStorage.setItem(KEY, v);
-    } catch {
-      /* a private window: the visit */
-    }
-  };
-  return [a, keep];
+/** Whose fans are talking: a comment's dot is its team's colour on a game, Reddit's orange on a show. `mine`: your own team's subreddit. */
+const Dots = createContext<{ of: (sub: string) => string; mine: string | null }>({ of: () => ORANGE, mine: null });
+const ORANGE = "#ff4500";
+function Dot({ sub, className = "" }: { sub: string; className?: string }) {
+  return <i aria-hidden className={`size-2 flex-none rounded-full ${className}`} style={{ background: useContext(Dots).of(sub) }} />;
 }
 
 /** Which comment stands for a stretch: the most upvoted once there are votes; live, when nobody has voted yet (docs/design-round/
@@ -69,14 +66,17 @@ const worth = (c: RedditComment) => {
   const words = c.body.trim().split(/\s+/).length;
   return Math.max(0, c.score - 1) * 3 + (words >= 4 ? 2 : 0) + (words <= 22 ? 2 : -2) + (/https?:|!\[/.test(c.body) ? -6 : 0);
 };
-const oneOf = (cs: RedditComment[]) => cs.reduce((a, c) => (worth(c) >= worth(a) ? c : a));
+const oneOf = (cs: RedditComment[], mine: string | null = null) => {
+  // Your own team's fans a little ahead, on a game.
+  const w = (c: RedditComment) => worth(c) + (mine && c.sub.toLowerCase() === mine.toLowerCase() ? 2 : 0);
+  return cs.reduce((a, c) => (w(c) >= w(a) ? c : a));
+};
 
-const RED = "size-1.5 flex-none rounded-full bg-[#ff4500]";
+/** Reddit's stars and tildes round a word taken out. */
+const plain = (t: string) => t.replace(/(\*{1,3}|~~)(\S[^*~]*?)/g, "$2");
 /** A comment's words on one line, its line breaks and markup taken out. */
 const flat = (t: string) =>
-  t
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "GIF")
-    .replace(/[*_~]{1,3}(\S[^*_~]*\S)[*_~]{1,3}/g, "$1")
+  plain(t.replace(/!\[[^\]]*\]\([^)]*\)/g, "GIF"))
     .replace(/\s+/g, " ")
     .trim();
 
@@ -84,9 +84,10 @@ const flat = (t: string) =>
 
 /** Who's here, as faces: a tap has everyone. Words only when there's something to say (paused, lost). */
 function Here({ here, onOpen, open, bare }: { here: LabHere[]; onOpen: () => void; open: boolean; bare?: boolean }) {
-  const odd = here.find((h) => h.state === "lost") ?? here.find((h) => h.state === "paused" || h.state === "ad");
+  // In a couch of four or so, who's paused or lost is worth a word; in a crowd someone always is.
+  const odd = here.length > 4 ? undefined : here.find((h) => h.state === "lost") ?? here.find((h) => h.state === "paused" || h.state === "ad");
   const oddWord = odd && (odd.state === "lost" ? "lost connection" : odd.state === "ad" ? "in an ad break" : "paused");
-  const words = bare ? "" : !here.length ? "Just you" : odd ? `${odd.name} ${oddWord}` : here.length > 4 ? "here" : `${here.length} here`;
+  const words = bare ? "" : !here.length ? "Just you" : odd ? `${odd.name} ${oddWord}` : here.length > 4 ? "" : `${here.length} here`;
   const most = bare ? 3 : 4;
   return (
     <button
@@ -110,7 +111,7 @@ function Here({ here, onOpen, open, bare }: { here: LabHere[]; onOpen: () => voi
   );
 }
 
-/** How much of Reddit: a word on the seam. */
+/** How much of Reddit: a word on the seam, and the way to its threads. */
 function AmountWord({ amount, onOpen }: { amount: RedditAmount; onOpen: () => void }) {
   return (
     <button
@@ -120,44 +121,15 @@ function AmountWord({ amount, onOpen }: { amount: RedditAmount; onOpen: () => vo
       onClick={onOpen}
       className="nd-press relative ml-auto flex h-9 flex-none items-center gap-1.5 pl-2 text-detail font-bold text-muted-foreground before:absolute before:-inset-y-1 before:inset-x-0 before:content-['']"
     >
-      <i aria-hidden className={amount === "off" ? "size-1.5 rounded-full bg-edge" : RED} />
+      <i aria-hidden className={`size-1.5 rounded-full ${amount === "off" ? "bg-edge" : "bg-[#ff4500]"}`} />
       Reddit <span className="text-foreground">{AMOUNTS.find((x) => x.k === amount)!.word.toLowerCase()}</span>
       <ChevronDown className="size-4" aria-hidden />
     </button>
   );
 }
 
-/** ...and the three of them in the row's place once it's tapped. */
-function AmountPick({ amount, set, onClose }: { amount: RedditAmount; set: (a: RedditAmount) => void; onClose: () => void }) {
-  return (
-    <div role="radiogroup" aria-label="How much of Reddit" className="flex h-9 w-full items-center gap-2 motion-safe:animate-[chat-in_.18s_cubic-bezier(.2,.8,.3,1)_both]">
-      <span className="flex-none text-detail font-bold text-muted-foreground">Reddit</span>
-      <span className="grid h-9 min-w-0 flex-1 grid-cols-3 overflow-hidden rounded-[4px] bg-card">
-        {AMOUNTS.map((x) => (
-          <button
-            key={x.k}
-            type="button"
-            role="radio"
-            aria-checked={amount === x.k}
-            data-lab-amount={x.k}
-            onClick={() => {
-              set(x.k);
-              onClose();
-            }}
-            className={`relative text-detail font-bold ${amount === x.k ? "chosen" : "text-muted-foreground"}`}
-          >
-            {x.word}
-          </button>
-        ))}
-      </span>
-      <button type="button" aria-label="Close" onClick={onClose} className="grid size-9 flex-none place-items-center text-muted-foreground">
-        <X className="size-4" aria-hidden />
-      </button>
-    </div>
-  );
-}
-
-/** Everyone on it: with you, apart by how much, paused, lost. */
+const OFF: LabHere["state"][] = ["paused", "ad", "lost"];
+/** Everyone on it: with you or apart by how much, then whoever has stopped, and why. */
 function HereList({ here, onClose }: { here: LabHere[]; onClose: () => void }) {
   return (
     <>
@@ -168,7 +140,7 @@ function HereList({ here, onClose }: { here: LabHere[]; onClose: () => void }) {
         data-lab-here-list
         className="absolute inset-x-3 top-10 z-20 max-h-[calc(100%-3rem)] overflow-y-auto rounded-[6px] bg-card px-3 py-1 shadow-[0_18px_40px_rgba(0,0,0,.55)] outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.2s_cubic-bezier(.2,.8,.3,1)_both]"
       >
-        {here.map((h) => (
+        {[...here].sort((a, b) => Number(OFF.includes(a.state)) - Number(OFF.includes(b.state))).map((h) => (
           <div key={h.id} className="flex min-h-12 items-center gap-3 border-b border-border last:border-b-0">
             <span className={h.state === "lost" ? "opacity-45 grayscale" : ""}>
               <Avatar id={h.id} name={h.name} size={30} />
@@ -185,25 +157,38 @@ function HereList({ here, onClose }: { here: LabHere[]; onClose: () => void }) {
 // ---- the lines ----
 
 /** A person's message: their face where a time used to be, their name in their colour, the time beside it. */
-function PersonLine({ p, when, fresh }: { p: NonNullable<LabItem["person"]>; when: string; fresh: boolean }) {
+function PersonLine({ p, when, fresh, tight = false, k }: { p: NonNullable<LabItem["person"]>; when: string; fresh: boolean; tight?: boolean; k?: string }) {
   const colour = usePersonColour(p.id);
   const rise = fresh ? "motion-safe:animate-[chat-in_.22s_cubic-bezier(.2,.8,.3,1)_both]" : "";
+  if (tight && !p.mine)
+    // Within seconds of the one before it: a smaller face and the words beside the name, so twelve typing at once still fit.
+    return (
+      <li data-k={k} data-lab-person={p.name} data-tight className={`-mt-1 flex items-start gap-2 rounded-[4px] bg-card py-1 pl-2.5 pr-2.5 ${rise}`}>
+        <Avatar id={p.id} name={p.name} size={20} />
+        <span className="min-w-0 flex-1 text-row leading-[1.35] [overflow-wrap:anywhere]">
+          <b className="mr-1.5 text-detail font-bold" style={{ color: inkOf(colour) }}>
+            {p.name}
+          </b>
+          {p.body}
+        </span>
+      </li>
+    );
   if (p.mine)
     return (
-      <li data-lab-person={p.name} className={`flex flex-col items-end gap-0.5 ${rise}`}>
-        <span className="chosen max-w-[82%] rounded-[4px] px-2.5 py-1.5 text-[15.5px] leading-[1.35] [overflow-wrap:anywhere]">{p.body}</span>
-        <small className="type-num text-[12px] text-muted-foreground">{when}</small>
+      <li data-k={k} data-lab-person={p.name} className={`flex flex-col items-end gap-0.5 ${rise}`}>
+        <span className="chosen max-w-[82%] rounded-[4px] px-2.5 py-1.5 text-row leading-[1.35] [overflow-wrap:anywhere]">{p.body}</span>
+        <small className="type-num text-detail text-muted-foreground">{when}</small>
       </li>
     );
   return (
-    <li data-lab-person={p.name} className={`flex items-start gap-2.5 rounded-[4px] bg-card px-2.5 py-2 ${rise}`}>
+    <li data-k={k} data-lab-person={p.name} className={`flex items-start gap-2.5 rounded-[4px] bg-card px-2.5 py-2 ${rise}`}>
       <Avatar id={p.id} name={p.name} size={32} />
       <span className="min-w-0 flex-1">
-        <span className="flex items-baseline gap-2 text-[13px] font-bold leading-none" style={{ color: inkOf(colour) }}>
+        <span className="flex items-baseline gap-2 text-detail font-bold leading-none" style={{ color: inkOf(colour) }}>
           {p.name}
-          <span className="type-num text-[12px] text-muted-foreground">{when}</span>
+          <span className="type-num text-detail text-muted-foreground">{when}</span>
         </span>
-        <span className="mt-1 block text-[15.5px] leading-[1.3] [overflow-wrap:anywhere]">{p.body}</span>
+        <span className="mt-1 block text-row leading-[1.3] [overflow-wrap:anywhere]">{p.body}</span>
       </span>
     </li>
   );
@@ -211,10 +196,10 @@ function PersonLine({ p, when, fresh }: { p: NonNullable<LabItem["person"]>; whe
 
 function Comment({ c, text, cover, fresh, open, onOpen }: { c: RedditComment; text: (t: string) => string; cover: NameCover | null; fresh?: boolean; open?: boolean; onOpen?: () => void }) {
   return (
-    <div data-lab-comment={c.id} onClick={onOpen} className={`flex flex-none gap-2 ${fresh ? "motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both]" : ""}`}>
-      <i aria-hidden className={`mt-[7px] ${RED}`} />
-      <span className="min-w-0 flex-1 text-[14.5px] leading-[1.35] text-foreground/75 [overflow-wrap:anywhere]">
-        <RedditBody body={c.body} text={text} cover={cover} />
+    <div data-lab-comment={c.id} onClick={onOpen} className={`flex flex-none gap-2 px-1 ${fresh ? "motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both]" : ""}`}>
+      <Dot sub={c.sub} className="mt-1.5" />
+      <span className="min-w-0 flex-1 text-body-small leading-[1.35] text-foreground/75 [overflow-wrap:anywhere]">
+        <RedditBody body={plain(c.body)} text={text} cover={cover} />
         {open && (
           <a href={c.url} target="_blank" rel="noopener noreferrer" className="mt-1 flex h-9 items-center text-detail font-bold text-foreground underline underline-offset-[3px]">
             Upvote or reply on Reddit
@@ -222,7 +207,7 @@ function Comment({ c, text, cover, fresh, open, onOpen }: { c: RedditComment; te
         )}
       </span>
       {c.score >= 5 && (
-        <span className="type-num flex flex-none items-center gap-0.5 self-start pt-[3px] text-[12px] text-muted-foreground">
+        <span className="type-num flex flex-none items-center gap-0.5 self-start pt-[3px] text-detail text-muted-foreground">
           <svg viewBox="0 0 10 10" aria-hidden className="size-[9px] fill-current">
             <path d="M5 1.5 9.2 8.2H.8z" />
           </svg>
@@ -234,12 +219,12 @@ function Comment({ c, text, cover, fresh, open, onOpen }: { c: RedditComment; te
 }
 
 /** A stretch of Reddit between two people: one line of it and how many more. A tap opens it in place, six of it first. */
-function Stretch({ cs, text, cover, open, onToggle }: { cs: RedditComment[]; text: (t: string) => string; cover: NameCover | null; open: boolean; onToggle: () => void }) {
+function Stretch({ k, cs, text, cover, open, onToggle }: { k: string; cs: RedditComment[]; text: (t: string) => string; cover: NameCover | null; open: boolean; onToggle: () => void }) {
   const [every, setEvery] = useState(false);
-  const one = oneOf(cs);
+  const one = oneOf(cs, useContext(Dots).mine);
   if (!open)
     return (
-      <li>
+      <li data-k={k}>
         <button
           type="button"
           data-lab-stretch={cs.length}
@@ -248,9 +233,9 @@ function Stretch({ cs, text, cover, open, onToggle }: { cs: RedditComment[]; tex
           onClick={onToggle}
           className="nd-press relative flex h-7 w-full items-center gap-2 px-1 text-left before:absolute before:-inset-y-1.5 before:inset-x-0 before:content-['']"
         >
-          <i aria-hidden className={RED} />
-          <span className="min-w-0 flex-1 truncate text-[13.5px] text-muted-foreground">{text(flat(one.body))}</span>
-          {cs.length > 1 && <span className="flex-none text-[12.5px] font-bold text-muted-foreground">{cs.length - 1} more</span>}
+          <Dot sub={one.sub} />
+          <span className="min-w-0 flex-1 truncate text-detail text-muted-foreground">{text(flat(one.body))}</span>
+          <span className="flex-none text-detail font-bold text-muted-foreground">{cs.length} from Reddit</span>
           <ChevronRight className="size-3.5 flex-none text-muted-foreground" aria-hidden />
         </button>
       </li>
@@ -262,7 +247,7 @@ function Stretch({ cs, text, cover, open, onToggle }: { cs: RedditComment[]; tex
         .slice(0, 6)
         .sort((a, b) => a.at - b.at);
   return (
-    <li data-lab-stretch-open className="rounded-[4px] outline-1 -outline-offset-1 outline-border">
+    <li data-k={k} data-lab-stretch-open className="rounded-[4px] outline-1 -outline-offset-1 outline-border">
       <button type="button" aria-expanded onClick={onToggle} className="flex h-10 w-full items-center gap-2 px-2.5 text-detail font-bold text-muted-foreground">
         {cs.length} from Reddit
         <ChevronUp className="ml-auto size-4" aria-hidden />
@@ -282,20 +267,21 @@ function Stretch({ cs, text, cover, open, onToggle }: { cs: RedditComment[]; tex
 }
 
 /** What Reddit's saying now, at "A few": one of what's come, held long enough to read (6 s, 9 for a long one), then the next. */
-function useOneAtATime(cs: RedditComment[], keep: number, on: boolean) {
+function useOneAtATime(cs: RedditComment[], keep: number, on: boolean, mine: string | null) {
   const [shown, setShown] = useState<RedditComment[]>(() => cs.slice(-keep));
-  const ref = useRef({ cs, keep });
+  const ref = useRef({ cs, keep, mine });
   useEffect(() => {
-    ref.current = { cs, keep };
+    ref.current = { cs, keep, mine };
   });
   useEffect(() => {
     if (!on) return;
     const seen = new Set<string>();
     let t = 0;
     const next = () => {
-      const { cs, keep } = ref.current;
-      // What's being said now: nothing older than a minute and a half before the newest (a thread's early part read late is history).
-      const since = (cs[cs.length - 1]?.at ?? 0) - 90_000;
+      const { cs, keep, mine } = ref.current;
+      // What's being said now: nothing older than half a minute before the newest (a busy minute's first words, or a thread's early part
+      // read late, are history).
+      const since = (cs[cs.length - 1]?.at ?? 0) - 30_000;
       const fresh = cs.filter((c) => !seen.has(c.id) && c.at >= since);
       let hold = 1200;
       if (fresh.length) {
@@ -304,7 +290,7 @@ function useOneAtATime(cs: RedditComment[], keep: number, on: boolean) {
         for (const x of fresh) seen.add(x.id);
         if (first) setShown(fresh.slice(-keep));
         else {
-          const c = oneOf(fresh);
+          const c = oneOf(fresh, mine);
           setShown((s) => [...s.filter((x) => x.id !== c.id), c].slice(-keep));
           hold = c.body.length > 90 ? 9000 : 6000;
         }
@@ -320,8 +306,15 @@ function useOneAtATime(cs: RedditComment[], keep: number, on: boolean) {
 /** The newest that fit: at two lines the one alone, whole; taller, a run that fades out at its top. */
 function Fits({ cs, height, text, cover, head = false }: { cs: RedditComment[]; height: number; head?: boolean; text: (t: string) => string; cover: NameCover | null }) {
   const [tapped, setTapped] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  // The fade is there only when something's cut by it.
+  useLayoutEffect(() => {
+    const el = box.current;
+    const first = el?.firstElementChild as HTMLElement | null;
+    if (el) el.style.maskImage = !head && first && first.offsetTop < 0 ? "linear-gradient(transparent, #000 28px)" : "";
+  });
   return (
-    <div style={{ height }} className={`flex flex-col gap-[9px] overflow-hidden ${head ? "" : "justify-end [mask-image:linear-gradient(transparent,#000_28px)]"}`}>
+    <div ref={box} style={{ height }} className={`relative flex flex-col gap-[9px] overflow-hidden ${head ? "" : "justify-end"}`}>
       {cs.map((c) => (
         <Comment key={c.id} c={c} text={text} cover={cover} fresh open={tapped === c.id} onOpen={() => setTapped((x) => (x === c.id ? null : c.id))} />
       ))}
@@ -339,11 +332,57 @@ function useQuiet(lastSaid: number) {
   return now - lastSaid > QUIET_MS;
 }
 
-type Row = { key: string; item?: LabItem; cs?: RedditComment[] };
+type Row = { key: string; item?: LabItem; cs?: RedditComment[]; tight?: boolean };
+/** People this close together are one burst: Reddit doesn't come between them (its comments wait for the next stretch)... */
+const BURST_MS = 20_000;
+/** ...and one this soon after another is drawn tight. */
+const TIGHT_MS = 6_000;
 
-export function LabChat({ way, items, here, sub, pane, text, cover, over }: { way: LabWay; items: LabItem[]; here: LabHere[]; sub: string | null; pane: React.RefObject<HTMLDivElement | null>; text: (t: string) => string; cover: NameCover | null; over?: React.ReactNode }) {
+/** Everyone who's been here since you opened it: someone the reads no longer have has lost their connection (a stand-in: the app keeps no
+ *  difference between that and leaving yet). */
+function useKnown(here: LabHere[]): LabHere[] {
+  const [known, setKnown] = useState<LabHere[]>([]);
+  const fresh = here.filter((h) => !known.some((k) => k.id === h.id));
+  if (fresh.length) setKnown([...known, ...fresh]);
+  return [...here, ...known.filter((k) => !here.some((h) => h.id === k.id)).map((k): LabHere => ({ ...k, state: "lost", where: "Lost connection" }))];
+}
+
+export function LabChat({
+  way,
+  items: all,
+  here: hereNow,
+  sub,
+  pane,
+  text,
+  cover,
+  over,
+  threads: found,
+  subs,
+  ready,
+  tints = {},
+  mine = null,
+}: {
+  /** The threads in it, the subreddits the app reads here, and whether the first look for them is in. */
+  threads: LabThread[];
+  subs: string[];
+  ready: boolean;
+  /** On a game, each team's subreddit's colour, and your own team's subreddit. */
+  tints?: Record<string, string | null>;
+  mine?: string | null;
+  way: LabWay; items: LabItem[]; here: LabHere[]; sub: string | null; pane: React.RefObject<HTMLDivElement | null>; text: (t: string) => string; cover: NameCover | null; over?: React.ReactNode }) {
+  const here = useKnown(hereNow);
   const [amount, setAmount] = useAmount();
-  const [picking, setPicking] = useState(false);
+  const [silenced] = useSilenced();
+  const [panel, setPanel] = useState<"main" | "add" | null>(null);
+  const [added, setAdded] = useState<LabThread[]>([]);
+  const threads = [...found.filter((t) => !added.some((a) => a.sub.toLowerCase() === t.sub.toLowerCase())), ...added];
+  const quieted = silenced.join(",");
+  const items = useMemo(() => (quieted ? all.filter((x) => !x.reddit || !quieted.split(",").includes(x.reddit.sub.toLowerCase())) : all), [all, quieted]);
+  const inks = JSON.stringify(tints);
+  const dots = useMemo(() => {
+    const of = JSON.parse(inks) as Record<string, string | null>;
+    return { of: (s: string) => (of[s.toLowerCase()] ? `color-mix(in oklab, #${of[s.toLowerCase()]} 68%, white)` : ORANGE), mine };
+  }, [inks, mine]);
   const [people, setPeople] = useState(false);
   const [room, setRoom] = useState(0);
   const body = useRef<HTMLDivElement>(null);
@@ -361,6 +400,7 @@ export function LabChat({ way, items, here, sub, pane, text, cover, over }: { wa
   const [away, setAway] = useState({ below: 0, above: false });
   const pinned = useRef(true);
   const topWas = useRef(0);
+  const markRef = useRef(() => {});
   const look = useCallback(() => {
     const el = list.current;
     if (!el) return;
@@ -368,6 +408,7 @@ export function LabChat({ way, items, here, sub, pane, text, cover, over }: { wa
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 30) pinned.current = true;
     else if (el.scrollTop < topWas.current - 1) pinned.current = false;
     topWas.current = el.scrollTop;
+    markRef.current();
     const box = el.getBoundingClientRect();
     const rows = [...el.querySelectorAll<HTMLElement>("[data-lab-person]")].map((r) => r.getBoundingClientRect());
     setAway({ below: rows.filter((r) => r.top > box.bottom - 24).length, above: !pinned.current && rows.some((r) => r.bottom < box.top + 8) });
@@ -376,27 +417,65 @@ export function LabChat({ way, items, here, sub, pane, text, cover, over }: { wa
   const [openAt, setOpenAt] = useState<string | null>(null);
 
   // The chat as rows: a stretch of Reddit's comments is one; the last stretch is what's being said now.
-  const rows = useMemo(() => {
+  const { rows, live } = useMemo(() => {
     const rows: Row[] = [];
+    let cs: RedditComment[] = [];
+    let last = -Infinity;
     for (const it of items) {
-      const last = rows[rows.length - 1];
-      if (!it.reddit) rows.push({ key: it.key, item: it });
-      else if (last?.cs) last.cs.push(it.reddit);
-      else rows.push({ key: `s:${it.key}`, cs: [it.reddit] });
+      if (it.reddit) {
+        cs.push(it.reddit);
+        continue;
+      }
+      const gap = it.person ? it.person.said - last : Infinity;
+      if (cs.length && gap > BURST_MS) {
+        rows.push({ key: `s:${it.key}`, cs });
+        cs = [];
+      }
+      rows.push({ key: it.key, item: it, tight: gap < TIGHT_MS });
+      if (it.person) last = it.person.said;
     }
-    if (rows[rows.length - 1]?.cs) rows.pop();
-    return rows;
+    return { rows, live: cs };
   }, [items]);
   const comments = useMemo(() => items.flatMap((x) => (x.reddit ? [x.reddit] : [])), [items]);
-  const few = useOneAtATime(comments, 14, amount === "few" || way === "b");
+  const few = useOneAtATime(comments, 14, amount === "few" || way === "b", mine);
   const shown = amount === "all" ? comments.slice(-40) : few;
 
   const settle = useCallback(() => {
     const el = list.current;
     if (el && pinned.current) el.scrollTop = el.scrollHeight;
   }, []);
-  useLayoutEffect(settle, [settle, rows.length, room, quiet, tab, amount]);
-  // The list's own height moves as Reddit's room does: it keeps to its foot all the way.
+  // Reddit's room at the foot of the list. It gives way at once when someone speaks; it takes room only with no finger on the chat.
+  const touching = useRef(false);
+  const alone = !rows.length;
+  const want = amount === "off" || !shown.length ? 0 : alone ? room : quiet || amount === "all" ? Math.round(room * 0.6) : room < 190 ? 0 : 60;
+  const [foot, setFoot] = useState(want);
+  if (want < foot) setFoot(want);
+  useEffect(() => {
+    if (want <= foot) return;
+    const t = window.setInterval(() => !touching.current && setFoot(want), 120);
+    return () => window.clearInterval(t);
+  }, [want, foot]);
+  // What moved slides from where it was (transforms alone), so a stretch folding or the foot growing is one movement.
+  const tops = useRef(new Map<string, number>());
+  const mark = useCallback(() => {
+    const m = new Map<string, number>();
+    for (const el of list.current?.querySelectorAll<HTMLElement>("[data-k]") ?? []) m.set(el.dataset.k!, el.offsetTop - (list.current?.scrollTop ?? 0));
+    tops.current = m;
+  }, []);
+  useEffect(() => {
+    markRef.current = mark;
+  }, [mark]);
+  useLayoutEffect(() => {
+    const was = tops.current;
+    settle();
+    mark();
+    if (touching.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (const el of list.current?.querySelectorAll<HTMLElement>("[data-k]") ?? []) {
+      const from = was.get(el.dataset.k!);
+      const d = from == null ? 0 : from - tops.current.get(el.dataset.k!)!;
+      if (Math.abs(d) > 1 && Math.abs(d) < 900) el.animate([{ transform: `translateY(${d}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.16,1,.3,1)" });
+    }
+  }, [settle, mark, rows, room, foot, tab, amount]);
   const listRef = useCallback(
     (el: HTMLOListElement | null) => {
       list.current = el;
@@ -422,28 +501,39 @@ export function LabChat({ way, items, here, sub, pane, text, cover, over }: { wa
 
   const head = (left: React.ReactNode, right: React.ReactNode) => (
     <div data-lab-head className="flex h-10 flex-none items-center gap-2 px-3">
-      {picking ? (
-        <AmountPick amount={amount} set={(a) => (newest(), setAmount(a))} onClose={() => setPicking(false)} />
-      ) : (
-        <>
-          {left}
-          {right}
-        </>
-      )}
+      {left}
+      {right}
     </div>
   );
   const shell = (children: React.ReactNode) => (
+    <Dots.Provider value={dots}>
     <div ref={pane} style={{ flex: "1 1 0" }} className="relative flex min-h-0 flex-col">
       {children}
+      {panel && (
+        <RedditPanel
+          key={panel}
+          start={panel}
+          threads={threads}
+          subs={subs}
+          dotOf={dots.of}
+          amount={amount}
+          setAmount={(a) => (newest(), setAmount(a))}
+          onAdd={(t) => setAdded((x) => [...x.filter((a) => a.sub.toLowerCase() !== t.sub.toLowerCase()), { ...t, added: true }])}
+          onPutBack={(t) => setAdded((x) => x.filter((a) => a.id !== t.id))}
+          onClose={() => setPanel(null)}
+        />
+      )}
       {people && <HereList here={here} onClose={() => setPeople(false)} />}
       {over}
     </div>
+    </Dots.Provider>
   );
   const draw = (r: Row, stretches: boolean) => {
     if (r.cs)
       return stretches ? (
         <Stretch
           key={r.key}
+          k={r.key}
           cs={r.cs}
           text={text}
           cover={cover}
@@ -456,12 +546,16 @@ export function LabChat({ way, items, here, sub, pane, text, cover, over }: { wa
         />
       ) : null;
     const it = r.item!;
-    return it.person ? <PersonLine key={r.key} p={it.person} when={it.when} fresh={it.fresh} /> : it.node;
+    return it.person ? <PersonLine key={r.key} k={r.key} p={it.person} when={it.when} fresh={it.fresh} tight={r.tight} /> : it.node;
   };
-  const listEl = (stretches: boolean) => (
+  const finger = (on: boolean) => () => {
+    touching.current = on;
+  };
+  const listEl = (stretches: boolean, last: React.ReactNode = null) => (
     <div className="relative min-h-0 flex-1">
-      <ol ref={listRef} data-lab-list onScroll={look} aria-label="Chat" className="flex h-full flex-col gap-2 overflow-y-auto px-3 pb-2 [&>:first-child]:mt-auto">
+      <ol ref={listRef} data-lab-list onScroll={look} onTouchStart={finger(true)} onTouchEnd={finger(false)} onTouchCancel={finger(false)} aria-label="Chat" className="relative flex h-full flex-col gap-2 overflow-y-auto px-3 pb-2 [&>:first-child]:mt-auto">
         {rows.map((r) => draw(r, stretches))}
+        {last}
       </ol>
       {(away.below > 0 || away.above) && (
         <div className="absolute inset-x-0 bottom-2 z-[2] flex justify-center gap-1.5">
@@ -480,18 +574,42 @@ export function LabChat({ way, items, here, sub, pane, text, cover, over }: { wa
   );
 
   if (way === "a") {
-    // Reddit's room: two lines while people are talking; most of the pane once they've been quiet a minute and a half; whole with nobody.
-    const alone = !rows.length;
-    const size = amount === "off" || !shown.length ? 0 : alone ? room : quiet || amount === "all" ? Math.round(room * 0.6) : 60;
+    // One list under a thumb: what Reddit's saying now is its last row, two lines tall while people talk, most of the chat once they've
+    // been quiet a minute and a half, all of it with nobody. Scrolled back, it goes off the foot with everything else.
+    const small = foot < 80;
+    const now = foot > 0 && (
+      <li data-lab-now={small ? "two lines" : "tall"} style={{ height: foot - (alone ? 8 : 0) }} className={`flex flex-none flex-col ${alone || small ? "" : "border-t border-border pt-1"}`}>
+        {!small && !alone && live.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              pinned.current = false;
+              setOpenAt((x) => (x === "now" ? null : "now"));
+            }}
+            className="flex h-7 flex-none items-center gap-2 px-1 text-left text-detail font-bold text-muted-foreground"
+          >
+            {live.length} from Reddit
+          </button>
+        )}
+        <Fits head={small} cs={small ? shown.slice(-1) : shown} height={small ? 44 : foot - 8 - (alone ? 0 : 33)} text={text} cover={cover} />
+      </li>
+    );
     return shell(
       <>
-        {head(<Here here={here} open={people} onOpen={() => setPeople((x) => !x)} />, <AmountWord amount={amount} onOpen={() => setPicking(true)} />)}
+        {head(<Here here={here} open={people} onOpen={() => setPeople((x) => !x)} />, <AmountWord amount={amount} onOpen={() => setPanel("main")} />)}
         <div ref={body} className="flex min-h-0 flex-1 flex-col">
-          {!alone && listEl(amount !== "off")}
-          {size > 0 && (
-            <div data-lab-now={size < 80 ? "two lines" : "tall"} style={{ height: size }} className={`relative flex-none overflow-hidden px-3 pt-2 transition-[height] duration-300 ease-out motion-reduce:transition-none ${alone ? "" : "border-t border-border"}`}>
-              <Fits head={size < 80} cs={size < 80 ? shown.slice(-1) : shown} height={size - 16} text={text} cover={cover} />
-            </div>
+          {listEl(
+            amount !== "off",
+            now ||
+              (ready && !threads.length && amount !== "off" && (
+                <li data-lab-none className="flex-none">
+                  <button type="button" onClick={() => setPanel("add")} className="flex h-11 w-full items-center gap-2 px-1 text-left text-body-small text-muted-foreground">
+                    <i aria-hidden className="size-1.5 flex-none rounded-full bg-edge" />
+                    No thread found
+                    <span className="font-bold text-foreground underline underline-offset-[3px]">Add one</span>
+                  </button>
+                </li>
+              ))
           )}
         </div>
       </>
@@ -507,7 +625,7 @@ export function LabChat({ way, items, here, sub, pane, text, cover, over }: { wa
       {(["couch", "reddit"] as const).map((k) => (
         <button key={k} type="button" role="tab" aria-selected={tab === k} data-lab-tab={k} onClick={() => (newest(), setTab(k))} className={`flex items-center gap-1.5 px-3 text-detail font-bold ${tab === k ? "chosen" : "text-muted-foreground"}`}>
           {k === "couch" ? "Couch" : `r/${sub ?? "reddit"}`}
-          {k === "reddit" && minute > 0 && <span className="type-num text-[13px]">{minute} a min</span>}
+          {k === "reddit" && minute > 0 && <span className="type-num text-detail">{minute} a min</span>}
         </button>
       ))}
     </div>
@@ -526,8 +644,8 @@ export function LabChat({ way, items, here, sub, pane, text, cover, over }: { wa
             {listEl(false)}
             {now && (
               <button type="button" data-lab-ticker onClick={() => setTab("reddit")} className="flex h-11 flex-none items-center gap-2 border-t border-border px-4 text-left">
-                <i aria-hidden className={RED} />
-                <span key={now.id} className="min-w-0 flex-1 truncate text-[14px] text-foreground/75 motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both]">
+                <Dot sub={now.sub} />
+                <span key={now.id} className="min-w-0 flex-1 truncate text-body-small text-foreground/75 motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both]">
                   {text(flat(now.body))}
                 </span>
                 <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />

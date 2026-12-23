@@ -14,9 +14,11 @@ const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length 
 
 (async () => {
   const way = opt("way", "a");
-  const show = opt("url") ? null : JSON.parse(fs.readFileSync(path.join(".ui-atlas", "watch-along-2", "show.json"), "utf8"));
-  const url = opt("url", show && `/show/${show.seasonId}/tonight?page=watch&ep=${show.episode}`);
-  const headers = opt("headers") ? JSON.parse(opt("headers")) : show ? { "x-gys-reddit": show.url } : undefined;
+  // --game: watch-along-game.js's replay.
+  const game = args.includes("--game") ? JSON.parse(fs.readFileSync(path.join(".ui-atlas", "watch-along-2", "game.json"), "utf8")) : null;
+  const show = game ? { url: game.headers["x-gys-reddit"] } : opt("url") ? null : JSON.parse(fs.readFileSync(path.join(".ui-atlas", "watch-along-2", "show.json"), "utf8"));
+  const url = game ? game.url : opt("url", show && `/show/${show.seasonId}/tonight?page=watch&ep=${show.episode}`);
+  const headers = game ? { ...game.headers, ...(args.includes("--no-thread") ? { "x-gys-reddit": "http://127.0.0.1:9" } : {}) } : args.includes("--no-thread") ? { "x-gys-reddit": "http://127.0.0.1:9" } : opt("headers") ? JSON.parse(opt("headers")) : show ? { "x-gys-reddit": show.url } : undefined;
   const OUT = path.resolve(opt("out", `.ui-atlas/stories/watch-along-2/${way}`));
   const name = opt("name", "x");
   fs.mkdirSync(OUT, { recursive: true });
@@ -42,14 +44,54 @@ const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length 
       await p.locator("[data-lab-stretch-open]").evaluate((el) => el.scrollIntoView({ block: "start" }));
     },
     pick: () => amount(null),
+    // Reddit's panel: one thread switched off (--off=<sub>), adding one (what's busy now, words, a link that's no thread, one picked).
+    silence: () => p.locator(`[data-lab-thread="${opt("off")}"]`).click(),
+    add: async () => {
+      if (!(await p.locator("[data-lab-panel]").count())) await amount(null);
+      await p.locator("[data-lab-add]").click();
+      await p.locator("[data-lab-offer]").first().waitFor({ timeout: 20000 });
+    },
+    words: async () => {
+      await p.locator("[data-lab-words]").fill(opt("words", "episode 12"));
+      await p.waitForTimeout(3500);
+    },
+    wrong: async () => {
+      await p.locator("[data-lab-words]").fill("https://www.reddit.com/r/survivor/");
+      await p.locator("[data-lab-why]").waitFor({ timeout: 20000 });
+    },
+    choose: async () => {
+      await p.locator("[data-lab-words]").fill("");
+      await p.locator("[data-lab-offer]").first().click({ timeout: 20000 });
+    },
+    added: () => p.locator("[data-lab-add-this]").click(),
+    close: async () => {
+      await p.mouse.click(200, 300);
+      await p.waitForTimeout(6000);
+    },
     all: async () => ((await p.locator("[data-lab-amount]").count()) ? p.locator("[data-lab-amount=all]").click() : amount("all")),
     off: async () => ((await p.locator("[data-lab-amount]").count()) ? p.locator("[data-lab-amount=off]").click() : amount("off")),
+    // Someone's phone drops off (their heartbeat old): the next read hasn't got them.
+    lost: async () => {
+      const pool = new (require("pg").Pool)({ connectionString: process.env.AUTH_DATABASE_URL });
+      await pool.query("UPDATE watch_session_people SET seen_at = now() - interval '5 minutes' WHERE session_id IN (SELECT id FROM watch_sessions WHERE season_id = $1) AND user_id = (SELECT id FROM \"user\" WHERE username = $2)", [show.seasonId, opt("who", "zt_nd_riley")]);
+      await pool.end();
+      await p.waitForTimeout(12000);
+    },
+    // Scrolled back, twenty seconds of comments: how far what's being read moves (it shouldn't).
+    back: async () => {
+      const top = () => p.evaluate(() => document.querySelector("[data-lab-person]")?.getBoundingClientRect().top);
+      await p.locator("[data-lab-list]").evaluate((el) => el.scrollBy(0, -260));
+      await p.waitForTimeout(600);
+      const was = await top();
+      await p.waitForTimeout(20000);
+      console.log(`   scrolled back 260: what's read moved ${Math.round((await top()) - was)} px in 20 s`);
+    },
     people: () => p.locator("[data-lab-here]").click(),
     thread: () => p.locator("[data-lab-tab=reddit]").click(),
   };
   try {
     await p.goto(`${BASE}${url}${url.includes("?") ? "&" : "?"}wa=${way}`, { waitUntil: "load", timeout: 120000 });
-    await p.getByRole("button", { name: new RegExp(opt("click", "live"), "i") }).first().click({ timeout: 15000 }).catch(() => {});
+    for (const c of opt("click", game ? "jump to live>show it" : "live").split(">")) await p.getByRole("button", { name: new RegExp(c, "i") }).first().click({ timeout: 12000 }).catch(() => {});
     await p.locator("[data-lab-head]").waitFor({ timeout: 90000 });
     await b.quiet();
     await p.waitForTimeout(12000 + Number(opt("wait", "0")) * 1000);

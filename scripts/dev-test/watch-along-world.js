@@ -5,7 +5,7 @@
 //
 //   node scripts/dev-test/watch-along-world.js up [--thread=1yh5oq1] [--air=2026-12-10T01:00:00Z] [--into=44] [--friends=3|11|0]
 //        runs until it's stopped: the stand-in Reddit is in it. Writes .ui-atlas/watch-along-2/show.json: { url, seasonId, couchId, episode }
-//   node scripts/dev-test/watch-along-world.js again [--into=44]     the airing moved so the episode is that far in again, and the friends' lines (--hush: none lately)
+//   node scripts/dev-test/watch-along-world.js again [--into=44]     the airing moved so the episode is that far in again, and the friends' lines (--hush: none lately; --burst: a dozen at once)
 //   node scripts/dev-test/watch-along-world.js down                  the season's days and its subreddit put back
 //
 // --into: minutes into the episode now (44: just before Survivor 51 Episode 12's boot, its loudest minute). Needs game-types-world.js up
@@ -37,6 +37,12 @@ const SAID = [
   [4.5, "Who's even left for next week"],
 ];
 
+/** A dozen people at once (--burst): what a couch of twelve writes in the minute something happens, in seconds from it. */
+const BURST = [
+  [-240, "Everybody ready"], [-200, "I can't watch"], [-90, "Say the name Jeff"], [-14, "ok ok ok"], [2, "WHAT"], [4, "NO"], [5, "omg omg"], [7, "I KNEW IT"], [8, "She did it"], [10, "Did anyone have her??"], [12, "me!! I did"], [13, "screaming"],
+  [15, "The neighbours are going to call someone"], [17, "How many points is that"], [20, "Every single one of you doubted me"], [22, "Look at his face"], [25, "Best finale since the coconut one"], [29, "I'm crying actually"], [34, "Okay who won the couch"], [41, "Wait for the points"], [55, "It's me. It's me isn't it"], [70, "Not even close"],
+];
+
 async function set(pool, w, into) {
   const next = w.through + 1;
   const { rows } = await pool.query("SELECT date_trunc('minute', now()) - make_interval(mins => $1) AS t", [into]);
@@ -46,17 +52,18 @@ async function set(pool, w, into) {
   // Live, as the airing runs; the last two of the friends a little behind on their own.
   await pool.query("UPDATE watch_sessions SET mode = 'live', clock_ms = $2, running_since = now() WHERE season_id = $1", [w.seasonId, Date.now() - airAt]);
   const all = await night.people(pool, w);
-  // Where they are: the second friend a minute and twenty behind on their own; on a big couch, one paused and one in an ad break.
+  // Where they are: the second friend a minute and twenty behind on their own; on a big couch, one paused (--ad: and one in an ad break, whom the start then joins).
   const at = (i, sql) => all[i] && pool.query(`UPDATE watch_sessions SET ${sql} WHERE season_id = $1 AND started_by = $2`, [w.seasonId, all[i].id]);
   await at(1, "mode = 'stream', clock_ms = clock_ms - 80000");
   if (all.length > 6) {
     await at(5, "mode = 'stream', clock_ms = clock_ms - 410000, running_since = NULL");
-    await at(6, "ad = true, running_since = NULL");
+    if (args.includes("--ad")) await at(6, "ad = true, running_since = NULL");
   }
   const friends = all.slice(1, 1 + Number(opt("friends", "3")));
   await pool.query("DELETE FROM watch_reactions WHERE season_id = $1 AND episode = $2", [w.seasonId, next]);
   // --hush: the friends have said nothing for minutes.
-  for (const [i, [m, text]] of (friends.length ? SAID.filter(([m]) => !args.includes("--hush") || m < -3) : []).entries())
+  const lines = args.includes("--burst") ? BURST.map(([s, t]) => [s / 60, t]) : SAID;
+  for (const [i, [m, text]] of (friends.length ? lines.filter(([m]) => !args.includes("--hush") || m < -3) : []).entries())
     await pool.query("INSERT INTO watch_reactions (season_id, episode, runtime_ms, user_id, couch_id, kind, text, created_at) VALUES ($1, $2, $3, $4, $5, 'text', $6, now() - interval '2 hours')", [w.seasonId, next, Math.round((into + 1.5 + m) * MIN), friends[i % friends.length].id, w.couchId, text]);
   return { airAt, next };
 }
@@ -104,7 +111,7 @@ async function main() {
     },
     body: c.body,
   }));
-  const thread = { sub: th[0].sub, get id() { return `${replay}${gen}t`; }, title: `ZT Survivor 51 | E${s.next} | Eastern Time Discussion`, get created() { return airAt - 15 * MIN; }, pinned: true };
+  const thread = { sub: th[0].sub, get id() { return `${replay}${gen}t`; }, title: `Survivor 51 | E${s.next} | Eastern Time Discussion`, get created() { return airAt - 15 * MIN; }, pinned: true };
   const reddit = await fakeReddit.start({ threads: [thread], comments: new Proxy({}, { get: () => comments }), upTo: () => Date.now() });
   fs.mkdirSync(path.dirname(FILE), { recursive: true });
   fs.writeFileSync(FILE, JSON.stringify({ url: reddit.url, seasonId: w.seasonId, couchId: w.couchId, episode: s.next, airAt, gen: 0, was: kept?.was ?? was[0] }, null, 1));

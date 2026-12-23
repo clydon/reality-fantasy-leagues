@@ -11,6 +11,9 @@
 //                                                    // game: another of the sport's recordings in tests/fixtures/espn/ in place of
 //                                                    // its default ("nfl-401873105.json": Bills at Patriots, 2026-12-06, 26-24, the
 //                                                    // couch's game; record one with record-espn.js, one call, the game final)
+//                                                    // from: the replay's first moment (ms) in place of `into`; threads: real threads
+//                                                    // to say again with it; summary: a recording itself, not a file's;
+//                                                    // before: called before kickoff, to make more on it (watch-along-game.js)
 //                                                    // over: minutes since its last play, in place of into: the game's final
 //                                                    // (ESPN and the stored rows say so), for a game watched after it ended
 //                                                    // seasons: ["matchup", "slate"]: the couch plays the game on these too, as
@@ -92,8 +95,8 @@ function rosterOf(s, teamId, which) {
 }
 
 /** The recording on the stand-in league, its teams' names marked ZT. */
-function recording(LEAGUE, file) {
-  const s = structuredClone(require(path.join(__dirname, "..", "..", "tests", "fixtures", "espn", file)));
+function recording(LEAGUE, file, summary = null) {
+  const s = structuredClone(summary ?? require(path.join(__dirname, "..", "..", "tests", "fixtures", "espn", file)));
   const event = String(s._recorded?.event ?? "401872958");
   s._recorded = { ...s._recorded, league: LEAGUE, event };
   for (const c of s.header.competitions[0].competitors) {
@@ -125,7 +128,7 @@ function recording(LEAGUE, file) {
   return { s, event };
 }
 
-async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", game = null, reddit = false, over = null, seasons = [], also = [] } = {}) {
+async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", game = null, reddit = false, over = null, seasons = [], also = [], from: fromAt = null, threads = null, summary = null, before = null } = {}) {
   let into = asked;
   const SP = SPORTS[which];
   if (!SP) throw new Error(`no recording for ${which}: ${Object.keys(SPORTS).join(", ")}`);
@@ -133,7 +136,7 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", gam
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL || "")) throw new Error("sport-live-fixture runs against a local database only");
   await cleanup(pool);
   const fx = await fixture.up(pool);
-  const { s, event } = recording(LEAGUE, game ?? SP.file);
+  const { s, event } = recording(LEAGUE, game ?? SP.file, summary);
   const comp = s.header.competitions[0];
   const homeC = comp.competitors.find((c) => c.homeAway === "home");
   const awayC = comp.competitors.find((c) => c.homeAway === "away");
@@ -166,6 +169,8 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", gam
     const r = await alex.call("POST", `/api/sports/start?couch=${fx.couchId}`, { league: LEAGUE, team: teams[0].id, games: [event], game: g, tell: false, bots: 2 });
     if (r.status !== 200) throw new Error(`couldn't start ${g} on the game: ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
   }
+  // before: more made while it's still to come, by whoever calls this (watch-along-game.js: the couch's calls and squares).
+  if (before) await before({ league: LEAGUE, event, teams, couchId: fx.couchId, headers });
   // The other seasons the couch plays it on (`seasons`), each with a game of alex's, before kickoff as production's were.
   const others = {};
   for (const kind of seasons) {
@@ -184,6 +189,7 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", gam
   const b = bounds(s, sport);
   // Over: its last play `over` minutes ago, so its replay is past the end (the whole recording) and it's final.
   if (over != null) into = (b.end - b.first) / MIN + over;
+  if (fromAt != null) into = (fromAt - b.first) / MIN;
   const from = b.first + into * MIN;
   const kickoff = new Date(Date.now() - into * MIN).toISOString();
   const done = over != null ? sport.reduce(sport.timeline(s), b.end, teams.map((t) => t.id)) : null;
@@ -236,6 +242,11 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", gam
       comments: { [tid]: list, [tid2]: list2 },
       upTo: () => r.at(),
     });
+    headers["x-gys-reddit"] = rd.url;
+  }
+  // threads: real ones, at their own times (watch-along-game.js: { id, sub, title, comments }), as Reddit answers them.
+  if (threads) {
+    rd = await fakeReddit.start({ threads: threads.map((t) => ({ id: t.id, sub: t.sub, title: `Game Thread: ${teams[1].short} at ${teams[0].short}`, created: b.first - 10 * MIN })), comments: Object.fromEntries(threads.map((t) => [t.id, t.comments])), upTo: () => r.at() });
     headers["x-gys-reddit"] = rd.url;
   }
   return {
