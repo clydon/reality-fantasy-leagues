@@ -80,3 +80,8 @@ next-env.d.ts
 
 # The wall's replays (src/lib/server/play-wall.ts): a couch's own names, made by its page, never committed
 /.what-ifs/
+
+# gameyourshow.com/play as built (scripts/play/build.js)
+/.play/
+/.play2/
+/.play-check/

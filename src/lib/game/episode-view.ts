@@ -1267,7 +1267,7 @@ export function teamNightWords(
   if (t.nights) return aloneNight(t, me, extra);
   const tied = t.rows.some((r) => r !== me && r.after.place === me.after.place);
   const at = placeWords(me.after.place, tied).toLowerCase();
-  // A game's first results: nobody had a place before them (head to head, everyone 0-0: lane 6 part 52; points, nobody's any: BACKLOG 672),
+  // A game's first results: nobody had a place before them (head to head, everyone 0-0: lane 6 part 52; points, nobody's any: BACKLOG 675),
   // so the place alone, never "Down to 2nd".
   const fresh = part.match ? t.rows.every((r) => r.before.place === t.rows[0].before.place) : t.rows.every((r) => r.before.total === 0);
   const change = fresh ? at : me.after.place < me.before.place ? `up to ${at}` : me.after.place > me.before.place ? `down to ${at}` : `still ${at}`;

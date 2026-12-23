@@ -56,7 +56,8 @@ export async function holdWindows(leagues: string[], o: { providers?: SportsProv
     leagues.map(async (league) => {
       const key = `${o.tag ?? ""}|${league}`;
       const hit = memo.get(key);
-      if (hit && now - hit.at < KEEP_MS) {
+      // (Either way round: a local world's clock can go back.)
+      if (hit && Math.abs(now - hit.at) < KEEP_MS) {
         out[league] = new Date(hit.from).toISOString();
         return;
       }

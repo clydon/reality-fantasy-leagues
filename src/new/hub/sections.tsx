@@ -47,6 +47,7 @@ import { useNextGame } from "./sports-day";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { plateRows, verbOf, type PlateRow } from "./plate-rows";
 import { someNamed } from "@/lib/game/people-named";
+import { moveHref } from "./move-href";
 import { movesByDue, nextShow, revealing, showOfMove } from "./next-show";
 
 export { movesByDue, nextShow, showOfMove };
@@ -150,14 +151,7 @@ export function StatusLine({ home }: { home: Home }) {
 
 // ---------- Up next ----------
 
-/** Where the plate's move goes in one tap (the design round's step 7): its own page (the draft room, waivers, the blind draft), else
- *  the show with that move's sheet open (show/dock.tsx reads `?moves=`), else the show (its strip). */
-export function moveHref(m: Move, seasonId: string): string {
-  const card = moveCard(m, seasonId, false);
-  if (card.href) return card.href;
-  if (card.tab) return `${paths.show(seasonId, "tonight")}?moves=${card.tab}&game=${m.leagueId}`;
-  return paths.show(seasonId, "tonight");
-}
+export { moveHref };
 
 /** A sport's games of yours on Home's hero: each with how it stands as the league's Games tab says it (held, only what you've seen), and
  *  whether it's over. */

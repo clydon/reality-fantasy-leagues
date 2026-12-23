@@ -1,0 +1,117 @@
+/* The hub stage's motion (local development only: docs/design-round/hub-j-shape.md, round 3): transforms and opacity, under half a second a
+   move. What loops says someone is there now or a clock is running out, and nothing else does. */
+/* The stage's type past the house's steps: what a show says over its picture, a thing someone said, and the display sizes. */
+.hs-lead { font-size: 20px; font-weight: 700; line-height: 1.2; }
+.hs-quote { font-size: 22px; font-weight: 600; line-height: 1.22; letter-spacing: -0.012em; }
+.hs-23 { font-size: 23px; }
+.hs-24 { font-size: 24px; }
+.hs-25 { font-size: 25px; }
+.hs-26 { font-size: 26px; }
+.hs-27 { font-size: 27px; }
+.hs-28 { font-size: 28px; }
+.hs-30 { font-size: 30px; }
+.hs-34 { font-size: 34px; }
+.hs-44 { font-size: 44px; }
+.hs-50 { font-size: 50px; }
+.hs-53 { font-size: 53px; }
+.hs-54 { font-size: 54px; }
+.hs-58 { font-size: 58px; }
+.hs-88 { font-size: 88px; }
+.hs-96 { font-size: 96px; }
+.hs-104 { font-size: 104px; }
+.hs-116 { font-size: 116px; }
+.hs-250 { font-size: 250px; }
+.hs-12 { font-size: 12px; }
+.hs-17 { font-size: 17px; }
+@keyframes hs-breathe {
+  0%, 100% { transform: scale(0.86); opacity: 0.25; }
+  50% { transform: scale(1); opacity: 0.85; }
+}
+.hs-breathe { animation: hs-breathe 2.4s ease-in-out infinite; }
+@keyframes hs-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+.hs-blink { animation: hs-blink 1.6s ease-in-out infinite; }
+@keyframes hs-roll {
+  from { transform: translateY(70%); opacity: 0; }
+}
+.hs-roll { animation: hs-roll 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+/* A score thrown across: in from the left edge, held, out to the right. */
+@keyframes hs-sweep {
+  0% { transform: translateX(-102%); }
+  18% { transform: none; }
+  82% { transform: none; }
+  100% { transform: translateX(102%); }
+}
+.hs-sweep { animation: hs-sweep 2.4s cubic-bezier(0.7, 0, 0.18, 1) both; }
+/* Someone finished an episode: their face steps up, over and down onto the next one. */
+@keyframes hs-step {
+  0% { transform: translate(var(--hs-from), 0); }
+  45% { transform: translate(calc(var(--hs-from) * 0.42), -22px) scale(1.22); }
+  100% { transform: none; }
+}
+.hs-step { animation: hs-step 0.48s cubic-bezier(0.45, 0, 0.2, 1) both; }
+.hs-before { transform: translate(var(--hs-from), 0); }
+@keyframes hs-land {
+  from { transform: scale(0.9); opacity: 0.9; }
+  to { transform: scale(2.1); opacity: 0; }
+}
+.hs-land { animation: hs-land 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.42s both; }
+@keyframes hs-in {
+  from { opacity: 0; transform: translateX(var(--hs-dx, 28px)); }
+}
+.hs-in { animation: hs-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes hs-fade {
+  from { opacity: 0; }
+}
+.hs-fade { animation: hs-fade 0.36s ease both; }
+@keyframes hs-out {
+  to { opacity: 0; }
+}
+@keyframes hs-rise {
+  from { opacity: 0; transform: translateY(22px); }
+}
+.hs-rise { animation: hs-rise 0.44s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes hs-leave {
+  to { opacity: 0; transform: translateX(-34px); }
+}
+.hs-leave { animation: hs-leave 0.3s cubic-bezier(0.5, 0, 0.9, 0.4) both; }
+
+/* Near and far: as a show's picture crosses the phone its background lags and its figure keeps pace, so the title between them has room
+   round it. Browsers without scroll timelines (and reduced motion) show it still. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    @keyframes hs-far {
+      from { transform: translateY(-22px) scale(1.06); }
+      to { transform: translateY(22px) scale(1.06); }
+    }
+    @keyframes hs-near {
+      from { transform: translateY(8px) scale(1.06); }
+      to { transform: translateY(-8px) scale(1.06); }
+    }
+    @keyframes hs-far-top {
+      from { transform: none; }
+      to { transform: translateY(70px); }
+    }
+    @keyframes hs-mid-top {
+      from { transform: none; }
+      to { transform: translateY(44px); }
+    }
+    [data-depth="band"] { view-timeline: --band block; }
+    [data-depth="band"] .hs-far { animation: hs-far linear both; animation-timeline: --band; }
+    [data-depth="band"] .hs-near { animation: hs-near linear both; animation-timeline: --band; }
+    [data-depth="top"] .hs-far { animation: hs-far-top linear both; animation-timeline: scroll(root); animation-range: 0 520px; }
+    [data-depth="top"] .hs-mid { animation: hs-mid-top linear both; animation-timeline: scroll(root); animation-range: 0 520px; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hs-breathe, .hs-blink { animation: none; opacity: 0.8; }
+  .hs-roll, .hs-in, .hs-step { animation: none; }
+  .hs-leave { animation: hs-out 0.2s both; }
+  .hs-rise { animation: hs-fade 0.2s both; }
+  .hs-t { transition: none !important; }
+  .hs-land { display: none; }
+  .hs-before { transform: none; }
+  .hs-sweep { animation: hs-fade 0.2s ease both; }
+}

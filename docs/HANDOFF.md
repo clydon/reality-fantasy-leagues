@@ -375,7 +375,7 @@ Newest first. The plan or archive section named holds the detail.
   cards on for the later half. Migrations 0488 and 0496; CARDS_FORMAT 35; nine kept reads at 2. A read made at your own moment on a sports game is kept apart from one made live, once a request too
   (league-read.ts, season-games.ts). Head to head, Team battle, Race and Twist start with replacements on. **At its release** the hourly job starts opening drafts at their set time and reminding about twists by itself
   (part 19). Three faults of release 4's own are fixed here, a commit each: a tap dropped after a scroll (kept-reads.tsx), blank answers on a season's Calls, a draft's read stamping what the page shares.
-  **Next, the main session's:** GitHub's master (only docs/BACKLOG.md clashes), redesign's part 21 and the sports redesign's live-test fixes on top, the long checks, the release. Left: BACKLOG 674.
+  **Next, the main session's:** GitHub's master (only docs/BACKLOG.md clashes), redesign's part 21 and the sports redesign's live-test fixes on top, the long checks, the release. Left: BACKLOG 677.
 - **Settle by hand, built, waiting on its proof on a copy** (2026-12-22, branch `settle-by-hand` from `release-3`; for after it). An answer is judged by what the episode had when it came, so a result decided on the
   desk no longer sends the rest of an older episode out of the games: [PLAN-results-settle.md](PLAN-results-settle.md), "Two looks after final"; `check-settle-order.js`. No migration.
 - **Release 3, merged** (2026-12-22, branch `release-3`, folder rfl-nba): release 2.1 with the new Episodes tab (`tonight-motion`) and every stat (`episodes-round`) as one branch. The doors between

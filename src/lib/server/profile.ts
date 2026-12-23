@@ -250,6 +250,12 @@ export async function saveSettings(
     args.push(id);
     sets.push(`hub_couch = $${args.length}`);
   }
+  if ("hub" in body) {
+    // Which hub they see (0497): Channels, or null for today's Home.
+    if (body.hub !== null && body.hub !== "channels") throw new HttpError(400, "hub must be channels or null");
+    args.push(body.hub);
+    sets.push(`hub = $${args.length}`);
+  }
   if ("theme" in body) {
     if (!isTheme(body.theme)) throw new HttpError(400, "theme must be night, studio or phone");
     args.push(body.theme);

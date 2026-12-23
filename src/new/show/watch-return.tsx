@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ChevronUp, X } from "lucide-react";
-import { clockAt, runtimeText, type Clock } from "@/lib/game/watch-along";
+import { clockAt, runtimeText, seenSince, type Clock } from "@/lib/game/watch-along";
+import { useHome } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { ShowArt } from "../ui/show-bar";
@@ -14,7 +15,9 @@ import { floorOf } from "../ui/toast";
 // tab bar on every screen (the music apps' mini-player): the show's art, Watching along with the episode and its clock moving on,
 // and a line along its top that fills as the episode goes. A tap goes back in, where the clock is as if you'd never left
 // (watch-along.tsx restores it); X lets it go (the episode's spot stays for its own Start). One at a time: the last one started.
-// Kept on this phone (localStorage), like the spot itself.
+// Kept on this phone (localStorage), like the spot itself. One of an episode you've since said you've seen is over, whichever phone said it
+// (the user, 2026-12-22: started from Tonight's big button, left, the show then set to Ep 7, and "Watching along · Ep 5" stayed, its clock
+// running): the bar goes by itself, and comes back with an Undo. One put on again, having seen it, stays.
 
 /** The watch along that's going, as its layer last wrote it. */
 export type WatchingNow = {
@@ -30,6 +33,8 @@ export type WatchingNow = {
   show: { name: string; artUrl: string | null };
   /** When it was written (a paused one long left is let go). */
   savedAt: number;
+  /** You'd seen the episode already when it began: put on again. (One written before this was kept doesn't say.) */
+  again?: boolean;
 };
 
 const KEY = "gys-watching";
@@ -114,9 +119,12 @@ function Bar({ v, pathname }: { v: WatchingNow; pathname: string }) {
   const [now, setNow] = useState(() => Date.now());
   const [floor, setFloor] = useState(0);
   const running = v.clock.since !== null && !v.ad;
+  const home = useHome();
+  const over = seenSince(v, home.data?.shows.find((s) => s.seasonId === v.seasonId));
   // The clock moves on each second while it runs, and the bar finds the top of whatever holds the bottom of this screen (a tab bar,
   // a page's own bar) as it changes.
   useEffect(() => {
+    if (over) return;
     const look = () => {
       setNow(Date.now());
       setFloor(floorOf(ref.current));
@@ -129,12 +137,12 @@ function Bar({ v, pathname }: { v: WatchingNow; pathname: string }) {
       clearInterval(t);
       window.removeEventListener("resize", look);
     };
-  }, [pathname]);
+  }, [pathname, over]);
   // Over (its clock ran past the episode's end) or long left: let it go.
   useEffect(() => {
     if (stale(v, now)) writeWatching(null);
   }, [v, now]);
-  if (stale(v, now)) return null;
+  if (over || stale(v, now)) return null;
   const at = clockAt(v.clock, now);
   const share = Math.min(1, at / Math.max(1, v.runtimeMs));
   const state = v.ad ? "Ad break" : running ? null : "Paused";

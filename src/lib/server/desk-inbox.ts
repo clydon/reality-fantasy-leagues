@@ -10,16 +10,18 @@ import { openReports } from "./desk-reports";
 import { andList } from "./desk-seats";
 import { hasSchedule, seasonSchedules, upNext } from "./schedule";
 import { deskNotices } from "./show-changes";
+import { episodesLeft } from "./watched-results";
 import { signupMode, WAITING } from "./way-in";
 
 // The desk's Inbox (docs/PLAN-new-design.md step 6b part 2; docs/PLAN-desk-parity.md step 2, the mock's desk-inbox.js).
 // Needs you is one list, most urgent first, each with its kind and the page that deals with it: a dispute the couches
 // couldn't settle (and a phase start to confirm, something new they split on), a couch nobody runs, a season airing with no
 // schedule, one whose own schedule has no run of one of our usual's kinds (the research pattern, 2026-10-29: "Survivor 51 has
-// no Bingo run", with a one-tap Add), a cast not sent to its games, accounts waiting to get in, reports, a suggested rulebook
-// fix, a rulebook nobody else has checked, a show added by name. Dealing with one on its page clears it here, and from the tab's count. Staged
-// results never come here (decision 7): results settle by sources, and only disputes reach the desk. Coming up is the week
-// as a rundown: each airing season's next episode, when, and how its results come in (Autopilot, ESPN or the couches).
+// no Bingo run", with a one-tap Add), an episode our bot has stopped looking up by itself (watched-results.ts), a cast not sent
+// to its games, accounts waiting to get in, reports, a suggested rulebook fix, a rulebook nobody else has checked, a show added
+// by name. Dealing with one on its page clears it here, and from the tab's count. Staged results never come here (decision 7):
+// results settle by sources, and only disputes reach the desk. Coming up is the week as a rundown: each airing season's next
+// episode, when, and how its results come in (Autopilot, ESPN or the couches).
 // Classic's To do (admin-home.tsx) listed results to review, casts to approve, formats in draft, reports and airing seasons
 // with no schedule, and Coming up with "research N h later"; what the desk leaves behind is in the plan's As built.
 
@@ -135,6 +137,20 @@ async function disputes(): Promise<InboxItem[]> {
     .sort((a, b) => b.newest - a.newest)
     .slice(0, 20)
     .map((o) => o.item);
+}
+
+/** The episodes of a show somebody watches or plays that our bot has stopped looking up by itself, with no results from anyone
+ *  (watched-results.ts): it found nothing four times over, or its games are past it. One item a season and reason. */
+async function missedEpisodes(now: Date): Promise<InboxItem[]> {
+  const eps = (ns: number[]) => `Episode${ns.length === 1 ? "" : "s"} ${andList(ns.map(String))}`;
+  const them = (ns: number[]) => (ns.length === 1 ? "it" : "them");
+  return (await episodesLeft(now)).flatMap((s) => {
+    const item = (ns: number[], title: string, line: string): InboxItem[] => (ns.length ? [{ kind: "usual", title: `${s.season}: ${title}`, line, href: `/desk/season/${s.seasonId}/e/${ns[0]}` }] : []);
+    return [
+      ...item(s.notFound, `our bot couldn't find ${eps(s.notFound)}`, `Four look-ups over days found nothing · fill ${them(s.notFound)} in on the episode's page`),
+      ...item(s.past, `${eps(s.past)} ${s.past.length === 1 ? "has" : "have"} no results`, `Its games are past ${them(s.past)}, so filling ${them(s.past)} in could change scores people have seen · yours to do on the episode's page`),
+    ];
+  });
 }
 
 /** A phase that starts when the show says so (or when N are left), on an airing season, once something says it's begun. */
@@ -256,9 +272,10 @@ async function waiting(): Promise<InboxItem[]> {
 /** Only what needs the admin: the community and its couches handle the rest. Most urgent first. */
 export async function inbox(now = new Date()): Promise<Inbox> {
   const usual = await usualSchedule(pool);
-  const [split, fixes, phases, notices, stranded, week, casts, people, reports, lacking] = await Promise.all([
+  const [split, fixes, missed, phases, notices, stranded, week, casts, people, reports, lacking] = await Promise.all([
     disputes(),
     uncheckedFixes(),
+    missedEpisodes(now),
     phaseStarts(),
     deskNotices(),
     strandedCouches(),
@@ -268,7 +285,7 @@ export async function inbox(now = new Date()): Promise<Inbox> {
     openReports(20),
     lackingUsual(usual),
   ]);
-  const items: InboxItem[] = [...fixes, ...split, ...phases];
+  const items: InboxItem[] = [...fixes, ...split, ...missed, ...phases];
   // Something new the couches split on, or that couldn't go in on its own (step 6c part 2).
   for (const n of notices) {
     items.push({ kind: "change", title: `${n.season}: something new in Episode ${n.episode}?`, line: `${n.line ?? "The couches split"} · "${n.note.slice(0, 80)}"`, href: n.rulebookId ? `/desk/rulebook/${n.rulebookId}` : `/desk/season/${n.seasonId}` });

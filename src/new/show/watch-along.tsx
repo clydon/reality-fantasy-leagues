@@ -358,6 +358,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const me = useMe().id;
   const refreshBingo = useRefreshBingo();
   const [saved] = useState(() => readSaved(seasonId, n));
+  // Seen already as it's put on (everything is, for someone who sees results as they come): said with the way back into it, so saying
+  // you've seen it is only ever the end of one you hadn't.
+  const [again] = useState(() => show.seenThrough == null || show.seenThrough >= n);
   // Back in from the return bar (watch-return.tsx; the user, 2026-12-02: "the most likely thing is to continue as if the show never
   // paused"): no Start, its clock as you left it, running on through the time away. Opened any other way, the Start asks (Carry on
   // first). Together, the night's session has the clock.
@@ -677,7 +680,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       const c = clockRef.current;
       const t = Date.now();
       writeSaved(seasonId, n, { at: clockAt(c, t), mode, clock: c, ad: adRef.current, runtimeMs: runtimeRef.current, savedAt: t, lagMs: lagAt(lagRef.current, t) });
-      writeWatching({ seasonId, episode: n, planId, clock: c, ad: adRef.current, runtimeMs: runtimeRef.current, tag, show: { name: showName, artUrl }, savedAt: t });
+      writeWatching({ seasonId, episode: n, planId, clock: c, ad: adRef.current, runtimeMs: runtimeRef.current, tag, show: { name: showName, artUrl }, savedAt: t, again });
     };
     keep();
     const t = setInterval(keep, 10_000);
@@ -685,7 +688,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       clearInterval(t);
       keep();
     };
-  }, [phase, mode, seasonId, n, clock, ad, lag, runtimeMs, planId, tag, showName, artUrl]);
+  }, [phase, mode, seasonId, n, clock, ad, lag, runtimeMs, planId, tag, showName, artUrl, again]);
 
   // Your clock, kept for the couch (who's on now): written whenever it starts, pauses, goes to an ad break or moves, a moment after
   // (so a few taps of +10s are one write). Alone, nothing's kept.

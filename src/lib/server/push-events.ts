@@ -2,6 +2,7 @@ import { calledOf } from "@/lib/game/cast-name.js";
 import StateLogic from "@/lib/game/state-logic.js";
 import type { Castaway, LeagueState } from "@/lib/game/types";
 import { foldFor, isFolded, byAuthorMark } from "@/lib/game/chat-fold";
+import { restToCome } from "@/lib/season-fill";
 import { startWord } from "@/lib/sports/make-game";
 import { surname } from "@/lib/sports/matchup-game";
 import { stampCastProps } from "./cast-props";
@@ -276,8 +277,11 @@ export async function notifyDraftNudge(leagueId: string, playerId: string, byNam
  * The words are the guard's for each reader: someone who has seen the episode (or sees results straight away) hears who went
  * home; anyone else only that results are in, to reveal when they've watched. In a waivers league both end with when the week
  * these results opened processes ("Waivers process Tue 5:00 PM PDT."): every week, to everyone, in the reader's own zone.
+ *
+ * `reached`: results nobody asked for (the clock's own look-up of an old episode, watched-results.ts), told only to people who have come to
+ * it: they've revealed the one before it.
  */
-export function notifyEpisodeResults(leagueId: string, state: LeagueState, epId: string, actorUserId: string | null) {
+export function notifyEpisodeResults(leagueId: string, state: LeagueState, epId: string, actorUserId: string | null, { reached }: { reached?: boolean } = {}) {
   const ep = state.episodes.find((e) => e.id === epId);
   const stage = ep ? StateLogic.resultsStage(ep) : null;
   if (!ep || !stage) return;
@@ -306,7 +310,9 @@ export function notifyEpisodeResults(leagueId: string, state: LeagueState, epId:
       const told = await keysOf(reader.userId, [R, F]);
       const kind = early ? (told.size ? null : "early") : told.has(F) ? null : told.has(R) ? "final" : "both";
       if (!kind) return null;
-      const sees = (await markOf(reader.userId, ls.seasonId, leagueId)) >= n;
+      const mark = await markOf(reader.userId, ls.seasonId, leagueId);
+      if (reached && mark < n - 1) return null;
+      const sees = mark >= n;
       const waiver = kind === "final" ? "" : await resultsLine(pool, state, n, reader.tz);
       // "Ep 6", number first: a phone cuts a notification's title after a dozen letters or so (the user, 2026-11-01). Before your
       // reveal nothing spoils (the game-type plan's rule `held`): that results are ready, and in how many of your games.
@@ -1429,7 +1435,7 @@ export function notifyBingoCall(o: { seasonId: string; episode: number; couchId:
  */
 /**
  * An episode's results someone asked our bot to look up (research-asks.ts; db/bot-research.js settleAsk): they hear as each one
- * comes in, or that it couldn't be found. No names, so the words are the same whether or not they've seen it. One per ask
+ * comes in, or that it couldn't be found (looked up again by itself later: watched-results.ts, with no more said). No names, so the words are the same whether or not they've seen it. One per ask
  * (asking again after a failure is a new one); on the phone, each replaces the season's last.
  */
 export function notifyResearched(o: { userId: string; seasonId: string; episode: number; askedAt: Date; ok: boolean; found: number | null }) {
@@ -1451,7 +1457,7 @@ export function notifyResearched(o: { userId: string; seasonId: string; episode:
           body: found ? `${label} · ${found === 1 ? "1 result" : `${found} results`}. The ${w.peopleTab} tab counts them now.` : `${label} · Nothing it found was sure enough to count.`,
           next: `/show/${o.seasonId}/cast`,
         }
-      : { title: `${ep}: couldn't find its results`, body: `${label} · Our bot asked twice. Try again from the ${w.episodesTab} tab.`, next: episodePage(o.seasonId, o.episode) };
+      : { title: `${ep}: couldn't find its results`, body: `${label} · Our bot looks again by itself later. Or try now from the ${w.episodesTab} tab.`, next: episodePage(o.seasonId, o.episode) };
     return {
       userIds: [o.userId],
       seasonId: o.seasonId,
@@ -1460,9 +1466,9 @@ export function notifyResearched(o: { userId: string; seasonId: string; episode:
   });
 }
 
-/** Getting it ready (season-fill.ts): everything's in for a show someone added (its rules, cast and every aired episode), told
- *  once, to whoever added it, in place of a notification an episode. */
-export function notifyReady(o: { userId: string; seasonId: string; episodes: number }) {
+/** Getting it ready (season-fill.ts): it's done for a show someone added (its rules, cast and the aired episodes), told once, to whoever
+ *  added it, in place of a notification an episode. `full`: how many of the `episodes` are in; the rest come in later, by themselves. */
+export function notifyReady(o: { userId: string; seasonId: string; episodes: number; full: number }) {
   notifyAfter("researchDone", async () => {
     const { rows } = await pool.query(
       "SELECT s.name AS show_name, s.episode_term, ss.season_number FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1",
@@ -1471,12 +1477,18 @@ export function notifyReady(o: { userId: string; seasonId: string; episodes: num
     if (!rows[0]) return null;
     const label = seasonLabel(rows[0].show_name, rows[0].season_number);
     const w = showWords({ episode: rows[0].episode_term });
+    const seen = ", each there once you've seen it";
     return {
       userIds: [o.userId],
       seasonId: o.seasonId,
       message: {
         title: `${label} is ready`,
-        body: o.episodes ? `All ${o.episodes} ${o.episodes === 1 ? w.episode.toLowerCase() : w.episodes.toLowerCase()} are in, each there once you've seen it.` : "Its rules and cast are in.",
+        body:
+          o.full < o.episodes
+            ? restToCome(o.full, o.episodes, w, seen)
+            : o.episodes
+              ? `All ${o.episodes} ${o.episodes === 1 ? w.episode.toLowerCase() : w.episodes.toLowerCase()} are in${seen}.`
+              : "Its rules and cast are in.",
         // No one episode's news: the tab opens on the last one they've seen, or the first.
         next: `/show/${o.seasonId}/episodes`,
         tag: `ready-${o.seasonId}`,

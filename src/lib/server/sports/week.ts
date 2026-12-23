@@ -38,6 +38,8 @@ export interface WeekGame {
   sides: WeekSide[];
   /** Who shows it ("FOX"), the first national network the scoreboard lists. */
   network: string | null;
+  /** The city, where neither team is at home ("Munich"). */
+  place?: string;
   /** The line in words before it starts ("LAC by 3": matchup.ts lineWords), never the book's name. */
   line: string | null;
   /** Its time isn't set yet (docs/PLAN-casual-backend.md 1.6): the card says its day and TBD, never a made-up time. */
@@ -90,6 +92,7 @@ function gameOf(e: SportsEvent): WeekGame | null {
     note: e.note,
     sides,
     network: e.networks?.[0] ?? null,
+    ...(e.place ? { place: e.place } : {}),
     line: e.state === "pre" ? lineWords(e.odds?.details) : null,
     clock: e.state === "in" ? (e.clock ?? null) : null,
     tbd: e.tbd === true,

@@ -110,7 +110,10 @@ function nightState(show: ShowData, open: Move[]): StripState | null {
       // every move, the replacement's included, as Tonight's Before you watch counts them (BACKLOG 290: "1 to set \u00b7 Replace Carter"
       // read as if the replacement were the one); the replacement then says its own time.
       const line = join([`${late.length + rest.length}\u00a0to\u00a0set`, ...rest]);
-      return { tone: "due", tag, title: `Before you start watching${cap ? ` · locks ${lockTime(cap)}` : ""}`, line, open: opens, night };
+      // As a button (the reveal's end, where the condition alone said nothing to do): the first of them, and how many more.
+      const more = late.length + rest.length - 1;
+      const act = `${tag} · ${words(late)[0].replace(/\u00a0/g, " ")}${more ? ` · ${more} more ${more === 1 ? "move" : "moves"}` : ""}`;
+      return { tone: "due", tag, title: `Before you start watching${cap ? ` · locks ${lockTime(cap)}` : ""}`, act, line, open: opens, night };
     }
     // Two games at different paces: the open one is named, the locked one has its padlock.
     const openKinds = [...new Set(groups.filter((g) => !g.locked && g.kind !== "replace").map((g) => g.kind))];
@@ -146,7 +149,7 @@ export function lineupStrip(show: ShowData, g: GameView): StripState | null {
   const tag = epName(show.words, L.episode, "tag");
   const lineup = { tab: "lineup" as const, leagueId: g.leagueId };
   const until = g.ownPace || g.late?.episode === L.episode ? "Change it until you start watching" : (L.locksAt ?? L.airsAt) ? `Change it until ${lockTime(Date.parse((L.locksAt ?? L.airsAt)!))}` : "Change it until it airs";
-  // An athlete by surname, a castaway by first name (BACKLOG 672: "Avery, Blake, Cameron start" on a sport's).
+  // An athlete by surname, a castaway by first name (BACKLOG 675: "Avery, Blake, Cameron start" on a sport's).
   const names = L.starters.map((id) => (isSport(show) ? castName(faceIn(g, id), g) : first(faceIn(g, id)?.name ?? ""))).filter(Boolean);
   if (can === 0) return { tone: "due", tag, title: replace ? `No one left to start · ${replace}` : "No one left to start", line: replace ? (isSport(show) ? "Claim replacements in Waivers" : "Choose who comes in") : null, href: owed.length ? waivers : undefined };
   if (L.starters.length < can) {
@@ -165,6 +168,12 @@ const isSport = (show: ShowData) => show.header?.show.kind === "sport";
 const dueMoves = (show: ShowData, ms: Move[]): DueMove[] => ms.map((m) => ({ ...m, title: moveCard(m, show.header?.seasonId ?? "", false, false, show.words.episode, show.words.names).title }));
 const moreIn = (show: ShowData, k: number) => (k > 0 && isSport(show) ? ` · ${k} more` : "");
 const moreLine = (show: ShowData, line: string | null, k: number) => (k > 0 && !isSport(show) ? [line, `${k} more ${k === 1 ? "move" : "moves"}`].filter(Boolean).join(" · ") : line);
+
+/** Whether revealing episode `n` would lock a move of yours still to make: one for it open until you've watched it (a late one, or a seat's at
+ *  its own pace), or a game at your own pace waiting on its draft, its teams or its replacements. */
+export const locksUnset = (show: ShowData, n: number): boolean =>
+  show.moves.some((m) => isRequired(m) && !!m.late && (m.episode ?? n) <= n) ||
+  (show.play ?? []).some((g) => !!g.yourRole && ((catchingUpIn(g) && !movedIn(g) && g.catchUp!.week <= n) || !!paceMove(g, String, { draftHref: "", waiversHref: "" })?.due));
 
 /** What the strip says, or null for no strip. Pure: the show as Tonight reads it. */
 export function stripState(show: ShowData): StripState | null {

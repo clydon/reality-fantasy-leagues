@@ -277,14 +277,14 @@ let subWas = null;
         await pg.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
         await pg.waitForTimeout(3500);
         await shot(name);
-        if (name === "tonight-one" && (await pg.locator("[data-start-alt]").count())) {
-          await pg.locator("[data-start-alt]").click();
+        if (name === "tonight-one" && (await pg.locator("[data-start-seen]").count())) {
+          await pg.locator("[data-start-seen]").click();
           await pg.waitForTimeout(900);
           await shot("tonight-one-alt");
           await closeSheet();
         }
         if (name === "tonight-one") {
-          // Sam, three behind with the results in: Catch up, or Watched some already? (the picker first).
+          // Sam, three behind with the results in: Watch Episode 4, or I've seen up to… (the picker first).
           const sb = await open({ user: fixture.username("sam"), pass: fixture.PASSWORD, width, height: 844, motion: "off" });
           closers.push(sb.close);
           await sb.page.context().addInitScript(() => document.addEventListener("DOMContentLoaded", () => {
@@ -295,8 +295,8 @@ let subWas = null;
           await sb.page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "load" });
           await sb.page.waitForTimeout(3500);
           await sb.page.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-tonight-several.png`), fullPage: FULL });
-          if (await sb.page.locator("[data-start-alt]").count()) {
-            await sb.page.locator("[data-start-alt]").click();
+          if (await sb.page.locator("[data-start-upto]").count()) {
+            await sb.page.locator("[data-start-upto]").click();
             await sb.page.waitForTimeout(900);
             await sb.page.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-tonight-upto.png`) });
           }

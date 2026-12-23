@@ -154,6 +154,14 @@ still can't start a sports game.
 - **A season at its own pace shows a tournament through the catch-up route**, not the shield: `POST /api/sports/shown` alone leaves the
   page on "Show TOUR Championship's results" (the world's `--shown` does both).
 
+## Channels (the hub) and a held score
+
+- `src/lib/hub/sports.ts` is what Home may say of a game. A held one is "on" by the clock alone (`runsFor`), never by the league's word: don't
+  hand it a state it can't say. The schedule's part of the week (`part=schedule`) has none, and a score's is asked by its game's id once it's told.
+- To see any real day as it stood: `hub-i-world.js up --stage=G3` (or `--now`, tonight) with `.ui-atlas/hub-dev.sh`'s stand-in, `espn-at.js`: the real
+  ESPN put back to the world's minute, plays, scores, clock and records. `.ui-atlas/espn-at/ahead.json` runs one game on. The server keeps a game it
+  has once read as over: restart it to go back.
+
 ## Testing on the tape
 
 docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup", has the commands. What has bitten:

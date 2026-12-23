@@ -269,7 +269,7 @@ export function Tour({ home, hub, solo }: { home: Home | undefined; hub: CouchHu
         // Real results waiting on the replay's show, past the episode it replays: the reveal step says they stay sealed.
         const waiting = replay ? home.shows.find((s) => s.seasonId === replay.seasonId)?.results?.reveal?.episode : null;
         const sealed = replay && waiting && waiting !== replay.n ? { now: waiting, replays: replay.n } : null;
-        const steps = onHome(tourSteps({ solo, reminders, show: practice?.name ?? null, replay: !!replay, sealed, moves, flip }));
+        const steps = onHome(tourSteps({ solo, reminders, show: practice?.name ?? null, replay: !!replay, sealed, moves, flip, channels: hub?.getAttribute("data-hub") === "channels" }));
         setRun({ steps, reminders, practice, replay, demo: demoOf(home) });
         // Asked for (your picture's menu, Settings): heard, so the next Home doesn't play it again.
         clearTourAsk();

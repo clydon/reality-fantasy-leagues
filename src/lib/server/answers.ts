@@ -1440,7 +1440,7 @@ export async function revealAnswers(h: GameHere, seasonId: string, n: number): P
   const d = await readQuestions(r, n);
   const photo = (id: string) => d.cast.find((c) => c.id === id)?.photo ?? null;
   const nameOf = (id: string) => d.cast.find((c) => c.id === id)?.name ?? (d.groups ?? []).find((g) => g.id === id)?.name ?? "";
-  // A person by what they go by (cast-name.js), an athlete by surname (only a sport's roster gives last names: BACKLOG 672), a group by
+  // A person by what they go by (cast-name.js), an athlete by surname (only a sport's roster gives last names: BACKLOG 675), a group by
   // its whole name.
   const athletes = d.cast.some((c) => c.last);
   const firstOf = (id: string) => {

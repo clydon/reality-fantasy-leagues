@@ -21,6 +21,19 @@ five lines and takes about 8 minutes; the full output is in `~/.gys/releases/<co
 - **A migration that changes data:** rehearse it first on a Neon branch of production (`scripts/rehearse-migrations.js`, the
   clipboard window in `.session-loop/`). A migration that only adds is run by the release itself.
 
+## A release tried here
+
+What no development server shows: how the built app behaves in production, reached at one address while it listens at another. Every release
+that touches a link the app sends out, a redirect, sign-in or a cookie is tried this way before it goes up (docs/HOSTING.md, 2026-12-22 9:14 PM):
+
+```
+bash scripts/server/try-release.sh up ~/.gys/releases/gys-<commit>-x64.tgz 3142      # Docker, on this folder's local database
+BASE=http://127.0.0.1:3142 node scripts/dev-test/check-episode-ask.js                # ChatGPT's link home, and where it lands
+bash scripts/server/try-release.sh down 3142
+```
+
+A check that signs in several times wants `keep: true` (scripts/dev-test/browser.js): production lets three sign-ins through every ten seconds.
+
 ## What the release does
 
 1. **Builds** the commit in a Linux container (`build.sh`): Next's standalone server (`NEXT_OUTPUT=standalone`), the embedding model,
@@ -29,6 +42,15 @@ five lines and takes about 8 minutes; the full output is in `~/.gys/releases/<co
    `/opt/gys/current` at it, restarts `gys-app` and waits for `/api/me` to answer. If it doesn't, the server goes back to the release
    before by itself. The server keeps three releases. Caddy holds requests during the few seconds of the restart.
 3. **Checks** the public site: `/welcome` (200) and `/api/me` (401 signed out).
+
+## Caddy's own file
+
+`scripts/server/Caddyfile` isn't in a release: it's put live by itself, only when it changes. `bash scripts/server/caddy.sh` shows what would change
+and whether Caddy takes it; `--go` puts it there, and puts the old one back if the site doesn't answer.
+
+**gameyourshow.com/play** is a folder in the release (`/opt/gys/current/play`, made by `scripts/play/build.js`), handed out by Caddy without the app.
+A rollback takes it back too. A release with no such folder has no such page: the app answers its own 404. [RELEASE-PLAY.md](RELEASE-PLAY.md) says
+how to turn it off alone.
 
 ## When something's wrong
 

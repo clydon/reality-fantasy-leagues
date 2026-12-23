@@ -7,7 +7,9 @@ import type { EpisodeRow } from "@/lib/server/season-episodes";
 import type { CastFace, CastStat, GameView, SeasonStats } from "../../data";
 import { latestSeen } from "../../show/night";
 import type { ShowData } from "../../screens/show-space";
-import { boxMoment, castGame, finalWords, shortMoment } from "./words";
+import { boxMoment, boxWords, castGame, finalWords, saysWhat, shortMoment, usuallyLeave, type BoxWords } from "./words";
+import { leans } from "@/lib/game/moment-mark";
+import { namesIn, writtenAbout, type Named } from "@/lib/game/recap-text";
 import { glanceOf } from "@/lib/game/glance";
 import { glanceHow } from "@/lib/game/modules";
 
@@ -48,6 +50,11 @@ export interface Lab {
   /** A 2.0: each seen episode's standout, for a show (or a week) with nobody leaving: who scored most by the show's own rulebook that
    *  episode, and their rarest moment in it. Never past your mark. */
   standouts: Record<number, { name: string; photo: string | null; moment: string | null; momentLong: string | null; points: number }>;
+  /** Each seen episode's write-up's own person, and the words that name them, where the results have nobody: from the write-ups you've seen
+   *  and the season's cast, both read already. */
+  about: Record<number, { name: string; photo: string | null; words: BoxWords }>;
+  /** People usually leave this show, by what you've seen of it: a night nobody did is worth saying. */
+  leaves: boolean;
 }
 
 const castOf = (play: GameView[] | null, stats: CastStat[] | null, tribes: Map<string, string | null>): LabCast[] => {
@@ -127,7 +134,22 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
     moments: momentsOf(extra.book ?? null, n ?? 0),
     short: calledBy(extra.book?.cast ?? extra.stats ?? []),
     standouts: standoutsOf(extra.book ?? null, n ?? 0),
+    about: aboutsOf(seen, extra.book?.cast ?? extra.stats ?? cast),
+    leaves: usuallyLeave(seen),
   };
+}
+
+/** Who each seen episode's write-up is about, for the ones where nobody left (words.ts stripBox: a standout still comes first). */
+function aboutsOf(seen: EpisodeRow[], people: (Named & { photo: string | null })[]): Lab["about"] {
+  const known = namesIn(seen.map((e) => e.summary ?? ""));
+  return Object.fromEntries(
+    seen.flatMap((e) => {
+      if (e.out?.length || !(e.headline || e.summary)) return [];
+      const who = writtenAbout(e, people, known);
+      const words = who && boxWords(who.line, who);
+      return words ? [[e.number, { name: who.name, photo: people.find((c) => c.name === who.name)?.photo ?? null, words }] as const] : [];
+    })
+  );
 }
 
 /** The night's moments by episode: each stat anyone had in it, who had it, the rarest first (immunity and reward are the episode's
@@ -160,7 +182,7 @@ const calledBy = (cast: CastStat[]): Record<string, string> => Object.fromEntrie
 function standoutsOf(book: SeasonStats | null, mark: number): Lab["standouts"] {
   if (!book) return {};
   const name = new Map(book.stats.map((s) => [s.key, s.name]));
-  const short = new Map(book.stats.map((s) => [s.key, shortMoment(s.name, s.short)]));
+  const short = new Map(book.stats.map((s) => [s.key, shortMoment(s.name, s.short && leans(s.short) ? saysWhat(s.name) : s.short)]));
   // How many had each stat each episode: the rarer, the more it says about the night.
   const seen = new Map<string, number>();
   for (const c of book.cast) for (const [ep, key] of c.events ?? []) if (ep <= mark) seen.set(`${ep}:${key}`, (seen.get(`${ep}:${key}`) ?? 0) + 1);

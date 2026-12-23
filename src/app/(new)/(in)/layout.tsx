@@ -55,6 +55,7 @@ export default async function SignedInLayout({ children }: { children: React.Rea
     impersonating: !!(session.session as { impersonatedBy?: unknown }).impersonatedBy,
     impersonatingUntil: (session.session as { impersonatedBy?: unknown }).impersonatedBy ? new Date(session.session.expiresAt).toISOString() : null,
     face,
+    hub: face?.hub ?? null,
   };
   // The couch sheets (switch, details, invite, start, join, leave: step 9), the watching ones (Add a show, where you are:
   // step 10), Start a game (step 10 part 2b), planned nights (step 11 part 3), React with a GIF (docs/PLAN-gif-reactions.md), Call it and the couch's

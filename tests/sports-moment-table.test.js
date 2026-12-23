@@ -220,3 +220,24 @@ test("a period's own end play ends it, on your own clock and at your moment (the
   assert.ok(endsPeriod("end-period") && endsPeriod("end-of-half") && endsPeriod("period-end"));
   assert.ok(!endsPeriod("end-delay") && !endsPeriod("period-start") && !endsPeriod(null));
 });
+
+test("walked off with the clock running, you're where you left it, not where the clock ran on to by itself (lane 6 parts 64 and 65)", () => {
+  const { behindAt } = jiti("../src/lib/sports/moment-table.ts");
+  const { momentsFrom, seenAt } = jiti("../src/lib/sports/moment-read.ts");
+  const MIN = 60_000;
+  const now = Date.parse("2026-12-20T20:00:00Z");
+  // Left two hours ago, 90 minutes behind, the clock running; the game ended an hour ago. By itself the clock is past the end by now.
+  const wall = now - 120 * MIN;
+  const at = wall - 90 * MIN;
+  const clock = { mode: "synced", at, wall, running: true };
+  const place = { mode: "synced", moment: at, wall, running: true };
+  const finalAt = now - 95 * MIN;
+  assert.equal(behindAt(clock, place, finalAt, now), false, "the clock alone says he's past it");
+  assert.equal(seenAt(place, now), wall);
+  assert.equal(behindAt(clock, place, finalAt, seenAt(place, now)), true);
+  const row = { event: "1", episode: 5, clock, place, taped: false, startsAt: now - 400 * MIN, finalAt };
+  assert.equal(momentsFrom([row], now).before, 4, "his picks wait");
+  // Seen with it up ten minutes ago, he's watching: his clock counts to now. No place kept: the clock's own word.
+  assert.equal(seenAt({ wall: now - 10 * MIN }, now), now);
+  assert.equal(seenAt(null, now), now);
+});

@@ -14,6 +14,7 @@ import type { GameView, WeekProgress } from "@/lib/game/game-view";
 import type { HowItWorks } from "@/lib/game/formats/rulebook-describe";
 import type { SeasonEpisodes, SeasonReveal } from "@/lib/server/season-episodes";
 import type { ArchivedGame, SeasonRecord } from "@/lib/server/season-games";
+import type { FirstSport } from "@/lib/server/sports/first";
 import type { ResultGame, SportPick, SportResult } from "@/lib/server/sports/results";
 import type { SeasonStats } from "@/lib/server/season-stats";
 import type { LeagueTable, PlayerGame } from "@/lib/server/sports/leaders";
@@ -274,6 +275,11 @@ export interface HomeShow extends SeasonHeader {
   seenIt: number | null;
   upNext: UpNext | null;
   latestAired: number;
+  /** When that one came out; when you took the show up, last moved on in it, and finished it (0497). */
+  latestAt?: string | null;
+  startedAt?: string;
+  movedAt?: string | null;
+  finishedAt?: string | null;
   games: GameRef[];
   /** Who's set for the next episode, per game of yours here with a weekly move. */
   progress: (WeekProgress & { leagueId: string })[];
@@ -305,6 +311,8 @@ export interface Couch {
     /** The shows they share where they're behind the latest episode and haven't been on since it aired (the design round's
      *  step 7: maybe up to date, maybe not). */
     away?: string[];
+    /** When their mark last moved on in each, this last week's (0497). */
+    moved?: Record<string, string>;
   }[];
   games: GameRef[];
   /** The seasons its games are on, newest first ("Survivor 51"), for its line in the switcher. */
@@ -314,13 +322,14 @@ export interface Couch {
 export interface CouchShow extends SeasonHeader {
   upNext: UpNext | null;
   latestAired: number;
+  latestAt?: string | null;
   week: WeekEpisode[];
 }
 
 export interface Home {
   /** You: your face, and your Appearance (step 15 part 4); whether you've seen the first-time tour (docs/PLAN-first-time-tour.md);
    *  whether you share Where I am (What your couch sees), for your own person sheet. */
-  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; theme: Theme; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; champClosed?: string[]; hidden?: number };
+  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; theme: Theme; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; hub?: string | null; champClosed?: string[]; hidden?: number };
   couches: Couch[];
   shows: HomeShow[];
   /** The couches' shows you don't follow (step 10: The couch is watching); who watches each is in the couches' members. */
@@ -417,8 +426,44 @@ const HOME_KEY = ["new-design", "home"] as const;
 /** The home read, saying the time zone this phone is in (kept so a push says your time: step 15 part 2). */
 const homeUrl = () => `/api/me/home?tz=${encodeURIComponent(phoneTimeZone())}`;
 
+/** What came with the home read for Channels' first paint that no other read of the page's says: the real game each of my sports games is on, and
+ *  whether I hold scores. Used till those reads are in. */
+const FIRST_SPORT = ["new-design", "first-sport"] as const;
+export const useFirstSport = () => useQueryClient().getQueryData<Pick<FirstSport, "on" | "holds">>(FIRST_SPORT);
+
+/**
+ * The home read. On Channels, a phone with none of its sport yet says so, and what the page would ask next comes with the answer
+ * (lib/server/sports/first.ts): each part is put where its own hook looks, so the page goes up on this one read. What the phone has already
+ * stays, and days that weren't all in their time are asked for again behind the page.
+ */
+async function readHome(client: QueryClient, hub: string | null | undefined): Promise<Home> {
+  const has = client.getQueryCache().findAll({ queryKey: ["new-design", "sports-schedule"] }).some((q) => q.queryKey.length > 4 && q.state.data !== undefined);
+  const { first, ...home } = await get<Home & { first?: FirstSport }>(`${homeUrl()}${hub === "channels" && !has ? `&first=${readCouch() ?? 1}` : ""}`);
+  if (first) {
+    const put = (key: unknown[], data: unknown, fresh = true) => {
+      if (client.getQueryData(["new-design", ...key]) === undefined) client.setQueryData(["new-design", ...key], data, fresh ? undefined : { updatedAt: 0 });
+    };
+    put(first.couchId ? ["couch-teams", first.couchId] : ["your-teams"], first.follows);
+    put(["sports-schedule", first.from, first.leagues.join(), first.to], first.week, first.fresh);
+    for (const n of first.nows) put(["league-now", n.league], n);
+    put(["team-pictures"], first.pictures);
+    client.setQueryData(FIRST_SPORT, { on: first.on, holds: first.holds });
+  }
+  return home;
+}
+
 export function useHome() {
-  const q = useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), staleTime: 60_000 });
+  const client = useQueryClient();
+  const me = useMeMaybe();
+  const q = useQuery({
+    queryKey: HOME_KEY,
+    queryFn: () => {
+      // The switch as it was last heard: from a home read (or Settings) since the page opened, else from the page itself.
+      const was = client.getQueryState<Home>(HOME_KEY);
+      return readHome(client, was?.data && was.dataUpdatedAt > performance.timeOrigin ? was.data.user.hub : me?.hub);
+    },
+    staleTime: 60_000,
+  });
   for (const s of q.data?.shows ?? []) noteCalled(s.called);
   return q;
 }
@@ -654,10 +699,11 @@ async function chatSend<T = unknown>(url: string, method: "POST" | "PATCH" | "DE
   return out as T;
 }
 
-/** Post to the couch's chat about this show: Share this, the reveal's Post to the couch, and the composer. */
-export async function postToCouch(seasonId: string, couchId: string, text: string, gif?: GifHit): Promise<ChatLine> {
+/** Post to the couch's chat about this show: Share this, the reveal's Post to the couch, and the composer. `about`: the episode a question
+ *  from Home is about. */
+export async function postToCouch(seasonId: string, couchId: string, text: string, gif?: GifHit, about?: number): Promise<ChatLine> {
   // A GIF goes as Watch along's do: its kept fields only (no preview), checked on the server (0156).
-  const body = gif ? { gif: { id: gif.id, url: gif.url, w: gif.w, h: gif.h, title: gif.title } } : { text };
+  const body = gif ? { gif: { id: gif.id, url: gif.url, w: gif.w, h: gif.h, title: gif.title } } : { text, about };
   return (await chatSend<{ message: ChatLine }>(chatUrl(seasonId, couchId), "POST", body)).message;
 }
 
@@ -1500,7 +1546,7 @@ function useStoredCouch(): string | null {
  * before the home is in, and almost always the one the hub opens on. While the home is still coming, its hub, On now and teams are
  * asked for at once, under the keys the hub's sections read, so they wait on one round trip, not two. Once the home is in, nothing.
  */
-export function useEarlyCouchReads(home: Home | undefined) {
+export function useEarlyCouchReads(home: Home | undefined, /** On Channels my teams come with the home read (readHome). */ channels = false) {
   const stored = useStoredCouch();
   const early = home ? null : stored;
   useCouchHub(early);
@@ -1508,7 +1554,7 @@ export function useEarlyCouchReads(home: Home | undefined) {
   // The sports reads the strip's week waits on (the couch's teams, your games), unless this phone knows nothing of yours is a sport
   // (the last home's `sports`, kept as a hint: someone with no sports asks neither).
   const maybeSports = sportsHint() !== false;
-  useCouchTeams(maybeSports ? early : null);
+  useCouchTeams(maybeSports && !channels ? early : null);
   useMySportsGames(!!early && maybeSports);
   const sports = home?.sports;
   useEffect(() => {
@@ -1762,6 +1808,19 @@ export function useAfterTheme() {
   );
 }
 
+/** After choosing which Home you see: the home's copy, so Home is that one the next time it's drawn. `saved`: what Channels opens on is asked for
+ *  there and then, so it's on the phone by the time they're back on Home. */
+export function useAfterHub() {
+  const qc = useQueryClient();
+  return useCallback(
+    (hub: "channels" | null, saved = false) => {
+      qc.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, user: { ...h.user, hub } } : h));
+      if (saved && hub) void qc.fetchQuery({ queryKey: HOME_KEY, queryFn: () => readHome(qc, hub) }).catch(() => {});
+    },
+    [qc]
+  );
+}
+
 export const profileApi = {
   /** Any of your name, colour, AI, spoiler setting, a notification moment, What your couch sees or Appearance; answers the profile
    *  as it now is. */
@@ -1776,6 +1835,7 @@ export const profileApi = {
     notify?: { moment: MomentId; on: boolean } | { chat: ChatMode };
     sharing?: { preset: SharePreset } | Partial<Sharing>;
     theme?: Theme;
+    hub?: "channels" | null;
   }) => sendJson<Profile>("/api/me/profile", "PUT", body),
   /** Your picture, already made small (256 by 256). Answers its version. */
   picture: async (image: Blob): Promise<{ picture: number }> => {
@@ -2049,6 +2109,41 @@ export function useAiredEpisodes(seasonId: string | null) {
 
 /** After adding, following or moving where you are: everything moves on (the hub, the show, what you can see). */
 export const useAfterWatching = useAfterReveal;
+
+/**
+ * I've seen it, on Home (Channels): where you are on a show you only watch moves to episode `n` at once and is saved behind it, with
+ * everything read again after. One that doesn't save is put back, and throws. Answers the way back (Undo), which does the same.
+ */
+export function useStepMark() {
+  const client = useQueryClient();
+  const after = useAfterWatching();
+  return useCallback(
+    (seasonId: string, n: number) => {
+      const was = client.getQueryData<Home>(HOME_KEY)?.shows.find((s) => s.seasonId === seasonId);
+      const put = (x: Partial<HomeShow>) => {
+        // A home read on its way already says the mark from before.
+        void client.cancelQueries({ queryKey: HOME_KEY });
+        client.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, shows: h.shows.map((s) => (s.seasonId === seasonId ? { ...s, ...x } : s)) } : h));
+      };
+      const before: Partial<HomeShow> = { seenThrough: was?.seenThrough ?? n - 1, movedAt: was?.movedAt, finishedAt: was?.finishedAt };
+      const now = new Date().toISOString();
+      const to: Partial<HomeShow> = { seenThrough: n, movedAt: now, finishedAt: was?.status === "completed" && n >= was.latestAired ? now : was?.finishedAt };
+      const move = async (x: Partial<HomeShow>, back: Partial<HomeShow>) => {
+        put(x);
+        try {
+          await watching.follow(seasonId, { seenThrough: x.seenThrough! });
+        } catch (e) {
+          put(back);
+          throw e;
+        } finally {
+          void after();
+        }
+      };
+      return { saved: move(to, before), back: () => move(before, to) };
+    },
+    [client, after]
+  );
+}
 
 // ---- the TV guide (step 11; guide.ts): Hide from guide. The guide itself comes with the home read; nothing polls. ----
 
@@ -2922,14 +3017,23 @@ export function useLeagueSlates(league: string | null) {
  * nothing of a result, so it keeps half an hour (and on this phone between visits: kept-reads.tsx). The hub's; its results come
  * last (useSportsScores, through sports/week-scores.ts).
  */
-export function useSportsSchedule(from: string | null, leagues: string[], enabled = true) {
+export function useSportsSchedule(from: string | null, leagues: string[], enabled = true, o: { kept?: boolean; to?: string } = {}) {
+  const { kept, to } = o;
   const extra = [...new Set(leagues)].sort().join(",");
+  const qc = useQueryClient();
+  /** The newest one here of the same leagues, whatever day it's from. */
+  const other = () =>
+    qc
+      .getQueryCache()
+      .findAll({ queryKey: ["new-design", "sports-schedule"] })
+      .filter((q) => q.queryKey[3] === extra && q.state.data !== undefined && typeof q.queryKey[2] === "string" && !!from && q.queryKey[2] <= from)
+      .sort((a, b) => String(b.queryKey[2]).localeCompare(String(a.queryKey[2])))[0]?.state.data as SportsWeek | undefined;
   return useQuery({
-    queryKey: ["new-design", "sports-schedule", from, extra],
-    queryFn: () => get<SportsWeek>(`/api/sports/week?part=schedule&${from ? `from=${from}&` : ""}also=${encodeURIComponent(extra)}`),
+    queryKey: ["new-design", "sports-schedule", from, extra, ...(to ? [to] : [])],
+    queryFn: () => get<SportsWeek>(`/api/sports/week?part=schedule&${from ? `from=${from}&` : ""}${to ? `to=${to}&` : ""}also=${encodeURIComponent(extra)}`),
     enabled: enabled && !!extra,
     staleTime: 30 * 60_000,
-    placeholderData: keepPreviousData,
+    placeholderData: (was: SportsWeek | undefined) => was ?? (kept ? other() : undefined),
   });
 }
 
@@ -2938,7 +3042,7 @@ export function useSportsSchedule(from: string | null, leagues: string[], enable
  * (shown, or with hiding off), and only once `enabled` (the page is up: scores come last). A change of the games keeps the results
  * already in until the new ones land.
  */
-export function useSportsScores(leagues: string[], from: string | null, to: string | null, events: string[], enabled = true) {
+export function useSportsScores(leagues: string[], from: string | null, to: string | null, events: string[], enabled = true, begun: string[] = []) {
   const extra = [...new Set(leagues)].sort().join(",");
   const ids = [...new Set(events)].sort().join(",");
   return useQuery({
@@ -2946,6 +3050,8 @@ export function useSportsScores(leagues: string[], from: string | null, to: stri
     queryFn: () => get<{ games: GameResult[] }>(`/api/sports/week?part=scores&from=${from}&to=${to}&also=${encodeURIComponent(extra)}&events=${encodeURIComponent(ids)}`),
     enabled: enabled && !!extra && !!ids && !!from && !!to,
     staleTime: 60_000,
+    // Each minute while one of `begun` isn't over.
+    refetchInterval: (q) => (q.state.data && begun.some((id) => q.state.data!.games.find((g) => g.id === id)?.state !== "post") ? 60_000 : false),
     placeholderData: keepPreviousData,
     retry: 1,
   });

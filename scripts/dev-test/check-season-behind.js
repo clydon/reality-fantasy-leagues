@@ -1,5 +1,5 @@
 // Dev-only check: a season scored by a sport's stats, read by someone behind live on one of its games on their own clock (lane 6 part
-// 64, BACKLOG 673: the season's page said "72.6 so far" beside that game's "Score hidden"). Every read that counts the season (its
+// 64, BACKLOG 676: the season's page said "72.6 so far" beside that game's "Score hidden"). Every read that counts the season (its
 // games, its game's page, your results in the league: Home's row and the Games sheet) must say what the watch along's read says at
 // that moment (sports-at-read.js: `?at=&event=`), never what's live; a clock paused and left holds its own game; watched as if live,
 // the game counts nothing; shown, or live again, everything's back.

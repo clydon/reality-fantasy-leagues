@@ -14,8 +14,8 @@ export interface OwnFace {
   picture: number | null;
 }
 /** With it, how many times something you'd been shown was hidden from you again (0493): the phone shows the pages it kept only while it's
- *  the same (src/new/kept-reads.tsx). */
-export type OwnFaceRead = OwnFace & { hidden: number };
+ *  the same (src/new/kept-reads.tsx). And which hub is theirs (0497), so the first paint is of the right one. */
+export type OwnFaceRead = OwnFace & { hidden: number; hub: string | null };
 
 /**
  * Everyone on your couches (and you), each one's face as drawn, and their first names: one animal each, as the home read draws them
@@ -45,7 +45,7 @@ export async function readOwnFace(userId: string): Promise<OwnFaceRead | null> {
   try {
     const [{ rows }, near] = await Promise.all([
       pool.query(
-        `SELECT s.colour, (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture, (SELECT count(*) FROM user_hidden_again h WHERE h.user_id = u.id)::int AS hidden
+        `SELECT s.colour, s.hub, (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture, (SELECT count(*) FROM user_hidden_again h WHERE h.user_id = u.id)::int AS hidden
            FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id LEFT JOIN user_pictures p ON p.user_id = u.id WHERE u.id = $1`,
         [userId]
       ),
@@ -53,7 +53,7 @@ export async function readOwnFace(userId: string): Promise<OwnFaceRead | null> {
     ]);
     const r = rows[0];
     if (!r) return null;
-    return { colour: (r.colour as string | null) ?? null, face: near.drawn.get(userId) ?? null, picture: r.picture != null ? Number(r.picture) : null, hidden: Number(r.hidden) };
+    return { colour: (r.colour as string | null) ?? null, face: near.drawn.get(userId) ?? null, picture: r.picture != null ? Number(r.picture) : null, hidden: Number(r.hidden), hub: (r.hub as string | null) ?? null };
   } catch {
     return null;
   }

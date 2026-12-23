@@ -49,7 +49,7 @@ export const GET = apiRoute(async (req) => {
   if (!redditOn(base)) return NextResponse.json({ ...empty, subs }, { headers: { "Cache-Control": "public, s-maxage=600" } });
   const picked = await picksFor(gameKey(league, teams, at));
   const has = new Set(picked.map((p) => p.sub.toLowerCase()));
-  const threads = withPicks(picked, await Promise.all(subs.filter((s) => !has.has(s.toLowerCase())).map((s) => findThread(s, at, names, base).catch(() => null))));
+  const threads = withPicks(picked, await Promise.all(subs.filter((s) => !has.has(s.toLowerCase())).map((s) => findThread(s, { league, teams, names, startsAt: at }, base).catch(() => null))));
   const parts = partsOf(q);
   if (parts) {
     const best = (await Promise.all(threads.map((t) => bestComments(t, parts, base).catch(() => [])))).flat().sort((a, b) => a.at - b.at);

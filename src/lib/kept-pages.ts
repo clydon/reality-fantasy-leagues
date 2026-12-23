@@ -50,14 +50,14 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
   "couch-games": 1,
   // A sport's game page: which of its week's games a season is on, then the game's card (sport-game-page.tsx).
   "episode-games": 1,
-  fill: 1,
+  fill: 2,
   start: 1,
 };
 
 /** Home's reads, numbered the same way (kept apart, in localStorage, so Home is there before the first paint). */
 export const HOME_READS: Readonly<Record<string, number>> = {
-  home: 2,
-  "couch-hub": 1,
+  home: 3,
+  "couch-hub": 2,
   "on-now": 1,
   "couch-teams": 1,
   "your-teams": 1,
@@ -65,8 +65,8 @@ export const HOME_READS: Readonly<Record<string, number>> = {
   "sports-held": 2,
   "sports-recordings": 1,
   "sports-results": 2,
-  "sports-week": 2,
-  "sports-schedule": 2,
+  "sports-week": 3,
+  "sports-schedule": 3,
   "league-now": 1,
   // A pick's own numbers, live, on Home's rows (sports/results.tsx useLiveYards).
   "matchup-game": 1,

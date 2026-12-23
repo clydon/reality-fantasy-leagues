@@ -347,8 +347,9 @@ export async function checkResults(user: SessionUser, seasonId: string, nIn: unk
           [season.show_id, season.number, n]
         );
         const heldPayload = stored[0]?.payload?.castaways?.length ? stored[0].payload : null;
-        // Looked up again, an answer with nobody out says so, as it would when it's filed (never when it's unsure who).
-        const whole = (list: Fact[]) => (fresh && !fresh.clash.length ? (withNobodyOut(list.map((f) => ({ ...f, castawayName: f.name }) as unknown as SubmittedFact), { exitMethods: data?.exitMethods }) as unknown as Fact[]).map((f) => ({ ...f, name: f.name ?? "", eventType: f.eventType ?? null, method: f.method ?? null, units: f.units ?? null, juryVotes: f.juryVotes ?? null, postMerge: !!f.postMerge })) : list);
+        // Looked up again, an answer with nobody out says so, as it would when it's filed (never when it's unsure who): its link names who
+        // left with a code, and one for nobody.
+        const whole = (list: Fact[]) => (fresh && !fresh.clash.length ? (withNobodyOut(list.map((f) => ({ ...f, castawayName: f.name }) as unknown as SubmittedFact), { exitMethods: data?.exitMethods }, true) as unknown as Fact[]).map((f) => ({ ...f, name: f.name ?? "", eventType: f.eventType ?? null, method: f.method ?? null, units: f.units ?? null, juryVotes: f.juryVotes ?? null, postMerge: !!f.postMerge })) : list);
         const items = async (payload: unknown): Promise<Fact[]> =>
           whole((await researchItems(pool, seasonId, ctx as never, payload)).map((i) => ({
             kind: i.kind,

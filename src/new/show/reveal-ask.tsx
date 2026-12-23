@@ -7,7 +7,7 @@ import type { ShowData } from "../screens/show-space";
 import { useWakeLock } from "../ui/keep-awake";
 import { usePushedPage } from "../ui/page";
 import { Btn } from "../ui/parts";
-import { BusyBits, useHeld } from "../ui/busy";
+import { BusyBits, secondTap, useHeld } from "../ui/busy";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { lacksResults } from "./episode-ask";
@@ -78,11 +78,12 @@ export function RevealAsk({
 }
 
 /** A reveal's Yes: while its write is under way it keeps its colour, the app's busy band crosses it (ui/busy.tsx) and a tap does
- *  nothing; the page is held (every other tap, Back and Escape do nothing and ping it) until the write settles. */
+ *  nothing; the page is held (every other tap, Back and Escape do nothing and ping it) until the write settles. The second tap of a double
+ *  one on the button that asked isn't an answer. */
 export function BusyYes({ busy, off = false, label, onClick, tone = "ink", className = "mt-4", data = { "data-watched-yes": true, "data-reveal-yes": true } }: { busy: boolean; /** Blocked while another button's reveal waits. */ off?: boolean; label: string; onClick: () => void; tone?: "ink" | "optional" | "must"; className?: string; data?: Record<`data-${string}`, string | boolean> }) {
   const held = useHeld(busy);
   return (
-    <Btn tone={tone} wide={!className.includes("flex-1")} className={`relative ${busy ? "nd-held" : ""} ${className}`} {...data} disabled={off} aria-busy={busy || undefined} aria-disabled={busy || undefined} data-busy={busy || undefined} onClick={() => !busy && onClick()}>
+    <Btn tone={tone} wide={!className.includes("flex-1")} className={`relative ${busy ? "nd-held" : ""} ${className}`} {...data} disabled={off} aria-busy={busy || undefined} aria-disabled={busy || undefined} data-busy={busy || undefined} onClick={() => !busy && !secondTap() && onClick()}>
       <BusyBits {...held} />
       <span className="relative">{label}</span>
     </Btn>
@@ -165,10 +166,13 @@ export function WatchedSheet({
     setBusy(true);
     try {
       await watching.follow(seasonId, { seenThrough: n });
-      await after();
-      // The reveal first, then the ask closes (the reveal's own ask for a link tells a Yes from a Not yet by it).
+      // Read while the ask waits, so it opens on its first card (one that didn't come is asked for again by its screen, which says so).
+      await prefetchReveal(seasonId, show.couch?.id ?? null, n).catch(() => {});
+      // The reveal first, then the ask closes (the reveal's own ask for a link tells a Yes from a Not yet by it), and the page's reads
+      // under it: what moved there plays once it can be seen.
       onReveal();
       onOpenChange(false);
+      void after();
       toast(`You're up to ${epName(w, n, "long")}`, {
         undo: async () => {
           // Not watched after all: nothing about it stays open (its reveal, the GIF sheet over it).

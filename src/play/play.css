@@ -1,0 +1,40 @@
+/* gameyourshow.com/play's styles (scripts/play/build.js): the app's tokens and roles (src/app/globals.css) with the page's own fonts, and the
+   guests round's motion (the lab imports motion.css too). What nothing on the page uses is dropped as it's built. */
+@font-face {
+  font-family: "Archivo Play";
+  src: url("./fonts/archivo.woff2") format("woff2");
+  font-weight: 400 900;
+  font-stretch: 62% 100%;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Archivo Play";
+  src: url("./fonts/archivo-italic.woff2") format("woff2");
+  font-weight: 800 900;
+  font-stretch: 62% 125%;
+  font-style: italic;
+  font-display: swap;
+}
+:root {
+  --font-archivo: "Archivo Play", "Arial Narrow", Arial, sans-serif;
+  --font-plex-mono: ui-monospace, monospace;
+  color-scheme: dark;
+}
+html, body { background: #06080c; margin: 0; -webkit-text-size-adjust: 100%; }
+::selection { background: rgba(255, 255, 255, 0.28); }
+input { caret-color: #fff; }
+
+.nd-press { transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.nd-press:active { transform: scale(0.98); }
+
+/* The sheet: up from the foot, as the app's. */
+.play-sheet::backdrop { background: rgba(4, 6, 10, 0.62); }
+.play-sheet[open] { animation: play-up 0.38s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.play-sheet[open]::backdrop { animation: gl-fade 0.2s ease both; }
+@keyframes play-up { from { transform: translateY(100%); } }
+@media (max-height: 720px) { .play-face { zoom: 0.7; } }
+@media (prefers-reduced-motion: reduce) {
+  .play-sheet[open] { animation: gl-fade 0.2s ease both; }
+  .nd-press { transition: none; }
+}

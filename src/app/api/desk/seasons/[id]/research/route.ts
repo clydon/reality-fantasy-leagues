@@ -3,6 +3,7 @@ import { apiRoute } from "@/lib/server/api-route";
 import { requireDesk } from "@/lib/server/desk";
 import { setSeasonBot } from "@/lib/server/desk-bot";
 import { deskResearch } from "@/lib/server/desk-research";
+import { siteOf } from "@/lib/server/site";
 
 // A season's Research and the bot (docs/PLAN-desk-parity.md step 4, part 4a): GET the page (it polls while a run asks or
 // waits, and takes over a queue its driver let go of); POST a change to its schedule, `{ on }` (Autopilot), `{ schedule }`
@@ -16,7 +17,7 @@ export const maxDuration = 300;
 export const GET = apiRoute(async (req, { params }: { params: Promise<{ id: string }> }) => {
   await requireDesk(req);
   const { id } = await params;
-  return NextResponse.json(await deskResearch(id, new URL(req.url).origin));
+  return NextResponse.json(await deskResearch(id, siteOf(req)));
 });
 
 export const POST = apiRoute(async (req, { params }: { params: Promise<{ id: string }> }) => {

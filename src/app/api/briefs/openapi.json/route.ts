@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
+import { siteOf } from "@/lib/server/site";
 
 // The action schema for the Game Your Show custom GPT (docs/custom-gpt.md): one call, fetch a brief by
 // its code. Import it in the GPT editor from https://www.gameyourshow.com/api/briefs/openapi.json.
 export function GET(req: Request) {
-  const origin = new URL(req.url).origin;
+  const origin = siteOf(req);
   return NextResponse.json({
     openapi: "3.1.0",
     info: { title: "Game Your Show briefs", version: "1.0.0", description: "Fetches the instructions for one Game Your Show task." },

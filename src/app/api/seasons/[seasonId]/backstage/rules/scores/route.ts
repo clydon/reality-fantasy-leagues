@@ -6,6 +6,7 @@ import { backstageScope } from "@/lib/server/backstage";
 import { anyLockedDown, FROZEN } from "@/lib/server/backstage-games";
 import { HttpError } from "@/lib/server/db";
 import { askOurScores, ourScores, ourScoresPrompt, pasteOurScores, putAwayOurScores, settleOurScores } from "@/lib/server/our-scores";
+import { siteOf } from "@/lib/server/site";
 
 // Backstage › Scoring rules › What scores (docs/PLAN-rulebook-research.md, stage two; src/lib/server/our-scores.ts): on the
 // couch's own copy of the rulebook, for a Commissioner. GET the state (`?prompt=1`: the question, for Ask an AI's chat links
@@ -25,7 +26,7 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ seasonId
   const url = new URL(req.url);
   const scope = await backstageScope(user, seasonId, url.searchParams.get("couch"));
   if (url.searchParams.get("prompt")) return NextResponse.json(await ourScoresPrompt(scope));
-  return NextResponse.json(await ourScores(scope, url.origin));
+  return NextResponse.json(await ourScores(scope, siteOf(req)));
 });
 
 export const POST = apiRoute(async (req, { params }: { params: Promise<{ seasonId: string }> }) => {
@@ -37,7 +38,7 @@ export const POST = apiRoute(async (req, { params }: { params: Promise<{ seasonI
   if (body.action !== "paste" && (await anyLockedDown(scope.games.map((g) => g.leagueId)))) throw new HttpError(409, FROZEN);
   switch (body.action) {
     case "ask":
-      return NextResponse.json(await askOurScores(scope, { bot: botFor(req), origin: url.origin }));
+      return NextResponse.json(await askOurScores(scope, { bot: botFor(req), origin: siteOf(req) }));
     case "paste":
       return NextResponse.json(await pasteOurScores(scope, body.answer));
     case "settle":

@@ -1,11 +1,12 @@
 "use client";
 
 import { clockFor } from "../clock";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCouchHub, useCurrentCouch, useEarlyCouchReads, useHome, type Couch, type CouchHub, type Home } from "../data";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { openStartGame } from "../couch/start-game";
+import { Channels, ChannelsLoading, hasChannels } from "../hub/channels/channels";
 import { CouchPages, MoreOnTheCouch } from "../hub/couch-pages";
 import { GuidePage, OnTvRow } from "../hub/guide";
 import { ProfileSheet } from "../hub/profile";
@@ -53,10 +54,11 @@ export function HomeScreen() {
   const home = useMemo(() => (read && practiceReveal ? withPracticeReveal(read, practiceReveal) : read), [read, practiceReveal]);
   const couch = useCurrentCouch(home);
   // The couch's reads alongside the home's, not after it (data.ts).
-  useEarlyCouchReads(read);
+  useEarlyCouchReads(read, me.hub === "channels");
   const { data: hub } = useCouchHub(couch?.id ?? null);
   const asked = useSearchParams().get("hub");
   const [profile, setProfile] = useState(false);
+  const openProfile = useCallback(() => setProfile(true), []);
   const shape = home && home.couches.length === 0 ? "solo" : asked === "grow" || asked === "focus" ? asked : asked === "new" || grows(couch, me.id) ? "grow" : "focus";
   const newCouch = asked === "new" || (asked !== "grow" && (!couch || couch.games.length === 0));
   // BACKLOG 471 (12): one colour each for the couch's people on Home, and two letters where two share one (two blues, two F's on Your
@@ -81,6 +83,25 @@ export function HomeScreen() {
     window.history.replaceState(window.history.state, "", window.location.pathname);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startAsked, ready]);
+  // Which Home is theirs (user_settings.hub, 0497: Settings, Appearance): Channels, one show filling the phone (docs/PLAN-hub.md), unless
+  // nobody here watches a show yet; the layout's own read says it before the home's is in, so neither shows in the other's place. A look
+  // asked for by address (`?hub=`) is today's.
+  // (Or nothing of theirs is on after all, a sport out of season and no show: known only once their sport's reads are in. Until they add one.)
+  const [none, setNone] = useState<Home["shows"] | null>(null);
+  const onNone = useCallback(() => setNone(read?.shows ?? null), [read]);
+  const channels = !error && !asked && !(none && none.length === home?.shows.length) && (home ? (home.user.hub ?? null) : (me.hub ?? null)) === "channels" && (!home || hasChannels(home, couch));
+  if (channels)
+    return (
+      <div className="pb-[110px]" data-hub={home ? "channels" : undefined}>
+        <LookProvider look={look}>
+          {home ? <Channels home={home} couch={couch} hub={hub} onProfile={openProfile} onNone={onNone} /> : <ChannelsLoading />}
+          <Tour home={home} hub={hub} solo={shape === "solo"} />
+        </LookProvider>
+        <ProfileSheet open={profile} onOpenChange={setProfile} me={me} couch={couch} hub={hub} />
+        <CouchPages home={home} couch={couch} hub={hub} />
+        {home && <GuidePage home={home} couch={couch} />}
+      </div>
+    );
   return (
     <div className="pb-[110px]" data-hub={home ? shape : undefined}>
       <TopBar me={me} onProfile={() => setProfile(true)} bell={<NotesBell />} couch={couch ? { name: couch.name, onClick: () => openCouchSheet({ kind: "switch" }) } : null} onStart={() => home && openStartGame({ couchId: couch?.id ?? null })} />

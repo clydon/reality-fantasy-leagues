@@ -18,7 +18,7 @@
 //      ChatGPT both name him "Danny Kilby (the show says Kilby)".
 //   5. In the browser at --width: Danny's page on the desk (Goes by, and why in his History), the Cast page, and jo's Castaways tab saying
 //      KILBY and CT. Nothing wider than the screen, no page errors.
-// Every other season's turn at the clock's last two jobs is put off while this runs, and put back after.
+// Every other season's turn at the clock's last three jobs is put off while this runs, and put back after.
 //
 //   (a dev server at BASE, its AI keys blank; .env.local needs CRON_SECRET and that server's own database)
 //   BASE=http://localhost:3041 node scripts/dev-test/check-goes-by.js <outDir> [--width=390] [--keep]
@@ -88,7 +88,7 @@ async function down(pool) {
   await pool.query(`DELETE FROM "user" WHERE username LIKE 'zt\\_gn\\_%'`);
 }
 
-/** Every other season's turns put off for a day: the write-ups' (episode_fills) and the names' (season_name_asks). What was there comes
+/** Every other season's turns put off: the write-ups' (episode_fills), the names' (season_name_asks) and the results' (a run of ours). What was there comes
  *  back in release(); rows of ours carry HELD, so a run that died leaves nothing `--down` can't find. */
 async function hold(pool, mine) {
   const kept = {
@@ -99,6 +99,8 @@ async function hold(pool, mine) {
   await pool.query("INSERT INTO episode_fills (season_id, updated_at, message) SELECT id, now(), $2 FROM show_seasons WHERE id <> $1 ON CONFLICT (season_id) DO NOTHING", [mine, HELD]);
   await pool.query("UPDATE season_name_asks SET done_at = COALESCE(done_at, now()) WHERE season_id <> $1", [mine]);
   await pool.query("INSERT INTO season_name_asks (season_id, stage, done_at, message) SELECT id, s, now(), $2 FROM show_seasons, unnest(ARRAY['cast', 'aired']) s WHERE id <> $1 ON CONFLICT (season_id, stage) DO NOTHING", [mine, HELD]);
+  // The clock's own look-ups of results (watched-results.ts) start none beside one that's going: a run on this season's, that goes with it.
+  await pool.query("INSERT INTO bot_research_runs (season_id, episode_number, slot, kind, started_at) VALUES ($1, 99, 'watched', 'full', now() + interval '2 hours')", [mine]);
   return kept;
 }
 async function release(pool, kept) {

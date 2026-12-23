@@ -5,6 +5,7 @@ import { create } from "zustand";
 import { Check, Info } from "lucide-react";
 import { useWakeLock } from "./keep-awake";
 
+// (Over a page that goes on at a tap anywhere, `data-taps-through`, the plate lets the tap by and only Undo takes one: new.css.)
 // The toast (the mock's .toast): a caption plate (white on Studio, the lifted studio surface on Night) that rises in from the bottom, a lower third, with a teal check tag,
 // says what just happened, and goes after a few seconds. It sits just above whatever holds the bottom of the screen (a tab bar,
 // the live view's controls, a page's save bar: its floor), so it never covers the top bar's back, X or clock (the user's pick,
@@ -88,9 +89,10 @@ export function ToastHost() {
     >
       <div
         data-toast={current?.working ? "working" : current?.quiet ? "quiet" : "done"}
-        className={`pointer-events-auto flex w-full max-w-[358px] items-stretch overflow-hidden rounded-[3px] bg-plate text-plate-foreground shadow-[0_12px_30px_rgba(0,0,0,.45)] transition-[transform,visibility] duration-500 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${
-          // Hidden once it's gone down, or its shadow shows at the bottom of a Studio screen (step 15 part 4).
-          shown && current ? "visible translate-y-0" : "invisible translate-y-[160%]"
+        className={`pointer-events-auto flex w-full max-w-[358px] items-stretch overflow-hidden rounded-[3px] bg-plate text-plate-foreground shadow-[0_12px_30px_rgba(0,0,0,.45)] transition-[transform,opacity,visibility] duration-500 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${
+          // Hidden once it's gone down, or its shadow shows at the bottom of a Studio screen (step 15 part 4). It fades as it goes: over a
+          // floor high up the screen (a recap's title) it came to rest on the words a moment before it was gone.
+          shown && current ? "visible translate-y-0 opacity-100" : "invisible translate-y-[160%] opacity-0"
         }`}
       >
         <span
@@ -109,7 +111,7 @@ export function ToastHost() {
           {current?.undo && (
             <button
               type="button"
-              className="relative h-7 shrink-0 rounded-[3px] bg-plate-foreground px-2.5 text-detail font-extrabold text-plate before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plate-foreground"
+              className="pointer-events-auto relative h-7 shrink-0 rounded-[3px] bg-plate-foreground px-2.5 text-detail font-extrabold text-plate before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plate-foreground"
               // Held while focused (piece 6's critique: it left under a screen reader reaching it), then gone a moment after.
               onFocus={() => clearTimeout(hideTimer)}
               onBlur={() => {

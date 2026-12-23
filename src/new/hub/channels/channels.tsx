@@ -1,0 +1,761 @@
+"use client";
+
+// Channels, the hub (docs/PLAN-hub.md; its rules: docs/design-round/hub-channels.md): one thing I watch fills the phone, and the row of
+// posters under it changes the channel, by a tap or by sliding a thumb along it. The page is always the same five lines, and what's true of
+// the show fills them: its name, what it says, where everyone is on it, one thing to do, the newest thing anyone did; then the row. What
+// they say is lib/hub/channels.ts's; this draws it. Behind each person's own switch (user_settings.hub; Settings, Appearance).
+//
+// A thumb on the row draws only what changes: each part here is kept as it was unless what it says did (memo), and the page under the row isn't
+// touched at all.
+//
+// It paints from the home read alone (kept on the phone: kept-reads.tsx). The couch's read brings who's in something now and my place in a
+// game into room already held for them (`Held`), so nothing moves when it lands.
+import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Check, ChevronDown, ChevronRight } from "lucide-react";
+import { START_EARLY_MS } from "@/lib/game/watch-along";
+import { fullOf, hubOf, isShow, lineOf, nameOf, steady, stopsOf, type Act, type Asked, type Chan, type Channel, type Hub, type Person, type Watch } from "@/lib/hub/channels";
+import type { Match } from "@/lib/hub/sports";
+import { cutAt, when } from "@/lib/hub/words";
+import type { Couch, CouchHub, Home, WatchPlan } from "../../data";
+import { plansApi, useSetPlans, useSetWatching, useStepMark } from "../../data";
+import { openCouchSheet } from "../../couch/couch-sheets";
+import { openStartGame } from "../../couch/start-game";
+import { NavLink, useNav } from "../../nav";
+import { paths } from "../../routes";
+import { useMe } from "../../session";
+import { useOpenTogether } from "../../show/watch-along";
+import { useOpenSportLive } from "../../sports/live-view";
+import { usePracticeShows } from "../../tour/practice-shows";
+import { startTuneIn } from "../../tune-in";
+import { Wordmark } from "../../ui/bars";
+import { BusyBits, failWords, useAction } from "../../ui/busy";
+import { toast } from "../../ui/toast";
+import { hourOf } from "../../clock";
+import { useMinute } from "../guide";
+import { NotesBell } from "../notes";
+import "./channels.css";
+import { EASE, Face, Faces, Fit, inTwo, sized, SinceProvider, Steps, useSince } from "./parts";
+import { Row } from "./row";
+import { Enter, hrefOf } from "./enter";
+import { LeagueLines } from "./league-line";
+import { ShelfSheet, WhoSheet } from "./sheets";
+import { useSports } from "./sports";
+import { isShort, Light, Pictures, useNamesAhead, usePicturesAhead } from "./stage";
+import { AskPill, AskSheet, askKey, LockedFace, placeOf, SmallGif, type Asking } from "./talk";
+import { SportSays } from "./team";
+import { BandLinks, SportPoster } from "./team-picture";
+import { Under } from "./under";
+
+/** Where I was in the row, while the app's open: back from a show lands on the channel I left by, its posters where they were. Gone after
+ *  twenty minutes away: opened afresh, it opens on what can't wait. */
+let left: { id: string | null; order: string[] | null } = { id: null, order: null };
+const AFRESH_MS = 20 * 60_000;
+/** Who's been asked about what, while the app's open. */
+let askedNow: ReadonlySet<string> = new Set();
+
+/** Whether there's anything to put on: with no show anyone watches and no sport of mine, today's Home says how to start (screens/home.tsx). */
+export const hasChannels = (home: Home, couch: Couch | null) => {
+  const on = new Set((couch?.members ?? []).flatMap((m) => Object.keys(m.at ?? {})));
+  return home.sports === true || home.shows.some((s) => s.show.kind !== "sport") || home.couchShows.some((s) => s.show.kind !== "sport" && on.has(s.seasonId));
+};
+
+/** How long the page waits for my sport where neither the phone nor the home read had it, before it goes up without: it can hold what it opens on. */
+const SPORT_MS = 1500;
+
+/** What it's all of, worked out apart from the page that shows it: a thumb on the row draws that page again, and none of this. */
+export function Channels({ home: read, couch, hub, onProfile, onNone }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; onProfile: () => void; /** There's nothing to put on after all (a sport out of season, no show). */ onNone: () => void }) {
+  // With what the first-time tour's practice added, for the tour alone (tour/practice-shows.ts).
+  const practice = usePracticeShows();
+  const home = useMemo(() => (practice.length ? { ...read, shows: [...read.shows, ...practice] } : read), [read, practice]);
+  const now = useMinute();
+  const { sports, ready, sure } = useSports(home, couch, now);
+  const h = useMemo(() => hubOf(home, couch, hub, now, sports), [home, couch, hub, now, sports]);
+  const [up, setUp] = useState(ready);
+  if (ready && !up) setUp(true);
+  useEffect(() => {
+    if (up) return;
+    const t = setTimeout(() => setUp(true), SPORT_MS);
+    return () => clearTimeout(t);
+  }, [up]);
+  const empty = up && !h.row.length;
+  useEffect(() => {
+    if (empty) onNone();
+  }, [empty, onNone]);
+  // (Made only once it goes up, so the first channel it draws is the one it opens on.)
+  return up && !empty ? <Page h={h} home={home} couch={couch} hub={hub} sure={sure} waiting={!ready} onProfile={onProfile} /> : <ChannelsLoading />;
+}
+
+const Page = memo(function Page({ h, home, couch, hub, sure, waiting, onProfile }: { h: Hub; home: Home; couch: Couch | null; hub: CouchHub | undefined; /** Nothing's still to come that could move a channel. */ sure: boolean; /** My leagues are still on their way. */ waiting: boolean; onProfile: () => void }) {
+  // Null: untouched, on what can't wait, wherever that is once the server has answered. Touched, it stays: so does the row's order. And on a first
+  // visit, whose last few reads can still say otherwise, it stays as it went up.
+  const [sel, setSel] = useState<{ id: string | null; dir: number; order: string[] | null }>(() => ({ id: left.id, order: left.order ?? (sure ? null : h.row.map((x) => x.id)), dir: 0 }));
+  const row = useMemo(() => steady(h.row, sel.order), [h.row, sel.order]);
+  const i = Math.max(0, row.findIndex((c) => c.id === sel.id));
+  const c = row[i];
+  const [opened] = useState(c?.id);
+  // The row's lit edge moves with the thumb; the page behind it comes as fast as the phone can draw it.
+  const later = useDeferredValue(c?.id);
+  const shown = Math.max(0, row.findIndex((x) => x.id === later));
+  const on = row[shown];
+  const dir = sel.dir || (on?.id !== opened ? 1 : 0);
+  const rowRef = useRef(row);
+  const into = useRef(c?.id);
+  const intoChan = useRef(c);
+  useEffect(() => {
+    rowRef.current = row;
+    into.current = c?.id;
+    intoChan.current = c;
+    left = { id: sel.id, order: sel.order };
+  });
+  /** The page stays where it is, whatever what's tapped changes: a score shown can make it no longer what can't wait. */
+  const hold = useCallback(() => setSel((s) => (s.order ? s : { id: into.current ?? null, dir: 0, order: rowRef.current.map((x) => x.id) })), []);
+  const go = useCallback((id: string) => {
+    const order = rowRef.current.map((x) => x.id);
+    setSel((s) => {
+      const from = order.indexOf(s.id ?? order[0]);
+      const to = order.indexOf(id);
+      return to < 0 || from === to ? s : { id, dir: to > from ? 1 : -1, order };
+    });
+  }, []);
+  useAfresh(() => setSel({ id: null, dir: 1, order: null }));
+  const nav = useNav();
+  const stage = useRef<HTMLElement>(null);
+  /** Into the show: the app's own tune in, from this picture (tune-in.tsx); where it can't run, the plain way. */
+  const enter = useCallback(() => {
+    const at = intoChan.current;
+    if (at && !isShow(at)) return nav.push(hrefOf(at));
+    const id = into.current;
+    const picture = stage.current?.querySelector<HTMLElement>('[data-picture="on"]');
+    if (id && !(picture && startTuneIn(paths.show(id), picture))) nav.push(paths.show(id), { channel: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nav is made anew each time it's drawn, and always goes the same way
+  }, []);
+  const [thumbed, setThumbed] = useState(false);
+  const onThumb = useCallback(() => setThumbed(true), []);
+  usePicturesAhead(row, i, thumbed);
+  useNamesAhead(row, stage);
+  const [who, setWho] = useState<string | null>(null);
+  const [shelf, setShelf] = useState(false);
+  const onWhoClose = useCallback(() => setWho(null), []);
+  const onShelf = useCallback(() => setShelf(true), []);
+  const [ask, setAsk] = useState<Asked | null>(null);
+  const [asked, setAsked] = useState(askedNow);
+  const onAsked = useCallback((a: Asked) => setAsked((askedNow = new Set([...askedNow, askKey(a)]))), []);
+  const onAskClose = useCallback(() => setAsk(null), []);
+  const asking = useMemo<Asking>(() => ({ ask: setAsk, asked }), [asked]);
+  const { seen, stepped, still, says } = useSeenIt();
+  const couchId = couch?.id ?? null;
+  const onStart = useCallback(() => openStartGame({ couchId }), [couchId]);
+  const here = useMemo(() => {
+    const by = new Map<string, Person[]>();
+    for (const x of h.here) if (x.w) by.set(x.w.id, [...(by.get(x.w.id) ?? []), x.p]);
+    return by;
+  }, [h.here]);
+  if (!c || !on) return <ChannelsLoading />;
+  return (
+    <SinceProvider h={h}>
+      <div data-channels={nameOf(on)}>
+        <section ref={stage} data-stage aria-label={fullOf(on)} className="dark relative isolate flex h-[calc(100svh-46px)] min-h-[600px] flex-col justify-end text-white">
+          <Light c={on} moved={!!dir} />
+          <Pictures row={row} i={shown} dir={dir} />
+          <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_30%,rgba(6,8,12,.5)_52%,rgba(6,8,12,.7)_70%,rgba(6,8,12,.46)_100%)]" />
+          <Top you={h.you} couch={couch} due={h.dueCount} yellow={!!on.act?.due} onProfile={onProfile} onStart={onStart} />
+          {on.kind === "league" && on.games.length ? <BandLinks c={on} short={isShort()} /> : <Enter c={on} enter={enter} className="absolute inset-x-0 top-[88px] h-[42%]" />}
+          <h1 className="sr-only">{fullOf(on)}</h1>
+          {/* Heard when the channel changes, never as Home opens. */}
+          <p role="status" className="sr-only">
+            {dir ? [fullOf(on), on.kind === "team" && on.match?.moment === "pre" && !on.match.tbd && hourOf(on.match.at), on.head, on.act?.title].filter(Boolean).join(". ") : ""}
+          </p>
+          <div key={on.id} data-channel={on.id} className={`pointer-events-none relative [&_a]:pointer-events-auto [&_button]:pointer-events-auto ${dir ? "ch-in" : ""}`} style={{ "--ch-dx": `${dir * 26}px` } as CSSProperties}>
+            <span aria-hidden className="ch-shade absolute inset-x-0 -top-14 bottom-0 -z-10 bg-[linear-gradient(180deg,transparent,rgba(6,8,12,.52)_34%)]" />
+            <div className="px-4">
+              {isShow(on) ? (
+                <div ref={says}>
+                  <Says c={on} enter={enter} />
+                  <Where h={h} c={on} open={setWho} stepped={stepped?.id === on.id ? stepped : null} />
+                </div>
+              ) : (
+                <SportSays c={on} hold={hold} enter={enter} />
+              )}
+              <Do c={on} seen={seen} couchId={couchId} />
+            </div>
+            <Living h={h} c={on} go={go} asking={asking} opening={!dir} />
+            {/* The next one's own I've seen it comes up under the thumb: a second tap of a double one isn't for it. */}
+            {still && <span data-still className="pointer-events-auto absolute inset-0 z-10" />}
+          </div>
+          <Row row={row} here={here} finished={h.finished} i={i} go={go} enter={enter} onShelf={onShelf} onThumb={onThumb} />
+        </section>
+        {/* The page under the picture: the light still falls on it at night, and by day it's paper. */}
+        <div data-under className="relative bg-background dark:bg-transparent">
+          <LeagueLines lines={h.leagues} waiting={waiting} />
+          <Under home={home} couch={couch} hub={hub} h={h} onWho={setWho} asking={asking} />
+        </div>
+      </div>
+      <WhoSheet h={h} hub={hub} couch={couch} id={who} onClose={onWhoClose} asking={asking} seen={seen} />
+      <AskSheet a={ask} couchId={couchId} onClose={onAskClose} onAsked={onAsked} />
+      <ShelfSheet watches={h.finished} now={h.now} open={shelf} onOpenChange={setShelf} />
+    </SinceProvider>
+  );
+});
+
+/** My mark, moved from here. `from`: where my face steps from. */
+interface Stepped {
+  id: string;
+  from: number;
+}
+/**
+ * I've seen it, on a show I only watch: my mark moves on the spot, my face along the line, and Undo takes it back. The words over the bar
+ * settle to where they are now rather than jump there. `still`: for the moment a double tap takes, the page takes no other.
+ */
+function useSeenIt() {
+  const mark = useStepMark();
+  const [stepped, setStepped] = useState<Stepped | null>(null);
+  const [still, setStill] = useState(false);
+  const says = useRef<HTMLDivElement>(null);
+  /** Where the words stood as it was tapped, and when: the page draws the change a moment after. */
+  const top = useRef<{ y: number; at: number } | null>(null);
+  const held = useRef(false);
+  const seen = useCallback(
+    (w: Watch, n: number) => {
+      if (held.current) return;
+      held.current = true;
+      setStill(true);
+      setTimeout(() => {
+        held.current = false;
+        setStill(false);
+      }, 600);
+      const stands = () => (top.current = says.current && { y: says.current.getBoundingClientRect().top, at: performance.now() });
+      const wrong = (e: unknown) => {
+        setStepped(null);
+        toast.quiet(failWords(e));
+      };
+      stands();
+      setStepped({ id: w.id, from: w.mine ?? 0 });
+      setTimeout(() => setStepped(null), 1500);
+      const { saved, back } = mark(w.id, n);
+      navigator.vibrate?.(8);
+      toast(`You’ve seen ${w.word} ${n}`, {
+        undo: () => {
+          stands();
+          setStepped(null);
+          void back().catch(wrong);
+        },
+      });
+      void saved.catch(wrong);
+    },
+    [mark]
+  );
+  useLayoutEffect(() => {
+    const [el, was] = [says.current, top.current];
+    if (!el || !was) return;
+    if (performance.now() - was.at > 500) return void (top.current = null);
+    const by = was.y - el.getBoundingClientRect().top;
+    if (!by) return;
+    top.current = null;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) el.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], { duration: 420, easing: EASE });
+  });
+  return { seen, stepped, still, says };
+}
+
+/** Put away for twenty minutes and opened again: afresh. */
+function useAfresh(again: () => void) {
+  const run = useRef(again);
+  useEffect(() => {
+    run.current = again;
+  });
+  useEffect(() => {
+    let away: number | null = null;
+    const look = () => {
+      if (document.visibilityState === "hidden") away = Date.now();
+      else if (away != null && Date.now() - away > AFRESH_MS) run.current();
+    };
+    document.addEventListener("visibilitychange", look);
+    return () => document.removeEventListener("visibilitychange", look);
+  }, []);
+}
+
+// ---------- the top, over the picture ----------
+
+const Top = memo(function Top({ you, couch, due, yellow, onProfile, onStart }: { you: Person; couch: Couch | null; due: number; /** The bar has the screen's yellow; else the count of what's due wears it, on every channel. */ yellow: boolean; onProfile: () => void; onStart: () => void }) {
+  return (
+    <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-[linear-gradient(180deg,rgba(6,8,12,.78),rgba(6,8,12,.62)_58%,transparent)] px-4 pb-6 pt-[calc(12px+env(safe-area-inset-top,0px))] text-white">
+      <span className="min-w-0">
+        <span className="block origin-left scale-[0.8]">
+          <Wordmark />
+        </span>
+        {couch && (
+          <button type="button" data-hub-couch={couch.name} aria-label={`${couch.name}: your couches`} onClick={() => openCouchSheet({ kind: "switch" })} className="relative -mb-1 flex h-6 max-w-[190px] items-center gap-0.5 text-detail font-semibold text-white/90 before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-['']">
+            <span className="truncate">{couch.name}</span>
+            <ChevronDown className="size-4 flex-none" aria-hidden />
+          </button>
+        )}
+      </span>
+      <span className="flex flex-none items-center gap-0.5">
+        <button type="button" data-top-start data-foot-start onClick={onStart} aria-label={due ? `Games, ${due} due` : "Games"} className="nd-press flex h-11 items-center px-1">
+          <span className="flex h-9 items-center gap-1.5 rounded-[3px] bg-white/[.17] px-3 text-row font-bold">
+            Games
+            {due > 0 && <span data-due className={`type-num grid h-[19px] min-w-[19px] place-items-center rounded-full px-1 text-detail text-[#0b0e15] ${yellow ? "bg-white" : "bg-chyron"}`}>{due}</span>}
+          </span>
+        </button>
+        <NotesBell />
+        <button type="button" onClick={onProfile} aria-label="Your profile" data-tour="you" className="nd-press grid size-11 place-items-center">
+          <Face p={you} size={34} ring="none" />
+        </button>
+      </span>
+    </header>
+  );
+});
+
+/** Home while nothing is known yet: the same page, its picture and its words still to come, and it says so. */
+export function ChannelsLoading() {
+  const me = useMe();
+  return (
+    <section aria-busy className="dark relative isolate flex h-[calc(100svh-46px)] min-h-[600px] flex-col justify-end bg-[#06080c] text-white">
+      <header className="absolute inset-x-0 top-0 flex items-center justify-between px-4 pb-6 pt-[calc(12px+env(safe-area-inset-top,0px))]">
+        <span>
+          <span className="block origin-left scale-[0.8]">
+            <Wordmark />
+          </span>
+          {/* The couch's name comes under it. */}
+          <span className="-mb-1 block h-6" />
+        </span>
+        <span className="grid size-11 place-items-center">
+          <Face p={{ id: me.id, name: me.name, you: true }} size={34} ring="none" />
+        </span>
+      </header>
+      <p role="status" data-home-loading className="flex h-11 items-center gap-2.5 px-4 text-row font-semibold text-white/85">
+        <span className="size-4 flex-none animate-spin rounded-full border-2 border-white/25 border-t-white motion-reduce:animate-none" aria-hidden />
+        Loading your couch…
+      </p>
+      <div className="animate-pulse px-4 motion-reduce:animate-none">
+        <div className="h-[60px]" />
+        <div className="mt-3 h-[70px] bg-white/10 [clip-path:polygon(0_0,100%_0,calc(100%_-_15px)_100%,0_100%)]" />
+        <div className="mt-[78px] flex gap-2 pb-9">
+          {[0, 1, 2, 3, 4].map((k) => (
+            <div key={k} className="h-[98px] w-[70px] flex-none rounded-[4px] bg-white/10" />
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ---------- what the show says, who's where on it, the one thing to do ----------
+
+/** Whether my game's place was still to come when this channel was put up: its room stays held, so its landing moves nothing. */
+const useHeld = (c: Chan) => useState(c.waits)[0];
+
+const Says = memo(function Says({ c, enter }: { c: Channel; enter: () => void }) {
+  const held = useHeld(c) && !!c.act;
+  // A season won is no ordinary day: it's said as a title.
+  const won = c.act?.kind === "end" && c.won;
+  return (
+    <>
+      <Enter c={c} enter={enter} className={`-mb-2.5 -mt-2 flex min-h-11 items-center gap-1.5 ${won ? "py-1.5" : "py-2.5"}`}>
+        {c.live && (
+          <span className="type-caption mr-1 flex items-center gap-1.5 bg-live py-1.5 pl-2 pr-4 text-body-small text-live-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_8px)_100%,0_100%)]">
+            <i aria-hidden className="ch-blink size-1.5 rounded-full bg-current" />
+            On now
+          </span>
+        )}
+        <b data-says className={won ? "mb-1.5 block min-w-0 flex-1" : "ch-says"}>
+          {/* Whole at any length: a long game's name takes a second line before it's small (a short phone has no room for one), and its slant stays clear of the arrow. */}
+          {won
+            ? inTwo(c.head, isShort() ? 99 : 21).map((l) => (
+                <span key={l} className="type-title mr-3 block">
+                  <Fit max={36}>{l}</Fit>
+                </span>
+              ))
+            : c.head}
+        </b>
+        <ChevronRight className="size-5 flex-none text-white/75" strokeWidth={2.5} aria-hidden />
+      </Enter>
+      {(c.under || held) && <span className="relative mt-0.5 block min-h-[1.5em] text-row text-white/85">{c.under}</span>}
+    </>
+  );
+});
+
+/** A channel's faces step once, the first time it's seen: not again each time it's passed. */
+const stepped = new Set<string>();
+function useFirst(id: string) {
+  const [first] = useState(() => !stepped.has(id));
+  useEffect(() => {
+    const t = setTimeout(() => stepped.add(id), 1200);
+    return () => clearTimeout(t);
+  }, [id]);
+  return first;
+}
+
+/** Where everyone is on it, with no tap: each stop on the line, or, alone on it, the season itself. A tap has everyone. */
+const Where = memo(function Where({ h, c, open, stepped }: { h: Hub; c: Channel; open: (id: string) => void; stepped: Stepped | null }) {
+  const w = c.w;
+  const { from } = useSince();
+  const first = useFirst(w.id);
+  const stops = stopsOf(w, h.here, h.now);
+  if (!stops.length)
+    return w.yours && w.out > 0 ? (
+      <span data-where="solo" className="mt-3 block">
+        <Meter w={w} />
+        <span className="mt-1.5 flex justify-between text-detail">
+          <span className="font-semibold">
+            {w.mine} of {w.total}
+          </span>
+          {c.pace && <span className="text-white/85">{c.pace}</span>}
+        </span>
+      </span>
+    ) : null;
+  const live = (p: Person) => h.here.some((x) => x.p.id === p.id && x.w?.id === w.id);
+  const alone = stops.length === 1;
+  const n = (p: Person) => w.who.find((x) => x.p.id === p.id)?.n ?? 0;
+  return (
+    <button
+      type="button"
+      data-where={w.who.length}
+      onClick={() => open(c.id)}
+      aria-label={`Where everyone is on ${w.name}: ${w.who.map((x) => `${x.p.you ? "you" : x.p.name} ${x.n ? `on ${w.word} ${x.n}` : "not started"}`).join(", ")}`}
+      className="nd-press relative mt-3 flex min-h-[60px] w-full items-start justify-between focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+    >
+      {(!alone || w.over) && <span aria-hidden className="absolute inset-x-4 top-[18px] h-[2px] bg-white/40" />}
+      {/* All of us at the end of a season: we stand at the end of its line. */}
+      {alone && w.over && <span />}
+      {stops.map((s, k) => (
+        <span key={s.key} className={`relative flex min-w-0 flex-col ${k === 0 && !(alone && w.over) ? "items-start" : "items-center last:items-end"}`}>
+          <span className="flex h-[38px] items-center">
+            {s.dot ? (
+              <span className={`type-num ch-ep grid size-9 place-items-center rounded-full ${s.dot.solid ? "bg-white text-[#0b0e15]" : "bg-[rgba(6,8,12,.5)] shadow-[inset_0_0_0_2px_rgba(255,255,255,.6)]"}`}>{s.dot.n}</span>
+            ) : (
+              <span className="flex items-center">
+                {s.who.slice(0, s.who.length > 4 ? 3 : 4).map((p, j) => {
+                  const was = p.you && stepped ? stepped.from : first ? from(p.id, w.id) : null;
+                  const steps = was != null && was < n(p);
+                  return (
+                    <span key={p.id} className={`relative ${j ? "-ml-2.5" : ""}`} style={{ zIndex: steps ? 5 : p.you ? 3 : 2 - j }}>
+                      <Steps dx={steps ? (k > 0 || w.over ? -110 : -46) : 0}>
+                        <Face p={p} size={36} live={live(p)} />
+                      </Steps>
+                    </span>
+                  );
+                })}
+                {s.who.length > 4 && <span className="type-num ml-1.5 text-num-row">+{s.who.length - 3}</span>}
+              </span>
+            )}
+          </span>
+          <span className="mt-1 flex items-baseline gap-1 whitespace-nowrap text-detail leading-none">
+            <span className="font-semibold text-white/90">{s.label}</span>
+            {/* The number's height, where there's none: every label stands on one line. */}
+            {s.ep == null ? (
+              <span className="type-num ch-ep w-0">&#8203;</span>
+            ) : (
+              <span className="text-white/80">
+                {w.ep} <span className="type-num ch-ep text-white">{s.ep}</span>
+              </span>
+            )}
+          </span>
+        </span>
+      ))}
+    </button>
+  );
+});
+
+/** A season as its episodes: seen, out, and still to come. */
+function Meter({ w }: { w: Watch }) {
+  return (
+    <span className="flex gap-[3px]" role="img" aria-label={`${w.mine} of ${w.total} seen`}>
+      {Array.from({ length: w.total }, (_, k) => (
+        <span key={k} className={`h-[7px] flex-1 rounded-full ${k < w.mine! ? "bg-white" : k < w.out ? "bg-white/35" : "bg-white/15"}`} />
+      ))}
+    </span>
+  );
+}
+
+const SLANT = "[clip-path:polygon(0_0,100%_0,calc(100%_-_15px)_100%,0_100%)]";
+
+/** The one thing to do here: due, it's the screen's yellow; something to watch, join or start is glass. With neither, how my game stands. */
+const Do = memo(function Do({ c, seen: onSeen, couchId }: { c: Chan; seen: (w: Watch, n: number) => void; couchId: string | null }) {
+  const { done, step } = useSince();
+  const held = useHeld(c);
+  const [coming] = useState(c.kind === "team" && !c.match);
+  const first = useFirst(`do:${c.id}`);
+  const made = first ? done(c.id) : null;
+  const [left, setLeft] = useState(false);
+  const gone = left ? null : made;
+  const a = c.act;
+  // A sport's own standing is on the fifth line: the bar here is its game's.
+  if (!a)
+    return c.standing && isShow(c) ? (
+      <NavLink href={c.standing.href} data-standing className="nd-press mt-2.5 flex min-h-11 items-center gap-2.5 text-row">
+        {c.standing.place && <span className="type-num text-num">{c.standing.place}</span>}
+        <span className="min-w-0 flex-1 truncate">
+          <b className="font-bold">{c.standing.name}</b>
+          <span className="text-white/80">, {c.standing.fact}</span>
+        </span>
+        <ChevronRight className="size-4 flex-none text-white/80" aria-hidden />
+      </NavLink>
+    ) : (
+      <span className={`block ${coming ? "mt-3 h-[70px]" : held ? "mt-2.5 h-11" : "h-1.5"}`} />
+    );
+  const seen = a.kind === "watch";
+  const bar = `nd-press absolute inset-y-0 left-0 isolate flex items-center gap-3 px-4 ${seen ? "right-[104px]" : "right-0"} ${a.due ? "text-chyron-foreground" : GOOD.has(a.kind) ? "text-good-foreground" : "text-white"} ${made ? (step ? "ch-rise" : "opacity-0") : ""}`;
+  return (
+    <span className="relative mt-3 block h-[70px]">
+      {gone && (
+        <span data-done role="status" onAnimationEnd={() => setLeft(true)} className={`absolute inset-0 flex items-center gap-3 rounded-[3px] bg-[rgba(18,24,36,.92)] px-4 text-body font-bold ${step ? "ch-leave" : ""}`}>
+          <span className="grid size-8 flex-none place-items-center rounded-full bg-good text-good-foreground">
+            <Check className="size-5" strokeWidth={3} aria-hidden />
+          </span>
+          {doneWords(gone)}
+        </span>
+      )}
+      {c.kind === "team" && c.match && a.kind === "join" ? <WatchGame m={c.match} live={c.live} a={a} couchId={couchId} className={bar} /> : (
+      <NavLink
+        href={a.href}
+        data-act={a.kind}
+        // The first-time tour's moves and reveal steps light these (tour/steps.ts).
+        data-status={a.kind === "move" ? "moves" : a.kind === "reveal" ? "reveal" : undefined}
+        className={bar}
+        aria-label={`${a.title}. ${a.line}`}
+      >
+        <Bar a={a} seen={seen} />
+      </NavLink>
+      )}
+      {/* Watched it already, on the TV, last night: on a show I play, its reveal, which asks first; on one I only watch, I step on here. */}
+      {a.kind === "watch" && isShow(c) &&
+        (a.seen ? (
+          <NavLink href={a.seen} data-seen="reveal" data-status={a.results ? "reveal" : undefined} className={SEEN}>
+            <Seen />
+          </NavLink>
+        ) : (
+          <button type="button" data-seen="here" aria-label={`I’ve seen ${c.w.word} ${a.n}`} onClick={() => onSeen(c.w, a.n)} className={SEEN}>
+            <Seen />
+          </button>
+        ))}
+    </span>
+  );
+});
+
+/** A team's game, watched along from here: its live view opens over Home, and the couch can see I'm in it (only while it's on). */
+function WatchGame({ m, live, a, couchId, className }: { m: Match; live: boolean; a: Act; couchId: string | null; className: string }) {
+  const open = useOpenSportLive();
+  const setWatching = useSetWatching(couchId, m.league);
+  const watch = () => {
+    if (couchId && live) void setWatching(m.id, true).catch(() => {});
+    open(m.league, m.id);
+  };
+  return (
+    <button
+      type="button"
+      data-act="join"
+      aria-label={`${a.title}. ${a.line}`}
+      onClick={watch}
+      className={className}
+    >
+      <Bar a={a} seen={false} />
+    </button>
+  );
+}
+
+const SEEN = "nd-press absolute inset-y-0 right-0 isolate flex w-[112px] items-center justify-center pl-3 text-row font-bold leading-tight";
+const Seen = () => (
+  <>
+    <span aria-hidden className="absolute inset-0 -z-10 bg-white/[.13] [clip-path:polygon(15px_0,100%_0,calc(100%_-_15px)_100%,0_100%)]" />
+    I&rsquo;ve seen it
+  </>
+);
+
+/** Good news wears the app's colour for it. */
+const GOOD = new Set<Act["kind"]>(["final", "end"]);
+
+function Bar({ a, seen }: { a: Act; /** It shares the line with I've seen it. */ seen: boolean }) {
+  const faces = (a.kind === "watch" || a.kind === "join") && a.faces.length > 0;
+  // As large as it fits, whole: it's the one thing to do. Worked out from its letters (the condensed caps are under .45 of their height
+  // across), never measured: a thumb on the row passes it by.
+  const room = 326 - (faces ? (a.kind === "join" && a.faces.length > 1 ? 72 : 46) : 0) - (seen ? 104 : 52);
+  const size = Math.min(26, Math.floor(room / (a.title.length * 0.45)));
+  return (
+    <>
+      <span aria-hidden className={`absolute inset-0 -z-10 ${SLANT} ${a.due ? "bg-chyron" : GOOD.has(a.kind) ? "bg-good" : "bg-white/[.24]"}`} />
+      {/* Who's seen it, or who's in it: nothing plays here, so nothing looks as if it does. */}
+      {faces && <Faces who={a.faces} size={34} max={a.kind === "join" ? 2 : 1} count={false} live={a.kind === "join"} />}
+      <span className="min-w-0 flex-1 text-left">
+        <b className="type-caption block truncate" style={{ fontSize: size }}>
+          {a.title}
+        </b>
+        <span className={`mt-1 flex items-center gap-1.5 text-body-small font-semibold ${a.due || GOOD.has(a.kind) ? "opacity-80" : "text-white/85"}`}>
+          {a.kind === "move" && a.soon && <i aria-hidden className="ch-blink size-2 flex-none rounded-full bg-current" />}
+          <span className="truncate">{a.line}</span>
+        </span>
+      </span>
+      {!seen && <ChevronRight className="mr-3 size-7 flex-none" strokeWidth={2.75} aria-hidden />}
+    </>
+  );
+}
+
+const doneWords = (move: string) => (/lineup/i.test(move) ? "Your lineup is set" : /^(pick|make your pick)/i.test(move) ? "Your pick is in" : "Done");
+
+// ---------- the one living line ----------
+
+/** About how many letters one line of it holds beside a face and an arrow. */
+const ONE_LINE = 36;
+const PILL = "nd-press relative z-10 flex h-11 flex-none items-center gap-1.5 rounded-full bg-white/[.18] px-4 text-row font-bold";
+
+/** The newest thing anyone did, always in the same place, with one way to answer it (lib/hub/channels.ts lineOf says which). */
+const Living = memo(function Living({ h, c, go, asking, opening }: { h: Hub; c: Chan; go: (id: string) => void; asking: Asking; /** The channel the page opened on: whatever's new is still on its way to it. */ opening: boolean }) {
+  const x = lineOf(h, c);
+  // Its room is what it was as the channel was put up: held while something may still come to it, closed on one with nothing to say. A line
+  // that comes to a closed one waits till the channel's next on: nothing in the first view moves when a read lands.
+  const [room] = useState(() => !!x || ((opening || !h.read) && h.friends.length > 0));
+  if (!x || !room) return <span data-quiet={room ? "held" : "closed"} className={`block ${room ? "h-[66px]" : "h-2"}`} />;
+  const line = (face: ReactNode, end: ReactNode, onClick?: () => void) => (
+    <div data-living={x.kind} className="mt-1.5 flex min-h-[60px] items-center gap-3 px-4">
+      {face}
+      {onClick ? (
+        <button type="button" onClick={onClick} className="nd-press min-h-11 min-w-0 flex-1 text-left">
+          <Words title={x.title} under={x.under} />
+        </button>
+      ) : (
+        <span className="min-w-0 flex-1">
+          <Words title={x.title} under={x.under} />
+        </span>
+      )}
+      {end}
+    </div>
+  );
+  switch (x.kind) {
+    case "due":
+      return line(
+        <SmallPoster w={x.w}>
+          <i aria-hidden className="absolute -top-1 right-0.5 size-3.5 rounded-full border-[2.5px] border-[#0a0d13] bg-chyron-line" />
+        </SmallPoster>,
+        <NavLink href={x.href} data-also className={PILL}>
+          Do it
+        </NavLink>,
+        () => go(x.w.id)
+      );
+    case "sport":
+      return line(
+        x.chan ? (
+          <span aria-hidden className="relative mr-2.5 h-[52px] w-[35px] flex-none">
+            <span className="absolute inset-0 overflow-hidden rounded-[3px] shadow-[0_3px_10px_rgba(0,0,0,.5)]">
+              <span className="absolute left-0 top-0 block h-[104px] w-[70px] origin-top-left scale-50">
+                <SportPoster c={x.chan} dim={0} />
+              </span>
+            </span>
+            <i className="absolute -right-1.5 -top-1 size-3.5 rounded-full border-[2.5px] border-[#0a0d13] bg-chyron-line" />
+          </span>
+        ) : (
+          <span className="grid size-10 flex-none place-items-center">
+            <i aria-hidden className="size-3.5 rounded-full bg-chyron-line" />
+          </span>
+        ),
+        <NavLink href={x.href} data-also className={PILL}>
+          Do it
+        </NavLink>,
+        x.chan ? () => go(x.chan!.id) : undefined
+      );
+    case "game":
+      return (
+        <NavLink href={x.href} data-living="game" className="nd-press mt-1.5 flex min-h-[60px] items-center gap-3 px-4">
+          <span className="min-w-0 flex-1">
+            <Words title={x.title} under={x.under} />
+          </span>
+          <ChevronRight className="size-5 flex-none text-white/75" aria-hidden />
+        </NavLink>
+      );
+    case "fans":
+      return line(<Faces who={x.who} size={40} max={3} />, null);
+    case "now":
+      return line(
+        <Faces who={x.who} size={38} max={3} live />,
+        x.w ? (
+          <NavLink href={paths.watch(x.w.id, x.n)} data-join className={PILL}>
+            Join
+          </NavLink>
+        ) : (
+          <span className="flex items-center gap-1.5 text-detail font-bold text-live">
+            <i aria-hidden className="ch-blink size-2 rounded-full bg-live" />
+            Now
+          </span>
+        ),
+        x.w && x.w.id !== c.id ? () => go(x.w!.id) : undefined
+      );
+    case "plan":
+      return line(<Faces who={x.plan.people.filter((p) => p.answer === "in").map((p) => ({ id: p.userId, name: p.name, you: p.userId === h.you.id }))} size={34} max={2} count={false} />, <JoinNight plan={x.plan} word={isShow(c) ? c.w.word : "Episode"} />);
+    case "news":
+      // Another show's news wears that show: its poster behind their face, and a tap goes there.
+      return line(
+        x.other ? (
+          <SmallPoster w={x.news.w}>
+            <Face p={x.news.p} size={32} className="!absolute -right-2.5 bottom-0" />
+          </SmallPoster>
+        ) : (
+          <Face p={x.news.p} size={40} ring="none" />
+        ),
+        // Past where I am there's nothing to ask: their answer would be what I haven't seen.
+        x.news.open ? <AskPill a={x.news} asking={asking} className={PILL} /> : null,
+        x.other ? () => go(x.news.w.id) : undefined
+      );
+    case "said": {
+      // Two lines in all, whatever was said: a short word over its episode; a longer one with its episode at its end, cut at a word (it's
+      // whole in the chat).
+      const long = !!x.said.text && x.said.p.name.length + x.said.text.length > ONE_LINE;
+      return (
+        <NavLink href={placeOf(x.said)} data-living="said" className="nd-press mt-1.5 flex min-h-[60px] items-center gap-3 px-4">
+          <Face p={x.said.p} size={40} ring="none" />
+          <span className="min-w-0 flex-1">
+            <span data-word={long ? "long" : "short"} className="line-clamp-2 text-row leading-tight text-pretty [overflow-wrap:anywhere]">
+              {x.said.text ? (
+                <>
+                  <b className="font-bold">{x.said.p.name}:</b> {cutAt(x.said.text, 2 * ONE_LINE - 6 - x.said.p.name.length - x.under.length)}
+                  {long && <span className="whitespace-nowrap text-body-small text-white/85"> {x.under}</span>}
+                </>
+              ) : (
+                <b className="font-bold">{x.title}</b>
+              )}
+            </span>
+            {!long && <span className="block text-body-small text-white/85">{x.under}</span>}
+          </span>
+          {x.said.gif ? <SmallGif x={x.said} /> : <ChevronRight className="size-5 flex-none text-white/75" aria-hidden />}
+        </NavLink>
+      );
+    }
+    case "ahead":
+      return line(<LockedFace p={x.ahead.p} />, null);
+  }
+});
+
+const Words = ({ title, under }: { title: string; under: string }) => (
+  <>
+    <b className="block text-row font-bold leading-tight">{title}</b>
+    <span className="block text-body-small text-white/85">{under}</span>
+  </>
+);
+
+const SmallPoster = ({ w, children }: { w: Watch; children: ReactNode }) => (
+  <span aria-hidden className="relative mr-2.5 h-[52px] w-[35px] flex-none">
+    {/* eslint-disable-next-line @next/next/no-img-element -- the season's own poster, small */}
+    {w.poster && <img src={sized(w.poster, 154)} alt="" className="size-full rounded-[3px] object-cover shadow-[0_3px_10px_rgba(0,0,0,.5)]" />}
+    {children}
+  </span>
+);
+
+/** A planned night: in with one tap (and, once it's due, into its watch along); in already, open it. */
+function JoinNight({ plan, word }: { plan: WatchPlan; word: string }) {
+  const setPlans = useSetPlans();
+  const openTogether = useOpenTogether();
+  const { state, run, id } = useAction();
+  const inIt = plan.you === "host" || plan.you === "in";
+  const join = () => {
+    if (inIt) return openTogether(plan);
+    void run(async () => {
+      setPlans((await plansApi.answer(plan.id, "in")).plans);
+      const at = Date.parse(plan.startsAt);
+      if (at - (plan.how === "live" ? 0 : START_EARLY_MS) <= Date.now()) openTogether(plan);
+      else toast(`You’re in. ${word} ${plan.episode}, ${when(at, Date.now())}`);
+    });
+  };
+  return (
+    <button type="button" data-plan={plan.id} data-busy={state === "busy" || undefined} onClick={join} className={`${PILL} overflow-hidden`}>
+      {inIt ? "Open" : "I’m in"}
+      <BusyBits state={state} id={id} />
+    </button>
+  );
+}

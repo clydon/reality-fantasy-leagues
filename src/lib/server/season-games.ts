@@ -205,7 +205,7 @@ async function momentMark(userId: string, seasonId: string, state: LeagueState, 
 }
 
 /**
- * Someone behind live on one of a season's games on their own clock (lane 6 part 64, BACKLOG 673; `m`: places.ts momentsIn), though the
+ * Someone behind live on one of a season's games on their own clock (lane 6 part 64, BACKLOG 676; `m`: places.ts momentsIn), though the
  * season shows them everything. A game scored by a sport's stats is read at their moment (statsAt: its page counted that game as it
  * stood live, "72.6 so far" beside its "Score hidden"). Any other (picks, a Prop sheet, Squares) can't be told part-way, so it waits,
  * as it does for someone holding that week's scores (behindMark): the page of a game over live named everyone in the order they

@@ -1,0 +1,206 @@
+// Playing alone at gameyourshow.com/play (src/play; docs/PLAN-guests.md, slice 1), its pure half: what the door offers and that it never tells
+// a score, what a team's players make a game, the computers, a whole game played back and one joined live, looking away, and what two tabs
+// keep. The built page is scripts/dev-test/check-play-alone.js's.
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const path = require("path");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
+const { onNow, nextOn, playedBack, weeksOf, gameDay, startWords } = jiti("../src/play/board.ts");
+const { averagesOf, linesOf } = jiti("../src/play/espn.ts");
+const { COMPUTERS, answerOf } = jiti("../src/play/computers.ts");
+const { Alone, fresh, YOU } = jiti("../src/play/alone.ts");
+const { factsOf, inputOf } = jiti("../src/play/facts.ts");
+const { merge } = jiti("../src/play/keep.ts");
+const { promptsOf } = jiti("../src/lib/sports/call-prompt.ts");
+const { standingOf } = jiti("../src/lib/sports/call-view.ts");
+const { START } = jiti("../src/lib/sports/call-points.ts");
+
+const NOW = Date.parse("2026-12-22T20:00:00Z");
+const HOUR = 3_600_000;
+const event = (id, o) => ({
+  id,
+  date: new Date(o.at).toISOString(),
+  competitions: [
+    {
+      status: { period: o.period ?? 0, clock: o.clock ?? 900, type: { name: o.name ?? "STATUS_IN_PROGRESS", state: o.state, completed: o.state === "post" && !/POSTPONED/.test(o.name ?? "") } },
+      broadcasts: [{ names: [o.on ?? "CBS"] }],
+      competitors: ["away", "home"].map((k, i) => ({ homeAway: k, score: String(o.score?.[i] ?? 0), linescores: (o.by?.[i] ?? []).map((value) => ({ value })), team: { name: `${k}${id}`, color: "aabbcc" } })),
+    },
+  ],
+});
+
+test("the door: what's on, the easiest to be watching first, never one with nothing left to ask", () => {
+  const b = {
+    events: [
+      event("1", { at: NOW - HOUR, state: "in", period: 2, on: "NFL Net", score: [21, 3] }),
+      event("2", { at: NOW - HOUR, state: "in", period: 3, on: "FOX", score: [17, 16] }),
+      event("3", { at: NOW - 3 * HOUR, state: "in", period: 4, clock: 100, score: [20, 20] }),
+      event("4", { at: NOW - 3 * HOUR, state: "in", period: 5 }),
+      event("5", { at: NOW - HOUR, state: "in", period: 1, name: "STATUS_DELAYED" }),
+      event("6", { at: NOW - HOUR, state: "in", period: 2, name: "STATUS_HALFTIME" }),
+    ],
+  };
+  const cards = onNow(b);
+  assert.deepEqual(cards.map((c) => c.event), ["6", "2", "1"]);
+  assert.deepEqual(cards.map((c) => c.when), ["Halftime on CBS", "3rd quarter on FOX", "2nd quarter on NFL Net"]);
+  assert.deepEqual(Object.keys(cards[0]).sort(), ["event", "mode", "starts", "teams", "when"], "no score leaves with a card");
+});
+
+test("the door: a finished game's worth playing back when it was close, newest first; with none, the closest", () => {
+  const over = (id, days, score, by) => event(id, { at: NOW - days * 24 * HOUR, state: "post", name: "STATUS_FINAL", score, by });
+  const close = over("1", 2, [31, 30], [[3, 14, 7], [3, 17, 7]]);
+  const late = over("2", 1, [20, 23], [[7, 6, 0], [7, 7, 6]]);
+  const rout = over("3", 1, [45, 20], [[14, 17, 7], [7, 6, 0]]);
+  const garbage = over("4", 1, [28, 35], [[0, 0, 7], [14, 14, 7]]);
+  assert.deepEqual(playedBack({ events: [close, rout, garbage, late] }, NOW).map((c) => c.event), ["2", "1"]);
+  assert.deepEqual(playedBack({ events: [rout] }, NOW).map((c) => c.event), ["3"]);
+  assert.deepEqual(playedBack({ events: [event("5", { at: NOW - HOUR, state: "post", name: "STATUS_POSTPONED" })] }, NOW), []);
+});
+
+test("the door: days as people say them, and the weeks either side", () => {
+  assert.equal(gameDay(Date.parse("2026-12-22T01:15:00Z"), NOW), "Monday’s game"); // Monday evening in the East
+  assert.equal(gameDay(Date.parse("2026-11-01T18:00:00Z"), NOW), "The game from November 1");
+  assert.match(startWords(NOW + 48 * HOUR, NOW), /^Thursday, /);
+  const cal = { season: { year: 2026 }, leagues: [{ calendar: [{ value: "2", entries: [{ value: "15", startDate: "2026-12-16T08:00Z", endDate: "2026-12-22T07:59Z" }, { value: "16", startDate: "2026-12-23T08:00Z", endDate: "2026-12-30T07:59Z" }] }] }] };
+  assert.deepEqual(weeksOf(cal, NOW), { last: "?seasontype=2&week=15&dates=2026", next: "?seasontype=2&week=16&dates=2026" });
+  assert.deepEqual(nextOn({ events: [event("1", { at: NOW + 48 * HOUR, state: "pre", name: "STATUS_SCHEDULED" }), event("2", { at: NOW + HOUR, state: "pre", name: "STATUS_POSTPONED" })] }, NOW).map((c) => c.event), ["1"]);
+});
+
+test("what players make a game: over their own games, a finished game's own numbers taken off, nobody new", () => {
+  const row = (id, value, games) => ({ value, athlete: { id, displayName: `P ${id}`, position: { abbreviation: "RB" } }, statistics: [{ name: "general", stats: [{ name: "gamesPlayed", value: games }] }] });
+  const page = { results: [{ name: "rushing", leaders: [row("1", 1100, 11), row("2", 90, 3)] }, { name: "receiving", leaders: [row("1", 220, 11)] }] };
+  assert.deepEqual(averagesOf(page, "14", null).map((p) => [p.id, p.RYDS, p.RECYDS]), [["1", 100, 20], ["2", 30, 0]]);
+  assert.deepEqual(averagesOf(page, "14", { 1: { RYDS: 200, RECYDS: 0 }, 2: { RYDS: 40 } }).map((p) => [p.id, p.RYDS, p.RECYDS]), [["1", 90, 22]]);
+});
+
+// ---- a recorded game ----
+
+const EVENT = "401872958";
+const facts = factsOf(EVENT, require(`./fixtures/espn/nfl-${EVENT}.json`));
+const lines = linesOf(facts);
+/** A middling player's average for whoever touched it: enough for questions about people. */
+const averages = facts.sides.flatMap((s) =>
+  Object.values(facts.people)
+    .filter((p) => p.team === s.id && lines[p.id])
+    .map((p) => ({ id: p.id, name: p.name, side: s.id, position: null, PYDS: (lines[p.id].PATT ?? 0) > 5 ? 230 : 0, RYDS: (lines[p.id].RATT ?? 0) > 3 ? 55 : 0, RECYDS: (lines[p.id].TGT ?? 0) > 1 ? 50 : 0 }))
+    .filter((p) => p.PYDS + p.RYDS + p.RECYDS)
+);
+const begin = (mode, now, f = facts) => new Alone({ facts: f, averages, saved: fresh(EVENT, mode, now), now });
+
+/** Plays it through: `each` at every step, an answer to two questions of three. */
+function through(g, { each = () => {}, answer = true } = {}) {
+  let [now, n, last] = [0, 0, null];
+  for (let i = 0; i < 80_000 && !g.finished; i++) {
+    now += 200;
+    g.tick(now);
+    if (g.up?.phase === "ask" && g.up.key !== last) {
+      last = g.up.key;
+      if (answer && ++n % 3) g.choose(Object.keys(g.current.q.odds)[n % 2], now);
+    }
+    each(now);
+  }
+  return now;
+}
+
+test("a game played back: the app's questions at the app's plays, settled as the app settles them, in about 20 minutes", () => {
+  const g = begin("back", 0);
+  const told = [];
+  const end = through(g, {
+    each: () => {
+      if (g.up?.phase !== "result" || told.includes(g.up.key)) return;
+      told.push(g.up.key);
+      assert.ok(standingOf(g.current.q.make, g.plays, g.ended).answer, "told only once it's known, from the plays reached");
+    },
+  });
+  assert.ok(g.finished);
+  assert.ok(end / 60_000 > 14 && end / 60_000 < 25, `${(end / 60_000).toFixed(1)} minutes`);
+  for (const a of g.saved.asked.slice(1)) {
+    const i = facts.plays.findIndex((p) => p.id === a.q.id);
+    assert.deepEqual(promptsOf(inputOf(facts, facts.plays.slice(0, i + 1), averages, [g.saved.first])).at(-1), a.q);
+  }
+  assert.equal(told.length, g.saved.asked.filter((a) => a.mine).length);
+  const table = g.table(end);
+  assert.equal(new Set(table.map((r) => r.who)).size, COMPUTERS.length + 1);
+});
+
+test("it waits while you look away, and a reload is where you were", () => {
+  const g = begin("back", 0);
+  for (let t = 0; t < 60_000; t += 200) {
+    g.tick(t);
+    if (g.up?.phase === "ask" && t > 5_000) g.choose("yes", t);
+  }
+  const at = g.saved.upTo;
+  assert.ok(at > 3);
+  g.hide(60_000);
+  for (let t = 60_000; t < 4_000_000; t += 5_000) g.tick(t);
+  g.show(4_000_000);
+  g.tick(4_000_200);
+  assert.equal(g.saved.upTo, at);
+  const again = new Alone({ facts, averages, saved: JSON.parse(JSON.stringify(g.save(4_000_200))), now: 5_000_000 });
+  assert.equal(again.plays.length, at);
+  assert.equal(again.saved.asked.filter((a) => a.mine).length, 1);
+});
+
+test("nobody answers: 200, in the table, and nothing's lost", () => {
+  const g = begin("back", 0);
+  const end = through(g, { answer: false });
+  assert.equal(g.table(end).find((r) => r.who === YOU).bank, START);
+});
+
+test("live: what went by while you were away costs nothing, and is said", () => {
+  const { plays } = facts;
+  const ms = (p) => Date.parse(p.at);
+  const upTo = (t) => ({ ...facts, plays: plays.filter((p) => ms(p) <= t) });
+  const from = ms(plays.find((p) => p.period === 2));
+  const g = begin("live", from, upTo(from));
+  for (let t = from; t < from + 60_000; t += 1000) t % 10_000 < 1000 ? g.take(upTo(t), { over: false, off: false, now: t }) : g.tick(t);
+  assert.equal(g.saved.asked.filter((a) => a.seen).length, 1, "a question's up as you walk in");
+  g.hide(from + 60_000);
+  const back = ms(plays.find((p) => p.period === 4));
+  g.show(back);
+  g.tick(back + 100);
+  assert.equal(g.up, null, "nothing's said till the game as it is now is in");
+  g.take(upTo(back), { over: false, off: false, now: back });
+  assert.ok(g.back.missed > 0);
+  assert.equal(g.save(back).bank, START);
+  assert.ok(g.table(back).some((r) => r.who !== YOU && r.of > 0), "the computers went on");
+  const end = ms(plays.at(-1)) + 60_000;
+  g.take(upTo(Infinity), { over: true, off: false, now: end });
+  for (let i = 0; i < 200; i++) g.tick(end + i * 1000);
+  assert.ok(g.finished);
+});
+
+test("live: a question's gone at its next play, and can't be answered after", () => {
+  const { plays } = facts;
+  const ms = (p) => Date.parse(p.at);
+  const upTo = (t) => ({ ...facts, plays: plays.filter((p) => ms(p) <= t) });
+  const q = promptsOf(inputOf(facts, plays, averages, [])).find((x) => x.kind !== "half" && plays.find((p) => p.id === x.id).period === 3);
+  const from = q.at + 9_000;
+  const g = begin("live", from, upTo(from));
+  g.tick(from + 100);
+  assert.equal(g.current.q.id, q.id);
+  const next = plays[plays.findIndex((p) => p.id === q.id) + 1];
+  const later = Math.max(ms(next), from) + 200_000;
+  g.take(upTo(later), { over: false, off: false, now: later });
+  g.choose(Object.keys(q.odds)[0], later + 1);
+  assert.equal(g.saved.asked[0].mine, null);
+});
+
+test("the computers: the same question gets the same answer, from its odds and their points alone", () => {
+  for (const c of COMPUTERS) {
+    const say = () => answerOf(c, "401:1", { yes: 58, no: 42 }, 200, 200);
+    assert.deepEqual(say(), say());
+    assert.ok((answerOf(c, "401:1", { yes: 58, no: 42 }, 13, 13)?.bet ?? 0) <= 13);
+  }
+  assert.equal(new Set(COMPUTERS.map((c) => c.animal)).size, COMPUTERS.length);
+});
+
+test("two tabs: whichever is further on has the plays, and an answer given in either counts once", () => {
+  const q = (id, at) => ({ q: { id, at }, seen: true, gone: false, mine: null, told: false });
+  const mine = { ...fresh("1", "back", 0), upTo: 5, asked: [q("a", 1)] };
+  const theirs = { ...fresh("1", "back", 0), upTo: 9, asked: [{ ...q("a", 1), mine: { answer: "yes", bet: 20, t: 1 } }, q("b", 2)] };
+  assert.equal(merge(mine, theirs), true);
+  assert.equal(mine.upTo, 9);
+  assert.deepEqual(mine.asked.map((a) => [a.q.id, a.mine?.answer ?? null]), [["a", "yes"], ["b", null]]);
+  assert.equal(merge(mine, theirs), false);
+});

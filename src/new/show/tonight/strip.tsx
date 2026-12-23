@@ -4,8 +4,9 @@
 // "zoomed in and swipable ... showing the air date"; and "we can show a couple just for context of where other couch members are ...
 // swipe to see who was voted out episode 1"). One box an episode, about three and a half on screen, opening with your episode second
 // from the left: the one before it whole, the next peeking at the right. A box says who left in it (one face, two side by side, three
-// or more as a count over their faces), or with nobody leaving, the episode's standout and their moment; past your mark it's an
-// empty outline (a swipe forward finds no result). The couch's faces stand on the episode each has reached; anyone off screen is a
+// or more as a count over their faces), or with nobody leaving, the episode's standout and their moment, else who its write-up is about
+// in its own words, else its title on the show's colour: never a blank one. Past your mark it's an empty outline (a swipe forward finds
+// no result). The couch's faces stand on the episode each has reached; anyone off screen is a
 // hint at that edge ("Sam · Ep 6"), a tap away. A tap on an episode you've seen opens its card in the recap pager, and the two move
 // together (EpisodeFocus).
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -20,8 +21,15 @@ import { useMe } from "../../session";
 import type { ShowData } from "../../screens/show-space";
 import { first, type Lab } from "./data";
 import { ColourShift, Draw, EASE, STEP, T, useLook } from "./motion";
-import { mentionOrder as byMention, stripBox } from "./words";
+import { mentionOrder as byMention, stripBox, titlePx, type BoxWords } from "./words";
 import { facesShown } from "@/lib/game/people-named";
+import { colourField } from "../../sports/team-field";
+import { useShowColour } from "../../tune-in";
+
+/** The show's own colour (sampled from its art) as a field white type holds on: under a box with no picture to fill it. */
+const useField = (show: ShowData) => colourField(useShowColour(show.header?.seasonId ?? "", show.header?.show.backdropUrl || show.header?.show.artUrl || null), "rest");
+/** What a seen episode's box has besides who left and its standout. */
+const nightOf = (n: number, lab: Lab) => ({ about: lab.about[n] ?? null, title: lab.titles[n] ?? null, leaves: lab.leaves });
 
 /** A box's width and the gap after it: one step along the rail. */
 const BOX = 96;
@@ -93,6 +101,7 @@ function SlimStrip({ show, lab, slim }: { show: ShowData; lab: Lab; slim: Slim }
   const total = Math.max(lab.show.total, lab.next?.n ?? 0, lab.mark);
   const seen = useMemo(() => new Map(lab.seen.map((e) => [e.number, e])), [lab.seen]);
   const rows = useMemo(() => new Map((show.episodes?.episodes ?? []).map((e) => [e.number, e])), [show.episodes]);
+  const field = useField(show);
   // The page's episode in the middle: before the first paint, then gliding as it changes.
   const rail = useRef<HTMLDivElement>(null);
   const placed = useRef(false);
@@ -109,14 +118,14 @@ function SlimStrip({ show, lab, slim }: { show: ShowData; lab: Lab; slim: Slim }
         const n = i + 1;
         // Out and not seen, or the next to air: a box to open (its page says when, or how to reveal it), and nothing of it on it.
         const open = seen.has(n) || rows.has(n) || n === lab.next?.n || (show.airedKnown && n <= show.latestAired);
-        return <SlimBox key={n} n={n} e={seen.get(n) ?? null} lab={lab} on={n === slim.at} waits={rows.get(n)?.status === "hidden"} onOpen={open ? () => slim.onOpen(n) : undefined} />;
+        return <SlimBox key={n} n={n} e={seen.get(n) ?? null} lab={lab} field={field} on={n === slim.at} waits={rows.get(n)?.status === "hidden"} onOpen={open ? () => slim.onOpen(n) : undefined} />;
       })}
     </div>
   );
 }
 
-/** One episode, slim: who left (greyed), who won it all, or its standout, under its number. */
-function SlimBox({ n, e, lab, on, waits, onOpen }: { n: number; e: EpisodeRow | null; lab: Lab; on: boolean; /** Results in, not revealed. */ waits: boolean; onOpen?: () => void }) {
+/** One episode, slim: who left (greyed), who won it all, its standout or who its write-up is about, under its number. */
+function SlimBox({ n, e, lab, field, on, waits, onOpen }: { n: number; e: EpisodeRow | null; lab: Lab; field: string; on: boolean; /** Results in, not revealed. */ waits: boolean; onOpen?: () => void }) {
   const name = (who: string) => lab.short[who] ?? first(who);
   const base = `relative h-[58px] w-12 flex-none overflow-hidden rounded-[2px] ${on ? "shadow-[0_0_0_2px_#fff]" : ""}`;
   if (!e)
@@ -129,13 +138,12 @@ function SlimBox({ n, e, lab, on, waits, onOpen }: { n: number; e: EpisodeRow | 
         {n}
       </span>
     );
-  // (No results saying who left: watched, never "nobody left".)
-  const box = stripBox(n, e.out ?? null, epWords(e), lab.standouts[n] ?? null, name);
+  const box = stripBox(n, e.out ?? null, epWords(e), lab.standouts[n] ?? null, name, nightOf(n, lab));
   const outs = box.kind === "out" ? (box.outs as NonNullable<EpisodeRow["out"]>) : [];
   const winner = box.kind === "winner" ? (e.out ?? []).find((o) => o.place === 1) : null;
-  const photos = winner ? [winner.photo] : outs.length ? outs.slice(0, 2).map((o) => o.photo) : [lab.standouts[n]?.photo ?? null];
+  const photos = winner ? [winner.photo] : outs.length ? outs.slice(0, 2).map((o) => o.photo) : [box.kind === "standout" ? lab.standouts[n].photo : box.kind === "about" ? lab.about[n].photo : null];
   return (
-    <button type="button" data-strip-ep={n} aria-current={on ? "true" : undefined} aria-label={box.label} onClick={onOpen} className={`nd-press bg-secondary ${base}`}>
+    <button type="button" data-strip-ep={n} data-box={box.kind} aria-current={on ? "true" : undefined} aria-label={box.label} onClick={onOpen} className={`nd-press bg-secondary ${base}`} style={photos[0] ? undefined : { background: field }}>
       <span className="absolute inset-0 flex">
         {photos.map((src, k) =>
           src ? (
@@ -157,6 +165,7 @@ function WideStrip({ show, lab, now }: { show: ShowData; lab: Lab; now: number }
   const eps = useMemo(() => new Map((show.episodes?.episodes ?? []).map((e) => [e.number, e])), [show.episodes]);
   const seen = useMemo(() => new Map(lab.seen.map((e) => [e.number, e])), [lab.seen]);
   const watching = useWatchingNow(show);
+  const field = useField(show);
   const people: Person[] = (show.people ?? []).map((p) => {
     const you = p.userId === me.id;
     // Someone watching the one after their mark stands on it; an episode of theirs they've put on again leaves them where they are.
@@ -264,7 +273,7 @@ function WideStrip({ show, lab, now }: { show: ShowData; lab: Lab; now: number }
                 animate={hold && plays ? undefined : { y: 0, opacity: 1 }}
                 transition={{ duration: T.standard, delay: boxDelay(n), ease: EASE }}
               >
-                <Box n={n} kind={kind} e={e} lab={lab} focused={focused} news={look === "news" && n === mine && lab.stage !== "complete"} newsAt={newsAt} next={isNext ? (lab.next!.live ? { big: "On now", small: null } : nextWhen(lab.next!.at, now)) : null} onOpen={e ? () => openEpisode(n) : undefined} />
+                <Box n={n} kind={kind} e={e} lab={lab} field={field} focused={focused} news={look === "news" && n === mine && lab.stage !== "complete"} newsAt={newsAt} next={isNext ? (lab.next!.live ? { big: "On now", small: null } : nextWhen(lab.next!.at, now)) : null} onOpen={e ? () => openEpisode(n) : undefined} />
               </m.div>
               <b className={`mt-1.5 block type-num text-num-row leading-none ${kind === "ahead" ? "text-white/70" : "text-white"}`}>EP {n}</b>
               {date && <small className={`mt-0.5 block whitespace-nowrap text-badge ${kind === "ahead" ? "text-white/70" : "text-white/85"}`}>{date}</small>}
@@ -282,7 +291,7 @@ function WideStrip({ show, lab, now }: { show: ShowData; lab: Lab; now: number }
 }
 
 /** One episode's box. */
-function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: number; kind: "seen" | "next" | "ahead"; e: EpisodeRow | null; lab: Lab; focused: boolean; news: boolean; newsAt: number; next: { big: string; small: string | null } | null; onOpen?: () => void }) {
+function Box({ n, kind, e, lab, field, focused, news, newsAt, next, onOpen }: { n: number; kind: "seen" | "next" | "ahead"; e: EpisodeRow | null; lab: Lab; /** The show's colour, where there's no picture. */ field: string; focused: boolean; news: boolean; newsAt: number; next: { big: string; small: string | null } | null; onOpen?: () => void }) {
   const ring = focused ? "shadow-[0_0_0_2px_#fff]" : "";
   // A short phone (390x667: fix 1) keeps the strip, the couch, Due and the one action in its first view: the boxes shorten.
   const base = `relative block h-[120px] w-full overflow-hidden rounded-[2px] [@media(max-height:700px)]:h-[96px] ${ring}`;
@@ -298,7 +307,7 @@ function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: numb
       </span>
     );
   const name = (c: { name: string }) => lab.short[c.name] ?? first(c.name);
-  const box = stripBox(n, e?.out ?? null, epWords(e), lab.standouts[n] ?? null, (who) => name({ name: who }));
+  const box = stripBox(n, e?.out ?? null, epWords(e), lab.standouts[n] ?? null, (who) => name({ name: who }), nightOf(n, lab));
   const outs = box.kind === "out" ? (box.outs as NonNullable<EpisodeRow["out"]>) : [];
   const label = box.label;
   let body: ReactNode;
@@ -344,23 +353,31 @@ function Box({ n, kind, e, lab, focused, news, newsAt, next, onOpen }: { n: numb
     );
   } else {
     // Nobody left (Below Deck, a quiet week): the episode's standout, in colour, with their moment in short (the user: never a blank
-    // box; fix 3: two lines at most, the name and the moment's short form).
-    const s = lab.standouts[n];
-    body = s && box.kind === "standout" ? (
+    // box; fix 3: two lines at most, the name and the moment's short form), else who its write-up is about, in its own words, else its
+    // title, large on the show's colour.
+    const photo = box.kind === "standout" ? lab.standouts[n].photo : box.kind === "about" ? lab.about[n].photo : null;
+    body = (
       <>
-        {s.photo && (
+        {photo && (
           // eslint-disable-next-line @next/next/no-img-element -- the cast's own photos
-          <img src={s.photo} alt="" className="absolute inset-0 size-full object-cover object-top" />
+          <img src={photo} alt="" className="absolute inset-0 size-full object-cover object-top" />
         )}
         <Foot tone="quiet" />
-        <Plate lines={[box.name]} sub={box.moment} />
+        {box.kind === "standout" ? (
+          <Plate lines={[box.name]} sub={box.moment} />
+        ) : box.kind === "about" ? (
+          <Plate words={box.words} />
+        ) : (
+          <b className="type-caption absolute inset-x-1.5 bottom-2.5 text-white [overflow-wrap:anywhere]" style={{ fontSize: titlePx(box.title) }}>
+            {box.title}
+          </b>
+        )}
+        {box.quiet && <small className={`absolute inset-x-0 top-0 px-1.5 pt-1.5 text-badge leading-tight text-white/90 ${photo ? "bg-[linear-gradient(rgba(8,10,16,.8),transparent)] pb-3" : ""}`}>Nobody left</small>}
       </>
-    ) : (
-      <span className="absolute inset-0 grid place-items-center bg-white/[.10] px-2 text-center text-badge text-white/80">{box.kind === "watched" ? "Watched" : "Nobody left"}</span>
     );
   }
   return (
-    <button type="button" onClick={onOpen} aria-label={`${label}. Show its recap below`} aria-current={focused ? "true" : undefined} className={`nd-press ${base} bg-secondary text-left`}>
+    <button type="button" data-box={box.kind} onClick={onOpen} aria-label={`${label}. Show its recap below`} aria-current={focused ? "true" : undefined} className={`nd-press ${base} bg-secondary text-left`} style={outs.length || box.kind === "winner" ? undefined : { background: field }}>
       {body}
     </button>
   );
@@ -377,10 +394,18 @@ const epWords = (e: EpisodeRow | null) => `${e?.headline ?? ""} ${e?.summary ?? 
 
 const Foot = ({ tone }: { tone: "win" | "quiet" }) => <i aria-hidden className={`absolute inset-x-0 bottom-0 h-[3px] ${tone === "win" ? "bg-good" : "bg-white/50"}`} />;
 
-/** The words at a box's foot, on a scrim so they hold over any photo: a name, and a standout's moment under it. */
-function Plate({ lines, sub }: { lines: string[]; sub?: string | null }) {
+/** The words at a box's foot, on a scrim so they hold over any photo: a name, and a standout's moment under it; or a write-up's own words,
+ *  whoever they're about standing out of them. */
+function Plate({ lines = [], sub, words }: { lines?: string[]; sub?: string | null; words?: BoxWords }) {
   return (
     <span className="absolute inset-x-0 bottom-[3px] flex flex-col bg-[linear-gradient(180deg,transparent,rgba(8,10,16,.92)_38%)] px-1.5 pb-1.5 pt-5">
+      {words && (
+        <span className="text-badge leading-[1.2] text-white/90 [overflow-wrap:anywhere]">
+          {words.before}
+          <b className="font-semibold text-white">{words.said}</b>
+          {words.after}
+        </span>
+      )}
       {lines.map((l) => (
         // A long name sits a step smaller; alone on the plate it takes two lines before it's ever cut (a full name, where two share one).
         <b key={l} className={`font-semibold leading-tight text-white ${lines.length > 1 ? "block truncate" : "line-clamp-2 [overflow-wrap:anywhere]"} ${l.length > 12 ? "text-badge" : "text-detail"}`}>

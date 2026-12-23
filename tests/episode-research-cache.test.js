@@ -234,6 +234,24 @@ test("league path: no catalog season and no season cast -- the league's own cast
   assert.ok(b.prompt.includes("Alan Turing") && b.prompt.includes("Katherine Johnson"));
 });
 
+test("who's still in: someone an earlier episode's results say left isn't asked about, when nothing's stored whole for it", async () => {
+  const { db, pool } = selfServeWorld();
+  db.seasons.push({ id: "season-9", show_id: "show-x", season_number: 3 });
+  const left = (episode_number, castaway_name, o = {}) => db.decisions.push({ id: `d-${castaway_name}`, season_id: "season-9", episode_number, kind: "elimination", castaway_name, status: "accepted", ...o });
+  const asked = async (n) => (await R.leagueResearchStatus(pool, "league-a", n)).coverage.needsAsking;
+  // The Traitors 5's last two episodes: 9 and 10 came in with the catch-up, whose answers aren't stored whole.
+  left(1, "Ada Lovelace");
+  assert.deepEqual(await asked(1), CAST, "the episode they left in still asks about them");
+  assert.deepEqual(await asked(2), CAST.filter((n) => n !== "Ada Lovelace"));
+  // One that's waiting, or taken out, says nothing.
+  left(1, "Alan Turing", { status: "pending" });
+  left(1, "Grace Hopper", { status: "rejected" });
+  assert.deepEqual(await asked(2), CAST.filter((n) => n !== "Ada Lovelace"));
+  // One read under another name (a correction, or the cast's own spelling when it was settled).
+  left(2, "K. Johnson", { applied: { castawayName: "Katherine Johnson" } });
+  assert.deepEqual(await asked(3), ["Grace Hopper", "Alan Turing"]);
+});
+
 test("league path: a partial paste merges into the stored answers, and staging keeps everyone else's pending decisions", async () => {
   const { db, pool } = selfServeWorld();
   await R.researchFromPasteForLeague(

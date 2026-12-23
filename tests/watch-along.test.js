@@ -191,3 +191,20 @@ test("watching together: the session's clock becomes yours, unless yours is with
   assert.ok(W.COUNTDOWN_MS >= 3_000 && W.START_EARLY_MS === 15 * 60_000, "a countdown long enough to see; a shared start opens 15 minutes early");
   assert.ok(W.TOGETHER_POLL_MS <= 5_000 && W.TOGETHER_SLOW_MS > W.TOGETHER_POLL_MS && W.TOGETHER_STOP_AFTER_MS > W.TOGETHER_SLOW_AFTER_MS, "it asks often, then slower, then not at all");
 });
+
+test("a watch along you left is over once you've said you've seen its episode, its clock running or not; never one put on again", () => {
+  const running = { at: 90_000, since: 1 };
+  const paused = { at: 90_000, since: null };
+  const mine = (seenThrough, keepUp = "off") => ({ seenThrough, keepUp });
+  // The user, 2026-12-22: Ep 5's started and left, its clock running, then the show set to Ep 7.
+  assert.equal(W.seenSince({ episode: 5, clock: running, again: false }, mine(7)), true);
+  assert.equal(W.seenSince({ episode: 5, clock: paused, again: false }, mine(5)), true);
+  assert.equal(W.seenSince({ episode: 5, clock: running, again: false }, mine(4)), false, "still to see");
+  assert.equal(W.seenSince({ episode: 5, clock: running, again: true }, mine(7)), false, "put on again");
+  assert.equal(W.seenSince({ episode: 5, clock: running, again: false }, mine(5, "auto")), false, "the mark moved as it aired");
+  assert.equal(W.seenSince({ episode: 5, clock: running, again: false }, mine(null)), false, "results as they come: no mark to pass");
+  assert.equal(W.seenSince({ episode: 5, clock: paused, again: false }, undefined), false, "not one of yours, or not read yet");
+  // Kept by an older version: a running one is taken for someone watching.
+  assert.equal(W.seenSince({ episode: 5, clock: running }, mine(7)), false);
+  assert.equal(W.seenSince({ episode: 5, clock: paused }, mine(7)), true);
+});

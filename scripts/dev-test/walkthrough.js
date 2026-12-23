@@ -201,7 +201,7 @@ async function showWorld(pool, fx) {
       { you: "Phone Back", expect: "Home again, where I'd scrolled to", do: phoneBack, wait: 1500, check: (a) => /\/home/.test(a.path) },
     ]);
 
-    const startBtn = (p) => p.locator("button", { hasText: /^\s*Start watching\s*$/i }).first();
+    const startBtn = (p) => p.locator("[data-start-go]").first();
     const startOverlay = (p) => p.locator("[data-watch-start] [data-start]").first();
     /** Into the live view, watching: through the Start overlay when it's there. */
     const watching = async (p) => {
@@ -213,14 +213,14 @@ async function showWorld(pool, fx) {
         await p.waitForTimeout(11000);
       }
     };
-    const startCard = async (p) => ((await startBtn(p).count()) ? "Start watching" : ((await p.locator("[data-start-card], [data-tonight-start]").first().textContent().catch(() => "")) || "").slice(0, 60));
+    const startCard = async (p) => ((await startBtn(p).count()) ? "Watch Episode" : ((await p.locator("[data-start-card], [data-tonight-start]").first().textContent().catch(() => "")) || "").slice(0, 60));
 
-    await scenario("start-back", "Tap Start watching, then back out", "A mis-tap on Start: nothing should be locked or started.", b, [
-      { you: "Open Tonight", expect: "Tonight, Episode 6 on air, Start watching", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 3000 },
-      { you: "Tap Start watching", expect: "It asks first (what locks, how I'm watching)", do: (p) => startBtn(p).click({ timeout: 8000 }), wait: 2500 },
+    await scenario("start-back", "Tap Watch Episode 6, then back out", "A mis-tap on Start: nothing should be locked or started.", b, [
+      { you: "Open Tonight", expect: "Tonight, Episode 6 on air, Watch Episode 6", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 3000 },
+      { you: "Tap Watch Episode 6", expect: "It asks first (what locks, how I'm watching)", do: (p) => startBtn(p).click({ timeout: 8000 }), wait: 2500 },
       { you: "Phone Back", expect: "Tonight again; nothing locked, nothing started", do: phoneBack, wait: 2500, check: (a) => /\/tonight$/.test(a.path) },
-      { you: "Look at Tonight", expect: "Still Start watching; Before you watch still open to change", do: (p) => p.waitForTimeout(300), check: async (a, bf, p) => (await startCard(p)) === "Start watching" },
-      { you: "Tap Start watching, then the sheet's X", expect: "Back to Tonight (the X undoes the tap)", do: async (p) => {
+      { you: "Look at Tonight", expect: "Still Watch Episode 6; Before you watch still open to change", do: (p) => p.waitForTimeout(300), check: async (a, bf, p) => (await startCard(p)) === "Watch Episode" },
+      { you: "Tap Watch Episode 6, then the sheet's X", expect: "Back to Tonight (the X undoes the tap)", do: async (p) => {
         await startBtn(p).click({ timeout: 8000 });
         await p.waitForTimeout(2000);
         await p.locator("[data-watch-start] button[aria-label=Close]").first().click({ timeout: 6000 });
@@ -379,7 +379,7 @@ async function showWorld(pool, fx) {
       { you: "⋯ › Delete", expect: "The card goes; Deleted · gone for everyone", do: async (p) => { await p.locator("[data-show-call] [data-call-more-menu]").last().click({ timeout: 6000 }); await p.waitForTimeout(400); await p.locator("[data-call-delete]").click({ timeout: 6000 }); }, wait: 2000, check: async (a, bf, p) => /Deleted/.test(a.toasts.join(" ")) && (await p.locator("[data-show-call] [data-call-more-menu]").count()) === 0 },
     ]);
     await scenario("calls-doors", "Andrew looks at Tonight first; Conor at the Games tab", "The doors outside the live view open it with Make a game up.", b, [
-      { you: "Open Tonight", expect: "Under Start watching: Make a game on Ep 6", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 3000, check: async (a, bf, p) => (await p.locator("[data-start-make]").count()) === 1 },
+      { you: "Open Tonight", expect: "Under Watch Episode 6: Make a game on Ep 6", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 3000, check: async (a, bf, p) => (await p.locator("[data-start-make]").count()) === 1 },
       { you: "Tap Make a game on Ep 6", expect: "The live view (the Start sheet first if I hadn't started), then Make a game", do: async (p) => {
         await p.locator("[data-start-make]").click({ timeout: 8000 });
         await p.waitForTimeout(2500);
@@ -784,7 +784,7 @@ async function moreWorld(pool, fx) {
     const seen = async () => (await pool.query("SELECT min(results_seen_through)::int AS n FROM league_memberships m JOIN \"user\" u ON u.id = m.user_id WHERE u.username = $1 AND m.league_id = ANY($2::uuid[])", [fixture.username("sam"), Object.values(fx.leagues).filter(Boolean).slice(0, 3)])).rows[0].n;
     const tonight = `${BASE}/show/${sid}/tonight`;
     const games = `${BASE}/show/${sid}/games`;
-    const showResults = (p) => p.locator("button, a", { hasText: /Show results/ }).first();
+    const showResults = (p) => p.locator("[data-start-upto]").first();
 
     await scenario("hub-look", "The hub, first look", "What someone sees first, and whether a tap and Back keep their place.", a, [
       { you: "Open the app", expect: "My couch, my shows, what's next (not grey boxes for long)", do: async (p) => {
@@ -864,8 +864,8 @@ async function moreWorld(pool, fx) {
     ]);
 
     await scenario("reveal-back", "Reveal an episode, then back out part-way", "A reveal is a show: leaving it mid-way, is the episode revealed or not, and can I see it again?", sam, [
-      { you: "Open Tonight (through Ep 3)", expect: "Catch up, Watched some already? Show results", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 3500 },
-      { you: "Tap Watched some already? Show results", expect: "Which episode I'm up to, or Episode 4's reveal", do: (p) => showResults(p).click({ timeout: 8000 }), wait: 2500 },
+      { you: "Open Tonight (through Ep 3)", expect: "Watch Episode 4, I've seen it, I've seen up to…", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 3500 },
+      { you: "Tap I've seen up to…", expect: "Which episode I'm up to, or Episode 4's reveal", do: (p) => showResults(p).click({ timeout: 8000 }), wait: 2500 },
       { you: "Tap Episode 4's row (the last one I've seen)", expect: "Episode 4 chosen; a clear go button (show its results)", do: (p) => p.locator("[role=dialog]").getByText("Aired · not seen yet").first().click({ timeout: 8000 }), wait: 2000 },
       { you: "Tap Yes, Ep 4", expect: "Episode 4's reveal starts, full screen", do: (p) => p.locator("[role=dialog] button", { hasText: "Yes, Ep 4" }).first().click({ timeout: 8000 }), wait: 4000 },
       { you: "Phone Back mid-reveal", expect: "Out of the reveal; it says whether Episode 4 counts as revealed", do: phoneBack, wait: 2500 },
@@ -874,9 +874,9 @@ async function moreWorld(pool, fx) {
       { you: "Phone Back", expect: "Tonight; the row's gone (I chose to watch it)", do: phoneBack, wait: 2500, check: async (x, bf, p) => /\/tonight$/.test(x.path) && (await p.locator("[data-left-reveal]").count()) === 0 },
     ]);
 
-    await scenario("catchup-back", "Catch up, then back out", "Catch up starts the next episode: backing out leaves nothing started.", sam, [
-      { you: "Open Tonight", expect: "Catch up", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 3500 },
-      { you: "Tap Catch up", expect: "It asks first (where I am, what locks)", do: (p) => p.locator("button", { hasText: /^\s*Catch up\s*$/i }).first().click({ timeout: 8000 }), wait: 2500 },
+    await scenario("catchup-back", "Watch the next one, then back out", "Watch Episode 5 opens the next episode: backing out leaves nothing started.", sam, [
+      { you: "Open Tonight", expect: "Watch the next one", do: (p) => p.goto(tonight, { waitUntil: "load" }), wait: 3500 },
+      { you: "Tap it", expect: "It asks first (where I am, what locks)", do: (p) => p.locator("[data-start-go]").first().click({ timeout: 8000 }), wait: 2500 },
       { you: "Phone Back", expect: "Tonight again, nothing started", do: phoneBack, wait: 2500, check: (x) => /\/tonight$/.test(x.path) },
     ]);
   } finally {
@@ -2709,7 +2709,7 @@ async function diyWorld(pool, fx) {
       await scenario("diy-joanna-nothing", "Joanna, Thursday morning: \"I want to see how I did last night\"", "A plain player (not a runner). Episode 6 aired last night; whoever runs the games is away, our bot is away, nothing is in.", j, [
         { you: "Open the app (Home)", expect: "Something about last night's Survivor: how I did, or what it's waiting on", do: go(`${BASE}/home`), wait: 1500, check: async (a, bf, p) => ({ ok: /results|last night|episode 6|ep 6/i.test(await pageSays(p)), note: `reads: "${await says(p, 520)}"` }) },
         { you: "Tap the show", expect: "Tonight: my result from last night, or one clear thing to tap to get it", do: async (p) => { await p.locator(`a[href*="/show/${sid}"]`).first().click({ timeout: 8000 }); await p.waitForTimeout(1500); await settled(p); }, wait: 1500, check: async (a, bf, p) => ({ ok: /fill it in|ask an ai|get (the )?results|bring in/i.test(await pageSays(p)), note: `reads: "${await says(p, 420)}"` }) },
-        { you: "Tap \"Through Ep 5 · 1 behind\" (I watched it on TV last night: tell it so)", expect: "A way to say I've seen Episode 6, and then my result", do: (p) => p.locator('button[aria-label*="change where you are" i], a[aria-label*="change where you are" i]').first().click({ timeout: 6000 }), wait: 2500, optional: true, check: noted(520) },
+        { you: "Tap \"Watched Ep 5\" (I watched it on TV last night: tell it so)", expect: "A way to say I've seen Episode 6, and then my result", do: (p) => p.locator('button[aria-label*="change where you are" i], a[aria-label*="change where you are" i]').first().click({ timeout: 6000 }), wait: 2500, optional: true, check: noted(520) },
         { you: "Phone Back (not what I wanted)", expect: "Tonight again, nothing changed", do: phoneBack, wait: 1500, check: (a) => /\/tonight/.test(a.path) && !dialogOpen(a) },
         { you: "Scroll down to Episode 6's block", expect: "Why nothing's in, and what I can do about it", do: async (p) => { await p.locator("[data-waiting]").first().scrollIntoViewIfNeeded({ timeout: 6000 }).catch(() => p.mouse.wheel(0, 900)); }, wait: 1000, check: async (a, bf, p) => ({ ok: (await p.locator("[data-fill-it]").count()) > 0 || /ask an ai|enter who went home|copy and paste|you can/i.test(await pageSays(p)), note: `the waiting card: "${((await p.locator("[data-waiting]").first().innerText().catch(() => "")) || "none").replace(/\s+/g, " ")}"; Fill it in: ${await p.locator("[data-fill-it]").count()}; any way to bring results in on Tonight: ${/ask an ai|enter who went home|copy and paste|fill it in/i.test(await pageSays(p))}` }) },
         { you: "Open the Episodes tab, tap Episode 6", expect: "Episode 6, aired, with a way to get what happened", do: async (p) => { await go(`${BASE}/show/${sid}/episodes`)(p); await p.locator('[data-strip-ep="6"]').first().click({ timeout: 8000 }); await p.waitForTimeout(1000); await settled(p); }, wait: 1500, check: async (a, bf, p) => ({ ok: /fill it in|ask an ai|get (the )?results|get them/i.test(await pageSays(p)), note: `reads: "${await says(p, 300)}"` }) },

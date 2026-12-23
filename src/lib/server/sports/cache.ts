@@ -81,7 +81,10 @@ export function keepDay(events: SportsEvent[], date: string, now: number): Keep 
   if (events.some((e) => e.state === "in" || e.parts.some((p) => p.state === "in"))) return 3 * MIN;
   const past = date < easternDay(new Date(now), -1);
   if (past && events.every((e) => e.state === "post")) return 30 * DAY;
-  return HOUR;
+  // To the next one's start and no further: a day read ten minutes before tip-off said "to come" of a game most of an hour old, so a score
+  // someone asked for never came. One that should have begun and hasn't (a delay): a few minutes at a time.
+  const starts = events.filter((e) => e.state === "pre" && e.at && !e.called && !e.tbd).map((e) => Date.parse(e.at!) - now);
+  return starts.length ? Math.min(HOUR, Math.max(3 * MIN, Math.min(...starts) + MIN)) : HOUR;
 }
 
 /** How long a team's schedule is good for (see the top). */
@@ -96,6 +99,44 @@ export function keepMonth(events: SportsEvent[], month: string, now: number): Ke
   const [y, m] = month.split("-").map(Number);
   if (Date.UTC(y, m, 8) < now && events.every((e) => e.state === "post")) return 30 * DAY;
   return keepSchedule(events, now);
+}
+
+/** The last day's games of a league kept from anyone's asking, however old: for who plays who, never how it stands. Null: never asked. */
+export async function keptDay(league: string, date: string, opts: { providerId?: string; prefix?: string; db?: Queryable } = {}): Promise<SportsEvent[] | null> {
+  const { rows } = await (opts.db ?? pool).query("SELECT value FROM sports_cache WHERE key = $1", [`${opts.prefix ?? ""}${opts.providerId ?? "espn"}:events:${league}:${date}`]);
+  return (rows[0]?.value as SportsEvent[] | undefined) ?? null;
+}
+
+/**
+ * These leagues' calendars, days and teams (whose colours a day comes without) as they're kept, whatever their age, all read in one go: a
+ * provider that answers from that alone and never asks anyone (a page that can't wait: first.ts). What isn't kept is SportsUnavailable, and so is
+ * every day of a league after its first missing one, so the next game found is the next there is. `fresh`: the days are all there and still in
+ * their time.
+ */
+export async function keptAlone(leagues: string[], days: string[], o: { providerId?: string; prefix?: string; now?: number; db?: Queryable } = {}): Promise<{ provider: SportsProvider; fresh: boolean }> {
+  const db = o.db ?? pool;
+  const id = o.providerId ?? "espn";
+  const key = (...parts: string[]) => `${o.prefix ?? ""}${id}:${parts.join(":")}`;
+  const { rows } = await db.query("SELECT key, value, expires_at FROM sports_cache WHERE key = ANY($1::text[])", [leagues.flatMap((l) => [key("calendar", l), key("teams", l), ...days.map((d) => key("events", l, d))])]);
+  const kept = new Map((rows as { key: string; value: unknown; expires_at: Date | null }[]).map((r) => [r.key, r]));
+  const of = async <T>(k: string): Promise<T> => {
+    const r = kept.get(k);
+    if (!r) throw new SportsUnavailable(`not kept: ${k}`);
+    return r.value as T;
+  };
+  const gap = new Map(leagues.map((l) => [l, days.find((d) => !kept.has(key("events", l, d)))]));
+  const provider: Pick<SportsProvider, "id" | "calendar" | "eventsOn" | "teams"> = {
+    id,
+    calendar: (l) => of(key("calendar", l)),
+    eventsOn: async (l, d) => {
+      const from = gap.get(l);
+      if (from && d >= from) throw new SportsUnavailable(`not kept from ${from}: ${l}`);
+      return of(key("events", l, d));
+    },
+    teams: (l) => of(key("teams", l)),
+  };
+  const now = o.now ?? Date.now();
+  return { provider: provider as SportsProvider, fresh: leagues.every((l) => days.every((d) => ((r) => !!r && (!r.expires_at || r.expires_at.getTime() > now))(kept.get(key("events", l, d))))) };
 }
 
 /**

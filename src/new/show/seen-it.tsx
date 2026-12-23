@@ -187,7 +187,7 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
           </Btn>
         </div>
       </div>
-      {many && <StepGuard open={guard} onOpenChange={setGuard} show={show} seasonId={seasonId} seen={from - 1} latest={n} play={play} onReveal={openReveal} />}
+      {many && <StepGuard open={guard} onOpenChange={setGuard} show={show} seasonId={seasonId} seen={from - 1} latest={n} play={play} onReveal={(at, through) => openReveal(at, { through })} />}
     </section>
   );
 }

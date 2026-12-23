@@ -56,11 +56,20 @@ export function SoloHub({ home }: { home: Home }) {
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
       <YourShows home={home} hub={undefined} />
+      <SoloWays home={home} />
+      <Foot />
+    </div>
+  );
+}
+
+/** What someone on no couch can do on their own, and what one brings: here and under Channels (hub/channels/under.tsx). */
+export function SoloWays({ home }: { home: Home }) {
+  return (
+    <>
       <PlayOnYourOwn home={home} />
       <OnYourOwn home={home} />
       <BetterWithFriends />
-      <Foot />
-    </div>
+    </>
   );
 }
 

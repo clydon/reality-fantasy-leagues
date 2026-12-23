@@ -123,7 +123,7 @@ export async function momentsOn(userId: string, events: string[], now = Date.now
 
 /**
  * Each season of someone's with a game they're behind live on, and where its games are told them (moment-read.ts momentsFrom: lane 6
- * part 64, BACKLOG 673): every read of your games on a season asks it (season-games.ts), so a season's page, its row on Home and on the
+ * part 64, BACKLOG 676): every read of your games on a season asks it (season-games.ts), so a season's page, its row on Home and on the
  * Games sheet say what the watch along says, and a picks game nothing of how it ended. A game shown isn't one of them. One read a request, both tables by their
  * person's key: nothing for anyone with no clock kept.
  */

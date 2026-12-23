@@ -148,6 +148,8 @@ export function usePlacesSync() {
           } catch {
             /* storage off */
           }
+          // Gone behind on another phone: a score this one had shown live waits here too.
+          if (mine?.mode !== "synced" && p.place.mode === "synced") behind?.(p.game);
           changed = true;
         }
         if (changed) {

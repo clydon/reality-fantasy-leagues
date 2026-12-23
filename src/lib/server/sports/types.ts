@@ -145,6 +145,8 @@ export interface SportsEvent {
   leagueName?: LeagueName | null;
   /** Who shows it, national first ("FOX"), as the scoreboard lists them; an answer cached before has none. */
   networks?: string[];
+  /** The city it's played in, where neither team is at home; absent otherwise (or not said). */
+  place?: string;
   /** Its time isn't set yet (ESPN's timeValid false): `at` holds its day only. Absent when set (or not said). */
   tbd?: boolean;
   /** While it's on: its period and clock as the scoreboard had them (minutes old: the scores strip's live read is fresher). */

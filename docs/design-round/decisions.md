@@ -6814,3 +6814,46 @@ Story https://claude.ai/artifact/7cP1tzxEKYFGS5PaJpjByX. Decided as it ran:
 
 Checks: tsc, eslint (style baseline); the full unit set once with the worlds down, 3,933 pass, 0 fail, 2 skip; after it, the sports, game and kept-shape tests, 1,022 pass. No long checks: no
 scoring changed. Impeccable: critique this afternoon (part 65); tonight's words follow its findings and weren't run through it again.
+
+## 2026-12-22 · Catching up on a show you only watch
+
+The user, catching up on Below Deck two episodes at a time: "it'd make more sense to tap thru instead of tapping the button to get to the next
+episode", "the recap should show the episode number it's for", "I've seen ep 8 too … an easy misclick waiting to happen", "some weird timeline
+tiles", and of Tonight's headline: "I'm watching at my own pace. I know that episode 8 is out." Impeccable shape and clarify, one check, one batch;
+phone first at 390 and 412, 844 and 667 high. `scripts/dev-test/story-catch-up.js` (the frames), `check-step-through.js` (a case for each).
+- **Several recaps are one story.** The tap past an episode's last slide opens the next one's title card; a tap at the left goes back, across them
+  too. Skip all leaves the lot; the next one's name beside the marks skips the rest of this one.
+- **Every slide says its episode**, and which of how many: the show, then "Episode 7 · 3 of 3", at the top of recap and reveal, watcher and player.
+- **A last slide never asks about one you haven't said you've seen.** A watcher's ends on Back. A player's keeps the next one's Reveal, quiet beside
+  Share, with Back the big one. The next is said on the page, on purpose.
+- **A player's run goes on by a tap too**, and stops only for a move that revealing the next would lock (`strip.tsx locksUnset`): that move is
+  then the big button, by its own words. A later night's keeps for the run's end, where it can't give away who's still in.
+- **A tap is only ever the slide's it's on.** The second of a double tap (half a second, a thumb's width) answers nothing, and taps while a slide
+  loads skip nothing. Nothing is ever revealed that wasn't asked for: the page loaded again under a reveal used to reveal the next one.
+- **A seen episode's box always says something of its night:** who left, the night's biggest moment, the person its write-up is about in the
+  write-up's own words, its title on the show's colour. Two people the words could mean: neither. "Nobody left" only on a show people do leave (half
+  its episodes or more, by what you've seen), here and on the recap's card.
+- **What's left is said as yours: "4 to watch",** never that it's out. "Behind" stays between people. "Up next: Episode 8" was the other way: the
+  button under it already says 8, and so does the strip.
+- **"Watch Episode 8", "I've seen it", "I've seen up to…"**: what it's for, then the two ways to have done it, as plain as each other. A TV, never a
+  play arrow: nothing plays here.
+- **A watch along ends when you say you've seen its episode,** its clock running or not, on every phone. One put on again, having seen it already,
+  stays: what counts is whether you'd seen it when it began, not the clock (the user's own was still running).
+
+Noticed, left alone: a recap with the couch's GIFs shows them twice on its last slide (the slide, and the strip under it); the bar on the other
+tabs still says "I watched Ep 8"; a sport's bar still says "behind" and "are out"; a finished season at your own pace asks "Seen Ep 5?" and has no
+Watch button; the faces over the strip can cover each other's "Ep 4".
+
+## 2026-12-22 · Playing alone at gameyourshow.com/play
+
+[PLAN-guests.md](../PLAN-guests.md), "Slice 1 as built". Built to the approved story; what the lab left open went through Impeccable (shape before,
+one check on the renders, one batch).
+- **The heading says what you do** ("Call what happens next"), where the code will be. The line under it is "Pick an answer, win points" (the main
+  session: "200 points, two answers at a time" doesn't tell a grandma what she'll be doing).
+- **The game and its yellow Play are one thing to tap.** A game that's still to come is a plain row, never something that looks like a button.
+- **No reactions alone.** Their place says when the next question comes, and in a game played back takes you to it.
+- **What you've got riding is always in sight:** one row, how far along in it.
+- **Your name is used:** in the table and over the podium; "You" only where it's a sentence.
+- **A computer is its own animal with a robot at its corner,** and "computer" beside its name in a list.
+- **"No points in the 1st quarter",** never "They got to 0 together, 13 short".
+- **40 seconds for a question in a game that's over,** and the mouse or the focus on it stops its time.

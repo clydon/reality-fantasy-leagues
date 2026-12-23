@@ -5,6 +5,7 @@ import { isUuid, requireAuth } from "@/lib/server/auth-helpers";
 import { requireCouch } from "@/lib/server/couches";
 import { HttpError } from "@/lib/server/db";
 import { askByBot, askByLink, episodeAsk, pasteReply, undoEpisodeAsk } from "@/lib/server/episode-ask";
+import { siteOf } from "@/lib/server/site";
 
 // One episode looked up from the show's own page (src/lib/server/episode-ask.ts): its results, its write-up, or both.
 //   GET  ?episode=<n>[&couch=]                       what it has, what an ask would get, our bot, a big cast's parts, your own ask
@@ -37,7 +38,7 @@ export const POST = apiRoute(async (req, { params }: Params) => {
   const couch = await couchOf(req, user, seasonId);
   const b = (await req.json().catch(() => ({}))) as { episode?: unknown; action?: unknown; again?: unknown; run?: unknown; text?: unknown };
   const again = b.again === true;
-  if (b.action === "link") return NextResponse.json(await askByLink(user, seasonId, couch, b.episode, again, new URL(req.url).origin));
+  if (b.action === "link") return NextResponse.json(await askByLink(user, seasonId, couch, b.episode, again, siteOf(req)));
   if (b.action === "bot") return NextResponse.json(await askByBot(user, seasonId, couch, b.episode, again, botFor(req)));
   if (b.action === "paste") return NextResponse.json(await pasteReply(user, seasonId, couch, b.episode, b.text));
   if (b.action === "undo") return NextResponse.json(await undoEpisodeAsk(user, seasonId, couch, b.episode, b.run));

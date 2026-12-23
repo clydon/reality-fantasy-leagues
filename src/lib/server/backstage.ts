@@ -4,11 +4,12 @@ import { applyDecision, orderPlacementsByEpisode, type CastRef, type DecisionFac
 import { draftKind, type DraftKind } from "@/lib/game/draft-view";
 import { draftStartDue } from "@/lib/game/action-items.js";
 import { exitMethodFor, previewLines, QUICK_DOUBTS, quickVerdict, type PreviewLine, type QuickDoubt } from "@/lib/game/results-changes";
+import { saysNobodyLeft } from "@/lib/game/formats/answer-says.js";
 import { calledIn } from "@/lib/game/formats/cast-listed.js";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import type { LeagueState, StagedResearchDecision } from "@/lib/game/types";
 import { buildQuickPrompt, parseQuickAnswer, tiebreakNext, tiebreakOn, tiebreakQuestions, type QuickAnswer } from "@db/bot-research.js";
-import { leagueResearchStatus, researchFromPasteForLeague, researchItems, resolveResearchContext } from "@db/episode-research.js";
+import { isBlankAnswer, leagueResearchStatus, researchFromPasteForLeague, researchItems, resolveResearchContext } from "@db/episode-research.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { requestsFor } from "./couch-joins";
 import { couchFillsResults, couchFlags, factLabel, fillState, openQuestions, sendResults, withNobodyOut, type SubmittedFact } from "./community-results";
@@ -635,6 +636,7 @@ export async function pasteResults(scope: BackstageScope, n: number, kind: "quic
   // Asked about everyone still in, whatever's stored for the episode: each answer is a source of its own, and another
   // couch's (or research from before, never reviewed) settles nobody for this one. Folded into the stored answers too,
   // field by field, for the prompts and classic's screens.
+  if (isBlankAnswer(answer)) throw new HttpError(400, QUICK_DOUBTS["not-found"]);
   let run;
   try {
     run = await researchFromPasteForLeague(pool, first.game.leagueId, n, answer, { again: true, confirmed: opts.confirmed === true });
@@ -646,7 +648,8 @@ export async function pasteResults(scope: BackstageScope, n: number, kind: "quic
   const items = await researchItems(pool, scope.seasonId, run, run.submitted);
   const facts: SubmittedFact[] = withNobodyOut(
     items.map((i) => ({ kind: i.kind, castawayName: i.name, method: i.method, eventType: i.eventType, units: i.units, juryVotes: i.juryVotes, postMerge: i.postMerge, confidence: i.confidence, sources: i.sources })),
-    run.format as { exitMethods?: string[] }
+    run.format as { exitMethods?: string[] },
+    saysNobodyLeft(run.submitted)
   );
   const { pastedNotes, ...provenance } = run.provenance as unknown as Record<string, unknown>;
   const r = await send(

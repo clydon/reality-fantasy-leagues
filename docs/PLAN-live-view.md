@@ -49,6 +49,26 @@ teams, not a pre- or post-game's or a catch-all's) and time (six hours before th
 below dropped, upvoted first leaning newest, 15 s for votes live, swearing masked, a link to each; tapped, the room's Reddit layer.
 No thread yet, live: a link to the subreddit's game threads. Checked by check-sport-live.js with `scripts/dev-test/fake-reddit.js`
 (the fixture's `reddit: true`: comments at the recording's times, one buried, one deleted, one swearing), both sports.
+Done: how a thread is found and read, measured on real ones (2026-12-22, branch `reddit-threads`; no migration).
+- **Finding it.** Everything known of titles is in `src/lib/sports/game-threads.ts`, written from what the 124 teams' subreddits really
+  title theirs ("GDT", "GAMETHREAD", "Game-Day Thread", "Game Chat", "Game Day Talk", "Game 162: ..."; teams by nickname or by code,
+  "VGK @ ANA"; up from the start itself to 35 hours before). A title's date must be the game's day; without one it's 17 hours before at
+  most (football three days), so never yesterday's. Of two that could be it: the time in the title, "Game 2", then the one people are in.
+  Of each team's last game it finds 124's thread (86's before), and of 1,044 team-games since September 1,042 (624 before; the other two
+  had none). Four teams' subreddits had moved or were never asked (Mammoth, Marlins, Athletics; ESPN's schedule says UTA, its team list
+  UTAH). **When a season starts, or a thread's missed:** `node scripts/dev-test/reddit-titles.js read`, then `score` (baseball in April).
+- **Reading it** (`reddit.ts` readFor). Past a thread's first 500, Reddit's list of the rest isn't in posting order (it's a heap's), so
+  "read as far as someone's got" was never true: someone watching r/detroitlions' Sunday thread through afterwards was shown 637 of its
+  7,873 comments. A comment's id is its moment, though (`reddit-ids.ts`), so the ids alone (one small ask) say what's unread and when:
+  `more_ids` is what's unread, `read_to` when the ids were last asked for, and what's read is what's around the person's moment, that
+  first, then the next few minutes. Past `read_to` the ids are asked for again, a minute apart at least, and only those not kept are
+  read; a thread's whole once it's been asked for after its end. The same person is now shown all 7,873, in 85 asks. Threads kept before
+  read on from where they are.
+- **What it costs** (this PC's processor; the live server's is about 3.2 times that): live, as before (one ask, two trips, about 5 ms);
+  behind, 1 to 2 ms with nothing to read (5 before) and 10 to 17 ms reading three hundred comments (20 to 30 before).
+- Checked by `scripts/dev-test/check-reddit-reader.js` (each case on the stand-in and the real tables) and tests/reddit-game-threads.test.js
+  (the real titles). `likelyThreads` lists a subreddit's likely threads, the busiest first, for choosing one by hand: no route or screen
+  calls it yet.
 
 
 1. **A sport's live view, live.** Entered from a game's sheet and its row ("Watch along" while it's on). The top: the two teams'
@@ -108,7 +128,8 @@ No thread yet, live: a link to the subreddit's game threads. Checked by check-sp
   which leaves it out).
 - ~~Behind live, only the newest 100 comments~~: the stored copy built 2026-11-29 (migration 0461, reddit_threads and reddit_comments:
   trimmed, no usernames, kept 3 days: the user, 2026-11-29, nobody watches much past 48 hours). Each live read is kept (a busy game
-  thread's 20 s are within its newest 100, so a thread watched live is kept whole). Behind live, a thread is read in order only as far
+  thread's 20 s are within its newest 100, so a thread watched live is kept whole). (How it's read since 2026-12-22 is under slices 3
+  and 4, above; this is how it was.) Behind live, a thread is read in order only as far
   as someone's got (the user, 2026-11-29: read on demand, pause when nobody's watching; migration 0462, reddit_threads.more_ids and
   read_to): Reddit can't give comments by time, only in order, in pieces (500 top-level oldest first, then its "more" stub's ids, 100 a
   request: /api/morechildren), so the next piece is read only once someone's within 5 minutes of where the read's got (3 pieces a

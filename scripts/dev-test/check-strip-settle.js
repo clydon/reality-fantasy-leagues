@@ -26,9 +26,9 @@ const check = (ok, what, extra = "") => {
   execFileSync("node", [path.join(__dirname, "new-fixture.js"), "up"], { stdio: "inherit" });
   const tonightOf = async (p) => {
     await p.goto(BASE + "/home");
-    await p.waitForTimeout(2000);
-    const u = await p.evaluate(() => [...document.querySelectorAll("a")].map((a) => a.href).find((h) => /\/show\/[^/]+\/tonight/.test(h)));
-    await p.goto(u);
+    // (Its link, however long a slow machine takes to have it.)
+    const link = await p.waitForFunction(() => [...document.querySelectorAll("a")].map((a) => a.href).find((h) => /\/show\/[^/]+\/tonight/.test(h)), null, { timeout: 45000 });
+    await p.goto(await link.jsonValue());
     await p.locator("[data-progress], [data-start-card]").first().waitFor({ timeout: 45000 });
     await p.waitForTimeout(1500);
   };
@@ -67,16 +67,17 @@ const check = (ok, what, extra = "") => {
   } finally {
     await a.close();
   }
-  // Sam: two behind, results in. Since Round 2k Tonight leads with the Start card (start-card.tsx): Catch up in yellow, and Watched
-  // some already? Show results opening the one-at-a-time guard on its picker (check-step-through.js walks it).
+  // Sam: two behind, results in, so Seen it? asks first (seen-it.tsx) and holds the yellow: the Start card under it is Watch Episode 4 in
+  // white, its own I've seen it stepping aside till Not yet (check-step-through.js walks both).
   const s = await open({ user: "zt_nd_sam", pass: PASS, motion: "reduce" });
   try {
     await tonightOf(s.page);
     const p = s.page;
     const card = (await p.locator('[data-start-card="several"]').innerText().catch(() => "")).replace(/\s+/g, " ");
-    check(/behind/i.test(await p.locator("[data-progress-mark]").first().innerText().catch(() => "")) && /Catch up/i.test(card), "sam's header says behind, the card under it Catch up", card);
-    check((await p.locator("[data-start-go]").getAttribute("class"))?.includes("bg-chyron") === true, "Catch up holds the yellow");
-    check(/Watched some already\? Show results/.test(await p.locator("[data-start-alt]").innerText().catch(() => "")), "and Watched some already? Show results");
+    check(/2 to watch/i.test(await p.locator("[data-a2-answer]").first().innerText().catch(() => "")) && /Watch Episode 4/i.test(card), "sam's header says 2 to watch, the card under it Watch Episode 4", card);
+    const yellow = (sel) => p.locator(sel).first().evaluate((e) => e.classList.contains("bg-chyron") || getComputedStyle(e).backgroundColor === getComputedStyle(Object.assign(document.body.appendChild(document.createElement("i")), { className: "bg-chyron" })).backgroundColor);
+    check((await yellow("[data-seen-it-yes]")) && !(await yellow("[data-start-go]")), "Seen Ep 4 holds the one yellow, Watch Episode 4 white under it");
+    check((await p.locator("[data-start-seen], [data-start-upto]").count()) === 0, "and the card doesn't ask it again");
     check((await p.locator("[data-ask-line]").count()) === 0 && (await p.locator("[data-night-plate]").count()) === 1, "no question line; Before you watch under the card, for Episode 4");
     await p.screenshot({ path: path.join(OUT, "sam-card.jpg"), type: "jpeg", quality: 82 });
   } finally {

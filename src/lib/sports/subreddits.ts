@@ -20,8 +20,8 @@ const NBA: Record<string, string> = {
 const MLB: Record<string, string> = {
   ARI: "azdiamondbacks", ATL: "Braves", BAL: "orioles", BOS: "redsox", CHC: "CHICubs", CHW: "whitesox", CIN: "Reds",
   CLE: "ClevelandGuardians", COL: "ColoradoRockies", DET: "motorcitykitties", HOU: "Astros", KC: "KCRoyals", LAA: "angelsbaseball",
-  LAD: "Dodgers", MIA: "letsgofish", MIL: "Brewers", MIN: "minnesotatwins", NYM: "NewYorkMets", NYY: "NYYankees", ATH: "OaklandAthletics",
-  OAK: "OaklandAthletics", PHI: "phillies", PIT: "buccos", SD: "Padres", SF: "SFGiants", SEA: "Mariners", STL: "Cardinals",
+  LAD: "Dodgers", MIA: "MiamiMarlins", MIL: "Brewers", MIN: "minnesotatwins", NYM: "NewYorkMets", NYY: "NYYankees", ATH: "athletics",
+  OAK: "athletics", PHI: "phillies", PIT: "buccos", SD: "Padres", SF: "SFGiants", SEA: "Mariners", STL: "Cardinals",
   TB: "tampabayrays", TEX: "TexasRangers", TOR: "Torontobluejays", WSH: "Nationals",
 };
 const NHL: Record<string, string> = {
@@ -29,14 +29,18 @@ const NHL: Record<string, string> = {
   CBJ: "BlueJackets", DAL: "DallasStars", DET: "DetroitRedWings", EDM: "EdmontonOilers", FLA: "FloridaPanthers", LA: "losangeleskings",
   MIN: "wildhockey", MTL: "Habs", NSH: "Predators", NJ: "devils", NYI: "NewYorkIslanders", NYR: "rangers", OTT: "OttawaSenators",
   PHI: "Flyers", PIT: "penguins", SJ: "SanJoseSharks", SEA: "SeattleKraken", STL: "stlouisblues", TB: "TampaBayLightning",
-  TOR: "leafs", UTAH: "UtahHockeyClub", VAN: "canucks", VGK: "goldenknights", WSH: "caps", WPG: "winnipegjets",
+  TOR: "leafs", UTA: "Utah_Hockey", UTAH: "Utah_Hockey", VAN: "canucks", VGK: "goldenknights", WSH: "caps", WPG: "winnipegjets",
 };
 const BY_LEAGUE: Record<string, Record<string, string>> = { "football/nfl": NFL, "basketball/nba": NBA, "baseball/mlb": MLB, "hockey/nhl": NHL };
 
-/** A team's subreddit (no "r/"), or null. A check's stand-in league ("football/zt-…") reads as its sport's major league's. */
-export function subredditOf(league: string, abbreviation: string | null | undefined): string | null {
-  if (!abbreviation) return null;
+/** The league here whose teams these are: itself, or for a check's stand-in ("football/zt-…") its sport's major league; else null. */
+export function majorOf(league: string): string | null {
   const [sport, name] = league.split("/");
-  const real = name?.startsWith("zt-") ? Object.keys(BY_LEAGUE).find((l) => l.startsWith(`${sport}/`)) : league;
-  return (real && BY_LEAGUE[real]?.[abbreviation.toUpperCase()]) ?? null;
+  return Object.keys(BY_LEAGUE).find((l) => (name?.startsWith("zt-") ? l.startsWith(`${sport}/`) : l === league)) ?? null;
+}
+
+/** A team's subreddit (no "r/"), or null. */
+export function subredditOf(league: string, abbreviation: string | null | undefined): string | null {
+  const major = majorOf(league);
+  return (major && abbreviation && BY_LEAGUE[major][abbreviation.toUpperCase()]) || null;
 }

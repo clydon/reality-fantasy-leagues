@@ -9,9 +9,14 @@
 //      scores are in only after the last. A group that contradicts the first link is refused and asked again.
 //   3. The write-up: in the address's words, saved, shown once seen; never over one that's there without `again`; Undo puts it back.
 //   4. In the browser at --width: Reveal on an episode with no results opens the sheet, the parts come in, then Reveal from it plays;
-//      No recap yet on the episode's page and Last time; Look it up again for whoever runs a game.
+//      No recap yet at the foot of the episode's page, and the recap there after; Check the whole episode again for whoever runs a game.
 //
-//   BASE=http://localhost:3016 node scripts/dev-test/check-episode-ask.js [--out=<dir>] [--width=390] [--keep]
+//   5. The address: the question as ChatGPT reads it (/b/<code>) names this site and no other for its link home, and what the link
+//      opens sends people back to this site. On a server behind a proxy that isn't a given (2026-12-17 to 12-22 both said
+//      "https://localhost:3000"): run this against the release's own build too, with HOSTNAME and PORT as the server has them and
+//      BETTER_AUTH_URL the address it's reached at (docs/DEPLOY.md, "A release tried here").
+//
+//   BASE=http://localhost:3016 node scripts/dev-test/check-episode-ask.js [--site=<its address, BASE by default>] [--out=<dir>] [--width=390] [--keep]
 //
 // Brings new-fixture.js up and takes it down (--keep leaves it); zt rows only; refuses a non-local database. Never two checks on
 // new-fixture's couch at once. Prints PASS/FAIL, then ALL PASS or how many failed.
@@ -28,6 +33,7 @@ const args = process.argv.slice(2);
 const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
 const OUT = path.resolve(opt("out", ".ui-atlas/stories/episode-ask"));
 const width = Number(opt("width", "390"));
+const SITE = new URL(opt("site", BASE)).origin;
 fs.mkdirSync(OUT, { recursive: true });
 const LAST = 6;
 const HOLE = 5;
@@ -60,8 +66,8 @@ function check(ok, label, detail) {
       await pool.query("DELETE FROM show_follows WHERE user_id = $1 AND season_id = $2", [fx.users[who], sid]);
       await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, 1)", [fx.users[who], sid]);
     }
-    const alex = await api({ user: fixture.username("alex"), pass: fixture.PASSWORD });
-    const riley = await api({ user: fixture.username("riley"), pass: fixture.PASSWORD });
+    const alex = await api({ user: fixture.username("alex"), pass: fixture.PASSWORD, keep: true });
+    const riley = await api({ user: fixture.username("riley"), pass: fixture.PASSWORD, keep: true });
     const r = await alex.call("POST", `/api/seasons/${sid}/start?couch=${couch}`, { spec: { spec: 1, preset: "survival-pool", span: { from: 2, to: null } }, name: "ZT Ask", tell: false });
     check(r.status === 200, "a game at your own pace from Episode 2", r.body);
     game = r.body.leagueId;
@@ -103,14 +109,16 @@ function check(ok, label, detail) {
       // The site adds its trailing-slash redirect first, as it does for ChatGPT's link.
       const first = await fetch(BASE + address, { redirect: "manual" });
       const at = first.status === 308 ? new URL(first.headers.get("location"), BASE).href : BASE + address;
-      return (await fetch(at, { redirect: "manual" })).headers.get("location") ?? "";
+      const lands = (await fetch(at, { redirect: "manual" })).headers.get("location") ?? "";
+      if (lands && new URL(lands, BASE).origin !== SITE) check(false, "the link lands on this site", lands);
+      return lands;
     };
 
     // ---- 1. who may ----
     const before = await read(alex, HOLE);
     check(before.results === "none" && before.recap === null && before.gets?.results === true && before.gets.recap === false, "unseen, no results: its results are yours to get, the recap isn't spoken of", before);
     check((await read(riley, HOLE)).gets?.results === true, "anyone on the couch may, not only whoever is in the game or runs it", await read(riley, HOLE));
-    const sam = fx.users.sam ? await api({ user: fixture.username("sam"), pass: fixture.PASSWORD }).catch(() => null) : null;
+    const sam = fx.users.sam ? await api({ user: fixture.username("sam"), pass: fixture.PASSWORD, keep: true }).catch(() => null) : null;
     if (sam) {
       const no = await sam.call("GET", `${URL_}&episode=${HOLE}`);
       console.log(`info  sam: ${no.status}`);
@@ -119,7 +127,7 @@ function check(ok, label, detail) {
     check(anon.status === 401, "signed out: refused", String(anon.status));
 
     // ---- the browser: Reveal with no results opens the sheet ----
-    b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, height: 844 });
+    b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, keep: true, width, height: 844 });
     const errors = [];
     b.page.on("pageerror", (e) => errors.push(e.message));
     const quiet = () => b.page.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});
@@ -141,6 +149,14 @@ function check(ok, label, detail) {
     };
     /** The control's Reveal; with a pick left open it asks first, and the answer is yes. */
     const reveal = async () => {
+      // Once it's held its place a moment: a tap as the page is still being drawn lands on what's gone (src/new/kept-reads.tsx onTap).
+      await b.page.waitForFunction(() => {
+        const y = document.querySelector("[data-progress-pace]")?.getBoundingClientRect().top;
+        const w = (window.__held ??= { y: null, n: 0 });
+        w.n = y && y === w.y ? w.n + 1 : 0;
+        w.y = y;
+        return w.n >= 5;
+      }, null, { polling: 200, timeout: 30000 });
       await b.page.locator("[data-progress-pace]").first().click();
       const anyway = b.page.locator("[data-pace-reveal-anyway]");
       await anyway.waitFor({ timeout: 2500 }).catch(() => {});
@@ -157,6 +173,10 @@ function check(ok, label, detail) {
     await ask("waiting");
     const opened = await b.page.evaluate(() => window.__opened);
     check(opened.length === 1 && /^https:\/\/chatgpt\.com\//.test(opened[0]) && /%2Fb%2F|\/b\//.test(opened[0]), "the tap opens ChatGPT on the question's short link", opened);
+    const code = /\/b\/([A-Za-z0-9_-]{16})/.exec(decodeURIComponent(opened[0] ?? ""))?.[1];
+    const question = code ? await (await fetch(`${BASE}/b/${code}`)).text() : "";
+    const home = [...new Set([...question.matchAll(/https?:\/\/[^\s/)\]]+(?=\/r\b)/g)].map((m) => m[0]))];
+    check(home.length === 1 && home[0] === SITE, "the question's link home is this site's own address", home);
     await shot("03-waiting");
 
     // ---- 2. parts ----
@@ -204,9 +224,13 @@ function check(ok, label, detail) {
     const seen = await read(alex, HOLE);
     check(seen.recap === false && seen.gets?.recap === true && seen.gets.results === false, "seen now, with no recap: that's what there is to get", seen);
     await go(`/show/${sid}/episodes?page=ep${HOLE}`);
-    await b.page.locator(`[data-no-recap='${HOLE}']`).waitFor({ timeout: 60000 });
+    // The episode's page (show/record/foot.tsx): What happened, at its foot, is where a recap is and how to get one.
+    const story = b.page.locator("[data-foot-story]");
+    await story.waitFor({ timeout: 60000 });
+    await story.scrollIntoViewIfNeeded();
+    check(/No recap yet/.test(await story.innerText()), "the episode's page says there's no recap yet", await story.innerText());
     await shot("06-no-recap");
-    await b.page.locator(`[data-no-recap='${HOLE}']`).click();
+    await story.click();
     await ask("before");
     await shot("07-get-recap");
     await b.page.locator("[data-ask='link']").click();
@@ -219,8 +243,12 @@ function check(ok, label, detail) {
     const saved = (await pool.query("SELECT summary, headline FROM season_episodes WHERE season_id = $1 AND number = $2", [sid, HOLE])).rows[0];
     check(/Fay’s seat stayed empty/.test(saved?.summary ?? "") && saved.headline === "Fay was murdered overnight", "the write-up reads as words", saved);
     await b.page.locator("[data-ask='done']").click();
-    await b.page.getByText("The castle woke to an empty chair").first().waitFor({ timeout: 20000 });
+    await b.page.waitForFunction(() => !/No recap yet/.test(document.querySelector("[data-foot-story]")?.textContent ?? "No recap yet"), null, { timeout: 20000 });
+    await story.click();
+    await b.page.locator("[data-episode-story]").getByText("The castle woke to an empty chair").waitFor({ timeout: 20000 });
     await shot("09-recap-shown");
+    await b.page.keyboard.press("Escape");
+    await b.page.locator("[data-episode-story]").waitFor({ state: "detached", timeout: 10000 });
 
     // ---- 4. again, and Undo ----
     const full = await read(riley, HOLE);

@@ -49,7 +49,7 @@ export function toldAt(g: { startsAt: number | null; finalAt: number | null }, a
 }
 
 /**
- * Where each of a season's games is read at (lane 6 part 64, BACKLOG 673): `on`, a game you're behind on, at your own moment on it;
+ * Where each of a season's games is read at (lane 6 part 64, BACKLOG 676): `on`, a game you're behind on, at your own moment on it;
  * `all`, every other game (null: as it stands now). A plain number: every game at that moment.
  */
 export type At = number | { all: number | null; on: Record<string, number> };

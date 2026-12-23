@@ -79,7 +79,7 @@ test("before the start, or with no start known: nothing to watch from", () => {
   assert.equal(startMoment([], true, null), null);
 });
 
-// Lane 6 part 64 (BACKLOG 673): a season's games as its page, Home's row and the Games sheet may tell them while you're behind on one.
+// Lane 6 part 64 (BACKLOG 676): a season's games as its page, Home's row and the Games sheet may tell them while you're behind on one.
 const MIN = 60_000;
 const NOW = Date.parse("2026-12-20T20:00:00Z");
 const started = NOW - 100 * MIN;

@@ -28,6 +28,8 @@ export function sportsTape(): string | null {
   return url && !process.env.VERCEL ? loopback(url) : null;
 }
 const TAPE_PREFIX = "zt-tape:";
+/** Where what's kept for a request without a stand-in of its own is (cache.ts keptDay). */
+export const keptPrefix = () => (sportsTape() ? TAPE_PREFIX : "");
 
 /**
  * The providers to ask, in order, each through the cache. `base` is a check's stand-in for ESPN (scripts/dev-test/fake-espn.js),

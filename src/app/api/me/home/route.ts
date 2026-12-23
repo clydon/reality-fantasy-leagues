@@ -20,7 +20,7 @@ import { asksOf, playsOn, runnerItems } from "@/lib/game/action-items.js";
 import { stampAirTimes } from "@/lib/server/air-times";
 import { draftSoonOf } from "@/lib/game/draft-soon";
 import type { LeagueState } from "@/lib/game/types";
-import { keepTimeZone, unreadNotes } from "@/lib/server/notify-prefs";
+import { isTimeZone, keepTimeZone, unreadNotes } from "@/lib/server/notify-prefs";
 import { isImpersonating, requireAuthSession } from "@/lib/server/auth-helpers";
 import { withThemeCookie } from "@/lib/server/appearance";
 import { DEFAULT_THEME, isTheme } from "@/lib/appearance";
@@ -28,6 +28,8 @@ import { stopwatch } from "@/lib/server/timing";
 import { cardsMode, differences, fallBack, shadowNow } from "@/lib/server/cards";
 import * as Cards from "@/lib/server/home-cards";
 import { seasonMarks } from "@/lib/server/marks";
+import { sportsFor, sportsTape } from "@/lib/server/sports";
+import { firstSport } from "@/lib/server/sports/first";
 
 // The new design's home (docs/PLAN-new-design.md step 0b; the hub, step 8): your couches with their people and
 // games, the shows you follow or play with where you are in each and what's on next (and who's set for it, step 1),
@@ -48,6 +50,10 @@ import { seasonMarks } from "@/lib/server/marks";
 //
 // Appearance (step 15 part 4): your theme rides on your own face (`user.theme`), and this device's cookie is written when it
 // differs (appearance.ts), so a second device catches up on its first visit.
+//
+// Channels' first visit (docs/PLAN-hub.md): `?first=<the phone's couch, or 1>` from a phone on Channels that has none of its sport yet, and the
+// answer carries `first` (sports/first.ts: my teams and their leagues' days as they're kept, never a score), read beside the steps below so it
+// adds no wait. Someone with nothing of theirs a sport, or on today's Home, is answered as ever.
 //
 // Cards (docs/PLAN-settle-once.md step 3): with CARDS_HOME=on your games' moves, progress and results due are read from cards
 // (home-cards.ts) instead of from every game read in full; =shadow serves today's read and, one read in twenty (CARDS_SHADOW_EVERY), makes
@@ -100,7 +106,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   );
   const couchIds = couchRows.map((c) => c.id as string);
   sw.mark("couches");
-  const [members, couchGamesAll, myGamesAll, face, notes] = await Promise.all([
+  const [members, couchGamesAll, myGamesAll, face, notes, fan] = await Promise.all([
     couchMembers(couchIds),
     games(user.id, { couchIds }),
     games(user.id, { mine: true }),
@@ -108,18 +114,38 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     // whether you've seen the first-time tour (docs/PLAN-first-time-tour.md, 0158). And whether you share Where I am (0137), so
     // your own person sheet says what the couch really sees of you (couch/person-sheet.tsx).
     pool.query(
-      `SELECT s.colour, s.face, s.theme, s.tour_seen_at IS NOT NULL AS tour_seen, COALESCE(s.share_where, true) AS share_where, s.hub_couch, s.champ_closed,
+      `SELECT s.colour, s.face, s.theme, s.tour_seen_at IS NOT NULL AS tour_seen, COALESCE(s.share_where, true) AS share_where, s.hub_couch, s.hub, s.champ_closed, COALESCE(s.hide_sports_scores, true) AS holds,
               (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture, (SELECT count(*) FROM user_hidden_again h WHERE h.user_id = u.id)::int AS hidden
          FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id LEFT JOIN user_pictures p ON p.user_id = u.id WHERE u.id = $1`,
       [user.id]
     ),
     unreadNotes(user.id),
+    // Whether you follow a team or a league (`sports`, below).
+    pool
+      .query("SELECT (EXISTS (SELECT 1 FROM team_follows WHERE user_id = $1) OR EXISTS (SELECT 1 FROM league_follows WHERE user_id = $1)) AS fan", [user.id])
+      .then((r) => r.rows[0]?.fan === true)
+      // Unknown: the hub asks its sports reads, as it always did.
+      .catch(() => true),
   ]);
   // A call (BACKLOG 308) is a moment of a game's watch along, not a game: never one of your shows' games or moves, nor a show of
   // yours because of it (docs/design-round/call-elsewhere-journey.md).
   const callIds = new Set([...couchGamesAll, ...myGamesAll].filter((g) => g.liveCall).map((g) => g.leagueId));
   const couchGames = couchGamesAll.filter((g) => !g.liveCall);
   const myGames = myGamesAll.filter((g) => !g.liveCall);
+  const query = new URL(req.url).searchParams;
+  const asked = query.get("first");
+  const first =
+    asked && face.rows[0]?.hub === "channels" && (fan || myGames.some((g) => g.on && !g.archived)) && sportsFor(req) === (sportsTape() ?? undefined)
+      ? sw.time("first", firstSport({
+          userId: user.id,
+          // The couch the phone will open on (data.ts useCurrentCouch).
+          couchId: [face.rows[0].hub_couch, asked].find((id) => couchIds.includes(id)) ?? busiest(couchIds, (id) => [couchGames.filter((g) => g.couchId === id).length, members.get(id)?.length ?? 0]),
+          tz: ((tz) => (isTimeZone(tz) ? tz : null))(query.get("tz")),
+          games: myGames,
+          holds: face.rows[0].holds !== false,
+          // Without it the page asks for itself, as it did.
+        })).catch((e) => void console.error("[home] first:", e))
+      : null;
   const people = [user.id, ...[...members.values()].flat().map((m) => m.userId)];
   const others = people.filter((id) => id !== user.id);
   sw.mark("games");
@@ -133,6 +159,9 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   const watching = (userId: string) => open(userId).map((f) => f.seasonId);
   // How far each is in what they watch openly (Where I am: followsOf has left out anyone who doesn't share it).
   const at = (userId: string) => Object.fromEntries(open(userId).map((f) => [f.seasonId, f.seen ?? 0]));
+  // When each last moved on in it (0497), this last week's: Channels' "Riley just watched" (docs/PLAN-hub.md).
+  const weekAgo = Date.now() - 7 * 86_400_000;
+  const moved = (userId: string) => Object.fromEntries(open(userId).flatMap((f) => (f.movedAt && f.movedAt.getTime() > weekAgo ? [[f.seasonId, f.movedAt.toISOString()]] : [])));
   // Away (the design round's step 7, the user's Joanna: "she hasn't recorded a watched episode, but she also hasn't logged in since
   // the new one aired, maybe she's up to date, who knows"): the shows someone shares where they're behind the latest aired episode
   // and haven't been on the app since it aired. Only that list leaves the server, never when anyone was last on.
@@ -186,7 +215,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   // calls aren't in a league's state for actionItems to see.
   // A Prediction Sheet's questions (step A4 part 2 of docs/PLAN-start-a-game-gpt.md) aren't in its state either.
   // Who's set this week in your games with a weekly move (progressOf), read after the moves so each state costs a hash, beside them.
-  const [plans, callMoves, sheetMoves, progress, early, seats, keeping, fan] = await Promise.all([
+  const [plans, callMoves, sheetMoves, progress, early, seats, keeping] = await Promise.all([
     sw.time("plans", plansFor(user.id, couchIds, new Date(), { members, schedules, headers })),
     sw.time("callMoves", via ? Cards.callMovesOf(via, user.id, myGames) : weeklyCallMoves(user.id, myGames, states)),
     sw.time(
@@ -200,12 +229,6 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     ),
     pool.query("SELECT league_id, player_id FROM league_memberships WHERE user_id = $1", [user.id]),
     pool.query("SELECT season_id, keep_up, not_yet FROM show_follows WHERE user_id = $1 AND keep_up <> 'off'", [user.id]),
-    // Whether you follow a team or a league (`sports`, below).
-    pool
-      .query("SELECT (EXISTS (SELECT 1 FROM team_follows WHERE user_id = $1) OR EXISTS (SELECT 1 FROM league_follows WHERE user_id = $1)) AS fan", [user.id])
-      .then((r) => r.rows[0]?.fan === true)
-      // Unknown: the hub asks its sports reads, as it always did.
-      .catch(() => true),
   ]);
   // Whoever runs a game's own move (docs/design-round/draft-start-spec.md): a draft with no time set that waits for them to start
   // it (action-items.js runnerItems). The classic bar's control room says it its own way, so it's added here, not in dueMoves.
@@ -231,6 +254,12 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   const nudged = new Set(early.rows.filter((r) => r.nudge_off).map((r) => r.season_id as string));
   const now = new Date();
   const seenOn = new Map(await seenOnRead);
+  /** When a season's latest aired episode came out. */
+  const airedAt = (id: string) => {
+    const schedule = schedules.get(id);
+    const n = latestAired(schedule, now);
+    return (n && schedule?.episodes.find((e) => e.number === n)?.airAt) || null;
+  };
   const shows = [];
   for (const id of seasonIds) {
     const header = headers.get(id);
@@ -253,6 +282,9 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
       seenIt: Number.isFinite(seen) ? seenItAsk({ ...keeps, seen }, latestEnded(schedule, now)) : null,
       upNext: ((u) => (u ? titledFor(u, seen) : null))(onNow(schedule, now)),
       latestAired: latestAired(schedule, now),
+      latestAt: airedAt(id),
+      // When you took it up, last moved on in it, and finished it (Channels: the row's order, "You left off Sunday", "In September").
+      ...(follow ? { startedAt: follow.startedAt.toISOString(), movedAt: follow.movedAt?.toISOString() ?? null, finishedAt: follow.finishedAt?.toISOString() ?? null } : {}),
       // The guide's episodes (step 11): when each airs around this week, no titles.
       week: weekOf(schedule, now),
       games: myGames.filter((g) => g.seasonId === id).map((g) => (via ? { ...gameOut(g), ...Cards.draftSoonOf(via, g), ...Cards.asksOfGame(via, g) } : gameOut(g, states.get(g.leagueId), { playerId: seatIn.get(g.leagueId) ?? null, seen: Number.isFinite(seen) ? seen : null }))),
@@ -270,6 +302,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     });
   }
 
+  const sport = await first;
   const theme = isTheme(face.rows[0]?.theme) ? face.rows[0].theme : DEFAULT_THEME;
   sw.mark(via ? `shows(${via.lists.size} cards, ${via.made} made${via.joined ? `, ${via.joined} joined` : ""})` : "shows");
   sw.done();
@@ -287,6 +320,8 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
       shareWhere: face.rows[0]?.share_where !== false,
       // Which couch the hub shows, for your account (settings Round 2, C25): a new phone opens on it.
       hubCouch: (face.rows[0]?.hub_couch as string | null) ?? null,
+      // Which hub is yours (0497): "channels", or null for today's Home.
+      hub: (face.rows[0]?.hub as string | null) ?? null,
       // Home's champion plates you closed (0484), by season: closed on every device.
       champClosed: (face.rows[0]?.champ_closed as string[] | null) ?? [],
       // How many times something you'd been shown was hidden again (0493): the phone forgets the pages it kept when it moves.
@@ -307,6 +342,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
         watching: watching(m.userId),
         at: at(m.userId),
         away: away(m.userId),
+        moved: moved(m.userId),
       })),
       games: couchGames.filter((g) => g.couchId === c.id).map((g) => gameOut(g)),
       seasons: [...new Set(couchGames.filter((g) => g.couchId === c.id && g.seasonId).map((g) => g.seasonId as string))]
@@ -325,6 +361,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
         ...h,
         upNext: ((u) => (u ? titledFor(u, 0) : null))(onNow(schedules.get(h.seasonId), now)),
         latestAired: latestAired(schedules.get(h.seasonId), now),
+        latestAt: airedAt(h.seasonId),
         week: weekOf(schedules.get(h.seasonId), now),
       })),
     // Leagues with no season in the catalog (a league still being set up), so they're not lost.
@@ -341,11 +378,15 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     // Whether anything of yours is a sport (a team or league you follow, a sport's season among your shows): false, and the hub asks
     // none of its sports reads (the scores strip's, the league cards', the spoiler shield's: BACKLOG 475, "only use calls we need").
     sports: fan || shows.some((s) => s.show.kind === "sport"),
+    ...(sport ? { first: sport } : {}),
   };
   const res = NextResponse.json(body);
   // An admin viewing as someone keeps their own device's theme.
   return { body, where: via?.where ?? new Map<string, string>(), res: isImpersonating(session) ? res : withThemeCookie(res, theme, req) };
 }
+
+/** The couch with the most going on (data.ts busiest): the most games, then the most people. */
+const busiest = (ids: string[], of: (id: string) => number[]) => [...ids].sort((a, b) => of(b)[0] - of(a)[0] || of(b)[1] - of(a)[1])[0] ?? null;
 
 /** A game as the home lists it. `state` (your own games'): its draft before it starts (draft-soon.ts), for the hub's plate. */
 function gameOut(g: Game, state?: LeagueState, seat?: { playerId: string | null; seen: number | null }) {

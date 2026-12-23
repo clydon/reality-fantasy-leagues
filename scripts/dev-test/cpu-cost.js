@@ -16,6 +16,7 @@
 //       the measured phone visit (docs/PLAN-settle-once.md step 0.3) on its own standard world and server, each step against its
 //       ceiling: cpu-visit.js says how
 //       asks both builds for every path as every user; prints each answer that differs, exits 1 if any does
+//       (same: the first five places in each; --all says every one, so a name that's meant to change hides nothing behind it)
 //
 // On Windows Git Bash, set MSYS_NO_PATHCONV=1 or a leading / in <path> is rewritten. The sessions it signs in with are made in the
 // local database and deleted when it ends. It refuses any database that isn't on this machine.
@@ -88,7 +89,7 @@ async function read() {
 
 /** The first few places two JSON answers differ. */
 function differences(a, b, at = "", out = []) {
-  if (out.length >= 5 || a === b) return out;
+  if ((out.length >= 5 && !process.argv.includes("--all")) || a === b) return out;
   if (a && b && typeof a === "object" && typeof b === "object") {
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) differences(a[k], b[k], `${at}.${k}`, out);
   } else out.push(`${at}: ${JSON.stringify(a)?.slice(0, 80)} -> ${JSON.stringify(b)?.slice(0, 80)}`);

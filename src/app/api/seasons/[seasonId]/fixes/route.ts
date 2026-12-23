@@ -5,6 +5,7 @@ import { requireAuth } from "@/lib/server/auth-helpers";
 import { HttpError } from "@/lib/server/db";
 import { nudgeBotClock } from "@/lib/server/desk-bot";
 import { answerOpinion, askOpinion, checkFix, fixByLink, fixesFor, fixHere, overrule, sendFix, takeBackFix, tryFix, type FixBody } from "@/lib/server/result-fixes";
+import { siteOf } from "@/lib/server/site";
 
 // Fixes to a season's results, from its Episodes tab (src/lib/server/result-fixes.ts; docs/PLAN-episodes-tab.md part 2).
 //   GET  [?couch=]                                        every fix as far as you've seen, where each stands, and the second opinions
@@ -39,7 +40,7 @@ export const POST = apiRoute(async (req, { params }: Params) => {
     case "here":
       return NextResponse.json(await fixHere(user, seasonId, couch, b));
     case "link":
-      return NextResponse.json(await fixByLink(user, id, url.origin));
+      return NextResponse.json(await fixByLink(user, id, siteOf(req)));
     case "send": {
       const { ask, ...sent } = await sendFix(user, seasonId, couch, b);
       const bot = botFor(req);

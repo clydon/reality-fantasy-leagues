@@ -65,7 +65,7 @@ const check = (ok, what, detail = "") => {
     const actor = { id: alex[0].id, name: alex[0].name, role: "admin" };
     const set = await deskShowAction(actor, showId, { reddit: { sub: "https://www.reddit.com/r/zt_survivor/" } }).catch((e) => ({ error: e.message }));
     check(set.subreddit === "zt_survivor", `desk: a pasted address sets r/zt_survivor (${set.subreddit ?? set.error})`);
-    const bad = await deskShowAction(actor, showId, { reddit: { sub: "not a sub!" } }).then(() => 200, (e) => e.status ?? 500);
+    const bad = await deskShowAction(actor, showId, { reddit: { sub: "!!" } }).then(() => 200, (e) => e.status ?? 500);
     check(bad === 400, `desk: a name that isn't one is refused (${bad})`);
 
     // The episode's thread on the stand-in, posted a quarter hour before airtime; a line every 45 s from airtime to now.
@@ -89,7 +89,8 @@ const check = (ok, what, detail = "") => {
     const n = await lines.count();
     check(n >= 2, `chat: more come as the minutes pass (${n})`);
     const ats = (await lines.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-reddit-at"))))).map((t) => Date.now() - t);
-    check(ats.every((ago) => ago >= 59_000 && ago <= 200_000), `chat: a minute behind where alex is, live (${ats.map((a) => Math.round(a / 1000)).join(", ")} s ago)`);
+    // (Since 2026-12-20 it opens with the thread up to there, so they go back to the airing's start.)
+    check(ats.length > 0 && ats.every((ago) => ago >= 59_000) && Math.min(...ats) <= 200_000, `chat: a minute behind where alex is, live (${ats.length}, the newest ${Math.round(Math.min(...ats) / 1000)} s ago)`);
     // Top 5 (the default): one about every 12 s, each among the most upvoted of the minute before it came (the top third of 12).
     const byId = new Map(comments.map((c) => [c.id, c]));
     const saidIds = await lines.evaluateAll((els) => els.map((e) => e.getAttribute("data-reddit-id")));
@@ -120,7 +121,7 @@ const check = (ok, what, detail = "") => {
     const before = await lines.count();
     await p.waitForTimeout(20000);
     const allAts = (await lines.evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-reddit-at"))))).slice(before).map((t) => Date.now() - t);
-    check(allAts.length >= 3 && allAts.every((ago) => ago >= 59_000), `pace: All, every comment as it comes due, a minute behind (${allAts.length} in 20 s: ${allAts.map((a) => Math.round(a / 1000)).join(", ")} s ago)`);
+    check(allAts.length >= 3 && allAts.every((ago) => ago >= 59_000), `pace: All, every comment as it comes due, a minute behind (${allAts.length} more in 20 s, the newest ${Math.round(Math.min(...allAts) / 1000)} s ago)`);
     // Paused (Live TV, the header's button): nothing more comes, then it carries on from there, the pause's length behind.
     const agesNow = () => lines.evaluateAll((els) => els.map((e) => Date.now() - Number(e.getAttribute("data-reddit-at"))));
     await p.locator("header [data-watch-pause]").click();

@@ -27,10 +27,20 @@ const { Pool } = require("pg");
 const COLOURS = { Toka: "#e0b23a", Savu: "#9b6bd0", Dina: "#f3214a" };
 const slug = (name) => name.toLowerCase().replace(/[^a-z]+/g, "-").replace(/^-|-$/g, "");
 
+/** The local database `source` names, on the app's own server, or another local one's by port ("5432/restore_speed"). */
+const sourceUrl = (base, source) => {
+  if (!source) return base;
+  const u = new URL(base);
+  const [name, port] = source.split("/").reverse();
+  if (port) u.port = port;
+  u.pathname = `/${name}`;
+  return u.toString();
+};
+
 async function load({ show = "survivor", season = 51, source = null, fill = null, photos = (name) => `/mock/showcase/img/survivor-51/${slug(name)}.jpg` } = {}) {
   const base = process.env.AUTH_DATABASE_URL || "";
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(base)) throw new Error("a local database only");
-  const pool = new Pool({ connectionString: source ? base.replace(/\/[^/?]+(\?|$)/, `/${source}$1`) : base });
+  const pool = new Pool({ connectionString: sourceUrl(base, source) });
   const extra = fill && fs.existsSync(fill) ? JSON.parse(fs.readFileSync(fill, "utf8")) : {};
   try {
     const one = async (sql, p) => (await pool.query(sql, p)).rows;
@@ -91,7 +101,7 @@ async function copySeason(pool, { source = null, show, season, slug, name, by, o
   if (!/^zt-/.test(slug)) throw new Error(`a copy goes on a zt show, not ${slug}`);
   const base = process.env.AUTH_DATABASE_URL || "";
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(base)) throw new Error("a local database only");
-  const src = new Pool({ connectionString: source ? base.replace(/\/[^/?]+(\?|$)/, `/${source}$1`) : base });
+  const src = new Pool({ connectionString: sourceUrl(base, source) });
   // Each local table's columns and whether they're json, so a row from the source goes in as itself.
   const cols = async (table) => new Map((await pool.query("SELECT column_name, data_type FROM information_schema.columns WHERE table_name = $1", [table])).rows.map((r) => [r.column_name, /json/.test(r.data_type)]));
   // Columns that point at a person or a league (approved_by, decided_by, ...): never carried over (the zt maker, or nobody).

@@ -243,8 +243,8 @@ export function Filmstrip({ tiles, working, now }: { tiles: FillState["episodes"
   );
 }
 
-/** Episodes with everything in (a "half" one still has its results to come). */
-const litOf = (f: FillState) => f.episodes.filter((e) => e.state === "done" || e.state === "none").length;
+/** Episodes that are in (a "half" one still has its results to come, and one our bot couldn't find comes in later, by itself). */
+const litOf = (f: FillState) => f.episodes.filter((e) => e.in).length;
 
 /** The episodes' results phase: what happened is in for every episode, their results still coming one at a time. */
 const resultsPhase = (f: FillState) => f.step === "episodes" && f.episodes.length > 0 && !f.episodes.some((e) => e.state === "waiting") && f.resultsLeft > 0;
@@ -279,7 +279,7 @@ export function CallSheet({ f, onPaste }: { f: FillState; onPaste?: () => void }
   const going = f.status === "going";
   const p = useFillProgress(f);
   const results = resultsPhase(f);
-  const line = f.phase === "photos" ? "Finding their photos" : fillLine({ step: f.step, status: f.status, tiles, away: f.away }, f.words);
+  const line = f.phase === "photos" ? "Finding their photos" : fillLine({ step: f.step, status: f.status, tiles, full: litOf(f), away: f.away }, f.words);
   // What's being got now can be pasted instead (free, always): while our bot's away it's the way on, so it leads. Not the photos,
   // nor the results one at a time (those are our bot's).
   const pasteable = going && !!f.step && !f.phase && f.steps.some((s) => s.key === f.step && s.state === "working") && !(f.step === "episodes" && !f.episodes.some((e) => e.state === "waiting"));
@@ -330,7 +330,7 @@ export function CallSheet({ f, onPaste }: { f: FillState; onPaste?: () => void }
               {first.state === "done" ? `${epName(f.words, 1, "long")} is in` : "What happened is in"}
             </b>
             <small className="mt-1 block text-detail leading-snug text-muted-foreground">
-              We&rsquo;ll grab the rest one at a time, {restWords(f.resultsLeft, f.words, f.episodes.length)}, and let you know when they&rsquo;re all in. Have a look around meanwhile.
+              We&rsquo;ll grab the rest one at a time, {restWords(f.resultsLeft, f.words, f.episodes.length)}, and let you know when we&rsquo;re done. Have a look around meanwhile.
             </small>
           </span>
         </section>
@@ -497,7 +497,7 @@ export function CastComing({ f }: { f: FillState }) {
       </section>
     );
   }
-  const line = fillLine({ step: f.step, status: f.status, tiles: f.episodes.map((e) => e.state), away: f.away }, f.words) + (p.words ? ` · ${p.words.charAt(0).toLowerCase() + p.words.slice(1)}` : "");
+  const line = fillLine({ step: f.step, status: f.status, tiles: f.episodes.map((e) => e.state), full: litOf(f), away: f.away }, f.words) + (p.words ? ` · ${p.words.charAt(0).toLowerCase() + p.words.slice(1)}` : "");
   return (
     <section data-cast-coming={f.status} className="px-4 pt-6" style={{ "--show": colour } as CSSProperties}>
       <div className="flex items-stretch [--tag-slant:6px]">
@@ -555,8 +555,8 @@ export function EpisodesComing({ f }: { f: FillState }) {
         </b>
         <small className="text-detail leading-snug text-muted-foreground" aria-live="polite">
           {halves && !working
-            ? `What happened is in, each on its row once you've seen it. Now each ${ep}'s results, one at a time, for the ${f.words.people.toLowerCase()}' stats: ${lit} of ${f.episodes.length} so far, ${restWords(f.resultsLeft, f.words, f.episodes.length)}. We'll let you know when they're all in.`
-            : `${lit} of ${f.episodes.length} in. What happened in each shows on its row once you've seen it, never before. We'll let you know when they're all in.`}
+            ? `What happened is in, each on its row once you've seen it. Now each ${ep}'s results, one at a time, for the ${f.words.people.toLowerCase()}' stats: ${lit} of ${f.episodes.length} so far, ${restWords(f.resultsLeft, f.words, f.episodes.length)}. We'll let you know when we're done.`
+            : `${lit} of ${f.episodes.length} in. What happened in each shows on its row once you've seen it, never before. We'll let you know when we're done.`}
         </small>
         <Filmstrip tiles={f.episodes} working={working && !resultsPhase(f)} now={f.now} />
         {f.step === "episodes" &&
