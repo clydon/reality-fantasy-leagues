@@ -131,6 +131,16 @@ test("a night whose count isn't in still knows who the results say got none; the
   assert.equal(cell(b, E.VOTES.against, "Ed Vale", 2), "num");
 });
 
+test("the count and the names never disagree: a name written down more often than the count says counts that often, and a night with names but no count says who voted right", () => {
+  const votes = read().votes.map((v) => (v.ep === 3 ? { ...v, against: [[3, 2]] } : v.ep === 4 ? { ...v, wrote: [[0, 2], [1, 2], [2, 0]], out: [2] } : v));
+  const b = book({ votes });
+  assert.equal(b.by.get(E.VOTES.against).cell("Ann Moss", 3).v, 2, "two wrote Ann down in Episode 3, though only Di's votes were counted");
+  assert.equal(b.by.get(E.VOTES.against).cell("Di Petrov", 3).v, 2);
+  assert.equal(cell(b, E.VOTES.right, "Ann Moss", 4), "yes", "Episode 4 has no count, but Ann's name for Cy is there");
+  assert.equal(cell(b, E.VOTES.right, "Cy Kim", 4), "miss");
+  assert.equal(cell(b, E.VOTES.against, "Ann Moss", 4), "unknown", "the count itself still isn't in");
+});
+
 test("a headline: what your latest episode moved with one person alone in front, then anyone alone in front; never a share or how they left", () => {
   const all = E.newsOf(book());
   assert.ok(!all.some(({ s }) => [E.VOTES.right, E.VOTES.chart, E.VOTES.against, E.VOTES.most, "votedOut", "points:g1"].includes(s.key)));
