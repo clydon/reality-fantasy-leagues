@@ -80,6 +80,8 @@ const eventIn = () => /^#(\d{6,12})$/.exec(location.hash)?.[1] ?? null;
 export function App() {
   const [me, setMe] = useState<Me | null>(null);
   const [event, setEvent] = useState<string | null>(null);
+  /** Asked for again, after it couldn't be had. */
+  const [tries, setTries] = useState(0);
   const [card, setCard] = useState<Card | null>(null);
   const [ready, setReady] = useState(false);
   /* eslint-disable react-hooks/set-state-in-effect -- the phone's own: who you were, and the game in the address, known only once it's here */
@@ -135,7 +137,7 @@ export function App() {
   return (
     <MeContext value={me}>
       <div className="dark relative mx-auto min-h-[100svh] w-full max-w-[430px] bg-[#06080c]">
-        {event ? <Playing key={event} event={event} card={card?.event === event ? card : null} me={me} onPlay={play} onLeave={leave} /> : <Door me={me} onMe={onMe} offer={offer} onPlay={play} />}
+        {event ? <Playing key={`${event}:${tries}`} event={event} card={card?.event === event ? card : null} me={me} onPlay={play} onLeave={leave} onRetry={() => setTries(tries + 1)} /> : <Door me={me} onMe={onMe} offer={offer} onPlay={play} />}
       </div>
     </MeContext>
   );
@@ -147,9 +149,9 @@ function pointsOf(event: string, mode: "live" | "back"): number | null {
   return s?.bank ?? null;
 }
 
-function Playing({ event, card, me, onPlay, onLeave }: { event: string; card: Card | null; me: Me | null; onPlay: (c: Card, instead?: boolean) => void; onLeave: () => void }) {
+function Playing({ event, card, me, onPlay, onLeave, onRetry }: { onRetry: () => void; event: string; card: Card | null; me: Me | null; onPlay: (c: Card, instead?: boolean) => void; onLeave: () => void }) {
   // Opened by its address: as you left it, else live if it's on (use-game.ts finds out).
-  const wants = card ? (card.mode === "live" ? "live" : "back") : readGame(event, "back") && !readGame(event, "live") ? "back" : event === KEPT ? "back" : "live";
+  const [wants] = useState<"live" | "back">(() => (card ? (card.mode === "live" ? "live" : "back") : readGame(event, "live") ? "live" : readGame(event, "back") || event === KEPT ? "back" : "live"));
   const { game, now, failed, trouble } = useGame(event, wants);
   const [landed, setLanded] = useState(false);
   const [late, setLate] = useState(false);
@@ -173,7 +175,7 @@ function Playing({ event, card, me, onPlay, onLeave }: { event: string; card: Ca
     };
   }, [done, event]);
   const teams = card?.teams ?? game?.facts.sides.map((s) => ({ name: s.short, color: s.color })) ?? [{ name: "", color: null }, { name: "", color: null }];
-  if (failed) return <Missing early={failed === "early"} own={event === KEPT} onOwn={() => onPlay(ours(), true)} onLeave={onLeave} />;
+  if (failed) return <Missing early={failed === "early"} own={event === KEPT} onOwn={() => onPlay(ours(), true)} onRetry={onRetry} onLeave={onLeave} />;
   return (
     <div ref={top} data-playing={event} className="relative h-[100dvh] min-h-[520px] overflow-hidden">
       {game && !done && <Game game={game} now={now} me={me} trouble={trouble} day={gameDay(game.facts.starts ?? now, now)} onLeave={onLeave} />}
@@ -184,16 +186,20 @@ function Playing({ event, card, me, onPlay, onLeave }: { event: string; card: Ca
 }
 
 /** Nothing came for it: what there is instead. */
-function Missing({ early, own, onOwn, onLeave }: { early: boolean; own: boolean; onOwn: () => void; onLeave: () => void }) {
+function Missing({ early, own, onOwn, onRetry, onLeave }: { onRetry: () => void; early: boolean; own: boolean; onOwn: () => void; onLeave: () => void }) {
   const c = ours();
   return (
     <main data-missing={early ? "early" : "away"} className="flex min-h-[100svh] flex-col justify-end px-4 pb-[calc(28px+env(safe-area-inset-bottom,0px))] text-white">
       <h1 className="type-title gl-54">{early ? "It hasn’t started" : "That one isn’t coming through"}</h1>
       <p className="gl-20 mb-6 mt-3 font-semibold leading-snug">{early ? "Come back at kickoff. There’s one to play till then." : own ? "Try again once there’s a signal." : "Its plays come from ESPN, and ESPN isn’t answering. This one’s already here."}</p>
       {!own && <Bar data="own" title="Play" line={`${c.teams.map((t) => t.name).join(" at ")}, from the start`} onClick={onOwn} />}
-      <button type="button" data-door onClick={onLeave} className="nd-press mt-1.5 h-12 w-full rounded-[3px] bg-white/[.14] text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
-        Back to the door
-      </button>
+      <div className="mt-1.5 grid grid-cols-2 gap-1.5">
+        {[["Try it again", onRetry] as const, ["Back to the start", onLeave] as const].map(([say, run]) => (
+          <button key={say} type="button" onClick={run} className="nd-press h-12 rounded-[3px] bg-white/[.14] text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
+            {say}
+          </button>
+        ))}
+      </div>
     </main>
   );
 }

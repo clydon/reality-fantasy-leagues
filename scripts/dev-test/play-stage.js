@@ -3,13 +3,15 @@
 //
 //   const { stage, recorded } = require("./play-stage");
 //   const s = await stage({ games: [recorded("401873137")], now: <ms>, width: 390, height: 844 });
+//     before: (espn) => {} before the page is opened
 //     games: { event, summary, state? }: as they stand at the phone's own clock, moved by `state`: "post" (over), "pre" (still to come), "live"
 //            (it began when the phone's clock says: `from`, ms of the game's timeline at `now`), "off" (called off)
 //   s.page, s.context, s.asked (every request the page made: [{ host, path, at }]), s.errors
 //   await s.run(ms)      the phone's clock on by that much, every timer in it fired, as fast as this PC can
-//   s.espn.down = true   ESPN answers nothing (503), s.espn.refuses = true (403); s.context.setOffline(true) for no signal
+//   s.espn.down = true   ESPN answers nothing (503), s.espn.refuses = true (403); s.signal(false) for no signal
 //   s.espn.at()          the game's moment now;  s.espn.patch = (summary, event) => summary   what's answered, changed first
-//   await s.phone()      another tab on the same phone;  await s.close()
+//   await s.look(false)  the phone put down (another app, a call, locked); s.look(true), picked up
+//   await s.phone("#401873137")  another tab on the same phone;  await s.close()
 //
 // The recordings: tests/fixtures/espn/nfl-*.json, and the folder PLAY_GAMES (call-prompts-replay.js --keep saved it; else the one beside this
 // checkout's sessions). What its players make a game comes from its leaders-nfl.json. Pictures (a.espncdn.com) are ESPN's own unless `pictures: false`.
@@ -44,7 +46,7 @@ function teamPage(team, games) {
   return { results: [table("passing", "PYDS"), table("rushing", "RYDS"), table("receiving", "RECYDS")] };
 }
 
-async function stage({ games = [], now = Date.parse("2026-12-22T20:00:00Z"), width = 390, height = 844, motion, pictures = true, hash = "", dir, video = null, url = null } = {}) {
+async function stage({ games = [], now = Date.parse("2026-12-22T20:00:00Z"), width = 390, height = 844, motion, pictures = true, hash = "", dir, video = null, url = null, before = null } = {}) {
   const site = url ? null : await serve({ port: 0, dir });
   const at0 = url ?? site.url;
   const t = await open({ width, height, motion, video });
@@ -52,7 +54,7 @@ async function stage({ games = [], now = Date.parse("2026-12-22T20:00:00Z"), wid
   const context = page.context();
   await page.close();
   let clock = now;
-  const espn = { down: false, refuses: false, slow: 0, patch: null, games, at: (g = games[0]) => (g.from ?? 0) + (clock - now) };
+  const espn = { down: false, noSignal: false, refuses: false, slow: 0, patch: null, games, at: (g = games[0]) => (g.from ?? 0) + (clock - now) };
   const asked = [];
 
   const bounds = (g) => (g.bounds ??= replay.bounds(g.summary, football));
@@ -80,9 +82,11 @@ async function stage({ games = [], now = Date.parse("2026-12-22T20:00:00Z"), wid
     };
   };
 
-  await context.route(/site(\.web)?\.api\.espn\.com/, async (route) => {
+  before?.(espn);
+  const answerFor = (c) => c.route(/site(\.web)?\.api\.espn\.com/, async (route) => {
     const u = new URL(route.request().url());
     const cors = { "access-control-allow-origin": "*", "content-type": "application/json" };
+    if (espn.noSignal) return route.abort("internetdisconnected");
     if (espn.slow) await new Promise((r) => setTimeout(r, espn.slow));
     if (espn.down || espn.refuses) return route.fulfill({ status: espn.refuses ? 403 : 503, headers: cors, body: "{}" });
     const say = (x) => route.fulfill({ status: 200, headers: cors, body: JSON.stringify(x) });
@@ -97,6 +101,7 @@ async function stage({ games = [], now = Date.parse("2026-12-22T20:00:00Z"), wid
     if (team) return say(teamPage(team, games));
     return route.fulfill({ status: 404, headers: cors, body: "{}" });
   });
+  await answerFor(context);
   if (!pictures) await context.route(/a\.espncdn\.com/, (r) => r.fulfill({ status: 404, body: "" }));
 
   const pages = [];
@@ -108,6 +113,15 @@ async function stage({ games = [], now = Date.parse("2026-12-22T20:00:00Z"), wid
     });
     p.on("pageerror", (e) => errors.push(String(e)));
     p.on("console", (m) => m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text()) && errors.push(m.text()));
+    await p.addInitScript(() => {
+      let seen = "visible";
+      Object.defineProperty(document, "visibilityState", { get: () => seen });
+      Object.defineProperty(document, "hidden", { get: () => seen !== "visible" });
+      window.__look = (on) => {
+        seen = on ? "visible" : "hidden";
+        document.dispatchEvent(new Event("visibilitychange"));
+      };
+    });
     await p.clock.install({ time: clock });
     await p.clock.pauseAt(clock + 1);
     await p.goto(at0 + at);
@@ -124,6 +138,10 @@ async function stage({ games = [], now = Date.parse("2026-12-22T20:00:00Z"), wid
     espn,
     site,
     phone,
+    answerFor,
+    /** A game's plays as ESPN has them now. */
+    playsNow: (g) => football.timeline(summaryOf(g)).filter((p) => !p.final),
+    teamPage: (id) => teamPage(String(id), games),
     now: () => clock,
     /** The clock on by `ms`, in steps small enough that what ESPN's asked for is answered as of when it was. */
     run: async (ms, { step = 1000, pages: on = pages } = {}) => {
@@ -135,6 +153,16 @@ async function stage({ games = [], now = Date.parse("2026-12-22T20:00:00Z"), wid
           await settle(p);
         }
       }
+    },
+    /** No signal, or signal again: Playwright's offline doesn't stop what a route answers. */
+    signal: async (on) => {
+      espn.noSignal = !on;
+      await context.setOffline(!on);
+    },
+    /** The phone put down (another app, a call, locked), and picked up. */
+    look: async (on, p = first) => {
+      await p.evaluate((x) => window.__look(x), on);
+      await settle(p);
     },
     /** Real time for what's drawn (pictures, a slide), the clock where it is. */
     draw: (ms = 500) => new Promise((r) => setTimeout(r, ms)),

@@ -104,11 +104,15 @@ export class Alone {
   /** Everything's told: the end. */
   finished = false;
   version = 0;
+  /** A tap's answered at once, not at the clock's next step: the screen's to set. */
+  tapped: (() => void) | null = null;
   /** Live: when the newest play came in while you were here (this phone's clock), and when this began. */
   private came: { id: string; at: number } | null = null;
   private readonly opened: number;
   private playAt: number;
   private hiddenAt: number | null = null;
+  /** Live: back after a while, and the game as it is now hasn't come yet: since then you've been away. */
+  private awayFrom: number | null = null;
   private stands = new Map<string, Standing>();
   private standsOf = "";
   private asks: { sig: string; all: CallPrompt[] } | null = null;
@@ -120,7 +124,7 @@ export class Alone {
     this.opened = o.now;
     this.playAt = o.now;
     if (this.mode === "back") this.saved.upTo = Math.max(1, Math.min(this.saved.upTo, this.facts.plays.length));
-    this.resume(o.now);
+    if (this.mode === "live" && Number.isFinite(this.saved.joined) && o.now - this.saved.seenAt >= AWAY_MS) this.caughtUp(this.saved.seenAt, o.now);
   }
 
   get mode() {
@@ -175,7 +179,9 @@ export class Alone {
     this.over = o.over;
     this.off = o.off;
     const last = facts.plays[facts.plays.length - 1]?.id;
-    if (last && last !== was && was) this.came = { id: last, at: o.now };
+    // Not one that's only new because you were away: that one's as old as it is.
+    if (last && last !== was && was && this.awayFrom == null) this.came = { id: last, at: o.now };
+    if (this.awayFrom != null) this.caughtUp(this.awayFrom, o.now);
     this.tick(o.now);
     this.touch();
   }
@@ -197,17 +203,19 @@ export class Alone {
     if (this.mode === "back") {
       this.playAt += gone;
       if (this.up) this.up = { ...this.up, since: this.up.since + gone };
-    } else this.resume(now);
+    } else if (gone >= AWAY_MS) {
+      this.awayFrom ??= this.saved.seenAt;
+      this.up = null;
+    }
     this.touch();
   }
 
-  /** Here again, on this phone: what went by while you weren't is counted, and costs nothing. */
-  private resume(now: number) {
+  /** Here again, and the game's here: what went by while you weren't is counted, and costs nothing. */
+  private caughtUp(from: number, now: number) {
     const s = this.saved;
-    if (this.mode !== "live" || !Number.isFinite(s.joined) || now - s.seenAt < AWAY_MS) return;
-    if (this.up && this.up.phase !== "ask") this.up = null;
+    this.awayFrom = null;
     this.gather();
-    const missed = s.asked.filter((a) => !a.seen && a.q.at > s.seenAt - AWAY_MS && !a.told).length;
+    const missed = s.asked.filter((a) => !a.seen && !a.told && a.q.at > from - AWAY_MS).length;
     const settled = s.asked.filter((a) => a.mine && !a.told && this.standing(a, now).answer);
     for (const a of s.asked) if (!a.seen) a.told = true;
     for (const a of settled) a.told = true;
@@ -241,7 +249,7 @@ export class Alone {
 
   /** What's due by now. True when anything a screen shows has changed. */
   tick(now: number): boolean {
-    if (this.hiddenAt != null || this.finished) return false;
+    if (this.hiddenAt != null || this.awayFrom != null || this.finished) return false;
     const was = this.version;
     this.step(now);
     this.saved.seenAt = now;
@@ -390,6 +398,7 @@ export class Alone {
   pass(now: number) {
     if (this.up?.phase === "ask") this.letGo();
     else if (this.up) this.put(now);
+    this.tapped?.();
   }
 
   choose(answer: string, now: number) {
@@ -397,6 +406,7 @@ export class Alone {
     if (!a || !up || (up.phase !== "ask" && up.phase !== "mine") || !this.answerable(a, now)) return;
     a.mine = { answer, bet: this.stake(now), t: Math.max(a.q.at, Math.round(this.moment(now))) };
     this.raise("mine", up.key, now, MINE_MS);
+    this.tapped?.();
   }
   size(bet: number, now: number) {
     const [a, up] = [this.current, this.up];
@@ -406,6 +416,7 @@ export class Alone {
       a.mine = { ...a.mine, bet: this.stake(now) };
       this.raise("mine", up.key, now, MINE_MS);
     } else this.touch();
+    this.tapped?.();
   }
   /** A finger or the focus on it, and off it again. */
   hold(on: boolean, now: number) {
@@ -421,6 +432,7 @@ export class Alone {
   skip() {
     this.skipping = true;
     this.touch();
+    this.tapped?.();
   }
 
   // ---- how each stands ----

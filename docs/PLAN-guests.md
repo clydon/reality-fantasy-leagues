@@ -1,6 +1,8 @@
 # Guests: playing with no account
 
-> **Status (2026-12-22): designed and drawn, nothing built. It waits on the user: build it, or change it.** The story:
+> **Status (2026-12-22): slice 1, playing alone, is built on branch `party` and not released** ("Slice 1 as built", below; its release:
+> [RELEASE-PLAY.md](RELEASE-PLAY.md)). **The rest is designed and drawn, and waits.** The user, 2026-12-22: "yes, start building playing alone at
+> /play". The story:
 > https://claude.ai/artifact/W5U9bgMypR5kZLkdvfC1jK (private). Every screen: `/welcome/guests-lab` (development only, 404 anywhere else),
 > `scripts/dev-test/guests-lab-shots.js --list`. The design's papers: [guests-intent.md](design-round/guests-intent.md),
 > [guests-first-view.md](design-round/guests-first-view.md), [guests-shape.md](design-round/guests-shape.md). What the user has said:
@@ -49,7 +51,7 @@ after it is better for there being people at the door.
 
 | | What ships | Needs |
 |---|---|---|
-| **1. Play** | gameyourshow.com/play with no code yet: you in one row, what's on now, its calls and points with computer players, how you did. A game played back when nothing's on | the static page (below), football's calls run on the phone, one finished game kept with it |
+| **1. Play** (built, not released) | gameyourshow.com/play with no code yet: you in one row, what's on now, its calls and points with computer players, how you did. A game played back when nothing's on | the static page (below), football's calls run on the phone, one finished game kept with it |
 | **2. A room** | The code, first on the door: the fourth letter says whose room it is. Start a room (every game on or within the hour), the lobby, climbing, the start, the table, who won, and the audience past the limit. **Who's here, removing, the vote, who has the room when its host's gone, and the host's two settings.** Typing, for the people with the code. 25 people, football first, then each sport as its calls exist | the room (below), the code's rules, the limits on opening, the word filter (typing doesn't ship without it) |
 | **2b. One more for the night** | What are we playing: the blind draft first, then three picks and squares, then taking turns | the day's players file, the room keeping a secret till everyone's in, and its own clock for a turn |
 | **3. Sign in** | Google and an email link as the app's sign-in, for everyone. With it: up to 250, opening early, the letters again next week, and keeping your night | `magicLink` (Better Auth), the user's Google keys (below), our own page for the email's link, the name check, a signed ticket for the room, a place on the desk for reports |
@@ -61,6 +63,60 @@ after it is better for there being people at the door.
 
 4 and 8 need nothing from the party and can go beside it. **Everything here can open without public rooms, and they open last of all if that's how
 long the advice takes.** Until they do, Play goes into the game with computer players, and the door says where the game is, not how many are playing.
+
+## Slice 1 as built (2026-12-22)
+
+**`src/play/`, built by `scripts/play/build.js` into a folder of files:** one page with its styles in it (12 KB sent), its code (154 KB, 57 of it
+React), two fonts cut to what it draws (81 KB), the animals, and one finished game (13 KB, asked for while the door's being read). No server, no
+cookie, no key, nothing of the app's asked for: the page's own rule for the browser (its Content-Security-Policy) lets it ask ESPN and its own
+folder, so a line of code that asked our API would fail. Caddy hands it out (scripts/server/Caddyfile), from the release's own folder.
+
+| Where | What |
+|---|---|
+| `alone.ts` | The order of things: which question's up, your three seconds, the computers' answers, the result, looking away and back. No football of its own |
+| `call-prompt.ts`, `call-view.ts`, `call-points.ts`, `football.ts`, `live.ts` | The app's own, bundled as they are: what's asked and when, how it's settled, the points, the plays |
+| `board.ts` | What the door offers. The scores are read there and never leave it |
+| `espn.ts` | What's asked of ESPN: two addresses, one left alone when it refuses |
+| `computers.ts` | The six of them |
+| `kept-game.json` | Broncos at Raiders, 2026-12-20, for when ESPN's away (`scripts/play/keep-game.js` keeps another) |
+| `stand-ins/`, `sports.ts` | What takes the place of an account's face, a couch's team pictures and the other sports in the app's parts |
+
+**Decided while building it**
+
+- **Players are asked about from what they make a game this season,** ESPN's own page for each team, since the app's projections are Sleeper's. Over
+  2025's weeks 10 to 18 it's as honest: log loss 0.683 against the projections' 0.687, and 0.693 for saying even every time
+  (`call-odds.js --check --averages`).
+- **A question's up as you walk in,** live or played back: the app's own best at that moment (`bestCalls`). Then every break's, as on a couch.
+- **Played back:** about 19 minutes. The plays stop for a question (40 seconds, not 25: nothing's hurrying anyone) and for its result. *Skip to the
+  next one* runs the plays to the next break.
+- **Good enough to play back:** decided by one score, and never more than two apart going into the 4th quarter; the newest first.
+- **A live game with nothing left to ask** (under three minutes left, overtime) isn't on the door.
+- **What you've got riding** is a row under the field, how it's going in it. Everything of yours is behind the points bar.
+- **No reactions:** nobody would see them. **No code box,** no "coming soon": the code's place is the heading's (`Door`'s `code`).
+- **The computers go on without you** in a live game, as people in a room would. What you missed costs nothing.
+- **How hard they are:** every bet's fair, so nobody can be far better than anybody. Rex ends ahead of someone tapping 20 on 56 nights in 100,
+  Joy on 42.
+- **`noindex`,** until it's linked from somewhere.
+
+**Its checks:** `scripts/dev-test/check-play-alone.js` (the built page, recorded games, a clock and an ESPN of ours), `check-play-release.sh` (Caddy,
+deploy and rollback in a container), `play-shots.js`, `tests/play-alone.test.js`.
+
+### What basketball and hockey would need
+
+They're on every night, so they're next. The page needs one more line in `sports.ts` and its row on the door. What's missing is the asking, in the
+app too: `call-prompt.ts` is football's alone. For each:
+
+| | NBA | NHL |
+|---|---|---|
+| **The breaks** | Timeouts and the quarters' ends, both in ESPN's plays | The two intermissions. Whether the stops for television are in ESPN's plays isn't known: look first, on a recorded game. Without them questions have to come at whistles |
+| **Questions** | A player to a number by a quarter's end; one player against another; both teams' points by then; who scores more in the quarter; first to a score | Who scores next; a goal in what's left of the period; shots on goal by its end; a goalie's saves |
+| **Honest odds** | A season of games kept (only the NFL's 2025 is on this PC), then what `call-odds.js` does: fitted on one half, held against the other. How many minutes a player gets matters, so fouls and a rout do | The same. Goals are rare, so how much of the period is left does most of the work |
+| **What players make** | ESPN's page for a team, as here: to be looked at | The same |
+| **Settling** | `window.ts` knows a period, a next score and a number reached. A drive has no twin | The same |
+| **A game played back** | Several hundred plays: misses and free throws have to go by fast | The same, mostly shots and whistles |
+| **The picture** | The app's court strip; a play log of its own | The app's rink strip; the same |
+
+Basketball first: more breaks, and numbers that climb.
 
 ## How it runs: the phone does the work
 

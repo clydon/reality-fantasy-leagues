@@ -1195,6 +1195,13 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-22, built and not released (branch `party`): gameyourshow.com/play, playing alone** ([PLAN-guests.md](PLAN-guests.md), slice 1).
+  **Nothing of it reaches the app or the database:** Caddy hands out a folder of files (about 250 KB the first time, 12 KB after, 13 KB more for the
+  game that's kept with it), and the phone asks ESPN itself. No clock, no key, no row. What it uses of ours is the machine's traffic out: a thousand
+  new people are about 0.3 GB. About 20 lines in Caddy's log a first visit.
+  - **What a phone asks ESPN:** on the door, the scores once a minute (16 KB); in a live game, the day's scores every ten seconds and the game's page
+    when there's a new play; played back, the game's page once (48 KB) and one for each team (38 KB). Nothing while the screen's off.
+
 - **2026-12-22 8:26 PM ET, released on the user's word (5fe2aa15b, gys-5fe2aa15b-x64, migrations 0494 and 0495): release 4, quicker everywhere, what the show calls its people, and points on football's calls** ([RELEASE-4.md](RELEASE-4.md)). Live 48 s after the upload began; no errors in the log.
   - After the start: `[cards] warmed after the start: 58 cards made (58 kept), 1 people's marks, in 20.6 s, 0 failed`. The app holds 273 MB, the machine has 535 MB free.
   - **Look the next day:** Neon's compute hours; `[timing]` lines for a show's pages against release 3's (PLAN-speed.md expects a third of the wait on Tonight and Games, half on Home); `select * from season_name_asks` (a row a season with `done_at`).

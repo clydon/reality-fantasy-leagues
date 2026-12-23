@@ -2,7 +2,7 @@
 
 // The room (docs/design-round/guests-shape.md): two teams' fields, and everyone who's come standing on them as their animals. They land one
 // by one, walk to the side they say, and jump when somebody wins. Local development only.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Pet } from "./pet";
 import type { Guest } from "./night";
 

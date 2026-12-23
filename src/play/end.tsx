@@ -5,13 +5,13 @@
 import { useMemo } from "react";
 import { ChevronRight } from "lucide-react";
 import { ledgerOf, START, type PointCall } from "../lib/sports/call-points";
-import { resultOf, viewOf } from "../lib/sports/call-view";
+import { viewOf } from "../lib/sports/call-view";
 import { colourField } from "../new/sports/team-field";
 import { YOU, type Alone } from "./alone";
 import { SITE } from "./base";
 import type { Card } from "./board";
 import { COMPUTERS } from "./computers";
-import { Table } from "./game";
+import { cameOf, Table } from "./game";
 import type { Me } from "./keep";
 import { calledOf } from "./me";
 import { Bar, Fit, ordinal } from "./parts";
@@ -154,7 +154,7 @@ function YourGame({ g, calls, now }: { g: Alone; calls: PointCall[]; now: number
       {a && v && best && (
         <div className="mt-5 border-t border-white/20 pt-5" data-best={a.q.id}>
           <h3 className="text-body font-semibold text-white/80">Your best answer</h3>
-          <b className="gl-20 mt-1.5 block font-bold leading-snug">{resultOf(v, a.q.make, g.standing(a, now), g.facts.sides, a.mine!.answer).what}</b>
+          <b className="gl-20 mt-1.5 block font-bold leading-snug">{cameOf(g, a, v, now).what}</b>
           <span className="mt-1.5 block text-body text-white/85">
             You said {said}, a {best.pc}% chance{won?.bet ? `, for +${won.win}` : ""}. {best.others === 0 ? "None of the computers did" : best.others === COMPUTERS.length ? "So did all of them" : `So did ${best.others} of the ${COMPUTERS.length} computers`}.
           </span>

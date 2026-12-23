@@ -1,0 +1,130 @@
+// Dev-only: gameyourshow.com/play's screens as built (node scripts/play/build.js), shot from recorded games on a phone whose clock and ESPN are
+// ours (play-stage.js), with ESPN's own pictures of the players.
+//
+//   node scripts/dev-test/play-shots.js [--only=door,ask,...] [--w=390] [--h=844] [--out=.ui-atlas/alone/shots] [--dir=.play] [--motion=reduce]
+//   --list: what there is. Files: <out>/<name>[-<w>][-<h>].png (390 by 844 say neither).
+// Prints words cut short or run into each other, a page that scrolls sideways, targets under 44 px and errors. No database.
+const fs = require("fs");
+const path = require("path");
+const { stage, recorded } = require("./play-stage");
+const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
+const [W, H] = [Number(arg("w", "390")), Number(arg("h", "844"))];
+const OUT = path.resolve(arg("out", ".ui-atlas/alone/shots"));
+const DIR = path.resolve(arg("dir", ".play"));
+const MOTION = arg("motion", "on");
+const ONLY = arg("only", null)?.split(",");
+const [RAMS, RAIDERS] = ["401873136", "401873137"];
+const q3 = Date.parse("2026-12-20T23:20:00Z");
+
+const fresh = (o = {}) => stage({ width: W, height: H, motion: MOTION, dir: DIR, games: [RAMS, "401873138", "401873131", RAIDERS].map(recorded).concat([{ ...recorded("401873124"), state: "pre", starts: Date.parse("2026-12-25T01:15:00Z") }]), ...o });
+const live = (from = q3) => fresh({ now: from, games: [{ ...recorded(RAMS), state: "live", from }, { ...recorded("401873138"), state: "live", from: Date.parse("2026-12-21T02:00:00Z"), channel: "NBC" }, recorded("401873131"), recorded(RAIDERS)] });
+const state = (s) => s.page.evaluate(() => ({ play: document.querySelector("[data-play]")?.dataset.play ?? (document.querySelector("[data-end]") ? "end" : null), came: document.querySelector("[data-came]")?.dataset.came ?? null, face: !!document.querySelector("[data-ask] img[src*=headshots]"), asks: Number(document.querySelector("[data-play]")?.dataset.question ?? 0), riding: document.querySelectorAll("[data-riding] [data-mid-climb]").length }));
+const tap = (s, sel, n = 0) => s.page.locator(sel).nth(n).evaluate((e) => e.click());
+const named = async (s) => (await s.run(1500), s.page.locator("[data-name]").fill("Theo"));
+const enter = async (s, sel = '[data-bar="play"]') => (await named(s), await tap(s, sel), await s.run(3600));
+/** Played on until `at` says so, every question answered (`which`: its first or second answer; null lets it go). */
+async function on(s, at, { which = (n) => n % 2, step = 500 } = {}) {
+  let last = 0;
+  for (let i = 0; i < 9000; i++) {
+    const x = await state(s);
+    if (at(x)) return x;
+    if (x.play === "end") throw new Error("the end came first");
+    if (x.play === "ask" && x.asks !== last) {
+      last = x.asks;
+      const n = which(x.asks);
+      if (n != null) await tap(s, "[data-mid-answer]", n);
+    }
+    await s.run(step, { step });
+  }
+  throw new Error("it never came");
+}
+
+const FRAMES = {
+  door: async (s) => named(s),
+  "door-new": async (s) => s.run(1500),
+  "door-looking": { stage: () => fresh({ before: (e) => (e.slow = 60_000) }), run: async (s) => s.run(300) },
+  "door-live": { stage: () => live(), run: async (s) => named(s) },
+  "door-pick": async (s) => (await named(s), await tap(s, "[data-me]")),
+  landing: async (s) => (await named(s), await tap(s, `[data-game="${RAMS}"]`), await s.run(500)),
+  ask: async (s) => enter(s, `[data-game="${RAMS}"]`),
+  mine: async (s) => (await enter(s, `[data-game="${RAMS}"]`), await tap(s, "[data-mid-answer]"), await s.run(200)),
+  closed: async (s) => (await enter(s, `[data-game="${RAMS}"]`), await tap(s, "[data-mid-answer]"), await s.run(3300)),
+  player: async (s) => (await enter(s, `[data-game="${RAMS}"]`), await on(s, (x) => x.play === "ask" && x.face)),
+  riding: async (s) => (await enter(s, `[data-game="${RAMS}"]`), await on(s, (x) => x.play === "watch" && x.asks >= 3 && x.riding)),
+  won: async (s) => (await enter(s, `[data-game="${RAMS}"]`), await on(s, (x) => x.came === "won")),
+  lost: async (s) => (await enter(s, `[data-game="${RAMS}"]`), await on(s, (x) => x.came === "lost")),
+  points: async (s) => (await enter(s, `[data-game="${RAMS}"]`), await on(s, (x) => x.play === "watch" && x.asks >= 5), await tap(s, "[data-you-bar]")),
+  end: async (s) => (await enter(s, `[data-game="${RAMS}"]`), await on(s, (x) => x.play === "end"), await s.draw(1200)),
+  "live-ask": { stage: () => live(), run: async (s) => enter(s) },
+  "live-back": {
+    stage: () => live(Date.parse("2026-12-20T22:00:00Z")),
+    run: async (s) => {
+      await enter(s);
+      await tap(s, "[data-mid-answer]");
+      await s.run(20_000);
+      await s.look(false);
+      await s.run(75 * 60_000, { step: 60_000 });
+      await s.look(true);
+      await s.run(4000);
+    },
+  },
+  "live-signal": { stage: () => live(), run: async (s) => (await enter(s), await tap(s, "[data-mid-answer]"), await s.run(20_000), await s.signal(false), await s.run(1000)) },
+  missing: { stage: () => fresh({ hash: `#${RAMS}`, before: (e) => (e.down = true) }), run: async (s) => s.run(4000) },
+};
+/** The end's a page: the whole of it, a screen at a time. */
+const LONG = { end: "[data-end]", points: "dialog[open] > div:last-child" };
+
+const inspect = () => {
+  const out = [];
+  if (document.documentElement.scrollWidth > innerWidth + 1) out.push(`sideways ${document.documentElement.scrollWidth}`);
+  const top = document.querySelector("dialog[open]") ?? document.querySelector("[data-end]") ?? document.body;
+  const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && r.bottom > 0 && r.top < innerHeight && e.checkVisibility({ opacityProperty: true }); };
+  const boxes = [];
+  const walk = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
+  for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+    const el = t.parentElement;
+    if (!t.textContent.trim() || el.closest("script,style,.sr-only,svg,[data-log-drive]") || !seen(el)) continue;
+    const r = document.createRange();
+    r.selectNodeContents(t);
+    const b = r.getBoundingClientRect();
+    const mid = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    if (!mid || (!el.contains(mid) && !mid.contains(el))) continue;
+    if (el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).textOverflow === "ellipsis") out.push(`cut "${t.textContent.trim()}"`);
+    boxes.push([t.textContent.trim().slice(0, 30), b, el.closest("p,b,li,button,h1,h2,h3,div")]);
+  }
+  boxes.forEach(([s, a, of], i) => boxes.slice(i + 1).forEach(([u, b, by]) => of !== by && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 3 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 5 && out.push(`over "${s}" / "${u}"`)));
+  for (const b of top.querySelectorAll("button:not([aria-hidden]):not([disabled]),a,input")) {
+    const r = b.getBoundingClientRect();
+    if (seen(b) && b.tagName !== "INPUT" && (r.height < 43.5 || r.width < 43.5) && !b.closest("p")) out.push(`small "${(b.getAttribute("aria-label") ?? b.textContent).slice(0, 30)}" ${Math.round(r.width)} by ${Math.round(r.height)}`);
+  }
+  return out;
+};
+
+(async () => {
+  if (process.argv.includes("--list")) return console.log(Object.keys(FRAMES).join(" "));
+  fs.mkdirSync(OUT, { recursive: true });
+  for (const [name, f] of Object.entries(FRAMES)) {
+    if (ONLY && !ONLY.includes(name)) continue;
+    const s = await (f.stage ?? fresh)();
+    try {
+      await (f.run ?? f)(s);
+      await s.draw(900);
+      const file = `${name}${W === 390 ? "" : `-${W}`}${H === 844 ? "" : `-${H}`}`;
+      const found = await s.page.evaluate(inspect);
+      await s.page.screenshot({ path: path.join(OUT, `${file}.png`) });
+      if (LONG[name])
+        for (let k = 2; k < 5; k++) {
+          const more = await s.page.evaluate((sel) => { const e = document.querySelector(sel); const was = e.scrollTop; e.scrollTop += e.clientHeight - 60; return e.scrollTop > was + 4; }, LONG[name]);
+          if (!more) break;
+          await s.draw(300);
+          found.push(...(await s.page.evaluate(inspect)));
+          await s.page.screenshot({ path: path.join(OUT, `${file}-${k}.png`) });
+        }
+      console.log(`${file}${found.length || s.errors.length ? `: ${[...new Set([...found, ...s.errors])].join(" | ")}` : ""}`);
+    } catch (e) {
+      console.log(`${name}: ${e.message}`);
+      await s.page.screenshot({ path: path.join(OUT, `${name}-stuck.png`) });
+    }
+    await s.close();
+  }
+})();

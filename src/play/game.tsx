@@ -11,6 +11,7 @@ import { SpotStrip, type FieldState } from "../new/sports/live-strip";
 import { Big, Climb, Mark, Pair, TimeLeft, Tray, kindOf } from "../new/sports/midgame/parts";
 import { TeamMark } from "../new/sports/parts";
 import { FootballLog } from "../new/sports/play-log";
+import { clockSecs } from "../new/sports/play-words";
 import { Chip, useChipMoves } from "../new/ui/chip";
 import { useWakeLock } from "../new/ui/keep-awake";
 import { netOf, YOU, type Alone, type Asked } from "./alone";
@@ -62,8 +63,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave }: { game: Alone;
   const plays = g.plays;
   const last = plays[plays.length - 1];
   const live = g.mode === "live";
-  const at = Date.now() > now ? Math.max(now, 0) : now;
-  const table = g.table(at);
+  const table = g.table(now);
   const you = table.find((r) => r.you)!;
   const lead = table[0];
   // A score comes up as the ball lands, never before it (the field says when).
@@ -123,13 +123,13 @@ export function Game({ game: g, now, me, trouble, day, onLeave }: { game: Alone;
           <div data-mid-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10 pl-3">
             {up && g.current && (
               <Plate key={`${up.key}:${up.phase === "result"}`} onTall={setTall}>
-                {up.phase === "result" ? <Came g={g} a={g.current} now={at} /> : <Question g={g} a={g.current} now={at} first={asked <= 2} />}
+                {up.phase === "result" ? <Came g={g} a={g.current} now={now} /> : <Question g={g} a={g.current} now={now} first={asked <= 2} />}
               </Plate>
             )}
           </div>
           <div className="flex min-h-0 flex-1 flex-col transition-[padding] duration-200 motion-reduce:transition-none" style={{ paddingTop: up ? tall + 14 : 0 }}>
             <Note g={g} asked={asked} day={day} trouble={trouble} />
-            {riding.length > 0 && <Riding g={g} a={riding[riding.length - 1]} more={riding.length - 1} now={at} onOpen={() => setOpen(true)} />}
+            {riding.length > 0 && <Riding g={g} a={riding[riding.length - 1]} more={riding.length - 1} now={now} onOpen={() => setOpen(true)} />}
             <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]" tabIndex={0} role="region" aria-label="The plays, newest first">
               {plays.length > 0 && <FootballLog plays={plays} sides={sides} league={LEAGUE} scoresOnly={false} live={live && !g.ended} />}
             </div>
@@ -139,7 +139,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave }: { game: Alone;
       <Foot g={g} asked={asked} />
       <Sheet open={open} onClose={() => setOpen(false)} title="Points" line={`You and ${COMPUTERS.length} computers. Everyone began with 200`}>
         <Table rows={table} me={me} />
-        <Yours g={g} now={at} />
+        <Yours g={g} now={now} />
       </Sheet>
     </div>
   );
@@ -204,6 +204,15 @@ function Question({ g, a, now, first }: { g: Alone; a: Asked; now: number; first
   );
 }
 
+/** What came of it (call-view.ts resultOf), and a part nobody scored in said as that. */
+export function cameOf(g: Alone, a: Asked, v: CallView, now: number): ReturnType<typeof resultOf> {
+  const st = g.standing(a, now);
+  const r = resultOf(v, a.q.make, st, g.facts.sides, a.mine?.answer ?? null);
+  const w = a.q.make.part;
+  if (w?.asks?.kind !== "total" || w.asks.of || st.answer !== "no" || st.now !== 0) return r;
+  return { ...r, what: w.to.kind !== "period" ? "Nobody scored" : w.to.period === 1 ? "No points in the 1st quarter" : w.to.period === 2 ? "No points by halftime" : `No points by the end of the ${ordinal(w.to.period)}` };
+}
+
 /** When it'll be known, in words. */
 function known(a: Asked): string {
   const to = a.q.make.part?.to;
@@ -213,8 +222,7 @@ function known(a: Asked): string {
 /** What came of it, what it did for you, and which of them had it. */
 function Came({ g, a, now }: { g: Alone; a: Asked; now: number }) {
   const v = useMemo(() => viewFor(g, a), [g, a]);
-  const st = g.standing(a, now);
-  const r = resultOf(v, a.q.make, st, g.facts.sides, a.mine?.answer ?? null);
+  const r = cameOf(g, a, v, now);
   const won = r.right === true;
   const bet = g.betOn(a, now);
   const call = g.calls(now)[g.saved.asked.indexOf(a)];
@@ -262,7 +270,7 @@ function Riding({ g, a, more, now, onOpen }: { g: Alone; a: Asked; more: number;
       <Mark v={yours(v, a.mine!.answer)} sides={g.facts.sides} league={LEAGUE} size={32} />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-2">
-          <b className="type-small truncate font-semibold">{v.short}</b>
+          <b className="type-small truncate font-semibold">{st.both ? v.title : v.short}</b>
           <span className="type-small flex-none text-muted-foreground">
             You said <b className="font-bold text-foreground">{label(v, a.mine!.answer)}</b>
           </span>
@@ -310,15 +318,16 @@ function Foot({ g, asked }: { g: Alone; asked: number }) {
   const back = g.mode === "back";
   const phase = g.up?.phase;
   const last = g.plays[g.plays.length - 1];
-  const none = g.ended || (last && (last.period > 4 || (last.period === 4 && (Number((last.clock ?? "").split(":")[0]) || 0) < 2)));
-  const text = phase === "ask" ? "Missing one costs nothing" : phase ? `Question ${asked}` : g.ended ? "That’s the game" : none ? "No more questions. The last ones settle at the end" : g.skipping ? "On to the next question" : "The next question’s at the next break";
-  const act = phase === "ask" ? { say: "Let it go", run: () => g.pass(Date.now()) } : back && !phase && !g.ended && !g.skipping ? { say: none ? "To the end" : "Skip to it", run: () => g.skip() } : null;
+  // As call-prompt.ts has it: nothing's asked in the last two and a half minutes, or in overtime.
+  const none = g.ended || (!!last && (last.period > 4 || (last.period === 4 && (clockSecs(last.clock) ?? 0) < 150)));
+  const text = phase === "ask" ? "Missing one costs nothing" : phase ? `Question ${asked}` : g.ended ? "That’s the game" : none ? "No more questions. The last ones settle at the end" : g.skipping ? "On to the next question" : "Next question at a break";
+  const act = phase === "ask" ? "Let it go" : back && !phase && !g.ended && !g.skipping ? (none ? "Skip to the end" : "Skip to the next one") : null;
   return (
     <div data-foot className="relative z-20 flex min-h-[calc(56px+env(safe-area-inset-bottom,0px))] flex-none items-center justify-between gap-3 border-t border-border bg-background pb-[env(safe-area-inset-bottom,0px)] pl-4 pr-3">
       <span className="text-body-small font-semibold leading-snug text-muted-foreground">{text}</span>
       {act && (
-        <button type="button" data-act={act.say} onClick={act.run} className="nd-press h-11 flex-none rounded-[3px] bg-secondary px-4 text-row font-bold focus-visible:outline-2 focus-visible:outline-foreground">
-          {act.say}
+        <button type="button" data-act={act} onClick={() => (phase === "ask" ? g.pass(Date.now()) : g.skip())} className="nd-press h-11 flex-none rounded-[3px] bg-secondary px-4 text-row font-bold focus-visible:outline-2 focus-visible:outline-foreground">
+          {act}
         </button>
       )}
     </div>
@@ -357,7 +366,7 @@ function Yours({ g, now }: { g: Alone; now: number }) {
           const v = viewFor(g, a);
           const st = g.standing(a, now);
           const done = a.told && !!st.answer;
-          const r = done ? resultOf(v, a.q.make, st, g.facts.sides, a.mine!.answer) : null;
+          const r = done ? cameOf(g, a, v, now) : null;
           const bet = g.betOn(a, now);
           return (
             <li key={a.q.id} className="flex items-start gap-3 border-b border-border py-2.5 last:border-0">

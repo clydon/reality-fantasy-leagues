@@ -62,7 +62,7 @@ export function Door({ me, onMe, offer, onPlay, code }: { me: Me | null; onMe: (
             <h1 className="type-title">
               <Fit max={64}>Call what happens next</Fit>
             </h1>
-            <p className="mb-5 mt-3 text-body text-white/85">Football, 200 points, two answers at a time. Nothing to sign up for.</p>
+            <p className="mb-5 mt-3 text-body text-white/85">Pick an answer, win points. Nothing to sign up for.</p>
           </>
         )}
         <MeRow me={me} onMe={onMe} />

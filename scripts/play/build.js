@@ -128,7 +128,7 @@ async function styles(files, js) {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
 <title>Play · Game Your Show</title>
-<meta name="description" content="Call what happens next in tonight’s game. Two answers, 200 points, nothing to sign up for.">
+<meta name="description" content="Call what happens next in the game. Pick an answer, win points. Nothing to sign up for.">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#06080c">
 <meta name="referrer" content="no-referrer">

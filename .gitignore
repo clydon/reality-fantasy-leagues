@@ -80,3 +80,5 @@ next-env.d.ts
 
 # gameyourshow.com/play as built (scripts/play/build.js)
 /.play/
+/.play2/
+/.play-check/

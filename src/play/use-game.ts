@@ -35,10 +35,15 @@ export function useGame(event: string, wants: "live" | "back"): Playing {
 
   useEffect(() => {
     let on = true;
+    const keep = () => ref.current && writeGame(ref.current.save(Date.now()));
     let poller: LiveGame | null = null;
     const begin = (g: Alone) => {
       if (!on) return;
       ref.current = g;
+      g.tapped = () => {
+        keep();
+        setNow(Date.now());
+      };
       if (document.visibilityState !== "visible") g.hide(Date.now());
       setGame(g);
       setNow(Date.now());
@@ -84,7 +89,7 @@ export function useGame(event: string, wants: "live" | "back"): Playing {
             const at = Date.now();
             setTrouble(x.failures < 2 ? null : navigator.onLine === false ? "signal" : "plays");
             if (ref.current) return ref.current.take(factsNow(x, sides), { over: x.final, off: x.status === "post" && !x.final, now: at });
-            if (x.asOf == null) return x.failures >= 2 ? fail(new Error(x.lastError ?? "")) : undefined;
+            if (x.asOf == null) return x.failures ? fail(new Error(x.lastError ?? "")) : undefined;
             if (x.status === "pre") return done(setFailed("early"));
             // Over before you ever came in: it's one to play back.
             if (x.status === "post" && !saved) {
@@ -107,7 +112,6 @@ export function useGame(event: string, wants: "live" | "back"): Playing {
     // ---- the clock, and what's kept ----
     let version = -1;
     let second = 0;
-    const keep = () => ref.current && writeGame(ref.current.save(Date.now()));
     const timer = window.setInterval(() => {
       const g = ref.current;
       if (!g) return;
