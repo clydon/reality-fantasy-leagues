@@ -29,9 +29,9 @@ const docker = (...a) => execFileSync("docker", a, { encoding: "utf8", env: { ..
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const mid = (xs, q = 0.5) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * q))];
 const logs = () => execFileSync("docker", ["logs", NAME], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 1 << 26 });
-/** MB in use by the container's own processes (what can't be given back), and whether a replay is being played. */
+/** (The name in brackets, so the look doesn't find itself.) MB in use by the container's own processes (what can't be given back), and whether a replay is being played. */
 const now = () => {
-  const said = docker("exec", NAME, "bash", "-c", "grep -E '^(anon) ' /sys/fs/cgroup/memory.stat | cut -d' ' -f2; cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\\0' ' ' | grep -c what-if-run.cjs || true").trim().split("\n");
+  const said = docker("exec", NAME, "bash", "-c", "grep -E '^(anon) ' /sys/fs/cgroup/memory.stat | cut -d' ' -f2; cat /proc/[0-9]*/cmdline 2>/dev/null | tr '\\0' ' ' | grep -c 'what-if-ru[n].cjs' || true").trim().split("\n");
   return { mb: Math.round(Number(said[0]) / 1048576), playing: Number(said[1]) > 0 };
 };
 let failed = 0;
@@ -81,6 +81,15 @@ async function up(env) {
       }
       throw new Error("the cards' warm-up never ended");
     };
+    const [who] = await q(`SELECT m.user_id AS id FROM couch_members m JOIN user_last_seen l ON l.user_id = m.user_id GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1`);
+    await q(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '2 hours', now(), now())`, [crypto.randomUUID(), token, who.id]);
+    const cookie = `better-auth.session_token=${encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`)}`;
+    const home = async () => {
+      const t = Date.now();
+      const r = await fetch(`${BASE}/api/me/home`, { headers: { cookie } });
+      await r.text();
+      return { ms: Date.now() - t, ok: r.ok };
+    };
     await stale();
     await up({ WHAT_IFS: "off" });
     const a = await warmed();
@@ -88,6 +97,9 @@ async function up(env) {
     const without = now().mb;
     console.log(`      ${a.line.trim()}`);
     console.log(`      without: ${without} MB after it, ${a.most} at the most, of ${MEMORY}`);
+    const alone = [];
+    for (let i = 0; i < 15; i++, await wait(1500)) alone.push(await home());
+    console.log(`      without, Home: the first ${alone[0].ms} ms, the middle one ${mid(alone.map((x) => x.ms))}, the slowest tenth ${mid(alone.map((x) => x.ms), 0.9)}`);
 
     await stale();
     await up({ WHAT_IF_NOBODY_MS: NOBODY * 1000 });
@@ -110,16 +122,7 @@ async function up(env) {
     console.log(`      the app and a replay together: ${most} MB at the most, of ${MEMORY}`);
     check(most < MEMORY * 0.9, "room left at the most of it", `${most} of ${MEMORY} MB`);
 
-    // Somebody comes while one's being made.
-    const [who] = await q(`SELECT m.user_id AS id FROM couch_members m JOIN user_last_seen l ON l.user_id = m.user_id GROUP BY 1 ORDER BY count(*) DESC, 1 LIMIT 1`);
-    await q(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '2 hours', now(), now())`, [crypto.randomUUID(), token, who.id]);
-    const cookie = `better-auth.session_token=${encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`)}`;
-    const home = async () => {
-      const t = Date.now();
-      const r = await fetch(`${BASE}/api/me/home`, { headers: { cookie } });
-      await r.text();
-      return { ms: Date.now() - t, ok: r.ok };
-    };
+    // Somebody comes while one's being made (their first look at this server, as the other's was).
     let caught = false;
     for (const end = Date.now() + 180_000; Date.now() < end && !caught; await wait(150)) caught = now().playing;
     if (!caught) console.log("      nothing was being made to walk in on: every kind is in, or --minutes is too long");

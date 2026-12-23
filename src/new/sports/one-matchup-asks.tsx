@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import { answersApi, useAfterAnswers, type GameQuestions, type GameView, type MatchupGame, type QuestionFace, type QuestionView } from "../data";
 import { answerWords, stakeIn } from "../show/questions";
 import { Avatar } from "../ui/bars";
+import { secondTap } from "../ui/busy";
 import { FitLine } from "../ui/fit-line";
 import { toast } from "../ui/toast";
 import { Answer } from "../show/answer-controls";
@@ -65,6 +66,8 @@ export function useTapAnswers(seasonId: string, leagueId: string, d: GameQuestio
   }, [after, league, leagueId, seasonId]);
   const answer = useCallback(
     (q: QuestionView, v: unknown) => {
+      // A double tap is a pick, never a pick and a take-back (a number's plus and minus are tapped quickly on purpose).
+      if (q.answer !== "number" && secondTap()) return;
       setPicked((x) => ({ ...x, [q.id]: isIn(v) ? v : null }));
       w.current.next[q.id] = isIn(v) ? v : null;
       if (w.current.wait) clearTimeout(w.current.wait);

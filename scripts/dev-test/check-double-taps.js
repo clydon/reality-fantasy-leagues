@@ -45,12 +45,14 @@
 //     scoreit    jordan: the watch along started (Ep 6), Score it ([data-score-it]), "<someone> found an idol" typed, the read's Score it
 //                ([data-read-score], else its first choice [data-read-choice]). Counts POST /api/seasons/<id>/watch/6/results (the
 //                session's place saves are "also"). Effect: one more scored tap of jordan's.
-//   redesign-map-world.js up --squares --night --few (the stand-in football week: Eagles at Jets on now, Cowboys at Giants tomorrow with
+//   redesign-map-world.js up --squares --night --few --props (the stand-in football week: Eagles at Jets on now, Cowboys at Giants tomorrow with
 //   alex's moves open):
 //     callit     casey (on the couch, in none of its games: a team is the couch's Call it; alex's would be his week's Pick'em): Cowboys
 //                at Giants' matchup, a team ([data-matchup-pick]). Counts POST /api/sports/call. Effect: one team hers after a reload (a
 //                double tap is a pick, never a pick and a take-back).
-//     few        alex: Cowboys at Giants' Pick a few page, three players' rings ([data-ring]), Save ([data-sheet-save]). Counts POST
+//     half       alex: Cowboys at Giants' Prop sheet, its Over ([data-one-answer]), saved as it's tapped. Counts POST /api/seasons/<id>/answers. Effect:
+//                one more answer row, still theirs after a reload (a double tap once picked and took it back).
+//     few        alex: Cowboys at Giants' Pick a few page, the third of three players' rings ([data-ring]), saved as it's tapped. Counts POST
 //                /api/seasons/<id>/answers. Effect: one more answer row of alex's.
 //     squares    alex: Cowboys at Giants' Squares, two open squares ([data-cell]), Take ([data-squares-go]). Counts PUT
 //                /api/leagues/<id>/squares. Effect: two squares his after a reload.
@@ -86,7 +88,7 @@ const PASS = "zt-pass-12345";
 const WORLDS = {
   show: ["reveal", "bet", "surething", "waiver", "lineup", "settings", "profilename", "profileface", "start", "invite", "join"],
   night: ["lockin", "scoreit"],
-  sports: ["callit", "few", "squares", "draft", "showscore"],
+  sports: ["callit", "few", "half", "squares", "draft", "showscore"],
 };
 const ALL = Object.values(WORLDS).flat();
 const ONLY = flag("flow") ? flag("flow").split(",").filter(Boolean) : null;
@@ -679,7 +681,7 @@ const nightFlows = {
 const SPORTS = {
   async up(pool) {
     const map = require("./redesign-map-world");
-    const w = await map.up(pool, { squares: true, night: true, few: true });
+    const w = await map.up(pool, { squares: true, night: true, few: true, props: true });
     for (const n of w.notes ?? []) note(`[world] ${n}`);
     return { w, map, login: (who) => `zt_nd_${who}`, headers: w.headers };
   },
@@ -725,19 +727,39 @@ const sportsFlows = {
     await p.waitForTimeout(3000);
     // With nothing to rank by yet the players sit folded under "Everyone else" (real-pre-kickoff-shots.js pickRows).
     if (!(await p.locator("[data-ring]:visible").count())) await p.locator("[data-pick-rest]:visible").first().click({ timeout: 8000 }).catch(() => {});
-    // Three players, each a ring not yet picked (a ring's tap picks; nothing is written until Save).
-    for (let i = 0; i < 3; i++) {
-      const ring = p.locator('[data-ring][aria-pressed="false"]:visible').first();
-      if (!(await ring.count())) break;
-      await ring.scrollIntoViewIfNeeded().catch(() => {});
-      await ring.click({ timeout: 5000 });
-      await p.waitForTimeout(600);
+    // Each is saved as it's tapped; tapped again, it's taken back. So two one at a time, then the third twice: it's theirs, and written once.
+    const open = p.locator('[data-ring][aria-pressed="false"]:visible');
+    for (let i = 0; i < 2; i++) {
+      await open.first().scrollIntoViewIfNeeded().catch(() => {});
+      await open.first().click({ timeout: 5000 });
+      await p.waitForTimeout(DELAY + 1500);
     }
-    const save = p.locator("[data-sheet-save]:visible").first();
-    await save.waitFor({ timeout: 8000 });
-    await tapAndCount(p, "few", save, /^POST \/api\/seasons\/[^/]+\/answers\b/, "Pick a few's Save");
+    const third = p.locator(`[data-ring="${await open.first().getAttribute("data-ring")}"]:visible`).first();
+    await tapAndCount(p, "few", third, /^POST \/api\/seasons\/[^/]+\/answers\b/, "a third player");
+    const { rows } = await pool.query("SELECT answer FROM game_answers WHERE league_id = $1 AND answered_by = $2", [g.leagueId, uid]);
+    ok(rows.some((r) => Array.isArray(r.answer) && r.answer.length === 3), "few: all three are theirs", JSON.stringify(rows.map((r) => r.answer)).slice(0, 200));
     const after = await answersBy(pool, g.leagueId, uid);
     ok(after === before + 1, `few: one answer row more of alex's (${before} → ${after})`);
+  },
+
+  async half(c) {
+    const { w, pool } = c;
+    const g = w.games.propsCG;
+    if (!g) throw new Error("the world has no Prop sheet on Cowboys at Giants");
+    const p = await c.page("alex");
+    const uid = await userId(pool, "zt_nd_alex");
+    const before = await answersBy(pool, g.leagueId, uid);
+    const url = `${BASE}/show/${g.seasonId}/game/${g.leagueId}`;
+    await p.goto(url, { waitUntil: "load" });
+    const over = p.locator('[data-one-answer="over"][aria-pressed="false"]:visible').first();
+    await over.waitFor({ timeout: 30000 });
+    await p.waitForTimeout(1500);
+    await tapAndCount(p, "half", over, /^POST \/api\/seasons\/[^/]+\/answers\b/, "Over");
+    const after = await answersBy(pool, g.leagueId, uid);
+    ok(after === before + 1, `half: one answer row more of alex's (${before} → ${after})`);
+    await p.goto(url, { waitUntil: "load" });
+    await p.waitForTimeout(3000);
+    ok((await p.locator('[data-one-answer="over"][aria-pressed="true"]').count()) === 1, "half: Over is still theirs after a reload");
   },
 
   async squares(c) {

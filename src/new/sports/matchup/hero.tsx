@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Lock } from "lucide-react";
 import { answersApi, type MatchupCouchGame, type MatchupGame, type MatchupTeam } from "../../data";
 import { Avatar } from "../../ui/bars";
+import { secondTap } from "../../ui/busy";
 import { toast } from "../../ui/toast";
 import { periodOf } from "../scorebug";
 import { clockOf, dayOf } from "../scores";
@@ -330,7 +331,8 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
   const stateOf = (id: string): SideState => (canPick ? (mine === id ? "picked" : "open") : winner ? (winner === id ? "won" : "lost") : mine === id && !held ? "picked" : "plain");
 
   const pick = async (side: string | null) => {
-    if (going.current || !canPick) return;
+    // A double tap is a pick, never a pick and a take-back, however quickly the first was saved.
+    if (going.current || !canPick || secondTap()) return;
     going.current = true;
     // A new move puts away the last one's toast: an Undo only ever undoes the last thing done.
     toast.dismiss();
