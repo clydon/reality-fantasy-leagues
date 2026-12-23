@@ -18,6 +18,19 @@ five lines and takes about 8 minutes; the full output is in `~/.gys/releases/<co
 - **A migration that changes data:** rehearse it first on a Neon branch of production (`scripts/rehearse-migrations.js`, the
   clipboard window in `.session-loop/`). A migration that only adds is run by the release itself.
 
+## A release tried here
+
+What no development server shows: how the built app behaves in production, reached at one address while it listens at another. Every release
+that touches a link the app sends out, a redirect, sign-in or a cookie is tried this way before it goes up (docs/HOSTING.md, 2026-12-22 9:14 PM):
+
+```
+bash scripts/server/try-release.sh up ~/.gys/releases/gys-<commit>-x64.tgz 3142      # Docker, on this folder's local database
+BASE=http://127.0.0.1:3142 node scripts/dev-test/check-episode-ask.js                # ChatGPT's link home, and where it lands
+bash scripts/server/try-release.sh down 3142
+```
+
+A check that signs in several times wants `keep: true` (scripts/dev-test/browser.js): production lets three sign-ins through every ten seconds.
+
 ## What the release does
 
 1. **Builds** the commit in a Linux container (`build.sh`): Next's standalone server (`NEXT_OUTPUT=standalone`), the embedding model,
