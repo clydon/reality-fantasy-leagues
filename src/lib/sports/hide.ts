@@ -3,6 +3,7 @@
 // live or final, its clock, period, overtime, score, winner or a team's record); open (sports live, or Show the score tapped this
 // visit), On now or Final. Pure: the phone's sports screens (src/new/sports/scores.tsx) and the tests share it.
 
+import { ON_FOR } from "../game/your-row";
 import { agedOut } from "./hold";
 
 export interface GameMoment {
@@ -17,6 +18,15 @@ export interface GameMoment {
 
 /** Whether a game has begun (by the provider, or by the clock). */
 export const begun = (g: Pick<GameMoment, "state" | "at">, now = Date.now()) => g.state !== "pre" || (!!g.at && Date.parse(g.at) <= now);
+
+/**
+ * Whether a game's over, for where it's listed, what's offered on it and what's counted: its own state when you may see it; held from you
+ * (`held`), the clock alone, over once ON_FOR has gone by since it started. A held game that moved, dropped off a list or put a count up as
+ * it ended said it was over (the Schedule, a team's page and Start a game each did: 2026-12-23).
+ */
+export const isOver = (g: Pick<GameMoment, "state" | "at" | "final">, held: boolean, now = Date.now()) => (held ? !!g.at && now >= Date.parse(g.at) + ON_FOR : g.state === "post" || g.final);
+/** Whether it counts as on: begun, and not over by the same rule. A held one is "Started 8:15 PM", never "On now": nobody can say. */
+export const isOn = (g: Pick<GameMoment, "state" | "at" | "final">, held: boolean, now = Date.now()) => begun(g, now) && !isOver(g, held, now);
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

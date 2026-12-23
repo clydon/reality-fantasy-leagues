@@ -1,0 +1,104 @@
+/* The deal */
+.d-box { position: relative; }
+.d-tok { position: absolute; left: 0; top: 0; width: 100px; height: 118px; will-change: transform; }
+.d-plate { position: absolute; inset: 0; border-radius: 4px; background: linear-gradient(168deg, color-mix(in oklab, var(--c) 82%, #fff 6%), color-mix(in oklab, var(--c) 60%, #000)); box-shadow: 0 8px 22px rgba(0, 0, 0, .34); }
+.d-who { position: absolute; inset: 0; border-radius: 4px; overflow: hidden; }
+.d-who img { position: absolute; left: 50%; bottom: -3px; width: 112px; height: 112px; max-width: none; translate: -50% 0; -webkit-mask: linear-gradient(#000 74%, transparent 99%); mask: linear-gradient(#000 74%, transparent 99%); }
+.d-who svg { position: absolute; inset: 10px -8px 0; width: 116px; height: 112px; fill: color-mix(in oklab, var(--glow) 34%, #fff); }
+.d-back { position: absolute; inset: 0; border-radius: 4px; opacity: 0; background: linear-gradient(105deg, transparent 0 36%, rgba(255, 255, 255, .2) 36% 64%, transparent 64%), #1a2030; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .2); }
+/* A cast photo in its own frame; a side's letters; a number, for a cast nobody's shown us yet. */
+.d-who > span { position: absolute; inset: 0; }
+.d-who > span[hidden] { display: none; }
+.d-who .d-photo { inset: 0; left: 0; bottom: auto; width: 100%; height: 100%; max-width: none; translate: none; object-fit: cover; -webkit-mask: none; mask: none; }
+.d-who .mark { inset: 20px -4px auto; width: 108px; height: auto; fill: initial; }
+.d-no { position: absolute; inset: 0; display: grid; place-items: center; font-size: 56px; color: #fff; background: linear-gradient(108deg, transparent 58%, rgba(255, 255, 255, .13) 58% 72%, transparent 72%); }
+.d-no::after { content: ""; position: absolute; inset: 6px; border: 2px solid rgba(255, 255, 255, .4); border-radius: 2px; }
+/* Faces where we've some we may show; shapes where we don't. */
+.d-box:not(.shapes) .d-who img ~ svg, .shapes .d-who img { display: none; }
+.d-dim { position: absolute; inset: 0; border-radius: 4px; background: rgba(8, 9, 14, .8); opacity: 0; }
+.d-sq { position: absolute; inset: 0; display: grid; place-items: center; padding: 6px; border-radius: 4px; background: #171c29; text-align: center; opacity: 0; }
+.d-sq b { font-size: 13.5px; line-height: 1.12; font-weight: 700; text-wrap: balance; }
+.hit .d-sq { background: var(--glow); color: #121018; }
+.d-tag { position: absolute; left: 50%; bottom: -7px; translate: -50% 0; padding: 4px 9px 3px; background: #fff; color: #121018; font-size: 13px; line-height: 1; font-style: normal; white-space: nowrap; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); }
+.d-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.d-lines path { fill: none; stroke: rgba(255, 255, 255, .5); stroke-width: 2; }
+.d-lines rect { fill: color-mix(in oklab, var(--deep) 70%, #20283a); }
+.d-heads { position: absolute; inset: 0 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); }
+.d-heads span { display: flex; align-items: center; justify-content: center; gap: 9px; }
+.d-heads .k-face { display: block; }
+.d-heads b { font-size: 34px; min-width: 1.1em; }
+.d-box ~ * { z-index: 2; }
+/* The talk */
+.t-list { position: relative; }
+.t-one { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; align-items: flex-end; opacity: 0; transform: translate3d(0, 40px, 0); transition: transform .55s var(--out), opacity .3s; }
+.t-one.on { opacity: 1; }
+.t-one p { background: rgba(14, 17, 27, .92); border-radius: 12px 12px 12px 3px; padding: 8px 13px 10px; max-width: 85%; font-size: 16.5px; line-height: 1.3; font-weight: 500; }
+.t-one small { display: flex; gap: 8px; align-items: baseline; font-size: 13px; font-weight: 700; color: #c3cad9; margin-bottom: 1px; }
+.t-one small i { font-size: 14px; color: #aab3c6; }
+.t-one.r p { background: #2b160d; }
+.t-one.r small { color: #ffb491; }
+.t-logo { flex: none; border-radius: 4px; }
+.t-one .t-logo { width: 34px; height: 34px; }
+/* A game, typed */
+.s-line { display: block; background: rgba(255, 255, 255, .97); color: #121018; border-radius: 16px 16px 4px 16px; padding: 14px 17px 15px; font-size: 21px; line-height: 1.26; font-weight: 600; min-height: 108px; }
+.s-line i { display: inline-block; width: 2.5px; height: 1.05em; vertical-align: -.18em; margin-left: 2px; background: var(--c); }
+.s-card { position: relative; margin-top: 12px; border-radius: 4px; overflow: hidden; background: #131824; opacity: 0; transform: translate3d(0, 34px, 0) rotate(-2.4deg) scale(.94); transition: transform .6s var(--out), opacity .25s; }
+.s-card.on { opacity: 1; transform: none; }
+.s-art { position: relative; height: 128px; overflow: hidden; background: linear-gradient(105deg, var(--c), color-mix(in oklab, var(--c) 50%, #000)); }
+.s-art img { position: absolute; max-width: none; }
+.s-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, color-mix(in oklab, var(--deep) 88%, transparent), transparent 74%); }
+.s-name { position: absolute; z-index: 1; left: 16px; right: 34%; bottom: 14px; font-size: 38px; line-height: .88; text-wrap: balance; }
+.s-body { padding: 12px 16px 16px; }
+.s-how { font-size: 16px; font-weight: 600; }
+.s-row { display: flex; align-items: center; justify-content: space-between; margin-top: 13px; }
+.s-row span { display: flex; }
+.s-row .k-face { margin-right: 6px; }
+.s-first { font-weight: 700; font-size: 15px; padding: 10px 14px; background: rgba(255, 255, 255, .13); border-radius: 3px; }
+/* The match */
+.m-field { position: relative; display: flex; overflow: hidden; }
+.m-half { position: relative; flex: 1; text-align: left; }
+.m-half b { display: block; }
+.m-mark { display: block; transition: transform .35s var(--out), opacity .25s; }
+.m-half[aria-pressed="true"] .m-mark { transform: scale(1.07); }
+.m-half[aria-pressed="true"] ~ .m-half .m-mark, .m-half:has(~ .m-half[aria-pressed="true"]) .m-mark { opacity: .42; }
+.m-half::after { content: ""; position: absolute; inset: auto 0 0; height: 5px; background: #fff; transform: scaleX(0); transform-origin: 0 50%; transition: transform .4s var(--out); }
+.m-half[aria-pressed="true"]::after { transform: none; }
+/* The doors */
+.o-rows { display: grid; gap: 10px; }
+.o-door { display: block; padding: 18px 44px 18px 18px; position: relative; transition: transform .16s var(--out); }
+.o-door:active { transform: scale(.98); }
+.o-door b { display: block; font-size: 42px; margin-bottom: 7px; }
+.o-door span { display: block; font-size: 15.5px; line-height: 1.35; font-weight: 500; max-width: 26em; }
+.o-start { background: var(--go); color: var(--ink); clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%); }
+.o-play { background: rgba(255, 255, 255, .14); border-radius: 3px; }
+/* Friends only while there are rooms (kit/party.js ROOMS). */
+.o-door .o-rooms, .rooms-on .o-door .o-bots { display: none; }
+.rooms-on .o-door .o-rooms { display: block; }
+.o-code { margin-top: 22px; }
+.o-code label { display: block; font-weight: 700; font-size: 17px; margin-bottom: 8px; }
+.o-code div { display: flex; gap: 8px; }
+.o-code input { flex: 1; min-width: 0; height: 56px; padding: 0 16px; border: 0; border-radius: 3px; background: rgba(8, 9, 14, .6); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .45); font-size: 28px; letter-spacing: .1em; text-transform: uppercase; outline: 0; }
+.o-code input::placeholder { color: #c3cad9; opacity: 1; font-style: normal; font-stretch: 100%; font-variation-settings: normal; font-weight: 400; font-size: 17px; letter-spacing: 0; text-transform: none; }
+.o-code input:focus { box-shadow: inset 0 0 0 2px #fff; }
+.o-code button { height: 56px; padding: 0 24px; border-radius: 3px; background: rgba(255, 255, 255, .92); color: #121018; font-weight: 800; }
+.o-code button:disabled { background: rgba(255, 255, 255, .16); color: #dbe1ec; }
+.o-fine { margin-top: 20px; font-size: 16px; font-weight: 500; }
+.o-foot { margin-top: 44px; padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+.o-foot p { margin-top: 9px; font-size: 13.5px; line-height: 1.45; color: #c3cad9; max-width: 62ch; text-wrap: pretty; }
+.o-foot .k-mark { margin-bottom: 15px; }
+.o-foot a { display: inline-flex; min-height: 44px; align-items: center; font-weight: 700; color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+[data-when] { display: none !important; }
+.o-door b [data-when] { font: inherit; line-height: inherit; }
+html[data-signups="open"] [data-when="open"], html[data-signups="invites"] [data-when="invites"], html[data-signups="approve"] [data-when="approve"], html:not([data-signups]) [data-when="invites"] { display: block !important; }
+@media (min-width: 900px) {
+  .o-rows { grid-template-columns: 1fr 1fr; gap: 16px; }
+  .o-door { padding: 26px 60px 26px 26px; }
+  .o-door b { font-size: 60px; }
+  .t-one p { font-size: 19px; }
+  .s-line { font-size: 25px; min-height: 124px; }
+  .s-art { height: 170px; }
+  .s-name { font-size: 54px; }
+}
+/* Letters that stand for a side, or for a show we've no picture of */
+.mark { display: block; width: 100%; height: auto; overflow: visible; }
+.mark text { font-family: Archivo, sans-serif; font-weight: 900; font-stretch: 75%; font-variation-settings: "wdth" 75; font-style: italic; stroke-linejoin: miter; stroke-miterlimit: 3; }

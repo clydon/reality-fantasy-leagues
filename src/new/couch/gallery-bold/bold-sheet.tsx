@@ -570,7 +570,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         // Computer players, while this game is one they play (a change since may have made it one they don't yet).
         ...(g.bots && !gm.botsFit(g.spec) ? { bots: g.bots.n, level: g.bots.level } : {}),
         // E8: your own moments, onto the couch's copy worth 0 and their points here (server/own-moments.ts).
-        ...(g.own?.length ? { own: (g.own as OwnMoment[]).map((m) => ({ label: m.label, counted: "yesNo" as const, points: m.points })) } : {}),
+        ...(g.own?.length ? { own: (g.own as OwnMoment[]).map((m) => ({ label: m.label, counted: m.counted, points: m.points })) } : {}),
         // `unchanged`: no rule changed on the setup screen, so the sentence describes this game (the server keeps it only then).
         made: { how: g.from, base: g.base.id, ...(about ? { about, unchanged: !Object.keys(g.before ?? {}).length } : {}), ...(start.again ? { again: start.again } : {}), ...(start.door ? { door: start.door } : {}), ...extra },
         ...(moved ? { first: moved.first } : {}),

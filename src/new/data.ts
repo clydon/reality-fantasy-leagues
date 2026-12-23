@@ -7,6 +7,7 @@ import { api, phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
 import { useMeMaybe } from "./session";
 import { resolveFaces } from "@/lib/faces";
+import { leagueName } from "@/lib/sports/matchup";
 import type { DraftSoon } from "@/lib/game/draft-soon";
 import type { LineupNeed } from "@/lib/sports/lineup-due";
 import type { LeagueArtState } from "@/lib/sports/league-art";
@@ -36,6 +37,7 @@ import type { RemindPreview, RemindResult } from "@/lib/server/backstage-remind"
 import type { AskRun, Ways } from "@/lib/server/results-ways";
 import type { SeasonDraft } from "@/lib/server/season-draft";
 import type { CouchHub } from "@/lib/server/couch-hub";
+import type { WatchingNow } from "@/lib/server/watching-now";
 import type { HubNumber } from "@/lib/hub/number";
 import type { ShowCut } from "@/lib/server/show-cuts";
 import type { ResultsDue } from "@/lib/game/results-due";
@@ -502,6 +504,20 @@ export function useCouchHub(couchId: string | null) {
     enabled: !!couchId,
   });
 }
+
+/** The games people on the couch are watching now, as its read last said (watching-now.ts), while that's news. Only what this phone has: a sheet
+ *  says who's watching without asking for all of Home's read. */
+export function useGamesOn(couchId: string | null, now: number): WatchingNow[] {
+  const { data, dataUpdatedAt } = useQuery({
+    queryKey: ["new-design", "couch-hub", couchId],
+    queryFn: () => get<CouchHub>(`/api/couches/${couchId}/hub`),
+    enabled: false,
+    select: gamesOn,
+  });
+  return data && now - dataUpdatedAt < 5 * 60_000 ? data : NO_GAMES;
+}
+const gamesOn = (h: CouchHub) => h.watching.filter((w) => w.kind === "sport");
+const NO_GAMES: WatchingNow[] = [];
 
 /** Notes left at an episode (lib/server/episode-notes.ts): leave one, take back one nobody's read, and say one's been shown to me. The couch's
  *  read, which brings them, is asked again after. */
@@ -1459,11 +1475,12 @@ export const draftAct = (seasonId: string, leagueId: string, body: DraftAction) 
 
 const bsKey = (page: string, seasonId: string, couchId: string | null) => ["new-design", "bs2", page, seasonId, couchId] as const;
 
-function useBs<T>(page: string, seasonId: string, couchId: string | null, enabled = true) {
+function useBs<T>(page: string, seasonId: string, couchId: string | null, enabled = true, every?: (d: T) => number | false) {
   return useQuery({
     queryKey: bsKey(page, seasonId, couchId),
     queryFn: () => get<T>(seasonUrl(seasonId, `/backstage/${page}`, { couch: couchId ?? "" })),
     enabled: !!couchId && enabled,
+    ...(every ? { refetchInterval: (q: { state: { data?: unknown } }) => (q.state.data ? every(q.state.data as T) : false) } : {}),
     staleTime: 30_000,
     retry: (n, e) => (e as { status?: number }).status !== 403 && n < 2,
   });
@@ -1471,7 +1488,9 @@ function useBs<T>(page: string, seasonId: string, couchId: string | null, enable
 
 export const useWaiversAdmin = (seasonId: string, couchId: string | null) => useBs<{ games: WaiverAdminGame[] }>("waivers", seasonId, couchId);
 export const useGameSettings = (seasonId: string, couchId: string | null, enabled = true) => useBs<{ games: GameSettings[] }>("settings", seasonId, couchId, enabled);
-export const useScoringRules = (seasonId: string, couchId: string | null) => useBs<ScoringRules>("rules", seasonId, couchId);
+/** Read again while a moment added here is being checked (own-looks.ts), so what the check says lands on it. */
+export const useScoringRules = (seasonId: string, couchId: string | null) =>
+  useBs<ScoringRules>("rules", seasonId, couchId, true, (d) => (d.ours.own.some((m) => m.ai?.check === "checking") ? 8000 : false));
 export const useMembers = (seasonId: string, couchId: string | null, enabled = true) => useBs<Members>("members", seasonId, couchId, enabled);
 /** Backstage home's Reminders card (backstage-remind.ts): who still has a move open in the games you run here, and who heard lately. */
 export const useRemindPreview = (seasonId: string, couchId: string | null, enabled = true) => useBs<RemindPreview>("remind", seasonId, couchId, enabled);
@@ -1527,7 +1546,10 @@ export const ourRules = {
   followPreview: (seasonId: string, couchId: string) => post<Moved & { off: number; own: number }>(rulesUrl(seasonId, couchId), { action: "follow", preview: true }),
   follow: (seasonId: string, couchId: string) => post<Batch>(rulesUrl(seasonId, couchId), { action: "follow" }),
   counts: (seasonId: string, couchId: string, off: string[], preview = false) => post<Moved & Batch>(rulesUrl(seasonId, couchId), { action: "counts", off, preview }),
-  add: (seasonId: string, couchId: string, add: { label: string; counted: "yesNo" | "eachTime"; points: number }) => post<Batch>(rulesUrl(seasonId, couchId), { action: "moment", add }),
+  add: (seasonId: string, couchId: string, add: { label: string; counted: "yesNo" | "eachTime"; points: number }) => post<Batch & { looks?: boolean }>(rulesUrl(seasonId, couchId), { action: "moment", add }),
+  /** One the couch answered alone, handed to our AI; one in the words our check gave for it. */
+  look: (seasonId: string, couchId: string, id: string) => post<Batch>(rulesUrl(seasonId, couchId), { action: "moment", look: id }),
+  better: (seasonId: string, couchId: string, id: string) => post<Batch>(rulesUrl(seasonId, couchId), { action: "moment", better: id }),
   remove: (seasonId: string, couchId: string, id: string, preview = false) => post<Moved & Batch>(rulesUrl(seasonId, couchId), { action: "moment", remove: id, preview }),
   update: (seasonId: string, couchId: string, edit: string, take: boolean, preview = false) => post<Moved & Batch>(rulesUrl(seasonId, couchId), { action: "update", edit, take, preview }),
   points: (seasonId: string, couchId: string, leagueId: string, points: Record<string, number>, preview = false) =>
@@ -3275,6 +3297,19 @@ export function useLeaguesNow(leagues: string[]) {
       retry: 1,
     })),
   });
+}
+
+/** What each league is called: its code where that's its name ("NFL"), else as its calendar has it ("Premier League" for "soccer/eng.1"), which is
+ *  asked for only then; null while that's on its way. */
+export function useLeagueNames(leagues: string[]): Record<string, string | null> {
+  const ask = leagues.filter((l) => leagueName(l) !== l.split("/").pop()!.toUpperCase());
+  const nows = useLeaguesNow(ask);
+  return Object.fromEntries(
+    leagues.map((l) => {
+      const q = nows[ask.indexOf(l)];
+      return [l, q ? (q.data?.leagueName ?? (q.fetchStatus === "fetching" ? null : leagueName(l))) : leagueName(l)];
+    })
+  );
 }
 
 /** The couch's table in a league (/api/sports/league/teams: each team's record, last five and meetings with the others; a league's

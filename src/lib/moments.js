@@ -46,6 +46,8 @@ const MOMENTS = [
     perShow: false,
     fixed: true,
   },
+  // Site admins' alone (`admin`): its switch and its pushes reach nobody else (server/visits.ts).
+  { id: "arrivals", title: "Somebody's here", line: "When somebody opens the site after an hour or more away", types: ["arrival"], perShow: false, admin: true },
   { id: "chat", title: "Couch chat", line: "Every message, skip possible spoilers, or never", types: ["chat"], perShow: true },
 ];
 
@@ -73,7 +75,7 @@ const LEGACY = { early: "results", final: "results" };
  * Types only the new design has a page for (a poll, a planned night, a flag...): pushed only to someone on the new design, since
  * classic's own screens can't open them. Their notices still go in the bell, for the day they switch.
  */
-const NEW_ONLY = new Set(["gameStarted", "planned", "planOff", "poll", "opinion", "liveCall", "bingoLine", "flagSettled", "researchDone", "resultsChanged"]);
+const NEW_ONLY = new Set(["gameStarted", "planned", "planOff", "poll", "opinion", "liveCall", "bingoLine", "flagSettled", "researchDone", "resultsChanged", "arrival"]);
 
 /** The moment a notification type belongs to (null for a retired one). */
 function momentOf(type) {

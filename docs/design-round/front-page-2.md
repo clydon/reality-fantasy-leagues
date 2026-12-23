@@ -1,0 +1,89 @@
+# The front page again: any show, a game, at your own pace, in motion
+
+2026-12-23, branch `front-page-2`. Three whole pages to try with a thumb, different in idea and not in paint. **Nothing here goes live until the
+user picks.** Last night's page, and what it was made from: [front-door-spec.md](front-door-spec.md).
+
+The user, on last night's page: "It strayed too far from what the original was. I liked highlighting that you can make literally any show into a game,
+powered by AI, DIY. Our hub/couch to track your shows and your friends. And more importantly, everything can be on you own pace. Lightlight standard fantasy
+game modes, but also show possibilities for game more are endless, highlight how many games are possible. Our gpt to game. Casual sport leagues and
+game, also not spoiled. Our watch along feature, reddit comments come in as they would've during a live watch. I want all that included. More if you
+recommend. The design currently is bad. It needs to more modern, flowy animated."
+
+## What makes the good ones flow (looked at on a phone, 2026-12-23)
+
+| Page | What does it | Taken |
+|---|---|---|
+| Apple (AirPods) | One thing stays on the screen and the scenes happen to it; the words are few and huge | One object from the top of the page to the bottom |
+| Partiful | A face and a text message before any product; the ground flips from black to light; things fall | The feeling first; colour as the scene change |
+| Family | Small real pieces of the product doing their one thing, never a screenshot | The app's own pieces, performing |
+| Duolingo | The ground turns colour as one movement; the door follows you once you've passed it | The door that follows |
+| Linear | One sentence in two tones; the product fading into the ground | Two tones, no kickers |
+| Arc | A row of names that changes the whole scene under it | Direction C's strip |
+| Sleeper | Blank down half the page: it waits for its code | Every scene is in the page as it arrives |
+
+What the old page lacks against them: nothing carries from one part to the next, eleven yellow labels say what the headings say, every part is a box
+on black, and on a computer it's a phone's column in the middle of nothing. Its words are good and stay.
+
+## The three
+
+| | Idea | What stays on the screen | How it was made |
+|---|---|---|---|
+| **A. The Cast** | The same eighteen people deal themselves into every kind of game there is | Survivor 49's cast, cut out | Impeccable alone (`bolder`, `animate`, `overdrive`) |
+| **B. The Couch** | You're behind your friends, in front of one TV, for a week. Seats empty; nobody misses anything | The TV, the couch, and the light it throws | Intent, then Perception-First, then Impeccable |
+| **C. Yours** | Say your show and the whole page becomes that show's | Whatever show you named | The session's own bet |
+
+## B's structure (Intent)
+
+**Job:** somebody who's never heard of it sees that watching with friends got better, that no show's left out, and which door is theirs. Nothing's wrong at the
+start; the turn is that the couch empties and nothing's lost.
+
+| When | The room | What it has to say | Item |
+|---|---|---|---|
+| Wednesday, 7:52 PM | Everybody's here, the TV's on | Turn (any show) into a game | 1 |
+| 7:54 | The show's name goes up; who's in it and what scores fill the screen | Our AI does it, or you copy one question into any free AI chat | 1 |
+| 7:58 | Everyone holds up who they picked; the kinds go by on the TV | The ones you know, then how many there are | 4 |
+| 8:00 | **Sam's working. Riley's an episode behind.** Seats empty, the TV splits, each at its own place | Everybody on their own episode, and nothing gives it away. *The page's peak* | 2 |
+| Thursday, 11:40 PM | Sam alone; the couch's words come in at Sam's minute, and Reddit's | Press play whenever | 7 |
+| Friday | The episode told back when you're ready | Your night | 8 |
+| Saturday | Somebody types one | Say it, and it's a game | 5 |
+| Sunday | Same couch, a game on; one of them's behind on that too | Leagues, one-night games, scores held | 6 |
+| Any night | The week across the screen: what's on, who's where | Your shows and your friends in one place | 3 |
+| Now | The lights come up | The doors | |
+
+**Return paths:** the door is in the same place at every scene; Sign in is always top right. **Left out:** numbered steps, questions and answers, prices.
+
+## B's first view, and the order the eye takes (Perception-First)
+
+1. **One subject.** The sentence and the picture say the same thing: people, a TV, a show, a game. (Sweller 1988, load; Lindgaard 2006, a first judgement in 50 ms)
+2. **Light is the hierarchy.** The brightest place is the TV and the sentence is on it; the door's the only yellow. (Itti & Koch 2001, salience)
+3. **A strange claim in a known room.** One thing changes at a time and the room doesn't. (Bransford & Johnson 1972, context)
+4. **The turn is felt before it's explained.** A seat empties, then the words. The peak's in the middle and the end is warm. (Fredrickson & Kahneman 1993)
+5. **One door, always in the same place, that says what happens next.** (Hick 1952; Fitts 1954)
+
+Order: TV, sentence, heads, door.
+
+## The number
+
+`node scripts/count-games.js`: **7,042** games the maker accepts on Survivor's rules, starting from 45 ready-made ones, each change made with the maker's own
+functions and checked, two that read the same counted once. Every number (team size, points, stakes), every points table, every question, all sports and more
+than one extra at a time are left out. The page says **more than 5,000, and of Survivor**, because that's what's true: The Traitors has 5,224, The Challenge
+4,908, Below Deck 2,646. `--over=5000` fails the day it isn't.
+
+## Honesty
+
+Friends, their words and the Reddit lines are made up and the page says so. Survivor 49's results stop at Episode 4 unless somebody taps on. What signing up
+does is the site's own setting (`data-signups`), in each of its three. No people from two shows are put in one picture.
+
+## C, as it goes live (2026-12-23)
+
+The user's yes: "yes, put front page C live after release 5". What they asked for on the way, and where it went:
+
+- **"highlight how we automatically score moments ... And the ability to add your own moment":** "Every moment scores itself" (`src/front2/yours/scores.js`): seven of them,
+  each by its own rulebook's points (`tests/front-scores.test.js`), then a place for one of your own, always on a show and never on a game, where nobody'd look it up.
+- **"remove the hint button I crossed out":** no "Next" chip anywhere. The strip at the top says there's more.
+- **"Make that a button with a shuffle icon ... use some more examples":** eighteen ideas (`ideas.js`), each a game the app makes today, checked by its own validator
+  (`tests/front-ideas.test.js`); never two of a kind in a row, none again till all are seen; each on its own show.
+- **"I want more popular shows shown first":** `turn` in the list: Big Brother, The Amazing Race, Survivor, Dancing with the Stars, The Challenge, with the sport in season
+  second. They lead the first screen, the shelf, the wall, the scoring, the ideas and most of the later parts.
+- **Nobody's face is under the words** on a phone: where a part's words end is measured, and its people stand under that (`under()` in main.js).
+- **What's there before any code runs is the whole sentence,** "Turn any show into a game", in lettering as narrow as ours; the first show comes in over it.

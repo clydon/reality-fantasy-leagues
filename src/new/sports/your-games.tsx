@@ -16,12 +16,11 @@ import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { LaunchRow, People } from "../show/whats-on";
 import { sportsGameName } from "@/lib/sports/play-name";
-import { ON_FOR } from "@/lib/game/your-row";
 import { moveWords } from "@/lib/sports/game-glance";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { ordinal } from "@/lib/sports/team-season";
-import { begun, clockOf, dayOf, useGameScores, useNow, ShowButton } from "./scores";
+import { begun, clockOf, dayOf, isOn, isOver, useGameScores, useNow, ShowButton } from "./scores";
 import { finishedMoment } from "@/lib/sports/hide";
 import { FinalScore, FinishedRow, Mark, PICKS_KEYS, PicksLine, YourPicksPage, rowName, rowsOn, useGlances, useResults } from "./results";
 import { usePushedPage } from "../ui/page";
@@ -63,17 +62,15 @@ export type Matchup = {
   held: string | null;
 };
 
-const isLive = (g: WeekGame, now: number) => begun(g, now) && g.state !== "post" && !g.final;
-const isOver = (g: WeekGame, now: number) => begun(g, now) && (g.state === "post" || g.final);
 const called = (g: WeekGame) => !!g.called && g.called !== "suspended";
 const matchupWords = (name: string) => (name.includes(" · ") ? name.slice(name.indexOf(" · ") + 3) : name);
 const joinName = (j: JoinGame) => sportsGameName({ name: j.name, on: j.on, event: j.event ?? null });
 const matchupKind = (j: JoinGame) => joinName(j).split(" · ")[0];
 
 /** A team's game this week: on now, else its next, else its last (league-page.tsx's weekGameOf, for a matchup). */
-function teamGame(team: string, games: WeekGame[], now: number): WeekGame | null {
+function teamGame(team: string, games: WeekGame[], now: number, held: (g: WeekGame) => boolean): WeekGame | null {
   const its = games.filter((g) => g.sides.some((s) => s.id === team) && !called(g));
-  return its.find((g) => isLive(g, now)) ?? its.find((g) => !begun(g, now)) ?? its.filter((g) => begun(g, now)).pop() ?? null;
+  return its.find((g) => isOn(g, held(g), now)) ?? its.find((g) => !begun(g, now)) ?? its.filter((g) => begun(g, now)).pop() ?? null;
 }
 
 /** The couch's games in this league you could join: with someone in them besides their maker, and those only their maker plays. */
@@ -135,13 +132,17 @@ export function useMatchups(league: string, lnow: LeagueNow | null) {
     if (r.t?.event) get(r.t.event, matchupWords(r.name), r.t.next).mine.push(r);
     else longer.push(r);
   }
+  const heldGame = (g: WeekGame) => {
+    const s = scores({ id: g.id, league, at: g.at, state: g.state, final: g.final });
+    return s.started && !s.open;
+  };
   const followed = teams.filter((t) => t.followers.some((f) => f.id === meId));
   for (const t of followed) {
-    const g = teamGame(t.id, week.games, now);
+    const g = teamGame(t.id, week.games, now, heldGame);
     if (g) get(g.id, "", g.at).team = true;
   }
   for (const t of teams.filter((x) => !followed.includes(x))) {
-    const g = teamGame(t.id, week.games, now);
+    const g = teamGame(t.id, week.games, now, heldGame);
     if (g) get(g.id, "", g.at).couchTeam = true;
   }
   // The couch's games on one matchup with someone in them besides their maker (one person's games fold into Playing alone, on the
@@ -149,8 +150,8 @@ export function useMatchups(league: string, lnow: LeagueNow | null) {
   for (const j of toJoin.shared) if (j.event) get(j.event, matchupWords(joinName(j)), j.kickoff ?? null).join.push(j);
   for (const m of groups.values()) {
     if (m.g) {
-      m.live = isLive(m.g, now);
-      m.over = isOver(m.g, now);
+      m.live = isOn(m.g, false, now);
+      m.over = begun(m.g, now) && !m.live;
     } else {
       m.live = m.mine.some((r) => !!r.t?.live.includes(m.event));
       m.over = !m.live && m.mine.length > 0 && m.mine.every((r) => !!r.t?.ended);
@@ -160,8 +161,8 @@ export function useMatchups(league: string, lnow: LeagueNow | null) {
     const s = at && (m.live || m.over) ? scores(m.g ? { id: m.g.id, league, at, state: m.g.state, final: m.g.final } : { id: m.event, league, at, state: "in", final: false }) : null;
     m.held = s && s.started && !s.open ? s.when : null;
     if (m.held) {
-      m.live = now < Date.parse(at!) + ON_FOR;
-      m.over = !m.live;
+      m.over = isOver({ at, state: "in", final: false }, true, now);
+      m.live = !m.over;
     }
   }
   const at = (m: Matchup) => (m.at ? Date.parse(m.at) : Infinity);
@@ -513,6 +514,7 @@ export function JoinByMatchup({ league, lnow, games, row }: { league: string; ln
   const week = useLeagueWeek(league, lnow?.from ?? null, lnow?.to ?? null);
   const upcoming = useUpcomingGames(league, lnow);
   const now = useNow();
+  const scores = useGameScores();
   const byId = new Map([...week.games, ...upcoming].map((g) => [g.id, g]));
   const groups = new Map<string, JoinGame[]>();
   const other: JoinGame[] = [];
@@ -523,18 +525,20 @@ export function JoinByMatchup({ league, lnow, games, row }: { league: string; ln
   const ms: Matchup[] = [...groups.entries()]
     .map(([event, js]) => {
       const g = byId.get(event) ?? null;
+      const s = g ? scores({ id: g.id, league, at: g.at, state: g.state, final: g.final }) : null;
+      const held = !!s && s.started && !s.open;
       return {
         event,
         g,
         title: g ? `${g.sides[0].short} at ${g.sides[1].short}` : matchupWords(joinName(js[0])),
         at: g?.at ?? js[0].kickoff ?? null,
-        live: !!g && isLive(g, now),
-        over: !!g && isOver(g, now),
+        live: !!g && isOn(g, held, now),
+        over: !!g && isOver(g, held, now),
         mine: [],
         join: js,
         team: false,
         couchTeam: false,
-        held: null,
+        held: held ? s!.when : null,
       };
     })
     .sort((a, b) => (a.at ? Date.parse(a.at) : Infinity) - (b.at ? Date.parse(b.at) : Infinity));

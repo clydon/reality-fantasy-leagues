@@ -85,6 +85,9 @@ export interface BotSend {
   /** `replaces`: the answer carries everything the bot said about the episode before (asked again, merged): its earlier ones
    *  stop counting. `reached`: only people who have come to the episode are told its results are in (the clock's own look-ups). */
   full(input: { seasonId: string; episode: number; run: unknown; source: "autopilot" | "tiebreak"; replaces?: boolean; reached?: boolean }): Promise<{ researchId: string; facts: number; count: number }>;
+  /** The moments couches on the season added of their own, asked once the episode's results are sent (own-looks.ts); `again`: those it
+   *  couldn't tell the last time too. Null: none to ask. */
+  own?(input: { seasonId: string; episode: number; again: boolean; ask: (prompt: string, o?: { budgetMs?: number; use?: Record<string, unknown> }) => Promise<{ answer: string }> }): Promise<{ asked: number; found: number; line: string } | null>;
   /** The clock's own look-up (watched-results.ts), read with nothing stored yet: whether it's filed; if not, how its run ends, and why. */
   mayFile?(input: { seasonId: string; episode: number; run: unknown }): Promise<{ file: boolean; ok: boolean; message: string }>;
 }

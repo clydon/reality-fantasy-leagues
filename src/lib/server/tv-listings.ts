@@ -4,6 +4,7 @@ import { easternDay, listingDays, scheduleRows, weekListings, type ListingRow, t
 import { listedSeason, termsOf } from "./add-show";
 import { sweepArt, type ArtSweep } from "./show-art";
 import { pruneSportsCache } from "./sports/cache";
+import { pruneSteps } from "./visits";
 import { refreshSportsEvents } from "./sports/matchup";
 import { linkSportSeasons } from "./sports/season";
 import { pool } from "./db";
@@ -347,6 +348,12 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
     await pruneSportsCache();
   } catch (e) {
     note("sports cache", e);
+  }
+  // Where people have been, past its thirty days (visits.ts).
+  try {
+    await pruneSteps();
+  } catch (e) {
+    note("visits", e);
   }
   run.errors = errors;
   run.ok = !errors.length && !failed.length;

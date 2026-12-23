@@ -6,7 +6,8 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { personShows, episodeMarks, marksLine, namesLine, seasonLabel, marksOf, whereGroups, caughtUpLine, knownMark } = jiti("../src/new/couch/where.ts");
+const { personShows, personSheet, foldSports, countWords, episodeMarks, marksLine, namesLine, seasonLabel, marksOf, whereGroups, caughtUpLine, knownMark } = jiti("../src/new/couch/where.ts");
+const { theLeague } = jiti("../src/lib/sports/matchup.ts");
 const { whereWords } = jiti("../src/lib/sharing.ts");
 const whereLong = (seen, o) => whereWords(seen, o, "full");
 
@@ -106,6 +107,100 @@ test("a finished season the couch plays is weekly, as its show says, even when y
   // The couch plays it (though you don't): weekly, as its own show space says.
   assert.equal(personShows(h, { ...c, games: [{ seasonId: "old" }] }, "sam")[0].where, "Caught up · Episode 13");
   assert.equal(personShows(h, c, "sam")[0].word, "Episode");
+});
+
+// ---- a sport's seasons, one row a league: a game on a matchup plays on its team's season, so a few games are a dozen seasons ----
+
+const NFL = "football/nfl";
+const NBA = "basketball/nba";
+const sport = (id, name, league = NFL, over = {}) => ({ ...show(id, name, { seasonNumber: null, episodeCount: 14, latestAired: 13, ...over }), show: { id: "sh-" + league, slug: league, name, kind: "sport", artUrl: null, terms: { castaway: "Player", tribe: "Team", episode: "Game" } }, sportsLeague: league });
+const CLUBS = ["Bills", "Buccaneers", "Chargers", "Chiefs", "Cowboys", "Eagles", "Giants", "Jets", "Lions", "Packers", "Patriots", "Rams"];
+const clubSeasons = CLUBS.map((t) => sport(t, `${t}, 2026 season`));
+/** A team as the couch's read has it, followed by these people: [id, their own team there, when]. */
+const team = (id, short, league, ...by) => ({ league, id, name: `City ${short}`, short, abbreviation: short.slice(0, 3).toUpperCase(), color: "123456", myTeam: false, you: false, plays: false, followers: by.map(([who, myTeam, since]) => ({ id: who, name: who, myTeam, since })) });
+const leagues = (o) => Object.entries(o).map(([league, by]) => ({ league, you: false, followers: by.map((id) => ({ id, name: id })) }));
+/** The couch with riley on these seasons too, and riley's sheet: its shows' names, then each league as [name, its teams, its line]. */
+const nflHome = { ...home, couchShows: [...home.couchShows, ...clubSeasons, sport("slate", "NFL 2026"), sport("sixers", "76ers, 2026-27 season", NBA)] };
+const rileyOn = (ids, at = {}) => ({ ...couch, members: couch.members.map((m) => (m.userId === "riley" ? { ...m, watching: [...m.watching, ...ids], at: { ...m.at, ...at } } : m)) });
+const said = ({ shows, leagues: ls }) => [shows.map((p) => p.label), ls.map((l) => [l.name, l.teams.map((t) => t.short), l.line])];
+const SHOWS = ["Survivor 51", "The Traitors 5", "The Amazing Race 39"];
+
+test("many team seasons of one league, and the league's own, are one row: the league, never how far in any", () => {
+  const all = personShows(nflHome, rileyOn([...CLUBS, "slate"], { Bills: 13, slate: 14 }), "riley");
+  assert.equal(all.length, 16, "every season is on their list");
+  const sheet = personSheet(all, "riley");
+  assert.deepEqual(said(sheet), [SHOWS, [["NFL", [], null]]]);
+  assert.equal(countWords(sheet.shows.length, sheet.leagues.map((l) => l.name)), "3 shows and the NFL");
+  assert.ok(!JSON.stringify(said(sheet)).includes("Game"));
+});
+
+test("the teams they follow there: their own first, then in the order they followed them; somebody else's aren't theirs", () => {
+  const follows = {
+    // As the read has them: best known to whoever's looking first.
+    teams: [team("1", "Jets", NFL, ["alex", true, "2026-09-01"]), team("2", "Bills", NFL, ["alex", false, "2026-09-02"], ["riley", false, "2026-09-03"]), team("3", "Lions", NFL, ["riley", false, "2026-09-01"]), team("4", "Patriots", NFL, ["riley", true, "2026-10-01"])],
+    leagues: leagues({ [NFL]: ["alex", "riley"] }),
+  };
+  const sheet = personSheet(personShows(nflHome, rileyOn(CLUBS), "riley"), "riley", follows);
+  assert.deepEqual(said(sheet)[1], [["NFL", ["Patriots", "Lions", "Bills"], null]]);
+  assert.equal(namesLine(sheet.leagues[0].teams.map((t) => t.short)), "Patriots, Lions and Bills");
+  assert.equal(namesLine([...sheet.leagues[0].teams.map((t) => t.short), "Rams", "Jets"]), "Patriots, Lions and 3 more");
+});
+
+test("nobody follows a team: the league by itself; one followed with no season of it is there too", () => {
+  const all = personShows(nflHome, rileyOn(["Bills"]), "riley");
+  assert.deepEqual(said(personSheet(all, "riley", { teams: [], leagues: [] }))[1], [["NFL", [], null]]);
+  assert.deepEqual(said(personSheet(all, "riley", { teams: [], leagues: leagues({ [NBA]: ["riley"], "hockey/nhl": ["alex"] }) }))[1], [["NBA", [], null], ["NFL", [], null]]);
+  // Someone who shares no show: what they follow is all there is.
+  const jamie = personSheet(personShows(nflHome, couch, "jamie"), "jamie", { teams: [team("4", "Patriots", NFL, ["jamie", true, "2026-10-01"])], leagues: leagues({ [NFL]: ["jamie"] }) });
+  assert.deepEqual(said(jamie), [[], [["NFL", ["Patriots"], null]]]);
+  assert.equal(countWords(0, jamie.leagues.map((l) => l.name)), "the NFL");
+});
+
+test("two leagues, by name, each with its own teams; a sport on its TV listing alone, with no league, is a show", () => {
+  const f1 = { ...show("f1", "Formula 1", { seasonNumber: 2026 }), show: { ...show("f1", "Formula 1").show, kind: "sport" } };
+  const h = { ...nflHome, couchShows: [...nflHome.couchShows, f1] };
+  const follows = { teams: [team("4", "Patriots", NFL, ["riley", true, "2026-10-01"]), team("20", "76ers", NBA, ["riley", true, "2026-10-02"])], leagues: [] };
+  const sheet = personSheet(personShows(h, rileyOn(["Bills", "Jets", "sixers", "f1"]), "riley"), "riley", follows);
+  assert.deepEqual(said(sheet), [[...SHOWS.slice(0, 2), "Formula 1 2026", SHOWS[2]], [["NBA", ["76ers"], null], ["NFL", ["Patriots"], null]]]);
+  assert.equal(countWords(sheet.shows.length, sheet.leagues.map((l) => l.name)), "4 shows and 2 sports");
+});
+
+test("watching a game now is said, and puts its league first: a season's watch along, or the game's own live view", () => {
+  const follows = { teams: [team("4", "Patriots", NFL, ["riley", true, "2026-10-01"])], leagues: [] };
+  const c = rileyOn(["Bills", "sixers"]);
+  const along = personSheet(personShows(nflHome, c, "riley", [{ userId: "riley", seasonId: "Bills", episode: 13 }]), "riley", follows);
+  assert.deepEqual(along.leagues.map((l) => [l.name, l.line, l.now]), [["NFL", "Watching Game 13 now", true], ["NBA", null, false]]);
+  const games = [{ userId: "alex", league: NBA, what: "Celtics at 76ers" }, { userId: "riley", league: NFL, what: "Bills at Patriots" }];
+  assert.deepEqual(personSheet(personShows(nflHome, c, "riley"), "riley", follows, games).leagues.map((l) => [l.name, l.teams.length, l.line]), [["NFL", 1, "Watching Bills at Patriots now"], ["NBA", 0, null]]);
+});
+
+test("your own sheet: private seasons fold the same way and say so; a league you follow is one the couch sees", () => {
+  const priv = (s) => ({ ...s, following: true, private: true, seenThrough: 13, games: [], keepUp: "off" });
+  const h = { ...home, shows: [...home.shows, ...clubSeasons.slice(0, 3).map(priv)] };
+  const own = (follows, c = couch, share = true) => personSheet(personShows(h, c, "alex", [], share), "alex", follows);
+  const alone = own({ teams: [], leagues: [] });
+  assert.deepEqual(said(alone), [["Survivor 51", "The Traitors 5", "Love Island 51"], [["NFL", [], "Watching privately: only you see it"]]]);
+  assert.equal(alone.leagues[0].private, true);
+  const follows = { teams: [team("4", "Patriots", NFL, ["alex", true, "2026-10-01"])], leagues: leagues({ [NFL]: ["alex"] }) };
+  assert.deepEqual(own(follows).leagues.map((l) => [l.name, l.line, l.private]), [["NFL", null, false]], "the league's page says you follow it, whatever a season is");
+  // One season of it open: the couch sees the league.
+  const open = { ...couch, members: couch.members.map((m) => (m.userId === "alex" ? { ...m, watching: [...m.watching, "Bills"] } : m)) };
+  assert.equal(own({ teams: [], leagues: [] }, open).leagues[0].private, false);
+  // Where I am off: the shows are only yours, and so is a league you've only played on; one you follow isn't.
+  assert.deepEqual(own({ teams: [], leagues: [] }, open, false).leagues.map((l) => [l.private, l.line]), [[true, "Only you see it: your Where I am is off"]]);
+  assert.equal(own(follows, open, false).leagues[0].private, false);
+});
+
+test("the count: what a person would count", () => {
+  assert.deepEqual([countWords(6, []), countWords(6, ["NFL"]), countWords(6, ["NBA", "NFL"]), countWords(1, ["NFL"]), countWords(0, ["NFL"]), countWords(0, [])], ["6 shows", "6 shows and the NFL", "6 shows and 2 sports", "1 show and the NFL", "the NFL", ""]);
+  assert.deepEqual(["NFL", "Premier League", "NCAA Football", "Liga MX", "The Championship"].map(theLeague), ["the NFL", "the Premier League", "NCAA Football", "Liga MX", "The Championship"]);
+});
+
+test("the same fold over any list with a season to each: the shows in their order, a league's rows together", () => {
+  const xs = [mine("surv", "Survivor"), ...clubSeasons.slice(0, 2), sport("sixers", "76ers, 2026-27 season", NBA), mine("trait", "The Traitors")];
+  const f = foldSports(xs, (s) => s);
+  assert.deepEqual(f.shows.map((s) => s.seasonId), ["surv", "trait"]);
+  assert.deepEqual(f.leagues.map((l) => [l.league, l.name, l.all.map((s) => s.seasonId)]), [[NBA, "NBA", ["sixers"]], [NFL, "NFL", ["Bills", "Buccaneers"]]]);
 });
 
 test("who's up to which episode: you first, not started apart, a player who doesn't share said so, a quiet follower left out", () => {
