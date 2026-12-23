@@ -38,6 +38,9 @@ export interface PersonShow {
   private: boolean;
 }
 
+/** Said of everything of yours while the couch sees none of it. */
+const NOT_SHARING = "Only you see it: your Where I am is off";
+
 /**
  * What `userId` watches that the viewer may see, and how far they are in each. The viewer's own sheet is what the couch sees of
  * them, plus the shows they watch privately (only they see those, last); with their Where I am off (`youShare` false) the couch
@@ -75,7 +78,7 @@ export function personShows(
     else if (userId !== me && yours && seen > myMark(yours) && s.latestAired > 0) line = `${seen - myMark(yours)} ahead of you`;
     out.push({ seasonId, label: seasonLabel(s), season: s, word, where, line, now: !!on, yours: !!yours, private: !!priv });
   };
-  const hidden = userId === me && !youShare ? "Only you see it: your Where I am is off" : null;
+  const hidden = userId === me && !youShare ? NOT_SHARING : null;
   for (const id of member.watching) add(id, member.at?.[id] ?? 0, hidden);
   // Your own private follows: on your sheet only, said as private.
   if (userId === me) for (const s of home.shows) if (s.following && s.private && !member.watching.includes(s.seasonId)) add(s.seasonId, myMark(s), "Watching privately: only you see it");
@@ -113,21 +116,22 @@ export interface PersonLeague {
   /** Said under it: the game they're watching now, or that only you see it. */
   line: string | null;
   now: boolean;
-  /** Only you see it: every season of yours there is private, and you follow nothing there. */
+  /** Only you see it: every season of it you're on is private, or your Where I am is off. On your own sheet only. */
   private: boolean;
 }
 
 /**
  * What somebody's sheet lists: their shows (`all`: personShows), then one row a league: any among the seasons they share, any they follow, and
- * any they follow a team in (`follows`: the couch's read of them, as the league's own page shows them). Nothing says how far they are in one: "up to
- * Game 13 of 14" is about a team's season, not about them. `games`: who's watching which game now. Watching now first, then by name, what only you
- * see last.
+ * any they follow a team in (`follows`: the couch's read of them, which has nobody who keeps that to themselves). Nothing says how far they are in
+ * one: "up to Game 13 of 14" is about a team's season, not about them. `games`: who's watching which game now. `hidden`: your own while your Where I
+ * am is off, when the couch sees none of it. Watching now first, then by name, what only you see last.
  */
 export function personSheet(
   all: PersonShow[],
   userId: string,
   follows?: { teams: CouchTeam[]; leagues: CouchLeague[] },
-  games: Pick<WatchingNow, "userId" | "league" | "what">[] = []
+  games: Pick<WatchingNow, "userId" | "league" | "what">[] = [],
+  hidden = false
 ): { shows: PersonShow[]; leagues: PersonLeague[] } {
   const { shows, leagues } = foldSports(all, (p) => p.season);
   const seasons = new Map(leagues.map((l) => [l.league, l.all]));
@@ -145,8 +149,8 @@ export function personSheet(
         const here = seasons.get(league) ?? [];
         const game = on.get(league);
         const now = game ? `Watching ${game} now` : (here.find((p) => p.now)?.line ?? null);
-        const hidden = !now && !followed.has(league) && here.every((p) => p.private);
-        return { league, name: leagueName(league), teams: teams.filter((t) => t.league === league), line: now ?? (hidden ? here[0].line : null), now: !!now, private: hidden };
+        const only = hidden ? NOT_SHARING : here.length > 0 && here.every((p) => p.private) ? here[0].line : null;
+        return { league, name: leagueName(league), teams: teams.filter((t) => t.league === league), line: now ?? only, now: !!now, private: !!only };
       })
       .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)),
   };

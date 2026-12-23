@@ -174,21 +174,21 @@ test("watching a game now is said, and puts its league first: a season's watch a
   assert.deepEqual(personSheet(personShows(nflHome, c, "riley"), "riley", follows, games).leagues.map((l) => [l.name, l.teams.length, l.line]), [["NFL", 1, "Watching Bills at Patriots now"], ["NBA", 0, null]]);
 });
 
-test("your own sheet: private seasons fold the same way and say so; a league you follow is one the couch sees", () => {
+test("your own sheet: private seasons fold the same way and say so; with Where I am off, every league does", () => {
   const priv = (s) => ({ ...s, following: true, private: true, seenThrough: 13, games: [], keepUp: "off" });
   const h = { ...home, shows: [...home.shows, ...clubSeasons.slice(0, 3).map(priv)] };
-  const own = (follows, c = couch, share = true) => personSheet(personShows(h, c, "alex", [], share), "alex", follows);
+  const own = (follows, c = couch, share = true) => personSheet(personShows(h, c, "alex", [], share), "alex", follows, [], !share);
   const alone = own({ teams: [], leagues: [] });
   assert.deepEqual(said(alone), [["Survivor 51", "The Traitors 5", "Love Island 51"], [["NFL", [], "Watching privately: only you see it"]]]);
   assert.equal(alone.leagues[0].private, true);
   const follows = { teams: [team("4", "Patriots", NFL, ["alex", true, "2026-10-01"])], leagues: leagues({ [NFL]: ["alex"] }) };
-  assert.deepEqual(own(follows).leagues.map((l) => [l.name, l.line, l.private]), [["NFL", null, false]], "the league's page says you follow it, whatever a season is");
-  // One season of it open: the couch sees the league.
+  assert.deepEqual(own(follows).leagues.map((l) => [l.teams.length, l.line, l.private]), [[1, "Watching privately: only you see it", true]], "hidden, the couch isn't told who you follow there either");
+  // One season of it open: the couch sees the league. So it does one you follow and are on no season of.
   const open = { ...couch, members: couch.members.map((m) => (m.userId === "alex" ? { ...m, watching: [...m.watching, "Bills"] } : m)) };
   assert.equal(own({ teams: [], leagues: [] }, open).leagues[0].private, false);
-  // Where I am off: the shows are only yours, and so is a league you've only played on; one you follow isn't.
-  assert.deepEqual(own({ teams: [], leagues: [] }, open, false).leagues.map((l) => [l.private, l.line]), [[true, "Only you see it: your Where I am is off"]]);
-  assert.equal(own(follows, open, false).leagues[0].private, false);
+  const nba = { teams: [team("20", "76ers", NBA, ["alex", true, "2026-10-02"])], leagues: leagues({ [NBA]: ["alex"] }) };
+  assert.deepEqual(own(nba, open).leagues.map((l) => [l.name, l.line, l.private]), [["NBA", null, false], ["NFL", null, false]]);
+  assert.deepEqual(own(nba, open, false).leagues.map((l) => [l.name, l.line, l.private]), [["NBA", "Only you see it: your Where I am is off", true], ["NFL", "Only you see it: your Where I am is off", true]]);
 });
 
 test("the count: what a person would count", () => {

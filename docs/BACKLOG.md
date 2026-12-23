@@ -173,6 +173,16 @@ screen says it's working meanwhile. Few couches have more than a handful finishe
 6. **Until the hourly job counts a final** your calls' game says "Settling" in the recap, while the draft and Squares are already right.
 [S to M · sports]
 
+**821. A league you've hidden shows again with your next game in it** (2026-12-23; settings, Who sees what I watch, Show by show). Its one switch sets every season of the
+league you're on, and a game on a new matchup puts you on a new season, which starts open: the NFL hidden on Monday is seen again once you play a new game. Wanted: a new
+season of a league you watch only privately starts private too. Ten places start a follow, so a trigger on `show_follows` (as migration 0496's) is the one place for it. And
+a league you follow with no season of it has no switch there, though your sheet says it: a flag of its own on `league_follows` would hide both. [S · sports]
+
+**822. The couch's own sheet lists every team's season too** (2026-12-23). "Seasons together" is a line a season its games are on, and a game on a matchup is on its team's: a
+couch that plays every week has 19 lines of football under 3 shows ("Bills, 2026 season · Now · Pick'em"), and the switcher's line under another couch names the first
+two. A friend's sheet and your own pages fold them to the league (couch/where.ts foldSports); this list comes with a label and no league, so `couches[].seasons` in the
+home read needs one, or the phone finds it among its own seasons. [S · couch]
+
 **740. Release 5's proof: what it noticed and left** (2026-12-23):
 - ~~The Schedule says "Final · not seen" on a held game~~ **done** (2026-12-23), and eight more like it: one rule now (lib/sports/hide.ts `isOn`, `isOver`: a held game is on, and over, by the clock alone) for the
   order of a day's games, the yellow Watch along, a team's page (which gave its record and "Season over" to somebody behind on their own clock), its rows ("Played"), Start a game's On now & soon, a followed team's next
@@ -420,7 +430,7 @@ has none kept, or the season has moved since, would spare most of it: with the g
 
 **665. Seven old dev checks stop on earlier redesigns** (2026-12-22; docs/PLAN-episodes-tab.md, "The old dev checks", has the list and the counts). Their Episodes parts
 pass. What stops them: Castaways' old views and the Games card's Rules (check-new-show), the hub's old rail, watching line and couch rows (check-new-streaming,
-check-new-watching, check-where-everyone), Tonight's Up next (check-tonight-up-next), Tonight's bingo rows, a free centre square and calls that stay open
+check-new-watching; check-where-everyone goes in by today's doors since 2026-12-23), Tonight's Up next (check-tonight-up-next), Tonight's bingo rows, a free centre square and calls that stay open
 (check-new-episode-games), the game page's doors (check-drill-doors). [M · redesign]
 
 **625. Release 1.3: what its work noticed and left (release prep, 2026-12-21; docs/RELEASE-1.3.md).**

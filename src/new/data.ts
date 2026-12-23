@@ -2040,6 +2040,8 @@ export const watching = {
    *  Kept alive past the page: Not yet and Seen it show at once and save behind (BACKLOG 111). */
   follow: (seasonId: string, change: { following?: boolean; private?: boolean; seenThrough?: number; nudgeOff?: boolean; keepUp?: KeepUp; notYet?: number; results?: "wait" | "now" | null }) =>
     sendJson<{ seenThrough: number; following: boolean; private: boolean; keepUp: KeepUp; notYet: number | null; results: "wait" | "now" | null }>(`/api/me/follows/${seasonId}`, "PUT", change, { keepalive: true }),
+  /** Watch several seasons privately, or openly, in one write (a league's switch: every season of it you're on). */
+  hide: (seasons: string[], priv: boolean) => sendJson<{ changed: number }>("/api/me/follows", "PUT", { seasons, private: priv }),
 };
 
 export type { KeepUp } from "@/lib/server/keep-up";
