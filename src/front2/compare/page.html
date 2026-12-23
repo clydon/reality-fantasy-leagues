@@ -1,0 +1,103 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Three Front Pages</title>
+<style>
+/* Three films side by side, as three channels: each with its page's own light behind it. On a phone, one under another. */
+@font-face { font-family: Archivo; src: url(a/archivo.woff2) format("woff2"); font-weight: 400 900; font-stretch: 62% 100%; font-display: swap; }
+:root { --ground: #0b0e15; --panel: #161b28; --text: #f3f6fb; --muted: #b9c1d1; --go: #ffc531; --ink: #121018; color-scheme: dark; }
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--ground); }
+body { background: var(--ground); color: var(--text); font: 400 17px/1.45 Archivo, system-ui, sans-serif; -webkit-font-smoothing: antialiased; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); padding-block: 28px 56px; }
+h1, h2 { font-weight: 900; font-stretch: 62%; font-variation-settings: "wdth" 62; text-transform: uppercase; line-height: .88; text-wrap: balance; }
+h1 { font-size: clamp(52px, 13vw, 104px); }
+h2 { font-size: 50px; }
+p { text-wrap: pretty; }
+.top { max-width: 1320px; margin: 0 auto 34px; display: grid; gap: 14px; }
+.top p { max-width: 36em; font-size: 18px; color: var(--muted); }
+.three { max-width: 1320px; margin: 0 auto; display: grid; gap: 56px; }
+.one { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.one > p { color: var(--muted); }
+.say { display: grid; gap: 8px; }
+.say p { font-size: 18px; font-weight: 500; }
+.film { position: relative; display: block; width: 100%; padding: 22px 16px; border-radius: 6px; background: var(--light); }
+.film button { display: block; width: min(100%, 270px); margin: 0 auto; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 22px; overflow: hidden; box-shadow: 0 0 0 5px #05060a, 0 22px 50px rgba(0, 0, 0, .5); }
+.film video { display: block; width: 100%; height: auto; background: #000; }
+.wide { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 5px; overflow: hidden; }
+.wide video { display: block; width: 100%; height: auto; }
+.open { display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 30px 0 20px; background: rgba(255, 255, 255, .14); color: var(--text); text-decoration: none; font-weight: 900; font-stretch: 62%; font-variation-settings: "wdth" 62; text-transform: uppercase; font-size: 23px; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+.mine .open { background: var(--go); color: var(--ink); }
+.good b { color: var(--text); }
+.yes { max-width: 1320px; margin: 64px auto 0; padding: 30px 20px 32px; background: var(--panel); border-radius: 6px; display: grid; gap: 16px; }
+.yes ul { padding-left: 20px; display: grid; gap: 10px; max-width: 44em; }
+.yes p { max-width: 44em; }
+.yes .ask { font-weight: 700; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+@media (min-width: 900px) {
+  body { padding-block: 48px 80px; padding-inline: 48px; }
+  .three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+  .say { min-height: 176px; }
+  .yes { padding: 44px 48px; grid-template-columns: 5fr 7fr; column-gap: 48px; }
+  .yes h2 { font-size: 74px; grid-row: 1 / 5; }
+}
+</style>
+<header class="top">
+  <h1>Three front pages</h1>
+  <p>Each one is a whole page with everything on your list in it. The films show the scroll. Open the pages on your phone and move them with your thumb: that’s what they’re for.</p>
+</header>
+<div class="three">
+  <section class="one mine">
+    <div class="say">
+      <h2>Yours</h2>
+      <p>Name a show and the whole page becomes that show’s: its light, its people, its words, its scoring.</p>
+    </div>
+    <div class="film" style="--light: linear-gradient(160deg, #7a1b24, #2a0b10)"><button type="button" aria-label="Pause or play the film"><video src="a/yours-390.mp4" poster="a/yours-390.jpg" muted loop playsinline preload="none" width="584" height="1264"></video></button></div>
+    <a class="open" href="https://claude.ai/artifact/AWX9jcHrpw7nQ9VRfPpSQe">Open Yours</a>
+    <button type="button" class="wide" aria-label="Pause or play the film at a computer’s width"><video src="a/yours-1440.mp4" poster="a/yours-1440.jpg" muted loop playsinline preload="none" width="960" height="600"></video></button>
+    <p class="good"><b>Best at:</b> “literally any show”. It isn’t a claim here, it happens to the show you typed.</p>
+    <p class="good"><b>Weaker at:</b> faces. Only Survivor has real ones in the games; every other show has shapes for now.</p>
+  </section>
+  <section class="one">
+    <div class="say">
+      <h2>The Couch</h2>
+      <p>Four friends, one TV, one week. Two of them leave, and nobody misses anything.</p>
+    </div>
+    <div class="film" style="--light: linear-gradient(160deg, #a5441f, #1b2a33)"><button type="button" aria-label="Pause or play the film"><video src="a/couch-390.mp4" poster="a/couch-390.jpg" muted loop playsinline preload="none" width="584" height="1264"></video></button></div>
+    <a class="open" href="https://claude.ai/artifact/AFxz8c56o15rHnxL5ufuBF">Open The Couch</a>
+    <button type="button" class="wide" aria-label="Pause or play the film at a computer’s width"><video src="a/couch-1440.mp4" poster="a/couch-1440.jpg" muted loop playsinline preload="none" width="960" height="600"></video></button>
+    <p class="good"><b>Best at:</b> your own pace, and watching together. The camera backs out of the window and three rooms are lit on three different days.</p>
+    <p class="good"><b>Weaker at:</b> size. On a phone everything happens on a TV inside the screen, so the games are smaller.</p>
+  </section>
+  <section class="one">
+    <div class="say">
+      <h2>The Cast</h2>
+      <p>Twelve people never leave the screen. They deal themselves into every kind of game.</p>
+    </div>
+    <div class="film" style="--light: linear-gradient(160deg, #0c6c70, #a6401c)"><button type="button" aria-label="Pause or play the film"><video src="a/cast-390.mp4" poster="a/cast-390.jpg" muted loop playsinline preload="none" width="584" height="1264"></video></button></div>
+    <a class="open" href="https://claude.ai/artifact/BXJzzripzqwugJHyuTihR6">Open The Cast</a>
+    <button type="button" class="wide" aria-label="Pause or play the film at a computer’s width"><video src="a/cast-1440.mp4" poster="a/cast-1440.jpg" muted loop playsinline preload="none" width="960" height="600"></video></button>
+    <p class="good"><b>Best at:</b> the games, and colour. You see one cast become a league, a bracket and a bingo card.</p>
+    <p class="good"><b>Weaker at:</b> any show. It’s Survivor from top to bottom, and only says the rest.</p>
+  </section>
+</div>
+<section class="yes">
+  <h2>I’d pick Yours</h2>
+  <p>It’s the only one where your biggest promise is something people do in the first five seconds. It’s also the one somebody would show a friend: “type yours in”.</p>
+  <ul>
+    <li><b>From The Couch</b> I’d bring the week: the windows lighting up on different days, and friends speaking from their empty seats.</li>
+    <li><b>From The Cast</b> I’d bring the cards that lie face down until you’ve seen the episode, and a new colour for each game.</li>
+  </ul>
+  <p>“Over 5,000 ways to play Survivor” is counted, not guessed: 7,042 games our maker accepts, before anybody changes the points. Friends, chat and Reddit lines on all three are made up, and each page says so.</p>
+  <p class="ask">Which one, and what from the other two?</p>
+</section>
+<script>
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const seen = new IntersectionObserver((es) => es.forEach(({ target: v, isIntersecting: on }) => {
+  if (!on) return v.pause();
+  if (!still && !v.dataset.held) v.play().catch(() => {});
+}), { threshold: 0.35 });
+document.querySelectorAll("video").forEach((v) => {
+  seen.observe(v);
+  v.closest("button").addEventListener("click", () => {
+    if (v.paused) { delete v.dataset.held; v.play().catch(() => {}); } else { v.dataset.held = "1"; v.pause(); }
+  });
+});
+</script>

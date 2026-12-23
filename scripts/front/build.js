@@ -39,7 +39,7 @@ function build(name) {
   // The couch, whose faces are put together by name.
   for (const f of ["owl", "fox", "bear", "penguin", "tiger"]) files.add(`a/${f}.svg`);
   // A cast is named by its folder: `a/cast/<season>/`.
-  for (const m of html.matchAll(/a\/cast\/([\w-]+)\//g)) for (const f of fs.existsSync(path.join(MADE, "a", "cast", m[1])) ? fs.readdirSync(path.join(MADE, "a", "cast", m[1])) : []) files.add(`a/cast/${m[1]}/${f}`);
+  for (const m of html.matchAll(/a\/cast\/([\w-]+)\//g)) for (const f of fs.existsSync(path.join(MADE, "a", "cast", m[1])) ? fs.readdirSync(path.join(MADE, "a", "cast", m[1])).filter((n) => html.includes(n.slice(0, -5))) : []) files.add(`a/cast/${m[1]}/${f}`);
   // Shows, by name: what of each the page asks for.
   for (const m of html.matchAll(/data-shows="([^"]+)" data-of="([^"]+)"/g)) for (const s of m[1].split(" ")) for (const k of m[2].split(" ")) if (from(`a/${s}.${k}.webp`)) files.add(`a/${s}.${k}.webp`);
   fs.rmSync(path.join(out, "a"), { recursive: true, force: true });
@@ -68,7 +68,7 @@ if (port) {
       const f = path.join(SITE, path.normalize(p));
       if (!f.startsWith(SITE) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.writeHead(404).end();
       let body = fs.readFileSync(f);
-      if (f.endsWith("index.html")) body = Buffer.from(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"></head><body>${body}</body></html>`);
+      if (f.endsWith("index.html")) body = Buffer.from(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0;font:14px/1.5 system-ui}img{max-width:100%}[hidden]{display:none!important}</style></head><body>${body}</body></html>`);
       const type = TYPES[f.split(".").pop()] || "application/octet-stream";
       if (/html/.test(type)) return r.writeHead(200, { "content-type": type, "content-encoding": "gzip" }).end(zlib.gzipSync(body));
       r.writeHead(200, { "content-type": type, "content-length": body.length }).end(body);
