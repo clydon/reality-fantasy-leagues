@@ -108,8 +108,6 @@ const nextConfig: NextConfig = {
       ])
     ),
   },
-  // The full-site design mock, served as static files outside the app shell (public/mock/, built by
-  // scripts/dev-test/publish-site-mock.js). /mock/hub is the older link people already have.
   // An account on the new design opens on /home (docs/PLAN-new-design.md step 0c): signed in (a session cookie,
   // whichever name it has on http and https) and this device's copy of the choice (src/lib/server/ui-choice.ts).
   // Here rather than in the page, so it's answered before anything renders; /home checks the session itself. A
@@ -130,10 +128,6 @@ const nextConfig: NextConfig = {
       // Nobody's signed in: the front page (src/lib/server/front.ts), at gameyourshow.com itself. A session that has run out still has its
       // cookie: the app finds out and sends them there (AuthGate).
       beforeFiles: [{ source: "/", missing: SESSIONS.map((key) => ({ type: "cookie" as const, key })), destination: "/welcome" }],
-      afterFiles: [
-        { source: "/mock", destination: "/mock/site/index.html" },
-        { source: "/mock/hub", destination: "/mock/site/index.html" },
-      ],
     };
   },
   // The service worker must never be served from a cache: browsers only pick up a new sw.js when

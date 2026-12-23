@@ -74,8 +74,7 @@ the memory. The database copy takes about a second (all 99 tables, pgvector incl
 **What a worktree doesn't have:** anything git ignores. That means the production backups (`backups/`), the mocks
 (`.impeccable/mocks/`) and `.env.local`. A lane reaches the backups by full path (e.g. `shadow-leagues.js sync
 --from=C:\Users\conor\reality-fantasy-leagues\backups\<backup>`). Design work, which lives in the mocks, stays in the main folder.
-A lane that builds to the mock reads it there by full path, read only, and shoots its scenarios with
-`shoot-mock-scenarios.js --mock=C:\Users\conor\reality-fantasy-leagues\.impeccable\mocks\site`.
+A lane that builds to a mock reads it there by full path, read only, and shoots its frames with `story-mock.js`.
 
 ## Work in a lane
 

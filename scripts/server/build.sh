@@ -33,6 +33,8 @@ MSYS_NO_PATHCONV=1 docker run --rm --platform "$platform" -v "$host_work:/work" 
   mkdir -p "$s/.next/static" "$s/public"
   cp -r .next/static/. "$s/.next/static/"
   cp -r public/. "$s/public/"
+  # The show pictures the checks and fixtures use (scripts/dev-test): no page asks for them.
+  rm -rf "$s/public/mock"
   # gameyourshow.com/play: its own files, handed out by Caddy (scripts/play/build.js), in the release so a rollback takes them too.
   node scripts/play/build.js --out="$s/play"
   mkdir -p "$s/db" && cp -r db/migrate.js db/migrations "$s/db/"
