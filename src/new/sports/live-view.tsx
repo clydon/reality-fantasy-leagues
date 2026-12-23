@@ -492,7 +492,9 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   useEffect(() => {
     // (Not on a tick that comes in before the page knows it was away.)
     if (!endedOnClock || awayOn(event, clock)) return;
-    showScore(event, league);
+    // Watched to its end, so nothing's asked first: a game of yours at your own pace counts it as watched too. Asking went out ahead of telling the
+    // server, and the app closed just then never told it.
+    void showScore(event, league, { asked: true, lockIn: true });
     if (recording) void setRecording(event, league, false);
     writeLeft(event, null, { league });
   }, [endedOnClock, clock, event, league, recording, setRecording]);
