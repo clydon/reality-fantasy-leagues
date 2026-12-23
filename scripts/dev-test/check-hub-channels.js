@@ -561,7 +561,7 @@ const PARTS = {
         await shot(page, "no-couch");
         check((await page.locator('[data-where="solo"]').count()) === 1, "on their own: the season itself, no faces");
         check((await page.locator("[data-hub-couch]").count()) === 0 && (await page.locator("[data-feed-list]").count()) === 0, "nothing of a couch's");
-        check((await page.locator("[data-solo-start-couch]").count()) >= 1, "how to start one, under it");
+        check((await page.locator('[data-next-thing="people"] [data-next-go]').count()) === 1, "the one next thing, under it: who they watch with");
         if (SHOTS) await page.screenshot({ path: path.join(SHOTS, "no-couch-whole.png"), fullPage: true });
       } finally {
         await close();

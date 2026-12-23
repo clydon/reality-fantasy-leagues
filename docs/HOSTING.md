@@ -1213,6 +1213,10 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-23 5:03 AM ET, released on the user's standing word (b83480449, gys-b83480449-x64, no migration): release 4.3, the new front page and a new person's first evening, settings behind your picture, and a week's Pick'em that keeps every pick** ([RELEASE-4.3.md](RELEASE-4.3.md)). Live 45 s after the upload began; no errors.
+  - **gameyourshow.com signed out** is a page of /play's own folder now (`play/front.html`, handed out by Caddy's files or the app): 92 KB, loaded in 0.3 to 0.4 s from outside, asking our server for itself and nothing else. To put the old one back in a second: `. scripts/server/target.sh; gys_ssh 'sudo mv /opt/gys/current/play/front.html /opt/gys/current/play/front.off'`.
+  - **The build fetches three cast photos** from TMDB, since the repo is public; it says so if it couldn't.
+  - **The bot's clock,** 4:14 to 4:26 AM: five older episodes looked up under 4.2's rule (Below Deck 13's 6, The Traitors 5's 11 and 12, The Traitors Australia 3's 9 and 10), 127 to 159 s each, no error. The rest of 4.1's list comes at its next calls.
 - **2026-12-23 3:32 AM ET, released on the user's standing word (270ba0cea, gys-270ba0cea-x64, no migration): release 4.2, swiping between episodes, no score reaching somebody behind on a game by any door, "couldn't tell" said of nothing in new answers, dark for everyone** ([RELEASE-4.2.md](RELEASE-4.2.md)). Live 49 s after the upload began; no errors; the app holds 223 MB.
   - **The build is 96 MB again (254 unpacked; 4.1's was 130):** two development-only reads no longer have the whole repo traced into it (`turbopackIgnore` beside `process.cwd()`), and `build.sh` copies public/ into its folder, not beneath it.
   - **gameyourshow.com/play** offers last weekend's games now, not the week before's (ESPN's board moves on a day before its calendar does), and no name on a card is cut. Looked at from outside at 390.
