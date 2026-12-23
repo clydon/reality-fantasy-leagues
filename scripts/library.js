@@ -3,7 +3,7 @@
 // Each command runs the app's own code on a local database inside a transaction that's taken back: nothing's written there but by `put`, and
 // nothing outside is asked but TVmaze and TMDB by `start` and `check`. Our bot and the site's AI keys are never asked: the readers are you.
 //
-//   node scripts/library.js start --tv=2950 --season=17        what the listings know of it, in a folder of its own; what to do next
+//   node scripts/library.js start --tv=2950 --season=17 [--called="New Blood"]   what the listings know of it, in a folder of its own; what to do next
 //   node scripts/library.js ask <name> [rules|scores|cast|episodes|recaps]   the next questions, in <folder>/ask/, as the app would ask our bot
 //   node scripts/library.js take <name> rules|scores|recaps <answer.json>   an answer into the file, read as the app reads it
 //   node scripts/library.js take <name> cast <a.json> <b.json>  two readers' casts, only what both found kept
@@ -11,7 +11,10 @@
 //                                                              third reader is to be asked (<folder>/ask/third.txt), else the episodes go in
 //   node scripts/library.js check <name>                       everything missing or odd, before anyone sees it (exits 1 if it can't go in)
 //   node scripts/library.js try <name> [--go]                  what an import would add here; --go puts it in this local database
+//   node scripts/library.js set <name> [--called="5"] [--show="Love Island USA"]   what its network calls the season; what people call the show
 //   node scripts/library.js list                               every file, and how far it is
+//   node scripts/library.js front                              what the front page is made from (docs/FRONT-SHOWS.md): <library>/front/seasons.json, each
+//                                                              season's dates by its own episodes, and casts.json, who's in it with a photo each
 //
 // Files live in ~/.gys/library (LIBRARY_DIR), never in this repo, which is public: a season's results are spoilers. That folder is a git of its
 // own. The database is --db=<name> on AUTH_DATABASE_URL's server, else that one; a local one only, best a restored copy of production (so a
@@ -42,6 +45,7 @@ const load = (n) => {
   if (!n || !fs.existsSync(fileOf(n))) throw new Error(`No ${n || "name"} in ${DIR}: see \`list\``);
   return JSON.parse(fs.readFileSync(fileOf(n), "utf8"));
 };
+const names = () => (fs.existsSync(DIR) ? fs.readdirSync(DIR).filter((x) => fs.existsSync(fileOf(x))) : []);
 const save = (n, f) => {
   fs.mkdirSync(dirOf(n), { recursive: true });
   fs.writeFileSync(fileOf(n), JSON.stringify(f, null, 1));
@@ -114,6 +118,7 @@ const commands = {
     const f = await make().begin(Number(arg("tv")), arg("season") ? Number(arg("season")) : null);
     const n = `${slug(f.show.tv.name)}-${f.season.tv.number}`;
     if (fs.existsSync(fileOf(n)) && !process.argv.includes("--again")) throw new Error(`${n} is there already (--again starts it over)`);
+    if (arg("called")) f.season.called = arg("called");
     save(n, f);
     if (!fs.existsSync(path.join(DIR, ".git"))) execFileSync("git", ["init", "-q"], { cwd: DIR });
     const art = { ...f.show.art, season: f.season.art };
@@ -139,7 +144,8 @@ const commands = {
       if (!other) throw new Error("A cast takes two readers' answers: take <name> cast a.json b.json");
       const two = season().castOfTwo(a, json(other));
       if (two.apart.length) throw new Error(`The two casts aren't the same people: ${two.apart.join(", ")}. Settle who's in it, and take it again`);
-      for (const b of two.blank) console.log(`  left blank: ${b}`);
+      for (const b of two.named) console.log(`  one person: ${b}`);
+      if (two.blank.length) console.log(`  left blank: ${two.blank.join("; ")}`);
       a = two.cast;
       f.cast = { from: "chat", answer: a, credits: await make().creditsOf(f) };
     } else if (what === "recaps") {
@@ -224,9 +230,42 @@ const commands = {
     if (r.problems.length) process.exitCode = 1;
   },
 
+  async set() {
+    const f = load(name);
+    if (arg("called") != null) f.season.called = arg("called") || null;
+    if (arg("show")) f.show.tv.name = arg("show");
+    save(name, f);
+    console.log(season().fileLabel(f));
+  },
+
+  async front() {
+    const S = season();
+    const L = server()(path.join(ROOT, "src/lib/game/listing.ts"));
+    const N = require("../src/lib/game/season-name.js");
+    const [seasons, casts] = [[], {}];
+    for (const n of names()) {
+      const f = load(n);
+      const { tv, episodes } = f.season;
+      const span = L.seasonSpan(tv, episodes);
+      const dates = L.episodesOf(episodes).length ? episodes.filter((e) => e.number && (!e.type || e.type === "regular") && e.airdate).map((e) => e.airdate).sort() : [];
+      const over = L.seasonStatus({ ...span, lastAt: tv.episodeOrder && dates.length >= tv.episodeOrder ? dates.at(-1) : null }) === "completed";
+      const named = { seasonNumber: tv.number, seasonCalled: f.season.called ?? null };
+      seasons.push({ name: f.show.tv.name, tvmazeId: f.show.tv.id, season: tv.number, said: N.seasonWord(named), label: S.fileLabel(f), start: span.premiereDate, ...(over ? { end: dates.at(-1) ?? span.endDate } : { dates }), poster: f.season.art ?? f.show.art.poster, backdrop: f.show.art.backdrop });
+      const people = f.cast ? (f.cast.from === "chat" ? f.cast.answer.castaways : f.cast.answer) : [];
+      // Names and faces only: never how any of them did.
+      if (people.length) casts[`${f.show.tv.id}-${tv.number}`] = people.filter((c) => c.photoUrl).map((c) => ({ name: c.name, photo_url: c.photoUrl, from: c.photoFrom ?? null }));
+    }
+    const to = path.join(DIR, "front");
+    fs.mkdirSync(to, { recursive: true });
+    fs.writeFileSync(path.join(to, "seasons.json"), JSON.stringify(seasons, null, 1));
+    fs.writeFileSync(path.join(to, "casts.json"), JSON.stringify(casts, null, 1));
+    for (const x of seasons) console.log(`${x.label}: ${x.end ? `over ${x.end}` : x.start ? `${x.start > new Date().toISOString().slice(0, 10) ? "from" : "on since"} ${x.start}` : "no date yet"}; ${casts[`${x.tvmazeId}-${x.season}`]?.length ?? 0} photos`);
+    console.log(to);
+  },
+
   async list() {
     const S = season();
-    for (const n of fs.existsSync(DIR) ? fs.readdirSync(DIR).filter((x) => fs.existsSync(fileOf(x))) : []) {
+    for (const n of names()) {
       const f = load(n);
       const eps = f.episodes.filter((e) => e.readers.length).length;
       console.log(`${n}: ${S.fileLabel(f)}, made ${f.made}; ${[f.rules && "rules", f.scores && "scores", f.cast && "cast", eps && `${eps} episodes`].filter(Boolean).join(", ") || "just begun"}`);

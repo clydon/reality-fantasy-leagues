@@ -134,6 +134,7 @@ const TAGS: Record<InboxItem["kind"], [string, "must" | "quiet"]> = {
   show: ["Show", "quiet"],
   catchup: ["Scores", "must"],
   sports: ["Scores", "must"],
+  library: ["Library", "quiet"],
 };
 
 /**

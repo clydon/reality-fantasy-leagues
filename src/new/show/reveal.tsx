@@ -44,6 +44,7 @@ import { rowsShown, someNamed } from "@/lib/game/people-named";
 import { nightsHead } from "@/lib/game/night-words";
 import { nightLines, runLines } from "@/lib/game/your-night";
 import { YourNight } from "./your-night";
+import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 
 // The one reveal (the mock's episode.js revealPlay, stages.js, share.js; docs/PLAN-new-design.md step 2): one
 // broadcast per episode for every game you play on the show. Tapping Reveal asks the server to reveal it in all of
@@ -422,7 +423,7 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
     <>
       <Beats
         name={name}
-        season={show.header?.seasonNumber ?? null}
+        season={seasonWord(show.header) || null}
         n={n}
         airAt={airAt}
         // Its games, from the one before it in the run while its own are on the way: they come in where they stand.
@@ -592,7 +593,8 @@ function Beats({
   onEnd,
 }: {
   name: string;
-  season: number | null;
+  /** "Season 51", or what its network calls it. */
+  season: string | null;
   n: number;
   /** When it aired, and the games it covers, for its first card while its answer is on the way. */
   airAt?: string | null;
@@ -707,7 +709,7 @@ function Beats({
               // A season's end: a winner's slide a game (every kind), then your season when there's more than one.
               ...podiums.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
               ...(inAll.length ? [{ key: "together", node: <YourNight run lines={inAll} title={`Episodes ${together!.from} to ${n}`} onOpen={null} /> }] : []),
-              ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} season={season ? `Season ${season}` : name} all={allGames} /> }] : []),
+              ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} season={season ?? name} all={allGames} /> }] : []),
             ]
           : [
               ...(r.lineup ? [{ key: "lineup", node: <LineupBeat r={r} /> }] : []),
@@ -982,7 +984,7 @@ export function PaceRevealScreen({ show, reveals, night = null, end, onClose }: 
         <Beats
           key={reveals[0].episode}
           name={name}
-          season={show.header?.seasonNumber ?? null}
+          season={seasonWord(show.header) || null}
           n={reveals[0].episode}
           r={paceBeats(reveals, night)}
           airAt={night?.airAt ?? null}
@@ -1004,7 +1006,7 @@ export function PaceRevealScreen({ show, reveals, night = null, end, onClose }: 
 }
 
 /** The first-time tour's reveal: the last episode you revealed on a show you play, again, or a made-up one. */
-export type TourRevealPlay = { name: string; season: number | null } & ({ seasonId: string; couchId: string | null; n: number } | { made: SeasonReveal });
+export type TourRevealPlay = { name: string; season: string | null } & ({ seasonId: string; couchId: string | null; n: number } | { made: SeasonReveal });
 
 /**
  * The first-time tour's reveal (docs/PLAN-first-time-tour.md version 2), over Home: a replay (POST .../reveal with `replay`, which
@@ -1792,7 +1794,7 @@ function TableBeat({ r, ending = null, toPlay = {}, endings = [] }: { r: SeasonR
 
 /** The card's words: who it's from, the headline, and its line. */
 function cardWords(r: SeasonReveal, show: ShowData, withOut: boolean) {
-  const showName = `${(show.header?.show.name ?? "").replace(/^The /, "")}${show.header?.seasonNumber ? ` ${show.header.seasonNumber}` : ""}`;
+  const showName = `${(show.header?.show.name ?? "").replace(/^The /, "")}${seasonTail(show.header)}`;
   const line = [r.lineup ? `${signed(r.lineup.total)}${r.lineup.soFar ? " so far" : ""} in ${r.lineup.gameName}` : r.games[0]?.title, `${showName}, ${show.header?.sportsLeague ? epName(show.words, r.episode, "long") : `Episode ${r.episode}`}`]
     .filter(Boolean)
     .join(" · ");

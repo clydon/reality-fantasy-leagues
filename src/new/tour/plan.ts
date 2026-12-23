@@ -1,5 +1,6 @@
 import type { CatalogSeason, Home, SeasonReveal } from "../data";
 import type { AddDemo } from "../watching/sheets";
+import { seasonWord } from "@/lib/game/season-name.js";
 
 // What the first-time tour's practice runs use (docs/PLAN-first-time-tour.md version 2), worked out from your own Home.
 
@@ -52,7 +53,7 @@ export interface ReplayOf {
   seasonId: string;
   n: number;
   name: string;
-  season: number | null;
+  season: string | null;
 }
 
 export function replayOf(home: Home): ReplayOf | null {
@@ -61,12 +62,12 @@ export function replayOf(home: Home): ReplayOf | null {
     .filter(({ s, n }) => s.games.length > 0 && n >= 1)
     .sort((a, b) => Number(b.s.status === "airing") - Number(a.s.status === "airing") || b.s.latestAired - a.s.latestAired);
   const top = played[0];
-  return top ? { seasonId: top.s.seasonId, n: top.n, name: top.s.show.name, season: top.s.seasonNumber } : null;
+  return top ? { seasonId: top.s.seasonId, n: top.n, name: top.s.show.name, season: seasonWord(top.s) || null } : null;
 }
 
 /** The made-up reveal, for someone with nothing to play again: Golden Crust, the tour's made-up baking show (its bakers drawn for
  *  the tour, public/tour/), Episode 5. Every name in it is made up; your row says You. */
-export const MADE_UP_SHOW = { name: "Golden Crust", season: 3 };
+export const MADE_UP_SHOW = { name: "Golden Crust", season: "Season 3" };
 
 export const MADE_UP_REVEAL: SeasonReveal = {
   episode: 5,

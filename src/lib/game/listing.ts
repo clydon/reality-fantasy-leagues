@@ -6,6 +6,7 @@
 // TVmaze's data is CC BY-SA: wherever it's shown, it's credited with a link back (Add a show's foot).
 
 import { countryWord } from "./show-asked.js";
+import { seasonWord } from "./season-name.js";
 
 export type ShowKind = "competition" | "series" | "talk" | "sport";
 
@@ -190,6 +191,8 @@ export interface SeasonChoice {
   episodeCount: number | null;
   /** The season's own poster (medium), when it has one: the row's art while it's picked. */
   art: string | null;
+  /** What its network calls it, where that isn't its number (show_seasons.called: listings.ts adds it). */
+  called?: string | null;
 }
 
 /** Every season of a listed show, latest first, each with its name, status and when it aired; a number listed twice is kept once. */
@@ -215,7 +218,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 /** "Season 13 · On now · 18 episodes", "Season 12 · 2024 · 18 episodes", "Season 3: Battle of the Eras · 2024", "Season 14 · Coming Jan 2027":
  *  one season as the picker's option, short enough for a phone's picker. */
 export function seasonChoiceLine(c: SeasonChoice): string {
-  const head = `Season ${c.number}${c.name ? `: ${c.name}` : ""}`;
+  const head = c.called ? seasonWord({ seasonNumber: c.number, seasonCalled: c.called }) : `Season ${c.number}${c.name ? `: ${c.name}` : ""}`;
   const m = c.premiere ? /^(\d{4})-(\d{2})/.exec(c.premiere) : null;
   const when =
     c.status === "airing"

@@ -21,6 +21,7 @@ import { gameDoor, toTheMove } from "@/new/sports/door";
 import { readyQuestions } from "./questions";
 import { aboutOf, leagueLines, rankOf, sportChannels, startsAt, theTeam, type LeagueLine, type SportChannel, type Sports } from "./sports";
 import { agoOf, byWords, cap, DAY, finishedWords, HOUR, JUST, MIN, names, NOW_KINDS, outSince, shortDay, SOON, startsIn, when } from "./words";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 /** A season this long over before you got to it has no dates on it. */
 const OLD = 540 * DAY;
@@ -261,7 +262,7 @@ function watchOf(raw: Raw, home: HomeShow | null, people: { p: Person; at: Recor
   return {
     id: raw.seasonId,
     name,
-    full: `${name}${raw.seasonNumber ? ` ${raw.seasonNumber}` : ""}`,
+    full: `${name}${seasonTail(raw)}`,
     word: words.episode,
     ep: words.ep.length > 1 ? words.ep : words.episode,
     art: wide.src ? { src: wide.src, x: seen ? seen.left + seen.width / 2 : 0.5 } : null,

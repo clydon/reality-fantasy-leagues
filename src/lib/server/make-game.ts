@@ -36,6 +36,7 @@ import { followSeason } from "./sports/season";
 import { NAMES_CAME } from "./season-cast";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 import { libraryTemplates, otherSeasonRulebook } from "./templates";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Make it a game (docs/PLAN-new-design.md step 10 part 2a; the mock's rulebook.js makeGame; GET/POST
 // /api/seasons/[id]/make). A show someone added to follow ("Not a game yet", shows.set_up_at NULL) becomes a game for
@@ -167,7 +168,7 @@ async function showOf(seasonId: string): Promise<Show> {
 }
 
 /** "The Traitors (US)" as people say it, with its season: "The Traitors 5". */
-const labelOf = (h: SeasonHeader) => `${h.show.name.replace(/\s*\([^)]*\)\s*$/, "").trim() || h.show.name}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
+const labelOf = (h: SeasonHeader) => `${h.show.name.replace(/\s*\([^)]*\)\s*$/, "").trim() || h.show.name}${seasonTail(h)}`;
 const seasonWords = (h: SeasonHeader) => h.seasonName?.trim() || `season ${h.seasonNumber}`;
 
 // ---- the questions ----

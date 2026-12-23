@@ -9,6 +9,7 @@ import { ShowArt } from "../ui/show-bar";
 import { PlaceChip } from "../ui/place-chip";
 import { toast } from "../ui/toast";
 import { openStartGame } from "../couch/start-game";
+import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 
 // Home's champion plate (docs/design-round/l1-views-shape.md §4; the user's answer 2, 2026-12-19: "The champion plate stays until the
 // next game on that show starts, and can be dismissed"). After your reveal of a season's last episode, its games' winners: a title
@@ -46,9 +47,8 @@ export function championOf(home: Home, hub: CouchHub | undefined): Champ | null 
     const showId = xs[0].showId;
     if (showId && games.some((g) => g.showId === showId && g.seasonId !== seasonId && playing(g))) continue;
     const s = home.shows.find((x) => x.seasonId === seasonId);
-    const num = s?.seasonNumber ?? null;
     const named = (s?.show.name ?? xs[0].label).replace(/^The /, "").replace(/\s*\([^)]*\)\s*$/, "");
-    out.push({ seasonId, tag: num ? `${named} ${num}` : named, season: num ? `Season ${num}` : (s?.seasonName ?? xs[0].label), artUrl: s?.show.backdropUrl || s?.show.artUrl || xs[0].artUrl, showName: s?.show.name ?? xs[0].label, over: !s?.episodeCount || Math.max(...xs.map((g) => g.through)) >= s.episodeCount, games: xs });
+    out.push({ seasonId, tag: `${named}${seasonTail(s)}`, season: seasonWord(s) || (s?.seasonName ?? xs[0].label), artUrl: s?.show.backdropUrl || s?.show.artUrl || xs[0].artUrl, showName: s?.show.name ?? xs[0].label, over: !s?.episodeCount || Math.max(...xs.map((g) => g.through)) >= s.episodeCount, games: xs });
   }
   return out[0] ?? null;
 }

@@ -109,7 +109,7 @@ export function Trivia({ show, lab }: { show: ShowData; lab: Lab }) {
   );
   return (
     <section className="mt-8 px-4" data-a2-trivia>
-      <Head aside={`${lab.show.name}${lab.show.season ? ` ${lab.show.season}` : ""}`}>Trivia</Head>
+      <Head aside={`${lab.show.name}${lab.show.tail}`}>Trivia</Head>
       <div className={`mt-3 rounded-[4px] bg-card px-4 pt-3.5 outline-1 -outline-offset-1 outline-border ${opens ? "pb-1" : "pb-3.5"}`}>
         <div className="flex items-center gap-3">
           <span className="min-w-0 flex-1">

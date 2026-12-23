@@ -2,6 +2,7 @@ import { airedOf, episodesOf, hitOf, pickSeason, seasonChoices, seasonSpan, seas
 import type { TvCastRow } from "@/lib/game/make-game";
 import type { TvGuestCast } from "@/lib/game/show-art";
 import type { TvScheduleEntry } from "@/lib/game/tv-listings";
+import { pool } from "./pool";
 import { stepEpisodes, type StepEpisode } from "./schedule";
 
 // TV listings from TVmaze (docs/PLAN-new-design.md step 10 part 1; docs/HOSTING.md): free, no key, CC BY-SA (credited with
@@ -111,7 +112,8 @@ export interface ListingSeason {
 export async function listingSeason(id: number, base = TVMAZE, now = new Date(), number: number | null = null): Promise<ListingSeason | null> {
   const found = await showListing(id, base);
   if (!found) return null;
-  const seasons = seasonChoices(found.seasons, now);
+  const { rows: called } = await pool.query<{ n: number; called: string }>("SELECT ss.season_number AS n, ss.called FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.tvmaze_id = $1 AND ss.called IS NOT NULL", [id]);
+  const seasons = seasonChoices(found.seasons, now).map((s) => ({ ...s, called: called.find((c) => c.n === s.number)?.called ?? null }));
   const season = number != null ? (found.seasons.find((s) => s.number === number) ?? null) : pickSeason(found.seasons, now);
   if (number != null && !season) return null;
   if (!season) return { hit: hitOf(found.show), season: null, seasons, episodes: [], next: null };

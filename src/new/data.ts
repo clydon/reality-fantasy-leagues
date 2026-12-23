@@ -190,6 +190,8 @@ export interface GameRef {
 export interface SeasonHeader {
   seasonId: string;
   seasonNumber: number | null;
+  /** What its network calls it, where that isn't its number (season-name.js). */
+  seasonCalled: string | null;
   seasonName: string | null;
   status: string | null;
   episodeCount: number | null;

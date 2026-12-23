@@ -16,6 +16,7 @@ import { faceIn, first } from "./moves";
 import { Block, Face } from "./parts";
 import { useOpenReveal } from "./reveal";
 import { RevealAsk } from "./reveal-ask";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Playing solo (docs/PLAN-new-design.md step 9 part 3; the mock's solo.js): a season's public pool ("Survivor 51 ·
 // Everyone": Survival Pool and a weekly Who goes home? against everyone on the app, usernames only, no chat), on the solo hub's
@@ -121,7 +122,7 @@ export function PoolPage({ show }: { show: ShowData }) {
   const page = usePushedPage("pool");
   const seasonId = show.header?.seasonId ?? "";
   const pool = usePool(seasonId, page.open && !!show.header);
-  const label = pool.data?.label ?? (show.header ? `${show.header.show.name.replace(/^The /, "")} ${show.header.seasonNumber ?? ""}`.trim() : "");
+  const label = pool.data?.label ?? (show.header ? `${show.header.show.name.replace(/^The /, "")}${seasonTail(show.header)}` : "");
   return (
     <PushedPage open={page.open} onClose={page.close} title={`${label} · Everyone`}>
       <div className="pb-10" data-pool-page={pool.data?.joined ? "in" : "out"}>

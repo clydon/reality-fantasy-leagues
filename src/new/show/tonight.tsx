@@ -51,6 +51,7 @@ import { TonightBody, useBodyReads } from "./tonight/body";
 import { useEpisodesAhead } from "./record/ahead";
 import { FixedLine } from "./tonight/fixed-line";
 import { useLook } from "./tonight/motion";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Tonight (the design round's step 3: docs/design-round/step3-tonight-spec.md, its first view step3-tonight-first-view.md, its
 // look step3-tonight-shape.md). Where you are, the couch and the one watching action are the show bar's progress control
@@ -473,7 +474,7 @@ function FillItIn({ seasonId, show }: { seasonId: string; show: ShowData }) {
         check={checkFull}
         onUse={async (answer, opts) => thanks(await backstage.paste(seasonId, couchId, { episode: n, kind: "full", answer, ...opts }))}
         onTapped={thanks}
-        seasonName={show.header ? `${show.header.show.name} ${show.header.seasonNumber}` : "this season"}
+        seasonName={show.header ? `${show.header.show.name}${seasonTail(show.header)}` : "this season"}
       />
     </section>
   );

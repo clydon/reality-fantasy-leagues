@@ -35,7 +35,7 @@ import { inOneTx } from "./one-tx";
 
 /** Where the file and the site say different things: where, and how many. Never what: an episode ahead of whoever reads the desk is a spoiler. */
 export interface Differs {
-  what: "rules" | "cast" | "episode" | "questions";
+  what: "name" | "rules" | "cast" | "episode" | "questions";
   episode?: number;
   /** In the file and not on the site, and the other way round. */
   file: number;
@@ -68,6 +68,8 @@ interface Added {
   filled?: { id: string; field: "photo_url" | "goes_by" | "props"; to: unknown }[];
   episodes?: number[];
   recaps?: number[];
+  /** What its network calls it. */
+  called?: string;
 }
 
 const SOURCE: Record<Reader, SubmissionSource> = { a: "library-a", b: "library-b", c: "library-c" };
@@ -168,6 +170,15 @@ async function write(db: PoolClient, file: SeasonFile, r: ImportReport, now: Dat
     r.adds.push(`Season ${file.season.tv.number}${n ? `, ${plural(n, "episode")} dated` : ", no dates yet"}`);
   }
   r.seasonId = seasonId;
+  // What its network calls it: a name and nothing else, so even where it's played; never over one that's there.
+  if (file.season.called) {
+    const { rows: was } = await db.query<{ called: string | null }>("SELECT called FROM show_seasons WHERE id = $1", [seasonId]);
+    if (was[0].called === null) {
+      await db.query("UPDATE show_seasons SET called = $2, updated_at = now() WHERE id = $1", [seasonId, file.season.called.trim()]);
+      added.called = file.season.called.trim();
+      if (!added.season) r.adds.push(`Its name: ${r.label}`);
+    } else if (was[0].called !== file.season.called.trim()) r.differs.push({ what: "name", file: 1, site: 1, line: `It's called "${was[0].called}" here and "${file.season.called.trim()}" in the file` });
+  }
   const games = (await db.query("SELECT count(*)::int AS n FROM leagues l WHERE l.deleted_at IS NULL AND ((l.settings->>'showId' = $1 AND l.settings->>'wikiSeason' = $2) OR l.solo_season_id = $3)", [show.slug, String(file.season.tv.number), seasonId])).rows[0].n as number;
   const played = games > 0;
   if (played) r.leaves.push(`${plural(games, "game")} on it: nothing's written, only what differs is said`);
@@ -177,7 +188,7 @@ async function write(db: PoolClient, file: SeasonFile, r: ImportReport, now: Dat
   const castCount = async () => (await db.query("SELECT count(*)::int AS n FROM season_cast WHERE season_id = $1", [seasonId])).rows[0].n as number;
   const listed = !show.set_up_at && !file.rules;
   if (listed && file.episodes.some((e) => e.readers.length)) throw new Refused([`${hit.name} isn't a game here yet: its results need how it's played`]);
-  if (listed) r.leaves.push("Not a game yet: the file doesn't say how it's played");
+  if (listed && (added.season || file.cast)) r.leaves.push("Not a game yet: the file doesn't say how it's played");
   else if (!show.set_up_at && !played) {
     const read = await readFileRules(seasonId, JSON.stringify(file.rules!.answer), castAnswer);
     if (!read) throw new Refused(["How it's played can't be read"]);
@@ -461,6 +472,7 @@ export async function takeBack(id: string): Promise<{ text: string }> {
       }
     } else {
       const eps = a.episodes ?? [];
+      if (a.called) await db.query("UPDATE show_seasons SET called = NULL, updated_at = now() WHERE id = $1 AND called = $2", [m.season_id, a.called]);
       await db.query("DELETE FROM episode_research WHERE show_id = $1 AND season_number = $2 AND episode_number = ANY($3::int[]) AND (source LIKE 'library-%' OR (source = 'combined' AND provenance->>'via' = 'library'))", [...args, eps]);
       await db.query("DELETE FROM season_decisions d WHERE d.season_id = $1 AND d.episode_number = ANY($2::int[]) AND d.locked_at IS NULL AND NOT EXISTS (SELECT 1 FROM fact_sources f WHERE f.decision_id = d.id)", [m.season_id, eps]);
       await db.query("UPDATE season_episodes SET summary = NULL, headline = NULL, summary_at = NULL WHERE season_id = $1 AND number = ANY($2::int[])", [m.season_id, a.recaps ?? []]);

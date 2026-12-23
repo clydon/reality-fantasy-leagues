@@ -2,6 +2,7 @@ import { ensureSeasonRulebook } from "@db/rulebooks.js";
 import { hitOf, kindOf, pickSeason, sameShow, seasonStatus, type TvSeason } from "@/lib/game/listing";
 import { easternDay, listingDays, scheduleRows, weekListings, type ListingRow, type ScheduleShow, type WeekListing } from "@/lib/game/tv-listings";
 import { listedSeason, termsOf } from "./add-show";
+import { remindLibrary } from "./library/fresh";
 import { sweepArt, type ArtSweep } from "./show-art";
 import { pruneSportsCache } from "./sports/cache";
 import { refreshSportsEvents } from "./sports/matchup";
@@ -63,6 +64,8 @@ export interface ListingsRun {
   /** Sport seasons looked at, episodes linked to their games, and people filled in from them (sports/season.ts linkSportSeasons);
    *  linked games' finals and lines kept (sports/matchup.ts refreshSportsEvents: scoreboards read, games kept). */
   sports?: { seasons: number; linked: number; people: number; days?: number; games?: number };
+  /** Whoever runs the site was told new shows are wanted, and why (library/fresh.ts). */
+  library?: string;
   errors?: string[];
 }
 
@@ -198,7 +201,10 @@ async function keepSeasons(base: string, now: Date, pace: () => Promise<void>, r
     // Its seasons come from the listings (its newest was made from one): a dated season after it is made too.
     const newest = seasons[seasons.length - 1];
     if (newest.listingId == null) continue;
-    const next = found.seasons.filter((t: TvSeason) => t.number > newest.number && !!t.premiereDate).sort((a, b) => a.number - b.number);
+    // One that's announced with no date yet too, once the one before it is over: it's coming, and its page says so.
+    const next = found.seasons
+      .filter((t: TvSeason) => t.number > newest.number && (!!t.premiereDate || (t.number === newest.number + 1 && newest.status === "completed")))
+      .sort((a, b) => a.number - b.number);
     for (const t of next) {
       await pace();
       const id = await listedSeason(show.id, found.show, t, base, now, null);
@@ -355,6 +361,11 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
     await pruneSportsCache();
   } catch (e) {
     note("sports cache", e);
+  }
+  try {
+    run.library = (await remindLibrary(now))?.why;
+  } catch (e) {
+    note("the library", e);
   }
   run.errors = errors;
   run.ok = !errors.length && !failed.length;

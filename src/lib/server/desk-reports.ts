@@ -7,6 +7,7 @@ import { likeOf, pool, tx, HttpError } from "./db";
 import { byNewest, deskLines, logDesk, type DeskLine } from "./desk";
 import { LEAGUE_SEASON_NAME } from "./league-season";
 import { WAITING } from "./way-in";
+import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // Reports on the desk (docs/PLAN-desk-parity.md step 2; the mock's desk.js DK_LIST.reports and desk-pages.js dkReportPage):
 // what people send from Settings › Report a problem (or classic's Report an issue), a problem or an idea in their words.
@@ -47,7 +48,7 @@ const REPORT_COLS = `r.id, r.user_id, r.username, r.league_id, r.league_name, r.
 // The season a show screen's route names (/show/<its id>/...): cast only once it's a whole uuid, inside a CASE, so a
 // mistyped address someone reported from never breaks a read.
 const REPORT_FROM = `issue_reports r LEFT JOIN user_settings st ON st.user_id = r.user_id
-  LEFT JOIN LATERAL (SELECT ss.id, COALESCE(ss.name, s.name || ' ' || ss.season_number) AS name FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
+  LEFT JOIN LATERAL (SELECT ss.id, ${SEASON_NAME_SQL} AS name FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
     WHERE ss.id = CASE WHEN r.route ~* '^/show/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}([/?#]|$)' THEN substring(r.route from 7 for 36)::uuid END) rs ON true`;
 
 /** A report's title: its first line's first sentence (a trailing full stop dropped), cut on a word near 80 characters. */

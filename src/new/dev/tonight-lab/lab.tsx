@@ -112,7 +112,7 @@ function LabGames({ show, lab, a2 }: { show: ShowData; lab: Lab; a2?: boolean })
   return (
     <>
       <ShowBar
-        show={{ seasonId: h.seasonId, name: h.show.name, seasonNumber: h.seasonNumber, artUrl: h.show.artUrl, backdropUrl: h.show.backdropUrl }}
+        show={{ seasonId: h.seasonId, name: h.show.name, seasonNumber: h.seasonNumber, seasonCalled: h.seasonCalled, artUrl: h.show.artUrl, backdropUrl: h.show.backdropUrl }}
         back={{ label: "Home", onClick: () => nav.back(paths.home) }}
       />
       {a2 ? <A2Where show={show} lab={lab} /> : <ProgressControl show={show} compact />}

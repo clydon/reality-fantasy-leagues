@@ -18,6 +18,7 @@ import { groupsGoingInto } from "@db/format-timeline.js";
 import { groupOf, sportOf } from "@/lib/sports";
 import { sportGames, sportPageContext, sportStandard, statWords } from "@/lib/sports/page";
 import { toStartBy } from "@/lib/sports/week-count";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // The Start-a-game GPT's words to a game (docs/PLAN-start-a-game-gpt.md step G1; POST /api/seasons/[seasonId]/game-words): someone
 // on a show's page types the game they want; our bot drafts it from the context pack (what the app knows about the page, gathered
@@ -182,7 +183,7 @@ export async function packFor(user: SessionUser, seasonId: string, couchId: stri
   const h = headers.get(seasonId);
   if (!h) throw new HttpError(404, "Season not found");
   const schedule = schedules.get(seasonId);
-  const label = `${h.show.name}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
+  const label = `${h.show.name}${seasonTail(h)}`;
   // G3: a sport's page is its linked games' sport (a show of kind sport whose games aren't linked to one ESPN reads is a show's).
   const sport = h.show.kind === "sport" ? await sportPart(seasonId, label, h.show.terms, now) : null;
   const kind = sport ? "sport" : "show";

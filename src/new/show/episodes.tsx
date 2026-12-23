@@ -38,6 +38,7 @@ import { RecapsCard } from "./recaps";
 import { EpisodesComing } from "./getting-ready";
 import { CallsAfter } from "./show-calls";
 import { ExitTag } from "./exit-tag";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // The design round's step 4 (docs/design-round/step4-episodes-spec.md, -first-view.md, -shape.md): the season as one list under the
 // compact progress control (which holds the reveal: no plate, no Reveal on a row), the next episode its top row with the couch's
@@ -506,7 +507,7 @@ export function EpisodeNight({ seasonId, show, e, open, flush = false }: { seaso
       seasonId={seasonId}
       couchId={show.couch?.id ?? null}
       e={e}
-      seasonName={show.header ? `${show.header.show.name} ${show.header.seasonNumber}` : "this season"}
+      seasonName={show.header ? `${show.header.show.name}${seasonTail(show.header)}` : "this season"}
       target={{ seasonId, couchId: show.couch?.id ?? null, episode: e.number, label: showLabel(show), solo: show.solo }}
       sheets={show.games.filter((g) => g.yourRole && g.gameType === "questions" && !g.archived).map((g) => ({ leagueId: g.leagueId, name: g.name }))}
       ep={show.words.ep}

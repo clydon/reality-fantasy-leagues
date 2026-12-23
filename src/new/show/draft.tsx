@@ -37,6 +37,7 @@ import { useGameDrill } from "./game-sheets";
 import { startWord } from "@/lib/sports/make-game";
 import { sportOf } from "@/lib/sports";
 import { backupsOf } from "@/lib/sports/leaders";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // The draft room and the blind draft (docs/PLAN-new-design.md step 7; the mock's draft.js), pushed over a show from
 // Tonight's move card, the dock and the show's ⋯ menu. Casual first: no timer unless the Commissioner sets one, nobody
@@ -159,7 +160,7 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
   // cut), and its chips only what tells them apart.
   const onOne = sport && games.length > 1 && new Set(games.map((g) => draftSaid(g.name).on)).size === 1;
   const head = game ? (sport ? draftSaid(game.name).head : game.name) : "";
-  const sub = game && sport ? [draftSaid(game.name).on ?? name, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : game ? [game.name, show.header ? `${name.replace(/^The /, "")}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : null, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : "";
+  const sub = game && sport ? [draftSaid(game.name).on ?? name, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : game ? [game.name, show.header ? `${name.replace(/^The /, "")}${seasonTail(show.header)}` : null, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : "";
 
   const fresh = !sport && !!game && game.phase !== "done" && game.cast.every((c) => !c.points);
   const scored = useSeasonStats(seasonId, couchId, null, fresh).data?.cast;
@@ -258,7 +259,7 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
 // ---------- shared parts ----------
 
 /** "Survivor 51": the show and its season, for Go to. */
-const showName = (show: ShowData) => `${(show.header?.show.name ?? "the show").replace(/^The /, "")}${show.header?.seasonNumber ? ` ${show.header.seasonNumber}` : ""}`;
+const showName = (show: ShowData) => `${(show.header?.show.name ?? "the show").replace(/^The /, "")}${seasonTail(show.header)}`;
 const seatOf = (game: DraftGame, playerId: string | null | undefined): DraftSeat | undefined => game.seats.find((s) => s.playerId === playerId);
 const seatName = (game: DraftGame, playerId: string | null | undefined) => {
   const s = seatOf(game, playerId);

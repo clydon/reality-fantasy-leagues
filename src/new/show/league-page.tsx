@@ -65,6 +65,7 @@ import { twistWhy } from "@/lib/game/move-words";
 import { aheadWords } from "@/lib/game/level-split";
 import { AloneSeason, isAlone, YoursOnTheShow } from "./alone-season";
 import { WatchOrSeen } from "./next-watch";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
@@ -260,7 +261,7 @@ export function LeaguePage(p: LeagueProps) {
 }
 
 /** "Below Deck 13". */
-const kickerShow = (show: ShowData) => [(show.header?.show.name ?? "").replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, ""), show.header?.seasonNumber].filter(Boolean).join(" ");
+const kickerShow = (show: ShowData) => `${(show.header?.show.name ?? "").replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${seasonTail(show.header)}`;
 
 // ---------- the header ----------
 
@@ -295,7 +296,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
       {/* On the art, so Night in both themes (its name stood dark on the dark picture in Studio). */}
       <div className="dark relative mt-3 text-foreground">
         <GameTitleCard
-          kicker={show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : ""}
+          kicker={show.header ? kickerOf(show.header.show.name, show.header) : ""}
           name={g.name}
           line={line}
           steps={LEAGUE_STEPS}

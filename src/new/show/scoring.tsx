@@ -108,7 +108,7 @@ export function ScoringScreen({ seasonId }: { seasonId: string }) {
   return (
     <>
       {show.header ? (
-        <ShowBar show={{ seasonId, name, seasonNumber: show.header.seasonNumber, artUrl: show.header.show.artUrl, backdropUrl: show.header.show.backdropUrl }} back={back} title="Scoring" />
+        <ShowBar show={{ seasonId, name, seasonNumber: show.header.seasonNumber, seasonCalled: show.header.seasonCalled, artUrl: show.header.show.artUrl, backdropUrl: show.header.show.backdropUrl }} back={back} title="Scoring" />
       ) : (
         <div className="h-24 animate-pulse bg-card" aria-busy />
       )}

@@ -21,7 +21,7 @@ export function AtlasStories() {
     {story === "stepper" && <Stepper label="Episode" value={count} max={13} onChange={setCount} />}
     {story === "rows" && <><SectionHead title="Your shows" aside="Current state" /><Row title="Survivor" detail="Watched through Episode 3" icon={Tv} dot={state === "due"} onClick={() => setCount(n => n + 1)} end={<span>{count}</span>} /></>}
     {story === "sheet" && <><Btn onClick={() => setOpen(true)}>Open sheet</Btn><Sheet open={open} onOpenChange={setOpen} title="Your episode" subtitle="The actual shared sheet component" foot={<Btn wide onClick={() => setOpen(false)}>Done</Btn>}><p className="p-4">Review focus, Escape, the footer and the return to the launcher.</p><div className="p-4"><Stepper label="Episode" value={count} max={13} onChange={setCount} /></div></Sheet></>}
-    {story === "show-bar" && <ShowBar show={{seasonId:"atlas",name:"Survivor",seasonNumber:49,artUrl:"/mock/showcase/art/survivor.jpg"}} tall={state === "tall"} back={{label:"Home",onClick:()=>setCount(n=>n+1)}} status="Episode 4" below={<span>Friday Crew · {count} games</span>} />}
+    {story === "show-bar" && <ShowBar show={{seasonId:"atlas",name:"Survivor",seasonNumber:49,seasonCalled:null,artUrl:"/mock/showcase/art/survivor.jpg"}} tall={state === "tall"} back={{label:"Home",onClick:()=>setCount(n=>n+1)}} status="Episode 4" below={<span>Friday Crew · {count} games</span>} />}
     {story === "face" && <div className="flex gap-4"><Face name="Alex" src={state === "missing" ? null : "/mock/showcase/img/survivor-51/alexis-levine.jpg"} out={state === "out"} className="h-32 w-28 rounded-[3px]" /><Face name="Riley" src={null} className="h-32 w-28 rounded-[3px]" /></div>}
   </main>;
 }

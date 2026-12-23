@@ -24,6 +24,7 @@ import { findArtLater } from "./show-art";
 import { latestAired, seasonSchedules } from "./schedule";
 import { isTvmaze, ListingsUnavailable, seasonListing, showListing } from "./listings";
 import { linkLater } from "./sports/season";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Add a show (docs/PLAN-new-design.md step 10 part 1; the mock's refine.js addShowSheet): follow a show from its TV listing,
 // or by name when the listings don't have it. A show is made once for everyone: found by its TVmaze id, else by its name
@@ -230,7 +231,7 @@ async function followAt(userId: string, seasonId: string, seen: number | undefin
   const [schedules, { rows }] = await Promise.all([
     seasonSchedules([seasonId], now),
     pool.query(
-      `SELECT s.name, ss.season_number, s.set_up_at IS NOT NULL AS ready FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
+      `SELECT s.name, ss.season_number, ss.called, s.set_up_at IS NOT NULL AS ready FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
       [seasonId]
     ),
   ]);
@@ -247,7 +248,7 @@ async function followAt(userId: string, seasonId: string, seen: number | undefin
   const r = rows[0];
   // As people say it: "The Traitors", not "The Traitors (US)" (way-in.ts plainShow).
   const show = r.name.replace(/\s*\([^)]*\)\s*$/, "").trim() || r.name;
-  return { seasonId, label: `${show}${r.season_number ? ` ${r.season_number}` : ""}`, made: false, ready: !!r.ready, aired, seenThrough: mark };
+  return { seasonId, label: `${show}${seasonTail({ seasonNumber: r.season_number, seasonCalled: r.called })}`, made: false, ready: !!r.ready, aired, seenThrough: mark };
 }
 
 /**

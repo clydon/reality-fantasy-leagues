@@ -426,7 +426,7 @@ export function RulebookPage({ id }: { id: string }) {
       {reading && (
         <Sheet open onOpenChange={setReading} title="How it works" subtitle={`${page.season?.name ?? page.name}, as everyone reads it now`}>
           <div className="-mx-2">
-            <HowItWorksBody page={{ how: page.how, cast: [] }} seasonId={page.season?.id ?? page.id} name={page.season?.name ?? page.name} seasonNumber={null} artUrl={page.season?.art ?? null} />
+            <HowItWorksBody page={{ how: page.how, cast: [] }} seasonId={page.season?.id ?? page.id} name={page.season?.name ?? page.name} seasonNumber={null} seasonCalled={null} artUrl={page.season?.art ?? null} />
           </div>
         </Sheet>
       )}

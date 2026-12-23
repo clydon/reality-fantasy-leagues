@@ -1,3 +1,4 @@
+import { seasonWord, type SeasonNamed } from "@/lib/game/season-name.js";
 "use client";
 
 import { useLayoutEffect, useState, type RefObject } from "react";
@@ -43,4 +44,4 @@ export function useTitleStep(ref: RefObject<HTMLElement | null>, name: string, s
 }
 
 /** The kicker over the name: "Survivor · Season 51" (a sport's league season says its own). */
-export const kickerOf = (show: string, season: number | null | undefined) => `${show}${season ? ` · Season ${season}` : ""}`;
+export const kickerOf = (show: string, season: SeasonNamed | null | undefined) => [show, seasonWord(season)].filter(Boolean).join(" · ");

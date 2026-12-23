@@ -31,6 +31,7 @@ import { seasonHeaders } from "./show-space";
 // nobody has open. Our bot only: never the site's paid keys (docs/HOSTING.md, paid services contained).
 
 import { pasteScoresByItself, rulebookPrompt, scoreRulebookByItself } from "./desk-rulebooks";
+import { seasonTail } from "@/lib/game/season-name.js";
 const ASK_STALE_MS = 6 * 60_000;
 const BUDGET_MS = 280_000;
 /** A step that asks our bot isn't started with less than this left: the next run carries on. */
@@ -296,7 +297,7 @@ export async function fillState(seasonId: string): Promise<FillState> {
   if (!h) throw new HttpError(404, "Season not found");
   const w = showWords(h.show.terms);
   const show = {
-    label: `${h.show.name.replace(/\s*\([^)]*\)\s*$/, "").trim() || h.show.name}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`,
+    label: `${h.show.name.replace(/\s*\([^)]*\)\s*$/, "").trim() || h.show.name}${seasonTail(h)}`,
     artUrl: h.show.artUrl,
     backdropUrl: h.show.backdropUrl,
     words: { people: w.people, episode: w.episode, episodes: w.episodes },

@@ -29,6 +29,7 @@ export type WhereSeason = Pick<CatalogSeason, "seasonId" | "label" | "show" | "a
   tvmazeId?: number | null;
   /** Its number, for the season picker (Add a show's) to start from. */
   seasonNumber?: number | null;
+  seasonCalled?: string | null;
   /** Its aired episodes, when the caller has them (a TV listing's); else read for a season that's here. */
   episodes?: StepEpisode[];
   /** What the show calls an episode ("Game": lib/game/show-words.ts); Episode when not known. */

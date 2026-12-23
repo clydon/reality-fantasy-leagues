@@ -14,6 +14,7 @@ import { addShow } from "./add-show";
 import { setLeagueFollow, setTeamFollow } from "./sports/team-follows";
 import type { SportsProvider } from "./sports/types";
 import { latestAired, seasonSchedules, upNext } from "./schedule";
+import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 
 // The way in (docs/PLAN-new-design.md step 9 part 2; the mock's landing.js): what the landing, first run, sign-in and a
 // signed-out invite need from the server. The catalog first run picks from (open signed out: show and season names,
@@ -84,6 +85,8 @@ export interface CatalogSeason {
   season: string;
   /** Its number (Where are you's season picker starts from it); null for a season with none. */
   seasonNumber: number | null;
+  /** What its network calls it, where that isn't its number (season-name.js). */
+  seasonCalled: string | null;
   /** Its cards' art, carrying its framing (src/lib/art-frame.ts). */
   artUrl: string | null;
   /** Where the art's crop centres (its framing's point: shows.art_style), for a plain img. */
@@ -117,7 +120,7 @@ export const plainShow = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").
  */
 export async function catalog(now = new Date()): Promise<CatalogSeason[]> {
   const { rows } = await pool.query(
-    `SELECT ss.id, ss.season_number, ss.name, ss.status, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere,
+    `SELECT ss.id, ss.season_number, ss.called, ss.name, ss.status, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere,
             s.name AS show_name, ${cardArtSql()} AS art_url, s.art_url AS own_art, s.art_style, s.created_by IS NULL AS curated, s.set_up_at IS NOT NULL AS ready, s.tvmaze_id,
             s.listing->>'network' AS network, s.listing->>'country' AS country
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
@@ -135,9 +138,10 @@ export async function catalog(now = new Date()): Promise<CatalogSeason[]> {
     return {
       seasonId: r.id,
       show,
-      label: `${show}${r.season_number ? ` ${r.season_number}` : ""}`,
-      season: r.name && !/^\s*$/.test(r.name) && !r.name.startsWith(r.show_name) ? r.name : `Season ${r.season_number}`,
+      label: `${show}${seasonTail({ seasonNumber: r.season_number, seasonCalled: r.called })}`,
+      season: r.called ? seasonWord({ seasonNumber: r.season_number, seasonCalled: r.called }) : r.name && !/^\s*$/.test(r.name) && !r.name.startsWith(r.show_name) ? r.name : `Season ${r.season_number}`,
       seasonNumber: r.season_number ?? null,
+      seasonCalled: r.called ?? null,
       artUrl: framedUrl(r.art_url || null, framed),
       artPosition: `${frame.x}% ${frame.y}%`,
       status: r.status,

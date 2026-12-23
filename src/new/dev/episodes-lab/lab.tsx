@@ -181,7 +181,7 @@ function Frame({ show, lab, stats, seasonId, couchId, record, without, now, d, s
           <Held />
         ) : at.tab === "cast" && version === "every" ? (
           <>
-            {at.page.k === "stats" && <ShowBar show={{ seasonId, name: h.show.name.replace(/^ZT\s+/, ""), seasonNumber: h.seasonNumber, artUrl: h.show.artUrl, backdropUrl: h.show.backdropUrl }} back={home} menu={null} />}
+            {at.page.k === "stats" && <ShowBar show={{ seasonId, name: h.show.name.replace(/^ZT\s+/, ""), seasonNumber: h.seasonNumber, seasonCalled: h.seasonCalled, artUrl: h.show.artUrl, backdropUrl: h.show.backdropUrl }} back={home} menu={null} />}
             {(() => {
               const View = Pages[at.page.k];
               return <View key={`${at.page.k}:${moves}`} ctx={ctx} lab={lab} stats={stats} book={book} page={at.page} go={go} mark={markWords(lab.mark, show.latestAired ?? lab.mark, lab.show.total)} />;
@@ -189,7 +189,7 @@ function Frame({ show, lab, stats, seasonId, couchId, record, without, now, d, s
           </>
         ) : at.tab === "cast" ? (
           <>
-            <ShowBar show={{ seasonId, name: h.show.name.replace(/^ZT\s+/, ""), seasonNumber: h.seasonNumber, artUrl: h.show.artUrl, backdropUrl: h.show.backdropUrl }} back={back} menu={null} />
+            <ShowBar show={{ seasonId, name: h.show.name.replace(/^ZT\s+/, ""), seasonNumber: h.seasonNumber, seasonCalled: h.seasonCalled, artUrl: h.show.artUrl, backdropUrl: h.show.backdropUrl }} back={back} menu={null} />
             <p className="type-row flex h-12 items-center border-b border-border px-4">{markWords(lab.mark, show.latestAired ?? lab.mark, lab.show.total)}</p>
             <CastTab key={at.who ?? ""} ctx={ctx} lab={lab} stats={stats} version={version === "every" ? "both" : version} view={view} at={at.who} by={by} />
           </>

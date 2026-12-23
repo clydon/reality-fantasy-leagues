@@ -7,6 +7,7 @@
 // Pure: the shape, what's wrong with one before anything's asked of the database, and its hash. tests/season-file.test.js.
 
 import type { TvEpisode, TvSeason, TvShow } from "./listing";
+import { seasonTail } from "./season-name.js";
 
 export const FILE_VERSION = 1;
 /** The readers of an episode: two who looked it up each on their own, and a third asked only where they disagreed. */
@@ -31,11 +32,12 @@ export interface SeasonFile {
     art: { poster: string | null; backdrop: string | null; logo: string | null };
     subreddit?: string | null;
   };
-  season: { tv: TvSeason; episodes: TvEpisode[]; art: string | null };
+  /** `called`: what its own network calls it, where that isn't TVmaze's number: "5" for the sixth, or a name, "New Blood" (season-name.js). */
+  season: { tv: TvSeason; episodes: TvEpisode[]; art: string | null; called?: string | null };
   /** How it's played and what scores, for a show that isn't a game here yet; null: it plays as the show's other seasons do. */
   rules: { answer: Record<string, unknown>; sources?: string[] } | null;
   scores: { answer: Record<string, unknown> } | null;
-  /** Who's in it (photos by address in the answer); null: nobody's said yet, and why in `unknown`. `credits`: who the TV listings credit. */
+  /** Who's in it (photos by address in the answer, each with the page or the site it's from, `photoFrom`); null: nobody's said yet, and why in `unknown`. `credits`: who the TV listings credit. */
   cast: { from: "chat" | "listing"; answer: unknown; credits: { names: string[]; photo: string | null }[] } | null;
   episodes: FileEpisode[];
   /** What couldn't be found, said as not known. */
@@ -63,6 +65,7 @@ export function fileProblems(raw: unknown): string[] {
   if (f.scores && !isObj(f.scores.answer)) out.push("scores.answer: what scores");
   if (f.rules && !f.scores) out.push("It says how it's played and not what scores");
   if (f.cast && (f.cast.from === "chat" ? !isObj(f.cast.answer) : !Array.isArray(f.cast.answer))) out.push("cast.answer: who's in it");
+  if (f.season.called != null && (typeof f.season.called !== "string" || !f.season.called.trim() || f.season.called.length > 40)) out.push("season.called: what its network calls it, 40 letters or fewer");
   if (!Array.isArray(f.unknown)) out.push("unknown: what couldn't be found (none: [])");
   if (!Array.isArray(f.episodes)) return [...out, "episodes: a list"];
   const seen = new Set<number>();
@@ -84,8 +87,9 @@ export function fileProblems(raw: unknown): string[] {
   return out;
 }
 
-/** "The Great British Bake Off 17", as people say it. */
-export const fileLabel = (f: Pick<SeasonFile, "show" | "season">) => `${f.show.tv.name.replace(/\s*\([^)]*\)\s*$/, "").trim() || f.show.tv.name} ${f.season.tv.number}`;
+/** "The Great British Bake Off 17", "The Traitors: New Blood", as people say it. */
+export const fileLabel = (f: Pick<SeasonFile, "show" | "season">) =>
+  `${f.show.tv.name.replace(/\s*\([^)]*\)\s*$/, "").trim() || f.show.tv.name}${seasonTail({ seasonNumber: f.season.tv.number, seasonCalled: f.season.called ?? null })}`;
 
 /** The same whatever order its keys are in: what an import is known by. */
 export const canonical = (v: unknown): string =>
@@ -165,21 +169,53 @@ export function openAnswer(skeleton: Full, a: Compact, o: { third?: boolean } = 
   return { full, problems };
 }
 
-type CastRow = { name: string; goesBy?: string; photoUrl?: string; startingGroup?: string; startingRole?: string; properties?: Record<string, unknown>; bio?: Record<string, unknown> };
+/** Where somebody's photo is from: the page the reader found it on, else the site it's kept on. */
+const photoFrom = (c: { photoUrl?: string; photoFrom?: string }): string => {
+  if (!c.photoUrl) return "";
+  if (c.photoFrom) return c.photoFrom;
+  try {
+    return new URL(c.photoUrl).hostname;
+  } catch {
+    return "";
+  }
+};
+
+type CastRow = { name: string; goesBy?: string; photoUrl?: string; photoFrom?: string; startingGroup?: string; startingRole?: string; properties?: Record<string, unknown>; bio?: Record<string, unknown> };
 
 /**
- * Two readers' casts as one: the same people, or it can't be (`apart`: who's only in one). What's asked of a game, or said of a person, is only
- * what both found: a group, a role, a property, a name they go by, an age. Where they don't agree it's left blank and said (`blank`). A photo or
+ * Two readers' casts as one: the same people, or it can't be (`apart`: who's only in one). Somebody written two ways is one person where nobody
+ * else could be meant (a nickname in quotes, a first name alone, a letter's difference), by the fuller of the two (`named`). What's asked of a
+ * game, or said of a person, is only what both found: a group, a role, a property, a name they go by, an age. Where they don't agree it's left blank and said (`blank`). A photo or
  * a line about them is either's, the first reader's before the second's.
  */
-export function castOfTwo(a: { castaways?: CastRow[]; sources?: string[] }, b: { castaways?: CastRow[]; sources?: string[] }): { cast: { castaways: CastRow[]; sources: string[] }; apart: string[]; blank: string[] } {
+export function castOfTwo(a: { castaways?: CastRow[]; sources?: string[] }, b: { castaways?: CastRow[]; sources?: string[] }): { cast: { castaways: CastRow[]; sources: string[] }; apart: string[]; blank: string[]; named: string[] } {
   const key = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const [xs, ys] = [a.castaways ?? [], b.castaways ?? []];
-  const apart = [...xs.filter((x) => !ys.some((y) => key(y.name) === key(x.name))), ...ys.filter((y) => !xs.some((x) => key(x.name) === key(y.name)))].map((c) => c.name);
+  // Who's who, by the plainest way first: each way only takes a pair when it's the one it could be.
+  const plain = (s: string) => key(s.replace(/["\u201c\u201d][^"\u201c\u201d]*["\u201c\u201d]/g, " "));
+  const parts = (s: string) => plain(s).split(" ");
+  const ways: ((p: string, q: string) => boolean)[] = [
+    (p, q) => key(p) === key(q),
+    (p, q) => plain(p) === plain(q),
+    (p, q) => parts(p)[0] === parts(q)[0] && (parts(p).length === 1 || parts(q).length === 1),
+    (p, q) => parts(p).length > 1 && parts(p).at(-1) === parts(q).at(-1) && parts(p)[0].slice(0, 3) === parts(q)[0].slice(0, 3),
+  ];
+  const pairs = new Map<CastRow, CastRow>();
+  for (const way of ways) {
+    const [px, py] = [xs.filter((x) => !pairs.has(x)), ys.filter((y) => ![...pairs.values()].includes(y))];
+    for (const x of px) {
+      const them = py.filter((y) => way(x.name, y.name));
+      if (them.length === 1 && px.filter((z) => way(z.name, them[0].name)).length === 1) pairs.set(x, them[0]);
+    }
+  }
+  const apart = [...xs.filter((x) => !pairs.has(x)), ...ys.filter((y) => ![...pairs.values()].includes(y))].map((c) => c.name);
   const blank: string[] = [];
+  const named: string[] = [];
   const castaways = xs.flatMap((x) => {
-    const y = ys.find((c) => key(c.name) === key(x.name));
+    const y = pairs.get(x);
     if (!y) return [];
+    const name = parts(y.name).length > parts(x.name).length ? y.name : x.name;
+    if (key(x.name) !== key(y.name)) named.push(`${name} ("${x.name}" and "${y.name}")`);
     const both = (what: string, p: unknown, q: unknown, none: unknown) => {
       if (key(p) === key(q)) return p ?? none;
       blank.push(`${x.name}: ${what} ("${String(p ?? "")}" and "${String(q ?? "")}")`);
@@ -192,8 +228,10 @@ export function castOfTwo(a: { castaways?: CastRow[]; sources?: string[] }, b: {
     return [
       {
         ...x,
+        name,
         goesBy: String(both("goes by", x.goesBy, y.goesBy, "")),
         photoUrl: x.photoUrl || y.photoUrl || "",
+        photoFrom: photoFrom(x.photoUrl ? x : y),
         ...(x.startingGroup != null || y.startingGroup != null ? { startingGroup: String(both("group", x.startingGroup, y.startingGroup, "")) } : {}),
         ...(x.startingRole != null || y.startingRole != null ? { startingRole: String(both("role", x.startingRole, y.startingRole, "")) } : {}),
         properties: props,
@@ -201,5 +239,5 @@ export function castOfTwo(a: { castaways?: CastRow[]; sources?: string[] }, b: {
       },
     ];
   });
-  return { cast: { castaways, sources: [...new Set([...(a.sources ?? []), ...(b.sources ?? [])])] }, apart, blank };
+  return { cast: { castaways, sources: [...new Set([...(a.sources ?? []), ...(b.sources ?? [])])] }, apart, blank, named };
 }

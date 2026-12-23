@@ -57,6 +57,7 @@ import { Held as EpisodeHeld, ShowEpisodes } from "../show/record/page";
 import { LookProvider } from "../show/tonight/motion";
 import { EpisodeFocus } from "../show/tonight/strip";
 import { TonightAction } from "../show/tonight/action";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // A show space (/show/[seasonId]/[tab]): the show bar (the show's art, where the next episode is, the ⋯ menu), the
 // five tabs (Tonight · Episodes · Games · Cast · Chat; solo drops Chat; each in src/new/show/), the moves dock above
@@ -201,7 +202,7 @@ export function whereTarget(show: ShowData): WhereTarget | null {
   const name = plainName(h.show.name);
   return {
     seasonId: h.seasonId,
-    label: `${name}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`,
+    label: `${name}${seasonTail(h)}`,
     show: name,
     artUrl: h.show.artUrl,
     artPosition: "center",
@@ -373,7 +374,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
         <EpisodesHeader show={show} lab={lab} back={back} menu={menu} chip={fillOn ? <ReadyChip f={f} /> : undefined} line={fillOn ? <ReadyLine f={f} /> : undefined} />
       ) : inner ? null : show.header ? (
         <ShowBar
-          show={{ seasonId, name: show.header.show.name, seasonNumber: show.header.seasonNumber, artUrl: show.header.show.artUrl, backdropUrl: show.header.show.backdropUrl }}
+          show={{ seasonId, name: show.header.show.name, seasonNumber: show.header.seasonNumber, seasonCalled: show.header.seasonCalled, artUrl: show.header.show.artUrl, backdropUrl: show.header.show.backdropUrl }}
           tall={tab === "tonight"}
           back={back}
           // On Tonight the progress control says where the show is (step 3); the chip is the other tabs' short form of it.
@@ -427,7 +428,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
         </>
       )}
       {show.header && (
-        <HowItWorksPage seasonId={seasonId} couchId={show.couch?.id ?? null} name={show.header.show.name} seasonNumber={show.header.seasonNumber} artUrl={show.header.show.artUrl} />
+        <HowItWorksPage seasonId={seasonId} couchId={show.couch?.id ?? null} name={show.header.show.name} seasonNumber={show.header.seasonNumber} seasonCalled={show.header.seasonCalled} artUrl={show.header.show.artUrl} />
       )}
       {show.header?.show.kind === "sport" && <ShowStatsPage seasonId={seasonId} couchId={show.couch?.id ?? null} name={show.header.show.name} show={show} />}
       {!ro && (

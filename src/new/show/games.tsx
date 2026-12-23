@@ -40,6 +40,7 @@ import { oneGame } from "./this-week";
 import { LaunchRow, WhatsOn } from "./whats-on";
 import { countedYet, latestSeen, lengthOf, lineFor, yourLine } from "./night";
 import { nightRowOf } from "@/lib/game/night-rows";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Games (the mock's show.js tabStandings, gamestab.js, rulebook.js rbHowRow): the way into games since 2026-11-21
 // (docs/design-round/games-launcher-spec.md; whats-on.tsx WhatsOn lays it out, LongRow below is a longer game's row). Before that,
@@ -718,7 +719,7 @@ export function PlayIt({ show }: { show: ShowData }) {
   const openMake = useOpenMake();
   const h = show.header;
   const name = (h?.show.name ?? "This show").replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "");
-  const label = `${name}${h?.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
+  const label = `${name}${seasonTail(h)}`;
   const watchers = (show.people ?? []).filter((p) => p.watching).length;
   const button = "nd-press mt-3 flex h-[52px] items-center justify-center rounded-[3px] bg-plate-foreground px-4 text-row font-bold text-plate";
   return (

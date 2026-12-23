@@ -26,8 +26,9 @@ import { usePracticeShows } from "../tour/practice-shows";
 import { FinishedFold, finishedFor, GamesMark, nextShow, nudgeShow, shelfOrder, showOfMove } from "./sections";
 import { openStartGame } from "../couch/start-game";
 import { LeagueCard, useLeagueCards } from "./league-cards";
+import { seasonTail } from "@/lib/game/season-name.js";
 
-const nameOf = (s: { show: { name: string }; seasonNumber: number | null }) => `${plainName(s.show.name)}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
+const nameOf = (s: { show: { name: string }; seasonNumber: number | null; seasonCalled: string | null }) => `${plainName(s.show.name)}${seasonTail(s)}`;
 /** A season's episode namer: a team's game by its name ("KC @ BUF"), else "Ep 4" (a one-letter short word in full). */
 const epOf = (s: HomeShow) => {
   const w = showWords(s.show.terms, s.gameNames);

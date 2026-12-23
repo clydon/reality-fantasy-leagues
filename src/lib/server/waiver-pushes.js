@@ -19,6 +19,8 @@ const StateLogic = require("../game/state-logic.js");
 const { waiversHref } = require("../game/action-items.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { calledOf } = require("../game/cast-name.js");
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { seasonTail } = require("../game/season-name.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const { seatDone } = require("../game/seat-done.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
@@ -39,12 +41,12 @@ async function seasonOf(db, state) {
   const { showId, wikiSeason } = state.settings || {};
   if (!showId || wikiSeason == null) return { id: null, tz: DEFAULT_TZ, label: null };
   const { rows } = await db.query(
-    "SELECT ss.id, ss.air_tz, s.name AS show_name, ss.season_number FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug=$1 AND ss.season_number=$2",
+    "SELECT ss.id, ss.air_tz, s.name AS show_name, ss.season_number, ss.called FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug=$1 AND ss.season_number=$2",
     [showId, wikiSeason]
   );
   const r = rows[0];
   // "Survivor 51": where a push is from, first in its body (the design round's step 8: one grammar for every push).
-  const label = r && r.show_name ? `${String(r.show_name).replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${r.season_number ? ` ${r.season_number}` : ""}` : null;
+  const label = r && r.show_name ? `${String(r.show_name).replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${seasonTail({ seasonNumber: r.season_number, seasonCalled: r.called })}` : null;
   return { id: (r && r.id) || null, tz: (r && r.air_tz) || DEFAULT_TZ, label };
 }
 

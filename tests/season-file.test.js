@@ -111,4 +111,11 @@ test("two readers' casts: the same people, and only what both found", () => {
   assert.equal(r.blank.length, 2);
   assert.deepEqual(r.cast.sources, ["a", "b"]);
   assert.deepEqual(F.castOfTwo({ castaways: [p("Ann")] }, { castaways: [p("Ben")] }).apart, ["Ann", "Ben"]);
+  // Written two ways, and nobody else it could be.
+  const two = F.castOfTwo(
+    { castaways: ["Gabriel Cerease", "Jonathon Robinson", "Amena Moat", "Ann Hall", "Ann Moat"].map((n) => p(n)) },
+    { castaways: ["Gabriel", 'Jonathan "Jay" Robinson', 'Amena "Iman" Moat', "Ann"].map((n) => p(n)) }
+  );
+  assert.deepEqual(two.cast.castaways.map((c) => c.name), ["Gabriel Cerease", "Jonathon Robinson", "Amena Moat"]);
+  assert.deepEqual(two.apart, ["Ann Hall", "Ann Moat", "Ann"], "two it could be is nobody");
 });

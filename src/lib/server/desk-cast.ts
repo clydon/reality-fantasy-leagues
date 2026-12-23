@@ -17,6 +17,7 @@ import { bioLine, propsLine } from "@/lib/cast-props-words";
 import { cleanBio, setGoesBy, type CastBio } from "@/lib/game/formats/cast-prompt.js";
 import { calledOf, fromName, quotedName } from "@/lib/game/cast-name.js";
 import { applyApprovedCastToLeagues, renameInSeasonDecisions, seasonCastRows, tribesDue } from "./season-cast";
+import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // A season and its cast on the desk (docs/PLAN-new-design.md step 6b part 2; docs/PLAN-desk-parity.md step 5): a season's
 // rulebook (its cast is the Cast page's, desk-cast-page.ts); and (part 5b, the mock's desk-cast.js csPersonPage) a castaway's
@@ -30,7 +31,7 @@ import { applyApprovedCastToLeagues, renameInSeasonDecisions, seasonCastRows, tr
 // secret role (Traitors 5's "Traitor" and "Faithful") goes with every other one so named, since one left behind still gives
 // the role away. Hold them until Episode 1 (tribes_from_episode) is changed without un-approving the cast (Noticed i).
 
-const seasonName = `COALESCE(ss.name, s.name || ' ' || ss.season_number)`;
+const seasonName = SEASON_NAME_SQL;
 
 /** The roles a season's rulebook keeps secret, lowercased: a group named like one gives the role away. */
 export const secretRolesOf = (blocks: { twists?: unknown } | null | undefined) =>
