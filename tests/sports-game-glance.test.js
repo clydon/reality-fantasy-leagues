@@ -299,6 +299,10 @@ test("the recap's game: no place and no top while a game its table counts is hid
   assert.deepEqual(recapStanding(g, 0), { sub: "Top: you and Alex", badge: "Tied 1st", won: true });
   // Riley holds Bengals at Ravens, a game the week's table counts: "Tied 1st" would tell it.
   assert.deepEqual(recapStanding(g, 1), { sub: "1 result hidden", badge: null, won: false });
+  // The live test of 12-22: a game on this one alone, over, before it's settled: nothing each isn't a tie for 1st.
+  const none = { ...g, one: true, table: g.table.map((r) => ({ ...r, total: 0 })) };
+  assert.deepEqual(recapStanding(none, 0), { sub: "Settling", badge: null, won: false });
+  assert.deepEqual(recapStanding({ ...none, over: true }, 0), { sub: "Nobody scored", badge: null, won: false });
   assert.deepEqual(recapStanding(g, 2).sub, "2 results hidden");
   assert.deepEqual([recapStanding(g, 0, "Up 11.9").badge, recapStanding(g, 0, "Won").won, recapStanding(g, 0, "Lost").badge], [null, true, "Lost"], "a matchup's race, never the season's place");
   assert.equal(recapStanding(g, 0, "1st").badge, "Tied 1st", "a chip that's a place leaves it to the table");

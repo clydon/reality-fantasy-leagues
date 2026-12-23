@@ -1024,11 +1024,14 @@ export function recapYours(x: { team: { name: string; points: number | null; ben
  * 6 part 31), neither a place nor who's on top: only how many wait, as the Games tab's row says it (no badge beside it: the line says it).
  */
 export function recapStanding(
-  g: { table: { place: number; name: string; you?: boolean }[]; you: { place: number } | null; players: number; over?: boolean },
+  g: { table: { place: number; name: string; you?: boolean; total?: number }[]; you: { place: number } | null; players: number; over?: boolean; one?: boolean },
   heldCount: number,
   chip: string | null = null
 ): { sub: string; badge: string | null; won: boolean } {
   if (heldCount > 0) return { sub: resultsHidden(heldCount), badge: null, won: false };
+  // A game on this one alone with nobody's points in: still to be settled (a minute or two after the end, or till your page has read it), never
+  // "Tied 1st" at nothing each under "Alex won with 4 points" (the live test of 12-22); settled so, nobody scored.
+  if (g.one && g.table.length > 1 && g.table.every((r) => r.total === 0)) return { sub: g.over ? "Nobody scored" : "Settling", badge: null, won: false };
   // A matchup's own result ("Won"), never the season's place beside it: "You're 1st" in green at a title game still to be decided (lane 6
   // part 59). Undecided, no badge: the line beside it says the race.
   if (chip && /^(Up|Down|Level|Won|Lost|Tied)( [\d.,]+)?$/.test(chip)) return { sub: "", badge: /^(Up|Down|Level)/.test(chip) ? null : chip, won: chip === "Won" };
