@@ -77,3 +77,6 @@ next-env.d.ts
 
 # Real people's photos for local test screenshots (scripts/dev-test/test-art.js): never in the public repo
 /public/test-art/
+
+# gameyourshow.com/play as built (scripts/play/build.js)
+/.play/

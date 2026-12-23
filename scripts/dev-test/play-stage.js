@@ -1,0 +1,148 @@
+// Dev-only: gameyourshow.com/play as built, on a phone whose clock and whose ESPN are ours: recorded NFL games as ESPN would answer them at any
+// moment of them. Required by check-play-alone.js and play-shots.js, not run by itself:
+//
+//   const { stage, recorded } = require("./play-stage");
+//   const s = await stage({ games: [recorded("401873137")], now: <ms>, width: 390, height: 844 });
+//     games: { event, summary, state? }: as they stand at the phone's own clock, moved by `state`: "post" (over), "pre" (still to come), "live"
+//            (it began when the phone's clock says: `from`, ms of the game's timeline at `now`), "off" (called off)
+//   s.page, s.context, s.asked (every request the page made: [{ host, path, at }]), s.errors
+//   await s.run(ms)      the phone's clock on by that much, every timer in it fired, as fast as this PC can
+//   s.espn.down = true   ESPN answers nothing (503), s.espn.refuses = true (403); s.context.setOffline(true) for no signal
+//   s.espn.at()          the game's moment now;  s.espn.patch = (summary, event) => summary   what's answered, changed first
+//   await s.phone()      another tab on the same phone;  await s.close()
+//
+// The recordings: tests/fixtures/espn/nfl-*.json, and the folder PLAY_GAMES (call-prompts-replay.js --keep saved it; else the one beside this
+// checkout's sessions). What its players make a game comes from its leaders-nfl.json. Pictures (a.espncdn.com) are ESPN's own unless `pictures: false`.
+const fs = require("fs");
+const path = require("path");
+const { open } = require("./browser");
+const { serve } = require("../play/serve");
+const replay = require("./espn-replay");
+
+const ROOT = path.join(__dirname, "..", "..");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src") } });
+const { football } = jiti("../../src/play/sports.ts");
+const FIXTURES = path.join(ROOT, "tests", "fixtures", "espn");
+const WEEK = [process.env.PLAY_GAMES, path.join(ROOT, ".ui-atlas/midgame/week15"), path.join(ROOT, "..", "rfl-calls", ".ui-atlas/midgame/week15")].find((d) => d && fs.existsSync(d)) ?? null;
+
+/** A recorded game's summary, by its event. */
+function recorded(event) {
+  const file = [WEEK && path.join(WEEK, `${event}.json`), path.join(FIXTURES, `nfl-${event}.json`)].find((f) => f && fs.existsSync(f));
+  if (!file) throw new Error(`no recording of ${event} (PLAY_GAMES=<dir>)`);
+  return { event: String(event), summary: JSON.parse(fs.readFileSync(file, "utf8")) };
+}
+/** Every recorded NFL game there is here. */
+const every = () => [...new Set([...(WEEK ? fs.readdirSync(WEEK).filter((f) => /^\d+\.json$/.test(f)).map((f) => f.slice(0, -5)) : []), ...fs.readdirSync(FIXTURES).flatMap((f) => /^nfl-(\d+)\.json$/.exec(f)?.[1] ?? [])])];
+
+/** ESPN's page of what a team's players have made, from the league's leaders (or, without them, a middling player's for everyone in the box). */
+function teamPage(team, games) {
+  const file = WEEK && path.join(WEEK, "leaders-nfl.json");
+  const league = file && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")).people.filter((p) => p.team === team) : [];
+  const box = games.flatMap((g) => Object.values(football.readBox(g.summary)?.people ?? {})).filter((p) => p.team === team);
+  const people = league.length ? league : box.map((p) => ({ id: p.id, name: p.name, position: p.position, games: 14, stats: { PYDS: (p.stats.PATT ?? 0) > 5 ? 3200 : 0, RYDS: (p.stats.RATT ?? 0) > 3 ? 700 : 0, RECYDS: (p.stats.TGT ?? 0) > 1 ? 700 : 0 } }));
+  const table = (name, stat) => ({ name, leaders: people.filter((p) => p.stats[stat] > 0).map((p) => ({ value: p.stats[stat], athlete: { id: p.id, displayName: p.name, position: { abbreviation: p.position } }, statistics: [{ name: "general", stats: [{ name: "gamesPlayed", value: p.games ?? 14 }] }] })) });
+  return { results: [table("passing", "PYDS"), table("rushing", "RYDS"), table("receiving", "RECYDS")] };
+}
+
+async function stage({ games = [], now = Date.parse("2026-12-22T20:00:00Z"), width = 390, height = 844, motion, pictures = true, hash = "", dir, video = null, url = null } = {}) {
+  const site = url ? null : await serve({ port: 0, dir });
+  const at0 = url ?? site.url;
+  const t = await open({ width, height, motion, video });
+  const { page, errors } = t;
+  const context = page.context();
+  await page.close();
+  let clock = now;
+  const espn = { down: false, refuses: false, slow: 0, patch: null, games, at: (g = games[0]) => (g.from ?? 0) + (clock - now) };
+  const asked = [];
+
+  const bounds = (g) => (g.bounds ??= replay.bounds(g.summary, football));
+  const start = (g) => Date.parse(g.summary.header?.competitions?.[0]?.date ?? "") || bounds(g).first;
+  /** The game's page as of now. A live one's own times stay the recording's: the phone's clock is set to them. */
+  const summaryOf = (g) => {
+    if (g.state === "pre") return replay.asOf(g.summary, bounds(g).first - 60_000, { sport: football });
+    if (g.state !== "live" && g.state !== "off") return g.summary;
+    const s = replay.asOf(g.summary, g.state === "off" ? g.offAt : espn.at(g), { sport: football });
+    if (g.state === "off" && espn.at(g) >= g.offAt) s.header.competitions[0].status = { period: 2, type: { name: "STATUS_POSTPONED", state: "post", completed: false, detail: "Postponed" } };
+    return s;
+  };
+  const eventOf = (g) => {
+    const s = summaryOf(g);
+    const c = s.header.competitions[0];
+    const plays = football.timeline(s).filter((p) => !p.final);
+    const last = plays[plays.length - 1];
+    const by = (id) => [1, 2, 3, 4].map((q) => plays.filter((p) => p.period <= q).at(-1)?.score[id] ?? 0).map((n, i, a) => ({ value: n - (a[i - 1] ?? 0) }));
+    const state = c.status.type.state;
+    const [m, sec] = (last?.clock ?? "15:00").split(":").map(Number);
+    return {
+      id: g.event,
+      date: new Date(g.starts ?? start(g)).toISOString(),
+      competitions: [{ status: { period: last?.period ?? 0, clock: m * 60 + sec, type: { name: state === "post" ? (c.status.type.completed === false ? "STATUS_POSTPONED" : "STATUS_FINAL") : last?.kind === "end-of-half" ? "STATUS_HALFTIME" : state === "in" ? "STATUS_IN_PROGRESS" : "STATUS_SCHEDULED", state, completed: state === "post" && c.status.type.completed !== false } }, broadcasts: [{ names: [g.channel ?? "CBS"] }], situation: last && state === "in" ? { lastPlay: { id: last.id } } : undefined, competitors: c.competitors.map((x) => ({ homeAway: x.homeAway, score: String(last?.score[String(x.team.id)] ?? 0), linescores: by(String(x.team.id)), team: { id: x.team.id, name: x.team.name ?? x.team.displayName.split(" ").pop(), color: x.team.color } })) }],
+    };
+  };
+
+  await context.route(/site(\.web)?\.api\.espn\.com/, async (route) => {
+    const u = new URL(route.request().url());
+    const cors = { "access-control-allow-origin": "*", "content-type": "application/json" };
+    if (espn.slow) await new Promise((r) => setTimeout(r, espn.slow));
+    if (espn.down || espn.refuses) return route.fulfill({ status: espn.refuses ? 403 : 503, headers: cors, body: "{}" });
+    const say = (x) => route.fulfill({ status: 200, headers: cors, body: JSON.stringify(x) });
+    if (/\/scoreboard$/.test(u.pathname)) return say({ season: { year: 2026 }, leagues: [{ calendar: [] }], events: games.filter((g) => !g.hidden).map(eventOf) });
+    if (/\/summary$/.test(u.pathname)) {
+      const g = games.find((x) => x.event === u.searchParams.get("event"));
+      if (!g) return route.fulfill({ status: 404, headers: cors, body: "{}" });
+      const s = summaryOf(g);
+      return say(espn.patch ? espn.patch(JSON.parse(JSON.stringify(s)), g.event) : s);
+    }
+    const team = /\/teams\/(\d+)\/athletes\/statistics$/.exec(u.pathname)?.[1];
+    if (team) return say(teamPage(team, games));
+    return route.fulfill({ status: 404, headers: cors, body: "{}" });
+  });
+  if (!pictures) await context.route(/a\.espncdn\.com/, (r) => r.fulfill({ status: 404, body: "" }));
+
+  const pages = [];
+  const phone = async (at = hash) => {
+    const p = await context.newPage();
+    p.on("request", (r) => {
+      const u = new URL(r.url());
+      if (u.protocol !== "data:") asked.push({ host: u.host, path: u.pathname + u.search, method: r.method(), at: clock });
+    });
+    p.on("pageerror", (e) => errors.push(String(e)));
+    p.on("console", (m) => m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text()) && errors.push(m.text()));
+    await p.clock.install({ time: clock });
+    await p.clock.pauseAt(clock + 1);
+    await p.goto(at0 + at);
+    pages.push(p);
+    return p;
+  };
+  const first = await phone();
+  const settle = (p) => p.evaluate(() => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); }));
+  const s = {
+    page: first,
+    context,
+    errors,
+    asked,
+    espn,
+    site,
+    phone,
+    now: () => clock,
+    /** The clock on by `ms`, in steps small enough that what ESPN's asked for is answered as of when it was. */
+    run: async (ms, { step = 1000, pages: on = pages } = {}) => {
+      for (let left = ms; left > 0; left -= step) {
+        const by = Math.min(step, left);
+        clock += by;
+        for (const p of on.filter((x) => !x.isClosed())) {
+          await p.clock.runFor(by);
+          await settle(p);
+        }
+      }
+    },
+    /** Real time for what's drawn (pictures, a slide), the clock where it is. */
+    draw: (ms = 500) => new Promise((r) => setTimeout(r, ms)),
+    close: async () => {
+      await t.close();
+      await site?.close();
+    },
+  };
+  return s;
+}
+module.exports = { stage, recorded, every, WEEK };

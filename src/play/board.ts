@@ -1,0 +1,92 @@
+// What there is to play, from ESPN's scoreboard (docs/PLAN-guests.md, slice 1): the games on now, the ones after them, and the finished ones
+// worth playing back. Never a score, nor a word that hints at one: someone who recorded tonight's game lands on this page too, so what's
+// read of the scores stays in here (`playedBack`) and never leaves with a card. Pure.
+
+export interface Card {
+  event: string;
+  mode: "live" | "back" | "next";
+  /** Away first. */
+  teams: { name: string; color: string | null }[];
+  starts: number;
+  /** "3rd quarter on CBS", "Monday’s game", "Today, 1 PM". */
+  when: string;
+}
+
+type Side = { homeAway?: string; score?: string; linescores?: { value?: number }[]; team?: { name?: string; shortDisplayName?: string; color?: string } };
+type Event = { id?: string | number; date?: string; competitions?: { status?: { period?: number; clock?: number; type?: { name?: string; state?: string; completed?: boolean } }; competitors?: Side[]; broadcasts?: { names?: string[] }[] }[] };
+type Week = { value?: string; startDate?: string; endDate?: string };
+export type Board = { events?: Event[]; leagues?: { calendar?: { value?: string; entries?: Week[] }[] }[]; season?: { year?: number } };
+
+/** Channels nearly everyone has, first: what leads when several are on. */
+const CHANNELS = ["CBS", "NBC", "FOX", "ABC", "ESPN", "Prime Video", "Netflix"].map((c) => c.toLowerCase());
+const rank = (c: string | null) => (CHANNELS.indexOf((c ?? "").toLowerCase()) + 1 || CHANNELS.length + 1);
+const QUARTER = ["1st quarter", "2nd quarter", "3rd quarter", "4th quarter"];
+const DAY = 86_400_000;
+const EAST = "America/New_York";
+/** Under this many seconds left there's nothing to ask any more (call-prompt.ts: none in the last two and a half minutes). */
+const LAST_S = 180;
+
+const comp = (e: Event) => e.competitions?.[0];
+const statusOf = (e: Event) => comp(e)?.status;
+const inState = (e: Event, s: string) => statusOf(e)?.type?.state === s;
+const calledOff = (e: Event) => /DELAY|SUSPEND|POSTPON|CANCEL/.test(statusOf(e)?.type?.name ?? "");
+const two = (e: Event) => ["away", "home"].map((k) => comp(e)?.competitors?.find((c) => c.homeAway === k));
+const teamsOf = (e: Event) => two(e).map((c) => ({ name: c?.team?.name ?? c?.team?.shortDisplayName ?? "", color: c?.team?.color ?? null }));
+const channel = (e: Event) => comp(e)?.broadcasts?.flatMap((b) => b.names ?? [])[0] ?? null;
+const startsAt = (e: Event) => Date.parse(e.date ?? "");
+const card = (e: Event, mode: Card["mode"], when: string): Card => ({ event: String(e.id), mode, teams: teamsOf(e), starts: startsAt(e), when });
+const readable = (e: Event) => !!e.id && teamsOf(e).every((t) => t.name) && Number.isFinite(startsAt(e));
+const say = (ms: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", o).format(ms);
+
+/** "Monday’s game", by the day it was on in the East; past a week, its date. */
+export const gameDay = (starts: number, now: number) => (now - starts < 6 * DAY ? `${say(starts, { timeZone: EAST, weekday: "long" })}’s game` : `The game from ${say(starts, { timeZone: EAST, month: "long", day: "numeric" })}`);
+
+/** When one's on, on this phone's clock: "Today, 1 PM", "Thursday, 8:15 PM". */
+export function startWords(starts: number, now: number): string {
+  const date = (ms: number) => say(ms, { dateStyle: "short" });
+  const time = say(starts, { hour: "numeric", minute: "2-digit" }).replace(":00", "");
+  const when = date(starts) === date(now) ? "Today" : date(starts) === date(now + DAY) ? "Tomorrow" : starts - now < 6 * DAY ? say(starts, { weekday: "long" }) : say(starts, { month: "short", day: "numeric" });
+  return `${when}, ${time}`;
+}
+
+/** The games on now, the easiest to be watching first. One with nothing left to ask (the last minutes, overtime) isn't offered. */
+export function onNow(b: Board): Card[] {
+  const asks = (e: Event) => (statusOf(e)?.period ?? 1) < 4 || (statusOf(e)?.period === 4 && (statusOf(e)?.clock ?? 900) >= LAST_S);
+  const late = (e: Event) => Number(statusOf(e)?.period === 4);
+  const where = (e: Event) => (statusOf(e)?.type?.name === "STATUS_HALFTIME" ? "Halftime" : (QUARTER[Math.max(1, statusOf(e)?.period ?? 1) - 1] ?? "On now"));
+  return (b.events ?? [])
+    .filter((e) => readable(e) && inState(e, "in") && !calledOff(e) && asks(e))
+    .sort((x, y) => late(x) - late(y) || rank(channel(x)) - rank(channel(y)) || startsAt(y) - startsAt(x) || String(x.id).localeCompare(String(y.id)))
+    .map((e) => card(e, "live", channel(e) ? `${where(e)} on ${channel(e)}` : where(e)));
+}
+
+/** The next ones to start, soonest first. */
+export const nextOn = (b: Board, now: number): Card[] =>
+  (b.events ?? [])
+    .filter((e) => readable(e) && inState(e, "pre") && startsAt(e) > now - 30 * 60_000 && !calledOff(e))
+    .sort((x, y) => startsAt(x) - startsAt(y))
+    .map((e) => card(e, "next", startWords(startsAt(e), now)));
+
+/**
+ * The finished games worth playing back, newest first: decided by one score, and never more than two scores apart going into the 4th
+ * quarter. With none like that, the closest of them.
+ */
+export function playedBack(b: Board, now: number): Card[] {
+  const three = (c: Side | undefined) => (c?.linescores ?? []).slice(0, 3).reduce((n, x) => n + (x.value ?? 0), 0);
+  const over = (b.events ?? [])
+    .filter((e) => readable(e) && inState(e, "post") && statusOf(e)?.type?.completed === true && startsAt(e) < now)
+    .map((e) => (([a, h]) => ({ e, by: Math.abs(Number(a?.score) - Number(h?.score)), then: Math.abs(three(a) - three(h)) }))(two(e)))
+    .filter((x) => Number.isFinite(x.by))
+    .sort((x, y) => startsAt(y.e) - startsAt(x.e) || String(x.e.id).localeCompare(String(y.e.id)));
+  const good = over.filter((x) => x.by <= 8 && x.then <= 16);
+  const all = good.length ? good : [...over].sort((x, y) => x.by + x.then - y.by - y.then).slice(0, 1);
+  return all.map((x) => card(x.e, "back", gameDay(startsAt(x.e), now)));
+}
+
+/** The weeks either side of now on the league's calendar, as the scoreboard's asked for them. */
+export function weeksOf(b: Board, now: number): { last: string | null; next: string | null } {
+  const year = b.season?.year;
+  const weeks = (b.leagues?.[0]?.calendar ?? []).filter((s) => s.value === "2" || s.value === "3").flatMap((s) => (s.entries ?? []).map((w) => ({ q: `?seasontype=${s.value}&week=${w.value}&dates=${year}`, from: Date.parse(w.startDate ?? ""), to: Date.parse(w.endDate ?? "") })));
+  if (!year) return { last: null, next: null };
+  return { last: weeks.filter((w) => w.to <= now).at(-1)?.q ?? null, next: weeks.find((w) => w.from > now)?.q ?? null };
+}

@@ -3,57 +3,11 @@
 // The room (docs/design-round/guests-shape.md): two teams' fields, and everyone who's come standing on them as their animals. They land one
 // by one, walk to the side they say, and jump when somebody wins. Local development only.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Side } from "../../sports/live-strip";
-import { colourField } from "../../sports/team-field";
 import { Pet } from "./pet";
 import type { Guest } from "./night";
 
-/** One line as large as its box is wide, never past `max` (the hub's own: home-round-b kit.tsx Fit). */
-export function Fit({ children, max = 64, className = "" }: { children: string; max?: number; className?: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const guess = Math.min(max, 358 / (children.length * 0.47));
-  useLayoutEffect(() => {
-    const el = ref.current;
-    const box = el?.parentElement;
-    if (!el || !box) return;
-    const fit = () => {
-      el.style.fontSize = "100px";
-      const w = el.offsetWidth;
-      el.style.fontSize = `${Math.min(max, Math.floor((95 * box.clientWidth) / w))}px`;
-    };
-    fit();
-    let on = true;
-    void document.fonts?.ready.then(() => on && fit());
-    document.fonts?.addEventListener("loadingdone", fit);
-    return () => {
-      on = false;
-      document.fonts?.removeEventListener("loadingdone", fit);
-    };
-  }, [children, max]);
-  return (
-    <span ref={ref} className={`inline-block whitespace-nowrap ${className}`} style={{ fontSize: guess }}>
-      {children}
-    </span>
-  );
-}
-
-/** The two teams' fields on the house's forward slant (their colours alone, never a logo: this page is for strangers). `lit`: yours. `parted`: the curtain, drawn. */
-export function Fields({ sides, lit = null, parted = false }: { sides: Side[]; lit?: 0 | 1 | "both" | null; parted?: boolean }) {
-  return (
-    <span aria-hidden className="absolute inset-0 block overflow-hidden">
-      {sides.map((s, i) => (
-        <span
-          key={s.id}
-          className={`gl-part absolute inset-y-0 block overflow-hidden ${i ? "left-[calc(50%-28px)] right-0 [clip-path:polygon(56px_0,100%_0,100%_100%,0_100%)]" : "left-0 right-[calc(50%-28px)]"}`}
-          style={{ transform: parted ? `translateX(${i ? 115 : -115}%)` : "none", background: colourField(`#${s.color}`, "rest", !i) }}
-        >
-          <span className="absolute inset-0 block transition-opacity duration-300" style={{ opacity: lit === i || lit === "both" ? 1 : 0.42, background: `linear-gradient(${i ? 250 : 110}deg, ${colourField(`#${s.color}`, "lit", !i)}, transparent 92%)` }} />
-        </span>
-      ))}
-      <span className={`absolute inset-0 block bg-[linear-gradient(180deg,rgba(6,8,12,.5),rgba(6,8,12,.12)_34%,rgba(6,8,12,.3)_70%,rgba(6,8,12,.72))] transition-opacity duration-300 ${parted ? "opacity-0" : ""}`} />
-    </span>
-  );
-}
+// Shared with the page that's built (gameyourshow.com/play).
+export { Bar, Fields, Fit } from "../../../play/parts";
 
 const NOBODY: Piles = {};
 const GAP = 4;
@@ -167,21 +121,6 @@ export function Crowd({ people, all, said, named = false, photos = false, cheer 
           );
         })}
     </div>
-  );
-}
-
-/** The one thing to do: the hub's own bar, cut on the forward slant. */
-export function Bar({ title, line, tone = "must", onClick, end, disabled, type = "button", data }: { title: string; line?: ReactNode; tone?: "must" | "glass"; onClick?: () => void; end?: ReactNode; disabled?: boolean; type?: "button" | "submit"; data?: string }) {
-  const must = tone === "must";
-  return (
-    <button type={type} data-bar={data} disabled={disabled} onClick={onClick} className={`nd-press relative isolate flex min-h-[66px] w-full items-center gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50 ${must ? "text-chyron-foreground" : "text-white"}`}>
-      <span aria-hidden className={`absolute inset-0 -z-10 [clip-path:polygon(0_0,100%_0,calc(100%_-_15px)_100%,0_100%)] ${must ? "bg-chyron" : "bg-white/[.24]"}`} />
-      <span className="min-w-0 flex-1">
-        <b className="type-caption gl-26 block whitespace-nowrap">{title}</b>
-        {line && <span className={`mt-1 block text-body-small font-semibold leading-tight ${must ? "opacity-80" : "text-white/85"}`}>{line}</span>}
-      </span>
-      {end && <span className="mr-3 flex-none">{end}</span>}
-    </button>
   );
 }
 

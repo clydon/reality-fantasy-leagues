@@ -1,0 +1,129 @@
+"use client";
+
+// Parts the page shares with the rooms still to come (the guests round's lab draws with them: src/new/dev/guests-lab): one line as wide as it
+// can be, two teams' fields, the one thing to do, and a sheet.
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { X } from "lucide-react";
+import { colourField } from "../new/sports/team-field";
+
+/** One line as large as its box is wide, never past `max` (the hub's own: home-round-b kit.tsx Fit). */
+export function Fit({ children, max = 64, className = "" }: { children: string; max?: number; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const guess = Math.min(max, 358 / (children.length * 0.47));
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const box = el?.parentElement;
+    if (!el || !box) return;
+    const fit = () => {
+      el.style.fontSize = "100px";
+      const w = el.offsetWidth;
+      el.style.fontSize = `${Math.min(max, Math.floor((95 * box.clientWidth) / w))}px`;
+    };
+    fit();
+    let on = true;
+    void document.fonts?.ready.then(() => on && fit());
+    document.fonts?.addEventListener("loadingdone", fit);
+    return () => {
+      on = false;
+      document.fonts?.removeEventListener("loadingdone", fit);
+    };
+  }, [children, max]);
+  return (
+    <span ref={ref} className={`inline-block whitespace-nowrap ${className}`} style={{ fontSize: guess }}>
+      {children}
+    </span>
+  );
+}
+
+type Coloured = { color: string | null };
+const css = (c: string | null) => (c ? (c.startsWith("#") ? c : `#${c}`) : "#4a4558");
+
+/** The two teams' fields on the house's forward slant (their colours alone, never a logo: this page is for strangers). `lit`: yours. `parted`: the curtain, drawn. */
+export function Fields({ sides, lit = null, parted = false }: { sides: Coloured[]; lit?: 0 | 1 | "both" | null; parted?: boolean }) {
+  return (
+    <span aria-hidden className="absolute inset-0 block overflow-hidden">
+      {sides.map((s, i) => (
+        <span
+          key={i}
+          className={`gl-part absolute inset-y-0 block overflow-hidden ${i ? "left-[calc(50%-28px)] right-0 [clip-path:polygon(56px_0,100%_0,100%_100%,0_100%)]" : "left-0 right-[calc(50%-28px)]"}`}
+          style={{ transform: parted ? `translateX(${i ? 115 : -115}%)` : "none", background: colourField(css(s.color), "rest", !i) }}
+        >
+          <span className="absolute inset-0 block transition-opacity duration-300" style={{ opacity: lit === i || lit === "both" ? 1 : 0.42, background: `linear-gradient(${i ? 250 : 110}deg, ${colourField(css(s.color), "lit", !i)}, transparent 92%)` }} />
+        </span>
+      ))}
+      <span className={`absolute inset-0 block bg-[linear-gradient(180deg,rgba(6,8,12,.5),rgba(6,8,12,.12)_34%,rgba(6,8,12,.3)_70%,rgba(6,8,12,.72))] transition-opacity duration-300 ${parted ? "opacity-0" : ""}`} />
+    </span>
+  );
+}
+
+/** The one thing to do: the hub's own bar, cut on the forward slant. */
+export function Bar({ title, line, tone = "must", onClick, end, disabled, type = "button", data }: { title: string; line?: ReactNode; tone?: "must" | "glass"; onClick?: () => void; end?: ReactNode; disabled?: boolean; type?: "button" | "submit"; data?: string }) {
+  const must = tone === "must";
+  return (
+    <button type={type} data-bar={data} disabled={disabled} onClick={onClick} className={`nd-press relative isolate flex min-h-[66px] w-full items-center gap-3 px-4 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white disabled:opacity-50 ${must ? "text-chyron-foreground" : "text-white"}`}>
+      <span aria-hidden className={`absolute inset-0 -z-10 [clip-path:polygon(0_0,100%_0,calc(100%_-_15px)_100%,0_100%)] ${must ? "bg-chyron" : "bg-white/[.24]"}`} />
+      <span className="min-w-0 flex-1">
+        <b className="type-caption gl-26 block whitespace-nowrap">{title}</b>
+        {line && <span className={`mt-1 block text-body-small font-semibold leading-tight ${must ? "opacity-80" : "text-white/85"}`}>{line}</span>}
+      </span>
+      {end && <span className="mr-3 flex-none">{end}</span>}
+    </button>
+  );
+}
+
+/** A sheet from the foot: the browser's own dialog, so the focus, Escape and what's behind it are the browser's to keep. A swipe down on its
+ *  top closes it, as the app's do. */
+export function Sheet({ open, onClose, title, line, children }: { open: boolean; onClose: () => void; title: string; line?: string; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [drag, setDrag] = useState<{ y: number; by: number } | null>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  const top = {
+    onPointerDown: (e: PointerEvent) => {
+      if ((e.target as Element).closest("button")) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setDrag({ y: e.clientY, by: 0 });
+    },
+    onPointerMove: (e: PointerEvent) => drag && setDrag({ ...drag, by: Math.max(0, e.clientY - drag.y) }),
+    onPointerUp: () => {
+      if (drag && drag.by > 70) onClose();
+      setDrag(null);
+    },
+    onPointerCancel: () => setDrag(null),
+  };
+  return (
+    <dialog
+      ref={ref}
+      aria-label={title}
+      data-sheet={open ? title : undefined}
+      onClose={onClose}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+      className="play-sheet dark fixed inset-x-0 bottom-0 top-auto m-0 mx-auto max-h-[88dvh] w-full max-w-[430px] flex-col rounded-t-[14px] bg-card p-0 text-foreground shadow-sheet outline-none open:flex"
+      style={drag ? { transform: `translateY(${drag.by}px)`, transition: "none" } : undefined}
+    >
+      {open && (
+        <>
+          <div {...top} className="flex-none cursor-grab touch-none">
+            <i aria-hidden className="mx-auto mb-1.5 mt-2.5 block h-1 w-10 rounded-full bg-input" />
+            <div className="flex items-start justify-between gap-3 px-4 pb-2.5 pt-1">
+              <div className="min-w-0">
+                <h2 className="type-sheet-title">{title}</h2>
+                {line && <p className="type-sub mt-[5px] font-medium text-muted-foreground">{line}</p>}
+              </div>
+              <button type="button" aria-label="Close" onClick={onClose} className="-mr-2.5 -mt-1.5 grid size-11 flex-none place-items-center rounded-[3px] focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-foreground">
+                <X className="size-5" aria-hidden />
+              </button>
+            </div>
+          </div>
+          <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-[calc(22px+env(safe-area-inset-bottom,0px))]">{children}</div>
+        </>
+      )}
+    </dialog>
+  );
+}
+
+export const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] ?? "th"}`;

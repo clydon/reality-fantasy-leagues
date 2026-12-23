@@ -7,6 +7,8 @@
 //   node scripts/dev-test/call-odds.js --check [--week=<dir>,<sleeper file>]
 //        fitted on weeks 1 to 9 alone, then every call the app would have asked (call-prompt.ts) in weeks 10 to 18, and in a later week's
 //        games: by kind, how sure it was and what came true, its log loss against saying even every time
+//        --averages: asked from what each player had made a game this season before it, in place of the projections (gameyourshow.com/play
+//        has no projections: src/play/averages.ts), by the same fit
 //   node scripts/dev-test/call-odds.js --fit        writes src/lib/sports/call-odds.json, from the whole regular season
 //   node scripts/dev-test/call-odds.js --get-lines  each 2025 game's line, read from ESPN once and kept beside the tape
 //
@@ -67,12 +69,32 @@ function* games(later) {
     const f = path.join(SUMMARIES, `${e.id}.json.gz`);
     if (e.stage !== "regular" || !fs.existsSync(f)) continue;
     weeks[e.week] ??= json(path.join(TAPES, "projections-2025", `${e.week}.json`));
-    yield { event: e.id, set: e.week <= 9 ? "fit" : "check", s: JSON.parse(zlib.gunzipSync(fs.readFileSync(f))), rows: weeks[e.week], line: lines[e.id] };
+    yield { event: e.id, week: e.week, set: e.week <= 9 ? "fit" : "check", s: JSON.parse(zlib.gunzipSync(fs.readFileSync(f))), rows: weeks[e.week], line: lines[e.id] };
   }
   if (!later) return;
   const [dir, sleeper] = later.split(",");
   const rows = json(sleeper);
   for (const f of fs.readdirSync(dir).filter((x) => /^\d+\.json$/.test(x))) yield { event: f.slice(0, -5), set: "later", s: json(path.join(dir, f)), rows, line: null };
+}
+
+/** What everyone had made a game before each game, by its event (--averages): the season's own, week by week. */
+const BEFORE = new Map();
+function learnAverages(all) {
+  const made = new Map();
+  const weeks = new Map();
+  for (const g of all) weeks.set(g.week, [...(weeks.get(g.week) ?? []), g]);
+  for (const [, gs] of [...weeks].sort((a, b) => a[0] - b[0])) {
+    for (const g of gs)
+      BEFORE.set(g.event, Object.values(sport.readBox(g.s).people).flatMap((p) => {
+        const m = made.get(p.id);
+        return m ? [{ id: p.id, name: p.name, side: p.team, position: p.position ?? (m.PYDS / m.n > 50 ? "QB" : null), PYDS: m.PYDS / m.n, RYDS: m.RYDS / m.n, RECYDS: m.RECYDS / m.n }] : [];
+      }));
+    for (const g of gs)
+      for (const p of Object.values(sport.readBox(g.s).people)) {
+        const m = made.get(p.id) ?? { n: 0, PYDS: 0, RYDS: 0, RECYDS: 0 };
+        made.set(p.id, { n: m.n + 1, PYDS: m.PYDS + (p.stats.PYDS ?? 0), RYDS: m.RYDS + (p.stats.RYDS ?? 0), RECYDS: m.RECYDS + (p.stats.RECYDS ?? 0) });
+      }
+  }
 }
 
 /** What the picker's given for a whole game, and the game to grade against. */
@@ -81,7 +103,7 @@ function inputOf(g) {
   const sides = s.header.competitions[0].competitors.map((c) => ({ id: String(c.team.id), short: c.team.name ?? c.team.displayName.split(" ").pop(), abbr: c.team.abbreviation, home: c.homeAway === "home" })).sort((a, b) => Number(a.home) - Number(b.home));
   const l = g.line ?? { spread: s.pickcenter?.[0]?.spread ?? null, total: s.pickcenter?.[0]?.overUnder ?? null };
   const plays = sport.timeline(s).filter((p) => !p.final);
-  return { league: "football/nfl", plays, sides, total: l.total ?? null, homeBy: l.spread != null ? -l.spread : null, projections: playersOf(g.rows, sides.map((x) => ({ id: x.id, abbreviation: x.abbr }))), people: Object.values(sport.readBox(s).people), injuries: g.set === "later" ? readInjuries(s) : [], calls: [] };
+  return { league: "football/nfl", plays, sides, total: l.total ?? null, homeBy: l.spread != null ? -l.spread : null, projections: BEFORE.get(g.event) ?? playersOf(g.rows, sides.map((x) => ({ id: x.id, abbreviation: x.abbr }))), people: Object.values(sport.readBox(s).people), injuries: g.set === "later" ? readInjuries(s) : [], calls: [] };
 }
 
 const TOTAL = (p, sides) => sides.reduce((n, x) => n + (p?.score?.[x.id] ?? 0), 0);
@@ -247,6 +269,7 @@ function check(gs, title) {
   const put = (fit) => Object.assign(FIT.default ?? FIT, fit);
   if (has("check")) {
     put(fitOf(all.filter((g) => g.set === "fit").map((g) => g.r)));
+    if (has("averages")) learnAverages(all.filter((g) => g.week));
     check(all.filter((g) => g.set === "check"), "2025, weeks 10 to 18, from weeks 1 to 9");
     if (all.some((g) => g.set === "later")) check(all.filter((g) => g.set === "later"), "the later week, from weeks 1 to 9 of 2025");
   }
