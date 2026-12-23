@@ -3,7 +3,8 @@
 //
 //   node scripts/dev-test/home-copy.js same --db=restore_<name> --port=<old build> --with=<new build> [--heights=844,667] [--shots=<dir>]
 //       today's Home drawn by both builds on the same copy at the same minute, the whole page, dot for dot; the pictures of one that differs are
-//       kept, with what differs in red. Their Channels switch is put off first
+//       kept, with what differs in red. Their Channels switch is put off first. --pages=tonight,games,episodes,cast,chat,game: those pages of
+//       each show on their Home (--shows=4, a game each; --who=1,2,3) after it; an Episodes page has nothing drawn beside it
 //       (On a fresh copy, run it twice: a first visit can catch a mark up, and the build opened second is without what that takes away)
 //   node scripts/dev-test/home-copy.js look --db=restore_<name> --port=<build> --shots=<dir> [--who=1,2,3] [--heights=844] [--light]
 //       Channels, turned on as they'd turn it on (Settings, Home): every channel of the row in turn, what each says, then the page under
@@ -98,35 +99,51 @@ const differ = (page, a, b) =>
     if (mode === "same") {
       await q("UPDATE user_settings SET hub = NULL");
       const ports = [arg("port", ""), arg("with", "")];
-      for (const [i, p] of people.entries())
-        for (const h of heights) {
+      const kinds = arg("pages", "").split(",").filter(Boolean);
+      const whom = arg("who", "").split(",").filter(Boolean).map(Number);
+      for (const [i, p] of people.entries()) {
+        if (whom.length && !whom.includes(i + 1)) continue;
+        const pages = [["Home", "/home"]];
+        if (kinds.length) {
+          const home = await (await fetch(`${at(ports[0])}/api/me/home`, { headers: { cookie: `better-auth.session_token=${await signIn(p.id)}` } })).json();
+          for (const s of home.shows.slice(0, Number(arg("shows", "4")))) {
+            const id = s.seasonId ?? s.id;
+            const game = (await q("SELECT l.id FROM leagues l JOIN league_memberships m ON m.league_id = l.id JOIN shows s ON s.slug = l.settings->>'showId' JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason' WHERE l.deleted_at IS NULL AND m.user_id = $1 AND ss.id = $2 ORDER BY l.id LIMIT 1", [p.id, id]))[0]?.id;
+            for (const k of kinds) if (k !== "game" || game) pages.push([`show ${home.shows.indexOf(s) + 1}, ${k}`, k === "game" ? `/show/${id}/game/${game}` : `/show/${id}/${k}`]);
+          }
+        }
+        for (const [name, path_] of pages) for (const h of heights) {
+          const what = name === "Home" ? "" : `${name}, `;
           // One minute for both, so "in 3 minutes" and a loop's place are the same on each.
           const now = Date.now();
           const got = [];
           for (const port of ports) {
             const b = await phone(p.id, port, h, { motion: "reduce" });
             await b.page.clock.setFixedTime(now);
-            await b.page.goto(`${at(port)}/home`, { waitUntil: "load" });
+            await b.page.context().addCookies([{ name: "gys_beside", value: "off", url: at(port) }]);
+            await b.page.goto(`${at(port)}${path_}`, { waitUntil: "load" });
             await settled(b.page, b.quiet);
             // All the way down and back, so whatever loads as it's reached is there.
             const long = await b.page.evaluate(() => document.documentElement.scrollHeight);
             for (let y = 0; y < long; y += h) { await b.page.evaluate((v) => scrollTo(0, v), y); await b.page.waitForTimeout(80); }
             await b.page.evaluate(() => scrollTo(0, 0));
             await settled(b.page, b.quiet);
-            got.push({ words: await b.page.evaluate(() => document.body.innerText), first: await b.page.screenshot(), whole: await b.page.screenshot({ fullPage: true }), hub: await b.page.locator("[data-hub]").getAttribute("data-hub"), errors: b.errors });
+            got.push({ words: await b.page.evaluate(() => document.body.innerText), first: await b.page.screenshot(), whole: await b.page.screenshot({ fullPage: true }), hub: name === "Home" ? await b.page.locator("[data-hub]").getAttribute("data-hub") : name, errors: b.errors });
             if (got.length === 2) {
-              say(got[0].words === got[1].words, `person ${i + 1}, ${h}: the same words (${got[0].words.length} letters; ${got[0].hub}, ${got[1].hub})`);
+              const [was, is] = got.map((g) => g.words.split(NL));
+              say(got[0].words === got[1].words, `person ${i + 1}, ${what}${h}: the same words (${got[0].words.length} letters; ${got[0].hub}, ${got[1].hub})${got[0].words === got[1].words ? "" : `: gone ${JSON.stringify(was.filter((x) => !is.includes(x)).slice(0, 6))}, new ${JSON.stringify(is.filter((x) => !was.includes(x)).slice(0, 6))}`}`);
               for (const k of ["first", "whole"]) {
                 const d = await differ(b.page, got[0][k], got[1][k]);
                 // A scaled picture's edge can round a few dots another way from one drawing to the next, on one build too.
-                say(d.n >= 0 && d.n < 300, `person ${i + 1}, ${h}, ${k === "first" ? "the first view" : `the whole page, ${long} px`}: ${d.n === 0 ? "the same picture" : d.n > 0 && d.n < 300 ? `the same picture, but for ${d.n} dots on a picture's edge` : d.size ? `sizes ${d.size}` : `${d.n} dots differ, ${d.top} to ${d.foot} px down`}`);
-                if (d.n) for (const [n, png] of [["old", got[0][k]], ["new", got[1][k]], ["diff", d.png && Buffer.from(d.png, "base64")]]) if (png) fs.writeFileSync(path.join(SHOTS, `same-p${i + 1}-${h}-${k}-${n}.png`), png);
+                say(d.n >= 0 && d.n < 300, `person ${i + 1}, ${what}${h}, ${k === "first" ? "the first view" : `the whole page, ${long} px`}: ${d.n === 0 ? "the same picture" : d.n > 0 && d.n < 300 ? `the same picture, but for ${d.n} dots on a picture's edge` : d.size ? `sizes ${d.size}` : `${d.n} dots differ, ${d.top} to ${d.foot} px down`}`);
+                if (d.n) for (const [n, png] of [["old", got[0][k]], ["new", got[1][k]], ["diff", d.png && Buffer.from(d.png, "base64")]]) if (png) fs.writeFileSync(path.join(SHOTS, `same-p${i + 1}-${name === "Home" ? "" : `${name.replace(/\W+/g, "-")}-`}${h}-${k}-${n}.png`), png);
               }
-              say(got[1].errors.length <= got[0].errors.length, `person ${i + 1}, ${h}: no error the old one hasn't (${got[1].errors.length})${got[1].errors.length > got[0].errors.length ? ` ${got[1].errors[0]}` : ""}`);
+              say(got[1].errors.length <= got[0].errors.length, `person ${i + 1}, ${what}${h}: no error the old one hasn't (${got[1].errors.length})${got[1].errors.length > got[0].errors.length ? ` ${got[1].errors[0]}` : ""}`);
             }
             await b.close();
           }
         }
+      }
     } else if (mode === "walk") {
       const port = arg("port", "");
       for (const n of arg("who", people.map((_, i) => i + 1).join(",")).split(",").map(Number)) {
