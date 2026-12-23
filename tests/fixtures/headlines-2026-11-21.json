@@ -1,5 +1,5 @@
 {
-  "_about": "The one-time headline ask's answer for production's 25 write-ups (backups/prod-2026-11-21), written 2026-11-23 from each write-up's own words, at most 45 characters (recap-text.ts HEADLINE_MAX), naming who left (a finale: who won), no semicolons. Apply with: node scripts/headlines-once.js apply scripts/headlines-once.prod-answer.json --db=<production url>, once migration 0456 is live and the user says so.",
+  "_about": "The one-time headline ask's answer for the 25 write-ups saved before headlines (migration 0456), written 2026-11-23 from each write-up's own words, at most 45 characters (recap-text.ts HEADLINE_MAX), naming who left (a finale: who won), no semicolons. tests/episode-recaps.test.js reads it. The script that asked and applied it (scripts/headlines-once.js) is in git until 2026-12-23.",
   "headlines": [
     {
       "id": "207789eb-bcdf-41f1-80ae-03678808c6c5:1",

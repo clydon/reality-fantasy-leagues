@@ -22,7 +22,7 @@
 //
 // `--before` shoots today's page: run it with src/ stashed (`git stash push -- src/`, then `git stash pop`).
 // Headlines (migration 0456): ZT Survivor's Ep 6 and ZT Yacht's Ep 2 get one (made up); ZT Yacht's Ep 1 has none, so story-short
-// shows "In this episode" without one. The real Survivor 51's come from scripts/headlines-once.js on the local copy.
+// shows "In this episode" without one. The real Survivor 51's come with the local copy of production.
 //
 //   npm run dev   (BASE= for another server)
 //   node scripts/dev-test/story-writeup.js up        bring the fixtures and write-ups up (night-fixture watched, crew-fixture)
