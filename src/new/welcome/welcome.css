@@ -229,9 +229,9 @@
 .lp-final .lp-btn.ink{background:var(--chyron-foreground);color:#fff}
 .lp-final .lp-btn.out{background:transparent;outline:1.5px solid var(--chyron-foreground);color:var(--chyron-foreground)}
 .lp-foot{padding:32px var(--lpg) 120px;color:var(--muted-foreground);font-size:13px}
-.lp-foot nav{display:flex;flex-wrap:wrap;gap:16px;margin:16px 0}
-.lp-foot nav a{color:var(--muted-foreground);text-decoration:none}
-.lp-foot .legal{font-size:11px;line-height:1.6;border-top:1px solid var(--border);padding-top:16px}
+.lp-foot nav{display:flex;flex-wrap:wrap;gap:0 20px;margin:12px 0}
+.lp-foot nav a{display:flex;align-items:center;min-height:44px;color:var(--muted-foreground);text-decoration:none}
+.lp-foot .legal{display:grid;gap:8px;max-width:62ch;font-size:13px;line-height:1.5;text-wrap:pretty;border-top:1px solid var(--border);padding-top:16px}
 
 .lp-up{opacity:0;transform:translateY(22px);transition:opacity .7s var(--ease),transform .8s var(--ease)}
 .lp-up.in{opacity:1;transform:none}
