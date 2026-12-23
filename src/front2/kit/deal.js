@@ -1,6 +1,6 @@
 // One cast dealing itself into every kind of game: twelve people, and a place for each of them in each. Between two games they walk from one place to the next,
 // as far as you've scrolled. Real faces where the season's over (Survivor 49), the shape of somebody where there's no picture we may use.
-import { both, clamp, fade, make, mix, put, reduce, src } from "./kit.js";
+import { both, clamp, fade, make, mix, put, reduce, src, wideScreen } from "./kit.js";
 import { face } from "./shows.js";
 
 /** Four people from behind or in front, by their shape: on the couch, in a show we've no picture of. [path, left, width] in a 210-tall drawing. */
@@ -29,9 +29,9 @@ export const GAMES = [
   {
     id: "pool", name: "Survival pool", line: "Say who’s safe this week. Get it wrong and you’re out.",
     at(i, w, h) {
-      if (i === 4) return { x: w / 2, y: h * 0.36, s: Math.min(w * 0.5, h * 0.5) / W0, tag: "Safe", z: 20 };
+      if (i === 4) return { x: w / 2, y: h * 0.36, s: Math.min(w * 0.5, h * 0.5) / W0, tag: "Your pick", z: 20 };
       const past = [1, 7, 9].indexOf(i);
-      if (past >= 0) return { x: w * (0.18 + past * 0.32), y: h * 0.84, s: Math.min(w * 0.24, h * 0.22) / W0, tag: "✓", z: 10 };
+      if (past >= 0) return { x: w * (0.18 + past * 0.32), y: h * 0.84, s: Math.min(w * 0.24, h * 0.22) / W0, tag: ["Maya", "Dev", "Riley"][past], z: 10 };
       return { x: w * (i % 2 ? 1.12 : -0.12), y: h * (0.15 + (i % 5) * 0.16), s: 0.6, o: 0 };
     },
   },
@@ -72,19 +72,20 @@ export const GAMES = [
 /** A place in the bracket: four rounds across, eight down to one. */
 function slot(round, n, w, h) {
   const rows = 8 / 2 ** round;
-  const s = [0.42, 0.5, 0.62, 1.05][round] * Math.min(1, w / 370, h / 400);
+  const s = [0.5, 0.58, 0.7, 1.15][round] * Math.min(wideScreen() ? 1.5 : 1, w / 370, h / 400);
   return { x: w * [0.09, 0.34, 0.6, 0.86][round], y: (h * (n + 0.5)) / rows, s };
 }
 
-/** Puts them in a box and says how to move them. `faces`: twelve pictures, or none for shapes. */
-export function deal(box, { faces = null, squares, colour, games = GAMES, now = false }) {
+/** Puts them in a box and says how to move them. `faces`: twelve pictures, or none for shapes. Or `sets`: twelve pieces of markup a set, for games that aren't all
+ *  on one show: a game says which (`set`), and a card whose set changes on the way turns over as it goes. */
+export function deal(box, { faces = null, sets = null, squares, colour, games = GAMES, now = false }) {
   box.classList.add("d-box");
   box.innerHTML = `<svg class="d-lines" aria-hidden="true"></svg><div class="d-heads">${["you", "maya", "dev"].map((p, i) => `<span>${face(p, 34)}<b class="num" data-to="${[31, 24, 19][i]}">0</b></span>`).join("")}</div>`;
   const toks = Array.from({ length: 12 }, (_, i) => {
-    const t = make(`<div class="d-tok"><i class="d-plate"></i><span class="d-who">${faces ? `<img ${now ? `src="${faces[i]}"` : src(faces[i])} alt="">` : ""}${pal(i * 7 + (i >> 2))}</span><i class="d-dim"></i><span class="d-sq"><b></b></span><i class="d-back"></i><em class="d-tag cap"></em></div>`);
+    const t = make(`<div class="d-tok"><i class="d-plate"></i><span class="d-who">${sets ? sets.map((s, k) => `<span data-set="${k}" hidden>${s[i] ?? ""}</span>`).join("") : faces ? `<img ${now ? `src="${faces[i]}"` : src(faces[i])} alt="">` : ""}${sets ? "" : pal(i * 7 + (i >> 2))}</span><i class="d-dim"></i><span class="d-sq"><b></b></span><i class="d-back"></i><em class="d-tag cap"></em></div>`);
     box.append(t);
-    const [plate, , dim, sq, back, tag] = t.children;
-    return { el: t, plate, dim, sq, back, tag };
+    const [plate, who, dim, sq, back, tag] = t.children;
+    return { el: t, plate, dim, sq, back, tag, sets: sets ? [...who.children] : null, set: -1 };
   });
   const lines = box.querySelector(".d-lines");
   const heads = box.querySelector(".d-heads");
@@ -125,7 +126,15 @@ export function deal(box, { faces = null, squares, colour, games = GAMES, now = 
       const arc = Math.sin(g * Math.PI);
       // Face down is a card's back: it turns on its middle.
       const down = mix(p.down ?? 0, q.down ?? 0, g);
-      put(k.el, { x: mix(p.x, q.x, g) - W0 / 2, y: mix(p.y, q.y, g) - H0 / 2 - arc * 34, s: mix(p.s, q.s, g) * (1 + arc * 0.08), sx: down > 0 && down < 1 ? Math.max(0.03, Math.abs(Math.cos(down * Math.PI))) : 1, r: mix(p.r ?? 0, q.r ?? 0, g) + arc * (i % 2 ? 7 : -7), o: mix(p.o ?? 1, q.o ?? 1, g) });
+      const over = sets && games[a].set != null && games[b].set != null && games[a].set !== games[b].set;
+      if (k.sets) {
+        const set = (g > 0.5 ? games[b].set : games[a].set) ?? k.set;
+        if (k.set !== set) {
+          k.set = set;
+          k.sets.forEach((x, m) => (x.hidden = m !== set));
+        }
+      }
+      put(k.el, { x: mix(p.x, q.x, g) - W0 / 2, y: mix(p.y, q.y, g) - H0 / 2 - arc * 34, s: mix(p.s, q.s, g) * (1 + arc * 0.08), sx: down > 0 && down < 1 ? Math.max(0.03, Math.abs(Math.cos(down * Math.PI))) : over && g > 0 && g < 1 ? Math.max(0.03, Math.abs(Math.cos(g * Math.PI))) : 1, r: mix(p.r ?? 0, q.r ?? 0, g) + arc * (i % 2 ? 7 : -7), o: mix(p.o ?? 1, q.o ?? 1, g) });
       fade(k.back, Number(down > 0.5));
       fade(k.plate, mix(p.plate ?? 1, q.plate ?? 1, g));
       fade(k.dim, mix(p.dim ?? 0, q.dim ?? 0, g));

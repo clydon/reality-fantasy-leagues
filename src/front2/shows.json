@@ -137,7 +137,21 @@
     {
      "n": 5,
      "from": "2026-09-17",
-     "to": "2026-11-19"
+     "to": "2026-11-19",
+     "cast": [
+      "a/cast/traitors-5/0.webp",
+      "a/cast/traitors-5/1.webp",
+      "a/cast/traitors-5/2.webp",
+      "a/cast/traitors-5/3.webp",
+      "a/cast/traitors-5/4.webp",
+      "a/cast/traitors-5/5.webp",
+      "a/cast/traitors-5/6.webp",
+      "a/cast/traitors-5/7.webp",
+      "a/cast/traitors-5/8.webp",
+      "a/cast/traitors-5/9.webp",
+      "a/cast/traitors-5/10.webp",
+      "a/cast/traitors-5/11.webp"
+     ]
     },
     {
      "n": 6,
@@ -263,6 +277,7 @@
    "name": "Survivor",
    "kind": "competition",
    "front": 7,
+   "turn": 3,
    "seasons": [
     {
      "n": 50,
@@ -272,7 +287,21 @@
     {
      "n": 51,
      "from": "2026-09-23",
-     "to": "2026-12-16"
+     "to": "2026-12-16",
+     "cast": [
+      "a/cast/survivor-51/0.webp",
+      "a/cast/survivor-51/1.webp",
+      "a/cast/survivor-51/2.webp",
+      "a/cast/survivor-51/3.webp",
+      "a/cast/survivor-51/4.webp",
+      "a/cast/survivor-51/5.webp",
+      "a/cast/survivor-51/6.webp",
+      "a/cast/survivor-51/7.webp",
+      "a/cast/survivor-51/8.webp",
+      "a/cast/survivor-51/9.webp",
+      "a/cast/survivor-51/10.webp",
+      "a/cast/survivor-51/11.webp"
+     ]
     },
     {
      "n": 52,
@@ -382,20 +411,6 @@
      41,
      "I KNEW IT"
     ]
-   ],
-   "cast": [
-    "a/cast/survivor-49/savannah-louie.webp",
-    "a/cast/survivor-49/jawan-pitts.webp",
-    "a/cast/survivor-49/sophi-balerdi.webp",
-    "a/cast/survivor-49/steven-ramm.webp",
-    "a/cast/survivor-49/mc-chukwujekwu.webp",
-    "a/cast/survivor-49/alex-moore.webp",
-    "a/cast/survivor-49/rizo-velovic.webp",
-    "a/cast/survivor-49/kristina-mills.webp",
-    "a/cast/survivor-49/nate-moore.webp",
-    "a/cast/survivor-49/sage-ahrens-nichols.webp",
-    "a/cast/survivor-49/jason-treul.webp",
-    "a/cast/survivor-49/shannon-fairweather.webp"
    ]
   },
   {
@@ -620,11 +635,11 @@
   },
   {
    "key": "nfl",
-   "name": "The Big Game",
+   "name": "NFL Sundays",
    "kind": "sport",
    "lines": [
-    "The Big",
-    "Game"
+    "NFL",
+    "Sundays"
    ],
    "seasons": [
     {
@@ -1727,7 +1742,21 @@
     {
      "n": 39,
      "from": "2026-09-30",
-     "to": "2026-12-09"
+     "to": "2026-12-09",
+     "cast": [
+      "a/cast/amazingrace-39/0.webp",
+      "a/cast/amazingrace-39/1.webp",
+      "a/cast/amazingrace-39/2.webp",
+      "a/cast/amazingrace-39/3.webp",
+      "a/cast/amazingrace-39/4.webp",
+      "a/cast/amazingrace-39/5.webp",
+      "a/cast/amazingrace-39/6.webp",
+      "a/cast/amazingrace-39/7.webp",
+      "a/cast/amazingrace-39/8.webp",
+      "a/cast/amazingrace-39/9.webp",
+      "a/cast/amazingrace-39/10.webp",
+      "a/cast/amazingrace-39/11.webp"
+     ]
     }
    ],
    "art": {
@@ -1978,21 +2007,129 @@
    "key": "challenge",
    "name": "The Challenge",
    "kind": "competition",
+   "turn": 4,
    "seasons": [
     {
      "n": 42,
      "from": "2026-08-05",
-     "to": "2026-10-28"
+     "to": "2026-10-28",
+     "cast": [
+      "a/cast/challenge-42/0.webp",
+      "a/cast/challenge-42/1.webp",
+      "a/cast/challenge-42/2.webp",
+      "a/cast/challenge-42/3.webp",
+      "a/cast/challenge-42/4.webp",
+      "a/cast/challenge-42/5.webp",
+      "a/cast/challenge-42/6.webp",
+      "a/cast/challenge-42/7.webp",
+      "a/cast/challenge-42/8.webp",
+      "a/cast/challenge-42/9.webp",
+      "a/cast/challenge-42/10.webp",
+      "a/cast/challenge-42/11.webp"
+     ]
     }
    ],
    "art": {
-    "poster": "a/challenge.small.webp"
+    "poster": "a/challenge.small.webp",
+    "near": "a/challenge.near.s.webp",
+    "nearWide": "a/challenge.near.webp",
+    "far": "a/challenge.far.webp",
+    "wide": "a/challenge.wide.webp",
+    "size": [
+     2138,
+     1080
+    ],
+    "at": [
+     0.2652,
+     0.0565,
+     0.4995,
+     0.9435
+    ],
+    "over": 0
    },
    "look": {
-    "c": "#1d4eaf",
-    "deep": "#080d17",
-    "glow": "#9ab8f4"
-   }
+    "c": "#1c78a8",
+    "deep": "#04121b",
+    "glow": "#7fdcff"
+   },
+   "lines": [
+    "The",
+    "Challenge"
+   ],
+   "who": "challengers",
+   "one": "challenger",
+   "ask": "Who goes home tonight?",
+   "gone": "Sent home",
+   "score": [
+    [
+     "+5",
+     "Wins the daily"
+    ],
+    [
+     "+5",
+     "Comes back from elimination"
+    ],
+    [
+     "+3",
+     "Says the name out loud"
+    ],
+    [
+     "+1",
+     "Yells from the sideline"
+    ],
+    [
+     "−6",
+     "Sent home"
+    ]
+   ],
+   "bingo": [
+    "A helicopter",
+    "“I’m coming for you”",
+    "Someone’s partner quits",
+    "A truck, moving",
+    "Yelling at a bar",
+    "Water, very cold",
+    "An old grudge",
+    "The whole house votes",
+    "A bus ride home"
+   ],
+   "say": [
+    "Draft two each. If yours wins an elimination, steal one of mine",
+    "Winner takes one",
+    "Draft two · an elimination steals one"
+   ],
+   "chat": [
+    [
+     "dev",
+     4,
+     "why is it always trucks"
+    ],
+    [
+     "r",
+     13,
+     "he said the name. HE SAID THE NAME"
+    ],
+    [
+     "maya",
+     22,
+     "she has been waiting six seasons for this"
+    ],
+    [
+     "riley",
+     31,
+     "I would simply let go"
+    ],
+    [
+     "r",
+     32,
+     "nobody asked you to look down"
+    ],
+    [
+     "dev",
+     46,
+     "pack your bags. all of them"
+    ]
+   ]
   },
   {
    "key": "housewives",

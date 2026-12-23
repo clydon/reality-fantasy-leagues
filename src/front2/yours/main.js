@@ -4,7 +4,8 @@ import { $, $$, between, both, clamp, during, fade, go, make, mix, out, put, red
 import { GAMES as ALL, deal } from "../kit/deal.js";
 import { SAYINGS, doors, follow, match, night, talk, typed } from "../kit/pieces.js";
 import { KINDS, anyShow, face, ours } from "../kit/shows.js";
-import { lineup, standing } from "./lead.js";
+import { side } from "../kit/marks.js";
+import { castOf, lineup, standing } from "./lead.js";
 import { set, stage, world, worlds } from "./world.js";
 
 const H = () => worlds.clientHeight;
@@ -20,7 +21,7 @@ const today = (/on=(\d{4}-\d\d-\d\d)/.exec(location.search) ?? [])[1] ?? `${d.ge
 /** A show with everything the page says of one: its own words, else its kind's. */
 function dress(s) {
   const at = s.any ? null : standing(s, today);
-  return { ...KINDS[s.kind ?? "contest"], ...s, c: s.look?.c ?? s.colour, deep: s.look?.deep ?? s.deep, glow: s.look?.glow ?? s.glow, lines: s.lines ?? anyShow(s.name).lines, at, when: at && at.is !== "fresh" ? at.says : "" };
+  return { ...KINDS[s.kind ?? "contest"], ...s, cast: castOf(s), c: s.look?.c ?? s.colour, deep: s.look?.deep ?? s.deep, glow: s.look?.glow ?? s.glow, lines: s.lines ?? anyShow(s.name).lines, at, when: at && at.is !== "fresh" ? at.says : "" };
 }
 const list = JSON.parse($("#shows").textContent).shows.map(dress);
 const lead = lineup(list, today);
@@ -38,13 +39,26 @@ const next = (want = () => true) => {
   return s;
 };
 const show = {};
+/** Photos are of people: a team's a row of them, every face whole, and whose it is at its head. Letters have no card behind them, and one that's out is fainter. */
+const OWN = {
+  teams(i, w, h) {
+    const [team, k] = [i % 3, Math.floor(i / 3)];
+    const [cw, rh] = [(w - 62) / 4, h / 3];
+    return { x: 62 + (k + 0.5) * cw, y: (team + 0.5) * rh, s: Math.min(cw - 7, (rh - 9) / 1.18) / 100, z: 2 };
+  },
+  bracket(...a) {
+    const p = ALL[3].at(...a);
+    return mine ? p : { ...p, plate: 0, dim: 0, o: (p.o ?? 1) * (p.dim ? 0.8 : 1) };
+  },
+};
+const PLAYS = ALL.map((g, i) => ({ ...g, at: OWN[g.id] ?? g.at, set: [0, 1, 2, 3, null, 0][i] }));
 const GAMES = wide
-  ? [...ALL.slice(0, 5), { ...ALL[5], at(i, w, h) {
+  ? [...PLAYS.slice(0, 5), { ...PLAYS[5], at(i, w, h) {
       // On a computer the people go all the way round the number, not only round the side they play on.
       const a = (i / 12) * Math.PI * 2 + 0.26;
       return { x: innerWidth / 2 - $(".y-deal").offsetLeft + Math.cos(a) * innerWidth * 0.43, y: h / 2 + Math.sin(a) * h * 0.56, s: 0.9, r: Math.cos(a) * 9 };
     } }]
-  : ALL;
+  : PLAYS;
 function plan() {
   used.clear();
   const only = (s) => mine ?? s;
@@ -52,20 +66,29 @@ function plan() {
   const has = (k) => (s) => s.kind === k;
   const soon = lead.find((s) => s.at.is === "soon" && s.score !== KINDS[s.kind].score) ?? lead.find((s) => s.at.is === "soon");
   if (soon) used.add(soon.key);
-  const cast = lead.find((s) => s.cast);
-  if (cast) used.add(cast.key);
+  // Whoever's in a game is somebody: a show whose people we can show, a different one each time.
+  const cast = lead.filter((s) => s.cast && s.key !== soon?.key).sort((a, b) => (a.turn ?? 9) - (b.turn ?? 9)).slice(0, 3);
+  cast.forEach((s) => used.add(s.key));
+  const sides = lead.find((s) => s.kind === "sport");
   show.made = only(ownOf(NOTIN));
   show.along = only(next(has("drama")));
   show.pace = only(next((s) => s.at.is === "on" && s.kind !== "sport"));
   show.night = only(next((s) => s.kind === "baking" || s.kind === "competition"));
   show.typed = only(next(has("comedy")));
-  show.games = [only(cast ?? next()), only(next(has("competition"))), only(next(has("dating"))), only(next()), only(next())];
+  show.games = [only(cast[0]), only(cast[1] ?? cast[0]), only(cast[2] ?? cast[0]), only(sides), only(next(has("dating")))];
   show.soon = mine ? (mine.at?.is === "soon" ? mine : null) : (soon ?? null);
   show.end = mine;
 }
 
 // ---------- what each part says of its show ----------
 
+/** Eight sides for the bracket, where its eight stand (deal.js), Denver yours. */
+const EIGHT = { 0: "BUF", 1: "KC", 5: "DET", 10: "GB", 9: "BAL", 7: "SF", 2: "PHI", 4: "DEN" };
+/** Who's on the cards, a set a game: this season's cast, each photo in its frame; the sides; or, for a show whose cast we've not been given, twelve numbers. */
+const setsOf = () => {
+  const people = (s) => (s.cast ? s.cast.map((u) => `<img class="d-photo" ${src(u)} alt="">`) : Array.from({ length: 12 }, (_, i) => `<b class="d-no wide">${i + 1}</b>`));
+  return [people(show.games[0]), people(show.games[1]), people(show.games[2]), mine ? people(mine) : Array.from({ length: 12 }, (_, i) => (EIGHT[i] ? side(EIGHT[i]) : ""))];
+};
 let table;
 let chat;
 let said = 0;
@@ -91,8 +114,7 @@ function say() {
     $("[data-days]", soon).textContent = show.soon.at.days;
     $("h2", soon).classList.toggle("long", show.soon.name.length > 12);
   }
-  // Real faces for a show whose people we may show, shapes in its own colours for the rest.
-  table = deal($(".y-deal"), { faces: show.games.find((s) => s.cast)?.cast ?? null, squares: show.games[4].bingo, games: GAMES });
+  table = deal($(".y-deal"), { sets: setsOf(), squares: show.games[4].bingo, games: GAMES });
   const art = $(".s-art");
   $("img", art)?.remove();
   const a = show.typed.art;
@@ -179,7 +201,7 @@ const SPAN = 5.25;
 const games = (p) => {
   const t = p * SPAN;
   table?.run(Math.min(t, 5));
-  $(".y-deal").classList.toggle("shapes", !show.games[Math.min(4, Math.round(Math.max(0, t - 0.2)))].cast);
+
   kinds.forEach((k, i) => {
     const d = t - i;
     put(k, { y: d > 0 ? mix(0, -30, between(d, 0.5, 0.74)) : mix(30, 0, between(d, -0.26, -0.02)), o: i === 0 && d < 0.5 ? 1 : during(d, -0.26, -0.04, 0.5, 0.72) });
@@ -188,6 +210,7 @@ const games = (p) => {
 };
 
 const halves = $$(".m-half");
+halves.forEach((b) => ($(".m-mark", b).innerHTML = side(b.dataset.side)));
 const sport = (p, px) => {
   // The two sides come in from their own ends and meet.
   const t = out(clamp((px + innerHeight * 0.75) / (innerHeight * 0.95)));
@@ -250,7 +273,7 @@ function hero(s) {
   return Promise.race([near?.decode ? near.decode().catch(() => {}) : null, new Promise((r) => setTimeout(r, 900))]).then(() => stops[0].show === s && (come(), page.draw(scrollY)));
 }
 let unset = false;
-const side = wide ? 0 : -innerWidth * 0.3;
+const aside = wide ? 0 : -innerWidth * 0.3;
 const stops = [
   { id: "hero", show: lead[0], at: () => 0, world: () => heroes, pose(p, s) {
     if (unset && heroes.offsetParent !== null) {
@@ -264,12 +287,12 @@ const stops = [
 function lay() {
   stops.length = 2;
   const add = (id, s, pose, at = top(id)) => stops.push({ id, show: s, at, pose });
-  add("made", show.made, () => ({ x: side, y: wide ? 0 : H() * 0.05, veil: 0.3, far: 1.06 }));
+  add("made", show.made, () => ({ x: show.made.art?.near ? aside : 0, o: show.made.art?.near ? 1 : 0.5, y: wide ? 0 : H() * 0.05, veil: 0.3, far: 1.06 }));
   add("pace", show.pace, (p) => ({ x: wide ? -innerWidth * 0.06 : 0, y: wide ? 0 : -H() * 0.02, s: mix(1, 1.07, p), foot: 0.8 }));
   add("along", show.along, (p) => ({ x: wide ? 0 : innerWidth * 0.1, s: mix(1.02, 1.14, p), veil: 0.22 }));
   add("night", show.night, () => ({ x: 0, y: wide ? 0 : -H() * 0.2, veil: 0.1 }));
   if (show.soon) add("soon", show.soon, (p) => ({ x: wide ? 0 : innerWidth * 0.16, s: mix(1, 1.05, p), veil: 0.12 }));
-  show.games.forEach((s, i) => add(`games${i}`, s, () => ({ x: wide ? 0 : innerWidth * 0.2, o: 0.34, veil: 0.72 }), i ? () => top("games")() + ((part("games").offsetHeight - innerHeight) * (i - 0.06)) / SPAN + innerHeight * 0.36 : top("games")));
+  show.games.forEach((s, i) => add(`games${i}`, s, () => ({ x: wide ? 0 : innerWidth * 0.2, o: s.art?.near ? 0.34 : 0, veil: 0.72 }), i ? () => top("games")() + ((part("games").offsetHeight - innerHeight) * (i - 0.06)) / SPAN + innerHeight * 0.36 : top("games")));
   add("typed", show.typed, () => ({ x: wide ? -innerWidth * 0.3 : innerWidth * 0.1, o: 0.3, veil: 0.74 }));
   add("sport", { ...lead[0], c: "#123", deep: "#07080c", glow: "#fff", kind: "sport", lines: [], art: null, when: "", name: "Any game" }, () => ({ o: 0 }));
   add("couch", { ...lead[0], c: "#31406e", deep: "#0a0e1a", glow: "#a9b8e8", kind: "sport", lines: [], art: null, when: "", name: "Any show" }, () => ({ veil: 0 }));

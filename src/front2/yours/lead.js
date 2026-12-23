@@ -20,6 +20,9 @@ export function standing(show, today) {
   return { is: "any", says: "" };
 }
 
+/** Who's in it: the latest season's that we have a whole cast's photos of, never an older one's. */
+export const castOf = (show) => [...(show.seasons ?? [])].sort((a, b) => (a.from < b.from ? 1 : -1)).find((s) => s.cast?.length >= 12)?.cast ?? null;
+
 /** The shows with a picture that fills a screen, in the order the page meets them: on now and starting soon by turns, one with no season every fourth, and
  *  never two of a kind together where that can be helped. */
 export function lineup(shows, today) {
@@ -39,6 +42,11 @@ export function lineup(shows, today) {
     const near = out.slice(-2).map((s) => s.kind);
     const at = Math.max(0, left[want].findIndex((s) => !near.includes(s.kind)));
     out.push(...left[want].splice(at, 1));
+  }
+  // One that has to be early is (`turn`: 3 is third), whatever's on.
+  for (const s of out.filter((x) => x.turn).sort((a, b) => a.turn - b.turn)) {
+    out.splice(out.indexOf(s), 1);
+    out.splice(s.turn - 1, 0, s);
   }
   return out;
 }

@@ -18,7 +18,8 @@ and fails when there'd be nothing on now or starting within a month.
       "seasons": [                       // only what's on, coming, or over within a year; oldest first
         { "n": 5, "from": "2026-09-17", "to": "2026-11-19" },   // over: "to" is its last regular episode, and only a season that's over has one
         { "n": 6, "from": "2027-01-14",                          // on or coming
-          "dates": ["2027-01-14", "2027-01-21"] }                // every regular episode's date that's known; never a special's
+          "dates": ["2027-01-14", "2027-01-21"],                 // every regular episode's date that's known; never a special's
+          "cast": ["a/cast/traitors-6/0.webp"] }                 // twelve of who's in it, each photo as it is, about 210 by 248. Never how any of them did
       ],
 
       // Its picture, the best there is: a cut-out, else its poster stands in the person's place, else shapes in its colours.
@@ -43,7 +44,7 @@ and fails when there'd be nothing on now or starting within a month.
       "bingo": ["A dramatic cape"],      // nine, under 22 letters
       "say": ["Two of us are secretly traitors…", "Secret Traitors", "Pick three · two of you are lying"], // a game as typed; its name; how it goes
       "chat": [["dev", 6, "count the chairs at breakfast"]], // six: maya, dev, riley, sam or r (Reddit); the minute; the words
-      "cast": ["a/cast/…webp"]           // twelve square cut-outs, only of a season that's over for a year
+      "turn": 3                          // always third on the first screen, whatever's on. Only for the few that must be early
     }
   ]
 }
@@ -53,6 +54,9 @@ and fails when there'd be nothing on now or starting within a month.
 final, and called Survivor 51 running a week after its own. *On now*: a season that isn't over, with an episode in the last eight days or the next. *Back January 7*: one that's
 begun, and its next is further off than that. *Starting soon*: its first night is within ten weeks. *Just finished*: its last was less than sixty days ago. Anything else is a show
 with no season said. Leading: on now and starting soon by turns, a show of another kind each time; one with no season every third. When nothing's on or coming, shows by name alone.
+
+**Whose faces:** the latest season's that has twelve photos, by its dates, never an older one's: a season that's coming takes over the day its cast is in the file. A game that
+needs people only ever has a show with some. A show with none is named, typed, on the wall, or leads a part that needs no faces; one nobody's told us about stands as its initials.
 
 **What may not be in it:** a result, a winner, who's out, or anybody's fate on a season that's on or just finished. Chat and bingo are what always happens, never what did.
 Friends' and Reddit's lines are made up, and the page says so.

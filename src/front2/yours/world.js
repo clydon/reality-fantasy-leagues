@@ -1,7 +1,7 @@
 // The shows' worlds, behind the whole page: each one's picture, its name and its people, each at its own depth. The page is a row of stops, each a show's, and
 // the next show's world comes in over the last on the house's slant, exactly as far as you've scrolled.
 import { $, $$, both, clamp, fade, make, mix, put, reduce, wideScreen } from "../kit/kit.js";
-import { pal } from "../kit/deal.js";
+import { own, side } from "../kit/marks.js";
 
 export const worlds = $(".worlds");
 
@@ -15,7 +15,7 @@ function fit(el, width, most) {
   el.style.fontSize = `${size}px`;
   return size;
 }
-/** `s`: a show as main.js dresses it. Its people are its cut-out; a show with none has shapes in its own light, and a game has the stadium. */
+/** `s`: a show as main.js dresses it. Its people are its cut-out; a show we've no picture of stands as its own initials, and a game as its two sides. */
 export function world(s) {
   const a = s.art ?? {};
   const far = wide ? a.wide : a.far;
@@ -24,7 +24,7 @@ export function world(s) {
     ${far ? `<img class="w-far" src="${far}" alt="">` : `<div class="w-far w-beams"></div>`}
     <div class="w-light"></div>
     <div class="w-name cap"><span class="turn">Turn</span><em class="when"></em>${s.lines.map(() => `<span class="big"></span>`).join("")}</div>
-    ${near ? `<img class="w-near" src="${near}" alt="">` : s.kind === "sport" ? "" : `<div class="w-near w-pals">${[2, 0, 3, 1, 0].map((n) => `<span>${pal(n)}</span>`).join("")}</div>`}
+    ${near ? `<img class="w-near" src="${near}" alt="">` : !s.lines.length ? "" : s.kind === "sport" ? `<div class="w-near w-sides">${side("BUF")}${side("DEN")}</div>` : `<div class="w-near w-own">${own(s)}</div>`}
     <div class="w-foot"></div>
     <div class="w-veil"></div>
   </div>`);
@@ -45,7 +45,13 @@ export function set(el, s) {
   if (!near) return;
   near.classList.toggle("short", !!s.art?.near && !wide);
   const top = y - (s.lines.length > 1 ? 34 : 26);
-  if (!s.art?.near) return Object.assign(near.style, wide ? { left: "46%", right: "-2%", height: "78%", bottom: "0" } : { left: "-7%", right: "-7%", top: `${Math.max(top, H() * 0.33)}px`, bottom: `${H() * 0.21}px` });
+  if (!s.art?.near) {
+    // The letters have what's between the name's foot and "into a game", in its middle.
+    const two = s.kind === "sport";
+    const box = wide ? H() * 0.62 : H() * 0.66 - y;
+    const w = wide ? innerWidth * (two ? 0.36 : 0.44) : Math.min(innerWidth * (two ? 0.74 : 0.9), box / (two ? 1.2 : 0.8));
+    return Object.assign(near.style, { width: `${w}px`, height: "auto", top: `${wide ? H() * 0.2 : y + (box - w * (two ? 1.16 : 0.75)) / 2}px`, left: `${wide ? innerWidth * 0.52 : (innerWidth - w) / 2}px` });
+  }
   const [, , nw, nh] = s.art.at;
   const shape = (s.art.size[0] * nw) / (s.art.size[1] * nh);
   if (wide) {
@@ -54,7 +60,8 @@ export function set(el, s) {
     return Object.assign(near.style, { height: `${h}px`, bottom: shape > 1.9 ? `${H() * 0.2}px` : "0", left: `${Math.min(innerWidth - h * shape - 10, innerWidth * 0.72 - (h * shape) / 2)}px` });
   }
   // From the name's foot to the bottom of the screen; a crowd is as wide as it can be and a bit, and stands on the line under them, never in the air.
-  const h = Math.min(H() - top, (innerWidth * (shape > 1.6 ? 1.95 : 1.5)) / shape);
+  // (Wider than it's tall is faces, and they're seen whole: down to the line, not behind it.)
+  const h = Math.min(H() - top, (innerWidth * (shape > 1.6 ? 1.95 : 1.5)) / shape, shape > 1.6 ? (H() * 0.7 - top) * 1.04 : 1e4);
   const down = Math.max(0, H() * 0.7 - top - h);
   near.classList.toggle("short", top + down + h < H() * 0.94);
   Object.assign(near.style, { height: `${h}px`, top: `${top + down}px`, left: `${innerWidth * (0.5 + (s.art.over ?? 0)) - (h * shape) / 2}px` });

@@ -35,7 +35,7 @@ SHOWS = {
     "bachelor": ("bachelor-b0", (0, 0, 1, 1), "bachelor-p1"),
     "topchef": ("topchef-b4", (0, 0, 1, 1), "topchef-p3"),
     "amazingrace": ("amazingrace-b5", (0, 0, 1, 1), "amazingrace-p3"),
-    "challenge": (None, None, "challenge-p3"),
+    "challenge": ("challenge-p0", (0.05, 0.012, 0.95, 0.315), "challenge-p0"),
     "loveisblind": (None, None, "loveisblind-p4"),
     "housewives": (None, None, "housewives-p0"),
 }

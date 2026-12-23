@@ -118,6 +118,13 @@ SHOWS.hellskitchen = {
   say: ["Everyone gets one chef out of a hat. Yours goes home, you make dinner", "Chef’s hat", "One each, at random · loser cooks"],
   chat: [["dev", 5, "it’s raw. it’s always raw"], ["r", 12, "he hid the pan. HE HID THE PAN"], ["maya", 21, "all of you, get OUT"], ["riley", 30, "I’d cry in the walk-in too"], ["r", 31, "that scallop had a family"], ["dev", 43, "jacket. now."]],
 };
+SHOWS.challenge = {
+  name: "The Challenge", lines: ["The", "Challenge"], who: "challengers", one: "challenger", ask: "Who goes home tonight?", gone: "Sent home", colour: "#1c78a8", deep: "#04121b", glow: "#7fdcff",
+  score: [["+5", "Wins the daily"], ["+5", "Comes back from elimination"], ["+3", "Says the name out loud"], ["+1", "Yells from the sideline"], ["−6", "Sent home"]],
+  bingo: ["A helicopter", "“I’m coming for you”", "Someone’s partner quits", "A truck, moving", "Yelling at a bar", "Water, very cold", "An old grudge", "The whole house votes", "A bus ride home"],
+  say: ["Draft two each. If yours wins an elimination, steal one of mine", "Winner takes one", "Draft two · an elimination steals one"],
+  chat: [["dev", 4, "why is it always trucks"], ["r", 13, "he said the name. HE SAID THE NAME"], ["maya", 22, "she has been waiting six seasons for this"], ["riley", 31, "I would simply let go"], ["r", 32, "nobody asked you to look down"], ["dev", 46, "pack your bags. all of them"]],
+};
 SHOWS.maskedsinger = {
   name: "The Masked Singer", lines: ["The Masked", "Singer"], who: "masks", one: "mask", ask: "Who’s under there?", gone: "Unmasked", colour: "#e0561c", deep: "#1b0816", glow: "#ffc58a",
   score: [["+5", "Named before the clues"], ["+4", "Named by the second clue"], ["+3", "Brings the house down"], ["+1", "A prop nobody can explain"], ["−2", "The judges say a movie star"]],
