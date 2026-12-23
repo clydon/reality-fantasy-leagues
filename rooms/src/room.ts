@@ -296,7 +296,9 @@ export class Room {
     const auto = m.auto === true || !this.filter;
     let name = auto ? own : nameOf(m.name);
     if (!name) return this.no(c, "join", "name-word", now);
-    const same = (x: string) => this.s.people.some((p) => alike(p.name) === alike(x)) || this.s.asks.some((p) => alike(p.name) === alike(x));
+    // "Mo" and "M o" are one name; "Mo 2" is how the second of them gets in.
+    const read = (x: string) => alike(x) + x.replace(/\D/g, "");
+    const same = (x: string) => [...this.s.people, ...this.s.asks].some((p) => read(p.name) === read(x));
     if (!isHost && !auto && this.host && alike(name) === alike(this.host.name)) return this.no(c, "join", "name-host", now);
     if (auto) for (let i = 2; same(name) && i < 99; i++) name = `${own} ${i}`;
     else if (same(name)) return this.no(c, "join", "name-taken", now);
@@ -618,7 +620,7 @@ export class Room {
   /** How long somebody has: a television that's behind has its own few seconds more, as far behind as they'd said before it was asked. */
   private until(c: Kept, p: Person): number {
     if (c.early || this.s.meta.game.mode === "back") return c.closes;
-    const b = (p.behindAt ?? 0) > c.t ? (p.behindWas ?? 0) : (p.behind ?? 0);
+    const b = (p.behindAt ?? 0) >= c.t ? (p.behindWas ?? 0) : (p.behind ?? 0);
     return c.closes + Math.min(BEHIND_MAX, b) * 1_000;
   }
   private answer(p: Person, m: Extract<In, { k: "a" }>, now: number) {

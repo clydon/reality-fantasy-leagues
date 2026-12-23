@@ -56,6 +56,8 @@ const ours = {
       return { ...to, path: instead && instead !== a.importer ? instead : to.path, sideEffects: path.basename(to.path) === "main.tsx" };
     });
     b.onLoad({ filter: /./, namespace: "nothing" }, () => ({ contents: "module.exports = {};" }));
+    // Where the app's own live scores are, which a phone here never asks (src/play/espn.ts does): not even its name.
+    b.onLoad({ filter: /[\\/]lib[\\/]sports[\\/]live\.ts$/ }, (a) => ({ contents: fs.readFileSync(a.path, "utf8").replace('"/api/sports/live/site"', '""'), loader: "ts" }));
   },
 };
 const common = {
@@ -235,11 +237,25 @@ async function pictures() {
   for (const [from, to] of [["island-night-v1", "night-island"], ["football-night-v1", "night-football"]]) await sharp(path.join(ROOT, "public", "art", "generated", `${from}.png`)).webp({ quality: 74 }).toFile(path.join(OUT, "a", `${to}.webp`));
 }
 
+/** Nothing of the app's is asked for from here, so nothing here may know how: no route of ours by name, and no file of the server's or an account's. */
+function locked(meta, out) {
+  const wrong = [];
+  const dirs = fs.readdirSync(at("app/api"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  for (const f of fs.readdirSync(path.join(out, "_")).filter((x) => x.endsWith(".js"))) {
+    const js = fs.readFileSync(path.join(out, "_", f), "utf8");
+    for (const m of js.matchAll(/["'`]\/?api\/([\w-]*)/g)) wrong.push(`${f} names ${m[0].slice(1)}`);
+    for (const d of dirs) if (js.includes(`/api/${d}`)) wrong.push(`${f} names /api/${d}`);
+  }
+  for (const f of Object.keys(meta.inputs)) if (/^src\/(app\/|lib\/(server|auth|db)\b|proxy)|^db\/|better-auth/.test(f)) wrong.push(`${f} is in it`);
+  if (wrong.length) throw new Error(`the page can't have the app's own routes in it:\n  ${[...new Set(wrong)].join("\n  ")}`);
+}
+
 (async () => {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(path.join(OUT, "_"), { recursive: true });
   const code = await esbuild.build({ ...common, entryPoints: Object.fromEntries(PAGES.map((p) => [p.id, path.join(p.dir, "main.tsx")])), outdir: path.join(OUT, "_"), format: "esm", splitting: true, minify: !process.argv.includes("--plain"), target: ["es2021", "safari16.4"], entryNames: "[name]-[hash]", chunkNames: "[name]-[hash]", metafile: true, publicPath: `${BASE}_/` });
   const all = code.metafile.outputs;
+  locked(code.metafile, OUT);
 
   const faces = path.join(ROOT, "public", "art", "faces", "animals-v1");
   fs.cpSync(faces, path.join(OUT, "a"), { recursive: true });

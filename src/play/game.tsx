@@ -107,7 +107,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
         </span>
         <span className="text-right">
           <b className="type-caption gl-17 block leading-tight tabular-nums">{g.ended ? "Final" : last?.kind === "end-of-half" && last.period === 2 ? "Half" : between ? `End of ${where}` : last ? `${where} · ${last.clock ?? ""}` : where}</b>
-          <small className="flex items-center justify-end gap-1.5 text-detail text-muted-foreground" data-signal={live ? (trouble ?? "live") : "back"}>
+          <small className="flex items-center justify-end gap-1.5 text-detail text-muted-foreground" data-signal={live || (room && trouble) ? (trouble ?? "live") : "back"}>
             {live && !g.ended && <i aria-hidden className={`size-2 rounded-full ${trouble ? "bg-edge" : "bg-live"}`} />}
             {trouble === "signal" && (live || room) && !g.ended ? "No signal" : !live ? "Played back" : g.ended ? "" : trouble ? "Waiting for plays" : (room?.behind ?? "Live")}
             {room?.code}

@@ -3,6 +3,7 @@
 // at them on this PC or, over the home network, on a phone.
 //   node scripts/play/serve.js [--dir=.play] [--port=3033] [--signups=invites] [--rooms]     (--signups: who gets in, as the front page says it;
 //     --rooms: with the rooms open, and gameyourshow.com/KQRM as the door with the letters in it)
+// The page's rule is the Caddyfile's own, but for who may frame it: two-phones.js puts two of them side by side.
 // Also required by the checks: const { serve } = require("../play/serve"); const s = await serve({ port: 0 }); s.url; s.asked; await s.close();
 const fs = require("fs");
 const http = require("http");
@@ -11,6 +12,14 @@ const zlib = require("zlib");
 
 const ROOT = path.join(__dirname, "..", "..");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8" };
+
+/** What the page may reach, as the server says it over the page's own word (the Caddyfile), with this PC's addresses in it. */
+function rule(site, page) {
+  const said = /Content-Security-Policy "([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, "scripts", "server", "Caddyfile"), "utf8"))[1];
+  const rooms = /data-rooms="([^"]+)"/.exec(page)?.[1];
+  const at = said.replaceAll("https://www.gameyourshow.com", site);
+  return rooms ? at.replaceAll("https://room.gameyourshow.com", rooms).replaceAll("wss://room.gameyourshow.com", rooms.replace(/^http/, "ws")) : at;
+}
 
 /** A room's four letters, as Caddy has them (scripts/server/Caddyfile). */
 const LETTERS = /^\/[b-df-hj-np-rtwxz]{4}$/i;
@@ -29,7 +38,7 @@ function serve({ dir = path.join(ROOT, ".play"), port = 3033, base = "/play/", s
     const body = file === "front.html" ? Buffer.from(fs.readFileSync(full, "utf8").replace("<html ", `<html data-signups="${signups}" `)) : fs.readFileSync(full);
     const ext = path.extname(full);
     const small = /\.(html|js|svg|txt)$/.test(ext) && /gzip/.test(req.headers["accept-encoding"] ?? "");
-    res.writeHead(200, { "content-type": TYPES[ext] ?? "application/octet-stream", "cache-control": /^(index|rooms|front)\.html$/.test(file) ? "no-cache" : "public, max-age=31536000, immutable", ...(small ? { "content-encoding": "gzip" } : {}) });
+    res.writeHead(200, { "content-type": TYPES[ext] ?? "application/octet-stream", "cache-control": /^(index|rooms|front)\.html$/.test(file) ? "no-cache" : "public, max-age=31536000, immutable", ...(/^(index|rooms)\.html$/.test(file) ? { "content-security-policy": rule(`http://${req.headers.host}`, body.toString("utf8", 0, 200)).replace("frame-ancestors 'none'", "frame-ancestors *"), "cross-origin-opener-policy": "same-origin" } : {}), ...(small ? { "content-encoding": "gzip" } : {}) });
     res.end(small ? zlib.gzipSync(body) : body);
   });
   return new Promise((ok) => server.listen(port, () => ok({ url: `http://localhost:${server.address().port}${base.slice(0, -1)}`, front: `http://localhost:${server.address().port}/`, asked, close: () => new Promise((d) => (server.closeAllConnections?.(), server.close(d))) })));

@@ -14,6 +14,8 @@ import { Letters, Say } from "./kit";
 import { DOOR, seenOf, Switch } from "./people";
 import type { InRoom } from "./use-room";
 
+/** Nobody has to be told they can climb on people till there are some. */
+const HINT = 4;
 /** What's said is over the pile this long. */
 const UP_MS = 5_000;
 export const gameLine = (teams: [string, string][]) => teams.map((t) => t[0]).join(" at ");
@@ -133,7 +135,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
               <b className="type-num gl-26">{high}</b> high
             </span>
           ) : (
-            who.length > 1 && <span className="min-w-0 truncate text-body-small font-semibold text-white/85">{host ? "Tap anyone to see who they are" : m.climb ? "Waiting? Tap an animal to stand on it" : ""}</span>
+            who.length >= HINT && <span className="min-w-0 truncate text-body-small font-semibold text-white/85">{host ? "Tap anyone to see who they are" : m.climb ? "Waiting? Tap an animal to stand on it" : ""}</span>
           )}
         </div>
         <Crowd people={people} on={link.s.on} hops={hops} onTap={tap} bubbles={up.map((l) => ({ id: l.id, who: l.who, text: l.text }))} onBubble={(id) => ((w) => w && onOne(w))(who.find((w) => w.id === id))} className="mx-4 mt-1 min-h-0 flex-1" />

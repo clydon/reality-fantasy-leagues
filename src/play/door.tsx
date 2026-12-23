@@ -168,7 +168,16 @@ export function CodeDoor({ me, onMe, offer, onPlay, code, onCode, look, onJoin, 
               </span>
             </span>
           )}
-          {lead && <ChevronRight className="mb-1 size-7 flex-none" strokeWidth={2.75} aria-hidden />}
+          {/* A game on its way, in a game's shape: its two halves, its line and its name. */}
+          {!lead && (
+            <span className="min-w-0">
+              <span aria-hidden className="absolute inset-y-0 left-1/2 right-0 -z-10 block bg-white/[.06] [clip-path:polygon(18px_0,100%_0,100%_100%,0_100%)]" />
+              <span className="block text-body-small font-bold">Finding a game</span>
+              <span aria-hidden className="mt-2 block h-[30px] w-[210px] rounded-[2px] bg-white/[.12]" />
+              <span aria-hidden className="mt-2.5 block h-3 w-[130px] rounded-[2px] bg-white/[.12]" />
+            </span>
+          )}
+          <ChevronRight className="mb-1 size-7 flex-none" strokeWidth={2.75} aria-hidden />
         </button>
         <button type="button" data-bar="start-one" onClick={onStart} className="nd-press mt-1.5 flex h-[58px] w-full items-center justify-between rounded-[3px] bg-white/[.14] px-3.5 text-left focus-visible:outline-2 focus-visible:outline-white">
           <b className="text-body font-bold">Start a room for your friends</b>

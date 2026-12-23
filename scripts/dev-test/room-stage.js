@@ -3,6 +3,7 @@
 //
 //   const { rooms, Phone, open } = require("./room-stage");
 //   const r = await rooms();             the Worker under wrangler dev, on its own port and an empty folder; r.url, await r.close()
+//     keep: true                         what it held stays when it's closed: rooms({ from: r.keep }) is the same rooms again; r.close(true) clears it
 //     sites: ["http://localhost:1234"]   the pages that may use it, beside the pretend phones' own; opens: rooms a day from one address (500)
 //   const { phone, code } = await open(r, { mode: "live" });   a new room and its host's phone, in it
 //   const p = await new Phone(r, { ip: "10.0.0.2", name: "Priya" }).join(code);
@@ -20,8 +21,8 @@ const ROOT = path.join(__dirname, "..", "..");
 const PAGE = "http://phones.test";
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function rooms({ port = 8787, sites = [], opens = 500, vars = {}, log = false } = {}) {
-  const keep = fs.mkdtempSync(path.join(os.tmpdir(), "gys-rooms-"));
+async function rooms({ port = 8787, sites = [], opens = 500, vars = {}, log = false, keep: stays = false, from = null } = {}) {
+  const keep = from ?? fs.mkdtempSync(path.join(os.tmpdir(), "gys-rooms-"));
   const all = { SITES: [PAGE, ...sites].join(","), TEST: String(opens), ...vars };
   const args = [path.join(ROOT, "rooms", "node_modules", "wrangler", "bin", "wrangler.js"), "dev", "--port", String(port), "--persist-to", keep, "--show-interactive-dev-session=false"];
   for (const [k, v] of Object.entries(all)) args.push("--var", `${k}:${v}`);
@@ -37,14 +38,16 @@ async function rooms({ port = 8787, sites = [], opens = 500, vars = {}, log = fa
   return {
     url,
     said: () => out,
+    keep,
     /** What a page asks of it, from an address of our choosing. */
     ask: (at, { ip = "10.0.0.1", origin = PAGE, ...o } = {}) => fetch(`${url}${at}${at.includes("?") ? "&" : "?"}ip=${ip}`, { ...o, headers: { origin } }),
-    close: async () => {
+    close: async (gone = false) => {
       // Its own processes and no others: wrangler, and what it started.
       if (process.platform === "win32") spawn("taskkill", ["/PID", String(p.pid), "/T", "/F"], { stdio: "ignore" });
       else p.kill();
       await new Promise((r) => (p.exitCode != null ? r() : p.once("exit", r)));
       await wait(300);
+      if (stays && !gone) return;
       try {
         fs.rmSync(keep, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
       } catch {

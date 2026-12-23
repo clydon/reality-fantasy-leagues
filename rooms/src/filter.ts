@@ -96,7 +96,7 @@ const foul = (x: string, name = false): boolean =>
   (name && bad(plain(x).replace(/ /g, ""), true));
 
 /** A number long enough to ring, however it's broken up, and one said as words. */
-const DIGIT: Record<string, string> = { zero: "0", one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9" };
+const DIGIT: Record<string, string> = { zero: "0", oh: "0", one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9" };
 const longNumber = (x: string) =>
   /\d{7}/.test(
     x

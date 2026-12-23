@@ -21,24 +21,29 @@ const BAND = 46;
 export const NAMED = 12;
 const perRow = (w: number, s: number) => Math.max(1, Math.floor((w + GAP) / (s + GAP)));
 /** Sized for a few more than there are, so everyone doesn't shrink a little each time somebody walks in. */
-const roomFor = (n: number) => [4, 8, 12, 16, 25, 40, 61, 100, 250].find((x) => x >= n) ?? n;
+const roomFor = (n: number) => [2, 4, 8, 12, 16, 25, 40, 61, 100, 250].find((x) => x >= n) ?? n;
 
 function sizeFor(n: number, w: number, h: number, named: boolean): number {
   const label = named ? LABEL : 0;
-  let s = named ? (n <= 4 ? 80 : 68) : n <= 12 ? 58 : n <= 30 ? 48 : 38;
+  // Two or three is how most rooms are: they're the picture, not a corner of it.
+  let s = named ? (n <= 2 ? 112 : n <= 4 ? 96 : 68) : n <= 12 ? 58 : n <= 30 ? 48 : 38;
   while (s > 14 && Math.ceil(n / perRow(w, s)) * (s + GAP + label) > h) s--;
   return s;
 }
+/** Up to this many stand up by the letters rather than down at the foot. */
+const FEW = 4;
 /** From the front, and from the middle out, so whoever's first (you) is front and centre. */
 function places(people: Standing[], s: number, w: number, h: number, named: boolean) {
   const step = s + GAP;
   const tall = step + (named ? LABEL : 0);
   const per = perRow(w, s);
   const at = new Map<string, { x: number; y: number }>();
+  // Room's left over them for one on another's head, and for what's said.
+  const lift = people.length <= FEW ? Math.max(0, h - tall - s - BAND) * 0.45 : 0;
   for (let r = 0; r * per < people.length; r++) {
     const row = people.slice(r * per, (r + 1) * per);
     const cols = row.map((_, i) => i).sort((a, b) => Math.abs(a - (row.length - 1) / 2) - Math.abs(b - (row.length - 1) / 2) || a - b);
-    row.forEach((g, i) => at.set(g.id, { x: (w - row.length * step + GAP) / 2 + cols[i] * step, y: h - (r + 1) * tall + GAP }));
+    row.forEach((g, i) => at.set(g.id, { x: (w - row.length * step + GAP) / 2 + cols[i] * step, y: h - lift - (r + 1) * tall + GAP }));
   }
   return at;
 }
@@ -89,7 +94,7 @@ export function Crowd({ people, on, hops = {}, onTap, bubbles, onBubble, cheer =
               {onTap && <button type="button" data-tap={g.name} aria-label={g.you ? "You. Hop" : `${g.name}. Stand on them`} onClick={() => onTap(g.id)} className="absolute inset-0 z-10 block rounded-[3px] focus-visible:outline-2 focus-visible:outline-white" />}
               <span className="gl-land block">
                 <span key={`${high}:${hops[g.id] ?? 0}`} className={`relative block ${cheer ? "gl-cheer" : high || hops[g.id] ? "gl-hop" : ""}`} style={cheer ? { animationDelay: `${Math.round(p.x + p.y) % 260}ms` } : undefined}>
-                  <span className={`block rounded-[3px] transition-transform duration-200 ${g.gone ? "opacity-45 grayscale" : ""} ${g.you ? "outline-[2.5px] outline-offset-[1.5px] outline-white" : ""} ${talking === g.id ? "relative z-10 scale-[1.22] shadow-[0_6px_18px_rgba(0,0,0,.55)]" : ""}`}>
+                  <span className={`block rounded-[3px] transition-transform duration-200 ${g.gone ? "opacity-45 grayscale" : ""} ${g.you ? "outline-[2.5px] outline-offset-[1.5px] outline-white" : ""} ${talking === g.id ? `relative z-10 shadow-[0_6px_18px_rgba(0,0,0,.55)] ${people.length > FEW ? "scale-[1.22]" : ""}` : ""}`}>
                     <Pet id={g.id} size={s} />
                   </span>
                   {named && top && <span className={high ? "absolute bottom-full left-1/2 mb-1 -translate-x-1/2 whitespace-nowrap rounded-[2px] bg-[#06080c] px-1.5 py-0.5 text-detail font-bold leading-none" : "-mx-1 mt-1 block truncate text-center text-detail font-semibold leading-[1.2]"}>{g.you ? "You" : g.name}</span>}

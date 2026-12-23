@@ -217,7 +217,7 @@ export default {
     const url = new URL(req.url);
     const from = req.headers.get("origin") ?? "";
     const ours = env.SITES.split(",").includes(from);
-    const cors = { "access-control-allow-origin": ours ? from : "null", vary: "origin", "cache-control": "no-store" };
+    const cors = { ...(ours && { "access-control-allow-origin": from }), vary: "origin", "cache-control": "no-store" };
     const say = (body: unknown, status = 200) => Response.json(body, { status, headers: cors });
     if (!ours) return say({ why: "not-here" }, 403);
     if (url.pathname === "/") return say({ open: env.OPEN === "yes" });
