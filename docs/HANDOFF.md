@@ -20,6 +20,8 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **A moment you add is our AI's to look up: built, not released** (2026-12-23, branch `own-moments`, over release 5; [RELEASE-OWN-MOMENTS.md](RELEASE-OWN-MOMENTS.md),
+  migration 0506). Start a game's Scoring, a show's rules and a typed game on a couch with its own rules, all one way. Left: BACKLOG 815 to 818.
 - **Release 2 is checked and ready, not released** (2026-12-22, branch `release-2`; docs/RELEASE-2.md has what changes, every check, what's
   left and the speed breakdown). When the main session releases it, this line becomes its live entry. New checks to reuse:
   `real-leagues-same.js`, `crawl-copy.js`, `check-end-slides.js`, `home-load.js` and `screen-cost.js` (with `db-far.js`). Left: BACKLOG 651.

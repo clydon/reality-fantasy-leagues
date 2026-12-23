@@ -97,6 +97,8 @@ export interface RulebookCustomMoment {
   short?: string;
   /** G1 part 4, a season's added moment (formats/added-moments.js): the first episode research asks it about (yes or no, research's). */
   addedFrom?: number;
+  /** A couch's own moment (answeredBy 'league') our AI looks up from this episode on; a person's answer stands over it (own-looks.ts). */
+  aiFrom?: number;
   /** A talk show's moment that can be about one of the cast: research says which, if one (the night scores it either way). */
   who?: "optional";
 }

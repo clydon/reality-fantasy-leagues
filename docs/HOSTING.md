@@ -1223,6 +1223,11 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-23, on the `own-moments` branch (not deployed).** A couch's own moments are our AI's to look up (own-looks.ts). Migration 0506:
+  `couch_moment_checks` (a row a moment) and `couch_moment_looks` (a row a moment an episode), under 1 KB each. Our bot: one ask of about
+  3 KB as a moment is added, one after each full research on a season where a couch has some (every couch's together, 12 to an ask, four asks
+  at most), and one an episode for a couch on a season with no run to come, as somebody reaches it or on the bot's clock. Never a paid key.
+  Every game's sync, a reveal and the clock's call each read once more (empty where no couch has any).
 - **Not released yet (branch `arrivals`, 2026-12-23): somebody's here** ([RELEASE-ARRIVALS.md](RELEASE-ARRIVALS.md)), migration 0505. One table, `user_steps`: a row as somebody goes to another page, kept 30 days, cleared by the daily listings job,
   never backed up. Written five seconds after, one statement for everybody (a trip), at most once a minute while people stay put; no trip of its own on any request. About 10 MB for ten busy people (an estimate). `ARRIVALS=off` turns it off.
 - **2026-12-23 1:38 PM ET, released on the user's word (152fdc7d1, gys-152fdc7d1-x64, migrations 0488, 0496 and 0498): release 5, the redesign of every game and of sports, the Games page and one-tap starts** ([RELEASE-5.md](RELEASE-5.md)). Live 45 s after the upload began, answered 3 s after it started, no error; 97.6 MB. Every address answered from outside as before, `/about` and a page for an address that isn't there among them.

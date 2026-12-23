@@ -1,6 +1,5 @@
 import crypto from "crypto";
-import StateLogic from "@/lib/game/state-logic.js";
-import { settleCouchMoment, type CouchPick } from "@/lib/game/couch-answers";
+import type { CouchPick } from "@/lib/game/couch-answers";
 import { blocksAt } from "@/lib/game/formats/rulebook-patch.js";
 import { publicMediaSrc } from "@/lib/game/selectors";
 import type { LeagueState } from "@/lib/game/types";
@@ -11,11 +10,14 @@ import { seenThrough } from "./guard";
 import { couchGames } from "./league-changes";
 import { leagueStates } from "./league-states";
 import { copyOf, gamesOn, ownMoments } from "./ours";
+import { checksOf } from "./own-looks";
+import { applyOwnMoments, ownOf, standsOf } from "./own-settled";
 
 // The couch's own moments, answered by the couch (docs/PLAN-new-design.md step 6b part 3; migration 0114): the moments a
 // couch added to its own copy of the rulebook (Make it ours, ours.ts), on the episode page once you've seen it. Anyone
 // who plays here ticks who did it; whoever runs the games settles it alone, otherwise two agreeing do
-// (src/lib/game/couch-answers.ts). What's settled goes into each game on the copy as that moment's results (scoring
+// (src/lib/game/couch-answers.ts). One our AI looks for (own-looks.ts) is settled by what it found until somebody here puts it right;
+// where it couldn't tell, whoever says first does. What's settled goes into each game on the copy as that moment's results (scoring
 // events marked `couch`, replaced as the answers change), with a line in its Recent changes; nothing leaves the couch.
 
 export interface CouchMoments {
@@ -28,7 +30,12 @@ export interface CouchMoments {
     /** Your answer, or null when you haven't given one. */
     yours: CouchPick[] | null;
     settled: CouchPick[];
-    by: "runner" | "agreed" | null;
+    by: "runner" | "agreed" | "person" | "ai" | null;
+    /** Our AI's part in this episode: it's to look yet, it couldn't tell, or it found out (settled `by` it unless somebody said
+     *  otherwise); `before`: it was added after this one, so nobody has looked. Absent: the couch's word alone. */
+    ai?: "waiting" | "unsure" | "found" | "before";
+    /** Recaps hardly ever say such a thing, by the check as it was added. */
+    rare?: true;
     waiting: { name: string; votes: number }[];
     answers: number;
   }[];
@@ -68,21 +75,19 @@ function castIn(state: LeagueState | undefined, episode: number) {
 }
 
 async function read(couchId: string, seasonId: string, episode: number, ctx: NonNullable<Awaited<ReturnType<typeof context>>>, userId: string): Promise<CouchMoments> {
-  const { rows } = await pool.query(
-    "SELECT moment_id, user_id, picks, updated_at FROM couch_answers WHERE couch_id = $1 AND season_id = $2 AND episode_number = $3",
-    [couchId, seasonId, episode]
-  );
+  const stands = await standsOf(pool, { copyId: ctx.copy.id, couchId, seasonId, moments: ownOf(ctx.blocks) }, episode);
+  const checks = ctx.moments.some((m) => m.aiFrom) ? await checksOf(couchId, seasonId) : null;
   return {
     episode,
     runs: ctx.runSet.has(userId),
     cast: castIn(ctx.first, episode),
     moments: ctx.moments.map((m) => {
       const counted = m.counted === "eachTime" ? "eachTime" : "yesNo";
-      const answers = rows.filter((r) => r.moment_id === m.id).map((r) => ({ userId: r.user_id, runs: ctx.runSet.has(r.user_id), picks: r.picks as CouchPick[], at: new Date(r.updated_at).getTime() }));
-      const s = settleCouchMoment(answers, counted);
+      const { look, answers, ...s } = stands.at(episode, m.id);
+      const ai = !m.aiFrom ? undefined : episode < m.aiFrom ? "before" : look?.happened === "unknown" ? "unsure" : look?.happened ? "found" : "waiting";
       const mine = answers.find((a) => a.userId === userId);
       const pts = ctx.blocks.points?.[m.id];
-      return { id: m.id, label: m.label, counted, points: typeof pts === "number" ? pts : 0, yours: mine ? mine.picks : null, ...s, answers: answers.length };
+      return { id: m.id, label: m.label, counted, points: typeof pts === "number" ? pts : 0, yours: mine ? mine.picks : null, ...s, ...(ai ? { ai } : {}), ...(ai && checks?.get(m.id)?.reliable === "low" ? { rare: true as const } : {}), answers: answers.length };
     }),
   };
 }
@@ -128,32 +133,19 @@ export async function answerCouchMoment(
     [couchId, seasonId, episode, m.id, user.id, JSON.stringify(picks)]
   );
   const view = await read(couchId!, seasonId, episode, ctx, user.id);
-  const settled = view.moments.find((x) => x.id === m.id)!.settled;
-  await applyCouchMoment(ctx.games, episode, m.id, m.label, settled, user.id);
+  await applyCouchMoment(ctx.games, episode, m.id, m.label, user.id);
   return view;
 }
 
-/** Each game on the copy gets exactly what's settled for the moment in that episode, with a line where it changed. */
-async function applyCouchMoment(games: string[], episode: number, momentId: string, label: string, settled: CouchPick[], userId: string): Promise<void> {
+/** Each game on the copy gets exactly what's settled for the moment in that episode (own-settled.ts), with a line where it changed. */
+async function applyCouchMoment(games: string[], episode: number, momentId: string, label: string, userId: string): Promise<void> {
   const batch = crypto.randomUUID();
-  const key = (list: { name: string; times?: number }[]) => JSON.stringify(list.map((p) => [p.name, p.times ?? 1]).sort());
   for (const id of games) {
     let changed = false;
     await withLeagueLock(
       id,
-      (s) => {
-        const ep = s.episodes.find((e) => e.number === episode);
-        if (!ep) return;
-        const name = new Map(s.castaways.map((c) => [c.id, c.name]));
-        const had = (ep.scoringEvents ?? []).filter((e) => e.type === momentId && e.couch);
-        if (key(had.map((e) => ({ name: name.get(e.castawayId) ?? "", times: e.units }))) === key(settled)) return;
-        ep.scoringEvents = (ep.scoringEvents ?? []).filter((e) => !(e.type === momentId && e.couch));
-        for (const p of settled) {
-          const c = s.castaways.find((x) => x.name === p.name);
-          const ev = c ? StateLogic.ActiveRosterLogic.addEvent(s, ep.id, momentId, c.id, p.times) : null;
-          if (ev) ev.couch = true;
-        }
-        changed = true;
+      async (s, client) => {
+        changed = (await applyOwnMoments(client, id, s, { episode, moment: momentId })).length > 0;
       },
       () => (changed ? { userId, kind: "results.couch", tier: 2, episode, text: `Episode ${episode}: the couch's answer for one of its own moments is in`, batch, detail: { moment: momentId, label } } : null)
     );
