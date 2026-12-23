@@ -16,8 +16,8 @@ import { whenOf } from "./play-words";
 
 const signed = (y: number) => (y > 0 ? `+${y}` : y < 0 ? `−${-y}` : "0");
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-/** A yard count's colour: on the ground, and on a white plate (the deeper teal and red Studio uses, readable on white). */
-const tone = (y: number, plate: boolean) => (y > 0 ? (plate ? "text-[#0b7568]" : "text-good") : y < 0 ? (plate ? "text-[#c02a34]" : "text-live") : plate ? "text-plate-muted" : "text-muted-foreground");
+/** A yard count's colour, on the ground and on a score's plate alike (the plate is dark too: light mode's deeper green and red had stayed on it, 2.7 to 1). */
+const tone = (y: number, plate: boolean) => (y > 0 ? "text-good" : y < 0 ? "text-live" : plate ? "text-plate-muted" : "text-muted-foreground");
 
 /** A kick's arc and a field goal's posts, drawn in lucide's stroke so they sit with its icons. */
 function KickMark({ goal }: { goal: boolean }) {
@@ -96,8 +96,8 @@ function PlayRow({ r, league, sides }: { r: LogPlay; league: string; sides: Side
         <span className="block text-row font-bold leading-[1.15]">
           {r.type === "Penalty" && <Flag aria-hidden className="mr-1 inline size-3.5 align-[-1px]" />}
           {r.type}
-          {r.note && <small className={`ml-1.5 text-detail tracking-[.03em] ${r.noteBad ? (plate ? "text-[#c02a34]" : "text-live") : r.note === "good" ? (plate ? "text-[#0b7568]" : "text-good") : muted}`}>{r.note}</small>}
-          {r.firstDown && <small className={`ml-1.5 text-detail tracking-[.03em] ${plate ? "text-[#0b7568]" : "text-good"}`}>1st down</small>}
+          {r.note && <small className={`ml-1.5 text-detail tracking-[.03em] ${r.noteBad ? "text-live" : r.note === "good" ? "text-good" : muted}`}>{r.note}</small>}
+          {r.firstDown && <small className="ml-1.5 text-detail tracking-[.03em] text-good">1st down</small>}
           {plate && <span className="tag-cut ml-1.5 inline-block bg-good py-[3px] pl-[7px] pr-3 align-[2px] text-detail tracking-[.04em] text-good-foreground [--tag-slant:6px]">{word}</span>}
         </span>
         <span className={`mt-0.5 block text-body-small leading-[1.3] ${muted}`}>
