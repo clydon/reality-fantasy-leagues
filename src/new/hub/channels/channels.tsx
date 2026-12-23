@@ -13,7 +13,7 @@
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { START_EARLY_MS } from "@/lib/game/watch-along";
-import { fullOf, hubOf, isShow, lineOf, nameOf, steady, stopsOf, type Act, type Asked, type Chan, type Channel, type Hub, type Person, type Watch } from "@/lib/hub/channels";
+import { fullOf, hubOf, isShow, lineOf, nameOf, nightOf, steady, stopsOf, type Act, type Asked, type Chan, type Channel, type Hub, type Person, type Watch } from "@/lib/hub/channels";
 import type { Match } from "@/lib/hub/sports";
 import { cutAt, when } from "@/lib/hub/words";
 import type { Couch, CouchHub, Home, WatchPlan } from "../../data";
@@ -35,6 +35,7 @@ import { useMinute } from "../guide";
 import { NotesBell } from "../notes";
 import "./channels.css";
 import { EASE, Face, Faces, Fit, inTwo, sized, SinceProvider, Steps, useSince } from "./parts";
+import { NightSheet, useNight, type Night } from "./night";
 import { Row } from "./row";
 import { Enter, hrefOf } from "./enter";
 import { LeagueLines } from "./league-line";
@@ -141,6 +142,8 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
   const [asked, setAsked] = useState(askedNow);
   const onAsked = useCallback((a: Asked) => setAsked((askedNow = new Set([...askedNow, askKey(a)]))), []);
   const onAskClose = useCallback(() => setAsk(null), []);
+  const [night, setNight] = useState<Night | null>(null);
+  const onNightClose = useCallback(() => setNight(null), []);
   const asking = useMemo<Asking>(() => ({ ask: setAsk, asked }), [asked]);
   const { seen, stepped, still, says } = useSeenIt();
   const couchId = couch?.id ?? null;
@@ -178,7 +181,7 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
               )}
               <Do c={on} seen={seen} couchId={couchId} />
             </div>
-            <Living h={h} c={on} go={go} asking={asking} opening={!dir} />
+            <Living h={h} c={on} go={go} asking={asking} opening={!dir} onNight={setNight} />
             {/* The next one's own I've seen it comes up under the thumb: a second tap of a double one isn't for it. */}
             {still && <span data-still className="pointer-events-auto absolute inset-0 z-10" />}
           </div>
@@ -192,6 +195,7 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
       </div>
       <WhoSheet h={h} hub={hub} couch={couch} id={who} onClose={onWhoClose} asking={asking} seen={seen} />
       <AskSheet a={ask} couchId={couchId} onClose={onAskClose} onAsked={onAsked} />
+      <NightSheet x={night} onClose={onNightClose} />
       <ShelfSheet watches={h.finished} now={h.now} open={shelf} onOpenChange={setShelf} />
     </SinceProvider>
   );
@@ -409,12 +413,13 @@ const Where = memo(function Where({ h, c, open, stepped }: { h: Hub; c: Channel;
   const live = (p: Person) => h.here.some((x) => x.p.id === p.id && x.w?.id === w.id);
   const alone = stops.length === 1;
   const n = (p: Person) => w.who.find((x) => x.p.id === p.id)?.n ?? 0;
+  const away = (p: Person) => !!w.who.find((x) => x.p.id === p.id)?.away;
   return (
     <button
       type="button"
       data-where={w.who.length}
       onClick={() => open(c.id)}
-      aria-label={`Where everyone is on ${w.name}: ${w.who.map((x) => `${x.p.you ? "you" : x.p.name} ${x.n ? `on ${w.word} ${x.n}` : "not started"}`).join(", ")}`}
+      aria-label={`Where everyone is on ${w.name}: ${w.who.map((x) => `${x.p.you ? "you" : x.p.name} ${x.n ? `on ${w.word} ${x.n}` : "not started"}${x.away ? ", not on since the last one came out" : ""}`).join(", ")}`}
       className="nd-press relative mt-3 flex min-h-[60px] w-full items-start justify-between focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
     >
       {(!alone || w.over) && <span aria-hidden className="absolute inset-x-4 top-[18px] h-[2px] bg-white/40" />}
@@ -433,7 +438,8 @@ const Where = memo(function Where({ h, c, open, stepped }: { h: Hub; c: Channel;
                   return (
                     <span key={p.id} className={`relative ${j ? "-ml-2.5" : ""}`} style={{ zIndex: steps ? 5 : p.you ? 3 : 2 - j }}>
                       <Steps dx={steps ? (k > 0 || w.over ? -110 : -46) : 0}>
-                        <Face p={p} size={36} live={live(p)} />
+                        {/* Not on since the last one came out: they may have seen it. */}
+                        <Face p={p} size={36} live={live(p)} className={away(p) ? "opacity-60 saturate-50" : ""} />
                       </Steps>
                     </span>
                   );
@@ -601,11 +607,23 @@ const ONE_LINE = 36;
 const PILL = "nd-press relative z-10 flex h-11 flex-none items-center gap-1.5 rounded-full bg-white/[.18] px-4 text-row font-bold";
 
 /** The newest thing anyone did, always in the same place, with one way to answer it (lib/hub/channels.ts lineOf says which). */
-const Living = memo(function Living({ h, c, go, asking, opening }: { h: Hub; c: Chan; go: (id: string) => void; asking: Asking; /** The channel the page opened on: whatever's new is still on its way to it. */ opening: boolean }) {
+const Living = memo(function Living({ h, c, go, asking, opening, onNight }: { h: Hub; c: Chan; go: (id: string) => void; asking: Asking; /** The channel the page opened on: whatever's new is still on its way to it. */ opening: boolean; onNight: (x: Night) => void }) {
   const x = lineOf(h, c);
+  const ep = nightOf(h, c);
+  const night = useNight(isShow(c) ? c.id : null, ep);
   // Its room is what it was as the channel was put up: held while something may still come to it, closed on one with nothing to say. A line
   // that comes to a closed one waits till the channel's next on: nothing in the first view moves when a read lands.
-  const [room] = useState(() => !!x || ((opening || !h.read) && h.friends.length > 0));
+  const [room] = useState(() => !!x || ((opening || !h.read) && h.friends.length > 0) || (ep != null && (night === true || (opening && night == null))));
+  if (room && !x && ep != null && night && isShow(c))
+    return (
+      <button type="button" data-living="night" onClick={() => onNight({ w: c.w, n: ep })} className="nd-press mt-1.5 flex min-h-[60px] w-full items-center gap-3 px-4 text-left">
+        <span aria-hidden className="type-num ch-ep grid size-10 flex-none place-items-center rounded-full bg-white/15">{ep}</span>
+        <span className="min-w-0 flex-1">
+          <Words title="What Reddit said that night" under={`${c.w.word} ${ep}, no further than you’ve seen`} />
+        </span>
+        <ChevronRight className="size-5 flex-none text-white/75" aria-hidden />
+      </button>
+    );
   if (!x || !room) return <span data-quiet={room ? "held" : "closed"} className={`block ${room ? "h-[66px]" : "h-2"}`} />;
   const line = (face: ReactNode, end: ReactNode, onClick?: () => void) => (
     <div data-living={x.kind} className="mt-1.5 flex min-h-[60px] items-center gap-3 px-4">

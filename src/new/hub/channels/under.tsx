@@ -6,9 +6,10 @@ import { memo, startTransition, useEffect, useState, type ReactNode } from "reac
 import { ChevronRight } from "lucide-react";
 import { gamesOf, isShow, type Hub } from "@/lib/hub/channels";
 import { dayOf } from "../../clock";
-import type { Couch, CouchHub, Home } from "../../data";
+import { useHubNumber, type Couch, type CouchHub, type Home } from "../../data";
 import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
+import { useStatsPage } from "../../show/stats";
 import { Loaded } from "../../ui/loaded";
 import { usePushedPage } from "../../ui/page";
 import { openWatching } from "../../watching/sheets";
@@ -37,6 +38,7 @@ export const Under = memo(function Under({ home, couch, hub, h, onWho, asking }:
       <Games h={h} hub={hub} />
       <Everyone h={h} onWho={onWho} />
       {couch && <Life h={h} asking={asking} />}
+      <BigNumber h={h} />
       <NextUp home={home} couch={couch} className="mx-4 mt-12" />
       {!couch && <PlayOnYourOwn home={home} />}
       <More home={home} hub={hub} h={h} />
@@ -130,6 +132,34 @@ function Everyone({ h, onWho }: { h: Hub; onWho: (id: string) => void }) {
         ))}
       </div>
     </section>
+  );
+}
+
+/** One number, larger than anything else down here, with whose it is standing in it: only when one surprises (lib/hub/number.ts). A tap has
+ *  everyone's. */
+function BigNumber({ h }: { h: Hub }) {
+  const stats = useStatsPage();
+  const x = useHubNumber().data?.number;
+  const w = x && h.watches.find((y) => y.id === x.seasonId);
+  if (!x || !w) return null;
+  const photo = x.photo && (/^(https?:|\/)/.test(x.photo) ? sized(x.photo, 500) : `/${x.photo}`);
+  return (
+    <button type="button" data-number={x.key} aria-label={`${x.name}, ${w.name}: ${x.goes}, ${x.n}. ${x.why}`} onClick={() => stats.openAt(x.key, x.seasonId)} className="dark nd-press relative isolate mt-14 block h-[330px] w-full overflow-hidden text-left text-foreground">
+      <span aria-hidden className="type-score ch-number absolute -left-1 top-3 -z-[2] text-foreground">
+        {x.n}
+      </span>
+      {photo && (
+        // eslint-disable-next-line @next/next/no-img-element -- the season's own cast photo, any host
+        <img src={photo} alt="" loading="lazy" draggable={false} onError={(e) => (e.currentTarget.style.display = "none")} className="absolute bottom-0 right-0 -z-[1] h-[300px] w-[230px] object-cover object-[50%_12%] [mask-composite:intersect] [mask-image:linear-gradient(90deg,transparent,#000_34%),linear-gradient(0deg,transparent_4%,#000_40%,#000_80%,transparent)]" />
+      )}
+      <span className="absolute inset-x-0 bottom-0 block bg-[linear-gradient(0deg,rgba(8,10,16,.92)_30%,transparent)] px-4 pb-4 pt-20">
+        <b className="ch-quote block max-w-[300px] text-balance">{x.name}</b>
+        <span className="mt-1.5 flex items-center gap-1 text-body-small text-white/85">
+          {x.goes}, {w.name}. {x.why}
+          <ChevronRight className="size-4 flex-none" aria-hidden />
+        </span>
+      </span>
+    </button>
   );
 }
 

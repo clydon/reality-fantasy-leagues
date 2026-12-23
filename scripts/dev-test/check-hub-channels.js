@@ -21,7 +21,8 @@
 //                 played, its reveal, which asks first
 //   afresh        put away for half an hour, it opens on what can't wait
 //   tour          ?tour=1 plays through, each step lighting something of Channels'
-//   no couch      someone on none: their shows, how to start one, and nothing of a couch's
+//   no couch      someone on none: their shows, how to start one, and nothing of a couch's; the night their last one aired on Reddit (made up here),
+//                 asked for after the page is up, there from the first paint the next time, its sheet, and nothing where nobody talked about it
 //   the switch    Settings turns it on and off, with Undo, and Home is the one it says from the first paint
 // Needs the app at BASE on the world's clock (hub-i-world.js's header) and a local database; writes to zt_hi_ people only, and puts back what
 // it changes. Exit 1 on a failure.
@@ -609,11 +610,39 @@ const PARTS = {
     const rows = await q("DELETE FROM couch_members WHERE user_id = $1 RETURNING *", [casey]);
     try {
       const { page, close } = await phone("casey");
+      // What Reddit said, as the page is told it: of the show it opens on, and of no other.
+      const asks = [];
+      let talked = null;
+      const said = [["Everyone at that table is lying", 0], ["He folded his napkin like it owed him money", 2]].map(([body, k]) => ({ id: `zt${k}`, sub: "zt", at: Date.parse(clock.at) - 864e5 * 6 + k * 6e4, score: 40 + k, body, url: "https://www.reddit.com/r/zt" }));
+      await page.route(/\/api\/reddit\/night/, (r) => {
+        const u = new URL(r.request().url());
+        asks.push([u.searchParams.get("season"), Number(u.searchParams.get("n")), u.searchParams.get("said")]);
+        const there = (talked ??= u.searchParams.get("season")) === u.searchParams.get("season");
+        return r.fulfill({ json: u.searchParams.get("said") ? { there, said, names: [] } : { there } });
+      });
       try {
         await home(page);
         await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
-        await page.waitForTimeout(1200);
+        await page.waitForTimeout(1800);
         await shot(page, "no-couch");
+        const mark = async (id) => (await q("SELECT seen_through AS n FROM show_follows WHERE user_id = $1 AND season_id = $2", [casey, id]))[0].n;
+        const on = await channel(page);
+        check(asks.length === 1 && asks[0][0] === on && asks[0][1] === (await mark(on)) && (await page.locator('[data-living="night"]').count()) === 1, "the night their last one aired: asked of the episode they're on, and said", asks);
+        await page.locator('[data-living="night"]').tap();
+        await sheet(page).locator("[data-night-said]").waitFor({ timeout: 10000 });
+        check((await sheet(page).locator("[data-chat-reddit]").count()) === 2, "its sheet has what was said");
+        await page.waitForTimeout(500);
+        await shot(page, "night");
+        await shut(page);
+        const other = page.locator("[data-tile]:not([aria-current]):not([data-tile=finished])").first();
+        await other.evaluate((e) => e.click());
+        await page.waitForTimeout(2200);
+        check((await page.locator('[data-living="night"]').count()) === 0, "another nobody talked about says nothing of it");
+        const before = asks.length;
+        await home(page);
+        await page.waitForTimeout(600);
+        check((await channel(page)) === on && (await page.locator('[data-living="night"]').count()) === 1 && asks.length === before, "opened again, it's there at once, and nothing's asked", asks);
+        await page.waitForTimeout(900);
         check((await page.locator('[data-where="solo"]').count()) === 1, "on their own: the season itself, no faces");
         check((await page.locator("[data-hub-couch]").count()) === 0 && (await page.locator("[data-feed-list]").count()) === 0, "nothing of a couch's");
         check((await page.locator('[data-next-thing="people"] [data-next-go]').count()) === 1, "the one next thing, under it: who they watch with");

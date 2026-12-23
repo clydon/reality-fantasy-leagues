@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
-const { hubOf, gamesOf, stopsOf, lineOf, lifeOf, canAsk, canWrite, questionsFor, steady, placeSentence, stepAside } = jiti("../src/lib/hub/channels.ts");
+const { hubOf, gamesOf, nightOf, stopsOf, lineOf, lifeOf, canAsk, canWrite, questionsFor, steady, placeSentence, stepAside } = jiti("../src/lib/hub/channels.ts");
 const { matchOf, clockWords, scoredWords, runsFor } = jiti("../src/lib/hub/sports.ts");
 const { byWords, when, startsIn, cutAt } = jiti("../src/lib/hub/words.ts");
 const { isReadyQuestion, readyQuestions } = jiti("../src/lib/hub/questions.ts");
@@ -327,6 +327,30 @@ test("two seasons of one show are told apart; a finished one a friend has just f
   const late = (id, out) => the(make({ shows: [show("s", { ...over, latestAt: out })], people: [member(id, { s: 12 }, { s: at(0, 19) })] }), "s");
   assert.deepEqual([late("casey", at(-3)).head, late("casey", at(-3)).tag], ["You finished it", "Finished"]);
   assert.deepEqual([late("casey", at(-30)).tag, late("bernadette", at(-30)).tag], ["Casey’s on it", "Watching it"]);
+});
+
+test("two of us on it and no game: making one is what there is to do; not where it's over, played, asked before, or I'm alone or behind", () => {
+  const act = (o = {}, m = {}) => the(make({ shows: [show("s", o)], people: [member("casey", { s: 7 })], ...m }), "s").act;
+  assert.deepEqual([act().title, act().line, act().due, act().href], ["Make it a game", "You and Casey watch it", false, "/show/s/games?page=make"]);
+  assert.equal(act({ nudgeOff: true }), null);
+  assert.equal(act({}, { people: [] }), null);
+  assert.equal(act({ seenThrough: 6 }).kind, "watch");
+  assert.equal(act({ ...over }), null);
+  assert.equal(act({}, { games: [{ seasonId: "s", leagueId: "x", name: "Old", archived: true }] }), null);
+});
+
+test("mine's in: who else is, under what the show says; and whoever hasn't been on since the last one came out is only that", () => {
+  const set = show("s", { games: [game()], progress: [{ leagueId: "l1", done: 2, of: 3, label: "lineups set" }] });
+  assert.equal(the(make({ shows: [set] }), "s").under, "2 of 3 lineups set");
+  const h = make({ shows: [show("s")], people: [{ ...member("riley", { s: 6 }), away: ["s"] }, member("casey", { s: 6 })] });
+  assert.deepEqual(the(h, "s").w.who.map((x) => [x.p.id, !!x.away]), [["alex", false], ["riley", true], ["casey", false]]);
+});
+
+test("on my own with nothing else to say: the night my last one aired; not with a friend, nor before I've seen one", () => {
+  const alone = make({ shows: [show("s", { seenThrough: 4 }), show("new", { seenThrough: 0 })] });
+  assert.deepEqual([nightOf(alone, the(alone, "s")), nightOf(alone, the(alone, "new"))], [4, null]);
+  const two = make({ shows: [show("s", { seenThrough: 4 })], people: [member("casey", {})] });
+  assert.equal(nightOf(two, the(two, "s")), null);
 });
 
 // ---- my sport

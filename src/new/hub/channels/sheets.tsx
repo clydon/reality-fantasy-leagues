@@ -39,7 +39,9 @@ function Who({ h, hub, couch, w, close, asking, seen }: { h: Hub; hub: CouchHub 
   const next = act?.kind === "watch" && !act.seen ? act.n : null;
   const mine = (p: Person) => p.you && next != null;
   const rows = [...w.who].sort((a, b) => b.n - a.n || Number(b.p.you) - Number(a.p.you));
-  const said = (p: Person, n: number) => {
+  const said = (p: Person, n: number, away?: boolean) => {
+    // Whoever hasn't been on since the last one came out may well have seen it.
+    if (away) return `${n ? `${w.word} ${n} when last on` : "Not started when last on"}, before ${w.word} ${w.out} came out`;
     if (n === 0) return "Not started";
     const gap = p.you || me == null ? null : n - me;
     const news = h.news.find((x) => x.p.id === p.id && x.w.id === w.id);
@@ -49,7 +51,7 @@ function Who({ h, hub, couch, w, close, asking, seen }: { h: Hub; hub: CouchHub 
     <div>
       <Season w={w} />
       <div className="mt-4">
-        {rows.map(({ p, n }) => (
+        {rows.map(({ p, n, away }) => (
           <div key={p.id} data-who-row={p.id} className="flex items-center gap-3 border-t border-border first:border-t-0">
             <button
               type="button"
@@ -62,7 +64,7 @@ function Who({ h, hub, couch, w, close, asking, seen }: { h: Hub; hub: CouchHub 
               <Face p={p} size={40} ring={p.you ? "you" : "none"} />
               <span className="min-w-0 flex-1">
                 <b className="block text-row font-bold">{p.you ? "You" : p.name}</b>
-                <span className="block text-detail text-muted-foreground">{said(p, n)}</span>
+                <span className="block text-detail text-muted-foreground">{said(p, n, away)}</span>
               </span>
               {!canAsk(p, w, n) && !mine(p) && <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
             </button>

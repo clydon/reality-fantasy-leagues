@@ -35,6 +35,7 @@ import type { RemindPreview, RemindResult } from "@/lib/server/backstage-remind"
 import type { AskRun, Ways } from "@/lib/server/results-ways";
 import type { SeasonDraft } from "@/lib/server/season-draft";
 import type { CouchHub } from "@/lib/server/couch-hub";
+import type { HubNumber } from "@/lib/hub/number";
 import type { ShowCut } from "@/lib/server/show-cuts";
 import type { ResultsDue } from "@/lib/game/results-due";
 import type { CouchInvite, CouchSeason, JoinGame, JoinOptions, LeaveCouch } from "@/lib/server/couch-joins";
@@ -485,6 +486,28 @@ export function useCouchHub(couchId: string | null) {
     queryFn: () => get<CouchHub>(`/api/couches/${couchId}/hub`),
     staleTime: 60_000,
     enabled: !!couchId,
+  });
+}
+
+/** The night an episode aired on Reddit (api/reddit/night): whether there was a thread, and, for its sheet, what it liked most. */
+export function useNightThere(seasonId: string | null, n: number | null, on: boolean) {
+  return useQuery({ queryKey: ["new-design", "night", seasonId, n], queryFn: () => get<{ there: boolean }>(`/api/reddit/night?season=${seasonId}&n=${n}`), enabled: on, staleTime: 86_400_000, retry: false });
+}
+export function useNightSaid(seasonId: string, n: number) {
+  return useQuery({
+    queryKey: ["new-design", "night-said", seasonId, n],
+    queryFn: () => get<{ there: boolean; said?: import("@/lib/server/reddit").RedditComment[]; names?: string[] }>(`/api/reddit/night?season=${seasonId}&n=${n}&said=1`),
+    staleTime: 86_400_000,
+    retry: 1,
+  });
+}
+
+/** The number that surprises, under Channels' first view (lib/server/season-number.ts); null most days. */
+export function useHubNumber() {
+  return useQuery({
+    queryKey: ["new-design", "hub-number"],
+    queryFn: () => get<{ number: HubNumber | null }>("/api/me/number"),
+    staleTime: 10 * 60_000,
   });
 }
 

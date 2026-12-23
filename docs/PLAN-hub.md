@@ -319,3 +319,37 @@ Migration **0499** (adds only: `shows.cut`, and `show_cuts`, the two pictures). 
   added, about 70 bytes a show.
 - **Checks:** `check-hub-channels.js --only="in front"` (new), `check-desk-art.js` (the switch, Undo, another picture, taken down), `hub-j-shots.js film --real`
   (new: films the page itself). `hub-i-world.js` puts the cut-outs up with its shows.
+
+## Slice 7, as built: finished, old and alone (2026-12-23, branch `hub-finish`)
+
+- **A number that surprises, or none** (`lib/hub/number.ts`, the rule; `lib/server/season-number.ts`; under On the couch). Three or more of something, and
+  someone on my team leads it alone, or only one person has done it and just now, or it's twice the next. A season's clear leaders are kept a row a
+  mark (`season_numbers`, in **0499**), as anyone there may know them, with nothing of a game's in it: a look that finds none, or one from before the
+  season last moved, is answered at once and has it made after the answer's gone, one at a time, a quarter of an hour apart at the least. Asked by the page once its first view is up
+  (`/api/me/number`). A tap opens that stat, everyone's, up to where I am.
+- **On my own:** the fifth line is the night my last one aired, on Reddit, where it was talked about ("What Reddit said that night"): a sheet of what it
+  liked most, in the order it was said, from the airing to six hours after, since a comment put there days later can know what came next. Whether there was a
+  thread is asked once an episode, after the page is up, and kept on the phone, so it's there from the first paint the next time (`api/reddit/night`;
+  the threads are found by the watch along's own code, now shared: `reddit-episode.ts`). Tried on production's seasons: Survivor, The Traitors, Below Deck,
+  Big Brother and The Amazing Race all had one, The Challenge none. **A season from 2014 has none:** its threads were named another way and Reddit's search doesn't find them, so nothing is said.
+- **A finished show is back** when a friend starts it a week or more after its last one came out; until notes are in, Ask is on the line.
+- **Someone who hasn't been on since the last one came out** may well have seen it: their face stands back a little on the line, and the sheet says "Episode 6 when last on, before
+  Episode 7 came out" (today's Home had it on the bands; Channels had lost it).
+- **"2 of 3 lineups set"** under what the show says once mine's in, and **Make it a game** on the bar of a show two of us watch with nothing else to do on it and no game: both
+  today's Home's.
+
+### Taking the switch away
+
+The user hasn't lived with it yet: the switch and today's Home stay. What it takes, when they say so:
+
+1. **Nobody here watches anything yet** (nothing followed, on a couch or not): Channels has no page of its own for it and today's Home shows (`hasChannels`, `onNone`). The front door's first
+   evening (`next-thing.tsx`, inside today's Home and `solo-hub.tsx`) is the right page: it stands by itself, and Home picks between it and Channels.
+2. **Files that go:** `screens/home.tsx`'s FocusHub, GrowHub, Middle and Hero; `hub/bands.tsx`, `champion.tsx`, `scores-strip.tsx`, `league-cards.tsx`, `your-sport-games.tsx`, and what of `sections.tsx` only they use
+   (`nextShow`, `showOfMove` and `movesByDue` stay); `OnTvRow` but not the guide. The lab (`dev/hub-stage`, `/home/hub-stage`), once its pictures have done their work.
+3. **The column:** `user_settings.hub` read by nobody for a release, then dropped; the row in Settings; `?hub=` in addresses; `/api/me/champ`, whose closing Channels has no use for.
+4. **Checks that walk today's Home** (`check-tonight-homes.js`, `check-tune-in.js`'s hub, `check-new-hub.js`, `check-hub-next.js`, `hub-fixture.js`'s) say Channels' own marks instead.
+
+What's on today's Home, each looked for on Channels (2026-12-23): the couch switcher, Games, the bell, your picture; the next thing and its move; results waiting, final results,
+a draft, a game to join; a planned night; who's in something; the season's champions; how each game stands; how many are set; On TV (More, TV guide); scores and leagues; your shows, everyone on them, who hasn't
+been on; the finished fold; Add; the first couch's next step; the solo ways; rankings, numbers, Previously on, trophies; the tour. **Not there, on purpose** (the drawing dropped them): the feed's log lines ("joined",
+"added a show"), league art as cards, closing the champions (they go after two weeks), the strip of posters by air time on Home itself.

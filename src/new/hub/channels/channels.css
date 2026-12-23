@@ -11,6 +11,7 @@
 .ch-quote { font-size: 22px; font-weight: 600; line-height: 1.22; letter-spacing: -0.012em; }
 .ch-big { font-size: 96px; line-height: 0.86; }
 .ch-half { font-size: 28px; }
+.ch-number { font-size: 250px; line-height: 0.78; letter-spacing: -0.06em; }
 .ch-flash { font-size: 54px; }
 .ch-sweep { height: 96px; }
 .ch-name { text-shadow: 0 6px 26px rgba(0, 0, 0, 0.45); }
