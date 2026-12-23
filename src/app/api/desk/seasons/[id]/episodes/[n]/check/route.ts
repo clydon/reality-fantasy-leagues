@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { requireDesk } from "@/lib/server/desk";
 import { askState, askYourself, checkResults, fixResults, keepAsIs } from "@/lib/server/results-check";
+import { siteOf } from "@/lib/server/site";
 
 // Check the results (src/lib/server/results-check.ts): GET reads the show's own sources for the episode and says what's
 // missed and what's wrong, by person (nothing written); with `?ai=1` our bot is also asked what no source answers (minutes,
@@ -28,7 +29,7 @@ export const POST = apiRoute(async (req, { params }: Params) => {
   const user = await requireDesk(req);
   const { id, n } = await params;
   const body = (await req.json().catch(() => ({}))) as Parameters<typeof fixResults>[3] & { ask?: unknown; keep?: unknown };
-  if (body.ask === true) return NextResponse.json(await askYourself(user, id, n, new URL(req.url).origin));
+  if (body.ask === true) return NextResponse.json(await askYourself(user, id, n, siteOf(req)));
   if (body.keep === true && typeof body.again === "string") return NextResponse.json(await keepAsIs(user, id, n, body.again));
   return NextResponse.json(await fixResults(user, id, n, body));
 });

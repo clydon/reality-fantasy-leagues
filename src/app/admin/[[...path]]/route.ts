@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
 import { isSuperAdminUser } from "@/lib/server/auth-helpers";
+import { siteOf } from "@/lib/server/site";
 import { paths } from "@/new/routes";
 
 // Classic's admin retired (docs/PLAN-desk-parity.md step 8): every old /admin address sends a site admin to the desk's page
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest, ctx: RouteContext<"/admin/[[...path]
     : !isSuperAdminUser(session.user)
       ? "/"
       : deskFor(path);
-  return NextResponse.redirect(new URL(to, req.url), 307);
+  return NextResponse.redirect(new URL(to, siteOf(req)), 307);
 }
 
 /** The desk's page for one of classic's admin addresses. */
