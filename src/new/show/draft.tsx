@@ -392,6 +392,13 @@ function WallTile({ face, selected, price, taken, starred, onTap, onStar, disabl
   );
 }
 
+/** The queue's star at a name's end, where a cast is names (crowd.tsx). */
+const RowStar = ({ face, on, onStar }: { face: DraftFace; on: boolean; onStar: () => void }) => (
+  <button type="button" data-star={face.id} aria-pressed={on} aria-label={on ? `Take ${face.name} out of your queue` : `Queue ${face.name}`} onClick={onStar} className="grid size-11 place-items-center">
+    <Star className={`size-[18px] ${on ? "text-chyron-line" : "text-muted-foreground"}`} fill={on ? "currentColor" : "none"} aria-hidden />
+  </button>
+);
+
 /** Who's free, on a show: the wall by tribe (step 5), taken ones only when asked. */
 function Wall({ list, tribes, render, aside, crowd }: { list: DraftFace[]; tribes: boolean; render: (c: DraftFace) => ReactNode; aside?: ReactNode; /** A cast too big for faces (crowd.tsx): who's chosen, what a tap does, what's said of each, and the star. */ crowd: { on: string[]; onTap: (c: DraftFace) => void; line?: (c: DraftFace) => string | null; end?: (c: DraftFace) => ReactNode } }) {
   if (isCrowd(list)) {
@@ -956,9 +963,7 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
                 end: game.you
                   ? (c) =>
                       ownerOf(c.id) ? null : (
-                        <button type="button" data-star={c.id} aria-pressed={queue.includes(c.id)} aria-label={queue.includes(c.id) ? `Take ${c.name} out of your queue` : `Queue ${c.name}`} onClick={() => void toggle(c.id, c.name)} className="grid size-11 place-items-center">
-                          <Star className={`size-[18px] ${queue.includes(c.id) ? "text-chyron-line" : "text-muted-foreground"}`} fill={queue.includes(c.id) ? "currentColor" : "none"} aria-hidden />
-                        </button>
+                        <RowStar face={c} on={queue.includes(c.id)} onStar={() => void toggle(c.id, c.name)} />
                       )
                   : undefined,
               }}

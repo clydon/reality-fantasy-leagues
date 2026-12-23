@@ -1376,7 +1376,7 @@ function VoteCards({ r }: { r: SeasonReveal }) {
     return (
       <div data-out-crowd={r.out.length}>
         <Kicker>Episode {r.episode}</Kicker>
-        <h2 className="type-caption text-[48px] italic leading-[.95]">{r.out.length} went home</h2>
+        <h2 className="type-caption text-headline italic leading-[.95]">{r.out.length} went home</h2>
         {how && <p className="mt-1.5 text-body text-muted-foreground">{how}</p>}
         <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1">
           {shown.map((c) => (

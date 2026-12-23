@@ -527,14 +527,6 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     const ask = askOf(spec);
     return people.length || (ask?.kind === "question" && ask.answer !== "person") ? ask : null;
   };
-  /** The kinds this show can't have, and why. */
-  const cant = () =>
-    notHere(
-      Menu.KIND_GROUPS.flatMap((g) => g.kinds).flatMap((id) => {
-        const [b, v] = [bases.find((x) => x.id === id), verdicts.get(id)];
-        return b && v?.state === "off" ? [{ name: say(Menu.wayName(id) ?? b.name, input.nouns, true), why: v.why }] : [];
-      })
-    );
   const epAt = (g: { span: Span }) => epOf(input, typeof g.span.from === "number" ? g.span.from : input.from, "long");
   // Your code, read while you choose: Send it has it the moment the game's made.
   useInviteCode(input.couch.id, front === "front" && !!input.couch.id);
@@ -936,6 +928,14 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       return { id: b.id, name: say(Menu.wayName(b.id) ?? b.name, input.nouns, true), line: say(input.ownPace ? byEpisode(line, input.ep.toLowerCase()) : line, input.nouns, true) };
     }),
   }));
+  /** The kinds this show can't have, and why. */
+  const cant = () =>
+    notHere(
+      Menu.KIND_GROUPS.flatMap((g) => g.kinds).flatMap((id) => {
+        const [b, v] = [bases.find((x) => x.id === id), verdicts.get(id)];
+        return b && v?.state === "off" ? [{ name: say(Menu.wayName(id) ?? b.name, input.nouns, true), why: v.why }] : [];
+      })
+    );
   /** A kind put up on the front, as it's dealt. */
   const putUp = (id: string) => {
     const b = bases.find((x) => x.id === id);
