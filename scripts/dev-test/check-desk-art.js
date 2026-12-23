@@ -100,7 +100,6 @@ async function up(pool) {
   };
   await add("desk", { role: "admin" });
   for (const k of ["kim", "oz"]) await add(k);
-  await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [[ids.desk, ids.kim, ids.oz]]);
 
   // ZT DA Isle: on TMDB (the stand-in's show), its art found there; classic's colour on its poster.
   ids.isle = (

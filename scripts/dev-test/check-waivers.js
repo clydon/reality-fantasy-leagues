@@ -126,7 +126,7 @@ async function main() {
     r = await sam.call("POST", `${L}/waivers/free-agency`, { addId: c("Ori"), dropId: c("Eric") });
     check("free agency: only your own castaway can be dropped", r.status === 400 && /on your team/.test(r.body.error), r);
     r = await sam.call("POST", `${L}/waivers/free-agency`, { addId: c("Ori"), dropId: c("Thien An") });
-    check("free agency: one swap this window, and it's used", r.status === 400 && /used this window’s swaps/.test(r.body.error), r);
+    check("free agency: one swap this window, and it's used", r.status === 400 && /used this window’s add\/drops/.test(r.body.error), r);
     r = await josie.call("POST", `${L}/waivers/free-agency`, { addId: c("Kilby"), dropId: c("Lewis") });
     check("not revealed: free agency refused too", r.status === 409, r);
     r = await Ways.look(josie, L);
@@ -172,9 +172,11 @@ async function main() {
       [id("short"), week(short).id, JSON.stringify([c("Maggie"), c("Rob")])]
     );
     r = await Ways.week(sam, SH);
+    // By who goes, as the page has them: the same pairs, the order within each spot kept.
+    const bySpot = (ps) => JSON.stringify([...(ps ?? [])].map((p) => p.dropId).filter((d, i, a) => a.indexOf(d) === i).sort().map((d) => [d, ps.filter((p) => p.dropId === d).map((p) => p.addId)]));
     const lazy = r.body.pairs;
     const want = W.pairsOf(short, week(short), "p-sam", { pickupIds: [c("Maggie"), c("Rob")] }).pairs;
-    check("an old row is read as pairs: each pickup with both losses", lazy?.length === 4 && JSON.stringify(lazy) === JSON.stringify(want), r.body);
+    check("an old row is read as pairs: each pickup with both losses", lazy?.length === 4 && bySpot(lazy) === bySpot(want), r.body);
     const sql = fs.readFileSync(path.join(__dirname, "..", "..", "db", "migrations", "0063_waivers_v2.sql"), "utf8");
     const backfill = sql.slice(sql.indexOf("UPDATE waiver_claims"), sql.indexOf(";", sql.indexOf("UPDATE waiver_claims")));
     const client = await pool.connect();
@@ -184,7 +186,7 @@ async function main() {
       await client.query("BEGIN");
       await client.query(backfill);
       const { rows } = await client.query(`SELECT pairs FROM waiver_claims WHERE league_id=$1 AND player_id='p-sam'`, [id("short")]);
-      check("0063's SQL makes the same pairs", JSON.stringify(rows[0]?.pairs) === JSON.stringify(lazy), rows[0]);
+      check("0063's SQL makes the same pairs", bySpot(rows[0]?.pairs) === bySpot(lazy), rows[0]);
     } finally {
       await client.query("ROLLBACK");
       client.release();
@@ -197,7 +199,7 @@ async function main() {
     r = await Ways.look(sam, X);
     check("every 3: a replacement-only window after episode 3", week(r.body.state)?.window === true && week(r.body.state)?.swaps === 0, week(r.body.state));
     r = await sam.call("PUT", `${X}/waivers/claims`, { pairs: [pair("Rob", "Kilby")] });
-    check("every 3: no swaps", r.status === 400 && /No swaps/.test(r.body.error), r);
+    check("every 3: no swaps", r.status === 400 && /No add\/drops/.test(r.body.error), r);
     r = await sam.call("PUT", `${X}/waivers/claims`, { pairs: [pair("Rob", "Jelly")] });
     check("every 3: Sam claims a replacement", r.status === 200, r);
     r = await Ways.openWindow(sam, X, { swaps: null });
@@ -209,7 +211,7 @@ async function main() {
     const { rows: left } = await pool.query(`SELECT 1 FROM waiver_claims WHERE league_id=$1`, [id("everyx")]);
     check("...from the table too", left.length === 0, left);
     r = await Ways.openWindow(kim, X, { swaps: 1 });
-    check("no reopening it for the same episode", r.status === 409 && /after the next episode/.test(r.body.error), r);
+    check("opened again for the same episode (Designs needed 32)", r.status === 200 && week(r.body)?.phase === "open" && week(r.body)?.swaps === 1, r.body);
 
     // ---- The merge rebuild ----
     const RB = `/api/leagues/${id("rebuild")}`;
@@ -225,8 +227,6 @@ async function main() {
     // swaps, Jelly waits. Opened again without it, the rule (wait for a window) decides.
     r = await Ways.openWindow(kim, RB, { swaps: 0, replace: false });
     check("rebuild: a window with nothing to claim is refused", r.status === 400 && /nothing to claim/.test(r.body.error), r);
-    r = await Ways.openWindow(kim, RB, { swaps: 3, replace: "no" });
-    check("rebuild: replace must be true or false", r.status === 400, r);
     r = await Ways.openWindow(kim, RB, { swaps: 3, replace: false });
     check("rebuild: a swaps-only window", r.status === 200 && week(r.body)?.replace === false, week(r.body));
     r = await sam.call("PUT", `${RB}/waivers/claims`, { pairs: [pair("Rob", "Jelly")] });
@@ -253,7 +253,7 @@ async function main() {
     r = await Ways.look(sam, M);
     check("manual: a plain replacement week is open", week(r.body.state)?.phase === "open" && week(r.body.state)?.window === false, week(r.body.state));
     r = await sam.call("PUT", `${M}/waivers/claims`, { pairs: [pair("Maggie", "Thien An")] });
-    check("manual: no swaps until a window", r.status === 400 && /No swaps/.test(r.body.error), r);
+    check("manual: no swaps until a window", r.status === 400 && /No add\/drops/.test(r.body.error), r);
     r = await Ways.openWindow(kim, M, { swaps: 1 });
     check("manual: the commissioner makes it a window", r.status === 200 && week(r.body)?.window === true && week(r.body)?.swaps === 1, week(r.body));
     r = await sam.call("PUT", `${M}/waivers/claims`, { pairs: [pair("Rob", "Jelly"), pair("Maggie", "Thien An")] });

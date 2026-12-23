@@ -47,7 +47,6 @@ const FROM_THE_TABS = /Start a game|Make it a game|Add to my shows/;
     const fx = await fixture.up(pool);
     const sid = fx.seasonId;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    for (const u of Object.values(fx.users)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     // jordan is the site admin for this check (his role is read at sign-in; the fixture's down removes him with the rest).
     await pool.query(`UPDATE "user" SET role = 'admin' WHERE id = $1`, [fx.users.jordan]);
 

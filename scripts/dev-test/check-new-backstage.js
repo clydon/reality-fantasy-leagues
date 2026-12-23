@@ -82,9 +82,6 @@ function fullAnswer(prompt) {
     const L = fx.leagues;
     const q = `?couch=${fx.couchId}`;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [
-      [fx.users.alex, fx.users.riley, fx.users.sam],
-    ]);
     // Episode 6 aired two days ago, with nothing in.
     await pool.query("UPDATE show_seasons SET premiere_date = premiere_date - 5 WHERE id = $1", [sid]);
 

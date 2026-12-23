@@ -79,7 +79,6 @@ const B_SPEC = {
     };
     fx.users.desk = await person("zt_nd_desk", "admin");
     fx.users.kim = await person("zt_nd_kim", "user");
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [Object.values(fx.users)]);
     const as = {};
     for (const who of ["alex", "riley", "jordan", "sam", "kim", "desk"]) as[who] = await api({ user: `zt_nd_${who}`, pass: fixture.PASSWORD });
     const k = K.kit({ pool, fx, as, specsOn });

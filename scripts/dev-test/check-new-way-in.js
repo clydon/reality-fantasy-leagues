@@ -119,7 +119,6 @@ const toastText = (page) => page.getByRole("status").last().innerText().catch(()
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [
       crypto.randomUUID(), deskId, await hashPassword(PASSWORD),
     ]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [deskId]);
     const as = { alex: await api({ user: fixture.username("alex"), pass: PASSWORD }), desk: await api({ user: DESK, pass: PASSWORD }) };
     const code = (await as.alex.call("GET", `/api/couches/${fx.couchId}/invite`)).body.code;
     check(/^[A-Z2-9]{6}$/.test(code || ""), "alex's invite code for ZT Survivor 51", code);
@@ -163,7 +162,6 @@ const toastText = (page) => page.getByRole("status").last().innerText().catch(()
     const fOn = follows.find((f) => f.season_id === on);
     const fSoon = follows.find((f) => f.season_id === soon);
     check(fOn?.seen_through === 3 && fOn.following && !fOn.private && fSoon?.following && fSoon.seen_through === 2, "followed openly, with where it is in each", JSON.stringify(follows));
-    check((await pool.query(`SELECT ui FROM user_settings WHERE user_id = $1`, [(await userOf(ann)).id])).rows[0]?.ui === "new", "and the new design is the one it opens on");
     check((await A.call("POST", "/api/couches", { name: "ZT Way" })).status === 403, "while it waits, starting a couch is refused");
     const j1 = await A.call("POST", "/api/couches/join", { code });
     check(j1.status === 403 && /Pending/.test(j1.body.error || ""), "approve: joining with an invite is refused too", JSON.stringify(j1));

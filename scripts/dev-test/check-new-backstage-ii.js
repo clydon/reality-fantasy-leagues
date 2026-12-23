@@ -71,9 +71,6 @@ const first = (name) => name.split(" ")[0];
     const L = fx.leagues;
     const q = `?couch=${fx.couchId}`;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [
-      [fx.users.alex, fx.users.riley, fx.users.jordan, fx.users.sam],
-    ]);
     const state = async (key) => (await pool.query("SELECT state FROM leagues WHERE id = $1", [L[key]])).rows[0].state;
     const claimRow = async (key, playerId) =>
       (await pool.query("SELECT pairs FROM waiver_claims WHERE league_id = $1 AND player_id = $2", [L[key], playerId])).rows[0]?.pairs ?? null;

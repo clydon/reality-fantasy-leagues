@@ -452,7 +452,6 @@ async function userFor(seat) {
     id,
     await hashPassword(PASSWORD),
   ]);
-  await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [id]);
   return one(`SELECT * FROM "user" WHERE id = $1`, [id]);
 }
 

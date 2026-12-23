@@ -198,7 +198,6 @@ const AUDIT = async (shot) => {
   try {
     const fx = await fixture.up(pool);
     const sid = fx.seasonId;
-    for (const u of Object.values(fx.users)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
     const as = {};
     for (const who of ["alex", "riley", "sam"]) as[who] = await api({ user: fixture.username(who), pass: PASSWORD });
@@ -236,8 +235,6 @@ const AUDIT = async (shot) => {
     await pool.query(`INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", role, "createdAt", "updatedAt") VALUES ($1, $2, $3, true, $2, $2, 'admin', now(), now())`, [deskId, DESK, `${DESK}@example.invalid`]);
     const hash = (await pool.query(`SELECT a.password FROM account a JOIN "user" u ON u.id = a."userId" WHERE u.username = $1 AND a."providerId" = 'credential'`, [fixture.username("alex")])).rows[0].password;
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [crypto.randomUUID(), deskId, hash]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [deskId]);
-    for (const u of Object.values(dfx.users)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     // alex's invite code (made the first time it's asked for), for the invite page signed out.
     const code = (await as.alex.call("GET", `/api/couches/${fx.couchId}/invite`)).body.code;
     const tsid = fx.traitorsSeasonId;

@@ -98,7 +98,6 @@ async function up(pool, args) {
       [id(), userId, await hashPassword(PASSWORD)]
     );
     // A classic-design fixture: its people open on classic, which since 0155 (everyone on the new design) has to be chosen.
-    await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'classic')`, [userId]);
   }
 
   let eventId = null;

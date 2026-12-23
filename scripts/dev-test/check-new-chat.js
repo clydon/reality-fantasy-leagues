@@ -62,9 +62,6 @@ function check(ok, what, detail = "") {
     const tid = fx.traitorsSeasonId;
     const L = fx.leagues;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new'), ($2, 'new'), ($3, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [
-      fx.users.alex, fx.users.sam, fx.users.riley,
-    ]);
     const as = {};
     // `x-gys-gifs: off`: no GIFs for these, whatever .env.local says (gifs.ts); the GIF steps name the stand-in instead.
     for (const who of ["alex", "sam", "riley", "jordan", "casey"]) as[who] = await api({ user: fixture.username(who), pass: fixture.PASSWORD, headers: { "x-gys-gifs": "off" } });

@@ -48,7 +48,6 @@ function check(ok, label, detail) {
     const fx = await fixture.up(pool);
     const sid = fx.seasonId;
     const P = fx.leagues.pool;
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [Object.values(fx.users)]);
     const as = {};
     for (const who of ["alex", "riley", "jordan", "sam"]) as[who] = await api({ user: `zt_nd_${who}`, pass: PASSWORD });
     const league = async () => (await pool.query("SELECT state FROM leagues WHERE id = $1", [P])).rows[0].state;

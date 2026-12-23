@@ -68,9 +68,6 @@ const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringi
     const sid = fx.seasonId;
     const tid = fx.traitorsSeasonId;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new'), ($2, 'new'), ($3, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [
-      fx.users.alex, fx.users.sam, fx.users.riley,
-    ]);
     const as = {};
     for (const who of ["alex", "sam", "riley", "jordan", "casey"]) as[who] = await api({ user: fixture.username(who), pass: fixture.PASSWORD });
     const stats = async (who, season, q = "") => as[who].call("GET", `/api/seasons/${season}/stats${q}`);

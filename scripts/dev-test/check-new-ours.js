@@ -77,7 +77,6 @@ const REAL_LEAGUES = "SELECT slug, md5(state::text) AS h FROM leagues WHERE slug
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [
       crypto.randomUUID(), deskId, await hashPassword(fixture.PASSWORD),
     ]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [[...Object.values(fx.users), deskId]]);
 
     const stateOf = async (k) => (await pool.query("SELECT state FROM leagues WHERE id = $1", [L[k]])).rows[0].state;
     const rulebookOf = async (k) => (await stateOf(k)).settings.rulebook ?? null;

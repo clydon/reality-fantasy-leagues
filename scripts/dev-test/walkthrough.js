@@ -2573,7 +2573,6 @@ async function diyWorld(pool, fx) {
   const fakeListings = require("./fake-listings");
   const { LIBRARY } = require("../../src/lib/game/formats/library/index.js");
   const A = `couch=${couch}`;
-  await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [Object.values(fx.users)]);
   const { rows: was } = await pool.query("SELECT premiere_date, air_time FROM show_seasons WHERE id = $1", [sid]);
   // Thursday morning: Episode 6 (weekly from the premiere) started 14 hours ago.
   await pool.query(

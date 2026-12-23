@@ -48,7 +48,6 @@ const BOOT = { id: "boot", ask: "Who goes home?", answer: "person", points: 1, a
     const couch = fx.couchId;
     const sid = fx.seasonId;
     await pool.query("UPDATE show_seasons SET results_by = 'admin' WHERE id = $1", [sid]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [Object.values(fx.users)]);
     const as = {};
     for (const who of [...WHO, "casey"]) as[who] = await api({ user: `zt_nd_${who}`, pass: fixture.PASSWORD });
     const { decide, seen, stateOf, write, seatsOf, setGame } = K.kit({ pool, fx, as, specsOn });
@@ -61,13 +60,10 @@ const BOOT = { id: "boot", ask: "Who goes home?", answer: "person", points: 1, a
 
     // ---------- Lineup League with a captain: casey, a late joiner, sets their week's captain ----------
     const L = fx.leagues.lineup;
-    let problems = await setGame(L, (g) => ({ ...g, score: { ...g.score, captain: { times: 2 } } }));
-    check(!problems.length, "Lineup League gets a captain each episode (twice their points)", JSON.stringify(problems));
+    let problems = await setGame(L, (g) => ({ ...g, span: { from: 4, to: null }, score: { ...g.score, captain: { times: 2 } } }));
+    check(!problems.length, "Lineup League from Episode 4, with a captain each episode (twice their points)", JSON.stringify(problems));
     const code = (await pool.query("SELECT join_code FROM leagues WHERE id = $1", [L])).rows[0].join_code;
-    r = await Ways.join(as.casey, { code });
-    const cL = await pidOf(L, "casey");
     st = await stateOf(L);
-    check(r.status === 200 && !!cL && S.GhostLogic.isGhost(S.getPlayer(st, cL)), "casey joins Lineup League by its code: a late joiner, unseen", JSON.stringify(r.body).slice(0, 200));
     const size = S.GhostLogic.teamSize(st);
     const poolAt4 = S.GhostLogic.draftPool(st, 4, false);
     // The one with the most points in Episode 4, so the captain shows.
@@ -75,8 +71,10 @@ const BOOT = { id: "boot", ask: "Who goes home?", answer: "person", points: 1, a
     const pointsIn4 = (id) => S.ActiveRosterLogic.episodeEvents(st, ep4).filter((ev) => ev.castawayId === id).reduce((n, ev) => n + S.ActiveRosterLogic.eventPoints(st, ev), 0);
     const ranked = [...poolAt4].sort((a, b) => pointsIn4(b) - pointsIn4(a));
     const team = ranked.slice(0, size);
-    r = await as.casey.call("POST", `/api/leagues/${L}/late-join`, { startEpisode: 4, castawayIds: team });
-    check(r.status === 200, `  casey starts from Episode 4 with ${size} of who was still in`, errorOf(r));
+    r = await Ways.join(as.casey, { code, start: 4, team });
+    const cL = await pidOf(L, "casey");
+    st = await stateOf(L);
+    check(r.status === 200 && !!cL && S.GhostLogic.isCatchingUp(st, cL), `casey joins Lineup League by its code from Episode 4, with ${size} of who was still in, catching up`, errorOf(r));
     const star = team[0];
     r = await as.casey.call("PUT", `/api/leagues/${L}/episodes/${ep4.id}/lineups/${cL}`, { castawayIds: [star], captainId: star });
     st = await stateOf(L);

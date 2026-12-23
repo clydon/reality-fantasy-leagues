@@ -68,7 +68,6 @@ function check(ok, what, detail = "") {
     const fx = await fixture.up(pool);
     const sid = fx.seasonId;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new'), ($2, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [fx.users.alex, fx.users.sam]);
     const stateOf = async (leagueId) => (await pool.query("SELECT state FROM leagues WHERE id = $1", [leagueId])).rows[0].state;
 
     const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, height: 844 });

@@ -9,6 +9,7 @@
 // refusal's when it didn't. A game's id can be given inside an address ("/api/leagues/<id>"). Needs the dev server on this folder's
 // database (.env.local); reads the database, writes only through the app.
 require("dotenv").config({ path: ".env.local", quiet: true });
+const path = require("path");
 const { Client } = require("pg");
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -37,18 +38,28 @@ async function whereIs(game) {
   return row;
 }
 
+/** The couch, as an address asks for it: nothing for a game on none. */
+const of = (w) => (w.couch ? `?couch=${w.couch}` : "");
+
 /** The game as the database has it now. */
 const stateOf = async (game) => (await read("SELECT state FROM leagues WHERE id = $1", [idOf(game)]))[0].state;
 /** A route's answer, with the game's state in its place when it worked. */
 const after = async (r, game) => (r.status === 200 ? { status: 200, body: await stateOf(game) } : r);
 
-/** `me` opens the game's show, as their phone does (its read makes a step that was waiting for one), then its state, and their own mark on it. */
+/** The game as every read has it (league-read.ts): the database's, with what's never kept there stamped on: air times, a card or a twist once it's
+ *  out, a sport's finals. */
+async function readyState(game) {
+  const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
+  return jiti("../../src/lib/server/league-read.ts").readyLeague(idOf(game), await stateOf(game));
+}
+
+/** `me` opens the game's show, as their phone does (its read makes a step that was waiting for one), then the game as read, and their own mark on it. */
 async function look(me, game) {
   const w = await whereIs(game);
-  const r = await me.call("GET", `/api/seasons/${w.season}/games${w.couch ? `?couch=${w.couch}` : ""}`);
+  const r = await me.call("GET", `/api/seasons/${w.season}/games${of(w)}`);
   if (r.status !== 200) return r;
   const [m] = await read(`SELECT m.player_id, m.results_seen_through FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = $1 AND u.username = $2`, [w.id, me.user ?? null]);
-  return { status: 200, body: { state: await stateOf(game), membership: m ? { playerId: m.player_id, resultsSeenThrough: m.results_seen_through } : null } };
+  return { status: 200, body: { state: await readyState(game), membership: m ? { playerId: m.player_id, resultsSeenThrough: m.results_seen_through } : null } };
 }
 
 const draft = async (me, game, body) => {
@@ -63,7 +74,7 @@ const unlock = (me, game, playerId) => draft(me, game, { action: "unlock", playe
 
 const waivers = async (me, game, body) => {
   const w = await whereIs(game);
-  return after(await me.call("POST", `/api/seasons/${w.season}/backstage/waivers?couch=${w.couch}`, { leagueId: w.id, ...body }), game);
+  return after(await me.call("POST", `/api/seasons/${w.season}/backstage/waivers${of(w)}`, { leagueId: w.id, ...body }), game);
 };
 const runWaivers = (me, game) => waivers(me, game, { action: "run" });
 const undoWaivers = (me, game) => waivers(me, game, { action: "undo" });
@@ -74,7 +85,7 @@ const openWindow = (me, game, body) => waivers(me, game, { action: "window", ...
  *  revealed the week's episode, `pairs` your own picks. */
 async function week(me, game) {
   const w = await whereIs(game);
-  const r = await me.call("GET", `/api/seasons/${w.season}/waivers?couch=${w.couch}`);
+  const r = await me.call("GET", `/api/seasons/${w.season}/waivers${of(w)}`);
   if (r.status !== 200) return r;
   const mine = (r.body.games ?? []).find((g) => g.leagueId === w.id) ?? null;
   return { status: 200, body: { week: mine, hidden: mine?.revealFirst != null, pairs: (mine?.spots ?? []).flatMap((s) => s.addIds.map((addId) => ({ addId, dropId: s.dropId }))) } };
@@ -82,8 +93,9 @@ async function week(me, game) {
 /** A seat's claim for the latest week, as it's kept. */
 const claimOf = async (game, playerId) => (await read("SELECT pairs FROM waiver_claims WHERE league_id = $1 AND player_id = $2 ORDER BY updated_at DESC LIMIT 1", [idOf(game), playerId]))[0]?.pairs ?? [];
 
-/** Joins a game by its id or its code, onto its couch first where they aren't on it: from the next episode where it's under way. */
-async function join(me, { game, code }) {
+/** Joins a game by its id or its code, onto its couch first where they aren't on it: from the next episode where it's under way, or from `start` with
+ *  `team` (a late join that catches up). */
+async function join(me, { game, code, start: asked = null, team: picked = null }) {
   const id = idOf(game) ?? (await read("SELECT id FROM leagues WHERE join_code = $1", [String(code).toUpperCase()]))[0]?.id;
   if (!id) return { status: 404, body: { error: "No game with that code" } };
   const w = await whereIs(id);
@@ -93,10 +105,10 @@ async function join(me, { game, code }) {
   const opts = await me.call("GET", url);
   if (opts.status !== 200) return opts;
   // Under way, a start and (where a team is picked as you join) the first who are free.
-  const start = opts.body.starts?.live ?? null;
+  const start = asked ?? opts.body.starts?.live ?? null;
   const from = start === null ? opts : await me.call("GET", `${url}?start=${start}`);
   if (from.status !== 200) return from;
-  const team = (from.body.pool ?? []).slice(0, from.body.team ?? 0).map((x) => x.id);
+  const team = picked ?? (from.body.pool ?? []).slice(0, from.body.team ?? 0).map((x) => x.id);
   return after(await me.call("POST", url, { action: "join", start, team }), id);
 }
 /** Leaves one game. */
@@ -112,7 +124,7 @@ async function reveal(me, game, n) {
 /** Says `text` in the couch's chat about the game's show: { message }. */
 async function say(me, game, text) {
   const w = await whereIs(game);
-  return me.call("POST", `/api/seasons/${w.season}/chat?couch=${w.couch}`, { text });
+  return me.call("POST", `/api/seasons/${w.season}/chat${of(w)}`, { text });
 }
 
-module.exports = { whereIs, stateOf, look, startDraft, pick, lock, unlock, runWaivers, undoWaivers, openWindow, week, claimOf, join, leave, reveal, say };
+module.exports = { whereIs, stateOf, readyState, look, startDraft, pick, lock, unlock, runWaivers, undoWaivers, openWindow, week, claimOf, join, leave, reveal, say };

@@ -56,7 +56,6 @@ function check(ok, what, detail = "") {
     const fx = await fixture.up(pool);
     const sid = fx.seasonId;
     for (const u of Object.values(fx.users)) {
-      await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     }
     // jordan keeps their place to themselves (What your couch sees › Where I am off).
     await pool.query(`UPDATE user_settings SET share_where = false WHERE user_id = $1`, [fx.users.jordan]);

@@ -62,7 +62,6 @@ const ZED = "Zed Newman";
     const couch = fx.couchId;
     const sid = fx.seasonId;
     await pool.query("UPDATE show_seasons SET results_by = 'admin' WHERE id = $1", [sid]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [Object.values(fx.users)]);
     const q = `?couch=${couch}`;
     const as = {};
     for (const who of ["alex", "riley", "jordan", "sam"]) as[who] = await api({ user: `zt_nd_${who}`, pass: PASSWORD });

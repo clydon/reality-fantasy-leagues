@@ -70,7 +70,6 @@ function check(ok, what, detail = "") {
     const so = await soloFixture.up(pool);
     const S = st.seasons;
     for (const u of [...Object.values(fx.users), ...Object.values(so.users)]) {
-      await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     }
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/traitors.jpg' WHERE slug = 'zt-nd-traitors'`);

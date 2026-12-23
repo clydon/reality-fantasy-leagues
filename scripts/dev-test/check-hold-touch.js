@@ -57,7 +57,6 @@ const TRIES = [
   try {
     for (const t of TRIES.filter((x) => !only.length || only.includes(x.name))) {
       const fx = await fixture.up(pool);
-      await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [fx.users.alex]);
       const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, height: 844 });
       try {
         const { page, errors, BASE } = b;

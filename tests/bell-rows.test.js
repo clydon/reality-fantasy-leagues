@@ -47,7 +47,7 @@ function bell(s, { seat, mark, kept = [], kind = "competition" }) {
       return one({ id: 1 });
     }
     if (/SELECT key FROM notifications/.test(sql)) return { rows: params[1].filter((k) => rows.has(k)).map((key) => ({ key })) };
-    if (/FROM "user" u LEFT JOIN user_settings/.test(sql)) return { rows: params[0].map((user_id) => ({ user_id, ui: "new" })) };
+    if (/FROM "user" u LEFT JOIN user_settings/.test(sql)) return { rows: params[0].map((user_id) => ({ user_id })) };
     if (/FROM leagues l LEFT JOIN shows s/.test(sql)) return one({ name: "Lineup League", season_id: "s1", season_number: 51, show_name: "Survivor" });
     if (/SELECT l\.state, l\.name, m\.player_id/.test(sql)) return one({ state: s, name: "Lineup League", player_id: seat, episodes: 13, kind });
     if (/SELECT state FROM leagues WHERE id/.test(sql)) return one({ state: s });

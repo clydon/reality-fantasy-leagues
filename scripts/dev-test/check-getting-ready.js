@@ -111,7 +111,6 @@ const showIn = (prompt) => Object.keys(ANSWERS).find((name) => prompt.includes(n
   let close = async () => {};
   try {
     const fx = await fixture.up(pool);
-    for (const u of Object.values(fx.users)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     const as = {};
     for (const who of ["alex", "riley", "casey"]) as[who] = await api({ user: `zt_nd_${who}`, pass: fixture.PASSWORD, headers });
     const add = async (who, listing, seenThrough = 0) => {
