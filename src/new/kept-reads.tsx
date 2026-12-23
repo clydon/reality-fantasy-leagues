@@ -124,14 +124,13 @@ function heard(el: Element): () => void {
 }
 
 /** Controls' places just before an answer was drawn, for a moment after it. */
-let places: { at: number; of: Map<Element, number> } | null = null;
+let places: { at: number; /** How far down the page was then. */ y: number; of: Map<Element, number> } | null = null;
 const JUST_MS = 350;
 const CONTROLS = "button, a, [role=button], input, label";
 
 /** An answer for a page that was the kept one has landed and is about to be drawn: what's under a thumb stays there. */
 function settle() {
   if (typeof document === "undefined") return;
-  const h = window.innerHeight;
   const at = performance.now();
   // A page's answers land a few at a time: where things were before the first of them.
   if (places && at - places.at < JUST_MS) places.at = at;
@@ -139,13 +138,13 @@ function settle() {
     const of = new Map<Element, number>();
     for (const el of document.querySelectorAll(CONTROLS)) {
       const r = el.getBoundingClientRect();
-      if (r.height && r.bottom > 0 && r.top < h) of.set(el, r.top);
+      if (r.height) of.set(el, r.top);
     }
-    places = { at, of };
+    places = { at, y: window.scrollY, of };
   }
   const was = tapped && !tapped.gone && tapped.el.isConnected ? tapped : null;
   // Scrolled into the page, what's being read holds its place: browsers do it themselves (overflow-anchor), Safari doesn't.
-  const anchor = window.scrollY > 80 && !CSS.supports("overflow-anchor", "auto") ? (document.elementFromPoint(window.innerWidth / 2, h * 0.4)?.closest("[data-tab] *") ?? null) : null;
+  const anchor = window.scrollY > 80 && !CSS.supports("overflow-anchor", "auto") ? (document.elementFromPoint(window.innerWidth / 2, window.innerHeight * 0.4)?.closest("[data-tab] *") ?? null) : null;
   const top = anchor?.getBoundingClientRect().top ?? 0;
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
@@ -164,7 +163,10 @@ function onTap(e: MouseEvent) {
   if (!el) return;
   if (e.isTrusted && places && performance.now() - places.at < JUST_MS) {
     const was = places.of.get(el);
-    if (was === undefined || Math.abs(el.getBoundingClientRect().top - was) > 12) {
+    const top = el.getBoundingClientRect().top;
+    // Moved by the answer, not by a thumb: scrolled to, it's where it was on the page; pinned, where it was on the screen. (A page's answers land
+    // over a second, so somebody who scrolled down to Start a game and tapped it had that tap dropped.)
+    if (was === undefined || (Math.abs(top - was) > 12 && Math.abs(top + window.scrollY - was - places.y) > 12)) {
       e.preventDefault();
       e.stopPropagation();
       return;

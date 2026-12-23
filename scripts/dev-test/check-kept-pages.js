@@ -10,6 +10,8 @@
 //   updating           the line of light while the reads are out, gone after
 //   no network         the page there, and words that say how old it is, with Try again
 //   changed since      a tap on a kept page's control the server's answer takes away sends nothing
+//   a tap as it lands  (a show's Games tab) in the third of a second after the answers: on Start a game scrolled to just then, it opens; on a control
+//                      something has just pushed under the finger, nothing
 //   hidden again       a mark moved back on "another phone" (the database): nothing kept is shown, and the store is emptied
 //   an episode aired   a kept moment that's come: nothing kept of that show
 //   another person     signed in on the same phone: nothing of the first's
@@ -257,6 +259,38 @@ const rest = (ms) => new Promise((r) => setTimeout(r, ms));
       say(/changed since/.test(said ?? "") && !sent.some((x) => /zt-kept/.test(x)), `then it isn't sent: ${said}`);
       slow = 0;
     });
+
+    const gamesTab = pages.find(([, at]) => /^\/show\/[^/]+\/games$/.test(at));
+    if (gamesTab)
+      await part("a tap as it lands", async () => {
+        for (const push of [false, true]) {
+          slow = Math.min(SLOW, 2500);
+          await go(gamesTab[1]);
+          // As the first answer lands, a block is put in over the row (`push`: what's under the finger moved), or nothing is.
+          await page.evaluate((push) => {
+            let f = document.querySelector("main, [data-loaded]");
+            f = f[Object.keys(f).find((k) => k.startsWith("__reactFiber"))];
+            while (f && !f.memoizedProps?.client?.getQueryCache) f = f.return;
+            f.memoizedProps.client.getQueryCache().subscribe((e) => {
+              if (window.__landed || e.type !== "updated" || e.action.type !== "success" || e.action.manual || e.query.queryKey[1] !== "games") return;
+              window.__landed = true;
+              if (push) requestAnimationFrame(() => document.querySelector("[data-tab]").prepend(Object.assign(document.createElement("div"), { style: "height:180px" })));
+            });
+          }, push);
+          await page.waitForFunction(() => window.__landed, null, { timeout: 30000, polling: 20 });
+          const at = await page.evaluate(() => {
+            const row = document.querySelector('[data-start-row="start"]');
+            row.scrollIntoView({ block: "center" });
+            const r = row.getBoundingClientRect();
+            return [r.left + 60, r.top + r.height / 2];
+          });
+          await page.mouse.click(...at);
+          const opened = await page.waitForSelector("[data-gallery]", { timeout: 2500 }).then(() => true, () => false);
+          say(opened === !push, push ? "a control pushed under the finger as it lands: the tap does nothing" : "scrolled to and tapped as it lands: it opens");
+          slow = 0;
+          await settle();
+        }
+      });
 
     await part("an old shape", async () => {
       for (const [name, at] of pages) {
