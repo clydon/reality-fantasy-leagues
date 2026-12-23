@@ -2552,7 +2552,10 @@ export function useAfterAnswers() {
   const client = useQueryClient();
   return useCallback(
     (g: GameQuestions, seasonId: string, episode: number | null) => {
-      client.setQueryData(["new-design", "answers", seasonId, g.leagueId, episode], g);
+      // What comes back is this week's sheet, as a read with no episode has it (answers.ts answerQuestions), so it's put there as well: a week's Pick'em reads
+      // that one, and without it the page went back to the sheet before the tap until it was read again. The pick vanished for a second, and the next one
+      // tapped meanwhile was saved without it (2026-12-23; check-week-picks.js).
+      for (const at of new Set([episode, null])) client.setQueryData(["new-design", "answers", seasonId, g.leagueId, at], g);
       void client.invalidateQueries({ queryKey: ["new-design", "answers", seasonId, g.leagueId] });
       void client.invalidateQueries({ queryKey: ["new-design", "games", seasonId] });
       void client.invalidateQueries({ queryKey: HOME_KEY });
