@@ -164,12 +164,14 @@ export function openAnswer(skeleton: Full, a: Compact, o: { third?: boolean } = 
     for (const [k, v] of Object.entries(c)) if (v === "unknown" && !o.third && !doubts.has(k)) c[k] = "no";
     for (const [k, v] of Object.entries(mine)) {
       if (!(k in c)) problems.push(`${c.name}: "${k}" isn't one of the fields`);
+      // Not known, of a number or a name: that's the field's own blank.
+      else if (v === "unknown" && c[k] === null) continue;
       else c[k] = v === true ? "yes" : v === false ? "no" : v;
     }
     if ("confidence" in c && !mine.confidence) c.confidence = o.third ? "low" : "high";
     said.delete(key(c.name));
   }
-  for (const [n] of said) problems.push(`${n} isn't in the episode: already gone, or not a name on the list`);
+  for (const n of Object.keys(a.people ?? {})) if (said.has(key(n))) problems.push(`${n} isn't in the episode: already gone, or not a name on the list`);
   return { full, problems };
 }
 

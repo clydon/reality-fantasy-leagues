@@ -3256,6 +3256,13 @@ The engine plays each and nobody could press its next move, so no new game is of
 - **777. A coming season's picture** can be years old, with somebody in it who isn't: TMDB's first wide picture of the show. The library's files are chosen by hand
   (`library.js set --backdrop=`); a show somebody adds by themselves still takes the first. The daily art sweep (`fillShowArt`) may fill a blank one again: check that before relying on it.
 
+- **778. Somebody who leaves, comes back and leaves again** is out from the first time in every game: the engine keeps one exit a person (state-logic.js addElimination,
+  decision-apply.ts "already eliminated"). What they do after it's read and scores since 2026-12-23 (research asks about everyone, where the rulebook has a comeback from people who
+  left), but they read as gone, can't be picked again, and **one who comes back and wins isn't the winner**. A return needs to be an event the engine holds. It touches The Circle 8, Love
+  Island USA 8, Beast Games 3 and All Stars 11 in the library; no season on the site has such a rulebook today. Engine work: golden and blind with it.
+- **779. A cast in the order they went out** says who went when. The library's are in order of name now where a season's begun (`library.js take cast`); the live site's own seasons,
+  whose casts our bot found, haven't been looked at.
+
 ### Sports
 
 **547. "You" in white on every show screen, never the action yellow** (the redesign lane, 2026-12-19, session 5: Prime Time's check,

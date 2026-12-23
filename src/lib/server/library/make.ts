@@ -3,6 +3,7 @@ import { buildCastPrompt } from "@/lib/game/formats/cast-prompt.js";
 import { episodesOf, pickSeason, seasonSpan, seasonStatus, type TvEpisode, type TvSeason, type TvShow } from "@/lib/game/listing";
 import { FILE_VERSION, fileLabel, heldTogether, openAnswer, READERS, saidKey, type Compact, type Full, type Reader, type Said, type SeasonFile } from "@/lib/game/season-file";
 import { askedAs } from "@/lib/game/show-asked.js";
+import { comebackFromLeft } from "@/lib/game/formats/rulebook-roster.js";
 import { buildPasteImportPrompt, pasteSkeleton, researchFromPaste, resolveSeasonResearchContext } from "@db/episode-research.js";
 import { listedSeason, makeShow, showForListing } from "../add-show";
 import type { SessionUser } from "../auth-helpers";
@@ -136,6 +137,7 @@ async function seasonQuestion(at: Laid, file: SeasonFile, eps: number[]): Promis
   const listed = file.season.episodes.filter((e) => (!e.type || e.type === "regular") && eps.includes(e.number as number));
   // What its rulebook means by each part of an episode: the checklist only has their names.
   const { rows } = await pool.query("SELECT r.blocks FROM show_seasons ss JOIN rulebooks r ON r.id = ss.rulebook_id WHERE ss.id = $1", [at.seasonId]);
+  const comesBack = comebackFromLeft(rows[0]?.blocks);
   const means = ((rows[0]?.blocks?.segments ?? []) as { name?: string; summary?: string }[]).filter((s) => s.name && s.summary).map((s) => `  ${s.name}: ${s.summary}`);
   return [
     `This is one season's worth of the question below: ${plural(eps.length, "episode")} of ${file.show.tv.name}, season ${file.season.tv.number}. The question is written for Episode ${eps[0]}; ask yourself the same of each of these:`,
@@ -151,7 +153,10 @@ async function seasonQuestion(at: Laid, file: SeasonFile, eps: number[]): Promis
     '  "sources": ["every page you read for this episode"]',
     "}",
     "- Whatever you leave out is a NO that you looked for. What you couldn't establish goes under unsure (\"*\": nobody could be told). Never leave a doubt out: a silent no and a silent don't-know can't be told apart.",
-    "- Only people still in as the episode begins. Whoever leaves is in that episode's file and in none after it.",
+    comesBack
+      ? "- Only people still in as the episode begins, and anybody who comes back in it. Whoever leaves is in that episode's file and in none after it, unless they come back: then they're in the one they return in (with the moment that says so) and in every one after, until they leave again."
+      : "- Only people still in as the episode begins. Whoever leaves is in that episode's file and in none after it.",
+    "- Somebody who arrives partway is in the file from the episode they arrive in, that one too, and under formatState's newcomers there.",
     "- Everybody who scored anything has a source beside their name.",
     "- Use the names exactly as listed. Quote no page at length: facts, in your own words.",
     "",
@@ -205,6 +210,13 @@ export async function readAnswers(file: SeasonFile, answers: Map<number, Partial
     const at = await layDown(db, { ...file, episodes: [] });
     const { rows: rb } = await db.query("SELECT r.blocks FROM show_seasons ss JOIN rulebooks r ON r.id = ss.rulebook_id WHERE ss.id = $1", [at.seasonId]);
     if (at.otherRules) out.problems.push("This database plays the show its own way, so these are read by its rules and not the file's: is it the database you meant (--db=)?");
+    // Who has left so far, by the episode, on a show that brings people back: nothing drops them from its questions, so a second exit with no
+    // return before it is caught here.
+    const comesBack = comebackFromLeft(rb[0]?.blocks);
+    const left = new Map<string, number>();
+    const missing = new Set<string>();
+    const inCast = new Set((await db.query("SELECT lower(name) AS n FROM season_cast WHERE season_id = $1", [at.seasonId])).rows.map((r) => r.n));
+    let halted = false;
     const couchSays = new Set(((rb[0]?.blocks?.customMoments ?? []) as { id: string; answeredBy?: string }[]).filter((m) => m.answeredBy === "league").map((m) => m.id));
     for (const n of airedIn(file)) {
       const given = answers.get(n);
@@ -219,13 +231,19 @@ export async function readAnswers(file: SeasonFile, answers: Map<number, Partial
       const full: Partial<Record<Reader, Full>> = {};
       const said = async (by: Reader): Promise<Said[]> => {
         const run = await researchFromPaste(pool, at.slug, at.number, n, JSON.stringify(full[by]), { structured: true, dry: true, via: "library", checkEpisode: true });
-        for (const p of (run as unknown as { problems: string[] }).problems) if (!/no source cited|isn't in the cast|^formatState/.test(p)) out.problems.push(`Episode ${n}, reader ${by}: ${p}`);
+        // (A third reader answers for a few people, so what a whole episode has to add up to isn't theirs to meet.)
+        for (const p of by === "c" ? [] : (run as unknown as { problems: string[] }).problems) if (!/no source cited|isn't in the cast|^formatState/.test(p)) out.problems.push(`Episode ${n}, reader ${by}: ${p}`);
         return (await factsOfRun(at.seasonId, run)).map(saidOf);
       };
       let stop = false;
       const reads = new Map<Reader, Said[]>();
       for (const by of READERS) {
         if (!given[by]) continue;
+        // Somebody new has to be on the cast, or nothing they do reaches a game.
+        for (const x of ((given[by]!.top?.formatState as { newcomers?: { name?: string }[] } | undefined)?.newcomers ?? [])) {
+          const who = String(x?.name ?? "").trim();
+          if (who && !inCast.has(who.toLowerCase())) missing.add(`${who} (Episode ${n})`);
+        }
         const o = openAnswer(skeleton, given[by]!, { third: by === "c" });
         full[by] = o.full;
         out.problems.push(...o.problems.map((p) => `Episode ${n}, reader ${by}: ${p}`));
@@ -236,7 +254,9 @@ export async function readAnswers(file: SeasonFile, answers: Map<number, Partial
           stop = true;
         }
       }
-      if (stop) break;
+      // An answer that can't be read: nothing after it can be held together, but what's wrong with each is still said, all at once.
+      if (stop) halted = true;
+      if (halted) continue;
       // Who's concerned in anything only one of the first two says, and the fields they differ on there.
       const { alone } = heldTogether([{ by: "a", said: reads.get("a")! }, { by: "b", said: reads.get("b")! }]);
       const third = given.c && full.c;
@@ -280,6 +300,14 @@ export async function readAnswers(file: SeasonFile, answers: Map<number, Partial
       for (const by of ["a", "b"] as const) reads.set(by, await said(by));
       const now = [...reads].map(([by, s]) => ({ by, said: s }));
       const held = heldTogether(now);
+      if (comesBack)
+        for (const x of full.a!.castaways) {
+          const k = x.name.toLowerCase();
+          if (Object.entries(x).some(([f, v]) => /CameBack$/.test(f) && v === "yes")) left.delete(k);
+          if (x.leftTheGame !== "yes") continue;
+          if (left.has(k)) out.problems.push(`Episode ${n}: ${x.name} leaves again after leaving in Episode ${left.get(k)}, and neither reader says they came back: whether they left has to be settled`);
+          left.set(k, n);
+        }
       out.results.push({ n, by: Object.fromEntries(now.map((r) => [r.by, r.said.length])), agreed: held.agreed.length });
       // One reader alone, the third saying nothing of it, and no field of theirs to take back.
       if (third) {
@@ -290,6 +318,8 @@ export async function readAnswers(file: SeasonFile, answers: Map<number, Partial
       await putEpisode(db, at, e, file.made);
       out.file.episodes = [...out.file.episodes.filter((x) => x.n !== n), e].sort((p, q) => p.n - q.n);
     }
+    if (missing.size) out.problems.push(`Came in partway and aren't in the cast, so nothing they do counts: ${[...missing].join(", ")}. Add them to both readers' casts and take the cast again, before their episodes`);
+    if (halted) out.problems.push("Some of it can't be read (above), so nothing after that is held together yet");
     return out;
   }, never);
 }

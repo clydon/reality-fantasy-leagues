@@ -286,6 +286,37 @@ async function main() {
   await I.takeBack(step1);
   check(!(await q("SELECT 1 FROM shows WHERE tvmaze_id = 9900012")).length, "and the first takes the show with it");
 
+  // Somebody who leaves and comes back, on a show whose rules bring people back; and somebody who arrives partway.
+  const house = structuredClone(file);
+  house.show.tv = { ...house.show.tv, id: 9900022, name: "ZT Way Back House" };
+  house.season.tv.id = 9900024;
+  house.rules.answer.twists = [...(house.rules.answer.twists ?? []), { id: "wayBack", name: "The way back", summary: "Viewers vote somebody who left back in.", type: "comeback", who: "peopleWhoLeft", how: "viewersVote" }];
+  const back1 = CAST[0];
+  const said = (n, people, top = {}) => ({ ...compact(n), top: { summary: `Night ${n}.`, ...top }, people });
+  const src9 = { sources: ["https://example.com/r"], confidence: "high" };
+  const nights = (over = {}) => [
+    said(1, { [back1]: gone() }),
+    said(2, { [CAST[1]]: gone() }),
+    said(3, { [back1]: { wayBackCameBack: "yes", [field]: "yes", ...src9 }, [CAST[2]]: gone() }),
+    said(4, { [back1]: gone() }),
+  ].map((c, i) => over[i + 1] ?? c);
+  const both = (list) => new Map(list.map((c) => [c.episode, { a: structuredClone(c), b: structuredClone(c) }]));
+  r = await M.readAnswers(house, both(nights()));
+  check(!r.problems.length && !r.open.length && r.results.every((x) => x.agreed >= 1), "somebody comes back: what they do from then on is read", { problems: r.problems, open: r.open });
+  check(/unless they come back/.test((await M.questions(house, ["episodes"])).ask[0].text) && !/unless they come back/.test(asked.ask.find((x) => x.name === "episodes").text), "and the question says so, only where the rules bring people back");
+  out = await I.importSeason(r.file, { go: true });
+  const did = (await q("SELECT episode_number AS n, kind, event_type AS e FROM season_decisions WHERE season_id = $1 AND castaway_name = $2 AND status = 'accepted' ORDER BY 1, 2", [out.seasonId, back1])).map((x) => `${x.n} ${x.e || x.kind}`);
+  check(out.kept && ["1 elimination", "3 wayBackCameBack", `3 ${field}`, "4 elimination"].every((x) => did.includes(x)), "it all goes in, both times they left", { out, did });
+  r = await M.readAnswers(house, both(nights({ 3: said(3, { [CAST[2]]: gone() }) })));
+  check(r.problems.some((p) => /Episode 4: Ada Moat leaves again after leaving in Episode 1.*has to be settled/.test(p)), "a second exit with no return before it isn't taken", r.problems);
+  r = await M.readAnswers(file, both(nights({ 3: said(3, { [back1]: { [field]: "yes", ...src9 }, [CAST[2]]: gone() }) })));
+  check(r.problems.some((p) => /Ada Moat isn't in the episode/.test(p)), "where nothing brings people back, whoever left is still left out", r.problems);
+  await I.takeBack(out.importId);
+  r = await M.readAnswers(file, both(nights({ 3: said(3, { [CAST[2]]: gone() }, { formatState: { newcomers: [{ name: "Kit Late", replaces: null, group: null }] } }), 4: said(4, { [CAST[3]]: gone() }) })));
+  check(r.problems.some((p) => /Kit Late \(Episode 3\)/.test(p)), "somebody who arrives and isn't in the cast is said, so they're added to it", r.problems);
+  r = await M.readAnswers(file, both(nights({ 2: said(2, { [CAST[1]]: { nonsense: "yes", ...gone() } }), 3: said(3, { [CAST[2]]: { more: "yes", ...gone() } }), 4: said(4, { [CAST[3]]: gone() }) })));
+  check(r.problems.some((p) => /Episode 2.*nonsense/.test(p)) && r.problems.some((p) => /Episode 3.*more/.test(p)), "what can't be read is said for every episode at once", r.problems);
+
   // ---- 9. who may call it ----
   const { POST } = lib("app/api/library/import/route.ts");
   const call = async (h) => (await POST(new Request("http://localhost/api/library/import", { method: "POST", headers: h, body: JSON.stringify({ file: announced }) }))).status;

@@ -163,6 +163,11 @@ const commands = {
       if (two.blank.length) console.log(`  left blank: ${two.blank.join("; ")}`);
       if (two.one.length) console.log(`  only one of them found it, and it's kept: ${two.one.join("; ")}`);
       a = two.cast;
+      // A cast is shown in this order, and one copied off a results table is the order they went out in.
+      if (make().airedIn(f).length) {
+        a.castaways.sort((x, y) => x.name.localeCompare(y.name));
+        console.log("  in order of name: the season's begun, and any other order could say who went when");
+      }
       f.cast = { from: "chat", answer: a, credits: await make().creditsOf(f) };
     } else if (what === "recaps") {
       const seen = new Map(f.episodes.map((e) => [e.n, e]));
@@ -186,7 +191,7 @@ const commands = {
       console.log(`${r.open.length} to settle, over ${new Set(r.open.map((o) => o.n)).size} episodes: ${write(name, "third.txt", thirdQuestion(f, r.open))}`);
       return;
     }
-    if (bad.length || r.problems.some((p) => /has to be settled|hasn't answered|nobody has answered|third reader says/.test(p))) return void (process.exitCode = 1);
+    if (bad.length || r.problems.some((p) => /has to be settled|hasn't answered|nobody has answered|third reader says|can't be read/.test(p))) return void (process.exitCode = 1);
     r.file.unknown = [...f.unknown.filter((u) => !/^Episode \d+: /.test(u)), ...r.dropped];
     // As an import reads it: three answers can still split two ways and one.
     const { problems } = await server()(path.join(ROOT, "src/lib/server/library/import.ts")).importSeason(r.file, { go: false });

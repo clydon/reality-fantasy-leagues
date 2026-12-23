@@ -64,6 +64,9 @@ them found, a nickname or an age, is left blank and said; a hometown or a job on
 
 **A scripted show:** its characters come from TMDB's credits for that season (whoever's in half its episodes or more), with nobody asked: `take <name> cast listing`, once the rules are in.
 
+**People who arrive partway** (a finished season's, or one that's on): they belong in both readers' casts too, or nothing they do reaches a game. `read` names anybody the
+episodes say came in who isn't there.
+
 **Nobody announced yet:** leave the cast out and add a line to `unknown` in `season.json`: `"Who's in it hasn't been announced"`. The season goes in as a game with nobody in it.
 Make the cast later and import the file again: it only adds what's missing.
 
@@ -88,6 +91,8 @@ It reads both answers as the app would, episode by episode, and holds them toget
   couldn't tell either is taken out and said in `unknown`. Who left has to be settled.
 - **`!` lines** are answers it can't read: a field that isn't one, somebody already gone. Send them back to that reader.
 
+- **Somebody who comes back:** where the rulebook has a twist that brings back people who left, everybody's asked about to the end. Their return is said in its episode, by that
+  twist's own moment ("Came back into the game"): a second exit with no return before it is sent back. On a show whose rulebook has no such twist, put one in it first.
 - **"The readers split":** three answers, no two the same. Send it back to the reader whose own answers don't hold together from one episode to the next.
 
 Run `read` only once a reader has finished: it reads whatever is there. Then `take <name> recaps <folder>/answers/recaps.json`.
