@@ -1,0 +1,50 @@
+// What the engine plays and the app has no screen for yet: somebody could choose it in Start a game, and then nobody could press what comes
+// next (BACKLOG 750 to 754: the screen each one wants). So no new game is made with one, whichever way it was
+// asked for: the gallery's check says why, its change or control isn't offered, and the bot's menu and manual leave it out. A game that
+// already has one plays on as it did, and its own settings still show it. When a screen is built, its line here goes, and `kept` or
+// `noScreen` where the choice is defined.
+'use strict';
+
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+const less = (o, key) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== key));
+
+/** Each: where it is in a game (`at`), whether a game has it, why a new one can't, in a person's words, and the same game without it (none
+ *  where the game would be nothing without it), for one read from what somebody typed. */
+const NO_SCREEN = [
+  { id: 'couchWord', at: 'ask', on: (s) => Array.isArray(s.ask) && s.ask.some((q) => isObj(q) && isObj(q.settle) && q.settle.by === 'couch'), why: "There's nowhere to say what happened yet, so a question only you can settle would never be settled", without: (s) => { const ask = s.ask.filter((q) => !(isObj(q) && isObj(q.settle) && q.settle.by === 'couch')); return ask.length ? { ...s, ask } : null; } },
+  { id: 'chosenTeams', at: 'rank.teams.made', on: (s) => isObj(s.rank) && isObj(s.rank.teams) && s.rank.teams.made === 'choose', why: "There's nowhere to pick a team yet: teams are drawn at the start", without: (s) => ({ ...s, rank: { ...s.rank, teams: less(s.rank.teams, 'made') } }) },
+  { id: 'host', at: 'card.from', on: (s) => isObj(s.card) && s.card.from === 'host', why: "There's nowhere for a host to set the questions yet" },
+  { id: 'keepers', at: 'get.keep', on: (s) => isObj(s.get) && isObj(s.get.keep), why: "There's nowhere to choose who you keep yet", without: (s) => ({ ...s, get: less(s.get, 'keep') }) },
+  { id: 'askedChange', at: 'extras.changes.ok', on: (s) => isObj(s.extras) && isObj(s.extras.changes) && ['maker', 'vote'].includes(s.extras.changes.ok), why: "There's nowhere to say yes to a new draft yet: it starts by itself", without: (s) => ({ ...s, extras: less(s.extras, 'changes') }) },
+];
+
+/** Whether the couch's own word can settle a question of a new game: there's a screen to say it on. */
+const couchSays = !NO_SCREEN.some((x) => x.id === 'couchWord');
+
+/** The first of them a game has, itself or in one of its stages: { id, at, why }, or null. */
+function noScreen(spec) {
+  if (!isObj(spec)) return null;
+  const games = [spec, ...(Array.isArray(spec.stages) ? spec.stages.map((x) => x && x.game).filter(isObj) : [])];
+  const hit = NO_SCREEN.find((x) => games.some((g) => x.on(g)));
+  return hit ? { id: hit.id, at: hit.at, why: hit.why } : null;
+}
+
+/** A game read from what somebody typed, with each of them taken out where it still leaves a game: { spec, out: [{ at, why }] }. */
+function withoutHeld(spec) {
+  const out = [];
+  if (!isObj(spec)) return { spec, out };
+  const fit = (g) => {
+    for (const x of NO_SCREEN) {
+      const next = x.without && x.on(g) ? x.without(g) : null;
+      if (!next) continue;
+      g = next;
+      if (!out.some((o) => o.at === x.at)) out.push({ at: x.at, why: x.why });
+    }
+    return g;
+  };
+  const whole = fit(spec);
+  return { spec: Array.isArray(whole.stages) ? { ...whole, stages: whole.stages.map((st) => (isObj(st) && isObj(st.game) ? { ...st, game: fit(st.game) } : st)) } : whole, out };
+}
+
+module.exports = { NO_SCREEN, couchSays, noScreen, withoutHeld };

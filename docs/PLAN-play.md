@@ -27,7 +27,8 @@ watching."
 ## Games, as built (2026-12-23, branch `games-page`)
 
 **The page** (`/games`, `src/new/play/games-page.tsx`), what the user described and no more: your games in one row, where you are in each (one that needs
-you first, with its dot: the move itself stays Home's); then the wall, one kind of game at a time playing itself out on a show you watch with your
+you first, with its dot: the move itself stays Home's; **a sport's games on one matchup are one card**, both teams' marks and how many of your games are on it, first while it's on, and by its start
+beside whatever's due that night; the whole list at the row's end: `src/lib/game/your-row.ts` has the order, `scripts/dev-test/games-row.js` looks at it); then the wall, one kind of game at a time playing itself out on a show you watch with your
 couch in it, never past your own mark; **Surprise me** deals another; five moods deal by feel; one row down, everything the old Games sheet had. Home's Games button opens it.
 **Play it for real is Start a game's own card**, opened on that kind with everything set.
 

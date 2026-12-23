@@ -78,7 +78,8 @@ test("finale week: every tile that can play the finale is offered on it, Season 
   const pg = C.pageFacts(page);
   const input = { ...at(13, 13), sport: false, stages: [], playoffs: null, pg };
   const run = howLongOf(input).options[0].span;
-  const off = M.TILES.filter((id) => {
+  // (Rotating host waits for its host's screen: start-gallery/no-screen.js.)
+  const off = M.TILES.filter((id) => !C.baseById(id).noScreen).filter((id) => {
     const b = C.baseById(id);
     const s = C.baseSpec(b, tileRun(b.spec, run, input), pg);
     return !(s && C.check(s, pg).ok);

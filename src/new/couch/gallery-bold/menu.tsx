@@ -13,7 +13,7 @@ import { TeamMark } from "../../sports/parts";
 import { Pictogram } from "./icons";
 import { FOCUS, PICKED } from "./parts";
 import { epOf, howLongOf, lockWords, say, stretchLine, tileRun, withSpan, type Community, type HowLong, type Input, type Span } from "./model";
-import { Seg } from "./setup";
+import { canOwn, Seg } from "./setup";
 import type { HowItem } from "./how-it-plays";
 import { nextGame, sidesOf, sportIcon, type Mark, type SportView } from "./sport";
 import type { SavedRow } from "./saved";
@@ -579,6 +579,8 @@ export function MenuBody(p: MenuProps) {
   const g = sport && chip === "game" && !tg ? nextGame(sport.pack) : null;
   const short = (name: string, id?: string) => (id && p.marks.get(id)?.short) || name.trim().split(/\s+/).pop() || name;
   const every = Menu.everyCount({ bases: p.bases, state });
+  // Your own question, where something can settle it (setup.tsx canOwn).
+  const own = canOwn(input);
   const ownLine = sport ? (chip === "game" ? (OWN_EXAMPLE[sport.family ?? ""] ?? "Your question, on this game") : "Your question, on any game") : "Your question, in your words";
   // Round e3y: the Game-night draft first on This game, wide, its Draft from up front (DraftLead).
   const draftV = tg && chip === "game" ? p.verdicts.get("sp-game-draft") : undefined;
@@ -643,11 +645,11 @@ export function MenuBody(p: MenuProps) {
                 // the counts ("5 each", "3 play") and the questions wait in the tile's own screen.
                 const d = drawn(gm, b, t.spec, input, people);
                 const line = say(Menu.TILE_LINES[b.id] ?? b.plain, input.nouns, true);
-                const count = g.bases.length + (gi === groups.length - 1 ? 1 : 0);
-                const wide = count % 2 === 1 && i === g.bases.length - 1 && gi !== groups.length - 1;
+                const count = g.bases.length + (own && gi === groups.length - 1 ? 1 : 0);
+                const wide = count % 2 === 1 && i === g.bases.length - 1 && !(own && gi === groups.length - 1);
                 return <MenuSquare key={b.id} id={b.id} lead={gi === 0} wide={wide} name={name} off={t.off} d={{ ...d, line, slots: [] }} onOpen={() => p.onGame(b, t.spec)} onHow={p.onHow ? () => howGroup(g.bases, i, g.name) : undefined} />;
               })}
-              {gi === groups.length - 1 && <OwnSquare line={ownLine} onOpen={p.onOwn} />}
+              {own && gi === groups.length - 1 && <OwnSquare line={ownLine} onOpen={p.onOwn} />}
             </div>
           </section>
         ))}
@@ -706,7 +708,7 @@ export function MenuBody(p: MenuProps) {
             key={tg.chosen.id}
             league={tg.league}
             event={tg.chosen.id!}
-            own={<OwnSquare line={ownLine} onOpen={tg.onOwn} />}
+            own={own ? <OwnSquare line={ownLine} onOpen={tg.onOwn} /> : null}
             onMake={tg.onMake}
             span={tg ? sidesOf(tg.chosen, short) + (tg.chosen.at ? ` · ${lockWords(tg.chosen.at)}` : "") : null}
             onHow={p.onHow ? (items, i) => p.onHow!({ items, i, group: "This game", people }) : undefined}
@@ -750,7 +752,7 @@ export function MenuBody(p: MenuProps) {
           })}
           </>
         )}
-        {!(tg && chip === "game") && <OwnSquare line={ownLine} onOpen={p.onOwn} />}
+        {own && !(tg && chip === "game") && <OwnSquare line={ownLine} onOpen={p.onOwn} />}
       </div>
       <button type="button" data-gallery-every onClick={p.onEvery} className={`nd-press mt-1.5 flex min-h-[52px] w-full items-center justify-center gap-1 font-bold text-muted-foreground ${FOCUS}`}>
         Every kind of game{every ? ` · ${every}` : ""}

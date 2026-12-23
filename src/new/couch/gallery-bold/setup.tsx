@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowUpDown, Check, ChevronDown, ChevronRight, Coins, Hash, ListOrdered, Minus, Plus, Trophy, User, Users, X } from "lucide-react";
 import type * as GalleryModule from "@/lib/game/start-gallery/index.js";
 import type { Control, OwnQuestion, Spec } from "@/lib/game/start-gallery/index.js";
+import { couchSays } from "@/lib/game/start-gallery/no-screen.js";
 import type { CastStats } from "@/lib/game/cast-stats";
 import { Face } from "../../show/parts";
 import { FOCUS, PICKED } from "./parts";
@@ -517,9 +518,10 @@ export function QuestionSetup(p: QuestionSetupProps) {
                   <ChevronDown className={`size-4 transition-transform ${allMoments ? "rotate-180" : ""}`} aria-hidden />
                 </button>
               )}
-              <div className="border-t border-border/70">
+              {/* Your own words for what's counted: the couch's word alone can settle those (no-screen.js). */}
+              {couchSays && <div className="border-t border-border/70">
                 <TypeIn data="own-what" label="Something else: say what's counted" placeholder="Something else: say what's counted" initial={q.own ? ownWhat(String(q.ask ?? "")) : ""} onUse={(w) => p.onOwnWhat(w)} />
-              </div>
+              </div>}
             </div>
           </Opened>
         )}
@@ -697,6 +699,8 @@ export function AddQuestionBody({ gm, input, people, onOwn, onKind }: { gm: GM; 
   const ok = w.trim().length >= 3;
   return (
     <div data-setup-addq className="flex flex-col">
+      {canOwn(input) && (
+      <>
       <PartLabel>In your words</PartLabel>
       <form
         onSubmit={(e) => {
@@ -713,9 +717,11 @@ export function AddQuestionBody({ gm, input, people, onOwn, onKind }: { gm: GM; 
           </button>
         )}
       </form>
-      <p className="mt-2 text-[14.5px] leading-snug text-muted-foreground">Yes or no, a number, a {input.nouns.person}: you choose how it&rsquo;s answered next.</p>
-      <div className="mt-[22px]">
-        <PartLabel>Or start from one</PartLabel>
+      <p className="mt-2 text-[14.5px] leading-snug text-muted-foreground">{couchSays ? <>Yes or no, a number, a {input.nouns.person}: you choose how it&rsquo;s answered next.</> : <>Answered yes or no, or with a {input.nouns.person}. Next, you say which of the show&rsquo;s moments it&rsquo;s about.</>}</p>
+      </>
+      )}
+      <div className={canOwn(input) ? "mt-[22px]" : ""}>
+        {canOwn(input) && <PartLabel>Or start from one</PartLabel>}
         <div className="grid grid-cols-2 gap-2.5">
           {four.map((kd) => {
             const d = draw(kd.id);
@@ -772,10 +778,21 @@ export interface OwnDraft {
   options: string[];
   by: "couch" | "research";
   moment: string | null;
+  /** The moment is one they chose, so their words no longer change it. */
+  picked?: boolean;
   asked: "each" | "once";
   points: number;
 }
 export const NEW_OWN: OwnDraft = { words: "", answer: "yesNo", line: 2.5, unit: null, options: ["", ""], by: "couch", moment: null, asked: "each", points: 1 };
+
+/** The season's moments research answers, each a thing your own question can be about. */
+const answered = (input: Input) => (input.sport ? [] : input.pg.moments.filter((m) => m.label && m.answeredBy !== "couch"));
+
+/** Whether somebody can ask their own question here: something has to settle it, the couch's word or one of the show's moments. */
+export const canOwn = (input: Input) => couchSays || answered(input).length > 0;
+
+/** Your own question opened on these words: about the moment they sound like, where only research can settle it. */
+export const ownDraftOf = (words: string, input: Input): OwnDraft => ({ ...NEW_OWN, words, ...(couchSays ? {} : { by: "research" as const, moment: matchMoment(words, answered(input)) }) });
 
 /** The draft as the catalog's own question (ownQuestion's options). */
 export function ownOptions(d: OwnDraft): OwnQuestion {
@@ -808,16 +825,21 @@ function matchMoment(words: string, moments: { id: string; label?: string }[]): 
  */
 export function OwnQuestionBody({ draft, setDraft, input, alone, why }: { draft: OwnDraft; setDraft: (d: OwnDraft) => void; input: Input; alone: boolean; why: string | null }) {
   const [picking, setPicking] = useState(false);
-  const set = (x: Partial<OwnDraft>) => setDraft({ ...draft, ...x });
-  const moments = input.pg.moments.filter((m) => m.label && m.answeredBy !== "couch");
+  const [allOf, setAllOf] = useState(false);
+  const moments = answered(input);
+  // Settled by research alone, the moment follows the words until they choose one.
+  const set = (x: Partial<OwnDraft>) => setDraft({ ...draft, ...x, ...(!couchSays && x.words !== undefined && !draft.picked ? { moment: matchMoment(x.words, moments) } : {}) });
   const canResearch = !input.sport && moments.length > 0 && (draft.answer === "yesNo" || draft.answer === "person");
   const person = input.sport ? "A player" : `A ${input.nouns.person}`;
   const kinds: [OwnDraft["answer"], string][] = [
     ["yesNo", "Yes or no"],
-    ["overUnder", "Over/under"],
+    ...(couchSays ? [["overUnder", "Over/under"] as [OwnDraft["answer"], string]] : []),
     ["person", person],
-    ["choice", "Your answers"],
+    ...(couchSays ? [["choice", "Your answers"] as [OwnDraft["answer"], string]] : []),
   ];
+  const listed = [...moments.filter((m) => m.id === draft.moment && !draft.picked), ...moments.filter((m) => m.id !== draft.moment || draft.picked)];
+  const at = listed.findIndex((m) => m.id === draft.moment);
+  const shown = allOf || couchSays || at >= 6 ? listed : listed.slice(0, 6);
   const research = draft.by === "research" && draft.moment ? moments.find((m) => m.id === draft.moment) : null;
   const couchRule = alone ? "Your own word settles it:" : "The couch settles it:";
   const couchRest = alone ? " you run the game, so what you say happened stands." : " whoever runs the game says what happened, or two of you agree.";
@@ -831,7 +853,7 @@ export function OwnQuestionBody({ draft, setDraft, input, alone, why }: { draft:
     <div data-setup-own className="flex flex-col">
       <PartLabel>The question</PartLabel>
       <label className={`flex h-[52px] items-center rounded-[12px] px-3.5 outline-[1.5px] -outline-offset-[1.5px] ${draft.words ? "outline-foreground" : "outline-edge/70 focus-within:outline-foreground"}`}>
-        <input data-setup-own-text value={draft.words} onChange={(e) => set({ words: e.target.value })} placeholder={input.sport ? "Does a fan run onto the field?" : "Does someone cry?"} aria-label="Your question" maxLength={199} className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground" />
+        <input data-setup-own-text value={draft.words} onChange={(e) => set({ words: e.target.value })} placeholder={input.sport ? "Does a fan run onto the field?" : couchSays ? "Does someone cry?" : "Ask it your way"} aria-label="Your question" maxLength={199} className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground" />
       </label>
       <div className="mt-[22px]">
         <PartLabel>Answered with</PartLabel>
@@ -873,8 +895,8 @@ export function OwnQuestionBody({ draft, setDraft, input, alone, why }: { draft:
         )}
       </div>
       <div className="mt-[22px]">
-        <PartLabel aside={research ? "through the show's moment" : null}>Who settles it</PartLabel>
-        {research ? (
+        <PartLabel aside={couchSays && research ? "through the show's moment" : null}>{couchSays ? "Who settles it" : "What it's about"}</PartLabel>
+        {!couchSays ? null : research ? (
           <SettleLine data="own" by="research" lead="Research checks it" rest={` after each ${input.ep}: your words, read as the show's "${research.label}". If one can't be settled, nobody scores it.`} alt="Let the couch settle it instead" onAlt={() => set({ by: "couch", moment: null })} />
         ) : (
           <SettleLine
@@ -890,19 +912,26 @@ export function OwnQuestionBody({ draft, setDraft, input, alone, why }: { draft:
             }}
           />
         )}
-        {(picking || research) && canResearch && (
-          <div className="mt-2.5">
-            <p className="mb-2 text-detail leading-snug text-muted-foreground">Research answers the show&rsquo;s own moments. Which one is your question?</p>
+        {(!couchSays || ((picking || research) && canResearch)) && (
+          <div className={couchSays ? "mt-2.5" : ""}>
+            <p className="mb-2 text-detail leading-snug text-muted-foreground">{couchSays ? <>Research answers the show&rsquo;s own moments. Which one is your question?</> : <>We look for these after each {input.ep}. Which one answers your question?</>}</p>
             <Pick
               data="own-moment"
               label="Which of the show's moments"
               value={draft.moment}
-              items={[...moments.filter((m) => m.id === draft.moment), ...moments.filter((m) => m.id !== draft.moment)].slice(0, 12).map((m) => ({ id: m.id, name: String(m.label) }))}
+              items={shown.map((m) => ({ id: m.id, name: String(m.label) }))}
               onPick={(id) => {
-                set({ by: "research", moment: id });
+                set({ by: "research", moment: id, picked: true });
                 setPicking(false);
               }}
             />
+            {shown.length < listed.length && (
+              <button type="button" data-setup-own-more-moments onClick={() => setAllOf(true)} className={`flex min-h-11 w-full items-center gap-1 px-3 text-body-small font-semibold text-muted-foreground ${FOCUS}`}>
+                {listed.length - shown.length} more of {input.show}&rsquo;s moments
+                <ChevronDown className="size-4" aria-hidden />
+              </button>
+            )}
+            {!couchSays && research && <div className="mt-2.5"><SettleLine data="own" by="research" lead="Research checks it" rest={` after each ${input.ep}, by "${research.label}". If it can't be sure, nobody scores it.`} /></div>}
           </div>
         )}
       </div>

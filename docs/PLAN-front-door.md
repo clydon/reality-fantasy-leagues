@@ -39,7 +39,7 @@ pages use it too.
 
 ## Part 2: somebody new
 
-**Three questions now, a fourth with release 5,** `/start/1` to `/3`, any of them skippable, each kept as it's answered. `/start` alone goes on from the first one
+**Four questions,** `/start/1` to `/4`, any of them skippable, each kept as it's answered. `/start` alone goes on from the first one
 not answered yet, on any phone: the answers are the account's own (its shows, its name, its couch), so nothing else is kept to know it.
 
 1. **What do you watch?** As each show is picked the foot asks how far they are: caught up, partway, not started. Nothing's assumed: today's page began everybody at
@@ -48,7 +48,9 @@ not answered yet, on any phone: the answers are the account's own (its shows, it
    somebody has it already it's their animal too ("sam_owl"), said and agreed to first.
 3. **Who do you watch with?** Four seats, theirs taken. *Send them a link* makes the couch and shares it; the code's there to read out; whoever opens it sits
    down while they look. Or a code of somebody's, or just them.
-4. **A first game for tonight?** *To come:* two or three that fit the show, how many they are and where the season is, on the wall's card.
+4. **A first game?** Asked once their couch is made (the link's gone out) and they follow a show there's a game for: Start a game's own ready card on it, from their next
+   episode, one that a single person's move starts and no computer players in the seats; Another game deals the next, Not now goes Home. Made, it's there to send
+   (`src/new/welcome/first-game.tsx`). Somebody watching alone isn't asked here: a game needs a couch, and Home's one next thing asks and makes them one.
 
 **Then Home, and one next thing at a time** (`src/lib/hub/next-thing.ts`, `src/new/hub/next-thing.tsx`), on both Homes: what they watch, who with, a game with them,
 the next show once theirs are over. Never beside something that's due; gone once it's done; "Just me for now" (first run), "It's just me" and "Not now" are kept on the phone. A game picked by somebody
@@ -73,7 +75,7 @@ altogether is the user's to say (BACKLOG 692).
 ## What's left
 
 1. **Release 4.3's last pass** on the joined build ([RELEASE-FRONT-DOOR.md](RELEASE-FRONT-DOOR.md)).
-2. **The season, on the front page,** and first run's fourth question. One piece, the wall's card, in two places. Its place on the page is held in
+2. **The season, on the front page.** Its place on the page is held in
    `src/front/page.tsx`, between who goes home and watch it when you like.
    - **From release 5:** the card's picture and what makes it (`src/lib/game/card-picture.ts`, `src/new/show/card-picture*.tsx`,
      `src/new/play/run-card.tsx`), with nothing on that path that reads the app's data or its session: this page is a file with no server.

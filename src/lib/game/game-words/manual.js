@@ -13,6 +13,7 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS on purpose, see ../game-spec/schema.js */
 const schema = require('../game-spec/schema.js');
 const { describeSpec } = require('../game-spec/describe.js');
+const { noScreen } = require('../start-gallery/no-screen.js');
 /* eslint-enable @typescript-eslint/no-require-imports */
 
 const { VOCAB, PRESETS, PRESET_LABELS, SETTLES_FOR, specProblems, specWaitsFor } = schema;
@@ -106,6 +107,8 @@ const WORDS = {
       bot: 'chosen from them by our bot before each episode',
       host: 'chosen by a host, a different one of you each episode',
     },
+    // No screen for a host to set the questions yet (start-gallery/no-screen.js), as with `screens` below.
+    screens: ['host'],
     show: ['moments', 'bot', 'host'],
   },
   'card.fallback': { what: "a card nobody chose in time", values: { spec: "the spec's own list", void: "that episode's card doesn't count" } },
@@ -226,8 +229,8 @@ const WORDS = {
   'get.budget.gone': { what: "a salary cap's price for someone gone home (get.budget: { total, floor, ceiling })", values: { zero: 'nothing', last: 'their last price' } },
   'get.budget.fallback': { what: "an auction's team the bids didn't fill", values: { fill: 'filled at the floor', short: 'left short' } },
   'get.budget.left': { what: "a draft's money left over", values: { cash: 'cash to trade with (a stock market: get.budget.trade { fee })', lost: 'lost', bids: 'bids on waivers' } },
-  'get.keep.cost': { what: "keepers from the couch's last game (get.keep: { each, from })", values: { place: 'a place on the team', round: "one of a snake's earliest rounds", price: 'their price' } },
-  'get.keep.fallback': { what: 'keepers nobody named', values: { best: "their best who are back", none: 'nobody' } },
+  'get.keep.cost': { what: "keepers from the couch's last game (get.keep: { each, from })", values: { place: 'a place on the team', round: "one of a snake's earliest rounds", price: 'their price' }, screens: ['place', 'round', 'price'] },
+  'get.keep.fallback': { what: 'keepers nobody named', values: { best: "their best who are back", none: 'nobody' }, screens: ['best', 'none'] },
   'rank.cut.at': {
     what: 'players knocked out (rank.cut: [{ at, out }], rank.by standing)',
     values: { every: '{ every: n }: every n episodes, the lowest over them (the guillotine)', episode: '{ episode: n }: after that episode, by the total', phase: '{ phase }: before a phase' },
@@ -239,7 +242,7 @@ const WORDS = {
   'score.saves': { what: "co-op's night saved by (score.lives: the couch's lives together)", values: { one: 'one right answer among you', most: 'most of those who answered', all: 'all of you' } },
   'rank.odd': { what: 'head to head with an odd number', values: { median: 'the one left out plays the median', bye: 'sits out' } },
   'rank.quiet': { what: 'a head-to-head night nobody scores', values: { skip: 'skipped', tie: 'a tie' } },
-  'rank.teams.made': { what: 'teams of players (rank.teams: { of: 2 to 6 })', values: { draw: 'drawn at random', choose: 'chosen' } },
+  'rank.teams.made': { what: 'teams of players (rank.teams: { of: 2 to 6 })', values: { draw: 'drawn at random', choose: 'chosen' }, screens: ['choose'] },
   'rank.teams.score': { what: "a team's points", values: { sum: "its members' sum", mean: 'their mean' } },
   'rank.teams.unplaced': { what: 'someone on no team', values: { smallest: 'goes onto the smallest', none: 'stays on none' } },
   'rank.handicap.who': { what: 'a handicap (rank.handicap: { points })', values: { new: 'points each episode for newcomers' } },
@@ -260,8 +263,8 @@ const WORDS = {
     },
     show: ['teams-formed', 'pairs-formed', 'split-into-individuals', 'merge', 'swap', 'newcomer', 'new-phase', 'swap-all'],
   },
-  'extras.changes.ok': { what: 'how a format change is taken (extras.changes: { ok })', values: { auto: 'by itself, with an undo', maker: "once the maker says so", vote: 'once the players vote for it' } },
-  'extras.changes.unanswered': { what: 'a change nobody answered by the lock', values: { start: 'the stage starts', 'carry-on': 'the game carries on' } },
+  'extras.changes.ok': { what: 'how a format change is taken (extras.changes: { ok })', values: { auto: 'by itself, with an undo', maker: "once the maker says so", vote: 'once the players vote for it' }, screens: ['maker', 'vote'] },
+  'extras.changes.unanswered': { what: 'a change nobody answered by the lock', values: { start: 'the stage starts', 'carry-on': 'the game carries on' }, screens: ['start', 'carry-on'] },
 };
 
 // The spec's other fields (numbers, lists and switches, which VOCAB doesn't list), each in a few words. A unit test keeps each
@@ -320,6 +323,9 @@ const FIELDS = {
   'extras.seats': '{ people }: up to that many of you share one team',
 };
 
+/** Fields with no screen for what comes next yet: worded above, never in the manual. */
+const HELD = new Set(['get.keep']);
+
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /** Every field a spec names, as a field (indices and a stage's game taken out): "stages[1].game.ask[0].rollover" -> "ask.rollover". */
@@ -344,7 +350,7 @@ function fieldExamples(ctx, rows, { show, kind = 'show' } = {}) {
   const out = new Map();
   const own = (r) => (show && r.page && r.page.show === show ? 0 : 1);
   // G3: a page's examples are its kind's (a show's requests never teach a sport's page, nor a sport's a show's).
-  const sorted = (rows || []).filter((r) => r && r.words && r.spec && kindOfPage(r.page) === kind).slice().sort((a, b) => own(a) - own(b) || JSON.stringify(a.spec).length - JSON.stringify(b.spec).length);
+  const sorted = (rows || []).filter((r) => r && r.words && r.spec && !noScreen(r.spec) && kindOfPage(r.page) === kind).slice().sort((a, b) => own(a) - own(b) || JSON.stringify(a.spec).length - JSON.stringify(b.spec).length);
   for (const r of sorted) {
     const fields = fieldsOf(r.spec);
     const wanted = Object.keys(FIELDS).filter((f) => fields.has(f) && !out.has(f));
@@ -395,7 +401,7 @@ function examplesFor(ctx, rows, { limit = 24, cant = 6, show, kind = 'show', ski
   const playing = [];
   const waiting = [];
   const own = (r) => (show && r.page && r.page.show === show ? 0 : 1);
-  const sorted = (rows || []).filter((r) => r && r.words).slice().sort((a, b) => own(a) - own(b) || oneLine(a.spec || {}).length - oneLine(b.spec || {}).length);
+  const sorted = (rows || []).filter((r) => r && r.words && !noScreen(r.spec)).slice().sort((a, b) => own(a) - own(b) || oneLine(a.spec || {}).length - oneLine(b.spec || {}).length);
   for (const r of sorted) {
     if (skip.has(r.words)) continue;
     if (r.spec && kindOfPage(r.page) === kind && !specProblems(r.spec, ctx || null).length && !specWaitsFor(r.spec).length) {
@@ -427,7 +433,7 @@ function examplesFor(ctx, rows, { limit = 24, cant = 6, show, kind = 'show', ski
  */
 function workedFor(ctx, rows, { show, kind = 'show', limit = 4 } = {}) {
   return (rows || [])
-    .filter((r) => r && r.words && r.spec && typeof r.teach === 'string' && r.teach && kindOfPage(r.page) === kind && !specWaitsFor(r.spec).length)
+    .filter((r) => r && r.words && r.spec && !noScreen(r.spec) && typeof r.teach === 'string' && r.teach && kindOfPage(r.page) === kind && !specWaitsFor(r.spec).length)
     .slice(0, limit)
     .map((r) => {
       const page = r.page && r.page.show ? r.page.show : null;
@@ -560,6 +566,7 @@ function manualFor(ctx, { kind = 'show', examples = [], limit = 16, show = null,
   lines.push('');
   lines.push('FIELDS (numbers, lists and switches; each with a request that plays on this page, where there is one):');
   for (const [field, words] of Object.entries(FIELDS)) {
+    if (HELD.has(field)) continue;
     const e = fieldLines.get(field);
     lines.push(`- ${field}: ${words}${e ? `. e.g. "${e.words}" -> ${oneLine(e.spec)}` : ''}`);
   }

@@ -55,7 +55,7 @@ test("Survivor 51: every base's game is exactly the base's own, nothing taken fr
       assert.equal(s.__unfit, undefined, b.id);
     }
   }
-  assert.deepEqual(C.galleryFor(S51).filter((v) => v.state === "off"), [], "every base plays on Survivor 51");
+  assert.deepEqual(C.galleryFor(S51).filter((v) => v.state === "off" && !C.baseById(v.id).noScreen), [], "every base plays on Survivor 51");
 });
 
 test("a team you play from each week starts with replacements on, whatever decides it: Head to head, Team battle, Race and Twist as Fantasy has them", () => {
@@ -139,7 +139,8 @@ test("Objectives, Prop bets and Rotating host draw their cards from the season's
     assert.deepEqual(goals.of, scoring.slice(0, 10), name);
     assert.equal(goals.each, Math.min(5, goals.of.length), name);
     for (const [id, named, each] of [["props", 8, 4], ["host", 9, 3]]) {
-      const card = plays(id, pg).card;
+      // (Rotating host's own is fitted the same; it isn't offered until its host has a screen: no-screen.js.)
+      const card = (id === "host" ? gameOf(id, pg) : plays(id, pg)).card;
       assert.deepEqual(card.of, ids.slice(0, named), `${id} on ${name}: the rulebook's order`);
       assert.equal(card.each, Math.min(each, card.of.length), `${id} on ${name}`);
     }
@@ -222,5 +223,5 @@ test("A moment only the couch can say is left out of a team game's points, never
 test("A season whose research answers no moment: the cards that need one say so in its terms", () => {
   assert.equal(SNL.moments.length, 0);
   assert.deepEqual([verdict("overunder", SNL).state, verdict("overunder", SNL).why], ["off", "This season's research answers no moment to ask it about"]);
-  for (const id of ["objectives", "host"]) assert.deepEqual([verdict(id, SNL).state, verdict(id, SNL).why], ["off", "A card needs two or more moments this season's research answers to draw from"], id);
+  for (const id of ["objectives"]) assert.deepEqual([verdict(id, SNL).state, verdict(id, SNL).why], ["off", "A card needs two or more moments this season's research answers to draw from"], id);
 });

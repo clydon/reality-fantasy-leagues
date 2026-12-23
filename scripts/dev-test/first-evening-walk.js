@@ -1,12 +1,13 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-// Dev-only: a new person's first evening walked in a browser (docs/PLAN-front-door.md part 2), five ways, a picture a step, and what each has to
+// Dev-only: a new person's first evening walked in a browser (docs/PLAN-front-door.md part 2), six ways, a picture a step, and what each has to
 // be true of. Against a dev server on a local database with the hub round's world up (hub-round-world.js, scene a) and its moment on the server's clock:
 //
-//   node --env-file=.env.local scripts/dev-test/first-evening-walk.js [--only=alone,invited,play,waiting,watcher] [--out=.ui-atlas/front-door/evening]
+//   node --env-file=.env.local scripts/dev-test/first-evening-walk.js [--only=alone,invited,play,game,waiting,watcher] [--out=.ui-atlas/front-door/evening]
 //        [--w=390] [--h=844] [--hub=channels] [--film] [--as=Theo,Mia]
 //     alone     nobody to play with: two shows, a name, Just me, then Home and its one next thing: a game, asked of them alone
 //     invited   a friend's link: their name, how far they are, the couch, and nothing asked twice
-//     play      came from gameyourshow.com/play: the same name and animal, a link sent, the code to say
+//     play      came from gameyourshow.com/play: the same name and animal, a link sent, the code to say, no game just now
+//     game      a link sent, then a first game: another one dealt, a face tapped, sent on, and Home says what's next (needs no world but a local copy's shows)
 //     waiting   not let in yet: the two questions, the list, and something to do meanwhile
 //     watcher   follows shows, wants no game: what's asked goes away and stays away; and back on another phone, /start goes on from what isn't answered
 // People it makes are zt_fd_*; `down` (or the end of a run) takes them and their couches out. Sets Who gets in for each and puts it back.
@@ -43,6 +44,7 @@ const signups = (mode) => pool.query("INSERT INTO app_settings (key, value) VALU
 async function phone(name, { kept = {} } = {}) {
   const t = await open({ width: W, height: H, tour: true, video: FILM ? path.join(OUT, "film") : null });
   const p = t.page;
+  p.setDefaultTimeout(45_000);
   await p.clock.install({ time: Date.now() + off });
   await p.clock.resume();
   await p.addInitScript((k) => Object.entries(k).forEach(([a, b]) => localStorage.getItem(a) ?? localStorage.setItem(a, b)), kept);
@@ -201,12 +203,58 @@ const WALKS = {
     await x.shot("sat-down");
     ok(true, "whoever opens it sits down while they look");
     await x.p.locator('[data-choice="solo"]').click();
+    await x.at(/start\/4/);
+    await x.p.locator('[data-choice="no-game"]').click();
     await x.at(/\/home/);
     await x.see('[data-next-thing="game"]');
     await x.shot("home", { wait: 2500 });
     ok(/with/i.test(await x.p.locator("[data-next-thing] h2").innerText()), "the next thing is a game with them");
     const u = await user(name);
     ok(u.face === "animal:owl" && u.colour === "#5089c9", "the owl's theirs here too", u);
+    await x.end();
+  },
+  async game() {
+    await signups("open");
+    const x = await phone("game");
+    const name = tag();
+    const [show, far] = [arg("show", "Survivor"), arg("far", "6")];
+    await shows(x, [[show, /^\d+$/.test(far) ? Number(far) : far]]);
+    await who(x, name);
+    await x.at(/start\/3/);
+    await x.see('[data-people="ask"]');
+    await x.p.locator("[data-send]").click();
+    await x.see('[data-people="sent"]');
+    ok((await x.p.locator('[data-choice="solo"]').innerText()) === "Next", "there's one more to answer");
+    await x.shot("sent", { wait: 1200 });
+    await x.p.locator('[data-choice="solo"]').click();
+    await x.at(/start\/4/);
+    await x.see("[data-ready]");
+    await x.shot("first-game", { wait: 1800 });
+    await x.shot("first-game-whole", { full: true });
+    const card = () => x.p.locator("[data-ready]").getAttribute("data-ready");
+    const dealt = [await card()];
+    for (let i = 0; i < 3 && (await x.p.locator("[data-ready-another]").count()); i++) {
+      await x.p.locator("[data-ready-another]").click();
+      await x.p.waitForTimeout(500);
+      dealt.push(await card());
+      await x.shot(`another-${i + 1}`);
+    }
+    console.log(`       dealt ${dealt.join(", ")}`);
+    ok(new Set(dealt).size > 1, "another game is another game", dealt);
+    // Round to one a single face starts.
+    for (let i = 0; i < 12 && !/pick/.test(await x.p.locator("[data-ready]").getAttribute("data-ready-ask")); i++) await x.p.locator("[data-ready-another]").click();
+    await x.p.locator("[data-ready-face]").nth(1).click();
+    await x.see("[data-made]");
+    await x.shot("made", { wait: 1200 });
+    ok((await x.p.locator("[data-made] [data-send-it], [data-made] button").count()) > 0, "it's made, and there to send");
+    const u = await user(name);
+    const { rows } = await pool.query("SELECT l.name FROM leagues l JOIN league_memberships m ON m.league_id = l.id WHERE m.user_id = $1 AND l.deleted_at IS NULL", [u.id]);
+    ok(rows.length === 1, "one tap, one game", rows);
+    await x.p.goto(`${BASE}/start/4`, { waitUntil: "load" });
+    await x.at(/\/home/);
+    ok(true, "asked once: it isn't there to come back to");
+    await x.see("[data-hub]");
+    await x.shot("home", { wait: 3000 });
     await x.end();
   },
   async waiting() {
@@ -266,6 +314,7 @@ async function down() {
   const ids = rows.map((r) => r.id);
   if (!ids.length) return;
   const couches = (await pool.query("SELECT id FROM couches WHERE owner_id = ANY($1) OR created_by = ANY($1)", [ids]).catch(() => pool.query("SELECT DISTINCT couch_id AS id FROM couch_members WHERE user_id = ANY($1) AND role = 'owner'", [ids]))).rows.map((r) => r.id);
+  await pool.query("DELETE FROM leagues WHERE couch_id = ANY($1)", [couches]).catch((e) => console.log("games left:", e.message));
   await pool.query("DELETE FROM couches WHERE id = ANY($1)", [couches]).catch((e) => console.log("couches left:", e.message));
   await pool.query('DELETE FROM "user" WHERE id = ANY($1)', [ids]).catch((e) => console.log("people left:", e.message));
   console.log(`${ids.length} people and ${couches.length} couches taken out`);
