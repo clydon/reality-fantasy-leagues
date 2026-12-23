@@ -25,8 +25,10 @@ const BTN = {
   danger: "bg-live text-live-foreground",
 };
 
-const btnClass = (tone: keyof typeof BTN, wide?: boolean) =>
-  `nd-press flex h-[52px] items-center justify-center gap-2 rounded-[3px] px-4 text-center type-button hover:brightness-110 ${BTN[tone]} ${wide ? "w-full" : ""}`;
+/** A full-width one is at least 52 px and grows with its words, so a phone's larger text goes to a second line in place of being cut; one
+ *  given a height keeps it. */
+const btnClass = (tone: keyof typeof BTN, wide?: boolean, className = "") =>
+  `nd-press flex ${wide && !/(^|\s)h-/.test(className) ? "min-h-[52px] py-1.5 leading-tight" : "h-[52px]"} items-center justify-center gap-2 rounded-[3px] px-4 text-center type-button hover:brightness-110 ${BTN[tone]} ${wide ? "w-full" : ""}`;
 
 type BtnProps = ComponentProps<"button"> & { tone?: keyof typeof BTN; wide?: boolean };
 
@@ -39,7 +41,7 @@ type BtnProps = ComponentProps<"button"> & { tone?: keyof typeof BTN; wide?: boo
 export function Btn({ action, busyLabel, lock, fail, quiet, ...props }: BtnProps & { action?: () => unknown; busyLabel?: string } & Pick<ActionOpts, "lock" | "fail" | "quiet">) {
   if (action) return <ActionBtn {...props} action={action} busyLabel={busyLabel} opts={{ lock, fail, quiet }} />;
   const { tone = "optional", wide, className = "", ...rest } = props;
-  return <button type="button" {...rest} className={`${btnClass(tone, wide)} disabled:bg-secondary disabled:text-muted-foreground disabled:outline-0 ${className}`} />;
+  return <button type="button" {...rest} className={`${btnClass(tone, wide, className)} disabled:bg-secondary disabled:text-muted-foreground disabled:outline-0 ${className}`} />;
 }
 
 function ActionBtn({ tone = "optional", wide, className = "", action, busyLabel, opts, children, onClick, ...props }: BtnProps & { action: () => unknown; busyLabel?: string; opts: ActionOpts }) {
@@ -62,7 +64,7 @@ function ActionBtn({ tone = "optional", wide, className = "", action, busyLabel,
         onClick?.(e);
         if (!e.defaultPrevented && !held) void run(action, opts);
       }}
-      className={`${btnClass(tone, wide)} relative disabled:bg-secondary disabled:text-muted-foreground disabled:outline-0 ${held ? "nd-held" : ""} ${className}`}
+      className={`${btnClass(tone, wide, className)} relative disabled:bg-secondary disabled:text-muted-foreground disabled:outline-0 ${held ? "nd-held" : ""} ${className}`}
     >
       <BusyBits state={state} id={id} />
       {busyLabel ? (
@@ -86,7 +88,7 @@ function ActionBtn({ tone = "optional", wide, className = "", action, busyLabel,
 
 /** A Btn that goes somewhere. */
 export function BtnLink({ tone = "optional", wide, className = "", ...props }: ComponentProps<typeof NavLink> & { tone?: keyof typeof BTN; wide?: boolean }) {
-  return <NavLink {...props} className={`${btnClass(tone, wide)} ${className}`} />;
+  return <NavLink {...props} className={`${btnClass(tone, wide, className)} ${className}`} />;
 }
 
 /** A section's heading: condensed caps, with an aside or one link on its line. `flush`: inside something already padded. */

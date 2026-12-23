@@ -104,7 +104,8 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // 31: two level on a game's number say what split them (`split`: level-split.ts), and the top scorer's twist is a move (lane 7 part 19).
 // 32: a guillotine says who the next cut would take by what it goes by, the points since the last one (`cut`: cut-stand.ts, part 20).
 // 33: who picked whom to win is counted only once that call has locked (`winners`: season-picks.ts), so no kept card says it early.
-export const CARDS_FORMAT = 33;
+// 34: a sport's places that take a group ("Util", "G", "P") know who fits before its season has a game linked (position-groups.ts, part 21).
+export const CARDS_FORMAT = 34;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).

@@ -21,6 +21,7 @@ import { toast } from "../ui/toast";
 import { first } from "./moves";
 import { draftRoomPage } from "./draft-words";
 import { AuctionOpening } from "./auction-opening";
+import { SportAuctionRoom } from "./auction-sport";
 import { crowded, HelpSomeone, TeamRows, WaitingOn } from "./draft-people";
 import { andList } from "@/lib/game/modules";
 import { Segmented } from "../settings/controls";
@@ -1039,7 +1040,7 @@ function WaitingCard({ seasonId, show, game, onSettings }: { seasonId: string; s
             : game.waits
               ? game.waits
               : game.commissioner
-                ? "Nobody can pick until you start it"
+                ? `Nobody can ${game.kind === "auction" ? "bid" : "pick"} until you start it`
                 : `Waiting for ${game.runBy ?? "whoever runs the game"} to start the draft`
         }
       />
@@ -1057,7 +1058,7 @@ function WaitingCard({ seasonId, show, game, onSettings }: { seasonId: string; s
               if (await write(game.leagueId, { action: "start" })) toast(game.kind === "auction" ? "The bidding is open: everyone can bid" : game.kind === "blind" ? "The draft is open: everyone can pick" : `The draft is open: ${seatName(game, game.turns[0])} ${game.turns[0] === game.you ? "pick" : "picks"} first`);
             }}
           >
-            Start the draft now
+            {game.kind === "auction" ? "Open the bidding now" : "Start the draft now"}
           </Btn>
         </div>
       )}
@@ -1485,7 +1486,27 @@ function BidRows({ game, rows, m, step, set, onFace }: { game: DraftGame; rows: 
 }
 
 /** The auction's room: a sheet of sealed bids. Its sums are auction-sheet.ts's: what you bid can always be paid for. */
-function AuctionRoom({ seasonId, show, game, onSettings, sport }: { seasonId: string; show: ShowData; game: DraftGame; onSettings: () => void; sport: boolean }) {
+function AuctionRoom(p: { seasonId: string; show: ShowData; game: DraftGame; onSettings: () => void; sport: boolean }) {
+  return p.sport && p.game.auction?.places ? <SportAuction {...p} /> : <ShowAuction {...p} />;
+}
+
+/** A sport's: its own sheet (auction-sport.tsx), with this room's waiting card, player's card and write. */
+function SportAuction({ seasonId, show, game, onSettings }: { seasonId: string; show: ShowData; game: DraftGame; onSettings: () => void }) {
+  const names = useContext(CastNames);
+  const write = useDraftWrite(seasonId, show);
+  return (
+    <SportAuctionRoom
+      game={game}
+      league={show.header?.sportsLeague ?? null}
+      names={names}
+      write={write}
+      waiting={<WaitingCard seasonId={seasonId} show={show} game={game} onSettings={onSettings} />}
+      sheet={(face, onClose, foot) => <DraftFaceSheet seasonId={seasonId} show={show} sport face={face} onClose={onClose} foot={foot} />}
+    />
+  );
+}
+
+function ShowAuction({ seasonId, show, game, onSettings, sport }: { seasonId: string; show: ShowData; game: DraftGame; onSettings: () => void; sport: boolean }) {
   const nm = useContext(CastNames);
   const write = useDraftWrite(seasonId, show);
   const a = game.auction!;
@@ -1907,7 +1928,8 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
                       <div className="nd-flip-front flex items-end p-[5px] text-white">
                         <Face src={c?.photo ?? null} name={c?.name} out={c?.left} className="absolute inset-0 -z-10 size-full" />
                         <span className="absolute inset-0 -z-10 bg-[linear-gradient(transparent_50%,rgba(10,8,14,.9))]" aria-hidden />
-                        <b className={`type-caption relative truncate ${teams.length === 1 ? "text-[18px]" : "text-detail"}`}>{nm.name(c?.name)}</b>
+                        {/* (Five across, a long surname is a step smaller and a team's goes to a second line: none is cut.) */}
+                        <b className={`type-caption relative ${teams.length === 1 ? "truncate text-[18px]" : game.size > 5 ? `min-w-0 leading-none ${nm.name(c?.name).length > 8 ? "text-badge tracking-[-0.02em] [word-spacing:0.2em]" : "text-detail"}` : "truncate text-detail"}`}>{nm.name(c?.name)}</b>
                         {paid.has(id) && <span className="type-num absolute right-0 top-0 rounded-[2px] bg-background px-1.5 py-0.5 text-num-row text-foreground">{cash(paid.get(id)!)}</span>}
                         {onAgain && <button type="button" data-auction-face={nm.name(c?.name)} aria-label={`${c?.name}: every bid`} onClick={() => onAgain(id)} className="absolute inset-0" />}
                         {n > 1 && <span className="absolute right-1 top-1 rounded-[2px] bg-background px-[5px] py-0.5 text-badge font-extrabold text-foreground">On {n} teams</span>}

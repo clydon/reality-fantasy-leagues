@@ -12,6 +12,11 @@ export const WAYS: Way[] = ["draw", "blind", "auction", "snake"];
  *  already keeps the way. */
 export const waysNow = (way: string, bids = true): Way[] => WAYS.filter((w) => w !== "auction" || bids || way === "auction");
 
+/** Whether a sport's draft can be by bids: a team by position (its lineup has places), on the leagues its sheet was made for (new/show/
+ *  auction-sport.tsx, lane 7 part 21). */
+export const bidsOn = (spec: Spec, sport: string | null | undefined): boolean =>
+  !!sport && ["football", "basketball", "baseball", "hockey"].includes(sport) && Array.isArray((spec.count as { slots?: unknown[] } | null)?.slots);
+
 /** The draft as the spec has it: its way, whether anyone can share, and its money. A priced game is an auction's bids, a stock
  *  market's buying (a budget that trades), or a salary cap's prices (its own square says the cap). */
 export function draftOf(spec: Spec) {

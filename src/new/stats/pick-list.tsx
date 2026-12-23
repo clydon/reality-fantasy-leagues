@@ -102,6 +102,7 @@ export function PlayerRow({
   data,
   unit = false,
   className = "",
+  yours = false,
 }: {
   row: TableRow;
   col: TableCol | null;
@@ -116,6 +117,8 @@ export function PlayerRow({
   /** Rows that don't share one column (each its own position's number): the number says its unit ("YDS/G") under it. */
   unit?: boolean;
   className?: string;
+  /** His face wears the white ring that says yours (a bid of yours, in an auction). */
+  yours?: boolean;
 }) {
   let total = 0;
   if (col) for (const k in col.of) total += (r.stats[k] ?? 0) * col.of[k];
@@ -123,7 +126,7 @@ export function PlayerRow({
   return (
     <li {...data} className={`relative flex min-h-16 items-center gap-1 border-b border-border pl-4 pr-3 ${why ? "opacity-55" : ""} ${className}`}>
       <button type="button" data-open-row={r.id} onClick={onOpen} aria-label={`${r.name}${r.sub ? `, ${r.sub}` : ""}${col ? `, ${shown(col, value)} ${col.label.toLowerCase()}` : ""}. Open`} className="nd-press grid min-h-16 min-w-0 flex-1 grid-cols-[36px_1fr_auto] items-center gap-2.5 text-left">
-        <Face src={r.photo} name={r.short} out={!!why} className="size-9 rounded-[6px] bg-secondary" />
+        <Face src={r.photo} name={r.short} out={!!why} className={`size-9 rounded-[6px] bg-secondary ${yours ? "shadow-[0_0_0_2px_var(--foreground)]" : ""}`} />
         <span className="min-w-0 py-2">
           <b className="block truncate text-row font-bold">
             {r.name}

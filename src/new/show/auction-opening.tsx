@@ -17,6 +17,10 @@ import { Face } from "./parts";
 const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 const LAND = 420;
 const REST = 720;
+/** Past this many players won, only the dearest TOLD are told one at a time. */
+const LONG = 40;
+const TOLD = 10;
+const WHY = { full: "had a full team by then", spent: "had spent too much by then", behind: "got their first choice there", place: "had no place left there" };
 
 export function AuctionOpening({ game, name, only = null, onDone }: { game: DraftGame; name: (n: string | null | undefined) => string; only?: string | null; onDone: () => void }) {
   const lots = game.auction?.lots ?? [];
@@ -24,10 +28,14 @@ export function AuctionOpening({ game, name, only = null, onDone }: { game: Draf
   const quiet = (l: AuctionLot) => l.filled || (l.price <= floor && !l.others.length);
   // One of those alone is its own beat; more go together.
   const together = lots.filter(quiet).length > 1 || lots.some((l) => l.filled);
-  const won = together ? lots.filter((l) => !quiet(l)) : lots;
-  const rest = together ? lots.filter(quiet) : [];
+  // A sport's sixty and more: the ten dearest, then the teams, where a face opens its own bids (l7-p21-sheet-shape.md B19).
+  const long = game.size * game.seats.length > LONG;
+  const fought = lots.filter((l) => !quiet(l));
+  const told = (together || long) && (!long || fought.length) ? fought : lots;
+  const won = long ? (only ? lots.filter((l) => l.castawayId === only) : told.slice(0, TOLD)) : told;
+  const rest = together && !long ? lots.filter(quiet) : [];
   const short = game.auction?.short ?? [];
-  const beats = won.length + (rest.length > 0 || short.length > 0 ? 1 : 0);
+  const beats = won.length + (rest.length > 0 || (short.length > 0 && !long) ? 1 : 0);
   const [at, setAt] = useState(() => {
     const i = only ? won.findIndex((l) => l.castawayId === only) : 0;
     return i >= 0 ? i : won.length;
@@ -101,7 +109,7 @@ export function AuctionOpening({ game, name, only = null, onDone }: { game: Draf
                       <Avatar id={idOf(o.playerId)} name={called(o.playerId)} size={28} colour={look.colour(idOf(o.playerId))} />
                       <span className="min-w-0 flex-1 truncate text-row font-semibold">
                         {called(o.playerId)}
-                        {o.why && <small className="ml-2 text-detail font-normal text-muted-foreground">{o.why === "full" ? "had a full team by then" : "had spent too much by then"}</small>}
+                        {o.why && <small className="ml-2 text-detail font-normal text-muted-foreground">{seat(o.playerId)?.you ? WHY[o.why].replace("their", "your") : WHY[o.why]}</small>}
                       </span>
                       <b className="type-num text-num text-muted-foreground">{money(o.bid)}</b>
                     </li>

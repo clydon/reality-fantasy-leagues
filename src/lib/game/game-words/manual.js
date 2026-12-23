@@ -40,8 +40,6 @@ const WORDS = {
       draw: 'names out of a hat, dealt at random',
       auction: 'sealed bids from a budget (own exclusive; get.budget { total, floor })',
     },
-    // (A sport's players have no sheet of bids yet: schema.js SPORT_WAITS.)
-    show: ['auction'],
   },
   'get.own': {
     what: 'whether two of you can hold the same person',

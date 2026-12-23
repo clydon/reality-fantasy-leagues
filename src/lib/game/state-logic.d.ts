@@ -2,6 +2,7 @@
 // that file's top), covering what this repo's components actually call. Not exhaustive — extend
 // as more of the file gets used.
 import type { LeagueState, ScoreRow, DraftTurn, Player, LateJoin, Castaway, Tribe, Bet, BetAnswer, Episode, PickEmPick, ScoringEvent, EpisodeProposalPayload, MidSeasonLogEntry, WaiverPeriod, WaiverRun, WaiverClaim, WaiverPair, WaiverWindows, ReplaceRule, WaiverFeel, WaiverRecommendation, GroupSlotPick, FormatGroup, EpisodeFormatGroups } from "./types";
+import type { AuctionTable, PlacedBid, SheetBid } from "./auction-team.js";
 import type { GameFormat, SeasonChange, SeasonChangeSkip } from "./formats/index.js";
 import type { GameSpec, SpecContext, SpecInput, SpecProblem, Question, AnswerFacts, Verdict, GroupSlots, PoolParts, flagsOf } from "./game-spec/index.js";
 
@@ -1419,11 +1420,17 @@ declare const StateLogic: {
     maxBids(state: LeagueState): number;
     ready(state: LeagueState): boolean;
     sheetFor(state: LeagueState, order: string[], playerId?: string): { castawayId: string; bid: number }[];
-    validateBids(state: LeagueState, playerId: string, bids: { castawayId: string; bid: number }[]): string | null;
-    outcome(state: LeagueState, bidsByPlayer: Record<string, { castawayId: string; bid: number }[]>, seed: string): {
+    /** A sport's auction (lane 7 part 21): by position. The lineup's places and who can start in each; what everyone's worth. */
+    byPosition(state: LeagueState): boolean;
+    places(state: LeagueState): { labels: string[]; kindOf(castawayId: string): number[] };
+    table(state: LeagueState): AuctionTable;
+    wholeSheetFor(state: LeagueState, playerId: string, roll?: ((key: string) => number) | null): SheetBid[];
+    validateBids(state: LeagueState, playerId: string, bids: PlacedBid[]): string | null;
+    outcome(state: LeagueState, bidsByPlayer: Record<string, PlacedBid[]>, seed: string): {
+      passed?: { playerId: string; castawayId: string; why: "behind" | "place" }[];
       order: string[]; won: { playerId: string; castawayId: string; price: number; filled?: true }[]; spent: Record<string, number>; short: string[];
     };
-    settle(state: LeagueState, bidsByPlayer: Record<string, { castawayId: string; bid: number }[]>, seed?: string): boolean;
+    settle(state: LeagueState, bidsByPlayer: Record<string, PlacedBid[]>, seed?: string): boolean;
     due(state: LeagueState, now?: number): boolean;
   };
   /** Step A10 part 3b: what a team could take next, kept spread (part 3) and within a salary cap (every candidate when neither). */

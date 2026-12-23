@@ -308,7 +308,7 @@ export async function lockBidsFor(a: DraftActor, leagueId: string, playerId: unk
   if (typeof playerId !== "string" || !Array.isArray(bids)) throw new HttpError(400, "playerId and bids required");
   const forOther = playerId !== a.membership.playerId;
   if (forOther && !runs(a)) throw new HttpError(403, "You can only lock in your own bids");
-  const sheet: Bid[] = bids.map((b) => ({ castawayId: String((b as Bid | null)?.castawayId ?? ""), bid: Number((b as Bid | null)?.bid) }));
+  const sheet: Bid[] = bids.map((b) => ({ castawayId: String((b as Bid | null)?.castawayId ?? ""), bid: Number((b as Bid | null)?.bid), ...((b as Bid | null)?.place === undefined ? {} : { place: Number((b as Bid).place) }) }));
   const state = await withLeagueLock(
     leagueId,
     async (s, client) => {

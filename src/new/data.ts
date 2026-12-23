@@ -1166,7 +1166,7 @@ export type DraftAction =
   | { action: "pick"; castawayId: string; n: number }
   | { action: "lock"; playerId: string; castawayIds: string[]; at?: number }
   | { action: "unlock"; playerId: string }
-  | { action: "bid"; playerId: string; bids: { castawayId: string; bid: number }[] }
+  | { action: "bid"; playerId: string; bids: { castawayId: string; bid: number; place?: number }[] }
   | { action: "unbid"; playerId: string }
   | { action: "queue"; castawayIds: string[] }
   | { action: "start" }

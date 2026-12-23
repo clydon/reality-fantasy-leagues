@@ -27,7 +27,7 @@ import { TeamControl, teamLine, type TeamSet } from "./team-control";
 import { BankHero, PicProvider, SEAT_COLOURS, type PicCtx } from "./pictures";
 import { BankTop, ChangeLevel, DraftWayPart, PicAndCtls, TeamPart, WaysToBet, perOneOf } from "./change-level";
 import { DraftControl, type Setting } from "./draft-control";
-import { draftLine } from "./draft-words";
+import { bidsOn, draftLine } from "./draft-words";
 import { FoldedQuestion } from "./open-fold";
 import { ASK_FIRST, OWN_MOMENTS, SUGGESTED_MOMENTS, TRY_IT } from "./flags";
 import { AddButton, AddQuestionBody, Group, NEW_OWN, Opened, OwnQuestionBody, ownOptions, PartLabel, QuestionList, QuestionSetup, Row, SettleLine, Stepper, kindOfQuestion, type OwnDraft } from "./setup";
@@ -2041,7 +2041,7 @@ function LeftOpen({ gm, game, pg, said, nouns, onSpec }: { gm: GM; game: Game; p
             q.key === "team" ? (
               <TeamControl asked spec={game.spec} pool={pg.pool} couch={couch} person={nouns.person} people={nouns.people} {...teamWiring(gm, game.spec, pg, (s) => onSpec("play", s))} />
             ) : q.key === "draft" ? (
-              <DraftControl asked bids={!((pg as { ctx?: { stats?: unknown[] } }).ctx?.stats?.length)} label={say(q.ask, nouns)} spec={game.spec} pool={pg.pool} couch={couch} person={nouns.person} people={nouns.people} controls={gm.changeStates(game.spec, "play", pg).find((c) => c.id === "draft")?.controls ?? []} {...settingsWiring(gm, game.spec, pg, (s) => onSpec("play", s))} />
+              <DraftControl asked bids={!((pg as { ctx?: { stats?: unknown[] } }).ctx?.stats?.length) || bidsOn(game.spec, (pg as { ctx?: { sport?: string } }).ctx?.sport)} label={say(q.ask, nouns)} spec={game.spec} pool={pg.pool} couch={couch} person={nouns.person} people={nouns.people} controls={gm.changeStates(game.spec, "play", pg).find((c) => c.id === "draft")?.controls ?? []} {...settingsWiring(gm, game.spec, pg, (s) => onSpec("play", s))} />
             ) : (
               <ControlView k={q.control} asked onSet={(v) => onSpec(q.row, gm.setControl(game.spec, q.change, q.control.id, v, pg))} />
             );
