@@ -25,14 +25,13 @@ function swap(order: OverviewSectionId[], id: OverviewSectionId, dir: -1 | 1): O
 // state via react-query (db/migrations/0027_app_settings.sql), not a per-browser preference.
 //
 // Every component that renders Overview calls this with the CURRENT league's type and reads through
-// the same underlying query (one fetch covers all 3 types), so an edit from the customize panel is
-// visible immediately everywhere it's open, not just after a refetch -- including if the demo bar's
-// game-type dropdown switches to the type just edited.
+// the same underlying query (one fetch covers all 3 types), so an edit is visible immediately
+// everywhere it's open, not just after a refetch -- including if the demo bar's game-type dropdown
+// switches to the type just edited.
 //
-// The three mutator functions silently no-op for anyone who isn't a super admin (mirroring the
-// server's own requireSuperAdmin check) -- there's no UI that calls them otherwise, since
-// overview-customize-panel.tsx itself is admin-only, but a stale client shouldn't be able to fire a
-// PATCH that's just going to 403 anyway.
+// The layouts saved are still read; the editor that called the mutators (Admin's, the old design's)
+// is gone since 2026-12-23, and they go with the old design. They silently no-op for anyone who
+// isn't a super admin, mirroring the server's own requireSuperAdmin check.
 export function useOverviewLayout(leagueTypeId: OverviewLeagueTypeId) {
   const queryClient = useQueryClient();
   const isSuperAdmin = useIsSuperAdmin();

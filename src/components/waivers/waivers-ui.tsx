@@ -2,13 +2,12 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, ChevronRight, X } from "lucide-react";
-import type { Castaway, LeagueState, MidSeasonLogEntry, WaiverPeriod, WaiverResult } from "@/lib/game/types";
+import { ArrowRight, ChevronRight } from "lucide-react";
+import type { LeagueState, MidSeasonLogEntry, WaiverPeriod, WaiverResult } from "@/lib/game/types";
 import StateLogic from "@/lib/game/state-logic.js";
 import { PhotoSquare } from "@/components/draft/draft-ui";
-import { ShuffleIcon } from "@/components/icons";
 import { cn } from "cn";
-import { dayOf, freeAgencyUntil, isShared, nextEpisodeAirs, playerName, resultWhy, txLabel, useCastNames, when } from "./waivers-model";
+import { freeAgencyUntil, isShared, resultWhy, txLabel, useCastNames } from "./waivers-model";
 
 // The pieces every Waivers board shares (the "Mid-Season Moves" canvas, boards 1-10 and 13).
 
@@ -36,60 +35,6 @@ export function Chip({ tone = "quiet", children }: { tone?: "good" | "quiet"; ch
 
 export function Note({ children, className }: { children: ReactNode; className?: string }) {
   return <p className={cn("text-sm leading-[1.45] text-muted-foreground", className)}>{children}</p>;
-}
-
-/**
- * The week in four steps, as a broadcast's running order: results in, claims, waivers process, free
- * agency. The step that's on now is chyron, filled as far as its time has gone.
- */
-export function WeekStrip({ state, period, now, lock }: { state: LeagueState; period: WaiverPeriod; now: number; lock?: boolean }) {
-  const processed = period.phase !== "open";
-  const fa = StateLogic.WaiverLogic.freeAgencyOn(state);
-  const { n, airsAt } = nextEpisodeAirs(state, period);
-  const frac = (from: string | null | undefined, to: string | null | undefined) => {
-    const a = from ? Date.parse(from) : NaN;
-    const b = to ? Date.parse(to) : NaN;
-    if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) return 0.5;
-    return Math.min(1, Math.max(0.08, (now - a) / (b - a)));
-  };
-  const steps: { label: string; text: string; at: "done" | "now" | "next"; fill?: number }[] = [
-    { label: dayOf(period.openedAt, now), text: `Episode ${period.episode} results in`, at: "done" },
-    processed
-      ? { label: `Until ${dayOf(period.processAt, now)}`, text: "Claims", at: "done" }
-      : { label: "Now", text: "Make your claims", at: "now", fill: frac(period.openedAt, period.processAt) },
-    { label: when(processed ? period.run?.at ?? period.processAt : period.processAt, now, true), text: processed ? "Waivers processed" : "Waivers process", at: processed ? "done" : "next" },
-    fa
-      ? {
-          label: processed ? "Now" : period.closesAt ? `Till ${when(period.closesAt, now, true)}` : `Till Ep ${n} results`,
-          text: lock ? "Free agency, then lock" : "Free agency",
-          at: processed ? "now" : "next",
-          fill: processed ? frac(period.run?.at, period.closesAt) : undefined,
-        }
-      : { label: airsAt ? when(airsAt, now, true) : `Episode ${n}`, text: `Episode ${n} airs`, at: "next" },
-  ];
-  const nowAt = steps.findIndex((s) => s.at === "now");
-  return (
-    <ol className="flex gap-1" aria-label={`This week's waivers, step ${nowAt + 1} of 4`}>
-      {steps.map((s, i) => (
-        <li key={i} className="flex min-w-0 flex-1 flex-col gap-[7px]" aria-current={s.at === "now" ? "step" : undefined}>
-          <span
-            className="h-1 rounded-[1px] bg-input"
-            style={
-              s.at === "done"
-                ? { background: "var(--chyron-line)" }
-                : s.at === "now"
-                  ? { background: `linear-gradient(90deg, var(--chyron-line) 0 ${Math.round((s.fill ?? 0.4) * 100)}%, var(--input) ${Math.round((s.fill ?? 0.4) * 100)}% 100%)` }
-                  : undefined
-            }
-          />
-          <span className={cn("text-[11px] font-bold uppercase leading-[1.2] tracking-[0.03em]", s.at === "now" ? "text-chyron-line" : "text-muted-foreground")}>
-            {s.label}
-          </span>
-          <span className="text-[13px] leading-[1.3] text-foreground">{s.text}</span>
-        </li>
-      ))}
-    </ol>
-  );
 }
 
 /** A section's "How waivers work" link (opens the sheet). */
@@ -132,13 +77,6 @@ export function OrderList({ state, ids, me, chip }: { state: LeagueState; ids: s
   );
 }
 
-/** "Kim, then you, Andrew, Josie and Dee" -- the order as one sentence, for when it isn't the point. */
-export function orderSentence(state: LeagueState, ids: string[], me: string | null): string {
-  const names = ids.map((id) => playerName(state, id, me));
-  if (names.length <= 1) return names[0] ?? "";
-  return `${names[0][0].toUpperCase()}${names[0].slice(1)}, then ${names.slice(1, -1).join(", ")}${names.length > 2 ? " and " : ""}${names[names.length - 1]}`;
-}
-
 /** A row that opens something: icon or face, a title, a line under it, then whatever's on the end. */
 export function LinkRow({
   href,
@@ -177,36 +115,6 @@ export function LinkRow({
     </Link>
   ) : (
     <div className={cls}>{body}</div>
-  );
-}
-
-export function SwapGlyph() {
-  return (
-    <span className="flex size-[46px] shrink-0 items-center justify-center rounded-[3px] border border-border bg-card text-muted-foreground" aria-hidden>
-      <ShuffleIcon className="size-[22px]" />
-    </span>
-  );
-}
-
-/** A claim's castaway as a small photo with its place in the list (or a red cross: dropping them). */
-export function Mini({ c, n, drop }: { c: Castaway | undefined; n?: number; drop?: boolean }) {
-  if (!c) return null;
-  return (
-    <PhotoSquare
-      castaway={c}
-      size={34}
-      badge={
-        drop ? (
-          <span className="absolute -bottom-1.5 -right-1.5 flex size-[17px] items-center justify-center rounded-full bg-live text-white shadow-[0_0_0_2px_var(--background)]" aria-hidden>
-            <X className="size-2.5" strokeWidth={4} />
-          </span>
-        ) : n !== undefined ? (
-          <span className="type-num absolute -bottom-1.5 -right-1.5 flex size-[17px] items-center justify-center rounded-full bg-foreground text-[11px] text-background shadow-[0_0_0_2px_var(--background)]" aria-hidden>
-            {n}
-          </span>
-        ) : undefined
-      }
-    />
   );
 }
 
@@ -324,8 +232,4 @@ export function OrderAfterRun({ state, period, me }: { state: LeagueState; perio
   );
 }
 
-/** "Free agency until Wed 8 PM", for plates. */
-export function faTitle(state: LeagueState, period: WaiverPeriod, now: number) {
-  return period.closesAt ? `Free agency until ${when(period.closesAt, now, true)}` : `Free agency until Episode ${period.episode + 1}'s results`;
-}
 export { freeAgencyUntil };

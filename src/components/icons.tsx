@@ -115,25 +115,6 @@ export function ShieldIcon(props: React.SVGProps<SVGSVGElement>) {
     </svg>
   );
 }
-export function ClipboardIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...common} {...props}>
-      <rect x="8" y="2" width="8" height="4" rx="1" />
-      <path d="M9 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3" />
-      <line x1="8" y1="11" x2="16" y2="11" />
-      <line x1="8" y1="15" x2="16" y2="15" />
-    </svg>
-  );
-}
-export function AlertIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg {...common} {...props}>
-      <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
-      <line x1="12" y1="9" x2="12" y2="13" />
-      <line x1="12" y1="17" x2="12.01" y2="17" />
-    </svg>
-  );
-}
 export function LogoutIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg {...common} {...props}>
@@ -162,13 +143,6 @@ export function ChevronDownIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" {...props}>
       <polyline points="6 9 12 15 18 9" />
-    </svg>
-  );
-}
-export function CrownIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="currentColor" {...props}>
-      <path d="M3 8.5 7 12l5-7 5 7 4-3.5-2 10.5a1 1 0 0 1-1 .8H6a1 1 0 0 1-1-.8L3 8.5z" />
     </svg>
   );
 }

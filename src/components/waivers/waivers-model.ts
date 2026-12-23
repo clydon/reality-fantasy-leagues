@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Castaway, LeagueState, MidSeasonLogEntry, Player, WaiverClaim, WaiverPair, WaiverPass, WaiverPeriod, WaiverResult } from "@/lib/game/types";
+import type { LeagueState, MidSeasonLogEntry, Player, WaiverClaim, WaiverPair, WaiverPass, WaiverPeriod, WaiverResult } from "@/lib/game/types";
 import StateLogic from "@/lib/game/state-logic.js";
 import { api } from "@/lib/api";
 import { useLeagueStore } from "@/lib/store";
@@ -14,8 +14,6 @@ import { waiversHref } from "@/lib/game/action-items.js";
 // place that says where the viewer's week stands, so every board, picker and plate agrees. Everything
 // here reads the viewer's own copy of the league (`state`): a week opened by an episode they haven't
 // revealed comes back `hidden`, with nothing in it that would say who left.
-
-export const WAIVERS_ON = (state: LeagueState) => StateLogic.WaiverLogic.enabled(state);
 
 /**
  * Shared ownership (Active Roster's default): nobody's taken off the board, so no claim can lose to
@@ -87,11 +85,6 @@ export function andList(items: (string | number)[]): string {
   return s.length <= 1 ? (s[0] ?? "") : `${s.slice(0, -1).join(", ")} and ${s[s.length - 1]}`;
 }
 
-/** "Rob, then Maggie, then Patt". */
-export function thenList(items: string[]): string {
-  return items.join(", then ");
-}
-
 export function ordinal(n: number): string {
   const s = ["th", "st", "nd", "rd"];
   const v = n % 100;
@@ -134,14 +127,6 @@ export function when(iso: string | null | undefined, now: number, short = false)
   const time = d.toLocaleTimeString(undefined, { hour: "numeric", minute: short && d.getMinutes() === 0 ? undefined : "2-digit" });
   if (Math.abs(d.getTime() - now) < 6 * DAY) return `${d.toLocaleDateString(undefined, { weekday: "short" })} ${time}`;
   return `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${time}`;
-}
-
-/** "Thu": the day of a moment (or the date, if it's more than a week off). */
-export function dayOf(iso: string | null | undefined, now: number): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (Math.abs(d.getTime() - now) < 6 * DAY) return d.toLocaleDateString(undefined, { weekday: "short" });
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
 /** "1 day 6 hours left", "5 hours left", "40 minutes left"; "" once it's passed. */
@@ -303,17 +288,6 @@ export function txLabel(tx: MidSeasonLogEntry): string {
   const what = tx.type === "trade" ? "Swap" : "Replaced";
   const via = tx.via === "freeAgency" ? " · free agency" : tx.via === "auto" ? " · auto-filled" : "";
   return typeof tx.episode === "number" ? `${what} after Episode ${tx.episode}${via}` : `${what}${via}`;
-}
-
-/** Castaways by id, skipping any that aren't in the cast. */
-export function lossesOf(state: LeagueState, ids: string[]): Castaway[] {
-  return ids.map((id) => StateLogic.getCastaway(state, id)).filter((c): c is Castaway => !!c);
-}
-
-/** The episode a castaway left in, if they have. */
-export function exitEpisode(state: LeagueState, castawayId: string): number | null {
-  const ep = state.episodes.find((e) => e.events.some((x) => x.castawayId === castawayId));
-  return ep ? ep.number : null;
 }
 
 /**

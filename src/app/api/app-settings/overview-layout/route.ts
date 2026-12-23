@@ -9,7 +9,7 @@ const key = (leagueTypeId: string) => `overview_layout:${leagueTypeId}`;
 
 // App-wide Overview layout, one per league type (db/migrations/0027_app_settings.sql, keys
 // 'overview_layout:classic-draft' / ':active-roster' / ':pickem') -- a super admin's reorder/hide
-// choices (overview-customize-panel.tsx), applied to EVERY user's Overview of that league type, in
+// choices (their editor went 2026-12-23), applied to EVERY user's Overview of that league type, in
 // every league and in demo mode alike. GET is public (no requireAuth): every viewer, including an
 // anonymous demo visitor, needs to read this to render Overview the same way the admin configured
 // it, the same reasoning /api/demo-seasons is public. Only the PATCH is admin-gated.
