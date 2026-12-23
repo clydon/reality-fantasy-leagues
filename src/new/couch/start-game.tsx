@@ -119,7 +119,7 @@ export function StartGameSheets() {
   }, []);
   return (
     <>
-      <PickShowSheet key={`pick-${n}`} open={!!target && !target.seasonId} couchId={target?.couchId ?? null} practice={target?.practice} onOpenChange={onOpenChange} />
+      <PickShowSheet key={`pick-${n}`} open={!!target && !target.seasonId} couchId={target?.couchId ?? null} practice={target?.practice} beside={target?.door === "games"} onOpenChange={onOpenChange} />
       <StartRouter key={`start-${n}`} target={target?.seasonId ? target : null} onOpenChange={onOpenChange} />
     </>
   );
@@ -355,7 +355,7 @@ function ToNextGame({ league, team, onNone }: { league: string; team: { id: stri
  * the couch's faces on the side each took), three and the rest a tap away; then longer games. Every row opens: a show game its page
  * (where you join it in place), a matchup its screen (a team there is the pick), a longer game its page. Nothing here picks, and nothing is yellow.
  */
-function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (events: Set<string>) => void; onReady: () => void }) {
+function JoinIn({ couchId, beside = false, onListed, onReady }: { couchId: string; beside?: boolean; onListed: (events: Set<string>) => void; onReady: () => void }) {
   const nav = useNav();
   const cg = useCouchGames(couchId, true, { calls: true });
   const ji = useJoinIn(couchId);
@@ -382,7 +382,7 @@ function JoinIn({ couchId, onListed, onReady }: { couchId: string; onListed: (ev
   const takes = (g: JoinGame) => joinable(g) && !g.lockedDown;
   const seasons = (cg.data?.seasons ?? []).filter((x) => x.games.some((g) => !g.sport && takes(g)));
   const longer = games.filter((g) => g.sport && !g.event && takes(g) && (!g.kickoff || Date.parse(g.kickoff) > now - 4 * 86_400_000));
-  const yours = <YourGames couchId={couchId} games={games} seasons={cg.data?.seasons ?? []} now={now} />;
+  const yours = beside ? null : <YourGames couchId={couchId} games={games} seasons={cg.data?.seasons ?? []} now={now} />;
   // Someone with no team and no sports game (the home's `sports`): the couch's sports fold into one closed row (Home's round: the couch
   // shielded from sports, a way in kept).
   const shielded = noSports && (matchups.length > 0 || longer.length > 0);
@@ -775,7 +775,7 @@ const SectionHead = ({ children }: { children: string }) => <h3 className="mb-0.
 /** Pick the show (the mock's startGamePicker): your shows still to finish, soonest first; how many games the couch has on each. In
  *  the tour's practice, the show it practice-added comes first. Round e3y: "What's it on?", the teams you follow first (their next
  *  games), then your shows, then the sports leagues; a team's own seasons (one game, their games) fold into its rows. */
-function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolean; couchId: string | null; practice?: StartPractice; onOpenChange: (o: boolean) => void }) {
+function PickShowSheet({ open, couchId, practice, beside = false, onOpenChange }: { open: boolean; couchId: string | null; practice?: StartPractice; /** Opened from Games, which has your games on it already: what's left to play, not them again. */ beside?: boolean; onOpenChange: (o: boolean) => void }) {
   const { data: home } = useHome();
   const couch = home?.couches.find((c) => c.id === couchId) ?? null;
   const nav = useNav();
@@ -843,7 +843,7 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
     <Sheet
       open={open}
       onOpenChange={(o) => (o ? null : setView("pick"), onOpenChange(o))}
-      title={view === "teams" ? "Every team" : practice ? "Start a game" : "Games"}
+      title={view === "teams" ? "Every team" : practice ? "Start a game" : beside ? "What else is on" : "Games"}
       subtitle={view === "teams" ? "Tap one for its next game" : practice ? "Pick the show" : undefined}
       back={view === "teams" ? { label: "Back", onClick: () => setView("pick") } : undefined}
     >
@@ -851,7 +851,7 @@ function PickShowSheet({ open, couchId, practice, onOpenChange }: { open: boolea
         <EveryTeam leagues={gridLeagues} />
       ) : (
       <div data-start-pick className="flex flex-col pb-2">
-        {!practice && couchId && <JoinIn couchId={couchId} onListed={setListed} onReady={joinDone} />}
+        {!practice && couchId && <JoinIn couchId={couchId} beside={beside} onListed={setListed} onReady={joinDone} />}
         {/* Start a new game waits for Join in (the slow filmstrip: drawn first, its rows were pushed out of view as Join in arrived). */}
         {!practice && !joinReady && couchId ? null : (
         <>

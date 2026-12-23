@@ -10,8 +10,9 @@ type GM = typeof GalleryModule;
 export type FirstAsk =
   /** One person (or a few) who stays, or whose points count, for the first episode. */
   | { kind: "pick"; n: number; stays: boolean }
-  /** A team anybody can share: how many, how many of them start (0: all of them count). */
-  | { kind: "team"; n: number; starts: number }
+  /** A team anybody can share: how many, how many of them start (0: all of them count), and whether what each has scored so far says anything (not where
+   *  lasting is what scores). */
+  | { kind: "team"; n: number; starts: number; scored: boolean }
   /** The first of its questions, whole, and how many more wait on the game's page. */
   | { kind: "question"; id: string; ask: string; answer: "person" | "yesNo" | "overUnder"; line: number | null; more: number; /** Asked once, settled at the end of the season. */ once: boolean };
 
@@ -37,7 +38,7 @@ export function firstAsk(gm: GM, spec: Spec, left: number): FirstAsk | null {
   if (by === "draft") {
     if (s.get?.own !== "shared" || s.get.budget || s.get.across || (s.get.order && s.get.order !== "blind")) return null;
     const n = s.get.each ?? 0;
-    return n > 0 && n <= left ? { kind: "team", n, starts: typeof s.count?.start === "number" ? s.count.start : 0 } : null;
+    return n > 0 && n <= left ? { kind: "team", n, starts: typeof s.count?.start === "number" ? s.count.start : 0, scored: !s.score?.by || s.score.by === "moments" } : null;
   }
   const asks = Array.isArray(s.ask) ? s.ask : [];
   const q = asks[0];
@@ -62,6 +63,13 @@ export function sharedDraft(gm: GM, spec: Spec, base: Base): Spec {
   const each = base.spec ? (gm.expand(base.spec) as Loose).get?.each : null;
   return { ...spec, get: { ...(s.get as Record<string, unknown>), own: "shared", order: "blind", ...(each ? { each } : {}) } } as Spec;
 }
+
+/** A kind's one line on a show watched at your own pace: by the episode, never the week ("Pick who stays, once an episode."). */
+export const byEpisode = (line: string, ep: string) =>
+  line.replace(/\ba week\b/g, `${/^[aeiou]/i.test(ep) ? "an" : "a"} ${ep}`).replace(/\b(each|every) week\b/g, `$1 ${ep}`).replace(/\bweek's/g, `${ep}'s`);
+
+/** The kinds that need a few episodes to be a game at all: somebody out each time, a price that moves, a run of matchups. */
+export const LONG_KINDS = new Set(["guillotine", "market", "h2h", "coop", "hat", "fantasy", "cap"]);
 
 /** The kinds about who goes home, or who lasts: nothing to say on a show nobody leaves. */
 const LEAVING = new Set(["pool", "outlast", "coop", "hat", "bank", "majority", "sheet", "traitors", "confidence"]);
@@ -113,7 +121,7 @@ const WHY: Record<string, string> = {
   cap: "A team on a budget",
   calls: "Two calls an episode",
   market: "Trade as you watch",
-  h2h: "You against one of your people each week",
+  h2h: "You against one of your people each episode",
 };
 
 /** The question on the card, in the show's words: "Who's still aboard after Episode 7?", "Pick your 5", "Who wins?". */

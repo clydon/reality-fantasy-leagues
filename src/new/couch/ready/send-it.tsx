@@ -68,10 +68,12 @@ export function SendIt({ what, tone = "must", label = "Send it to someone", onSe
       <p className="mt-2 flex min-h-6 items-center justify-center gap-1.5 text-body-small text-muted-foreground">
         {code && (
           <>
-            On the phone with them? The code is
-            <b data-send-code className="type-num select-all text-body tracking-[0.08em] text-foreground">
-              {code}
-            </b>
+            <span>
+              Or say it: gameyourshow.com/join/
+              <b data-send-code className="type-num select-all text-body tracking-[0.08em] text-foreground">
+                {code}
+              </b>
+            </span>
           </>
         )}
       </p>

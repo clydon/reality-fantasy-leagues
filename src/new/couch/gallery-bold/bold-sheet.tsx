@@ -57,7 +57,7 @@ import { needCounts, needPositions, positionWords, statGameOf } from "@/lib/spor
 import { sportOf } from "@/lib/sports";
 import { failWords } from "../../ui/busy";
 import { startWord } from "@/lib/sports/make-game";
-import { askWords, firstAsk, readyGames, sharedDraft, whyWords } from "../ready/ready";
+import { askWords, byEpisode, firstAsk, readyGames, sharedDraft, whyWords } from "../ready/ready";
 import { ReadyCard, type Moved, type Person } from "../ready/ready-card";
 import { Made, type MadeGame } from "../ready/made";
 import { Replay } from "../../play/replay";
@@ -637,6 +637,15 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     return null;
   };
 
+  /** A kind's one line: on a show at your own pace, by the episode. */
+  const lineOf = (b: Base) => {
+    const line = say(b.line ?? b.about, input.nouns, true);
+    return input.sport || !input.ownPace ? line : byEpisode(line, input.ep.toLowerCase());
+  };
+  /** Who hears once it's made, by name, as Start tells them. */
+  const hears = input.marks.filter((m) => !m.you && o.watchers.includes(m.name)).map((m) => m.name);
+  const tellsWho = !hears.length ? null : hears.length < 3 ? hears.join(" and ") : `${hears[0]} and ${hears.length - 1} more`;
+
   /** A game's first question, in the show's words. */
   const questionOf = (spec: Spec, span: Span): string => {
     const ask = askOf(spec);
@@ -967,6 +976,12 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     const first = (all[0] ?? "").replace(/^./, (c) => c.toUpperCase());
     // Which moments count is the list on the level itself: never said again as a sentence of them.
     const rest = all.slice(1).filter((x) => !(row === "scoring" && /^Only .* counts?:/.test(x))).filter((x) => row === "scoring" || !/^Scored by the show's rules\.?$/i.test(x));
+    // Only some moments: the show's own rules aren't what scores it any more.
+    const only = row === "scoring" ? (g.spec.score as { only?: string[] } | undefined)?.only : null;
+    if (Array.isArray(only) && only.length) {
+      const chosen = only.length === 1 ? "Only the moment you ticked scores." : `Only the ${only.length} moments you ticked score.`;
+      return [first, chosen, ...rest.filter((x) => !/^Scored by /.test(x))].join(" ");
+    }
     const lead = row === "play" || row === "scoring" || !rest.length ? [first] : [];
     return [...lead, ...rest].join(" ").replace(/(\d+(?:\.\d+)?) \(\1\)/g, "$1").trim() || summaryOf(g);
   };
@@ -1080,7 +1095,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
             <ReadyCard
               id={g.base.id}
               name={say(g.name, input.nouns, true)}
-              line={say(g.base.line ?? g.base.about, input.nouns, true)}
+              line={lineOf(g.base)}
+              tells={tellsWho}
               why={whyWords(g.base.id, Math.max(1, input.couch.members), input.ep)}
               ask={people.length ? askOf(g.spec) : null}
               question={questionOf(g.spec, g.span) || say(g.name, input.nouns, true)}
@@ -1115,7 +1131,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
       <ReadyCard
         id={game.base.id}
         name={say(game.name, input.nouns, true)}
-        line={say(game.base.line ?? game.base.about, input.nouns, true)}
+        line={lineOf(game.base)}
+        tells={tellsWho}
         ask={askOf(game.spec)}
         question={questionOf(game.spec, game.span)}
         people={people}

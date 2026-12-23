@@ -46,7 +46,7 @@ by your own mark (`what_ifs.happens`), so no card stands still. The show is the 
 |---|---|---|
 | One kind, a season of 6 to 14 episodes, three people | 0.3 to 1.5 s of processor (Survivor, with who voted for whom, 0.5 to 4 s) | 1 to 5 s (Survivor 2 to 13) |
 | Starting a process and reading the engine | 0.7 s | 2 s |
-| Memory: a process playing one kind | 168 MB at its most, 98 of them the engine itself | the same |
+| Memory: a process playing one kind | 135 MB at its most (168 before its space for new objects was held small), 98 of them the engine itself | the same |
 | Memory: a process playing seventeen | 258 to 372 MB | too much beside the app |
 | Kept | 3 to 12 KB a kind (Survivor's largest 40 KB) | about 80 KB a season for a couch of three |
 

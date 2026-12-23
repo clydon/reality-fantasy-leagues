@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import * as Gallery from "@/lib/game/start-gallery/index.js";
-import { WALL_KINDS } from "@/lib/game/wall-kinds";
+import { happensAt, WALL_KINDS } from "@/lib/game/wall-kinds";
 import type { SessionUser } from "./auth-helpers";
 import { ENGINE } from "./cards";
 import { couchMembers, requireCouch } from "./couches";
@@ -28,6 +28,9 @@ const SEATS = 6;
 const REST_MS = Number(process.env.WHAT_IF_REST_MS) || 8_000;
 /** Longer than this and the process is stopped: the slowest kind takes about eight seconds on the server. */
 const LONGEST_MS = 90_000;
+/** The most a kind's engine may keep in memory. Measured on a season of 22 people (2026-12-23): at 96 it ran out; at 160 with the space for new
+ *  objects held small the process peaks at 135 MB, less than it did at 96 without. One that wants more is stopped, never the machine. */
+const HEAP = ["--max-old-space-size=160", "--max-semi-space-size=4"];
 /** Asked-for work past this many is left for the next look. */
 const MOST = 60;
 
@@ -144,7 +147,13 @@ async function make(job: Job) {
   const season = await seasonFor(job);
   if (!season.mark) return;
   const people = PLACE.slice(0, job.seats).map((name, i) => ({ id: `seat-${i + 1}`, name }));
-  const out = await played({ season, seasonId: job.seasonId, label: season.label, seed: 51, people, users: Object.fromEntries(people.map((p) => [p.id, `${p.id}-user`])), kinds: [job.base], now: Date.now() });
+  // Stopped partway (too much memory, too long): kept as that, so a look doesn't start it again until there's a new episode or a new engine.
+  const stopped = (e: Error): Played => {
+    console.error(`[what-ifs] ${job.base} on ${job.seasonId}: ${e.message.slice(0, 200)}`);
+    return { row: { id: job.base, ok: false, why: "It stopped partway", picture: null, ms: null }, run: null };
+  };
+  const out = await played({ season, seasonId: job.seasonId, label: season.label, seed: 51, people, users: Object.fromEntries(people.map((p) => [p.id, `${p.id}-user`])), kinds: [job.base], now: Date.now() }).catch(stopped);
+  if (out?.run) console.log(`[what-ifs] ${job.base} on ${job.seasonId}: ${out.row.ms} ms, ${out.mb} MB`);
   const run = out?.run ? gzipSync(JSON.stringify(out.run)) : null;
   await pool.query(
     `INSERT INTO what_ifs (season_id, base, seats, through, picture, why, engine, run, happens, made_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
@@ -153,31 +162,17 @@ async function make(job: Job) {
   );
 }
 
-type Week = { table?: { playerId: string; total?: number; outAt?: number | null }[]; coop?: { lives: number; of: number } | null };
-/** The first episode by which something has happened: a cut has sent somebody out, the couch has lost a life, or anybody's score has moved from
- *  where it started; null while the game's standing still (an Outlast on a show nobody has left). */
-export function happensAt(run: Run, picture: string | null): number | null {
-  const weeks = run.weeks as Week[];
-  const start = new Map((weeks[0]?.table ?? []).map((r) => [r.playerId, r.total ?? 0]));
-  const k = weeks.findIndex((w, i) => {
-    if (!i) return false;
-    const table = w.table ?? [];
-    if (picture === "cut") return table.some((r) => r.outAt != null);
-    return (!!w.coop && w.coop.lives < w.coop.of) || table.some((r) => (r.total ?? 0) !== (start.get(r.playerId) ?? 0));
-  });
-  return k < 1 ? null : run.from + k - 1;
-}
-
 interface Played {
   row: { id: string; ok: boolean; why: string | null; picture: string | null; ms: number | null };
   run: unknown | null;
+  mb?: number;
 }
 /** One kind, in a process of its own: none of the site's settings, and little memory (the server has 1 GB). */
 function played(job: object): Promise<Played | null> {
   const env = Object.fromEntries(["PATH", "Path", "SystemRoot", "TEMP", "TMP", "TMPDIR", "HOME", "NODE_ENV"].flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])));
   const script = path.join(/* turbopackIgnore: true */ process.cwd(), "tools", "gameplay-bench", "preview", "what-if-run.cjs");
   return new Promise((done, no) => {
-    const child = spawn(process.execPath, ["--max-old-space-size=96", script, "--stdout"], { env: env as NodeJS.ProcessEnv, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(process.execPath, [...HEAP, script, "--stdout"], { env: env as NodeJS.ProcessEnv, stdio: ["pipe", "pipe", "pipe"] });
     let said = "", wrong = "";
     const late = setTimeout(() => child.kill(), LONGEST_MS);
     child.stdout.setEncoding("utf8").on("data", (x: string) => (said += x));

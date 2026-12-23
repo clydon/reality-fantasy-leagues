@@ -92,20 +92,22 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
     await enter(inv.couch.id);
   };
   const label = playing ? "Open it" : g.mode === "ask" && !g.you?.letIn ? `Ask ${runner} to let you in` : "Play it";
-  const wayInto = <InviteWayIn code={code} inv={{ ...inv, seasons: [season] }} way={way} welcome={welcome} game={{ leagueId: g.leagueId, label, open: enter }} />;
+  const wayInto = <InviteWayIn code={code} inv={{ ...inv, seasons: [season] }} way={way} welcome={welcome} game={{ leagueId: g.leagueId, label, from: g.ownPace && !g.sport ? g.start : null, open: enter }} />;
   const playNow = (
     <Btn tone="must" wide data-invite-play action={play} busyLabel="Getting you in…">
       {label}
     </Btn>
   );
+  // At your own pace it's played from the episode it was made on: said before anyone says where they are.
+  const from = g.ownPace && !g.sport && typeof g.start === "number" && g.start > 1 ? g.start : null;
   const faces = g.faces.slice(0, 5);
   const names = g.faces.map((f) => f.name);
   const who = !names.length ? null : names.length === 1 ? `${names[0]} is playing` : names.length === 2 ? `${names[0]} and ${names[1]} are playing` : `${names[0]}, ${names[1]} and ${names.length - 2} more are playing`;
   return (
     <div className="min-h-dvh pb-16" data-game-invite={g.leagueId}>
       <section className="dark relative isolate flex min-h-[56dvh] flex-col overflow-hidden px-4 pb-5 pt-[calc(14px+env(safe-area-inset-top,0px))] text-foreground">
-        <ShowArt seasonId={season.seasonId} artUrl={season.artUrl} name={season.name} bare className="absolute inset-0 -z-[2] size-full" />
-        <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,rgba(11,14,21,.88),rgba(11,14,21,.25)_38%,rgba(11,14,21,.86)_78%,var(--background))]" />
+        <ShowArt seasonId={season.seasonId} artUrl={season.artUrl} name={season.name} bare className="absolute inset-x-0 top-14 -z-[2] h-[calc(100%-56px)] w-full" />
+        <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,var(--background)_60px,rgba(11,14,21,.25)_38%,rgba(11,14,21,.86)_78%,var(--background))]" />
         <NavLink href={way.me ? paths.home : paths.welcome} aria-label="Home" className="inline-block self-start">
           <Wordmark />
         </NavLink>
@@ -151,7 +153,7 @@ export function GameInvite({ code, inv, g, season, way, welcome }: { code: strin
           )}
           {!playing && !closed && (
             <p className="mt-3 text-center text-body-small leading-snug text-muted-foreground">
-              {inv.onIt ? "You start where you are, and nothing past it shows." : `You start where you are, and nothing past it shows. You'll be on ${inv.couch.name} too.`}
+              {from ? `It starts with Episode ${from}. ` : ""}Nothing past the episode you&rsquo;re on ever shows.{inv.onIt ? "" : ` You'll join ${inv.couch.name}, the group playing it.`}
             </p>
           )}
         </div>

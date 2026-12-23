@@ -67,7 +67,7 @@ export function WhatIf({ run, show, art, from, on, yellow = true, under = false,
     <section data-what-if={run.key} data-at={r.at} data-done={r.done || undefined} className="dark relative isolate text-white">
       <span aria-hidden className={`absolute inset-x-0 -z-10 block h-[392px] overflow-hidden ${under ? "-top-[84px]" : "top-0"} ${under ? "[mask-image:linear-gradient(180deg,transparent_12%,#000_22%,#000_58%,transparent)]" : "[mask-image:linear-gradient(180deg,#000_58%,transparent)]"}`}>{art}</span>
       <span aria-hidden className={`absolute inset-x-0 -z-10 h-[392px] ${under ? "-top-[84px]" : "top-0"} bg-[linear-gradient(180deg,rgba(6,8,12,.7)_0%,transparent_24%,transparent_38%,rgba(11,14,21,.82)_62%,var(--background)_100%)]`} />
-      <div className={`px-4 ${under ? (linesOf(run.name).length > 1 ? "pt-[38px]" : "pt-[78px]") : "pt-[206px]"}`}>
+      <div className={`px-4 ${under ? (linesOf(run.name).length > 1 ? "pt-[14px]" : "pt-[44px]") : "pt-[206px]"}`}>
         <h1 className="block w-full">
           {linesOf(run.name).map((l) => (
             <span key={l} className="block w-full">
@@ -79,11 +79,17 @@ export function WhatIf({ run, show, art, from, on, yellow = true, under = false,
         </h1>
         <p className="mt-2 type-row [text-shadow:0_1px_10px_rgba(0,0,0,.8)]">
           {run.line ?? run.plain}
-          <span data-why className="mt-0.5 block type-small text-white/85">{why ? why : `${under ? "" : "You've never played it. "}What if ${names(last)} had?`}</span>
+          <span data-why className="mt-0.5 block type-small text-white/85">{why !== null ? why : `${under ? "" : "You've never played it. "}What if ${names(last)} had?`}</span>
         </p>
       </div>
       <div ref={card}>
-        <RunCard run={run} show={show} r={r} className={under ? "mt-2.5 px-4" : "mt-3.5 px-4"} />
+        {/* What the picture under it is, before anyone reads a place off it: never a game that's going on. */}
+        {under && (
+          <p data-made-up className="mt-3 px-4 type-row font-bold">
+            If {names(last)} had played <span className="font-semibold text-white/75">· made up</span>
+          </p>
+        )}
+        <RunCard run={run} show={show} r={r} className={under ? "mt-2 px-4" : "mt-3.5 px-4"} />
       </div>
       <div className="relative mt-2.5 px-4">
         <p className="flex min-h-[34px] items-center justify-between">
@@ -106,7 +112,7 @@ export function WhatIf({ run, show, art, from, on, yellow = true, under = false,
           <ChevronRight className="mr-2 size-6" strokeWidth={2.75} aria-hidden />
         </button>
         <p className="mt-2 type-small text-white/75">
-          {run.label}, as it happened. {last.table.some((x) => x.team.length) ? "Teams dealt at random." : "The computer picked for you."}
+          {under ? "" : `${run.label}, as it happened. `}{last.table.some((x) => x.team.length) ? "Teams dealt at random." : "The computer picked for you."}
           {run.bots ? ` ${run.bots} computer players.` : ""}
         </p>
       </div>

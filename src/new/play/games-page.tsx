@@ -7,7 +7,7 @@ import { wayName } from "@/lib/game/start-gallery/menu.js";
 import { epName } from "@/lib/game/show-words";
 import { FEELS } from "@/lib/game/wall-kinds";
 import { openStartGame } from "../couch/start-game";
-import { whyWords } from "../couch/ready/ready";
+import { byEpisode, LONG_KINDS, whyWords } from "../couch/ready/ready";
 import { useCouchHub, useCurrentCouch, useHome, useWhatIf, useWhatIfs, type Home, type HomeShow } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
@@ -33,18 +33,23 @@ const kindOf = (id: string): Kind | null => {
   // One name end to end: what Start a game calls it, and what the game will be called.
   return b ? { id, name: wayName(id) ?? b.name, line: b.line ?? b.plain } : null;
 };
+/** How many episodes you've left on it, where its season's length is known. */
+const leftOf = (s: HomeShow) => (s.episodeCount ? s.episodeCount - seen(s) : null);
 /** How far you've seen, and the shows there's something to look back on: two episodes, on a show that's a game. */
 const seen = (s: HomeShow) => Math.min(s.seenThrough ?? s.latestAired, s.latestAired);
 const wallShows = (home: Home | undefined) =>
   (home?.shows ?? [])
     .filter((s) => s.show.kind !== "sport" && s.ready !== false && (s.following || s.games.length > 0) && seen(s) >= 2)
-    .sort((a, b) => Number(b.status === "airing") - Number(a.status === "airing") || seen(b) - seen(a));
+    // One with a few episodes to go before one that's nearly over: a game wants room to be played.
+    .filter((s) => leftOf(s) !== 0)
+    .sort((a, b) => Number((leftOf(a) ?? 9) <= 2) - Number((leftOf(b) ?? 9) <= 2) || Number(b.status === "airing") - Number(a.status === "airing") || seen(b) - seen(a));
 const labelOf = (s: HomeShow) => `${s.show.name.replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
 
 export function GamesPage() {
   const { data: home } = useHome();
   const couch = useCurrentCouch(home);
-  const hub = useCouchHub(couch?.id ?? null).data;
+  const hubRead = useCouchHub(couch?.id ?? null);
+  const hub = hubRead.data;
   const look = usePeopleLook((couch?.members ?? []).map((x) => ({ id: x.userId, name: x.name })));
   const shows = useMemo(() => wallShows(home), [home]);
   const [on, setOn] = useState(0);
@@ -56,7 +61,7 @@ export function GamesPage() {
       <YourRow home={home} hub={hub} />
       <LookProvider look={look}>
         {show && couch ? (
-          <Wall key={show.seasonId} show={show} couchId={couch.id} couch={couch.members.length} mine={hub?.games ?? null} onShow={shows.length > 1 ? () => setOn((n) => (n + 1) % shows.length) : null} />
+          <Wall key={show.seasonId} show={show} couchId={couch.id} couch={couch.members.length} mine={hub?.games ?? (hubRead.isError ? [] : null)} onShow={shows.length > 1 ? () => setOn((n) => (n + 1) % shows.length) : null} />
         ) : home ? (
           <section className="px-4 pt-6">
             <h2 className="type-section">Something to play</h2>
@@ -72,8 +77,8 @@ export function GamesPage() {
       {/* Everything else there is, one tap down: what the couch is playing that takes you, tonight's sports, every show and team. */}
       <button type="button" data-games-more onClick={start} className="nd-press mx-4 mt-8 flex min-h-14 w-[calc(100%-32px)] items-center gap-3 rounded-[4px] bg-card px-3.5 text-left">
         <span className="min-w-0 flex-1">
-          <b className="block text-row font-bold">Join one, or play on a sport</b>
-          <span className="block text-detail text-muted-foreground">What your couch is playing, and what&rsquo;s on tonight</span>
+          <b className="block text-row font-bold">Play on a sport</b>
+          <span className="block text-detail text-muted-foreground">What&rsquo;s on next, and anything your couch has open</span>
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
@@ -85,9 +90,10 @@ export function GamesPage() {
 
 type Hub = NonNullable<ReturnType<typeof useCouchHub>["data"]>;
 
-/** Your games in one row: what each is on, its name, where you are. One that needs you is first with its dot; the move itself is Home's. */
+/** Your games in one row: what each is on, its name, where you are. One that needs you is first and says what it needs, with the app's yellow
+ *  dot; the move itself is Home's. (Filling in a result is whoever runs it's, and Home's alone.) */
 function YourRow({ home, hub }: { home: Home | undefined; hub: Hub | undefined }) {
-  const due = new Set((home?.moves ?? []).map((m) => m.leagueId));
+  const due = new Map((home?.moves ?? []).filter((m) => m.kind !== "results").reverse().map((m) => [m.leagueId, dueWords(m.text)]));
   // A sport's one-game games come and go by the dozen and live on their matchups: here only while one needs you.
   const sport = new Set((home?.shows ?? []).filter((s) => s.show.kind === "sport").map((s) => s.seasonId));
   const games = (hub?.games ?? []).filter((g) => g.life !== "archived" && g.life !== "end" && !g.archived && (due.has(g.leagueId) || (!sport.has(g.seasonId) && !g.when)));
@@ -98,16 +104,22 @@ function YourRow({ home, hub }: { home: Home | undefined; hub: Hub | undefined }
     <section aria-label="Your games" data-games-yours={list.length} className="relative z-10 mt-2">
       <div className="flex gap-2 overflow-x-auto px-4 pb-1 [scroll-padding-inline:16px] [scrollbar-width:none]">
         {list.map((g) => (
-          <NavLink key={g.leagueId} href={paths.gamePage(g.seasonId, g.leagueId)} data-games-one={g.leagueId} className={`nd-press relative flex h-[84px] flex-none flex-col justify-between overflow-hidden rounded-[4px] bg-card p-3 ${list.length === 1 ? "w-full" : "w-[210px]"}`}>
+          <NavLink key={g.leagueId} href={paths.gamePage(g.seasonId, g.leagueId)} data-games-one={g.leagueId} className={`nd-press relative flex h-[84px] flex-none flex-col justify-between overflow-hidden rounded-[4px] bg-card p-3 ${list.length === 1 ? "w-full" : "w-[238px]"}`}>
             <span className="flex items-start justify-between gap-2">
               <span className="min-w-0">
                 <b className="block truncate text-row font-bold leading-tight">{g.name}</b>
                 <span className="block truncate text-detail text-muted-foreground">{g.label}</span>
               </span>
-              {due.has(g.leagueId) && <i aria-label="Needs you" className="mt-1 size-2.5 flex-none rounded-full bg-chyron-line" />}
             </span>
             <span className="flex items-baseline justify-between gap-2">
-              <span className="min-w-0 truncate text-detail text-muted-foreground">{g.fact ? g.fact.charAt(0).toUpperCase() + g.fact.slice(1) : ""}</span>
+              {due.has(g.leagueId) ? (
+                <b data-games-due className="flex min-w-0 items-center gap-2 text-body-small font-bold">
+                  <i aria-hidden className="size-2.5 flex-none rounded-full bg-chyron-line" />
+                  <span className="truncate">{due.get(g.leagueId)}</span>
+                </b>
+              ) : (
+                <span className="min-w-0 truncate text-detail text-muted-foreground">{g.fact ? shortFact(g.fact, !!g.chip) : ""}</span>
+              )}
               {g.chip && <PlaceChip form={g.chip} tone={g.won ? "good" : g.out ? "muted" : isDanger(g.chip) ? "danger" : "ink"} />}
             </span>
           </NavLink>
@@ -119,8 +131,44 @@ function YourRow({ home, hub }: { home: Home | undefined; hub: Hub | undefined }
 
 // ---------- the wall ----------
 
-/** A few words after another, each a sentence of its own. */
-const sentences = (...xs: (string | null)[]) => xs.filter(Boolean).map((x) => (/[?!.]$/.test(x!) ? x : `${x}.`)).join(" ");
+/** Why this one, one line at 390: how it feels to play, then that it's new to you all where there's room to say it. A game whose own line has
+ *  said how often already ("once an episode") doesn't say it again. */
+const whyLine = (feel: string, fresh: string | null, line: string) => {
+  if (/ an? \S+$/.test(feel) && line.includes(feel.match(/ an? \S+$/)![0])) return fresh ? `${fresh}.` : "";
+  const one = /[?!.]$/.test(feel) ? feel : `${feel}.`;
+  return fresh && one.length + fresh.length < 52 ? `${one} ${fresh}.` : one;
+};
+/** A game's line under its name, whole in the room it has, never cut: beside where you are in it, the fact that says why you're there
+ *  ("669 ahead of Rex", without who past 20 letters); alone, both while they fit. */
+const shortFact = (fact: string, chip: boolean) => {
+  const all = fact.split(" · ");
+  let f = fact;
+  if (chip && f.length > 20) f = all.at(-1)!;
+  if (chip && f.length > 20) f = f.replace(/( ahead) of \S.*$|( behind) \S.*$/, "$1$2");
+  if (!chip && f.length > 30) f = all[0];
+  return f.charAt(0).toUpperCase() + f.slice(1);
+};
+/** What a game needs, short: "Set your episode 8 lineup (1 empty slot)" is "Set your lineup" here. */
+const dueWords = (text: string) => text.replace(/\s*\(.*\)$/, "").replace(/ your episode \d+ /, " your ");
+
+/** The kinds this phone has seen played on a show, oldest first: a visit opens on another one. A convenience of this browser's; with none
+ *  kept, the wall's own order. */
+const seenKey = (seasonId: string) => `gys_wall:${seasonId}`;
+const readSeen = (seasonId: string): string[] => {
+  try {
+    const was: unknown = JSON.parse(window.localStorage.getItem(seenKey(seasonId)) ?? "[]");
+    return Array.isArray(was) ? was.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+};
+const keepSeen = (seasonId: string, id: string) => {
+  try {
+    window.localStorage.setItem(seenKey(seasonId), JSON.stringify([...readSeen(seasonId).filter((x) => x !== id), id]));
+  } catch {
+    // Storage off: the wall's own order each time.
+  }
+};
 
 /** What to deal next: a kind nobody on the couch has played first, of the feel asked for, never the one just seen, the ones already
  *  dealt last. Which of the equals is chance: it's a surprise. */
@@ -137,27 +185,40 @@ function Wall({ show, couchId, couch, mine, onShow }: { show: HomeShow; couchId:
   const seasonId = show.seasonId;
   const list = useWhatIfs(seasonId, couchId).data;
   const data = useShow(seasonId);
-  const ids = useMemo(() => (list?.kinds ?? []).map((k) => k.id), [list]);
+  const left = leftOf(show);
+  // With two episodes to go or fewer, only what's a game in one or two.
+  const ids = useMemo(() => (list?.kinds ?? []).map((k) => k.id).filter((id) => left === null || left > 2 || !LONG_KINDS.has(id)), [list, left]);
   // Kinds the couch has played on this phone's read of its games: by name, as a game carries its kind's.
   const played = useMemo(() => new Set(Gallery.BASES.filter((b) => (mine ?? []).some((g) => g.name.toLowerCase().startsWith(b.name.toLowerCase()))).map((b) => b.id)), [mine]);
+  // What earlier visits saw, and what this one's been dealt.
+  const [was] = useState(() => readSeen(seasonId));
   const [dealt, setDealt] = useState<string[]>([]);
   const at = dealt[dealt.length - 1] ?? null;
-  // The first card: the first kind that's in and new to the couch, in the wall's own order, so it's the same each time you come back the same day.
-  const first = ids.find((id) => !played.has(id)) ?? ids[0] ?? null;
+  // The first card: one nobody here has played and this phone hasn't seen, in the wall's own order; once they've all been seen, the one seen
+  // longest ago. Never the last visit's.
+  // (Your games are read first: what you play already decides it, so nothing's dealt and then swapped.)
+  const first = useMemo(() => (mine ? [...ids] : []).sort((a, b) => was.indexOf(a) - was.indexOf(b) || Number(played.has(a)) - Number(played.has(b)))[0] ?? null, [ids, was, played, mine]);
   const id = at ?? first;
   const { data: run } = useWhatIf(seasonId, couchId, id);
   // The one after, read while this one plays, so a deal is there at once.
   const [ahead, setAhead] = useState<string | null>(null);
+  // It's this visit's from when it's up: a kind that comes in after it never takes its place.
+  useEffect(() => {
+    if (!run || !id) return;
+    keepSeen(seasonId, id);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- held once it's on the screen
+    if (!dealt.length) setDealt([id]);
+  }, [run, id, seasonId, dealt.length]);
   const next = ahead && ids.includes(ahead) && ahead !== id ? ahead : null;
   useWhatIf(seasonId, couchId, next);
   const pick = useCallback((feel: string[] | null, last: string | null, was: string[]) => dealFrom(ids, { last, dealt: was, played, feel }), [ids, played]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- chance: dealt after the card's up, never while drawing
-    if (id && ids.length > 1) setAhead(pick(null, id, dealt.length ? dealt : [id]));
-  }, [id, ids, dealt, pick]);
+    if (id && ids.length > 1) setAhead(pick(null, id, [...was, ...(dealt.length ? dealt : [id])]));
+  }, [id, ids, dealt, pick, was]);
   const top = useRef<HTMLDivElement>(null);
   const deal = (feel: string[] | null) => {
-    const to = feel ? pick(feel, id, dealt) : (next ?? pick(null, id, dealt));
+    const to = feel ? pick(feel, id, [...was, ...dealt]) : (next ?? pick(null, id, [...was, ...dealt]));
     if (!to || !id) return;
     setDealt((d) => [...(d.length ? d : [id]), to]);
     if (feel) top.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
@@ -176,7 +237,7 @@ function Wall({ show, couchId, couch, mine, onShow }: { show: HomeShow; couchId:
       <div className="relative z-10 flex items-center justify-between gap-2 px-4">
         {onShow ? (
           <button type="button" data-wall-show={seasonId} onClick={onShow} className="nd-press flex h-11 min-w-0 items-center gap-1 rounded-[3px] text-row font-bold">
-            <span className="truncate">On {labelOf(show)}</span>
+            <span className="truncate"><span className="max-[359px]:hidden">On </span>{labelOf(show)}</span>
             <ChevronRight className="size-4 flex-none" aria-hidden />
           </button>
         ) : (
@@ -188,8 +249,8 @@ function Wall({ show, couchId, couch, mine, onShow }: { show: HomeShow; couchId:
         </Btn>
       </div>
       {kind && run && data.header && data.space ? (
-        <div key={id} className={dealt.length ? "nd-dealt" : ""}>
-          <WhatIf run={{ ...(run as Run), name: kind.name }} show={data} art={art} from={from} on under yellow why={sentences(whyWords(kind.id, couch, data.words.episode.toLowerCase()), played.has(kind.id) || couch < 2 ? null : "Nobody here has played it")} onPlay={play} />
+        <div key={id} className={dealt.length > 1 ? "nd-dealt" : ""}>
+          <WhatIf run={{ ...(run as Run), name: kind.name, line: byEpisode(kind.line, data.words.episode.toLowerCase()) }} show={data} art={art} from={from} on under yellow why={whyLine(whyWords(kind.id, couch, data.words.episode.toLowerCase()), played.has(kind.id) || couch < 2 ? null : "Nobody here has played it", byEpisode(kind.line, data.words.episode.toLowerCase()))} onPlay={play} />
         </div>
       ) : list && !list.kinds.length ? (
         // Nothing made for this show yet: the game itself, which needs nothing made.

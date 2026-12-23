@@ -45,7 +45,7 @@ export function momentsLine(gm: GM, spec: Spec, pg: PageFacts): string | null {
   if (!rows.length) return null;
   const top = rows[0].points;
   const low = rows[rows.length - 1].points;
-  const n = Array.isArray(only) ? `${rows.length} of ${all.length} moments` : `${rows.length} ${rows.length === 1 ? "moment" : "moments"}`;
+  const n = Array.isArray(only) ? `${rows.length} of ${all.length} moments` : `${all.length} ${all.length === 1 ? "moment" : "moments"}`;
   return `${n}, ${top === low ? pts(top) : `${pts(top)} to ${pts(low)}`}`;
 }
 

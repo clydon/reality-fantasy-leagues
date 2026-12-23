@@ -19,7 +19,8 @@ function one(job) {
   W.playAll(job.season, { people: job.people, seed: job.seed, kinds: job.kinds, userOf: (id) => job.users[id] ?? id }, (row, g) => {
     out = { row, run: g ? { key: `${job.seasonId}-${row.id}`, label: job.label, seasonId: job.seasonId, ...g } : null };
   });
-  process.stdout.write(JSON.stringify(out));
+  // The most memory it took, for the server's log (docs/HOSTING.md): resourceUsage says kilobytes.
+  process.stdout.write(JSON.stringify(out && { ...out, mb: Math.round(process.resourceUsage().maxRSS / 1024) }));
 }
 
 function run(job) {

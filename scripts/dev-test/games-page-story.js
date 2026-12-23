@@ -97,7 +97,9 @@ const SHOW = arg("show");
     }
     if (link && only.some((x) => x === "link" || x === "friend")) {
       const them = await phone(null);
-      await go(them, link, 2500);
+      await go(them, link, 0);
+      await them.page.locator("[data-join-couch]").waitFor();
+      await them.page.waitForTimeout(1200);
       await shot(them, "c1-link");
       await them.page.locator("[data-join-couch]").click();
       const i = them.page.locator("[data-invite-account] input");
@@ -152,7 +154,11 @@ const SHOW = arg("show");
       // The couch as it was: whoever joined by the link would be in every replay.
       await db.query(`DELETE FROM "user" WHERE username = 'morgan'`);
       const wall = () => p.evaluate(() => document.querySelector("[data-games-wall]")?.dataset.gamesWall);
-      const played = () => p.waitForSelector("[data-what-if][data-done]", { timeout: 40000 });
+      // Played, and its last words in.
+      const played = async () => {
+        await p.waitForSelector("[data-what-if][data-done]", { timeout: 40000 });
+        await p.waitForTimeout(700);
+      };
       await go(me, "/games", 0);
       await p.waitForSelector("[data-what-if]");
       const f = await film(p);
@@ -171,6 +177,7 @@ const SHOW = arg("show");
       // (Filming scales the page: the stills after it are taken on it opened again.)
       await go(me, "/games", 0);
       await p.waitForSelector("[data-games-feels]");
+      await played();
       await p.locator("[data-games-feels]").scrollIntoViewIfNeeded();
       await p.waitForTimeout(600);
       await shot(me, "b3-moods");

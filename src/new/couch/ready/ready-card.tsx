@@ -46,6 +46,8 @@ export interface ReadyCardProps {
   /** The move being made now: the card holds still and says so. */
   busy: boolean;
   onMove: (m: Moved | null) => void;
+  /** Who hears once it's made ("Riley and Jordan"), said before the tap. */
+  tells?: string | null;
   /** Why it can't start, said in place of the tap's line. */
   off?: string | null;
   /** With no move to make yet, what it waits for ("The cast isn't out yet"). */
@@ -92,7 +94,8 @@ export function ReadyCard(p: ReadyCardProps) {
       {ask && !p.off && (
         <p data-ready-how role="status" className="mt-1.5 text-body font-bold leading-snug">
           {p.busy ? "Starting your game…" : !several ? "Tap one and it’s started." : left === n ? `Tap ${n}.` : left > 0 ? `${left} more.` : ask.kind === "team" ? "That’s your team." : "That’s your picks."}
-          {!p.busy && ask.kind === "team" && ask.starts > 0 && left > 0 ? <span className="font-medium text-muted-foreground"> The first {ask.starts} play first.</span> : null}
+          {!p.busy && ask.kind === "team" && ask.starts > 0 && left > 0 ? <span className="font-medium text-muted-foreground"> Your first {ask.starts} play, the rest wait on the bench.</span> : null}
+          {!p.busy && !several && p.tells ? <span className="font-medium text-muted-foreground"> Then {p.tells} hear{/ and /.test(p.tells) ? "" : "s"} about it.</span> : null}
         </p>
       )}
       {faces.length > 0 && (
@@ -132,7 +135,7 @@ export function ReadyCard(p: ReadyCardProps) {
                 <span className="w-full text-body-small font-semibold leading-tight">
                   <FitName px={14}>{c.first}</FitName>
                 </span>
-                {ask?.kind === "team" && typeof c.points === "number" && <span className="type-num -mt-0.5 text-detail text-muted-foreground">{pts(c.points)}</span>}
+                {ask?.kind === "team" && ask.scored && typeof c.points === "number" && <span className="type-num -mt-0.5 text-detail text-muted-foreground">{pts(c.points)}</span>}
               </button>
             );
           })}
@@ -165,7 +168,7 @@ export function ReadyCard(p: ReadyCardProps) {
 
       {(p.off || ask || p.wait) && (
         <p data-ready-line className="mt-3.5 text-body-small leading-snug text-muted-foreground">
-          {p.off ?? (ask ? `${p.name}: ${p.line}` : p.wait)}
+          {p.off ?? (ask ? `${ask.kind === "team" && ask.scored && people.some((c) => typeof c.points === "number") ? "Under each name, their points so far. " : ""}${p.name}: ${p.line}` : p.wait)}
         </p>
       )}
       {(several || !ask) && (

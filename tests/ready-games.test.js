@@ -20,7 +20,7 @@ test("a team is one person's to pick only where anybody can have the same people
   const outlast = base("outlast").spec;
   assert.equal(R.firstAsk(G, { ...outlast, get: { by: "draft", each: 3, order: "snake", own: "exclusive" } }, 18), null);
   const shared = R.sharedDraft(G, { ...outlast, get: { by: "draft", each: 2, order: "snake", own: "exclusive" } }, base("outlast"));
-  assert.deepEqual(R.firstAsk(G, shared, 18), { kind: "team", n: 3, starts: 0 }, "shared, as many each as the game's own way");
+  assert.deepEqual(R.firstAsk(G, shared, 18), { kind: "team", n: 3, starts: 0, scored: false }, "shared, as many each as the game's own way");
   assert.equal(R.firstAsk(G, base("auction").spec, 18), null, "bids need the others");
   assert.equal(R.sharedDraft(G, base("hat").spec, base("hat")), base("hat").spec, "a hat stays dealt");
 });
@@ -57,4 +57,31 @@ test("the wall's kinds are in the gallery with a line and a reason, and every mo
     assert.notEqual(R.whyWords(id, 3, "episode"), "Another way to play", `${id} says why it's this one`);
   }
   for (const f of FEELS) assert.ok(f.kinds.every((k) => WALL_KINDS.includes(k)), f.id);
+});
+
+test("a replay is offered once something's happened in it, never standing still", () => {
+  const { happensAt } = jiti("../src/lib/game/wall-kinds.ts");
+  const week = (a, b, more = {}) => ({ table: [{ playerId: "1", total: a }, { playerId: "2", total: b }], ...more });
+  assert.equal(happensAt({ from: 1, weeks: [week(0, 0), week(0, 0), week(0, 2)] }, "race"), 2);
+  assert.equal(happensAt({ from: 4, weeks: [week(0, 0), week(0, 0)] }, "race"), null);
+  assert.equal(happensAt({ from: 1, weeks: [week(0, 0), week(3, 1), { table: [{ playerId: "1", total: 0, outAt: 2 }] }] }, "cut"), 2, "a cut waits for somebody out");
+  assert.equal(happensAt({ from: 1, weeks: [week(0, 0), week(0, 0, { coop: { lives: 2, of: 3 } })] }, "lives"), 1);
+});
+
+test("a line goes by the episode at your own pace, and by the show's word for it", () => {
+  assert.equal(R.byEpisode("Pick who stays, once a week. The longest run wins.", "episode"), "Pick who stays, once an episode. The longest run wins.");
+  assert.equal(R.byEpisode("Pick a team. The lowest each week is out.", "leg"), "Pick a team. The lowest each leg is out.");
+});
+
+test("joining an own-pace game from a link starts you at your own next episode, and never moves you on", () => {
+  const S = require("../src/lib/game/state-logic.js");
+  const state = () => ({ settings: { ownPace: true, startEpisode: 7 }, players: [{ id: "p1", name: "One", active: true }], castaways: [], episodes: [], weeks: [] });
+  const join = (seen) => {
+    const s = state();
+    const at = S.GhostLogic.paceJoin(s, "p1", seen);
+    return { at, ...s.players[0].lateJoin };
+  };
+  assert.deepEqual(join(4), { at: 4, startEpisode: 7, catchingUp: false, seenThrough: 4 }, "behind the start: the game waits for them");
+  assert.deepEqual(join(6), { at: 6, startEpisode: 7, catchingUp: false, seenThrough: 6 });
+  assert.deepEqual(join(9), { at: 9, startEpisode: 10, catchingUp: false, seenThrough: 9 }, "ahead of it: from their own next episode");
 });

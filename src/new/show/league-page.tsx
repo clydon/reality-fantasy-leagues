@@ -25,6 +25,7 @@ import { useMeMaybe } from "../session";
 import { toast } from "../ui/toast";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
+import { Btn, BtnLink } from "../ui/parts";
 import type { ShowData } from "../screens/show-space";
 import { kickerOf, LEAGUE_STEPS } from "../ui/title-card";
 import { BingoNight, CardResultLine, MyCard } from "./bingo";
@@ -578,18 +579,17 @@ function WaitingLine({ show, wg }: { show: ShowData; wg: GameView }) {
  *  "Reveal Ep 7", the episode's reveal across your games). The page holds at your mark. */
 function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
   if (!reveal) return null;
-  const out = Math.max(show.latestAired ?? 0, wg.through + 1);
+  // About you, never the show's news ("Ep 5 to 11 are out": the user, 2026-12-22, "I know").
   const from = wg.through + 1;
-  const eps = out > from ? (out === from + 1 ? `${epName(show.words, from, "short")} and ${out}` : `${epName(show.words, from, "short")} to ${out}`) : epName(show.words, from, "short");
+  // Joined from further back than your first episode here: nothing of the game's to see before it.
+  const first = wg.ownPace && wg.catchUp && typeof wg.from === "number" && wg.from > from ? wg.from : null;
   return (
     <div data-behind-alert className="mx-4 mt-2.5 grid gap-2 rounded-[12px] bg-chyron/10 px-3 py-2.5 shadow-[inset_0_0_0_1.5px_var(--chyron-line)]">
       <span>
-        <b className="block text-row">
-          {eps} {out > from ? "are" : "is"} out
-        </b>
+        <b className="block text-row">Up next: {epName(show.words, from, "long")}</b>
         <small className="text-detail text-muted-foreground">
           {/* One short line (BACKLOG 466: two muted clauses sat above the move saying the same thing; "your team" in a game of bets). */}
-          {wg.through > 0 ? <>Results wait until you&apos;ve watched</> : <>Watch it to see how you did</>} · {reveal.note}
+          {first ? <>You play from {epName(show.words, first, "long")}</> : wg.through > 0 ? <>Results wait until you&apos;ve watched</> : <>Watch it to see how you did</>} · {reveal.note}
         </small>
       </span>
       {/* Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): your move for the episode first, while it's still yours (open
@@ -832,6 +832,13 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       <Panel data="first">
         <b className="type-head block">{firstOf(wg, show)!.title}</b>
         {firstOf(wg, show)!.line && <small className="text-detail text-muted-foreground">{firstOf(wg, show)!.line}</small>}
+        {/* Joined from further back: their pick's episodes away, so what there is to do meanwhile (docs/design-round/first-card-shape.md). */}
+        {wg.ownPace && wg.catchUp && typeof wg.from === "number" && wg.from > wg.through && (
+          <span data-meanwhile className="mt-3 grid grid-cols-2 gap-2">
+            <BtnLink href={paths.show(seasonId, "chat")}>Say hello</BtnLink>
+            <Btn onClick={() => p.onTab("standings")}>See who&rsquo;s in</Btn>
+          </span>
+        )}
       </Panel>
     ) : null;
   return (
@@ -944,10 +951,11 @@ function lockWords(p: LeagueProps): string {
   // Out of the playoffs, a lineup still theirs to look at counts for nothing (lane 7 part 12).
   if (wg.done) return "";
   if (wg.revealFirst) return `Reveal ${epName(show.words, wg.revealFirst, "short")} first`;
-  if (wg.late) return "Until you start watching";
-  if (n.ep <= (show.latestAired ?? 0)) return "Until you start watching";
+  const own = n.state === "due" ? "Until you start watching" : "Change it until you start watching";
+  if (wg.late) return own;
+  if (n.ep <= (show.latestAired ?? 0)) return own;
   // At your own pace a move locks when you start watching it, never at airtime (E3, BACKLOG 448: the page said airtime).
-  if (wg.ownPace) return "Until you start watching";
+  if (wg.ownPace) return own;
   return n.locks ? `Locks ${when(n.locks)}` : "";
 }
 

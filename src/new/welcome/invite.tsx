@@ -22,7 +22,7 @@ import { WhereRow } from "../watching/where";
 type Phase = "idle" | "account" | "where" | "waiting";
 
 /** `game`: a game's own link (game-invite.tsx): its button's words, and where to go once you're on the couch. */
-export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; inv: CouchInvite; way: WayIn; welcome: boolean; game?: { leagueId: string; label: string; open: (couchId: string) => Promise<void> } }) {
+export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; inv: CouchInvite; way: WayIn; welcome: boolean; game?: { leagueId: string; label: string; /** The episode it starts with, at your own pace. */ from?: number | null; open: (couchId: string) => Promise<void> } }) {
   const qc = useQueryClient();
   const [signedIn, setSignedIn] = useState(!!way.me);
   const [named, setNamed] = useState(!way.me || !!way.me.username);
@@ -124,7 +124,7 @@ export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; i
         open={phase === "where"}
         onOpenChange={(o) => !o && setPhase("idle")}
         title={inv.seasons.length === 1 ? `Where are you in ${inv.seasons[0].name.replace(/^The /, "")}${inv.seasons[0].seasonNumber ? ` ${inv.seasons[0].seasonNumber}` : ""}?` : "Where are you in its shows?"}
-        subtitle={game ? "You play from there, and nothing past it shows" : "So nothing on the couch spoils it"}
+        subtitle={game ? (game.from && (where[inv.seasons[0]?.seasonId] ?? 0) < game.from - 1 ? `The game starts with Episode ${game.from}: you join in once you've watched up to it` : "Nothing past it shows") : "So nothing on the couch spoils it"}
       >
         <div data-invite-where>
           {inv.seasons.map((s) => {
