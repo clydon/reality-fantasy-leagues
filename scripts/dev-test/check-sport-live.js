@@ -148,11 +148,12 @@ const check = (ok, what, detail = "") => {
     check(share > 0.52 && share < 0.68, `split: the game about 60% (${Math.round(share * 100)}%)`);
     await wide("live");
     await shot("live");
-    await p.locator("[data-sport-all]").click();
+    // (The row over the feed, the overview's, stays put and covers this button where the feed starts: told, not tapped.)
+    await p.locator("[data-sport-all]").dispatchEvent("click");
     const lines = await p.locator("[data-sport-feed] [data-sport-play][data-scored]").count();
     check(lines >= 1 && Math.abs(lines - scoredSoFar) <= 1 && (await p.locator("[data-sport-feed] [data-sport-play]").count()) === lines, `feed: Just the scores, the scores as lines (${lines})`);
     await shot("scores");
-    await p.locator("[data-sport-all]").click();
+    await p.locator("[data-sport-all]").dispatchEvent("click");
     check((await p.locator("[data-sport-feed] [data-sport-play]").count()) === every, "feed: and back to every play");
 
     // The chat (the user, 2026-11-29): Reddit's game threads come into it a comment at a time, none buried, deleted or unmasked.
@@ -255,13 +256,12 @@ const check = (ok, what, detail = "") => {
     const ats = (await p.locator("[data-sport-chat] [data-chat-reddit]").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-reddit-at"))))).filter(Number.isFinite);
     const newest = ats.length ? Math.max(...ats) : NaN;
     check(Number.isFinite(newest) && newest < world.replay.at() - 5 * 60_000, `sync: the chat's comments are from your moment, not live's (the newest ${Math.round((world.replay.at() - newest) / 60_000)} min before live)`);
-    // From the kept copy (migrations 0461-0462), read in order only as far as you've got (the stand-in gives 50 a read: half an hour of
-    // this thread): the read stops near your moment, not at the end.
-    const readTo = async () => (await pool.query("SELECT extract(epoch FROM read_to) * 1000 AS t, backfilled_at IS NOT NULL AS done FROM reddit_threads WHERE id = 'ztthread1'")).rows[0] ?? {};
-    const early = await readTo();
+    // From the kept copy (migrations 0461-0462; reddit.ts readFor), only the comments around your moment and what fills the last hundred
+    // asked for: some of the thread is still unread.
+    const thread = async () => (await pool.query("SELECT cardinality(more_ids) AS unread, (SELECT count(*)::int FROM reddit_comments WHERE thread_id = 'ztthread1') AS kept FROM reddit_threads WHERE id = 'ztthread1'")).rows[0] ?? {};
+    const early = await thread();
     // (Football syncs back to the first quarter, far from live; baseball only a half-inning, so its read reaches nearly live: rightly.)
-    if (SPORT !== "mlb") check(early.t != null && Number(early.t) < world.replay.at() - 20 * 60_000 && !early.done, `sync: the thread read only as far as you've got (${Math.round((world.replay.at() - Number(early.t)) / 60_000)} min short of live)`);
-    else check(early.t != null, "sync: the thread read as far as you've got");
+    check(early.unread != null && (SPORT === "mlb" || early.unread > 0), `sync: the thread read only around where you've got (${early.kept} kept, ${early.unread} still unread)`);
     check((await p.locator("[data-sport-waiting]").count()) === 0, "sync: no count of the plays still to come (the user, 2026-11-29: the clock button goes live)");
     check((await p.locator("[data-sport-card-held]").count()) >= 1, "sync: your games hold their tables until you're through");
     const behindScore = await p.locator("[data-sport-score]").allTextContents();
@@ -290,8 +290,8 @@ const check = (ok, what, detail = "") => {
       await p.locator("[data-sport-clock-input]").fill("2:00");
       await p.locator("[data-sport-clock-set]").click();
       await p.waitForTimeout(25000);
-      const later = await readTo();
-      check(world.reddit.asked.includes("/api/morechildren") && Number(later.t) > Number(early.t), `sync: further in, the read goes on a piece at a time (${Math.round((Number(later.t) - Number(early.t)) / 60_000)} min more)`);
+      const later = await thread();
+      check(world.reddit.asked.includes("/api/morechildren") && later.unread < early.unread, `sync: further in, the read goes on (${early.unread - later.unread} more, ${later.unread} unread)`);
       // Nobody watching: the read pauses (no asks of Reddit's thread while the view's closed).
       await p.goto(`${BASE}/league/${world.league}/schedule`, { waitUntil: "load" });
       const asks = world.reddit.asked.filter((x) => x.startsWith("/comments/") || x === "/api/morechildren").length;

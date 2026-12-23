@@ -172,12 +172,13 @@ function truthOf(c) {
         console.log(`\n== ${c.name}: no thread found`);
         continue;
       }
-      // The whole thread into the kept copy first (the app's reader, a few pieces a read), then the replay reads from it.
+      // The episode's thread into the kept copy first (the app's reader, a few asks a read), then the replay reads from it.
       const end = c.airAt + c.runtimeMin * MIN;
-      for (let i = 0; i < 60; i++) {
-        await R.windowComments(thread, end, end);
-        const { rows } = await pool.query("SELECT backfilled_at FROM reddit_threads WHERE id = $1", [thread.id]);
-        if (rows[0]?.backfilled_at) break;
+      for (let i = 0, had = -1; i < 90; i++) {
+        await R.windowComments(thread, c.airAt, end);
+        const { rows } = await pool.query("SELECT count(*)::int AS n FROM reddit_comments WHERE thread_id = $1", [thread.id]);
+        if (rows[0].n === had) break;
+        had = rows[0].n;
       }
       const { rows: kept } = await pool.query("SELECT id, extract(epoch FROM at) * 1000 AS at, body FROM reddit_comments WHERE thread_id = $1 AND at BETWEEN to_timestamp($2 / 1000.0) AND to_timestamp($3 / 1000.0) ORDER BY at", [thread.id, c.airAt, end]);
       const comments = kept.map((x) => ({ id: x.id, atMs: Math.round(Number(x.at)) - c.airAt, body: x.body }));
