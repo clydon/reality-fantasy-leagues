@@ -14,12 +14,12 @@ import { episodeKey, findEpisodeThread, historyComments, newestComments, picksFo
 // pasted (/api/reddit/pick) stands for its subreddit; each pasted thread is marked `pasted`. `&v=` (a paste's time) is only a fresh
 // key at the edge for whoever just pasted.
 /** Someone behind live asks for the comments around their moment: `from` and `to` (ms, whole minutes, so viewers near one moment
- *  share an answer at the edge). Null for live (the newest). */
+ *  share an answer at the edge). Null for live (the newest), unless it's a part asked for whole (`whole`: a stretch of the talk opened). */
 function windowOf(q: URLSearchParams): { from: number; to: number } | null {
   const from = Number(q.get("from"));
   const to = Number(q.get("to"));
   if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from || to - from > 30 * 60_000) return null;
-  return to < Date.now() - 2 * 60_000 ? { from, to } : null;
+  return to < Date.now() - (q.has("whole") ? 0 : 2 * 60_000) ? { from, to } : null;
 }
 
 /** Opening at a mark (or jumping to one): `upto` (ms, a whole minute, past) and the chat's pace (`all`, or how many a minute). */

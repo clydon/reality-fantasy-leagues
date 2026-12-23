@@ -3561,7 +3561,7 @@ export function useRedditHistory(seasonId: string | null, n: number, upto: numbe
 
 /** Part of a thread, whole, for a stretch of the talk opened whole ("See all 77"): the same reads someone at that moment has. */
 export const readReddit = (place: RedditPlace & { names?: string[] }, win: RedditWindow) => {
-  const at = `&from=${win.from}&to=${win.to}${pickedV(place)}`;
+  const at = `&from=${win.from}&to=${win.to}&whole=1${pickedV(place)}`;
   return get<{ comments: import("@/lib/server/reddit").RedditComment[] }>(
     "season" in place ? `/api/reddit/episode?season=${place.season}&n=${place.n}${at}` : `/api/reddit/game?${new URLSearchParams({ league: place.league, teams: place.teams.join(","), names: (place.names ?? []).join(","), at: place.at })}${at}`
   ).then((r) => r.comments);

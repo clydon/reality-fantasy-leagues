@@ -114,7 +114,8 @@ export function useRedditTalk({ came, before, placeOf, end, off }: { came: { cam
     // Up to its mark the history has counted everyone, those that came here too.
     const counted = before?.counts?.length ? (before.upto ?? -Infinity) : -Infinity;
     const ticks: Tick[] = [
-      ...(before?.counts ?? []).flatMap((s) => s.n.flatMap((n, i) => (n ? [{ place: placeOf(s.from + (i + 0.5) * s.every), sub: s.sub, n }] : []))),
+      // (Ten seconds' worth, spread over them: a stretch that starts or ends inside them has its share.)
+      ...(before?.counts ?? []).flatMap((s) => s.n.flatMap((n, i) => Array.from({ length: n }, (_, k) => ({ place: placeOf(s.from + (i + (k + 0.5) / n) * s.every), sub: s.sub, n: 1 })))),
       ...came.ticks.filter((t) => t.at >= counted).map((t) => ({ place: t.stamp ?? placeOf(t.at), sub: t.sub, n: 1, more: t.more })),
     ];
     return { said, ticks };

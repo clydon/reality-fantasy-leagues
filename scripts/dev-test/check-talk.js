@@ -229,6 +229,9 @@ const drawn = (p) =>
           }
         }
         if (on("stretch")) {
+          // The history whole first: a count grows while the thread's still being read in.
+          await p.locator("[data-reddit-filling]").waitFor({ state: "detached", timeout: 60000 });
+          await wait(6000);
           const rows = p.locator("[data-talk-stretch]");
           const n = await rows.count();
           await rows.nth(n - 1).click();
