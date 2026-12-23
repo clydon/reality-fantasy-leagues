@@ -26,7 +26,7 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Avatar, useNow } from "../ui/bars";
 import { toast } from "../ui/toast";
-import { clockOf, dayOf, useGameScores } from "./scores";
+import { clockOf, dayOf, isOver, useGameScores } from "./scores";
 import { gameName, showGames } from "./held";
 import { HalfLogo, blendOf } from "./team-half";
 import { TeamMark } from "./parts";
@@ -83,7 +83,7 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   const started = (g: QGame) => g.started || (!!g.startsAt && !listed.get(g.id)?.tbd && Date.parse(g.startsAt) <= now);
   // Lane 6 part 11: never Join on a week with no game left to pick (the week over offered casey a Join that picks nothing).
   const anyOpen = games.some((g) => !started(g) && !g.called);
-  const weekDone = games.length > 0 && games.every((g) => { const w = listed.get(g.id); return !!g.called || (!!w && (w.state === "post" || !!w.final)); });
+  const weekDone = games.length > 0 && games.every((g) => { const w = listed.get(g.id); return !!g.called || (!!w && isOver(w, !scoreOf(w).open, now)); });
   const canJoin = !inGame && !!couchId && !!joinable && !joinable.ended && !joinable.lockedDown && !joinable.you?.playing && (joinable.mode === "open" || !!joinable.you?.letIn) && anyOpen;
   const [joining, setJoining] = useState(false);
   // Who's playing, for someone who isn't: the picks' people, else (picks private until each game starts: none sent) the couch's own

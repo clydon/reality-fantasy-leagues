@@ -8,7 +8,7 @@ import { FollowFaces, FollowToggle, theLeague, useLeagueFollow, useTeamFollow } 
 import { GameBug } from "./game-bug";
 import { MatchupRows, teamGameMatchup, useWhoWins } from "./matchup-row";
 import { TeamMark } from "./parts";
-import { begun, clockOf, dayOf, useGameScore, useNow } from "./scores";
+import { begun, clockOf, dayOf, isOn, useGameScore, useGameScores, useNow } from "./scores";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { teamKeyOf } from "@/lib/sports/team-badge";
@@ -72,10 +72,10 @@ const dayDate = (iso: string) => {
 const timeOf = (iso: string) => (new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }) === "12:00 AM" ? "TBD" : clockOf(iso));
 
 /** A team's next game in words, never a score (a row is no place for one): on now, its day and time, or when its season starts. */
-export function nextWords(n: Hit["next"], now: number) {
+export function nextWords(n: Hit["next"], now: number, held = false) {
   if (!n) return "No games listed";
   const vs = `${n.home === false ? "at" : "vs"} ${n.opponent?.short ?? "TBD"}`;
-  if (n.state === "in") return `On now ${vs}`;
+  if (n.state === "in" && !held) return `On now ${vs}`;
   if (n.at && begun({ at: n.at, state: n.state })) return `Started ${clockOf(n.at)} ${vs}`;
   if (!n.at) return `Time to be set ${vs}`;
   if (Date.parse(n.at) - now > IN_SEASON) return `Season starts ${monthDay(n.at)}`;
@@ -193,11 +193,14 @@ function TeamCard({ t, onOpen, onGame, pick }: { t: Hit; onOpen: (p: TeamPick) =
   const now = useNow();
   const s = sched.data;
   const games = s?.games ?? [];
-  const live = games.find((g) => g.state === "in" && !g.calledOff) ?? null;
+  // On by its own state, or, held from you, by the clock: it says when it started, and gives way to the next one no sooner for having ended.
+  const scores = useGameScores();
+  const score = (x: TeamSchedule["games"][number]) => scores({ id: x.id, league: t.league, at: x.at, state: x.state, final: x.final, called: x.calledOff ? "postponed" : null });
+  const live = games.find((x) => !x.calledOff && (score(x).open ? x.state === "in" : isOn(x, true, now))) ?? null;
   const next = games.find((g) => !g.calledOff && !begun(g, now)) ?? null;
   const g = live ?? next;
   const p = pickOf(t);
-  const label = !g ? null : live ? "On now" : !g.at ? "Next game" : Date.parse(g.at) - now > IN_SEASON ? `Season starts ${monthDay(g.at)}` : dayOf(g.at) === "Today" ? "Today" : `Next game · ${dayDate(g.at)}`;
+  const label = !g ? null : live ? score(live).when : !g.at ? "Next game" : Date.parse(g.at) - now > IN_SEASON ? `Season starts ${monthDay(g.at)}` : dayOf(g.at) === "Today" ? "Today" : `Next game · ${dayDate(g.at)}`;
   return (
     <section data-search-card="team" className={CARD}>
       <CardHead
@@ -230,7 +233,9 @@ function MatchupCard({ m, onOpen, onGame, pick }: { m: Matchup; onOpen: (p: Team
   const sched = useTeamSchedule(m.league, a.id, b.id);
   const now = useNow();
   const s = sched.data;
-  const g = s?.games.find((x) => !x.calledOff && (x.state === "in" || !begun(x, now))) ?? null;
+  const scores = useGameScores();
+  const on = (x: TeamSchedule["games"][number]) => (scores({ id: x.id, league: m.league, at: x.at, state: x.state, final: x.final }).open ? x.state === "in" : isOn(x, true, now));
+  const g = s?.games.find((x) => !x.calledOff && (on(x) || !begun(x, now))) ?? null;
   // Away at home, as the bug reads (the next meeting's sides, else the search's).
   const homeId = g ? (g.home === false ? b.id : a.id) : m.home;
   const home = homeId === b.id ? b : a;
@@ -259,7 +264,7 @@ function MatchupCard({ m, onOpen, onGame, pick }: { m: Matchup; onOpen: (p: Team
       {sched.isLoading ? (
         <div aria-busy className={`animate-pulse rounded-[4px] bg-secondary ${pick ? "mt-3 h-[76px]" : "mt-2.5 h-[100px]"}`} />
       ) : s && g && !pick ? (
-        <CardMatchup league={m.league} team={{ id: s.team.id, short: s.team.short }} g={g} live={g.state === "in"} onGame={onGame} />
+        <CardMatchup league={m.league} team={{ id: s.team.id, short: s.team.short }} g={g} live={on(g)} onGame={onGame} />
       ) : s && g ? (
         <div className="mt-3" inert>
           <GameBug g={g} s={s} now={now} onOpened={onGame} />
@@ -380,6 +385,7 @@ function Row({ start, title, sub, onClick, data, end, pressable = true }: { star
 export function SportsRows({ ranked, onOpen, pick, loading, failed, retry }: { ranked: RankedSports; onOpen: (p: TeamPick) => void; pick?: Picking; loading?: boolean; failed?: boolean; retry?: () => void }) {
   const [open, setOpen] = useState(false);
   const [now] = useState(() => Date.now());
+  const scores = useGameScores();
   const teams = open ? [...ranked.teams, ...ranked.folded] : ranked.teams;
   const any = teams.length || ranked.folded.length || ranked.leagues.length || ranked.tours.length;
   if (failed)
@@ -408,7 +414,7 @@ export function SportsRows({ ranked, onOpen, pick, loading, failed, retry }: { r
             data="team"
             start={<TeamMark abbr={t.abbreviation ?? t.short.slice(0, 3)} color={t.color} team={teamKeyOf(t.league, t.id)} />}
             title={t.name}
-            sub={`${t.leagueName ?? t.league}${t.next ? ` · ${nextWords(t.next, now)}` : ""}`}
+            sub={`${t.leagueName ?? t.league}${t.next ? ` · ${nextWords(t.next, now, !scores({ id: t.next.id, league: t.league, at: t.next.at, state: t.next.state, final: false }).open)}` : ""}`}
             onClick={() => (pick ? pick.toggle(p) : onOpen(p))}
             end={pick ? <PickToggle on={pick.has(pickKey(p))} onClick={() => pick.toggle(p)} label={t.name} /> : undefined}
           />

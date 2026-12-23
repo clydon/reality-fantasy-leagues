@@ -174,11 +174,18 @@ screen says it's working meanwhile. Few couches have more than a handful finishe
 [S to M · sports]
 
 **740. Release 5's proof: what it noticed and left** (2026-12-23):
-- **The Schedule says "Final · not seen" on a held game** (sports/game-card.tsx): it tells somebody it's over. Live already. **The first fix after release 5.** [XS]
+- ~~The Schedule says "Final · not seen" on a held game~~ **done** (2026-12-23), and eight more like it: one rule now (lib/sports/hide.ts `isOn`, `isOver`: a held game is on, and over, by the clock alone) for the
+  order of a day's games, the yellow Watch along, a team's page (which gave its record and "Season over" to somebody behind on their own clock), its rows ("Played"), Start a game's On now & soon, a followed team's next
+  game, the search's cards, Your picks' "2 hidden" and its rows, a week you're not in, "Playing alone" (which said Live and Final to anyone), and Make a game, which asks before it says how far along a held game is.
 - **A week's page says "No picks yet" under games long finished** where nobody picked (live-games.ts). Live. [XS]
 - **Last week's scores stay held on some screens after football's week has turned** (a matchup, the Games sheet), where the week's own page shows them. The safe way round. Live. [S]
 - **The older start** (start-game.ts) takes your place back on a finished season too, and only the new one's Undo is mended (start-spec.ts `placeBack`). [S, if anything still uses it]
 - **`first-evening-walk.js` never ends after a failure,** and the next one waits behind it for good. [XS, test bank]
+
+**741. What fixing 740's first one left** (2026-12-23):
+- **Watch from says "Skip to the result" once a held game is over,** "Jump to live" while it's on, and its quarters open as they're played, under "Nothing about the game shows until you start". The user's own journey
+  (docs/design-round/spoiler-shield-journey.md), so theirs to say: one line for both ("Skip ahead · shows the score") would hide it. [XS · a question]
+- **A team's row in search goes from "Started 8:15 PM vs Bills" to its next game as a held one ends:** the server picks the next game (sports/find.ts `nextGame`), not knowing who holds what. [XS]
 
 **677. Release 5's merge: what it noticed and left** (2026-12-22; the redesign, the sports redesign and Play over release 4, branch `release-5`). Each was there before the merge, on one branch or live:
 - **"Optional: up to add/drop"** on a game's page, for someone an episode behind with one add/drop to use: the number's missing (league-moments.tsx `swapWord(1)`). Live. [XS]
