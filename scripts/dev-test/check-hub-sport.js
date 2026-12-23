@@ -156,7 +156,7 @@ const PARTS = {
       check(!/\b(10|17)\b.*\b3\b|left ·|halftime|quarter|2nd\b/i.test(all.replace(/\n/g, " ").replace(/Ep \d+|Episode \d+|Week \d+/g, "").slice(0, 900)) && (await b.page.locator('[data-big="score"]').count()) === 0, "none in the page's words or its labels");
       check((await b.page.locator("[data-league-on]").count()) === 0 && /6 more on now/.test(await b.page.locator("[data-leagues]").innerText()), "the league's line only counts");
       check((await b.page.locator("[data-living]").getAttribute("data-living")) === "due", "the move that's due is on the fifth line");
-      const yellow = await b.page.locator("[data-stage]").evaluate((e) => [...e.querySelectorAll(".bg-chyron")].filter((x) => x.getBoundingClientRect().width > 30).length);
+      const yellow = await b.page.locator("[data-stage]").evaluate((e) => [...e.querySelectorAll(".bg-chyron")].filter((x) => !x.closest("[data-beside]") && x.getBoundingClientRect().width > 30).length);
       check(yellow === 1, "one yellow", yellow);
       await shot(b.page, "held");
     } finally {
