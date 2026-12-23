@@ -329,3 +329,28 @@ test("phone-lies, list-lies: a question that's made up, or mispriced, is shown t
   assert.equal(seen.length, real - 3);
   assert.ok(!seen.some((t) => /idiot|mum/.test(t)));
 });
+
+test("ended early: the points are what they were, nothing's settled by what nobody saw, and it says so", async () => {
+  const { facts, averages } = KEPT;
+  const n = night({ mode: "back", now: 1_800_000_000_000 });
+  const [sam, mo] = ["Sam", "Mo"].map((x) => n.phone(x));
+  for (const p of [sam, mo]) n.play(p, facts, averages);
+  sam.send({ k: "start", ...listOf(facts, averages) });
+  const taps = tapsOf(n, (p, q, since) => since > 1_500 && { answer: Object.keys(q.odds)[p === sam ? 0 : 1], bet: 40 });
+  // On till something's been settled and something else is still open.
+  n.run(30 * 60_000, () => {
+    taps();
+    const a = sam.game.saved.asked.filter((x) => x.mine);
+    return !(a.some((x) => x.told) && a.some((x) => !x.told) && !sam.game.up);
+  });
+  const before = table(sam, n);
+  const at = sam.game.plays.length;
+  assert.ok(at < facts.plays.length - 20 && before[0][1] !== before[1][1], "somebody's in front, in the middle of it");
+  sam.send({ k: "end" });
+  n.run(3_000);
+  for (const p of [sam, mo]) {
+    assert.ok(p.game.finished && p.game.stopped && !p.game.ended, "it's the last page, and not the final");
+    assert.equal(p.game.plays.length, at, "with no more plays than there were");
+    assert.deepEqual(table(p, n), before, "and the points as they stood");
+  }
+});

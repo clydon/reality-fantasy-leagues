@@ -31,22 +31,23 @@ export function StartRoom({ list, busy, why, onBack, onPick }: { /** Null while 
         <h1 className="type-title mb-4 mt-1">
           <Fit max={64}>What are you watching?</Fit>
         </h1>
+        <p className="-mt-1.5 mb-5 text-body text-white/85">Tap a game. You get four letters to send.</p>
         {why && (
           <p role="alert" className="gl-in mb-4 rounded-[3px] bg-white/[.14] px-3.5 py-3 text-body font-semibold leading-snug">
             {why}
           </p>
         )}
         <Part title="On now" live cards={list?.live} busy={busy} onPick={onPick} />
-        <Part title="In the next hour" cards={soon} busy={busy} onPick={onPick} />
+        <Part title="In the next hour" soon cards={soon} busy={busy} onPick={onPick} />
         {!list && <p role="status" className="text-body text-white/85">Looking for what’s on</p>}
-        {nothing && <p className="mb-6 text-body text-white/85">{later ? `Nothing’s on within the hour. The next one is ${later.teams.map((t) => t.name).join(" at ")}, ${later.when.replace(/^T/, "t")}.` : "Nothing’s on within the hour."}</p>}
-        <Part title={nothing ? "Play one back together" : "Or play one back together"} line="The whole game in 20 minutes. No TV needed" cards={list?.back.slice(0, 4)} busy={busy} onPick={onPick} />
+        {nothing && <p className="mb-6 text-body text-white/85">{later ? `Nothing’s on right now. Next is ${later.teams.map((t) => t.name).join(" at ")}, ${later.when.replace(/^T/, "t")}.` : "Nothing’s on right now."}</p>}
+        <Part title={nothing ? "Play one back together" : "Or play one back together"} line="A replay of the whole game in 20 minutes. No TV needed" cards={list?.back.slice(0, 4)} busy={busy} onPick={onPick} />
       </div>
     </main>
   );
 }
 
-function Part({ title, line, live = false, cards, busy, onPick }: { title: string; line?: string; live?: boolean; cards: Card[] | undefined; busy: string | null; onPick: (c: Card) => void }) {
+function Part({ title, line, soon = false, live = false, cards, busy, onPick }: { title: string; line?: string; soon?: boolean; live?: boolean; cards: Card[] | undefined; busy: string | null; onPick: (c: Card) => void }) {
   if (!cards?.length) return null;
   return (
     <section className="gl-fade mb-7">
@@ -63,7 +64,7 @@ function Part({ title, line, live = false, cards, busy, onPick }: { title: strin
               <button type="button" data-watching={c.event} disabled={!!busy} onClick={() => onPick(c)} className={`nd-press relative isolate flex h-full w-full flex-col justify-end overflow-hidden rounded-[3px] px-3 py-2.5 text-left transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${wide ? "min-h-[92px]" : "min-h-[84px]"} ${busy && busy !== c.event ? "opacity-45" : ""}`}>
                 <Halves teams={c.teams} />
                 <b className={`type-caption flex-none leading-none [text-shadow:0_1px_6px_rgba(0,0,0,.5)] ${wide ? "gl-26" : "gl-20 line-clamp-2"}`}>{c.teams.map((t) => t.name).join(" at ")}</b>
-                <span className="mt-1.5 text-detail font-semibold">{busy === c.event ? "Opening your room" : c.when}</span>
+                <span className="mt-1.5 text-detail font-semibold">{busy === c.event ? "Opening your room" : soon ? c.when.replace(/^Today, /, "Starts at ") : c.when}</span>
               </button>
             </li>
           );

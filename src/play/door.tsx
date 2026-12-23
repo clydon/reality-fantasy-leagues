@@ -146,11 +146,11 @@ export function CodeDoor({ me, onMe, offer, onPlay, code, onCode, look, onJoin, 
         <MeRow me={me} onMe={onMe} />
         <div className="mt-2">
           {found && shut ? (
-            <Bar disabled title="It’s closed" line="There’s more to play just below" tone="glass" data="join" />
+            <Bar disabled title="Not just now" line="Ask them to open it, or play below" tone="glass" data="join" />
           ) : found ? (
-            <Bar type="submit" title="Play" data="join" line={wasIn(found.code) ? "Back to your place" : found.full ? "In the audience, with the same questions" : found.door === "ask" ? `Asks ${found.host.name} first` : "Nothing to sign up for"} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />
+            <Bar type="submit" title="Play" data="join" line={wasIn(found.code) ? "Back to your place" : found.full ? "It’s full, so on your own: the same questions" : found.door === "ask" ? `Asks ${found.host.name} first` : "Nothing to sign up for"} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />
           ) : (
-            <Bar type="submit" disabled title="Play" line="Once there’s a code" tone="glass" data="join" />
+            <Bar type="submit" disabled title="Play" line="Type the code first" tone="glass" data="join" />
           )}
         </div>
       </form>

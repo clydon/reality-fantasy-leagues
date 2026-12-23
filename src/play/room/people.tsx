@@ -4,7 +4,7 @@
 // people.tsx): the list in words, one person's sheet, the room's vote, and the cards that go over the talk. What each can do is the room's to
 // allow (rooms/src/room.ts); this only shows what it would.
 import { useState, type ReactNode } from "react";
-import { ChevronRight, EyeOff, MessageSquare, MessageSquareOff, UserMinus, Users, WifiOff, type LucideIcon } from "lucide-react";
+import { Check, ChevronRight, EyeOff, MessageSquare, MessageSquareOff, UserMinus, Users, WifiOff, type LucideIcon } from "lucide-react";
 import type { Asker, Vote, Who } from "../../../rooms/src/protocol";
 import { TimeLeft } from "../../new/sports/midgame/parts";
 import { Sheet } from "../parts";
@@ -142,8 +142,8 @@ export function Person({ w, onClose, line, host, isHost, hostName, said, hidden,
           <ul className="rounded-[4px] bg-background px-3.5">
             {[
               ["Everyone gets a minute to say", "Keep them, or remove them"],
-              [`It takes ${n} of the ${can.of} of you who can, or ${hostName}`, `Anyone who doesn’t answer isn’t a yes. ${hostName} can settle it either way`],
-              ["It says you asked", `Everyone sees that but ${w.name}, who only hears if they’re removed`],
+              [`${n} people have to say remove`, `Or ${hostName} alone, either way. Not answering counts as keep`],
+              ["It says you asked", `Everyone but ${w.name}, who’s only told if they’re removed`],
             ].map(([t, s]) => (
               <li key={t} className="border-t border-border py-3 first:border-t-0">
                 <b className="type-head block">{t}</b>
@@ -195,7 +195,6 @@ export function Person({ w, onClose, line, host, isHost, hostName, said, hidden,
 export function VoteCard({ v, w, by, host, hostName, left, onSay }: { v: Vote; w: Who; by: string; host: boolean; hostName: string; /** ms. */ left: number; onSay: (out: boolean) => void }) {
   const [mine, setMine] = useState<boolean | null>(null);
   const [ms] = useState(left);
-  const may = host || !!v.you;
   const btn = (out: boolean, label: string) => (
     <button
       type="button"
@@ -211,26 +210,22 @@ export function VoteCard({ v, w, by, host, hostName, left, onSay }: { v: Vote; w
     </button>
   );
   return (
-    <Note data="vote" urgent>
-      <About id={w.id} t={`Remove ${w.name}?`} s={host ? `${by} asked the room. You’re the host, so what you say settles it` : mine != null ? `You said ${mine ? "remove them" : "keep them"}. You can still change it` : `${by} asked. It takes ${v.needs} of ${v.of}, or ${hostName} decides`} />
+    <Note data="vote" urgent label={`Remove ${w.name}?`}>
+      <About id={w.id} t={`Remove ${w.name}?`} s={host ? `${by} asked the room. You’re the host: what you say settles it` : mine != null ? `You said ${mine ? "remove them" : "keep them"}. You can still change it` : `${by} asked. ${v.needs} of you have to say so, or ${hostName}`} />
       {v.about && <p className="mt-2.5 border-t border-border pt-2.5 text-body leading-snug [overflow-wrap:anywhere]">&ldquo;{v.about}&rdquo;</p>}
-      {may ? (
-        <div className="mt-3 flex gap-2">
-          {btn(false, "Keep them")}
-          {btn(true, "Remove them")}
-        </div>
-      ) : (
-        <p className="mt-2.5 text-body-small text-muted-foreground">It’s for whoever’s been here five minutes</p>
-      )}
+      <div className="mt-3 flex gap-2">
+        {btn(false, "Keep them")}
+        {btn(true, "Remove them")}
+      </div>
       <TimeLeft ms={ms} held={false} />
     </Note>
   );
 }
 
 export function AskerCard({ a, more, onSay }: { a: Asker; /** Behind this one. */ more: number; onSay: (yes: boolean) => void }) {
-  const why = a.why === "back" ? "They were removed tonight, or they’re with somebody who was" : a.why === "many" ? "There are four or more of them on the same connection" : "With your code. New here tonight";
+  const why = a.why === "back" ? "They were removed tonight, or they’re with somebody who was" : a.why === "many" ? "There are four or more on the same Wi-Fi" : "They typed your letters. New here tonight";
   return (
-    <Note data="asks" urgent>
+    <Note data="asks" urgent label={`${a.name} wants to come in`}>
       <FacesContext.Consumer>
         {(faces) => (
           <FacesContext value={new Map([...faces, [a.id, a]])}>
@@ -283,8 +278,9 @@ export function Switch({ id, name, on, onChange, note }: { id: string; name: str
         <b className="type-head block">{name}</b>
         <span className="mt-0.5 block text-body-small text-muted-foreground">{note}</span>
       </span>
-      <span aria-hidden className={`relative h-8 w-[52px] flex-none rounded-full transition-colors duration-200 ${on ? "bg-good" : "bg-edge"}`}>
-        <i className={`absolute left-1 top-1 block size-6 rounded-full bg-[#06080c] transition-transform duration-200 ${on ? "translate-x-5" : ""}`} />
+      {/* Ink, with a tick: green's a result's (DESIGN.md). */}
+      <span aria-hidden className={`relative h-8 w-[52px] flex-none rounded-full transition-colors duration-200 ${on ? "bg-foreground" : "bg-edge/60"}`}>
+        <i className={`absolute left-1 top-1 grid size-6 place-items-center rounded-full bg-[#06080c] transition-transform duration-200 ${on ? "translate-x-5" : ""}`}>{on && <Check className="size-4 text-foreground" strokeWidth={3} />}</i>
       </span>
     </button>
   );

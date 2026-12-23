@@ -269,6 +269,12 @@ RUN.name = async (T) => {
   const { code } = await (await T.r.ask("/open", { ip: sam.ip, method: "POST", body: JSON.stringify({ game: T.back, key: sam.key }) })).json();
   await sam.join(code);
   const s = await phone(T, { name: "Sаm", ip: "10.2.1.1" });
+  sam.send({ k: "set", door: "no" });
+  await s.p.locator("[data-code-box]").fill(code);
+  ok(await there(s.p, '[data-bar="join"][disabled]'), "closed, the door says so before anybody taps");
+  sam.send({ k: "set", door: "yes" });
+  await wait(300);
+  await s.p.locator("[data-code-box]").fill("");
   await join(s, code);
   ok(await there(s.p, '[data-page="name"]'), "names: the host's, with somebody else's letter in it");
   ok(/host’s name/i.test(await text(s.p, "h1")), "says why", await text(s.p, "h1"));
@@ -344,6 +350,11 @@ RUN.host = async (T) => {
   await tap(p, "[data-end-all]");
   ok(/End it for all/.test(await text(p, "[data-ending]")), "ending it asks first");
   await shot(p, "ending");
+  const stood = await p.locator("[data-bank]").getAttribute("data-bank");
+  await tap(p, '[data-btn="end-it"]');
+  ok(await there(p, "[data-end]", 12_000), "ended, it's everybody's last page");
+  ok(/^Ended early/.test(await text(p, "[data-final]")), "which says it's the night that ended and not the game", await text(p, "[data-final]"));
+  ok(((await text(p, "[data-final-bank]")) || stood) === stood, "with the points as they were, and no question settled by what nobody saw", `${stood}, then ${await text(p, "[data-final-bank]")}`);
   ok(thrown(s) === "", "nothing thrown", thrown(s));
   await s.close();
 };
@@ -417,6 +428,8 @@ RUN.taken = async (T) => {
   ok(await sam.until((x) => x.asks.length === 1), "and Sam has it");
   sam.send({ k: "let", who: sam.s.asks[0].id, yes: true });
   ok(await there(p, "[data-lobby]"), "a yes opens the room on the same page");
+  sam.send({ k: "end" });
+  ok(await there(p, '[data-page="Sam closed the room"]'), "closed before it's begun, everybody's told, and by whom");
   ok(thrown(s) === "", "nothing thrown", thrown(s));
   await s.close();
 };
@@ -429,6 +442,12 @@ RUN.seat = async (T) => {
   const id = mo.s.meta.host;
   await p.reload();
   ok(await there(p, "[data-lobby][data-host]"), "a reload in the lobby is still the host's");
+  // The X by mistake: the letters are still in the door.
+  await tap(p, "[data-leave]");
+  ok(await there(p, `[data-found="${code}"]`), "out by mistake, the door has the room's letters in it");
+  ok(/Back to your place/.test(await text(p, '[data-bar="join"]')), "and one tap is back in");
+  await tap(p, '[data-bar="join"]');
+  ok(await there(p, "[data-lobby][data-host]"), "as whoever they were");
   await tap(p, '[data-bar="start"]');
   await there(p, '[data-play="ask"]', 15_000);
   await tap(p, "[data-mid-answer]");
@@ -532,8 +551,12 @@ RUN.trivia = async (T) => {
   ok(await there(p, "[data-front]"), "whoever's in front is named");
   ok((await p.locator("[data-crowd] [data-crown]").count()) === 1, "with one crown on", String(await p.locator("[data-crowd] [data-crown]").count()));
   await shot(p, "trivia-crown");
+  ok((await p.locator("[data-letters]").count()) === 1, "on a tall phone the letters stay large over it");
+  await p.setViewportSize({ width: 360, height: 670 });
+  ok(await there(p, "[data-letters-small]"), "on a short one they're small");
   await tap(p, "[data-letters-small]");
-  ok(await there(p, "[data-letters]"), "the letters are big again at a tap");
+  ok(await there(p, "[data-letters]"), "and large again at a tap");
+  await p.setViewportSize({ width: 390, height: 844 });
   await tap(p, '[data-bar="start"]');
   ok(await there(p, "[data-watch-along]", 12_000), "it's gone as it starts");
   await tap(p, "[data-you-bar]");

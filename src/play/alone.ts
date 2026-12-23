@@ -139,6 +139,10 @@ export class Alone {
   get plays(): Play[] {
     return this.mode === "back" ? this.facts.plays.slice(0, this.saved.upTo) : this.facts.plays;
   }
+  /** Ended by whoever runs it, with the game still going. */
+  get stopped() {
+    return false;
+  }
   /** The last one you've reached is the game's last. */
   get ended() {
     return this.mode === "back" ? this.saved.upTo >= this.facts.plays.length : this.over || this.off;

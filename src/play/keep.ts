@@ -86,6 +86,10 @@ export interface KeptRoom {
   at: number;
   mine: Mine;
   game?: GameOn;
+  /** Whose it is, as the door said. */
+  host?: string;
+  /** It's let this phone in: only then is there a place to go back to. */
+  was?: boolean;
   /** Said whether its television's behind. */
   asked?: boolean;
 }
@@ -94,7 +98,7 @@ export const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(18)
 /** With storage shut (a private window), a room lasts as long as the page does. */
 const held = new Map<string, KeptRoom>();
 /** Whether this phone's been in it. */
-export const wasIn = (code: string) => held.has(code) || !!read<KeptRoom>(`room:${code}`)?.key;
+export const wasIn = (code: string) => !!(held.get(code) ?? read<KeptRoom>(`room:${code}`))?.was;
 export function readRoom(code: string): KeptRoom {
   const had = held.get(code) ?? read<KeptRoom>(`room:${code}`);
   if (had?.key) return (held.set(code, had), had);

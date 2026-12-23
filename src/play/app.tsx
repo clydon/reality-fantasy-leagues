@@ -120,7 +120,7 @@ const lettersIn = () => /^\/([b-df-hj-np-rtwxz]{4})$/i.exec(location.pathname)?.
  *  With the rooms shut there's nothing to start, and #start is the door. */
 const wayIn = () => /^#(bots|start)$/.exec(location.hash)?.[1] ?? null;
 /** Where somebody is with rooms: at the door, starting one, or in one. */
-type Where = { at: "door" } | { at: "start" } | { at: "room"; code: string };
+type Where = { at: "door"; /** The room just left. */ left?: string } | { at: "start" } | { at: "room"; code: string };
 const whereIn = (): Where => ((s) => (s?.room ? { at: "room", code: s.room } : s?.start ? { at: "start" } : { at: "door" }))(history.state as { room?: string; start?: boolean } | null);
 
 export function App({ rooms }: { /** Where the rooms are, once they're open: scripts/play/build.js. */ rooms: string | null }) {
@@ -141,7 +141,10 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
     if (way === "bots") setBots(true);
     const go = () => {
       setEvent(eventIn());
-      if (rooms) setWhere(whereIn());
+      if (!rooms) return;
+      const to = whereIn();
+      // Back, out of a room: its letters are still in the door, so one tap is back in.
+      setWhere((from) => (from.at === "room" && to.at === "door" ? { at: "door", left: from.code } : to));
     };
     go();
     setReady(true);
@@ -175,9 +178,9 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
     setWhere({ at: "room", code });
     scrollTo(0, 0);
   }, []);
-  const toDoor = useCallback(() => {
+  const toDoor = useCallback((left?: string) => {
     history.replaceState(null, "", DOOR);
-    setWhere({ at: "door" });
+    setWhere({ at: "door", left });
     setEvent(null);
   }, []);
   const leave = useCallback(() => {
@@ -237,6 +240,7 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
             ) : (
               <Coded
                 base={rooms}
+                left={where.left}
                 me={me}
                 onMe={onMe}
                 offer={offer}
@@ -257,10 +261,10 @@ export function App({ rooms }: { /** Where the rooms are, once they're open: scr
 }
 
 /** The door with the code first. */
-function Coded({ base, me, onMe, offer, onPlay, onJoin, onStart }: { base: string; me: Me | null; onMe: (m: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; onJoin: (code: string) => void; onStart: () => void }) {
+function Coded({ base, left, me, onMe, offer, onPlay, onJoin, onStart }: { base: string; /** The room they've just come out of. */ left?: string; me: Me | null; onMe: (m: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; onJoin: (code: string) => void; onStart: () => void }) {
   const { code, setCode, look } = useCode(base);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the address's own letters, once: after that they're whoever's typing
-  useEffect(() => setCode(lettersIn()), []);
+  useEffect(() => setCode(left ?? lettersIn()), []);
   return (
     <CodeDoor
       me={me}
@@ -274,7 +278,7 @@ function Coded({ base, me, onMe, offer, onPlay, onJoin, onStart }: { base: strin
       onJoin={() => {
         if (me) writeMe(me);
         // Which game it's on, for whoever finds it full.
-        if (look && "found" in look) writeRoom(code, { game: look.found.game });
+        if (look && "found" in look) writeRoom(code, { game: look.found.game, host: look.found.host.name });
         onJoin(tidy(code));
       }}
     />

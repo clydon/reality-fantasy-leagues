@@ -29,7 +29,7 @@ const START = StartWord(LEAGUE);
 const SLANT = "polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)";
 const people = (g: Alone) => g.facts.people as Record<string, { team: string | null }>;
 const viewFor = (g: Alone, a: Asked): CallView => viewOf(a.q.make, a.q.at, g.plays, g.facts.sides, people(g));
-const label = (v: CallView, answer: string | null | undefined) => v.answers.find((a) => a.value === answer)?.label ?? answer ?? "";
+export const label = (v: CallView, answer: string | null | undefined) => v.answers.find((a) => a.value === answer)?.label ?? answer ?? "";
 
 /** The way in: you and the computers on the two teams' halves, while the game's being read; then they part on it. */
 export function Landing({ card, gone, late }: { card: Pick<Card, "teams">; gone: boolean; /** It's taking a while. */ late: boolean }) {
@@ -109,7 +109,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
           <b className="type-caption gl-17 block leading-tight tabular-nums">{g.ended ? "Final" : last?.kind === "end-of-half" && last.period === 2 ? "Half" : between ? `End of ${where}` : last ? `${where} · ${last.clock ?? ""}` : where}</b>
           <small className="flex items-center justify-end gap-1.5 text-detail text-muted-foreground" data-signal={live || (room && trouble) ? (trouble ?? "live") : "back"}>
             {live && !g.ended && <i aria-hidden className={`size-2 rounded-full ${trouble ? "bg-edge" : "bg-live"}`} />}
-            {trouble === "signal" && (live || room) && !g.ended ? "No signal" : !live ? (room ? <span className="max-[359px]:hidden">Played back</span> : "Played back") : g.ended ? "" : trouble ? "Waiting for plays" : (room?.behind ?? "Live")}
+            {trouble === "signal" && (live || room) && !g.ended ? "No signal" : !live ? "Replay" : g.ended ? "" : trouble ? "Waiting for plays" : (room?.behind ?? "Live")}
             {room?.code}
           </small>
         </span>
@@ -320,7 +320,7 @@ function Came({ g, a, now }: { g: Alone; a: Asked; now: number }) {
 const yours = (v: CallView, mine: string | null) => ((x) => (x?.person || x?.team ? { ...v, person: x.person ?? null, team: x.team ?? null } : v))(v.answers.find((a) => a.value === mine));
 
 /** A question on one line, whose it is in it: "Corum to 80 by halftime?", "Cowboys score on this drive?", "13 points by the end of the 1st?". */
-function shortOf(a: Asked, v: CallView, sides: Side[]): string {
+export function shortOf(a: Asked, v: CallView, sides: Side[]): string {
   const w = a.q.make.part;
   const by = w ? byWords(w).replace("the end of the game", "the end").replace(/ quarter$/, "") : "";
   const side = sides.find((s) => s.id === v.team)?.short;
@@ -428,7 +428,7 @@ export function Table({ rows, me, room = false, notes }: { rows: NightRow[]; me:
 }
 
 /** Every question you've had, the newest first: what you said, and what it came to or how it stands. */
-function Yours({ g, now, bare = false }: { g: Alone; now: number; /** Under a heading that says so already. */ bare?: boolean }) {
+export function Yours({ g, now, bare = false }: { g: Alone; now: number; /** Under a heading that says so already. */ bare?: boolean }) {
   const list = [...g.saved.asked].reverse().filter((a) => a.mine);
   if (!list.length) return null;
   return (

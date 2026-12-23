@@ -128,12 +128,13 @@ export function Crowd({ people, grey, run, fate, falls, on, hops = {}, onTap, bu
             </span>
           );
         })}
-      {at && size && bubbles && <Said bubbles={bubbles} names={named ? null : new Map(people.map((g) => [g.id, g.name]))} at={at} on={on} s={s} w={size[0]} onBubble={onBubble} />}
+      {at && size && bubbles && <Said bubbles={bubbles} names={named && new Set([...at.values()].map((p) => p.y)).size === 1 ? null : new Map(people.map((g) => [g.id, g.name]))} at={at} on={on} s={s} w={size[0]} onBubble={onBubble} />}
     </div>
   );
 }
 
-/** The newest two of them: the newest lowest, the one before it over it and going. Never on anybody's face. */
+/** The newest two of them: the newest lowest, the one before it over it and going. Never on anybody's face. Past one row of people a tail points at
+ *  whoever's behind them, so it says the name instead. */
 function Said({ bubbles, names, at, on, s, w, onBubble }: { bubbles: Bubble[]; names: Map<string, string> | null; at: Map<string, { x: number; y: number }>; on: Piles; s: number; w: number; onBubble?: (who: string) => void }) {
   const high = Math.min(...[...at].filter(([id]) => !on[id]).map(([id, p]) => p.y - heightOf(on, topOf(on, id)) * s * 0.86));
   const shown = bubbles.filter((b) => at.has(b.who)).slice(-2);
@@ -150,7 +151,7 @@ function Said({ bubbles, names, at, on, s, w, onBubble }: { bubbles: Bubble[]; n
     if (base < 30) return null;
     return (
       <span key={b.id} data-bubble={b.text} className={`gl-said pointer-events-none absolute inset-0 block transition-opacity duration-300 ${newest ? "z-30" : "z-20 opacity-60"}`}>
-        {newest && <i aria-hidden className="absolute block size-2.5 rotate-45 bg-[#2b3447]" style={{ left: Math.max(left + 8, Math.min(left + wide - 18, mid - 5)), top: base - 5 }} />}
+        {newest && !names && <i aria-hidden className="absolute block size-2.5 rotate-45 bg-[#2b3447]" style={{ left: Math.max(left + 8, Math.min(left + wide - 18, mid - 5)), top: base - 5 }} />}
         <button type="button" onClick={() => onBubble?.(b.who)} className="pointer-events-auto absolute flex h-[36px] items-center gap-1.5 rounded-[4px] bg-[#2b3447] pl-1.5 pr-2.5 text-left shadow-[0_6px_16px_rgba(0,0,0,.4)]" style={{ left, top: base - 36, width: wide }}>
           <Pet id={b.who} size={22} />
           <span className="min-w-0 truncate text-body-small font-bold">

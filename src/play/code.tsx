@@ -94,7 +94,7 @@ export function CodeBox({ code, onCode, look: l, focus = true }: { code: string;
             </button>
           </>
         ) : (
-          <span className="text-body text-white/85">{code.length === 4 ? "Looking" : "Four letters, from whoever’s hosting"}</span>
+          <span className="text-body text-white/85">{code.length === 4 ? "Looking" : "Four letters, from the friend who started it"}</span>
         )}
       </div>
     </>

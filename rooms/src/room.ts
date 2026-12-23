@@ -488,6 +488,8 @@ export class Room {
       case "skip": return this.skip(now);
       case "end": {
         meta.ended ??= now;
+        // Whoever's outside it, asking to come in or back, has nobody to ask now.
+        for (const x of [...this.conns.values()]) if (x.ask || this.person(x.who)?.out) (this.conns.delete(x.id), this.port.close(x.id, CLOSED.over));
         return this.tellMeta();
       }
     }

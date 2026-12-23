@@ -268,7 +268,7 @@ const SCENES = {
     await c.shot(u, "closed-door");
     await u.close();
     const e = await c.room();
-    for (let i = 0; i < 24; i++) await guest(T, `Guest ${"abcdefghijklmnopqrstuvwx"[i]}`, c.ip()).join(e.code);
+    for (let i = 0; i < 28; i++) await guest(T, `Guest ${"abcdefghijklmnopqrstuvwxyzbc"[i]}${i > 25 ? "b" : ""}`, c.ip()).join(e.code);
     const f = await c.phone({ name: "Gran" });
     await join(f, e.code);
     await there(f.p, '[data-page="full"]');

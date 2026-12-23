@@ -5,34 +5,72 @@
 import { useState, type ReactNode } from "react";
 import { Eye, EyeOff, Send } from "lucide-react";
 import { TEXT_MAX } from "../../../rooms/src/protocol";
-import { Fit } from "../parts";
+import { Fit, Sheet } from "../parts";
 import { Pet } from "../pet";
 
 /** Where to go and what to put in, in the words you'd say it in; the letters as large as the phone is wide. A tap covers them. */
-export function Letters({ code, onHide }: { code: string; /** Held up, and put back: the page has something else in their place. */ onHide?: () => void }) {
+export function Letters({ code, less = false, onHide }: { /** There's a question under them. */ less?: boolean; code: string; /** Held up, and put back: the page has something else in their place. */ onHide?: () => void }) {
   const [hid, setHid] = useState(false);
   const [short] = useState(() => innerHeight < 740);
   return (
     <button type="button" data-letters={hid ? "hidden" : code} onClick={() => (onHide ? onHide() : setHid(!hid))} aria-label={hid ? "Show the letters" : `Go to gameyourshow.com/play and enter ${code.split("").join(" ")}. Tap to hide them`} className="nd-press block w-full text-left focus-visible:outline-2 focus-visible:outline-white">
-      <span className="flex items-center justify-between text-body font-bold text-white/90">
+      <span className="flex items-center justify-between text-body font-bold text-white/90 max-[379px]:text-row">
         Go to gameyourshow.com/play and enter
         {hid ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}
       </span>
       <b className="type-score block tracking-[.02em] [text-shadow:0_6px_26px_rgba(0,0,0,.4)]" style={{ lineHeight: 0.92 }}>
-        <Fit max={short ? 82 : 112}>{hid ? "••••" : code}</Fit>
+        <Fit max={short || less ? 82 : 112}>{hid ? "••••" : code}</Fit>
       </b>
     </button>
   );
 }
 
-/** The four letters, always in sight; a tap covers them, for someone who's streaming their phone. */
-export function Code({ code }: { code: string }) {
-  const [hid, setHid] = useState(false);
+/** The four letters, always in sight; a tap has them large, to hold up or send to whoever's late (`CodeSheet`). */
+export function Code({ code, hid, onOpen }: { code: string; hid: boolean; onOpen: () => void }) {
   return (
-    <button type="button" data-code={hid ? "hidden" : code} onClick={() => setHid(!hid)} aria-label={hid ? "Show the code" : `Code ${code.split("").join(" ")}. Hide it`} className="relative flex items-center gap-1 text-foreground after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] focus-visible:outline-2 focus-visible:outline-foreground">
-      <b className="type-num text-num-row tracking-[.06em]">{hid ? "••••" : code}</b>
-      {hid ? <EyeOff className="size-4 text-muted-foreground" aria-hidden /> : <Eye className="size-4 text-muted-foreground" aria-hidden />}
+    <button type="button" data-code={hid ? "hidden" : code} onClick={onOpen} aria-label={hid ? "The room’s letters, covered" : `The room’s letters are ${code.split("").join(" ")}. Show them large, or send them`} className="relative flex items-center text-foreground after:absolute after:-bottom-3.5 after:-left-1 after:-right-3 after:-top-3.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-foreground">
+      <b className="type-num text-num-row tracking-[.06em] underline decoration-1 underline-offset-[3px]">{hid ? "••••" : code}</b>
     </button>
+  );
+}
+/** Sent the phone's own way, or copied where it hasn't one. `sent`: just copied. */
+export function useSend(code: string, teams: string): { sent: boolean; send: () => void } {
+  const [sent, setSent] = useState(false);
+  const send = async () => {
+    const url = `https://gameyourshow.com/${code}`;
+    const text = `Watch ${teams} with me. The code’s ${code}`;
+    try {
+      if (navigator.share) return await navigator.share({ text, url });
+    } catch {
+      // Closed without sending it.
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(`${text}\n${url}`);
+      setSent(true);
+      window.setTimeout(() => setSent(false), 2_500);
+    } catch {
+      // Neither: the letters are on the screen.
+    }
+  };
+  return { sent, send: () => void send() };
+}
+export function CodeSheet({ code, teams, open, onClose, hid, onHide }: { code: string; teams: string; open: boolean; onClose: () => void; hid: boolean; onHide: (x: boolean) => void }) {
+  const { sent, send } = useSend(code, teams);
+  return (
+    <Sheet open={open} onClose={onClose} title="Somebody late?" line="Go to gameyourshow.com/play and enter">
+      <b data-code-large={hid ? "hidden" : code} className="type-score block tracking-[.02em]" style={{ lineHeight: 1 }}>
+        <Fit max={104}>{hid ? "••••" : code}</Fit>
+      </b>
+      <div className="mt-3 flex gap-2.5">
+        <Btn data="cover" onClick={() => onHide(!hid)}>
+          {hid ? "Show the letters" : "Cover the letters"}
+        </Btn>
+        <Btn data="send-late" onClick={send}>
+          {sent ? "Copied" : "Send them"}
+        </Btn>
+      </div>
+    </Sheet>
   );
 }
 
@@ -45,9 +83,9 @@ export function Btn({ children, onClick, red = false, data, disabled = false }: 
 }
 
 /** Something said to everyone, over the talk: clear of the field and of what you type. */
-export function Note({ children, data, urgent = false }: { children: ReactNode; data: string; urgent?: boolean }) {
+export function Note({ children, data, urgent = false, label }: { children: ReactNode; data: string; urgent?: boolean; /** What it asks, for whoever can't see it. */ label?: string }) {
   return (
-    <div role={urgent ? "alertdialog" : "status"} data-card={data} className="gl-in absolute inset-x-3 bottom-3 z-20 overflow-hidden rounded-[3px] bg-plate p-3.5 text-plate-foreground shadow-[var(--plate-shadow)]">
+    <div role={urgent ? "alertdialog" : "status"} aria-label={label} data-card={data} className="gl-in absolute inset-x-3 bottom-3 z-20 overflow-hidden rounded-[3px] bg-plate p-3.5 text-plate-foreground shadow-[var(--plate-shadow)]">
       {children}
     </div>
   );
@@ -68,13 +106,21 @@ export const About = ({ id, t, s, off = false, end }: { id: string; t: string; s
 /** What you say: the same box in the same place, before it starts and all night. What wouldn't go stays in it, and says why over it. */
 export function Say({ onSay, why, onType, dark = false, children }: { /** True once it's gone. */ onSay: (text: string) => boolean; /** Why the last one didn't go, or why nobody can. */ why: { text: string; shut?: boolean } | null; onType?: () => void; /** On the two teams' ground. */ dark?: boolean; children?: ReactNode }) {
   const [text, setText] = useState("");
+  /** The last thing sent: back in the box if it wouldn't go. */
+  const [last, setLast] = useState("");
   const shut = !!why?.shut;
+  if (why && !shut && last && !text) {
+    setText(last);
+    setLast("");
+  }
   return (
     <form
       data-say-form
       onSubmit={(e) => {
         e.preventDefault();
-        if (text.trim() && onSay(text)) setText("");
+        if (!text.trim() || !onSay(text)) return;
+        setLast(text);
+        setText("");
       }}
       className="relative flex items-center gap-1.5"
     >
@@ -101,7 +147,7 @@ export function Say({ onSay, why, onType, dark = false, children }: { /** True o
           style={{ fontSize: 16 }}
         />
         {text.trim() && (
-          <button type="submit" data-send aria-label="Send" className={`grid size-10 flex-none place-items-center rounded-full focus-visible:outline-2 ${dark ? "bg-white/20" : "bg-foreground/[.12]"}`}>
+          <button type="submit" data-send aria-label="Send" className={`relative grid size-10 flex-none place-items-center rounded-full after:absolute after:-inset-1 after:content-[''] focus-visible:outline-2 ${dark ? "bg-white/20" : "bg-foreground/[.12]"}`}>
             <Send className="size-5" aria-hidden />
           </button>
         )}

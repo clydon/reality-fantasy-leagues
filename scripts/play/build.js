@@ -8,6 +8,8 @@
 //   --front: the front page too, while it's off (FRONT_PAGE, below): to look at, or for check-front.js
 //   --report: what's in the code, biggest first;  --plain: its names left as they are, to find what threw
 //   --rooms=<address>: where the rooms are, for a copy on this PC (http://localhost:8787); ROOMS below for the real ones
+//   --fast=6: with rooms on this PC only, a live game whose breaks go by six times as fast (scripts/dev-test/watch-night.js): what the app counts in
+//   minutes of a real afternoon is counted in as many of that one. What a person has to answer in is as it is
 //
 // rooms.html is the same page with the rooms open: the code first on the door, and one address more it may ask. Both are in every release, and which
 // is handed out is a file on the server (scripts/server/Caddyfile, docs/RELEASE-ROOMS.md), so they're opened and shut without one.
@@ -35,6 +37,11 @@ const FRONT_PAGE = false;
 const WITH_FRONT = FRONT_PAGE || process.argv.includes("--front");
 if (!/^\/([\w-]+\/)*$/.test(BASE)) throw new Error(`--base has a slash at both ends: ${BASE}`);
 
+const FAST = Number(arg("fast", "1"));
+if (FAST !== 1 && !ROOMS.startsWith("http://localhost")) throw new Error("--fast is for a night on this PC, with its own rooms");
+/** The app's times that are a real game's, by the file they're in. */
+const PACED = { "call-prompt.ts": ["PROMPT_GAP_MS", "AFTER_CALL_MS", "SAME_BREAK_MS"], "use-room.ts": ["EVERY_MS"] };
+
 const at = (f) => path.join(ROOT, "src", f);
 const INSTEAD = new Map([
   [at("lib/sports/index.ts"), at("play/sports.ts")],
@@ -56,6 +63,15 @@ const ours = {
       return { ...to, path: instead && instead !== a.importer ? instead : to.path, sideEffects: path.basename(to.path) === "main.tsx" };
     });
     b.onLoad({ filter: /./, namespace: "nothing" }, () => ({ contents: "module.exports = {};" }));
+    if (FAST !== 1)
+      b.onLoad({ filter: /[\/](call-prompt|use-room)\.ts$/ }, (a) => ({
+        loader: "ts",
+        contents: PACED[path.basename(a.path)].reduce((s, name) => {
+          const to = s.replace(new RegExp(`(const ${name} = )([^;]+);`), (_, set, n) => `${set}(${n}) / ${name === "EVERY_MS" ? 4 : FAST};`);
+          if (to === s) throw new Error(`${name} isn't in ${a.path}`);
+          return to;
+        }, fs.readFileSync(a.path, "utf8")),
+      }));
     // Where the app's own live scores are, which a phone here never asks (src/play/espn.ts does): not even its name.
     b.onLoad({ filter: /[\\/]lib[\\/]sports[\\/]live\.ts$/ }, (a) => ({ contents: fs.readFileSync(a.path, "utf8").replace('"/api/sports/live/site"', '""'), loader: "ts" }));
   },

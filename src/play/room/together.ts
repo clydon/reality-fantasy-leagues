@@ -114,8 +114,11 @@ export class Together extends Alone {
     const i = this.facts.plays.findIndex((p) => (this.seenAt.get(p.id) ?? 0) > till);
     return i < 0 ? this.facts.plays : this.facts.plays.slice(0, i);
   }
+  get stopped() {
+    return !!this.link.s.meta?.ended && !(this.mode === "back" ? this.reached >= this.facts.plays.length : this.over || this.off);
+  }
   get ended() {
-    if (this.mode === "back") return !!this.link.s.meta?.ended || (this.reached >= this.facts.plays.length && !this.link.s.meta?.run?.next);
+    if (this.mode === "back") return this.reached >= this.facts.plays.length && !this.link.s.meta?.run?.next;
     return (this.over || this.off) && this.plays.length === this.facts.plays.length;
   }
   /** The time the screen's drawn at: a play comes due between two looks at ESPN. */
@@ -227,7 +230,8 @@ export class Together extends Alone {
     if (!run?.list) return;
     const sig = `${run.list.length}:${this.averages.length}`;
     if (!this.costs || this.costsOf !== sig) (this.costs = costsOf(this.facts.plays, run.list.map((x) => promptOf(x.body)))), (this.costsOf = sig);
-    const to = this.link.s.meta?.ended ? this.facts.plays.length : reachedAt(run, this.link.s.calls, this.facts.plays, this.costs, this.at(now));
+    // Ended early, it stops where it was: what was still open counts for nobody.
+    const to = reachedAt(run, this.link.s.calls, this.facts.plays, this.costs, Math.min(this.at(now), this.link.s.meta?.ended ?? Infinity));
     if (to === this.reached) return;
     this.reached = this.saved.upTo = to;
     this.playAt = now;
@@ -279,6 +283,7 @@ export class Together extends Alone {
 
   protected step(now: number) {
     this.resend();
+    if (this.stopped) return void ((this.up = null), this.finish());
     this.name(now);
     if (this.gone != null) this.back2(now);
     const up = this.up;
@@ -333,7 +338,6 @@ export class Together extends Alone {
     return this.shown(c.t, now) && this.at(now) < this.till(c) - 800;
   }
   private over_(now: number): boolean {
-    if (this.link.s.meta?.ended && this.mode === "live") return true;
     if (!this.ended) return false;
     return this.mode === "back" ? now - this.playAt >= BEAT_MS : this.off || this.drawn(now).length === this.facts.plays.length;
   }

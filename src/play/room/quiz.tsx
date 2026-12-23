@@ -128,7 +128,7 @@ export function Trivia({ z, small, onPick }: { z: Quizzing; small: boolean; onPi
         {right && <Tick className={`absolute -top-1.5 ${i ? "-left-1.5" : "-right-1.5"}`} />}
       </span>
       <span className="min-w-0 flex-1">
-        <b className={`type-caption block truncate leading-none ${a.label.length > 7 ? "gl-17" : "gl-22"}`}>{a.label}</b>
+        <b className={`type-caption block truncate leading-none ${a.label.length > 7 ? "gl-17 max-[359px]:text-[15px]!" : "gl-22 max-[359px]:text-[18px]!"}`}>{a.label}</b>
         {over && (
           <span className={`gl-roll mt-1.5 flex items-baseline gap-2 whitespace-nowrap leading-none ${i ? "justify-end" : ""}`}>
             <b className="type-num gl-22 leading-none">{a.n}</b>

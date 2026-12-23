@@ -45,7 +45,7 @@ export function End({ game: g, now, me, next, onAgain, onDoor, note }: { /** Sai
           {!level && <span className="gl-44 mt-1.5 block">wins {what}</span>}
         </h1>
         <p className="mt-3 text-body font-semibold text-white/85" data-final={final.join("-")}>
-          {g.off ? "Called off" : "Final"}: {away.short} {final[0]}, {home.short} {final[1]}
+          {g.off ? "Called off" : g.stopped ? "Ended early" : "Final"}: {away.short} {final[0]}, {home.short} {final[1]}
         </p>
         {note && (
           <p role="status" data-end-note className="mt-2 text-body-small font-semibold text-white/85">
@@ -56,6 +56,8 @@ export function End({ game: g, now, me, next, onAgain, onDoor, note }: { /** Sai
           {STAND.map((s) => {
             const r = table[s.at];
             if (!r) return null;
+            // Level with somebody is on the same step as them.
+            const h = STAND.find((x) => x.at === (s.at && table[1]?.place === r.place ? 1 : s.at))!.h;
             return (
               <div key={s.at} className="flex min-w-0 flex-1 flex-col items-center overflow-hidden pt-1.5" style={s.at ? undefined : { flex: 1.35 }}>
                 <span className="gl-rise flex w-full flex-col items-center" style={{ animationDelay: `${s.delay}ms` }}>
@@ -63,7 +65,7 @@ export function End({ game: g, now, me, next, onAgain, onDoor, note }: { /** Sai
                     <Pet id={r.who} size={s.face} />
                   </span>
                   {s.at > 0 && <b className="mt-2.5 max-w-full truncate text-body font-bold">{name(r)}</b>}
-                  <span className={`mt-2 flex w-full flex-col items-center bg-[rgba(6,8,12,.5)] pt-2.5 ${s.at ? "" : "mt-3 shadow-[inset_0_3px_0_#fff]"}`} style={{ height: s.h + 44 }}>
+                  <span className={`mt-2 flex w-full flex-col items-center bg-[rgba(6,8,12,.5)] pt-2.5 ${s.at ? "" : "mt-3 shadow-[inset_0_3px_0_#fff]"}`} style={{ height: h + 44 }}>
                     <b className={s.at ? "type-num gl-30" : "type-score gl-44"}>{r.bank}</b>
                   </span>
                 </span>
@@ -73,7 +75,7 @@ export function End({ game: g, now, me, next, onAgain, onDoor, note }: { /** Sai
         </div>
         <p className="mt-3 flex min-h-[58px] items-center gap-3 border-t-[3px] border-white bg-[rgba(6,8,12,.55)] px-3" data-came-in={you.place ?? ""}>
           <Pet id={YOU} size={34} />
-          <b className="gl-20 min-w-0 flex-1 font-bold leading-tight">{!played ? (g.room ? "You watched this one" : "You let them all go by") : you.place === 1 ? "That’s you" : you.place ? `You came ${ordinal(you.place)} of ${table.length}` : "Everyone finished level"}</b>
+          <b className="gl-20 min-w-0 flex-1 font-bold leading-tight">{!played ? (g.room ? "You watched this one" : "You let them all go by") : you.place === 1 ? "That’s you" : you.place ? `${table.some((r) => !r.you && r.place === you.place) ? "You tied for" : "You came"} ${ordinal(you.place)} of ${table.length}` : "Everyone finished level"}</b>
           {you.place !== 1 && (
             <b className="type-num gl-30" data-final-bank>
               {you.bank}
