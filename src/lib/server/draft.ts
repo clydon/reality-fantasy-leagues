@@ -268,7 +268,7 @@ export async function lockBlindFor(a: DraftActor, leagueId: string, playerId: un
       // A part of the game (docs/PLAN-make-a-game.md step 1b): picks close when the part begins, at the picker's moment (behind
       // live, their clock's; on their word, never later than now). Asked first: once it has begun the pool's revealed (withLeagueLock:
       // revealAtClose), and that's why.
-      if (await partBegunBy(client, s, moveMoment(at))) throw new HttpError(409, "That part of the game has begun: picks closed when it did");
+      if (await partBegunBy(client, s, moveMoment(at), a.user.id)) throw new HttpError(409, "That part of the game has begun: picks closed when it did");
       const problem = StateLogic.BlindDraftLogic.validateSubmission(s, playerId, castawayIds as string[]);
       if (problem) throw new HttpError(400, problem);
       if (StateLogic.BlindDraftLogic.hasLocked(s, playerId)) throw new HttpError(400, "Already locked in — withdraw first to change your picks");

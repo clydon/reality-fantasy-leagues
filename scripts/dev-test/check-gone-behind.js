@@ -4,11 +4,17 @@
 // (docs/design-round/live-test-2026-12-22.md on redesign-sports) found each of these on real games. Its parts:
 //   behind    alex (shows scores) watches live, then puts his clock back to the 1st quarter: nothing past it on any screen, on a second
 //             phone of his that had it up live either; live again, it's all back
+//   holder    sam, who holds scores, jumps to live (which shows the score to his account), then puts his clock back: held again everywhere, on
+//             his other phone too, left open or opened again. Only what's shown goes back: a pick, a draft, a call of the couch's and one of
+//             the app's that live had closed to him stay closed at his earlier moment, and a game at his own pace stays counted as watched;
+//             what live hadn't told him yet is still his to answer when he gets there
+//   asked     sam asks for the score from a card and then watches from the start: held again. The game seen to its end, going back to a moment
+//             of it from the recap hides nothing
 //   welcome   alex walks off mid-game with his clock running; the game ends. Opening the watch along again, nothing's told while Welcome
 //             back asks: his place stays where he left it, the game isn't counted as shown; Back where you left off goes on from there. By the
 //             three ways back: opened again, the app brought back up with it still there, and another phone of his opened straight to it
 //
-//   BASE=http://localhost:3041 node scripts/dev-test/check-gone-behind.js [--part=behind,welcome] [--sport=nfl|nba|nhl] [--into=95]
+//   BASE=http://localhost:3041 node scripts/dev-test/check-gone-behind.js [--part=behind,holder,asked,welcome] [--sport=nfl|nba|nhl] [--into=95]
 //        [--out=<dir>] [--keep]
 //
 // Needs the app at BASE running this checkout under `next dev` (the stand-in ESPN is read through a header) and a local database. Rows: the
@@ -22,10 +28,14 @@ const { Pool } = require("pg");
 const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const live = require("./sport-live-fixture");
+const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
+const { promptsOf, opened } = jiti("../../src/lib/sports/call-prompt.ts");
+const { windowOpenedAt } = jiti("../../src/lib/sports/window.ts");
+const { sportOf } = jiti("../../src/lib/sports/index.ts");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
-const PARTS = arg("part", "behind,welcome").split(",");
+const PARTS = arg("part", "behind,holder,asked,welcome").split(",");
 const SPORT = arg("sport", "nfl");
 const INTO = Number(arg("into", "95"));
 const OUT = arg("out", path.join(os.tmpdir(), "check-gone-behind"));
@@ -47,7 +57,21 @@ const until = async (f, ms = 20_000) => {
   let world = null;
   const phones = [];
   try {
-    world = await live.up(pool, { into: INTO, sport: SPORT, also: ["squares"] });
+    const holder = PARTS.includes("holder");
+    world = await live.up(pool, {
+      into: INTO,
+      sport: SPORT,
+      also: ["squares", ...(holder ? [{ game: "short", pace: "own" }] : [])],
+      // Sam in the Pick'em with the home side, and in the draft at its own pace.
+      before: !holder ? null : async (w) => {
+        const me = await api({ user: fixture.username("sam"), pass: fixture.PASSWORD, headers: w.headers });
+        for (const id of [w.leagueId, w.also[1].leagueId]) {
+          const code = (await pool.query("SELECT join_code FROM leagues WHERE id = $1", [id])).rows[0].join_code;
+          const j = await me.call("POST", "/api/leagues/join", { code });
+          if (j.status !== 200) throw new Error(`sam didn't join: ${j.status} ${JSON.stringify(j.body).slice(0, 200)}`);
+        }
+      },
+    });
     const E = world.event;
     const L = world.league;
     const as = async (who) => api({ user: fixture.username(who), pass: fixture.PASSWORD, headers: world.headers });
@@ -173,6 +197,208 @@ const until = async (f, ms = 20_000) => {
       const now2 = scoreAt(world.replay.at());
       check(says(back.strip, now2) && says(back.card, now2), `live again: back at once (${now2.join(" to ")})`, [back.strip, back.card.slice(0, 120)]);
       check(b.errors.length === 0, "behind: no page errors", b.errors.slice(0, 3));
+      await b.close();
+      // A first time in, straight onto his own clock: he shows scores, but live never told him the game, so nothing's closed to him.
+      await fresh(alexId);
+      const c = await phone("alex");
+      await c.page.goto(`${BASE}/home`, { waitUntil: "load" });
+      await c.page.locator(`[data-bug="${E}"]`).first().waitFor({ timeout: 40_000 }).catch(() => {});
+      await c.page.goto(watch(c), { waitUntil: "load" });
+      await c.page.locator('[data-play="watch-from"]').click({ timeout: 40_000 });
+      await until(async () => (await placeOf(alexId))?.place?.mode === "synced");
+      const first = (await placeOf(alexId))?.place;
+      check(first?.mode === "synced" && !first.seen, "behind from the start, never live: nothing's closed to him", first);
+      await c.close();
+    }
+
+    if (holder) {
+      const samId = await idOf("sam");
+      await fresh(samId);
+      const plays = sportOf(L).timeline(world.replay.summary).filter((x) => !x.final && x.at);
+      const T = (x) => Date.parse(x.at);
+      const couch = world.couchId;
+      const own = world.also[1];
+      // Alex makes a call on the next drive, live; then that drive's begun, and live's a minute and a half into it.
+      const x0 = world.replay.at();
+      const after = plays.filter((x) => T(x) <= x0 && x.unit).at(-1);
+      const drive = { from: { kind: "next-unit", after: after.id }, to: { kind: "unit" } };
+      const team = world.home.short;
+      const makeOf = (part) => ({ kind: "call", stat: "", call: "drive", ofName: team, part, words: { label: `${team}' next drive`, in: `on the ${team}' next drive`, the: `the ${team}' next drive`, closes: "at the drive's first snap" } });
+      const made = await alex.call("POST", `/api/sports/start?couch=${couch}`, { game: "make", tell: false, league: L, team: world.home.id, games: [E], only: true, make: makeOf(drive) });
+      if (made.status !== 200) throw new Error(`alex's call: ${made.status} ${JSON.stringify(made.body).slice(0, 200)}`);
+      const code = (await pool.query("SELECT join_code FROM leagues WHERE id = $1", [made.body.leagueId])).rows[0].join_code;
+      await sam.call("POST", "/api/leagues/join", { code });
+      const began = windowOpenedAt(plays, drive);
+      world.replay.set(began + 90_000);
+      const call = (at) => sam.call("POST", `/api/seasons/${made.body.seasonId}/answers?league=${made.body.leagueId}`, { episode: made.body.from, answers: { call: "yes" }, ...(at ? { at } : {}) });
+      const pick = (side) => sam.call("POST", `/api/sports/call?couch=${couch}`, { league: L, event: E, team: world.home.id, side });
+      const locks = async () => (await sam.call("GET", `/api/sports/shown?event=${E}`)).body.games?.length;
+      check((await locks()) === 1, "holder: before, the draft at his own pace waits for him to watch", await locks());
+
+      const other = await phone("sam");
+      const stripOf = async (b) => (await b.page.locator(`[data-bug="${E}"]`).first().getAttribute("aria-label").catch(() => null)) ?? "not on it";
+      const b = await phone("sam");
+      const p = b.page;
+      await p.goto(watch(b), { waitUntil: "load" });
+      await p.locator('[data-watch-other="live"]').click({ timeout: 40_000 });
+      await p.locator("[data-watch-show]").click();
+      // His game at his own pace asks first: showing it counts it as watched there.
+      const asks = await p.locator("[data-show-ask-show]").waitFor({ timeout: 15_000 }).then(() => true, () => false);
+      check(asks, "holder: jumping to live asks first, for the game at his own pace");
+      await p.waitForTimeout(700);
+      if (asks) await p.locator("[data-show-ask-show]").click();
+      await p.locator('[data-sport-clock="live"]').waitFor({ timeout: 20_000 });
+      check(await until(() => shownBy(samId)), "holder: live, and the score's shown to his account");
+      check(await until(async () => (await locks()) === 0), "holder: the game at his own pace counts it as watched", await locks());
+      const now = scoreAt(world.replay.at());
+      await other.page.goto(`${BASE}/home`, { waitUntil: "load" });
+      await other.page.locator(`[data-bug="${E}"]`).first().waitFor({ timeout: 40_000 });
+      check(await until(async () => says(await stripOf(other), now)), `holder: his other phone says ${now.join(" to ")} too`, await stripOf(other));
+      const closed = await call(null);
+      check(closed.status === 409, "holder: live, the couch's call on the drive that's begun is closed to him", [closed.status, closed.body?.error]);
+
+      // Behind: the 1st quarter's 9:00.
+      await p.locator("[data-sport-sync]").click();
+      await p.waitForTimeout(1200);
+      await p.locator('[data-sport-period="1"]').click();
+      await p.locator("[data-sport-clock-input]").pressSequentially("900");
+      await p.locator("[data-sport-clock-set]").click();
+      await p.locator('[data-sport-clock="synced"]').waitFor({ timeout: 10_000 });
+      check(await until(async () => !(await shownBy(samId)) && (await placeOf(samId))?.place?.mode === "synced"), "holder: behind, his account holds the score again", (await placeOf(samId))?.place);
+      const turned = (await placeOf(samId)).place;
+      check(turned.seen >= began && turned.seen <= world.replay.at(), "holder: and keeps how far live had told him", turned);
+      const behind = await screens(b, "7-holder-behind");
+      for (const [k, t] of Object.entries(behind)) check(!says(t, now), `holder: behind, ${k} says nothing of the live score`, t.slice(0, 300));
+      // His other phone, left open the whole time: brought back up, it holds it; opened again too.
+      const bring = () =>
+        other.page.evaluate(() => {
+          for (const h of [true, false]) {
+            Object.defineProperty(document, "visibilityState", { configurable: true, get: () => (h ? "hidden" : "visible") });
+            document.dispatchEvent(new Event("visibilitychange"));
+          }
+        });
+      check(says(await stripOf(other), now), "holder: his other phone, left open, still had it");
+      await other.page.waitForTimeout(61_000);
+      await bring();
+      check(await until(async () => !says(await stripOf(other), now), 15_000), "holder: brought back up, it holds it too", await stripOf(other));
+      await other.page.reload({ waitUntil: "load" });
+      await other.page.locator(`[data-bug="${E}"]`).first().waitFor({ timeout: 40_000 });
+      await other.quiet(900, 20_000);
+      check(!says(await stripOf(other), now), "holder: opened again, the same", await stripOf(other));
+
+      // Only what's shown goes back: nothing live had closed to him opens again at his earlier moment.
+      const early = x0 + 10_000;
+      const again = await call(early);
+      check(again.status === 409, "holder: the couch's call on that drive, answered from before it: refused", [again.status, again.body?.error]);
+      const mine = await sam.call("POST", `/api/sports/start?couch=${couch}`, { game: "make", tell: false, league: L, team: world.home.id, games: [E], only: true, make: makeOf(drive), at: early });
+      check(mine.status === 409, "holder: a call of his own on it: refused", [mine.status, mine.body?.error]);
+      const side = await pick(world.away.id);
+      check(side.status === 409, "holder: his pick of who wins: refused, as from kickoff", [side.status, side.body?.error]);
+      const room = (await sam.call("GET", `/api/seasons/${own.seasonId}/draft?couch=${couch}`)).body.games?.find((g) => g.leagueId === own.leagueId);
+      const free = (room?.cast ?? []).find((f) => !(room.owners?.[f.id] ?? []).length);
+      const drafted = await sam.call("POST", `/api/seasons/${own.seasonId}/draft`, { leagueId: own.leagueId, action: "pick", castawayId: free?.id ?? "x", n: (room?.made ?? 0) + 1 });
+      check(drafted.status >= 400, "holder: a draft pick: refused", [drafted.status, drafted.body?.error]);
+      check((await locks()) === 0, "holder: the game at his own pace still counts it as watched", await locks());
+      if (L.startsWith("football/")) {
+        const sides = [world.away, world.home].map((t) => ({ id: t.id, short: t.short, abbr: t.abbreviation }));
+        const plan = promptsOf({ league: L, plays, sides, total: 47.5, homeBy: 3, projections: [], people: [], injuries: [], calls: [] }).filter((x) => x.odds);
+        const answer = (x, moment) => sam.call("POST", `/api/sports/midgame?couch=${couch}`, { league: L, event: E, play: x.id, at: x.at, make: x.make, answer: Object.keys(x.odds)[0], moment });
+        const upTo = (t) => plays.filter((x) => T(x) <= t);
+        const told = plan.filter((x) => opened(upTo(turned.seen), x.make.part)).at(-1);
+        const later = plan.find((x) => x.at > turned.seen && x.odds);
+        const no = await answer(told, told.at + 9000);
+        check(no.status === 409, `holder: one of the app's that live had settled (${told.text}), at the break he's back at: refused`, [no.status, no.body?.error]);
+        // The same answer with nothing known of what live had told him goes in: it's that, and nothing else, that refuses it.
+        await pool.query("UPDATE sports_places SET place = place - 'seen' WHERE user_id = $1 AND game_id = $2", [samId, E]);
+        const without = await answer(told, told.at + 9000);
+        await pool.query("UPDATE sports_places SET place = place || jsonb_build_object('seen', $3::numeric) WHERE user_id = $1 AND game_id = $2", [samId, E, turned.seen]);
+        await pool.query("DELETE FROM midgame_calls WHERE couch_id = $1", [couch]);
+        check(without.status === 200, "holder: (that's the one thing that refuses it)", [without.status, without.body?.error]);
+        // Nor is he asked it; live's gone on by the time he gets to one it hadn't told him, and that one's his.
+        world.replay.set(later.at + 12 * MIN);
+        const at = async (t) => {
+          await p.goto(`${BASE}/offline.html`);
+          await p.evaluate(([k, c]) => localStorage.setItem(k, JSON.stringify(c)), [`gys-sport-clock:${L}:${E}`, { mode: "synced", at: t, wall: Date.now(), running: true }]);
+          await p.goto(watch(b), { waitUntil: "load" });
+          await p.locator('[data-sport-clock="synced"]').waitFor({ timeout: 40_000 });
+        };
+        const PLATE = "[data-mid-plate] [data-mid-ask], [data-mid-row] [data-mid-ask]";
+        await at(told.at - 4000);
+        const asked = await p.locator(PLATE).first().waitFor({ timeout: 22_000 }).then(() => true, () => false);
+        check(!asked, "holder: at that break again, the app doesn't ask it");
+        await p.screenshot({ path: path.join(OUT, "7-holder-told-break.png") });
+        await at(later.at - 4000);
+        const asks2 = await p.locator(PLATE).first().waitFor({ timeout: 45_000 }).then(() => true, () => false);
+        check(asks2, "holder: at the first break live hadn't told him, it does");
+        await p.screenshot({ path: path.join(OUT, "7-holder-next-break.png") });
+        const yes = await answer(later, later.at + 9000);
+        check(yes.status === 200, "holder: and it's his to answer", [yes.status, yes.body?.error]);
+        check(!(await shownBy(samId)), "holder: nothing shown by any of it");
+      }
+      // Live again: asked, as the first time, and it's all back.
+      await p.locator("[data-sport-sync]").click({ timeout: 40_000 });
+      await p.waitForTimeout(1200);
+      await p.locator("[data-sport-live]").click();
+      await p.waitForTimeout(800);
+      if (await p.locator("[data-sport-live-go]").waitFor({ timeout: 2000 }).then(() => true, () => false)) await p.locator("[data-sport-live-go]").click();
+      await p.locator('[data-sport-clock="live"]').waitFor({ timeout: 10_000 });
+      check(await until(() => shownBy(samId)), "holder: live again, shown to his account again");
+      const back = await screens(b, "8-holder-live-again");
+      const now2 = scoreAt(world.replay.at());
+      check(says(back.strip, now2) && says(back.card, now2), `holder: and back on the cards (${now2.join(" to ")})`, [back.strip, back.card.slice(0, 120)]);
+      check(b.errors.filter((e) => !/409|400/.test(e)).length === 0, "holder: no page errors", b.errors.slice(0, 3));
+      await other.close();
+      await b.close();
+    }
+
+    if (PARTS.includes("asked")) {
+      const samId = await idOf("sam");
+      // The score asked for from a card, never live; then from the start on his own clock: held again, and what it had told him stays closed.
+      await fresh(samId);
+      await sam.call("POST", "/api/sports/shown", { league: L, event: E });
+      const c = await phone("sam");
+      await c.page.goto(watch(c), { waitUntil: "load" });
+      await c.page.locator('[data-play="watch-from"]').click({ timeout: 40_000 });
+      check(await until(async () => !(await shownBy(samId)) && (await placeOf(samId))?.place?.mode === "synced"), "asked from a card, then watched from the start: held again", (await placeOf(samId))?.place);
+      check((await placeOf(samId))?.place?.seen > Date.now() - 2 * MIN, "asked: all of it so far stays told", (await placeOf(samId))?.place);
+      check(await until(() => c.page.evaluate((e) => (JSON.parse(localStorage.getItem(`gys-sport-left:${e}`) ?? "{}").seen ?? 0) > 0, E)), "asked: which his phone knows too");
+      await c.close();
+      // Going behind, a phone says where it was live and then where it is, one on the other's heels: whichever lands first, he's behind.
+      let left = 0;
+      for (let i = 0; i < 40; i++) {
+        const wall = Date.now();
+        const at = (mode, w) => sam.call("POST", "/api/sports/places", { game: "zt-order", league: L, place: { wall: w, moment: 1000 + i, words: "Q1 9:00", mode, running: true }, clock: { mode: "live" }, ...(mode === "synced" ? { behind: "live" } : {}) });
+        await Promise.all([at("live", wall), at("synced", wall + 2)]);
+        if ((await pool.query("SELECT place->>'mode' AS mode FROM sports_places WHERE user_id = $1 AND game_id = 'zt-order'", [samId])).rows[0]?.mode !== "synced") left++;
+        await sam.call("POST", "/api/sports/places", { game: "zt-order", league: L, place: null });
+      }
+      check(left === 0, "the two sent together, forty times: never left live", `${left} of 40`);
+      // Seen to its end, live; back to a moment of it from the recap is seeing it again: nothing's hidden for it.
+      await fresh(samId);
+      await sam.call("POST", "/api/sports/shown", { league: L, event: E });
+      world.replay.set(world.last + 5 * MIN);
+      const b = await phone("sam");
+      const p = b.page;
+      await p.goto(`${BASE}/offline.html`);
+      await p.evaluate(([k, x]) => localStorage.setItem(k, JSON.stringify(x)), [`gys-sport-clock:${L}:${E}`, { mode: "live" }]);
+      await p.goto(watch(b), { waitUntil: "load" });
+      const row = p.locator('[data-recap-item="score"]').nth(1);
+      await row.waitFor({ state: "attached", timeout: 60_000 });
+      await row.evaluate((e) => e.click());
+      const from = p.locator("[data-recap-watch]").first();
+      await from.waitFor({ state: "attached", timeout: 10_000 });
+      await from.evaluate((e) => e.click());
+      await p.locator('[data-sport-clock="synced"]').waitFor({ timeout: 10_000 });
+      check(await until(async () => (await placeOf(samId))?.place?.mode === "synced"), "seen to its end, back at a moment of it", (await placeOf(samId))?.place);
+      await p.waitForTimeout(1500);
+      check(await shownBy(samId), "seen to its end: that hides nothing");
+      check((await placeOf(samId))?.place?.seen > Date.now() - 2 * MIN, "seen to its end: and nothing of it is his to answer again", (await placeOf(samId))?.place);
+      await p.goto(`${BASE}/home`, { waitUntil: "load" });
+      await p.locator(`[data-bug="${E}"]`).first().waitFor({ timeout: 40_000 }).catch(() => {});
+      await b.quiet(900, 20_000);
+      const strip = (await p.locator(`[data-bug="${E}"]`).first().getAttribute("aria-label").catch(() => null)) ?? "not on it";
+      check(strip === "not on it" || says(strip, scoreAt(world.last)), `seen to its end: his strip isn't holding it (${scoreAt(world.last).join(" to ")})`, strip);
+      check(b.errors.length === 0, "asked: no page errors", b.errors.slice(0, 3));
       await b.close();
     }
 

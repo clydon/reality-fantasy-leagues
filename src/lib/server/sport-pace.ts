@@ -56,12 +56,14 @@ export async function keepSportPace(client: PoolClient, leagueId: string, state:
     );
     // Round e3x: the weeks the game now counts as watched are their games' scores shown too (the spoiler shield: sports/held.ts), so
     // the league's Games tab never holds a score as "Hidden" beside the game's own points for it (a seat moved on by the honour window).
+    // Not one they've put their clock behind on: it waits for them till they get there (sports/places.ts setPlace).
     await client.query(
       `INSERT INTO sports_shown (user_id, league, event_id)
        SELECT DISTINCT m.user_id, e.league, e.event_id
          FROM league_memberships m JOIN leagues l ON l.id = m.league_id ${LEAGUE_SEASON_JOIN}
          JOIN season_events e ON e.season_id = ss.id AND e.episode <= m.results_seen_through
         WHERE m.league_id = $1 AND m.player_id = ANY($2::text[]) AND m.results_seen_through IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM sports_places p WHERE p.user_id = m.user_id AND p.game_id = e.event_id AND p.place->>'mode' = 'synced' AND p.updated_at > now() - interval '3 days')
         ORDER BY 1, 2, 3
        ON CONFLICT (user_id, league, event_id) DO NOTHING`,
       [leagueId, seats]
