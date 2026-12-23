@@ -78,6 +78,18 @@ greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the 
 parts (2026-12-21, tonight-motion): the story is with the main session and the user.** On release: Survivor 51's Goes by for Danny Kilby and
 Thien An Nguyen on the desk. [M · redesign]
 
+**840 to 849. Should each of these screens exist, and where?** (2026-12-23; [STRUCTURE-AUDIT.md](STRUCTURE-AUDIT.md) has the verdicts, how often each is opened, and the reasons; drawn: https://claude.ai/artifact/E57aBZ7oa5v2cFAKJDUHNj). **840 to 847 wait on the user's pick; nothing is built.** In the order to build:
+- **840. Tonight stops at last time:** what's under the recap card is whole on Episodes and Castaways; trivia to Games; one row for the talk (the talk round's). [M · redesign]
+- **841. A show's Games tab is a line a game,** the one that needs you open; three or fewer stay cards; "Quick ones for Episode 9" unfolded. Takes PERSONA-PASS 16. [M · redesign]
+- **842. An episode is told in one place:** the older episode page, Previously on and Results go; Episodes you've watched and Where everyone is are one sheet. Takes PERSONA-PASS 20. [M · redesign]
+- **843. A face opens the same card everywhere,** opened on what was tapped; an athlete's too, with their position's line. Takes PERSONA-PASS 15 and 21. [L · redesign]
+- **844. A league's week holds your games:** Week · Standings · Players · Chat; the league's Games tab goes. Changes the tabs approved on December 6. Takes PERSONA-PASS 9 and 18. [L · redesign]
+- **845. Who's the best of us is one page** behind the couch's name. The user says whether winning or joining in leads. Takes PERSONA-PASS 23. [M · redesign]
+- **846. The TV guide goes away** into the new Home's week (`home-below`: altogether under way 1; behind the TV button under way 2). Takes PERSONA-PASS 13. [M · redesign]
+- **847. Running a game is one page,** after the scoring round: Games you run and Results go. [M · redesign]
+- **848. The small ones that need no pick:** Join and Let in on the bell's own row (PERSONA-PASS 17); one name for Get the results; a number on a draft's faces (24); one bingo card (19); faces before the filters (22); Getting it ready as one line. [S each]
+- **849. The small faults seen on the way, and what nothing reaches,** both listed at the foot of STRUCTURE-AUDIT.md. The worst: the bell's "X started a poll" opens a page with no poll on it. [S · fixes]
+
 **700 to 709. The whole app walked as two people: what it left** (2026-12-23; [PERSONA-PASS.md](PERSONA-PASS.md) has the ranked list, the scores and the proof). Create a game's own list is
 [create-a-game-verdict.md](design-round/create-a-game-verdict.md), with the Games session.
 - **700. The yellow button for somebody who hasn't watched yet: built** (2026-12-23, branch `persona-pass`, not released; [design-round/partway-spec.md](design-round/partway-spec.md)). Watch Episode 8 leads, or the move due before it, and "I've seen it" is beside it, smaller, on Tonight, the line
