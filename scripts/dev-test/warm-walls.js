@@ -8,6 +8,7 @@
 //
 //   node scripts/dev-test/warm-walls.js --tgz=<release> --db=restore_<name> [--slow=3.2] [--memory=865] [--port=3153] [--nobody=20] [--minutes=6] [--visits=3] [--asked=5]
 //
+// --quiet (with --asked): the server told WHAT_IFS=quiet, so what somebody asks for waits till they've gone.
 // --asked=<n>: instead, the replays somebody asks for by opening Games (made whoever's about): Home opened n times while one's being played and n times
 // in the rest between two, turn about, on one server. It fails if a replay costs Home more than a second.
 //
@@ -23,6 +24,7 @@ const { Client } = require("pg");
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? "").split("=").slice(1).join("=") || d;
 const [TGZ, DB] = [arg("tgz", ""), arg("db", "")];
 const [SLOW, MEMORY, PORT, NOBODY, MINUTES, VISITS, ASKED] = [["slow", 3.2], ["memory", 865], ["port", 3153], ["nobody", 20], ["minutes", 6], ["visits", 3], ["asked", 0]].map(([k, d]) => Number(arg(k, d)));
+const QUIET = process.argv.includes("--quiet");
 const url = new URL(process.env.AUTH_DATABASE_URL);
 if (!TGZ || !/^restore_\w+$/.test(DB) || !/^(localhost|127\.0\.0\.1)$/.test(url.hostname)) throw new Error("--tgz and --db=restore_<name>, on this machine");
 url.pathname = `/${DB}`;
@@ -95,7 +97,7 @@ async function up(env) {
     };
     if (ASKED) {
       await stale();
-      await up({});
+      await up({ ...(QUIET ? { WHAT_IFS: "quiet", WHAT_IF_NOBODY_MS: NOBODY * 1000 } : {}) });
       await warmed();
       const [{ season, couch }] = await q(
         `SELECT f.season_id AS season, (SELECT couch_id FROM couch_members WHERE user_id = $1 AND role <> 'viewer' ORDER BY joined_at LIMIT 1) AS couch
@@ -107,6 +109,21 @@ async function up(env) {
       const ask = () => fetch(`${BASE}/api/seasons/${season}/what-ifs?couch=${couch}`, { headers: { cookie } }).then((r) => r.json());
       const asked = await ask();
       console.log(`      Games opened: ${asked.kinds?.length} kinds in, more on their way: ${asked.making}`);
+      if (QUIET) {
+        // Asked for, and not a thing made while they're about; made once they've gone.
+        check(asked.making === false, "Games doesn't say they'll be here in a minute");
+        const looks = [];
+        let seen = 0;
+        for (const end = Date.now() + 60_000; Date.now() < end; await wait(1500)) {
+          looks.push(await home());
+          if (now().playing) seen++;
+        }
+        check(seen === 0 && looks.every((x) => x.ok), "nothing's made while they're about", `${looks.length} looks, the middle one ${mid(looks.map((x) => x.ms))} ms`);
+        let n = 0;
+        for (const end = Date.now() + 240_000; Date.now() < end && n < 2; await wait(3000)) n = (await q("SELECT count(*)::int AS n FROM what_ifs"))[0].n;
+        check(n >= 2, "and once they've gone, they are", `${n} in`);
+        return;
+      }
       const [during, between] = [[], []];
       const stopAt = Date.now() + 15 * 60_000;
       while (during.length < ASKED && Date.now() < stopAt) {
