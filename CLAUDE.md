@@ -2,7 +2,7 @@
 
 # Reality Fantasy Leagues
 
-Read `README.md` first for full architecture/history. This started as a proof-of-concept spike
+Read `README.md` first: the map of the code and the app's words (its history is `docs/archive/README-until-2026-12-23.md`). This started as a proof-of-concept spike
 validating the React/Next.js direction recommended in the separate `SurvivorDraft` repo's
 `docs/ARCHITECTURE.md`, but **it has since become the real product** — it now has its own
 standalone backend (Next.js API routes under `src/app/api/*`, its own Postgres database) and makes

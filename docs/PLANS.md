@@ -135,7 +135,7 @@ Built, then replaced, or overtaken before being built. Each Status line names wh
 ## Working references
 
 Current, and worth reading for their area:
-- **Product and design:** `README.md` (architecture and history), `PRODUCT.md`, `DESIGN.md`,
+- **Product and design:** `README.md` (the map of the code), `PRODUCT.md`, `DESIGN.md`,
   [ARCHETYPES.md](ARCHETYPES.md), [APP-REVIEW-DESIGN-BRIEF.md](APP-REVIEW-DESIGN-BRIEF.md),
   [DESIGN-PROCESS.md](DESIGN-PROCESS.md), [DESIGN-ROUND-PACKET.md](DESIGN-ROUND-PACKET.md).
 - **Hosting:** [HOSTING.md](HOSTING.md) (behind for 2026-11-16 to 11-19: BACKLOG 154).

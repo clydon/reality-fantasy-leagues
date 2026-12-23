@@ -303,7 +303,7 @@ is a row a person: the face and whole name at the left, which stay as the rounds
 the board is yellow only on your own turn. Past six people the palette repeats, so nobody is known by colour alone.
 
 ### Plates and tags
-`CaptionPlate` (classic's, re-exported): a tag cut on the forward slant, then the plate. The plate is the lifted surface (#1e2534). Tags: chyron (now, yours to do), live (out), good (safe, won), quiet (informational, `bg-quiet-tag`). Plates are for single moments, never list items. Small caps chips (a game's twists) are the quiet tag at 2px corners.
+`CaptionPlate` (`src/new/ui/caption-plate.tsx`): a tag cut on the forward slant, then the plate. The plate is the lifted surface (#1e2534). Tags: chyron (now, yours to do), live (out), good (safe, won), quiet (informational, `bg-quiet-tag`). Plates are for single moments, never list items. Small caps chips (a game's twists) are the quiet tag at 2px corners.
 
 ### Switches, choices and asks
 `src/new/settings/controls.tsx`, Your settings' grammar and every settings page's: a group is a 19px italic caps heading over one

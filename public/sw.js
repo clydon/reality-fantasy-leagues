@@ -11,8 +11,10 @@
 // It also receives Web Push messages (sent by src/lib/server/push-core.js) and opens the right page
 // when one is tapped -- see the push/notificationclick handlers at the bottom.
 //
+// And it brings along a tab left open since before the older design came out (December 2026): see the fetch handler.
+//
 // Bump VERSION when this file's behaviour, offline.html or the precached icons change.
-const VERSION = "v5";
+const VERSION = "v7";
 const CACHE = `rfl-offline-${VERSION}`;
 const PRECACHE = ["/offline.html", "/icons/icon-192.png"];
 
@@ -32,6 +34,21 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
+  // Only a page of the older design asks for this, every 15 seconds, and its server is gone: that tab would sit on yesterday's results for
+  // ever, each tap an error. Loading its own address again, with the game it was on, opens the page that does its job now
+  // (src/lib/old-addresses.ts). For taking out once nobody can have such a tab open: a few weeks.
+  const old = /^\/api\/leagues\/([^/]+)\/state$/.exec(new URL(req.url).pathname);
+  if (old && event.clientId) {
+    event.waitUntil(
+      self.clients.get(event.clientId).then((tab) => {
+        if (!tab || !("navigate" in tab)) return;
+        const to = new URL(tab.url);
+        to.searchParams.set("league", old[1]);
+        return tab.navigate(to.href).catch(() => {});
+      })
+    );
+    return;
+  }
   // Only top-level page loads get the offline fallback. Everything else -- API calls, JS chunks,
   // images -- goes straight to the network untouched, so the app behaves exactly as it does without
   // a service worker whenever there IS a connection.
