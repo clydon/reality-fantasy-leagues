@@ -4462,9 +4462,10 @@ and 2 hours before its lock, with a unit test on the job's due list. [M · notif
 
 ### Cleanup
 
-**24. Remove the wiki read's leftovers.** db/wiki-sync.js has no callers, and the formats' `wiki` sections feed only it and the
-regression harness's "wiki validate". Delete them (check `roles` first), along with the `wikiReview` notification type
-(moments.js:35). Done when rulebook-golden and the unit suite pass unchanged. The wiki tables go with step C (45). [M · cleanup]
+**24. The wiki read's last leftovers.** Its episode check, the formats' wiki code and the `wikiReview` notice went on 2026-12-23 (branch
+clean-up): everything else a format feeds into came out the same, and rulebook-golden and the unit suite pass. What stays is a cast's
+staging in db/wiki-sync.js (the tapes recorder's) and the names in a stored format's `wiki` data, which nothing reads: they go with the wiki
+tables at step C (45). [S · cleanup]
 
 **36. Remove the test couch's backend.** Nothing has reached it since 2026-10-31. Its route and test-couch.ts went on 2026-12-23 (branch
 clean-up). Left, to come out together: test-players.ts, the engine lab's "your test couch", the desk's test-couch marks and Act as's

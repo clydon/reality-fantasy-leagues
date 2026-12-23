@@ -4,7 +4,7 @@
 //
 // Every format is two halves, put together by defineFormat (define.js): DATA -- exit methods, the
 // scoring catalog, wiki section names, the research checklist (checklist.js), the scoring rules
-// (rules.js) -- that could live in a database row, and CODE -- the wiki read's schema and prompt,
+// (rules.js) -- that could live in a database row, and CODE --
 // research's contradiction checks and notes -- that needs a developer. See
 // docs/PLAN-ai-generated-show-formats.md and docs/PLAN-scoring-rules-as-data.md.
 //
@@ -156,172 +156,9 @@ const impliedRules = [
   { whenExit: FINALISTS, when: { fact: 'juryVotes', equals: 0 }, award: 'zeroJuryVotes' },
 ];
 
-// ---------- wiki (db/wiki-sync.js) ----------
-
-// Scoring-event types the connector is ALLOWED to suggest. This is `events` minus `idolFound`, and
-// the omission is the point: the investigation found idol FINDS appear in neither the vote table nor
-// the episode guide (they live in per-episode prose recaps, if anywhere), so the connector has no
-// source for them. Leaving the value out of the enum makes it structurally impossible for the model
-// to emit one, which is a stronger guarantee than dropping it in validation.
+// ---------- wiki ----------
+// What's left for the old wiki read (gone 2026-10-29; its code 2026-12-23): the names stored formats and rulebooks still carry.
 const wikiEventTypes = ['individualImmunity', 'tribeImmunity', 'rewardWin', 'idolPlayed', 'zeroVotesSafe'];
-
-// Per-field confidence, which the plan asks for explicitly: "auto-suggested + high confidence for
-// exit method/tribe assignments; auto-suggested + lower confidence ... for immunity/reward winners and
-// idol plays/zero-vote safes". Carried through to the review UI so the two aren't reviewed alike.
-function episodesSchema(z) {
-  return z.object({
-    mergeEpisode: z
-      .number()
-      .int()
-      .nullable()
-      .describe(
-        "The episode number from which the cast plays as one merged group, read from the vote table's " +
-          "top header row (its columns are grouped into original/shuffled/merged spans). Null if the " +
-          "table doesn't show a merge."
-      ),
-    episodes: z.array(
-      z.object({
-        number: z.number().int().describe("Episode number as the table numbers it, starting at 1."),
-        title: z.string().nullable().describe("Episode title if given, without wiki link markup."),
-        airDate: z.string().nullable().describe("Air date exactly as printed, e.g. 'March 1, 2023'. Null if absent."),
-        postMerge: z.boolean().describe("True if this episode is at or after mergeEpisode."),
-        eliminations: z
-          .array(
-            z.object({
-              name: z
-                .string()
-                .describe(
-                  "The person's FULL name. The vote table's cells carry it in the image link target " +
-                    "(e.g. [[File:...|link=Bruce Perreault]]) even though the visible caption is just " +
-                    "the first name -- use the link target when one is present."
-                ),
-              method: z
-                .enum(exitMethods)
-                .describe(
-                  "How they left, from the Finish column: 'Nth Voted Out' -> Voted Out; 'Evacuated' -> " +
-                    "Medically Evacuated; 'Quit' -> Quit; lost a fire-making challenge -> Lost " +
-                    "Fire-Making; lost the final jury vote -> Lost Final Tribal (Jury Vote); the winner " +
-                    "-> Sole Survivor. Use Other only if none of these fit."
-                ),
-            })
-          )
-          .describe(
-            "Everyone who left the game PERMANENTLY in this episode, in the order they left. Almost " +
-              "always exactly one -- only include more than one if the Finish column explicitly marks " +
-              "more than one person as out THIS episode (a rare, explicit double/triple boot). " +
-              "Receiving votes is NOT the same as being eliminated: only the person(s) the Finish " +
-              "column actually marks as out belong here. Someone who received votes but was saved by " +
-              "an idol, a steal-a-vote, or a random-chance advantage (e.g. a 'Shot in the Dark') is " +
-              "still active -- do not list them. Do not guess based on vote counts alone."
-          ),
-        exiled: z
-          .array(z.object({ name: z.string().describe("FULL name, same rule as eliminations.") }))
-          .describe(
-            "Some seasons run an 'Exile Island'-style twist: one or more people are sent away from " +
-              "their tribe for this episode (or until a later one) WITHOUT being eliminated -- they " +
-              "stay in the game and return to a tribe later. List anyone the text identifies as " +
-              "currently exiled/away from their tribe here, NEVER in eliminations. Omit entirely if " +
-              "the season has no such twist or none is in effect this episode."
-          ),
-        groupChanges: z
-          .array(
-            z.object({
-              name: z.string().describe("FULL name, same rule as eliminations."),
-              group: z
-                .string()
-                .nullable()
-                .describe("The tribe they're on from this episode, as the table names it. Null if they no longer have one."),
-            })
-          )
-          .describe(
-            "Everyone whose tribe changes in THIS episode: a tribe swap, the merge, a new tribe formed or " +
-              "one dissolved. Who moved where comes from each person's own row in the cast table's tribe " +
-              "columns (Switched, Shuffled, Merged, ...) -- someone whose row has no entry in a column never " +
-              "joined that tribe, even if they were in the game when it formed (e.g. voted out at the merge " +
-              "before joining it). The vote grid's header spans show the episode each arrangement starts. " +
-              "Someone whose later column repeats their earlier tribe didn't move. Never list anyone's " +
-              "STARTING tribe. Empty for an episode where nobody changed tribe."
-          ),
-        events: z
-          .array(
-            z.object({
-              type: z.enum(wikiEventTypes),
-              name: z.string().describe("FULL name, same rule as eliminations."),
-              confidence: z
-                .enum(["high", "low"])
-                .describe(
-                  "'high' only when the table states this directly and unambiguously. Use 'low' for " +
-                    "anything inferred -- whether an immunity win was individual or tribal, anything " +
-                    "read via a footnote marker, and any zero-votes-safe you worked out by counting."
-                ),
-            })
-          )
-          .describe(
-            "Notable things that happened to individuals this episode. tribeImmunity/rewardWin: when a " +
-              "TRIBE wins, list every member of it. individualImmunity: post-merge individual wins only. " +
-              "idolPlayed: from the footnote marker on a vote cell. zeroVotesSafe: someone who attended " +
-              "Tribal Council and received no votes -- count the votes cast in that episode's column. " +
-              "Omit an event entirely rather than guessing at it."
-          ),
-      })
-    ),
-  });
-}
-
-// Per-episode extraction reads BOTH tables in one call because it needs both: who left and how comes
-// from the vote table's terminal cells and the guide's Finish column, while immunity and reward wins
-// are only in the guide.
-function episodesPrompt(terms) {
-  return {
-    system:
-      "You extract structured data from MediaWiki wikitext. Report only what the wikitext actually " +
-      "states. Never infer, complete or correct anything from outside knowledge of the show -- if a " +
-      "field isn't in the text, return null, and if you cannot tell whether an event happened, omit " +
-      "it rather than guessing.\n\n" +
-      "The text contains more than one table, each marked with an HTML comment naming the template it " +
-      "came from. One is a per-episode guide (air date, reward and immunity winners, who was " +
-      "eliminated, their finish). Another is a vote grid with one column per episode and one row per " +
-      `${terms.castaway}. They describe the SAME episodes -- combine them, keyed on episode number.\n\n` +
-      "These tables use rowspan and colspan heavily, so one cell can belong to several rows or " +
-      "columns. Work out which episode each cell belongs to before reporting it.\n\n" +
-      "Footnote markers look like {{sup|[[#endnote <anchor>|<n>]]}} and resolve against the " +
-      "{{note|<anchor>|<n>}} entries in the Notes block at the bottom of the same table. Match them " +
-      "by ANCHOR, never by number: the numbers differ from season to season.\n\n" +
-      "The vote grid's per-episode column can carry several DIFFERENT kinds of cell that are easy to " +
-      "conflate -- keep them separate: (1) who was voted out this episode -- goes in eliminations, " +
-      "and is normally exactly one person; (2) how many votes each attendee received -- a count, not " +
-      "an elimination, even for the person with the most votes if someone else was actually voted out " +
-      "or if a save changed the result; (3) an advantage played that changed or nullified the result " +
-      "(idol, steal-a-vote, a random-chance save like a 'Shot in the Dark') -- the person it saved is " +
-      "NOT eliminated even though they were in the vote; (4) someone sent to an 'Exile Island'-style " +
-      "twist, away from their tribe but still in the game -- goes in exiled, never in eliminations. " +
-      "When in doubt about whether a name belongs in eliminations, leave it out rather than guess.",
-    user:
-      "Extract the per-episode record for this season: who left each episode and how, which notable " +
-      "things happened to individuals, and whose tribe changed.",
-  };
-}
-
-// Checks on one extracted event that only make sense for Survivor. Returns null to keep it, or why
-// it was dropped: `problem` for the log and the proposal, `why` for the reviewer.
-function rejectWikiEvent({ type, name, episode, eliminated, postMerge }) {
-  // Someone voted out this episode can't also have been safe at that Tribal with no votes. This
-  // is the cheapest real check available on the least reliable event type.
-  if (type === "zeroVotesSafe" && eliminated) {
-    return {
-      problem: `dropped zeroVotesSafe for ${name} in episode ${episode} -- they were eliminated that episode`,
-      why: "marked safe with no votes, but they were voted out that episode",
-    };
-  }
-  // individualImmunity is a post-merge concept. Pre-merge, immunity is won by a tribe.
-  if (type === "individualImmunity" && !postMerge) {
-    return {
-      problem: `dropped individualImmunity for ${name} in pre-merge episode ${episode}`,
-      why: "read as an individual immunity win, which can't happen before the merge",
-    };
-  }
-  return null;
-}
 
 // ---------- research (db/episode-research.js) ----------
 
@@ -668,11 +505,6 @@ const data = {
 };
 
 module.exports = defineFormat(data, {
-  wiki: {
-    episodesSchema,
-    episodesPrompt,
-    rejectEvent: rejectWikiEvent,
-  },
   research: {
     entryProblems: researchEntryProblems,
     episodeProblems: researchEpisodeProblems,
