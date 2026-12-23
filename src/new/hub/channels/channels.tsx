@@ -204,7 +204,7 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
         {/* The page under the picture: the light still falls on it. */}
         <div data-under className="relative">
           <LeagueLines lines={h.leagues} waiting={waiting} />
-          <Under home={home} couch={couch} hub={hub} h={h} onWho={setWho} asking={asking} />
+          <Under home={home} couch={couch} hub={hub} h={h} asking={asking} />
         </div>
       </div>
       <WhoSheet h={h} hub={hub} couch={couch} id={who} onClose={onWhoClose} asking={asking} seen={seen} leave={setLeaving} read={setReading} />

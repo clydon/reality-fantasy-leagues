@@ -58,8 +58,7 @@ export interface TourContext {
 const ON_CHANNELS: Partial<Record<TourStep["id"], Partial<TourStep>>> = {
   home: { line: "One show at a time, and the first thing it needs from you.", targets: ["[data-says]", "[data-act]"] },
   shows: { line: "Slide the posters, or tap one, to change the show.", optional: false },
-  more: { title: "More", line: "The TV guide, Couch points and every stat, when you want them." },
-  guide: { title: "TV guide" },
+  guide: { title: "The week on TV", line: "Shows you add are here on their day. Slide along for the rest of the week." },
 };
 
 export function tourSteps({ solo, reminders, show, replay, sealed = null, moves, flip, channels = false }: TourContext): TourStep[] {
@@ -136,7 +135,8 @@ export function tourSteps({ solo, reminders, show, replay, sealed = null, moves,
       targets: [],
     },
   ];
-  return channels ? steps.map((s) => ({ ...s, ...ON_CHANNELS[s.id] })) : steps;
+  // (Channels has no list of its other pages: each is where it belongs.)
+  return channels ? steps.filter((s) => s.id !== "more").map((s) => ({ ...s, ...ON_CHANNELS[s.id] })) : steps;
 }
 
 /** Each step's number, beats of one part sharing theirs, and how many there are. */

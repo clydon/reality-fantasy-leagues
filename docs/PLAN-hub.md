@@ -355,6 +355,9 @@ a draft, a game to join; a planned night; who's in something; the season's champ
 been on; the finished fold; Add; the first couch's next step; the solo ways; rankings, numbers, Previously on, trophies; the tour. **Not there, on purpose** (the drawing dropped them): the feed's log lines ("joined",
 "added a show"), league art as cards, closing the champions (they go after two weeks), the strip of posters by air time on Home itself.
 
+**More is gone (2026-12-23, branch `home-below`):** what's under the first screen is the week on TV, each of us, the talk and my games, and each of
+More's pages is where somebody would look for it: [design-round/home-below.md](design-round/home-below.md).
+
 ## Slice 5, as built: notes left at an episode (2026-12-23, branch `hub-finish`)
 
 - **A table of its own** (`episode_notes`, migration **0501**), not the two columns on `chat_messages` this plan had: about 25 queries read that one (the chat, its earlier pages, unread counts, the

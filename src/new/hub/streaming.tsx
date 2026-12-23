@@ -12,7 +12,8 @@ import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 import { openWatching } from "../watching/sheets";
 import { plainName as plain } from "../couch/where";
-import { hides, useMinute } from "./guide";
+import { useMinute } from "./guide";
+import { hides } from "./guide-shows";
 
 // Streaming on the couch (docs/PLAN-new-design.md step 14 part 1; the mock's streaming.js railHTML / railChip / allStreamingSheet,
 // streaming.css): the rail under the guide, streaming's home on the hub, since a drop passes but the show stays. The pure

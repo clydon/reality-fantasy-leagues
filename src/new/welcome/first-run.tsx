@@ -45,9 +45,16 @@ const DAYS: Record<string, string> = { Mon: "Mondays", Tue: "Tuesdays", Wed: "We
 const status = (s: CatalogSeason) =>
   s.status === "airing" ? (s.airsOn ? (DAYS[s.airsOn] ?? "On now") : "On now") : s.status === "upcoming" ? "Coming up" : "Finished";
 
-export function StartScreen({ step, way, error }: { step: number; way: WayIn; error: string | null }) {
+export function StartScreen({ step, way, error, asked = false }: { step: number; way: WayIn; error: string | null; /** A friend asked what they watch: the posters alone, then Home. */ asked?: boolean }) {
   const nav = useNav();
-  const catalog = useCatalog().data?.seasons ?? null;
+  const all = useCatalog().data?.seasons ?? null;
+  // What's theirs already isn't asked about again: picked here, it would put them back to the start of it.
+  const home = useHome(asked).data;
+  const catalog = useMemo(() => {
+    if (!asked || !all) return all;
+    const mine = new Set(home?.shows.map((s) => s.seasonId));
+    return home ? all.filter((s) => !mine.has(s.seasonId)) : null;
+  }, [asked, all, home]);
   const picks = useFirstRun();
   const loaded = useHydrated();
   // A change keeps the picks from the TV listings and by name (step 10) unless it says otherwise.
@@ -69,7 +76,7 @@ export function StartScreen({ step, way, error }: { step: number; way: WayIn; er
         forgetFirstRun();
       }
       // A full load: who's here, and what's asked next, is the server's to say.
-      window.location.assign(paths.start(START_STEPS));
+      window.location.assign(asked ? paths.home : paths.start(START_STEPS));
     });
   };
   return (

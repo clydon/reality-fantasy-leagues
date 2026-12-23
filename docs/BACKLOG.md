@@ -1733,6 +1733,17 @@ everyone starts with the points of those already out. Done when each DN entry is
 
 ---
 
+### Home, below the posters (branch `home-below`, 2026-12-23; docs/design-round/home-below.md)
+
+- **760** Ask them ("What do you watch?", once ever, on each friend's own Home) is built and switched off (the desk's Settings). It waits for the user's yes.
+- **761** Talked about last night has only met the stand-in Reddit. The morning after it's released, read app_settings `tv_talk`: are they the shows people
+  here would know, and are the counts right? If it's mostly anime, the ask goes to the shows on last night's list instead.
+- **762** The older Home keeps the TV guide's page (hub/guide.tsx, streaming.tsx, the four filters) until that Home goes; then they go with it, and
+  `usePushedPage("guide")`, `check-new-guide.js`, `check-new-listings.js`'s guide parts and `check-new-streaming.js`.
+- **763** Getting it ready as the show's own page (the audit's 7, its last line): a show added opens at once and each part says so until it's in, where
+  today a sheet steps through it. Not begun.
+- **764** Wrestling is listed as a sport on TVmaze, so WWE and AEW are on neither a day's list nor a league's line. Searching finds them.
+
 ## Next: worth doing, about a session each
 
 **641. Uploading your own art for sports, made easy (the user, 2026-12-21).** "we need an easy way for users to upload their own art

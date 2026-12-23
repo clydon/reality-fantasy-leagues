@@ -5,8 +5,8 @@
 import { memo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Lock, Send } from "lucide-react";
-import { canWrite, leftYou, lifeOf, questionsFor, somethings, type Asked, type Hub, type News, type Person, type Said } from "@/lib/hub/channels";
-import { agoOf, cap, names } from "@/lib/hub/words";
+import { canWrite, leftYou, lifeOf, questionsFor, somethings, type Asked, type Hub, type Person, type Said } from "@/lib/hub/channels";
+import { agoOf, names } from "@/lib/hub/words";
 import { postToCouch } from "../../data";
 import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
@@ -135,13 +135,12 @@ export const LockedFace = ({ p, page }: { p: Person; /** On the page under the p
   </span>
 );
 
-/** What the others are up to past the first thing: the faces they pulled at the last one we've both seen, what they said about it, who I
- *  could ask, and what waits for me further on (whose, never what). */
-export function Life({ h, asking, people }: { h: Hub; asking: Asking; /** Each of us and what we're on, over what was said: who there is to ask is in it. */ people?: ReactNode }) {
+/** What the others are up to past the first thing: each of us and what we're on (below.tsx), then the faces they pulled at the last one we've both
+ *  seen, what they said about it, and what waits for me further on (whose, never what). */
+export function Life({ h, people }: { h: Hub; people: ReactNode }) {
   const life = lifeOf(h);
   if (!life && !people) return null;
   const { gifs, said, ahead } = life ?? { gifs: null, said: [], ahead: [] };
-  const ask = people === undefined ? (life?.ask ?? []) : [];
   const chat = (said[0] ?? gifs?.who[0])?.w;
   return (
     <section data-life data-feed-list className="pt-14">
@@ -186,11 +185,8 @@ export function Life({ h, asking, people }: { h: Hub; asking: Asking; /** Each o
           </span>
         </NavLink>
       ))}
-      {(ask.length > 0 || ahead.length > 0) && (
+      {ahead.length > 0 && (
         <div className="mt-7">
-          {ask.map((n) => (
-            <Moved key={n.key} n={n} asking={asking} />
-          ))}
           {ahead.map((x) => (
             <NavLink key={x.key} href={paths.watch(x.w.id, x.w.mine! + 1)} data-ahead={x.p.id} className="nd-press flex min-h-[72px] items-center gap-3.5 px-4 py-2">
               <LockedFace p={x.p} page />
@@ -209,14 +205,4 @@ const Two = ({ title, line }: { title: ReactNode; line: string }) => (
     <span className="block">{title}</span>
     <small className="mt-0.5 block text-detail text-muted-foreground">{line}</small>
   </span>
-);
-
-const Moved = ({ n, asking }: { n: News; asking: Asking }) => (
-  <div data-moved={n.p.id} className="flex min-h-[68px] items-center gap-3.5 px-4 py-2">
-    <Face p={n.p} size={40} ring="none" />
-    <NavLink href={paths.show(n.w.id)} className="nd-press min-w-0 flex-1">
-      <Two title={<><b className="font-bold">{n.p.name}</b> watched {n.w.name}, {n.w.word} {n.n}</>} line={cap(n.ago)} />
-    </NavLink>
-    <AskPill a={n} asking={asking} className="nd-press flex h-11 flex-none items-center rounded-full bg-foreground/10 px-3.5 text-body-small font-bold" />
-  </div>
 );

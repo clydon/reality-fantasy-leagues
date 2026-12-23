@@ -3,23 +3,37 @@
 //
 // Spoilers: when things air and how far someone who shares it is, never a title or a result. Whoever keeps a show, or everything, to themselves is
 // simply not said (the home read leaves it out): nothing here counts who's missing.
-import { addLocalDays, eveningAt, GUIDE_DAYS, startOfLocalDay } from "@/lib/game/guide";
+import { addLocalDays, eveningAt, GUIDE_DAYS, guideWeek, startOfLocalDay, type GuideCard } from "@/lib/game/guide";
 import { alsoOn, dailyStreaming, type AlsoOnItem, type WeekListing } from "@/lib/game/tv-listings";
 import { hourOf } from "@/new/clock";
+import { foldSports } from "@/new/couch/where";
 import type { Couch, Home } from "@/new/data";
+import { guidePlans, guideShows } from "@/new/hub/guide-shows";
 import { lineOf, type Hub, type Person, type Watch } from "./channels";
+import { versus, type Match, type Sports } from "./sports";
 import { agoOf, cap, DAY } from "./words";
 
 const NIGHTS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** The couch's planned night for it: who's going, and whether I am. */
+export interface Night {
+  id: string;
+  going: Person[];
+  mine: boolean;
+}
 
 /** Something on this week: mine, somebody's here, or the rest of TV's (`listing`). */
 export interface OnCard {
   key: string;
   at: number;
+  /** A streaming one: no hour of the day is its. */
+  any: boolean;
   live: boolean;
   name: string;
   /** "8 PM on Bravo", "Any time on Hulu"; one of ours, "9 PM, Episode 12". */
   line: string;
+  /** The same in the day's list, where the hour has a column of its own: "Bravo", "Episode 12". */
+  short: string;
   art: string | null;
   who: Person[];
   yours: boolean;
@@ -27,6 +41,18 @@ export interface OnCard {
   starts: boolean;
   w: Watch | null;
   listing: AlsoOnItem | null;
+  /** Which episode, for planning a night of it; null for the rest of TV's. */
+  n: number | null;
+  plan: Night | null;
+}
+/** A league that day, in a line: the games of teams somebody here follows. */
+export interface OnLeague {
+  key: string;
+  at: number;
+  league: string;
+  /** "Patriots at Bills, 1 PM". */
+  games: string[];
+  who: Person[];
 }
 export interface OnDay {
   offset: number;
@@ -34,63 +60,109 @@ export interface OnDay {
   /** Its short name and date, for the days' own row. */
   short: string;
   date: number;
+  /** "December 23". */
+  full: string;
   cards: OnCard[];
+  /** All of it, by the hour, what has no hour last. */
+  list: (OnCard | OnLeague)[];
 }
+/** A team somebody here follows, and who. */
+export interface FollowedHere {
+  league: string;
+  id: string;
+  followers: { id: string; name: string }[];
+}
+export const isLeague = (x: OnCard | OnLeague): x is OnLeague => "league" in x;
 
-/** How many of the rest of TV a day shows: the guide has it all. */
+/** How many of the rest of TV stand in the row: the day's list has it all. */
 const REST = 5;
-/** Never here: a sport has its own channel, and nobody follows a talk show or the news from this row. */
-const OUT = /^(sports|talk show|news|variety|panel show)$/i;
+/** Never among the rest of TV: a sport is its league's line, and the news is nobody's show. */
+const OUT = /^(sports|news)$/i;
+/** Nor in the row: nobody comes to it for these, though the day's list has them. */
+const LESS = /^(talk show|variety|panel show)$/i;
 const startsWith = (l: Pick<WeekListing, "numbers">) => l.numbers.includes(1);
 /** What people here would care about first: a competition, a season that's just starting, then the most watched. */
 const worth = (l: AlsoOnItem) => l.weight + (l.competition ? 5 : 0) + (startsWith(l) ? 6 : 0) + (/^reality$/i.test(l.type ?? "") ? 4 : 0);
 
-/** The week by day, today first; a day with nothing on isn't there. Mine, then ours, then the rest, each by when it's on. */
-export function weekOn(h: Hub, home: Home, listings: WeekListing[], days = GUIDE_DAYS): OnDay[] {
+/** The week by day, today first; a day with nothing on isn't there. In the row, mine, then ours, then the rest, each by when it's on. `teams`: the
+ *  ones somebody on the couch follows (where.ts followedHere), asked for only by somebody with a sport of their own. */
+export function weekOn(h: Hub, home: Home, couch: Couch | null, listings: WeekListing[], teams: FollowedHere[] = [], days = GUIDE_DAYS): OnDay[] {
   const now = h.now;
   const today = startOfLocalDay(now);
   const starts = Array.from({ length: days }, (_, i) => ({ offset: i, start: addLocalDays(today, i) }));
   const of = new Map(h.watches.map((w) => [w.id, w]));
-  const ours = [...home.shows, ...home.couchShows].filter((s) => s.show.kind !== "sport");
+  const every = [...home.shows, ...home.couchShows];
+  const sport = new Set(every.filter((s) => s.show.kind === "sport").map((s) => s.seasonId));
+  const shows = guideShows(home, couch).filter((s) => !sport.has(s.seasonId));
+  const own = guideWeek(shows, now, days, guidePlans(home, couch).filter((p) => !sport.has(p.seasonId)));
   const exclude = { ids: new Set<number>(), names: [] as string[] };
-  for (const s of ours) {
+  for (const s of every) {
     if (s.show.tvmazeId) exclude.ids.add(s.show.tvmazeId);
     else exclude.names.push(s.show.name);
   }
   for (const x of home.guideHidden ?? []) if (x.tvmazeId) exclude.ids.add(x.tvmazeId);
+  const games = h.sports ? toCome(h.sports) : [];
   const daily = dailyStreaming(listings);
   const rest = alsoOn(listings.filter((l) => !OUT.test(l.type ?? "") && !daily.has(l.tvmazeId)), starts, exclude, now, 0);
+  const person = (x: { userId: string; name: string }): Person => ({ id: x.userId, name: x.name, you: x.userId === h.you.id });
+  const ofOurs = (c: GuideCard): OnCard => {
+    const w = of.get(c.seasonId) ?? null;
+    const n = c.numbers[0];
+    const word = w?.word ?? "Episode";
+    const ep = c.drop ? `All ${c.drop} ${word.toLowerCase()}s` : `${word} ${n}`;
+    return {
+      key: c.key, at: c.at, any: c.drop != null, live: c.live, name: w?.name ?? c.name, line: c.drop ? `${ep}, any time` : `${hourOf(c.at)}, ${ep}`, short: ep, art: w?.poster ?? c.artUrl,
+      who: c.faces.map(person).filter((p) => !p.you), yours: c.tie !== "couch", starts: n === 1, w, listing: null, n,
+      plan: c.plan && { id: c.plan.id, going: c.plan.faces.map(person), mine: c.plan.you === "host" || c.plan.you === "in" },
+    };
+  };
+  const ofTv = (l: AlsoOnItem): OnCard => ({
+    key: l.key, at: l.at, any: l.binge, live: !l.binge && l.at <= now, name: l.name.replace(/\s*\([^)]*\)\s*$/, ""), line: `${l.binge ? "Any time" : hourOf(l.at)}${l.network ? ` on ${l.network}` : ""}`,
+    short: l.network ?? "On TV", art: l.art, who: [], yours: false, starts: startsWith(l), w: null, listing: l, n: null, plan: null,
+  });
   return starts.flatMap(({ offset, start }) => {
     const end = addLocalDays(today, offset + 1);
-    const mine = ours.flatMap((s): OnCard[] => {
-      const w = of.get(s.seasonId);
-      if (!w) return [];
-      const at = new Map<number, number>();
-      for (const e of s.week ?? []) {
-        const t = Date.parse(e.airAt);
-        const over = t + (e.runtimeMin ?? 60) * 60_000 <= now;
-        if (t >= start && t < end && !(over && !offset)) at.set(t, Math.min(at.get(t) ?? e.number, e.number));
-      }
-      return [...at].map(([t, n]) => ({
-        key: `${s.seasonId}@${t}`, at: t, live: t <= now, name: w.name, line: `${hourOf(t)}, ${w.word} ${n}`, art: w.poster,
-        who: w.who.filter((x) => !x.p.you).map((x) => x.p), yours: w.yours, starts: n === 1, w, listing: null,
-      }));
-    });
-    const others = [...(rest[offset]?.all ?? [])]
+    const mine = (own[offset]?.slots ?? []).flat().filter((c) => offset > 0 || c.drop != null || c.endsAt > now).map(ofOurs);
+    // A show twice in one evening is once.
+    const all = (rest[offset]?.all ?? []).filter((l, i, xs) => xs.findIndex((x) => x.tvmazeId === l.tvmazeId) === i);
+    const few = all
+      .filter((l) => !LESS.test(l.type ?? ""))
       .sort((a, b) => worth(b) - worth(a) || a.at - b.at)
-      // A show twice in one evening is once.
-      .filter((l, i, all) => all.findIndex((x) => x.tvmazeId === l.tvmazeId) === i)
       .slice(0, REST)
-      .sort((a, b) => Number(a.binge) - Number(b.binge) || a.at - b.at)
-      .map((l): OnCard => ({
-        key: l.key, at: l.at, live: !l.binge && l.at <= now, name: l.name.replace(/\s*\([^)]*\)\s*$/, ""), line: `${l.binge ? "Any time" : hourOf(l.at)}${l.network ? ` on ${l.network}` : ""}`,
-        art: l.art, who: [], yours: false, starts: startsWith(l), w: null, listing: l,
-      }));
-    const cards = [...mine.sort((a, b) => Number(b.yours) - Number(a.yours) || a.at - b.at), ...others];
+      .sort((a, b) => Number(a.binge) - Number(b.binge) || a.at - b.at);
+    const leagues = leaguesOn(games.filter((m) => m.at >= start && m.at < end), teams, h.you.id);
+    const list = [...mine, ...all.map(ofTv), ...leagues].sort((a, b) => Number(anyTime(a)) - Number(anyTime(b)) || a.at - b.at || nameIn(a).localeCompare(nameIn(b)));
+    if (!list.length) return [];
     const d = new Date(start);
     const name = NIGHTS[d.getDay()];
-    const title = offset === 0 ? (eveningAt(now) ? "Tonight" : "Today") : offset === 1 ? "Tomorrow" : name;
-    return cards.length ? [{ offset, title, short: name.slice(0, 3), date: d.getDate(), cards }] : [];
+    return [{
+      offset, title: offset === 0 ? (eveningAt(now) ? "Tonight" : "Today") : offset === 1 ? "Tomorrow" : name, short: name.slice(0, 3), date: d.getDate(),
+      full: d.toLocaleDateString("en-US", { month: "long", day: "numeric" }), cards: [...mine.sort((a, b) => Number(b.yours) - Number(a.yours) || a.at - b.at), ...few.map(ofTv)], list,
+    }];
+  });
+}
+const anyTime = (x: OnCard | OnLeague) => !isLeague(x) && x.any;
+const nameIn = (x: OnCard | OnLeague) => (isLeague(x) ? x.league : x.name);
+
+/** The games still to be played or on. In a league's playoffs a team's next one is how its last one went: not said while that one's score is held. */
+function toCome({ matches, leagues }: Sports): Match[] {
+  const plain = new Set(leagues.filter((l) => l.post === false).map((l) => l.league));
+  const held = matches.filter((m) => m.moment !== "pre" && !m.told && !plain.has(m.league));
+  const both = (m: Match) => [m.away.id, m.home.id];
+  return matches.filter((m) => m.moment !== "over" && !held.some((x) => x.league === m.league && x.at < m.at && both(x).some((id) => both(m).includes(id))));
+}
+
+/** How many of a league's games are named: the league's own page has the rest. */
+const NAMED = 3;
+/** One line a league (where.ts foldSports), never one a team: the day's games of the teams somebody here follows, and who follows them. */
+function leaguesOn(matches: Match[], teams: FollowedHere[], me: string): OnLeague[] {
+  const followed = new Map(teams.map((t) => [`${t.league}|${t.id}`, t]));
+  const theirs = (m: Match) => [m.away, m.home].flatMap((s) => followed.get(`${m.league}|${s.id}`) ?? []);
+  return foldSports(matches.filter((m) => theirs(m).length > 0), (m) => m.league).leagues.map(({ league, all }) => {
+    const games = [...all].sort((a, b) => a.at - b.at);
+    const fans = new Map(games.flatMap(theirs).flatMap((t) => t.followers).map((f) => [f.id, { id: f.id, name: f.name, you: f.id === me }]));
+    const said = games.slice(0, games.length > NAMED ? NAMED - 1 : NAMED).map((m) => `${versus(m)}, ${m.tbd ? "time to come" : hourOf(m.at)}`);
+    return { key: league, at: games[0].at, league, games: games.length > said.length ? [...said, `${games.length - said.length} more games`] : said, who: [...fans.values()] };
   });
 }
 
@@ -115,7 +187,8 @@ const FIRST_FEW = 3;
 /** Each of us who shares something, the freshest news first. */
 export function peopleOn(h: Hub, couch: Couch | null): PersonOn[] {
   const age = (x: Lately) => (x.at == null ? 9e15 : h.now - x.at) - (x.w.yours ? 0 : 3 * DAY);
-  // What the first view's own line has just said of someone isn't said again: the next thing of theirs is.
+  // What the first view's own line has just said of someone isn't said again where there's another as good: one I could take up is said over one I have,
+  // so the only new thing of theirs is still here, with its Add.
   const lead = h.row.find((c) => c.id === h.lead);
   const line = lead ? lineOf(h, lead) : null;
   const told = line?.kind === "news" ? line.news.key : null;
@@ -133,7 +206,10 @@ export function peopleOn(h: Hub, couch: Couch | null): PersonOn[] {
           return [{ w, n: x.n, what: at != null ? "watched" : "on", at }];
         })
         .sort((a, b) => age(a) - age(b) || Number(a.w.over) - Number(b.w.over) || a.w.name.localeCompare(b.w.name));
-      return all.length ? [{ p, lately: all.find((x) => `${p.id}|${x.w.id}|${x.n}` !== told) ?? all[0], all }] : [];
+      if (!all.length) return [];
+      const [first, ...rest] = all;
+      const said = `${p.id}|${first.w.id}|${first.n}` === told;
+      return [{ p, lately: (said && (rest.find((x) => !x.w.yours) ?? (first.w.yours ? rest[0] : undefined))) || first, all }];
     })
     .sort((a, b) => age(a.lately) - age(b.lately));
 }
@@ -147,9 +223,9 @@ export function saysOf(x: Lately, now: number): { does: string; under: string } 
   const { w, n, what, at } = x;
   const ago = at == null ? "" : cap(agoOf(at, now));
   if (what === "started") return { does: `started ${w.name}`, under: `${ago}, on ${w.word} ${n}` };
-  if (what === "finished") return { does: `finished ${w.name}`, under: `${ago}, all ${w.total} episodes` };
+  if (what === "finished") return { does: `finished ${w.name}`, under: `${ago}, all ${w.total} ${w.word.toLowerCase()}s` };
   if (what === "watched") return { does: `watched ${w.name}, ${w.word} ${n}`, under: ago };
-  if (seenAll(x)) return { does: `has seen all of ${w.name}`, under: `All ${w.total} episodes` };
+  if (seenAll(x)) return { does: `has seen all of ${w.name}`, under: `All ${w.total} ${w.word.toLowerCase()}s` };
   return n ? { does: `is on ${w.name}`, under: `${w.word} ${n} of ${w.total}` } : { does: `is waiting for ${w.name}`, under: "Not started" };
 }
 /** How far they are, under its poster. */

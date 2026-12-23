@@ -24,7 +24,7 @@
 //   R3  D3's evening, riley just into a season alex finished in September.   S3  alex on a couch alone, four episodes into Survivor 28 (2014:
 //   its episodes and poster from .ui-atlas/hub-j/old.json, TVmaze's).   F4  F3 with alex behind the front on Survivor, twelve on it.
 //
-//   Home below its first screen: H5, Q5, O5, S5, T5 (said where they're made).
+//   Home below its first screen: H5, Q5, O5, S5, P5, B5, N5, T5 (said where they're made).
 //
 //   Slice 4 (the real page's sport): in every stage whose number is 3 or 4, but D3, E3, R3 and S3, alex and riley follow the Patriots, riley is
 //   watching their game at G3, and the couch has the league's marks as its own team pictures (the user's rule for local frames; ESPN's,
@@ -242,6 +242,13 @@ STAGES.Q5 = {
 };
 STAGES.O5 = { at: X_AT, couch: "Nell and Theo", people: ["nell", "theo"], joined: { nell: "2026-12-23T19:10", theo: "2026-12-22T18:50" }, games: null, said: [], gifs: [], marks: { nell: { [B]: [2, "2026-12-23T19:15"] }, theo: { [B]: [6, "2026-12-21T21:20"], [T]: [3, "2026-12-22T21:20"] } }, began: { theo: { [T]: "2026-12-21T20:00" } } };
 STAGES.S5 = { at: X_AT, couch: "Alex's couch", people: ["alex"], games: null, said: [], gifs: [], marks: { alex: X_ALEX } };
+// One show, on their own. Behind on two shows that are out. Nothing of theirs on all week (the listings are the rest of TV's).
+STAGES.P5 = { at: X_AT, couch: "Alex's couch", people: ["alex"], games: null, said: [], gifs: [], marks: { alex: { [B]: [6, "2026-12-20T20:50"] } } };
+STAGES.B5 = { ...STAGES.H5, marks: { ...STAGES.H5.marks, alex: { ...X_ALEX, [B]: [4, "2026-12-01T20:50"], [O]: [5, "2026-12-13T20:50"] } } };
+STAGES.N5 = {
+  ...STAGES.H5, said: X_SAID.slice(0, 2), gifs: X_GIFS.slice(0, 3),
+  marks: { alex: { [S]: [13, "2026-12-16T22:40"], [T6]: [0, "2026-11-21T12:00"] }, riley: { [S]: [13, "2026-12-17T21:00"], [O]: [2, "2026-12-22T21:55"] }, casey: { [S]: [13, "2026-12-16T22:45"], [T]: [12, "2026-12-22T22:20"] } },
+};
 STAGES.T5 = {
   ...STAGES.H5, couch: "The Office", hides: ["quinn"], games: ["alex", "riley", "jordan", "sam"],
   marks: {
@@ -554,7 +561,7 @@ if (require.main === module) {
       fs.rmSync(CLOCK, { force: true });
       return console.log("[hub-i] down; the clock is now");
     }
-    if (args[0] !== "up") throw new Error("usage: up --stage=A|B|D|D2|E|E2|F|G, or round 3's A3|B3|B4|C3|D3|E3|F3|F4|G3|L3|M3|N3|O3|R3|S3|T3|W3, or home below's H5|Q5|O5|S5|T5 | down");
+    if (args[0] !== "up") throw new Error("usage: up --stage=A|B|D|D2|E|E2|F|G, or round 3's A3|B3|B4|C3|D3|E3|F3|F4|G3|L3|M3|N3|O3|R3|S3|T3|W3, or home below's H5|Q5|O5|S5|P5|B5|N5|T5 | down");
     const w = await up(pool, STAGE);
     // The people cut out of their shows' pictures, as our machine makes them; from what it kept, so only a first time takes a while.
     if (!args.includes("--nocuts")) {

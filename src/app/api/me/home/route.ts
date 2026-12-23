@@ -26,6 +26,7 @@ import { stopwatch } from "@/lib/server/timing";
 import { cardsMode, differences, fallBack, shadowNow } from "@/lib/server/cards";
 import * as Cards from "@/lib/server/home-cards";
 import { seasonMarks } from "@/lib/server/marks";
+import { ASK_COLUMNS } from "@/lib/server/watch-ask";
 import { sportsFor, sportsTape } from "@/lib/server/sports";
 import { firstSport } from "@/lib/server/sports/first";
 import { leagueOf } from "@/new/couch/where";
@@ -111,7 +112,8 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     // your own person sheet says what the couch really sees of you (couch/person-sheet.tsx).
     pool.query(
       `SELECT s.colour, s.face, s.tour_seen_at IS NOT NULL AS tour_seen, COALESCE(s.share_where, true) AS share_where, s.hub_couch, s.hub, s.champ_closed, COALESCE(s.hide_sports_scores, true) AS holds,
-              (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture, (SELECT count(*) FROM user_hidden_again h WHERE h.user_id = u.id)::int AS hidden
+              (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture, (SELECT count(*) FROM user_hidden_again h WHERE h.user_id = u.id)::int AS hidden,
+              ${ASK_COLUMNS}
          FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id LEFT JOIN user_pictures p ON p.user_id = u.id WHERE u.id = $1`,
       [user.id]
     ),
@@ -322,6 +324,8 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
       champClosed: (face.rows[0]?.champ_closed as string[] | null) ?? [],
       // How many times something you'd been shown was hidden again (0493): the phone forgets the pages it kept when it moves.
       hidden: Number(face.rows[0]?.hidden ?? 0),
+      // Somebody on a couch asked what they watch, and it isn't answered yet: who (watch-ask.ts).
+      ...(face.rows[0]?.asked_by == null ? {} : { watchAsk: face.rows[0].asked_by as string }),
     },
     couches: couchRows.map((c) => ({
       id: c.id,
@@ -371,6 +375,8 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
     guideHidden,
     // Your couches' planned nights still to come (step 11 part 3): the guide, a show's Tonight.
     plans,
+    // The couches where there's somebody who's never been asked what they watch; none while that's off.
+    ...(face.rows[0]?.askable?.length ? { askable: face.rows[0].askable as string[] } : {}),
     // The bell (step 15 part 2): how many notices are new since you last looked.
     notes: { unread: notes },
     // Whether anything of yours is a sport (a team or league you follow, a sport's season among your shows): false, and the hub asks

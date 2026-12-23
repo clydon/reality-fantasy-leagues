@@ -1,8 +1,9 @@
 # Home, below its first screen
 
-> **Status (2026-12-23): two ways drawn on the real page (`/home?below=1` and `?below=2`, Channels on), waiting for the user's pick.** The first
-> screen is [hub-channels.md](hub-channels.md)'s. The user: "It feels like a dumping ground rather than a true extension. Adding a new show should
-> be easy, and probably at the top of the page, maybe in the cards of what's on. [...] how do we discover what other people are watching?"
+> **Status (2026-12-23, evening): built on `home-below`, for everybody on the new Home; the user sees it finished before it goes live.** They agreed
+> the TV guide folds into Home ("7. TV guide: its own page → part of Home"), so it's way 1 with way 2's shelf: the week open under the posters, then
+> each of us, and a tap on one of us opens everything they're on. The two ways as drawn: https://claude.ai/artifact/95Cte6RsFoxVtHE8hwGk7Y (private).
+> The first screen is [hub-channels.md](hub-channels.md)'s, untouched but for Add, which never scrolls away.
 
 ## What it's for (Intent)
 
@@ -15,14 +16,15 @@ Anything else is somewhere a person would look for it, and More is gone:
 
 | Was here | Now |
 |---|---|
-| TV guide | the week's own "TV guide" |
-| Add a show | beside the posters, never scrolled away; a + on every card that isn't mine |
+| TV guide | **it's this:** the week, and each day's whole list. Its page, four filters, day cells and "At your own pace" are the older Home's alone; its address opens Home at the week |
+| Add a show | beside the posters, never scrolled away (one search), and Add on every card and row that isn't mine |
 | Your shows | behind my picture, and each show's ⋯ |
 | Couch points, Trophies | the couch's name |
-| Previously on | the show, offered to someone who's been away from it |
-| By the numbers | the show's cast |
-| Where everyone is, on every show | **gone** (not in the brief): each channel says it already, and a tap there has everyone. By person is what's missing |
+| Previously on | who's on a show (a tap on its faces): "The story so far", that show's |
+| By the numbers | the same sheet's "The season in numbers", and the show's cast |
+| Where everyone is, on every show | **gone:** each channel says it already, and a tap there has everyone. By person is what was missing |
 | Two to ask, in On the couch | the person's own row |
+| Hide from guide | **gone:** what's hidden stays out, and a day's list has one tap to bring it back |
 
 **In order:** the week, the couch (each of us, then the GIFs and the words), my games, a number that surprises, the one next thing while it's filling up.
 Nothing said with nothing to say; what the first screen's line has just said of someone isn't said again (their next thing is).
@@ -30,21 +32,43 @@ Nothing said with nothing to say; what the first screen's line has just said of 
 ## What must be seen first (Perception-First Design)
 
 1. **The next heading says what's down there** at the screen's foot ("Tonight"), in its own words, never a container's ("More").
-2. **What I can add is one mark in one place:** a white + in the poster's bottom corner, on nothing that's mine.
+2. **What I can add is one mark in one place:** Add, in the poster's bottom right corner or at a row's end, on nothing that's mine.
 3. **Time belongs to the row, not to each card:** the title is the day being looked at, and changes as the row is slid.
 4. **Known by its poster,** the name and "8 PM on Bravo" under it.
 5. **A person is a better reason than a crowd:** a friend's face on a card, and their row, before what's popular; popularity said only where it's true.
 
-## The rules (`src/lib/hub/below.ts`)
+## The rules (`src/lib/hub/below.ts`, `tests/hub-below.test.js`)
 
-- **A day:** mine, then ours, then the five of the rest worth most here (the most watched, a little more for a competition, a reality show or a season
-  that starts). No sport, talk show, news or daily soap: the guide has them. A day with nothing isn't there.
-- **Somebody's news:** started (taken up this week, three episodes in at most), finished, watched; else what they're on. One I haven't got first.
+- **A day's row:** mine, then ours, then five of the rest worth most here (the most watched, a little more for a competition, a reality show or a season
+  that starts). No talk show or panel show. A day with nothing isn't there. It ends in **The rest of Wednesday**.
+- **The day's list** is all of it, mine and ours among the rest, by the hour, so what's on at nine is one place to look; what has no hour is last, under
+  Any time. ‹ and › (or a swipe) are the days either side. No news, no daily soap, no sport's own broadcast.
+- **A sport is one line a league** (`couch/where.ts` foldSports, followedHere), with the day's games of the teams somebody here follows, two or three named,
+  and never one a team. Only for somebody with a sport of theirs. In the playoffs, a team's next game isn't said while its last one's score is held.
+- **On a row:** Add where it isn't mine; **Plan it** where it is (on a couch, and not once it's on); "2 going" where a night's planned, which opens it.
+- **Somebody's news:** started (taken up this week, three episodes in at most), finished, watched; else what they're on. One I haven't got first. What
+  the first screen's line has just said is passed over where they've another as good.
+- **A tap on somebody** opens their shelf there: every show they share and how far, me beside them; then a line a league with their teams.
 - **Somebody who keeps it to themselves** isn't there, and nothing counts who's missing.
-- **Nobody has anything I haven't:** "What else do they watch?", Ask them: their own Home asks, once.
-- **Reads:** the home read's own, plus the week's listings (`/api/listings/week`: the same for everybody, kept an hour at the edge), after the page is up.
-  `members[].began` is new on the home read, from the follows it reads already: no query.
+
+## When the couch is quiet
+
+- **Ask them** (`lib/server/watch-ask.ts`, migration 0502): nobody shares a thing I haven't got, so their own Home asks each of them "What do you watch?",
+  one time ever, whichever Home they have; Pick my shows is the first evening's own page of posters, then Home. Whoever asks isn't told who'd been asked
+  or who answered. **One switch, off:** the desk's Settings, "Friends ask each other what they watch". The user hasn't said yes or no to it for theirs.
+- **Talked about last night** (`tv-listings.ts` lastNightsTalk, `talkOf`): the shows with the most comments on their episode threads, and how many. One ask
+  of Reddit a day, in the listings job; only the show and the count are kept, never a title or a word. Built against the stand-in: **its first real try
+  is after release** (read app_settings `tv_talk` the morning after).
+- On no couch or alone: the week, the talk, then who to bring.
+
+## Reads
+
+The home read's own, plus the week's listings after the page is up: one call, one query, the same for everybody, kept five minutes by the server and an
+hour by the phone. `members[].began` and who can be asked are on the home read from queries it makes already. A friend's shelf asks for the couch's teams
+(Home has them already for anybody with a sport) and who's on what now, when it's opened.
 
 ## Checks
 
-`scripts/dev-test/below-shots.js` on `hub-i-world.js` H5 (three of us), Q5 (nobody's added anything), O5 (one show), S5 (alone), T5 (twelve).
+`tests/hub-below.test.js`; `check-watch-ask.js` (no server needed); `check-hub-channels.js --only=below` (and addresses, where, on the couch, tour);
+`below-shots.js` on `hub-i-world.js` H5 (three of us), Q5 (nobody's added anything), P5 (one show, alone), B5 (behind on two), N5 (nothing of ours this week),
+T5 (twelve).

@@ -1,25 +1,36 @@
 "use client";
 
-// Home below its first screen (docs/design-round/home-below.md): what's on this week, a + on whatever isn't mine yet, and what each of us is on.
-// What they say is lib/hub/below.ts's. Two ways of it, for the user to pick from: `Week` with `People` under it, or `Shelf`.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Plus, Tv } from "lucide-react";
+// Home below its first screen (docs/design-round/home-below.md): what's on this week, a day at a time, with Add on whatever isn't mine yet, and each
+// of us with the best thing they're on. It's the TV guide too: a day's row ends in the rest of that day, one plain list. What they say is
+// lib/hub/below.ts's.
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { farOf, hasNew, isLeague, saysOf, weekOn, type Lately, type OnCard, type OnDay, type OnLeague, type PersonOn } from "@/lib/hub/below";
 import { canAsk, type Hub, type Person, type Watch } from "@/lib/hub/channels";
-import { farOf, hasNew, peopleOn, saysOf, weekOn, type Lately, type OnCard, type OnDay, type PersonOn } from "@/lib/hub/below";
-import { hitOfListing } from "@/lib/game/tv-listings";
-import { useListingsWeek, type Couch, type Home } from "../../data";
-import { openCouchSheet } from "../../couch/couch-sheets";
-import { seasonLabel } from "../../couch/where";
+import { hitOfListing, type WeekListing } from "@/lib/game/tv-listings";
+import { hourOf } from "../../clock";
+import { guide, useCouchTeams, useLeagueNames, useListingsWeek, useOnNow, useSetGuideHidden, type Couch, type Home } from "../../data";
+import { TeamsFollowed } from "../../couch/person-sheet";
+import { followedHere, personSheet, personShows, seasonLabel } from "../../couch/where";
+import { openPlan } from "../../couch/watch-plans";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
-import { usePushedPage } from "../../ui/page";
+import { failWords } from "../../ui/busy";
+import { Btn } from "../../ui/parts";
+import { Sheet } from "../../ui/sheet";
+import { toast } from "../../ui/toast";
 import { openWatching } from "../../watching/sheets";
+import { ListingsCredit } from "../../watching/search";
+import { hides } from "../guide-shows";
 import { Face, Faces, sized } from "./parts";
 import { plainField } from "./stage";
 import { AskPill, type Asking } from "./talk";
 
+const PILL = "nd-press flex h-11 flex-none items-center rounded-full bg-foreground/10 px-4 text-body-small font-bold";
+
 /** One of ours on my list: where I am in it is asked in the same breath. */
-export function addSeason(home: Home, w: Watch) {
+function addSeason(home: Home, w: Watch) {
   const s = home.couchShows.find((x) => x.seasonId === w.id);
   if (!s) return;
   openWatching({
@@ -30,11 +41,14 @@ export function addSeason(home: Home, w: Watch) {
     },
   });
 }
+/** How to add what's on a card; null for one that's mine. */
+const adding = (c: OnCard, home: Home): (() => void) | null => (c.yours ? null : c.listing ? () => openWatching({ kind: "listing", hit: hitOfListing(c.listing!) }) : c.w ? () => addSeason(home, c.w!) : null);
 
 function Art({ src, name, id }: { src: string | null; name: string; id: string }) {
-  return src ? (
+  const [broken, setBroken] = useState(false);
+  return src && !broken ? (
     // eslint-disable-next-line @next/next/no-img-element -- a season's own poster, or its listing's, any host
-    <img src={sized(src, 342)} alt="" loading="lazy" draggable={false} className="size-full object-cover" />
+    <img src={sized(src, 342)} alt="" loading="lazy" draggable={false} onError={() => setBroken(true)} className="size-full object-cover" />
   ) : (
     <span className="type-caption grid size-full place-items-center px-2 text-center text-row leading-none text-white" style={{ background: plainField(id) }}>
       {name}
@@ -42,17 +56,8 @@ function Art({ src, name, id }: { src: string | null; name: string; id: string }
   );
 }
 
-/** The + on what isn't mine: always the poster's same corner. */
-const Add = ({ name, onClick, small }: { name: string; onClick: () => void; small?: boolean }) => (
-  <button type="button" data-below-add={name} aria-label={`Add ${name}`} onClick={onClick} className={`nd-press absolute z-[1] grid size-12 place-items-center ${small ? "-bottom-3 -right-3" : "-bottom-1 -right-1"}`}>
-    <span className={`grid place-items-center rounded-full bg-white text-[#0b0e15] shadow-[0_2px_10px_rgba(0,0,0,.55)] ${small ? "size-7" : "size-9"}`}>
-      <Plus className={small ? "size-4" : "size-5"} strokeWidth={2.75} aria-hidden />
-    </span>
-  </button>
-);
-
-/** A poster with what's said of it under it. */
-function Card({ id, name, art, href, tag, live, faces, add, lines }: { id: string; name: string; art: string | null; href: string | null; tag?: string | null; live?: boolean; faces?: Person[]; add?: (() => void) | null; lines: ReactNode }) {
+/** A poster with what's said of it under it. Add is always its bottom right corner. */
+function Card({ id, name, art, href, tag, live, faces, add, children }: { id: string; name: string; art: string | null; href: string | null; tag?: string | null; live?: boolean; faces?: Person[]; add?: (() => void) | null; children: ReactNode }) {
   const poster = (
     <>
       <span className="block h-[189px] overflow-hidden rounded-[4px] bg-card">
@@ -76,15 +81,20 @@ function Card({ id, name, art, href, tag, live, faces, add, lines }: { id: strin
             {poster}
           </NavLink>
         ) : (
-          <button type="button" aria-label={name} onClick={add ?? undefined} className="nd-press relative block w-full text-left">
+          // Nowhere to go yet: the picture is Add's too, and a screen reader hears it once.
+          <button type="button" tabIndex={-1} aria-hidden onClick={add ?? undefined} className="nd-press relative block w-full text-left">
             {poster}
           </button>
         )}
-        {add && <Add name={name} onClick={add} />}
+        {add && (
+          <button type="button" data-below-add={name} aria-label={`Add ${name}`} onClick={add} className="nd-press absolute bottom-0 right-0 z-[1] grid h-12 w-[62px] place-items-center">
+            <span className="grid h-8 w-[50px] place-items-center rounded-full bg-white text-body-small font-bold text-[#0b0e15] shadow-[0_2px_10px_rgba(0,0,0,.55)]">Add</span>
+          </button>
+        )}
       </span>
       <span className="mt-3.5 block pr-1">
         <b className="line-clamp-3 text-row font-bold leading-tight">{name}</b>
-        {lines}
+        {children}
       </span>
     </div>
   );
@@ -92,102 +102,272 @@ function Card({ id, name, art, href, tag, live, faces, add, lines }: { id: strin
 
 const Sub = ({ children }: { children: ReactNode }) => <span className="mt-1 block text-detail leading-snug text-muted-foreground">{children}</span>;
 
-function OnTvCard({ c, home }: { c: OnCard; home: Home }) {
-  const add = c.yours ? null : c.listing ? () => openWatching({ kind: "listing", hit: hitOfListing(c.listing!) }) : () => addSeason(home, c.w!);
-  return <Card id={c.w?.id ?? c.key} name={c.name} art={c.art} href={c.w ? paths.show(c.w.id) : null} live={c.live} tag={c.starts ? "Starts" : null} faces={c.who} add={add} lines={<Sub>{c.line}</Sub>} />;
+// ---------- the week ----------
+
+/** Who follows which team here, for a league's line; nothing's asked for somebody with no sport of theirs. */
+function useTeamsHere(h: Hub, home: Home, couch: Couch | null) {
+  const follows = useCouchTeams(h.sports && couch ? couch.id : null).data;
+  return useMemo(() => {
+    if (!h.sports) return [];
+    if (couch) return follows ? followedHere(home, couch, follows) : [];
+    return h.sports.teams.map((t) => ({ league: t.league, id: t.id, followers: [{ id: h.you.id, name: h.you.name }] }));
+  }, [h.sports, h.you, home, couch, follows]);
 }
 
-const useWeek = (h: Hub, home: Home) => {
+const dayName = (d: OnDay) => (d.offset < 2 ? d.title.toLowerCase() : d.title);
+
+/** The week in one row of posters: slid, its title is the day they're on; a day tapped goes there; and a day's row ends in the rest of it. */
+export function Week({ h, home, couch }: { h: Hub; home: Home; couch: Couch | null }) {
   const listings = useListingsWeek().data?.listings;
-  return useMemo(() => weekOn(h, home, listings ?? []), [h, home, listings]);
-};
-
-function Guide() {
-  const page = usePushedPage("guide");
-  return (
-    <button type="button" data-way="guide" data-guide onClick={() => page.show()} className="nd-press -my-2 flex h-11 flex-none items-center gap-0.5 text-body-small font-bold">
-      TV guide
-      <ChevronRight className="size-4" aria-hidden />
-    </button>
-  );
-}
-
-/** The week in one row of posters: slid, its title is the day they're on; a day tapped goes there. */
-function Days({ days, home, title }: { days: OnDay[]; home: Home; /** The day it stands at, and its way to the guide. */ title: (d: OnDay) => ReactNode }) {
+  const teams = useTeamsHere(h, home, couch);
+  const days = useMemo(() => weekOn(h, home, couch, listings ?? [], teams), [h, home, couch, listings, teams]);
+  const top = useRef<HTMLElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState(0);
-  const d = days[Math.min(at, days.length - 1)];
-  const firsts = () => [...(box.current?.querySelectorAll<HTMLElement>("[data-day-first]") ?? [])];
+  const [open, setOpen] = useState<number | null>(null);
+  const firsts = () => [...(box.current?.querySelectorAll<HTMLElement>("[data-guide-day]") ?? [])];
   const onScroll = () => {
     const el = box.current;
     if (!el) return;
     // The day of the first poster that's more than half in sight; at the row's end, the last.
-    const x = el.scrollLeft + 80;
     const end = el.scrollLeft >= el.scrollWidth - el.clientWidth - 4;
-    const k = end ? days.length - 1 : firsts().reduce((n, e, i) => (e.offsetLeft - 16 <= x ? i : n), 0);
+    const k = end ? days.length - 1 : firsts().reduce((n, e, i) => (e.offsetLeft - 16 <= el.scrollLeft + 80 ? i : n), 0);
     if (k !== at) setAt(k);
   };
-  const go = (k: number) => {
-    const el = firsts()[k];
-    if (el) box.current?.scrollTo({ left: el.offsetLeft - 16, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  };
+  const go = useCallback((k: number, still = false) => {
+    const el = box.current?.querySelectorAll<HTMLElement>("[data-guide-day]")[k];
+    if (el) box.current?.scrollTo({ left: k ? el.offsetLeft + 4 : 0, behavior: still || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, []);
+  // The TV guide's old address (?page=guide&day=2) is here, at that day.
+  const params = useSearchParams();
+  const router = useRouter();
+  const asked = params.get("page") === "guide" ? Number(params.get("day") ?? 0) || 0 : null;
+  const ready = days.length > 0;
+  useEffect(() => {
+    if (asked == null || !ready) return;
+    top.current?.scrollIntoView({ block: "start" });
+    go(Math.max(0, days.findIndex((d) => d.offset === asked)), true);
+    router.replace(paths.home, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it's asked for
+  }, [asked, ready]);
+  const d = days[Math.min(at, days.length - 1)];
   if (!d) return null;
   return (
-    <>
-      {title(d)}
-      <div role="tablist" aria-label="This week" className="mt-3 flex gap-1 px-4">
+    <section ref={top} data-below="week" data-guide aria-label="What’s on this week" className="scroll-mt-2 pt-12">
+      <div className="flex items-baseline justify-between gap-3 px-4">
+        <h2 className="type-section ch-head">{d.title}</h2>
+        <button type="button" data-week-all aria-label={`See all ${d.list.length} on ${dayName(d)}`} onClick={() => setOpen(d.offset)} className="nd-press -my-2 flex h-11 flex-none items-center gap-0.5 text-body-small font-bold">
+          See all {d.list.length}
+          <ChevronRight className="size-4" aria-hidden />
+        </button>
+      </div>
+      <div role="group" aria-label="This week" className="mt-3 flex gap-1 px-4">
         {days.map((x, k) => (
-          <button key={x.offset} type="button" role="tab" aria-selected={k === at} data-below-day={x.offset} onClick={() => go(k)} className={`nd-press relative flex h-12 flex-1 flex-col items-center justify-center gap-0.5 rounded-[3px] ${k === at ? "bg-foreground/[.14] text-foreground" : "text-muted-foreground"}`}>
+          <button key={x.offset} type="button" aria-pressed={k === at} aria-label={`${x.title}, ${x.full}`} data-below-day={x.offset} onClick={() => go(k)} className={`nd-press relative flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[3px] ${k === at ? "bg-foreground/[.14] text-foreground" : "text-muted-foreground"}`}>
             <span className="text-detail font-semibold leading-none">{x.offset ? x.short : "Today"}</span>
             <span className="type-num ch-ep leading-none">{x.date}</span>
           </button>
         ))}
       </div>
-      <div ref={box} data-below-week onScroll={onScroll} className="relative mt-4 flex snap-x scroll-pl-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-1 [scrollbar-width:none]">
-        {days.map((x, i) =>
-          x.cards.map((c, k) => (
-            <span key={`${x.offset}|${c.key}`} data-day-first={k ? undefined : x.offset} className={`flex-none ${i && !k ? "ml-3 border-l border-border pl-5" : ""}`}>
-              <OnTvCard c={c} home={home} />
-            </span>
-          ))
-        )}
-      </div>
-    </>
-  );
-}
-
-// ---------- way 1: the week, then each of us ----------
-
-export function Week({ h, home }: { h: Hub; home: Home }) {
-  const days = useWeek(h, home);
-  if (!days.length) return null;
-  return (
-    <section data-below="week" className="pt-12">
-      <Days
-        days={days}
-        home={home}
-        title={(d) => (
-          <div className="flex items-baseline justify-between px-4">
-            <h2 aria-live="polite" className="type-section ch-head">{d.title}</h2>
-            <Guide />
+      <div ref={box} data-below-week data-guide-reel onScroll={onScroll} className="relative mt-4 flex snap-x scroll-pl-4 overflow-x-auto overscroll-x-contain px-4 pb-1 [scrollbar-width:none]">
+        {days.map((x, i) => (
+          <div key={x.offset} data-guide-day={x.offset} className={`flex flex-none gap-3 ${i ? "ml-3 border-l border-border pl-5" : ""}`}>
+            {x.cards.map((c) => (
+              <OnTv key={c.key} c={c} home={home} />
+            ))}
+            <Rest d={x} onOpen={() => setOpen(x.offset)} />
           </div>
-        )}
-      />
+        ))}
+      </div>
+      <DaySheet days={days} at={open} home={home} couch={couch} onStep={setOpen} onClose={() => setOpen(null)} />
     </section>
   );
 }
 
+function OnTv({ c, home }: { c: OnCard; home: Home }) {
+  return (
+    <span data-guide-card={c.key} className="contents">
+      <Card id={c.w?.id ?? c.key} name={c.name} art={c.art} href={c.w ? paths.show(c.w.id) : null} live={c.live} tag={c.starts ? "Starts" : null} faces={c.who} add={adding(c, home)}>
+        <Sub>{c.line}</Sub>
+        {c.plan && <Sub><span className="font-semibold text-good">Watch along, {c.plan.going.length} going</span></Sub>}
+      </Card>
+    </span>
+  );
+}
+
+/** Where a day's row ends: the rest of that day. */
+function Rest({ d, onOpen }: { d: OnDay; onOpen: () => void }) {
+  const more = d.list.length - d.cards.length;
+  return (
+    <button type="button" data-week-rest={d.offset} onClick={onOpen} className="nd-press flex h-[189px] w-[126px] flex-none snap-start flex-col justify-end rounded-[4px] bg-card p-3 text-left">
+      <b className="text-row font-bold leading-tight">{more > 0 ? "The rest of" : "All of"} {dayName(d)}</b>
+      <span className="mt-1 flex items-center gap-0.5 text-detail text-muted-foreground">
+        {more > 0 ? `${more} more` : "By the hour"}
+        <ChevronRight className="size-4" aria-hidden />
+      </span>
+    </button>
+  );
+}
+
+// ---------- a day, all of it ----------
+
+/** One day of TV as a plain list, by the hour: mine and ours among the rest, a league in a line. ‹ and › are the days either side. */
+function DaySheet({ days, at, home, couch, onStep, onClose }: { days: OnDay[]; at: number | null; home: Home; couch: Couch | null; onStep: (offset: number) => void; onClose: () => void }) {
+  // The day it was opened on stays in it as it goes.
+  const [last, setLast] = useState(at);
+  if (at != null && at !== last) setLast(at);
+  const k = days.findIndex((d) => d.offset === (at ?? last));
+  const d = days[k];
+  const timed = d?.list.filter((x) => isLeague(x) || !x.any) ?? [];
+  const any = d?.list.filter((x): x is OnCard => !isLeague(x) && x.any) ?? [];
+  const names = useLeagueNames(d?.list.flatMap((x) => (isLeague(x) ? [x.league] : [])) ?? []);
+  return (
+    <Sheet
+      open={at != null && !!d}
+      onOpenChange={(o) => !o && onClose()}
+      title={d?.title ?? ""}
+      subtitle={d?.full}
+      stepper={{ prev: days[k - 1]?.title ?? null, next: days[k + 1]?.title ?? null, ends: ["Nothing earlier", "That’s the week"], onStep: (dir) => days[k + dir] && onStep(days[k + dir].offset) }}
+    >
+      {d && (
+        <div data-day-list={d.offset}>
+          {timed.map((x, i) => (
+            <Line key={x.key} x={x} time={i && hourOf(timed[i - 1].at) === hourOf(x.at) ? null : hourOf(x.at)} home={home} couch={couch} names={names} />
+          ))}
+          {any.length > 0 && <h3 className={`text-row font-bold ${timed.length ? "mt-7" : ""}`}>Any time</h3>}
+          {any.map((x) => (
+            <Line key={x.key} x={x} time={undefined} home={home} couch={couch} names={names} />
+          ))}
+          <Hidden home={home} />
+          <ListingsCredit />
+        </div>
+      )}
+    </Sheet>
+  );
+}
+
+/** `time`: null where it's the row's above; undefined where there's none to say. */
+function Line({ x, time, home, couch, names }: { x: OnCard | OnLeague; time: string | null | undefined; home: Home; couch: Couch | null; names: Record<string, string | null> }) {
+  const hour = time !== undefined && (
+    <span className={`w-[62px] flex-none pt-[18px] text-body-small font-semibold ${!isLeague(x) && x.live ? "text-live" : "text-muted-foreground"}`}>
+      {!isLeague(x) && x.live ? "On now" : time ?? <span className="sr-only">{hourOf(x.at)}</span>}
+    </span>
+  );
+  if (isLeague(x))
+    return (
+      <div data-day-league={x.league} className="flex items-start">
+        {hour}
+        <NavLink href={paths.league(x.league)} className="nd-press flex min-h-[60px] min-w-0 flex-1 items-center gap-3 border-t border-border py-2.5">
+          <Said name={names[x.league] ?? " "} who={x.who}>
+            {x.games.map((g) => (
+              <span key={g} className="block">
+                {g}
+              </span>
+            ))}
+          </Said>
+          <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+        </NavLink>
+      </div>
+    );
+  const add = adding(x, home);
+  const said = <Said name={x.name} who={x.who}>{x.short}</Said>;
+  const act = "flex min-h-[60px] min-w-0 flex-1 items-center py-2.5 text-left";
+  return (
+    <div data-day-row={x.key} data-yours={x.yours || undefined} className="flex items-start">
+      {hour}
+      <div className="flex min-w-0 flex-1 items-center gap-3 border-t border-border">
+        {x.w ? (
+          <NavLink href={paths.show(x.w.id)} channel className={`nd-press ${act}`}>
+            {said}
+          </NavLink>
+        ) : (
+          <span className={act}>{said}</span>
+        )}
+        {add ? (
+          <button type="button" data-day-add={x.name} aria-label={`Add ${x.name}`} onClick={add} className={PILL}>
+            Add
+          </button>
+        ) : (
+          couch && <PlanIt x={x} couchId={couch.id} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+const Said = ({ name, who, children }: { name: string; who: Person[]; children: ReactNode }) => (
+  <>
+    <span className="min-w-0 flex-1">
+      <b className="block text-row font-bold leading-tight [overflow-wrap:anywhere]">{name}</b>
+      <span className="mt-0.5 block text-detail leading-snug text-muted-foreground">{children}</span>
+    </span>
+    {who.length > 0 && (
+      <span className="ml-2 flex-none">
+        <Faces who={who} size={26} max={3} />
+        <span className="sr-only">{who.map((p) => (p.you ? "you" : p.name)).join(", ")}</span>
+      </span>
+    )}
+  </>
+);
+
+/** A night of it with the couch, planned from its own row; one that's planned already, opened. */
+function PlanIt({ x, couchId }: { x: OnCard; couchId: string }) {
+  if (x.plan)
+    return (
+      <button type="button" data-day-plan={x.plan.id} aria-label={`Watch along for ${x.name}, ${x.plan.going.length} going: open it`} onClick={() => openPlan({ kind: "plan", planId: x.plan!.id })} className={`${PILL} text-good`}>
+        {x.plan.going.length} going
+      </button>
+    );
+  // One that's on now is watched along from its own page.
+  if (!x.w || x.n == null || x.live) return null;
+  return (
+    <button type="button" data-day-plan="new" aria-label={`Plan a watch along for ${x.name}`} onClick={() => openPlan({ kind: "new", seasonId: x.w!.id, couchId, episode: x.n! })} className={PILL}>
+      Plan it
+    </button>
+  );
+}
+
+/** What I hid from the guide while it was a page of its own: still left out, and one tap brings it all back. */
+function Hidden({ home }: { home: Home }) {
+  const setHidden = useSetGuideHidden();
+  const mine = home.shows.filter((s) => s.following || s.games.length).map((s) => s.show);
+  const hidden = (home.guideHidden ?? []).filter((h) => !mine.some((s) => hides(h, s)));
+  if (!hidden.length) return null;
+  const back = async () => {
+    try {
+      for (const h of hidden) setHidden((h.showId ? await guide.hide({ showId: h.showId }, false) : await guide.hideListing(h.tvmazeId!, h.name, false)).hidden);
+      toast("They’re back");
+    } catch (e) {
+      toast.quiet(failWords(e));
+    }
+  };
+  return (
+    <div data-day-hidden className="mt-6 flex items-center gap-3">
+      <span className="min-w-0 flex-1 text-detail text-muted-foreground">
+        You hid {hidden[0].name}
+        {hidden.length > 1 ? ` and ${hidden.length - 1} more` : ""}
+      </span>
+      <Btn className="h-11 flex-none px-4" action={back}>
+        Show {hidden.length > 1 ? "them" : "it"}
+      </Btn>
+    </div>
+  );
+}
+
+// ---------- each of us ----------
+
 /** How many of a crowd have a row of their own. */
 const FEW = 4;
 
-/** Each of us, by what's most worth knowing: a show I haven't got has its + here, one we've both seen, Ask. */
+/** Each of us, by what's most worth knowing: a show I haven't got has Add, one we've both seen, Ask. A tap opens everything they're on, there. */
 export function People({ people, h, home, couch, asking }: { people: PersonOn[]; h: Hub; home: Home; couch: Couch; asking: Asking }) {
   const [all, setAll] = useState(false);
+  const [open, setOpen] = useState<string | null>(null);
   const shown = all ? people : people.slice(0, FEW + (people.length === FEW + 1 ? 1 : 0));
   return (
     <div data-below="people" className="mb-6 mt-3">
       {shown.map((x) => (
-        <PersonRow key={x.p.id} x={x} h={h} home={home} couch={couch} asking={asking} />
+        <PersonRow key={x.p.id} x={x} h={h} home={home} couch={couch} asking={asking} open={open === x.p.id} onOpen={() => setOpen(open === x.p.id ? null : x.p.id)} />
       ))}
       {people.length > shown.length && (
         <button type="button" data-below-all onClick={() => setAll(true)} className="nd-press flex min-h-[60px] w-full items-center gap-3.5 px-4 text-left">
@@ -195,128 +375,139 @@ export function People({ people, h, home, couch, asking }: { people: PersonOn[];
             <Faces who={people.slice(shown.length).map((x) => x.p)} size={26} max={2} count={false} />
           </span>
           <span className="flex-1 text-row font-semibold">{people.length - shown.length} more</span>
-          <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+          <ChevronDown className="size-5 flex-none text-muted-foreground" aria-hidden />
         </button>
       )}
-      {!hasNew(people) && <AskThem people={people} />}
+      {!hasNew(people) && home.askable?.includes(couch.id) && <AskThem people={people} couch={couch} />}
     </div>
   );
 }
 
-/** Nobody shares a thing I haven't got: the one way to find out is to ask, and their own Home asks them. */
-function AskThem({ people }: { people: PersonOn[] }) {
-  const [asked, setAsked] = useState(false);
-  return (
-    <div data-below-ask className="mx-4 mt-3 flex min-h-[84px] items-center gap-3.5 rounded-[4px] bg-card px-4 py-3">
-      <span className="min-w-0 flex-1">
-        <b className="block text-row font-bold">What else do they watch?</b>
-        <span className="mt-0.5 block text-detail leading-snug text-muted-foreground">{asked ? `${people.length > 1 ? "Their Homes ask them" : `${people[0].p.name}’s Home asks`} next time they’re on` : "They tap a few posters, and it’s here"}</span>
-      </span>
-      <button type="button" disabled={asked} onClick={() => setAsked(true)} className="nd-press flex h-11 flex-none items-center rounded-full bg-foreground/[.14] px-4 text-body-small font-bold">
-        {asked ? "Asked" : people.length > 1 ? "Ask them" : `Ask ${people[0].p.name}`}
-      </button>
-    </div>
-  );
-}
-
-function PersonRow({ x, h, home, couch, asking }: { x: PersonOn; h: Hub; home: Home; couch: Couch; asking: Asking }) {
+function PersonRow({ x, h, home, couch, asking, open, onOpen }: { x: PersonOn; h: Hub; home: Home; couch: Couch; asking: Asking; open: boolean; onOpen: () => void }) {
   const { p, lately, all } = x;
   const { does, under } = saysOf(lately, h.now);
   const { w, n } = lately;
   const more = all.length - 1;
   return (
-    <div data-below-person={p.id} className="flex min-h-[84px] items-center gap-3.5 px-4 py-2">
-      <button type="button" onClick={() => openCouchSheet({ kind: "person", couchId: couch.id, userId: p.id })} className="nd-press flex min-w-0 flex-1 items-center gap-3.5 text-left">
-        <Face p={p} size={48} ring="none" />
-        <span className="min-w-0 flex-1">
-          <span className="line-clamp-2 text-row leading-snug">
-            <b className="font-bold">{p.name}</b> {does}
+    <div data-below-person={p.id}>
+      <div className="flex min-h-[84px] items-center gap-3.5 px-4 py-2">
+        <button type="button" aria-expanded={open} onClick={onOpen} className="nd-press flex min-h-[68px] min-w-0 flex-1 items-center gap-3.5 text-left">
+          <Face p={p} size={48} ring={open ? "you" : "none"} />
+          <span className="min-w-0 flex-1">
+            <span className="line-clamp-2 text-row leading-snug">
+              <b className="font-bold">{p.name}</b> {does}
+            </span>
+            <span className="mt-0.5 block text-detail text-muted-foreground">
+              {under}
+              <span className="whitespace-nowrap font-semibold text-foreground/80">
+                {under ? ". " : ""}
+                {more > 0 ? `${more} more ${more === 1 ? "show" : "shows"}` : "See more"}
+                <ChevronDown className={`ml-0.5 inline size-3.5 align-[-2px] transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />
+              </span>
+            </span>
           </span>
-          <span className="mt-0.5 block text-detail text-muted-foreground">
-            {under}
-            {more > 0 && <span className="text-foreground/80">{under ? ". " : ""}{more} more {more === 1 ? "show" : "shows"}</span>}
-          </span>
-        </span>
-      </button>
-      {!w.yours ? (
-        <span className="relative mr-1 block h-[66px] w-11 flex-none">
-          <NavLink href={paths.show(w.id)} channel aria-label={w.name} className="nd-press block size-full overflow-hidden rounded-[3px] bg-card">
-            <Art src={w.poster} name={w.name} id={w.id} />
-          </NavLink>
-          <Add small name={w.name} onClick={() => addSeason(home, w)} />
-        </span>
-      ) : canAsk(p, w, n) ? (
-        <AskPill a={{ p, w, n }} short asking={asking} className="nd-press flex h-11 flex-none items-center rounded-full bg-foreground/10 px-4 text-body-small font-bold" />
-      ) : null}
+        </button>
+        {open ? null : !w.yours ? (
+          <button type="button" data-below-add={w.name} aria-label={`Add ${w.name}`} onClick={() => addSeason(home, w)} className="nd-press relative block h-[72px] w-12 flex-none overflow-hidden rounded-[4px] bg-card">
+            <Art src={w.poster} name="" id={w.id} />
+            <span className="absolute inset-x-0 bottom-0 bg-white py-0.5 text-center text-detail font-bold leading-snug text-[#0b0e15]">Add</span>
+          </button>
+        ) : canAsk(p, w, n) ? (
+          <AskPill a={{ p, w, n }} short asking={asking} className={PILL} />
+        ) : null}
+      </div>
+      {open && <PersonShelf x={x} home={home} couch={couch} />}
     </div>
   );
 }
 
-// ---------- way 2: one shelf, whose it is changed by a tap ----------
-
-/** The row of us, and TV: whoever's lit has their shows on the shelf. It opens on whoever has the freshest thing I haven't got, else on tonight's TV. */
-export function Shelf({ h, home, couch }: { h: Hub; home: Home; couch: Couch | null }) {
-  const days = useWeek(h, home);
-  const people = useMemo(() => peopleOn(h, couch), [h, couch]);
-  const first = hasNew(people) ? (people.find((x) => x.all.some((y) => !y.w.yours))?.p.id ?? "tv") : "tv";
-  const [picked, setPicked] = useState<string | null>(null);
-  const on = picked ?? first;
-  const x = people.find((y) => y.p.id === on);
-  const tiles = useRef<HTMLDivElement>(null);
-  const shelf = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    shelf.current?.scrollTo({ left: 0 });
-  }, [on]);
-  if (!days.length && !people.length) return null;
-  const tile = (id: string, name: string, face: ReactNode, news: boolean) => (
-    <button key={id} type="button" role="tab" aria-selected={on === id} data-shelf-of={name} onClick={() => setPicked(id)} className="nd-press relative flex w-[66px] flex-none flex-col items-center gap-1.5 pt-1">
-      <span className={`relative grid size-14 place-items-center rounded-full transition-shadow ${on === id ? "shadow-[0_0_0_3px_var(--background),0_0_0_5.5px_var(--foreground)]" : ""}`}>
-        {face}
-        {news && on !== id && <i aria-hidden className="absolute right-0 top-0 size-3.5 rounded-full border-[2.5px] border-background bg-good" />}
-      </span>
-      <span className={`mt-1 w-full truncate text-center text-detail ${on === id ? "font-bold" : "font-semibold text-muted-foreground"}`}>{name}</span>
-    </button>
-  );
-  const says = x && saysOf(x.lately, h.now);
+/** Everything one of us shares: their shows on a shelf, then a line a league with the teams they follow there (where.ts personSheet, as their own
+ *  sheet has it). */
+function PersonShelf({ x, home, couch }: { x: PersonOn; home: Home; couch: Couch }) {
+  const follows = useCouchTeams(couch.id).data;
+  const on = useOnNow(couch.id).data?.now;
+  const { leagues } = useMemo(() => personSheet(personShows(home, couch, x.p.id, on ?? []), x.p.id, follows), [home, couch, x.p.id, on, follows]);
+  const names = useLeagueNames(leagues.map((l) => l.league));
+  const [first, ...rest] = [x.lately, ...x.all.filter((y) => y !== x.lately)];
   return (
-    <section data-below="shelf" className="pt-12">
-      <div ref={tiles} role="tablist" aria-label="Whose shows" className="flex gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-        {tile("tv", "On TV", <span className="grid size-14 place-items-center rounded-full bg-secondary"><Tv className="size-6" aria-hidden /></span>, false)}
-        {people.map((y) => tile(y.p.id, y.p.name, <Face p={y.p} size={56} ring="none" />, y.all.some((z) => !z.w.yours && z.at != null)))}
+    <div data-below-shelf={x.p.id} className="pb-4 pt-1 motion-safe:animate-[ch-rise_.3s_cubic-bezier(.16,1,.3,1)_both]">
+      <div className="flex snap-x scroll-pl-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-1 [scrollbar-width:none]">
+        {[first, ...rest].map((y) => (
+          <Card key={y.w.id} id={y.w.id} name={y.w.name} art={y.w.poster} href={paths.show(y.w.id)} add={y.w.yours ? null : () => addSeason(home, y.w)}>
+            <Sub>{farOf(y)}</Sub>
+            {y.w.yours && <Sub>{meTo(y)}</Sub>}
+          </Card>
+        ))}
       </div>
-      <div className="mt-5">
-        {x && says ? (
-          <>
-            <button type="button" onClick={() => couch && openCouchSheet({ kind: "person", couchId: couch.id, userId: x.p.id })} className="nd-press block w-full px-4 text-left">
-              <h2 className="type-section ch-head">{x.p.name}</h2>
-              <span className="mt-1 block text-row">
-                {does(says.does)}
-                <span className="text-muted-foreground">. {says.under}</span>
-              </span>
-            </button>
-            <div ref={shelf} className="mt-4 flex snap-x scroll-pl-4 gap-3 overflow-x-auto overscroll-x-contain px-4 pb-1 [scrollbar-width:none]">
-              {x.all.map((y) => (
-                <TheirCard key={y.w.id} y={y} home={home} />
-              ))}
-            </div>
-          </>
-        ) : (
-          <Days
-            days={days}
-            home={home}
-            title={(d) => (
-              <div className="flex items-baseline justify-between px-4">
-                <h2 className="type-section ch-head">{d.title}</h2>
-                <Guide />
-              </div>
-            )}
-          />
-        )}
-      </div>
+      {leagues.map((l) => (
+        <NavLink key={l.league} href={paths.league(l.league)} data-shelf-league={l.league} className="nd-press mx-4 mt-3 flex min-h-[52px] items-center gap-3 border-t border-border py-2">
+          <span className="min-w-0 flex-1">
+            <b className="block text-row font-bold">{names[l.league] ?? " "}</b>
+            {l.teams.length > 0 && <TeamsFollowed teams={l.teams} />}
+          </span>
+          <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+        </NavLink>
+      ))}
+    </div>
+  );
+}
+/** Where I am beside them. */
+const meTo = ({ w, n }: Lately) => (w.mine === n ? "You’re level" : `You’re ${Math.abs(w.mine! - n)} ${w.mine! > n ? "ahead" : "behind"}`);
+
+/** Nobody shares a thing I haven't got: the one way to find out is to ask, and their own Home asks them, once (hub/watch-ask.tsx). */
+function AskThem({ people, couch }: { people: PersonOn[]; couch: Couch }) {
+  const [asked, setAsked] = useState(false);
+  const one = people.length === 1 ? people[0].p.name : null;
+  const ask = async () => {
+    const res = await fetch(`/api/couches/${couch.id}/watch-ask`, { method: "POST" });
+    if (!res.ok) throw new Error("Couldn’t ask them. Try again");
+    setAsked(true);
+  };
+  return (
+    <div data-below-ask className="mx-4 mt-3 flex min-h-[84px] items-center gap-3.5 rounded-[4px] bg-card px-4 py-3">
+      <span className="min-w-0 flex-1" role="status">
+        <b className="block text-row font-bold">What else {one ? `does ${one}` : "do they"} watch?</b>
+        <span className="mt-0.5 block text-detail leading-snug text-muted-foreground">{asked ? `Asked. ${one ? "Their Home asks" : "Their Homes ask"} next time they’re on` : "They tap a few posters, and it’s here"}</span>
+      </span>
+      {!asked && (
+        <Btn className="h-11 flex-none rounded-full px-4" action={ask}>
+          {one ? `Ask ${one}` : "Ask them"}
+        </Btn>
+      )}
+    </div>
+  );
+}
+
+// ---------- when the couch is quiet ----------
+
+/** What everybody else talked about last night: which shows, and how much. Never what was said, nor the thread's own title. Only for somebody whose
+ *  couch has nothing new to them, or who's on none. */
+export function Talked({ h, home }: { h: Hub; home: Home }) {
+  const week = useListingsWeek().data;
+  const rows = (week?.talk ?? []).flatMap((t) => {
+    const l = week!.listings.find((x) => x.tvmazeId === t.tvmazeId);
+    const mine = [...home.shows, ...home.couchShows].some((s) => s.show.tvmazeId === t.tvmazeId);
+    return l && !mine ? [{ ...t, l }] : [];
+  });
+  if (!rows.length || !h.now) return null;
+  const add = (l: WeekListing) => openWatching({ kind: "listing", hit: hitOfListing(l) });
+  return (
+    <section data-below="talked" className="px-4 pt-12">
+      <h2 className="type-section ch-head">Talked about last night</h2>
+      {rows.slice(0, 3).map(({ l, comments }) => (
+        <div key={l.tvmazeId} data-talked={l.tvmazeId} className="flex min-h-[84px] items-center gap-4">
+          <span className="h-[63px] w-[42px] flex-none overflow-hidden rounded-[3px] bg-card">
+            <Art src={l.art} name="" id={String(l.tvmazeId)} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <b className="block text-row font-bold leading-tight">{l.name}</b>
+            <span className="mt-0.5 block text-detail text-muted-foreground">{comments.toLocaleString("en-US")} comments on Reddit</span>
+          </span>
+          <button type="button" aria-label={`Add ${l.name}`} onClick={() => add(l)} className={PILL}>
+            Add
+          </button>
+        </div>
+      ))}
     </section>
   );
 }
-const does = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const TheirCard = ({ y, home }: { y: Lately; home: Home }) => (
-  <Card id={y.w.id} name={y.w.name} art={y.w.poster} href={paths.show(y.w.id)} add={y.w.yours ? null : () => addSeason(home, y.w)} lines={<Sub>{farOf(y)}{y.w.yours ? `, you’re ${y.w.mine === y.n ? "level" : y.w.mine! > y.n ? `${y.w.mine! - y.n} ahead` : `${y.n - y.w.mine!} behind`}` : ""}</Sub>} />
-);

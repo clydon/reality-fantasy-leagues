@@ -342,7 +342,9 @@ export interface CouchShow extends SeasonHeader {
 export interface Home {
   /** You: your face; whether you've seen the first-time tour (docs/PLAN-first-time-tour.md);
    *  whether you share Where I am (What your couch sees), for your own person sheet. */
-  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; hub?: string | null; champClosed?: string[]; hidden?: number };
+  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; hub?: string | null; champClosed?: string[]; hidden?: number; /** Who asked what they watch, not answered yet (hub/watch-ask.tsx). */ watchAsk?: string };
+  /** The couches where asking "What do you watch?" would reach somebody. */
+  askable?: string[];
   couches: Couch[];
   shows: HomeShow[];
   /** The couches' shows you don't follow (step 10: The couch is watching); who watches each is in the couches' members. */
@@ -465,7 +467,7 @@ async function readHome(client: QueryClient, hub: string | null | undefined): Pr
   return home;
 }
 
-export function useHome() {
+export function useHome(enabled = true) {
   const client = useQueryClient();
   const me = useMeMaybe();
   const q = useQuery({
@@ -476,6 +478,7 @@ export function useHome() {
       return readHome(client, was?.data && was.dataUpdatedAt > performance.timeOrigin ? was.data.user.hub : me?.hub);
     },
     staleTime: 60_000,
+    enabled,
   });
   for (const s of q.data?.shows ?? []) noteCalled(s.called);
   return q;
@@ -2225,10 +2228,15 @@ export function useStepMark() {
 // ---- the TV guide (step 11; guide.ts): Hide from guide. The guide itself comes with the home read; nothing polls. ----
 
 export type { WeekListing } from "@/lib/game/tv-listings";
+/** `talk`: what was talked about most last night, by its listing and how many comments. */
+export interface ListingsWeek {
+  listings: import("@/lib/game/tv-listings").WeekListing[];
+  talk?: { tvmazeId: number; comments: number }[];
+}
 
 /** The week on TV for the guide's Also on (step 11 part 2): the same for everyone, kept at the edge an hour, read once a visit. */
 export function useListingsWeek() {
-  return useQuery({ queryKey: ["new-design", "listings-week"], queryFn: () => get<{ listings: WeekListing[] }>("/api/listings/week"), staleTime: 3600_000 });
+  return useQuery({ queryKey: ["new-design", "listings-week"], queryFn: () => get<ListingsWeek>("/api/listings/week"), staleTime: 3600_000 });
 }
 
 export const guide = {

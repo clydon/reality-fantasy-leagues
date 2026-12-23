@@ -1,6 +1,7 @@
 // Dev-only: a stand-in for Reddit (src/lib/server/reddit.ts), so a check can run the live view's Reddit line and room (docs/PLAN-live-
 // view.md slices 3-4) without the real one. One origin answers both of Reddit's hosts, as reddit.ts asks them with a base:
 //   POST /api/v1/access_token          { access_token, expires_in }, whatever's sent
+//   GET  /search                       every subreddit's threads, the most commented first (reddit.ts loudest)
 //   GET  /r/:sub/search                that subreddit's threads, newest first, as Reddit's search lists them (not a thread with
 //                                      `unsearched: true`: Reddit's search lags a new post; one with `needs: /.../`, only when the
 //                                      words asked for match it)
@@ -68,6 +69,7 @@ async function start(opts = {}) {
     if (bad) return json(res, bad, { error: bad });
     if (req.method === "POST" && u.pathname === "/api/v1/access_token") return json(res, 200, { access_token: "zt-token", token_type: "bearer", expires_in: 86400, scope: "*" });
     const post = (t) => ({ kind: "t3", data: { id: t.id, title: t.title, created_utc: t.created / 1000, permalink: `/r/${t.sub}/comments/${t.id}/zt/`, subreddit: t.sub, stickied: !!t.pinned, num_comments: t.comments ?? commentsOf(t.id).filter((c) => c.at <= r.upTo()).length } });
+    if (u.pathname === "/search") return json(res, 200, { kind: "Listing", data: { children: r.threads.map(post).sort((x, y) => y.data.num_comments - x.data.num_comments) } });
     let m = /^\/r\/([^/]+)\/(search|hot)$/.exec(u.pathname);
     if (m) {
       const sub = decodeURIComponent(m[1]).toLowerCase();

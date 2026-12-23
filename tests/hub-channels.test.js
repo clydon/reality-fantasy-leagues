@@ -279,7 +279,6 @@ test("on the couch: two of us on one episode before one alone, each person once 
   const life = lifeOf(h);
   assert.deepEqual([life.gifs.w.id, life.gifs.n, life.gifs.who.map((x) => x.p.name)], ["s", 7, ["Riley", "Alex"]]);
   assert.deepEqual(life.said.map((x) => x.text), ["one", "three"]);
-  assert.deepEqual(life.ask.map((n) => `${n.p.name} ${n.w.id}`), ["Riley t", "Casey s"]);
   assert.deepEqual(life.ahead.map((x) => x.n), [5], "the first that opens");
   assert.equal(lifeOf(make({ shows: [show("s")], people: [member("casey", { s: 7 })] })), null);
 });
