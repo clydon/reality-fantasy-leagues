@@ -11,7 +11,7 @@
 // opens it. Lit means yours (the field with the white rule, green once it came true); a final's loser fades; a final you haven't seen
 // says "Started" and counts as still to come, so nothing here tells a result early.
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, TrendingUp } from "lucide-react";
@@ -44,6 +44,8 @@ const sideOf = (v: unknown): string | null => (v && typeof v === "object" ? (((v
 const first = (name: string) => name.split(" ")[0];
 /** The sheets saving now (a question's id). */
 const saving = new Set<string>();
+/** The sheet's picks to save, what to say once they are, and what Undo puts back (its toast up for `ms`). */
+type SheetSave = { picks: Record<string, unknown>; said: string | null; undo: Record<string, unknown> | null; ms?: number };
 
 /** The week's sheet question on a game: the one asked of each game, when it has more than one. */
 export function slateQuestion(qs: Q[] | undefined): Q | null {
@@ -125,14 +127,22 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
     return m;
   };
 
-  const save = async (next: Record<string, unknown>, said: string | null, undo: Record<string, unknown> | null, ms?: number) => {
-    // One save at a time a sheet: a double tap does one thing.
-    if (saving.has(q.id)) return;
-    saving.add(q.id);
+  // One save at a time a sheet. What's tapped while one is on its way shows at once and goes with the next one: a thumb going down the week taps
+  // faster than a save comes back, and those taps did nothing and said nothing (a tap every 450 ms, two of five picks kept). `newest`: the
+  // sheet as last tapped, while a save's on its way; `waiting`: the save that goes next, the last one asked for.
+  const newest = useRef<Record<string, unknown> | null>(null);
+  const waiting = useRef<SheetSave | null>(null);
+  const save = async (picks: Record<string, unknown>, said: string | null, undo: Record<string, unknown> | null, ms?: number) => {
+    // (Saving, and not from here: a join being undone, or a page left and come back to. Nothing's taken meanwhile.)
+    if (saving.has(q.id) && !newest.current) return;
     // A new move puts away the last one's toast: an Undo only ever undoes the last thing done.
     toast.dismiss();
-    setLocal(next);
+    newest.current = picks;
+    setLocal(picks);
+    if (saving.has(q.id)) return void (waiting.current = { picks, said, undo, ms });
+    saving.add(q.id);
     const joins = !inGame;
+    let kept: GameQuestions | null = null;
     try {
       // Not playing yet: in first, then the pick (a join that fails says so and keeps nothing).
       if (joins) {
@@ -140,14 +150,23 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
         setJoining(true);
         await couches.joinGame(couchId, leagueId, {});
       }
-      const r: GameQuestions = await answersApi.answer(seasonId, leagueId, episode, { [q.id]: Object.keys(next).length ? next : null });
-      after(r, seasonId, episode);
+      let now: SheetSave = { picks, said, undo, ms };
+      for (;;) {
+        kept = await answersApi.answer(seasonId, leagueId, episode, { [q.id]: Object.keys(now.picks).length ? now.picks : null });
+        if (!waiting.current) break;
+        now = waiting.current;
+        waiting.current = null;
+      }
+      const back = now.undo;
       // A pick that joined is undone whole: the pick, then the seat (human guards: a mis-tap must not leave someone in a week-long game).
-      if (said) toast(said, joins ? { undo: () => void unjoin(true), quiet: true, ms: 10_000 } : undo ? { undo: () => void (setFilled(null), save(undo, null, null)), quiet: true, ms } : { quiet: true });
+      if (now.said) toast(now.said, joins ? { undo: () => void unjoin(true), quiet: true, ms: 10_000 } : back ? { undo: () => void (setFilled(null), save(back, null, null)), quiet: true, ms: now.ms } : { quiet: true });
     } catch (e) {
       const why = (e as Error).message || "";
       toast(/start|kickoff|closed|lock/i.test(why) ? "That game has started: its picks are closed." : /taking players|locked|full/i.test(why) ? why : "Your pick didn't go through. Try again.", { quiet: true });
     } finally {
+      waiting.current = null;
+      newest.current = null;
+      if (kept) after(kept, seasonId, episode);
       if (!inGame) {
         await afterCouch().catch(() => undefined);
         setJoining(false);
@@ -199,14 +218,21 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
       saving.delete(q.id);
     }
   };
+  const tapped = useRef({ on: "", at: 0 });
   const pick = (g: QGame, side: string) => {
-    const was = sideOf(value[g.id]);
-    const next = { ...value };
+    // A double tap does one thing: the same team again within half a second isn't a pick taken back.
+    const at = Date.now();
+    const twice = tapped.current.on === `${g.id}|${side}` && at - tapped.current.at < 500;
+    tapped.current = { on: `${g.id}|${side}`, at };
+    if (twice) return;
+    const from = newest.current ?? value;
+    const was = sideOf(from[g.id]);
+    const next = { ...from };
     if (was === side) delete next[g.id];
     else next[g.id] = side;
     const team = listed.get(g.id)?.sides.find((s) => s.id === side)?.short ?? g.sides.find((s) => s.id === side)?.name ?? "them";
     // A first pick says nothing (the count moves); a switch or a take-back says so, with Undo; a pick that joins says you're in.
-    void save(next, !inGame ? `You're in · the ${team} picked` : was === side ? "Pick taken back" : was ? `Switched to the ${team}` : null, was && inGame ? { ...value } : null);
+    void save(next, !inGame ? `You're in · the ${team} picked` : was === side ? "Pick taken back" : was ? `Switched to the ${team}` : null, was && inGame ? { ...from } : null);
   };
 
   // Your line's numbers.
@@ -229,7 +255,8 @@ export function SlatePage({ seasonId, leagueId, episode, q, inGame, weekLabel, c
   // After the tap the row holds its place (PFD R4: nothing moves under the reader), its marks now picked, until Undo or the next visit.
   const [filled, setFilled] = useState<typeof leaning | null>(null);
   const fill = async () => {
-    if (filled || saving.has(q.id) || !leaning.length) return;
+    // (While a pick's still saving it goes with the next save, as a pick does; a join being undone waits.)
+    if (filled || (saving.has(q.id) && !newest.current) || !leaning.length) return;
     const list = leaning;
     setFilled(list);
     toast.dismiss();
