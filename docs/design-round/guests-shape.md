@@ -426,7 +426,9 @@ rooms, not drawn here.
 - **Friends lead the column.** What somebody says has their face and the largest type in it. The newest three plays are a line each; before them a drive's one line ("7 plays, 40 yards, punt"), and a tap
   opens it. A score or a turnover has a caption. No clock down the side: "Before the game", "End of the 1st quarter" and "Halftime" are lines across.
 - **What a question came to is a sentence, then what you said:** "There was a touchdown before halftime. You said No", −20. Its line in the column has who had it. Never a tick on one you lost.
-- **Several settled by one play are one graphic** with one total. Three in a row was three goes at the same touchdown.
+- **A question says who and what in its own words:** "Do the two teams get to 10 points by the end of the 1st quarter?", "Does Nix get to 125 yards by halftime?". It was "Do they get to 10", with the rest in the small
+  print above, and Rose said yes twice without knowing to what.
+- **Several settled by one play are one graphic** with one total, and what you said beside each. Three in a row was three goes at the same touchdown.
 - **Match your TV** is asked in the lobby, with its reason: Cable, An app, No TV. An app waits forty seconds, which is a guess, so after a minute and a half it asks whether the phone's known first. The two ways
   to put it right are said as what happened: "My phone knew first", "My phone's too late".
 - **Out by mistake is one tap back in:** the letters stay in the door. Coming back says what you have and what went by.
@@ -456,7 +458,7 @@ whoever fell is back in from the top two seconds later. With less motion they're
 | Won for good | 73% of the way through | 21 to 87% |
 | Could still win at the last question, of fourteen | 5 | 1 to 10 |
 
-- **The quiet is round halftime in 17 of 25 games, and after the last question in the other 8:** nothing's asked for the last 24 to 47 minutes of those.
-- **What you put on them decides it more than what you know.** The boldest win about four times as often as whoever leaves it at 20, and somebody careful almost never does, for the same points on average.
+- **The quiet is round halftime in 17 of 25 games, and the 4th quarter in the other 8:** in seven of those nothing's asked for the last 24 to 47 minutes.
+- **What you put on them decides it more than what you know.** Always the most wins about twice as often as leaving it at 20 (21% of nights to 10%), and always the least hardly ever (2%), for the same points on average.
 - **Coming in late is fair, or a little kind.** Dee wins one night in eight, against one in fourteen.
 - Nobody runs out of points but the wildest (one night in twelve).

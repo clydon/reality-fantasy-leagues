@@ -29,7 +29,18 @@ import type { Trouble } from "./use-game";
 const START = StartWord(LEAGUE);
 const SLANT = "polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)";
 const people = (g: Alone) => g.facts.people as Record<string, { team: string | null }>;
-const viewFor = (g: Alone, a: Asked): CallView => viewOf(a.q.make, a.q.at, g.plays, g.facts.sides, people(g));
+/** The app's own view of it, with who and what in the question itself: here somebody may never have seen one before, and what makes it make sense was in the
+ *  small line over it ("Do they get to 10": who, and ten what?). */
+const viewFor = (g: Alone, a: Asked): CallView => {
+  const v = viewOf(a.q.make, a.q.at, g.plays, g.facts.sides, people(g));
+  const team = g.facts.sides.find((s) => s.id === v.team)?.short;
+  const who = a.q.make.ofName;
+  const ask = v.ask
+    .replace(/^Do they get to (\d+)/, "Do the two teams get to $1 points")
+    .replace(/^Gets to (\d+)/, (x, n) => (who ? `Does ${who} get to ${n}${/yards/.test(a.q.text) ? " yards" : ""}` : x))
+    .replace(/^Do they/, team ? `Do the ${team}` : "Do they");
+  return { ...v, ask, lead: v.lead.replace(/, both teams together$/, "") };
+};
 export const label = (v: CallView, answer: string | null | undefined) => v.answers.find((a) => a.value === answer)?.label ?? answer ?? "";
 
 /** The way in: you and the computers on the two teams' halves, while the game's being read; then they part on it. */
@@ -247,7 +258,7 @@ function Question({ g, a, now, first }: { g: Alone; a: Asked; now: number; first
       <div className="mb-2.5 flex items-start gap-2.5">
         <Mark v={v} sides={sides} league={LEAGUE} />
         <span className="min-w-0 flex-1" aria-live="polite">
-          <span className="type-small block font-semibold text-plate-muted">{v.lead === "No points yet" ? "No points yet, both teams together" : v.lead}</span>
+          <span className="type-small block font-semibold text-plate-muted">{v.lead}</span>
           <b className="type-head mt-0.5 block text-balance font-bold">
             <Big text={v.ask} n={v.track?.to} />
           </b>
