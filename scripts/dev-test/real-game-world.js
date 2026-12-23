@@ -429,7 +429,7 @@ async function status(league, event) {
   return { state: c.status.type.state, detail: c.status.type.shortDetail, period: c.status.period, clock: c.status.displayClock, score: c.competitors.map((x) => `${x.team.abbreviation} ${x.score ?? "-"}`).join(" ") };
 }
 
-module.exports = { up, collect, down, status, eventOf, moveStart, beforeKickoff, pickFew, preUp, preDown, lock, job };
+module.exports = { up, collect, down, status, eventOf, moveStart, setKeptAside, beforeKickoff, pickFew, preUp, preDown, lock, job };
 
 if (require.main === module) {
   const { Pool } = require("pg");

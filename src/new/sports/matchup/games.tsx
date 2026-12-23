@@ -42,6 +42,17 @@ export function StartRow({ league, leagueName, event, moment }: { league: string
   );
 }
 
+/** What a game you're in still wants of you before it starts, by what the read knows (the cold read: "You're in" over nothing picked):
+ *  questions unanswered, players unnamed, a bank with nothing on it. */
+function toDo(x: MatchupCouchGame): string | null {
+  if (x.bank) {
+    const staked = (x.bank.seats.find((s) => s.you)?.bets ?? []).reduce((n, b) => n + b.stake, 0);
+    return staked ? null : `${x.bank.start} to bet, nothing on it yet`;
+  }
+  if (x.tally) return x.tally.answered < x.tally.asked ? `${x.tally.answered} of ${x.tally.asked} picked` : null;
+  return x.named && !x.named.mine.length ? "No players picked yet" : null;
+}
+
 export function MatchupGames({ g, league, event, moment, held, games, couchId, week, onChanged }: { g: MatchupGame; league: string; event: string; moment: Moment; held: boolean; games: MatchupCouchGame[]; couchId: string | null; week: string | null; onChanged: () => void }) {
   const nav = useNav();
   const write = usePickWriters(league, couchId);
@@ -86,6 +97,7 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
                 <>
                   <TeamMark abbr={pick.abbreviation} color={pick.color} size="xs" team={`team:${league}:${pick.id}`} />
                   <span>{pick.name}</span>
+                  {before && x.kind === "pick" && toDo(x) && <span className="text-foreground">· {toDo(x)}</span>}
                 </>
               ) : x.named?.mine.length ? (
                 <span>Your picks: {x.named.mine.map((m) => surname(m.name)).join(", ")}</span>
@@ -94,7 +106,7 @@ export function MatchupGames({ g, league, event, moment, held, games, couchId, w
                 // you're in it, never "No pick yet", and its page says how you stand (the live tests, 2026-12-20: "Squares · No pick" for
                 // someone holding 40 squares; on the NBA's, four games alex had played all said it).
                 // How it stands or ended, in the words its row says everywhere else (lane 6 part 62: "You're in", under a final).
-                <SportGlanceLine league={league} leagueId={x.leagueId} fallback={<>You&rsquo;re in</>} />
+                <>{before && x.you.playing && toDo(x) ? <b className="font-semibold text-foreground">{toDo(x)}</b> : <SportGlanceLine league={league} leagueId={x.leagueId} fallback={<>You&rsquo;re in</>} />}</>
               ) : (
                 <span>{before ? "No pick yet" : "No pick"}</span>
               )}

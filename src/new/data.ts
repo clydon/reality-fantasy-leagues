@@ -2991,6 +2991,16 @@ export function useMatchupCouch(couchId: string | null, league: string | null, e
     refetchInterval: 30_000,
   });
 }
+/** The couch's record on who wins in a league (GET /api/sports/matchup/record: src/lib/server/sports/pick-record.ts), read when it's opened. */
+export function usePickRecord(couchId: string | null, league: string) {
+  return useQuery({
+    queryKey: ["new-design", "pick-record", couchId, league],
+    queryFn: () => get<{ people: PickRecord[] }>(`/api/sports/matchup/record?couch=${couchId}&league=${encodeURIComponent(league)}`),
+    enabled: !!couchId,
+    staleTime: 10 * 60_000,
+  });
+}
+import type { PickRecord } from "@/lib/sports/pick-record";
 export type { MatchupCouchGame, MatchupPick } from "@/lib/server/sports/matchup-couch";
 import type { MatchupCouchGame } from "@/lib/server/sports/matchup-couch";
 export type { CouchAsk } from "@/lib/server/sports/asks";

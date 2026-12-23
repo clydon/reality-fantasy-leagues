@@ -18,7 +18,7 @@ import { CallPage } from "../sports/call-page";
 import { CategoriesCard } from "../sports/categories";
 import { HeldSheet } from "../sports/held-sheet";
 import { SquaresBoard, SquaresPlate, squaresRule } from "../sports/squares";
-import { sportsTitle } from "@/lib/sports/game-title";
+import { builtName, sportsTitle } from "@/lib/sports/game-title";
 import { ASK_ID } from "@/lib/sports/game-asks";
 import { PickStatsOf, SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion, useBehindIn, useOneGameOpen, type PickStats } from "../sports/sport-game-page";
 import { BracketCard } from "../sports/bracket";
@@ -28,7 +28,7 @@ import { OnThisGame, PickemWeek, useOnGame } from "../sports/on-this-game";
 import { SeasonRace } from "../sports/season-race";
 import { raceStep } from "@/lib/sports/race";
 import { useRegisterWeekShow } from "../sports/week-show";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpen, ChartColumn, ChevronRight, KeyRound, LogOut } from "lucide-react";
 import { lockTime } from "../clock";
@@ -56,6 +56,10 @@ import { playsWaivers } from "./waivers";
 import { yourMove } from "./your-move";
 import { lineupChangeable, waiverLine, WeekBlock, WeekGames, YourTeam } from "./game-week";
 import { oneGameFinal } from "@/lib/sports/game-glance";
+import { sportOf } from "@/lib/sports";
+import { TeamSport } from "@/lib/sports/sport";
+import { kindOf } from "@/lib/game/spans";
+import { OneMatchup, oneMatchupAsks } from "../sports/one-matchup";
 import { oneGame, thisWeek, weekShowOf } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
 import { GameSettingsPage, useGameSettingsPage } from "../backstage/game-settings";
@@ -143,7 +147,12 @@ function Loading({ onBack }: { onBack: () => void }) {
 }
 
 
-function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack: () => void }) {
+/** A sport's game on a season of one game is one game's, whatever its span was stored as: made from the matchup's own page it has no last
+ *  game named ("their games, to the end"), and its page said "Before each of their games", "Your season" and "Game 1" (BACKLOG 703). */
+const oneSpan = (g: GameView, sport: boolean): GameView => (sport && g.from !== null && g.to === null && g.last === g.from ? { ...g, to: g.from } : g);
+
+function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameView; onBack: () => void }) {
+  const g = useMemo(() => oneSpan(asStored, !!show.header?.sportsLeague), [asStored, show.header?.sportsLeague]);
   const seasonId = show.header?.seasonId ?? g.leagueId;
   const couchId = show.couch?.id ?? null;
   const nav = useNav();
@@ -279,7 +288,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const asksQ = useGameQuestions(seasonId, g.leagueId, null, !!sportLeague && singleGame);
   // Its game's read beside its questions, not after them: a Call it forwards to the matchup on both (ToMatchup reads it from the
   // cache), one wait fewer (release 1.1, the NBA live test: a skeleton for seconds before the matchup).
-  useEpisodeGames(sportLeague && singleGame ? seasonId : null, g.from);
+  const onIt = useEpisodeGames(sportLeague && singleGame ? seasonId : null, g.from);
   const asks = asksQ.data?.questions;
   const sportTitle = sportLeague && show.header
     ? sportsTitle({
@@ -317,6 +326,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         : null;
   // A one-game sports game of one question (a side, over/under, yes/no, a choice): its page is the game (sports/sport-game-page.tsx).
   const sportQ = sportTitle && sportLeague && singleGame ? sportOneQuestion(asks) : null;
+  // A game on one matchup (docs/design-round/one-matchup-spec.md): one page for every kind, the matchup's own head on it (sports/one-matchup.tsx).
+  // Only between two teams, and only where its episode is that one game: a tour's event and a week's games keep their pages below.
+  const oneMatchup = sportLeague && singleGame && sportOf(sportLeague) instanceof TeamSport && oneMatchupAsks(asks) ? (onIt.data ? (onIt.data.games.length === 1 && onIt.data.games[0].league === sportLeague ? onIt.data.games[0].event : null) : onIt.isPending ? "pending" : null) : null;
   // BACKLOG 471, 10: a sport's draft on one game (the Game-night draft): the game itself under your place, its score and clock live
   // (held as the spoiler shield holds it) and its watch along, in the place of the card that said "Under way · Game 1".
   // A week's Pick'em: one question about each game of the week (piece 2's slate page), never a one-game card.
@@ -529,6 +541,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // Who's in it with you, by first name up to three ("You, Riley and Sam"), else how many ("You and 5 others").
   const others = wg.table.filter((r) => !r.you).map((r) => r.name.split(" ")[0]);
   const withWhom = !others.length ? "Just you" : others.length <= 3 ? `You${others.length > 1 ? `, ${others.slice(0, -1).join(", ")}` : ""} and ${others.at(-1)}` : `You and ${plural(others.length, "other")}`;
+  const oneTitle = builtName(g.name) ? kindOf(g.name) : g.name;
   const barShow = sportTitle || slateQ || slatePending ? titleKicker : (show.header?.show.name ?? "");
   const ask = !paced ? (
     airAsk.node
@@ -563,7 +576,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // A one-game sports game asking who wins (the couch's Call it, a one-game Pick'em) is its game's matchup screen now (the general
   // redesign's piece 1, docs/design-round/matchup-spec.md: the Call it page and the game's sheet showed one game twice): its page goes
   // there, the address kept as a way in.
-  if (sportQ?.answer === "side" && sportLeague) return <ToMatchup seasonId={seasonId} episode={g.from} league={sportLeague} onBack={onBack} />;
+  if (oneMatchup === "pending") return <Loading onBack={onBack} />;
+  if (!oneMatchup && sportQ?.answer === "side" && sportLeague) return <ToMatchup seasonId={seasonId} episode={g.from} league={sportLeague} onBack={onBack} />;
   return withLook(
     <div data-game-page={g.leagueId} data-game-main={m.main} data-game-phase={m.phase} data-game-layout={league ? "league" : "page"} className="pb-16">
       {ask}
@@ -602,6 +616,33 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
             roles={roles}
           />
         </>
+      ) : oneMatchup && sportLeague ? (
+      <>
+      <div className="sticky top-0 z-20 h-0" data-game-namebar={away ? "on" : "off"}>
+        <div aria-hidden={!away} inert={!away} className={`bg-background/95 shadow-[0_1px_0_var(--border)] backdrop-blur transition-opacity duration-200 motion-reduce:transition-none ${away ? "opacity-100" : "pointer-events-none opacity-0"}`}>
+          <TopBar onBack={onBack} show={titleKicker} game={oneTitle} onMenu={() => setMenu(true)} />
+        </div>
+      </div>
+      <TopBar onBack={onBack} show="" onMenu={() => setMenu(true)} />
+      <OneMatchup
+        show={show}
+        seasonId={seasonId}
+        g={wg}
+        m={wm}
+        strip={strip}
+        week={week}
+        league={sportLeague}
+        event={oneMatchup}
+        title={oneTitle}
+        pending={!asks && !asksQ.isError}
+        d={asksQ.data}
+        drill={drill}
+        reveal={reveal}
+        join={watching && show.couch ? <JoinHere couchId={show.couch.id} leagueId={g.leagueId} /> : null}
+        again={wg.over && !behindIt && wg.to !== null ? <AgainRow show={show} g={wg} /> : null}
+        onAway={setAway}
+      />
+      </>
       ) : (
       <>
       {/* The bar that stays: once the card's name has scrolled under the top, the game's name and the way back (the check's P2). */}
@@ -812,12 +853,12 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       <DrillSheets drill={drill} g={wg} wg={wg} runs={runs} show={show} seasonId={seasonId} rules={m.rules} />
       {/* The game's options (docs/design-round/settings-one-door.md): its ⋯, the one sign on its bar. Running it is a row here, first, for
           whoever does (it was a gear beside the ⋯); then Send it; leaving it, last and red, held. Where you are is the show's, on the show's ⋯. */}
-      <OptionsSheet open={menu} onOpenChange={setMenu} name={g.name} line={[g.name !== m.title.name ? m.title.name : null, show.header?.show.name].filter(Boolean).join(" · ")} cover={art ? <ShowArt seasonId={`game-options-${g.leagueId}`} artUrl={art} name={g.name} bare className="size-full" /> : undefined}>
+      <OptionsSheet open={menu} onOpenChange={setMenu} name={oneMatchup ? oneTitle : g.name} line={oneMatchup ? titleKicker : [g.name !== m.title.name ? m.title.name : null, show.header?.show.name].filter(Boolean).join(" · ")} cover={art ? <ShowArt seasonId={`game-options-${g.leagueId}`} artUrl={art} name={g.name} bare className="size-full" /> : undefined}>
         <div data-game-menu>
           <Rows flat data="game">
             {manage && <ValueRow data="manage" icon={KeyRound} title="Manage this game" onClick={() => (setMenu(false), manage())} />}
             <ValueRow data="rules" icon={BookOpen} title="How it plays" value={`${m.rules.length} rules`} onClick={() => (setMenu(false), drill.open({ kind: "rules" }))} />
-            {wg.you && <ValueRow data="sheet" icon={ChartColumn} title="Your weeks" onClick={() => (setMenu(false), drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null }))} />}
+            {wg.you && <ValueRow data="sheet" icon={ChartColumn} title={oneMatchup ? "Your picks" : "Your weeks"} onClick={() => (setMenu(false), drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null }))} />}
           </Rows>
           {show.couch && !g.solo && !g.archived && !g.over && (
             <div className="mt-3 empty:hidden">

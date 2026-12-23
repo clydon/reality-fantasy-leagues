@@ -16,6 +16,7 @@ import { isTabOf, useShow, type ShowData } from "../screens/show-space";
 import { Avatar, useNow } from "../ui/bars";
 import { FitName } from "../ui/fit-line";
 import { usePushedPage, PushedPage } from "../ui/page";
+import { useAction } from "../ui/busy";
 import { Btn, EmptyState, SectionHead } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { ShowBar } from "../ui/show-bar";
@@ -28,6 +29,7 @@ import { WatchOrSeen } from "./next-watch";
 import { useCastNames } from "../sports/faces";
 import { Face, IconBox } from "./parts";
 import { epName } from "@/lib/game/show-words";
+import { whyWorth } from "@/lib/game/waiver-worth";
 import { swapWindowWords, waiversAheadWords } from "./card-words";
 import { resultsAsk } from "./seen-it";
 import { useRevealAsk } from "./reveal";
@@ -472,6 +474,7 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
   const missedRun = missedAt != null ? (week.runs.find((r) => r.episode === missedAt) ?? null) : null;
   const past = missedRun ?? [...week.runs].reverse().find((r) => movesIn(r) > 0) ?? week.run;
   const pastMoves = past ? movesIn(past) : 0;
+  const owed = week.stage === "open" && !week.revealFirst && week.over == null && !week.done && week.replace.some((id) => !(week.spots.find((s) => s.dropId === id)?.addIds ?? []).length);
   const rows = (
     <section className="mt-[26px] px-4">
       {week.run && (
@@ -514,7 +517,8 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
           <MissedLine week={week} />
         </div>
       )}
-      {!week.revealFirst && week.over == null && !week.done && <WindowHead week={week} show={show} />}
+      {/* Somebody to pick leads (place-a-bet-spec.md): the window's own line comes under them, in OpenWeek. */}
+      {!week.revealFirst && week.over == null && !week.done && !(week.stage === "open" && week.replace.length > 0) && <WindowHead week={week} show={show} />}
       {week.over != null && !week.revealFirst ? (
         <OverWeek week={week} show={show} />
       ) : week.done ? (
@@ -558,7 +562,7 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
       ) : (
         <Quiet week={week} show={show} />
       )}
-      {!week.revealFirst && week.over == null && <FreePool week={week} />}
+      {!week.revealFirst && week.over == null && !owed && <FreePool week={week} />}
       {!week.revealFirst && rows}
       <WaiversHow open={how} onOpenChange={setHow} how={week.how} gameName={week.name} />
       <div className="h-28" />
@@ -572,7 +576,7 @@ function Week({ seasonId, show, week }: { seasonId: string; show: ShowData; week
  * period is open and/or if I'm able to pickup players as they are eliminated and if the player pool is shared or exclusive"): whether
  * it's open and until when, drawn on the way to the next episode (now, when claims run, the episode), then what you may do, in words.
  */
-function WindowHead({ week, show }: { week: WaiverWeek; show: ShowData }) {
+function WindowHead({ week, show, under = false }: { week: WaiverWeek; show: ShowData; /** Under somebody to pick, who say what's owed and who picks before you. */ under?: boolean }) {
   const now = useNow(false);
   const due = week.stage === "open" && week.period?.due ? Date.parse(week.period.due) : null;
   const until = week.stage === "processed" && week.freeAgency && week.period?.until ? Date.parse(week.period.until) : null;
@@ -584,9 +588,9 @@ function WindowHead({ week, show }: { week: WaiverWeek; show: ShowData }) {
   const head =
     due != null ? `Open until ${lockTime(due, now)}` : week.stage === "processed" ? (until != null ? `Claims ran · free agency until ${lockTime(until, now)}` : "Claims ran") : week.nextWindow ? `Next window opens after Ep ${week.nextWindow}` : "Closed for now";
   const can = [
-    week.stage === "open" && week.replace.length ? `${week.replace.length} to replace` : null,
+    !under && week.stage === "open" && week.replace.length ? `${week.replace.length} to replace` : null,
     swaps ? `You may swap ${swaps} ${swaps === 1 ? "player" : "players"} for anyone free` : null,
-    week.stage === "open" && !week.shared && pos > 0 ? `You're ${ordinal(pos)} in line of ${week.order.length}` : null,
+    !under && week.stage === "open" && !week.shared && pos > 0 ? `You're ${ordinal(pos)} in line of ${week.order.length}` : null,
     // The user's third question in the first view (lane 2 part 3's cold read found it only at Who's free, below the fold).
     week.stage === "open" ? (week.shared ? "anyone can have anyone" : "one team each") : null,
   ].filter(Boolean);
@@ -831,7 +835,7 @@ function MissedLine({ week }: { week: WaiverWeek }) {
   );
 }
 
-function SpotPlate({ out, add, line, onSwap, onFace, lead = true, spot = false }: { out: WaiverFace; add: WaiverFace | null; line: string; onSwap: () => void; onFace?: (f: WaiverFace) => void; lead?: boolean; spot?: boolean }) {
+function SpotPlate({ out, add, line, onSwap, onFace, lead = true, spot = false, first1 = false }: { /** Somebody picks before you, so it's your pick and not yet yours (the cold read: "comes in" said as done). */ first1?: boolean;  out: WaiverFace; add: WaiverFace | null; line: string; onSwap: () => void; onFace?: (f: WaiverFace) => void; lead?: boolean; spot?: boolean }) {
   const nm = useContext(CastNames);
   const due = !add;
   // The grey lift with the chyron's edge for a spot to fill, never a white plate (round e3r §7, the No White Blocks Rule); one yellow
@@ -856,12 +860,12 @@ function SpotPlate({ out, add, line, onSwap, onFace, lead = true, spot = false }
       <span className="min-w-0 flex-1">
         <b data-wv-head className="block text-[17px] font-bold leading-tight">
           {/* Only when short (round e3m): a spot to fill, named by whose it was, not a fresh exit to replace. */}
-          {add ? `${nm(add.name)} comes in for ${nm(out.name)}` : spot ? `Fill ${nm(out.name)}'s spot` : `${nm(out.name)} went home`}
+          {add ? (first1 ? `Your pick: ${nm(add.name)}, for ${nm(out.name)}` : `${nm(add.name)} comes in for ${nm(out.name)}`) : spot ? `Fill ${nm(out.name)}'s spot` : `${nm(out.name)} went home`}
         </b>
         <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{line}</small>
       </span>
       <Btn tone={due && lead ? "must" : "optional"} data-swap={out.name} className="h-11 min-w-[84px] flex-none px-3.5" onClick={onSwap}>
-        {due ? "Claim" : "Change"}
+        {due ? "Pick" : "Change"}
       </Btn>
     </div>
   );
@@ -873,7 +877,7 @@ function SlotRow({ out, add, until, onTap }: { out: WaiverFace; add: WaiverFace 
   const nm = useContext(CastNames);
   return (
     <button type="button" data-wv-slot={out.name} onClick={onTap} className="nd-press flex min-h-[64px] w-full items-center gap-3 border-t border-border py-2 text-left first:border-t-0">
-      <span className="grid size-12 flex-none place-items-center overflow-hidden rounded-[3px] outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-muted-foreground/60">
+      <span className="grid size-12 flex-none place-items-center overflow-hidden rounded-[3px] bg-card outline-1 -outline-offset-1 outline-border">
         {add ? <Face src={add.photo} name={add.name} className="size-full opacity-55" /> : <Plus className="size-5 text-muted-foreground" aria-hidden />}
       </span>
       <span className="min-w-0 flex-1">
@@ -881,6 +885,90 @@ function SlotRow({ out, add, until, onTap }: { out: WaiverFace; add: WaiverFace 
         <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{add ? `for ${nm(out.name)}${until ? ` · from ${until}` : ""}` : `${nm(out.name)}'s · out Ep ${out.out ?? "?"}`}</small>
       </span>
     </button>
+  );
+}
+
+const FIRST_FEW = 4;
+/**
+ * Somebody of yours went home (docs/design-round/place-a-bet-spec.md; BACKLOG 705): that, said as what to do, then the free people right under
+ * it, best first, each with their points and why they're worth it. A tap picks (your private claim: it can change until it runs), Undo in
+ * its toast. Everyone free, ranked any way, and backups are the sheet's (PickSheet), a tap on.
+ */
+function PickSomeone({ out, week, taken, pts, when, comesIn, empty, onAll, onFace }: { out: WaiverFace; week: WaiverWeek; taken: string[]; pts: ReturnType<typeof useEpisodePoints>; when: string; /** Who'd come in with nobody picked. */ comesIn: string | null; /** Nobody would: the spot stays empty. */ empty: boolean; onAll: () => void; onFace: (f: WaiverFace) => void }) {
+  const nm = useContext(CastNames);
+  const role = useContext(CastRoles);
+  const after = useAfterWaivers();
+  const [going, setGoing] = useState<string | null>(null);
+  const picking = useAction();
+  const free = week.free
+    .filter((f) => !taken.includes(f.id))
+    .map((f) => ({ f, total: pts.points(f), last: [...pts.weeks(f.name)].reverse().find((v) => v != null) ?? null }))
+    .sort((a, b) => b.total - a.total || (b.last ?? 0) - (a.last ?? 0) || a.f.name.localeCompare(b.f.name));
+  const pos = week.shared ? -1 : week.order.findIndex((o) => o.you);
+  const ahead = pos > 0 ? week.order.slice(0, pos).map((o) => o.name) : [];
+  const pick = async (f: WaiverFace) => {
+    setGoing(f.id);
+    try {
+      await write.pick(week.leagueId, out.id, [f.id]);
+      await after();
+      toast(ahead.length ? `Your pick: ${nm(f.name)}` : `${nm(f.name)} comes in for ${nm(out.name)}`, { undo: () => void write.pick(week.leagueId, out.id, []).then(after, (e: Error) => toast.quiet(e.message)) });
+    } catch (e) {
+      setGoing(null);
+      throw e;
+    }
+  };
+  return (
+    <section data-wv-pick={out.name} className="mt-4 px-4">
+      <div className="flex items-center gap-3">
+        <button type="button" data-door-cast={out.name} aria-label={`${out.name}: their season`} onClick={() => onFace(out)} className="nd-press flex-none">
+          <Face src={out.photo} name={out.name} out className="size-14 rounded-[3px]" />
+        </button>
+        <span className="min-w-0">
+          <b data-wv-head className="type-section block text-balance">{`${nm(out.name)} went home. Pick someone new`}</b>
+          {when && <small className="mt-1 block text-detail text-muted-foreground">{when.charAt(0).toUpperCase() + when.slice(1)}</small>}
+        </span>
+      </div>
+      {free.length ? (
+        <ul className="mt-3 border-t border-border">
+          {free.slice(0, FIRST_FEW).map(({ f, total }) => {
+            const why = whyWorth(f.id, free.map((x) => ({ id: x.f.id, total: x.total, last: x.last, tag: x.f.tag })), week.weeksThrough != null || !role(f.name) ? "episode" : "game");
+            return (
+              <li key={f.id} className="flex items-center gap-3 border-b border-border">
+                <button type="button" data-door-cast={f.name} aria-label={`${f.name}: their season`} onClick={() => onFace(f)} className="nd-press flex-none py-2">
+                  <Face src={f.photo} name={f.name} className="size-12 rounded-[3px]" />
+                </button>
+                <button type="button" data-wv-bring={f.name} disabled={!!going} aria-busy={going === f.id || undefined} onClick={() => void picking.run(() => pick(f))} className="nd-press flex min-h-[68px] min-w-0 flex-1 items-center gap-3 py-2 text-left">
+                  <span className="min-w-0 flex-1">
+                    <b className="block truncate text-body font-semibold leading-tight">{nm(f.name)}</b>
+                    <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{[why, why ? null : [role(f.name), f.group?.name].filter(Boolean).join(" · ") || null].filter(Boolean).join(" · ")}</small>
+                    {f.id === comesIn && <small data-wv-comes-in className="mt-0.5 block text-detail font-semibold text-foreground">Comes in if you don&rsquo;t pick</small>}
+                  </span>
+                  <span className="flex-none text-right">
+                    <b className="type-num block text-num leading-none">{Math.round(total * 10) / 10}</b>
+                    <small className="text-badge text-muted-foreground">points</small>
+                  </span>
+                  <span className={`grid h-10 w-[68px] flex-none place-items-center rounded-[3px] text-body-small font-bold ${going === f.id ? "bg-secondary shadow-[inset_0_3px_0_var(--foreground)]" : "bg-secondary outline-1 -outline-offset-1 outline-edge"}`}>{going === f.id ? <Check className="chip-land size-5 stroke-[3]" aria-label="Picked" /> : "Pick"}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="mt-3 rounded-[3px] bg-card p-3 text-body-small text-muted-foreground">Nobody&rsquo;s free right now.</p>
+      )}
+      {free.length > 0 && (
+        <button type="button" data-swap={out.name} data-wv-all onClick={onAll} className="nd-press flex min-h-12 w-full items-center justify-between text-left text-row font-semibold">
+          {free.length > FIRST_FEW ? `Everyone free · ${free.length}` : week.shared ? "Compare them" : "Compare them, or choose backups"}
+          <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+        </button>
+      )}
+      {ahead.length > 0 && (
+        <p data-wv-ahead className="text-detail leading-snug text-muted-foreground">
+          {`${ahead.length > 3 ? `${ahead.length} people pick` : `${names(ahead)} ${ahead.length > 1 ? "pick" : "picks"}`} before you. If yours is taken, you get the best one left.`}
+        </p>
+      )}
+      {!comesIn && empty && <p className="mt-1 text-detail text-muted-foreground">Nobody comes in if you don&rsquo;t pick.</p>}
+    </section>
   );
 }
 
@@ -894,7 +982,11 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
   const spots = new Map(week.spots.map((s) => [s.dropId, s.addIds]));
   const byId = new Map([...week.team, ...week.free].map((f) => [f.id, f]));
   const picked = (id: string) => (spots.get(id)?.length ?? 0) > 0;
+  const place = week.shared ? -1 : week.order.findIndex((o) => o.you);
+  const ahead = place > 0 ? week.order.slice(0, place).map((o) => o.name) : [];
   const open = week.replace.filter((id) => !picked(id));
+  // The first of yours with nobody picked for them: they lead the page, the free people right under them.
+  const lead = open.length ? (byId.get(open[0]) ?? null) : null;
   const swapSpots = week.spots.filter((s) => !week.outIds.includes(s.dropId));
   const left = Math.max(0, week.swapsLeft - swapSpots.length);
   const total = week.spots.length;
@@ -918,38 +1010,52 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
 
   return (
     <>
-      <section data-wv-week="open" className="mt-4 flex flex-col gap-2 px-3">
+      {lead && (
+        <PickSomeone
+          key={lead.id}
+          out={lead}
+          week={week}
+          taken={week.spots.filter((s) => s.dropId !== lead.id).map((s) => s.addIds[0])}
+          pts={pts}
+          when={[plays, until ? `pick by ${until}` : null].filter(Boolean).join(" · ")}
+          comesIn={open.length === 1 ? (comesIn?.id ?? null) : null}
+          empty={!week.fallback}
+          onAll={() => setPicking(lead.id)}
+          onFace={setLooking}
+        />
+      )}
+      <section data-wv-week="open" className="mt-4 flex flex-col gap-2 px-3 empty:hidden">
         {week.replace.length ? (
           week.replace.map((id) => {
             const out = byId.get(id);
-            if (!out) return null;
+            if (!out || id === lead?.id) return null;
             const adds = spots.get(id) ?? [];
             const add = adds[0] ? (byId.get(adds[0]) ?? null) : null;
             const line = add
-              ? [adds.length > 1 ? `Backup${adds.length > 2 ? "s" : ""}: ${adds.slice(1).map(nameOf).join(", ")}` : week.shared ? null : "If taken, the best one left", until ? `change until ${until}` : null, plays].filter(Boolean).join(" · ")
+              ? [adds.length > 1 ? `Backup${adds.length > 2 ? "s" : ""}: ${adds.slice(1).map(nameOf).join(", ")}` : week.shared ? null : ahead.length ? `${ahead.length > 2 ? `${ahead.length} people pick` : `${names(ahead)} ${ahead.length > 1 ? "pick" : "picks"}`} first; if ${nm(add.name)}'s taken, you get the best one left` : null, until ? `change until ${until}` : null, plays].filter(Boolean).join(" · ")
               : [week.needs, week.spotsRule ? `Out in Ep ${out.out ?? episode}` : "Pick a replacement", plays].filter(Boolean).join(" · ");
-            const lead = week.replace.find((x) => !(spots.get(x) ?? []).length) === id;
-            return <SpotPlate key={id} out={out} add={add} line={line} lead={lead} spot={week.spotsRule} onSwap={() => setPicking(id)} onFace={setLooking} />;
+            return <SpotPlate key={id} out={out} add={add} line={line} lead={false} first1={ahead.length > 0} spot={week.spotsRule} onSwap={() => setPicking(id)} onFace={setLooking} />;
           })
         ) : total ? (
           <MovePlate due={false} done tag={episode ? `Ep ${episode}` : "In"} title={`${total} add/drop${total === 1 ? "" : "s"} in`} line={until ? `Change anything until ${until}` : "Change anything until they run"} />
         ) : (
           <MovePlate due={false} tag={episode ? `Ep ${episode}` : "Add/drop"} title={`Any add/drops? ${left} this week`} line={until ? `Optional · until ${until}` : "Optional"} />
         )}
-        {open.length > 0 && (
+        {open.length > 1 && (
           <p data-wv-fallback className="flex items-start gap-2 px-1 pt-1 text-detail leading-snug text-muted-foreground">
             {comesIn ? <Face src={comesIn.photo} name={comesIn.name} className="size-6 flex-none rounded-[2px]" /> : <Zap className="mt-0.5 size-4 flex-none" aria-hidden />}
             <span className="self-center">{fallback}</span>
           </p>
         )}
         {/* Owed a replacement in an add/drop window (round e3m): the window is said too, not left to the Drop buttons below. */}
-        {week.replace.length > 0 && left > 0 && (
+        {week.replace.length > 1 && left > 0 && !lead && (
           <p data-wv-window-too={left} className="flex items-start gap-2 px-1 pt-1 text-detail leading-snug text-muted-foreground">
             <ArrowLeftRight className="mt-0.5 size-4 flex-none" aria-hidden />
             An add/drop window too: {left === 1 ? "1 add/drop" : `${left} add/drops`} left, optional · Drop one of yours below
           </p>
         )}
       </section>
+      {week.replace.length > 0 && <WindowHead week={week} show={show} under />}
 
       {team.length > 0 && (
         <section className="mt-[22px] px-4">
@@ -1460,7 +1566,7 @@ function PickSheet({
               ? "Choose someone"
               : own && list.length > 1
                 ? `Save ${nm(pool.find((f) => f.id === list[0])?.name ?? "")} + ${list.length - 1} backup${list.length > 2 ? "s" : ""}`
-                : `Claim ${nm(pool.find((f) => f.id === list[0])?.name ?? "")}`}
+                : `Bring in ${nm(pool.find((f) => f.id === list[0])?.name ?? "")}`}
         </Btn>
         {current.length > 0 && (
           <Btn data-wv-clear wide className="mt-2" disabled={busy} action={() => save([])}>

@@ -1080,7 +1080,7 @@ export function ClaimSheet({ show, wg, wk, open, onClose }: { show: ShowData; wg
           latest={show.latestAired}
         />
         <button type="button" data-claim-save disabled={!now.length || busy || (chosen === null && saved.length > 0)} onClick={save} className="nd-press mt-4 flex h-[50px] w-full items-center justify-center rounded-[10px] bg-chyron px-3 text-body font-extrabold text-chyron-foreground disabled:bg-secondary disabled:text-muted-foreground">
-          {busy ? "Saving…" : now.length ? `Claim ${now.map(name).join(", then ")}` : "Choose who comes in"}
+          {busy ? "Saving…" : now.length ? `Bring in ${now.map(name).join(", then ")}` : "Choose who comes in"}
         </button>
       </div>
     </Sheet>
