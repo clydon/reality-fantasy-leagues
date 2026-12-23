@@ -4,7 +4,7 @@ import { parseRulebookAnswer } from "@/lib/game/formats/rulebook-research.js";
 import { askBot, botLanes, tellBotClock, type BotLane } from "./ask-bot";
 import type { SessionUser } from "./auth-helpers";
 import { factsOfRun } from "./bot-results";
-import { sendResults, tryResults, type SubmitInput, type Tried, type TriedGame } from "./community-results";
+import { fullCovers, sendResults, tryResults, type SubmitInput, type Tried, type TriedGame } from "./community-results";
 import { pool, HttpError } from "./db";
 import { SEASON_NAME, logDesk } from "./desk";
 import { askCastNow, fillCastDetails } from "./desk-cast-page";
@@ -498,7 +498,7 @@ async function episodeStep(
 }
 
 async function inputOf(seasonId: string, n: number, run: unknown): Promise<SubmitInput> {
-  const r = run as { castNames: string[]; submitted: unknown; provenance: Record<string, unknown> };
+  const r = run as { castNames: string[]; episodeNumber: number; format: unknown; submitted: unknown; provenance: Record<string, unknown> };
   const facts = await factsOfRun(seasonId, run);
   const { pastedNotes, ...provenance } = r.provenance ?? {};
   return {
@@ -507,7 +507,7 @@ async function inputOf(seasonId: string, n: number, run: unknown): Promise<Submi
     source: "catchup",
     userId: null,
     couchId: null,
-    covers: { people: r.castNames, kinds: null },
+    covers: fullCovers(r, r.submitted),
     facts,
     // A second try at the same episode replaces the first.
     replaces: true,

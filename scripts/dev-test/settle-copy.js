@@ -2,7 +2,9 @@
 // world of its own). Each build has a throwaway copy of production of its own; every episode of every season is settled again through the desk's own
 // route (POST /api/desk/settle-again) on both, and what moved is told: every row of the results (but when it was last settled), every flag, every game's state and every seat's total.
 //
-//   node scripts/dev-test/settle-copy.js --a=<port>:restore_<old> --b=<port>:restore_<new> [--decide=survivor:51,the-traitors:3]
+//   node scripts/dev-test/settle-copy.js --a=<port or folder>:restore_<old> --b=<port or folder>:restore_<new> [--decide=survivor:51,the-traitors:3]
+//
+// A build is a server on its port, or its folder: its routes called in a process of their own (route-worker.js), with nothing up.
 //
 //   settle     what the settle changed on each copy, by season and episode; the two copies the same after it; and a second settle changes nothing
 //   --decide   then, on both, each episode of those seasons in turn: one of its moments nobody had decided is decided on the desk as it stands
@@ -43,9 +45,9 @@ const plain = (x, at = "") => {
 };
 
 async function side(spec) {
-  const [port, db] = spec.split(":");
+  const [, build, db] = /^(.+):([^:]*)$/.exec(spec) ?? [];
   const url = new URL(process.env.AUTH_DATABASE_URL);
-  if (!/^(localhost|127\.0\.0\.1)$/.test(url.hostname) || !/^restore_\w+$/.test(db)) throw new Error("--a and --b are <port>:restore_<name>, on this machine");
+  if (!/^(localhost|127\.0\.0\.1)$/.test(url.hostname) || !/^restore_\w+$/.test(db ?? "")) throw new Error("--a and --b are <port or folder>:restore_<name>, on this machine");
   url.pathname = `/${db}`;
   const pool = new Pool({ connectionString: url.toString() });
   const q = async (s, p) => (await pool.query(s, p)).rows;
@@ -53,14 +55,20 @@ async function side(spec) {
   const token = crypto.randomBytes(24).toString("base64url");
   await pool.query(`INSERT INTO session (id, token, "userId", "expiresAt", "createdAt", "updatedAt") VALUES ($1, $2, $3, now() + interval '3 hours', now(), now())`, [crypto.randomUUID(), token, admin]);
   const cookie = `better-auth.session_token=${encodeURIComponent(`${token}.${crypto.createHmac("sha256", process.env.BETTER_AUTH_SECRET).update(token).digest("base64")}`)}`;
+  const worker = /^\d+$/.test(build) ? null : await require("./route-worker").start({ root: build, db: url.toString() });
+  const call = async (path, body) => {
+    if (worker) return worker.call("POST", path, body, { cookie });
+    const r = await fetch(`http://localhost:${build}${path}`, { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify(body) });
+    return { status: r.status, text: await r.text() };
+  };
   const post = async (path, body = {}) => {
-    const r = await fetch(`http://localhost:${port}${path}`, { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify(body) });
-    const t = await r.text();
-    if (r.status !== 200) throw new Error(`${path} on ${port}: ${r.status} ${t.slice(0, 200)}`);
-    return JSON.parse(t);
+    const r = await call(path, body);
+    if (r.status !== 200) throw new Error(`${path} on ${build}: ${r.status} ${r.text.slice(0, 600)}`);
+    return JSON.parse(r.text);
   };
   const settle = () => post("/api/desk/settle-again");
   const end = async () => {
+    await worker?.end();
     await pool.query("DELETE FROM session WHERE token = $1", [token]);
     await pool.end();
   };

@@ -22,11 +22,27 @@
 // anything was answered before its final time; else each answer is judged by what the episode had when it came (2026-12-22): what a
 // person had decided by then, who went home apart from the moments. A decision never holds back an answer from before it (the bot's
 // one late look is that episode's first word, however much is decided after), nor does a fix, which says only what it says.
+//
+// An answer that couldn't tell whether a moment happened to someone says nothing of it (the user, 2026-12-23: "make the couldn't tell change for new
+// episodes only"): not a yes, not a no, and what its sender said of it before stands. It adds nothing either: a moment one answer says is one source.
+// What it couldn't tell is kept with each answer as it comes in (`moments`: community-results.ts fullCovers). One from before has none, and counts as it
+// always did, its couldn't-tells with the noes, so nothing settled by those moves. Two things are settled that way still, whoever answered:
+//   a question       a split, a flag or a late result waiting for its second look, once the tie-break has looked: nothing's left open that wasn't
+//   two looks since  what only one answer says and two looks since couldn't find. In the backup of 2026-12-22 a third of those were wrong, and one in
+//                    eight of the rest (docs/PLAN-results-settle.md, "An answer that couldn't tell")
+// Moments only: "couldn't tell" still counts against who went home, nobody going home, a role, a tribe move, a property and what someone holds.
 
 export type FactStatus = "reported" | "confirmed" | "disputed" | "canonical" | "removed";
 
-/** What a submission answered for: the people it was asked about and the kinds of result (null: every kind), or only its own facts. */
-export type Covers = { people: string[]; kinds: string[] | null } | { only: true };
+/** What a full answer was asked of moments, and what it couldn't tell (db/episode-research.js researchSilence): the event ids its questions could report
+ *  ("exiled" for an exile record), and by person, in lower case, the ones it couldn't tell. */
+export interface Moments {
+  asked: string[];
+  unsure: Record<string, string[]>;
+}
+/** What a submission answered for: the people it was asked about and the kinds of result (null: every kind), or only its own facts. `moments`: every full
+ *  answer's since 2026-12-23, and none from before. */
+export type Covers = { people: string[]; kinds: string[] | null; moments?: Moments } | { only: true };
 
 export interface Submission {
   id: string;
@@ -57,6 +73,8 @@ export interface FactInput {
   kind: string;
   castawayName: string;
   method: string;
+  /** Which moment, of an event. */
+  eventType?: string;
   /** Classic's status: accepted is "in every league". */
   live: boolean;
   factStatus: FactStatus | null;
@@ -88,13 +106,23 @@ const SETTLES_AT_ONCE = new Set(["prop", "holding"]);
 
 const lower = (s: string) => s.trim().toLowerCase();
 
+type AboutFact = Pick<FactInput, "kind" | "castawayName" | "eventType">;
+/** Whether an answer looked for this moment and couldn't tell ("unsure"), was never asked it, or neither (null: not a moment, or one it told). */
+export function silentOn(covers: Covers, fact: AboutFact): "unsure" | "unasked" | null {
+  const moment = fact.kind === "event" ? (fact.eventType ?? "") : fact.kind === "exiled" ? "exiled" : null;
+  if (moment === null || "only" in covers || !covers.moments) return null;
+  if (covers.moments.unsure[lower(fact.castawayName)]?.includes(moment)) return "unsure";
+  return covers.moments.asked.includes(moment) ? null : "unasked";
+}
+
 /**
- * Whether a submission answered for this fact's person and kind (a vouch answers only for its own facts). "Nobody went
+ * Whether a submission answered for this fact's person and kind (a vouch answers only for its own facts), so that not
+ * reporting it says it didn't happen: never of a moment it's silent on (silentOn). "Nobody went
  * home" (`noexit`, step 6c) is about no one: any answer about who went home speaks to it, so one naming someone who left
  * counts against it, and one saying nobody did (or a full answer with nobody out) reports it.
  */
-export function coversFact(covers: Covers, fact: Pick<FactInput, "kind" | "castawayName">): boolean {
-  if ("only" in covers) return false;
+export function coversFact(covers: Covers, fact: AboutFact): boolean {
+  if ("only" in covers || silentOn(covers, fact)) return false;
   if (fact.kind === "noexit") return !covers.kinds || covers.kinds.includes("elimination") || covers.kinds.includes("noexit");
   if (covers.kinds && !covers.kinds.includes(fact.kind)) return false;
   const name = lower(fact.castawayName);
@@ -160,8 +188,41 @@ export function settleEpisode(facts: FactInput[], submissions: Submission[], opt
   const need = Number.isInteger(opts.confirmAt) && (opts.confirmAt as number) >= 2 ? (opts.confirmAt as number) : 2;
   return facts.map((f) => {
     const from = opts.decided?.[isExitKind(f.kind) ? "exits" : "moments"] ?? null;
-    return settleFact(f, submissions, byId, need, opts.finalAt ?? null, (t) => !!opts.hadResults || (from !== null && t >= from));
+    const settle = (subs: Submission[]) => settleFact(f, subs, byId, need, opts.finalAt ?? null, (t) => !!opts.hadResults || (from !== null && t >= from));
+    const out = settle(submissions);
+    const unsure = submissions.filter((s) => silentOn(s.covers, f) === "unsure" && !says(f, s));
+    // Nobody who couldn't tell, or an admin's: as it always was.
+    if (!unsure.length || f.locked) return out;
+    // Their couldn't-tells with the noes, of the answers up to a time.
+    const strict = (upTo: number) => settle(submissions.map((s) => ("only" in s.covers || s.at > upTo ? s : { ...s, covers: { people: s.covers.people, kinds: s.covers.kinds } })));
+    if (out.factStatus === "disputed" || (out.factStatus === "reported" && !out.live)) {
+      const at = lastLook(f, submissions);
+      return at === null ? out : strict(at);
+    }
+    return out.factStatus === "reported" && unfound(f, submissions, unsure) ? strict(Infinity) : out;
   });
+}
+
+const says = (f: FactInput, s: Submission) => f.sources.some((x) => x.researchId === s.id);
+const latestOf = (times: number[]) => Math.max(-Infinity, ...times);
+/** The tie-break's runs: the last look a question gets (db/bot-research.js tiebreakNext). */
+const TIEBREAK = "bot:tiebreak";
+/** When the tie-break looked, if nothing has been said of a question since, by an answer that speaks of it or a flag; else null, its look still to come. */
+function lastLook(f: FactInput, submissions: Submission[]): number | null {
+  const at = latestOf(submissions.filter((s) => s.key === TIEBREAK).map((s) => s.at));
+  const said = latestOf([...submissions.filter((s) => says(f, s) || coversFact(s.covers, f)), ...f.flags.filter((x) => x.status === "open")].map((x) => x.at));
+  return Number.isFinite(at) && at >= said ? at : null;
+}
+
+/** How many looks since that couldn't find what only one answer says count against it. */
+const LOOKS_SINCE = 2;
+/** Whether that many senders have looked since it was last said and couldn't tell (its own sender's later look is one). Only of what new answers say: one
+ *  from before 2026-12-23, or a result somebody ticked, isn't undone by silence. */
+function unfound(f: FactInput, submissions: Submission[], unsure: Submission[]): boolean {
+  const said = submissions.filter((s) => says(f, s));
+  if (!said.every((s) => !("only" in s.covers) && !!s.covers.moments)) return false;
+  const last = latestOf(said.map((s) => s.at));
+  return new Set(unsure.filter((s) => s.at > last).map((s) => s.key)).size >= LOOKS_SINCE;
 }
 
 /** `had`: whether the episode had results of this fact's kind at a time. */

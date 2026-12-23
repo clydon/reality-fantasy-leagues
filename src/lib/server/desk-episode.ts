@@ -6,13 +6,13 @@ import { holdsWaiting, movesLine } from "./catch-up";
 import { holdingFact, ledger, snapshotDisagreements } from "@/lib/game/holdings";
 import { seasonCastProperties } from "./cast-props";
 import { holdingLabel, propLabel } from "@/lib/game/dated-fact-words";
-import type { FactStatus } from "@/lib/game/fact-status";
+import { coversFact, silentOn, type Covers, type FactStatus } from "@/lib/game/fact-status";
 import { QUICK_DOUBTS } from "@/lib/game/results-changes";
 import { buildPasteImportPrompt, isBlankAnswer, researchFromPaste, researchItems } from "@db/episode-research.js";
 import { seasonFormat } from "@db/season-rule-changes.js";
 import { feedsFor } from "@/lib/game/sources/index.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
-import { confirmAt, sendResults, settleNow, settleWhatIf, withNobodyOut, withdrawResults, type SubmittedFact } from "./community-results";
+import { confirmAt, fullCovers, sendResults, settleNow, settleWhatIf, withNobodyOut, withdrawResults, type SubmittedFact } from "./community-results";
 import { pool, HttpError } from "./db";
 import { SEASON_NAME, logDesk, readable, type DeskLine } from "./desk";
 import { bankBrief } from "./desk-bingo";
@@ -315,6 +315,7 @@ interface SubRow {
   seconds: number | null;
   asked_by: string | null;
   asked_name: string | null;
+  covers?: Covers | null;
 }
 
 /** An answer as the page lists it (the mock's rsATitle and rsALine). */
@@ -377,7 +378,7 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
       [id, n]
     ),
     pool.query<SubRow>(
-      `SELECT er.id, er.source, er.researched_at, er.submitted_by, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who, c.name AS couch,
+      `SELECT er.id, er.source, er.researched_at, er.submitted_by, er.covers, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS who, c.name AS couch,
               r.slot, r.seconds, q.asked_by, q.asked_name
          FROM episode_research er LEFT JOIN "user" u ON u.id = er.submitted_by LEFT JOIN couches c ON c.id = er.couch_id
          LEFT JOIN LATERAL (SELECT b.id, b.slot, b.seconds FROM bot_research_runs b WHERE b.season_id = $4 AND b.result->>'submission' = er.id::text LIMIT 1) r ON true
@@ -449,6 +450,10 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
     const said = sources.filter((x) => x.decision_id === f.id && subById.has(x.research_id));
     const by = said.map((x) => x.research_id);
     const yes = new Set(said.map((x) => keyOf(subById.get(x.research_id)!))).size;
+    // Out with nobody outvoting it: the ones that couldn't tell are why (fact-status.ts).
+    const about = { kind: f.kind, castawayName: name, eventType: f.event_type };
+    const others = subs.filter((x) => x.covers && !by.includes(x.id));
+    const unbacked = others.some((x) => silentOn(x.covers!, about) === "unsure") && new Set(others.filter((x) => coversFact(x.covers!, about)).map(keyOf)).size <= yes;
     const unknown = f.kind !== "noexit" && castNames.length > 0 && !castLower.has(name.toLowerCase());
     const status = (f.fact_status ?? (f.status === "accepted" ? "canonical" : "removed")) as FactStatus;
     const locked = !!f.locked_at || (f.fact_status === null && f.status !== "pending");
@@ -480,7 +485,9 @@ export async function deskEpisode(user: SessionUser, id: string, nIn: unknown, n
             : state === "gone"
               ? locked
                 ? `${decidedBy === "you" ? "You" : cap(decidedBy ?? "an admin")} took it out. Locked: answers can't put it back`
-                : "Out of every game: more answers said it didn't happen than did"
+                : unbacked
+                  ? "Out of every game: not enough answers say it happened"
+                  : "Out of every game: more answers said it didn't happen than did"
               : yes >= 2
                 ? `${yes} sources agree`
                 : "1 source";
@@ -769,7 +776,7 @@ export async function pasteAnswer(
   const page = await deskEpisode(user, id, n);
   if (!page.aired) throw new HttpError(400, `Episode ${n} hasn't aired yet`);
   const { run, facts } = await readPaste(s, n, body.answer, body.confirmed === true, body.preview === true);
-  const covers = { people: run.castNames, kinds: null };
+  const covers = fullCovers(run, run.submitted);
   if (body.preview === true) {
     const { now, then, added } = await settleWhatIf(id, n, { add: { key: user.id, covers, facts } });
     const byId = new Map(page.facts.map((f) => [f.id, f]));

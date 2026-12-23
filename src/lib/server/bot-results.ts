@@ -2,7 +2,7 @@ import { QUICK_DOUBTS, quickVerdict } from "@/lib/game/results-changes";
 import { saysNobodyLeft } from "@/lib/game/formats/answer-says.js";
 import type { BotSend } from "@db/bot-research.js";
 import { researchItems } from "@db/episode-research.js";
-import { sendResults, withNobodyOut, type SubmittedFact } from "./community-results";
+import { fullCovers, sendResults, withNobodyOut, type SubmittedFact } from "./community-results";
 import { pool } from "./db";
 import { closeWaits, keepWait } from "./quick-waits";
 
@@ -65,7 +65,7 @@ export const botSend: BotSend = {
         source,
         userId: null,
         couchId: null,
-        covers: { people: r.castNames, kinds: null },
+        covers: fullCovers(r, r.submitted),
         facts,
         ...(replaces ? { replaces } : {}),
         payload: r.submitted,
