@@ -93,13 +93,14 @@ async function factsOf(seasonId: string, row: Pick<FillRow, "episodes">): Promis
   if (!rows[0]) throw new HttpError(404, "Season not found");
   const [games, missing, results, schedules] = await Promise.all([gamesOn(seasonId), recapsMissing(seasonId), resultsResearch(seasonId), seasonSchedules([seasonId])]);
   const r = rows[0];
+  const theirs = r.coming && !r.cast && games ? await gamesWithPeople(seasonId) : games;
   return {
     kind: r.kind,
     setUp: r.set_up,
     hasRulebook: r.has_rulebook,
     scored: r.scored,
     cast: r.cast,
-    games,
+    games: theirs,
     startsIn: r.coming ? (r.starts_in ?? Infinity) : null,
     episodes: row.episodes,
     recapsMissing: missing.length,
@@ -119,6 +120,17 @@ async function botUp(bot: string | undefined, base: string): Promise<boolean> {
   health = { at: Date.now(), available };
   return available;
 }
+
+/** Games on a season with somebody in them already. */
+export const gamesWithPeople = async (seasonId: string): Promise<number> =>
+  (
+    await pool.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM leagues l JOIN show_seasons ss ON ss.id = $1 JOIN shows s ON s.id = ss.show_id
+        WHERE l.deleted_at IS NULL AND l.settings->>'showId' = s.slug AND l.settings->>'wikiSeason' = ss.season_number::text
+          AND jsonb_array_length(COALESCE(l.state->'castaways', '[]'::jsonb)) > 0`,
+      [seasonId]
+    )
+  ).rows[0].n;
 
 interface RunOpts {
   base: string;

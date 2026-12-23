@@ -264,10 +264,22 @@ async function main() {
   const again = await Fill.fillsNextAt();
   check(again && again.getTime() > Date.now() + 2.9 * DAY && again.getTime() < Date.now() + 3.1 * DAY, "not announced: asked again in three days", again);
   await own.query("DELETE FROM season_fills");
-  await own.query(`DELETE FROM "user" WHERE id = $1`, [uid]);
+  // A couch that couldn't wait: a game started with nobody in it, which gets its people when the season does.
+  const [porch] = await q("INSERT INTO couches (name, created_by) VALUES ('ZT Porch', $1) RETURNING id", [uid]);
+  await own.query("INSERT INTO couch_members (couch_id, user_id) VALUES ($1, $2)", [porch.id, uid]);
+  const ahead = await lib("lib/server/start-game.ts").startGame({ id: uid, name: "Ann" }, out.seasonId, porch.id, { game: "outlast", tell: false });
+  const inIt = async () => (await q("SELECT jsonb_array_length(state->'castaways') AS n FROM leagues WHERE id = $1", [ahead.leagueId]))[0].n;
+  check((await inIt()) === 0 && (await Fill.fillsNextAt()) !== null, "a game started before anybody's announced: our bot is still asked who's in it", { n: await inIt() });
   const announced = { ...early8, cast: fileOf().cast, unknown: [] };
   out = await I.importSeason(announced, { go: true });
   check(out.kept && out.adds.join() === "10 people in it" && (await q("SELECT cast_size FROM show_seasons WHERE id = $1", [out.seasonId]))[0].cast_size === 10, "announced, a later file puts them in", out);
+  check((await inIt()) === 10, "and into the game that was waiting for them", { n: await inIt() });
+  const twice = await I.importSeason(announced, { go: true });
+  check(!twice.kept && (await inIt()) === 10, "the same file again changes nothing there", twice);
+  await own.query("DELETE FROM leagues WHERE id = $1", [ahead.leagueId]);
+  await own.query("DELETE FROM couches WHERE id = $1", [porch.id]);
+  await own.query("DELETE FROM show_follows WHERE user_id = $1", [uid]);
+  await own.query(`DELETE FROM "user" WHERE id = $1`, [uid]);
 
   // The three depths: listed with its people, then ready to play, then whole, each a file that fills up the one before.
   const deep = (o) => {

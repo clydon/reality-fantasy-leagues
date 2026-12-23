@@ -15,6 +15,7 @@ import { fullCovers, submitIn, type SubmissionSource } from "../community-result
 import { HttpError, pool, tx } from "../db";
 import { logDesk } from "../desk";
 import { castFromFile } from "../desk-cast-page";
+import { gamesWithPeople } from "../season-fill";
 import { pasteScoresByItself } from "../desk-rulebooks";
 import { saveRecaps } from "../episode-recaps";
 import { makeFromFile, readFileRules } from "../make-game";
@@ -185,7 +186,7 @@ async function write(db: PoolClient, file: SeasonFile, r: ImportReport, now: Dat
   }
   const games = (await db.query("SELECT count(*)::int AS n FROM leagues l WHERE l.deleted_at IS NULL AND ((l.settings->>'showId' = $1 AND l.settings->>'wikiSeason' = $2) OR l.solo_season_id = $3)", [show.slug, String(file.season.tv.number), seasonId])).rows[0].n as number;
   const played = games > 0;
-  if (played) r.leaves.push(`${plural(games, "game")} on it: nothing's written, only what differs is said`);
+  if (played) r.leaves.push(`${plural(games, "game")} on it: nothing's changed there, only what differs is said`);
 
   // ---- how it's played ----
   const castAnswer = file.cast ? JSON.stringify(file.cast.answer) : null;
@@ -276,10 +277,12 @@ async function castIn(db: PoolClient, seasonId: string, file: SeasonFile, r: Imp
   type Theirs = { name?: string; photoUrl?: string; goesBy?: string; bio?: Record<string, unknown>; properties?: Record<string, unknown> };
   const people = async () => (await db.query<{ id: string; name: string; photo_url: string | null; goes_by: string | null; props: Record<string, unknown>; locked: boolean }>("SELECT id, name, photo_url, goes_by, props, locked_at IS NOT NULL AS locked FROM season_cast WHERE season_id = $1", [seasonId])).rows;
   let ours = await people();
+  // Games somebody started before anybody was announced have nobody in them either: they get their people with the season (sendCast), as from the desk.
+  const waiting = played && !ours.length && (await db.query("SELECT 1 FROM show_seasons WHERE id = $1 AND status = 'upcoming'", [seasonId])).rows.length > 0 && !(await gamesWithPeople(seasonId));
   // A name they go by is only one where it says more than their first name does (cast-prompt.js cleanGoesBy), as an answer's is.
   const clean = file.cast!.from === "chat" ? new Map(parseCastImport(file.cast!.answer, {} as never).castaways.map((c) => [c.name, c.goesBy])) : null;
   const theirs = ((file.cast!.from === "chat" ? ((file.cast!.answer as { castaways?: Theirs[] }).castaways ?? []) : file.cast!.answer) as Theirs[]).map((t) => (clean ? { ...t, goesBy: clean.get(String(t.name ?? "").trim().replace(/\s+/g, " ")) } : t));
-  if (!ours.length && !played) {
+  if (!ours.length && (!played || waiting)) {
     // A scripted show's people, as its listing has them (make-game.ts castFromListing): they come with how it's played, but for a season only listed.
     if (file.cast!.from !== "chat")
       for (const [i, p] of theirs.entries())
@@ -290,7 +293,7 @@ async function castIn(db: PoolClient, seasonId: string, file: SeasonFile, r: Imp
     r.adds.push(`${plural(ours.length, "person", "people")} in it`);
   }
   // What they go by was asked with the cast, and again where the readers had the season to go on: our bot needn't.
-  if (!played)
+  if (!played || waiting)
     for (const stage of file.episodes.some((e) => e.n >= 2) ? ["cast", "aired"] : ["cast"])
       await db.query("INSERT INTO season_name_asks (season_id, stage, done_at) VALUES ($1, $2, now()) ON CONFLICT (season_id, stage) DO UPDATE SET done_at = COALESCE(season_name_asks.done_at, now())", [seasonId, stage]);
   const key = (n: unknown) => String(n ?? "").trim().replace(/\s+/g, " ").toLowerCase();

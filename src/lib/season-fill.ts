@@ -19,7 +19,8 @@ export interface FillFacts {
   scored: boolean;
   /** People in the season's cast. */
   cast: number;
-  /** Games on the season: its cast is theirs (the desk's and whoever runs them), never ours to send. */
+  /** Games on the season: its cast is theirs (the desk's and whoever runs them), never ours to send. Before a season starts, only those with
+   *  somebody in them: one started before anybody was announced is waiting for its people. */
   games: number;
   /** Days until it starts, for one that hasn't (Infinity: no date yet); null once it has. */
   startsIn: number | null;
