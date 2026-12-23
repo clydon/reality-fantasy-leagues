@@ -4,9 +4,12 @@ import FIT from "./call-odds.json";
 // How likely each answer to a call is (the user, 2026-12-21: "show projections or odds of one prediction vs the other"), from the plays up
 // to your moment, the game's line and the week's projections, so every phone at that play says the same. The NFL's own rates: 2025's
 // games as the app settles them (window.ts windowCall), fitted by scripts/dev-test/call-odds.js, which writes call-odds.json and holds it
-// against weeks it never saw. One model a kind of question, the better of the two that were tried on the same weeks
-// (docs/design-round/midgame-calls-build.md): how a drive ends, whether it scores, a number getting to its target, who has more of it by
-// then, which side scores more in the 2nd half, who scores next, a side scoring again. Pure. Nothing where there's nothing to say it from.
+// against weeks it never saw, by kind of question and by the part of the game it's asked over (docs/design-round/midgame-calls-build.md):
+// how a drive ends, whether it scores, a number getting to its target, who has more of it by then, which side scores more in the 2nd
+// half, who scores next, a side scoring again, a touchdown before the half. Pure. Nothing where there's nothing to say it from.
+//
+// A number's in two steps. What's to come of it by then: its share of the clock between the two moments (a 1st quarter has 20% of a
+// game's points and a 2nd 30%), how the score stands, and whose ball it is. Then how likely that is to be enough.
 
 /** How a drive ends, in the order the fit has them (make-game.ts callOptions' answers). */
 export const ENDS = ["Touchdown", "Field goal", "Punt", "Turnover"] as const;
@@ -44,18 +47,33 @@ const clockS = (c: string | null) => {
   return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
 };
 
+const STOPPED = /timeout|warning|^end/;
+/** The last snap or kick, and where it left the ball: a stoppage says so only through it (after a score it has the kick's own spot). */
+function lastSpot(plays: DrivePlay[]) {
+  let i = plays.length - 1;
+  while (i > 0 && (STOPPED.test(plays[i].kind) || plays[i].spot?.sport !== "football")) i--;
+  const spot = plays[i].spot?.sport === "football" ? plays[i].spot : null;
+  const half = plays[plays.length - 1].kind === "end-of-half";
+  const before = plays[i - 1];
+  const kicked = half || (!!before && Object.entries(plays[i].score).some(([t, n]) => (before.score[t] ?? 0) !== n));
+  return { i, half, kicked, ball: spot?.sport === "football" ? spot.ball : null, yard: spot?.sport === "football" ? spot.yardLine : null };
+}
+
+/** Where the ball is as something's asked: whose, and how far that side has to go. A kick to come (after a score, at the half) is `next`'s, the
+ *  side that gets it, from its own 25. */
+export interface Ball {
+  team: string | null;
+  toGo: number;
+}
+export function ballAt(plays: DrivePlay[], home: string, next: string | null): Ball {
+  const { ball, yard, kicked } = lastSpot(plays);
+  return kicked || yard == null || !ball ? { team: next, toGo: 75 } : { team: ball, toGo: ball === home ? 100 - yard : yard };
+}
+
 /** What's known of a side's next drive as it's asked: `plays` up to now, `team` the side's id, `home` the home side's. */
 export function driveFeatures(plays: DrivePlay[], team: string, home: string, line: GameLine): number[] {
   const p = plays[plays.length - 1];
-  // The last snap or kick: a timeout or a quarter's end says where the ball is only through it.
-  let i = plays.length - 1;
-  while (i > 0 && plays[i].spot?.sport !== "football") i--;
-  const spot = plays[i].spot?.sport === "football" ? plays[i].spot : null;
-  const ball = spot?.sport === "football" ? spot.ball : null;
-  const yard = spot?.sport === "football" ? spot.yardLine : null;
-  const half = p.kind === "end-of-half";
-  const before = plays[i - 1];
-  const kicked = half || (!!before && Object.entries(plays[i].score).some(([t, n]) => (before.score[t] ?? 0) !== n));
+  const { i, ball, yard, half, kicked } = lastSpot(plays);
   // Yards from the end zone `team` is after.
   const toGo = yard == null ? null : team === home ? 100 - yard : yard;
   const theirs = !kicked && ball === team && toGo != null && plays[i].kind !== "kickoff";
@@ -100,43 +118,70 @@ export function scoreChance(plays: DrivePlay[], team: string, home: string, line
   return c[0] + c[1];
 }
 
-/** How the score stands for a side as a number of its players' is asked about: any 1st half, then trailing by 7 or more, close, or ahead by
- *  7 or more (it stops throwing). Both teams' points: the 1st half, or after it. */
-export type Cell = "first" | "trail" | "close" | "ahead" | "after";
-type Reach = Record<string, number[]>;
-const reachOf = (stat: string, cell: Cell, fit: Reach) => fit[`${stat}:${cell}`] ?? null;
+/** How much of a usual game's comes by a moment of its clock (seconds gone): points and passing by the minute (FIT.share: next to nothing as
+ *  a half's first drive sets off, three times the usual in its last two minutes), running by the clock. */
+export function shareBy(stat: string, gone: number): number {
+  const q = (FIT.share as Record<string, number[]>)[stat === "RECYDS" ? "PYDS" : stat];
+  const m = Math.min(60, Math.max(0, gone / 60));
+  const i = Math.min(59, Math.floor(m));
+  return q ? q[i] + (q[i + 1] - q[i]) * (m - i) : m / 60;
+}
+const between = (stat: string, from: number, to: number) => shareBy(stat, to) - shareBy(stat, from);
+/** The seconds of a half, and of one's first drive, which the clock's share already has. */
+const HALF = 1800;
+const OPENS = 300;
 
-/** A number getting `need` more, where `base` was expected of the time left: FIT.reach has what a season's came to over what was expected,
- *  least to most, by the stat and the score. */
-export function reachChance(stat: string, cell: Cell, need: number, base: number, fit: Reach = FIT.reach): number {
-  const q = reachOf(stat, cell, fit);
-  if (!q || base <= 0) return 0.5;
-  const r = need / base;
-  const i = q.findIndex((x) => x >= r);
-  const at = i < 0 ? 1 : i === 0 ? 0 : (i - 1 + (r - q[i - 1]) / Math.max(1e-6, q[i] - q[i - 1])) / (q.length - 1);
-  return Math.min(0.97, Math.max(0.03, 1 - at));
+/** Both teams' points still to come between two moments: the book's total by the clock, fewer to the game's end the further apart they are,
+ *  a drive having to start over taken off (none of it as a half begins), and a side near the goal line added. */
+export function pointsToCome(total: number, from: number, to: number, apart: number, ball: Ball): number {
+  const { late, place } = FIT.points;
+  const near = Math.max(0, 1 - ball.toGo / 75);
+  return Math.max(0.5, total * between("score", from, to) * (to >= 2 * HALF ? late[0] + late[1] * apart : 1) + place[0] * Math.min(1, (from % HALF) / OPENS) + place[1] * near * near);
+}
+/** So many more points when that's what's to come: each number asked about has its own two, since points land on 7, 10, 13 and 17. */
+export function pointsChance(more: number, toCome: number): number {
+  const w = (FIT.points.more as Record<string, number[]>)[more];
+  return w ? kept(sig(w, Math.sqrt(toCome))) : 0.5;
 }
 
-/** One of two people ending with more of a stat than the other: what each has, and what was expected of each in the time left. Every way
- *  the season's went for one against every way it went for the other, a tie left out (it counts for nobody). */
-export function moreChance(stat: string, a: { has: number; base: number; cell: Cell }, b: { has: number; base: number; cell: Cell }, fit: Reach = FIT.reach): number {
-  const ways = (x: typeof a) => {
-    const q = reachOf(stat, x.cell, fit);
-    return q ? q.slice(1).map((v, i) => x.has + x.base * ((v + q[i]) / 2)) : [x.has + x.base];
-  };
+/** How a side stands as its players' numbers are asked about. To the half, and to the 3rd quarter's end, the score hardly matters; to the
+ *  game's end a side behind by 7 or more throws and one ahead by 7 or more runs. */
+export type Cell = "first" | "third" | "trail" | "close" | "ahead";
+type Reach = Record<Cell | "ball" | "spread", number>;
+const reachOf = (stat: string) => (FIT.reach as Record<string, Reach>)[stat];
+
+/** A player's yards still to come between two moments, the middle of what they come to: his whole game as it looks now (`whole`) by the
+ *  clock and the score, and a part of a drive more where his side has the ball or is about to, less where the other has. */
+export function yardsToCome(stat: string, whole: number, from: number, to: number, cell: Cell, team: string, ball: Ball): number {
+  const f = reachOf(stat);
+  const theirs = ball.team == null ? 0 : ball.team === team ? 1 : -1;
+  const turn = (theirs * (Math.min(75, ball.toGo) - 45)) / 30;
+  return Math.max(0.5, whole * (between(stat, from, to) * f[cell] + f.ball * turn));
+}
+/** `need` more yards when that's what's to come. On the square root of both the season is as uneven over ten minutes as over thirty, so one
+ *  spread a stat does for every length: a quarter's number is far less sure than a half's. */
+export const reachChance = (stat: string, need: number, toCome: number): number => kept(sig([0, 1 / reachOf(stat).spread], Math.sqrt(toCome) - Math.sqrt(Math.max(0, need))));
+
+/** One of two people ending with more of a stat than the other: what each has, and what's to come of it. Forty ways it goes for one against
+ *  forty for the other, a tie left out (it counts for nobody). */
+export function moreChance(stat: string, a: { has: number; toCome: number }, b: { has: number; toCome: number }): number {
+  const { spread } = reachOf(stat);
+  const ways = (x: typeof a) => Array.from({ length: 40 }, (_, i) => x.has + Math.max(0, Math.sqrt(x.toCome) + spread * Math.log((i + 0.5) / (39.5 - i))) ** 2);
   const [p, q] = [ways(a), ways(b)];
   let [won, lost] = [0, 0];
   for (const x of p) for (const y of q) if (Math.round(x) !== Math.round(y)) x > y ? won++ : lost++;
-  return won + lost ? Math.min(0.97, Math.max(0.03, won / (won + lost))) : 0.5;
+  return won + lost ? kept(won / (won + lost)) : 0.5;
 }
 
 const sig = (w: number[], x: number) => 1 / (1 + Math.exp(-(w[0] + w[1] * x)));
-/** A side a score behind scoring again with this long left (seconds). */
-export const againChance = (left: number) => sig(FIT.again, left);
-/** The side with the ball scoring next, by the yards its attack and the other's are projected. */
-export const nextChance = (off: number, def: number) => sig(FIT.next, (off - def) / 60);
-/** A touchdown in a half's last two minutes. */
-export const touchdownChance = () => FIT.touchdown;
+/** Never as good as certain. */
+const kept = (p: number) => Math.min(0.97, Math.max(0.03, p));
+/** A side a score behind late scoring again: whether it has the ball, or is about to. */
+export const againChance = (theirs: boolean) => sig(FIT.again, theirs ? 1 : -1);
+/** The side that gets the kick after a score scoring next, by what the book favours it by (minus: the other side is). */
+export const nextChance = (by: number) => sig(FIT.next, by);
+/** A touchdown in a half's last two minutes, by how far the side with the ball has to go. */
+export const touchdownChance = (toGo: number) => sig(FIT.touchdown, Math.max(0, 1 - toGo / 75) ** 2);
 
 /** The home side scoring more in the 2nd half, from the line's margin; even without a line. */
-export const halfChance = (line: GameLine, fit: { home: number; by: number } = FIT.half) => (line.homeBy == null ? 0.5 : 1 / (1 + Math.exp(-(fit.home + fit.by * line.homeBy))));
+export const halfChance = (line: GameLine) => sig([0, FIT.half], line.homeBy ?? 0);
