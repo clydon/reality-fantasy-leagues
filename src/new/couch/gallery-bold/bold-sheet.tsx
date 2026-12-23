@@ -570,7 +570,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         // Computer players, while this game is one they play (a change since may have made it one they don't yet).
         ...(g.bots && !gm.botsFit(g.spec) ? { bots: g.bots.n, level: g.bots.level } : {}),
         // E8: your own moments, onto the couch's copy worth 0 and their points here (server/own-moments.ts).
-        ...(g.own?.length ? { own: (g.own as OwnMoment[]).map((m) => ({ label: m.label, counted: "yesNo" as const, points: m.points })) } : {}),
+        ...(g.own?.length ? { own: (g.own as OwnMoment[]).map((m) => ({ label: m.label, counted: m.counted, points: m.points })) } : {}),
         // `unchanged`: no rule changed on the setup screen, so the sentence describes this game (the server keeps it only then).
         made: { how: g.from, base: g.base.id, ...(about ? { about, unchanged: !Object.keys(g.before ?? {}).length } : {}), ...(start.again ? { again: start.again } : {}), ...(start.door ? { door: start.door } : {}), ...extra },
         ...(moved ? { first: moved.first } : {}),
@@ -1069,7 +1069,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
                 line={on ? turnLine(on.id, say(on.line, input.nouns), input.ep) : all.length ? "Tap one to add it." : `Nothing here goes with ${say(g.name, input.nouns, true)}.`}
                 onPick={(x) => {
                   const c = all.find((y) => y.id === x)!;
-                  if (c.start === "bot") return put({ ...g, bots: g.bots ? null : { n: 1, level: "normal" } }, "a computer player");
+                  if (c.start === "bot") return put({ ...g, bots: g.bots ? null : { n: 1, level: "normal" } }, "a bot");
                   if (c.on) return onOff ? set(gm.dropChange(g.spec, x, pgG), rowOf(x), nameOf(c).toLowerCase()) : undefined;
                   const next = turned(gm, g.spec, x, pgG);
                   if (next) set(next, rowOf(x), nameOf(c).toLowerCase());

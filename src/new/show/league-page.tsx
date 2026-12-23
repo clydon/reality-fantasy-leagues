@@ -1109,7 +1109,8 @@ function LineupEntry(p: LeagueProps) {
             </>
           ) : L.set && editable && n.state !== "due" && !empty ? (
             <>
-              <span data-lineup-set className="text-foreground">All set</span> · {lockWords(p).replace(/^./, (c) => c.toLowerCase())}
+              {/* A lineup nobody touched says whose it is here, once: over the starters it broke their heading onto two lines at 390. */}
+              <span data-lineup-set className="text-foreground">{L.carried ? "Same as last time" : "All set"}</span> · {lockWords(p).replace(/^./, (c) => c.toLowerCase())}
             </>
           ) : (
             lockWords(p)
@@ -1140,7 +1141,6 @@ function LineupEntry(p: LeagueProps) {
         <span className="min-w-0 flex-1">
           {/* Nobody starts for someone who can't score any more, so nothing reads as one short (lane 7 part 12). */}
           {wg.done ? "Still on the show" : `Starting${starters.length < L.slots ? ` · ${starters.length} of ${L.slots}` : ""}`}
-          {L.carried && editable ? " · your last lineup carries over" : ""}
         </span>
         {/* The sparks' column named once (lane 3 part 5: the cold read couldn't say what the little bars were). */}
         {scored && !wg.market && starters.some((c) => !c.left) && (
@@ -1459,7 +1459,7 @@ function PoolOutCard({ show, wg, gl, drill }: LeagueProps & { gl: GlanceM }) {
             <button key={x.playerId} type="button" data-still-standing={x.name} onClick={() => drill.open({ kind: "you-them", playerId: x.playerId })} className="nd-press grid w-full grid-cols-[34px_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border py-2 text-left">
               <PersonTile id={wg.table.find((r) => r.playerId === x.playerId)?.userId ?? x.playerId} name={x.name} size={34} bot={x.bot} />
               <span className="min-w-0">
-                <b className="block truncate text-row">{firstName(x.name)}{x.bot ? <span className="font-normal text-muted-foreground"> · computer player</span> : null}</b>
+                <b className="block truncate text-row">{firstName(x.name)}{x.bot ? <span className="font-normal text-muted-foreground"> · bot</span> : null}</b>
                 <small className="text-detail text-muted-foreground">{x.streak ? `${x.streak} in a row` : "no streak yet"}</small>
               </span>
               <Tally items={poolTally(x, pool.livesOf).filter((it) => it.kind === "lives")} size="md" />
@@ -1947,7 +1947,7 @@ function NextPicks({ show, wg, gl, ep, onMine, said = false }: PlaysProps & { on
   return (
     <div data-next-picks={ep} className="nd-nudge-in-r">
       {/* One gate with the watch along's door (A4): everyone's pick shows at the lock, as the episode plays. */}
-      <p className="mb-1 text-detail text-muted-foreground">{gl.now.state === "locked" || gl.now.state === "none" ? `Locked · ${said ? noun : "picks"} show as it plays` : said ? `${noun.charAt(0).toUpperCase()}${noun.slice(1)} show at the lock` : "Picks show when it locks"}</p>
+      <p className="mb-1 text-detail text-muted-foreground">{gl.now.state === "locked" || gl.now.state === "none" ? `Locked · ${said ? noun : "picks"} show as it plays` : said ? `${noun.charAt(0).toUpperCase()}${noun.slice(1)} show once it starts` : "Picks show once it starts"}</p>
       {rows.map((q) => {
         const picked = !!set[q.playerId];
         const body = (

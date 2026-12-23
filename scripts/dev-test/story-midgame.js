@@ -81,10 +81,10 @@ async function main() {
           await p.goto(`${BASE}/offline.html`);
           await p.evaluate(([k, at, keep]) => { if (!keep) for (const x of Object.keys(localStorage)) if (/prompt/.test(x)) localStorage.removeItem(x); localStorage.setItem(k, JSON.stringify({ mode: "synced", at, wall: Date.now(), running: true })); }, [`gys-sport-clock:${w.league}:${w.event}`, t, keep]);
           await p.goto(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}`, { waitUntil: "load" });
-          await p.locator("[data-sport-chat-send]").waitFor({ timeout: 90000 });
+          await p.locator("[data-sport-chat-input]").waitFor({ timeout: 90000 });
         },
         shot: async (name) => (await p.waitForTimeout(500), await p.screenshot({ path: path.join(OUT, `${name}.png`) }), console.log(`   ${name}`)),
-        calls: () => p.locator('[data-wa-chip="calls"]').click({ timeout: 5000 }).catch(() => console.log("   no Calls chip")),
+        calls: () => p.locator('[data-wa-chip="calls"]:not([aria-selected="true"])').click({ timeout: 5000 }).catch(() => console.log("   no Calls chip")),
         wait: (sel, timeout = 45000) => p.locator(sel).first().waitFor({ timeout }).catch(() => console.log(`   never came: ${sel}`)),
       };
     };
@@ -297,7 +297,8 @@ async function main() {
       await a.shot("a8-solo");
     }
     if (wants("off")) {
-      await a.p.locator("[data-chat-filter]").click();
+      await a.p.locator('[data-sport-door="plays"]').click();
+      await a.p.waitForTimeout(700);
       await a.shot("a0-off");
     }
     if (wants("short")) {

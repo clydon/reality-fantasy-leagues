@@ -77,7 +77,7 @@ async function start({ league, event, inMs = 90_000, listMs = 20_000 }) {
       return send(502, { error: String(e.message) });
     }
   });
-  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  await require("./listen")(server);
   const url = `http://127.0.0.1:${server.address().port}`;
   const sides = whole.header.competitions[0].competitors.map((c) => ({ id: String(c.team.id), home: c.homeAway === "home" }));
   const close = () =>

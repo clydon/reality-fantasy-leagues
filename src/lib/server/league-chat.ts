@@ -75,6 +75,8 @@ export interface RoomChat {
   you: { userId: string; canPost: boolean; moderator: boolean };
   gifs?: boolean;
   v: string;
+  /** Who else has the game's watch along open, for whoever has it open themselves (sports/here.ts). */
+  here?: import("./sports/here").HereOn[];
 }
 
 type Row = Omit<ChatMessage, "reactions"> & { sports_event: string | null; sports_event_at: Date | null; sports_event_name: string | null; sports_moment: string | null; sports_call: string | null };

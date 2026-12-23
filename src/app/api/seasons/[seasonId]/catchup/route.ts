@@ -1,7 +1,9 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
 import { requireAuth, isUuid } from "@/lib/server/auth-helpers";
+import { botFor } from "@/lib/server/ask-bot";
 import { HttpError } from "@/lib/server/db";
+import { lookSoon } from "@/lib/server/own-looks";
 import { requireCouch } from "@/lib/server/couches";
 import { catchUpReveal, catchUpRevealMany } from "@/lib/server/season-episodes";
 
@@ -19,11 +21,14 @@ export const POST = apiRoute(async (req, { params }: { params: Promise<{ seasonI
     if (!Number.isInteger(episode) || (episode as number) < 1) throw new HttpError(400, "episode must be a whole number");
     const couchId = typeof couch === "string" && couch ? couch : null;
     if (couchId) await requireCouch(user, couchId);
+    after(() => lookSoon(couchId, seasonId, episode as number, botFor(req)));
     return NextResponse.json(await catchUpRevealMany(user, seasonId, couchId, leagueIds as string[], episode as number));
   }
   if (typeof leagueId !== "string" || !isUuid(leagueId)) throw new HttpError(400, "leagueId required");
   if (episode !== undefined && (!Number.isInteger(episode) || (episode as number) < 1)) throw new HttpError(400, "episode must be a whole number");
   const couchId = typeof couch === "string" && couch ? couch : null;
   if (couchId) await requireCouch(user, couchId);
+  // The couch's own moments our AI hasn't looked for there, or in the next one (own-looks.ts).
+  if (episode !== undefined) after(() => lookSoon(couchId, seasonId, episode as number, botFor(req)));
   return NextResponse.json(await catchUpReveal(user, seasonId, couchId, leagueId, (episode as number | undefined) ?? null));
 });

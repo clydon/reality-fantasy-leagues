@@ -25,7 +25,7 @@ import { FollowFaces, FollowToggle, theLeague, useTeamFollow } from "../sports/f
 import { OpenRow, SportsLabel, TeamMark, TeamPlate, teamBg } from "../sports/parts";
 import { CallRow, FanCard, callEntries, useCallGames, type CallMatch } from "../sports/fan-call";
 import { joinable } from "../couch/join-game";
-import { begun, clockOf, dayOf, showScore, useGameScore, useHideSports, useHideSportsKnown, useNow, useShownScores } from "../sports/scores";
+import { begun, clockOf, dayOf, isOn, showScore, useGameScore, useGameScores, useHideSports, useHideSportsKnown, useNow, useShownScores } from "../sports/scores";
 import { openSports, startOn } from "../sports/sheets";
 import { SeasonCallRow } from "../sports/season-call";
 import { asRow, versus, type StartWhen } from "../sports/team";
@@ -106,8 +106,20 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
   const [playReady, setPlayReady] = useState(false);
   const playDone = useCallback(() => setPlayReady(true), []);
 
-  const games = useMemo(() => s.games.filter((g) => g.stage !== "pre"), [s.games]);
-  const live = games.find((g) => g.state === "in" && !g.calledOff) ?? null;
+  // A game held from you (scores hidden, watched as if live, or you're behind on your own clock) is here as one begun with nothing to tell: its
+  // result was in the record, the graph and "their last game" for somebody at the 2nd quarter of it (2026-12-23).
+  const scores = useGameScores();
+  const heldGame = (g: Game) => {
+    const x = scores(asRow(g, league));
+    return x.started && !x.open && (x.recording || !!x.place || !told);
+  };
+  const heldIds = s.games.filter(heldGame).map((g) => g.id).join();
+  const games = useMemo(() => {
+    const held = new Set(heldIds.split(","));
+    return s.games.filter((g) => g.stage !== "pre").map((g): Game => (held.has(g.id) ? { ...g, state: "in", final: false, result: null, score: null } : g));
+  }, [s.games, heldIds]);
+  // On now: by its own state, or, held, by the clock (giving its place up as it ended said it had).
+  const live = games.find((g) => !g.calledOff && (heldGame(g) ? isOn(g, true, now) : g.state === "in")) ?? null;
   const next = games.find((g) => !g.calledOff && !begun(g, now)) ?? null;
   const nowGame = live ?? next;
   const left = games.filter((g) => !g.calledOff && !begun(g, now)).length;
@@ -349,7 +361,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
           <OpenRow
             data="solo-draft"
             title={`A draft of ${s.team.short} players`}
-            line="You and computer players · the rest of the season"
+            line="You and bots · the rest of the season"
             onClick={() => openSports({ kind: "start", target: { kind: "team", league, team, teamName: s.team.short, when: { kind: "season" }, base: SOLO_DRAFT, bots: SOLO_BOTS } })}
           />
           <CouchLine />
@@ -402,7 +414,7 @@ function TeamPlay({ league, s, live, next, left, onStart, onReady }: { league: s
   const couch = useCurrentCouch(homeQ.data);
   const nextWho = useWhoWins(next ? league : null, next?.id ?? null);
   const liveWho = useWhoWins(live ? league : null, live?.id ?? null);
-  const liveScore = useGameScore(live ? { ...asRow(live), league } : null);
+  const liveScore = useGameScore(live ? asRow(live, league) : null);
   // The longer games' art: the couch's games read (Play's own; one read, kept a minute).
   const cg = useCouchGames(couch?.id ?? null, !!couch && !!next);
   const team = { id: s.team.id, short: s.team.short };
@@ -429,7 +441,7 @@ function TeamPlay({ league, s, live, next, left, onStart, onReady }: { league: s
     <section data-team-play>
       {live && (
         <div data-team-on-now>
-          <PlayHead first>On now</PlayHead>
+          <PlayHead first>{liveScore.when}</PlayHead>
           <MatchupRows data="team-now" items={[teamGameMatchup(league, team, live, liveWho.picks, { started: true, held: !liveScore.open })]} onOpen={open} />
         </div>
       )}
@@ -841,7 +853,7 @@ function SchedRow({
   talk: number;
   onOpen: () => void;
 }) {
-  const sc = useGameScore(asRow(g));
+  const sc = useGameScore(asRow(g, league));
   const live = g.state === "in" && !g.calledOff;
   // Shown when the game may be told: its own Show, or, once it's over, the season's (a game on now keeps its own ask, as the bug
   // above it does; never a game being watched as if live).
@@ -851,7 +863,7 @@ function SchedRow({
   ) : !sc.started ? (
     <span className="type-num text-num-row font-bold">{g.at ? timeOf(g.at, g.tbd) : "TBD"}</span>
   ) : !open ? (
-    <span className="text-detail font-semibold text-muted-foreground">{live ? "Started" : "Played"}</span>
+    <span className="text-detail font-semibold text-muted-foreground">Started</span>
   ) : live ? (
     <>
       <span className="flex items-center gap-1 text-[12px] font-extrabold text-live">
@@ -1000,7 +1012,7 @@ function MonthView({ games, series, league, focus, now, told, recorded, onGame, 
 }
 
 function MonthCell({ g, d, league, today, told, recorded, band, onOpen }: { g: Game; d: number; league: string; today: boolean; told: boolean; recorded: boolean; band: { first: boolean; last: boolean; color: string | null } | null; onOpen: () => void }) {
-  const sc = useGameScore(asRow(g));
+  const sc = useGameScore(asRow(g, league));
   const open = !recorded && (sc.open || told) && g.final && !!g.result;
   const away = g.home === false;
   return (

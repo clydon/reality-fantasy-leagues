@@ -14,8 +14,9 @@ export type StartWhen =
   | { kind: "meetings"; against: string };
 
 type Game = TeamSchedule["games"][number];
-export const asRow = (g: Game): TeamGame => ({
+export const asRow = (g: Game, league: string): TeamGame => ({
   id: g.id,
+  league,
   at: g.at,
   state: g.state,
   final: g.final,

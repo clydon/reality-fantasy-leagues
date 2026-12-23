@@ -25,10 +25,10 @@ import { leagueName } from "@/lib/sports/matchup";
 const LINE_MAX = 120;
 
 /** A lap's game as the hiding rules read it: a final. */
-const momentOf = (l: { event: string; at?: string | null; eventAt?: string | null }) => ({ id: l.event, at: l.at ?? l.eventAt ?? null, state: "post" as const, final: true, called: null });
+const momentOf = (l: { event: string; league: string; at?: string | null; eventAt?: string | null }) => ({ id: l.event, league: l.league, at: l.at ?? l.eventAt ?? null, state: "post" as const, final: true, called: null });
 
 /** Whether a lap's game may be told to you (not hiding scores, or you've shown it). */
-export function useLapShown(l: { event: string; at?: string | null; eventAt?: string | null } | null): boolean {
+export function useLapShown(l: { event: string; league: string; at?: string | null; eventAt?: string | null } | null): boolean {
   const s = useGameScore(l ? momentOf(l) : null);
   return !!l && s.open && !s.recording;
 }

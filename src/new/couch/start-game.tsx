@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import { useCouchGames, useCouchHub, useCurrentCouch, useHome, useJoinIn, useLeagueTeamList, useTeamSchedule, useWizardOptions, useYourTeams, type Couch, type FollowedTeam, type Home, type HomeShow, type JoinGame, type Move } from "../data";
+import { useCouchGames, useCouchHub, useCurrentCouch, useHome, useJoinIn, useLeagueTeamList, useTeamSchedule, useWizardOptions, useYourTeams, type Couch, type FollowedTeam, type Home, type HomeShow, type JoinGame, type Move, type TeamSchedule } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { PracticeStrip, shake } from "../tour/practice";
@@ -18,7 +18,8 @@ import { openSports, startOn } from "../sports/sheets";
 import { useStripGames } from "../hub/scores-strip";
 import type { Bug } from "../sports/scorebug";
 import { teamKeyOf } from "@/lib/sports/team-badge";
-import { useNow } from "../sports/scores";
+import { begun as hasBegun, isOver, useGameScores, useNow } from "../sports/scores";
+import { asRow } from "../sports/team";
 import { MatchupRows } from "../sports/matchup-row";
 import { HeldHead, HeldShow, SportGlanceChip, SportGlanceLine, SportMatchupLine, SportRowMarks, useHeldRows } from "../sports/glance-words";
 import { Faces } from "../ui/bars";
@@ -161,6 +162,10 @@ function StartRouter({ target: asked, onOpenChange }: { target: StartTarget | nu
 /** "Survivor 51". */
 const labelOf = (s: HomeShow) => `${s.show.name.replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "")}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
 
+type TeamGame = TeamSchedule["games"][number];
+/** A team's games on now or to come, in order: one held from you is on by the clock. One long past its start that nobody said was over is left out. */
+const toPlay = (games: TeamGame[], held: (g: TeamGame) => boolean, now: number) => games.filter((g) => !g.calledOff && !isOver(g, held(g), now) && !isOver(g, true, now));
+
 /**
  * A team you follow, first in Start a game (round e3y, docs/design-round/e3y-spec.md; the user, 2026-12-13: "I follow the patriots, I
  * can make a game out of just the patriot games"): its next game ("Bills at Patriots · Tue 12:54 PM"), opening that matchup's games
@@ -171,9 +176,12 @@ function TeamRows({ t }: { t: FollowedTeam }) {
   const sched = useTeamSchedule(t.league, t.id);
   const s = sched.data;
   const now = useNow();
-  const left = (s?.games ?? []).filter((g) => !g.final && !g.calledOff && g.state !== "post" && (!g.at || Date.parse(g.at) > now - 4 * 3_600_000));
+  const scores = useGameScores();
+  const score = (g: TeamGame) => scores(asRow(g, t.league));
+  const left = toPlay(s?.games ?? [], (g) => !score(g).open, now);
   const next = left[0];
-  const begun = !!next && (next.state === "in" || (!!next.at && Date.parse(next.at) <= now));
+  const begun = !!next && hasBegun(next, now);
+  const said = begun ? score(next) : null;
   if (!s) return sched.isLoading ? <span aria-hidden className="my-1 block h-[72px] animate-pulse rounded-[6px] bg-secondary" /> : null;
   if (!next) return null;
   const opp = next.opponent?.short ?? "TBD";
@@ -192,7 +200,7 @@ function TeamRows({ t }: { t: FollowedTeam }) {
         </span>
         <span className="min-w-0 flex-1">
           <b className="block truncate text-row font-semibold">{words}</b>
-          <small className="block text-detail text-muted-foreground">{begun ? "On now" : when ? `Next game · ${when}` : "Next game"}</small>
+          <small className="block text-detail text-muted-foreground">{said ? said.when : when ? `Next game · ${when}` : "Next game"}</small>
         </span>
         <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
       </button>
@@ -245,8 +253,8 @@ function OnNowSoon({ home, couch, onTeams, listed }: { home: Home; couch: Couch 
   // A matchup appears once in Play: in Join in when a couch game on it takes you (piece 3).
   const seen = new Set<string>(listed);
   const all = [...bugs, ...around].filter((b) => (seen.has(b.g.id) ? false : (seen.add(b.g.id), true)));
-  // A game that's over has nothing left to start on (one held is still over: "Final · not seen").
-  const soon = all.filter((b) => !b.g.final && (b.bucket === "live" || b.bucket === "started" || b.bucket === "today"));
+  // A game that's over has nothing left to start on; one held goes by the clock (leaving the row as it ended, it said so).
+  const soon = all.filter((b) => (b.bucket === "live" || b.bucket === "started" || b.bucket === "today") && !isOver(b.g, b.bucket === "started", now));
   const list = (soon.length ? soon : all.filter((b) => b.bucket === "next").slice(0, 6))
     .sort((a, b) => Number(b.bucket === "live" || b.bucket === "started") - Number(a.bucket === "live" || a.bucket === "started") || (a.g.at ? Date.parse(a.g.at) : Infinity) - (b.g.at ? Date.parse(b.g.at) : Infinity))
     .slice(0, 12);
@@ -337,12 +345,13 @@ function EveryTeam({ leagues }: { leagues: { league: string; name: string }[] })
 /** A team picked on Every team: its next game (or the one on now) opened, once its schedule's in. */
 function ToNextGame({ league, team, onNone }: { league: string; team: { id: string; short: string }; onNone: () => void }) {
   const s = useTeamSchedule(league, team.id).data;
+  const scores = useGameScores();
   const now = useNow();
   useEffect(() => {
     if (!s) return;
-    const g = s.games.find((x) => !x.final && !x.calledOff && x.state !== "post" && (!x.at || Date.parse(x.at) > now - 4 * 3_600_000));
+    const g = toPlay(s.games, (x) => !scores(asRow(x, league)).open, now)[0];
     if (!g) return onNone();
-    const begun = g.state === "in" || (!!g.at && Date.parse(g.at) <= now);
+    const begun = hasBegun(g, now);
     openGame(league, g.home === false && g.opponent ? { id: g.opponent.id, short: g.opponent.short } : team, g.id, begun);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s]);

@@ -6,6 +6,7 @@ import { Check } from "lucide-react";
 import { sportsApi, useCouchTeams, useCurrentCouch, useHome, useYourTeams, type YourFollows } from "../data";
 import { Avatar } from "../ui/bars";
 import { toast } from "../ui/toast";
+import { theLeague } from "@/lib/sports/matchup";
 
 // Following, in one look everywhere (docs/PLAN-sports-couch.md A3; the shape: docs/design-round/league-follow-shape.md): the team
 // sheet's toggle, lifted here so a league's Follow (search's league row, the league's sheet) is the same control in the same words.
@@ -46,8 +47,7 @@ export function FollowFaces({ who }: { who: { id: string; name: string }[] }) {
   );
 }
 
-/** "the NFL": a short caps name takes "the" ("the NFL", "the ZTCF"); a long one reads alone ("Premier League" too takes it). */
-export const theLeague = (name: string) => (/^the /i.test(name) ? name : `the ${name}`);
+export { theLeague };
 
 /**
  * A league's follow, as you have it (the follows read), with its toggle: at once on screen, then as the server answers; a toast

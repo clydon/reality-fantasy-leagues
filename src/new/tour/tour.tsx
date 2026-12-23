@@ -293,11 +293,11 @@ export function Tour({ home, hub, solo }: { home: Home | undefined; hub: CouchHu
       void seen(reached);
       // Skipped by a thumb a little high: Undo takes it up again at that step (the critique, 2026-11-01).
       if (how === "skip" && was)
-        toast("Tour skipped. Tap your picture to take it again.", {
+        toast("Tour skipped. It’s in Help, under your picture, when you want it.", {
           undo: () => (at > 0 ? setTourVisit({ at, count: "", run: { ...was, again: true } }) : askTour()),
         });
       // Turn on says its own (remind.tsx turnOn: on, or why not).
-      else if (how !== "on") toast("Tap your picture to take the tour again.");
+      else if (how !== "on") toast("The tour’s in Help, under your picture, when you want it again.");
     },
     [seen, run]
   );

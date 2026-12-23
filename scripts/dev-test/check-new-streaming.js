@@ -340,7 +340,7 @@ function check(ok, what, detail = "") {
       let [kind, words] = await tagOf(S.severed);
       check(kind === "continue" && /^Continue · Ep 4$/i.test(words) && (await chip(S.severed).locator("[data-rail-progress]").getAttribute("data-rail-progress")) === "30", "Severed: Continue · Ep 4, his own progress (30%)", words);
       [kind, words] = await tagOf(S.fresh);
-      check(kind === "new" && /New · all 6 out/i.test(words), "Fresh Drop: New · all 6 out", words);
+      check(kind === "new" && /New · all 6 episodes/i.test(words), "Fresh Drop: New · all 6 episodes", words);
       [kind, words] = await tagOf(S.wire);
       check(kind === "plan" && /^Watch along · \w{3} 9:00 PM$/i.test(words), "Old Wire: jordan's planned night", words);
       [kind, words] = await tagOf(S.done);

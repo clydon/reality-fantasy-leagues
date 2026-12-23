@@ -243,7 +243,7 @@ export function useShownScores(enabled = true): Set<string> {
   return useSyncExternalStore(subscribe, read, () => NONE);
 }
 
-export { begun, clockOf, dayOf, gameWords, type GameMoment } from "@/lib/sports/hide";
+export { begun, clockOf, dayOf, gameWords, isOn, isOver, type GameMoment } from "@/lib/sports/hide";
 import { gameScoreFor, type GameMoment, type GameScore as Score } from "@/lib/sports/hide";
 
 /**

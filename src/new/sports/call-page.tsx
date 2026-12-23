@@ -25,7 +25,7 @@ function CallPageBody({ c, call, couchId, onBack }: { c: JoinGame; call: NonNull
   const sides = useSides(call.league, game);
   const meId = useHome().data?.user.id ?? null;
   const at = game?.startsAt != null ? new Date(game.startsAt).toISOString() : null;
-  const sc = useGameScore(game ? { id: call.event, at, state: game.status, final: game.status === "post" } : null);
+  const sc = useGameScore(game ? { id: call.event, league: call.league, at, state: game.status, final: game.status === "post" } : null);
   const held = !!game && sc.started && !sc.open;
   const openLive = useOpenSportLive();
   const made = new Date(call.at).toISOString();

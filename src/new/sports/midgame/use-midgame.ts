@@ -23,7 +23,7 @@ import { known, nowKnown, usePointsSwitch, usePromptSwitch } from "./switches";
 // call-prompt.ts's, from the plays up to your moment, so live or behind it's the same one at the same play; what's drawn is midgame.tsx's.
 //
 // It comes 8 seconds after the play that made the break, one thing at a time: a call that's just settled first, then a person's call,
-// then the app's. It never comes while you're typing, making a game or in the chat's filter. Left alone it goes after 25 seconds, at
+// then the app's. It never comes while you're typing, making a game or in Reddit's panel. Left alone it goes after 25 seconds, at
 // once when someone scores or the next play starts, and nothing says so after. Your tap is yours to change for three seconds; then it's
 // sent, and everyone's answers show. Nobody's told anything anywhere else.
 //
@@ -45,7 +45,7 @@ const NEWS_MS = 90_000;
 const DRAWN_MS = 5_000;
 /** A win's chips go up to your bank and it has them as they land (midgame.tsx Won says when, `land`); by now whatever happened to them. */
 const LAND_MS = 3_000;
-/** Under this much chat (a small phone, the split drawn down) the plate would be most of it: your games' row asks instead. */
+/** Under this much chat (a small phone, the split drawn down) the plate would be most of it: the shelf's open row asks instead. */
 const SHORT_PX = 280;
 
 /** The chat's input has the keyboard. */
@@ -281,7 +281,7 @@ export function useMidgame(o: {
     window.clearTimeout(gone.current);
     hold(false);
     setPut(TAP);
-    setUp({ bet: null, row: short && !!document.querySelector("[data-wa-row]"), stays: false, leaving: false, ...x });
+    setUp({ bet: null, row: short && !!document.querySelector("[data-shelf-panel][data-open] [data-wa-row]"), stays: false, leaving: false, ...x });
   };
 
   /** Asked on this phone already, by its break's time: only then is it one let go by. */

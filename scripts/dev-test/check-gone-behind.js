@@ -16,7 +16,7 @@
 //             three ways back: opened again, the app brought back up with it still there, and another phone of his opened straight to it
 //   end       sam, who holds scores, is behind and reaches the end, and closes the page as he does: the server has it (the page is read through a slow line, a
 //             request still on its way as the page closes), and one answer lost is asked for again
-//   held      Home, the Games sheet, the league's Games tab and a game's pages, its score held (jordan holds scores; alex is behind on his own clock), say the same
+//   held      Home, the Games sheet, the league's Schedule and Games tabs, a team's page, Make a game's sheet and a game's pages, its score held (jordan holds scores; alex is behind on his own clock), say the same
 //             words before the final and after it, and look the same: the matchup, the Pick'em, Squares and a drafted Game-night draft; and
 //             nothing on them has been counted past where they are
 //
@@ -701,7 +701,7 @@ async function drafted(pool, w, d, jordan) {
       await riley.call("POST", `/api/sports/watching?couch=${world.couchId}`, { league: L, game: E, on: true });
       const at = world.first + 60 * MIN;
       await alex.call("POST", "/api/sports/places", { game: E, league: L, place: { wall: Date.now(), moment: at, words: "Q2 6:10", mode: "synced", running: false }, clock: { mode: "synced", at, wall: Date.now(), running: false } });
-      const pages = { matchup: `/league/${L}/game/${E}`, "the league's Games tab": `/league/${L}/games`, pickem: `/show/${world.seasonId}/game/${world.leagueId}`, squares: `/show/${world.seasonId}/game/${world.also[0].leagueId}`, draft: `/show/${world.also.at(-1).seasonId}/game/${world.also.at(-1).leagueId}` };
+      const pages = { matchup: `/league/${L}/game/${E}`, "the Schedule": `/league/${L}/schedule`, "a team's page": `/league/${L}/schedule?team=${world.home.id}`, "the league's Games tab": `/league/${L}/games`, "Make a game": [`/league/${L}/games`, `[data-game-tile="on-now-${E}"]`], pickem: `/show/${world.seasonId}/game/${world.leagueId}`, squares: `/show/${world.seasonId}/game/${world.also[0].leagueId}`, draft: `/show/${world.also.at(-1).seasonId}/game/${world.also.at(-1).leagueId}` };
       const looks = { jordan: await phone("jordan"), alex: await phone("alex") };
       const read = async (name) => {
         const out = {};
@@ -718,10 +718,16 @@ async function drafted(pool, w, d, jordan) {
           });
           out[`${who}, the Games page`] = { words: games.page };
           out[`${who}, games`] = { words: games.sheet, frame: await b.page.screenshot({ path: path.join(OUT, `6-${name}-${who}-games.png`) }) };
-          for (const [k, u] of Object.entries(pages)) {
+          for (const [k, at] of Object.entries(pages)) {
+            const [u, tap] = [at].flat();
             await b.page.goto(BASE + u, { waitUntil: "load" });
             await b.page.waitForTimeout(1800);
             await b.quiet(900, 20_000);
+            if (tap) {
+              await b.page.locator(tap).first().click({ timeout: 10_000 }).catch(() => {});
+              await b.page.waitForTimeout(1200);
+              await b.quiet(900, 20_000);
+            }
             await b.page.waitForTimeout(600);
             const words = (await b.page.evaluate(() => document.body.innerText)).replace(/\s*\n+\s*/g, " · ");
             out[`${who}, ${k}`] = { words, frame: await b.page.screenshot({ path: path.join(OUT, `6-${name}-${who}-${k}.png`), fullPage: true }) };
@@ -730,6 +736,12 @@ async function drafted(pool, w, d, jordan) {
         return out;
       };
       world.replay.set(world.last - 6 * MIN);
+      // Once each first (their pages loaded). A show's own move is settled by Home only where it reads cards: run the server with CARDS_HOME=on and
+      // CARDS_HUB=on, as live has them, or "Replace Ana" comes between the two reads and isn't the game's doing.
+      for (const b of Object.values(looks)) {
+        await b.page.goto(`${BASE}/home`, { waitUntil: "load" });
+        await b.quiet(900, 20_000);
+      }
       const on = await read("on");
       // Over, and kept: the day's scoreboard, then its box.
       world.replay.set(world.last + 5 * MIN);

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { apiRoute } from "@/lib/server/api-route";
+import { botFor } from "@/lib/server/ask-bot";
 import { requireAuth } from "@/lib/server/auth-helpers";
 import { backstageScope } from "@/lib/server/backstage";
 import { anyLockedDown, FROZEN, pointsWrite, scoringRules } from "@/lib/server/backstage-games";
@@ -12,7 +13,8 @@ import { answerUpdate, changeOurs, followAgain, makeOurs } from "@/lib/server/ou
 //   { action: "ours" }                                   Make it ours
 //   { action: "follow", preview? }                       Follow it again
 //   { action: "counts", off: [momentId], preview? }      what counts on the couch's copy
-//   { action: "moment", add: { label, counted, points } } a moment the couch answers;  { action: "moment", remove: id, preview? }
+//   { action: "moment", add: { label, counted, points } } a moment of the couch's own, which our AI looks for;  { action: "moment", remove: id, preview? }
+//   { action: "moment", look: id }  one the couch answered alone, handed to our AI;  { action: "moment", better: id }  in the words our check gave
 //   { action: "update", edit, take: boolean, preview? }  a show change: Add it or Skip
 //   { action: "points", leagueId, points: { [momentId]: n }, preview? }   a Weekly Lineup's points, the season scored again
 // A game here locked down (step 15 part 4: Lock it down) freezes the rules for the season: every action is refused (409).
@@ -38,7 +40,7 @@ export const POST = apiRoute(async (req, { params }: { params: Promise<{ seasonI
     case "counts":
       return NextResponse.json(await changeOurs(scope, { off: body.off }, { preview }));
     case "moment":
-      return NextResponse.json(await changeOurs(scope, { add: body.add as never, remove: body.remove }, { preview }));
+      return NextResponse.json(await changeOurs(scope, { add: body.add as never, remove: body.remove, look: body.look, better: body.better }, { preview, bot: botFor(req) }));
     case "update":
       return NextResponse.json(await answerUpdate(scope, body.edit, body.take === true, { preview }));
     case "points":

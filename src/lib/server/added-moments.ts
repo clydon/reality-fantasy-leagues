@@ -6,11 +6,12 @@ import { blocksProblems, type RulebookBlocks, type RulebookCustomMoment } from "
 import * as Added from "@/lib/game/formats/added-moments.js";
 import type { Question } from "@/lib/game/game-spec/index.js";
 import type { LeagueState } from "@/lib/game/types";
-import { ensureSeasonRulebook, inForceEdits, saveChain, seasonRulebook } from "@db/rulebooks.js";
+import { ensureSeasonRulebook, inForceEdits, saveChain, seasonRulebook, type Rulebook } from "@db/rulebooks.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { HttpError, pool } from "./db";
 import { logDesk } from "./desk";
-import { copyOf } from "./ours";
+import { addToCopy, copyOf } from "./ours";
+import { unsureOwnFor } from "./own-settled";
 import { seasonSchedules } from "./schedule";
 import { startFrom } from "./start-game";
 import { ask } from "./ask";
@@ -45,8 +46,8 @@ type Book = NonNullable<Awaited<ReturnType<typeof seasonRulebook>>>;
 /**
  * Adds the moment our check offered in one of the person's own asks (`body`: { ask: its id, moment: the offer's index, 0 by
  * default }) to the season's rulebook, asked from the next episode to air. The same question added before is that one (nothing
- * changes). Refused when the season has nothing left to air, MAX_ADDED already, or the ask's couch plays the season by its own copy
- * of the rules (its games read the copy's moments). Read and saved under a lock on the rulebook, so two added at once are both kept.
+ * changes). On a couch that plays the season by its own copy of the rules, whose games read the copy's moments, it goes on the copy, as
+ * its other own moments do (ours.ts addToCopy). Refused when the season has nothing left to air, or MAX_ADDED already. Read and saved under a lock on the rulebook, so two added at once are both kept.
  */
 export async function addMoment(user: SessionUser, seasonId: string, body: { ask?: unknown; moment?: unknown }, now = new Date()): Promise<AddedMomentResult> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
@@ -62,15 +63,15 @@ export async function addMoment(user: SessionUser, seasonId: string, body: { ask
   const offer = ((rows[0].result as { offers?: { moments?: Offer[] } } | null)?.offers?.moments ?? [])[index];
   if (!offer || typeof offer.question !== "string" || !offer.question.trim()) throw new HttpError(400, "Our check didn't offer a moment there");
   const words = rows[0].words as string;
-  if (rows[0].couch_id) await refuseOnCopy(rows[0].couch_id as string, rows[0].slug as string, rows[0].season_number as number);
-  return addOffer(user, seasonId, offer, words, now);
+  const copy = rows[0].couch_id ? await copyHere(rows[0].couch_id as string, rows[0].slug as string, rows[0].season_number as number) : null;
+  return addOffer(user, seasonId, offer, words, now, copy && { ...copy, couchId: rows[0].couch_id as string });
 }
 
-/** A couch that plays this season by its own copy of the rules (Make it ours) reads its copy's moments, not the season's: a moment
- *  added to the season wouldn't reach its games. */
-async function refuseOnCopy(couchId: string, slug: string, seasonNumber: number) {
+/** The couch's own copy of this season's rules (Make it ours), whose moments its games read, not the season's; null for a couch without. */
+async function copyHere(couchId: string, slug: string, seasonNumber: number) {
   const { rows: here } = await pool.query("SELECT id FROM leagues WHERE couch_id = $1 AND deleted_at IS NULL AND state->'settings'->>'showId' = $2 AND state->'settings'->>'wikiSeason' = $3", [couchId, slug, String(seasonNumber)]);
-  if (await copyOf(here.map((r) => r.id as string))) throw new HttpError(409, "Your couch plays this season by its own rules, so a moment added to the season wouldn't reach its games");
+  const book = await copyOf(here.map((r) => r.id as string));
+  return book && { book };
 }
 
 /**
@@ -82,15 +83,18 @@ export async function addSuggested(user: SessionUser, seasonId: string, couchId:
   const { suggestedMoments } = await import("./suggested-moments");
   const s = (await suggestedMoments(seasonId)).find((m) => m.label === label);
   if (!s) throw new HttpError(404, "That isn't one of the season's suggested moments");
+  let copy: { book: Rulebook; couchId: string } | null = null;
   if (couchId) {
     const { rows } = await pool.query("SELECT s.slug, ss.season_number FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [seasonId]);
-    if (rows[0]) await refuseOnCopy(couchId, rows[0].slug as string, rows[0].season_number as number);
+    const on = rows[0] ? await copyHere(couchId, rows[0].slug as string, rows[0].season_number as number) : null;
+    copy = on && { ...on, couchId };
   }
-  return addOffer(user, seasonId, { label: s.label, question: s.question, reliable: "high" }, s.label, now);
+  return addOffer(user, seasonId, { label: s.label, question: s.question, reliable: "high" }, s.label, now, copy);
 }
 
-/** An offer (a typed ask's, or a suggestion's) added to the season's rulebook as a moment research asks from the next to air. */
-async function addOffer(user: SessionUser, seasonId: string, offer: Offer, words: string, now: Date): Promise<AddedMomentResult> {
+/** An offer (a typed ask's, or a suggestion's) added to the season's rulebook, or the couch's own copy of it (`copy`), as a moment asked
+ *  from the next to air. */
+async function addOffer(user: SessionUser, seasonId: string, offer: Offer, words: string, now: Date, copy: { book: Rulebook; couchId: string } | null = null): Promise<AddedMomentResult> {
   // The season's rulebook, made from its show's format if it has none yet (as the desk's pages make it).
   const made = (await ensureSeasonRulebook(pool, seasonId))?.row;
   if (!made) throw new HttpError(404, "Season not found");
@@ -100,6 +104,10 @@ async function addOffer(user: SessionUser, seasonId: string, offer: Offer, words
   const question = offer.question.trim().slice(0, 300);
   const label = (typeof offer.label === "string" && offer.label.trim() ? offer.label.trim() : question).replace(/\s+/g, " ").slice(0, 80);
   const reliability = offer.reliable === "high" ? "reliable" : "usually";
+  if (copy) {
+    const r = await addToCopy(copy.book, copy.couchId, seasonId, user.id, { label, question, reliable: offer.reliable, from });
+    return { moment: { id: r.id, label, question, from: r.from, reliability }, existing: r.existing, words };
+  }
 
   const client = await pool.connect();
   let book: Book;
@@ -173,6 +181,9 @@ export async function unsureMomentsFor(state: LeagueState): Promise<Map<number, 
   const asked = momentsAsked(state);
   const s = state.settings ?? {};
   if (!asked.size || !s.showId || s.wikiSeason == null) return undefined;
+  // One of its couch's own moments (own-looks.ts): nobody, nor our AI, has said.
+  const own = await unsureOwnFor(pool, state, asked, Math.max(0, ...(state.episodes ?? []).map((e) => Number((e as { number?: number }).number) || 0)));
+  if (own) return own;
   const { rows: books } = await ask(
     pool,
     `SELECT r.blocks->'customMoments' AS customs, ss.show_id, ss.season_number FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id

@@ -639,7 +639,7 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
         check(ending.on && ending.explore && ending.onFirst && ending.onSolid && !ending.skip, "A: the wrap: Turn on reminders first and solid, Explore quieter under it, no Skip tour", JSON.stringify(ending));
         await shot(page, "sam-10-done");
         const status = await endWith(page, () => page.click("[data-tour-explore]"));
-        check(status === 200 && /your picture to take the tour again/.test((await page.textContent('[data-toast="done"]').catch(() => "")) ?? ""), "A: Explore ends it, and says where it lives", String(status));
+        check(status === 200 && /Help, under your picture/.test((await page.textContent('[data-toast="done"]').catch(() => "")) ?? ""), "A: Explore ends it, and says where it lives", String(status));
         const row = await tourOf(pool, U.sam);
         check(!!row.tour_seen_at && row.tour_reached === of, `A: kept for the account, to the last step (${of})`, JSON.stringify(row));
 

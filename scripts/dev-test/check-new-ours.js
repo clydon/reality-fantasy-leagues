@@ -189,8 +189,9 @@ const REAL_LEAGUES = "SELECT slug, md5(state::text) AS h FROM leagues WHERE slug
     check((await undo(counted.batch)).status === 200 && (await pointsIn("lineup", off)) === before, "Undo from Recent changes: it counts again");
     check((await tables()) === startTables, "every table as it was");
 
-    // ---- 4. a moment the couch answers ----
+    // ---- 4. a moment of the couch's own (looked for by our AI from Episode 6 on: check-own-looks.js) ----
     await a.page.reload();
+    await a.page.waitForTimeout(2500); // a dev server's page takes taps a moment after it's drawn
     await a.page.locator("[data-add-moment]").click();
     await a.page.locator("[data-add-sheet]").waitFor();
     await a.page.locator("[data-moment-label]").fill("Cried at Tribal Council");
@@ -202,7 +203,7 @@ const REAL_LEAGUES = "SELECT slug, md5(state::text) AS h FROM leagues WHERE slug
     check(/Added/.test(await toasted(a.page, /Added/)), "a moment added");
     const own = (await pool.query("SELECT blocks FROM rulebooks WHERE id = $1", [copyId])).rows[0].blocks;
     const mine = (own.customMoments ?? []).find((m) => m.label === "Cried at Tribal Council");
-    check(mine && mine.answeredBy === "league" && mine.counted === "eachTime" && own.points[mine.id] === 2, "on the copy: the couch answers it, each time, +2", JSON.stringify(mine));
+    check(mine && mine.answeredBy === "league" && mine.counted === "eachTime" && own.points[mine.id] === 2, "on the copy: one of the couch's own, each time, +2", JSON.stringify(mine));
     const mid = mine?.id;
     check(S.formatOf(await stateOf("lineup")).events.some((e) => e.id === mid), "the games know it");
     await a.page.locator(`[data-own-moment='${mid}']`).waitFor({ timeout: 15000 });
@@ -236,13 +237,10 @@ const REAL_LEAGUES = "SELECT slug, md5(state::text) AS h FROM leagues WHERE slug
     await fits(j.page, "the couch's answer");
     await shot(j.page, "couch-answer");
     await j.page.locator("[data-answer-send]").click();
-    check(/Sent/.test(await toasted(j.page, /Sent/)), "jordan's answer is in, waiting for a second");
-    check((await couchEvents("lineup", 3)).length === 0, "one answer counts nowhere yet");
+    check(/Settled: Danny/.test(await toasted(j.page, /Settled/)), "jordan's word settles it: a moment our AI looks for takes one person's (check-own-looks.js)");
     await j.page.locator("[data-couch-status]").first().waitFor();
-    check(/waiting for a second/.test(await j.page.locator(`[data-couch-moment='${mid}'] [data-couch-status]`).innerText()), "the card says it's waiting for a second");
-    await shot(j.page, "couch-moments-waiting");
-    const two = await answer("sam", 3, [{ name: "Danny Kilby" }]);
-    check(two.status === 200 && two.body.moments[0].by === "agreed", "sam agrees on Episode 3: settled by two", JSON.stringify(two.body.moments?.[0]).slice(0, 200));
+    check(/Danny · one of you said so/.test(await j.page.locator(`[data-couch-moment='${mid}'] [data-couch-status]`).innerText()), "the card says one of them said so");
+    await shot(j.page, "couch-moments-said");
     check((await Promise.all(couchA.map((k) => couchEvents(k, 3)))).every((e) => JSON.stringify(e) === JSON.stringify(["Danny Kilby"])), "every game on the copy counts Danny on Episode 3");
     check((await couchEvents("extra", 3)).length === 0, "couch B's game doesn't");
     check((await linesOf("lineup", "results.couch")).length === 1, "a line in Recent changes");
@@ -266,6 +264,7 @@ const REAL_LEAGUES = "SELECT slug, md5(state::text) AS h FROM leagues WHERE slug
     check(r5.length === 2 && r5[0].status === "ask" && r5[0].lines.some((l) => /Block a Vote/.test(l)) && r5[1].status === "hidden" && r5[1].lines.length === 0, "alex (on 5): Episode 5's asks; Episode 6's is only counted", JSON.stringify(r5));
     check((await post("alex", { action: "update", edit: r5[1].id, take: true })).status === 403, "Episode 6's can't be answered before it's seen");
     await a.page.reload();
+    await a.page.waitForTimeout(2500); // a dev server's page takes taps a moment after it's drawn
     await a.page.locator("[data-update='ask']").waitFor({ timeout: 20000 });
     check(/1 update from Episode 6/.test(await a.page.locator("[data-update-hidden]").innerText()), "the page: 1 update from Episode 6, shown once you've seen it");
     await fits(a.page, "the show's changes");
@@ -295,6 +294,7 @@ const REAL_LEAGUES = "SELECT slug, md5(state::text) AS h FROM leagues WHERE slug
 
     // ---- 6. change the points ----
     await a.page.reload();
+    await a.page.waitForTimeout(2500); // a dev server's page takes taps a moment after it's drawn
     await a.page.locator(`[data-change-points='${L.lineup}']`).click();
     const item = a.page.locator("[data-points='Weekly Lineup'] [data-points-item]").first();
     const itemId = await item.getAttribute("data-points-item");
@@ -315,6 +315,7 @@ const REAL_LEAGUES = "SELECT slug, md5(state::text) AS h FROM leagues WHERE slug
 
     // ---- 7. follow it again ----
     await a.page.reload();
+    await a.page.waitForTimeout(2500); // a dev server's page takes taps a moment after it's drawn
     await a.page.locator("[data-follow-again]").click();
     await a.page.locator("[data-follow-summary]").waitFor({ timeout: 20000 });
     const summary = await a.page.locator("[data-follow-summary]").innerText();
@@ -387,7 +388,7 @@ const REAL_LEAGUES = "SELECT slug, md5(state::text) AS h FROM leagues WHERE slug
     await j.page.keyboard.press("Escape");
     await j.page.locator("[data-changes]").waitFor({ state: "detached", timeout: 10000 });
     await j.page.locator("[data-couch-moments='5']").scrollIntoViewIfNeeded();
-    check(/settled by whoever runs the games/.test(await j.page.locator(`[data-couch-moment='${mid}'] [data-couch-status]`).innerText()), "the couch's moment on Episode 5: settled by whoever runs the games");
+    check(/Eric ×2 · one of you said so/.test(await j.page.locator(`[data-couch-moment='${mid}'] [data-couch-status]`).innerText()), "the couch's moment on Episode 5: settled by whoever runs the games");
     await shot(j.page, "couch-moments-settled");
     await a.page.locator(`[data-correction='${ori}'] [data-drop-ruling]`).click();
     await toasted(a.page, /Ruling dropped/);

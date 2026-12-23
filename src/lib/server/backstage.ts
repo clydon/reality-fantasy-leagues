@@ -402,7 +402,7 @@ export async function backstageRead(scope: BackstageScope, opts: { episode?: num
   for (const l of loaded) {
     if (l.game.yourRole !== "commissioner" && l.game.yourRole !== "admin") continue;
     const job = waiverJob(l.state, seen);
-    if (job) out.needs.push({ ...job, leagueId: l.game.leagueId, title: job.waivers.kind === "closing" ? `Waivers close in ${l.game.name}` : `${job.waivers.short} ${job.waivers.short === 1 ? "team is" : "teams are"} short in ${l.game.name}`, detail: job.waivers.kind === "closing" ? `${job.waivers.picked} of ${job.waivers.of} picked` : "Open a waiver window" });
+    if (job) out.needs.push({ ...job, leagueId: l.game.leagueId, title: job.waivers.kind === "closing" ? `Waivers close in ${l.game.name}` : `${job.waivers.short} ${job.waivers.short === 1 ? "team has an empty spot" : "teams have empty spots"} in ${l.game.name}`, detail: job.waivers.kind === "closing" ? `${job.waivers.picked} of ${job.waivers.of} picked` : "Open a waiver window" });
   }
   if (coming && !coming.live) out.next = { number: coming.number, airAt: coming.airAt };
   else if (coming?.live) out.next = { number: coming.number + 1, airAt: schedule?.episodes.find((e) => e.number === coming.number + 1)?.airAt ?? null };

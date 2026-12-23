@@ -73,6 +73,8 @@ const FEATURES: Record<string, string> = {
   "game-words": "Describe your game",
   "game-words-invent": "Describe your game: new moments",
   "rate-moments": "Rating moments",
+  "own-moments-check": "A couch's own moments: the check",
+  "own-moments": "A couch's own moments",
   "team-words": "A team's game words",
   "suggested-moments": "Suggested moments",
   "results-check": "Check the results",

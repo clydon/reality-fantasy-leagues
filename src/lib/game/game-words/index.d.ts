@@ -189,6 +189,8 @@ export interface MomentRating {
   question: string;
   label: string;
   nearest: string[];
+  /** A wording recaps would report, for one they hardly ever do (ownMomentsPrompt's). */
+  better?: { label: string; question: string };
 }
 
 export interface CheckOptions {
@@ -229,6 +231,8 @@ export function momentsPrompt(o: { pack: Pack; moments: string[] }): string;
 export function inventPrompt(o: { pack: Pack; words: string; n: number }): string;
 export const BUTTONS: Record<string, string>;
 export function readDraft(answer: string): { draft: Draft; notes: string[] };
+/** The short check behind a couch's own moments: momentsPrompt's rating, and a wording recaps would report. */
+export function ownMomentsPrompt(o: { pack: Pack; moments: string[] }): string;
 export function readMoment(answer: string): MomentRating;
 export function readMoments(answer: string, n: number): MomentRating[];
 /** G5: a made-for game, as the bot wrote it (made.js). */

@@ -20,7 +20,7 @@ import { useCouchTeams, useCurrentCouch, useGameCall, useHome, useLeaguesNow, us
 import { NavLink, useNav } from "../nav";
 import { isLeagueTab, LEAGUE_TABS, paths, type LeagueTab } from "../routes";
 import { FollowToggle, theLeague, useLeagueFollow } from "../sports/follow";
-import { begun, useNow } from "../sports/scores";
+import { begun, isOn, useGameScores, useNow } from "../sports/scores";
 import { openSports, useLeagueGames, useLeagueWeek } from "../sports/sheets";
 import type { Fan } from "@/lib/sports/couch-table";
 import { useCallGames } from "../sports/fan-call";
@@ -322,6 +322,7 @@ export function useGameCards(league: string): (g: WeekGame, o?: { inSheet?: bool
     }
     return couchId ? (side: string | null) => callOn({ event: g.id, team: g.sides[1].id, side }) : null;
   };
+  const scores = useGameScores();
   // `inSheet`: drawn at the top of its own sheet, so no line to open it.
   const cardOf = (g: WeekGame, o: { inSheet?: boolean } = {}) => (
     <GameCard
@@ -341,7 +342,8 @@ export function useGameCards(league: string): (g: WeekGame, o?: { inSheet?: bool
       shield={{
         onShow: () => showGames([g], league),
         onWatch: () => watchAlong(g),
-        strong: g.state === "in" && g.sides.some((x) => mine.some((t) => t.id === x.id)),
+        // (Held, by the clock: the yellow going as the game ended said it had.)
+        strong: isOn(g, !scores(g).open, now) && g.sides.some((x) => mine.some((t) => t.id === x.id)),
       }}
     />
   );

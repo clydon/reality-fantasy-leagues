@@ -18,7 +18,7 @@ export interface MomentsAbout {
 }
 export const ASK_MS: number;
 export function questionOf(m: { id: string; label?: string; question?: string | null }): string;
-export function buildMomentsPrompt(o: { showName: string; season: number; episode: number; title?: string | null; cast?: string[]; called?: Record<string, string>; term?: string; moments?: AddedMoment[] }): string;
+export function buildMomentsPrompt(o: { showName: string; season: number; episode: number; title?: string | null; cast?: string[]; called?: Record<string, string>; term?: string; moments?: { id: string; label?: string; question?: string | null; counted?: string }[] }): string;
 export function parseMomentsAnswer(text: string, ids?: string[], cast?: string[], called?: Record<string, string>): { found: boolean; moments: Record<string, MomentAnswer> | null; episodeTitle: string | null; repairs: string[] };
 export function momentsLine(moments: unknown, labels?: Record<string, string>): string;
 export function aboutEpisode(pool: Pool, seasonId: string, n: number): Promise<MomentsAbout>;

@@ -42,6 +42,13 @@ export async function warmWhenQuiet(): Promise<void> {
   } catch (e) {
     console.error("[cards] warming after the start:", e);
   }
+  // Then each person's first calls, for what has moved since they last looked (ask-ahead.ts).
+  try {
+    const a = await (await import("./ask-ahead")).askAhead();
+    console.log(`[cards] first looks made ahead: ${a.people} people, ${a.calls} calls, in ${(a.ms / 1000).toFixed(1)} s (${a.failed} failed)`);
+  } catch (e) {
+    console.error("[cards] first looks ahead:", e);
+  }
   // Then the wall's replays, which a release's new engine makes again (what-ifs.ts): once the cards are done, and nobody's here.
   if (madeAhead())
     try {

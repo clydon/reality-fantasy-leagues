@@ -156,7 +156,7 @@ function buildScoresPrompt({ show, season, airing = false, aired = 0, episodeCou
   parts.push('', `The moments, each with its id, where it comes from, how it's counted, who answers it, and what it's worth now:`);
   for (const m of moments) {
     const how = m.ask && m.ask.type === 'integer' && !m.ask.when ? 'each time' : m.ask && m.ask.type === 'number' ? `per ${m.per ? m.per.toLocaleString('en-US') : 'unit'}` : 'once';
-    const who = m.auto ? 'known from how the game went' : m.answeredBy === 'league' ? 'the league says' : 'research';
+    const who = m.auto ? 'known from how the game went' : m.aiFrom ? 'our AI looks it up, the league can say' : m.answeredBy === 'league' ? 'the league says' : 'research';
     parts.push(`- "${m.id}": ${m.label} · from ${fromWord(m, b)} · ${how} · ${who} · now ${pointsWord(m.defaultPoints)}`);
   }
   parts.push(

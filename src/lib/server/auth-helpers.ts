@@ -7,6 +7,7 @@ import { roleAtLeast } from "./roles";
 import { viewAsOf } from "./view-as";
 import { aiRequestUser } from "./ai-usage";
 import { came, step } from "./visits";
+import { askedAheadFor } from "./ask-ahead";
 
 export type Session = NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>;
 export type SessionUser = Session["user"];
@@ -42,6 +43,13 @@ export function isApprovedUser(user: SessionUser): boolean {
 // api-route.ts and turned into the same { error: message } shape SurvivorDraft's error
 // middleware produces).
 export async function requireSession(req: Request): Promise<Session> {
+  // Their first look, made ahead by the server itself (ask-ahead.ts): answered as theirs, and never counted as their being here.
+  const ahead = askedAheadFor(req);
+  if (ahead) {
+    const user = await once(`ahead:${ahead}`, async () => (await auth.$context).internalAdapter.findUserById(ahead));
+    if (!user || (user as { banned?: boolean | null }).banned) throw new HttpError(401, "Not logged in");
+    return { user, session: { id: "ahead", userId: ahead } } as unknown as Session;
+  }
   // Once a request (request-once.ts): a screen's parts all carry the same cookie.
   const session = await once(`session:${req.headers.get("cookie") ?? ""}|${req.headers.get("authorization") ?? ""}`, () => auth.api.getSession({ headers: req.headers }));
   if (!session) throw new HttpError(401, "Not logged in");

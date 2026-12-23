@@ -38,7 +38,7 @@ export interface FinishSeat {
 export function finishFact(seats: FinishSeat[], say: (n: number) => string = (n) => amountOf(n), how: string | null = null): string {
   const me = seats.find((s) => s.you);
   const top = seats.filter((s) => s.place === 1);
-  const who = (s: FinishSeat) => (s.bot ? `${firstName(s.name)}, the computer,` : firstName(s.name));
+  const who = (s: FinishSeat) => (s.bot ? `${firstName(s.name)}, a bot,` : firstName(s.name));
   if (!me) return top.length ? `${andList(top.map(who))} won with ${say(top[0].total)}` : "It's over";
   const mine = say(me.total);
   // A number after one that's already said its measure stands alone ("50 points · Riley won with 54"); money never does ("$8 · Riley won with $56").

@@ -11,6 +11,7 @@ import { pool, HttpError } from "./db";
 import { queueRulebook, takeOverQueue } from "./desk-research";
 import { researchFor, rulebookPrompt, settleRows, stagePaste, type RulebookAnswerCard } from "./desk-rulebooks";
 import { copyOf, gamesOn, preview, ruleGames, syncGames } from "./ours";
+import { lookFrom, MAX_LOOKED } from "./own-looks";
 
 // What scores for a commissioner (docs/PLAN-rulebook-research.md, stage two; the user, 2026-11-05: commissioners
 // shouldn't rely on the admin): the same question, ladder, rarity and holding as the desk's, on the couch's own copy of
@@ -18,8 +19,8 @@ import { copyOf, gamesOn, preview, ruleGames, syncGames } from "./ours";
 // (desk-research.ts queueRulebook, the copy as the rulebook), or an answer is pasted; it's staged in rulebook_answers
 // against the copy and reviewed for the commissioner by their own Where I am mark (desk-rulebooks.ts researchFor), so a
 // new-this-season moment past where they are is held, unseen. Each row is theirs to Accept (the ladder's value), Adjust
-// or Decline (settleOurScores): what's accepted goes into the copy's base (a moment added is one the couch answers each
-// episode, as the couch's own are), the games are scored again (previewed first), one batch with Undo in Recent changes.
+// or Decline (settleOurScores): what's accepted goes into the copy's base (a moment added is one of the couch's own, looked for
+// each episode by our AI), the games are scored again (previewed first), one batch with Undo in Recent changes.
 // Players see nothing of it.
 
 export interface OurScores {
@@ -119,6 +120,7 @@ export async function settleOurScores(
   const points: Record<string, number | { exclusive: number; shared: number }> = { ...((base.points ?? {}) as Record<string, number | { exclusive: number; shared: number }>) };
   const defaults = new Map(momentsFor(now).map((m) => [m.id, m.defaultPoints]));
   let customs = [...(base.customMoments ?? [])];
+  const from = added.length ? await lookFrom(scope.user, scope.seasonId, now) : null;
   let rescored = 0;
   let joined = 0;
   let dropped = 0;
@@ -131,10 +133,12 @@ export async function settleOurScores(
       delete points[id];
       dropped++;
     } else if (added.some((m) => m.id === id) && made && !customs.some((m) => m.id === id)) {
-      // The couch answers it each episode, as the couch's own moments are (ours.ts): research isn't asked a copy's questions.
-      const { reliability: _r, ...rest } = made as typeof made & { reliability?: string };
+      // One of the couch's own from here on (ours.ts): our AI looks for it (own-looks.ts), the couch puts it right.
+      const { reliability: _r, uses: _u, ...rest } = made as typeof made & { reliability?: string };
       void _r;
-      customs.push({ ...rest, answeredBy: "league" } as never);
+      void _u;
+      const looks = from !== null && made.counted !== "perUnit" && customs.filter((m) => m.aiFrom).length < MAX_LOOKED;
+      customs.push({ ...rest, answeredBy: "league", ...(looks ? { aiFrom: from } : {}) } as never);
       const theirs = given[id] === undefined ? (a.blocks.points as Record<string, number | { exclusive: number; shared: number }> | undefined)?.[id] : undefined;
       if (theirs !== undefined) points[id] = theirs;
       else if (v !== 0) points[id] = v;
@@ -167,7 +171,7 @@ export async function settleOurScores(
     const b = crypto.randomUUID();
     batch = b;
     const n = (k: number, w: string) => `${k} ${w}${k === 1 ? "" : "s"}`;
-    const text = [rescored ? `${n(rescored, "moment")} rescored` : "", dropped ? `${n(dropped, "moment")} dropped` : "", joined ? `${n(joined, "moment")} added, the couch answers` : ""].filter(Boolean).join(", ");
+    const text = [rescored ? `${n(rescored, "moment")} rescored` : "", dropped ? `${n(dropped, "moment")} dropped` : "", joined ? `${n(joined, "moment")} added` : ""].filter(Boolean).join(", ");
     await syncGames(on, () => ({
       userId: scope.user.id,
       kind: "rules.ours",

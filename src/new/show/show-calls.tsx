@@ -474,9 +474,9 @@ export function MakeCallSheet({ open, onClose, read, sc, episode, at, onStart, o
           {k && (
             // More rules (decision 6): what a call plays fine without, its value in its line.
             <Group data="call-more" className="mt-[22px]">
-              <Row data="call-more" label="More rules" value={<span className="text-body-small font-semibold text-muted-foreground">{k.bots ? `${k.bots} computer ${k.bots === 1 ? "player" : "players"}` : "No computer players"}</span>} open={k.more} onClick={() => set({ more: !k.more })} />
+              <Row data="call-more" label="More rules" value={<span className="text-body-small font-semibold text-muted-foreground">{k.bots ? `${k.bots} ${k.bots === 1 ? "bot" : "bots"}` : "No bots"}</span>} open={k.more} onClick={() => set({ more: !k.more })} />
               {k.more && (
-                <Row control data="call-bots" label="Computer players" sub="Someone to beat" value={<Stepper data="call-bots" label="Computer players" value={k.bots} step={1} min={0} max={5} onSet={(v) => set({ bots: Math.round(v) })} />} />
+                <Row control data="call-bots" label="Bots" sub="Someone to beat" value={<Stepper data="call-bots" label="Bots" value={k.bots} step={1} min={0} max={5} onSet={(v) => set({ bots: Math.round(v) })} />} />
               )}
             </Group>
           )}

@@ -46,12 +46,17 @@ async function main() {
     const r = await refreshSportsEvents({ ...(base ? { providers: sportsProviders({ base, prefix: opt("prefix") ?? undefined }) } : {}), ...(only ? { only } : {}) });
     await after.settled();
     console.log(`[sports-refresh] ${r.days} days read, ${r.stored} games kept, ${r.finals} finals saved, ${r.corrected} corrected in ${((Date.now() - started) / 1000).toFixed(1)}s`);
+    console.log(`[sports-refresh] seasons and games moved: ${r.moved.join(", ") || "none"}`);
     for (const e of r.errors.slice(0, 10)) console.log(`[sports-refresh]   ${e}`);
     if (r.errors.length > 10) console.log(`[sports-refresh]   ...and ${r.errors.length - 10} more`);
     // Step 2.6: every sports game at its own pace readied, so a seat the next game's start has passed moves on within the hour.
     const { keepAllSportPace } = jiti("../src/lib/server/sport-pace-clock.ts");
+    const versions = async () => (await pool.query("SELECT season_id::text || ' ' || v AS v FROM season_versions UNION ALL SELECT league_id::text || ' ' || v FROM league_versions")).rows.map((x) => x.v);
+    const was = new Set(await versions().catch(() => []));
     const paced = await keepAllSportPace(only ? await leaguesOn(pool, only) : undefined);
     await after.settled();
+    const moved = was.size ? (await versions().catch(() => [])).filter((v) => !was.has(v)).length : 0;
+    if (moved) console.log(`[sports-refresh] own pace moved ${moved} seasons and games`);
     if (paced) console.log(`[sports-refresh] ${paced} game${paced === 1 ? "" : "s"} at their own pace kept up`);
   } finally {
     await after.settled().catch(() => {});

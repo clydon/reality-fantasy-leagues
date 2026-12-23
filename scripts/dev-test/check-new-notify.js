@@ -359,7 +359,7 @@ async function person(pool, who, role = null) {
     check(r.status === 200, "jordan starts a poll on Episode 7", JSON.stringify(r.body).slice(0, 160));
     await expect((rs) => rs.some((x) => x.who === "alex"));
     const ap = got("alex");
-    check(ap.length === 1 && ap[0].title === "zt_nd_jordan started a poll" && ap[0].body === "ZT Survivor 51 · Episode 7: zt notify: who goes next?" && ap[0].url === `/show/${sid}/tonight`, "alex (seen 6) hears", JSON.stringify(ap));
+    check(ap.length === 1 && ap[0].title === "zt_nd_jordan started a poll" && ap[0].body === "ZT Survivor 51 · Episode 7: zt notify: who goes next?" && ap[0].url?.startsWith(`/show/${sid}/games?poll=`), "alex (seen 6) hears, and it opens the poll", JSON.stringify(ap));
     check(got("sam").length === 0 && (await notes("sam")).every((n) => n.type !== "poll"), "sam (on 3) may not see it: neither pushed nor kept");
     check(got("riley").length === 0, "riley (on 5) neither");
 

@@ -11,6 +11,7 @@
 
 import { gameThread, liveThreads, threadQueries, type ThreadGame } from "@/lib/sports/game-threads";
 import type { PoolClient } from "pg";
+import { isUsable } from "../reddit-added";
 import { pool } from "./db";
 import { byId, idAt, idTime, PIECE, runOf } from "./reddit-ids";
 
@@ -30,6 +31,8 @@ export interface RedditThread {
   id: string;
   title: string;
   url: string;
+  /** Its comments, as Reddit counted them when it was last looked for (an added one: none kept). */
+  count?: number;
 }
 
 export interface RedditComment {
@@ -118,6 +121,7 @@ const asThread = (p: Post, sub: string): RedditThread => ({
   id: p.id!,
   title: p.title!,
   url: `https://www.reddit.com${p.permalink ?? `/r/${p.subreddit || sub}/comments/${p.id}`}`,
+  count: p.num_comments ?? 0,
 });
 
 /**
@@ -144,10 +148,39 @@ export async function findThread(sub: string, game: ThreadGame, base?: string): 
   return thread;
 }
 
-/** A subreddit's likely live threads near a game's start or an episode's airtime (`at`), the busiest first, from its front page: for
- *  someone choosing one by hand (the user, 2026-12-22: "a way to manually add a reddit thread"). Nothing calls it yet. */
-export async function likelyThreads(sub: string, at: number, show = false, base?: string): Promise<(RedditThread & { at: number; comments: number })[]> {
-  return liveThreads(postsOf([await frontPage(sub, base)]), at, show ? isDiscussion : undefined).map((x) => ({ ...asThread(x.post, sub), at: x.at, comments: x.comments }));
+/** A thread offered to someone adding one by hand: when it was posted, and its comments. */
+export type OfferedThread = RedditThread & { at: number; count: number };
+const offered = new Map<string, { until: number; posts: Promise<ReturnType<typeof postsOf> | null> }>();
+/** Reddit's answer to `key` kept a minute, for everyone looking (null: it didn't answer, and the next look asks again). */
+function offeredPosts(key: string, read: () => Promise<Listing<Post> | null>) {
+  const had = offered.get(key);
+  if (had && had.until > Date.now()) return had.posts;
+  if (offered.size > 200) offered.clear();
+  const posts = read().then((l) => (l ? postsOf([l]) : (offered.delete(key), null)));
+  offered.set(key, { until: Date.now() + 60_000, posts });
+  return posts;
+}
+
+/**
+ * Threads to choose from by hand (the user, 2026-12-22: "a way to manually add a reddit thread"), near `at`, an episode's airtime or a
+ * game's start: with words (`q`), these subreddits' with those words; without, the likely live ones (game-threads.ts liveThreads) and then
+ * whatever people are commenting in most an hour. Null when Reddit didn't answer, or its allowance is nearly spent (that's for who's
+ * watching).
+ */
+export async function offeredThreads(subs: string[], { q, at, show }: { q: string | null; at: number; show: boolean }, base?: string): Promise<OfferedThread[] | null> {
+  if (crowded(base)) return null;
+  const search = (sub: string) => ask<Listing<Post>>(`/r/${encodeURIComponent(sub)}/search?${new URLSearchParams({ q: q!, restrict_sr: "1", sort: "relevance", t: "month", limit: "15", raw_json: "1" })}`, base).catch(() => null);
+  const got = await Promise.all(subs.map(async (sub) => ({ sub, posts: await offeredPosts(`${base ?? ""}${sub}:${q ?? ""}`, () => (q ? search(sub) : frontPage(sub, base))) })));
+  if (got.every((g) => !g.posts)) return null;
+  const lists = got.map(({ sub, posts }) => {
+    const usable = (posts ?? []).filter((x) => x.comments > 0 && isUsable(x.at, at));
+    const likely = q ? [] : liveThreads(usable, at, show ? isDiscussion : undefined);
+    const rate = (x: (typeof usable)[number]) => x.comments / Math.max(1, (Date.now() - x.at) / 3_600_000);
+    const rest = usable.filter((x) => !likely.includes(x));
+    return [...likely, ...(q ? rest : rest.sort((a, b) => rate(b) - rate(a)))].map((x) => ({ ...asThread(x.post, sub), at: x.at, count: x.comments }));
+  });
+  // A game's two subreddits in turn, so the busier one's posts don't push the other's own thread off.
+  return Array.from({ length: Math.max(...lists.map((l) => l.length)) }, (_, i) => lists.flatMap((l) => l[i] ?? [])).flat();
 }
 
 const comments = new Map<string, { at: number; list: RedditComment[]; asking: Promise<RedditComment[]> | null }>();
@@ -389,6 +422,11 @@ export const HISTORY_MOST = 1500;
 /** The asks a history request makes (each about half a second; Reddit's 1,000 asks a 10 minutes is the app's, so a long thread is
  *  read over several requests, its top comments first: historyComments). */
 const HISTORY_PIECES = 6;
+/** A thread's comments counted `every` ms, from `from` (ms). */
+export type RedditCounts = { sub: string; from: number; every: number; n: number[] };
+const COUNTS_EVERY_MS = 10_000;
+/** What's longer ago than this before the mark (a thread posted the day before) is counted together at its start. */
+const COUNTS_BACK_MS = 8 * 3_600_000;
 
 /**
  * A thread's comments up to `upto` (ms), for someone opening the watch along at their mark (the user, 2026-12-20: "when I load into a
@@ -397,21 +435,31 @@ const HISTORY_PIECES = 6;
  * brought them). One shared read: the thread's top 500 by votes once (so a long thread watched later opens full), then the rest from
  * their mark back (readFor, HISTORY_PIECES a request); all of it kept for everyone. `filling`: some of it isn't read yet, so asking
  * again brings more (never after a failed read: the phone stops asking every 4 s, useRedditHistory, and opening it again reads on).
+ * `counts`: how many there were in all, ten seconds at a time, for the talk's folded stretches ("77 from Reddit": src/lib/talk.ts).
  */
-export async function historyComments(t: RedditThread, upto: number, pace: "all" | number, base?: string): Promise<{ list: RedditComment[]; filling: boolean }> {
+export async function historyComments(t: RedditThread, upto: number, pace: "all" | number, base?: string): Promise<{ list: RedditComment[]; filling: boolean; counts: RedditCounts }> {
   await readTop(t, base);
   const filling = await readFor(t, 0, upto, base, HISTORY_PIECES);
-  const { rows } = await pool.query(
-    `SELECT id, at, score, body, url FROM (
-       SELECT id, extract(epoch FROM at) * 1000 AS at, score, body, url,
-              row_number() OVER (PARTITION BY floor(extract(epoch FROM at) / 60) ORDER BY score DESC, at) AS rank
-         FROM reddit_comments WHERE thread_id = $1 AND at < to_timestamp($2 / 1000.0) AND score > -3) x
-      WHERE $3::int IS NULL OR rank <= $3
-      ORDER BY at DESC LIMIT $4`,
-    [t.id, upto, pace === "all" ? null : pace, HISTORY_MOST]
-  );
+  const [{ rows }, { rows: by }] = await Promise.all([
+    pool.query(
+      `SELECT id, at, score, body, url FROM (
+         SELECT id, extract(epoch FROM at) * 1000 AS at, score, body, url,
+                row_number() OVER (PARTITION BY floor(extract(epoch FROM at) / 60) ORDER BY score DESC, at) AS rank
+           FROM reddit_comments WHERE thread_id = $1 AND at < to_timestamp($2 / 1000.0) AND score > -3) x
+        WHERE $3::int IS NULL OR rank <= $3
+        ORDER BY at DESC LIMIT $4`,
+      [t.id, upto, pace === "all" ? null : pace, HISTORY_MOST]
+    ),
+    pool.query(
+      `SELECT greatest(floor(extract(epoch FROM at) * 1000 / $3::float8), floor(($2::float8 - ${COUNTS_BACK_MS}) / $3::float8))::float8 AS b, count(*)::int AS n
+         FROM reddit_comments WHERE thread_id = $1 AND at < to_timestamp($2::float8 / 1000.0) AND score > -3 GROUP BY 1 ORDER BY 1`,
+      [t.id, upto, COUNTS_EVERY_MS]
+    ),
+  ]);
   const list = rows.reverse().map((r) => ({ id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string }));
-  return { list, filling };
+  const n = by.length ? new Array<number>(by[by.length - 1].b - by[0].b + 1).fill(0) : [];
+  for (const x of by) n[x.b - by[0].b] = x.n;
+  return { list, filling, counts: { sub: t.sub, from: (by[0]?.b ?? 0) * COUNTS_EVERY_MS, every: COUNTS_EVERY_MS, n } };
 }
 
 /**
@@ -679,19 +727,9 @@ export async function subredditsFor(show: string, country: string | null, base?:
   return subs;
 }
 
-/**
- * Threads someone pasted (migration 0475; the user, 2026-12-09: "We should have a way to manually enter in one. Or two if opposing
- * teams for sports"). An episode's or a game's `key` (episodeKey, gameKey) holds at most PICKS_MOST threads, one a subreddit: a
- * pasted thread stands for its subreddit, for everyone watching, and the finder fills the rest. Kept 30 days.
- */
-export const PICKS_MOST = 2;
+/** What a hand-added thread is kept by (reddit_picks, migration 0475; who it's for: reddit-place.ts): the episode, or the game. */
 export const episodeKey = (season: string, n: number) => `ep:${season}:${n}`;
 export const gameKey = (league: string, teams: string[], at: number) => `game:${league}:${[...teams].map((t) => t.toUpperCase()).sort().join(",")}:${Math.round(at / 60_000)}`;
-
-export async function picksFor(key: string): Promise<RedditThread[]> {
-  const { rows } = await pool.query("SELECT sub, thread_id, title, url FROM reddit_picks WHERE key = $1 ORDER BY set_at", [key]);
-  return rows.map((r) => ({ sub: r.sub as string, id: r.thread_id as string, title: r.title as string, url: r.url as string }));
-}
 
 /** A pasted link's thread id: a thread's link (reddit.com/r/x/comments/ID/..., old. and new. too), its short one (redd.it/ID), or the
  *  app's share link (reddit.com/r/x/s/CODE, which Reddit redirects to the thread's). Null when it isn't one. */
@@ -722,44 +760,9 @@ export async function threadIdOf(link: string, base?: string): Promise<string | 
 }
 
 /** A thread by its id, with when it was posted (ms); null when Reddit has none (or it was taken down). */
-export async function threadById(id: string, base?: string): Promise<(RedditThread & { at: number }) | null> {
+export async function threadById(id: string, base?: string): Promise<OfferedThread | null> {
   const got = await ask<Listing<Post & { removed_by_category?: string | null }>>(`/api/info?${new URLSearchParams({ id: `t3_${id}`, raw_json: "1" })}`, base).catch(() => null);
   const p = got?.data?.children?.find((c) => c.kind === "t3")?.data;
   if (!p?.id || !p.title || !p.subreddit || p.created_utc == null || p.removed_by_category) return null;
-  return { ...asThread(p, p.subreddit), at: p.created_utc * 1000 };
-}
-
-/** Keep a pasted thread for `key`: it takes its subreddit's place; a third subreddit takes the oldest pasted one's. */
-export async function setPick(key: string, t: RedditThread, by: string): Promise<void> {
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`reddit-pick:${key}`]);
-    await client.query(
-      `INSERT INTO reddit_picks (key, sub, thread_id, title, url, set_by) VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT (key, sub) DO UPDATE SET thread_id = EXCLUDED.thread_id, title = EXCLUDED.title, url = EXCLUDED.url, set_by = EXCLUDED.set_by, set_at = now()`,
-      [key, t.sub.slice(0, 24), t.id, t.title.slice(0, 320), t.url.slice(0, 300), by]
-    );
-    await client.query(
-      `DELETE FROM reddit_picks WHERE key = $1 AND sub NOT IN (SELECT sub FROM reddit_picks WHERE key = $1 ORDER BY set_at DESC LIMIT $2)`,
-      [key, PICKS_MOST]
-    );
-    await client.query("COMMIT");
-  } catch (e) {
-    await client.query("ROLLBACK").catch(() => undefined);
-    throw e;
-  } finally {
-    client.release();
-  }
-  if (Math.random() < 0.05) await pool.query("DELETE FROM reddit_picks WHERE set_at < now() - interval '30 days'").catch(() => undefined);
-}
-
-/** Put a pasted thread back (the finder's own takes its subreddit again). */
-export const clearPick = (key: string, sub: string) => pool.query("DELETE FROM reddit_picks WHERE key = $1 AND lower(sub) = lower($2)", [key, sub]);
-
-/** The threads an episode or a game reads: the pasted ones, then the finder's in each subreddit nothing was pasted for. Each pasted one
- *  is marked (its Put back). */
-export function withPicks(picked: RedditThread[], found: (RedditThread | null)[]): (RedditThread & { pasted?: true })[] {
-  const has = new Set(picked.map((p) => p.sub.toLowerCase()));
-  return [...picked.map((p) => ({ ...p, pasted: true as const })), ...found.filter((t): t is RedditThread => !!t && !has.has(t.sub.toLowerCase()))];
+  return { ...asThread(p, p.subreddit), at: p.created_utc * 1000, count: p.num_comments ?? 0 };
 }

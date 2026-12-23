@@ -29,7 +29,7 @@ import { startWord } from "@/lib/sports/make-game";
 import { endsOf } from "@/lib/sports/call-settle";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { weekAt, type LeagueNow } from "@/lib/sports/league-now";
-import { ShowButton, useGameScores, useHideSports, useHideSportsKnown, useNow } from "./scores";
+import { ShowButton, isOver, useGameScores, useHideSports, useHideSportsKnown, useNow } from "./scores";
 import { useLeagueGames, useLeagueWeek } from "./sheets";
 import { eastDay as eastDayOf } from "@/lib/sports/hold";
 import { SportsLabel, TeamMark } from "./parts";
@@ -112,12 +112,14 @@ export function useResults(league: string, lnow: LeagueNow | null, enabled = tru
       if (!known) return true;
       const g = id ? byId.get(id) : undefined;
       if (!g) return false;
-      const s = scores({ id: g.id, at: g.at, state: g.final ? "post" : g.at && Date.parse(g.at) <= now ? "in" : "pre", final: g.final });
+      const s = scores({ id: g.id, league, at: g.at, state: g.final ? "post" : g.at && Date.parse(g.at) <= now ? "in" : "pre", final: g.final });
       return s.started && !s.open;
     };
+    // A held one is over by the clock, never by its ending: its row, or one more hidden, said it had.
+    const overOf = (g: ResultGame) => isOver({ at: g.at, state: "in", final: g.final }, heldOf(g.id), now);
     const every: Seen[] = (q.data?.results ?? []).map((r) => {
       const games = r.events.map((id) => byId.get(id)).filter((g): g is ResultGame => !!g);
-      return { r, games, held: games.some((g) => heldOf(g.id)), done: games.length > 0 && games.every((g) => g.final), kind: kindOf(r), name: nameOf(r) };
+      return { r, games, held: games.some((g) => heldOf(g.id)), done: games.length > 0 && games.every(overOf), kind: kindOf(r), name: nameOf(r) };
     });
     // An archived game is off every list but stays in your record: `seen` lists, `counted` keeps it.
     const { listed: seen, record } = listedAndRecord(every);
@@ -133,7 +135,7 @@ export function useResults(league: string, lnow: LeagueNow | null, enabled = tru
         counted.push({ p, r: s.r, kind: s.kind, game, at, week: weekOf(at, lnow) });
       }
     }
-    const heldCount = seen.filter((s) => s.held && !s.r.bank && s.r.picks.some(settled)).length;
+    const heldCount = seen.filter((s) => !s.r.bank && s.r.picks.length > 0 && s.games.some((g) => heldOf(g.id) && overOf(g))).length;
     const sides = new Map<string, Side>();
     for (const g of q.data?.games ?? []) for (const x of g.sides) sides.set(x.id, x);
     return { seen, counted, heldCount, sides, heldOf, ready: !!q.data && known, error: q.isError, refetch: q.refetch, byId };
@@ -631,7 +633,7 @@ function PicksBody({ league, lnow }: { league: string; lnow: LeagueNow | null })
   };
   const events = [...new Set(res.seen.flatMap((s) => (s.r.events.length === 1 ? s.r.events : s.r.picks.filter((p) => p.outcome !== "waiting").map((p) => p.event))).filter((e): e is string => !!e))];
   const matchups = events
-    .map((id) => ({ g: res.byId.get(id) ?? null, id, rows: rowsOn(res, id).filter((s) => (s.done || s.r.picks.some(settled)) && keepRow(s)) }))
+    .map((id) => ({ g: res.byId.get(id) ?? null, id, rows: rowsOn(res, id).filter((s) => (s.done || (!s.held && s.r.picks.some(settled))) && keepRow(s)) }))
     .filter((m) => m.rows.length > 0 && m.g);
   const weekGroups = new Map<string, { w: Week; at: string; items: typeof matchups }>();
   for (const m of matchups) {
@@ -791,7 +793,7 @@ function WeekResults({ w, items, res, meId, league, count }: { w: Week; items: {
         {t.decided > 0 && <small className="text-detail text-muted-foreground">{`${t.right} of ${t.decided} right`}</small>}
       </h3>
       {heads.map(({ g, id, rows }) => {
-        const s0 = g ? scores({ id: g.id, at: g.at, state: g.final ? "post" : g.at && Date.parse(g.at) <= now ? "in" : "pre", final: g.final }) : null;
+        const s0 = g ? scores({ id: g.id, league, at: g.at, state: g.final ? "post" : g.at && Date.parse(g.at) <= now ? "in" : "pre", final: g.final }) : null;
         const held = s0 && s0.started && !s0.open ? { when: s0.when } : null;
         const [a, b] = g?.sides ?? [];
         return (

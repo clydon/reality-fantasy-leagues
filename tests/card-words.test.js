@@ -26,7 +26,7 @@ test("a finish: yours first, then who won it and with what", () => {
   assert.equal(W.finishFact(seats([["Riley", 1, 54], ["Alex", 2, 50], ["Sam", 3, 40]])), "50 points · Riley won with 54");
   assert.equal(W.finishFact(seats([["Alex", 1, 54], ["Riley", 2, 50]])), "54 points · 4 ahead of Riley");
   assert.equal(W.finishFact(seats([["Alex", 1, 54], ["Riley", 1, 54], ["Sam", 3, 40]])), "54 points · shared with Riley");
-  assert.equal(W.finishFact(seats([["Ada", 1, 54, { bot: true }], ["Alex", 2, 50]])), "50 points · Ada, the computer, won with 54");
+  assert.equal(W.finishFact(seats([["Ada", 1, 54, { bot: true }], ["Alex", 2, 50]])), "50 points · Ada, a bot, won with 54");
   assert.equal(W.finishFact(seats([["Alex", 1, 77.5]])), "77.5 points");
   // A pool's run in its own measure.
   assert.equal(W.finishFact(seats([["Riley", 1, 12], ["Sam", 2, 9], ["Alex", 3, 6]]), (n) => `${n} episodes survived`), "6 episodes survived · Riley won with 12");
