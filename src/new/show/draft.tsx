@@ -648,7 +648,7 @@ function Segments<T extends string>({ value, onChange, items }: { value: T; onCh
  * to get historical stats"): who they are and what they've done (step 5's person sheet on a show; on a sport the athlete's sheet,
  * past seasons first before this one has a game), with the draft's own actions in its foot.
  */
-function DraftFaceSheet({ seasonId, show, sport, face, onClose, foot }: { seasonId: string; show: ShowData; sport: boolean; face: DraftFace | null; onClose: () => void; foot: ReactNode }) {
+function DraftFaceSheet({ seasonId, show, sport, face, onClose, foot, line = null }: { seasonId: string; show: ShowData; sport: boolean; face: DraftFace | null; onClose: () => void; foot: ReactNode; /** An athlete's one line, first on their sheet ("24.3 points a game": what an auction's price rests on). */ line?: string | null }) {
   const nm = useContext(CastNames);
   const [last, setLast] = useState(face);
   if (face && face !== last) setLast(face);
@@ -661,7 +661,7 @@ function DraftFaceSheet({ seasonId, show, sport, face, onClose, foot }: { season
         {f && (
           <div data-draft-sheet-body={f.id}>
             {sport ? (
-              <AthleteSheetBody seasonId={seasonId} show={show} p={{ name: f.name, role: nm.role(f.name), photoUrl: f.photo, team: f.tribe?.name ?? "", line: null }} go={drill} />
+              <AthleteSheetBody seasonId={seasonId} show={show} p={{ name: f.name, role: nm.role(f.name), photoUrl: f.photo, team: f.tribe?.name ?? "", line }} go={drill} />
             ) : (
               <CastSheetBody seasonId={seasonId} show={show} name={f.name} go={drill} />
             )}
@@ -1501,7 +1501,7 @@ function SportAuction({ seasonId, show, game, onSettings }: { seasonId: string; 
       names={names}
       write={write}
       waiting={<WaitingCard seasonId={seasonId} show={show} game={game} onSettings={onSettings} />}
-      sheet={(face, onClose, foot) => <DraftFaceSheet seasonId={seasonId} show={show} sport face={face} onClose={onClose} foot={foot} />}
+      sheet={(face, onClose, foot, line) => <DraftFaceSheet seasonId={seasonId} show={show} sport face={face} onClose={onClose} foot={foot} line={line} />}
     />
   );
 }
@@ -1833,6 +1833,9 @@ function AuctionDone({ seasonId, show, game }: { seasonId: string; show: ShowDat
   return <BlindReveal seasonId={seasonId} show={show} game={game} onAgain={told ? (id) => setOpen(id ?? "") : undefined} />;
 }
 
+/** Your own team as it was drafted. */
+const ownDrafted = (game: DraftGame): string[] => game.teams.find((t) => t.playerId === game.you)?.castawayIds ?? [];
+
 // The reveal turns over once per device: after that the page opens with the teams face up.
 const REVEAL_KEY = "gys.blind-seen";
 const revealListeners = new Set<() => void>();
@@ -1868,6 +1871,16 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
   // Whether it had been seen when the page opened: the animation plays this once, then the mark is set.
   const [still] = useState(() => game.kind === "auction" || readRevealSeen().split(",").includes(game.leagueId));
   const paid = new Map((game.auction?.lots ?? []).map((l) => [l.castawayId, l.price]));
+  // Nobody's bid won them: given at the lowest price, and said, or a team of $1 players reads as a mistake (part 21's check).
+  const given = new Set((game.auction?.lots ?? []).filter((l) => l.filled).map((l) => l.castawayId));
+  const mineSaid = (() => {
+    const own = ownDrafted(game);
+    if (!game.auction || !own.some((id) => given.has(id))) return null;
+    const got = own.filter((id) => given.has(id)).length;
+    const won = own.length - got;
+    const left = game.auction.total - (game.auction.spent?.[game.you ?? ""] ?? game.auction.total);
+    return `${won === 1 ? "1 of your bids" : `${won || "None"} of your bids`} won. ${got} ${got === 1 ? "was" : "were"} given at ${cash(game.auction.floor)}${left > 0 ? `, and ${cash(left)} went unused` : ""}`;
+  })();
   // Won on a tie, drawn at random: said beside the price, or someone who bid the same reads it as a mistake (the cold read).
   const tied = new Set((game.auction?.lots ?? []).filter((l) => l.tied).map((l) => l.castawayId));
   useEffect(() => {
@@ -1896,7 +1909,7 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
   const next = show.upNext && (
     <BtnLink tone="must" wide href={paths.gamePage(seasonId, game.leagueId)} replace data-draft-next className="h-auto min-h-[52px] flex-col gap-0 py-1.5 leading-tight">
       Set your {epName(show.words, show.upNext.number, "short")} lineup
-      {show.upNext.airAt && <small className="text-detail font-semibold opacity-75">It airs {lockTime(Date.parse(show.upNext.airAt))}</small>}
+      {show.upNext.airAt && <small className="text-detail font-semibold opacity-75">{show.header?.show.kind === "sport" ? "First game" : "It airs"} {lockTime(Date.parse(show.upNext.airAt))}</small>}
     </BtnLink>
   );
   const cols = teams.length === 1 ? "grid-cols-3" : game.size > 5 ? "grid-cols-5" : game.size === 5 ? "grid-cols-5" : "grid-cols-4";
@@ -1918,6 +1931,7 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
               </b>
               {game.auction?.spent?.[t.playerId] !== undefined && <small className="ml-auto text-detail text-muted-foreground">{cash(game.auction.spent[t.playerId])} spent</small>}
             </div>
+            {s?.you && mineSaid && <p data-auction-mine className="-mt-0.5 mb-2.5 text-detail text-muted-foreground">{mineSaid}</p>}
             <div className={`grid gap-[7px] ${cols}`}>
               {t.castawayIds.map((id, k) => {
                 const c = faces.get(id);
@@ -1930,7 +1944,7 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
                         <span className="absolute inset-0 -z-10 bg-[linear-gradient(transparent_50%,rgba(10,8,14,.9))]" aria-hidden />
                         {/* (Five across, a long surname is a step smaller and a team's goes to a second line: none is cut.) */}
                         <b className={`type-caption relative ${teams.length === 1 ? "truncate text-[18px]" : game.size > 5 ? `min-w-0 leading-none ${nm.name(c?.name).length > 8 ? "text-badge tracking-[-0.02em] [word-spacing:0.2em]" : "text-detail"}` : "truncate text-detail"}`}>{nm.name(c?.name)}</b>
-                        {paid.has(id) && <span className="type-num absolute right-0 top-0 rounded-[2px] bg-background px-1.5 py-0.5 text-num-row text-foreground">{cash(paid.get(id)!)}</span>}
+                        {paid.has(id) && <span className={given.has(id) ? "absolute right-0 top-0 rounded-[2px] bg-background px-1 py-0.5 text-badge font-semibold text-muted-foreground" : "type-num absolute right-0 top-0 rounded-[2px] bg-background px-1.5 py-0.5 text-num-row text-foreground"}>{given.has(id) ? "given" : cash(paid.get(id)!)}</span>}
                         {onAgain && <button type="button" data-auction-face={nm.name(c?.name)} aria-label={`${c?.name}: every bid`} onClick={() => onAgain(id)} className="absolute inset-0" />}
                         {n > 1 && <span className="absolute right-1 top-1 rounded-[2px] bg-background px-[5px] py-0.5 text-badge font-extrabold text-foreground">On {n} teams</span>}
                       </div>
@@ -1946,7 +1960,7 @@ function BlindReveal({ seasonId, show, game, onAgain }: { seasonId: string; show
       {small.length > 0 && (
         <div className="-mx-4 mb-5 mt-6">
           <TeamRows
-            rows={small.flatMap((t) => (seatOf(game, t.playerId) ? [{ seat: seatOf(game, t.playerId)!, cells: t.castawayIds.map((id) => ({ face: faces.get(id) ?? null, tag: paid.has(id) ? `${tied.has(id) ? "tie · " : ""}${cash(paid.get(id)!)}` : null })) }] : []))}
+            rows={small.flatMap((t) => (seatOf(game, t.playerId) ? [{ seat: seatOf(game, t.playerId)!, cells: t.castawayIds.map((id) => ({ face: faces.get(id) ?? null, tag: given.has(id) ? "given" : paid.has(id) ? `${tied.has(id) ? "tie · " : ""}${cash(paid.get(id)!)}` : null })) }] : []))}
             name={nm.name}
             onFace={onAgain ? (c) => onAgain(c.id) : undefined}
             delay={big.length ? 0.9 : 0}

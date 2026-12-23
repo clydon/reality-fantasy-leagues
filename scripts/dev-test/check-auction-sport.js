@@ -94,7 +94,8 @@ async function stamped(pool, id) {
     await tap("[data-team-sheet] [data-bid] button", 900);
     await tap("[data-sheet-pick=out]", 1100);
     const after = await adds("the first taken back");
-    ok(T.placesOf(after).length === size, "whoever was behind him takes his place");
+    const behind = rows.filter((r) => r.place === rows[0].place).length > 1;
+    ok(T.placesOf(after).length === (behind ? size : size - 1), behind ? "whoever was behind him takes his place" : "his place is empty again");
     await p.locator("button", { hasText: "Undo" }).first().click();
     await p.waitForTimeout(400);
     ok((await kept()).length === rows.length, "Undo puts him back");

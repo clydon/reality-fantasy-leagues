@@ -20,7 +20,7 @@ const REST = 720;
 /** Past this many players won, only the dearest TOLD are told one at a time. */
 const LONG = 40;
 const TOLD = 10;
-const WHY = { full: "had a full team by then", spent: "had spent too much by then", behind: "got their first choice there", place: "had no place left there" };
+const WHY = { full: "had a full team by then", spent: "had spent too much by then", behind: "a backup, not needed", place: "had no place left there" };
 
 export function AuctionOpening({ game, name, only = null, onDone }: { game: DraftGame; name: (n: string | null | undefined) => string; only?: string | null; onDone: () => void }) {
   const lots = game.auction?.lots ?? [];
@@ -109,7 +109,7 @@ export function AuctionOpening({ game, name, only = null, onDone }: { game: Draf
                       <Avatar id={idOf(o.playerId)} name={called(o.playerId)} size={28} colour={look.colour(idOf(o.playerId))} />
                       <span className="min-w-0 flex-1 truncate text-row font-semibold">
                         {called(o.playerId)}
-                        {o.why && <small className="ml-2 text-detail font-normal text-muted-foreground">{seat(o.playerId)?.you ? WHY[o.why].replace("their", "your") : WHY[o.why]}</small>}
+                        {o.why && <small className="ml-2 text-detail font-normal text-muted-foreground">{WHY[o.why]}</small>}
                       </span>
                       <b className="type-num text-num text-muted-foreground">{money(o.bid)}</b>
                     </li>

@@ -216,7 +216,26 @@ function wholeSheet(t, { rows = [], size, total, floor, max, most, prices, seat 
     if (pos === null) break;
     add(near(t.bench.get(pos).list, sitting(pos) * t.seats + turn(`${pos}|${place}`, 0)), place++);
   }
-  // Each at his price, brought down to the money that's left when it's short; the bench at the lowest.
+  // Well over the money there is (a little over is a little off each): the dearest gives way to the next one down at his place, for good, till
+  // it can be paid. A star at a sixth of his price is a bid that can't win.
+  if (prices) {
+    const passed = new Set(mine);
+    const able = total - mains.reduce((n, r) => n + r.bid, 0);
+    const cost = () => added.reduce((n, r) => n + (starts(r.place) ? prices.get(r.castawayId) : floor), 0);
+    for (let guard = 0; guard < 2000 && cost() > able * 1.15; guard++) {
+      const down = added
+        .filter((r) => starts(r.place) && prices.get(r.castawayId) > floor)
+        .sort((a, b) => prices.get(b.castawayId) - prices.get(a.castawayId))
+        .map((r) => ({ r, id: behind(t, r.castawayId, r.place, passed) }))
+        .find((x) => x.id);
+      if (!down) break;
+      mine.delete(down.r.castawayId);
+      mine.add(down.id);
+      passed.add(down.id);
+      down.r.castawayId = down.id;
+    }
+  }
+  // Each at his price, brought down to the money that's left when it's still short; the bench at the lowest.
   const left = total - mains.reduce((n, r) => n + r.bid, 0) - floor * added.length;
   const wants = added.map((r) => (starts(r.place) ? (prices ? prices.get(r.castawayId) - floor : 1) * (roll ? 0.85 + 0.3 * roll(`${r.castawayId}|price`) : 1) : 0));
   const sum = wants.reduce((n, w) => n + w, 0);
@@ -260,7 +279,7 @@ function offerFor(t, rows, id, m, prices, under = null) {
   if (!under && open > 0 && keepsRoom(t, groups.map((g) => g[0].castawayId), id, open)) {
     const can = spare(rows, m) + m.floor;
     const want = prices ? (prices.get(id) ?? m.floor) : Math.floor((spare(rows, m) + m.floor * open) / open);
-    return { bid: Math.max(m.floor, Math.min(want, can, m.max)), place: m.size + groups.length, backup: false, over: null };
+    return { bid: Math.max(m.floor, Math.min(want, can, m.max)), cut: !!prices && can < want, place: m.size + groups.length, backup: false, over: null };
   }
   const takes = (g) => g[0].place >= t.labels.length || kindOf(t, id).includes(g[0].place);
   const from = under ? groups.filter((g) => g.some((r) => r.castawayId === under)) : groups.filter(takes).sort((a, b) => Number(a.length > 1) - Number(b.length > 1) || b[0].bid - a[0].bid);

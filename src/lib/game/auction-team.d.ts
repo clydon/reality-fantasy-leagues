@@ -34,6 +34,8 @@ export interface SheetMoney {
 }
 export interface BidOffer {
   bid: number;
+  /** The money cut it: what's left can't reach his price. */
+  cut?: boolean;
   place: number;
   /** He'd go behind someone (`over`): in only if that bid is lost. */
   backup: boolean;

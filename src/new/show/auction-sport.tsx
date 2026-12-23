@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Check, Hand, Lock, Minus, Plus, Search, X } from "lucide-react";
+import { Check, ChevronRight, Hand, Lock, Minus, Plus, Search, X } from "lucide-react";
 import * as Team from "@/lib/game/auction-team.js";
 import type { AuctionTable, SheetBid, SheetMoney } from "@/lib/game/auction-team.js";
 import { andList } from "@/lib/game/modules";
@@ -29,12 +29,14 @@ import { slotWord } from "./slot-words";
 
 const cash = (n: number) => `$${n.toLocaleString("en-US")}`;
 const PAGE = 40;
+/** A bid worth having someone behind. */
+const DEAR = 10;
 type SetRows = (next: SheetBid[]) => void;
 
 /** A bid's down, price and up, or (with `onOut`) taken out at the lowest price. */
 function Steps({ t, rows, r, who, m, step, set }: { t: AuctionTable; rows: SheetBid[]; r: SheetBid; who: string; m: SheetMoney; step: number; set: SetRows }) {
   const up = Team.moved(t, rows, r.castawayId, Team.stepUp(r.bid, step), m);
-  const box = "grid size-9 place-items-center rounded-[2px] outline-1 -outline-offset-1 outline-input";
+  const box = "grid size-9 place-items-center rounded-[2px] outline-1 -outline-offset-1 outline-edge";
   return (
     <span className="flex flex-none items-center">
       <button type="button" data-bid-down={who} aria-label={`${who} down $${step}`} disabled={r.bid <= m.floor} onClick={() => set(Team.moved(t, rows, r.castawayId, Team.stepDown(r.bid, step), m))} className="nd-press grid size-11 flex-none place-items-center disabled:opacity-35">
@@ -63,8 +65,10 @@ function TeamSheet({
   faces,
   name,
   points,
+  worth,
   onFace,
   onFind,
+  onBackup,
 }: {
   t: AuctionTable;
   rows: SheetBid[];
@@ -74,8 +78,12 @@ function TeamSheet({
   faces: Map<string, DraftFace>;
   name: (n: string) => string;
   points: (id: string) => string | null;
+  /** What they're priced at, where a bid is under half of it: a bid that likely loses says so in place of the points. */
+  worth: (r: SheetBid) => number | null;
   onFace: (c: DraftFace) => void;
   onFind?: (place: number | null) => void;
+  /** Find a backup for someone; offered under a dear bid that has none. */
+  onBackup?: (id: string) => void;
 }) {
   const starts = t.labels.length;
   const at = new Map(Team.placesOf(rows).map((g) => [g[0].place, g]));
@@ -92,7 +100,7 @@ function TeamSheet({
             <b className="w-9 flex-none text-detail font-extrabold">{word}</b>
             <span aria-hidden className="size-9 flex-none rounded-[3px] outline-[1.5px] -outline-offset-[1.5px] outline-edge" />
             <span className="type-row flex-1">{onFind ? "Find one" : "The best one left"}</span>
-            {onFind && <Plus className="size-5 flex-none" aria-hidden />}
+            {onFind && <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
           </button>
         </li>
       );
@@ -105,11 +113,17 @@ function TeamSheet({
             <Face src={c.photo} name={c.name} className={`size-9 flex-none rounded-[3px] ${set ? "max-[359px]:hidden" : ""}`} />
             <span className="min-w-0">
               <span className={`type-row block truncate ${who.length > 11 ? "tracking-[-0.03em]" : ""}`}>{who}</span>
-              {points(c.id) && <small className="block truncate text-detail leading-tight text-muted-foreground">{points(c.id)}</small>}
+              {(worth(main) !== null || points(c.id)) && <small className="block truncate text-detail leading-tight text-muted-foreground">{worth(main) !== null ? `priced at ${cash(worth(main)!)}` : points(c.id)}</small>}
             </span>
           </button>
           {set ? <Steps t={t} rows={rows} r={main} who={who} m={m} step={step} set={set} /> : <b data-bid-price className="type-num flex-none pr-3 text-num">{cash(main.bid)}</b>}
         </div>
+        {onBackup && g!.length === 1 && p < starts && main.bid >= DEAR && (
+          <button type="button" data-find-backup={who} onClick={() => onBackup(main.castawayId)} className="nd-press flex min-h-11 w-full items-center gap-2.5 pb-1.5 pl-[57px] pr-4 text-left text-body-small font-semibold text-muted-foreground">
+            <Plus className="size-4 flex-none" aria-hidden />
+            Add a backup
+          </button>
+        )}
         {g!.slice(1).map((r) => {
           const b = faces.get(r.castawayId);
           return (
@@ -139,7 +153,7 @@ function TeamSheet({
               <button type="button" data-find="Bench" disabled={!onFind} onClick={() => onFind?.(null)} className="nd-press flex h-14 w-full items-center gap-2.5 pl-3 pr-4 text-left">
                 <b className="flex-none text-detail font-extrabold">Bench</b>
                 <span className="type-row flex-1 pl-2">{onFind ? `Find ${left === 1 ? "one more" : `${left}${bench.length ? " more" : ""}`}` : `The best ${left === 1 ? "one" : left} left`}</span>
-                {onFind && <Plus className="size-5 flex-none" aria-hidden />}
+                {onFind && <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
               </button>
             </li>
           )}
@@ -150,13 +164,14 @@ function TeamSheet({
 }
 
 /** What would happen with the sheet as it stands, the foot's one line (B14). */
-function sheetSays(rows: SheetBid[], m: SheetMoney, fill: boolean): string {
+function sheetSays(rows: SheetBid[], m: SheetMoney, fill: boolean, lineupMet: boolean): string {
   const open = m.size - Team.placesOf(rows).length;
   if (open === m.size) return fill ? "With no bids you'd be given a team of whoever's left" : "With no bids you'd have no team";
-  if (open > 0) return fill ? `${open} ${open === 1 ? "place has" : "places have"} no bid: you'd be given the best left` : `${open} ${open === 1 ? "place has" : "places have"} no bid and would stay empty`;
-  if (Team.spare(rows, m) > 0) return "Every place has a bid. Money you don't bid goes unused";
-  const behind = rows.length - m.size;
-  return behind > 0 ? `Every place has a bid, ${behind} with a backup` : "Every place has a bid";
+  if (open > 0) {
+    const where = lineupMet ? `${open === 1 ? "1 bench place has" : `${open} bench places have`}` : `${open === 1 ? "1 place has" : `${open} places have`}`;
+    return `${where} no bid${fill ? ": you'd be given the best left" : " and would stay empty"}`;
+  }
+  return Team.spare(rows, m) > 0 ? "Every place has a bid. Money you don't bid goes unused" : "Every place has a bid. Lower one to raise another";
 }
 
 export function SportAuctionRoom({
@@ -174,7 +189,7 @@ export function SportAuctionRoom({
   /** The room before it opens (draft.tsx WaitingCard). */
   waiting: ReactNode;
   /** A player's card over the room, with this foot (draft.tsx DraftFaceSheet). */
-  sheet: (face: DraftFace | null, onClose: () => void, foot: ReactNode) => ReactNode;
+  sheet: (face: DraftFace | null, onClose: () => void, foot: ReactNode, line: string | null) => ReactNode;
 }) {
   const a = game.auction!;
   const live = game.phase === "live";
@@ -248,6 +263,10 @@ export function SportAuctionRoom({
   const left = m.total - Team.costOf(shownRows);
   const bidOn = new Map(rows.map((r) => [r.castawayId, r]));
   const isBackup = (r: SheetBid) => groups.some((g) => g[0].castawayId !== r.castawayId && g.includes(r));
+  const worthOf = (r: SheetBid) => {
+    const p = prices?.get(r.castawayId) ?? 0;
+    return p > DEAR / 2 && r.bid * 2 < p ? p : null;
+  };
   const pointsOf = (id: string) => {
     const v = values.get(id);
     return nums.lead && v != null ? `${numberSaid(nums.lead, v)} a game` : null;
@@ -290,6 +309,13 @@ export function SportAuctionRoom({
     setMany(PAGE);
     go("players");
   };
+  const backUp = (id: string) => {
+    setUnder(id);
+    setLooking(null);
+    setQ("");
+    setMany(PAGE);
+    go("players");
+  };
   const bid = (id: string) => {
     const offer = Team.offerFor(t, rows, id, m, prices, under);
     if (!offer) return;
@@ -310,12 +336,14 @@ export function SportAuctionRoom({
     setRows(Team.wholeSheet(t, { ...m, rows, prices, seat: Math.max(0, game.seats.findIndex((s) => s.playerId === acting)) }));
     setUnder(null);
     go("team");
-    toast(was.length ? `Bid at the other ${open} places` : "A bid at every place: change any of them", { undo: () => setRows(was) });
+    toast(was.length ? `${open} more bids made` : `${m.size} bids made: change any of them`, { undo: () => setRows(was) });
   };
 
   async function lockIn() {
     if (!acting) return;
     setAsk(false);
+    // (An Undo still up from the sheet has nothing to undo once it's in.)
+    toast.dismiss();
     const last = waitingOn.length === 1 && waitingOn[0].playerId === acting;
     const ok = await write(game.leagueId, { action: "bid", playerId: acting, bids: rows }, forName && !last ? `Locked in ${forName}'s bids` : undefined);
     if (ok) {
@@ -332,21 +360,25 @@ export function SportAuctionRoom({
     const mine = bidOn.get(c.id);
     const offer = mine ? null : Team.offerFor(t, rows, c.id, m, prices, under);
     const who = names.name(c.name);
-    if (!live) return <b className="type-num ml-2 w-[52px] flex-none text-right text-num-row">{offer ? cash(offer.bid) : ""}</b>;
+    if (!live) return <b className="type-num ml-2 mr-1 w-12 flex-none text-right text-num-row">{offer ? cash(offer.bid) : ""}</b>;
     if (!mine && !offer) return <span className="w-[76px] flex-none" />;
     const backup = mine ? isBackup(mine) : offer!.backup;
+    // Where a tap puts them, when it isn't the place being looked at: the flex, the bench, behind someone. And a price the money cut short.
+    const to = offer && !offer.backup ? Team.withBid(t, rows, c.id, offer).find((r) => r.castawayId === c.id)!.place : null;
+    const word = to === null ? null : to >= t.labels.length ? "Bench" : looked !== "all" && !term && t.labels[to] !== t.types[looked].label ? slotWord(t.labels[to]) : null;
+    const say = mine ? (backup ? "Backup" : "Your bid") : backup ? "Backup" : offer!.cut ? "Your most" : (word ?? "Bid");
     return (
       <button
         type="button"
         data-bid-on={who}
         data-yours={mine ? (backup ? "backup" : "bid") : undefined}
         aria-pressed={!!mine}
-        aria-label={mine ? `${who}: your ${backup ? "backup" : "bid"}, ${mine.bid} dollars. Change it` : `${backup ? "Backup" : "Bid"} ${offer!.bid} dollars on ${who}`}
+        aria-label={mine ? `${who}: your ${backup ? "backup" : "bid"}, ${mine.bid} dollars. Change it` : `${backup ? "Backup" : "Bid"} ${offer!.bid} dollars on ${who}${word ? `, for ${word === "Bench" ? "the bench" : word}` : ""}${offer!.cut ? ", the most you can" : ""}`}
         onClick={() => (mine ? setLooking(c) : bid(c.id))}
         className={`nd-press ml-2 flex h-11 w-[68px] flex-none flex-col items-center justify-center rounded-[3px] leading-none ${mine ? "chosen" : "outline-1 -outline-offset-1 outline-edge"}`}
       >
-        <small className={`text-badge ${mine ? "" : "text-muted-foreground"}`}>{mine ? (backup ? "Backup" : "Your bid") : backup ? "Backup" : "Bid"}</small>
-        <b className="type-num mt-0.5 text-num-row">{cash(mine ? mine.bid : offer!.bid)}</b>
+        <small className={`text-badge ${mine ? "" : "text-muted-foreground"}`}>{say}</small>
+        <b className="type-num text-num">{cash(mine ? mine.bid : offer!.bid)}</b>
       </button>
     );
   };
@@ -391,14 +423,7 @@ export function SportAuctionRoom({
         <Btn
           data-add-backup
           wide
-          onClick={() => {
-            setUnder(looking.id);
-            setLooking(null);
-            setQ("");
-            setMany(PAGE);
-            go("players");
-          }}
-          className="h-12"
+          onClick={() => backUp(looking.id)}
         >
           Add a backup, in case you&rsquo;re outbid
         </Btn>
@@ -406,6 +431,13 @@ export function SportAuctionRoom({
     </div>
   );
 
+  // A place more than one position fills says which, once it's looked at ("W/R/T takes a WR, RB or TE").
+  const takes = (() => {
+    if (looked === "all") return null;
+    const x = t.types[looked];
+    const of = [...new Set(cast.filter((c) => t.by.get(c.id)?.kind.includes(x.at[0])).map((c) => c.position).filter((p): p is string => !!p && p !== slotWord(x.label)))];
+    return of.length > 1 ? `${slotWord(x.label)} takes ${of.slice(0, -1).join(", ")} or ${of[of.length - 1]}` : null;
+  })();
   const lead = nums.lead;
   const heldLine = nums.table?.held?.line ?? null;
   return (
@@ -413,13 +445,13 @@ export function SportAuctionRoom({
       {!live && waiting}
       {live && !rows.length && !done && !forWho && !changing && (
         <p data-auction-rule className="mx-4 mt-3.5 text-row leading-snug">
-          Win {m.size} players with {cash(m.total)} of play money. Bids are secret, and the highest one gets the player.
+          Win {m.size} players with {cash(m.total)} of play money. Bids are secret. The highest gets the player and pays it; a tie is drawn. Tap a price to bid it.
         </p>
       )}
       {live && done && <h1 className="type-section mx-4 mt-5">You&rsquo;re in</h1>}
       {live && (
         <p data-auction-when className={`mx-4 text-detail text-muted-foreground ${done ? "mt-1.5" : rows.length || forWho || changing ? "mt-3.5" : "mt-1.5"}`}>
-          {done ? `Change them until everyone's in${closes ? `, or ${closes}` : ""}` : [closes ? `Closes ${closes}` : "Closes once everyone's in", game.seats.length > 1 ? `${game.locked.length} of ${game.seats.length} in` : null].filter(Boolean).join(" · ")}
+          {done ? `Change your bids until everyone's in${closes ? `, or ${closes}` : ""}` : [closes ? `Closes ${closes}` : "Closes once everyone's in", game.seats.length > 1 ? `${game.locked.length} of ${game.seats.length} in` : null].filter(Boolean).join(" · ")}
         </p>
       )}
       {done && crowded(game) && <WaitingOn game={game} verb="bidding" />}
@@ -462,10 +494,10 @@ export function SportAuctionRoom({
       {live && !done && !under && (
         <div className="mx-4 mt-3">
           <Segmented
-            label="Players or your team"
+            label="Players or your bids"
             options={[
               { id: "players", title: "Players" },
-              { id: "team", title: `${forName ? `${forName}'s` : "Your"} team · ${groups.length} of ${m.size}` },
+              { id: "team", title: `${forName ? `${forName}'s` : "Your"} bids · ${groups.length} of ${m.size}` },
             ]}
             value={view}
             onPick={go}
@@ -484,7 +516,7 @@ export function SportAuctionRoom({
               </span>
             </div>
           )}
-          <TeamSheet t={t} rows={shownRows} m={m} step={Number(step)} set={done ? undefined : setRows} faces={faces} name={names.name} points={pointsOf} onFace={setLooking} onFind={done ? undefined : find} />
+          <TeamSheet t={t} rows={shownRows} m={m} step={Number(step)} set={done ? undefined : setRows} faces={faces} name={names.name} points={pointsOf} worth={worthOf} onBackup={done ? undefined : backUp} onFace={setLooking} onFind={done ? undefined : find} />
         </section>
       ) : (
         <section data-auction-players>
@@ -526,7 +558,7 @@ export function SportAuctionRoom({
                       className={`nd-press flex h-12 min-w-[41px] flex-1 flex-col items-center justify-center rounded-[3px] px-0.5 ${on ? "chosen" : ""} ${met && !on ? "text-muted-foreground" : ""}`}
                     >
                       <b className="text-body-small font-extrabold leading-tight tracking-[-0.02em]">{x.word}</b>
-                      {k > 0 && (met ? <Check className="mt-0.5 size-3.5" aria-hidden /> : <small className="whitespace-nowrap text-badge">{`${x.have} of ${x.n}`}</small>)}
+                      {k > 0 && live && (met ? <Check className="mt-0.5 size-3.5" aria-hidden /> : <small className="whitespace-nowrap text-badge">{`${x.have} of ${x.n}`}</small>)}
                     </button>
                   );
                 })}
@@ -554,7 +586,8 @@ export function SportAuctionRoom({
             )}
           </label>
           <p data-draft-lead className="mx-4 mb-1 mt-2.5 text-detail text-muted-foreground">
-            {coming ? " " : prices && lead ? <><b className="font-bold text-foreground">{lead.label}</b>{game.scoring ? " in this game" : ""}. The price comes from it</> : heldLine ? `${heldLine} Each price is an even share of what's left` : "No numbers yet: each price is an even share of what's left"}
+            {!term && !under && takes && <b className="block font-bold text-foreground">{takes}</b>}
+            {coming ? " " : prices && lead ? <><b className="font-bold text-foreground">{lead.label}</b>. Priced against the rest at the position</> : heldLine ? `${heldLine} Each price is an even share of what's left` : "No numbers yet: each price is an even share of what's left"}
           </p>
           {!list.length && (
             <p className="px-4 py-6 text-center text-body-small text-muted-foreground">
@@ -564,7 +597,7 @@ export function SportAuctionRoom({
           <ul>
             {list.slice(0, many).map((c) => {
               const got = byRow.get(c.id);
-              const row = { ...(got ?? { id: c.id, name: c.name, short: c.name, photo: c.photo, tag: null, sub: null, team: null, games: 0, stats: {} }), number: got?.number ?? c.number ?? null } as TableRow;
+              const row = { ...(got ?? { id: c.id, name: c.name, short: c.name, photo: c.photo, tag: null, sub: null, team: null, games: 0, stats: {} }), sub: slotWord(got?.sub) || got?.sub || null, number: got?.number ?? c.number ?? null } as TableRow;
               return <PlayerRow key={c.id} row={row} col={coming ? null : lead} value={values.get(c.id) ?? null} yours={bidOn.has(c.id)} onOpen={() => setLooking(c)} data={{ "data-tile": c.id, "data-draft-row": c.id }} end={priceOf(c)} />;
             })}
           </ul>
@@ -578,7 +611,7 @@ export function SportAuctionRoom({
         </section>
       )}
 
-      {sheet(looking, () => setLooking(null), foot)}
+      {sheet(looking, () => setLooking(null), foot, looking ? pointsOf(looking.id) : null)}
 
       {live && game.runs && away.length > 0 && !forWho && (done || view === "team") && (
         <div className="pt-4">
@@ -622,7 +655,7 @@ export function SportAuctionRoom({
           ) : (
             <>
               <span className="flex items-baseline justify-between gap-3 text-detail text-muted-foreground">
-                <small data-bid-says>{under ? `Yours only if you're outbid on ${nameOf(under)}` : changing && !forWho ? "The bids you had stay in until you lock these in" : sheetSays(rows, m, a.fill)}</small>
+                <small data-bid-says>{under ? `Yours only if you're outbid on ${nameOf(under)}` : changing && !forWho ? "The bids you had stay in until you lock these in" : sheetSays(rows, m, a.fill, short < 0)}</small>
                 {changing && !forWho && (
                   <button
                     type="button"
@@ -643,13 +676,13 @@ export function SportAuctionRoom({
                   <span className="text-row font-semibold max-[359px]:sr-only">left</span>
                 </span>
                 {open > 0 && !coming && !under && (
-                  <Btn data-fill={open} onClick={fill} className="h-12">
+                  <Btn data-fill={open} onClick={fill} className="h-12 !outline-edge">
                     {rows.length ? "Fill the rest" : "Fill it for me"}
                   </Btn>
                 )}
                 {rows.length > 0 && !under &&
                   (open > 0 ? (
-                    <Btn data-lock="short" onClick={() => setAsk(true)} className="h-12">
+                    <Btn data-lock="short" onClick={() => setAsk(true)} className="h-12 !outline-edge">
                       Lock in
                     </Btn>
                   ) : (

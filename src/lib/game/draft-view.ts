@@ -105,7 +105,7 @@ export function auctionLots(state: LeagueState): AuctionLot[] {
         .map(([playerId, bid]): AuctionLot["others"][number] => {
           // Bids are settled from the highest down, so a higher one that lost had a full team by then, or not enough left to pay.
           const full = won.slice(0, i).filter((x) => x.playerId === playerId && !x.filled).length >= each;
-          const why = bid >= e.price! ? passed.get(`${playerId}|${e.castawayId}`) : undefined;
+          const why = passed.get(`${playerId}|${e.castawayId}`);
           return { playerId, bid, ...(why ? { why } : full && bid >= e.price! ? { why: "full" as const } : bid > e.price! ? { why: "spent" as const } : {}) };
         });
       return { castawayId: e.castawayId, playerId: e.playerId, price: e.price!, filled: !!e.filled, others, tied: others.some((o) => o.bid === e.price && !o.why) };

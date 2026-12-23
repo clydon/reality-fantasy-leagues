@@ -4204,11 +4204,14 @@ class AuctionLogic {
     bids.forEach(x => {
       if(!free.has(x.cid) || teams[x.pid].length >= each || !canPay(x.pid, x.bid)) return;
       if(!SpreadLogic.allowed(state, teams[x.pid], [...free], g).includes(x.cid)) return;
-      if(x.place !== null && placed.has(x.place)){ passed.push({ playerId: x.pid, castawayId: x.cid, why: 'behind' }); return; }
+      if(x.place !== null && placed.has(x.place)) return;
       if(table && !AuctionTeam.keepsRoom(table, teams[x.pid], x.cid, each - teams[x.pid].length, [...free])){ passed.push({ playerId: x.pid, castawayId: x.cid, why: 'place' }); return; }
       if(x.place !== null) placed.add(x.place);
       take(x.pid, x.cid, x.bid, false);
     });
+    // A backup whose place was won was never needed, whoever got them in the end.
+    const mine = new Set(won.map(x => `${x.playerId}|${x.castawayId}`));
+    bids.forEach(x => { if(x.place !== null && placed.has(x.place) && !mine.has(`${x.pid}|${x.cid}`)) passed.push({ playerId: x.pid, castawayId: x.cid, why: 'behind' }); });
     if(b.fallback === 'fill' && table){
       const hat = [...free].sort(byRank('hat'));
       for(let round = 0; round < each; round++){

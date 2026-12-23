@@ -159,6 +159,17 @@ test("a whole sheet: a legal team for all the money and never more, a backup beh
   assert.equal(T.costOf(sheet), 200);
   assert.equal(T.placesOf(sheet).length, 15);
   // With no numbers the money's shared evenly over the lineup.
+  // Little money and ten places: players it can pay for, never a star at a sixth of his price.
+  const p = T.pricesOf(t, m);
+  const tight = T.wholeSheet(t, { ...m, prices: p, rows: [{ castawayId: "RB1", bid: 100, place: 0 }, { castawayId: "WR1", bid: 65, place: 1 }] });
+  assert.equal(T.costOf(tight), 200);
+  assert.ok(T.placesOf(tight).every((g) => g[0].bid * 2 >= p.get(g[0].castawayId)), T.placesOf(tight).map((g) => `${g[0].castawayId} ${g[0].bid}/${p.get(g[0].castawayId)}`).join(" "));
+  // (Two worth the same at one place don't hand it back and forth.)
+  const even = game("football/nfl", FOUR);
+  for (const id of Object.keys(even.castValues)) even.castValues[id] = Math.ceil(even.castValues[id] / 3) * 3;
+  const te = S.AuctionLogic.table(even);
+  const pe = T.pricesOf(te, m);
+  assert.ok(T.placesOf(T.wholeSheet(te, { ...m, prices: pe, rows: [{ castawayId: "RB1", bid: 100, place: 0 }, { castawayId: "WR1", bid: 75, place: 1 }] })).every((g) => g[0].bid * 2 >= pe.get(g[0].castawayId)));
   const bare = S.AuctionLogic.table(game("football/nfl", FOUR, { numbers: false }));
   assert.equal(T.costOf(T.wholeSheet(bare, { ...m, prices: null })), 200);
 });
@@ -203,4 +214,47 @@ test("a show's sheet has no places: one sent with them settles as it would witho
   assert.equal(S.AuctionLogic.byPosition(s), false);
   const bids = [{ castawayId: "c0", bid: 6 }, { castawayId: "c1", bid: 4 }];
   assert.deepEqual(S.AuctionLogic.outcome(s, { ann: bids.map((b) => ({ ...b, place: 0 })) }, "x"), S.AuctionLogic.outcome(s, { ann: bids }, "x"));
+});
+
+test("a tap bids at the place that's open, then the flex, then the bench; when the rest of the team is needed elsewhere, behind the dearest", () => {
+  const s = game("football/nfl", FOUR);
+  const t = S.AuctionLogic.table(s);
+  const m = moneyOf(s);
+  const prices = T.pricesOf(t, m);
+  let rows = [];
+  const tap = (id, under = null) => {
+    const o = T.offerFor(t, rows, id, m, prices, under);
+    rows = T.withBid(t, rows, id, o);
+    return o;
+  };
+  assert.equal(tap("WR1").bid, prices.get("WR1"));
+  for (const id of ["WR2", "WR3", "WR4", "WR5", "WR6", "WR7", "WR8", "WR9"]) assert.equal(tap(id).backup, false, id);
+  assert.deepEqual(T.placesOf(rows).map((g) => t.labels[g[0].place] ?? "Bench"), ["WR", "WR", "W/R/T", ...Array(6).fill("Bench")]);
+  // Six places left, and six positions with nobody: the tenth is a backup, whatever he's worth.
+  const tenth = tap("WR10");
+  assert.deepEqual([tenth.backup, tenth.over], [true, "WR1"]);
+  assert.ok(T.costOf(rows) + 6 <= 200, "and it costs nothing");
+  assert.equal(T.offerFor(t, rows, "WR11", m, prices).over, "WR2", "the next goes behind the next");
+  assert.equal(T.offerFor(t, rows, "RB1", m, prices).backup, false, "a running back still has a place");
+  // Behind the one that was asked for.
+  assert.deepEqual([tap("WR12", "WR3").over, rows.find((r) => r.castawayId === "WR12").place], ["WR3", rows.find((r) => r.castawayId === "WR3").place]);
+});
+
+test("a price never goes past what can be paid, a backup stays under whoever he's behind, and takes his place when he's out", () => {
+  const s = game("football/nfl", FOUR);
+  const t = S.AuctionLogic.table(s);
+  const m = moneyOf(s);
+  let rows = T.arranged(t, [{ castawayId: "RB1", bid: 60, place: 0 }, { castawayId: "RB2", bid: 50, place: 0 }, { castawayId: "WR1", bid: 40, place: 1 }]);
+  const bid = (id) => rows.find((r) => r.castawayId === id)?.bid;
+  assert.equal(T.spare(rows, m), 200 - 100 - 13);
+  rows = T.moved(t, rows, "RB1", 500, m);
+  assert.equal(bid("RB1"), 147, "a dollar kept for each of the 13 with none");
+  assert.equal(T.moved(t, rows, "WR1", 41, m), rows, "nothing left to raise with");
+  rows = T.moved(t, rows, "RB2", 500, m);
+  assert.equal(bid("RB2"), 146);
+  rows = T.moved(t, rows, "RB1", 30, m);
+  assert.deepEqual([bid("RB1"), bid("RB2")], [30, 29], "brought down with him");
+  rows = T.without(t, rows, "RB1");
+  assert.deepEqual(rows.map((r) => [r.castawayId, r.place]), [["WR1", 1], ["RB2", 3]]);
+  assert.deepEqual([T.stepUp(13, 5), T.stepUp(15, 5), T.stepDown(13, 5), T.stepDown(15, 5), T.stepUp(13, 1)], [15, 20, 10, 10, 14]);
 });
