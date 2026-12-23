@@ -60,6 +60,8 @@ addresses you've checked answer with an image, all from one official set if you 
 `take` holds the two casts together. Different people: settle who's in it (a third reader, or the network's own announcement) and take it again. Anything only one of
 them found, a nickname or an age, is left blank and said; a hometown or a job only one found is kept, and said.
 
+**A scripted show:** its characters come from the TV listings, with nobody asked: `take <name> cast listing`, once the rules are in.
+
 **Nobody announced yet:** leave the cast out and add a line to `unknown` in `season.json`: `"Who's in it hasn't been announced"`. The season goes in as a game with nobody in it.
 Make the cast later and import the file again: it only adds what's missing.
 

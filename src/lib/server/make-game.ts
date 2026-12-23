@@ -169,7 +169,15 @@ async function showOf(seasonId: string): Promise<Show> {
 
 /** "The Traitors (US)" as people say it, with its season: "The Traitors 5". */
 const labelOf = (h: SeasonHeader) => `${h.show.name.replace(/\s*\([^)]*\)\s*$/, "").trim() || h.show.name}${seasonTail(h)}`;
-const seasonWords = (h: SeasonHeader) => h.seasonName?.trim() || `season ${h.seasonNumber}`;
+/** A season as it's asked about: "season 19", its own name beside it where it has one that doesn't say the number ("season 3, "November 12""),
+ *  and by the number its network gives where that isn't the listings'. */
+const seasonWords = (h: SeasonHeader) => {
+  const [name, called] = [h.seasonName?.trim(), h.seasonCalled?.trim()];
+  if (called && /^\d+$/.test(called)) return `season ${called}`;
+  if (h.seasonNumber == null) return name || "this season";
+  if (name && new RegExp(`(^|\\D)${h.seasonNumber}(\\D|$)`).test(name)) return name;
+  return `season ${h.seasonNumber}${called || name ? `, "${called || name}"` : ""}`;
+};
 
 // ---- the questions ----
 

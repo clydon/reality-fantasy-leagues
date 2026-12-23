@@ -7,6 +7,7 @@
 //   node scripts/library.js ask <name> [rules|scores|cast|episodes|recaps]   the next questions, in <folder>/ask/, as the app would ask our bot
 //   node scripts/library.js take <name> rules|scores|recaps <answer.json>   an answer into the file, read as the app reads it
 //   node scripts/library.js take <name> cast <a.json> <b.json>  two readers' casts, only what both found kept
+//   node scripts/library.js take <name> cast listing                  a scripted show's characters, as the TV listings have them
 //   node scripts/library.js read <name>                        the readers' answers in <folder>/answers/<a|b|c>/e01.json held together: what a
 //                                                              third reader is to be asked (<folder>/ask/third.txt), else the episodes go in
 //   node scripts/library.js check <name>                       everything missing or odd, before anyone sees it (exits 1 if it can't go in)
@@ -134,15 +135,19 @@ const commands = {
     const q = await make().questions(f, rest);
     console.log(`${q.label}: ${q.status}`);
     for (const a of q.ask) console.log(`  ${a.name}: ${write(name, `${a.name}.txt`, a.text)} (${about(a.text)})`);
+    if (f.rules && !f.cast && make().isScripted(f)) console.log(`  cast: node scripts/library.js take ${name} cast listing (its characters, as the TV listings have them)`);
     if (!q.ask.length) console.log(`  Nothing to ask. node scripts/library.js check ${name}`);
   },
 
   async take() {
     const f = load(name);
     const [what, from, other] = rest;
-    let a = json(from);
+    let a = what === "cast" && from === "listing" ? null : json(from);
     if (what === "rules" || what === "scores") f[what] = { answer: a, ...(what === "rules" ? { sources: a.sources ?? [] } : {}) };
-    else if (what === "cast") {
+    else if (what === "cast" && !a) {
+      f.cast = { from: "listing", answer: await make().listedCast(f), credits: [] };
+      console.log(`  ${f.cast.answer.length} characters, from the listings`);
+    } else if (what === "cast") {
       // Two readers' casts, held together: the same people, and nothing else kept that only one of them found.
       if (!other) throw new Error("A cast takes two readers' answers: take <name> cast a.json b.json");
       const two = season().castOfTwo(a, json(other));

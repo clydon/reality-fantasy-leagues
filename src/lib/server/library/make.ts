@@ -11,8 +11,9 @@ import { pool } from "../db";
 import { castQuestion } from "../desk-cast-page";
 import { rulebookPrompt } from "../desk-rulebooks";
 import { recapQuestion } from "../episode-recaps";
-import { seasonListing, showListing } from "../listings";
+import { seasonListing, showCast, showListing } from "../listings";
 import { makePrompt } from "../make-game";
+import { castFromListing } from "@/lib/game/make-game";
 import { castAnchor, fillSeasonArt, fillShowArt } from "../show-art";
 import { layDown, putEpisode, type Laid } from "./import";
 import { inOneTx } from "./one-tx";
@@ -105,7 +106,7 @@ export async function questions(file: SeasonFile, want: string[] = []): Promise<
       const { rows: rb } = await db.query("SELECT rulebook_id FROM show_seasons WHERE id = $1", [laid.seasonId]);
       ask.push({ name: "scores", text: (await rulebookPrompt(rb[0].rulebook_id, "scores")).prompt });
     }
-    if (wants("cast", !file.cast)) ask.push({ name: "cast", text: asBilled((await castQuestion(laid.seasonId)).prompt) });
+    if (wants("cast", !file.cast) && !isScripted(file)) ask.push({ name: "cast", text: asBilled((await castQuestion(laid.seasonId)).prompt) });
     const eps = airedIn(file);
     // What scores comes first: it adds moments to the question.
     if (file.cast && eps.length && (rows[0].up || file.scores || want.includes("episodes"))) {
@@ -292,6 +293,11 @@ export async function readAnswers(file: SeasonFile, answers: Map<number, Partial
     return out;
   }, never);
 }
+
+/** A scripted show's people: its characters, as the TV listings have them now, as the app takes them (make-game.ts listingCast). */
+export const listedCast = async (file: SeasonFile) => castFromListing(await showCast(file.show.tv.id), "scripted");
+/** Who's in it is the listings' to say: nobody looks it up. */
+export const isScripted = (file: SeasonFile) => /^(scripted|animation)$/i.test(file.show.tv.type ?? "");
 
 /** Who the TV listings credit in the season: what a cast is held against. */
 export const creditsOf = (file: SeasonFile) =>
