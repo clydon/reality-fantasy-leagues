@@ -13,6 +13,7 @@ import { codeOf, doorOf } from "./codes.js";
 import { castOf, lineup, standing } from "./lead.js";
 import { line } from "./line.js";
 import { lift, steps } from "./steps.js";
+import { BOOKS, ROUND, scoring } from "./scores.js";
 import { channels, stats as statsOf } from "./watch.js";
 import { H, set, stage, world, worlds } from "./world.js";
 
@@ -65,8 +66,11 @@ function plan() {
   const number = list.find((s) => s.key === "survivor");
   const cast = lead.filter((s) => s.cast && !SMALL.has(s.key) && s !== TYPED && (s === number || s.key !== soon?.key)).sort((a, b) => (b === number) - (a === number) || (a.turn ?? 9) - (b.turn ?? 9)).slice(0, 4);
   cast.forEach((s) => used.add(s.key));
-  show.made = only(TYPED);
+  // What's just been typed, then one after another, the last with a place for a moment of your own (so never a sport: nobody looks a play up).
+  const by = (k) => SPORTS.find((x) => x.key === k) ?? list.find((x) => x.key === k);
   used.add(TYPED.key);
+  show.made = [...new Set([mine ?? TYPED, ...ROUND.map(by).filter(Boolean)])].slice(0, 6);
+  if (mine && mine.kind !== "sport") show.made = [...show.made.slice(1, 5), mine];
   show.along = only(next(has("drama")));
   show.pace = only(next((s) => s.at.is === "on" && s.kind !== "sport"));
   show.night = only(next((s) => s.kind === "baking" || s.kind === "competition"));
@@ -90,19 +94,17 @@ const setsOf = () => {
   return [people(show.games[0]), people(show.games[1]), mine ? people(mine) : eightOf(SPORTS[0].league), people(show.games[3]), people(show.games[4])];
 };
 let table;
+let tallied;
 let chat;
 let said = 0;
 let played = false;
 const type = typed(part("typed"));
 const coat = (el, s) => [["--c", s.c], ["--deep", s.deep], ["--glow", s.glow]].forEach(([k, v]) => el.style.setProperty(k, v));
 function say() {
-  for (const n of ["made", "pace", "along", "night", "typed"]) coat(part(n), show[n]);
-  const made = part("made");
-  $("[data-of]", made).textContent = show.made.name;
-  $("h2", made).classList.toggle("long", show.made.name.length > 14);
-  const scores = $(".y-scores");
-  scores.innerHTML = show.made.score.map(([n]) => `<li${n.startsWith("−") ? ' class="bad"' : ""}><b class="wide">${n}</b><span class="cap"></span></li>`).join("");
-  $$("span", scores).forEach((x, i) => (x.textContent = show.made.score[i][1]));
+  for (const n of ["pace", "along", "night", "typed"]) coat(part(n), show[n]);
+  coat(part("made"), show.made[0]);
+  tallied?.stop();
+  tallied = scoring(part("made"), show.made.map((x) => ({ name: x.name, rows: BOOKS[x.key] ?? x.score.map(([n, words]) => [Number(n.replace("−", "-")), words]), from: x.kind === "sport" ? "Straight from the game" : "" })));
   chat = talk($(".y-talk"), show.along.chat);
   $("[data-gone]").textContent = show.night.gone;
   home = channels(part("watch"), show.watch);
@@ -129,8 +131,8 @@ function say() {
 }
 /** Where what's true of a show isn't of a sport: its scores are the league's, not our AI's, and it has no episodes. */
 const OTHERWISE = {
-  "[data-made]": "Its players, its games and what they do are all in. Choose what each thing’s worth.",
-  "[data-diy]": "<b>Nobody has to keep score.</b> The points come in as they play.",
+  "[data-made]": "The points come straight from the game as it’s played. Change what anything’s worth.",
+  "[data-diy]": "<b>Nobody has to keep score.</b> Not on a show, and not on a Sunday.",
   "[data-pace]": "Everybody’s on their own clock. Scores, standings and chat stay shut for you until you’ve watched.",
   "[data-night-says]": "The points add themselves up as they play. You still see yours only when you ask.",
 };
@@ -138,8 +140,6 @@ const USUAL = Object.fromEntries(Object.keys(OTHERWISE).map((k) => [k, $(k).inne
 function words() {
   const sport = mine?.kind === "sport";
   for (const k of Object.keys(USUAL)) $(k).innerHTML = sport ? OTHERWISE[k] : USUAL[k];
-  const h = $("h2", part("made"));
-  h.firstChild.textContent = sport ? "Ready for " : "Our AI read up on ";
   DAYS = sport ? LEAGUES[mine.league].days : ["Wed", "Thu", "Sat"];
   strips.forEach((s) => s.eps.forEach((e, i) => (e.textContent = sport ? ["Later", "Seen"][i] : `Ep ${4 + i}`)));
 }
@@ -165,7 +165,6 @@ const hang = () => {
   lanes = $$(".y-lane");
 };
 const box = $("[data-name-one] span");
-const scoreList = $(".y-scores");
 /** What's come to rest still gives a little under a thumb: a held picture goes by a few pixels with it, whatever else it's doing. */
 const give = (el, real) => put(el, { y: mix(17, -17, real) });
 const wall = (p) => {
@@ -181,13 +180,10 @@ const nameIt = () => {
 };
 $("[data-name-one]").addEventListener("click", nameIt);
 
+const scoreList = $(".a-lists");
 const scoresIn = (p, _, __, real) => {
   give(scoreList, real);
-  $$(".y-scores li").forEach((li, i) => {
-    const t = out(between(p, i * 0.11, 0.16 + i * 0.11));
-    put(li, { x: mix(view.w * 0.9, 0, t), o: clamp(t * 3) });
-  });
-  put($(".y-diy"), { y: mix(26, 0, out(between(p, 0.6, 0.76))), o: between(p, 0.6, 0.72) });
+  tallied?.run(p);
 };
 
 let DAYS = ["Wed", "Thu", "Sat"];
@@ -311,7 +307,11 @@ const party = (p, _, __, real) => {
 let home;
 const watch = (p) => home?.run(p);
 const counted = statsOf(part("stats"));
-const stats = (p) => counted.run(p);
+const numbers = $(".q-box");
+const stats = (p, _, __, real) => {
+  give(numbers, real);
+  counted.run(p);
+};
 
 // ---------- the stops ----------
 
@@ -354,11 +354,16 @@ const stops = [
 function lay() {
   stops.length = 2;
   const add = (id, s, pose, at = top(id), over = null) => stops.push({ id, show: s, at, pose, over });
-  // Several people stand over their points; one stands beside them.
-  const crowd = show.made.art?.near && (show.made.art.size[0] * show.made.art.at[2]) / (show.made.art.size[1] * show.made.art.at[3]) > 1.6;
-  add("made", show.made, () => ({ x: show.made.art?.near && !crowd ? aside : 0, o: show.made.art?.near ? 1 : 0.5, y: wide ? 0 : H() * (crowd ? -0.15 : 0.05), veil: 0.3, far: 1.06 }));
   // Inside a held part, the next one's comes in with it.
   const within = (id, a, b) => () => [a, b].map((x) => top(id)() + (part(id).offsetHeight - view.h) * x);
+  // Whoever's in it stands over what scores: beside the list if there's one of them, over it if there are more.
+  const n = show.made.length + 1;
+  const turnAt = (i) => (i - 0.5) / (n - 0.4);
+  [...show.made, show.made.at(-1)].forEach((s, i) => {
+    const a = s.art;
+    const crowd = a?.near && (a.size[0] * a.at[2]) / (a.size[1] * a.at[3]) > 1.6;
+    add(`made${i}`, s, () => ({ x: a?.near && !crowd ? aside * 0.55 : 0, o: s.kind === "sport" ? 0.9 : a?.near ? 1 : 0.6, y: wide ? 0 : H() * (crowd ? -0.15 : s.kind === "sport" ? -0.15 : -0.02), s: s.kind === "sport" && !wide ? 0.76 : 1, veil: 0.18, far: 1.04 }), i ? () => within("made", turnAt(i) + 0.5 / (n - 0.4), 1)()[0] : top("made"), i ? within("made", turnAt(i), turnAt(i) + 0.5 / (n - 0.4)) : null);
+  });
   show.games.forEach((s, i) => add(`games${i}`, s, () => ({ x: wide ? 0 : view.w * 0.2, o: s.art?.near ? 0.34 : 0, veil: 0.72 }), i ? () => within("games", partAt(i), 1)()[0] : top("games"), i ? within("games", partAt(i - 0.59), partAt(i)) : null));
   add("typed", show.typed, () => ({ x: wide ? -view.w * 0.3 : view.w * 0.1, o: 0.3, veil: 0.74 }));
   add("sport", { ...lead[0], c: "#123", deep: "#07080c", glow: "#fff", kind: "sport", lines: [], art: null, when: "", name: "Any game" }, () => ({ o: 0 }));
@@ -385,7 +390,7 @@ plan();
 lay();
 let barAt;
 /** Every part by the name it goes by, and how far into it there's the most to see. */
-const PARTS = [["hero", "The top"], ["wall", "Literally any show", 0.5], ["made", "Our AI sets it up", 0.8], ["games", "Ways to play", 0.02], ["typed", "Your own idea", 0.4], ["sport", "Works for sports, too", 0.02], ["party", ROOMS ? "Call the game together" : "Beat the bots", 0.5], ["pace", "Watch it whenever", 0.3], ["along", "The comments waited", 0.6], ["night", "No peeking", 0.5], ["watch", "Or just watch", 0.1], ["stats", "The stats", 0.5], ["soon", "Starting soon", 0.8], ["end", "Get started", 0.3]];
+const PARTS = [["hero", "The top"], ["wall", "Literally any show", 0.5], ["made", "It scores itself", 0.02], ["games", "Ways to play", 0.02], ["typed", "Your own idea", 0.4], ["sport", "Works for sports, too", 0.02], ["party", ROOMS ? "Call the game together" : "Beat the bots", 0.5], ["pace", "Watch it whenever", 0.3], ["along", "The comments waited", 0.6], ["night", "No peeking", 0.5], ["watch", "Or just watch", 0.1], ["stats", "The stats", 0.5], ["soon", "Starting soon", 0.8], ["end", "Get started", 0.3]];
 const where = steps(PARTS.map(([id, name, to]) => ({ el: id === "hero" ? $("#hero") : part(id), name, to })));
 const clock = scroller([
   { el: $("#page"), run: (_, y, real) => (page.draw(y), barAt?.(real), where?.run(real)) },
@@ -411,7 +416,7 @@ const clock = scroller([
   return [
     ...page.wipes(),
     ...of("wall", [0.13, 0.33]),
-    ...of("made", [0, 0.62], [0.64, 0.77]),
+    ...of("made", ...Array.from({ length: (tallied?.count ?? 1) - 1 }, (_, i) => tallied.between(i))),
     ...of("games", ...[0, 1, 2, 3].map((i) => [partAt(i + 0.41), partAt(i + 1)]), [partAt(4.41), 1]),
     ...of("sport", ...Array.from({ length: n - 1 }, (_, i) => [(i + 0.34) / (n - 0.72), (i + 1) / (n - 0.72)])),
     ...of("party", [0, 0.185], [0.195, 0.55], [0.65, 0.91]),
@@ -510,9 +515,9 @@ const named = (on) => {
   if (s) claim(s);
   if (!on || !s) return;
   input.blur();
-  // To where its scoring's all in.
+  // To where it's scoring.
   const made = part("made");
-  go(top("made")() + (made.offsetHeight - view.h) * 0.72);
+  go(top("made")() + (made.offsetHeight - view.h) * (s.kind === "sport" ? 0.02 : 0.74));
 };
 input.addEventListener("input", () => {
   clearTimeout(pause);
@@ -604,6 +609,9 @@ if (shown && !shown.startsWith("see ") && !document.getElementById(location.hash
     wait = setTimeout(roll, 1100);
   });
 }
+// On a page of our own, #see-made opens on that part.
+const shownPart = /^#see-(\w+)$/.exec(location.hash)?.[1];
+if (shownPart && $(`[data-part="${shownPart}"]`)) addEventListener("load", () => setTimeout(() => scrollTo(0, top(shownPart)() + 2), 900));
 whileSeen($(".y-type"), () => {
   if (played) return;
   played = true;

@@ -48,7 +48,7 @@ const [STEP, LEAST] = [Number(arg("step", 120)), Number(arg("least", 0.3))];
           return f >= 0 && fields.slice(f + 1).some((x) => Math.abs(x.querySelector(".m-half").getBoundingClientRect().left) < 20);
         };
         const out = [];
-        for (const [e, b] of all(".m-mark, .y-scores li, .c-now > div, .g-pet")) if (b.right > 6 && b.left < innerWidth - 6 && (b.left < -3 || b.right > innerWidth + 14) && !under(e)) out.push(`${e.className || e.tagName} is cut`);
+        for (const [e, b] of all(".m-mark, .a-lists li, .c-now > div, .g-pet")) if (b.right > 6 && b.left < innerWidth - 6 && (b.left < -3 || b.right > innerWidth + 14) && !under(e)) out.push(`${e.className || e.tagName} is cut`);
         for (const [q, what] of [[".m-tag", "tags"], [".y-kinds > div", "games' names"], [".c-now > div", "shows' names"]]) if (all(q).length > 1) out.push(`${all(q).length} ${what}`);
         if ([...document.querySelectorAll(".world")].some((w) => w.style.clipPath && w.style.display !== "none")) out.push(`a ground half over another`);
         return out;
