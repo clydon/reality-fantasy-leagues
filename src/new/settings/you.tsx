@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { CircleHelp, GalleryHorizontalEnd, KeyRound, LogOut, MessagesSquare, Pencil, ShieldCheck, Sofa, Tv, UserPlus, Users } from "lucide-react";
 import { logOutTo } from "@/lib/auth-client";
@@ -27,7 +27,7 @@ import { RecordPage } from "./you-record";
 import { SeesPage } from "./you-sees";
 import { mineOf } from "./you-page";
 import { ShowsPage } from "./you-shows";
-import { WatchPage } from "./you-watch";
+import { RedditPage } from "./you-reddit";
 
 // Your page (/settings), behind your picture (docs/design-round/settings-one-door.md; before it, the picture opened your numbers in a
 // sheet and a gear beside it opened Your settings, a page of the controls themselves). What anyone finds behind their picture in any
@@ -38,13 +38,11 @@ import { WatchPage } from "./you-watch";
 // (`results`, `appearance` and `phones`, from before: this page, and Account). The two that hide things are switches here, the thing
 // people most come to check; turning one off asks first, since nobody can unsee a score.
 
-/** Links from before to where it is now. */
-const MOVED: Record<string, string> = { phones: "account" };
-
 export function YouScreen() {
   const me = useMe();
   const nav = useNav();
-  const params = useSearchParams();
+  // `?page=phones`, a page of its own before this one: Account, where they are now.
+  const phones = useSearchParams().get("page") === "phones";
   const { data: home } = useHome();
   const { data: p } = useProfile();
   const couch = useCurrentCouch(home);
@@ -59,20 +57,11 @@ export function YouScreen() {
     sees: usePushedPage("privacy"),
     shows: usePushedPage("yours"),
     account: usePushedPage("account"),
-    watch: usePushedPage("watch-along"),
+    watch: usePushedPage("reddit"),
     help: usePushedPage("help"),
     record: usePushedPage("record"),
   };
   const inbox = useDesk<Inbox>(me.isSuperAdmin ? "/inbox" : null).data?.items.length ?? 0;
-
-  // An address from before this page: its place now, in the same entry.
-  const asked = params.get("page");
-  useEffect(() => {
-    if (!asked || !MOVED[asked]) return;
-    const url = new URL(window.location.href);
-    url.searchParams.set("page", MOVED[asked]);
-    window.history.replaceState(null, "", url);
-  }, [asked]);
 
   const save = async (body: Parameters<typeof profileApi.save>[0], said: string, undo?: Parameters<typeof profileApi.save>[0]) => {
     try {
@@ -181,9 +170,9 @@ export function YouScreen() {
               {couches.length > 1 ? (
                 couches.map((c) => <ValueRow key={c.id} data={`couch-${c.id}`} icon={Sofa} title={c.name} value={`${c.members.length} ${c.members.length === 1 ? "person" : "people"}`} onClick={() => openCouchSheet({ kind: "details", couchId: c.id })} />)
               ) : (
-                <ValueRow data="couch" icon={Sofa} title="Your couch" value={couch?.name ?? "…"} onClick={() => couch && openCouchSheet({ kind: "details", couchId: couch.id })} />
+                <ValueRow data="couch" icon={Sofa} title="Your couch" value={couch?.name ?? "…"} busy={!couch} onClick={() => couch && openCouchSheet({ kind: "details", couchId: couch.id })} />
               )}
-              <ValueRow data="invite" icon={UserPlus} title="Invite a friend" onClick={() => couch && openCouchSheet({ kind: "invite", couchId: couch.id })} />
+              <ValueRow data="invite" icon={UserPlus} title="Invite a friend" busy={!couch} onClick={() => couch && openCouchSheet({ kind: "invite", couchId: couch.id })} />
             </>
           )}
           <ValueRow data="shows" icon={Tv} title="Your shows" value={home ? String(mineOf(home).length) : "…"} onClick={() => page.shows.show()} />
@@ -192,7 +181,7 @@ export function YouScreen() {
         <Rows data="app">
           <NewHub />
           <ValueRow data="account" icon={KeyRound} title="Account" value={p ? (p.account.username ?? "Google") : "…"} onClick={() => page.account.show()} />
-          <ValueRow data="watch" icon={MessagesSquare} title="Watch along" onClick={() => page.watch.show()} />
+          <ValueRow data="reddit" icon={MessagesSquare} title="Reddit comments" value={!p ? "…" : p.redditNamesHidden ? "Names covered" : p.redditSwearing ? "Swearing shows" : "No swearing"} onClick={() => page.watch.show()} />
           <ValueRow data="help" icon={CircleHelp} title="Help" onClick={() => page.help.show()} />
           {me.isSuperAdmin && <ValueRow data="desk" icon={ShieldCheck} title="Site admin" value={inbox ? `${inbox} to do` : null} href={paths.desk()} />}
         </Rows>
@@ -221,8 +210,8 @@ export function YouScreen() {
       <NotifyPage page={page.notify} p={p} home={home} save={save} solo={solo} phone={phone} setPhone={setPhone} />
       {!solo && <SeesPage page={page.sees} p={p} home={home} me={me.id} save={save} />}
       <ShowsPage page={page.shows} home={home} p={p} />
-      <AccountPage page={page.account} p={p} onEdit={() => setEdit(true)} />
-      <WatchPage page={page.watch} p={p} save={save} />
+      <AccountPage page={phones ? { ...page.account, open: true } : page.account} p={p} onEdit={() => setEdit(true)} />
+      <RedditPage page={page.watch} p={p} save={save} />
       <HelpPage page={page.help} onTour={() => nav.back(paths.home)} />
       {home && <RecordPage page={page.record} hub={hub} me={me.id} />}
 
@@ -236,11 +225,15 @@ function Did({ hub, onOpen }: { hub: CouchHub | undefined; onOpen: () => void })
   if (!hub) return <div aria-busy className="h-[74px] animate-pulse rounded-[6px] bg-card motion-reduce:animate-none" />;
   const y = hub.you;
   // Wins and finishes are the games'; points are for joining in, so they come last and never read as a rank (the cold walk).
-  // Nothing finished yet: how the best of the games you're in stands.
-  const now = hub.games.filter((g) => !g.ended && g.rank).sort((a, b) => Number(a.rank!.replace("T", "")) - Number(b.rank!.replace("T", "")))[0]?.rank ?? null;
+  // Nothing finished yet: the best place you hold in a game with somebody else in it (never "1st" of one).
+  const now = hub.games.filter((g) => !g.ended && g.rank && g.of > 1).sort((a, b) => Number(a.rank!.replace("T", "")) - Number(b.rank!.replace("T", "")))[0]?.rank ?? null;
   const cells: [string, string][] = [
     [String(y.titles), y.titles === 1 ? "Win" : "Wins"],
-    y.bestFinish || !now ? [y.bestFinish ? ordinal(Number(y.bestFinish.rank)) : "–", "Best finish"] : [now.startsWith("T") ? now : ordinal(Number(now)), "Right now"],
+    y.bestFinish
+      ? [ordinal(Number(y.bestFinish.rank)), "Best finish"]
+      : now
+        ? [now.startsWith("T") ? now : ordinal(Number(now)), "Best so far"]
+        : [String(y.seasons), y.seasons === 1 ? "Season" : "Seasons"],
     [String(y.points), "Couch points"],
   ];
   return (
@@ -249,7 +242,7 @@ function Did({ hub, onOpen }: { hub: CouchHub | undefined; onOpen: () => void })
         {cells.map(([n, label], i) => (
           <span key={label} className={`min-w-0 px-3 py-3 ${i ? "border-l border-border" : ""}`}>
             <b className="type-num block text-num-lead italic leading-none">{n}</b>
-            <small className="mt-1.5 block truncate text-detail text-muted-foreground">{label}</small>
+            <small className="mt-1.5 block text-detail leading-tight text-muted-foreground">{label}</small>
           </span>
         ))}
       </span>
@@ -262,7 +255,7 @@ function Did({ hub, onOpen }: { hub: CouchHub | undefined; onOpen: () => void })
   );
 }
 
-/** Channels, the new hub (docs/PLAN-hub.md), by the name it was offered under: each person's own switch while it's being lived with, in the
+/** Channels, the new Home (docs/PLAN-hub.md), as release 4.1 named it: each person's own switch while it's being lived with, in the
  *  first view for as long as it's here; it goes with today's Home. */
 function NewHub() {
   const home = useHome().data;
@@ -282,5 +275,5 @@ function NewHub() {
       toast.quiet((e as Error).message);
     }
   };
-  return <ToggleRow data="hub" icon={GalleryHorizontalEnd} title="The new hub" line="Switch back any time" on={on} disabled={!home} onChange={(next) => void pick(next)} />;
+  return <ToggleRow data="hub" icon={GalleryHorizontalEnd} title="The new Home" line="Switch back any time" on={on} disabled={!home} onChange={(next) => void pick(next)} />;
 }

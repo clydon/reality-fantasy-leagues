@@ -60,7 +60,7 @@ export function AccountPage({ page, p, onEdit }: { page: Page; p: Profile | unde
           {phones.data ? (
             <>
               {list.map((r) => (
-                <FactRow key={r.id} data={r.here ? "here" : `on-${r.id}`} icon={/mac|windows|linux|computer|chromebook/i.test(r.name) ? Monitor : Smartphone} title={r.name} value={r.here ? "This one" : r.at ? when(r.at, now) : null} />
+                <FactRow key={r.id} data={r.here ? "here" : `on-${r.id}`} icon={/mac|windows|linux|computer|chromebook/i.test(r.name) || (r.here && computer) ? Monitor : Smartphone} title={r.name !== "A device" ? r.name : r.here ? (computer ? "This computer" : "This phone") : "Another phone or computer"} value={r.here ? (r.name === "A device" ? null : computer ? "This computer" : "This phone") : r.at ? when(r.at, now) : null} />
               ))}
               {others > 0 && <ValueRow leave data="sign-out-others" icon={LogOut} title="Sign out everywhere else" onClick={() => setAsking("others")} />}
               {asking === "others" && (

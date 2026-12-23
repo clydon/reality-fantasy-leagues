@@ -6,7 +6,7 @@ import { BarChart3, CalendarClock, Gamepad2, MessageCircle, Moon, Smartphone, ty
 import type { MomentId } from "@/lib/moments";
 import { notesApi, useShowNotify, type ShowNotify } from "../data";
 import { muteApi, muteEnd, type MuteFor } from "../settings/api";
-import { ActionRow, BellMark, Rows, ToggleRow, ValueRow } from "../settings/rows";
+import { ActionRow, BellMark, Rows, RowsHead, ToggleRow, ValueRow } from "../settings/rows";
 import { useNow } from "../ui/bars";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
@@ -19,7 +19,8 @@ import { turnOn, useReach } from "./remind";
 //   2. Quiet for a while: until the next episode, a day or a week. Reminders before a pick locks still come through a quiet show, said on
 //      the row while it's quiet, since that's the difference from off.
 //   3. Each kind, for this show alone. One that's off everywhere says so and can't be turned on from here.
-// While nothing of yours rings (this phone off), its own row says so first, with the switch that fixes it.
+// While nothing of yours rings (this phone off), its own row says so first, with the button that fixes it, and the rest is asleep under
+// words that say when it would count, as on your own page.
 
 const FOR: { id: MuteFor; title: string }[] = [
   { id: "next", title: "Until the next episode" },
@@ -65,6 +66,7 @@ export function ShowNotifySheet({
   // Off: muted for good. A mute with an end is a while's quiet.
   const off = muted === "forever";
   const quiet = muted && !off ? muted : null;
+  const asleep = reaches === false;
   const lineup = data?.moments.find((m) => m.id === "lineup")?.here ?? true;
   const after = (d: ShowNotify) => {
     qc.setQueryData(["new-design", "show-notify", seasonId], d);
@@ -85,25 +87,29 @@ export function ShowNotifySheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Notifications" subtitle={data?.show ?? "…"}>
       <div data-show-notify data-muted={muted ? "yes" : "no"}>
-        {reaches === false && phone === "off" && (
+        {asleep && phone === "off" && (
           <Rows flat data="phone" className="mb-3">
-            <ActionRow data="phone-on" icon={Smartphone} title="Off on this phone" value="Turn on" action={() => turnOn(() => qc.invalidateQueries({ queryKey: ["new-design", "profile"] }))} />
+            <ActionRow data="phone-on" icon={Smartphone} title="Off on this phone" cta="Turn on" action={() => turnOn(() => qc.invalidateQueries({ queryKey: ["new-design", "profile"] }))} />
           </Rows>
         )}
-        <Rows flat data="show">
+        {asleep && <RowsHead flat>What you&rsquo;d get, once they&rsquo;re on</RowsHead>}
+        <Rows flat data="show" asleep={asleep}>
           <ToggleRow data="show-all" mark={<BellMark off={!!muted} />} title={`From ${show}`} on={!off} disabled={!data} onChange={(on) => void all(on)} />
           {quiet && <ToggleRow data="quiet" icon={Moon} title={`Quiet ${muteEnd(quiet, now)}`} line="Reminders to make a pick still come" on onChange={() => void mute(null)} />}
-          {!muted && <ValueRow data="quiet" icon={Moon} title="Quiet for a while" onClick={() => setChoosing(!choosing)} />}
+          {!muted && <ValueRow data="quiet" icon={Moon} title="Quiet for a while" unfolds={choosing} onClick={() => setChoosing(!choosing)} />}
           {choosing &&
             !muted &&
-            FOR.filter((m) => m.id !== "next" || (!!nextAt && !finished)).map((m) => (
+            FOR.filter((m) => m.id !== "next" || (!!nextAt && !finished))
+              // The next episode a day from now: one row for one time.
+              .filter((m, _, all) => m.id !== "day" || all[0].id !== "next" || muteWhen("day", now, nextAt) !== muteWhen("next", now, nextAt))
+              .map((m) => (
               <div key={m.id} className="nd-unfold pl-11">
                 <ActionRow data={`quiet-${m.id}`} title={m.title} value={muteWhen(m.id, now, nextAt)} action={() => mute(m.id)} />
               </div>
             ))}
         </Rows>
         {!off && (
-          <Rows flat data="kinds" className="mt-3">
+          <Rows flat data="kinds" asleep={asleep} className="mt-3">
             {data?.moments.map((m) => {
               const k = KIND[m.id];
               return (

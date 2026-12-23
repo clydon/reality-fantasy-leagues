@@ -14,6 +14,7 @@ import { ShowNotifySheet } from "../show/notify-sheet";
 import { useNow } from "../ui/bars";
 import { HoldSheet } from "../ui/guards";
 import { OptionsButton, OptionsSheet, Tile, Tiles } from "../ui/options";
+import { usePushedPage } from "../ui/page";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { muteEnd } from "./api";
@@ -60,7 +61,7 @@ const KEEP: { id: KeepUp; title: string; value: string }[] = [
   { id: "auto", title: "Mark watched", value: "Marked watched" },
   { id: "off", title: "I'll do it", value: "You mark them" },
 ];
-type Results = "default" | "wait" | "now";
+type Results = "wait" | "now";
 
 function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
   const show = useShow(seasonId);
@@ -79,6 +80,7 @@ function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
   const [asking, setAsking] = useState<"auto" | "now" | null>(null);
   const [bell, setBell] = useState(false);
   const [leave, setLeave] = useState<OutPreview | null | false>(false);
+  const how = usePushedPage("how-it-works");
   const h = show.header;
   if (!h) return null;
 
@@ -99,7 +101,7 @@ function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
 
   const here = (notify?.moments ?? []).filter((m) => m.on && !m.here).length;
   const silent = !!notify && (!!notify.muted || reaches === false || phone === "blocked");
-  const bellValue = !notify ? "…" : notify.muted ? (notify.muted === "forever" ? "Off" : `Off ${muteEnd(notify.muted, now)}`) : phone === "blocked" ? "Blocked" : reaches === false ? "Off on this phone" : here ? "Some off" : "On";
+  const bellValue = !notify ? "…" : notify.muted ? (notify.muted === "forever" ? "Off" : `Off ${muteEnd(notify.muted, now)}`) : phone === "blocked" ? "Blocked" : reaches === false ? "Off" : here ? "Some off" : "On";
 
   const draft = (kind: "snake" | "blind") => {
     const list = drafts.filter((g) => g.kind === kind && g.phase !== "done");
@@ -130,7 +132,6 @@ function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
     }
   };
 
-  const results: Results = show.results ?? "default";
   const keep = KEEP.find((k) => k.id === show.keepUp) ?? KEEP[2];
   const canKeep = show.following && !show.plays && !finished && !liveSport;
 
@@ -141,7 +142,8 @@ function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
         onOpenChange={(o) => !o && close()}
         name={name}
         line={show.couch?.name}
-        cover={<ShowArt seasonId={`options-${seasonId}`} artUrl={h.show.backdropUrl ?? h.show.artUrl} name={short} bare className="size-full" />}
+        // Its photo; a show with only a poster gets the poster's colours, too soft to read the name lettered on it under this one.
+        cover={<ShowArt seasonId={`options-${seasonId}`} artUrl={h.show.backdropUrl ?? h.show.artUrl} name={short} bare className={`size-full ${h.show.backdropUrl ? "" : "scale-150 blur-xl"}`} />}
       >
         <Tiles>
           {show.couch && (
@@ -166,7 +168,7 @@ function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
               }}
             />
           )}
-          {show.ready && <Tile data="how" icon={BookOpen} label="How it works" onClick={() => (close(), nav.push(`${paths.show(seasonId)}?page=how-it-works`))} />}
+          {show.ready && <Tile data="how" icon={BookOpen} label="How it works" onClick={() => (close(), window.location.pathname.startsWith(`/show/${seasonId}/`) ? how.show() : nav.push(`${paths.show(seasonId)}?page=how-it-works`))} />}
           {[draft("snake"), draft("blind")].filter((g): g is DraftGame => !!g).map(draftTile)}
         </Tiles>
 
@@ -180,6 +182,7 @@ function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
             mark={<EyeMark shut={!resultsNow} />}
             title={sport ? "Scores" : "Results"}
             value={!p ? "…" : resultsNow ? "Straight away" : "After I watch"}
+            unfolds={choosing === "results"}
             onClick={() => (setAsking(null), setChoosing(choosing === "results" ? null : "results"))}
           />
           {choosing === "results" && (
@@ -187,23 +190,21 @@ function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
               <Segmented<Results>
                 label={`When ${name}'s ${sport ? "scores" : "results"} show`}
                 options={[
-                  { id: "default", title: "As usual" },
                   { id: "wait", title: "After I watch" },
                   { id: "now", title: "Straight away" },
                 ]}
-                value={results}
+                value={resultsNow ? "now" : "wait"}
                 attrs={(id) => ({ "data-choice": `results-${id}` })}
-                onPick={(id) =>
-                  id === "now" && !resultsNow ? setAsking("now") : void save({ results: id === "default" ? null : id }, `${name}: ${id === "default" ? "as everywhere else" : id === "wait" ? "after you watch" : "straight away"}`, { results: show.results })
-                }
+                // Picking what your page says already takes the show's own setting away, so there's no third choice to learn.
+                onPick={(id) => (id === "now" ? setAsking("now") : void save({ results: usualNow ? "wait" : null }, `${name}: after you watch`, { results: show.results }))}
               />
               {asking === "now" && (
-                <Ask data="now" title={`Show ${name}'s ${sport ? "scores" : "results"} before you've watched?`} keep="Keep them hidden" go="Show them" onKeep={() => setAsking(null)} onGo={() => void save({ results: "now" }, `${name}: straight away`, { results: show.results })} />
+                <Ask data="now" title={`Show ${name}'s ${sport ? "scores" : "results"} before you've watched?`} keep="Keep them hidden" go="Show them" onKeep={() => setAsking(null)} onGo={() => void save({ results: usualNow ? null : "now" }, `${name}: straight away`, { results: show.results })} />
               )}
             </Under>
           )}
           {canKeep && (
-            <ValueRow data="new-episode" icon={CalendarClock} title="New episodes" value={keep.value} onClick={() => (setAsking(null), setChoosing(choosing === "keep" ? null : "keep"))} />
+            <ValueRow data="new-episode" icon={CalendarClock} title="New episodes" value={keep.value} unfolds={choosing === "keep"} onClick={() => (setAsking(null), setChoosing(choosing === "keep" ? null : "keep"))} />
           )}
           {canKeep && choosing === "keep" && (
             <Under data="new-episode">
@@ -223,7 +224,7 @@ function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
             <ToggleRow
               data="shared"
               mark={<EyeMark shut={show.watchingPrivately} />}
-              title="My couch sees I watch it"
+              title="My couch can see I watch it"
               on={!show.watchingPrivately}
               onChange={(on) => void save({ following: true, private: !on }, on ? `${name}: your couch sees it` : `${name}: only you see it`, { following: true, private: on })}
             />
@@ -244,8 +245,8 @@ function Options({ seasonId, open }: { seasonId: string; open: boolean }) {
               leave
               data="leave"
               icon={LogOut}
-              title={<span data-show-leave>Leave my games here</span>}
-              line="It's on your Home while you play it"
+              title={<span data-show-leave>{show.play?.filter((g) => g.you).length === 1 ? "Leave my game here" : "Leave my games here"}</span>}
+              line={show.following ? "The show stays on your Home" : "The show comes off your Home too"}
               action={async () => {
                 const out = await gameAdmin.leave(seasonId, show.couch!.id, true);
                 close();

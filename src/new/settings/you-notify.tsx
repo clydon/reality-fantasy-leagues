@@ -1,24 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { BarChart3, CalendarClock, Gamepad2, MessageCircle, Moon, Smartphone, type LucideIcon } from "lucide-react";
+import { BarChart3, CalendarClock, Gamepad2, MessageCircle, Moon, Smartphone, Vibrate, type LucideIcon } from "lucide-react";
 import { CHAT_CHOICES, type ChatMode, type MomentId } from "@/lib/moments";
 import type { Home, Profile } from "../data";
+import { setBuzzOn, useBuzzOn } from "../show/buzz";
 import { useNow } from "../ui/bars";
 import { toast } from "../ui/toast";
 import { muteApi, muteEnd, phonesApi, PHONES_KEY, usePhones } from "./api";
 import { Ask, Segmented } from "./controls";
 import { plain } from "./keep-up";
-import { usePhoneToggle, type PhoneState } from "./notify";
-import { BellMark, FactRow, Rows, RowsHead, ToggleRow, Under, ValueRow } from "./rows";
+import { useCanBuzz, usePhoneToggle, type PhoneState } from "./notify";
+import { ActionRow, BellMark, FactRow, Rows, RowsHead, ToggleRow, Under, ValueRow } from "./rows";
 import { AllowSheet, InstallSheet } from "./account";
 import { mineOf, YouPage, type Page, type Save } from "./you-page";
 
 // Notifications, one row into your page (docs/design-round/settings-one-door.md): this phone, everything off until morning, each kind,
 // and each show, every one its own switch. A show's switch is every one from it (off is off: both cold walkers took "muted" for that, and
 // its reminders still came); its own ⋯ has the finer ones, Mute for a while and each kind.
-// The kinds stay in sight while nothing reaches you, faint and under words that say when they'd count, so nobody has to turn everything on
+// The kinds stay in sight while nothing reaches you, their switches grey and under words that say when they'd count, so nobody has to turn everything on
 // to see what there is, and nobody reads a tick as something on its way. Every change saves as it's tapped, with Undo.
 
 /** A row's words for how your notifications stand: On, Paused, Blocked, Off, or on another phone only. */
@@ -44,6 +45,8 @@ export function NotifyPage({ page, p, home, save, solo, phone, setPhone }: { pag
   const { busy, toggle } = usePhoneToggle(phone, setPhone);
   const [sheet, setSheet] = useState<"install" | "allow" | null>(null);
   const [off, setOff] = useState<string | null>(null);
+  const canBuzz = useCanBuzz();
+  const buzz = useBuzzOn();
   const phones = usePhones(page.open && (p?.notify.devices ?? 0) > 0);
   const others = (phones.data?.notify ?? []).filter((r) => !r.here);
   const n = p?.notify;
@@ -53,6 +56,9 @@ export function NotifyPage({ page, p, home, save, solo, phone, setPhone }: { pag
   // One row a show, whatever season of it you're on: a show's switch covers them all.
   const shows = home ? mineOf(home).filter((s, i, all) => all.findIndex((x) => x.show.id === s.show.id) === i) : [];
   const reached = phone === "on" || (n?.devices ?? 0) > 0;
+
+  // Nothing here is on its way: nothing reaches you, or it's all off until morning.
+  const asleep = !!p && (!reached || !!paused);
 
   const showAll = async (s: (typeof shows)[number], on: boolean, undo = true, lineup = true) => {
     const had = !muted.get(s.show.id)?.off.includes("lineup");
@@ -77,7 +83,7 @@ export function NotifyPage({ page, p, home, save, solo, phone, setPhone }: { pag
           <ToggleRow data="this-phone" icon={Smartphone} title="On this phone" line={p && phone === "off" && !reached ? "Off: you won't get any" : undefined} on={phone === "on"} disabled={busy || phone === "loading"} onChange={() => void toggle()} />
         )}
         {others.map((r) => (
-          <div key={r.id}>
+          <Fragment key={r.id}>
             <ToggleRow data={`phone-${r.id}`} icon={Smartphone} title={r.name} on onChange={() => setOff(r.id)} />
             {/* Undo can't reach another phone, so it asks. */}
             {off === r.id && (
@@ -103,24 +109,24 @@ export function NotifyPage({ page, p, home, save, solo, phone, setPhone }: { pag
                 />
               </Under>
             )}
-          </div>
+          </Fragment>
         ))}
-        {/* Nothing to quiet while nothing reaches you: beside an off switch it read as a second one to press. */}
-        {(reached || paused) && (
-        <ToggleRow
-          data="pause"
-          icon={Moon}
-          title={paused ? `All off ${muteEnd(paused, now)}` : "All off until morning"}
-          on={!!paused}
-          disabled={!p}
-          onChange={(on) => void save({ notify: { pause: on } }, on ? "Nothing buzzes until morning. It all waits in the bell" : "Notifications are back", { notify: { pause: !on } })}
-        />
-        )}
       </Rows>
+      {/* Nothing to quiet while nothing reaches you: beside an off switch it read as a second one to press. Once it's on it isn't a switch,
+          a green tick for "off", but what's so and the button that ends it. */}
+      {(reached || paused) && (
+        <Rows data="pause">
+          {paused ? (
+            <ActionRow data="pause" icon={Moon} title={`Off ${muteEnd(paused, now)}`} line="It all waits in the bell" cta="Turn on" action={() => save({ notify: { pause: false } }, "Notifications are back", { notify: { pause: true } })} />
+          ) : (
+            <ToggleRow data="pause" icon={Moon} title="All off until morning" on={false} disabled={!p} onChange={() => void save({ notify: { pause: true } }, "Nothing buzzes until morning. It all waits in the bell", { notify: { pause: false } })} />
+          )}
+        </Rows>
+      )}
 
       <section>
-        <RowsHead>{reached || !p ? "What you get" : "What you'd get, once they're on"}</RowsHead>
-        <Rows data="kinds" className={reached || !p ? "" : "opacity-60 saturate-0"}>
+        <RowsHead>{!asleep ? "What you get" : "What you'd get, once they're on"}</RowsHead>
+        <Rows data="kinds" asleep={asleep}>
           {KINDS.filter((k) => !k.couch || !solo).map((k) => (
             <ToggleRow
               key={k.id}
@@ -152,7 +158,7 @@ export function NotifyPage({ page, p, home, save, solo, phone, setPhone }: { pag
       {shows.length > 0 && (
         <section>
           <RowsHead>From each show</RowsHead>
-          <Rows data="shows" className={reached || !p ? "" : "opacity-60 saturate-0"}>
+          <Rows data="shows" asleep={asleep}>
             {shows.map((s) => {
               const x = muted.get(s.show.id);
               const until = x?.muted && x.muted !== "forever" ? muteEnd(x.muted, now) : null;
@@ -172,6 +178,13 @@ export function NotifyPage({ page, p, home, save, solo, phone, setPhone }: { pag
             })}
           </Rows>
         </section>
+      )}
+
+      {/* This phone's buzz while a watch along is open: only where a phone can. */}
+      {canBuzz && (
+        <Rows data="buzz">
+          <ToggleRow data="watch-buzz" icon={Vibrate} title="Vibrate in a watch along" on={buzz} onChange={setBuzzOn} />
+        </Rows>
       )}
 
       <InstallSheet open={sheet === "install"} onOpenChange={(o) => !o && setSheet(null)} />

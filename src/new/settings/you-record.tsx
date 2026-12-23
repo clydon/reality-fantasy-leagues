@@ -24,8 +24,10 @@ function Place({ rank, won }: { rank: string | null; won?: boolean }) {
   return <span className={`type-num text-num italic leading-none ${won ? "text-accent-2" : ""}`}>{place(rank)}</span>;
 }
 
-function GameRow({ g }: { g: Game }) {
-  return <ValueRow data={`game-${g.leagueId}`} mark={<Place rank={g.rank} won={g.ended && isFirst(g)} />} title={g.name || g.gameName} value={g.points != null ? `${g.points} ${g.points === 1 ? "point" : "points"}` : g.of > 1 ? `of ${g.of}` : null} href={paths.gamePage(g.seasonId, g.leagueId)} />;
+/** A game: your place, its name, out of how many and (away from its season's own heading) whose season, your points. */
+function GameRow({ g, season }: { g: Game; season?: boolean }) {
+  const line = [season ? g.label : null, g.of > 1 ? `${g.of} playing` : "Just you"].filter(Boolean).join(" · ");
+  return <ValueRow data={`game-${g.leagueId}`} mark={<Place rank={g.rank} won={g.ended && isFirst(g)} />} title={g.name || g.gameName} line={line} value={g.points != null ? `${g.points} ${g.points === 1 ? "point" : "points"}` : null} href={paths.gamePage(g.seasonId, g.leagueId)} />;
 }
 
 export function RecordPage({ page, hub, me }: { page: Page; hub: CouchHub | undefined; me: string }) {
@@ -48,6 +50,8 @@ function Record({ hub, me }: { hub: CouchHub; me: string }) {
   const h2h = hub.rankings?.h2h ?? [];
   return (
     <>
+      {/* No wins is already the 0 on your page: said again only where there'd be nothing else to say. */}
+      {(wins.length > 0 || !hub.games.length) && (
       <section data-record-wins={wins.length}>
         <Rows data="wins">
           {wins.length ? (
@@ -57,6 +61,7 @@ function Record({ hub, me }: { hub: CouchHub; me: string }) {
           )}
         </Rows>
       </section>
+      )}
 
       {seasons.map((s) => (
         <section key={s.label} data-record-season={s.label}>
@@ -74,7 +79,7 @@ function Record({ hub, me }: { hub: CouchHub; me: string }) {
           <RowsHead>Playing now</RowsHead>
           <Rows data="now">
             {on.map((g) => (
-              <GameRow key={g.leagueId} g={g} />
+              <GameRow key={g.leagueId} g={g} season />
             ))}
           </Rows>
         </section>
@@ -82,7 +87,7 @@ function Record({ hub, me }: { hub: CouchHub; me: string }) {
 
       {h2h.length > 0 && (
         <section>
-          <RowsHead>You against each of them, so far</RowsHead>
+          <RowsHead>You against each of them{on.length ? ", so far" : ""}</RowsHead>
           <Rows data="h2h">
             {h2h.map((h) => (
               <FactRow

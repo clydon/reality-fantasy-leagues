@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState, type ReactNode } from "react";
-import { ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, type LucideIcon } from "lucide-react";
 import { NavLink } from "../nav";
 import { BusyBits, useAction } from "../ui/busy";
 import { Switch } from "./controls";
@@ -16,18 +16,19 @@ import { Switch } from "./controls";
 // (BellMark, EyeMark, BoardMark) are drawn as things stand: a bell with its line through it, an eye shut, a scoreboard covered. With less
 // motion asked for, the same states, at once (new.css).
 
-/** A panel of rows. `flat`: on a sheet, which is the panel. */
-export function Rows({ children, data, flat, className = "" }: { children: ReactNode; data?: string; flat?: boolean; className?: string }) {
+/** A panel of rows. `flat`: on a sheet, which is the panel. `asleep`: nothing here reaches you for now, so its switches lose their colour
+ *  and its words step back, still readable: they can all still be set. */
+export function Rows({ children, data, flat, asleep, className = "" }: { children: ReactNode; data?: string; flat?: boolean; asleep?: boolean; className?: string }) {
   return (
-    <div data-rows={data} className={`overflow-hidden ${flat ? "-mx-3.5" : "rounded-[6px] bg-card"} ${className}`}>
+    <div data-rows={data} data-asleep={asleep || undefined} className={`overflow-hidden ${flat ? "-mx-3.5" : "rounded-[6px] bg-card"} ${asleep ? "text-muted-foreground [&_[data-switch]]:opacity-45 [&_[data-switch]]:saturate-0" : ""} ${className}`}>
       {children}
     </div>
   );
 }
 
 /** A few words over a panel, only on a page of a row's own, where two panels need telling apart. */
-export function RowsHead({ children }: { children: ReactNode }) {
-  return <h2 className="mb-2 px-3.5 text-detail font-semibold text-muted-foreground">{children}</h2>;
+export function RowsHead({ children, flat }: { children: ReactNode; flat?: boolean }) {
+  return <h2 className={`mb-2 ${flat ? "" : "px-3.5"} text-detail font-semibold text-muted-foreground`}>{children}</h2>;
 }
 
 interface RowProps {
@@ -42,12 +43,14 @@ interface RowProps {
   /** A dot: something here waits on you. */
   due?: boolean;
   leave?: boolean;
+  /** The row is one thing to press, and this is its button: what puts right how it stands ("Turn on"). */
+  cta?: string;
   data?: string;
 }
 
 const ROW = "nd-press group/row relative flex min-h-[54px] w-full items-center gap-3 px-3.5 text-left";
 
-function Body({ icon: Icon, mark, title, value, line, due, leave, end }: RowProps & { end?: ReactNode }) {
+function Body({ icon: Icon, mark, title, value, line, due, leave, cta, end }: RowProps & { end?: ReactNode }) {
   return (
     <>
       {(Icon || mark) && (
@@ -57,11 +60,13 @@ function Body({ icon: Icon, mark, title, value, line, due, leave, end }: RowProp
       )}
       {/* The hairline starts at the words, as every list of settings draws it: the icons stand in one clear column. */}
       <span className="flex min-h-[54px] min-w-0 flex-1 items-center gap-2.5 border-t border-border py-1.5 group-first/row:border-t-0">
-        <span className="min-w-0 flex-1">
+        {/* The words keep at least their longest one whole; a long value gives way first (a phone set to larger text). */}
+        <span className="min-w-min flex-1">
           <span className={`block text-body leading-snug ${leave ? "font-semibold text-live" : "font-medium"}`}>{title}</span>
           {line && <small className="mt-0.5 block text-detail leading-snug text-pretty text-muted-foreground">{line}</small>}
         </span>
         {value != null && <Swap value={value} />}
+        {cta && <span className="flex h-9 flex-none items-center rounded-[3px] bg-foreground px-3 text-body-small font-bold text-background">{cta}</span>}
         {due && <i className="size-2.5 flex-none rounded-full bg-chyron" aria-label="Needs you" />}
         {end}
       </span>
@@ -80,9 +85,10 @@ export function ActionRow({ action, ...p }: RowProps & { action: () => unknown }
   );
 }
 
-/** A row that opens something, its value beside the chevron. `leave` has no chevron: it asks, it doesn't open. */
-export function ValueRow({ href, onClick, busy, ...p }: RowProps & { href?: string; onClick?: () => void; busy?: boolean }) {
-  const end = p.leave ? null : <ChevronRight className="-mr-1 size-[18px] flex-none text-muted-foreground" aria-hidden />;
+/** A row that opens something, its value beside the chevron: to the right for somewhere else, down for a choice in place (`unfolds`, whether
+ *  it's open), which turns over as it opens. `leave` has no chevron: it asks, it doesn't open. */
+export function ValueRow({ href, onClick, busy, unfolds, ...p }: RowProps & { href?: string; onClick?: () => void; busy?: boolean; unfolds?: boolean }) {
+  const end = p.leave ? null : unfolds !== undefined ? <ChevronDown className={`-mr-1 size-[18px] flex-none text-muted-foreground transition-transform motion-reduce:transition-none ${unfolds ? "rotate-180" : ""}`} aria-hidden /> : <ChevronRight className="-mr-1 size-[18px] flex-none text-muted-foreground" aria-hidden />;
   if (href)
     return (
       <NavLink href={href} data-row={p.data} className={ROW}>
@@ -90,7 +96,7 @@ export function ValueRow({ href, onClick, busy, ...p }: RowProps & { href?: stri
       </NavLink>
     );
   return (
-    <button type="button" data-row={p.data} disabled={busy} onClick={onClick} className={ROW}>
+    <button type="button" data-row={p.data} disabled={busy} aria-expanded={unfolds} onClick={onClick} className={ROW}>
       <Body {...p} end={end} />
     </button>
   );
@@ -133,7 +139,7 @@ export function Swap({ value, className = "" }: { value: string; className?: str
     setNow(value);
   }
   return (
-    <span data-row-value className={`relative grid max-w-[60%] flex-none justify-items-end overflow-hidden text-right text-row text-muted-foreground ${className}`}>
+    <span data-row-value className={`relative grid min-w-0 max-w-[60%] justify-items-end overflow-hidden text-right text-row text-muted-foreground ${className}`}>
       {was !== null && (
         <span aria-hidden key={`was-${was}`} className="nd-swap-out col-start-1 row-start-1 truncate" onAnimationEnd={() => setWas(null)}>
           {was}

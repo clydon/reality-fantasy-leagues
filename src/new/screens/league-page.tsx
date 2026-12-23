@@ -171,7 +171,7 @@ export function LeagueFrame({ league, children }: { league: string; children: Re
       <OptionsSheet open={options} onOpenChange={setOptions} name={name} cover={art ? <ShowArt seasonId={`league-options-${league}`} artUrl={art.src} name={name} position={art.position} bare className="size-full" /> : undefined}>
         <Rows flat data="league">
           <ToggleRow data="follow" icon={Star} title={`Follow ${theLeague(name)}`} on={f.on} disabled={!f.ready || f.busy} onChange={() => void f.toggle()} />
-          <ValueRow data="picture" icon={ImageIcon} title="Its picture" onClick={() => (setOptions(false), settings.show())} />
+          <ValueRow data="picture" icon={ImageIcon} title="Change the picture" onClick={() => (setOptions(false), settings.show())} />
         </Rows>
       </OptionsSheet>
       <LeagueSettingsPage league={league} name={name} now={now} />

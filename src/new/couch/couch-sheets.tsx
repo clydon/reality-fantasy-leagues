@@ -317,7 +317,7 @@ function DetailsSheet({ couchId, onOpenChange }: { couchId: string | null; onOpe
           <Tiles>
             <Tile data="invite" icon={UserPlus} label="Invite" onClick={() => openCouchSheet({ kind: "invite", couchId: couch.id })} />
             {couch.yourRole === "owner" && <Tile data="rename" icon={PenLine} label="Rename" onClick={() => openCouchSheet({ kind: "rename", couchId: couch.id })} />}
-            <Tile data="switch" icon={(home?.couches.length ?? 1) > 1 ? Repeat : Plus} label={(home?.couches.length ?? 1) > 1 ? "Switch couch" : "Join or start"} onClick={() => openCouchSheet({ kind: "switch" })} />
+            <Tile data="switch" icon={(home?.couches.length ?? 1) > 1 ? Repeat : Plus} label={(home?.couches.length ?? 1) > 1 ? "Switch couch" : "Another couch"} onClick={() => openCouchSheet({ kind: "switch" })} />
           </Tiles>
           <Rows flat data="couch">
             <CouchChatRow couchId={couch.id} couchName={couch.name} />

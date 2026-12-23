@@ -37,7 +37,7 @@ export function CouchChatRow({ couchId, couchName }: { couchId: string; couchNam
   };
   return (
     <div data-couch-chat={mine ?? "default"}>
-      <ValueRow data="couch-chat" mark={<BellMark off={now === "off"} />} title="Chat notifications" value={own.data ? WORDS[now] : "…"} onClick={() => setOpen(!open)} />
+      <ValueRow data="couch-chat" mark={<BellMark off={now === "off"} />} title="Chat notifications" value={own.data ? WORDS[now] : null} unfolds={open} onClick={() => setOpen(!open)} />
       {open && own.data && (
         <Under data="couch-chat">
           <Segmented<Pick>

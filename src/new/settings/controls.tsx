@@ -98,7 +98,7 @@ export function Segmented<T extends string>({
           {...attrs(o.id)}
           disabled={disabled}
           onClick={() => value !== o.id && onPick(o.id)}
-          className={`nd-press flex min-w-0 flex-1 flex-col items-center justify-center rounded-[2px] px-1 text-center text-body-small font-bold leading-tight transition-colors ${o.sub ? "h-[54px] gap-0.5" : "h-11"} ${value === o.id ? "chosen" : "text-muted-foreground"}`}
+          className={`nd-press flex min-w-0 flex-1 flex-col items-center justify-center rounded-[2px] px-0.5 text-center text-body-small font-bold leading-tight transition-colors ${o.sub ? "h-[54px] gap-0.5" : "h-11"} ${value === o.id ? "chosen" : "text-muted-foreground"}`}
         >
           <span className="max-w-full truncate">{o.title}</span>
           {o.sub && <small className="text-[12px] font-medium">{o.sub}</small>}

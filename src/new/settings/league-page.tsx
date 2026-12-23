@@ -3,7 +3,7 @@
 // A league's settings for you (docs/design-round/league-art-spec.md, -first-view.md and -check.md; the user, 2026-11-23: "Allow this
 // to be set by user in settings", the gear they chose over a picture icon, then "per user but me as the admin can set it for
 // everyone… everyone in my couch sees art without action on their end, if they want to change it they can", and uploads): the page
-// behind Its picture on the league's ⋯, pushed over the league (`?page=you`). One section for now, Art. Each choice is your own band, as Your shows will show it, in that art, so you choose by
+// behind Change the picture on the league's ⋯, pushed over the league (`?page=you`). One section for now, Art. Each choice is your own band, as Your shows will show it, in that art, so you choose by
 // seeing the result: the couch's pick when it's someone's picture (choosing it follows the couch), your own picture, then the app's
 // photos (league-art.ts). The one in use is ringed and says so, and whose pick it is when it's the couch's. A tap saves at once, with
 // Undo. Under them, your own picture: upload, replace or remove (removing asks first: Undo can't bring it back).
@@ -31,7 +31,7 @@ export function LeagueSettingsPage({ league, name, now }: { league: string; name
   const page = useLeagueSettings();
   const { data: home } = useHome();
   return (
-    <PushedPage open={page.open} onClose={page.close} title="Its picture" back={name}>
+    <PushedPage open={page.open} onClose={page.close} title="Change the picture" back={name}>
       <div data-league-settings={league} className="pb-12">
         {page.open && home && <ArtSection home={home} league={league} name={name} now={now} />}
       </div>
