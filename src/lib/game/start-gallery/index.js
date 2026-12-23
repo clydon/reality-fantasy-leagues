@@ -21,6 +21,7 @@
 const S = { ...require('../game-spec/schema.js'), ...require('../game-spec/answers.js') };
 const { describeSpec } = require('../game-spec/describe.js');
 const R = require('../game-spec/roll.js');
+const { noScreen } = require('./no-screen.js');
 // Round e3b: a bank's arithmetic (bankExample's numbers) is the wallet's.
 const Wallet = require('../wallet/index.js');
 /** A waiver feel's name, as Manage this game says it (settings Round 0's names; backstage-games.ts FEEL_NAMES). */
@@ -112,6 +113,11 @@ function check(spec, pg) {
   if (!problems.length) {
     const small = couchProblem(spec, pg);
     if (small) problems = [small];
+  }
+  // What nobody could play once it's made (no-screen.js): never a new game.
+  if (!problems.length) {
+    const none = noScreen(spec);
+    if (none) problems = [none.why];
   }
   const waits = problems.length ? [] : S.specWaitsFor(spec).map((w) => w.problem || w.step || String(w));
   const type = !problems.length && !waits.length ? S.typeOf(spec) : null;
@@ -481,6 +487,7 @@ function galleryFor(page, span) {
   const season = span || { from: pg.from, to: null };
   const next = { from: pg.from, to: pg.from };
   return BASES.map((b) => {
+    if (b.noScreen) return { id: b.id, state: 'off', why: b.noScreen };
     if (b.coming) return { id: b.id, state: 'coming', why: `Coming: ${b.coming}` };
     if (!b.spec) return { id: b.id, state: 'needs', why: b.needs ? `Needs ${b.needs}` : 'Needs its own setup' };
     const spec = baseSpec(b, b.len === '1 episode' ? next : season, pg);
@@ -578,6 +585,8 @@ const room = (key, def) => ({
 // ---------- the changes ----------
 
 const SEASON_SPAN = (s) => (isObj(s.span) ? s.span : null);
+/** A game whose redraft waits for somebody's word (no-screen.js). */
+const askedChange = (s) => ['maker', 'vote'].includes(pathGet(s, 'extras.changes.ok'));
 const toEnd = (s) => isObj(s.span) && s.span.to === null;
 const lengthOf = (s, pg) => {
   const sp = SEASON_SPAN(s) || {};
@@ -605,7 +614,8 @@ const plainRank = (s) => dropRank(s.rank, 'by', 'race', 'cut', 'playoffs', 'odd'
  * Every change. Each: its id, row, name, line (its effect, in plain words), an icon word, whether it fits this game (null, or why
  * not), whether this game has it (on), how it's made (apply, with its controls on their defaults), how it's taken off (off), its
  * controls, the VOCAB values it sets by itself (homes; a control's options name the rest), and `coming` for one the engine doesn't
- * make yet. Controls run in the order people change them; `more` ones sit under More options.
+ * make yet. Controls run in the order people change them; `more` ones sit under More options. `kept` (a change's, or a control's test of
+ * the game) is for one with no screen for its next move yet (no-screen.js): shown only on a game that already has it.
  */
 const CHANGES = [
   // ---- Who's playing ----
@@ -622,7 +632,7 @@ const CHANGES = [
     off: (s) => ({ ...s, rank: dropRank(s.rank, 'teams') }),
     controls: [
       stepper('of', 'How many teams', [2, S.MAX_PLAYER_TEAMS], 2, field('rank.teams.of', 2)),
-      segment('made', 'Teams are', 'rank.teams.made', [['draw', 'Drawn at the start', 'Seeded at random, said to everyone'], ['choose', 'Chosen', 'Each of you picks a team before it starts']], S.TEAMS.made, field('rank.teams.made', S.TEAMS.made)),
+      segment('made', 'Teams are', 'rank.teams.made', [['draw', 'Drawn at the start', 'Seeded at random, said to everyone'], ['choose', 'Chosen', 'Each of you picks a team before it starts']], S.TEAMS.made, { ...field('rank.teams.made', S.TEAMS.made), kept: (s) => pathGet(s, 'rank.teams.made') === 'choose' }),
       segment('score', "A team's points", 'rank.teams.score', [['mean', 'Their average', 'Fair whatever the team sizes'], ['sum', 'Added up', 'A bigger team scores more']], S.TEAMS.score, field('rank.teams.score', S.TEAMS.score)),
       segment('unplaced', 'Someone on no team', 'rank.teams.unplaced', [['smallest', 'Onto the smallest team'], ['none', 'Plays for nobody']], S.TEAMS.unplaced, field('rank.teams.unplaced', S.TEAMS.unplaced), true),
       text('names', "Teams' names", S.MAX_TEAM_NAME, null, field('rank.teams.names', null), true),
@@ -1083,7 +1093,7 @@ const CHANGES = [
     ],
   },
   {
-    id: 'keepers', row: 'play', kinds: ['draft'], name: 'Keepers', line: "Keep some of last season's team", icon: 'keep',
+    id: 'keepers', row: 'play', kept: true, kinds: ['draft'], name: 'Keepers', line: "Keep some of last season's team", icon: 'keep',
     needs: 'a game on this couch last season',
     fits: (s, pg) => fitsOr(isDraft(s) && pg.lastSeason, "Keepers need this couch's game on the show's last season"),
     on: (s) => isDraft(s) && isObj(s.get.keep),
@@ -1352,7 +1362,7 @@ const CHANGES = [
     ],
   },
   {
-    id: 'host', row: 'twists', kinds: ['questions'], name: 'Rotating host', line: 'Each episode one of you sets the questions', icon: 'mic',
+    id: 'host', row: 'twists', kept: true, kinds: ['questions'], name: 'Rotating host', line: 'Each episode one of you sets the questions', icon: 'mic',
     homes: { 'card.from': ['host'] },
     fits: (s, pg) => needCouch(2, pg, 'A rotating host') || fitsOr(isQuestions(s) && pg.moments.length >= 2, 'A host needs moments to choose from'),
     on: (s) => isObj(s.card) && s.card.from === 'host',
@@ -1465,8 +1475,8 @@ const CHANGES = [
         options: [['teams-formed', 'Teams are formed'], ['pairs-formed', 'Pairs are formed'], ['split-into-individuals', 'Everyone plays alone'], ['merge', 'The merge'], ['swap', 'A swap'], ['swap-all', 'A swap that changes every tribe'], ['newcomer', 'Someone new arrives'], ['new-phase', 'A new stage starts']],
         read: (s) => { const st = Array.isArray(s.stages) && s.stages.find((x) => isObj(x.on)); return st && Array.isArray(st.on.change) ? st.on.change : S.ON_CHANGE.change; },
         write: (s, v) => ({ ...s, stages: s.stages.map((x) => (isObj(x.on) ? { ...x, on: { change: Array.isArray(v) ? v : [v], again: true } } : x)) }) },
-      segment('ok', 'A change is taken', 'extras.changes.ok', [['auto', 'By itself, with Undo'], ['maker', 'When I say so'], ['vote', 'When the couch votes']], S.CHANGES.ok, field('extras.changes.ok', S.CHANGES.ok)),
-      segment('unanswered', 'Nobody answers in time', 'extras.changes.unanswered', [['start', 'It starts anyway'], ['carry-on', 'The old teams carry on']], S.CHANGES.unanswered, field('extras.changes.unanswered', S.CHANGES.unanswered), true),
+      segment('ok', 'A change is taken', 'extras.changes.ok', [['auto', 'By itself, with Undo'], ['maker', 'When I say so'], ['vote', 'When the couch votes']], S.CHANGES.ok, { ...field('extras.changes.ok', S.CHANGES.ok), kept: askedChange }),
+      segment('unanswered', 'Nobody answers in time', 'extras.changes.unanswered', [['start', 'It starts anyway'], ['carry-on', 'The old teams carry on']], S.CHANGES.unanswered, { ...field('extras.changes.unanswered', S.CHANGES.unanswered), kept: askedChange }, true),
     ],
   },
   {
@@ -1993,7 +2003,7 @@ function fitToLimits(spec, pg) {
 /** A row's changes for this game: each with whether it's on, whether it fits (null, or why not), and its controls' values. */
 function changeStates(spec, row, pg) {
   const kind = kindOf(spec);
-  return CHANGES.filter((c) => c.row === row && (!c.kinds || c.kinds.includes(kind)) && (!c.sport || (pg && pg.sport))).map((c) => {
+  return CHANGES.filter((c) => c.row === row && (!c.kinds || c.kinds.includes(kind)) && (!c.sport || (pg && pg.sport)) && (!c.kept || c.on(spec, pg))).map((c) => {
     const on = !!(c.on && c.on(spec, pg));
     let why = c.coming ? (c.coming === 'later' ? 'Coming' : `Coming (${c.coming})`) : null;
     if (!why && !on && c.fits) why = c.fits(spec, pg) || null;
@@ -2004,7 +2014,7 @@ function changeStates(spec, row, pg) {
     if (!why && !on && !c.apply && !c.sheet && !c.start) why = null;
     // B0: a control a limit of this couch or cast holds says so (limitsFor): its max, and why under its label.
     const lim = limitsFor(spec, pg);
-    const controls = (c.controls || []).filter((k) => !k.when || (on && k.when(spec, pg))).map((k) => ({ ...k, value: on ? k.read(spec, pg) : k.def, ...(k.optionsFor ? { options: k.optionsFor(pg, spec) } : {}), ...(lim[`${c.id}.${k.id}`] ? { limit: lim[`${c.id}.${k.id}`] } : {}) }));
+    const controls = (c.controls || []).filter((k) => (!k.when || (on && k.when(spec, pg))) && (!k.kept || (on && k.kept(spec)))).map((k) => ({ ...k, value: on ? k.read(spec, pg) : k.def, ...(k.optionsFor ? { options: k.optionsFor(pg, spec) } : {}), ...(lim[`${c.id}.${k.id}`] ? { limit: lim[`${c.id}.${k.id}`] } : {}) }));
     return { id: c.id, name: c.name, line: c.line, icon: c.icon, on, why, coming: c.coming || null, sheet: c.sheet || null, start: c.start || null, controls };
   });
 }
@@ -2088,7 +2098,7 @@ function homesOf() {
     for (const k of c.controls || []) if (k.vocab) for (const [v] of k.options) add(k.vocab, String(v), c.row, c.id, k.id);
   }
   for (const k of QUESTION_CONTROLS) if (k.vocab) for (const [v] of k.options) add(k.vocab, String(v), 'play', 'addq', k.id);
-  // B0: your own question (ownQuestion) is Add a question's too: the couch's word settles it.
+  // B0: your own question (ownQuestion) is Add a question's too. The couch's word settles it, once there's a screen to say it (no-screen.js).
   add('ask.settle', 'couch', 'play', 'addq', 'own');
   for (const q of QUESTION_KINDS) {
     add('ask.answer', q.answer, 'play', 'addq', q.id);

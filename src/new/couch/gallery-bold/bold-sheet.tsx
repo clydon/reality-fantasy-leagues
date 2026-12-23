@@ -30,7 +30,7 @@ import { DraftControl, type Setting } from "./draft-control";
 import { bidsOn, draftLine } from "./draft-words";
 import { FoldedQuestion } from "./open-fold";
 import { ASK_FIRST, OWN_MOMENTS, plainStart, SUGGESTED_MOMENTS, TRY_IT } from "./flags";
-import { AddButton, AddQuestionBody, Group, NEW_OWN, Opened, OwnQuestionBody, ownOptions, PartLabel, QuestionList, QuestionSetup, Row, SettleLine, Stepper, kindOfQuestion, type OwnDraft } from "./setup";
+import { AddButton, AddQuestionBody, canOwn, Group, Opened, ownDraftOf, OwnQuestionBody, ownOptions, PartLabel, QuestionList, QuestionSetup, Row, SettleLine, Stepper, kindOfQuestion, type OwnDraft } from "./setup";
 import type { CastStats } from "@/lib/game/cast-stats";
 import { Pictogram } from "./icons";
 import { ChipRow, ChoiceSquare, ControlView, FOCUS, Label, OptionCard, PICKED, QuestionHead, StartBar, StatTable, Timeline } from "./parts";
@@ -444,7 +444,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   };
   const [game, setGame] = useState<Game | null>(null);
   // Your own question as it's written (a-own), kept while you go a level down and come Back.
-  const [ownDraft, setOwnDraft] = useState<OwnDraft>(NEW_OWN);
+  const [ownDraft, setOwnDraft] = useState<OwnDraft>(() => ownDraftOf("", input));
   // The season's stats as far as you've seen them (the line's last five; Add a question's faces): never past your mark.
   const stats = useSeasonStats(input.seasonId, input.couch.id, null, !sport).data as CastStats | undefined;
   const faces = useMemo(() => ((stats?.cast ?? []) as CastStats["cast"]).filter((c) => c.out == null || c.finish).sort((x, y) => Number(!!y.photo) - Number(!!x.photo)).map((c) => ({ name: c.first, photo: c.photo })), [stats]);
@@ -817,12 +817,13 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   };
   /** Your own (the last square, every door): its own screen, a-own, with who settles it said before Start. */
   const openOwn = () => {
+    if (!canOwn(input)) return;
     const h = ownHost();
     if (!h) return toast.quiet(`Your own question needs a game of questions on ${input.label}`);
     // A show's follows How long once it's set (askedRun), as a tile does.
     const g = gameFor(h.b, h.spec, !sport && howLong ? undefined : ((h.spec.span as Span | undefined) ?? undefined));
     if (!g) return;
-    setOwnDraft(NEW_OWN);
+    setOwnDraft(ownDraftOf("", input));
     setGame({ ...g, name: "Your own question" });
     push({ k: "ownq", mode: "new" });
   };
@@ -1440,7 +1441,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         input={input}
         people={faces}
         onOwn={(words) => {
-          setOwnDraft({ ...NEW_OWN, words });
+          setOwnDraft(ownDraftOf(words, input));
           swap({ k: "ownq", mode: "add" });
         }}
         onKind={addKind}
@@ -1449,8 +1450,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   } else if (game && level.k === "ownq") {
     // Your own question (a-own): the words, answered with, who settles it said before Start (decisions 4, 25 to 27).
     const r = gm.ownQuestion(ownDraft.words, ownOptions(ownDraft), pg);
-    const why = ownDraft.words.trim().length < 3 ? "Say your question first" : r.why;
-    const ownBody = <OwnQuestionBody draft={ownDraft} setDraft={setOwnDraft} input={input} alone={aloneIn(game, input)} why={r.question ? null : why} />;
+    const why = ownDraft.words.trim().length < 3 ? "Say your question first" : ownDraft.by === "research" && !ownDraft.moment ? "Say what it's about" : r.why;
+    const ownBody = <OwnQuestionBody draft={ownDraft} setDraft={setOwnDraft} input={input} alone={aloneIn(game, input)} why={r.question || !ownDraft.moment ? null : why} />;
     title = "Your own question";
     if (level.mode === "new") {
       subtitle = `${input.label} · ${sportSay(input, stretchLine(game.span, input))}`;

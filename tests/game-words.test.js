@@ -6,6 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const W = require("../src/lib/game/game-words/index.js");
 const S = require("../src/lib/game/game-spec/index.js");
+const { noScreen } = require("../src/lib/game/start-gallery/no-screen.js");
 const B = require("./fixtures/game-words/bank.js");
 
 const survivor = { show: "Survivor", season: 51, rulebook: "survivor" };
@@ -256,7 +257,8 @@ test("every request the engine plays, drafted ideally, comes back the same game:
   let n = 0;
   for (const row of B.requests()) {
     const ctx = B.ctxOf(row.page);
-    if (!row.spec || !ctx || S.specProblems(row.spec, ctx).length || S.specWaitsFor(row.spec).length) continue;
+    // (One the app has no screen for yet comes back without it: tests/no-screen.test.js.)
+    if (!row.spec || !ctx || S.specProblems(row.spec, ctx).length || S.specWaitsFor(row.spec).length || noScreen(row.spec)) continue;
     n++;
     const r = W.checkAnswer(JSON.stringify(B.idealDraft(row)), B.checkOpts(row.page, row.words, ctx));
     assert.equal(r.state, "game", `${row.id}: ${JSON.stringify({ ask: r.ask, dropped: r.dropped, fixed: r.fixed })}`);

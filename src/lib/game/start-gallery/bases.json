@@ -458,6 +458,7 @@
   },
   {
    "id": "keeper",
+   "noScreen": "There's nowhere to choose who you keep yet",
    "cat": "fantasy",
    "name": "Keeper league",
    "aka": [
@@ -1900,6 +1901,7 @@
   },
   {
    "id": "host",
+   "noScreen": "There's nowhere for a host to set the questions yet",
    "cat": "party",
    "name": "Rotating host",
    "aka": [

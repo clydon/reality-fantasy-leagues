@@ -49,8 +49,9 @@ test("your own question: each kind made, playing on Survivor 51, settled by the 
     assert.equal(r.question.own, true);
     assert.ok(r.question.ask.endsWith("?"));
     for (const [k, v] of Object.entries(want)) assert.deepEqual(r.question[k], v, `${words}: ${k}`);
-    const v = C.check(r.spec, pg);
-    assert.ok(v.ok, `${words}: ${v.problems[0] || ""}`);
+    // The engine plays them all; a new game asks only what research can settle, until there's a screen to say what happened on.
+    assert.deepEqual(G.specProblems(r.spec, pg.ctx), [], words);
+    assert.equal(C.check(r.spec, pg).ok, r.question.settle.by !== "couch", words);
   }
   assert.equal(add("x", {}).why, "Say it in a few words");
   assert.match(add("Who wins", { answer: "choice", options: ["One"] }).why, /Two to/);

@@ -141,11 +141,13 @@ test("a tile that can't play here but folds an option that does shows that optio
   }
 });
 
-test("Survivor, The Traitors and The Challenge keep the tiles they had: the fourteen (no secret roles on The Challenge, so no Secret Traitors), no option standing in", () => {
-  assert.deepEqual(tilesOf(show), M.TILES, "Survivor 51");
+// Rotating host waits for a screen its host can set the questions on (start-gallery/no-screen.js).
+const OFFERED = M.TILES.filter((t) => t !== "host");
+test("Survivor, The Traitors and The Challenge keep the tiles they had: thirteen (no secret roles on The Challenge, so no Secret Traitors), no option standing in", () => {
+  assert.deepEqual(tilesOf(show), OFFERED, "Survivor 51");
   for (const id of ["survivor", "traitors", "challenge"]) {
     const r = rulebookFor(id);
-    assert.deepEqual(tilesOf(menuOf(r.blocks, r.aliases)), id === "challenge" ? M.TILES.filter((t) => t !== "traitors") : M.TILES, id);
+    assert.deepEqual(tilesOf(menuOf(r.blocks, r.aliases)), id === "challenge" ? OFFERED.filter((t) => t !== "traitors") : OFFERED, id);
   }
 });
 

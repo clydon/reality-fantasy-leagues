@@ -85,7 +85,7 @@ test("the game they mean isn't built yet, said so: the route keeps it, with the 
   assert.equal(refused, null);
   assert.equal(result.state, "cantYet");
   assert.equal(result.meant.base, "keeper");
-  assert.equal(result.meant.state, "needs");
+  assert.equal(result.meant.state, "coming");
   assert.ok(result.choices.length && result.choices.every((o) => o.state === "plays" && o.spec), "the closest that play now, built");
 });
 
