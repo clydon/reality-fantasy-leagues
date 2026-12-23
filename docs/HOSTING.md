@@ -1202,6 +1202,10 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-23 1:13 AM ET, released on the user's word (43f750d68, gys-43f750d68-x64, migration 0497): release 4.1, the new hub behind each person's switch, catching up as one story, honest odds on football's questions, results for every show somebody watches, Reddit's threads whole for somebody watching later, three sports spoilers gone** ([RELEASE-4.1.md](RELEASE-4.1.md)). Live 59 s after the upload began; no errors in the log; 58 cards made again in 20.1 s; the app holds 275 MB.
+  - **gameyourshow.com/play is live since 1:17 AM** (`caddy.sh --go`; [RELEASE-PLAY.md](RELEASE-PLAY.md)): Caddy hands the files out, the app never hears of it. Nothing links to it. Looked at from outside as a stranger: a question four seconds after opening, asking only its own files and ESPN's.
+  - **The build is 130 MB, 35 more than the last,** because the whole repo is traced into it: a development-only lab (`welcome/guests-lab/night`) reads a file by a path worked out at run time. Harmless (the repo is public, no settings are in it, the disk is 12% full); mended in the next one.
+  - **Look the next day:** the bot asks for about ten older episodes in its first 40 minutes (The Traitors 5's last two, The Traitors 3's 9 and 10, Below Deck 13's); `select * from season_name_asks`; Neon's compute hours.
 - **2026-12-22 (branch `hub`, not released): Channels, the new hub, behind each person's own switch** (docs/PLAN-hub.md slice 1; migration
   0497: two nullable columns and one small trigger on `show_follows`, which fires only when a mark moves). No read added, no query added;
   the home read is a few dates longer.
