@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronRight, X } from "lucide-react";
+import { wonWords } from "@/lib/hub/ended";
 import { useCloseChamp, type CouchHub, type Home, type PlayingGame } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
@@ -53,28 +54,12 @@ export function championOf(home: Home, hub: CouchHub | undefined): Champ | null 
   return out[0] ?? null;
 }
 
-const first = (s: string) => s.split(" ")[0];
 const isYou = (meId: string, w: { userId: string | null }) => w.userId === meId;
-/** Won by nobody alone: two or more level at the top, not a win you share as a couch or a team. */
-const tiedTop = (g: PlayingGame) => !g.together && (g.winners ?? []).length > 1;
 
-/** The title, in caps by its type: your win first ("You won Lineup League and 2 more", every kind of win of yours counted, a tie never),
- *  then your team's, the couch's, a tie of yours ("You and Riley tied in Pool Party"), else the season. */
+/** The title, in caps by its type: how it went for you (lib/hub/ended.ts), else the season. */
 function titleOf(c: Champ, meId: string): { text: string; game: PlayingGame | null } {
-  const mine = c.games.filter((g) => g.won && !g.waiting);
-  const wins = mine.filter((g) => !tiedTop(g));
-  const game = wins.find((g) => !g.together) ?? wins.find((g) => g.together === "team") ?? wins[0] ?? null;
-  if (game) {
-    const who = !game.together ? "You" : game.together === "team" ? "Your team" : "The couch";
-    return { text: `${who} won ${game.name}${wins.length > 1 ? ` and ${wins.length - 1} more` : ""}`, game };
-  }
-  const tied = mine[0];
-  if (tied) {
-    const others = (tied.winners ?? []).filter((w) => !isYou(meId, w)).map((w) => first(w.name));
-    return { text: `You and ${others.length === 1 ? others[0] : `${others.length} more`} tied in ${tied.name}`, game: tied };
-  }
   // Short games over in a season still going never say the season is (part 13).
-  return { text: c.over ? `${c.season} is over` : c.games.length === 1 ? `${c.games[0].name} is over` : "Your games are over", game: null };
+  return wonWords(c.games, meId) ?? { text: c.over ? `${c.season} is over` : c.games.length === 1 ? `${c.games[0].name} is over` : "Your games are over", game: null };
 }
 
 /** Your finish in a game, for the rows' order: a win first, then by place (the chip: "Won", "2nd"), one still waiting on someone last. */

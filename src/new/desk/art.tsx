@@ -3,6 +3,8 @@
 import { useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Check, Crop, Flag, Image as ImageIcon, Lock, Search } from "lucide-react";
 import { CENTRED, cleanArtLink, frameAt, frameLine, frameStyle, frameWindow, UNFRAMED, ZOOMS, type Frame } from "@/lib/art-frame";
+import { behindIt, Picture } from "../hub/channels/stage";
+import "../hub/channels/channels.css";
 import { paths } from "../routes";
 import { Btn, EmptyState } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
@@ -86,6 +88,48 @@ function sourceLine(s: DeskShow, k: ArtFrameKey): ReactNode {
   return "Nothing on TMDB yet · its name on a plain card";
 }
 
+/** The person cut out of the header, in front of the show's name on the new Home (docs/PLAN-hub.md slice 6), as it looks there; and its one
+ *  switch, for a cut-out that came out badly. Our own machine makes them (scripts/show-cuts.js), so a picture new today may have none yet. */
+function InFront({ s, busy, onChange }: { s: DeskShow; busy: boolean; onChange: (on: boolean) => void }) {
+  const { cut, header } = s.art;
+  const [src, frame] = [header.url!, header.frame];
+  const at = frame ? ((f) => f.left + f.width / 2)(frameWindow(frame, 16 / 9, 390 / 640)) : (cut?.to.x ?? 0.5);
+  const url = (side: string) => `/api/shows/${s.id}/cut?side=${side}&v=${cut!.to.v}`;
+  const name = s.name.replace(/\s*\([^)]*\)\s*$/, "");
+  const whole = cut && { top: cut.to.top, cover: cut.to.cover, near: cut.to.v ? url("near") : null, far: cut.to.v ? url("far") : null };
+  const why = behindIt(whole, name);
+  const on = !why && !cut!.off;
+  const line = {
+    none: "Nobody’s been cut out of this picture yet, so the name is in front. It’s made on our own machine, with scripts/show-cuts.js",
+    crowd: "A crowd, with nobody to stand forward: the name is in front",
+    lines: "Its name takes two lines, so it’s in front",
+    edge: "Their head’s at the picture’s edge, so the name is in front",
+    cover: `They’d hide ${Math.round((cut?.to.cover ?? 0) * 100)}% of the name, so it’s in front`,
+    on: "They do, on the new Home. Turn it off if they came out badly",
+    off: "Off: on the new Home the name is in front, whole",
+  }[why ?? (on ? "on" : "off")];
+  return (
+    <div data-art-front={on ? "on" : "off"} className="flex items-center gap-3.5 border-t border-border py-3">
+      <span className="dark relative block h-[150px] w-[118px] flex-none overflow-hidden rounded-[3px] bg-[#06080c] text-white" aria-hidden>
+        <span className="absolute left-0 top-0 block h-[640px] w-[390px] origin-top-left scale-[0.3026]">
+          <Picture key={`${on}|${src}|${at}`} w={{ id: s.id, name, full: name, old: false, poster: null, art: { src, x: at }, cut: cut?.off ? null : whole }} on />
+        </span>
+      </span>
+      <span className="min-w-0 flex-1">
+        <b className="block text-body">In front of its name</b>
+        <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{line}</small>
+        {!why && (
+          <button type="button" role="switch" aria-checked={on} aria-label="The person in front of its name" data-switch="art-front" disabled={busy} onClick={() => onChange(!on)} className="nd-press mt-1 flex min-h-11 items-center disabled:opacity-60">
+            <span className={`relative h-[30px] w-[52px] flex-none rounded-full transition-colors ${on ? "bg-foreground" : "bg-secondary"}`}>
+              <i className={`absolute top-[3px] size-6 rounded-full transition-[left] ${on ? "left-[25px] bg-background" : "left-[3px] bg-muted-foreground"}`} />
+            </span>
+          </button>
+        )}
+      </span>
+    </div>
+  );
+}
+
 const Loading = () => <div aria-busy className="mx-4 mt-6 h-64 animate-pulse rounded-[4px] bg-card" />;
 
 export function ArtPage({ id }: { id: string }) {
@@ -118,6 +162,7 @@ export function ArtPage({ id }: { id: string }) {
   const any = !!(a.header.url || a.cards.url);
   const linked = a.header.source === "link" ? "Its header from a link" : a.cards.source === "link" ? "Its cards from a link" : null;
   const chosen = a.header.source === "chosen" || a.cards.source === "chosen";
+  const sport = s.kind === "sport";
   const frame = (k: ArtFrameKey) => {
     const d = drawnOf(s, k);
     return (
@@ -126,6 +171,7 @@ export function ArtPage({ id }: { id: string }) {
         {k === "header" && !a.header.url && a.cards.url && <p className="mb-1 text-detail leading-snug text-muted-foreground">No header of its own yet: its page and Up next show its cards&apos; art.</p>}
         <div className="border-b border-border">
           <DeskRow data={`art-${k}-source`} onClick={() => setSheet({ k, what: "source" })} lead={<IconLead icon={ImageIcon} />} title="Where it's from" line={sourceLine(s, k)} />
+          {k === "header" && a.header.url && !sport && <InFront s={s} busy={busy} onChange={(cut) => void go({ cut })} />}
           {a[k].url && (
             <DeskRow data={`art-${k}-frame`} onClick={() => setSheet({ k, what: "frame" })} lead={<IconLead icon={Crop} />} title="Framing" line={frameLine(a[k].frame ?? UNFRAMED[k])} />
           )}
@@ -133,7 +179,6 @@ export function ArtPage({ id }: { id: string }) {
       </Section>
     );
   };
-  const sport = s.kind === "sport";
   return (
     <div className="pb-16" data-desk-art={a.off ? "off" : any ? "on" : "none"}>
       <DeskHeader title="Art" back={{ label: s.name, href: paths.deskItem("show", id) }} name="Art and photos" />

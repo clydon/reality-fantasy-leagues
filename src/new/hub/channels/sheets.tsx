@@ -3,7 +3,7 @@
 // Channels' sheets (docs/design-round/hub-channels.md): everyone on one show, and the shelf of finished seasons.
 import { memo, useState, type ReactNode } from "react";
 import { ArrowUpRight, BarChart3, ChevronRight } from "lucide-react";
-import { canAsk, factOf, stepAside, type Hub, type Person, type Watch } from "@/lib/hub/channels";
+import { canAsk, canLeave, factOf, stepAside, type Hub, type Note, type Person, type Watch } from "@/lib/hub/channels";
 import { finishedWords } from "@/lib/hub/words";
 import type { Couch, CouchHub } from "../../data";
 import { openCouchSheet } from "../../couch/couch-sheets";
@@ -12,11 +12,12 @@ import { NavLink } from "../../nav";
 import { paths } from "../../routes";
 import { useStatsPage } from "../../show/stats";
 import { Sheet } from "../../ui/sheet";
+import { Between, type Leaving } from "./notes";
 import { Face } from "./parts";
 import { Poster } from "./row";
 import { AskPill, type Asking } from "./talk";
 
-export const WhoSheet = memo(function WhoSheet({ h, hub, couch, id, onClose, asking, seen }: { h: Hub; hub: CouchHub | undefined; couch: Couch | null; id: string | null; onClose: () => void; asking: Asking; /** I've seen the next one of a show I only watch. */ seen: (w: Watch, n: number) => void }) {
+export const WhoSheet = memo(function WhoSheet({ h, hub, couch, id, onClose, asking, seen, leave, read }: { leave: (x: Leaving) => void; read: (x: Note) => void; h: Hub; hub: CouchHub | undefined; couch: Couch | null; id: string | null; onClose: () => void; asking: Asking; /** I've seen the next one of a show I only watch. */ seen: (w: Watch, n: number) => void }) {
   // The show it was opened on stays in it as it goes.
   const [last, setLast] = useState(id);
   if (id && id !== last) setLast(id);
@@ -24,22 +25,25 @@ export const WhoSheet = memo(function WhoSheet({ h, hub, couch, id, onClose, ask
   const n = w?.who.length ?? 0;
   return (
     <Sheet open={!!id} onOpenChange={(o) => !o && onClose()} title={w?.name ?? ""} subtitle={w ? `${n === 1 ? "One of you" : `${n} of you`} on it, ${w.out} of ${w.total} out` : ""}>
-      {w && <Who h={h} hub={hub} couch={couch} w={w} close={onClose} asking={asking} seen={seen} />}
+      {w && <Who h={h} hub={hub} couch={couch} w={w} close={onClose} asking={asking} seen={seen} leave={leave} read={read} />}
     </Sheet>
   );
 });
 
-/** Everyone on a show, furthest first; a tap opens them, and whoever's seen no more than I have can be asked. (A note is slice 5's.) */
-function Who({ h, hub, couch, w, close, asking, seen }: { h: Hub; hub: CouchHub | undefined; couch: Couch | null; w: Watch; close: () => void; asking: Asking; seen: (w: Watch, n: number) => void }) {
+/** Everyone on a show, furthest first; a tap opens them. Whoever's level with me can be asked; whoever's behind, left a note further on. */
+function Who({ h, hub, couch, w, close, asking, seen, leave, read }: { leave: (x: Leaving) => void; read: (x: Note) => void; h: Hub; hub: CouchHub | undefined; couch: Couch | null; w: Watch; close: () => void; asking: Asking; seen: (w: Watch, n: number) => void }) {
   const stats = useStatsPage();
-  const game = hub?.games.find((g) => g.seasonId === w.id && !g.archived && (g.fact || g.line));
+  const games = (hub?.games ?? []).filter((g) => g.seasonId === w.id && !g.archived && (g.fact || g.line)).sort((a, b) => Number(!!a.ended) - Number(!!b.ended) || (parseInt(a.chip ?? "", 10) || 99) - (parseInt(b.chip ?? "", 10) || 99));
   const me = w.mine;
   // My own row steps me on too, where the channel's bar does it on the spot.
   const act = h.row.find((c) => c.id === w.id)?.act;
   const next = act?.kind === "watch" && !act.seen ? act.n : null;
   const mine = (p: Person) => p.you && next != null;
   const rows = [...w.who].sort((a, b) => b.n - a.n || Number(b.p.you) - Number(a.p.you));
-  const said = (p: Person, n: number) => {
+  const behind = (p: Person, n: number) => canLeave(h.leaves, w, p, n);
+  const said = (p: Person, n: number, away?: boolean) => {
+    // Whoever hasn't been on since the last one came out may well have seen it.
+    if (away) return `${n ? `${w.word} ${n} when last on` : "Not started when last on"}, before ${w.word} ${w.out} came out`;
     if (n === 0) return "Not started";
     const gap = p.you || me == null ? null : n - me;
     const news = h.news.find((x) => x.p.id === p.id && x.w.id === w.id);
@@ -49,7 +53,7 @@ function Who({ h, hub, couch, w, close, asking, seen }: { h: Hub; hub: CouchHub 
     <div>
       <Season w={w} />
       <div className="mt-4">
-        {rows.map(({ p, n }) => (
+        {rows.map(({ p, n, away }) => (
           <div key={p.id} data-who-row={p.id} className="flex items-center gap-3 border-t border-border first:border-t-0">
             <button
               type="button"
@@ -62,25 +66,30 @@ function Who({ h, hub, couch, w, close, asking, seen }: { h: Hub; hub: CouchHub 
               <Face p={p} size={40} ring={p.you ? "you" : "none"} />
               <span className="min-w-0 flex-1">
                 <b className="block text-row font-bold">{p.you ? "You" : p.name}</b>
-                <span className="block text-detail text-muted-foreground">{said(p, n)}</span>
+                <span className="block text-detail text-muted-foreground">{said(p, n, away)}</span>
               </span>
-              {!canAsk(p, w, n) && !mine(p) && <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
+              {!canAsk(p, w, n) && !mine(p) && !behind(p, n) && <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />}
             </button>
             {mine(p) && (
               <button type="button" data-who-seen={next} onClick={() => seen(w, next!)} className={PILL}>
                 I&rsquo;ve seen {w.ep} {next}
               </button>
             )}
-            {canAsk(p, w, n) && <AskPill short a={{ p, w, n }} asking={{ ...asking, ask: (a) => (close(), asking.ask(a)) }} className={PILL} />}
+            {behind(p, n) ? (
+              <button type="button" data-leave={p.id} aria-label={`Leave ${p.name} a note`} onClick={() => (close(), leave({ p, w, n }))} className={PILL}>
+                Leave a note
+              </button>
+            ) : canAsk(p, w, n) && <AskPill short a={{ p, w, n }} asking={{ ...asking, ask: (a) => (close(), asking.ask(a)) }} className={PILL} />}
           </div>
         ))}
       </div>
+      <Between h={h} w={w} couchId={couch?.id ?? null} read={(x) => (close(), read(x))} />
       {/* For whoever wants more than where we are: my place in the game on it, and the season's own numbers, up to my episode. */}
-      {game && (
-        <NavLink href={paths.gamePage(game.seasonId, game.leagueId)} data-who-game className="nd-press mt-2 flex min-h-[60px] items-center gap-3.5 border-t border-border">
+      {games.slice(0, 3).map((game) => (
+        <NavLink key={game.leagueId} href={paths.gamePage(game.seasonId, game.leagueId)} data-who-game className="nd-press mt-2 flex min-h-[60px] items-center gap-3.5 border-t border-border">
           <More icon={<span className="type-num text-num">{game.rank ? ordinal(Number(game.rank.replace(/^T/, ""))) : ""}</span>} title={game.name} line={factOf(game)} />
         </NavLink>
-      )}
+      ))}
       {(me ?? 0) > 0 && (
         <button
           type="button"

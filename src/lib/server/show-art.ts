@@ -20,6 +20,7 @@ import {
   type TmdbImages,
 } from "@/lib/game/show-art";
 import { pool, withLeagueLock } from "./db";
+import { cutFor, type ShowCut, type StoredCut } from "./show-cuts";
 import { episodeGuestCast, ListingsUnavailable, seasonListing, showCast, showListing } from "./listings";
 import { applyApprovedCastToLeagues, seasonCastRows } from "./season-cast";
 
@@ -657,6 +658,8 @@ export interface DeskArt {
   seasons: { id: string; poster: string | null; byHand: boolean }[];
   header: DeskFrame;
   cards: DeskFrame;
+  /** The person cut out of the header for Channels' name (0499): null where our machine hasn't made one of this picture yet. */
+  cut: { off: boolean; crowd: boolean; to: ShowCut } | null;
   /** Each season's cast photos, newest first: how many of its cast have one. */
   photos: { id: string; name: string; number: number; cast: number; with: number }[];
 }
@@ -678,6 +681,7 @@ interface ArtShow {
   art_style: unknown;
   backdrop_style: unknown;
   art_checked_at: Date | null;
+  cut: StoredCut | null;
 }
 interface ArtSeason {
   id: string;
@@ -719,7 +723,7 @@ function cardsOf(s: ArtShow, newest: ArtSeason | undefined, seasons: ArtSeason[]
   return { url, source, frame: frameFor(s.art_style, url, s.art_url), season: season?.name ?? null, held: s.art_by_hand || s.art_link || seasons.some((x) => x.art_by_hand) };
 }
 
-const ART_COLUMNS = "name, tmdb_id, art_url, backdrop_url, art_by_hand, backdrop_by_hand, art_link, art_off, art_style, backdrop_style, art_checked_at";
+const ART_COLUMNS = "name, tmdb_id, art_url, backdrop_url, art_by_hand, backdrop_by_hand, art_link, art_off, art_style, backdrop_style, art_checked_at, cut";
 
 async function artRows(showId: string, db: Pick<PoolClient, "query"> = pool, lock = false): Promise<{ show: ArtShow; seasons: ArtSeason[] }> {
   const { rows } = await db.query(`SELECT ${ART_COLUMNS} FROM shows WHERE id = $1${lock ? " FOR UPDATE" : ""}`, [showId]);
@@ -753,31 +757,42 @@ export async function deskArt(showId: string): Promise<DeskArt> {
     seasons: seasons.map((x) => ({ id: x.id, poster: x.art_url || null, byHand: x.art_by_hand })),
     header: headerOf(s),
     cards: cardsOf(s, seasons[0], seasons),
+    cut: ((to) => (to ? { off: !!s.cut!.off, crowd: s.cut!.crowd, to } : null))(s.art_off ? null : cutFor(s.cut && { ...s.cut, off: false }, s.backdrop_url)),
     photos: seasons.map((x) => ({ id: x.id, name: x.name, number: x.season_number, cast: castOf.get(x.id)?.cast_n ?? 0, with: castOf.get(x.id)?.with_n ?? 0 })),
   };
 }
 
 /** Everything the desk's art changes touch, to put back on Undo (desk-show-art.ts) and to tell whether it moved since. */
 export interface ArtSnapshot {
-  show: Omit<ArtShow, "name" | "tmdb_id" | "art_checked_at"> & { logo_url: string | null };
+  /** `cut_off` only where the person in front of the name is switched off, so a change from before there was a switch still reads as it was. */
+  show: Omit<ArtShow, "name" | "tmdb_id" | "art_checked_at" | "cut"> & { logo_url: string | null; cut_off?: true };
   seasons: [string, string | null, boolean][];
 }
 
 export async function artSnapshot(showId: string, db: Pick<PoolClient, "query"> = pool): Promise<ArtSnapshot> {
   const { rows } = await db.query(
-    "SELECT art_url, backdrop_url, logo_url, art_by_hand, backdrop_by_hand, art_link, art_off, art_style, backdrop_style FROM shows WHERE id = $1",
+    "SELECT art_url, backdrop_url, logo_url, art_by_hand, backdrop_by_hand, art_link, art_off, art_style, backdrop_style, COALESCE((cut->>'off')::boolean, false) AS cut_off FROM shows WHERE id = $1",
     [showId]
   );
   const { rows: seasons } = await db.query("SELECT id, art_url, art_by_hand FROM show_seasons WHERE show_id = $1 ORDER BY id", [showId]);
-  return { show: rows[0], seasons: seasons.map((x) => [x.id, x.art_url, x.art_by_hand]) };
+  const { cut_off, ...show } = rows[0];
+  return { show: { ...show, ...(cut_off ? { cut_off: true as const } : {}) }, seasons: seasons.map((x) => [x.id, x.art_url, x.art_by_hand]) };
+}
+
+/** shows.cut with the desk's switch as asked (a boolean parameter): true takes the person off the name. */
+const CUT_SWITCH = (p: string) => `CASE WHEN ${p}::boolean THEN cut || '{"off": true}'::jsonb ELSE cut - 'off' END`;
+/** The desk's switch on the person in front of the name (0499): off, the name is in front, whole. */
+export async function setCutOff(showId: string, off: boolean): Promise<void> {
+  const { rowCount } = await pool.query(`UPDATE shows SET cut = ${CUT_SWITCH("$2")}, updated_at = now() WHERE id = $1 AND cut IS NOT NULL`, [showId, off]);
+  if (!rowCount) throw new Error("Nobody's been cut out of its header yet");
 }
 
 export async function putArtBack(showId: string, was: ArtSnapshot, db: Pick<PoolClient, "query"> = pool) {
   const w = was.show;
   await db.query(
     `UPDATE shows SET art_url = $2, backdrop_url = $3, logo_url = $4, art_by_hand = $5, backdrop_by_hand = $6, art_link = $7, art_off = $8,
-            art_style = $9::jsonb, backdrop_style = $10::jsonb, updated_at = now() WHERE id = $1`,
-    [showId, w.art_url, w.backdrop_url, w.logo_url, w.art_by_hand, w.backdrop_by_hand, w.art_link, w.art_off, w.art_style == null ? null : JSON.stringify(w.art_style), w.backdrop_style == null ? null : JSON.stringify(w.backdrop_style)]
+            art_style = $9::jsonb, backdrop_style = $10::jsonb, cut = ${CUT_SWITCH("$11")}, updated_at = now() WHERE id = $1`,
+    [showId, w.art_url, w.backdrop_url, w.logo_url, w.art_by_hand, w.backdrop_by_hand, w.art_link, w.art_off, w.art_style == null ? null : JSON.stringify(w.art_style), w.backdrop_style == null ? null : JSON.stringify(w.backdrop_style), !!w.cut_off]
   );
   for (const [id, url, byHand] of was.seasons) await db.query("UPDATE show_seasons SET art_url = $3, art_by_hand = $4 WHERE id = $2 AND show_id = $1", [showId, id, url, byHand]);
 }
@@ -889,9 +904,10 @@ export async function setArtOff(showId: string, off: boolean, listingsBase?: str
     return { photos: 0 };
   }
   await pool.query(
-    "UPDATE shows SET art_off = true, art_url = NULL, backdrop_url = NULL, logo_url = NULL, art_by_hand = false, backdrop_by_hand = false, art_link = false, updated_at = now() WHERE id = $1",
+    "UPDATE shows SET art_off = true, art_url = NULL, backdrop_url = NULL, logo_url = NULL, art_by_hand = false, backdrop_by_hand = false, art_link = false, cut = NULL, updated_at = now() WHERE id = $1",
     [showId]
   );
+  await pool.query("DELETE FROM show_cuts WHERE show_id = $1", [showId]);
   await pool.query("UPDATE show_seasons SET art_url = NULL, art_by_hand = false WHERE show_id = $1", [showId]);
   let photos = 0;
   const { rows: seasons } = await pool.query(

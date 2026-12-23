@@ -14,6 +14,8 @@
 //       note   a note left for someone at an episode they haven't reached
 //       ask    someone asked about what they just watched
 //       written as <out>/<stage>-<who>-<view>-<take>.mp4 (hub-j-film.py: OpenCV) with frames beside it, and a line saying what animated (transform and opacity only)
+//       --real   the page itself, Channels on /home (its takes: open, dial, into, seen, swipe), not the lab's
+//       swipe  (--real) a thumb across the page: on to the next show and the one after, a start let go of, one caught on its way, and back; then a poster tapped
 //   [--out=.ui-atlas/hub-j/shots]
 // Needs the world up and the app at BASE with its clock (hub-i-world.js's header). The frames and films carry real show pictures and team
 // marks, so they stay in .ui-atlas and are never committed. zt people only.
@@ -32,7 +34,9 @@ const H = Number(arg("height", "844"));
 const OUT = arg("out", path.join(".ui-atlas", "hub-j", "shots"));
 const VIEWS = arg("views", "open").split(",");
 const TAG = arg("tag", "") ? `-${arg("tag", "")}` : "";
-const url = (v, q) => (v === "today" ? "/home" : `/home/hub-stage?${[v === "open" ? "" : `ch=${encodeURIComponent(v)}`, q, arg("q", "")].filter(Boolean).join("&")}`);
+const REAL = args.includes("--real");
+const READY = REAL ? "[data-channels]" : "[data-direction]";
+const url = (v, q) => (v === "today" || REAL ? "/home" : `/home/hub-stage?${[v === "open" ? "" : `ch=${encodeURIComponent(v)}`, q, arg("q", "")].filter(Boolean).join("&")}`);
 const ready = (v) => (v === "today" ? "[data-your-shows]" : "[data-direction]");
 
 async function phone(o) {
@@ -105,6 +109,17 @@ const TAKES = {
   open: async (page) => wait(page, 3200),
   live: async (page) => wait(page, 6200),
   into: async (page) => {
+    if (REAL) {
+      // The lit poster's second tap goes in; back lands on the channel it was left by.
+      await wait(page, 900);
+      await page.locator("[data-tile][aria-current]").tap();
+      await wait(page, 1700);
+      await off(page, () => page.waitForFunction(() => /\/show\//.test(location.pathname) && document.querySelector(".nd-showbar"), null, { timeout: 90000 }));
+      await wait(page, 2400);
+      await page.locator(".nd-showbar a, .nd-showbar button").first().tap();
+      await off(page, () => page.locator(READY).waitFor({ timeout: 90000 }));
+      return wait(page, 1800);
+    }
     await wait(page, 700);
     await page.locator("[data-tile]").nth(1).tap();
     await wait(page, 1100);
@@ -116,7 +131,7 @@ const TAKES = {
       window.__hubBack(location.pathname.split("/")[2]);
       history.back();
     });
-    await off(page, () => page.locator("[data-direction]").waitFor({ timeout: 90000 }));
+    await off(page, () => page.locator(READY).waitFor({ timeout: 90000 }));
     await wait(page, 1800);
   },
   ask: async (page) => {
@@ -151,15 +166,62 @@ const TAKES = {
     await wait(page, 900);
     await slide(1, 0.36, 150, 1500);
     await wait(page, 1000);
-    await page.evaluate(() => document.querySelector('[data-tile="Below Deck 13"]').click());
+    await page.evaluate(() => document.querySelector('[data-tile="Below Deck 13"], [data-tile][aria-label^="Below Deck"]').click());
     await wait(page, 1300);
+  },
+  // A thumb across the page above the row, drawn where it is (pointer events on the page's own clock: a real touch is lost when the browser's asked
+  // for a picture mid-drag).
+  swipe: async (page) => {
+    await off(page, () => page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {}));
+    await page.evaluate(() => {
+      const dot = Object.assign(document.createElement("i"), { id: "thumb" });
+      dot.style.cssText = "position:fixed;z-index:9999;width:46px;height:46px;margin:-23px;border-radius:50%;pointer-events:none;background:rgba(255,255,255,.34);box-shadow:0 0 0 2px rgba(255,255,255,.7),0 6px 18px rgba(0,0,0,.5);opacity:0;transition:opacity .15s";
+      document.body.append(dot);
+      const stage = document.querySelector("[data-stage]");
+      window.__drag = (from, to, ms, y = 330, hold = false) =>
+        new Promise((done) => {
+          const send = (type, x) => (window.__at ?? stage).dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, isPrimary: true, pointerType: "touch", clientX: x, clientY: y }));
+          window.__at = null;
+          const t0 = performance.now();
+          dot.style.opacity = 1;
+          send("pointerdown", from);
+          const step = () => {
+            const k = Math.min(1, (performance.now() - t0) / ms);
+            const x = from + (to - from) * (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
+            dot.style.left = `${x}px`;
+            dot.style.top = `${y + (x - from) * 0.05}px`;
+            send("pointermove", x);
+            if (k < 1) return void requestAnimationFrame(step);
+            if (!hold) send("pointerup", x);
+            dot.style.opacity = 0;
+            done();
+          };
+          step();
+        });
+    });
+    const drag = (...a) => page.evaluate((v) => window.__drag(...v), a);
+    await wait(page, 700);
+    await drag(330, 74, 900);
+    await wait(page, 900);
+    await drag(322, 70, 620);
+    await wait(page, 900);
+    await drag(320, 220, 520);
+    await wait(page, 800);
+    await drag(300, 78, 420);
+    await wait(page, 110);
+    await drag(120, 330, 700);
+    await wait(page, 900);
+    await drag(70, 326, 560);
+    await wait(page, 1000);
+    await page.evaluate(() => document.querySelectorAll("[data-tile]")[3].click());
+    await wait(page, 1500);
   },
   // An episode seen, said from the hub: my face steps along, and the note that waited there opens.
   seen: async (page) => {
     await wait(page, 1100);
     await page.locator("[data-seen]").click();
     await wait(page, 1300);
-    await off(page, () => page.locator("[data-living=found][data-open]").waitFor({ timeout: 90000 }));
+    if (!REAL) await off(page, () => page.locator("[data-living=found][data-open]").waitFor({ timeout: 90000 }));
     await wait(page, 2600);
   },
   // Someone's note: left at an episode they haven't reached.
@@ -187,7 +249,7 @@ const TAKES = {
         await page.goBack();
         await page.waitForTimeout(900);
       }
-      await page.locator("[data-direction]").waitFor({ timeout: 90000 });
+      await page.locator(READY).waitFor({ timeout: 90000 });
     });
     await wait(page, 4200);
   },
@@ -270,11 +332,11 @@ async function film() {
     await page.addInitScript(SLOW, K);
     // Through once, so its pictures are the phone's already (a second visit, as nearly every one is).
     await page.goto(BASE + url(v, "since=settled"), { waitUntil: "load", timeout: 180000 });
-    await page.locator("[data-direction]").waitFor({ timeout: 120000 });
+    await page.locator(READY).waitFor({ timeout: 120000 });
     await page.waitForLoadState("networkidle", { timeout: 9000 }).catch(() => {});
     await page.goto(BASE + url(v, take === "live" ? "since=settled&play=1800&scores=1" : take === "move" || take === "seen" ? "" : "since=replay"), { waitUntil: "commit" });
     // Rolling from the moment there's a page: its first paint is the film's first frame.
-    await page.waitForFunction(() => !!document.querySelector("[data-direction]"), null, { timeout: 60000, polling: 10 });
+    await page.waitForFunction(() => !!document.querySelector("[data-direction], [data-channels]"), null, { timeout: 60000, polling: 10 });
     const name = `${WORLD.stage}-${WHO}-${v}-${take}${TAG}${reduce ? "-reduced" : ""}`;
     const dir = path.resolve(OUT, `.raw-${name}`);
     const cut = await roll(page, dir);
