@@ -267,6 +267,11 @@ test("a one-game pick missed at kickoff is no pick (rule 2, lane 6 part 19): sai
   assert.equal(matchupWords([call, call, squares("On your square · 3–9"), draft]), "4 games · on your square");
   assert.equal(matchupWords([call, call, squares("On Sam's square · 3–9"), draft]), "4 games · Eagles lead by 7");
   assert.equal(matchupWords([call, call, squares("40 squares · digits drawn"), { ...draft, line: "Score hidden" }]), "4 games · game score hidden");
+  // Over: the ones you won lead, never "0 of 2 right" over a draft and Squares you'd won.
+  const wrong = { ...call, line: "You were wrong · Wizards won by 7", outcome: "wrong" };
+  const won = { ...draft, line: "Won by 7.7 over Sam", chip: "Won" };
+  assert.equal(matchupWords([wrong, wrong, won, won], { final: true }), "4 games · you won 2");
+  assert.equal(matchupWords([wrong, { ...wrong, line: "You were right · Wizards won by 7", outcome: "right" }, won, draft], { final: true }), "4 games · you won 1 · 1 of 2 right");
   assert.equal(matchupWords([live, { shape: "place", line: "22 squares · digits drawn", chip: "", watcher: "", fact: "" }]), "No pick · 22 squares");
 });
 

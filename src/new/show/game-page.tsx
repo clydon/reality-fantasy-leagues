@@ -415,10 +415,13 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const notYet = sportOne && begunOne && !wg.squares && wg.early == null && !wg.over && wg.through < (wg.from ?? 1);
   // Over, and you're behind it on your own clock, or hold its score (lane 6 part 63): the page told how it ended, under "Score hidden".
   const behindIt = sportOne && begunOne && !wg.squares && wg.over && oneOpen === false;
-  const liveHeld = notYet && oneOpen === false ? "Hidden: show the score to count the points as it goes." : behindIt ? "Hidden: show the score to see how it ended." : null;
+  const heldLabel = `${epName(show.words, g.from ?? 1, "tag")} · Under way`;
+  // The same words from the start on, over or not: a page that changes at the final says it's over, and that there's no overtime (the live test of 12-22).
+  const oneHeldWords = "Hidden: show the score to count the points.";
+  const liveHeld = (notYet && oneOpen === false) || behindIt ? oneHeldWords : null;
   const liveLater = notYet && oneOpen === true ? "Points count at the final." : null;
   // A sport's one game says the score, never its episode's short name (the NBA live test: "Hidden until you show G 1's results").
-  const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? (sportOne ? "Hidden until you show the score." : `Hidden until you show ${possessive(epName(show.words, revealEp, "short"))} results.`) : (liveHeld ?? liveLater);
+  const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? (sportOne ? oneHeldWords : `Hidden until you show ${possessive(epName(show.words, revealEp, "short"))} results.`) : (liveHeld ?? liveLater);
   // Several questions on one game, its score held: what you said, in the place of a table of dashes (lane 6 part 64).
   const heldSheet = (liveHeld || (sportOne && !!heldWords && heldWords !== liveLater)) && !!wg.you && (asks?.length ?? 0) > 1 && asksQ.data ? asksQ.data : null;
   // Lane 6 part 32: a sport's one-game draft, done, has your team as named faces in its card, as Pick a few's picks are (who you have
@@ -656,7 +659,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
                   : bracketQ?.bracket && !wg.over && week.kind === "standing"
                   ? { ...week, state: bracketPlate({ champion: bracketQ.bracket.champion?.name ?? null, held: bracketQ.bracket.held, tally: tallyOf(bracketQ.bracket.standing) }, wg.players) }
                   : behindIt && week.kind === "standing"
-                    ? { ...week, label: "Your clock is behind", tone: "behind", state: `${wg.players} playing · result hidden`, ...(plateFaces ? { picks: plateFaces.map((p) => ({ ...p, right: null })) } : {}) }
+                    ? { ...week, label: heldLabel, tone: "plain", state: plateFaces ? withWhom : `${wg.players} playing · score hidden`, ...(plateFaces ? { picks: plateFaces.map((p) => ({ ...p, right: null })) } : {}) }
                   : wg.over && week.kind === "standing"
                     ? week.ended && !calledOff
                       ? { ...week, ended: picksRow?.every((p) => p.right !== null) && week.ended.you ? { ...week.ended, you: { ...week.ended.you, value: `${picksRow.filter((p) => p.right).length} of ${picksRow.length} right` } } : week.ended, ...(plateFaces ? { picks: plateFaces } : {}) }
@@ -665,7 +668,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
                       // Under your picked players' faces, the people in it by name, never "3 playing" (read as three of your picks: lane 6
                       // part 26), and no "hidden" a third time (the score's card under it says so).
                       heldWords && week.kind === "standing" && /nothing counted yet/.test(week.state)
-                      ? { ...week, state: plateFaces ? withWhom : `${wg.players} playing · ${liveHeld ? "score hidden" : liveLater ? "points at the final" : "result hidden"}`, ...(plateFaces ? { picks: plateFaces } : {}) }
+                      ? { ...week, ...(liveHeld ? { label: heldLabel } : {}), state: plateFaces ? withWhom : `${wg.players} playing · ${liveHeld ? "score hidden" : liveLater ? "points at the final" : "result hidden"}`, ...(plateFaces ? { picks: plateFaces } : {}) }
                       : plateFaces
                         ? { ...week, picks: plateFaces }
                         : week
@@ -751,7 +754,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           <YourTeam held={!!heldWords} league={sportLeague} g={wg} words={show.words} onFace={(id) => drill.open({ kind: "cast", id })} onSheet={() => drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null })} />
           {wg.castWeeks && (
             <div className="mx-4 mt-1" data-door-table>
-              <Row title={`Everyone in this game · ${wg.cast.length}`} detail={wg.categories ? `Their stats each ${show.words.episode.toLowerCase()} in this game's categories, and who has them` : `Their points each ${show.words.episode.toLowerCase()} at this game's scoring, and who has them`} onClick={() => drill.open({ kind: "table" })} />
+              <Row title={`Everyone in this game · ${wg.cast.filter((c) => c.id in wg.castWeeks!.points).length}`} detail={wg.categories ? `Their stats each ${show.words.episode.toLowerCase()} in this game's categories, and who has them` : `Their points each ${show.words.episode.toLowerCase()} at this game's scoring, and who has them`} onClick={() => drill.open({ kind: "table" })} />
             </div>
           )}
         </>

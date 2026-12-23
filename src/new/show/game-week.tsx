@@ -716,6 +716,9 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                     )}
                   </b>
                   {(line || (offer && proj !== null)) && <small className="block text-detail text-muted-foreground">{offer && proj !== null ? [line, `proj ${fmt(proj)}`].filter(Boolean).join(" · ") : line}</small>}
+                  {/* One game, over, and he never got in it (the live test of 12-22: a bare 0 beside a coach's decision). Football's box score leaves out
+                      whoever did nothing it counts, so it says only that (SPORTS-NOTES: a missing line isn't who sat). */}
+                  {!held && yours && league && oneWeek && g.over && c.didntPlay && <small data-team-sat className="block text-detail text-foreground/85">{league.startsWith("football/") ? "No stats" : "Didn’t play"}</small>}
                   {/* BACKLOG 471, 10: a sport's player's newest game, what scored (a game being played: so far). */}
                   {!held && yours && league && c.stats?.length ? (
                     <small className="line-clamp-2 text-detail text-foreground/85" data-team-stats={id}>

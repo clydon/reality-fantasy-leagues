@@ -731,6 +731,9 @@ function matchupSaid(all: SportGlance[]): string {
     if (heldPlace || / score hidden$/.test(picks)) return `${n} · game score hidden`;
     if (beside.includes("on your square")) return `${n} · on your square`;
     const said = picks.split(" · ").filter((x) => !/^\d+ picks?( in)?$/.test(x));
+    // Over, the ones you won lead: "5 games · 0 of 5 right" over a draft and Squares you'd won read as five lost.
+    const wins = places.filter((x) => x.chip === "Won").length;
+    if (wins) return [n, `you won ${wins}`, ...(/^[1-9]\d* of \d+ right$/.test(said[0] ?? "") ? [said[0]] : [])].join(" · ");
     return `${n} · ${said[0] ?? "all set"}`;
   }
   if (rest.length || heldPlace) {

@@ -71,6 +71,8 @@ export interface CastFace {
   statsOf?: number;
   /** Lane 6 part 47: that line's points, all of it (`stats` keeps three parts): a week still being played has no week of points yet. */
   statsPoints?: number;
+  /** On a team, and no line in the newest week with lines: he never got in it, or in football did nothing its box score counts. */
+  didntPlay?: true;
   /** BACKLOG 471: their projected points for their next game (or the one being played) at this game's table, and its game's episode;
    *  absent when nobody projects them (server/sports/projections.ts). */
   projected?: number;
@@ -1222,6 +1224,8 @@ export function castOf(view: LeagueState): CastFace[] {
     const parts = (line?.parts ?? []).filter((x) => x.points && x.value).sort((a, b) => Math.abs(b.points) - Math.abs(a.points)).slice(0, 6);
     return parts.length ? { projStats: parts.map((x) => ({ key: x.stat, value: x.value >= 10 ? Math.round(x.value) : Math.round(x.value * 10) / 10, points: StateLogic.roundPoints(x.points) })) } : {};
   };
+  // A sport's newest played week, for who on a team never got in it (the live test of 12-22: a coach's decision read as a bare 0).
+  const played = stats ? view.episodes.filter((e) => !!e.statLines && Object.keys(e.statLines).length > 0 && StateLogic.inPlay(view, e.number)).sort((a, b) => b.number - a.number)[0]?.statLines : null;
   const episode = new Map(view.episodes.map((e) => [e.id, e.number]));
   // Their groups as they're shown: one group once the merge's phase has begun, whatever was recorded (one-group.ts).
   const shown = shownGroups(view);
@@ -1263,6 +1267,7 @@ export function castOf(view: LeagueState): CastFace[] {
       // Round e3x: a sport's stats first (a draft where everyone counts read a show's place points: "1" beside each player).
       points: stats ? (stats.get(c.id) ?? 0) : outlast ? castawayPoints(view, c) : moments ? castawayEventStats(view, c.id).total : null,
       ...(lines?.get(c.id) ? { stats: lines.get(c.id), statsOf: lines.ep?.get(c.id), ...(lines.pts?.has(c.id) ? { statsPoints: lines.pts.get(c.id) } : {}) } : {}),
+      ...(played && !played[c.id] && c.ownerIds?.length ? { didntPlay: true } : {}),
       ...(projected(c.id) !== null ? { projected: projected(c.id)!, ...projParts(c.id) } : {}),
     };
   });

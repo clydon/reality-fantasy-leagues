@@ -105,7 +105,8 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // 28: the redesign (27) merged into the sports lane (27) raised it (2026-12-22), so a card made by either is made again.
 // 29: a pick called off over a player who never got into the game says who (`sat`, lane 6 part 63).
 // 30: a week's picks made part-way leave out its games already begun (the live test of 2026-12-22).
-export const CARDS_FORMAT = 30;
+// 31: everyone in a game of some teams' players is only theirs, and who on a team never got in says so (the same night).
+export const CARDS_FORMAT = 31;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).
