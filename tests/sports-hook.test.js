@@ -186,6 +186,21 @@ test("best ball's week still being played: each holding's line has its points so
   }
 });
 
+test("one game's draft: everyone in it is its two teams' (and anyone on a team), and who on a team never got in is marked", () => {
+  const { castOf } = jiti("../src/lib/game/game-view.ts");
+  const { castWeeks } = jiti("../src/lib/game/week-view.ts");
+  const s = league(base({ count: { all: true }, pool: { of: "cast", where: { teams: ["20"] } } }), { ...CTX, teamList: { 20: "76ers", 5: "Cavaliers" } });
+  s.castaways[1].ownerIds = [];
+  s.castaways[4].ownerIds = [];
+  const lines = linesIn(s);
+  delete lines[s.castaways[0].id];
+  delete lines[s.castaways[1].id];
+  S.StatsLogic.stamp(s, { lines: { 1: lines }, teams: Object.fromEntries(s.castaways.map((c, i) => [c.id, i < 3 ? "20" : "5"])) });
+  const ids = Object.keys(castWeeks(s).points);
+  assert.deepEqual(s.castaways.map((c) => ids.includes(c.id)), [true, true, true, true, false, true], "a Cavalier nobody has isn't in it");
+  assert.deepEqual(castOf(s).map((c) => !!c.didntPlay), [true, false, false, false, false, false], "only someone on a team");
+});
+
 test("a free agent's points so far are their stat lines' at the table (waivers take the best)", () => {
   const s = league(LINEUP);
   S.StatsLogic.stamp(s, { lines: { 1: linesIn(s), 2: { [cid(s, SIXERS_THREE[2])]: { PTS: 40 } } } });
@@ -962,4 +977,9 @@ test("a square after the lock (lane 6 part 35, squares-view.ts cellSays; the NBA
   const base = { v, me: "p1", picked: 0, held: false, now: null, over: false, begun: false, seatName: () => "Sam", leader: null, names: payNames("basketball/nba"), kick: "Tue 10:00 PM", finalLine: null };
   assert.equal(squaresLead({ ...base, start }).when, "Locks at tip-off, Tue 10:00 PM");
   assert.equal(squaresLead({ ...base, kick: null, start: "puck drop" }).when, "Locks at puck drop");
+});
+
+test("a score counted: one goal is one goal (the live test of 12-22)", () => {
+  const { scoreSaid } = jiti("../src/lib/sports/make-game.ts");
+  assert.deepEqual([scoreSaid(1, "hockey/nhl"), scoreSaid(6, "hockey/nhl"), scoreSaid(1, "baseball/mlb"), scoreSaid(0, "basketball/nba")], ["1 goal", "6 goals", "1 run", "0 points"]);
 });

@@ -687,7 +687,7 @@ function weekWords(x: SportGlanceIn): SportGlance | null {
     return { shape: "week", line, chip: `${hidden} hidden`, watcher: line, fact: line };
   }
   if (!settled.length) {
-    const line = `${picked} of ${n} picked · under way`;
+    const line = `${picked >= n ? `All ${n}` : `${picked} of ${n}`} picked · under way`;
     return { shape: "week", line, chip: `${picked} of ${n}`, watcher: line, fact: line };
   }
   return placeLead(x, "week", tally) ?? { shape: "week", line: tally ?? "", chip: `${right} of ${settled.length}`, watcher: tally ?? "", fact: tally ?? "" };
@@ -722,6 +722,20 @@ function matchupSaid(all: SportGlance[]): string {
   // lines, and its "1 point" beside the picks' tally read as theirs): "You won the half", "Sam won 2 points"; alone it keeps it all.
   const won = (s: string) => s.replace(/^(.+? won [^·]+?) · .+$/, "$1");
   const beside = places.map((x, i) => (/^On your square /.test(rest[i] ?? "") ? "on your square" : /^On /.test(rest[i] ?? "") ? (x.mine ?? "") : won(rest[i] ?? ""))).filter(Boolean);
+  // Four of your games or more on one matchup, picks among others: how many, then one fact, never each game's (the live test of 12-22: "5 picks
+  // · Raptors lead by 2 · on your square · 1st · 9.1 points ahead of Sam", and whose 1st?). The square the score is on when it's yours, which
+  // pays as the period ends; else how the picks went, or how the game stands.
+  if (all.length >= 4 && xs.length && (rest.length || heldPlace)) {
+    const n = `${all.length} games`;
+    const picks = xs.length === 1 ? xs[0].line : matchupSaid(xs);
+    if (heldPlace || / score hidden$/.test(picks)) return `${n} · game score hidden`;
+    if (beside.includes("on your square")) return `${n} · on your square`;
+    const said = picks.split(" · ").filter((x) => !/^\d+ picks?( in)?$/.test(x));
+    // Over, the ones you won lead: "5 games · 0 of 5 right" over a draft and Squares you'd won read as five lost.
+    const wins = places.filter((x) => x.chip === "Won").length;
+    if (wins) return [n, `you won ${wins}`, ...(/^[1-9]\d* of \d+ right$/.test(said[0] ?? "") ? [said[0]] : [])].join(" · ");
+    return `${n} · ${said[0] ?? "all set"}`;
+  }
   if (rest.length || heldPlace) {
     // A missed pick beside your squares leads ("No pick · 22 squares").
     if (!xs.length) {
@@ -1010,11 +1024,14 @@ export function recapYours(x: { team: { name: string; points: number | null; ben
  * 6 part 31), neither a place nor who's on top: only how many wait, as the Games tab's row says it (no badge beside it: the line says it).
  */
 export function recapStanding(
-  g: { table: { place: number; name: string; you?: boolean }[]; you: { place: number } | null; players: number; over?: boolean },
+  g: { table: { place: number; name: string; you?: boolean; total?: number }[]; you: { place: number } | null; players: number; over?: boolean; one?: boolean },
   heldCount: number,
   chip: string | null = null
 ): { sub: string; badge: string | null; won: boolean } {
   if (heldCount > 0) return { sub: resultsHidden(heldCount), badge: null, won: false };
+  // A game on this one alone with nobody's points in: still to be settled (a minute or two after the end, or till your page has read it), never
+  // "Tied 1st" at nothing each under "Alex won with 4 points" (the live test of 12-22); settled so, nobody scored.
+  if (g.one && g.table.length > 1 && g.table.every((r) => r.total === 0)) return { sub: g.over ? "Nobody scored" : "Settling", badge: null, won: false };
   // A matchup's own result ("Won"), never the season's place beside it: "You're 1st" in green at a title game still to be decided (lane 6
   // part 59). Undecided, no badge: the line beside it says the race.
   if (chip && /^(Up|Down|Level|Won|Lost|Tied)( [\d.,]+)?$/.test(chip)) return { sub: "", badge: /^(Up|Down|Level)/.test(chip) ? null : chip, won: chip === "Won" };

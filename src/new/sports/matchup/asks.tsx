@@ -260,7 +260,7 @@ function AskRow({ a, g, league, event, moment, held, couchId, meId, proj, player
     moment !== "live" || held
       ? null
       : a.id === "total" && g.sides.every((s) => s.score != null)
-        ? `${(away.score ?? 0) + (home.score ?? 0)} ${word} so far`
+        ? `${(away.score ?? 0) + (home.score ?? 0)} ${(away.score ?? 0) + (home.score ?? 0) === 1 ? word.replace(/s$/, "") : word} so far`
         : partOver && partScore
           ? `${partScore[0]}–${partScore[1]} after the ${a.make.words.label.toLowerCase()}`
           : null;

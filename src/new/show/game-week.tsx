@@ -21,7 +21,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { moves as moveWrites, type GameView, type TableRow, type WaiverWeek } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { Avatar, Faces } from "../ui/bars";
-import { FitName } from "../ui/fit-line";
+import { FitLine, FitName } from "../ui/fit-line";
 import { ordinal } from "../games";
 import { Btn, Chip } from "../ui/parts";
 import { Segmented } from "../settings/controls";
@@ -272,16 +272,25 @@ function NewsPlate({ last, onOpen, words }: { last: NonNullable<WeekCard["last"]
 
 /** A picked player's surname and, under it in plain figures, their number (athlete-last-name-number: "Kelce" over "#87"; the
  *  lineup slot's pattern, so a number never reads as a score beside it). */
-function PickName({ name, number }: { name: string; number: string | null }) {
+function PickName({ name, number, out = null }: { name: string; number: string | null; /** Ruled out before it starts ("Out"). */ out?: string | null }) {
   return (
     <span className="flex w-full flex-col items-center">
-      <span className="w-full text-detail font-semibold leading-tight">
-        <FitName px={13}>{name}</FitName>
+      {/* Whole, a step smaller where it's long ("K. Ande…": the live test of 12-22), then on two lines ("Johnny Bananas"). */}
+      <span className="w-full min-w-0 text-center text-detail font-semibold leading-tight">
+        <FitLine two className="name-gap" sizes={[13, 12, 11, 10]}>{name}</FitLine>
       </span>
-      {number && <span className="text-badge leading-none tabular-nums text-muted-foreground">#{number}</span>}
+      {(number || out) && (
+        <span className="text-badge leading-none tabular-nums text-muted-foreground">
+          {number && `#${number}`}
+          {out && <b data-pick-out className="font-bold text-live">{number ? " " : ""}{out}</b>}
+        </span>
+      )}
     </span>
   );
 }
+
+/** "Out", "Suspended": who won't play, never a doubt (lineup-words.ts hurtWord). */
+const ruledOut = (code: string | undefined): string | null => ((h) => (h?.out ? h.word : null))(hurtWord(code));
 
 /** Nobody of your own to play (an odd number in it): what you play instead, by name while there are few ("No opponent this week: beat the
  *  middle score of Bo and Cy"; lane 6 part 64's critique: "Odd one out" told a beginner nothing). */
@@ -422,7 +431,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
             return (
               <li key={p.id} data-pick-right={p.right === null ? "" : String(p.right)} className={`flex flex-col items-center gap-1 text-center ${w.picks!.some((x) => x.stat) ? "w-[76px]" : "w-16"} ${p.right === false ? "opacity-60" : ""}`}>
                 <Face src={c?.photo ?? p.photo} name={c?.name ?? p.name} className="size-10 rounded-[2px] text-detail" />
-                <PickName name={c ? castName(c, g) : p.name} number={c?.number ?? null} />
+                <PickName name={c ? castName(c, g) : p.name} number={c?.number ?? null} out={p.scored === null && g.weekBegun == null ? ruledOut(c?.hurt) : null} />
                 {/* The stat the game is about, so far (the main session, 12-21: the data lover's biggest gap); open scores only. */}
                 {p.stat && (
                   <span className={`whitespace-nowrap text-detail tabular-nums leading-none ${p.stat.lead ? "font-semibold text-foreground" : "text-muted-foreground"}`} data-pick-stat={p.stat.line}>
@@ -700,6 +709,8 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                     <span className={league ? "truncate" : "min-w-0 leading-snug"}>{league ? castName(c, g) : c.name}</span>
                     {/* An athlete's number beside his name (the cold read: "Chase #1" on the lineup read as Chase Brown here). */}
                     {league && c.number && <span className="type-num flex-none text-detail font-normal text-muted-foreground">#{c.number}</span>}
+                    {/* Ruled out before it starts, said where you'd look for him (the live test of 12-22: a drafted player who was out said nothing). */}
+                    {league && yours && unplayed && ruledOut(c.hurt) && <span data-team-out className="flex-none text-detail font-bold text-live">{ruledOut(c.hurt)}</span>}
                     {isCap && cap && (
                       <span data-team-captain className="type-kicker flex-none rounded-[2px] bg-foreground px-1 leading-[16px] text-background" aria-label="captain">
                         C
@@ -707,6 +718,9 @@ export function YourTeam({ g, words, onFace, onSheet, held = false, league = nul
                     )}
                   </b>
                   {(line || (offer && proj !== null)) && <small className="block text-detail text-muted-foreground">{offer && proj !== null ? [line, `proj ${fmt(proj)}`].filter(Boolean).join(" · ") : line}</small>}
+                  {/* One game, over, and he never got in it (the live test of 12-22: a bare 0 beside a coach's decision). Football's box score leaves out
+                      whoever did nothing it counts, so it says only that (SPORTS-NOTES: a missing line isn't who sat). */}
+                  {!held && yours && league && oneWeek && g.over && c.didntPlay && <small data-team-sat className="block text-detail text-foreground/85">{league.startsWith("football/") ? "No stats" : "Didn’t play"}</small>}
                   {/* BACKLOG 471, 10: a sport's player's newest game, what scored (a game being played: so far). */}
                   {!held && yours && league && c.stats?.length ? (
                     <small className="line-clamp-2 text-detail text-foreground/85" data-team-stats={id}>
@@ -1864,6 +1878,8 @@ export function CompareBody({ g, a, b, episode, words, onFace, onEpisode }: { g:
  *  gutters, so nothing scrolling under them shows past them. */
 export function GameTable({ g, words, onFace, ground = "var(--background)" }: { g: GameView; words: ShowData["words"]; onFace: (id: string, episode?: number) => void; ground?: string }) {
   const cw = g.castWeeks;
+  // Who can be in this game, as its row counts them (castWeeks: a draft of one game's two teams, never the league's 530).
+  const cast = useMemo(() => (cw ? g.cast.filter((c) => c.id in cw.points) : g.cast), [g.cast, cw]);
   const [filter, setFilter] = useState<string>("all");
   const [q, setQ] = useState("");
   const [shown, setShown] = useState(40);
@@ -1875,17 +1891,17 @@ export function GameTable({ g, words, onFace, ground = "var(--background)" }: { 
     for (const r of g.table) for (const id of r.team) m.set(id, [...(m.get(id) ?? []), r]);
     return m;
   }, [g.table]);
-  const roles = [...new Set(g.cast.map((c) => slotWord((c.role ?? "").toUpperCase())).filter(Boolean))].sort((p, q2) => (POSITION_ORDER.indexOf(p) < 0 ? 99 : POSITION_ORDER.indexOf(p)) - (POSITION_ORDER.indexOf(q2) < 0 ? 99 : POSITION_ORDER.indexOf(q2)));
+  const roles = [...new Set(cast.map((c) => slotWord((c.role ?? "").toUpperCase())).filter(Boolean))].sort((p, q2) => (POSITION_ORDER.indexOf(p) < 0 ? 99 : POSITION_ORDER.indexOf(p)) - (POSITION_ORDER.indexOf(q2) < 0 ? 99 : POSITION_ORDER.indexOf(q2)));
   const eps = cw?.episodes ?? [];
   const shownPts = (id: string) => (cw?.points[id] ?? eps.map(() => 0)).map(r1);
   const total = (id: string) => sumShown(shownPts(id));
   const key = (id: string) => (sortBy === "total" ? total(id) : (shownPts(id)[sortBy] ?? 0));
   const mine = new Set(g.you?.team ?? []);
-  const rows = g.cast
+  const rows = cast
     .filter((c) => (filter === "free" ? !holders.has(c.id) && !c.left : filter === "mine" ? mine.has(c.id) : filter === "all" ? true : slotWord((c.role ?? "").toUpperCase()) === filter))
     .filter((c) => !q.trim() || c.name.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((p, q2) => key(q2.id) - key(p.id) || p.name.localeCompare(q2.name));
-  const big = g.cast.length > 40;
+  const big = cast.length > 40;
   const chips: [string, string][] = [["all", "All"], ["free", "Free"], ["mine", "Yours"], ...roles.map((r) => [r, r] as [string, string])];
   // Who holds them, under the name: their faces, yours first; one holder named beside theirs; nobody, Free (or when they left).
   const whose = (c: (typeof g.cast)[number], yours: boolean) => {
@@ -1921,7 +1937,7 @@ export function GameTable({ g, words, onFace, ground = "var(--background)" }: { 
   };
   return (
     <div className="pb-3" data-game-table>
-      {big && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${g.cast.length}`} aria-label="Search by name" className="mb-2 h-11 w-full rounded-[3px] bg-input/40 px-3 outline-1 -outline-offset-1 outline-input" />}
+      {big && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search ${cast.length}`} aria-label="Search by name" className="mb-2 h-11 w-full rounded-[3px] bg-input/40 px-3 outline-1 -outline-offset-1 outline-input" />}
       <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-2 [scrollbar-width:none]" role="radiogroup" aria-label="Who to show">
         {chips.map(([k, label]) => (
           <Chip key={k} on={filter === k} role="radio" aria-checked={filter === k} data-table-filter={k} onClick={() => setFilter(k)} className="h-11 flex-none px-3.5 text-row">

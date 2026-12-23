@@ -107,9 +107,11 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // behind Riley in 2nd"), a lineup with no captain (`captainless`, a move due), the next episode that counts more (`counts`), and the watch
 // along's moments at what they paid (lane 7 part 17). redesign-sports': 28, the redesign (27) merged into it (27); 29, a pick called off over
 // a player who never got into the game says who (`sat`, lane 6 part 63).
-// 30, on two branches too: a cast member called by the nickname in quotes in their name ("CT", never "Chris"), and what they go by in the
-// words a card is told in (release 4); a finished game keeps whose watching could still move it (`open`: still-to-watch.ts, lane 7 part 18).
-// 31: two level on a game's number say what split them (`split`: level-split.ts), and the top scorer's twist is a move (lane 7 part 19).
+// 30, on three branches: a cast member called by the nickname in quotes in their name ("CT", never "Chris"), and what they go by in the
+// words a card is told in (release 4); a finished game keeps whose watching could still move it (`open`: still-to-watch.ts, lane 7 part 18);
+// a week's picks made part-way leave out its games already begun (redesign-sports, the live test of 2026-12-22).
+// 31, on two: two level on a game's number say what split them (`split`: level-split.ts), and the top scorer's twist is a move (lane 7 part
+// 19); everyone in a game of some teams' players is only theirs, and who on a team never got in says so (redesign-sports, the same night).
 // 32, on two branches too: release 4 (30), the redesign (31) and redesign-sports (29) as one (release 5); a guillotine says who the next cut
 // would take by what it goes by, the points since the last one (`cut`: cut-stand.ts, lane 7 part 20).
 // 33, on two branches again: those two as one; and who picked whom to win is counted only once that call has locked (`winners`:

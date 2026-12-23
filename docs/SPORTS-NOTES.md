@@ -196,6 +196,10 @@ docs/E3-PLAYTHROUGH-GUIDE.md, "Sports: the tape and the NFL lineup", has the com
 - **ESPN's depth charts have more than one chart** (part 62): football's formations all count; hockey's power play and penalty kill don't.
 - **Who got into a game is `shape.played` on its kept final** (part 63), never a missing line: a receiver nobody threw to is in no table. Football's
   comes off ESPN's list of the game (two more reads a final), the rest off the box score. Absent, nobody says: settle as before.
+- **The phone's own lines (`stateAt(t).lines`) hold only what the box score counts**: hockey's points, power-play points and the like are worked out. A question about a stat
+  reads `fullLines(league, lines)` (full-lines.ts); a player's own line leaves them out (`countedOnly`). The server's facts already have them.
+- **A team id is only a team inside its league**: 5 is the Pistons and a hockey club. Key any map of teams by league and id (game-names.ts).
+- **A write sent as someone reaches the end needs `keepalive`** (scores.tsx showScore): that's when they close the app.
 - **`didNotPlay` isn't who sat**: most of an NFL team's inactive don't have it. Use espn.ts readPlayed.
 - **A name a question gives by the provider's id** (`espn:930191`) is found through `aliases`, which now has football's list too.
 - **results.ts sends picks through a map of its own at the end** (`picks: p.picks.map`): a new field on a pick goes there too, or no screen gets it.

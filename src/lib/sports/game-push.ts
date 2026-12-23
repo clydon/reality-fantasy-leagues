@@ -111,6 +111,8 @@ function weekPush(x: FinalPushIn): { result: PushLine; held: PushLine } | null {
   const held = { title: `Results ready: ${week}`, body: "Your result is hidden" };
   const me = x.seats.find((s) => s.you);
   const tally = x.of ? `${x.right ?? 0} of ${x.of} right` : null;
+  // Nobody's scored, so nobody has a place (Pick a few with nobody right): how yours did, as a matchup's folded picks say it.
+  if (!x.seats.length && x.of && !x.right) return { result: { title: `${week}: ${tally}`, body: "None of your picks came in" }, held };
   if (!me || x.seats.length < 2) return { result: { title: `${week} are done`, body: tally ?? "See how you did" }, held };
   const top = x.seats.filter((s) => s.place === 1);
   if (me.place === 1 && top.length === 1) {

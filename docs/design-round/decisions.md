@@ -6799,3 +6799,18 @@ people: of its five P1s, three are fixed (a champion's record, Squares' digits, 
 Checks: tsc, eslint (style baseline); the full unit set 3,929 pass, 0 fail, 2 skip (the last changes after it: check-bell-waits' and check-picks-behind's own runs, tsc);
 check-hidden-again, check-kept-pages (a sports world, its behind-live part, and a show's four tabs), check-picks-behind, check-bell-waits, check-players-sheet on three
 real games, check-call-prompts (one line failed at this machine's full load on a 3 s wait; it waits longer now and that part passes). No long checks: nothing scores differently.
+
+## 2026-12-22 · Lane 6 (sports): the live test of two games, an NBA and an NHL one
+
+Story https://claude.ai/artifact/7cP1tzxEKYFGS5PaJpjByX. Decided as it ran:
+- **A held page says the same from the start on, over or not.** "Under way" and "Hidden: show the score to count the points." stay after the final, and Start a game on this one isn't
+  offered on a held game once it's begun: a page that changes at the end says it's over, as the bell isn't allowed to (part 65).
+- **Going behind live hides what this phone had been shown of that game**, on the cards too, not only in its games.
+- **Four games or more on one matchup are a count and one fact:** "5 games · on your square"; over, the ones you won lead ("5 games · you won 2 · 1 of 2 right").
+- **Who didn't play says so under the 0** ("Didn't play"); football says "No stats", since its box score leaves out whoever did nothing it counts.
+- **Everyone in a one-game game is its two teams'**, never the league's.
+- **Over and not counted yet is "Settling"**, never "Tied 1st" at nothing each; counted and still nothing is "Nobody scored".
+- **A week's picks made part-way leave out the games already begun** (the main session): in the count, the finals and the race.
+
+Checks: tsc, eslint (style baseline); the full unit set once with the worlds down, 3,933 pass, 0 fail, 2 skip; after it, the sports, game and kept-shape tests, 1,022 pass. No long checks: no
+scoring changed. Impeccable: critique this afternoon (part 65); tonight's words follow its findings and weren't run through it again.

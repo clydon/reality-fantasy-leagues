@@ -309,6 +309,11 @@ export function reminderHolds(key: string | null, seen: (seasonId: string) => nu
   return true;
 }
 
+/** The notices the list can drop with nothing read (a pattern both JavaScript and Postgres read): a draft's turn or one that's opened, a reminder,
+ *  a claim's, a pick's or a lineup's lock, a twist to choose, a call said again at the final, a second opinion asked of you. **A kind readNotes
+ *  learns to drop goes here too:** unreadNotes counts by the list only when one of these is new, and else the bell has a dot over an empty list. */
+export const LAPSES = "^((dturn|dopen|remind|wremind|spick|slineup|twist|sportscall):|opinion:[^:]+:ask$)";
+
 /** How long the bell keeps a notice (push-core.js takes older ones away as it writes newer ones). */
 export const NOTES_KEPT_DAYS = 30;
 const NOTES_SHOWN = 50;
@@ -486,14 +491,20 @@ async function heldShown(userId: string, rows: Kept[], had?: { shown: Map<string
 }
 
 /** How many notices are newer than when you last looked (the home read's `notes`); a pay kept till your clock reaches it, or a final till
- *  you've caught up, once it's shown (lane 6 parts 34 and 65). */
+ *  you've caught up, once it's shown (lane 6 parts 34 and 65). With one that lapses among them (a draft's turn already taken, a reminder
+ *  whose moment has gone), as many as the list itself says are new: the bell had a dot over an empty list (the live test of 12-22). */
 export async function unreadNotes(userId: string): Promise<number> {
   const since = `GREATEST(now() - interval '${NOTES_KEPT_DAYS} days', COALESCE((SELECT notes_read_at FROM user_settings WHERE user_id = $1), '-infinity'))`;
   const [{ rows }, { rows: kept }, { rows: read }] = await Promise.all([
-    pool.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND NOT COALESCE(safe ?| ARRAY['until', 'wait'], false) AND created_at > ${since}`, [userId]),
+    pool.query(
+      `SELECT count(*)::int AS n, COALESCE(bool_or(key ~ '${LAPSES}'), false) AS lapses FROM notifications
+        WHERE user_id = $1 AND NOT COALESCE(safe ?| ARRAY['until', 'wait'], false) AND created_at > ${since}`,
+      [userId]
+    ),
     pool.query(`SELECT created_at, safe FROM notifications WHERE user_id = $1 AND safe ?| ARRAY['until', 'wait'] AND created_at > now() - interval '${NOTES_KEPT_DAYS} days'`, [userId]),
     pool.query("SELECT notes_read_at FROM user_settings WHERE user_id = $1", [userId]),
   ]);
+  if (rows[0]?.lapses) return (await readNotes(userId)).notes.filter((n) => n.unread).length;
   if (!kept.length) return rows[0]?.n ?? 0;
   const shown = await heldShown(userId, kept);
   const readAt = read[0]?.notes_read_at ? new Date(read[0].notes_read_at).getTime() : -Infinity;

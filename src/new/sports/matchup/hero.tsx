@@ -223,7 +223,9 @@ export function liveClock(g: Pick<MatchupGame, "detail">, league: string): strin
 export function Where({ names, saving, onTakeBack }: { names: string[]; saving: boolean; onTakeBack: () => void }) {
   // The week is in the top bar: here a week's Pick'em is "this week's Pick'em" (the cold read: "Pick'em" alone wasn't a game).
   const short = names.map((n, i) => (i > 0 ? n.replace(/^This week's/, "this week's") : n));
-  const said = short.length > 2 ? `${short.length} games` : short.join(" and ");
+  // Two named where they fit the line beside Take back ("Week 10 picks and Who …": the live test of 12-22); they're listed under On this game.
+  const both = short.join(" and ");
+  const said = short.length > 2 || (short.length > 1 && both.length > 24) ? `${short.length} games` : both;
   // The couch's Who wins alone: you're in it (the cold read: "Saved in Who wins" read as the question, not a game joined).
   const alone = short.length === 1 && short[0] === "Who wins";
   return (

@@ -224,6 +224,8 @@ export interface SportPart {
   h2h?: WeekGame | null;
   match?: GlanceMatch;
   week?: SportResult["week"];
+  /** Its span's games that had begun before it was made and nobody picked: not in it (answer-points.ts missedGames). */
+  missed?: string[];
 }
 
 /** One game's result at the seat and mark `h` reads it at, from its view there (`g`). */
@@ -240,9 +242,11 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
   const asks = keepsAnswers(h.state) && !!StateLogic.piecesOf(h.state).hasQuestions;
   // Your answer rows (a Betting pool's stakes: lane 6 part 49).
   let yours: { answer: unknown }[] = [];
+  let missed: string[] | undefined;
   if (asks && h.playerId) {
     const w = await walked({ leagueId: h.leagueId, state: h.state, playerId: h.playerId, mark: h.mark, rows: h.answers });
     yours = w.rows.filter((r) => r.playerId === h.playerId);
+    missed = w.facts.missed;
     const qs = new Map<string, Question>(StateLogic.AnswerLogic.questions(w.view).map((q: Question) => [q.id, q]));
     const { verdicts, earned } = StateLogic.AnswerLogic.grade(w.view, w.rows, w.facts);
     const cast = new Map((w.view.castaways ?? []).map((c) => [c.id, c.name]));
@@ -339,7 +343,7 @@ export async function sportPart(h: { leagueId: string; state: LeagueState; playe
   // A Betting pool (lane 6 part 49): your stakes, so its row says your bank, never one bet as the game's pick.
   const bankSpec = Spec.bankOf(StateLogic.gameOf(h.state)) as { start: number } | null;
   const bank: GlanceBank | undefined = bankSpec ? bankOfRows(bankSpec.start, yours) : undefined;
-  return { ...part, ...(bracket ? { bracket } : {}), ...(bank ? { bank } : {}) };
+  return { ...part, ...(bracket ? { bracket } : {}), ...(bank ? { bank } : {}), ...(missed?.length ? { missed } : {}) };
 }
 
 /** A squares game's glance facts (lane 6 S5): your squares, and once the digits are drawn the board (each square's holder by first name,
@@ -415,7 +419,7 @@ function partOf(h: { state: LeagueState }, g: GameView, table: GameView["table"]
  *  account a winner is shown as (the part's own, unless the read knows better: a seat shared with the viewer is theirs). */
 export function resultFrom(p: SportPart, game: { leagueId: string; name: string }, seasonId: string, events: SeasonEvents, idOf: (w: SportPart["winners"][number]) => string = (w) => w.id): SportResult {
   const eps = [...events.byEp.keys()].filter((n) => n >= p.from && (p.to == null || n <= p.to)).sort((a, b) => a - b);
-  const mine = [...new Set(eps.flatMap((n) => events.byEp.get(n) ?? []))];
+  const mine = [...new Set(eps.flatMap((n) => events.byEp.get(n) ?? []))].filter((e) => !p.missed?.includes(e));
   const one = mine.length === 1 ? mine[0] : null;
   const last = mine.map((e) => events.at.get(e) ?? null).filter((x): x is string => !!x).sort().pop() ?? null;
   return {

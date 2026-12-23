@@ -459,6 +459,8 @@ export interface AnswerFacts {
   /** L3 part 2f part 2: each episode's games by the provider's event id (a week's slate's, or an episode's one), as of the viewer's
    *  mark (sports/score.ts leagueGames' eachGame), for a question about each game. */
   slate?: Map<number, Map<string, SportsGameFacts>>;
+  /** The slate's games left out of it: begun before the game was made, and nobody's pick (answer-points.ts missedGames). */
+  missed?: string[];
   /** L3 part 3b: the line each over/under on a game's own line (`line: 'game'`) plays by, kept when it opened in the league
    *  ("question|window|event": an episode's one game's event ''; a question about each game, each game's id). None kept: it has
    *  no line (nobody could answer it). */

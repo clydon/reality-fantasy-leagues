@@ -14,9 +14,9 @@
  */
 export const PAGE_READS: Readonly<Record<string, number>> = {
   space: 1,
-  games: 2,
-  game: 2,
-  "games-others": 2,
+  games: 3,
+  game: 3,
+  "games-others": 3,
   episodes: 1,
   archive: 1,
   answers: 2,

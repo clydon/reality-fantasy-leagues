@@ -27,6 +27,8 @@ export interface StripGameIn {
 export interface PlayedGame {
   seasonId: string;
   episode: number;
+  /** How many games that week of the season's has: one is a game of its own on this matchup, more a slate it's part of. */
+  games?: number;
 }
 
 /**
@@ -63,10 +65,11 @@ export const MAYBE_ON_MS = 6 * 3600_000;
 const RANK: Record<StripBucket, number> = { live: 0, started: 0, final: 1, today: 2, next: 3 };
 const ms = (at: string | null) => (at ? Date.parse(at) : NaN);
 const rankOf = (x: { g: StripGameIn; bucket: StripBucket }, now: number) => (x.bucket === "started" && now - ms(x.g.at) >= MAYBE_ON_MS ? RANK.final : RANK[x.bucket]);
-/** On now by kickoff; what's finished (or began too long ago to be on) the latest first; to come by kickoff. */
-const inOrder = (now: number) => (a: { g: StripGameIn; bucket: StripBucket }, b: { g: StripGameIn; bucket: StripBucket }) => {
+/** On now by kickoff, a game of your own or of a team of yours before one of a week's picks (`close`; the live test of 12-22: Alex had five
+ *  games on Raptors at Wizards and the strip led with one of 34 picks); what's finished (or began too long ago to be on) the latest first; to come by kickoff. */
+const inOrder = (now: number, close: (g: StripGameIn) => boolean = () => false) => (a: { g: StripGameIn; bucket: StripBucket }, b: { g: StripGameIn; bucket: StripBucket }) => {
   const r = rankOf(a, now);
-  return r - rankOf(b, now) || (r === RANK.final ? ms(b.g.at) - ms(a.g.at) : ms(a.g.at) - ms(b.g.at)) || a.g.id.localeCompare(b.g.id);
+  return r - rankOf(b, now) || (r === RANK.live ? Number(close(b.g)) - Number(close(a.g)) : 0) || (r === RANK.final ? ms(b.g.at) - ms(a.g.at) : ms(a.g.at) - ms(b.g.at)) || a.g.id.localeCompare(b.g.id);
 };
 
 export function stripGames<G extends StripGameIn>(o: StripOptions<G>): { g: G; bucket: StripBucket }[] {
@@ -113,7 +116,7 @@ export function stripGames<G extends StripGameIn>(o: StripOptions<G>): { g: G; b
     seasons.add(p.seasonId);
     if (!shown.has(g.id)) (shown.add(g.id), out.push({ g, bucket: "next" }));
   }
-  return out.sort(inOrder(o.now));
+  return out.sort(inOrder(o.now, (g) => o.played.get(g.id)?.games === 1 || g.sides.some((x) => o.yours.has(`${g.league}|${x.id}`))));
 }
 
 /**

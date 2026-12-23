@@ -182,7 +182,8 @@ export function MatchupScreen({ league, event }: { league: string; event: string
           {m.moment !== "pre" && !upFront && games}
           <div className="mt-8 border-t border-border">
             {/* Before the start it's in More picks' fold (More ways to play), when that draws. */}
-            {!(m.moment === "pre" && m.couchId && m.asks.length) && <StartRow league={league} leagueName={m.leagueName} event={event} moment={m.moment} />}
+            {/* Held, never once it's begun: the row going at the final said it was over (the live test of 12-22). */}
+            {!(m.moment === "pre" && m.couchId && m.asks.length) && !(m.held && m.moment !== "pre") && <StartRow league={league} leagueName={m.leagueName} event={event} moment={m.moment} />}
             {m.moment === "pre" && <QuietRow data="watch-pre" title="Watch along" line={`The plays and the couch's chat, from ${startWord(league)}`} onClick={watch} />}
             {m.moment === "final" && !m.held && <QuietRow data="watch-final" title="Every play" line="The plays and the couch's chat" onClick={watch} />}
           </div>

@@ -423,9 +423,10 @@ export function Recap(p: {
           <h3 className="type-label text-muted-foreground">{others.length ? "The couch's games on it" : "Your games on it"}</h3>
           {games.map(({ g, held }) => {
             const here = p.atMoment?.[g.leagueId];
-            const standing = here ? recapStanding({ ...g, table: here.table, you: here.table.find((r) => r.you) ?? g.you }, held, here.chip ?? null) : recapStanding(g, held);
+            const one = g.from != null && g.from === g.last && !g.categories;
+            const standing = here ? recapStanding({ ...g, one, table: here.table, you: here.table.find((r) => r.you) ?? g.you }, held, here.chip ?? null) : recapStanding({ ...g, one }, held);
             const { badge, won } = standing;
-            const sub = here && !held ? here.sub : standing.sub;
+            const sub = here && !held && standing.sub !== "Settling" && standing.sub !== "Nobody scored" ? here.sub : standing.sub;
             // Your one game on it is the row pinned over this, its place and who won it (lane 6 part 64: your place was said four times on
             // one screen): the card says what yours did in it, and is the way to its page.
             const alone = !!here && !held && games.length + others.length === 1;

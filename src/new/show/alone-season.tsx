@@ -68,7 +68,8 @@ export function YoursOnTheShow({ wg, onCast }: { wg: GameView; onCast: (id: stri
   const cw = wg.castWeeks;
   const team = wg.table[0]?.team ?? [];
   if (!cw || !team.length || wg.season?.worth) return null;
-  const totals = wg.cast.map((c) => ({ c, points: Math.round((cw.points[c.id] ?? []).reduce((t, x) => t + (x ?? 0), 0) * 10) / 10 })).sort((a, b) => b.points - a.points);
+  // Among who can be in this game, as Everyone in this game lists them.
+  const totals = wg.cast.filter((c) => c.id in cw.points).map((c) => ({ c, points: Math.round((cw.points[c.id] ?? []).reduce((t, x) => t + (x ?? 0), 0) * 10) / 10 })).sort((a, b) => b.points - a.points);
   if (!totals.length || totals[0].points <= 0) return null;
   const top = totals[0].points;
   const rows = totals.filter((x) => team.includes(x.c.id)).map((x) => ({ ...x, at: 1 + totals.filter((o) => o.points > x.points).length }));

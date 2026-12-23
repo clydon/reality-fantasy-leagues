@@ -238,6 +238,9 @@ const SCORE_WORD: Record<string, string> = { football: "points", basketball: "po
 
 export const quickOf = (league: string): Counted[] => QUICK[familyOf(league)] ?? [];
 export const amountsOf = (league: string): Amount[] => AMOUNTS[familyOf(league)] ?? [];
+/** A score counted in the sport's own word, one of it as one ("1 goal", "6 goals": "1 goals so far" on the live test of 12-22). */
+export const scoreSaid = (n: number, league: string): string => `${n} ${n === 1 ? scoreWord(league).replace(/s$/, "") : scoreWord(league)}`;
+
 export const scoreWord = (league: string) => SCORE_WORD[familyOf(league)] ?? "points";
 
 /** A game's start, as its sport says it ("from tip-off"): football's and soccer's kickoff, basketball's tip-off, hockey's puck drop,

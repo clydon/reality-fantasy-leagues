@@ -261,6 +261,17 @@ test("a one-game pick missed at kickoff is no pick (rule 2, lane 6 part 19): sai
   const call = { shape: "call", line: "You're winning · Eagles up 7", chip: "Winning", watcher: "", fact: "", outcome: null };
   assert.equal(matchupWords([call, call, live]), "2 picks · Eagles lead by 7");
   assert.equal(matchupWords([live]), "No pick");
+  // Four games or more on one matchup: how many, and one fact (the live test of 12-22).
+  const draft = { shape: "place", line: "1st · 9.1 points ahead of Sam", chip: "1st", watcher: "", fact: "" };
+  const squares = (line) => ({ shape: "place", line, chip: "", watcher: "", fact: "", mine: "40 squares" });
+  assert.equal(matchupWords([call, call, squares("On your square · 3–9"), draft]), "4 games · on your square");
+  assert.equal(matchupWords([call, call, squares("On Sam's square · 3–9"), draft]), "4 games · Eagles lead by 7");
+  assert.equal(matchupWords([call, call, squares("40 squares · digits drawn"), { ...draft, line: "Score hidden" }]), "4 games · game score hidden");
+  // Over: the ones you won lead, never "0 of 2 right" over a draft and Squares you'd won.
+  const wrong = { ...call, line: "You were wrong · Wizards won by 7", outcome: "wrong" };
+  const won = { ...draft, line: "Won by 7.7 over Sam", chip: "Won" };
+  assert.equal(matchupWords([wrong, wrong, won, won], { final: true }), "4 games · you won 2");
+  assert.equal(matchupWords([wrong, { ...wrong, line: "You were right · Wizards won by 7", outcome: "right" }, won, draft], { final: true }), "4 games · you won 1 · 1 of 2 right");
   assert.equal(matchupWords([live, { shape: "place", line: "22 squares · digits drawn", chip: "", watcher: "", fact: "" }]), "No pick · 22 squares");
 });
 
@@ -288,6 +299,10 @@ test("the recap's game: no place and no top while a game its table counts is hid
   assert.deepEqual(recapStanding(g, 0), { sub: "Top: you and Alex", badge: "Tied 1st", won: true });
   // Riley holds Bengals at Ravens, a game the week's table counts: "Tied 1st" would tell it.
   assert.deepEqual(recapStanding(g, 1), { sub: "1 result hidden", badge: null, won: false });
+  // The live test of 12-22: a game on this one alone, over, before it's settled: nothing each isn't a tie for 1st.
+  const none = { ...g, one: true, table: g.table.map((r) => ({ ...r, total: 0 })) };
+  assert.deepEqual(recapStanding(none, 0), { sub: "Settling", badge: null, won: false });
+  assert.deepEqual(recapStanding({ ...none, over: true }, 0), { sub: "Nobody scored", badge: null, won: false });
   assert.deepEqual(recapStanding(g, 2).sub, "2 results hidden");
   assert.deepEqual([recapStanding(g, 0, "Up 11.9").badge, recapStanding(g, 0, "Won").won, recapStanding(g, 0, "Lost").badge], [null, true, "Lost"], "a matchup's race, never the season's place");
   assert.equal(recapStanding(g, 0, "1st").badge, "Tied 1st", "a chip that's a place leaves it to the table");

@@ -2112,7 +2112,10 @@ function poolPhrase(s, w, chip) {
   if (!f) return null;
   const known = f.teams ? f.teams.map((t) => w.teams.get(t)).filter(Boolean) : [];
   const teams = !f.teams ? null : known.length === f.teams.length ? listOf(known) : f.teams.length === 1 ? "one team's" : `${say(f.teams.length)} teams'`;
-  const positions = f.positions ? listOf(f.positions.map((p) => String(w.positions.get(p) || p).toLowerCase())) : null;
+  // Past four positions the list is nearly everyone's, and read as a code ("two teams' PG, SG, G, SF, PF, F and C only": the live test of
+  // 12-22): their players.
+  const groups = f.positions ? listOf(f.positions.map((p) => String(w.positions.get(p) || p).toLowerCase())) : null;
+  const positions = groups && groups.split(/, | and /).length <= 4 ? groups : null;
   // Cast properties (chunk 4): a property's values ("Interior only").
   const props = f.props ? listOf(Object.values(f.props).flat()) : null;
   const text = `${[teams, positions || props || w.castaways].filter(Boolean).join(' ')} only`;

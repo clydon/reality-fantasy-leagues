@@ -16,6 +16,7 @@ import type { MatchupCouchGame } from "../data";
 import type { GameView } from "@/lib/game/game-view";
 import { cellOf, payNames, regulationOf, squaresAtMoment, squaresLead, squaresLeader } from "@/lib/sports/squares-view";
 import { endsPeriod, namedShareAt, sheetShareAt, tableAtMoment, weekAtMoment, weekRaceAt } from "@/lib/sports/moment-table";
+import { countedOnly } from "@/lib/sports/full-lines";
 import { leadLine } from "@/lib/sports/box-words";
 import { startWord } from "@/lib/sports/make-game";
 import { leaderOfAsk } from "@/lib/sports/game-asks";
@@ -390,7 +391,7 @@ const fmtPts = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 export function lineAt(id: string, lines: Record<string, Stats>, league: string | null, most = 3): string | null {
   const l = lines[id.replace(/^[a-z]+:/, "")];
   if (!l) return null;
-  return leadLine(Object.entries(l).filter(([, v]) => typeof v === "number").map(([key, value]) => ({ key, value: value as number })), league, most);
+  return leadLine(Object.entries(countedOnly(league, l)).filter(([, v]) => typeof v === "number").map(([key, value]) => ({ key, value: value as number })), league, most);
 }
 
 /** Your picks in a game asking you to name players a stat settles (Pick a few), a chip each: face, surname and number, their stat so

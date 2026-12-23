@@ -8,6 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { Check, ChevronRight, Clock3, ExternalLink, Gamepad2, Send, SlidersHorizontal, X } from "lucide-react";
 import { behind, clockAtMoment, live, momentAtClock, momentAtHalf, momentOf, pause, playMoment, resume, setTo, startAt, type GameClock } from "@/lib/sports/clock";
 import { sportOf } from "@/lib/sports";
+import { fullLines } from "@/lib/sports/full-lines";
 import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
@@ -549,7 +550,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
     sides,
     score,
     plays: seenPlays,
-    lines: st.lines,
+    lines: fullLines(league, st.lines),
     started: started && (clock?.mode === "live" || seenPlays.some((p) => !p.final)),
     over: atEnd,
     period: sit?.status === "in" && sit.period != null ? sit.period : (last?.period ?? null),
@@ -814,6 +815,8 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   // with no plays in (a provider with none yet), the score in words when you see it ("Liberty lead 61–58"), and that none are in.
   const restWords = (() => {
     if (!started) return game.startsAt ? `${StartWord(league)} ${new Date(game.startsAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : "Starts soon";
+    // On your own clock, short of the first play: it hasn't begun where you are ("Under way" said it had: the live test of 12-22).
+    if (!atEnd && clock?.mode === "synced" && !seenPlays.length && game.plays.length) return `${StartWord(league)} hasn't reached you yet`;
     const [a, b] = sides;
     const seen = scoresOpen && a && b && (atEnd || sit?.status === "in") ? [score[a.id], score[b.id]] : null;
     const said = seen && seen[0] != null && seen[1] != null

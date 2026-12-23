@@ -10,6 +10,7 @@ const S = require("../src/lib/game/state-logic.js");
 const { pool } = jiti("../src/lib/server/db.ts");
 const { notifyReveal, tellHeld, waitsForFinal, jobTells } = jiti("../src/lib/server/push-events.ts");
 const { stillWatching } = jiti("../src/lib/server/couch-hub.ts");
+const { readNotes, unreadNotes } = jiti("../src/lib/server/notify-prefs.ts");
 
 const CTX = { moments: [{ id: "individualImmunity", label: "Won immunity", defaultPoints: { exclusive: 3, shared: 4 }, answeredBy: "research" }], results: true, winner: true, roles: [], grouped: true, jury: true, phases: [] };
 const SEATS = ["ann", "bo", "cy", "di"];
@@ -193,4 +194,22 @@ test("whom an end waits on: someone who doesn't share where they are is counted,
   assert.deepEqual(on.waiting, ["", "Sam"]);
   assert.equal(kept.waiting, undefined);
   assert.deepEqual(asked, [["g1"]], "and isn't asked about");
+});
+
+test("the dot counts what the list shows: a new line the list has dropped is never counted (the live test of 12-22)", async () => {
+  const L = "11111111-1111-4111-8111-111111111111";
+  const gone = Date.now() - 3_600_000;
+  const dropped = [`opinion:${L}:ask`, `twist:${L}:3:w1:${gone}`, `spick:${L}:left:${gone}`, `slineup:${L}:w12-1:${gone}`, `wremind:${L}:w1:${gone}`];
+  const holds = [`opinion:${L}:answer`, `twist:${L}:3:w1:${gone + 7_200_000}`, "night:l1:2"];
+  for (const key of [...dropped, ...holds]) {
+    pool.query = async (sql) => {
+      const lapses = /bool_or\(key ~ '([^']+)'\)/.exec(sql);
+      if (lapses) return { rows: [{ n: 1, lapses: new RegExp(lapses[1]).test(key) }] };
+      if (/FROM notifications n LEFT JOIN/.test(sql)) return { rows: [{ id: "1", type: "x", key, title: "t", body: "b", link: "/home", created_at: new Date(), season_id: null, spoils: null, safe: null }] };
+      return { rows: [] };
+    };
+    const listed = (await readNotes("u1")).notes.length;
+    assert.equal(listed, holds.includes(key) ? 1 : 0, key);
+    assert.equal(await unreadNotes("u1"), listed, `the dot and the list: ${key}`);
+  }
 });

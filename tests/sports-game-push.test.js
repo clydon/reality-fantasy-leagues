@@ -177,3 +177,8 @@ test("a weekly high score's week: who won it, your score against the top, the se
   // Best ball (no `top`): its week as before.
   assert.equal(weekResultPush({ ...base, points: { points: 192.2, best: 9 } }).result.title, "Week 4 · You're 2nd");
 });
+
+test("several picks on one question, none right: nobody has a place, so how yours did", () => {
+  const none = finalPush({ shape: "week", week: "Pick a few on Raptors at Wizards", right: 0, of: 3, seats: [] });
+  assert.deepEqual(none.result, { title: "Pick a few on Raptors at Wizards: 0 of 3 right", body: "None of your picks came in" });
+});
