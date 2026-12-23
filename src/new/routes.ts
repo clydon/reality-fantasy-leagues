@@ -34,7 +34,7 @@
 export const UI_COOKIE = "gys_ui";
 
 /** The paths the new design owns. AuthGate (classic's shell) leaves these alone. */
-export const NEW_DESIGN_PREFIXES = ["/home", "/games", "/show", "/league", "/settings", "/start", "/join", "/desk", "/welcome", "/signin"] as const;
+export const NEW_DESIGN_PREFIXES = ["/home", "/games", "/show", "/league", "/settings", "/start", "/join", "/desk", "/welcome", "/signin", "/about", "/reset-password"] as const;
 
 export function isNewDesignRoute(pathname: string): boolean {
   return NEW_DESIGN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -133,6 +133,8 @@ export const paths = {
   gameOn: (seasonId: string, leagueId: string, event: string) => `/show/${seasonId}/game/${leagueId}?on=${encodeURIComponent(event)}`,
   start: (step: number) => `/start/${step}`,
   join: (code: string) => `/join/${code}`,
+  /** What this is, and where its pictures and scores come from: open to anyone. In the app the same page is behind Help. */
+  about: "/about",
   /** A game's own link: the couch's code with the game on it (welcome/game-invite.tsx). */
   joinGame: (code: string, leagueId: string) => `/join/${code}?game=${leagueId}`,
   desk: (tab?: "find" | "settings" | "library") => `/desk${tab ? `/${tab}` : ""}`,

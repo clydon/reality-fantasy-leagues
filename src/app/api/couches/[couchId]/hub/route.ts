@@ -23,17 +23,19 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ couchId:
   const sports = sportsFor(req);
   const opts = sports ? { providers: sportsProviders({ base: sports }) } : {};
   const readOnly = isImpersonating(session);
+  // What's left for them at an episode is between two people: never an admin's to read by looking as one of them.
+  const notes = !readOnly;
   const flag = await cardsMode("CARDS_HUB");
   if (flag === "on") {
-    const got = await couchHub(user, couchId, { ...opts, cards: { readOnly } }).catch(fallBack("[cards] hub fell back to today's read:"));
+    const got = await couchHub(user, couchId, { ...opts, notes, cards: { readOnly } }).catch(fallBack("[cards] hub fell back to today's read:"));
     if (got) return NextResponse.json(got);
   } else if (flag === "shadow" && !readOnly && shadowNow()) {
     // Cards first: a miss settles what's due in a game, and today's read then sees the same games, so a settle never shows as a difference.
     const where = new Map<string, string>();
-    const viaCards = await couchHub(user, couchId, { ...opts, cards: { where }, quiet: true }).catch(fallBack("[cards] hub's shadow failed:"));
-    const today = await couchHub(user, couchId, opts);
+    const viaCards = await couchHub(user, couchId, { ...opts, notes, cards: { where }, quiet: true }).catch(fallBack("[cards] hub's shadow failed:"));
+    const today = await couchHub(user, couchId, { ...opts, notes });
     if (viaCards) for (const d of differences(today, viaCards, where)) console.warn(`[cards] differs hub ${d}`);
     return NextResponse.json(today);
   }
-  return NextResponse.json(await couchHub(user, couchId, opts));
+  return NextResponse.json(await couchHub(user, couchId, { ...opts, notes }));
 });

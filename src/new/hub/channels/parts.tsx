@@ -7,6 +7,10 @@ import type { Hub, Person } from "@/lib/hub/channels";
 import { useLook } from "../../show/people-look";
 import { faceUri } from "../../ui/face-art";
 
+/** Whether the channel this is part of is the one on screen, not one drawn beside it: only that one asks for anything, moves, or is said. */
+export const OnScreen = createContext(true);
+export const useOnScreen = () => useContext(OnScreen);
+
 /** The house curve. */
 export const EASE = "cubic-bezier(.16,1,.3,1)";
 

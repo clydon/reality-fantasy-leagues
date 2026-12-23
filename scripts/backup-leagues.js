@@ -111,6 +111,7 @@ const GROUP_SLICES = {
       OR (entity = 'castaway' AND entity_id IN (SELECT id::text FROM season_cast WHERE season_id = ANY($S::uuid[])))
       OR (entity = 'couch' AND entity_id IN (SELECT couch_id::text FROM leagues WHERE id = ANY($L::uuid[])))`,
   shows: "id IN (SELECT show_id FROM show_seasons WHERE id = ANY($S::uuid[]))",
+  show_cuts: "show_id IN (SELECT show_id FROM show_seasons WHERE id = ANY($S::uuid[]))",
   show_formats: "id IN (SELECT s.format FROM shows s JOIN show_seasons ss ON ss.show_id = s.id WHERE ss.id = ANY($S::uuid[]))",
   show_seasons: "id = ANY($S::uuid[])",
   season_cast: "season_id = ANY($S::uuid[])",
@@ -152,6 +153,7 @@ const GROUP_SLICES = {
       AND (league_id IS NULL OR league_id = ANY($L::uuid[]))
       AND (user_id IS NULL OR user_id IN (SELECT user_id FROM league_memberships WHERE league_id = ANY($L::uuid[])))`,
   // The couch's polls (0129): the group's couches' polls on its seasons, and their votes.
+  episode_notes: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])) AND season_id = ANY($S::uuid[])",
   couch_polls: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])) AND season_id = ANY($S::uuid[])",
   couch_poll_votes: `poll_id IN (SELECT id FROM couch_polls WHERE couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[]))
       AND season_id = ANY($S::uuid[]))`,

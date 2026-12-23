@@ -7,6 +7,10 @@
 //   row           a tap tunes; the lit poster's second tap goes in; back from the show lands on the channel it was left by, the row as it was
 //   thumb         a finger slid along the row (real touches, the CPU slowed 4 times): the channels it tunes through, how many frames came late
 //                 and that nothing but transforms and opacity moved
+//   swipe         a thumb across the page above the row (real touches): each part at its own speed, on, back, caught, one a flick, the ends, the
+//                 phone's own edges, up and down, nothing under it tapped; a poster, the arrow keys, less motion, and the lean once a phone
+//   in front      the person cut out of the picture stands in front of the name: whole letters in sight, never without what's behind them; a crowd,
+//                 a name on two lines, the desk's switch, another picture since, and pictures that don't come: the name in front
 //   twice         a double tap on the row or the bar does one thing
 //   addresses     ?start=1, ?page=break, ?page=guide, ?page=rankings; the bell, the couch switcher, your picture
 //   where         everyone on it, and someone opened from there
@@ -17,9 +21,12 @@
 //   on the couch  the GIFs, the words, who to ask, what waits, and each one's way in
 //   seen          I've seen it on a show only watched: at once, once for a double tap, saved, Undo; one that doesn't save goes back; on a show
 //                 played, its reveal, which asks first
+//   notes         one left for me: its envelope, that it waits and where; I've seen it opens it, and it's been read; one of mine: left from Where
+//                 everyone is, at the episode picked, once however often it's tapped, Undo, and taken back
 //   afresh        put away for half an hour, it opens on what can't wait
 //   tour          ?tour=1 plays through, each step lighting something of Channels'
-//   no couch      someone on none: their shows, how to start one, and nothing of a couch's
+//   no couch      someone on none: their shows, how to start one, and nothing of a couch's; the night their last one aired on Reddit (made up here),
+//                 asked for after the page is up, there from the first paint the next time, its sheet, and nothing where nobody talked about it
 //   the switch    Settings turns it on and off, with Undo, and Home is the one it says from the first paint
 // Needs the app at BASE on the world's clock (hub-i-world.js's header) and a local database; writes to zt_hi_ people only, and puts back what
 // it changes. Exit 1 on a failure.
@@ -27,7 +34,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
-const { open, BASE } = require("./browser");
+const { finger, onScreen, open, BASE } = require("./browser");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
@@ -49,6 +56,7 @@ const shot = async (page, name) => SHOTS && (fs.mkdirSync(SHOTS, { recursive: tr
 
 async function phone(who, o = {}) {
   const b = await open({ user: `zt_hi_${who}`, pass: "zt-pass-12345", width: 390, height: 844, motion: "on", keep: true, ...o });
+  onScreen(b.page);
   if (o.clock !== false) await b.page.clock.setFixedTime(Date.parse(clock.at) + (Date.now() - clock.set));
   b.page.on("pageerror", (e) => check(false, "no page error", String(e).slice(0, 200)));
   return b;
@@ -83,7 +91,7 @@ const PARTS = {
       await page.locator("[data-channels]").waitFor({ timeout: 2900 }).catch(() => {});
       const there = Date.now() - t;
       check(there < 2900 && (await page.locator("[data-channels]").count()) === 1, `the page from the phone, every read 3 s away (${there} ms on this server)`);
-      const places = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-says],[data-where],[data-act],[data-living],[data-row]")].map((e) => [Object.keys(e.dataset)[0] + e.textContent.slice(0, 30), Math.round(e.getBoundingClientRect().top * 2) / 2])));
+      const places = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-says],[data-where],[data-act],[data-living],[data-row]")].filter((e) => !e.closest("[data-beside]")).map((e) => [Object.keys(e.dataset)[0] + e.textContent.slice(0, 30), Math.round(e.getBoundingClientRect().top * 2) / 2])));
       const before = await places();
       await shot(page, "kept");
       await page.waitForTimeout(5500);
@@ -219,6 +227,207 @@ const PARTS = {
     }
   },
 
+  swipe: async () => {
+    const { page, close } = await phone("alex");
+    try {
+      await home(page);
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(1200);
+      const f = await finger(page);
+      const row = await order(page);
+      const on = () => channel(page);
+      const rested = async () => {
+        await page.waitForFunction(() => !("turning" in document.querySelector("[data-stage]").dataset), null, { timeout: 8000, polling: 60 });
+        await page.waitForTimeout(250);
+      };
+      const flick = async (from, to, ms = 90) => (await f.drag([from, 320], [to, 326], { ms, steps: 6 }), await rested());
+      /** Where the parts of one stand, px off their place, and how much of them is there. */
+      const stands = (id) => page.evaluate((id) => Object.fromEntries([...document.querySelectorAll(`[data-stage] [data-part][data-of="${id}"]`)].map((e) => [e.dataset.part, [Math.round(new DOMMatrix(getComputedStyle(e).transform).m41), Number(getComputedStyle(e).opacity)]])), id);
+      check((await on()) === row[0], "it opens on the first");
+
+      // Under the thumb.
+      await f.drag([340, 320], [180, 326], { ms: 400, steps: 20, keep: true });
+      await page.waitForTimeout(80);
+      const [a, b] = [await stands(row[0]), await stands(row[1])];
+      check(a.name[0] < -120 && a.name[0] > -165 && (!a.near || a.near[0] < a.name[0]) && (!a.far || Math.abs(a.far[0]) < 45), "the name goes with the thumb, the person ahead of it, what's behind them hardly at all", a);
+      check(b.words[1] > 0.3 && a.words[1] > 0.3 && Math.abs(b.words[0] - a.words[0] - 390) < 3, "the next one's words come in beside this one's: something to read all the way", [a.words, b.words]);
+      check((await on()) === row[0], "and nothing's the next one's until it has turned");
+      await shot(page, "swipe-half");
+      await f.up();
+      await rested();
+      check((await on()) === row[0], "let go short of half way, slowly: it goes back", await on());
+
+      await f.drag([340, 320], [90, 326], { ms: 500, steps: 20, hold: 150 });
+      await rested();
+      check((await on()) === row[1], "past half way: on to the next", await on());
+      const words = await page.locator("[data-stage] > [role=status]").innerText();
+      check(words.length > 4, "and a screen reader's told which", words);
+      const lit = await page.evaluate(() => {
+        const t = document.querySelector("[data-tile][aria-current]");
+        const r = t.getBoundingClientRect();
+        return [t.dataset.tile, r.left >= 0 && r.right <= innerWidth, Number(getComputedStyle(t.querySelector("[data-part=edge]")).opacity)];
+      });
+      check(lit[0] === row[1] && lit[1] && lit[2] === 1, "the row's lit poster went with it, whole in sight", lit);
+
+      await flick(100, 220);
+      check((await on()) === row[0], "a short flick the other way: back to the one before", await on());
+      await flick(360, 30, 70);
+      check((await on()) === row[1], "the hardest flick crosses one show, never two", await on());
+
+      // Caught on its way.
+      await f.drag([300, 320], [150, 326], { ms: 90, steps: 6 });
+      await page.waitForTimeout(70);
+      await f.down(200, 320);
+      const held = await stands(row[1]);
+      await page.waitForTimeout(160);
+      const later = await stands(row[1]);
+      check(Math.abs(held.name[0] - later.name[0]) < 2, "a finger on it on the way: it stops there", [held.name, later.name]);
+      await f.up();
+      await rested();
+      check([row[1], row[2]].includes(await on()), "and let go, it comes to rest on one of the two", await on());
+      for (let k = 0; k < 4 && (await on()) !== row[1]; k++) await flick(100, 280);
+      await f.drag([300, 320], [150, 326], { ms: 80, steps: 6 });
+      await page.waitForTimeout(140);
+      await flick(300, 150, 80);
+      check((await on()) === row[3], "two quick flicks: two shows", [await on(), row]);
+
+      // The ends, the phone's own edges, the page's own way.
+      for (let k = 0; k < 6 && (await on()) !== row[0]; k++) await flick(80, 280);
+      check((await on()) === row[0], "back along to the first", await on());
+      await f.drag([60, 320], [330, 326], { ms: 300, steps: 14, keep: true });
+      await page.waitForTimeout(60);
+      const end = await stands(row[0]);
+      check(end.name[0] > 8 && end.name[0] < 64, "before the first there's nothing: it gives a little", end.name);
+      await f.up();
+      await rested();
+      check((await on()) === row[0] && (await stands(row[0])).name[0] === 0, "and comes back");
+      await flick(386, 120, 150);
+      check((await on()) === row[0], "from the screen's own edge it's the phone's Back, not a turn");
+      await f.drag([200, 560], [204, 260], { ms: 250, steps: 14 });
+      await page.waitForTimeout(900);
+      const down = await page.evaluate(() => scrollY);
+      check((await on()) === row[0] && down > 60, "up and down is the page", down);
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.waitForTimeout(300);
+
+      // What's under the thumb isn't tapped.
+      const bar = await page.locator("[data-act]").first().boundingBox();
+      await f.drag([bar.x + 260, bar.y + 30], [bar.x + 60, bar.y + 34], { ms: 120, steps: 8 });
+      await rested();
+      check(/\/home/.test(page.url()) && (await on()) === row[1], "a swipe that begins on the bar turns the show, and isn't a tap on it", page.url());
+
+      // A poster further along, the keys, and a team's own channel.
+      await page.locator(`[data-tile="${row[3]}"]`).tap();
+      await page.waitForTimeout(140);
+      const mid = await stands(row[1]);
+      check(mid.name[0] < -4 && mid.name[0] >= -390, "a tap on a poster further along makes the same journey", mid.name);
+      await rested();
+      check((await on()) === row[3], "and gets there");
+      await page.keyboard.press("ArrowLeft");
+      await rested();
+      check((await on()) === row[2], "the arrow keys go one at a time");
+      const sport = await page.evaluate((ids) => [...document.querySelectorAll("[data-tile]")].findIndex((t) => t.dataset.tile !== "finished" && !ids.includes(t.dataset.tile)), Object.values(ids));
+      if (sport > 0) {
+        await page.locator("[data-tile]").nth(sport - 1).evaluate((e) => e.click());
+        await rested();
+        await flick(320, 90, 150);
+        check((await on()) === row[sport], "a team's channel is swiped to like any other", await on());
+        await shot(page, "swipe-sport");
+      }
+      const wide = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+      check(wide[0] <= wide[1], "what waits beside the page makes it no wider", wide);
+      check(await page.evaluate(() => [...document.querySelectorAll("[data-beside]")].every((e) => e.inert && e.getAttribute("aria-hidden") === "true" && Number(e.style.opacity) === 0)), "and is out of reach and out of sight");
+
+      // Less motion: a short fade, nothing slid.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const was = await on();
+      await f.drag([80, 320], [280, 326], { ms: 150, steps: 8, keep: true });
+      check((await stands(was)).name[0] === 0, "asked for less motion, nothing goes with the thumb");
+      await f.up();
+      await page.waitForTimeout(500);
+      check((await on()) === row[row.indexOf(was) - 1], "and it still turns", await on());
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+
+      // Once a phone, the next one leans in.
+      await page.context().clearCookies({ name: "gys_tour" });
+      await page.evaluate(() => localStorage.removeItem("gys.hub-lean"));
+      const leans = async () => {
+        await home(page);
+        let far = 0;
+        for (let k = 0; k < 45; k++) {
+          far = Math.min(
+            far,
+            await page.evaluate(() => {
+              const c = document.querySelector("[data-channel]");
+              return c ? new DOMMatrix(getComputedStyle(c).transform).m41 : 0;
+            })
+          );
+          await page.waitForTimeout(80);
+        }
+        return Math.round(far);
+      };
+      const once = await leans();
+      check(once < -30 && once > -60, "the first time, the next show leans in and goes back", once);
+      const twice = await leans();
+      check(twice === 0, "once", twice);
+    } finally {
+      await close();
+    }
+  },
+
+  "in front": async () => {
+    const at = (k) => page.evaluate(() => {
+      const on = document.querySelector('[data-picture="on"]');
+      const near = on.querySelector("[data-near]");
+      const name = on.querySelector("[data-fit]");
+      const after = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return { near: !!near, front: !!near && after(name, near), here: !near || [...near.querySelectorAll("img"), ...on.querySelectorAll("img")].every((i) => i.complete && i.naturalWidth > 0), name: name.textContent, top: Math.round(name.getBoundingClientRect().top) };
+    }, k);
+    const tune = async (k) => (await page.locator(`[data-tile="${ids[k]}"]`).evaluate((e) => !e.hasAttribute("aria-current") && e.click()), await page.waitForTimeout(1500));
+    const { page, close } = await phone("alex");
+    const show = `zt-hi-survivor`;
+    const was = (await q("SELECT cut, backdrop_url FROM shows WHERE slug = $1", [show]))[0];
+    if (!was.cut) return void (check(false, "the world has its cut-outs (hub-i-world.js up)"), await close());
+    try {
+      await home(page);
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      await tune("survivor");
+      const s = await at();
+      check(s.near && s.front && s.here, "one person, a name on one line: they stand in front of it, and every picture is here", s);
+      await shot(page, "in-front");
+      await tune("the-traitors");
+      const t = await at();
+      check(!t.near && t.top - s.top < 40, "a crowd: the name in front, in the same place", t);
+      if (ids["the-amazing-race"]) {
+        await tune("the-amazing-race");
+        const r = await at();
+        check(r.near && !r.front, "a name on two lines: in front, whoever's there standing forward of the picture behind it", r);
+      }
+      const again = async (what, shape) => {
+        // Not what the phone kept: what a phone is told now. (From a page with none of it open, or it's only put off.)
+        await page.goto(`${BASE}/icon1.png`);
+        await page.evaluate(() => (localStorage.clear(), new Promise((f) => Object.assign(indexedDB.deleteDatabase("gys-kept"), { onsuccess: f, onerror: f, onblocked: f }))));
+        await home(page);
+        await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+        await tune("survivor");
+        const x = await at();
+        check(shape(x), what, x);
+      };
+      await q(`UPDATE shows SET cut = cut || '{"off": true}' WHERE slug = $1`, [show]);
+      await again("switched off on the desk: the name in front, whole", (x) => !x.near && x.here && x.top === s.top);
+      await q("UPDATE shows SET cut = $2::jsonb WHERE slug = $1", [show, JSON.stringify({ ...was.cut, of: `${was.backdrop_url}?another` })]);
+      await again("another picture since: nobody of the old one's on it", (x) => !x.near);
+      await q("UPDATE shows SET cut = $2::jsonb WHERE slug = $1", [show, JSON.stringify(was.cut)]);
+      await page.route(/\/cut\?side=far/, (r) => r.abort());
+      await again("half of it doesn't come: no second person, the picture whole", (x) => !x.near && x.here);
+    } finally {
+      await q("UPDATE shows SET cut = $2::jsonb WHERE slug = $1", [show, JSON.stringify(was.cut)]);
+      await close();
+    }
+    const got = await fetch(`${BASE}/api/shows/${(await q("SELECT id FROM shows WHERE slug = $1", [show]))[0].id}/cut?side=near&v=${was.cut.v}`);
+    const old = await fetch(got.url.replace(/v=.*/, "v=another"));
+    check(got.status === 200 && /immutable/.test(got.headers.get("cache-control")) && old.status === 404, "its picture is kept for good by its version; another version's is none", [got.status, old.status]);
+  },
   twice: async () => {
     const { page, close } = await phone("alex");
     try {
@@ -494,6 +703,81 @@ const PARTS = {
     }
   },
 
+  notes: async () => {
+    const t = ids["the-traitors"];
+    const marks = await q("SELECT * FROM show_follows WHERE season_id = ANY($1::uuid[])", [[t, ids["below-deck"]]]);
+    const all = () => q("SELECT * FROM episode_notes WHERE couch_id = $1 ORDER BY created_at", [WORLD.couchId]);
+    await q("DELETE FROM episode_notes WHERE couch_id = $1", [WORLD.couchId]);
+    await q("INSERT INTO episode_notes (couch_id, season_id, from_user, to_user, episode, text) VALUES ($1, $2, $3, $4, 9, 'Tell me when you get to the feast. I have thoughts.')", [WORLD.couchId, t, WORLD.users.riley, WORLD.users.alex]);
+    // On its own clock: a note opens, and Undo takes a tap, by the clock.
+    const { page, close } = await phone("alex", { clock: false });
+    try {
+      await home(page);
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(900);
+      const tune = async (id) => (await page.locator(`[data-tile="${id}"]`).evaluate((e) => !e.hasAttribute("aria-current") && e.click()), await page.waitForTimeout(900));
+      await tune(t);
+      const line = () => page.locator("[data-living]").innerText();
+      const until = async (f) => {
+        for (let k = 0; k < 60 && !(await f()); k++) await page.waitForTimeout(200);
+      };
+      const mine = async () => (await all()).filter((x) => x.from_user === WORLD.users.alex);
+      await page.locator("[data-where] [data-envelope]").waitFor({ timeout: 15000 }).catch(() => {});
+      check((await page.locator("[data-where] [data-envelope]").count()) === 1 && /Riley left you a note\s+It opens at Episode 9/.test(await line()), "one waits: its envelope on riley's face, and where it opens", await line());
+      check(!/feast/.test(await page.content()), "  and not a word of it on the page");
+      await shot(page, "note-waits");
+      await page.locator('[data-seen="here"]').tap();
+      await page.locator('[data-living="note"]').waitFor({ timeout: 15000 });
+      await page.waitForTimeout(1500);
+      check(/Riley: Tell me when you get to the feast/.test(await line()) && (await page.locator("[data-where] [data-envelope]").count()) === 0, "I've seen it: it opens", await line());
+      await shot(page, "note-found");
+      await page.waitForTimeout(1800);
+      check(!!(await all())[0].opened_at, "and it's been read");
+      await page.locator('[data-living="note"]').tap();
+      await sheet(page).locator("[data-note-read]").waitFor();
+      await page.waitForTimeout(500);
+      await shot(page, "note-read");
+      await shut(page);
+
+      // Mine, for riley, who's behind me on Below Deck.
+      await tune(ids["below-deck"]);
+      await page.locator("[data-where]").tap();
+      await sheet(page).locator(`[data-leave="${WORLD.users.riley}"]`).tap();
+      await page.locator("[data-leave-note]").waitFor();
+      await page.waitForTimeout(600);
+      check(JSON.stringify(await page.locator("[data-note-at]").evaluateAll((es) => es.map((e) => Number(e.dataset.noteAt)))) === "[4]", "for riley at 3, me at 4: only Episode 4 to pick");
+      await page.locator("[data-note-text]").fill("The dinner. Sit down for it.");
+      await shot(page, "note-leave");
+      const b = await page.locator("[data-note-leave]").boundingBox();
+      await page.touchscreen.tap(b.x + 60, b.y + 20);
+      await page.touchscreen.tap(b.x + 60, b.y + 20);
+      await until(async () => (await mine()).length);
+      await page.waitForTimeout(800);
+      const left = await mine();
+      check(left.length === 1 && left[0].episode === 4 && left[0].text === "The dinner. Sit down for it.", "left, once for a double tap", left);
+      await page.getByRole("button", { name: "Undo" }).tap();
+      await until(async () => !(await mine()).length);
+      check(!(await mine()).length, "Undo: it was never there");
+      await page.locator("[data-where]").tap();
+      await sheet(page).locator(`[data-leave="${WORLD.users.riley}"]`).tap();
+      await page.locator("[data-note-text]").fill("Sit down for it.");
+      await page.locator("[data-note-leave]").tap();
+      await until(async () => (await mine()).length);
+      await page.waitForTimeout(1500);
+      await page.locator("[data-where]").tap();
+      await sheet(page).locator("[data-between]").waitFor({ timeout: 15000 }).catch(() => {});
+      check(/Sit down for it\.\s+For Riley, waits at Episode 4/.test(await sheet(page).innerText()), "mine's in Where everyone is, waiting");
+      await page.waitForTimeout(400);
+      await shot(page, "note-between");
+      await sheet(page).locator("[data-note-back]").tap();
+      await sheet(page).locator("[data-note-back]").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
+      check((await all()).every((x) => x.from_user !== WORLD.users.alex) && (await sheet(page).locator("[data-note-back]").count()) === 0, "and taken back from there");
+    } finally {
+      await close();
+      await q("DELETE FROM episode_notes WHERE couch_id = $1", [WORLD.couchId]);
+      for (const f of [...marks, ...marks]) await q("UPDATE show_follows SET seen_through = $3, seen_at = $4, updated_at = $5, finished_at = $6 WHERE user_id = $1 AND season_id = $2", [f.user_id, f.season_id, f.seen_through, f.seen_at, f.updated_at, f.finished_at]);
+    }
+  },
   afresh: async () => {
     const { page, close } = await phone("alex");
     try {
@@ -554,11 +838,39 @@ const PARTS = {
     const rows = await q("DELETE FROM couch_members WHERE user_id = $1 RETURNING *", [casey]);
     try {
       const { page, close } = await phone("casey");
+      // What Reddit said, as the page is told it: of the show it opens on, and of no other.
+      const asks = [];
+      let talked = null;
+      const said = [["Everyone at that table is lying", 0], ["He folded his napkin like it owed him money", 2]].map(([body, k]) => ({ id: `zt${k}`, sub: "zt", at: Date.parse(clock.at) - 864e5 * 6 + k * 6e4, score: 40 + k, body, url: "https://www.reddit.com/r/zt" }));
+      await page.route(/\/api\/reddit\/night/, (r) => {
+        const u = new URL(r.request().url());
+        asks.push([u.searchParams.get("season"), Number(u.searchParams.get("n")), u.searchParams.get("said")]);
+        const there = (talked ??= u.searchParams.get("season")) === u.searchParams.get("season");
+        return r.fulfill({ json: u.searchParams.get("said") ? { there, said, names: [] } : { there } });
+      });
       try {
         await home(page);
         await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
-        await page.waitForTimeout(1200);
+        await page.waitForTimeout(1800);
         await shot(page, "no-couch");
+        const mark = async (id) => (await q("SELECT seen_through AS n FROM show_follows WHERE user_id = $1 AND season_id = $2", [casey, id]))[0].n;
+        const on = await channel(page);
+        check(asks.length === 1 && asks[0][0] === on && asks[0][1] === (await mark(on)) && (await page.locator('[data-living="night"]').count()) === 1, "the night their last one aired: asked of the episode they're on, and said", asks);
+        await page.locator('[data-living="night"]').tap();
+        await sheet(page).locator("[data-night-said]").waitFor({ timeout: 10000 });
+        check((await sheet(page).locator("[data-chat-reddit]").count()) === 2, "its sheet has what was said");
+        await page.waitForTimeout(500);
+        await shot(page, "night");
+        await shut(page);
+        const other = page.locator("[data-tile]:not([aria-current]):not([data-tile=finished])").first();
+        await other.evaluate((e) => e.click());
+        await page.waitForTimeout(2200);
+        check((await page.locator('[data-living="night"]').count()) === 0, "another nobody talked about says nothing of it");
+        const before = asks.length;
+        await home(page);
+        await page.waitForTimeout(600);
+        check((await channel(page)) === on && (await page.locator('[data-living="night"]').count()) === 1 && asks.length === before, "opened again, it's there at once, and nothing's asked", asks);
+        await page.waitForTimeout(900);
         check((await page.locator('[data-where="solo"]').count()) === 1, "on their own: the season itself, no faces");
         check((await page.locator("[data-hub-couch]").count()) === 0 && (await page.locator("[data-feed-list]").count()) === 0, "nothing of a couch's");
         check((await page.locator('[data-next-thing="people"] [data-next-go]').count()) === 1, "the one next thing, under it: who they watch with");

@@ -127,15 +127,13 @@ const TMDB = /^https:\/\/image\.tmdb\.org\//;
     await al.page.locator("[data-art]").first().waitFor({ timeout: 60000 }).catch(() => {});
     check(await al.page.locator(`img[src="${season.art_url}"]`).count() > 0, "the hub's cards show the season's own poster");
     await shot(al.page, "hub");
-    await al.page.goto(`${process.env.BASE || "http://localhost:3000"}/settings`, { waitUntil: "load" });
-    await al.page.locator("[data-settings-help]").waitFor({ timeout: 60000 });
-    await al.page.locator("[data-settings-help]").getByText("Credits", { exact: true }).click();
-    await al.page.locator("[data-credits]").waitFor({ timeout: 10000 });
-    const credits = (await al.page.locator("[data-credits]").textContent()) ?? "";
-    check(/not\s+endorsed, certified, or otherwise approved by TMDB/.test(credits) && (await al.page.locator('[data-credit="tmdb"] img').count()) === 1, "Credits: TMDB's logo and notice");
-    check(/TVmaze/.test(credits) && /Wikimedia Commons/.test(credits), "Credits: TVmaze and Wikimedia");
+    await al.page.goto(`${process.env.BASE || "http://localhost:3000"}/about`, { waitUntil: "load" });
+    await al.page.locator("[data-about]").waitFor({ timeout: 60000 });
+    const credits = (await al.page.locator("[data-about]").textContent()) ?? "";
+    check(/not\s+endorsed, certified, or otherwise approved by TMDB/.test(credits) && (await al.page.locator('[data-credit="tmdb"] img').count()) === 1, "About: TMDB's logo and notice");
+    check(/TVmaze/.test(credits) && /Wikimedia Commons/.test(credits), "About: TVmaze and Wikimedia");
     await shot(al.page, "credits");
-    await fits(al.page, "Credits");
+    await fits(al.page, "About");
 
     // ---- 3. the desk ----
     const d = await open({ user: DESK, pass: fixture.PASSWORD, width, height: 844 });

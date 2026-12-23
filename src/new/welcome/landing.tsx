@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import showcase from "@/components/landing/showcase.json";
+import SMALL from "@/lib/small-print.json";
 import { colourTag } from "@/components/ui/caption-plate";
 import { frameStyle, splitFrame } from "@/lib/art-frame";
 import { useCatalog, type CatalogSeason } from "../data";
@@ -168,14 +169,16 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
         <Wordmark />
         <nav aria-label="Footer">
           <NavLink href={paths.signin()}>Sign in</NavLink>
+          <NavLink href={paths.about}>About</NavLink>
           <a href="#lp" onClick={(e) => (e.preventDefault(), window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }))}>
             Back to top
           </a>
         </nav>
-        <p className="legal">
-          Game Your Show is a fan-made game and is not affiliated with, endorsed by or sponsored by any network, studio or show. Show names and cast likenesses belong to their
-          respective owners.
-        </p>
+        <div className="legal">
+          <p>{SMALL.fun}</p>
+          <p>{SMALL.ai}</p>
+          <p>{SMALL.apart} Photos from TMDB, TVmaze and the networks.</p>
+        </div>
       </footer>
       <CodeSheet open={code} onOpenChange={setCode} onCode={(c) => nav.push(paths.join(c))} />
     </div>

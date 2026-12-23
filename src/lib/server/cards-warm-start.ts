@@ -29,6 +29,9 @@ export function warmsHere(env: NodeJS.ProcessEnv = process.env): boolean {
   return setting === "on" || (setting !== "off" && onProduction(env));
 }
 
+/** Whether the wall's replays are made ahead of anybody asking (what-ifs.ts warmWalls): only where it's been switched on. */
+export const madeAhead = (env: NodeJS.ProcessEnv = process.env): boolean => (env.WHAT_IFS_AHEAD ?? "").trim().toLowerCase() === "on";
+
 /** The warm-up after a start, once a process, where it runs (warmsHere). Never thrown. */
 export async function warmWhenQuiet(): Promise<void> {
   if (!warmsHere()) return;
@@ -40,9 +43,10 @@ export async function warmWhenQuiet(): Promise<void> {
     console.error("[cards] warming after the start:", e);
   }
   // Then the wall's replays, which a release's new engine makes again (what-ifs.ts): once the cards are done, and nobody's here.
-  try {
-    await (await import("./what-ifs")).warmWalls();
-  } catch (e) {
-    console.error("[what-ifs] making them ahead:", e);
-  }
+  if (madeAhead())
+    try {
+      await (await import("./what-ifs")).warmWalls();
+    } catch (e) {
+      console.error("[what-ifs] making them ahead:", e);
+    }
 }

@@ -1,8 +1,9 @@
 # Plan: Channels, the hub
 
 > **Status (2026-12-22): the user said yes to the drawing ([design-round/hub-channels.md](design-round/hub-channels.md): the rules, the
-> states, where today's things went). Slices 1 to 4 are built on branch `hub` ("as built", below); slice 5 is next.** Its
-> sibling, the place Games opens, is being built by another session; today's Games sheet stays behind the button until then.
+> states, where today's things went). Slices 1 to 4 are live with release 4.3, behind the switch. 5, 6, 7, the swipe and what a first look asked
+> for are built on branch `hub-finish` (2026-12-23), for release 4.4 ([RELEASE-4.4.md](RELEASE-4.4.md)); what's under the first view is being drawn
+> again by another session.** Its sibling, the place Games opens, is another's too; today's Games sheet stays behind the button until then.
 
 One show fills the phone and a row of posters changes it: what's due, where everyone is and the newest thing anyone did, with no scroll.
 It replaces Home's hero, On TV, the scores strip, Your shows and the feed (`src/new/screens/home.tsx`, `src/new/hub/*`).
@@ -279,3 +280,120 @@ couch's read shares its work); asking it beside the couch's (no sooner: one core
 **Left:** `/api/sports/mine` is still asked by Channels for one thing, the real game each of my sports games is on; a move that said it itself would save
 that read on every visit. Showing a whole league's scores tells the server a game at a time, each after the one before, and asks for all the scores again
 each time (`scores.tsx showScores`): a dozen on a Sunday. A league I follow alone, with none of its days in hand, is a plain colour and then its games.
+
+## What slices 1 to 4 left, as built (2026-12-23, branch `hub-finish`)
+
+What somebody would meet in their first five minutes, found on a copy of production as each of the couch's three people:
+
+- **A season whose finale is out was "You're up to date"**, since its listing said "airing" for days after: its last one out with nothing to come is over
+  now (`watchOf`). So the season says how it went, in the champion plate's own words ("You won Lineup League and 2 more": `lib/hub/ended.ts`, one
+  wording for both Homes), and its bar is See how it ended.
+- **Ten games on one show had one line, of which game it didn't say.** Two: it's named ("Pool Party: you're 2nd, 4 points behind Riley"), unless the bar
+  names it. Three or more: "You're 1st in 4 of your 10 games", else "2nd in Confidence picks, your best of 10". A line of standing is never cut short.
+- **Your games,** first under the first view (the persona pass: "your place and how it moved in each game"): each show I play on, my best three
+  there with place, gap and how far I moved with the last episode, and a way to the rest, which opens that show's. The move is a new optional field
+  of the couch's read (`PlayingGame.moved`), from the standing it reads already: no query. Not for one game in all; not a sport's (its channel says it).
+- **Two seasons of one show** are "The Traitors 3" and "The Traitors 5" everywhere on the page.
+- A friend one behind on last week's
+  finale no longer reads as the season coming back.
+
+## Slice 6, as built: the person in front of the name (2026-12-23, branch `hub-finish`)
+
+Migration **0499** (adds only: `shows.cut`, and `show_cuts`, the two pictures). After the release, one run on our machine makes the cut-outs:
+`AUTH_DATABASE_URL=<production> node scripts/show-cuts.js --production` (`--dry-run` first; it keeps those already made here, and never runs the model). Until it has run, every name stands in front, as today.
+
+- **`scripts/show-cuts.js` and `.py`:** each show's header picture, BiRefNet on our own machine (what it takes: "The swipe", below), and two pictures back: the person alone, and what's
+  behind them filled in, only where they stood. 27 to 56 KB and 17 to 24 KB a show, each the size of the picture itself, so one place on the page
+  is right for all three. It asks for shows with none of their picture as it is now, keeps what it's made on this machine (again in a second), and
+  writes to a database that isn't on this machine only with `--production`. Never committed. The app's server never runs the model.
+- **Who stands in front** (`stage.tsx behindIt`): one person, a name on one line, no more than a quarter of its letters hidden, their head whole in
+  the picture. Their head comes to three tenths of the way down the letters. A crowd, a name on two lines ("Amazing Race"), a head the picture cuts
+  off (The Challenge's) have the name in front, and the picture is still set by where the head is: no more names across a face.
+- **Never two of them:** the two pictures go up together, once both are here and decoded. Till then, and where one doesn't come, it's the whole picture
+  with the name over it. As a channel comes in, they come further than what's behind them; the page scrolled away, what's behind lags.
+- **Another picture since,** chosen on the desk or found: `shows.cut` says which picture it's of, so the old one is never used. No art or photos takes
+  the cut-out down with the rest.
+- **The desk** (a show's Art and photos): how it looks on the new Home, why nobody stands in front where nobody does, and one switch, with Undo and a
+  line in History. It makes no game's card again.
+- **Measured** (a production build, this PC busy, the CPU slowed 4 times, the cut-outs off, on, off, on): half the frames within 18 ms either way, 19 in 20
+  within 61 to 63 ms off and 51 to 52 ms on, only transforms and opacity move, nothing laid out anew. Not tried on a real phone. The home read: no query
+  added, about 70 bytes a show.
+- **Checks:** `check-hub-channels.js --only="in front"` (new), `check-desk-art.js` (the switch, Undo, another picture, taken down), `hub-j-shots.js film --real`
+  (new: films the page itself). `hub-i-world.js` puts the cut-outs up with its shows.
+
+## Slice 7, as built: finished, old and alone (2026-12-23, branch `hub-finish`)
+
+- **A number that surprises, or none** (`lib/hub/number.ts`, the rule; `lib/server/season-number.ts`; under On the couch). Three or more of something, and
+  someone on my team leads it alone, or only one person has done it and just now, or it's twice the next. A season's clear leaders are kept a row a
+  mark (`season_numbers`, in **0499**), as anyone there may know them, with nothing of a game's in it: a look that finds none, or one from before the
+  season last moved, is answered at once and has it made after the answer's gone, one at a time, a quarter of an hour apart at the least. Asked by the page once its first view is up
+  (`/api/me/number`). A tap opens that stat, everyone's, up to where I am.
+- **On my own:** the fifth line is the night my last one aired, on Reddit, where it was talked about ("What Reddit said that night"): a sheet of what it
+  liked most, in the order it was said, from the airing to six hours after, since a comment put there days later can know what came next. Whether there was a
+  thread is asked once an episode, after the page is up, and kept on the phone, so it's there from the first paint the next time (`api/reddit/night`;
+  the threads are found by the watch along's own code, now shared: `reddit-episode.ts`). Tried on production's seasons: Survivor, The Traitors, Below Deck,
+  Big Brother and The Amazing Race all had one, The Challenge none. **A season from 2014 has none:** its threads were named another way and Reddit's search doesn't find them, so nothing is said.
+- **A finished show is back** when a friend starts it a week or more after its last one came out; until notes are in, Ask is on the line.
+- **Someone who hasn't been on since the last one came out** may well have seen it: their face stands back a little on the line, and the sheet says "Episode 6 when last on, before
+  Episode 7 came out" (today's Home had it on the bands; Channels had lost it).
+- **"2 of 3 lineups set"** under what the show says once mine's in, and **Make it a game** on the bar of a show two of us watch with nothing else to do on it and no game: both
+  today's Home's.
+
+### Taking the switch away
+
+The user hasn't lived with it yet: the switch and today's Home stay. What it takes, when they say so:
+
+1. **Nobody here watches anything yet** (nothing followed, on a couch or not): Channels has no page of its own for it and today's Home shows (`hasChannels`, `onNone`). The front door's first
+   evening (`next-thing.tsx`, inside today's Home and `solo-hub.tsx`) is the right page: it stands by itself, and Home picks between it and Channels.
+2. **Files that go:** `screens/home.tsx`'s FocusHub, GrowHub, Middle and Hero; `hub/bands.tsx`, `champion.tsx`, `scores-strip.tsx`, `league-cards.tsx`, `your-sport-games.tsx`, and what of `sections.tsx` only they use
+   (`nextShow`, `showOfMove` and `movesByDue` stay); `OnTvRow` but not the guide. The lab (`dev/hub-stage`, `/home/hub-stage`), once its pictures have done their work.
+3. **The column:** `user_settings.hub` read by nobody for a release, then dropped; the row in Settings; `?hub=` in addresses; `/api/me/champ`, whose closing Channels has no use for.
+4. **Checks that walk today's Home** (`check-tonight-homes.js`, `check-tune-in.js`'s hub, `check-new-hub.js`, `check-hub-next.js`, `hub-fixture.js`'s) say Channels' own marks instead.
+
+What's on today's Home, each looked for on Channels (2026-12-23): the couch switcher, Games, the bell, your picture; the next thing and its move; results waiting, final results,
+a draft, a game to join; a planned night; who's in something; the season's champions; how each game stands; how many are set; On TV (More, TV guide); scores and leagues; your shows, everyone on them, who hasn't
+been on; the finished fold; Add; the first couch's next step; the solo ways; rankings, numbers, Previously on, trophies; the tour. **Not there, on purpose** (the drawing dropped them): the feed's log lines ("joined",
+"added a show"), league art as cards, closing the champions (they go after two weeks), the strip of posters by air time on Home itself.
+
+## Slice 5, as built: notes left at an episode (2026-12-23, branch `hub-finish`)
+
+- **A table of its own** (`episode_notes`, migration **0501**), not the two columns on `chat_messages` this plan had: about 25 queries read that one (the chat, its earlier pages, unread counts, the
+  feed, pushes, the couch's points, a game's end), and any of them, or the next one written, could have handed a note on. None reads this. `tests/episode-notes.test.js` fails if anything but
+  `lib/server/episode-notes.ts` names the table.
+- **Who's told what** (`lib/game/episode-notes.ts`, pure): whoever it's for, that one waits, from whom and at which episode; its words only once their mark, as the server knows it then, is there. A mark moved
+  back shuts it again. Whoever wrote it reads it always, and hears it's been read from someone who shares where they are. Nobody else is told there is one, an admin looking as either of them included.
+  Someone who keeps where they are to themselves, or watches that show privately, can neither leave one nor be left one, and the refusal doesn't say which; one they left before opens still, and says nothing till then.
+- **It comes with the couch's own read** (one query more, beside the feed's; nothing with none). Leaving one makes no chat line, no notice, no push. `api/couches/[couchId]/notes` leaves one, takes back one not read, and says one's been shown.
+- **On the page:** a sealed envelope on their face on the line, "Riley left you a note, It opens at Episode 9"; I've seen it, and it opens there. One I've reached is on whichever channel Home opens on until it's been read, then a day and a half on its
+  own. Where everyone is has Leave a note for whoever's behind me (Ask for whoever's level), and the notes between us on that show, mine to take back till it's read. A finished show a friend starts has it as its bar.
+- **Checks:** the unit test (first), `check-episode-notes.js` (both people, a third, an admin as one of them, hidden, private and off the couch, over every read that returns the couch's words, and what's refused), `check-hub-channels.js --only=notes`.
+
+## The swipe, and what a first look asked for (2026-12-23, branch `hub-finish`)
+
+The user, on their phone with it on: "The hub should have some swiping between shows don't you think. With smooth animations."
+
+- **A thumb across the page above the row takes the show with it** (`channels/turn.ts`): the name, the line, the faces and the bar go with the thumb, the person ahead of them, what's behind them a
+  fifth as far; the pictures and their light melt into one another. One show's words give way as the next one's come in beside them, so a thumb at rest half way always has something to read. Let go, it goes on
+  or comes back by how far and how fast, one show a flick; caught on its way it stops there, and a second flick goes on from it. The first and last give a little. A tap on a poster, the row under a thumb and
+  the arrow keys make the same journey. Up and down is the page; within 24 px of either side it's the phone's Back; a swipe that begins on a button isn't a tap on it. No vibration. Asked for less motion, a
+  short fade. A screen reader hears the show it came to. Once a phone, the next show leans in as the page settles.
+- **How:** what a thumb means is every pager's here (`ui/page-turn.ts`, `swipe-pages.tsx`); the drawing is its own, since a page here isn't one thing that moves. Only transforms and opacity, written straight to
+  the few parts that move; React hears once it has landed.
+- **What drawing ahead costs:** the channels either side are drawn, words, picture and light: some 75 elements of words (of 270 in the first view, 700 on the page), no read, and one more picture before anyone
+  has swiped (100 to 240 KB, a cut-out's two about 50 more). The one after next is drawn as a slide begins.
+- **Measured** (`hub-swipe-cost.js`: a production build, real touches, the processor slowed 4 times, twenty swipes; the PC had other sessions' work on it, timed beside it and taken out): under the thumb half the page's
+  frames are within 7 ms, 19 in 20 within 15, the longest 27. As timed, with that work in: 19 in 20 within about 30. **So not quite "never over 20".** Sliding on, the browser moves it by itself: a frame about every
+  8 ms, whatever the page is drawing. Once it's at rest the page draws what comes next in one piece, 40 to 125 ms as timed: a second swipe begun in that moment waits for it. What made it dear at first, for whoever adds to
+  this page: reading the row's width between writes, scrolling the row under the thumb (it now goes as the thumb lets go), animations held at their end, and a layer for every poster: 70 layers, each sorted again every
+  frame. 52 now. Not tried on a real phone.
+- **Something due, and one to watch:** the bar has the move, and the fifth line is Watch Episode 8 with I've seen it, quieter. It comes before news and what was said; not before someone who's in it now, a planned
+  night or a note just reached.
+- **A crowd** (The Traitors' table) is set smaller, by the heads in the phone's part of it, just under the name; above it its own picture goes on, turned over, where there was a dark band.
+- **One word for each way a show of mine can stand**, wherever it's said. **N to watch:** that many are out past my mark. **Up to date:** none are, and there's more to come; under the poster it's when, where that's known
+  ("Mon 8 PM"). **Finished:** none are, and it's over: its listing says so, or its last one's out with nothing to come (`watchOf` `over`). Gone: "Ep 8 out", "Ep 5 next", "Casey's done", "4 down, 3 to go", "to catch up on".
+- **The shelf:** one finished season is that show: its poster, Finished, and a tap opens it. Two or more are a fanned pile, "3 finished shows", and a tap has them all. Somebody who had seen nothing was shown all of it
+  and told each apart.
+- **An edition** ("Australia") is in the name on the page, in Your games, in Where everyone is and across the top of its poster.
+- **The cut-outs never run the model on production.** One picture peaks at 6.7 GB (measured), a minute and a half, whatever its size. So `show-cuts.js` keeps only what's made on this machine already; `--make`, on a copy,
+  makes them one picture a process, held to 7.5 GB in all and 2 of real memory, and doesn't start without twice both free.
+- **Checks:** `tests/hub-turn.test.js`; `check-hub-channels.js --only=swipe`, real touches.

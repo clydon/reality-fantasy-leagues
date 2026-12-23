@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { api } from "@/lib/api";
-import { logOutTo, requestPasswordReset, signInWithIdentifier } from "@/lib/auth-client";
+import { logOutTo, signInWithIdentifier } from "@/lib/auth-client";
 import type { WayIn } from "@/lib/server/way-in";
 import { NavLink, useNav } from "../nav";
 import { paths, safeNext, START_STEPS } from "../routes";
@@ -11,19 +11,20 @@ import { Wordmark } from "../ui/bars";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { authError, Field, GoogleButton, OrLine } from "./account";
+import { AskForLink } from "./password";
 
 // Signing in (/signin, docs/PLAN-new-design.md step 9 part 2; the mock's landing.js signinRoute): Continue with Google
 // when it's set up, else a username or email and a password (Better Auth; auth-client.ts picks the endpoint), Forgot
 // password (Better Auth's reset email when the server can send one, resetBy()), and Start free. Then on to `next`, or to
 // the design the account opens on (GET /api/me says which, and sets this device's cookie for it).
 
-export function SignInScreen({ way, next, error }: { way: WayIn; next: string | null; error: string | null }) {
+export function SignInScreen({ way, next, error, forgot: asking = false }: { way: WayIn; next: string | null; error: string | null; forgot?: boolean }) {
   const nav = useNav();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [problem, setProblem] = useState<string | null>(error ? "Couldn't sign in with Google. Try again, or use your username." : null);
   const [busy, setBusy] = useState(false);
-  const [forgot, setForgot] = useState(false);
+  const [forgot, setForgot] = useState(asking && !way.me);
   const to = safeNext(next);
   const invalid = problem ? { "aria-invalid": true, "aria-describedby": "signin-error" } : {};
 
@@ -140,48 +141,13 @@ export function SignInScreen({ way, next, error }: { way: WayIn; next: string | 
   );
 }
 
-/** Forgot password: Better Auth's reset email, when this server can send one; otherwise, plainly, who can help. */
+/** Forgot password: an emailed link, when this server can send one (password.tsx AskForLink); otherwise, plainly, who can help. */
 function ForgotSheet({ open, onOpenChange, reset }: { open: boolean; onOpenChange: (o: boolean) => void; reset: WayIn["reset"] }) {
-  const [email, setEmail] = useState("");
-  const [sent, setSent] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Reset your password" subtitle={reset === "off" ? "By email, once it's set up" : "We'll email you a link"}>
+    <Sheet open={open} onOpenChange={onOpenChange} title="Forgot your password?" subtitle={reset === "off" ? "By email, once it’s set up" : "We’ll email you a link to set a new one"}>
       <div className="flex flex-col gap-3" data-forgot-sheet={reset}>
-        {reset === "off" ? (
-          <p className="type-body " data-reset-off>
-            Password resets go by email, and this server can&rsquo;t send email yet. Ask the site admin for a temporary password.
-          </p>
-        ) : sent ? (
-          <p className="type-body " role="status" data-reset-sent>
-            If an account uses <b className="break-all">{sent}</b>, a link to set a new password is on its way. It can take a minute or two.
-            {reset === "console" && <span className="mt-2 block text-detail text-muted-foreground">Local dev, with no email set up: the link is in the server&rsquo;s console.</span>}
-          </p>
-        ) : (
-          <form
-            className="flex flex-col gap-3"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (busy || !email.trim()) return;
-              setBusy(true);
-              // The same answer whether or not the email has an account (Better Auth says nothing either way).
-              await requestPasswordReset({ email: email.trim(), redirectTo: "/reset-password" }).catch(() => null);
-              setBusy(false);
-              setSent(email.trim());
-            }}
-          >
-            <Field id="reset-email" label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" required />
-            <Btn type="submit" tone="must" wide disabled={busy || !email.trim()}>
-              {busy ? "Sending…" : "Send the link"}
-            </Btn>
-          </form>
-        )}
-        <p className="text-detail leading-snug text-muted-foreground">Made your account with only a username? There&rsquo;s no email to send to: ask the site admin for a temporary password.</p>
-        {sent && (
-          <Btn wide onClick={() => onOpenChange(false)}>
-            Done
-          </Btn>
-        )}
+        <AskForLink reset={reset} />
+        <p className="text-detail leading-snug text-muted-foreground">Made your account with only a username? There’s no email to send to: ask the site admin for a temporary password.</p>
       </div>
     </Sheet>
   );

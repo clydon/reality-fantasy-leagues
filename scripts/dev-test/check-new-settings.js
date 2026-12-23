@@ -587,7 +587,7 @@ function check(ok, what, detail = "") {
       // Account: where he's signed in, and Change password (with Forgot it?; a wrong one refused, then changed and changed back).
       await you("?page=account");
       const acct = await page("Account").innerText();
-      check(/zt_nd_alexz/.test(acct) && /This (phone|computer)/.test(acct) && /Switch to the older design/.test(acct), "Account: his sign-in name, where he's signed in, the older design", acct);
+      check(/zt_nd_alexz/.test(acct) && /This (phone|computer)/.test(acct) && !/older design/i.test(acct), "Account: his sign-in name, where he's signed in, and no way back to the older design", acct);
       check(!/Google/.test(acct) || !!process.env.GOOGLE_CLIENT_ID, "no Google row while it isn't set up");
       await row("password").click();
       await pg.locator("[data-password-sheet]").waitFor();

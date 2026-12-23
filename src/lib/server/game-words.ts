@@ -169,7 +169,7 @@ async function sportPart(seasonId: string, label: string, terms: { castaway?: st
  * the couch plays by: its own copy, else the season's), and the couch (how many, its games here). And the ctx our check reads, sized
  * by the couch and who's still in as they've seen it.
  */
-export async function packFor(user: SessionUser, seasonId: string, couchId: string | null, now = new Date()): Promise<{ pack: Pack; ctx: SpecContext; kind: "show" | "sport"; show: string; games: Words.SportGameSpec[] }> {
+export async function packFor(user: SessionUser, seasonId: string, couchId: string | null, now = new Date(), /** A game at your own pace: where it starts, so who's in is as it was then (a rewatch's cast is everybody, not who won). */ startsAt: number | null = null): Promise<{ pack: Pack; ctx: SpecContext; kind: "show" | "sport"; show: string; games: Words.SportGameSpec[] }> {
   // A show's rules beside the rest (a show not yet a game is a 404, thrown only for a show's page: a sport's needn't be one).
   const [headers, schedules, seen, showRules] = await Promise.all([
     seasonHeaders([seasonId]),
@@ -178,9 +178,9 @@ export async function packFor(user: SessionUser, seasonId: string, couchId: stri
     stageContext(seasonId, couchId).catch((e: unknown) => e),
   ]);
   // Everything (results straight away; a sport's season, live) as the largest episode SQL's integer holds.
-  const mark = Number.isFinite(seen) ? seen : 2_147_483_646;
   const h = headers.get(seasonId);
   if (!h) throw new HttpError(404, "Season not found");
+  const mark = Math.min(Number.isFinite(seen) ? seen : 2_147_483_646, startsAt !== null && h.show.kind !== "sport" ? startsAt - 1 : 2_147_483_646);
   const schedule = schedules.get(seasonId);
   const label = `${h.show.name}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
   // G3: a sport's page is its linked games' sport (a show of kind sport whose games aren't linked to one ESPN reads is a show's).

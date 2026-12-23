@@ -123,9 +123,12 @@ async function bookOf(row: { id: string; blocks: unknown; aliases: unknown }, ma
 const blocksOf = (seasonId: string, row: Awaited<ReturnType<typeof seasonRulebook>> = null) =>
   once<SeasonBook>(`blocks:${seasonId}`, async () => (row?.blocks ? { blocks: row.blocks as RulebookBlocks, compiled: row.compiled ?? null, phaseStarts: row.phaseStarts ?? {} } : seasonBlocks(seasonId)));
 
-/** The facts a viewer's stats are counted from, and how to name and score them. */
-export async function seasonFactsFor(user: SessionUser, seasonId: string, couchId: string | null): Promise<SeasonFactsFor> {
-  const [seen, [here, states]] = await Promise.all([
+/** The facts a viewer's stats are counted from, and how to name and score them. With nobody and a mark (season-number.ts), as anyone there may
+ *  know the season: its own results by its own rules, nothing of a game's. */
+export async function seasonFactsFor(user: SessionUser, seasonId: string, couchId: string | null): Promise<SeasonFactsFor>;
+export async function seasonFactsFor(user: null, seasonId: string, couchId: null, at: number): Promise<SeasonFactsFor>;
+export async function seasonFactsFor(user: SessionUser | null, seasonId: string, couchId: string | null, at = 0): Promise<SeasonFactsFor> {
+  const [seen, [here, states]] = !user ? [at, [[], new Map<string, LeagueState>()] as [Awaited<ReturnType<typeof games>>, Map<string, LeagueState>]] : await Promise.all([
     seenThrough(user.id, seasonId),
     games(user.id, couchId ? { couchIds: [couchId], seasonId } : { mine: true, seasonId }).then(async (l) => [l, await readStates(l.map((g) => g.leagueId))] as const),
   ]);
@@ -149,7 +152,7 @@ export async function seasonFactsFor(user: SessionUser, seasonId: string, couchI
     Number.isFinite(mark) && mark < 1 ? Promise.resolve([] as DecisionFact[]) : acceptedResults(seasonId),
     state ? fillPeople(pool, state) : null,
     // Your seat in that game, and the rulebook it plays by.
-    game && state ? pool.query("SELECT player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2", [game.leagueId, user.id]).then((r) => (r.rows[0]?.player_id as string | undefined) ?? null) : null,
+    game && state && user ? pool.query("SELECT player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2", [game.leagueId, user.id]).then((r) => (r.rows[0]?.player_id as string | undefined) ?? null) : null,
     game && state ? rulebookForLeague(shared, { leagueId: game.leagueId, settings: state.settings, season: seasonId }) : null,
   ]);
   const decisions = all.filter((d) => d.episode_number <= mark);

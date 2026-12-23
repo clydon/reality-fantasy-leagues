@@ -120,22 +120,12 @@ function recordTransitions() {
     await page.goto(BASE + "/", { waitUntil: "networkidle" });
     await page.waitForURL("**/home", { timeout: 30_000 }).catch(() => {});
     check(new URL(page.url()).pathname === "/home", "an account with no design chosen opens on the new design", page.url());
-    // Classic is for whoever chooses it again (Settings › Back to the classic design); from there, Try the new design.
+    // The older design is retired (the user, 2026-12-23): there's no way back to it, from Settings or by asking.
     const toClassic = await page.request.put(BASE + "/api/me/settings", { data: { ui: "classic" }, headers: { origin: BASE } });
-    check(toClassic.ok() && (await toClassic.json()).ui === "classic", "classic, once chosen, is kept");
-
-    // ---- opting in ----
-    if (!desktop) {
-      await page.goto(BASE + "/", { waitUntil: "networkidle" });
-      await page.locator("[data-tour=tab-more]").click();
-      await page.getByText("Try the new design").click();
-      await page.waitForURL("**/home", { timeout: 30_000 });
-    } else {
-      const r = await page.request.put(BASE + "/api/me/settings", { data: { ui: "new" }, headers: { origin: BASE } });
-      check(r.ok(), "opting in through the settings API");
-      await page.goto(BASE + "/", { waitUntil: "networkidle" });
-    }
-    check(new URL(page.url()).pathname === "/home", "opting in lands on /home", page.url());
+    check(toClassic.status() === 410, "the older design can't be asked for", String(toClassic.status()));
+    await page.goto(BASE + "/", { waitUntil: "networkidle" });
+    await page.waitForURL("**/home", { timeout: 30_000 }).catch(() => {});
+    check(new URL(page.url()).pathname === "/home", "and / still opens on /home", page.url());
     check((await cookie()) === "new", "this device remembers the choice (gys_ui cookie)");
     await page.goto(BASE + "/", { waitUntil: "networkidle" });
     check(new URL(page.url()).pathname === "/home", `"/" goes to /home`, page.url());

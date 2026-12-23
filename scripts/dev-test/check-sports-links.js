@@ -646,11 +646,9 @@ async function viaServer() {
     check(await b.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "  nothing wider than the screen");
     await yandy.scrollIntoViewIfNeeded();
     await b.page.screenshot({ path: path.join(shots, `players-stats-${width}.png`) });
-    await b.page.goto(`${BASE}/settings`, { waitUntil: "load" });
-    await b.page.locator("[data-settings-help]").waitFor({ timeout: 60000 });
-    await b.page.locator("[data-settings-help]").getByText("Credits", { exact: true }).click();
-    await b.page.locator('[data-credit="espn"]').waitFor({ timeout: 10000 });
-    check(/ESPN/.test((await b.page.locator('[data-credit="espn"]').textContent()) ?? "") && /isn.t connected with ESPN/.test((await b.page.locator('[data-credit="espn"]').textContent()) ?? ""), "Settings › Credits credits ESPN");
+    await b.page.goto(`${BASE}/about`, { waitUntil: "load" });
+    await b.page.locator('[data-credit="espn"]').waitFor({ timeout: 60000 });
+    check(/ESPN/.test((await b.page.locator('[data-credit="espn"]').textContent()) ?? "") && /aren.t connected with/.test((await b.page.locator('[data-credit="espn"]').textContent()) ?? ""), "About credits ESPN");
     await b.page.screenshot({ path: path.join(shots, `credits-${width}.png`) });
     check(!errors.length, "no page errors", errors.join(" | "));
     console.log(`  screenshots in ${shots}`);

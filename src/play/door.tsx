@@ -5,6 +5,7 @@
 // somebody who recorded the game lands here too.
 import { ChevronRight } from "lucide-react";
 import { Wordmark } from "../new/ui/bars";
+import SMALL from "../lib/small-print.json";
 import { colourField } from "../new/sports/team-field";
 import { SITE } from "./base";
 import type { Card } from "./board";
@@ -106,6 +107,16 @@ export function Door({ me, onMe, offer, onPlay }: { me: Me | null; onMe: (me: Me
             </ul>
           </section>
         )}
+        {/* Nothing here is AI's, so it doesn't say it is. */}
+        <footer data-small className="mt-9 grid gap-2 border-t border-white/15 pt-4 type-small text-white/70">
+          <p>{SMALL.fun}</p>
+          <p>
+            {SMALL.apartPlay} Scores and photos from ESPN.{" "}
+            <a href={`${SITE}/about`} className="-my-3 inline-flex min-h-11 items-center font-bold text-white underline underline-offset-[3px]">
+              About
+            </a>
+          </p>
+        </footer>
       </div>
     </main>
   );

@@ -83,8 +83,8 @@ be told when a result changes after it's final. Don't rely on anything in the ap
 game.
 
 Scores, statistics, schedules, odds, pictures and show information come partly from third parties (for example ESPN, TMDB,
-TVmaze, Wikipedia and KLIPY). They may be late, incomplete or wrong, and their own terms may apply. Credits are in
-Settings › Help › Credits.
+TVmaze, Wikipedia and KLIPY). They may be late, incomplete or wrong, and their own terms may apply. Credits are at
+gameyourshow.com/about.
 
 ## 7. Copyright and trademark complaints (takedowns)
 

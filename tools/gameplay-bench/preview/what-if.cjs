@@ -140,7 +140,8 @@ const SEEN_TO = /is the couch's word|needs \d+ or more of you/i;
 /** Every kind of game on this season, one at a time: `each({ id, ok, why, picture, ms }, run)` after each (run: null where it can't).
  *  `picture`: the one its card draws at the end of it (card-picture.ts), null for none of its own. */
 function playAll(season, o, each) {
-  for (const b of G.galleryFor(season.page)) {
+  // What can be played, asked of the season as it began, where the replay starts: of one that's over, nobody's left to draft.
+  for (const b of G.galleryFor(before(season, 1).page)) {
     if (o.kinds?.length && !o.kinds.includes(b.id)) continue;
     const g = b.state === 'plays' || SEEN_TO.test(b.why || '') ? play(season, { ...o, base: b.id, leagueId: `what-if-${b.id}` }) : { ok: false, why: b.why || b.state };
     const p = g.ok ? pictureOf(g.acts?.at(-1) ?? g.weeks.at(-1)) : null;

@@ -82,9 +82,11 @@ function tween(ms: number, frame: (k: number) => void, curve = ease) {
   });
 }
 
+/** What's on screen: Channels draws the show either side too, out of sight (hub/channels/channels.tsx). */
+const SEEN = ":not([data-beside] *)";
 /** A target on Home with a box (one that's `display: contents` has none: its first child, then). */
 function boxed(hub: Element, sel: string): HTMLElement | null {
-  let el = hub.querySelector<HTMLElement>(sel);
+  let el = hub.querySelector<HTMLElement>(`${sel}${SEEN}`);
   if (el && !el.getClientRects().length && el.firstElementChild) el = el.firstElementChild as HTMLElement;
   return el && el.getBoundingClientRect().width > 0 ? el : null;
 }
@@ -264,7 +266,7 @@ export function Tour({ home, hub, solo }: { home: Home | undefined; hub: CouchHu
         // What this Home has: a top line that goes somewhere, a show that turns over to your games.
         const hub = document.querySelector("[data-hub]");
         // Only a move's plate: a reveal's opens real results (the reveal step replays one instead), never from the tour.
-        const moves = !!hub?.querySelector('a[data-status="moves"]');
+        const moves = !!hub?.querySelector(`a[data-status="moves"]${SEEN}`);
         const flip = !!hub?.querySelector("[data-flip]");
         // Real results waiting on the replay's show, past the episode it replays: the reveal step says they stay sealed.
         const waiting = replay ? home.shows.find((s) => s.seasonId === replay.seasonId)?.results?.reveal?.episode : null;
@@ -548,7 +550,7 @@ function Running({
 
   /** Your moves, for real: the top line's own link, the tour waiting for Home with a Back to the tour pill on that page (back.tsx). */
   const visit = () => {
-    const link = document.querySelector<HTMLAnchorElement>("[data-hub] a[data-status]");
+    const link = document.querySelector<HTMLAnchorElement>(`[data-hub] a[data-status]${SEEN}`);
     if (!link) return next();
     visiting.current = true;
     setTourVisit({ at: at.current, count: `${nums[at.current]}/${of}`, run: { ...run, again: false } });

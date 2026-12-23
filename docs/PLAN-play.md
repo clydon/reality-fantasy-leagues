@@ -64,6 +64,10 @@ Nothing's made for a show nobody opens, and after an episode the next look asks 
   game on your own show". Until a show's first is in, the wall shows the game's first move, which needs nothing made.
 - **Not on the phone:** 455 KB and 8 to 20 seconds on a slow one. It stays the way to replay a changed setting, if that's ever wanted (slice 5's last part).
 - A release with another engine makes them again, since the card that draws a run is that release's. `WHAT_IFS=off` stops the making.
+- **Made ahead, built and off** (2026-12-23, release 5): with `WHAT_IFS_AHEAD=on` the walls of whatever somebody here has watched in the last two weeks are made before anybody opens them, after a
+  release and on the bot clock's calls, one at a time and only once nobody's been on the site for five minutes; somebody coming puts the one being made back. Off until the main session has turned it on one
+  quiet night with `status.sh` open. `scripts/dev-test/warm-walls.js` measures it, and what a replay somebody asked for costs Home (`--asked=5`).
+- **Last in line for the processor:** the server lowers a replay as it starts it (play-wall.ts `lastInLine`). It lowered only itself before, which on Linux is one of its seven threads.
 
 ### Whether it's worth keeping
 
