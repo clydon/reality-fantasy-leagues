@@ -11,8 +11,8 @@ export function fullLines(league: string, lines: Record<string, Stats>): Record<
   return sport instanceof TeamSport ? Object.fromEntries(Object.entries(lines).map(([id, l]) => [id, sport.full(l)])) : lines;
 }
 
-/** A line without them: what a player's own line says ("2 A", never "2 A · 2 PTS"). */
+/** A line without them: what a player's own line says ("2 A", never "2 A · 2 PTS", nor a rate). */
 export function countedOnly(league: string | null, line: Stats): Stats {
-  const worked = new Set((league ? sportOf(league)?.stats : null)?.filter((s) => s.kind === "derived").map((s) => s.key) ?? []);
+  const worked = new Set((league ? sportOf(league)?.stats : null)?.filter((s) => s.kind !== "count").map((s) => s.key) ?? []);
   return Object.fromEntries(Object.entries(line).filter(([k]) => !worked.has(k)));
 }

@@ -139,7 +139,7 @@ async function main() {
           await shot(base, `reveal-${i + 1}-${beat}`);
           // The reveal's own stage (waivers.tsx has one too).
           const stage = page.locator('[aria-label="The reveal"] [data-stage]');
-          if ((await stage.getAttribute("aria-label")) === "The last beat") break;
+          if (/: the last one$/.test((await stage.getAttribute("aria-label")) ?? "")) break;
           if (i === 9) console.log(`${base}: the reveal didn't reach its last beat in 10`);
           prev = beat;
           await stage.click();

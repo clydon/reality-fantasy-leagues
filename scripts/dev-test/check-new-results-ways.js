@@ -226,7 +226,7 @@ function fullAnswer(prompt) {
     };
     const toasted = async (re, p = page) => {
       try {
-        await p.waitForFunction((src) => new RegExp(src).test(document.querySelector("[role=status]")?.textContent || ""), re.source, { timeout: 20000 });
+        await p.waitForFunction((src) => new RegExp(src).test([...document.querySelectorAll("[role=status]")].map((e) => e.textContent).join(" ")), re.source, { timeout: 20000 });
       } catch {
         /* read what's there */
       }

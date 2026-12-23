@@ -1,3 +1,6 @@
+// RETIRED with light mode (the user, 2026-12-23): nothing can reach Studio any more, so its half of this fails by design. The Night sweep
+// (--themes=night) is what's worth keeping when the clean-up takes Studio's colours out. Don't run it for a release.
+//
 // Dev-only check for Appearance and the Studio theme (docs/PLAN-new-design.md step 15 part 4), against the dev server, on
 // new-fixture.js's couch ("ZT Survivor 51": alex runs its three games, riley, jordan and sam on it; a ZT Traitors season it only
 // watches), draft-fixture.js's couch about to draft, and a desk admin of its own (zt_nd_desk, removed with new-fixture's down).
@@ -315,7 +318,7 @@ const AUDIT = async (shot) => {
         const state = () => pg.evaluate(() => ({ dark: document.documentElement.classList.contains("dark"), attr: document.documentElement.getAttribute("data-nd-theme"), ground: getComputedStyle(document.querySelector(".nd")).backgroundColor, cookie: document.cookie.match(/gys_theme=([^;]*)/)?.[1] ?? null }));
         const toasted = async (re) => {
           try {
-            await pg.waitForFunction((src) => new RegExp(src, "i").test(document.querySelector("[role=status]")?.textContent || ""), re.source, { timeout: 15000 });
+            await pg.waitForFunction((src) => new RegExp(src, "i").test([...document.querySelectorAll("[role=status]")].map((e) => e.textContent).join(" ")), re.source, { timeout: 15000 });
             return true;
           } catch {
             return false;

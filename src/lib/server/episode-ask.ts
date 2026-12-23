@@ -8,7 +8,7 @@ import { pagesFor } from "@/lib/game/sources/index.js";
 import { asksOn, createAsk, noteOnAsk, refuseAsk, serverRand, type Ask, type Book, bringHome } from "./ai-asks";
 import { saveBrief } from "./ai-briefs";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
-import { couchFillsResults, sendResults, withdrawResults, withNobodyOut, type SubmittedFact } from "./community-results";
+import { couchFillsResults, fullCovers, sendResults, withdrawResults, withNobodyOut, type SubmittedFact } from "./community-results";
 import { pool, HttpError } from "./db";
 import { aboutOthers, askRecapOf, botAvailable, mayFill, recapAsking, saveRecaps } from "./episode-recaps";
 import { seenThrough } from "./guard";
@@ -405,7 +405,7 @@ export async function landEpisodeAsk(ask: Ask): Promise<"in" | "refused"> {
     const run = await researchFromPaste(pool, s.slug, s.number, n, JSON.stringify({ sourcesRead: [], ...payload }), { structured: true, merge: again, fill: again, via: "link" });
     const facts = withNobodyOut(factsOf(await researchItems(pool, ask.seasonId, run, run.submitted)), run.format as { exitMethods?: string[] }, true);
     const r = await sendResults(
-      { seasonId: ask.seasonId, episode: n, source: "paste", userId: ask.userId, couchId: about.couchId, covers: { people: run.castNames, kinds: null }, facts, payload: run.submitted, provenance: { ...(run.provenance as unknown as Record<string, unknown>), pastedNotes: undefined, via: "link", parts: round.about.of } },
+      { seasonId: ask.seasonId, episode: n, source: "paste", userId: ask.userId, couchId: about.couchId, covers: fullCovers(run, run.submitted), facts, payload: run.submitted, provenance: { ...(run.provenance as unknown as Record<string, unknown>), pastedNotes: undefined, via: "link", parts: round.about.of } },
       { kind: "results.full", text: (count) => `Episode ${n}'s results came in with ChatGPT (${count})`, detail: { own: true, via: "link" } }
     );
     filed.researchIds.push(r.researchId);

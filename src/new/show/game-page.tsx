@@ -30,7 +30,7 @@ import { raceStep } from "@/lib/sports/race";
 import { useRegisterWeekShow } from "../sports/week-show";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import { BookOpen, ChartColumn, ChevronRight, KeyRound, LogOut } from "lucide-react";
 import { lockTime } from "../clock";
 import { JoinStart } from "../couch/join-game";
 import { setCouch, useHome, couches, gameAdmin, useAfterCouch, useAfterReveal, type OutPreview, useEpisodeGames, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
@@ -39,8 +39,10 @@ import { paths } from "../routes";
 import { isTabOf, useShow, type ShowData } from "../screens/show-space";
 import { HoldSheet } from "../ui/guards";
 import { colourOf } from "../tune-in";
+import { ActionRow, Rows, ValueRow } from "../settings/rows";
+import { OptionsSheet } from "../ui/options";
 import { Btn, EmptyState, Row } from "../ui/parts";
-import { Sheet } from "../ui/sheet";
+import { ShowArt } from "../ui/show-bar";
 import { ordinal } from "../games";
 import { toast } from "../ui/toast";
 import { has } from "@/lib/game/game-page/compile";
@@ -500,7 +502,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       </div>
     ) : null;
   const movePart = movePartOf(!!reveal && revealTone === "must" && strip.due);
-  // Manage this game (settings Round 3a): the bar's gear, for whoever runs it.
+  // Manage this game (settings Round 3a): the first row of its ⋯, for whoever runs it.
   // An archived game's page is a look-in (lane 1 part 5): its menu down to the rules and your sheet, no gear.
   const manage = show.couch && !g.archived && (g.yourRole === "commissioner" || g.yourRole === "admin") ? () => settingsPage.showWith({ game: g.leagueId, from: "game" }) : undefined;
   // The league page (docs/design-round/show-games-build.md, slice 1): a show's game, once the header says so. A sport's game, and a
@@ -567,7 +569,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         <>
           <div className="sticky top-0 z-20 h-0" data-game-namebar={away ? "on" : "off"}>
             <div aria-hidden={!away} inert={!away} className={`bg-background/95 shadow-[0_1px_0_var(--border)] backdrop-blur transition-opacity duration-200 motion-reduce:transition-none ${away ? "opacity-100" : "pointer-events-none opacity-0"}`}>
-              <TopBar onBack={onBack} show={show.header?.show.name ?? ""} game={g.name} onMenu={() => setMenu(true)} onManage={manage} />
+              <TopBar onBack={onBack} show={show.header?.show.name ?? ""} game={g.name} onMenu={() => setMenu(true)} />
             </div>
           </div>
           <LeaguePage
@@ -583,7 +585,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
             runs={runs}
             onBack={onBack}
             onMenu={() => setMenu(true)}
-            onManage={manage}
+           
             art={{ src: art, colour, position: photo?.position ?? null }}
             reveal={leagueReveal}
             news={news}
@@ -608,7 +610,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
             show={barShow}
             game={titleName}
             onMenu={() => setMenu(true)}
-            onManage={manage}
+           
           />
         </div>
       </div>
@@ -616,7 +618,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         <Backdrop art={art} colour={colour} position={photo?.position ?? null} />
         <div className="relative">
           {/* The bar's centre stays empty: the card under it names the game, once (b1-title-card-spec.md, "The header"). */}
-          <TopBar onBack={onBack} show="" onMenu={() => setMenu(true)} onManage={manage} />
+          <TopBar onBack={onBack} show="" onMenu={() => setMenu(true)} />
         </div>
         {gameArt?.kind === "logos" && <Logos srcs={gameArt.srcs} />}
         <GameTitleCard
@@ -741,7 +743,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         </p>
       )}
       {/* Round 3: Again, the same game on what comes next, once it's over (offered, never made for you). */}
-      {wg.over && wg.to !== null && <AgainRow show={show} g={wg} />}
+      {wg.over && !behindIt && wg.to !== null && <AgainRow show={show} g={wg} />}
       {/* One game between two: the card above is the whole of it, so no grid of one column. Round 3: nor a one-episode game once it's
           over (its card says how it ended). */}
       {/* Lane 6: a sport's season race week by week, yours white over the field, inside the season's card (sports/season-race.tsx). */}
@@ -806,45 +808,37 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       {/* Your moves (dock.tsx), as the show's tabs have it: the move opens it on this game. */}
       {show.header && <MovesSheet show={show} seasonId={seasonId} />}
       <DrillSheets drill={drill} g={wg} wg={wg} runs={runs} show={show} seasonId={seasonId} rules={m.rules} />
-      <Sheet open={menu} onOpenChange={setMenu} title={g.name} subtitle={[g.name !== m.title.name ? m.title.name : null, show.header?.show.name].filter(Boolean).join(" · ")}>
-        <div className="pb-2" data-game-menu>
-          {/* Manage this game (settings Round 3a; Round 4's settings page, grown), for whoever runs it: also the bar's gear. */}
-          {show.couch && !g.archived && (g.yourRole === "commissioner" || g.yourRole === "admin") && (
-            <Row title="Manage this game" detail={g.yourRole === "commissioner" ? "How it plays, who's playing, its name" : "This episode's lock, waivers and join requests"} onClick={() => (setMenu(false), settingsPage.showWith({ game: g.leagueId, from: "game" }))} />
-          )}
+      {/* The game's options (docs/design-round/settings-one-door.md): its ⋯, the one sign on its bar. Running it is a row here, first, for
+          whoever does (it was a gear beside the ⋯); then Send it; leaving it, last and red, held. Where you are is the show's, on the show's ⋯. */}
+      <OptionsSheet open={menu} onOpenChange={setMenu} name={g.name} line={[g.name !== m.title.name ? m.title.name : null, show.header?.show.name].filter(Boolean).join(" · ")} cover={art ? <ShowArt seasonId={`game-options-${g.leagueId}`} artUrl={art} name={g.name} bare className="size-full" /> : undefined}>
+        <div data-game-menu>
+          <Rows flat data="game">
+            {manage && <ValueRow data="manage" icon={KeyRound} title="Manage this game" onClick={() => (setMenu(false), manage())} />}
+            <ValueRow data="rules" icon={BookOpen} title="How it plays" value={`${m.rules.length} rules`} onClick={() => (setMenu(false), drill.open({ kind: "rules" }))} />
+            {wg.you && <ValueRow data="sheet" icon={ChartColumn} title="Your weeks" onClick={() => (setMenu(false), drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null }))} />}
+          </Rows>
           {show.couch && !g.solo && !g.archived && !g.over && (
-            <div className="border-t border-border py-3 first:border-t-0 empty:hidden">
+            <div className="mt-3 empty:hidden">
               <SendGame couchId={show.couch.id} leagueId={g.leagueId} show={null} tone="optional" />
             </div>
           )}
-          <Row title="How it plays" detail={`${m.rules.length} rules${m.chips.length ? ` · ${m.chips.join(", ").toLowerCase()}` : ""}`} onClick={() => (setMenu(false), drill.open({ kind: "rules" }))} />
-          {wg.you && <Row title="Your sheet" detail="Week by week" onClick={() => (setMenu(false), drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null }))} />}
-          {/* Where you are left this menu in settings Round 2 (C19): it's the show's, under the show's gear. */}
-          {/* Leave just this game (settings Round 2, A11): last, quiet, held: the hold carries the red (the user's pick, 2026-11-21). */}
           {show.couch && g.yourRole && !g.solo && !g.archived && (
-            <button
-              type="button"
-              data-leave-game
-              onClick={async () => {
-                setMenu(false);
-                setLeaving(null);
-                try {
-                  setLeaving(await gameAdmin.leave(seasonId, show.couch!.id, true, g.leagueId));
-                } catch (e) {
-                  setLeaving(false);
-                  toast.quiet((e as Error).message);
-                }
-              }}
-              className="nd-press mt-1 flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left"
-            >
-              <span className="min-w-0 flex-1">
-                <b className="block text-row font-semibold">Leave this game</b>
-                <small className="mt-0.5 block text-detail text-muted-foreground">Your other games here and the couch stay</small>
-              </span>
-            </button>
+            <Rows flat data="leave" className="mt-3">
+              <ActionRow
+                leave
+                data="leave-game"
+                icon={LogOut}
+                title={<span data-leave-game>Leave this game</span>}
+                action={async () => {
+                  const out = await gameAdmin.leave(seasonId, show.couch!.id, true, g.leagueId);
+                  setMenu(false);
+                  setLeaving(out);
+                }}
+              />
+            </Rows>
           )}
         </div>
-      </Sheet>
+      </OptionsSheet>
       {/* Tier 3: hard to undo, so a hold; never as its last Commissioner. */}
       <HoldSheet
         open={leaving !== false}

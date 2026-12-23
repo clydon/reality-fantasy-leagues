@@ -257,12 +257,17 @@ const PARTS = {
       await page.waitForTimeout(500);
       check(/\/home$/.test(page.url()) && (await page.locator("[data-channels]").count()) === 1, "and back closes it onto Home");
       await page.evaluate(() => scrollTo(0, 0));
-      for (const [what, sel] of [["Games", "[data-top-start]"], ["the couch switcher", "[data-hub-couch]"], ["your picture", '[data-tour="you"]'], ["the bell", 'header button[aria-label*="otif"], header button[aria-label*="new"], [data-bell]']]) {
+      for (const [what, sel] of [["Games", "[data-top-start]"], ["the couch switcher", "[data-hub-couch]"], ["the bell", 'header button[aria-label*="otif"], header button[aria-label*="new"], [data-bell]']]) {
         await page.locator(sel).first().tap();
         check(await sheet(page).waitFor({ timeout: 10000 }).then(() => true, () => false), `${what} opens`);
-        if (what === "your picture") check(/settings/i.test(await sheet(page).innerText()), "with Your settings on it (the gear's place)");
         await shut(page);
       }
+      // Your picture is a door, not a sheet: your page, and back to the channel it was left on.
+      await page.locator("[data-you-door]").tap();
+      check(await page.locator("[data-me-card]").waitFor({ timeout: 30000 }).then(() => true, () => false), "your picture opens your page");
+      check((await page.locator("[data-gear]").count()) === 0, "and there's no gear");
+      await page.goBack();
+      check(await page.locator("[data-channels]").waitFor({ timeout: 20000 }).then(() => true, () => false), "and Back is Home");
     } finally {
       await close();
     }
@@ -578,14 +583,14 @@ const PARTS = {
       const row = page.locator('[data-setting="hub"]');
       await row.waitFor({ timeout: 60000 });
       await row.scrollIntoViewIfNeeded();
-      check((await row.getAttribute("aria-checked")) === "false", "its row in Settings, Appearance: off");
+      check((await row.getAttribute("aria-checked")) === "false", "The new hub, on your page: off");
       await row.tap();
       await page.waitForTimeout(900);
       await shot(page, "settings");
       check((await row.getAttribute("aria-checked")) === "true" && (await q("SELECT hub FROM user_settings WHERE user_id = $1", [WORLD.users.alex]))[0].hub === "channels", "on, and kept on the account");
       const seen = [];
       await page.exposeFunction("__saw", (x) => seen.push(x));
-      await page.addInitScript(() => new MutationObserver(() => window.__saw(document.querySelector("[data-channels], [data-home-loading]") ? (document.querySelector("[data-upnext]") ? "both" : document.querySelector("[data-gear]") ? "today" : "channels") : document.querySelector("[data-upnext]") ? "today" : "-")).observe(document, { childList: true, subtree: true }));
+      await page.addInitScript(() => new MutationObserver(() => window.__saw(document.querySelector("[data-channels], [data-home-loading]") ? (document.querySelector("[data-upnext]") ? "both" : document.querySelector("[data-top-start]:not([data-foot-start])") ? "today" : "channels") : document.querySelector("[data-upnext]") ? "today" : "-")).observe(document, { childList: true, subtree: true }));
       await home(page);
       await page.waitForTimeout(1500);
       check(!seen.includes("today") && !seen.includes("both"), "Home is Channels from the first paint", [...new Set(seen)]);

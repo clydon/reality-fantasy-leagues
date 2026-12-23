@@ -36,6 +36,14 @@ test("six rows of twelve: who leads and where you are, wherever you are", () => 
   assert.deepEqual(rowsShown([1, 2, 3, 4], (x) => x === 4), [1, 2, 3, 4]);
 });
 
+test("a list with less room still says who leads and where you are", () => {
+  const five = [1, 2, 3, 4, 5];
+  const at = (you, most) => rowsShown(five, (x) => x === you, most);
+  assert.deepEqual([at(5, 4), at(5, 3), at(5, 2), at(5, 1), at(5, 0)], [[1, 3, 4, 5], [1, 4, 5], [1, 5], [5], []]);
+  assert.deepEqual([at(3, 3), at(3, 2), at(2, 2), at(1, 2), at(1, 1)], [[1, 2, 3], [1, 3], [1, 2], [1, 2], [1]]);
+  assert.deepEqual([rowsShown(five, () => false, 2), rowsShown(five, () => false, 0)], [[1, 2], []], "a watcher: the top of it");
+});
+
 test("a pool on lives with several who lasted: whoever the table puts 1st won it, never all of them", () => {
   const row = (name, o) => W.poolSeat({ playerId: name, name, you: name === "You", bot: false, total: 3, week: 1, points: 0, picks: [], lives: 1, ...o }, 1, 13);
   const seats = [row("You", { place: 1 }), row("Theo", { place: 1 }), row("Priya", { place: 3 }), row("Max", { place: 3 }), row("Sam", { place: 5, lives: 0, outAt: 13 })];

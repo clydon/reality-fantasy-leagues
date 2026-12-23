@@ -239,6 +239,8 @@ Release 3's reads were written before steps 3 and 4: they copied game states to 
   whose mark moved on asks for the record and the new episode alone.
 - **The tap from Tonight is as quick** (`check-episodes-ahead.js`, new, finger down to the episode drawn, the phone 60 ms away, the median of
   three): a phone that keeps nothing 351 → 343 ms, a returning one 348 → 270, one whose season has moved on 337 → 280.
+- **A swipe from one episode to the next** (2026-12-23; [PLAN-episodes-tab.md](PLAN-episodes-tab.md), "The swipe", `episode-swipes.js`): opening the tab asks for one more episode's
+  shapes, once it's quiet; five episodes in a row are 3 calls and 0.4 s of the live server, not 25 and 3.9 s.
 - **Less from the database:** a season's results with their pages are kept while no row of theirs has changed (240 KB a look at Survivor 51's record);
   who voted for whom is read by its own fields, not each person's answer whole (207 KB of a finished season's Tonight).
 

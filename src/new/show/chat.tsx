@@ -20,7 +20,6 @@ import { useOpenReveal, useRevealAsk } from "./reveal";
 import { repeatedReveals } from "@/lib/game/chat-fold";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { someNamed } from "@/lib/game/people-named";
-import { useNight } from "../appearance";
 
 // Chat (the mock's show.js tabChat and watching.js wChat; docs/PLAN-new-design.md step 4): the couch's one chat about
 // this show (its games' chat, which classic shows as the linked group's, or the couch's own on a show it only
@@ -586,7 +585,6 @@ export function Composer({ placeholder, onSend, onGif, above }: { placeholder: s
 export function MessageSheet({ m, chat, onClose, actions }: { m: ChatLine | null; chat: { you: Pick<CouchChat["you"], "userId" | "moderator"> }; onClose: () => void; actions: Pick<ReturnType<typeof useChatActions>, "react" | "edit" | "remove"> }) {
   const [picker, setPicker] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
-  const night = useNight();
   // Keeps showing the message it opened with while it slides away.
   const [shown, setShown] = useState<ChatLine | null>(m);
   if (m && m !== shown) setShown(m);
@@ -677,7 +675,7 @@ export function MessageSheet({ m, chat, onClose, actions }: { m: ChatLine | null
                 onEmojiClick={(d) => (close(), run(actions.react(shown.id, d.emoji)))}
                 width="100%"
                 height={320}
-                theme={(night ? "dark" : "light") as Theme}
+                theme={"dark" as Theme}
                 previewConfig={{ showPreview: false }}
                 lazyLoadEmojis
               />

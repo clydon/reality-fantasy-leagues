@@ -151,10 +151,7 @@ function recordTransitions() {
     const card = page.locator(`[data-poster="${sid}"] a[href="/show/${sid}/tonight"]:has([data-art])`);
     await card.first().waitFor({ timeout: 30_000 });
     check((await card.count()) === 1, "the hub lists the couch's show once, as a card");
-    await page.getByRole("button", { name: "Your profile" }).click();
-    check(await page.getByRole("dialog").getByText("ZT Survivor 51").first().isVisible(), "your profile names your couch");
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(400);
+    check((await page.locator("[data-you-door]").count()) === 1 && (await page.locator("[data-gear]").count()) === 0, "one door to everything about you: your picture, no gear");
     await page.evaluate(() => (window.__vt.length = 0));
     await snap("home");
     // The bell is real since step 15 part 2 (the hub has no Preview left; check-new-notify.js taps one of Settings' instead).
@@ -214,10 +211,10 @@ function recordTransitions() {
     // (settings Round 3a: Backstage's index of pages is gone; Games you run lists the games, each opening its Manage this game,
     // whose links push the pages that are left: here This season's rules.)
     const at = (p) => (u) => u.pathname === p;
-    await page.getByRole("button", { name: "Show menu" }).click();
-    await page.getByRole("dialog").getByText("Games you run here").waitFor();
+    await page.locator("[data-show-options]").click();
+    await page.getByRole("dialog").getByText("Games you run").waitFor();
     await snap("show-menu");
-    await page.getByRole("dialog").getByText("Games you run here").click();
+    await page.getByRole("dialog").getByText("Games you run").click();
     await page.waitForURL(at(`/show/${sid}/backstage`));
     await moved("show → Games you run", "push");
     check(await page.getByText("You run these").isVisible(), "Games you run knows alex runs these games");
@@ -248,7 +245,7 @@ function recordTransitions() {
     await moved("Games you run → show (back)", "pop");
 
     // ---- How it works: pushed over the show, closed by the back gesture ----
-    await page.getByRole("button", { name: "Show menu" }).click();
+    await page.locator("[data-show-options]").click();
     await page.getByRole("dialog").getByText("How it works").click();
     await page.waitForURL(/\?page=how-it-works/);
     await page.waitForTimeout(600);
@@ -274,10 +271,9 @@ function recordTransitions() {
     }
 
     // ---- you ----
-    await page.getByRole("button", { name: "Your profile" }).click();
-    await page.getByRole("dialog").getByRole("link", { name: "Settings" }).click();
+    await page.locator("[data-you-door]").click();
     await page.waitForURL("**/settings");
-    await moved("hub → Settings", "push");
+    await moved("hub → your page", "push");
     await snap("settings");
     await page.goto(BASE + "/start/1", { waitUntil: "networkidle" });
     // First run (step 9 part 2) wants a show picked before Next.

@@ -1,5 +1,6 @@
 // A question about a stat worked out from others (hockey's points: goals and assists) reads it at your moment, on the phone's own lines
 // (src/lib/sports/full-lines.ts; the live test of 2026-12-22: Haula's two assists were "0" all night). Run with `npm test`.
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other tests */
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
@@ -15,6 +16,11 @@ test("hockey's points are read off goals and assists; a line said on its own lea
   const named = { take: "most", stat: "PTS", points: 3, picks: [{ playerId: "ann", ids: ["1", "3"] }, { playerId: "bo", ids: ["2"] }] };
   assert.equal(namedShareAt(named, raw), null, "the counts alone: nobody has any");
   assert.deepEqual(namedShareAt(named, full), { ann: 3, bo: 0 });
+});
+
+test("a line on its own says what it did before, whatever the sport works out from it", () => {
+  for (const [league, raw] of [["basketball/nba", { PTS: 2, FGM: 1, FGA: 3 }], ["baseball/mlb", { AB: 4, H: 1 }], ["football/nfl", { CAR: 4, RYDS: 20 }], ["hockey/nhl", { SA: 30, SV: 28 }]])
+    assert.deepEqual(countedOnly(league, fullLines(league, { 1: raw })[1]), raw, league);
 });
 
 test("a sport whose points the box score counts reads as it did", () => {

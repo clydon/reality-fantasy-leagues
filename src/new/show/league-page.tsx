@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { waitingWords } from "./waiting-words";
-import { BellRing, Bot as BotIcon, Check, ChevronLeft, ChevronRight, MoreHorizontal, Settings, X } from "lucide-react";
+import { BellRing, Bot as BotIcon, Check, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { OptionsButton } from "../ui/options";
 import { Hearts } from "../ui/hearts";
 import { FitLine, FitName } from "../ui/fit-line";
 import { epName } from "@/lib/game/show-words";
@@ -66,7 +67,7 @@ import { AloneSeason, isAlone, YoursOnTheShow } from "./alone-season";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
-// words, your line under it ("6th of 6 · 3.5 pts · 2 pts to catch Alex"), Rules, the gear and ⋯; an alert only when you're behind (with
+// words, your line under it ("6th of 6 · 3.5 pts · 2 pts to catch Alex"), Rules and ⋯; an alert only when you're behind (with
 // today's reveal); pill tabs named by job and generated from the game (glance.ts tabsOf), yours first with the one yellow dot when a
 // move is due; then everyone's results (Scores, Matchup, Picks, Answers, The couch), Standings (the ladder, then the season grid) and
 // Castaways (the stats table). Familiar navigation; the new ideas live inside the tabs. Everything today's page had keeps a home here
@@ -88,7 +89,6 @@ export interface LeagueProps {
   runs: boolean;
   onBack: () => void;
   onMenu: () => void;
-  onManage?: () => void;
   art: { src: string | null; colour: string | null; position: string | null };
   /** Today's reveal, for the behind alert's button: its words, its action, its note. */
   /** The behind card's reveal; at your own pace, the episode's move first while it's undone (`move`) or its line once it's in
@@ -159,9 +159,8 @@ export function LeaguePage(p: LeagueProps) {
     : tabsOf(gl, wg)
         // Once over, Final is the final standings (the end card says the rest): no Standings tab beside it.
         .filter((t) => !(oneEp && t.key === "standings") && !(endCard && t.key === "standings"))
-        // The show's own word for its people: nobody's a castaway on a boat with a crew.
-        .map((t) => (t.key === "castaways" ? { ...t, label: show.words.peopleTab } : t))
-        .map((t, i) => (final && i === 0 ? { ...t, label: "Final" } : oneEpBefore && t.key === "scores" ? { ...t, label: "Picks" } : before && t.key === "standings" ? { ...t, label: "Who's in" } : t));
+        // Its people by the show's own word, as the show's tab beside it says them ("Players" on The Traitors, "Cast" on Below Deck).
+        .map((t, i) => (t.key === "castaways" ? { ...t, label: show.words.peopleTab } : final && i === 0 ? { ...t, label: "Final" } : oneEpBefore && t.key === "scores" ? { ...t, label: "Picks" } : before && t.key === "standings" ? { ...t, label: "Who's in" } : t));
   const [tab, setTabState] = useState<TabKey>(() => {
     if (typeof window === "undefined") return "mine";
     const asked = new URL(window.location.href).searchParams;
@@ -289,15 +288,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
           <button type="button" data-game-rules onClick={() => p.drill.open({ kind: "league-rules", waiverNote })} className={`${BAR_BTN} px-3`}>
             Rules
           </button>
-          {/* The gear (settings Round 3a): Manage this game, for whoever runs it; the ⋯ stays things about the game, Leave last. */}
-          {p.onManage && (
-            <button type="button" onClick={p.onManage} aria-label="Manage this game" data-game-manage className={`${BAR_BTN} w-11 justify-center`}>
-              <Settings className="size-5" aria-hidden />
-            </button>
-          )}
-          <button type="button" onClick={p.onMenu} aria-label="About this game" data-game-menu-open className={`${BAR_BTN} w-11 justify-center`}>
-            <MoreHorizontal className="size-5" aria-hidden />
-          </button>
+          <OptionsButton of={g.name} data-game-menu-open onClick={p.onMenu} className={`${BAR_BTN} w-11 justify-center`} />
         </span>
       </div>
       {/* On the art, so Night in both themes (its name stood dark on the dark picture in Studio). */}
@@ -579,17 +570,20 @@ function WaitingLine({ show, wg }: { show: ShowData; wg: GameView }) {
  *  "Reveal Ep 7", the episode's reveal across your games). The page holds at your mark. */
 function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
   if (!reveal) return null;
-  // About you, never the show's news ("Ep 5 to 11 are out": the user, 2026-12-22, "I know").
+  const out = Math.max(show.latestAired ?? 0, wg.through + 1);
   const from = wg.through + 1;
+  const left = out - wg.through;
   // Joined from further back than your first episode here: nothing of the game's to see before it.
   const first = wg.ownPace && wg.catchUp && typeof wg.from === "number" && wg.from > from ? wg.from : null;
   return (
     <div data-behind-alert className="mx-4 mt-2.5 grid gap-2 rounded-[12px] bg-chyron/10 px-3 py-2.5 shadow-[inset_0_0_0_1.5px_var(--chyron-line)]">
       <span>
+        {/* About you, never that they're out (the user, 2026-12-22: "I know that episode 8 is out"), as the control says it. */}
         <b className="block text-row">Up next: {epName(show.words, from, "long")}</b>
         <small className="text-detail text-muted-foreground">
           {/* One short line (BACKLOG 466: two muted clauses sat above the move saying the same thing; "your team" in a game of bets). */}
-          {first ? <>You play from {epName(show.words, first, "long")}</> : wg.through > 0 ? <>Results wait until you&apos;ve watched</> : <>Watch it to see how you did</>} · {reveal.note}
+          {left} to watch ·{" "}
+          {first ? <>you play from {epName(show.words, first, "long")}</> : wg.through > 0 ? <>results wait for you</> : <>watch it to see how you did</>} · {reveal.note}
         </small>
       </span>
       {/* Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): your move for the episode first, while it's still yours (open
@@ -2356,7 +2350,8 @@ function MatchupTab(p: LeagueProps & { gl: GlanceM }) {
           <b className="block text-[13.5px]">
             <FitName px={13.5}>{firstName(castOf(x.id)?.name)}</FitName>
           </b>
-          <small className="block truncate text-badge text-muted-foreground">{x.why[0] ?? "—"}</small>
+          {/* Two lines: every one of six read "Zero votes at Rou…". */}
+          <small className="line-clamp-2 text-badge leading-tight text-muted-foreground">{x.why[0] ?? "—"}</small>
         </span>
         <b className={`type-num text-num-row ${x.pts > 0 ? "text-good" : "text-muted-foreground"}`}>{x.pts ? signed(x.pts) : "0"}</b>
       </button>

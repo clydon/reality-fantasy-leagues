@@ -3833,7 +3833,7 @@ async function stepBeats(p, dir, prefix, words = {}) {
     words[beat] = ((await textOf(p, '[aria-label="The reveal"]:visible')) || (await textOf(p, "[data-beat]"))).replace(/\s+/g, " ").trim();
     await E2E.shot(p, path.join(dir, `${prefix}-${i + 1}-${beat}.jpg`));
     const stage = p.locator('[aria-label="The reveal"] [data-stage]');
-    if ((await attrOf(p, '[aria-label="The reveal"] [data-stage]', "aria-label")) === "The last beat") break;
+    if (/: the last one$/.test((await attrOf(p, '[aria-label="The reveal"] [data-stage]', "aria-label")) ?? "")) break;
     prev = beat;
     await stage.click().catch(() => {});
   }
@@ -4779,7 +4779,7 @@ async function openExtras(r, dir) {
       await p.goto(`${BASE}/show/${r.season.seasonId}/tonight?page=reveal&ep=${k}`, { waitUntil: "domcontentloaded" });
       await settle(p, "[data-beat]", { timeout: 15000 });
       for (let i = 0; i < 12; i++) {
-        if ((await attrOf(p, '[aria-label="The reveal"] [data-stage]', "aria-label")) === "The last beat") break;
+        if (/: the last one$/.test((await attrOf(p, '[aria-label="The reveal"] [data-stage]', "aria-label")) ?? "")) break;
         await p.locator('[aria-label="The reveal"] [data-stage]').click().catch(() => {});
         await settle(p, null, { quiet: 300, max: 2000 });
       }

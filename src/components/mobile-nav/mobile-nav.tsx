@@ -15,7 +15,6 @@ import { LeagueMenu, LeagueMenuActions } from "@/components/league-menu";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { useSheetSwipe } from "@/components/ui/use-sheet-swipe";
 import { useDemoSeasonPickerStore } from "@/lib/demo-season-picker-store";
-import { ThemePicker } from "@/components/theme-picker";
 import {
   OverviewIcon,
   EpisodesIcon,
@@ -30,7 +29,6 @@ import {
   LineupIcon,
   PickIcon,
   TeamIcon,
-  MoonIcon,
   ChevronDownIcon,
   GearIcon,
   UserIcon,
@@ -579,7 +577,7 @@ export function MobileNav() {
               but stays mode:'mock' -- see store.ts's useIsAuthenticated). */}
           {isAuthenticated ? (
             <>
-              <MoreRow icon={UserIcon} label="Account" value="Appearance, notifications" onClick={() => go("/account")} />
+              <MoreRow icon={UserIcon} label="Account" value="Notifications, password" onClick={() => go("/account")} />
               <MoreRow
                 icon={SparklesIcon}
                 label="What's new"
@@ -601,15 +599,7 @@ export function MobileNav() {
                 }}
               />
             </>
-          ) : (
-            // No account to keep it on: the theme stays here while touring. Not a MoreRow -- it's a
-            // setting changed in place, so the sheet stays open.
-            <div className="flex min-h-[50px] items-center gap-3.5 border-t border-border text-base font-semibold">
-              <MoonIcon className="size-5 shrink-0 text-muted-foreground" />
-              <span className="min-w-0 flex-1 truncate">Appearance</span>
-              <ThemePicker className="w-[172px] max-w-[55%] shrink-0" />
-            </div>
-          )}
+          ) : null}
           {/* Picking one replaces the view with demo data, the same as the sidebar's Demo season. */}
           <MoreRow icon={SparklesIcon} label={touring ? "Replay the tour" : "Take the tour"} value="5 min" onClick={takeTour} />
           <MoreRow icon={SparklesIcon} label="Commissioner tour" value="10 min" onClick={takeCommissionerTour} />

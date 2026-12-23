@@ -124,7 +124,7 @@ function check(ok, what, detail = "") {
     if (!apiOnly) {
       // Back to Live, on Episode 2, for the browser.
       await pool.query(`UPDATE show_follows SET keep_up = 'ask', seen_through = 2, not_yet = NULL WHERE user_id = $1 AND season_id = $2`, [fx.users.alex, tsid]);
-      const b = await open({ user: "zt_nd_alex", pass: PASSWORD, width, motion: "off", headers });
+      const b = await open({ user: "zt_nd_alex", pass: PASSWORD, width, motion: "off", headers, patient: true });
       await b.page.context().addInitScript(() => {
         document.addEventListener("DOMContentLoaded", () => {
           const s = document.createElement("style");
@@ -164,8 +164,8 @@ function check(ok, what, detail = "") {
 
       // The toast's words (and its Undo), once one matching `re` is up.
       const toasted = async (re) => {
-        await page.waitForFunction((src) => new RegExp(src).test(document.querySelector("[role=status]")?.textContent || ""), re.source, { timeout: 15_000 }).catch(() => {});
-        return ((await page.locator("[role=status]").textContent().catch(() => "")) || "").trim();
+        await page.waitForFunction((src) => new RegExp(src).test([...document.querySelectorAll("[role=status]")].map((e) => e.textContent).join(" ")), re.source, { timeout: 15_000 }).catch(() => {});
+        return ((await page.locator("[role=status]").last().textContent().catch(() => "")) || "").trim();
       };
       // A saved change reaches the database a moment after the tap.
       const until = async (fn, ms = 10_000) => {
@@ -173,21 +173,22 @@ function check(ok, what, detail = "") {
         return false;
       };
 
-      // ---- the show's settings page: Episodes you've watched opens Where you are ----
-      // Where you are lives behind the gear since settings Round 2 (?page=you), its row saying how far he's watched, with the date.
+      // ---- the show's options (its ⋯): Watched opens Where you are ----
       const openSettings = async () => {
         await page.goto(`${BASE}/show/${tsid}/tonight?page=you`);
-        await page.locator(`[data-show-settings="${tsid}"]`).waitFor({ timeout: 30_000 });
+        await page.locator("[data-options-sheet]").waitFor({ timeout: 30_000 });
+        await b.quiet(500, 9000);
+        await page.waitForTimeout(900);
       };
+      const O = "[data-options-sheet]";
+      const valueOf = (id) => page.locator(`${O} [data-row="${id}"] [data-row-value]`).innerText();
+      const reads = (id, v) => page.waitForFunction(([o, r, x]) => document.querySelector(`${o} [data-row="${r}"] [data-row-value]`)?.textContent.includes(x), [O, id, v], { timeout: 10_000 }).catch(() => {});
       await openSettings();
-      const watchedRow = page.locator('[data-show-row="watched"]');
-      // The air date comes with the episodes' read, a moment after the page.
-      await page.waitForFunction(() => /· \w{3}, \w{3} \d+$/.test(document.querySelector('[data-show-row="watched"] [data-row-value]')?.textContent || ""), null, { timeout: 15_000 }).catch(() => {});
-      // A value's last two words are held together by a no-break space (the check's fix): read it with plain spaces.
-      const watchedValue = (await watchedRow.locator("[data-row-value]").innerText()).replace(/\u00a0/g, " ");
-      check(/^Through Ep 3 · \w{3}, \w{3} \d+$/.test(watchedValue), "the show's settings page: Episodes you've watched, through Ep 3 with its air date", watchedValue);
-      await shot("show-settings");
-      await fits("the show's settings page");
+      const watchedRow = page.locator(`${O} [data-row="watched"]`);
+      await reads("watched", "Episode 3");
+      check((await valueOf("watched")) === "Episode 3", "its options: Watched, Episode 3", await valueOf("watched"));
+      await shot("show-options");
+      await fits("the show's options");
       await watchedRow.click();
       await sheet.locator("[data-where-ask]").waitFor({ timeout: 15_000 });
       await sheet.locator('[data-ledger-row="3"]').waitFor({ timeout: 15_000 });
@@ -196,7 +197,7 @@ function check(ok, what, detail = "") {
       check((await sheet.locator('[data-setting="where-live"]').count()) === 0, "no Keep me live switch: what happens as a new one airs is the show page's");
       const airsLine = await sheet.locator("[data-where-airs]").innerText().catch(() => "none");
       // Opened from the show's settings page, it doesn't point back there (the check's fix).
-      check((await sheet.locator('[data-where-airs="ask"]').count()) === 1 && /Tonight asks if you've seen it/.test(airsLine) && !/under the gear/.test(airsLine), "a line says what happens as a new one airs (he's on Ask), without pointing back to the page it opened from", airsLine);
+      check((await sheet.locator('[data-where-airs="ask"]').count()) === 1 && /Tonight asks if you've seen it/.test(airsLine) && !/on the show's/.test(airsLine), "a line says what happens as a new one airs (he's on Ask), without pointing back to the page it opened from", airsLine);
       check((await sheet.locator("[data-where-up-to-date]").count()) === 0, "up to date: no I've watched them all to offer");
       await sheet.locator('[data-ledger-row="2"]').click();
       // The ledger's one shortcut sits above it: the list scrolls in its own frame under it.
@@ -209,46 +210,46 @@ function check(ok, what, detail = "") {
       const saved = await toasted(/Through Ep 2 on/);
       check(/Through Ep 2 on ZT Traitors/.test(saved) && /Undo/.test(saved), "Save: \"Through Ep 2 on\" the show, with Undo", saved);
       check(await until(async () => (await follow(fx.users.alex, tsid)).seen_through === 2), "saved on Ep 2");
+      await page.waitForTimeout(800); // its Undo takes no tap in its first half second
       await page.locator("[role=status]").getByRole("button", { name: "Undo" }).click();
       await until(async () => (await follow(fx.users.alex, tsid)).seen_through === 3);
       const f3 = await follow(fx.users.alex, tsid);
       check(f3.seen_through === 3 && f3.keep_up === "ask", "Undo: back on Ep 3, still Ask", JSON.stringify(f3));
 
-      // ---- When a new episode airs (Your settings' switch until settings Round 2; each show's own page now) ----
+      // ---- New episodes: what happens as one airs ----
       await openSettings();
-      const fold = page.locator('[data-fold="new-episode"]');
-      await fold.waitFor({ timeout: 15_000 });
-      check(/^Ask me if I've seen it$/.test(await fold.locator("[data-fold-value]").innerText()), "When a new episode airs: Ask (where his new follow started)", await fold.locator("[data-fold-value]").innerText());
-      await fold.locator("button[aria-expanded]").click();
-      const askChoice = fold.locator('[data-choice="keep-ask"]');
-      await askChoice.waitFor({ timeout: 5000 });
-      check((await askChoice.getAttribute("aria-checked")) === "true" && /recommended/i.test(await askChoice.innerText()), "opened: Ask me is picked, and Recommended");
-      check((await fold.locator('[data-choice="keep-auto"]').count()) === 1 && (await fold.locator('[data-choice="keep-off"]').count()) === 1, "then Mark it watched and Nothing");
-      await fold.locator('[data-choice="keep-auto"]').click();
+      const fold = page.locator(`${O} [data-row="new-episode"]`);
+      await reads("new-episode", "Asks");
+      check((await valueOf("new-episode")) === "Asks if you've seen it", "New episodes: Ask (where his new follow started)", await valueOf("new-episode"));
+      await fold.click();
+      const choices = await page.locator(`${O} [data-choice^="keep-"]`).evaluateAll((els) => els.map((e) => `${e.getAttribute("data-choice")}:${e.getAttribute("aria-checked")}`));
+      check(choices.join() === "keep-ask:true,keep-auto:false,keep-off:false", "opened: Ask me picked, then Mark watched and I'll do it", choices.join());
+      await page.locator(`${O} [data-choice="keep-auto"]`).click();
       const ask = page.locator('[data-ask="auto"]');
       await ask.waitFor({ timeout: 5000 });
-      check(/show as soon as it airs/.test(await ask.innerText()) && (await follow(fx.users.alex, tsid)).keep_up === "ask", "Mark it watched asks first (it can spoil the week he watches late), and nothing's changed yet", await ask.innerText());
-      await ask.scrollIntoViewIfNeeded();
+      check(/results show then too/.test(await ask.innerText()) && (await follow(fx.users.alex, tsid)).keep_up === "ask", "Mark watched asks first (it can spoil the week he watches late), and nothing's changed yet", await ask.innerText());
       await shot("new-episode-ask");
-      await fits("the show's settings page, asking");
-      await ask.locator("[data-ask-no]").click();
-      check((await ask.count()) === 0 && (await follow(fx.users.alex, tsid)).keep_up === "ask", "Keep it as it is: the ask goes, still Ask");
-      await fold.locator('[data-choice="keep-auto"]').click();
-      await ask.locator("[data-ask-yes]").click();
-      check(await until(async () => (await follow(fx.users.alex, tsid)).keep_up === "auto"), "Mark it watched: it moves along by itself");
+      await fits("the show's options, asking");
+      await ask.locator("[data-ask-keep]").click();
+      check((await ask.count()) === 0 && (await follow(fx.users.alex, tsid)).keep_up === "ask", "Keep asking: the ask goes, still Ask");
+      await page.locator(`${O} [data-choice="keep-auto"]`).click();
+      await ask.locator("[data-ask-go]").click();
+      check(await until(async () => (await follow(fx.users.alex, tsid)).keep_up === "auto"), "Mark watched: it moves along by itself");
       check(/marked watched as each one airs/.test(await toasted(/marked watched/)), "and the toast says so");
-      await page.waitForFunction(() => /^Mark it watched$/.test(document.querySelector('[data-fold="new-episode"] [data-fold-value]')?.textContent || ""), null, { timeout: 10_000 }).catch(() => {});
-      check((await fold.locator("[data-fold-value]").innerText()) === "Mark it watched", "the row says so", await fold.locator("[data-fold-value]").innerText());
+      await reads("new-episode", "Marked");
+      check((await valueOf("new-episode")) === "Marked watched", "the row says so", await valueOf("new-episode"));
       // Where you are says so too, with nothing about it to set there.
       await watchedRow.click();
       await sheet.locator('[data-where-airs="auto"]').waitFor({ timeout: 15_000 }).catch(() => {});
       check(/counts as watched as it airs/.test(await sheet.locator("[data-where-airs]").innerText().catch(() => "")) && (await sheet.locator('[data-setting="where-live"]').count()) === 0, "Where you are says each new one counts as watched as it airs");
       await page.keyboard.press("Escape");
       await sheet.waitFor({ state: "hidden", timeout: 8000 }).catch(() => {});
-      await fold.locator('[data-choice="keep-off"]').click();
+      await openSettings();
+      await fold.click();
+      await page.locator(`${O} [data-choice="keep-off"]`).click();
       check(await until(async () => (await follow(fx.users.alex, tsid)).keep_up === "off"), "Nothing: he moves it himself");
       // The page's toast comes once the show has been read again (the save awaits it): open the sheet after it, as a person would.
-      await page.locator("[role=status]").filter({ hasText: /you move it yourself/i }).waitFor({ timeout: 10_000 }).catch(() => {});
+      await page.locator("[role=status]").filter({ hasText: /you mark them/i }).waitFor({ timeout: 10_000 }).catch(() => {});
       // I've watched them all only moves the mark now (it used to turn Live on too).
       await watchedRow.click();
       await sheet.locator('[data-ledger-row="2"]').waitFor({ timeout: 15_000 });
@@ -264,21 +265,23 @@ function check(ok, what, detail = "") {
       const f4 = await follow(fx.users.alex, tsid);
       check(f4.seen_through === 3 && f4.keep_up === "off", "saved: only the mark moved; When a new episode airs is still Nothing", JSON.stringify(f4));
 
-      // ---- Your settings › When results show: the shows that move along, each a link to its own page ----
-      await page.goto(`${BASE}/settings`);
-      await page.locator('[data-group="results"]').waitFor({ timeout: 30_000 });
-      await page.locator('[data-group="results"]').click();
-      const airs = page.locator(`[data-settings-airs] [data-airs-show="${tsid}"]`);
-      await airs.waitFor({ timeout: 30_000 });
-      check((await page.locator(`[data-airs-show="${sid}"]`).count()) === 0, "a show he plays isn't listed (it moves by his reveals)");
-      check(/New episodes: you move it yourself/.test(await airs.innerText()), "the Traitors row says what it does as a new episode airs (Nothing, as just set)", (await airs.innerText()).replace(/\n+/g, " | "));
-      check((await page.locator("[data-settings-auto], [data-auto-show], [data-auto-warn]").count()) === 0, "no switches here any more: it's set on the show's own page");
-      await page.locator("[data-settings-airs]").scrollIntoViewIfNeeded();
-      await shot("settings-airs");
-      await fits("Settings › When results show");
-      await airs.click();
-      await page.locator(`[data-show-settings="${tsid}"]`).waitFor({ timeout: 20_000 }).catch(() => {});
-      check((await page.locator(`[data-show-settings="${tsid}"]`).isVisible().catch(() => false)) && new URL(page.url()).searchParams.get("page") === "you", "and it opens that show's settings page", page.url());
+      // ---- Your shows, on his page: what a show does unlike his usual, and its options there ----
+      await until(async () => true, 1);
+      await openSettings();
+      await fold.click();
+      await page.locator(`${O} [data-choice="keep-auto"]`).click();
+      await page.locator('[data-ask="auto"] [data-ask-go]').click();
+      await until(async () => (await follow(fx.users.alex, tsid)).keep_up === "auto");
+      await reads("new-episode", "Marked");
+      await page.goto(`${BASE}/settings?page=yours`);
+      const own = page.locator(`[data-you-page="Your shows"] [data-row="show-${tsid}"]`);
+      await own.waitFor({ timeout: 30_000 });
+      await page.waitForFunction((id) => /Marked watched as it airs/.test(document.querySelector(`[data-you-page="Your shows"] [data-row="show-${id}"]`)?.textContent || ""), tsid, { timeout: 15_000 }).catch(() => {});
+      check(/Marked watched as it airs/.test(await own.innerText()), "Your shows: the Traitors says what it does as one airs", (await own.innerText()).replace(/\n+/g, " | "));
+      await shot("your-shows");
+      await fits("Your shows");
+      await own.click();
+      check(await page.locator(O).waitFor({ timeout: 20_000 }).then(() => true, () => false), "and it opens that show's options, there");
       check(!b.errors.length, "no page errors", b.errors.join(" | "));
     }
   } catch (e) {

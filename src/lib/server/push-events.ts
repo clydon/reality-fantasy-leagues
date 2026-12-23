@@ -22,6 +22,7 @@ import { clock, nudgeMessage, resultsLine, sendWindow, type WindowSnapshot } fro
 import { epName, showWords } from "@/lib/game/show-words";
 import type { GameLabel } from "@/lib/game/show-words";
 import { sportsGameNames } from "./sports/game-names";
+import { waitsFor } from "./sports/places";
 import { sportsGameName } from "@/lib/sports/play-name";
 import { games } from "./show-space";
 import { accountsOn, stillToWatch } from "./still-to-watch";
@@ -873,6 +874,13 @@ export function notifyCouchChat(posted: ChatPosted) {
   });
 }
 
+/** Of these people, those behind on a game live, on their own clock or watching it as if live, and who haven't shown its score: its final waits
+ *  for them (sports/places.ts waitsFor), and so does what's said of it meanwhile. */
+async function waitingOn(userIds: string[], event: string): Promise<Set<string>> {
+  const waits = await Promise.all(userIds.map(async (id) => ((await waitsFor(id, [event])) ? id : null)));
+  return new Set(waits.filter((id): id is string => !!id));
+}
+
 /** A message in a league's room (league-chat.ts), in its game's thread when `event` names one ("Eagles at Jets": `eventName`). */
 interface LeagueChatPosted {
   messageId: string;
@@ -888,7 +896,8 @@ interface LeagueChatPosted {
 /**
  * A message in a league's room (docs/PLAN-sports-couch.md B1 session 5): the couch's members who follow the league (league_follows:
  * a team followed follows its league too), not its author. A thread's message holds its words back from anyone hiding sports
- * scores or watching that game as if live ("Riley wrote in Eagles at Jets"), and with Couch chat on Skip possible spoilers it
+ * scores, watching that game as if live or behind on it on their own clock (what's said there is live's: "TOUCHDOWN" reached somebody a
+ * quarter behind): "Riley wrote in Eagles at Jets"; with Couch chat on Skip possible spoilers it
  * isn't pushed to them at all. One notification per room on a device; never in the bell (the tab has its count). The new design
  * only: classic has no league room.
  */
@@ -897,7 +906,8 @@ export function notifyLeagueChat(posted: LeagueChatPosted) {
     const [{ rows: members }, { rows: couch }] = await Promise.all([
       pool.query(
         `SELECT cm.user_id, COALESCE(us.hide_sports_scores, true) AS hides,
-                EXISTS (SELECT 1 FROM sports_recordings r WHERE r.user_id = cm.user_id AND r.game_id = $3) AS recording
+                EXISTS (SELECT 1 FROM sports_recordings r WHERE r.user_id = cm.user_id AND r.game_id = $3) AS recording,
+                EXISTS (SELECT 1 FROM sports_places p WHERE p.user_id = cm.user_id AND p.game_id = $3 AND p.place->>'mode' = 'synced') AS own_clock
            FROM couch_members cm
            JOIN league_follows lf ON lf.user_id = cm.user_id AND lf.league = $2
            LEFT JOIN user_settings us ON us.user_id = cm.user_id
@@ -906,7 +916,8 @@ export function notifyLeagueChat(posted: LeagueChatPosted) {
       ),
       pool.query("SELECT name FROM couches WHERE id = $1", [posted.couchId]),
     ]);
-    const held = new Set(members.filter((m) => posted.event && (m.hides || m.recording)).map((m) => m.user_id as string));
+    const behind = await waitingOn(members.filter((m) => m.own_clock && !m.hides && !m.recording).map((m) => m.user_id as string), posted.event ?? "");
+    const held = new Set(members.filter((m) => posted.event && (m.hides || m.recording || behind.has(m.user_id))).map((m) => m.user_id as string));
     const userIds = members.map((m) => m.user_id as string).filter((id) => id !== posted.authorId);
     if (!userIds.length) return null;
     const leagueWord = posted.league.split("/").pop()!.toUpperCase();
@@ -1694,7 +1705,8 @@ export function notifyRivalryCall(o: { to: string; from: string; matchup: string
 /**
  * A call made in a game's watch along (Make a game step 5; BACKLOG 308, the user's answer 1: "only push for those watching"): the
  * couch's people marked watching this game hear it, never its maker, nobody who's had the game's chat open in the last 2 minutes
- * (they've the card in front of them), and nobody more than once in 15 minutes on one game. Its tap opens the watch along, live
+ * (they've the card in front of them), and nobody more than once in 15 minutes on one game. Nor anyone behind on the game on their own
+ * clock: what it asks is live's, and it comes into their watch along at its moment. Its tap opens the watch along, live
  * unless their scores are held. Awaited (it runs inside start.ts's own after(), once the call's line is in the chat).
  */
 export async function pushLiveCall(o: { couchId: string; league: string; event: string; leagueId: string; seasonId: string; byUserId: string; byName: string; text: string }) {
@@ -1706,9 +1718,11 @@ export async function pushLiveCall(o: { couchId: string; league: string; event: 
         AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = w.user_id AND n.key LIKE $5 AND n.created_at > now() - interval '15 minutes')`,
     [o.couchId, o.league, o.event, o.byUserId, `livecall:${o.couchId}:${o.event}:%`]
   );
-  if (!rows.length) return;
+  const behind = await waitingOn(rows.map((r) => r.user_id as string), o.event);
+  const ids = rows.map((r) => r.user_id as string).filter((id) => !behind.has(id));
+  if (!ids.length) return;
   const next = `/league/${o.league}/schedule?page=live&league=${encodeURIComponent(o.league)}&event=${encodeURIComponent(o.event)}&go=live`;
-  await sendPush(pool, rows.map((r) => r.user_id as string), "liveCall", { title: `${o.byName}'s call`, body: truncate(o.text), next, tag: `livecall-${o.event}`, key: `livecall:${o.couchId}:${o.event}:${o.leagueId}` }, { seasonId: o.seasonId, couchId: o.couchId });
+  await sendPush(pool, ids, "liveCall", { title: `${o.byName}'s call`, body: truncate(o.text), next, tag: `livecall-${o.event}`, key: `livecall:${o.couchId}:${o.event}:${o.leagueId}` }, { seasonId: o.seasonId, couchId: o.couchId });
 }
 
 /**

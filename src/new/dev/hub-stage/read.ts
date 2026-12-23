@@ -112,7 +112,7 @@ async function surprise(user: SessionUser, couchId: string, seasons: string[]): 
 
 const json = <T,>(f: string): T | null => {
   try {
-    return JSON.parse(fs.readFileSync(path.join(process.cwd(), f), "utf8")) as T;
+    return JSON.parse(fs.readFileSync(path.join(/* turbopackIgnore: true */ process.cwd(), f), "utf8")) as T;
   } catch {
     return null;
   }

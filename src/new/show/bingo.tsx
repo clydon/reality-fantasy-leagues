@@ -451,7 +451,7 @@ export function MyCard({ target, last }: { target: BingoTarget; last?: React.Rea
   return (
     <div data-my-card={target.episode}>
       <b className="type-head block">Ep {target.episode} · your card</b>
-      <small className="type-small block text-muted-foreground">{b?.status === "open" ? "On now · tick it on the watch along" : `Plays on the watch along${b?.airAt ? ` · ${airTime(Date.parse(b.airAt))}` : ""}`}</small>
+      <small className="type-small block text-muted-foreground">{b?.status === "open" ? "Tick it on the watch along as it plays" : `Plays on the watch along${b?.airAt ? ` · ${airTime(Date.parse(b.airAt))}` : ""}`}</small>
       {b && b.squares.length > 0 ? (
         <div className="mt-2.5 grid grid-cols-3 gap-1" role="group" aria-label={`Your Episode ${b.episode} card`} data-bingo-card>
           {b.squares.map((sq, i) => (

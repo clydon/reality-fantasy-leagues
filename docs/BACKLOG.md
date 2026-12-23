@@ -78,6 +78,20 @@ greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the 
 parts (2026-12-21, tonight-motion): the story is with the main session and the user.** On release: Survivor 51's Goes by for Danny Kilby and
 Thien An Nguyen on the desk. [M · redesign]
 
+**700 to 709. The whole app walked as two people: what it left** (2026-12-23; [PERSONA-PASS.md](PERSONA-PASS.md) has the ranked list, the scores and the proof). Create a game's own list is
+[create-a-game-verdict.md](design-round/create-a-game-verdict.md), with the Games session.
+- **700. The yellow button for somebody who hasn't watched yet.** On Tonight with own-pace games the biggest button is Reveal; on their games' pages it's "I've watched Ep 8 · Reveal". "Watch Episode 8" leads, as it does on a show with fewer games; the reveal comes after. One decision for both. [M · design]
+- **701. The reveal: "Your night"** after the recap, a line a game (place, moved, points) led by one sentence. With it: Bingo's slide when nobody has a line (an empty board), the fantasy slide's last row cut at 844, the finale telling each game twice, "Your 4th went home" for good news. [M · design]
+- **702. The watch along's field, show and sport:** one line on how you're doing where the dashes are; what each pick is, in words; the controller opening Make a game where people look for their games; "On nobody's square · 7–7" without its quarter. After the talk's redraw. [L · design]
+- **703. A sport's game on one matchup, its page:** two team buttons on top, everyone's picks, no "Your season", "Game 1" or "Before each of their games"; the matchup's own team names as buttons before kickoff. [M · design]
+- **704. A show's Chat fills itself:** what happened each episode, and one thing to answer, where there are only "revealed" lines. [M · design]
+- **705. Placing bets, and replacing somebody:** one question at a time with the amount beside the faces, and Place this bet; "Jelly went home. Pick someone new" with the free people under it, each with a number. The ticket's first box comes ticked with no pick made. [M · design]
+- **706. Home's first line,** if today's Home stays: what you owe or "Nothing to do", and each place with how it moved; "and 7 more games" opening those; "771 back" said to be Couch points. [M]
+- **707. The numbers beside the choice:** votes against and who's left for each rival in a survival pool; your record on a question beside it; points or episodes on a draft's faces; "could reach 46" on Outlast's first tab; Season predictions saying who has the best chance. [M]
+- **708. An hour or two each:** the TV guide's week as a list; Join on the bell's item; seeds and the cut line in Standings, "Scores hidden" only when some are; "What happened" under an episode's title and who voted for whom; a person's two sentences first; a running back's whole line. [S each]
+- **709. Small, seen and left:** a bingo square cut at its quote ("Someone says “this is a game"); "1 team is short" without whose; "NFL Week 16 · 21 games" (a week has 16); the cast's filters adding to 24 of 22, under an empty bar; Trophy shelf's "3 seasons played" for three games of one season
+  (`seasonsOf`); the write-up can tell a secret role that the points hold back; the couch's first screen for somebody alone in an older hand. `check-reveal-asks.js` still fails (681). [S]
+
 **681. Release 4.1's checks: what they noticed and left** (2026-12-23; docs/RELEASE-4.1.md). None held it:
 - **A finished season you only watch** still asks "Seen Ep 3? Yes / Not yet" on Tonight, with no "Watch Episode 3" or "I've seen up to…" (Yes offers it). [S]
 - **Channels: Show scores on a league's line** fills one game at a time (six in 1.2 s), each saved before the next shows (`scores.ts showScores`; a week's Show does it too). [S]
@@ -86,7 +100,51 @@ Thien An Nguyen on the desk. [M · redesign]
 - **A sport's reveal** still says "In this episode" and "Episode 14's games": right on `release-5` ("In Week 14", "Week 14's games"). [S · words]
 - **A game at your own pace whose week has been played:** `check-sports-own-pace.js` expects its lineup to stay open until you watch it; the app locks it. One of them is
   wrong. Live today. [S · which is right is a rule]
+- **"This page could not be found" has no way on** (release 4.2, 2026-12-23): Next's own words, dark now, with no Home to tap. Signed in, on an address nothing answers. [S · words and a button]
+- **`preview-trace-check.js`** says fantasy with the redraft change isn't previewable (4.2); what previews load is in the package and loads. Previews are off since the move to Oracle. [S · with previews]
 - **Three checks to mend:** `check-reveal-asks.js` (a refused write), `check-watch-return.js` (Back to Episode 3), `check-new-tour.js` (a copy with a real Saturday Night Live). [S]
+
+**682. One door: what each kind of notification still can't say** (2026-12-23; docs/design-round/settings-one-door.md). The kinds are four lumps:
+"New games and watch alongs" is two or three things, and a sport has no switch of its own for a start, a lead change or a final. The data lover
+in the walk wanted exactly those. Needs a kind per notification in push-core and `notification_prefs`, and a shape that doesn't turn four rows
+into fourteen. [M · notifications, a design first]
+
+**683. Your record, for someone who loves numbers** (the same round; the next thing worth doing on that page). The data lover came for these and
+left without them.
+- **Counted today, and shown:** wins, best finish, each game with your place, how many played and your points, your record against each friend,
+  Couch points by where they came from, predictions you got right, bingo lines (couch-hub.ts CouchHub `games`, `you`, `rankings`).
+- **Counted, not shown across games:** average finish and points by season. Both can be worked out from `games` as the page has it, once it's
+  settled how a place out of 2 weighs against one out of 8.
+- **Not counted anywhere across games:** your best and worst nights (each game knows its own episodes, nothing adds them up), how often a pick is
+  right (`you.called` counts the right ones; the wrong ones aren't kept beside it), and what you've watched.
+- **Sports on their own:** a sport's games sit among the shows' with nothing to tell them apart but the name. The page needs them split first,
+  then wins and losses by league.
+- Every number stops at where you've watched, as the page does now, or a season average gives a result away. [M · a read across games, then the page]
+
+**684. One door: small things left** (the same round):
+- Holding a finger on a show's poster doesn't open its options. Both walkers half expected it. [S]
+- The bell isn't on a show's own page, only on Home. [S]
+- A phone keeps its read of your account up to 5 minutes, so a change made on another phone shows late on your page. [S]
+- Nothing on Home says "settings": someone who doesn't know a picture is a button has no word to find. The tour points at it. [watch for it]
+- The redesigned watch along (branch watch-along) moves its sliders; Reddit comments stays on your page and must keep saying the same as it.
+  [when it merges]
+
+**685. Next's own error page follows a light phone.** Light mode is retired everywhere we draw; the page Next shows when ours can't draw at all
+is still white on a phone set to light. [S]
+
+**686. Light mode's leftovers.** `user_settings.appearance` is read by nobody now, and the desk's Studio still has its light tokens. Drop the
+column in a later release than the one that stops reading it, after a backup. [S · cleanup]
+
+**687. Dev checks that stop on earlier redesigns** (found 2026-12-23, none by this round): check-new-watching.js at `[data-couch-watching]`,
+check-new-shell.js at `[data-poster]`, check-new-hub.js's grow part (`[data-grow]`) and "five episodes", check-new-couches.js at
+`[data-foot-join]` and its two Recent changes lines; and, the same lines failing on the commit this round began from (43f750d68):
+check-new-draft.js (Backstage's Start the draft jobs), check-new-backstage.js (the quick job, Games you run), check-new-plans.js (six),
+check-sports-couch.js (six), check-episode-lock.js (Include Episode 6), check-face-first-paint.js (its game page, six), check-sheet-back.js (one), check-drill-doors.js (seven doors on the game page and an episode); redesign-map-walk.js's route u and story-settings.js still tap the gear. Most are a selector
+gone from the app; none has been looked into. With 665. [S each · tooling]
+
+**688. Undo after Archive all is slow on a couch with dozens of games** (2026-12-23). Looked into: it brings every one back. It does them one at a time, each
+settled again: 57 took 28 seconds on a busy PC (archiving them, 13), and check-game-settings.js stopped looking after 20; it waits 90 now. Nothing on the
+screen says it's working meanwhile. Few couches have more than a handful finished. [S · say it's under way]
 
 **680. The live test of 12-22: what it left** (story https://claude.ai/artifact/7cP1tzxEKYFGS5PaJpjByX; the night's note is under 590). In order:
 1. **Pick a few can't be won by picking well:** it asks who has the most and takes three names, so at most one can be right (ties aside), and both games
@@ -115,17 +173,23 @@ And at the second join (2026-12-23: part 21, the live test, release 4.1):
   A sport's is right. [S]
 - **A game at your own pace ends its reveal on white buttons** (pace-plate.tsx), where every other reveal's one way on is yellow. [XS]
 - **A week's picks read which games had begun by themselves** (answer-points.ts `missedGames`): one more trip in a row on each. [S · speed]
-- **The bell's dot reads the whole list** whenever a line that lapses is new (notify-prefs.ts `unreadNotes`), on Home's own read. [S · speed]
 - **Channels says one line of how you stand,** so the rest of a long one is left out ("Riley needs 29", after "40 points to the finish"). [XS]
+- **A Betting pool's page counts its bets as one question:** "Your answer · 1 question for Cowboys at Giants" under "Everyone answers three questions" (game-page/model.ts reads `sheet.of`, which a bank has at 1 for
+  "place your bets"); the Games sheet says "Place your bets · bank 500". With 705. [XS]
+- **A one-week game's Standings cut a first name past about nine letters** with half the row empty beside it (game-page-parts.tsx SeasonGrid, the names' column at most 108 px). [XS]
+- **A week's picks made from the games' cards** (week-picks.ts) still take one at a time: a second card tapped while the first saves is refused, with a word. On the week's own page each is kept (d919801f4). [S]
 
 **673. Results looked up by themselves: what it noticed and left** (2026-12-22; src/lib/server/watched-results.ts):
-- **An answer that couldn't tell counts as one that says it didn't happen.** Each full answer speaks for everyone it was asked about, and a
-  moment it doesn't report counts against it, "no" and "unknown" alike (fact-status.ts coversFact, settleFact). In the backup of 2026-12-22,
-  of 746 moments the answers settled out (nobody decided them), 183 are out only because the other answer said "unknown": Below Deck 13 23 of
-  115 (18 of them Episode 2's), Survivor 51 6 of 38, The Challenge 42 47 of 187, The Traitors 5 81 of 350 (44 are Episode 3's), The Traitors 3
-  26 of 56 (all Episode 1's; 672 has those). To fix: keep in each new answer's `covers` what it couldn't tell, a person's moments, and have it
-  say nothing of those; only for answers from then on, or games already scored would move. More would stand on one answer, and a split that
-  only a tie-break settles now would go. [M · changes how results settle, so the user's to decide]
+- (An answer that couldn't tell counting as one that says it didn't happen: done for new answers, 2026-12-23, PLAN-results-settle.md. The next three are
+  what it noticed.)
+- **Questions a look can't answer the same way twice.** About half of what couldn't be told looks like the question, not the sources: whether "Won the Mission", "Won the
+  Daily Challenge" and "Shared the reward" count a whole team's win is said nowhere, so one look says yes for everybody and the next "unknown". The Challenge 42
+  has the second in for the whole team in four episodes and out in three. "Became a team captain" is answered of whoever is one. Say it in each question, as
+  2026-12-15's fix did for picks (rulebook-compile.js). [M · research words, so the user's to see]
+- **A look taken weeks on can say what a later episode told.** The Traitors 5's Episode 7: one answer named who had won the power, which the show kept for
+  Episode 8. What people hold is asked for "only what has aired"; the moments aren't. [S · research words]
+- **What nobody can say about a vote reads as an answer.** A missing ballot is the same null whether nobody knows it or the person had no vote (they'd given it up),
+  so a wrong ballot from another answer stands. Two of Survivor 51's three wrong ones. [S · a question of its own, or "no vote" as a choice]
 - **While the clock looks one up, Fill in what happened's card says "We'll tell you as each one comes in"** (src/new/show/recaps.tsx), and it
   tells nobody: they never asked. It shows only while one's going. [S · words]
 - **The Inbox has no tag of its own for one it couldn't find:** it wears "Research", the tag a missing run wears (src/new/desk). [S]
@@ -1017,6 +1081,20 @@ look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as 
 **381. A finished season's show page asks for its last episode's watch-along calls and gets a 409** (GET
 /api/seasons/<id>/watch/6/calls, twice, on Tonight after the finale; seen 2026-12-04 by check-never-left.js). For the calls lane
 (show-calls.ts / watch-along.tsx): don't ask once the episode's over, or answer it quietly. [S · calls]
+
+### The front door's leftovers (2026-12-23, branch `front-door`; PLAN-front-door.md)
+
+- **691. The pages before the front page, taken out.** Once the user has chosen: `/welcome/old`, `src/new/welcome/landing.tsx`, `welcome.css`,
+  `src/components/landing` (its `showcase.json` is read by tests/front-door.test.js and names who went when: keep that much), the classic tour's
+  demo season behind it, and `startWith` in way-in.ts. The fallback when the front page's file is taken away (docs/RELEASE-FRONT-DOOR.md) needs
+  something else to show first: `/signin` would do. [S]
+- **692. The first-time tour: keep it behind your picture, or take it out?** It doesn't start by itself any more. Recommended: out, with its practice
+  sheets and stand-in reveal (src/new/tour, some 1,900 lines), after a month in which nobody asks for it. **For the user.** [S to take out]
+- **693. The old checks that walk first run by its old four steps:** check-new-way-in.js, check-new-shell.js, check-new-watching.js,
+  check-new-tour.js, story-early-access.js. What they covered that `first-evening-walk.js` doesn't: an email sign-up verified by its link, first run's
+  search for a show that isn't there, the desk's Who gets in. Move those three in, and let the rest go. [S to M]
+- **694. `GetGoing` in hub/sections.tsx has no caller** (three numbered steps on a new couch; next-thing.tsx took its place). Left in while release 5
+  is being joined, which changes that file. [XS]
 
 ### Fix the stale and flaky checks
 

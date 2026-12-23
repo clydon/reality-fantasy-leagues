@@ -2,45 +2,43 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronLeft, KeyRound, Plus, Search, Tv, Users } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Search, Share2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { logOutTo } from "@/lib/auth-client";
+import { splitFrame } from "@/lib/art-frame";
 import { invitesLetIn } from "@/lib/signups";
 import type { WayIn } from "@/lib/server/way-in";
-import { saveEarlyAccess, saveFirstRun, useCatalog, useEarlyAccess, useListingSeason, type CatalogSeason } from "../data";
+import { couches, saveEarlyAccess, saveFirstRun, setCouch, useCatalog, useEarlyAccess, useHome, useListingSeason, type CatalogSeason } from "../data";
 import { HEARD, OTHER_MAX, SHOW_MAX, SHOWS_MAX, type EarlyAccessAnswers, type HeardKey } from "@/lib/early-access";
 import { GROUP, PICKED, ROW, Radio } from "../couch/gallery-bold/parts";
-import { JoinCouchSheet, NewCouchSheet } from "../couch/couch-sheets";
+import { JoinCouchSheet, sendInvite } from "../couch/couch-sheets";
+import { putAway } from "../hub/next-thing";
 import { useNav } from "../nav";
 import { paths, START_STEPS } from "../routes";
+import { Avatar } from "../ui/bars";
+import { useAction } from "../ui/busy";
 import { Btn } from "../ui/parts";
-import { WhereRow, type WhereSeason } from "../watching/where";
 import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
-import { followsOf, listingKey, nameKeyOf, whereCap, writeFirstRun, type ExtraPick, type FirstRunPicks } from "../way-in";
+import { followsOf, listingKey, nameKeyOf, writeFirstRun, type ExtraPick, type FirstRunPicks } from "../way-in";
 import { AddNewBlock, ListingsCredit, SearchNote, ShowGroups, useShowSearch } from "../watching/search";
 import { pickKey, SportsCard, SportsRows, useRankedSports, useTeamSearch, type Picking, type TeamPick } from "../sports/search";
 import { TeamMark, teamBg } from "../sports/parts";
-import { AccountForm, CheckEmail, GoogleButton, OrLine, UsernameSheet } from "./account";
+import { CheckEmail, Field } from "./account";
+import { FarChoices, farOf } from "./how-far";
 import { firstRunChanged, forgetFirstRun, useFirstRun, useHydrated } from "./hooks";
+import { WhoForm } from "./you";
 
-// First run (/start/1..4, docs/PLAN-new-design.md step 9 part 2; the mock's landing.js startRoute): shows first, the
-// account third. 1 What are you watching (the catalog's seasons on now or coming up, and a search over every season set
-// up so far; any other show is step 10's Add a show), 2 Where are you in them (a stepper each, never past what's aired),
-// 3 Save your shows (making the account; skipped when you're signed in), 4 Bring your people (start a couch, join one
-// with a code, or just you). The picks wait on this device (way-in.ts) until there's an account, then go to
-// POST /api/me/first-run, which follows each season with where you are and makes the new design the one you open on.
-// An account still waiting to get in (early access: the desk's Who gets in) answers two questions at step 4 (which shows it
-// would make a game of, where it heard about us: src/lib/server/early-access.ts), then is told it's on the list; an invite
-// code lets it in when the desk says invites do, questions or not.
-
-const STEPS = [
-  { title: "What are\nyou watching?", line: "Pick as many as you like. Play them with friends, or just follow along." },
-  { title: "Where are\nyou in them?", line: "We only ever show what you've seen. No spoilers, ever." },
-  { title: "Save your\nshows", line: "Free. So we remember where you are, on any phone, and never spoil a thing." },
-  { title: "Bring your\npeople?", line: "Games are better with friends. A couch is your group: everyone you play every show with." },
-];
+// A new person's first evening (/start/1..3, docs/PLAN-front-door.md part 2): three questions, any of them skippable, each kept as it's
+// answered. 1 What do you watch, and how far are you (asked at the foot as each show's picked: it's what keeps it unspoiled); 2 Who are
+// you: a name and an animal, brought along from gameyourshow.com/play, and the account that keeps them; 3 Who with: a link to send, a code
+// to say, a code of theirs, or just you. Then Home, which has something on it and asks the one next thing itself (hub/next-thing.tsx).
+// Until there's an account the picks wait on this device (way-in.ts); after, everything's on the server, so any phone goes on from what
+// isn't answered yet (the page asks for that: app/(new)/start).
+// An account still waiting to get in (early access: the desk's Who gets in) answers two questions at step 3 (which shows it would make a
+// game of, where it heard about us: src/lib/server/early-access.ts), then is told it's on the list; an invite code lets it in when the
+// desk says invites do, questions or not.
 
 const DAYS: Record<string, string> = { Mon: "Mondays", Tue: "Tuesdays", Wed: "Wednesdays", Thu: "Thursdays", Fri: "Fridays", Sat: "Saturdays", Sun: "Sundays" };
 const status = (s: CatalogSeason) =>
@@ -48,31 +46,37 @@ const status = (s: CatalogSeason) =>
 
 export function StartScreen({ step, way, error }: { step: number; way: WayIn; error: string | null }) {
   const nav = useNav();
-  const router = useRouter();
   const catalog = useCatalog().data?.seasons ?? null;
   const picks = useFirstRun();
   const loaded = useHydrated();
   // A change keeps the picks from the TV listings and by name (step 10) unless it says otherwise.
   const update = (p: Omit<FirstRunPicks, "at">) => {
-    writeFirstRun({ extra: picks.extra, teams: picks.teams, ...p });
+    writeFirstRun({ extra: picks.extra, teams: picks.teams, unsaid: picks.unsaid, ...p });
     firstRunChanged();
   };
   const byId = useMemo(() => new Map((catalog ?? []).map((s) => [s.seasonId, s])), [catalog]);
   const chosen = picks.picked.filter((id) => byId.has(id) || !!picks.extra?.[id]);
-
-  // Signed out, the last step is the account; signed in, there's no account step.
-  useEffect(() => {
-    if (!way.me && step === START_STEPS) router.replace(paths.start(3));
-  }, [way.me, step, router]);
-
+  const { run } = useAction();
+  /** From step 1: saved now for somebody signed in (they may have come back to it from Home), kept on the phone for anybody else. */
+  const goOn = () => {
+    if (!way.me) return nav.push(paths.start(2));
+    void run(async () => {
+      if (chosen.length || Object.keys(picks.teams ?? {}).length) {
+        await saveFirstRun(followsOf({ ...picks, picked: chosen }, (sid) => byId.get(sid)?.aired), teamsOf(picks));
+        forgetFirstRun();
+      }
+      // A full load: who's here, and what's asked next, is the server's to say.
+      window.location.assign(paths.start(START_STEPS));
+    });
+  };
   return (
     <div className="flex min-h-dvh flex-col px-4 pb-[calc(112px+env(safe-area-inset-bottom,0px))]" data-first-run={step}>
       <header className="-mx-1.5 flex h-14 items-center gap-3 pt-[env(safe-area-inset-top,0px)]">
-        {step < START_STEPS ? (
+        {step < START_STEPS || way.me?.approved ? (
           <button
             type="button"
             aria-label="Back"
-            onClick={() => (step > 1 ? nav.back(paths.start(step - 1)) : nav.back(way.me ? paths.home : paths.welcome))}
+            onClick={() => (step === START_STEPS ? nav.back(paths.start(1)) : step > 1 ? nav.back(paths.start(step - 1)) : way.me ? nav.back(paths.home) : window.location.assign(paths.welcome))}
             className="grid size-11 place-items-center rounded-[3px]"
           >
             <ChevronLeft className="size-5" aria-hidden />
@@ -80,49 +84,41 @@ export function StartScreen({ step, way, error }: { step: number; way: WayIn; er
         ) : (
           <span className="w-11" />
         )}
-        <div className="flex flex-1 gap-1.5" aria-hidden>
+        <div className="flex flex-1 gap-1.5" role="img" aria-label={`${step} of ${START_STEPS}`}>
           {Array.from({ length: START_STEPS }, (_, i) => (
-            <i key={i} className={`h-1 flex-1 rounded-full ${i < step ? "bg-chyron-line" : "bg-secondary"}`} />
+            <i key={i} className={`h-1 flex-1 rounded-full ${i < step ? "bg-foreground" : "bg-secondary"}`} />
           ))}
         </div>
-        <span className="pr-1.5 text-detail font-semibold text-muted-foreground">
-          {step} of {START_STEPS}
-        </span>
+        <span className="w-8" />
       </header>
-      {step === 1 && <PickShows catalog={catalog} picks={picks} update={update} openSearch={loaded && new URLSearchParams(window.location.search).has("search")} onNext={() => nav.push(paths.start(chosen.length ? 2 : 3))} />}
-      {step === 2 && <WhereYouAre catalog={catalog} byId={byId} chosen={chosen} picks={picks} update={update} loaded={loaded} way={way} />}
-      {step === 3 && <SaveShows way={way} chosen={chosen} byId={byId} picks={picks} error={error} />}
-      {step === START_STEPS && way.me && <YourPeople way={way} picks={picks} byId={byId} loaded={loaded} catalogReady={!!catalog} />}
+      {step === 1 && <PickShows list={!way.me && way.signups !== "open"} catalog={catalog} picks={picks} update={update} openSearch={loaded && new URLSearchParams(window.location.search).has("search")} onNext={goOn} />}
+      {step === 2 && <WhoAreYou way={way} chosen={chosen} byId={byId} picks={picks} error={error} />}
+      {step === START_STEPS && way.me && <WhoWith way={way} picks={picks} byId={byId} loaded={loaded} catalogReady={!!catalog} />}
     </div>
   );
 }
 
-function Heading({ step }: { step: number }) {
-  const s = STEPS[step - 1];
-  return (
-    <>
-      <h1 className="type-caption mt-3 whitespace-pre-line text-[46px] leading-[.9]">{s.title}</h1>
-      <p className="mt-2.5 text-row leading-[1.45] text-muted-foreground">{s.line}</p>
-    </>
-  );
-}
+const Heading = ({ children }: { children: React.ReactNode }) => <h1 className="type-title mt-3">{children}</h1>;
 
 /** The step's one button, at the foot of the phone over a fade. */
 function Foot({ children }: { children: React.ReactNode }) {
   return (
-    <div className="nd-fixed-x fixed bottom-0 z-10 bg-[linear-gradient(transparent,var(--background)_30%)] px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] pt-3">{children}</div>
+    <div className="nd-fixed-x fixed bottom-0 z-10 bg-[linear-gradient(transparent,var(--background)_24px)] px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] pt-7">{children}</div>
   );
 }
 
 // ---------- 1: what are you watching ----------
 
 function PickShows({
+  list,
   catalog,
   picks,
   update,
   openSearch,
   onNext,
 }: {
+  /** There's a list to get in: said first, before anything's asked. */
+  list: boolean;
   catalog: CatalogSeason[] | null;
   picks: FirstRunPicks;
   update: (p: Omit<FirstRunPicks, "at">) => void;
@@ -138,14 +134,28 @@ function PickShows({
     }
   }, [openSearch]);
   const on = new Set(picks.picked);
+  const unsaid = picks.unsaid ?? [];
+  /** The show being asked about, at the foot. */
+  const [asking, setAsking] = useState<string | null>(null);
   const toggle = (id: string) => {
-    const picked = on.has(id) ? picks.picked.filter((x) => x !== id) : [...picks.picked, id];
-    update({ picked, where: { ...picks.where, [id]: picks.where[id] ?? 0 } });
+    if (on.has(id)) return setAsking(id);
+    update({ picked: [...picks.picked, id], where: { ...picks.where, [id]: 0 }, unsaid: [...unsaid, id] });
+    setAsking(id);
+    // What's asked comes up over the foot of the page: the poster it's about stays in sight.
+    requestAnimationFrame(() => document.querySelector(`[data-season="${id}"]`)?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
   };
+  const drop = (id: string) => {
+    update({ picked: picks.picked.filter((x) => x !== id), where: picks.where, unsaid: unsaid.filter((x) => x !== id) });
+    setAsking(null);
+  };
+  const say = (id: string, seen: number) => update({ picked: picks.picked, where: { ...picks.where, [id]: seen }, unsaid: unsaid.filter((x) => x !== id) });
   // A show from the TV listings, or one typed in: picked with its name and art kept on the device (step 10).
   const pickExtra = (key: string, e: ExtraPick) => {
     if (on.has(key)) return;
-    update({ picked: [...picks.picked, key], where: { ...picks.where, [key]: 0 }, extra: { ...picks.extra, [key]: e } });
+    // One added by name has no episodes yet, so there's nothing to ask.
+    const listed = key.startsWith("tv:");
+    update({ picked: [...picks.picked, key], where: { ...picks.where, [key]: 0 }, extra: { ...picks.extra, [key]: e }, unsaid: listed ? [...unsaid, key] : unsaid });
+    if (listed) setAsking(key);
   };
   // Teams and leagues (B3): picked by their key, kept beside the shows, followed once there's an account.
   const teams = picks.teams ?? {};
@@ -168,41 +178,36 @@ function PickShows({
   const n = (catalog ? picks.picked.filter((id) => catalog.some((s) => s.seasonId === id) || picks.extra?.[id]).length : 0) + Object.keys(teams).length;
   return (
     <>
-      <Heading step={1} />
+      <Heading>What do you watch?</Heading>
+      {list && <p className="mt-2.5 type-sub text-muted-foreground">There&rsquo;s a list to get in. Three questions put you on it.</p>}
       <button
         type="button"
         data-search-shows
         onClick={() => setSearching(true)}
-        className="mt-[18px] flex h-[50px] w-full items-center gap-2.5 rounded-[3px] bg-card px-3.5 text-left text-row text-muted-foreground outline-1 -outline-offset-1 outline-input"
+        className="mt-4 flex h-[50px] w-full items-center gap-2.5 rounded-[3px] bg-card px-3.5 text-left text-row text-muted-foreground outline-1 -outline-offset-1 outline-input"
       >
         <Search className="size-[18px]" aria-hidden />
         Search shows and teams
       </button>
-      <div className="mt-3 grid grid-cols-2 gap-2.5" data-show-wall>
+      <div className="mt-4 grid grid-cols-3 gap-x-2 gap-y-4" data-show-wall>
         {shown === null
-          ? Array.from({ length: 4 }, (_, i) => <span key={i} aria-busy className="aspect-[3/4] animate-pulse rounded-[4px] bg-card" />)
+          ? Array.from({ length: 6 }, (_, i) => <span key={i} aria-busy className="aspect-[2/3] animate-pulse rounded-[4px] bg-card" />)
           : shown.map((s) => (
               <button
                 key={s.seasonId}
                 type="button"
                 data-pick={s.label}
+                data-season={s.seasonId}
                 aria-pressed={on.has(s.seasonId)}
                 onClick={() => toggle(s.seasonId)}
-                className={`relative isolate flex aspect-[3/4] flex-col justify-end overflow-hidden rounded-[4px] p-2.5 text-left text-white transition-[transform,box-shadow] duration-300 ${
-                  on.has(s.seasonId) ? "scale-[.97] shadow-[0_0_0_3px_var(--chyron-line)]" : ""
-                }`}
+                className="flex flex-col text-left"
               >
-                <ShowArt seasonId={s.seasonId} artUrl={s.artUrl} name={s.show} position={s.artPosition} className="absolute inset-0 -z-[2] size-full" />
-                <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,transparent_40%,rgba(10,8,14,.92))]" />
-                <span
-                  aria-hidden
-                  className={`absolute right-2 top-2 grid size-[30px] place-items-center rounded-full transition-all duration-300 ${on.has(s.seasonId) ? "scale-110 bg-chyron text-chyron-foreground" : "bg-[rgba(10,8,14,.55)] text-transparent"}`}
-                >
-                  <Check className="size-4" strokeWidth={3} />
-                </span>
-                <b className="type-caption text-[20px]">{s.show}</b>
-                <small className="text-[12px] opacity-85">
-                  {s.season} · {status(s)}
+                <Poster on={on.has(s.seasonId)}>
+                  <ShowArt seasonId={s.seasonId} artUrl={splitFrame(s.artUrl).src} name={s.show} className="size-full text-[20px]" />
+                </Poster>
+                <b className="mt-2 line-clamp-2 type-row font-semibold leading-tight">{s.label}</b>
+                <small className="mt-0.5 block type-small text-muted-foreground" data-pick-line>
+                  {on.has(s.seasonId) && !unsaid.includes(s.seasonId) && s.aired !== 0 ? farOf(picks.where[s.seasonId] ?? 0, s.aired) : status(s)}
                 </small>
               </button>
             ))}
@@ -214,15 +219,13 @@ function PickShows({
               data-pick={picks.extra![id].name}
               aria-pressed
               onClick={() => toggle(id)}
-              className="relative isolate flex aspect-[3/4] scale-[.97] flex-col justify-end overflow-hidden rounded-[4px] p-2.5 text-left text-white shadow-[0_0_0_3px_var(--chyron-line)]"
+              className="flex flex-col text-left"
             >
-              <ShowArt seasonId={`extra-${id}`} artUrl={picks.extra![id].artUrl} name={picks.extra![id].name} className="absolute inset-0 -z-[2] size-full" />
-              <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,transparent_40%,rgba(10,8,14,.92))]" />
-              <span aria-hidden className="absolute right-2 top-2 grid size-[30px] scale-110 place-items-center rounded-full bg-chyron text-chyron-foreground">
-                <Check className="size-4" strokeWidth={3} />
-              </span>
-              <b className="type-caption text-[20px]">{picks.extra![id].name}</b>
-              <small className="text-[12px] opacity-85">{id.startsWith("tv:") ? "From the TV listings" : "Added by name"} · not a game yet</small>
+              <Poster on>
+                <ShowArt seasonId={`extra-${id}`} artUrl={picks.extra![id].artUrl} name={picks.extra![id].name} className="size-full text-[20px]" />
+              </Poster>
+              <b className="mt-2 line-clamp-2 type-row font-semibold leading-tight">{picks.extra![id].name}</b>
+              <small className="mt-0.5 block type-small text-muted-foreground">{!unsaid.includes(id) && picks.where[id] ? `Through Episode ${picks.where[id]}` : "Not a game yet"}</small>
             </button>
           ))}
         {shown &&
@@ -234,28 +237,28 @@ function PickShows({
               data-pick-team={k}
               aria-pressed
               onClick={() => picking.toggle(t.team ? { kind: "team", league: t.league, team: t.team, name: t.name } : { kind: "league", league: t.league, leagueName: t.name })}
-              className="relative isolate flex aspect-[3/4] scale-[.97] flex-col justify-end overflow-hidden rounded-[4px] bg-card p-2.5 text-left shadow-[0_0_0_3px_var(--chyron-line)]"
-              style={t.color ? { background: `linear-gradient(160deg, ${teamBg(t.color)} 0%, ${teamBg(t.color)} 45%, var(--card) 100%)` } : undefined}
+              className="flex flex-col text-left"
             >
-              <span className="absolute left-2.5 top-2.5">
-                {t.team ? <TeamMark abbr={t.abbr ?? t.name.slice(0, 3)} color={t.color} size="lg" /> : <span className="type-caption grid size-16 place-items-center rounded-[6px] bg-secondary text-[20px]">{t.name.slice(0, 4)}</span>}
-              </span>
-              <span aria-hidden className="absolute right-2 top-2 grid size-[30px] scale-110 place-items-center rounded-full bg-chyron text-chyron-foreground">
-                <Check className="size-4" strokeWidth={3} />
-              </span>
-              <b className="type-caption text-[20px]">{t.name}</b>
-              <small className="text-[12px] text-muted-foreground">{t.team ? "A team to follow" : "A league to follow"}</small>
+              <Poster on>
+                <span className="grid size-full place-items-center bg-card" style={t.color ? { background: `linear-gradient(160deg, ${teamBg(t.color)} 0%, ${teamBg(t.color)} 45%, var(--card) 100%)` } : undefined}>
+                  {t.team ? <TeamMark abbr={t.abbr ?? t.name.slice(0, 3)} color={t.color} size="lg" /> : <span className="type-caption text-[26px]">{t.name.slice(0, 4)}</span>}
+                </span>
+              </Poster>
+              <b className="mt-2 line-clamp-2 type-row font-semibold leading-tight">{t.name}</b>
+              <small className="mt-0.5 block type-small text-muted-foreground">{t.team ? "Your team" : "Every game"}</small>
             </button>
           ))}
         {shown && (
           <button
             type="button"
             onClick={() => setSearching(true)}
-            className="flex aspect-[3/4] flex-col items-center justify-center gap-1.5 rounded-[4px] bg-card text-center outline-2 -outline-offset-2 outline-dashed outline-input"
+            className="flex flex-col text-left"
           >
-            <Search className="size-6" aria-hidden />
-            <b className="type-caption text-[20px]">Something else</b>
-            <small className="text-[12px] text-muted-foreground">Any show at all</small>
+            <span aria-hidden className="grid aspect-[2/3] w-full place-items-center rounded-[4px] bg-card text-muted-foreground">
+              <Search className="size-7" />
+            </span>
+            <b className="mt-2 block type-row font-semibold leading-tight">Something else</b>
+            <small className="mt-0.5 block type-small text-muted-foreground">Any show or team</small>
           </button>
         )}
       </div>
@@ -277,11 +280,65 @@ function PickShows({
         }}
       />
       <Foot>
-        <Btn tone="must" wide className="type-caption h-14 text-[20px]" disabled={!n} data-next onClick={onNext}>
-          {n ? `Next · ${n} picked` : "Pick at least one"}
-        </Btn>
+        {asking && on.has(asking) ? (
+          <HowFar key={asking} id={asking} s={catalog?.find((x) => x.seasonId === asking) ?? null} e={picks.extra?.[asking] ?? null} seen={picks.where[asking] ?? 0} said={!unsaid.includes(asking)} onSay={(k) => say(asking, k)} onDone={() => setAsking(null)} onDrop={() => drop(asking)} />
+        ) : (
+          <div className="flex gap-2">
+            <Btn className="h-14 flex-none px-5" data-skip onClick={onNext}>
+              Skip
+            </Btn>
+            {/* A show picked and never answered for is asked about before going on: it's what keeps it unspoiled. */}
+            <Btn tone="must" wide className="h-14 text-body" disabled={!n} data-next onClick={() => (unsaid.some((id) => on.has(id)) ? setAsking(unsaid.find((id) => on.has(id))!) : onNext())}>
+              {n > 1 ? `Next, with ${n}` : "Next"}
+            </Btn>
+          </div>
+        )}
       </Foot>
     </>
+  );
+}
+
+/** A pick's picture: the show's own poster, whole, with nothing of ours over it but the tick. */
+const Poster = ({ on, children }: { on: boolean; children: React.ReactNode }) => (
+  <span className={`relative block aspect-[2/3] w-full overflow-hidden rounded-[4px] transition-[transform,box-shadow] duration-300 ${on ? "scale-[.96] shadow-[0_0_0_3px_var(--chyron-line)]" : ""}`}>
+    {children}
+    {on && (
+      <span aria-hidden className="absolute right-1.5 top-1.5 grid size-[30px] place-items-center rounded-full bg-chyron text-chyron-foreground shadow-[0_1px_8px_rgba(0,0,0,.5)] motion-safe:animate-[chip-land_.24s_cubic-bezier(.16,1,.3,1)_both]">
+        <Check className="size-4" strokeWidth={3} />
+      </span>
+    )}
+  </span>
+);
+
+/** The one thing that keeps a show unspoiled, asked at the foot as it's picked: caught up, partway, or not started. */
+function HowFar({ id, s, e, seen, said, onSay, onDone, onDrop }: { id: string; s: CatalogSeason | null; e: ExtraPick | null; seen: number; said: boolean; onSay: (seen: number) => void; onDone: () => void; onDrop: () => void }) {
+  const tv = !s && id.startsWith("tv:") ? Number(id.slice(3)) : null;
+  const { data } = useListingSeason(tv);
+  const aired = s ? s.aired : data ? (data.season?.aired ?? 0) : undefined;
+  const label = s?.label ?? (data?.season ? `${e?.name} ${data.season.number}` : (e?.name ?? ""));
+  // Nothing's aired: nothing to ask.
+  const none = aired === 0;
+  return (
+    <div data-how-far={label} className="rounded-[4px] bg-card p-3.5 shadow-sheet outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.24s_cubic-bezier(.16,1,.3,1)_both]">
+      <div className="mb-2.5 flex items-start justify-between gap-3">
+        <p className="type-head" role="status">
+          {none ? `${label} hasn’t started yet` : `How far are you in ${label}?`}
+          {!none && <span className="mt-0.5 block type-small font-normal text-muted-foreground">So nothing here spoils it</span>}
+        </p>
+        <button type="button" data-drop onClick={onDrop} className="nd-press -my-2 -mr-1 flex h-11 flex-none items-center px-1 type-small underline underline-offset-4">
+          Remove
+        </button>
+      </div>
+      {aired === undefined ? (
+        <div aria-busy className="h-[156px] animate-pulse rounded-[4px] bg-secondary" />
+      ) : none ? (
+        <Btn wide className="h-12" data-far-ok onClick={() => (onSay(0), onDone())}>
+          OK
+        </Btn>
+      ) : (
+        <FarChoices label={label} aired={aired} finished={s?.status === "completed"} seen={seen} said={said} onSay={onSay} onDone={onDone} />
+      )}
+    </div>
   );
 }
 
@@ -369,193 +426,56 @@ function SearchSheet({
   );
 }
 
-// ---------- 2: where are you in them ----------
+// ---------- 2: who are you ----------
 
-function WhereYouAre({
-  catalog,
-  byId,
-  chosen,
-  picks,
-  update,
-  loaded,
-  way,
-}: {
-  catalog: CatalogSeason[] | null;
-  byId: Map<string, CatalogSeason>;
-  chosen: string[];
-  picks: FirstRunPicks;
-  update: (p: Omit<FirstRunPicks, "at">) => void;
-  loaded: boolean;
-  way: WayIn;
-}) {
-  const nav = useNav();
+function WhoAreYou({ way, chosen, byId, picks, error }: { way: WayIn; chosen: string[]; byId: Map<string, CatalogSeason>; picks: FirstRunPicks; error: string | null }) {
   const router = useRouter();
-  const [busy, setBusy] = useState(false);
-  // Saved and on the way to your people: the picks are cleared, which mustn't send you back to the shows.
-  const saved = useRef(false);
-  // Nothing picked (a reload on a new phone): back to the shows.
-  useEffect(() => {
-    if (!saved.current && loaded && catalog && !chosen.length) router.replace(paths.start(Object.keys(picks.teams ?? {}).length ? 3 : 1));
-  }, [loaded, catalog, chosen.length, router, picks.teams]);
-  return (
-    <>
-      <Heading step={2} />
-      <div className="mt-[18px] border-t border-border">
-        {chosen.map((id) => {
-          const onChange = (n: number) => update({ picked: picks.picked, where: { ...picks.where, [id]: n } });
-          const s = byId.get(id);
-          if (!s) return <ExtraWhere key={id} id={id} e={picks.extra![id]} seen={picks.where[id] ?? 0} onChange={onChange} />;
-          return <WhereRow key={id} s={s} seen={Math.min(picks.where[id] ?? 0, whereCap(s.aired))} onChange={onChange} />;
-        })}
-      </div>
-      <Foot>
-        <Btn
-          tone="must"
-          wide
-          className="type-caption h-14 text-[20px]"
-          data-next
-          disabled={busy || !chosen.length}
-          onClick={async () => {
-            if (!way.me) return nav.push(paths.start(3));
-            // Signed in already: saved now, and on to your people.
-            setBusy(true);
-            try {
-              await saveFirstRun(followsOf({ ...picks, picked: chosen }, (sid) => byId.get(sid)?.aired), teamsOf(picks));
-              saved.current = true;
-              forgetFirstRun();
-              nav.push(paths.start(START_STEPS));
-            } catch (e) {
-              toast.quiet((e as Error).message);
-              setBusy(false);
-            }
-          }}
-        >
-          {busy ? "Saving…" : "Next"}
-        </Btn>
-      </Foot>
-    </>
-  );
-}
-
-/** Where you are in a show from the TV listings (read from its listing: how much has aired), or one added by name (no
- *  episodes yet, so nothing to set). */
-function ExtraWhere({ id, e, seen, onChange }: { id: string; e: ExtraPick; seen: number; onChange: (n: number) => void }) {
-  const tv = id.startsWith("tv:") ? Number(id.slice(3)) : null;
-  const { data } = useListingSeason(tv);
-  const season = data?.season ?? null;
-  const s: WhereSeason = {
-    seasonId: id,
-    label: season ? `${e.name} ${season.number}` : e.name,
-    show: e.name,
-    artUrl: e.artUrl,
-    artPosition: "center",
-    aired: tv == null || !data ? 0 : (season?.aired ?? 0),
-    status: season?.status ?? "upcoming",
-    premiere: season?.premiere ?? null,
-  };
-  if (tv != null && !data) return <div aria-busy className="my-2 h-[60px] animate-pulse rounded-[3px] bg-card" />;
-  return <WhereRow s={s} seen={Math.min(seen, whereCap(s.aired))} onChange={onChange} line={tv == null ? "Added by name: its episodes come later" : undefined} />;
-}
-
-// ---------- 3: save your shows (the account) ----------
-
-function SaveShows({ way, chosen, byId, picks, error }: { way: WayIn; chosen: string[]; byId: Map<string, CatalogSeason>; picks: FirstRunPicks; error: string | null }) {
-  const router = useRouter();
-  const [check, setCheck] = useState<string | null>(null);
-  // Signed in (back from Google, or here by the address): nothing to make; your people next.
-  useEffect(() => {
-    if (way.me) router.replace(paths.start(START_STEPS));
-  }, [way.me, router]);
-  const n = chosen.length;
-  const art = chosen.slice(0, 4).map((id) => byId.get(id) ?? { seasonId: id, artUrl: picks.extra?.[id]?.artUrl ?? null, show: picks.extra?.[id]?.name ?? "?", artPosition: "center" });
   const next = paths.start(START_STEPS);
+  const [check, setCheck] = useState<string | null>(null);
+  // Named already: there's nothing to ask here.
+  const named = !!way.me?.username;
+  useEffect(() => {
+    if (named) router.replace(next);
+  }, [named, router, next]);
+  if (named) return null;
+  /** Everything they've said so far, put with the account. */
+  const keep = async () => {
+    try {
+      await saveFirstRun(followsOf({ ...picks, picked: chosen }, (sid) => byId.get(sid)?.aired), teamsOf(picks));
+      forgetFirstRun();
+    } catch {
+      /* kept on the device: the next step saves them */
+    }
+    // A full load: the pages read who's signed in on the server.
+    window.location.assign(next);
+  };
+  if (check)
+    return (
+      <>
+        <Heading>One tap to go</Heading>
+        <div className="mt-5">
+          <CheckEmail email={check} line="Open it on this phone and everything you’ve picked comes with you." />
+        </div>
+      </>
+    );
   return (
     <>
-      <Heading step={3} />
-      <div className="mt-[18px] flex flex-col gap-2.5">
-        {n > 0 && (
-          <div className="flex items-center gap-2.5 rounded-[4px] bg-card px-3 py-2.5" data-saving={n}>
-            <span className="flex">
-              {art.map((s) => (
-                <ShowArt key={s.seasonId} seasonId={`why-${s.seasonId}`} artUrl={s.artUrl} name={s.show[0]} position={s.artPosition} className="-mr-2 h-10 w-[30px] rounded-[2px] text-[14px] shadow-[0_0_0_2px_var(--card)]" />
-              ))}
-            </span>
-            <small className="ml-2 text-detail leading-snug text-muted-foreground">
-              <b className="text-foreground">
-                {n} show{n > 1 ? "s" : ""}
-              </b>{" "}
-              and where you are in each
-            </small>
-          </div>
-        )}
-        {error && (
-          <p role="alert" className="text-body-small font-semibold text-live">
-            Couldn&rsquo;t sign in with Google. Try again, or make an account below.
-          </p>
-        )}
-        {check ? (
-          <CheckEmail email={check} line="Open it on this phone and your shows come with you." />
-        ) : (
-          <>
-            {way.google && (
-              <>
-                <GoogleButton callbackURL={next} errorCallbackURL={`${paths.start(3)}?error=google`} />
-                <OrLine />
-              </>
-            )}
-            <AccountForm
-              callbackURL={next}
-              onMade={async (m) => {
-                if ("checkEmail" in m) return setCheck(m.checkEmail);
-                try {
-                  await saveFirstRun(followsOf({ ...picks, picked: chosen }, (sid) => byId.get(sid)?.aired), teamsOf(picks));
-                  forgetFirstRun();
-                } catch {
-                  /* kept on the device: step 4 saves them */
-                }
-                // A full load: the pages read who's signed in on the server.
-                window.location.assign(next);
-              }}
-            />
-          </>
-        )}
-        <p className="mt-1 text-center text-detail leading-normal text-muted-foreground">
-          Already have an account?{" "}
-          <a href={paths.signin(next)} className="font-bold text-foreground underline underline-offset-[3px]">
-            Sign in
-          </a>
-        </p>
-      </div>
+      <Heading>Who are you?</Heading>
+      <p className="mt-2.5 mb-5 type-body text-muted-foreground">What your friends will see.</p>
+      <WhoForm way={way} back={{ to: paths.start(2), error: `${paths.start(2)}?error=google` }} verified={next} signIn={paths.signin(next)} problem={error ? "Couldn’t sign in with Google. Try again, or pick a password below." : null} emailHint={way.signups === "open" ? undefined : "so we can tell you when you’re in"} onIn={keep} onCheck={setCheck} foot={(b) => <Foot>{b}</Foot>} />
     </>
   );
 }
 
-// ---------- 4: bring your people ----------
+// ---------- 3: who with ----------
 
-function Choice({ icon: Icon, title, line, quiet, onClick, ...rest }: { icon: typeof Users; title: string; line: string; quiet?: boolean; onClick: () => void; [k: `data-${string}`]: string | boolean }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      {...rest}
-      className={`nd-press mb-2.5 flex min-h-[82px] w-full items-center gap-3.5 rounded-[4px] px-3.5 text-left outline-1 -outline-offset-1 outline-border ${quiet ? "" : "bg-card"}`}
-    >
-      <span className={`grid size-12 flex-none place-items-center rounded-[3px] ${quiet ? "bg-secondary" : "bg-chyron text-chyron-foreground"}`}>
-        <Icon className="size-5" aria-hidden />
-      </span>
-      <span>
-        <b className="block text-[17px]">{title}</b>
-        <small className="text-detail leading-[1.4] text-muted-foreground">{line}</small>
-      </span>
-    </button>
-  );
-}
+/** "Theo's couch", "Alex's couch". */
+const couchFor = (name: string) => `${name}’s couch`;
 
-function YourPeople({ way, picks, byId, loaded, catalogReady }: { way: WayIn; picks: FirstRunPicks; byId: Map<string, CatalogSeason>; loaded: boolean; catalogReady: boolean }) {
+function WhoWith({ way, picks, byId, loaded, catalogReady }: { way: WayIn; picks: FirstRunPicks; byId: Map<string, CatalogSeason>; loaded: boolean; catalogReady: boolean }) {
   const nav = useNav();
   const me = way.me!;
-  const [sheet, setSheet] = useState<"new" | "join" | null>(null);
-  const [named, setNamed] = useState(!!me.username);
+  const [joining, setJoining] = useState(false);
   // Back from Google or an emailed link: the shows still on this device are saved now.
   const saved = useRef(false);
   useEffect(() => {
@@ -585,7 +505,7 @@ function YourPeople({ way, picks, byId, loaded, catalogReady }: { way: WayIn; pi
           after={
             <div className="mt-6 flex flex-col items-start">
               {invitesLetIn(way.signups) && (
-                <button type="button" data-choice="join" onClick={() => setSheet("join")} className="min-h-11 text-detail leading-snug text-muted-foreground">
+                <button type="button" data-choice="join" onClick={() => setJoining(true)} className="min-h-11 text-detail leading-snug text-muted-foreground">
                   Got an invite code? <span className="font-bold text-foreground underline underline-offset-[3px]">Join a friend&rsquo;s couch</span>
                 </button>
               )}
@@ -597,14 +517,8 @@ function YourPeople({ way, picks, byId, loaded, catalogReady }: { way: WayIn; pi
         />
       ) : waiting ? (
         <div data-waiting>
-          <h1 className="type-caption mt-3 text-[46px] leading-[.9]">
-            You&rsquo;re on
-            <br />
-            the list
-          </h1>
-          <p className="mt-2.5 text-row leading-[1.45] text-muted-foreground">
-            We&rsquo;re letting people in a few at a time. Your shows are saved, and where you are in each.
-          </p>
+          <Heading>You&rsquo;re on the list, {me.name}</Heading>
+          <p className="mt-2.5 type-body text-muted-foreground">We&rsquo;re letting people in a few at a time. {me.email ? <>We&rsquo;ll email {me.email} when it&rsquo;s your turn.</> : <>Sign in here now and then to see whether it&rsquo;s your turn.</>} Your shows are saved.</p>
           {answers && (
             <p data-asked className="mt-4 rounded-[4px] bg-card px-3.5 py-3 text-row leading-[1.45]">
               <span className="text-muted-foreground">You&rsquo;d make a game of </span>
@@ -614,34 +528,119 @@ function YourPeople({ way, picks, byId, loaded, catalogReady }: { way: WayIn; pi
               </button>
             </p>
           )}
-          {invitesLetIn(way.signups) ? (
-            <>
-              <p className="mt-5 text-row leading-[1.45]">Got an invite code from a friend? It lets you straight in.</p>
-              <div className="mt-4">
-                <Choice icon={KeyRound} title="Join a friend's couch" line="Type the code they sent" data-choice="join" onClick={() => setSheet("join")} />
-              </div>
-            </>
-          ) : (
-            <p className="mt-5 text-row leading-[1.45]">Once you&rsquo;re in, signing in takes you straight to your shows.</p>
-          )}
-          <Btn wide className="mt-3" onClick={() => logOutTo(paths.welcome)}>
-            Sign out
+          {/* What there is to do meanwhile: it needs no letting in. A page of its own (src/play). */}
+          <p className="mt-6 type-body">There&rsquo;s one game that needs no waiting: guess what happens next in a real football game.</p>
+          <Btn tone="must" wide className="mt-3 h-14 text-body" data-play-now onClick={() => window.location.assign("/play")}>
+            Play it now
+            <ChevronRight className="size-5" strokeWidth={2.5} aria-hidden />
           </Btn>
+          {invitesLetIn(way.signups) && (
+            <Btn wide className="mt-2" data-choice="join" onClick={() => setJoining(true)}>
+              I have a friend&rsquo;s code. It lets you straight in
+            </Btn>
+          )}
+          <button type="button" onClick={() => logOutTo(paths.welcome)} className="mt-4 min-h-11 type-row underline underline-offset-[3px]">
+            Sign out
+          </button>
         </div>
       ) : (
-        <div data-people>
-          <Heading step={START_STEPS} />
-          <div className="mt-[18px]">
-            <Choice icon={Users} title="Start a couch" line="Name it, get a code, send it to your group" data-choice="new" onClick={() => setSheet("new")} />
-            <Choice icon={KeyRound} title="Join a friend's couch" line="Got a code? Pull up a seat" data-choice="join" onClick={() => setSheet("join")} />
-            <Choice icon={Tv} quiet title="Just me for now" line="Follow your shows, rate episodes, watch along. Invite anyone later." data-choice="solo" onClick={() => nav.push(paths.home)} />
-          </div>
-        </div>
+        <SendThem me={me} onCode={() => setJoining(true)} onNext={(alone) => (alone && putAway("people"), nav.push(paths.home))} />
       )}
-      {!waiting && <NewCouchSheet open={sheet === "new"} onOpenChange={(o) => !o && setSheet(null)} />}
-      <JoinCouchSheet open={sheet === "join"} onOpenChange={(o) => !o && setSheet(null)} />
-      <UsernameSheet open={!named} email={me.email} onDone={() => setNamed(true)} />
+      <JoinCouchSheet open={joining} onOpenChange={(o) => !o && setJoining(false)} />
     </>
+  );
+}
+
+/** Four seats, yours taken: a link that fills them. The couch is made as the link's sent, so nobody has one they didn't ask for; its code is
+ *  there to read out, and whoever comes in while you're looking sits down. */
+function SendThem({ me, onCode, onNext }: { me: NonNullable<WayIn["me"]>; onCode: () => void; onNext: (alone: boolean) => void }) {
+  const [name, setName] = useState(couchFor(me.name));
+  const [naming, setNaming] = useState(false);
+  const [couch, setMade] = useState<{ id: string; name: string; code: string } | null>(null);
+  const { state, run } = useAction();
+  const { data: home, refetch } = useHome();
+  useEffect(() => {
+    if (!couch) return;
+    const t = setInterval(() => document.visibilityState === "visible" && void refetch(), 8000);
+    return () => clearInterval(t);
+  }, [couch, refetch]);
+  const here = (couch && home?.couches.find((c) => c.id === couch.id)?.members) || [];
+  const others = here.filter((x) => x.userId !== me.id);
+  const seats = Math.max(4, others.length + 2);
+  const send = () =>
+    run(async () => {
+      let c = couch;
+      if (!c) {
+        c = await couches.start(name.trim() || couchFor(me.name));
+        setCouch(c.id);
+        setMade(c);
+      }
+      await sendInvite(c.code, c.name);
+    });
+  return (
+    <div data-people={couch ? "sent" : "ask"}>
+      <Heading>Who do you watch with?</Heading>
+      <p className="mt-2.5 type-body text-muted-foreground">Send them a link. They&rsquo;ll be on your couch: every show you all watch, and every game.</p>
+      <div className="mt-6 rounded-[4px] bg-card p-4">
+        <button type="button" data-couch-rename disabled={!!couch} onClick={() => setNaming(true)} className="nd-press -ml-1 flex min-h-11 max-w-full items-center gap-2 px-1 text-left">
+          <b className="type-section truncate">{couch?.name ?? name}</b>
+          {!couch && <Pencil className="size-4 flex-none text-muted-foreground" aria-label="Change its name" />}
+        </button>
+        <ul className="mt-2 flex flex-wrap gap-2.5" data-seats={others.length + 1}>
+          {Array.from({ length: seats }, (_, i) => {
+            const who = i === 0 ? { userId: me.id, name: "You" } : others[i - 1];
+            return (
+              <li key={who?.userId ?? i} className="flex w-[62px] flex-col items-center gap-1.5">
+                {who ? (
+                  <span className={`block motion-safe:animate-[chip-land_.24s_cubic-bezier(.16,1,.3,1)_both] ${i ? "" : "rounded-[3px] outline-2 outline-offset-2 outline-foreground"}`}>
+                    <Avatar id={who.userId} name={who.name} size={56} />
+                  </span>
+                ) : (
+                  <span aria-hidden className="grid size-14 place-items-center rounded-[3px] bg-secondary text-muted-foreground">
+                    <Plus className="size-5" />
+                  </span>
+                )}
+                <span className="max-w-full truncate type-small font-semibold">{who?.name ?? " "}</span>
+              </li>
+            );
+          })}
+        </ul>
+        {couch && (
+          <p className="mt-4 border-t border-border pt-3.5" data-code-said={couch.code}>
+            <span className="type-small block text-muted-foreground">Or read them the code, for gameyourshow.com</span>
+            <b className="type-num mt-1 block text-[40px] leading-none tracking-[0.12em]">{couch.code}</b>
+          </p>
+        )}
+        <Btn tone={couch ? "optional" : "must"} wide className={`mt-4 h-14 ${couch ? "" : "text-body"}`} data-send disabled={state !== "idle"} aria-busy={state === "busy" || undefined} onClick={() => void send()}>
+          <Share2 className="size-5" aria-hidden />
+          {couch ? "Send it to someone else" : "Send them a link"}
+        </Btn>
+      </div>
+      {!couch && (
+        <button type="button" data-choice="join" onClick={onCode} className="nd-press mt-3 min-h-11 type-row underline underline-offset-4">
+          Somebody sent me a code
+        </button>
+      )}
+      <Foot>
+        <Btn tone={couch ? "must" : "optional"} wide className={`h-14 ${couch ? "text-body" : ""}`} data-choice="solo" onClick={() => onNext(!couch)}>
+          {couch ? "On to my shows" : "Just me for now"}
+        </Btn>
+      </Foot>
+      <Sheet open={naming} onOpenChange={setNaming} title="Name your couch" subtitle="Your group, for everything you watch">
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setNaming(false);
+          }}
+        >
+          <Field id="couch-name" label="Its name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoComplete="off" />
+          <Btn type="submit" tone="ink" wide disabled={!name.trim()}>
+            Done
+          </Btn>
+        </form>
+      </Sheet>
+    </div>
   );
 }
 
@@ -718,7 +717,7 @@ function EarlyAccessQuestions({ suggested, initial, onSaved, after }: { suggeste
 
   return (
     <div data-early-access>
-      <h1 className="type-caption mt-3 text-[46px] leading-[.9]">
+      <h1 className="type-title mt-3">
         Almost on
         <br />
         the list

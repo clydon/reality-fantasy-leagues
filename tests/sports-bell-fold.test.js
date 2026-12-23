@@ -45,6 +45,9 @@ test("seen: your picks are one row by how many were right and on what; a draft k
   assert.deepEqual(rows.map((r) => r.title), ["Bills at Chiefs: 2 of 4 right", draft.title]);
   assert.equal(rows[0].body, "Right on Mahomes #15 and Bills to win");
   assert.equal(foldNotes([seen[0], seen[2]])[0].body, "None of your picks came in");
+  // Two games that asked the same thing: both counted, said once.
+  const twice = foldNotes([seen[3], call("Prop sheet", PICKS[3][1])])[0];
+  assert.deepEqual([twice.title, twice.body], ["Bills at Chiefs: 2 of 2 right", "Right on Bills to win"]);
 });
 
 test("the phone buzzes once for a matchup's finals: the first in the folded words, the rest the bell's alone", () => {

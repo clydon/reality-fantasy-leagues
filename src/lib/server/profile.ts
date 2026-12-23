@@ -4,7 +4,6 @@ import { auth } from "@/lib/auth";
 import { realEmail } from "@/lib/no-email";
 import { isPaletteColour, paletteColour } from "@/lib/people";
 import { choiceOf, isFaceChoice, resolveFaces } from "@/lib/faces";
-import { DEFAULT_THEME, isTheme, type Theme } from "@/lib/appearance";
 import { sharingFrom, SHARE_SWITCHES, type ShareSwitch, type Sharing } from "@/lib/sharing";
 import { USERNAME_RULE } from "@/lib/usernames";
 import { isImpersonating, isSuperAdminUser, type Session, type SessionUser } from "./auth-helpers";
@@ -18,8 +17,8 @@ import { readNotify, saveNotify, type NotifySettings } from "./notify-prefs";
 
 // Your profile and your account settings in the new design (docs/PLAN-new-design.md step 15 part 1; the mock's settings.js;
 // settings Round 1): your name, colour and picture, When results show, and what your account signs in with; and What
-// your couch sees (step 15 part 3: the four switches, src/lib/sharing.ts, and what they let out of you, in your own words); and
-// Appearance (part 4: Night, Studio or Match phone, src/lib/appearance.ts, kept on each device as a cookie: appearance.ts).
+// your couch sees (step 15 part 3: the four switches, src/lib/sharing.ts, and what they let out of you, in your own words).
+// user_settings.theme (Appearance, part 4) is no longer read or written: everybody has Night (the user, 2026-12-23).
 //
 // One name: your username is the name your couch sees (the way in says so), and saving a new one renames your seat in every
 // league you play (classic's tables and the new design's then agree) and signs your old messages with it. One face: your
@@ -52,8 +51,6 @@ export interface Profile {
   /** Cast members' and players' names covered in Reddit's comments, a tap showing each (user_settings.reddit_names_hidden, 0485); off
    *  by default. */
   redditNamesHidden: boolean;
-  /** Appearance (step 15 part 4): Night, Studio or Match phone. */
-  theme: Theme;
   /** "Survivor 49": the first season you played, for the me card's "since". */
   since: string | null;
   /** What we notify you about (step 15 part 2): each moment on or off, and Couch chat's choice. */
@@ -76,7 +73,7 @@ export interface Profile {
 export async function readProfile(user: SessionUser): Promise<Profile> {
   const [{ rows }, { rows: first }, notify, near] = await Promise.all([
     pool.query(
-      `SELECT u.username, u.name, u.email, s.colour, s.face, s.theme, COALESCE(s.show_results_immediately, false) AS immediate, COALESCE(s.hide_sports_scores, true) AS sports_hidden, COALESCE(s.reddit_swearing, false) AS reddit_swearing, COALESCE(s.reddit_names_hidden, false) AS reddit_names_hidden,
+      `SELECT u.username, u.name, u.email, s.colour, s.face, COALESCE(s.show_results_immediately, false) AS immediate, COALESCE(s.hide_sports_scores, true) AS sports_hidden, COALESCE(s.reddit_swearing, false) AS reddit_swearing, COALESCE(s.reddit_names_hidden, false) AS reddit_names_hidden,
               (EXTRACT(EPOCH FROM p.updated_at) * 1000)::bigint AS picture,
               EXISTS (SELECT 1 FROM account a WHERE a."userId" = u.id AND a."providerId" = 'credential') AS password,
               EXISTS (SELECT 1 FROM account a WHERE a."userId" = u.id AND a."providerId" = 'google') AS google
@@ -110,7 +107,6 @@ export async function readProfile(user: SessionUser): Promise<Profile> {
     hideSportsScores: !!r.sports_hidden,
     redditSwearing: !!r.reddit_swearing,
     redditNamesHidden: !!r.reddit_names_hidden,
-    theme: isTheme(r.theme) ? r.theme : DEFAULT_THEME,
     since: first[0] ? `${(first[0].name as string).replace(/^The /, "")}${first[0].season_number ? ` ${first[0].season_number}` : ""}` : null,
     notify,
     sharing: { on: (await sharingOf([user.id])).get(user.id)!, lines: await sharingLines(user.id, name) },
@@ -186,18 +182,18 @@ async function logActing(session: Session, action: string, text: string): Promis
 }
 
 /**
- * Your colour, When results show, a notification moment, Privacy or Appearance (PUT /api/me/profile). Only what's sent changes;
+ * Your colour, When results show, a notification moment or Privacy (PUT /api/me/profile). Only what's sent changes;
  * null colour goes back to the one your id picks. `sharing`: { where } (settings Round 1's one switch, which also sets When I'm
  * watching: C6), or classic's { preset } and switches. Your AI for results went in Round 1 (C8).
  */
 export async function saveSettings(
   session: Session,
-  body: { colour?: unknown; face?: unknown; hideScores?: unknown; hideSportsScores?: unknown; redditSwearing?: unknown; redditNamesHidden?: unknown; notify?: unknown; sharing?: unknown; theme?: unknown; hubCouch?: unknown }
+  body: { colour?: unknown; face?: unknown; hideScores?: unknown; hideSportsScores?: unknown; redditSwearing?: unknown; redditNamesHidden?: unknown; notify?: unknown; sharing?: unknown; hubCouch?: unknown }
 ): Promise<void> {
   mayChange(session, Object.keys(body).every((k) => k === "colour" || k === "face"));
   if (body.notify !== undefined) {
-    if (!body.notify || typeof body.notify !== "object") throw new HttpError(400, "notify: { moment, on } or { chat }");
-    await saveNotify(session.user.id, body.notify as { moment?: unknown; on?: unknown; chat?: unknown });
+    if (!body.notify || typeof body.notify !== "object") throw new HttpError(400, "notify: { moment, on }, { chat } or { pause }");
+    await saveNotify(session.user.id, body.notify as { moment?: unknown; on?: unknown; chat?: unknown; pause?: unknown });
     if (Object.keys(body).length === 1) return;
   }
   const sets: string[] = [];
@@ -255,11 +251,6 @@ export async function saveSettings(
     if (body.hub !== null && body.hub !== "channels") throw new HttpError(400, "hub must be channels or null");
     args.push(body.hub);
     sets.push(`hub = $${args.length}`);
-  }
-  if ("theme" in body) {
-    if (!isTheme(body.theme)) throw new HttpError(400, "theme must be night, studio or phone");
-    args.push(body.theme);
-    sets.push(`theme = $${args.length}`);
   }
   if ("sharing" in body) {
     const next = sharingFrom(body.sharing, (await sharingOf([session.user.id])).get(session.user.id)!);

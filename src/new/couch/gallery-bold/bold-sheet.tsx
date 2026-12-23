@@ -270,6 +270,8 @@ function spanEpisodes(span: Span, input: Input): { list: number[]; more: boolean
 }
 /** Alone (Just me, or a couch of one): your own word settles the couch's (decision 27). */
 const aloneIn = (game: Game, input: Input) => (game.spec as { extras?: { join?: string } }).extras?.join === "locked" || input.couch.members <= 1;
+/** The moment `ms` from now (until when an Undo holds). */
+const fromNow = (ms: number) => Date.now() + ms;
 /** Your own question's game takes its words as its name. */
 const ownName = (words: string) => {
   const w = words.trim().replace(/\s+/g, " ");
@@ -600,7 +602,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           moved,
           ...madeWords(g, moved),
           told,
-          until: Date.now() + r.holdMs,
+          until: fromNow(r.holdMs),
           send: locked || !input.couch.id ? null : { couchId: input.couch.id, leagueId: r.leagueId, game: r.name, show: input.label, question: moved && askOf(g.spec) ? questionOf(g.spec, g.span) : null },
         });
         push({ k: "made" });

@@ -810,6 +810,16 @@ export interface CatchUpMany {
   /** Each game that didn't, and why (Tonight's Tonight critique, 2026-12-18: "a clear account of what happens when one fails"). */
   /** `retry`: asking again may work (a write that broke); otherwise `error` says what to do first. */
   failed: { leagueId: string; error: string; retry: boolean }[];
+  /** The night across those games, as the show's own reveal and Replay tell it (revealAcross): what happened, the write-up, and each game's
+   *  slide with its opponent, its why and its table. Null when none moved. */
+  night: PaceNight | null;
+}
+export type PaceNight = Pick<SeasonReveal, "title" | "airAt" | "stage" | "out" | "happened" | "lineup" | "games" | "predictions" | "table" | "slides" | "summary">;
+
+async function paceNight(seasonId: string, n: number, parts: RevealPart[]): Promise<PaceNight> {
+  const [schedules, summary] = await Promise.all([seasonSchedules([seasonId]), recapOf(seasonId, n)]);
+  const aired = schedules.get(seasonId)?.episodes.find((e) => e.number === n);
+  return { title: aired?.title ?? null, airAt: aired?.airAt ?? null, ...revealAcross(parts), summary };
 }
 
 /**
@@ -881,6 +891,7 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
   tellReveal(user.id, tell, n);
   const after = await gamesHere(user, seasonId, couchId);
   const reveals: CatchUpReveal[] = [];
+  const parts = new Map<string, RevealPart>();
   for (const id of ids) {
     if (failed.some((f) => f.leagueId === id)) continue;
     const a = after.here.find((x) => x.game.leagueId === id);
@@ -895,9 +906,12 @@ export async function catchUpRevealMany(user: SessionUser, seasonId: string, cou
       failed.push({ leagueId: id, error: TEAM_BEHIND, retry: false });
       continue;
     }
-    const part = await partOf(a, n, await revealSheet(a, n));
+    const part = await partOf(a, n, (await revealSheet(a, n)) ?? (await outsideSheet(user, seasonId, couchId, a, n)));
+    if (part) parts.set(id, part);
     const still = StateLogic.GhostLogic.isCatchingUp(a.state, a.playerId);
     reveals.push({ episode: n, leagueId: id, out: part?.out ?? [], game: part?.game ?? null, lineup: part?.lineup ?? null, next: still ? n + 1 : null });
   }
-  return { reveals, failed };
+  // In the page's order, as the show's reveal has them.
+  const inOrder = after.here.flatMap((h) => parts.get(h.game.leagueId) ?? []);
+  return { reveals, failed, night: inOrder.length ? await paceNight(seasonId, n, inOrder) : null };
 }

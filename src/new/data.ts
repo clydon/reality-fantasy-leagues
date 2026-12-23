@@ -82,7 +82,6 @@ import type { SharePreset, Sharing } from "@/lib/sharing";
 import type { Note, ShowNotify } from "@/lib/server/notify-prefs";
 import type { ChatMode, MomentId } from "@/lib/moments";
 import type { Face as PersonFace } from "@/lib/people";
-import type { Theme } from "@/lib/appearance";
 
 export type { CastFace, GameView, LineupMove, LineupWeek, PickMove, TableRow, WeekProgress } from "@/lib/game/game-view";
 export type { EpisodeSeen, GameNight, Happened, OutFace, RevealGame, RevealTable, Scorer } from "@/lib/game/episode-view";
@@ -112,7 +111,7 @@ export type { WatchingNow } from "@/lib/server/watching-now";
 export type { Accolade, CouchRecord, HeadToHead, Plaque, RankRow, Rankings, TrophyShelf, YourNumbers } from "@/lib/game/couch-standings";
 export type { EarlyNight } from "@/lib/server/season-episodes";
 export type { CouchInvite, CouchSeason, JoinGame, JoinOptions, LeaveCouch } from "@/lib/server/couch-joins";
-export type { CatchUpMany, CatchUpReveal } from "@/lib/server/season-episodes";
+export type { CatchUpMany, CatchUpReveal, PaceNight } from "@/lib/server/season-episodes";
 export type { CallMove } from "@/lib/game/game-view";
 export type { BotLevel, PoolInfo, SoloSeason } from "@/lib/server/solo";
 export type { MakeReview, MakeState } from "@/lib/server/make-game";
@@ -329,9 +328,9 @@ export interface CouchShow extends SeasonHeader {
 }
 
 export interface Home {
-  /** You: your face, and your Appearance (step 15 part 4); whether you've seen the first-time tour (docs/PLAN-first-time-tour.md);
+  /** You: your face; whether you've seen the first-time tour (docs/PLAN-first-time-tour.md);
    *  whether you share Where I am (What your couch sees), for your own person sheet. */
-  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; theme: Theme; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; hub?: string | null; champClosed?: string[]; hidden?: number };
+  user: { id: string; name: string; colour: string | null; picture: number | null; face?: string | null; tourSeen?: boolean; shareWhere?: boolean; hubCouch?: string | null; hub?: string | null; champClosed?: string[]; hidden?: number };
   couches: Couch[];
   shows: HomeShow[];
   /** The couches' shows you don't follow (step 10: The couch is watching); who watches each is in the couches' members. */
@@ -1211,6 +1210,14 @@ const shapesRead = (seasonId: string, episode: number) =>
     staleTime: 10 * 60_000,
   });
 export const useEpisodeShapes = (seasonId: string, episode: number, enabled = true) => useQuery({ ...shapesRead(seasonId, episode), enabled });
+export const hasShapes = (client: QueryClient, seasonId: string, episode: number) => !!client.getQueryData(shapesRead(seasonId, episode).queryKey);
+
+/** The page of an episode beside the one that's open, asked for before a swipe gets there (show/record/beside.tsx): its shapes, and the season's
+ *  results where they aren't in. Nothing the phone has, however old: a page asks again when it's the one on screen. */
+export async function readBeside(client: QueryClient, seasonId: string, couchId: string | null, episode: number) {
+  const [record, shapes] = [recordRead(seasonId, couchId), shapesRead(seasonId, episode)];
+  await Promise.all([client.getQueryData(record.queryKey) ? null : client.prefetchQuery(record), client.getQueryData(shapes.queryKey) ? null : client.prefetchQuery(shapes)]);
+}
 
 /** What an episode's page is drawn from, asked for before anyone opens it (show/record/ahead.ts). Only what the phone hasn't got, or has from
  *  before the season moved on: an episode with results seen since (`mark`), its results made final since (`movedAt`), a fix since (`fixed`: those
@@ -1792,24 +1799,6 @@ function faceIn(h: Home, userId: string): PersonFace | null {
   return null;
 }
 
-/** Your Appearance as the home read last said it, without reading it (ThemeSync: a second device catches up). */
-export function useHomeTheme(): Theme | null {
-  const { data } = useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), enabled: false, select: (h: Home) => h.user.theme ?? null });
-  return data ?? null;
-}
-
-/** After saving your Appearance: the profile as answered and the home's copy, so nothing reads it back as it was. */
-export function useAfterTheme() {
-  const qc = useQueryClient();
-  return useCallback(
-    (profile: Profile) => {
-      qc.setQueryData(PROFILE_KEY, profile);
-      qc.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, user: { ...h.user, theme: profile.theme } } : h));
-    },
-    [qc]
-  );
-}
-
 /** After choosing which Home you see: the home's copy, so Home is that one the next time it's drawn. `saved`: what Channels opens on is asked for
  *  there and then, so it's on the phone by the time they're back on Home. */
 export function useAfterHub() {
@@ -1824,7 +1813,7 @@ export function useAfterHub() {
 }
 
 export const profileApi = {
-  /** Any of your name, colour, AI, spoiler setting, a notification moment, What your couch sees or Appearance; answers the profile
+  /** Any of your name, colour, AI, spoiler setting, a notification moment, or What your couch sees; answers the profile
    *  as it now is. */
   save: (body: {
     name?: string;
@@ -1834,9 +1823,8 @@ export const profileApi = {
     hideSportsScores?: boolean;
     redditSwearing?: boolean;
     redditNamesHidden?: boolean;
-    notify?: { moment: MomentId; on: boolean } | { chat: ChatMode };
+    notify?: { moment: MomentId; on: boolean } | { chat: ChatMode } | { pause: boolean };
     sharing?: { preset: SharePreset } | Partial<Sharing>;
-    theme?: Theme;
     hub?: "channels" | null;
   }) => sendJson<Profile>("/api/me/profile", "PUT", body),
   /** Your picture, already made small (256 by 256). Answers its version. */
@@ -1928,6 +1916,9 @@ export function useCatalog(enabled = true) {
  *  TV listings, or one added by name (step 10), is made if it has to be. */
 export const saveFirstRun = (follows: FirstRunFollow[], teams: { league: string; team?: string }[] = []) => post<{ saved: number }>("/api/me/first-run", { follows, teams, ui: "new" });
 export type FirstRunFollow = ({ seasonId: string } | { listing: number } | { name: string }) & { seenThrough: number };
+
+/** The animal and colour a new account was made with, waiting to be let in or not. */
+export const saveWho = (me: { face: string; colour: string }) => post<{ saved: number }>("/api/me/first-run", { follows: [], teams: [], ui: "new", ...me });
 
 /** Early access's two questions (src/lib/server/early-access.ts): their answers (null until said) and the shows they follow. */
 export function useEarlyAccess(enabled = true) {
@@ -2587,7 +2578,10 @@ export function useAfterAnswers() {
   const client = useQueryClient();
   return useCallback(
     (g: GameQuestions, seasonId: string, episode: number | null) => {
-      client.setQueryData(["new-design", "answers", seasonId, g.leagueId, episode], g);
+      // What comes back is this week's sheet, as a read with no episode has it (answers.ts answerQuestions), so it's put there as well: a week's Pick'em reads
+      // that one, and without it the page went back to the sheet before the tap until it was read again. The pick vanished for a second, and the next one
+      // tapped meanwhile was saved without it (2026-12-23; check-week-picks.js).
+      for (const at of new Set([episode, null])) client.setQueryData(["new-design", "answers", seasonId, g.leagueId, at], g);
       void client.invalidateQueries({ queryKey: ["new-design", "answers", seasonId, g.leagueId] });
       void client.invalidateQueries({ queryKey: ["new-design", "games", seasonId] });
       void client.invalidateQueries({ queryKey: HOME_KEY });

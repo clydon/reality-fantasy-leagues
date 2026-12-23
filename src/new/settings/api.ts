@@ -84,6 +84,8 @@ export const manageApi = {
 export const muteApi = {
   /** Mute a show for a day, a week or until it's turned back on; null unmutes. */
   mute: (seasonId: string, mute: MuteFor | null) => call<ShowNotify>(`/api/seasons/${seasonId}/notifications`, "PUT", { mute }),
+  /** Every notification from the show, off or on; `lineup: false` brings all but the reminders back (Undo). */
+  all: (seasonId: string, on: boolean, lineup = true) => call<ShowNotify>(`/api/seasons/${seasonId}/notifications`, "PUT", { all: on, lineup }),
   /** Put a mute back exactly as it was (Undo). */
   restore: (seasonId: string, until: string | null) => call<ShowNotify>(`/api/seasons/${seasonId}/notifications`, "PUT", { muteUntil: until }),
 };

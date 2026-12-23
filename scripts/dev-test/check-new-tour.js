@@ -31,7 +31,7 @@
 //      still shows (a pause, not a movement).
 //   G. zt_nd_admin acting as jordan (the desk's Act as them): Home doesn't play it, and a write isn't kept.
 //   I. casey leaves Home mid-tour by a move inside the app (as the phone's back): kept as a skip at that step.
-//   H. riley in Studio: plays through, with no page errors.
+//   H. riley, saved as Studio before light mode was retired, on a light phone: Night all the same, no flash of light, and it plays through.
 //   J. the real Start a game sheet (no tour): Create a game with AI, coming soon, for everyone; Start it in the sheet's foot; no
 //      practice hint (it stays put); Tell the couch keeps its yellow.
 //   L. jordan: on the first step with a real thing to tap, the plate says Tap it where Next was the step before, and a tap there
@@ -702,16 +702,17 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
       }
     }
 
-    // ---- K. sam: your picture › Take the tour, on Home itself ----
+    // ---- K. sam: your picture › Help › Take the tour, back on Home ----
     {
       const { page, errors: e, BASE, close } = await session("sam");
       try {
         await page.goto(BASE + "/home", { waitUntil: "domcontentloaded" });
         await noTour(page, "K: sam's seen it, so Home doesn't play it by itself");
-        await page.click('button[aria-label="Your profile"]');
-        await page.click("[role=dialog][data-open] [data-take-tour]", { timeout: 8000 });
+        await page.click("[data-you-door]");
+        await page.click('[data-row="help"]', { timeout: 30000 });
+        await page.click('[data-you-page="Help"] [data-row="tour"]', { timeout: 8000 });
         await welcome(page);
-        check(/\/home$/.test(page.url()) && !(await page.$("[role=dialog][data-open] [data-take-tour]")), "K: your picture › Take the tour: the menu closes and the tour plays on Home", page.url());
+        check(/\/home$/.test(page.url()), "K: your picture › Help › Take the tour: it plays on Home", page.url());
         await shot(page, "sam-picture-tour");
         await page.click("[data-tour-go]");
         await page.waitForFunction(() => document.querySelector('[role="dialog"][data-tour]')?.dataset.tour === "home", null, { timeout: 8000 });
@@ -847,25 +848,29 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
       }
     }
 
-    // ---- H. riley in Studio ----
+    // ---- H. riley, saved as Studio, on a light phone: Night ----
     {
       await pool.query("UPDATE user_settings SET theme = 'studio' WHERE user_id = $1", [U.riley]);
       await resetTour(pool, U.riley);
       const { page, errors: e, BASE, close } = await session("riley", { notifications: true });
       try {
+        await page.emulateMedia({ colorScheme: "light" });
+        await page.context().addCookies([{ name: "gys_theme", value: "studio", url: BASE }]);
+        const html = await (await page.request.get(BASE + "/home")).text();
+        check(/<html[^>]*class="[^"]*\bdark\b/.test(html) && /<meta name="theme-color" content="#0b0e15"/.test(html), "H: Night in the server's own HTML, the phone's bars too");
         await page.goto(BASE + "/home", { waitUntil: "domcontentloaded" });
         await welcome(page);
-        check(!(await page.evaluate(() => document.documentElement.classList.contains("dark"))), "H: Studio (light) is on");
-        await shot(page, "studio-1-welcome");
+        check(await page.evaluate(() => document.documentElement.classList.contains("dark")), "H: saved as Studio, drawn in Night");
+        await shot(page, "night-1-welcome");
         const { steps } = await stepsFor(page);
         await page.click("[data-tour-go]");
         for (let k = 1; k < steps.length; k++) {
           const s = await onStep(page, steps, k);
-          await shot(page, `studio-${k + 1}-${s.id}`);
+          await shot(page, `night-${k + 1}-${s.id}`);
           if (k < steps.length - 1) await page.click("[data-tour-next]");
         }
         await endWith(page, () => page.click("[data-tour-explore]"));
-        check(true, "H: Studio plays through");
+        check(true, "H: it plays through");
       } finally {
         errors.push(...e.map((x) => `H: ${x}`));
         await close();

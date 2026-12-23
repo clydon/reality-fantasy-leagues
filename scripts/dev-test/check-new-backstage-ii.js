@@ -130,11 +130,11 @@ const first = (name) => name.split(" ")[0];
     };
     const toasted = async (re, p = page) => {
       try {
-        await p.waitForFunction((src) => new RegExp(src).test(document.querySelector("[role=status]")?.textContent || ""), re.source, { timeout: 15000 });
+        await p.waitForFunction((src) => new RegExp(src).test([...document.querySelectorAll("[role=status]")].map((e) => e.textContent).join(" ")), re.source, { timeout: 15000 });
       } catch {
         /* the text says what came instead */
       }
-      return ((await p.locator("[role=status]").textContent().catch(() => "")) || "").trim();
+      return ((await p.locator("[role=status]").last().textContent().catch(() => "")) || "").trim();
     };
     const toastUndo = (p = page) => p.locator("[role=status]").getByRole("button", { name: "Undo" }).click();
     const text = (p = page) => p.evaluate(() => document.body.innerText);
@@ -586,14 +586,14 @@ const first = (name) => name.split(" ")[0];
     check(back.length === 3 && back.every((m) => m.role === "member" && m.results_seen_through === 3) && (await state("outlast")).players.find((p) => p.id === "demo_p_sam")?.name === "sam", "restored from Recent changes: memberships, marks and the seat");
     await shot("restored");
 
-    // Leaving from the show's settings page (the gear's; the ⋯ held it until settings Round 2), as jordan.
+    // Leaving from the show's ⋯, as jordan.
     const j = await open({ user: fixture.username("jordan"), pass: fixture.PASSWORD, width, height: 844 });
     closers.push(j.close);
     await j.page.goto(`${BASE}/show/${sid}/tonight`);
-    await j.page.locator("[data-show-gear]").click();
-    await j.page.locator(`[data-show-settings="${sid}"] [data-show-leave]`).click();
+    await j.page.locator("[data-show-options]").click({ timeout: 60000 });
+    await j.page.locator("[data-options-sheet] [data-show-leave]").click();
     await j.page.locator("[data-hold]:not([disabled])").waitFor({ timeout: 15000 });
-    check(/You leave Couch Cup, Lineup League, Pool Party/.test(await j.page.locator("[data-guard='3']").innerText()), "the show's settings page: Leave all my games here, on a hold");
+    check(/You leave Couch Cup, Lineup League, Pool Party/.test(await j.page.locator("[data-guard='3']").innerText()), "the show's ⋯: Leave my games here, on a hold");
     await shot("jordan-leave", j.page);
     const jb = await j.page.locator("[data-hold]").boundingBox();
     await j.page.mouse.move(jb.x + jb.width / 2, jb.y + jb.height / 2);

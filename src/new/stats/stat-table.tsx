@@ -73,6 +73,8 @@ interface Row {
 }
 
 const fmt = (c: Col, v: number | null) => (v == null ? "–" : v.toLocaleString("en-US", { minimumFractionDigits: c.digits, maximumFractionDigits: c.digits }).replace(/^-/, "−"));
+/** A show's amounts with no part of one anywhere say none ("15,000" and "0", never "15,000.0" and "0.0"). */
+const wholeOr = (c: TableCol, rows: TableRow[]) => (c.per || rows.some((r) => !Number.isInteger(exactOf(c, r) ?? 0)) ? c.digits : 0);
 export const rangeWords = (a: number, b: number) => (a === b ? `Ep ${a}` : `Ep ${a}–${b}`);
 
 /** The presets: the season so far, the last few, the last episode, then the season's turning points (latest first). */
@@ -284,7 +286,7 @@ export function StatTable({
     }
     const placed = chipsFor(d.table.chips, lead);
     let at = scores && game!.page.facts.scoreBy === "place" ? 0 : out.length;
-    for (const ch of placed.chips) out.splice(at++, 0, { key: ch.key, label: ch.label, cols: ch.cols.map((c: TableCol) => ({ id: c.id, short: c.short, label: c.label, digits: c.digits, better: c.better, per: c.per, get: (r: Row) => exactOf(c, r.r) })) });
+    for (const ch of placed.chips) out.splice(at++, 0, { key: ch.key, label: ch.label, cols: ch.cols.map((c: TableCol) => ({ id: c.id, short: c.short, label: c.label, digits: wholeOr(c, d.table.rows), better: c.better, per: c.per, get: (r: Row) => exactOf(c, r.r) })) });
     return out;
   }, [d, game, lead, a, b]);
 

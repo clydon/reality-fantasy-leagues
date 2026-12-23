@@ -88,6 +88,9 @@ export function stageOf(show: ShowData, now = Date.now()): Stage {
   return seen ? "after" : "pre";
 }
 
+/** A listing's "Episode 7" is no title: the number is said once ("Ep 7 · “Episode 7”"). */
+const NO_TITLE = /^\s*(episode|ep\.?)\s*#?\d+\s*$/i;
+
 export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, extra: { stats?: CastStat[] | null; book?: SeasonStats | null; titles?: Record<number, string> } = {}): Lab {
   const h = show.header;
   // A season whose length isn't listed (Below Deck 13) runs at least to the next episode.
@@ -130,7 +133,7 @@ export function labOf(show: ShowData, now = Date.now(), forced?: Stage | null, e
     watcher: games.length === 0,
     mark: n ?? 0,
     // The episodes read carries a seen episode's title (season-episodes.ts: only up to your mark); the lab's page passes the listings'.
-    titles: Object.fromEntries([...seen.flatMap((e) => (e.title ? [[e.number, e.title] as const] : [])), ...Object.entries(extra.titles ?? {}).filter(([k]) => +k <= (n ?? 0))]),
+    titles: Object.fromEntries([...seen.flatMap((e) => (e.title && !NO_TITLE.test(e.title) ? [[e.number, e.title] as const] : [])), ...Object.entries(extra.titles ?? {}).filter(([k]) => +k <= (n ?? 0))]),
     moments: momentsOf(extra.book ?? null, n ?? 0),
     short: calledBy(extra.book?.cast ?? extra.stats ?? []),
     standouts: standoutsOf(extra.book ?? null, n ?? 0),

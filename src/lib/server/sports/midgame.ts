@@ -10,6 +10,7 @@ import type { SessionUser } from "../auth-helpers";
 import { requireCouch } from "../couches";
 import { HttpError, pool, tx } from "../db";
 import { liveLines } from "./live-lines";
+import { seenTo } from "./places";
 
 // The calls the app asks by itself while a couch watches a game (docs/design-round/midgame-calls.md; what and when:
 // src/lib/sports/call-prompt.ts, worked out on each phone from the same plays). Kept apart from the couch's games (migration 0491): one
@@ -18,7 +19,8 @@ import { liveLines } from "./live-lines";
 //
 // Nobody sees another's answer until their own is in, or it's too late to give one (its window has opened at their moment); who has
 // answered shows. Behind live an answer carries your moment, on your word as own pace is, and is refused only once the play that opens
-// the window is behind you. What was right is kept once a read finds it known, and put right with the game's plays.
+// the window is behind you, or had been live before you put your clock back (places.ts seenTo: going behind reopens nothing). What was
+// right is kept once a read finds it known, and put right with the game's plays.
 //
 // Points (docs/design-round/calls-points.md): an answer carries what was put on it, held here to what they have left at their moment. No
 // bank is kept: call-points.ts works everyone's out from the answers, here and on each phone.
@@ -223,7 +225,7 @@ export async function answerMidgame(user: SessionUser, couchId: string, body: Re
   const bet = body.bet == null ? null : Number(body.bet);
   if (bet != null && !(Number.isInteger(bet) && bet >= 0)) throw new HttpError(400, "A bet is a whole number of points");
   const moment = moveMoment(body.moment);
-  const game = await playsOf(league, event);
+  const [game, seen] = await Promise.all([playsOf(league, event), seenTo(user.id, { event })]);
   const teams = Object.keys([...(game?.plays ?? [])].reverse().find((p) => p.score)?.score ?? {});
   const row = await tx(async (c: PoolClient) => {
     // One call a break, whoever answers first; one answer at a time, so two of yours at once can't both spend the same points.
@@ -241,7 +243,7 @@ export async function answerMidgame(user: SessionUser, couchId: string, body: Re
     const answers = (was ? answersOf(league, was.make) : asked.answers) ?? teams;
     if (!answers.includes(said)) throw new HttpError(was ? 409 : 400, was ? "Your couch was asked it a little differently" : "That isn't one of its answers");
     const opens = game && make.part ? windowOpenedAt(game.plays, make.part) : null;
-    if (opens != null && opens <= moment) throw new HttpError(409, "Too late: it's under way");
+    if (opens != null && opens <= Math.max(moment, seen)) throw new HttpError(409, "Too late: it's under way");
     const row =
       was ??
       (

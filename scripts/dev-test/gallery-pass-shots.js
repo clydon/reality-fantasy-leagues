@@ -170,9 +170,8 @@ async function session(fx, user = "zt_nd_jordan") {
       await api({ square: 1, ticked: true });
       await api({ square: 2, ticked: true });
       await api({ call: 0 });
-      await p.goto(`${BASE}/`);
-      await p.locator("[data-hub-avatar], [aria-label='Your profile']").first().click({ timeout: 60000 }).catch(() => {});
-      await p.locator("[data-your-bingos]").waitFor({ timeout: 30000 }).catch(() => {});
+      await p.goto(`${BASE}/settings?page=record`);
+      await p.locator('[data-row="bingos"]').waitFor({ timeout: 60000 }).catch(() => {});
       await s.shot("profile-bingos");
       await s.close();
       await bingoBank.down(pool, fx.seasonId);

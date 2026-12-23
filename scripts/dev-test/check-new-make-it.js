@@ -321,11 +321,11 @@ const showIn = (prompt) => Object.keys(ANSWERS).find((name) => prompt.includes(n
       };
       const toasted = async (re) => {
         try {
-          await page.waitForFunction((src) => new RegExp(src).test(document.querySelector("[role=status]")?.textContent || ""), re.source, { timeout: 15000 });
+          await page.waitForFunction((src) => new RegExp(src).test([...document.querySelectorAll("[role=status]")].map((e) => e.textContent).join(" ")), re.source, { timeout: 15000 });
         } catch {
           /* the text says what came instead */
         }
-        return ((await page.locator("[role=status]").textContent().catch(() => "")) || "").trim();
+        return ((await page.locator("[role=status]").last().textContent().catch(() => "")) || "").trim();
       };
       const sheet = () => page.locator("[role=dialog][data-open]");
       const makeView = (v) => page.locator(`[data-make-view="${v}"]`);
@@ -418,8 +418,8 @@ const showIn = (prompt) => Object.keys(ANSWERS).find((name) => prompt.includes(n
       // On a show that isn't a game: Tonight's plate carries Make it a game, so the ⋯ menu doesn't repeat it.
       await page.goto(`${BASE}/show/${ds}/tonight`);
       await page.locator("[data-make-it]").first().waitFor({ timeout: 30_000 });
-      await page.getByRole("button", { name: /Show menu/ }).click();
-      await sheet().getByText("Notifications").waitFor();
+      await page.locator("[data-show-options]").click();
+      await sheet().getByText("Notifications").first().waitFor();
       check((await sheet().getByText("Make it a game", { exact: true }).count()) === 0, "the ⋯ menu doesn't repeat Make it a game");
       await shot("menu-make");
       await page.keyboard.press("Escape");

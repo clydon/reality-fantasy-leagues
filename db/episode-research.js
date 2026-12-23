@@ -73,6 +73,7 @@ const EpisodeFacts = require("../src/lib/game/formats/episode-facts.js");
 // word for its groups), built on read from the season's stored research.
 const Timeline = require("../src/lib/game/formats/format-timeline.js");
 const FormatTimelines = require("./format-timeline.js");
+const { researchAwards, researchUnsureFrom } = require("../src/lib/game/formats/rules.js");
 
 // ---------- the checklist ----------
 // Deliberately three-valued. `unknown` is not a failure state, it is the honest answer when the
@@ -2265,12 +2266,7 @@ async function storeMergedResearch(pool, ctx, payload, provenance, mergeOpts = {
 // effective episode, and with no episode they don't apply at all (formats/rules.js EPISODE GATING).
 // `called`: what the show calls people, so a vote for "Kilby" is one for Danny Kilby.
 function itemsFromChecklist(entry, format, payload, episode, called = {}) {
-  const roster = rosterOf(((payload && payload.castaways) || []).map((c) => c.name), called);
-  const who = (name) => {
-    const { castaway } = StateLogic.Core.findCastawayByName(roster, name);
-    return castaway ? castaway.id : String(name || "").trim().toLowerCase();
-  };
-  const ctx = { payload, same: (a, b) => who(a) === who(b), episode };
+  const ctx = rulesCtx(payload, episode, called);
   const items = [];
   // `method` is only for a role (the role value); an event's identity is its eventType. `units` only for a
   // count (a rule's `per`: 3 home runs), which rides on the one item.
@@ -2301,6 +2297,39 @@ function itemsFromChecklist(entry, format, payload, episode, called = {}) {
   }
   format.research.items(entry, add, ctx);
   return items;
+}
+
+// What the rules read besides one person's own answers: everybody's, whether two names are one person, the episode.
+function rulesCtx(payload, episode, called) {
+  const roster = rosterOf(((payload && payload.castaways) || []).map((c) => c.name), called);
+  const who = (name) => {
+    const { castaway } = StateLogic.Core.findCastawayByName(roster, name);
+    return castaway ? castaway.id : String(name || "").trim().toLowerCase();
+  };
+  return { payload, same: (a, b) => who(a) === who(b), episode };
+}
+
+/**
+ * What a full answer says nothing of (src/lib/game/fact-status.ts Moments, kept with it as it's filed): `asked`, the moments its questions could report
+ * that episode, and `unsure`, by person asked about (`people`; lower case), those it couldn't tell. Someone it has no entry for, it couldn't tell
+ * anything of. What it reports isn't among them, nor what isn't a moment (who went home, a role, a tribe move, a property, a holding). Pure.
+ */
+function researchSilence(run, payload, people = run.castNames) {
+  const { data } = run.format;
+  const rules = data.rules.research;
+  const ctx = rulesCtx(payload, run.episodeNumber, run.called);
+  const entries = new Map(((payload && payload.castaways) || []).map((c) => [String(c.name).trim().toLowerCase(), c]));
+  const unsureOf = researchUnsureFrom(rules, data);
+  const unsure = {};
+  for (const name of people) {
+    const key = String(name).trim().toLowerCase();
+    const entry = entries.get(key) || { name };
+    const said = new Set();
+    run.format.research.items(entry, (kind, eventType) => said.add(kind === "exiled" ? "exiled" : eventType), ctx);
+    const open = unsureOf(entry, ctx).filter((id) => !said.has(id));
+    if (open.length) unsure[key] = open;
+  }
+  return { asked: researchAwards(rules, data, run.episodeNumber), unsure };
 }
 
 // All the candidates for one episode's research, deduplicated by (name, kind, eventType) -- the same
@@ -3248,6 +3277,7 @@ module.exports = {
   candidatesFor,
   stageResearchDecisions,
   researchItems,
+  researchSilence,
   stageCachedSeasonResearch,
   runResearch,
   providerFor,

@@ -199,17 +199,38 @@ test("whom an end waits on: someone who doesn't share where they are is counted,
 test("the dot counts what the list shows: a new line the list has dropped is never counted (the live test of 12-22)", async () => {
   const L = "11111111-1111-4111-8111-111111111111";
   const gone = Date.now() - 3_600_000;
-  const dropped = [`opinion:${L}:ask`, `twist:${L}:3:w1:${gone}`, `spick:${L}:left:${gone}`, `slineup:${L}:w12-1:${gone}`, `wremind:${L}:w1:${gone}`];
-  const holds = [`opinion:${L}:answer`, `twist:${L}:3:w1:${gone + 7_200_000}`, "night:l1:2"];
-  for (const key of [...dropped, ...holds]) {
+  const soon = Date.now() + 7_200_000;
+  // A bell of these notices, all new: what the list asks for, and what the dot does (how many, those whose moment can go, what takes one away).
+  const bellOf = (keys) => {
+    const like = (pattern) => keys.filter((k) => new RegExp(pattern).test(k));
     pool.query = async (sql) => {
-      const lapses = /bool_or\(key ~ '([^']+)'\)/.exec(sql);
-      if (lapses) return { rows: [{ n: 1, lapses: new RegExp(lapses[1]).test(key) }] };
-      if (/FROM notifications n LEFT JOIN/.test(sql)) return { rows: [{ id: "1", type: "x", key, title: "t", body: "b", link: "/home", created_at: new Date(), season_id: null, spoils: null, safe: null }] };
+      if (/^SELECT count\(\*\)::int AS n FROM notifications/.test(sql)) return { rows: [{ n: keys.length }] };
+      const lapses = /n\.key ~ '([^']+)' AND NOT COALESCE/.exec(sql);
+      if (lapses) return { rows: like(lapses[1]).map((key) => ({ key, show_id: null })) };
+      const ends = /^SELECT key FROM notifications WHERE user_id = \$1 AND key ~ '([^']+)'/.exec(sql);
+      if (ends) return { rows: like(ends[1]).map((key) => ({ key })) };
+      if (/^SELECT n\.id, n\.type, n\.key/.test(sql)) return { rows: keys.map((key, i) => ({ id: String(i), type: "x", key, title: "t", body: "b", link: "/home", created_at: new Date(), season_id: null, spoils: null, safe: null })) };
       return { rows: [] };
     };
-    const listed = (await readNotes("u1")).notes.length;
-    assert.equal(listed, holds.includes(key) ? 1 : 0, key);
-    assert.equal(await unreadNotes("u1"), listed, `the dot and the list: ${key}`);
+  };
+  const cases = [
+    [[`opinion:${L}:ask`], 0],
+    [[`twist:${L}:3:w1:${gone}`], 0],
+    [[`spick:${L}:left:${gone}`], 0],
+    [[`slineup:${L}:w12-1:${gone}`], 0],
+    [[`wremind:${L}:w1:${gone}`], 0],
+    [[`opinion:${L}:answer`], 1],
+    [[`twist:${L}:3:w1:${soon}`], 1],
+    [["night:l1:2"], 1],
+    // One that another has since taken the place of: the claims' week run, a secret draft done, a call said again at the final, a turn nudged.
+    [[`wremind:${L}:w1:${soon}`, `wran:${L}:w1:1`], 1],
+    [[`dopen:${L}`, `ddone:${L}`], 1],
+    [[`sportscall:${L}:5:q2`, `sportsdone:${L}:5`, "night:l1:2"], 2],
+    [[`dturn:${L}:3`, `dturn:${L}:3:nudge`], 1],
+  ];
+  for (const [keys, n] of cases) {
+    bellOf(keys);
+    assert.equal((await readNotes("u1")).notes.length, n, keys.join(", "));
+    assert.equal(await unreadNotes("u1"), n, `the dot and the list: ${keys.join(", ")}`);
   }
 });

@@ -69,7 +69,9 @@ function findChrome() {
 // `quiet` (what open gives back): waits until the page's own reads are in, and none has gone out for half a second. `patient: true`: every click
 // waits for that first. A phone that kept a page shows it at once and asks again behind it, and a tap on something new in the third of a second
 // after the answers land does nothing, by design (src/new/kept-reads.tsx onTap): no person is that quick, and a check is.
-async function open({ user, pass, width = 390, height = 844, motion = process.env.MOTION || "on", watch = !!process.env.MOTION_WATCH, headers, tour = false, video = null, keep = false, phone = null, patient = false, front = process.env.START_FRONT === "1" } = {}) {
+// `beside: true`: a show's Episodes tab draws the episodes either side of the one it's on, for a swipe to bring in, as it does for people. A check
+// that isn't about the swipe has the one page to itself (the gys_beside=off cookie), so each thing on it is there once.
+async function open({ user, pass, width = 390, height = 844, motion = process.env.MOTION || "on", watch = !!process.env.MOTION_WATCH, headers, tour = false, video = null, keep = false, phone = null, patient = false, beside = false, front = process.env.START_FRONT === "1" } = {}) {
   const exe = findChrome();
   const browser = await findPlaywright().chromium.launch(exe ? { executablePath: exe } : {});
   const context = await browser.newContext({
@@ -113,6 +115,7 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
   if (!front) await context.addInitScript(() => { try { localStorage.setItem("gys_start", "gallery"); } catch {} });
   if (headers) await context.setExtraHTTPHeaders(headers);
   if (!tour) await context.addCookies([{ name: "gys_tour", value: "off", url: BASE }]);
+  if (!beside) await context.addCookies([{ name: "gys_beside", value: "off", url: BASE }]);
   if (user && keep) {
     const cookie = await sessionOf(user, pass);
     await context.addCookies(cookie.split("; ").map((c) => ({ name: c.slice(0, c.indexOf("=")), value: c.slice(c.indexOf("=") + 1), url: BASE })));
@@ -246,6 +249,25 @@ async function sessionOf(user, pass) {
   return cookie;
 }
 
+/** A real finger on the page (the browser's own touch events, so it scrolls, is held or let go as one does): `down`, `move`, `up`, and `drag` from one
+ *  place to another in `ms`, held there for `hold` before it's let go (none: a flick), or not let go at all (`keep`). */
+async function finger(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, at) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] });
+  const f = { down: (...at) => send("touchStart", at), move: (...at) => send("touchMove", at), up: () => send("touchEnd") };
+  const rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  f.drag = async ([x0, y0], [x1, y1], { ms = 200, steps = 12, hold = 0, keep = false } = {}) => {
+    await f.down(x0, y0);
+    for (let i = 1; i <= steps; i++) {
+      await rest(ms / steps);
+      await f.move(x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps);
+    }
+    if (hold) await rest(hold);
+    if (!keep) await f.up();
+  };
+  return f;
+}
+
 // The headless Chromium alone, for a check with no app server (check-espn-browser.js: a page on its own origin asking ESPN).
 async function launch() {
   return findPlaywright().chromium.launch({ executablePath: findChrome() });
@@ -260,4 +282,4 @@ async function openFold(page, id) {
   await page.waitForFunction((i) => document.querySelector(`[data-fold="${i}"]`)?.getAttribute("data-open") === "open", id, { timeout: 5000 });
 }
 
-module.exports = { open, api, launch, BASE, openFold };
+module.exports = { open, api, launch, BASE, openFold, finger };

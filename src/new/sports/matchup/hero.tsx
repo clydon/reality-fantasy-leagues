@@ -313,8 +313,9 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
   // "Your pick" on your side: before kickoff, and while it's on with a lock (the cold read: live, nothing said it was still yours or
   // locked). Not held (a pick is no spoiler, but the hero then shows nothing of the game's moment) and not once it's over (the line says
   // how it went).
-  // Yours in every moment (the checks: at the final a lone rule read as the header's underline); held, a pick is no spoiler.
-  const yoursTab = (id: string): false | Tab => (mine !== id ? false : canPick ? "open" : moment === "live" ? "locked" : moment === "final" ? (winner === id ? "right" : "final") : false);
+  // Yours in every moment (the checks: at the final a lone rule read as the header's underline); held, a pick is no spoiler, and its lock
+  // stays at the final (going, it said the game was over).
+  const yoursTab = (id: string): false | Tab => (mine !== id ? false : canPick ? "open" : moment === "live" || (held && moment === "final") ? "locked" : moment === "final" ? (winner === id ? "right" : "final") : false);
   const paid = calledSaid(plan.mineIn.map((x) => x.you.pick), plan.mine);
   const yourResult = winner && plan.mine ? (plan.mine === winner ? "right" : "wrong") : null;
   // Live and shown, how your pick stands, in the glance's words (lane 6 part 37: the live reveal lifted the score but never said what it

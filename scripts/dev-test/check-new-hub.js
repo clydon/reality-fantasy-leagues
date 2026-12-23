@@ -27,7 +27,7 @@
 //     into a line that opens every stat; Previously on for two shows; the trophy shelf), and back closes it; the profile's
 //     numbers; the grow note's lines open their pages; then four newcomers level on Couch points share a place (T5), two of
 //     them level on messages make a named pair on a couch of eight (both faces in one square, never a headline card), and
-//     last year's activity brings This year back; Night and Studio screenshots of both pages;
+//     last year's activity brings This year back; screenshots of both pages;
 //   - every hub.* entry of the Preview registry (src/new/preview.ts) still shows somewhere; Up next plays the Tune in
 //     bumper into the show; nothing wider than the screen; no page errors.
 // Screenshots of each shape (a screen at a time), the sheet and every page go to <outDir>.
@@ -576,17 +576,17 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       check(!page.url().includes("page=") && new URL(page.url()).pathname === "/home", `back closes ${key}`);
     }
 
-    // ---- the profile sheet ----
-    await page.getByRole("button", { name: "Your profile" }).click();
-    await page.locator("[data-your-numbers]").waitFor();
-    check(/1\s*Title/.test(await text("[data-your-numbers]")) && /3\s*Seasons played/.test(await text("[data-your-numbers]")), "the profile: your titles and seasons played", await text("[data-your-numbers]"));
+    // ---- your page's numbers, and your record behind them (settings/you-record.tsx) ----
+    await page.locator("[data-you-door]").click();
+    await page.locator("[data-your-record]").waitFor({ timeout: 30_000 });
     const me = nowHub.rankings.all.find((r) => r.userId === fx.users.alex);
-    const placeLine = `${me.rank.startsWith("T") ? `Tied ${ordinal(me.place)}` : ordinal(me.place)} on the couch`;
-    check(
-      new RegExp(`${me.total}\\s*Couch points`).test(await text("[data-your-numbers]")) && new RegExp(`^${placeLine}\\s*${me.total} Couch points$`).test(await text("[data-your-place]")),
-      `and your Couch points: "${placeLine} · ${me.total} Couch points", no "this year", no ranking points`,
-      await text("[data-your-place]")
-    );
+    const strip = (await text("[data-your-record]")).replace(/\s+/g, " ");
+    check(new RegExp(`^1 ?Win ?1st ?Best finish ?${me.total} ?Couch points`).test(strip), "your page: 1 win, your best finish, your Couch points", strip);
+    await page.locator("[data-your-record]").click();
+    await page.locator("[data-record-wins]").waitFor();
+    check((await page.locator("[data-record-wins]").getAttribute("data-record-wins")) === "1" && /You won/.test(await text("[data-record-wins]")), "your record: what you won first", await text("[data-record-wins]"));
+    check((await page.locator("[data-record-season]").count()) >= 1, "then every game you've finished, by season");
+    check(new RegExp(`${me.total} points`).test(await text('[data-row="points-all"]')), "and where your Couch points came from", await text('[data-row="points-all"]'));
     await collect();
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(out, "profile.png") });
@@ -633,7 +633,7 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     const vts = await page.evaluate(() => window.__vt.map((v) => v.nav));
     check(vts.length === 0, "Up next: the Tune in bumper plays into the show, no view transition under it", JSON.stringify(vts));
 
-    // ---- two newcomers level on Couch points share a place; last year's activity brings This year back; Studio ----
+    // ---- two newcomers level on Couch points share a place; last year's activity brings This year back ----
     const openPage = async (key) => {
       await hubReady();
       const row = page.locator(`[data-more="${key}"] button`);
@@ -692,17 +692,13 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
         await dropLastYear();
       }
 
-      await as.alex.call("PUT", "/api/me/profile", { theme: "studio" });
-      await page.context().addCookies([{ name: "gys_theme", value: "studio", url: BASE }]);
       await openPage("rankings");
-      await shoot("rankings-studio", pageOpen);
+      await shoot("rankings-year", pageOpen);
       await openPage("numbers");
       await page.locator('[data-couch-page="numbers"] [data-accolades]').waitFor({ timeout: 20_000 });
-      await fits("By the numbers, Studio");
-      await shoot("numbers-studio", pageOpen);
+      await fits("By the numbers, with last year");
+      await shoot("numbers-year", pageOpen);
     } finally {
-      await as.alex.call("PUT", "/api/me/profile", { theme: "night" });
-      await page.context().addCookies([{ name: "gys_theme", value: "night", url: BASE }]);
       await pool.query(`DELETE FROM "user" WHERE id = ANY($1::text[])`, [Object.values(newcomers)]);
     }
 

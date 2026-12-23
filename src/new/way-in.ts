@@ -15,6 +15,8 @@ export interface FirstRunPicks {
   /** Teams and leagues picked (docs/PLAN-sports-couch.md B3: first run finds them too), by `team:<league>/<id>` or `league:<league>`;
    *  followed once there's an account. Not in `picked`: Where are you is a show's. */
   teams?: Record<string, SportPick>;
+  /** Picked, and how far they are hasn't been said yet: asked before going on. */
+  unsaid?: string[];
   /** When they were last changed: picks a week old are let go. */
   at: number;
 }
@@ -68,7 +70,8 @@ export function parseFirstRun(raw: string | null, now = Date.now()): FirstRunPic
       if (!/^(team|league):[a-z0-9-]+\/[a-z0-9.-]+(\/[A-Za-z0-9-]+)?$/.test(k) || !t || typeof t.league !== "string" || typeof t.name !== "string") continue;
       teams[k] = { league: t.league, name: t.name.slice(0, 80), ...(typeof t.team === "string" ? { team: t.team } : {}), abbr: typeof t.abbr === "string" ? t.abbr.slice(0, 5) : null, color: typeof t.color === "string" ? t.color.slice(0, 8) : null };
     }
-    return { picked, where, ...(Object.keys(extra).length ? { extra } : {}), ...(Object.keys(teams).length ? { teams } : {}), at: p.at };
+    const unsaid = Array.isArray(p.unsaid) ? picked.filter((id) => p.unsaid!.includes(id)) : [];
+    return { picked, where, ...(unsaid.length ? { unsaid } : {}), ...(Object.keys(extra).length ? { extra } : {}), ...(Object.keys(teams).length ? { teams } : {}), at: p.at };
   } catch {
     return EMPTY();
   }
@@ -100,7 +103,7 @@ export function clearFirstRun() {
 
 /** Starts first run with these seasons picked (the landing's show tiles). */
 export function startWith(seasonIds: string[]) {
-  writeFirstRun({ picked: seasonIds, where: Object.fromEntries(seasonIds.map((id) => [id, 0])) });
+  writeFirstRun({ picked: seasonIds, where: Object.fromEntries(seasonIds.map((id) => [id, 0])), unsaid: seasonIds });
 }
 
 /** What first run saves: each pick with where you are in it (never past what's aired; the server caps a listing's). */

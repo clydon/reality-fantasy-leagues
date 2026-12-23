@@ -46,9 +46,11 @@ async function reveal(page, seasonId, n, shot) {
       fs.mkdirSync(OUT, { recursive: true });
       await page.screenshot({ path: path.join(OUT, `${shot}-${key.slice(0, 15)}.png`) });
     }
-    const next = page.getByRole("button", { name: /^(Next|Continue)$/ }).first();
+    // (The stage says which episode it is, and whether there's more: "Episode 19: next", then "Episode 19: the last one".)
+    const next = page.locator("[data-stage][aria-label$=': next']").first();
     if (!(await next.isVisible().catch(() => false))) break;
-    await next.click();
+    const b = await next.boundingBox();
+    await page.mouse.click(b.x + b.width * 0.7, b.y + b.height * 0.5);
     await page.waitForFunction((was) => document.querySelector("[data-beat]")?.getAttribute("data-beat") !== was, key, { timeout: 8000 }).catch(() => {});
     if ((await beat.getAttribute("data-beat")) === key) break;
   }

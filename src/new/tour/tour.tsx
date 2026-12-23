@@ -226,7 +226,6 @@ function press(el: HTMLElement | null | undefined) {
 
 /** Mounted with the hub (screens/home.tsx): plays the tour when it's due, or asked for. */
 export function Tour({ home, hub, solo }: { home: Home | undefined; hub: CouchHub | undefined; solo: boolean }) {
-  const me = useMe();
   const params = useSearchParams();
   const [phone] = usePhone();
   const seen = useTourSeen();
@@ -244,7 +243,8 @@ export function Tour({ home, hub, solo }: { home: Home | undefined; hub: CouchHu
     const t = setTimeout(() => setWaited(true), 2500);
     return () => clearTimeout(t);
   }, []);
-  const want = asked || linked || !!visiting || (home?.user.tourSeen === false && !me.impersonating && !me.viewingAs);
+  // Only when it's asked for (your picture, or a link): what a new person needs is said where they need it (docs/PLAN-front-door.md part 2).
+  const want = asked || linked || !!visiting;
   // The practice's show comes from the catalog, read only when the tour's due.
   const catalog = useCatalog(want).data?.seasons;
   // Home on screen (ui/loaded.tsx shows it all at once, its reads in), and nothing opened over it.

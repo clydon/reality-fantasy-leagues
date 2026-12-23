@@ -26,7 +26,8 @@ import {
 } from "../data";
 import { Sheet } from "../ui/sheet";
 import { Scorebug, type Bug, type Fan } from "../sports/scorebug";
-import { seenBefore, useGameScores, useNow } from "../sports/scores";
+import { BoardMark, Rows, ValueRow } from "../settings/rows";
+import { seenBefore, useGameScores, useHideSports, useNow } from "../sports/scores";
 import { useWeekWithScores } from "../sports/week-scores";
 import { aroundGames, needsLaterWeek, stripGames } from "@/lib/sports/strip";
 import type { MyGame } from "@/lib/server/sports/mine";
@@ -181,6 +182,7 @@ export function ScoresStrip({ home, couch }: { home: Home; couch: Couch | null }
  *  day's), and the way to its whole schedule: the tile's tap. */
 function AllScores({ open, onOpenChange, bugs, around, meId, now, total, live }: { open: boolean; onOpenChange: (o: boolean) => void; bugs: Bug[]; around: Bug[]; meId: string; now: number; total: string; live: number }) {
   const leagues = [...new Set([...bugs, ...around].map((b) => b.g.leagueName))];
+  const hidden = useHideSports();
   const leagueOf = (l: string) => [...bugs, ...around].find((b) => b.g.leagueName === l)?.g.league ?? null;
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title="Scores" subtitle={live ? `${live} live · ${total}` : total}>
@@ -212,6 +214,10 @@ function AllScores({ open, onOpenChange, bugs, around, meId, now, total, live }:
             )}
           </section>
         ))}
+        {/* Where they're hidden or shown is one tap from where they are (the cold walk looked for it here first, as ESPN's reflex). */}
+        <Rows flat data="scores">
+          <ValueRow data="hide-scores" mark={<BoardMark covered={hidden} />} title="Hide sports scores" value={hidden ? "On" : "Off"} href={paths.settings} />
+        </Rows>
       </div>
     </Sheet>
   );

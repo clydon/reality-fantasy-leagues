@@ -13,9 +13,9 @@
 //     My watch along reactions: the watch along's stream and its count;
 //   - trivia's Seen it all: an earlier season of the show, over, marked seen to the end without following it (casey), so the
 //     round asks about it; refused on a season not over, another show's, one you play.
-//   In a real browser at --width (390 by default): as alex, Your settings' Privacy (settings Round 1, C6: its row's value, one
-//   switch, what riley sees about you, GIFs and picks always shown, off with Hidden lines and Undo, the row's value after); as
-//   jordan, Hidden from your couch (the Traitors, a link to its settings page); Severed's
+//   In a real browser at --width (390 by default): as alex, his page's Who sees what I watch (docs/design-round/settings-one-door.md:
+//     its row's value, the people themselves, one switch, each show its own; off with the shows gone and Undo, the row's value after);
+//     as jordan, the Traitors, hidden, its switch off among her shows; Severed's
 //   Who's watching ("Ep 6 of 10", "3 ahead", progress bars); the hub's rail ("· Ep") and The couch is watching (riley · Ep 2 on
 //   the Traitors); as casey, trivia's Seen an earlier season? (Seen it all, Yes, all 13). Nothing wider than the screen; no page
 //   errors. Screenshots go to <outDir>.
@@ -295,7 +295,7 @@ function check(ok, what, detail = "") {
         };
         const toasted = async (re) => {
           try {
-            await pg.waitForFunction((src) => new RegExp(src, "i").test(document.querySelector("[role=status]")?.textContent || ""), re.source, { timeout: 15000 });
+            await pg.waitForFunction((src) => new RegExp(src, "i").test([...document.querySelectorAll("[role=status]")].map((e) => e.textContent).join(" ")), re.source, { timeout: 15000 });
             return true;
           } catch {
             return false;
@@ -306,52 +306,37 @@ function check(ok, what, detail = "") {
         return { b, pg, shot, wide, toasted, errors };
       };
 
-      // ---------- alex: Privacy (settings Round 1, C6: one switch) ----------
+      // ---------- alex: Who sees what I watch ----------
       const a = await browse("alex");
       const { pg } = a;
-      const privacyValue = async () => (await pg.locator('[data-group="privacy"] [data-group-value]').innerText()).trim();
+      const seesValue = async () => (await pg.locator('[data-row="sees"] [data-row-value]').innerText()).trim();
       await pg.goto(`${BASE}/settings`, { waitUntil: "load" });
-      await pg.locator('[data-group="privacy"]').waitFor({ timeout: 30000 });
-      await pg.waitForFunction(() => !/…/.test(document.querySelector('[data-group="privacy"] [data-group-value]')?.textContent || "…"), null, { timeout: 15000 }).catch(() => {});
-      check((await privacyValue()) === "Your couches see how far you've watched", "Your settings' Privacy row: Your couches see how far you've watched", await privacyValue());
-      await pg.locator('[data-group="privacy"]').click();
-      const sec = pg.locator("[data-settings-sharing]");
-      await sec.waitFor({ timeout: 30000 });
-      await pg.waitForFunction(() => /ZT /.test(document.querySelector("[data-sees=where]")?.textContent || ""), null, { timeout: 15000 });
+      await pg.waitForFunction(() => !/…/.test(document.querySelector('[data-row="sees"] [data-row-value]')?.textContent || "…"), null, { timeout: 30000 }).catch(() => {});
+      check((await seesValue()) === "Your couches", "his page's row: Who sees what I watch · Your couches", await seesValue());
+      await pg.locator('[data-row="sees"]').click();
+      const sw = pg.locator('[data-setting="share-where"]');
+      await sw.waitFor({ timeout: 30000 });
       await pg.waitForTimeout(800);
-      check((await sec.locator("[data-setting]").count()) === 1 && (await sec.locator("[data-choice]").count()) === 0, "one switch, no levels");
-      check((await sec.getAttribute("data-level")) === "where" && (await sec.locator('[data-setting="share-where"]').getAttribute("aria-checked")) === "true", "Your couches see how far you've watched: on");
-      const seesHead = await sec.locator("[data-sharing-preview] > span").first().textContent();
-      check(/^What zt_nd_\w+ sees about you$/i.test(seesHead.trim()), "What riley sees about you (someone on his couch)", seesHead);
-      const lines = async () => sec.locator("[data-sees]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-sees")}:${e.getAttribute("data-shown")}:${e.lastElementChild.textContent.trim()}`));
-      let ls = await lines();
-      check(
-        ls.length === 3 && ls.every((x) => x.includes(":yes:")) && /^where:yes:zt_nd_alex has watched (through Ep \d+ of|all of) ZT /.test(ls[0]) && /^now:yes:zt_nd_alex is watching ZT .+ now$/.test(ls[1]),
-        "three lines, each what riley sees: how far, that he's watching, his GIFs",
-        ls.join(" | ")
-      );
-      const always = await sec.innerText();
-      check(/Your GIFs and reactions/.test(always) && /Your picks/.test(always) && /Nothing here is a setting/.test(always), "Always shown: GIFs and reactions, and picks, as facts (C6)");
-      check(/Hide a show from its settings, under the gear/.test(await sec.locator("[data-settings-hidden]").innerText()), "Hidden from your couch: none of his, and where you'd hide one");
-      await a.wide("Privacy");
-      await a.shot("privacy-on");
-      await sec.locator('[data-setting="share-where"]').click();
-      check(await a.toasted(/How far you've watched is hidden from your couches/), "off: saved, said so");
-      await pg.waitForFunction(() => document.querySelector("[data-settings-sharing]")?.getAttribute("data-level") === "hidden", null, { timeout: 10000 });
-      ls = await lines();
-      check(ls[0] === "where:no:Hidden" && ls[1] === "now:no:Hidden" && ls[2].startsWith("gifs:yes:"), "how far and when he's watching: Hidden; his GIFs still show once posted", ls.join(" | "));
-      check(/Off · they see your games, but not where you're up to/.test(await sec.locator('[data-setting="share-where"]').innerText()), "its line says what's left");
+      check((await pg.locator("[data-sees-people] [data-face]").count()) >= 1, "the people themselves");
+      check((await sw.getAttribute("aria-checked")) === "true" && (await pg.locator('[data-rows="share-shows"] [role=switch]').count()) >= 1, "They see what I've watched: on, and each show its own switch under it");
+      await a.wide("Who sees what I watch");
+      await a.shot("sees-on");
+      await sw.click();
+      check(await a.toasted(/What you've watched is hidden/), "off: saved, said so");
+      await pg.waitForFunction(() => document.querySelector('[data-setting="share-where"]')?.getAttribute("aria-checked") === "false", null, { timeout: 10000 });
+      check((await pg.locator('[data-rows="share-shows"]').count()) === 0, "off, the shows' switches go: there's nothing left for them to say");
       const saved = await row("alex");
       check(saved.share_where === false && saved.share_now === false, "saved on the server: where, and now with it", JSON.stringify(saved));
-      await a.shot("privacy-off");
+      await a.shot("sees-off");
+      await pg.waitForTimeout(800);
       await pg.locator("[role=status]").getByRole("button", { name: /Undo/ }).click();
-      await pg.waitForFunction(() => document.querySelector("[data-settings-sharing]")?.getAttribute("data-level") === "where", null, { timeout: 10000 });
+      await pg.waitForFunction(() => document.querySelector('[data-setting="share-where"]')?.getAttribute("aria-checked") === "true", null, { timeout: 10000 });
       check((await row("alex")).share_where === true, "Undo: on again");
-      await sec.locator('[data-setting="share-where"]').click();
-      await pg.waitForFunction(() => document.querySelector("[data-settings-sharing]")?.getAttribute("data-level") === "hidden", null, { timeout: 10000 });
+      await sw.click();
+      await pg.waitForFunction(() => document.querySelector('[data-setting="share-where"]')?.getAttribute("aria-checked") === "false", null, { timeout: 10000 });
       await pg.goBack();
-      await pg.waitForFunction(() => /hidden/.test(document.querySelector('[data-group="privacy"] [data-group-value]')?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
-      check((await privacyValue()) === "How far you've watched is hidden", "back on Your settings, its row says so", await privacyValue());
+      await pg.waitForFunction(() => document.querySelector('[data-row="sees"] [data-row-value]')?.textContent.includes("Nobody"), null, { timeout: 10000 }).catch(() => {});
+      check((await seesValue()) === "Nobody", "back on his page, its row says Nobody", await seesValue());
       await share("alex", { preset: "all" });
       check(Object.values(await row("alex")).every(Boolean), "Everything again");
 
@@ -409,12 +394,12 @@ function check(ok, what, detail = "") {
       // ---------- jordan: Hidden from your couch ----------
       const j = await browse("jordan");
       await j.pg.goto(`${BASE}/settings?page=privacy`, { waitUntil: "load" });
-      const hiddenRow = j.pg.locator(`[data-hidden-show="${tid}"]`);
+      const hiddenRow = j.pg.locator(`[data-row="share-${tid}"]`);
       await hiddenRow.waitFor({ timeout: 30000 }).catch(() => {});
-      check((await hiddenRow.count()) === 1 && /ZT Traitors/.test(await hiddenRow.innerText()) && (await hiddenRow.getAttribute("href")) === `/show/${tid}/tonight?page=you`, "jordan's Privacy: the Traitors, hidden from her couch, a link to its settings page (where Hide this show from my couch is, since settings Round 2)", `${await hiddenRow.getAttribute("href").catch(() => "")}`);
-      await j.pg.locator("[data-settings-hidden]").scrollIntoViewIfNeeded();
-      await j.wide("Privacy");
-      await j.shot("privacy-hidden");
+      check((await hiddenRow.count()) === 1 && /ZT Traitors/.test(await hiddenRow.innerText()) && (await hiddenRow.getAttribute("aria-checked")) === "false", "jordan's: the Traitors, hidden from her couch, off among her shows");
+      await hiddenRow.scrollIntoViewIfNeeded();
+      await j.wide("Who sees what I watch");
+      await j.shot("sees-hidden");
       check(j.errors().length === 0, "jordan: no page errors", j.errors().join(" | "));
 
       // ---------- casey: trivia's Seen it all ----------

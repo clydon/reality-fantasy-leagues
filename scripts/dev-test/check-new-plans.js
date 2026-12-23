@@ -291,10 +291,10 @@ function check(ok, what, detail = "") {
 
       // The ⋯ menu's Plan a watch along (Tonight offers it only until the next episode has a plan, so this is how a second night
       // gets planned from the show). It's in the menu itself since settings Round 2: the ⋯ is things to do, with no Everything else.
-      await pg.locator('button[aria-label^="Show menu"]').click();
-      await A.sheet().locator("[data-menu-main]").waitFor();
+      await pg.locator("[data-show-options]").click();
+      await A.sheet().locator("[data-options-sheet]").waitFor();
       check((await A.sheet().getByRole("button", { name: /^Everything else/ }).count()) === 0, "the ⋯ menu: no Everything else to open");
-      await A.sheet().locator("[data-menu-main]").getByRole("button", { name: /^Plan a watch along/ }).click();
+      await A.sheet().locator("[data-options-sheet]").locator('[data-tile="plan"]').click();
       const ps = pg.locator("[data-plan-sheet='ready']");
       await ps.waitFor({ timeout: 20_000 });
       check(/Ep 6 · planned/.test(await pg.locator("[data-plan-episode='6']").innerText()), "the sheet: Episode 6 says planned");

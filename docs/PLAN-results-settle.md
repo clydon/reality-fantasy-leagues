@@ -3,6 +3,8 @@
 > **Status (2026-11-20, 2 PM): A, B and D done and PUSHED on the user's OK (branch `results-settle`, a2a95b4b..f63b2492 and
 > its docs; no migration).** D's what-would-move run found one fix, made (below, "D: what would move"). After the deploy:
 > POST /api/desk/settle-again once, then the desk's Inbox (what happened: "After the push" below, once run).
+> **2026-12-23: an answer that couldn't tell says nothing, in new answers only** (branch `couldnt-tell`, not released; no migration): its own
+> section below.
 
 ## Why
 
@@ -39,7 +41,8 @@ production showed (read-only, and a backup of 2026-11-19):
 
 ## The rules (fact-status.ts)
 
-- **Voices.** Each sender is one voice and its newest answer is its word (as now). New: a bot answer filed after the episode's
+- **Voices.** Each sender is one voice and its newest answer is its word (as now; of a moment, its newest that could tell: "An answer that
+  couldn't tell", below). New: a bot answer filed after the episode's
   final time is a voice of its own (`<key>#after`), so it can't overwrite the bot's own answer from before final; it disagrees
   with it, and the tie-break settles the split.
 - **One look is enough before final.** A result one voice reports and no voice's newest answer disputes reaches every game,
@@ -59,6 +62,67 @@ production showed (read-only, and a backup of 2026-11-19):
   - A late look that says someone left another way than it stands is a question, and they're out as they were.
 - **Splits** stay as they were until settled (as now); the tie-break run settles them.
 - Locked (an admin's), and the cast properties that settle at once (prop, holding), are unchanged.
+
+## An answer that couldn't tell (2026-12-23, branch `couldnt-tell`)
+
+"Unknown" was counted as "didn't happen". In the backup of 2026-12-22, 183 of the 746 moments that settled out with nobody deciding them were out
+only because the other answers couldn't tell. **The user, about 12:20 AM: "yes, make the couldn't tell change for new episodes only."** What they'd
+been told: it would stop counting "couldn't tell" against anyone, for new episodes only, so no score they've already seen would change.
+
+**The rule** (`fact-status.ts`; `tests/couldnt-tell.test.js`, pair by pair)
+- In a new answer, a moment it couldn't tell is silence: not a yes, not a no. The moment stands or falls by the answers that did speak. What its own
+  sender said before still stands: the morning's run no longer takes out what the night's found because it couldn't find it again.
+- "No", 0, another name, and not having been at the vote are still a no. A question the answer was never asked is silence too.
+- It adds nothing: one answer that says it is "1 source", however many couldn't tell.
+- **Two things are settled as they always were, couldn't-tells with the noes:**
+  - *A question the tie-break has looked at* (a split, a flag, a late result waiting for its second look). It's the last look there is, so without this
+    each would stay open on the desk for good.
+  - *What only one answer says, and two looks since couldn't find.* It needs a second voice: a third of those were wrong, and one in eight of the rest
+    (the numbers, below).
+- **Moments only.** Who went home, who won, nobody going home, who became a Traitor, tribe moves, properties and what people hold keep today's bar: a
+  "couldn't tell" counts against them.
+
+**Why nothing from before can move**
+- What an answer couldn't tell is kept with it as it's filed (`covers.moments`: `researchSilence`, read off the same scoring rules the results are). An
+  answer from before has none, and with none the code is the old one: there's no date in it, and nothing to fill in later.
+- A new answer's silence isn't counted at all, so on an older episode it can't move what's settled there (before, it could); a split still open is the
+  tie-break's to end, as it was.
+- Our bot asked again in its old answer's place (`replaces`) would have taken that answer's couldn't-tells away with it, so it keeps none of its own: it
+  counts as the one it replaced did.
+- **An episode with old answers and new ones:** each counts by the rule it came in under. What a new one reports and an old one from somebody else couldn't
+  tell is a split, as today: the tie-break looks an hour later. From the same sender (our bot's look at an episode its first found nothing about), the
+  newer one is its word.
+
+**The numbers** (the backup of 2026-12-22, every episode's answers filed again as if they came in tonight: `scripts/dev-test/replay-answers.js`)
+- 1,535 results stand by both rules, 123 more by this one, none by the old one alone. No other episode's results moved, nor any game's.
+- Of the ones out only on a couldn't-tell (193 by this rule's reading of a missing vote), 131 would stand. Read by eye against each episode's write-up, the
+  answers' own notes and how the season uses the moment elsewhere:
+
+| | Right | Wrong | Can't be said |
+| --- | --- | --- | --- |
+| The 131 that stand | 90 | 16 | 25 |
+| The 62 that don't (two looks since couldn't find them) | 29 | 32 | 1 |
+
+  19 of the 32 are one table of noughts (nobody voted that episode), which reading an answer throws away by now: without it, 13 of 43. Of the dozen
+  biggest groups, six were right, three wrong and three the write-ups don't say; two of the wrong ones are among those that stay out.
+- Survivor 51, where the couch put results right by hand on 2026-12-14: 18 more would have stood, 14 of them ones put in by hand that day. Three were wrong.
+- With a fifth of every answer turned to "couldn't tell", the old rule loses 466 of the 1,658 results the whole answers settle, this one 265; it lets in 23 the
+  whole answers had out.
+- Three new answers that couldn't tell a thing, put on each of the 53 episodes as it stands: nothing moves, in any game. By the old rule 1,208 results do.
+
+**What it does elsewhere**
+- Early results: nothing. Final ones: on Survivor 51's Episodes 6 to 13, 11 more in by noon (7 known right, 2 wrong), all from the night's run.
+- After final, a late result still waits for a second look. Fewer splits, so the tie-break is asked less; no more is left for the desk than before.
+- No notice, and no word changed, but one the desk's episode page would have had wrong: a result that's out with nobody saying it didn't happen reads "Out
+  of every game: not enough answers say it happened".
+- If a release with it is rolled back, the older code counts the new answers' couldn't-tells as noes again at the next settle.
+
+**Checks:** `check-couldnt-tell.js` (the app's own ways of filing an answer: old beside new, asked again, taken back, the rules read again, the desk's
+preview), `replay-answers.js` (above; `--silent`, `--blank`), `settle-copy.js` (every episode settled on both builds, a result decided on each of Survivor 51's
+and The Traitors 3's; it takes a build's folder now, with no server up: `route-worker.js`), `bot-clock-through.js` (The Traitors 3's Episodes 9 and 10 and Below
+Deck 13's looked up), `check-watched-results.js`.
+
+**Noticed, left:** BACKLOG 673.
 
 ## Steps
 

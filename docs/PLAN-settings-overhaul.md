@@ -1,5 +1,22 @@
 # Settings: the overhaul
 
+> **One door (2026-12-23): built on branch `settings-one-door`, not released. Read this part first.** The user, for the third time:
+> "confusing that there are two; the gear and the profile pic ... look at any 'settings' menu ... wordy does not solve the issue."
+> The round, its reasons, every menu's verdict and the walks: [design-round/settings-one-door.md](design-round/settings-one-door.md).
+>
+> **Superseded by it:**
+> - "one gear on every bar" (Round 0): there's no gear. Your picture opens your page; a show, a league, a game and a couch each have one ⋯.
+> - Your settings as one page of live controls (the redesign's piece 5): rows with their values, one page down and never two.
+> - your picture's own sheet (the redesign's step 8): its numbers lead your page and open Your record.
+> - "three results choices" on a show (Round 2): two. "Your default" is picking what your page says.
+> - light mode, and choosing it (P4a's appearance setting): retired; Night for everyone (0d5e343fa).
+>
+> **Still holds:** plain names, a change saves at once with Undo, asking before what Undo can't take back, sharing on by default, Manage
+> this game and its page.
+>
+> **In code:** `src/new/settings/` (you.tsx and its you-*.tsx pages, show-options.tsx, rows.tsx), `src/new/ui/options.tsx` (every ⋯),
+> `YouDoor` in ui/bars.tsx. Old links still arrive: `/settings?page=phones` opens Account, a show's `/settings` opens its ⋯.
+
 > **Round 5 (2026-11-22): admin's full audit, phone first; waiting on the user's 18 decisions.** The user: admin is used on a
 > phone more often than not, and "the desk" is just admin settings. design-round/admin-audit.md (with its four papers:
 > desk-r0-audit, admin-audit-outside, -needs, -tasks) replaces Round 0's wide-screen shapes (desk-r0-spec, -first-view and

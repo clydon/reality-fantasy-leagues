@@ -8,7 +8,6 @@ import { NoLinkMenu } from "@/components/no-link-menu";
 import { PhoneBack } from "@/components/phone-back";
 import { QueryProvider } from "@/components/query-provider";
 import { ServiceWorkerRegistrar } from "@/components/service-worker-registrar";
-import { THEME_BOOT_SCRIPT } from "@/lib/theme-script";
 import { RESUME_BOOT_SCRIPT } from "@/lib/resume-page";
 
 // Archivo is the one UI family (Prime Time, DESIGN.md). It's variable on both weight and width: normal
@@ -27,7 +26,7 @@ const plexMono = IBM_Plex_Mono({
   weight: ["400", "700"],
 });
 
-const DESCRIPTION = "Draft, score and trash-talk your reality TV fantasy league.";
+const DESCRIPTION = "Make a game of anything on TV: any show or sport, with friends or just you.";
 
 export const metadata: Metadata = {
   // Resolves relative URLs below (and the opengraph-image.tsx route) against the real domain --
@@ -40,7 +39,7 @@ export const metadata: Metadata = {
     template: "%s · Game Your Show",
   },
   description: DESCRIPTION,
-  keywords: ["reality TV fantasy league", "fantasy draft", "Survivor fantasy league", "reality TV game"],
+  keywords: ["games to play while watching TV", "reality TV fantasy league", "Survivor fantasy league", "football prediction game"],
   openGraph: {
     title: "Game Your Show",
     description: DESCRIPTION,
@@ -60,10 +59,9 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     title: "Game Your Show",
-    // "default" = a light status bar with dark text, content starting below it. Not
-    // "black-translucent": that draws WHITE status-bar text over the page, which on this app's cream
-    // background would make the clock and battery all but invisible.
-    statusBarStyle: "default",
+    // "black": white clock and battery on a black bar, the app starting below it, on a light phone too (the app is always Night).
+    // Not "black-translucent", which would draw them over the page.
+    statusBarStyle: "black",
   },
   // No `icons` here on purpose: src/app/icon1.png (32px), icon2.png (16px) and apple-icon.png are
   // Next's own file conventions and generate the <link rel="icon"> / <link rel="apple-touch-icon">
@@ -74,15 +72,12 @@ export const metadata: Metadata = {
 
 // viewportFit "cover" is what makes env(safe-area-inset-*) non-zero on notched iPhones -- the mobile
 // nav and main padding already use those insets but got 0 without it. themeColor tints the Android
-// status bar / browser chrome to each theme's ground (the studio-ground and night-ground tokens).
+// status bar / browser chrome to the ground (the night-ground token).
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ecebf1" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b0e15" },
-  ],
+  themeColor: "#0b0e15",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
@@ -93,14 +88,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${archivo.variable} ${plexMono.variable} h-full antialiased`}
-      // The inline script below adds `dark` before React hydrates; the DOM's class list wins.
+      // Always Night (the user, 2026-12-23: light mode is retired), whatever the account or the phone says: `dark` is what the styles
+      // key off, in the server's own HTML, so nothing is drawn light first. A theme saved before stays in user_settings.theme, unread.
+      className={`${archivo.variable} ${plexMono.variable} dark h-full antialiased`}
       suppressHydrationWarning
     >
       <head>
-        {/* Applies the saved theme (src/lib/theme.ts) before the first paint, so choosing dark
-            doesn't flash light on every load. Per Next's "preventing flash before hydration" guide. */}
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
         {/* A fresh launch of the installed app goes back to the page you were on (lib/resume-page.ts), before it paints Home. */}
         {hasSession && <script dangerouslySetInnerHTML={{ __html: RESUME_BOOT_SCRIPT }} />}
       </head>

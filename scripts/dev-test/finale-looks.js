@@ -72,7 +72,7 @@ const textOf = (p, sel) => p.locator(sel).first().innerText({ timeout: 1500 }).c
           const beat = await p.locator("[data-beat]").first().getAttribute("data-beat", { timeout: 1500 }).catch(() => null);
           if (!beat || beat === prev) break;
           await shot(p, `${tag}-reveal-${i + 1}-${beat.replace(/[^a-z0-9-]/gi, "").slice(0, 40)}`);
-          if ((await p.locator('[aria-label="The reveal"] [data-stage]').first().getAttribute("aria-label").catch(() => null)) === "The last beat") break;
+          if (/: the last one$/.test((await p.locator('[aria-label="The reveal"] [data-stage]').first().getAttribute("aria-label").catch(() => null)) ?? "")) break;
           prev = beat;
           await p.locator('[aria-label="The reveal"] [data-stage]').first().click().catch(() => {});
         }

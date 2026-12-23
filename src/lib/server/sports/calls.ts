@@ -216,7 +216,7 @@ export async function deleteCall(user: SessionUser, couchId: string, leagueId: s
   const { rows: line } = await pool.query("SELECT 1 FROM chat_messages WHERE sports_call = $1 LIMIT 1", [leagueId]);
   if (!g || !line.length) throw new HttpError(404, "That call isn't here");
   if (g.created_by !== user.id) throw new HttpError(403, "Only whoever made a call can delete it");
-  if (await partBegunBy(pool, g.state as LeagueState, now.getTime())) throw new HttpError(409, "It's under way: it plays out now");
+  if (await partBegunBy(pool, g.state as LeagueState, now.getTime(), user.id)) throw new HttpError(409, "It's under way: it plays out now");
   const who = personName(user);
   await deleteLeague(user, { leagueId, gameName: g.name as string, couchId, seasonId: g.season_id as string, text: `${who} deleted their call` }, async (client) => {
     await client.query("DELETE FROM chat_messages WHERE sports_call = $1", [leagueId]);

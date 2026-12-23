@@ -46,7 +46,7 @@ function teamPage(team, games) {
   return { results: [table("passing", "PYDS"), table("rushing", "RYDS"), table("receiving", "RECYDS")] };
 }
 
-async function stage({ games = [], now = Date.parse("2026-12-22T20:00:00Z"), width = 390, height = 844, motion, pictures = true, hash = "", dir, video = null, url = null, before = null } = {}) {
+async function stage({ games = [], now = Date.parse("2026-12-22T20:00:00Z"), width = 390, height = 844, motion, pictures = true, hash = "", dir, video = null, url = null, before = null, board = null } = {}) {
   const site = url ? null : await serve({ port: 0, dir });
   const at0 = url ?? site.url;
   const t = await open({ width, height, motion, video });
@@ -90,6 +90,7 @@ async function stage({ games = [], now = Date.parse("2026-12-22T20:00:00Z"), wid
     if (espn.slow) await new Promise((r) => setTimeout(r, espn.slow));
     if (espn.down || espn.refuses) return route.fulfill({ status: espn.refuses ? 403 : 503, headers: cors, body: "{}" });
     const say = (x) => route.fulfill({ status: 200, headers: cors, body: JSON.stringify(x) });
+    if (board && /\/scoreboard$/.test(u.pathname)) return say(board(u.searchParams));
     if (/\/scoreboard$/.test(u.pathname)) return say({ season: { year: 2026 }, leagues: [{ calendar: [] }], events: games.filter((g) => !g.hidden).map(eventOf) });
     if (/\/summary$/.test(u.pathname)) {
       const g = games.find((x) => x.event === u.searchParams.get("event"));

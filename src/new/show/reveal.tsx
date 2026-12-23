@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useParams, useSearchParams } from "next/navigation";
 import { ChevronRight, Eye, Send, X } from "lucide-react";
 import { useGameDrill } from "./game-sheets";
-import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useAiredEpisodes, useEndedGames, useEpisodeBingo, useEpisodeGifs, type CatchUpReveal, type SeasonReveal } from "../data";
+import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useAiredEpisodes, useEndedGames, useEpisodeBingo, useEpisodeGifs, type CatchUpReveal, type PaceNight, type SeasonReveal } from "../data";
 import { ordinal } from "../games";
 import type { ShowData } from "../screens/show-space";
 import type { GameView } from "@/lib/game/game-view";
@@ -843,10 +843,12 @@ function Beats({
   );
 }
 
-/** What a game at your own pace's reveal returned (couches.catchUp, one per game on the episode), as the reveal's beats read it:
- *  who left, your lineup, each game's result. No table or write-up: the catch-up reveal doesn't carry them. */
-export function paceBeats(reveals: CatchUpReveal[]): SeasonReveal {
+/** What a game at your own pace's reveal returned (couches.catchUpAll), as the reveal's beats read it: the night across its games, the same
+ *  slides Replay plays (who beat whom, why, each table: the first telling said "+10.5 points" and only the second that you'd lost by 4), or,
+ *  from an answer without it, who left, your lineup and each game's result. */
+export function paceBeats(reveals: CatchUpReveal[], across: PaceNight | null = null): SeasonReveal {
   const first = reveals[0];
+  if (across) return { episode: first.episode, finalAt: null, again: false, next: null, soFar: null, ...across };
   return {
     episode: first.episode,
     stage: "final",
@@ -870,7 +872,7 @@ export function paceBeats(reveals: CatchUpReveal[]): SeasonReveal {
  * A game at your own pace's reveal, full screen (step 4: one reveal, the same showcase, not a sheet): the beats of what each
  * game's catch-up reveal returned, and `end`, the way on (the next episode's move, Done for now, how you finished).
  */
-export function PaceRevealScreen({ show, reveals, end, onClose }: { show: ShowData; reveals: CatchUpReveal[] | null; end: ReactNode; onClose: () => void }) {
+export function PaceRevealScreen({ show, reveals, night = null, end, onClose }: { show: ShowData; reveals: CatchUpReveal[] | null; night?: PaceNight | null; end: ReactNode; onClose: () => void }) {
   const mounted = useSyncExternalStore(noop, () => true, () => false);
   const play = useRevealPlay(show, show.header?.seasonId ?? "", show.header ? (reveals ?? []).map((x) => x.leagueId) : []);
   if (!mounted) return null;
@@ -892,7 +894,8 @@ export function PaceRevealScreen({ show, reveals, end, onClose }: { show: ShowDa
           name={name}
           season={show.header?.seasonNumber ?? null}
           n={reveals[0].episode}
-          r={paceBeats(reveals)}
+          r={paceBeats(reveals, night)}
+          airAt={night?.airAt ?? null}
           endings={endingsOf(play, Math.max(...reveals.map((x) => x.episode)))}
           podiums={podiumsOf(play, Math.max(...reveals.map((x) => x.episode)), endWords(show))}
           error={null}
@@ -970,9 +973,12 @@ function Kicker({ children }: { children: ReactNode }) {
   return <span className="type-kicker mb-3 block text-muted-foreground">{children}</span>;
 }
 
-/** Every game an episode's reveal covers, once each, in the order its beats play. */
+/** Every game an episode's reveal covers, once each, in the order its beats play: a slide a game says them all (a second game with a lineup, or one
+ *  by its table alone, isn't in the lists apart). */
 export function gamesIn(r: SeasonReveal): string[] {
-  const names = [r.lineup?.gameName, ...r.games.map((g) => g.gameName), ...r.predictions.map((g) => g.gameName), r.table?.gameName];
+  const names = hasSlides(r)
+    ? [...(r.nights ?? []).map((g) => g.name), ...r.slides!.map((s) => s.name ?? s.table?.gameName ?? s.lineup?.gameName ?? s.game?.gameName), ...r.predictions.map((g) => g.gameName)]
+    : [r.lineup?.gameName, ...r.games.map((g) => g.gameName), ...r.predictions.map((g) => g.gameName), r.table?.gameName];
   return [...new Set(names.filter((x): x is string => !!x))];
 }
 

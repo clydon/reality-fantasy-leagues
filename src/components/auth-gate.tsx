@@ -12,7 +12,6 @@ import { TourHost } from "@/components/tour/tour-host";
 import { DemoBar } from "@/components/demo-bar";
 import { Sidebar } from "@/components/sidebar";
 import { LoginScreen } from "@/components/login-screen";
-import { LandingPage } from "@/components/landing/landing-page";
 import { PendingApprovalScreen } from "@/components/pending-approval-screen";
 import { MobileNav } from "@/components/mobile-nav/mobile-nav";
 import { ReportModal } from "@/components/report-modal";
@@ -264,10 +263,10 @@ export function AuthGate({ children, hasSession }: { children: ReactNode; hasSes
     return children;
   }
 
-  // No session cookie at "/": the landing page, from the very first (server) render, so neither a
-  // first-time visitor nor a crawler waits on the boot overlay. Also where signing out lands.
+  // Nobody's signed in at "/" after all: a session that ran out, or just signed out. Without the cookie "/" is the front page before
+  // any of this loads (next.config.ts), so this is the way there for a phone that still had one.
   if (pathname === LANDING && !entered && (status !== "checking" || !hasSession) && !loadingLeague) {
-    return <LandingPage onTour={handleSkip} />;
+    return <ToFrontPage />;
   }
 
   // One loading screen for both "we don't know who you are yet" and "a league is on its way".
@@ -400,4 +399,10 @@ export function AuthGate({ children, hasSession }: { children: ReactNode; hasSes
       </div>
     </>
   );
+}
+
+/** To gameyourshow.com's front page (src/lib/server/front.ts): a file of its own, so a full load. */
+function ToFrontPage() {
+  useEffect(() => window.location.replace("/welcome"), []);
+  return <BootOverlay />;
 }

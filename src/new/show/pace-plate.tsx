@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Check } from "lucide-react";
-import { couches, draftAct, gamesApi, useAfterCouch, type CatchUpReveal, type GameView } from "../data";
+import { couches, draftAct, gamesApi, useAfterCouch, type CatchUpReveal, type GameView, type PaceNight } from "../data";
 import { aheadWords } from "../couch/pace";
 import { namesLine } from "../couch/where";
 import { ordinal } from "../games";
@@ -185,7 +185,7 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const [asking, setAsking] = useState<"move" | "watched" | null>(null);
-  const [done, setDone] = useState<{ games: GameView[]; reveals: CatchUpReveal[] } | null>(null);
+  const [done, setDone] = useState<{ games: GameView[]; reveals: CatchUpReveal[]; night: PaceNight | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const seasonId = show.header?.seasonId ?? "";
   const ep = r ? epName(show.words, r.n, "short") : "";
@@ -195,13 +195,13 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
     setBusy(true);
     setError(null);
     try {
-      const { reveals, failed } = await couches.catchUpAll(seasonId, show.couch?.id ?? null, games.map((g) => g.leagueId), r.n);
+      const { reveals, failed, night } = await couches.catchUpAll(seasonId, show.couch?.id ?? null, games.map((g) => g.leagueId), r.n);
       const moved = games.filter((g) => reveals.some((x) => x.leagueId === g.leagueId));
       const left = games.filter((g) => failed.some((x) => x.leagueId === g.leagueId));
       // No gap (the user, 2026-12-19: "once we are done loading it immediately goes to the reveal cards"): the reveal draws its first
       // card from the write's own answer, under the ask, which then goes and uncovers it; the reads catch up behind the cards.
       if (moved.length) {
-        setDone({ games: moved, reveals });
+        setDone({ games: moved, reveals, night });
         await new Promise((go) => setTimeout(go, 340));
       }
       setAsking(null);
@@ -485,7 +485,7 @@ export function TeamSheet({ g, open, onOpenChange, names }: { g: GameView; open:
 
 /** The reveal, full screen (reveal.tsx PaceRevealScreen: the same beats as the show's), and its end: where each game stands now,
  *  then the way on: the next episode's move, Done for now, or how you finished. */
-function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games: GameView[]; reveals: CatchUpReveal[] } | null; onClose: () => void }) {
+function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games: GameView[]; reveals: CatchUpReveal[]; night: PaceNight | null } | null; onClose: () => void }) {
   // Each game as it reads now (the reveal refreshed it), for its place.
   const now = (x: GameView) => (show.play ?? []).find((y) => y.leagueId === x.leagueId) ?? x;
   const games = done?.games.map(now) ?? [];
@@ -550,8 +550,9 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
   const end =
     r && g ? (
       <div data-pace-revealed={r.episode} className="flex flex-col gap-2.5">
+        {/* Where each leaves you, for the ones whose own slide didn't just say it with its table (ten games were ten lines of small print). */}
         {games.map((x, i) =>
-          x.you ? (
+          x.you && !(games.length > 1 && done?.night?.slides?.some((s) => s.leagueId === x.leagueId && s.table)) ? (
             <p key={x.leagueId} data-pace-where className={`text-center leading-snug ${x.over ? "type-caption text-[26px]" : "text-row font-semibold"}`}>
               {games.length > 1 ? `${x.name} · ` : ""}
               {where(x)}
@@ -628,7 +629,7 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
         )}
       </div>
     ) : null;
-  return <PaceRevealScreen show={show} reveals={done?.reveals ?? null} end={end} onClose={onClose} />;
+  return <PaceRevealScreen show={show} reveals={done?.reveals ?? null} night={done?.night} end={end} onClose={onClose} />;
 }
 
 /** You've seen the last episode (round e3r §2): who won and by how much first, then how you finished, and that anyone behind still

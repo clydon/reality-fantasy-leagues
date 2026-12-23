@@ -9,6 +9,7 @@ const assert = require("node:assert/strict");
 const Air = require("../src/lib/game/air-schedule.js");
 const Research = require("../db/episode-research.js");
 const Final = require("../src/lib/game/final-results.js");
+const { nextMorning } = require("../src/lib/next-morning.js");
 
 const iso = (d) => (d ? d.toISOString() : d);
 const NY = "America/New_York";
@@ -197,4 +198,15 @@ test("the morning after a game, on someone's own clock (lane 6 part 65): 9 AM, w
   assert.equal(at("2027-03-14T04:30:00Z", NY), "2027-03-14T13:00:00.000Z", "Mar 13, 11:30 PM EST: 9 AM EDT");
   assert.equal(at("2026-12-23T03:30:00Z", "America/Los_Angeles"), "2026-12-23T17:00:00.000Z");
   assert.equal(at("2026-12-23T03:30:00Z", null), "2026-12-23T14:00:00.000Z", "a phone that's never said: Eastern");
+});
+
+test("everything off until morning ends at 8 AM where they are, across a clock change", () => {
+  const until = (now, tz) => nextMorning(tz, Date.parse(now));
+  assert.equal(until("2026-12-23T01:30:00Z", NY), "2026-12-23T13:00:00.000Z", "8:30 PM: 8 AM tomorrow, EST");
+  assert.equal(until("2026-12-23T06:30:00Z", NY), "2026-12-23T13:00:00.000Z", "1:30 AM: 8 AM the same day");
+  assert.equal(until("2026-12-23T11:30:00Z", NY), "2026-12-24T13:00:00.000Z", "6:30 AM: not in an hour and a half, tomorrow");
+  assert.equal(until("2026-11-01T01:00:00Z", NY), "2026-11-01T13:00:00.000Z", "Sat 9 PM EDT, the clocks go back: 8 AM EST");
+  assert.equal(until("2027-03-14T02:00:00Z", NY), "2027-03-14T12:00:00.000Z", "Sat 9 PM EST, the clocks go forward: 8 AM EDT");
+  assert.equal(until("2026-12-23T11:00:00Z", "Australia/Sydney"), "2026-12-23T21:00:00.000Z", "Sydney, 10 PM: 8 AM AEDT");
+  assert.equal(until("2026-12-23T01:30:00Z", null), "2026-12-23T13:00:00.000Z", "no zone kept yet: Eastern");
 });
