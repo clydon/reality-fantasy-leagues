@@ -13,6 +13,7 @@
 //     [--merge=unrecorded]  the merge as Survivor 51's own records have it: confirmed on the desk, its moves never accepted, so the
 //                           season's results and every game still have everyone on their old tribe (lib/game/one-group.ts reads it)
 //   GYS_CLOCK_FILE=.ui-atlas/ti/clock.json NODE_OPTIONS="--require $PWD/scripts/dev-test/fake-clock.cjs" npx next dev -p 3032
+//   node scripts/dev-test/tonight-lab-world.js up --stage=catch-up --source=<a local copy with Below Deck 13's write-ups> [--seen=5] [--play-seen=10]
 //     hardening (part 5), on top of any stage, the season Tonight opens: --no-count (its length isn't listed), --episodes=30, --long (a
 //     long show name, long names for who left), --drop (with --stage=premiere: every episode at once, a day
 //     and a half off), --solo (casey is on no couch and plays nothing; a show without groups is --stage=traitors)
@@ -39,6 +40,11 @@ const STAGES = {
   // dropped (copySeason's `once`). The Survivor couch underneath is at its own Ep 8, true to the same clock.
   traitors: { opts: { state: "mid", through: 8 }, at: "2026-11-13T19:30:00-05:00", copy: { show: "the-traitors", season: 5, slug: "zt-nd-traitors", name: "ZT The Traitors", once: true, seen: { alex: 10, riley: 10, jordan: 9, casey: 10 } } },
   "below-deck": { opts: { state: "mid", through: 7 }, at: "2026-11-10T19:30:00-05:00", copy: { show: "below-deck", season: 13, slug: "zt-nd-below-deck", name: "ZT Below Deck", seen: { alex: 5, riley: 5, jordan: 4, casey: 5 } } },
+  // Catching up on it (the user, 2026-12-22, 7:52 PM): eleven out, alex (or --seen=N) well behind; its results stop at Ep 6, its write-ups go
+  // on. The Survivor couch underneath has its finale out; --play-seen=N puts sam back there in every game, a player with a run to reveal.
+  "catch-up": { opts: { state: "end" }, at: "2026-12-22T19:50:00-05:00", copy: { show: "below-deck", season: 13, slug: "zt-nd-below-deck", name: "ZT Below Deck", seen: { alex: 4, riley: 7, jordan: 4, casey: 10 } },
+    // And a season that's over, nobody playing it: watched at your own pace.
+    also: { show: "the-traitors", season: 5, slug: "zt-nd-traitors", name: "ZT The Traitors", once: true, seen: { alex: 4, jordan: 2 } } },
 };
 const CLOCK = path.join(".ui-atlas", "ti", "clock.json");
 const args = process.argv.slice(2);
@@ -94,7 +100,20 @@ const real = require("./real-season");
         await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, $3) ON CONFLICT (user_id, season_id) DO UPDATE SET seen_through = $3", [uid[who], c.seasonId, seen]);
       // The same season copied: its people go by what they do there ("Kilby"), from its first episode.
       await pool.query("UPDATE season_cast c SET goes_by = o.goes_by FROM season_cast o WHERE c.season_id = $1 AND o.season_id = $2 AND o.name = c.name", [c.seasonId, w.seasonId]);
+      if (arg("seen")) await pool.query("UPDATE show_follows SET seen_through = $3 WHERE user_id = $1 AND season_id = $2", [uid.alex, c.seasonId, Number(arg("seen"))]);
       seasonId = c.seasonId;
+    }
+    let alsoSeasonId = null;
+    if (s.also) {
+      alsoSeasonId = (await real.copySeason(pool, { source: arg("source", "restore_finale"), ...s.also, by: uid.alex })).seasonId;
+      await require("./fixture-art").borrow(pool, s.also.slug, s.also.show);
+      for (const [who, seen] of Object.entries(s.also.seen))
+        await pool.query("INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, $3) ON CONFLICT (user_id, season_id) DO UPDATE SET seen_through = $3", [uid[who], alsoSeasonId, seen]);
+    }
+    if (arg("play-seen")) {
+      const n = Number(arg("play-seen"));
+      await pool.query("UPDATE league_memberships SET results_seen_through = $2 WHERE user_id = $1", [uid.sam, n]);
+      await pool.query("UPDATE show_follows SET seen_through = $3, early_seen = NULL WHERE user_id = $1 AND season_id = $2", [uid.sam, w.seasonId, n]);
     }
     if (args.includes("--no-count")) await pool.query("UPDATE show_seasons SET episode_count = NULL WHERE id = $1", [seasonId]);
     if (arg("episodes")) await pool.query("UPDATE show_seasons SET episode_count = $2 WHERE id = $1", [seasonId, Number(arg("episodes"))]);
@@ -106,7 +125,7 @@ const real = require("./real-season");
       await pool.query("UPDATE season_cast SET goes_by = CASE WHEN rn % 2 = 0 THEN 'Christopher' ELSE 'Bartholomew-James' END FROM (SELECT id AS cid, row_number() OVER (ORDER BY id) rn FROM season_cast WHERE season_id = $1) x WHERE season_cast.id = x.cid AND x.rn <= 6", [seasonId]);
     }
     const out = arg("out", path.join(".ui-atlas", "ti", "world.json"));
-    fs.writeFileSync(out, JSON.stringify({ ...w, survivorSeasonId: w.seasonId, seasonId, stage, at: s.at }, null, 2));
+    fs.writeFileSync(out, JSON.stringify({ ...w, survivorSeasonId: w.seasonId, seasonId, ...(alsoSeasonId ? { alsoSeasonId } : {}), stage, at: s.at }, null, 2));
     console.log(`[ti-world] ${stage} up: Survivor 51 through Ep ${w.through}, the clock at ${s.at}; sign in as zt_nd_alex; ${out}`);
   } finally {
     await pool.end();
