@@ -1132,9 +1132,6 @@ look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as 
   link goes under About's last part. [XS, waits on the user]
 - **696. Every signed-out page of the app asks `/api/me/home` twice and is refused** (/signin, /about, the page before the front page): the shell's own
   parts read Home's data without knowing nobody's signed in. Nothing shows; it's two wasted trips. For whoever next works on shell.tsx. [XS]
-- **699. An ordinary not-found page once the old design is out.** `app/global-not-found.tsx` and next.config.ts's `experimental.globalNotFound` are there only
-  because the root layout puts AuthGate's old frame round anything it doesn't know. With the old design gone (branch `old-design-out`), one
-  `app/not-found.tsx` with `NotHere` does it, and both come out. [XS]
 - **698. A sign-in that's run out says nothing about it** (a phone that's used the app before): one line on why they're here, their name if the phone
   knows it, and back to the page they were on. The last of the small doors (seed-small-doors.md 4); the season on the old front page (1) goes with 691. [S]
 - **697. src/front (the front page that was taken down) still has a foot of its own words.** If it's ever turned back on (scripts/play/build.js
@@ -4965,6 +4962,7 @@ longer depends on the wiki.)
 
 ## Closed since the cleanup
 
+- **699** done (2026-12-23, branch `old-design-out`): an ordinary `app/not-found.tsx`; `global-not-found.tsx` and its setting are out.
 - **45** done (2026-12-23, branch `old-design-out`): the older design is out: its pages, components and routes, `GET /api/leagues/{id}/state` among them. Its addresses
   forward (docs/RELEASE-OLD-DESIGN-OUT.md). The database's half is 802.
 - **546** done (2026-12-19, the redesign lane, session 5, b20e560c and b75dc590): the matchup's words in Prime Time: a record as

@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import { friendCode } from "@/lib/friend-code";
 import { Wordmark } from "../ui/bars";
 
-// An address that isn't there (app/global-not-found.tsx: any at all, signed in or not, and never inside the old design's frame; and
+// An address that isn't there (app/not-found.tsx: any at all, signed in or not; and
 // app/(new)/not-found.tsx: a show, a game or a couch that isn't). A channel with nothing on: what happened in a few words, and the one way on,
 // "/", which is Home for whoever's signed in and the front page for whoever isn't. If the address could be a friend's code, that's offered first.
 
@@ -17,7 +17,7 @@ export function NotHere() {
   const code = useSyncExternalStore(() => () => {}, here, () => null);
   return (
     <main data-not-here className="relative isolate mx-auto flex min-h-[100svh] w-full max-w-[672px] flex-col px-4 pb-[calc(32px+env(safe-area-inset-bottom,0px))] pt-[calc(14px+env(safe-area-inset-top,0px))]">
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- "/" is another page altogether for a stranger (next.config.ts): a whole load */}
+      {/* A plain link: "/" is another page altogether for a stranger (next.config.ts), so a whole load. */}
       <a href="/" aria-label="Game Your Show" className="nd-press inline-flex min-h-[52px] origin-left scale-[.86] items-center self-start">
         <Wordmark />
       </a>
@@ -34,7 +34,7 @@ export function NotHere() {
             Join your friend with {code}
           </a>
         )}
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- as above */}
+        {/* As above. */}
         <a data-not-here-home href="/" className={`nd-press flex min-h-14 items-center justify-center rounded-[3px] px-4 type-button ${code ? "bg-secondary text-foreground" : "bg-chyron text-chyron-foreground"}`}>
           Go home
         </a>

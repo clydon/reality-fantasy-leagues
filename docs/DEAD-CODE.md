@@ -135,7 +135,7 @@ what anybody would notice, how each part was proved, and what a branch that impo
   the waivers' words to `src/lib/game/waiver-sentences.ts`; the front page's scene to `src/new/welcome/showcase.json`.
 - **Kept, with nobody asking for them yet:** `/api/leagues/[id]/invites` and `/api/invites/[id]/accept` (the one way onto a shared team: BACKLOG 800), and
   `/api/leagues/[id]/late-join` (starting late in a game that's in stages: BACKLOG 801).
-- **Standing until release 5 joins it:** `/forgot-password`, `/reset-password` and `src/components/auth` (three files), which its own password page replaces.
+- **`src/components` is empty and gone.** `/forgot-password` goes to sign-in's own sheet, `/reset-password` is a page of `src/new/welcome`.
 
 ## Keep, and why
 

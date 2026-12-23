@@ -37,6 +37,7 @@ export function useSheetSwipe({
       sheet.style.transform = "";
     }
     if (scrim) {
+      // eslint-disable-next-line react-hooks/immutability -- a sheet follows the finger by its own element's styles, never through a render
       scrim.style.transition = "";
       scrim.style.opacity = "";
     }

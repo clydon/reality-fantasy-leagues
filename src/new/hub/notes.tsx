@@ -39,7 +39,7 @@ import { Sheet } from "../ui/sheet";
 // the sheet, so it isn't said again here. While no phone of yours rings, the foot says so, with Turn on. The dot comes with the
 // home read (never polled); one matchup's ends are one row (lib/sports/bell-fold.ts); opening the sheet reads them (the new ones stay in New while it's open). Chat has its own count.
 
-/** Each push type's icon (push-core.js NOTIFICATION_TYPES and the new design's own). */
+/** Each push type's icon (push-core.js TYPE_IDS). */
 const ICONS: Record<string, typeof Bell> = {
   reminder: ClipboardList,
   draftTurn: Timer,

@@ -7,7 +7,7 @@ export interface Moment {
   id: MomentId;
   title: string;
   line: string;
-  /** push-core.js NOTIFICATION_TYPES ids. */
+  /** push-core.js TYPE_IDS. */
   types: string[];
   /** A show's ⋯ menu can turn it off for that show alone. */
   perShow: boolean;

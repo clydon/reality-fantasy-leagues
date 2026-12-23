@@ -297,7 +297,7 @@ export interface Note {
   seasonId: string | null;
   /** The show's art (the bell no longer draws it on every row: step 8; kept for other readers). */
   art: string | null;
-  /** Its push type (push-core.js NOTIFICATION_TYPES), for the row's icon. */
+  /** Its push type (push-core.js TYPE_IDS), for the row's icon. */
   type: string;
   /** It asks you to decide something (a join request): it leads the new ones. */
   needs: boolean;
