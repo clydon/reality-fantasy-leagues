@@ -223,6 +223,10 @@ test("the answer: next episode and when, behind, on now, own pace, a drop, the s
   assert.deepEqual(answerOf({ mark: 13, total: 14, complete: false, next: null, aired: 14 }, now), { big: "One to watch", door: "Watched Ep 13", after: null });
   assert.equal(answerOf({ mark: 10, total: 14, complete: false, next: null, aired: 14 }, now).big, "4 to watch");
   assert.equal(answerOf({ mark: 8, total: 14, complete: false, next: null, aired: 8 }, now).big, "Ep 9 · date to come", "caught up, no date listed");
+  // A finished season whose length nobody lists, watched through: its episodes are out, in its own word ("All 10 are out" is who's gone home).
+  const through = { mark: 10, total: 10, complete: false, next: null, allOut: true };
+  assert.deepEqual(answerOf(through, now), { big: "All caught up", door: "Watched Ep 10", after: "all 10 episodes are out" });
+  assert.equal(answerOf({ ...through, word: "Race" }, now).after, "all 10 races are out");
 });
 
 test("the answer with some you haven't seen is about you: how many, never that they're out (the user, 2026-12-22)", () => {

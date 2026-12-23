@@ -6,7 +6,7 @@
 // A sport's channels, and each league's line, are ./sports.ts's: hubOf puts them in the row beside the shows', by the same rules.
 import { frameWindow, splitFrame } from "@/lib/art-frame";
 import { SETTLED_MS } from "@/lib/game/chat-fold";
-import { showWords } from "@/lib/game/show-words";
+import { allOutWords, epCount, showWords } from "@/lib/game/show-words";
 import type { Gif } from "@/lib/game/watch-along";
 import { dayDiff, hourOf } from "@/new/clock";
 import { plainName } from "@/new/couch/where";
@@ -528,13 +528,13 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
 }
 
 /** "5 episodes", in the show's own word. */
-export const eps = (w: Watch, n: number) => `${n} ${w.word.toLowerCase()}${n === 1 ? "" : "s"}`;
+export const eps = (w: Watch, n: number) => epCount(w.word, n);
 /** How much of it there is to watch: "8 of 13 episodes out", "all 13 episodes are out". Said of its episodes wherever it's said: "13 of 13 out" on
  *  Survivor is everybody gone home. */
 export const outWords = (w: Watch) =>
   !w.out ? `no ${w.word.toLowerCase()}s out yet`
   : w.out < w.total ? `${w.out} of ${eps(w, w.total)} out`
-  : w.over && w.total > 1 ? `all ${eps(w, w.total)} are out`
+  : w.over ? allOutWords(w.word, w.total)
   : `${eps(w, w.out)} out`;
 /** A move on a sport opens its game's page, not the season it's filed under. */
 const sportHref = (m: Move, seasonId: string) => toTheMove(gameDoor(moveHref(m, seasonId), seasonId, m.leagueId), m.kind);

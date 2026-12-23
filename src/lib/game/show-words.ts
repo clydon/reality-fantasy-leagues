@@ -84,6 +84,12 @@ export function pluralWord(word: string): string {
   return `${word}s`;
 }
 
+/** So many of a show's episodes, in its own word: "13 episodes", "1 race". */
+export const epCount = (episode: string, n: number): string => `${n} ${(n === 1 ? episode : pluralWord(episode)).toLowerCase()}`;
+
+/** A season with every episode out, said of its episodes wherever it's said: "all 13 episodes are out". "All 13 out", on Survivor, is everybody gone home. */
+export const allOutWords = (episode: string, n: number): string => (n === 1 ? `${epCount(episode, n)} out` : `all ${epCount(episode, n)} are out`);
+
 /** `people`: the show's own word for many of them, when the desk set one (shows.castaway_plural, 0429: "People" for "Person"). */
 /** An episode word as a strip or a tag says it, short (U1's sports slice: the strip's unit is the world's, "Wk", "G", "Ep"): the
  *  usual shortenings, else the word itself (never two letters cut off it: "Game" was "Ga"). */
