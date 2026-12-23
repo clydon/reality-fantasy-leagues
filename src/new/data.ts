@@ -1146,6 +1146,14 @@ const shapesRead = (seasonId: string, episode: number) =>
     staleTime: 10 * 60_000,
   });
 export const useEpisodeShapes = (seasonId: string, episode: number, enabled = true) => useQuery({ ...shapesRead(seasonId, episode), enabled });
+export const hasShapes = (client: QueryClient, seasonId: string, episode: number) => !!client.getQueryData(shapesRead(seasonId, episode).queryKey);
+
+/** The page of an episode beside the one that's open, asked for before a swipe gets there (show/record/beside.tsx): its shapes, and the season's
+ *  results where they aren't in. Nothing the phone has, however old: a page asks again when it's the one on screen. */
+export async function readBeside(client: QueryClient, seasonId: string, couchId: string | null, episode: number) {
+  const [record, shapes] = [recordRead(seasonId, couchId), shapesRead(seasonId, episode)];
+  await Promise.all([client.getQueryData(record.queryKey) ? null : client.prefetchQuery(record), client.getQueryData(shapes.queryKey) ? null : client.prefetchQuery(shapes)]);
+}
 
 /** What an episode's page is drawn from, asked for before anyone opens it (show/record/ahead.ts). Only what the phone hasn't got, or has from
  *  before the season moved on: an episode with results seen since (`mark`), its results made final since (`movedAt`), a fix since (`fixed`: those
