@@ -798,10 +798,10 @@
   },
   "src/new/show/questions.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 4
+      "count": 2
     },
     "design-system/waited-write": {
-      "count": 4
+      "count": 2
     }
   },
   "src/new/show/react.tsx": {
@@ -1124,9 +1124,6 @@
   },
   "src/new/sports/matchup/screen.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 3
-    },
-    "design-system/waited-write": {
       "count": 1
     }
   },

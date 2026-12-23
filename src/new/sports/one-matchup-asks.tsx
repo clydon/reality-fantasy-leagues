@@ -13,6 +13,8 @@ import { Face } from "../show/parts";
 import { someNamed } from "@/lib/game/people-named";
 import { callAt } from "@/lib/sports/call-settle";
 import { startWord } from "@/lib/sports/make-game";
+import { marginIn } from "@/lib/sports/bank-view";
+import { LEADER_STATS } from "@/lib/sports/game-asks";
 import type { Moment } from "./matchup/model";
 import type { PickStats } from "./sport-game-page";
 
@@ -297,12 +299,13 @@ export function OneAsks({ d, skip, g, view, league, moment, held, me, mineOf, on
           ) : points && open ? (
             <span className="type-num flex-none text-num-row text-muted-foreground">+{q.points}</span>
           ) : null;
-        const sub = open ? projected(q) : null;
+        const sub = open ? projected(q) : held || q.status !== "closed" || right ? null : leaderSaid(q, g);
         return (
           <div key={q.id} data-one-ask={q.id} data-one-status={q.status} className="py-5 first:pt-3">
             <div className="flex min-h-8 items-center gap-3">
               <span className="min-w-0 flex-1">
-                <b className="type-head block leading-tight">{q.ask}</b>
+                {/* Closed, a question and not an order (the cold read: "Pick three" on a game under way). */}
+                <b className="type-head block leading-tight">{open ? q.ask : q.ask.replace(/^(?:pick|name) \w+:\s*(.)/i, (_, c: string) => c.toUpperCase())}</b>
                 {sub && <span className="mt-0.5 block text-detail text-muted-foreground">{sub}</span>}
               </span>
               {end}
@@ -353,17 +356,31 @@ export function OneAsks({ d, skip, g, view, league, moment, held, me, mineOf, on
 }
 
 /** A betting pool once it's closed: each person's bets, how the game stands on each, what each won or lost once it's settled. */
-export function EveryonesBets({ d, g, game, held, order, onOpen }: { d: GameQuestions; g: GameView; game: MatchupGame; held: boolean; order: GameView["table"]; onOpen: (playerId: string) => () => void }) {
+export function EveryonesBets({ d, g, game, held, order, stats, onOpen }: { d: GameQuestions; g: GameView; game: MatchupGame; held: boolean; order: GameView["table"]; stats: PickStats | null; onOpen: (playerId: string) => () => void }) {
   const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, { ...c, number: g.cast.find((x) => x.id === c.id)?.number ?? null }]));
   const qs = d.questions.filter((q) => q.wager !== null && q.answer !== "ticket");
   const tickets = d.questions.filter((q) => q.answer === "ticket");
-  const now = held ? [] : qs.flatMap((q) => { const n = soFar(q, game); return n === null || q.verdict?.state === "known" ? [] : [`${n} ${(q.settle as { take?: string }).take === "margin" ? "apart" : "points"} so far`]; });
+  const start = d.bank?.start ?? 0;
+  const over = game.state === "post";
+  const facts = held ? null : factsOf(game, qs);
+  /** A bet as it stands: settled, what it did; while it's on, what it would do if the game ended now (null: nobody can say yet). */
+  const stand = (q: QuestionView, p: { answer: unknown; right: boolean | null; earned: number }): { won: boolean; net: number; now: boolean } | null => {
+    if (held) return null;
+    if (q.verdict?.state === "known") return { won: !!p.right, net: p.earned, now: false };
+    if (over || q.answer === "ticket") return null;
+    const won = winningNow(q, (p.answer as { answer?: unknown }).answer, game, stats);
+    const n = stakeIn(p.answer);
+    return won === null ? null : { won, net: won ? n * ((typeof q.odds === "number" ? q.odds : 2) - 1) : -n, now: true };
+  };
   return (
     <section data-one-bets className="mt-4 px-4">
-      {now.length > 0 && <p className="mb-1 text-body-small font-semibold tabular-nums">{now.join(" · ")}</p>}
+      {facts && <p data-one-facts className="mb-1 text-body-small font-semibold tabular-nums">{facts}</p>}
       <ul>
         {order.map((r) => {
-          const bets = [...qs, ...tickets].flatMap((q) => { const p = q.people.find((x) => x.playerId === r.playerId); return p && stakeIn(p.answer) > 0 ? [{ q, p }] : []; });
+          const bets = [...qs, ...tickets].flatMap((q) => { const p = q.people.find((x) => x.playerId === r.playerId); return p && stakeIn(p.answer) > 0 ? [{ q, p, at: stand(q, p) }] : []; });
+          const known = bets.filter((b) => b.at);
+          const net = known.reduce((n, b) => n + b.at!.net, 0);
+          const live = known.some((b) => b.at!.now);
           return (
             <li key={r.playerId} data-one-person={r.name} className="border-b border-border py-3 last:border-b-0">
               <button type="button" onClick={onOpen(r.playerId)} className="nd-press flex min-h-9 w-full items-center gap-2.5 text-left">
@@ -371,19 +388,29 @@ export function EveryonesBets({ d, g, game, held, order, onOpen }: { d: GameQues
                   <Avatar id={r.userId ?? r.playerId} name={r.name} size={28} />
                 </span>
                 <b className="min-w-0 flex-1 truncate text-row font-semibold">{r.you ? "You" : r.name.split(" ")[0]}</b>
-                {!bets.length && <span className="text-detail text-muted-foreground">No bets</span>}
+                {!bets.length ? (
+                  <span className="text-detail text-muted-foreground">No bets</span>
+                ) : known.length ? (
+                  <span className="flex-none text-right">
+                    <b className="type-num block text-num leading-none">{live ? start + net : `${net > 0 ? "+" : net < 0 ? "−" : ""}${Math.abs(net)}`}</b>
+                    {live && <small className="text-badge text-muted-foreground">if it ended now</small>}
+                  </span>
+                ) : null}
               </button>
               {bets.length > 0 && (
                 <ul className="mt-1.5 space-y-1.5 pl-[38px]">
-                  {bets.map(({ q, p }) => {
-                    const settled = !held && q.verdict?.state === "known";
+                  {bets.map(({ q, p, at }) => {
                     return (
-                      <li key={q.id} data-one-bet={q.id} className={`flex items-baseline gap-3 text-body-small ${settled && !p.right ? "text-muted-foreground" : ""}`}>
+                      <li key={q.id} data-one-bet={q.id} data-one-stands={at ? `${at.now ? "now-" : ""}${at.won ? "won" : "lost"}` : ""} className={`flex items-baseline gap-3 text-body-small ${at && !at.won ? "text-muted-foreground" : ""}`}>
                         <span className="min-w-0 flex-1">
-                          {q.answer === "ticket" ? "A ticket on two" : betSaid(q, p.answer, cast)}
-                          <span className="tabular-nums text-muted-foreground"> · {stakeIn(p.answer)}</span>
+                          {q.answer === "ticket" ? `An extra bet: ${((p.answer as { legs?: string[] }).legs ?? []).length} of them all come true` : betSaid(q, p.answer, cast)}
+                          <span className="whitespace-nowrap tabular-nums text-muted-foreground"> · bet {stakeIn(p.answer)}</span>
                         </span>
-                        {settled && <b className={`type-num flex-none text-num-row ${p.earned > 0 ? "text-good" : "text-muted-foreground"}`}>{p.earned > 0 ? `+${p.earned}` : p.earned < 0 ? `−${Math.abs(p.earned)}` : "0"}</b>}
+                        {at?.now ? (
+                          <span className={`flex-none text-detail font-semibold ${at.won ? "text-good" : "text-muted-foreground"}`}>{at.won ? "Winning" : "Losing"}</span>
+                        ) : at ? (
+                          <b className={`type-num flex-none text-num-row ${at.net > 0 ? "text-good" : "text-muted-foreground"}`}>{at.net > 0 ? `+${at.net}` : at.net < 0 ? `−${Math.abs(at.net)}` : "0"}</b>
+                        ) : null}
                       </li>
                     );
                   })}
@@ -397,10 +424,48 @@ export function EveryonesBets({ d, g, game, held, order, onOpen }: { d: GameQues
   );
 }
 
+/** Whether an answer would be right if the game ended as it stands (both cold reads: with money on it, nothing said how a bet was going):
+ *  the points against the line, the margin in its range, the leader of the stat; null where the score and the stats can't say. */
+export function winningNow(q: QuestionView, answer: unknown, g: MatchupGame, stats: PickStats | null): boolean | null {
+  const n = soFar(q, g);
+  if (q.answer === "overUnder" && n !== null && q.line != null) return n === q.line ? null : n > q.line === (answer === "over");
+  if (q.answer === "choice" && n !== null && typeof answer === "string") return n === 0 ? null : marginIn(answer, n);
+  if (q.answer === "side" && q.settle?.by === "final") {
+    const [a, h] = g.sides;
+    return a.score == null || h.score == null || a.score === h.score ? null : answer === (a.score > h.score ? a.id : h.id);
+  }
+  if (q.answer === "person" && stats && Object.values(stats).some((s) => s.lead)) return idsOf(answer).some((id) => stats[id]?.lead);
+  return null;
+}
+
+/** What settles these questions, as it stands or came out: "51 points · Bills by 3 · Mahomes leads, 223 yds". */
+function factsOf(g: MatchupGame, qs: QuestionView[]): string | null {
+  const [a, h] = g.sides;
+  if (a.score == null || h.score == null) return null;
+  const over = g.state === "post";
+  const takes = new Set(qs.flatMap((q) => (q.settle?.by === "final" ? [(q.settle as { take?: string }).take] : [])));
+  const margin = Math.abs(a.score - h.score);
+  return [
+    takes.has("total") ? `${a.score + h.score} points${over ? "" : " so far"}` : null,
+    takes.has("margin") ? (margin ? `${(a.score > h.score ? a : h).name} by ${margin}` : "level") : null,
+    ...qs.map((q) => leaderSaid(q, g)),
+  ].filter(Boolean).join(" · ") || null;
+}
+
+/** Who has the most of what a question's about, and how much ("Kelce 87 yds"), where the game's leaders have that stat; null before
+ *  anybody has any. */
+export function leaderSaid(q: QuestionView, g: MatchupGame): string | null {
+  const stat = q.settle?.by === "stat" ? (q.settle as { stat?: string }).stat : null;
+  const key = LEADER_STATS.find((c) => c.stat === stat)?.key;
+  if (!key || g.leadersOf !== "game") return null;
+  const best = (g.leaders.find((r) => r.key === key)?.sides ?? []).flatMap((l) => (l ? [{ l, n: Number(/[\d,]+/.exec(l.stat)?.[0].replace(/,/g, "") ?? 0) }] : [])).sort((x, y) => y.n - x.n)[0];
+  return best && best.n > 0 ? g.state === "post" ? `${best.l.name} ${best.l.stat}` : `${best.l.name} leads with ${best.l.stat}` : null;
+}
+
 /** A sport's bet in a few words: "Under 47.5", "By 1-6", "Mahomes, most yards". */
 function betSaid(q: QuestionView, v: unknown, cast: Map<string, QuestionFace>): string {
   const said = answerWords({ ...q, wager: null }, (v as { answer?: unknown }).answer, cast);
-  return q.answer === "choice" && /how many/i.test(q.ask) ? `By ${said}` : q.answer === "person" ? `${said} ${q.ask.replace(/^Who /i, "").replace(/\?$/, "")}` : said;
+  return q.answer === "choice" && /how many/i.test(q.ask) ? `Won by ${said.replace(/(\d)-(\d)/, "$1 to $2").replace(/\+$/, " or more")}` : q.answer === "person" ? `${said} ${q.ask.replace(/^Who /i, "").replace(/\?$/, "")}` : said;
 }
 
 /** One named player as a pick draws them. */
@@ -414,6 +479,6 @@ export function pickOf(q: QuestionView | null, g: GameView, id: string, right: s
 export function paysLine(qs: QuestionView[]): string | null {
   if (!qs.length) return null;
   const same = new Set(qs.map((q) => q.points)).size === 1;
-  if (qs.length === 1) return `+${qs[0].points} ${(qs[0].pick ?? 1) > 1 ? "for each one right" : qs[0].answer === "number" ? "for the closest" : "if you're right"}`;
+  if (qs.length === 1) return `+${qs[0].points} ${(qs[0].pick ?? 1) > 1 ? (qs[0].settle?.by === "stat" && (qs[0].settle as { take?: string }).take === "most" ? "if one of yours has the most" : "for each one right") : qs[0].answer === "number" ? "for the closest" : "if you're right"}`;
   return same && !qs.some((q) => q.answer === "number") ? `+${qs[0].points} for each one right` : `${qs.length} questions, up to ${pts(qs.reduce((n, q) => n + q.points * (q.pick ?? 1), 0))}`;
 }

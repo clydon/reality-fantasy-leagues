@@ -26,7 +26,7 @@ import { HelpMeChoose } from "./matchup-panel";
 import { MatchupHead, MatchupHero } from "./matchup/hero";
 import { useMatchupModel, type MatchupModel } from "./matchup/model";
 import { QuietRow, ShowAsk, WatchPlate } from "./matchup/ways";
-import { EveryonesBets, OneAsks, paysLine, PersonPicks, pickOf, useTapAnswers } from "./one-matchup-asks";
+import { EveryonesBets, OneAsks, paysLine, PersonPicks, pickOf, useTapAnswers, winningNow } from "./one-matchup-asks";
 import { useHideSports } from "./scores";
 import { NamedStatsOf, type PickStats } from "./sport-game-page";
 import { SquaresBoard } from "./squares";
@@ -135,6 +135,9 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
   };
   const person = (playerId: string) => () => drill.open({ kind: "person", playerId, episode: null });
   const projected = (q: Q) => (q.answer === "overUnder" && q.settle?.by === "final" && (q.settle as { take?: string }).take === "total" && mm.projection?.total != null ? `Projected ${totalWords(mm.projection.total, q.line)}, from the betting line` : null);
+  // Several questions while it's on: how many each has right as it stands (one-matchup-asks.tsx winningNow).
+  const tally = moment === "live" && !held && !bank && qs.length > 1 ? people.map((r) => ({ who: r.you ? "you" : r.name.split(" ")[0], n: qs.filter((q) => { const a = q.people.find((x) => x.playerId === r.playerId)?.answer; return a != null && winningNow(q, a, game, stats) === true; }).length })) : [];
+  const ifNow = tally.length ? `${tally.map((t, i) => (i ? `${t.who} ${t.n}` : `${t.who} ${t.n} of ${qs.length}`)).join(", ")}` : null;
   const ended = !held && !reveal && moment === "final" ? (week?.ended ?? null) : null;
   // Everyone's answers or teams, in the table's order once it counts, yours first until then.
   const order = counting || ended ? g.table : people;
@@ -142,7 +145,7 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
   const head = headQ ? (
     <MatchupHero g={game} league={league} event={event} moment={moment} held={held} recordsHeld={recordsHeld} games={mm.games} meId={mm.meId} couchId={mm.couchId} week={mm.week} onChanged={refresh} only={g.leagueId} waiting={waiting} pays={rest.length ? `${paysLine([headQ, ...rest])} · change them until ${start}` : null} />
   ) : (
-    <MatchupHead g={game} league={league} moment={moment} held={held} recordsHeld={recordsHeld} />
+    <MatchupHead g={game} league={league} moment={moment} held={held} recordsHeld={recordsHeld} onOpen={() => nav.push(paths.matchup(league, event))} />
   );
   return (
     <div data-one-matchup={event} data-one-moment={moment} data-one-held={held ? "1" : undefined}>
@@ -168,7 +171,8 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
       {join}
       {(moment === "live" || (moment === "final" && held)) && <WatchPlate watching={held ? [] : mm.watching} onWatch={watch} held={held} behind={mm.behind} />}
       {held && <ShowAsk league={league} event={event} />}
-      {reveal && <div className="px-4">{reveal}</div>}
+      {/* Held, Show the score is the one way (and at the final it lifts the result too): a second button there said the game was over. */}
+      {reveal && !held && <div className="px-4">{reveal}</div>}
       {draft && !begun && strip.tag && <Strip strip={strip} g={g} show={show} className="mx-4 mt-4" />}
       {/* Who won it, and you beside them; a lone who-wins says so on the head (the faces ticked, "You called it"). */}
       {ended && !(headQ && qs.length === 1) && !squares && (
@@ -187,7 +191,7 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
       {named && begun && !held && <NamedStatsOf league={league} event={event} couchId={mm.couchId} g={g} onStats={setStats} />}
       {d && !bank && <OneAsks d={d} skip={headQ?.id ?? null} g={game} view={g} league={league} moment={moment} held={held || !!reveal} me={mm.meId} mineOf={mineOf} onAnswer={answer} stats={stats} projected={projected} onPlayer={(name) => drill.open({ kind: "cast", name, lens: null })} />}
       {bank && !begun && g.you && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />}
-      {bank && begun && d && <EveryonesBets d={d} g={g} game={game} held={held || !!reveal} order={order} onOpen={person} />}
+      {bank && begun && d && <EveryonesBets d={d} g={g} game={game} held={held || !!reveal} order={order} stats={stats} onOpen={person} />}
       {/* Several players each (Pick a few): everyone's, once they can't change. */}
       {several && several.status === "closed" && (
         <ul className="mx-4" data-one-everyone="picks">
@@ -228,7 +232,7 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
           {`${inSoFar} of ${g.players} ${bank ? "have bet" : "have picked"} · everyone's ${bank ? "bets" : "picks"} show at ${start}`}
         </p>
       )}
-      {moment === "live" && !held && qs.length > 1 && !bank && <p className="mt-2 px-4 text-detail text-muted-foreground">Points count at the final.</p>}
+      {moment === "live" && !held && qs.length > 1 && !bank && (ifNow ? <p data-one-if-now className="mt-2 px-4 text-body-small"><span className="text-muted-foreground">If it ended now: </span><b className="font-semibold tabular-nums">{ifNow}</b></p> : <p className="mt-2 px-4 text-detail text-muted-foreground">Points count at the final.</p>)}
       {/* Several questions, or a bank: the table once it counts. */}
       {counting && !reveal && moment === "final" && (rest.length + (headQ ? 1 : 0) > 1 || !!bank) && g.players > 1 && <SeasonGrid one g={g} m={m} words={show.words} due={false} drill={drill} />}
       {/* Your drafted players' lines in the box score, each at this game's points. */}
@@ -243,7 +247,7 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
       {/* What helps you choose, in place before it starts; the rest of the matchup, and every other game on it, a tap away. */}
       {!begun && !squares && (
         <div className="mx-4 mt-6">
-          <HelpMeChoose league={league} couchId={mm.couchId} g={{ id: event, sides: game.sides.map((s) => ({ id: s.id, short: s.name, abbreviation: s.abbreviation, color: s.color })) }} />
+          <HelpMeChoose odds={oddsSaid(mm)} league={league} couchId={mm.couchId} g={{ id: event, sides: game.sides.map((s) => ({ id: s.id, short: s.name, abbreviation: s.abbreviation, color: s.color })) }} />
         </div>
       )}
       <div className="mt-6 border-t border-border">
@@ -268,6 +272,13 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
       )}
     </div>
   );
+}
+
+/** The line in a few words ("Giants by 3, 42.5 in all"), or null with none out. */
+export function oddsSaid(m: MatchupModel): string | null {
+  const l = m.matchup?.line;
+  if (!l || !m.game) return null;
+  return [l.even ? "Even" : l.favorite && l.by !== null ? `${m.game.sides.find((s) => s.id === l.favorite)?.name} by ${l.by}` : null, l.total !== null ? `${l.total} in all` : null].filter(Boolean).join(", ") || null;
 }
 
 /** A game's rules as one game says them: a line that only leads the rest in is dropped, and nothing is asked "before each game". */

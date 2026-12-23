@@ -129,16 +129,24 @@ const wide = (p) => p.evaluate(() => [...document.querySelectorAll("body *")].fi
   if (on("held")) {
     const s = await sign("sam");
     try {
-      for (const kind of ["pickem", "ou", "margin"]) {
+      for (const kind of ["pickem", "ou", "margin", "parlay", "bank", "few", "props"].filter((k) => W.games[`${k}EJ`] && W.games[`${k}BK`])) {
         const seen = {};
         for (const [e, at] of [["EJ", "on"], ["BK", "final"]]) {
           await go(s, page(`${kind}${e}`));
           const w = await words(s.page);
-          seen[e] = w;
+          // (The players people named are each game's own, their bets too; and Sam's in one of the two prop sheets, whose head asks who wins.)
+          seen[e] = await s.page.evaluate(() => {
+            const c = document.querySelector("[data-one-matchup]").cloneNode(true);
+            for (const x of c.querySelectorAll("[data-one-people], [data-one-everyone], [data-one-bets]")) x.remove();
+            document.body.append(c);
+            const t = c.innerText;
+            c.remove();
+            return t;
+          });
           ok((await s.page.locator("[data-one-held]").count()) === 1 && /Started/i.test(w), `${kind}, ${at}, held: it says Started`);
-          ok((await s.page.locator("[data-matchup-score], [data-one-now], [data-one-result], [data-one-outcome], [data-week-ended], [data-matchup-result], [data-matchup-standing]").count()) === 0 && !/\bFinal\b|won\b|so far|\blive\b/i.test(w.split(/How it plays/i)[0]), `${kind}, ${at}, held: no score, nothing right or wrong`, w.slice(0, 300).replace(/\n/g, " · "));
+          ok((await s.page.locator("[data-matchup-score], [data-one-now], [data-one-result], [data-one-outcome], [data-week-ended], [data-matchup-result], [data-matchup-called], [data-matchup-standing], [data-week-reveal], [data-one-facts], [data-one-if-now]").count()) === 0 && !/\bFinal\b|won\b(?! by \d)|so far|\blive\b/i.test(w.split(/How it plays/i)[0]), `${kind}, ${at}, held: no score, nothing right or wrong`, w.slice(0, 300).replace(/\n/g, " · "));
         }
-        const shape = (w) => w.split(/How it plays/i)[0].split("\n").map((x) => x.trim()).filter((x) => /[a-z]/i.test(x) && !/Eagles|Jets|Bills|Chiefs|AM|PM|Today|You|Sam|Riley|Jordan|Over|Under|and /i.test(x)).join("|");
+        const shape = (w) => w.split(/How it plays/i)[0].split("\n").map((x) => x.trim()).filter((x) => /[a-z]/i.test(x) && !/Eagles|Jets|Bills|Chiefs|AM|PM|Today|You|Sam|Alex|Riley|Jordan|Over|Under|and |^Who wins\?$/i.test(x)).join("|");
         ok(shape(seen.EJ) === shape(seen.BK), `${kind}, held: on and final read alike`, `${shape(seen.EJ)} / ${shape(seen.BK)}`);
       }
     } finally {

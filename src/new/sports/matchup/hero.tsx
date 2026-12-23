@@ -213,20 +213,20 @@ export const startPassed = (g: MatchupGame) => !!g.at && Date.parse(g.at) <= Dat
 
 /** The head with nothing to pick in it: the two teams' halves, the score bug on their seam (every game on one matchup that isn't who
  *  wins: one-matchup.tsx). The same halves, half as tall. */
-export function MatchupHead({ g, league, moment, held, recordsHeld }: { g: MatchupGame; league: string; moment: Moment; held: boolean; recordsHeld: boolean }) {
+export function MatchupHead({ g, league, moment, held, recordsHeld, onOpen }: { g: MatchupGame; league: string; moment: Moment; held: boolean; recordsHeld: boolean; /** A tap anywhere on it: all of the matchup (the cold read: the teams look like the buttons they are on a who-wins page). */ onOpen: () => void }) {
   const [away, home] = g.sides;
   const winner = moment === "final" && !held ? (g.sides.find((s) => s.winner)?.id ?? null) : null;
   const step = teamsClose(away.color, home.color);
   const ball = moment === "live" && !held ? (g.live?.ball ?? null) : null;
   const props = (t: MatchupTeam, side: "away" | "home") => ({ t, side, league, faces: [], recordShown: !held && !recordsHeld, state: (winner ? (winner === t.id ? "won" : "lost") : "plain") as SideState, mine: false, ball: ball === t.id, busy: false, tab: false as const, step: step && side === "away", onPick: null, slim: true });
   return (
-    <section data-matchup-head aria-label={`${away.name} at ${home.name}`} className="relative grid grid-cols-2">
+    <button type="button" data-matchup-head onClick={onOpen} aria-label={`${away.name} at ${home.name}: all of the matchup`} className="nd-press relative grid w-full grid-cols-2">
       <Side {...props(away, "away")} />
       <Side {...props(home, "home")} />
       <div className="pointer-events-none absolute bottom-0 left-1/2 z-[3] -translate-x-1/2 translate-y-2">
         <Middle g={g} league={league} moment={moment} held={held} />
       </div>
-    </section>
+    </button>
   );
 }
 
@@ -302,7 +302,7 @@ export function Where({ names, saving, onTakeBack, here = null }: { names: strin
   );
 }
 
-export function MatchupHero({ g, league, event, moment, held, recordsHeld, games, meId, couchId, week, onChanged, only = null, waiting = null, pays = null }: { g: MatchupGame; league: string; event: string; moment: Moment; held: boolean; recordsHeld: boolean; games: MatchupCouchGame[]; meId: string; couchId: string | null; week: string | null; onChanged: () => void; /** One game's own page (one-matchup.tsx): its picks and points alone. A tap still counts in every game of yours that asks who wins this one. */ only?: string | null; /** Who's in that game with no pick yet, where its picks show. */ waiting?: { userId: string; name: string }[] | null; /** What it pays and when it closes, where who wins isn't all it asks. */ pays?: string | null }) {
+export function MatchupHero({ g, league, event, moment, held, recordsHeld, games, meId, couchId, week, onChanged, only = null, waiting = null, pays = null }: { g: MatchupGame; league: string; event: string; moment: Moment; held: boolean; recordsHeld: boolean; games: MatchupCouchGame[]; meId: string; couchId: string | null; week: string | null; onChanged: () => void; /** One game's own page (one-matchup.tsx): its picks and points alone. A tap still counts in every game of yours that asks who wins this one. */ only?: string | null; /** Who's in that game with no pick yet, where its picks show. */ waiting?: { userId: string; name: string }[] | null; /** What it pays and when it closes, where who wins isn't all it asks: then how it went is the whole sheet's to say, under the head. */ pays?: string | null }) {
   const [away, home] = g.sides;
   const own = only ? (games.find((x) => x.leagueId === only) ?? null) : null;
   const every = pickPlan(games, couchId);
@@ -375,10 +375,12 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
   // stays at the final (going, it said the game was over).
   const yoursTab = (id: string): false | Tab => (mine !== id || canPick ? false : moment === "live" || (held && moment === "final") ? "locked" : moment === "final" ? (winner === id ? "right" : "final") : false);
   const paid = calledSaid(plan.mineIn.map((x) => x.you.pick), plan.mine);
-  const yourResult = winner && plan.mine ? (plan.mine === winner ? "right" : "wrong") : null;
+  const yourResult = winner && plan.mine && !pays ? (plan.mine === winner ? "right" : "wrong") : null;
   // Live and shown, how your pick stands, in the glance's words (lane 6 part 37: the live reveal lifted the score but never said what it
   // meant for you): "You're losing · Eagles up 4".
-  const standing = moment === "live" && !held && plan.mine ? callStanding({ answer: "side", mine: plan.mine, label: g.sides.find((s) => s.id === plan.mine)?.name ?? "", sides: g.sides.map((s) => ({ id: s.id, short: s.name, score: s.score })) }) : null;
+  const standingAll = moment === "live" && !held && plan.mine ? callStanding({ answer: "side", mine: plan.mine, label: g.sides.find((s) => s.id === plan.mine)?.name ?? "", sides: g.sides.map((s) => ({ id: s.id, short: s.name, score: s.score })) }) : null;
+  // One question of several says whose standing it is (the cold read: "You're winning" on a sheet of three).
+  const standing = pays ? (standingAll?.replace(/^You're (winning|losing)/, "Your pick's $1") ?? null) : standingAll;
   const recordShown = !held && !recordsHeld;
   const ball = moment === "live" && !held ? (g.live?.ball ?? null) : null;
   // Two close colours (two navies, two greens): the away field takes a lighter step of its own (split-bar's rule for its halves).
@@ -398,7 +400,11 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
       {/* What a tap does, said before it: the reach and the payoff, in one line. Once picked, where it went (a tick a game as its save
           lands: counted, never "chosen") and Take back (PFD's R9, R10): changing is the other side, at rest as it was. */}
       {canPick && mine ? (
-        <Where names={where.length ? where : ["Call it"]} saving={saving} onTakeBack={() => void pick(null)} here={own ? plan.targets.filter((x) => x.leagueId !== own.leagueId).length : null} />
+        <>
+          <Where names={where.length ? where : ["Call it"]} saving={saving} onTakeBack={() => void pick(null)} here={own ? plan.targets.filter((x) => x.leagueId !== own.leagueId).length : null} />
+          {/* Which ones, by name (both cold reads: "3 other games" said not which). */}
+          {own && plan.targets.length > 1 && <p data-matchup-also className="pb-1 text-center text-detail text-muted-foreground">{plan.targets.filter((x) => x.leagueId !== own.leagueId).map((x) => gameName(x, week)).join(" · ")}</p>}
+        </>
       ) : canPick && own ? (
         // On its own page: what it pays and when it closes, once (the bug has the time).
         <p data-matchup-payoff className="mt-2 flex min-h-11 items-center justify-center text-center text-body-small text-muted-foreground">
@@ -424,6 +430,10 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
           {plan.differ && <span className="block text-detail text-muted-foreground">{`The ${g.sides.find((s) => s.id === plan.mine)?.name}${calledSaid(plan.mineIn.map((x) => x.you.pick), plan.mine)}`}</span>}
         </p>
       )}
+      {own && winner && !pays && (() => {
+        const called = facesOf(winner).filter((f) => !f.you).map((f) => f.name);
+        return called.length ? <p data-matchup-called className="mt-3 text-center text-row font-semibold">{`${someNamed(called)} called it${yourResult === "right" ? " too" : ""}`}</p> : null;
+      })()}
       {yourResult && (
         <p data-matchup-result={yourResult} className="mt-3 text-center text-body-small">
           {yourResult === "right" ? (

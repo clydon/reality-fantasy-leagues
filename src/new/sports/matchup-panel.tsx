@@ -53,7 +53,7 @@ export function MatchupPanel({ league, event, away, home, id, shown, onShow }: {
  * matchup's screen, before it starts): the week's picks' Matchup opened in place (the odds, each team's record and last five, who's hurt),
  * then how the couch has done on who wins in this league. Records are held as anywhere for anyone hiding scores.
  */
-export function HelpMeChoose({ league, g, couchId }: { league: string; g: { id: string; sides: Side[] }; couchId: string | null }) {
+export function HelpMeChoose({ league, g, couchId, odds = null }: { /** The line, said on the fold itself ("Giants by 3, 42.5 in all"); null where the page has said it. */ odds?: string | null; league: string; g: { id: string; sides: Side[] }; couchId: string | null }) {
   const [open, setOpen] = useState(false);
   const hide = useHideSports();
   const [records, setRecords] = useState(false);
@@ -72,7 +72,7 @@ export function HelpMeChoose({ league, g, couchId }: { league: string; g: { id: 
       >
         <span className="min-w-0">
           <b className="block text-row font-semibold">Help me choose</b>
-          <small className="block truncate text-detail text-muted-foreground">The odds, their last five games, who&rsquo;s hurt</small>
+          <small className="block truncate text-detail text-muted-foreground">{odds ? `${odds} · last five games, who’s hurt` : "The odds, their last five games, who’s hurt"}</small>
         </span>
         <ChevronDown className={`size-5 flex-none transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>

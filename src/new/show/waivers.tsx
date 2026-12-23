@@ -835,7 +835,7 @@ function MissedLine({ week }: { week: WaiverWeek }) {
   );
 }
 
-function SpotPlate({ out, add, line, onSwap, onFace, lead = true, spot = false }: { out: WaiverFace; add: WaiverFace | null; line: string; onSwap: () => void; onFace?: (f: WaiverFace) => void; lead?: boolean; spot?: boolean }) {
+function SpotPlate({ out, add, line, onSwap, onFace, lead = true, spot = false, first1 = false }: { /** Somebody picks before you, so it's your pick and not yet yours (the cold read: "comes in" said as done). */ first1?: boolean;  out: WaiverFace; add: WaiverFace | null; line: string; onSwap: () => void; onFace?: (f: WaiverFace) => void; lead?: boolean; spot?: boolean }) {
   const nm = useContext(CastNames);
   const due = !add;
   // The grey lift with the chyron's edge for a spot to fill, never a white plate (round e3r §7, the No White Blocks Rule); one yellow
@@ -860,7 +860,7 @@ function SpotPlate({ out, add, line, onSwap, onFace, lead = true, spot = false }
       <span className="min-w-0 flex-1">
         <b data-wv-head className="block text-[17px] font-bold leading-tight">
           {/* Only when short (round e3m): a spot to fill, named by whose it was, not a fresh exit to replace. */}
-          {add ? `${nm(add.name)} comes in for ${nm(out.name)}` : spot ? `Fill ${nm(out.name)}'s spot` : `${nm(out.name)} went home`}
+          {add ? (first1 ? `Your pick: ${nm(add.name)}, for ${nm(out.name)}` : `${nm(add.name)} comes in for ${nm(out.name)}`) : spot ? `Fill ${nm(out.name)}'s spot` : `${nm(out.name)} went home`}
         </b>
         <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">{line}</small>
       </span>
@@ -911,7 +911,7 @@ function PickSomeone({ out, week, taken, pts, when, comesIn, empty, onAll, onFac
     try {
       await write.pick(week.leagueId, out.id, [f.id]);
       await after();
-      toast(`${nm(f.name)} comes in for ${nm(out.name)}`, { undo: () => void write.pick(week.leagueId, out.id, []).then(after, (e: Error) => toast.quiet(e.message)) });
+      toast(ahead.length ? `Your pick: ${nm(f.name)}` : `${nm(f.name)} comes in for ${nm(out.name)}`, { undo: () => void write.pick(week.leagueId, out.id, []).then(after, (e: Error) => toast.quiet(e.message)) });
     } catch (e) {
       setGoing(null);
       throw e;
@@ -982,6 +982,8 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
   const spots = new Map(week.spots.map((s) => [s.dropId, s.addIds]));
   const byId = new Map([...week.team, ...week.free].map((f) => [f.id, f]));
   const picked = (id: string) => (spots.get(id)?.length ?? 0) > 0;
+  const place = week.shared ? -1 : week.order.findIndex((o) => o.you);
+  const ahead = place > 0 ? week.order.slice(0, place).map((o) => o.name) : [];
   const open = week.replace.filter((id) => !picked(id));
   // The first of yours with nobody picked for them: they lead the page, the free people right under them.
   const lead = open.length ? (byId.get(open[0]) ?? null) : null;
@@ -1030,9 +1032,9 @@ function OpenWeek({ seasonId, show, week }: { seasonId: string; show: ShowData; 
             const adds = spots.get(id) ?? [];
             const add = adds[0] ? (byId.get(adds[0]) ?? null) : null;
             const line = add
-              ? [adds.length > 1 ? `Backup${adds.length > 2 ? "s" : ""}: ${adds.slice(1).map(nameOf).join(", ")}` : week.shared ? null : "If taken, the best one left", until ? `change until ${until}` : null, plays].filter(Boolean).join(" · ")
+              ? [adds.length > 1 ? `Backup${adds.length > 2 ? "s" : ""}: ${adds.slice(1).map(nameOf).join(", ")}` : week.shared ? null : ahead.length ? `${ahead.length > 2 ? `${ahead.length} people pick` : `${names(ahead)} ${ahead.length > 1 ? "pick" : "picks"}`} first; if ${nm(add.name)}'s taken, you get the best one left` : null, until ? `change until ${until}` : null, plays].filter(Boolean).join(" · ")
               : [week.needs, week.spotsRule ? `Out in Ep ${out.out ?? episode}` : "Pick a replacement", plays].filter(Boolean).join(" · ");
-            return <SpotPlate key={id} out={out} add={add} line={line} lead={false} spot={week.spotsRule} onSwap={() => setPicking(id)} onFace={setLooking} />;
+            return <SpotPlate key={id} out={out} add={add} line={line} lead={false} first1={ahead.length > 0} spot={week.spotsRule} onSwap={() => setPicking(id)} onFace={setLooking} />;
           })
         ) : total ? (
           <MovePlate due={false} done tag={episode ? `Ep ${episode}` : "In"} title={`${total} add/drop${total === 1 ? "" : "s"} in`} line={until ? `Change anything until ${until}` : "Change anything until they run"} />
