@@ -4,18 +4,20 @@
 // letters, whoever's come standing on the two teams' fields, the warm-up, and something to do while they wait: climb on each other. When the
 // host starts it the fields part on the game. Local development only.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, ChevronsUpDown, DoorClosed, Eye, EyeOff, Layers2, Mic, RefreshCw, Settings2, Users } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsUpDown, DoorClosed, Eye, EyeOff, Layers2, RefreshCw, Settings2, Users } from "lucide-react";
 import { Sheet } from "../../ui/sheet";
 import { Pet } from "./pet";
 import { Bar, Crowd, Fields, Fit, heightOf, tallest, topOfPile, useFilm, type Piles } from "./room";
+import { SAID, TILE, type GameId } from "./games";
+import { LobbyPeople, Person } from "./people";
+import { How, JOIN, Playing } from "./playing";
 import type { Guest, Night } from "./night";
 
 export const LETTERS = "KQRM";
-type SetId = "watching" | "points" | "door";
+type SetId = "watching" | "door";
 const SETS: { id: SetId; label: string; values: string[]; /** Only a show's: a live game is watched live. */ show?: boolean }[] = [
   { id: "watching", label: "Watching", values: ["Together", "Any time"], show: true },
-  { id: "points", label: "Points", values: ["On", "Off"] },
-  { id: "door", label: "Who can join", values: ["Anyone", "Nobody new"] },
+  { id: "door", label: "New people", values: JOIN.map((x) => x[1]) },
 ];
 
 /** A show's warm-up has two answers, where a game's has two teams. */
@@ -23,13 +25,14 @@ const YESNO = ["Yes", "No"].map((x, i) => ({ id: x, name: x, short: x, abbr: x, 
 /** The toy, as the films play it: who gets onto whom, and when. */
 const CLIMBS: [ms: number, who: number, onto: number][] = [[2600, 4, 2], [3300, 6, 4], [3900, 3, 8], [4600, 9, 3], [5400, 7, 6], [6100, 5, 7], [6900, 10, 9], [7600, 11, 10]];
 
-export function Lobby({ night, room, name = "Sam", film = false, host = false, n, tools = false, changed = false, far = false, show = false, pre = false, answered = false, counting = false, joining = false, under }: { /** Somebody who's just put the letters in: the rest are here already. */ joining?: boolean; /** Before kickoff. */ pre?: boolean; /** Nearly everyone's said a side. */ answered?: boolean; /** The host's just started it. */ counting?: boolean; /** The game, under the fields: what they part on. */ under?: ReactNode; night: Night; room: Guest[]; name?: string; film?: boolean; host?: boolean; /** How many are here, where it isn't filmed. */ n?: number; tools?: boolean; changed?: boolean; /** A game nobody's asking who'll win. */ far?: boolean; /** Survivor, that Wednesday, for a game. */ show?: boolean }) {
+export function Lobby({ night, room, name = "Sam", film = false, host = false, n, tools = false, changed = false, far = false, show = false, pre = false, answered = false, counting = false, joining = false, under, game: first = "calls", picking = null, people = false, keys = false, onStart }: { /** What the host's added to the calls. */ game?: GameId; /** Opened on what to play, or on making a season of it. */ picking?: "game" | "season" | "how" | null; /** Opened on who's here. */ people?: boolean; /** The host's gone and it's yours to start. */ keys?: boolean; /** What starts, once it's counted down. */ onStart?: (g: GameId) => void;  /** Somebody who's just put the letters in: the rest are here already. */ joining?: boolean; /** Before kickoff. */ pre?: boolean; /** Nearly everyone's said a side. */ answered?: boolean; /** The host's just started it. */ counting?: boolean; /** The game, under the fields: what they part on. */ under?: ReactNode; night: Night; room: Guest[]; name?: string; film?: boolean; host?: boolean; /** How many are here, where it isn't filmed. */ n?: number; tools?: boolean; changed?: boolean; /** A game nobody's asking who'll win. */ far?: boolean; /** Survivor, that Wednesday, for a game. */ show?: boolean }) {
   const t = useFilm(film, 60);
   const you = room.find((g) => g.you)!;
+  const [taken, setTaken] = useState<string[]>(keys ? ["g:sam"] : []);
   const all = useMemo(() => [you, ...room.filter((g) => !g.you)], [room, you]);
   // In the films people come in over four seconds, however many; a guest walks into a room that has some already.
   const crowd = all.length > 12;
-  const here = useMemo(() => all.slice(0, film && !pre && !joining ? Math.min(all.length, (host ? 1 : 5) + Math.max(0, Math.floor((t - (host ? 1500 : 500)) / Math.min(330, 4200 / all.length)))) : (n ?? all.length)), [all, film, pre, joining, host, t, n]);
+  const here = useMemo(() => all.slice(0, film && !pre && !joining ? Math.min(all.length, (host ? 1 : 5) + Math.max(0, Math.floor((t - (host ? 1500 : 500)) / Math.min(330, 4200 / all.length)))) : (n ?? all.length)).filter((g) => !taken.includes(g.id)), [all, film, pre, joining, host, t, n, taken]);
   const [on, setOn] = useState<Piles>({});
   const [hops, setHops] = useState<Record<string, number>>({});
   const [mine, setMine] = useState<0 | 1 | null>(answered ? you.side : null);
@@ -43,6 +46,9 @@ export function Lobby({ night, room, name = "Sam", film = false, host = false, n
   const placed = useMemo(() => here.map((g) => (g.you && mine != null ? { ...g, side: mine } : g)), [here, mine]);
   const [set, setSet] = useState<Partial<Record<SetId, number>>>(changed ? { watching: 1 } : {});
   const [open, setOpen] = useState(tools);
+  const [game, setGame] = useState<GameId>(first);
+  const [sheet, setSheet] = useState<"game" | "season" | "how" | "people" | null>(people ? "people" : picking);
+  const [one, setOne] = useState<Guest | null>(null);
   const done = useRef(0);
   // The others at play (the film's): each climbs whoever's on top of the pile they tapped.
   useEffect(() => {
@@ -58,6 +64,11 @@ export function Lobby({ night, room, name = "Sam", film = false, host = false, n
   const s = useFilm(going && film, 50);
   const tick = going ? (film ? 3 - Math.floor(s / 1000) : 3) : null;
   const parted = tick != null && tick <= 0;
+  useEffect(() => {
+    if (!parted || !onStart) return;
+    const id = setTimeout(() => onStart(game), 700);
+    return () => clearTimeout(id);
+  }, [parted, onStart, game]);
   const hide = going ? "invisible" : "";
   // Once you've said a side, only that side's people: where someone stands is what they said.
   const near = (id: string) => mine == null || (!!said?.has(id) && placed.find((g) => g.id === id)?.side === mine);
@@ -70,7 +81,8 @@ export function Lobby({ night, room, name = "Sam", film = false, host = false, n
   const scores = far ? [38, 3] : [away, home].map((s) => at.score[s.id] ?? 0);
   // Who wins is a question while it's within two touchdowns; past that, who scores next still is.
   const ask = Math.abs(scores[0] - scores[1]) <= 16 ? "Who wins? Just a warm-up" : "Who scores next? Just a warm-up";
-  const strip = <Strip sets={SETS.filter((x) => show || !x.show)} set={set} onSet={(id, of) => setSet({ ...set, [id]: ((set[id] ?? 0) + 1) % of })} />;
+  const strip = <Strip sets={SETS.filter((x) => show || !x.show)} set={set} onSet={(id, of) => setSet({ ...set, [id]: ((set[id] ?? 0) + 1) % of })} game={game} onGame={() => setSheet("game")} />;
+  const runs = host || keys;
   return (
     <main data-mine={here.length} className="dark relative isolate flex h-[100svh] min-h-[600px] flex-col overflow-hidden bg-[#06080c] text-white">
       {under && going && <div className="absolute inset-0 -z-20">{under}</div>}
@@ -110,32 +122,45 @@ export function Lobby({ night, room, name = "Sam", film = false, host = false, n
       <div className={`px-4 pt-3 ${hide}`}>
         <Letters />
       </div>
-      {host && <div className={`gl-tall mx-4 mt-2 ${hide}`}>{strip}</div>}
-      <p className={`mt-3 flex items-baseline justify-between px-4 text-body font-bold ${hide}`}>
-        <span className="flex items-baseline gap-1.5">
+      {host ? (
+        <div className={`mx-4 mt-2 ${hide}`}>{strip}</div>
+      ) : (
+        <button type="button" data-tonight-is={game} onClick={() => setSheet("how")} className={`nd-press mx-4 mt-1.5 flex h-11 items-center justify-between gap-3 border-y border-white/25 text-left ${hide}`}>
+          <b key={game} className="gl-roll text-body font-bold">{SAID[game]}</b>
+          <span className="flex-none text-body-small font-bold underline underline-offset-4">How it works</span>
+        </button>
+      )}
+      <div className={`mt-3 flex items-baseline justify-between px-4 text-body font-bold ${hide}`}>
+        <button type="button" data-people-open onClick={() => setSheet("people")} className="nd-press relative flex items-baseline gap-1.5 after:absolute after:-inset-x-2 after:-inset-y-2.5 after:content-['']">
           <b className="type-num gl-26">{here.length}</b> here
-        </span>
+          <ChevronDown className="size-4 self-center" strokeWidth={2.75} aria-hidden />
+        </button>
         {high > 2 && (
           <span key={high} className="gl-roll" data-high={high}>
             <b className="type-num gl-26">{high}</b> high{high >= TALL && ", all the way up"}
           </span>
         )}
         {high <= 2 && here.length > 1 && <span className="text-body-small font-semibold text-white/85">Tap an animal to climb on it</span>}
-      </p>
+      </div>
       <Crowd people={placed} all={all} said={said} named={!crowd} on={on} hops={hops} onTap={tap} className="mx-4 mt-1 min-h-0 flex-1" />
       <div className="flex-none px-4">
         <Sides night={show ? { ...night, sides: YESNO } : night} ask={show ? "Anyone play an idol tonight?" : ask} mine={mine} counts={mine != null ? [0, 1].map((k) => placed.filter((g) => g.side === k && said?.has(g.id)).length) : null} quiet={going} onPick={pick} />
       </div>
-      {going && <p className="absolute inset-x-0 bottom-8 text-center text-body font-bold">Everyone starts with 200 points</p>}
+      {going && <p className="absolute inset-x-0 bottom-8 text-center text-body font-bold">{game === "blind" ? "Pick 3 in secret. You get two minutes" : game === "turns" ? "One at a time. Twenty seconds each" : "Everyone starts with 200 points"}</p>}
       <div className={`flex-none px-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))] pt-3 ${hide}`}>
-        {host ? (
+        {keys && (
+          <p role="status" className="mb-2.5 text-center text-body font-bold">
+            Sam&rsquo;s lost connection, so you can start it
+          </p>
+        )}
+        {runs ? (
           // Both keep their places: the yellow goes to Start it once somebody's come.
           <div className="flex gap-1.5">
             <div className="w-[132px] flex-none">
               <Bar title="Send it" line="To friends" tone={here.length > 1 ? "glass" : "must"} data="send" />
             </div>
             <div className="min-w-0 flex-1">
-              <Bar title="Start it" line={show ? "When it’s on" : here.length > 1 ? `All ${here.length} go in together` : "Just you so far"} onClick={() => setGoing(true)} tone={here.length > 1 ? "must" : "glass"} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} data="start" />
+              <Bar title="Start it" line={show ? "When it’s on" : here.length > 1 ? (game === "calls" ? `All ${here.length} go in together` : `${TILE[game]}, all ${here.length}`) : "Just you so far"} onClick={() => setGoing(true)} tone={here.length > 1 ? "must" : "glass"} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} data="start" />
             </div>
           </div>
         ) : own ? (
@@ -145,15 +170,28 @@ export function Lobby({ night, room, name = "Sam", film = false, host = false, n
         )}
       </div>
       </div>
-      <Tools open={open} onClose={() => setOpen(false)} n={here.length} strip={strip} />
+      <Tools open={open} onClose={() => setOpen(false)} n={here.length} onPeople={() => (setOpen(false), setSheet("people"))} />
+      {host && <Playing open={sheet === "game" || sheet === "season"} season={sheet === "season"} onClose={() => setSheet(null)} night={night} n={here.length} value={game} onPick={setGame} begun={!pre && !show} show={show} />}
+      <How open={sheet === "how"} onClose={() => setSheet(null)} night={night} n={here.length} game={game} />
+      <LobbyPeople open={sheet === "people"} onClose={() => setSheet(null)} room={here} host={host} onOne={(g) => (setSheet(null), setOne(g))} />
+      {one && <Person g={one} line="Waiting for it to start" here={here.length} host={host} onClose={() => setOne(null)} onOut={() => (setTaken((x) => [...x, one.id]), setOne(null))} />}
     </main>
   );
 }
 
-/** How it's set: the host's alone, three buttons that turn over. What a guest needs of it is in the line under the room's name. */
-function Strip({ sets, set, onSet }: { sets: typeof SETS; set: Partial<Record<SetId, number>>; onSet: (id: SetId, of: number) => void }) {
+/** How it's set: the host's alone. What's played opens its list, the rest turn over. What a guest needs of it is in the line under the room's name. */
+function Strip({ sets, set, onSet, game, onGame }: { game: GameId; onGame: () => void; sets: typeof SETS; set: Partial<Record<SetId, number>>; onSet: (id: SetId, of: number) => void }) {
   return (
     <div className="flex gap-1.5">
+      <button type="button" data-set="game" onClick={onGame} className={`nd-press flex h-[52px] min-w-0 items-center justify-between gap-1 rounded-[3px] bg-white/[.16] pl-3 pr-2 text-left ${sets.length > 1 ? "flex-[1.15]" : "flex-[1.35]"}`}>
+        <span className="min-w-0">
+          <span className="block text-detail text-white/80">Playing</span>
+          <b key={game} className="gl-roll block truncate text-body-small font-bold leading-tight">
+            {TILE[game]}
+          </b>
+        </span>
+        <ChevronDown className="size-4 flex-none text-white/80" aria-hidden />
+      </button>
       {sets.map((s) => {
         const v = s.values[set[s.id] ?? 0];
         return (
@@ -210,23 +248,21 @@ function Letters() {
 }
 
 /** What a host with no account can do, and what waits for one. */
-function Tools({ open, onClose, n, strip }: { open: boolean; onClose: () => void; n: number; /** How it's set, for a phone with no room for it on the page. */ strip: ReactNode }) {
+function Tools({ open, onClose, n, onPeople }: { open: boolean; onClose: () => void; n: number; onPeople: () => void }) {
   const row = "flex min-h-[60px] w-full items-center gap-3.5 border-t border-border py-2 text-left first:border-t-0";
   const mine = [
-    { i: Users, t: `Who’s here, ${n}`, s: "Tap someone to remove them" },
+    { i: Users, t: `Who’s here, ${n}`, s: "Tap someone to remove them", go: onPeople },
     { i: Layers2, t: "Climbing’s on", s: "Tap to stop it" },
     { i: DoorClosed, t: "Close the room", s: "For everyone", red: true },
   ];
   const later = [
-    { i: Mic, t: "Talking" },
     { i: Users, t: "More than 25 people" },
   ];
   return (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()} title="Your room" subtitle="Yours till tonight’s over">
       <div data-tools-sheet>
-        <div className="gl-short mb-2">{strip}</div>
-        {mine.map(({ i: I, t, s, red }) => (
-          <button key={t} type="button" className={`nd-press ${row}`}>
+        {mine.map(({ i: I, t, s, red, go }) => (
+          <button key={t} type="button" onClick={go} className={`nd-press ${row}`}>
             <I className={`size-6 flex-none ${red ? "text-live" : "text-muted-foreground"}`} aria-hidden />
             <span className="min-w-0 flex-1">
               <b className={`block text-body font-bold ${red ? "text-live" : ""}`}>{t}</b>

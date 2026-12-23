@@ -43,10 +43,18 @@ interface Found {
   full?: boolean;
   /** Not open yet. */
   early?: boolean;
+  /** The host's letting nobody new in. */
+  shut?: boolean;
+  /** The host says yes to each one. */
+  asks?: boolean;
+  /** The host has no account: said before you join. */
+  loose?: boolean;
 }
 const ROOMS: Record<string, Found> = {
-  KQRM: { host: "Sam’s room", line: "Cowboys at Rams, 11 here" },
+  KQRM: { host: "Sam’s room", line: "Cowboys at Rams, 11 here", loose: true },
+  MWTX: { host: "Sam’s room", line: "Cowboys at Rams. Sam lets people in", asks: true, loose: true },
   BTRX: { host: "Sam’s room", line: "Cowboys at Rams, full with 250", full: true },
+  DWNF: { host: "Sam’s room", line: "Sam isn’t letting new people in", shut: true, loose: true },
   WRZH: { host: "Sam’s room", line: "Rams at Seahawks, opens Friday at 8:15", early: true },
 };
 /** A code has no vowels and nothing that looks like something else: an O is a Q, an I is an L. A pasted address is its last four letters. */
@@ -59,9 +67,10 @@ const tidy = (x: string) =>
     .replace(/[^A-Z]/g, "")
     .slice(0, 4);
 
-export function Door({ night, me, quiet, few, typed, onJoin, onNow, onStart }: { night: Night; me: ReactNode; quiet: boolean; few: boolean; typed: string; onJoin: (full: boolean) => void; onNow: () => void; onStart: () => void }) {
+export function Door({ night, me, quiet, few, typed, waiting = false, onJoin, onNow, onStart }: { /** The host's been asked. */ waiting?: boolean; night: Night; me: ReactNode; quiet: boolean; few: boolean; typed: string; onJoin: (full: boolean) => void; onNow: () => void; onStart: () => void }) {
   const [code, setCode] = useState(typed);
   const [focus, setFocus] = useState(false);
+  const [asked, setAsked] = useState(waiting);
   const box = useRef<HTMLInputElement>(null);
   const done = code.length === 4;
   const found = done ? (ROOMS[code] ?? null) : null;
@@ -88,7 +97,8 @@ export function Door({ night, me, quiet, few, typed, onJoin, onNow, onStart }: {
         className="px-4 pt-4"
         onSubmit={(e) => {
           e.preventDefault();
-          if (found && !found.early) onJoin(!!found.full);
+          if (found?.asks) return setAsked(true);
+          if (found && !found.early && !found.shut) onJoin(!!found.full);
         }}
       >
         <label className="block">
@@ -117,7 +127,10 @@ export function Door({ night, me, quiet, few, typed, onJoin, onNow, onStart }: {
             <span className="gl-in flex min-w-0 items-center gap-3">
               <Pet id="g:sam" size={40} />
               <span className="min-w-0 leading-tight">
-                <b className="block text-body font-bold">{found.host}</b>
+                <b className="block text-body font-bold">
+                  {found.host}
+                  {found.loose && <span className="ml-2 text-body-small font-semibold text-white/75">Not signed in</span>}
+                </b>
                 <span className="text-body text-white/90">{found.line}</span>
               </span>
             </span>
@@ -145,8 +158,12 @@ export function Door({ night, me, quiet, few, typed, onJoin, onNow, onStart }: {
         </div>
         {me}
         <div className="mt-2">
-          {found && !found.early ? (
-            <Bar type="submit" title="Play" line={found.full ? "In the audience, with the same questions" : "Nothing to sign up for"} data="play" end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />
+          {asked ? (
+            <p role="status" className="gl-in flex h-[66px] items-center gap-3 rounded-[3px] bg-white/[.16] px-4 text-body font-bold">Sam&rsquo;s been asked. It opens here if it&rsquo;s a yes</p>
+          ) : found && !found.early && !found.shut ? (
+            <Bar type="submit" title="Play" line={found.full ? "In the audience, with the same questions" : found.asks ? "Asks Sam first" : "Nothing to sign up for"} data="play" end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />
+          ) : found?.shut ? (
+            <Bar disabled title="It’s closed" line="What’s on now is just below" tone="glass" data="play" />
           ) : found ? (
             <Bar title="Put it in my calendar" line="Friday, 8:15 PM" data="calendar" end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />
           ) : (

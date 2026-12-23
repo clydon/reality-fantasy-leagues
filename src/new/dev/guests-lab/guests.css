@@ -13,8 +13,7 @@
 .gl-120 { font-size: 120px; }
 .gl-240 { font-size: 240px; }
 .gl-cell { height: 92px; transition: box-shadow 0.15s ease; }
-.gl-short { display: none; }
-@media (max-height: 740px) { .gl-short { display: block; } .gl-tall { display: none; } .gl-cell { height: 76px; } .gl-120 { font-size: 84px; } .gl-104 { font-size: 60px; } }
+@media (max-height: 740px) { .gl-cell { height: 76px; } .gl-120 { font-size: 84px; } .gl-104 { font-size: 60px; } }
 /* Someone walks in: down onto the ground, once. */
 @keyframes gl-land {
   0% { transform: translateY(-90px) scale(0.7); opacity: 0; }
@@ -30,6 +29,12 @@
 .gl-hop { animation: gl-hop 0.46s cubic-bezier(0.3, 0, 0.3, 1); }
 /* The whole room, when somebody wins the night. */
 .gl-cheer { animation: gl-hop 0.5s cubic-bezier(0.3, 0, 0.3, 1) 2; }
+/* A pick revealed: whoever made it jumps up to it from the room. */
+@keyframes gl-fly { 0% { transform: translateY(var(--gl-far, 200px)) scale(1.5); opacity: 0; } 20% { opacity: 1; } 78% { transform: translateY(-5px); } 100% { transform: none; opacity: 1; } }
+.gl-fly { animation: gl-fly 0.52s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+/* What somebody says about a pick: up off their animal, and gone. */
+@keyframes gl-cheers { 0% { transform: translate(-50%, 10px) scale(0.5); opacity: 0; } 25% { transform: translate(-50%, -14px) scale(1.1); opacity: 1; } 75% { transform: translate(-50%, -20px); opacity: 1; } 100% { transform: translate(-50%, -30px); opacity: 0; } }
+.gl-cheers { animation: gl-cheers 1.3s cubic-bezier(0.16, 1, 0.3, 1) both; }
 @keyframes gl-roll { from { transform: translateY(60%); opacity: 0; } }
 .gl-roll { animation: gl-roll 0.34s cubic-bezier(0.16, 1, 0.3, 1) both; }
 /* The host's count: each number arrives large and settles. */
@@ -55,6 +60,7 @@
 .gl-part { transition: transform 0.72s cubic-bezier(0.7, 0, 0.2, 1); }
 .gl-seam { transition: clip-path 0.62s cubic-bezier(0.16, 1, 0.3, 1); }
 @media (prefers-reduced-motion: reduce) {
-  .gl-land, .gl-hop, .gl-cheer, .gl-roll, .gl-count, .gl-rise, .gl-in, .gl-slide, .gl-turn { animation: gl-fade 0.2s ease both; }
+  .gl-land, .gl-hop, .gl-cheer, .gl-roll, .gl-count, .gl-rise, .gl-in, .gl-slide, .gl-turn, .gl-fly { animation: gl-fade 0.2s ease both; }
+  .gl-cheers { animation: none; opacity: 0; }
   .gl-move, .gl-part, .gl-seam { transition: none; }
 }

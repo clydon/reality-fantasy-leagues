@@ -5,7 +5,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { ChevronRight, Send } from "lucide-react";
 import { Wordmark } from "../../ui/bars";
-import { Board, Say, type Moment, type Script } from "./board";
+import { Board, Say, type Script } from "./board";
 import { Door } from "./door";
 import { Lobby, LETTERS } from "./lobby";
 import { Code, Play } from "./play";
@@ -18,7 +18,7 @@ import { Tonight, type Watching } from "./tonight";
 type Where = "door" | "tonight" | "mine" | "theirs" | "now" | "audience";
 
 /** The whole of it, from the address to playing. */
-export function Front({ night, room, film = false, at: first = "door", quiet = false, few = false, typed = "", known = true, picking = false, taken = false, under, wednesday = false, find = "", signed = false }: { night: Night; room: Guest[]; film?: boolean; at?: Where; /** Nothing's on. */ quiet?: boolean; /** Three people on the biggest game. */ few?: boolean; typed?: string; known?: boolean; /** The animals, open. */ picking?: boolean; /** A name that won't do. */ taken?: boolean; /** The game, once a host starts it. */ under?: ReactNode; wednesday?: boolean; /** What's typed in Start a room's search. */ find?: string; signed?: boolean }) {
+export function Front({ night, room, film = false, at: first = "door", quiet = false, few = false, typed = "", known = true, picking = false, taken = false, under, wednesday = false, find = "", signed = false, waiting = false }: { waiting?: boolean; night: Night; room: Guest[]; film?: boolean; at?: Where; /** Nothing's on. */ quiet?: boolean; /** Three people on the biggest game. */ few?: boolean; typed?: string; known?: boolean; /** The animals, open. */ picking?: boolean; /** A name that won't do. */ taken?: boolean; /** The game, once a host starts it. */ under?: ReactNode; wednesday?: boolean; /** What's typed in Start a room's search. */ find?: string; signed?: boolean }) {
   const [where, setWhere] = useState<Where>(first);
   const [look, setLook] = useState(LAST);
   const [name, setName] = useState(taken ? "Sam the host" : known ? "Theo" : "");
@@ -30,7 +30,7 @@ export function Front({ night, room, film = false, at: first = "door", quiet = f
   if (where === "audience") return <Audience night={night} />;
   if (where === "now") return quiet ? <Now night={night} n={1} bots={6} replay /> : <Now night={night} n={38} film={film} />;
   const me = <Me look={look} name={name} onLook={setLook} onName={setName} bad={taken && name === "Sam the host"} open={picking} />;
-  return <Door night={night} me={me} quiet={quiet} few={few} typed={typed} onJoin={(full) => setWhere(full ? "audience" : "theirs")} onNow={() => setWhere("now")} onStart={() => setWhere("tonight")} />;
+  return <Door night={night} me={me} quiet={quiet} few={few} typed={typed} waiting={waiting} onJoin={(full) => setWhere(full ? "audience" : "theirs")} onNow={() => setWhere("now")} onStart={() => setWhere("tonight")} />;
 }
 
 /** Past a room's limit: its calls, from the same plays, and your own count. The room never hears of you, so there's always a place. */
@@ -45,16 +45,18 @@ export function Audience({ night }: { night: Night }) {
   );
 }
 
+/** About a quarter have an account, in a first month. */
+const SIGNED = [3, 5, 7, 10, 13, 16, 19, 23, 28, 34, 41, 46];
 /** A public room's people: by their animal, and by their name for whoever's signed in. */
 export function publicOf(n: number, bots = 0): Guest[] {
   const names = roomOf(n);
-  return strangersOf(n, bots).map((g, i) => ([3, 5, 10, 13].includes(i) ? (names[i] ?? g) : g));
+  return strangersOf(n, bots).map((g, i) => (SIGNED.includes(i) ? (names[i] ?? g) : g));
 }
 
 /** A public room, inside: the field, the call when there is one, and the board. */
-export function Public({ night, n, script, at, moment, bots = 0, film = false, asking = false }: { night: Night; n: number; script: Script; /** How far into the plays. */ at: number; moment: Moment; bots?: number; film?: boolean; asking?: boolean }) {
+export function Public({ night, n, script, at, bots = 0, film = false, asking = false }: { night: Night; n: number; script: Script; /** How far into the plays. */ at: number; bots?: number; film?: boolean; asking?: boolean }) {
   const t = useFilm(film, 80);
-  const [mine, setMine] = useState<string | null>(null);
+  const [mine, setMine] = useState<number | null>(null);
   const room = useMemo(() => publicOf(n, bots), [n, bots]);
   const tonight = useMemo(() => ({ ...night, calls: night.drop ? [night.drop] : night.calls }), [night]);
   const calls = useMemo(() => answersOf(tonight, room), [tonight, room]);
@@ -69,7 +71,7 @@ export function Public({ night, n, script, at, moment, bots = 0, film = false, a
         at={asking ? undefined : still + 1}
         phase={asking ? "ask" : "watch"}
         board={<Board night={night} room={room.filter((g) => !isBot(g.id))} script={script} film={film} mine={mine} />}
-        say={<Say moment={film && t < 900 ? "close" : moment} onSay={setMine} />}
+        say={<Say onReact={setMine} />}
         note={bots > 0 ? <Quiet n={n} bots={bots} /> : undefined}
       />
     </div>
@@ -94,12 +96,12 @@ export function Now({ night, n, bots = 0, film = false, replay = false, second =
   const tonight = useMemo(() => ({ ...night, calls: night.drop && !replay ? [night.drop] : night.calls }), [night, replay]);
   const calls = useMemo(() => answersOf(tonight, room), [tonight, room]);
   const come = useMemo(() => (film ? room.slice(0, Math.min(room.length, 6 + Math.floor(t / 24))) : room), [film, t, room]);
-  const [mine, setMine] = useState<string | null>(null);
+  const [mine, setMine] = useState<number | null>(null);
   const landing = film ? t < 1900 : still === "landing";
   const phase = film ? (t < 2300 ? "watch" : t < 5600 ? "ask" : t < 7600 ? "mine" : "closed") : "ask";
   return (
     <div data-now={landing ? "landing" : phase} className="dark relative h-[100svh] min-h-[600px] overflow-hidden bg-[#06080c] text-white">
-      <Play night={tonight} room={room} calls={calls} k={0} phase={phase as "ask"} strangers replay={replay} note={bots > 0 ? <Quiet n={n} bots={bots} replay={replay} /> : undefined} board={replay || n < 3 ? undefined : <Board night={night} room={room.filter((g) => !isBot(g.id))} script="now" mine={mine} />} say={replay || n < 3 ? undefined : <Say moment="close" onSay={setMine} />} />
+      <Play night={tonight} room={room} calls={calls} k={0} phase={phase as "ask"} strangers replay={replay} note={bots > 0 ? <Quiet n={n} bots={bots} replay={replay} /> : undefined} board={replay || n < 3 ? undefined : <Board night={night} room={room.filter((g) => !isBot(g.id))} script="now" mine={mine} />} say={replay || n < 3 ? undefined : <Say onReact={setMine} />} />
       <div className={`absolute inset-0 z-40 ${landing ? "" : "pointer-events-none"}`} aria-hidden={!landing}>
         <Fields sides={night.sides} parted={!landing} />
         <div className={`absolute inset-0 flex flex-col px-4 pb-8 pt-10 transition-opacity duration-200 ${landing ? "" : "opacity-0"}`}>

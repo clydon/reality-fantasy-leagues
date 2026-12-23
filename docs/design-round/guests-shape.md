@@ -56,7 +56,7 @@ from the user's own example ("think of it like a jackbox.tv invite"; and not a s
   A Sunday's 29 games and a Wednesday's 88 both come to about two screens. A show of ours on within the hour is first of all. The search is under the
   thumb: a show that isn't on says when it's back, and one we don't have says so and lists ours.
 - **One lobby,** the host's and everyone's: "Go to gameyourshow.com/play and enter", the letters as wide as the phone, a tap to cover them. It's what
-  a stream shows. The host has two settings (points, who can join; a show adds watching together or any time) that look like the buttons they
+  a stream shows. The host has two settings (what's played, whether new people can join; a show adds watching together or any time) that look like the buttons they
   are. **Send it is yellow till somebody comes, then Start it is,** and neither moves.
 - **On now is a public room,** fifty at most: everyone lands on the field for a second and a half, it parts, and a question is already up: the best one there is at that moment
   (the app's own `bestCalls`), since the next one could be five minutes away. Its board is below; the plays run through it, so it can be
@@ -73,15 +73,15 @@ from the user's own example ("think of it like a jackbox.tv invite"; and not a s
 
 ### A public room's board
 
-One column under the field: what happened, and what people say about it. **The same ready line from many people is one row that counts them,** which is
-what makes fifty people readable: a touchdown is its own caption, then "Let's go 23", "Oh come on 11", and the few things people typed. With three
-people in the 2nd quarter every play is a line, so it still moves. **What you can say is four lines, a thumb each, and they change with the game.**
-A call comes over the top of it, as it does over the talk; on a 667 phone it leaves two rows, which is enough to see the room's awake.
+One column under the field: what happened, and what the room does about it. **Many people's reactions to one play are one row that counts them,** faces first, which is what
+makes fifty people readable: a touchdown is its own caption, then "31, 12, 3", then the few things people typed. A call that's settled says how many had it, and who's in
+front when that changes. With three people in the 2nd quarter every play is a line, so it still moves. A call comes over the top of it, as it does over the talk.
+
+Ready-made lines, four at a time, were drawn first; the user took them out ("it lessens the authenticity").
 
 The live view's own split is being redone in a session of its own (the user, ~7:15 PM). This takes its result when it's there.
 
-**A show's public room was drawn once and isn't recommended** until a show has calls. The page before it asks "Watching live?", because everyone inside
-is about to say what happened.
+**A show's public room isn't recommended** until a show has calls. The page before it asks "Watching live?", because everyone inside is about to say what happened.
 
 ### How long the letters last
 
@@ -96,14 +96,101 @@ is about to say what happened.
 |---|---|---|
 | Open one room at a time, on now or within the hour | Open one for later | somebody filling the evening with empty rooms |
 | Up to 25 people, and an audience | 250 | a crowd needs somebody who can be found |
-| Let nobody new in, remove someone, stop the climbing, close it | | |
-| Reactions | Talk, for anybody in it | nobody to answer for what's said |
+| Let nobody new in, keep typing to people who've signed in, remove someone, stop the climbing, close it | | |
 | | Keep the letters | |
 
-If they leave, whoever's been there longest can start it and end it after three minutes, and nothing else. A room with one person in it closes
+If they leave before it starts, whoever's been there longest can start it after three minutes, and nothing else. A room with one person in it closes
 after twenty. Beside their name it says they aren't signed in.
 
 **Grandma's link doesn't change.** It's a game over weeks, not a party.
+
+## Running a room (the user, 2026-12-22, ~7:15 PM to 7:40 PM; Impeccable's shape)
+
+**Who and when.** Somebody holding a phone at a party with ten minutes to go. They want one more thing to play that everybody gets from a line, and
+they don't want to manage anyone. Everyone else wants to know what's coming and to have something to do in it.
+
+**One idea: it all pays into the same points.** The calls ("questions", to everyone) are always on, so there's one table and anyone late is in it. What the host adds is played
+beside them and pays at the end. One number a person, one winner.
+
+**Assumed, with nobody to ask:** one added game at a time; 100, 50 and 25 for a draft (a night's calls end about 70 to 270, so a draft is worth
+winning and doesn't decide it); the Points switch is gone, since a room with no points has no table.
+
+### What are we playing?
+
+- **The host's strip is two buttons:** *Playing*, which opens the list, and *New people*, which turns over: can join, ask me first, can't join. A show has *Watching* between them.
+- **The list is five rows, a tap each,** and the tap is the whole of it: it closes and every phone's lobby says so. What can't be picked says why in its own place ("Up
+  to 8 people. There are 12 of you", "Has to start before kickoff"), so the list never changes shape.
+- **Everyone else has one line** in the same place, "A blind draft, then questions", and How it works.
+- **Make it a season** is under the list, in an outline: it isn't tonight's. Its page is three facts before the button, the first of them that everyone signs up.
+
+### The blind draft
+
+**Both teams whole, on their own halves, on one page:** the lobby's own idea carried on. Eighteen faces, a surname, a number and one figure, nobody ranked by us but by that
+figure. Your three stand under your thumb; the clock and who's in are along the top. A thirteen-row list with a search was the app's way, and it's a scroll.
+
+**The moment: every animal goes to who it picked.** They stand at the foot of the page, then jump up, from the player two people had to the one most did, so it ends on
+the big one. Yours is ringed in every row it's in. Under it, the one thing you'd say out loud: "Nobody else has your three. Jo and Bea have two." Up to six people every player has a
+row; past that whoever one person had is said by name ("Only Lena: Flournoy"); in a crowd they're a count.
+
+### Taking turns
+
+**What do seven people do while one decides? They get their own next pick ready.** The same page of two teams, and a tap lines a player up, 1, 2, 3. When your turn comes the
+first one still there is already in the yellow button: one tap, and nobody waits. That list is also what the computer picks from if your phone's gone. And they watch it land:
+everyone's column fills, the player goes grey with whoever took them on top, and the three reactions rise off that person's animal. The reactions
+have a row of their own, under the button, so a clap never lands on Take. It says what 0 does.
+
+A small room is wide columns, or a row each up to three. At the end the teams, and what each makes a game: who looks good before a ball's thrown.
+
+### The night with a draft in it
+
+"Draft 21.7, 10th of 12", then your three and what each has made, in one row under your points; a tap opens the night's sheet: *Points*, *The draft*, *Who's here*. The points table says who's in the
+draft's top three; the draft has everyone's faces and what each has made. The rest of the watch along is a session of its own.
+
+### Who's here, and doing something about somebody
+
+- **Whoever's lost their connection comes first,** since that's what anyone opens it to see; then the host and you, then everyone as they came, then whoever left. Said in
+  words, with the face gone grey. Past a dozen it's two across.
+- **A person's sheet is the same wherever you tapped them.** Two rows for the host, three for anybody else, nothing for yourself.
+- **A vote can start from what somebody said,** and then the line is on the card: nobody's asked to judge without knowing what about. **Its two buttons weigh the same,** neither is yellow or red, and it doesn't say how it's going. Kept says "BigTuna stays" and no number: nobody needs to know how near.
+- **Removed is a page, not a door shut:** whose room, who did it, that it's for tonight, one way to ask, and what else is on.
+- **Cards over the talk are the one place** the room says something: a vote, who's removed, somebody at the door, being late. One at a time, in order, and never over an open question.
+
+### With no ready-made lines
+
+A friends' room has a box anyone can type in. A public one has "Sign in to type" where the box is, and the reactions. What fills the board between touchdowns is what people
+in the room *did*: how many had the last call, who's just gone in front.
+
+### The running of it, checked (2026-12-22): a cold read, and Impeccable's critique with somebody trying to wreck the night
+
+Over the code-first door, public rooms and everything in "Running a room". Both read sixty screens; the second read the plan too.
+
+| Found | Now |
+|---|---|
+| "The calls": both took them for phone calls, and "Missed the last 3 calls" the more so | Questions, everywhere |
+| A second phone and three minutes could take the room, and a stand-in could end it for everyone | A stand-in can only start it, from the lobby. Nobody vouches for anybody |
+| "Is it really Sam?" beside somebody else's animal: Grandma taps yes to be polite | Gone, with the above |
+| When your turn comes, Take lands where a clap was | The reactions keep a row of their own |
+| Remove BigTuna, but why? | What they said is on the card, when it was asked from there |
+| Voters weren't told the host can settle it | "It takes 5 of the other 9, or Sam decides" |
+| A vote counted people who couldn't answer it, so a house of twelve could never pass one, and four phones could with two | Only those who can answer are counted; three yeses at least |
+| A posted code: "three taps" was sixty | "14 people just came in. Remove all 14" |
+| Shutting the door left a late friend no way in | Ask me first |
+| Turning typing off would have silenced the friends too, and before there's sign-in, everyone | It's about new people only |
+| Colluding on one team paid all of them in full | Level people split it |
+| "You've got 200 points" under 215; Sam with two different scores; "Jo has two" when Bea did too | Fixed |
+| After locking in, the loudest thing was Change them | "You're in", and a small Change |
+| "1.7 21.7" ran together | What it adds up to first, then who made it |
+| Nothing said what happens at 0, or that a player went off your list | "At 0 it's taken for you"; "Bea took Pickens, off your list" |
+| "End it for everyone" sat under the thumb | At the end of the list, and it asks |
+| A door that's shut said "It opens for you" on a grey Play | "It's closed. What's on now is just below" |
+| The host wasn't marked Not signed in on the door | They are |
+| "Start your own room, for your friends", to somebody just thrown out | "Start a room, or play on your own" |
+
+**Not taken.** *Three wins 18:* the approved graphic. *The white rule on menu choices as well as on what's yours:* that's the app's own mark for chosen. *A smaller vote card:* it's up
+for a minute, once in ten. *Somebody could guess there's a vote on them from "There was one just now":* yes, and it doesn't matter (the plan says why).
+
+**Left as seen.** Sixty-one animals on one row are specks: at that size it's the number you read, and yours is ringed at the front. Removed is still a hard page to land on; it says so
+once and moves on. Three people in a public room on a slow drive is thin: honest, and what computer players and joining rooms are for.
 
 ## Rules the build keeps
 
@@ -133,7 +220,7 @@ after twenty. Beside their name it says they aren't signed in.
 | Nothing said which line was yours | "You 199", "Room 199" |
 | Join moved when a name was refused, and a second tap took a name you didn't choose | The line's room is always there |
 | The room you can't get into had you in it | It doesn't, and "It's full" is the big line |
-| "Say something" looked open, then asked for an email | "Sign in to talk" |
+| "Say something" looked open, then asked for an email | "Sign in to type", in a public room; in a friends' room anyone does |
 | No way out of the offer | Not now |
 | The code ran into the QR on the one card made to be read across a room | It fits, with the game's name over it |
 | Nothing said a call had closed, or when it's known | "Closed. 53 of 61 answered", "We'll know when this drive ends" |
@@ -152,8 +239,8 @@ game's link uses the party's winners. A show's party, the desk's reports and the
 
 ## The door's checks
 
-A cold read, Impeccable's critique and somebody trying to break it went over the first door; a second cold read over the second. **The code-first
-door itself has had only the maker's eye:** it answers what both readers with a code said (they went for the big button and landed among strangers).
+A cold read, Impeccable's critique and somebody trying to break it went over the first door; a second cold read over the second. The code-first
+door answers what both readers with a code said (they went for the big button and landed among strangers), and was itself read with "Running a room", above.
 
 | Found | Now |
 |---|---|

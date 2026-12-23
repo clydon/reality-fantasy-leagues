@@ -20,10 +20,15 @@ game, think of it like a jackbox.tv invite", and then: "Idk if I meant jackbox a
 want some public rooms too. Keep a reasonable limit to have an active message board but not crazy. So maybe 50? 100?" · On public rooms and votes: "we can at
 least ban them from chat (on there end they think they are still talking, that way they don't get mad)".
 
-**Asked for since, and not drawn yet** (the next session's; the user, 2026-12-22, ~7:15 and 7:25 PM): "I think the host can organize the game, specific one
-episode games. Or season long (season long requires sign up). Then in the "lobby" they can kick people out, join ban them. Other plays can vote kick
-(majority goes) and join banned. Then allow late joiners toggle (on by default) who can just play the 200 point betting. There'll need to be a way for the
-host and other players to view people in the watch along and vote kick, or see if they disconnected, etc." · "We can do drafts too, exclusive or blind shared".
+**Running a room** (the user, 2026-12-22, ~7:15 PM). "I think the host can organize the game, specific one episode games. Or season long (season long requires sign
+up). Then in the "lobby" they can kick people out, join ban them. Other plays can vote kick (majority goes) and join banned. Then allow late joiners toggle (on
+by default) who can just play the 200 point betting. There'll need to be a way for the host and other players to view people in the watch along and vote kick,
+or see if they disconnected, etc." · (~7:25 PM) "We can do drafts too, exclusive or blind shared". · (~7:40 PM) "Also canned responses in the party watch along
+should stay out. I feel it lessens the authenticity."
+
+**Asked for since, and not drawn yet** (the next session's; the user, ~7:55 PM): "We want this party watch along to work with survivor too. I'm also thinking if a
+user's account has any games on this show/game it shows up just for them in the watch along. That way they don't have to leave the party watch along to know
+how they are doing in there league games."
 
 **Is it possible securely? Yes.** Someone with no account never reaches our server at all, so there's nothing of ours for them to get at. What
 they can still do to each other, and to the free allowance the rooms run on, is in the table below.
@@ -45,12 +50,13 @@ after it is better for there being people at the door.
 | | What ships | Needs |
 |---|---|---|
 | **1. Play** | gameyourshow.com/play with no code yet: you in one row, what's on now, its calls and points with computer players, how you did. A game played back when nothing's on | the static page (below), football's calls run on the phone, one finished game kept with it |
-| **2. A room** | The code, first on the door: the fourth letter says whose room it is. Start a room (every game on or within the hour), the lobby, climbing, the start, the table, who won, and the audience past the limit. 25 people, football first, then each sport as its calls exist | the room (below), the code's rules, the limits on opening |
-| **3. Sign in** | Google and an email link as the app's sign-in, for everyone. With it: up to 250, talk, opening early, the letters again next week, and keeping your night | `magicLink` (Better Auth), the user's Google keys (below), our own page for the email's link, the name check, a signed ticket for the room, a place on the desk for reports |
+| **2. A room** | The code, first on the door: the fourth letter says whose room it is. Start a room (every game on or within the hour), the lobby, climbing, the start, the table, who won, and the audience past the limit. **Who's here, removing, the vote, who has the room when its host's gone, and the host's two settings.** Typing, for the people with the code. 25 people, football first, then each sport as its calls exist | the room (below), the code's rules, the limits on opening, the word filter (typing doesn't ship without it) |
+| **2b. One more for the night** | What are we playing: the blind draft first, then three picks and squares, then taking turns | the day's players file, the room keeping a secret till everyone's in, and its own clock for a turn |
+| **3. Sign in** | Google and an email link as the app's sign-in, for everyone. With it: up to 250, opening early, the letters again next week, and keeping your night | `magicLink` (Better Auth), the user's Google keys (below), our own page for the email's link, the name check, a signed ticket for the room, a place on the desk for reports |
 | **4. A game's link** | Ask someone (one person, or anyone), the link's own picture, the page, the pick, saving it, the same link on Thursday. First for who goes home, pools and shared teams | `guest_links`, `waiting_picks`; for one-person links, `anonymous` (Better Auth) and its fence |
 | **5. A show's room** | Start a room's search, the shows file, a show's questions, the host saying what happened | slice 2; `callOffers` (src/lib/game/show-calls.ts) written out per season |
-| **6. Public rooms** | One a game, 50 people, a board with ready-made lines anyone can say and typing for whoever's signed in | slice 3, the desk's page for them, and **advice on children first** (below) |
-| **7. The offer** | The night's last screen, starting a show from it, and the night coming with them. gameyourshow.com signed out becomes the same door | slice 3, and the hub's slice 1 (PLAN-hub.md) |
+| **6. Public rooms** | One a game, 50 people, a board of plays, reactions and settled calls, and typing for whoever's signed in | slice 3, the desk's page for them, and **advice on children first** (below) |
+| **7. The offer** | The night's last screen, starting a show from it, and the night coming with them. **Make it a season,** from the lobby. gameyourshow.com signed out becomes the same door | slice 3, and the hub's slice 1 (PLAN-hub.md) |
 | **8. Drafts** | Seats, asking without being on the couch, the waiting room, the organizer's one line; your own team beside theirs; whose team wins | `game_join_requests` opened to people off the couch; a shared-pick game made beside the draft from its rules |
 
 4 and 8 need nothing from the party and can go beside it. **Everything here can open without public rooms, and they open last of all if that's how
@@ -66,13 +72,13 @@ long the advice takes.** Until they do, Play goes into the game with computer pl
 out the same calls, odds and results the app does, and plays the computer players itself. Nothing is sent anywhere.
 
 **A room is a clock and a notebook.** One Cloudflare Durable Object a room. It knows who's in it, stamps the time an answer arrives, keeps one
-answer a person a call, refuses what's late or doesn't fit, and hands everyone the list. It never reads a play and never says who's winning:
+answer a person a call, refuses what's late or doesn't fit, and hands everyone the list. In a draft it holds what's secret till everyone's in, and runs the clock. It never reads a play and never says who's winning:
 **every phone works that out from the same list and the same public plays, with the same code.** So a phone that lies about its score only fools
 its owner: nobody else's reads it.
 
 - *Why not let the room work it out?* Reading a game's plays took about 22 ms on this PC (the feed read 4, the plays 14.5, the calls 4), and a
   free Cloudflare Worker has 10 ms a request. For a room that's my reading of two of their pages, and slice 2 tests it first.
-- *When does a call close?* It opens the moment the first phone names it, and the room closes it 25 seconds later. A phone counts an answer
+- *When does a call close?* It opens when a second phone names it, and the room closes it 25 seconds later. A phone counts an answer
   only if its stamp is before the play that settled it. Naming a call that isn't real does nothing: no other phone finds it in the plays.
 
 **Start a room's list** is each league's day from ESPN, read by the phone when the list is opened: about twenty small reads, never kept asking.
@@ -90,6 +96,112 @@ nobody's own photo shows in any room.
 **Signing up is the first our server hears of anyone.** What a phone says it won before that is a souvenir: it goes on their own page and
 counts for nothing.
 
+### What a room can play
+
+**The calls, always.** (On the screens they're "questions": two readers out of two took "the calls" for phone calls.) They're why anyone late has something to play, and why there's one table all night. The host can add one more. It pays into the same
+points: 100 for first, 50, 25, level people splitting what their places are worth (three picks: 30 each one right; squares: 20 a quarter and 40 at the final). Two totals would be two winners.
+
+A game can run in a room if the answer's a small thing the room can stamp, and if every phone can work out what came of it from what's public:
+
+| | In a room? | Why |
+|---|---|---|
+| **Blind draft** (three players, shared) | Yes, any number. The preset beside the calls | Three ids each. Everyone's lines are in ESPN's game; `linePoints` with the app's own one-night table (defaults/football.json, `short`) |
+| **Take turns** (exclusive) | Yes, up to 8 | The same, with whose turn it is and who's taken kept by the room |
+| **Three picks** (the app's prop sheet) | Yes | The winner, the most passing yards, over or under. The line's read once by the host's phone and kept by the room, so it's the same for everyone |
+| **Squares** | Yes, any time before the 4th | First to a square by the room's stamp. The room draws the digits' seed once they're locked; `digitsOf` and `squaresPays` are pure already |
+| **Who goes home** (a show) | Yes, once shows are in | One name each; the host says who |
+| **Bingo** (a show) | Yes, once shows are in | Dealt from a seed; its squares come in the season's file; two people have to see one |
+| Winner and margin, over / under, pick a few, scorer pool | They could. Not offered | Each is one of the above, smaller |
+| Betting pool | It could. Not offered | A second bank beside the 200 |
+| A show's draft or lineup scored from the whole rulebook | **No** | Dozens of moments a person an episode, each looked up by our research. Nobody in a room can log that. A short one scored from what the room taps is the next session's |
+| Pick'em for the week, one-week draft, survivor pool, brackets | **No** | More than the one game the room's on. That's a season |
+| Score it, typed moments | **No** | It asks our server to read them |
+
+**After the start, only squares can be added,** for the quarters still to come: a draft that began mid-game would need everyone's line from that minute.
+
+**Make it a season** says it before asking: everyone signs up; the room becomes the host's couch, with whoever says yes; the game's picked next (Start a game, as
+it is). The host signs in, everyone there is asked once, and tonight goes on for all of them either way.
+
+### Drafts
+
+- **The players** are everyone in tonight's two teams who scores by that table and has made 2 a game this season: eighteen, for Cowboys at Rams. **What a phone
+  with no account can show:** their face and number (ESPN's), who's out (each team's roster, 31 KB), and **what they've made a game this season.** All of it opens
+  on any page. The averages for the whole league are about 1 MB, too much for a phone, so our server writes the day's players beside the shows file, once a day: an
+  id, a number, a position and an average each, about 2 KB a game. **Not projections:** ours are Sleeper's, whose terms are for non-commercial use, which the user
+  hasn't settled for production, and there are none but football's.
+- **Blind:** two minutes, three each. The room says only how many are in. When the last is, or at 0:00 (the computer fills a gap with the best left), everyone's go
+  out at once. Late, before the first play: the same page, till the start. Theirs lock as
+  they're sent, and they see everyone's at the first play, so a second phone can't be sent in to look.
+- **In turns:** offered while there are six minutes to go. Across and back, in an order drawn by the room. Twenty seconds; a phone that's gone, or has let two turns by, is the computer's at once, from their own list first. If the game starts, it
+  finishes the rest. How many each,
+  so it's never past sixteen turns or the eighteenth player:
+
+| In it | 2 | 3 | 4 | 5 to 8 |
+|---|---|---|---|---|
+| Players each | 5 | 4 | 3 | 2 |
+| At eight seconds a turn | 1:20 | 1:36 | 1:36 | 1:20 to 2:08 |
+| If everyone takes all twenty | 3:20 | 4:00 | 4:00 | 3:20 to 5:20 |
+
+- **Late to one in turns,** or to a room that's finished one: 200 points and the calls, said once.
+- **The order the computer picks in** is the players file's, handed to the room by the host's phone as ids when the draft opens. A phone that reads a different list
+  says so rather than going on.
+
+### Who's here, and who isn't
+
+One sheet, two ways in: your own line opens it on the table, the host's line on the people. In the lobby it's a tap on "12 here".
+
+| It says | When |
+|---|---|
+| nothing | they're connected |
+| "Missed the last 3 questions" | connected, and three have gone by without them |
+| "Phone's away, 6 min" | they've locked it, or gone to something else: the page says so as it goes. That's most people, with a TV on, so it isn't an alarm. They're still here, and aren't counted in a vote |
+| **"Lost connection, 2 min ago"** | the room's lost their phone for 30 seconds with nothing said first. First on the list |
+| "Left in the 2nd quarter" | they pressed Leave, or ten minutes have gone by. Their place is kept |
+| "Came in the 3rd quarter" | they were late |
+
+*How the room knows:* it's told when a phone's connection closes. Phones that die without saying so are found the next time the room has something to send. A small
+"still here" from each phone would find them sooner, and Cloudflare answers those without waking the room or charging its time; its pages don't say whether each one
+counts as a message, so slice 2 finds out before using it (one a minute, for 25 people and a whole game, is about 5,000).
+
+While the page is open it asks the phone to stay awake, as the app does.
+
+**The host's gone.** Once it's started, nothing happens: a game settles itself and ends at the final, and the list says they've lost their connection. A host's phone locks for
+a quarter while they watch television, so nobody's handed their room for it. **In the lobby,** after three minutes, whoever's been there longest can start it. That's all a
+stand-in ever gets: not ending it, not removing, not the switches. The room is the first phone's when it's back, with nothing to do. On another phone, a host who signed in
+signs in; one with no account is a guest there until the first phone's charged. *(A stand-in who could end it, and vouching for "Sam on another phone", were both drawn. The
+check took a room with each: two phones and three minutes.)*
+
+### Taking someone out
+
+- **The host:** tap a person, Remove. No "are you sure"; Undo's there for ten seconds. What they typed goes with them. They can't come back that night with that phone or
+  that name without the host's yes; anyone new from the same connection has to be let in too, unless it's the host's own Wi-Fi (people already in are never touched). The page
+  they get says who did it, that it's for tonight, that their points are kept, and what else is on, with one way to ask. Each phone asks once.
+- **The room, in a private one:** anyone asks, from a person or from what they said, and then the line is on the card. It says first what it is: a minute, how many it takes,
+  and that their name's on it. **More than half of those who can answer, and never fewer than three;** not answering isn't a yes. *Who can answer:* everyone looking at it who'd been
+  in five minutes, but the one it's about, and three at most from one connection that isn't the host's. The same people are counted on both sides. **The host can settle it at
+  once, either way,** and the card says so. Never the host. One in a room every ten minutes, never over an open call; someone who's been kept can't be asked about again that night.
+- **The one it's about isn't sent it.** *Does that hold?* On their phone, yes: the room sends it nothing, and if they try to start a vote of their own they get the line
+  anyone would ("There was one just now"). In a living room, no: somebody laughs, or says it in the talk. It doesn't have to hold. Knowing early gets them nothing:
+  leaving doesn't stop it, and it's done in a minute. What it's for is that someone the room kept never has to find out they were asked about.
+- **In a draft** the computer finishes a removed person's turns, so nobody's team changes. In a blind one theirs is left out.
+- **They keep their points, their place and their row in the table,** gone grey, so nobody can win by having the leader taken out.
+- **A public room has reports instead,** and no votes: strangers would use them for sport.
+
+### Who can type
+
+**In a friends' room, anyone, with only their name** (the user took the ready-made lines out, so there's nothing else to say). They were given the code. The word filter,
+no links, no long numbers and five seconds between hold here too.
+
+**The host has two things to set, the same two in the lobby and all night, and neither touches whoever's already here:**
+
+| | |
+|---|---|
+| **New people** | *Can join* · *Ask me first* (each one's a card with a yes and a no; the door says "Sam's been asked") · *Can't join* |
+| **New people can type** | On. Off, only whoever's here now, or who's signed in |
+
+Past 25 people, where the host has an account and the code's been read out to a crowd, the second starts off. **When a lot of people come at once,** the list says so on top,
+with one button: "14 people just came in. Remove all 14". And the host can have new letters at any time, from Your room.
+
 ### Public rooms
 
 **One a game, fifty people.** Full, a second opens, and it says so as you land: "The first room's full, so this is a second one." Never a queue. Fifty is one number.
@@ -98,19 +210,26 @@ counts for nothing.
 are told to go to the other, and both notebooks become one, so everybody keeps their points and the table's right. "Another room joined yours. 31 of you
 now." It never happens during a call, and a second opens again only at fifty, so they can't go back and forth.
 
-**Anyone can say something without typing.** Four ready lines at a time, by the moment: after a score, a punt, in a dull stretch, in a close 4th. None can
-be aimed at anyone. The same line from many people is one row that counts them, so a touchdown at fifty is five rows and not forty. One every three seconds.
+**Nothing's ever said for anyone.** Ready-made lines were drawn and taken out (the user: "it lessens the authenticity"). **Everyone has the three reactions,** and many
+people's to one play are one row under it that counts them, faces first, so a touchdown at fifty is two rows and not forty. One every three seconds.
 
-> Let's go · Oh come on · I called it · Too easy · Punt again? · Just run it · Where's the offense · Who's everyone got? · Wake me in the 4th · This is going to the wire · I can't watch · Here we go
+**The room's own doing is on the board too:** a call that's settled says so in one row ("Yes. 32 of 46 had it"), and who's in front when that changes. Every phone has
+both already; nothing's sent for them.
 
 **Typing takes an account.** Five seconds between messages, 140 letters, no links, no numbers that could be a phone's, no pictures or GIFs. A word filter the room
-runs itself (a list, after look-alike letters and spacing are undone; no AI, which would cost by the message). If the filter can't run, typing's off and the ready
-lines stay. Names pass the same one.
+runs itself (a list, after look-alike letters and spacing are undone; no AI, which would cost by the message). If the filter can't run, typing's off and the
+reactions stay. Names pass the same one.
 
 **The board and the plays are one column.** With few people talking, every play is a line in it, so a quiet room still moves and can be followed with
 no TV. In a busy minute only the ones that score are.
 
-**Silenced, and not told** (the user's). In a public room a person can be silenced: they type and see their own words, their ready lines count one more on
+**What a first month looks like,** drawn with fifty people and a dozen accounts (`pub-busy`, `pub-quiet`): a touchdown is loud, with 46 reactions and three things
+typed. Between scores there's something typed every few minutes, a reaction or two on a play, and the settled calls. **It reads as a room playing, not a room
+talking.** With the calls it holds; without them it would be dead, which is why a show's waits for its own. What would bring it alive and isn't pretending: fewer,
+fuller rooms (one a game, joined when they thin, as here); the biggest game only, until fifty's normal; and a call a little more often where the game allows.
+Never made-up talk, and computers never react.
+
+**Silenced, and not told** (the user's). In a public room a person can be silenced: they type and see their own words, their reactions count one more on
 their own phone, and nobody else gets any of it. They go on playing and keep their place in the table.
 
 - *By reports:* five different people at fifty, a tenth of the room and never fewer than three. People from one connection count once, and only if
@@ -118,17 +237,17 @@ their own phone, and nobody else gets any of it. They go on playing and keep the
 - *By whoever runs the site:* as long as they say.
 - *Where it lives:* in the room, which simply doesn't pass their words on. Nothing it sends their phone is different, so there's nothing on the phone to find.
   From a second phone they'd see themselves missing, and can know in ten seconds. It doesn't matter much: the second phone comes from the same connection, so it's
-  silenced with them, and most people never look.
+  silenced with them if it has no account of its own, and most people never look. (Somebody else in the same house with their own account isn't.)
 - *Your own mute* is only for you, and separate.
 - *In a friends' room "Quiet them" stays seen.* They know each other: someone would ask out loud why nobody's answering, and then it's a trick
   between friends. They see "Sam's turned your talking off".
 
 **The board goes when the game does.** Only reports are kept, with the line and the two before it.
 
-**On the desk, one page, phone first:** public rooms on or off, all at once; the rooms open now, how many in each, Shut; the reports; and who's silenced, by what,
+**On the desk, one page, phone first** (`f=desk`)**:** public rooms on or off, all at once; the rooms open now, how many in each, Shut; the reports; and who's silenced, by what,
 with what they wrote, and Undo. Our server reads it from Cloudflare when somebody opens that page, and at no other time. It ships with public rooms or they don't.
 
-**A show's public room: not before a show has calls.** Drawn once, to see it (`f=pub-show`): with nothing to play it's a chat with strangers, all of the risk and
+**A show's public room: not before a show has calls.** With nothing to play it's a chat with strangers, all of the risk and
 none of the game. When there are calls, one room a showing (Eastern and Pacific are three hours apart), and a page before it: "Watching live? 41 people in here are,
 and they'll say what happens as it does", with a room of your own for whoever's behind.
 
@@ -160,22 +279,27 @@ out from the feeds' sizes, not measured over a game.
 
 | | Free, a day | A room of 25 | Of 100 | Of 250 |
 |---|---|---|---|---|
-| Messages in | 100,000 | 1,500 to 3,000 | 6,000 to 12,000 | 15,000 (capped at 60 each) |
+| Messages in | 100,000 | 1,500 to 2,500 | 6,000 to 12,000 | 15,000 (capped at 60 each) |
 | Time a room is working | 13,000 GB-s, about 29 hours of one room | 25 to 50 minutes | up to the whole 3.5 hours | the same |
 | What it sends back | free | | | |
 
-A person sends about 60 messages in a night: joining, 12 to 24 answers, some reactions, some climbing (each capped). Cloudflare counts twenty
+A person sends about 60 messages in a night: joining, 12 to 24 answers, some reactions, some climbing (each capped). In a friends' room they also type: 40 more at
+most. Cloudflare counts twenty
 messages in as one request, and doesn't say whether that's so on the free plan: this is without it. A room is charged only while it's doing something, if
 it's built the way they ask (their WebSocket hibernation); ours gathers a second's messages before it hands them round, so that's a second a message at most.
 
-- **About 35 friends' rooms on one day,** whichever way it's counted; twenty times the messages if the twenty to one holds.
-- **A hundred people** in a room: about a tenth of the day. **A thousand** on one game: about 60,000 messages, over half of it. **About 1,600
-  people in rooms on one day is the edge.** Anyone in an audience, or playing alone, isn't counted.
+- **About 40 friends' rooms on one day,** full and talking, whichever way it's counted; twenty times the messages if the twenty to one holds.
+- **A draft is next to nothing.** Blind: one message each for the three, and one more a change; about 40 for a room of 25, and what comes back is free. In turns: sixteen
+  picks, plus each change to a list that has to be there if you're gone, about 60 for eight people. Squares: one each. The room works through the whole of it, two to
+  five minutes. **A vote** is one each. **Removing** is one.
+- **A hundred people** in a room: about a tenth of the day. **A thousand** on one game: about 60,000 messages, over half of it. **About 1,000
+  people in friends' rooms on one day is the edge** (1,600 if nobody types). Anyone in an audience, or playing alone, isn't counted.
 - **The shows file** is one write an hour of a thousand a day, and a read each time the door opens, of a hundred thousand.
 - **If a night ever fills it:** $5 a month, then about two cents for a room that works a whole game. The user has said $0 while nobody pays, and the free plan
   can't surprise anyone, so it stays free until then.
-- **A full public room** talks more: with ready lines and typing capped at forty each, up to 7,000 messages, and it never rests. Eight of them for a
-  whole game each is all of a day's time. They stop opening at half the day's, so friends' rooms always have the rest.
+- **A full public room** talks more: with reactions capped at sixty each and typing at forty for the few who can, up to 5,000 messages, and it never rests. Eight of them for a
+  whole game each is all of a day's time, and stopping new ones at half wouldn't stop the ones already open. So each sets aside its whole game as it opens, and there are **four a
+  day**, the biggest games. Friends' rooms always have the other half.
 - **The promise: 25 in a friend's room, 250 in a signed-in host's, 50 in a public room, any number in an audience.** Before 250 is said out
   loud, a recorded game is played through by 250 pretend phones from this PC (`room-load`, slice 2).
 
@@ -224,7 +348,8 @@ The names are the checks' (to be written with their slice; each one tries the at
 ### First of all: strangers talking to children
 
 **Public rooms don't open until somebody who knows this has said how. Everything else can.** A page open to anyone, with chips and odds, where strangers
-type to each other, will have children in it. What's here already: no typing without an account, no links, no numbers, no pictures, nobody's photo, no way to write
+type to each other, will have children in it. A friends' room is another matter, but it now lets anyone with the code type under any name, so the same person is asked
+about that too: whether "only people signed in" should be how every room starts. What's here already: no typing without an account, no links, no numbers, no pictures, nobody's photo, no way to write
 to one person, the board gone after. What isn't ours to guess, and goes to them:
 
 - whether to ask an age, where, and what the answer changes;
@@ -238,22 +363,33 @@ to one person, the board gone after. What isn't ours to guess, and goes to them:
 
 | They try | What stops it | Check |
 |---|---|---|
-| Use up the day for everyone | Three rooms a day from one connection, one at a time from one phone; a connection that asks too fast is refused before it counts (the free plan's one rule: so many requests in ten seconds from an address, then ten seconds shut); every person's messages are capped by the room. When half the day's gone no more public rooms open. And playing alone never needs it | `day-gone`: a script burning the allowance, then what the door says |
+| Use up the day for everyone | Three rooms a day from one connection, one at a time from one phone; the page passes Cloudflare's own check for a person before it can reach a room at all, and a connection that asks too fast is refused before it counts (the free plan's one rule: so many requests in ten seconds from an address, then ten seconds shut). That rule alone isn't enough: just under it, one address could use the day up. Past their cap a person's connection is closed, since what they send counts even when it's ignored. Four public rooms a day, each with its game set aside. And playing alone never needs it | `day-gone`: a script burning the allowance, then what the door says |
 | Fill a public room with fake animals, so it's full all night or one person owns the table | A second opens; three seats from one connection, and a seat that lets three calls by is given up | `fake-crowd` |
 | Say something foul with a name | In a public room you're your animal unless you're signed in. In any other: one name a night, no handles, no long numbers, and the name check | `names`: slurs in four alphabets, the host's name with look-alike letters, spacing, a duplicate |
-| Guess four letters and walk in on friends | Eighteen letters, none a vowel and never three the same: about 105,000. Five wrong tries and that connection waits a minute. Before you've joined it says the game, the host and how many, and nobody else's name; nobody's own photo is in any room. The host can let nobody new in, at any time, and remove whoever got there | `codes`, `stranger-sees` |
+| Guess four letters and walk in on friends | Eighteen letters, none a vowel and never three the same: about 104,000. Five wrong tries and that connection waits a minute. Before you've joined it says the game, the host and how many, and nobody else's name; nobody's own photo is in any room. The host can let nobody new in, at any time, and remove whoever got there | `codes`, `stranger-sees` |
 | Join a hundred times | Past four from one connection the rest wait for the host, but the host's own Wi-Fi comes straight in: that's a party at a house | `burst` |
 | Pick on one person: climb them, hide them, hop off, again | One climb every two seconds, five high, and once you've hopped off nobody can climb you for half a minute. The host can turn climbing off | `climb` |
-| Take over a room when the host drops | Whoever's been there longest can start it and end it, and nothing else. Removing and locking stay with the host's phone, or their account | `host-gone` |
-| Come back next week after being taken out | Removing anyone changes the letters for next week, and only whoever was still there is told them | `out-is-out` |
-| Pretend to be somebody known | A host with no account says "Not signed in" beside their name, before you join; a signed-in one shows their username. Report is in the room | by hand |
+| Take over a room when the host drops, or end it for everyone | A stand-in can start it from the lobby after three minutes, and nothing else, ever. The rest stays with the host's first phone, or their account | `host-gone`: a stand-in trying each of the host's powers, and a second phone saying it's Sam |
+| Come back after being taken out | That phone, that name and, for the night, that connection need the host's yes, and can ask once. Next week the letters are new, and only whoever was still there is told them. A new phone on mobile data and a new name gets in, and Remove is one tap | `out-is-out` |
+| **Pass the code on, and strangers walk in and type** | There's no list of rooms and nothing to search, so somebody has to have posted it. The host's list says "14 people just came in", first. Then it's three taps: they can't join, new people can't type, Remove all 14. Friends already in keep talking. And new letters. The filter, no links and no numbers hold before any of that | `code-posted`: thirty phones arriving in a minute and typing; the host's three taps; who's left |
+| **Get people voted out for fun, or a gang of phones does** | The host settles any vote at once. Only people in five minutes answer, three from one connection, and only they're counted; three yeses at least; one a room every ten minutes; nobody's asked about twice | `vote-gang`: six phones on one connection against each person in turn |
+| Vote the leader out before the final | Their row, points and place stay in the table | `vote-leader` |
+| Leave in the middle of a vote and come back clean | It finishes without them, and that phone and connection are what it's about | `vote-dodge` |
+| Find out there's a vote on them | Their phone's sent the same as any other but that, and asking for one of their own gets everyone's answer. Somebody in the room can tell them | `vote-told`: the bytes to their phone and any other |
+| See the picks in a blind draft before theirs | They aren't sent: only how many are in. A late phone gets them at the first play, and can't change its own by then | `blind-is-blind`: every byte to every phone before the last pick, and to a late one |
+| Pick out of turn, twice, or somebody who's taken | The room knows whose turn it is and who's gone; the first to arrive counts | `turns`: each of those, and two at the same millisecond |
+| Spoil a draft by walking off, or by taking nineteen seconds every time | Two turns let by and the computer takes the rest at once. Nineteen seconds each still ends in five and a half minutes, it's only offered with six to go, and the computer finishes it at the start | `turns`, its second half |
+| Take the same three as five friends, so you all come first | Level people split what their places are worth | `list-lies`, its second half |
+| Open a question on your own phone early, so it's shut before anyone's seen it | Its 25 seconds start when a second connection names it (at once, for someone alone). It helps bad signal too | `early-call` |
+| Hand the room a made-up list of players, or a made-up line | The host's phone gives ids and one number; every phone checks them against ESPN and says if they're wrong | `list-lies` |
+| Pretend to be somebody known | A host with no account says "Not signed in" beside their name, on the door, before you join; a signed-in one shows their username. Report is in the room | by hand |
 | Get letters that spell something | A blocked list, as well as no vowels | `codes` |
 | Win with a changed phone | Its score is its own. The room stamps the time, takes one answer a call, and only 10, 20 or 40 that they'd have left. Everybody else's phone adds up the same list | `phone-lies`: a phone that claims, answers late, twice, and with points it hasn't got |
 | Answer once it's happened | The room's clock closes a call, never the phone's, and an answer stamped after the play that settled it counts for nothing | `closed-is-closed`: an answer sent a second late, and one held back by no signal |
-| Lose everything and come back new | Someone late starts with what last place has, once the first call has closed | `late-bank` |
+| Lose everything and come back new | The same phone is the same seat. From another it works: everyone late gets 200 (the user's), and the list and the table say when each one came. There's nothing to win but the table | by hand |
 | Reach the real site from the party's page | It's another address with nothing of ours in it. Its page can't read gameyourshow.com's cookies (they're for that address alone; keep Better Auth's cross-subdomain cookies off), and it's never on `trustedOrigins`. But the two are one *site* to a browser, so a request from it would carry them: every route that changes something has to check where it came from | `play-cannot-act`: a page on play. posting to each of our routes, signed in |
 | Be told a score they were saving | The door never shows one, nor does Start a room's list; only a game you've opened. The couch's own people land here too, signed out | `door-tells-nothing`: the page's bytes for the live score and every cast name |
-| Ruin the talk | It takes an account; five seconds between; no links or numbers; the filter; Hide and Report on every line; silenced covers ready lines and reactions too | `talk`, `filter-closed`: the filter broken on purpose, and typing goes off |
+| Ruin the talk | In a public room it takes an account. In any: five seconds between; no links or numbers; the filter; Hide and Report on every line. Silenced covers reactions too | `talk`, `filter-closed`: the filter broken on purpose, and typing goes off |
 | Gang up to silence somebody | It takes a tenth of the room from different connections, ten minutes in; it's for this game; Undo is on the desk; and they don't know, so there's nothing to enjoy | `gang` |
 | Find out they're silenced | Only by looking from a second phone, which is silenced too | `silenced-same-bytes`: what the room sends a silenced phone and any other |
 
@@ -277,7 +413,7 @@ Nothing about a room. For slices 3, 4 and 8: `guest_links` (what it opens, who m
 when, ended) · `waiting_picks` (the token hashed, the link, the pick, the name, gone in 7 days) · `kept_nights` (an account's own souvenirs) ·
 `reports`.
 
-**A room keeps** who came (a name, an animal and a colour), the answers and the removed, in its own small store: until the night's over with no
+**A room keeps** who came (a name, an animal and a colour), the answers, a draft's teams and the removed, in its own small store: until the night's over with no
 account, eight days with one, then it's empty. Its letters aren't used again for 90 days, if a second person ever joined; otherwise straight away,
 so nobody can burn through them.
 
@@ -295,7 +431,9 @@ once the day's gone. ESPN's sizes and the 22 ms were measured here.
 - **A poor connection:** the page is one file and works before anything arrives. Joining says "Getting you in" while it's sending.
 - **No signal mid-call:** the dot goes grey, "No signal". The answer goes when it's back, if the call's still open, and is never counted late.
 - **A locked phone, a call, a closed tab:** the same letters on the same phone, back where the room is now. What went by cost nothing.
-- **The host's phone dies:** football settles itself to the final. A signed-in host picks it up on anything.
+- **The host's phone dies:** football settles itself to the final. "Who's here, and who isn't" says who has the room.
+- **Someone's phone dies in a draft:** in turns the computer takes theirs, from their own list first; in a blind one it fills the gaps at 0:00.
+- **ESPN's away before a draft:** it can't open, and says so. Away after, the points wait and catch up.
 - **The game's postponed:** no calls come; the lobby stays.
 
 ## Kept from the first plan (the user, 2026-12-13)
@@ -305,4 +443,4 @@ the early-access list, and so does the sign-up after it. A guest is tidied 30 da
 Nothing a guest does can spend a paid key.
 
 Changed since: a show's room can be watched together or each at your own pace (it was live only); a game on TV is always together; talk takes an
-account; an account is asked for after the first pick in a game; a room is outside our server altogether, so its people aren't rows to tidy.
+account in a public room; an account is asked for after the first pick in a game; a room is outside our server altogether, so its people aren't rows to tidy.

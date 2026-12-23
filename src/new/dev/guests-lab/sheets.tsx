@@ -3,8 +3,7 @@
 // The guests lab's sheets (docs/design-round/guests-shape.md): saving your name or your pick, and the few things a host needs when
 // somebody misbehaves. Local development only.
 import { useState, type ReactNode } from "react";
-import { ChevronRight, DoorClosed, EyeOff, Flag, MailCheck, MicOff } from "lucide-react";
-import { Pet } from "./pet";
+import { EyeOff, Flag, MailCheck, Users } from "lucide-react";
 import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
 import type { Guest } from "./night";
@@ -85,64 +84,6 @@ export function Save({ state, title, line, name, lead, not = "Not now", open = t
   );
 }
 
-/** One of them, from the host's list: quieter first, then out. */
-export function Someone({ g }: { g: Guest }) {
-  const row = "nd-press flex min-h-[64px] w-full items-center gap-3.5 border-t border-border py-2 text-left first:border-t-0";
-  return (
-    <Sheet open onOpenChange={() => {}} title={g.name} subtitle="Here since the 1st quarter">
-      <div data-someone>
-        <button type="button" className={row}>
-          <MicOff className="size-6 flex-none text-muted-foreground" aria-hidden />
-          <span className="min-w-0 flex-1">
-            <b className="block text-body font-bold">Quiet them</b>
-            <span className="block text-body-small text-muted-foreground">No talking or reactions, and their name turns into Quick Otter. They can still play</span>
-          </span>
-        </button>
-        <button type="button" className={row}>
-          <DoorClosed className="size-6 flex-none text-live" aria-hidden />
-          <span className="min-w-0 flex-1">
-            <b className="block text-body font-bold text-live">Remove them</b>
-            <span className="block text-body-small text-muted-foreground">For the night. Coming back needs your yes</span>
-          </span>
-        </button>
-      </div>
-    </Sheet>
-  );
-}
-
-/** Everyone, from the host's chair; ending it is last. */
-export function People({ room, ending = false }: { room: Guest[]; ending?: boolean }) {
-  return (
-    <Sheet open onOpenChange={() => {}} title={`${room.length} here`} subtitle="Tap someone to quiet or remove them" foot={ending ? (
-      <div data-ending>
-        <p className="text-body font-bold">End it for all {room.length}?</p>
-        <p className="text-body-small text-muted-foreground">Everyone gets the table as it stands.</p>
-        <div className="mt-3 flex gap-2.5">
-          <Btn wide>Keep going</Btn>
-          <Btn wide className="text-live">End it</Btn>
-        </div>
-      </div>
-    ) : (
-      <button type="button" className="nd-press h-12 w-full text-row font-bold text-live">End it for everyone</button>
-    )}>
-      <ul data-people className="max-h-[46svh] overflow-y-auto">
-        {room
-          .filter((g) => g.id !== "g:sam")
-          .slice(0, 14)
-          .map((g) => (
-            <li key={g.id} className="border-t border-border first:border-t-0">
-              <button type="button" className="nd-press flex h-[52px] w-full items-center gap-3 text-left">
-                <Pet id={g.id} name={g.name} size={30} />
-                <b className="type-row min-w-0 flex-1 truncate">{g.name}</b>
-                <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
-              </button>
-            </li>
-          ))}
-      </ul>
-    </Sheet>
-  );
-}
-
 /** A line in the talk, tapped, by anyone: gone for you, or told to us. */
 export function Line({ g, open: pub = false, text = "They always run it here" }: { g: Guest; /** A public room: there's no host to tell. */ open?: boolean; text?: string }) {
   const row = "nd-press flex min-h-[64px] w-full items-center gap-3.5 border-t border-border py-2 text-left first:border-t-0";
@@ -152,7 +93,7 @@ export function Line({ g, open: pub = false, text = "They always run it here" }:
         <button type="button" className={row}>
           <EyeOff className="size-6 flex-none text-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1">
-            <b className="block text-body font-bold">Hide them</b>
+            <b className="block text-body font-bold">Hide what they say</b>
             <span className="block text-body-small text-muted-foreground">Only for you, all night</span>
           </span>
         </button>
@@ -160,9 +101,18 @@ export function Line({ g, open: pub = false, text = "They always run it here" }:
           <Flag className="size-6 flex-none text-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1">
             <b className="block text-body font-bold">Report this</b>
-            <span className="block text-body-small text-muted-foreground">{pub ? "To us. A few reports take it down" : "To Sam, and to us"}</span>
+            <span className="block text-body-small text-muted-foreground">{pub ? "To us" : "To Sam, and to us"}</span>
           </span>
         </button>
+        {!pub && (
+          <button type="button" className={row}>
+            <Users className="size-6 flex-none text-muted-foreground" aria-hidden />
+            <span className="min-w-0 flex-1">
+              <b className="block text-body font-bold">Ask the room to remove {g.name}</b>
+              <span className="block text-body-small text-muted-foreground">With this line shown</span>
+            </span>
+          </button>
+        )}
       </div>
     </Sheet>
   );

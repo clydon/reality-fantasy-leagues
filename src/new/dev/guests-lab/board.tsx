@@ -1,67 +1,57 @@
 "use client";
 
-// A public room's board (docs/design-round/guests-shape.md, "Public rooms"): what's happening in the game and what people say about it, in one
-// column. Anyone can say one of the ready lines, fitted to the moment; the same line from many people is one row that counts them. Typing
-// takes an account. With few people talking the plays fill it; a busy minute keeps only the ones that scored. Local development only.
+// A public room's board (docs/design-round/guests-shape.md, "Public rooms"): what's happening in the game and what the room does about it, in one
+// column. Everyone can react to a play: many people's are one row under it that counts them. A call that's settled says how many had it. Typing
+// takes an account, and nothing's ever said for anyone (the user, 2026-12-22: ready-made lines "should stay out"). Local development only.
 import { useMemo } from "react";
-import { X } from "lucide-react";
+import { Check } from "lucide-react";
 import { TeamMark } from "../../sports/parts";
+import { makeWords } from "@/lib/sports/make-game";
+import { viewOf } from "@/lib/sports/call-view";
 import { Pet } from "./pet";
 import { Bar, Fit, useFilm } from "./room";
-import type { Guest, Night } from "./night";
+import { answersOf, tableAt, type Guest, type Night } from "./night";
 
-/** The ready lines: what people say out loud at a game, by the moment. Nothing in them can be aimed at anyone. */
-const SAY = {
-  score: ["Let’s go", "Oh come on", "I called it", "Too easy"],
-  punt: ["Punt again?", "Just run it", "Where’s the offense", "Oh come on"],
-  slow: ["Who’s everyone got?", "Just run it", "Wake me in the 4th", "Here we go"],
-  close: ["This is going to the wire", "I can’t watch", "Here we go", "Oh come on"],
-  show: ["No way", "Play the idol", "They have no idea", "I called it"],
-} as const;
-export type Moment = keyof typeof SAY;
+export const CHEERS = ["👏", "😮", "😂"];
+/** How many of each, by CHEERS' order. */
+type Cheers = [number, number, number];
+type Item = { at: number } & ({ kind: "play"; i: number; cheers?: Cheers } | { kind: "said"; who: number; text: string } | { kind: "came"; k: number } | { kind: "leads"; k: number } | { kind: "note"; text: string });
 
-type Item = { at: number } & ({ kind: "play"; i: number } | { kind: "same"; words: string; n: number; from: number } | { kind: "said"; who: number; text: string } | { kind: "note"; text: string });
-
-/** A touchdown with fifty people in, and what they say in the ten seconds after it. */
+/** A touchdown with fifty people in, a dozen of them signed in, and the ten seconds after it. */
 const BUSY: Item[] = [
-  { at: -5000, kind: "said", who: 4, text: "They have to stop this one" },
-  { at: -4000, kind: "same", words: "Here we go", n: 7, from: 3 },
+  { at: -5000, kind: "play", i: 98 },
+  { at: -4000, kind: "said", who: 4, text: "They have to stop this one" },
+  { at: -3500, kind: "play", i: 101, cheers: [4, 7, 0] },
   { at: -3000, kind: "said", who: 9, text: "Watch the left side" },
-  { at: 700, kind: "play", i: 102 },
-  { at: 1100, kind: "same", words: "Let’s go", n: 23, from: 6 },
-  { at: 1900, kind: "same", words: "Oh come on", n: 11, from: 20 },
+  { at: 700, kind: "play", i: 102, cheers: [31, 12, 3] },
   { at: 3000, kind: "said", who: 9, text: "LEFT SIDE" },
   { at: 4300, kind: "said", who: 2, text: "And then he misses the extra point" },
-  { at: 5200, kind: "same", words: "I called it", n: 6, from: 31 },
   { at: 6600, kind: "said", who: 12, text: "That could matter later" },
 ];
+/** The same room with nothing much going on. */
+const QUIET: Item[] = [
+  { at: -9000, kind: "play", i: 53, cheers: [22, 6, 1] },
+  { at: -8500, kind: "came", k: 1 },
+  { at: -8400, kind: "leads", k: 2 },
+  { at: -8000, kind: "play", i: 56 },
+  { at: -7000, kind: "play", i: 57 },
+  { at: -6000, kind: "play", i: 59, cheers: [0, 5, 0] },
+  { at: -5500, kind: "said", who: 6, text: "He’s been open all night and they won’t throw it" },
+  { at: -5000, kind: "play", i: 60 },
+  { at: -4000, kind: "play", i: 61 },
+  { at: -3000, kind: "play", i: 62, cheers: [2, 0, 0] },
+];
 /** Three people in the 2nd quarter. */
-const DEAD: Item[] = [
-  ...[44, 45, 46, 47, 48].map((i): Item => ({ at: -9000 + i, kind: "play", i })),
-  { at: -8000, kind: "same", words: "Who’s everyone got?", n: 2, from: 1 },
-  { at: -7000, kind: "play", i: 49 },
-  { at: -6000, kind: "play", i: 50 },
-];
-const JOINED: Item[] = [...DEAD.slice(2), { at: -100, kind: "note", text: "Another room joined yours. 31 of you now" }, { at: -50, kind: "same", words: "Here we go", n: 5, from: 8 }];
-const SHOW: Item[] = [
-  { at: -9, kind: "said", who: 4, text: "Nobody trusts anybody at this point" },
-  { at: -8, kind: "same", words: "They have no idea", n: 14, from: 3 },
-  { at: -7, kind: "said", who: 9, text: "That was a lot of whispering for one beach" },
-  { at: -6, kind: "same", words: "Play the idol", n: 19, from: 12 },
-  { at: -5, kind: "said", who: 2, text: "Ad break. Back in 3" },
-  { at: -4, kind: "same", words: "No way", n: 27, from: 20 },
-];
+const DEAD: Item[] = [...[45, 46, 47, 48].map((i): Item => ({ at: -9000 + i, kind: "play", i })), { at: -8000, kind: "play", i: 49, cheers: [1, 0, 0] }, { at: -7000, kind: "play", i: 50 }, { at: -6000, kind: "play", i: 51 }, { at: -5000, kind: "play", i: 52, cheers: [2, 0, 0] }];
+const JOINED: Item[] = [...DEAD.slice(3), { at: -100, kind: "note", text: "Another room joined yours. 31 of you now" }];
 /** Walking in on the 3rd quarter. */
 const NOW: Item[] = [
-  { at: -9, kind: "play", i: 97 },
-  { at: -8, kind: "said", who: 4, text: "They can’t cover him" },
+  { at: -9, kind: "play", i: 97, cheers: [0, 9, 2] },
   { at: -7, kind: "play", i: 98 },
-  { at: -6, kind: "same", words: "Oh come on", n: 9, from: 5 },
-  { at: -5, kind: "play", i: 101 },
-  { at: -4, kind: "same", words: "Here we go", n: 12, from: 14 },
-  { at: -3, kind: "said", who: 9, text: "Watch the left side" },
+  { at: -6, kind: "said", who: 4, text: "They have to stop this one" },
+  { at: -5, kind: "play", i: 101, cheers: [4, 7, 0] },
 ];
-const SCRIPT = { now: NOW, busy: BUSY, dead: DEAD, joined: JOINED, show: SHOW };
+const SCRIPT = { now: NOW, busy: BUSY, quiet: QUIET, dead: DEAD, joined: JOINED };
 export type Script = keyof typeof SCRIPT;
 
 const KIND: Record<string, string> = { rush: "Run", catch: "Pass", incomplete: "Incomplete", sack: "Sack", kickoff: "Kick", punt: "Punt", "no-play": "Penalty" };
@@ -95,41 +85,89 @@ function PlayLine({ night, i }: { night: Night; i: number }) {
   );
 }
 
-export function Board({ night, room, script, film = false, mine = null, onLine }: { night: Night; room: Guest[]; script: Script; film?: boolean; /** The ready line you've just said. */ mine?: string | null; onLine?: (g: Guest) => void }) {
+/** Everyone's reactions to one play, counted: whoever's first on the left, yours among them. */
+function Reacted({ cheers, faces, mine, you }: { cheers: Cheers; faces: Guest[]; mine: number | null; you: Guest }) {
+  const n = cheers.map((x, i) => x + (mine === i ? 1 : 0));
+  const total = n[0] + n[1] + n[2];
+  if (!total) return null;
+  return (
+    <li data-reacted={total} className="flex h-8 flex-none items-center gap-3 px-1 pl-3">
+      <span className="flex flex-none gap-0.5">
+        {[...(mine != null ? [you] : []), ...faces].slice(0, Math.min(5, total)).map((g) => (
+          <span key={g.id} className={`gl-land block ${g.you ? "relative z-10 rounded-[3px] outline-2 outline-foreground" : ""}`}>
+            <Pet id={g.id} size={20} />
+          </span>
+        ))}
+      </span>
+      {n.map(
+        (x, i) =>
+          x > 0 && (
+            <span key={i} className="flex items-center gap-1 text-body">
+              {CHEERS[i]}
+              <b key={x} className="type-num text-num-row gl-roll">
+                {x}
+              </b>
+            </span>
+          )
+      )}
+    </li>
+  );
+}
+
+/** A call that's just been settled, in what happened and how many had it: the room's own doing, never made up for it. */
+function Came({ night, room, k }: { night: Night; room: Guest[]; k: number }) {
+  const n = night.calls[k];
+  const c = useMemo(() => answersOf({ ...night, calls: night.calls.slice(0, k + 1) }, room)[k], [night, room, k]);
+  const had = c.answers.filter((a) => c.right?.includes(a.answer)).length;
+  const v = viewOf(n.make, n.at, night.plays, night.sides, night.people);
+  const you = c.answers.some((a) => a.you && c.right?.includes(a.answer));
+  return (
+    <li data-came-line className="flex flex-none items-center gap-2.5 rounded-[3px] bg-card px-3 py-2">
+      <Check className="size-5 flex-none text-good" strokeWidth={3} aria-hidden />
+      <span className="min-w-0 flex-1 leading-snug">
+        <span className="block text-body-small text-muted-foreground">{makeWords(night.league, n.make).sentence}</span>
+        <b className="text-row font-bold">
+          {v.answers.find((a) => a.value === n.answer)?.label}. {you ? `You and ${had - 1} others had it` : `${had} of ${c.answers.length} had it`}
+        </b>
+      </span>
+    </li>
+  );
+}
+function Leads({ night, room, k }: { night: Night; room: Guest[]; k: number }) {
+  const top = useMemo(() => tableAt(answersOf(night, room), k)[0], [night, room, k]);
+  return (
+    <li data-leads className="flex flex-none items-center gap-2.5 px-1 text-row">
+      <Pet id={top.who} size={24} />
+      <span>
+        <b className="font-bold">{top.name}</b> is in front, with <b className="type-num text-num-row">{top.bank}</b>
+      </span>
+    </li>
+  );
+}
+
+export function Board({ night, room, script, film = false, mine = null, onLine }: { night: Night; room: Guest[]; script: Script; film?: boolean; /** What you've just reacted with, to the last play. */ mine?: number | null; onLine?: (g: Guest) => void }) {
   const t = useFilm(film, 80);
   const now = film ? t : 60_000;
   const others = useMemo(() => room.filter((g) => !g.you), [room]);
   const you = room.find((g) => g.you)!;
   const items = SCRIPT[script].filter((x) => x.at <= now && (x.kind !== "said" || others.length > x.who));
-  const has = mine && items.some((x) => x.kind === "same" && x.words === mine);
-  const same = (words: string, n: number, faces: Guest[], yours: boolean) => (
-    <li key={words} data-same={words} className={`gl-in flex h-[42px] flex-none items-center gap-2.5 rounded-[3px] px-3 ${yours ? "chosen" : "bg-card"}`}>
-      <b className="flex-1 text-body font-bold">{words}</b>
-      <span className="flex flex-none -space-x-1.5">
-        {[...(yours ? [you] : []), ...faces].slice(0, 4).map((g) => (
-          <Pet key={g.id} id={g.id} size={22} />
-        ))}
-      </span>
-      <b key={n} className="type-num gl-20 gl-roll w-7 flex-none text-right leading-none">
-        {n + (yours ? 1 : 0)}
-      </b>
-    </li>
-  );
+  const last = items.findLast((x) => x.kind === "play");
   return (
     <ol data-board={script} className="absolute inset-0 flex flex-col justify-end gap-2 overflow-hidden px-3 pb-2.5 pt-3 [mask-image:linear-gradient(transparent,#000_24px)]">
       {items.map((x) => {
         const key = `${x.kind}${x.at}`;
-        if (x.kind === "play") return <PlayLine key={key} night={night} i={x.i} />;
+        if (x.kind === "play") {
+          const grown = (film && x.at > 0 ? (x.cheers ?? [0, 0, 0]).map((n) => Math.round(n * Math.min(1, Math.max(0, now - x.at - 300) / 3200))) : (x.cheers ?? [0, 0, 0])) as Cheers;
+          return [<PlayLine key={key} night={night} i={x.i} />, <Reacted key={`${key}r`} cheers={grown} mine={x === last ? mine : null} you={you} faces={[0, 1, 2, 3, 4].map((i) => others[(x.i * 3 + i * 5) % others.length]).filter((g, i, a) => g && a.indexOf(g) === i)} />];
+        }
+        if (x.kind === "came") return <Came key={key} night={night} room={room} k={x.k} />;
+        if (x.kind === "leads") return <Leads key={key} night={night} room={room} k={x.k} />;
         if (x.kind === "note")
           return (
             <li key={key} className="flex-none py-1 text-center text-body-small font-bold">
               {x.text}
             </li>
           );
-        if (x.kind === "same") {
-          const n = film && x.at > 0 ? Math.min(x.n, 1 + Math.floor(((now - x.at) / 2600) * x.n)) : x.n;
-          return same(x.words, n, Array.from({ length: Math.min(4, n) }, (_, i) => others[(x.from + i) % others.length]).filter((g, i, a) => a.indexOf(g) === i), mine === x.words);
-        }
         const g = others[x.who];
         return (
           <li key={key} className="gl-in flex-none">
@@ -143,35 +181,22 @@ export function Board({ night, room, script, film = false, mine = null, onLine }
           </li>
         );
       })}
-      {mine && !has && same(mine, 0, [], true)}
     </ol>
   );
 }
 
-const CHEERS = ["👏", "😮", "😂"];
-/** What you can say: the ready lines for this moment, a tap each; the three reactions; and the field, for whoever's signed in. */
-export function Say({ moment, onSay, signed = false }: { moment: Moment; onSay?: (words: string) => void; signed?: boolean }) {
+/** What you can do about it: react to the last play, or type, once you're signed in. */
+export function Say({ onReact, signed = false }: { onReact?: (i: number) => void; signed?: boolean }) {
   return (
-    <div data-say={moment} className="relative z-20 flex-none border-t border-border bg-background pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2">
-      <ul className="flex gap-1.5 overflow-x-auto px-3 [scrollbar-width:none]">
-        {SAY[moment].map((w) => (
-          <li key={w} className="flex-none">
-            <button type="button" data-say-line={w} onClick={() => onSay?.(w)} className="nd-press h-11 whitespace-nowrap rounded-[3px] bg-card px-3.5 text-body font-bold">
-              {w}
-            </button>
-          </li>
-        ))}
-      </ul>
-      <div className="mt-1.5 flex items-center gap-1 px-3">
-        <button type="button" data-talk={signed ? "open" : "locked"} className="h-11 min-w-0 flex-1 rounded-[3px] px-3.5 text-left text-body text-muted-foreground outline-1 -outline-offset-1 outline-edge">
-          {signed ? "Say something" : "Sign in to type"}
+    <div data-say className="relative z-20 flex flex-none items-center gap-1 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2">
+      <button type="button" data-talk={signed ? "open" : "locked"} className="h-11 min-w-0 flex-1 rounded-[3px] px-3.5 text-left text-body text-muted-foreground outline-1 -outline-offset-1 outline-edge">
+        {signed ? "Say something" : "Sign in to type"}
+      </button>
+      {CHEERS.map((x, i) => (
+        <button key={x} type="button" data-react={x} aria-label={`React ${x} to the last play`} onClick={() => onReact?.(i)} className="nd-press gl-26 grid h-12 w-[52px] place-items-center">
+          {x}
         </button>
-        {CHEERS.map((x) => (
-          <button key={x} type="button" aria-label={`React ${x}`} className="nd-press gl-22 grid size-11 place-items-center">
-            {x}
-          </button>
-        ))}
-      </div>
+      ))}
     </div>
   );
 }
@@ -195,32 +220,5 @@ export function ShowGate() {
         <span className="text-body-small text-white/85">Start a room of your own, from the beginning</span>
       </button>
     </main>
-  );
-}
-
-/** What a show's public room would be before its calls exist: the board, and nothing to play. */
-export function ShowRoom({ night, room }: { night: Night; room: Guest[] }) {
-  return (
-    <div data-show-room className="dark absolute inset-0 flex flex-col overflow-hidden bg-[#0b0a10] text-foreground">
-      <header className="relative isolate flex h-[150px] flex-none items-end gap-3 overflow-hidden px-4 pb-3">
-        {/* eslint-disable-next-line @next/next/no-img-element -- the lab's local pictures */}
-        <img src={ART} alt="" className="absolute inset-0 -z-10 size-full object-cover object-[50%_18%]" />
-        <span aria-hidden className="absolute inset-0 -z-10 block bg-[linear-gradient(180deg,rgba(6,8,12,.3),rgba(11,10,16,.95))]" />
-        <span className="min-w-0 flex-1">
-          <b className="type-title gl-34 block">Survivor</b>
-          <span className="mt-1 flex items-center gap-2 text-body font-semibold">
-            <i aria-hidden className="size-2 rounded-full bg-live" />
-            Episode 13, 22 minutes in, {room.length} here
-          </span>
-        </span>
-        <button type="button" aria-label="Leave" className="absolute left-4 top-3 grid size-11 place-items-center rounded-full bg-[#06080c]/70">
-          <X className="size-5" aria-hidden />
-        </button>
-      </header>
-      <div className="relative min-h-0 flex-1">
-        <Board night={night} room={room} script="show" />
-      </div>
-      <Say moment="show" />
-    </div>
   );
 }

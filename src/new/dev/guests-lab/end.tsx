@@ -108,7 +108,7 @@ function YourNight({ night, room, calls, me }: { night: Night; room: Guest[]; ca
     <section data-your-night className="px-4 pb-14 pt-12">
       <h2 className="type-title gl-44">Your night</h2>
       <p className="gl-20 mt-2 font-semibold">
-        {me.right} of {me.of} calls right
+        {me.right} of {me.of} right
       </p>
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-4 block w-full" role="img" aria-label={`Your points after each of ${calls.length} calls, from 200 to ${end.bank}. The middle of the room ended on ${end.mid}`}>
         <path d={line("mid")} fill="none" stroke="rgba(255,255,255,.42)" strokeWidth="1.5" />

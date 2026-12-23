@@ -4,7 +4,7 @@
 // chips, the chat's lines), with what a crowd changes: everyone's answer is where the seam stops, and the table is the top five and the
 // people round you. Local development only.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Check, ChevronRight, Eye, EyeOff, Lock, LockOpen, Send, X } from "lucide-react";
+import { Check, ChevronRight, Eye, EyeOff, Send, X } from "lucide-react";
 import { TAP, winOf, type NightRow, type PointCall } from "@/lib/sports/call-points";
 import { resultOf, standingOf, viewOf } from "@/lib/sports/call-view";
 import { Pet } from "./pet";
@@ -16,6 +16,9 @@ import { FootballLog } from "../../sports/play-log";
 import { TeamMark } from "../../sports/parts";
 import { Big, Mark, Pair, TimeLeft, Tray, kindOf } from "../../sports/midgame/parts";
 import { useFilm } from "./room";
+import { CHEERS } from "./board";
+import { YourTeam } from "./drafting";
+import { hereOf, paidInto, seenOf, type DraftRow } from "./games";
 import { isBot, ordinal, tableAt, type Guest, type Night } from "./night";
 
 const SLANT = "polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)";
@@ -27,7 +30,7 @@ export type Phase = "watch" | "ask" | "mine" | "closed" | "result";
 /** How long each lasts in the film of a call. */
 const FILM: [Phase, number][] = [["watch", 900], ["ask", 2600], ["mine", 2400], ["closed", 3000], ["result", 4600]];
 
-export function Play({ night, room, calls, k, phase: still, at, film = false, host = false, signal = true, code = null, strangers = false, board, say, audience = false, replay = false, said = null, talk = "locked", onTalk, onPeople, onTable, note }: { /** This many plays in, before any call (the kickoff). */ at?: number; night: Night; room: Guest[]; calls: PointCall[]; /** Which of the night's calls. */ k: number; phase: Phase; film?: boolean; host?: boolean; signal?: boolean; /** The room's four letters, for telling whoever's beside you. */ code?: string | null; /** Nobody here knows anybody: no talk, the plays instead. */ strangers?: boolean; /** A public room's board and what you can say on it, in place of the plays and the three reactions. */ board?: ReactNode; say?: ReactNode; /** Past the room's limit: your own count, and no place in the table. */ audience?: boolean; /** A game that's over, its plays given out again a few seconds apart. */ replay?: boolean; /** A line over the chat ("You're back"). */ said?: string | null; talk?: "locked" | "open"; onTalk?: () => void; onPeople?: () => void; onTable?: () => void; note?: ReactNode }) {
+export function Play({ night, room, calls, k, phase: still, at, film = false, host = false, signal = true, code = null, strangers = false, board, say, audience = false, replay = false, said = null, talk = "open", onTalk, onPeople, onTable, note, draft = null, card, over = false, gone = [], fresh = false }: { /** Taken out: still in the table, not in the room. */ gone?: string[]; /** You've only just come in: 200 and no place yet. */ fresh?: boolean; /** The game's done. */ over?: boolean; /** The draft as it stands, where there is one. */ draft?: DraftRow[] | null; /** Said to everyone, over the talk. */ card?: ReactNode; /** This many plays in, before any call (the kickoff). */ at?: number; night: Night; room: Guest[]; calls: PointCall[]; /** Which of the night's calls. */ k: number; phase: Phase; film?: boolean; host?: boolean; signal?: boolean; /** The room's four letters, for telling whoever's beside you. */ code?: string | null; /** Nobody here knows anybody: no talk, the plays instead. */ strangers?: boolean; /** A public room's board and what you can say on it, in place of the plays and the three reactions. */ board?: ReactNode; say?: ReactNode; /** Past the room's limit: your own count, and no place in the table. */ audience?: boolean; /** A game that's over, its plays given out again a few seconds apart. */ replay?: boolean; /** A line over the chat ("You're back"). */ said?: string | null; talk?: "locked" | "open"; onTalk?: () => void; onPeople?: () => void; onTable?: () => void; note?: ReactNode }) {
   const t = useFilm(film);
   const phase = useMemo(() => {
     if (!film) return still;
@@ -39,13 +42,17 @@ export function Play({ night, room, calls, k, phase: still, at, film = false, ho
   const call = calls[k];
   const you = room.find((g) => g.you)!;
   const settled = phase === "result";
-  const plays = night.plays.slice(0, at ?? (settled ? c.j : c.i) + 1);
+  const plays = over ? night.plays : night.plays.slice(0, at ?? (settled ? c.j : c.i) + 1);
   const last = plays[plays.length - 1];
-  const table = useMemo(() => tableAt(calls, at ? 0 : settled ? k + 1 : k), [calls, k, settled, at]);
-  const me = table.find((r) => r.you) ?? null;
+  const asked = useMemo(() => tableAt(calls, over ? calls.length : at ? 0 : settled ? k + 1 : k), [calls, k, settled, at, over]);
+  const table = over && draft ? paidInto(asked, draft) : asked;
+  const me = fresh ? null : (table.find((r) => r.you) ?? null);
   const lead = table[0] ?? null;
+  const here = hereOf(room.filter((g) => !gone.includes(g.id)));
+  const lost = room.filter((g) => seenOf(g).line === "lost").length;
+  const team = draft?.find((r) => r.who === you.id) ?? null;
   const [away, home] = night.sides;
-  const where = `${ordinal(last.period)} · ${last.clock ?? ""}`;
+  const where = over ? "Final" : `${ordinal(last.period)} · ${last.clock ?? ""}`;
   return (
     <div role="dialog" aria-label="The game" data-watch-along data-play={phase} className="dark absolute inset-0 flex flex-col overflow-hidden bg-[#0b0a10] text-foreground">
       <header className="grid grid-cols-[44px_1fr_auto] items-center gap-2 px-4 pt-2.5">
@@ -61,8 +68,8 @@ export function Play({ night, room, calls, k, phase: still, at, film = false, ho
         <span className="text-right">
           <b className="type-caption gl-17 block leading-tight">{where}</b>
           <small className="flex items-center justify-end gap-1.5 text-detail text-muted-foreground">
-            {!replay && <i aria-hidden className={`size-2 rounded-full ${signal ? "bg-live" : "bg-edge"}`} />}
-            {replay ? "Played back" : signal ? "Live" : "No signal"}
+            {!replay && !over && <i aria-hidden className={`size-2 rounded-full ${signal ? "bg-live" : "bg-edge"}`} />}
+            {over ? "" : replay ? "Played back" : signal ? "Live" : "No signal"}
             {code && <Code code={code} />}
           </small>
         </span>
@@ -70,14 +77,15 @@ export function Play({ night, room, calls, k, phase: still, at, film = false, ho
       {host && (
         <div className="mx-4 mt-2 flex h-11 flex-none items-center gap-2 rounded-[4px] bg-card pl-3" data-host-bar>
           <button type="button" onClick={onPeople} className="nd-press flex h-11 min-w-0 flex-1 items-center gap-1 text-left text-row font-bold">
-            {room.length} here
+            {here} here
+            {lost > 0 && <span className="font-semibold text-muted-foreground">{lost} lost connection</span>}
             <ChevronRight className="size-4 text-muted-foreground" aria-hidden />
           </button>
-          <Door />
         </div>
       )}
       {/* You in this room: your points, your place, and the way to the table. */}
-      <button type="button" data-you-bar onClick={onTable} className="nd-press mx-4 mt-2 flex h-[52px] flex-none items-center gap-2.5 rounded-[4px] bg-card px-3 text-left">
+      <button type="button" data-you-bar onClick={onTable} className="nd-press mx-4 mt-2 block flex-none rounded-[4px] bg-card text-left">
+        <span className="flex h-[52px] items-center gap-2.5 px-3">
         <span className="rounded-[3px] outline-2 outline-offset-1 outline-foreground">
           <Pet id={you.id} name={you.name} size={28} />
         </span>
@@ -86,13 +94,15 @@ export function Play({ night, room, calls, k, phase: still, at, film = false, ho
           {me?.bank ?? 200}
         </b>
         <span className="min-w-0 flex-1 truncate text-row font-semibold text-muted-foreground">{me?.place ? `${ordinal(me.place)} of ${room.length}` : audience ? "points, in Sam’s audience" : room.some((g) => isBot(g.id)) ? "points" : `points, ${room.length} playing`}</span>
-        {lead?.place && !lead.you && (
+        {lead?.place && !lead.you && !fresh && (
           <span className="flex flex-none items-center gap-1.5 text-body-small font-semibold text-muted-foreground">
             <Pet id={lead.who} name={lead.name} size={22} />
             {lead.name} {lead.bank}
           </span>
         )}
         <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
+        </span>
+        {team && <YourTeam row={team} of={draft!.length} night={night} />}
       </button>
       <div className="mt-1.5 flex-none [&>section]:mt-0">
         <SpotStrip sides={night.sides} plays={plays} lines={{}} people={night.people} />
@@ -108,6 +118,7 @@ export function Play({ night, room, calls, k, phase: still, at, film = false, ho
             <div className="relative min-h-0 flex-1">{board}</div>
           </div>
         ) : strangers ? <Plays night={night} upTo={plays.length} under={phase !== "watch"} live={!replay} note={note} /> : <Talk room={room} said={said} where={`${last.clock ?? ""}`} lines={at ? 1 : LINES.length} />}
+        {card}
       </div>
       {say ? say : strangers ? <Reactions /> : <Composer talk={talk} onTalk={onTalk} />}
     </div>
@@ -147,16 +158,6 @@ function Reactions() {
         </button>
       ))}
     </div>
-  );
-}
-
-function Door() {
-  const [locked, setLocked] = useState(false);
-  return (
-    <button type="button" aria-pressed={locked} onClick={() => setLocked(!locked)} className="nd-press flex h-11 flex-none items-center gap-1.5 px-3 text-body-small font-bold">
-      {locked ? <Lock className="size-4" aria-hidden /> : <LockOpen className="size-4" aria-hidden />}
-      {locked ? "Door’s locked" : "Lock the door"}
-    </button>
   );
 }
 
@@ -341,13 +342,12 @@ const clockOf = (now: string, back: number) => {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
 };
 
-const CHEERS = ["👏", "😮", "😂"];
-/** What you say. In a public room that takes an account, and the field is the way to one; everyone has the three reactions. */
+/** What you say. In a friends' room anyone types; the host can keep it to whoever's signed in, and then the field is the way to that. */
 function Composer({ talk, onTalk }: { talk: "locked" | "open"; onTalk?: () => void }) {
   return (
     <div className="relative z-20 flex flex-none items-center gap-1 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2">
       <button type="button" data-talk={talk} onClick={onTalk} className="h-11 min-w-0 flex-1 rounded-full bg-card px-4 text-left text-body text-muted-foreground">
-        {talk === "locked" ? "Sign in to talk" : "Say something"}
+        {talk === "locked" ? "Sign in to type" : "Say something"}
       </button>
       {CHEERS.map((x) => (
         <button key={x} type="button" aria-label={`React ${x}`} className="nd-press gl-22 grid size-11 place-items-center rounded-full">
@@ -366,7 +366,7 @@ function Composer({ talk, onTalk }: { talk: "locked" | "open"; onTalk?: () => vo
 // ---- the table ----
 
 /** The night's table: everyone up to a dozen; past that the top five, and you with whoever's just above and below. */
-export function RoomTable({ rows }: { rows: NightRow[] }) {
+export function RoomTable({ rows, notes }: { rows: NightRow[]; /** What to say of each in place of how many they had right: their draft. */ notes?: Map<string, string> }) {
   const at = rows.findIndex((r) => r.you);
   const small = rows.length <= CROWD;
   const top = small ? rows : rows.slice(0, 5);
@@ -376,7 +376,7 @@ export function RoomTable({ rows }: { rows: NightRow[] }) {
       <span className="type-num w-7 flex-none text-num-row text-muted-foreground">{r.place}</span>
       <Pet id={r.who} name={r.name} size={26} />
       <b className={`type-row min-w-0 flex-1 truncate ${r.you ? "font-extrabold" : ""}`}>{r.you ? "You" : r.name}</b>
-      <small className="type-small flex-none tabular-nums text-muted-foreground">{r.of ? `${r.right} of ${r.of} right` : ""}</small>
+      <small className="type-small flex-none tabular-nums text-muted-foreground">{notes ? notes.get(r.who) : r.of ? `${r.right} of ${r.of} right` : ""}</small>
       <b className={`type-num gl-22 w-12 flex-none text-right leading-none ${r.place === 1 || r.you ? "" : "text-muted-foreground"}`}>{r.bank}</b>
     </li>
   );

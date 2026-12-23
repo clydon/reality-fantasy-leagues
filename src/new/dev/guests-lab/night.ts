@@ -19,12 +19,28 @@ export interface NightCall {
   j: number;
   answer: string | "off";
 }
+/** Somebody a draft can take: what they make a game this season before tonight, and what they have after each of its plays. */
+export interface Drafted {
+  id: string;
+  name: string;
+  full: string;
+  number: string | null;
+  pos: string;
+  side: 0 | 1;
+  photo: string | null;
+  avg: number;
+  by: number[];
+}
 export interface Night {
   league: string;
   plays: Play[];
   sides: Side[];
   people: Record<string, BoxPerson>;
   calls: NightCall[];
+  /** Who a draft on it is from, the most a game first (night/route.ts poolOf). */
+  pool: Drafted[];
+  /** The book's total before it began. */
+  total: number | null;
   /** The best question there is the moment someone walks in on the 3rd quarter (call-prompt.ts bestCalls). */
   drop: NightCall | null;
 }
@@ -47,7 +63,7 @@ const NAMES = (
 const named = (i: number) => (i < NAMES.length ? NAMES[i] : `${NAMES[i % NAMES.length]}${1 + Math.floor(i / NAMES.length)}`);
 
 /** The same room every time: a small generator, seeded. */
-const seeded = (seed: number) => () => {
+export const seeded = (seed: number) => () => {
   seed = (seed * 1664525 + 1013904223) >>> 0;
   return seed / 2 ** 32;
 };
@@ -59,7 +75,6 @@ export function roomOf(n: number, asHost = false): Guest[] {
     { id: "g:you", name: "Theo", you: !asHost, side: 1 },
     { id: "g:sam", name: "Sam", you: asHost, side: 0 },
   ];
-  if (asHost) all.reverse();
   for (let i = 0; all.length < n; i++) all.push({ id: `g:${named(i).toLowerCase()}`, name: named(i), side: next() < 0.64 ? 1 : 0 });
   return all.slice(0, n);
 }
@@ -98,12 +113,12 @@ export function answersOf(night: Night, room: Guest[]): PointCall[] {
     const [a, b] = v.answers.map((x) => x.value);
     const answers: PointAnswer[] = [];
     for (const g of room) {
-      if (next() < 0.125 && !g.you) continue;
+      if (next() < 0.125 && g.id !== "g:you") continue;
       const p = (c.odds?.[a] ?? 50) / 100;
       const said = next() < p + (p - 0.5) * 0.9 ? a : b;
       const left = ledgerOf(calls, g.id).left;
       const want = SIZES[bold.get(g.id)! < 0.2 ? 0 : bold.get(g.id)! < 0.7 ? 1 : 2];
-      answers.push({ who: g.id, name: g.name, you: !!g.you, answer: said, bet: fits(g.you ? TAP : want, left), t: c.at + 6000 });
+      answers.push({ who: g.id, name: g.name, you: !!g.you, answer: said, bet: fits(g.id === "g:you" ? TAP : want, left), t: c.at + 6000 });
     }
     calls.push({ at: c.at, odds: c.odds, right: c.answer === "off" ? null : [c.answer], off: c.answer === "off", settled: night.plays[c.j]?.at ? Date.parse(night.plays[c.j].at!) : null, answers });
   }
