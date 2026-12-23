@@ -48,7 +48,7 @@ Eleven doors, seven tables. Nothing can be answered where it was said. The bell 
 
 - **Shows' Chat: 42 lines, ever.** 39 of them in October, one in December. **"… revealed Episode 5" is 79 more: two thirds of what's in Chat was
   written by the app.**
-- **Watch alongs: 17 lines, ever, all by one person, on four nights. Nobody else has heard one of them.**
+- **Watch alongs: 17 lines, ever, all by one person, on four nights.** Whether anybody else heard one can't be told: who opened a watch along isn't in the backup.
 - Of the 42, 26 had somebody else say something within a day, and 12 were an answer inside ten minutes. When someone's there, they do talk.
 - The most the couch has typed on one episode is seven lines.
 - **Six days of the server's log, one person signed in (a hint, no more; the structure audit's count): a show's Chat tab was never opened. Tonight was, 133 times, and Episodes 13.**
@@ -108,8 +108,8 @@ answers to tap; it may answer another line. That's all four of its parts.
    both at 41:20.
 3. **You hear a line when you've got to it.** Live: the couch's clock. Later: your clock. Never watched along: when you've said you've seen the episode.
 4. **For somebody who isn't there yet: who, never what, when or how many.** Nothing about it changes when more is said. The server sends no words, no count, no minute.
-5. **Somebody further on may talk to somebody behind,** and the box says who'll read it: "casey is on Episode 9". The app can't judge whether words give
-   something away. It can make sure you know who's listening.
+5. **Somebody further on may talk to somebody behind,** and the box says so first: "Don't give away Episode 10. Casey hasn't seen it". The app can't judge whether words give
+   something away. It can make sure you know who's listening. Said to the couch at large, a line waits for whoever's behind unless you say to show it now.
 6. **People first, Reddit folded** between them, as built. Reddit never leaves the watch along: it isn't in the episode's talk nor in Chat.
 7. **No ready-made lines.** The box is empty, and what's offered to start from is the *moment*, never the words.
 8. **A name on a line is somebody's to see,** by push if they're there, or waiting if they aren't.
@@ -146,7 +146,7 @@ They share the rules and the parts. They differ in one thing: **where the conver
   found in one look). One update fills the old ones in.
 - The index: `(couch_id, created_at desc)` for the couch's chat, `(couch_id, season_id, episode, at_ms)` for a night.
 - The watch along's 17 lines are copied in with their minute; it writes there from then on. `watch_reactions` is left alone for two releases, then goes.
-- **The danger is the 25 queries that read `chat_messages`** (unread counts, pushes, Home's feed, points, a game's end). A line with a minute mustn't come out of one that
+- **The danger is the 39 places, in 15 files, that read `chat_messages`** (unread counts, pushes, Home's feed, points, a game's end). A line with a minute mustn't come out of one that
   only knows the old lock. So the change starts with one reader (`src/lib/server/talk.ts`), the only file allowed to select its words, and a test that
   looks for any other, as `episode-notes.test.js` does.
 - `episode_gifs` stays a table (one each, changed in place, seen on every couch), and is *shown* as that person's line at the end. Polls the same.
@@ -191,13 +191,13 @@ Nothing new runs on a clock. No push is worked out in a loop over a night's line
 | By | What stops it |
 | --- | --- |
 | Typing about 12 in a watch along of 12 | rule 3: it's at its minute of 12 |
-| Typing about 12 on 9's page, from 12 | rule 5: the box says "casey is on Episode 9 and will read this". Not stopped: said |
+| Typing about 12 on 9's page, from 12 | rule 5: the box says "Don't give away Episode 10. Casey hasn't seen it". Not stopped: said |
 | Answering an old line on 9 with news from 12 | the same line over the box, since the answer lives at 9 |
 | A GIF of who won | a GIF is a line: held whole. Its title (the picture's own words, read out by a screen reader) isn't sent either |
 | A call's question, or a poll's answers | held as a line is; "riley's call" is all that shows, and only once you're there |
 | A name: calling yourself "Tom wins" | nothing stops a friend doing that. Names aren't checked today either |
-| A push on a locked phone | nothing about an episode you haven't seen is ever pushed, in any setting but "Every message", which says so when you turn it on |
-| How many wait, or at what minute | never sent, so a page can't leak it. Today's watch along does say "4 more wait past your 45:00": that goes |
+| A push on a locked phone | never the words. As today, "Skip possible spoilers" (what everyone starts on) sends nothing at all, and "Every message" says only that riley wrote something |
+| How many wait, or at what minute | never sent, so a page can't leak it. The watch along does say "4 more messages wait further on in the episode" (watch-along.tsx): that goes |
 | The order of the chat: a held night jumping to the top at 9:41 | a night stands at its airing, or at your last look if you've seen it. Held, it never moves |
 | Who's talking: "riley and casey", then "riley, casey and ten more" | names stop at two and "others". On a couch of twelve, "the couch" |
 | An answer to a line of yours, from further on | it lives at your line's moment, which you've reached, so you see it. The box told its writer so |

@@ -2,15 +2,15 @@
 
 // The talk round's parts, the same in all three ways (docs/design-round/talk/shape.md): a line, an answer under it, a moment with what was
 // said at it, a night as a card, a night you haven't seen, and the one box that says where your words will land. Local development only.
-import { ChevronDown, ChevronLeft, ChevronRight, CornerDownRight, Send, WifiOff, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, CornerDownRight, CornerUpLeft, Send, WifiOff, X } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { faceSrc } from "@/lib/faces";
 import { inkOf } from "../../games";
 import { threeOf, twoOf, whoTalked, type Part, type Said } from "./rules";
-import { clock, night, PEOPLE, SHOWS, TEAMS, type Case, type Line, type Moment, type Night, type PersonId, type ShowKey } from "./world";
+import { minuteOf, minutesIn, night, PEOPLE, SHOWS, TEAMS, type Case, type Line, type Moment, type Night, type PersonId, type ShowKey } from "./world";
 
 export type Way = "a" | "b" | "c";
-export type View = "live" | "later" | "episode" | "chat" | "home" | "push" | "bell" | "between";
+export type View = "live" | "later" | "episode" | "chat" | "home" | "push" | "bell" | "notes" | "between";
 /** What the box is about to say something to: a line, a moment, or a night as a whole. */
 export type Aim = { night: string; line?: Line; moment?: Moment };
 
@@ -108,16 +108,17 @@ export function SaidLine({ l, onAnswer, small, minute, lit }: { l: Line; onAnswe
   const wait = stateWords(l);
   return (
     <div id={`line-${l.id}`} data-line={l.id} className={`${l.fresh ? "motion-safe:animate-[chat-in_.24s_cubic-bezier(.16,1,.3,1)_both]" : ""} ${lit ? "tl-lit" : ""}`}>
-      <button type="button" onClick={onAnswer ? () => onAnswer(l) : undefined} disabled={!onAnswer} aria-label={`${nameOf(l.by, me)}: ${l.text}. Answer`} className="flex w-full items-start gap-2.5 py-1.5 text-left">
+      <button type="button" onClick={onAnswer ? () => onAnswer(l) : undefined} disabled={!onAnswer} aria-label={`${nameOf(l.by, me)}: ${l.text}. Answer`} className={`flex w-full items-start gap-2.5 text-left ${small ? "py-2" : "py-1.5"}`}>
         <Face id={l.by} size={small ? 20 : 24} />
         <span className="min-w-0 flex-1 text-row leading-[1.35] [overflow-wrap:anywhere]">
           <b className="mr-1.5 text-body-small font-bold" style={{ color: mine ? "#fff" : inkOf(PEOPLE[l.by].colour) }}>
             {nameOf(l.by, me)}
           </b>
           <span className="font-medium">{l.text}</span>
-          {minute && l.at != null && !wait && <span className="type-num ml-1.5 text-body-small text-muted-foreground">{clock(l.at)}</span>}
+          {minute && l.at != null && !wait && <span className="type-num ml-1.5 whitespace-nowrap text-body-small text-muted-foreground">{minuteOf(night(l.night), l.at)}</span>}
           {wait && <span className="ml-1.5 text-detail text-muted-foreground">{wait}</span>}
         </span>
+        {onAnswer && !mine && <CornerUpLeft className="mt-1 size-4 flex-none text-edge" aria-hidden />}
       </button>
       {!!Object.keys(l.emoji ?? {}).length && (
         <span className={`-mt-0.5 block pb-1 ${small ? "pl-[30px]" : "pl-[34px]"}`}>
@@ -149,19 +150,18 @@ export function Thread({ s, onAnswer, minute }: { s: Said; onAnswer?: (l: Line) 
 // ---------- a moment and its talk ----------
 
 export function Photo({ m, size = 46 }: { m: Moment; size?: number }) {
+  if (!m.photo) return null;
   return (
     <span className="relative block flex-none overflow-hidden rounded-[3px] bg-secondary" style={{ width: size, height: size }}>
-      {m.photo && (
-        // eslint-disable-next-line @next/next/no-img-element -- the season's own photo the app ships
-        <img src={m.photo} alt="" className="size-full object-cover object-[50%_18%]" />
-      )}
+      {/* eslint-disable-next-line @next/next/no-img-element -- the season's own photo the app ships */}
+      <img src={m.photo} alt="" className="size-full object-cover object-[50%_18%]" />
     </span>
   );
 }
 
 export function MomentHead({ m, points }: { m: Moment; points?: boolean }) {
   return (
-    <span className="flex min-h-[46px] items-center gap-3">
+    <span className={`flex items-center gap-3 ${m.photo ? "min-h-[46px]" : "min-h-8"}`}>
       <Photo m={m} />
       <span className="min-w-0 flex-1">
         <span className="type-row block">{m.name}</span>
@@ -187,10 +187,10 @@ export function NightPart({ p, onAnswer, points }: { p: Part; onAnswer: (l: Line
   const more = p.said.length - shown.length;
   return (
     <section data-part={p.key} data-said={p.said.length} className="rounded-[4px] bg-card px-3 pb-2 pt-3" style={{ "--tl-ground": "var(--card)" } as CSSProperties}>
-      {p.moment ? <MomentHead m={p.moment} points={points} /> : <p className="type-num text-row text-muted-foreground">{clock(p.at!)}</p>}
+      {p.moment ? <MomentHead m={p.moment} points={points} /> : <p className="type-small text-muted-foreground">{minutesIn(night(p.said[0].line.night), p.at!)}</p>}
       <div className={p.moment ? "mt-2" : "mt-0.5"}>
         {shown.map((s) => (
-          <Thread key={s.line.id} s={s} onAnswer={(l) => onAnswer(l, p.moment)} />
+          <Thread key={s.line.id} s={s} minute={!!p.moment && !p.moment.photo} onAnswer={(l) => onAnswer(l, p.moment)} />
         ))}
       </div>
       {more > 0 && (
@@ -236,8 +236,7 @@ export function After({ said, onAnswer }: { said: Said[]; onAnswer: (l: Line, m:
 
 // ---------- a night ----------
 
-export function Poster({ show, w = 40, dim }: { show: ShowKey; w?: number; dim?: boolean }) {
-  const h = Math.round(w * 1.4);
+export function Poster({ show, w = 40, h = Math.round(w * 1.4), dim }: { show: ShowKey; w?: number; h?: number; dim?: boolean }) {
   if (show === "patriots")
     return (
       <span className="flex flex-none overflow-hidden rounded-[3px]" style={{ width: w, height: h, opacity: dim ? 0.55 : 1 }}>
@@ -282,7 +281,7 @@ export function NightTop({ n, small, open }: { n: Night; small?: boolean; open?:
       )}
       <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(90deg,rgba(6,8,12,.86),rgba(6,8,12,.42)_62%,rgba(6,8,12,.2))]" />
       <span className="min-w-0 flex-1">
-        <span className="type-caption block truncate text-[22px] text-white">{n.ep == null ? n.title : way === "a" ? n.title : `${s.name} · Ep ${n.ep}`}</span>
+        <span className="type-caption block truncate text-num text-white">{n.ep == null ? n.title : way === "a" ? n.title : `${s.name} · Ep ${n.ep}`}</span>
         <span className="mt-1 block truncate text-body-small font-medium text-white/85">
           {n.day} · {who}
         </span>
@@ -303,15 +302,16 @@ export function TwoLines({ n, count = 2 }: { n: Night; count?: number }) {
         return (
           <span key={said.line.id} className="flex items-start gap-3 border-b border-border py-2.5 last:border-b-0">
             <span className="relative block flex-none pb-1 pr-1">
-              {moment?.photo ? <Photo m={moment} size={44} /> : <Face id={said.line.by} size={44} />}
-              {moment?.photo && <Face id={said.line.by} size={20} ring="var(--card)" className="!absolute bottom-0 right-0" />}
+              <Face id={said.line.by} size={44} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="type-row line-clamp-2 block [overflow-wrap:anywhere]">{said.line.text}</span>
-              <span className="type-small mt-0.5 block truncate text-muted-foreground">
-                {nameOf(said.line.by, me)}
-                {moment ? `, at ${moment.short}` : said.line.at != null ? `, ${clock(said.line.at)}` : ", after"}
+              <span className="type-small block truncate text-muted-foreground">
+                <b className="font-bold" style={{ color: said.line.by === me ? "#fff" : inkOf(PEOPLE[said.line.by].colour) }}>
+                  {nameOf(said.line.by, me)}
+                </b>
+                {n.show !== "patriots" && moment ? `, at ${moment.short}` : said.line.at != null ? `, ${minutesIn(n, said.line.at)}` : ", after"}
               </span>
+              <span className="type-row mt-0.5 line-clamp-2 block [overflow-wrap:anywhere]">{said.line.text}</span>
               {a && (
                 <span className="mt-1 flex items-center gap-1.5 text-body-small">
                   <CornerDownRight className="size-3.5 flex-none text-muted-foreground" aria-hidden />
@@ -320,6 +320,7 @@ export function TwoLines({ n, count = 2 }: { n: Night; count?: number }) {
                 </span>
               )}
             </span>
+            {moment?.photo && <Photo m={moment} size={36} />}
           </span>
         );
       })}
@@ -334,19 +335,20 @@ export const restOf = (n: Night, lines: Line[]) => {
 };
 
 /** A night you haven't seen: who, and nothing else. It never changes and never moves. */
-export function Held({ n, plain }: { n: Night; plain?: boolean }) {
-  const { me, lines, couch } = useLab();
+export function Held({ n, plain, name, here }: { n: Night; plain?: boolean; /** Off the show's own pages it says which show. */ name?: boolean; /** On that episode's own page. */ here?: boolean }) {
+  const { me, lines, couch, go } = useLab();
   const names = talkers(n, lines).filter((i) => i !== me).map((i) => PEOPLE[i].name);
   return (
-    <div data-held={n.key} className={`flex items-center gap-3 ${plain ? "py-3" : "px-1 py-1.5"}`}>
+    <button type="button" data-held={n.key} onClick={here ? undefined : () => go({ view: "episode", at: n.key, show: n.show, focus: null })} disabled={here} className={`flex w-full items-center gap-3 text-left ${plain ? "py-3" : "px-1 py-1.5"}`}>
       <Poster show={n.show} w={36} dim />
       <span className="min-w-0 flex-1">
         <span className="type-row block">
-          {whoTalked(names, couch.length)} talked about {n.show === "patriots" ? "the game" : n.title}
+          {whoTalked(names, couch.length)} talked about {n.show === "patriots" ? "the game" : name ? `${SHOWS[n.show].name}, ${n.title}` : n.title}
         </span>
-        <span className="type-small block text-muted-foreground">It’s here when you’ve seen it</span>
+        <span className="type-small block text-muted-foreground">{here ? "It’s here when you’ve seen it" : "It opens when you’ve seen it"}</span>
       </span>
-    </div>
+      {!here && <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />}
+    </button>
   );
 }
 
@@ -367,8 +369,8 @@ export function Loose({ l, tag, first = true }: { l: Line; tag?: string; first?:
                 {PEOPLE[l.by].name}
               </b>
             )}
-            {tag && <span className="truncate font-semibold text-foreground/80">{tag}</span>}
-            <span className="flex-none">{wait ?? l.when}</span>
+            {tag && <span className="truncate">{tag}</span>}
+            <span className="flex-none">{tag ? `· ${wait ?? l.when}` : (wait ?? l.when)}</span>
           </small>
         )}
         <span className="block text-row font-medium leading-[1.35] [overflow-wrap:anywhere]">{l.text}</span>
@@ -403,11 +405,12 @@ export function Box({
   minute,
   foot = 0,
   still,
+  loose,
 }: {
   aim: Aim;
   onAim: (a: Aim) => void;
   hint: string;
-  /** A way to change where it goes (the couch's chat: which show). */
+  /** Before it goes to everybody: whether it waits for somebody who isn't there yet. */
   where?: ReactNode;
   /** Beside the field (Score it, a game). */
   before?: ReactNode;
@@ -417,6 +420,8 @@ export function Box({
   /** What's under it (the tab bar). */
   foot?: number;
   still?: boolean;
+  /** Said to everybody, about nothing the app's been told: it doesn't claim to know what. */
+  loose?: boolean;
 }) {
   const { say, me, off, couch, react, seen } = useLab();
   const [text, setText] = useState("");
@@ -425,7 +430,7 @@ export function Box({
   const to = aim.line;
   // Somebody who's on this episode and not on the next: they'll read it, and it's you who knows more.
   const next = n.show === "survivor" ? night(`s${n.ep! + 1}`) : undefined;
-  const behind = !minute && next && seen(next, me) ? couch.filter((c) => c !== me && seen(n, c) && !seen(next, c)) : [];
+  const behind = !minute && !loose && next && seen(next, me) ? couch.filter((c) => c !== me && seen(n, c) && !seen(next, c)) : [];
   useEffect(() => {
     if (to && !still) field.current?.focus();
   }, [to, still]);
@@ -440,7 +445,7 @@ export function Box({
     <div data-box className="nd-fixed-x fixed z-20 border-t border-border bg-panel-menu/96 px-4 pt-2 backdrop-blur-[14px]" style={{ bottom: foot, paddingBottom: 10 }}>
       {off && (
         <p className="flex items-center gap-2 pb-2 text-body-small text-muted-foreground">
-          <WifiOff className="size-4" aria-hidden /> No signal. What you say is kept, and goes at the minute you said it
+          <WifiOff className="size-4" aria-hidden /> No signal. It goes when you’re back, at the minute you said it
         </p>
       )}
       {(to || aim.moment) && (
@@ -458,7 +463,7 @@ export function Box({
       {to && to.by !== me && (
         <div className="-mx-1 flex justify-between pb-2">
           {QUICK.map((e) => (
-            <button key={e} type="button" aria-label={`${e} on what ${PEOPLE[to.by].name} said`} aria-pressed={!!to.emoji?.[e]?.includes(me)} onClick={() => { react(to.id, e); onAim({ night: aim.night }); }} className="nd-press grid h-11 flex-1 place-items-center text-[22px]">
+            <button key={e} type="button" aria-label={`${e} on what ${PEOPLE[to.by].name} said`} aria-pressed={!!to.emoji?.[e]?.includes(me)} onClick={() => { react(to.id, e); onAim({ night: aim.night }); }} className="nd-press grid h-11 flex-1 place-items-center text-num">
               {e}
             </button>
           ))}
@@ -467,7 +472,7 @@ export function Box({
       {!to && where}
       {behind.length > 0 && (
         <p data-behind className="pb-2 text-body-small text-muted-foreground">
-          <b className="font-bold text-foreground">{list(behind.map((b) => PEOPLE[b].name))}</b> {behind.length > 1 ? "read" : "reads"} this, and {behind.length > 1 ? "haven’t" : "hasn’t"} seen Episode {n.ep! + 1}
+          <b className="font-bold text-foreground">Don’t give away Episode {n.ep! + 1}.</b> {list(behind.map((b) => PEOPLE[b].name))} {behind.length > 1 ? "haven’t" : "hasn’t"} seen it
         </p>
       )}
       <form
@@ -479,7 +484,7 @@ export function Box({
       >
         {before}
         <span className="flex h-[46px] min-w-0 flex-1 items-center rounded-[4px] bg-card pl-3 outline-1 -outline-offset-1 outline-input focus-within:outline-foreground">
-          <input ref={field} value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="send" placeholder={to ? `Say it to ${to.by === me ? "them" : PEOPLE[to.by].name}` : hint} aria-label={hint} className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground" />
+          <input ref={field} value={text} onChange={(e) => setText(e.target.value)} enterKeyHint="send" placeholder={to ? "Everybody sees your answer" : hint} aria-label={hint} className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground" />
           {!minute && !text && (
             <button type="button" className="type-caption h-full px-3 text-body-small text-foreground/85">
               GIF
@@ -502,9 +507,11 @@ export function ShowBar({ show, sub }: { show: ShowKey; sub?: ReactNode }) {
   const { go } = useLab();
   const s = SHOWS[show];
   return (
-    <header className="sticky top-0 z-20 isolate overflow-hidden border-b-[3px]" style={{ borderColor: s.light, background: "#0b0e15" }}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- the lab's local picture */}
-      <img src={s.back} alt="" aria-hidden className="absolute inset-0 -z-10 size-full object-cover opacity-60" style={{ objectPosition: s.focus }} />
+    <header className="sticky top-(--tl-top,0px) z-20 isolate overflow-hidden border-b-[3px]" style={{ borderColor: s.light, background: "#0b0e15" }}>
+      {s.back && (
+        // eslint-disable-next-line @next/next/no-img-element -- the lab's local picture
+        <img src={s.back} alt="" aria-hidden className="absolute inset-0 -z-10 size-full object-cover opacity-60" style={{ objectPosition: s.focus }} />
+      )}
       <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(6,8,12,.3),rgba(6,8,12,.72))]" />
       <div className="flex h-[52px] items-center px-2 pt-1">
         <button type="button" onClick={() => go({ view: "home" })} className="flex h-10 items-center gap-1 rounded-[3px] bg-black/45 px-3 text-row font-bold text-white">

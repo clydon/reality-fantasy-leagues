@@ -1,20 +1,24 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
 // Dev-only: the talk round's frames and flows (docs/design-round/talk/; the lab: /welcome/talk-lab), at 390. Nobody signs in and nothing's
 // kept: the couch is made up (src/new/dev/talk-lab/world.ts), its pictures the hub round's local ones (public/test-art), so frames stay in
-// .ui-atlas and are never committed.
-//   BASE=http://localhost:3033 node scripts/dev-test/talk-lab-shots.js stills [--only=c-chat,b-episode] [--height=844] [--out=.ui-atlas/talk/shots]
+// .ui-atlas and are never committed. From the still page (talk-lab-static.js: no dev server); --build bundles it first; --base=<address> takes
+// the app's own instead.
+//   node scripts/dev-test/talk-lab-shots.js stills [--only=c-chat,b-episode] [--height=844] [--out=.ui-atlas/talk/shots]
 //       every frame in FRAMES: its first view (<name>.png) and, where it scrolls, the whole page (<name>-whole.png). Says words over words,
 //       what's cut or too wide, small targets, and the page's errors.
-//   BASE=... node scripts/dev-test/talk-lab-shots.js flows [--only=said,signal,found]
+//   node scripts/dev-test/talk-lab-shots.js flows [--only=said,signal,found]
 //       said     a line answered in the watch along, then found on the episode's page and in Chat
 //       signal   a line sent with no signal: kept, at its minute
 //       found    a notification, the answer, and the night it opens, in each way
-//   BASE=... node scripts/dev-test/talk-lab-shots.js held
+//   node scripts/dev-test/talk-lab-shots.js try
+//       the page to tap through (talk-lab-static.js --try): every way on every night, at a phone's size, its pictures all there and nothing too wide
+//   node scripts/dev-test/talk-lab-shots.js held
 //       a night somebody hasn't seen, drawn with a few lines in it and with everything: the row must be the same to the letter, and hold no word of it
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
-const { open, BASE } = require("./browser");
+const { open } = require("./browser");
+const lab = require("./talk-lab-static");
 const { overlapsDown } = require("./overlaps");
 
 const [cmd = "stills", ...args] = process.argv.slice(2);
@@ -32,6 +36,7 @@ const FRAMES = {
   later: "way=c&view=later&case=behind&at=1:23:10",
   push: "way=c&view=push&case=caught",
   answered: "way=c&view=bell&case=caught",
+  notes: "way=c&view=notes&case=caught",
   tonight: "way=c&view=between&case=caught",
   "a-chat": "way=a&view=chat&case=caught",
   "a-open": "way=a&view=chat&case=caught&focus=september",
@@ -64,8 +69,9 @@ const FRAMES = {
   "behind-reads": "way=c&view=episode&case=three&night=s11",
 };
 
+let at = arg("base", "");
 const visit = async (page, q) => {
-  await page.goto(`${BASE}/welcome/talk-lab?still&${q}`, { waitUntil: "load", timeout: 180000 });
+  await page.goto(`${at}?still=1&${q}`, { waitUntil: "load", timeout: 180000 });
   await page.locator("[data-view]").first().waitFor({ timeout: 120000 });
   await page.evaluate(() => document.fonts.ready);
   await page.waitForLoadState("networkidle", { timeout: 9000 }).catch(() => {});
@@ -133,7 +139,7 @@ async function flows() {
     await page.getByRole("button", { name: "Send" }).click();
     await shot("said", "sending");
     await page.waitForTimeout(1100);
-    await page.getByRole("button", { name: "Leave" }).click();
+    await page.getByRole("button", { name: "Leave", exact: true }).click();
     await has("it has to be Devin", "on the episode's page");
     await page.locator("[data-part=s12-out]").scrollIntoViewIfNeeded();
     await shot("said", "episode");
@@ -143,7 +149,7 @@ async function flows() {
   }
   if (wanted("signal")) {
     k = 0;
-    await visit(page, "way=c&view=live&at=1:22:40&off");
+    await visit(page, "way=c&view=live&at=1:22:40&off=1");
     await page.getByRole("textbox").fill("I'm in a tunnel but I AM SCREAMING");
     await page.getByRole("button", { name: "Send" }).click();
     await has("Sends when you", "kept on the phone");
@@ -166,6 +172,32 @@ async function flows() {
   }
   if (b.errors.length) console.log("page errors:", [...new Set(b.errors)].slice(0, 6));
   await b.close();
+}
+
+async function tryIt() {
+  const s = await lab.serve(0, lab.TRY_DIR);
+  const b = await open({ width: 390, height: 700 });
+  const { page } = b;
+  // What a published page can't have: anything from outside but its font.
+  const outside = [];
+  page.on("request", (r) => !r.url().startsWith(s.url) && !/fonts\.(googleapis|gstatic)\.com|^data:/.test(r.url()) && outside.push(r.url()));
+  await page.goto(s.url, { waitUntil: "load" });
+  await page.locator("[data-view]").first().waitFor();
+  for (const way of ["Each show", "The episode", "One chat"]) {
+    await page.getByRole("radio", { name: way }).click();
+    for (const n of await page.locator("#night option").evaluateAll((os) => os.map((o) => o.value))) {
+      await page.locator("#night").selectOption(n);
+      await page.waitForTimeout(250);
+      const bad = await page.evaluate(() => [document.documentElement.scrollWidth > innerWidth + 1 && "too wide", ...[...document.images].filter((i) => i.complete && !i.naturalWidth).map((i) => i.src)].filter(Boolean));
+      console.log(`${bad.length ? "FAIL" : "ok  "} ${way}, ${n}${bad.length ? `: ${bad.join(" ")}` : ""}`);
+      if (bad.length) process.exitCode = 1;
+      if (["few", "twelve", "live"].includes(n)) await page.screenshot({ path: path.join(OUT, `try-${way.split(" ").pop()}-${n}.png`) });
+    }
+  }
+  console.log(`${outside.length ? "FAIL" : "ok  "} nothing asked for from outside ${[...new Set(outside)].slice(0, 4).join(" ")}`);
+  if (b.errors.length) console.log("page errors:", [...new Set(b.errors)].slice(0, 6));
+  await b.close();
+  await s.close();
 }
 
 /** What somebody who hasn't seen it is drawn. The lab has the words in the page's memory (the real one would never send them): this is the
@@ -201,8 +233,17 @@ async function held() {
   process.exitCode = bad ? 1 : 0;
 }
 
-fs.mkdirSync(OUT, { recursive: true });
-({ stills, flows, held })[cmd]().catch((e) => {
+(async () => {
+  fs.mkdirSync(OUT, { recursive: true });
+  if (args.includes("--build")) await lab.build();
+  const still = at ? null : await lab.serve();
+  if (still) at = still.url;
+  try {
+    await { stills, flows, held, try: tryIt }[cmd]();
+  } finally {
+    await still?.close();
+  }
+})().catch((e) => {
   console.error(e);
   process.exit(1);
 });

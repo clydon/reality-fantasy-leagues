@@ -17,16 +17,15 @@ export function threads(lines: Line[]): Said[] {
   return lines.filter((l) => root(l) === l).map((line) => ({ line, answers: lines.filter((l) => l !== line && root(l) === line) }));
 }
 
-/** The moment a line's about: the one it was said on, the last thing that happened in the three minutes before it, or, on a night with no
- *  minutes, the one thing that happened to somebody it names. */
+/** The moment a line's about: the one it was said on, or the last thing that happened in the three minutes before it (a game's quarter, for
+ *  as long as it lasts). Never guessed from a name in it: "how do you not pick Devin" was about the reward, not what Devin did later. */
 export function momentOf(l: Line, moments: Moment[]): Moment | null {
   if (l.on) return moments.find((m) => m.id === l.on) ?? null;
   if (l.at != null) {
-    const near = moments.filter((m) => m.at != null && m.at <= l.at! && l.at! - m.at < NEAR);
+    const near = moments.filter((m) => m.at != null && m.at <= l.at! && l.at! - m.at < (/quarter/.test(m.short) ? 5 * NEAR : NEAR));
     if (near.length) return near[near.length - 1];
   }
-  const named = moments.filter((m) => m.at == null && l.text && new RegExp(`\\b${m.name}\\b`, "i").test(l.text));
-  return named.length === 1 ? named[0] : null;
+  return null;
 }
 
 /** A night, told: its moments in order with what was said at each, what was said away from any of them at its minute, and what was said
@@ -59,12 +58,17 @@ export function twoOf(night: Night, lines: Line[], me: PersonId, n = 2): { said:
   const { parts, after } = tell(night, lines);
   const all = [...parts.flatMap((p) => p.said.map((said) => ({ said, moment: p.moment, key: p.key }))), ...after.map((said) => ({ said, moment: null, key: said.line.id }))].filter((x) => x.said.line.text);
   const own = (x: (typeof all)[number]) => Number(x.said.line.by === me && !x.said.answers.length);
-  all.sort((a, b) => own(a) - own(b) || worth(b.said) - worth(a.said));
-  const seen = new Set<string>();
-  const each = all.filter((x) => !seen.has(x.key) && !!seen.add(x.key));
-  // Somebody else's for the second, where somebody else said anything.
-  const picked = each.slice(0, 1);
-  while (picked.length < Math.min(n, each.length)) picked.push(each.find((x) => !picked.includes(x) && !picked.some((p) => p.said.line.by === x.said.line.by) && !own(x)) ?? each.find((x) => !picked.includes(x))!);
+  // One said when something happened stands for more than one said on the way there.
+  const of = (x: (typeof all)[number]) => worth(x.said) + (x.moment ? 50 : 0);
+  all.sort((a, b) => own(a) - own(b) || of(b) - of(a));
+  const picked: typeof all = [];
+  while (picked.length < n) {
+    const left = all.filter((x) => !picked.some((p) => p.key === x.key));
+    // Somebody else's each time, where somebody else said anything.
+    const next = left.find((x) => !own(x) && !picked.some((p) => p.said.line.by === x.said.line.by)) ?? left[0];
+    if (!next) break;
+    picked.push(next);
+  }
   return picked
     .sort((a, b) => (a.said.line.at ?? Infinity) - (b.said.line.at ?? Infinity));
 }

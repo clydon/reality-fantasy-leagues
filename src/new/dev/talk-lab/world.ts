@@ -124,7 +124,7 @@ export const NIGHTS: Night[] = [
       { id: "s13-mike", at: t("40:15"), name: "Mike", what: "Voted out", short: "the vote", photo: face("mike"), pts: "−3" },
       { id: "s13-fimm", at: t("1:02:30"), name: "Eric", what: "Won the last Immunity", short: "the last Immunity", photo: face("eric"), pts: "+3" },
       { id: "s13-fire", at: t("1:20:05"), name: "Devin", what: "Beat Jelly at making fire, at the second try", short: "the fire", photo: face("devin"), pts: "+3" },
-      { id: "s13-win", at: t("1:52:40"), name: "Sharonda", what: "Won Survivor 51", short: "the winner", photo: face("sharonda"), pts: "+10" },
+      { id: "s13-win", at: t("1:52:40"), name: "Sharonda", what: "Won Survivor 51", short: "the win", photo: face("sharonda"), pts: "+10" },
     ],
   },
   { key: "t12", show: "traitors", ep: 12, title: "Episode 12", day: "Nov 26", minutes: 60, seen: ["alex", "riley"], moments: [] },
@@ -152,11 +152,19 @@ export const NIGHTS: Night[] = [
     minutes: 60,
     seen: ["alex", "riley"],
     moments: [
-      { id: "p15-q1", at: t("0:01"), name: "First quarter", what: "", short: "the 1st" },
-      { id: "p15-q2", at: t("15:00"), name: "Second quarter", what: "", short: "the 2nd" },
+      { id: "p15-q1", at: t("0:01"), name: "First quarter", what: "", short: "the 1st quarter" },
+      { id: "p15-q2", at: t("15:00"), name: "Second quarter", what: "", short: "the 2nd quarter" },
     ],
   },
 ];
+/** A minute as you'd say it: the episode's clock, or a game's quarter and what's left in it. */
+export const minuteOf = (n: Night, at: number) => (n.show === "patriots" ? `Q${Math.floor(at / 900_000) + 1} ${clock(900_000 - (at % 900_000))}` : clock(at));
+/** The same in words, for where a number alone would read as the time of day: "12 minutes in". */
+export const minutesIn = (n: Night, at: number) => {
+  if (n.show === "patriots") return minuteOf(n, at);
+  const m = Math.max(1, Math.round(at / 60_000));
+  return m < 60 ? `${m} ${m === 1 ? "minute" : "minutes"} in` : `${Math.floor(m / 60)} hr ${m % 60} min in`;
+};
 export const night = (key: string) => NIGHTS.find((n) => n.key === key)!;
 
 let k = 0;
@@ -168,8 +176,8 @@ const THREE: Line[] = [
   L("t12", "alex", "41:40", "you called four different people in week two"),
   L("t12", "riley", null, "", { gif: G("7rj2ZgttvgomY") }),
   L("b4", "casey", null, "Somebody watch this boat show with me, I have nobody to yell at", { when: "Mon 9:14 PM" }),
-  L("b5", "riley", "12:00", "held"),
-  L("b5", "casey", "12:40", "held"),
+  L("b5", "riley", "12:00", "I need a chart of who isn't speaking to who"),
+  L("b5", "casey", "12:40", "give me ten minutes and a marker"),
   L("s11", "casey", "1:20:55", "he had it IN HIS POCKET", { id: "pocket", emoji: { "💀": ["riley", "alex"] } }),
   L("s11", "alex", "1:21:10", "I can't look"),
   L("s11", "riley", null, "Sharonda is going to win this whole thing"),

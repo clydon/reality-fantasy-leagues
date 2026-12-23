@@ -16,3 +16,7 @@
 @media (prefers-reduced-motion: reduce) {
   .tl-lit::before { animation: none; opacity: .7; }
 }
+/* Sizes past the house's steps: the watch along's clock, a show's name on Home, the phone's own lock screen. */
+.tl-34 { font-size: 34px; }
+.tl-52 { font-size: 52px; }
+.tl-84 { font-size: 84px; }
