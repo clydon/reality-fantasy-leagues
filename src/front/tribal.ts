@@ -5,7 +5,7 @@ export interface Got {
   name: string;
   votes: number;
 }
-export const NIGHT = { show: "Survivor 49", episode: 4, out: "matt-williams" };
+export const NIGHT = { show: "Survivor 49", year: 2025, episode: 4, colour: "#d9704a", out: "matt-williams" };
 /** By name, so their order gives nothing away. */
 export const GOT: Got[] = [
   { id: "jason-treul", name: "Jason", votes: 2 },

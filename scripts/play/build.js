@@ -112,7 +112,20 @@ const PAGES = [
     id: "front",
     title: "Game Your Show: make a game of anything on TV",
     line: "Any show, any sport, with your friends or on your own. Call what happens next, pick who goes home, play a whole season. Free, on any phone.",
-    head: ['<link rel="canonical" href="https://www.gameyourshow.com/">'],
+    // What a link to it shows in a text: its own first screen (scripts/play/link-picture.js).
+    head: [
+      '<link rel="canonical" href="https://www.gameyourshow.com/">',
+      '<meta property="og:type" content="website">',
+      '<meta property="og:site_name" content="Game Your Show">',
+      '<meta property="og:url" content="https://www.gameyourshow.com/">',
+      '<meta property="og:title" content="Make a game of anything on TV">',
+      '<meta property="og:description" content="Any show or sport, with friends or just you. There’s a question waiting.">',
+      `<meta property="og:image" content="https://www.gameyourshow.com${BASE}a/link.jpg?v=${fs.existsSync(at("app/opengraph-image.jpg")) ? hashed("v.jpg", fs.readFileSync(at("app/opengraph-image.jpg"))).slice(2, 12) : ""}">`,
+      '<meta property="og:image:width" content="1200">',
+      '<meta property="og:image:height" content="630">',
+      '<meta property="og:image:alt" content="A football game two minutes from halftime, and a question: a touchdown before halftime?">',
+      '<meta name="twitter:card" content="summary_large_image">',
+    ],
     img: "'self' data:",
     connect: "'none'",
     without: "This page needs JavaScript to play. You can still <a href='/signin' style='color:#fff'>sign in</a>.",
@@ -197,6 +210,7 @@ ${line ? `<script>${line}</script>\n` : ""}<script type="module" src="${src}"></
   fs.cpSync(faces, path.join(OUT, "a"), { recursive: true });
   // The cast the landing has always shown (public/landing): the front page's one night of a show.
   fs.cpSync(path.join(ROOT, "public", "landing", "survivor-49"), path.join(OUT, "a", "s49"), { recursive: true });
+  if (fs.existsSync(at("app/opengraph-image.jpg"))) fs.copyFileSync(at("app/opengraph-image.jpg"), path.join(OUT, "a", "link.jpg"));
   fs.copyFileSync(at("app/icon1.png"), path.join(OUT, "a", "icon.png"));
   fs.copyFileSync(at("app/apple-icon.png"), path.join(OUT, "a", "apple-icon.png"));
 

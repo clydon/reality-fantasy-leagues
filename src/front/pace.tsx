@@ -5,12 +5,11 @@
 import { useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { BASE } from "../play/base";
-import { Bar } from "../play/parts";
-import { NEXT } from "./tribal";
+import { NEXT, NIGHT } from "./tribal";
 
 const FRIENDS = [
-  { id: "riley", name: "Riley", animal: "fox", colour: "#5089c9", said: "Riley said Nate" },
-  { id: "sam", name: "Sam", animal: "penguin", colour: "#a76bb0", said: "Sam said Jason" },
+  { id: "sam", name: "Sam", animal: "penguin", colour: "#a76bb0", said: "Sam’s guess: Jason" },
+  { id: "riley", name: "Riley", animal: "fox", colour: "#5089c9", said: "Riley’s guess: Nate" },
 ] as const;
 const LINE = [3, 4, 5, 6];
 
@@ -21,15 +20,15 @@ export function Pace() {
   const [there, setThere] = useState(false);
   const at = (id: string) => (id === "riley" || there ? NEXT.episode : NEXT.episode - 1);
   return (
-    <section data-pace={there ? "level" : "apart"} className="fd-part bg-[#0b0e15] px-4 pb-12 pt-14">
-      <div className="fd-two">
+    <section data-pace={there ? "level" : "apart"} className="fd-part bg-[#0b0e15] px-4 pb-12 pt-12">
+      <div className="fd-two fd-wide">
         <div className="fd-say">
           <h2 className="type-title fd-h2">Watch it when you like</h2>
-          <p className="mt-3 type-body text-white/80">{there ? "Now they both have. Sam had it right all along, and got to find out." : "Riley’s seen Episode 5. Sam hasn’t. They’re in the same game, and nobody tells Sam a thing."}</p>
+          <p className="mt-3 min-h-[47px] type-body text-white/80">{there ? "Now they both have, and Sam had it right all along." : "Riley’s seen Episode 5. Sam hasn’t yet, and nothing here tells Sam what happened."}</p>
         </div>
         <div className="fd-thing mt-6">
           {/* Where each of them is. */}
-          <div className="relative mx-2 h-[84px]" role="img" aria-label={there ? "Riley and Sam have both seen Episode 5" : "Riley has seen Episode 5, Sam Episode 4"}>
+          <div className="relative mx-2 h-[84px]" role="img" aria-label={there ? "Sam and Riley have both seen Episode 5" : "Riley has seen Episode 5, Sam Episode 4"}>
             <i aria-hidden className="absolute inset-x-0 bottom-[26px] h-[2px] bg-white/25" />
             {LINE.map((n, i) => (
               <span key={n} className="absolute bottom-0 flex w-16 -translate-x-1/2 flex-col items-center gap-1.5" style={{ left: `${8 + (i * 84) / (LINE.length - 1)}%` }}>
@@ -60,11 +59,12 @@ export function Pace() {
                     <img src={`${BASE}a/s49/${NEXT.out}.jpg`} alt="" className={`absolute inset-0 size-full object-cover transition-[filter] duration-700 ${seen ? "brightness-[.6] grayscale" : ""}`} />
                     <span aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,transparent_50%,rgba(6,8,12,.86))]" />
                     {seen && <span className="gl-in type-caption absolute right-0 top-3 bg-live py-1.5 pl-3 pr-2 text-body-small text-live-foreground [clip-path:polygon(7px_0,100%_0,100%_100%,0_100%)]">Voted out</span>}
-                    <b className="type-caption gl-22 absolute bottom-2.5 left-2.5 text-white">{NEXT.name}</b>
+                    <b className="type-caption gl-22 absolute bottom-3 left-2.5 text-white">{NEXT.name}</b>
+                    <i aria-hidden className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: NIGHT.colour }} />
                   </span>
-                  <p className="min-h-[74px] px-2.5 pb-3 pt-2.5 type-sub">
+                  <p className="min-h-[62px] px-2.5 pb-3 pt-2.5 type-sub">
                     <b className="block font-bold">{f.said}</b>
-                    <span className={seen && right ? "font-semibold text-good" : "text-white/70"}>{seen ? (right ? "Right" : "Wrong") : "Results are in. Not shown until Sam’s watched"}</span>
+                    <span className={seen && right ? "type-row text-good" : "text-white/70"}>{seen ? (right ? "Right" : "Wrong") : "Hidden till Sam’s watched"}</span>
                   </p>
                 </div>
               );
@@ -72,12 +72,14 @@ export function Pace() {
           </div>
           <div className="mt-2.5">
             {there ? (
-              <button type="button" data-again onClick={() => setThere(false)} className="nd-press flex h-[66px] items-center gap-2 text-row font-bold text-white/85 focus-visible:outline-2 focus-visible:outline-white">
+              <button type="button" data-again onClick={() => setThere(false)} className="nd-press flex h-[54px] items-center gap-2 text-row font-bold text-white/85 focus-visible:outline-2 focus-visible:outline-white">
                 <RotateCcw className="size-4" aria-hidden />
-                Put Sam back a night
+                Put Sam back a week
               </button>
             ) : (
-              <Bar data="watch" tone="glass" title="Sam watches Episode 5" onClick={() => setThere(true)} />
+              <button type="button" data-catch-up onClick={() => setThere(true)} className="nd-press h-[54px] w-full rounded-[3px] bg-white/[.16] type-button outline-1 -outline-offset-1 outline-white/40 focus-visible:outline-2 focus-visible:outline-white">
+                Let Sam catch up
+              </button>
             )}
           </div>
         </div>

@@ -4,7 +4,6 @@
 // from the same parts (scripts/play/build.js): it asks nothing of our server but itself.
 import { useEffect, useState } from "react";
 import { Wordmark } from "../new/ui/bars";
-import { gameDay } from "../play/board";
 import { readMe, type Me } from "../play/keep";
 import { anyone } from "../play/me";
 import { Fields } from "../play/parts";
@@ -15,20 +14,13 @@ import { Football } from "./football";
 import { Pace } from "./pace";
 import { Show } from "./show";
 
-const LONG_AGO = 90 * 86_400_000;
-
 export function Page({ kept }: { kept: Kept }) {
   const [me, setMe] = useState<Me | null>(null);
-  const starts = kept.facts.starts ?? 0;
-  // By its date till the phone's clock is known: "Sunday’s game" is only so for a week.
-  const [when, setWhen] = useState(() => gameDay(starts, starts + LONG_AGO));
-  /* eslint-disable react-hooks/set-state-in-effect -- the phone's own: who you were on /play, and what day it is */
   useEffect(() => {
     (window as { __here?: boolean }).__here = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the phone's own: who you were on /play
     setMe(readMe() ?? anyone());
-    setWhen(gameDay(starts, Date.now()));
-  }, [starts]);
-  /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
   return (
     <MeContext value={me}>
       <div data-front className="dark min-h-[100svh] overflow-x-clip bg-[#06080c] text-white">
@@ -53,7 +45,7 @@ export function Page({ kept }: { kept: Kept }) {
                 <p className="fd-lede mt-3 type-body font-semibold text-white/90">Any show or sport. With friends, or just you.</p>
               </div>
               <div className="fd-thing">
-                <Football kept={kept} me={me} when={when} />
+                <Football kept={kept} me={me} />
               </div>
             </div>
           </section>
@@ -64,7 +56,7 @@ export function Page({ kept }: { kept: Kept }) {
         <footer className="px-4 pb-[calc(32px+env(safe-area-inset-bottom,0px))]">
           <p className="fd-foot border-t border-white/15 pt-5 type-small text-white/70">
             Game Your Show is made by fans. It isn’t affiliated with, endorsed or sponsored by any network, studio, show, league or team. Names and likenesses belong to their owners. The football is
-            real, play by play; so are the votes.
+            real, play by play, and so are the votes. Riley and Sam are made up.
           </p>
         </footer>
       </div>

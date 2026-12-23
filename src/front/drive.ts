@@ -3,11 +3,11 @@
 // where you are after it are the game's, and Keep playing carries on from exactly here: `saved` is what /play keeps on the phone. Pure.
 import { Alone, fresh, type Asked, type Saved } from "../play/alone";
 import type { Facts } from "../play/facts";
+import CARD from "../play/kept-card.json";
 import type { ProjectedPlayer } from "../lib/sports/projections";
 
-/** The play it's asked after (the two-minute warning), and the one that settles it. tests/front-door.test.js holds both to the game. */
-export const ASKED_AT = 79;
-export const SETTLED_AT = 84;
+/** The play it's asked after (the two-minute warning), and the one that settles it. scripts/play/pick-drive.js picked both. */
+export const { asked: ASKED_AT, settled: SETTLED_AT } = CARD.drive;
 const T0 = 1_000_000;
 
 export type Beat = "ask" | "mine" | "in" | "play" | "came";
@@ -18,7 +18,7 @@ export interface Moment {
 }
 
 /** Each play's time on the field: enough to see it, and a stoppage is only a blink. The last has the longest. */
-const PLAY_MS = (kind: string, last: boolean) => (last ? 2_300 : /timeout|warning/.test(kind) ? 450 : 1_350);
+const PLAY_MS = (kind: string, last: boolean) => (last ? 2_100 : /timeout|warning/.test(kind) ? 350 : 1_200);
 
 export class Drive {
   readonly g: Alone;
@@ -50,7 +50,7 @@ export class Drive {
   choose(answer: string): Moment {
     this.g.choose(answer, this.t);
     this.beat = "mine";
-    return { beat: "mine", ms: 750 };
+    return { beat: "mine", ms: 600 };
   }
 
   /** The next thing that happens, and how long it's up. */
@@ -59,7 +59,7 @@ export class Drive {
     if (this.beat === "mine") {
       this.on(() => g.up?.phase === "closed");
       this.beat = "in";
-      return { beat: "in", ms: 1_500 };
+      return { beat: "in", ms: 900 };
     }
     if (g.saved.upTo < SETTLED_AT) {
       const at = g.saved.upTo;
@@ -77,8 +77,9 @@ export class Drive {
   finish() {
     while (this.beat !== "came") this.next();
   }
+  /** What /play carries on from: the play after, so what's settled here is settled there from its first look, and it goes straight on. */
   save(): Saved {
-    return this.g.save(this.t);
+    return { ...this.g.save(this.t), upTo: Math.min(this.g.saved.upTo + 1, this.g.facts.plays.length) };
   }
 }
 

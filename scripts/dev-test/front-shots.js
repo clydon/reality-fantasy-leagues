@@ -33,7 +33,7 @@ const FRAMES = {
   out: async (p) => (await vote(p, "matt-williams"), await voted(p), await p.waitForTimeout(900)),
   wrong: async (p) => (await vote(p, "jason-treul"), await voted(p), await p.waitForTimeout(900)),
   pace: async (p) => (await p.locator("[data-pace]").evaluate((e) => e.scrollIntoView()), await p.waitForTimeout(300)),
-  level: async (p) => (await p.locator("[data-pace]").evaluate((e) => e.scrollIntoView()), await p.locator('[data-bar="watch"]').click(), await p.waitForTimeout(1200)),
+  level: async (p) => (await p.locator("[data-pace]").evaluate((e) => e.scrollIntoView()), await p.locator("[data-catch-up]").click(), await p.waitForTimeout(1200)),
   doors: async (p) => (await p.locator("[data-doors]").evaluate((e) => e.scrollIntoView()), await p.waitForTimeout(300)),
   code: async (p) => (await p.locator("[data-code]").fill("k7q2xz"), await p.locator("[data-doors]").evaluate((e) => e.scrollIntoView()), await p.waitForTimeout(300)),
   back: async (p) => (await answer(p, "yes"), await beat(p, "came"), await p.reload(), await beat(p, "came"), await p.waitForTimeout(500)),
