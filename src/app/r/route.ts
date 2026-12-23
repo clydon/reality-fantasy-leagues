@@ -5,6 +5,7 @@ import { landEpisodeAsk } from "@/lib/server/episode-ask";
 import { landFix } from "@/lib/server/result-fixes";
 import { requireDesk } from "@/lib/server/desk";
 import { counted } from "@/lib/server/looks";
+import { siteOf } from "@/lib/server/site";
 
 // Where the link ChatGPT writes lands (docs/PLAN-diy.md round 1, step 2; src/lib/server/ai-asks.ts): the address itself is
 // the answer (`?r=<the ask>-<who left>&a=<everything else, in codes>`), read with the ask's own book and kept on the ask,
@@ -19,7 +20,7 @@ export const GET = counted(async (req: Request) => {
   if (out.ask?.kind === "fix") {
     if (out.state === "in") await landFix(out.ask).catch((e) => console.error(`[fixes] ${out.ask!.run} couldn't be settled:`, e));
     try {
-      if ((await requireAuth(req)).id === out.ask.userId) return NextResponse.redirect(new URL(`/show/${out.ask.seasonId}/episodes?page=ep${out.ask.episode}`, url.origin), 303);
+      if ((await requireAuth(req)).id === out.ask.userId) return NextResponse.redirect(new URL(`/show/${out.ask.seasonId}/episodes?page=ep${out.ask.episode}`, siteOf(req)), 303);
     } catch {
       // Not signed in here: the plain page.
     }
@@ -38,7 +39,7 @@ export const GET = counted(async (req: Request) => {
     try {
       const user = await requireAuth(req);
       // Whoever asked, signed in here: straight back, whatever came of it (the sheet says which).
-      if (user.id === out.ask.userId) return NextResponse.redirect(new URL(to, url.origin), 303);
+      if (user.id === out.ask.userId) return NextResponse.redirect(new URL(to, siteOf(req)), 303);
     } catch {
       // Not signed in here: the plain page.
     }
@@ -47,12 +48,12 @@ export const GET = counted(async (req: Request) => {
   if (out.ask?.kind !== "episode" && out.ask?.kind !== "fix" && out.ask && (out.state === "in" || out.state === "already")) {
     try {
       await requireDesk(req);
-      return NextResponse.redirect(new URL(back, url.origin), 303);
+      return NextResponse.redirect(new URL(back, siteOf(req)), 303);
     } catch {
       // Not signed in here (or not the desk's): the plain page.
     }
   }
-  const to = new URL("/welcome/answer", url.origin);
+  const to = new URL("/welcome/answer", siteOf(req));
   to.searchParams.set("s", out.state);
   if (out.ask) to.searchParams.set("to", back);
   return NextResponse.redirect(to, 303);

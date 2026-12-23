@@ -3,6 +3,7 @@ import { apiRoute } from "@/lib/server/api-route";
 import { requireAuth } from "@/lib/server/auth-helpers";
 import { HttpError } from "@/lib/server/http-error";
 import { appOnly, startPreview } from "@/lib/server/previews";
+import { siteOf } from "@/lib/server/site";
 
 // A game's live preview (docs/PLAN-preview-release.md, step 9; src/lib/server/previews.ts), for the gallery's Preview button (step
 // 15). Signed in, the desk's switch open to you.
@@ -26,7 +27,7 @@ export const POST = apiRoute(async (req) => {
   const raw = (body.game as { spec?: unknown }).spec;
   const spec = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : undefined;
   if (spec && JSON.stringify(spec).length > 32_000) throw new HttpError(413, "That game is too big to preview");
-  const origin = new URL(req.url).origin;
+  const origin = siteOf(req);
   // Only places on this host: a preview's buttons never send anyone elsewhere.
   const exits = { back: origin + (isPath(body.exits?.back) ? body.exits.back : "/home"), create: origin + (isPath(body.exits?.create) ? body.exits.create : "/home") };
   return NextResponse.json(await startPreview(user, { seasonId: body.season, couchId: typeof body.couch === "string" ? body.couch : null, game: { base: body.game.base, changes, ...(spec ? { spec } : {}) }, exits, origin }));

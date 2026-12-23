@@ -9,6 +9,7 @@ import { queueRulebook, takeOverQueue } from "@/lib/server/desk-research";
 import { settleNotice } from "@/lib/server/show-changes";
 import { getRulebook } from "@db/rulebooks.js";
 import { pool } from "@/lib/server/db";
+import { siteOf } from "@/lib/server/site";
 
 // A rulebook on the desk, its editor (step 6b part 2): GET the page (`?prompt=check|scores[&through=N]`: research's question,
 // for Ask an AI's chat links and its copy; `1` is `check`; `through`: only Episodes 1 to N, so nothing later is in it;
@@ -39,7 +40,7 @@ export const GET = apiRoute(async (req, { params }: { params: Promise<{ id: stri
   if (url.searchParams.get("play") === "1") return NextResponse.json(await scoringPlay(id, user));
   const page = await deskRulebook(id, user);
   // While it's asking, a queue whose driver was cut off is this read's to take over.
-  if (page.research.check.asking || page.research.scores.asking) await takeOverQueue(new URL(req.url).origin);
+  if (page.research.check.asking || page.research.scores.asking) await takeOverQueue(siteOf(req));
   return NextResponse.json(page);
 });
 
@@ -72,7 +73,7 @@ export const POST = apiRoute(async (req, { params }: { params: Promise<{ id: str
       await takeOver(user, id);
       return NextResponse.json(await deskRulebook(id, user));
     case "ask":
-      return NextResponse.json(await queueRulebook(user, id, researchKind(body.kind), body.through, { bot: botFor(req), origin: new URL(req.url).origin }));
+      return NextResponse.json(await queueRulebook(user, id, researchKind(body.kind), body.through, { bot: botFor(req), origin: siteOf(req) }));
     case "paste":
       return NextResponse.json(await pasteRulebookAnswer(user, id, researchKind(body.kind), body.answer, body.through));
     case "answer":
