@@ -87,9 +87,9 @@ One file, `src/new/outbox.ts`, used by both watch alongs.
   same answer, the same moment, and it's a yes.
 - **Joining and answering a person's call** is two requests. "You're already in it" is taken as a yes.
 
-**The key has a table of its own,** so it doesn't matter which table a line lands in. The Talk round (branch `talk-round`, the user hasn't picked) may move a show's lines into `chat_messages`; then
-one insert moves, and nothing here is undone. Migration **0508**, given by the main session (the Talk round's paper names 0508 for its own: whichever is
-built second takes the next):
+**The key has a table of its own,** so it doesn't matter which table a line lands in. The user picked the Talk round on 2026-12-23: a show's lines move into `chat_messages` with their ids kept (its migration
+0510), through one function that makes the row, `writeLine` (`src/lib/server/said-write.ts`, theirs). What's here wraps that call in its transaction and names no table; whoever lands first, the other fits
+to it. The push goes after the transaction, so a second try sends none. Migration **0508** is this one's:
 
 ```sql
 CREATE TABLE IF NOT EXISTS sent_lines (
@@ -239,7 +239,7 @@ Each can go out alone, in this order.
    tried again. The one line, and the words on a call. No migration. *After this no tap is lost, and a show's late answers count.*
 2. **The five minutes.** Beside what's in `src/lib/sports/late.ts` now, for a show's calls too, pure, with its test; used by `answerMidgame`, `actOnCall` and a person's call on a game (`answerQuestions`, only where the game has
    a part). *This is the slice that can refuse something that's taken today, so it's checked hardest.*
-3. **Words,** once the Talk round's been picked. Migration 0508, the keys, a plate that says it's waiting. A flush of more than ten goes one a second: the server refuses more than twelve in ten seconds.
+3. **Words,** beside the Talk round's build. Migration 0508, the keys, a plate that says it's waiting. A flush of more than ten goes one a second: the server refuses more than twelve in ten seconds.
 4. **Coming back.** What came meanwhile, placed without rising; the header of a game with no signal; bingo and the rest of the table through the queue.
 
 **Later, if a real night asks for it:** Android can send what's waiting with the tab closed (the service worker's background sync). iPhones can't, so nothing may lean on it.
@@ -276,4 +276,5 @@ Each has an answer the build will go by unless somebody says otherwise.
    made when the signal's back, if it could still be asked.
 2. **"Came in late" is on the call's card, not in the chat.** The rooms say it in the column.
 3. **Eight late answers a night,** as in the rooms: about 12 calls come up in a football game.
-4. **"Waiting to send", not "sending"** (the Talk round's word for the same line). Nothing's being sent while there's no signal, and "sending" for four minutes reads as stuck. One word in both.
+
+Settled, 2026-12-23: the main session agreed with all three, and "Waiting to send" is the word in the Talk round too.
