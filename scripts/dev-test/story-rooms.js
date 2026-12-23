@@ -1,9 +1,12 @@
 // Dev-only: the party's rooms as one page to look at (docs/RELEASE-ROOMS.md, "Looked at"): the films and stills two-phones.js and rooms-shots.js
 // left in a folder, each with its line, everything in the one file.
 //
-//   node scripts/dev-test/story-rooms.js [--from=.ui-atlas/stories/rooms] [--out=<from>/story.html] [--part=first]
+//   node scripts/dev-test/story-rooms.js [--from=.ui-atlas/stories/rooms] [--out=<from>/story.html] [--part=first | --spec=<file.json>]
 //
-// PARTS below says what's on it. A picture that isn't there is left out and named. Reads and writes only that folder.
+// PARTS below says what's on it, or a file of the same shape (--spec), for a story written about one night (watch-night.js). A row is a film, some
+// pictures (each a name in --from, or a path from it with its ending), two pictures side by side (pairs: before and after), who somebody is and what
+// they'd say (person), or a list (list: [[what, why, size]]).
+// A picture that isn't there is left out and named. Reads and writes only that folder.
 const fs = require("fs");
 const path = require("path");
 const sharp = require("sharp");
@@ -34,16 +37,40 @@ const PARTS = {
 
 const uri = (file, type) => `data:${type};base64,${fs.readFileSync(file).toString("base64")}`;
 (async () => {
-  const part = PARTS[arg("part", "first")];
+  const spec = arg("spec", null);
+  const part = spec ? JSON.parse(fs.readFileSync(path.resolve(spec), "utf8")) : PARTS[arg("part", "first")];
   const missing = [];
   const pic = async (name) => {
-    const file = path.join(FROM, `${name}.png`);
+    const file = path.join(FROM, /\.\w{3,4}$/.test(name) ? name : `${name}.png`);
     if (!fs.existsSync(file)) return missing.push(name), null;
-    return `data:image/jpeg;base64,${(await sharp(file).resize({ width: 780 }).jpeg({ quality: 80, mozjpeg: true }).toBuffer()).toString("base64")}`;
+    return `data:image/jpeg;base64,${(await sharp(file).resize({ width: part.wide ?? 780, withoutEnlargement: true }).jpeg({ quality: 78, mozjpeg: true }).toBuffer()).toString("base64")}`;
   };
   const rows = [];
   for (const r of part.rows) {
-    const head = r.h ? `<div class="words"><h2>${r.h}</h2>${r.p ? `<p>${r.p}</p>` : ""}</div>` : "";
+    let face = "";
+    if (r.face) face = `<img class="face" alt="" style="background:${r.colour}" src="${uri(path.join(__dirname, "../../public/art/faces/animals-v1", `${r.face}.svg`), "image/svg+xml")}">`;
+    const head = r.h ? `<div class="words${face ? " who" : ""}">${face}<div><h2>${r.h}</h2>${r.p ? `<p>${r.p}</p>` : ""}${r.said ? `<blockquote>${r.said}</blockquote>` : ""}</div></div>` : "";
+    if (r.big) {
+      rows.push(`<section class="big"><h2>${r.big}</h2>${r.p ? `<p>${r.p}</p>` : ""}</section>`);
+      continue;
+    }
+    if (r.list) {
+      rows.push(`<section>${head}<ol class="list">${r.list.map(([a, b, c]) => `<li><b>${a}</b>${c ? `<i>${c}</i>` : ""}<p>${b}</p></li>`).join("")}</ol></section>`);
+      continue;
+    }
+    if (r.table) {
+      rows.push(`<section>${head}<div class="scroll"><table><thead><tr>${r.table[0].map((x) => `<th>${x}</th>`).join("")}</tr></thead><tbody>${r.table.slice(1).map((l) => `<tr>${l.map((x) => `<td>${x}</td>`).join("")}</tr>`).join("")}</tbody></table></div></section>`);
+      continue;
+    }
+    if (r.pairs) {
+      const two = [];
+      for (const [a, b, line] of r.pairs) {
+        const [x, y] = [await pic(a), await pic(b)];
+        if (x && y) two.push(`<figure class="pair"><div><span><img src="${x}" alt="" loading="lazy"><em>Before</em></span><span><img src="${y}" alt="" loading="lazy"><em>Now</em></span></div><figcaption>${line}</figcaption></figure>`);
+      }
+      rows.push(`<section>${head}<div class="pairs">${two.join("")}</div></section>`);
+      continue;
+    }
     if (r.film) {
       const file = path.join(FROM, `${r.film}.webm`);
       if (!fs.existsSync(file)) {
@@ -84,6 +111,26 @@ video.one { max-width: 390px; }
 figure { margin: 0; display: grid; gap: 10px; align-content: start; min-width: 0; }
 figure img { display: block; width: 100%; border-radius: 14px; box-shadow: 0 0 0 1px #2b3447; }
 figcaption { font-size: 15.5px; line-height: 1.4; }
+.who { grid-template-columns: 64px 1fr; gap: 16px; align-items: start; }
+.who > div { display: grid; gap: 6px; }
+.face { width: 64px; height: 64px; border-radius: 4px; }
+blockquote { margin: 6px 0 0; font-size: 21px; font-weight: 600; line-height: 1.35; max-width: 48ch; }
+.big { gap: 10px; padding-top: 12px; }
+.big h2 { font: italic 900 clamp(30px, 6vw, 48px)/.95 var(--face); font-stretch: 75%; text-transform: uppercase; }
+.big p { color: var(--quiet); }
+.list { margin: 0; padding: 0; list-style: none; display: grid; gap: 18px; max-width: 74ch; }
+.list li { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: baseline; }
+.list b { font-weight: 700; }
+.list i { font-style: normal; font-size: 14px; color: var(--quiet); white-space: nowrap; }
+.list p { grid-column: 1 / -1; color: var(--quiet); }
+.pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 32px 28px; }
+.pair div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pair span { display: grid; gap: 6px; align-content: start; }
+.pair em { font-style: normal; font-size: 14px; font-weight: 700; color: var(--quiet); }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 15.5px; }
+th, td { text-align: left; padding: 8px 18px 8px 0; border-bottom: 1px solid #2b3447; vertical-align: top; }
+th { color: var(--quiet); font-weight: 600; }
 video:focus-visible { outline: 3px solid var(--yellow); outline-offset: 3px; }
 </style>
 <main>
