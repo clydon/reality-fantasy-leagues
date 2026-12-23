@@ -173,6 +173,13 @@ screen says it's working meanwhile. Few couches have more than a handful finishe
 6. **Until the hourly job counts a final** your calls' game says "Settling" in the recap, while the draft and Squares are already right.
 [S to M · sports]
 
+**740. Release 5's proof: what it noticed and left** (2026-12-23):
+- **The Schedule says "Final · not seen" on a held game** (sports/game-card.tsx): it tells somebody it's over. Live already. **The first fix after release 5.** [XS]
+- **A week's page says "No picks yet" under games long finished** where nobody picked (live-games.ts). Live. [XS]
+- **Last week's scores stay held on some screens after football's week has turned** (a matchup, the Games sheet), where the week's own page shows them. The safe way round. Live. [S]
+- **The older start** (start-game.ts) takes your place back on a finished season too, and only the new one's Undo is mended (start-spec.ts `placeBack`). [S, if anything still uses it]
+- **`first-evening-walk.js` never ends after a failure,** and the next one waits behind it for good. [XS, test bank]
+
 **677. Release 5's merge: what it noticed and left** (2026-12-22; the redesign, the sports redesign and Play over release 4, branch `release-5`). Each was there before the merge, on one branch or live:
 - **"Optional: up to add/drop"** on a game's page, for someone an episode behind with one add/drop to use: the number's missing (league-moments.tsx `swapWord(1)`). Live. [XS]
 - **A sport's game on one match-up opens as "Week 12 picks"** (a Prop sheet, Pick a few, the Betting pool) until its questions have come, then takes its own name: game-page.tsx `slatePending` titles every
