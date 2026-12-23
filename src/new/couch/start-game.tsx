@@ -177,7 +177,7 @@ function TeamRows({ t }: { t: FollowedTeam }) {
   const s = sched.data;
   const now = useNow();
   const scores = useGameScores();
-  const score = (g: TeamGame) => scores({ ...asRow(g), league: t.league });
+  const score = (g: TeamGame) => scores(asRow(g, t.league));
   const left = toPlay(s?.games ?? [], (g) => !score(g).open, now);
   const next = left[0];
   const begun = !!next && hasBegun(next, now);
@@ -349,7 +349,7 @@ function ToNextGame({ league, team, onNone }: { league: string; team: { id: stri
   const now = useNow();
   useEffect(() => {
     if (!s) return;
-    const g = toPlay(s.games, (x) => !scores({ ...asRow(x), league }).open, now)[0];
+    const g = toPlay(s.games, (x) => !scores(asRow(x, league)).open, now)[0];
     if (!g) return onNone();
     const begun = hasBegun(g, now);
     openGame(league, g.home === false && g.opponent ? { id: g.opponent.id, short: g.opponent.short } : team, g.id, begun);

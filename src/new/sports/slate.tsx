@@ -722,7 +722,7 @@ export function SlateRow({ g, w, pick, pickers, canPick, started, held, result, 
   const homeP = pickers.get(homeQ.id) ?? [];
   const band = (
     <span className="dark grid h-11 grid-cols-[1fr_64px_1fr] items-center bg-black/50 pl-3 pr-2 text-[12.5px] font-semibold text-white/90">
-      {awayP.length || homeP.length ? face(awayP, "away") : <span className="text-muted-foreground">No picks yet</span>}
+      {awayP.length || homeP.length ? face(awayP, "away") : <span className="text-muted-foreground">{started || g.called ? "Nobody picked" : "No picks yet"}</span>}
       <span aria-hidden />
       <span className="flex min-w-0 items-center justify-end gap-1">
         {face(homeP, "home")}
