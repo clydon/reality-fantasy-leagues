@@ -42,8 +42,13 @@ and Dancing with the Stars' results. At a quiet hour.
 - RuPaul's Drag Race 19 and The Traitors 5: not started. Neither show's rules bring anybody back; if one does it anyway, that's for the desk.
 - Hell's Kitchen 25, The Great British Bake Off 17, Dancing with the Stars 35: nobody. Each person's one exit is their last, no reader named anybody after they'd gone, and no write-up says so.
 
-**Held, not to go in with the rest:** Beast Games 3 (most of a night's exits aren't named anywhere, so the site would offer people who've gone) and Alone 13 (the main session's word). To decide: Love Island USA 8 and
-All Stars 11, where somebody who came back reached the final and the site would show them as out earlier; and The Circle 8, where somebody came back.
+**Held, not to go in with the rest** (settled with the main session, 2026-12-23):
+
+- Beast Games 3 and Alone 13: not everybody who left is named anywhere, so the site would offer people who've gone.
+- Love Island USA 8 and All Stars 11: somebody who came back reached the final, and the site would show them as out earlier. They wait for [PLAN-returns.md](PLAN-returns.md).
+
+That leaves 31 of the 35. The Circle 8 is one of them: somebody came back, and neither won nor reached the final. So is America's Got Talent 21, whose 23 episodes went in after the count below: each has two readers and a
+write-up, nobody left twice, and its `check` is still to be run on that file.
 
 ## How to take it back
 
@@ -63,7 +68,7 @@ All Stars 11, where somebody who came back reached the final and the site would 
 | Home while a season goes in (`import-hold.js`) | 1.2 s against 1.0 | |
 | 0503 on a copy already on release 5 | | applied, and again: no change |
 | The kept reads' shapes (`kept-shapes.js`) | | three reads have one new optional field, `seasonCalled`; nothing a phone holds is read differently |
-| Every season's file (`library.js check`) | | all 36 can go in; the two above are held for what they say, not for how they're made |
+| Every season's file (`library.js check`) | | all 36 can go in (America's Got Talent 21 before its episodes: again); the four above are held for what they'd show, not for how they're made |
 | A cast of 196 at 390 | Tonight, Players, an episode | Start a game, its draft room, a pick, a question, a lineup, the reveal |
 
 **Not tried:** the server's half of `library.sh` on the server itself, with its key made there (the endpoint and the posting script were run together on this PC); an
