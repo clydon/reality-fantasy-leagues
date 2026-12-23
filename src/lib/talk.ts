@@ -146,14 +146,14 @@ export type RedditAmount = "off" | "few" | "all";
 
 /**
  * How tall Reddit's row at the list's foot is, in a chat `room` px tall: two lines while people talk (a third of the chat at All), most of
- * it once they've been quiet, all of it with nobody; none where a small phone hasn't room for both, or there's nothing to say.
+ * it once they've been quiet, all of it with nobody; only its two lines till Reddit's said something since the last of them (`since`); none where a small phone hasn't room for both, or there's nothing to say.
  */
-export function footFor({ room, amount, alone, quiet, any }: { room: number; amount: RedditAmount; alone: boolean; quiet: boolean; any: boolean }): number {
+export function footFor({ room, amount, alone, quiet, any, since = true }: { room: number; amount: RedditAmount; alone: boolean; quiet: boolean; any: boolean; since?: boolean }): number {
   if (amount === "off" || !any) return 0;
   if (alone) return room;
-  if (quiet) return Math.round(room * 0.6);
+  if (quiet && since) return Math.round(room * 0.6);
   if (room < BOTH_FIT) return 0;
-  return amount === "all" ? Math.max(TWO_LINES, Math.round(room * 0.34)) : TWO_LINES;
+  return amount === "all" && since ? Math.max(TWO_LINES, Math.round(room * 0.34)) : TWO_LINES;
 }
 
 /** Whether the talk has gone quiet: nobody's said anything for QUIET_MS, by the talk's own clock and by yours (a message that took its

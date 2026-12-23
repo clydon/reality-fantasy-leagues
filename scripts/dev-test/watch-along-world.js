@@ -119,7 +119,10 @@ async function main() {
     body: c.body,
   }));
   const thread = { sub: th[0].sub, get id() { return `${replay}${gen}t`; }, title: `Survivor 51 | E${s.next} | Eastern Time Discussion`, get created() { return airAt - 15 * MIN; }, pinned: true };
-  const reddit = await fakeReddit.start({ threads: [thread], comments: new Proxy({}, { get: () => comments }), upTo: () => Date.now() });
+  // Another of the episode's, for whoever adds one: every third of the same words, as comments of its own.
+  const other = { sub: th[0].sub, get id() { return `${replay}${gen}w`; }, title: `Survivor 51 | E${s.next} | Live Thread (no Reddit spoilers)`, get created() { return airAt - 12 * MIN; } };
+  const others = said.filter((_, i) => i % 3 === 1).map((c, i) => ({ get id() { return fakeReddit.idOf(this.at, i + 500_000); }, set id(_) {}, get at() { return airAt + (Number(c.at) - from) + 700; }, score: c.score, body: c.body }));
+  const reddit = await fakeReddit.start({ threads: [thread, other], comments: new Proxy({}, { get: (_, id) => (String(id).endsWith("w") ? others : comments) }), upTo: () => Date.now() });
   fs.mkdirSync(path.dirname(FILE), { recursive: true });
   fs.writeFileSync(FILE, JSON.stringify({ url: reddit.url, seasonId: w.seasonId, couchId: w.couchId, episode: s.next, airAt, gen: 0, was: kept?.was ?? was[0] }, null, 1));
   // `again` moves the airing: the thread moves with it.

@@ -129,6 +129,9 @@ test("Reddit's room: two lines while people talk, most of it once they're quiet,
   assert.equal(at({ alone: true, quiet: true }), 400);
   assert.equal(at({ amount: "all" }), 136);
   assert.equal(at({ amount: "all", quiet: true }), 240);
+  // Somebody's only just spoken: no third of the talk standing empty over "0 from Reddit".
+  assert.equal(at({ amount: "all", since: false }), TWO_LINES);
+  assert.equal(at({ quiet: true, since: false }), TWO_LINES);
   assert.equal(at({ amount: "off", alone: true }), 0);
   assert.equal(at({ any: false }), 0);
   assert.equal(at({ room: 180 }), 0);

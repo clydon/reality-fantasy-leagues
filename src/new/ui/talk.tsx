@@ -448,7 +448,7 @@ export function Talk({
   // Reddit's room at the foot of the list. It keeps its two lines in the moment after someone speaks, before anyone on Reddit has; it
   // never changes with a finger on the talk.
   const lately = said.length > 0 && said[said.length - 1].place > here - 90_000;
-  const want = footFor({ room, amount, alone, quiet, any: now.cs.length > 0 || lately });
+  const want = footFor({ room, amount, alone, quiet, any: now.cs.length > 0 || lately, since: now.cs.length > 0 });
   const [foot, setFoot] = useState(want);
   useEffect(() => {
     if (want === foot) return;

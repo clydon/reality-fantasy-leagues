@@ -86,6 +86,10 @@ const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length 
       await p.locator("[data-reddit-offer]").first().click({ timeout: 20000 });
     },
     added: () => p.locator("[data-reddit-add-this]").click(),
+    shut: async () => {
+      await p.locator("[data-reddit-panel] button[aria-label=Close]").click();
+      await p.waitForTimeout(Number(opt("after", "3000")));
+    },
     close: async () => {
       await p.mouse.click(200, 300);
       await p.waitForTimeout(6000);
