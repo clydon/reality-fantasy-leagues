@@ -101,6 +101,21 @@ export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, on
   // A sport's week (round e3n): its scores are seen, not watched; its results shown, not revealed.
   const sport = show.header?.show.kind === "sport" || !!show.header?.sportsLeague;
   const one = noun === "lineup" || noun === "pick";
+  const move = (
+    <Btn
+      tone={sport ? "ink" : "optional"}
+      wide
+      className={sport ? "mt-2" : ""}
+      data-pace-move
+      disabled={busy}
+      onClick={() => {
+        onOpenChange(false);
+        if (missing[0]) goToMove(missing[0], show.header?.seasonId ?? "");
+      }}
+    >
+      Not yet · {not}
+    </Btn>
+  );
   return (
     <Sheet open={open} onOpenChange={(o) => !busy && onOpenChange(o)} busy={busy} title={sport ? `Seen any of ${name}'s scores?` : `Watched all of ${ep != null ? epName(show.words, ep, "long") : "it"}?`} subtitle={many ? missing.map((g) => g.name).join(" · ") : undefined}>
       <div data-pace-ask className="flex flex-col gap-2">
@@ -117,25 +132,15 @@ export function PaceAsk({ show, open, onOpenChange, ep, missing, reach, busy, on
         <p data-pace-reach className="text-row leading-normal text-muted-foreground">
           {reach}
         </p>
-        <Btn
-          tone="ink"
-          wide
-          className="mt-2"
-          data-pace-move
-          disabled={busy}
-          onClick={() => {
-            onOpenChange(false);
-            if (missing[0]) goToMove(missing[0], show.header?.seasonId ?? "");
-          }}
-        >
-          Not yet · {not}
-        </Btn>
+        {/* A sport's: its move first, as it was. A show's: Yes and Not yet where every "I've seen it" has them, since that's what they've just said. */}
+        {sport && move}
         {error && !busy && (
           <p data-reveal-error role="alert" className="text-body-small font-semibold leading-snug text-live">
             {error}
           </p>
         )}
-        <BusyYes tone="optional" className="" data={{ "data-pace-reveal-anyway": true }} busy={busy} onClick={onReveal} label={busy ? (sport ? "Showing…" : "Revealing…") : error ? "Try again" : sport ? `Yes · Show ${name}'s results` : "Yes, show me"} />
+        <BusyYes tone={sport ? "optional" : "ink"} className={sport ? "" : "mt-2"} data={{ "data-pace-reveal-anyway": true }} busy={busy} onClick={onReveal} label={busy ? (sport ? "Showing…" : "Revealing…") : error ? "Try again" : sport ? `Yes · Show ${name}'s results` : "Yes, show me"} />
+        {!sport && move}
       </div>
     </Sheet>
   );

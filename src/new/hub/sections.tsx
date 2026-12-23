@@ -257,9 +257,9 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
     const yours = show.games.filter((g) => !g.archived);
     const count = yours.length > 1 ? `${yours.length} games` : (yours[0] ? ownName(yours[0]) : null);
     const why = reveal.stage === "early" ? (finalWords ? midLine(finalWords) : "Final results later") : yours.length > 1 ? "every game at once" : null;
-    // Two or more to watch: the next one, on Tonight, with having seen it beside it. The newest one's results just in: a question, not
-    // the yellow (partway-spec.md: the yellow is never the one that gives it away); its tap asks before anything shows.
-    if (mineNext != null && behindBy > 1) plate = { tag: tagOf(mineNext), tone: "due", title: `Watch ${epName({ ...words, ep }, mineNext)}`, line: [`${behindBy} to watch`, count].filter(Boolean).join(" · "), to: paths.show(show.seasonId, "tonight") };
+    // The next one to watch, on Tonight, with having seen it beside it (partway-spec.md: the yellow is never the one that gives it away). A
+    // sport's week, or a mark that isn't known: the results, never the yellow; its tap asks before anything shows.
+    if (mineNext != null) plate = { tag: tagOf(mineNext), tone: "due", title: `Watch ${epName({ ...words, ep }, mineNext)}`, line: [behindBy > 1 ? `${behindBy} to watch` : reveal.stage === "early" ? "Early results wait until you've seen it" : "Results wait until you've seen it", behindBy > 1 ? count : null].filter(Boolean).join(" · "), to: paths.show(show.seasonId, "tonight") };
     else plate = {
       tag: tagOf(reveal.episode),
       tone: "good",
@@ -423,7 +423,7 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
             }`}
           >
             {live && <i className="size-1.5 animate-pulse rounded-full bg-current motion-reduce:animate-none" aria-hidden />}
-            {reveal && behindBy < 2 ? "Results are in" : live ? "On now" : "Up next"}
+            {reveal && mineNext == null ? "Results are in" : live ? "On now" : "Up next"}
           </span>
           {/* One episode in the hero (PFD R1): the plate's own when it names one. */}
           <span className="text-detail font-semibold text-white [text-shadow:0_1px_6px_rgba(0,0,0,.6)]">{[season, plate && /\d/.test(plate.tag) ? null : head].filter(Boolean).join(" · ")}</span>
@@ -502,7 +502,7 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
             <PlannedNight plan={night} me={home.user.id} names={show.gameNames} />
           </div>
         )}
-        {(more > 0 || (!night && toWatch && !(reveal && behindBy > 1))) && (
+        {(more > 0 || (!night && toWatch && !(reveal && mineNext != null))) && (
           <div className="flex min-h-11 items-center justify-between gap-2.5">
             {more > 0 ? (
               <NavLink
@@ -518,7 +518,7 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
               <span />
             )}
             {/* (Not when the plate over it says it already.) */}
-            {!night && toWatch && !(reveal && behindBy > 1) && (
+            {!night && toWatch && !(reveal && mineNext != null) && (
               <NavLink
                 href={paths.watch(show.seasonId)}
                 data-upnext-watch

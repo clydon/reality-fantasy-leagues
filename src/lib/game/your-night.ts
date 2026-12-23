@@ -1,5 +1,4 @@
 import type { RevealSlide } from "./episode-view";
-import { rankedHead } from "./night-words";
 
 // "Your night" (docs/design-round/your-night-spec.md, 2026-12-23): one slide after the recap that answers "how did I do?" across every game of
 // yours on the show, a line a game, led by a sentence. From the reveal's own slides, so it never says what a game's slide wouldn't.
@@ -29,13 +28,22 @@ const num = (v: number) => (Math.round(v * 10) / 10).toLocaleString("en-US");
 const signed = (v: number) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${num(Math.abs(v))}`;
 /** "still 4th", "up to tied 2nd", "down to 3rd": a place's words, which the line's own number says. */
 const PLACE = /^(?:your team's )?(?:still|up to|down to|now)?\s*(?:tied )?\d+(?:st|nd|rd|th)$/i;
-/** The news and the gap on one line, the gap only while both fit it at 390 (an arrow and a place stand beside them). */
+/** The news and the gap on one line at 390, an arrow and a place beside them: where both don't fit, the gap goes. */
 const both = (...xs: (string | null | undefined)[]) => {
   const [first, second] = xs.filter((x): x is string => !!x);
-  return second && first.length + second.length <= 33 ? `${first} · ${second}` : first;
+  return second && first.length + second.length <= 35 ? `${first} · ${second}` : first;
 };
+/** "You 3, Rex 3" as the line says it: "Tied with Rex, 3 to 3", "Lost to Ivy, 14 to 18", "Beat Max, 9 to 4". */
+const metOf = (standing: string): string | null => {
+  const m = /\bYou ([\d.,]+), (.+?) ([\d.,]+)$/.exec(standing);
+  if (!m) return null;
+  const [mine, theirs] = [m[1], m[3]].map((x) => Number(x.replace(/,/g, "")));
+  return `${mine === theirs ? "Tied with" : mine > theirs ? "Beat" : "Lost to"} ${m[2]}, ${m[1]} to ${m[3]}`;
+};
+/** A ranking's news ("your 1st went home"), good or bad by its points alone: the line says those. */
+const RANKED = /^your \S+ went home$/i;
 /** "3 points behind Rex" as "3 behind Rex": the points are said once on a line. */
-const gapOf = (x: string) => x.replace(/ points? (behind|ahead)/, " $1");
+const gapOf = (x: string) => x.replace(/ points? (behind|ahead)/, " $1").replace(/^([\d.,]+ behind .+) in \d+(?:st|nd|rd|th)$/, "$1");
 const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
 
 export function nightLine(s: RevealSlide): NightLine | null {
@@ -63,11 +71,11 @@ export function nightLine(s: RevealSlide): NightLine | null {
   const g = s.game;
   let what: string;
   if (g?.coop) what = g.title;
-  else if (s.match) what = s.match.words;
+  else if (s.match) what = metOf(nt?.standing ?? "") ?? s.match.words;
   else if (g?.streak) what = [g.title, g.line && !/^\d+ (life|lives) left$/.test(g.line) ? g.line : null].filter(Boolean).join(" · ");
-  else if (t.unit === "bank") what = points ? `${signed(points)} · bank ${num(me.after.total)}` : (g?.title ?? "No change");
+  else if (t.unit === "bank") what = both(points ? signed(points) : /^No bets/.test(g?.title ?? "") ? "No bets" : "No change", gap);
   else if (none) what = nt && !PLACE.test(nt.head) ? cap(nt.head) : t.unit === "lines" ? "No lines yet" : "Nobody's scored yet";
-  else if (nt && !PLACE.test(nt.head)) what = both(cap(rankedHead(nt.head, g?.answers ?? s.answers ?? [])), gap);
+  else if (nt && !PLACE.test(nt.head)) what = both(RANKED.test(nt.head) && points ? `${signed(points)} points` : cap(nt.head), gap);
   else what = both(scored ?? (points ? `${signed(points)} ${Math.abs(points) === 1 ? "point" : "points"}` : "No points"), gap);
   const cost = !!(nt?.cost ?? g?.cost) || (!!g?.streak && g.streak.to === 0 && g.streak.from > 0 && !g.saved);
   const quiet =
@@ -100,44 +108,37 @@ const few = (n: number) => WORDS[n] ?? String(n);
 const nth = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
 const games = (n: number) => plural(n, "game").replace(/^\d+/, few(n));
 
-/** How it went, in two breaths: the big line (what moved) and the rest of it. */
+const low = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
+
+/**
+ * How it went, in two breaths: the big line, then the rest of it. The best true thing leads (the cold readers, 2026-12-23: "Down to 6th" shouted
+ * over a night at the top of five games; "You held your place" over two firsts): what went up, else where you're first, else what went down.
+ * Every first in the lines is counted, the tied ones said apart, so the words and the list always add up.
+ */
 export function nightSays(lines: NightLine[], { run = false }: { run?: boolean } = {}): { big: string; rest: string } {
   const placed = lines.filter((x) => x.place != null);
   const up = placed.filter((x) => x.was != null && x.was > x.place!);
   const down = placed.filter((x) => x.was != null && x.was < x.place!);
   const first = placed.filter((x) => x.place === 1 && !x.tied);
+  const level = placed.filter((x) => x.place === 1 && x.tied);
   const of = lines.length;
-  const one = (x: NightLine, way: string) => `${way} to ${x.tied ? "tied " : ""}${nth(x.place!)} in ${x.name}`;
   if (lines.every((x) => x.quiet)) return { big: run ? "Nothing moved" : "A quiet night", rest: `Nothing of yours happened in your ${games(of)}` };
-  const said = up.length === 1 ? up[0] : !up.length && down.length === 1 ? down[0] : null;
-  const big = said
-    ? one(said, up.length ? "Up" : "Down")
-    : up.length
-      ? `Up in ${games(up.length)}`
-      : down.length
-        ? `Down in ${games(down.length)}`
-        : placed.length
-          ? "You held your place"
-          : "No places yet";
-  const others = first.filter((x) => x !== said);
-  // Where you're doing best: what you lead, else what you share, else your nearest to it.
+  const one = (x: NightLine, way: string) => `${way} to ${x.tied ? "tied " : ""}${nth(x.place!)} in ${x.name}`;
+  /** "First in Outlast", "First in both", "First in all three", "First in two of your ten games". */
+  const lead = (xs: NightLine[], word: string) => (xs.length === 1 ? `${word} in ${xs[0].name}` : xs.length === of ? (of === 2 ? `${word} in both` : `${word} in all ${few(of)}`) : `${word} in ${few(xs.length)} of your ${games(of)}`);
+  const went = (xs: NightLine[], way: string) => (xs.length === 1 ? one(xs[0], way) : `${way} in ${games(xs.length)}`);
+  const top = first.length ? `${lead(first, "First")}${level.length ? `, tied in ${few(level.length)}` : ""}` : level.length ? lead(level, "Tied first") : null;
   const best = [...placed].sort((a, b) => a.place! - b.place! || Number(a.tied) - Number(b.tied))[0];
+  const big = up.length ? went(up, "Up") : first.length ? lead(first, "First") : level.length ? lead(level, "Tied first") : down.length ? went(down, "Down") : placed.length ? "No places changed" : "No places yet";
   const rest = [
-    up.length && down.length ? `Down in ${down.length === 1 && down[0].name.length <= 18 ? down[0].name : few(down.length)}` : null,
-    others.length > 1
-      ? others.length === of
-        ? of === 2
-          ? "First in both"
-          : `First in all ${few(of)}`
-        : `First in ${few(others.length)} of your ${games(of)}`
-      : others.length === 1
-        ? `First in ${others[0].name}`
-        : !first.length && best && best !== said
-          ? `Best: ${best.tied ? "tied " : ""}${nth(best.place!)} in ${best.name}`
-          : null,
+    // The one that went up to 1st has said it already.
+    up.length ? (up.length === 1 && first.length + level.length === 1 && up[0].place === 1 ? null : top) : first.length && level.length ? `Tied first in ${level.length === 1 ? level[0].name : few(level.length)}` : null,
+    down.length && (up.length || top) ? went(down, "Down") : null,
+    !top && best && !(up.length === 1 && best === up[0]) && !(down.length === 1 && !up.length && best === down[0]) ? `Best: ${best.tied ? "tied " : ""}${nth(best.place!)} in ${best.name}` : null,
+    !up.length && !down.length && top ? "No places changed" : null,
   ]
     .filter((x): x is string => !!x)
-    .map((x, i) => (i ? x.charAt(0).toLowerCase() + x.slice(1) : x))
+    .map((x, i) => (i ? low(x) : x))
     .join(" · ");
   return { big, rest };
 }
@@ -161,9 +162,9 @@ export function runLines(nights: (RevealSlide[] | undefined | null)[]): NightLin
     const moved = was != null && x.place != null && was !== x.place;
     const points = Math.round((sum.get(x.leagueId) ?? 0) * 10) / 10;
     const gap = x.what.split(" · ").find((y) => /\b(behind|ahead of|level with)\b/.test(y)) ?? null;
-    // (A pool's run is its number: "11 in a row", never "+4 in all".)
+    // (A pool's run is its number: "11 in a row", never "+4 points".)
     const streak = x.what.split(" · ").find((y) => / in a row$/.test(y));
-    const what = streak ?? ([points ? `${signed(points)} in all` : null, gap].filter(Boolean).join(" · ") || x.what);
+    const what = streak ?? ([points ? `${signed(points)} ${Math.abs(points) === 1 ? "point" : "points"}` : null, gap].filter(Boolean).join(" · ") || x.what);
     return { ...x, was: moved ? was : null, points, what, cost: false, quiet: points === 0 && !moved };
   });
   return lines.length > 1 ? lines : [];

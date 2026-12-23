@@ -66,7 +66,8 @@ export function useRevealStakes(show: ShowData, on: boolean) {
   return said && { ...said, games: games.length };
 }
 
-export function SeenItCard({ show, play = false }: { show: ShowData; play?: boolean }) {
+/** `flush`: under Tonight's Watch button, in its column (start-card.tsx). */
+export function SeenItCard({ show, play = false, flush = false }: { show: ShowData; play?: boolean; flush?: boolean }) {
   const ask = play ? resultsAsk(show) : null;
   const n = play ? (ask?.n ?? null) : show.seenIt;
   const seasonId = show.header?.seasonId ?? null;
@@ -145,7 +146,7 @@ export function SeenItCard({ show, play = false }: { show: ShowData; play?: bool
       ? `${several} have aired`
       : `${epName(w, n, "long")} just aired`;
   return (
-    <section className={`mt-[18px] px-4 ${busy && play ? "relative z-[71]" : ""}`} data-seen-it={n} data-seen-it-kind={play ? "results" : "live"}>
+    <section className={`${flush ? "mt-2" : "mt-[18px] px-4"} ${busy && play ? "relative z-[71]" : ""}`} data-seen-it={n} data-seen-it-kind={play ? "results" : "live"}>
       {/* The page held while the reveal is written: a layer over it takes every tap, the card above it. */}
       {busy && play && <div data-reveal-block aria-hidden className="fixed inset-0 -z-[1] bg-[var(--scrim)] opacity-60" />}
       <div className="flex flex-col gap-2 rounded-[4px] bg-card p-4 outline-1 -outline-offset-1 outline-border">

@@ -23,7 +23,7 @@ import { StepGuard } from "./step-through";
 import { NightPlate, type StripState } from "./strip";
 import { nightGroups, windowEpisode, type NightGroup } from "./strip-night";
 import { upNextEpisode } from "./up-next";
-import { resultsAsk } from "./seen-it";
+import { resultsAsk, SeenItCard } from "./seen-it";
 import { useOpenWatch } from "./watch-along";
 import { CallsBeforeSheet, useCallsBefore } from "./show-calls";
 import { GAME_NAMES } from "@/lib/server/league-season";
@@ -171,6 +171,9 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
           side={sit.kind === "early" && air != null ? (bare ? `Opens at ${hourOf(air)}` : `Score it opens at ${hourOf(air).replace(/\s?[AP]M$/, "")}`) : null}
           onClick={() => openWatch(sit.n)}
         />
+        {/* The newest one's results just in: having seen it is asked in so many words, with a Not yet that puts the question away. */}
+        {bare && !action && <SeenItCard show={show} flush />}
+        {bare && asked && <SeenItCard show={show} play flush />}
         {saysSeen && (
           <SeenPair
             show={show}

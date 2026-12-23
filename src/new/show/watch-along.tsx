@@ -2493,9 +2493,9 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
               <li key={g.leagueId} className="flex min-h-[56px] items-center gap-3 py-2 pl-3 pr-2">
                 <span className="min-w-0 flex-1">
                   <b className="block truncate text-row font-semibold">{moveWordOf(g) === "bets" ? "Your bets aren't in" : moveWordOf(g) === "answers" ? "Your answers aren't in" : moveWordOf(g) === "lineup" ? "Your lineup isn't set" : "Your pick isn't in"}</b>
-                  <small className="block truncate text-body-small text-muted-foreground">{g.name}</small>
+                  <small className="block truncate text-body-small text-muted-foreground">{[g.name, g.sheet?.bank?.bonus ? `${g.sheet.bank.bonus} bonus bets for it` : null].filter(Boolean).join(" · ")}</small>
                 </span>
-                <a href={paths.game(header.seasonId, g.leagueId, n)} data-lock-change className="nd-press relative inline-flex h-8 flex-none items-center rounded-[2px] px-2.5 text-body-small font-bold outline-1 -outline-offset-1 outline-edge after:absolute after:-inset-1.5">
+                <a href={paths.game(header.seasonId, g.leagueId, n)} data-lock-change className="nd-press relative inline-flex h-10 flex-none items-center rounded-[3px] bg-chyron px-4 text-row font-bold text-chyron-foreground">
                   {moveWordOf(g) === "bets" ? "Bet" : moveWordOf(g) === "answers" ? "Answer" : moveWordOf(g) === "lineup" ? "Set it" : "Pick"}
                 </a>
               </li>
@@ -2511,7 +2511,7 @@ function StartPanel({ show, episode: n, saved, runtimeMs, onStart, onCarry, onSe
       ) : (
         <>
           {/* Each way in says its outcome (PFD R3), never one "Start" for three things. */}
-          <Btn tone="must" wide data-start={soon ? "soon" : live ? "join-live" : "stream"} onClick={go}>
+          <Btn tone={unmade.length ? "ink" : "must"} wide data-start={soon ? "soon" : live ? "join-live" : "stream"} onClick={go}>
             {soon && airAt != null ? `Start with your TV at ${hourOf(airAt)}` : live ? `Join live · ${minIn(live.at)}` : "Start with your TV"}
           </Btn>
           {ahead && !soon && (

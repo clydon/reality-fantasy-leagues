@@ -215,13 +215,13 @@ test("the answer: next episode and when, behind, on now, own pace, a drop, the s
   assert.equal(answerOf({ mark: 8, total: 13, complete: false, next: { n: 9, at: tonight, live: false } }, now).big, "Ep 9 tonight");
   assert.equal(answerOf({ mark: 6, total: 13, complete: false, next: { n: 9, at: wed, live: false } }, now).big, "2 to watch");
   assert.equal(answerOf({ mark: 8, total: 13, complete: false, next: { n: 9, at: tonight, live: true } }, now).big, "Ep 9 · on now");
-  assert.deepEqual(answerOf({ mark: 3, total: 8, complete: false, next: null, allOut: true }, now), { big: "5 to go", door: "Watched Ep 3", after: null });
+  assert.deepEqual(answerOf({ mark: 3, total: 8, complete: false, next: null, allOut: true }, now), { big: "5 to watch", door: "Watched Ep 3", after: null });
   assert.equal(answerOf({ mark: 0, total: 8, complete: false, next: null, dropAt: wed }, now).big, "Drops Wed 8 PM");
   assert.deepEqual(answerOf({ mark: 13, total: 13, complete: true, next: null }, now), { big: "Season over", door: "Watched all 13", after: null });
   assert.equal(answerOf({ mark: 0, total: 13, complete: false, next: { n: 1, at: wed, live: false } }, now).big, "Premiere · Wed 8 PM");
   // The finale's been on, nothing left to air, and you've some to go: never "date to come".
-  assert.deepEqual(answerOf({ mark: 13, total: 14, complete: false, next: null, aired: 14 }, now), { big: "One to go", door: "Watched Ep 13", after: null });
-  assert.equal(answerOf({ mark: 10, total: 14, complete: false, next: null, aired: 14 }, now).big, "4 to go");
+  assert.deepEqual(answerOf({ mark: 13, total: 14, complete: false, next: null, aired: 14 }, now), { big: "One to watch", door: "Watched Ep 13", after: null });
+  assert.equal(answerOf({ mark: 10, total: 14, complete: false, next: null, aired: 14 }, now).big, "4 to watch");
   assert.equal(answerOf({ mark: 8, total: 14, complete: false, next: null, aired: 8 }, now).big, "Ep 9 · date to come", "caught up, no date listed");
 });
 
@@ -238,7 +238,7 @@ test("the answer with some you haven't seen is about you: how many, never that t
   assert.equal(at(10, { outAt: Date.parse("2026-12-15T20:00:00-05:00"), next: { n: 12, at: Date.parse("2026-12-22T20:00:00-05:00"), live: false } }).after, "Ep 12 airs tonight 8 PM");
   assert.deepEqual(at(10, { aired: 12, next: { ...mon, live: true } }), { big: "One to watch", door: "Watched Ep 10", after: "Ep 12 is on now" });
   assert.deepEqual(at(0), { big: "11 to watch", door: "You haven't started", after: null });
-  assert.deepEqual(at(4, { total: 12, next: null, aired: 12, allOut: true }), { big: "8 to go", door: "Watched Ep 4", after: null });
+  assert.deepEqual(at(4, { total: 12, next: null, aired: 12, allOut: true }), { big: "8 to watch", door: "Watched Ep 4", after: null });
   // Up to date: as it was.
   assert.deepEqual(at(11), { big: "Ep 12 · Mon 8 PM", door: "Watched Ep 11", after: "in 6 days" });
   for (const mark of [0, 4, 7, 10]) assert.doesNotMatch(JSON.stringify(at(mark)), /is out|are out|behind/);

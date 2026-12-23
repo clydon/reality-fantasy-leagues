@@ -14,8 +14,9 @@ export function TonightAction({ show, sit }: { show: ShowData; sit: StartSit | n
   const playing = show.games.some((g) => g.yourRole);
   return (
     <div data-tonight-action>
-      <SeenItCard show={show} play />
-      {!playing && <SeenItCard show={show} />}
+      {/* With a way in, the question is under its button (start-card.tsx). */}
+      {!sit && <SeenItCard show={show} play />}
+      {!sit && !playing && <SeenItCard show={show} />}
       {sit ? <StartCard show={show} sit={sit} bare /> : <ProgressControl show={show} actionsOnly />}
       <LeftRevealRow show={show} />
     </div>

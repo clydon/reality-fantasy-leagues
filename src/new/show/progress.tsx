@@ -232,16 +232,21 @@ export function ProgressControl({
     const act = !ready ? (
       <WaitBar compact stuck={show.stuck} onRetry={show.retry} />
     ) : toWatch != null ? (
-        // (Having seen it is the mark's, beside it: a tap opens where you are.)
-        <SmallButton primary={watchYellow} data-progress-next-watch={toWatch} onClick={() => openWatch(toWatch)}>
-          Watch {epName(show.words, toWatch, "short")}
-        </SmallButton>
+        <span className="flex flex-none gap-1.5">
+          <SmallButton primary={watchYellow} data-progress-next-watch={toWatch} className="px-3" onClick={() => openWatch(toWatch)}>
+            Watch {epName(show.words, toWatch, "short")}
+          </SmallButton>
+          {/* Both answers on every tab (the cold readers: finished on the TV, the Games tab had no way to say so). */}
+          <SmallButton data-progress-seen={toWatch} aria-label={`I've seen ${epName(show.words, toWatch)}`} className="px-3" disabled={paced.busy} onClick={() => (action!.kind === "pace" ? paced.start() : behind ? setGuard(true) : setConfirm(true))}>
+            Seen it
+          </SmallButton>
+        </span>
     ) : action?.kind === "pace" && pace ? (
         <SmallButton primary={action.primary} data-progress-pace={action.n} disabled={paced.busy} onClick={paced.start}>
           {paced.busy ? (sport ? "Showing…" : "Revealing…") : `${revealWord} ${epName(show.words, action.n, "short")}`}
         </SmallButton>
       ) : action?.kind === "reveal" ? (
-        <SmallButton primary={action.primary || behind} data-progress-reveal={action.n} onClick={() => setConfirm(true)}>
+        <SmallButton primary={action.primary} data-progress-reveal={action.n} onClick={() => setConfirm(true)}>
           {revealWord} {epName(show.words, action.n, "short")}
         </SmallButton>
       ) : action?.kind === "watched" ? (
@@ -267,10 +272,12 @@ export function ProgressControl({
           {show.header?.show.kind !== "sport" && words.mark ? (
             <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5">
               <b className="flex items-center gap-1 text-row font-bold leading-tight">
-                {words.mark}
+                {toWatch != null ? words.mark.split(" · ")[0] : words.mark}
                 <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
               </b>
-              {words.next && (
+              {toWatch != null && words.mark.includes(" · ") && <span className="text-body-small leading-tight text-muted-foreground">{words.mark.split(" · ")[1]}</span>}
+              {/* (Which one is next is the button's.) */}
+              {words.next && toWatch == null && (
                 <span data-progress-next className="flex items-center gap-1.5 text-body-small leading-tight text-muted-foreground">
                   {words.live && <i className="size-2 flex-none animate-pulse rounded-full bg-live" aria-hidden />}
                   {words.next}
@@ -296,6 +303,9 @@ export function ProgressControl({
         {act}
         {paced.node}
         {watchLock}
+        {toWatch != null && behind && seasonId && (
+          <StepGuard open={!!guard} onOpenChange={(o) => !o && setGuard(false)} show={show} seasonId={seasonId} seen={seen!} latest={latest} play={action!.kind === "reveal"} onReveal={(n, through) => openReveal(n, { through })} />
+        )}
         {action && (action.kind === "reveal" || action.kind === "watched") && seasonId && (
           <WatchedSheet open={confirm} onOpenChange={setConfirm} show={show} seasonId={seasonId} n={action.n} play={action.kind === "reveal"} onReveal={() => openReveal(action.n)} />
         )}

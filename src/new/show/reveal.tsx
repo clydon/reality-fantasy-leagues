@@ -492,8 +492,20 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
                       {waiting && !caught ? "One moment…" : `Reveal ${epName(show.words, next!, "long")}`}
                     </Btn>
                   ) : (
-                    // The next one in the same place, asked first; back still closes the reveal.
-                    offers && (
+                    // The next one: a show's to watch (they haven't said they've seen it: partway-spec.md), a sport's to show, asked first.
+                    offers && !sportsLeague && show.header?.show.kind !== "sport" ? (
+                      <Btn
+                        wide
+                        className="px-2"
+                        data-watch-next={r.next!}
+                        onClick={() => {
+                          stepEnd.later(show.latestAired);
+                          nav.push(paths.watch(seasonId, r.next!));
+                        }}
+                      >
+                        Watch {epName(show.words, r.next!, "long")}
+                      </Btn>
+                    ) : offers && (
                       <Btn wide className="px-2" data-reveal-next={r.next!} onClick={() => setNextAsk(true)}>
                         Reveal {epName(show.words, r.next!, "long")}
                       </Btn>
