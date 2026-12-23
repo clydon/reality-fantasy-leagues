@@ -6,7 +6,7 @@
 //             takes, the most memory in use. Then somebody opens Home while one's being made: it stops (within two seconds), nothing's made while
 //             they're about, their pages answer as quickly as without it, and it goes on once they've gone
 //
-//   node scripts/dev-test/warm-walls.js --tgz=<release> --db=restore_<name> [--slow=3.2] [--memory=865] [--port=3153] [--nobody=20] [--minutes=6]
+//   node scripts/dev-test/warm-walls.js --tgz=<release> --db=restore_<name> [--slow=3.2] [--memory=865] [--port=3153] [--nobody=20] [--minutes=6] [--visits=3]
 //
 // --nobody: how many seconds count as nobody here (five minutes, live). The copy wants its people's cards kept, by looks on the build before (cards on), or the
 // cards' warm-up has nothing to do. It empties that copy's what_ifs and marks its cards as another engine's; its
@@ -19,7 +19,7 @@ const path = require("path");
 const { Client } = require("pg");
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? "").split("=").slice(1).join("=") || d;
 const [TGZ, DB] = [arg("tgz", ""), arg("db", "")];
-const [SLOW, MEMORY, PORT, NOBODY, MINUTES] = [["slow", 3.2], ["memory", 865], ["port", 3153], ["nobody", 20], ["minutes", 6]].map(([k, d]) => Number(arg(k, d)));
+const [SLOW, MEMORY, PORT, NOBODY, MINUTES, VISITS] = [["slow", 3.2], ["memory", 865], ["port", 3153], ["nobody", 20], ["minutes", 6], ["visits", 3]].map(([k, d]) => Number(arg(k, d)));
 const url = new URL(process.env.AUTH_DATABASE_URL);
 if (!TGZ || !/^restore_\w+$/.test(DB) || !/^(localhost|127\.0\.0\.1)$/.test(url.hostname)) throw new Error("--tgz and --db=restore_<name>, on this machine");
 url.pathname = `/${DB}`;
@@ -123,28 +123,36 @@ async function up(env) {
     check(most < MEMORY * 0.9, "room left at the most of it", `${most} of ${MEMORY} MB`);
 
     // Somebody comes while one's being made (their first look at this server, as the other's was).
-    let caught = false;
-    for (const end = Date.now() + 180_000; Date.now() < end && !caught; await wait(150)) caught = now().playing;
-    if (!caught) console.log("      nothing was being made to walk in on: every kind is in, or --minutes is too long");
-    else {
+    const firsts = [];
+    for (let v = 1; v <= VISITS; v++) {
+      let caught = false;
+      for (const end = Date.now() + 240_000; Date.now() < end && !caught; await wait(150)) caught = now().playing;
+      if (!caught) {
+        console.log("      nothing was being made to walk in on: every kind is in, or --minutes is too long");
+        break;
+      }
+      // Asked, and not waited for: how long theirs takes, and how long the replay goes on, are two things.
       const came = Date.now();
-      const looks = [await home()];
+      const look = home();
       let gone = null;
       for (const end = Date.now() + 20_000; Date.now() < end && gone === null; await wait(150)) if (!now().playing) gone = Date.now() - came;
-      check(gone !== null, "somebody opens Home while one's being made: it's given up", gone === null ? "still going after 20 s" : `${gone} ms after they asked`);
+      const looks = [await look];
+      firsts.push(looks[0].ms);
+      check(gone !== null, `visit ${v}: somebody opens Home while one's being made: it's given up`, gone === null ? "still going after 20 s" : `${gone} ms after they asked`);
       const n = (await kept()).n;
       let seen = 0;
-      for (const end = Date.now() + 40_000; Date.now() < end; await wait(1500)) {
+      for (const end = Date.now() + 30_000; Date.now() < end; await wait(1500)) {
         looks.push(await home());
         if (now().playing) seen++;
       }
-      check(seen === 0 && (await kept()).n === n, "nothing's made while they're about", `${looks.length} looks, ${seen} with one playing, ${(await kept()).n - n} kept`);
-      check(looks.every((x) => x.ok), "every one of their looks answered");
-      console.log(`      Home: the first ${looks[0].ms} ms, the middle one ${mid(looks.map((x) => x.ms))}, the slowest tenth ${mid(looks.map((x) => x.ms), 0.9)}`);
+      check(seen === 0 && (await kept()).n === n, `visit ${v}: nothing's made while they're about`, `${looks.length} looks, ${seen} with one playing, ${(await kept()).n - n} kept`);
+      check(looks.every((x) => x.ok), `visit ${v}: every one of their looks answered`);
+      console.log(`      visit ${v}, Home: the first ${looks[0].ms} ms, the middle one ${mid(looks.map((x) => x.ms))}, the slowest tenth ${mid(looks.map((x) => x.ms), 0.9)}`);
       let on = false;
       for (const end = Date.now() + (NOBODY + 90) * 1000; Date.now() < end && !on; await wait(500)) on = now().playing || (await kept()).n > n;
-      check(on, "once they've gone, it goes on");
+      check(on, `visit ${v}: once they've gone, it goes on`);
     }
+    check(firsts.every((ms) => ms < alone[0].ms * 2 + 1000), "a first Home isn't held up by a replay", `${firsts.join(", ")} ms, ${alone[0].ms} without`);
     const odd = logs().split("\n").filter((l) => /\[what-ifs\].*(stopped|rror)/.test(l));
     check(odd.length === 0, "no replay stopped partway or failed", odd.slice(0, 2).join(" / ").slice(0, 300));
     check(docker("inspect", NAME, "--format", "{{.State.OOMKilled}} {{.RestartCount}} {{.State.Running}}").trim() === "false 0 true", "the server's still up, nothing killed for memory");

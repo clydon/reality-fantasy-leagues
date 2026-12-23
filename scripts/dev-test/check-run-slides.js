@@ -172,8 +172,8 @@ const epOf = (x) => Number(/(\d+)(?: \d+ of \d+)?$/.exec(x.head)?.[1]);
       const night = all.find((x) => epOf(x) === n && x.key === "nights");
       const none = Object.keys(w.leagues).filter((k) => (!GAMES.length || GAMES.includes(k)) && !shown.has(k));
       console.log(`     Ep ${n}: a slide for ${[...shown].join(", ")}${none.length ? `; none for ${none.join(", ")}${night ? " (the night's own beat has some)" : ""}` : ""}`);
-      // A slide speaks of a later one only as one to come.
-      const ahead = all.filter((x) => epOf(x) === n).flatMap((x) => [...x.text.matchAll(/(.{0,28})\bEp(?:isode)? (\d+)\b(.{0,20})/gi)].filter((m) => Number(m[2]) > n && !/after|next|until|till|by|before|sit out|counts|double|choose|starts|to come|from/i.test(`${m[1]}${m[3]}`)).map((m) => `${x.key.slice(0, 12)}: ${m[0]}`));
+      // A slide speaks of a later one only as one to come. ("Points each episode", then 36 of them, is no episode 36.)
+      const ahead = all.filter((x) => epOf(x) === n).flatMap((x) => [...x.text.matchAll(/(.{0,28})(?<!each )\bEp(?:isode)? (\d+)\b(.{0,20})/gi)].filter((m) => Number(m[2]) > n && !/after|next|until|till|by|before|sit out|counts|double|choose|starts|to come|from/i.test(`${m[1]}${m[3]}`)).map((m) => `${x.key.slice(0, 12)}: ${m[0]}`));
       ok(!ahead.length, `Ep ${n}: nothing said of a later episode`, ahead);
     }
     for (const [k, what] of [["under", "under the marks at the foot"], ["over", "over the head"]]) ok(all.every((x) => x[k] <= 2), `nothing ${what}`, all.filter((x) => x[k] > 2).map((x) => [x.head, nameOf.get(x.key.replace(/^(slide|winner|game)-/, "").slice(0, 36)) ?? x.key, x[k]]));
