@@ -1198,9 +1198,13 @@ never handles it: the user does the reset and the pasting.
 - **2026-12-22 (branch `hub`, not released): Channels, the new hub, behind each person's own switch** (docs/PLAN-hub.md slice 1; migration
   0497: two nullable columns and one small trigger on `show_follows`, which fires only when a mark moves). No read added, no query added;
   the home read is a few dates longer.
+- **2026-12-22 8:26 PM ET, released on the user's word (5fe2aa15b, gys-5fe2aa15b-x64, migrations 0494 and 0495): release 4, quicker everywhere, what the show calls its people, and points on football's calls** ([RELEASE-4.md](RELEASE-4.md)). Live 48 s after the upload began; no errors in the log.
+  - After the start: `[cards] warmed after the start: 58 cards made (58 kept), 1 people's marks, in 20.6 s, 0 failed`. The app holds 273 MB, the machine has 535 MB free.
+  - **Look the next day:** Neon's compute hours; `[timing]` lines for a show's pages against release 3's (PLAN-speed.md expects a third of the wait on Tonight and Games, half on Home); `select * from season_name_asks` (a row a season with `done_at`).
+  - A complete backup reads about 4 MB more from Neon (60 tables more).
 - **2026-12-22, scripts only (run by hand from a PC, nothing on the server):** backups hold 60 tables they had missed, secret roles and
   every sports score among them, and a test fails for a new table nobody listed (Backups, above). A backup reads about 4 MB more from Neon.
-- **2026-12-22 (not released yet): our bot looks up what a show calls its people** ("Kilby" for Danny Kilby; `src/lib/server/goes-by.ts`,
+- **2026-12-22 (released 8:26 PM, release 4): our bot looks up what a show calls its people** ("Kilby" for Danny Kilby; `src/lib/server/goes-by.ts`,
   migration 0494: one small table and one nullable column). The bot's clock's last job: two questions a season, twice in its life. The day
   it's released: 10 questions, once, for the five seasons past their second episode, one season a call. Nothing polls, and nothing asks a
   paid key. Every card is made again once (CARDS_FORMAT 30). **Look the next day:** `select * from season_name_asks` has a row a season with
