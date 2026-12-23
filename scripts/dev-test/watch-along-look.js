@@ -39,8 +39,8 @@ const count = (page) =>
       if (r.bottom <= 0 || r.top >= innerHeight || r.width < 2) continue;
       words.add(`${Math.round(r.top)}:${Math.round(r.left)}:${t}`);
     }
-    const lines = [...layer.querySelectorAll("ol:is([data-sport-chat],[data-watch-chat]) > li")].filter(seen);
-    const pane = layer.querySelector("ol:is([data-sport-chat],[data-watch-chat])")?.getBoundingClientRect();
+    const lines = [...layer.querySelectorAll(":is([data-sport-chat],[data-watch-chat],[data-lab-list]) > li")].filter(seen);
+    const pane = layer.querySelector(":is([data-sport-chat],[data-watch-chat],[data-lab-list])")?.getBoundingClientRect();
     const h = (sel) => layer.querySelector(sel)?.getBoundingClientRect().height ?? 0;
     return {
       height: innerHeight,
@@ -48,7 +48,7 @@ const count = (page) =>
       controlNames: controls.map((c) => (c.getAttribute("aria-label") || c.getAttribute("placeholder") || c.textContent || "").trim().slice(0, 50)),
       texts: words.size,
       texted: [...words].map((w) => w.split(":").slice(2).join(":")).join(" | ").slice(0, 1500),
-      chat: { px: Math.round(pane?.height ?? 0), share: pane ? Math.round((100 * pane.height) / innerHeight) : 0, lines: lines.length, reddit: lines.filter((l) => l.matches("[data-chat-reddit]")).length, people: lines.filter((l) => l.matches("[data-chat-couch]")).length },
+      chat: { px: Math.round(pane?.height ?? 0), share: pane ? Math.round((100 * pane.height) / innerHeight) : 0, lines: lines.length, reddit: [...layer.querySelectorAll("[data-chat-reddit], [data-lab-comment], [data-lab-stretch], [data-lab-ticker]")].filter(seen).length, people: [...layer.querySelectorAll("[data-chat-couch], [data-lab-person]")].filter(seen).length },
       top: Math.round(h("[data-live-top]")),
       wide: document.documentElement.scrollWidth - innerWidth,
     };
@@ -58,7 +58,7 @@ const count = (page) =>
 async function moves(page, seconds) {
   return page.evaluate(async (seconds) => {
     const PARTS = { "the score or clock": "header", "your games' chips": "[data-wa-overview] > *:first-child", "the field or the cast": "[data-wa-overview] > *:last-child", "the bar": "[data-sport-bar], [data-watch-bar]", "the seam": "[data-live-split]" };
-    const list = () => document.querySelector("ol:is([data-sport-chat],[data-watch-chat])");
+    const list = () => document.querySelector(":is([data-sport-chat],[data-watch-chat],[data-lab-list])");
     const ids = () => [...(list()?.children ?? [])].map((l) => l.getAttribute("data-reddit-id") ?? l.textContent.slice(0, 60));
     const was = {};
     const out = { seconds, reddit: 0, people: 0, chatPx: 0, words: {}, shifted: {} };
@@ -112,7 +112,7 @@ async function main() {
       if (opt("pace")) await p.context().addInitScript((v) => localStorage.setItem("gys-reddit-pace", v), opt("pace"));
       await p.goto(BASE + opt("url", "/"), { waitUntil: "load", timeout: 120000 });
       if (opt("click")) await p.getByRole("button", { name: new RegExp(opt("click"), "i") }).first().click({ timeout: 12000 }).catch(() => {});
-      await p.locator("ol:is([data-sport-chat],[data-watch-chat])").waitFor({ timeout: 90000 });
+      await p.locator(":is([data-sport-chat],[data-watch-chat],[data-lab-list])").waitFor({ timeout: 90000 });
       await b.quiet();
       await p.waitForTimeout(Number(opt("settle", "9000")));
       await p.screenshot({ path: path.join(OUT, `${name}-${height}.png`) });

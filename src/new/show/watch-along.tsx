@@ -101,6 +101,7 @@ import { colourField } from "../sports/team-field";
 import { Backdrop } from "./game-page-parts";
 import { Face } from "./parts";
 import { LookProvider, usePeopleLook } from "./people-look";
+import { LabChat, useWatchLab, type LabItem } from "../dev/watch-lab/chat";
 import { GifSheet } from "../ui/gif-sheet";
 import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
@@ -1512,6 +1513,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const talk = heldAt == null ? allTalk : allTalk.filter((t) => t.at < heldAt || yoursToSay(t));
   const heldCount = heldAt == null ? 0 : allTalk.length - talk.length;
   const chat = useChatScroll(talk.length);
+  // The second round's two ways for the talk, on this machine only (docs/design-round/watch-along-2/).
+  const lab = useWatchLab();
   const redditText = useRedditText();
   // Hide names (Settings): the season's cast (everyone it's had, read with the thread) covered in Reddit's comments.
   const nameCover = useNameCover(reddit?.names ?? histRead.data?.names ?? []);
@@ -1824,7 +1827,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
           </span>
         </div>
       )}
-      {nearLine && (
+      {nearLine && !lab && (
         <div data-watch-near className="mx-4 mt-1 flex min-h-8 items-center gap-2 text-detail text-muted-foreground">
           <i className="size-[7px] flex-none animate-pulse rounded-full bg-good" aria-hidden />
           <span className="min-w-0 flex-1">{nearLine}</span>
@@ -1929,7 +1932,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                 sp.keep(lay.settle(v, px));
               }}
               chat={chat}
-              chip={sc ? filterButton("seam") : undefined}
+              chip={sc && !lab ? filterButton("seam") : undefined}
               stops={{
                 text: stopText,
                 reset: () => sp.keep("reference"),
@@ -1939,6 +1942,23 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
               }}
             />
           )}
+          {lab ? (
+            <LabChat
+              way={lab}
+              pane={chat.pane}
+              sub={subs[0] ?? null}
+              text={redditText}
+              cover={nameCover}
+              over={sc && filterPanel}
+              here={others.map((o) => ({ id: o.userId, name: o.name, where: o.ad ? "Ad break" : !o.running ? `Paused at ${runtimeText(o.pos)}` : offsetText(o.pos - pos), state: o.ad ? "ad" : !o.running ? "paused" : Math.abs(o.pos - pos) > 3000 ? "apart" : "with" }))}
+              items={talk.map((t): LabItem => {
+                const when = runtimeText(t.at);
+                if ("reddit" in t) return { key: `r:${t.reddit.id}`, when, fresh: !t.reddit.back, reddit: t.reddit };
+                if ("line" in t && t.line.kind === "text") return { key: `l:${t.line.id}`, when, fresh: !!t.line.fresh, person: { id: t.line.userId, name: t.line.name, mine: t.line.mine, body: t.line.text, said: now - Math.max(0, pos - t.at) } };
+                return { key: `o:${t.at}`, when, fresh: false, node: null };
+              })}
+            />
+          ) : (
           <ChatPane
             chat={chat}
             split={null}
@@ -2045,6 +2065,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
               </li>
             )}
           </ChatPane>
+          )}
         </>
       )}
 

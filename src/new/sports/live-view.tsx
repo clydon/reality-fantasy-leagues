@@ -64,6 +64,7 @@ import { leadLine } from "@/lib/sports/box-words";
 import { castName } from "../show/moves";
 import { StartWord } from "@/lib/sports/make-game";
 import { headerWords } from "@/lib/sports/watch-header";
+import { LabChat, useWatchLab, type LabItem } from "../dev/watch-lab/chat";
 
 // A sport's live view (docs/PLAN-live-view.md slice 1; the design: Round 2m, .impeccable/mocks/casual-r2g/sports.part.js, decisions.md
 // 2026-11-28 "Sports during a live game"): the same live view as a show's, with the game as its clock. Across the top the score and
@@ -2308,6 +2309,8 @@ function LiveChat(p: {
     }
   };
   const filtered = off || hiddenSides.length > 0;
+  // The second round's two ways for the talk, on this machine only (docs/design-round/watch-along-2/).
+  const lab = useWatchLab();
   const shownSwearing = profile?.redditSwearing === true;
 
   return (
@@ -2327,6 +2330,23 @@ function LiveChat(p: {
           end: () => sp.keep(0.8),
         }}
       />
+      {lab ? (
+        <LabChat
+          way={lab}
+          pane={chat.pane}
+          sub={subs[0] ?? null}
+          text={text}
+          cover={cover}
+          here={[...new Map((room?.messages ?? []).filter((x) => x.event === p.event && x.userId && x.userId !== me).map((x) => [x.userId!, { id: x.userId!, name: x.name, where: "with you", state: "with" as const }])).values()]}
+          over={p.mid.here ? <MidPlate mid={p.mid} sides={p.sides} league={p.league} onCalls={p.onCalls} /> : null}
+          items={items.map((it): LabItem => {
+            const when = p.stamp(it.at) ?? "Pre";
+            if (it.kind === "reddit") return { key: `r:${it.id}`, when, fresh: it.fresh, reddit: it.c };
+            if (it.call) return { key: `c:${it.id}`, when, fresh: it.fresh, node: null };
+            return { key: `c:${it.id}`, when, fresh: it.fresh, person: { id: it.userId ?? it.id, name: it.name, mine: it.mine, body: it.text, said: p.live ? it.at : hereT } };
+          })}
+        />
+      ) : (
       <ChatPane chat={chat} split={null} paused={p.paused} over={p.mid.here ? <MidPlate mid={p.mid} sides={p.sides} league={p.league} onCalls={p.onCalls} /> : null} attrs={{ "data-sport-chat": true }}>
         {!items.length && (
           <li data-sport-chat-empty className="px-1 pb-1 text-detail leading-snug text-muted-foreground">
@@ -2372,6 +2392,7 @@ function LiveChat(p: {
           );
         })}
       </ChatPane>
+      )}
 
       {p.above}
       {p.byPoints ? <CallTally label="Tonight:" rows={topOf(p.tally).map((r) => ({ ...r, points: r.bank ?? 0 }))} /> : <CallTally rows={p.tally.map((r) => ({ ...r, points: r.right }))} />}
