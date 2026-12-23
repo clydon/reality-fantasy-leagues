@@ -1119,6 +1119,8 @@ look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as 
   link goes under About's last part. [XS, waits on the user]
 - **696. Every signed-out page of the app asks `/api/me/home` twice and is refused** (/signin, /about, the page before the front page): the shell's own
   parts read Home's data without knowing nobody's signed in. Nothing shows; it's two wasted trips. For whoever next works on shell.tsx. [XS]
+- **698. A sign-in that's run out says nothing about it** (a phone that's used the app before): one line on why they're here, their name if the phone
+  knows it, and back to the page they were on. The last of the small doors (seed-small-doors.md 4); the season on the old front page (1) goes with 691. [S]
 - **697. src/front (the front page that was taken down) still has a foot of its own words.** If it's ever turned back on (scripts/play/build.js
   FRONT_PAGE), it takes the shared lines; if front page C goes live instead, it goes with 691. [XS]
 

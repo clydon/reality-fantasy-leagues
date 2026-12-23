@@ -1,3 +1,4 @@
+import { letter } from "@/lib/server/letter";
 import { betterAuth } from "better-auth";
 import { username, admin } from "better-auth/plugins";
 import { previewSession } from "./preview-session";
@@ -109,13 +110,19 @@ export const auth = betterAuth({
     // db/migrations/0059_backfill_email_verified.sql, which grandfathers in every account that
     // existed before this was turned on.
     requireEmailVerification: true,
-    async sendResetPassword({ user, url }) {
+    async sendResetPassword({ user, token }) {
       // A username-only account has no real address to send to (see no-email.ts).
       if (isPlaceholderEmail(user.email)) return;
       await sendAuthEmail({
         to: user.email,
-        subject: "Reset your password",
-        text: `Reset your password: ${url}\n\nIf you didn't request this, ignore this email.`,
+        subject: "Your new password",
+        // Straight to our own page, at the site's own address (the page: app/(new)/reset-password).
+        ...letter({
+          lines: [`Hi ${user.name},`, "Here’s your link to set a new password. It signs you in, too."],
+          button: "Set a new password",
+          url: `${(process.env.BETTER_AUTH_URL || "").replace(/\/+$/, "")}/reset-password?token=${encodeURIComponent(token)}`,
+          small: ["It works once, for an hour.", "Didn’t ask for this? Leave it, and your password stays as it is."],
+        }),
       });
     },
   },
@@ -130,8 +137,13 @@ export const auth = betterAuth({
       if (isPlaceholderEmail(user.email)) return;
       await sendAuthEmail({
         to: user.email,
-        subject: "Verify your email",
-        text: `Verify your email to finish creating your account: ${url}\n\nIf you didn't request this, ignore this email.`,
+        subject: "Confirm your email",
+        ...letter({
+          lines: [`Hi ${user.name},`, "One tap and you’re in."],
+          button: "Confirm my email",
+          url,
+          small: ["Didn’t make an account at Game Your Show? Leave this, and nothing happens."],
+        }),
       });
     },
   },
@@ -155,7 +167,7 @@ export const auth = betterAuth({
 // console instead of emailed -- lets the whole flow be exercised locally with zero external
 // dependency, while staying a one-line swap away from actually sending mail. Also the desk's
 // Let in (desk-person-actions.ts: "You're in", to someone who was waiting).
-export async function sendAuthEmail({ to, subject, text }: { to: string; subject: string; text: string }) {
+export async function sendAuthEmail({ to, subject, text, html }: { to: string; subject: string; text: string; html?: string }) {
   if (!process.env.RESEND_API_KEY) {
     console.log(`\n[auth email -- no RESEND_API_KEY set, logging instead of sending]\nTo: ${to}\nSubject: ${subject}\n${text}\n`);
     return;
@@ -167,5 +179,6 @@ export async function sendAuthEmail({ to, subject, text }: { to: string; subject
     to,
     subject,
     text,
+    ...(html ? { html } : {}),
   });
 }

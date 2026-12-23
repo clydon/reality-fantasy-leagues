@@ -36,10 +36,6 @@ import { isNewDesignRoute } from "@/new/routes";
 
 type Status = "checking" | "idle" | "loading";
 
-// Password recovery bypasses this gate entirely: both are reached from an emailed link with no
-// session, and neither has anything to do with a league.
-const BARE_ROUTES = ["/forgot-password", "/reset-password"];
-
 // Routes that mean something without a league loaded, so the zero-leagues case below leaves them
 // alone instead of substituting the Dashboard: the Dashboard itself, the admin pages a leagueless
 // super-admin can still use, and account settings.
@@ -256,11 +252,6 @@ export function AuthGate({ children, hasSession }: { children: ReactNode; hasSes
 
   if (leaving) {
     return <BootOverlay />;
-  }
-
-  // Forgot / reset password bring their own full-screen layout (auth/front-door.tsx).
-  if (BARE_ROUTES.includes(pathname)) {
-    return children;
   }
 
   // Nobody's signed in at "/" after all: a session that ran out, or just signed out. Without the cookie "/" is the front page before
