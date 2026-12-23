@@ -14,6 +14,7 @@ import { clockOf, dayOf, showScore, useGameScore, useGameScores } from "./scores
 import type { Side } from "./live-strip";
 import { scoreSaid, startWord } from "@/lib/sports/make-game";
 import { callStanding } from "@/lib/sports/game-glance";
+import { fullLines } from "@/lib/sports/full-lines";
 import { callAt } from "@/lib/sports/call-settle";
 import { behindSaid } from "@/lib/sports/watch-header";
 import { askedAs, totalSaid } from "@/lib/sports/play-name";
@@ -100,7 +101,7 @@ function PickStatsAt({ league, event, couchId, g, onStats }: { league: string; e
   let stats: PickStats | null = null;
   if (game && named && game.status !== "pre") {
     const st = game.stateAt(Infinity);
-    const at: AtMoment = { sides, score: scoreOf(game), plays: game.plays, lines: st.lines, started: true, over: game.status === "post", period: null, halftime: false };
+    const at: AtMoment = { sides, score: scoreOf(game), plays: game.plays, lines: fullLines(league, st.lines), started: true, over: game.status === "post", period: null, halftime: false };
     stats = {};
     namedAnswers({ leagueId: g.leagueId, named }, at).forEach((a, i) => {
       // Before a line's read the chip says who they are ("WR · PHI"); the page's faces already do, so only a number goes in.

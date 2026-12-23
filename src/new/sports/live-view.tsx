@@ -8,6 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { Check, ChevronRight, Clock3, ExternalLink, Gamepad2, Send, SlidersHorizontal, X } from "lucide-react";
 import { behind, clockAtMoment, live, momentAtClock, momentAtHalf, momentOf, pause, playMoment, resume, setTo, startAt, type GameClock } from "@/lib/sports/clock";
 import { sportOf } from "@/lib/sports";
+import { fullLines } from "@/lib/sports/full-lines";
 import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
@@ -548,7 +549,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
     sides,
     score,
     plays: seenPlays,
-    lines: st.lines,
+    lines: fullLines(league, st.lines),
     started: started && (clock?.mode === "live" || seenPlays.some((p) => !p.final)),
     over: atEnd,
     period: sit?.status === "in" && sit.period != null ? sit.period : (last?.period ?? null),
