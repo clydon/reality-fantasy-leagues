@@ -7,9 +7,7 @@
 // diff); the test here pins the one property it rests on -- the admin store never merges.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { fakeResearchDb, stubEmbeddings } = require("./harness/fake-research-db.js");
-
-stubEmbeddings();
+const { fakeResearchDb } = require("./harness/fake-research-db.js");
 const R = require("../db/episode-research.js");
 const Formats = require("../src/lib/game/formats/index.js");
 const StateLogic = require("../src/lib/game/state-logic.js");

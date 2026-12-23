@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "node db/migrate.js && node db/fetch-embedding-model.js && next build",
+    "build": "node db/migrate.js && next build",
     "start": "next start",
     "lint": "eslint --suppressions-location scripts/design-system/style-baseline.json",
     "lint:styles-prune": "eslint --suppressions-location scripts/design-system/style-baseline.json --prune-suppressions src/new",
@@ -17,7 +17,6 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.128.0",
     "@base-ui/react": "^1.8.0",
-    "@huggingface/transformers": "^3.8.1",
     "@tanstack/react-query": "^5.103.2",
     "better-auth": "^1.7.5",
     "class-variance-authority": "^0.7.1",
@@ -38,6 +37,7 @@
     "zustand": "^5.0.15"
   },
   "devDependencies": {
+    "@huggingface/transformers": "^3.8.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",

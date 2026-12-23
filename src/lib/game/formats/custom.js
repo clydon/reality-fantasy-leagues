@@ -59,7 +59,7 @@ function wikiCode(data) {
 }
 
 // One person's answers as phrases, listing only what happened. `sentence` is the slightly fuller form
-// semantic search reads (db/embeddings.js).
+// (semantic search read it until 2026-12-23; the rulebooks' golden test still does).
 function phrases(data, c, sentence) {
   const out = [];
   if (c.leftTheGame === 'yes') out.push(sentence ? `left the game (${c.exitMethod || 'method unknown'})` : `OUT — ${c.exitMethod || 'method unknown'}`);

@@ -19,11 +19,10 @@ git archive --format=tar.gz -o "$work/src.tgz" HEAD
 # Docker on Windows wants a Windows path for the folder it shares.
 host_work="$work"; command -v cygpath >/dev/null && host_work="$(cygpath -w "$work")"
 MSYS_NO_PATHCONV=1 docker run --rm --platform "$platform" -v "$host_work:/work" \
-  -e NEXT_OUTPUT=standalone -e NEXT_TARGET_ARCH="$arch" -e NEXT_TELEMETRY_DISABLED=1 node:24-bookworm bash -ec '
+  -e NEXT_OUTPUT=standalone -e NEXT_TELEMETRY_DISABLED=1 node:24-bookworm bash -ec '
   mkdir -p /app && tar -xzf /work/src.tgz -C /app && cd /app
   [ -f /work/build.env ] && cp /work/build.env .env.production.local
   npm ci --no-audit --no-fund --loglevel=error
-  node db/fetch-embedding-model.js
   npx next build
   rm -f .env.production.local
   s=.next/standalone

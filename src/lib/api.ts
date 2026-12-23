@@ -1,4 +1,4 @@
-import type { LeagueState, Membership, ChatMessage, ChatRead, LeagueInvite, MyInvite, CatalogShow, SuggestedBetAnswer, StoredFormat, Proposal, EpisodeResearchPanel, ResearchApplySummary, LeagueRuleset, WaiverClaim } from "@/lib/game/types";
+import type { LeagueState, Membership, ChatMessage, ChatRead, LeagueInvite, MyInvite, CatalogShow, StoredFormat, Proposal, EpisodeResearchPanel, ResearchApplySummary, LeagueRuleset, WaiverClaim } from "@/lib/game/types";
 import type { FormatData } from "@/lib/game/formats/index";
 import type { ArtStyle } from "@/lib/show-art-style";
 import type { DemoSeasonData } from "@/lib/game/demo-season-builder";
@@ -220,10 +220,6 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ value }),
     }),
-  // Semantic-search grading aid (db/embeddings.js). Fetched on demand -- see the route's own comment
-  // on why this isn't joined into every episode-card render.
-  suggestBetAnswer: (leagueId: string, epId: string, betId: string) =>
-    localFetch<SuggestedBetAnswer>(`/api/leagues/${leagueId}/episodes/${epId}/bets/${betId}/suggested-answer`),
 
   // Scoreboard "why it mattered" lines: everyone's saved line, plus (commissioner only) the one prompt
   // that writes them all. Saving is commissioner-only: { playerId: text }, empty text clears a line.

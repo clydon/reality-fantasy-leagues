@@ -46,8 +46,8 @@
 //        window that passed without them said once they've seen it. The run is <base>-<case>-<pace>-noclaim; shots in
 //        <run>/midseason/, a week's only when one of its checks fails (--shots=all: every week's).
 //        Speed (BACKLOG 459 (3), (5)): a page is read once it has settled (its own marker, no skeleton, a quiet DOM: settle()), never
-//        after a fixed sleep; a missing element reads as "" at once (textOf()); seats keep their sessions (browser.js keep); results
-//        filed here aren't embedded (EMBED_RESEARCH=off); e2e-serve.js serves a production build for a long pass.
+//        after a fixed sleep; a missing element reads as "" at once (textOf()); seats keep their sessions (browser.js keep);
+//        e2e-serve.js serves a production build for a long pass.
 //        Notifications and pushes (the user, 2026-12-10): the hourly reminder job runs on the run's own game at the reminder times (a
 //        day and two hours before airtime, after it at own pace), and after each episode every seat's notifications (the bell's rows,
 //        what a push says) are kept in run.json `pushes` for the reviewers, with a check that none gives away an episode the seat
@@ -116,8 +116,6 @@ process.env.AUTH_DATABASE_URL = (process.env.AUTH_DATABASE_URL || "").replace(/\
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL)) throw new Error("e2e-play runs against a local database only");
 process.env.BASE = opt("base-url", process.env.BASE || "http://localhost:3013");
 const BASE = process.env.BASE;
-// Results filed here (playtest.js fileResults, in this process) skip research's embedding: no screen a run reads uses it (db/embeddings.js).
-process.env.EMBED_RESEARCH ||= "off";
 const W = 390, H = 844;
 const CASE = opt("case", "couch");
 if (!["couch", "solo", "bots"].includes(CASE)) throw new Error("--case is couch, solo or bots");

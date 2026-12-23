@@ -570,7 +570,7 @@ function researchNotes(c) {
   return notes;
 }
 
-// The same, as sentences, for semantic search (db/embeddings.js).
+// The same, as sentences (semantic search read them until 2026-12-23; the rulebooks' golden test still does).
 function researchSentences(c) {
   const notes = [];
   if (c.leftTheGame === "yes") notes.push(`left the game (${c.exitMethod || "method unknown"})`);

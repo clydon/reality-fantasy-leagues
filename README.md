@@ -1747,6 +1747,9 @@ library).
 
 ## Semantic search over research (`db/embeddings.js`, `episode_text_chunks`, db/migrations/0016)
 
+> **Gone since 2026-12-23** (docs/DEAD-CODE.md, 4f): only the old design's "Suggest from research" button read it. The table's rows stay
+> until a migration of their own; the model lives on in an experiment (scripts/dev-test/writer-spike/embed.js). What follows is history.
+
 A **second** consumer of `episode_research`, alongside the exact-match scoring mapper above, for a
 question that mapper structurally can't answer: a side bet's `label` (`BetLogic` in `state-logic.js`)
 is arbitrary prose a member typed — *"Will Jenna find an idol?"*, *"Who gets voted out first?"* —

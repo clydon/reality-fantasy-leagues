@@ -136,8 +136,8 @@ Checks, both local: `node scripts/dev-test/check-backup-restore.js` (a made-up g
   Paused, every deployment answers 503 until the team upgrades or support lifts it: it doesn't resume by itself, and the free Pro
   trial (14 days, 16 CPU hours, one per account) is no longer offered. Cause, fixes and the hosts compared: Changelog, 2026-12-17.
 - **Vercel Hobby: "Exceeded free resources"**, Functions Storage 14.52 GB of 10 GB (seen 2026-10-24). Cause not
-  looked into; a likely suspect is every retained deployment keeping its function bundles (the embedding
-  model under `.models/` is fetched at build). Check Vercel › Usage and deployment retention.
+  looked into; a likely suspect is every retained deployment keeping its function bundles (with, until 2026-12-23, the
+  embedding model under `.models/`). Check Vercel › Usage and deployment retention.
 - **The Neon password hasn't been rotated** since it was pasted into a chat on 2026-10-18 (a precaution, not a
   known leak; the user deferred it on 2026-10-24). Steps under "Rotating the database password".
 
