@@ -192,6 +192,12 @@ screen says it's working meanwhile. Few couches have more than a handful finishe
 move a season just the same, so the next person to open Home waits for theirs: `[timing] hub states(41 cards, 25 made)` in the log says when. The same pass, run again once results have settled and nobody's been here for
 five minutes, would end it. Look at a week's log first: how often, and how long. [S]
 
+**743. Twenty screens at random, read as a grandma would** (2026-12-23, after release 5.1; the pictures are on the PC that took them, .session-loop/r5/look-bots/g). Sixteen of the twenty said plainly what they were. Put right:
+"show at the lock" (now "once it starts"), "1 team is short in Fantasy league" ("1 team has an empty spot in"), and a cast's "Watched Ep 4 · 10 to watch", whose dot began its second line. Left:
+- **A game with secret roles opens its Players on the first challenge's numbers** ("Shared the reward 2, Contributed to money earned 15,000"), where every other game's opens on what it counts. [XS]
+- **A Survival pool's Players says "Picked 1"** and nothing of who or when: "Picked by 1 of you" would. [XS]
+- **"5 to watch · Results wait until you've seen it"**: it's five, so what's "it"? "each result waits until you've seen its episode". [XS · words]
+
 **677. Release 5's merge: what it noticed and left** (2026-12-22; the redesign, the sports redesign and Play over release 4, branch `release-5`). Each was there before the merge, on one branch or live:
 - **"Optional: up to add/drop"** on a game's page, for someone an episode behind with one add/drop to use: the number's missing (league-moments.tsx `swapWord(1)`). Live. [XS]
 - **A sport's game on one match-up opens as "Week 12 picks"** (a Prop sheet, Pick a few, the Betting pool) until its questions have come, then takes its own name: game-page.tsx `slatePending` titles every

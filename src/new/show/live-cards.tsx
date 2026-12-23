@@ -819,8 +819,8 @@ function Picks({ picks, livesOf, scored = false, coop = null, rows, sc, onFace }
                 : first(p.castaway)
             : p.sealed
               ? coop
-                ? "Answered · shows at the lock"
-                : "Picked · shows at the lock"
+                ? "Answered · shows once it starts"
+                : "Picked · shows once it starts"
               : // Yours: you've started watching, so it's locked (A14's last line: the empty square isn't a move here), never "Not yet".
                 r.you
                 ? coop
