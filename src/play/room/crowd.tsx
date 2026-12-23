@@ -70,7 +70,7 @@ export interface Bubble {
   who: string;
   text: string;
 }
-export function Crowd({ people, grey, run, fate, falls, tag, on, hops = {}, onTap, bubbles, onBubble, cheer = false, className = "" }: { /** Still thinking. */ grey?: ReadonlySet<string>; /** The run to the answers. */ run?: Run | null; /** It's over: who's right jumps, who's wrong goes through the floor. */ fate?: ReadonlyMap<string, "up" | "down"> | null; falls?: Record<string, number>; /** Words over one of them, wherever they are. */ tag?: { id: string; text: string } | null; /** You first, then as they came. */ people: Standing[]; /** Who's on whom. */ on: Piles; hops?: Record<string, number>; onTap?: (id: string) => void; /** What's just been said, oldest first; given at all, there's room kept for it. */ bubbles?: Bubble[]; onBubble?: (who: string) => void; cheer?: boolean; className?: string }) {
+export function Crowd({ people, grey, run, fate, falls, on, hops = {}, onTap, bubbles, onBubble, cheer = false, className = "" }: { /** Still thinking. */ grey?: ReadonlySet<string>; /** The run to the answers. */ run?: Run | null; /** It's over: who's right jumps, who's wrong goes through the floor. */ fate?: ReadonlyMap<string, "up" | "down"> | null; falls?: Record<string, number>; /** You first, then as they came. */ people: Standing[]; /** Who's on whom. */ on: Piles; hops?: Record<string, number>; onTap?: (id: string) => void; /** What's just been said, oldest first; given at all, there's room kept for it. */ bubbles?: Bubble[]; onBubble?: (who: string) => void; cheer?: boolean; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<[number, number] | null>(null);
   useLayoutEffect(() => {
@@ -113,7 +113,7 @@ export function Crowd({ people, grey, run, fate, falls, tag, on, hops = {}, onTa
           // In a pile only whoever's on top wears a name, over their head.
           const top = !Object.values(on).includes(g.id);
           return (
-            <span key={g.id} data-guest={g.name} data-high={high} className="gl-move absolute left-0 top-0 block" style={{ transform: `translate(${p.x}px, ${p.y}px)`, width: s, zIndex: talking === g.id || tag?.id === g.id ? 25 : high ? 10 + high : g.you ? 5 : 1 }}>
+            <span key={g.id} data-guest={g.name} data-high={high} className="gl-move absolute left-0 top-0 block" style={{ transform: `translate(${p.x}px, ${p.y}px)`, width: s, zIndex: talking === g.id ? 25 : high ? 10 + high : g.you ? 5 : 1 }}>
               {onTap && <button type="button" data-tap={g.name} aria-label={g.you ? "You. Hop" : `${g.name}. Stand on them`} onClick={() => onTap(g.id)} className="absolute inset-0 z-10 block rounded-[3px] focus-visible:outline-2 focus-visible:outline-white" />}
               <span key={falls?.[g.id] ?? 0} className={`block ${fate?.get(g.id) === "down" ? "gl-fall" : "gl-land"}`} style={fate?.get(g.id) === "down" ? ({ animationDelay: `${Math.round(p.x * 7 + p.y * 3) % 170}ms`, "--gl-spin": `${(Math.round(p.x) % 2 ? 1 : -1) * (30 + (Math.round(p.x + p.y) % 60))}deg` } as CSSProperties) : undefined}>
                 <span key={`${high}:${hops[g.id] ?? 0}`} className={`relative block ${cheer || fate?.get(g.id) === "up" ? "gl-cheer" : high || hops[g.id] ? "gl-hop" : ""}`} style={cheer ? { animationDelay: `${Math.round(p.x + p.y) % 260}ms` } : undefined}>
@@ -122,7 +122,6 @@ export function Crowd({ people, grey, run, fate, falls, tag, on, hops = {}, onTa
                       <Pet id={g.id} size={s} />
                     </span>
                   </span>
-                  {tag?.id === g.id && <span data-took={tag.text} className={`gl-in absolute bottom-[calc(100%+6px)] z-40 whitespace-nowrap ${size && p.x > size[0] * 0.5 ? "right-0" : "left-0"} rounded-[3px] bg-white px-2 py-1 text-body-small font-bold leading-none text-[#06080c]`}>{tag.text}</span>}
                   {named && top && <span className={high ? "absolute bottom-full left-1/2 mb-1 -translate-x-1/2 whitespace-nowrap rounded-[2px] bg-[#06080c] px-1.5 py-0.5 text-detail font-bold leading-none" : "-mx-1 mt-1 block truncate text-center text-detail font-semibold leading-[1.2]"}>{g.you ? "You" : g.name}</span>}
                 </span>
               </span>

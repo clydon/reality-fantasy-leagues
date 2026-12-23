@@ -177,7 +177,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
         </div>
         {/* The wrong floor opens and whoever's on it goes: nothing's seen of them below it. */}
         <div className={`flex min-h-0 flex-1 flex-col ${quiz ? "[clip-path:inset(-300px_-16px_0)]" : ""}`}>
-        <Crowd people={people} grey={quiz ? z!.grey : undefined} run={quiz ? z!.run : null} fate={quiz ? z!.fate : null} falls={z?.falls} tag={quiz ? z!.tag : null} on={quiz && z!.run ? {} : link.s.on} hops={hops} onTap={tap} bubbles={up.map((l) => ({ id: l.id, who: l.who, text: l.text }))} onBubble={(id) => ((w) => w && onOne(w))(who.find((w) => w.id === id))} className="mx-4 mt-1 min-h-0 flex-1" />
+        <Crowd people={people} grey={quiz ? z!.grey : undefined} run={quiz ? z!.run : null} fate={quiz ? z!.fate : null} falls={z?.falls} on={quiz && z!.run ? {} : link.s.on} hops={hops} onTap={tap} bubbles={up.map((l) => ({ id: l.id, who: l.who, text: l.text }))} onBubble={(id) => ((w) => w && onOne(w))(who.find((w) => w.id === id))} className="mx-4 mt-1 min-h-0 flex-1" />
         {quiz && !z!.rest && (
           <div className={`relative z-[31] flex-none px-3 ${quiet}`}>
             <Trivia

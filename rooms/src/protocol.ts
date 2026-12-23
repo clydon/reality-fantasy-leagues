@@ -24,8 +24,29 @@ export const TALL = 5;
 
 /** The lobby's trivia: a question's time, everyone's run to their answers, and how long the answer's up. */
 export const QUIZ = { ask: 12_000, settle: 350, over: 4_300, first: 3_500, most: 40 };
-/** How long they all take to run to their sides: a couple of seconds for a few, three for a crowd. */
-export const runMs = (n: number) => Math.round(1_500 + 260 * Math.log2(Math.max(2, n)));
+/** Trivia's run to the two answers: over in this long whoever took how long over it, a hop across, and the stage to themselves for whoever's last. */
+const RUN = { most: 3_500, hop: 460, alone: 520, first: 600 };
+/** When each sets off (ms after it's up), from how long they took to tap, soonest first. As far apart as they really were: at full speed where the
+ *  slowest took three seconds or less, squeezed to fit where they took longer. Nobody watches a still pile for long, so the first is off within
+ *  RUN.first; and the last goes with nobody else moving. */
+export function runOf(took: number[]): { at: number[]; whole: number } {
+  if (!took.length) return { at: [], whole: 0 };
+  const last = took.length - 1;
+  const by = Math.min(1, (RUN.most - RUN.hop) / Math.max(1, took[last]));
+  const early = Math.max(0, took[0] * by - RUN.first);
+  const at = took.map((ms) => ms * by - early);
+  if (last) {
+    // Two who tapped together still go one after the other at the end; if that's past the time there is, the rest close up for it.
+    at[last] = Math.max(at[last], at[last - 1] + RUN.alone);
+    const over = at[last] + RUN.hop - RUN.most;
+    if (over > 0) {
+      at[last] -= over;
+      const fit = (at[last] - RUN.alone) / Math.max(1, at[last - 1]);
+      for (let i = 0; i < last; i++) at[i] *= Math.min(1, fit);
+    }
+  }
+  return { at: at.map(Math.round), whole: Math.round(at[last]) + RUN.hop };
+}
 
 export type Door = "yes" | "ask" | "no";
 export interface GameOn {

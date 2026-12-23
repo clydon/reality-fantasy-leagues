@@ -3,6 +3,7 @@
 // already), so none is written and none can be wrong. Whoever's hosting hands the room which ones, by what they're about and nothing else, and
 // every phone writes them out from its own numbers: somebody's made-up one can't be shown. The room only keeps the time, and who tapped what. Pure.
 import { surname } from "../../lib/sports/matchup-game";
+import { runOf } from "../../../rooms/src/protocol";
 import type { TeamPage } from "../espn";
 
 export interface Answer {
@@ -124,15 +125,11 @@ export function dealt(pool: Pool, seed: string, many = 36): string[] {
 /** What one person said to one, and how long into it (ms): the room's own time. */
 export type Went = [who: string, a: 0 | 1, ms: number];
 
-/** Everyone's run to their side: first to tap first, and as far apart as they tapped, sped up to fit `whole`. Whoever was last goes by themselves.
- *  By person, ms after the time's up; and who was last. */
-export function runsOf(went: Went[], whole: number): { at: Map<string, number>; last: string | null } {
-  const xs = [...went].sort((a, b) => a[2] - b[2]);
-  const land = 460;
-  const alone = 650;
-  const span = Math.max(1, (xs.at(-2)?.[2] ?? 1) - (xs[0]?.[2] ?? 0));
-  const at = new Map(xs.map(([id, , ms], i) => [id, xs.length > 1 && i === xs.length - 1 ? whole - land : Math.round(((ms - xs[0][2]) / span) * Math.max(0, whole - land - alone))]));
-  return { at, last: xs.length > 1 ? xs.at(-1)![0] : null };
+/** Everyone's run to their side, in the order they tapped and as far apart (protocol.ts runOf): by person, ms after it's up; and how long it all takes. */
+export function runsOf(went: Went[]): { at: Map<string, number>; whole: number } {
+  const xs = [...went].sort((a, b) => a[2] - b[2] || a[0].localeCompare(b[0]));
+  const { at, whole } = runOf(xs.map((x) => x[2]));
+  return { at: new Map(xs.map(([id], i) => [id, at[i]])), whole };
 }
 export interface Scored {
   id: string;

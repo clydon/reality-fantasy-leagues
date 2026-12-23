@@ -523,7 +523,7 @@ RUN.trivia = async (T) => {
     mo.send({ k: "t", n: k, a: 0 });
     ok(await there(p, '[data-trivia="over"]', 12_000), "then it's up");
     if (!k) {
-      ok(/Mo, \d+ seconds/.test(await text(p, "[data-took]")), "with how long the last one took", await text(p, "[data-took]"));
+      ok(/Mo$/.test((await p.locator("[data-order]").getAttribute("data-order").catch(() => "")) ?? "") && !/second/.test(await text(p, "[data-lobby]")), "whoever was slow went last, and nobody's told how long they took", await p.locator("[data-order]").getAttribute("data-order").catch(() => ""));
       ok((await p.locator('[data-answer="1"][data-right]').count()) === 1 && /2 of you/.test(await text(p, '[data-answer="1"]')), "which was right, and how many said it");
       ok((await p.locator(".gl-fall").count()) === 1, "and whoever was wrong goes through the floor");
       await shot(p, "trivia-over");

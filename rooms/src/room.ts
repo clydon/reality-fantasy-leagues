@@ -8,7 +8,7 @@
 import { alike, nameOf, textOf, works } from "./filter";
 import { climb, off, topOf } from "./piles";
 import {
-  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, FULL, LATE_MS, QUIZ, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runMs,
+  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, FULL, LATE_MS, QUIZ, SAY_EVERY_MS, SETTLED_MS, UNDO_MS, runOf,
   type Asker, type Body, type Call, type Door, type Found, type GameOn, type In, type Line, type Meta, type No, type Out, type Quiz, type Vote, type Who,
 } from "./protocol";
 
@@ -762,10 +762,10 @@ export class Room {
     const q = this.s.quiz!;
     q.shut = now;
     q.said[q.k] = Object.entries(q.ans).map(([id, [a, ms]]) => [id, a, ms]);
-    const n = q.said[q.k].length;
-    q.idle = n ? 0 : q.idle + 1;
+    const took = q.said[q.k].map((x) => x[2]).sort((a, b) => a - b);
+    q.idle = took.length ? 0 : q.idle + 1;
     if (q.idle >= 3) q.rest = true;
-    q.next = now + QUIZ.settle + (n ? runMs(n) : 0) + QUIZ.over;
+    q.next = now + QUIZ.settle + runOf(took).whole + QUIZ.over;
     this.news.now = true;
     this.tellQuiz();
   }

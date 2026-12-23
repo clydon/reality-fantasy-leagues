@@ -62,6 +62,9 @@
 .gl-fall { animation: gl-fall 0.78s cubic-bezier(0.5, 0, 0.9, 0.6) both; }
 @keyframes gl-trap { 0% { transform: none; } 45% { transform: rotateX(-82deg); opacity: 0.9; } 78% { transform: rotateX(-82deg); opacity: 0.9; } 100% { transform: none; opacity: 0.62; } }
 .gl-trap { animation: gl-trap 1.5s cubic-bezier(0.3, 0, 0.2, 1) both; }
+/* The room's own: the floor's face swings down and is gone, over its own words, dim. */
+@keyframes gl-lid { 0% { transform: none; opacity: 1; } 55% { opacity: 1; } 100% { transform: rotateX(-88deg); opacity: 0; } }
+.gl-lid { animation: gl-lid 0.5s cubic-bezier(0.4, 0, 0.8, 0.4) both; }
 /* Somebody's still thinking: grey, till they tap. */
 .gl-think { transition: filter 0.28s ease; }
 .gl-think[data-grey] { filter: grayscale(1) brightness(0.62); }
@@ -75,5 +78,6 @@
   /* Nobody falls: whoever's wrong goes pale where they stand, and the floor stays shut and dim. */
   .gl-fall { animation: none; opacity: 0.22; filter: grayscale(1); }
   .gl-trap { animation: none; opacity: 0.5; }
+  .gl-lid { display: none; }
   .gl-crown { animation: gl-fade 0.2s ease both; }
 }

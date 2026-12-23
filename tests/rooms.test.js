@@ -8,7 +8,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const { Room } = jiti("../rooms/src/room.ts");
 const { heightOf } = jiti("../rooms/src/piles.ts");
 const { nameOf, textOf, codeOk, codeFrom, alike, works } = jiti("../rooms/src/filter.ts");
-const { LETTERS } = jiti("../rooms/src/protocol.ts");
+const { LETTERS, runOf } = jiti("../rooms/src/protocol.ts");
 const { told } = jiti("../src/play/room/link.ts");
 
 const MIN = 60_000;
@@ -801,4 +801,22 @@ test("played back: the room keeps the time by itself, from the list it's handed"
   assert.ok(mo.s.meta.ended);
   // Late, or back from no signal: the list and the clock are all it takes.
   assert.equal(r.phone("Zoe").no.why, "over");
+});
+
+test("trivia's run: each sets off as long after as they took to tap, the last with the stage to themselves, and it's never over three and a half seconds", () => {
+  const near = (xs, ys) => xs.every((x, i) => Math.abs(x - ys[i]) <= 2);
+  // Quick enough to be told as it was: the gaps are the real ones.
+  const quick = runOf([600, 1_300, 2_900]);
+  assert.ok(near(quick.at, [600, 1_300, 2_900]), quick.at.join());
+  // Slower: squeezed, in proportion.
+  const slow = runOf([1_000, 3_000, 9_000]);
+  assert.ok(Math.abs((slow.at[2] - slow.at[1]) / (slow.at[1] - slow.at[0]) - 3) < 0.05, slow.at.join());
+  for (const took of [[1], [4_000, 4_010], [900, 8_990, 9_000], [11_800, 11_900, 12_000], Array.from({ length: 25 }, (_, i) => 1_200 + i * 420), Array.from({ length: 25 }, () => 5_000)]) {
+    const { at, whole } = runOf(took);
+    assert.ok(whole <= 3_500, `${whole}`);
+    assert.ok(at[0] >= 0 && at[0] <= 610, "nobody looks at a still pile for long");
+    assert.ok(at.every((t, i) => !i || t >= at[i - 1]), "in the order they tapped");
+    if (at.length > 1) assert.ok(at.at(-1) - at.at(-2) >= 500, `the last goes alone: ${at.slice(-2)}`);
+  }
+  assert.deepEqual(runOf([]), { at: [], whole: 0 });
 });
