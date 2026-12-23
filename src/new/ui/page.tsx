@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
@@ -73,7 +73,19 @@ const noop = () => () => {};
 
 /** `back`: where back returns you, as its label ("Home"). */
 /** `end`: one control at the bar's right (the guide's Add, the design round's step 7). */
-export function PushedPage({ open, onClose, title, back = "Back", end, children }: { open: boolean; onClose: () => void; title: ReactNode; back?: string; end?: ReactNode; children: ReactNode }) {
+/** `head`: the page's own top, a picture with its title on it (Scoring): Back sits on it, and the bar comes in once it has scrolled off. */
+export function PushedPage({ open, onClose, title, back = "Back", end, head, children }: { open: boolean; onClose: () => void; title: ReactNode; back?: string; end?: ReactNode; head?: ReactNode; children: ReactNode }) {
+  const [away, setAway] = useState(false);
+  const top = useRef<HTMLDivElement>(null);
+  const over = !!head && !away;
+  useEffect(() => {
+    const el = top.current;
+    if (!open || !el) return;
+    // The bar's own height off the top: it comes in as the title goes under it.
+    const io = new IntersectionObserver(([e]) => setAway(!e.isIntersecting), { rootMargin: "-56px 0px 0px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [open]);
   const heading = useRef<HTMLHeadingElement>(null);
   // Only in the browser: the server has no <body> to portal into.
   const mounted = useSyncExternalStore(noop, () => true, () => false);
@@ -96,16 +108,17 @@ export function PushedPage({ open, onClose, title, back = "Back", end, children 
         open ? "visible translate-x-0" : "invisible translate-x-full"
       }`}
     >
-      <div className="sticky top-0 z-[3] flex h-14 items-center gap-1.5 border-b border-border bg-background/90 px-2.5 backdrop-blur-md">
-        <button type="button" onClick={onClose} className="flex h-11 items-center gap-0.5 rounded-[3px] pl-1 pr-2.5 text-row font-semibold hover:bg-card">
+      <div data-page-bar={over ? "over" : "on"} className={`sticky top-0 z-[3] flex h-14 items-center gap-1.5 border-b px-2.5 transition-colors duration-200 motion-reduce:transition-none ${head ? "-mb-14" : ""} ${over ? "pointer-events-none border-transparent" : "border-border bg-background/90 backdrop-blur-md"}`}>
+        <button type="button" onClick={onClose} className={`pointer-events-auto flex h-11 items-center gap-0.5 rounded-[3px] pl-1 text-row font-semibold hover:bg-card ${over ? "bg-background/70 pr-3" : "pr-2.5"}`}>
           <ChevronLeft className="size-5" aria-hidden />
           {back}
         </button>
-        <h3 ref={heading} tabIndex={-1} className="type-caption min-w-0 flex-1 truncate text-[20px] outline-none">
+        <h3 ref={heading} tabIndex={-1} className={`type-caption min-w-0 flex-1 truncate text-[20px] outline-none transition-opacity duration-200 motion-reduce:transition-none ${over ? "opacity-0" : ""}`}>
           {title}
         </h3>
         {open && end}
       </div>
+      {open && head && <div ref={top}>{head}</div>}
       {open && children}
     </div>,
     document.body

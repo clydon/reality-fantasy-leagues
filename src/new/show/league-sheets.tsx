@@ -4,7 +4,6 @@ import { ChevronRight } from "lucide-react";
 import { epName } from "@/lib/game/show-words";
 import { firstName, glanceOf, num, playsOf, plural, signed, versusOf } from "@/lib/game/glance";
 import type { GameView } from "@/lib/game/game-view";
-import { useGamePoints } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { usePushedPage } from "../ui/page";
 import { FitName } from "../ui/fit-line";
@@ -155,52 +154,35 @@ export function VersusBody({ g, show, playerId, onTheirs, onCast }: { g: GameVie
   );
 }
 
-/** Rules (the league page's header button, a league's settings): every moment the game scores and its points, grouped; waivers; how
- *  this game plays; how the show works. The points are the game's own table (GET /api/leagues/[id]/points), never only what's
- *  happened. */
-export function LeagueRulesBody({ g, show, rules, waiverNote }: { g: GameView; show: ShowData; rules: string[]; waiverNote: string | null }) {
-  const points = useGamePoints(g.leagueId, true);
+/** How to play (the league page's header button and its ⋯): how this game plays, one row to Scoring for what everything's worth
+ *  (scoring-page.tsx: never a list of points here), waivers, and how the show works. */
+export function HowToPlayBody({ g, show, rules, waiverNote, onScoring }: { g: GameView; show: ShowData; rules: string[]; waiverNote: string | null; onScoring: (() => void) | null }) {
   const how = usePushedPage("how-it-works");
-  const groups = points.data?.groups ?? null;
   return (
     <div data-league-rules className="grid gap-3 pb-2">
-      {/* How it plays first (part 6: the before-the-start card's pictures moved here), Start a game's own drawings. */}
+      {/* Its pictures first (part 6: the before-the-start card's moved here), Start a game's own drawings. */}
       {threeBeats(g).length > 0 && (
-        <section className="rounded-[14px] bg-background p-3.5">
-          <h3 className="type-head">How it plays</h3>
+        <section className="rounded-[4px] bg-background p-3.5">
           <HowItPlaysPictures wg={g} />
         </section>
       )}
-      {(points.isPending || (groups && groups.length > 0)) && (
-        <section className="rounded-[14px] bg-background p-3.5">
-          <h3 className="type-head">How it scores</h3>
-          <p className="mt-0.5 text-detail text-muted-foreground">{g.lineup ? "Your starters score what they do." : "Yours score what they do."} Every moment and its points:</p>
-          {points.isPending ? (
-            <div aria-busy className="mt-3 h-40 animate-pulse rounded-[6px] bg-secondary/60" />
-          ) : (
-            groups!.map((grp) => (
-              <div key={grp.id} data-points-group={grp.label}>
-                <p className="mb-1.5 mt-4 type-label text-muted-foreground">{grp.label}</p>
-                {grp.items.map((x) => (
-                  <p key={x.id} className="flex justify-between gap-3 border-t border-border py-[7px] text-[14.5px]">
-                    <span>{x.label}</span>
-                    <b className={`type-num flex-none ${(x.points ?? 0) > 0 ? "text-good" : "text-muted-foreground"}`}>{x.points ? signed(x.points) : "0"}</b>
-                  </p>
-                ))}
-              </div>
-            ))
-          )}
-        </section>
+      {onScoring && (
+        <button type="button" data-to-scoring onClick={onScoring} className="nd-press flex min-h-[60px] w-full items-center gap-3 rounded-[4px] bg-background px-3.5 py-2.5 text-left">
+          <span className="min-w-0 flex-1">
+            <b className="type-head block">Scoring</b>
+            <small className="type-small block text-muted-foreground">What everything’s worth</small>
+          </span>
+          <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
+        </button>
       )}
       {waiverNote && (
-        <section className="rounded-[14px] bg-background p-3.5" data-rules-waivers>
-          <h3 className="text-[17px] font-bold">Waivers</h3>
-          <p className="mt-0.5 text-detail text-muted-foreground">{waiverNote}</p>
+        <section className="rounded-[4px] bg-background p-3.5" data-rules-waivers>
+          <h3 className="type-head">Waivers</h3>
+          <p className="type-small mt-0.5 text-muted-foreground">{waiverNote}</p>
         </section>
       )}
-      <section className="rounded-[14px] bg-background p-3.5" data-rules-plays>
-        <h3 className="text-[17px] font-bold">How this game plays</h3>
-        {g.sentence && <p className="mt-1 text-row">{g.sentence}</p>}
+      <section className="rounded-[4px] bg-background p-3.5" data-rules-plays>
+        {g.sentence && <p className="text-row">{g.sentence}</p>}
         <ol className="mt-1 list-decimal pl-[18px] text-body-small leading-[1.45] text-muted-foreground">
           {rules.map((r) => (
             <li key={r} className="mt-1.5 pl-1">

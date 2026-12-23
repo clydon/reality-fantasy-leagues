@@ -1,5 +1,6 @@
 // Dev-only: today's scoring pages at --width (390), on new-fixture.js's couch in Survivor's art (the Scoring round, 2026-12-23): the
 // "before" of docs/design-round/scoring-spec.md's story.
+// (Sheets 1 and 2 are from before release 1 of the Scoring page: they need the code before it. check-scoring-page.js has what they became.)
 //   1 how       How it works, at What scores          2 game-rules    a game's Rules sheet, at How it scores
 //   3 season    This season's rules, whole            4 change        the same, Change the points open
 //   5 maker     the maker's Scoring page              6 start         Start a game › Scoring
