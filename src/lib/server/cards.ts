@@ -351,7 +351,23 @@ interface Kept {
   /** Its versions still match, it's of this format and this engine made it (or it's final and the asking screen is Home), and it has the
    *  asking screen's part. */
   current: boolean;
+  /** Why it isn't, for the log (whyMade): the first of what doesn't hold; null while it does. */
+  why: "another build" | "its game moved" | "its season moved" | "no such part" | null;
 }
+
+/** Why each of these seats' cards is about to be made, counted: "17 its season moved, 2 lapsed". Said once a read where it's several
+ *  (cardsFor), so the server's own log tells what makes a first Home slow (BACKLOG 742): no copy of its database showed it. */
+function whyMade(missed: Want[], rows: Kept[], now: number): string {
+  const by = new Map<string, number>();
+  for (const w of missed) {
+    const r = rows.find((x) => x.league_id === w.leagueId && x.seat === w.seat && w.markOf(x.lj) === x.mark);
+    const why = !r ? (rows.some((x) => x.league_id === w.leagueId && x.seat === w.seat) ? "at another mark" : "never made") : (r.why ?? (r.next_at !== null && new Date(r.next_at).getTime() <= now ? "lapsed" : "asked again"));
+    by.set(why, (by.get(why) ?? 0) + 1);
+  }
+  return [...by].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k}`).join(", ");
+}
+/** As many made in one read as is worth a line. */
+const SAY_FROM = 5;
 
 /** These seats' kept cards, each with whether it still holds for this screen (the clock aside: `next_at`). A seat's other marks come too.
  *  A final card outlives the engine that made it for Home alone, whose list is small and read on every visit; every other screen's part
@@ -362,7 +378,9 @@ export async function keptCards(pairs: { leagueId: string; seat: string }[], db:
   const { rows } = await db.query(
     `SELECT c.league_id, c.seat, c.mark, (extract(epoch FROM c.made_at) * 1000000)::bigint::text AS stamp, c.list->'lj' AS lj, c.next_at,
             (c.league_v = COALESCE(lv.v, 0) AND c.season_v = COALESCE(sv.v, 0) AND c.format = $4 AND ((c.final AND $6) OR c.engine = $3)
-             AND (c.list -> $5::text) IS NOT NULL) AS current
+             AND (c.list -> $5::text) IS NOT NULL) AS current,
+            CASE WHEN c.format <> $4 OR NOT ((c.final AND $6) OR c.engine = $3) THEN 'another build' WHEN c.league_v <> COALESCE(lv.v, 0) THEN 'its game moved'
+                 WHEN c.season_v <> COALESCE(sv.v, 0) THEN 'its season moved' WHEN (c.list -> $5::text) IS NULL THEN 'no such part' END AS why
        FROM unnest($1::uuid[], $2::text[]) AS k(league_id, seat)
        JOIN game_cards c ON c.league_id = k.league_id AND c.seat = k.seat
        LEFT JOIN league_versions lv ON lv.league_id = c.league_id
@@ -467,6 +485,7 @@ async function fromKept(pairs: Want[], screen: Screen): Promise<{ out: Map<strin
     }
     out.set(pairKey(w.leagueId, w.seat), { mark: h.mark, list: had.list, ...(viewed ? { view: had.view ?? null } : {}), made: false });
   }
+  if (missed.length >= SAY_FROM) console.log(`[cards] ${screen}: ${missed.length} of ${pairs.length} to make: ${whyMade(missed, rows, now)}`);
   return { out, missed };
 }
 

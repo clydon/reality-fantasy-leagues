@@ -189,10 +189,12 @@ screen says it's working meanwhile. Few couches have more than a handful finishe
 - **A team's row in search goes from "Started 8:15 PM vs Bills" to its next game as a held one ends:** the server picks the next game (sports/find.ts `nextGame`), not knowing who holds what. [XS]
 
 **742. The first Home of a visit still makes some cards** (2026-12-23). In the week to December 23, 33 people came back to Home after half an hour or more away and nearly every one waited 6 to 21 seconds, release or no
-release, while about 19 cards were made. **The main cause is mended** (server/cards.ts `atRest`): a sport's game never knew it was over, so a week's game long final was made again every six hours for good; it's kept a week now.
-On the copy, the user's Home seven hours on makes 3 of its 35 cards where it made most of them. Left:
-- **A betting line that moves on a season's next game makes every card on that season stale,** its finished weeks' too (0480's trigger on `sports_events.odds`; a card reads only its over/under). Look at a day's log after the
-  release first (`[timing] home ... (35 cards, N made)`): if it's still more than a few, narrow the trigger to the over/under, a migration. [S]
+release, while about 19 cards were made. Two causes:
+- **Mended: a sport's game never knew it was over** (server/cards.ts `atRest`), so a week's game long final was made again every six hours for good; it's kept a week now. cards-at-rest.js and cards-moved.js prove it.
+- **Not found: something the hourly job does on the live database makes a sports season's cards stale every hour.** Every gap with a job in it made 19 again, the one without made none; the same job on a copy moves nothing. Ruled out on copies:
+  the clock, the job's older code, UTC, a visit and the job in turn with ESPN's real answers, a betting line (its games are two or three seasons each, not all of them), the finals read again (once). The log says why from the
+  release after 5.2: `[cards] home: 19 of 35 to make: 19 its season moved` on the server, and `[sports-refresh] seasons and games moved: rosters 17` in the job's (`gh run view <id> --log | grep sports-refresh`). **Read
+  both an hour after the release and mend the step they name.** [S, once it's named]
 
 **743. Twenty screens at random, read as a grandma would** (2026-12-23, after release 5.1; the pictures are on the PC that took them, .session-loop/r5/look-bots/g). Sixteen of the twenty said plainly what they were. Put right:
 "show at the lock" (now "once it starts"), "1 team is short in Fantasy league" ("1 team has an empty spot in"), and a cast's "Watched Ep 4 · 10 to watch", whose dot began its second line. Left:
