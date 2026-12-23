@@ -10,5 +10,18 @@ test("a season's name: its number, its network's number, or a name of its own", 
   assert.deepEqual(all({ seasonNumber: 6, seasonCalled: "5" }), ["The Traitors 5", "Season 5", "S5"]);
   assert.deepEqual(all({ seasonNumber: 5, seasonCalled: "New Blood" }), ["The Traitors: New Blood", "New Blood", "New Blood"]);
   assert.deepEqual(all({ seasonNumber: null, seasonCalled: null }), ["The Traitors", "", null], "a sport's league season goes by its show alone");
+  assert.deepEqual([{ seasonNumber: 6, seasonCalled: "5" }, { seasonNumber: 5, seasonCalled: "New Blood" }, { seasonNumber: 5, seasonCalled: null }, null].map(N.seasonSaid), [5, null, 5, null]);
   assert.deepEqual([N.seasonTail(null), N.seasonWord(undefined)], ["", ""]);
+});
+
+test("its Reddit thread is found by the number people call it, not the listing's (reddit-place.ts asks with seasonSaid)", () => {
+  const jiti = require("jiti")(__filename, { alias: { "@": require("path").join(__dirname, "..", "src") } });
+  const { episodeFit } = jiti("../src/lib/server/reddit.ts");
+  const fit = (title, s) => episodeFit(title, { n: 1, airAt: 0, show: "The Traitors (US)", country: "US", season: N.seasonSaid(s) }) > 0;
+  const january = { seasonNumber: 6, seasonCalled: "5" };
+  assert.ok(fit("The Traitors (US) S05E01 Discussion Thread", january));
+  assert.ok(!fit("The Traitors (US) S04E01 Discussion Thread", january), "another season's");
+  const fall = { seasonNumber: 5, seasonCalled: "New Blood" };
+  assert.ok(fit("The Traitors US: New Blood | Episode 1 Discussion", fall) && fit("New Blood S01E01 Discussion", fall));
+  assert.ok(!fit("The Traitors (NZ) S01E01 Discussion Thread", fall), "another country's");
 });

@@ -1,3 +1,4 @@
+import { seasonSaid } from "@/lib/game/season-name.js";
 import { subredditOf } from "@/lib/sports/subreddits";
 import { addedKey, isNear, THREADS_MOST, threadsFor, whoGets, type Whose } from "../reddit-added";
 import { isUuid, type SessionUser } from "./auth-helpers";
@@ -54,13 +55,13 @@ export async function readPlace(p: AskedPlace, base?: string): Promise<PlaceRead
     return { key, at: p.at, subs, found: found.filter((t) => t != null) };
   }
   const { rows } = await pool.query(
-    `SELECT s.subreddit, s.name, s.listing->>'country' AS country, s.listing->>'network' AS network, ss.season_number, ss.name AS season_name,
+    `SELECT s.subreddit, s.name, s.listing->>'country' AS country, s.listing->>'network' AS network, ss.season_number, ss.called, ss.name AS season_name,
             ss.episode_count, ss.air_tz
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
     [p.season]
   );
   const show = rows[0] as
-    | { subreddit: string | null; name: string; country: string | null; network: string | null; season_number: number | null; season_name: string | null; episode_count: number | null; air_tz: string | null }
+    | { subreddit: string | null; name: string; country: string | null; network: string | null; season_number: number | null; called: string | null; season_name: string | null; episode_count: number | null; air_tz: string | null }
     | undefined;
   // Its airtime as the app has it (the season's schedule: its weekly slot, else the episode's own: schedule.ts).
   const ep = (await seasonSchedules([p.season])).get(p.season)?.episodes.find((e) => e.number === p.n);
@@ -71,7 +72,9 @@ export async function readPlace(p: AskedPlace, base?: string): Promise<PlaceRead
   // The desk's "-": no Reddit for it.
   const subs = show.subreddit === "-" ? [] : desk.length ? desk : await subredditsFor(show.name, show.country, base, show.network);
   const finale = /\bfinale\b/i.test(`${ep?.title ?? ""} ${ep?.note ?? ""}`) || (show.episode_count != null && p.n === show.episode_count);
-  const ask = { n: p.n, airAt: at, season: show.season_number, show: show.name, country: show.country, names: show.season_name ?? "", finale, tz: show.air_tz };
+  // The season as people number it: a listing's 6 may be everyone's "Season 5", and one that goes by a name has no number to refuse a title by.
+  const season = seasonSaid({ seasonNumber: show.season_number, seasonCalled: show.called });
+  const ask = { n: p.n, airAt: at, season, show: show.name, country: show.country, names: [show.season_name, show.called].filter(Boolean).join(" "), finale, tz: show.air_tz };
   const found = await Promise.all(subs.map((sub) => findEpisodeThread(sub, ask, undefined, base).catch(() => null)));
   return { key, at, subs, found: found.filter((t) => t != null) };
 }

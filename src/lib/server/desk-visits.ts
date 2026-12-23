@@ -1,4 +1,5 @@
 import { deviceName } from "@/lib/device-name";
+import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 import { sportsGameName } from "@/lib/sports/play-name";
 import { stepSaid, visitsOf, type Did, type Names, type Visit } from "@/lib/visits";
 import type { SessionUser } from "./auth-helpers";
@@ -124,7 +125,7 @@ async function namesFor(seasons: string[], games: string[]): Promise<Names> {
   const [{ rows: ss }, { rows: gs }] = await Promise.all([
     seasons.length
       ? pool.query(
-          `SELECT ss.id, COALESCE(ss.name, s.name || ' ' || ss.season_number, s.name) AS name, s.castaway_term AS castaway, s.castaway_plural AS people, s.episode_term AS episode
+          `SELECT ss.id, COALESCE(${SEASON_NAME_SQL}, s.name) AS name, s.castaway_term AS castaway, s.castaway_plural AS people, s.episode_term AS episode
              FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = ANY($1::uuid[])`,
           [seasons]
         )
