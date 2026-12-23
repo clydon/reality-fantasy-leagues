@@ -57,6 +57,13 @@ test("the merge's recorded moves name the one group, and anyone they missed join
   assert.equal(onOneGroup(all, OVER), all, "all recorded: left as it is");
 });
 
+test("a merge never recorded: whoever wins after it wins alone, never as the tribe they started on", () => {
+  const won = ["Kristin Flickinger", "Carter Krull", "Eric Macksoud"].map((n) => ({ ...fact(8, "event", n), event_type: "rewardWin" }));
+  const happened = (s) => seasonEpisodesSeen(s).find((e) => e.number === 8).happened.map((h) => [h.label, h.winners.map((w) => w.name)]);
+  assert.deepEqual(happened({ ...facts(8, won), groupsOver: OVER }), [["Reward", ["Kristin", "Carter", "Eric"]]]);
+  assert.deepEqual(happened(facts(8, won)), [["Reward", ["Savu"]]], "with nothing stamped it can only go by the tribes it has");
+});
+
 test("a show without groups, and a state with nothing stamped, are left alone", () => {
   const s = seasonFacts({ settings: { showFormat: "survivor" }, cast: CAST, withTribes: false, decisions: RESULTS, seen: 8 });
   assert.equal(onOneGroup(s, OVER), s);

@@ -145,7 +145,8 @@ export function outsOf(view: LeagueState, ep: Episode): OutFace[] {
 }
 
 function happenedIn(view: LeagueState, ep: Episode): Happened[] {
-  return episodeRecapWins(view, ep).map((w) => ({
+  // Once the groups are over nobody wins as one, recorded or not (one-group.ts): the finale's immunity said "Dina" over Sharonda and Eric.
+  return episodeRecapWins(shownGroups(view), ep).map((w) => ({
     label: w.label,
     winners: [
       ...w.tribes.map((t) => ({ name: t.tribe.name, colour: t.tribe.color, members: t.members.map((c) => faceIn(view, c, ep.number)) })),
@@ -701,7 +702,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     }
   } else if (pieces.hasQuestions && sheet && StateLogic.inPlay(after, n)) {
     const night = nightIn(game, after, me, ep, sheet?.nights);
-    part = { ...base, title: night.big === "No sheet" ? "No sheet from you" : night.big === "Waiting" ? "Your sheet waits" : `${night.big} on your sheet`, line: night.line, ...(sheet.answers?.length ? { answers: sheet.answers } : {}) };
+    part = { ...base, title: night.big === "No sheet" ? "No sheet from you" : night.big === "Waiting" ? "Your sheet waits" : night.big === "—" ? "Your calls for the season" : `${night.big} on your sheet`, line: night.line, ...(sheet.answers?.length ? { answers: sheet.answers } : {}) };
   }
   // A pool on lives, the night in words (A15): "3 lives left", "You lost a life · 2 left", "Your mulligan saved you", "Your lives ran
   // out · bought back in · −2 points".
