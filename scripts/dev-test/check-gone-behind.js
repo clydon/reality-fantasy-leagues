@@ -246,22 +246,31 @@ async function drafted(pool, w, d, jordan) {
       return out;
     };
     /** Whether a screen's words give this score (both numbers, as the strip's spoken words or a card's two columns say them; the 49ers' own
-     *  number isn't one). */
-    const says = (text, [a, h]) => new RegExp(`(^|[^\\d:.])${a}( to |[^\\d]{1,60}?)${h}([^\\d:.]|$)`).test(text.replace(/49ers/gi, "Niners"));
+     *  number isn't one, nor the 76ers'). */
+    const says = (text, [a, h]) => new RegExp(`(^|[^\\d:.])${a}( to |[^\\d]{1,60}?)${h}([^\\d:.]|$)`).test(text.replace(/49ers/gi, "Niners").replace(/76ers/gi, "Sixers"));
+    /** Every score there's been from then till now (and the 40 seconds before, which a page may still show): a page is read over some seconds, and
+     *  basketball scores in fewer. */
+    const since = (from) => {
+      const all = new Map();
+      for (let t = from - 40_000; t <= world.replay.at(); t += 2000) all.set(scoreAt(t).join(), scoreAt(t));
+      return [...all.values()];
+    };
+    const saysAny = (text, scores) => scores.some((s) => says(text, s));
 
     if (PARTS.includes("behind")) {
       await fresh(alexId);
       const b = await phone("alex");
       const p = b.page;
       // Live: scores shown, so the first time in goes straight there. Home first, as anybody would: its live tile is seen.
+      const from = world.replay.at();
       const before = await screens(b, "1-live");
       await p.goto(watch(b), { waitUntil: "load" });
       await p.locator('[data-watch-other="live"]').click({ timeout: 40_000 });
       await p.locator('[data-sport-clock="live"]').waitFor({ timeout: 20_000 });
       await p.waitForTimeout(3000);
       const now = scoreAt(world.replay.at());
-      check(now[0] + now[1] > 0 && says(before.strip, now), `live: the strip says ${now.join(" to ")}`, before.strip);
-      check(says(before.card, now), "live: the schedule's card too", before.card);
+      check(now[0] + now[1] > 0 && saysAny(before.strip, since(from)), `live: the strip says ${now.join(" to ")}, or what it was as it was read`, before.strip);
+      check(saysAny(before.card, since(from)), "live: the schedule's card too", before.card);
       await p.screenshot({ path: path.join(OUT, "1-live-watch.png") });
       const other = await phone("alex");
       await other.page.goto(`${BASE}/home`, { waitUntil: "load" });
@@ -277,12 +286,13 @@ async function drafted(pool, w, d, jordan) {
       const there = scoreAt(Number(await p.locator("[data-sport-live-top]").getAttribute("data-sport-moment")));
       check(there.join() !== now.join(), `behind: at ${there.join(" to ")} on his clock, ${now.join(" to ")} live`);
       const behind = await screens(b, "2-behind");
-      for (const [k, t] of Object.entries(behind)) check(!says(t, now), `behind: ${k} says nothing of the live score`, t.slice(0, 260));
+      const live = () => since(from).filter((s) => s.join() !== there.join());
+      for (const [k, t] of Object.entries(behind)) check(!saysAny(t, live()), `behind: ${k} says nothing of the live score`, t.slice(0, 260));
       check(/You're at Q1|hidden/i.test(behind.strip) || /You're at Q1/.test(behind.card), "behind: it says where he is", [behind.strip, behind.card.slice(0, 120)]);
       // On a phone opened again (a new visit), the same.
       await p.reload({ waitUntil: "load" });
       await b.quiet(900, 20_000);
-      check(!says((await p.evaluate(() => document.body.innerText)).replace(/\s*\n+\s*/g, " · ").slice(0, 700), now), "behind: opened again, still nothing");
+      check(!saysAny((await p.evaluate(() => document.body.innerText)).replace(/\s*\n+\s*/g, " · ").slice(0, 700), live()), "behind: opened again, still nothing");
       // Another phone of his that had it up live: opened again, it holds too.
       if (other) {
         await other.page.reload({ waitUntil: "load" });
@@ -290,7 +300,7 @@ async function drafted(pool, w, d, jordan) {
         await t.waitFor({ timeout: 40_000 }).catch(() => {});
         await other.quiet(900, 20_000);
         const said = (await t.getAttribute("aria-label").catch(() => null)) ?? "not on it";
-        check(!says(said, now) && said !== "not on it", "behind: his other phone, live till then and opened again, holds it too", said);
+        check(!saysAny(said, live()) && said !== "not on it", "behind: his other phone, live till then and opened again, holds it too", said);
         await other.close();
       }
       // Live again: everything's back.
@@ -303,9 +313,10 @@ async function drafted(pool, w, d, jordan) {
       if (await p.locator("[data-sport-live-go]").waitFor({ timeout: 2000 }).then(() => true, () => false)) await p.locator("[data-sport-live-go]").click();
       await p.locator('[data-sport-clock="live"]').waitFor({ timeout: 10_000 });
       await p.waitForTimeout(2500);
+      const from2 = world.replay.at();
       const back = await screens(b, "3-live-again");
       const now2 = scoreAt(world.replay.at());
-      check(says(back.strip, now2) && says(back.card, now2), `live again: back at once (${now2.join(" to ")})`, [back.strip, back.card.slice(0, 120)]);
+      check(saysAny(back.strip, since(from2)) && saysAny(back.card, since(from2)), `live again: back at once (${now2.join(" to ")})`, [back.strip, back.card.slice(0, 120)]);
       check(b.errors.length === 0, "behind: no page errors", b.errors.slice(0, 3));
       await b.close();
       // A first time in, straight onto his own clock: he shows scores, but live never told him the game, so nothing's closed to him.

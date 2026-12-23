@@ -492,8 +492,9 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
                       {waiting && !caught ? "One moment…" : `Reveal ${epName(show.words, next!, "long")}`}
                     </Btn>
                   ) : (
-                    // The next one: a show's to watch (they haven't said they've seen it: partway-spec.md), a sport's to show, asked first.
-                    offers && !sportsLeague && show.header?.show.kind !== "sport" ? (
+                    // The next one: a show's to watch (they haven't said they've seen it: partway-spec.md), a sport's to show, asked first; so is the rest
+                    // of a run a move stopped, whose episodes they have said they've seen.
+                    offers && !sportsLeague && show.header?.show.kind !== "sport" && !(run && r.next! <= run.to) ? (
                       <Btn
                         wide
                         className="px-2"
