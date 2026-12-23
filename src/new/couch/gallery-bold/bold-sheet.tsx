@@ -55,7 +55,7 @@ import { picksPlayers, sayWhose, scoped, tooSmall, whoseOf, whosePossessive, who
 import { PickFrom, Positions, WhatScores, withTeams } from "./your-way";
 import { needCounts, needPositions, positionWords, statGameOf } from "@/lib/sports/your-way";
 import { sportOf } from "@/lib/sports";
-import { failWords } from "../../ui/busy";
+import { failWords, secondTap } from "../../ui/busy";
 import { startWord } from "@/lib/sports/make-game";
 import { askWords, byEpisode, firstAsk, madeSaid, readyGames, sharedDraft } from "../ready/ready";
 import { ReadyCard, type Moved, type Person } from "../ready/ready-card";
@@ -530,6 +530,11 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     const when = input.ownPace ? `Watch ${ep} when you like, then see if you were right.` : airs?.airAt ? `${ep} airs ${lockWords(airs.airAt)}. Change it until then.` : `Change it until ${ep} airs.`;
     return madeSaid({ ask, get: (gm.expand(g.spec).get ?? {}) as { by?: string; order?: string; own?: string }, ep, when, still: o.stillWord, question: questionOf(g.spec, g.span), cast: people.length > 0, ownPace: input.ownPace, moved });
   };
+  // They've seen every episode there is: a game here plays the season again, and their place goes back with it (start-spec.ts). The one start
+  // that asks first: ten seconds on, the couch has seen them back at the beginning and Undo's gone.
+  const rewatch = input.ownPace && !!o.pace && o.pace.here === null;
+  const [again, setAgain] = useState<{ go: () => void } | null>(null);
+  const agreed = useRef(false);
   /** Start, from anywhere: a game with a first move of its own goes to it (the move starts it: one start, never two), any other starts. */
   const begin = (g: Game, extra: Record<string, unknown> = {}) => {
     if (!askOf(g.spec) || !people.length) return void startGame(g, extra);
@@ -540,6 +545,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   const startGame = async (g: { base: Base; spec: Spec; span: Span; name: string; from: Game["from"]; pace: Pace | null; before?: Record<string, Spec>; own?: unknown[]; bots?: Bots | null }, extra: Record<string, unknown> = {}, another = false, moved: Moved | null = null) => {
     if (start.practice) return setPracticed(say(g.name, input.nouns, true));
     if (busy || starting.current) return;
+    if (rewatch && !agreed.current) return setAgain({ go: () => void startGame(g, extra, another, moved) });
+    agreed.current = false;
     starting.current = true;
     const lock0 = lockOf(g.spec, g.span, input, g.pace);
     const pace: Pace = lock0.value === "strict" ? "live" : lock0.value;
@@ -922,8 +929,6 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     setDealt(true);
     setGame(g);
   };
-  // They've seen every episode there is: a game here plays the season again, and their place goes back with it (start-spec.ts).
-  const rewatch = input.ownPace && !!o.pace && o.pace.here === null;
   /** The front with a game up. */
   const rangeOf = (g: Game) => {
     const pgG = { ...pg, bots: g.bots?.n ?? 0 };
@@ -968,7 +973,6 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
             id={g.base.id}
             name={say(g.name, input.nouns, true)}
             line={lineOf(g.base)}
-            why={rewatch ? `You’ve watched it all. Start one and your place goes back to ${epOf(input, input.from, "long")}.` : null}
             tells={tellsWho}
             ask={people.length ? askOf(g.spec) : null}
             question={questionOf(g.spec, g.span) || say(g.name, input.nouns, true)}
@@ -1931,6 +1935,32 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
           <PicProvider value={picCtx}>{body}</PicProvider>
           {/* Dev only: the game as the sheet holds it, for e2e-create.js to check each tap against the move it replays (PLAN-e2e-games E2). */}
           {process.env.NODE_ENV !== "production" && game && <output hidden data-e2e-game={JSON.stringify({ base: game.base.id, spec: game.spec, span: game.span, pace: game.pace ?? null, bots: game.bots ?? null })} />}
+        </div>
+      </Sheet>
+      <Sheet open={open && !!again} onOpenChange={(on) => !on && setAgain(null)} title="Watch it again?">
+        <div data-again-ask className="flex flex-col gap-2.5">
+          <p className="text-body leading-snug">
+            You&rsquo;ve seen all of {input.label}. A game here starts again from {epOf(input, input.from, "long")}, and your place goes back there too: the results wait until you get to them.
+          </p>
+          <Btn
+            tone="must"
+            wide
+            className="mt-1.5"
+            data-again-yes
+            onClick={() => {
+              // The tap that asked may land here a second time.
+              if (secondTap()) return;
+              const go = again?.go;
+              setAgain(null);
+              agreed.current = true;
+              go?.();
+            }}
+          >
+            Watch it again
+          </Btn>
+          <Btn wide data-again-no onClick={() => setAgain(null)}>
+            Leave it
+          </Btn>
         </div>
       </Sheet>
       {how && open && <HowItPlays items={how.items} index={how.at} onIndex={(at) => setHow({ ...how, at })} onClose={() => setHow(null)} people={how.people} group={how.group} />}

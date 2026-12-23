@@ -173,6 +173,18 @@ const wrongs = () => {
         if (!(await face.count())) found(`person ${n}, start`, "nothing on the front to begin a game with");
         else {
           await face.click({ timeout: 10_000 });
+          // A season they've seen whole asks first; Leave it leaves everything as it was.
+          if (await p.locator("[data-again-ask]").waitFor({ timeout: 2500 }).then(() => true, () => false)) {
+            await look("start: watch it again?");
+            await p.locator("[data-again-no]").click();
+            await p.waitForTimeout(1500);
+            const none = (await q("SELECT id FROM leagues WHERE deleted_at IS NULL")).filter((x) => !before.includes(x.id)).length === 0;
+            if (!none || (await places()) !== stood) found(`person ${n}, start`, "Leave it started one, or moved a place");
+            await face.click({ timeout: 10_000 });
+            await p.locator("[data-again-yes]").waitFor({ timeout: 5000 });
+            await p.waitForTimeout(700);
+            await p.locator("[data-again-yes]").click();
+          }
           const made = await p.locator("[data-made-undo]").first().waitFor({ timeout: 25_000 }).then(() => true, () => false);
           if (!made) await look("start: after the first tap");
           else {
