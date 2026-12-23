@@ -75,12 +75,12 @@ export function addProblem(s: LeagueState): string | null {
 /** Why computer players can't be taken out now, or null. */
 export const removeProblem = (s: LeagueState): string | null => (draftOpen(s) ? "The draft's open: take them out before it starts or once it's done" : null);
 
-/** A name nobody in the game goes by: the next of NAMES, else "Computer 2". */
+/** A name nobody in the game goes by: the next of NAMES, else "Bot 2". */
 export function freeBotName(s: LeagueState): string {
   const taken = new Set(s.players.map((p) => p.name.trim().toLowerCase()));
   const free = NAMES.find((n) => !taken.has(n.toLowerCase()));
   if (free) return free;
-  for (let i = 1; ; i++) if (!taken.has(`computer ${i}`)) return `Computer ${i}`;
+  for (let i = 1; ; i++) if (!taken.has(`bot ${i}`)) return `Bot ${i}`;
 }
 
 /** Seat a computer player at `level` (no checks: addProblem first). */
