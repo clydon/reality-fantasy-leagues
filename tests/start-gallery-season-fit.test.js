@@ -45,7 +45,7 @@ const biggest = (pg) => pg.moments.map((m, i) => ({ m, i })).sort((a, b) => wort
 const labelOf = (pg, id) => pg.moments.find((m) => m.id === id).label;
 
 /** Who does a moment, as it's asked: a label that says what somebody did reads as that. */
-const whoAsks = (label) => (/^(was|won|lost|got|had|made|found|gave|took|went|left|led|held|told|sent|said|broke|did|ran|became|[a-z]{2,}ed)b/i.test(label) ? `Who ${label[0].toLowerCase()}${label.slice(1)}?` : `Who does it: ${label}?`);
+const whoAsks = (label) => (/^(was|won|lost|got|had|made|found|gave|took|went|left|led|held|told|sent|said|broke|did|ran|became|[a-z]{2,}ed)\b/i.test(label) ? `Who ${label[0].toLowerCase()}${label.slice(1)}?` : `Who does it: ${label}?`);
 test("Survivor 51: every base's game is exactly the base's own, nothing taken from the season (the fit names nothing it lacks)", () => {
   for (const b of [...C.BASES, ...C.SPORT].filter((x) => x.spec)) {
     for (const span of [{ from: 1, to: null }, { from: 1, to: 1 }, { from: 3, to: 8 }]) {
