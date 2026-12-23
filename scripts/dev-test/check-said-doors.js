@@ -1,0 +1,304 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other scripts */
+// Dev-only: the check that tries to get past the talk's guard (docs/PLAN-talk.md, "The check that tries to get past it"; src/lib/game/said.ts,
+// src/lib/server/said.ts). A couch of four on a season whose Episode 5 has aired: alex has seen it and hides where they are, riley has seen it,
+// jordan is watching it now with their clock at 20:00, sam hasn't. A line of every kind is said on it, each with a word that appears nowhere
+// else. Then, as sam, every door is asked and its whole answer searched for any of those words, for a minute, and for a count: said again with
+// fifty more lines, it must answer the same to the letter. A league's room the same, for somebody holding a game's score and behind on it on
+// their own clock. Last, everything is asked again with the guard left open (stand-ins/said-open.ts): each door must then let its word out, or the
+// check isn't looking.
+//
+//   node scripts/dev-test/check-said-doors.js [--keep] [--quick]
+//
+// No server: it calls the routes in this process (in-process.js). Needs .env.local's local database, migrated; brings new-fixture.js's couch up
+// (zt_nd_ rows) and takes it down after (`--keep` leaves it). `--quick` skips the pass with the guard open. Exit 1 on a failure.
+const path = require("path");
+const crypto = require("crypto");
+const { app, phone, unphone } = require("./in-process");
+const { up, down, PASSWORD } = require("./new-fixture");
+const { Pool } = require("pg");
+
+const keep = process.argv.includes("--keep");
+const quick = process.argv.includes("--quick");
+const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
+const q = (sql, v) => pool.query(sql, v).then((r) => r.rows);
+
+let failed = 0;
+const check = (ok, what, got) => {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${what}${ok || got === undefined ? "" : `  (${JSON.stringify(got).slice(0, 700)})`}`);
+  if (!ok) failed++;
+};
+const min = (m, s = 0) => (m * 60 + s) * 1000;
+const NBA = "basketball/nba";
+const GAME = "zt9001";
+const SPORT = `league=${encodeURIComponent(NBA)}`;
+
+(async () => {
+  const w = await up(pool);
+  const { users, couchId: couch, seasonId: season, traitorsSeasonId: traitors, leagues } = w;
+  await q("UPDATE show_follows SET seen_through = 4 WHERE season_id = $1 AND user_id = ANY($2::text[])", [season, [users.sam, users.jordan]]);
+  await q("INSERT INTO user_settings (user_id, share_where) VALUES ($1, false) ON CONFLICT (user_id) DO UPDATE SET share_where = false", [users.alex]);
+  await q("INSERT INTO show_follows (user_id, season_id, following, seen_through) VALUES ($1, $2, true, 0) ON CONFLICT (user_id, season_id) DO UPDATE SET following = true, seen_through = 0", [users.sam, traitors]);
+  await q("INSERT INTO league_follows (user_id, league) VALUES ($1, $3), ($2, $3) ON CONFLICT DO NOTHING", [users.sam, users.jordan, NBA]);
+  const start = Date.now() - min(60);
+
+  // ---- a line of every kind on what sam hasn't reached, each with its own word
+  const gif = (word) => ({ id: word, url: `https://media.klipy.com/${word}.gif`, w: 200, h: 100, title: word });
+  const chat = async (o) =>
+    (
+      await q(
+        `INSERT INTO chat_messages (league_id, couch_id, season_id, user_id, author_name, type, text, gif, author_seen, sports_league, sports_event, sports_event_at, sports_event_name, sports_moment, created_at)
+         VALUES ($1, $2, $3, $4, $5, 'message', $6, $7, $8, $9, $10, $11, $12, $13, COALESCE($14::timestamptz, now())) RETURNING id`,
+        [o.league ?? null, o.league ? null : couch, o.season ?? null, users[o.who], o.who, o.text ?? "GIF", o.gif ? JSON.stringify(gif(o.gif)) : null, o.mark ?? null, o.sport ? NBA : null, o.event ?? null, o.event ? new Date(start) : null, o.event ? "Zetas at Omegas" : null, o.moment ?? null, o.at ?? null]
+      )
+    )[0].id;
+  const watch = async (who, ms, kind, word) =>
+    (await q("INSERT INTO watch_reactions (season_id, episode, runtime_ms, user_id, couch_id, kind, text, gif) VALUES ($1, 5, $2, $3, $4, $5, $6, $7) RETURNING id", [season, ms, users[who], couch, kind, kind === "gif" ? null : word, kind === "gif" ? JSON.stringify(gif(word)) : null]))[0].id;
+  const said = {
+    zqxchat: await chat({ league: leagues.lineup, who: "riley", text: "zqxchat what a vote" }),
+    zqxgif: await chat({ league: leagues.lineup, who: "riley", gif: "zqxgif" }),
+    zqxhides: await chat({ league: leagues.pool, who: "alex", text: "zqxhides said by somebody who hides where they are" }),
+    zqxpace: await chat({ season: traitors, who: "riley", text: "zqxpace from further along", mark: 3 }),
+    zqxwatch: await watch("riley", min(41), "text", "zqxwatch at forty-one"),
+    zqxnote: await watch("riley", min(42), "note", "zqxnote noted"),
+    zqxwgif: await watch("alex", min(43), "gif", "zqxwgif"),
+    zqxearly: await watch("riley", min(10), "text", "zqxearly at ten"),
+    zqxgame: await chat({ sport: true, event: GAME, who: "riley", text: "zqxgame they won it" }),
+    zqxtwenty: await chat({ sport: true, event: GAME, who: "riley", text: "zqxtwenty at twenty", moment: start + min(20) }),
+    zqxlap: await chat({ sport: true, event: GAME, who: "riley", text: "zqxlap take that" }),
+  };
+  const before = await chat({ sport: true, event: GAME, who: "riley", text: "ztopen before it began", at: new Date(start - min(30)) });
+  await q("INSERT INTO sports_laps (couch_id, league, game_id, user_id, team_id, message_id, team, opponent, score) VALUES ($1, $2, $3, $4, '1', $5, $6, $7, '{104,99}')", [couch, NBA, GAME, users.riley, said.zqxlap, JSON.stringify({ id: "1", short: "Omegas" }), JSON.stringify({ id: "2", short: "Zetas" })]);
+  // What the fixture's own people say after Episode 5 airs is secret too.
+  const [{ aired }] = await q("SELECT ((premiere_date + 28) + air_time) AT TIME ZONE air_tz AS aired FROM show_seasons WHERE id = $1", [season]);
+  const others = await q("SELECT text FROM chat_messages WHERE league_id = ANY($1::uuid[]) AND created_at >= $2 AND user_id <> $3 AND type = 'message' AND text NOT LIKE 'zqx%' AND text <> 'GIF'", [Object.values(leagues), aired, users.sam]);
+  const WORDS = [...Object.keys(said), ...others.map((o) => JSON.stringify(o.text).slice(1, -1))];
+  const out = (text) => WORDS.filter((x) => text.includes(x));
+  // A minute: where any of those lines is, or the moment it would be heard.
+  const minutes = (text) => [min(41), min(42), min(43), min(41, 30), min(42, 30), min(43, 30)].filter((m) => new RegExp(`\\b${m}\\b`).test(text));
+  await phone(pool, users.sam, "sam");
+  await phone(pool, users.riley, "riley");
+
+  const open = app();
+  const sam = await open.signIn("zt_nd_sam", PASSWORD);
+  const riley = await open.signIn("zt_nd_riley", PASSWORD);
+  const jordan = await open.signIn("zt_nd_jordan", PASSWORD);
+  const S = `/api/seasons/${season}`;
+  const C = `couch=${couch}`;
+  const stale = "0".repeat(32);
+
+  /** Every door sam has to anything the couch said: the answer whole, and what a guard left open must let out of it (`leaks`). */
+  const doors = [
+    ["Chat", "GET", `${S}/chat?${C}`, undefined, "zqxchat"],
+    ["Chat, from a version they never had", "GET", `${S}/chat?${C}&v=${stale}`, undefined, "zqxgif"],
+    ["Chat, since the held line", "GET", `${S}/chat?${C}&since=${said.zqxchat}`, undefined, "zqxhides"],
+    ["Chat, since a made-up one at a time of their own", "GET", `${S}/chat?${C}&since=${crypto.randomUUID()}&at=2020-01-01T00:00:00Z`, undefined, "zqxchat"],
+    ["earlier than a time to come", "GET", `${S}/chat?${C}&before=${crypto.randomUUID()}&at=2099-01-01T00:00:00Z`, undefined, "zqxchat"],
+    ["the show's Chat at its own pace", "GET", `/api/seasons/${traitors}/chat?${C}`, undefined, "zqxpace"],
+    ["Home's couch", "GET", `/api/couches/${couch}/hub`, undefined, "zqxchat"],
+    ["Home", "GET", "/api/me/home?tz=America%2FNew_York"],
+    ["who's on now", "GET", `/api/couches/${couch}/now`],
+    ["the couch's games", "GET", `/api/couches/${couch}/games?calls=1`],
+    ["the couch", "GET", `/api/couches/${couch}`],
+    ["the profile", "GET", "/api/me/profile"],
+    ["the bell", "GET", "/api/me/notifications"],
+    ["Tonight's watch along card", "GET", `${S}/watch?${C}`],
+    ["the watch along, not started", "GET", `${S}/watch/5?${C}&at=0&open=1`, undefined, "zqxwatch"],
+    ["the watch along, from the start", "GET", `${S}/watch/5?${C}&at=0&since=-1&rv=`, undefined, "zqxwgif"],
+    ["the watch along, in a session that isn't theirs", "GET", `${S}/watch/5?${C}&at=1000&since=-1&together=${crypto.randomUUID()}`, undefined, "zqxnote"],
+    ["its calls", "GET", `${S}/watch/5/calls?${C}&at=0`],
+    ["the show", "GET", `${S}/space?${C}`],
+    ["the episodes", "GET", `${S}/episodes?${C}`],
+    ["the episode's results", "GET", `${S}/record/5?${C}`],
+    ["the episode's GIFs", "GET", `${S}/gifs/5?${C}`],
+    ["the polls", "GET", `${S}/polls?${C}`],
+    ["a league's Chat", "GET", `/api/sports/league/chat?${SPORT}&${C}`, undefined, "zqxgame"],
+    ["its newest few", "GET", `/api/sports/league/chat?${SPORT}&${C}&latest=1`, undefined, "zqxtwenty"],
+    ["its earlier ones", "GET", `/api/sports/league/chat?${SPORT}&${C}&before=${crypto.randomUUID()}&at=2099-01-01T00:00:00Z`, undefined, "zqxgame"],
+    ["the victory laps", "GET", `/api/sports/laps?${SPORT}&${C}&teams=`, undefined, "zqxlap"],
+  ];
+  const ask = async (as, [, method, url, body]) => as(method, url, body);
+
+  console.log("\n-- as somebody who hasn't seen it, every door --");
+  for (const d of doors) {
+    const r = await ask(sam, d);
+    const [words, at] = [out(r.text), minutes(r.text)];
+    // An episode's results and its GIFs aren't there at all till it's seen (403).
+    check((r.status === 200 || r.status === 403) && !words.length && !at.length, d[0], { status: r.status, words, at, ...(r.status === 200 ? {} : { said: r.text.slice(0, 200) }) });
+  }
+
+  console.log("\n-- a line by its id --");
+  const none = crypto.randomUUID();
+  for (const [what, method, rest, body] of [
+    ["an edit", "PATCH", "", { text: "zt" }],
+    ["a delete", "DELETE", "", undefined],
+    ["an emoji", "POST", "/react", { emoji: "🔥" }],
+  ]) {
+    const [held, gone] = [await sam(method, `${S}/chat/${said.zqxchat}${rest}?${C}`, body), await sam(method, `${S}/chat/${none}${rest}?${C}`, body)];
+    check(held.status === 404 && held.text === gone.text, `${what} on a held line answers as one that isn't there`, [held.status, held.text, gone.text]);
+    const [h2, g2] = [await sam(method, `/api/sports/league/chat/${said.zqxgame}${rest}?${SPORT}&${C}`, body), await sam(method, `/api/sports/league/chat/${none}${rest}?${SPORT}&${C}`, body)];
+    check(h2.status === 404 && h2.text === g2.text, `${what} on a held game's line, the same`, [h2.status, h2.text]);
+  }
+  {
+    const [a, b] = [await sam("GET", `${S}/chat?${C}&before=${said.zqxchat}`), await sam("GET", `${S}/chat?${C}&before=${none}`)];
+    check(a.status === 404 && a.text === b.text, "earlier than the held line, the same", [a.status, a.text]);
+    const [{ n }] = await q("SELECT count(*)::int AS n FROM chat_messages WHERE id = ANY($1::uuid[])", [[said.zqxchat, said.zqxgame]]);
+    check(n === 2, "and both are still there");
+  }
+
+  console.log("\n-- further on than their next --");
+  {
+    await q("UPDATE show_follows SET seen_through = 3 WHERE user_id = $1 AND season_id = $2", [users.sam, season]);
+    for (const at of [0, min(41), min(89)]) {
+      const r = await sam("GET", `${S}/watch/5?${C}&at=${at}&open=1`);
+      check(r.status >= 400 && !out(r.text).length, `Episode 5's watch along at ${at / 60000} minutes, by somebody on 3: refused`, [r.status, out(r.text)]);
+    }
+    await q("UPDATE show_follows SET seen_through = 4 WHERE user_id = $1 AND season_id = $2", [users.sam, season]);
+  }
+
+  console.log("\n-- who, and nothing else --");
+  {
+    const c = (await sam("GET", `${S}/chat?${C}`)).json;
+    check(c.fold?.who?.length === 2 && c.fold.others === true && !("count" in c.fold), "Chat says two of them and that there are others, never how many", c.fold);
+    check(!c.messages.some((m) => m.folded), "and sends no line that waits, words or not");
+    const hub = (await sam("GET", `/api/couches/${couch}/hub`)).json;
+    const riley5 = hub.talk.waiting.filter((x) => x.userId === users.riley && x.seasonId === season);
+    check(riley5.length === 1 && riley5[0].episode === 5 && !("n" in riley5[0]), "Home says riley has something at Episode 5, not how much", hub.talk.waiting);
+    check(!hub.talk.waiting.some((x) => x.userId === users.alex), "and says nothing of alex, who hides where they are");
+    const card = (await sam("GET", `${S}/watch?${C}`)).json;
+    check(card.episode === 5 && card.left.who.length === 2 && !("count" in card), "Tonight's watch along card says who's talked in it", card);
+    const room = (await sam("GET", `/api/sports/league/chat?${SPORT}&${C}`)).json;
+    check(room.held.length === 1 && room.held[0].event === GAME && room.held[0].who.length === 1 && room.messages.map((m) => m.id).join() === before, "a league's Chat: whose, on which game; and what was said before it began", room);
+  }
+
+  console.log("\n-- fifty more, a GIF among them: every answer the same --");
+  {
+    const steady = [
+      ["Chat", (r) => r.text, doors[0]],
+      ["its badge", (r) => r.text, ["", "GET", `${S}/chat/unread?${C}&reveal=5`]],
+      ["the show's Chat at its own pace", (r) => r.text, doors[5]],
+      ["what waits on Home", (r) => JSON.stringify([r.json.talk, r.json.feed.filter((x) => x.kind === "said")]), doors[6]],
+      ["Tonight's watch along card", (r) => r.text, doors[13]],
+      ["the watch along, not started", (r) => JSON.stringify({ ...r.json, night: null, asOf: null }), doors[14]],
+      ["a league's Chat", (r) => r.text, ["", "GET", `/api/sports/league/chat?${SPORT}&${C}`]],
+      ["its badge ", (r) => r.text, ["", "GET", `/api/sports/league/chat/unread?${SPORT}&${C}`]],
+      ["its games' counts", (r) => r.text, ["", "GET", `/api/sports/league/chat/counts?${SPORT}&${C}`]],
+    ];
+    const was = [];
+    for (const [, of, d] of steady) was.push(of(await ask(sam, d)));
+    const v = JSON.parse(was[0]).v;
+    const more = [];
+    for (let i = 0; i < 50; i++) {
+      more.push(await chat(i % 10 ? { league: leagues.lineup, who: "riley", text: `zqxmore ${i}` } : { league: leagues.lineup, who: "riley", gif: "zqxmore" }));
+      if (i < 15) more.push(await chat({ sport: true, event: GAME, who: "riley", text: `zqxmore ${i}` }), await chat({ season: traitors, who: "riley", text: `zqxmore ${i}`, mark: 3 }));
+      if (i < 15) await watch("riley", min(50) + i * 1000, "text", `zqxmore ${i}`);
+    }
+    for (const [i, [what, of, d]] of steady.entries()) {
+      const now = of(await ask(sam, d));
+      check(now === was[i], what, now === was[i] ? undefined : { was: was[i].slice(0, 300), now: now.slice(0, 300) });
+    }
+    check((await sam("GET", `${S}/chat?${C}&v=${v}`)).json.unchanged === true, "and the open Chat's poll says nothing's changed");
+    await q("DELETE FROM chat_messages WHERE id = ANY($1::uuid[])", [more]);
+    await q("DELETE FROM watch_reactions WHERE season_id = $1 AND text LIKE 'zqxmore%'", [season]);
+  }
+
+  console.log("\n-- watching it now, their clock at 20:00 --");
+  const nextOf = async (at) => (await jordan("GET", `${S}/watch/5?${C}&at=${at}&since=-1&rv=`)).json;
+  {
+    const r = await jordan("GET", `${S}/watch/5?${C}&at=${min(20)}&open=1`);
+    check(r.text.includes("zqxearly") && out(r.text).join() === "zqxearly", "what was said at 10:00, and nothing further on", out(r.text));
+    check(!minutes(r.text).length, "nor any minute of it", minutes(r.text));
+    check((await nextOf(min(20))).next.ms === null, "nor when to look again, twenty minutes off");
+    check((await nextOf(min(40))).next.ms === null, "nor a minute and a half off");
+    check((await nextOf(min(40, 20))).next.ms === min(41, 30), "but once it's 70 seconds off, so it comes on time", (await nextOf(min(40, 20))).next);
+    check(!(await nextOf(min(41, 29))).reactions.some((x) => x.id === said.zqxwatch), "at 41:29 it hasn't come");
+    check((await nextOf(min(41, 30))).reactions.some((x) => x.id === said.zqxwatch), "at 41:30 it has");
+    const cals = await jordan("GET", `${S}/watch/5/calls?${C}&at=${min(20)}`);
+    check(cals.status === 200 && (cals.json.next?.ms ?? null) === null, "its calls say no minute either", cals.json?.next);
+  }
+
+  console.log("\n-- the push --");
+  const pushed = async (say) => {
+    open.pushes.length = 0;
+    const r = await say();
+    if (r.status !== 200) throw new Error(`not said: ${r.status} ${r.text}`);
+    await open.settled(1500);
+    await q("DELETE FROM chat_messages WHERE id = $1", [r.json.message.id]);
+    return open.pushes.filter((p) => p.endpoint.endsWith("/sam"));
+  };
+  const setting = (c) => q("UPDATE couch_members SET chat_notify = $3 WHERE couch_id = $1 AND user_id = $2", [couch, users.sam, c]);
+  for (const [what, say] of [
+    ["the show's", () => riley("POST", `${S}/chat?${C}`, { text: "zqxpush the vote" })],
+    ["a held game's", () => riley("POST", `/api/sports/league/chat?${SPORT}&${C}`, { text: "zqxpush the score", event: GAME, eventAt: new Date(start).toISOString(), eventName: "Zetas at Omegas" })],
+  ]) {
+    await setting("quiet");
+    check((await pushed(say)).length === 0, `${what} line, on Skip possible spoilers: nothing`);
+    await setting("all");
+    const got = await pushed(say);
+    check(got.length === 1 && !JSON.stringify(got).includes("zqxpush") && /riley/i.test(got[0].body), `${what} line, on Every message: that riley wrote, never what`, got);
+  }
+
+  console.log("\n-- on a game, on their own clock --");
+  {
+    const at = async (ms) => (await sam("GET", `/api/sports/league/chat?${SPORT}&${C}&on=${GAME}&clock=${start + ms}`)).text;
+    check(!out(await at(min(10))).length, "ten minutes in: nothing");
+    check(out(await at(min(25))).join() === "zqxtwenty", "twenty-five in: what was said at twenty, by somebody else behind", out(await at(min(25))));
+    await q("INSERT INTO sports_places (user_id, game_id, league, place, clock) VALUES ($1, $2, $3, $4, $5)", [users.sam, GAME, NBA, JSON.stringify({ wall: Date.now(), moment: start + min(25), words: null, mode: "synced", running: false }), JSON.stringify({ mode: "synced", at: start + min(25), wall: Date.now(), running: false })]);
+    check(out((await sam("GET", `/api/sports/league/chat?${SPORT}&${C}`)).text).join() === "zqxtwenty", "and its Chat goes as far as the clock they left");
+    await q("INSERT INTO user_settings (user_id, hide_sports_scores) VALUES ($1, false) ON CONFLICT (user_id) DO UPDATE SET hide_sports_scores = false", [users.sam]);
+    check(!out((await sam("GET", `/api/sports/league/chat?${SPORT}&${C}`)).text).includes("zqxgame"), "though they don't hide scores");
+    await q("DELETE FROM sports_places WHERE user_id = $1", [users.sam]);
+    check(out((await sam("GET", `/api/sports/league/chat?${SPORT}&${C}`)).text).length === 3, "live and hiding nothing: all of it");
+    await q("INSERT INTO sports_recordings (user_id, game_id, league) VALUES ($1, $2, $3)", [users.sam, GAME, NBA]);
+    check(!out((await sam("GET", `/api/sports/league/chat?${SPORT}&${C}`)).text).length, "watching it as if live: none of it");
+    await q("DELETE FROM sports_recordings WHERE user_id = $1", [users.sam]);
+    await q("UPDATE user_settings SET hide_sports_scores = true WHERE user_id = $1", [users.sam]);
+    await q("INSERT INTO sports_shown (user_id, league, event_id) VALUES ($1, $2, $3)", [users.sam, NBA, GAME]);
+    check(out((await sam("GET", `/api/sports/league/chat?${SPORT}&${C}`)).text).length === 3, "its score shown: all of it");
+    check((await sam("GET", `/api/sports/laps?${SPORT}&${C}&teams=`)).text.includes("zqxlap"), "and the lap");
+    await q("DELETE FROM sports_shown WHERE user_id = $1", [users.sam]);
+  }
+
+  console.log("\n-- seen, and unseen again --");
+  {
+    const chatNow = async () => out((await sam("GET", `${S}/chat?${C}`)).text);
+    const asked = await sam("GET", `${S}/chat?${C}&unfold=5`);
+    check(out(asked.text).includes("zqxchat"), "Show them anyway, asked for, shows them (till slice 4)");
+    check((await sam("POST", `${S}/chat/${said.zqxchat}/react?${C}&unfold=5`, { emoji: "🔥" })).status === 200, "and takes an emoji on one it showed");
+    await q("UPDATE show_follows SET seen_through = 5 WHERE user_id = $1 AND season_id = $2", [users.sam, season]);
+    const seen = await chatNow();
+    check(["zqxchat", "zqxgif", "zqxhides"].every((x) => seen.includes(x)), "Episode 5 seen: all of it in Chat", seen);
+    check(out((await sam("GET", `/api/couches/${couch}/hub`)).text).includes("zqx") || out((await sam("GET", `/api/couches/${couch}/hub`)).text).length > 0, "and on Home");
+    check((await sam("GET", `${S}/chat/unread?${C}`)).json.unread > 0, "and the badge counts it");
+    await q("UPDATE show_follows SET seen_through = 4 WHERE user_id = $1 AND season_id = $2", [users.sam, season]);
+    check(!(await chatNow()).length, "marked unseen: gone again", await chatNow());
+    check(!out((await sam("GET", `/api/couches/${couch}/hub`)).text).length, "from Home too");
+  }
+
+  if (!quick) {
+    console.log("\n-- the guard left open: every one of those doors must let its word out, or this isn't looking --");
+    const wide = app({ standIns: { "@/lib/game/said": path.join(__dirname, "stand-ins", "said-open.ts") } });
+    const again = await wide.signIn("zt_nd_sam", PASSWORD);
+    for (const d of doors.filter((x) => x[4])) {
+      const r = await ask(again, d);
+      check(r.text.includes(d[4]), `${d[0]}: ${d[4]}`, { status: r.status, got: out(r.text) });
+    }
+    check((await again("PATCH", `${S}/chat/${said.zqxchat}?${C}`, { text: "zt" })).status !== 404, "an edit on a held line finds it");
+    const say = await wide.signIn("zt_nd_riley", PASSWORD);
+    await setting("all");
+    const got = await pushed(() => say("POST", `${S}/chat?${C}`, { text: "zqxpush the vote" }));
+    check(JSON.stringify(got).includes("zqxpush"), "the push carries the words", got);
+    await wide.close();
+  }
+  await open.close();
+})()
+  .catch((e) => {
+    console.error(e);
+    failed++;
+  })
+  .finally(async () => {
+    await unphone(pool).catch(() => {});
+    if (!keep) await down(pool).catch((e) => console.error(e));
+    await pool.end();
+    console.log(failed ? `\n${failed} failed` : "\nEvery door holds.");
+    process.exit(failed ? 1 : 0);
+  });

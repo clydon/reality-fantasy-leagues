@@ -33,6 +33,15 @@ export interface SaidLine {
   sports_event?: string | null;
   /** On a sport's league at all, its games or none in particular. */
   sports_league?: string | null;
+  /** That game's start; and the moment of it (ms) the line was said at by somebody behind live (null: when it was sent). */
+  sports_event_at?: string | Date | null;
+  sports_moment?: number | string | null;
+}
+
+/** Who's in the same session as you, on the same clock, and when it began (ms): what they said before it is no part of it. */
+export interface Together {
+  who: ReadonlySet<string>;
+  since: number;
 }
 
 export interface SaidReader {
@@ -41,13 +50,14 @@ export interface SaidReader {
   here: boolean;
   /** How far you've seen the season (Infinity: you see everything as it comes). */
   mark: number;
-  /** The fold a line from before goes by (chat-fold.ts foldFor), at what you've seen: never what you've asked to have shown. */
+  /** The fold a line from before goes by (chat-fold.ts foldFor), at what you've seen. Chat's "Show them anyway" is a reader who has asked to be
+   *  further on, mark and fold both (server/said.ts seasonReader), till slice 4 of docs/PLAN-talk.md takes it out. */
   fold: Fold | null;
-  /** The episode you're watching along right now, and your clock on it. `together`: who's in the same session, on the same clock. */
-  watching?: { episode: number; ms: number; together?: ReadonlySet<string> } | null;
+  /** The episode you're watching along right now, and your clock on it. `together`: watching it with somebody. */
+  watching?: { episode: number; ms: number; together?: Together | null } | null;
   /** Whether this person lets the couch hear what they say in a watch along (My watch along reactions, guard.ts sharesSql). */
   shares: (userId: string) => boolean;
-  /** Whether a sport's line has reached you: you follow it, you aren't holding its score, and on your own clock you're past it. */
+  /** Whether a sport's line has reached you: you aren't holding its game's score, and on your own clock you're past it (gameReached). */
   game?: (line: SaidLine) => boolean;
 }
 
@@ -63,22 +73,79 @@ export function mayRead(l: SaidLine, r: SaidReader): boolean {
   if (l.episode === FOR_EVERYBODY) return true;
   // A line that knows where it was typed and not which episode is a mistake of ours: closed, never open.
   if (l.episode === null) return false;
-  const beside = !!l.user_id && r.watching?.episode === l.episode && !!r.watching.together?.has(l.user_id);
-  if ((l.said_in === "watch" || l.said_in === "note") && !beside && !(l.user_id && r.shares(l.user_id))) return false;
+  if ((l.said_in === "watch" || l.said_in === "note") && !besideYou(l, r) && !(l.user_id && r.shares(l.user_id))) return false;
   return l.episode <= r.mark || heardBy(l, r);
+}
+
+/** Said in the session you're in, by somebody in it with you. */
+function besideYou(l: SaidLine, r: SaidReader): boolean {
+  const t = r.watching?.episode === l.episode ? r.watching?.together : null;
+  return !!t && !!l.user_id && t.who.has(l.user_id) && new Date(l.created_at).getTime() >= t.since;
+}
+
+/** The moment of your own clock at which a line's minute reaches you; null when your clock isn't on its episode. */
+export function heardAt(l: SaidLine, r: SaidReader): number | null {
+  if (!r.watching || l.at_ms === null || r.watching.episode !== l.episode) return null;
+  return l.at_ms + (l.user_id === r.me || besideYou(l, r) ? 0 : HEARD_AFTER_MS);
 }
 
 /** Whether your own clock on the episode has passed the line's minute. */
 export function heardBy(l: SaidLine, r: SaidReader): boolean {
-  const w = r.watching;
-  if (!w || l.at_ms === null || w.episode !== l.episode) return false;
-  const beside = l.user_id === r.me || (!!l.user_id && !!w.together?.has(l.user_id));
-  return l.at_ms + (beside ? 0 : HEARD_AFTER_MS) <= w.ms;
+  const at = heardAt(l, r);
+  return at !== null && at <= r.watching!.ms;
 }
 
-/** What may be said of a night you haven't reached: whose words wait there. */
-export interface HeldNight {
-  episode: number;
+/** The moment of your clock at which the next line already said reaches you; null for none. Never sent as it is: lookAgain. */
+export function nextHeard(lines: SaidLine[], r: SaidReader): number | null {
+  let next: number | null = null;
+  for (const l of lines) {
+    const at = heardAt(l, r);
+    if (at === null || at <= r.watching!.ms || (next !== null && at >= next)) continue;
+    if (mayRead(l, { ...r, watching: { ...r.watching!, ms: at } })) next = at;
+  }
+  return next;
+}
+
+// ---- a sport's game: its talk is held as its score is (lib/sports/hide.ts gameScoreFor), and comes as your own clock reaches it
+
+/** What decides how far into a game its talk reaches somebody. */
+export interface GameFacts {
+  /** They hide sports scores (what everybody starts on). */
+  hides: boolean;
+  /** It began before their league's hold window: seen by its age (lib/sports/hold.ts). */
+  aged: boolean;
+  /** They've had its score shown. */
+  shown: boolean;
+  /** They're watching it as if live. */
+  recorded: boolean;
+  /** Their own clock on it, short of its final: the moment they've reached (ms). Null live, or with no clock kept. */
+  moment: number | null;
+}
+
+/** The moment of the game its talk reaches them through: Infinity, all of it; -Infinity, only what was sent before it started. */
+export function gameReach(g: GameFacts): number {
+  if (g.shown && !g.recorded) return Infinity;
+  if (g.recorded || g.moment !== null || (g.hides && !g.aged)) return g.moment ?? -Infinity;
+  return Infinity;
+}
+
+/** Where in its game a line was said (ms). */
+export const saidAtMoment = (l: SaidLine): number => (l.sports_moment != null ? Number(l.sports_moment) : new Date(l.created_at).getTime());
+
+/** Whether a line on a sport has reached somebody whose games go as far as `reach` says (gameReach): one on no game in particular has, one sent
+ *  before its game began has, and one on a game nobody's asked about hasn't. */
+export function gameReached(l: SaidLine, reach: ReadonlyMap<string, number>): boolean {
+  if (!l.sports_event) return true;
+  const upTo = reach.get(l.sports_event);
+  if (upTo === undefined) return false;
+  if (l.sports_event_at && new Date(l.created_at).getTime() < new Date(l.sports_event_at).getTime()) return true;
+  return saidAtMoment(l) <= upTo;
+}
+
+// ---- what may be told of what waits
+
+/** Whose words wait: all that's ever told of what you may not read. */
+export interface HeldBy {
   /** Two of them at most, in the couch's own order: who spoke first isn't said. Empty on a big couch (`couch`). */
   who: string[];
   /** Somebody besides those two. */
@@ -87,8 +154,23 @@ export interface HeldNight {
   couch: boolean;
 }
 
+/** What may be said of a night you haven't reached. */
+export interface HeldNight extends HeldBy {
+  episode: number;
+}
+
 /** On a couch of more than this, a held night names nobody. */
 export const NAMES_UP_TO = 5;
+
+/** Whose, of `who` (anybody, however often), as it may be told. `order`: the couch's people, as it lists them. */
+export function heldBy(who: ReadonlySet<string>, order: string[]): HeldBy {
+  const named = order.filter((id) => who.has(id));
+  const couch = order.length > NAMES_UP_TO && named.length > 0;
+  return { who: couch ? [] : named.slice(0, 2), others: !couch && named.length > 2, couch };
+}
+
+/** "Riley", "Riley and Casey", "Riley, Casey and others", "The couch"; empty for nobody. `who`: their names. */
+export const heldNames = (h: HeldBy): string => (h.couch ? "The couch" : h.others ? `${h.who.join(", ")} and others` : h.who.join(" and "));
 
 /**
  * The nights that wait for you on one season: who, and never how many lines, when, of what kind, or that more has come since. `lines`: the
@@ -105,13 +187,7 @@ export function heldNights(lines: SaidLine[], r: SaidReader, order: string[]): H
     if (n === null) continue;
     by.set(n, (by.get(n) ?? new Set()).add(l.user_id));
   }
-  const couch = order.length > NAMES_UP_TO;
-  return [...by]
-    .sort(([a], [b]) => a - b)
-    .map(([episode, who]) => {
-      const named = order.filter((id) => who.has(id));
-      return { episode, who: couch ? [] : named.slice(0, 2), others: !couch && named.length > 2, couch };
-    });
+  return [...by].sort(([a], [b]) => a - b).map(([episode, who]) => ({ episode, ...heldBy(who, order) }));
 }
 
 /** An answer lives where the line it answers does, whenever it's written and however far on its writer is. */

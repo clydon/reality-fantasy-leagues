@@ -24,7 +24,7 @@ export function OnTheCouch({ show, lab, bingo = false }: { show: ShowData; lab: 
   const n = lab.last!.number;
   const now = useNow(false);
   // (A GIF's words are only "GIF"; the strip under these has the episode's.)
-  const lines = (chat.data && "messages" in chat.data ? chat.data.messages : []).filter((m) => m.type === "message" && m.text && !m.gif && !m.folded).slice(-3);
+  const lines = (chat.data && "messages" in chat.data ? chat.data.messages : []).filter((m) => m.type === "message" && m.text && !m.gif).slice(-3);
   const target = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo, name: show.words.names?.[n]?.short };
   return (
     <section className="mt-7 px-4" data-a2-on-couch={n}>

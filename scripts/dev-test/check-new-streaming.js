@@ -164,26 +164,26 @@ function check(ok, what, detail = "") {
     const marks = await Promise.all(Object.values(said).map(markOf));
     check(marks.join() === "6,9,0,3", "Severed (a drop): each message keeps its author's mark (riley 6, jordan 9, sam 0, alex 3)", marks.join());
     let c = await chatOf("alex", S.severed);
-    const foldedIds = c.messages.filter((m) => m.folded).map((m) => m.id);
+    const waits = (r, ...ids) => ids.every((id) => !r.messages.some((m) => m.id === id));
     check(
-      c.fold?.byMark === true && c.fold.count === 2 && foldedIds.sort().join() === [said["S-RILEY six"], said["S-JORDAN nine"]].sort().join() && c.fold.episode === 4,
+      c.fold?.byMark === true && c.fold.who.length === 2 && waits(c, said["S-RILEY six"], said["S-JORDAN nine"]) && c.fold.episode === 4,
       "alex (on 3): riley's and jordan's folded (they'd seen further), by their marks",
       JSON.stringify(c.fold)
     );
     check(
-      c.messages.filter((m) => m.folded).every((m) => m.text === null && !Object.keys(m.reactions).length) && lineOf(c, "S-SAM starting")?.text === "S-SAM starting" && lineOf(c, "S-ALEX three")?.text === "S-ALEX three",
-      "folded: who and when, no words; sam's (on 0) and his own show"
+      !("count" in c.fold) && lineOf(c, "S-SAM starting")?.text === "S-SAM starting" && lineOf(c, "S-ALEX three")?.text === "S-ALEX three",
+      "whose, never how many; sam's (on 0) and their own show"
     );
     check(!/author_?seen/i.test(JSON.stringify(c)), "the mark itself is never sent");
     const v1 = c.v;
     c = await chatOf("riley", S.severed);
-    check(c.fold?.count === 1 && c.messages.find((m) => m.folded)?.id === said["S-JORDAN nine"], "riley (on 6): only jordan's folded", JSON.stringify(c.fold));
+    check(c.fold?.who.length === 1 && waits(c, said["S-JORDAN nine"]), "riley (on 6): only jordan's folded", JSON.stringify(c.fold));
     c = await chatOf("jordan", S.severed);
-    check(c.fold?.count === 0 && !c.messages.some((m) => m.folded), "jordan (on 9): nothing folded", JSON.stringify(c.fold));
+    check(!!c.fold && !c.fold.who.length, "jordan (on 9): nothing folded", JSON.stringify(c.fold));
     c = await chatOf("alex", S.severed, "&unfold=6");
-    check(c.fold?.count === 1 && c.messages.find((m) => m.folded)?.id === said["S-JORDAN nine"], "alex's Show them through 6: riley's shows, jordan's (9) still folded");
+    check(c.fold?.who.length === 1 && waits(c, said["S-JORDAN nine"]), "alex's Show them through 6: riley's shows, jordan's (9) still folded");
     c = await chatOf("alex", S.severed, "&unfold=10");
-    check(c.fold?.count === 0 && lineOf(c, "S-JORDAN nine")?.text === "S-JORDAN nine", "through 10 (the latest): everything shows");
+    check(!!c.fold && !c.fold.who.length && lineOf(c, "S-JORDAN nine")?.text === "S-JORDAN nine", "through 10 (the latest): everything shows");
     // A message from before 0134 (no mark) folds by airtime: everything since the drop, for anyone not finished.
     const old = (
       await pool.query(
@@ -192,9 +192,9 @@ function check(ok, what, detail = "") {
       )
     ).rows[0].id;
     c = await chatOf("alex", S.severed);
-    check(c.fold?.count === 3 && c.messages.find((m) => m.id === old)?.folded === true && c.fold.byMark === false && c.v !== v1, "a message with no mark: the airtime fold (folded since the drop), and the copy says so");
+    check(waits(c, old) && c.fold.byMark === false && c.v !== v1, "a message with no mark: the airtime fold (folded since the drop), and the copy says so");
     c = await chatOf("jordan", S.severed);
-    check(c.messages.find((m) => m.id === old)?.folded === true, "even for jordan on 9 (Episode 10 is out)");
+    check(waits(c, old), "even for jordan on 9 (Episode 10 is out)");
     await pool.query("DELETE FROM chat_messages WHERE id = $1", [old]);
     // A watch along open on Episode 5 (alex is on 3): what he says carries 5.
     const along = (
@@ -212,7 +212,7 @@ function check(ok, what, detail = "") {
     const wireLine = (await say("jordan", S.wire, "W-JORDAN four")).id;
     check((await markOf(wireLine)) === 4, "Old Wire (finished, no game): jordan's message carries 4");
     c = await chatOf("alex", S.wire);
-    check(c.fold?.byMark === true && c.messages.find((m) => m.id === wireLine)?.folded === true, "alex (not watching it) has it folded, by its mark", JSON.stringify(c.fold));
+    check(c.fold?.byMark === true && waits(c, wireLine), "alex (not watching it) has it folded, by its mark", JSON.stringify(c.fold));
     // A weekly season with games: no mark (the airtime fold).
     const weekly = (await say("alex", fx.seasonId, "N-ALEX weekly")).id;
     check(!!weekly && (await markOf(weekly)) === null, "Survivor's weekly season: no mark (the airtime fold)");
@@ -477,7 +477,7 @@ function check(ok, what, detail = "") {
       await pg.waitForTimeout(800);
       const foldText = ((await fold.textContent()) ?? "").replace(/\s+/g, " ");
       check(
-        /2 messages from further along/.test(foldText) && new RegExp(`From ${fixture.username("riley")} and ${fixture.username("jordan")}\\. They unfold as you catch up\\.`).test(foldText),
+        new RegExp(`${fixture.username("riley")} and ${fixture.username("jordan")} talked from further along`).test(foldText) && /It opens as you catch up/.test(foldText),
         "Severed's Chat: 2 messages from further along, from riley and jordan",
         foldText
       );

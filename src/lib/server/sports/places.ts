@@ -28,7 +28,7 @@ export async function placesOf(userId: string): Promise<PlaceRow[]> {
 const num = (x: unknown) => typeof x === "number" && Number.isFinite(x);
 
 /** A place as the phone keeps it, or null when it isn't one. */
-function placeOf(x: unknown): PlaceRow["place"] | null {
+export function placeOf(x: unknown): PlaceRow["place"] | null {
   if (!x || typeof x !== "object") return null;
   const p = x as Record<string, unknown>;
   if (!num(p.wall) || (p.moment !== null && !num(p.moment)) || (p.mode !== "live" && p.mode !== "synced") || typeof p.running !== "boolean") return null;
@@ -37,7 +37,7 @@ function placeOf(x: unknown): PlaceRow["place"] | null {
 }
 
 /** A game clock (clock.ts GameClock), or null. */
-function clockOf(x: unknown): PlaceRow["clock"] {
+export function clockOf(x: unknown): PlaceRow["clock"] {
   if (!x || typeof x !== "object") return null;
   const c = x as Record<string, unknown>;
   if (c.mode === "live") return { mode: "live" };

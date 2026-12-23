@@ -91,13 +91,6 @@ test("what a reaction may carry: KLIPY's own pictures (GIPHY's, sent before) onl
   assert.ok(W.isReactKind("fire") && !W.isReactKind("text") && !W.isReactKind("heart"));
 });
 
-test("the card's line: who left reactions and how many, never what", () => {
-  assert.equal(W.leftLine(["riley", "sam"], 23), "riley and sam left 23 messages · they show up as you reach them");
-  assert.equal(W.leftLine(["riley"], 1), "riley left 1 message · they show up as you reach them");
-  assert.equal(W.leftLine(["riley", "sam", "jordan", "casey"], 9), "riley, sam and 2 more left 9 messages · they show up as you reach them");
-  assert.match(W.leftLine([], 0), /^Be the first/);
-});
-
 // ---------- who's on now (step 13 part 2) ----------
 
 test("someone else's clock: where it's got to since it was read, and how far from yours", () => {

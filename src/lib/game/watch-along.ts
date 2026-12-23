@@ -261,12 +261,6 @@ export function liveClock(airedForMs: number | null, watchers: Watcher[]): { at:
 /** "riley and sam", "riley, sam and 2 more". */
 export const namesLine = (names: string[]): string => someNamed(names);
 
-/** Tonight's card, and the start screen: who on the couch left reactions on the episode (a count, never what they said). */
-export function leftLine(people: string[], count: number): string {
-  if (!count || !people.length) return "Be the first. What you say waits for whoever watches next.";
-  return `${namesLine(people)} left ${count} ${count === 1 ? "message" : "messages"} · they show up as you reach them`;
-}
-
 /** "riley is watching now", "riley and sam are watching now" (who on the couch has this episode's watch along open). */
 export function nowLine(names: string[]): string {
   return names.length ? `${namesLine(names)} ${names.length === 1 ? "is" : "are"} watching now` : "";

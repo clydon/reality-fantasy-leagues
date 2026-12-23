@@ -92,7 +92,7 @@ export type { EpisodeRow, SeasonEpisodes, SeasonReveal } from "@/lib/server/seas
 export type { CastStat, Pattern, StatDef } from "@/lib/game/cast-stats";
 export type { SeasonStats } from "@/lib/server/season-stats";
 export type { ChatLine, CouchChat } from "@/lib/server/couch-chat";
-export type { RoomChat, RoomLine } from "@/lib/server/league-chat";
+export type { HeldGame, RoomChat, RoomLine } from "@/lib/server/league-chat";
 export type { Backstage, BackstageEpisode, Chosen, Face, FillLine, Need, PasteResult, ResultRow, Shown } from "@/lib/server/backstage";
 export type { EpisodeResult, EpisodeResults } from "@/lib/server/episode-results";
 export type { Correction } from "@/lib/server/rulings";
@@ -793,6 +793,7 @@ const onGame = new Map<string, () => OnGame>();
 /** While a game's watch along is open: `place` answers where you are in it, whenever the room asks. */
 export function useOnGame(league: string, couchId: string | null, event: string, place: () => Omit<OnGame, "event">) {
   const ref = useRef(place);
+  const client = useQueryClient();
   useEffect(() => {
     ref.current = place;
   });
@@ -800,6 +801,8 @@ export function useOnGame(league: string, couchId: string | null, event: string,
     if (!couchId) return;
     const key = `${league}|${couchId}`;
     onGame.set(key, () => ({ event, ...ref.current() }));
+    // On a clock of your own, what's been said up to there comes once the room knows where you are: asked now, not at its next poll.
+    if (ref.current().clock != null) void client.invalidateQueries({ queryKey: ["new-design", "room", league, couchId] });
     const bye = () => void fetch(roomUrl(league, couchId, "/left", { on: event }), { method: "POST", keepalive: true }).catch(() => {});
     window.addEventListener("pagehide", bye);
     return () => {
@@ -807,7 +810,7 @@ export function useOnGame(league: string, couchId: string | null, event: string,
       onGame.delete(key);
       bye();
     };
-  }, [league, couchId, event]);
+  }, [league, couchId, event, client]);
 }
 
 /** A league's room, polled every 5 s while it's on screen (a `v` each time: an unchanged room keeps what's here). `since`: once
@@ -889,7 +892,7 @@ export function useRoomActions(league: string, couchId: string | null) {
 }
 
 /**
- * The couch's chat about this show, folded past where you are (unfolded through `unfold` once you've asked), polled
+ * The couch's chat about this show, held past where you are (open through `unfold` once you've asked), polled
  * every 5 s while it's on screen. Each poll sends the version it has, and an unchanged chat keeps what's here.
  */
 /** The open chat, polled. `since` (step 15 part 4): once you've read back (Earlier messages), everything from the message the
@@ -962,11 +965,12 @@ export function chatEarlier(seasonId: string, couchId: string, before: Pick<Chat
   );
 }
 
-/** What you can do in the couch's chat; each refreshes the open chat (and the badge, for a read). */
-export function useChatActions(seasonId: string, couchId: string | null) {
+/** What you can do in the couch's chat (`unfold`: what you've asked to be shown through); each refreshes the open chat (and the badge, for a read). */
+export function useChatActions(seasonId: string, couchId: string | null, unfold: number | null = null) {
   const client = useQueryClient();
   const refresh = () => client.invalidateQueries({ queryKey: ["new-design", "chat", seasonId, couchId] });
-  const at = (id: string, rest = "") => chatUrl(seasonId, couchId as string, `/${encodeURIComponent(id)}${rest}`);
+  // A message you asked to be shown is only there for you while you say so.
+  const at = (id: string, rest = "") => chatUrl(seasonId, couchId as string, `/${encodeURIComponent(id)}${rest}`, unfold ? { unfold: String(unfold) } : {});
   return {
     async post(text: string, gif?: GifHit) {
       const line = await postToCouch(seasonId, couchId as string, text, gif);

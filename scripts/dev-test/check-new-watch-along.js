@@ -131,9 +131,9 @@ const MIN = 60_000;
 
     // ---------- Tonight's card, and what's refused ----------
     let c = await card("sam");
-    check(c.episode === 4 && c.status === "aired" && c.count === 0 && c.people.length === 0, "sam's card (on 3): Episode 4, aired, nobody's said anything yet", JSON.stringify(c));
+    check(c.episode === 4 && c.status === "aired" && !c.left.who.length && !("count" in c), "sam's card (on 3): Episode 4, aired, nobody's said anything yet", JSON.stringify(c));
     c = await card("alex");
-    check(c.episode === 6 && c.status === "soon" && !!c.airAt && c.runtimeMin === 90 && c.count === 0, "alex's (on 5): Episode 6, opening at its airtime", JSON.stringify(c));
+    check(c.episode === 6 && c.status === "soon" && !!c.airAt && c.runtimeMin === 90 && !c.left.who.length, "alex's (on 5): Episode 6, opening at its airtime", JSON.stringify(c));
     let r = await read("sam", 5, 600_000);
     check(r.status === 403 && /Episode 4/.test(r.body.error), "sam can't watch along Episode 5 (past his next): 403", JSON.stringify(r.body));
     r = await read("alex", 7, 0);
@@ -203,20 +203,20 @@ const MIN = 60_000;
     check(r.body.reactions.length === 0 && r.body.through === 59_999, "at 1:29.999: riley's 1:00 isn't there yet (30 s late, never early)", JSON.stringify(texts(r)));
     r = await read("sam", 4, 90_000);
     check(JSON.stringify(texts(r)) === JSON.stringify(["zt_nd_riley@60000:text:zt: Kristin is SO calm"]), "at 1:30: riley's comment", JSON.stringify(texts(r)));
-    check(r.body.pins === null && r.body.count === null && r.body.people === null, "a poll carries no pins or count");
+    check(r.body.pins === null, "a poll carries no pins");
     r = await read("sam", 4, 105_000);
     check(texts(r).length === 1, "at 1:45: her fire at 1:15 isn't read (the quick reactions went with the split: W1)", JSON.stringify(texts(r)));
     r = await read("sam", 4, 700_000, { open: true });
     check(texts(r).length === 4 && r.body.through === 670_000, "at 11:40 everything through 11:10 (text and GIFs)", JSON.stringify(texts(r)));
     check(JSON.stringify(r.body.pins) === JSON.stringify([60_000, 120_000, 150_000, 600_000]), "opening: the pins are the comments and GIFs passed", JSON.stringify(r.body.pins));
-    check(r.body.count === 4 && JSON.stringify(r.body.people.map((p) => p.name)) === JSON.stringify(["zt_nd_jordan", "zt_nd_riley"]), "and the couch's count, most first (two each: by name)", JSON.stringify(r.body.people));
+    check(!("count" in r.body) && !("people" in r.body), "and never how many there are further on");
     check(r.body.gifs === false && r.body.you.following === true && r.body.you.private === false && r.body.you.seen === false, "no GIFs here; sam follows it openly and hasn't seen it");
     r = await read("sam", 4, 700_000, { since: 130_000 });
     check(JSON.stringify(r.body.reactions.map((x) => x.runtimeMs)) === "[150000,600000]", "what's new since 2:10: the GIF and the idol clue", JSON.stringify(texts(r)));
     r = await withGifs.sam.call("GET", `/api/seasons/${sid}/watch/4${q(A, { at: "0" })}`);
     check(r.body.gifs === true, "with the stand-in: gifs: true");
     c = await card("sam");
-    check(c.episode === 4 && c.count === 4 && c.people.map((p) => p.name).join() === "zt_nd_jordan,zt_nd_riley", "sam's card: riley and jordan left 4 messages (her fire isn't counted)", JSON.stringify(c));
+    check(c.episode === 4 && c.left.who.join() === "zt_nd_riley,zt_nd_jordan", "sam's card: riley and jordan have said something, in the couch's own order", JSON.stringify(c));
 
     // Your own come back at once, the couch's 30 s on.
     r = await say("sam", 4, { at: 30_000, kind: "text", text: "zt: sam here" });
@@ -232,7 +232,7 @@ const MIN = 60_000;
     // ---------- whose reach whom ----------
     // Another couch: alex and casey's ZT Extra hears nothing the main couch said.
     r = await read("alex", 4, 700_000, { couch: X, open: true });
-    check(r.status === 200 && r.body.reactions.length === 0 && r.body.count === 0 && r.body.pins.length === 0, "another couch (ZT Extra): none of it", JSON.stringify(texts(r)));
+    check(r.status === 200 && r.body.reactions.length === 0 && r.body.pins.length === 0, "another couch (ZT Extra): none of it", JSON.stringify(texts(r)));
     r = await say("casey", 4, { at: 3 * MIN, kind: "text", text: "zt: casey on the other couch" }, { couch: X });
     check(r.status === 200, "casey says something there");
     r = await read("alex", 4, 700_000, { couch: X });
@@ -242,17 +242,17 @@ const MIN = 60_000;
     // Alone: no couch, only yours.
     r = await say("alex", 4, { at: 4 * MIN, kind: "text", text: "zt: alex alone" }, { couch: null });
     r = await read("alex", 4, 700_000, { couch: null, open: true });
-    check(r.body.scope === "solo" && r.body.through === -1 && texts(r).join() === "zt_nd_alex@240000:text:zt: alex alone" && r.body.count === 0, "on your own (no couch): only what you said there", JSON.stringify(texts(r)));
+    check(r.body.scope === "solo" && r.body.through === -1 && texts(r).join() === "zt_nd_alex@240000:text:zt: alex alone", "on your own (no couch): only what you said there", JSON.stringify(texts(r)));
     // A private watcher's stay theirs: jordan watches the Traitors privately (on 4), riley openly (on 2).
     r = await say("jordan", 3, { at: MIN, kind: "text", text: "zt: jordan, privately" }, { season: tsid });
     check(r.status === 200, "jordan (watching the Traitors privately) says something on Episode 3");
     r = await say("riley", 3, { at: 2 * MIN, kind: "text", text: "zt: riley on the Traitors" }, { season: tsid });
     r = await read("riley", 3, 20 * MIN, { season: tsid, open: true });
-    check(texts(r).join() === "zt_nd_riley@120000:text:zt: riley on the Traitors" && r.body.count === 0, "riley: her own, never jordan's", JSON.stringify(texts(r)));
+    check(texts(r).join() === "zt_nd_riley@120000:text:zt: riley on the Traitors", "riley: her own, never jordan's", JSON.stringify(texts(r)));
     r = await read("jordan", 3, 20 * MIN, { season: tsid, open: true });
     check(texts(r).length === 2 && r.body.you.private === true && r.body.you.seen === true, "jordan: both (riley shares it), told he's watching privately", JSON.stringify(r.body.you));
     c = await card("riley", tsid);
-    check(c.episode === 3 && c.count === 0, "riley's Traitors card: Episode 3, nobody she can hear from", JSON.stringify(c));
+    check(c.episode === 3 && !c.left.who.length, "riley's Traitors card: Episode 3, nobody she can hear from", JSON.stringify(c));
     // alex doesn't follow the Traitors: his next is Episode 1, and what he says there is his alone.
     r = await read("alex", 3, 0, { season: tsid });
     check(r.status === 403, "alex (not following the Traitors, on 0) can't watch along its Episode 3");

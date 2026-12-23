@@ -623,7 +623,7 @@ const PARTS = {
       check((await life.locator("[data-gifs] img[alt]").count()) >= 2, "two people's GIFs for one episode");
       check((await life.locator("[data-said]").count()) === 2 && (await life.locator("[data-ask]").count()) === 2 && (await life.locator("[data-ahead]").count()) === 2, "two said something, two to ask, two with something waiting", words);
       check(!/feast|Chef Moe/i.test(await page.locator("[data-channels]").innerText()), "none of it a word past me");
-      check(/Watch The Traitors, Episode 9 to see them/.test(words) && /sent 2 things/.test(words), "what waits: whose, where and how much");
+      check(/Watch The Traitors, Episode 9 to see it/.test(words) && /said something/.test(words) && !/sent \d+ things/.test(words), "what waits: whose and where, never how much");
       await life.scrollIntoViewIfNeeded();
       await shot(page, "couch");
       await life.locator("[data-ahead]").first().tap();

@@ -1,3 +1,4 @@
+import { lookAgain } from "@/lib/game/said";
 import {
   anchorOf,
   callOffers,
@@ -387,10 +388,11 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
   const names = new Map(answers.rows.map((a) => [a.who, { name: nameOf(a.who, a.name), you: a.user_id === user.id }]));
   const t = tally(decided, answers.rows.map((a) => ({ callId: a.call_id, userId: a.who, answer: a.answer, takenBack: !!a.taken_back_at })));
   // Next (night.ts): on your clock, a call's moments and scoring's (each tap's, and the couch's LATE_MS after), the episode's end;
-  // on the wall's, a call just made reaching you after its Undo, research's word turning final.
+  // on the wall's, a call just made reaching you after its Undo, research's word turning final. A moment only once it's near (lib/game/said.ts
+  // lookAgain): further off, it would say when something's been called or scored.
   const taps = results.flatMap((r) => r.taps.filter((tap) => !tap.takenBack).flatMap((tap) => [tap.at, tap.at + LATE_MS]));
   const next: NightNext = {
-    ms: at === null ? null : firstAfter([...moments, ...taps, endMs], at),
+    ms: at === null ? null : lookAgain(firstAfter([...moments, ...taps, endMs], at), at),
     wall: firstAfter([soon?.rows[0]?.t ? Number(soon.rows[0].t) + 10_000 + 250 : null, early ? finalAt : null], now.getTime()),
   };
   return { offers, people, out: [...goneAt(results, where.seen ? Infinity : at ?? 0)], calls: views, tally: t.map((x) => ({ who: x.userId, name: names.get(x.userId)?.name ?? "Someone", you: !!names.get(x.userId)?.you, points: x.points })), next };

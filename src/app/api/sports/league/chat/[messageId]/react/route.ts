@@ -12,7 +12,7 @@ export const POST = apiRoute(async (req, { params }: { params: Promise<{ message
   const user = await requireAuth(req);
   const scope = await roomOf(req, user);
   if (scope.role === "viewer") throw new HttpError(403, "Only people on the couch can react here");
-  await messageInRoom(scope, messageId);
+  await messageInRoom(user, scope, messageId);
   const { emoji } = (await req.json().catch(() => ({}))) as { emoji?: string };
   await toggleReaction(messageId, user.id, emoji);
   return NextResponse.json({ ok: true });

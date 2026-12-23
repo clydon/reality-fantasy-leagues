@@ -483,6 +483,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const nightSoonRef = useRef(nightSoon);
   /** The own watch along's loop, rescheduled when a read outside it brings a sooner next moment (a jump, a write, the open). */
   const nightRearm = useRef<() => void>(() => {});
+  const loadCallsRef = useRef<() => Promise<void>>(async () => {});
   useEffect(() => {
     nightSoonRef.current = nightSoon;
   });
@@ -565,6 +566,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         if (r.together?.state) adopt(r.together.state, false);
         setInfo((was) => (open || !was ? r : { ...was, through: r.through, at: r.at }));
         if (open) {
+          // A jump: your calls as they are there too (the first read of them is their own).
+          if (callsNext.current) void loadCallsRef.current();
           seen.current = new Set(r.reactions.map((x) => x.id));
           setLines(r.reactions.filter(isLine));
           setPins(r.pins ?? []);
@@ -1118,6 +1121,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     lastCalls.current = Date.now();
   }, [seasonId, couchId, n]);
   useEffect(() => {
+    loadCallsRef.current = loadCalls;
+  });
+  useEffect(() => {
     if (!makeAsked || makeDone.current || phase !== "on" || !sc) return;
     makeDone.current = true;
     setMakeOpen(true);
@@ -1502,8 +1508,6 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     const t = window.setInterval(tick, 1000);
     return () => window.clearInterval(t);
   }, [histReady, redditLive]);
-  // The couch's lines still past your clock (they come as you reach them).
-  const waitingPast = couchId ? Math.max(0, (info?.count ?? 0) - lines.filter((r) => !r.mine).length) : 0;
   // On a channel with ads, for an episode that aired in a slot. Thread or not: one can be pasted once you're in (hidden until then,
   // the user couldn't find it: 2026-12-16). Once its slot's length has read: the guess comes from it.
   const adsChoice =
@@ -1980,14 +1984,6 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
               !histFilling && (
                 <li data-watch-chat-empty className="px-1 pb-1 text-detail leading-snug text-muted-foreground">
                   {couchId ? "What your friends say shows here as the episode reaches you." : "Say something: it's kept at its moment in the episode."}
-                </li>
-              )
-            }
-            after={
-              // Live, whatever's ahead of you is seconds away: saying so would only push the last message up and down.
-              waitingPast > 0 && !redditLive && (
-                <li data-watch-waiting className="text-center text-detail text-muted-foreground">
-                  {waitingPast} more {waitingPast === 1 ? "message waits" : "messages wait"} further on in the episode
                 </li>
               )
             }

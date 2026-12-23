@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
-const { mayRead, heardBy, heldNights, placeOfAnswer, markOn, lookAgain, FOR_EVERYBODY } = jiti("../src/lib/game/said.ts");
+const { mayRead, heardBy, nextHeard, heldNights, heldBy, heldNames, gameReach, gameReached, placeOfAnswer, markOn, lookAgain, FOR_EVERYBODY } = jiti("../src/lib/game/said.ts");
 const { foldFor } = jiti("../src/lib/game/chat-fold.ts");
 
 // A weekly season: an episode every Wednesday, twelve of them out.
@@ -42,8 +42,9 @@ test("watching it now: half a minute after its minute on your own clock, never a
 });
 
 test("in one session on one clock there's no wait, for the people in it", () => {
-  const watching = { episode: 12, ms: min(81), together: new Set(["riley"]) };
+  const watching = { episode: 12, ms: min(81), together: { who: new Set(["riley"]), since: NOW - 2 * 36e5 } };
   assert.equal(mayRead(line(), reader({ watching })), true);
+  assert.equal(mayRead(line({ created_at: new Date(NOW - 3 * 36e5).toISOString() }), reader({ watching })), false, "what they said before the session began waits as anybody's does");
   assert.equal(mayRead(line({ user_id: "alex" }), reader({ watching })), false);
   assert.equal(heardBy(line({ at_ms: min(81) + 1 }), reader({ watching })), false);
 });
@@ -52,7 +53,7 @@ test("somebody who keeps their watch along lines to themselves is heard by nobod
   const shares = (id) => id !== "riley";
   for (const said_in of ["watch", "note"]) assert.equal(mayRead(line({ said_in }), reader({ mark: 12, shares })), false);
   assert.equal(mayRead(line({ said_in: "episode" }), reader({ mark: 12, shares })), true, "said on the episode's page, it's said to the couch");
-  assert.equal(mayRead(line(), reader({ shares, watching: { episode: 12, ms: min(82), together: new Set(["riley"]) } })), true);
+  assert.equal(mayRead(line(), reader({ shares, watching: { episode: 12, ms: min(82), together: { who: new Set(["riley"]), since: 0 } } })), true);
   assert.deepEqual(heldNights([line()], reader({ shares }), ["riley", "casey"]), []);
 });
 
@@ -96,6 +97,52 @@ test("a sport's line goes by the game, and is closed where nothing says", () => 
   assert.equal(mayRead(l, reader({ mark: Infinity })), false);
   assert.equal(mayRead(l, reader({ game: () => false })), false);
   assert.equal(mayRead(l, reader({ game: (x) => x.sports_event === "401" })), true);
+});
+
+test("a game's talk goes as far as its score does: held, shown, seen by its age, or as far as your own clock", () => {
+  const g = (o) => gameReach({ hides: true, aged: false, shown: false, recorded: false, moment: null, ...o });
+  assert.equal(g({}), -Infinity, "what everybody starts on");
+  assert.equal(g({ shown: true }), Infinity);
+  assert.equal(g({ aged: true }), Infinity);
+  assert.equal(g({ hides: false }), Infinity);
+  assert.equal(g({ hides: false, recorded: true }), -Infinity, "watching it as if live, with no clock kept");
+  assert.equal(g({ recorded: true, shown: true }), -Infinity, "as its score is (hide.ts)");
+  assert.equal(g({ moment: 500 }), 500);
+  assert.equal(g({ hides: false, moment: 500 }), 500, "behind on your own clock, whatever you do with scores");
+  assert.equal(g({ shown: true, moment: 500 }), Infinity);
+});
+
+test("a line on a game: before it began always, then as far as it reaches you, and never on a game nobody asked about", () => {
+  const start = Date.parse("2026-12-23T00:00:00Z");
+  const on = (o = {}) => line({ sports_league: "basketball/nba", sports_event: "9", sports_event_at: new Date(start), created_at: new Date(start + min(30)), episode: null, said_in: null, ...o });
+  const held = new Map([["9", -Infinity]]);
+  assert.equal(gameReached(on(), held), false);
+  assert.equal(gameReached(on({ created_at: new Date(start - min(5)) }), held), true);
+  assert.equal(gameReached(on({ sports_event_at: null }), held), false, "no start kept: it may have begun");
+  assert.equal(gameReached(on({ sports_event: null }), held), true, "the league's talk, on no game");
+  assert.equal(gameReached(on(), new Map()), false);
+  assert.equal(gameReached(on(), new Map([["9", Infinity]])), true);
+  const at20 = new Map([["9", start + min(20)]]);
+  assert.equal(gameReached(on(), at20), false);
+  assert.equal(gameReached(on({ sports_moment: String(start + min(20)) }), at20), true, "said by somebody behind, at a moment you've reached");
+});
+
+test("the next thing said is found, whoever's it is but not from somebody who keeps theirs to themselves", () => {
+  const watching = { episode: 12, ms: min(40) };
+  const lines = [line(), line({ at_ms: min(41) }), line({ user_id: "casey", at_ms: min(39) }), line({ at_ms: min(60), user_id: "alex" })];
+  assert.equal(nextHeard(lines, reader({ watching })), min(41) + 30_000);
+  assert.equal(nextHeard(lines, reader({ watching, shares: (id) => id !== "riley" })), min(60) + 30_000);
+  assert.equal(nextHeard([line({ at_ms: min(39) })], reader({ watching })), null);
+});
+
+test("who waits, in words", () => {
+  const order = ["alex", "riley", "jordan", "casey"];
+  const big = [...order, "sam", "nell"];
+  assert.equal(heldNames(heldBy(new Set(["riley"]), order)), "riley");
+  assert.equal(heldNames(heldBy(new Set(["riley", "alex"]), order)), "alex and riley");
+  assert.equal(heldNames(heldBy(new Set(["riley", "alex", "jordan"]), order)), "alex, riley and others");
+  assert.equal(heldNames(heldBy(new Set(["riley"]), big)), "The couch");
+  assert.equal(heldNames(heldBy(new Set(["gone"]), big)), "", "somebody who's left isn't the couch");
 });
 
 test("a night that waits says who, and the same thing whatever's been said on it", () => {

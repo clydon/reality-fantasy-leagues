@@ -15,7 +15,8 @@ type RawMessage = Omit<ChatMessage, "reactions">;
 // through a couch and season. Both post, validate, react, edit and remove through here, so a message behaves the same
 // whichever design wrote it.
 
-/** The columns a message is sent with (never author_seen: how far someone had seen is nobody else's). */
+/** The columns a message's own writer is answered with (never author_seen: how far someone had seen is nobody else's). Anybody else's words are
+ *  read by said.ts alone. */
 export const MESSAGE_COLUMNS = "id, user_id, author_name, type, text, gif, created_at, edited_at";
 
 /**
@@ -23,7 +24,7 @@ export const MESSAGE_COLUMNS = "id, user_id, author_name, type, text, gif, creat
  * am (step 15 part 3's What your couch sees, guard.ts switchOn), else null, so the message folds by airtime and says nothing about
  * how far they were. Never sent: it decides the fold.
  */
-export const AUTHOR_SEEN = `CASE WHEN ${switchOn("where", "chat_messages.user_id")} THEN chat_messages.author_seen END AS author_seen`;
+export const AUTHOR_MARK = `CASE WHEN ${switchOn("where", "chat_messages.user_id")} THEN chat_messages.author_seen END`;
 
 /** A reveal line ("riley revealed episode 5") only from someone who shares Where I am, or from `me` (a condition, unaliased). */
 export const REVEAL_SHARED = (me: string) => `(chat_messages.type <> 'reveal' OR chat_messages.user_id = ${me} OR ${switchOn("where", "chat_messages.user_id")})`;
