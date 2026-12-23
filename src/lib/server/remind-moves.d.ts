@@ -6,7 +6,6 @@ export interface OpenMove {
   leagueId: string;
   leagueName: string;
   text: string;
-  href: string;
   episode?: number;
   /** The action item's kind (lineup, pick, prediction...), for the push's link to its tab. */
   kind?: string;

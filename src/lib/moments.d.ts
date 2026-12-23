@@ -18,7 +18,6 @@ export interface Moment {
 export const MOMENTS: Moment[];
 export const RETIRED: Set<string>;
 export const CHAT_CHOICES: { id: ChatMode; title: string; line: string; recommended?: boolean }[];
-export const NEW_ONLY: Set<string>;
 export function momentOf(type: string): MomentId | null;
 export function momentOn(moment: MomentId, disabled: Record<string, boolean> | null | undefined): boolean;
 export function chatMode(disabled: Record<string, boolean> | null | undefined, chat: string | null | undefined): ChatMode;

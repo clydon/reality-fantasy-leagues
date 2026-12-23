@@ -3,7 +3,7 @@
 import { noteCalled } from "@/lib/game/cast-name.js";
 import { keepPreviousData, queryOptions, useInfiniteQuery, useQueries, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
-import { api, phoneTimeZone } from "@/lib/api";
+import { phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
 import { useMeMaybe } from "./session";
 import { resolveFaces } from "@/lib/faces";
@@ -1045,8 +1045,8 @@ export function useHowItWorks(seasonId: string, couchId: string | null, enabled 
   });
 }
 
-// ---- the moves' writes: the league routes the classic app uses, asked for `?quiet` so the answer is { ok } rather
-// than the league's whole state (which holds results you may not have revealed: guard.ts) ----
+// ---- the moves' writes, asked for `?quiet` so the answer is { ok } rather than the league's whole state (which holds results you may not
+// have revealed: guard.ts) ----
 
 async function send(path: string, method: "PUT" | "POST" | "PATCH" | "DELETE", body?: unknown) {
   const res = await fetch(`${path}?quiet`, {
@@ -1645,13 +1645,6 @@ export function useCouchForSeason(home: Home | undefined, seasonId: string): Cou
   return busiest(playing) ?? current;
 }
 
-/** The older design's way out (its own menus still have it, till its pages go): a full load, so this one's shell starts clean. There's no way
- *  back in (the user, 2026-12-23: "definitely retire that!"). */
-export async function switchDesign(ui: "new") {
-  await api.setMySettings({ ui });
-  window.location.assign("/home");
-}
-
 // ---- couches and joining their games (step 9; couch-joins.ts). Read when a sheet or page opens; nothing polls. ----
 
 const couchKey = (couchId: string | null, ...rest: unknown[]) => ["new-design", "couch", couchId, ...rest];
@@ -1950,11 +1943,11 @@ export function useCatalog(enabled = true) {
 
 /** First run's shows for the account just made (or signed into), and the new design as the one it opens on. A show from the
  *  TV listings, or one added by name (step 10), is made if it has to be. */
-export const saveFirstRun = (follows: FirstRunFollow[], teams: { league: string; team?: string }[] = []) => post<{ saved: number }>("/api/me/first-run", { follows, teams, ui: "new" });
+export const saveFirstRun = (follows: FirstRunFollow[], teams: { league: string; team?: string }[] = []) => post<{ saved: number }>("/api/me/first-run", { follows, teams });
 export type FirstRunFollow = ({ seasonId: string } | { listing: number } | { name: string }) & { seenThrough: number };
 
 /** The animal and colour a new account was made with, waiting to be let in or not. */
-export const saveWho = (me: { face: string; colour: string }) => post<{ saved: number }>("/api/me/first-run", { follows: [], teams: [], ui: "new", ...me });
+export const saveWho = (me: { face: string; colour: string }) => post<{ saved: number }>("/api/me/first-run", { follows: [], teams: [], ...me });
 
 /** Early access's two questions (src/lib/server/early-access.ts): their answers (null until said) and the shows they follow. */
 export function useEarlyAccess(enabled = true) {

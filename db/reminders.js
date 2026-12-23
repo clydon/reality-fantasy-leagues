@@ -130,7 +130,6 @@ async function remindKickoff(pool, leagues, now, opts) {
         const words = {
           title: `${what} kicks off ${soonText(new Date(game.air_at), now)}`,
           body: `Your team: ${andList(team.map((c) => surname(c.name)))}${capName ? `. ${capName} is your captain: change it until kickoff` : ""}.`,
-          url: `/?league=${encodeURIComponent(league.id)}`,
           next: `/show/${game.season_id}/game/${league.id}`,
           tag: `kickoff-${league.id}-${game.number}`,
           key: `kickoff:${league.id}:${game.number}`,
@@ -228,7 +227,6 @@ async function remindTwist(pool, league, seasons, now, opts) {
     const words = {
       title: `${w.ep} ${it.episode}'s twist is yours to choose`,
       body: `${league.name} · ${it.detail} · closes ${whenText(closes, now)}`,
-      url: `/?league=${encodeURIComponent(league.id)}`,
       next: `/show/${season.id}/game/${league.id}`,
       tag: `twist-${league.id}`,
       // The bell drops it once it has closed (notify-prefs.ts reminderHolds) or their choice is in (readNotes).
@@ -339,7 +337,6 @@ async function finalResults(pool, season, leagues, now, opts) {
       return {
         title: `Ep ${n} final results are in`,
         body: `${label} · ${sees ? "Every point's in. Watch the final results." : "Reveal when you've watched."}`,
-        url: `${sees ? "/episodes" : "/"}?league=${encodeURIComponent(gameOf.get(reader.userId) ?? leagueIds[0])}`,
         next: sees ? `/show/${season.id}/tonight?page=reveal&ep=${n}` : `/show/${season.id}/tonight`,
         tag: `results-${season.id}-${n}`,
         key: F,
