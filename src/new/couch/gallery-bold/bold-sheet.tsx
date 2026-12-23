@@ -65,6 +65,7 @@ import { factArt, RangeFront } from "../start-range/front";
 import { EXTRA_ROWS, factsOf, turned, turnLine, turnsOf } from "../start-range/glance";
 import { SportRange } from "../start-range/sport-range";
 import { AllKinds, Choices, KindTile, type KindGroup } from "../start-range/parts";
+import { notHere, untilAnnounced } from "../start-range/fits";
 
 // Start a game (docs/PLAN-start-a-game-redo.md B1: the bold pass, Rounds 2b and 2c, approved 2026-11-18, built for every start). Every
 // game and change comes from the catalog (src/lib/game/start-gallery; a sport's from sports.js) on the season's own page, checked
@@ -519,6 +520,21 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   }, [stats, rewatch]);
   /** The first move of a game one person can make alone (never in the tour's practice, nor a sport's), or null: its Start is its start. */
   const askOf = (spec: Spec) => (plain || sport || input.sport || start.practice ? null : firstAsk(gm, spec, people.length));
+  /** Nobody's been announced yet (docs/design-round/coming-season.md): a team waits to be drafted, and the front says so. */
+  const nobody = !input.sport && !input.aired && !!stats && !people.length;
+  /** The move on the front: with nobody to choose from, only a question that isn't about somebody. */
+  const firstOf = (spec: Spec) => {
+    const ask = askOf(spec);
+    return people.length || (ask?.kind === "question" && ask.answer !== "person") ? ask : null;
+  };
+  /** The kinds this show can't have, and why. */
+  const cant = () =>
+    notHere(
+      Menu.KIND_GROUPS.flatMap((g) => g.kinds).flatMap((id) => {
+        const [b, v] = [bases.find((x) => x.id === id), verdicts.get(id)];
+        return b && v?.state === "off" ? [{ name: say(Menu.wayName(id) ?? b.name, input.nouns, true), why: v.why }] : [];
+      })
+    );
   const epAt = (g: { span: Span }) => epOf(input, typeof g.span.from === "number" ? g.span.from : input.from, "long");
   // Your code, read while you choose: Send it has it the moment the game's made.
   useInviteCode(input.couch.id, front === "front" && !!input.couch.id);
@@ -975,12 +991,13 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
             name={say(g.name, input.nouns, true)}
             line={lineOf(g.base)}
             tells={tellsWho}
-            ask={people.length ? askOf(g.spec) : null}
+            ask={firstOf(g.spec)}
+            note={nobody && firstOf(g.spec) && ((gm.expand(g.spec) as { ask?: { answer?: string }[] }).ask ?? []).some((q) => q.answer === "person") ? untilAnnounced(kind, input.nouns.people, { first: firstOf(g.spec) }) : null}
             question={questionOf(g.spec, g.span) || say(g.name, input.nouns, true)}
             people={people}
             busy={busy}
             off={cantStart(g.spec, g.bots?.n ?? 0)}
-            wait={!people.length ? `The ${input.nouns.people} aren’t out yet. Start it now, and pick as soon as they are.` : kind === "draft" ? ((g.spec.get as { order?: string } | undefined)?.order === "draw" ? "Everyone’s dealt theirs once it’s started." : "You pick your people right after.") : kind === "questions" ? "You answer right after." : null}
+            wait={nobody ? untilAnnounced(kind, input.nouns.people, { dealt: (g.spec.get as { order?: string } | undefined)?.order === "draw" }) : !people.length ? `The ${input.nouns.people} aren’t out yet. Start it now, and pick as soon as they are.` : kind === "draft" ? ((g.spec.get as { order?: string } | undefined)?.order === "draw" ? "Everyone’s dealt theirs once it’s started." : "You pick your people right after.") : kind === "questions" ? "You answer right after." : null}
             onMove={(m) => (setGame(g), void startGame(g, {}, false, m))}
             compact
           />
@@ -1339,6 +1356,9 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         groups={kinds}
         chosen={game?.base.id ?? null}
         onPick={(id) => (putUp(id), back())}
+        lead={nobody ? `The ${input.nouns.people} haven’t been announced yet. Start any of these now, and choose your people once they are.` : null}
+        not={cant()}
+        show={input.label}
         after={
           <>
             {canOwn(input) && (

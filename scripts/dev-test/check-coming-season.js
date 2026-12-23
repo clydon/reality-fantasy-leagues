@@ -66,7 +66,7 @@ function coming(o = {}) {
     const id = r.seasonId;
     await pool.query("INSERT INTO show_follows (user_id, season_id, following) VALUES ($1, $2, true)", [fx.users.riley, id]);
 
-    const C = await open({ user: "zt_nd_alex", pass: fixture.PASSWORD, width, height: 844, motion: "off" });
+    const C = await open({ user: "zt_nd_alex", pass: fixture.PASSWORD, width, height: 844, motion: "off", front: true });
     close = C.close;
     const { page } = C;
     const go = async () => {
@@ -95,9 +95,31 @@ function coming(o = {}) {
     check(!/haven.t started|Watch along|bingo|from this cast/i.test(text), "nothing that can't be used yet", text.slice(0, 300));
     await shot("2-nobody-announced");
     await page.locator("[data-ready-next]").click();
-    await page.locator("[data-gallery-later]").waitFor({ timeout: 60000 }).catch(() => {});
-    check((await page.locator("[data-gallery-later]").count()) === 1, "Start a game: a team drafts once they're announced");
+    await page.locator("[data-range-front]").waitFor({ timeout: 60000 });
+    const line = async () => (await page.locator("[data-range-front] [data-ready-line], [data-range-front] [data-ready-note]").allInnerTexts()).join(" ");
+    check(/haven’t been announced yet\. Start it now, and /.test(await line()), "Start a game: the game that's up starts now, and says what waits for them", await line());
     await shot("3-start-a-game");
+    const kind = async (id) => {
+      await page.locator("[data-range-all]").click();
+      await page.locator("[data-range-page]").waitFor();
+      const lead = await page.locator("[data-range-later]").innerText();
+      await page.locator(`[data-range-page] [data-range-kind=${id}]`).click();
+      await page.locator(`[data-range-front=${id}]`).waitFor();
+      return lead;
+    };
+    check(/Start any of these now/.test(await kind("fantasy")) && /draft your team once they are/.test(await line()), "a team drafts once they're announced", await line());
+    await kind("overunder");
+    check(!/wait/.test(await line()) && (await page.locator("[data-ready-answer]").count()) === 2 && !(await page.locator("[data-ready-face]").count()), "a question that isn't about somebody is answered now", await line());
+    await shot("3b-a-guess-now");
+    await page.locator("[data-ready-answer=over]").click();
+    const first = async () => (await pool.query("SELECT id FROM leagues WHERE state->'settings'->>'showId' = (SELECT slug FROM shows WHERE tvmaze_id = $1) AND deleted_at IS NULL", [TV])).rows;
+    const said = page.getByText(/You said Over/);
+    await said.waitFor({ timeout: 60000 }).catch(() => {});
+    const [game] = await first();
+    check(!!game && (await said.count()) === 1, "and the tap starts it, with that guess in it", { games: (await first()).length });
+    await page.waitForTimeout(800);
+    await shot("3c-started");
+    if (game) await pool.query("DELETE FROM leagues WHERE id = $1", [game.id]);
 
     await go();
     await page.locator("[data-ready-quiet=watch]").click();
@@ -115,8 +137,8 @@ function coming(o = {}) {
     check(!!league, "a game starts with nobody in it", String(made.status()));
     await go();
     check((await rows()) === "couch+ game+" && (await next()) === null, "a game picked: ticked, and nothing left to do", { rows: await rows(), next: await next() });
-    const line = await page.locator("[data-ready-row=game]").innerText();
-    check(/once they're announced/.test(line), "it says when it drafts", line);
+    const waits = await page.locator("[data-ready-row=game]").innerText();
+    check(/once they're announced/.test(waits), "it says when it drafts", waits);
     await shot("5-game-waiting");
     await page.goto(`${BASE}/show/${id}/game/${league}`);
     const waiting = page.locator("[data-mine-panel=draft-waiting]");

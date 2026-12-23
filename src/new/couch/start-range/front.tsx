@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Users } from "lucide-react";
 import { Avatar } from "../../ui/bars";
 import { Pictogram } from "../gallery-bold/icons";
 import { momentRows } from "../gallery-bold/moment-points";
@@ -27,7 +27,10 @@ export function factArt(gm: GM, g: { spec: Spec; span: Span; bots: { n: number }
   const rows = momentRows(gm, g.spec, pg).filter((r) => r.points);
   const top = Math.max(1, ...rows.map((r) => Math.abs(r.points)));
   return {
-    who: (
+    // (Nobody follows a season just come upon, whoever starts it among them.)
+    who: !people.length && !g.bots ? (
+      <Users className="size-5" strokeWidth={2.5} />
+    ) : (
       <span className="flex gap-[2px]">
         {people.slice(0, 3).map((m) => (
           <Avatar key={m.userId} id={m.userId} name={m.name} size={18} />

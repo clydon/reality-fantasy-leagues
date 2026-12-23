@@ -52,6 +52,8 @@ export interface ReadyCardProps {
   off?: string | null;
   /** With no move to make yet, what it waits for ("The cast isn't out yet"). */
   wait?: string | null;
+  /** Under a move there is to make: what's still to come of the rest ("Questions about them wait"). */
+  note?: string | null;
   onAnother?: (() => void) | null;
   /** Beside everything else there is (start-range/): the question smaller, two rows of faces that run off the edge where there are more than ten
    *  (one row on a short phone), a team's start up beside the question, and nothing under the faces. */
@@ -197,6 +199,11 @@ export function ReadyCard(p: ReadyCardProps) {
         </div>
       )}
 
+      {p.note && !p.off && (
+        <p data-ready-note className="mt-2.5 text-body-small leading-snug text-muted-foreground">
+          {p.note}
+        </p>
+      )}
       {(small ? p.off || (!ask && p.wait) : p.off || ask || p.wait) && (
         <p data-ready-line className="mt-3.5 text-body-small leading-snug text-muted-foreground">
           {p.off ?? (ask ? `${ask.kind === "team" && ask.scored && people.some((c) => typeof c.points === "number") ? "Under each name, their points so far by the show’s scoring. " : ""}${p.name}: ${p.line}` : p.wait)}

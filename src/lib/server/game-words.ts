@@ -19,6 +19,7 @@ import { groupOf, sportOf } from "@/lib/sports";
 import { sportGames, sportPageContext, sportStandard, statWords } from "@/lib/sports/page";
 import { toStartBy } from "@/lib/sports/week-count";
 import { seasonTail } from "@/lib/game/season-name.js";
+import { pluralWord, showWords } from "@/lib/game/show-words";
 
 // The Start-a-game GPT's words to a game (docs/PLAN-start-a-game-gpt.md step G1; POST /api/seasons/[seasonId]/game-words): someone
 // on a show's page types the game they want; our bot drafts it from the context pack (what the app knows about the page, gathered
@@ -235,6 +236,8 @@ export async function packFor(user: SessionUser, seasonId: string, couchId: stri
       return { id: c.id as string, name: c.name as string, called: (c.goes_by as string | null) ?? null, in: !gone, out: gone ?? null, group: gone ? ((c.tribe_name as string | null) ?? null) : group };
     }),
     ...(sport && cast.length > SPORT_CAST ? { castMore: cast.length - SPORT_CAST } : {}),
+    // The show's own word for its people (a baker, a queen): Start a game said "cast members" of every show but Survivor.
+    ...(sport ? {} : { castWord: ((one) => ({ one, many: pluralWord(one) }))(showWords(h.show.terms).person.toLowerCase()) }),
     ctx: rules,
     ...(sport ? sport.input : {}),
     couch: couchId ? { people, games: here.filter((g) => !g.archived).map((g) => ({ name: g.name, says: g.gameName })) } : null,
