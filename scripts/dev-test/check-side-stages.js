@@ -27,6 +27,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const K = require("./check-kit");
@@ -121,7 +122,7 @@ const SPEC = {
     const whoOf = (pid) => Object.keys(by).find((w) => by[w] === pid);
     /** A snake draft run through the routes, each on their own turn: how many picks went in. */
     async function draft(id) {
-      r = await as.desk.call("POST", `/api/leagues/${id}/draft/force-start`, {});
+      r = await Ways.startDraft(as.desk, id);
       if (r.status !== 200) return { started: errorOf(r), picks: 0 };
       let picks = 0;
       for (let guard = 0; guard < 30; guard++) {
@@ -129,7 +130,7 @@ const SPEC = {
         const turn = S.currentDraftTurn(s);
         if (!turn || turn.isComplete) break;
         const free = s.castaways.find((c) => c.status === "active" && !(c.ownerIds || []).length);
-        r = await as[whoOf(turn.playerId)].call("POST", `/api/leagues/${id}/draft/pick`, { castawayId: free.id });
+        r = await Ways.pick(as[whoOf(turn.playerId)], id, free.id);
         if (r.status === 200) picks++;
       }
       return { started: null, picks };

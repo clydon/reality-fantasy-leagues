@@ -24,14 +24,8 @@ export function signInWithIdentifier(identifier: string, password: string) {
   return identifier.includes("@") ? signIn.email({ email: identifier, password }) : signIn.username({ username: identifier, password });
 }
 
-// The one way out, shared by the sidebar, the mobile More sheet, Account settings and the
-// Dashboard. Two things it gets right that four hand-rolled copies did not:
-//
-//   * it always lands on "/" -- signing out from /account used to leave you sitting on /account,
-//     which then re-rendered as the signup form;
-//   * it's a full page load, so every piece of client state (the Zustand store's identity, loaded
-//     league, cached queries) is gone rather than reset by hand. Same reasoning as AuthGate's
-//     stop-impersonating and exit-demo paths, which already reload for exactly this reason.
+// The one way out. It's a full page load, so every piece of client state (cached queries, the stores) is gone rather than reset by hand,
+// as Return to my account's is (src/new/session.tsx).
 //
 // Best-effort on the network call: a failed sign-out request must still get you off the page, and
 // the cookie is cleared server-side either way on the next authenticated request.

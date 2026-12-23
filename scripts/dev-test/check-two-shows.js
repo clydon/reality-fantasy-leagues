@@ -28,6 +28,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
 const path = require("path");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const K = require("./check-kit");
@@ -144,7 +145,7 @@ const STAGED = {
     check(line === `The draft is shared: ${many} of you × 2 is more than the 7 still in, so two of you can have the same one`, "  whoever runs it hears, in its Recent changes", JSON.stringify(await changes(TR)));
 
     // ---------- the drafts ----------
-    r = await as.desk.call("POST", `/api/leagues/${SV}/draft/force-start`, {});
+    r = await Ways.startDraft(as.desk, SV);
     check(r.status === 200, "Survivor's draft starts", `${r.status} ${errorOf(r)}`);
     const whoOf = (seats) => (pid) => Object.keys(seats).find((w) => seats[w] === pid) ?? (pid === parent.players[0].id ? "desk" : null);
     let picks = 0;
@@ -153,18 +154,18 @@ const STAGED = {
       const turn = S.currentDraftTurn(sv);
       if (!turn || turn.isComplete) break;
       const free = sv.castaways.find((c) => c.status === "active" && !(c.ownerIds || []).length);
-      r = await as[whoOf(seatsS)(turn.playerId)].call("POST", `/api/leagues/${SV}/draft/pick`, { castawayId: free.id });
+      r = await Ways.pick(as[whoOf(seatsS)(turn.playerId)], SV, free.id);
       if (r.status === 200) picks++;
     }
     sv = await stateOf(SV);
     check(picks === 10 && sv.draftPicksMade === 10, "  drafted through the pick route: 5 of you × 2", JSON.stringify({ picks, made: sv.draftPicksMade }));
-    r = await as.desk.call("POST", `/api/leagues/${TR}/draft/force-start`, {});
+    r = await Ways.startDraft(as.desk, TR);
     check(r.status === 200, "The Traitors' draft starts", `${r.status} ${errorOf(r)}`);
     const ids = still(tr).map((c) => c.id);
     const locks = [];
     for (const [i, who] of ["desk", ...WHO].entries()) {
       const seat = who === "desk" ? parent.players[0].id : seatsT[who];
-      r = await as[who].call("POST", `/api/leagues/${TR}/draft/blind/lock`, { playerId: seat, castawayIds: [ids[i % ids.length], ids[(i + 1) % ids.length]] });
+      r = await Ways.lock(as[who], TR, { playerId: seat, castawayIds: [ids[i % ids.length], ids[(i + 1) % ids.length]] });
       locks.push(r.status);
     }
     tr = await stateOf(TR);

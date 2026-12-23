@@ -37,6 +37,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api, open } = require("./browser");
 const fixture = require("./new-fixture");
 const S = require("../../src/lib/game/state-logic.js");
@@ -124,13 +125,13 @@ function check(ok, label, detail) {
     check(!!g && !g.pace?.team, "  nobody is asked to pick a team on their own", g?.pace ?? null);
 
     // ---------- the draft, together ----------
-    r = await as.alex.call("POST", `/api/leagues/${G}/draft/force-start`, {});
+    r = await Ways.startDraft(as.alex, G);
     check(r.status === 200, "alex opens the draft", r.body);
     st = await stateOf(G);
     const size = S.GhostLogic.teamSize(st);
     const cast = st.castaways.filter((c) => c.status === "active").map((c) => c.id);
     for (const [i, who] of WHO.entries()) {
-      r = await as[who].call("POST", `/api/leagues/${G}/draft/blind/lock`, { playerId: pids[who], castawayIds: cast.slice(i, i + size) });
+      r = await Ways.lock(as[who], G, { playerId: pids[who], castawayIds: cast.slice(i, i + size) });
       check(r.status === 200, `${who} locks ${size} in private`, r.body);
       if (i < WHO.length - 1) check(!S.BlindDraftLogic.isRevealed(await stateOf(G)), "  nothing shows until everyone's in");
     }
@@ -205,7 +206,7 @@ function check(ok, label, detail) {
     const xo = await as.riley.call("GET", `/api/couches/${couch}/games/${X}`);
     r = await as.riley.call("POST", `/api/couches/${couch}/games/${X}`, { action: "join", start: xo.body.starts?.live ?? xo.body.start ?? null });
     check(r.status === 200, "  riley joins before the draft", r.body);
-    r = await as.alex.call("POST", `/api/leagues/${X}/draft/force-start`, {});
+    r = await Ways.startDraft(as.alex, X);
     check(r.status === 200 && S.DraftLogic.isStarted(await stateOf(X)), "alex opens its draft", r.body);
     row = await rowFor(LATE, X);
     check(!!row && row.mode === "locked" && row.draftStarted === true && row.lockedDown === false, `  the draft has started: nobody new (${LATE}'s row)`, row && { mode: row.mode, draftStarted: row.draftStarted });

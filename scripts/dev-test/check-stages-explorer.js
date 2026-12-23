@@ -65,6 +65,7 @@ function night(s, n) {
   must(s, { type: 'results', contextId: 'show', eventId: ev.id, source: 'provider-fixture', resultStatus: 'final', data: { events: [{ castawayId: c(n), method: 'Voted Out' }], scoringEvents: [5, snap.contexts.show.participants.length >= 9 ? 9 : 7].map(k => ({ id: 'r' + k + '-' + n, type: 'rewardWin', castawayId: c(k) })) } });
 }
 const reveal = (s, who, times = 1) => { for (let i = 0; i < times; i++) must(s, { type: 'reveal', contextId: 'show', personId: who }); };
+const draftUrl = ids => '/api/seasons/' + ids.seasons.show.id + '/draft';
 /** Materialize `snap` (the session's, or a state made from it), run `fn` with its ids and a signed-in fetch for each person, remove it. */
 async function withRows(snap, doc, fn) {
   const ids = await L.up(snap, doc), shift = Date.now() - Date.parse(snap.clock);
@@ -147,16 +148,16 @@ const CASES = {
       night(s, 1); night(s, 2); for (const p of ['p1', 'p2', 'p3']) reveal(s, p, 2);
       // Before the merge is known: the server refuses to start the draft, and says why.
       await withRows(s.snapshot(), doc, async (ids, as) => {
-        const r = await as('p1', 'POST', '/api/leagues/' + ids.leagues[child] + '/draft/force-start', {});
+        const r = await as('p1', 'POST', draftUrl(ids), { leagueId: ids.leagues[child], action: 'start' });
         check('before the merge, the Merged stage\'s draft can\'t be started (409, and why)', r.status === 409 && /opens once it.s known where the game starts/.test(r.text), [r.status, r.text.slice(0, 120)]);
       });
       const before = s.snapshot(); night(s, 3); for (const p of ['p1', 'p2', 'p3']) reveal(s, p);
       const after = s.snapshot(), want = after.games[child].state;
       await withRows(draftOpen(before, after, doc, child), doc, async (ids, as) => {
-        const league = ids.leagues[child], lock = (who, idsOf) => as(who, 'POST', '/api/leagues/' + league + '/draft/blind/lock', { playerId: who, castawayIds: idsOf });
-        const start = await as('p2', 'POST', '/api/leagues/' + league + '/draft/force-start', {});
+        const league = ids.leagues[child], lock = (who, idsOf) => as(who, 'POST', draftUrl(ids), { leagueId: league, action: 'lock', playerId: who, castawayIds: idsOf });
+        const start = await as('p2', 'POST', draftUrl(ids), { leagueId: league, action: 'start' });
         check('only whoever runs the game starts the draft', start.status === 403, start.status);
-        const started = await as('p1', 'POST', '/api/leagues/' + league + '/draft/force-start', {});
+        const started = await as('p1', 'POST', draftUrl(ids), { leagueId: league, action: 'start' });
         const st1 = (await L.read(ids)).states.get(league);
         check('Episode 3\'s results opened the draft: started (200), and three seats of four no longer fit the nine still in, so it is played shared, in private', started.status === 200 && S.gameOf(st1).get.own === 'shared' && S.gameOf(st1).get.order === 'blind', [started.status, S.gameOf(st1).get]);
         const teams = teamsOf(want);
@@ -182,12 +183,12 @@ const CASES = {
       const after = s.snapshot(), want = after.games[child].state, log = st => (st.draftLog || []).map(x => [x.n, x.playerId, x.castawayId]);
       await withRows(draftOpen(before, after, doc, child), doc, async (ids, as) => {
         const league = ids.leagues[child];
-        const started = await as('p1', 'POST', '/api/leagues/' + league + '/draft/force-start', {});
+        const started = await as('p1', 'POST', draftUrl(ids), { leagueId: league, action: 'start' });
         check('the draft starts (two seats of two fit the nine still in: it stays an exclusive snake)', started.status === 200 && S.gameOf((await L.read(ids)).states.get(league)).get.own === 'exclusive', started.status);
-        const wrong = await as(want.draftLog[0].playerId === 'p1' ? 'p2' : 'p1', 'POST', '/api/leagues/' + league + '/draft/pick', { castawayId: want.draftLog[0].castawayId });
+        const wrong = await as(want.draftLog[0].playerId === 'p1' ? 'p2' : 'p1', 'POST', draftUrl(ids), { leagueId: league, action: 'pick', castawayId: want.draftLog[0].castawayId });
         const st0 = (await L.read(ids)).states.get(league);
         check('a pick out of turn takes nobody', !st0.castaways.some(x => x.ownerIds.length), [wrong.status, wrong.text.slice(0, 120)]);
-        for (const x of want.draftLog) { const r = await as(x.playerId, 'POST', '/api/leagues/' + league + '/draft/pick', { castawayId: x.castawayId }); if (r.status !== 200) check(x.playerId + ' picks ' + x.castawayId, false, [r.status, r.text.slice(0, 200)]); }
+        for (const x of want.draftLog) { const r = await as(x.playerId, 'POST', draftUrl(ids), { leagueId: league, action: 'pick', castawayId: x.castawayId }); if (r.status !== 200) check(x.playerId + ' picks ' + x.castawayId, false, [r.status, r.text.slice(0, 200)]); }
         const st = (await L.read(ids)).states.get(league);
         check('the server\'s teams and the draft\'s log are the runtime\'s', JSON.stringify([teamsOf(st), log(st)]) === JSON.stringify([teamsOf(want), log(want)]), { server: [teamsOf(st), log(st)], runtime: [teamsOf(want), log(want)] });
         check('how the draft is played equals the runtime\'s', JSON.stringify(draftOf(st)) === JSON.stringify(draftOf(want)), { server: draftOf(st), runtime: draftOf(want) });
@@ -219,8 +220,8 @@ const CASES = {
       const after = s.snapshot(), want = after.games[child].state, still = want.castaways.filter(x => x.status === 'active').map(x => x.id), teams = teamsOf(want);
       check('the runtime makes the draft with five still in and a team of six: every seat takes all five', still.length === 5 && seats.every(p => (teams[p] || []).length === 5 && still.every(id => teams[p].includes(id))), { still: still.length, teams });
       await withRows(draftOpen(before, after, doc, child), doc, async (ids, as) => {
-        const league = ids.leagues[child], lock = (who, idsOf) => as(who, 'POST', '/api/leagues/' + league + '/draft/blind/lock', { playerId: who, castawayIds: idsOf });
-        const started = await as('p1', 'POST', '/api/leagues/' + league + '/draft/force-start', {});
+        const league = ids.leagues[child], lock = (who, idsOf) => as(who, 'POST', draftUrl(ids), { leagueId: league, action: 'lock', playerId: who, castawayIds: idsOf });
+        const started = await as('p1', 'POST', draftUrl(ids), { leagueId: league, action: 'start' });
         check('the server starts the draft', started.status === 200, started.status);
         // The sheet on the phone (--width, 390 by default): it asks for everyone left, takes five, and is ready to lock at five.
         if (!process.argv.includes('--no-shots')) {

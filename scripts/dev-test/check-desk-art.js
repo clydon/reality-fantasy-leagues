@@ -177,7 +177,6 @@ const REAL_SHOWS = `SELECT md5(string_agg(s.id || s.name || coalesce(s.art_url, 
     const row = async (id = ids.isle) => (await pool.query("SELECT * FROM shows WHERE id = $1", [id])).rows[0];
     const header = async (sid = ids.isle2) => (await as.kim.call("GET", `/api/seasons/${sid}/space`)).body?.show ?? {};
     const catalog = async (sid = ids.isle2) => ((await as.kim.call("GET", "/api/catalog")).body.seasons || []).find((x) => x.seasonId === sid) ?? {};
-    const classic = async () => ((await as.kim.call("GET", "/api/shows")).body.shows || []).find((x) => x.slug === ISLE[0]) ?? {};
     const lines = async () => (await get()).history.map((l) => l.text);
 
     // ---- 1. only site admins ----
@@ -253,8 +252,6 @@ const REAL_SHOWS = `SELECT md5(string_agg(s.id || s.name || coalesce(s.art_url, 
     sr = await row();
     check(r.status === 200 && sr.art_style.color === 0.5 && sr.art_style.frame?.x === 8 && sr.art_style.frame?.url === CARDS_LINK && sr.art_style.x === undefined, "the cards framed (the desk's, under frame), classic's colour kept", JSON.stringify(sr.art_style));
     check((await header()).artUrl === `${CARDS_LINK}#frame=8,50,1` && (await catalog()).artUrl === `${CARDS_LINK}#frame=8,50,1` && (await catalog()).artPosition === "8% 50%", "the cards' readers carry it", JSON.stringify([(await header()).artUrl, (await catalog()).artPosition]));
-    let c = await classic();
-    check(c.art_style?.x === 8 && c.art_style?.color === 0.5, "classic reads it: it frames the show's own poster", JSON.stringify(c.art_style));
     r = await undo(headerFrameId);
     check(r.status === 409, "Undo of the header's framing, refused once the art moved since", JSON.stringify(r.body));
 
@@ -264,8 +261,6 @@ const REAL_SHOWS = `SELECT md5(string_agg(s.id || s.name || coalesce(s.art_url, 
     check(r.status === 200 && !sr.art_link && !sr.art_by_hand && sr.art_url === `${IMG}/w500/zt-da-poster-1.jpg`, "cards back to TMDB: the link goes, TMDB's poster comes", JSON.stringify([sr.art_url, sr.art_link]));
     check(r.body.art.cards.url === `${IMG}/w500/zt-da-s2-poster-1.jpg` && r.body.art.cards.frame === null, "the season's own poster again (the finder's), unframed: a new image", JSON.stringify(r.body.art.cards));
     check(!(await header()).artUrl.includes("#frame"), "its readers carry no framing now");
-    c = await classic();
-    check(c.art_style?.x === undefined && c.art_style?.color === 0.5, "classic leaves out a framing set for another image, keeps its colour", JSON.stringify(c.art_style));
     check(r.body.art.header.url === LINK && r.body.art.header.source === "link", "the header's link stays");
     r = await art({ frame: "cards", tmdb: true });
     check(r.status === 409, "TMDB, on its own when it is already: refused", JSON.stringify(r.body));
@@ -285,15 +280,14 @@ const REAL_SHOWS = `SELECT md5(string_agg(s.id || s.name || coalesce(s.art_url, 
     check(r.status === 400, "Choose art takes TMDB's images only", String(r.status));
     r = await art({ choose: { seasonId: ids.isle2, seasonPoster: `${IMG}/w500/zt-da-s2-poster-2.jpg` } });
     check(r.status === 200 && r.body.art.cards.source === "chosen" && r.body.art.cards.url === `${IMG}/w500/zt-da-s2-poster-2.jpg` && r.body.art.cards.held, "a season's poster chosen: the cards held", JSON.stringify(r.body.art?.cards));
-    // Framing a season's poster leaves classic's own framing of the show's poster (drawn wherever that poster is) as it was
+    // Framing a season's poster leaves an older framing of the show's poster (drawn wherever that poster is) as it was
     await pool.query(`UPDATE shows SET art_style = art_style || '{"y": 88}' WHERE id = $1`, [ids.isle]);
     r = await art({ frame: "cards", x: 30, y: 50, zoom: 1.25, url: `${IMG}/w500/zt-da-s2-poster-2.jpg` });
     sr = await row();
-    c = await classic();
     check(
-      r.status === 200 && sr.art_style.y === 88 && sr.art_style.frame?.url === `${IMG}/w500/zt-da-s2-poster-2.jpg` && c.art_style?.y === 88 && c.art_style?.x === undefined,
-      "a season's poster framed: classic's framing of the show's poster kept, and classic reads only its own",
-      JSON.stringify([sr.art_style, c.art_style])
+      r.status === 200 && sr.art_style.y === 88 && sr.art_style.frame?.url === `${IMG}/w500/zt-da-s2-poster-2.jpg`,
+      "a season's poster framed: the framing of the show's poster kept",
+      JSON.stringify(sr.art_style)
     );
     check((await header()).artUrl === `${IMG}/w500/zt-da-s2-poster-2.jpg#frame=30,50,1.25` && !(await header(ids.isle1)).artUrl?.includes("#frame=30"), "the season's cards framed, another season's not", JSON.stringify([(await header()).artUrl, (await header(ids.isle1)).artUrl]));
     // TMDB, on its own for the header: the finder's best backdrop, the cards still held

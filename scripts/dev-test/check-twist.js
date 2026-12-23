@@ -28,6 +28,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const path = require("path");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const S = require("../../src/lib/game/state-logic.js");
@@ -136,12 +137,12 @@ const sameBy = (a, b) => same(Object.entries(a).sort(), Object.entries(b).sort()
     const theirs = await twistAs(other);
     check(ok1.status === 200 && ok2.status === 200 && mine.next.choice === "double" && theirs.next.choice === null,
       `  ${chooser} chooses immunity, then double points: kept as theirs, ${other} sees none of it`, JSON.stringify({ ok1: ok1.body, ok2: ok2.body, mine: mine.next, theirs: theirs.next }));
-    const asRead = (await as[other].call("GET", `/api/leagues/${L}/state`)).body?.state;
+    const asRead = (await Ways.look(as[other], L)).body?.state;
     check(asRead && !asRead.episodes.find((e) => e.number === 6).twist && !JSON.stringify(asRead).includes('"double","by"'), "  the league's state as read: no Episode 6 twist (secret until it closes)");
 
     // ---------- Episode 6 airs: filed ----------
     await pool.query("UPDATE show_seasons SET premiere_date = premiere_date - 4 WHERE id = $1", [sid]);
-    const after = (await as.alex.call("GET", `/api/leagues/${L}/state`)).body?.state;
+    const after = (await Ways.look(as.alex, L)).body?.state;
     const stamp = after?.episodes.find((e) => e.number === 6).twist;
     const row6 = (await rows()).find((r) => r.episode === 6);
     check(same(stamp, { id: "double", by: pids[chooser], how: "chosen" }) && row6?.filed === true && row6.how === "chosen",

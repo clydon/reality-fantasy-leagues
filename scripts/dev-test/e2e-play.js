@@ -169,6 +169,7 @@ const GALLERY_BASE = MATCHUP ? "sp-game-draft" : SPORT ? "sp-league" : BASE_ID;
 // The app the run talks to reads its sports from the tape (e2e-serve.js --tape), and so does this process's app code (its jobs).
 if (SPORT) process.env.SPORTS_TAPE_URL ||= `http://127.0.0.1:${opt("tape", ST.PORT)}`;
 
+const Ways = require("./game-ways");
 const E2E = require("./e2e-create");
 const ARCH = ["live", "behind", "binge", "forgets"];
 
@@ -1486,7 +1487,7 @@ async function draftStage(r) {
   for (const seat of r.seats.slice(1).filter((x) => x !== away)) {
     const theirs = preferOf(seat, st, ids).slice(0, need);
     const a = await apiOf(seat);
-    const res = await a.call("POST", `/api/leagues/${r.leagueId}/draft/blind/lock`, { playerId: r.pids[seat.username], castawayIds: theirs });
+    const res = await Ways.lock(a, r.leagueId, { playerId: r.pids[seat.username], castawayIds: theirs });
     if (res.status !== 200) r.problems.push(`${seat.label}'s draft lock: ${res.status} ${JSON.stringify(res.body).slice(0, 160)}`);
     D.picks[seat.username] = theirs;
   }

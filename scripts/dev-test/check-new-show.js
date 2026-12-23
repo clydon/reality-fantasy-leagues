@@ -146,9 +146,6 @@ function check(ok, what, detail = "") {
       await page.request.put(`${BASE}/api/leagues/${lineupGame.leagueId}/episodes/${lineupGame.lineup.epId}/lineups/${lineupGame.playerId}?quiet`, { data: { castawayIds: [] } })
     );
     check(cleared.status === 200 && cleared.body && cleared.body.ok === true && !("castaways" in cleared.body), "a write asked ?quiet answers { ok }, not the league's state", JSON.stringify(cleared).slice(0, 120));
-    const proposed = await page.request.post(`${BASE}/api/leagues/${outlastGame.leagueId}/episodes/upcoming/bets`, { data: { label: BET, points: 2 } });
-    // Side bets went with the redesign's release (the user, 2026-12-21).
-    check(proposed.status() === 410, "no new side bet on the next episode", `${proposed.status()}`);
 
     // What the server says now: the moves due in this couch's games here, and the next episode.
     home = await (await page.request.get(`${BASE}/api/me/home`)).json();

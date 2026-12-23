@@ -1,12 +1,8 @@
 import type { Castaway, LeagueState } from "./types";
 import StateLogic from "./state-logic.js";
 
-// What Classic's screens (Overview's Standings and Your Team, the Episodes list, an episode's page)
-// read about a team and the boot order, so they agree with each other and with the scoring
-// (EliminationOrderScoringStrategy): a castaway earns 1 point plus 1 for every elimination they
-// outlast, counted as it happens (so whoever goes out keeps their place in the boot order), and a
-// right prediction pays its points when somebody else guessed too.
-// Everything reads the viewer's spoiler-trimmed state, so none of it can run ahead of their reveal.
+// A drafted team, and what each of it has scored so far where a place is the point (Outlast): 1 for playing, 1 more for everybody
+// they outlast. Read from the viewer's spoiler-trimmed state, so none of it can run ahead of their reveal.
 
 /** A team in the order it's shown: still in first (by name), then who's out, most recent first. */
 export function teamOrder(roster: Castaway[]): Castaway[] {

@@ -12,6 +12,7 @@
 //        Needs: a dev server (node scripts/lane.js dev), and a season with results in through --reveal. Never two zt_nd checks at once.
 //   const { plan } = require("./games-with-bots")    plan(wizardAnswer, { skip, only }) -> { go: [{ id, name, body }], no: [{ id, why }] }
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
+const Ways = require("./game-ways");
 const fs = require("fs");
 const G = require("../../src/lib/game/start-gallery/index.js");
 
@@ -66,14 +67,14 @@ async function draftAs(me, leagueId, row, season) {
     return GL.draftDone(state) ? null : "the auction never settled";
   }
   if (!S.isDraftStarted(state)) {
-    const r = await me.call("POST", `${base}/draft/force-start`, {});
+    const r = await Ways.startDraft(me, base);
     if (r.status !== 200) return `start: ${JSON.stringify(r.body).slice(0, 200)}`;
   }
   ({ state } = await row());
   for (let i = 0; i < 40 && !GL.draftDone(state); i++) {
     const turn = S.currentDraftTurn(state);
     if (!turn || turn.playerId !== seat) return `stuck: the turn is ${turn ? "a computer player's" : "nobody's"}`;
-    const r = await me.call("POST", `${base}/draft/pick`, { castawayId: GL.draftPool(state, S.startEpisode(state) ?? 1, true)[0] });
+    const r = await Ways.pick(me, base, GL.draftPool(state, S.startEpisode(state) ?? 1, true)[0]);
     if (r.status !== 200) return `pick: ${JSON.stringify(r.body).slice(0, 200)}`;
     ({ state } = await row());
   }

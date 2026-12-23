@@ -17,7 +17,7 @@ import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { finalAtOf, seasonSchedules } from "./schedule";
 import { finalWhen } from "@/lib/game/final-results.js";
 import { after } from "next/server";
-import { clock, nudgeMessage, resultsLine, sendWindow, type WindowSnapshot } from "./waiver-pushes";
+import { clock, resultsLine, sendWindow, type WindowSnapshot } from "./waiver-pushes";
 import { epName, showWords } from "@/lib/game/show-words";
 import type { GameLabel } from "@/lib/game/show-words";
 import { sportsGameNames } from "./sports/game-names";
@@ -255,7 +255,6 @@ export async function notifyDraftNudge(leagueId: string, playerId: string, byNam
 }
 
 // ---------- results ----------
-
 
 /**
  * An episode's results came in (or moved on): the season's moments, Early results are in and Final results are in, once per
@@ -703,17 +702,6 @@ async function gameNightRow(userId: string, leagueId: string, seen: number): Pro
 // ---------- waivers ----------
 
 /**
- * The commissioner's Nudge on the Waivers page: one push to that player, worded for what they may know (waiver-pushes.js
- * nudgeMessage). False when they have no account to reach.
- */
-export async function notifyWaiverNudge(leagueId: string, state: LeagueState, playerId: string, byName: string): Promise<boolean> {
-  const target = await nudgeMessage(pool, leagueId, state, playerId, byName);
-  if (!target) return false;
-  notifyAfter("waiverReminder", async () => target);
-  return true;
-}
-
-/**
  * The commissioner opened, changed or turned off a waiver window: the rotation hears the window's no-names line, anyone whose
  * claim it trimmed hears that instead (waiver-pushes.js windowMessages). `before` is windowSnapshot from inside the lock,
  * before the change.
@@ -723,35 +711,6 @@ export function notifyWaiverWindow(leagueId: string, state: LeagueState, before:
 }
 
 // ---------- predictions ----------
-
-/**
- * A guess was graded right or wrong: tell the person who made it, if they've seen that episode (right or wrong gives it away;
- * anyone else finds out when they reveal it).
- */
-export function notifyBetResult(leagueId: string, state: LeagueState, epId: string, betId: string, predId: string, correct: boolean) {
-  notifyAfter("betResult", async () => {
-    const ep = state.episodes.find((e) => e.id === epId);
-    const bet = ep && (ep.bets || []).find((b) => b.id === betId);
-    const pred = bet && bet.predictions.find((p) => p.id === predId);
-    if (!ep || !bet || !pred) return null;
-    const ls = await leagueSeason(leagueId);
-    return {
-      userIds: await userIdsForPlayers(leagueId, [pred.playerId]),
-      seasonId: ls.seasonId,
-      message: async (reader: PushReader) =>
-        (await markOf(reader.userId, ls.seasonId, leagueId)) >= ep.number
-          ? {
-              title: correct ? `You got it right (+${bet.points})` : "Missed that one",
-              body: truncate(`${ls.label} · "${bet.label}" · you guessed ${pred.guess}`),
-              next: ls.seasonId ? `/show/${ls.seasonId}/game/${leagueId}` : "/home",
-              tag: `bet-result-${betId}`,
-              key: `bet:${betId}:${predId}`,
-              seasonId: ls.seasonId,
-            }
-          : null,
-    };
-  });
-}
 
 // ---------- the couch chat ----------
 
@@ -1711,4 +1670,3 @@ export function notifyShowCall(o: { callId: string; couchId: string; seasonId: s
     };
   });
 }
-

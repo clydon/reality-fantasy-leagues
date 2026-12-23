@@ -185,8 +185,6 @@ function check(ok, what, detail = "") {
     check(gp?.from === null && gp.pick === null, "  the pool asks for no pick", JSON.stringify(gp && { from: gp.from, pick: gp.pick }));
     const home = (await as.jordan.call("GET", "/api/me/home")).body;
     check(!(home.moves ?? []).some((m) => m.leagueId === LINEUP || m.leagueId === POOL), "  home asks nothing of either", JSON.stringify((home.moves ?? []).map((m) => [m.kind, m.leagueName])));
-    r = await as.jordan.call("POST", `/api/leagues/${LINEUP}/episodes/upcoming/bets`, { label: "Who goes first?", points: 1 });
-    check(r.status === 409 && /hasn't started/.test(r.body.error ?? ""), "  a side bet: refused, it hasn't started", `${r.status} ${JSON.stringify(r.body)}`);
     const join = (await as.alex.call("GET", `/api/couches/${couch}/games`)).body.games.find((g) => g.leagueId === LINEUP);
     check(join?.start === null && join.span === null && join.underway === false && join.ended === false, "  the couch's join list: no start yet, not underway", JSON.stringify(join && { start: join.start, span: join.span, underway: join.underway }));
     check((await as.alex.call("POST", `/api/couches/${couch}/games/${LINEUP}`, { action: "join" })).status === 200, "  alex joins it");

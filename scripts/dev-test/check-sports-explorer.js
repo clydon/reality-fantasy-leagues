@@ -12,8 +12,6 @@
 //               and --game narrow it): the shared route checks (api-checks.cjs) are clean for every person: tables, the season
 //               grid week by week, nothing of a game past Ann's mark in her tables, grids or any answer, the after-air chat line
 //               hidden from her and shown to the others. Ann's table differs from Bo's (her mark matters) and nobody's is empty.
-//               The box-score probe's control is the classic state route, which still returns the whole league (known:
-//               classic-state-spoiler: the probe must see Ann's unseen box score there).
 //   locks       a lock by the week and by the day (the NFL's and the NBA's rule; a lineup of two from four). A week and a day
 //               are the real calendar's (Eastern time, a week Tuesday to Monday), and where a written game falls in it is how
 //               far it is from now: so the games are placed from where now is in the week (day). A game begun earlier this
@@ -155,9 +153,8 @@ const CASES = {
       try {
         await withRows(s, async ({ routes }) => {
           const found = await routes(), bad = real(found), ann = table(s, 'ann'), bo = table(s, 'bo');
-          const probe = found.some(x => x.signature === 'known:classic-state-spoiler' && x.person === 'ann' && x.detail.results > 0);
-          check(league + ' ' + game + ': tables, grids and privacy agree for Ann (a game behind), Bo and Cy', !bad.length && JSON.stringify(ann) !== JSON.stringify(bo) && (bo.every(([, t]) => t !== 0) || bo.some(([, , rec]) => rec && rec !== '0-0-0')) && probe,
-            bad.length ? bad.slice(0, 3) : { ann, bo, probe: probe || 'the box-score probe saw nothing on the classic state route (its control; if that route is fixed, drop this)' });
+          check(league + ' ' + game + ': tables, grids and privacy agree for Ann (a game behind), Bo and Cy', !bad.length && JSON.stringify(ann) !== JSON.stringify(bo) && (bo.every(([, t]) => t !== 0) || bo.some(([, , rec]) => rec && rec !== '0-0-0')),
+            bad.length ? bad.slice(0, 3) : { ann, bo });
         });
       } finally { s.dispose(); }
     }

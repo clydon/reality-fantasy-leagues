@@ -288,40 +288,6 @@ async function remindWaivers(db, league, now, opts = {}) {
 
 // ---- Nudge ----
 
-/**
- * The commissioner's Nudge to one player, worded for what that player may know: not revealed, reveal
- * first; owed a pickup, claim it; otherwise the week's add/drop. { userIds, message }, or null when
- * the player has no account to reach.
- */
-async function nudgeMessage(db, leagueId, state, playerId, byName) {
-  const p = W.current(state);
-  if (!p) return null;
-  const m = (await members(db, leagueId, state)).filter((x) => x.playerId === playerId);
-  if (!m.length || m.every((x) => x.done)) return null;
-  const [name, season] = await Promise.all([leagueName(db, leagueId), seasonOf(db, state)]);
-  const tz = m[0].tz || season.tz;
-  const n = p.episode;
-  // A team two people share (step A10 part 4b) is told for the one who's seen least, so nobody on it is spoiled.
-  const seen = Math.min(...m.map((x) => x.seen));
-  const what =
-    seen < n
-      ? `Reveal Episode ${n} before then to make any claims.`
-      : W.replacementsOwed(state, playerId, p).count
-        ? "You have someone to replace."
-        : "A waiver window is open, if you want an add/drop.";
-  return {
-    userIds: m.map((x) => x.userId),
-    message: {
-      title: p.hold || !p.processAt ? "Waivers are open" : `Claims due ${clock(p.processAt, tz)}`,
-      body: `${where(season.label, name)} · ${byName} nudged you · ${what.replace(/\.$/, "")}`,
-      next: waiversNext(season.id),
-      tag: `waivers-${leagueId}`,
-      seasonId: season.id,
-    },
-    seasonId: season.id,
-  };
-}
-
 // ---- Open a waiver window ----
 
 /** The running week as a window, before the commissioner's change: { id, line, processAt }, or null
@@ -420,7 +386,6 @@ module.exports = {
   processedMessages,
   sendProcessed,
   remindWaivers,
-  nudgeMessage,
   windowSnapshot,
   windowMessages,
   sendWindow,

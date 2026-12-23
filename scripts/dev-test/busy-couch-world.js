@@ -24,6 +24,7 @@
 //
 // Needs the app (BASE) and the local database. One check at a time on the zt_nd couch.
 require("dotenv").config({ path: ".env.local", quiet: true });
+const Ways = require("./game-ways");
 const pw = require("./pickem-week-world");
 const { E, C, G, J, B, KC } = require("./league-story-world");
 
@@ -56,7 +57,7 @@ async function up(pool, o = {}) {
   // Who else plays: the couch's games get takers; the ones meant solo (alex's draft and week Pick'em, sam's Cowboys season) don't.
   const join = async (who, key) => {
     const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [games[key].leagueId]);
-    const r = await (await w.call(who)).call("POST", "/api/leagues/join", { code: rows[0].join_code });
+    const r = await Ways.join((await w.call(who)), { code: rows[0].join_code });
     if (r.status !== 200) console.warn(`(${who} didn't join ${key}: ${r.status} ${JSON.stringify(r.body).slice(0, 160)})`);
   };
   for (const [who, key] of [["jordan", "squares"], ["alex", "squares"], ["sam", "squares"], ["alex", "pickemCG"], ["jordan", "pickemCG"], ["riley", "pickAFew"], ["sam", "pickemBK"]]) await join(who, key);
@@ -73,7 +74,7 @@ async function up(pool, o = {}) {
   if (side.status !== 200) console.warn(`(the rivalry's side didn't take: ${side.status} ${JSON.stringify(side.body).slice(0, 200)})`);
   // Words in the games' chats and the couch's: what a game night's feed fills with.
   const say = async (who, leagueId, text) => {
-    const r = await (await w.call(who)).call("POST", `/api/leagues/${leagueId}/chat`, { text });
+    const r = await Ways.say((await w.call(who)), leagueId, text);
     if (r.status !== 200) console.warn(`(${who} couldn't say "${text}": ${r.status} ${JSON.stringify(r.body).slice(0, 160)})`);
   };
   await say("riley", games.squares.leagueId, "Squares are up, grab a box before Tuesday");

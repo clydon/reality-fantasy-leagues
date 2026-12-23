@@ -133,16 +133,9 @@ const until = async (fn, ms = 12000) => {
     const aRow = rg?.table.find((x) => x.name === fixture.username("alex"));
     check(rg?.solo === "public" && aRow && aRow.picks.length === 0 && aRow.calls === 0, "riley's view: alex's pick and call aren't sent before they're decided");
     check(rg?.call?.call === cid(st, name(5)) && rg?.progress?.people.length === 0, "riley sees his own call; who's picked is a count");
-    // No chat, not in classic, its code refused, still on no couch.
-    r = await as.alex.call("GET", `/api/leagues/${P}/chat`);
-    check(r.status === 200 && Array.isArray(r.body.messages) && r.body.messages.length === 0, "classic's chat for the pool answers nothing");
-    r = await as.alex.call("POST", `/api/leagues/${P}/chat`, { text: "hello everyone" });
-    check(r.status === 403, "and refuses a message", String(r.status));
-    check((await pool.query("SELECT count(*)::int AS n FROM chat_messages WHERE league_id = $1", [P])).rows[0].n === 0, "no message stored");
-    r = await as.alex.call("GET", "/api/me");
-    check(r.status === 200 && !(r.body.leagues ?? []).some((l) => l.id === P), "classic's league list leaves the pool out");
-    r = await as.sam.call("POST", "/api/leagues/join", { code: row.join_code });
-    check(r.status === 403, "the pool's classic join code is refused", `${r.status} ${JSON.stringify(r.body)}`);
+    // Its code is nobody's couch, and it's still on none.
+    r = await as.sam.call("POST", "/api/couches/join", { code: row.join_code });
+    check(r.status === 404, "the pool's own code joins no couch", `${r.status} ${JSON.stringify(r.body)}`);
     r = await as.alex.call("GET", "/api/me/home");
     const home51 = r.body.shows?.find((s) => s.seasonId === sid);
     check(r.body.couches?.length === 0 && (await leagueOf(P)).couch_id === null, "the home's healCouches leaves it on no couch; alex is on none");

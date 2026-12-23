@@ -24,6 +24,7 @@
 // new-fixture's zt_nd_ couch with other checks: never run two at once. Prints PASS/FAIL.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const S = require("../../src/lib/game/state-logic.js");
@@ -93,11 +94,11 @@ const tribesOf = (st, pid) => teamOf(st, pid).map((id) => st.castaways.find((c) 
     let st = await league(O);
     const g = S.SpreadLogic.groupsNow(st);
     check(!problems.length && g && g.groups.length === 3 && g.least === 1 && g.most === 1, "Couch Cup made an Outlast of three spread across the tribes: three tribes now, one from each", JSON.stringify({ problems, g: g && { groups: g.groups.map((t) => tribeName(st, t)), least: g.least, most: g.most } }));
-    let r = await as.alex.call("POST", `/api/leagues/${O}/draft/force-start`, {});
+    let r = await Ways.startDraft(as.alex, O);
     check(r.status === 200, "  alex starts the draft", `${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
     st = await league(O);
     const tribes = g ? g.groups : [];
-    const pickAs = async (who, castawayId) => as[who].call("POST", `/api/leagues/${O}/draft/pick`, { castawayId });
+    const pickAs = async (who, castawayId) => Ways.pick(as[who], O, castawayId);
     const whoOn = async () => {
       const turn = S.currentDraftTurn(await league(O));
       return turn && !turn.isComplete ? Object.keys(pO).find((k) => pO[k] === turn.playerId) : null;
@@ -139,14 +140,14 @@ const tribesOf = (st, pid) => teamOf(st, pid).map((id) => st.castaways.find((c) 
     st = await league(P);
     const before = JSON.parse(JSON.stringify(st));
     check(!problems.length && S.piecesOf(st).draft === S.DrawDraftStrategy && st.settings.draftDraw === true && !S.DrawLogic.drawn(st), "Pool Party made names out of a hat (an Outlast of one each, drawn): not drawn yet", JSON.stringify(problems));
-    r = await as.alex.call("POST", `/api/leagues/${P}/draft/force-start`, {});
+    r = await Ways.startDraft(as.alex, P);
     st = await league(P);
     const dealt = Object.fromEntries(Object.entries(pP).map(([w, p]) => [w, teamOf(st, p)]));
     check(r.status === 200 && S.DrawLogic.drawn(st) && Object.values(dealt).every((t) => t.length === 1) && new Set(Object.values(dealt).flat()).size === 4, "  alex starts it: everyone dealt one at once, nobody sharing", JSON.stringify([r.status, dealt]));
     const again = S.DrawLogic.outcome(before, st.draw.seed);
     check(!!st.draw.seed && Object.entries(pP).every(([w, p]) => G.sameValue(again.teams[p], dealt[w])), "  the draw recorded: its seed deals the same teams from the league as it was", JSON.stringify({ seed: st.draw.seed, again: again.teams }));
     check(st.draftLog.length === 4 && st.draftLog.every((e) => e.drawn), "  each dealt a line in the draft's log, drawn");
-    r = await as.alex.call("POST", `/api/leagues/${P}/draft/pick`, { castawayId: S.freeAgents(st)[0].id });
+    r = await Ways.pick(as.alex, P, S.freeAgents(st)[0].id);
     check(r.status === 400, "  a pick is refused: nobody picks in a draw", `${r.status} ${JSON.stringify(r.body)}`);
     r = await as.alex.call("POST", `/api/seasons/${sid}/draft`, { leagueId: P, action: "order", order: [...st.draftOrder].reverse() });
     check(r.status === 400, "  and so is a new draft order through the draft room (no turns)", `${r.status} ${JSON.stringify(r.body)}`);
@@ -161,13 +162,13 @@ const tribesOf = (st, pid) => teamOf(st, pid).map((id) => st.castaways.find((c) 
     problems = await remake(L, { preset: "weekly-lineup", get: { by: "draft", each: 3, order: "draw", own: "shared", across: SPREAD }, count: { start: 2 }, extras: { draft: { at: past, timer: 0, away: "wait" } } });
     st = await league(L);
     check(!problems.length && S.DrawLogic.due(st) && !S.DrawLogic.drawn(st), "Lineup League made a Weekly Lineup of three, a hat each, spread across the tribes, due a minute ago: nobody's drawn it", JSON.stringify(problems));
-    r = await as.jordan.call("GET", `/api/leagues/${L}/state`);
+    r = await Ways.look(as.jordan, L);
     st = await league(L);
     const lineTribes = Object.fromEntries(Object.entries(pL).map(([w, p]) => [w, tribesOf(st, p)]));
     check(r.status === 200 && S.DrawLogic.drawn(st) && Object.values(lineTribes).every((t) => G.sameValue(t, [...tribes].sort())), "  jordan's read of the league draws it: each team one from each tribe", JSON.stringify([r.status, lineTribes]));
     const seed = st.draw && st.draw.seed;
     const teams = JSON.stringify(Object.values(pL).map((p) => teamOf(st, p)));
-    await as.riley.call("GET", `/api/leagues/${L}/state`);
+    await Ways.look(as.riley, L);
     st = await league(L);
     check(st.draw.seed === seed && JSON.stringify(Object.values(pL).map((p) => teamOf(st, p))) === teams, "  a second read draws nothing new");
 
@@ -175,16 +176,16 @@ const tribesOf = (st, pid) => teamOf(st, pid).map((id) => st.castaways.find((c) 
     const X = fx.leagues.extra;
     const pX = await pidsOf(X);
     problems = await remake(X, { preset: "weekly-lineup", get: { by: "draft", each: 3, order: "blind", own: "shared", across: SPREAD }, count: { start: 2 } });
-    r = await as.alex.call("POST", `/api/leagues/${X}/draft/force-start`, {});
+    r = await Ways.startDraft(as.alex, X);
     st = await league(X);
     const [t1, t2, t3] = tribes;
     const of = (tid, i = 0) => st.castaways.filter((c) => c.status === "active" && c.tribeId === tid)[i].id;
     check(!problems.length && r.status === 200 && S.isDraftStarted(st), "ZT Extra made a blind Weekly Lineup of three spread across the tribes, started", JSON.stringify([problems, r.status]));
-    r = await as.casey.call("POST", `/api/leagues/${X}/draft/blind/lock`, { playerId: pX.casey, castawayIds: [of(t1), of(t1, 1), of(t2)] });
+    r = await Ways.lock(as.casey, X, { playerId: pX.casey, castawayIds: [of(t1), of(t1, 1), of(t2)] });
     check(r.status === 400 && /Spread your team across the tribes/.test(JSON.stringify(r.body)), "  casey's team of two from one tribe is refused (400), saying why", `${r.status} ${JSON.stringify(r.body)}`);
-    r = await as.casey.call("POST", `/api/leagues/${X}/draft/blind/lock`, { playerId: pX.casey, castawayIds: [of(t3), of(t1), of(t2)] });
+    r = await Ways.lock(as.casey, X, { playerId: pX.casey, castawayIds: [of(t3), of(t1), of(t2)] });
     check(r.status === 200, "  a spread team locks in", `${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
-    r = await as.alex.call("POST", `/api/leagues/${X}/draft/blind/lock`, { playerId: pX.alex, castawayIds: [of(t1), of(t2), of(t3)] });
+    r = await Ways.lock(as.alex, X, { playerId: pX.alex, castawayIds: [of(t1), of(t2), of(t3)] });
     st = await league(X);
     check(r.status === 200 && S.BlindDraftLogic.isRevealed(st) && G.sameValue(tribesOf(st, pX.casey), [...tribes].sort()) && G.sameValue(tribesOf(st, pX.alex), [...tribes].sort()), "  alex's too: revealed, both teams spread", JSON.stringify([r.status, tribesOf(st, pX.casey), tribesOf(st, pX.alex)]));
   } catch (e) {

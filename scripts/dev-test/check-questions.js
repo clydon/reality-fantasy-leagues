@@ -13,10 +13,7 @@
 //   - Graded on read: Episode 6's results come in (jordan's call goes home, an idol is played). This week's is then the game's
 //     Episode 7, whose Who goes home? waits for jordan to see 6; reading Episode 6, jordan, not caught up, sees nothing graded; once he's seen 6, his points, the verdicts and the Games tab's table (ranked by points) say so; riley,
 //     still at 5, sees no points. The game-specs flag's check passes on it and nothing drifted.
-//   - Side bets: a bet proposed for Episode 6 on the lineup game, guessed before it airs; after, a guess is refused (409) and
-//     Your moves offers none; the pool's Rules sheet has no Predictions line (a pool never scored them).
-//   - Finale predictions on the Outlast: the classic routes take a pick, refuse typing the result in (the results settle it);
-//     the answers API shows them as the game's two questions and writes a final three into the league's state.
+//   - Finale predictions on the Outlast (switched on, as a game from the older design has them): the answers API shows them as the game's two questions and writes a final three into the league's state.
 //   In a real browser at --width (390 by default), as jordan once he's seen 6: the Games tab's table for the game of
 //   questions and its Rules sheet, and the pool's Rules sheet. Nothing wider than the screen; no page errors. Screenshots go
 //   to <outDir>.
@@ -303,15 +300,6 @@ function check(ok, what, detail = "") {
     r = await as.riley.call("POST", `/api/seasons/${sid}/answers?league=${QS}`, { answers: { out: QSF[2], "m.idolPlayed": "no" } });
     check(r.status === 200, "riley fills in two of hers", `${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
 
-    // ---------- Side bets, before Episode 6 airs ----------
-    const lineup = fx.leagues.lineup;
-    r = await as.alex.call("POST", `/api/leagues/${lineup}/episodes/upcoming/bets`, { label: "Does anyone cry at tribal?", points: 2 });
-    const ep6 = r.body?.episodes?.find((e) => e.number === 6);
-    const bet = ep6?.bets?.find((b) => b.label === "Does anyone cry at tribal?");
-    check(r.status === 200 && !!bet, "a side bet on the lineup game, for Episode 6", `${r.status}`);
-    const rileyPlayer = (await pool.query("SELECT player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2", [lineup, fx.users.riley])).rows[0]?.player_id;
-    r = await as.riley.call("POST", `/api/leagues/${lineup}/episodes/${ep6.id}/bets/${bet.id}/predictions`, { playerId: rileyPlayer, guess: "Yes" });
-    check(r.status === 200, "  riley guesses it before it airs", `${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
 
     // ---------- The lock: Episode 6 airs ----------
     await pool.query("UPDATE show_seasons SET premiere_date = premiere_date - 4 WHERE id = $1", [sid]);
@@ -322,11 +310,8 @@ function check(ok, what, detail = "") {
     g = await read("jordan");
     const outQ = byId(g, "out");
     check(g.questions.every((x) => x.status === "closed") && outQ.people.length === 2 && outQ.people[0].you && outQ.people.every((p) => p.right === null) && outQ.verdict?.state === "waiting", "  locked: everyone's answers show, jordan first, still to settle", JSON.stringify(outQ.people));
-    r = await as.sam.call("POST", `/api/leagues/${lineup}/episodes/${ep6.id}/bets/${bet.id}/predictions`, { playerId: (await pool.query("SELECT player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2", [lineup, fx.users.sam])).rows[0]?.player_id, guess: "No" });
-    check(r.status === 409 && /Predictions for Episode 6 closed/.test(r.body?.error ?? ""), "  a side bet's guess after it started is refused (409)", `${r.status} ${JSON.stringify(r.body)}`);
     const gamesOf = async (who) => (await as[who].call("GET", `/api/seasons/${sid}/games${q}`)).body.games;
     let games = await gamesOf("alex");
-    check(!(games.find((x) => x.leagueId === lineup)?.predictions ?? []).some((p) => p.betId === bet.id), "  and Your moves offers it no more", JSON.stringify(games.find((x) => x.leagueId === lineup)?.predictions));
     const poolGame = games.find((x) => x.leagueId === fx.leagues.pool);
     check(!!poolGame && !poolGame.rules.some((l) => l.startsWith("Predictions")) && poolGame.predictions.length === 0, "the pool's Rules sheet says nothing of side bets, and it offers none (a pool never scored them)", JSON.stringify(poolGame?.rules));
 
@@ -389,18 +374,15 @@ function check(ok, what, detail = "") {
     // ---------- Finale predictions on the Outlast ----------
     const outlast = fx.leagues.outlast;
     const pid = async (lid, who) => (await pool.query("SELECT player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2", [lid, fx.users[who]])).rows[0]?.player_id;
-    r = await as.alex.call("PATCH", `/api/leagues/${outlast}/settings`, { field: "finalePredictionsEnabled", value: true });
-    check(r.status === 200 && G.finaleOf(S.gameOf((await league(outlast)).state).ask), "alex switches finale predictions on: the Outlast's spec has its two questions", `${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
-    const still = (await league(outlast)).state.castaways.filter((c) => c.status === "active");
-    r = await as.riley.call("PATCH", `/api/leagues/${outlast}/finale/predictions/${await pid(outlast, "riley")}`, { idx: 0, value: still[0].id });
-    check(r.status === 200, "  riley picks one of her final three in classic (the season's last episode hasn't started)", `${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
+    await pool.query("UPDATE leagues SET state = $2 WHERE id = $1", [outlast, ((s) => (S.updateSettings(s, "finalePredictionsEnabled", true), s))((await league(outlast)).state)]);
+    check(G.finaleOf(S.gameOf((await league(outlast)).state).ask), "finale predictions on, as a game from the older design has them: the Outlast's spec has its two questions");
     const fin = (await as.jordan.call("GET", `/api/seasons/${sid}/answers?league=${outlast}`)).body;
     check(fin.questions?.map((x) => x.id).join() === "top3,winner" && fin.questions.every((x) => x.status === "open" && x.closes === "finale"), "the answers API shows them as the game's two questions, open until the finale", JSON.stringify(fin.questions?.map((x) => [x.id, x.status, x.closes])));
     const three = fin.questions[0].faces.slice(0, 3).map((f) => f.id);
     r = await as.jordan.call("POST", `/api/seasons/${sid}/answers?league=${outlast}`, { answers: { top3: three } });
     const jordanThere = await pid(outlast, "jordan");
     const fp = (await league(outlast)).state.finalePredictions.find((f) => f.playerId === jordanThere);
-    check(r.status === 200 && !!fp && G.sameValue(fp.top3, three), "  jordan names his final three there: written into the league's state, where classic reads them", JSON.stringify(fp));
+    check(r.status === 200 && !!fp && G.sameValue(fp.top3, three), "  jordan names his final three there: written into the league's state", JSON.stringify(fp));
 
     // ---------- In the browser ----------
     if (!apiOnly) {

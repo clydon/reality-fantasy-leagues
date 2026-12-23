@@ -234,30 +234,6 @@ async function tap(page) {
       await page.close();
     }
 
-    // 7. Classic: the installed app reopened where you left off (lib/last-page.ts), then back.
-    {
-      const seed = { userId: f.users.alex, leagueId: f.leagues.outlast, path: "/episodes/3", at: Date.now() };
-      const page = await launch("/", {
-        before: { fn: (s) => sessionStorage.getItem("rfl.launched") || localStorage.setItem("rfl.lastPage", JSON.stringify(s)), arg: seed },
-      });
-      const reopened = await waitPath(page, "/episodes/3");
-      let w = await where(page);
-      check(reopened && w.index === 1, "classic: reopened on Episode 3, with an entry put under it", show(w));
-      const esc = () => page.keyboard.press("Escape");
-      for (const [to, label] of [
-        ["/episodes", "Episode 3 › Episodes"],
-        ["/", "Episodes › Overview"],
-      ]) {
-        await esc();
-        const ok = await waitPath(page, to);
-        w = await where(page);
-        check(ok && w.mark && w.index === 1, `classic: back goes up, ${label}`, show(w));
-      }
-      await esc();
-      await atTheTop(page, "/", "classic", esc);
-      await page.close();
-    }
-
     if (errors.length) console.log(`page errors (${errors.length}):\n  ${[...new Set(errors)].slice(0, 12).join("\n  ")}`);
   } catch (e) {
     console.error(e);

@@ -30,6 +30,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { open, api } = require("./browser");
 const { settle } = require("./motion");
 const fixture = require("./draft-fixture");
@@ -208,7 +209,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check((await act("sam", "outlast", { action: "pick", castawayId: cid("Danny"), n: 3 })).status === 403, "not your turn: refused");
     check((await act("jordan", "outlast", { action: "pick", castawayId: cid("Brady"), n: 3 })).status === 409, "someone already has them: refused");
     check((await act("jordan", "outlast", { action: "pick", castawayId: cid("Danny"), n: 2 })).status === 409, "a pick meant for an earlier turn: refused");
-    const classic = await as.jordan.call("POST", `/api/leagues/${L.outlast}/draft/pick`, { castawayId: cid("Danny") });
+    const classic = await Ways.pick(as.jordan, L.outlast, cid("Danny"));
     check(classic.status === 200 && classic.body.draftPicksMade === 3, "classic's /draft/pick still drafts, by the same rules");
 
     // ---- 4. the pick timer ----

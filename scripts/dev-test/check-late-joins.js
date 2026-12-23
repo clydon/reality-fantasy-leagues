@@ -23,6 +23,7 @@
 // new-fixture's zt_nd_ couch with other checks: never run two at once. Prints PASS/FAIL, then ALL PASS or how many failed.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const K = require("./check-kit");
@@ -63,7 +64,7 @@ const BOOT = { id: "boot", ask: "Who goes home?", answer: "person", points: 1, a
     let problems = await setGame(L, (g) => ({ ...g, score: { ...g.score, captain: { times: 2 } } }));
     check(!problems.length, "Lineup League gets a captain each episode (twice their points)", JSON.stringify(problems));
     const code = (await pool.query("SELECT join_code FROM leagues WHERE id = $1", [L])).rows[0].join_code;
-    r = await as.casey.call("POST", "/api/leagues/join", { code });
+    r = await Ways.join(as.casey, { code });
     const cL = await pidOf(L, "casey");
     st = await stateOf(L);
     check(r.status === 200 && !!cL && S.GhostLogic.isGhost(S.getPlayer(st, cL)), "casey joins Lineup League by its code: a late joiner, unseen", JSON.stringify(r.body).slice(0, 200));

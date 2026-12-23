@@ -71,6 +71,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
+const Ways = require("./game-ways");
 const pw = require("./pickem-week-world");
 const rp = require("./real-pictures");
 const rw = require("./results-world");
@@ -223,7 +224,7 @@ async function up(pool, o = {}) {
   // once it's on jordan is a seat in it with none, hiding the score (the shield's default): the pick locked at kickoff, as everyone's.
   if (o.late && games.callEJ) {
     const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [games.callEJ.leagueId]);
-    const j = await (await w.call("jordan")).call("POST", "/api/leagues/join", { code: rows[0].join_code });
+    const j = await Ways.join((await w.call("jordan")), { code: rows[0].join_code });
     if (j.status !== 200) notes.push(`jordan didn't join callEJ: ${j.status} ${JSON.stringify(j.body).slice(0, 160)}`);
   }
 
@@ -335,7 +336,7 @@ async function up(pool, o = {}) {
       games.h2h = { leagueId, seasonId: w.game.seasonId, name: "Head-to-head pick'em" };
       const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [leagueId]);
       for (const who of ["riley", "jordan", "sam"]) {
-        const j = await (await w.call(who)).call("POST", "/api/leagues/join", { code: rows[0].join_code });
+        const j = await Ways.join((await w.call(who)), { code: rows[0].join_code });
         if (j.status !== 200) notes.push(`${who} didn't join h2h: ${j.status} ${JSON.stringify(j.body).slice(0, 160)}`);
       }
       const url = `/api/seasons/${w.game.seasonId}/answers?league=${leagueId}`;
@@ -373,7 +374,7 @@ async function up(pool, o = {}) {
       games[key] = { leagueId: r.body.leagueId, seasonId: r.body.seasonId, name: "Squares", event };
       const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [r.body.leagueId]);
       for (const who of ["riley", "jordan", "sam"]) {
-        const j = await (await w.call(who)).call("POST", "/api/leagues/join", { code: rows[0].join_code });
+        const j = await Ways.join((await w.call(who)), { code: rows[0].join_code });
         if (j.status !== 200) notes.push(`${who} didn't join ${key}: ${j.status} ${JSON.stringify(j.body).slice(0, 160)}`);
       }
       for (const [who, cells] of Object.entries(TAKE)) {
@@ -413,7 +414,7 @@ async function up(pool, o = {}) {
       games[key] = { leagueId, seasonId, name: "A draft", event };
       const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [leagueId]);
       for (const who of others) {
-        const j = await (await w.call(who)).call("POST", "/api/leagues/join", { code: rows[0].join_code });
+        const j = await Ways.join((await w.call(who)), { code: rows[0].join_code });
         if (j.status !== 200) notes.push(`${who} didn't join ${key}: ${j.status} ${JSON.stringify(j.body).slice(0, 160)}`);
       }
       if (stop === "start") continue;
@@ -468,7 +469,7 @@ async function up(pool, o = {}) {
       games[key] = { leagueId, seasonId, name: "Pick a few", event };
       const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [leagueId]);
       for (const who of others) {
-        const j = await (await w.call(who)).call("POST", "/api/leagues/join", { code: rows[0].join_code });
+        const j = await Ways.join((await w.call(who)), { code: rows[0].join_code });
         if (j.status !== 200) notes.push(`${who} didn't join ${key}: ${j.status} ${JSON.stringify(j.body).slice(0, 160)}`);
       }
       const url = `/api/seasons/${seasonId}/answers?league=${leagueId}`;
@@ -532,7 +533,7 @@ async function up(pool, o = {}) {
       games[key] = { leagueId, seasonId: on.seasonId, name: "Prop sheet", event: on.event };
       const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [leagueId]);
       for (const who of others) {
-        const j = await (await w.call(who)).call("POST", "/api/leagues/join", { code: rows[0].join_code });
+        const j = await Ways.join((await w.call(who)), { code: rows[0].join_code });
         if (j.status !== 200) notes.push(`${who} didn't join ${key}: ${j.status} ${JSON.stringify(j.body).slice(0, 160)}`);
       }
       const url = `/api/seasons/${on.seasonId}/answers?league=${leagueId}`;
@@ -597,7 +598,7 @@ async function up(pool, o = {}) {
       games[key] = { leagueId, seasonId: on.seasonId, name: "Betting pool", event: on.event };
       const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [leagueId]);
       for (const who of others) {
-        const j = await (await w.call(who)).call("POST", "/api/leagues/join", { code: rows[0].join_code });
+        const j = await Ways.join((await w.call(who)), { code: rows[0].join_code });
         if (j.status !== 200) notes.push(`${who} didn't join ${key}: ${j.status} ${JSON.stringify(j.body).slice(0, 160)}`);
       }
       const url = `/api/seasons/${on.seasonId}/answers?league=${leagueId}`;
@@ -626,7 +627,7 @@ async function up(pool, o = {}) {
       games.season = r.body;
       for (const who of ["riley", "jordan", "sam"]) {
         const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [r.body.leagueId]);
-        const j = await (await w.call(who)).call("POST", "/api/leagues/join", { code: rows[0].join_code });
+        const j = await Ways.join((await w.call(who)), { code: rows[0].join_code });
         if (j.status !== 200) notes.push(`${who} didn't join the season league: ${j.status} ${JSON.stringify(j.body).slice(0, 160)}`);
       }
     } else notes.push(`the season league didn't start: ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);

@@ -49,6 +49,7 @@ const path = require("path");
 const sharp = require("sharp");
 const { Pool } = require("pg");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
+const Ways = require("./game-ways");
 const { open, api: signIn, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const fakeEspn = require("./fake-espn");
@@ -157,7 +158,7 @@ async function main() {
       // Others in it too (the league card's "3 playing").
       const code = p.body.leagueId ? (await pool.query("SELECT join_code FROM leagues WHERE id = $1", [p.body.leagueId])).rows[0]?.join_code : null;
       for (const who of joiners) {
-        const j = code ? await (await call(who)).call("POST", "/api/leagues/join", { code }) : { status: 0 };
+        const j = code ? await Ways.join((await call(who)), { code }) : { status: 0 };
         if (j.status !== 200) console.log(`[sports] ${who} didn't join the Pick'em (${j.status})`);
       }
       return p.body;

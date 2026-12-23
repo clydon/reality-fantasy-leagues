@@ -350,15 +350,6 @@ const REAL_RESULTS = `SELECT md5(string_agg(d.id::text || d.status || COALESCE(d
     await d.page.locator("[data-lock='off']").click();
     await d.page.locator("[data-lock='on']").waitFor({ timeout: 15000 });
     check(!!(await pool.query("SELECT locked_at FROM season_cast WHERE id = $1", [castId])).rows[0].locked_at, "Lock: Eric locked");
-    // A lock matters while a game is still making the season's cast: the Traitors game is.
-    const ada = (await pool.query("SELECT id FROM season_cast WHERE season_id = $1 AND name = 'Ada Moss'", [tid])).rows[0].id;
-    const adaInGame = (await stateOf(traitorsGame)).castaways.find((c) => c.name === "Ada Moss").id;
-    const rename = (value) => as.alex.call("PATCH", `/api/leagues/${traitorsGame}/castaways/${adaInGame}`, { field: "name", value });
-    await as.desk.call("POST", `/api/desk/castaways/${ada}`, { lock: true });
-    const commish = await rename("Ada M");
-    check(commish.status === 403 && /admin has locked Ada Moss/.test(commish.body.error), "locked: the commissioner making the cast can't change her", JSON.stringify(commish));
-    await as.desk.call("POST", `/api/desk/castaways/${ada}`, { lock: false });
-    check((await rename("Ada M")).status === 200 && (await rename("Ada Moss")).status === 200, "unlocked, they can again");
     await shot(d.page, "castaway-locked");
     await fits(d.page, "a castaway");
     await d.page.locator("[data-lock='on']").click();

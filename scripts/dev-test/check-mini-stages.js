@@ -24,6 +24,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
 const path = require("path");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const K = require("./check-kit");
@@ -141,7 +142,7 @@ const STAGED = {
     // ---------- the Draft: its draft opens, drafted; Episode 7 ----------
     let dstate = await stateOf(DR);
     check(!S.DraftLogic.waits(dstate), "Draft's draft opens once Episode 6 has results", String(S.DraftLogic.waits(dstate)));
-    r = await as.desk.call("POST", `/api/leagues/${DR}/draft/force-start`, {});
+    r = await Ways.startDraft(as.desk, DR);
     check(r.status === 200, "  it starts", `${r.status} ${errorOf(r)}`);
     const seatsD = seats[1];
     const whoOf = (pid) => Object.keys(seatsD).find((w) => seatsD[w] === pid) ?? (pid === parent.players[0].id ? "desk" : null);
@@ -151,7 +152,7 @@ const STAGED = {
       const turn = S.currentDraftTurn(dstate);
       if (!turn || turn.isComplete) break;
       const free = dstate.castaways.find((c) => c.status === "active" && !(c.ownerIds || []).length);
-      r = await as[whoOf(turn.playerId)].call("POST", `/api/leagues/${DR}/draft/pick`, { castawayId: free.id });
+      r = await Ways.pick(as[whoOf(turn.playerId)], DR, free.id);
       if (r.status === 200) picks++;
     }
     dstate = await stateOf(DR);

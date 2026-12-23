@@ -18,6 +18,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const { spawnSync } = require("child_process");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 
@@ -104,13 +105,12 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-fo
     assert.equal(r.seenThrough, 1, "where you are can be corrected on a season you only follow");
     assert.equal(ok(await as.riley.call("GET", `/api/seasons/${f.traitorsSeasonId}/space?couch=${f.couchId}`), "again").people.find((p) => p.userId === f.users.alex).watching, true);
 
-    // A classic reveal moves progress (results-seen.ts -> follows.ts), across the linked leagues.
-    ok(await as.sam.call("POST", `/api/leagues/${f.leagues.lineup}/results-seen`, { through: 4 }), "sam reveals 4");
+    // A reveal moves progress (reveal.ts -> follows.ts), across the linked games.
+    ok(await Ways.reveal(as.sam, f.leagues.lineup, 4), "sam reveals 4");
     assert.equal((await one("SELECT seen_through FROM show_follows WHERE user_id = $1 AND season_id = $2", [f.users.sam, f.seasonId])).seen_through, 4);
     assert.equal(ok(await as.sam.call("GET", `/api/seasons/${f.seasonId}/space`), "sam's space").you.seenThrough, 4);
 
-    // Roles: riley is a Game admin in the lineup league: a member as far as classic goes.
-    assert.equal((await as.riley.call("POST", `/api/leagues/${f.leagues.lineup}/reveal-next`)).status, 403, "a Game admin isn't a commissioner in classic");
+    // Roles.
     const role = (who, leagueId, target, value) => as[who].call("PUT", `/api/seasons/${f.seasonId}/backstage/members/${f.users[target]}?couch=${f.couchId}`, { role: value, leagueIds: [leagueId] });
     r = await role("alex", f.leagues.pool, "alex", "member");
     assert.equal(r.status, 409, "the last Commissioner can't step down");
@@ -122,45 +122,12 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-fo
     assert.equal(ok(await role("alex", f.leagues.pool, "riley", "member"), "no longer a Commissioner there").games, 0, "and changes nobody's role in that game any more");
     ok(await role("riley", f.leagues.pool, "alex", "commissioner"), "hand it back");
 
-    // Classic keeps couches in step. Make a league: a couch of its own, alex the owner.
-    const made = ok(await as.alex.call("POST", "/api/leagues", { name: "zt-nd Made" }), "make a league").league;
-    assert.match((await one("SELECT slug FROM leagues WHERE id = $1", [made.id])).slug, /^zt-nd-made-/);
-    let row = await one("SELECT l.couch_id, c.name FROM leagues l JOIN couches c ON c.id = l.couch_id WHERE l.id = $1", [made.id]);
-    assert.equal(row.name, "zt-nd Made");
-    const members = async (couchId) =>
-      Object.fromEntries((await pool.query("SELECT user_id, role FROM couch_members WHERE couch_id = $1", [couchId])).rows.map((x) => [x.user_id, x.role]));
-    assert.deepEqual(await members(row.couch_id), { [f.users.alex]: "owner" });
-    // riley joins it by code, then leaves: on the couch, then off it.
-    ok(await as.riley.call("POST", "/api/leagues/join", { code: made.join_code }), "join");
-    assert.deepEqual(await members(row.couch_id), { [f.users.alex]: "owner", [f.users.riley]: "member" });
-    ok(await as.riley.call("POST", `/api/leagues/${made.id}/leave`), "leave");
-    assert.deepEqual(await members(row.couch_id), { [f.users.alex]: "owner" }, "off the couch with no league left on it");
-
-    // Link the extra league into the group: its couch folds into the main one, casey with it.
-    ok(await as.alex.call("POST", `/api/leagues/${f.leagues.outlast}/link`, { otherLeagueId: f.leagues.extra }), "link");
-    assert.equal((await one("SELECT couch_id FROM leagues WHERE id = $1", [f.leagues.extra])).couch_id, f.couchId);
-    assert.equal((await one("SELECT count(*)::int AS n FROM couches WHERE id = $1", [f.extraCouchId])).n, 0, "the emptied couch is gone");
-    assert.equal((await members(f.couchId))[f.users.casey], "member", "casey is on the couch now");
-    assert.equal(ok(await as.casey.call("GET", `/api/couches/${f.couchId}`), "casey's view").seasons[0].games.length, 4);
-    // Unlink it: a couch of its own again; casey off the main couch.
-    ok(await as.alex.call("DELETE", `/api/leagues/${f.leagues.extra}/link`), "unlink");
-    row = await one("SELECT l.couch_id, c.name FROM leagues l JOIN couches c ON c.id = l.couch_id WHERE l.id = $1", [f.leagues.extra]);
-    assert.notEqual(row.couch_id, f.couchId);
-    assert.equal(row.name, "ZT Extra");
-    assert.deepEqual(await members(row.couch_id), { [f.users.alex]: "owner", [f.users.casey]: "member" });
-    assert.equal((await members(f.couchId))[f.users.casey], undefined, "casey is off the main couch");
-
-    // A league with no couch (made outside the app) is healed when its people open home.
-    await pool.query("UPDATE leagues SET couch_id = NULL WHERE id = $1", [made.id]);
+    // A game with no couch (made outside the app) is healed when its people open home.
+    await pool.query("UPDATE leagues SET couch_id = NULL WHERE id = $1", [f.leagues.extra]);
     home = ok(await as.alex.call("GET", "/api/me/home"), "home heals");
-    row = await one("SELECT l.couch_id, c.name FROM leagues l JOIN couches c ON c.id = l.couch_id WHERE l.id = $1", [made.id]);
-    assert.equal(row.name, "zt-nd Made", "a couch named after it");
+    const row = await one("SELECT l.couch_id, c.name FROM leagues l JOIN couches c ON c.id = l.couch_id WHERE l.id = $1", [f.leagues.extra]);
+    assert.ok(row?.name, "a couch of its own");
     assert.ok(home.couches.some((c) => c.id === row.couch_id), "and it's on alex's home");
-
-    // Classic's action bar still answers the same way.
-    const actions = ok(await as.alex.call("GET", "/api/me/actions"), "actions");
-    assert.ok(Array.isArray(actions.items) && Array.isArray(actions.commish));
-    assert.deepEqual(home.moves, actions.items.filter((it) => it.kind !== "invite"), "home's moves are the action bar's");
 
     console.log("check-foundation: all good");
   } finally {

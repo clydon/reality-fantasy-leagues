@@ -29,6 +29,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const K = require("./check-kit");
@@ -111,9 +112,9 @@ const STAGED = {
     check(WHO.every((w) => seatsG[w] && seatsPre[w] === seatsG[w] && seatsPost[w] === seatsG[w]), "  each is seated in both stages under the same player id, their account on it", JSON.stringify({ seatsG, seatsPre, seatsPost }));
 
     // ---------- the drafts: the second can't start yet; the first, turn by turn ----------
-    r = await as.desk.call("POST", `/api/leagues/${post}/draft/force-start`, {});
+    r = await Ways.startDraft(as.desk, post);
     check(r.status === 409 && /once it's known where the game starts/.test(errorOf(r)), "Post-merge's draft can't start yet, and says why", `${r.status} ${errorOf(r)}`);
-    r = await as.desk.call("POST", `/api/leagues/${pre}/draft/force-start`, {});
+    r = await Ways.startDraft(as.desk, pre);
     check(r.status === 200, "Pre-merge's draft starts", `${r.status} ${errorOf(r)}`);
     const whoOf = (pid) => Object.keys(seatsPre).find((w) => seatsPre[w] === pid);
     let picks = 0;
@@ -122,7 +123,7 @@ const STAGED = {
       const turn = S.currentDraftTurn(pa);
       if (!turn || turn.isComplete) break;
       const free = pa.castaways.find((c) => c.status === "active" && !(c.ownerIds || []).length);
-      r = await as[whoOf(turn.playerId)].call("POST", `/api/leagues/${pre}/draft/pick`, { castawayId: free.id });
+      r = await Ways.pick(as[whoOf(turn.playerId)], pre, free.id);
       if (r.status === 200) picks++;
     }
     pa = await stateOf(pre);
@@ -144,7 +145,7 @@ const STAGED = {
       "  the Games tab's table for the game is Pre-merge's own so far", JSON.stringify({ game: view?.table?.map((x) => [x.name, x.total]), pre: preTable.map((x) => [x.name, x.total]) }));
 
     // ---------- jordan leaves the game ----------
-    r = await as.jordan.call("POST", `/api/leagues/${G}/leave`, {});
+    r = await Ways.leave(as.jordan, G);
     pa = await stateOf(pre);
     po = await stateOf(post);
     const memberIn = async (id, who) => (await pool.query("SELECT 1 FROM league_memberships WHERE league_id = $1 AND user_id = $2", [id, fx.users[who]])).rows.length > 0;
@@ -162,7 +163,7 @@ const STAGED = {
     po = await stateOf(post);
     check(r.status === 200 && S.endEpisode(pa) === 7 && S.startEpisode(po) === 8, "The desk confirms Merged at Episode 8: Pre-merge ends with Episode 7, Post-merge starts with 8", `${r.status} ${JSON.stringify({ end: S.endEpisode(pa), start: S.startEpisode(po) })}`);
     check((await changes(pre)).some((t) => /Ends before Merged, with Episode 7/.test(t)) && (await changes(post)).some((t) => /Starts with Merged, at Episode 8/.test(t)), "  a line in each stage's Recent changes");
-    r = await as.desk.call("POST", `/api/leagues/${post}/draft/force-start`, {});
+    r = await Ways.startDraft(as.desk, post);
     check(r.status === 409 && /Episode 7's results/.test(errorOf(r)), "  Post-merge's draft still waits, now for Episode 7's results", `${r.status} ${errorOf(r)}`);
 
     // ---------- Episode 7: the second draft opens, shared ----------
@@ -176,12 +177,12 @@ const STAGED = {
     const games = (await as.alex.call("GET", `/api/couches/${couch}/games`)).body.games ?? [];
     // Step A12 part 4c: someone new joins as its stages take them: Pre-merge is over (none there), Post-merge's draft hasn't begun.
     check(games.find((x) => x.leagueId === G)?.mode !== "locked", "  the game still takes someone new, as its stages do (Pre-merge over, Post-merge's draft to come)");
-    r = await as.desk.call("POST", `/api/leagues/${post}/draft/force-start`, {});
+    r = await Ways.startDraft(as.desk, post);
     check(r.status === 200, "  its draft starts", `${r.status} ${errorOf(r)}`);
     const ids = still(po).map((c) => c.id);
     const locks = [];
     for (const [i, who] of ["desk", ...IN].entries()) {
-      r = await as[who].call("POST", `/api/leagues/${post}/draft/blind/lock`, { playerId: seatsPost[who], castawayIds: ids.slice(i, i + 3) });
+      r = await Ways.lock(as[who], post, { playerId: seatsPost[who], castawayIds: ids.slice(i, i + 3) });
       locks.push(r.status);
     }
     po = await stateOf(post);

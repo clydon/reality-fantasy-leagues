@@ -1,14 +1,13 @@
 // Dev-only test bank: waivers' phase 3 end to end (docs/PLAN-midseason-waivers.md; the canvas's board
-// 11) -- Nudge, the alert strip's pickup item, and the hourly job (db/waivers.js) processing a week and
+// 11) -- the alert strip's pickup item, and the hourly job (db/waivers.js) processing a week and
 // sending its reminders -- as the people in waivers-fixture.js, against the dev server (npm run dev) and
-// the dev database. API and job only, no browser (check-waivers-ui.js shoots Overview).
+// the dev database. API and job only, no browser.
 //
 //   node scripts/dev-test/check-waivers-alerts.js [--keep]
 //
 // Brings waivers-fixture.js up at --phase=open itself (Episode 4 airing in 30 hours, so waivers process
 // in about 6), then checks, in the Classic league:
-//   - Nudge: commissioner only; never a computer player, someone with a claim in, or twice a week
-//   - the alert strip (GET /api/me/actions): Sam (owed, no claim) has "Replace Jelly" by processing
+//   - the alert (Home's moves, GET /api/me/home): Sam (owed, no claim) has "Replace Jelly" by processing
 //     time; Josie (not revealed) has nothing; once Sam's claim is in, nothing
 //   - the job, run in-process on the fixture's leagues only (never a real one), its clock moved:
 //     five hours before processing it reminds Sam (no claim) and Josie (not revealed), once each, and
@@ -24,6 +23,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const { Pool } = require("pg");
 const S = require("../../src/lib/game/state-logic.js");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./waivers-fixture");
 const { runWaivers } = require("../../db/waivers.js");
@@ -50,28 +50,16 @@ async function main() {
     const [samId, josieId] = await Promise.all(["zt_wplayer", "zt_wlate"].map((u) => userId(pool, u)));
 
     // The alert strip.
-    let r = await sam.call("GET", "/api/me/actions");
-    const pickup = (r.body.items || []).find((it) => it.kind === "pickup" && it.leagueId === classic);
-    let st = (await sam.call("GET", `${L}/state`)).body.state;
-    check("alert: Sam's pickup item", pickup?.text === "Replace Jelly" && pickup?.href === `/waivers/claim?drop=${c("Jelly")}` && pickup?.detail === "first choice, then backups", r.body.items);
+    let r = await sam.call("GET", "/api/me/home");
+    const pickup = (r.body.moves || []).find((it) => it.kind === "pickup" && it.leagueId === classic);
+    let st = (await Ways.look(sam, L)).body.state;
+    check("alert: Sam's pickup item", pickup?.text === "Replace Jelly" && pickup?.drop === c("Jelly") && pickup?.detail === "first choice, then backups", r.body.moves);
     check("alert: due by processing time", pickup?.by === week(st).processAt, { by: pickup?.by, processAt: week(st).processAt });
-    r = await josie.call("GET", "/api/me/actions");
-    check("alert: nothing for Josie, who hasn't revealed", !(r.body.items || []).some((it) => it.kind === "pickup"), r.body.items);
-
-    // Nudge.
-    r = await sam.call("POST", `${L}/waivers/nudge`, { playerId: "p-josie" });
-    check("nudge: only the commissioner", r.status === 403, r);
-    r = await kim.call("POST", `${L}/waivers/nudge`, { playerId: "p-andrew" });
-    check("nudge: never a computer player", r.status === 400, r);
-    r = await kim.call("POST", `${L}/waivers/nudge`, { playerId: "p-josie" });
-    check("nudge: Kim nudges Josie", r.status === 200 && week(r.body).nudged?.includes("p-josie"), r);
-    r = await kim.call("POST", `${L}/waivers/nudge`, { playerId: "p-josie" });
-    check("nudge: once a week", r.status === 409 && /nudged Josie/.test(r.body.error), r);
-    const view = S.SpoilerLogic.viewThrough((await josie.call("GET", `${L}/state`)).body.state, 2);
-    check("nudge: Josie's own copy doesn't say who was nudged", week(view).nudged === undefined, week(view));
+    r = await josie.call("GET", "/api/me/home");
+    check("alert: nothing for Josie, who hasn't revealed", !(r.body.moves || []).some((it) => it.kind === "pickup"), r.body.moves);
 
     // The job, five hours before processing.
-    st = (await sam.call("GET", `${L}/state`)).body.state;
+    st = (await Ways.look(sam, L)).body.state;
     const processAt = Date.parse(week(st).processAt);
     let lines = [];
     let job = await runWaivers(pool, { now: processAt - 5 * HOUR, leagueIds: ids, log: (l) => lines.push(l) });
@@ -87,15 +75,13 @@ async function main() {
     // Sam's claim goes in: the alert goes.
     r = await sam.call("PUT", `${L}/waivers/claims`, { pickupIds: [c("Rob"), c("Maggie")] });
     check("Sam claims Rob, then Maggie", r.status === 200, r);
-    r = await sam.call("GET", "/api/me/actions");
-    check("alert: gone once the claim's in", !(r.body.items || []).some((it) => it.kind === "pickup" && it.leagueId === classic), r.body.items);
-    r = await kim.call("POST", `${L}/waivers/nudge`, { playerId: "p-sam" });
-    check("nudge: not someone whose claim is in", r.status === 409, r);
+    r = await sam.call("GET", "/api/me/home");
+    check("alert: gone once the claim's in", !(r.body.moves || []).some((it) => it.kind === "pickup" && it.leagueId === classic), r.body.moves);
 
     // The job after processing time: the week processes, is written, and is announced.
     lines = [];
     job = await runWaivers(pool, { now: processAt + 5 * 60e3, leagueIds: ids, log: (l) => lines.push(l) });
-    st = (await sam.call("GET", `${L}/state`)).body.state;
+    st = (await Ways.look(sam, L)).body.state;
     check("job: processed on schedule", job.steps >= 1 && week(st).phase === "processed" && week(st).run?.by === "schedule", { job, phase: week(st).phase });
     const classicLine = (id) => lines.find((l) => l.startsWith(`${id} -- `) && l.includes("Waivers Classic:"));
     const samLine = classicLine(samId);
@@ -123,14 +109,14 @@ async function windowChecks(pool) {
   const [kimId, samId, josieId] = await Promise.all(["zt_wcomm", "zt_wplayer", "zt_wlate"].map((u) => userId(pool, u)));
   const L = `/api/leagues/${leagueId}`;
   const pair = (add, drop) => ({ addId: c(add), dropId: c(drop) });
-  const state = async () => (await kim.call("GET", `${L}/state`)).body.state;
-  const samPairs = async () => ((await sam.call("GET", `${L}/waivers`)).body.claim?.pairs || []).length;
+  const state = async () => (await Ways.look(kim, L)).body.state;
+  const samPairs = async () => (await Ways.claimOf(L, "p-sam")).length;
 
   // One commissioner change through the route, then what its push says, from the same before/after.
   async function change(body, trimmedFrom) {
     const before = WP.windowSnapshot(await state());
     const samBefore = trimmedFrom ? await samPairs() : 0;
-    const r = await kim.call("POST", `${L}/waivers/window`, body);
+    const r = await Ways.openWindow(kim, L, body);
     const after = r.body;
     const trimmed = trimmedFrom && (await samPairs()) < samBefore ? ["p-sam"] : [];
     const lines = [];

@@ -30,6 +30,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const crypto = require("crypto");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const K = require("./check-kit");
@@ -102,7 +103,7 @@ const B_SPEC = {
       r = await as[who].call("POST", `/api/couches/${couch}/games/${g}`, { action: "join" });
       check(r.status === 200, `  ${who} joins ${g === A ? "A" : "B"} before it starts`, `${r.status} ${errorOf(r)}`);
     }
-    r = await as.desk.call("POST", `/api/leagues/${pre}/draft/force-start`, {});
+    r = await Ways.startDraft(as.desk, pre);
     const seatsPre0 = await seatsOf(pre);
     const whoOf = (pid) => Object.keys(seatsPre0).find((w) => seatsPre0[w] === pid);
     for (let guard = 0; guard < 20; guard++) {
@@ -110,7 +111,7 @@ const B_SPEC = {
       const turn = S.currentDraftTurn(s);
       if (!turn || turn.isComplete) break;
       const free = s.castaways.find((c) => c.status === "active" && !(c.ownerIds || []).length);
-      await as[whoOf(turn.playerId)].call("POST", `/api/leagues/${pre}/draft/pick`, { castawayId: free.id });
+      await Ways.pick(as[whoOf(turn.playerId)], pre, free.id);
     }
     let pa = await stateOf(pre);
     check(pa.draftPicksMade === 8, "  A's Pre-merge drafted through the pick route: 4 of you × 2", String(pa.draftPicksMade));
@@ -169,7 +170,7 @@ const B_SPEC = {
     // ---------- jordan leaves A and comes back: the same seat ----------
     const jSeat = (await membership(A, "jordan")).player_id;
     const jTeam = teamOf(pa, jSeat);
-    r = await as.jordan.call("POST", `/api/leagues/${A}/leave`, {});
+    r = await Ways.leave(as.jordan, A);
     let gaNow = await stateOf(A);
     pa = await stateOf(pre);
     po = await stateOf(post);
@@ -225,7 +226,7 @@ const B_SPEC = {
 
     // ---------- riley leaves, Post-merge begins while they're away, riley comes back ----------
     const rSeat = (await membership(A, "riley")).player_id;
-    r = await as.riley.call("POST", `/api/leagues/${A}/leave`, {});
+    r = await Ways.leave(as.riley, A);
     po = await stateOf(post);
     check(r.status === 200 && !po.players.some((p) => p.id === rSeat) && (await stateOf(pre)).players.find((p) => p.id === rSeat)?.disabled === true, "riley leaves A: kept (disabled) in Pre-merge, gone from Post-merge (not begun)", `${r.status} ${errorOf(r)}`);
     po = await stateOf(post);

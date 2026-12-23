@@ -198,8 +198,6 @@ const showIn = (prompt) => Object.keys(ANSWERS).find((name) => prompt.includes(n
     check(r2.ready === true && r2.madeBy === "zt_nd_alex" && r2.setup === null, "riley: it's a game, alex set it up", JSON.stringify(r2).slice(0, 160));
     const how = (await as.alex.call("GET", `/api/seasons/${ys}/how-it-works?couch=${couch}`)).body;
     check(how.how?.lineage === "Made with ChatGPT by zt_nd_alex · new until another couch checks it" && how.how.kind.key === "series" && how.cast.length === 5, "How it works: made by alex, new until another couch checks it", how.how?.lineage);
-    const picker = (await as.casey.call("GET", "/api/shows")).body.shows;
-    check(picker.some((p) => p.slug === show.slug), "classic's show picker lists it now");
     const space = (await as.alex.call("GET", `/api/seasons/${ys}/space?couch=${couch}`)).body;
     check(space.ready === true, "the show space says it's a game");
 

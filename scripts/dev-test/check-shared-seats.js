@@ -27,6 +27,7 @@
 // then ALL PASS or how many failed.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const S = require("../../src/lib/game/state-logic.js");
@@ -133,14 +134,14 @@ const errorOf = (r) => (r.body && (r.body.error || r.body.message)) || JSON.stri
     check(r.status === 200 && (r.body.you?.games ?? r.body.you?.played ?? 1) !== 0, "  casey's own hub reads", `${r.status}`);
 
     // ---------- leaving ----------
-    r = await as.casey.call("POST", `/api/leagues/${L}/leave`);
+    r = await Ways.leave(as.casey, L);
     st = await league();
     ms = await members();
     check(r.status === 200 && !S.getPlayer(st, RILEY)?.disabled && ms.filter((m) => m.player_id === RILEY).length === 1, "casey leaves: the seat stays riley's, playing", `${r.status} ${JSON.stringify(ms)}`);
     r = await invite("riley", RILEY);
     r = r.status === 200 ? await accept("casey", r.body.invite?.id) : r;
     check(r.status === 200 && r.body.shared === true, "riley invites her back: she shares it again", `${r.status} ${JSON.stringify(r.body)}`);
-    r = await as.riley.call("POST", `/api/leagues/${L}/leave`);
+    r = await Ways.leave(as.riley, L);
     st = await league();
     ms = await members();
     check(r.status === 200 && !S.getPlayer(st, RILEY)?.disabled && S.getPlayer(st, RILEY)?.name === "riley" && ms.filter((m) => m.player_id === RILEY).map((m) => m.user_id).join() === fx.users.casey, "riley leaves: the seat stays casey's, with its name", `${r.status} ${JSON.stringify(ms)}`);

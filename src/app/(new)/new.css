@@ -1507,8 +1507,7 @@ body:has([data-taps-through]) [data-toast] {
 
 /* Prime Time (DESIGN.md): a section's heading is set in the caps' italic black, on a page and in a sheet (BACKLOG 601), its slant the seam's; never a filled tab (the look
    round's check: a white tab under the pair read as chosen, the brightest thing at night after the hero). */
-h2.type-caption,
-.section-title {
+h2.type-caption {
   font-style: italic;
   font-weight: 900;
 }

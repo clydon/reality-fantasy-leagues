@@ -19,6 +19,7 @@
 // Needs the app (BASE) and the local database. One check at a time on the zt_nd couch.
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db") } });
+const Ways = require("./game-ways");
 const { api: signIn } = require("./browser");
 const fixture = require("./new-fixture");
 const fakeEspn = require("./fake-espn");
@@ -112,7 +113,7 @@ async function up(pool, o = {}) {
     formPath: `/show/${game.seasonId}/game/${game.leagueId}`,
     async join(who) {
       const { rows } = await pool.query("SELECT join_code FROM leagues WHERE id = $1", [game.leagueId]);
-      const r = await (await call(who)).call("POST", "/api/leagues/join", { code: rows[0].join_code });
+      const r = await Ways.join((await call(who)), { code: rows[0].join_code });
       if (r.status !== 200) throw new Error(`${who} didn't join: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
     },
     async pick(who, picks) {

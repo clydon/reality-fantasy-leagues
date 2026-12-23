@@ -196,7 +196,7 @@
       dev.querySelector('.checks').innerHTML = side.oracles ? (side.oracles.found.length ? side.oracles.found.map(f => '<span class="no" title="' + esc(f.detail) + '"><svg><use href="#i-x"/></svg>' + esc(ORACLES[f.oracle] || f.oracle) + '</span>').join('') : '<span class="ok"><svg><use href="#i-check"/></svg>No sideways scroll</span><span class="ok"><svg><use href="#i-check"/></svg>Choices read differently</span><span class="ok"><svg><use href="#i-check"/></svg>Every control named</span>') : '<span class="wait">Checking this screen…</span>';
     }
   }
-  const KNOWN = { 'known:classic-state-spoiler': 'The classic league state route (GET /api/leagues/{id}/state) returns the whole league: results past a person’s mark, and others’ open guesses. The app doesn’t read it; anyone calling it directly would see them.' };
+  const KNOWN = {};
   const ORACLES = { overflow: 'Scrolls sideways', indistinct: 'Choices read the same', unnamed: 'A control has no name', 'due-offscreen': 'Due move below the first screen' };
   const surfaceName = () => ({ tonight: 'Tonight', episodes: 'Episodes', hub: 'Hub', chat: 'Chat', full: (sides.a?.state.games.find(g => g.id === ui.gameId)?.name || 'Game'), quick: 'Quick action', detail: 'Player detail', reveal: 'Episode reveal', wizard: 'Create game' })[ui.surface] || ui.surface;
   function renderEvidence() {

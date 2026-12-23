@@ -1,8 +1,7 @@
 import type { Castaway, Episode, LeagueState } from "./types";
 import StateLogic from "./state-logic.js";
 
-// What the Lineup page (src/components/lineup/), Overview's "Starting this week" and the tab bar's
-// Lineup badge all read about Active Roster lineups, so they agree on what "set" means.
+// What every screen reads about a lineup, so they agree on what "set" means.
 
 /**
  * A player's lineup for one episode: who's starting, who's on the bench, and whether it's "set" --

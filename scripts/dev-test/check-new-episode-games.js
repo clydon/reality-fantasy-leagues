@@ -222,10 +222,6 @@ async function part(name, fn) {
     r = await answer("alex", P3, { remove: true });
     check(r.status === 200 && !pollIn(r.body, P3), "alex takes his down");
 
-    // ---------- side bets: none since the redesign's release (the user, 2026-12-21) ----------
-    r = await as.alex.call("POST", `/api/leagues/${fx.leagues.lineup}/episodes/upcoming/bets`, { label: "Who wins immunity?", points: 2 });
-    check(r.status === 410, "no new prediction can be proposed (410)", `${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
-
     // ---------- Weekly Calls, the talk show's season game ----------
     r = await as.alex.call("GET", `/api/seasons/${tk.seasonId}/start${q(A)}`);
     const wcFit = r.body.games?.find((g) => g.key === "weeklyCalls");
@@ -252,8 +248,6 @@ async function part(name, fn) {
     check(r.body.status === "open", "sam (not following it) can still call a talk show: its calls give nothing away");
     home = (await as.alex.call("GET", "/api/me/home")).body;
     check(!home.moves.some((m) => m.kind === "calls"), "both made: the move's gone");
-    r = await as.alex.call("GET", "/api/me");
-    check(r.status === 200 && !(r.body.leagues ?? []).some((l) => l.id === WC), "and classic's league list leaves it out");
 
     // The browser, for parts 2 and 3.
     const noBadge = () => {
@@ -688,7 +682,6 @@ async function part(name, fn) {
     );
     home = (await as.alex.call("GET", "/api/me/home")).body;
     check(!home.moves.some((m) => m.leagueId === WB) && !home.backstage.some((b) => b.leagueId === WB), "nothing due for it: no move, no results or cast to fill in");
-    check(!((await as.alex.call("GET", "/api/me")).body.leagues ?? []).some((l) => l.id === WB), "and classic's league list leaves it out");
     // Episode 5 airs: the talk show a week back (5 aired a day ago, 6 in six days).
     await pool.query("UPDATE show_seasons SET premiere_date = premiere_date - 7 WHERE id = $1", [tk.seasonId]);
     wbg = await wbGame();
