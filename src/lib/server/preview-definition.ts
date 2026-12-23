@@ -52,7 +52,7 @@ export function builder(): Builder {
 }
 
 /** The season as the builder takes it, for `user` on `couchId`'s page. */
-export async function previewSeason(user: SessionUser, seasonId: string, couchId: string | null, now = new Date()): Promise<PreviewSeason> {
+export async function previewSeason(user: SessionUser, seasonId: string, couchId: string | null, now = new Date(), o: { allSeen?: boolean } = {}): Promise<PreviewSeason> {
   const { rows: [s] } = await pool.query(
     `SELECT sh.name AS show, sh.slug, sh.format, sh.kind, ss.name, ss.season_number, sh.art_url, sh.backdrop_url, sh.logo_url, sh.art_style, sh.backdrop_style, ss.art_url AS season_art
        FROM show_seasons ss JOIN shows sh ON sh.id = ss.show_id WHERE ss.id = $1`,
@@ -70,7 +70,9 @@ export async function previewSeason(user: SessionUser, seasonId: string, couchId
   const pack = page.pack as { page?: string; episodes?: { aired?: number; total?: number; next?: { number: number; airs: string } | null } };
   const aired = opts.pace?.aired ?? pack.episodes?.aired ?? 0;
   const seen = await seenThrough(user.id, seasonId);
-  const mark = Math.max(0, Math.min(seen === EVERYTHING ? aired : seen, aired, opts.from - 1));
+  // A game being made is shown from where it would start, so only what came before that. A season played back (`allSeen`) is all they've seen: once they've
+  // seen it to its end a new game starts at Episode 1, and there'd be nothing before it.
+  const mark = Math.max(0, Math.min(seen === EVERYTHING ? aired : seen, aired, o.allSeen ? aired : opts.from - 1));
   const [cast, listed, real] = await Promise.all([
     pool.query(`SELECT name, photo_url, tribe_name FROM season_cast WHERE season_id = $1 ORDER BY sort_order, name`, [seasonId]),
     pool.query(`SELECT number, air_at FROM season_episodes WHERE season_id = $1 ORDER BY number`, [seasonId]),
@@ -90,7 +92,8 @@ export async function previewSeason(user: SessionUser, seasonId: string, couchId
     number: s.season_number,
     cast: builder().mixTribes(cast.rows.map((c) => ({ name: c.name as string, photoUrl: (c.photo_url as string) || null, tribe: (c.tribe_name as string) || null }))),
     episodes: calendar(listed.rows.map((e) => ({ number: e.number, airAt: e.air_at ? new Date(e.air_at).toISOString() : null })), last, pack.episodes?.next ?? null),
-    real: real.rows,
+    // Somebody leaves once: one murdered in the night is told of again at the next breakfast, and results can have them leaving in both.
+    real: real.rows.filter((x, i, all) => x.kind !== "elimination" || all.findIndex((y) => y.kind === "elimination" && y.name === x.name) === i),
     mark,
     from: opts.from,
     page,

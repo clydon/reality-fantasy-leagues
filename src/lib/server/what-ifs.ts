@@ -213,7 +213,11 @@ async function make(job: Job, ahead: boolean): Promise<boolean> {
   const { rows: [kept] } = await pool.query("SELECT through FROM what_ifs WHERE season_id = $1 AND base = $2 AND seats = $3 AND engine = $4", [job.seasonId, job.base, job.seats, ENGINE]);
   if (kept && kept.through >= mark) return true;
   const season = await seasonFor(job);
-  if (!season.mark) return true;
+  if (!season.mark) {
+    // It said there was something to make (readWhatIfs), so this is a fault, and one the wall can't tell from a slow one: "on their way", for good.
+    console.error(`[what-ifs] ${job.base} on ${job.seasonId}: nothing to play it on, though they're at ${mark}`);
+    return true;
+  }
   const people = PLACE.slice(0, job.seats).map((name, i) => ({ id: `seat-${i + 1}`, name }));
   // Stopped partway (too much memory, too long): kept as that, so a look doesn't start it again until there's a new episode or a new engine.
   const stopped = (e: Error): Played => {

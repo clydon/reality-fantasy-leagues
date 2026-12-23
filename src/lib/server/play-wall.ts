@@ -24,7 +24,7 @@ export type WhatIfSeason = PreviewSeason & { rulebook?: { data: Parameters<typeo
 
 /** The season for `user`, through their own mark and never past it. */
 export async function whatIfSeason(user: SessionUser, seasonId: string, couchId: string | null): Promise<WhatIfSeason> {
-  const season: WhatIfSeason = await previewSeason(user, seasonId, couchId);
+  const season: WhatIfSeason = await previewSeason(user, seasonId, couchId, new Date(), { allSeen: true });
   // The season's own rulebook, as the server puts it on a game (the preview's reader doesn't send it: the preview service may be older).
   // Survivor's too: a season's research has added moments the built-in format never had, and every kind on it was refused for them.
   const { rows: [s] } = await pool.query(
