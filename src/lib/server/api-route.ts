@@ -7,6 +7,7 @@ import { inRequest } from "./request-once";
 import { inBackground, lookStarted, untilQuiet } from "./looks";
 import { askedAheadFor } from "./ask-ahead";
 import { inAiRequest } from "./ai-usage";
+import { OLD_PAGES } from "@/lib/old-addresses";
 
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -53,10 +54,14 @@ export function apiRoute<Args extends unknown[]>(
 }
 
 /**
- * A league write's answer: the league's whole state, which the classic app adopts; or `{ ok: true }` when the caller
- * asks with `?quiet`. The new design reads its own spoiler-guarded view after a save (guard.ts), so the full state,
- * results it hasn't revealed and all, never reaches it.
+ * A move's answer, to whoever saved it: that it's saved, and never the game itself, which holds results they may not have watched (the
+ * older design adopted the whole state; a screen reads its own guarded view after a save: guard.ts). A page of that design still open from
+ * before it came out would take this for its game and fall over, so it hears what to do instead, in the only place it shows words.
  */
-export function stateResponse(req: Request, state: unknown): Response {
-  return new URL(req.url).searchParams.has("quiet") ? NextResponse.json({ ok: true }) : NextResponse.json(state);
+export function saved(req: Request): Response {
+  const from = req.headers.get("referer");
+  const page = from && URL.canParse(from) ? new URL(from).pathname.split("/")[1] : null;
+  if (page && (OLD_PAGES as readonly string[]).includes(page))
+    return NextResponse.json({ error: "Saved. Game Your Show has been updated since you opened this. Reload the page to carry on." }, { status: 409 });
+  return NextResponse.json({ ok: true });
 }

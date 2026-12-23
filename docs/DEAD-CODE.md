@@ -87,6 +87,10 @@ package is a development one now).
 
 Not on the list that was decided, so not taken. All small; the same kind as 6a.
 
+- **What releases 5.1 to 5.3 left** (found on the join, December 23): `live-chat.tsx` `CouchPlate` 17, `MyBubble` 16, `rise` 4 (labs only, since the watch along's own talk);
+  `watch-along.ts` `nowLine` 4 (its test); `game-threads.ts` `liveThreads` 8 and `reddit.ts` `likelyThreads` 5 (checks); the first front page, `src/front`, with its check
+  and test (`front2` is live; `scripts/play/build.js` still makes it with `--front`), and the two directions not picked, `src/front2/cast`, `couch` and `compare`. Small, and
+  the Talk round is in the same files: for the next clean-up.
 - **What the new front page and the new hub left:** `hub/sections.tsx` `GetGoing` 29, `startShow` 17, `GoStep` 13, `startLineOf` 8; `data.ts` `useMyTrivia` 9;
   `keep-up.tsx` `autoShows` 3; `what-ifs.ts` `wallBases` 2; `tools/gameplay-bench/preview/what-if-run.cjs` `one` 10; the `wa-rise` motion in globals.css.
 - **Three reads whose only hook was already dead:** `GET /api/me/trivia` (`useMyTrivia`), `GET /api/sports/league` and `GET /api/sports/start` (its POST is in use).
@@ -182,7 +186,7 @@ Looked dead, isn't, or isn't yet.
    page is live, it's the last old page somebody new can land on.
 4. **Two tables are filled and shown nowhere:** `ai_brief_fetches` (a row each time an Ask-AI link is read) and `seat_moves` (who made a
    shared team's last move).
-5. ~~`GET /api/leagues/[leagueId]/state` gives any member every result, spoilers included.~~ Gone with the old design.
+5. ~~`GET /api/leagues/[leagueId]/state` gives any member every result, spoilers included.~~ Gone with the old design, and with it the fourteen moves that answered with the whole game (2026-12-23).
 6. ~~BACKLOG 120 would delete a living file.~~ Put right (4d).
 
 ## The database, names only

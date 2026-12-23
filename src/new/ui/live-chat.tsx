@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, ChevronUp, X } from "lucide-react";
-import { inkOf } from "../games";
 import { pieces, type NameCover } from "./name-cover";
 import { Avatar, usePersonColour } from "./bars";
 

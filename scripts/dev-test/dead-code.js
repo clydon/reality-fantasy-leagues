@@ -22,7 +22,7 @@
 //            what it requires, public/sw.js, and what the app loads from disk at run time (createRequire and spawn, which no bundler
 //            sees: tools/gameplay-bench for a preview and the wall). Those are found by reading the paths themselves.
 //   play     the pages built apart from Next (gameyourshow.com/play, the signed-out front page): scripts/play/build.js and each page's
-//            main.tsx and server.tsx (src/play, src/front)
+//            main.tsx and server.tsx (src/play, src/front), and the front page that's live (src/front2, put together by name: scripts/front/live.js)
 //   server   what the server, the release and GitHub's jobs run: scripts/server, db/migrate.js, package.json's build, .github
 //   labs     pages that are a 404 in production (NODE_ENV): a design being tried, not dead by itself, not the app either
 //   tests    tests/*.test.js
@@ -441,7 +441,7 @@ const APART = /^src\/(?!(app|new|lib|components)\/)[^/]+\//;
 const BUILDER = "scripts/play/build.js";
 const ENTRIES = {
   app: T.files.filter((f) => (NEXT.test(f) && !isLab(f)) || /^src\/(proxy|middleware|instrumentation|instrumentation-client)\.(ts|js)$/.test(f) || /^(next\.config\.ts|postcss\.config\.mjs|public\/sw\.js)$/.test(f)),
-  play: T.files.filter((f) => f === BUILDER || (APART.test(f) && /^src\/[^/]+\/(main|server)\.tsx?$/.test(f))),
+  play: T.files.filter((f) => f === BUILDER || f === "scripts/front/live.js" || /^src\/front2\/(yours|kit)\//.test(f) || (APART.test(f) && /^src\/[^/]+\/(main|server)\.tsx?$/.test(f))),
   labs: T.files.filter((f) => NEXT.test(f) && isLab(f)),
   server: T.files.filter((f) => /^scripts\/server\//.test(f) || /^\.github\//.test(f) || /^db\/(migrate|fetch-embedding-model)\.js$/.test(f)),
   tests: T.files.filter((f) => /^tests\/[^/]+\.test\.js$/.test(f)),

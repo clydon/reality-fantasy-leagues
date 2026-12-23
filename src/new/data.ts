@@ -1090,11 +1090,10 @@ export function useHowItWorks(seasonId: string, couchId: string | null, enabled 
   });
 }
 
-// ---- the moves' writes, asked for `?quiet` so the answer is { ok } rather than the league's whole state (which holds results you may not
-// have revealed: guard.ts) ----
+// ---- the moves' writes: the answer is only { ok } (api-route.ts `saved`), so what changed is read again after ----
 
 async function send(path: string, method: "PUT" | "POST" | "PATCH" | "DELETE", body?: unknown) {
-  const res = await fetch(`${path}?quiet`, {
+  const res = await fetch(path, {
     method,
     headers: body === undefined ? undefined : { "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),

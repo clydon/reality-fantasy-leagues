@@ -11,7 +11,8 @@ Built 2026-12-23 on branch `old-design-out` (folder `C:\Users\conor\rfl-redesign
 3. **A phone with an old page still open** is brought to the new one by itself, or by the next thing tapped; the worst it can say is "Reload the page to carry on."
 4. **Every page is lighter:** about 137 KB less code to fetch on Home, Tonight and a game's page (zipped; 400 KB once it's unpacked), 46 KB less to sign in, 23 KB less on the front page.
 5. **And quicker on a phone:** on a slow phone and a slow connection, the front page's first words come half a second sooner, sign-in's 0.4 s, and Home and a game's page are all there 0.4 to 1 s sooner.
-6. **One leak is closed.** The old design's server would hand anybody in a game everything in it, results they hadn't watched included, if they knew how to ask. That's gone.
+6. **One leak is closed, both ways in.** The old design's server would hand anybody in a game everything in it, results they hadn't watched included, if they knew how to ask;
+   and saving a move could bring the same back with it, though no screen showed it. Now a save only says it's saved.
 7. **Sharing a team is held back.** The only way onto somebody's team was the old design's invite by name, so Start a game no longer offers "Share a team" until there's a way
    on from the couch (BACKLOG 800). A game that already has one plays on.
 8. **Starting late from an episode in the middle, or in a game that's in stages,** has no page now. On the couch's page you start from the next episode, or catch up from the game's first (BACKLOG 801).
@@ -68,7 +69,9 @@ On the code as it will go up: this branch with release 5 as it's live (152fdc7d1
 - **Notifications, each kind, sent for real to a stand-in and tapped:** 167 checks; each opens its page.
 - **What a page weighs and how long it takes:** `page-weight.js`, against what's live. The times move from run to run (Tonight was 1 s sooner in one, 3.5 in another); the weights don't.
 - **The golden replays** against what's live: Survivor 49, The Traitors 4 and The Challenge 41, 74 games, 9,548 reads, every one the same.
-- **The unit set** (4,350), the types and the lint.
+- **Joined with 5.1 to 5.3 (5:20 PM):** the unit set (4,413), the types and the lint again; every address under `/api` that a screen, a check or a tool names, against the routes that are
+  there (none is missing); and `dead-code.js` before the join and after. It found the second way into the leak above: fourteen moves answered with the whole game
+  (`saved` in `api-route.ts` now, and a test that no route does it again).
 
 ## Not tried
 

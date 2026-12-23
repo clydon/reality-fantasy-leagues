@@ -7,6 +7,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { forwardOld, OLD_PAGES } = jiti("../src/lib/old-addresses.ts");
 const { isNewDesignRoute } = jiti("../src/new/routes.ts");
+const { saved } = jiti("../src/lib/server/api-route.ts");
 
 const S = "2f7c1e9a-0000-4000-8000-000000000001", S2 = "2f7c1e9a-0000-4000-8000-000000000002";
 const A = "aaaaaaaa-0000-4000-8000-000000000001", B = "aaaaaaaa-0000-4000-8000-000000000002";
@@ -93,4 +94,23 @@ test("every old address goes to a page of this design, whoever asks", () => {
 test("no page of the app has an old address any more", () => {
   const app = path.join(__dirname, "..", "src", "app");
   for (const page of [...OLD_PAGES, "dashboard"]) assert.ok(!fs.existsSync(path.join(app, page)), `src/app/${page} would never be reached: next.config.ts sends /${page} on`);
+});
+
+// The older design took the whole game as a move's answer, and the results in it with it (it went on until its routes did, December 2026).
+test("a move answers that it's saved, and never the game", async () => {
+  const ask = (from) => saved(new Request("http://x/api/leagues/a/team", { method: "POST", headers: from ? { referer: from } : {} }));
+  for (const from of [null, `http://x/show/${S}/games`, "http://x/", "http://x/home", "about:blank", "nonsense"]) {
+    const r = ask(from);
+    assert.equal(r.status, 200, String(from));
+    assert.deepEqual(await r.json(), { ok: true });
+  }
+  // A page of the older design still open would take that for its game: it's told instead.
+  for (const from of ["http://x/lineup", "http://x/pick?league=1", "http://x/setup/players"]) {
+    const r = ask(from);
+    assert.equal(r.status, 409, from);
+    assert.match((await r.json()).error, /^Saved\. .*Reload the page/);
+  }
+  const under = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? under(path.join(d, e.name)) : [path.join(d, e.name)]));
+  for (const f of under(path.join(__dirname, "..", "src", "app", "api")))
+    assert.doesNotMatch(fs.readFileSync(f, "utf8"), /\.json\(\s*(state|s|(rows\[0\]|league|row)\.state)\s*[,)]/, `${f} answers with a whole game`);
 });
