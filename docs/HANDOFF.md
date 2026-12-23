@@ -370,6 +370,9 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **The whole app as two people** (2026-12-23, branch `persona-pass`, folder rfl-redesign, cut from release-5 at 457a30afe): scored and ranked in [PERSONA-PASS.md](PERSONA-PASS.md), story
+  https://claude.ai/artifact/7e5hrbdLrCcmCvqMuzigYf. Small fixes, and one that's more than small: the own-pace reveal plays every slide Replay does (`catchUpRevealMany`'s `night`). No migration; CARDS_FORMAT 37. Not
+  merged or released. **Next:** the user's order for BACKLOG 700 to 709.
 - **Release 5, joined with everything since** (2026-12-23, branch `release-5`, folder rfl-nba): the redesign's part 21, a sport's auction (291759dd8); the sports redesign's live test of two real games (8bf54aa04); and
   release-4.1, with GitHub's master, Channels, catching up, results looked up by themselves, the calls' odds and Play alone (24bafe3bd). The reveal is one story of several episodes with every kind of game's slide in it
   (`check-run-slides.js`). What git joined by itself and wrongly is in the merges' messages and 20ff28d35. CARDS_FORMAT 36; migrations 0488, 0496 and 0497; kept reads: home, games, a game, others' games, the sports week and
