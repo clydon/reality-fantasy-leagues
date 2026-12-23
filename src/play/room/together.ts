@@ -474,7 +474,8 @@ export class Together extends Alone {
   private readonly sent = new Set<string>();
   /** Nobody can hear this phone. */
   get dark() {
-    return this.link.way !== "in";
+    // The phone often knows before the line does.
+    return this.link.way !== "in" || (typeof navigator !== "undefined" && navigator.onLine === false);
   }
   hold() {
     // The room's clock runs, whoever's finger is on it.

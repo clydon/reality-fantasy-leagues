@@ -37,8 +37,10 @@ const mine = () => {
   const page = await serve({ port: inner, dir, rooms: true });
   // One address for both, so there's one thing to type and one thing for the firewall to be asked about.
   const theirs = (url) => /^\/(open|look\/|r\/)/.test(url);
+  // Its own host to the rooms: wrangler takes a page at the same address as itself for one of its own, and says it came from somewhere else. And a browser doesn't say where a page is when it asks its own address.
+  const heads = (q) => (theirs(q.url) ? { origin: at, ...q.headers, host: `127.0.0.1:${worker}` } : q.headers);
   const front = http.createServer((q, res) => {
-    const to = http.request({ host: "127.0.0.1", port: theirs(q.url) ? worker : inner, path: q.url, method: q.method, headers: q.headers }, (a) => {
+    const to = http.request({ host: "127.0.0.1", port: theirs(q.url) ? worker : inner, path: q.url, method: q.method, headers: heads(q) }, (a) => {
       res.writeHead(a.statusCode, a.headers);
       a.pipe(res);
     });
@@ -47,7 +49,7 @@ const mine = () => {
   });
   front.on("upgrade", (q, socket, head) => {
     const to = net.connect(worker, "127.0.0.1", () => {
-      to.write(`${q.method} ${q.url} HTTP/1.1\r\n${Object.entries(q.headers).map(([k, v]) => `${k}: ${v}`).join("\r\n")}\r\n\r\n`);
+      to.write(`${q.method} ${q.url} HTTP/1.1\r\n${Object.entries(heads(q)).map(([k, v]) => `${k}: ${v}`).join("\r\n")}\r\n\r\n`);
       if (head.length) to.write(head);
       socket.pipe(to).pipe(socket);
     });

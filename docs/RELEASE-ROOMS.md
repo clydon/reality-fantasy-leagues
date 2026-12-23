@@ -77,7 +77,13 @@ From this folder. Steps 1 to 4 change nothing anybody can see.
 | `room-load.js` | 25 phones through a night over WebSockets; the room's own work, for 25 and 100 |
 | `check-play-alone.js` | Playing alone, as before |
 
-RESULTS
+**Last run, 2026-12-23, midday, on this branch:** tsc and eslint clean on what changed. `rooms.test.js` 23 of 23, `rooms-night.test.js` 6 of 6. `check-rooms.js` 50 of 50.
+`check-rooms-page.js` 150 of 151: the one was the check asking for "No signal" half a second before a silent line is known to be dead (seven seconds; at once where the phone says it's offline),
+and its part run again was 15 of 15. `check-play-release.sh` all right. `check-play-alone.js` right in every part: one stopped when Chrome refused a port this PC picked at random, and was run again.
+The whole unit set, 4,393: 4,385 pass, 7 skipped, and one fails on this folder's own database, which is a migration behind (`cards.test.js`, "column seen_at does not exist"); nothing here touches it.
+The Wi-Fi command was tried from this PC over its network address, two browsers, ESPN's own feed: the lobby, trivia, a question. **Not yet from a phone.**
+
+`golden.js`, `blind.js` and the rehearsal weren't run: nothing here touches the app's engine, a rulebook or a result.
 
 ## Not checked
 

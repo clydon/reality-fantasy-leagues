@@ -562,7 +562,7 @@ RUN.tunnel = async (T) => {
   await tap(p, "[data-mid-answer]");
   await wait(700);
   ok(await there(p, '[data-play="mine"]'), "dead-zone: the tap lands as it always does");
-  for (let i = 0; i < 16 && !/No signal/.test(await text(p, "[data-ask]")); i++) await wait(500);
+  for (let i = 0; i < 24 && !/No signal/.test(await text(p, "[data-ask]")); i++) await wait(500);
   ok(/No signal. It’ll count/.test(await text(p, "[data-ask]")), "and says so, small", await text(p, "[data-ask]"));
   await shot(p, "tunnel-tap");
   await p.locator("[data-say]").fill("In a tunnel");
