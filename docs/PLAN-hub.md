@@ -190,7 +190,8 @@ Decided while building:
   game ("Pistons at Thunder, by 8 PM"): "Who wins?" alone would be asked of whatever is on the page.
 - **The page order:** a game that's on leads, before a show that is. One today is up four hours before it starts.
 - **Showing a score never moves the page.** It can stop being what can't wait; the page stays where it was tapped.
-- **A first visit** waits for my sport's reads 1.5 s at most ("Loading your couch"), for someone who follows one: they can hold what it opens on.
+- **A first visit** waits for my sport's reads 1.5 s at most ("Loading your couch"), for someone who follows one: they can hold what it opens on
+  (only where the home read couldn't bring them: "The first visit", below).
   Later visits have them from the phone. A day's first visit starts from yesterday's schedule, which has nearly all of today.
 - **Only sports:** Channels, not today's Home, as long as something's on in the days ahead.
 - **Only football is said in weeks;** the rest by the day. A line in points is said ("Lions favored by 3"), a price isn't ("Lions favored").
@@ -210,8 +211,7 @@ Measured (a production build on this PC, busy, the database 28 ms away):
   worked out from now stands apart from the page a thumb draws again (`channels.tsx` Channels and Page): with my sport's reads in the same part it
   had been 60 to 120.
 - **A phone that's never been here:** 1.2 to 1.4 s with no sport, as before (8 calls); 2.1 s for someone who follows a team (15 calls), who waits for
-  it. Every visit after: 0.33 to 0.47 s from the phone, with or without. To bring that first one down, the home read would have to carry my
-  teams (their follows are one small query it already half makes), so the week is asked beside it, not after.
+  it. Every visit after: 0.33 to 0.47 s from the phone, with or without. (That first one since: "The first visit", below.)
 
 Checks: `check-hub-sport.js` (new: puts the real NFL week up as it stood at three moments, and tonight's), with `espn-at.js` (new: the real ESPN as it
 stood at a world's minute, which `hub-i-world.js` now follows teams on), `check-hub-channels.js`, `check-couch-talk.js`, the unit set. Looked at on
@@ -224,3 +224,58 @@ league. Left: the bar stands lower on a channel whose fifth line is empty (slice
 empty before a game with no line on it.
 **Left:** the league's marks are the couch's own pictures: without them, our letters. A channel for a tour (golf, tennis, racing) is only its due
 move. Not tried on a real phone.
+
+## The first visit (2026-12-22, branch `hub`)
+
+A phone with nothing kept (a new one, or one three days away, or after something was hidden again) asked for my sport three times in a row: the home
+read, then my teams, then their week. On a slow phone the 1.5 s ran out first, so Home opened on a show with my team's game on, and the teams were
+pushed into the row after. Someone who follows two teams saw the wrong channel first on 18 visits of 18.
+
+- **The home read brings what the page asks next** (`lib/server/sports/first.ts`), when a phone on Channels with none of its sport says so (`?first=`):
+  my teams, their leagues' nine days, each league's now, the couch's team pictures. Each is its own route's answer, by the same code, and `data.ts
+  readHome` puts it where its own hook looks, so nothing else about the page knows. It's read beside the home read's other steps: no trip in a row more.
+  Today's Home asks and is answered as it was; someone on Channels with no sport says `first` too, and is answered as ever. No kept read's shape
+  changed.
+- **Only what's in hand.** The days and calendars as the sports cache has them, whatever their age, in one query; ESPN is never asked. From the first
+  day a league has none kept for, its games are left out and it says so, and the phone asks for them behind the page.
+- **Never a score in it, for anyone** (`tests/hub-first-visit.test.js`): someone who shows them is told their score's on its way ("On now, on CBS")
+  instead of being offered it.
+- **A team whose game isn't in hand is a channel all the same** (`Sports.coming`): its name in its own colour, the line's room and the bar's held. The two
+  teams' colours come in over it. A team on its week off too, so it no longer drops into the row late. Not in the playoffs, where one with nothing
+  coming is out.
+- **The page is made when it goes up,** not behind "Loading your couch": React drew the channel it had been made with first, and changed it a second later.
+- **On a first visit it stays as it went up.** What only then arrives (a score shown on another phone, ESPN's newer word) changes what's said, never the
+  row or what's open. An over game I may be told is already in the place it will be in.
+- **What was drawn before the first view and needn't be:** the page under the fold (half of all its elements), now made just after; and a clock formatter
+  made anew for each game of the week, twice, each time the page was worked out (`hide.ts clockOf`: every sports screen's).
+- **Turned on in Settings,** the switch asks for all this there and then, so it's here by the time they're back on Home.
+
+Measured on production builds in turns (old, new, new, old, old, new; three visits each a turn, medians; the database 28 ms away; this PC at 99%, so
+against each other only). `first-visit.js` (new) on the G3 Sunday, the Patriots on, the Bruins' game the night before:
+
+| | Two teams in two leagues, three shows | No team |
+|---|---|---|
+| The page there: nothing slowed, nothing cached (slice 4's way) | 2.35 → **1.58 s** | 1.50 → 1.40 s |
+| The page there: the CPU slowed 4 times, a phone's network, the app's files on it | 6.1 → **3.4 s** | 3.3 → 3.1 s |
+| Everything in place, the same two ways | 2.6 → 2.2 s · 7.2 → 4.3 s | 1.9 → 1.8 s · 4.3 → 4.0 s |
+| Asks one after another before the page · in all | 3 → **1** · 4 → 2 | 1 · 2, as before |
+| Calls · their bytes (the home read's) | 8 → 4 · 12.2 → 10.7 KB (2.8 → 7.6) | 3 · 4.5 KB (2.6), as before |
+| Queries · the server's CPU | 149 → 127 · 328 → 297 ms | 89, as before · 171 → 140 ms |
+| The first channel drawn is the one the rules put first | 0 of 18 → **18 of 18** | 18 of 18 both |
+| The row, the picture or a mark changed after | on every visit → never | never |
+
+By the live server's price (`screen-cost.js`: trips in a row x 16 ms + CPU here x 3.2) the home read is about 350 ms with it or without, no trip deeper; what
+it stands in for came to about 230 ms more (the week 100, each league's now 30, the pictures 50, my teams).
+
+Checks, on that production build: `check-hub-sport.js` (a new part, `first`: up on the home read alone, holding scores or not; no days kept; no sport; the
+switch off), `check-hub-channels.js`, `check-tonight-homes.js`; `tests/hub-first-visit.test.js` (new), `tests/hub-channels.test.js` and the unit tests near
+it. The two dates' helpers that changed answer as they did over 63 slates of 7 real calendars, 27,000 days and 36,000 times in six zones. Looked at: a
+team's page while its game is on the way, at 844 and 664 tall: nothing under the name moves when it lands. And the way it will first be met (today's
+Home, Settings, the switch, back): up in 0.4 s on the game that's on, 3 of 3. With no day of a league kept for anyone, the page opens on a show and stays
+there when the game lands: that's the rule above, not a miss. Not tried on a real phone.
+
+**Tried and dropped:** the home read asked on its own on a phone that remembers its couch (first view 0.1 s sooner, everything else 0.3 s later: the
+couch's read shares its work); asking it beside the couch's (no sooner: one core).
+**Left:** `/api/sports/mine` is still asked by Channels for one thing, the real game each of my sports games is on; a move that said it itself would save
+that read on every visit. Showing a whole league's scores tells the server a game at a time, each after the one before, and asks for all the scores again
+each time (`scores.tsx showScores`): a dozen on a Sunday. A league I follow alone, with none of its days in hand, is a plain colour and then its games.

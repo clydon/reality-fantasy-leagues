@@ -189,6 +189,8 @@ export function slateEpisodes(calendar: LeagueCalendar, stage: SlateStage, caden
     if (cadence === "day") eps = days.map((d, i) => ({ n: i + 1, from: d, to: d, label: episodeLabel("day", i + 1, d), detail: null, games: [] }));
     else {
       for (const d of days) {
+        // (In order, so one inside the week that's open is that week's: a season is 170 days and 26 Mondays.)
+        if (eps.length && d <= eps[eps.length - 1].to) continue;
         const mon = mondayOf(d);
         if (eps.at(-1)?.from !== mon) eps.push({ n: eps.length + 1, from: mon, to: addDays(mon, 6), label: episodeLabel("week", eps.length + 1, mon), detail: null, games: [] });
       }
