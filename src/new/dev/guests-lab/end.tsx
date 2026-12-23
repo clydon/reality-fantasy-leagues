@@ -3,7 +3,7 @@
 // The end of a guest's night (docs/design-round/guests-shape.md): who won, on every phone at once; then your night, drawn from your own
 // calls; then the one offer, the hub's own page with your animal already on it and three seats beside it. Local development only.
 import { useMemo, useState, type CSSProperties } from "react";
-import { ChevronRight, Plus } from "lucide-react";
+import { CalendarPlus, ChevronRight, Plus } from "lucide-react";
 import type { NightRow, PointCall } from "@/lib/sports/call-points";
 import { colourField } from "../../sports/team-field";
 import { Pet } from "./pet";
@@ -142,7 +142,7 @@ function YourNight({ night, room, calls, me }: { night: Night; room: Guest[]; ca
 interface Channel {
   id: string;
   /** This room, again: who's said they're in, and its letters. */
-  room?: { code: string; in: string[]; of: number };
+  room?: { code: string; in: string[] };
   lines: string[];
   head: string;
   act: string;
@@ -154,7 +154,7 @@ interface Channel {
   time?: string;
 }
 /** What's on after tonight. The team's next game is ESPN's schedule; the shows' pictures are the hub lab's (local, never in the repo). */
-const AGAIN: Channel = { id: "again", lines: ["Rams at Seahawks"], head: "Friday night", time: "8:15", act: "I’m in", line: "KQRM opens again on Friday", poster: null, teams: [{ abbr: "LAR", short: "Rams", color: "#003594" }, { abbr: "SEA", short: "Seahawks", color: "#69be28" }], room: { code: "KQRM", in: ["g:sam", "g:priya", "g:mo", "g:dee", "g:kit", "g:jo", "g:bea", "g:al"], of: 25 } };
+const AGAIN: Channel = { id: "again", lines: ["Rams at Seahawks"], head: "Friday night", time: "8:15", act: "I’m in", line: "KQRM opens again on Friday", poster: null, teams: [{ abbr: "LAR", short: "Rams", color: "#003594" }, { abbr: "SEA", short: "Seahawks", color: "#69be28" }], room: { code: "KQRM", in: ["g:sam", "g:priya", "g:mo", "g:dee", "g:kit", "g:jo", "g:bea", "g:al"] } };
 const ALONE: Channel[] = [
   { id: "rams", lines: ["Rams at Seahawks"], head: "Friday night", time: "8:15", act: "Start it", line: "Same as tonight, for your friends", poster: null, teams: [{ abbr: "LAR", short: "Rams", color: "#003594" }, { abbr: "SEA", short: "Seahawks", color: "#69be28" }] },
   { id: "survivor", lines: ["Survivor"], head: "Wednesdays at 8 PM", act: "Start it", line: "Who goes home, every week", poster: "/test-art/guests/survivor-poster.jpg", art: "/test-art/guests/survivor-back.jpg", cut: { src: "/test-art/hub-j/survivor.webp", far: "/test-art/hub-j/survivor-far.webp", x: 0.5, top: 0.124, behind: true } },
@@ -236,10 +236,10 @@ export function Offer({ joined, start, again = false, inAlready = false }: { joi
         <Picture key={c.id} c={c} dir={sel.dir} />
       </div>
       <span aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(6,8,12,.4),transparent_16%,transparent_34%,rgba(6,8,12,.55)_56%,rgba(6,8,12,.8)_74%,rgba(6,8,12,.7))]" />
-      <h2 className="gl-22 absolute left-4 top-9 font-bold leading-tight">{c.room ? "Same again?" : joined ? "It’s yours. Now fill it" : "Now with your own people"}</h2>
+      <h2 className="gl-22 absolute left-4 top-9 font-bold leading-tight">{c.room ? (going ? "See you Friday" : "Same again?") : joined ? "It’s yours. Now fill it" : "Now with your own people"}</h2>
       {!joined && (
         <button type="button" className="nd-press absolute right-4 top-6 flex h-11 items-center text-row font-bold underline underline-offset-4">
-          Not now
+          {c.room && going ? "Done" : "Not now"}
         </button>
       )}
       <div key={c.id} className={`px-4 ${sel.dir ? "gl-slide" : ""}`} style={{ "--gl-dx": `${sel.dir * 26}px` } as CSSProperties}>
@@ -260,7 +260,7 @@ export function Offer({ joined, start, again = false, inAlready = false }: { joi
                   </span>
                 ))}
               </span>
-              <span className="ml-1 min-w-0 text-row font-semibold leading-tight text-white/90">{going ? `You and ${c.room.in.length} more are in` : `${c.room.in.length} of the ${c.room.of} are in`}</span>
+              <span className="ml-1 min-w-0 text-row font-semibold leading-tight text-white/90">{going ? `You and ${c.room.in.length} more are in` : `${c.room.in.length} people are in`}</span>
             </>
           ) : (
             <>
@@ -275,7 +275,9 @@ export function Offer({ joined, start, again = false, inAlready = false }: { joi
       </div>
       <div className="mt-4 px-4">
         {c.room && going ? (
-          <p data-in className="gl-in flex min-h-[66px] items-center border-t-[3px] border-white bg-white/[.14] px-4 text-body font-bold leading-snug">You&rsquo;re in. Open gameyourshow.com/{c.room.code} on Friday.</p>
+          <div data-in className="gl-in">
+            <Bar title="Put it in my calendar" line={`Friday, 8:15 PM, gameyourshow.com/${c.room.code}`} end={<CalendarPlus className="size-6" aria-hidden />} data="calendar" />
+          </div>
         ) : (
         <Bar onClick={c.room ? () => setGoing(true) : undefined} title={joined ? "Text your friends" : c.act} line={joined ? "They open it and pick" : c.line} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} data={joined ? "send" : c.room ? "again" : "start"} />
         )}

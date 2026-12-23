@@ -85,7 +85,7 @@ export const HOST = "g:sam";
 /** A room of strangers on tonight's game: each by their animal alone, you by "You"; and, while it's quiet, computer players. */
 export function strangersOf(n: number, bots = 0): Guest[] {
   const people = roomOf(n).map((g) => ({ ...g, name: g.you ? g.name : lookOf(g.id).animal.replace("-", " ").replace(/^./, (x) => x.toUpperCase()) }));
-  return [...people, ...Array.from({ length: bots }, (_, i): Guest => ({ id: `bot:${i}`, name: ["Ada", "Max", "Ivy", "Rex", "Joy", "Gus"][i], side: i % 2 ? 1 : 0 }))];
+  return [...people, ...Array.from({ length: bots }, (_, i): Guest => ({ id: `bot:${i}`, name: ["Ada", "Max", "Ivy", "Rex", "Joy", "Gus", "Bix"][i], side: i % 2 ? 1 : 0 }))];
 }
 
 /** Everyone's answers to the night's calls, as the app keeps them. A crowd leans to the likelier answer, and one in eight sits a call out. */

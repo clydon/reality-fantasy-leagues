@@ -14,15 +14,15 @@ const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)
 const has = (k) => process.argv.includes(`--${k}`);
 
 const FRAMES = (
-  "name-14 name-14-667 bad-14 account-14 slow-14 bare-14 late-61 full-250 lobby-4 lobby-12 lobby-25 lobby-100 lobby-100-667 said-4 said-25 said-61 said-100 said-100-667 count-61 " +
+  "lobby-4 lobby-12 lobby-25 lobby-100 lobby-100-667 said-4 said-25 said-61 said-100 said-100-667 count-61 " +
   "call-ask-61-k6 call-ask-61-k6-667 mine-61-k6 closed-4-k6 closed-12-k6 closed-61-k6 closed-100-k6 result-61-k6 result-61-k1 result-4-k6 back-61 lost-61-k6 talk-61 talk-inside-61 talk-sent-61 " +
-  "table-4-k8 table-12-k8 table-25-k8 table-100-k8 make-61 make-any-61 host-25 host-25-667 host-play-61-k6 people-61 ending-61 line-61 someone-61 burst-61 big-25 " +
+  "table-4-k8 table-12-k8 table-25-k8 table-100-k8 host-25 host-25-667 host-play-61-k6 people-61 ending-61 line-61 someone-61 burst-61 " +
   "podium-4 podium-12 podium-61 podium-100 podium-61-667 night-61-whole offer-61-c0 offer-61-c1 offer-61-c2 offer-61-c3 offer-61-c1-667 yes-61-c1 end-61-whole " +
   "text-6 ask-6 ask-6-667 early-6-whole turning-6 behind-6 picked-6 picked-6-667 picked-inside-6 later-6 taken-6 email-6 mailed-6 saved-6 saved-6-667 saved-solo-6 watched-6 right-6-whole right-6-667 wrong-6-whole season-6 for-one-6 for-any-6 " +
   "seat-6 asked-6-whole seated-6-whole let-in-6 full-draft-6 full-draft-6-667 beside-6-whole backing-6 " +
-  "front-12 front-12-667 front-new-12 front-code-12 front-quiet-12 root-12-whole tonight-12-whole mine-12-h1 mine-12 mine-12-667 mine-guest-12 mine-changed-12 mine-tools-12-h6 now-12 now-12-667 now-landing-12 now-quiet-12 been-14 new-14 again-12 again-in-12 reopens-12 gone-12"
+  "front-12 front-12-667 front-new-12 front-code-12 front-code-12-667 front-code-new-12 front-bad-12 front-wrong-12 front-full-12 front-early-12 audience-12 front-quiet-12 front-few-12 front-pick-12 root-12-whole tonight-12-whole tonight-12 tonight-wed-12-whole tonight-host-12-whole find-show-12 find-later-12 find-none-12-whole find-team-12 mine-show-12-h9 mine-12-h1 mine-12 mine-12-667 mine-guest-12 mine-changed-12 mine-far-12 mine-tools-12-h6 mine-tools-12-h6-667 now-12 now-12-667 now-landing-12 now-quiet-12-h1 now-quiet-12-h2 now-quiet-12-h4 now-replay-12 again-12 again-in-12 reopens-12 gone-12"
 ).split(" ");
-const KNOWN = ["front-new", "front-code", "front-quiet", "mine-guest", "mine-changed", "mine-tools", "now-landing", "now-quiet", "again-in", "call-ask", "picked-inside", "saved-solo", "for-one", "for-any", "let-in", "full-draft", "talk-inside", "talk-sent", "host-play", "host-count", "make-any"];
+const KNOWN = ["front-new", "front-code-new", "front-code", "front-bad", "front-wrong", "front-full", "front-early", "front-quiet", "front-few", "front-pick", "tonight-wed", "tonight-host", "find-show", "find-later", "find-none", "find-team", "mine-show", "mine-guest", "mine-changed", "mine-far", "mine-tools", "now-landing", "now-quiet", "now-replay", "again-in", "call-ask", "picked-inside", "saved-solo", "for-one", "for-any", "let-in", "full-draft", "talk-inside", "talk-sent", "host-play", "host-count", "make-any"];
 
 function parse(name) {
   const f = KNOWN.find((k) => name.startsWith(k + "-")) ?? name.split("-")[0];
@@ -33,7 +33,6 @@ function parse(name) {
     else if (/^h\d/.test(x)) o.here = x.slice(1);
     else if (x === "667") o.h = 667;
     else if (x === "whole") o.whole = true;
-  if (f === "big") Object.assign(o, { w: 1280, h: 720 });
   if (f === "card") Object.assign(o, { w: 1200, h: 630 });
   return o;
 }
@@ -72,14 +71,18 @@ const look = () => {
 const wait = (p, ms) => p.waitForTimeout(ms);
 const FILMS = {
   // The address to playing: an animal, Play, in with whoever's there, the first question answered.
-  door: { url: "/welcome/guests-lab?f=front&n=12&play=1", run: async (p, t) => { await wait(p, 700); await t.tap("[data-pet]", { beat: 260 }); await wait(p, 420); await t.tap("[data-pet]", { beat: 160 }); await wait(p, 420); await t.tap("[data-pet]", { beat: 160 }); await wait(p, 600); await t.tap('[data-bar="play"]'); await p.evaluate(() => window.__thumb(-60, -60)); await wait(p, 9200); } },
+  door: { url: "/welcome/guests-lab?f=front&n=12&play=1", run: async (p, t) => { await wait(p, 1000); await t.tap("[data-me]", { beat: 260 }); await wait(p, 900); await t.tap('[data-animal="tiger"]', { beat: 260 }); await wait(p, 800); await t.tap('[data-on="dal-lar"]'); await p.evaluate(() => window.__thumb(-60, -60)); await wait(p, 9200); } },
+  // Told four letters: typed, found before anything's tapped, played.
+  code: { url: "/welcome/guests-lab?f=front&n=12&play=1", run: async (p, t) => { await wait(p, 900); await t.tap("[data-code-box]", { beat: 260 }); await p.focus("[data-code-box]"); for (const x of "kqrm") { await p.keyboard.type(x); await wait(p, 330); } await wait(p, 1500); await t.tap('[data-bar="play"]'); await p.evaluate(() => window.__thumb(-60, -60)); await wait(p, 5600); } },
   // A room of your own in two taps, and people coming into it.
-  startone: { url: "/welcome/guests-lab?f=front&n=12&play=1", run: async (p, t) => { await wait(p, 700); await t.tap('[data-bar="start-one"]'); await wait(p, 900); await t.tap('[data-watching="dal-lar"]'); await p.evaluate(() => window.__thumb(-60, -60)); await wait(p, 9000); } },
+  startone: { url: "/welcome/guests-lab?f=front&n=12&play=1", run: async (p, t) => { await wait(p, 700); await t.tap('[data-bar="start-one"]'); await wait(p, 900); await p.mouse.move(195, 500); for (let i = 0; i < 34; i++) { await p.mouse.wheel(0, 24); await wait(p, 16); } await wait(p, 500); for (let i = 0; i < 20; i++) { await p.mouse.wheel(0, -42); await wait(p, 16); } await wait(p, 300); await t.tap('[data-watching="dal-lar"]'); await p.evaluate(() => window.__thumb(-60, -60)); await wait(p, 9000); } },
+  // A show for a room: found by typing, and it's on within the hour.
+  startshow: { url: "/welcome/guests-lab?f=tonight-wed&n=12&play=1", run: async (p, t) => { await wait(p, 900); await t.tap("[data-find]"); await p.keyboard.type("surv", { delay: 130 }); await wait(p, 900); await t.tap('[data-show="Survivor"]'); await p.evaluate(() => window.__thumb(-60, -60)); await wait(p, 6000); } },
   // The toy: whoever's waiting stands on each other.
   toy: { url: "/welcome/guests-lab?f=mine-guest&n=12", run: async (p, t) => { await wait(p, 600); for (const id of ["g:priya", "g:you", "g:mo", "g:kit"]) { await t.tap('[data-tap="' + id + '"]', { beat: 260 }); await wait(p, 620); } await t.tap('[data-side="DAL"]'); await wait(p, 1400); } },
   toyall: { url: "/welcome/guests-lab?f=mine-guest&n=12&play=1", run: async (p, t) => { await wait(p, 6200); await t.tap('[data-tap="g:mo"]', { beat: 260 }); await wait(p, 2600); await t.tap('[data-tap="g:you"]', { beat: 260 }); await wait(p, 1000); await t.tap('[data-side="LAR"]'); await wait(p, 1500); } },
   // Arriving: the name, Join, everyone landing round you, the warm-up answered.
-  arrive: { url: "/welcome/guests-lab?f=name&n=25&play=1", run: async (p, t) => { await wait(p, 900); await t.tap('[data-bar="join"]'); await wait(p, 2400); await t.tap('[data-side="LAR"]'); await wait(p, 3200); } },
+  arrive: { url: "/welcome/guests-lab?f=lobby&n=25&play=1", run: async (p, t) => { await wait(p, 5000); await t.tap('[data-side="LAR"]'); await wait(p, 3200); } },
   arrive100: { url: "/welcome/guests-lab?f=lobby&n=100&play=1", run: async (p, t) => { await wait(p, 4600); await t.tap('[data-side="DAL"]'); await wait(p, 3400); } },
   // The host's yellow, the count, the two fields parting on the game.
   start: { url: "/welcome/guests-lab?f=host&n=25&play=1", run: async (p, t) => { await wait(p, 700); await t.tap('[data-bar="start"]'); await wait(p, 250); await p.evaluate(() => window.__thumb(-60, -60)); await wait(p, 4700); } },
@@ -118,7 +121,8 @@ const FILMS = {
         const x = f.frames[Math.min(f.frames.length - 1, Math.round(((i + 0.5) / 10) * f.frames.length))];
         fs.writeFileSync(path.join(OUT, `${name}-at${i}.jpg`), x.jpg);
       }
-      await f.cut(path.join(OUT, `${name}.webm`));
+      // The first quarter second is the page being set to the film's size.
+      await f.cut(path.join(OUT, `${name}.webm`), { from: 260 });
       console.log("film", name, f.frames.length);
       await close();
     }
@@ -136,7 +140,7 @@ const FILMS = {
       await page.waitForSelector("[data-ready]", { state: "attached", timeout: 60_000 });
       await page.waitForTimeout(1300);
       // A long page's pieces come in as they're scrolled to.
-      if (o.whole) await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 70)); } scrollTo(0, 0); });
+      if (o.whole) await page.evaluate(async () => { document.querySelector("[data-find-bar]")?.style.setProperty("position", "relative"); for (let y = 0; y < document.body.scrollHeight; y += 500) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 70)); } scrollTo(0, 0); });
       const said = await page.evaluate(look);
       await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: !!o.whole });
       console.log(name, said.length ? `\n   ${said.join("\n   ")}` : "ok");

@@ -3,9 +3,9 @@
 // The guests round's lab (docs/design-round/guests-shape.md): the watch party's door from the link to the end, on a real game's plays and the
 // app's own calls and points, with a made-up room. Local development only; nothing here is kept or sent.
 //   /welcome/guests-lab?f=<frame>&n=4|12|25|61|100[&play=1][&k=<which call>]
-//   the door        front front-new front-code front-quiet root · tonight · mine mine-guest mine-changed mine-tools mine-hidden · now now-quiet now-landing · been new · again again-in reopens gone
-//   the party   name bad account slow late full lobby said count · ask mine closed result back talk talk-inside talk-sent table
-//   the host    make make-any host host-count host-play people ending line someone burst big
+//   the door        front front-new front-code front-quiet front-few front-pick root · tonight tonight-wed tonight-host find-show find-later find-none find-team mine-show · tonight · mine mine-guest mine-changed mine-tools mine-hidden · now now-quiet now-replay now-landing · front-bad front-wrong front-full front-early audience · again again-in reopens gone
+//   the party   lobby said count · ask mine closed result back talk talk-inside talk-sent table
+//   the host    host host-count host-play people ending line someone burst
 //   a game's link   text card ask early turning behind picked picked-inside later taken solo · email mailed saved saved-solo watched right wrong season · for-one for-any
 //   a draft         seat asked seated let-in full-draft beside backing
 //   the end     podium night offer yes end (the whole page) [&c=0..3: which channel]
@@ -16,15 +16,13 @@ import { MotionConfig } from "motion/react";
 import { Sheet } from "../../ui/sheet";
 import { Landing } from "../../welcome/landing";
 import { End, Offer, Podium } from "./end";
-import { Front, Gone, Mine, Now, Reopens } from "./front";
-import { Party, type Way } from "./party";
+import { Audience, Front, Gone, Now, Reopens } from "./front";
+import { Lobby } from "./lobby";
 import { AskPage, Card, Email, HowItWent, Invite, Mailed, Saved, Text, Watched, type Ask } from "./ask";
 import { Back, Beside, HasItsPeople, LetIn, Seat, Waiting } from "./draft";
-import { Fields } from "./room";
 import { Play, RoomTable, type Phase } from "./play";
-import { Big, Burst, Line, Make, People, Save, Someone } from "./sheets";
+import { Burst, Line, People, Save, Someone } from "./sheets";
 import { answersOf, lookOf, roomOf, tableAt, type Guest, type Night } from "./night";
-import { QR } from "./qr";
 import "./guests.css";
 
 const CODE = "KQRM";
@@ -43,7 +41,7 @@ export function GuestsLab() {
   const q = useSearchParams();
   const night = useQuery({ queryKey: ["guests-lab"], queryFn: async () => (await fetch("/welcome/guests-lab/night")).json() as Promise<Night>, staleTime: Infinity });
   const n = Math.max(3, Number(q.get("n") ?? 61));
-  const asHost = /^(host|people|someone|burst|big)/.test(q.get("f") ?? "");
+  const asHost = /^(host|people|someone|burst)/.test(q.get("f") ?? "");
   const room = useMemo(() => roomOf(n, asHost), [n, asHost]);
   useFacesOf(room);
   return (
@@ -58,8 +56,6 @@ export function GuestsLab() {
     </MotionConfig>
   );
 }
-
-const WAYS: Record<string, Way> = { name: "name", bad: "bad", account: "account", slow: "slow", late: "late", bare: "bare", been: "been", new: "new", full: "full", lobby: "lobby", said: "said", count: "count" };
 
 const ASKS = ["ask", "early", "turning", "behind", "picked", "later", "taken"];
 /** The season's end for six: who won it, and where she came. */
@@ -104,16 +100,33 @@ function doorPage(f: string, film: boolean, night: Night, room: Guest[], here?: 
     case "front": return front();
     case "front-new": return front({ known: false });
     case "front-code": return front({ typed: "KQRM" });
+    case "front-code-new": return front({ typed: "KQRM", known: false });
+    case "front-bad": return front({ typed: "KQRM", taken: true });
+    case "front-wrong": return front({ typed: "KQRX" });
+    case "front-full": return front({ typed: "BTRX" });
+    case "front-early": return front({ typed: "WRZH" });
+    case "audience": return <Audience night={night} />;
     case "front-quiet": return front({ quiet: true });
-    case "root": return <>{front({ root: true })}<div data-root><Landing signedIn={false} /></div></>;
+    case "front-few": return front({ few: true });
+    case "root": return <>{front()}<div data-root><div className="dark bg-background px-4 pt-14 text-foreground"><h2 className="type-title gl-44 whitespace-nowrap">Or a whole season</h2><p className="gl-20 mt-3 font-semibold leading-snug">Any show or sport, with your own people, for as long as it runs.</p></div><Landing signedIn={false} /></div></>;
+    case "front-pick": return front({ picking: true });
     case "tonight": return front({ at: "tonight" });
-    case "mine": return <Mine night={night} room={room} name="Theo" host film={film} n={here} />;
-    case "mine-guest": return <Mine night={night} room={room} name="Theo" film={film} n={here} />;
-    case "mine-changed": return <Mine night={night} room={room} name="Theo" n={here} changed />;
-    case "mine-tools": return <Mine night={night} room={room} name="Theo" host n={here} tools />;
+    case "tonight-wed": return front({ at: "tonight", wednesday: true });
+    case "tonight-host": return front({ at: "tonight", signed: true });
+    case "find-show": return front({ at: "tonight", wednesday: true, find: "surv" });
+    case "find-later": return front({ at: "tonight", find: "surv" });
+    case "find-none": return front({ at: "tonight", find: "yellowstone" });
+    case "find-team": return front({ at: "tonight", find: "kings" });
+    case "mine-show": return <Lobby night={night} room={room} name="Theo" host n={here} show />;
+    case "mine": return <Lobby night={night} room={room} name="Theo" host film={film} n={here} />;
+    case "mine-guest": return <Lobby night={night} room={room} name="Theo" film={film} n={here} />;
+    case "mine-changed": return <Lobby night={night} room={room} name="Theo" n={here} changed show />;
+    case "mine-far": return <Lobby night={night} room={room} name="Theo" n={here} far />;
+    case "mine-tools": return <Lobby night={night} room={room} name="Theo" host n={here} tools />;
     case "now": return <Now night={night} n={38} film={film} />;
     case "now-landing": return <Now night={night} n={38} still="landing" />;
-    case "now-quiet": return <Now night={night} n={3} bots={5} />;
+    case "now-quiet": return <Now night={night} n={here ?? 4} bots={7 - (here ?? 4)} />;
+    case "now-replay": return <Now night={night} n={1} bots={6} replay />;
     case "again": return <Offer joined={false} start={0} again />;
     case "again-in": return <Offer joined={false} start={0} again inAlready />;
     case "reopens": return <Reopens />;
@@ -128,7 +141,6 @@ function Frame({ night, room }: { night: Night; room: Guest[] }) {
   const film = q.get("play") === "1";
   const calls = useMemo(() => answersOf(night, room), [night, room]);
   const k = Math.min(night.calls.length - 1, Number(q.get("k") ?? 6));
-  const named = room.length <= 12;
   const play = (phase: Phase, more: Partial<Parameters<typeof Play>[0]> = {}) => (
     <div className="relative h-[100svh]">
       <Play night={night} room={room} calls={calls} k={k} phase={phase} code={CODE} {...more} />
@@ -138,11 +150,14 @@ function Frame({ night, room }: { night: Night; room: Guest[] }) {
   if (door) return door;
   const link = linkPage(f, film);
   if (link) return link;
-  if (WAYS[f]) return <Party night={night} room={room} way={WAYS[f]} film={film} named={named} code={CODE} under={<Play night={night} room={room} calls={calls} k={0} at={1} phase="watch" />} />;
   switch (f) {
     case "host":
     case "host-count":
-      return <Party night={night} room={room} way={f === "host" ? "said" : "count"} host film={film} named={named} code={CODE} under={<Play night={night} room={room} calls={calls} k={0} at={1} phase="watch" host />} />;
+      return <Lobby night={night} room={room} host pre answered counting={f === "host-count"} film={film} under={<Play night={night} room={room} calls={calls} k={0} at={1} phase="watch" host code={CODE} />} />;
+    case "lobby":
+    case "said":
+    case "count":
+      return <Lobby night={night} room={room} pre={!film} answered={f !== "lobby"} counting={f === "count"} film={film} />;
     case "call-ask":
       return play("ask");
     case "mine":
@@ -175,16 +190,6 @@ function Frame({ night, room }: { night: Night; room: Guest[] }) {
       );
     case "host-play":
       return play("closed", { host: true });
-    case "make":
-    case "make-any":
-      return (
-        <>
-          <div className="relative h-[100svh] opacity-60">
-            <Fields sides={night.sides} />
-          </div>
-          <Make who={f === "make" ? "friends" : "anyone"} />
-        </>
-      );
     case "people":
       return (
         <>
@@ -220,8 +225,6 @@ function Frame({ night, room }: { night: Night; room: Guest[] }) {
           <Burst />
         </>
       );
-    case "big":
-      return <Big sides={night.sides} room={room} code={CODE} qr={QR} />;
     case "podium":
     case "night":
     case "offer":

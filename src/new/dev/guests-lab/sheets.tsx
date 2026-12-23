@@ -1,15 +1,12 @@
 "use client";
 
-// The guests lab's sheets (docs/design-round/guests-shape.md): saving your name or your pick, making the party, and the few things a host
-// needs when somebody misbehaves; and the card a stream shows. Local development only.
+// The guests lab's sheets (docs/design-round/guests-shape.md): saving your name or your pick, and the few things a host needs when
+// somebody misbehaves. Local development only.
 import { useState, type ReactNode } from "react";
 import { ChevronRight, DoorClosed, EyeOff, Flag, MailCheck, MicOff } from "lucide-react";
-import { ChoiceRow, Panel, Segmented } from "../../settings/controls";
 import { Pet } from "./pet";
 import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
-import type { Side } from "../../sports/live-strip";
-import { Crowd, Fields } from "./room";
 import type { Guest } from "./night";
 
 const field = "flex min-h-[58px] w-full flex-col justify-center rounded-[4px] bg-background px-3.5 outline-1 -outline-offset-1 outline-input focus-within:outline-2 focus-within:outline-foreground";
@@ -88,34 +85,6 @@ export function Save({ state, title, line, name, lead, not = "Not now", open = t
   );
 }
 
-/** Making it: who it's for sets the rest. */
-export function Make({ who: first = "friends" }: { who?: "friends" | "anyone" }) {
-  const [who, setWho] = useState(first);
-  const pub = who === "anyone";
-  const [talk, setTalk] = useState<string | null>(null);
-  const [pace, setPace] = useState<string | null>(null);
-  const pick = (v: "friends" | "anyone") => {
-    setWho(v);
-    setTalk(null);
-    setPace(null);
-  };
-  return (
-    <Sheet open onOpenChange={() => {}} title="Start a watch party" subtitle="Cowboys at Rams, today at 4:25">
-      <div data-make={who}>
-        <Segmented label="Who's it for?" options={[{ id: "friends", title: "My friends", sub: "A link to text" }, { id: "anyone", title: "Anyone", sub: "Four letters to read out" }]} value={who} onPick={pick} attrs={(id) => ({ "data-who": id })} />
-        <Panel className="mt-4 bg-background">
-          <ChoiceRow title="Who can talk" data="talk" label="Who can talk" options={[{ id: "all", title: "Everyone" }, { id: "account", title: "Signed in" }]} value={talk ?? (pub ? "account" : "all")} onPick={setTalk} attrs={(id) => ({ "data-talk": id })} />
-          <ChoiceRow title="Watching" data="pace" label="Watching" options={[{ id: "own", title: "Any time" }, { id: "live", title: "Live, together" }]} value={pace ?? (pub ? "live" : "own")} onPick={setPace} attrs={(id) => ({ "data-pace": id })} />
-        </Panel>
-        <p className="mt-3 text-body-small text-muted-foreground">{pub ? "Up to 250 people. Football only for now." : "Up to 250 people."}</p>
-        <Btn tone="must" wide className="mt-4 !h-[56px]">
-          Make it
-        </Btn>
-      </div>
-    </Sheet>
-  );
-}
-
 /** One of them, from the host's list: quieter first, then out. */
 export function Someone({ g }: { g: Guest }) {
   const row = "nd-press flex min-h-[64px] w-full items-center gap-3.5 border-t border-border py-2 text-left first:border-t-0";
@@ -132,7 +101,7 @@ export function Someone({ g }: { g: Guest }) {
         <button type="button" className={row}>
           <DoorClosed className="size-6 flex-none text-live" aria-hidden />
           <span className="min-w-0 flex-1">
-            <b className="block text-body font-bold text-live">Take them out</b>
+            <b className="block text-body font-bold text-live">Remove them</b>
             <span className="block text-body-small text-muted-foreground">For the night. Coming back needs your yes</span>
           </span>
         </button>
@@ -144,7 +113,7 @@ export function Someone({ g }: { g: Guest }) {
 /** Everyone, from the host's chair; ending it is last. */
 export function People({ room, ending = false }: { room: Guest[]; ending?: boolean }) {
   return (
-    <Sheet open onOpenChange={() => {}} title={`${room.length} here`} subtitle="Tap someone to quiet them or take them out" foot={ending ? (
+    <Sheet open onOpenChange={() => {}} title={`${room.length} here`} subtitle="Tap someone to quiet or remove them" foot={ending ? (
       <div data-ending>
         <p className="text-body font-bold">End it for all {room.length}?</p>
         <p className="text-body-small text-muted-foreground">Everyone gets the table as it stands.</p>
@@ -209,26 +178,5 @@ export function Burst() {
         <Btn wide>Let them in</Btn>
       </div>
     </Sheet>
-  );
-}
-
-/** What the stream shows, on a second screen or in a corner of it: where to go, and who's come. */
-export function Big({ sides, room, code, qr }: { sides: Side[]; room: Guest[]; code: string; qr: { n: number; d: string } }) {
-  return (
-    <main data-big className="dark fixed inset-0 isolate z-[90] grid grid-cols-[1fr_auto] items-center gap-16 overflow-hidden bg-[#06080c] px-16 text-white">
-      <span className="absolute inset-0 -z-10">
-        <Fields sides={sides} />
-      </span>
-      <div className="min-w-0">
-        <p className="type-title gl-64">{sides[0].short} at {sides[1].short}</p>
-        <p className="gl-34 mt-5 font-bold">Play along at gameyourshow.com/</p>
-        <b className="type-score gl-150 block tracking-[.03em]">{code}</b>
-        <p className="gl-30 mt-1 font-semibold">{room.length} here with Sam</p>
-        <Crowd people={room.map((g) => ({ ...g, you: false }))} all={room} said={null} className="mt-4 h-[110px] w-[640px]" />
-      </div>
-      <svg viewBox={`-2 -2 ${qr.n + 4} ${qr.n + 4}`} className="w-[380px] rounded-[4px] bg-white" role="img" aria-label="A code for your camera">
-        <path d={qr.d} fill="#0b0e15" shapeRendering="crispEdges" />
-      </svg>
-    </main>
   );
 }

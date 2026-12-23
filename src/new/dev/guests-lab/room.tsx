@@ -19,7 +19,7 @@ export function Fit({ children, max = 64, className = "" }: { children: string; 
     const fit = () => {
       el.style.fontSize = "100px";
       const w = el.offsetWidth;
-      el.style.fontSize = `${Math.min(max, Math.floor((98 * box.clientWidth) / w))}px`;
+      el.style.fontSize = `${Math.min(max, Math.floor((95 * box.clientWidth) / w))}px`;
     };
     fit();
     let on = true;
@@ -38,7 +38,7 @@ export function Fit({ children, max = 64, className = "" }: { children: string; 
 }
 
 /** The two teams' fields on the house's forward slant (their colours alone, never a logo: this page is for strangers). `lit`: yours. `parted`: the curtain, drawn. */
-export function Fields({ sides, lit = null, parted = false }: { sides: Side[]; lit?: 0 | 1 | null; parted?: boolean }) {
+export function Fields({ sides, lit = null, parted = false }: { sides: Side[]; lit?: 0 | 1 | "both" | null; parted?: boolean }) {
   return (
     <span aria-hidden className="absolute inset-0 block overflow-hidden">
       {sides.map((s, i) => (
@@ -47,7 +47,7 @@ export function Fields({ sides, lit = null, parted = false }: { sides: Side[]; l
           className={`gl-part absolute inset-y-0 block overflow-hidden ${i ? "left-[calc(50%-28px)] right-0 [clip-path:polygon(56px_0,100%_0,100%_100%,0_100%)]" : "left-0 right-[calc(50%-28px)]"}`}
           style={{ transform: parted ? `translateX(${i ? 115 : -115}%)` : "none", background: colourField(`#${s.color}`, "rest", !i) }}
         >
-          <span className="absolute inset-0 block transition-opacity duration-300" style={{ opacity: lit === i ? 1 : 0.42, background: `linear-gradient(${i ? 250 : 110}deg, ${colourField(`#${s.color}`, "lit", !i)}, transparent 92%)` }} />
+          <span className="absolute inset-0 block transition-opacity duration-300" style={{ opacity: lit === i || lit === "both" ? 1 : 0.42, background: `linear-gradient(${i ? 250 : 110}deg, ${colourField(`#${s.color}`, "lit", !i)}, transparent 92%)` }} />
         </span>
       ))}
       <span className={`absolute inset-0 block bg-[linear-gradient(180deg,rgba(6,8,12,.5),rgba(6,8,12,.12)_34%,rgba(6,8,12,.3)_70%,rgba(6,8,12,.72))] transition-opacity duration-300 ${parted ? "opacity-0" : ""}`} />
@@ -61,11 +61,11 @@ const perRow = (w: number, s: number) => Math.max(1, Math.floor((w + GAP) / (s +
 const LABEL = 20;
 
 /** One size for everybody: the largest that fits when nobody's chosen and when the last of them has. */
-function sizeFor(all: Guest[], w: number, h: number, named: boolean): number {
+function sizeFor(all: Guest[], w: number, h: number, named: boolean, cap?: number): number {
   const half = w / 2 - 12;
   const label = named ? LABEL : 0;
   const most = Math.max(...[0, 1].map((k) => all.filter((g) => g.side === k).length));
-  let s = named ? (all.length <= 4 ? 80 : 68) : all.length <= 12 ? 58 : all.length <= 30 ? 48 : 38;
+  let s = cap ?? (named ? (all.length <= 4 ? 80 : 68) : all.length <= 12 ? 58 : all.length <= 30 ? 48 : 38);
   while (s > 14 && Math.max(Math.ceil(all.length / perRow(w, s)), Math.ceil(most / perRow(half, s))) * (s + GAP + label) > h) s--;
   return s;
 }
@@ -123,7 +123,7 @@ export function topOfPile(on: Piles, id: string): string {
 }
 export const tallest = (on: Piles) => (Object.keys(on).length ? Math.max(...Object.keys(on).map((id) => heightOf(on, id))) + 1 : 1);
 
-export function Crowd({ people, all, said, named = false, cheer = false, on = NOBODY, hops, onTap, className = "" }: { /** The toy: who's on whom. */ on?: Piles; /** How often each has hopped. */ hops?: Record<string, number>; onTap?: (id: string) => void; /** Who's here now. */ people: Guest[]; /** Everyone who'll come: sizes them once. */ all: Guest[]; said: Set<string> | null; /** Friends, by name; a public party's are only their animals. */ named?: boolean; cheer?: boolean; className?: string }) {
+export function Crowd({ people, all, said, named = false, photos = false, cheer = false, on = NOBODY, hops, onTap, cap, className = "" }: { /** The largest a face goes, where the ground's all theirs. */ cap?: number; /** The toy: who's on whom. */ on?: Piles; /** How often each has hopped. */ hops?: Record<string, number>; onTap?: (id: string) => void; /** Who's here now. */ people: Guest[]; /** Everyone who'll come: sizes them once. */ all: Guest[]; said: Set<string> | null; /** Friends, by name; a public party's are only their animals. */ named?: boolean; /** Nobody's own picture in a room: four letters open it, and anyone could guess them. */ photos?: boolean; cheer?: boolean; className?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<[number, number] | null>(null);
   useLayoutEffect(() => {
@@ -135,7 +135,7 @@ export function Crowd({ people, all, said, named = false, cheer = false, on = NO
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const s = useMemo(() => (size ? sizeFor(all, size[0], size[1], named) : 0), [size, all, named]);
+  const s = useMemo(() => (size ? sizeFor(all, size[0], size[1], named, cap) : 0), [size, all, named, cap]);
   const at = useMemo(() => (size && s ? standing(people, said, s, size[0], size[1], named) : null), [size, s, people, said, named]);
   return (
     <div ref={box} data-crowd={people.length} className={`relative ${className}`} role="img" aria-label={`${people.length} here`}>
@@ -145,20 +145,22 @@ export function Crowd({ people, all, said, named = false, cheer = false, on = NO
           let foot = g.id;
           for (let i = 0; i < high; i++) foot = on[foot];
           const base = at.get(foot) ?? at.get(g.id)!;
-          // A tall pile closes up before it leaves the ground it's on.
+          // A tall pile closes up before it leaves the ground it's on, with room over it for a name and a hop.
           const most = heightOf(on, topOfPile(on, foot));
-          const p = high ? { x: base.x, y: base.y - high * Math.min(s * 0.86, base.y / most) } : base;
-          const alone = !high && !Object.values(on).includes(g.id);
+          const p = high ? { x: base.x, y: base.y - high * Math.min(s * 0.86, Math.max(8, (base.y - 38) / most)) } : base;
+          // In a pile only whoever's on top wears a name, over their head.
+          const top = !Object.values(on).includes(g.id);
+          const label = "block truncate text-center text-detail font-semibold leading-[1.2] -mx-1 mt-1";
           const chose = !!said?.has(g.id);
           return (
             <span key={g.id} data-guest={g.id} className="gl-move absolute left-0 top-0 block" style={{ transform: `translate(${p.x}px, ${p.y}px)`, width: s, zIndex: high ? 10 + high : g.you ? 5 : 1 }}>
               {onTap && <button type="button" data-tap={g.id} aria-label={g.you ? "Hop" : "Stand on them"} onClick={() => onTap(g.id)} className="absolute inset-0 z-10 block rounded-[3px] focus-visible:outline-2 focus-visible:outline-white" />}
               <span className="gl-land block">
-                <span key={`${chose}:${high}:${hops?.[g.id] ?? 0}`} className={`block ${cheer ? "gl-cheer" : chose || high || hops?.[g.id] ? "gl-hop" : ""}`} style={cheer ? { animationDelay: `${Math.round(p.x + p.y) % 260}ms` } : undefined}>
+                <span key={`${chose}:${high}:${hops?.[g.id] ?? 0}`} className={`relative block ${cheer ? "gl-cheer" : chose || high || hops?.[g.id] ? "gl-hop" : ""}`} style={cheer ? { animationDelay: `${Math.round(p.x + p.y) % 260}ms` } : undefined}>
                   <span className={`block rounded-[3px] ${g.you ? "outline-[2.5px] outline-offset-[1.5px] outline-white" : ""}`}>
-                    <Pet id={g.id} name={g.name} size={s} photo={named} />
+                    <Pet id={g.id} name={g.name} size={s} photo={photos} />
                   </span>
-                  {named && alone && <span className="mt-1 block truncate text-center text-detail font-semibold leading-[1.2]">{g.you ? "You" : g.name}</span>}
+                  {named && top && <span className={high ? "absolute bottom-full left-1/2 mb-1 -translate-x-1/2 whitespace-nowrap rounded-[2px] bg-[#06080c] px-1.5 py-0.5 text-detail font-bold leading-none" : label}>{g.you ? "You" : g.name}</span>}
                 </span>
               </span>
             </span>
@@ -183,12 +185,12 @@ export function Bar({ title, line, tone = "must", onClick, end, disabled, type =
   );
 }
 
-/** Whose party it is: the host's face and name, the only one here with a mark. */
+/** Whose room it is: the host's face and name, the only one here with a mark. */
 export function Whose({ name, id, handle }: { name: string; id: string; /** Their own username, the one thing nobody else can have. */ handle?: string }) {
   return (
     <span className="flex h-11 min-w-0 items-center gap-2.5 text-body font-bold">
       <Pet id={id} name={name} size={30} />
-      <span className="min-w-0 truncate">{name}&rsquo;s watch party</span>
+      <span className="min-w-0 truncate">{name}&rsquo;s room</span>
       {handle && <span className="flex-none text-body-small font-semibold text-white/75">{handle}</span>}
     </span>
   );

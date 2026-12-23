@@ -91,7 +91,7 @@ The gameplay explorer's own steps run alongside, when a step above needs them (t
 | Plan | Why |
 |---|---|
 | [PLAN-ai-access.md](PLAN-ai-access.md) | Tabled by the user (2026-11-16) until charging or ads are on the table, the bot is blocked or slow, or the couches pass a few dozen (BACKLOG 113). |
-| [PLAN-guests.md](PLAN-guests.md) | Designed and drawn (2026-12-22, branch `guests`), nothing built: a game's link and a watch party with no account, seven slices, every threat with its check, what 25 and 100 phones cost. Waits on the user's yes and two answers. |
+| [PLAN-guests.md](PLAN-guests.md) | Designed and drawn (2026-12-22, branch `guests`), nothing built: gameyourshow.com/play, four letters and you're in, with no account and nothing asked of our server (the phone does the work, a room is a small notebook at Cloudflare); then a game's link, shows' rooms, drafts. Eight slices, every threat with its check, what it costs at 25, 100, 250 and 1,000. Waits on the user: build it, or change it. |
 
 ## Done (history, kept for the reasoning)
 

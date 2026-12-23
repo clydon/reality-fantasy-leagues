@@ -12,10 +12,11 @@ import { Chip } from "../../ui/chip";
 import { useChipMoves } from "../../ui/chip";
 import { CouchPlate, MyBubble } from "../../ui/live-chat";
 import { SpotStrip } from "../../sports/live-strip";
+import { FootballLog } from "../../sports/play-log";
 import { TeamMark } from "../../sports/parts";
 import { Big, Mark, Pair, TimeLeft, Tray, kindOf } from "../../sports/midgame/parts";
 import { useFilm } from "./room";
-import { ordinal, tableAt, type Guest, type Night } from "./night";
+import { isBot, ordinal, tableAt, type Guest, type Night } from "./night";
 
 const SLANT = "polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)";
 /** Past this many, a face each is a wall: they're counted. */
@@ -26,7 +27,7 @@ export type Phase = "watch" | "ask" | "mine" | "closed" | "result";
 /** How long each lasts in the film of a call. */
 const FILM: [Phase, number][] = [["watch", 900], ["ask", 2600], ["mine", 2400], ["closed", 3000], ["result", 4600]];
 
-export function Play({ night, room, calls, k, phase: still, at, film = false, host = false, signal = true, code = null, strangers = false, said = null, talk = "locked", onTalk, onPeople, onTable, note }: { /** This many plays in, before any call (the kickoff). */ at?: number; night: Night; room: Guest[]; calls: PointCall[]; /** Which of the night's calls. */ k: number; phase: Phase; film?: boolean; host?: boolean; signal?: boolean; /** The room's four letters, for telling whoever's beside you. */ code?: string | null; /** Nobody here knows anybody: no talk, the plays instead. */ strangers?: boolean; /** A line over the chat ("You're back"). */ said?: string | null; talk?: "locked" | "open"; onTalk?: () => void; onPeople?: () => void; onTable?: () => void; note?: ReactNode }) {
+export function Play({ night, room, calls, k, phase: still, at, film = false, host = false, signal = true, code = null, strangers = false, audience = false, replay = false, said = null, talk = "locked", onTalk, onPeople, onTable, note }: { /** This many plays in, before any call (the kickoff). */ at?: number; night: Night; room: Guest[]; calls: PointCall[]; /** Which of the night's calls. */ k: number; phase: Phase; film?: boolean; host?: boolean; signal?: boolean; /** The room's four letters, for telling whoever's beside you. */ code?: string | null; /** Nobody here knows anybody: no talk, the plays instead. */ strangers?: boolean; /** Past the room's limit: your own count, and no place in the table. */ audience?: boolean; /** A game that's over, its plays given out again a few seconds apart. */ replay?: boolean; /** A line over the chat ("You're back"). */ said?: string | null; talk?: "locked" | "open"; onTalk?: () => void; onPeople?: () => void; onTable?: () => void; note?: ReactNode }) {
   const t = useFilm(film);
   const phase = useMemo(() => {
     if (!film) return still;
@@ -46,7 +47,7 @@ export function Play({ night, room, calls, k, phase: still, at, film = false, ho
   const [away, home] = night.sides;
   const where = `${ordinal(last.period)} · ${last.clock ?? ""}`;
   return (
-    <div role="dialog" aria-label="Sam's watch party" data-watch-along data-play={phase} className="dark absolute inset-0 flex flex-col overflow-hidden bg-[#0b0a10] text-foreground">
+    <div role="dialog" aria-label="The game" data-watch-along data-play={phase} className="dark absolute inset-0 flex flex-col overflow-hidden bg-[#0b0a10] text-foreground">
       <header className="grid grid-cols-[44px_1fr_auto] items-center gap-2 px-4 pt-2.5">
         <button type="button" aria-label="Leave" className="grid size-11 place-items-center rounded-full bg-card">
           <X className="size-5" aria-hidden />
@@ -60,8 +61,8 @@ export function Play({ night, room, calls, k, phase: still, at, film = false, ho
         <span className="text-right">
           <b className="type-caption gl-17 block leading-tight">{where}</b>
           <small className="flex items-center justify-end gap-1.5 text-detail text-muted-foreground">
-            <i aria-hidden className={`size-2 rounded-full ${signal ? "bg-live" : "bg-edge"}`} />
-            {signal ? "Live" : "No signal"}
+            {!replay && <i aria-hidden className={`size-2 rounded-full ${signal ? "bg-live" : "bg-edge"}`} />}
+            {replay ? "Played back" : signal ? "Live" : "No signal"}
             {code && <Code code={code} />}
           </small>
         </span>
@@ -84,7 +85,7 @@ export function Play({ night, room, calls, k, phase: still, at, film = false, ho
         <b key={me?.bank} data-bank className="type-num gl-26 gl-roll leading-none">
           {me?.bank ?? 200}
         </b>
-        <span className="min-w-0 flex-1 truncate text-row font-semibold text-muted-foreground">{me?.place ? `${ordinal(me.place)} of ${room.length}` : `of ${room.length}`}</span>
+        <span className="min-w-0 flex-1 truncate text-row font-semibold text-muted-foreground">{me?.place ? `${ordinal(me.place)} of ${room.length}` : audience ? "points, in Sam’s audience" : room.some((g) => isBot(g.id)) ? "points" : `points, ${room.length} playing`}</span>
         {lead?.place && !lead.you && (
           <span className="flex flex-none items-center gap-1.5 text-body-small font-semibold text-muted-foreground">
             <Pet id={lead.who} name={lead.name} size={22} />
@@ -100,8 +101,8 @@ export function Play({ night, room, calls, k, phase: still, at, film = false, ho
         <div data-mid-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10 pl-3">
           {phase !== "watch" && <Plate key={`${k}`}>{phase === "result" ? <Came night={night} k={k} room={room} call={call} /> : <Asked night={night} k={k} room={room} call={call} phase={phase} left={me?.bank ?? 200} />}</Plate>}
         </div>
-        {note}
-        {strangers ? <Plays night={night} upTo={plays.length} /> : <Talk room={room} said={said} where={`${last.clock ?? ""}`} lines={at ? 1 : LINES.length} />}
+        {!strangers && note}
+        {strangers ? <Plays night={night} upTo={plays.length} under={phase !== "watch"} live={!replay} note={note} /> : <Talk room={room} said={said} where={`${last.clock ?? ""}`} lines={at ? 1 : LINES.length} />}
       </div>
       {strangers ? <Reactions /> : <Composer talk={talk} onTalk={onTalk} />}
     </div>
@@ -119,24 +120,15 @@ export function Code({ code, big = false }: { code: string; big?: boolean }) {
   );
 }
 
-/** What just happened in the game, newest last: what strangers have in place of the talk, and enough to play by with no TV on. */
-function Plays({ night, upTo }: { night: Night; upTo: number }) {
-  const list = night.plays.slice(0, upTo).filter((p) => p.text && !p.final).slice(-7);
+/** The app's own play log, newest first, clear of the call over it: what strangers have in place of the talk, and enough to play by with no TV on. */
+function Plays({ night, upTo, under, live, note }: { night: Night; upTo: number; under: boolean; live: boolean; note?: ReactNode }) {
   return (
-    <ol className="absolute inset-0 flex flex-col justify-end gap-3 overflow-hidden px-4 pb-3 pt-3 [mask-image:linear-gradient(transparent,#000_24px)]">
-      {list.map((p) => {
-        const side = night.sides.find((s) => s.id === p.team);
-        return (
-          <li key={p.id} className="grid grid-cols-[26px_1fr] gap-3">
-            {side ? <TeamMark abbr={side.abbr} color={side.color} size="xs" /> : <span />}
-            <span className="min-w-0 text-body-small leading-snug">
-              <b className="type-num mr-2 text-num-row text-muted-foreground">{p.clock}</b>
-              {(p.text ?? "").replace(/^\([^)]*\)\s*/, "").replace(/\s*[([][^)\]]*[)\]]/g, "").split(/(?<=[a-z0-9])\. /)[0].replace(/\.$/, "")}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+    <div className={`absolute inset-0 flex flex-col ${under ? "pt-[226px]" : ""}`}>
+      {note}
+      <div className="min-h-0 flex-1 overflow-y-auto [scrollbar-width:none]">
+        <FootballLog plays={night.plays.slice(0, upTo)} sides={night.sides} league={night.league} scoresOnly={false} live={live} />
+      </div>
+    </div>
   );
 }
 
@@ -205,7 +197,7 @@ function Asked({ night, k, room, call, phase, left }: { night: Night; k: number;
       {closed && crowd ? <Room v={v} call={call} mine={chose} /> : <Pair v={v} odds={odds} bet={bet} sides={night.sides} league={night.league} mine={chose} said={said} onAnswer={closed ? undefined : setPicked} />}
       <div className="-mb-2 mt-1 flex h-11 items-center gap-2.5">
         {!closed && <Tray bet={bet} left={left} onSize={setBet} placed={chose != null} />}
-        <small className="type-small min-w-0 text-muted-foreground">{closed ? `${label ? `Your ${bet} wins ${winOf(bet, odds?.[chose!] ?? 50)}. ` : ""}We’ll know ${KNOWN(night, k)}` : chose ? "You can still change it" : "Gone if it’s wrong"}</small>
+        <small className="type-small min-w-0 text-muted-foreground">{closed ? `${label ? `Your ${bet} wins ${winOf(bet, odds?.[chose!] ?? 50)}. ` : ""}We’ll know ${KNOWN(night, k)}` : chose ? "You can still change it" : "Only points. Gone if it’s wrong"}</small>
       </div>
       {phase === "ask" && <TimeLeft ms={25_000} held={false} />}
     </div>
@@ -345,7 +337,7 @@ const clockOf = (now: string, back: number) => {
 };
 
 const CHEERS = ["👏", "😮", "😂"];
-/** What you say. In a public party that takes an account, and the field is the way to one; everyone has the three reactions. */
+/** What you say. In a public room that takes an account, and the field is the way to one; everyone has the three reactions. */
 function Composer({ talk, onTalk }: { talk: "locked" | "open"; onTalk?: () => void }) {
   return (
     <div className="relative z-20 flex flex-none items-center gap-1 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2">
