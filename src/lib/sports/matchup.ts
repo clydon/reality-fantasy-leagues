@@ -158,6 +158,9 @@ export function leagueName(league: string, named?: { name: string; short: string
     .join(" ");
 }
 
+/** A league inside a sentence: "the NFL", "the Premier League"; a longer name reads alone ("NCAA Football", "Liga MX"). */
+export const theLeague = (name: string): string => (!/^the /i.test(name) && (/^[A-Z0-9]{2,5}$/.test(name) || /\b(League|Cup|Tour)$/.test(name)) ? `the ${name}` : name);
+
 /** A league's word for one of its episodes when it plays no games between two teams (lane 6 part 25): a tour's tournaments (golf,
  *  tennis), a series' races; null for a sport of games (its show says "Game") and a card's events ("Event"). Vocabulary only. */
 export function eventWord(league: string): string | null {

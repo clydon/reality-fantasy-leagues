@@ -7,6 +7,7 @@ import { api, phoneTimeZone } from "@/lib/api";
 import { MAX_SCREEN_PARTS, screenPartOf } from "@/lib/screen-parts";
 import { useMeMaybe } from "./session";
 import { resolveFaces } from "@/lib/faces";
+import { leagueName } from "@/lib/sports/matchup";
 import type { DraftSoon } from "@/lib/game/draft-soon";
 import type { LineupNeed } from "@/lib/sports/lineup-due";
 import type { LeagueArtState } from "@/lib/sports/league-art";
@@ -36,6 +37,7 @@ import type { RemindPreview, RemindResult } from "@/lib/server/backstage-remind"
 import type { AskRun, Ways } from "@/lib/server/results-ways";
 import type { SeasonDraft } from "@/lib/server/season-draft";
 import type { CouchHub } from "@/lib/server/couch-hub";
+import type { WatchingNow } from "@/lib/server/watching-now";
 import type { HubNumber } from "@/lib/hub/number";
 import type { ShowCut } from "@/lib/server/show-cuts";
 import type { ResultsDue } from "@/lib/game/results-due";
@@ -502,6 +504,20 @@ export function useCouchHub(couchId: string | null) {
     enabled: !!couchId,
   });
 }
+
+/** The games people on the couch are watching now, as its read last said (watching-now.ts), while that's news. Only what this phone has: a sheet
+ *  says who's watching without asking for all of Home's read. */
+export function useGamesOn(couchId: string | null, now: number): WatchingNow[] {
+  const { data, dataUpdatedAt } = useQuery({
+    queryKey: ["new-design", "couch-hub", couchId],
+    queryFn: () => get<CouchHub>(`/api/couches/${couchId}/hub`),
+    enabled: false,
+    select: gamesOn,
+  });
+  return data && now - dataUpdatedAt < 5 * 60_000 ? data : NO_GAMES;
+}
+const gamesOn = (h: CouchHub) => h.watching.filter((w) => w.kind === "sport");
+const NO_GAMES: WatchingNow[] = [];
 
 /** Notes left at an episode (lib/server/episode-notes.ts): leave one, take back one nobody's read, and say one's been shown to me. The couch's
  *  read, which brings them, is asked again after. */
@@ -3249,6 +3265,19 @@ export function useLeaguesNow(leagues: string[]) {
       retry: 1,
     })),
   });
+}
+
+/** What each league is called: its code where that's its name ("NFL"), else as its calendar has it ("Premier League" for "soccer/eng.1"), which is
+ *  asked for only then; null while that's on its way. */
+export function useLeagueNames(leagues: string[]): Record<string, string | null> {
+  const ask = leagues.filter((l) => leagueName(l) !== l.split("/").pop()!.toUpperCase());
+  const nows = useLeaguesNow(ask);
+  return Object.fromEntries(
+    leagues.map((l) => {
+      const q = nows[ask.indexOf(l)];
+      return [l, q ? (q.data?.leagueName ?? (q.fetchStatus === "fetching" ? null : leagueName(l))) : leagueName(l)];
+    })
+  );
 }
 
 /** The couch's table in a league (/api/sports/league/teams: each team's record, last five and meetings with the others; a league's
