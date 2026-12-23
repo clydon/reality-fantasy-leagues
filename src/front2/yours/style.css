@@ -15,7 +15,9 @@ body { background: var(--deep); }
 .w-name { position: absolute; inset: 0; transform-origin: 50% 20%; }
 .w-name span { position: absolute; left: 16px; white-space: nowrap; transform-origin: 0 0; color: #fff; }
 .w-name .turn { font-size: 40px; top: 66px; }
-.w-near { -webkit-mask: linear-gradient(#000 84%, transparent); mask: linear-gradient(#000 84%, transparent); position: absolute; max-width: none; transform-origin: 50% 100%; filter: drop-shadow(0 18px 30px rgba(0, 0, 0, .4)); }
+.w-near { position: absolute; max-width: none; transform-origin: 50% 100%; }
+/* Whose picture ends before the screen does: they fade into it. (Only them: a mask is dear while a world's wiping in.) */
+.w-near.short { -webkit-mask: linear-gradient(#000 80%, transparent); mask: linear-gradient(#000 80%, transparent); }
 /* Whoever's in it: shapes, lit from behind by the show's own colour. */
 .w-pals { display: flex; align-items: flex-end; justify-content: center; filter: none; }
 .w-pals span { flex: none; width: 42%; height: 62%; margin: 0 -11.5%; filter: drop-shadow(0 -3px .5px var(--glow)); }
@@ -187,7 +189,7 @@ body { background: var(--deep); }
 /* The doors */
 .y-end { padding: 46svh 16px 20px; isolation: isolate; }
 .y-end::before { content: ""; position: absolute; z-index: -1; inset: 26svh 0 0; background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--deep) 82%, var(--c)) 34svh, var(--deep)); }
-.y-last { font-size: 74px; margin-bottom: 30px; }
+.y-last { font-size: min(15.6vw, 74px); margin-bottom: 30px; }
 
 /* The show it's on, and the door, always there */
 .y-bar { position: fixed; z-index: 50; inset: auto 0 0; padding: 8px 10px max(10px, env(safe-area-inset-bottom)); transform: translate3d(0, 130%, 0); transition: transform .45s var(--out); background: linear-gradient(0deg, rgba(6, 7, 11, .86) 40%, transparent); }
@@ -269,8 +271,13 @@ body { background: var(--deep); }
   .y-bar { left: auto; width: 460px; right: 38px; background: none; }
   .y-strip { left: auto; width: 700px; right: 0; background: rgba(6, 7, 11, .8); border-radius: 4px; }
 }
+@media (max-width: 374px) {
+  .y-doors .k-go { padding: 0 26px 0 16px; }
+  .y-doors .k-alt { padding: 0 6px; font-size: 14.5px; }
+}
 @media (max-height: 739px) and (max-width: 899px) {
   .pin { min-height: 0; }
+  .k-top::before { bottom: 0; }
   .y-wall .y-say, .y-soon .y-say { top: 60px; }
   .y-wall .y-say h2 { font-size: 58px; }
   .y-notin { bottom: 82px; }

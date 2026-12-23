@@ -2,6 +2,8 @@
 // The front page's list of shows (docs/FRONT-SHOWS.md), until the show library makes it: each show's dates and poster from TVmaze's open API (no key), its
 // words from src/front2/kit/shows.js, and its cut-out where scripts/front/pictures.py made one.
 //
+//   node scripts/front/seed-shows.js [--library=<researched seasons, a JSON list: name, season, start, end, tvmazeId, front>]
+//                                                    (their dates win over TVmaze's, their order leads, and shows only they have join the wall)
 //   node scripts/front/seed-shows.js                 writes src/front2/shows.json, and the posters it needs to .ui-atlas/front2/tv (then pictures.py --tv)
 //   node scripts/front/seed-shows.js --check [--on=2027-02-01] [--file=<shows.json>]
 //                                                    says what the page leads with on that day, and exits 1 when nothing's on now or starting within a month
@@ -63,6 +65,15 @@ async function rule() {
   const where = JSON.parse(fs.readFileSync(path.join(MADE, "a", "where.json"), "utf8"));
   const looks = fs.existsSync(path.join(MADE, "tv", "looks.json")) ? JSON.parse(fs.readFileSync(path.join(MADE, "tv", "looks.json"), "utf8")) : {};
   const today = day(new Date());
+  const known = arg("library", "") ? JSON.parse(fs.readFileSync(arg("library", ""), "utf8")) : [];
+  // A show only the research has: its name, its kind by where it was put, and its poster.
+  const mine = new Set(Object.values(LIST).map(([id]) => id));
+  for (const s of known) {
+    if (!s.tvmazeId || mine.has(s.tvmazeId)) continue;
+    mine.add(s.tvmazeId);
+    const key = s.name.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 24);
+    if (!LIST[key]) LIST[key] = [s.tvmazeId, s.group === "scripted" ? "drama" : /love|bachelor|married|hot to|match|island|wife/i.test(s.name) ? "dating" : /bak|cake|kitchen|chef|cook|food|chopped/i.test(s.name) ? "baking" : "competition", s.name.replace(/\s*\(US\)$/, "").replace(/\s*\((UK|AU|Australia|NZ|Canada)\)$/, " $1")];
+  }
   fs.mkdirSync(path.join(MADE, "tv"), { recursive: true });
   const shows = [];
   for (const [key, [id, kind, called]] of Object.entries(LIST)) {
@@ -77,15 +88,25 @@ async function rule() {
         return { n: s.number, from, ...(over ? { to: last } : dates.length ? { dates: dates.filter((d) => d >= plus(today, -10)).slice(0, 20) } : {}) };
       })
       .filter((s) => s.from && (s.to ?? s.from) > plus(today, -365));
+    const told = known.filter((s) => s.tvmazeId === id);
+    for (const s of told.filter((x) => x.start)) {
+      let at = seasons.find((x) => x.n === s.season);
+      if (!at) seasons.push((at = { n: s.season, from: s.start }));
+      at.from = s.start;
+      if (at.dates) at.dates = [...new Set([s.start, ...at.dates])].filter((x) => x >= s.start).sort();
+      if (s.end && s.end < today) Object.assign(at, { to: s.end, dates: undefined });
+    }
+    seasons.sort((a, b) => (a.from < b.from ? -1 : 1));
+    const front = told.map((s) => s.front).filter(Boolean).sort((a, b) => a - b)[0];
     const jpg = path.join(MADE, "tv", `${key}.jpg`);
-    if (t.image && !fs.existsSync(jpg)) fs.writeFileSync(jpg, Buffer.from(await (await fetch(t.image.original)).arrayBuffer()));
+    if (t.image && !fs.existsSync(jpg)) fs.writeFileSync(jpg, Buffer.from(await (await fetch(t.image.medium ?? t.image.original)).arrayBuffer()));
     const w = SHOWS[key];
     const has = STALE.has(key) ? null : where[key];
     const a = (f) => (fs.existsSync(path.join(MADE, "a", f)) ? `a/${f}` : undefined);
     const words = w && Object.fromEntries(["lines", "who", "one", "ask", "gone", "score", "bingo", "say", "chat"].map((k) => [k, w[k]]));
     shows.push({
-      key, name: called ?? w?.name ?? t.name, kind, seasons,
-      art: { poster: `a/${key}.small.webp`, ...(has ? { near: a(`${key}.near.s.webp`), nearWide: a(`${key}.near.webp`), far: a(`${key}.far.webp`), wide: a(`${key}.wide.webp`), size: [has.w, has.h], at: has.near, over: { severance: -0.17, survivor: 0.02, bakeoff: 0.1, taskmaster: -0.02, pitt: -0.1, hellskitchen: 0 }[key] ?? 0 } : { big: a(`${key}.big.webp`) }) },
+      key, name: called ?? w?.name ?? t.name, kind, ...(front ? { front } : {}), seasons,
+      art: { poster: a(`${key}.small.webp`), ...(has ? { near: a(`${key}.near.s.webp`), nearWide: a(`${key}.near.webp`), far: a(`${key}.far.webp`), wide: a(`${key}.wide.webp`), size: [has.w, has.h], at: has.near, over: { severance: -0.17, survivor: 0.02, bakeoff: 0.1, taskmaster: -0.02, pitt: -0.1, hellskitchen: 0 }[key] ?? 0 } : { big: a(`${key}.big.webp`) }) },
       look: w ? { c: w.colour, deep: w.deep, glow: w.glow } : looks[key],
       ...words,
       ...(key === "survivor" ? { cast: ["savannah-louie", "jawan-pitts", "sophi-balerdi", "steven-ramm", "mc-chukwujekwu", "alex-moore", "rizo-velovic", "kristina-mills", "nate-moore", "sage-ahrens-nichols", "jason-treul", "shannon-fairweather"].map((n) => `a/cast/survivor-49/${n}.webp`) } : {}),

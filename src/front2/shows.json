@@ -6,6 +6,7 @@
    "key": "dragrace",
    "name": "Drag Race",
    "kind": "competition",
+   "front": 3,
    "seasons": [
     {
      "n": 18,
@@ -126,6 +127,7 @@
    "key": "traitors",
    "name": "The Traitors",
    "kind": "competition",
+   "front": 1,
    "seasons": [
     {
      "n": 4,
@@ -260,6 +262,7 @@
    "key": "survivor",
    "name": "Survivor",
    "kind": "competition",
+   "front": 7,
    "seasons": [
     {
      "n": 50,
@@ -399,6 +402,7 @@
    "key": "bakeoff",
    "name": "Bake Off",
    "kind": "baking",
+   "front": 12,
    "seasons": [
     {
      "n": 17,
@@ -765,6 +769,7 @@
    "key": "hellskitchen",
    "name": "Hell’s Kitchen",
    "kind": "competition",
+   "front": 8,
    "seasons": [
     {
      "n": 24,
@@ -775,6 +780,7 @@
      "n": 25,
      "from": "2026-09-24",
      "dates": [
+      "2026-09-24",
       "2027-01-14",
       "2027-01-21",
       "2027-01-28",
@@ -889,6 +895,7 @@
    "key": "maskedsinger",
    "name": "The Masked Singer",
    "kind": "competition",
+   "front": 6,
    "seasons": [
     {
      "n": 14,
@@ -1021,6 +1028,7 @@
    "key": "pitt",
    "name": "The Pitt",
    "kind": "drama",
+   "front": 4,
    "seasons": [
     {
      "n": 2,
@@ -1264,6 +1272,7 @@
      "n": 13,
      "from": "2026-10-12",
      "dates": [
+      "2026-10-12",
       "2026-12-14",
       "2026-12-21",
       "2026-12-28",
@@ -1600,6 +1609,7 @@
    "key": "dwts",
    "name": "Dancing with the Stars",
    "kind": "competition",
+   "front": 9,
    "seasons": [
     {
      "n": 35,
@@ -1998,6 +2008,7 @@
      "n": 7,
      "from": "2026-09-16",
      "dates": [
+      "2026-09-16",
       "2026-12-16",
       "2026-12-23",
       "2027-01-06"
@@ -2017,6 +2028,7 @@
    "key": "loveisblind",
    "name": "Love Is Blind",
    "kind": "dating",
+   "front": 5,
    "seasons": [
     {
      "n": 10,
@@ -2026,7 +2038,7 @@
     {
      "n": 11,
      "from": "2026-10-14",
-     "to": "2026-11-09"
+     "to": "2026-11-08"
     }
    ],
    "art": {
@@ -2042,6 +2054,7 @@
    "key": "bachelor",
    "name": "The Bachelor",
    "kind": "dating",
+   "front": 11,
    "seasons": [
     {
      "n": 30,
@@ -2311,6 +2324,7 @@
    "key": "beastgames",
    "name": "Beast Games",
    "kind": "competition",
+   "front": 2,
    "seasons": [
     {
      "n": 2,
@@ -2374,6 +2388,7 @@
    "key": "idol",
    "name": "American Idol",
    "kind": "competition",
+   "front": 10,
    "seasons": [
     {
      "n": 24,
@@ -2382,9 +2397,8 @@
     },
     {
      "n": 25,
-     "from": "2027-02-07",
+     "from": "2027-02-08",
      "dates": [
-      "2027-02-07",
       "2027-02-08",
       "2027-02-15",
       "2027-02-22"
@@ -2792,6 +2806,1253 @@
     "c": "#1dafaf",
     "deep": "#081717",
     "glow": "#9af4f4"
+   }
+  },
+  {
+   "key": "americasgottalent",
+   "name": "America's Got Talent",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 21,
+     "from": "2026-06-02",
+     "to": "2026-09-23"
+    }
+   ],
+   "art": {
+    "poster": "a/americasgottalent.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "rupaulsdragraceallstars",
+   "name": "RuPaul's Drag Race All Stars",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 11,
+     "from": "2026-05-08",
+     "to": "2026-07-17"
+    }
+   ],
+   "art": {
+    "poster": "a/rupaulsdragraceallstars.small.webp"
+   },
+   "look": {
+    "c": "#af1d1d",
+    "deep": "#170808",
+    "glow": "#f49a9a"
+   }
+  },
+  {
+   "key": "thecircle",
+   "name": "The Circle",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 8,
+     "from": "2026-11-17",
+     "to": "2026-12-18"
+    }
+   ],
+   "art": {
+    "poster": "a/thecircle.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "americanninjawarrior",
+   "name": "American Ninja Warrior",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 18,
+     "from": "2026-06-08",
+     "to": "2026-08-31"
+    }
+   ],
+   "art": {
+    "poster": "a/americanninjawarrior.small.webp"
+   },
+   "look": {
+    "c": "#af1d4e",
+    "deep": "#17080d",
+    "glow": "#f49ab8"
+   }
+  },
+  {
+   "key": "marriedatfirstsight",
+   "name": "Married at First Sight",
+   "kind": "dating",
+   "seasons": [
+    {
+     "n": 20,
+     "from": "2026-07-12",
+     "to": "2026-08-27"
+    }
+   ],
+   "art": {
+    "poster": "a/marriedatfirstsight.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "alone",
+   "name": "Alone",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 13,
+     "from": "2026-06-17",
+     "to": "2026-09-09"
+    }
+   ],
+   "art": {
+    "poster": "a/alone.small.webp"
+   },
+   "look": {
+    "c": "#1d7eaf",
+    "deep": "#081217",
+    "glow": "#9ad6f4"
+   }
+  },
+  {
+   "key": "specialforcesworldstough",
+   "name": "Special Forces: World's Toughest Test",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 5,
+     "from": "2026-09-24",
+     "to": "2026-11-12"
+    }
+   ],
+   "art": {
+    "poster": "a/specialforcesworldstough.small.webp"
+   },
+   "look": {
+    "c": "#af7e1d",
+    "deep": "#171208",
+    "glow": "#f4d69a"
+   }
+  },
+  {
+   "key": "wonkasthegoldenticket",
+   "name": "Wonka's The Golden Ticket",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 1,
+     "from": "2026-09-23",
+     "to": "2026-09-30"
+    }
+   ],
+   "art": {
+    "poster": "a/wonkasthegoldenticket.small.webp"
+   },
+   "look": {
+    "c": "#af1daf",
+    "deep": "#170817",
+    "glow": "#f49af4"
+   }
+  },
+  {
+   "key": "theultimatummarryormoveo",
+   "name": "The Ultimatum: Marry or Move On",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 4,
+     "from": "2026-07-15",
+     "to": "2026-07-22"
+    }
+   ],
+   "art": {
+    "poster": "a/theultimatummarryormoveo.small.webp"
+   },
+   "look": {
+    "c": "#1d7eaf",
+    "deep": "#081217",
+    "glow": "#9ad6f4"
+   }
+  },
+  {
+   "key": "themob",
+   "name": "The Mob",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 1,
+     "from": "2026-10-26",
+     "to": "2026-11-16"
+    }
+   ],
+   "art": {
+    "poster": "a/themob.small.webp"
+   },
+   "look": {
+    "c": "#af7e1d",
+    "deep": "#171208",
+    "glow": "#f4d69a"
+   }
+  },
+  {
+   "key": "holidaybakingchampionshi",
+   "name": "Holiday Baking Championship",
+   "kind": "baking",
+   "seasons": [
+    {
+     "n": 13,
+     "from": "2026-11-02",
+     "to": "2026-12-21"
+    }
+   ],
+   "art": {
+    "poster": "a/holidaybakingchampionshi.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "loveislanduk",
+   "name": "Love Island UK",
+   "kind": "dating",
+   "seasons": [
+    {
+     "n": 13,
+     "from": "2026-06-01",
+     "to": "2026-07-27"
+    }
+   ],
+   "art": {
+    "poster": "a/loveislanduk.small.webp"
+   },
+   "look": {
+    "c": "#af1d7e",
+    "deep": "#170812",
+    "glow": "#f49ad6"
+   }
+  },
+  {
+   "key": "thecelebritytraitors",
+   "name": "The Celebrity Traitors",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 2,
+     "from": "2026-10-01",
+     "to": "2026-10-30"
+    }
+   ],
+   "art": {
+    "poster": "a/thecelebritytraitors.small.webp"
+   },
+   "look": {
+    "c": "#1daf7e",
+    "deep": "#081712",
+    "glow": "#9af4d6"
+   }
+  },
+  {
+   "key": "thetraitorsaustralia",
+   "name": "The Traitors Australia",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 3,
+     "from": "2026-08-04",
+     "to": "2026-09-09"
+    }
+   ],
+   "art": {
+    "poster": "a/thetraitorsaustralia.small.webp"
+   },
+   "look": {
+    "c": "#af1d4e",
+    "deep": "#17080d",
+    "glow": "#f49ab8"
+   }
+  },
+  {
+   "key": "thetraitorscanada",
+   "name": "The Traitors Canada",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 4,
+     "from": "2026-09-21",
+     "to": "2026-11-23"
+    }
+   ],
+   "art": {
+    "poster": "a/thetraitorscanada.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "loveisblinduk",
+   "name": "Love Is Blind: UK",
+   "kind": "dating",
+   "seasons": [
+    {
+     "n": 2,
+     "from": "2025-08-13",
+     "to": "2026-07-12"
+    },
+    {
+     "n": 3,
+     "from": "2026-08-19",
+     "to": "2026-08-30"
+    }
+   ],
+   "art": {
+    "poster": "a/loveisblinduk.small.webp"
+   },
+   "look": {
+    "c": "#af1d1d",
+    "deep": "#170808",
+    "glow": "#f49a9a"
+   }
+  },
+  {
+   "key": "rupaulsdragraceuk",
+   "name": "RuPaul's Drag Race UK",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 8,
+     "from": "2026-09-03",
+     "to": "2026-11-05"
+    }
+   ],
+   "art": {
+    "poster": "a/rupaulsdragraceuk.small.webp"
+   },
+   "look": {
+    "c": "#af1d1d",
+    "deep": "#170808",
+    "glow": "#f49a9a"
+   }
+  },
+  {
+   "key": "canadasdragrace",
+   "name": "Canada's Drag Race",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 6,
+     "from": "2025-11-20",
+     "to": "2026-01-15"
+    },
+    {
+     "n": 7,
+     "from": "2026-11-19",
+     "dates": [
+      "2026-11-19",
+      "2026-12-17",
+      "2026-12-24",
+      "2026-12-31"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/canadasdragrace.small.webp"
+   },
+   "look": {
+    "c": "#af7e1d",
+    "deep": "#171208",
+    "glow": "#f4d69a"
+   }
+  },
+  {
+   "key": "strictlycomedancing",
+   "name": "Strictly Come Dancing",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 24,
+     "from": "2026-09-19",
+     "to": "2026-12-19"
+    }
+   ],
+   "art": {
+    "poster": "a/strictlycomedancing.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "imacelebritygetmeoutofhe",
+   "name": "I'm a Celebrity... Get Me Out of Here!",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 26,
+     "from": "2026-11-16",
+     "to": "2026-12-07"
+    }
+   ],
+   "art": {
+    "poster": "a/imacelebritygetmeoutofhe.small.webp"
+   },
+   "look": {
+    "c": "#7eaf1d",
+    "deep": "#121708",
+    "glow": "#d6f49a"
+   }
+  },
+  {
+   "key": "thetraitorsireland",
+   "name": "The Traitors Ireland",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 2,
+     "from": "2026-08-30",
+     "to": "2026-09-22"
+    }
+   ],
+   "art": {
+    "poster": "a/thetraitorsireland.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "thetraitorsnz",
+   "name": "The Traitors NZ",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 3,
+     "from": "2026-05-31",
+     "to": "2026-06-29"
+    }
+   ],
+   "art": {
+    "poster": "a/thetraitorsnz.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "canadasdragraceallstars",
+   "name": "Canada's Drag Race: All Stars",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 1,
+     "from": "2026-07-09",
+     "to": "2026-08-13"
+    }
+   ],
+   "art": {
+    "poster": "a/canadasdragraceallstars.small.webp"
+   },
+   "look": {
+    "c": "#1d1daf",
+    "deep": "#080817",
+    "glow": "#9a9af4"
+   }
+  },
+  {
+   "key": "dancingwiththestarsthene",
+   "name": "Dancing with the Stars: The Next Pro",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 1,
+     "from": "2026-07-13",
+     "to": "2026-08-31"
+    }
+   ],
+   "art": {
+    "poster": "a/dancingwiththestarsthene.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "thebouletbrothersdragula",
+   "name": "The Boulet Brothers' Dragula",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 7,
+     "from": "2026-10-27",
+     "dates": [
+      "2026-10-27",
+      "2026-12-15",
+      "2026-12-22",
+      "2026-12-29"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/thebouletbrothersdragula.small.webp"
+   },
+   "look": {
+    "c": "#af1d1d",
+    "deep": "#170808",
+    "glow": "#f49a9a"
+   }
+  },
+  {
+   "key": "bigbrotheruk",
+   "name": "Big Brother UK",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 4,
+     "from": "2026-09-13",
+     "to": "2026-11-06"
+    }
+   ],
+   "art": {
+    "poster": "a/bigbrotheruk.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "theamazingracecanada",
+   "name": "The Amazing Race Canada",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 12,
+     "from": "2026-07-07",
+     "to": "2026-09-15"
+    }
+   ],
+   "art": {
+    "poster": "a/theamazingracecanada.small.webp"
+   },
+   "look": {
+    "c": "#af1d1d",
+    "deep": "#170808",
+    "glow": "#f49a9a"
+   }
+  },
+  {
+   "key": "nextlevelbaker",
+   "name": "Next Level Baker",
+   "kind": "baking",
+   "seasons": [
+    {
+     "n": 2,
+     "from": "2026-11-19",
+     "to": "2026-12-17"
+    }
+   ],
+   "art": {
+    "poster": "a/nextlevelbaker.small.webp"
+   },
+   "look": {
+    "c": "#af1d1d",
+    "deep": "#170808",
+    "glow": "#f49a9a"
+   }
+  },
+  {
+   "key": "halloweenbakingchampions",
+   "name": "Halloween Baking Championship",
+   "kind": "baking",
+   "seasons": [
+    {
+     "n": 12,
+     "from": "2026-09-14",
+     "to": "2026-10-26"
+    }
+   ],
+   "art": {
+    "poster": "a/halloweenbakingchampions.small.webp"
+   },
+   "look": {
+    "c": "#af7e1d",
+    "deep": "#171208",
+    "glow": "#f4d69a"
+   }
+  },
+  {
+   "key": "nakedandafraidshipwrecke",
+   "name": "Naked and Afraid: Shipwrecked",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 1,
+     "from": "2026-08-02",
+     "to": "2026-09-20"
+    }
+   ],
+   "art": {
+    "poster": "a/nakedandafraidshipwrecke.small.webp"
+   },
+   "look": {
+    "c": "#af7e1d",
+    "deep": "#171208",
+    "glow": "#f4d69a"
+   }
+  },
+  {
+   "key": "bigbrotheraustralia",
+   "name": "Big Brother Australia",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 2,
+     "from": "2026-10-26",
+     "to": "2026-12-07"
+    }
+   ],
+   "art": {
+    "poster": "a/bigbrotheraustralia.small.webp"
+   },
+   "look": {
+    "c": "#1d4eaf",
+    "deep": "#080d17",
+    "glow": "#9ab8f4"
+   }
+  },
+  {
+   "key": "masterchefaustralia",
+   "name": "MasterChef Australia",
+   "kind": "baking",
+   "seasons": [
+    {
+     "n": 18,
+     "from": "2026-04-19",
+     "to": "2026-08-09"
+    }
+   ],
+   "art": {
+    "poster": "a/masterchefaustralia.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "thegreatcanadianbakingsh",
+   "name": "The Great Canadian Baking Show",
+   "kind": "baking",
+   "seasons": [
+    {
+     "n": 10,
+     "from": "2026-10-04",
+     "to": "2026-11-29"
+    }
+   ],
+   "art": {
+    "poster": "a/thegreatcanadianbakingsh.small.webp"
+   },
+   "look": {
+    "c": "#af7e1d",
+    "deep": "#171208",
+    "glow": "#f4d69a"
+   }
+  },
+  {
+   "key": "squidgamethevipchallenge",
+   "name": "Squid Game: The VIP Challenge",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 1,
+     "from": "2027-01-27"
+    }
+   ],
+   "art": {}
+  },
+  {
+   "key": "extracted",
+   "name": "Extracted",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 2,
+     "from": "2026-01-26",
+     "to": "2026-04-06"
+    },
+    {
+     "n": 3,
+     "from": "2027-01-07",
+     "dates": [
+      "2027-01-07",
+      "2027-01-14",
+      "2027-01-21",
+      "2027-01-28",
+      "2027-02-04",
+      "2027-02-11",
+      "2027-02-18"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/extracted.small.webp"
+   },
+   "look": {
+    "c": "#af1d1d",
+    "deep": "#170808",
+    "glow": "#f49a9a"
+   }
+  },
+  {
+   "key": "falloutsheltertheexperim",
+   "name": "Fallout Shelter: The Experiment",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 1,
+     "from": "2027-01-13",
+     "dates": [
+      "2027-01-13",
+      "2027-01-20",
+      "2027-01-27"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/falloutsheltertheexperim.small.webp"
+   },
+   "look": {
+    "c": "#1d4eaf",
+    "deep": "#080d17",
+    "glow": "#9ab8f4"
+   }
+  },
+  {
+   "key": "destinationx",
+   "name": "Destination X",
+   "kind": "competition",
+   "seasons": [],
+   "art": {
+    "poster": "a/destinationx.small.webp"
+   },
+   "look": {
+    "c": "#1dafaf",
+    "deep": "#081717",
+    "glow": "#9af4f4"
+   }
+  },
+  {
+   "key": "thetraitorsuk",
+   "name": "The Traitors UK",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 4,
+     "from": "2026-01-01",
+     "to": "2026-01-23"
+    },
+    {
+     "n": 5,
+     "from": "2027-01-01",
+     "dates": [
+      "2027-01-01",
+      "2027-01-02",
+      "2027-01-06",
+      "2027-01-07",
+      "2027-01-08",
+      "2027-01-13",
+      "2027-01-14",
+      "2027-01-15"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/thetraitorsuk.small.webp"
+   },
+   "look": {
+    "c": "#1d7eaf",
+    "deep": "#081217",
+    "glow": "#9ad6f4"
+   }
+  },
+  {
+   "key": "worstcooksinamerica",
+   "name": "Worst Cooks in America",
+   "kind": "baking",
+   "seasons": [
+    {
+     "n": 30,
+     "from": "2026-01-04",
+     "to": "2026-02-01"
+    },
+    {
+     "n": 31,
+     "from": "2027-01-03",
+     "dates": [
+      "2027-01-03",
+      "2027-01-10",
+      "2027-01-17",
+      "2027-01-24",
+      "2027-01-31",
+      "2027-02-07"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/worstcooksinamerica.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "americangladiators",
+   "name": "American Gladiators",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 1,
+     "from": "2026-04-17",
+     "to": "2026-05-01"
+    },
+    {
+     "n": 2,
+     "from": "2027-01-27",
+     "dates": [
+      "2027-01-27"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/americangladiators.small.webp"
+   },
+   "look": {
+    "c": "#1d1daf",
+    "deep": "#080817",
+    "glow": "#9a9af4"
+   }
+  },
+  {
+   "key": "australiansurvivor",
+   "name": "Australian Survivor",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 14,
+     "from": "2026-02-23",
+     "to": "2026-04-14"
+    },
+    {
+     "n": 15,
+     "from": "2027-01-11",
+     "dates": [
+      "2027-01-11"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/australiansurvivor.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "loveislandallstars",
+   "name": "Love Island: All Stars",
+   "kind": "dating",
+   "seasons": [
+    {
+     "n": 3,
+     "from": "2026-01-15",
+     "to": "2026-02-23"
+    }
+   ],
+   "art": {
+    "poster": "a/loveislandallstars.small.webp"
+   },
+   "look": {
+    "c": "#af7e1d",
+    "deep": "#171208",
+    "glow": "#f4d69a"
+   }
+  },
+  {
+   "key": "marriedatfirstsightaustr",
+   "name": "Married at First Sight Australia",
+   "kind": "dating",
+   "seasons": [
+    {
+     "n": 13,
+     "from": "2026-02-02",
+     "to": "2026-04-13"
+    }
+   ],
+   "art": {
+    "poster": "a/marriedatfirstsightaustr.small.webp"
+   },
+   "look": {
+    "c": "#af1d1d",
+    "deep": "#170808",
+    "glow": "#f49a9a"
+   }
+  },
+  {
+   "key": "bigbrothercanada",
+   "name": "Big Brother Canada",
+   "kind": "competition",
+   "seasons": [],
+   "art": {
+    "poster": "a/bigbrothercanada.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "culinaryclasswars",
+   "name": "Culinary Class Wars",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 2,
+     "from": "2025-12-16",
+     "to": "2026-01-13"
+    },
+    {
+     "n": 3,
+     "from": "2027-01-05",
+     "dates": [
+      "2027-01-05"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/culinaryclasswars.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "loveislandgames",
+   "name": "Love Island Games",
+   "kind": "dating",
+   "seasons": [],
+   "art": {
+    "poster": "a/loveislandgames.small.webp"
+   },
+   "look": {
+    "c": "#af1d4e",
+    "deep": "#17080d",
+    "glow": "#f49ab8"
+   }
+  },
+  {
+   "key": "harrypotter",
+   "name": "Harry Potter",
+   "kind": "drama",
+   "seasons": [
+    {
+     "n": 1,
+     "from": "2026-12-25",
+     "dates": [
+      "2026-12-25",
+      "2027-01-03",
+      "2027-01-10",
+      "2027-01-17",
+      "2027-01-24",
+      "2027-01-31",
+      "2027-02-07"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/harrypotter.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "greysanatomy",
+   "name": "Grey's Anatomy",
+   "kind": "drama",
+   "seasons": [
+    {
+     "n": 22,
+     "from": "2025-10-09",
+     "to": "2026-05-07"
+    },
+    {
+     "n": 23,
+     "from": "2026-10-15",
+     "dates": [
+      "2026-10-15",
+      "2027-01-07",
+      "2027-01-14",
+      "2027-01-21"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/greysanatomy.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "onlymurdersinthebuilding",
+   "name": "Only Murders in the Building",
+   "kind": "drama",
+   "seasons": [
+    {
+     "n": 6,
+     "from": "2026-12-08",
+     "dates": [
+      "2026-12-08",
+      "2026-12-15",
+      "2026-12-22",
+      "2026-12-29",
+      "2027-01-05",
+      "2027-01-12",
+      "2027-01-19",
+      "2027-01-26"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/onlymurdersinthebuilding.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "yellowjackets",
+   "name": "Yellowjackets",
+   "kind": "drama",
+   "seasons": [
+    {
+     "n": 4,
+     "from": "2026-11-20",
+     "dates": [
+      "2026-11-20",
+      "2026-12-18",
+      "2026-12-25",
+      "2027-01-01",
+      "2027-01-08",
+      "2027-01-15",
+      "2027-01-22"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/yellowjackets.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "dexterresurrection",
+   "name": "Dexter: Resurrection",
+   "kind": "drama",
+   "seasons": [
+    {
+     "n": 2,
+     "from": "2026-10-30",
+     "dates": [
+      "2026-10-30",
+      "2026-12-18",
+      "2026-12-25",
+      "2027-01-01"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/dexterresurrection.small.webp"
+   },
+   "look": {
+    "c": "#1d7eaf",
+    "deep": "#081217",
+    "glow": "#9ad6f4"
+   }
+  },
+  {
+   "key": "aknightofthesevenkingdom",
+   "name": "A Knight of the Seven Kingdoms",
+   "kind": "drama",
+   "seasons": [
+    {
+     "n": 1,
+     "from": "2026-01-18",
+     "to": "2026-02-22"
+    },
+    {
+     "n": 2,
+     "from": "2027-02-21",
+     "dates": [
+      "2027-02-21"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/aknightofthesevenkingdom.small.webp"
+   },
+   "look": {
+    "c": "#af7e1d",
+    "deep": "#171208",
+    "glow": "#f4d69a"
+   }
+  },
+  {
+   "key": "highpotential",
+   "name": "High Potential",
+   "kind": "drama",
+   "seasons": [
+    {
+     "n": 2,
+     "from": "2025-09-16",
+     "to": "2026-04-07"
+    },
+    {
+     "n": 3,
+     "from": "2027-01-05",
+     "dates": [
+      "2027-01-05",
+      "2027-01-12"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/highpotential.small.webp"
+   },
+   "look": {
+    "c": "#1d7eaf",
+    "deep": "#081217",
+    "glow": "#9ad6f4"
+   }
+  },
+  {
+   "key": "summerhouse",
+   "name": "Summer House",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 10,
+     "from": "2026-02-03",
+     "to": "2026-06-16"
+    },
+    {
+     "n": 11,
+     "from": "2027-02-15",
+     "dates": [
+      "2027-02-15"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/summerhouse.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
+   }
+  },
+  {
+   "key": "therealhousewivesofnewje",
+   "name": "The Real Housewives of New Jersey",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 15,
+     "from": "2027-01-19",
+     "dates": [
+      "2027-01-19"
+     ]
+    }
+   ],
+   "art": {
+    "poster": "a/therealhousewivesofnewje.small.webp"
+   },
+   "look": {
+    "c": "#4e1daf",
+    "deep": "#0d0817",
+    "glow": "#b89af4"
+   }
+  },
+  {
+   "key": "belowdeckmediterranean",
+   "name": "Below Deck Mediterranean",
+   "kind": "competition",
+   "seasons": [
+    {
+     "n": 10,
+     "from": "2025-09-29",
+     "to": "2026-01-26"
+    },
+    {
+     "n": 11,
+     "from": "2026-06-08",
+     "to": "2026-10-05"
+    }
+   ],
+   "art": {
+    "poster": "a/belowdeckmediterranean.small.webp"
+   },
+   "look": {
+    "c": "#af4e1d",
+    "deep": "#170d08",
+    "glow": "#f4b89a"
    }
   }
  ]

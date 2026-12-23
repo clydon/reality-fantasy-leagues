@@ -26,10 +26,13 @@ export function lineup(shows, today) {
   const full = shows.filter((s) => s.art?.near || s.kind === "sport");
   const left = { on: [], soon: [], fresh: [], any: [] };
   full.forEach((s) => left[standing(s, today).is].push(s));
-  left.soon.sort((a, b) => (standing(a, today).from < standing(b, today).from ? -1 : 1));
+  // Whoever made the list may say which matter most (`front`, 1 first); else the soonest.
+  const rank = (s) => s.front ?? 99;
+  for (const k of ["fresh", "any"]) left[k].sort((a, b) => rank(a) - rank(b));
+  left.soon.sort((a, b) => rank(a) - rank(b) || (standing(a, today).from < standing(b, today).from ? -1 : 1));
   // On this week before back after a break; and the first thing anybody sees is a show, not a game.
-  left.on.sort((a, b) => (standing(a, today).says === "On now" ? 0 : 1) - (standing(b, today).says === "On now" ? 0 : 1) || (a.kind === "sport") - (b.kind === "sport"));
-  const turns = ["on", "soon", "any", "on", "soon", "fresh"];
+  left.on.sort((a, b) => (standing(a, today).says === "On now" ? 0 : 1) - (standing(b, today).says === "On now" ? 0 : 1) || (a.kind === "sport") - (b.kind === "sport") || rank(a) - rank(b));
+  const turns = ["soon", "on", "any", "soon", "on", "fresh"];
   const out = [];
   for (let i = 0; out.length < full.length; i++) {
     const want = [turns[i % turns.length], "on", "soon", "any", "fresh"].find((k) => left[k].length);

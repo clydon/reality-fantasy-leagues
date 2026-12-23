@@ -62,14 +62,17 @@ if "--tv" in sys.argv:
     for f in sorted(glob.glob(f"{R}/tv/*.jpg")):
         k = os.path.basename(f)[:-4]
         i = Image.open(f)
-        i.draft("RGB", (900, 1300))
+        i.draft("RGB", (600, 900))
         i = i.convert("RGB")
         looks[k] = light(i)
         s = i.copy()
-        s.thumbnail((230, 400), Image.LANCZOS)
-        s.save(f"{A}/{k}.small.webp", quality=70, method=6)
+        s.thumbnail((210, 330), Image.LANCZOS)
+        s.save(f"{A}/{k}.small.webp", quality=62, method=6)
     json.dump(looks, open(f"{R}/tv/looks.json", "w"), indent=1)
     for f in glob.glob(f"{A}/*.near.webp"):
+        s = f[:-5] + ".s.webp"
+        if os.path.exists(s) and os.path.getsize(s) and os.path.getmtime(s) > os.path.getmtime(f):
+            continue
         i = Image.open(f)
         i.resize((round(i.width * 0.78), round(i.height * 0.78)), Image.LANCZOS).save(f[:-5] + ".s.webp", quality=72, method=6)
         print(os.path.basename(f), os.path.getsize(f[:-5] + ".s.webp") // 1024, end="  ")

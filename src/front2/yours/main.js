@@ -105,11 +105,13 @@ $("[data-again]").addEventListener("click", () => type.play([show.typed.say, ...
 // ---------- the parts, as you go through them ----------
 
 // Posters by the dozen, each row its own way; then a name that isn't on any of them goes into the box.
-const posters = list.filter((s) => s.art?.poster);
+const rank = (s) => s.front ?? (s.art?.near ? 50 : 99);
+// (A phone's has sixty: as many as go past, and no more to fetch.)
+const posters = list.filter((s) => s.art?.poster).sort((a, b) => rank(a) - rank(b)).slice(0, wide ? 200 : 60);
 const LANES = wide ? 4 : 6;
 $(".y-rows").innerHTML = Array.from({ length: LANES }, (_, r) => {
   const row = posters.filter((_, i) => i % LANES === r);
-  return `<div class="y-lane"><div>${[...row, ...row, ...(wide ? row : [])].map((s) => `<img ${src(s.art.poster)} alt="">`).join("")}</div></div>`;
+  return `<div class="y-lane"><div>${[...row, ...row, ...(wide ? row : [])].map((s) => `<img ${src(s.art.poster)} alt="" fetchpriority="low" decoding="async">`).join("")}</div></div>`;
 }).join("");
 const lanes = $$(".y-lane");
 const box = $("[data-name-one] span");
@@ -193,7 +195,7 @@ const sport = (p, px) => {
 
 /** The couch's shelf: something on, something coming, something from any time. Each says when, by today's date. */
 const shelfOf = () => {
-  const by = (k) => list.filter((s) => s.art?.poster && s.at.is === k && s.kind !== "sport" && s.key !== mine?.key);
+  const by = (k) => list.filter((s) => s.art?.poster && s.at.is === k && s.kind !== "sport" && s.key !== mine?.key).sort((a, b) => rank(a) - rank(b));
   return [...(mine?.art?.poster ? [mine] : []), ...by("on").slice(0, 2), ...by("soon").slice(0, 2), ...by("any")].slice(0, 4);
 };
 const WHO = [[["maya", 1], ["dev", 0.88], ["you", 0.6], ["sam", 0.3]], [["riley", 0.9], ["you", 0.75], ["maya", 0.45]], [["sam", 0], ["dev", 0], ["you", 0]], [["riley", 0], ["you", 0]]];
@@ -204,7 +206,7 @@ function stock() {
   shelf.innerHTML = shelfOf().map((s, i) => {
     const waits = s.at.is === "soon";
     // Everybody's at the start of one that hasn't begun, side by side.
-    return `<li style="--c:${s.c}"><img ${src(s.art.poster)} alt="" width="84" height="118"><div><b class="cap"></b><small>${s.when || "Whenever you like"}</small><p class="y-run"><i></i>${WHO[waits ? 2 : i % 2].map(([f, x], n) => `<span data-to="${waits ? n * 0.13 : x}">${face(f, 34)}</span>`).join("")}</p></div></li>`;
+    return `<li style="--c:${s.c}" data-key="${s.key}"><img ${src(s.art.poster)} alt="" width="84" height="118"><div><b class="cap"></b><small>${s.when || "Whenever you like"}</small><p class="y-run"><i></i>${WHO[waits ? 2 : i % 2].map(([f, x], n) => `<span data-to="${waits ? n * 0.13 : x}">${face(f, 34)}</span>`).join("")}</p></div></li>`;
   }).join("");
   rows = $$("li", shelf);
   $$("b", shelf).forEach((b, i) => (b.textContent = shelfOf()[i].name));
@@ -242,9 +244,16 @@ function hero(s) {
   const near = $(".w-near", el);
   return Promise.race([near?.decode ? near.decode().catch(() => {}) : null, new Promise((r) => setTimeout(r, 900))]).then(() => stops[0].show === s && (come(), page.draw(scrollY)));
 }
+let unset = false;
 const side = wide ? 0 : -innerWidth * 0.3;
 const stops = [
-  { id: "hero", show: lead[0], at: () => 0, world: () => heroes, pose: (p, s) => ({ name: 1 - clamp(s * 2.2), nameY: -s * H() * 0.5, y: 0 }) },
+  { id: "hero", show: lead[0], at: () => 0, world: () => heroes, pose(p, s) {
+    if (unset && heroes.offsetParent !== null) {
+      set(heroes.lastElementChild, stops[0].show);
+      unset = false;
+    }
+    return { name: 1 - clamp(s * 2.2), nameY: -s * H() * 0.5, y: 0 };
+  } },
   { id: "wall", show: { ...lead[0], c: "#1c2236", deep: "#07080d", glow: "#8f9bbd", kind: "sport", lines: [], art: null, when: "" }, at: top("wall"), pose: () => ({}) },
 ];
 function lay() {
@@ -264,7 +273,7 @@ function lay() {
 const showing = $("[data-showing]");
 const page = stage(stops, (i) => {
   const s = stops[i].show;
-  showing.textContent = i > 1 && s.name ? s.name : (mine?.name ?? "Any show");
+  showing.textContent = mine?.name ?? (i > 1 && s.name ? s.name : "Any show");
 });
 
 plan();
@@ -315,13 +324,14 @@ function claim(s) {
     const el = world(s);
     heroes.append(el);
     stops[0].show = s;
-    requestAnimationFrame(() => set(el, s));
+    // Its name's measured once it can be seen: there's no width to it while it's away.
+    unset = true;
   }
   lay();
   say();
   stock();
   measure();
-  if (looked()) page.again();
+  page.again();
   clock.size();
   $(".y-now small").textContent = "Your show";
 }
@@ -333,7 +343,9 @@ const named = (on) => {
   if (s) claim(s);
   if (!on || !s) return;
   input.blur();
-  go(part("made"));
+  // To where its scoring's all in.
+  const made = part("made");
+  go(top("made")() + (made.offsetHeight - innerHeight) * 0.72);
 };
 input.addEventListener("input", () => {
   clearTimeout(pause);
@@ -396,6 +408,7 @@ const again = () => {
 };
 hero(lead[0]);
 turn = 0;
+addEventListener("load", () => setTimeout(page.ahead, 700));
 measure();
 clock.size();
 document.fonts.ready.then(again);

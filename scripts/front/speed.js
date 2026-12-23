@@ -26,7 +26,7 @@ const slow = Number(arg("slow", 4));
         new PerformanceObserver((l) => l.getEntries().forEach((e) => (window.__big = e.startTime))).observe({ type: "largest-contentful-paint", buffered: true });
       });
       // The hash holds the page on its first show: how fast one is, not how fast six are.
-      await page.goto(`http://localhost:3033/${name}/#survivor`, { waitUntil: "load" });
+      await page.goto(`http://localhost:3033/${name}/`, { waitUntil: "load" });
       await page.waitForTimeout(3000);
       const paint = await page.evaluate(() => [performance.getEntriesByName("first-contentful-paint")[0]?.startTime, window.__big, performance.getEntriesByType("resource").filter((r) => r.startTime < 1500).reduce((n, r) => n + r.transferSize, 0)]);
       await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });

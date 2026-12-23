@@ -43,17 +43,20 @@ export function set(el, s) {
   });
   const near = $(".w-near", el);
   if (!near) return;
+  near.classList.toggle("short", !!s.art?.near && !wide);
   const top = y - (s.lines.length > 1 ? 34 : 26);
   if (!s.art?.near) return Object.assign(near.style, wide ? { left: "46%", right: "-2%", height: "78%", bottom: "0" } : { left: "-7%", right: "-7%", top: `${Math.max(top, H() * 0.33)}px`, bottom: `${H() * 0.21}px` });
   const [, , nw, nh] = s.art.at;
   const shape = (s.art.size[0] * nw) / (s.art.size[1] * nh);
   if (wide) {
     const h = Math.min(H() * 0.9, (innerWidth * 0.62) / shape);
-    return Object.assign(near.style, { height: `${h}px`, bottom: "0", left: `${Math.min(innerWidth - h * shape - 10, innerWidth * 0.72 - (h * shape) / 2)}px` });
+    near.classList.toggle("short", shape > 1.9);
+    return Object.assign(near.style, { height: `${h}px`, bottom: shape > 1.9 ? `${H() * 0.2}px` : "0", left: `${Math.min(innerWidth - h * shape - 10, innerWidth * 0.72 - (h * shape) / 2)}px` });
   }
   // From the name's foot to the bottom of the screen; a crowd is as wide as it can be and a bit, and stands on the line under them, never in the air.
   const h = Math.min(H() - top, (innerWidth * (shape > 1.6 ? 1.95 : 1.5)) / shape);
   const down = Math.max(0, H() * 0.7 - top - h);
+  near.classList.toggle("short", top + down + h < H() * 0.94);
   Object.assign(near.style, { height: `${h}px`, top: `${top + down}px`, left: `${innerWidth * (0.5 + (s.art.over ?? 0)) - (h * shape) / 2}px` });
 }
 
@@ -96,11 +99,10 @@ export function stage(stops, told) {
     const w = j ? both(clamp((y - marks[j] + vh * 0.72) / (vh * 0.6))) : 1;
     const end = j + 1 < stops.length ? marks[j + 1] - vh * 0.72 : marks[j] + vh;
     const p = clamp((y - marks[j]) / Math.max(1, end - marks[j]));
-    for (const [i, el] of up)
-      if (i < j - 2 || i > j + 2) {
-        el.remove();
-        up.delete(i);
-      } else el.style.display = i === j || (i === j - 1 && w < 1) ? "" : "none";
+    for (const [i, el] of up) {
+      const d = i === j || (i === j - 1 && w < 1) ? "" : "none";
+      if (el.style.display !== d) el.style.display = d;
+    }
     const on = mount(j);
     on.style.display = "";
     pose(stops[j].world ? on.lastElementChild : on, stops[j].pose(p, (y - marks[j]) / vh), w);
@@ -117,9 +119,21 @@ export function stage(stops, told) {
       const s = stops[seen].show;
       for (const [k, v] of [["--c", s.c], ["--deep", s.deep], ["--glow", s.glow]]) root.style.setProperty(k, v);
       told(seen);
-      // The next two are fetched, and drawn once, while this one's looked at.
-      for (const k of [seen + 1, seen + 2]) if (stops[k] && !up.has(k)) mount(k).style.display = "none";
+      // The next two are drawn once while this one's looked at, so none's drawn for the first time as it comes in.
+      for (const k of [seen + 1, seen + 2]) if (stops[k]) (up.get(k) ?? away(k)).querySelectorAll("img").forEach((x) => x.decode?.().catch(() => {}));
     }
+  }
+  const away = (k) => {
+    const el = mount(k);
+    el.style.display = "none";
+    return el;
+  };
+  /** The rest are put up one at a time while nothing's happening: none's made, or measured, under a thumb that's moving. */
+  function ahead() {
+    const k = stops.findIndex((_, i) => !up.has(i));
+    if (k < 0) return;
+    away(k);
+    (window.requestIdleCallback ?? ((f) => setTimeout(f, 60)))(ahead, { timeout: 900 });
   }
   /** Every world made again: somebody's named their own show. The one on the screen goes over what was there. */
   function again() {
@@ -128,8 +142,13 @@ export function stage(stops, told) {
     const s = stops[now];
     const el = mount(now);
     if (!s.world && !reduce) el.classList.add("coming");
-    setTimeout(() => old.forEach((o) => o.remove()), reduce ? 0 : 760);
+    else if (s.world) old.forEach((o) => o === el || o.remove());
+    setTimeout(() => {
+      // (The first screen's own is one box of several, and stays.)
+      old.forEach((o) => o === el || [...up.values()].includes(o) || o.remove());
+      ahead();
+    }, reduce ? 0 : 760);
     now = -1;
   }
-  return { draw, measure, again, resize: () => up.forEach((el, i) => stops[i].world || set(el, stops[i].show)) };
+  return { draw, ahead, measure, again, resize: () => up.forEach((el, i) => stops[i].world || set(el, stops[i].show)) };
 }
