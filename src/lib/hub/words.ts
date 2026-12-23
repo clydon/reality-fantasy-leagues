@@ -43,7 +43,7 @@ export const JUST = 30 * MIN;
 /** How lately something was: "just now", "20 minutes ago", "last night", "Sunday". */
 export function agoOf(t: number, now: number): string {
   const min = Math.round((now - t) / MIN);
-  if (min < 60) return min < 5 ? "just now" : `${Math.round(min / 5) * 5} minutes ago`;
+  if (min < 58) return min < 5 ? "just now" : `${Math.round(min / 5) * 5} minutes ago`;
   const d = dayDiff(t, now);
   if (d === 0) return min < 100 ? "an hour ago" : `${Math.round(min / 60)} hours ago`;
   if (d === -1) return evening(t) ? "last night" : "yesterday";

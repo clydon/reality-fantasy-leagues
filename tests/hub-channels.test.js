@@ -7,7 +7,7 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
 const { hubOf, gamesOf, nightOf, stopsOf, lineOf, lifeOf, canAsk, canWrite, questionsFor, steady, placeSentence, stepAside } = jiti("../src/lib/hub/channels.ts");
 const { matchOf, clockWords, scoredWords, runsFor } = jiti("../src/lib/hub/sports.ts");
-const { byWords, when, startsIn, cutAt } = jiti("../src/lib/hub/words.ts");
+const { agoOf, byWords, when, startsIn, cutAt } = jiti("../src/lib/hub/words.ts");
 const { isReadyQuestion, readyQuestions } = jiti("../src/lib/hub/questions.ts");
 
 const NOW = new Date(2026, 10, 10, 19, 30).getTime(); // a Tuesday evening, on this machine's clock
@@ -114,6 +114,10 @@ test("the bar says what else is due here, and when it locks once that's close", 
   assert.equal(two.act.line, "Lineup League, then 1 more");
   assert.equal(the(make({ shows: [s], moves: [lineup()] }), "s").act.line, "Lineup League, before it airs");
   assert.equal(the(make({ shows: [s], moves: [lineup({ deadline: at(0, 20, 10) })] }), "s").act.line, "Lineup League, locks in 40 minutes");
+});
+
+test("how long ago: never sixty minutes", () => {
+  assert.deepEqual([3, 41, 57, 58, 59, 60, 130].map((m) => agoOf(NOW - m * 60_000, NOW)), ["just now", "40 minutes ago", "55 minutes ago", "an hour ago", "an hour ago", "an hour ago", "2 hours ago"]);
 });
 
 test("one word for each way a show of mine can stand, on its poster and in its line", () => {

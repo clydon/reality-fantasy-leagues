@@ -79,7 +79,7 @@ export function Pictures({ chans, on }: { chans: Chan[]; on: string }) {
 function nameOf(w: Pick<Watch, "old" | "full" | "name">, short: boolean) {
   if (w.old) return { the: null, lines: [w.full], max: short ? 52 : 64 };
   const { the, lines } = nameLines(w.name);
-  return { the, lines, max: lines.length > 1 ? (short ? 58 : 84) : short ? 92 : 118 };
+  return { the, lines, max: lines.length > 1 ? (short ? (the ? 46 : 58) : 84) : short ? 92 : 118 };
 }
 
 /** A sport's: a team's game as its name, both teams whole at any length (its own, while its game's on its way); a league by its own. */
