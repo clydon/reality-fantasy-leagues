@@ -687,7 +687,7 @@ function weekWords(x: SportGlanceIn): SportGlance | null {
     return { shape: "week", line, chip: `${hidden} hidden`, watcher: line, fact: line };
   }
   if (!settled.length) {
-    const line = `${picked} of ${n} picked · under way`;
+    const line = `${picked >= n ? `All ${n}` : `${picked} of ${n}`} picked · under way`;
     return { shape: "week", line, chip: `${picked} of ${n}`, watcher: line, fact: line };
   }
   return placeLead(x, "week", tally) ?? { shape: "week", line: tally ?? "", chip: `${right} of ${settled.length}`, watcher: tally ?? "", fact: tally ?? "" };

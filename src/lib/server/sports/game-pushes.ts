@@ -177,7 +177,8 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
     if (read.some((x) => !x.got || x.got.result.picks.some((p) => p.outcome === "waiting"))) continue;
     games++;
     const names = await listed(r.league);
-    const ids = evs.map((e) => e.event_id as string);
+    // The game's own: not those over before it was made (results.ts SportPart.missed).
+    const ids = read[0].got!.result.events.length ? read[0].got!.result.events : evs.map((e) => e.event_id as string);
     const gameAt = (id: string, events: NonNullable<(typeof read)[number]["got"]>["events"]) => gameOf(id, events.at.get(id) ?? null, events.raw.get(id), names);
     const nameOf = (playerId: string) => (StateLogic.getPlayer(state, playerId) as { name?: string } | null)?.name ?? "Someone";
     const words = new Map<string, PushMessage>();
