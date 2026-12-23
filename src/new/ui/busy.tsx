@@ -26,6 +26,18 @@ export const pageLocked = () => useLock.getState().owner !== null;
 /** A blocked tap: the busy button's ring. */
 const ping = () => useLock.setState((s) => ({ ping: s.ping + 1 }));
 
+// The last two taps, for a double tap that crosses from one button to another: a sheet's Yes rises where the button that asked was, and the
+// reveal's "Reveal Episode 11" twice in a moment answered its own question (the user, 2026-12-22, of an end's button: "an easy misclick
+// waiting to happen").
+let taps: { t: number; x: number; y: number }[] = [];
+const DOUBLE_MS = 500;
+const DOUBLE_PX = 44;
+/** Whether the tap being handled is the second of a double one, in the same place: not for what has only just come up there. */
+export const secondTap = () => {
+  const [a, b] = taps;
+  return !!b && b.t - a.t < DOUBLE_MS && Math.hypot(b.x - a.x, b.y - a.y) < DOUBLE_PX;
+};
+
 /** What a failed write says: the server's own words when it has them ("Couldn't save (500)" → "Couldn't save · Try again"), a lost
  *  connection said as one, and a machine's message never. */
 export function failWords(e: unknown, fallback = FAIL_WORDS): string {
@@ -144,6 +156,7 @@ export function PageLock() {
       e.stopImmediatePropagation();
     };
     const onClick = (e: MouseEvent) => {
+      taps = [...taps.slice(-1), { t: e.timeStamp, x: e.clientX, y: e.clientY }];
       if (!pageLocked()) return;
       block(e);
       ping();

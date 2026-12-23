@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useParams, useSearchParams } from "next/navigation";
 import { ChevronRight, Eye, Send, X } from "lucide-react";
 import { useGameDrill } from "./game-sheets";
-import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useEndedGames, useEpisodeGifs, type CatchUpReveal, type SeasonReveal } from "../data";
+import { chatCouch, postToCouch, revealEpisode, useAfterReveal, useAiredEpisodes, useEndedGames, useEpisodeGifs, type CatchUpReveal, type SeasonReveal } from "../data";
 import { ordinal } from "../games";
 import type { ShowData } from "../screens/show-space";
 import type { GameView } from "@/lib/game/game-view";
@@ -18,20 +18,23 @@ import { Sheet } from "../ui/sheet";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { first } from "./moves";
-import { EpisodeGifStrip, GifsAction, GifsBeat, openGif, showLabel, type GifTarget } from "./react";
+import { EpisodeGifStrip, GifsAction, GifsBeat, showLabel, type GifTarget } from "./react";
 import { Face } from "./parts";
 import { lacksResults, openEpisodeAsk } from "./episode-ask";
-import { dropKeptReveal, keptReveal } from "./reveal-prefetch";
+import { dropKeptReveal, inTurn, keepInTurn, keptReveal, readInTurn, turnOver } from "./reveal-prefetch";
 import { WatchedSheet } from "./reveal-ask";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { epName } from "@/lib/game/show-words";
 import { FateTag, Wedge } from "../ui/plate-parts";
-import { useStepEnd, useWatcherNext } from "./step-through";
+import { useStepEnd } from "./step-through";
+import { boxTitle } from "./tonight/words";
+import { secondTap } from "../ui/busy";
+import { sentencesOf } from "@/lib/game/recap-text";
 import { resultWords, WinnerFaces } from "./whats-on";
 import { Tally } from "../ui/tally";
 import { usePeopleLook } from "./people-look";
-import { stripState, useStripGo } from "./strip";
+import { locksUnset, stripState, useStripGo } from "./strip";
 import { endingWords, waitingWords } from "./waiting-words";
 import { GameSlide, hasSlides, podiumsOf, WinnerSlide, YourSeasonSlide, type Podium } from "./reveal-slides";
 import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
@@ -50,30 +53,43 @@ import { exitTag } from "@/lib/game/exits";
 // someone has added one (else the end offers yours); each game is a beat of its own, a lineup drawn as signed bars on one scale;
 // the end has one primary. A game at your own pace plays the same screen (PaceRevealScreen), from its catch-up reveal.
 //
+// Several in turn (the user, 2026-12-22, catching up on Below Deck: "it'd make more sense to tap thru instead of tapping the button to get
+// to the next episode"): one story a tap at a time. The tap after an episode's last slide opens the next one's title card, a tap at the
+// left goes back, across episodes too, and Skip all leaves the lot. Every slide says which episode it's for. The last one said to be seen
+// ends on Back alone: one that hasn't been is asked about on the page, on purpose, never by a button under a thumb that's tapping through.
+//
 // The morning update (step 8; the mock's stages.js finalUpdate) is a sheet, not the reveal again: once an episode you
 // revealed early has its final scores, "So far last night +14 > Final +22", who added what this morning, and the table
 // moving from where it stood that night (show_follows.early_night). Nothing new to spoil: who went home was seen already.
 
+/** Several episodes in turn: the first and the last of them. */
+export type Run = { from: number; to: number };
 /** The reveal asked for, on the show it was asked on (`season`: one show's never answers another's): by a tap; by a link's ask answered
  *  Yes here (`yes`, until the reveal closes: a link after that asks again); or by its end's next (`over`, the episode of the link it
- *  moves on from: askNext). */
-let asked: { season: string; n: number; replay: boolean; over?: number; yes?: true } | null = null;
+ *  moves on from: askNext). `run`: one of several in turn; `end`: opened on its last slide (going back to it from the one after). */
+type Asked = { season: string; n: number; replay: boolean; over?: number; yes?: true; run?: Run; end?: true };
+let asked: Asked | null = null;
 
 // A reveal left before its end (the phone's back, a closed page: BACKLOG 291): kept in this browser so Tonight can offer it again
-// (LeftRevealRow), until it's watched or set aside. Skip isn't leaving: it goes to the end. A per-viewer convenience: lost, nothing
-// breaks (the Episodes tab replays any reveal).
+// (LeftRevealRow), until it's watched or set aside; one of several, with the last of them ("6-7"), so what's left of the run is offered.
+// Skip isn't leaving: it goes to the end, or says the run was enough. A per-viewer convenience: lost, nothing breaks (the Episodes tab
+// replays any reveal).
 const leftKey = (seasonId: string) => `gys.reveal-left:${seasonId}`;
-export function leftReveal(seasonId: string): number | null {
+const readLeft = (kept: string | null): Run | null => {
+  const [from, to = from] = (kept ?? "").split("-").map(Number);
+  return Number.isInteger(from) && from > 0 ? { from, to: Number.isInteger(to) && to > from ? to : from } : null;
+};
+const keptLeft = (seasonId: string): string | null => {
   try {
-    const v = Number(localStorage.getItem(leftKey(seasonId)));
-    return Number.isInteger(v) && v > 0 ? v : null;
+    return localStorage.getItem(leftKey(seasonId));
   } catch {
     return null;
   }
-}
-function setLeftReveal(seasonId: string, n: number | null) {
+};
+export const leftReveal = (seasonId: string): number | null => readLeft(keptLeft(seasonId))?.from ?? null;
+function setLeftReveal(seasonId: string, n: number | null, to = n) {
   try {
-    if (n) localStorage.setItem(leftKey(seasonId), String(n));
+    if (n) localStorage.setItem(leftKey(seasonId), to && to > n ? `${n}-${to}` : String(n));
     else localStorage.removeItem(leftKey(seasonId));
   } catch {
     /* storage off: Tonight just won't offer it */
@@ -81,39 +97,41 @@ function setLeftReveal(seasonId: string, n: number | null) {
   leftListeners.forEach((l) => l());
 }
 const leftListeners = new Set<() => void>();
-export function useLeftReveal(seasonId: string): [number | null, () => void] {
-  const n = useSyncExternalStore(
+export function useLeftReveal(seasonId: string): [Run | null, () => void] {
+  const kept = useSyncExternalStore(
     (l) => {
       leftListeners.add(l);
       return () => leftListeners.delete(l);
     },
-    () => leftReveal(seasonId),
+    () => keptLeft(seasonId),
     () => null
   );
-  return [n, () => setLeftReveal(seasonId, null)];
+  return [readLeft(kept), () => setLeftReveal(seasonId, null)];
 }
 const listeners = new Set<() => void>();
+/** The page's reads, on their way since the last reveal that moved something. */
+let settling: Promise<unknown> = Promise.resolve();
 
-function ask(season: string, n: number, o: { replay?: boolean; over?: number; yes?: true } = {}) {
-  asked = { season, n, replay: !!o.replay, over: o.over, yes: o.yes };
+function ask(season: string, n: number, o: Partial<Omit<Asked, "season" | "n">> = {}) {
+  asked = { season, n, ...o, replay: !!o.replay };
   listeners.forEach((l) => l());
 }
 
-/** The next one, in the same place (the reveal's end): over the episode of a link that opened it, which otherwise comes first (a reveal
- *  opened by a link stayed on its episode when the next was tapped). Kept here, not in the address: Next writes its own address back over
- *  one changed under it as the reveal's reads come in. */
-function askNext(season: string, n: number) {
-  ask(season, n, { over: Number(new URL(window.location.href).searchParams.get("ep")) || undefined });
+/** The next one, in the same place (the reveal's end, or the run's next or last): over the episode of a link that opened it, which otherwise
+ *  comes first (a reveal opened by a link stayed on its episode when the next was tapped). Kept here, not in the address: Next writes its own
+ *  address back over one changed under it as the reveal's reads come in. */
+function askNext(season: string, n: number, o: { run?: Run; end?: true } = {}) {
+  ask(season, n, { ...o, over: Number(new URL(window.location.href).searchParams.get("ep")) || undefined });
 }
 
-/** Opens the reveal of episode `n`; `replay` (Episodes' Replay the reveal: the user, 2026-11-02) plays one you've seen again and
- *  writes nothing. A link opens one too: ?page=reveal&ep=N (the "Final results are in" push's Watch the final results, for an
- *  episode you've revealed: the reveal answers it as it is now). */
+/** Opens the reveal of episode `n`, and with `through` each one after it in turn up to there; `replay` (Episodes' Replay the reveal: the
+ *  user, 2026-11-02) plays one you've seen again and writes nothing. A link opens one too: ?page=reveal&ep=N (the "Final results are in"
+ *  push's Watch the final results, for an episode you've revealed: the reveal answers it as it is now). */
 export function useOpenReveal() {
   const page = usePushedPage("reveal", ["ep", "watched"]);
   const season = useParams<{ seasonId?: string }>()?.seasonId ?? "";
-  return (n: number, o: { replay?: boolean } = {}) => {
-    ask(season, n, { replay: o.replay });
+  return (n: number, o: { replay?: boolean; through?: number } = {}) => {
+    ask(season, n, { replay: o.replay, run: o.through && o.through > n ? { from: n, to: o.through } : undefined });
     page.show();
   };
 }
@@ -190,13 +208,18 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
   // A link's episode, unless a tap since moved on from it (askNext).
   const linkEp = Number(params.get("ep")) || null;
   const linked = linkEp != null && tapped?.over === linkEp ? null : linkEp;
-  // Closed, a link to that episode is a link to it again, asked again (a push later, Home's plate, after a watcher's Undo).
+  // Closed, a link to that episode is a link to it again, asked again (a push later, Home's plate, after a watcher's Undo), and a run is over.
   useEffect(() => {
-    if (!page.open && (asked?.over != null || asked?.yes)) asked = { ...asked, over: undefined, yes: undefined };
+    if (page.open) return;
+    if (asked) asked = { ...asked, over: undefined, yes: undefined, run: undefined, end: undefined };
+    turnOver();
   }, [page.open]);
-  // A link's episode first: an earlier tap's is still in `asked`.
-  const n = linked ?? tapped?.n ?? show.episodes?.reveal?.episode ?? null;
+  // A link's episode first: an earlier tap's is still in `asked`. Only ever what was asked for: with nothing (the phone reloaded the page
+  // under it) it played the next one whose results were in, and a reveal writes as it opens, so a reload revealed an episode nobody had said
+  // they'd seen, then the next, to the season's end.
+  const n = linked ?? tapped?.n ?? null;
   const replay = !linked && !!tapped?.replay;
+  const run = linked == null ? (tapped?.run ?? null) : null;
   // Every Reveal asks first (BACKLOG 524), and the reveal writes as it opens: a link straight to an episode you haven't seen (Home's
   // plate, a push, anything that didn't ask) asks here before it plays; one whose Reveal asked already (its link says `watched`, or a
   // tap through openReveal, which leaves no `ep` in the address; this ask's own Yes, on this show, until the reveal closes) plays.
@@ -207,6 +230,12 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
   const unasked = fromLink && (!whereKnown || linked > (show.seenThrough ?? 0));
   // Until it's answered the reveal isn't up: Tonight under it, then the ask over Tonight.
   const up = page.open && !unasked;
+  // Nothing to play: back to the show under it, never a black screen with no way out.
+  const lost = page.open && n == null;
+  useEffect(() => {
+    if (lost) page.close();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `page` is made anew each time it's drawn
+  }, [lost]);
   const mounted = useSyncExternalStore(noop, () => true, () => false);
   if (!mounted) return null;
   return createPortal(
@@ -220,7 +249,7 @@ export function RevealScreen({ show, seasonId }: { show: ShowData; seasonId: str
         up ? "visible opacity-100" : "invisible opacity-0"
       }`}
     >
-      {up && n != null && <Broadcast key={`${n}${replay ? "-again" : ""}`} show={show} seasonId={seasonId} n={n} replay={replay} onClose={page.close} />}
+      {up && n != null && <Broadcast key={`${n}${replay ? "-again" : ""}`} show={show} seasonId={seasonId} n={n} replay={replay} run={run} atEnd={run != null && !!tapped?.end} onClose={page.close} />}
       {/* Its Yes plays it (the address says so before the ask closes); Not yet, or Back, closes the reveal with nothing written. */}
       {unasked && whereKnown && linked != null && (
         <WatchedSheet
@@ -248,34 +277,63 @@ function useRevealPlay(show: ShowData, seasonId: string, ids: string[]): GameVie
   return [...(running ?? []), ...left];
 }
 
-function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; seasonId: string; n: number; replay: boolean; onClose: () => void }) {
-  // Written already by its ask's Yes (reveal-prefetch.ts): its first card at once, no loading frame (the user, 2026-12-19).
-  const [r, setR] = useState<SeasonReveal | null>(() => (replay ? null : keptReveal(seasonId, n)));
+function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: ShowData; seasonId: string; n: number; replay: boolean; /** One of several in turn. */ run: Run | null; /** Come back to from the one after: its last slide. */ atEnd: boolean; onClose: () => void }) {
+  // Written already by its ask's Yes, or here already from the run (reveal-prefetch.ts): its first card at once, no loading frame (the
+  // user, 2026-12-19).
+  const [r, setR] = useState<SeasonReveal | null>(() => (replay ? null : (run && inTurn(seasonId, n)) || keptReveal(seasonId, n)));
   const [error, setError] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
   const [sharing, setSharing] = useState(false);
   const after = useAfterReveal();
   const openReveal = useOpenReveal();
-  const asked = useRef(false);
+  const began = useRef(-1);
   const name = (show.header?.show.name ?? "The show").replace(/^The /, "");
+  const couchId = show.couch?.id ?? null;
+  // The run's one after this, a tap past its last slide. On a show you play it's the next whose results are in (the server says), and
+  // revealing it locks what's still yours to set for it, so a move due for it stops the run here. Whether one is, the page's reads say once
+  // they've caught up with this episode (`caught`): a tap before that waits for them.
+  const next = run && n < run.to && (!show.plays || r?.next === n + 1) ? n + 1 : null;
+  const [caught, setCaught] = useState(!show.plays);
+  const [waiting, setWaiting] = useState(false);
+  const tapped = useRef(false);
   // The couch's GIFs for it (yours alone, solo): every reveal offers yours (the user, 2026-11-02). Read once the reveal has moved
   // where you are (the server sends them only to someone who's seen it).
   const label = showLabel(show);
   // A sport's week by its own name ("Add your GIF for Week 4"), never the episode word's code ("G 4": lane 6 part 39's noticed).
   const gifTarget: GifTarget = { seasonId, couchId: show.couch?.id ?? null, episode: n, label, solo: show.solo, ...(show.header?.sportsLeague ? { name: epName(show.words, n, "long") } : {}) };
-  const gifRead = useEpisodeGifs(seasonId, show.couch?.id ?? null, n, !!r);
+  const gifRead = useEpisodeGifs(seasonId, couchId, n, !!r);
+  // A watcher's next one is read while this one's on screen (it writes nothing), its GIFs with it.
+  const ahead = show.plays || !r ? null : next;
+  useEpisodeGifs(seasonId, couchId, ahead, ahead != null);
+  useEffect(() => {
+    if (ahead != null) void readInTurn(seasonId, couchId, ahead).catch(() => {});
+  }, [seasonId, couchId, ahead]);
   // The couch's GIFs are a beat once someone has added one (yours, on a replay, counts); an empty slide is no beat (the end offers yours).
   const hasGifs = !!gifRead.data && (gifRead.data.people.length > 0 || !!gifRead.data.mine);
   // No games in it (a show you only watch): nothing to share or reveal next, the end goes back.
   const games = !!r && !!(r.lineup || r.games.length || r.predictions.length || r.table);
-  // One episode at a time (step-through.tsx): a show you only watch gets a next too: the next one out, played when you've said it,
-  // else asked.
-  const watcherNext = useWatcherNext(show, n);
   const stepEnd = useStepEnd(seasonId);
   // The move due next, as Tonight's strip has it (round e3f: the reveal ended on "Reveal Episode 11" with that lineup short, and
   // revealing it locks it): the end's primary, before anything that would lock it. Never in a replay (nothing's new there).
   const stripGo = useStripGo(show);
   const due0 = !replay ? stripState(show) : null;
-  const dueMove = due0 && due0.tone === "due" && due0.tag !== "Draft" ? due0 : null;
+  // Between two of a run it's only what revealing the next would lock that stops it (once the reads have caught up: before, they're still
+  // the last episode's); anything later keeps for the run's end (offered sooner, it shows who's still in before the episode that says so).
+  const stops = caught && show.plays && next != null && locksUnset(show, next);
+  const goesOn = show.plays && next != null && !stops;
+  const dueMove = !goesOn && due0 && due0.tone === "due" && due0.tag !== "Draft" ? due0 : null;
+  const goOn = () => {
+    if (next == null) return;
+    if (!caught) {
+      tapped.current = true;
+      setWaiting(true);
+    } else if (!stops) askNext(seasonId, next, { run: run ?? undefined });
+  };
+  useEffect(() => {
+    if (!caught || !tapped.current) return;
+    tapped.current = false;
+    if (!stops && next != null) askNext(seasonId, next, { run: run ?? undefined });
+  }, [caught, stops, next, run, seasonId]);
   // The table's game at its end: who's still to play, or how it ended for you (never "You're 1st" after the last episode).
   // A sport's one game goes back to that game, where its Show was tapped, never to its season's page ("Week 6 airs Mon": lane 6 part 61).
   const nav = useNav();
@@ -292,9 +350,10 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
   const poolWon = pool ? howWonWords(pool, tableGame!.over) : null;
   const poolEnd = pool ? (poolMe && poolWon && tableGame!.over ? `${finishWords(poolMe, pool, poolWon.winners)}.` : null) : undefined;
   const ending = waits ? `${waits.lead}${waits.rest ? ` · ${waits.rest}` : ""}.` : poolEnd !== undefined ? poolEnd : tableGame ? ((e) => (e ? `${e}.` : null))(endingWords(tableGame)) : null;
-  const [seeing, setSeeing] = useState(false);
   // Its own Reveal Episode N asks first, as every Reveal does (BACKLOG 524): Yes plays it in the same place.
   const [nextAsk, setNextAsk] = useState(false);
+  // Offered, and asked first: its results are in, and you haven't said you've seen it (or a move of yours comes before it).
+  const offers = !!r?.next && !replay && !goesOn;
   // Back when you passed on the next one: Not yet, so Tonight doesn't ask again under your thumb.
   const backPassing = () => {
     stepEnd.later(show.latestAired);
@@ -302,19 +361,27 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
   };
 
   useEffect(() => {
-    // Once per episode (a second ask would only say "again").
-    if (asked.current) return;
-    asked.current = true;
-    // Its ask wrote it already: drawn from the first render (the state's start), the reads read again behind it.
-    if (!replay && keptReveal(seasonId, n)) {
+    // Once per episode (a second ask would only say "again"), and once more for each Try again.
+    if (began.current === tries) return;
+    began.current = tries;
+    // The page's reads read again behind it: a reveal has moved where you are in every game. (A watcher's writes nothing; whatever moved
+    // their mark first read them again itself.)
+    const settle = () => {
+      if (show.plays) settling = after();
+    };
+    // Here already, from its ask or the run: drawn from the first render (the state's start).
+    const had = tries || replay ? null : keptReveal(seasonId, n);
+    if (had) {
       dropKeptReveal(seasonId, n);
-      after();
+      if (run) keepInTurn(seasonId, n, had);
+      settle();
       return;
     }
-    revealEpisode(seasonId, show.couch?.id ?? null, n, { replay })
+    if (!replay && run && inTurn(seasonId, n)) return;
+    (run && !replay ? readInTurn(seasonId, couchId, n) : revealEpisode(seasonId, couchId, n, { replay }))
       .then((res) => {
         setR(res);
-        after();
+        settle();
       })
       .catch((e: Error) => {
         // Its results never came: the way to get them, then this reveal again.
@@ -323,23 +390,48 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
           openEpisodeAsk(n, { then: { label: `Reveal ${epName(show.words, n, "short")}`, go: () => openReveal(n) } });
           return;
         }
-        // A show you only watch with nothing the reveal can read: at least your GIF.
-        if (show.plays) return setError(e.message);
-        onClose();
-        openGif({ seasonId, couchId: show.couch?.id ?? null, episode: n, label, solo: show.solo, just: true });
+        // In plain words, with Try again under it: the server's own where it has some, never its number.
+        setError(e instanceof TypeError || /\(\d{3}\)$/.test(e.message) ? "This one didn’t load. Check your connection, then try again." : e.message);
       });
-  }, [seasonId, show.couch?.id, n, replay, after, show.plays, show.solo, label, onClose, openReveal, show.words]);
+  }, [seasonId, couchId, n, replay, run, tries, after, show.plays, onClose, openReveal, show.words]);
+  useEffect(() => {
+    if (!show.plays || !r) return;
+    let on = true;
+    // (A moment after: what the reads brought is drawn before anything is decided from it.)
+    void settling.then(() => setTimeout(() => on && setCaught(true), 60));
+    return () => {
+      on = false;
+    };
+  }, [show.plays, r]);
+  // The day it aired, for its first card before its own answer is in.
+  const days = useAiredEpisodes(r || show.header?.sportsLeague ? null : seasonId);
+  const airAt = r?.airAt ?? days.data?.episodes.find((e) => e.number === n)?.airAt ?? null;
 
+  const moving = () => asked?.season === seasonId && asked.n !== n;
   return (
     <>
       <Beats
         name={name}
         season={show.header?.seasonNumber ?? null}
         n={n}
+        airAt={airAt}
+        // Its games, from the one before it in the run while its own are on the way: they come in where they stand.
+        covers={r || !run || n <= run.from ? [] : gamesOf(inTurn(seasonId, n - 1))}
+        run={run ? { at: n - run.from + 1, of: run.to - run.from + 1, first: n === run.from } : null}
+        atEnd={atEnd}
+        onNext={next != null && !stops ? goOn : undefined}
+        onPrev={run && n > run.from ? () => askNext(seasonId, n - 1, { run, end: true }) : undefined}
+        // A watcher's: the next one by name, beside the marks on every slide (on a show you play it's on the end, with what's yours to do).
+        nextUp={!show.plays && next != null ? epName(show.words, next, "long") : null}
+        onSkipAll={!show.plays && next != null ? onClose : undefined}
         episodeName={show.header?.sportsLeague ? epName(show.words, n, "long") : null}
         league={show.header?.sportsLeague ?? null}
         r={r}
         error={error}
+        onRetry={() => {
+          setError(null);
+          setTries((x) => x + 1);
+        }}
         replay={replay}
         endings={endingsOf(play, n)}
         podiums={podiumsOf(play, n, endWords(show))}
@@ -348,7 +440,8 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
         ending={ending}
         toPlay={toPlay}
         onClose={onClose}
-        onLeftEarly={replay ? undefined : () => setLeftReveal(seasonId, n)}
+        // (Going on or back within a run isn't leaving it.) A run left between two of them: what's left is the next.
+        onLeft={replay ? undefined : (seen) => !moving() && (!seen || (next != null && !show.plays)) && setLeftReveal(seasonId, seen ? next : n, show.plays ? undefined : run?.to)}
         onEnd={() => leftReveal(seasonId) === n && setLeftReveal(seasonId, null)}
         end={
           r && (
@@ -370,61 +463,51 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
                 </Btn>
               )}
               {!show.readOnly && <EpisodeGifStrip target={gifTarget} ep={show.words.ep} cols={4} />}
-              {games && (
-                <Btn wide onClick={() => setSharing(true)}>
-                  <Send className="size-[18px]" aria-hidden />
-                  Share your night
-                </Btn>
+              {(games || goesOn || offers) && (
+                // On one line, the next one always at its right (the last slide's table keeps the room).
+                <div className={`grid gap-2.5 ${games && (goesOn || offers) ? "grid-cols-2" : ""}`}>
+                  {games && (
+                    <Btn className="px-2" onClick={() => setSharing(true)}>
+                      {!goesOn && !offers && <Send className="size-[18px] flex-none" aria-hidden />}
+                      Share your night
+                    </Btn>
+                  )}
+                  {goesOn ? (
+                    // One of several you've said you've seen: on to the next, with nothing asked again (a tap on the slide does the same).
+                    <Btn tone="ink" className="px-2" data-reveal-next={next} aria-busy={(waiting && !caught) || undefined} onClick={goOn}>
+                      {waiting && !caught ? "One moment…" : `Reveal ${epName(show.words, next!, "long")}`}
+                    </Btn>
+                  ) : (
+                    // The next one in the same place, asked first; back still closes the reveal.
+                    offers && (
+                      <Btn className="px-2" data-reveal-next={r.next!} onClick={() => setNextAsk(true)}>
+                        Reveal {epName(show.words, r.next!, "long")}
+                      </Btn>
+                    )
+                  )}
+                </div>
               )}
               {/* A replay goes back: the next one isn't a replay's to reveal. */}
-              {r.next && !replay ? (
+              {goesOn ? (
+                <button type="button" data-reveal-back onClick={onClose} className="h-11 text-row font-semibold text-muted-foreground">
+                  Back to {name}
+                </button>
+              ) : offers ? (
                 <>
-                  {/* The next one in the same place: back still closes the reveal. */}
-                  <Btn tone={dueMove ? undefined : "ink"} wide data-reveal-next={r.next} onClick={() => setNextAsk(true)}>
-                    Reveal Episode {r.next}
-                  </Btn>
-                  <WatchedSheet open={nextAsk} onOpenChange={setNextAsk} show={show} seasonId={seasonId} n={r.next} play onReveal={() => askNext(seasonId, r.next!)} />
-                  <button type="button" onClick={backPassing} className="h-11 text-row font-semibold text-muted-foreground">
-                    Back to {name}
-                  </button>
-                </>
-              ) : watcherNext && !replay && !games ? (
-                watcherNext.seen ? (
-                  <>
-                    <Btn tone="ink" wide data-step-next={watcherNext.n} onClick={() => askNext(seasonId, watcherNext.n)}>
-                      {show.words.ep} {watcherNext.n}&rsquo;s recap
-                    </Btn>
-                    <button type="button" onClick={onClose} className="h-11 text-row font-semibold text-muted-foreground">
+                  <WatchedSheet open={nextAsk} onOpenChange={setNextAsk} show={show} seasonId={seasonId} n={r.next!} play onReveal={() => askNext(seasonId, r.next!, { run: run && r.next! <= run.to ? run : undefined })} />
+                  {/* You haven't said you've seen it, so Back is the loud one, last, under the thumb: the safe answer (the user, 2026-12-22,
+                      of a watcher's end). */}
+                  {dueMove ? (
+                    <button type="button" data-reveal-back onClick={backPassing} className="h-11 text-row font-semibold text-muted-foreground">
                       Back to {name}
                     </button>
-                  </>
-                ) : (
-                  // The next one first, Back last as the primary (the safe answer, under the thumb, as the player's end has it).
-                  <>
-                    <Btn
-                      wide
-                      data-step-next={watcherNext.n}
-                      disabled={seeing}
-                      onClick={async () => {
-                        setSeeing(true);
-                        try {
-                          await stepEnd.seen(watcherNext.n);
-                          askNext(seasonId, watcherNext.n);
-                        } catch (e) {
-                          toast.quiet((e as Error).message);
-                        } finally {
-                          setSeeing(false);
-                        }
-                      }}
-                    >
-                      I&rsquo;ve seen {show.words.ep} {watcherNext.n} too
-                    </Btn>
-                    <Btn tone="ink" wide onClick={backPassing}>
+                  ) : (
+                    <Btn tone="ink" wide data-reveal-back onClick={backPassing}>
                       Back to {name}
                     </Btn>
-                  </>
-                )
-              ) : dueMove ? (
+                  )}
+                </>
+              ) : !show.plays && next != null ? null : dueMove ? (
                 <button type="button" data-reveal-back onClick={leave} className="h-11 text-row font-semibold text-muted-foreground">
                   Back to {sportGame ? "the game" : name}
                 </button>
@@ -442,17 +525,30 @@ function Broadcast({ show, seasonId, n, replay, onClose }: { show: ShowData; sea
   );
 }
 
+/** A tap this far across the slide from its left goes back one; anywhere else goes on (the stories people know). */
+const BACK_ZONE = 0.28;
+
 /**
- * A reveal's beats, a tap at a time, under its bar (the show's name; Skip, then Close) and over its progress, and what the last
- * beat offers (`end`): the show's own reveal (Broadcast) and the first-time tour's (TourReveal). `gifs`: the couch's GIFs slide
- * and its action (the show's own reveal, on a couch), after who went home.
+ * A reveal's beats, a tap at a time, under its bar (the show and the episode it's for, on every one; Skip, then Close) and over its
+ * progress, and what the last beat offers (`end`): the show's own reveal (Broadcast) and the first-time tour's (TourReveal). `gifs`: the
+ * couch's GIFs slide and its action (the show's own reveal, on a couch), after who went home. `run`: which of how many episodes in turn
+ * this is; then a tap past its last slide goes on to the next (`onNext`), and one back from its first to the one before (`onPrev`).
  */
 function Beats({
   name,
   season,
   n,
+  airAt = null,
+  covers = [],
+  run = null,
+  atEnd = false,
+  onNext,
+  onPrev,
+  nextUp = null,
+  onSkipAll,
   r,
   error,
+  onRetry,
   replay,
   gifs,
   art,
@@ -464,14 +560,27 @@ function Beats({
   league = null,
   end,
   onClose,
-  onLeftEarly,
+  onLeft,
   onEnd,
 }: {
   name: string;
   season: number | null;
   n: number;
+  /** When it aired, and the games it covers, for its first card while its answer is on the way. */
+  airAt?: string | null;
+  covers?: string[];
+  run?: { at: number; of: number; first: boolean } | null;
+  /** It opens on its last beat (come back to from the episode after). */
+  atEnd?: boolean;
+  onNext?: () => void;
+  onPrev?: () => void;
+  /** The next episode by name, beside the marks: what a tap past the last slide brings, and a way past the rest of this one's. */
+  nextUp?: string | null;
+  /** Leave the whole run. */
+  onSkipAll?: () => void;
   r: SeasonReveal | null;
   error: string | null;
+  onRetry?: () => void;
   replay?: boolean;
   gifs?: { node: ReactNode; action: ReactNode };
   /** The show's art, under the first beat (step 4: "Last time on" opens on the show, not on black). */
@@ -490,21 +599,27 @@ function Beats({
   league?: string | null;
   end: ReactNode;
   onClose: () => void;
-  /** Left before its last beat was ever reached (BACKLOG 291): Tonight offers it again. */
-  onLeftEarly?: () => void;
+  /** Closed, its last beat reached (`seen`) or not (BACKLOG 291: Tonight offers what's left again). Never on Skip all. */
+  onLeft?: (seen: boolean) => void;
   /** Its last beat reached: an earlier left-early note for it goes. */
   onEnd?: () => void;
 }) {
-  const [k, setK] = useState(0);
+  const [k, setK] = useState(atEnd ? Infinity : 0);
   const [allGames, setAllGames] = useState(false);
+  // The couch's GIFs come in on their own: once you're past where their slide goes, or on the last one, they stay in the end's strip, never
+  // a slide pushed in under a thumb.
+  const [noGifs, setNoGifs] = useState(false);
   // A swipe sideways (the user, 2026-11-02: "swipe backwards"): right goes back a beat, left on, like a story; a tap still goes on.
   // The tap a swipe ends in is the swipe's, not a Next.
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const swiped = useRef(false);
   const nightIds = new Set((r?.nights ?? []).map((a) => a.leagueId));
-  const beats: { key: string; node: ReactNode; action?: ReactNode }[] = r
+  const episode = episodeName ?? `Episode ${n}`;
+  const opener = <Opener n={n} r={r} name={name} airAt={airAt} covers={covers} replay={replay} episode={episode} sport={!!league} next={!!run && !run.first} error={error} />;
+  type Beat = { key: string; node: ReactNode; action?: ReactNode };
+  const night: Beat[] = r
     ? [
-        { key: "open", node: <Opener r={r} name={name} season={season} replay={replay} episode={episodeName} /> },
+        { key: "open", node: opener },
         // In this episode: first when nobody left, but after the vote cards when someone did, since a write-up says who went home
         // and would give the boot away a beat early (the user, 2026-11-23: "Summary after the vote").
         ...(r.summary && !r.out.length ? [{ key: "recap", node: <Recap r={r} /> }] : []),
@@ -513,8 +628,12 @@ function Beats({
         // A sport's week has nobody going home: said only when someone left (a knockout's), never "Nobody went home" (lane 6 part 39).
         ...(r.out.length || (!league && (r.lineup || r.games.length || r.predictions.length || r.table)) ? [{ key: "out", node: <VoteCards r={r} /> }] : []),
         ...(r.summary && r.out.length ? [{ key: "recap", node: <Recap r={r} /> }] : []),
-        ...(gifs ? [{ key: "gifs", node: gifs.node, action: gifs.action }] : []),
-        ...(hasSlides(r)
+      ]
+    : // Its first card stands while its answer is on the way: which episode, and when it aired, are known already.
+      [{ key: "open", node: opener }];
+  const yours: Beat[] = !r
+    ? []
+    : hasSlides(r)
           ? [
               // Round 3: the night's one-episode games, ended tonight, one beat between them.
               ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} /> }] : []),
@@ -538,64 +657,105 @@ function Beats({
               // Each other game a beat of its own, in its own measure (never one list of everything else).
               ...[...r.games, ...r.predictions].filter((g) => !nightIds.has(g.leagueId)).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               ...(r.table ? [{ key: "table", node: <TableBeat r={r} ending={ending} toPlay={toPlay} endings={endings} /> }] : []),
-            ]),
-      ]
-    : [];
-  const last = beats.length > 0 && k >= beats.length - 1;
-  const at = Math.min(k, Math.max(0, beats.length - 1));
+            ];
+  const beats: Beat[] = [...night, ...(r && gifs && !noGifs ? [{ key: "gifs", node: gifs.node, action: gifs.action }] : []), ...yours];
+  const last = k >= beats.length - 1;
+  const at = Math.min(k, beats.length - 1);
+  const back = () => (at > 0 ? setK(at - 1) : onPrev?.());
+  const on = () => {
+    // (Nothing to go on to until it's here: taps while it loaded used to skip the slides they never saw.)
+    if (!r) return;
+    if (!last) setK(at + 1);
+    else if (onNext) onNext();
+    // The end's tap opens the rest of your games where the list was cut to the screen.
+    else setAllGames(true);
+  };
   // Whether its end was ever reached, read when it closes: left before it, Tonight offers it again.
   const ended = useRef(false);
   const ready = useRef(false);
-  const leftRef = useRef(onLeftEarly);
+  const skipped = useRef(false);
+  const leftRef = useRef(onLeft);
   const endRef = useRef(onEnd);
   useEffect(() => {
-    leftRef.current = onLeftEarly;
+    leftRef.current = onLeft;
     endRef.current = onEnd;
     ready.current = !!r;
-    if (last && !ended.current) {
+    if (r && last && !ended.current) {
       ended.current = true;
       endRef.current?.();
     }
   });
+  if (r && !gifs && !noGifs && (last || at >= night.length)) setNoGifs(true);
   useEffect(
     () => () => {
-      if (ready.current && !ended.current) leftRef.current?.();
+      if (ready.current && !skipped.current) leftRef.current?.(ended.current);
     },
     []
   );
+  // The keys carry on from one episode of a run to the next.
+  const stage = useRef<HTMLButtonElement>(null);
+  const [cameOn] = useState(!!run && (!run.first || atEnd));
+  useEffect(() => {
+    if (cameOn) stage.current?.focus({ preventScroll: true });
+  }, [cameOn]);
 
-  const opening = !!r && beats[at]?.key === "open" && !!art?.artUrl;
+  const opening = beats[at].key === "open" && !!art?.artUrl;
   return (
     <>
       {art?.artUrl && (
         <span
           aria-hidden
           data-reveal-art
-          className={`pointer-events-none absolute inset-0 -z-[1] transition-opacity duration-500 motion-reduce:transition-none ${opening ? "opacity-100" : "opacity-0"}`}
+          // (An episode's card after another's last slide: its picture comes up, never a cut from black.)
+          className={`pointer-events-none absolute inset-0 -z-[1] transition-opacity duration-500 motion-reduce:transition-none ${opening ? "opacity-100" : "opacity-0"} ${run && !run.first ? "starting:opacity-0" : ""}`}
         >
           <ShowArt seasonId={art.seasonId} artUrl={art.artUrl} name={name} bare className="absolute inset-0 h-full w-full" />
           <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(11,10,16,.55)_0%,rgba(11,10,16,.2)_30%,rgba(11,10,16,.9)_56%,#0b0a10_72%)]" />
         </span>
       )}
-      <div className="flex h-14 flex-none items-center justify-between px-4 pt-[env(safe-area-inset-top,0px)]">
-        <span className={`type-caption text-row tracking-[0.04em] ${opening ? "text-white/90" : "text-muted-foreground"}`}>{name}</span>
-        {r && !last ? (
-          <button type="button" onClick={() => setK(beats.length - 1)} className="h-11 px-2 text-row font-bold">
+      <div className="flex h-[calc(56px+env(safe-area-inset-top,0px))] flex-none items-center justify-between gap-3 px-4 pt-[env(safe-area-inset-top,0px)]">
+        {/* Which episode this is, on every slide (the user, 2026-12-22: "so I'm not confused"), and which of how many in turn. */}
+        <p data-reveal-head className="min-w-0 [text-shadow:0_1px_10px_rgba(0,0,0,.45)]">
+          <span className={`type-caption block truncate text-detail tracking-[0.04em] ${opening ? "text-white/90" : "text-muted-foreground"}`}>{season && !league ? `${name} ${season}` : name}</span>
+          <span className="mt-1 flex items-baseline gap-2.5">
+            <span className="type-bar-title min-w-0 truncate">{episode}</span>
+            {run && run.of > 1 && (
+              <span data-reveal-run className={`type-small flex-none font-semibold ${opening ? "text-white/90" : "text-muted-foreground"}`}>
+                {run.at} of {run.of}
+              </span>
+            )}
+          </span>
+        </p>
+        {r && onSkipAll ? (
+          <button
+            type="button"
+            data-reveal-skip-all
+            onClick={() => {
+              skipped.current = true;
+              onSkipAll();
+            }}
+            className="-mr-2 h-11 flex-none px-2 text-row font-bold"
+          >
+            Skip all
+          </button>
+        ) : r && !last ? (
+          <button type="button" onClick={() => setK(beats.length - 1)} className="-mr-2 h-11 flex-none px-2 text-row font-bold">
             Skip
           </button>
         ) : r && last ? (
           // The end's own way back is its last button (step 4's check: one way out, not Close and Back to the show).
           <span />
         ) : (
-          <button type="button" onClick={onClose} className="h-11 px-2 text-row font-bold">
+          <button type="button" onClick={onClose} className="-mr-2 h-11 flex-none px-2 text-row font-bold">
             Close
           </button>
         )}
       </div>
       <button
+        ref={stage}
         type="button"
         data-stage
-        aria-label={last ? (beats[at]?.key === "season" && !allGames ? "Show every game" : "The last beat") : "Next"}
+        aria-label={!r ? episode : !last ? `${episode}: next` : onNext ? "Next episode" : beats[at].key === "season" && !allGames ? "Show every game" : `${episode}: the last one`}
         aria-keyshortcuts="ArrowLeft ArrowRight"
         onPointerDown={(e) => {
           swipe.current = { x: e.clientX, y: e.clientY };
@@ -610,51 +770,58 @@ function Beats({
           const dy = e.clientY - from.y;
           if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
           swiped.current = true;
-          if (dx > 0) setK((x) => Math.max(0, Math.min(x, beats.length - 1) - 1));
-          else if (!last) setK((x) => x + 1);
+          if (dx > 0) back();
+          else if (!last || onNext) on();
         }}
         onPointerCancel={() => (swipe.current = null)}
         onKeyDown={(e) => {
           if (e.key === "ArrowLeft") {
             e.preventDefault();
-            setK((x) => Math.max(0, Math.min(x, beats.length - 1) - 1));
-          } else if (e.key === "ArrowRight" && !last) {
+            back();
+          } else if (e.key === "ArrowRight" && (!last || onNext)) {
             e.preventDefault();
-            setK((x) => x + 1);
+            on();
           }
         }}
-        onClick={() => {
+        onClick={(e) => {
           if (swiped.current) {
             swiped.current = false;
             return;
           }
-          // The end's tap opens the rest of your games where the list was cut to the screen.
-          if (last) setAllGames(true);
-          else setK((x) => x + 1);
+          // At the left, back one; with nothing before it (or from the keyboard, which has no place), on, as anywhere else.
+          const box = e.currentTarget.getBoundingClientRect();
+          if (e.detail > 0 && e.clientX - box.left < box.width * BACK_ZONE && (at > 0 || onPrev)) back();
+          else on();
         }}
-        className={`flex min-h-0 flex-1 touch-pan-y flex-col overflow-hidden px-4 text-left ${opening ? "justify-end pb-6" : beats[at]?.key === "lineup" || /^(slide|winner|season)/.test(beats[at]?.key ?? "") ? "justify-start pt-6" : "justify-center"}`}
+        className={`flex min-h-0 flex-1 touch-pan-y flex-col overflow-hidden px-4 text-left ${beats[at].key === "open" ? "justify-end pb-6" : beats[at].key === "lineup" || /^(slide|winner|season)/.test(beats[at].key) ? "justify-start pt-6" : "justify-center"}`}
       >
-        {error ? (
-          <p className="text-sm text-muted-foreground">{error}</p>
-        ) : !r ? (
-          <span aria-busy className="type-caption animate-pulse text-[22px] text-muted-foreground">
-            Episode {n}
-          </span>
-        ) : (
-          <div key={beats[at].key} data-beat={beats[at].key} className="nd-beat w-full">
-            {beats[at].node}
-          </div>
-        )}
+        <div key={beats[at].key} data-beat={beats[at].key} aria-busy={(!r && !error) || undefined} className="nd-beat w-full">
+          {beats[at].node}
+        </div>
       </button>
-      <div className="flex flex-none flex-col gap-2.5 px-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
-        {beats.length > 1 && (
-          <div className="mb-2 flex justify-center gap-1.5" aria-hidden>
-            {beats.map((b, i) => (
-              <i key={b.key} className={`h-1 w-[22px] rounded-[2px] transition-colors ${i <= at ? "bg-foreground" : "bg-secondary"}`} />
-            ))}
+      {/* What's here comes up under a thumb that's tapping through: the second of a double tap isn't for it. */}
+      <div data-toast-floor onClickCapture={(e) => secondTap() && (e.preventDefault(), e.stopPropagation())} className="flex flex-none flex-col gap-2.5 px-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
+        {(beats.length > 1 || nextUp) && (
+          <div className={`relative flex items-center justify-center ${nextUp ? "min-h-11" : "my-2"}`}>
+            <div className="flex gap-1.5" aria-hidden>
+              {beats.map((b, i) => (
+                <i key={b.key} className={`h-1 w-[22px] rounded-[2px] transition-colors ${i <= at ? "bg-foreground" : "bg-secondary"}`} />
+              ))}
+            </div>
+            {nextUp && (
+              <button type="button" data-run-next onClick={onNext} className="absolute right-0 flex h-11 items-center gap-0.5 text-row font-semibold">
+                {nextUp}
+                <ChevronRight className="-mr-1 size-[18px]" aria-hidden />
+              </button>
+            )}
           </div>
         )}
-        {r && beats[at]?.action}
+        {error && onRetry && (
+          <Btn tone="ink" wide data-reveal-retry onClick={onRetry}>
+            Try again
+          </Btn>
+        )}
+        {r && beats[at].action}
         {last && r && end}
       </div>
     </>
@@ -786,57 +953,69 @@ export function gamesIn(r: SeasonReveal): string[] {
   return [...new Set(names.filter((x): x is string => !!x))];
 }
 
-/** The first beat, over the show's art: "Last time on" the show, the episode, and every game it covers, named before the first
- *  result (Phase 0's R5: the consequence said, not small print). An early reveal's final scores: "Final scores are in". */
-/** `episode`: a sport's own name for it ("Week 4", "Bills at Chiefs, Week 12"), never "Episode 4"; a show's is its number. */
-function Opener({ r, name, season, replay, episode = null }: { r: SeasonReveal; name: string; season: number | null; replay?: boolean; episode?: string | null }) {
-  const finalWords = useFinalLine(r.stage, r.finalAt);
-  const games = gamesIn(r);
+const gamesOf = (r: SeasonReveal | null) => (r ? gamesIn(r) : []);
+
+/** "Mon, Nov 16": the night it aired. */
+const nightOf = (at: string | null | undefined) => (at ? new Date(at).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : null);
+
+/**
+ * The first beat, over the show's art: "Last time on" the show, which episode (its title now that you've seen it, and its night), and
+ * every game it covers, named before the first result (Phase 0's R5: the consequence said, not small print). An early reveal's final
+ * scores: "Final scores are in". `next`: one after another in turn, whose card is the episode itself. It stands from the first frame,
+ * before its answer is in (`r` null), and says so when it can't be had. `episode`: by the show's or the sport's own name for it ("Week 4").
+ */
+function Opener({ n, r, name, airAt, covers, replay, episode, sport, next, error }: { n: number; r: SeasonReveal | null; name: string; airAt: string | null; covers: string[]; replay?: boolean; episode: string; sport: boolean; next: boolean; error: string | null }) {
+  const finalWords = useFinalLine(r?.stage, r?.finalAt);
+  const games = r ? gamesIn(r) : covers;
+  const title = sport ? null : boxTitle(r?.title);
+  const finale = !!r?.out.some((o) => o.place === 1);
+  const night = sport ? null : nightOf(airAt);
+  const about = [finale ? "The finale" : null, title, night].filter(Boolean).join(" · ");
+  const early = r?.stage === "early" ? `Early results: who went home. ${finalWords ? `${finalWords}.` : `${r.lineup?.gameName ?? "The game"}'s full scores come later.`}` : null;
+  // (One after another says it beside its night, a line it has either way: nothing moves as the rest comes in.)
+  const loading = !r && !error;
+  const hint = !r ? (next ? null : "Loading…") : [early, next ? null : "Tap anywhere to go on"].filter(Boolean).join(" ");
+  const pulse = "animate-pulse motion-reduce:animate-none";
   return (
-    <div data-reveal-opener className="mt-auto pb-2 [text-shadow:0_2px_18px_rgba(0,0,0,.55)]">
-      {/* On the art: white, not the muted kicker (it fell under 4.5:1 on a bright poster). */}
-      <span className="type-caption mb-3 block text-row tracking-[0.06em] text-white/90">
-        {season ? `Season ${season} · ` : ""}
-        {episode ?? (r.out.some((o) => o.place === 1) ? "The finale" : `Episode ${r.episode}`)}
-      </span>
-      {r.again && r.stage === "final" && !replay ? (
-        <h2 className="type-caption text-[56px] italic leading-[.92]">
-          Final scores
-          <br />
-          are in
+    // The toast rises above these words, never over them (Undo on "You're through Episode 7" hid the show's name).
+    <div data-reveal-opener={n} data-toast-floor className="mt-auto pb-2 [text-shadow:0_2px_18px_rgba(0,0,0,.55)]">
+      {r?.again && r.stage === "final" && !replay ? (
+        <h2 className="type-caption italic leading-[.92]">
+          <span className="block text-[56px]">
+            Final scores
+            <br />
+            are in
+          </span>
+          <span className="mt-2 block text-headline-card leading-none text-white/90">{episode}</span>
         </h2>
       ) : (
-        <h2 className="type-caption italic leading-[.92]">
-          <span className="mb-1.5 block text-[30px] leading-none text-white/85">Last time on</span>
-          <span className="block text-[60px] [overflow-wrap:anywhere]">{name}</span>
+        <h2 className="type-caption italic leading-[.92] [overflow-wrap:anywhere]">
+          {!next && <span className="mb-1.5 block text-headline-card leading-none text-white/85">Last time on</span>}
+          <span className="block text-[60px]">{next ? episode : name}</span>
+          {!next && <span className="mt-2 block text-headline-card leading-none text-white/90">{episode}</span>}
         </h2>
       )}
+      {(about || (next && loading)) && (
+        <p data-reveal-about className="type-head mt-2.5 [text-wrap:balance]">
+          {about}
+          {next && loading && <span className={`${about ? "ml-2.5" : ""} text-row font-normal text-white/80 ${pulse}`}>Loading…</span>}
+        </p>
+      )}
       {games.length > 0 && (
-        <p data-reveal-covers className="mt-4 text-body font-semibold leading-snug">
+        <p data-reveal-covers className="mt-3 text-body leading-snug text-white/90">
           {games.length === 1 ? games[0] : `Every game: ${games.join(" · ")}`}
         </p>
       )}
-      <p className="mt-2 text-row text-white/80">
-        {r.stage === "early" ? `Early results: who went home. ${finalWords ? `${finalWords}.` : `${r.lineup?.gameName ?? "The game"}'s full scores come later.`} ` : ""}Tap anywhere to go on
-      </p>
+      {error ? (
+        <p role="alert" className="mt-3 text-body font-semibold leading-snug">
+          {error}
+        </p>
+      ) : (
+        hint && <p className={`mt-3 text-row text-white/80 ${r ? "" : pulse}`}>{hint}</p>
+      )}
     </div>
   );
 }
-
-/** A write-up's sentences: split where one ends and the next begins with a capital (or a number, or a quote), never after a
- *  title or an abbreviation ("Dr. Ava", "Ep. 4"). */
-const sentencesOf = (t: string) =>
-  t
-    .replace(/\s+/g, " ")
-    .trim()
-    .split(/(?<=[.!?…])\s+(?=["“'‘(]?[A-Z0-9])/)
-    .filter(Boolean)
-    .reduce<string[]>((out, part) => {
-      const last = out[out.length - 1];
-      if (last && /\b(Dr|Mr|Mrs|Ms|Mx|St|Jr|Sr|vs|No|Ep|Vol|Pt)\.$/i.test(last)) out[out.length - 1] = `${last} ${part}`;
-      else out.push(part);
-      return out;
-    }, []);
 
 /**
  * In this episode: the episode's write-up (Fill in what happened), what a show with nobody going home still has to reveal. Read
@@ -1805,25 +1984,27 @@ export function MorningSheet({ show, seasonId }: { show: ShowData; seasonId: str
  */
 export function LeftRevealRow({ show }: { show: ShowData }) {
   const seasonId = show.header?.seasonId ?? "";
-  const [n, forget] = useLeftReveal(seasonId);
+  const [left, forget] = useLeftReveal(seasonId);
   const open = useOpenReveal();
-  if (!seasonId || !n) return null;
-  const word = show.words?.episode ?? "Episode";
+  if (!seasonId || !left) return null;
+  const { from: n, to } = left;
+  const w = show.words;
   return (
-    <div data-left-reveal={n} className="mx-4 mt-3 flex items-center gap-2 rounded-[4px] bg-card py-1.5 pl-3.5 pr-1.5">
+    <div data-left-reveal={n} data-left-through={to} className="mx-4 mt-3 flex items-center gap-2 rounded-[4px] bg-card py-1.5 pl-3.5 pr-1.5">
       <p className="min-w-0 flex-1 text-body-small leading-snug">
-        <b className="font-semibold">{word} {n}&rsquo;s reveal</b> <span className="text-muted-foreground">· you left it early</span>
+        <b className="font-semibold">{to > n ? `${w.ep} ${n} to ${to}` : `${epName(w, n, "long")}’s ${show.plays ? "reveal" : "recap"}`}</b> <span className="text-muted-foreground">· you left {to > n ? "them" : "it"} early</span>
       </p>
       <button
         type="button"
         data-left-reveal-watch
         onClick={() => {
           forget();
-          open(n, { replay: true });
+          // (A watcher's recap writes nothing either way: played as itself, so left again it's offered again.)
+          open(n, show.plays ? { replay: true } : { through: to });
         }}
         className="nd-press h-11 flex-none rounded-[3px] px-3 text-body-small font-bold outline-1 -outline-offset-1 outline-edge"
       >
-        Watch it
+        Watch {to > n ? "them" : "it"}
       </button>
       <button type="button" aria-label="Not now" onClick={forget} className="grid size-11 flex-none place-items-center text-muted-foreground">
         <X className="size-4" aria-hidden />

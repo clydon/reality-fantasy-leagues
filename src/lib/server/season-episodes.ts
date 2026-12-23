@@ -441,6 +441,9 @@ async function seasonResults(seasonId: string, mark: number): Promise<EpisodeSee
 
 export interface SeasonReveal {
   episode: number;
+  /** Its title and when it aired, for its first card: only ever sent to someone who's seen it. */
+  title?: string | null;
+  airAt?: string | null;
   stage: "early" | "final";
   /** When its final results are in for players (final-results.js), for the early reveal's word on it. */
   finalAt: string | null;
@@ -626,9 +629,13 @@ export async function revealSeason(user: SessionUser, seasonId: string, couchId:
     for (const e of evs) await remember(user.id, e.league as string, String(e.event_id)).catch(() => {});
   }
   const nextUp = latestIn(states) > n ? n + 1 : null;
-  const finalAt = finalAtOf((await seasonSchedules([seasonId])).get(seasonId))(n);
+  const schedule = (await seasonSchedules([seasonId])).get(seasonId);
+  const finalAt = finalAtOf(schedule)(n);
+  const aired = schedule?.episodes.find((e) => e.number === n);
   return {
     episode: n,
+    title: aired?.title ?? null,
+    airAt: aired?.airAt ?? null,
     stage,
     finalAt,
     again,
@@ -660,8 +667,11 @@ async function watchedReveal(user: SessionUser, seasonId: string, couchId: strin
   const [facts, schedules, summary] = await Promise.all([seasonFactsFor(user, seasonId, couchId), seasonSchedules([seasonId]), recapOf(seasonId, n)]);
   const ep = seasonEpisodesSeen(facts.facts).find((e) => e.number === n);
   const finalAt = finalAtOf(schedules.get(seasonId))(n);
+  const aired = schedules.get(seasonId)?.episodes.find((e) => e.number === n);
   return {
     episode: n,
+    title: aired?.title ?? null,
+    airAt: aired?.airAt ?? null,
     stage: ep?.stage ?? "final",
     finalAt,
     again: false,

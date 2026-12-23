@@ -312,3 +312,13 @@ export function adoptClock(local: Clock | null, remote: { at: number; running: b
   if (local && local.since !== null && local.since <= now && Math.abs(clockAt(local, now) - remote.at) <= slackMs) return local;
   return { at: remote.at, since: now };
 }
+
+/**
+ * Whether you've said you've seen an episode since its watch along began (`mine`: the show as your home has it): then it's over, however
+ * its clock stands. Never one put on again (`again`: seen already as it began), nor on a show whose mark moves by itself as it airs (you
+ * may be watching that one now). One kept from before `again` was doesn't say: a running clock is taken for someone watching.
+ */
+export function seenSince(v: { episode: number; clock: Clock; again?: boolean }, mine: { seenThrough: number | null; keepUp: string } | null | undefined): boolean {
+  if (!mine || mine.keepUp === "auto" || mine.seenThrough == null || mine.seenThrough < v.episode) return false;
+  return !(v.again ?? v.clock.since !== null);
+}

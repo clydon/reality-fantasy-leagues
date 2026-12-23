@@ -88,9 +88,10 @@ export function ToastHost() {
     >
       <div
         data-toast={current?.working ? "working" : current?.quiet ? "quiet" : "done"}
-        className={`pointer-events-auto flex w-full max-w-[358px] items-stretch overflow-hidden rounded-[3px] bg-plate text-plate-foreground shadow-[0_12px_30px_rgba(0,0,0,.45)] transition-[transform,visibility] duration-500 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${
-          // Hidden once it's gone down, or its shadow shows at the bottom of a Studio screen (step 15 part 4).
-          shown && current ? "visible translate-y-0" : "invisible translate-y-[160%]"
+        className={`pointer-events-auto flex w-full max-w-[358px] items-stretch overflow-hidden rounded-[3px] bg-plate text-plate-foreground shadow-[0_12px_30px_rgba(0,0,0,.45)] transition-[transform,opacity,visibility] duration-500 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${
+          // Hidden once it's gone down, or its shadow shows at the bottom of a Studio screen (step 15 part 4). It fades as it goes: over a
+          // floor high up the screen (a recap's title) it came to rest on the words a moment before it was gone.
+          shown && current ? "visible translate-y-0 opacity-100" : "invisible translate-y-[160%] opacity-0"
         }`}
       >
         <span

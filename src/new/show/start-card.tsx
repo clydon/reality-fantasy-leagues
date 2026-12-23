@@ -5,6 +5,8 @@ import { useState } from "react";
 import { epName } from "@/lib/game/show-words";
 import { useWatchCard, type GameView } from "../data";
 import { dayDiff, hourOf, lockTime } from "../clock";
+import { FitLine } from "../ui/fit-line";
+import { airedWords } from "./tonight/words";
 import { knownMark } from "../couch/where";
 import { gameColour, ordinal } from "../games";
 import { useNav } from "../nav";
@@ -33,8 +35,9 @@ import { useShowColour } from "../tune-in";
 // Tonight's way in (Round 2k: .impeccable/mocks/casual-r2g/ways.part.js tonight2, frames n-tonight, n-early-tonight, o-behind1,
 // o-behind3, o-upto; decisions.md 2026-11-28 "The ways in and the end of the episode use the live view's look" and "Catching up
 // has a results-only way"). On a night that has an episode for you (about to air, on now, or out and not seen) Tonight leads with
-// the episode and its button (Start watching, Watch live, Catch up), under the header's mark and timeline, with Before you watch
-// under it (the strip's plate, each game's place or streak added, a row for games with nothing to set). The user's picks,
+// its button, which says what it's for ("Watch Episode 8", the hub's words: the user, 2026-12-22, on "Catch up" and its play icon), and
+// having seen it already under it, as plain ("I've seen it", "I've seen up to…" with more than one out), with Before you watch
+// under them (the strip's plate, each game's place or streak added, a row for games with nothing to set). The user's picks,
 // 2026-11-28, after the first build replaced too much: the timeline stays in the header (who's watching now as live faces on it),
 // the plate is the one games list. One yellow: the plate holds it while something's due, else the button. Any other time (caught
 // up with nothing on, a season at your own pace, a sport) Tonight is as it was.
@@ -44,7 +47,7 @@ const EARLY_MS = 60 * 60_000;
 
 export interface StartSit {
   kind: "early" | "live" | "one" | "several";
-  /** The episode Start watching (or Catch up) opens. */
+  /** The episode its button opens. */
   n: number;
   /** The last one you've seen. */
   seen: number;
@@ -80,15 +83,6 @@ export function useStartSituation(show: ShowData): StartSit | null {
 
 const dayOf = (t: number) => new Date(t).toLocaleString("en-US", { weekday: "short" });
 
-/** When it aired, calmly: "Aired tonight at 8:00 PM", "Aired last night", "Aired Wed". */
-function airedWords(t: number, now: number): string {
-  const d = dayDiff(t, now);
-  if (d === 0) return `Aired ${new Date(t).getHours() >= 17 ? "tonight" : "today"} at ${hourOf(t)}`;
-  if (d === -1) return new Date(t).getHours() >= 17 ? "Aired last night" : "Aired yesterday";
-  if (d >= -6) return `Aired ${dayOf(t)}`;
-  return `Aired ${new Date(t).toLocaleString("en-US", { month: "short", day: "numeric" })}`;
-}
-
 /** The card and your games under it. `bare` (Tonight A 2.0, docs/PLAN-tonight-a2.md part 1): its Before you watch first (Due: the
  *  strip stays off under a Start card, as today), then its actions alone: the header's answer says the episode and when, and the
  *  season strip what's left to watch. */
@@ -113,7 +107,7 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
     (show.episodes?.waiting?.episode === sit.n ? show.episodes.waiting.airAt : null);
   const air = t ? Date.parse(t) : null;
   const now = useNow(sit.kind === "early");
-  // Already watched it? Seen some already? The app's one at a time (step-through.tsx), when there's a reveal or a recap to show.
+  // I've seen it, I've seen up to…: the app's one at a time (step-through.tsx), when there's a reveal or a recap to show.
   const action = upNextEpisode(show);
   const [guard, setGuard] = useState<"one" | "pick" | null>(null);
   const behind = sit.seen < sit.latest - (up?.live ? 1 : 0);
@@ -132,7 +126,6 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
           : up
             ? `${epName(show.words, up.number)} ${up.live ? "on now" : up.airAt ? `airs ${dayOf(Date.parse(up.airAt))}` : "next"}`
             : `${left} to go`;
-  const go = sit.kind === "several" ? "Catch up" : sit.kind === "early" ? "Watch live" : "Start watching";
   const nav = useNav();
   const plate = plateOf(show, sit, {
     game: (leagueId) => nav.push(paths.game(header.seasonId, leagueId)),
@@ -140,11 +133,13 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
   });
   // One yellow (the design round's step 3): while something's still to set, Before you watch holds it and the button is white.
   // Playing together with results in, "Seen it?" asks above (seen-it.tsx): it holds the yellow and the question, so the card's button
-  // is white and its "Already watched it?" steps aside until Not yet.
+  // is white and its "I've seen it" steps aside until Not yet.
   const asked = resultsAsk(show) != null;
   const yellow = plate?.tone !== "due" && !asked;
-  // A show you only watch has recaps, not results: the question alone.
-  const alt = !action || !behind || asked ? null : sit.kind === "several" ? `Watched some already?${action.play ? " Show results" : ""}` : sit.kind === "one" ? `Already watched it?${action.play ? " Show the results" : ""}` : null;
+  // Seen on the TV, last night: it, or up to a later one (with more than one out; one on now isn't out to have seen).
+  const saysSeen = !!action && behind && !asked && (sit.kind === "several" || sit.kind === "one");
+  const more = sit.latest - (up?.live ? 1 : 0) > sit.n;
+  const seenBtn = "nd-press h-12 bg-card type-button";
   const before = plate && <NightPlate s={plate} settled={false} seasonId={header.seasonId} lockable={windowEpisode(show) === sit.n} />;
   return (
     <>
@@ -174,14 +169,26 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
           data-start-yellow={yellow || undefined}
           className={`nd-press ${bare ? "rounded-[4px]" : "mt-3 rounded-[10px]"} flex h-14 w-full items-center gap-2.5 px-4 ${yellow ? "bg-chyron text-chyron-foreground" : "bg-foreground text-background"}`}
         >
-          <span className={`grid size-[30px] flex-none place-items-center rounded-full ${yellow ? "bg-chyron-foreground text-chyron" : "bg-background text-foreground"}`}>
-            <svg viewBox="0 0 24 24" className="ml-0.5 size-[15px] fill-current" aria-hidden>
-              <path d="M7 4.5v15l12.5-7.5z" />
-            </svg>
+          {/* A TV: it's watched there. Nothing plays here, so nothing looks as if it does (the hub's rule). */}
+          <Tv className="size-6 flex-none" strokeWidth={2.4} aria-hidden />
+          <span className="type-caption min-w-0 flex-1 text-left">
+            <FitLine sizes={[24, 21, 18, 15]}>{`Watch ${epName(show.words, sit.n)}`}</FitLine>
           </span>
-          <span className="type-caption whitespace-nowrap text-[24px]">{go}</span>
           {sit.kind === "early" && air != null && <small className="ml-auto whitespace-nowrap text-detail font-semibold">{bare ? `Opens at ${hourOf(air)}` : `Score it opens at ${hourOf(air).replace(/\s?[AP]M$/, "")}`}</small>}
         </button>
+        {/* Seen it already: both ways to say so side by side, as plain as each other, one connected pair. */}
+        {saysSeen && (
+          <div role="group" aria-label={`Seen ${epName(show.words, sit.n)} already?`} className={`mt-2 grid gap-px overflow-hidden bg-border outline-1 -outline-offset-1 outline-input ${more ? "grid-cols-2" : ""} ${bare ? "rounded-[4px]" : "rounded-[10px]"}`}>
+            <button type="button" data-start-seen={sit.n} onClick={() => setGuard("one")} className={seenBtn}>
+              I&rsquo;ve seen it
+            </button>
+            {more && (
+              <button type="button" data-start-upto={sit.latest} onClick={() => setGuard("pick")} className={seenBtn}>
+                I&rsquo;ve seen up to&hellip;
+              </button>
+            )}
+          </div>
+        )}
         {/* On Tonight the way in leads and Before you watch follows it (the check: "ON NOW" over a first view of homework, the button off
             the phone's end; what's still to set keeps the yellow, right under it, and the start screen shows it too). */}
         {bare && <div className="-mx-4">{before}</div>}
@@ -218,16 +225,6 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
             </span>
           </button>
         )}
-        {alt && (
-          <button
-            type="button"
-            data-start-alt={sit.kind}
-            onClick={() => setGuard(sit.kind === "several" ? "pick" : "one")}
-            className={`nd-press mt-2 w-full text-[14.5px] font-bold outline-1 -outline-offset-1 outline-border ${bare ? "h-11 rounded-[4px]" : "h-10 rounded-[10px]"}`}
-          >
-            {alt}
-          </button>
-        )}
       </section>
       {!bare && before}
       {action && behind && (
@@ -239,7 +236,7 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
           seen={sit.seen}
           latest={up?.live ? sit.latest - 1 : sit.latest}
           play={action.play}
-          onReveal={openReveal}
+          onReveal={(n, through) => openReveal(n, { through })}
           picker={guard === "pick"}
         />
       )}

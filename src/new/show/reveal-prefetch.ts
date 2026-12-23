@@ -25,3 +25,35 @@ export function keptReveal(seasonId: string, n: number): SeasonReveal | null {
 export function dropKeptReveal(seasonId: string, n: number) {
   kept.delete(key(seasonId, n));
 }
+
+// Several in turn (step-through.tsx, Recap Ep 5 to 7): one story, a tap at a time, across its episodes both ways (the user, 2026-12-22). Each
+// episode's is kept until the reveal closes, so going back is instant and asks nothing twice, and a watcher's next one, which writes
+// nothing, is read while the one before it is on screen.
+const turn = new Map<string, { r: SeasonReveal | null; ask: Promise<SeasonReveal> | null }>();
+
+/** An episode of the run, if it's here already. */
+export const inTurn = (seasonId: string, n: number): SeasonReveal | null => turn.get(key(seasonId, n))?.r ?? null;
+export function keepInTurn(seasonId: string, n: number, r: SeasonReveal) {
+  turn.set(key(seasonId, n), { r, ask: null });
+}
+/** Reads an episode of the run once, whoever asks first (the one before it, or its own screen). One that failed can be asked for again. */
+export function readInTurn(seasonId: string, couchId: string | null, n: number): Promise<SeasonReveal> {
+  const k = key(seasonId, n);
+  const had = turn.get(k);
+  if (had?.r) return Promise.resolve(had.r);
+  if (had?.ask) return had.ask;
+  const ask = revealEpisode(seasonId, couchId, n).then(
+    (r) => {
+      if (turn.get(k)?.ask === ask) keepInTurn(seasonId, n, r);
+      return r;
+    },
+    (e) => {
+      if (turn.get(k)?.ask === ask) turn.delete(k);
+      throw e;
+    }
+  );
+  turn.set(k, { r: null, ask });
+  return ask;
+}
+/** The reveal closed: the next one starts afresh. */
+export const turnOver = () => turn.clear();

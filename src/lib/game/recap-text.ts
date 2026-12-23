@@ -1,3 +1,6 @@
+import { fromName, plainName } from "./cast-name.js";
+import { fold } from "./formats/cast-listed.js";
+
 /**
  * An episode's write-up as people read it (season_episodes.summary: episode-recaps.ts). The recap search sometimes ends one with
  * its citation in markdown, "[Source: Paramount+ recap](https://…)", which every place that shows a write-up (Tonight's Last
@@ -79,16 +82,21 @@ export function headlineAgrees(headline: string, summary: string, out: string[])
   return namesAnyone(headline, out) && countsIn(headline).every((c) => inSummary.has(c));
 }
 
+/** A word without what's around it, or its 's. */
+const bare = (w: string) => w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "").replace(/['’]s$/i, "");
+
+/** The words these write-ups use as names of something: capitals that open a sentence say nothing, every other one does. */
+export const namesIn = (texts: string[]): Set<string> =>
+  new Set(texts.flatMap((t) => t.split(/(?<=[.!?:]["”’]?)\s+/).flatMap((s) => s.split(/\s+/).slice(1))).map(bare).filter((w) => /^\p{Lu}/u.test(w)));
+
 /** A headline in sentence case: research sometimes writes one in title case ("Chef Moe Defended the Crew on Their Night Off"), which
  *  reads loud under a caps headline. Only where most of its long words are capitalised; the first word, names and whatever the
  *  write-up itself capitalises mid-sentence ("Tribal Council", "Chef") keep theirs, as do words in capitals ("JP", "FBI"). */
 export function sentenceCase(headline: string, summary: string, names: string[] = []): string {
   const words = headline.split(" ");
-  const bare = (w: string) => w.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "").replace(/['’]s$/i, "");
   const long = words.slice(1).filter((w) => bare(w).length > 3);
   if (long.length < 2 || long.filter((w) => /^\p{Lu}/u.test(bare(w))).length < long.length * 0.6) return headline;
-  // Capitals that open a sentence say nothing; every other one in the write-up is a name of something.
-  const kept = new Set([...names.flatMap((n) => n.split(/\s+/)), ...summary.split(/(?<=[.!?:]["”’]?)\s+/).flatMap((s) => s.split(/\s+/).slice(1))].map(bare).filter((w) => /^\p{Lu}/u.test(w)));
+  const kept = new Set([...names.flatMap((n) => n.split(/\s+/)).map(bare).filter((w) => /^\p{Lu}/u.test(w)), ...namesIn([summary])]);
   return words.map((w, i) => (!i || kept.has(bare(w)) || /^\p{Lu}{2,}$/u.test(bare(w)) ? w : w.replace(/\p{L}/u, (c) => c.toLowerCase()))).join(" ");
 }
 
@@ -124,3 +132,68 @@ export function withoutTallies(text: string): string {
 /** A write-up or headline as a show's people read it: a sport keeps its score (that's the point of its write-up); any other show
  *  loses its vote tallies (withoutTallies). */
 export const asShown = (text: string, kind: string | null | undefined) => (kind === "sport" ? text : withoutTallies(text));
+
+/** A write-up's sentences: split where one ends and the next begins with a capital (or a number, or a quote), never after a
+ *  title or an abbreviation ("Dr. Ava", "Ep. 4"). */
+export const sentencesOf = (t: string): string[] =>
+  t
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(/(?<=[.!?…])\s+(?=["“'‘(]?[A-Z0-9])/)
+    .filter(Boolean)
+    .reduce<string[]>((out, part) => {
+      const last = out[out.length - 1];
+      if (last && /\b(Dr|Mr|Mrs|Ms|Mx|St|Jr|Sr|vs|No|Ep|Vol|Pt)\.$/i.test(last)) out[out.length - 1] = `${last} ${part}`;
+      else out.push(part);
+      return out;
+    }, []);
+
+/** Someone a write-up can name: their whole name, and what the show calls them where that isn't their first name. */
+export type Named = { name: string; goesBy?: string | null };
+/** Little words a short form is never taken for ("The" opens a sentence, and Theo's name). */
+const NOT_SHORT = /^(the|and|but|for|her|his|she|all|one|two|ten|not|who|how|why|out|off|new)$/i;
+
+/**
+ * The first of a season's people a line names, and the words it names them by (`said`, from `at`): their whole name, else what the show
+ * calls them, else their first name or surname, else a short form of the first name ("Matt" for Matthew Fitzpatrick-Buck) where the
+ * write-ups use that word as a name (`known`: namesIn). A name two of them share is nobody's: "unsure", never a guess, and whoever is
+ * named after it isn't who the line is about.
+ */
+export function firstNamed(line: string, cast: Named[], known: Set<string> = new Set()): { name: string; said: string; at: number } | "unsure" | null {
+  const forms = cast.map((c) => {
+    const [first = "", ...rest] = fold(plainName(c.name)).split(" ");
+    return { name: c.name, first, whole: [fold(c.name), fold(plainName(c.name))], called: [fold(c.goesBy || fromName(c.name))], part: [first, rest.join(" "), rest.at(-1) ?? ""].filter((x) => x.length > 2) };
+  });
+  for (const m of line.matchAll(/\p{Lu}[\p{L}\p{N}'’.-]*/gu)) {
+    const at = m.index;
+    if (at && /[\p{L}\p{N}'’]/u.test(line[at - 1])) continue;
+    const rest = `${fold(line.slice(at))} `;
+    const word = bare(m[0]);
+    const short = word.length > 2 && known.has(word) && !NOT_SHORT.test(word) ? fold(word) : null;
+    const starts = (xs: string[]) => xs.find((x) => x && rest.startsWith(`${x} `));
+    for (const by of [(f: (typeof forms)[number]) => starts(f.whole), (f: (typeof forms)[number]) => starts(f.called), (f: (typeof forms)[number]) => starts(f.part), (f: (typeof forms)[number]) => (short && f.first !== short && f.first.startsWith(short) ? short : undefined)]) {
+      const hits = forms.flatMap((f) => (by(f) ? [{ name: f.name, form: by(f)! }] : []));
+      if (hits.length > 1) return "unsure";
+      if (!hits.length) continue;
+      // The words as the line has them: up to where they've said that name, and on through any more of it ("Cara Maria" for Cara Maria Sorbello).
+      let end = at + hits[0].form.length;
+      while (end < line.length && fold(line.slice(at, end)) !== hits[0].form) end++;
+      const words = fold(plainName(hits[0].name)).split(" ");
+      for (let more; (more = /^ (\p{Lu}[\p{L}\p{N}-]*)/u.exec(line.slice(end))) && fold(more[1]).split(" ").every((w) => words.includes(w)); ) end += more[0].length;
+      return { name: hits[0].name, said: line.slice(at, end), at };
+    }
+  }
+  return null;
+}
+
+/** Who an episode's write-up is about, in its own words: the first of the cast its headline names, else (a headline that names nobody, or
+ *  none) its first sentence. Null when it names nobody, or a name two of them share. */
+export function writtenAbout(e: { headline?: string | null; summary?: string | null }, cast: Named[], known: Set<string> = new Set()): { name: string; said: string; at: number; line: string } | null {
+  const head = e.headline ? sentenceCase(e.headline, e.summary ?? "", cast.map((c) => c.name)) : null;
+  for (const line of [head, sentencesOf(e.summary ?? "")[0]]) {
+    const who = line ? firstNamed(line, cast, known) : null;
+    if (who === "unsure") return null;
+    if (who) return { ...who, line: line! };
+  }
+  return null;
+}
