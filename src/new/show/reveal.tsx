@@ -636,12 +636,12 @@ function Beats({
         { key: "open", node: opener },
         // In this episode: first when nobody left, but after the vote cards when someone did, since a write-up says who went home
         // and would give the boot away a beat early (the user, 2026-11-23: "Summary after the vote").
-        ...(r.summary && !r.out.length ? [{ key: "recap", node: <Recap r={r} /> }] : []),
+        ...(r.summary && !r.out.length ? [{ key: "recap", node: <Recap r={r} episode={episodeName} /> }] : []),
         ...(r.happened.length ? [{ key: "happened", node: <Challenges r={r} /> }] : []),
         // Who went home: always in a game's reveal ("Nobody went home" is news there); on a show you only watch, only when someone did.
         // A sport's week has nobody going home: said only when someone left (a knockout's), never "Nobody went home" (lane 6 part 39).
         ...(r.out.length || (!league && (r.lineup || r.games.length || r.predictions.length || r.table)) ? [{ key: "out", node: <VoteCards r={r} /> }] : []),
-        ...(r.summary && r.out.length ? [{ key: "recap", node: <Recap r={r} /> }] : []),
+        ...(r.summary && r.out.length ? [{ key: "recap", node: <Recap r={r} episode={episodeName} /> }] : []),
       ]
     : // Its first card stands while its answer is on the way: which episode, and when it aired, are known already.
       [{ key: "open", node: opener }];
@@ -1045,13 +1045,13 @@ function Opener({ n, r, name, airAt, covers, replay, episode, sport, next, error
  * In this episode: the episode's write-up (Fill in what happened), what a show with nobody going home still has to reveal. Read
  * as the show's own "previously on" (the user, 2026-11-02: bolder, a little delight, still minimal): its first sentence the lede,
  * big and bold, then the rest landing a sentence at a time, at a voiceover's pace (new.css nd-recap-line; all at once under
- * reduced motion). No new colour: the lede in the foreground, the rest muted.
+ * reduced motion). No new colour: the lede in the foreground, the rest muted. `episode`: a sport's own name for its week ("In Week 14").
  */
-function Recap({ r }: { r: SeasonReveal }) {
+function Recap({ r, episode = null }: { r: SeasonReveal; episode?: string | null }) {
   const [lede = "", ...rest] = sentencesOf(r.summary ?? "");
   return (
     <div data-reveal-recap>
-      <Kicker>In this episode</Kicker>
+      <Kicker>{episode ? `In ${episode}` : "In this episode"}</Kicker>
       <p
         className={`nd-recap-line line-clamp-5 font-bold leading-[1.15] tracking-[-0.01em] [text-wrap:balance] ${lede.length > 110 ? "text-[23px]" : "text-[28px]"}`}
         style={{ ["--i" as string]: 0 }}

@@ -256,7 +256,7 @@ const PARTS = {
       await b.page.locator('[data-big="score"]').waitFor({ timeout: 15000 });
       const was = await b.page.locator("[data-channel] .sr-only").first().textContent();
       // The game's next touchdown, wherever that is from here: the stand-in runs it on.
-      const s = await fetch(`http://localhost:3137/apis/site/v2/sports/football/nfl/summary?event=${world.game}`).then((r) => r.json());
+      const s = await fetch(`${process.env.SPORTS_TAPE_URL || "http://localhost:3137"}/apis/site/v2/sports/football/nfl/summary?event=${world.game}`).then((r) => r.json());
       check(!!s.header, "(the stand-in answers)");
       const now = await fetch(`${BASE}/api/sports/now?league=football/nfl&event=${world.game}`).then((r) => r.json());
       check(now.status === "in", "(the server hasn't kept this game as over, from a run of this before: restart it)", now.status);

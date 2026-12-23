@@ -32,7 +32,8 @@ BASE=http://127.0.0.1:3142 node scripts/dev-test/check-episode-ask.js           
 bash scripts/server/try-release.sh down 3142
 ```
 
-A check that signs in several times wants `keep: true` (scripts/dev-test/browser.js): production lets three sign-ins through every ten seconds.
+A check that signs in several times wants `keep: true` (scripts/dev-test/browser.js), or `SIGN_IN_RETRY=1` before it, which waits: production lets three sign-ins through every
+ten seconds.
 
 ## What the release does
 
