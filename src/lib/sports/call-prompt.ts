@@ -1,5 +1,5 @@
 import { DEEP, REAL, mostProjected } from "./ask-people";
-import { againChance, driveOdds, halfChance, moreChance, nextChance, percents, reachChance, scoreChance, touchdownChance, type Cell } from "./call-odds";
+import { againChance, ballAt, driveOdds, halfChance, moreChance, nextChance, percents, pointsChance, pointsToCome, reachChance, scoreChance, shareBy, touchdownChance, yardsToCome, type Ball, type Cell } from "./call-odds";
 import { keptPlays } from "./final";
 import { ruledOut, statusesAt, type GameInjury } from "./live-status";
 import { FROM_NOW_MS, byWords, callChoices, makeWords, nextDrive, type GameAt, type MakeAsk, type PartWords } from "./make-game";
@@ -20,7 +20,8 @@ import { windowOpenedAt, type PlayWindow } from "./window";
 // end of the game?"), whoever's ahead of their projection first; one side's player against the other's; both teams' points; who scores
 // more in the 2nd half, or next; a touchdown before the half; a side behind late scoring again. Whichever kind hasn't been asked for
 // longest, never the same kind or the same person twice running, and never one with an answer likelier than two in three.
-// Its odds (call-odds.ts): a target is the round number likeliest to go either way, given the score (a side ahead stops throwing).
+// Its odds (call-odds.ts): a target is the round number likeliest to go either way, by what usually comes in that part of the game, given the
+// score (a side ahead stops throwing) and the ball.
 //
 // The game button (the user, 2026-12-21: "suggest the calculated best prediction call to ask. It won't repeat if it was already asked")
 // deals the same questions, best first (`bestCalls`), and how the next drive ends (its four endings), without the rules that space them
@@ -94,7 +95,6 @@ export const FAIR = 2 / 3;
 export const SAME_BREAK_MS = 4 * 60_000;
 
 const QUARTER_S = 900;
-const GAME_S = 4 * QUARTER_S;
 type Break = "score" | "turnover" | "timeout" | "two-minute" | "quarter" | "half";
 /** How long after its break one is still worth bringing up. It's gone at the next play whatever this says (promptNow); this is for a
  *  break whose next play is slow to reach the phone. */
@@ -134,29 +134,22 @@ export function breakAt(plays: Play[], i: number, sides: PromptSide[]): Break | 
   return null;
 }
 
-/** The numbers a player's asked about: whose touches say they're in the game, how much more is worth asking, the step a target sits on,
- *  how long a part has to be for it (seconds), the usual game's. */
+/** The numbers a player's asked about: whose touches say they're in the game, how much more to come is worth asking about, the step a target
+ *  sits on, how long a part has to be for it (seconds), the usual game's, and how many games his projection counts as beside the one being
+ *  played (a receiver's game so far says little of the rest of it). */
 export const NUMBERS = [
-  { stat: "PYDS", touch: "PATT", touches: 6, least: 35, step: 25, long: 6 * 60, usual: 230 },
-  { stat: "RYDS", touch: "RATT", touches: 5, least: 14, step: 10, long: 11 * 60, usual: 65 },
-  { stat: "RECYDS", touch: "TGT", touches: 2, least: 14, step: 10, long: 11 * 60, usual: 65 },
+  { stat: "PYDS", touch: "PATT", touches: 6, least: 35, step: 25, long: 6 * 60, usual: 230, stays: 2 },
+  { stat: "RYDS", touch: "RATT", touches: 5, least: 14, step: 10, long: 11 * 60, usual: 65, stays: 1.5 },
+  { stat: "RECYDS", touch: "TGT", touches: 2, least: 14, step: 10, long: 11 * 60, usual: 65, stays: 5 },
 ] as const;
-/** What's expected of a number in the time left, over an even share of the game (the middle of 2025's): only whether it's worth asking. */
-const MIDDLE: Record<(typeof NUMBERS)[number]["stat"], Record<Exclude<Cell, "after">, number>> = {
-  PYDS: { first: 1, trail: 1.38, close: 1.02, ahead: 0.55 },
-  RYDS: { first: 0.74, trail: 0.48, close: 0.79, ahead: 0.8 },
-  RECYDS: { first: 0.73, trail: 0.89, close: 0.75, ahead: 0.3 },
-};
 /** So many more points as scores add up to: 8 more with nothing scored yet is no score anyone waits for. */
-const SCORES = [7, 10, 13, 17, 20, 24, 27, 31, 34];
-/** Points land on their totals (7, 10...), so one's reached from a point and a half under it. */
-const LAND = 1.5;
+export const SCORES = [7, 10, 13, 17, 20, 24, 27, 31, 34];
+/** Fewer points than this to come, and there's no number to ask about. */
+const FEW = 4;
 
-/** How much a game so far moves a player's projection: the projection counts as this many games beside the one being played. */
-const STAYS = 1.5;
 /** A whole game's number as it looks now: the projection, moved by what's happened in the part of the game that's gone. */
-export function expected(projected: number, soFar: number, gone: number): number {
-  return (projected * STAYS + soFar) / (STAYS + gone);
+export function expected(projected: number, soFar: number, gone: number, stays = 1.5): number {
+  return (projected * stays + soFar) / (stays + gone);
 }
 
 const plainName = (n: string) =>
@@ -190,8 +183,8 @@ export function partFor(now: Now, least: number): { to: PlayWindow["to"]; second
   return null;
 }
 
-/** How the score stands for a side, as its players' numbers are fitted (call-odds.ts Cell). */
-export const cellOf = (now: Now, lead: number): Exclude<Cell, "after"> => ((now.between ? now.period + 1 : now.period) <= 2 ? "first" : lead <= -7 ? "trail" : lead >= 7 ? "ahead" : "close");
+/** How a side stands, as its players' numbers to the end of a part are fitted (call-odds.ts Cell). */
+export const cellOf = (to: PlayWindow["to"], lead: number): Cell => (to.kind === "period" ? (to.period <= 2 ? "first" : "third") : lead <= -7 ? "trail" : lead >= 7 ? "ahead" : "close");
 
 /** The game as it's asked about: where it is, its plays up to then and everyone's numbers from them. */
 interface Stand {
@@ -230,7 +223,7 @@ export function playersNow(o: PromptIn, at: Pick<Stand, "now" | "plays" | "lines
       // The side's passer now, never one who's come out.
       if (num.stat === "PYDS" && passer(at.plays, team) !== who.id) return [];
       const soFar = l[num.stat] ?? 0;
-      return [{ who, team, num, pr, soFar, name, projected: pr[num.stat], whole: expected(pr[num.stat], soFar, at.now.gone / GAME_S) }];
+      return [{ who, team, num, pr, soFar, name, projected: pr[num.stat], whole: expected(pr[num.stat], soFar, shareBy(num.stat, at.now.gone), num.stays) }];
     });
   });
 }
@@ -253,8 +246,6 @@ export const saysOdds = (league: string) => /^football\/(nfl|zt-)/.test(league);
 const oddsIn = (o: PromptIn) => saysOdds(o.league);
 const lineOf = (o: PromptIn) => ({ homeBy: o.homeBy ?? null, total: o.total });
 const nearest = (xs: number[], p: (x: number) => number) => xs.reduce((a, b) => (Math.abs(p(b) - 0.5) < Math.abs(p(a) - 0.5) - 0.005 ? b : a));
-/** A side's attack this week: its passer's yards and everyone's running. */
-const attack = (o: PromptIn, side: string) => o.projections.filter((p) => p.side === side).reduce((n, p) => n + p.RYDS + (p.position === "QB" ? p.PYDS : 0), 0) || 290;
 const words = (to: PlayWindow["to"], closes = "at the next play"): PartWords => {
   const by = byWords({ to });
   return { label: by.replace(/^b/, "B"), in: by, the: by.replace(/^by /, "").replace(/^halftime$/, "the half"), closes };
@@ -275,6 +266,7 @@ function ofKind(o: PromptIn, k: PromptKind, at: Stand, used: Used): Made[] {
   const [away, home] = o.sides;
   const from: PlayWindow["from"] = { kind: "moment", at: at.from, ...(at.after ? { after: at.after } : {}) };
   const next = nextDrive(plays, o.sides);
+  const ball = ballAt(plays, home.id, next?.id ?? null);
   const call = (kind: MakeAsk["call"], part: PlayWindow, w: PartWords, ofName?: string): MakeAsk => ({ kind: "call", stat: "", call: kind, part, words: w, ...(ofName ? { ofName } : {}) });
   if (k === "drive" || k === "ends") {
     // A half's last three minutes can end before the drive does.
@@ -287,7 +279,7 @@ function ofKind(o: PromptIn, k: PromptKind, at: Stand, used: Used): Made[] {
   }
   if (k === "next") {
     if (!next || (now.period === 4 && now.left < 480) || (now.period === 2 && now.left < 240)) return [];
-    const p = nextChance(attack(o, next.id), attack(o, next.id === away.id ? home.id : away.id));
+    const p = nextChance((next.id === home.id ? 1 : -1) * (o.homeBy ?? 0));
     const w: PartWords = { label: "Next score", in: "on the next score", the: "the next score", closes: "at the next play" };
     return [asked(o, k, call("next", { from, to: { kind: "score" } }, w, `${away.short} or ${home.short}`), Object.fromEntries(o.sides.map((s) => [s.id, s.id === next.id ? p : 1 - p])))];
   }
@@ -300,26 +292,25 @@ function ofKind(o: PromptIn, k: PromptKind, at: Stand, used: Used): Made[] {
   if (k === "touchdown") {
     if (now.period !== 2 || now.between || now.left > 150 || now.left < 75) return [];
     const to: PlayWindow["to"] = { kind: "period", period: 2 };
-    return [asked(o, k, call("yes", { from, to, asks: { kind: "scores", least: 6 } }, words(to)), yes(touchdownChance()))];
+    return [asked(o, k, call("yes", { from, to, asks: { kind: "scores", least: 6 } }, words(to)), yes(touchdownChance(ball.toGo)))];
   }
   if (k === "again") {
     if (now.period !== 4 || now.left > 440 || now.left < 150) return [];
     const s = o.sides.find((x) => leadOf(last, x.id, o.sides) < 0);
     if (!s || leadOf(last, s.id, o.sides) < -8) return [];
     const to: PlayWindow["to"] = { kind: "end" };
-    return [asked(o, k, call("yes", { from, to, asks: { kind: "scores", team: s.id } }, words(to), s.short), yes(againChance(now.left)), { team: s.id })];
+    return [asked(o, k, call("yes", { from, to, asks: { kind: "scores", team: s.id } }, words(to), s.short), yes(againChance(ball.team === s.id)), { team: s.id })];
   }
   if (k === "points") {
     const part = partFor(now, 8 * 60);
     if (!part || !o.total) return [];
     const sum = totalOf(last, o.sides);
-    const base = expected(o.total, sum, now.gone / GAME_S) * (part.seconds / GAME_S);
-    if (base < 5) return [];
-    const cell: Cell = (now.between ? now.period + 1 : now.period) <= 2 ? "first" : "after";
-    const more = nearest(SCORES, (x) => reachChance("score", cell, x - LAND, base));
-    return [asked(o, k, call("yes", { from, to: part.to, asks: { kind: "total", to: sum + more } }, words(part.to)), yes(reachChance("score", cell, more - LAND, base)))];
+    const toCome = pointsToCome(o.total, now.gone, now.gone + part.seconds, Math.abs(leadOf(last, home.id, o.sides)), ball);
+    if (toCome < FEW) return [];
+    const more = nearest(SCORES, (x) => pointsChance(x, toCome));
+    return [asked(o, k, call("yes", { from, to: part.to, asks: { kind: "total", to: sum + more } }, words(part.to)), yes(pointsChance(more, toCome)))];
   }
-  if (k === "pair") return pairs(o, at, used, from);
+  if (k === "pair") return pairs(o, at, used, from, ball);
   // A player's number.
   const people = used.filter((x) => x.people.length);
   const recent = people[people.length - 1] ?? null;
@@ -327,23 +318,26 @@ function ofKind(o: PromptIn, k: PromptKind, at: Stand, used: Used): Made[] {
   for (const x of playersNow(o, at)) {
     const part = partFor(now, x.num.long);
     if (!part || recent?.people.includes(x.who.id)) continue;
-    const cell = cellOf(now, leadOf(last, x.team, o.sides));
-    const base = x.whole * (part.seconds / GAME_S);
-    if (base * MIDDLE[x.num.stat][cell] < x.num.least) continue;
+    const toCome = yardsOf(o, x, now, part, last, ball);
+    if (toCome < x.num.least) continue;
     // The round number likeliest to go either way, never one a play away.
     const { step } = x.num;
     const least = Math.ceil((x.soFar + x.num.least * 0.7) / step) * step;
-    const chance = (t: number) => reachChance(x.num.stat, cell, t - x.soFar, base);
+    const chance = (t: number) => reachChance(x.num.stat, t - x.soFar, toCome);
     const to = nearest(Array.from({ length: 12 }, (_, i) => least + i * step), chance);
     all.push({
       // Whoever's having the game leads: ahead of what was projected for them by now, then the biggest names, then someone new.
-      worth: x.whole / x.num.usual + Math.min(1, Math.max(0, x.soFar / Math.max(1, x.projected * (now.gone / GAME_S)) - 1)) - people.filter((q) => q.people.includes(x.who.id)).length * 0.8 - (x.team === recent?.team ? 0.3 : 0),
+      worth: x.whole / x.num.usual + Math.min(1, Math.max(0, x.soFar / Math.max(1, x.projected * shareBy(x.num.stat, now.gone)) - 1)) - people.filter((q) => q.people.includes(x.who.id)).length * 0.8 - (x.team === recent?.team ? 0.3 : 0),
       made: asked(o, k, call("yes", { from, to: part.to, asks: { kind: "total", of: `espn:${x.who.id}`, stat: x.num.stat, to } }, words(part.to), x.name), yes(chance(to)), { team: x.team, people: [x.who.id] }),
     });
   }
   all.sort((a, b) => b.worth - a.worth || a.made.people[0].localeCompare(b.made.people[0]));
   return all.filter((x, i) => all.findIndex((y) => y.made.people[0] === x.made.people[0]) === i).map((x) => x.made);
 }
+
+/** What's to come of a player's number by the end of a part. */
+const yardsOf = (o: PromptIn, x: ReturnType<typeof playersNow>[number], now: Now, part: { to: PlayWindow["to"]; seconds: number }, last: Play, ball: Ball) =>
+  yardsToCome(x.num.stat, x.whole, now.gone, now.gone + part.seconds, cellOf(part.to, leadOf(last, x.team, o.sides)), x.team, ball);
 
 /**
  * One side's player against the other's (the user, 2026-12-21: "we compare the highest player with projected passing yards for each
@@ -352,7 +346,7 @@ function ofKind(o: PromptIn, k: PromptKind, at: Stand, used: Used): Made[] {
  * projection), taken on what's left of the game. The two most projected where that's still a question; else the two of them projected the
  * most between them that are; else none. A stat not asked of a pair yet first.
  */
-function pairs(o: PromptIn, at: Stand, used: Used, from: PlayWindow["from"]): Made[] {
+function pairs(o: PromptIn, at: Stand, used: Used, from: PlayWindow["from"], ball: Ball): Made[] {
   const { now, plays } = at;
   const last = plays[plays.length - 1];
   const here = playersNow(o, at, true);
@@ -366,7 +360,7 @@ function pairs(o: PromptIn, at: Stand, used: Used, from: PlayWindow["from"]): Ma
     if (!a.length || !b.length) return;
     type One = (typeof mine)[number];
     const chance = (...two: [One, One]) => {
-      const [p, q] = two.map((z) => ({ has: z.soFar, base: z.whole * (part.seconds / GAME_S), cell: cellOf(now, leadOf(last, z.team, o.sides)) }));
+      const [p, q] = two.map((z) => ({ has: z.soFar, toCome: yardsOf(o, z, now, part, last, ball) }));
       return moreChance(num.stat, p, q);
     };
     const fair = (c: number) => c <= FAIR && c >= 1 - FAIR;
@@ -391,6 +385,22 @@ function built(o: PromptIn, m: Made, id: string, at: number, until: number): Cal
   return { id, kind, at, until, text: makeWords(o.league, make).sentence, odds, make, team, people };
 }
 
+/** A break as a question's asked at it: which, when, and where the game is; null where there's nothing to ask from yet (the first two and a
+ *  half minutes), or no time to (the half's last minute is the half's; the game's last two and a half). */
+export function breakOf(plays: Play[], i: number, sides: PromptSide[]): { kind: Break; at: number; now: Now } | null {
+  const p = plays[i];
+  const kind = p.period <= 4 ? breakAt(plays, i, sides) : null;
+  const at = timeOf(p);
+  if (!kind || !Number.isFinite(at)) return null;
+  const between = kind === "quarter" || kind === "half";
+  const left = between ? 0 : clockS(p.clock);
+  if (left == null) return null;
+  const gone = (p.period - 1) * QUARTER_S + (QUARTER_S - left);
+  if ((p.period === 2 && !between && left < 75) || gone < 150 || (p.period === 4 && left < 150)) return null;
+  return { kind, at, now: { period: p.period, left, gone, between } };
+}
+const standAt = (plays: Play[], i: number, b: { at: number; now: Now }, lines: Stand["lines"]): Stand => ({ now: b.now, plays: plays.slice(0, i + 1), lines, from: b.at + 1, after: plays[i].id });
+
 /** Every call of the game so far, in order. */
 export function promptsOf(o: PromptIn): CallPrompt[] {
   if (o.league.split("/")[0] !== "football" || o.sides.length !== 2) return [];
@@ -399,28 +409,33 @@ export function promptsOf(o: PromptIn): CallPrompt[] {
   const lines: Record<string, Stats> = {};
   let [gone0, at0] = [-Infinity, -Infinity];
   for (let i = 0; i < plays.length; i++) {
-    const p = plays[i];
-    addLines(lines, p);
-    const kind = p.period <= 4 ? breakAt(plays, i, o.sides) : null;
-    const at = timeOf(p);
-    if (!kind || !Number.isFinite(at)) continue;
-    const between = kind === "quarter" || kind === "half";
-    const left = between ? 0 : clockS(p.clock);
-    if (left == null) continue;
-    const gone = (p.period - 1) * QUARTER_S + (QUARTER_S - left);
-    if (at - at0 < PROMPT_GAP_MS || (kind !== "half" && gone - gone0 < PROMPT_GAP_S)) continue;
-    // The half's last minute is left to the half; the first two and a half have nothing to ask from, the last two and a half no time.
-    if ((p.period === 2 && !between && left < 75) || gone < 150 || (p.period === 4 && left < 150)) continue;
+    addLines(lines, plays[i]);
+    const b = breakOf(plays, i, o.sides);
+    if (!b || b.at - at0 < PROMPT_GAP_MS || (b.kind !== "half" && b.now.gone - gone0 < PROMPT_GAP_S)) continue;
     // A call someone made: 10 minutes to itself.
-    if (o.calls.some((c) => c.at <= at && at - c.at < AFTER_CALL_MS)) continue;
-    const stand: Stand = { now: { period: p.period, left, gone, between }, plays: plays.slice(0, i + 1), lines, from: at + 1, after: p.id };
+    if (o.calls.some((c) => c.at <= b.at && b.at - c.at < AFTER_CALL_MS)) continue;
+    const stand = standAt(plays, i, b, lines);
     let made: Made | undefined;
-    for (const k of kindsAt(kind, out)) if ((made = ofKind(o, k, stand, out).find((x) => fairOf(o, x)))) break;
+    for (const k of kindsAt(b.kind, out)) if ((made = ofKind(o, k, stand, out).find((x) => fairOf(o, x)))) break;
     if (!made) continue;
-    out.push(built(o, made, p.id, at, at + LIFE_MS[kind]));
-    [gone0, at0] = [gone, at];
+    out.push(built(o, made, plays[i].id, b.at, b.at + LIFE_MS[b.kind]));
+    [gone0, at0] = [b.now.gone, b.at];
   }
   return out;
+}
+
+/** Everything that could be asked after a play, every kind and everyone at their own number, whatever's been asked before: what the odds
+ *  are measured on (scripts/dev-test/call-odds.js). None where nothing is. */
+export function askable(o: PromptIn, i: number): { brk: Break; now: Now; calls: CallPrompt[] } | null {
+  const plays = o.plays.filter((p) => !p.final);
+  const b = breakOf(plays, i, o.sides);
+  if (!b) return null;
+  const lines: Record<string, Stats> = {};
+  for (const p of plays.slice(0, i + 1)) addLines(lines, p);
+  // The break's own, and the game button's.
+  const kinds = new Set<PromptKind>([...ORDER[b.kind], "ends", "player", "pair", "again", "points", "half"]);
+  const made = [...kinds].flatMap((k) => ofKind(o, k, standAt(plays, i, b, lines), []).filter((x) => k === "ends" || fairOf(o, x)));
+  return { brk: b.kind, now: b.now, calls: made.map((x) => built(o, x, plays[i].id, b.at, b.at)) };
 }
 
 /** The kinds at a break, whichever hasn't been asked for longest first, never the last one's again. Late in a close game the one that
