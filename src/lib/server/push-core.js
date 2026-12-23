@@ -44,6 +44,7 @@ const TYPE_IDS = new Set([
   "flagSettled", // How a result you flagged was settled.
   "resultsChanged", // When an episode's results change after its final results: what changed, and how your points moved.
   "researchDone", // As each episode's results come in, when you asked our bot to look them up.
+  "arrival", // Site admins alone (visits.ts): when somebody opens the site after an hour or more away. Never kept in the bell.
 ]);
 
 let configured = null; // null = not tried yet, true/false = result
@@ -227,11 +228,13 @@ async function sendPush(pool, userIds, type, message, opts) {
           body: said.body,
           url: (words.push && words.push.next) || words.next || "/home",
           tag: words.tag || type,
+          // Takes the place of the one before it on the phone without buzzing again (public/sw.js): an alert that grew.
+          ...(words.quiet ? { quiet: true } : {}),
           settings: settingsFor(words.seasonId || o.seasonId),
         });
         try {
-          // A day is plenty: "it's your turn" delivered two days late is noise, not news.
-          await deliver(sub, payload, { TTL: 60 * 60 * 24, urgency: type === "draftTurn" ? "high" : "normal" });
+          // A day is plenty: "it's your turn" delivered two days late is noise, not news. Somebody's here, an hour.
+          await deliver(sub, payload, { TTL: type === "arrival" ? 60 * 60 : 60 * 60 * 24, urgency: type === "draftTurn" ? "high" : "normal" });
           result.sent++;
           await pool.query("UPDATE push_subscriptions SET last_success_at=now() WHERE id=$1", [sub.id]).catch(() => {});
         } catch (e) {

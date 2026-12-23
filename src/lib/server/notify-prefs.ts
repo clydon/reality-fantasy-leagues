@@ -45,7 +45,8 @@ export interface CouchException {
 }
 
 export interface NotifySettings {
-  moments: Record<Exclude<MomentId, "chat">, boolean>;
+  /** `arrivals`: a site admin's alone, left out for anyone else. */
+  moments: Record<Exclude<MomentId, "chat" | "arrivals">, boolean> & { arrivals?: boolean };
   chat: ChatMode;
   /** Everything's off until this time (ISO; "All off until morning"), else null. */
   paused: string | null;
@@ -58,7 +59,7 @@ export interface NotifySettings {
 const isChat = (x: unknown): x is ChatMode => x === "all" || x === "quiet" || x === "off";
 
 /** Your moments, Couch chat's choice and what you've set elsewhere (the profile read's `notify`). */
-export async function readNotify(userId: string): Promise<NotifySettings> {
+export async function readNotify(userId: string, admin = false): Promise<NotifySettings> {
   const [{ rows }, { rows: couches }] = await Promise.all([
     pool.query(
       `SELECT p.disabled, p.chat, p.shows, p.muted, (SELECT count(*)::int FROM push_subscriptions s WHERE s.user_id = $1) AS devices
@@ -72,7 +73,7 @@ export async function readNotify(userId: string): Promise<NotifySettings> {
     ),
   ]);
   const disabled = (rows[0]?.disabled as Record<string, boolean> | null) ?? {};
-  const moments = Object.fromEntries(MOMENTS.filter((m) => m.id !== "chat").map((m) => [m.id, momentOn(m.id, disabled)])) as NotifySettings["moments"];
+  const moments = Object.fromEntries(MOMENTS.filter((m) => m.id !== "chat" && (admin || !m.admin)).map((m) => [m.id, momentOn(m.id, disabled)])) as NotifySettings["moments"];
   return {
     moments,
     chat: chatMode(disabled, rows[0]?.chat),
@@ -117,7 +118,7 @@ async function setTypes(userId: string, types: string[], on: boolean) {
 
 /** A moment on or off (all of its types), Couch chat's choice, or everything off until morning (`pause`: kept beside the shows' mutes, as
  *  "all") (PUT /api/me/profile { notify }). */
-export async function saveNotify(userId: string, body: { moment?: unknown; on?: unknown; chat?: unknown; pause?: unknown }): Promise<void> {
+export async function saveNotify(userId: string, body: { moment?: unknown; on?: unknown; chat?: unknown; pause?: unknown }, admin = false): Promise<void> {
   if (body.pause !== undefined) {
     if (typeof body.pause !== "boolean") throw new HttpError(400, "pause must be true or false");
     if (!body.pause) {
@@ -138,7 +139,7 @@ export async function saveNotify(userId: string, body: { moment?: unknown; on?: 
     if (body.chat !== "off") await pool.query("UPDATE notification_prefs SET chat = $2, updated_at = now() WHERE user_id = $1", [userId, body.chat === "all" ? "all" : null]);
     return;
   }
-  const m = MOMENTS.find((x) => x.id === body.moment && x.id !== "chat" && !x.fixed);
+  const m = MOMENTS.find((x) => x.id === body.moment && x.id !== "chat" && !x.fixed && (admin || !x.admin));
   if (!m) throw new HttpError(400, "Which moment?");
   if (typeof body.on !== "boolean") throw new HttpError(400, "on must be true or false");
   await setTypes(userId, m.types, body.on);
@@ -183,7 +184,7 @@ export async function readShowNotify(userId: string, seasonId: string): Promise<
       title: m.title,
       // Couch chat here is on or off; how much of it is your account's choice (or a couch's own).
       line: m.id === "chat" ? `${CHAT_CHOICES.find((c) => c.id === notify.chat)?.title ?? "Skip possible spoilers"} is your choice for every couch` : m.line,
-      on: m.id === "chat" ? notify.chat !== "off" : notify.moments[m.id as Exclude<MomentId, "chat">],
+      on: m.id === "chat" ? notify.chat !== "off" : !!notify.moments[m.id as Exclude<MomentId, "chat">],
       here: !off.has(m.id),
     })),
   };

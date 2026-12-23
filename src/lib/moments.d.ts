@@ -1,6 +1,6 @@
 // Types for moments.js (plain CommonJS so push-core.js and the hourly jobs can require it too).
 
-export type MomentId = "lineup" | "results" | "couch" | "invites" | "chat";
+export type MomentId = "lineup" | "results" | "couch" | "invites" | "arrivals" | "chat";
 export type ChatMode = "all" | "quiet" | "off";
 
 export interface Moment {
@@ -13,6 +13,8 @@ export interface Moment {
   perShow: boolean;
   /** Always on, with no switch (invites and join requests). */
   fixed?: boolean;
+  /** Site admins' alone. */
+  admin?: boolean;
 }
 
 export const MOMENTS: Moment[];

@@ -56,7 +56,8 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(fetch(req).catch(() => caches.match("/offline.html")));
 });
 
-// Payload shape: { title, body, url, tag, settings } -- see push-core.js's sendPush. `settings` (settings Round 1): where a
+// Payload shape: { title, body, url, tag, settings, quiet } -- see push-core.js's sendPush. `quiet`: an alert that grew takes the old one's
+// place without buzzing again. `settings` (settings Round 1): where a
 // "Notification settings" button opens, on phones that show buttons on a notification (Android, computers; iPhone shows none).
 self.addEventListener("push", (event) => {
   let data = {};
@@ -74,7 +75,7 @@ self.addEventListener("push", (event) => {
       // Same tag replaces the previous notification instead of stacking: five chat messages become
       // one up-to-date alert, not five.
       tag: data.tag,
-      renotify: !!data.tag,
+      renotify: !!data.tag && !data.quiet,
       actions: data.settings ? [{ action: "settings", title: "Notification settings" }] : [],
       data: { url: data.url || "/", settings: data.settings || null },
     })

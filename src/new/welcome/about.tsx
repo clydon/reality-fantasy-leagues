@@ -82,7 +82,7 @@ export function About({ onReport }: { onReport?: () => void }) {
     <div data-about className="mx-auto max-w-[640px]">
       <Part id="fun" title="Points, not money">
         <p>{SMALL.fun}</p>
-        <p>There’s nothing to bet and no prize to win. Any odds you see are only for points.</p>
+        <p>No money to bet, and no prize to win. Any odds you see are only for points.</p>
       </Part>
       <Part id="ai" title="You have the last word">
         <p>{SMALL.ai}</p>
@@ -91,6 +91,9 @@ export function About({ onReport }: { onReport?: () => void }) {
           settle it by hand, right then.
         </p>
         <p>Sports scores don’t come from AI. They’re ESPN’s.</p>
+      </Part>
+      <Part id="seen" title="What we can see">
+        <p>{SMALL.seen}</p>
       </Part>
       <Part id="apart" title="We’re not official">
         <p>{SMALL.apart} None of them has endorsed us, either.</p>

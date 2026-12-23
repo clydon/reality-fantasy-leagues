@@ -180,6 +180,13 @@ screen says it's working meanwhile. Few couches have more than a handful finishe
 6. **Until the hourly job counts a final** your calls' game says "Settling" in the recap, while the draft and Squares are already right.
 [S to M · sports]
 
+**740. Release 5's proof: what it noticed and left** (2026-12-23):
+- **The Schedule says "Final · not seen" on a held game** (sports/game-card.tsx): it tells somebody it's over. Live already. **The first fix after release 5.** [XS]
+- **A week's page says "No picks yet" under games long finished** where nobody picked (live-games.ts). Live. [XS]
+- **Last week's scores stay held on some screens after football's week has turned** (a matchup, the Games sheet), where the week's own page shows them. The safe way round. Live. [S]
+- **The older start** (start-game.ts) takes your place back on a finished season too, and only the new one's Undo is mended (start-spec.ts `placeBack`). [S, if anything still uses it]
+- **`first-evening-walk.js` never ends after a failure,** and the next one waits behind it for good. [XS, test bank]
+
 **677. Release 5's merge: what it noticed and left** (2026-12-22; the redesign, the sports redesign and Play over release 4, branch `release-5`). Each was there before the merge, on one branch or live:
 - **"Optional: up to add/drop"** on a game's page, for someone an episode behind with one add/drop to use: the number's missing (league-moments.tsx `swapWord(1)`). Live. [XS]
 - **A sport's game on one match-up opens as "Week 12 picks"** (a Prop sheet, Pick a few, the Betting pool) until its questions have come, then takes its own name: game-page.tsx `slatePending` titles every
@@ -1125,6 +1132,11 @@ look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as 
   link goes under About's last part. [XS, waits on the user]
 - **696. Every signed-out page of the app asks `/api/me/home` twice and is refused** (/signin, /about, the page before the front page): the shell's own
   parts read Home's data without knowing nobody's signed in. Nothing shows; it's two wasted trips. For whoever next works on shell.tsx. [XS]
+- **699. An ordinary not-found page once the old design is out.** `app/global-not-found.tsx` and next.config.ts's `experimental.globalNotFound` are there only
+  because the root layout puts AuthGate's old frame round anything it doesn't know. With the old design gone (branch `old-design-out`), one
+  `app/not-found.tsx` with `NotHere` does it, and both come out. [XS]
+- **698. A sign-in that's run out says nothing about it** (a phone that's used the app before): one line on why they're here, their name if the phone
+  knows it, and back to the page they were on. The last of the small doors (seed-small-doors.md 4); the season on the old front page (1) goes with 691. [S]
 - **697. src/front (the front page that was taken down) still has a foot of its own words.** If it's ever turned back on (scripts/play/build.js
   FRONT_PAGE), it takes the shared lines; if front page C goes live instead, it goes with 691. [XS]
 
@@ -3225,6 +3237,12 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **781** Head to head with an odd number of you: the dial doesn't say who sits out a week, nor who you'd face first. Say both where it's turned on.
 - **782** A sport's kinds that need a team's games (a draft, squares, a bank) open their older setup from the dial ("Set it up"), where a show's are set on it.
 - **783** **A page for each family of games, in the Games hub (tabled by the user, 2026-12-23: "until we have proper bandwidth").** "we can have a landing page that is kinda like this homepage for each gametype family, so it highlights what's possible ... Probably belong in our Games hub." Fantasy league, survival pool, betting your points, pick'em and the rest, each played on a show you watch, its switches flipping in front of you (lives, pick two, a captain, one man and one woman) and its true count beside them (scripts/count-games.js), ending on Start it with what you left switched on. Build it from the front page's ways to play (src/front2) and the dial's block (src/new/couch/start-range), once both have settled; familiar games first, never bingo. [L · design first]
+
+### Somebody's here: what's left (2026-12-23, branch `arrivals`; 810 to 814)
+
+- **810** An iPhone may buzz each time an arrival's alert grows (Safari has no quiet replacement). If a busy Wednesday is too much, hold the first one for half a minute too (`src/lib/server/visits.ts` gather).
+- **811** Somebody's marks keep only the latest, so an evening of catching up says one episode in What they've been doing. Keep each as a step ("seen:<season>:<n>") where the mark is written, if it's missed.
+- **812** Keepers and a sport's injured spot are saved without a `seatMove` (change-log.ts forPlayerChange's last argument), so the timeline shows the game's page and not that a pick was saved. Give those writes one.
 
 ### Start a game's held choices: the screen each one wants (2026-12-23; 750 to 754, and 800)
 

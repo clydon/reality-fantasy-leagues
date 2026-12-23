@@ -1,6 +1,7 @@
 "use client";
 
 import { SHARE_DEFAULT } from "@/lib/sharing";
+import SMALL from "@/lib/small-print.json";
 import { useAfterWatching, watching, type Home, type Profile } from "../data";
 import { Avatar } from "../ui/bars";
 import { toast } from "../ui/toast";
@@ -63,6 +64,10 @@ export function SeesPage({ page, p, home, me, save }: { page: Page; p: Profile |
           </Rows>
         </section>
       )}
+      {/* And whoever runs the site, whatever these are set to (the same words are on /about). */}
+      <p data-sees-site className="px-3.5 text-detail leading-snug text-pretty text-muted-foreground">
+        {SMALL.seen}
+      </p>
     </YouPage>
   );
 }

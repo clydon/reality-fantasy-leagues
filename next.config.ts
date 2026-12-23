@@ -40,6 +40,8 @@ const SESSIONS = ["better-auth.session_token", "__Secure-better-auth.session_tok
 const LEAGUE = { type: "query" as const, key: "league" };
 
 const nextConfig: NextConfig = {
+  // An address that isn't one of ours is a page by itself (app/global-not-found.tsx), never inside the layout and the old design's frame.
+  experimental: { globalNotFound: true },
   env: { CARDS_ENGINE: engineHash() },
   // A server build (NEXT_OUTPUT=standalone, scripts/server/build.sh) is one folder with its own server.js and only the node_modules
   // its routes use, copied to the Oracle machine as it is (docs/HOSTING.md, "Oracle"). Vercel's builds leave it unset.
@@ -59,6 +61,8 @@ const nextConfig: NextConfig = {
   // is the rewrite's, below.
   async redirects() {
     return [
+      // The older design's page for asking for a new password: sign-in's own sheet asks now.
+      { source: "/forgot-password", destination: "/signin?forgot=1", permanent: false },
       ...SESSIONS.map((session) => ({ source: "/", has: [{ type: "cookie" as const, key: session }], missing: [LEAGUE], destination: "/home", permanent: false })),
       // The older design's list of your games was only ever what Home is: the one old address that's the same for everybody.
       { source: "/dashboard", destination: "/home", permanent: true },

@@ -25,7 +25,8 @@ export type NotificationType =
   | "bingoLine"
   | "flagSettled"
   | "researchDone"
-  | "resultsChanged";
+  | "resultsChanged"
+  | "arrival";
 
 /** Someone a notice is for: what decides their words (the guard is the caller's) and where it opens. */
 export interface PushReader {
@@ -63,6 +64,8 @@ export interface PushMessage {
   bellOnly?: boolean;
   /** What the phone says instead, and where it opens (one push for several finals on one matchup: sports/bell-fold.ts). */
   push?: { title: string; body: string; next?: string };
+  /** An alert that grew: on the phone it takes the place of the one with its tag, without buzzing again. */
+  quiet?: boolean;
   /** Any of these types being on is enough to push it. */
   anyOf?: NotificationType[];
 }

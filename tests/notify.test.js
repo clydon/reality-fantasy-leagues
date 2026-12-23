@@ -124,3 +124,16 @@ test("a poll reaches every bell and phone; chat is never kept", () =>
     const nobody = await core.sendPush(pool, ["alex", "riley"], "reminder", (reader) => (reader.userId === "alex" ? null : { title: "t", body: "b" }));
     assert.equal(nobody.kept, 1, "no words for alex: nothing kept or pushed for alex");
   }));
+
+test("somebody's here: a push and nothing in the bell; its own switch; one that grew takes the old one's place quietly", () =>
+  withFakeWebPush(async (sent) => {
+    const admins = [{ user_id: "ada", ui: null, tz: null, disabled: {}, chat: null }, { user_id: "bo", ui: "new", tz: null, disabled: { arrival: true }, chat: null }];
+    const pool = fakePool(admins);
+    const words = { title: "Sam's here", body: "11:24 AM", next: "/desk/person/s/visits", tag: "here-1" };
+    const r = await core.sendPush(pool, ["ada", "bo"], "arrival", words, { bell: false });
+    assert.deepEqual([r.kept, r.sent, pool.kept.length], [0, 1, 0], "bo has it off; nobody's bell has it");
+    assert.deepEqual([sent[0].url, sent[0].tag, "quiet" in sent[0]], ["/desk/person/s/visits", "here-1", false]);
+    await core.sendPush(pool, ["ada"], "arrival", { ...words, title: "Sam and Mo are here", quiet: true }, { bell: false });
+    assert.equal(sent[1].quiet, true);
+    assert.equal(M.MOMENTS.find((m) => m.types.includes("arrival")).admin, true, "its switch is a site admin's");
+  }));

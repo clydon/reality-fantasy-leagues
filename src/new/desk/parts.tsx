@@ -9,7 +9,7 @@ import { Recommended } from "../ui/recommended";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { deskSend, useAfterDesk, type DeskLine, type PersonRow } from "./data";
-import { useDeskTrail } from "./trail";
+import { leaveDeskPage, useDeskTrail } from "./trail";
 
 // The desk's small parts (the mock's community.js admin: .adm-top, .adm-item, .adm-h, the Override sheet, the Lock row),
 // the frame every desk page shares (docs/PLAN-desk-parity.md, The desk's pages and how they link; the mock's desk.js and
@@ -121,7 +121,10 @@ export function DeskHeader({
       <button
         type="button"
         data-desk-back={to.label}
-        onClick={() => nav.back(to.href, (p) => p === to.path)}
+        onClick={() => {
+          if (!prev) leaveDeskPage(window.location.pathname);
+          nav.back(to.href, (p) => p === to.path);
+        }}
         className="flex h-14 min-w-0 max-w-full items-center gap-0.5 justify-self-start rounded-[3px] pl-1 pr-2.5 text-row font-semibold"
       >
         <ChevronLeft className="size-5 flex-none" aria-hidden />

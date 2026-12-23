@@ -6,6 +6,7 @@ import { personHere } from "./looks";
 import { roleAtLeast } from "./roles";
 import { viewAsOf } from "./view-as";
 import { aiRequestUser } from "./ai-usage";
+import { came, step } from "./visits";
 
 export type Session = NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>;
 export type SessionUser = Session["user"];
@@ -44,7 +45,7 @@ export async function requireSession(req: Request): Promise<Session> {
   // Once a request (request-once.ts): a screen's parts all carry the same cookie.
   const session = await once(`session:${req.headers.get("cookie") ?? ""}|${req.headers.get("authorization") ?? ""}`, () => auth.api.getSession({ headers: req.headers }));
   if (!session) throw new HttpError(401, "Not logged in");
-  touchLastSeen(session);
+  touchLastSeen(req, session);
   personHere();
   // Any AI asked in this request is theirs (ai-usage.ts): a site admin viewing as someone is no site admin for it.
   aiRequestUser(session.user.id, isSuperAdminUser(session.user) && !viewAsOf(req, session.user.id));
@@ -57,22 +58,29 @@ export async function requireSession(req: Request): Promise<Session> {
 // skipped while an admin impersonates, and at most once a minute per user (checked in memory first,
 // then in the UPDATE itself) so busy pages don't write on every poll. Fire-and-forget: a failed
 // stamp must never fail the request. In the same statement, today (Eastern) in user_days (0157): a
-// day the app was opened, a couch point (couch-points.ts).
+// day the app was opened, a couch point (couch-points.ts). It answers when they were last here before this one, so somebody arriving is
+// told of without a read of its own (visits.ts, which also keeps where they are; both after the answer).
 const lastTouched = new Map<string, number>();
-function touchLastSeen(session: Session) {
+// A development check comes back in two hours without waiting out the minute (check-arrivals.js).
+const TOUCH_MS = (process.env.NODE_ENV !== "production" && Number(process.env.ARRIVALS_TOUCH_MS)) || 60_000;
+function touchLastSeen(req: Request, session: Session) {
   if (isImpersonating(session)) return;
+  const who = { userId: session.user.id, sessionId: session.session.id, signedInAt: new Date(session.session.createdAt).getTime() };
+  const fresh = step(req, who);
   const userId = session.user.id;
   const now = Date.now();
-  if (now - (lastTouched.get(userId) ?? 0) < 60_000) return;
+  if (now - (lastTouched.get(userId) ?? 0) < TOUCH_MS) return void (fresh && came(who, now, true));
   lastTouched.set(userId, now);
   pool
     .query(
-      `WITH today AS (INSERT INTO user_days (user_id, day) VALUES ($1, (now() AT TIME ZONE 'America/New_York')::date) ON CONFLICT DO NOTHING)
-       INSERT INTO user_last_seen (user_id, last_seen_at) VALUES ($1, now())
-       ON CONFLICT (user_id) DO UPDATE SET last_seen_at = now()
-       WHERE user_last_seen.last_seen_at < now() - interval '1 minute'`,
+      `WITH today AS (INSERT INTO user_days (user_id, day) VALUES ($1, (now() AT TIME ZONE 'America/New_York')::date) ON CONFLICT DO NOTHING),
+            stamp AS (INSERT INTO user_last_seen (user_id, last_seen_at) VALUES ($1, now())
+                      ON CONFLICT (user_id) DO UPDATE SET last_seen_at = now()
+                      WHERE user_last_seen.last_seen_at < now() - interval '1 minute')
+       SELECT (SELECT last_seen_at FROM user_last_seen WHERE user_id = $1) AS last`,
       [userId]
     )
+    .then(({ rows }) => came(who, rows[0].last ? new Date(rows[0].last).getTime() : null, fresh))
     .catch(() => {});
 }
 

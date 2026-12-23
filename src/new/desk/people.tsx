@@ -21,6 +21,7 @@ import { noLinkFor } from "@/lib/desk-seat-words";
 import { agoOf, dateOf, DeleteRow, DeskHeader, DeskRow, Facts, Field, IconLead, LatestHistory, LowerThird, PersonTags, Says, Section, useChangeToast, useDebounced } from "./parts";
 import { andList, HandOnSheet, ROLE_TITLE, SeatSheet, type DeskSeat, type Handed } from "./seats";
 import { forgetDeskPage } from "./trail";
+import { HereNowList, VisitsRow } from "./visits";
 
 // Find › People (docs/PLAN-desk-parity.md step 1; the mock's desk.js dkPeople): everyone, searched by name, username or
 // email; Everyone · Waiting · Site admins (and Can't sign in while anyone can't), each with its count; newest, last active
@@ -118,6 +119,8 @@ export function PeoplePage() {
   return (
     <div className="pb-16" data-desk-people>
       <DeskHeader title="People" back={{ label: "Find", href: paths.desk("find") }} />
+      {/* Everybody as they come; a search or a filter is for somebody in particular. */}
+      {!q.trim() && f === "all" && <HereNowList />}
       <Section className="mt-4">
         <label className="flex h-12 items-center gap-2 rounded-[3px] bg-card px-3 outline-1 -outline-offset-1 outline-input focus-within:outline-2 focus-within:outline-chyron">
           <Search className="size-5 flex-none text-muted-foreground" aria-hidden />
@@ -416,6 +419,9 @@ export function PersonPage({ id }: { id: string }) {
             <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
           </button>
         )}
+      </Section>
+      <Section>
+        <VisitsRow id={p.id} you={p.you} activeAt={p.activeAt} />
       </Section>
       <Section title="Account">
         <div className="border-b border-border">
