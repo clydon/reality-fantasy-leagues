@@ -413,7 +413,10 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   }, [widen, scrollUnder]);
   // No clock of yours on the game yet: Watch from, held (BACKLOG 306, the user's answer 3: a game that's on too, the first time in).
   // A game that hasn't begun has nothing to hold.
-  const clock: GameClock | null = kept ?? (game?.status === "pre" ? live() : null);
+  // Until ESPN's first answer a game reads as one to come, whatever it is: with its score held, nothing of it's drawn till then. Taken as to come,
+  // its whole chat stood there, to the last word, until the answer came and Watch from took its place (2026-12-23).
+  const unsure = !!game && !kept && hidden && game.asOf == null;
+  const clock: GameClock | null = kept ?? (game?.status === "pre" && !unsure ? live() : null);
   // The same games for the door's cards (the chips' list: every game of yours this game counts in, the calls aside).
   const matchupGames = model.games.filter((g) => g.you.playing && g.kind !== "call" && g.kind !== "rivalry").map((g) => ({ leagueId: g.leagueId, seasonId: g.seasonId, episode: g.episode, pick: g.you.pick, named: g.named, counted: g.counted ?? null, matchup: g }));
   // The score held for you here (hidden, or watching it as if live): Go live and Skip to the end ask first.
@@ -612,7 +615,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   const over = game.final || game.status === "post";
   // The header's two words (where the game is, what your clock is doing): one rule in watch-header.ts. Nothing said until ESPN's first
   // answer is in (a game on would read "Starts soon" for a moment); before the start, the start in the sport's word, never "Live".
-  const { where, state: stateWord } = headerWords({
+  const words = headerWords({
     league,
     clock,
     awayMs: away ? away.ms : null,
@@ -625,6 +628,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
     here,
     behindMs,
   });
+  const { where, state: stateWord } = unsure ? { where: "", state: "" } : words;
   const reg = game.sport.periods.regulation;
   const sportId = league.split("/")[0];
   const baseball = sportId === "baseball";
@@ -1001,7 +1005,12 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
         data-live-top
         className={overviewOn ? "relative min-h-0 pt-1.5" : "relative mt-2 min-h-0 flex-1 overflow-y-auto pb-3"}
       >
-        {!clock ? (
+        {unsure ? (
+          // Said once it's taken a moment: most answers are in before it would be read.
+          <p data-sport-unsure role="status" className="mx-4 mt-24 animate-[mid-fade_.2s_.7s_both] text-center text-detail text-muted-foreground">
+            {game.failures > 0 ? <>The game isn&rsquo;t answering yet. Trying again</> : <>Getting the game&hellip;</>}
+          </p>
+        ) : !clock ? (
           // Watch from (BACKLOG 306, round 2: "just give them the time picker up front and set to start-of-game by default"): the game
           // clock, set to the start, and one button; Go live or Skip to the end under it. Nothing of the game shown until you start.
           <WatchFrom
@@ -1084,6 +1093,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
             const newest = Math.max(lastAt ?? -Infinity, ...pool.map((x) => x.at));
             return Math.min(wall, Number.isFinite(newest) ? newest : wall);
           }}
+          asOf={game.asOf}
           paused={sync}
           stamp={(at) => gameTimeAt(league, game.plays, at)}
           over={atEnd}
@@ -2066,6 +2076,9 @@ const REDDIT_BACK = 3 * 60_000;
 const NO_COMMENTS: RedditComment[] = [];
 const itself = (at: number) => at;
 
+/** Live, a phone that's had the plays this lately knows how the game stands. */
+const TOLD_MS = 20_000;
+
 /**
  * The talk under the game (the user, 2026-11-29: "instead of React it's Chat"; docs/PLAN-watch-along-talk.md: ui/talk.tsx): what friends
  * say, and both teams' Reddit threads folded between them, in the game's own time, all held to your moment. Yours sit on the right,
@@ -2087,6 +2100,8 @@ function LiveChat(p: {
   /** Your moment now (Infinity live). */
   moment: number;
   momentAt: (pool: RedditComment[], wall: number) => number;
+  /** When this phone last had the plays (ms). */
+  asOf: number | null;
   /** Setting where you are: nothing new comes, and the chat's out of sight (it could be ahead of your screen). */
   paused: boolean;
   stamp: (at: number) => string | null;
@@ -2128,7 +2143,7 @@ function LiveChat(p: {
   const hereT = p.live || !Number.isFinite(p.moment) ? nowT : p.moment;
   const stripCalls = new Set(couchGames.filter((g) => g.call && callIds.has(g.leagueId) && g.call.at <= hereT && (g.you?.playing || hereT - g.call.at < 3 * 60_000)).map((g) => g.leagueId));
   // Who else has the game open, on the room's own poll (sports/here.ts): each by how far their clock is from yours, never by what's happened.
-  useOnGame(p.league, p.couchId, p.event, () => ({ clock: p.live || !Number.isFinite(p.moment) ? null : p.moment, running: p.running }));
+  useOnGame(p.league, p.couchId, p.event, () => ({ clock: p.live || !Number.isFinite(p.moment) ? null : p.moment, running: p.running, told: p.live && p.asOf != null && Date.now() - p.asOf < TOLD_MS }));
   // As of the poll's last answer, every 5 s.
   const wall = roomRead.dataUpdatedAt;
   const inHere = (room?.here ?? []).map((h): InIt => {

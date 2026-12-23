@@ -4,11 +4,13 @@ import { sportOf, specContextOf, windowOpenedAt, type PlayWindow, type WindowPla
 import { ledgerOf, SIZES, type PointCall } from "@/lib/sports/call-points";
 import { SAME_BREAK_MS } from "@/lib/sports/call-prompt";
 import { callKindOf, callOptions, makeSpec, makeWords, type MakeAsk } from "@/lib/sports/make-game";
+import { hadBy, reached, toldFirst, type Reach } from "@/lib/sports/late";
 import { windowCall, windowDecidedAt } from "@/lib/sports/window";
 import { moveMoment } from "../air-times";
 import type { SessionUser } from "../auth-helpers";
 import { requireCouch } from "../couches";
 import { HttpError, pool, tx } from "../db";
+import { toldTill } from "./here";
 import { liveLines } from "./live-lines";
 import { seenTo } from "./places";
 
@@ -19,7 +21,8 @@ import { seenTo } from "./places";
 //
 // Nobody sees another's answer until their own is in, or it's too late to give one (its window has opened at their moment); who has
 // answered shows. Behind live an answer carries your moment, on your word as own pace is, and is refused only once the play that opens
-// the window is behind you, or had been live before you put your clock back (places.ts seenTo: going behind reopens nothing). What was
+// the window is behind you, or had been live before you put your clock back (places.ts seenTo: going behind reopens nothing), or had reached a
+// phone of yours that was on it live (lib/sports/late.ts: a moment long gone isn't taken from someone who's been told since). What was
 // right is kept once a read finds it known, and put right with the game's plays.
 //
 // Points (docs/design-round/calls-points.md): an answer carries what was put on it, held here to what they have left at their moment. No
@@ -70,8 +73,16 @@ type Game = { plays: WindowPlay[]; final: boolean } | null;
 async function playsOf(league: string, event: string): Promise<Game> {
   const live = await liveLines([{ provider: "espn", league, event_id: event, starts_at: null, state: "in", final: null, lines: null }]).catch(() => null);
   const g = live ? [...live.games.values()][0] : null;
-  return g?.plays?.length ? { plays: g.plays, final: g.final } : null;
+  if (!g?.plays?.length) return null;
+  const key = `${league}|${event}`;
+  const log = reached(reaches.get(key) ?? [], Date.now(), Math.max(...g.plays.map((p) => (p.at ? Date.parse(p.at) : 0))));
+  reaches.delete(key);
+  reaches.set(key, log);
+  if (reaches.size > 50) reaches.delete(reaches.keys().next().value!);
+  return { plays: g.plays, final: g.final };
 }
+/** When each game's plays reached us, as this process has read them. A restart forgets: then an answer's on its word, as behind live. */
+const reaches = new Map<string, Reach>();
 
 /** The same for the read every phone asks: the plays half a minute old at most. Reading a game's plays is most of what an ask costs (about
  *  150 ms of the live server's time a new answer of ESPN's), and all a read has from them is what the phone works out for itself from its own:
@@ -243,7 +254,8 @@ export async function answerMidgame(user: SessionUser, couchId: string, body: Re
     const answers = (was ? answersOf(league, was.make) : asked.answers) ?? teams;
     if (!answers.includes(said)) throw new HttpError(was ? 409 : 400, was ? "Your couch was asked it a little differently" : "That isn't one of its answers");
     const opens = game && make.part ? windowOpenedAt(game.plays, make.part) : null;
-    if (opens != null && opens <= Math.max(moment, seen)) throw new HttpError(409, "Too late: it's under way");
+    const told = () => toldFirst(hadBy(reaches.get(`${league}|${event}`) ?? [], opens!), toldTill(user.id, event), Date.now());
+    if (opens != null && (opens <= Math.max(moment, seen) || told())) throw new HttpError(409, "Too late: it's under way");
     const row =
       was ??
       (
