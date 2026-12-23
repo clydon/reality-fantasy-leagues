@@ -115,7 +115,6 @@ And at the second join (2026-12-23: part 21, the live test, release 4.1):
   A sport's is right. [S]
 - **A game at your own pace ends its reveal on white buttons** (pace-plate.tsx), where every other reveal's one way on is yellow. [XS]
 - **A week's picks read which games had begun by themselves** (answer-points.ts `missedGames`): one more trip in a row on each. [S · speed]
-- **The bell's dot reads the whole list** whenever a line that lapses is new (notify-prefs.ts `unreadNotes`), on Home's own read. [S · speed]
 - **Channels says one line of how you stand,** so the rest of a long one is left out ("Riley needs 29", after "40 points to the finish"). [XS]
 
 **673. Results looked up by themselves: what it noticed and left** (2026-12-22; src/lib/server/watched-results.ts):

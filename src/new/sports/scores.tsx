@@ -176,8 +176,10 @@ export function seenBefore(id: string): boolean {
   return seenAtLoad.has(id) && !read().has(id);
 }
 
-/** Behind on it now, on your own clock: seen by watching it live no longer counts. A score you asked for is your account's, and stays. */
+/** Behind on it now, on your own clock: seen by watching it live no longer counts, nor a score you'd asked for, which your account takes back
+ *  with your place (server/sports/places.ts setPlace), as Hide again does: held for this visit, whatever the last read said. */
 function forgetSeen(id: string) {
+  dropped.add(id);
   const s = new Set(read());
   if (s.delete(id)) {
     shown = s;

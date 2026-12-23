@@ -17,7 +17,10 @@
 //                                                    // production's couch did on 2026-12-03 ("matchup": the game added as a season
 //                                                    // of its own, then a Pick'em on it; "slate": the league's season week by week,
 //                                                    // This week's Pick'em), all before kickoff. world.others has each one's ids.
-//                                                    // also: ["squares", "short"]: more of alex's games on it, by the rail's ids
+//                                                    // also: ["squares", "short"]: more of alex's games on it, by the rail's ids, or
+//                                                    // with more to the start ({ game: "short", pace: "own" }); world.also has each one's ids
+//                                                    // before: async (w) => ..., what else happens before kickoff (someone joins, picks):
+//                                                    // w has the couch, the headers, the league, the event, the sides and the games so far
 //   Once it's on, each season's status is what production's hourly job makes it (matchup.ts seasonStatuses: airing once begun), so
 //   a one-game season reads as production reads it an hour after kickoff (it was left upcoming before 2026-12-03, which hid
 //   "The season's over" from Make a game on the game on now).
@@ -60,7 +63,8 @@ async function cleanup(pool) {
     await pool.query("DELETE FROM season_events WHERE league = ANY($1::text[])", [LEAGUES]);
     await pool.query("DELETE FROM shows WHERE id = ANY($1::uuid[])", [shows.map((s) => s.id)]);
   }
-  for (const t of ["sports_events", "team_follows", "league_follows", "sports_recordings", "league_chat_reads"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]);
+  // (sports_plays: a check that keeps the final leaves the whole game's plays, and the next one's parts would have begun before it did.)
+  for (const t of ["sports_events", "sports_plays", "team_follows", "league_follows", "sports_recordings", "league_chat_reads"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]);
   for (const t of ["sports_watching", "sports_laps", "midgame_calls"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]).catch(() => {});
   await pool.query("DELETE FROM chat_messages WHERE sports_league = ANY($1::text[])", [LEAGUES]);
   // The stand-in Reddit's threads, kept by the reader (migration 0461): ids start "zt".
@@ -125,7 +129,7 @@ function recording(LEAGUE, file) {
   return { s, event };
 }
 
-async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", game = null, reddit = false, over = null, seasons = [], also = [] } = {}) {
+async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", game = null, reddit = false, over = null, seasons = [], also = [], before = null } = {}) {
   let into = asked;
   const SP = SPORTS[which];
   if (!SP) throw new Error(`no recording for ${which}: ${Object.keys(SPORTS).join(", ")}`);
@@ -162,10 +166,13 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", gam
   const started = await alex.call("POST", `/api/sports/start?couch=${fx.couchId}`, { league: LEAGUE, team: teams[0].id, games: [event], game: "pickem", tell: false });
   if (started.status !== 200) throw new Error(`couldn't start a Pick'em on the game: ${started.status} ${JSON.stringify(started.body).slice(0, 300)}`);
   // More of alex's games on it (`also`: the rail's ids, "squares", "short": a draft), so the overview has its chips.
+  const more = [];
   for (const g of also) {
-    const r = await alex.call("POST", `/api/sports/start?couch=${fx.couchId}`, { league: LEAGUE, team: teams[0].id, games: [event], game: g, tell: false, bots: 2 });
-    if (r.status !== 200) throw new Error(`couldn't start ${g} on the game: ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
+    const r = await alex.call("POST", `/api/sports/start?couch=${fx.couchId}`, { league: LEAGUE, team: teams[0].id, games: [event], tell: false, bots: 2, ...(typeof g === "string" ? { game: g } : g) });
+    if (r.status !== 200) throw new Error(`couldn't start ${JSON.stringify(g)} on the game: ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
+    more.push(r.body);
   }
+  await before?.({ couchId: fx.couchId, headers, league: LEAGUE, event, home: teams[0], away: teams[1], seasonId: started.body.seasonId, leagueId: started.body.leagueId, also: more });
   // The other seasons the couch plays it on (`seasons`), each with a game of alex's, before kickoff as production's were.
   const others = {};
   for (const kind of seasons) {
@@ -182,6 +189,8 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", gam
   // Now it's on: started `into` minutes before the replay's moment, the stand-in and the stored rows agreeing.
   const sport = jiti("../../src/lib/sports/index.ts").sportOf(LEAGUE);
   const b = bounds(s, sport);
+  // The recording has no start of its own; ESPN's summary always does, over or not (espn-replay.js asOf adds one only while it's on).
+  s.header.competitions[0].date ??= new Date(b.first).toISOString().replace(/:\d\d\.\d+Z$/, "Z");
   // Over: its last play `over` minutes ago, so its replay is past the end (the whole recording) and it's final.
   if (over != null) into = (b.end - b.first) / MIN + over;
   const from = b.first + into * MIN;
@@ -249,6 +258,7 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", gam
     seasonId: started.body.seasonId ?? null,
     leagueId: started.body.leagueId ?? null,
     others,
+    also: more,
     replay: r,
     reddit: rd,
     // The recording's own moments (a GameClock's `at`): its first and last plays.

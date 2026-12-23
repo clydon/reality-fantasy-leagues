@@ -1,7 +1,7 @@
 // The fix on a show's Episodes tab, tapped through at 390 on the real routes with a stand-in bot (docs/PLAN-episodes-tab.md part 2): sent, being
 // checked, fixed with what moved, put back; taken back; no change; our bot away, and ChatGPT; by hand; only in one game, and its Undo; a second
 // opinion asked and answered; typed and added; no signal; the old doors; told (part 3): Tonight's line, the bell's rows and where they open; two to
-// one result, the older waiting for the later. Everything is as it was at the end (check-result-fixes.js proves the numbers; this is the screens).
+// one result, the older waiting for the later; and a swipe to another episode in the middle of one. Everything is as it was at the end (check-result-fixes.js proves the numbers; this is the screens).
 //
 //   node scripts/dev-test/episodes-lab-world.js up --stage=complete
 //   BASE=http://localhost:3031 node scripts/dev-test/check-episodes-fix.js [--only=sent,away] [--shots=.ui-atlas/episodes-tab/fix]
@@ -11,7 +11,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
-const { open, BASE } = require("./browser");
+const { open, finger, BASE } = require("./browser");
 const Fake = require("./fake-bot");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
@@ -455,6 +455,56 @@ const M = (type, n = 8) => `[data-moment^="${n}:${type}"]`;
       check(await alex.locator('[data-outcome="remove"]').count() === 1, "offline: the sheet keeps what was chosen");
       await shot(alex, "n-offline");
       await alex.unroute("**/fixes?*");
+    });
+
+    // A swipe in the middle of one, on a phone as people have it (the episodes either side drawn): Fix stays on; one being checked is on its own
+    // episode, and lands there whichever page you were on.
+    await run("swiped", async () => {
+      bot.delayMs = 12000;
+      bot.answer = answers({ [KRISTIN]: "no" }, "She only played a Shot in the Dark.");
+      const p = await open({ user: "zt_nd_alex", pass: "zt-pass-12345", width: 390, height: 844, motion: "on", keep: true, beside: true, headers: { "x-gys-bot": bot.url } });
+      try {
+        const page = p.page;
+        page.on("pageerror", (e) => check(false, "swiped: a page error", e.message));
+        const f = await finger(page);
+        const here = (sel) => page.locator(`[data-page]:not([aria-hidden]) ${sel}`);
+        const swipe = async (to) => {
+          await page.waitForFunction((k) => document.querySelector(`[data-page="${k - 1}"]`), to, { timeout: 30000 });
+          const back = Number(await page.locator("[data-page]:not([aria-hidden])").getAttribute("data-page")) > to - 1;
+          await f.drag(back ? [90, 420] : [300, 420], back ? [330, 426] : [60, 426], { ms: 220 });
+          await page.locator(`[data-page="${to - 1}"]:not([aria-hidden]) [data-record]`).waitFor({ timeout: 15000 });
+          await page.waitForTimeout(600);
+        };
+        await ep8(page);
+        await page.locator("[data-title]:not([aria-hidden]) [data-fix-something]").click();
+        await page.locator("[data-fixing]").waitFor();
+        await swipe(9);
+        await swipe(8);
+        check((await page.locator("[data-fixing]").count()) === 1, "swiped: Fix is still on, there and back");
+        await here(`[data-person="${KRISTIN}"]`).click();
+        await page.locator(`[data-record-night] ${M("idolPlayed")}`).click();
+        await page.locator('[data-fix="remove"]').click();
+        await page.locator("[data-moves] p").first().waitFor();
+        await page.locator("[data-send-fix]").click();
+        await stateOf(page, "checking");
+        await gone(page, "[data-moment-sheet]");
+        await swipe(9);
+        check((await page.locator("[data-lower-third]").count()) === 0, "swiped: one being checked says so on its own episode, not the next");
+        await swipe(8);
+        await stateOf(page, "checking");
+        await swipe(9);
+        await page.waitForFunction((sel) => !document.querySelector(sel), `[data-page="7"] [data-person="${KRISTIN}"] [data-chip="idolPlayed"]`, { timeout: 40000 });
+        await swipe(8);
+        await stateOf(page, "fixed");
+        check((await here(`[data-person="${KRISTIN}"] [data-chip="idolPlayed"]`).count()) === 0, "swiped: and it has landed there while you were on the next");
+        await shot(page, "x-swiped");
+        await page.locator("[data-third-open]").click();
+        await page.locator("[data-overrule]").first().click();
+        await here(`[data-person="${KRISTIN}"] [data-chip="idolPlayed"]`).waitFor({ timeout: 20000 });
+        check(true, "swiped: put back, it's there again");
+      } finally {
+        await p.close();
+      }
     });
 
     await run("doors", async () => {

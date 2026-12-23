@@ -2,7 +2,7 @@
 // scripts/play/build.js first. A phone whose clock and ESPN are ours (play-stage.js) plays recorded games at speed, and what it did is held
 // against the app's own code over the same plays, worked out here apart from the page.
 //
-//   node scripts/dev-test/check-play-alone.js [parts, by comma: back,live,reload,tabs,signal,ends,overtime,tie,off,down,nothing,quick,door,odds]
+//   node scripts/dev-test/check-play-alone.js [parts, by comma: back,live,reload,tabs,signal,ends,overtime,tie,off,down,nothing,quick,door,week,odds]
 //        [--games=401873136,401873137] (back's) [--dir=.play] [--shots=<dir>]
 //
 //   back      a game played back whole: some answered, some let go, put down twice. Every question is the one promptsOf (or, walking in,
@@ -12,6 +12,8 @@
 //   reload · tabs · signal · ends (over while you're away) · overtime · tie · off (called off) · down (ESPN's away) · nothing (nothing on)
 //   quick     how long a phone that's never been here takes to its first question, on a slow line
 //   door      nothing on the door tells a score: a live one or a finished one's, in its words or its page
+//   week      a little after midnight on Wednesday, with the scoreboard already on the week to come: last weekend's games, newest first, and the
+//             longest pair of names there is whole on its card, on phones from 320 wide
 //   odds      no computer beats its odds over many games, and which are easier and harder to finish in front of
 // Reads and writes no database. Its recordings: play-stage.js. Prints what it checked, and fails with what was wrong.
 const fs = require("fs");
@@ -28,7 +30,7 @@ const { COMPUTERS, answerOf } = jiti("../../src/play/computers.ts");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
-const PARTS = (args.find((a) => !a.startsWith("--")) ?? "back,live,reload,tabs,signal,ends,overtime,tie,off,down,nothing,quick,door,odds").split(",");
+const PARTS = (args.find((a) => !a.startsWith("--")) ?? "back,live,reload,tabs,signal,ends,overtime,tie,off,down,nothing,quick,door,week,odds").split(",");
 const DIR = path.resolve(arg("dir", path.join(ROOT, ".play")));
 const SHOTS = arg("shots", null);
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -530,6 +532,48 @@ RUN.door = async () => {
   ok(!/\b\d{1,2}\s?[-–]\s?\d{1,2}\b/.test(files.replace(/<style>[\s\S]*?<\/style>/, "").replace(/<[^>]+>/g, "")), "door-tells-nothing: nor in the page's file");
   await shot(s, "door-live");
   await s.close();
+};
+
+RUN.week = async () => {
+  const now = Date.parse("2026-12-23T05:30:00Z");
+  const week = (value, from) => ({ value, startDate: from, endDate: new Date(Date.parse(from) + 7 * 24 * 60 * min - min).toISOString() });
+  const calendar = [{ value: "2", entries: [week("14", "2026-12-09T08:00Z"), week("15", "2026-12-16T08:00Z"), week("16", "2026-12-23T08:00Z")] }];
+  const game = (id, date, names, state = "post") => ({
+    id,
+    date,
+    competitions: [{ status: { period: 4, clock: 0, type: { name: state === "post" ? "STATUS_FINAL" : "STATUS_SCHEDULED", state, completed: state === "post" } }, broadcasts: [], competitors: names.map((name, i) => ({ homeAway: i ? "home" : "away", score: String(20 + i), linescores: [{ value: 7 }, { value: 3 }, { value: 7 }], team: { name, color: i ? "5a1414" : "a71930" } })) }],
+  });
+  const weeks = {
+    14: [game("400000141", "2026-12-13T18:00Z", ["Texans", "Commanders"]), game("400000142", "2026-12-13T21:25Z", ["Buccaneers", "Ravens"])],
+    15: [game("400000151", "2026-12-20T18:00Z", ["Buccaneers", "Commanders"]), game("400000152", "2026-12-18T01:15Z", ["Buccaneers", "Ravens"]), game("400000153", "2026-12-22T01:15Z", ["Patriots", "Chiefs"]), game("400000154", "2026-12-20T21:25Z", ["Commanders", "Buccaneers"])],
+    16: [game("400000161", "2026-12-25T01:15Z", ["Lions", "Vikings"], "pre")],
+  };
+  const board = (few) => (q) => {
+    const n = q.get("week") ?? "16";
+    return { season: { type: 2, year: 2026 }, week: { number: Number(n) }, leagues: [{ season: { year: 2026 }, calendar }], events: few && n === "15" ? weeks[15].slice(1, 2) : (weeks[n] ?? []) };
+  };
+  for (const width of [390, 360, 320])
+    for (const few of [false, true]) {
+      const s = await stage({ now, width, dir: DIR, pictures: false, board: board(few) });
+      // ESPN's answers take real time, the page's patience the made clock's: they're in before it runs on.
+      for (let i = 0; i < 40 && !(await s.page.locator("[data-game]").count()); i++) await s.run(20);
+      await s.run(3000);
+      const at = await s.page.evaluate(() => ({
+        ids: [document.querySelector("[data-lead]").dataset.lead, ...[...document.querySelectorAll("[data-game]")].map((x) => x.dataset.game)],
+        words: document.querySelector("main").innerText,
+        cut: [...document.querySelectorAll("[data-game]")].filter((x) => {
+          const [box, name, line] = [x, x.querySelector("b"), x.querySelector("b + span")].map((e) => e.getBoundingClientRect());
+          const b = x.querySelector("b");
+          return name.top < box.top + 6 || line.bottom > box.bottom - 6 || b.scrollHeight > b.clientHeight + 2 || b.scrollWidth > b.clientWidth + 1 || line.height > 20;
+        }).map((x) => [x.innerText, ...[x, x.querySelector("b"), x.querySelector("b + span")].map((e) => Math.round(e.getBoundingClientRect().height)), x.querySelector("b").scrollWidth - x.querySelector("b").clientWidth].join(" ")),
+      }));
+      const want = few ? ["400000152", "400000142", "400000141"] : ["400000153", "400000154", "400000151"];
+      ok(same(at.ids.slice(0, 3), want), `${width}: ${few ? "one game last weekend, so the week before fills in" : "last weekend's, newest first"}`, at.ids.join());
+      ok(few || !/Dec 13/.test(at.words), `${width}: none from the week before when last weekend has enough`, at.words);
+      ok(!at.cut.length, `${width}: every small card's names and day are whole`, at.cut.join(" | "));
+      await shot(s, `week-${width}${few ? "-few" : ""}`);
+      await s.close();
+    }
 };
 
 RUN.odds = async () => {

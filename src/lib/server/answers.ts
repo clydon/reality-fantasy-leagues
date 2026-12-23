@@ -57,6 +57,7 @@ function sportLeagueOf(seasonId: string): Promise<string | null> {
 }
 import { sportsGameNames } from "./sports/game-names";
 import { providersFor, sportsProviders } from "./sports/index";
+import { seenTo } from "./sports/places";
 import { showWords, type GameLabel } from "@/lib/game/show-words";
 import { cadenceWord } from "@/lib/sports/slate";
 import { ask } from "./ask";
@@ -1087,9 +1088,10 @@ async function episodeWord(seasonId: string): Promise<string> {
 export async function answerQuestions(user: SessionUser, seasonId: string, leagueId: unknown, body: { episode?: unknown; answers?: unknown; at?: unknown }, now = new Date(), sports?: string | null): Promise<GameQuestions> {
   const read = await readOf(user, seasonId, leagueId, now);
   // A part of the game (docs/PLAN-make-a-game.md step 1b): answered at the answerer's moment (behind live, their clock's; on their
-  // word, never later than now), so its lock (the part's first play: state-logic.js lockAt's partLock) is theirs.
+  // word, never later than now), so its lock (the part's first play: state-logic.js lockAt's partLock) is theirs; never earlier than live
+  // had told them by, before they put their clock behind (places.ts seenTo): what had closed to them stays closed.
   const part = !!(StateLogic.gameOf(read.h.state) as { part?: unknown } | null)?.part;
-  const r = part ? { ...read, now: new Date(moveMoment(body.at, now.getTime())) } : read;
+  const r = part ? { ...read, now: new Date(Math.max(moveMoment(body.at, now.getTime()), await seenTo(user.id, { seasonId, episode: StateLogic.startEpisode(read.h.state) ?? 1 }))) } : read;
   const { h, view } = r;
   const isMap = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
   if (!isMap(body.answers)) throw new HttpError(400, "answers must be { question: answer }");

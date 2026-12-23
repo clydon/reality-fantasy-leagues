@@ -56,14 +56,15 @@ export function ShowAsk() {
     // A shown score, and a game counted as watched with it, reads again once it's kept: its points, its pays, its moves now closed.
     setShownReread(() => void client.invalidateQueries({ queryKey: ["new-design"] }));
     // Behind live now: what was read live is dropped, here and in what this phone keeps, never shown once more while the new read is
-    // asked. (Your other phones hear it from the count: migration 0496.)
+    // asked. (Your other phones hear it from the count: migration 0496.) Everything of yours, as a score taken back is: one you'd asked for had let
+    // every page of its season tell you more.
     setPlaceMoved((behind) => {
-      const counts = { queryKey: ["new-design"], predicate: (q: { queryKey: readonly unknown[] }) => COUNTS.has(String(q.queryKey[1])) };
       if (behind) {
         forgetKeptReads();
-        client.removeQueries({ ...counts, type: "inactive" });
+        client.removeQueries({ queryKey: ["new-design"], type: "inactive" });
+        return void client.invalidateQueries({ queryKey: ["new-design"] });
       }
-      void client.invalidateQueries(counts);
+      void client.invalidateQueries({ queryKey: ["new-design"], predicate: (q) => COUNTS.has(String(q.queryKey[1])) });
     });
     return () => (setShowAsker(null), setShownReread(null), setPlaceMoved(null));
   }, [client]);

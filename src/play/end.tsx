@@ -76,7 +76,7 @@ export function End({ game: g, now, me, next, onAgain, onDoor }: { game: Alone; 
       </section>
       {played && <YourGame g={g} calls={calls} now={now} />}
       <div className="px-4 pt-7">
-        <Bar data="again" title="Play another" line={next ? `${next.teams.map((t) => t.name).join(" at ")}, ${next.mode === "live" ? "on now" : lower(next.when)}` : "See what there is"} onClick={() => (next ? onAgain(next) : onDoor())} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />
+        <Bar data="again" title="Play another" line={next ? `${next.teams.map((t) => t.name).join(" at ")}, ${next.mode === "live" ? "on now" : next.when}` : "See what there is"} onClick={() => (next ? onAgain(next) : onDoor())} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />
         {next && (
           <button type="button" data-door onClick={onDoor} className="nd-press mt-1.5 h-12 w-full rounded-[3px] bg-white/[.14] text-row font-bold focus-visible:outline-2 focus-visible:outline-white">
             Pick a different game
@@ -99,8 +99,6 @@ export function End({ game: g, now, me, next, onAgain, onDoor }: { game: Alone; 
     </main>
   );
 }
-/** "Monday’s game" in the middle of a line. */
-const lower = (s: string) => s.replace(/^The /, "the ");
 
 /** Your points after each question, over the middle of the computers'; and the one you had that fewest of them did. */
 function YourGame({ g, calls, now }: { g: Alone; calls: PointCall[]; now: number }) {

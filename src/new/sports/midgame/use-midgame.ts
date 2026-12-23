@@ -113,6 +113,8 @@ export function useMidgame(o: {
   sides: Side[];
   /** Yours; Infinity live, -Infinity before you've chosen how you're watching. */
   moment: number;
+  /** How far live had told you before you put your clock behind (place.ts; 0: it hadn't): a call that had closed by then stays closed. */
+  seen: number;
   now: number;
   over: boolean;
   /** A scoring play's being drawn: the header holds the score till the ball lands, and so do the calls. */
@@ -125,7 +127,7 @@ export function useMidgame(o: {
   /** The calls people made on this game. */
   made: ReturnType<typeof useGameCalls>;
 }) {
-  const { league, event, game, sides, moment, over, drawing, paused, couchId, meId, made } = o;
+  const { league, event, game, sides, moment, seen: toldTo, over, drawing, paused, couchId, meId, made } = o;
   const live = moment === Infinity;
   const [asks, toggle] = usePromptSwitch();
   const [counts, togglePoints] = usePointsSwitch();
@@ -161,7 +163,12 @@ export function useMidgame(o: {
     if (on && over) void refetch();
   }, [on, over, refetch]);
   const input = usePromptInput({ league, game, plays, sides, matchup: o.matchup, calls: made.calls });
-  const open = useMemo(() => (on && asks && !over ? openPrompt(input) : null), [on, asks, over, input]);
+  /** The game as live had told it by then. */
+  const toldPlays = useMemo(() => (toldTo && !live ? (game?.plays ?? []).filter((p) => !p.final && (playMoment(p) ?? Infinity) <= toldTo) : []), [toldTo, live, game]);
+  const open = useMemo(() => {
+    const p = on && asks && !over ? openPrompt(input) : null;
+    return p && !opened(toldPlays, p.make.part) ? p : null;
+  }, [on, asks, over, input, toldPlays]);
 
   // ---- the clock it all runs on: a tick a second while the game does ----
   const [tick, setTick] = useState(() => Date.now());
@@ -187,7 +194,7 @@ export function useMidgame(o: {
     if (!game || moment === -Infinity || !sides.length) return [];
     const at = live ? Infinity : moment;
     const stand = (make: MG.MakeAsk | null) => (make ? standingOf(make, plays.slice(0, drawn), done) : NONE);
-    const app = (mids ?? []).filter((c) => c.at <= at).map((c) => ({ item: itemOf(c.play, c.at, c.make, c.text), shut: opened(plays, c.make.part), mine: c.mine, said: c.answers ?? [], s: stand(c.make) }));
+    const app = (mids ?? []).filter((c) => c.at <= at).map((c) => ({ item: itemOf(c.play, c.at, c.make, c.text), shut: opened(plays, c.make.part) || opened(toldPlays, c.make.part), mine: c.mine, said: c.answers ?? [], s: stand(c.make) }));
     const theirs = made.calls.flatMap((g) => {
       const c = g.call!;
       if (c.at > at || !g.seasonId) return [];
@@ -208,14 +215,14 @@ export function useMidgame(o: {
       let s = stand(make);
       // One of the older kinds is the server's to say: known once your moment's past the play that settled it.
       if (!make && v?.verdict && (v.verdict.state === "off" || rightOf(v)) && (at === Infinity || (typeof v.settledAt === "number" && v.settledAt <= at))) s = { ...NONE, answer: v.verdict.state === "off" ? "off" : (rightOf(v)![0] ?? "off"), at: v.settledAt ?? null };
-      return [{ item, shut: make ? opened(plays, make.part) : (made.stateOf(g.leagueId) ?? "open") !== "open", mine: typeof v?.mine === "string" ? v.mine : null, said, s }];
+      return [{ item, shut: make ? opened(plays, make.part) || opened(toldPlays, make.part) : (made.stateOf(g.leagueId) ?? "open") !== "open", mine: typeof v?.mine === "string" ? v.mine : null, said, s }];
     });
     return [...app, ...theirs].sort((a, b) => a.item.at - b.item.at);
     function itemOf(play: string, t: number, make: MG.MakeAsk, text: string): MidItem {
       return { key: `a:${play}`, at: t, make, text, view: viewOf(make, t, plays, sides, people, league), odds: make.odds ?? null, by: null, play, game: null };
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the plays and the people grow in place, and move with the last play (`at0`)
-  }, [game, step, mids, made, at0, drawn, over, live, league, sides.length]);
+  }, [game, step, mids, made, at0, drawn, over, live, league, sides.length, toldPlays]);
 
   /** Your points at your moment, from your answers. */
   const { ledger, stands } = useMemo(() => {

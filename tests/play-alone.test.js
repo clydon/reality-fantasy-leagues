@@ -57,13 +57,39 @@ test("the door: a finished game's worth playing back when it was close, newest f
   assert.deepEqual(playedBack({ events: [event("5", { at: NOW - HOUR, state: "post", name: "STATUS_POSTPONED" })] }, NOW), []);
 });
 
-test("the door: days as people say them, and the weeks either side", () => {
+test("the door: days as people say them", () => {
   assert.equal(gameDay(Date.parse("2026-12-22T01:15:00Z"), NOW), "Monday’s game"); // Monday evening in the East
-  assert.equal(gameDay(Date.parse("2026-11-01T18:00:00Z"), NOW), "The game from November 1");
+  assert.equal(gameDay(Date.parse("2026-11-01T18:00:00Z"), NOW), "Nov 1’s game");
   assert.match(startWords(NOW + 48 * HOUR, NOW), /^Thursday, /);
-  const cal = { season: { year: 2026 }, leagues: [{ calendar: [{ value: "2", entries: [{ value: "15", startDate: "2026-12-16T08:00Z", endDate: "2026-12-22T07:59Z" }, { value: "16", startDate: "2026-12-23T08:00Z", endDate: "2026-12-30T07:59Z" }] }] }] };
-  assert.deepEqual(weeksOf(cal, NOW), { last: "?seasontype=2&week=15&dates=2026", next: "?seasontype=2&week=16&dates=2026" });
   assert.deepEqual(nextOn({ events: [event("1", { at: NOW + 48 * HOUR, state: "pre", name: "STATUS_SCHEDULED" }), event("2", { at: NOW + HOUR, state: "pre", name: "STATUS_POSTPONED" })] }, NOW).map((c) => c.event), ["1"]);
+});
+
+test("the door: which weeks the finished games come from, by the clock and by what the scoreboard's showing", () => {
+  const week = (value, from) => ({ value, startDate: from });
+  const calendar = [
+    { value: "1", entries: [week("4", "2026-08-27T07:00Z")] },
+    { value: "2", entries: [week("14", "2026-12-09T08:00Z"), week("15", "2026-12-16T08:00Z"), week("16", "2026-12-23T08:00Z"), week("17", "2026-12-30T08:00Z")] },
+    { value: "3", entries: [week("1", "2027-01-13T08:00Z"), week("2", "2027-01-20T08:00Z"), week("3", "2027-01-27T08:00Z"), week("4", "2027-02-03T08:00Z")] },
+    { value: "4" },
+  ];
+  const board = (type, number, year = 2026) => ({ season: { type, year }, week: { number }, leagues: [{ season: { year }, calendar }] });
+  const q = (type, n, year = 2026) => `?seasontype=${type}&week=${n}&dates=${year}`;
+  const at = (b, iso) => weeksOf(b, Date.parse(iso));
+  // Tuesday: the board still shows the week that's just finished, so its own games are there and the week before fills in.
+  assert.deepEqual(at(board(2, 15), "2026-12-22T17:00:00Z"), { back: [q(2, 14)], next: q(2, 16) });
+  // Wednesday, 12:30 AM in the East: the board has moved on and the calendar hasn't. Last weekend's, not the one before it.
+  assert.deepEqual(at(board(2, 16), "2026-12-23T05:30:00Z"), { back: [q(2, 15), q(2, 14)], next: q(2, 17) });
+  // Thursday afternoon, before the night's game.
+  assert.deepEqual(at(board(2, 16), "2026-12-24T20:00:00Z"), { back: [q(2, 15), q(2, 14)], next: q(2, 17) });
+  // The offseason: the board has no week of its own, and the season's end comes first.
+  assert.deepEqual(at({ leagues: [{ season: { year: 2026 }, calendar }] }, "2027-04-10T16:00:00Z").back.slice(0, 2), [q(3, 4), q(3, 3)]);
+  // Then the calendar's a season nobody has played: the last one's final.
+  assert.equal(at(board(1, 1), "2026-08-07T16:00:00Z").back[0], q(3, 5, 2025));
+  assert.deepEqual(weeksOf({}, NOW), { back: [], next: null });
+  // An all-star night isn't two teams.
+  const stars = event("9", { at: NOW - 24 * HOUR, state: "post", name: "STATUS_FINAL", score: [21, 20] });
+  stars.competitions[0].competitors.forEach((c, i) => (c.team.name = ["NFC", "AFC"][i]));
+  assert.deepEqual(playedBack({ events: [stars] }, NOW), []);
 });
 
 test("what players make a game: over their own games, a finished game's own numbers taken off, nobody new", () => {

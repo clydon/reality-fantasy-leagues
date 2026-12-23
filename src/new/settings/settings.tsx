@@ -19,7 +19,7 @@ import { PasswordSheet, ProfileSheet, ReportSheet } from "./sheets";
 import { Ask, Door, Group, Panel, SwitchRow } from "./controls";
 import { BuzzRow, NotificationsGroup, useNotNow, usePhone } from "./notify";
 import { CouchGroup } from "./sharing";
-import { AppearanceGroup } from "./appearance";
+import { HomeGroup } from "./which-home";
 import { SpoilersGroup } from "./results";
 import { YoursPage, yoursValue } from "./yours";
 import { AccountGroup, AllowSheet, InstallSheet, PhonesPage } from "./account";
@@ -31,20 +31,20 @@ import { AccountGroup, AllowSheet, InstallSheet, PhonesPage } from "./account";
 //   2. Notifications (notify.tsx): the plate, the page's one yellow, while nothing reaches you; else On this phone; the kinds and
 //      Couch chat once a phone gets them.
 //   3. Spoilers (results.tsx): Episode results and Sports scores, After you've watched preset; sooner asks first.
-//   4. Appearance (appearance.tsx): Dark · Light · Same as phone.
+//   4. Home (which-home.tsx): the new Home, while it's each person's own switch.
 //   5. Your couch (sharing.tsx): what your couch sees of you, then each couch (its sheet holds Leave).
 //   6. Your shows: the one door to a list (`?page=yours`), each show's own settings a tap on.
 //   7. Watch along: vibrate (where a phone can), Reddit's swearing and names hidden in Reddit's comments.
 //   8. Account (account.tsx), 9. Help, and Sign out last, quiet, asking first.
 // Only lists (your shows, your phones) and typing (a name, a password, a report) open a page or a sheet. A link to a group
-// (`?page=notifications|results|privacy|account`, `?open=appearance`) paints with that group under the bar; `?page=yours` and
+// (`?page=notifications|results|privacy|account`) paints with that group under the bar; `?page=yours` and
 // `?page=phones` push their pages, so the phone's back gesture closes them. Every change applies at once, with Undo in the toast;
 // what Undo can't take back asks first, in place.
 
 type Sheet = "profile" | "password" | "report" | "credits" | "install" | "allow" | null;
 
 /** The groups a link can open at (the pages they were before piece 5 keep their words). */
-const AT: Record<string, string> = { notifications: "notifications", results: "results", privacy: "privacy", account: "account", appearance: "appearance" };
+const AT: Record<string, string> = { notifications: "notifications", results: "results", privacy: "privacy", account: "account" };
 
 export function SettingsScreen() {
   const me = useMe();
@@ -62,7 +62,7 @@ export function SettingsScreen() {
   const [notNow, quiet] = useNotNow();
   const open = (s: Sheet) => () => setSheet(s);
   const close = (o: boolean) => !o && setSheet(null);
-  const at = AT[params.get("page") ?? ""] ?? (params.get("open") === "appearance" ? "appearance" : null);
+  const at = AT[params.get("page") ?? ""] ?? null;
 
   const save = async (body: Parameters<typeof profileApi.save>[0], said: string, undo?: Parameters<typeof profileApi.save>[0]) => {
     try {
@@ -110,7 +110,7 @@ export function SettingsScreen() {
           onCouch={(couchId) => openCouchSheet({ kind: "details", couchId })}
         />
         <SpoilersGroup p={p} save={save} sports={sports} />
-        <AppearanceGroup p={p} />
+        <HomeGroup />
         <CouchGroup p={p} home={home} save={save} me={me.id} />
 
         {/* Its own heading, so it never reads as one of the couches (the check); the door says the shows, not the heading again. */}

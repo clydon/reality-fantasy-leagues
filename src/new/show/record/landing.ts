@@ -5,7 +5,7 @@
 //   A fix lands. The record has it first: the wrong line lifts out, the number rolls. The word follows ("Being checked" turns to "Fixed"),
 //   so nobody reads Fixed over a number that's still wrong. 900 ms in all, from the moment the record is in.
 //   An episode arrives: the first time it's news to you on this device, and never again (`useArrival`).
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { motionLoaded, useReducedMotion } from "@/components/motion";
 import { useMe } from "../../session";
 import type { FixView } from "../../data";
@@ -15,6 +15,7 @@ import { heldOrder, knownOf, saidOf, type Known } from "./fixes";
 export const WORD_MS = 620;
 /** A record that never comes back doesn't keep the word waiting for good. */
 const STUCK_MS = 8000;
+const NONE: FixView[] = [];
 
 /** The season's fixes for the page to say, each settled one a beat after the record that has it. `record`: read again (joining a read that's
  *  under way); `everything`: the rest of the app's reads, which a fix found here has changed too. */
@@ -47,7 +48,8 @@ export function useLanding(fixes: FixView[] | undefined, record: () => Promise<u
     // Once for each that lands: the reads it asks for are the ones at that moment.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return fixes && now ? saidOf(fixes, now) : [];
+  // The same list until one of them moves: every page drawn reads it.
+  return useMemo(() => (fixes && now ? saidOf(fixes, now) : NONE), [fixes, now]);
 }
 
 /** heldOrder, over a page that stays open. */
@@ -60,8 +62,9 @@ export function useHeldOrder(now: string[]): string[] {
 
 const PLAYED = "gys-episode-played";
 /** Whether this episode arrives: it's your last one, whole or with its early results, and you've not opened it so on this device. `off`: a look
- *  that isn't yours to spend it on (the desk's, one that opens on a sheet or under the Tune in). A phone that can't keep it is simply still. */
-export function useArrival(o: { seasonId: string; ep: number; mark: number; early: boolean; off: boolean }): { play: boolean; fade: boolean } {
+ *  that isn't yours to spend it on (the desk's, one that opens on a sheet or under the Tune in), or a page drawn beside another, which slides in
+ *  as it is (`landed`: it has, so it's news no more). A phone that can't keep it is simply still. */
+export function useArrival(o: { seasonId: string; ep: number; mark: number; early: boolean; off: boolean }): { play: boolean; fade: boolean; landed: () => void } {
   const me = useMe();
   const key = `${PLAYED}:${me.id}:${o.seasonId}`;
   const at = `${o.ep}${o.early ? "e" : ""}`;
@@ -76,13 +79,17 @@ export function useArrival(o: { seasonId: string; ep: number; mark: number; earl
   });
   const [still] = useState(() => !motionLoaded());
   const [reduced] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-  useEffect(() => {
-    if (!news) return;
+  const mine = o.ep === o.mark;
+  const landed = useCallback(() => {
+    if (!mine) return;
     try {
       localStorage.setItem(key, at);
     } catch {
       /* storage blocked: it was still anyway */
     }
-  }, [news, key, at]);
-  return { play: news && !still && !reduced, fade: news && !still && reduced };
+  }, [mine, key, at]);
+  useEffect(() => {
+    if (news) landed();
+  }, [news, landed]);
+  return { play: news && !still && !reduced, fade: news && !still && reduced, landed };
 }

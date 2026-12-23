@@ -31,16 +31,30 @@ export interface List {
   next: Card[];
 }
 
-/** What there is to play, and what's coming: this week's, and the week either side where this one hasn't enough. */
+/** Enough finished games to choose from, and how many weeks back to look for them. */
+const ENOUGH = 3;
+const WEEKS_BACK = 3;
+
+/** What there is to play, and what's coming: this week's, and where that hasn't enough, the weeks before it a week at a time, and the one after. */
 async function readList(now: number): Promise<List> {
   const b = await scoreboard<Board>();
   const list = { live: onNow(b), back: playedBack(b, now), next: nextOn(b, now) };
-  const { last, next } = weeksOf(b, now);
-  const more = async (q: string | null, need: boolean) => (q && need ? await scoreboard<Board>(q).catch(() => null) : null);
-  const [before, after] = await Promise.all([more(last, list.back.length < 3), more(next, !list.next.length)]);
-  const had = new Set(list.back.map((c) => c.event));
-  if (before) list.back.push(...playedBack(before, now).filter((c) => !had.has(c.event)));
-  if (after) list.next = nextOn(after, now);
+  const { back, next } = weeksOf(b, now);
+  const more = (q: string) => scoreboard<Board>(q).catch(() => null);
+  const before = async () => {
+    for (const q of back.slice(0, WEEKS_BACK)) {
+      if (list.back.length >= ENOUGH) return;
+      const w = await more(q);
+      const had = new Set(list.back.map((c) => c.event));
+      if (w) list.back.push(...playedBack(w, now).filter((c) => !had.has(c.event)));
+    }
+  };
+  const after = async () => {
+    const w = next && !list.next.length ? await more(next) : null;
+    if (w) list.next = nextOn(w, now);
+  };
+  await Promise.all([before(), after()]);
+  list.back.sort((x, y) => y.starts - x.starts);
   return list;
 }
 

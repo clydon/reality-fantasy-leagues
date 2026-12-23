@@ -739,7 +739,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         </p>
       )}
       {/* Round 3: Again, the same game on what comes next, once it's over (offered, never made for you). */}
-      {wg.over && wg.to !== null && <AgainRow show={show} g={wg} />}
+      {wg.over && !behindIt && wg.to !== null && <AgainRow show={show} g={wg} />}
       {/* One game between two: the card above is the whole of it, so no grid of one column. Round 3: nor a one-episode game once it's
           over (its card says how it ended). */}
       {/* Lane 6: a sport's season race week by week, yours white over the field, inside the season's card (sports/season-race.tsx). */}

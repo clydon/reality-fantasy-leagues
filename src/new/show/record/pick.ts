@@ -62,11 +62,11 @@ export interface LinkAsk {
 }
 const followed = new Set<string>();
 /** A link's ask, the first time its page is drawn, else null: another episode's, or one you've come Back to (it's found as you left it, never
- *  with the sheet you closed up again). */
-export function useLinkAsk(ep: number): LinkAsk | null {
+ *  with the sheet you closed up again), or one drawn `beside` the page you're on. */
+export function useLinkAsk(ep: number, beside: boolean): LinkAsk | null {
   const params = useSearchParams();
   const [ask] = useState((): LinkAsk | null => {
-    if (linkOf(params.get("page")) !== ep || followed.has(`${pageEntry()}?${params}`)) return null;
+    if (beside || linkOf(params.get("page")) !== ep || followed.has(`${pageEntry()}?${params}`)) return null;
     const got = { who: params.get("who"), asked: params.get("asked"), add: params.get("add") === "1" };
     return got.who || got.asked || got.add ? got : null;
   });

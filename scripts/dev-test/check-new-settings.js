@@ -12,7 +12,7 @@
 //   - the couch: only whoever runs it renames it or hands it on (refused for anyone else, and for someone not on it), a
 //     new code retires your old one (it stops opening the couch) and leaves everyone else's.
 //   In a real browser at --width (390 by default), as alex: Your settings as piece 5 restructured it (docs/design-round/settings-
-//   intent.md: you, your name as typed; then the groups in order, Notifications, Spoilers, Appearance, Your couches, Watch along,
+//   intent.md: you, your name as typed; then the groups in order, Notifications, Spoilers, Home, Your couches, Watch along,
 //   Account, Help, each on the page itself; the plate while nothing reaches him and no kinds under it; Sign out last, asking first;
 //   no Your AI, How each game works or folds; 44px targets); Spoilers (Straight away asks first: Keep them hidden, then Show them
 //   with Undo); a group by its address (?page=privacy, ?page=account) painted under the bar; Your shows a page by its address,
@@ -330,7 +330,7 @@ function check(ok, what, detail = "") {
       check(/Your settings/.test(await pg.locator("header h1").first().textContent()), "the page is Your settings");
       // Piece 5's shape: the groups themselves, in the order people worry.
       const groups = await pg.locator("[data-settings] [data-section]").evaluateAll((els) => els.map((e) => e.getAttribute("data-section")));
-      check(groups.join("|") === "notifications|results|appearance|privacy|shows|watch|account|help", "the groups: Notifications, Spoilers, Appearance, Your couches, Your shows, Watch along, Account, Help", groups.join("|"));
+      check(groups.join("|") === "notifications|results|home|privacy|shows|watch|account|help", "the groups: Notifications, Spoilers, Home, Your couches, Your shows, Watch along, Account, Help", groups.join("|"));
       // Nothing reaches him (this phone off, no other phone of his): the plate, and no kinds under it (nothing reads as on and off at once).
       check((await pg.locator("[data-phone-plate][data-phone=off]").count()) === 1, "nothing reaches him: the plate");
       check(/^This phone gets nothing/i.test(await pg.locator("[data-phone-plate]").innerText()), "the plate says the state: This phone gets nothing", await pg.locator("[data-phone-plate]").innerText());
@@ -339,7 +339,7 @@ function check(ok, what, detail = "") {
       check(yellow === 1, "one yellow on the page: the plate's button", String(yellow));
       check((await pg.locator('[data-choice="hide-on"]').getAttribute("aria-checked")) === "true", "Spoilers: Episode results, After you've watched");
       check((await pg.locator('[data-choice-row="sports-scores"]').count()) === 0, "no Sports scores: he follows no sport");
-      check((await pg.locator('[data-choice^="theme-"]').count()) === 3 && (await pg.locator("[data-fold]").count()) === 0, "Appearance: its three choices on the page, no fold");
+      check((await pg.locator('[data-choice^="theme-"]').count()) === 0 && (await pg.locator("[data-fold]").count()) === 0, "no Appearance (light mode is retired), no fold");
       const share = await pg.locator('[data-setting="share-where"]').innerText();
       const shareOn = await pg.locator('[data-setting="share-where"]').getAttribute("aria-checked");
       check(shareOn === "true" && /\bsees? you've watched\b/.test(share), "Your couches: Share how far you've watched, on, its line naming who sees what", `${shareOn} · ${share}`);

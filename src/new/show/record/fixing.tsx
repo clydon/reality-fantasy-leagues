@@ -187,7 +187,8 @@ export function LowerThird({ ctx, asked, onAnswer, onOpen }: { ctx: Ctx; asked: 
   const enter = { initial: calm ? { opacity: 0 } : { y: "105%" }, animate: { y: 0, opacity: 1 }, exit: calm ? { opacity: 0 } : { y: "105%" }, transition: { duration: T.standard, ease: EASE } };
   return (
     <div aria-live="polite" data-toast-floor className="nd-fixed-x pointer-events-none fixed bottom-[calc(66px+env(safe-area-inset-bottom,0px))] z-20 overflow-hidden">
-      <AnimatePresence>
+      {/* (Fix stays on from one episode to the next: this one's bar is there at once, in the last one's place.) */}
+      <AnimatePresence initial={!on}>
         {on ? (
           <m.div key="ask" data-fixing {...enter} className={`${BAR} items-center gap-3 px-4`}>
             <b className="type-row min-w-0 flex-1">Tap what’s wrong</b>

@@ -2,6 +2,7 @@
 
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
+import { give, slideMs, wayOf } from "./page-turn";
 
 // Pages you swipe between (a Weekly Lineup player's weeks, lineup-sheet.tsx; the games on Your moves, dock.tsx): the page follows
 // the finger, a flick counts as much as a long drag, the ends stretch and spring back, and a page lands with a little overshoot. A
@@ -9,7 +10,7 @@ import { flushSync } from "react-dom";
 // neighbour's place first. The window is as tall as the page it shows. `peek`: once on a device, the next page peeks in and
 // slides back, so a swipe is the obvious next move. Reduced motion: pages swap with a short fade. `onMove` says where the pager
 // stands (fractional mid-drag) and how to get there, so a highlight can follow it. Only the page in the middle is live; the ones
-// beside it are inert.
+// beside it are inert. Pages as long as the screen scrolls are swipe-pages.tsx's.
 
 export type PagerHandle = { go: (i: number) => void };
 /** Where the pager stands (a page's index; fractional mid-drag), and the transition to get there (0 ms: at once). */
@@ -88,9 +89,8 @@ export function SwipePager({
       return;
     }
     const W = v.clientWidth;
-    const left = W - Math.abs(fromDx);
     // As fast as the flick that sent it, a touch slower from a standstill; it lands with a little overshoot.
-    const ms = Math.round(Math.max(220, Math.min(440, speed > 0.3 ? (left / speed) * 0.9 : 180 + (left / W) * 260)));
+    const ms = slideMs(W - Math.abs(fromDx), W, speed);
     const to = v.querySelector<HTMLElement>(`:scope > div > [data-pane="${dir > 0 ? 2 : 0}"]`);
     t.style.transition = `transform ${ms}ms ${ARRIVE}`;
     t.style.transform = `translateX(${dir > 0 ? "-200%" : "0%"})`;
@@ -247,18 +247,16 @@ export function SwipePager({
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
     if (!d.lock) {
-      if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) {
-        d.lock = true;
-        try {
-          v.setPointerCapture(e.pointerId);
-        } catch {}
-        t.style.transition = "none";
-        // No text selected along the way (only while dragging: a page's fields stay editable on iOS).
-        v.style.userSelect = "none";
-      } else if (Math.abs(dy) > 10) {
-        drag.current = null;
-        return;
-      } else return;
+      const way = wayOf(dx, dy);
+      if (way === "down") drag.current = null;
+      if (way !== "across") return;
+      d.lock = true;
+      try {
+        v.setPointerCapture(e.pointerId);
+      } catch {}
+      t.style.transition = "none";
+      // No text selected along the way (only while dragging: a page's fields stay editable on iOS).
+      v.style.userSelect = "none";
     }
     d.vx = d.vx * 0.3 + ((e.clientX - d.lx) / Math.max(1, e.timeStamp - d.lt)) * 0.7;
     d.lx = e.clientX;
@@ -268,7 +266,7 @@ export function SwipePager({
     const at = live.current.at;
     let x = Math.max(-W, Math.min(W, dx));
     // Past the first or last page it stretches a little and springs back.
-    if ((x > 0 && at <= 0) || (x < 0 && at >= live.current.count - 1)) x = Math.sign(x) * W * 0.16 * (1 - Math.exp(-Math.abs(x) / (W * 0.5)));
+    if ((x > 0 && at <= 0) || (x < 0 && at >= live.current.count - 1)) x = give(x, W);
     d.dx = x;
     t.style.transform = `translateX(calc(-100% + ${x}px))`;
     move(at - x / W);

@@ -19,6 +19,9 @@ export type Left = {
   mode: "live" | "synced";
   /** Your clock was running (live always is). */
   running: boolean;
+  /** How far live had told you of it before you put your clock behind (the game's own time): what had begun by then stays closed to you
+   *  (server/sports/places.ts seenTo). */
+  seen?: number;
 };
 
 const PREFIX = "gys-sport-left:";
@@ -65,8 +68,10 @@ export const setPlaceMoved = (f: ((behind: boolean) => void) | null) => void (mo
 let behind: ((event: string) => void) | null = null;
 export const onBehind = (f: (event: string) => void) => void (behind = f);
 
-/** Send a place to your account (fire and forget: kept on this phone either way). `turned`: it says whether you're behind live anew. */
-function send(event: string, league: string, v: Left | null, turned: boolean) {
+/** Send a place to your account (fire and forget: kept on this phone either way). `turned`: it says whether you're behind live anew. `gone`:
+ *  you've just put your clock behind, so a score you'd asked for waits again on every phone of yours; from watching it live till now, or
+ *  not. Your account answers how far live had told you (`seen`). */
+function send(event: string, league: string, v: Left | null, turned: boolean, gone: "live" | "back" | null) {
   let clock: unknown = null;
   try {
     clock = JSON.parse(localStorage.getItem(clockKey(league, event)) ?? "null");
@@ -76,38 +81,59 @@ function send(event: string, league: string, v: Left | null, turned: boolean) {
   void fetch("/api/sports/places", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ game: event, league, place: v, clock }),
+    body: JSON.stringify({ game: event, league, place: v, clock, ...(gone ? { behind: gone } : {}) }),
     keepalive: true,
   })
-    .then(() => turned && moved?.(v?.mode === "synced"))
+    .then(async (r) => {
+      const seen = gone && r.ok ? ((await r.json()) as { seen?: number | null }).seen : null;
+      const here = all()[event];
+      if (seen && here?.mode === "synced" && seen > (here.seen ?? 0)) keep(event, { ...here, seen });
+      if (turned) moved?.(v?.mode === "synced");
+    })
     .catch(() => {});
 }
 
-/**
- * Keep (or with null, forget) where you left a game. Screens hear of it only when what they'd say changes (not each 15 s). With
- * `league`, your account hears of it too: when what it says changes, and always with `flush` (the page hiding).
- */
-export function writeLeft(event: string, v: Left | null, sync?: { league: string; flush?: boolean }) {
-  const was = all()[event] ?? null;
+/** A place on this phone, its screens told. */
+function keep(event: string, v: Left | null) {
+  store(event, v);
+  const next = { ...all() };
+  if (v) next[event] = v;
+  else delete next[event];
+  cache = next;
+  listeners.forEach((l) => l());
+}
+function store(event: string, v: Left | null) {
   try {
     if (v) localStorage.setItem(PREFIX + event, JSON.stringify(v));
     else localStorage.removeItem(PREFIX + event);
   } catch {
     /* storage off */
   }
+}
+
+/**
+ * Keep (or with null, forget) where you left a game. Screens hear of it only when what they'd say changes (not each 15 s). With
+ * `league`, your account hears of it too: when what it says changes, and always with `flush` (the page hiding). Going behind holds its
+ * score again, whatever you'd asked for before; not going back to a moment of a game you've seen to its end (`again`).
+ */
+export function writeLeft(event: string, place: Left | null, sync?: { league: string; flush?: boolean; again?: boolean }) {
+  const was = all()[event] ?? null;
+  const gone = was?.mode !== "synced" && place?.mode === "synced";
+  // Live had told you it up to the last play you were shown; all of it, seen to its end.
+  const seen = !gone ? was?.seen : sync?.again ? Date.now() : was?.mode === "live" && was.moment != null ? was.moment : was?.seen;
+  if (gone && !sync?.again) behind?.(event);
+  // Two in the same moment (where you were live, then where you are) are told apart by the server by when each was (places.ts setPlace).
+  const wall = place && was && place.wall <= was.wall && was.wall - place.wall < 1000 ? was.wall + 1 : place?.wall;
+  const v = place && { ...place, wall: wall!, ...(seen ? { seen } : {}) };
   const said = (x: Left | null) => (x ? `${x.mode}|${x.words}|${x.running}` : "");
-  if (was?.mode !== "synced" && v?.mode === "synced") behind?.(event);
-  if (sync && (sync.flush || said(was) !== said(v)) && (v || was)) send(event, sync.league, v, (was?.mode === "synced") !== (v?.mode === "synced"));
+  if (sync && (sync.flush || said(was) !== said(v)) && (v || was)) send(event, sync.league, v, (was?.mode === "synced") !== (v?.mode === "synced"), !gone || sync.again ? null : was?.mode === "live" && Date.now() - was.wall < 60_000 ? "live" : "back");
   if (said(was) === said(v)) {
     // Only the time moved: the same snapshot, updated in place (no screen redraws for it).
+    store(event, v);
     if (v) all()[event] = v;
     return;
   }
-  const next = { ...all() };
-  if (v) next[event] = v;
-  else delete next[event];
-  cache = next;
-  listeners.forEach((l) => l());
+  keep(event, v);
 }
 
 const subscribe = (l: () => void) => {
@@ -120,43 +146,56 @@ export function useLeftPlaces(): Record<string, Left> {
   return useSyncExternalStore(subscribe, all, () => EMPTY);
 }
 
-let synced = false;
+let synced = 0;
 /**
- * Your account's places, into this phone's (once a visit): a place newer than this phone's comes in with its clock, so the cards, the
- * sheet and the live view know it (another device's "You're at the half"). Signed out, nothing.
+ * Your account's places, into this phone's (as the app opens, and as it's brought back up): a place newer than this phone's comes in with
+ * its clock, so the cards, the sheet and the live view know it (another device's "You're at the half"). Signed out, nothing.
  */
 export function usePlacesSync() {
   useEffect(() => {
-    if (synced) return;
-    synced = true;
-    // Nothing of yours is a sport (the last home's `sports`, kept on this phone: data.ts sportsHint): no places to bring in.
-    try {
-      if (localStorage.getItem("gys.sports") === "0") return;
-    } catch {
-      /* storage off: asked */
-    }
-    void fetch("/api/sports/places")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { places?: { game: string; league: string; place: Left; clock: unknown }[] } | null) => {
-        let changed = false;
-        for (const p of d?.places ?? []) {
-          const mine = all()[p.game];
-          if (mine && mine.wall >= p.place.wall) continue;
-          try {
-            localStorage.setItem(PREFIX + p.game, JSON.stringify(p.place));
-            if (p.clock) localStorage.setItem(clockKey(p.league, p.game), JSON.stringify(p.clock));
-          } catch {
-            /* storage off */
-          }
-          // Gone behind on another phone: a score this one had shown live waits here too.
-          if (mine?.mode !== "synced" && p.place.mode === "synced") behind?.(p.game);
-          changed = true;
-        }
-        if (changed) {
-          cache = null;
-          listeners.forEach((l) => l());
-        }
-      })
-      .catch(() => {});
+    bringPlaces();
+    const back = () => document.visibilityState === "visible" && bringPlaces();
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
   }, []);
+}
+function bringPlaces() {
+  if (Date.now() - synced < 60_000) return;
+  const again = synced > 0;
+  synced = Date.now();
+  // Nothing of yours is a sport (the last home's `sports`, kept on this phone: data.ts sportsHint): no places to bring in.
+  try {
+    if (localStorage.getItem("gys.sports") === "0") return;
+  } catch {
+    /* storage off: asked */
+  }
+  void fetch("/api/sports/places")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((d: { places?: { game: string; league: string; place: Left; clock: unknown }[] } | null) => {
+      let changed = false;
+      let gone = false;
+      for (const p of d?.places ?? []) {
+        const mine = all()[p.game];
+        if (mine && mine.wall >= p.place.wall) continue;
+        try {
+          localStorage.setItem(PREFIX + p.game, JSON.stringify(p.place));
+          if (p.clock) localStorage.setItem(clockKey(p.league, p.game), JSON.stringify(p.clock));
+        } catch {
+          /* storage off */
+        }
+        // Gone behind on another phone: a score this one had shown live waits here too.
+        if (mine?.mode !== "synced" && p.place.mode === "synced") {
+          behind?.(p.game);
+          gone = true;
+        }
+        changed = true;
+      }
+      if (changed) {
+        cache = null;
+        listeners.forEach((l) => l());
+      }
+      // Left open while they went behind on the other: what it had read was live's.
+      if (gone && again) moved?.(true);
+    })
+    .catch(() => {});
 }

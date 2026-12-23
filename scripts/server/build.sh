@@ -28,8 +28,11 @@ MSYS_NO_PATHCONV=1 docker run --rm --platform "$platform" -v "$host_work:/work" 
   rm -f .env.production.local
   s=.next/standalone
   find "$s" -maxdepth 1 -name ".env*" -delete
-  cp -r .next/static "$s/.next/static"
-  cp -r public "$s/public"
+  # Into the folder, not under it: a page that reads a file by its path can bring part of public/ along by itself, and a plain
+  # "cp -r public $s/public" then lands in public/public (release 4.1 carried it twice).
+  mkdir -p "$s/.next/static" "$s/public"
+  cp -r .next/static/. "$s/.next/static/"
+  cp -r public/. "$s/public/"
   # gameyourshow.com/play: its own files, handed out by Caddy (scripts/play/build.js), in the release so a rollback takes them too.
   node scripts/play/build.js --out="$s/play"
   mkdir -p "$s/db" && cp -r db/migrate.js db/migrations "$s/db/"

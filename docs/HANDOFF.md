@@ -374,6 +374,9 @@ Newest first. The plan or archive section named holds the detail.
   release-4.1, with GitHub's master, Channels, catching up, results looked up by themselves, the calls' odds and Play alone (24bafe3bd). The reveal is one story of several episodes with every kind of game's slide in it
   (`check-run-slides.js`). What git joined by itself and wrongly is in the merges' messages and 20ff28d35. CARDS_FORMAT 36; migrations 0488, 0496 and 0497; kept reads: home, games, a game, others' games, the sports week and
   its schedule at 3. What 4.1 brings by itself is [RELEASE-4.1.md](RELEASE-4.1.md)'s and [RELEASE-PLAY.md](RELEASE-PLAY.md)'s.
+  Then release-4.2: swiping between episodes, light mode gone, /play's two faults, a lighter package, and the last doors a live game's score reached somebody behind on it by. Both sides had mended those; this
+  branch's reading at your moment (places.ts `momentsIn`) stays, with 4.2's rules on it: going behind takes back a score you'd asked for on every phone, nothing live had closed opens again (`seenTo`), and what's said of a
+  game waits too (push-events.ts `waitingOn`). Its proofs: `check-gone-behind.js`, `check-bell-waits.js`, `check-season-behind.js`, `check-picks-behind.js`.
   **Next, the main session's:** the long checks, the copies of production (`reveal-copy.js` and `home-copy.js` too), the release.
 - **Release 5, merged and walked** (2026-12-22, branch `release-5`, folder rfl-nba, over release-4's cd158d11d): the redesign to part 20 (3afc867bb), the sports redesign's 65 parts (f6032cf9f) and Play's pictures
   and wall (d26ea5a32) as one. Walked at 390 x 844, the main screens at 667 too; the branches' own checks pass on it (`check-start-a-game.js` stops where it did, at Computer players' controls: 618), on a server that freezes what's shared, with the kept
