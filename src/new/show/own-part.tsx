@@ -218,7 +218,7 @@ function PersonRow({ x, wg, drill, value = null, sub = null, holds = false }: { 
         <PersonTile id={x.userId ?? x.playerId} name={x.name} size={32} you={x.you} bot={x.bot} />
         <span className="min-w-0 flex-1">
           <b className={`block text-body ${x.you ? "font-extrabold" : "font-semibold"}`}>{first(x)}</b>
-          {(sub || x.bot) && <small className="block text-detail text-muted-foreground">{sub ?? "Computer player"}</small>}
+          {(sub || x.bot) && <small className="block text-detail text-muted-foreground">{sub ?? "Bot"}</small>}
         </span>
         {value != null && <b className="type-num flex-none text-num">{value}</b>}
         {!x.bot && <ChevronRight aria-hidden className="size-4 flex-none text-muted-foreground" />}

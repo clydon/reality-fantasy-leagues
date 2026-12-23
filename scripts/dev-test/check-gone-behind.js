@@ -735,7 +735,8 @@ async function drafted(pool, w, d, jordan) {
         return out;
       };
       world.replay.set(world.last - 6 * MIN);
-      // Once each first: a show's own move settles on somebody's first visit, which isn't the game's doing.
+      // Once each first (their pages loaded). A show's own move is settled by Home only where it reads cards: run the server with CARDS_HOME=on and
+      // CARDS_HUB=on, as live has them, or "Replace Ana" comes between the two reads and isn't the game's doing.
       for (const b of Object.values(looks)) {
         await b.page.goto(`${BASE}/home`, { waitUntil: "load" });
         await b.quiet(900, 20_000);

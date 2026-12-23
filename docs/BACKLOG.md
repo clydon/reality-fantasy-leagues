@@ -1954,10 +1954,33 @@ lossless rename (step 1's second half) and their place in the ratchet. [M · des
   the matcher unit tested), but check-reddit-covers.js is a show's; a sports game with a stand-in thread would prove it. The sports
   chat also has no "thread up to your mark" (the ask was the show's watch along; a game thread follows the game clock): offer it if
   the user wants it. [S · check; M · build]
+- **720. Reddit's amount and its switched-off threads on the account** (the talk's slice 2, 2026-12-23): both are kept on the phone (`gys-reddit-amount`,
+  `gys-reddit-silenced`: src/new/ui/reddit-panel.tsx), so a new phone starts at A few with every thread on. Settings' other watch along choices are the
+  account's (`redditSwearing`, `redditNamesHidden`): one column, then the phone's copy as the first paint's. [S · build, a migration]
+- **721. A game's clock button** (the talk's design check: neither reader could say what it does): a show's clock is its own button, a game's is an icon
+  beside the score (src/new/sports/live-view.tsx, `data-sport-sync`). [S · design]
+- **722. A public room's threads and people** (the talk's slices 3 and 5): `whoGets` knows a room's host and its guests, and nothing passes `room` yet: the rooms are
+  on branch `party`. Its people read (faces, dropped off) is a couch's; the host's actions go in the same list. [M · with the rooms]
+- **723. A tap is never lost** (the user, 2026-12-23: "There might be a moment where the user's device gets disconnected from the Internet (dead zone on a
+  train, wifi briefly goes out, etc) we want their actions to be able to be submitted a little late so brief disconnections like this don't ruin their
+  experience"): a call's answer, a Score it, a word in the talk or a reaction made with no signal is lost with an error today. It goes on the screen at once and in a
+  small queue on the phone (it survives a closed tab), sent in order when there's signal, each once however often it's tried (a key of its own; the server answers the
+  second try with the first's result). [M · after the watch along's release]
+- **724. Tapped in time counts, for five minutes after** (with 723): an answer to a call carries the moment it was tapped, by the watch's clock as the server last set it.
+  Late, it's taken if the call was open then, it's within five minutes, and that phone hadn't been heard from as it closed. The call closes on time on the phone by itself. A
+  call they never saw costs nothing and breaks no streak. [M]
+- **725. What it looks like with no signal** (with 723): the tap lands as always, with a small "No signal. It'll count."; back, "You're back, and it's sent". The show's clock
+  goes on, and what friends and Reddit said meanwhile comes in at its own moment, folded. The same five minutes for a pick before an episode's lock, only where nothing of
+  the episode is known yet: write down what that reaches, don't build it there. The check drops the phone before a tap, between the tap and the send, across a settled call, for
+  six minutes, and with the tab closed. [S · M]
+- **727. `shows.subreddit` allows one subreddit** (its database constraint), though the code reads several (`subsOf`, reddit.ts): the desk can't give a show two. [S · a migration]
+- **728. `check-new-watch-along.js` from its hub part on** (about line 965) walks the hub as it was before the channels: it fails there, nothing of the watch along's. [S]
+- **729. What a cold reader tripped on that was there before** (the watch along's last look, 2026-12-23): "Score it, next: Reward" reads as rating the show for a prize; "Ad break"
+  reads as a sign, not a button ("Pause for ads"?); "On your square, 4–7" under a 24–17 reads as another score ("24–17 is on your square"); a kickoff's TOUCHBACK label runs past the field's
+  edge; a pick-six is drawn as "Intercepted, 16-yd return" and never says touchdown. And seen by us: opening a game while a scoring play is drawn showed 24–10 for a moment, then
+  24–17 (the field's `hold`, live-view.tsx). [each S · design]
 - **605. A show with only post-episode threads** (a streaming drop: The Traitors USA's double episodes) finds none, on purpose (its
   comments come from people who've seen the end). Could be offered once you've finished the episode. [S]
-- **606. At "All", a huge thread's history keeps its newest 1,500;** nothing loads earlier ones yet (Top N a minute covers the whole
-  thread). [S]
 - **Noticed, not lane R's (for the main session):** the unit-test failures on the redesign branches (21 on `redesign` at
   f651d90e). Done on `release-prep` (2026-12-20): each intended, none a product regression; the table, what each commit moved and
   what the lanes keep breaking are in docs/design-round/release1-tests.md. Left: the local database's round trip (game-spec), which
@@ -5191,3 +5214,5 @@ One line each: the number, done or dropped, and the commit or the reason.
 - **820** done (2026-12-23, found on a friend's sheet): on a phone slow with its history, a sheet opened from another shut again, or went back to the first: the first one's own
   `history.back()` landed after the next was up, and took down with it a sheet that was only waiting for that to put its entry on. It stays now
   (src/new/ui/sheet-history.ts onPop; tests/sheet-history.test.js, check-sheet-back.js --only=friend).
+- **690, 606, 691** done (2026-12-23, branch watch-along-build): the watch along's talk, all six slices (docs/PLAN-watch-along-talk.md). At All a thread's early part is counted whole
+  and opened a read at a time; a comment's stars and tildes are taken out where it's drawn.

@@ -19,7 +19,7 @@ import { TeamMark } from "../parts";
 export type Said = (MidWho & { answer: string; bet?: number | null; t?: number | null })[];
 
 /** ESPN's picture of a player by their id, at the size the rosters' come in; one it hasn't got is their initial (Face). */
-export const headshotOf = (league: string, id: string) => `https://a.espncdn.com/combiner/i?img=/i/headshots/${league.endsWith("college-football") ? "college-football" : "nfl"}/players/full/${id}.png&w=160&h=160&scale=crop`;
+export const headshotOf = (league: string, id: string) => `https://a.espncdn.com/combiner/i?img=/i/headshots/${league.split("/").pop()}/players/full/${id}.png&w=160&h=160&scale=crop`;
 
 /** Whose question it is: a player's face with their side's mark at its foot, a side's mark, or both sides', overlapped. */
 export function Mark({ v, sides, league, size = 40 }: { v: CallView; sides: Side[]; league: string; size?: number }) {

@@ -133,5 +133,5 @@ test("Survival Pool: they join until its first result, and leave any time", () =
 test("a name for a seventh computer player when the names run out", () => {
   const s = league("pickem");
   for (const n of ["Max", "Ivy", "Rex", "Zoe", "Kit", "Gus", "Mia", "Lou"]) s.players.push({ id: n, name: n, color: "#000", active: true, disabled: false });
-  assert.equal(CP.freeBotName(s), "Computer 1");
+  assert.equal(CP.freeBotName(s), "Bot 1");
 });

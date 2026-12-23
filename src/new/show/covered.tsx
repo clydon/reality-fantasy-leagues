@@ -61,11 +61,16 @@ export function CoveredLine({ r, sc, pos, open, onOpen, ask, reveal }: {
     });
     return () => cancelAnimationFrame(id);
   }, [open]);
-  // What it is waits for the tap: the poll's covered result names nothing, so its part is read when you open it.
+  // What it is waits for the tap: the poll's covered result names nothing, so its part is read when you open it. Once a tap: `ask` is a new
+  // function at every render, and while a friend's clock runs those come four a second, each putting off the answer before it.
+  const asks = useRef(ask);
+  useEffect(() => {
+    asks.current = ask;
+  });
   useEffect(() => {
     if (!open || read) return;
     let live = true;
-    void ask(r.id).then((got) => {
+    void asks.current(r.id).then((got) => {
       if (!live) return;
       if (got) setRead(got);
       else setFailed(true);
@@ -73,7 +78,7 @@ export function CoveredLine({ r, sc, pos, open, onOpen, ask, reveal }: {
     return () => {
       live = false;
     };
-  }, [open, read, ask, r.id]);
+  }, [open, read, r.id]);
   const time = <span className="pt-0.5 text-detail tabular-nums text-muted-foreground">{runtimeText(r.at)}</span>;
   if (!open) {
     return (
