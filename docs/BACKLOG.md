@@ -3196,7 +3196,8 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **715** The points under each face are the show's scoring's, and stay so after somebody changes what a moment's worth (the card says whose they are). A data lover would want them to follow.
 - **716** The show's Games tab for a couch with nothing on it still offers "Weekly Lineup" in a white button (tonight's older empty card): use the first card there.
 - **717** The moods are the last thing on Games. A cold reader wanted them first; they're below so the page opens on a game playing. Look at how often they're tapped before moving them.
-- **718** The wall opened cold on a machine as slow as the server hasn't been measured (memory and answers while the first kinds are made). Do it before the release, and again the first evening.
+- **718** Tried on a machine the live one's size (2026-12-23; HOSTING.md, "Games played back for the wall"): it holds. Left: look at `scripts/server/status.sh` the first evening it's live, for what a container can't
+  show (the real core's burst), and at `journalctl -u gys-app | grep what-ifs` for any kind that says it stopped.
 - **719** Somebody who joins from further back can't pick until they've caught up. If it happens much: let the seat start where they are and play the earlier episodes against the results in.
 
 ### Start a game's held choices: the screen each one wants (2026-12-23; 750 to 754)

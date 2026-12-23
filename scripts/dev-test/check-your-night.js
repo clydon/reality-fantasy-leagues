@@ -62,7 +62,8 @@ const state = (page) =>
     const replay = async (b, n) => {
       await b.page.goto(`${b.BASE}/show/${sid}/episodes?page=ep${n}`, { waitUntil: "load" });
       await b.page.locator("[data-replay-reveal]").first().click({ timeout: 60000 });
-      await b.page.locator("[aria-label='The reveal'] [data-beat]").first().waitFor({ timeout: 30000 });
+      // (Its answer in: there's nothing to go on to until then.)
+      await b.page.locator("[aria-label='The reveal'] [data-beat]:not([aria-busy])").first().waitFor({ timeout: 60000 });
       await b.page.waitForTimeout(1500);
     };
     /** On by the keys: a tap could land on a line. */
@@ -168,7 +169,7 @@ const state = (page) =>
     await s.page.locator('[data-step-picker] [data-ledger-row="5"]').click();
     await s.page.waitForTimeout(700);
     await s.page.locator("[data-step-recap]").click();
-    await s.page.locator("[aria-label='The reveal'] [data-beat]").first().waitFor({ timeout: 30000 });
+    await s.page.locator("[aria-label='The reveal'] [data-beat]:not([aria-busy])").first().waitFor({ timeout: 60000 });
     await s.page.waitForTimeout(1500);
     // ("Episode 4", then "1 of 2" beside it.)
     const epNow = async () => (await s.page.locator("[data-reveal-head] .type-bar-title").textContent())?.match(/\d+/)?.[0];

@@ -97,11 +97,14 @@ const mid = (xs, q = 0.5) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 
     let [bad, peak, most, swap] = [0, 0, 0, 0];
     const end = Date.now() + secs * 1000;
     let last = 0;
+    const began = Date.now();
+    const slow = [];
     while (Date.now() < end) {
       for (const [k, p] of Object.entries(PAGES)) {
         const r = await get(p);
         if (!r.ok) bad++;
         seen[k].push(r.ms);
+        if (r.ms > 3000) slow.push(`${k} ${r.ms} ms at ${Math.round((Date.now() - began - r.ms) / 1000)} s`);
       }
       const m = memory();
       peak = Math.max(peak, m.app + m.run);
@@ -112,10 +115,11 @@ const mid = (xs, q = 0.5) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 
         if (await until()) break;
       }
     }
-    return { seen, bad, peak, most, swap };
+    return { seen, bad, peak, most, swap, slow };
   };
   const say = (what, r) =>
-    console.log(`${what}: ${Object.entries(r.seen).map(([k, xs]) => `${k} ${mid(xs)} ms (slowest tenth ${mid(xs, 0.9)}, worst ${Math.max(...xs)}; ${xs.length} asked)`).join(" · ")} · app and replay ${r.peak} MB at the most, a replay ${r.most}, swap ${r.swap}${r.bad ? ` · ${r.bad} FAILED` : ""}`);
+    console.log(`${what}: ${Object.entries(r.seen).map(([k, xs]) => `${k} ${mid(xs)} ms (slowest tenth ${mid(xs, 0.9)}, worst ${Math.max(...xs)}; ${xs.length} asked)`).join(" · ")} · app and replay ${r.peak} MB at the most, a replay ${r.most}, swap ${r.swap}${r.bad ? ` · ${r.bad} FAILED` : ""}${r.slow.length ? `
+  over three seconds: ${r.slow.join(", ")}` : ""}`);
 
   console.log(`the app is ${app0} MB; the machine has ${app0 + ROOM}`);
   say("before", await ask(40));

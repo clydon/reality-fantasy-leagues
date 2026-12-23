@@ -1,8 +1,7 @@
 # The front door, and a new person's first evening
 
 > **Status (2026-12-23): part 1 is built on branch `front-door` but for its show half, and can go live by itself
-> ([RELEASE-FRONT-DOOR.md](RELEASE-FRONT-DOOR.md)). Part 2 is built but for its fourth question.** Both halves that are left are the wall's
-> card, which comes with release 5. The user's words, who it's for, what's seen first and the shape:
+> ([RELEASE-FRONT-DOOR.md](RELEASE-FRONT-DOOR.md)). Part 2's fourth question and the season are on `games-page`, over release 5.** The user's words, who it's for, what's seen first and the shape:
 > [design-round/front-door-spec.md](design-round/front-door-spec.md).
 
 The user, 2026-12-23: "The anonymous not signed in homepage is severely outdated. It needs a modern overhaul and feel promotional to our app. Lean into
@@ -19,7 +18,7 @@ its code, fonts and pictures are /play's folder, which Caddy hands out.
 | The question | `football.tsx`, `drive.ts` | /play's own game engine run at the page's pace, so what's asked, what it pays and where the points stand are the game's, and `Keep playing` opens /play at that play |
 | Who goes home | `show.tsx`, `tribal.ts`, `photos.json` | Survivor 49, Episode 4: the three who got votes, and the votes, by a torch on a beach (our own drawn scene) that goes dark as one goes. Their photos are fetched from TMDB as the page is built |
 | Watch it when you like | `pace.tsx` | Two made-up friends an episode apart, each on their own side of the slant; the episode's face down till they've watched it |
-| *The season* | to come | The real card playing Survivor 49, and the other ways to play it: the wall's card, on release 5. It stops at Episode 4 till they say they've seen the rest. The last thing before the doors |
+| The season | `season.tsx`, `season.json` | The app's own card playing Knockouts over Survivor 49, Episodes 7 to 12, by the engine on that season's real results, with seven made-up friends and whoever's looking in the first seat. Its markup at each step is kept (`scripts/play/keep-season.js`: play, then draw) and one step is turned into the next in place, so it moves as the app's does with none of its code: 3 KB, asked for as the page nears it. It names nobody on the show, so it tells whoever hasn't watched nothing |
 | The doors | `doors.tsx`, `words.ts` | Play now, start with your friends, a code, Sign in, and one address for a stream. While there's a list, Play now leads |
 
 **A tap before the code has come is kept** (`taps.ts`, a line in the page) and answered once it has.
@@ -75,16 +74,8 @@ altogether is the user's to say (BACKLOG 692).
 ## What's left
 
 1. Done: release 4.3's last pass on the joined build ([RELEASE-4.3.md](RELEASE-4.3.md)).
-2. **The season, on the front page.** Its place on the page is held in
-   `src/front/page.tsx`, between who goes home and watch it when you like.
-   - **From release 5:** the card's picture and what makes it (`src/lib/game/card-picture.ts`, `src/new/show/card-picture*.tsx`,
-     `src/new/play/run-card.tsx`), with nothing on that path that reads the app's data or its session: this page is a file with no server.
-   - **From the Games session's wall (branch `games-page`):** which ways to play lead, each one's line (its line then takes over from
-     `does-line.ts` too), and one finished run of each on **Survivor 49** as a file that can ship with the page: each episode's standings and what
-     moved, the three people the page already shows among them, nothing after Episode 4 until they've said they've seen the rest. A run on any
-     other season shows cast this page mustn't.
-   - **It has to fit:** under 40 KB compressed with its data, asked for only once the question can be answered (`pic.tsx`'s `Ready`), its end shown at
-     once with less motion, and `check-front.js` saying no name of a season that's on is in it.
+2. **The season, on the front page. Done** (2026-12-23, branch `games-page`; the table above). It doesn't wait for "I've seen the rest", since it says nothing about who left. **If the card's look
+   changes in the app, draw it again** (`keep-season.js draw`, about a minute).
 3. What the user says about cast photos and posters for strangers, and the tour (the story, below).
 4. BACKLOG 691 to 694.
 

@@ -393,7 +393,7 @@ Newest first. The plan or archive section named holds the detail.
   Found on the way: a week's Pick'em lost a pick tapped soon after another (d919801f4, live too: `check-week-picks.js`), and one final buzzed somebody holding scores twice (946714ed8).
   Then the persona pass (036816c3b), whose own-pace reveal plays this branch's slides, with Watch as the yellow and "Your night" after the recap (a slide too long for its phone says less over the ladder first, then
   the ladder shows the rows that fit: reveal.tsx `Fitted`, reveal-slides.tsx `Tight` and `useRoom`); and release-4.3 (3f93a4657): the front page, a new person's first evening, and one door to your settings, so no gear on any bar
-  here either (a game's ⋯ opens with Manage this game); and games-page (04da093dd), whose engine changes (`GhostLogic.paceJoin`, where a joiner's seat starts; game-view.ts, no move before your own start) the long
+  here either (a game's ⋯ opens with Manage this game); and games-page (7daa6a249), whose engine changes (`GhostLogic.paceJoin`, where a joiner's seat starts; game-view.ts, no move before your own start) the long
   checks have to cover. Migration 0498 with it; kept read `start` at 2. GitHub's master as release 4.3 went live (d3961b901) is all in it. A longer game's card in Games' row goes by the clock, as a matchup's does
   (your-row.ts), so it never leaves the moment its last game ends.
   **Next, the main session's:** the long checks, the copies of production (`reveal-copy.js` and `home-copy.js` too), the release.
