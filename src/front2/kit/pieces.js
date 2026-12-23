@@ -74,12 +74,12 @@ export function night(el, ready) {
     bars.forEach((b, k) => ((b.className = k < i ? "was" : k === i ? "now" : ""), 0));
     if (i >= 0 && i < slides.length - 1) wait = setTimeout(() => show(i + 1), reduce ? 4200 : 2600);
   };
-  $("[data-night]", el).addEventListener("click", () => {
+  $("[data-night]", el)?.addEventListener("click", () => {
     ready?.();
     show(0);
   });
   el.addEventListener("click", (e) => at >= 0 && !e.target.closest("[data-night]") && show(at < slides.length - 1 ? at + 1 : 0));
-  return { shut: () => show(-1), get open() { return at >= 0; } };
+  return { show, shut: () => show(-1), get open() { return at >= 0; } };
 }
 
 /** Who wins? One tap, and what your friend has. */

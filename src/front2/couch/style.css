@@ -1,0 +1,223 @@
+/* The Couch: a dark room, one TV, and four friends in front of it. The TV's the only light there is, and it's the show's. */
+:root { --glow: #ff8a3c; --c: #e0561f; --deep: #1a0c08; --cloth: #142a33; }
+body { background: #07080c; }
+.street { transform-origin: 0 0; position: fixed; inset: 0; z-index: 0; overflow: hidden; height: 100lvh; }
+/* Outside: a wall at night. Ours is one of six windows. */
+.sky { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .2) 0 1px, transparent 1px 13px), repeating-linear-gradient(90deg, rgba(0, 0, 0, .14) 0 1px, transparent 1px 34px), linear-gradient(180deg, #2a2440, #1b1a2c 46%, #0d0f18); }
+.pane { position: absolute; border-radius: 14px; overflow: hidden; background: #0a0c14; box-shadow: 0 0 0 5px #100f1a, 0 9px 0 3px #0c0b14; }
+.pane .lit { position: absolute; inset: 0; }
+/* Somebody's in, with a lamp on. */
+.pane.dark .lit { background: radial-gradient(60% 34% at 74% 58%, #5b4327, transparent), linear-gradient(180deg, #14161f, #0c0d14); }
+.pane.dark:nth-child(3) .lit { background: linear-gradient(90deg, #171925 34%, transparent 34% 66%, #171925 66%), linear-gradient(180deg, #0f1119, #0b0d15); }
+.p-glow { position: absolute; inset: 0; background: radial-gradient(90% 50% at 50% 30%, var(--c), color-mix(in oklab, var(--c) 40%, #0b0d15) 60%, #0b0d15); }
+.p-tv { position: absolute; left: 6%; right: 6%; top: 11%; height: 25%; border-radius: 3px; background: linear-gradient(120deg, color-mix(in oklab, var(--glow) 70%, #fff), var(--c)); box-shadow: 0 0 0 2px #06070b; }
+.pane svg { position: absolute; left: 8%; right: 8%; bottom: 33%; width: 84%; fill: #08090e; }
+.pane svg .r { fill: var(--glow); }
+.p-sofa { position: absolute; left: -4%; right: -4%; bottom: -6px; height: 40%; border-radius: 12px 12px 0 0; background: linear-gradient(180deg, color-mix(in oklab, var(--c) 40%, var(--cloth)), var(--cloth) 40%); }
+.pane .bars { position: absolute; left: 50%; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: #100f1a; opacity: .85; }
+.pane.dark .bars { opacity: 1; }
+.tags p { position: absolute; display: flex; align-items: center; gap: 7px; opacity: 0; }
+.tags b { display: block; font-size: 13.5px; line-height: 1.1; white-space: nowrap; }
+.tags small { display: block; font-size: 12.5px; color: #d2d8e6; line-height: 1.25; }
+
+.room { position: absolute; inset: 0; overflow: hidden; background: #0b0d15; transform-origin: 0 0; will-change: transform; }
+/* The light the TV throws: on the wall round it, and less of it the further off. It's never quite still. */
+.glow { position: absolute; left: 50%; top: 31%; width: 210vmax; height: 170vmax; margin: -85vmax 0 0 -105vmax; background: radial-gradient(closest-side, color-mix(in oklab, var(--c) 92%, #fff) 6%, var(--c) 18%, color-mix(in oklab, var(--c) 52%, #0b0d15) 38%, color-mix(in oklab, var(--c) 16%, #0b0d15) 66%, #0b0d15 100%); animation: flick 5.2s infinite; }
+@keyframes flick { 0%, 100% { opacity: 1; } 9% { opacity: .9; } 13% { opacity: .98; } 31% { opacity: .86; } 34% { opacity: 1; } 52% { opacity: .93; } 58% { opacity: .84; } 63% { opacity: .97; } 80% { opacity: .9; } 86% { opacity: 1; } }
+.cam { position: absolute; inset: 0; transform-origin: 50% 0; will-change: transform; }
+.things { position: absolute; left: 50%; top: 0; width: max(100%, 1100px); height: 62%; translate: -50% 0; }
+.things * { fill: color-mix(in oklab, var(--c) 30%, #06070c); }
+.things .lit { fill: color-mix(in oklab, var(--c) 58%, #11131c); }
+.tv { position: absolute; left: 50%; top: 66px; width: min(112vw, 1060px); aspect-ratio: 1.28; translate: -50% 0; background: #020305; border-radius: 10px; padding: 7px; box-shadow: 0 30px 80px rgba(0, 0, 0, .5); }
+.screen { position: relative; width: 100%; height: 100%; overflow: hidden; border-radius: 5px; background: #000; }
+.chan, .chan > div, .dim, .tp { position: absolute; inset: 0; }
+.chan img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.chan .n { inset: auto; top: 3%; max-width: none; object-fit: fill; }
+.chan > div::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, color-mix(in oklab, var(--deep) 92%, transparent) 14%, color-mix(in oklab, var(--deep) 60%, transparent) 42%, transparent 72%); }
+.chan .coming { animation: tune .6s var(--both) both; }
+@keyframes tune { from { clip-path: polygon(130% 0, 130% 0, 100% 100%, 100% 100%); } to { clip-path: polygon(-30% 0, 130% 0, 130% 100%, -60% 100%); } }
+.dim { background: linear-gradient(165deg, color-mix(in oklab, var(--c) 62%, var(--deep)), var(--deep)); opacity: 0; }
+.glare { position: absolute; inset: 0; background: linear-gradient(112deg, rgba(255, 255, 255, .09), transparent 32%); pointer-events: none; }
+.t-words { position: absolute; inset: auto 0 0; padding: 0 28px 84px 30px; text-shadow: 0 2px 18px rgba(0, 0, 0, .45); }
+.t-words span { display: block; white-space: nowrap; }
+.t-words .s { font-size: 50px; }
+.t-roll { position: relative; margin: 3px 0 7px; height: 88px; overflow: visible; }
+.t-roll span { position: absolute; left: 0; bottom: 0; visibility: hidden; }
+.t-roll .on { visibility: visible; animation: name .5s .06s var(--out) both; }
+@keyframes name { from { translate: 60px 0; opacity: 0; } }
+
+/* Who's in front of it: a little out of focus, as anybody that near is, with the TV's light round their edge. */
+.sofa { position: absolute; inset: auto 0 0; height: 52%; will-change: transform; }
+.pals { position: absolute; left: 50%; bottom: calc(100% - 128px); width: max(100%, 420px); aspect-ratio: 430 / 210; translate: -50% 0; }
+.pal { position: absolute; bottom: 0; height: 100%; will-change: transform; }
+.pal svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rim path { fill: color-mix(in oklab, var(--glow) 86%, #fff); }
+.rim { transform: translateY(-2.6px) scale(1.012, 1.004); transform-origin: 50% 100%; animation: flick 5.2s infinite; }
+/* Somebody who isn't there, saying something: only their outline. */
+.gho path { fill: color-mix(in oklab, var(--glow) 24%, transparent); stroke: color-mix(in oklab, var(--glow) 72%, #fff); stroke-width: 2.4; }
+.back { position: absolute; inset: 112px -26px 0; }
+.back i { position: absolute; top: 0; bottom: -80px; width: 34%; border-radius: 30px 30px 0 0; background: linear-gradient(180deg, color-mix(in oklab, var(--glow) 58%, var(--cloth)) 0, color-mix(in oklab, var(--c) 34%, var(--cloth)) 14px, color-mix(in oklab, var(--c) 13%, var(--cloth)) 84px, color-mix(in oklab, var(--c) 5%, var(--cloth)) 60%); box-shadow: inset 0 1.5px 0 color-mix(in oklab, var(--glow) 80%, #fff), inset 10px 0 18px -10px rgba(0, 0, 0, .8), inset -10px 0 18px -10px rgba(0, 0, 0, .8); }
+.back i:nth-child(1) { left: 0; }
+.back i:nth-child(2) { left: 33%; }
+.back i:nth-child(3) { right: 0; }
+/* Over an empty seat, what whoever sits there said. */
+.say { position: absolute; left: 16px; bottom: calc(52% - 6px); text-align: center; opacity: 0; font-size: 19px; line-height: 1.22; font-weight: 700; }
+.say span { display: inline-block; padding: 9px 15px 11px; background: #fff; color: #121018; border-radius: 16px; }
+.say small { display: block; font-size: 14px; margin-bottom: 4px; text-shadow: 0 1px 6px #000; }
+.say.r { left: 16px; right: 16px; bottom: auto; top: 98px; text-align: right; }
+.say.r span { background: #ff4500; color: #fff; border-radius: 16px 16px 3px 16px; }
+
+/* The words, on the couch's back */
+.b-part { position: relative; z-index: 2; height: 100svh; pointer-events: none; }
+.b-part a, .b-part button { pointer-events: auto; }
+.b-say { position: fixed; left: 16px; right: 16px; bottom: max(84px, calc(env(safe-area-inset-bottom) + 74px)); opacity: 0; }
+.b-hero .b-say { bottom: max(16px, env(safe-area-inset-bottom)); opacity: 1; }
+.b-say h2 { font-size: 45px; text-wrap: balance; }
+.b-say p { margin-top: 9px; font-size: 17px; line-height: 1.34; font-weight: 500; color: #e8ecf5; text-wrap: pretty; }
+.b-line b, .b-say p b { color: #fff; }
+.b-doors { display: flex; margin-top: 16px; }
+.b-doors > * { flex: 1; }
+.b-white { margin-top: 13px; height: 50px; padding: 0 20px; background: #fff; color: #121018; font-weight: 800; border-radius: 3px; transition: transform .16s var(--out); }
+
+/* What's on the TV */
+.tp { opacity: 0; padding: 16px 64px; }
+.tp-made > b { display: block; font-size: 40px; }
+.tp-made ol { display: grid; gap: 5px; margin-top: 9px; }
+.tp-made li { display: flex; align-items: center; height: 36px; background: rgba(255, 255, 255, .97); color: #121018; clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%); margin-right: -40px; }
+.tp-made li b { align-self: stretch; width: 66px; display: grid; place-items: center; background: var(--c); color: #fff; font-size: 19px; padding-right: 6px; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+.tp-made li span { font-size: 20px; padding-left: 4px; }
+.tp-made .bad b { background: #1a1d27; }
+.deal { position: absolute !important; inset: 16px 66px 74px; }
+.deal .d-sq b { font-size: 14.5px; }
+.count { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; }
+.count .cap { font-size: 36px; }
+.count .wide { font-size: 80px; margin-top: 6px; }
+.clock { position: absolute; left: 34px; right: 34px; bottom: 90px; display: flex; align-items: center; gap: 12px; }
+.clock b { font-size: 27px; min-width: 3em; }
+.clock i { flex: 1; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .3); overflow: hidden; }
+.clock u { display: block; height: 100%; background: #fff; transform-origin: 0 50%; }
+.tp-night { padding: 0; }
+.n-box { position: absolute; inset: 0; }
+.n-ask, .n-slide { position: absolute; inset: 0; padding: 20px 64px 70px; display: flex; flex-direction: column; justify-content: center; }
+.n-ask b { font-size: 78px; }
+.n-ask span { margin-top: 12px; font-size: 17px; font-weight: 600; }
+.n-slide { visibility: hidden; background: linear-gradient(150deg, var(--c), color-mix(in oklab, var(--c) 45%, #000)); clip-path: polygon(130% 0, 130% 0, 100% 100%, 100% 100%); transition: clip-path .55s var(--both), visibility 0s .55s; }
+.n-slide:nth-child(4) { background: linear-gradient(150deg, var(--glow), color-mix(in oklab, var(--glow) 70%, var(--c))); color: #121018; }
+.n-slide:nth-child(5) { background: linear-gradient(150deg, color-mix(in oklab, var(--deep) 55%, var(--c)), var(--deep)); }
+.n-slide.on { visibility: visible; z-index: 2; clip-path: polygon(-30% 0, 130% 0, 130% 100%, -60% 100%); transition: clip-path .55s var(--both), visibility 0s; }
+.n-kick, .n-small { font-size: 17px; font-weight: 600; }
+.n-big { display: block; font-size: 70px; margin: 8px 0 10px; }
+.n-num { display: block; font-size: 96px; margin: 8px 0 10px; }
+.n-bars { position: absolute; z-index: 4; left: 64px; right: 64px; top: 14px; display: flex; gap: 5px; opacity: 0; }
+[data-at="0"] .n-bars, [data-at="1"] .n-bars, [data-at="2"] .n-bars { opacity: 1; }
+.n-bars i { flex: 1; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #fff 50%, rgba(255, 255, 255, .34) 50%) 100% 0 / 200% 100%; }
+.n-bars .was { background-position: 0 0; }
+.n-bars .now { background-position: 0 0; transition: background-position 2.5s linear; }
+.tp-typed .s-line { font-size: 18px; min-height: 76px; padding: 11px 14px; }
+.tp-typed .s-card { margin-top: 9px; }
+.tp-typed .s-art { height: 96px; }
+.tp-typed .s-name { font-size: 32px; bottom: 11px; }
+.tp-typed .s-how { font-size: 14.5px; }
+.tp-typed .s-body { padding: 9px 14px 11px; }
+.tp-sport { padding: 0; }
+.m-field { position: absolute; inset: 0; }
+.m-half { display: flex; flex-direction: column; justify-content: center; padding: 0 0 70px 64px; }
+.m-half b { font-size: 41px; }
+.m-half.a { background: linear-gradient(160deg, #1557c4, #06307a); clip-path: polygon(0 0, 100% 0, calc(100% - 44px) 100%, 0 100%); margin-right: -22px; z-index: 1; }
+.m-half.b { background: linear-gradient(200deg, #f2561d, #a32c05); padding-left: 38px; clip-path: polygon(44px 0, 100% 0, 100% 100%, 0 100%); margin-left: -22px; }
+.m-half::after { bottom: 96px; }
+.m-bug { position: absolute; z-index: 3; left: 50%; top: 56%; translate: -50% 0; display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 20px; background: #0b0e15; font-size: 14.5px; font-weight: 700; white-space: nowrap; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); }
+.m-bug i { font-size: 22px; }
+.tp-week ul { display: grid; gap: 7px; }
+.tp-week li { display: flex; gap: 11px; align-items: center; padding-right: 12px; background: linear-gradient(100deg, color-mix(in oklab, var(--c) 66%, #0b0e15), color-mix(in oklab, var(--c) 22%, #0b0e15)); border-radius: 4px; overflow: hidden; }
+.tp-week li > img { width: 52px; height: 78px; object-fit: cover; }
+.tp-week li div { flex: 1; }
+.tp-week li b { font-size: 21px; }
+.tp-week li small { font-size: 13px; font-weight: 600; margin-left: 8px; }
+.run { position: relative; height: 26px; margin-top: 7px; }
+.run > i { position: absolute; left: 0; right: 0; top: 12px; height: 3px; background: rgba(255, 255, 255, .35); }
+.run span { position: absolute; left: 0; top: 0; }
+.run span .k-face { box-shadow: 0 0 0 2px rgba(8, 9, 14, .7); }
+
+/* The way in: the couch's own cloth, with room on it */
+.b-end { position: relative; z-index: 3; padding-top: 6svh; }
+.b-cloth { position: relative; padding: 44px 16px 20px; border-radius: 34px 34px 0 0; background: linear-gradient(180deg, color-mix(in oklab, var(--c) 34%, var(--cloth)), color-mix(in oklab, var(--c) 8%, var(--cloth)) 240px, #0d1a21); box-shadow: inset 0 2px 0 color-mix(in oklab, var(--glow) 80%, #fff), 0 -20px 60px rgba(0, 0, 0, .4); }
+.b-last { font-size: 72px; margin-bottom: 26px; }
+.b-bar { position: fixed; z-index: 61; inset: auto 0 0; display: flex; padding: 8px 10px max(10px, env(safe-area-inset-bottom)); transform: translate3d(0, 130%, 0); transition: transform .45s var(--out); }
+.b-bar.on { transform: none; }
+.b-bar > * { flex: 1; }
+@media (min-width: 900px) {
+  .tv { top: 84px; width: min(64vw, 1060px); aspect-ratio: 1.78; }
+  .t-words { inset: 0; padding: 34px 0 0 52px; }
+  .t-words .s { font-size: 96px; }
+  .t-roll { height: 140px; margin: 8px 0 14px; }
+  .sofa { height: 36%; }
+  .pals { width: 640px; bottom: calc(100% - 128px); }
+  .back { inset: 112px 16% 0; }
+  .say { font-size: 24px; bottom: calc(36% + 60px); }
+  .say.r { right: 21%; top: 130px; }
+  .b-say { left: 50%; right: auto; translate: -50% 0; width: 860px; bottom: 34px; min-height: 120px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 44px; align-items: center; }
+  .b-hero .b-say { bottom: 44px; }
+  .b-say h2 { font-size: 58px; grid-row: 1 / 4; }
+  .b-say p { font-size: 20px; }
+  .b-doors { margin: 0; }
+  .b-two { display: block; text-align: center; }
+  .tags b { font-size: 18px; }
+  .tags small { font-size: 15px; }
+  .tp { padding: 34px 60px; }
+  .tp-made > b { font-size: 84px; }
+  .tp-made li { height: 52px; margin-right: 0; width: 520px; }
+  .tp-made li b { width: 96px; font-size: 28px; }
+  .tp-made li span { font-size: 28px; }
+  .deal { inset: 20px 230px 128px; }
+  .deal .d-sq b { font-size: 16px; }
+  .count .wide { font-size: 210px; }
+  .count .cap { font-size: 80px; }
+  .clock { bottom: 34px; left: 60px; right: 60px; }
+  .clock b { font-size: 46px; }
+  .n-ask, .n-slide { padding: 30px 70px 130px; }
+  .m-half { padding-bottom: 150px; }
+  .b-white { justify-self: start; }
+  .n-big, .n-ask b { font-size: 150px; }
+  .n-num { font-size: 210px; }
+  .n-kick, .n-small, .n-ask span { font-size: 26px; }
+  .m-half b { font-size: 120px; }
+  .tp-typed .s-line { font-size: 30px; width: 70%; }
+  .tp-typed .s-card { width: 52%; }
+  .tp-week { padding: 34px 120px; }
+  .tp-week li > img { width: 84px; height: 120px; }
+  .tp-week li b { font-size: 36px; }
+  .b-cloth { max-width: 1100px; margin: 0 auto; padding: 60px 70px 30px; }
+  .b-last { font-size: 120px; }
+  .b-bar { inset: 10px 130px auto auto; width: 400px; transform: translate3d(0, -130%, 0); }
+  .pane svg { left: 50%; right: auto; bottom: 30%; width: auto; height: 78%; translate: -50% 0; }
+  .p-tv { left: 24%; right: 24%; top: 12%; height: 40%; }
+  .p-sofa { left: 14%; right: 14%; height: 36%; }
+}
+@media (max-height: 739px) and (max-width: 899px) {
+  .tv { top: 54px; }
+  .sofa { height: 50%; }
+  .t-words { padding-bottom: 104px; }
+  .t-words .s { font-size: 40px; }
+  .t-roll { height: 72px; }
+  .b-say h2 { font-size: 34px; }
+  .b-say p { font-size: 14.5px; margin-top: 5px; line-height: 1.28; }
+  .b-say { bottom: 74px; }
+  .b-white { height: 42px; margin-top: 8px; }
+  [data-part="sport"] .b-say p:not(.m-said), [data-part="night"] .b-say p { display: none; }
+  .clock { bottom: 128px; }
+  .n-ask, .n-slide { padding-bottom: 110px; }
+  .n-ask b, .n-big { font-size: 56px; }
+  .n-num { font-size: 74px; }
+  .n-ask span { margin-top: 6px; font-size: 15px; }
+  .deal { inset: 12px 66px 104px; }
+  .deal .d-sq b { font-size: 16px; }
+  .m-half b { font-size: 37px; }
+  .m-bug { top: 50%; }
+  .tp-made li { height: 32px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glow, .rim { animation: none; }
+  .n-slide, .s-card, .b-bar, .n-bars .now { transition-duration: .01s; }
+  .t-roll .on { animation: none; }
+}

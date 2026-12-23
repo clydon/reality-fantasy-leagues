@@ -5,8 +5,9 @@ export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 /** Where `p` is between two marks, 0 to 1. */
 export const between = (p, a, b) => clamp((p - a) / (b - a));
 export const mix = (a, b, t) => a + (b - a) * t;
-export const out = (t) => 1 - (1 - t) ** 3;
-export const both = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+// For whoever asks for less motion there's no way between: a thing's not there, then it is.
+export const out = (t) => (reduce ? Number(t > 0) : 1 - (1 - t) ** 3);
+export const both = (t) => (reduce ? Number(t > 0.5) : t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 /** In from a to b, there, and out from c to d. */
 export const during = (p, a, b, c, d) => (p < b ? between(p, a, b) : p > c ? 1 - between(p, c, d) : 1);
 export const $ = (s, at = document) => at.querySelector(s);
@@ -17,6 +18,18 @@ export const make = (html) => {
   return t.content.firstElementChild;
 };
 export const wideScreen = () => innerWidth >= 900;
+/** A phone with little height: the words are smaller and stand nearer what they're about. */
+export const shortScreen = () => innerHeight < 740 && innerWidth < 900;
+
+/** A picture from further down the page: asked for once everything on the first screen is in. `src(...)` goes where an <img>'s src would. */
+let ready = document.readyState === "complete";
+export const src = (url) => `${ready ? "src" : "data-src"}="${url}"`;
+addEventListener("load", () =>
+  setTimeout(() => {
+    ready = true;
+    $$("img[data-src]").forEach((i) => (i.src = i.dataset.src));
+  }, 250)
+);
 
 const was = new WeakMap();
 /** How much of something there is. Gone means gone: nothing under a thumb, nothing to draw. */

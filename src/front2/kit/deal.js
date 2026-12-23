@@ -1,6 +1,6 @@
 // One cast dealing itself into every kind of game: twelve people, and a place for each of them in each. Between two games they walk from one place to the next,
 // as far as you've scrolled. Real faces where the season's over (Survivor 49), the shape of somebody where there's no picture we may use.
-import { both, clamp, fade, make, mix, put, reduce } from "./kit.js";
+import { both, clamp, fade, make, mix, put, reduce, src } from "./kit.js";
 import { face } from "./shows.js";
 
 /** Four people from behind or in front, by their shape: on the couch, in a show we've no picture of. [path, left, width] in a 210-tall drawing. */
@@ -77,13 +77,14 @@ function slot(round, n, w, h) {
 }
 
 /** Puts them in a box and says how to move them. `faces`: twelve pictures, or none for shapes. */
-export function deal(box, { faces = null, squares, colour }) {
+export function deal(box, { faces = null, squares, colour, games = GAMES, now = false }) {
   box.classList.add("d-box");
   box.innerHTML = `<svg class="d-lines" aria-hidden="true"></svg><div class="d-heads">${["you", "maya", "dev"].map((p, i) => `<span>${face(p, 34)}<b class="num" data-to="${[31, 24, 19][i]}">0</b></span>`).join("")}</div>`;
   const toks = Array.from({ length: 12 }, (_, i) => {
-    const t = make(`<div class="d-tok"><i class="d-plate"></i><span class="d-who">${faces ? `<img src="${faces[i]}" alt="" loading="lazy">` : pal(i * 7 + (i >> 2))}</span><i class="d-dim"></i><span class="d-sq"><b></b></span><em class="d-tag cap"></em></div>`);
+    const t = make(`<div class="d-tok"><i class="d-plate"></i><span class="d-who">${faces ? `<img ${now ? `src="${faces[i]}"` : src(faces[i])} alt="">` : pal(i * 7 + (i >> 2))}</span><i class="d-dim"></i><span class="d-sq"><b></b></span><i class="d-back"></i><em class="d-tag cap"></em></div>`);
     box.append(t);
-    return { el: t, dim: t.children[2], sq: t.children[3], tag: t.children[4] };
+    const [plate, , dim, sq, back, tag] = t.children;
+    return { el: t, plate, dim, sq, back, tag };
   });
   const lines = box.querySelector(".d-lines");
   const heads = box.querySelector(".d-heads");
@@ -93,7 +94,10 @@ export function deal(box, { faces = null, squares, colour }) {
   if (colour) box.style.setProperty("--c", colour);
   let size = [0, 0];
   const measure = () => {
-    const [w, h] = (size = [box.clientWidth, box.clientHeight]);
+    size = [box.clientWidth, box.clientHeight];
+    draw(...size);
+  };
+  const draw = (w, h) => {
     lines.setAttribute("viewBox", `0 0 ${w} ${h}`);
     let d = "";
     for (let r = 0; r < 3; r++)
@@ -108,20 +112,26 @@ export function deal(box, { faces = null, squares, colour }) {
   let tags = -1;
   /** `t`: which game, and how far on the way to the next: 1.0 is the second one, standing still. */
   function run(t) {
+    const a = clamp(Math.floor(t), 0, games.length - 1);
+    go(a, Math.min(a + 1, games.length - 1), reduce ? Number(t - a > 0.5) : clamp((t - a - 0.42) / 0.58), t);
+  }
+  /** From one place to another, `f` of the way there; `p`: how far through the game itself, for one that has a middle. */
+  function go(a, b, f, t = a + f, more = 0) {
     const [w, h] = size;
-    const a = clamp(Math.floor(t), 0, GAMES.length - 1);
-    const b = Math.min(a + 1, GAMES.length - 1);
-    const f = reduce ? Number(t - a > 0.5) : clamp((t - a - 0.42) / 0.58);
-    const near = Math.round(a + f);
+    const near = f > 0.5 ? b : a;
     toks.forEach((k, i) => {
-      const [p, q] = [GAMES[a].at(i, w, h), GAMES[b].at(i, w, h)];
+      const [p, q] = [games[a].at(i, w, h, more), games[b].at(i, w, h, more)];
       const g = reduce ? f : both(clamp(f * 1.45 - (i / 12) * 0.45));
       const arc = Math.sin(g * Math.PI);
-      put(k.el, { x: mix(p.x, q.x, g) - W0 / 2, y: mix(p.y, q.y, g) - H0 / 2 - arc * 34, s: mix(p.s, q.s, g) * (1 + arc * 0.08), r: mix(p.r ?? 0, q.r ?? 0, g) + arc * (i % 2 ? 7 : -7), o: mix(p.o ?? 1, q.o ?? 1, g) });
+      // Face down is a card's back: it turns on its middle.
+      const down = mix(p.down ?? 0, q.down ?? 0, g);
+      put(k.el, { x: mix(p.x, q.x, g) - W0 / 2, y: mix(p.y, q.y, g) - H0 / 2 - arc * 34, s: mix(p.s, q.s, g) * (1 + arc * 0.08), sx: down > 0 && down < 1 ? Math.max(0.03, Math.abs(Math.cos(down * Math.PI))) : 1, r: mix(p.r ?? 0, q.r ?? 0, g) + arc * (i % 2 ? 7 : -7), o: mix(p.o ?? 1, q.o ?? 1, g) });
+      fade(k.back, Number(down > 0.5));
+      fade(k.plate, mix(p.plate ?? 1, q.plate ?? 1, g));
       fade(k.dim, mix(p.dim ?? 0, q.dim ?? 0, g));
       fade(k.sq, mix(p.sq ? 1 : 0, q.sq ? 1 : 0, g));
       if (near !== tags) {
-        const s = GAMES[near].at(i, w, h);
+        const s = games[near].at(i, w, h, more);
         k.tag.textContent = s.tag ?? "";
         k.tag.hidden = !s.tag;
         k.el.style.zIndex = s.z ?? 1;
@@ -129,10 +139,12 @@ export function deal(box, { faces = null, squares, colour }) {
       }
     });
     tags = near;
-    const on = (id) => clamp(1 - Math.abs(t - GAMES.findIndex((x) => x.id === id)) * 2.4);
+    const on = (id) => clamp(1 - Math.abs(t - games.findIndex((x) => x.id === id)) * 2.4);
     fade(lines, on("bracket"));
-    fade(heads, clamp(1.4 - t * 2.6));
-    points.forEach((p) => (p.textContent = Math.round(p.dataset.to * clamp(t * 2.4 + 0.25))));
+    const first = games[0].id === "teams";
+    fade(heads, first ? clamp(1.4 - t * 2.6) : on("teams"));
+    const n = first ? clamp(t * 2.4 + 0.25) : clamp(more * 2);
+    points.forEach((p) => (p.textContent = Math.round(p.dataset.to * n)));
   }
-  return { run, measure, words };
+  return { run, go, measure, words, lines: draw };
 }

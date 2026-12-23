@@ -1,7 +1,7 @@
 // Yours (docs/design-round/front-page-2.md, C): say a show and the page is that show's. One world stands behind everything (world.js); the next one wipes in
 // over it wherever down the page you are, and every word on the page is that show's from then on.
-import { $, $$, between, both, clamp, during, fade, go, make, mix, out, put, reduce, scroller, whileSeen, wideScreen } from "../kit/kit.js";
-import { FACES49, GAMES, deal } from "../kit/deal.js";
+import { $, $$, between, both, clamp, during, fade, go, make, mix, out, put, reduce, scroller, src, whileSeen, wideScreen } from "../kit/kit.js";
+import { FACES49, GAMES as ALL, deal } from "../kit/deal.js";
 import { SAYINGS, doors, follow, match, night, talk, typed } from "../kit/pieces.js";
 import { SHOWS, anyShow, face, ours } from "../kit/shows.js";
 import { at, set, stand, where, world, worlds } from "./world.js";
@@ -10,6 +10,13 @@ const root = document.documentElement;
 const H = () => worlds.clientHeight;
 const part = (n) => $(`[data-part="${n}"]`);
 const wide = wideScreen();
+/** On a computer the people go all the way round the number, not only round the side they play on. */
+const GAMES = wide
+  ? [...ALL.slice(0, 5), { ...ALL[5], at(i, w, h) {
+      const a = (i / 12) * Math.PI * 2 + 0.26;
+      return { x: innerWidth / 2 - $(".y-deal").offsetLeft + Math.cos(a) * innerWidth * 0.43, y: h / 2 + Math.sin(a) * h * 0.56, s: 0.9, r: Math.cos(a) * 9 };
+    } }]
+  : ALL;
 
 // ---------- the show, and everything it says ----------
 
@@ -62,13 +69,13 @@ function say(s) {
   scores.innerHTML = s.score.map(([n]) => `<li${n.startsWith("−") ? ' class="bad"' : ""}><b class="wide">${n}</b><span class="cap"></span></li>`).join("");
   $$("span", scores).forEach((x, i) => (x.textContent = s.score[i][1]));
   // The people in the deal are Survivor 49's own on Survivor; on any other show they're whoever's in it.
-  table = deal($(".y-deal"), { faces: s.name === "Survivor" ? FACES49.map((n) => `a/cast/survivor-49/${n}.webp`) : null, squares: s.bingo });
+  table = deal($(".y-deal"), { faces: s.name === "Survivor" ? FACES49.map((n) => `a/cast/survivor-49/${n}.webp`) : null, squares: s.bingo, games: GAMES });
   chat = talk($(".y-talk"), s.chat);
   const art = $(".s-art");
   $("img", art)?.remove();
   if (nowKey) {
     const w = where[nowKey];
-    art.append(make(`<img alt="" src="a/${nowKey}.near.webp" style="width:176px;height:${(176 * w.h * w.near[3]) / (w.w * w.near[2])}px;right:-6px;top:8px">`));
+    art.append(make(`<img alt="" ${src(`a/${nowKey}.near.webp`)} style="width:176px;height:${(176 * w.h * w.near[3]) / (w.w * w.near[2])}px;right:-6px;top:8px">`));
   }
   said = 0;
   if (played) type.play(s.say);
@@ -126,7 +133,7 @@ const along = (p) => {
 };
 
 const SHELF = [["survivor", "Wednesdays", [["maya", 1], ["dev", 0.88], ["you", 0.6], ["sam", 0.3]]], ["dragrace", "Tonight, 8 PM", [["riley", 0.9], ["you", 0.75], ["maya", 0.45]]], ["bear", "Whenever", [["sam", 1], ["dev", 0.35], ["you", 0.18]]], ["bakeoff", "Sundays", [["riley", 0.8], ["you", 0.66]]]];
-$(".y-shelf").innerHTML = SHELF.map(([k, when, who]) => `<li style="--c:${SHOWS[k].colour}"><img src="a/${k}.poster.webp" alt="" loading="lazy" width="84" height="126"><div><b class="cap">${SHOWS[k].name}</b><small>${when}</small><p class="y-run"><i></i>${who.map(([f, x]) => `<span data-to="${x}">${face(f, 34)}</span>`).join("")}</p></div></li>`).join("");
+$(".y-shelf").innerHTML = SHELF.map(([k, when, who]) => `<li style="--c:${SHOWS[k].colour}"><img ${src(`a/${k}.poster.webp`)} alt="" width="84" height="126"><div><b class="cap">${SHOWS[k].name}</b><small>${when}</small><p class="y-run"><i></i>${who.map(([f, x]) => `<span data-to="${x}">${face(f, 34)}</span>`).join("")}</p></div></li>`).join("");
 const runs = $$(".y-run span").map((el) => ({ el, to: Number(el.dataset.to) }));
 const shelf = $(".y-shelf");
 const rows = $$("li", shelf);
@@ -151,12 +158,12 @@ const clock = scroller([
   } },
   { el: part("pace"), run: (p, px) => {
     const t = come(px);
-    if (t > 0 && p < 1) at({ near: { x: wide ? -innerWidth * 0.22 * t : mix(side, 0, t), y: mix(wide ? 0 : H() * 0.05, wide ? 0 : -H() * 0.02, t), s: mix(1, 1.07, p), o: 1 }, name: { o: 0 }, veil: mix(0.36, 0, t), far: 1.08, foot: mix(1, 0.8, t) });
+    if (t > 0 && p < 1) at({ near: { x: wide ? -innerWidth * 0.06 * t : mix(side, 0, t), y: mix(wide ? 0 : H() * 0.05, wide ? 0 : -H() * 0.02, t), s: mix(1, 1.07, p), o: 1 }, name: { o: 0 }, veil: mix(0.36, 0, t), far: 1.08, foot: mix(1, 0.8, t) });
     pace(p);
   } },
   { el: part("games"), run: (p, px) => {
     const t = come(px);
-    if (t > 0 && p < 1) at({ near: { x: wide ? -innerWidth * 0.22 : 0, y: t * H() * 0.3, s: 1.07, o: 1 - between(t, 0.4, 0.9) }, name: { o: 0 }, veil: mix(0, 0.88, t), foot: 0.8, far: 1.08 });
+    if (t > 0 && p < 1) at({ near: { x: wide ? -innerWidth * 0.06 : 0, y: t * H() * 0.3, s: 1.07, o: 1 - between(t, 0.4, 0.9) }, name: { o: 0 }, veil: mix(0, 0.88, t), foot: 0.8, far: 1.08 });
     games(p);
   } },
   { el: part("along"), run: (p, px) => {
@@ -224,7 +231,7 @@ const open = (o) => {
   strip.inert = !o;
 };
 nowBtn.addEventListener("click", () => open(!bar.classList.contains("open")));
-strip.innerHTML = Object.entries(SHOWS).map(([k, s]) => `<button type="button" data-k="${k}" aria-label="${s.name}"><img src="a/${k}.poster.webp" alt="" loading="lazy" width="72" height="108"></button>`).join("");
+strip.innerHTML = Object.entries(SHOWS).map(([k, s]) => `<button type="button" data-k="${k}" aria-label="${s.name}"><img ${src(`a/${k}.poster.webp`)} alt="" width="72" height="108"></button>`).join("");
 strip.addEventListener("click", (e) => {
   const b = e.target.closest("[data-k]");
   if (!b) return;

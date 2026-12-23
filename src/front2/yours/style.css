@@ -183,8 +183,10 @@ body { background: var(--deep); }
   .y-say h2, .y-kinds h2, .y-whole { font-size: 104px; }
   .y-say p, .y-kinds p { font-size: 22px; }
   .y-made .y-say, .y-pace .y-say, .y-along .y-say, .y-kinds > div { inset: 120px auto auto 48px; width: 44vw; }
-  .y-scores { left: 48px; right: auto; bottom: 150px; justify-items: start; }
-  .y-scores li { min-width: 520px; height: 62px; }
+  .y-made .y-say { top: 96px; }
+  .y-made h2 { font-size: 80px; }
+  .y-scores { left: 48px; right: auto; bottom: 146px; justify-items: start; }
+  .y-scores li { min-width: 520px; height: 54px; }
   .y-scores span { font-size: 32px; }
   .y-diy { inset: auto auto 60px 48px; width: 520px; }
   .y-strip1 > i { clip-path: polygon(calc(25% * var(--i) + 60px) 0, calc(25% * var(--i) + 25% + 58px) 0, calc(25% * var(--i) + 25% - 60px) 100%, calc(25% * var(--i) - 58px) 100%); }
@@ -220,6 +222,30 @@ body { background: var(--deep); }
   .o-code { max-width: 460px; }
   .y-bar { left: auto; width: 460px; right: 38px; background: none; }
   .y-strip { left: auto; width: 700px; right: 0; background: rgba(6, 7, 11, .8); border-radius: 4px; }
+}
+@media (max-height: 739px) and (max-width: 899px) {
+  .pin { min-height: 0; }
+  .y-say h2, .y-kinds h2, .y-whole { font-size: 46px; }
+  .y-say h2.long { font-size: 36px; }
+  .y-say p, .y-kinds p { font-size: 15.5px; margin-top: 7px; line-height: 1.3; }
+  .y-made .y-say, .y-pace .y-say, .y-along .y-say, .y-kinds > div { top: 60px; }
+  .y-scores { bottom: 146px; gap: 5px; }
+  .y-scores li { height: 42px; }
+  .y-scores b { font-size: 23px; width: 80px; }
+  .y-scores span { font-size: 21px; }
+  .y-diy { font-size: 14px; bottom: 78px; }
+  .y-strip1 > span { bottom: 84px; }
+  .y-deal { top: 196px; bottom: 82px; }
+  .y-talk { top: 250px; bottom: 140px; }
+  .y-clock { bottom: 84px; }
+  .n-ask h2 { font-size: 42px; }
+  .n-ask p { font-size: 16px; margin: 8px 0 14px; }
+  .m-half { padding-bottom: 60svh; }
+  .m-half b { font-size: 14.4vw; }
+  .m-bug { top: 41svh; }
+  .y-sport .y-say { padding: 40px 16px 80px; }
+  .y-sport .y-say h2 { font-size: 40px; }
+  .y-count .cap span { font-size: 36px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .t-one, .s-card, .n-slide, .y-bar, .y-strip, .n-bars .now { transition-duration: .01s; }
