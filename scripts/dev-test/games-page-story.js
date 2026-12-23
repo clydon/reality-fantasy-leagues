@@ -67,13 +67,18 @@ const SHOW = arg("show");
       for (let i = 0; i < 20 && (await ready(me)) !== "pool"; i++) await p.locator("[data-ready-another]").click();
       await p.waitForTimeout(1500);
       await shot(me, "a1-front");
+      // Every still before or after a film, never in it: a screenshot puts the film's double size back to one.
+      await p.locator("[data-ready-another]").click();
+      await p.waitForTimeout(1300);
+      await shot(me, "a1b-another");
+      for (let i = 0; i < 20 && (await ready(me)) !== "pool"; i++) await p.locator("[data-ready-another]").click();
+      await p.waitForTimeout(900);
       const t = await thumb(p);
       const f = await film(p);
       await p.waitForTimeout(900);
       // Another game and back round, so the deal's seen; then the face.
       await t.tap("[data-ready-another]");
       await p.waitForTimeout(1300);
-      await shot(me, "a1b-another");
       for (let i = 0; i < 20 && (await ready(me)) !== "pool"; i++) {
         await p.locator("[data-ready-another]").evaluate((e) => e.click());
         await p.waitForTimeout(120);
@@ -159,18 +164,28 @@ const SHOW = arg("show");
         await p.waitForSelector("[data-what-if][data-done]", { timeout: 40000 });
         await p.waitForTimeout(700);
       };
-      await go(me, "/games", 0);
-      await p.waitForSelector("[data-what-if]");
+      // What this phone has seen played, forgotten: a first visit.
+      const fresh = async () => {
+        await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("gys_wall")).forEach((k) => localStorage.removeItem(k)));
+        await go(me, "/games", 0);
+        await p.waitForSelector("[data-what-if]");
+      };
+      await fresh();
+      await played();
+      await shot(me, "b1-games");
+      await p.locator("[data-surprise]").click();
+      await p.waitForTimeout(900);
+      await played();
+      await shot(me, "b2-surprise");
+      await fresh();
       const f = await film(p);
       const t = await thumb(p);
       await played();
-      await shot(me, "b1-games");
       await p.waitForTimeout(900);
       await t.tap("[data-surprise]");
       await t.lift();
       await p.waitForTimeout(900);
       await played();
-      await shot(me, "b2-surprise");
       console.log("surprise:", await wall());
       await p.waitForTimeout(1200);
       await f.cut(path.join(OUT, "games.webm"));

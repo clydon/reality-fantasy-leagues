@@ -75,7 +75,7 @@ export function loudOf(run: Run): Loud | null {
     if (falls && falls.d > 0) {
       const held = run.weeks[falls.i].table.find((x) => x.you)?.team ?? [], gone = held.map((id) => ({ id, was: falls.i ? (w.prices[id]?.[falls.i - 1] ?? 0) : 0 })).filter((x) => x.was > 0 && w.prices[x.id]?.[falls.i] === 0).sort((a, b) => b.was - a.was)[0];
       const c = gone ? end.cast.find((k) => k.id === gone.id) : null;
-      return { at: falls.i + 1, who: you, photo: c?.photo ?? null, words: c ? `${castName(c, end)}'s gone` : "Down you go", sub: `Down $${Math.round(falls.d)} this week` };
+      return { at: falls.i + 1, who: you, photo: c?.photo ?? null, words: c ? `${castName(c, end)}'s gone` : "Down you go", sub: `Down $${Math.round(falls.d)} ${run.days ? "this week" : `in Episode ${run.from + falls.i}`}` };
     }
   }
   // A pick a week: the first of you to miss.
