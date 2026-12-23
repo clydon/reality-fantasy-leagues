@@ -7,7 +7,7 @@ const NOT_BUILT = "Playing it back isn't built yet. The game itself works.";
 export const NOT_YET: Record<string, string> = {
   livecalls: "Not built yet.",
   twovone: "Not built yet.",
-  vsbot: "Not built yet. Any other game can have computer players in it.",
+  vsbot: "Not built yet. Any other game can have bots in it.",
   callearly: NOT_BUILT,
   quote: "Nobody has looked up who says each title on this show.",
   keeper: "It needs a game your couch played last season.",

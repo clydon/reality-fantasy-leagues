@@ -112,7 +112,7 @@ export function useResults(league: string, lnow: LeagueNow | null, enabled = tru
       if (!known) return true;
       const g = id ? byId.get(id) : undefined;
       if (!g) return false;
-      const s = scores({ id: g.id, at: g.at, state: g.final ? "post" : g.at && Date.parse(g.at) <= now ? "in" : "pre", final: g.final });
+      const s = scores({ id: g.id, league, at: g.at, state: g.final ? "post" : g.at && Date.parse(g.at) <= now ? "in" : "pre", final: g.final });
       return s.started && !s.open;
     };
     // A held one is over by the clock, never by its ending: its row, or one more hidden, said it had.
@@ -800,7 +800,7 @@ function WeekResults({ w, items, res, meId, league, count }: { w: Week; items: {
         {t.decided > 0 && <small className="text-detail text-muted-foreground">{`${t.right} of ${t.decided} right`}</small>}
       </h3>
       {heads.map(({ g, id, rows }) => {
-        const s0 = g ? scores({ id: g.id, at: g.at, state: g.final ? "post" : g.at && Date.parse(g.at) <= now ? "in" : "pre", final: g.final }) : null;
+        const s0 = g ? scores({ id: g.id, league, at: g.at, state: g.final ? "post" : g.at && Date.parse(g.at) <= now ? "in" : "pre", final: g.final }) : null;
         const held = s0 && s0.started && !s0.open ? { when: s0.when } : null;
         const [a, b] = g?.sides ?? [];
         return (

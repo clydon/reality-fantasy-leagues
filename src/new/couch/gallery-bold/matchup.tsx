@@ -261,7 +261,7 @@ export function DraftLead({ league, sides, marks, small, onOpen }: { league: str
   const follows = (id: string) => teams.some((t) => t.id === id && t.followers.some((f) => f.id === meId));
   const ordered = [...sides].sort((a, b) => Number(follows(b.id)) - Number(follows(a.id)) || Number(!!a.home) - Number(!!b.home));
   const ms = ordered.map((s) => ({ id: s.id, m: markOf(marks, s) }));
-  const line = small ? "Everyone drafts 3 from this game; play it with computer players." : "Everyone drafts 3 from this game. Most fantasy points wins.";
+  const line = small ? "Everyone drafts 3 from this game; play it with bots." : "Everyone drafts 3 from this game. Most fantasy points wins.";
   return (
     <div data-gallery-draft-lead className="col-span-2 rounded-[16px] bg-secondary p-3.5">
       <button type="button" data-gallery-base="sp-game-draft" onClick={() => onOpen(null)} aria-label={`Game-night draft: ${line}`} className={`nd-press flex w-full min-w-0 items-center gap-3 text-left ${FOCUS}`}>

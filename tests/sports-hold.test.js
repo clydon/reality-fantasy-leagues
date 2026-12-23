@@ -78,14 +78,15 @@ test("a finished matchup of a week gone by is held as its game is: a holder behi
   const now = at("2026-12-21T07:30:00Z");
   const result = { id: "401910158", at: "2026-12-21T03:00:00Z", final: true };
   const behind = { hidden: true, shown: false, recording: false, place: { mode: "synced", words: null }, windowFrom: null };
-  const g = finishedMoment(null, result);
-  assert.deepEqual(g, { id: "401910158", at: "2026-12-21T03:00:00Z", state: "post", final: true }, "the result's own game");
+  const g = finishedMoment(null, result, "basketball/nba");
+  assert.deepEqual(g, { id: "401910158", league: "basketball/nba", at: "2026-12-21T03:00:00Z", state: "post", final: true }, "the result's own game");
   assert.equal(gameScoreFor(g, behind, now).open, false, "behind on your clock: held");
   assert.equal(gameScoreFor(g, { ...behind, place: null }, now).open, false, "holding, not shown: held");
   assert.equal(gameScoreFor(g, { ...behind, place: null, shown: true }, now).open, true, "shown: its final");
   const week = { id: "401910158", at: "2026-12-21T03:00:00Z", state: "post", final: true, league: "basketball/nba" };
-  assert.equal(finishedMoment(week, result), week, "the week's game while the list has it");
-  assert.equal(finishedMoment(null, null), null, "neither known: the caller holds it");
+  assert.equal(gameScoreFor(g, { ...behind, place: null, windowFrom: at("2026-12-23T05:00:00Z") }, now).open, true, "its league's week has turned: seen by age, as the week's own page says it");
+  assert.equal(finishedMoment(week, result, "basketball/nba"), week, "the week's game while the list has it");
+  assert.equal(finishedMoment(null, null, "basketball/nba"), null, "neither known: the caller holds it");
 });
 
 const DB = process.env.AUTH_DATABASE_URL || "";

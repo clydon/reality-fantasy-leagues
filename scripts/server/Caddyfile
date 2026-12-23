@@ -29,6 +29,8 @@ www.gameyourshow.com {
 	reverse_proxy 127.0.0.1:3000 {
 		lb_try_duration 15s
 		lb_try_interval 250ms
+		# The server's own first looks after a release come by its own door (ask-ahead.ts), never from outside.
+		header_up -X-Gys-Ahead
 	}
 	log {
 		output stdout

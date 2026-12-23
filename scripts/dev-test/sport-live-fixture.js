@@ -11,6 +11,9 @@
 //                                                    // game: another of the sport's recordings in tests/fixtures/espn/ in place of
 //                                                    // its default ("nfl-401873105.json": Bills at Patriots, 2026-12-06, 26-24, the
 //                                                    // couch's game; record one with record-espn.js, one call, the game final)
+//                                                    // from: the replay's first moment (ms) in place of `into`; threads: real threads
+//                                                    // to say again with it; summary: a recording itself, not a file's;
+//                                                    // before: called before kickoff, to make more on it (watch-along-game.js)
 //                                                    // over: minutes since its last play, in place of into: the game's final
 //                                                    // (ESPN and the stored rows say so), for a game watched after it ended
 //                                                    // seasons: ["matchup", "slate"]: the couch plays the game on these too, as
@@ -84,20 +87,22 @@ function rosterOf(s, teamId, which) {
     if (t?.roster?.length) return t.roster;
   }
   const POS = { passing: ["Quarterback", "QB"], rushing: ["Running Back", "RB"], receiving: ["Wide Receiver", "WR"], defensive: ["Linebacker", "LB"], interceptions: ["Cornerback", "CB"], kicking: ["Place Kicker", "PK"], punting: ["Punter", "P"], batting: ["Designated Hitter", "DH"], pitching: ["Pitcher", "P"] };
+  // Basketball's and hockey's box scores say each player's own (without it nobody could be drafted: "more than the 0 who can be drafted").
+  const SAID = { G: "Guard", PG: "Point Guard", SG: "Shooting Guard", F: "Forward", SF: "Small Forward", PF: "Power Forward", C: "Center", LW: "Left Wing", RW: "Right Wing", D: "Defense" };
   const out = new Map();
   for (const t of s.boxscore?.players ?? []) {
     if (String(t.team?.id) !== String(teamId)) continue;
     for (const g of t.statistics ?? []) {
       const [position, abbr] = POS[g.name] ?? ["Athlete", "ATH"];
-      for (const a of g.athletes ?? []) if (!out.has(a.athlete.id)) out.set(a.athlete.id, { id: String(a.athlete.id), name: a.athlete.displayName, position, abbr });
+      for (const a of g.athletes ?? []) if (!out.has(a.athlete.id)) out.set(a.athlete.id, { id: String(a.athlete.id), name: a.athlete.displayName, ...(SAID[a.athlete.position?.abbreviation] ? { position: SAID[a.athlete.position.abbreviation], abbr: a.athlete.position.abbreviation } : { position, abbr }) });
     }
   }
   return [...out.values()];
 }
 
 /** The recording on the stand-in league, its teams' names marked ZT. */
-function recording(LEAGUE, file) {
-  const s = structuredClone(require(path.join(__dirname, "..", "..", "tests", "fixtures", "espn", file)));
+function recording(LEAGUE, file, summary = null) {
+  const s = structuredClone(summary ?? require(path.join(__dirname, "..", "..", "tests", "fixtures", "espn", file)));
   const event = String(s._recorded?.event ?? "401872958");
   s._recorded = { ...s._recorded, league: LEAGUE, event };
   for (const c of s.header.competitions[0].competitors) {
@@ -129,7 +134,7 @@ function recording(LEAGUE, file) {
   return { s, event };
 }
 
-async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", game = null, reddit = false, over = null, seasons = [], also = [], before = null } = {}) {
+async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", game = null, reddit = false, over = null, seasons = [], also = [], from: fromAt = null, threads = null, summary = null, before = null } = {}) {
   let into = asked;
   const SP = SPORTS[which];
   if (!SP) throw new Error(`no recording for ${which}: ${Object.keys(SPORTS).join(", ")}`);
@@ -137,7 +142,7 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", gam
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.AUTH_DATABASE_URL || "")) throw new Error("sport-live-fixture runs against a local database only");
   await cleanup(pool);
   const fx = await fixture.up(pool);
-  const { s, event } = recording(LEAGUE, game ?? SP.file);
+  const { s, event } = recording(LEAGUE, game ?? SP.file, summary);
   const comp = s.header.competitions[0];
   const homeC = comp.competitors.find((c) => c.homeAway === "home");
   const awayC = comp.competitors.find((c) => c.homeAway === "away");
@@ -172,7 +177,8 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", gam
     if (r.status !== 200) throw new Error(`couldn't start ${JSON.stringify(g)} on the game: ${r.status} ${JSON.stringify(r.body).slice(0, 300)}`);
     more.push(r.body);
   }
-  await before?.({ couchId: fx.couchId, headers, league: LEAGUE, event, home: teams[0], away: teams[1], seasonId: started.body.seasonId, leagueId: started.body.leagueId, also: more });
+  // before: more made while it's still to come, by whoever calls this (watch-along-game.js: the couch's calls and squares).
+  await before?.({ couchId: fx.couchId, headers, league: LEAGUE, event, teams, home: teams[0], away: teams[1], seasonId: started.body.seasonId, leagueId: started.body.leagueId, also: more });
   // The other seasons the couch plays it on (`seasons`), each with a game of alex's, before kickoff as production's were.
   const others = {};
   for (const kind of seasons) {
@@ -193,6 +199,7 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", gam
   s.header.competitions[0].date ??= new Date(b.first).toISOString().replace(/:\d\d\.\d+Z$/, "Z");
   // Over: its last play `over` minutes ago, so its replay is past the end (the whole recording) and it's final.
   if (over != null) into = (b.end - b.first) / MIN + over;
+  if (fromAt != null) into = (fromAt - b.first) / MIN;
   const from = b.first + into * MIN;
   const kickoff = new Date(Date.now() - into * MIN).toISOString();
   const done = over != null ? sport.reduce(sport.timeline(s), b.end, teams.map((t) => t.id)) : null;
@@ -245,6 +252,11 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", gam
       comments: { [tid]: list, [tid2]: list2 },
       upTo: () => r.at(),
     });
+    headers["x-gys-reddit"] = rd.url;
+  }
+  // threads: real ones, at their own times (watch-along-game.js: { id, sub, title, comments }), as Reddit answers them.
+  if (threads) {
+    rd = await fakeReddit.start({ threads: threads.map((t) => ({ id: t.id, sub: t.sub, title: `Game Thread: ${teams[1].short} at ${teams[0].short}`, created: b.first - 10 * MIN })), comments: Object.fromEntries(threads.map((t) => [t.id, t.comments])), upTo: () => r.at() });
     headers["x-gys-reddit"] = rd.url;
   }
   return {

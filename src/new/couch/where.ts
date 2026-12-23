@@ -1,14 +1,16 @@
 import { ownPace } from "@/lib/game/streaming";
 import { epName, showWords } from "@/lib/game/show-words";
 import { whereWords } from "@/lib/sharing";
-import type { Couch, CouchShow, Home, HomeShow, OnNow, Space } from "../data";
+import { leagueName, theLeague } from "@/lib/sports/matchup";
+import type { Couch, CouchLeague, CouchShow, CouchTeam, Home, HomeShow, OnNow, Space, WatchingNow } from "../data";
 
 // Where everyone is (the user's picks of the 2026-11-01 mocks, F, C and B): what one person on the couch watches and how far they
 // are in each (the hub's couch row opens it: person-sheet.tsx), who's up to which episode on a show's Episodes tab, and Tonight's
 // header line of numbered faces with the list it opens (where-sheet.tsx). Only
 // what the home and space reads already carry: someone's follows they share Where I am on (guard.ts visibleFollows), so a show
 // watched privately, or someone who shares nothing, never shows. The words are lib/sharing.ts whereWords' ("Up to Episode 5",
-// never "On Episode 5", which reads as halfway through it). Pure, for tests/couch-where.test.js.
+// never "On Episode 5", which reads as halfway through it). A sport is its league and the teams they follow there, never a season of a
+// team's games (foldSports). Pure, for tests/couch-where.test.js.
 
 type Season = HomeShow | CouchShow;
 
@@ -80,6 +82,80 @@ export function personShows(
   const airing = (p: PersonShow) => p.season.status !== "completed";
   const rank = (p: PersonShow) => (p.private ? 3 : p.now ? 0 : p.yours ? 1 : 2);
   return out.sort((a, b) => rank(a) - rank(b) || Number(airing(b)) - Number(airing(a)) || a.label.localeCompare(b.label));
+}
+
+/** A season's league when it's a sport's ("football/nfl"). Null for a show, and for a sport no league is known of (one added from the TV
+ *  listings), which is watched as a show is. */
+export const leagueOf = (s: Pick<Season, "show" | "sportsLeague">): string | null => (s.show.kind === "sport" ? (s.sportsLeague ?? null) : null);
+
+/**
+ * Shows, and a sport's seasons folded to one a league (the user, 2026-12-23, of a friend who watches football: "way too many shows for NFL").
+ * A game on a matchup plays on its team's season, so somebody who has played a few is on a dozen seasons of the NFL; what they watch is the
+ * NFL. The shows keep their order; the leagues go by name.
+ */
+export function foldSports<T>(xs: T[], seasonOf: (x: T) => Pick<Season, "show" | "sportsLeague">): { shows: T[]; leagues: { league: string; name: string; all: T[] }[] } {
+  const shows: T[] = [];
+  const by = new Map<string, T[]>();
+  for (const x of xs) {
+    const league = leagueOf(seasonOf(x));
+    if (league) by.set(league, [...(by.get(league) ?? []), x]);
+    else shows.push(x);
+  }
+  return { shows, leagues: [...by].map(([league, all]) => ({ league, name: leagueName(league), all })).sort((a, b) => a.name.localeCompare(b.name)) };
+}
+
+/** A league on somebody's sheet, however many of its seasons they're on. */
+export interface PersonLeague {
+  league: string;
+  name: string;
+  /** The teams they follow there: their own first, then in the order they followed them. */
+  teams: CouchTeam[];
+  /** Said under it: the game they're watching now, or that only you see it. */
+  line: string | null;
+  now: boolean;
+  /** Only you see it: every season of yours there is private, and you follow nothing there. */
+  private: boolean;
+}
+
+/**
+ * What somebody's sheet lists: their shows (`all`: personShows), then one row a league: any among the seasons they share, any they follow, and
+ * any they follow a team in (`follows`: the couch's read of them, as the league's own page shows them). Nothing says how far they are in one: "up to
+ * Game 13 of 14" is about a team's season, not about them. `games`: who's watching which game now. Watching now first, then by name, what only you
+ * see last.
+ */
+export function personSheet(
+  all: PersonShow[],
+  userId: string,
+  follows?: { teams: CouchTeam[]; leagues: CouchLeague[] },
+  games: Pick<WatchingNow, "userId" | "league" | "what">[] = []
+): { shows: PersonShow[]; leagues: PersonLeague[] } {
+  const { shows, leagues } = foldSports(all, (p) => p.season);
+  const seasons = new Map(leagues.map((l) => [l.league, l.all]));
+  const teams = (follows?.teams ?? [])
+    .flatMap((t) => t.followers.filter((f) => f.id === userId).map((f) => ({ t, own: !!f.myTeam, since: f.since ?? "" })))
+    .sort((a, b) => Number(b.own) - Number(a.own) || a.since.localeCompare(b.since))
+    .map((x) => x.t);
+  const followed = new Set([...(follows?.leagues ?? []).filter((l) => l.followers.some((f) => f.id === userId)), ...teams].map((x) => x.league));
+  const on = new Map(games.filter((g) => g.userId === userId && g.league).map((g) => [g.league!, g.what]));
+  const rank = (l: PersonLeague) => (l.now ? 0 : l.private ? 2 : 1);
+  return {
+    shows,
+    leagues: [...new Set([...seasons.keys(), ...followed, ...on.keys()])]
+      .map((league): PersonLeague => {
+        const here = seasons.get(league) ?? [];
+        const game = on.get(league);
+        const now = game ? `Watching ${game} now` : (here.find((p) => p.now)?.line ?? null);
+        const hidden = !now && !followed.has(league) && here.every((p) => p.private);
+        return { league, name: leagueName(league), teams: teams.filter((t) => t.league === league), line: now ?? (hidden ? here[0].line : null), now: !!now, private: hidden };
+      })
+      .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name)),
+  };
+}
+
+/** What a person would count: "6 shows and the NFL", "6 shows and 2 sports", "the NFL", "6 shows"; "" for nothing. */
+export function countWords(shows: number, leagues: string[]): string {
+  const sports = leagues.length > 1 ? `${leagues.length} sports` : leagues.length ? theLeague(leagues[0]) : "";
+  return [shows ? `${shows} ${shows === 1 ? "show" : "shows"}` : "", sports].filter(Boolean).join(" and ");
 }
 
 export interface Mark {

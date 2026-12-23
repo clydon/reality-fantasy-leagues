@@ -334,7 +334,7 @@ export async function callsRead(user: SessionUser, seasonId: string, couchId: st
     pool.query<{ id: string; carried_from: string; created_at: string }>("SELECT id, carried_from, created_at FROM show_calls WHERE carried_from = ANY($1::uuid[])", [ids]),
   ]);
   const carriedTo = new Map(carried.rows.map((c) => [c.carried_from, c]));
-  const nameOf = (who: string, name: string | null) => (who.startsWith("bot:") ? `Computer ${who.slice(4)}` : name ?? "Someone");
+  const nameOf = (who: string, name: string | null) => (who.startsWith("bot:") ? `Bot ${who.slice(4)}` : name ?? "Someone");
   const views: CallView[] = [];
   const decided: { id: string; decision: Decision }[] = [];
   // The moments on your clock the answer changes at (night.ts): each call's opening, closing and decision.

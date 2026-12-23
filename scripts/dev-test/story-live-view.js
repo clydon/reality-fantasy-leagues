@@ -229,7 +229,13 @@ let subWas = null;
     // Covered until you say (W5): a covered line opens on a tap (its part, who marked it) and shows on a hold, one at a time.
     const revealCovered = async (max = 6, settle = 1200) => {
       for (let k = 0; k < max && (await pg.locator("[data-result-cover]").count()); k++) {
-        await pg.locator("[data-result-cover]").first().click();
+        // Folded away under the shelf: Tonight's door, then the covered one.
+        if (!(await pg.locator("[data-result-cover]").first().isVisible())) {
+          if (!(await pg.locator("[data-open] [data-wa-result]").count())) await pg.locator('[data-wa-chip="tonight"]').click();
+          await pg.locator("[data-open] [data-wa-result]", { hasText: "Covered" }).first().click();
+          await pg.waitForTimeout(700);
+        }
+        if (!(await pg.locator("[data-covered-open]").count())) await pg.locator("[data-result-cover]").first().click();
         const hold = pg.locator("[data-covered-open] [data-hold]:not([disabled])").first();
         await hold.waitFor({ timeout: 6000 });
         await hold.scrollIntoViewIfNeeded();
@@ -612,7 +618,7 @@ let subWas = null;
       check(/messages? after it (is|are) held/.test(chat), `the chat: the held line (${(await pg.locator("[data-chat-held]").getAttribute("data-chat-held").catch(() => "?"))} held)`);
       check(chat.includes("zt: Mike is flying") && !chat.includes("zt: Toka takes it") && !chat.includes("zt: called it"), "the couch's lines before it show; after it, held (riley's and jordan's)");
       check(chat.includes("zt: no spoilers please"), "your own line after it still shows");
-      const late = await pg.locator("[data-watch-chat] [data-chat-reddit]").evaluateAll((els, at) => els.filter((e) => Number(e.getAttribute("data-reddit-at")) > at).length, airAt + 31 * MIN + 5000);
+      const late = await pg.locator("[data-watch-chat] [data-reddit-id]").evaluateAll((els, at) => els.filter((e) => Number(e.getAttribute("data-reddit-at")) > at).length, airAt + 31 * MIN + 5000);
       check(late === 0, "Reddit after it: held");
       check(!!(await pg.locator('[data-pin]').evaluateAll((els) => els.some((e) => /outline-muted-foreground/.test(e.className)))), "the progress bar's pin: hollow");
       await shot("covered-first");
@@ -747,11 +753,11 @@ let subWas = null;
         await pg.waitForTimeout(900);
         await shot("chat-call-line");
       }
-      await pg.locator("[data-chat-filter]").first().click();
+      await pg.locator("[data-talk-reddit]").click();
       await pg.waitForTimeout(500);
       await shot("chat-filter");
       await pg.mouse.click(width / 2, 200);
-      await pg.locator("[data-chat-filter-panel]").waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
+      await pg.locator("[data-reddit-panel]").waitFor({ state: "detached", timeout: 3000 }).catch(() => {});
       await pg.locator("[data-watch-say]").fill("zt: Savu has this");
       await pg.waitForTimeout(300);
       await shot("chat-typing");
@@ -802,55 +808,31 @@ let subWas = null;
       return;
     }
     if (args.includes("--cast")) {
-      // The cast card (docs/PLAN-watch-along-split.md W3; the mock's ph1, ph17, ph18, ph21 to ph25): the rail first, swiped and a
-      // face tapped; jordan's vote-out revealed with motion on (the card opens itself, the face lifts and greys and moves to the head
-      // of Out, it folds back); then opened by hand, Faces, and Stats with its calm top (Who, When, Tonight, a wide chip).
-      await pg.locator("[data-cast-rail]").waitFor({ timeout: 20_000 });
+      // The cast on the shelf (ui/shelf.tsx, live-cast-card.tsx CastPanel): opened, a face tapped; jordan's vote-out revealed while it's
+      // open (they go grey after the rest) and its door says one fewer; then Stats, the cast card's own, with its calm top (Who, When,
+      // Tonight, a wide chip).
+      const door = pg.locator('[data-wa-chip="cast"]');
+      await door.waitFor({ timeout: 20_000 });
+      if ((await door.getAttribute("aria-selected")) !== "true") await door.click();
       const top = pg.locator("[data-live-top]");
-      const rail = pg.locator("[data-cast-rail] ul");
       const card = pg.locator("[data-cast-card]");
-      const still = async (name, ms = 0) => {
-        await pg.waitForTimeout(ms);
-        await pg.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-${phase}-${name}.png`) });
-      };
-      await shot("cast-rail");
-      const before = await rail.evaluate((el) => ({ w: el.scrollWidth, c: el.clientWidth }));
-      console.log(`[cast] the rail is ${before.w}px of faces in ${before.c}px (${before.w > before.c ? "swipes" : "fits"})`);
-      await rail.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
-      await shot("cast-rail-end");
-      await rail.evaluate((el) => el.scrollTo({ left: 0 }));
-      await pg.locator("[data-cast-rail] [data-cast-face]").nth(1).click();
+      const count = async () => Number((await door.innerText()).match(/\d+/)?.[0]);
+      await pg.waitForTimeout(500);
+      await shot("cast-shelf");
+      const before = await count();
+      await pg.locator("[data-cast-panel] [data-cast-face]").nth(1).click();
       await pg.waitForTimeout(1500);
-      await shot("cast-rail-face");
+      await shot("cast-shelf-face");
       await closeSheet();
       // Someone goes home, once seen: jordan's vote-out at 26:00 is covered for alex until he reveals it.
-      await pg.emulateMedia({ reducedMotion: "no-preference" });
-      await pg.evaluate(() => document.querySelectorAll("style").forEach((el) => el.textContent.includes("animation-duration:0s!important") && el.remove()));
       await revealCovered(6, 400);
-      // (No scroll of our own here: the card scrolls the top to their group and Out once it opens.)
-      await card.waitFor({ timeout: 8000 }).catch(() => console.log("[cast] FAIL the card didn't open itself"));
-      await pg.locator('[data-cast-going="lift"]').waitFor({ timeout: 4000 }).catch(() => console.log("[cast] FAIL no lift"));
-      await still("cast-going-lift", 650);
-      console.log(`[cast] ${(await top.evaluate((el) => el.scrollTop)) > 0 ? "ok  " : "FAIL"} the top scrolled to their group and Out`);
-      await pg.locator('[data-cast-going="move"]').waitFor({ timeout: 4000 }).catch(() => {});
-      await still("cast-going-move", 200);
-      await still("cast-going-out", 1300);
-      const outFirst = await card.locator("[data-cast-group=out] [data-cast-face]").first().getAttribute("data-out").catch(() => null);
-      console.log(`[cast] ${outFirst === "tonight" ? "ok  " : "FAIL"} tonight's leaver heads Out`);
-      await pg.locator("[data-cast-rail]").waitFor({ timeout: 12_000 }).catch(() => console.log("[cast] FAIL it didn't fold back"));
-      await top.evaluate((el) => el.scrollTo({ top: 0 }));
-      await still("cast-going-folded", 600);
-      await pg.emulateMedia({ reducedMotion: "reduce" });
-      // Opened by hand: Faces (the mock's ph17), then Stats.
-      await pg.locator("[data-cast-rail] [data-fold-opener]").click();
-      await pg.waitForTimeout(700);
-      await top.evaluate((el) => el.scrollTo({ top: 0 }));
-      await shot("cast-open");
-      await card.locator("[data-cast-group=out]").evaluate((el) => el.scrollIntoView({ block: "end" }));
-      await shot("cast-open-out");
-      await card.locator('[data-two-way="stats"]').click();
+      await pg.waitForTimeout(1200);
+      await shot("cast-shelf-out");
+      console.log(`[cast] ${(await count()) === before - 1 ? "ok  " : "FAIL"} its door says one fewer (${before}, ${await count()})`);
+      if ((await door.getAttribute("aria-selected")) !== "true") await door.click();
+      console.log(`[cast] ${(await pg.locator('[data-cast-panel] [data-out="tonight"]').count()) === 1 ? "ok  " : "FAIL"} tonight's leaver is out, after everyone still in`);
+      await pg.locator("[data-cast-stats]").click();
       await card.locator("[data-calm]").waitFor({ timeout: 15_000 });
-      await top.evaluate((el) => el.scrollTo({ top: 0 }));
       await shot("cast-stats");
       const tribal = card.locator("[data-stat-chip]", { hasText: /tribal/i }).first();
       if (await tribal.count()) await tribal.click();

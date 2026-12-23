@@ -177,8 +177,9 @@ screen says it's working meanwhile. Few couches have more than a handful finishe
 - ~~The Schedule says "Final · not seen" on a held game~~ **done** (2026-12-23), and eight more like it: one rule now (lib/sports/hide.ts `isOn`, `isOver`: a held game is on, and over, by the clock alone) for the
   order of a day's games, the yellow Watch along, a team's page (which gave its record and "Season over" to somebody behind on their own clock), its rows ("Played"), Start a game's On now & soon, a followed team's next
   game, the search's cards, Your picks' "2 hidden" and its rows, a week you're not in, "Playing alone" (which said Live and Final to anyone), and Make a game, which asks before it says how far along a held game is.
-- **A week's page says "No picks yet" under games long finished** where nobody picked (live-games.ts). Live. [XS]
-- **Last week's scores stay held on some screens after football's week has turned** (a matchup, the Games sheet), where the week's own page shows them. The safe way round. Live. [S]
+- ~~A week's page says "No picks yet" under games long finished~~ **done** (2026-12-23): "Nobody picked" once it's begun (sports/slate.tsx).
+- ~~Last week's scores stay held on some screens after football's week has turned~~ **done** (2026-12-23): ten screens asked whether a game is held without saying its league, so it never aged out. hide.ts `GameMoment` now
+  has to be told.
 - **The older start** (start-game.ts) takes your place back on a finished season too, and only the new one's Undo is mended (start-spec.ts `placeBack`). [S, if anything still uses it]
 - **`first-evening-walk.js` never ends after a failure,** and the next one waits behind it for good. [XS, test bank]
 
@@ -186,6 +187,20 @@ screen says it's working meanwhile. Few couches have more than a handful finishe
 - **Watch from says "Skip to the result" once a held game is over,** "Jump to live" while it's on, and its quarters open as they're played, under "Nothing about the game shows until you start". The user's own journey
   (docs/design-round/spoiler-shield-journey.md), so theirs to say: one line for both ("Skip ahead · shows the score") would hide it. [XS · a question]
 - **A team's row in search goes from "Started 8:15 PM vs Bills" to its next game as a held one ends:** the server picks the next game (sports/find.ts `nextGame`), not knowing who holds what. [XS]
+
+**742. The first Home of a visit still makes some cards** (2026-12-23). In the week to December 23, 33 people came back to Home after half an hour or more away and nearly every one waited 6 to 21 seconds, release or no
+release, while about 19 cards were made. Two causes:
+- **Mended: a sport's game never knew it was over** (server/cards.ts `atRest`), so a week's game long final was made again every six hours for good; it's kept a week now. cards-at-rest.js and cards-moved.js prove it.
+- **Not found: something the hourly job does on the live database makes a sports season's cards stale every hour.** Every gap with a job in it made 19 again, the one without made none; the same job on a copy moves nothing. Ruled out on copies:
+  the clock, the job's older code, UTC, a visit and the job in turn with ESPN's real answers, a betting line (its games are two or three seasons each, not all of them), the finals read again (once). The log says why from the
+  release after 5.2: `[cards] home: 19 of 35 to make: 19 its season moved` on the server, and `[sports-refresh] seasons and games moved: rosters 17` in the job's (`gh run view <id> --log | grep sports-refresh`). **Read
+  both an hour after the release and mend the step they name.** [S, once it's named]
+
+**743. Twenty screens at random, read as a grandma would** (2026-12-23, after release 5.1; the pictures are on the PC that took them, .session-loop/r5/look-bots/g). Sixteen of the twenty said plainly what they were. Put right:
+"show at the lock" (now "once it starts"), "1 team is short in Fantasy league" ("1 team has an empty spot in"), and a cast's "Watched Ep 4 · 10 to watch", whose dot began its second line. Left:
+- **A game with secret roles opens its Players on the first challenge's numbers** ("Shared the reward 2, Contributed to money earned 15,000"), where every other game's opens on what it counts. [XS]
+- **A Survival pool's Players says "Picked 1"** and nothing of who or when: "Picked by 1 of you" would. [XS]
+- **"5 to watch · Results wait until you've seen it"**: it's five, so what's "it"? "each result waits until you've seen its episode". [XS · words]
 
 **677. Release 5's merge: what it noticed and left** (2026-12-22; the redesign, the sports redesign and Play over release 4, branch `release-5`). Each was there before the merge, on one branch or live:
 - **"Optional: up to add/drop"** on a game's page, for someone an episode behind with one add/drop to use: the number's missing (league-moments.tsx `swapWord(1)`). Live. [XS]
@@ -1944,10 +1959,33 @@ lossless rename (step 1's second half) and their place in the ratchet. [M · des
   the matcher unit tested), but check-reddit-covers.js is a show's; a sports game with a stand-in thread would prove it. The sports
   chat also has no "thread up to your mark" (the ask was the show's watch along; a game thread follows the game clock): offer it if
   the user wants it. [S · check; M · build]
+- **720. Reddit's amount and its switched-off threads on the account** (the talk's slice 2, 2026-12-23): both are kept on the phone (`gys-reddit-amount`,
+  `gys-reddit-silenced`: src/new/ui/reddit-panel.tsx), so a new phone starts at A few with every thread on. Settings' other watch along choices are the
+  account's (`redditSwearing`, `redditNamesHidden`): one column, then the phone's copy as the first paint's. [S · build, a migration]
+- **721. A game's clock button** (the talk's design check: neither reader could say what it does): a show's clock is its own button, a game's is an icon
+  beside the score (src/new/sports/live-view.tsx, `data-sport-sync`). [S · design]
+- **722. A public room's threads and people** (the talk's slices 3 and 5): `whoGets` knows a room's host and its guests, and nothing passes `room` yet: the rooms are
+  on branch `party`. Its people read (faces, dropped off) is a couch's; the host's actions go in the same list. [M · with the rooms]
+- **723. A tap is never lost** (the user, 2026-12-23: "There might be a moment where the user's device gets disconnected from the Internet (dead zone on a
+  train, wifi briefly goes out, etc) we want their actions to be able to be submitted a little late so brief disconnections like this don't ruin their
+  experience"): a call's answer, a Score it, a word in the talk or a reaction made with no signal is lost with an error today. It goes on the screen at once and in a
+  small queue on the phone (it survives a closed tab), sent in order when there's signal, each once however often it's tried (a key of its own; the server answers the
+  second try with the first's result). [M · after the watch along's release]
+- **724. Tapped in time counts, for five minutes after** (with 723): an answer to a call carries the moment it was tapped, by the watch's clock as the server last set it.
+  Late, it's taken if the call was open then, it's within five minutes, and that phone hadn't been heard from as it closed. The call closes on time on the phone by itself. A
+  call they never saw costs nothing and breaks no streak. [M]
+- **725. What it looks like with no signal** (with 723): the tap lands as always, with a small "No signal. It'll count."; back, "You're back, and it's sent". The show's clock
+  goes on, and what friends and Reddit said meanwhile comes in at its own moment, folded. The same five minutes for a pick before an episode's lock, only where nothing of
+  the episode is known yet: write down what that reaches, don't build it there. The check drops the phone before a tap, between the tap and the send, across a settled call, for
+  six minutes, and with the tab closed. [S · M]
+- **727. `shows.subreddit` allows one subreddit** (its database constraint), though the code reads several (`subsOf`, reddit.ts): the desk can't give a show two. [S · a migration]
+- **728. `check-new-watch-along.js` from its hub part on** (about line 965) walks the hub as it was before the channels: it fails there, nothing of the watch along's. [S]
+- **729. What a cold reader tripped on that was there before** (the watch along's last look, 2026-12-23): "Score it, next: Reward" reads as rating the show for a prize; "Ad break"
+  reads as a sign, not a button ("Pause for ads"?); "On your square, 4–7" under a 24–17 reads as another score ("24–17 is on your square"); a kickoff's TOUCHBACK label runs past the field's
+  edge; a pick-six is drawn as "Intercepted, 16-yd return" and never says touchdown. And seen by us: opening a game while a scoring play is drawn showed 24–10 for a moment, then
+  24–17 (the field's `hold`, live-view.tsx). [each S · design]
 - **605. A show with only post-episode threads** (a streaming drop: The Traitors USA's double episodes) finds none, on purpose (its
   comments come from people who've seen the end). Could be offered once you've finished the episode. [S]
-- **606. At "All", a huge thread's history keeps its newest 1,500;** nothing loads earlier ones yet (Top N a minute covers the whole
-  thread). [S]
 - **Noticed, not lane R's (for the main session):** the unit-test failures on the redesign branches (21 on `redesign` at
   f651d90e). Done on `release-prep` (2026-12-20): each intended, none a product regression; the table, what each commit moved and
   what the lanes keep breaking are in docs/design-round/release1-tests.md. Left: the local database's round trip (game-spec), which
@@ -5192,3 +5230,5 @@ One line each: the number, done or dropped, and the commit or the reason.
   (a first week's place alone, athletes by surname on the strip and the reveal, the reveal's last button the app's yellow, one name a game).
 - **676** done (2026-12-22, lane 6 part 64; numbered 653 on redesign-sports, where every stat's build had it on the live line, and 673 for an afternoon on release-5): someone behind live on their own clock is never told more than they've reached, on any
   read of their games. Release 2.2 had the half for picks games (`behindSeasons`, `waitsBefore`); release 5 keeps the lane's whole one (places.ts `momentsIn`, season-games.ts `behindMark`) everywhere 2.2 guarded.
+- **690, 606, 691** done (2026-12-23, branch watch-along-build): the watch along's talk, all six slices (docs/PLAN-watch-along-talk.md). At All a thread's early part is counted whole
+  and opened a read at a time; a comment's stars and tildes are taken out where it's drawn.

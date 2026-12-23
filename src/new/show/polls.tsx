@@ -1,7 +1,8 @@
 "use client";
 
 import { called as first } from "@/lib/game/cast-name.js";
-import { useState, useSyncExternalStore } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ChartColumn, Check, ChevronRight, Plus } from "lucide-react";
 import { airTime } from "../clock";
 import { pollsApi, useAfterPoll, useSeasonPolls, type Poll, type PollOption, type SeasonPolls } from "../data";
@@ -42,7 +43,7 @@ const close = () => {
   emit();
 };
 
-/** The sheets' host, in the signed-in layout. */
+/** The sheets' host, in the signed-in layout. `?poll=<id>&couch=<id>` on a show's page (the bell's "riley started a poll") opens that one, once. */
 export function PollSheets() {
   const { target, n } = useSyncExternalStore(
     (l) => {
@@ -52,6 +53,14 @@ export function PollSheets() {
     () => store,
     () => SERVER
   );
+  const params = useSearchParams();
+  const [poll, couch, season] = [params.get("poll"), params.get("couch"), /^\/show\/([^/]+)/.exec(usePathname())?.[1]];
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!poll || !couch || !season || opened.current === poll) return;
+    opened.current = poll;
+    openPoll({ kind: "vote", seasonId: season, couchId: couch, pollId: poll });
+  }, [poll, couch, season]);
   const onOpenChange = (o: boolean) => !o && close();
   if (target?.kind === "start") return <StartSheet key={n} target={target} onOpenChange={onOpenChange} />;
   return <VoteSheet key={n} target={target?.kind === "vote" ? target : null} onOpenChange={onOpenChange} />;

@@ -73,7 +73,7 @@ export function placeWords(rank: string): string {
 }
 /** "Ada, the computer player": who they are, named whole where they win, lead or finish (e3r §8). */
 export function whoWords(s: { name: string; you: boolean; bot: boolean }): string {
-  return s.you ? "You" : s.bot ? `${s.name}, the computer player` : s.name;
+  return s.you ? "You" : s.bot ? `${s.name}, a bot` : s.name;
 }
 const lifeWords = (n: number | null) => (n == null ? "" : plural(n, "life", "lives"));
 

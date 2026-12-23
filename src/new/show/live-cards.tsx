@@ -13,7 +13,7 @@ import { called } from "@/lib/game/cast-name.js";
 import { signed } from "@/lib/game/glance";
 import { cutLineAt } from "@/lib/game/cut-stand";
 import { benchLeft, compareOf, reasonsOf, splitOf, splitWords } from "@/lib/game/lineup-night";
-import { CastCard, CastRail, momentsOf, tonightOf, type Going } from "./live-cast-card";
+import { CastCard, momentsOf, tonightOf, type Going } from "./live-cast-card";
 import { BingoDoor } from "./bingo";
 import { SheetDoor } from "./questions";
 import { CallRows } from "./calls";
@@ -819,8 +819,8 @@ function Picks({ picks, livesOf, scored = false, coop = null, rows, sc, onFace }
                 : first(p.castaway)
             : p.sealed
               ? coop
-                ? "Answered · shows at the lock"
-                : "Picked · shows at the lock"
+                ? "Answered · shows once it starts"
+                : "Picked · shows once it starts"
               : // Yours: you've started watching, so it's locked (A14's last line: the empty square isn't a move here), never "Not yet".
                 r.you
                 ? coop
@@ -997,7 +997,7 @@ export type StackCall = { id: string; line: FoldLineProps; waiting: boolean; cha
  * moment's, and folded they're a line each), then your games, each a fold line that opens to its card (four or more behind one line: FoldGroup). `night`: the season and episode, for what you open or fold yourself. `show`: the chat's call line asking for its card (a new
  * `n` each time): it opens and comes into view.
  */
-export function LiveStack({ night, n, games: all, sc, cast = null, calls, after, show, focus, lead = null, flat = false, deeper = false, tail = null }: { night: string; n: number; games: LiveGames["games"]; sc: ScoreIt | null; cast?: { results: LiveSeen[]; onOpen: (name: string) => void; seasonId: string; couchId: string | null; at: string } | null; calls: StackCall[]; after?: React.ReactNode; show?: { id: string; n: number } | null; focus?: string | null; lead?: string | null; flat?: boolean; /** Under the overview: what comes before the cast card (Tonight's feed). */ tail?: React.ReactNode; /** Under the watch along's overview (wa-overview-shape.md): the rail lives above, so the cast card comes last, a line when folded, never opening by itself. */ deeper?: boolean }) {
+export function LiveStack({ night, n, games: all, sc, cast = null, calls, after, show, focus, lead = null, flat = false, deeper = false, tail = null }: { night: string; n: number; games: LiveGames["games"]; sc: ScoreIt | null; cast?: { results: LiveSeen[]; onOpen: (name: string) => void; seasonId: string; couchId: string | null; at: string } | null; calls: StackCall[]; after?: React.ReactNode; show?: { id: string; n: number } | null; focus?: string | null; lead?: string | null; flat?: boolean; /** Under the overview: what comes before the cast card (Tonight's feed). */ tail?: React.ReactNode; /** Under the watch along's overview (wa-overview-shape.md): the cast is on its shelf, so the cast card comes last, a line when folded, never opening by itself. */ deeper?: boolean }) {
   // A game opened on its own (the layout round's sheet): its card first, the rest as lines after it.
   const games = lead ? [...all.filter((g) => g.leagueId === lead), ...all.filter((g) => g.leagueId !== lead)] : all;
   const changes = useGameChanges(games, sc);
@@ -1068,12 +1068,10 @@ export function LiveStack({ night, n, games: all, sc, cast = null, calls, after,
     <FoldCard
       id={castId}
       folds={folds}
-      {...(deeper
-        ? { line: { mark: sc!.cast[0] ? <CastFace name={sc!.cast[0].name} sc={sc!} size={30} /> : <FoldMark color="var(--secondary)">{(sc!.words.people[0] ?? "C").toUpperCase()}</FoldMark>, name: sc!.words.people.charAt(0).toUpperCase() + sc!.words.people.slice(1), fact: "Faces · Stats", place: null } }
-        : { folded: (open: () => void) => <CastRail sc={sc!} results={cast!.results} n={n} onOpen={cast!.onOpen} onCard={open} /> })}
+      line={{ mark: sc!.cast[0] ? <CastFace name={sc!.cast[0].name} sc={sc!} size={30} /> : <FoldMark color="var(--secondary)">{(sc!.words.people[0] ?? "C").toUpperCase()}</FoldMark>, name: sc!.words.people.charAt(0).toUpperCase() + sc!.words.people.slice(1), fact: "Faces · Stats", place: null }}
       attrs={{ "data-cast-fold": "" }}
     >
-      {(f) => <CastCard sc={sc!} results={cast!.results} n={n} at={cast!.at} seasonId={cast!.seasonId} couchId={cast!.couchId} onOpen={cast!.onOpen} onFold={f.fold} just={f.just} going={going} />}
+      {(f) => <CastCard sc={sc!} results={cast!.results} n={n} at={cast!.at} seasonId={cast!.seasonId} couchId={cast!.couchId} onOpen={cast!.onOpen} onFold={f.fold} just={f.just} going={going} stats={focus === "cast"} />}
     </FoldCard>
   ) : null;
   return (

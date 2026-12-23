@@ -109,7 +109,7 @@ async function now(pool, w, { at = 14, aired = false } = {}) {
   const all = await people(pool, w);
   const next = w.through + 1;
   await pool.query("DELETE FROM watch_sessions WHERE season_id = $1", [w.seasonId]);
-  const on = aired ? all.slice(3, 6) : all.slice(1, all.length > 4 ? -3 : 3);
+  const on = aired ? all.slice(3, 6) : all.slice(1, all.length > 4 ? -3 : 4);
   for (const [i, p] of on.entries()) {
     const { rows } = await pool.query("INSERT INTO watch_sessions (season_id, episode, couch_id, started_by, mode, clock_ms, running_since) VALUES ($1, $2, $3, $4, 'stream', $5, now()) RETURNING id", [w.seasonId, next, w.couchId, p.id, at * 60_000 + (i - 2) * 95_000]);
     await pool.query("INSERT INTO watch_session_people (session_id, user_id, seen_at) VALUES ($1, $2, now() + interval '2 hours')", [rows[0].id, p.id]);

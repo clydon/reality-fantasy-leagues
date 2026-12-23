@@ -173,7 +173,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
   // result was in the record, the graph and "their last game" for somebody at the 2nd quarter of it (2026-12-23).
   const scores = useGameScores();
   const heldGame = (g: Game) => {
-    const x = scores({ ...asRow(g), league });
+    const x = scores(asRow(g, league));
     return x.started && !x.open && (x.recording || !!x.place || !told);
   };
   const heldIds = s.games.filter(heldGame).map((g) => g.id).join();
@@ -424,7 +424,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
           <OpenRow
             data="solo-draft"
             title={`A draft of ${s.team.short} players`}
-            line="You and computer players · the rest of the season"
+            line="You and bots · the rest of the season"
             onClick={() => openSports({ kind: "start", target: { kind: "team", league, team, teamName: s.team.short, when: { kind: "season" }, base: SOLO_DRAFT, bots: SOLO_BOTS } })}
           />
           <CouchLine />
@@ -477,7 +477,7 @@ function TeamPlay({ league, s, live, next, left, onStart, onReady }: { league: s
   const couch = useCurrentCouch(homeQ.data);
   const nextWho = useWhoWins(next ? league : null, next?.id ?? null);
   const liveWho = useWhoWins(live ? league : null, live?.id ?? null);
-  const liveScore = useGameScore(live ? { ...asRow(live), league } : null);
+  const liveScore = useGameScore(live ? asRow(live, league) : null);
   // The longer games' art: the couch's games read (Play's own; one read, kept a minute).
   const cg = useCouchGames(couch?.id ?? null, !!couch && !!next);
   const team = { id: s.team.id, short: s.team.short };
@@ -916,7 +916,7 @@ function SchedRow({
   talk: number;
   onOpen: () => void;
 }) {
-  const sc = useGameScore(asRow(g));
+  const sc = useGameScore(asRow(g, league));
   const live = g.state === "in" && !g.calledOff;
   // Shown when the game may be told: its own Show, or, once it's over, the season's (a game on now keeps its own ask, as the bug
   // above it does; never a game being watched as if live).
@@ -1075,7 +1075,7 @@ function MonthView({ games, series, league, focus, now, told, recorded, onGame, 
 }
 
 function MonthCell({ g, d, league, today, told, recorded, band, onOpen }: { g: Game; d: number; league: string; today: boolean; told: boolean; recorded: boolean; band: { first: boolean; last: boolean; color: string | null } | null; onOpen: () => void }) {
-  const sc = useGameScore(asRow(g));
+  const sc = useGameScore(asRow(g, league));
   const open = !recorded && (sc.open || told) && g.final && !!g.result;
   const away = g.home === false;
   return (

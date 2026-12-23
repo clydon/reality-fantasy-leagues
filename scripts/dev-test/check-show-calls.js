@@ -278,7 +278,7 @@ const MIN = 60_000;
     check(wb?.count === 3, "two computer players call it at once (3 in with alex)", JSON.stringify(wb));
     r = await read("alex", 43 * MIN + 30_000);
     wb = r.body.calls.find((c) => c.id === withBots);
-    check(wb?.called?.filter((c) => /^Computer \d$/.test(c.name)).length === 2 && wb.called.every((c) => ["Yes", "No"].includes(c.answer)), "closed: they're named Computer 1 and 2, each on one of its answers", JSON.stringify(wb?.called));
+    check(wb?.called?.filter((c) => /^Bot \d$/.test(c.name)).length === 2 && wb.called.every((c) => ["Yes", "No"].includes(c.answer)), "closed: they're named Computer 1 and 2, each on one of its answers", JSON.stringify(wb?.called));
     await act("alex", withBots, { said: "Yes", at: 43 * MIN + 30_000 });
     r = await read("alex", 44 * MIN);
     const botRows = r.body.tally.filter((t) => /^Computer/.test(t.name));

@@ -626,7 +626,7 @@ export function useSeenFinals(): (m: Pick<MatchupCouchGame, "week">) => (id: str
   const score = useGameScores();
   return (m) => (id) => {
     const g = m.week?.games.find((x) => x.id === id);
-    return !!g && (g.final || !!g.called) && score({ id: g.id, league: g.league ?? undefined, at: g.at, state: g.state, final: g.final, called: g.called }).open;
+    return !!g && (g.final || !!g.called) && score({ id: g.id, league: g.league ?? null, at: g.at, state: g.state, final: g.final, called: g.called }).open;
   };
 }
 
@@ -673,7 +673,7 @@ export function weekEnded(g: Game, over: boolean): Game {
 export function useHeldInWeek(): (m: Pick<MatchupCouchGame, "week">, event: string) => number {
   const score = useGameScores();
   return (m, event) =>
-    (m.week?.games ?? []).filter((g) => g.id !== event && (g.final || g.state === "post") && !g.called && !score({ id: g.id, league: g.league ?? undefined, at: g.at, state: g.state, final: g.final, called: g.called }).open).length;
+    (m.week?.games ?? []).filter((g) => g.id !== event && (g.final || g.state === "post") && !g.called && !score({ id: g.id, league: g.league ?? null, at: g.at, state: g.state, final: g.final, called: g.called }).open).length;
 }
 
 function AnswerChip({ a, league, onOpen }: { a: Answer; league: string; onOpen: () => void }) {
@@ -723,12 +723,12 @@ export function SportsYoursRow({ id, kicker, answers, league, waiting, door, onD
     ...answers.map((a) => <AnswerChip key={a.key} a={a} league={league} onOpen={() => onOpen(a)} />),
   ];
   return (
-    <div data-wa-row={id} role="tabpanel" aria-label={kicker} className="relative flex h-[52px] items-stretch">
+    <div data-wa-row={id} role="tabpanel" aria-label={kicker || door} className={`relative flex items-stretch ${!items.length ? "h-10" : kicker ? "h-[58px]" : "h-[52px]"}`}>
       <div className="flex min-w-0 flex-1 flex-col justify-center pl-3">
         {/* A fact, so sentence case as the show row's kicker (lane 7 part 5: caps are for a short label only; DESIGN.md's type roles). */}
-        <small className="block truncate text-detail font-medium leading-none text-muted-foreground">{kicker.charAt(0).toUpperCase() + kicker.slice(1)}</small>
+        {kicker && <small className="block truncate text-detail font-medium leading-none text-muted-foreground">{kicker.charAt(0).toUpperCase() + kicker.slice(1)}</small>}
         {items.length > 0 && (
-          <div className="-mb-1.5 -mt-0.5 flex min-w-0 gap-1.5 overflow-x-auto pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" style={{ maskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)" }}>
+          <div className={`flex ${kicker ? "-mb-1.5 -mt-0.5" : ""} min-w-0 gap-1.5 overflow-x-auto pr-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`} style={{ maskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 16px), transparent)" }}>
             {items}
           </div>
         )}
