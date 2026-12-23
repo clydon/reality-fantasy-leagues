@@ -4573,7 +4573,7 @@ with no bot run gets them from the clock's own look, twelve hours after it airs.
 **830. The screens with no design pass since Prime Time.** Twenty-two, by how often somebody meets them: PERSONA-PASS.md, "What it missed". The Scoring page takes 2's points, 20 and 22. [L, one screen at a time · design]
 
 **831. Build the picked Scoring page.** After the user picks (scoring-spec.md): one component where six draw the list today (show/how-it-works.tsx, league-sheets.tsx, backstage/rules.tsx, show/scoring.tsx, gallery-bold/moment-points.tsx,
-show/make-game.tsx) and one Add your own where there are three; the old names gone; "Rules" becomes How to play, with one row to Scoring. The dry run exists (`ourRules.points(…, true)`) and has to say an episode as well as the season. [L · create + show]
+show/make-game.tsx) and one Add your own where there are three; the old names gone; "Rules" becomes How to play, with one row to Scoring. In six releases, the first one read only: scoring-spec.md, "The build, in order". [L · create + show]
 
 **832. Points saved with a name.** A new table of the couch's: its maker, its show, what it was made from, its numbers and its own moments. A game keeps a copy of the numbers. Needs a migration, and the route for picking one in Start a game. With 831. [M · engine + create]
 
@@ -4581,7 +4581,7 @@ show/make-game.tsx) and one Add your own where there are three; the old names go
 
 **834. Ask whoever runs the game to change something.** One tap from Scoring puts a line in the couch's chat. New. [S · chat]
 
-**835. Our AI's suggested points for every moment, as one more choice under Switch points.** Today's What scores on This season's rules (accept, adjust or decline each); not drawn in the round. [M · show]
+**835. Our AI's suggested points for every moment, as one more choice under Pick another set.** Today's What scores on This season's rules (accept, adjust or decline each); not drawn in the round. [M · show]
 
 **836. Points by position, and a bonus at 100 yards.** Fantasy players expect both; the engine has neither, and the exact table has room. [M · sports engine]
 

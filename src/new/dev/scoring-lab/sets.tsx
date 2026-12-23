@@ -45,7 +45,7 @@ export function WayRow({ p }: { p: Page }) {
     <>
       <button type="button" className="sc-way nd-press" onClick={() => p.setSheet("ways")}>
         {words}
-        <span className="sc-small">Switch points</span>
+        <span className="sc-small">Pick another set</span>
       </button>
       {!own && p.was !== "show" && (
         <button type="button" onClick={() => p.setWay("show")} className="sc-why sc-reset nd-press">

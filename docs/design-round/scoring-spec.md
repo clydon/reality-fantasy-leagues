@@ -60,7 +60,7 @@ Gone from the screen: Rules, What scores, What counts, How it scores, The scorin
 
 **What a change means, in points somebody had:** "Episode 7: you'd have 14, not 11." Then everyone's season, before and after, and who changes places. Nobody saves to find out.
 
-**Which points it's on** (the user, 2026-12-23, in the round: "there should be a reset to default, clear all, then the ability to change scoring and save as a name. (On additional default is no negative points)"). One line under the title says it, and Switch points opens the rest:
+**Which points it's on** (the user, 2026-12-23, in the round: "there should be a reset to default, clear all, then the ability to change scoring and save as a name. (On additional default is no negative points)"). One line under the title says it, and Pick another set opens the rest:
 - **The show's points**, and **No negative points**: the only two ready-made. Each says where it'd put you ("You'd be 3rd, with 46"), or before a game starts, how many things score.
 - **Saved ones**, by name ("Mom rules"). *Whose:* its maker's to change, rename and delete; anybody on the couch can use it. *Games already using it* keep the points they have, whatever happens to it: a game holds its own numbers, never a pointer. *A season with things it never heard of:* they score what it was made from (the show's points, no negative points, or nothing after Clear all), and the page lists them. Things it has that a season lacks are kept and not shown. It's a show's, not a sport's or another show's: the moments aren't the same ones.
 - **Clear all:** nothing scores, and the page is the list of what could, the show's best first, each with the show's number. A tap counts it at that number, to change from there. A game needs at least one.
@@ -109,6 +109,24 @@ They answer the same spec and differ in **what the page is organised by**, and i
 
 - The page while it loads: the build's (a list waits as wordless bars, never a guess).
 
+## The build, in order (once a way is picked; the smallest useful release first)
+
+Each is a release of its own, and leaves nothing half there: the old screen it replaces goes in the same one.
+
+1. **See it.** The page for a game being played, for everybody, changing nothing: what everything's worth, See why (any episode of yours, added up), and one moment opened with who's done it. It answers "why did I get 5½?", the commonest reason
+   to come, and can't move anybody's points. The game's Rules becomes How to play, its list one row here; How it works' What scores the same. *Stands on* `GET /api/leagues/[id]/points`. *New:* who did each moment, by episode, held to where the
+   reader has watched and to secret roles (the stats' own guard), and the receipt. No migration.
+2. **Change it.** Plus and minus for whoever runs the game, the effect before saving, Undo, Reset, No negative points, Clear all. This season's rules loses Change the points and What counts (nothing is worth 0 any more by a second switch).
+   *Stands on* `backstage-games.ts pointsWrite`, its dry run and its Undo. *New:* the dry run has to say an episode of yours, and today it says only the standings; clearing the game's numbers, for Reset; and **telling everybody**, which the
+   drawings promise and today's save doesn't do past a line in Recent changes. No migration.
+3. **Start a game, and setting a show up.** The same component on a game that isn't made yet (`score.points`), and on a show nobody's played. `moment-points.tsx`, the maker's page and make-game's list go. No migration.
+4. **Add your own, one form.** Start a game's, This season's rules' and the maker's become one, with "in our other games too", and what our AI expects said on the page while the game's played. No migration.
+5. **Saved with a name.** The table (0509): its maker, the couch, the show, what it was made from, its numbers and its own moments. Offered in Pick another set and in Start a game.
+6. **Every other game.** A sport's points in plain words and exact, and the one-breath page for a game with no moments. Then Ask whoever runs it (834) and our AI's suggested points (835).
+
+**To settle in 2, before any code:** a game holds only the numbers it changed, over the show's. "A game keeps the points it has" needs all of them held once it's been played, or the desk changing the show's points moves games that never asked.
+**Checks:** `check-new-ours.js`, `check-own-moments.js`, `check-maker-scoring.js` and `own-looks-shots.js` move to the page with the release that replaces what they drive. 2, 3 and 5 change what a game's scored by, so they end with the long checks.
+
 ## The cold read (once, 2026-12-23), and what it changed
 
 Two AI readers with only the pictures (a grandmother changing one thing, a fantasy player checking 5½) and one design critique with the spec. By worth 6, 8 and 7 (by myself, answers me, I'd trust it); Your episode 4, 8 and 8;
@@ -121,4 +139,5 @@ Big numbers 5, 6 and 6. Those are from before the fixes, and nobody has read it 
 - The block of colour measured how many things share a number, not the number: strong for one row, quiet below.
 - Capitals in the bars were slow for everybody: sentence case. Longer bars for bigger numbers misled: one length.
 - "Every 25 passing yards, +8.68": a receipt says what somebody did, "217 passing yards".
+- The button beside the set's name was "Switch points", which one more reader took as flipping everybody's scores, or trading points with somebody: "Pick another set".
 - One of your own could never be taken out. Saving a name didn't say it moved this game too. A setback in "What pays" sounded like money: "Earns points", "Costs points".
