@@ -40,6 +40,7 @@ import { locksByGame } from "@/lib/game/spans";
 import { toast } from "../../ui/toast";
 import { askedRun, baseOfGame, communityOf, costWords, epOf, fitWords, inputOf, lengthId, lengthsOf, lockOf, lockWords, regularTo, say, shortDate, shortWhy, sizeFit, stretchLine, stripOf, withSpan, earlyFits, type Community, type HowLong, type Input, type Pace, type Span } from "./model";
 import { keyOf, savedRows, useSaved, useToggleSaved, type SavedRow } from "./saved";
+import { MomentPoints, momentsLine } from "./moment-points";
 import { LeftOut, OwnMomentsPart, type OwnMoment } from "./own-moments";
 import { nextGame, sportIcon, sportView, useTeamMarks, type SportView } from "./sport";
 import { MakePlayers, MakeSetup, matchWords, type MatchGame } from "./matchup";
@@ -867,8 +868,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     if (front !== "front") return [];
     const here = home?.shows.find((s) => s.seasonId === input.seasonId)?.games ?? [];
     const names = here.map((g) => String((g as { name?: string }).name ?? "").toLowerCase());
-    return readyGames(bases, verdicts as unknown as Map<string, { state: string; bots?: number }>, new Set(bases.filter((b) => names.some((n) => n.startsWith(b.name.toLowerCase()))).map((b) => b.id)), pg);
-  }, [front, home, input.seasonId, bases, verdicts, pg]);
+    return readyGames(bases, verdicts as unknown as Map<string, { state: string; bots?: number }>, new Set(bases.filter((b) => names.some((n) => n.startsWith(b.name.toLowerCase()))).map((b) => b.id)), pg, o.leaves, input.total != null ? input.total - input.from + 1 : null);
+  }, [front, home, input, bases, verdicts, pg, o.leaves]);
   const [readyAt, setReadyAt] = useState(0);
   // A card dealt after the first slides in: another one, not a change to the last.
   const [dealt, setDealt] = useState(false);
@@ -954,7 +955,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     const v = gm.check(g.spec, { ...pg, bots: g.bots?.n ?? 0 });
     const all = (v.sentence ?? "").trim().replace(/^An? [^:]{2,60}? for [^:]+:\s*/i, "").split(/(?<=\.)\s+/).filter(Boolean);
     const first = (all[0] ?? "").replace(/^./, (c) => c.toUpperCase());
-    const rest = all.slice(1).filter((x) => row === "scoring" || !/^Scored by the show's rules\.?$/i.test(x));
+    // Which moments count is the list on the level itself: never said again as a sentence of them.
+    const rest = all.slice(1).filter((x) => !(row === "scoring" && /^Only .* counts?:/.test(x))).filter((x) => row === "scoring" || !/^Scored by the show's rules\.?$/i.test(x));
     const lead = row === "play" || row === "scoring" || !rest.length ? [first] : [];
     return [...lead, ...rest].join(" ").replace(/(\d+(?:\.\d+)?) \(\1\)/g, "$1").trim() || summaryOf(g);
   };
@@ -1069,12 +1071,13 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
               id={g.base.id}
               name={say(g.name, input.nouns, true)}
               line={say(g.base.line ?? g.base.about, input.nouns, true)}
-              why={whyWords(g.base.id, Math.max(1, input.couch.members))}
+              why={whyWords(g.base.id, Math.max(1, input.couch.members), input.ep)}
               ask={people.length ? askOf(g.spec) : null}
               question={questionOf(g.spec, g.span) || say(g.name, input.nouns, true)}
               people={people}
               busy={busy}
               off={cantStart(g.spec, g.bots?.n ?? 0)}
+              wait={people.length ? null : `The ${input.nouns.people} aren’t out yet. Start it now, and pick as soon as they are.`}
               onMove={(m) => (setGame(g), void startGame(g, {}, false, m))}
               onAnother={ready.length > 1 ? () => (setDealt(true), setReadyAt((readyAt + 1) % ready.length)) : null}
               onChange={() => (setGame(g), push({ k: "base" }))}
@@ -1838,7 +1841,10 @@ function BaseBody(p: {
     if (r === "play") return game.spec.get?.by === "draft" ? draftLine(game.spec, input.nouns.person).split(" · ")[0] : shortParts[0] ?? (rowLine(r) || defaultLine(r));
     if (r === "scoring") {
       const out = gm.leftOut(game.spec, pg).length;
-      return rowLine(r).split(" · ").filter((x) => x && !/^(What scores|The show's points)$/.test(x)).join(" · ") || (input.sport ? "Standard points" : out ? `The show's points, ${out} left out` : "The show's points");
+      const said = rowLine(r).split(" · ").filter((x) => x && !/^(What scores|The show's points|Only some moments.*)$/.test(x)).join(" · ");
+      const moments = input.sport || (gm.expand(game.spec).score as { by?: string } | undefined)?.by !== "moments" ? null : momentsLine(gm, game.spec, pg);
+      if (moments) return said ? `${moments} · ${said}` : moments;
+      return said || (input.sport ? "Standard points" : out ? `The show's points, ${out} left out` : "The show's points");
     }
     // Round e3x: a sport's one-stat game wins by that stat ("Most touchdowns"), as its sentence says, never "Most points" beside it.
     const stat = r === "compete" && p.sport ? statGameOf(sportOf(p.sport.league), (game.spec.score as { points?: Record<string, number> } | undefined)?.points) : null;
@@ -2165,7 +2171,8 @@ function BaseBody(p: {
           </div>
         )}
       </Group>
-      {TRY_IT && allowance?.open && (
+      {/* A sport's season has no made-up one to play it on: never offered there. */}
+      {TRY_IT && !input.sport && allowance?.open && (
         <button type="button" data-gallery-preview onClick={p.onPreview} className={`nd-press mt-2.5 flex min-h-12 w-full items-center justify-center gap-2 rounded-[12px] text-row font-semibold outline-1 -outline-offset-1 outline-edge/60 ${FOCUS}`}>
           <Play className="size-4" aria-hidden /> Try it first <span className="font-medium text-muted-foreground">· {allowanceLine(allowance)}</span>
         </button>
@@ -2391,6 +2398,7 @@ function ChangeBody(p: { row: string; states: ChangeState[]; exclusive: boolean;
     p.onSpec(gm.applyChange(game.spec, c.id, pg));
   };
   const kind = gm.kindOf(game.spec);
+  const byMoments = (gm.expand(game.spec).score as { by?: string } | undefined)?.by === "moments" && !Array.isArray(game.spec.stages);
   const top = p.row === "play" && kind === "draft" && states.some((c) => c.id === "draft" && c.on) ? <DraftWayPart gm={gm} spec={game.spec} pg={pg} onSpec={p.onSpec} person={p.nouns?.person ?? "castaway"} /> : null;
   return (
     <ChangeLevel
@@ -2406,6 +2414,7 @@ function ChangeBody(p: { row: string; states: ChangeState[]; exclusive: boolean;
       botsWhy={botsOff}
       stage={p.stage}
       top={top}
+      after={p.row === "scoring" && byMoments ? <MomentPoints gm={gm} spec={game.spec} pg={pg} onSpec={p.onSpec} /> : null}
       onSpec={p.onSpec}
       onPick={pick}
       onSet={(c, id, v) => p.onSpec(gm.setControl(game.spec, c.id, id, v, pg))}

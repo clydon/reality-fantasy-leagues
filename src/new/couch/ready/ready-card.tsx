@@ -5,6 +5,7 @@ import { Shuffle, SlidersHorizontal } from "lucide-react";
 import { BusyBits, useHeld } from "../../ui/busy";
 import { Btn } from "../../ui/parts";
 import { Face } from "../../show/parts";
+import { FitName } from "../../ui/fit-line";
 import { Pictogram } from "../gallery-bold/icons";
 import { FOCUS, PICKED } from "../gallery-bold/parts";
 import type { FirstMove } from "@/lib/server/first-move";
@@ -47,6 +48,8 @@ export interface ReadyCardProps {
   onMove: (m: Moved | null) => void;
   /** Why it can't start, said in place of the tap's line. */
   off?: string | null;
+  /** With no move to make yet, what it waits for ("The cast isn't out yet"). */
+  wait?: string | null;
   onAnother?: (() => void) | null;
   onChange?: (() => void) | null;
 }
@@ -82,6 +85,13 @@ export function ReadyCard(p: ReadyCardProps) {
       <h3 id={`ready-${p.id}`} className="text-balance text-num-lead font-extrabold leading-[1.08] tracking-[-0.01em]">
         {p.question}
       </h3>
+      {/* What the tap does, said before it and over the faces, so a cast of twenty-four doesn't push it off a small phone. */}
+      {ask && !p.off && (
+        <p data-ready-how role="status" className="mt-1.5 text-body font-bold leading-snug">
+          {p.busy ? "Starting your game…" : !several ? "Tap one and it’s started." : left === n ? `Tap ${n}.` : left > 0 ? `${left} more.` : ask.kind === "team" ? "That’s your team." : "That’s your picks."}
+          {!p.busy && ask.kind === "team" && ask.starts > 0 && left > 0 ? <span className="font-medium text-muted-foreground"> The first {ask.starts} play first.</span> : null}
+        </p>
+      )}
       {faces.length > 0 && (
         <div role="group" aria-label={p.question} className={`mt-3.5 grid ${faces.length > 12 ? "grid-cols-5" : "grid-cols-4"} gap-x-2 gap-y-2.5`}>
           {faces.map((c) => {
@@ -116,7 +126,9 @@ export function ReadyCard(p: ReadyCardProps) {
                     </b>
                   )}
                 </span>
-                <span className="w-full truncate text-body-small font-semibold leading-tight">{c.first}</span>
+                <span className="w-full text-body-small font-semibold leading-tight">
+                  <FitName px={14}>{c.first}</FitName>
+                </span>
                 {ask?.kind === "team" && typeof c.points === "number" && <span className="type-num -mt-0.5 text-detail text-muted-foreground">{pts(c.points)}</span>}
               </button>
             );
@@ -148,24 +160,11 @@ export function ReadyCard(p: ReadyCardProps) {
         </div>
       )}
 
-      {/* What the tap does, said before it; there's no second start after it. */}
-      <div data-ready-line role="status" className="mt-3.5 leading-snug">
-        {p.off ? (
-          <p className="text-body text-muted-foreground">{p.off}</p>
-        ) : p.busy ? (
-          <p className="text-body font-bold">Starting your game…</p>
-        ) : ask ? (
-          <>
-            <p className="text-body">
-              <b className="font-bold">{!several ? "Tap one and it’s started." : left === n ? `Tap ${n}.` : left > 0 ? `${left} more.` : "That’s your team."}</b>
-              {ask.kind === "team" && ask.starts > 0 && left > 0 ? <span className="text-muted-foreground"> The first {ask.starts} play first.</span> : null}
-            </p>
-            <p className="mt-0.5 text-body-small text-muted-foreground">
-              {p.name}: {p.line}
-            </p>
-          </>
-        ) : null}
-      </div>
+      {(p.off || ask || p.wait) && (
+        <p data-ready-line className="mt-3.5 text-body-small leading-snug text-muted-foreground">
+          {p.off ?? (ask ? `${p.name}: ${p.line}` : p.wait)}
+        </p>
+      )}
       {(several || !ask) && (
         <button
           type="button"
@@ -184,13 +183,13 @@ export function ReadyCard(p: ReadyCardProps) {
       {(p.onAnother || p.onChange) && (
         <div className="mt-4 flex gap-2">
           {p.onAnother && (
-            <Btn data-ready-another disabled={p.busy} onClick={p.onAnother} className="min-w-0 flex-1">
+            <Btn data-ready-another disabled={p.busy} onClick={p.onAnother} className="min-w-0 flex-1 max-[359px]:px-2 max-[359px]:text-body-small">
               <Shuffle className="size-[18px]" aria-hidden />
               Another game
             </Btn>
           )}
           {p.onChange && (
-            <Btn data-ready-change disabled={p.busy} onClick={p.onChange} className="min-w-0 flex-1">
+            <Btn data-ready-change disabled={p.busy} onClick={p.onChange} className="min-w-0 flex-1 max-[359px]:px-2 max-[359px]:text-body-small">
               <SlidersHorizontal className="size-[18px]" aria-hidden />
               Change it
             </Btn>

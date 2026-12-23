@@ -154,10 +154,12 @@ export function LeaguePage(p: LeagueProps) {
   // A stage's draft once an earlier stage has counted (the merge's draft): the game's Scores and Standings stay beside the Draft.
   const counted = !!drafting && p.g.plays.kind === "staged" && p.stageDone.length > 0;
   const tabs = drafting
-    ? [{ key: "mine" as TabKey, label: "Draft" }, ...(drafting.kind === "snake" ? [{ key: "board" as TabKey, label: "Board" }] : []), ...(counted ? [{ key: "scores" as TabKey, label: "Scores" }, { key: "standings" as TabKey, label: "Standings" }] : []), { key: "castaways" as TabKey, label: "Castaways" }]
+    ? [{ key: "mine" as TabKey, label: "Draft" }, ...(drafting.kind === "snake" ? [{ key: "board" as TabKey, label: "Board" }] : []), ...(counted ? [{ key: "scores" as TabKey, label: "Scores" }, { key: "standings" as TabKey, label: "Standings" }] : []), { key: "castaways" as TabKey, label: show.words.peopleTab }]
     : tabsOf(gl, wg)
         // Once over, Final is the final standings (the end card says the rest): no Standings tab beside it.
         .filter((t) => !(oneEp && t.key === "standings") && !(endCard && t.key === "standings"))
+        // The show's own word for its people: nobody's a castaway on a boat with a crew.
+        .map((t) => (t.key === "castaways" ? { ...t, label: show.words.peopleTab } : t))
         .map((t, i) => (final && i === 0 ? { ...t, label: "Final" } : oneEpBefore && t.key === "scores" ? { ...t, label: "Picks" } : before && t.key === "standings" ? { ...t, label: "Who's in" } : t));
   const [tab, setTabState] = useState<TabKey>(() => {
     if (typeof window === "undefined") return "mine";

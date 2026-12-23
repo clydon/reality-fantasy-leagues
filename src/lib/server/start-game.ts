@@ -154,6 +154,8 @@ export interface StartOptions {
   questions: StartQuestion[];
   /** How this show says someone's still in it ("aboard" a crew's boat, "in the race", else "in"): the ready game's question. */
   stillWord: string;
+  /** Whether people leave this show as it goes (its rulebook has a way out): a game about who's still in needs one. */
+  leaves: boolean;
   /** Others on the couch who watch it or play it (Tell the couch's line). */
   watchers: string[];
   /** Why nothing can start here, or null. */
@@ -526,6 +528,7 @@ export async function startOptions(
     noFit: ownPace ? null : noFitLine(fits, blocks, show),
     questions: asks.map((c) => ({ id: c.question.id, ask: c.question.ask, line: c.line, on: c.on, season: c.season })),
     stillWord: stillWord(blocks.premise),
+    leaves: (blocks.waysOut ?? []).some((w) => w.means === "out"),
     watchers,
     blocked,
     sport: sportLeague ? { league: sportLeague, playoffs: sportPlayoffs } : null,

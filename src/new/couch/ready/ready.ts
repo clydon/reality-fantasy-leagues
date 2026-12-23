@@ -63,6 +63,9 @@ export function sharedDraft(gm: GM, spec: Spec, base: Base): Spec {
   return { ...spec, get: { ...(s.get as Record<string, unknown>), own: "shared", order: "blind", ...(each ? { each } : {}) } } as Spec;
 }
 
+/** The kinds about who goes home, or who lasts: nothing to say on a show nobody leaves. */
+const LEAVING = new Set(["pool", "outlast", "coop", "hat", "bank", "majority", "sheet", "traitors", "confidence"]);
+
 export interface Ready {
   base: Base;
   bots: number;
@@ -70,13 +73,15 @@ export interface Ready {
 
 /** The games to offer already made, best first: what plays here (with computer players where the couch is short of people), the couch's
  *  own kinds here last. */
-export function readyGames(bases: Base[], verdicts: Map<string, { state: string; bots?: number }>, playing: Set<string>, pg: PageFacts): Ready[] {
+export function readyGames(bases: Base[], verdicts: Map<string, { state: string; bots?: number }>, playing: Set<string>, pg: PageFacts, leaves: boolean, left: number | null): Ready[] {
+  // Two episodes to go or fewer: the end is what's left to guess.
+  const order = left != null && left <= 2 ? [...ORDER].sort((a, b) => Number(b === "seasonpred") - Number(a === "seasonpred")) : ORDER;
   const byId = new Map(bases.map((b) => [b.id, b]));
   const out: Ready[] = [];
-  for (const id of ORDER) {
+  for (const id of order) {
     const b = byId.get(id);
     const v = verdicts.get(id);
-    if (!b?.spec || !v) continue;
+    if (!b?.spec || !v || (!leaves && LEAVING.has(id))) continue;
     if (v.state === "plays") out.push({ base: b, bots: 0 });
     else if (v.state === "small" && v.bots && (pg.couch ?? 1) + v.bots <= 8) out.push({ base: b, bots: v.bots });
   }
@@ -85,8 +90,8 @@ export function readyGames(bases: Base[], verdicts: Map<string, { state: string;
 }
 
 /** Why this one, in a few words: how it feels to play, which is how the wall sorts them too (by feel). `couch`: how many of you. */
-export function whyWords(id: string, couch: number): string {
-  if (WHY[id]) return WHY[id];
+export function whyWords(id: string, couch: number, ep: string): string {
+  if (WHY[id]) return WHY[id].replace(/episode/, ep);
   if (id === "coop") return couch > 1 ? `All ${couch} of you against the show` : "You against the show";
   return "Something new here";
 }
