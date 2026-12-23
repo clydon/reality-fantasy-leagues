@@ -1,7 +1,9 @@
 import type { SessionUser } from "./auth-helpers";
 import { pool } from "./db";
 import { switchOn } from "./guard";
-import { sportsProviders } from "./sports";
+import { easternDay } from "@/lib/game/tv-listings";
+import { keptPrefix, sportsProviders } from "./sports";
+import { keptDay } from "./sports/cache";
 import { SportsUnavailable, type SportsProvider } from "./sports/types";
 import { couchOnNow } from "./watch-along";
 
@@ -66,6 +68,14 @@ export async function watchingNow(user: SessionUser, couchId: string, providers:
       } catch (e) {
         if (!(e instanceof SportsUnavailable)) console.error("[watching-now] team names:", e);
       }
+  }
+  // A game no season here has (someone's own team's, watched from its page) goes by the league's own day, as someone's screen last read it.
+  for (const r of sports.filter((x) => !x.event_name)) {
+    for (const n of [0, -1]) {
+      const e = (await keptDay(r.league, easternDay(new Date(), n), { prefix: keptPrefix() }).catch(() => null))?.find((x) => x.id === r.game_id);
+      if (e) Object.assign(r, { event_name: e.name, teams: e.competitors.flatMap((c) => (c.team ? [{ id: c.team.id, name: c.team.name }] : [])) });
+      if (e) break;
+    }
   }
   const out: WatchingNow[] = [];
   const seen = new Set<string>();

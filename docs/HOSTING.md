@@ -542,6 +542,10 @@ Any other day phones ask only the app. The app logs one `[espn]` line when what 
   so a couch watching one game costs one invocation per 15 s per edge region, not one per phone. Nothing in Neon. A phone with two
   live games on the strip gets ~0.1 MB an NFL game (the whole summary would be ~100 MB).
 - The On TV row no longer reads the couch's teams' games (its sports cards moved to the strip).
+- **A day's scoreboard is kept to its next start (2026-12-22, branch `hub`)**, where it was an hour whatever started in it: at most one more
+  ask of ESPN a start time a league (every 3 minutes for a start that's late), for everyone. Channels (docs/PLAN-hub.md slice 4) asks the same
+  reads as the strip and the league cards, the schedule nine days on instead of seven, the scores someone's asked for once a minute while
+  one's on (kept a minute at the edge), and no longer `/api/sports/results`.
 
 **A league's page, This week (docs/PLAN-sports-couch.md B1, 2026-11-22, live 2026-11-22, 56127b49)** asks ESPN nothing
 new: it reads the team schedules a team's sheet already reads.

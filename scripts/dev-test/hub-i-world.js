@@ -24,6 +24,12 @@
 //   R3  D3's evening, riley just into a season alex finished in September.   S3  alex on a couch alone, four episodes into Survivor 28 (2014:
 //   its episodes and poster from .ui-atlas/hub-j/old.json, TVmaze's).   F4  F3 with alex behind the front on Survivor, twelve on it.
 //
+//   Slice 4 (the real page's sport): in every stage whose number is 3 or 4, but D3, E3, R3 and S3, alex and riley follow the Patriots, riley is
+//   watching their game at G3, and the couch has the league's marks as its own team pictures (the user's rule for local frames; ESPN's,
+//   downloaded once into .ui-atlas/real-pictures/, never committed). The games are the real ones as they stood that minute: espn-at.js, which
+//   the dev server reads as its sports. --teams=<who>:<league>:<ESPN id>[,...] follows others instead (alex:basketball/nba:2); --leagues=<who>:<league>
+//   follows a league alone; --holds=no: alex holds no scores; --now: the clock is the real one (a stage dated tonight, D3).
+//
 //   node scripts/dev-test/hub-i-world.js up --stage=A [--backup=<folder>]     (writes .ui-atlas/hub-i/world.json and clock.json)
 //        [--photos=riley:sun-middle,casey:dark-middle]    their uploaded pictures, from hub-i-photos.py (everyone else keeps their animal)
 //   GYS_CLOCK_FILE=.ui-atlas/hub-i/clock.json NODE_OPTIONS="--require $PWD/scripts/dev-test/fake-clock.cjs" npx next dev -p 3035
@@ -212,7 +218,7 @@ STAGES.F4 = {
 const STAGE = arg("stage", "A");
 fs.mkdirSync(DIR, { recursive: true });
 if (args[0] === "up" && STAGES[STAGE]) {
-  fs.writeFileSync(CLOCK, JSON.stringify({ at: STAGES[STAGE].at, set: Date.now() }));
+  fs.writeFileSync(CLOCK, JSON.stringify({ at: args.includes("--now") ? new Date().toISOString() : STAGES[STAGE].at, set: Date.now() }));
   process.env.GYS_CLOCK_FILE = CLOCK;
   require("./fake-clock.cjs");
 }
@@ -234,10 +240,17 @@ function backup(folder) {
 }
 
 async function down(pool) {
-  await pool.query("DELETE FROM leagues WHERE slug LIKE 'zt-hi-%'");
+  await pool.query("DELETE FROM leagues WHERE slug LIKE 'zt-hi-%' OR couch_id IN (SELECT id FROM couches WHERE created_by IN (SELECT id FROM \"user\" WHERE username LIKE 'zt\\_hi\\_%'))");
+  // (And the seasons a game started here made, a team's or a league's, with the facts kept of their games that no other season has.)
+  await pool.query(`DELETE FROM sports_events f USING season_events e JOIN show_seasons ss ON ss.id = e.season_id JOIN shows s ON s.id = ss.show_id JOIN "user" u ON u.id = s.created_by
+     WHERE u.username LIKE 'zt\\_hi\\_%' AND f.league = e.league AND f.event_id = e.event_id
+       AND NOT EXISTS (SELECT 1 FROM season_events o JOIN show_seasons os ON os.id = o.season_id JOIN shows x ON x.id = os.show_id LEFT JOIN "user" v ON v.id = x.created_by
+                        WHERE o.league = f.league AND o.event_id = f.event_id AND v.username NOT LIKE 'zt\\_hi\\_%')`);
+  await pool.query("DELETE FROM shows WHERE created_by IN (SELECT id FROM \"user\" WHERE username LIKE 'zt\\_hi\\_%')");
   await pool.query("DELETE FROM couches WHERE created_by IN (SELECT id FROM \"user\" WHERE username LIKE 'zt\\_hi\\_%')");
   await pool.query("DELETE FROM shows WHERE slug LIKE 'zt-hi-%'");
   await pool.query("DELETE FROM show_formats WHERE id LIKE 'made-zt-hi-%'");
+  await pool.query("DELETE FROM sports_cache WHERE key LIKE 'zt-tape:%'");
   await pool.query("DELETE FROM sports_events WHERE event_id IN ('401873040','401873063') AND provider = 'zt-hi'").catch(() => {});
   await pool.query("DELETE FROM \"user\" WHERE username LIKE 'zt\\_hi\\_%'");
 }
@@ -302,6 +315,46 @@ async function season(insert, from, key, by, now, titles) {
   return { key, showId, seasonId, rulebook: ss.rulebook_id ? rulebook : null, through, count, slug: `zt-hi-${key}`, name, number: n, cast, facts: kept, all: from("season_decisions").filter((d) => d.season_id === ss.id && d.status === "accepted" && d.episode_number <= count) };
 }
 
+/** Who follows which team, the couch's own pictures of their leagues' teams, and who's watching the first one's game that day. */
+async function sport(pool, { couchId, users, owner, follows, alone, watching, at }) {
+  const leagues = [...new Set([...follows, ...alone].map((f) => f[1]))];
+  const { compose, espnTeams } = require("../couch-team-pictures.js");
+  const get = async (url, file) => {
+    if (!fs.existsSync(file)) {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(`${url}: ${r.status}`);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+    }
+    return fs.readFileSync(file);
+  };
+  const site = (league) => `https://site.api.espn.com/apis/site/v2/sports/${league}`;
+  for (const league of leagues) {
+    const dir = path.join(".ui-atlas", "real-pictures", league.replace("/", "-"));
+    const list = JSON.parse(await get(`${site(league)}/teams?limit=1000`, path.join(dir, "teams.json"))).sports[0].leagues[0].teams.map((t) => t.team);
+    for (const [who, l, team] of follows.filter((f) => f[1] === league)) {
+      const t = list.find((x) => x.id === team);
+      const first = follows.find((f) => f[0] === who && f[1] === l)[2] === team;
+      await pool.query("INSERT INTO team_follows (user_id, league, team_id, name, short, abbreviation, color, my_team, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, '2026-09-10T12:00:00-04:00')", [users[who], l, team, t.displayName, t.shortDisplayName, t.abbreviation, t.color, first]);
+      await pool.query("INSERT INTO league_follows (user_id, league) VALUES ($1, $2) ON CONFLICT DO NOTHING", [users[who], l]);
+    }
+    for (const [who, l] of alone.filter((f) => f[1] === league)) await pool.query("INSERT INTO league_follows (user_id, league) VALUES ($1, $2) ON CONFLICT DO NOTHING", [users[who], l]);
+    if (args.includes("--no-marks")) continue;
+    const need = fs.existsSync(path.join(dir, "done")) ? [] : await espnTeams(league);
+    for (const t of need) fs.writeFileSync(path.join(dir, `${t.id}.webp`), await compose(await get(t.logo, path.join(dir, `${t.id}.logo`)), t.color));
+    fs.writeFileSync(path.join(dir, "done"), "");
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith(".webp"))) await pool.query("INSERT INTO couch_pictures (couch_id, key, picture, type, set_by, source) VALUES ($1, $2, $3, 'image/webp', $4, 'load') ON CONFLICT DO NOTHING", [couchId, `team:${league}:${f.slice(0, -5)}`, fs.readFileSync(path.join(dir, f)), owner]);
+  }
+  if (!watching || !follows.length) return null;
+  const [, league, team] = follows[0];
+  const day = new Date(at).toLocaleDateString("en-CA", { timeZone: "America/New_York" }).replace(/-/g, "");
+  const own = (await (await fetch(`${site(league)}/scoreboard?dates=${day}&limit=300`)).json()).events.find((e) => e.competitions[0].competitors.some((c) => c.team.id === team));
+  // (What's kept of that one game is from after this minute: it says it's over.)
+  if (own) await pool.query("DELETE FROM sports_events WHERE league = $1 AND event_id = $2 AND NOT EXISTS (SELECT 1 FROM season_events e WHERE e.league = $1 AND e.event_id = $2)", [league, own.id]);
+  if (own) await pool.query("INSERT INTO sports_watching (user_id, couch_id, league, game_id, created_at) VALUES ($1, $2, $3, $4, now() + interval '3 hours')", [users[watching], couchId, league, own.id]);
+  return own?.id ?? null;
+}
+
 const photo = (u) => (u && !/^(https?:|\/)/.test(u) ? `/${u}` : u);
 
 /** A game on Survivor 51 between these people, played by the demo builder's sensible players on the season's own results. */
@@ -336,7 +389,7 @@ async function up(pool, stage) {
   await down(pool);
   const root = path.join(os.homedir(), "reality-fantasy-leagues", "backups");
   const from = backup(arg("backup", path.join(root, "prod-2026-12-20")));
-  const now = Date.parse(S1.at);
+  const now = args.includes("--now") ? Date.now() : Date.parse(S1.at);
   const fill = path.join(".ui-atlas", "ti", "s51-fill.json");
   const titles = { [S]: fs.existsSync(fill) ? JSON.parse(fs.readFileSync(fill, "utf8")).titles : {} };
   const insert = inserter(pool);
@@ -439,7 +492,12 @@ async function up(pool, stage) {
     await row("401873063", "San Francisco 49ers at Dallas Cowboys", "2026-11-15T21:25:00Z", "in", [{ id: "6", home: true, name: "Dallas Cowboys", score: 0, winner: false, abbreviation: "DAL" }, { id: "25", home: false, name: "San Francisco 49ers", score: 0, winner: false, abbreviation: "SF" }]);
     await pool.query("INSERT INTO sports_watching (user_id, couch_id, league, game_id, created_at) VALUES ($1, $2, 'football/nfl', '401873063', now() + interval '1 hour')", [users[S1.sport.watching], couchId]);
   }
-  const out = { stage, at: S1.at, couchId, users, leagues, seasons: Object.fromEntries(Object.values(seasons).map((s) => [s.key, { seasonId: s.seasonId, through: s.through, count: s.count }])), fans: S1.fans ?? S1.sport?.fans ?? (/[34]$/.test(stage) && !["D3", "E3", "R3", "S3"].includes(stage) ? ["alex", "riley"] : []), watchingTeam: S1.team ?? null };
+  const fans = S1.fans ?? S1.sport?.fans ?? (/[34]$/.test(stage) && !["D3", "E3", "R3", "S3"].includes(stage) ? ["alex", "riley"] : []);
+  const follows = arg("teams", "") ? arg("teams", "").split(",").map((x) => x.split(":")) : S1.sport ? [] : fans.map((w) => [w, "football/nfl", "17"]);
+  const alone = arg("leagues", "").split(",").filter(Boolean).map((x) => x.split(":"));
+  const own = await sport(pool, { couchId, users, owner, follows, alone, watching: S1.team, at: now });
+  if (arg("holds", "yes") === "no") await pool.query("UPDATE user_settings SET sports_hidden = false WHERE user_id = $1", [owner]);
+  const out = { stage, at: S1.at, couchId, users, leagues, seasons: Object.fromEntries(Object.values(seasons).map((s) => [s.key, { seasonId: s.seasonId, through: s.through, count: s.count }])), fans, game: own, watchingTeam: S1.team ?? null };
   fs.writeFileSync(path.join(DIR, "world.json"), JSON.stringify(out, null, 2));
   return out;
 }

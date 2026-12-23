@@ -4,9 +4,11 @@
 // top, in the same place on every channel: the picture is set to it, never it to the picture. (The person standing in front of the name is
 // slice 6: until then every name is in front, whole.)
 import { memo, useEffect, type CSSProperties, type ReactNode } from "react";
-import type { Channel, Watch } from "@/lib/hub/channels";
+import { isShow, type Chan, type Watch } from "@/lib/hub/channels";
+import { versusLines, type SportChannel } from "@/lib/hub/sports";
 import { colourField } from "../../sports/team-field";
 import { Fit, measureAhead, nameLines, phoneSize, sized } from "./parts";
+import { Bands, Fields, SportLight } from "./team-picture";
 
 /** The stage's height, under the phone's own bar. */
 const H = 640;
@@ -24,11 +26,14 @@ const hueOf = (id: string) => HUES[[...id].reduce((t, x) => t + x.charCodeAt(0),
 export const plainField = (id: string) => `linear-gradient(155deg, ${colourField(hueOf(id), "lit")}, ${colourField(hueOf(id), "rest")} 78%)`;
 
 /** What the channel throws on the room: its poster, a few pixels of it, grown until it's only light. */
-export const Light = memo(function Light({ w, moved }: { w: Watch; moved: boolean }) {
+export const Light = memo(function Light({ c, moved }: { c: Chan; moved: boolean }) {
+  const w = isShow(c) ? c.w : null;
   return (
     <span aria-hidden className="pointer-events-none absolute inset-x-0 -bottom-[340px] top-[240px] -z-20 block overflow-hidden bg-[#06080c] [mask-image:linear-gradient(180deg,#000_60%,transparent)]">
-      <span key={w.id} className={`absolute inset-0 block ${moved ? "ch-fade" : ""}`}>
-        {w.poster || w.art ? (
+      <span key={c.id} className={`absolute inset-0 block ${moved ? "ch-fade" : ""}`}>
+        {!w ? (
+          !isShow(c) && <SportLight c={c} />
+        ) : w.poster || w.art ? (
           // eslint-disable-next-line @next/next/no-img-element -- the season's own poster, its smallest file
           <img src={sized(w.poster ?? w.art!.src, 92)} alt="" className="absolute -inset-10 h-[calc(100%+80px)] w-[calc(100%+80px)] max-w-none object-cover opacity-75 blur-[34px] brightness-[1.15] saturate-[1.7]" />
         ) : (
@@ -42,11 +47,11 @@ export const Light = memo(function Light({ w, moved }: { w: Watch; moved: boolea
 });
 
 /** The channels either side stand ready, so the next one is there the moment it's asked for. */
-export function Pictures({ row, i, dir }: { row: Channel[]; i: number; dir: number }) {
+export function Pictures({ row, i, dir }: { row: Chan[]; i: number; dir: number }) {
   return (
     <div className="absolute inset-x-0 top-0 -z-10 h-[calc(640px+env(safe-area-inset-top,0px))] overflow-hidden [mask-image:linear-gradient(180deg,#000_52%,transparent_92%)]">
       <div className="absolute inset-x-0 bottom-0 h-[640px]">
-        {row.map((c, n) => (Math.abs(n - i) <= 1 ? <Picture key={c.id} w={c.w} on={n === i} dir={dir} /> : null))}
+        {row.map((c, n) => (Math.abs(n - i) > 1 ? null : isShow(c) ? <Picture key={c.id} w={c.w} on={n === i} dir={dir} /> : <SportPicture key={c.id} c={c} on={n === i} dir={dir} />))}
       </div>
     </div>
   );
@@ -59,9 +64,25 @@ function nameOf(w: Watch, short: boolean) {
   return { the, lines, max: lines.length > 1 ? (short ? 58 : 84) : short ? 92 : 118 };
 }
 
+/** A sport's: a team's game as its name, both teams whole at any length; a league by its own. */
+const sportNameOf = (c: SportChannel, short: boolean) => (c.kind === "team" ? ((lines) => ({ lines, max: short ? (lines.length > 1 ? 44 : 52) : 64 }))(versusLines(c.match)) : { lines: nameLines(c.name).lines, max: short ? 92 : 118 });
+
+// The next picture comes in over the last, which stays whole under it: a fade through black is a flicker under a thumb.
+const over = (on: boolean) => ({ opacity: on ? 1 : 0, transition: on ? "opacity .24s ease" : "opacity 0s linear .26s", zIndex: on ? 2 : 1 }) as const;
+
+const SportPicture = memo(function SportPicture({ c, on, dir }: { c: SportChannel; on: boolean; dir: number }) {
+  const { lines, max } = sportNameOf(c, isShort());
+  return (
+    <span data-picture={on ? "on" : ""} className="ch-t absolute inset-0 block" style={over(on)}>
+      <span className="absolute inset-x-0 bottom-0 -top-[env(safe-area-inset-top,0px)] block">{c.kind === "team" ? <Fields c={c} short={isShort()} /> : <Bands c={c} short={isShort()} />}</span>
+      <span className={`block ${on && dir ? "ch-in" : ""}`} style={{ "--ch-dx": `${dir * 24}px` } as CSSProperties}>
+        <Name the={null} lines={lines} max={max} />
+      </span>
+    </span>
+  );
+});
+
 const Picture = memo(function Picture({ w, on, dir }: { w: Watch; on: boolean; dir: number }) {
-  // The next picture comes in over the last, which stays whole under it: a fade through black is a flicker under a thumb.
-  const over = { opacity: on ? 1 : 0, transition: on ? "opacity .24s ease" : "opacity 0s linear .26s", zIndex: on ? 2 : 1 } as const;
   const short = isShort();
   const { the, lines, max } = nameOf(w, short);
   // How far down the name reaches, near enough: the picture starts its faces under it.
@@ -71,7 +92,7 @@ const Picture = memo(function Picture({ w, on, dir }: { w: Watch; on: boolean; d
   const name = <Name the={the} lines={lines} max={max} />;
   const wide = !w.old && !!w.art;
   return (
-    <span data-picture={on ? "on" : ""} data-art-scope={on || undefined} className="ch-t absolute inset-0 block" style={over}>
+    <span data-picture={on ? "on" : ""} data-art-scope={on || undefined} className="ch-t absolute inset-0 block" style={over(on)}>
       {/* Its own colours above a picture that starts lower down, so there's no edge. */}
       {(wide || w.poster) && (
         // eslint-disable-next-line @next/next/no-img-element -- the picture's smallest file
@@ -126,14 +147,14 @@ function Name({ the, lines, max }: { the: string | null; lines: string[]; max: n
 }
 
 /** The row's names measured once the page has gone quiet, so tuning to one lays nothing out. */
-export function useNamesAhead(row: Channel[], stage: { current: HTMLElement | null }) {
-  const names = row.map((c) => c.w.name + c.w.full).join();
+export function useNamesAhead(row: Chan[], stage: { current: HTMLElement | null }) {
+  const names = row.map((c) => (isShow(c) ? c.w.name + c.w.full : c.full)).join();
   useEffect(() => {
     let off = false;
     const t = setTimeout(() => {
       void document.fonts?.ready.then(() => {
         const like = off ? null : stage.current?.querySelector<HTMLElement>("[data-picture] [data-fit]");
-        if (like) measureAhead(like, row.flatMap((c) => ((n) => n.lines.map((words) => ({ words, max: n.max })))(nameOf(c.w, isShort()))));
+        if (like) measureAhead(like, row.flatMap((c) => ((n) => n.lines.map((words) => ({ words, max: n.max })))(isShow(c) ? nameOf(c.w, isShort()) : sportNameOf(c, isShort()))));
       });
     }, 900);
     return () => {
@@ -147,14 +168,14 @@ export function useNamesAhead(row: Channel[], stage: { current: HTMLElement | nu
 const asked = new Set<string>();
 /** The rest of the row's pictures, brought in while a thumb is on it (nearest first), so the one it stops on is there. Nothing's asked for
  *  before then: most visits never leave the first channel. */
-export function usePicturesAhead(row: Channel[], i: number, on: boolean) {
+export function usePicturesAhead(row: Chan[], i: number, on: boolean) {
   useEffect(() => {
     if (!on) return;
     let off = false;
     const near = row.map((c, n) => ({ c, d: Math.abs(n - i) })).sort((a, b) => a.d - b.d);
     void (async () => {
       for (const { c } of near) {
-        const src = c.w.old ? c.w.poster : (c.w.art?.src ?? c.w.poster);
+        const src = !isShow(c) ? null : c.w.old ? c.w.poster : (c.w.art?.src ?? c.w.poster);
         if (off) return;
         if (!src || asked.has(src)) continue;
         asked.add(src);

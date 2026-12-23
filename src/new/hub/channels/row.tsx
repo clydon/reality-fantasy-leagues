@@ -5,16 +5,17 @@
 // of finished ones. The row scrolls by itself (the browser's own scrolling): nothing here is drawn while it moves but the lit edge.
 import { memo, useCallback, useEffect, useRef } from "react";
 import { Plus } from "lucide-react";
-import type { Channel, Person, Watch } from "@/lib/hub/channels";
+import { isShow, type Chan, type Person, type Watch } from "@/lib/hub/channels";
 import { names } from "@/lib/hub/words";
 import { openWatching } from "../../watching/sheets";
 import { EASE, Face, sized, useSince } from "./parts";
 import { plainField } from "./stage";
+import { SportPoster } from "./team-picture";
 
 const TILE = 78;
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function Row({ row, here, finished, i, go, enter, onShelf, onThumb }: { row: Channel[]; /** Who's in one of them now, by show. */ here: Map<string, Person[]>; finished: Watch[]; i: number; go: (id: string, by: "tap" | "thumb") => void; /** The poster that's lit already: a second tap goes in. */ enter: () => void; onShelf: () => void; onThumb: () => void }) {
+export function Row({ row, here, finished, i, go, enter, onShelf, onThumb }: { row: Chan[]; /** Who's in one of them now, by show. */ here: Map<string, Person[]>; finished: Watch[]; i: number; go: (id: string, by: "tap" | "thumb") => void; /** The poster that's lit already: a second tap goes in. */ enter: () => void; onShelf: () => void; onThumb: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const thumb = useRef(false);
   const rest = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -105,13 +106,14 @@ export function Poster({ w, dim = 0 }: { w: Watch; dim?: number }) {
   );
 }
 
-const Tile = memo(function Tile({ c, here, on, gap, onTile }: { c: Channel; here?: Person[]; on: boolean; gap: boolean; onTile: (id: string) => void }) {
+const Tile = memo(function Tile({ c, here, on, gap, onTile }: { c: Chan; here?: Person[]; on: boolean; gap: boolean; onTile: (id: string) => void }) {
   const { step, arrived, from } = useSince();
-  const w = c.w;
-  const was = c.hot ? from(c.hot.p.id, w.id) : null;
+  const w = isShow(c) ? c.w : null;
+  const was = c.hot && w ? from(c.hot.p.id, w.id) : null;
   const landed = !!c.hot && was != null && was !== c.hot.n;
-  const others = c.theirs ? w.who.slice(0, 2).map((x) => x.p) : [];
-  const faces = here?.length ? here.slice(0, 1) : c.hot ? [c.hot.p] : others;
+  const others = w && c.theirs ? w.who.slice(0, 2).map((x) => x.p) : [];
+  const watching = here ?? (isShow(c) ? undefined : c.watchers);
+  const faces = watching?.length ? watching.slice(0, 1) : c.hot ? [c.hot.p] : others;
   const due = !!c.act?.due && !c.live;
   return (
     <button
@@ -119,21 +121,21 @@ const Tile = memo(function Tile({ c, here, on, gap, onTile }: { c: Channel; here
       data-tile={c.id}
       data-lit={c.lit || undefined}
       aria-current={on || undefined}
-      aria-label={[w.full, c.tag, due && "your move", here?.length ? `${names(here)} in it` : c.hot ? `${c.hot.p.name} ${c.hot.verb} ${w.ep} ${c.hot.n}` : others.length > 0 && `${names(others)} on it`, on && "open it"].filter(Boolean).join(", ")}
+      aria-label={[isShow(c) ? c.w.full : c.kind === "team" ? c.full : c.name, c.tag, due && "your move", watching?.length ? (w ? `${names(watching)} in it` : `${names(watching)} watching`) : c.hot && w ? `${c.hot.p.name} ${c.hot.verb} ${w.ep} ${c.hot.n}` : others.length > 0 && `${names(others)} on it`, on && "open it"].filter(Boolean).join(", ")}
       // Come to by keyboard, it's brought whole into the row.
       onFocus={(e) => e.currentTarget.matches(":focus-visible") && e.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest" })}
       onClick={() => onTile(c.id)}
       className={`relative w-[70px] flex-none text-center ${gap ? "ml-3.5" : ""}`}
     >
       {/* On: it throws its light on the shelf. Standing by: dim. */}
-      {c.lit && w.poster && (
+      {c.lit && w?.poster && (
         // eslint-disable-next-line @next/next/no-img-element -- the poster's smallest file, as its light
         <img src={sized(w.poster, 92)} alt="" aria-hidden draggable={false} className="absolute inset-x-0 top-3 -z-10 h-[100px] w-full scale-x-110 object-cover opacity-90 blur-[13px] brightness-150 saturate-[1.9]" />
       )}
       <span className="ch-t relative block h-[98px] overflow-hidden rounded-[4px] bg-card" style={{ transform: on ? "translateY(-7px)" : "none", transition: `transform .3s ${EASE}` }}>
-        <Poster w={w} dim={c.lit || on ? 0 : 0.52} />
+        {isShow(c) ? <Poster w={c.w} dim={c.lit || on ? 0 : 0.52} /> : <SportPoster c={c} dim={c.lit || on ? 0 : 0.52} />}
         <span aria-hidden className={`ch-t absolute inset-x-0 top-0 h-[3px] bg-white ${on ? "" : "opacity-0"}`} style={{ transition: "opacity .2s" }} />
-        {arrived(w.id) && <span aria-hidden className="ch-t absolute inset-0 bg-white" style={{ opacity: step ? 0 : 0.4, transition: "opacity .45s ease" }} />}
+        {w && arrived(w.id) && <span aria-hidden className="ch-t absolute inset-0 bg-white" style={{ opacity: step ? 0 : 0.4, transition: "opacity .45s ease" }} />}
       </span>
       {(due || c.live) && !(due && on) && (
         <span aria-hidden className="absolute -right-1 -top-1 size-3.5">
@@ -145,7 +147,7 @@ const Tile = memo(function Tile({ c, here, on, gap, onTile }: { c: Channel; here
         <span className="ch-t absolute bottom-[21px] right-[-5px] flex" style={landed ? { transform: step ? "none" : "translate(-8px,-64px) scale(1.25)", opacity: step ? 1 : 0, transition: `transform .46s ${EASE}, opacity .2s ease` } : undefined}>
           {landed && step === 1 && <i aria-hidden className="ch-land absolute inset-0 rounded-full border-2 border-white" />}
           {faces.map((p, k) => (
-            <Face key={p.id} p={p} size={faces === others ? 26 : 31} live={!!here?.length} className={k ? "-ml-2" : ""} />
+            <Face key={p.id} p={p} size={faces === others ? 26 : 31} live={!!watching?.length} className={k ? "-ml-2" : ""} />
           ))}
         </span>
       )}

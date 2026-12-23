@@ -302,10 +302,11 @@ const PARTS = {
       check((await line.getAttribute("data-living")) === "news" && /Casey (just )?watched/.test(await line.innerText()) && (await line.locator("[data-ask]").count()) === 1, "it opens on what a friend just did, with Ask", await line.innerText());
       const top = await page.locator("[data-says]").evaluate((e) => e.getBoundingClientRect().top);
       await tune("the-traitors");
-      check((await line.getAttribute("data-living")) === "said" && /Casey: Victor[\s\S]*Fruitgate[\s\S]*Episode 8/.test(await line.innerText()), "the bar has said riley's seen it: the line is the last word, with its episode");
+      check((await line.getAttribute("data-living")) === "said" && /Casey: Victor and his Fruitgate[^\n]*… Episode 8$/.test((await line.innerText()).trim()), "the bar has said riley's seen it: the line is the last word, with its episode");
       check(!/feast|said something/i.test(await page.locator("[data-stage]").innerText()), "and nothing of what riley said past me");
       const said = await line.boundingBox();
-      check(said.height <= 61, "two lines of it stand in the line's own room", said.height);
+      const lines = await line.locator("[data-word]").evaluate((e) => Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)));
+      check(said.height <= 61 && lines === 2 && (await line.locator("[data-word] ~ *").count()) === 0, "two lines in all, cut at a word", [said.height, lines]);
       await shot(page, "line-said");
       await line.tap();
       await page.waitForURL(/tab=chat|\/chat/, { timeout: 60000 });
@@ -336,7 +337,8 @@ const PARTS = {
       const bare = (x) => (x && typeof x === "object" ? (x.talk ? { ...x, talk: { bits: [], waiting: [] } } : Array.isArray(x) ? x.map(bare) : x.parts ? { ...x, parts: bare(x.parts) } : x) : x);
       await page.route(/\/api\/(screen|couches)/, async (r) => {
         const res = await r.fetch();
-        await r.fulfill({ response: res, json: bare(await res.json()) });
+        // (A couch's team pictures are under its address too.)
+        await (/json/.test(res.headers()["content-type"] ?? "") ? r.fulfill({ response: res, json: bare(await res.json()) }) : r.fulfill({ response: res }));
       });
       await home(page);
       await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});

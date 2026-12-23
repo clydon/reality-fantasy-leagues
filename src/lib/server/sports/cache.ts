@@ -81,7 +81,10 @@ export function keepDay(events: SportsEvent[], date: string, now: number): Keep 
   if (events.some((e) => e.state === "in" || e.parts.some((p) => p.state === "in"))) return 3 * MIN;
   const past = date < easternDay(new Date(now), -1);
   if (past && events.every((e) => e.state === "post")) return 30 * DAY;
-  return HOUR;
+  // To the next one's start and no further: a day read ten minutes before tip-off said "to come" of a game most of an hour old, so a score
+  // someone asked for never came. One that should have begun and hasn't (a delay): a few minutes at a time.
+  const starts = events.filter((e) => e.state === "pre" && e.at && !e.called && !e.tbd).map((e) => Date.parse(e.at!) - now);
+  return starts.length ? Math.min(HOUR, Math.max(3 * MIN, Math.min(...starts) + MIN)) : HOUR;
 }
 
 /** How long a team's schedule is good for (see the top). */
@@ -96,6 +99,12 @@ export function keepMonth(events: SportsEvent[], month: string, now: number): Ke
   const [y, m] = month.split("-").map(Number);
   if (Date.UTC(y, m, 8) < now && events.every((e) => e.state === "post")) return 30 * DAY;
   return keepSchedule(events, now);
+}
+
+/** The last day's games of a league kept from anyone's asking, however old: for who plays who, never how it stands. Null: never asked. */
+export async function keptDay(league: string, date: string, opts: { providerId?: string; prefix?: string; db?: Queryable } = {}): Promise<SportsEvent[] | null> {
+  const { rows } = await (opts.db ?? pool).query("SELECT value FROM sports_cache WHERE key = $1", [`${opts.prefix ?? ""}${opts.providerId ?? "espn"}:events:${league}:${date}`]);
+  return (rows[0]?.value as SportsEvent[] | undefined) ?? null;
 }
 
 /**

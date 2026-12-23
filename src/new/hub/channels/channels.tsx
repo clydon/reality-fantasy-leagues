@@ -13,31 +13,36 @@
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { START_EARLY_MS } from "@/lib/game/watch-along";
-import { hubOf, lineOf, steady, stopsOf, type Act, type Asked, type Channel, type Hub, type Person, type Watch } from "@/lib/hub/channels";
-import { when } from "@/lib/hub/words";
+import { fullOf, hubOf, isShow, lineOf, nameOf, steady, stopsOf, type Act, type Asked, type Chan, type Channel, type Hub, type Person, type Watch } from "@/lib/hub/channels";
+import { cutAt, when } from "@/lib/hub/words";
 import type { Couch, CouchHub, Home, WatchPlan } from "../../data";
-import { plansApi, useSetPlans, useStepMark } from "../../data";
+import { plansApi, useSetPlans, useSetWatching, useStepMark } from "../../data";
 import { openCouchSheet } from "../../couch/couch-sheets";
 import { openStartGame } from "../../couch/start-game";
 import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
 import { useMe } from "../../session";
 import { useOpenTogether } from "../../show/watch-along";
-import { gameDoor, toTheMove } from "../../sports/sheets";
+import { useOpenSportLive } from "../../sports/live-view";
 import { usePracticeShows } from "../../tour/practice-shows";
 import { startTuneIn } from "../../tune-in";
 import { Wordmark } from "../../ui/bars";
 import { BusyBits, failWords, useAction } from "../../ui/busy";
 import { toast } from "../../ui/toast";
+import { hourOf } from "../../clock";
 import { useMinute } from "../guide";
-import { moveHref } from "../move-href";
 import { NotesBell } from "../notes";
 import "./channels.css";
 import { EASE, Face, Faces, Fit, inTwo, sized, SinceProvider, Steps, useSince } from "./parts";
 import { Row } from "./row";
+import { Enter, hrefOf } from "./enter";
+import { LeagueLines } from "./league-line";
 import { ShelfSheet, WhoSheet } from "./sheets";
+import { useSports } from "./sports";
 import { isShort, Light, Pictures, useNamesAhead, usePicturesAhead } from "./stage";
 import { AskPill, AskSheet, askKey, LockedFace, placeOf, SmallGif, type Asking } from "./talk";
+import { SportSays } from "./team";
+import { BandLinks, SportPoster } from "./team-picture";
 import { Under } from "./under";
 
 /** Where I was in the row, while the app's open: back from a show lands on the channel I left by, its posters where they were. Gone after
@@ -47,18 +52,27 @@ const AFRESH_MS = 20 * 60_000;
 /** Who's been asked about what, while the app's open. */
 let askedNow: ReadonlySet<string> = new Set();
 
-/** Whether there's anything to put on: with no show anyone watches, today's Home says how to start (screens/home.tsx). */
+/** Whether there's anything to put on: with no show anyone watches and no sport of mine, today's Home says how to start (screens/home.tsx). */
 export const hasChannels = (home: Home, couch: Couch | null) => {
   const on = new Set((couch?.members ?? []).flatMap((m) => Object.keys(m.at ?? {})));
-  return home.shows.some((s) => s.show.kind !== "sport") || home.couchShows.some((s) => s.show.kind !== "sport" && on.has(s.seasonId));
+  return home.sports === true || home.shows.some((s) => s.show.kind !== "sport") || home.couchShows.some((s) => s.show.kind !== "sport" && on.has(s.seasonId));
 };
 
-export function Channels({ home: read, couch, hub, onProfile }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; onProfile: () => void }) {
+/** How long a phone that's never been here waits for my sport before the page goes up without it: it can hold what the page opens on. */
+const SPORT_MS = 1500;
+
+/** What it's all of, worked out apart from the page that shows it: a thumb on the row draws that page again, and none of this. */
+export function Channels({ home: read, couch, hub, onProfile, onNone }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; onProfile: () => void; /** There's nothing to put on after all (a sport out of season, no show). */ onNone: () => void }) {
   // With what the first-time tour's practice added, for the tour alone (tour/practice-shows.ts).
   const practice = usePracticeShows();
   const home = useMemo(() => (practice.length ? { ...read, shows: [...read.shows, ...practice] } : read), [read, practice]);
   const now = useMinute();
-  const h = useMemo(() => hubOf(home, couch, hub, now), [home, couch, hub, now]);
+  const { sports, ready } = useSports(home, couch, now);
+  const h = useMemo(() => hubOf(home, couch, hub, now, sports), [home, couch, hub, now, sports]);
+  return <Page h={h} home={home} couch={couch} hub={hub} ready={ready} onProfile={onProfile} onNone={onNone} />;
+}
+
+const Page = memo(function Page({ h, home, couch, hub, ready, onProfile, onNone }: { h: Hub; home: Home; couch: Couch | null; hub: CouchHub | undefined; /** My sport's reads are in, or aren't coming. */ ready: boolean; onProfile: () => void; onNone: () => void }) {
   // Null: untouched, on what can't wait, wherever that is once the server has answered. Touched, it stays: so does the row's order.
   const [sel, setSel] = useState<{ id: string | null; dir: number; order: string[] | null }>(() => ({ ...left, dir: 0 }));
   const row = useMemo(() => steady(h.row, sel.order), [h.row, sel.order]);
@@ -72,11 +86,31 @@ export function Channels({ home: read, couch, hub, onProfile }: { home: Home; co
   const dir = sel.dir || (on?.id !== opened ? 1 : 0);
   const rowRef = useRef(row);
   const into = useRef(c?.id);
+  const intoChan = useRef(c);
   useEffect(() => {
     rowRef.current = row;
     into.current = c?.id;
+    intoChan.current = c;
     left = { id: sel.id, order: sel.order };
   });
+  // My sport's reads are kept on the phone too, so this is a first visit's: the page waits a moment for them, then goes up without, and
+  // stays on what it opened on when they come.
+  const [waited, setWaited] = useState(ready);
+  if (ready && !waited) setWaited(true);
+  useEffect(() => {
+    if (waited || ready) return;
+    const t = setTimeout(() => {
+      setSel((s) => (s.order ? s : { id: rowRef.current[0]?.id ?? null, dir: 0, order: rowRef.current.map((x) => x.id) }));
+      setWaited(true);
+    }, SPORT_MS);
+    return () => clearTimeout(t);
+  }, [ready, waited]);
+  const empty = (waited || ready) && !c;
+  useEffect(() => {
+    if (empty) onNone();
+  }, [empty, onNone]);
+  /** The page stays where it is, whatever what's tapped changes: a score shown can make it no longer what can't wait. */
+  const hold = useCallback(() => setSel((s) => (s.order ? s : { id: into.current ?? null, dir: 0, order: rowRef.current.map((x) => x.id) })), []);
   const go = useCallback((id: string) => {
     const order = rowRef.current.map((x) => x.id);
     setSel((s) => {
@@ -90,6 +124,8 @@ export function Channels({ home: read, couch, hub, onProfile }: { home: Home; co
   const stage = useRef<HTMLElement>(null);
   /** Into the show: the app's own tune in, from this picture (tune-in.tsx); where it can't run, the plain way. */
   const enter = useCallback(() => {
+    const at = intoChan.current;
+    if (at && !isShow(at)) return nav.push(hrefOf(at));
     const id = into.current;
     const picture = stage.current?.querySelector<HTMLElement>('[data-picture="on"]');
     if (id && !(picture && startTuneIn(paths.show(id), picture))) nav.push(paths.show(id), { channel: true });
@@ -116,29 +152,34 @@ export function Channels({ home: read, couch, hub, onProfile }: { home: Home; co
     for (const x of h.here) if (x.w) by.set(x.w.id, [...(by.get(x.w.id) ?? []), x.p]);
     return by;
   }, [h.here]);
-  if (!c || !on) return null;
+  if (!waited && !ready) return <ChannelsLoading />;
+  if (!c || !on) return <ChannelsLoading />;
   return (
     <SinceProvider h={h}>
-      <div data-channels={on.w.name}>
-        <section ref={stage} data-stage aria-label={on.w.full} className="dark relative isolate flex h-[calc(100svh-46px)] min-h-[600px] flex-col justify-end text-white">
-          <Light w={on.w} moved={!!dir} />
+      <div data-channels={nameOf(on)}>
+        <section ref={stage} data-stage aria-label={fullOf(on)} className="dark relative isolate flex h-[calc(100svh-46px)] min-h-[600px] flex-col justify-end text-white">
+          <Light c={on} moved={!!dir} />
           <Pictures row={row} i={shown} dir={dir} />
           <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_30%,rgba(6,8,12,.5)_52%,rgba(6,8,12,.7)_70%,rgba(6,8,12,.46)_100%)]" />
           <Top you={h.you} couch={couch} due={h.dueCount} yellow={!!on.act?.due} onProfile={onProfile} onStart={onStart} />
-          <Enter c={on} enter={enter} className="absolute inset-x-0 top-[88px] h-[42%]" />
-          <h1 className="sr-only">{on.w.full}</h1>
+          {on.kind === "league" && on.games.length ? <BandLinks c={on} short={isShort()} /> : <Enter c={on} enter={enter} className="absolute inset-x-0 top-[88px] h-[42%]" />}
+          <h1 className="sr-only">{fullOf(on)}</h1>
           {/* Heard when the channel changes, never as Home opens. */}
           <p role="status" className="sr-only">
-            {dir ? [on.w.full, on.head, on.act?.title].filter(Boolean).join(". ") : ""}
+            {dir ? [fullOf(on), on.kind === "team" && on.match.moment === "pre" && !on.match.tbd && hourOf(on.match.at), on.head, on.act?.title].filter(Boolean).join(". ") : ""}
           </p>
           <div key={on.id} data-channel={on.id} className={`pointer-events-none relative [&_a]:pointer-events-auto [&_button]:pointer-events-auto ${dir ? "ch-in" : ""}`} style={{ "--ch-dx": `${dir * 26}px` } as CSSProperties}>
             <span aria-hidden className="ch-shade absolute inset-x-0 -top-14 bottom-0 -z-10 bg-[linear-gradient(180deg,transparent,rgba(6,8,12,.52)_34%)]" />
             <div className="px-4">
-              <div ref={says}>
-                <Says c={on} enter={enter} />
-                <Where h={h} c={on} open={setWho} stepped={stepped?.id === on.id ? stepped : null} />
-              </div>
-              <Do c={on} seen={seen} />
+              {isShow(on) ? (
+                <div ref={says}>
+                  <Says c={on} enter={enter} />
+                  <Where h={h} c={on} open={setWho} stepped={stepped?.id === on.id ? stepped : null} />
+                </div>
+              ) : (
+                <SportSays c={on} hold={hold} enter={enter} />
+              )}
+              <Do c={on} seen={seen} couchId={couchId} />
             </div>
             <Living h={h} c={on} go={go} asking={asking} opening={!dir} />
             {/* The next one's own I've seen it comes up under the thumb: a second tap of a double one isn't for it. */}
@@ -148,6 +189,7 @@ export function Channels({ home: read, couch, hub, onProfile }: { home: Home; co
         </section>
         {/* The page under the picture: the light still falls on it at night, and by day it's paper. */}
         <div data-under className="relative bg-background dark:bg-transparent">
+          <LeagueLines lines={h.leagues} waiting={!ready} />
           <Under home={home} couch={couch} hub={hub} h={h} onWho={setWho} asking={asking} />
         </div>
       </div>
@@ -156,7 +198,7 @@ export function Channels({ home: read, couch, hub, onProfile }: { home: Home; co
       <ShelfSheet watches={h.finished} now={h.now} open={shelf} onOpenChange={setShelf} />
     </SinceProvider>
   );
-}
+});
 
 /** My mark, moved from here. `from`: where my face steps from. */
 interface Stepped {
@@ -234,26 +276,6 @@ function useAfresh(again: () => void) {
   }, []);
 }
 
-/** Into the show, from anywhere on its picture: a link like any other (its page fetched as a finger comes down on it), the tune in its way. */
-function Enter({ c, enter, className, children }: { c: Channel; enter: () => void; className: string; children?: ReactNode }) {
-  return (
-    <NavLink
-      href={paths.show(c.id)}
-      data-enter
-      // The picture is the head line's link again, for a thumb: once in the tab order.
-      {...(children ? {} : { tabIndex: -1, "aria-hidden": true })}
-      onClick={(e) => {
-        if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        e.preventDefault();
-        enter();
-      }}
-      className={`focus-visible:outline-2 focus-visible:outline-white ${className}`}
-    >
-      {children}
-    </NavLink>
-  );
-}
-
 // ---------- the top, over the picture ----------
 
 const Top = memo(function Top({ you, couch, due, yellow, onProfile, onStart }: { you: Person; couch: Couch | null; due: number; /** The bar has the screen's yellow; else the count of what's due wears it, on every channel. */ yellow: boolean; onProfile: () => void; onStart: () => void }) {
@@ -323,7 +345,7 @@ export function ChannelsLoading() {
 // ---------- what the show says, who's where on it, the one thing to do ----------
 
 /** Whether my game's place was still to come when this channel was put up: its room stays held, so its landing moves nothing. */
-const useHeld = (c: Channel) => useState(c.waits)[0];
+const useHeld = (c: Chan) => useState(c.waits)[0];
 
 const Says = memo(function Says({ c, enter }: { c: Channel; enter: () => void }) {
   const held = useHeld(c) && !!c.act;
@@ -451,7 +473,7 @@ function Meter({ w }: { w: Watch }) {
 const SLANT = "[clip-path:polygon(0_0,100%_0,calc(100%_-_15px)_100%,0_100%)]";
 
 /** The one thing to do here: due, it's the screen's yellow; something to watch, join or start is glass. With neither, how my game stands. */
-const Do = memo(function Do({ c, seen: onSeen }: { c: Channel; seen: (w: Watch, n: number) => void }) {
+const Do = memo(function Do({ c, seen: onSeen, couchId }: { c: Chan; seen: (w: Watch, n: number) => void; couchId: string | null }) {
   const { done, step } = useSince();
   const held = useHeld(c);
   const first = useFirst(`do:${c.id}`);
@@ -459,8 +481,9 @@ const Do = memo(function Do({ c, seen: onSeen }: { c: Channel; seen: (w: Watch, 
   const [left, setLeft] = useState(false);
   const gone = left ? null : made;
   const a = c.act;
+  // A sport's own standing is on the fifth line: the bar here is its game's.
   if (!a)
-    return c.standing ? (
+    return c.standing && isShow(c) ? (
       <NavLink href={c.standing.href} data-standing className="nd-press mt-2.5 flex min-h-11 items-center gap-2.5 text-row">
         {c.standing.place && <span className="type-num text-num">{c.standing.place}</span>}
         <span className="min-w-0 flex-1 truncate">
@@ -473,6 +496,7 @@ const Do = memo(function Do({ c, seen: onSeen }: { c: Channel; seen: (w: Watch, 
       <span className={`block ${held ? "mt-2.5 h-11" : "h-1.5"}`} />
     );
   const seen = a.kind === "watch";
+  const bar = `nd-press absolute inset-y-0 left-0 isolate flex items-center gap-3 px-4 ${seen ? "right-[104px]" : "right-0"} ${a.due ? "text-chyron-foreground" : GOOD.has(a.kind) ? "text-good-foreground" : "text-white"} ${made ? (step ? "ch-rise" : "opacity-0") : ""}`;
   return (
     <span className="relative mt-3 block h-[70px]">
       {gone && (
@@ -483,18 +507,20 @@ const Do = memo(function Do({ c, seen: onSeen }: { c: Channel; seen: (w: Watch, 
           {doneWords(gone)}
         </span>
       )}
+      {c.kind === "team" && a.kind === "join" ? <WatchGame c={c} a={a} couchId={couchId} className={bar} /> : (
       <NavLink
         href={a.href}
         data-act={a.kind}
         // The first-time tour's moves and reveal steps light these (tour/steps.ts).
         data-status={a.kind === "move" ? "moves" : a.kind === "reveal" ? "reveal" : undefined}
-        className={`nd-press absolute inset-y-0 left-0 isolate flex items-center gap-3 px-4 ${seen ? "right-[104px]" : "right-0"} ${a.due ? "text-chyron-foreground" : GOOD.has(a.kind) ? "text-good-foreground" : "text-white"} ${made ? (step ? "ch-rise" : "opacity-0") : ""}`}
+        className={bar}
         aria-label={`${a.title}. ${a.line}`}
       >
         <Bar a={a} seen={seen} />
       </NavLink>
+      )}
       {/* Watched it already, on the TV, last night: on a show I play, its reveal, which asks first; on one I only watch, I step on here. */}
-      {a.kind === "watch" &&
+      {a.kind === "watch" && isShow(c) &&
         (a.seen ? (
           <NavLink href={a.seen} data-seen="reveal" data-status={a.results ? "reveal" : undefined} className={SEEN}>
             <Seen />
@@ -507,6 +533,27 @@ const Do = memo(function Do({ c, seen: onSeen }: { c: Channel; seen: (w: Watch, 
     </span>
   );
 });
+
+/** A team's game, watched along from here: its live view opens over Home, and the couch can see I'm in it (only while it's on). */
+function WatchGame({ c, a, couchId, className }: { c: Extract<Chan, { kind: "team" }>; a: Act; couchId: string | null; className: string }) {
+  const open = useOpenSportLive();
+  const setWatching = useSetWatching(couchId, c.league);
+  const watch = () => {
+    if (couchId && c.live) void setWatching(c.match.id, true).catch(() => {});
+    open(c.league, c.match.id);
+  };
+  return (
+    <button
+      type="button"
+      data-act="join"
+      aria-label={`${a.title}. ${a.line}`}
+      onClick={watch}
+      className={className}
+    >
+      <Bar a={a} seen={false} />
+    </button>
+  );
+}
 
 const SEEN = "nd-press absolute inset-y-0 right-0 isolate flex w-[112px] items-center justify-center pl-3 text-row font-bold leading-tight";
 const Seen = () => (
@@ -548,10 +595,12 @@ const doneWords = (move: string) => (/lineup/i.test(move) ? "Your lineup is set"
 
 // ---------- the one living line ----------
 
+/** About how many letters one line of it holds beside a face and an arrow. */
+const ONE_LINE = 36;
 const PILL = "nd-press relative z-10 flex h-11 flex-none items-center gap-1.5 rounded-full bg-white/[.18] px-4 text-row font-bold";
 
 /** The newest thing anyone did, always in the same place, with one way to answer it (lib/hub/channels.ts lineOf says which). */
-const Living = memo(function Living({ h, c, go, asking, opening }: { h: Hub; c: Channel; go: (id: string) => void; asking: Asking; /** The channel the page opened on: whatever's new is still on its way to it. */ opening: boolean }) {
+const Living = memo(function Living({ h, c, go, asking, opening }: { h: Hub; c: Chan; go: (id: string) => void; asking: Asking; /** The channel the page opened on: whatever's new is still on its way to it. */ opening: boolean }) {
   const x = lineOf(h, c);
   // Its room is what it was as the channel was put up: held while something may still come to it, closed on one with nothing to say. A line
   // that comes to a closed one waits till the channel's next on: nothing in the first view moves when a read lands.
@@ -585,13 +634,36 @@ const Living = memo(function Living({ h, c, go, asking, opening }: { h: Hub; c: 
       );
     case "sport":
       return line(
-        <span className="grid size-10 flex-none place-items-center">
-          <i aria-hidden className="size-3.5 rounded-full bg-chyron-line" />
-        </span>,
-        <NavLink href={toTheMove(gameDoor(moveHref(x.move, x.seasonId), x.seasonId, x.move.leagueId), x.move.kind)} data-also className={PILL}>
+        x.chan ? (
+          <span aria-hidden className="relative mr-2.5 h-[52px] w-[35px] flex-none">
+            <span className="absolute inset-0 overflow-hidden rounded-[3px] shadow-[0_3px_10px_rgba(0,0,0,.5)]">
+              <span className="absolute left-0 top-0 block h-[104px] w-[70px] origin-top-left scale-50">
+                <SportPoster c={x.chan} dim={0} />
+              </span>
+            </span>
+            <i className="absolute -right-1.5 -top-1 size-3.5 rounded-full border-[2.5px] border-[#0a0d13] bg-chyron-line" />
+          </span>
+        ) : (
+          <span className="grid size-10 flex-none place-items-center">
+            <i aria-hidden className="size-3.5 rounded-full bg-chyron-line" />
+          </span>
+        ),
+        <NavLink href={x.href} data-also className={PILL}>
           Do it
+        </NavLink>,
+        x.chan ? () => go(x.chan!.id) : undefined
+      );
+    case "game":
+      return (
+        <NavLink href={x.href} data-living="game" className="nd-press mt-1.5 flex min-h-[60px] items-center gap-3 px-4">
+          <span className="min-w-0 flex-1">
+            <Words title={x.title} under={x.under} />
+          </span>
+          <ChevronRight className="size-5 flex-none text-white/75" aria-hidden />
         </NavLink>
       );
+    case "fans":
+      return line(<Faces who={x.who} size={40} max={3} />, null);
     case "now":
       return line(
         <Faces who={x.who} size={38} max={3} live />,
@@ -608,7 +680,7 @@ const Living = memo(function Living({ h, c, go, asking, opening }: { h: Hub; c: 
         x.w && x.w.id !== c.id ? () => go(x.w!.id) : undefined
       );
     case "plan":
-      return line(<Faces who={x.plan.people.filter((p) => p.answer === "in").map((p) => ({ id: p.userId, name: p.name, you: p.userId === h.you.id }))} size={34} max={2} count={false} />, <JoinNight plan={x.plan} word={c.w.word} />);
+      return line(<Faces who={x.plan.people.filter((p) => p.answer === "in").map((p) => ({ id: p.userId, name: p.name, you: p.userId === h.you.id }))} size={34} max={2} count={false} />, <JoinNight plan={x.plan} word={isShow(c) ? c.w.word : "Episode"} />);
     case "news":
       // Another show's news wears that show: its poster behind their face, and a tap goes there.
       return line(
@@ -623,26 +695,30 @@ const Living = memo(function Living({ h, c, go, asking, opening }: { h: Hub; c: 
         x.news.open ? <AskPill a={x.news} asking={asking} className={PILL} /> : null,
         x.other ? () => go(x.news.w.id) : undefined
       );
-    case "said":
+    case "said": {
+      // Two lines in all, whatever was said: a short word over its episode; a longer one with its episode at its end, cut at a word (it's
+      // whole in the chat).
+      const long = !!x.said.text && x.said.p.name.length + x.said.text.length > ONE_LINE;
       return (
         <NavLink href={placeOf(x.said)} data-living="said" className="nd-press mt-1.5 flex min-h-[60px] items-center gap-3 px-4">
           <Face p={x.said.p} size={40} ring="none" />
           <span className="min-w-0 flex-1">
-            {/* Two lines of it fit the room every channel's line has. */}
-            <span className="line-clamp-2 text-row leading-tight text-pretty [overflow-wrap:anywhere]">
+            <span data-word={long ? "long" : "short"} className="line-clamp-2 text-row leading-tight text-pretty [overflow-wrap:anywhere]">
               {x.said.text ? (
                 <>
-                  <b className="font-bold">{x.said.p.name}:</b> {x.said.text}
+                  <b className="font-bold">{x.said.p.name}:</b> {cutAt(x.said.text, 2 * ONE_LINE - 6 - x.said.p.name.length - x.under.length)}
+                  {long && <span className="whitespace-nowrap text-body-small text-white/85"> {x.under}</span>}
                 </>
               ) : (
                 <b className="font-bold">{x.title}</b>
               )}
             </span>
-            <span className="block text-body-small text-white/85">{x.under}</span>
+            {!long && <span className="block text-body-small text-white/85">{x.under}</span>}
           </span>
           {x.said.gif ? <SmallGif x={x.said} /> : <ChevronRight className="size-5 flex-none text-white/75" aria-hidden />}
         </NavLink>
       );
+    }
     case "ahead":
       return line(<LockedFace p={x.ahead.p} />, null);
   }

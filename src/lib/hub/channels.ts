@@ -3,7 +3,7 @@
 // nothing they bring moves what's there. Pure (tests/hub-channels.test.js): src/new/hub/channels/ draws it.
 //
 // Spoilers: a mark is someone's who shares it (the home read leaves out the rest), and an episode past mine is a number and who, never what.
-// A sport has no channel of its own yet (slice 4): its due move is still said (`sportDue`).
+// A sport's channels, and each league's line, are ./sports.ts's: hubOf puts them in the row beside the shows', by the same rules.
 import { frameWindow, splitFrame } from "@/lib/art-frame";
 import { SETTLED_MS } from "@/lib/game/chat-fold";
 import { showWords } from "@/lib/game/show-words";
@@ -17,7 +17,9 @@ import { movesByDue, showOfMove } from "@/new/hub/next-show";
 import { paths } from "@/new/routes";
 import { draftRoomPage } from "@/new/show/draft-words";
 import { moveCard } from "@/new/show/moves";
+import { gameDoor, toTheMove } from "@/new/sports/door";
 import { readyQuestions } from "./questions";
+import { aboutOf, leagueLines, rankOf, sportChannels, startsAt, theTeam, type LeagueLine, type SportChannel, type Sports } from "./sports";
 import { agoOf, byWords, cap, DAY, finishedWords, HOUR, JUST, MIN, names, NOW_KINDS, outSince, shortDay, SOON, startsIn, when } from "./words";
 
 /** A season this long over before you got to it has no dates on it. */
@@ -108,12 +110,13 @@ export interface Ahead {
   count: number;
 }
 
-/** Someone's in something this minute: a show's episode, or a game (`w` null). */
+/** Someone's in something this minute: a show's episode, or a game (`w` null; `game`: which). */
 export interface Now {
   p: Person;
   what: string;
   w: Watch | null;
   n: number | null;
+  game: string | null;
 }
 
 /** The one thing to do on a channel. `due`: the screen's yellow. */
@@ -121,7 +124,8 @@ export type Act = { title: string; line: string; href: string; due: boolean } & 
   /** `at`: when it locks. */
   | { kind: "move"; soon: boolean; at: number | null }
   /** `end`: a season I played has just finished. */
-  | { kind: "reveal" | "final" | "draft" | "game" | "end" }
+  // `matchup`: a team's game to come, or a league's.
+  | { kind: "reveal" | "final" | "draft" | "game" | "end" | "matchup" }
   | { kind: "join" | "start"; faces: Person[] }
   /** `n`: the one to watch. `seen`: having seen it already. On a show I play, where that goes: its reveal, which asks first, and gets the
    *  results where there are none yet. On one I only watch it steps on the spot (null). `results`: they're in: never the loud thing, since
@@ -129,7 +133,9 @@ export type Act = { title: string; line: string; href: string; due: boolean } & 
   | { kind: "watch"; faces: Person[]; n: number; seen: string | null; results: boolean }
 );
 
+/** A show's channel. */
 export interface Channel {
+  kind: "show";
   id: string;
   w: Watch;
   /** What the show says, and under it how you're doing on it. */
@@ -155,6 +161,13 @@ export interface Channel {
   won: boolean;
 }
 
+/** One of the row: a show's, a team's, or a league's. */
+export type Chan = Channel | SportChannel;
+export const isShow = (c: Chan): c is Channel => c.kind === "show";
+/** Its whole name, and the short one: "Survivor 51", "Survivor"; "Jets at Patriots", "Patriots". */
+export const fullOf = (c: Chan) => (isShow(c) ? c.w.full : c.full);
+export const nameOf = (c: Chan) => (isShow(c) ? c.w.name : c.name);
+
 export interface Hub {
   now: number;
   you: Person;
@@ -162,14 +175,16 @@ export interface Hub {
   watches: Watch[];
   /** The channel it opens on, whatever the row's order became. */
   lead: string | null;
-  row: Channel[];
+  row: Chan[];
+  /** Each league of mine in one line, under the row. */
+  leagues: LeagueLine[];
   /** Seasons everyone's done with: the shelf at the row's end. */
   finished: Watch[];
   /** How many moves are due, everywhere. */
   dueCount: number;
-  /** The soonest on a show, and on a sport. */
-  due: { move: Move; w: Watch; title: string; by: string; href: string } | null;
-  sportDue: { move: Move; seasonId: string; title: string; by: string; at: number | null } | null;
+  /** The soonest on a show, and on a sport (`chan`: the channel it's on, or null while that isn't known). */
+  due: { move: Move; w: Watch; title: string; by: string; at: number | null; href: string } | null;
+  sportDue: { move: Move; title: string; by: string; at: number | null; href: string; chan: string | null } | null;
   news: News[];
   hot: News | null;
   here: Now[];
@@ -270,7 +285,8 @@ function seenBy(w: Watch, n: number, now: number): string {
 
 // ---------- the hub ----------
 
-export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined, now: number): Hub {
+/** `sports`: what the phone has of mine; null for someone with none, or while it's on its way. */
+export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined, now: number, sports: Sports | null = null): Hub {
   const members = couch?.members ?? [];
   const you: Person = { id: home.user.id, name: members.find((m) => m.userId === home.user.id)?.name ?? home.user.name, you: true };
   const all: { p: Person; at: Record<string, number>; moved: Record<string, string> }[] = [
@@ -292,6 +308,28 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
     return w ? [{ m, w }] : [];
   });
 
+  const here: Now[] = (hub?.watching ?? []).flatMap((x) => {
+    const p = person(x.userId);
+    if (!p || p.you) return [];
+    const w = of(x.seasonId);
+    const n = Number(/Ep (\d+)/.exec(x.what)?.[1]) || null;
+    return [w ? { p, what: `${w.name}${n ? `, ${w.word} ${n}` : ""}`, w, n, game: null } : { p, what: x.what, w: null, n: null, game: x.game ?? null }];
+  });
+
+  // ---- my sport's channels: a team's game, a league's, the move that's due on one, who's watching.
+  const onSport = moves.filter((m) => showOfMove(home, m)?.show.kind === "sport");
+  const saySport = (m: Move) => ({ title: moveCard(m, "", false).title.replace(/ · \+\d+$/, ""), by: byWords(m, now), href: sportHref(m, showOfMove(home, m)!.seasonId) });
+  const sport: SportChannel[] = !sports ? [] : sportChannels(sports, {
+    now, moves: onSport, say: saySport, here,
+    on: (m, match) => !!match && match.moment === "pre" && sports.plays.get(m.leagueId)?.events[0] === match.id,
+    hrefs: { matchup: paths.matchup, league: paths.league },
+    standing: (league) => {
+      // (Only one with a place in it: before that it says when it starts, in a show's words.)
+      const g = (hub?.games ?? []).find((y) => !y.archived && !y.ended && y.rank && y.fact && sports.plays.get(y.leagueId)?.league === league);
+      return g ? { name: aboutOf(g.name, true), fact: placeSentence(g) ?? "", href: paths.gamePage(g.seasonId, g.leagueId) } : null;
+    },
+  });
+
   // ---- which channel it opens on: what can't wait, each ranked in time. A show that's on, then the soonest of what's due, tonight's show
   // and one I haven't seen (the newest and the fewest behind first).
   const up: { id: string; rank: number }[] = [];
@@ -306,9 +344,16 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
     if (w.left > 0) add(now + 3 * DAY + w.left * HOUR - (fresh(w, now) ? DAY : 0));
     if (justOver(w, now)) add(now + 6 * DAY);
   }
+  for (const c of sport) {
+    const rank = rankOf(c, now);
+    if (rank != null) up.push({ id: c.id, rank });
+  }
   up.sort((a, b) => a.rank - b.rank);
-  // Nothing up: what starts next, a show I play on before one I only follow.
-  const next = yours.filter((w) => w.next?.at != null && w.next.at > now).sort((a, b) => Number(plays(b)) - Number(plays(a)) || a.next!.at! - b.next!.at!)[0];
+  // Nothing up: what starts next, a show I play on before one I only follow, or a team.
+  const next = [
+    ...yours.flatMap((w) => (w.next?.at != null && w.next.at > now ? [{ id: w.id, at: w.next.at, plays: plays(w) }] : [])),
+    ...sport.flatMap((c) => ((at) => (at != null ? [{ id: c.id, at, plays: false }] : []))(startsAt(c))),
+  ].sort((a, b) => Number(b.plays) - Number(a.plays) || a.at - b.at)[0];
   const lead = up[0]?.id ?? next?.id ?? null;
 
   // ---- who moved, the newest first; the one the page says first is somewhere else than what it opens on, where it can be.
@@ -325,14 +370,6 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
     .sort((a, b) => b.at - a.at);
   const warm = news.filter((n) => now - n.at < WARM);
   const hot = warm.find((n) => n.w.id !== lead && n.open) ?? warm.find((n) => n.w.id !== lead) ?? warm[0] ?? null;
-
-  const here: Now[] = (hub?.watching ?? []).flatMap((x) => {
-    const p = person(x.userId);
-    if (!p || p.you) return [];
-    const w = of(x.seasonId);
-    const n = Number(/Ep (\d+)/.exec(x.what)?.[1]) || null;
-    return [w ? { p, what: `${w.name}${n ? `, ${w.word} ${n}` : ""}`, w, n } : { p, what: x.what, w: null, n: null }];
-  });
 
   const bits: Said[] = (hub?.talk?.bits ?? []).flatMap((b) => {
     const [p, w] = [person(b.userId), of(b.seasonId)];
@@ -351,13 +388,16 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
   // order I took them up in, so a poster stays where I left it. By the home read alone: nothing the couch's brings moves one.
   const done = (w: Watch) => w.yours && w.over && w.left === 0 && w.id !== lead && w.id !== hot?.w.id && !justOver(w, now) && (w.who.every((x) => x.p.you || x.n >= w.out) || leftAlone(w, news, now));
   const lit = (w: Watch) => w.left > 0 || w.id === hot?.w.id || liveFor(w) || startsSoon(w, now) || due.some((x) => x.w.id === w.id) || !!w.home?.results?.reveal || !!w.home?.results?.final;
-  const mine = yours.filter((w) => !done(w)).sort((a, b) => Number(lit(b)) - Number(lit(a)) || (a.startedAt ?? 9e15) - (b.startedAt ?? 9e15) || a.name.localeCompare(b.name));
   const theirs = watches.filter((w) => !w.yours && w.who.length).sort((a, b) => b.who.length - a.who.length || (a.next?.at ?? 9e15) - (b.next?.at ?? 9e15) || a.name.localeCompare(b.name));
   const plans = (home.plans ?? []).filter((p) => p.couchId === couch?.id);
   const x: Ctx = { now, here, news, hot, due, games: (hub?.games ?? []).filter((g) => !g.archived), read: !!hub || !couch, plans, couch };
-  const chans = [...mine, ...theirs].map((w) => channelOf(w, x, lit(w)));
+  const mine = [
+    ...yours.filter((w) => !done(w)).map((w) => ({ c: channelOf(w, x, lit(w)) as Chan, calls: lit(w), since: w.startedAt, name: w.name })),
+    ...sport.map((c) => ({ c: c as Chan, calls: c.calls, since: c.since, name: c.name })),
+  ].sort((a, b) => Number(b.calls) - Number(a.calls) || (a.since ?? 9e15) - (b.since ?? 9e15) || a.name.localeCompare(b.name));
+  const chans = [...mine.map((m) => m.c), ...theirs.map((w) => channelOf(w, x, lit(w)))];
   const row = [...chans.filter((c) => c.id === lead), ...chans.filter((c) => c.id !== lead)];
-  const sport = moves.find((m) => showOfMove(home, m)?.show.kind === "sport");
+  const firstOn = onSport[0];
   return {
     now,
     you,
@@ -365,10 +405,11 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
     watches,
     lead: row[0]?.id ?? null,
     row,
+    leagues: sports ? leagueLines(sports, sport, now) : [],
     finished: yours.filter(done).sort((a, b) => (b.finishedAt ?? 0) - (a.finishedAt ?? 0)),
     dueCount: moves.length,
-    due: due[0] ? { move: due[0].m, w: due[0].w, title: cardOf(due[0].m, due[0].w).title, by: byWords(due[0].m, now), href: moveHref(due[0].m, due[0].w.id) } : null,
-    sportDue: sport ? { move: sport, seasonId: showOfMove(home, sport)!.seasonId, title: moveCard(sport, "", false).title, by: byWords(sport, now), at: time(sport.deadline) } : null,
+    due: due[0] ? { move: due[0].m, w: due[0].w, title: cardOf(due[0].m, due[0].w).title, by: byWords(due[0].m, now), at: time(due[0].m.deadline), href: moveHref(due[0].m, due[0].w.id) } : null,
+    sportDue: firstOn ? { move: firstOn, ...saySport(firstOn), at: time(firstOn.deadline), chan: sport.find((c) => c.moves.includes(firstOn))?.id ?? null } : null,
     news,
     hot,
     here,
@@ -382,6 +423,8 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
 
 /** "5 episodes", in the show's own word. */
 const eps = (w: Watch, n: number) => `${n} ${w.word.toLowerCase()}${n === 1 ? "" : "s"}`;
+/** A move on a sport opens its game's page, not the season it's filed under. */
+const sportHref = (m: Move, seasonId: string) => toTheMove(gameDoor(moveHref(m, seasonId), seasonId, m.leagueId), m.kind);
 const cardOf = (m: Move, w: Watch) => moveCard(m, w.id, false, false, w.word);
 
 interface Ctx {
@@ -503,6 +546,7 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
     : w.out ? "Up to date"
     : "Soon";
   return {
+    kind: "show",
     id: w.id,
     w,
     head,
@@ -586,7 +630,11 @@ export function stopsOf(w: Watch, here: Now[], now: number): Stop[] {
 
 export type Line = { title: string; under: string } & (
   | { kind: "due"; w: Watch; href: string }
-  | { kind: "sport"; seasonId: string; move: Move }
+  // `chan`: the channel it's on, where that isn't this one.
+  | { kind: "sport"; href: string; chan: SportChannel | null }
+  // A game of mine in this league; and who else follows them.
+  | { kind: "game"; href: string }
+  | { kind: "fans"; who: Person[] }
   | { kind: "now"; who: Person[]; w: Watch | null; n: number | null }
   | { kind: "plan"; plan: WatchPlan }
   | { kind: "news"; news: News; other: boolean }
@@ -595,22 +643,32 @@ export type Line = { title: string; under: string } & (
 );
 
 /**
- * The newest thing, in this order: a move that's due when something live took the page (or a sport's, which has no channel); who's in it
+ * The newest thing, in this order: a move that's due when something live took the page (or a sport's whose channel isn't known yet); who's in it
  * now; a night planned on it; who just finished one; the last word about it, else the last GIF, with its episode; what waits further on. On
  * the channel it opens on, whatever happened anywhere; on any other, that show's. What the bar has just said isn't said again: its line
  * goes to the last word. (Slice 5 puts notes before that.)
  */
-export function lineOf(h: Hub, c: Channel): Line | null {
+export function lineOf(h: Hub, c: Chan): Line | null {
   const first = c.id === h.lead;
-  if (first && c.live && h.due && h.due.w.id !== c.id) return { kind: "due", w: h.due.w, title: h.due.title, under: `${h.due.w.name}, ${h.due.by}`, href: h.due.href };
   const s = h.sportDue;
-  if (first && s && (s.at == null || !h.due ? true : s.at - h.now < DAY)) return { kind: "sport", seasonId: s.seasonId, move: s.move, title: s.title, under: `${s.move.leagueName}, ${s.by}` };
+  // The page is on something that's on this minute: the soonest move, wherever it is, says so here.
+  if (first && c.live && s && c.act?.kind !== "move" && (!h.due || (s.at ?? 0) < (h.due.at ?? 0))) return sportLine(h, c, s);
+  if (first && c.live && h.due && h.due.w.id !== c.id) return { kind: "due", w: h.due.w, title: h.due.title, under: `${h.due.w.name}, ${h.due.by}`, href: h.due.href };
+  if (first && s && !s.chan && (s.at == null || !h.due ? true : s.at - h.now < DAY)) return sportLine(h, c, s);
   const join = c.act?.kind === "join";
-  const here = h.here.filter((x) => (join ? x.w?.id !== c.id && first : first || x.w?.id === c.id));
+  // (On a team's, the bar has its own game's; on a league's, anyone in one of its games.)
+  const inThis = (x: Now) => (isShow(c) ? x.w?.id === c.id : c.kind === "team" ? x.game === c.match.id : c.watchers.some((p) => p.id === x.p.id));
+  const here = h.here.filter((x) => (join ? !inThis(x) && first : first || inThis(x)));
   if (here.length) {
-    const x = here.find((y) => y.w?.id === c.id) ?? here[0];
+    const x = here.find(inThis) ?? here[0];
     const who = here.filter((y) => y.what === x.what).map((y) => y.p);
     return { kind: "now", who, w: x.w, n: x.n, title: `${names(who)} ${who.length > 1 ? "are" : "is"} ${x.w ? "in" : "watching"}`, under: x.w ? x.what : cap(x.what) };
+  }
+  if (!isShow(c)) {
+    if (first && !c.live && h.hot) return newsLine(h.hot, c.id);
+    if (c.owes && c.act?.kind !== "move") return { kind: "sport", chan: null, ...c.owes };
+    if (c.standing) return { kind: "game", href: c.standing.href, title: c.standing.name, under: c.standing.fact };
+    return c.fans.length ? { kind: "fans", who: c.fans, title: `${names(c.fans)} ${c.fans.length > 1 ? "follow" : "follows"} ${c.kind === "team" ? "them" : "it"} too`, under: c.kind === "team" ? `${cap(theTeam(c.league, c.name))}, same as you` : `${c.fans.length + 1} of you on the couch` } : null;
   }
   // Never past your next one: a plan further on would say there is something to watch you haven't got to.
   const plan = join ? undefined : h.plans.filter((p) => p.seasonId === c.id && (c.w.mine == null || p.episode <= c.w.mine + 1)).sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0];
@@ -620,7 +678,7 @@ export function lineOf(h: Hub, c: Channel): Line | null {
   }
   const told = (n: News) => n.w.id === c.id && ((c.act?.kind === "watch" && !c.act.results && n.n >= c.act.n) || n.p.id === c.told?.id);
   const n = first ? (h.hot && !told(h.hot) && !(c.live && h.hot.w.id !== c.id) ? h.hot : null) : h.news.find((y) => y.w.id === c.id && !told(y) && h.now - y.at < WARM);
-  if (n) return { kind: "news", news: n, other: n.w.id !== c.id, title: `${n.p.name} ${n.verb}`, under: n.w.id !== c.id ? `${n.w.name}, ${n.w.word} ${n.n}` : `${n.w.word} ${n.n}` };
+  if (n) return newsLine(n, c.id);
   const about = h.said.filter((x) => x.w.id === c.id);
   const last = about.find((x) => x.text) ?? about.find((x) => x.gif);
   if (last) {
@@ -630,6 +688,9 @@ export function lineOf(h: Hub, c: Channel): Line | null {
   const wait = h.ahead.find((x) => x.w.id === c.id);
   return wait ? { kind: "ahead", ahead: wait, title: `${wait.p.name} ${somethings(wait.count)}`, under: `Watch ${c.w.word} ${wait.n} to see ${wait.count > 1 ? "them" : "it"}` } : null;
 }
+
+const newsLine = (n: News, on: string): Line => ({ kind: "news", news: n, other: n.w.id !== on, title: `${n.p.name} ${n.verb}`, under: n.w.id !== on ? `${n.w.name}, ${n.w.word} ${n.n}` : `${n.w.word} ${n.n}` });
+const sportLine = (h: Hub, c: Chan, s: NonNullable<Hub["sportDue"]>): Line => ({ kind: "sport", href: s.href, chan: s.chan && s.chan !== c.id ? (h.row.find((x): x is SportChannel => x.id === s.chan) ?? null) : null, title: s.title, under: `${aboutOf(s.move.leagueName, false)}, ${s.by}` });
 
 /** Said of what waits, a word or a GIF: that there's something, and how much. */
 export const somethings = (n: number) => (n > 1 ? `sent ${n} things` : "said something");
