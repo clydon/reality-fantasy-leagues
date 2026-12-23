@@ -4553,6 +4553,21 @@ plan the same in the stack table, the Limits table and Cost by size. [S · docs]
 
 ---
 
+### A couch's own moments (branch own-moments, 2026-12-23: 815 to 819)
+
+**815. Your own question on a show is still the couch's to settle.** Start a game's "Your own question" says "The couch settles it" unless
+its words match one of the show's moments (setup.tsx, couch-words.ts). The user's rule for a moment ("We add it and ai researches it") fits
+a question a recap can answer too: our AI looks (own-looks.ts's ask, a yes or no or one of its answers), a person puts it right. [M · create]
+
+**816. An episode our AI couldn't tell on is asked only on that episode's page.** Nothing on Tonight says one waits, so somebody who never
+opens the Episodes tab leaves it unscored. A row under Tonight's last episode, once, for whoever has seen it. [S · tonight]
+
+**817. A moment's real rate as the season goes.** STUDY-added-moments.md's net: after three episodes looked at, one our AI couldn't tell on
+more than half the time says so on the moment (couch_moment_looks has the counts). [S · own moments]
+
+**818. Results pasted from somebody's own AI don't ask a couch's own moments.** The paste's prompt leaves them out, so a couch on a season
+with no bot run gets them from the clock's own look, twelve hours after it airs. Put them in the copied prompt. [S · DIY]
+
 ## Waiting on you
 
 **276. Casual first Round 2's questions** (2026-11-27; the stories hold the detail). **Answered 2026-11-29** (the user: "yes to all

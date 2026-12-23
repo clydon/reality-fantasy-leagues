@@ -16,6 +16,8 @@ export interface PointItem {
   auto: boolean;
   /** The league answers it. */
   league: boolean;
+  /** With `league`: our AI looks it up each episode, the league's word over it (own-looks.ts). */
+  ai?: true;
 }
 export interface PointGroup {
   id: string;

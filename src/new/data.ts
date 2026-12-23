@@ -1433,11 +1433,12 @@ export const draftAct = (seasonId: string, leagueId: string, body: DraftAction) 
 
 const bsKey = (page: string, seasonId: string, couchId: string | null) => ["new-design", "bs2", page, seasonId, couchId] as const;
 
-function useBs<T>(page: string, seasonId: string, couchId: string | null, enabled = true) {
+function useBs<T>(page: string, seasonId: string, couchId: string | null, enabled = true, every?: (d: T) => number | false) {
   return useQuery({
     queryKey: bsKey(page, seasonId, couchId),
     queryFn: () => get<T>(seasonUrl(seasonId, `/backstage/${page}`, { couch: couchId ?? "" })),
     enabled: !!couchId && enabled,
+    ...(every ? { refetchInterval: (q: { state: { data?: unknown } }) => (q.state.data ? every(q.state.data as T) : false) } : {}),
     staleTime: 30_000,
     retry: (n, e) => (e as { status?: number }).status !== 403 && n < 2,
   });
@@ -1445,7 +1446,9 @@ function useBs<T>(page: string, seasonId: string, couchId: string | null, enable
 
 export const useWaiversAdmin = (seasonId: string, couchId: string | null) => useBs<{ games: WaiverAdminGame[] }>("waivers", seasonId, couchId);
 export const useGameSettings = (seasonId: string, couchId: string | null, enabled = true) => useBs<{ games: GameSettings[] }>("settings", seasonId, couchId, enabled);
-export const useScoringRules = (seasonId: string, couchId: string | null) => useBs<ScoringRules>("rules", seasonId, couchId);
+/** Read again while a moment added here is being checked (own-looks.ts), so what the check says lands on it. */
+export const useScoringRules = (seasonId: string, couchId: string | null) =>
+  useBs<ScoringRules>("rules", seasonId, couchId, true, (d) => (d.ours.own.some((m) => m.ai?.check === "checking") ? 8000 : false));
 export const useMembers = (seasonId: string, couchId: string | null, enabled = true) => useBs<Members>("members", seasonId, couchId, enabled);
 /** Backstage home's Reminders card (backstage-remind.ts): who still has a move open in the games you run here, and who heard lately. */
 export const useRemindPreview = (seasonId: string, couchId: string | null, enabled = true) => useBs<RemindPreview>("remind", seasonId, couchId, enabled);
@@ -1501,7 +1504,10 @@ export const ourRules = {
   followPreview: (seasonId: string, couchId: string) => post<Moved & { off: number; own: number }>(rulesUrl(seasonId, couchId), { action: "follow", preview: true }),
   follow: (seasonId: string, couchId: string) => post<Batch>(rulesUrl(seasonId, couchId), { action: "follow" }),
   counts: (seasonId: string, couchId: string, off: string[], preview = false) => post<Moved & Batch>(rulesUrl(seasonId, couchId), { action: "counts", off, preview }),
-  add: (seasonId: string, couchId: string, add: { label: string; counted: "yesNo" | "eachTime"; points: number }) => post<Batch>(rulesUrl(seasonId, couchId), { action: "moment", add }),
+  add: (seasonId: string, couchId: string, add: { label: string; counted: "yesNo" | "eachTime"; points: number }) => post<Batch & { looks?: boolean }>(rulesUrl(seasonId, couchId), { action: "moment", add }),
+  /** One the couch answered alone, handed to our AI; one in the words our check gave for it. */
+  look: (seasonId: string, couchId: string, id: string) => post<Batch>(rulesUrl(seasonId, couchId), { action: "moment", look: id }),
+  better: (seasonId: string, couchId: string, id: string) => post<Batch>(rulesUrl(seasonId, couchId), { action: "moment", better: id }),
   remove: (seasonId: string, couchId: string, id: string, preview = false) => post<Moved & Batch>(rulesUrl(seasonId, couchId), { action: "moment", remove: id, preview }),
   update: (seasonId: string, couchId: string, edit: string, take: boolean, preview = false) => post<Moved & Batch>(rulesUrl(seasonId, couchId), { action: "update", edit, take, preview }),
   points: (seasonId: string, couchId: string, leagueId: string, points: Record<string, number>, preview = false) =>

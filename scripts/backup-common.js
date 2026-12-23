@@ -18,6 +18,7 @@ const LEAGUE_TABLES = [
   "leagues", "league_memberships", "league_groups", "couches", "couch_members", "couch_invites", "league_invites", "league_rulesets", "waiver_claims",
   "blind_draft_picks", "episode_team_notes", "league_applied_decisions", "chat_messages", "chat_reactions",
   "chat_reads", "couch_chat_reads", "wiki_proposals", "wiki_proposal_items", "league_changes", "league_rulings", "couch_answers",
+  "couch_moment_checks", "couch_moment_looks",
   "results_plans", "draft_queues", "game_join_requests", "watch_plans", "watch_plan_people", "couch_polls", "couch_poll_votes", "episode_notes",
   "game_answers",
   // Kept beside a game's state (every route sends the state whole, so a secret can't be in it) and read into its score: who holds a
@@ -170,6 +171,8 @@ const LATER_TABLES = {
   result_opinions: { since: "0492", fill: null },
   show_cuts: { since: "0499", fill: null },
   episode_notes: { since: "0501", fill: null },
+  couch_moment_checks: { since: "0506", fill: null },
+  couch_moment_looks: { since: "0506", fill: null },
 };
 // Missed until 2026-12-22, when the list was held against every migration: each with the migration that made it.
 const MISSED = {

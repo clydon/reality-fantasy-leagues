@@ -195,7 +195,7 @@ export async function startFromSpec(
   // Side bets went (BACKLOG 607; the user, 2026-12-20): no game starts with them, typed, made again or from the gallery, whatever its
   // preset carries (an Outlast's and a Weekly Lineup's did), in the game and each of its stages.
   noSideBets(spec);
-  // B0 (E8): your own moments, each onto the couch's copy worth 0 and its points here (own-moments.ts), once the game is made.
+  // B0 (E8): your own moments, each onto the couch's copy worth 0 and its points here, for our AI to look for (own-moments.ts), once the game is made.
   const own = ownMomentsOf(body.own, spec, couch);
   // BACKLOG 345: a game whose picks lock game by game (a slate's Pick'em) keeps each game's own lock when it includes the week on
   // now: its games still to come are open, the ones begun locked (they score nothing). Any other game includes a week only while
@@ -407,7 +407,7 @@ export async function startFromSpec(
     });
   }
   if (own) {
-    await addOwnMoments(user, seasonId, couch!, leagueId, own).catch(async (e) => {
+    await addOwnMoments(user, seasonId, couch!, leagueId, own, typeof span.from === "number" ? span.from : opts.from, o.bot).catch(async (e) => {
       await pool.query("DELETE FROM leagues WHERE id = $1 AND created_by = $2", [leagueId, user.id]);
       await placeBack(user.id, seasonId, placeWas);
       throw e;

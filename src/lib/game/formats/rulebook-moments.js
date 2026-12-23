@@ -267,6 +267,8 @@ function customMoment(m, blocks) {
     ...(per ? { per } : {}),
     // G1 part 4: a season's added moment, asked from this episode on (formats/added-moments.js).
     ...(Number.isInteger(m.addedFrom) ? { addedFrom: m.addedFrom } : {}),
+    // A couch's own moment our AI looks up, from this episode on (own-looks.ts).
+    ...(Number.isInteger(m.aiFrom) ? { aiFrom: m.aiFrom } : {}),
     // A talk show's moment research also names one of the cast for, if it was one (2.8e).
     ...(m.who === 'optional' ? { who: 'optional' } : {}),
   };

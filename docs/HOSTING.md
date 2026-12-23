@@ -1223,6 +1223,11 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-23, on the `own-moments` branch (not deployed).** A couch's own moments are our AI's to look up (own-looks.ts). Migration 0506:
+  `couch_moment_checks` (a row a moment) and `couch_moment_looks` (a row a moment an episode), under 1 KB each. Our bot: one ask of about
+  3 KB as a moment is added, one after each full research on a season where a couch has some (every couch's together, 12 to an ask, four asks
+  at most), and one an episode for a couch on a season with no run to come, as somebody reaches it or on the bot's clock. Never a paid key.
+  Every game's sync, a reveal and the clock's call each read once more (empty where no couch has any).
 - **2026-12-23 11:00 AM ET, released on the user's standing word (ee28ec959, gys-ee28ec959-x64, migrations 0499 and 0501): release 4.4, the new Home finished, behind each person's own switch** ([RELEASE-4.4.md](RELEASE-4.4.md)). Answered 2 s after it started; no error since; 95.5 MB (251 unpacked).
   - **Two small tables and one column, adding only:** `episode_notes` (a note left for a friend at an episode: a row each, up to 500 letters), `season_numbers` (a season's clear leaders at a mark somebody's at: a row each, made again whenever its results move, so not backed up) and `show_cuts` (a show's person and what's behind them, two pictures a show, kept by our own machine's run and never made on the server) with `shows.cut` saying where to put them. Nothing polls more.
   - **The turned-down front page is out of a build** (`FRONT_PAGE` in scripts/play/build.js): "/" signed out still goes to /welcome/old, checked from outside. The file moved aside on the server in 4.3's folder doesn't matter any more, but a rollback to 4.3 brings its own copy back.

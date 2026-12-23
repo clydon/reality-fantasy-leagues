@@ -65,6 +65,8 @@ function fakeClient(world) {
       if (q.includes("FROM season_cast sc")) return { rows: [] };
       if (q.startsWith("SELECT id, name FROM season_cast WHERE season_id")) return { rows: [] };
       if (/^(SAVEPOINT|RELEASE SAVEPOINT|ROLLBACK TO SAVEPOINT)/.test(q)) return { rows: [] };
+      // A game on no couch's own copy has no moments of its own (own-settled.ts).
+      if (q.includes("FROM leagues l JOIN rulebooks r")) return { rows: [] };
       throw new Error("unexpected query: " + q.slice(0, 120));
     },
   };

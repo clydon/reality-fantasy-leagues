@@ -17,7 +17,8 @@
 //     twists:   [{ id, type, name, summary?, ...that type's answers (an advantage's cancelled? and onWhom?, a side trip's away?) }],
 //     customMoments: [{ id, label, short?, question?, uses?, during?: { segment } | { twist }, counted, per?, answeredBy, reliability?, exceptWinners?,
 //                      who? (a talk show's: 'optional'),
-//                      addedFrom? (G1 part 4: a season's added moment, asked from that episode on: formats/added-moments.js) }],
+//                      addedFrom? (G1 part 4: a season's added moment, asked from that episode on: formats/added-moments.js),
+//                      aiFrom? (a couch's own moment, answeredBy 'league': our AI looks it up from that episode on: own-looks.ts) }],
 //       (uses: the key of a question the rulebook already asks, scored instead of asking one of its own:
 //       "−0.5 a vote received at the Round Table" on roundTableVotesReceived; docs/PLAN-maker-scoring.md)
 //     points:   { [momentId]: number | { exclusive, shared } },   suggested-point overrides
@@ -834,6 +835,11 @@ function blocksProblems(blocks) {
     if (m.addedFrom !== undefined) {
       if (!(Number.isInteger(m.addedFrom) && m.addedFrom >= 1)) add(`${at}.addedFrom`, `${name}: the episode it's asked from should be a whole number from 1`);
       else if (m.answeredBy !== 'research' || m.counted !== 'yesNo' || m.uses !== undefined) add(`${at}.addedFrom`, `${name}: a moment added for research to ask is a yes or no of its own, answered by research`);
+    }
+    // One of a couch's own moments our AI looks up from this episode on (own-looks.ts), the couch's word over it.
+    if (m.aiFrom !== undefined) {
+      if (!(Number.isInteger(m.aiFrom) && m.aiFrom >= 1)) add(`${at}.aiFrom`, `${name}: the episode our AI looks for it from should be a whole number from 1`);
+      else if (m.answeredBy !== 'league' || m.counted === 'perUnit' || m.uses !== undefined) add(`${at}.aiFrom`, `${name}: a moment our AI looks up for a couch is the couch's own: a yes or no, or a count of times`);
     }
     // A stats column's head (docs/PLAN-player-stats.md 1.4): research writes it, the desk can change it.
     if (m.short !== undefined && !(typeof m.short === 'string' && m.short.trim() && m.short.trim().length <= 24)) add(`${at}.short`, `${name}: a short name is a few words (24 letters at most)`);
