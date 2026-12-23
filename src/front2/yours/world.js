@@ -118,10 +118,12 @@ export function stage(stops, told) {
     if (w < 1) {
       const under = mount(j - 1);
       under.style.display = "";
+      // (A quick flick goes past the last of its own coming in.)
+      if (under.style.clipPath) under.style.clipPath = "";
       pose(stops[j - 1].world ? under.lastElementChild : under, stops[j - 1].pose(1, (y - marks[j - 1]) / vh));
       const x = mix(130, 0, w);
       on.style.clipPath = `polygon(${x}% 0, 130% 0, 130% 100%, ${x - 30}% 100%)`;
-    } else on.style.clipPath = "";
+    } else if (on.style.clipPath) on.style.clipPath = "";
     const seen = w > 0.5 ? j : j - 1;
     if (seen !== now) {
       now = seen;

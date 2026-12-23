@@ -387,4 +387,5 @@ whileSeen(part("typed"), () => {
   type.play(art.say);
 }, null, 0.2);
 doors(part("end"));
-follow($(".b-bar"), $("#hero"), part("end"));
+const bared = follow($(".b-bar"), $("#hero"), part("end"));
+addEventListener("scroll", () => bared(scrollY), { passive: true });

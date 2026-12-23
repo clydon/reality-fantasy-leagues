@@ -117,23 +117,25 @@ export function doors(el) {
 }
 /** The door that follows you, once the first one's gone by and till the last one's here. */
 export function follow(bar, hero, last) {
-  let [from, to, was] = [0, 0, null];
-  const size = () => {
-    from = hero.offsetHeight * 0.7;
-    to = last.getBoundingClientRect().top + scrollY - innerHeight * 0.75;
-    look();
-  };
-  const look = () => {
-    const on = scrollY > from && scrollY < to;
+  let [from, to, was, at] = [0, 0, null, scrollY];
+  /** Told where the page is by its one clock: asking for it again would have the browser work the whole page out. */
+  const look = (y = at) => {
+    at = y;
+    const on = y > from && y < to;
     if (on === was) return;
     was = on;
     bar.classList.toggle("on", on);
     bar.inert = !on;
   };
-  addEventListener("scroll", look, { passive: true });
+  const size = () => {
+    from = hero.offsetHeight * 0.7;
+    to = last.getBoundingClientRect().top + scrollY - innerHeight * 0.75;
+    look(scrollY);
+  };
   addEventListener("resize", size);
-  // (Whoever's part comes or goes says so: the page is another length.)
+  // (Whoever's part comes or goes: the page is another length.)
   new ResizeObserver(size).observe(document.body);
   size();
+  return look;
 }
 export { fade, make };

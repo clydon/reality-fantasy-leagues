@@ -12,6 +12,7 @@ import { SIDES, cityOf, lightOf, side } from "../kit/marks.js";
 import { codeOf, doorOf } from "./codes.js";
 import { castOf, lineup, standing } from "./lead.js";
 import { line } from "./line.js";
+import { lift, steps } from "./steps.js";
 import { channels, stats as statsOf } from "./watch.js";
 import { H, set, stage, world, worlds } from "./world.js";
 
@@ -113,6 +114,7 @@ function say() {
     $("h2", soon).classList.toggle("long", show.soon.name.length > 12);
   }
   table = deal($(".y-deal"), { sets: setsOf(), games: GAMES, on: changes.is });
+  coat($(".y-deal"), mine ?? SPORTS[0]);
   // Who's a man and who's a woman is said only of the cast the show itself says it of.
   changes.drop((i, k) => i === 4 && k === 2 && !!mine && mine.key !== "survivor");
   const art = $(".s-art");
@@ -218,6 +220,8 @@ const soon = (p) => {
 };
 
 /** On a computer the people go all the way round the number, not only down its sides. */
+/** Letters have no card behind them, and one that's out is fainter; somebody's own people do. */
+PLAYS[2] = { ...PLAYS[2], at: ((at) => (...a) => { const p = at(...a); return mine ? p : { ...p, plate: 0, dim: 0, o: (p.o ?? 1) * (p.dim ? 0.8 : 1) }; })(PLAYS[2].at) };
 const GAMES = wide
   ? [...PLAYS.slice(0, 5), { ...PLAYS[5], at(i, w, h) {
       const a = (i / 12) * Math.PI * 2 + 0.26;
@@ -226,9 +230,21 @@ const GAMES = wide
   : PLAYS;
 const changes = changing($(".y-kinds"), () => table, $(".y-tally"));
 const kinds = changes.kinds;
-const SPAN = 5.25;
+/** How long each has the screen, the number last: the two everybody asks for (the first and the last of them) the longest. */
+const HOLDS = [1.3, 1, 0.75, 1.05, 1.4, 0.3];
+const ENDS = HOLDS.reduce((l, h) => [...l, l.at(-1) + h], [0]);
+const LONG = ENDS.at(-1);
+/** How far through the part a game is: 1.5 is halfway through the second. And back. */
+const gameAt = (p) => {
+  const i = Math.max(0, ENDS.findLastIndex((e) => e <= p * LONG));
+  return i >= HOLDS.length ? HOLDS.length - 0.7 : i + ((p * LONG - ENDS[i]) / HOLDS[i]) * (i === HOLDS.length - 1 ? 0.3 : 1);
+};
+const partAt = (t) => {
+  const i = Math.min(Math.floor(t), HOLDS.length - 1);
+  return (ENDS[i] + (t - i) * HOLDS[i]) / LONG;
+};
 const games = (p) => {
-  const t = p * SPAN;
+  const t = gameAt(p);
   changes.set(t);
   table?.run(Math.min(t, 5));
   fade($(".y-tally"), during(t, -1, -0.99, 4.5, 4.7));
@@ -244,14 +260,17 @@ $(".m-fields").innerHTML = SPORTS.map((s, i) => {
   return `<div class="m-field" style="z-index:${i}" data-league="${l}">${LEAGUES[l].pair.map((k, n) => `<button type="button" class="m-half ${"ab"[n]}" data-team="${cityOf(l, k)}" style="--s:${lightOf(l, k)}" aria-label="${cityOf(l, k)}" aria-pressed="false"><span class="m-mark" aria-hidden="true">${side(l, k)}</span></button>`).join("")}<p class="m-tag"><b class="cap">${LEAGUES[l].short}</b><span>${s.says ?? s.when}</span></p></div>`;
 }).join("");
 const fields = $$(".m-field").map((el) => ({ el, halves: $$(".m-half", el), tag: $(".m-tag", el) }));
+const allFields = $(".m-fields");
 const asks = $(".m-said");
 const ASKS = asks.innerHTML;
 let league = 0;
 const sport = (p, px) => {
   // The two sides come in from their own ends and meet; the next league's do it over them.
-  const at = p * (fields.length - 0.45);
+  const at = p * (fields.length - 0.72);
+  // Never quite still: a swipe that finds a match just looked at still moves it.
+  put(allFields, { s: mix(1, 1.05, p) });
   fields.forEach((f, i) => {
-    const t = i ? both(clamp((at - i + 0.5) / 0.5)) : out(clamp((px + view.h * 0.75) / (view.h * 0.95)));
+    const t = i ? both(clamp((at - i + 0.66) / 0.66)) : out(clamp((px + view.h * 0.75) / (view.h * 0.95)));
     const far = view.w * (i ? 1.12 : 0.62);
     put(f.halves[0], { x: mix(-far, 0, t) });
     put(f.halves[1], { x: mix(far, 0, t) });
@@ -323,14 +342,14 @@ function lay() {
   stops.length = 2;
   const add = (id, s, pose, at = top(id)) => stops.push({ id, show: s, at, pose });
   add("made", show.made, () => ({ x: show.made.art?.near ? aside : 0, o: show.made.art?.near ? 1 : 0.5, y: wide ? 0 : H() * 0.05, veil: 0.3, far: 1.06 }));
-  show.games.forEach((s, i) => add(`games${i}`, s, () => ({ x: wide ? 0 : view.w * 0.2, o: s.art?.near ? 0.34 : 0, veil: 0.72 }), i ? () => top("games")() + ((part("games").offsetHeight - view.h) * (i - (i > 4 ? 0.2 : 0.06))) / SPAN + view.h * 0.36 : top("games")));
+  show.games.forEach((s, i) => add(`games${i}`, s, () => ({ x: wide ? 0 : view.w * 0.2, o: s.art?.near ? 0.34 : 0, veil: 0.72 }), i ? () => top("games")() + (part("games").offsetHeight - view.h) * partAt(i - (i > 4 ? 0.2 : 0.06)) + view.h * 0.36 : top("games")));
   add("typed", show.typed, () => ({ x: wide ? -view.w * 0.3 : view.w * 0.1, o: 0.3, veil: 0.74 }));
   add("sport", { ...lead[0], c: "#123", deep: "#07080c", glow: "#fff", kind: "sport", lines: [], art: null, when: "", name: "Any game" }, () => ({ o: 0 }));
   add("party", { ...lead[0], c: "#2f7d3a", deep: "#06120c", glow: "#d9f27a", kind: "sport", lines: [], when: "", name: "Football", art: SPORTS.find((x) => x.league === "nfl").art }, (p) => ({ o: 0, far: mix(1.02, 1.12, p), foot: 0.5, veil: 0.2 }));
   add("pace", show.pace, (p) => ({ x: wide ? -view.w * 0.06 : 0, y: wide ? 0 : -H() * 0.02, s: mix(1, 1.07, p), foot: 0.8 }));
   add("along", show.along, (p) => ({ x: wide ? 0 : view.w * 0.1, s: mix(1.02, 1.14, p), veil: 0.22 }));
   add("night", show.night, () => ({ x: 0, y: wide ? 0 : -H() * 0.2, veil: 0.1 }));
-  show.watch.forEach((s, i) => add(`watch${i}`, s, (p) => ({ x: wide ? view.w * 0.1 : view.w * 0.08, y: wide ? 0 : -H() * 0.03, s: mix(1, 1.05, p), veil: 0.06 }), i ? () => top("watch")() + (part("watch").offsetHeight - view.h) * ((i - 0.3) / 3.7) + view.h * 0.36 : top("watch")));
+  show.watch.forEach((s, i) => add(`watch${i}`, s, (p) => ({ x: wide ? view.w * 0.1 : view.w * 0.08, y: wide ? 0 : -H() * 0.03, s: mix(1, 1.05, p), veil: 0.06 }), i ? () => top("watch")() + (part("watch").offsetHeight - view.h) * ((i - 0.35) / 3.25) + view.h * 0.36 : top("watch")));
   add("stats", { ...lead[0], c: "#23315c", deep: "#080c18", glow: "#ffb45a", kind: "sport", lines: [], art: null, when: "", name: "Survivor" }, () => ({ veil: 0 }));
   if (show.soon) add("soon", show.soon, (p) => ({ x: wide ? 0 : view.w * 0.16, s: mix(1, 1.05, p), veil: 0.12 }));
   stops.push({ id: "end", get show() { return show.end ?? stops[0].show; }, at: top("end"), pose: () => ({ x: wide ? 0 : view.w * 0.14, y: wide ? 0 : -H() * 0.12, veil: wide ? 0.1 : 0.24 }) });
@@ -341,15 +360,18 @@ const page = stage(stops, (i) => {
   const s = stops[i].show;
   // Only what's drawn in the show's own light and isn't in a part of its own: said to the whole page, every element on it would be worked out again as you go.
   roof.style.setProperty("--deep", s.deep);
-  if (stops[i].id.startsWith("games")) coat($(".y-deal"), s);
   if (stops[i].id === "end") coat(part("end"), s);
   showing.textContent = mine?.name ?? (i > 1 && s.name ? s.name : "Any show");
 });
 
 plan();
 lay();
+let barAt;
+/** Every part by the name it goes by, and how far into it there's the most to see. */
+const PARTS = [["hero", "The top"], ["wall", "Literally any show", 0.5], ["made", "Our AI sets it up", 0.8], ["games", "Ways to play", 0.02], ["typed", "Your own idea", 0.4], ["sport", "Works for sports, too", 0.02], ["party", "Play one right now", 0.5], ["pace", "Watch it whenever", 0.3], ["along", "The comments waited", 0.6], ["night", "No peeking", 0.5], ["watch", "Or just watch", 0.1], ["stats", "The stats", 0.5], ["soon", "Starting soon", 0.8], ["end", "Get started", 0.3]];
+const where = steps(PARTS.map(([id, name, to]) => ({ el: id === "hero" ? $("#hero") : part(id), name, to })));
 const clock = scroller([
-  { el: $("#page"), run: (_, y) => page.draw(y) },
+  { el: $("#page"), run: (_, y) => (page.draw(y), barAt?.(y), where?.run(y)) },
   { el: part("wall"), run: wall },
   { el: part("made"), run: scoresIn },
   { el: part("pace"), run: pace },
@@ -505,10 +527,11 @@ const got = $(".k-top a[href='#code']");
 got.setAttribute("href", "#show");
 got.addEventListener("click", (e) => (e.preventDefault(), wantCode()));
 doors(part("end"));
-follow(bar, $("#hero"), part("end"));
+barAt = follow(bar, $("#hero"), part("end"));
 
 const measure = () => {
   page.measure();
+  where.measure();
   table?.measure();
   chat?.measure();
   playing.measure();
@@ -522,6 +545,7 @@ const again = () => {
   clock.size();
 };
 line($("#hero"));
+addEventListener("load", () => setTimeout(() => scrollY < 4 && lift($("#hero"), part("wall")), 2600));
 hero(lead[0]);
 turn = 0;
 addEventListener("load", () => setTimeout(page.ahead, 700));

@@ -32,7 +32,7 @@ export function channels(el, shows) {
   const measure = () => (step = tile[1].offsetLeft - tile[0].offsetLeft);
   /** Which one's on the screen, 0 to 3, and on the way to the next. */
   function run(p) {
-    const t = clamp(p * 3.7 - 0.2, 0, 3);
+    const t = clamp(p * 3.25 - 0.15, 0, 3);
     one.forEach((o, i) => {
       const d = t - i;
       const g = reduce ? Number(Math.abs(d) < 0.5) : clamp(1.7 - Math.abs(d) * 3);
@@ -107,10 +107,11 @@ export function stats(el) {
     );
     heads.forEach((h, c) => h.setAttribute("aria-pressed", String(c === k)));
     const top = list[0];
-    pics.forEach((p, i) => p.classList.toggle("on", i === top));
+    const most = SIX[top][2 + k][e - 1];
+    pics.forEach((p, i) => p.classList.toggle("on", !!most && i === top));
     $(".q-of", lead).textContent = COLUMNS[k][1];
-    $(".q-name", lead).textContent = SIX[top][0];
-    $(".q-most", lead).textContent = SIX[top][2 + k][e - 1];
+    $(".q-name", lead).textContent = most ? SIX[top][0] : "Nobody yet";
+    $(".q-most", lead).textContent = most || "";
     knob.textContent = `Ep ${e}`;
     track.setAttribute("aria-valuenow", e);
   }

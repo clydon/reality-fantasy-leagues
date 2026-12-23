@@ -29,7 +29,7 @@ function build(name) {
   if (!fs.existsSync(path.join(SRC, name, "page.html"))) return;
   const out = path.join(SITE, name);
   fs.mkdirSync(out, { recursive: true });
-  const js = esbuild.buildSync({ entryPoints: [path.join(SRC, name, "main.js")], bundle: true, minify: true, write: false, format: "iife", target: "es2020", loader: { ".json": "json", ".html": "text" } }).outputFiles[0].text;
+  const js = esbuild.buildSync({ entryPoints: [path.join(SRC, name, "main.js")], bundle: true, minify: !process.env.PLAIN, write: false, format: "iife", target: "es2020", loader: { ".json": "json", ".html": "text" } }).outputFiles[0].text;
   const css = esbuild.transformSync(read("kit", "kit.css") + read("kit", "pieces.css") + read(name, "style.css"), { loader: "css", minify: true }).code;
   const parts = Object.fromEntries(fs.readdirSync(path.join(SRC, "kit")).filter((f) => f.endsWith(".html")).map((f) => [f.slice(0, -5), read("kit", f)]));
   // The small print is one string each, for every page that has it (src/lib/small-print.json).

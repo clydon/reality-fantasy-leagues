@@ -67,6 +67,8 @@ body { background: #07080d; }
 .y-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--live); }
 
 .y-part { position: relative; z-index: 2; }
+/* A part that's nowhere near the screen: its place is kept and nothing in it's drawn, or moving. */
+.far > .pin { content-visibility: hidden; }
 .pin { position: sticky; top: 0; height: 100svh; min-height: 480px; overflow: hidden; }
 .y-say h2 { font-size: 62px; text-wrap: balance; }
 .y-say h2.long { font-size: 47px; }
@@ -148,13 +150,16 @@ body { background: #07080d; }
 .y-sw.many button { padding: 0 9px 0 8px; gap: 5px; font-size: 13.8px; }
 .y-sw [aria-pressed="true"] { background: #f3f6fb; color: #121018; }
 .y-sw i { position: relative; width: 13px; height: 13px; flex: none; }
-.y-sw i::before, .y-sw i::after { content: ""; position: absolute; background: currentColor; transition: transform .25s var(--out), width .25s var(--out), height .25s var(--out), left .25s var(--out), top .25s var(--out); left: 0; top: 5px; width: 13px; height: 2.6px; }
-.y-sw i::after { transform: rotate(90deg); }
-.y-sw [aria-pressed="true"] i::before { width: 6px; left: -1px; top: 7px; transform: rotate(45deg); }
-.y-sw [aria-pressed="true"] i::after { width: 12px; left: 2px; top: 5px; transform: rotate(-50deg); }
+/* The plus turns into a tick, the two of them always there: only how much of each there is changes. */
+.y-sw i::before, .y-sw i::after { content: ""; position: absolute; inset: 0; background: currentColor; transition: opacity .2s, transform .25s var(--out); }
+.y-sw i::before { clip-path: polygon(40% 0, 60% 0, 60% 40%, 100% 40%, 100% 60%, 60% 60%, 60% 100%, 40% 100%, 40% 60%, 0 60%, 0 40%, 40% 40%); }
+.y-sw i::after { clip-path: polygon(0 54%, 15% 38%, 38% 62%, 86% 10%, 100% 25%, 39% 91%); opacity: 0; transform: scale(.4); }
+.y-sw [aria-pressed="true"] i::before { opacity: 0; transform: rotate(90deg); }
+.y-sw [aria-pressed="true"] i::after { opacity: 1; transform: none; }
 .y-sw em { display: inline-flex; align-items: center; min-height: 44px; padding: 0 13px; border-radius: 4px; background: rgba(8, 10, 16, .55); font-style: normal; font-size: 14.5px; font-weight: 700; }
 .y-tally { position: absolute; left: 16px; right: 16px; bottom: calc(var(--foot) + 6px); text-align: center; font-size: 15px; font-weight: 600; color: #e3e8f2; }
 .y-tally b { display: inline-block; margin-right: 3px; font-size: 30px; color: #fff; }
+.y-deal .d-dim, .d-over { will-change: opacity; }
 .d-over { position: absolute; inset: 0; z-index: 25; pointer-events: none; }
 .d-over > * { position: absolute; left: 0; top: 0; }
 .v-hearts { width: 100%; top: -8px !important; display: flex; justify-content: center; gap: 8px; }
@@ -315,6 +320,7 @@ body { background: #07080d; }
 .m-half.a { padding: 46px 0 0 10px; background: radial-gradient(90% 120% at 26% 60%, color-mix(in oklab, var(--s) 90%, #fff), color-mix(in oklab, var(--s) 52%, #04060c) 58%, color-mix(in oklab, var(--s) 24%, #04060c)); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 54px), 0 100%); margin-bottom: -27px; z-index: 1; }
 .m-half.b { padding: 20px 10px 0 0; justify-content: flex-end; background: radial-gradient(90% 120% at 74% 50%, color-mix(in oklab, var(--s) 90%, #fff), color-mix(in oklab, var(--s) 52%, #04060c) 56%, color-mix(in oklab, var(--s) 24%, #04060c)); clip-path: polygon(0 54px, 100% 0, 100% 100%, 0 100%); margin-top: -27px; }
 /* Which league it is, and whether it's on. */
+.m-fields { position: absolute; inset: 0; transform-origin: 50% 36%; }
 .m-tag { position: absolute; z-index: 2; right: 14px; top: 72px; display: grid; justify-items: end; gap: 6px; font-size: 14.5px; font-weight: 700; text-align: right; }
 .m-tag b { padding: 6px 13px 4px 10px; background: #fff; color: #121018; font-size: 22px; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
 .m-tag span { max-width: 5.6em; line-height: 1.2; text-shadow: 0 1px 8px rgba(0, 0, 0, .6); }
@@ -344,7 +350,27 @@ body { background: #07080d; }
 .y-strip button { flex: none; border-radius: 4px; overflow: hidden; }
 .y-strip img { width: 72px; height: 108px; object-fit: cover; }
 
+/* Where you are, as the app shows a season: a bar a part. */
+.y-steps { position: fixed; z-index: 61; left: 14px; right: 14px; top: calc(50px + env(safe-area-inset-top, 0px)); display: flex; gap: 3px; }
+.y-steps button { flex: 1; height: 22px; display: grid; align-items: center; }
+.y-steps button[hidden] { display: none; }
+.y-steps i { display: block; height: 3px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, .3); transition: transform .25s var(--out); }
+.y-steps [aria-current] i { transform: scaleY(1.7); }
+.y-steps u { display: block; height: 100%; background: #fff; transform-origin: 0 50%; transform: scaleX(0); }
+/* The next one, by name, as this one ends. */
+.y-next { position: fixed; z-index: 49; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 12px 0 16px; background: #fff; color: #121018; font-size: 15.5px; white-space: nowrap; clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); transform: translate3d(-50%, 90px, 0); opacity: 0; visibility: hidden; transition: transform .35s var(--out), opacity .2s, visibility 0s .35s; }
+.y-next.on { transform: translate3d(-50%, 0, 0); opacity: 1; visibility: visible; transition: transform .35s var(--out), opacity .2s; }
+.y-next span { font-weight: 600; color: #4a4558; }
+.y-next svg, .y-peek svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 3; }
+/* There's more: the first screen lifts, twice, off what's under it. */
+.y-peek { position: absolute; z-index: 4; left: 0; right: 0; top: 7px; display: flex; justify-content: center; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; }
+.lift { animation: y-lift 4.6s .1s var(--both) 1; }
+@keyframes y-lift { 0%, 26%, 50%, 76%, 100% { transform: none; } 9%, 17% { transform: translate3d(0, -40px, 0); } 59%, 67% { transform: translate3d(0, -40px, 0); } }
+
 @media (min-width: 900px) {
+  .y-steps { left: 48px; right: 48px; top: 72px; gap: 6px; }
+  .y-steps i { height: 4px; }
+  .y-next { bottom: 34px; height: 54px; font-size: 19px; padding: 0 18px 0 24px; }
   .w-name .when { left: 220px; top: 122px; font-size: 24px; padding: 11px 22px 10px 18px; }
   .y-wall .y-say, .y-soon .y-say { inset: 120px auto auto 48px; width: 50vw; }
   .y-wall .y-say h2 { font-size: 128px; }

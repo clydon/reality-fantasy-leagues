@@ -69,6 +69,8 @@ export function scroller(parts) {
       const { top, h } = tops[i];
       const near = at + view.h * 1.2 > top && at < top + h + view.h * 0.2;
       if (!near && !all && !part.near) return;
+      // One that's nowhere near isn't kept drawn (kit.css .far).
+      if (near !== part.near) part.el.classList.toggle("far", !near);
       part.near = near;
       part.run(clamp((at - top) / Math.max(1, h - view.h)), at - top);
     });
