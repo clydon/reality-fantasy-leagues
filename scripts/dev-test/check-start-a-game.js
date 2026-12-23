@@ -244,7 +244,7 @@ async function apiHalf(pool, fx, bot) {
 
 async function browserHalf(pool, fx, bot) {
   const headers = { "x-gys-bot": bot.url };
-  const { page, close } = await open({ user: "zt_nd_jordan", pass: fixture.PASSWORD, width: WIDTH, height: 844, motion: "off", headers });
+  const { page, close } = await open({ user: "zt_nd_jordan", pass: fixture.PASSWORD, width: WIDTH, height: 844, motion: "off", headers, patient: true }); // (taps wait as a person does: browser.js)
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" }).catch(() => {});

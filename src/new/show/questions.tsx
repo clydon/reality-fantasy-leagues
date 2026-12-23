@@ -996,6 +996,9 @@ export function CallsBoard({ d, cast, people }: { d: GameQuestions; cast: CallCa
   const sealed = qs.every((q) => q.status !== "closed");
   if (sealed) return <p className="type-row text-muted-foreground">Calls show at the lock</p>;
   const said = (q: QuestionView, pid: string) => idList(q.people.find((p) => p.playerId === pid)?.answer);
+  // An answer that's nobody's name ("Over 5.5", a number, Yes) in its words.
+  const faces = new Map(d.cast.map((c) => [c.id, c]));
+  const inWords = (q: QuestionView, pid: string) => answerWords(q, q.people.find((p) => p.playerId === pid)?.answer, faces);
   const order = [...people].sort((a, b) => Number(b.you) - Number(a.you));
   const who = (p: { name: string; you: boolean }) => (p.you ? "You" : first(p.name));
   return (
@@ -1047,7 +1050,13 @@ export function CallsBoard({ d, cast, people }: { d: GameQuestions; cast: CallCa
                 <li key={p.playerId} className="flex min-h-12 items-center gap-2.5 border-t border-border py-1.5 first:border-t-0">
                   <span className="type-row w-16 flex-none truncate">{who(p)}</span>
                   <span className="flex flex-wrap gap-1.5">
-                    {said(q, p.playerId).length ? said(q, p.playerId).map((id) => <CallFace key={id} c={by.get(id)} size={32} />) : <small className="type-small text-muted-foreground">No call</small>}
+                    {said(q, p.playerId).some((id) => by.has(id)) ? (
+                      said(q, p.playerId).map((id) => <CallFace key={id} c={by.get(id)} size={32} />)
+                    ) : inWords(q, p.playerId) ? (
+                      <span className="text-row">{inWords(q, p.playerId)}</span>
+                    ) : (
+                      <small className="type-small text-muted-foreground">No call</small>
+                    )}
                   </span>
                 </li>
               ))}
