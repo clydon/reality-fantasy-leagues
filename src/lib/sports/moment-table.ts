@@ -52,9 +52,11 @@ export function behindAt(
   return finalAt === null || moment < finalAt;
 }
 
-/** One of a season's games someone has a clock of their own on, or watches as if live (`taped`), and hasn't shown. */
+/** One of a season's games someone has a clock of their own on, or watches as if live (`taped`), and hasn't shown. `alone`: its episode's
+ *  only game (a team's season; never a week of several). */
 export interface BehindRow {
   episode: number;
+  alone?: boolean;
   clock: Parameters<typeof behindAt>[0];
   place: Parameters<typeof behindAt>[1];
   taped: boolean;
@@ -71,9 +73,14 @@ export const seenAt = (place: { wall: number } | null | undefined, now: number):
 /** The mark a season's picks wait at for someone behind live on its games: the week before the first of them, as someone holding that
  *  week's scores reads it; null when they're behind on none. */
 export function waitsBefore(rows: BehindRow[], now: number): number | null {
-  const held = rows.filter((r) => (r.startsAt === null || r.startsAt <= now) && (r.taped || behindAt(r.clock, r.place, r.finalAt, seenAt(r.place, now))));
+  const held = heldOf(rows, now);
   return held.length ? Math.max(0, Math.min(...held.map((r) => r.episode)) - 1) : null;
 }
+
+/** The season's games they're behind on. */
+const heldOf = (rows: BehindRow[], now: number) => rows.filter((r) => (r.startsAt === null || r.startsAt <= now) && (r.taped || behindAt(r.clock, r.place, r.finalAt, seenAt(r.place, now))));
+/** Of those, the episodes that are that one game: what rests on one of them alone (a Game-night draft) waits whole, as Squares does. */
+export const waitsAlone = (rows: BehindRow[], now: number): number[] => heldOf(rows, now).filter((r) => r.alone).map((r) => r.episode);
 
 /** When a period's end shows on your own clock (lane 6 part 34, Squares' pays held for an own clock): the next period's first play
  *  (the watch along counts a period over once you're into the next: watch-yours.tsx endsAt); null while none has come. `at`: a

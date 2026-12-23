@@ -24,7 +24,7 @@ import { ALL, archiveCards, gamesCards, pageCards, type CardColumn, type HomeLis
 import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
 import { copyState } from "@/lib/game/copy-state.js";
-import { behindSeasons } from "./sports/places";
+import { behindSeasons, type SeasonWaits } from "./sports/places";
 
 // Your games on a season, for the new design's show space (docs/PLAN-new-design.md step 1; GET
 // /api/seasons/[id]/games): each one's moves, table, rules and cast as you may see them (game-view.ts), from your
@@ -152,11 +152,15 @@ function liveFor(state: LeagueState, seat: Seat, seen: number): boolean {
  * A game's mark for someone behind live on one of its season's games on their own clock (`waits`: places.ts behindSeasons), though the
  * season shows them everything: picks (a Prop sheet, Squares) can't be told part-way, so that week waits, as it does for someone holding
  * its scores. The page of a game over live listed everyone in the order they finished, and a tap on one opened their right and wrong. Not
- * at its own pace (its week waits for its reveal), nor yet a game scored by a sport's stats (the sports release reads it at your moment).
+ * at its own pace (its week waits for its reveal). One scored by a sport's stats waits only where it rests on that one game (a Game-night
+ * draft: under "Score hidden" its page said live's points, who scored them and how); a season's isn't held yet (the sports release reads
+ * it at your moment).
  */
-function behindMark(state: LeagueState, mark: number | null, waits: number | undefined): number | null {
-  if (waits === undefined || StateLogic.StatsLogic.on(state) || StateLogic.GhostLogic.ownPace(state)) return mark;
-  return mark === null ? waits : Math.min(mark, waits);
+function behindMark(state: LeagueState, mark: number | null, waits: SeasonWaits | undefined): number | null {
+  if (waits === undefined || StateLogic.GhostLogic.ownPace(state)) return mark;
+  const only = StateLogic.startEpisode(state);
+  if (StateLogic.StatsLogic.on(state) && !(only !== null && StateLogic.endEpisode(state) === only && waits.alone.includes(only))) return mark;
+  return mark === null ? waits.before : Math.min(mark, waits.before);
 }
 
 /**
@@ -285,8 +289,8 @@ interface Listed {
   list: Game[];
   seats: Awaited<ReturnType<typeof seatsIn>>;
   states: Map<string, LeagueState>;
-  /** The mark this season's picks wait at while you're behind live on one of its games (places.ts behindSeasons). */
-  waits?: number;
+  /** Where this season waits while you're behind live on one of its games (places.ts behindSeasons). */
+  waits?: SeasonWaits;
 }
 async function listHere(user: SessionUser, seasonId: string, couchId: string | null, only?: string | ReadonlySet<string>): Promise<Listed> {
   const wanted = (id: string) => !only || (typeof only === "string" ? id === only : only.has(id));

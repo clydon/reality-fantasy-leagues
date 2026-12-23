@@ -6,6 +6,7 @@ import * as Spec from "@/lib/game/game-spec";
 import { byesOf, gameLocksOf, locksOf, type Closes } from "@/lib/sports/locks";
 import { paceBy, paceFloor, paceHours, playoffsEndBefore, windowOpenedAt, type PlayWindow, type WindowPlay } from "@/lib/sports";
 import { liveLines, type LiveRow } from "./sports/live-lines";
+import { seenTo } from "./sports/places";
 import { playoffsOver, teamInPlayoffs, type PlayoffGame } from "@/lib/sports/playoffs";
 import { stampCardChoices } from "./card-choices";
 import { stampVoteRecords } from "./vote-records";
@@ -188,9 +189,9 @@ export function moveMoment(at: unknown, now = Date.now()): number {
   return Number.isFinite(t) && t > 0 ? Math.min(t, now) : now;
 }
 
-/** Whether a league's part of the game had begun by `moment` (ms): its game's part's first play at or before it. False for a league
- *  with no part, or a game not linked. */
-export async function partBegunBy(db: Pool | PoolClient, state: LeagueState, moment: number): Promise<boolean> {
+/** Whether a league's part of the game had begun by `moment` (ms), or by when live last told `userId` how it stood before they put their
+ *  clock behind (places.ts seenTo): its game's part's first play at or before it. False for a league with no part, or a game not linked. */
+export async function partBegunBy(db: Pool | PoolClient, state: LeagueState, moment: number, userId: string): Promise<boolean> {
   const part = (Spec.gameOf(state.settings) as { part?: PlayWindow }).part;
   const { showId, wikiSeason } = state.settings;
   if (!part || !showId || wikiSeason == null) return false;
@@ -198,7 +199,7 @@ export async function partBegunBy(db: Pool | PoolClient, state: LeagueState, mom
   if (!rows[0]) return false;
   const n = StateLogic.startEpisode(state) ?? 1;
   const at = (await partOpens(db, rows[0].id as string, part)).get(n);
-  return at != null && at <= moment;
+  return at != null && (at <= moment || at <= (await seenTo(userId, { seasonId: rows[0].id as string, episode: n }, db)));
 }
 
 /**

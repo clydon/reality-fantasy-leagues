@@ -8,6 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { Check, ChevronRight, Clock3, ExternalLink, Gamepad2, Send, SlidersHorizontal, X } from "lucide-react";
 import { behind, clockAtMoment, live, momentAtClock, momentAtHalf, momentOf, pause, playMoment, resume, setTo, startAt, type GameClock } from "@/lib/sports/clock";
 import { sportOf } from "@/lib/sports";
+import { fullLines } from "@/lib/sports/full-lines";
 import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
@@ -441,6 +442,8 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
       setAway(awayOn(event, c));
     }
   }
+  // You've had its end here: going back to a moment of it (the recap's lines) is seeing it again, and hides nothing.
+  const sawEnd = useRef(false);
   // Where you are, kept as you leave (place.ts): the page hidden or closed, and every 15 s while it's up. Coming back to it, the time
   // you were away is read before anything newer is drawn. Only a clock you hold (`kept`): the stand-in live clock of a game still read
   // as to come is nobody's place, and remembering it forgot your account's place, then saved you as live (the NBA live test's repro
@@ -453,7 +456,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
       // A game still read as to come (its first read, before the live one) is no reason to forget where you are.
       if (game.status === "pre") return;
       const v = leftOf(league, game, clock, Date.now());
-      writeLeft(event, v ? { ...v, wall: Date.now() } : null, { league, flush: hiding });
+      writeLeft(event, v ? { ...v, wall: Date.now() } : null, { league, flush: hiding, again: sawEnd.current });
     };
     // Gone a while, whatever wakes the page first (it's shown again, the 15 s, it's closed, this effect's own end as Welcome back comes up):
     // your place stays as you left it.
@@ -489,12 +492,17 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   useEffect(() => {
     // (Not on a tick that comes in before the page knows it was away.)
     if (!endedOnClock || awayOn(event, clock)) return;
-    showScore(event, league);
+    // Watched to its end, so nothing's asked first: a game of yours at your own pace counts it as watched too. Asking went out ahead of telling the
+    // server, and the app closed just then never told it.
+    void showScore(event, league, { asked: true, lockIn: true });
     if (recording) void setRecording(event, league, false);
     writeLeft(event, null, { league });
   }, [endedOnClock, clock, event, league, recording, setRecording]);
   // The screen stays on (WATCHING, AFTER): one hold until the game's over at your moment, then the shorter one.
   const overForYou = endedOnClock || (!!game && clock?.mode === "live" && (game.final || game.status === "post"));
+  useEffect(() => {
+    if (overForYou && !away) sawEnd.current = true;
+  }, [overForYou, away]);
   useWakeLock(!overForYou, WATCHING);
   useWakeLock(overForYou, AFTER);
   // What's waiting in it, counted on Watch from (never shown).
@@ -515,7 +523,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   const reddit = useRedditGame(league, sides.map((x) => x.abbr ?? "").filter(Boolean), sides.map((x) => x.short), game?.startsAt ? new Date(game.startsAt).toISOString() : null, !!game, win).data;
   const m = !clock ? -Infinity : clock.mode === "live" ? Infinity : momentOf(clock, now);
   // The calls that come up by themselves, and the couch's own beside them (midgame/use-midgame.ts).
-  const mid = useMidgame({ league, event, game, sides, moment: away ? -Infinity : m, now, over: endedOnClock || (!!game && clock?.mode === "live" && (game.final || game.status === "post")), drawing: !!field?.hold, paused: sync || !!away, couchId: couch?.id ?? null, meId: read.meId || null, matchup: read.matchup, made: dueCalls });
+  const mid = useMidgame({ league, event, game, sides, moment: away ? -Infinity : m, seen: places[event]?.seen ?? 0, now, over: endedOnClock || (!!game && clock?.mode === "live" && (game.final || game.status === "post")), drawing: !!field?.hold, paused: sync || !!away, couchId: couch?.id ?? null, meId: read.meId || null, matchup: read.matchup, made: dueCalls });
   if (!game) {
     return (
       <Layer label="Live">
@@ -546,7 +554,7 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
     sides,
     score,
     plays: seenPlays,
-    lines: st.lines,
+    lines: fullLines(league, st.lines),
     started: started && (clock?.mode === "live" || seenPlays.some((p) => !p.final)),
     over: atEnd,
     period: sit?.status === "in" && sit.period != null ? sit.period : (last?.period ?? null),

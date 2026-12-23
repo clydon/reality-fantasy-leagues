@@ -146,8 +146,8 @@ export function MatchupScreen({ league, event }: { league: string; event: string
             </div>
           )}
           {/* While it's on, the one yellow. Held, live or over, the same one state (PFD's C2: nothing tells live from final): Watch
-              along at your own moment, and Show the score quiet beside it. */}
-          {(m.moment === "live" || (m.moment === "final" && m.held)) && <WatchPlate watching={m.moment === "live" ? m.watching : []} onWatch={watch} held={m.held} />}
+              along at your own moment, and Show the score quiet beside it. Held, nobody's face: they'd all go at the final. */}
+          {(m.moment === "live" || (m.moment === "final" && m.held)) && <WatchPlate watching={m.held ? [] : m.watching} onWatch={watch} held={m.held} />}
           {/* Show the score asks first, in place (the check: one stray tap under Watch along spoiled the game), and says its reach. */}
           {m.held && (
             <div className="mt-3 px-4" data-matchup-show-ask={asking ? "asking" : undefined}>
@@ -180,12 +180,15 @@ export function MatchupScreen({ league, event }: { league: string; event: string
           {m.moment === "pre" && more}
           {m.moment === "pre" && games}
           {m.moment !== "pre" && !upFront && games}
-          <div className="mt-8 border-t border-border">
-            {/* Before the start it's in More picks' fold (More ways to play), when that draws. */}
-            {!(m.moment === "pre" && m.couchId && m.asks.length) && <StartRow league={league} leagueName={m.leagueName} event={event} moment={m.moment} />}
-            {m.moment === "pre" && <QuietRow data="watch-pre" title="Watch along" line={`The plays and the couch's chat, from ${startWord(league)}`} onClick={watch} />}
-            {m.moment === "final" && !m.held && <QuietRow data="watch-final" title="Every play" line="The plays and the couch's chat" onClick={watch} />}
-          </div>
+          {/* Held, none of these once it's begun: Start a game on this one going at the final said it was over (the live test of 12-22). */}
+          {!(m.held && begun) && (
+            <div className="mt-8 border-t border-border">
+              {/* Before the start it's in More picks' fold (More ways to play), when that draws. */}
+              {!(m.moment === "pre" && m.couchId && m.asks.length) && <StartRow league={league} leagueName={m.leagueName} event={event} moment={m.moment} />}
+              {m.moment === "pre" && <QuietRow data="watch-pre" title="Watch along" line={`The plays and the couch's chat, from ${startWord(league)}`} onClick={watch} />}
+              {m.moment === "final" && !m.held && <QuietRow data="watch-final" title="Every play" line="The plays and the couch's chat" onClick={watch} />}
+            </div>
+          )}
         </>
       )}
     </div>

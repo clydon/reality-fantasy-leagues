@@ -60,11 +60,12 @@ export async function showScore(id: string, league?: string, o: { asked?: boolea
     /* private mode: kept in memory for the visit */
   }
   listeners.forEach((l) => l());
-  if (!league) return Promise.resolve();
-  return fetch("/api/sports/shown", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, event: id, ...(o.lockIn ? { lockIn: true } : {}) }) }).then(
-    () => (o.quiet ? undefined : reread?.()),
-    () => undefined
-  );
+  if (!league) return;
+  // Kept going if the page is left, and asked once more if it didn't get through: reaching the end shows it, which is just when people close the
+  // app, and this phone then had the score while the server still hid what it settled (the live test of 12-22).
+  const tell = () => fetch("/api/sports/shown", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, event: id, ...(o.lockIn ? { lockIn: true } : {}) }), keepalive: true }).then((r) => r.ok || r.status < 500, () => false);
+  if (!(await tell())) await new Promise((r) => setTimeout(r, 2000)).then(tell);
+  if (!o.quiet) reread?.();
 }
 
 /** Several games' scores at once (a held row's Show: a week's hidden results, glance-words.tsx HeldShow), asked once, on the first:
@@ -107,7 +108,7 @@ function seedShown(ids: string[]) {
  *  this phone's record: a season you follow already told by showScore keeps its mark. */
 export function unshowScore(id: string, league?: string) {
   dropped.add(id);
-  if (league) void fetch("/api/sports/shown", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, event: id }) }).then(() => reread?.(), () => {});
+  if (league) void fetch("/api/sports/shown", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ league, event: id }), keepalive: true }).then(() => reread?.(), () => {});
   const s = new Set(read());
   if (!s.delete(id)) return;
   shown = s;
@@ -173,8 +174,10 @@ export function seenBefore(id: string): boolean {
   return seenAtLoad.has(id) && !read().has(id);
 }
 
-/** Behind on it now, on your own clock: seen by watching it live no longer counts. A score you asked for is your account's, and stays. */
+/** Behind on it now, on your own clock: seen by watching it live no longer counts, nor a score you'd asked for, which your account takes back
+ *  with your place (server/sports/places.ts setPlace), as Hide again does: held for this visit, whatever the last read said. */
 function forgetSeen(id: string) {
+  dropped.add(id);
   const s = new Set(read());
   if (s.delete(id)) {
     shown = s;

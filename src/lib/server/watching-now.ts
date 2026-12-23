@@ -59,12 +59,13 @@ export async function watchingNow(user: SessionUser, couchId: string, providers:
       [couchId, user.id]
     ),
   ]);
-  // The teams' short names from each league's team list (cached by the provider; an outage falls back to the last word).
+  // The teams' short names from each league's team list (cached by the provider; an outage falls back to the last word), by its league: a
+  // team's id is its league's own (sports/game-names.ts).
   const nicks = new Map<string, string>();
   for (const league of new Set(sports.map((r) => r.league as string))) {
     for (const p of providers)
       try {
-        for (const t of (await p.teams(league))?.teams ?? []) if (t.also[0]) nicks.set(t.id, t.also[0]);
+        for (const t of (await p.teams(league))?.teams ?? []) if (t.also[0]) nicks.set(`${league}|${t.id}`, t.also[0]);
       } catch (e) {
         if (!(e instanceof SportsUnavailable)) console.error("[watching-now] team names:", e);
       }
@@ -101,7 +102,7 @@ export async function watchingNow(user: SessionUser, couchId: string, providers:
     const name = String(r.event_name ?? "");
     const at = (t: { name?: unknown }) => (name.indexOf(String(t.name ?? "")) + 1 || 999);
     const sides = [...teams].sort((a, b) => at(a) - at(b));
-    const names = sides.map((t) => nickOf(String(t.name ?? ""), nicks, String(t.id ?? "")));
+    const names = sides.map((t) => nickOf(String(t.name ?? ""), nicks, `${r.league}|${t.id ?? ""}`));
     const what = names.length === 2 && names.every(Boolean) ? `${names[0]} at ${names[1]}` : name || "a game";
     const team = sides.length === 2 && sides[1].id != null ? String(sides[1].id) : null;
     out.push({ userId: r.user_id, name: r.name, kind: "sport", what, live: !!r.live, league: r.league, game: r.game_id, team });

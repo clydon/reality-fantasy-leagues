@@ -33,6 +33,7 @@ import { queueSeasonBingo } from "./desk-research";
 import { madeGames, type MadeGame } from "./made-games";
 import { notifyGameStarted } from "./push-events";
 import { sportsGameNames } from "./sports/game-names";
+import { seenTo } from "./sports/places";
 import { applyPace, couchGamesOn, gameName, linkIn, locksByGame, paceAsked, startOptions, watchersOf, type StartOptions } from "./start-game";
 
 // Start a game, the wizard (docs/PLAN-start-a-game-gpt.md U1; U0's settled board "B, settled"). The sheet rolls, checks and words
@@ -241,7 +242,7 @@ export async function startFromSpec(
   // maker's moment (step 1b: behind live, their clock's, on their word as own pace is; live, now).
   if (!staged && isObj(spec.part) && typeof span.from === "number") {
     const opens = (await partOpens(pool, seasonId, spec.part as unknown as PlayWindow)).get(span.from);
-    if (opens != null && opens <= moveMoment(body.at, now.getTime())) throw new HttpError(409, "That part of the game has begun: picks closed when it did");
+    if (opens != null && (opens <= moveMoment(body.at, now.getTime()) || opens <= (await seenTo(user.id, { seasonId, episode: span.from })))) throw new HttpError(409, "That part of the game has begun: picks closed when it did");
   }
   // How it runs (docs/PLAN-own-pace-games.md, "Pace is the game's setting"): the sheet's choice, checked against this start.
   const pace = paceAsked(body.pace, opts, !!fromPhase);
