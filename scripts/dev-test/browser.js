@@ -114,7 +114,7 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
   // Start it gets those (the page reads this note, bold-sheet.tsx), unless it's about the front (START_FRONT=1, or `front: true`).
   if (!front) await context.addInitScript(() => { try { localStorage.setItem("gys_start", "gallery"); } catch {} });
   // A replayed game is in a made-up league (football/zt-live) with real players: their real pictures.
-  await context.route(/headshots\/zt-live\//, (r) => r.continue({ url: r.request().url().replace("headshots/zt-live/", "headshots/nfl/") }));
+  await context.route(/headshots\/zt-live\//, (r) => r.continue({ url: r.request().url().replace("headshots/zt-live/", `headshots/${process.env.ZT_SPORT || "nfl"}/`) }));
   if (headers) await context.setExtraHTTPHeaders(headers);
   if (!tour) await context.addCookies([{ name: "gys_tour", value: "off", url: BASE }]);
   if (!beside) await context.addCookies([{ name: "gys_beside", value: "off", url: BASE }]);

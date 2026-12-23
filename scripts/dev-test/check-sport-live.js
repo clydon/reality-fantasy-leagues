@@ -34,6 +34,7 @@ const live = require("./sport-live-fixture");
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const SPORT = arg("sport", "nfl");
+process.env.ZT_SPORT = SPORT; // whose real pictures (browser.js)
 const INTO = Number(arg("into", SPORT === "mlb" ? "90" : "70"));
 const W = Number(arg("width", "390"));
 const OUT = arg("out", path.join(os.tmpdir(), "check-sport-live"));

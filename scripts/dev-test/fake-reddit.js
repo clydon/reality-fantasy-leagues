@@ -108,7 +108,7 @@ async function start(opts = {}) {
     }
     json(res, 404, { error: 404 });
   });
-  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  await require("./listen")(server);
   r.url = `http://127.0.0.1:${server.address().port}`;
   r.close = () => new Promise((ok) => server.close(() => ok()));
   return r;
