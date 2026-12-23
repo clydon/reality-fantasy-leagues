@@ -29,7 +29,7 @@ import { toast } from "../ui/toast";
 export const ROLE_WORDS: Record<LeagueRole, string> = { commissioner: "Commissioner", admin: "Helper", member: "Player" };
 const ROLES: [LeagueRole, string][] = [
   ["commissioner", "Changes how it plays, and who runs it"],
-  ["admin", "The lock, waivers, computer players and who's let in"],
+  ["admin", "The lock, waivers, bots and who's let in"],
   ["member", "Sets their own team; runs nothing"],
 ];
 

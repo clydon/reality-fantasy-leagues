@@ -87,12 +87,14 @@ function rosterOf(s, teamId, which) {
     if (t?.roster?.length) return t.roster;
   }
   const POS = { passing: ["Quarterback", "QB"], rushing: ["Running Back", "RB"], receiving: ["Wide Receiver", "WR"], defensive: ["Linebacker", "LB"], interceptions: ["Cornerback", "CB"], kicking: ["Place Kicker", "PK"], punting: ["Punter", "P"], batting: ["Designated Hitter", "DH"], pitching: ["Pitcher", "P"] };
+  // Basketball's and hockey's box scores say each player's own (without it nobody could be drafted: "more than the 0 who can be drafted").
+  const SAID = { G: "Guard", PG: "Point Guard", SG: "Shooting Guard", F: "Forward", SF: "Small Forward", PF: "Power Forward", C: "Center", LW: "Left Wing", RW: "Right Wing", D: "Defense" };
   const out = new Map();
   for (const t of s.boxscore?.players ?? []) {
     if (String(t.team?.id) !== String(teamId)) continue;
     for (const g of t.statistics ?? []) {
       const [position, abbr] = POS[g.name] ?? ["Athlete", "ATH"];
-      for (const a of g.athletes ?? []) if (!out.has(a.athlete.id)) out.set(a.athlete.id, { id: String(a.athlete.id), name: a.athlete.displayName, position, abbr });
+      for (const a of g.athletes ?? []) if (!out.has(a.athlete.id)) out.set(a.athlete.id, { id: String(a.athlete.id), name: a.athlete.displayName, ...(SAID[a.athlete.position?.abbreviation] ? { position: SAID[a.athlete.position.abbreviation], abbr: a.athlete.position.abbreviation } : { position, abbr }) });
     }
   }
   return [...out.values()];
