@@ -10,6 +10,7 @@ import { pool } from "./db";
 import { stageContext } from "./engine-lab";
 import { EVERYTHING, seenThrough } from "./guard";
 import { HttpError } from "./http-error";
+import { personLast } from "./looks";
 import { whatIfSeason, type WhatIfSeason } from "./play-wall";
 
 // What if you'd played it (docs/PLAN-play.md, "Kept for everyone"): a season you watch, played back by the engine as each kind of game, for
@@ -21,6 +22,10 @@ import { whatIfSeason, type WhatIfSeason } from "./play-wall";
 // would stop the site for six on the server), and only for a season somebody has opened: reading the wall asks for what's missing or
 // behind. Until a kind's is in, the wall shows its first move alone, which needs nothing made. A release with another engine makes them
 // again (`engine`), since the card that draws a run is that release's.
+//
+// Made ahead too (warmWalls), so the first to open Games after a release, or on a show just started, doesn't wait a minute for it: as the
+// server starts and on the bot clock's calls, for what somebody here has watched in the last two weeks. One of these waits until nobody's
+// on the site, and is put back if somebody comes while it's being made.
 
 /** The most seats a run is made for; a bigger couch sees its first six. */
 const SEATS = 6;
@@ -34,6 +39,9 @@ const LONGEST_MS = 180_000;
 const HEAP = ["--max-old-space-size=160", "--max-semi-space-size=4"];
 /** Asked-for work past this many is left for the next look. */
 const MOST = 60;
+/** Made ahead: only once nobody has been here this long, asked again this often till then. */
+const NOBODY_MS = Number(process.env.WHAT_IF_NOBODY_MS) || 5 * 60_000;
+const LOOK_AGAIN_MS = Math.min(30_000, NOBODY_MS);
 
 export interface WhatIfs {
   /** How far the reader has seen: every run is cut here. */
@@ -52,8 +60,10 @@ interface Job {
   user: SessionUser;
   couchId: string;
 }
-const g = globalThis as { __whatIfs?: { queue: Job[]; busy: boolean } };
-const work = (g.__whatIfs ??= { queue: [], busy: false });
+/** `queue`: asked for by somebody looking; `ahead`: made before anybody does, only while nobody's here (`waiting`: till they've gone). */
+const g = globalThis as { __whatIfs?: { queue: Job[]; ahead: Job[]; busy: boolean; waiting: boolean } };
+const work = (g.__whatIfs ??= { queue: [], ahead: [], busy: false, waiting: false });
+const same = (a: Job) => (b: Job) => a.seasonId === b.seasonId && a.base === b.base && a.seats === b.seats;
 
 /** Seat names no show or person has, swapped for the couch's own wherever a run says one. */
 const PLACE = ["Seatone", "Seattwo", "Seatthree", "Seatfour", "Seatfive", "Seatsix"];
@@ -111,22 +121,75 @@ export async function readWhatIf(user: SessionUser, seasonId: string, couchId: s
 
 function ask(job: Job) {
   if (process.env.WHAT_IFS === "off" || work.queue.length >= MOST) return;
-  if (work.queue.some((j) => j.seasonId === job.seasonId && j.base === job.base && j.seats === job.seats)) return;
+  if (work.queue.some(same(job))) return;
   work.queue.push(job);
   void next();
 }
 
+/** Somebody's here: a person has asked for anything in the last few minutes (their pages ask by themselves while they're open). */
+const somebodyHere = () => Date.now() - personLast() < NOBODY_MS;
+
+/**
+ * The walls of what's being watched here, made before anybody opens them: every show somebody has moved on in the last two weeks (and been here
+ * since), as their own couch would see it, the latest first. Only what this release hasn't made, or what's behind where they are now; one that
+ * can't get that far yet (its episode's results aren't in) is tried twice a day. Returns how many it put down to make.
+ */
+export async function warmWalls(): Promise<number> {
+  if (process.env.WHAT_IFS === "off") return 0;
+  const { rows } = await pool.query(
+    `SELECT f.season_id, to_jsonb(u) AS person, c.couch_id
+       FROM show_follows f JOIN "user" u ON u.id = f.user_id JOIN show_seasons s ON s.id = f.season_id JOIN shows sh ON sh.id = s.show_id
+       JOIN user_last_seen l ON l.user_id = f.user_id AND l.last_seen_at > now() - interval '14 days'
+       LEFT JOIN user_settings us ON us.user_id = f.user_id
+       JOIN LATERAL (SELECT m.couch_id FROM couch_members m WHERE m.user_id = f.user_id AND m.role <> 'viewer' ORDER BY (m.couch_id = us.hub_couch) DESC NULLS LAST, m.joined_at LIMIT 1) c ON true
+      WHERE sh.kind <> 'sport' AND f.seen_through >= 2 AND COALESCE(f.seen_at, f.updated_at) > now() - interval '14 days'
+      ORDER BY COALESCE(f.seen_at, f.updated_at) DESC`
+  );
+  let put = 0;
+  for (const r of rows) {
+    const user = r.person as SessionUser;
+    const [mark, members] = await Promise.all([markOf(user, r.season_id), couchMembers([r.couch_id])]);
+    const seats = Math.min(SEATS, members.get(r.couch_id)?.length ?? 0);
+    if (mark < 2 || !seats) continue;
+    const { rows: kept } = await pool.query("SELECT base FROM what_ifs WHERE season_id = $1 AND seats = $2 AND engine = $3 AND (through >= $4 OR made_at > now() - interval '12 hours')", [
+      r.season_id,
+      seats,
+      ENGINE,
+      mark,
+    ]);
+    for (const base of WALL_KINDS) {
+      const job: Job = { seasonId: r.season_id, base, seats, user, couchId: r.couch_id };
+      if (kept.some((k) => k.base === base) || work.ahead.length >= MOST || work.ahead.some(same(job))) continue;
+      work.ahead.push(job);
+      put++;
+    }
+  }
+  if (put) console.log(`[what-ifs] ${put} to make ahead, while nobody's here`);
+  void next();
+  return put;
+}
+
 async function next() {
   if (work.busy) return;
-  const job = work.queue[0];
+  const ahead = !work.queue.length;
+  if (ahead && work.ahead.length && somebodyHere()) {
+    if (!work.waiting)
+      setTimeout(() => {
+        work.waiting = false;
+        void next();
+      }, LOOK_AGAIN_MS).unref();
+    work.waiting = true;
+    return;
+  }
+  const list = ahead ? work.ahead : work.queue;
+  const job = list[0];
   if (!job) return;
   work.busy = true;
-  try {
-    await make(job);
-  } catch (e) {
+  const made = await make(job, ahead).catch((e) => {
     console.error(`[what-ifs] ${job.base} on ${job.seasonId}:`, e);
-  }
-  work.queue.shift();
+    return true;
+  });
+  if (made) list.shift();
   setTimeout(() => {
     work.busy = false;
     void next();
@@ -141,19 +204,29 @@ async function seasonFor(job: Job): Promise<WhatIfSeason> {
   return season;
 }
 
-async function make(job: Job) {
+class PutBack extends Error {}
+
+/** Made and kept, or already so. False: made ahead, and somebody came, so it's put back. */
+async function make(job: Job, ahead: boolean): Promise<boolean> {
   const mark = await markOf(job.user, job.seasonId);
   const { rows: [kept] } = await pool.query("SELECT through FROM what_ifs WHERE season_id = $1 AND base = $2 AND seats = $3 AND engine = $4", [job.seasonId, job.base, job.seats, ENGINE]);
-  if (kept && kept.through >= mark) return;
+  if (kept && kept.through >= mark) return true;
   const season = await seasonFor(job);
-  if (!season.mark) return;
+  if (!season.mark) return true;
   const people = PLACE.slice(0, job.seats).map((name, i) => ({ id: `seat-${i + 1}`, name }));
   // Stopped partway (too much memory, too long): kept as that, so a look doesn't start it again until there's a new episode or a new engine.
   const stopped = (e: Error): Played => {
     console.error(`[what-ifs] ${job.base} on ${job.seasonId}: ${e.message.slice(0, 200)}`);
     return { row: { id: job.base, ok: false, why: "It stopped partway", picture: null, ms: null }, run: null };
   };
-  const out = await played({ season, seasonId: job.seasonId, label: season.label, seed: 51, people, users: Object.fromEntries(people.map((p) => [p.id, `${p.id}-user`])), kinds: [job.base], now: Date.now() }).catch(stopped);
+  const toPlay = { season, seasonId: job.seasonId, label: season.label, seed: 51, people, users: Object.fromEntries(people.map((p) => [p.id, `${p.id}-user`])), kinds: [job.base], now: Date.now() };
+  let out: Played | null;
+  try {
+    out = await played(toPlay, ahead ? somebodyHere : null);
+  } catch (e) {
+    if (e instanceof PutBack) return false;
+    out = stopped(e as Error);
+  }
   if (out?.run) console.log(`[what-ifs] ${job.base} on ${job.seasonId}: ${out.row.ms} ms, ${out.mb} MB`);
   const run = out?.run ? gzipSync(JSON.stringify(out.run)) : null;
   await pool.query(
@@ -161,6 +234,7 @@ async function make(job: Job) {
      ON CONFLICT (season_id, base, seats) DO UPDATE SET through = $4, picture = $5, why = $6, engine = $7, run = $8, happens = $9, made_at = now()`,
     [job.seasonId, job.base, job.seats, season.mark, out?.row.picture ?? null, run ? null : (out?.row.why ?? "It stopped").slice(0, 300), ENGINE, run, out?.run ? happensAt(out.run as Run, out.row.picture) : null]
   );
+  return true;
 }
 
 interface Played {
@@ -168,20 +242,25 @@ interface Played {
   run: unknown | null;
   mb?: number;
 }
-/** One kind, in a process of its own: none of the site's settings, and little memory (the server has 1 GB). */
-function played(job: object): Promise<Played | null> {
+/** One kind, in a process of its own: none of the site's settings, and little memory (the server has 1 GB). `stop`: asked every second whether
+ *  to give it up (PutBack). */
+function played(job: object, stop: (() => boolean) | null): Promise<Played | null> {
   const env = Object.fromEntries(["PATH", "Path", "SystemRoot", "TEMP", "TMP", "TMPDIR", "HOME", "NODE_ENV"].flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])));
   const script = path.join(/* turbopackIgnore: true */ process.cwd(), "tools", "gameplay-bench", "preview", "what-if-run.cjs");
   return new Promise((done, no) => {
     const child = spawn(process.execPath, [...HEAP, script, "--stdout"], { env: env as NodeJS.ProcessEnv, stdio: ["pipe", "pipe", "pipe"] });
     let said = "", wrong = "";
     const late = setTimeout(() => child.kill(), LONGEST_MS);
+    let put = false;
+    const watch = setInterval(() => stop?.() && ((put = true), child.kill()), 1000);
+    const over = () => (clearTimeout(late), clearInterval(watch));
     child.stdout.setEncoding("utf8").on("data", (x: string) => (said += x));
     child.stderr.setEncoding("utf8").on("data", (x: string) => (wrong = (wrong + x).slice(-1000)));
     child.stdin.on("error", () => {});
-    child.on("error", (e) => (clearTimeout(late), no(e)));
+    child.on("error", (e) => (over(), no(e)));
     child.on("close", (code) => {
-      clearTimeout(late);
+      over();
+      if (put) return no(new PutBack());
       if (code) return no(new Error(`stopped (${code}): ${wrong}`));
       try {
         done(said ? (JSON.parse(said) as Played) : null);
