@@ -2,10 +2,8 @@ import { personName } from "./person-name";
 import { marksAuthor } from "@/lib/game/chat-fold";
 import { ownPace } from "@/lib/game/streaming";
 import type { ChatMessage, ChatReaction } from "@/lib/game/types";
-import type { Gif } from "@/lib/game/watch-along";
 import { pool, HttpError } from "./db";
 import { seenThrough, switchOn } from "./guard";
-import { LEAGUE_SEASON_JOIN } from "./league-season";
 import { seasonSchedules } from "./schedule";
 
 type RawMessage = Omit<ChatMessage, "reactions">;
@@ -29,24 +27,14 @@ export const AUTHOR_MARK = `CASE WHEN ${switchOn("where", "chat_messages.user_id
 /** A reveal line ("riley revealed episode 5") only from someone who shares Where I am, or from `me` (a condition, unaliased). */
 export const REVEAL_SHARED = (me: string) => `(chat_messages.type <> 'reveal' OR chat_messages.user_id = ${me} OR ${switchOn("where", "chat_messages.user_id")})`;
 
-/** Where a message goes: a game's chat, or a couch's about a season it has no game on (couch-chat.ts). */
-export type ChatPlace = { leagueId: string; seasonId?: string } | { leagueId?: null; couchId: string; seasonId: string };
-
 /**
  * How far the author had seen when they wrote, kept on the message (chat_messages.author_seen, migration 0134) where the couch
- * chat's fold goes by it: a season watched at its own pace (chat-fold.ts marksAuthor; a game's chat is a game "in the
- * conversation"). Their mark (guard.ts seenThrough), or the episode they had open in a watch along in the last few hours when
+ * chat's fold goes by it: a season watched at its own pace (chat-fold.ts marksAuthor; `played`: the couch has a game on it). Their mark (guard.ts seenThrough), or the episode they had open in a watch along in the last few hours when
  * that's further: someone watching Episode 4 along talks about it before End marks it seen. Null: the fold goes by airtime (a
  * weekly season, or someone who sees results straight away, whose mark says nothing).
  */
-export async function authorMark(userId: string, place: ChatPlace): Promise<number | null> {
-  const played = !!place.leagueId;
-  const { rows } = await pool.query(
-    place.leagueId && !place.seasonId
-      ? `SELECT ss.id, ss.release, ss.status FROM leagues l ${LEAGUE_SEASON_JOIN} WHERE l.id = $1`
-      : "SELECT id, release, status FROM show_seasons WHERE id = $1",
-    [place.seasonId ?? place.leagueId]
-  );
+export async function authorMark(userId: string, seasonId: string, played: boolean): Promise<number | null> {
+  const { rows } = await pool.query("SELECT id, release, status FROM show_seasons WHERE id = $1", [seasonId]);
   const season = rows[0] as { id: string; release: "weekly" | "nightly" | "binge"; status: string | null } | undefined;
   if (!season || !ownPace({ ...season, played })) return null;
   const episodes = season.release === "binge" ? [] : ((await seasonSchedules([season.id])).get(season.id)?.episodes ?? []);
@@ -61,19 +49,6 @@ export async function authorMark(userId: string, place: ChatPlace): Promise<numb
   ]);
   if (!Number.isFinite(seen)) return null;
   return Math.max(seen, (along[0]?.n as number | null) ?? 0);
-}
-
-/** Posts a message, signed with the author's name and, where the fold goes by it, their mark (authorMark). `about`: the episode it's about,
- *  known (a question asked from Home: couch-chat.ts askedAbout), which the fold goes by instead. */
-export async function insertMessage(user: { id: string; name: string; username?: string | null }, place: ChatPlace, text: string, gif: Gif | null = null, about: number | null = null): Promise<RawMessage> {
-  const mark = about ?? (await authorMark(user.id, place));
-  const couch = "couchId" in place && !place.leagueId ? place : null;
-  const { rows } = await pool.query(
-    `INSERT INTO chat_messages (league_id, couch_id, season_id, user_id, author_name, type, text, author_seen, gif)
-     VALUES ($1, $2, $3, $4, $5, 'message', $6, $7, $8) RETURNING ${MESSAGE_COLUMNS}`,
-    [couch ? null : place.leagueId, couch?.couchId ?? null, couch?.seasonId ?? null, user.id, authorName(user), text, mark, gif ? JSON.stringify(gif) : null]
-  );
-  return rows[0];
 }
 
 /** A message's text, trimmed; refused when empty or too long. */

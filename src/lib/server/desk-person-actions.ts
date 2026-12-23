@@ -332,6 +332,8 @@ export async function deleteAccount(user: SessionUser, id: string): Promise<{ na
     for (const g of gone.filter((r) => r.couch_id))
       await logDesk(db, { entity: "couch", entityId: g.couch_id, action: "game-gone", text: `${g.name} went with ${name}'s account: nobody else played it`, userId: user.id });
     await logDesk(db, { entity: "person", entityId: id, action: "delete", text: `Deleted the account (${name})`, before: { name }, userId: user.id });
+    // What they said watching alone was only ever theirs: it goes with them, not left under their name with nobody to read it.
+    await db.query("DELETE FROM chat_messages WHERE user_id = $1 AND couch_id IS NULL AND league_id IS NULL", [id]);
     await db.query(`DELETE FROM "user" WHERE id = $1`, [id]);
     for (const c of couches) {
       await ensureOwner(db, c.couch_id);

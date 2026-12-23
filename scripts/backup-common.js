@@ -100,7 +100,7 @@ const NOT_KEPT = {
     preview_uses: "a count against the week's allowance",
     user_steps: "which pages people opened, thirty days at most: a log, and not one to keep copies of (0505)",
     preview_week_shares: "the week's allowance",
-    watch_sessions: "a watch along's clock, true for a minute (decided: docs/PLAN-new-design.md step 13; what was said in it is watch_reactions, kept)",
+    watch_sessions: "a watch along's clock, true for a minute (decided: docs/PLAN-new-design.md step 13; what was said in it is chat_messages, kept)",
     watch_session_people: "its heartbeats",
     sports_watching: "who has a game on right now: read for a day",
     notifications: "the bell: notices, not the game, thirty days at most (decided: step 15)",
@@ -175,6 +175,14 @@ const LATER_TABLES = {
   couch_moment_checks: { since: "0506", fill: null },
   couch_moment_looks: { since: "0506", fill: null },
 };
+// Migrations that filled in columns or rows of a table the backup does hold: run again over the restored rows when the backup's database
+// hadn't had them. Each says itself that it's safe to run twice.
+const REFILLS = {
+  // Where each line was typed and the episode it's on; and what was said in a watch along, copied from watch_reactions, where nothing reads it
+  // any more (docs/PLAN-talk.md slice 2).
+  "0510_lines_know_their_place.sql": ["chat_messages"],
+};
+
 // Missed until 2026-12-22, when the list was held against every migration: each with the migration that made it.
 const MISSED = {
   secret_role_deals: "0210", twist_choices: "0211", host_cards: "0212", couch_words: "0472", question_lines: "0306", bot_calls: "0206",
@@ -283,6 +291,6 @@ async function rowLines(db, table, cols, pk, where = "TRUE", params = []) {
 const hashLines = (lines) => crypto.createHash("sha256").update(lines.join("\n")).digest("hex");
 
 module.exports = {
-  LEAGUE_TABLES, SEASON_TABLES, OWN_TABLES, PEOPLE_TABLES, TABLES, NOT_KEPT, LEFT_OUT, LATER_TABLES,
+  LEAGUE_TABLES, SEASON_TABLES, OWN_TABLES, PEOPLE_TABLES, TABLES, NOT_KEPT, LEFT_OUT, LATER_TABLES, REFILLS,
   q, hasTable, unlisted, describeUrl, columnsOf, generatedOf, primaryKeyOf, foreignKeys, keyOf, readAsText, rowLines, hashLines,
 };

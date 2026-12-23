@@ -88,7 +88,6 @@ test("what a reaction may carry: KLIPY's own pictures (GIPHY's, sent before) onl
   assert.equal(W.cleanText("  that   cold open  "), "that cold open");
   assert.equal(W.cleanText("   "), null);
   assert.equal(W.cleanText(5), null);
-  assert.ok(W.isReactKind("fire") && !W.isReactKind("text") && !W.isReactKind("heart"));
 });
 
 // ---------- who's on now (step 13 part 2) ----------

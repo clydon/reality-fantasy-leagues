@@ -144,7 +144,7 @@ export type { LiveSeen } from "@/lib/server/live-results";
 export type { LiveGames, LiveLock } from "@/lib/server/live-games";
 import type { LiveLock } from "@/lib/server/live-games";
 export type { GifHit } from "@/lib/server/gifs";
-export type { Gif, ReactKind, ReactionKind, TogetherChange, Watcher, WatchMode } from "@/lib/game/watch-along";
+export type { Gif, ReactionKind, TogetherChange, Watcher, WatchMode } from "@/lib/game/watch-along";
 export type { Profile } from "@/lib/server/profile";
 export type { Face as PersonFace } from "@/lib/people";
 

@@ -110,7 +110,7 @@ function check(ok, what, detail = "") {
     // ---- posting, editing, removing ----
     const p = await as.riley.call("POST", `/api/seasons/${sid}/chat?couch=${fx.couchId}`, { text: "zt check: who's watching live?" });
     const row = (await pool.query(`SELECT league_id, couch_id, season_id FROM chat_messages WHERE id = $1`, [p.body.message && p.body.message.id])).rows[0];
-    check(p.status === 200 && row && row.league_id === L.outlast && !row.couch_id, "a post goes into the couch's first game", JSON.stringify(row));
+    check(p.status === 200 && row && row.league_id === null && row.couch_id === fx.couchId && row.season_id === sid, "a post says its couch and season, and no game", JSON.stringify(row));
     check((await badge("alex")).unread === 1 && (await chat("alex", sid, `&v=${a.v}`)).body.unchanged === undefined, "alex: one unread, and a new version");
     const mid = p.body.message.id;
     check((await as.sam.call("PATCH", `/api/seasons/${sid}/chat/${mid}?couch=${fx.couchId}`, { text: "hacked" })).status === 404, "riley's message waits for sam: to an edit of theirs it isn't there");
@@ -208,8 +208,8 @@ function check(ok, what, detail = "") {
     await page.locator('textarea[aria-label="Message"]').fill("I'm starting Kristin, she's due");
     await page.keyboard.press("Enter");
     await page.locator("[data-msg]", { hasText: "she's due" }).waitFor({ timeout: 10_000 });
-    const sent = (await pool.query(`SELECT league_id FROM chat_messages WHERE user_id = $1 AND text = $2`, [fx.users.alex, "I'm starting Kristin, she's due"])).rows;
-    check(sent.length === 1 && sent[0].league_id === L.outlast, "Enter sends it, into the couch's first game");
+    const sent = (await pool.query(`SELECT couch_id, season_id, said_in, episode FROM chat_messages WHERE user_id = $1 AND text = $2`, [fx.users.alex, "I'm starting Kristin, she's due"])).rows;
+    check(sent.length === 1 && sent[0].couch_id === fx.couchId && sent[0].season_id === sid && sent[0].said_in === "show" && sent[0].episode === 5, "Enter sends it, on the last episode out");
     await page.waitForTimeout(6000);
     check(polls.some((x) => /[?&]v=[0-9a-f]{32}/.test(x.url) && x.body && x.body.unchanged === true), "the open chat polls its version (answered { unchanged })", `${polls.length} polls`);
 

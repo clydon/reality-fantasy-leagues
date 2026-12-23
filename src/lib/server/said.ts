@@ -1,5 +1,5 @@
 import { foldFor, revealedBy, type AirTime } from "@/lib/game/chat-fold";
-import { gameReach, gameReached, heardBy, heldBy, mayRead, nextHeard, type HeldBy, type SaidLine, type SaidReader } from "@/lib/game/said";
+import { gameReach, gameReached, heardBy, heldBy, mayRead, nextHeard, type HeldBy, type SaidIn, type SaidLine, type SaidReader } from "@/lib/game/said";
 import type { Gif, ReactionKind } from "@/lib/game/watch-along";
 import { agedOut } from "@/lib/sports/hold";
 import { seenAt } from "@/lib/sports/moment-read";
@@ -15,12 +15,12 @@ import { clockOf, placeOf } from "./sports/places";
 import { requestSports } from "./sports/request-sports";
 
 // The one way out for anything anybody typed (docs/PLAN-talk.md, "The one guard"): the only file that may select somebody's `text` or `gif`
-// from chat_messages or watch_reactions (tests/said-one-reader.test.js says so). It reads the rows, builds who's asking (SaidReader: how far
+// from chat_messages (tests/said-one-reader.test.js says so). It reads the rows, builds who's asking (SaidReader: how far
 // they've seen, their clock, whose watch along lines they may hear, the games whose score they're holding) and hands on only the rows
 // lib/game/said.ts mayRead lets them read. Everything else in the app counts lines, moves them or deletes them, by id.
 //
-// Until lines know their place (migration 0510, slice 2), a chat line has no episode and goes by the rule it was written under; a watch
-// along's has its episode and minute already.
+// One table holds them all since migration 0510, chat_messages: a line says where it was typed (`said_in`), its episode, and its minute when
+// there was a clock (said-write.ts writes them). watch_reactions, where a watch along's were kept, holds only the quick reactions nobody's shown.
 //
 // What's only counted or compared (a version, a badge, who's waiting) is worked out in the database by the same rule said in SQL (Room.waits),
 // so a poll stays 32 characters (docs/HOSTING.md). It never decides whose words go out: mayRead does, row by row.
@@ -39,8 +39,18 @@ export interface Room {
   waits: Sql;
 }
 
+/** SQL: a line typed in a watch along, or its "Note it" (`t`: chat_messages' name in the query). */
+export const inNight = (t: string) => `${t}.said_in IN ('watch', 'note')`;
+/** SQL: one that wasn't. A show's Chat and Home leave out what's said in a watch along till slice 4 of docs/PLAN-talk.md, when a night is drawn
+ *  as one: before that it would turn up there by its date, with nothing said of what it's on. */
+export const inChat = (t: string) => `(${t}.said_in IS NULL OR ${t}.said_in NOT IN ('watch', 'note'))`;
+
+/** SQL: a quick reaction, still in watch_reactions (`t`) and shown to nobody since the split; what was typed there is in chat_messages too, and
+ *  counted there. */
+export const quickOf = (t: string) => `${t}.kind NOT IN ('text', 'note', 'gif')`;
+
 /** What judging a line takes, and never a word of it. */
-const JUDGED = `id, user_id, type, created_at, created_at::text AS place, ${AUTHOR_MARK} AS author_seen, sports_league, sports_event, sports_event_at, sports_moment`;
+const JUDGED = `id, user_id, type, created_at, created_at::text AS place, ${AUTHOR_MARK} AS author_seen, episode, at_ms, said_in, sports_league, sports_event, sports_event_at, sports_moment`;
 /** A line whole. Only ever selected here. */
 const WHOLE = `${JUDGED}, author_name, text, gif, edited_at, sports_event_name, sports_call`;
 
@@ -57,6 +67,9 @@ export interface SaidRow {
   /** When it was said to the microsecond, as the database writes it: a place to read on from. */
   place: string;
   author_seen: number | null;
+  episode: number | null;
+  at_ms: number | null;
+  said_in: SaidIn | null;
   sports_league: string | null;
   sports_event: string | null;
   sports_event_at: Date | null;
@@ -64,18 +77,18 @@ export interface SaidRow {
   sports_moment: string | null;
   sports_call: string | null;
 }
-type JudgedRow = Pick<SaidRow, "id" | "user_id" | "type" | "created_at" | "place" | "author_seen" | "sports_league" | "sports_event" | "sports_event_at" | "sports_moment">;
+type JudgedRow = Pick<SaidRow, "id" | "user_id" | "type" | "created_at" | "place" | "author_seen" | "episode" | "at_ms" | "said_in" | "sports_league" | "sports_event" | "sports_event_at" | "sports_moment">;
 
-/** A row as the rule reads it. A game's own chat keeps only its game, so the couch is the one it was asked for. */
+/** A row as the rule reads it. One from before 0510 may say only its game, so the couch is the one it was asked for. */
 const lineOf = (r: Omit<JudgedRow, "id" | "place">, couchId: string | null): SaidLine => ({
   user_id: r.user_id,
   type: r.type,
   created_at: r.created_at,
   author_seen: r.author_seen,
   couch_id: couchId,
-  episode: null,
-  at_ms: null,
-  said_in: null,
+  episode: r.episode,
+  at_ms: r.at_ms,
+  said_in: r.said_in,
   sports_league: r.sports_league,
   sports_event: r.sports_event,
   sports_event_at: r.sports_event_at,
@@ -105,6 +118,10 @@ async function airTimes(seasonId: string): Promise<AirTime[]> {
   return episodes;
 }
 
+/** The last episode out on a season, or 0. */
+export const lastOut = async (seasonId: string, now = Date.now()): Promise<number> =>
+  (await airTimes(seasonId)).reduce((n, e) => (e.airAt && Date.parse(e.airAt) <= now ? Math.max(n, e.number) : n), 0);
+
 /** Somebody at `seen` on a season whose episodes are `episodes`. `here`: on the couch, and in its conversation. */
 export const readerAt = (me: string, seen: number, episodes: AirTime[], here = true): SaidReader => ({ me, here, mark: seen, fold: foldFor(episodes, seen, null), shares: () => true });
 
@@ -124,16 +141,15 @@ export async function seasonReader(me: string, seasonId: string | null, o: { ask
 /** A couch's conversation about a show, as somebody may have it: `where` its lines (couch-chat.ts inScope). */
 export async function seasonRoom(me: string, s: { couchId: string; seasonId: string; where: string; params: unknown[]; out: boolean }, asked: number | null = null): Promise<Room> {
   const reader = await seasonReader(me, s.seasonId, { asked, here: !s.out });
-  const { fold } = reader;
-  // chat-fold.ts isFolded, said in SQL.
-  const waits: Sql = (n) =>
-    !fold
-      ? ["false", []]
-      : [
-          `(chat_messages.type = 'message' AND chat_messages.user_id IS DISTINCT FROM $${n}
-             AND CASE WHEN ${AUTHOR_MARK} IS NOT NULL THEN ${AUTHOR_MARK} > $${n + 1}::int ELSE COALESCE(chat_messages.created_at >= $${n + 2}::timestamptz, false) END)`,
-          [me, fold.mark, fold.from],
-        ];
+  const { fold, mark } = reader;
+  // lib/game/said.ts mayRead's no to a line of a show's Chat, in SQL: past your mark; and one from before 0510 by its old lock too, which is
+  // chat-fold.ts isFolded.
+  const old = (n: number) => `CASE WHEN ${AUTHOR_MARK} IS NOT NULL THEN ${AUTHOR_MARK} > $${n}::int ELSE COALESCE(chat_messages.created_at >= $${n + 1}::timestamptz, false) END`;
+  const waits: Sql = (n) => [
+    `(chat_messages.type = 'message' AND chat_messages.user_id IS DISTINCT FROM $${n}
+       AND (COALESCE(chat_messages.episode > $${n + 1}::float8, chat_messages.said_in IS NOT NULL)${fold ? ` OR (chat_messages.said_in IS NULL AND ${old(n + 2)})` : ""}))`,
+    [me, mark, ...(fold ? [fold.mark, fold.from] : [])],
+  ];
   return { couchId: s.couchId, where: s.where, params: s.params, reader, waits };
 }
 
@@ -437,7 +453,7 @@ export async function couchLines(me: string, couchId: string, games: { leagueId:
                 WHERE f.user_id = chat_messages.user_id AND f.season_id = COALESCE(gs.gs_season, chat_messages.season_id) AND f.following AND NOT f.private) END AS author_at
          FROM chat_messages LEFT JOIN unnest($1::uuid[], $4::uuid[]) AS gs(gs_league, gs_season) ON gs.gs_league = chat_messages.league_id
         WHERE (league_id = ANY($1::uuid[]) OR (league_id IS NULL AND couch_id = $2 AND sports_league IS NULL AND (season_id IS NULL OR season_id NOT IN (${SPORT_SEASONS}))))
-          AND type IN ('message', 'reveal') AND ${REVEAL_SHARED("$3")} AND ($5::timestamptz IS NULL OR (created_at, id) < ($5::timestamptz, $6::uuid))
+          AND ${inChat("chat_messages")} AND type IN ('message', 'reveal') AND ${REVEAL_SHARED("$3")} AND ($5::timestamptz IS NULL OR (created_at, id) < ($5::timestamptz, $6::uuid))
         ORDER BY created_at DESC, id DESC LIMIT ${take}`,
       [games.map((g) => g.leagueId), couchId, me, games.map((g) => g.seasonId), before?.at ?? null, before?.id ?? null]
     );
@@ -468,8 +484,6 @@ export interface NightRow {
   gif: Gif | null;
 }
 
-/** Text, notes and GIFs: the quick reactions went with the split (docs/PLAN-watch-along-split.md W1); their rows stay, unread. */
-const KINDS = "r.kind IN ('text', 'gif', 'note')";
 /** Said to couch $c by someone on it who isn't $me. */
 const COUCH_MATE = (couch: string, me: string) => `r.couch_id = ${couch} AND r.user_id <> ${me} AND r.user_id IN (SELECT user_id FROM couch_members WHERE couch_id = ${couch})`;
 
@@ -494,18 +508,18 @@ export async function nightLines(o: {
   heard?: number | null;
 }): Promise<{ lines: NightRow[]; minutes: number[]; next: number | null }> {
   // The words only of what's new to you: a poll reads the night's places, not all it said.
-  const fresh = "(r.runtime_ms > $5 OR r.created_at > to_timestamp($6::float8 / 1000))";
+  const fresh = "(r.at_ms > $5 OR r.created_at > to_timestamp($6::float8 / 1000))";
   const { rows } = await pool.query(
-    `SELECT r.id, r.runtime_ms, r.user_id, ${NAME} AS name, r.kind, r.created_at, r.couch_id, ${fresh} AS fresh,
-            CASE WHEN ${fresh} THEN r.text END AS text, CASE WHEN ${fresh} THEN r.gif END AS gif,
+    `SELECT r.id, r.at_ms, r.user_id, ${NAME} AS name, r.type, r.said_in, r.episode, r.created_at, r.couch_id, ${fresh} AS fresh,
+            CASE WHEN ${fresh} AND r.gif IS NULL THEN r.text END AS text, CASE WHEN ${fresh} THEN r.gif END AS gif,
             ${sharesSql("reactions", "r.user_id", "r.season_id")} AS shares,
             ($7::uuid IS NOT NULL AND ${followsOpenly("r.user_id", "r.season_id")}
               AND EXISTS (SELECT 1 FROM watch_session_people p WHERE p.session_id = $7::uuid AND p.user_id = r.user_id AND p.left_at IS NULL)) AS beside,
             (SELECT created_at FROM watch_sessions WHERE id = $7::uuid) AS began
-       FROM watch_reactions r JOIN "user" u ON u.id = r.user_id
-      WHERE r.season_id = $1 AND r.episode = $2 AND ${KINDS}
-        AND ((r.user_id = $3 AND r.couch_id IS NOT DISTINCT FROM $4::uuid) OR ($8::boolean AND ${COUCH_MATE("$4::uuid", "$3")}))
-      ORDER BY r.runtime_ms, r.created_at`,
+       FROM chat_messages r JOIN "user" u ON u.id = r.user_id
+      WHERE r.season_id = $1 AND r.episode = $2 AND ${inNight("r")}
+        AND ((r.user_id = $3 AND (r.couch_id = $4::uuid OR ($4::uuid IS NULL AND r.couch_id IS NULL))) OR ($8::boolean AND ${COUCH_MATE("$4::uuid", "$3")}))
+      ORDER BY r.at_ms, r.created_at`,
     [o.seasonId, o.episode, o.me, o.couch, o.since, o.heard ?? null, o.session, o.others]
   );
   const shares = new Set(rows.filter((r) => r.shares).map((r) => r.user_id as string));
@@ -521,13 +535,13 @@ export async function nightLines(o: {
   };
   const lines = rows.map((r) => ({
     r,
-    l: { user_id: r.user_id, type: "message", created_at: r.created_at, author_seen: null, couch_id: r.couch_id, episode: o.episode, at_ms: r.runtime_ms, said_in: r.kind === "note" ? "note" : "watch" } as SaidLine,
+    l: { user_id: r.user_id, type: r.type, created_at: r.created_at, author_seen: null, couch_id: r.couch_id, episode: r.episode, at_ms: r.at_ms, said_in: r.said_in } as SaidLine,
   }));
   // Seen the episode already, you may read it all: here it still comes as your clock reaches it.
   const heard = lines.filter(({ l }) => mayRead(l, reader) && heardBy(l, reader)).map(({ r }) => r);
   return {
-    lines: heard.filter((r) => r.fresh).map((r) => ({ id: r.id, runtime_ms: r.runtime_ms, user_id: r.user_id, name: r.name, kind: r.kind, text: r.text, gif: r.gif })),
-    minutes: heard.map((r) => r.runtime_ms as number),
+    lines: heard.filter((r) => r.fresh).map((r) => ({ id: r.id, runtime_ms: r.at_ms, user_id: r.user_id, name: r.name, kind: r.gif ? "gif" : r.said_in === "note" ? "note" : "text", text: r.text, gif: r.gif })),
+    minutes: heard.map((r) => r.at_ms as number),
     next: nextHeard(lines.map(({ l }) => l), reader),
   };
 }
@@ -536,7 +550,7 @@ export async function nightLines(o: {
 export async function nightHeld(me: string, seasonId: string, episode: number, couchId: string): Promise<HeldBy> {
   const { rows } = await pool.query(
     `SELECT cm.user_id, ${NAME} AS name, cm.user_id <> $4 AND ${sharesSql("reactions", "cm.user_id", "$1::uuid")}
-              AND EXISTS (SELECT 1 FROM watch_reactions r WHERE r.season_id = $1 AND r.episode = $2 AND r.couch_id = $3 AND r.user_id = cm.user_id AND ${KINDS}) AS said
+              AND EXISTS (SELECT 1 FROM chat_messages r WHERE r.season_id = $1 AND r.episode = $2 AND r.couch_id = $3 AND r.user_id = cm.user_id AND ${inNight("r")}) AS said
        FROM couch_members cm JOIN "user" u ON u.id = cm.user_id WHERE cm.couch_id = $3 ORDER BY ${COUCH_ORDER}`,
     [seasonId, episode, couchId, me]
   );

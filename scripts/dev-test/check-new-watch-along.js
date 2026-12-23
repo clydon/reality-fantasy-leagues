@@ -71,6 +71,7 @@ const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
 const soloFixture = require("./solo-fixture");
 const fakeGifs = require("./fake-gifs");
+const { NIGHT } = require("./said-lines");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-new-watch-along runs against a local database only");
@@ -127,7 +128,7 @@ const MIN = 60_000;
     const say = (who, n, body, opts = {}) =>
       (opts.gifs ? withGifs : as)[who].call("POST", `/api/seasons/${opts.season ?? sid}/watch/${n}${q(opts.couch === undefined ? A : opts.couch)}`, body);
     const texts = (r) => (r.body.reactions ?? []).map((x) => `${x.name}@${x.runtimeMs}:${x.kind}${x.text ? `:${x.text}` : ""}`);
-    const said = async (who, season = sid) => (await pool.query("SELECT * FROM watch_reactions WHERE user_id = $1 AND season_id = $2 ORDER BY runtime_ms", [U[who], season])).rows;
+    const said = async (who, season = sid) => (await pool.query(`SELECT * FROM chat_messages WHERE user_id = $1 AND season_id = $2 AND ${NIGHT} ORDER BY at_ms`, [U[who], season])).rows;
 
     // ---------- Tonight's card, and what's refused ----------
     let c = await card("sam");
@@ -140,7 +141,7 @@ const MIN = 60_000;
     check(r.status === 403, "nor alex Episode 7: 403");
     r = await read("alex", 6, 0, { open: true });
     check(r.status === 200 && r.body.status === "soon" && r.body.reactions.length === 0 && r.body.through === -1, "Episode 6 before it airs: open, with nothing in it", JSON.stringify(r.body));
-    r = await say("alex", 6, { at: 1000, kind: "fire" });
+    r = await say("alex", 6, { at: 1000, kind: "text", text: "zt: too soon" });
     check(r.status === 409 && /hasn't aired/.test(r.body.error), "nothing can be said on it before it airs: 409", JSON.stringify(r.body));
     r = await read("riley", 4, 0, { couch: X });
     check(r.status === 404, "a couch you're not on: 404");
@@ -152,8 +153,9 @@ const MIN = 60_000;
       [{ at: 1000, kind: "text", text: "   " }, 400, /Say something/, "an empty comment"],
       [{ at: 1000, kind: "text", text: "x".repeat(201) }, 400, /200 characters/, "a comment over 200 characters"],
       [{ at: 1000, kind: "heart" }, 400, /kind must be/, "a kind that isn't one"],
-      [{ at: -5, kind: "fire" }, 400, /moment of the episode/, "a moment before the start"],
-      [{ kind: "fire" }, 400, /moment of the episode/, "no moment"],
+      [{ at: 1000, kind: "fire" }, 400, /kind must be/, "a quick reaction (they went with the split: W1)"],
+      [{ at: -5, kind: "text", text: "zt: early" }, 400, /moment of the episode/, "a moment before the start"],
+      [{ kind: "text", text: "zt: no moment" }, 400, /moment of the episode/, "no moment"],
       [{ at: 1000, kind: "gif", gif: { id: "zt1", url: "https://static.klipy.com/zt1/200w.gif", w: 200, h: 150 } }, 409, /GIFs aren't on/, "a GIF with no GIFs set up"],
     ]) {
       r = await say("riley", 4, body);
@@ -184,7 +186,6 @@ const MIN = 60_000;
     const posted = {};
     for (const [key, who, body] of [
       ["calm", "riley", { at: MIN, kind: "text", text: "zt: Kristin is SO calm" }],
-      ["fire", "riley", { at: 75_000, kind: "fire" }],
       ["brutal", "jordan", { at: 2 * MIN, kind: "text", text: "  zt: that   challenge is brutal " }],
       ["gif", "jordan", { at: 150_000, kind: "gif", gif: { id: clap.id, url: clap.url, w: clap.w, h: clap.h, title: clap.title } }],
       ["idol", "riley", { at: 10 * MIN, kind: "text", text: "zt: IDOL CLUE" }],
@@ -204,8 +205,6 @@ const MIN = 60_000;
     r = await read("sam", 4, 90_000);
     check(JSON.stringify(texts(r)) === JSON.stringify(["zt_nd_riley@60000:text:zt: Kristin is SO calm"]), "at 1:30: riley's comment", JSON.stringify(texts(r)));
     check(r.body.pins === null, "a poll carries no pins");
-    r = await read("sam", 4, 105_000);
-    check(texts(r).length === 1, "at 1:45: her fire at 1:15 isn't read (the quick reactions went with the split: W1)", JSON.stringify(texts(r)));
     r = await read("sam", 4, 700_000, { open: true });
     check(texts(r).length === 4 && r.body.through === 670_000, "at 11:40 everything through 11:10 (text and GIFs)", JSON.stringify(texts(r)));
     check(JSON.stringify(r.body.pins) === JSON.stringify([60_000, 120_000, 150_000, 600_000]), "opening: the pins are the comments and GIFs passed", JSON.stringify(r.body.pins));
@@ -272,9 +271,9 @@ const MIN = 60_000;
 
     // Too many at once.
     let last = null;
-    for (let i = 0; i < 13; i++) last = await say("alex", 5, { at: 5 * MIN + i * 1000, kind: "laugh" });
-    check(last.status === 429 && /Slow down/.test(last.body.error), "the 13th reaction inside ten seconds: 429", JSON.stringify(last.body));
-    await pool.query("DELETE FROM watch_reactions WHERE user_id = $1 AND season_id = $2 AND episode = 5", [U.alex, sid]);
+    for (let i = 0; i < 13; i++) last = await say("alex", 5, { at: 5 * MIN + i * 1000, kind: "text", text: `zt: ${i}` });
+    check(last.status === 429 && /Slow down/.test(last.body.error), "the 13th line inside ten seconds: 429", JSON.stringify(last.body));
+    await pool.query(`DELETE FROM chat_messages WHERE user_id = $1 AND season_id = $2 AND episode = 5 AND ${NIGHT}`, [U.alex, sid]);
 
     // ---------- Episode 6 on air (started ten minutes ago) ----------
     const onAir = async () =>
@@ -287,7 +286,7 @@ const MIN = 60_000;
     check(c.episode === 6 && c.status === "live", "alex's card: Episode 6, live", JSON.stringify(c));
     r = await say("riley", 6, { at: 4 * MIN, kind: "text", text: "zt: live and loving it" });
     check(r.status === 200, "riley, watching live, says something at 4:00");
-    r = await say("riley", 6, { at: 16 * MIN, kind: "fire" });
+    r = await say("riley", 6, { at: 16 * MIN, kind: "text", text: "zt: from the future" });
     check(r.status === 409 && /hasn't aired/.test(r.body.error), "a moment past what's aired (16:00, ten minutes in): 409", JSON.stringify(r.body));
     r = await read("alex", 6, 269_999);
     check(r.body.status === "live" && r.body.reactions.length === 0, "alex at 4:29.999: not yet");
@@ -581,7 +580,7 @@ const MIN = 60_000;
     check(!/Episode|Ep \d/.test(JSON.stringify([acc("reactions"), acc("watch-alongs")])), "counted, never which episode");
 
     // Tidy for the browser (part 1's counts expect Episode 4's reactions as they were).
-    await pool.query("DELETE FROM watch_reactions WHERE user_id = $1 AND text = 'zt: together now'", [U.riley]);
+    await pool.query("DELETE FROM chat_messages WHERE user_id = $1 AND text = 'zt: together now'", [U.riley]);
     await pool.query("DELETE FROM bingo_cards WHERE season_id = $1", [sid]);
     await pool.query("DELETE FROM watch_plans WHERE couch_id = $1", [A]);
     await pool.query("DELETE FROM watch_sessions WHERE season_id = ANY($1::uuid[])", [[sid, tsid]]);
@@ -713,7 +712,7 @@ const MIN = 60_000;
       check((await pg.locator("[data-pin]").count()) === 0, "no pins on the bar: its pins are tonight's results (none on Episode 4), not comments");
       check((await clockOf(pg)) >= 100, "the clock runs on from 1:40", String(await clockOf(pg)));
       await S.shot("stream");
-      // The quick reactions went with the split (W1): nothing to tap, and riley's fire (1:15) never shows.
+      // The quick reactions went with the split (W1): nothing to tap.
       check((await pg.locator("[data-react], [data-quick], [data-watch-floats], [data-room]").count()) === 0, "no quick reactions, no room button: the chat is on the screen");
       // Typing turns the GIF chip into send.
       await pg.locator("[data-watch-say]").fill("zt: watching along");

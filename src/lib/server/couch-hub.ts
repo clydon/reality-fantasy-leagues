@@ -26,7 +26,7 @@ import { cutRule, cutSide } from "@/lib/game/cut-stand";
 import { waitsOnWords } from "@/lib/game/still-to-watch";
 import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
-import { couchLines, readerAt, SPORT_SEASONS } from "./said";
+import { couchLines, inChat, inNight, quickOf, readerAt, SPORT_SEASONS } from "./said";
 import { runItBack } from "./start-game";
 import { followsOf, games, seasonHeaders, type Game, type SeasonHeader } from "./show-space";
 import { plansLately, type PlanHow } from "./watch-plans";
@@ -525,13 +525,15 @@ async function accoladesFor(user: SessionUser, couchId: string, people: Person[]
     seasonHeaders(follows.map((f) => f.seasonId)),
     pool.query(
       `SELECT user_id, count(*)::int AS n FROM chat_messages
-        WHERE type = 'message' AND created_at > now() - interval '30 days'
+        WHERE type = 'message' AND ${inChat("chat_messages")} AND created_at > now() - interval '30 days'
           AND (league_id = ANY($1::uuid[]) OR (league_id IS NULL AND couch_id = $2))
         GROUP BY user_id`,
       [list.map((g) => g.leagueId), couchId]
     ),
     pool.query(
-      `SELECT r.user_id, count(*)::int AS n FROM watch_reactions r
+      `SELECT r.user_id, count(*)::int AS n
+         FROM (SELECT c.user_id, c.season_id, c.couch_id, c.created_at FROM chat_messages c WHERE ${inNight("c")}
+               UNION ALL SELECT w.user_id, w.season_id, w.couch_id, w.created_at FROM watch_reactions w WHERE ${quickOf("w")}) r
         WHERE r.couch_id = $1 AND r.created_at > now() - interval '30 days' AND ${sharesSql("reactions", "r.user_id", "r.season_id")}
         GROUP BY r.user_id`,
       [couchId]
@@ -627,14 +629,14 @@ async function feedFor(
   const outOf = Promise.all(
     [...new Set(shows.map((g) => g.seasonId))].map(async (id) => [id, (await hiddenFromGroup(shows.filter((g) => g.seasonId === id).map((g) => g.leagueId))).has(user.id)] as const)
   ).then((xs) => new Set(xs.filter(([, o]) => o).map(([id]) => id)));
-  outOf.catch(() => {}); // awaited by whoever a line of a game's needs it for
+  outOf.catch(() => {}); // awaited by whoever a line needs it for
   const seasonOfLine = (m: { league_id: string | null; season_id: string | null }) => (m.league_id ? seasonOf.get(m.league_id) : m.season_id) ?? undefined;
   // How far each author is on it, where they share that (couch-talk.ts: the episode their words are said with), never sent as it is. A late joiner
   // catching up has no chat in the couch's games yet (Chat opens later), and what waits comes without its words.
   const [open, gifs] = await Promise.all([
     couchLines(user.id, couchId, shows, async (m) => {
       const id = seasonOfLine(m);
-      if (!id || (m.league_id && (await outOf).has(id))) return null;
+      if (!id || (await outOf).has(id)) return null;
       const { mark, airs } = await mineOn(id);
       return readerAt(user.id, mark, airs);
     }),

@@ -1,25 +1,26 @@
 import crypto from "crypto";
 import { revealedBy } from "@/lib/game/chat-fold";
-import type { HeldBy } from "@/lib/game/said";
+import type { HeldBy, SaidIn } from "@/lib/game/said";
 import type { ChatReaction } from "@/lib/game/types";
 import { isReadyQuestion } from "@/lib/hub/questions";
 import type { Gif } from "@/lib/game/watch-along";
 import { isSuperAdminUser, isUuid, type SessionUser } from "./auth-helpers";
-import { authorName, insertMessage, messageText, withReactions } from "./chat";
+import { authorMark, authorName, messageText, withReactions } from "./chat";
 import { requireCouch, type CouchRole } from "./couches";
 import { gifFrom, type GifSource } from "./gifs";
 import { pool, HttpError } from "./db";
-import { seenThrough } from "./guard";
+import { seenThrough, switchOn } from "./guard";
 import { hiddenFromGroup } from "./late-join";
 import { notifyCouchChat } from "./push-events";
-import { earlierThan, lineToChange, linesIn, placeIn, revealedIn, roomState, seasonRoom, unreadIn, type Room, type SaidRow } from "./said";
+import { earlierThan, inChat, lastOut, lineToChange, linesIn, placeIn, revealedIn, roomState, seasonRoom, unreadIn, type Room, type SaidRow } from "./said";
+import { writeLine } from "./said-write";
 import { games } from "./show-space";
 import { ask } from "./ask";
 
-// One chat per couch and show (docs/PLAN-new-design.md step 4; GET/POST /api/seasons/[id]/chat?couch=). A couch's
-// chat about a season is every message in the couch's games on it (league_id: classic's linked-group chat, so both
-// designs show one conversation) plus what was said where the couch has no game yet (a show it only watches:
-// couch_id and season_id, migration 0110). The new design posts into the couch's first game there when it has one.
+// One chat per couch and show (docs/PLAN-new-design.md step 4; GET/POST /api/seasons/[id]/chat?couch=). A line says its couch and season
+// (said-write.ts), and the episode it's held to (placeOf); one from before migration 0510 may say only the game it was typed in (league_id), so
+// the conversation is what's in the couch's games there and what's on its season. What's said in a watch along is the couch's too, and isn't
+// here yet (said.ts inChat: docs/PLAN-talk.md slice 4).
 //
 // Spoiler-safe on the server (said.ts, the one way out for anybody's words; chat-fold.ts): once an episode you haven't seen has aired,
 // everyone else's messages from its airtime on wait, until you ask (`unfold`); on a season watched at its own pace (step 14 part 2), a
@@ -43,7 +44,7 @@ export interface ChatScope {
   seasonId: string;
   /** The couch's games on the season, in the couch's order: their chat is this conversation. */
   leagueIds: string[];
-  /** Where a new message goes: the first of them, or null on a show the couch only watches. */
+  /** The first of them, whose people hear of a new message; null on a show the couch only watches. */
   postTo: string | null;
   role: CouchRole | "viewer";
   /** Runs a game here, or owns the couch: can remove anyone's message, and reveal lines. */
@@ -86,7 +87,7 @@ const roomFor = (user: SessionUser, scope: ChatScope, unfold: number | null = nu
     {
       couchId: scope.couchId,
       seasonId: scope.seasonId,
-      where: "(league_id = ANY($1::uuid[]) OR (league_id IS NULL AND couch_id = $2 AND season_id = $3))",
+      where: `(league_id = ANY($1::uuid[]) OR (league_id IS NULL AND couch_id = $2 AND season_id = $3)) AND ${inChat("chat_messages")}`,
       params: [scope.leagueIds, scope.couchId, scope.seasonId],
       out: scope.out,
     },
@@ -196,7 +197,22 @@ async function askedAbout(userId: string, seasonId: string, text: string, about:
   return isReadyQuestion(text) || (await seenThrough(userId, seasonId)) <= (about as number) ? (about as number) : null;
 }
 
-/** Posts a message to the couch's chat about the show: into its first game there, else the couch and season. */
+/**
+ * Where a line typed in a show's Chat goes: on the episode it's asked about, known; else on the one we reckon, which it's held to and never
+ * shown with. That's the last one out, as Chat has always held it by when it was typed; or, on a season watched at its own pace, how far its
+ * writer had seen, where they share that.
+ */
+async function placeOf(userId: string, scope: ChatScope, about: number | null): Promise<{ saidIn: SaidIn; episode: number; authorSeen: number | null }> {
+  if (about !== null) return { saidIn: "episode", episode: about, authorSeen: about };
+  const [mark, out, { rows }] = await Promise.all([
+    authorMark(userId, scope.seasonId, scope.leagueIds.length > 0),
+    lastOut(scope.seasonId),
+    pool.query(`SELECT ${switchOn("where", "$1")} AS shares`, [userId]),
+  ]);
+  return { saidIn: "show", episode: mark !== null && rows[0].shares ? Math.min(mark, out) : out, authorSeen: mark };
+}
+
+/** Posts a message to the couch's chat about the show. */
 export async function postCouchChat(user: SessionUser, scope: ChatScope, rawText: unknown, rawGif?: unknown, src?: GifSource | null, about?: unknown): Promise<ChatLine> {
   if (scope.role === "viewer") throw new HttpError(403, "Only people on the couch can post here");
   if (scope.out) throw new HttpError(403, "Chat opens once you're caught up and in the game");
@@ -209,13 +225,8 @@ export async function postCouchChat(user: SessionUser, scope: ChatScope, rawText
   }
   const text = gif ? "GIF" : messageText(rawText);
   const name = authorName(user as { name: string; username?: string | null });
-  const m = await insertMessage(
-    user as { id: string; name: string; username?: string | null },
-    scope.postTo ? { leagueId: scope.postTo, seasonId: scope.seasonId } : { couchId: scope.couchId, seasonId: scope.seasonId },
-    text,
-    gif,
-    gif ? null : await askedAbout(user.id, scope.seasonId, text, about)
-  );
+  const place = await placeOf(user.id, scope, gif ? null : await askedAbout(user.id, scope.seasonId, text, about));
+  const m = await writeLine(pool, { user: user as { id: string; name: string; username?: string | null }, couchId: scope.couchId, seasonId: scope.seasonId, ...place, text, gif });
   // Everyone in the conversation hears, as it would show them it (step 15 part 2: folded, quiet or not at all).
   notifyCouchChat({ messageId: m.id, authorId: user.id, authorName: name, text, leagueId: scope.postTo, couchId: scope.couchId, seasonId: scope.seasonId });
   return { id: m.id, userId: m.user_id, name: m.author_name, type: "message", text: m.text, ...(gif ? { gif } : {}), at: new Date(m.created_at).toISOString(), edited: false, reactions: {} };

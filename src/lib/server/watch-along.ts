@@ -1,6 +1,4 @@
-import { personName } from "./person-name";
 import {
-  isReactKind,
   LATE_MS,
   liveClock,
   MAX_RUNTIME_MS,
@@ -27,7 +25,8 @@ import { liveGames, type LiveGames } from "./live-games";
 import { liveResultsRead, liveResultsVersion, type LiveSeen, type LiveView } from "./live-results";
 import { lookAgain, type HeldBy } from "@/lib/game/said";
 import { firstAfter, roomVersion, signTicket, type NightNext, type NightStart } from "./night";
-import { nightHeld, nightLines, type NightRow } from "./said";
+import { inNight, nightHeld, nightLines, type NightRow } from "./said";
+import { writeLine } from "./said-write";
 import { DEFAULT_RUNTIME_MIN, latestAired, seasonSchedules, upNext, type SeasonSchedule } from "./schedule";
 import { seasonHeaders, type SeasonHeader } from "./show-space";
 import { planById, inPlan, type PlanHow, type WatchPlan } from "./watch-plans";
@@ -48,7 +47,7 @@ import {
   type TogetherRow,
 } from "./watch-sessions";
 
-// Watch along (docs/PLAN-new-design.md step 13 part 1; migration 0131 watch_reactions; the pure rules are watch-along.ts):
+// Watch along (docs/PLAN-new-design.md step 13 part 1; what's said is a line with a minute, said-write.ts; the pure rules are watch-along.ts):
 //   GET    /api/seasons/[id]/watch?couch=                 Tonight's card: which episode you'd watch along, and who on the couch
 //          left something on it (never how much, nor what)
 //   GET    /api/seasons/[id]/watch/[n]?couch=&at=&since=&open=1
@@ -440,7 +439,7 @@ async function scoredFor(userId: string, seasonId: string, n: number, couch: str
   return { rv, results, games: await liveGames(userId, seasonId, n, couch, results) };
 }
 
-/** Say something at a moment of an episode you're watching along: a comment, a quick reaction or a GIF. */
+/** Say something at a moment of an episode you're watching along: a comment, a note or a GIF. */
 export async function sayAt(
   user: SessionUser,
   seasonId: string,
@@ -464,8 +463,8 @@ export async function sayAt(
     if (!src) throw new HttpError(409, "GIFs aren't on here");
     gif = gifFrom(src, body.gif);
     if (!gif) throw new HttpError(400, "That GIF isn't one of KLIPY's");
-  } else if (!isReactKind(kind)) {
-    throw new HttpError(400, "kind must be text, note, gif, fire, laugh, eye or crown");
+  } else {
+    throw new HttpError(400, "kind must be text, note or gif");
   }
   const ctx = await context(user, seasonId, couchId, now, true);
   const may = mayWatch(n, { mark: ctx.mark, latestAired: ctx.latest, next: ctx.next, live: ctx.live });
@@ -475,19 +474,23 @@ export async function sayAt(
   if (at > aired + AHEAD_SLACK_MS) throw new HttpError(409, "That moment hasn't aired yet");
   const { rows: counts } = await pool.query(
     `SELECT count(*) FILTER (WHERE created_at > now() - interval '10 seconds')::int AS burst, count(*)::int AS total
-       FROM watch_reactions WHERE user_id = $1 AND season_id = $2 AND episode = $3`,
+       FROM chat_messages WHERE user_id = $1 AND season_id = $2 AND episode = $3 AND ${inNight("chat_messages")}`,
     [user.id, seasonId, n]
   );
   if (counts[0].burst >= BURST_MAX) throw new HttpError(429, "Slow down a little");
   if (counts[0].total >= PER_EPISODE_MAX) throw new HttpError(429, "That's a lot for one episode");
-  const { rows } = await pool.query(
-    `INSERT INTO watch_reactions (season_id, episode, runtime_ms, user_id, couch_id, kind, text, gif)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-     RETURNING id, runtime_ms, user_id, kind, text, gif`,
-    [seasonId, n, Math.min(at, aired), user.id, ctx.couch, kind, text, gif ? JSON.stringify(gif) : null]
-  );
-  const name = personName(user as SessionUser & { username?: string | null });
-  return asReaction({ ...(rows[0] as NightRow), name }, user.id);
+  const line = await writeLine(pool, {
+    user: user as SessionUser & { username?: string | null },
+    couchId: ctx.couch,
+    seasonId,
+    saidIn: kind === "note" ? "note" : "watch",
+    episode: n,
+    atMs: Math.min(at, aired),
+    // A GIF's words are "GIF", as in Chat, for whatever reads only words.
+    text: text ?? "GIF",
+    gif,
+  });
+  return asReaction({ id: line.id, runtime_ms: line.at_ms!, user_id: line.user_id, name: line.author_name, kind, text, gif: line.gif }, user.id);
 }
 
 /**
@@ -683,7 +686,12 @@ export async function couchOnNow(user: SessionUser, couchId: string, now = new D
 export async function unsay(user: SessionUser, seasonId: string, nIn: unknown, reactionId: string): Promise<{ ok: true }> {
   const n = episodeNumber(nIn);
   if (!isUuid(seasonId) || !isUuid(reactionId)) throw new HttpError(404, "Not found");
-  const { rowCount } = await pool.query("DELETE FROM watch_reactions WHERE id = $1 AND user_id = $2 AND season_id = $3 AND episode = $4", [reactionId, user.id, seasonId, n]);
+  // Where it was kept before 0510 too: what's still there is copied over once more by the next release's migration, and would bring it back.
+  const { rowCount } = await pool.query(
+    `WITH was AS (DELETE FROM watch_reactions WHERE id = $1 AND user_id = $2)
+     DELETE FROM chat_messages WHERE id = $1 AND user_id = $2 AND season_id = $3 AND episode = $4 AND ${inNight("chat_messages")}`,
+    [reactionId, user.id, seasonId, n]
+  );
   if (!rowCount) throw new HttpError(404, "Not found");
   return { ok: true };
 }

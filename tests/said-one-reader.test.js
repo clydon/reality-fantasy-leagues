@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other tests */
 // One way out for anything anybody typed (docs/PLAN-talk.md, "The one guard"): which files may name the tables it's kept in, each with why, and
-// that src/lib/server/said.ts alone may select its words. A new file here is a new door: ask said.ts instead, or add it with its reason. That the
+// that src/lib/server/said.ts alone may select its words, and src/lib/server/said-write.ts alone may put any in. A new file here is a new door: ask said.ts instead, or add it with its reason. That the
 // doors hold is scripts/dev-test/check-said-doors.js's. Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -13,10 +13,13 @@ const READER = "src/lib/server/said.ts";
 
 const MAY = {
   [READER]: "the reader",
-  "src/lib/server/chat.ts": "a show's line written and edited, its writer answered with it",
-  "src/lib/server/league-chat.ts": "a league's line written, its writer answered with it",
-  "src/lib/server/watch-along.ts": "a watch along's line written, its writer answered with it, their own counted and taken back",
+  "src/lib/server/said-write.ts": "the writer, which answers its own writer with it",
+  "src/lib/server/chat.ts": "one edited, its writer answered with it",
+  "src/lib/server/couch-chat.ts": "which lines are a show's Chat, asked of the reader",
+  "src/lib/server/league-chat.ts": "names it in words only",
+  "src/lib/server/watch-along.ts": "somebody's own on an episode counted, and one taken back, by id",
   "src/lib/server/reveal.ts": "writes 'riley revealed episode 5'",
+  "src/lib/server/desk-person-actions.ts": "deletes what somebody said alone, with their account",
   "src/app/api/seasons/[seasonId]/chat/[messageId]/route.ts": "deletes one, by id",
   "src/app/api/sports/league/chat/[messageId]/route.ts": "deletes one, by id",
   "src/lib/server/sports/calls.ts": "whether a call has its line, and takes it out with the call",
@@ -61,6 +64,12 @@ test("only the reader selects anybody's words", () => {
       assert.doesNotMatch(asks, /SELECT\s+(?:\w+\.)?\*|COLUMNS\}/, `${f.name} selects a line whole: ${s.slice(0, 160)}`);
     }
   }
+});
+
+test("only the writer puts anybody's words in", () => {
+  // The app's own line of who revealed what isn't anybody's words, and goes with slice 4.
+  const FREE = new Set(["src/lib/server/said-write.ts", "src/lib/server/reveal.ts"]);
+  assert.deepEqual(files.filter((f) => /INSERT INTO (?:chat_messages|watch_reactions)\b/.test(f.text) && !FREE.has(f.name)).map((f) => f.name), []);
 });
 
 test("the lab that reads them itself isn't there in production", () => {

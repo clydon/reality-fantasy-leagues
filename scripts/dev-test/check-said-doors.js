@@ -3,8 +3,9 @@
 // src/lib/server/said.ts). A couch of four on a season whose Episode 5 has aired: alex has seen it and hides where they are, riley has seen it,
 // jordan is watching it now with their clock at 20:00, sam hasn't. A line of every kind is said on it, each with a word that appears nowhere
 // else. Then, as sam, every door is asked and its whole answer searched for any of those words, for a minute, and for a count: said again with
-// fifty more lines, it must answer the same to the letter. A league's room the same, for somebody holding a game's score and behind on it on
-// their own clock. Last, everything is asked again with the guard left open (stand-ins/said-open.ts): each door must then let its word out, or the
+// fifty more lines, it must answer the same to the letter. Among them are lines from before migration 0510, which know no place, and lines that
+// know theirs, wherever they were typed: one said on it before it aired, one on the episode after it, one said to everybody. A league's room the
+// same, for somebody holding a game's score and behind on it on their own clock. Last, everything is asked again with the guard left open (stand-ins/said-open.ts): each door must then let its word out, or the
 // check isn't looking.
 //
 //   node scripts/dev-test/check-said-doors.js [--keep] [--quick]
@@ -15,6 +16,7 @@ const path = require("path");
 const crypto = require("crypto");
 const { app, phone, unphone } = require("./in-process");
 const { up, down, PASSWORD } = require("./new-fixture");
+const { sayOnNight, NIGHT } = require("./said-lines");
 const { Pool } = require("pg");
 
 const keep = process.argv.includes("--keep");
@@ -46,13 +48,13 @@ const SPORT = `league=${encodeURIComponent(NBA)}`;
   const chat = async (o) =>
     (
       await q(
-        `INSERT INTO chat_messages (league_id, couch_id, season_id, user_id, author_name, type, text, gif, author_seen, sports_league, sports_event, sports_event_at, sports_event_name, sports_moment, created_at)
-         VALUES ($1, $2, $3, $4, $5, 'message', $6, $7, $8, $9, $10, $11, $12, $13, COALESCE($14::timestamptz, now())) RETURNING id`,
-        [o.league ?? null, o.league ? null : couch, o.season ?? null, users[o.who], o.who, o.text ?? "GIF", o.gif ? JSON.stringify(gif(o.gif)) : null, o.mark ?? null, o.sport ? NBA : null, o.event ?? null, o.event ? new Date(start) : null, o.event ? "Zetas at Omegas" : null, o.moment ?? null, o.at ?? null]
+        `INSERT INTO chat_messages (league_id, couch_id, season_id, user_id, author_name, type, text, gif, author_seen, sports_league, sports_event, sports_event_at, sports_event_name, sports_moment, created_at, episode, at_ms, said_in, to_user)
+         VALUES ($1, $2, $3, $4, $5, 'message', $6, $7, $8, $9, $10, $11, $12, $13, COALESCE($14::timestamptz, now()), $15, $16, $17, $18) RETURNING id`,
+        [o.league ?? null, o.league ? null : couch, o.season ?? null, users[o.who], o.who, o.text ?? "GIF", o.gif ? JSON.stringify(gif(o.gif)) : null, o.mark ?? null, o.sport ? NBA : null, o.event ?? null, o.event ? new Date(start) : null, o.event ? "Zetas at Omegas" : null, o.moment ?? null, o.at ?? null, o.on ?? null, o.ms ?? null, o.where ?? null, o.to ? users[o.to] : null]
       )
     )[0].id;
-  const watch = async (who, ms, kind, word) =>
-    (await q("INSERT INTO watch_reactions (season_id, episode, runtime_ms, user_id, couch_id, kind, text, gif) VALUES ($1, 5, $2, $3, $4, $5, $6, $7) RETURNING id", [season, ms, users[who], couch, kind, kind === "gif" ? null : word, kind === "gif" ? JSON.stringify(gif(word)) : null]))[0].id;
+  const watch = (who, ms, kind, word) => sayOnNight(pool, { seasonId: season, episode: 5, ms, userId: users[who], couchId: couch, kind, text: word, gif: kind === "gif" ? gif(word) : null });
+  const lastYear = new Date(Date.now() - 365 * 864e5);
   const said = {
     zqxchat: await chat({ league: leagues.lineup, who: "riley", text: "zqxchat what a vote" }),
     zqxgif: await chat({ league: leagues.lineup, who: "riley", gif: "zqxgif" }),
@@ -62,10 +64,19 @@ const SPORT = `league=${encodeURIComponent(NBA)}`;
     zqxnote: await watch("riley", min(42), "note", "zqxnote noted"),
     zqxwgif: await watch("alex", min(43), "gif", "zqxwgif"),
     zqxearly: await watch("riley", min(10), "text", "zqxearly at ten"),
+    zqxshow: await chat({ season, who: "riley", text: "zqxshow in Chat, held to Five", on: 5, where: "show" }),
+    zqxplace: await chat({ season, who: "riley", text: "zqxplace on Five, by its date said long before it aired", on: 5, ms: min(41), where: "episode", at: lastYear }),
+    zqxto: await chat({ season, who: "riley", text: "zqxto to sam, on Five", on: 5, where: "episode", to: "sam", at: lastYear }),
+    zqxguess: await chat({ league: leagues.lineup, who: "riley", text: "zqxguess from before, on Five by our reckoning", on: 5, at: lastYear }),
+    zqxsix: await chat({ season, who: "riley", text: "zqxsix on the one after", on: 6, where: "episode", at: lastYear }),
+    zqxalone: await sayOnNight(pool, { seasonId: season, episode: 5, ms: min(9), userId: users.riley, couchId: null, text: "zqxalone watching alone" }),
+    zqxcouch: await chat({ who: "riley", text: "zqxcouch to the couch, on no show, held to nothing we know", on: 5, where: "couch" }),
     zqxgame: await chat({ sport: true, event: GAME, who: "riley", text: "zqxgame they won it" }),
     zqxtwenty: await chat({ sport: true, event: GAME, who: "riley", text: "zqxtwenty at twenty", moment: start + min(20) }),
     zqxlap: await chat({ sport: true, event: GAME, who: "riley", text: "zqxlap take that" }),
   };
+  // Said to everybody, and shown now: it waits for nobody, and nor does it say so.
+  const now5 = await chat({ season, who: "riley", text: "ztnow who's in on Sunday?", on: 0, where: "show" });
   const before = await chat({ sport: true, event: GAME, who: "riley", text: "ztopen before it began", at: new Date(start - min(30)) });
   await q("INSERT INTO sports_laps (couch_id, league, game_id, user_id, team_id, message_id, team, opponent, score) VALUES ($1, $2, $3, $4, '1', $5, $6, $7, '{104,99}')", [couch, NBA, GAME, users.riley, said.zqxlap, JSON.stringify({ id: "1", short: "Omegas" }), JSON.stringify({ id: "2", short: "Zetas" })]);
   // What the fixture's own people say after Episode 5 airs is secret too.
@@ -88,13 +99,13 @@ const SPORT = `league=${encodeURIComponent(NBA)}`;
 
   /** Every door sam has to anything the couch said: the answer whole, and what a guard left open must let out of it (`leaks`). */
   const doors = [
-    ["Chat", "GET", `${S}/chat?${C}`, undefined, "zqxchat"],
+    ["Chat", "GET", `${S}/chat?${C}`, undefined, "zqxchat zqxshow zqxplace zqxto zqxguess zqxsix"],
     ["Chat, from a version they never had", "GET", `${S}/chat?${C}&v=${stale}`, undefined, "zqxgif"],
     ["Chat, since the held line", "GET", `${S}/chat?${C}&since=${said.zqxchat}`, undefined, "zqxhides"],
     ["Chat, since a made-up one at a time of their own", "GET", `${S}/chat?${C}&since=${crypto.randomUUID()}&at=2020-01-01T00:00:00Z`, undefined, "zqxchat"],
     ["earlier than a time to come", "GET", `${S}/chat?${C}&before=${crypto.randomUUID()}&at=2099-01-01T00:00:00Z`, undefined, "zqxchat"],
     ["the show's Chat at its own pace", "GET", `/api/seasons/${traitors}/chat?${C}`, undefined, "zqxpace"],
-    ["Home's couch", "GET", `/api/couches/${couch}/hub`, undefined, "zqxchat"],
+    ["Home's couch", "GET", `/api/couches/${couch}/hub`, undefined, "zqxchat zqxshow"],
     ["Home", "GET", "/api/me/home?tz=America%2FNew_York"],
     ["who's on now", "GET", `/api/couches/${couch}/now`],
     ["the couch's games", "GET", `/api/couches/${couch}/games?calls=1`],
@@ -125,6 +136,9 @@ const SPORT = `league=${encodeURIComponent(NBA)}`;
     // An episode's results and its GIFs aren't there at all till it's seen (403).
     check((r.status === 200 || r.status === 403) && !words.length && !at.length, d[0], { status: r.status, words, at, ...(r.status === 200 ? {} : { said: r.text.slice(0, 200) }) });
   }
+
+  check((await sam("GET", `${S}/chat?${C}`)).json.messages.some((m) => m.id === now5), "a line said to everybody, shown now, is there for them");
+  const nights = async () => (await q(`SELECT id FROM chat_messages WHERE season_id = $1 AND ${NIGHT}`, [season])).map((r) => r.id);
 
   console.log("\n-- a line by its id --");
   const none = crypto.randomUUID();
@@ -162,7 +176,7 @@ const SPORT = `league=${encodeURIComponent(NBA)}`;
     check(!c.messages.some((m) => m.folded), "and sends no line that waits, words or not");
     const hub = (await sam("GET", `/api/couches/${couch}/hub`)).json;
     const riley5 = hub.talk.waiting.filter((x) => x.userId === users.riley && x.seasonId === season);
-    check(riley5.length === 1 && riley5[0].episode === 5 && !("n" in riley5[0]), "Home says riley has something at Episode 5, not how much", hub.talk.waiting);
+    check(riley5.length === 1 && riley5[0].episode === 5 && !("n" in riley5[0]), "Home says riley has something at Episode 5, once, not how much", hub.talk.waiting);
     check(!hub.talk.waiting.some((x) => x.userId === users.alex), "and says nothing of alex, who hides where they are");
     const card = (await sam("GET", `${S}/watch?${C}`)).json;
     check(card.episode === 5 && card.left.who.length === 2 && !("count" in card), "Tonight's watch along card says who's talked in it", card);
@@ -189,6 +203,7 @@ const SPORT = `league=${encodeURIComponent(NBA)}`;
     const more = [];
     for (let i = 0; i < 50; i++) {
       more.push(await chat(i % 10 ? { league: leagues.lineup, who: "riley", text: `zqxmore ${i}` } : { league: leagues.lineup, who: "riley", gif: "zqxmore" }));
+      more.push(await chat({ season, who: "riley", text: `zqxmore ${i}`, on: 5, where: "show" }));
       if (i < 15) more.push(await chat({ sport: true, event: GAME, who: "riley", text: `zqxmore ${i}` }), await chat({ season: traitors, who: "riley", text: `zqxmore ${i}`, mark: 3 }));
       if (i < 15) await watch("riley", min(50) + i * 1000, "text", `zqxmore ${i}`);
     }
@@ -198,7 +213,7 @@ const SPORT = `league=${encodeURIComponent(NBA)}`;
     }
     check((await sam("GET", `${S}/chat?${C}&v=${v}`)).json.unchanged === true, "and the open Chat's poll says nothing's changed");
     await q("DELETE FROM chat_messages WHERE id = ANY($1::uuid[])", [more]);
-    await q("DELETE FROM watch_reactions WHERE season_id = $1 AND text LIKE 'zqxmore%'", [season]);
+    await q(`DELETE FROM chat_messages WHERE season_id = $1 AND text LIKE 'zqxmore%' AND ${NIGHT}`, [season]);
   }
 
   console.log("\n-- watching it now, their clock at 20:00 --");
@@ -214,6 +229,47 @@ const SPORT = `league=${encodeURIComponent(NBA)}`;
     check((await nextOf(min(41, 30))).reactions.some((x) => x.id === said.zqxwatch), "at 41:30 it has");
     const cals = await jordan("GET", `${S}/watch/5/calls?${C}&at=${min(20)}`);
     check(cals.status === 200 && (cals.json.next?.ms ?? null) === null, "its calls say no minute either", cals.json?.next);
+  }
+
+  console.log("\n-- what a line says of itself --");
+  {
+    const row = async (id) => (await q("SELECT league_id, couch_id, season_id, episode, at_ms, said_in, author_seen, created_at FROM chat_messages WHERE id = $1", [id]))[0];
+    const said = async (as, url, body) => {
+      const r = await as("POST", url, body);
+      if (r.status !== 200) throw new Error(`not said: ${r.status} ${r.text}`);
+      const id = (r.json.message ?? r.json.reaction).id;
+      return [id, await row(id)];
+    };
+    const is = (r, o) => r && Object.entries(o).every(([k, v]) => r[k] === v);
+    const mine = { league_id: null, couch_id: couch, season_id: season, at_ms: null };
+    const [a, inChat] = await said(riley, `${S}/chat?${C}`, { text: "zt in Chat" });
+    check(is(inChat, { ...mine, said_in: "show", episode: 5, author_seen: null }), "in a show's Chat: the couch, the season, no game, and the last one out", inChat);
+    const [b, asked] = await said(riley, `${S}/chat?${C}`, { text: "zt How was it?", about: 5 });
+    check(is(asked, { ...mine, said_in: "episode", episode: 5, author_seen: 5 }), "asked from Home about an episode: on it", asked);
+    const [c, along] = await said(jordan, `${S}/watch/5?${C}`, { at: min(20), kind: "text", text: "zt at twenty" });
+    check(is(along, { ...mine, said_in: "watch", episode: 5, at_ms: min(20), author_seen: 5 }), "in a watch along: its episode and minute, and marked with the episode though jordan's on 4", along);
+    const [d, noted] = await said(jordan, `${S}/watch/5`, { at: min(20), kind: "note", text: "zt noted alone" });
+    check(is(noted, { ...mine, couch_id: null, said_in: "note", episode: 5, at_ms: min(20) }), "noted watching alone: on no couch", noted);
+    const [was] = await q("SELECT release, drop_at FROM show_seasons WHERE id = $1", [traitors]);
+    await q("UPDATE show_seasons SET release = 'binge', drop_at = now() - interval '30 days' WHERE id = $1", [traitors]);
+    await q("UPDATE show_follows SET seen_through = 2 WHERE user_id = $1 AND season_id = $2", [users.sam, traitors]);
+    const [e, pace] = await said(sam, `/api/seasons/${traitors}/chat?${C}`, { text: "zt at my own pace" });
+    check(is(pace, { season_id: traitors, said_in: "show", episode: 2, author_seen: 2 }), "on a season at its own pace: as far as sam had seen", pace);
+    await q("INSERT INTO user_settings (user_id, share_where) VALUES ($1, false) ON CONFLICT (user_id) DO UPDATE SET share_where = false", [users.sam]);
+    const [g, quiet] = await said(sam, `/api/seasons/${traitors}/chat?${C}`, { text: "zt and nobody's told where" });
+    check(quiet.episode > 2 && quiet.author_seen === 2, "but by somebody who hides where they are: the last one out, as their line has always been held", quiet);
+    await q("UPDATE user_settings SET share_where = true WHERE user_id = $1", [users.sam]);
+    await q("UPDATE show_follows SET seen_through = 0 WHERE user_id = $1 AND season_id = $2", [users.sam, traitors]);
+    await q("UPDATE show_seasons SET release = $2, drop_at = $3 WHERE id = $1", [traitors, was.release, was.drop_at]);
+    const [f, game] = await said(riley, `/api/sports/league/chat?${SPORT}&${C}`, { text: "zt on the game", event: GAME, eventAt: new Date(start).toISOString(), eventName: "Zetas at Omegas" });
+    check(is(game, { league_id: null, couch_id: couch, season_id: null, said_in: "show", episode: null }), "in a league's Chat: its game says where it is", game);
+    // One kept before 0510 is still in the old table: taken back, it goes from both, or the next copy would bring it back.
+    await q("INSERT INTO watch_reactions (id, season_id, episode, runtime_ms, user_id, couch_id, kind, text) VALUES ($1, $2, 5, $3, $4, $5, 'text', 'zt at twenty')", [c, season, min(20), users.jordan, couch]);
+    check((await riley("DELETE", `${S}/watch/5/${c}`)).status === 404 && !!(await row(c)), "riley can't take back jordan's");
+    const gone = await jordan("DELETE", `${S}/watch/5/${c}`);
+    const [{ n }] = await q("SELECT (SELECT count(*) FROM chat_messages WHERE id = $1)::int + (SELECT count(*) FROM watch_reactions WHERE id = $1)::int AS n", [c]);
+    check(gone.status === 200 && n === 0, "jordan can, from both tables it was kept in", [gone.status, n]);
+    await q("DELETE FROM chat_messages WHERE id = ANY($1::uuid[])", [[a, b, d, e, f, g]]);
   }
 
   console.log("\n-- the push --");
@@ -266,11 +322,16 @@ const SPORT = `league=${encodeURIComponent(NBA)}`;
     check((await sam("POST", `${S}/chat/${said.zqxchat}/react?${C}&unfold=5`, { emoji: "🔥" })).status === 200, "and takes an emoji on one it showed");
     await q("UPDATE show_follows SET seen_through = 5 WHERE user_id = $1 AND season_id = $2", [users.sam, season]);
     const seen = await chatNow();
-    check(["zqxchat", "zqxgif", "zqxhides"].every((x) => seen.includes(x)), "Episode 5 seen: all of it in Chat", seen);
+    check(["zqxchat", "zqxgif", "zqxhides", "zqxshow", "zqxplace", "zqxto", "zqxguess"].every((x) => seen.includes(x)), "Episode 5 seen: all of it in Chat", seen);
+    check(!seen.includes("zqxsix") && !seen.includes("zqxalone"), "but the line on Episode 6, nor what riley said watching alone", seen);
+    const here = (await sam("GET", `${S}/chat?${C}`)).json.messages.map((m) => m.id);
+    check(!(await nights()).some((id) => here.includes(id)), "nor what was said in the watch along, till slice 4 draws the night");
     check(out((await sam("GET", `/api/couches/${couch}/hub`)).text).includes("zqx") || out((await sam("GET", `/api/couches/${couch}/hub`)).text).length > 0, "and on Home");
     check((await sam("GET", `${S}/chat/unread?${C}`)).json.unread > 0, "and the badge counts it");
     await q("UPDATE show_follows SET seen_through = 4 WHERE user_id = $1 AND season_id = $2", [users.sam, season]);
     check(!(await chatNow()).length, "marked unseen: gone again", await chatNow());
+    const [now] = [(await sam("GET", `${S}/chat?${C}`)).json.messages.map((m) => m.id)];
+    check(now.includes(now5), "but for what waits for nobody");
     check(!out((await sam("GET", `/api/couches/${couch}/hub`)).text).length, "from Home too");
   }
 
@@ -280,7 +341,7 @@ const SPORT = `league=${encodeURIComponent(NBA)}`;
     const again = await wide.signIn("zt_nd_sam", PASSWORD);
     for (const d of doors.filter((x) => x[4])) {
       const r = await ask(again, d);
-      check(r.text.includes(d[4]), `${d[0]}: ${d[4]}`, { status: r.status, got: out(r.text) });
+      for (const word of d[4].split(" ")) check(r.text.includes(word), `${d[0]}: ${word}`, { status: r.status, got: out(r.text) });
     }
     check((await again("PATCH", `${S}/chat/${said.zqxchat}?${C}`, { text: "zt" })).status !== 404, "an edit on a held line finds it");
     const say = await wide.signIn("zt_nd_riley", PASSWORD);

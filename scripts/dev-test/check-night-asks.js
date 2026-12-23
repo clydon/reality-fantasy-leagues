@@ -23,6 +23,7 @@ const path = require("path");
 const { Pool } = require("pg");
 const { open, api, BASE } = require("./browser");
 const fixture = require("./new-fixture");
+const { sayOnNight } = require("./said-lines");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-night-asks runs against a local database only");
@@ -80,7 +81,7 @@ function kindOf(method, url, sid) {
     const ahead = [];
     for (let m = BEHIND_START + 5, i = 0; m + LATE_S < BEHIND_START + span - 10; m += 37, i++) ahead.push({ at: m, by: i % 2 ? "jordan" : "riley", text: `zt night ahead ${i + 1}` });
     for (const l of ahead)
-      await pool.query("INSERT INTO watch_reactions (season_id, episode, runtime_ms, user_id, couch_id, kind, text, created_at) VALUES ($1, $2, $3, $4, $5, 'text', $6, now() - interval '1 day')", [sid, EP, l.at * 1000, U[l.by], A, l.text]);
+      await sayOnNight(pool, { seasonId: sid, episode: EP, ms: l.at * 1000, userId: U[l.by], couchId: A, text: l.text, ago: "1 day" });
 
     const as = {};
     for (const who of ["riley", "jordan", "sam"]) as[who] = await api({ user: u(who), pass: fixture.PASSWORD, headers: { "x-gys-gifs": "off" } });

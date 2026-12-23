@@ -9,6 +9,7 @@ import { gifFrom, type GifSource } from "./gifs";
 import { pool, HttpError } from "./db";
 import { notifyLeagueChat } from "./push-events";
 import { countsByGame, earlierThan, leagueRoom, lineToChange, linesIn, placeIn, roomState, unreadIn, type OnGameNow, type Room, type SaidRow } from "./said";
+import { writeLine } from "./said-write";
 
 // A league's room (docs/PLAN-sports-couch.md B1 session 5; docs/design-round/league-chat-spec.md; migration 0314): the couch's
 // talk about a sports league, every message keyed by its couch and league (chat_messages.sports_league), a message about one real
@@ -23,9 +24,6 @@ import { countsByGame, earlierThan, leagueRoom, lineToChange, linesIn, placeIn, 
 export const ROOM_WINDOW = 300;
 export const ROOM_PAGE = 100;
 const ROOM_SINCE_MAX = 1000;
-
-/** The columns a message just posted is answered with, to its own writer. */
-const COLUMNS = "id, user_id, author_name, type, text, gif, created_at, edited_at, sports_event, sports_event_at, sports_event_name, sports_moment, sports_call";
 
 export interface RoomScope {
   couchId: string;
@@ -181,13 +179,17 @@ export async function postRoom(
   // Said behind live (BACKLOG 306): the author's moment in the game (ms, never ahead of now), so replays place it there.
   const moment = event && typeof body.moment === "number" && Number.isFinite(body.moment) && body.moment > 1e12 && body.moment <= Date.now() + 60_000 ? Math.round(body.moment) : null;
   const name = authorName(user as { name: string; username?: string | null });
-  const { rows } = await pool.query<Row>(
-    `INSERT INTO chat_messages (couch_id, sports_league, sports_event, sports_event_at, sports_event_name, user_id, author_name, type, text, gif, sports_moment)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, 'message', $8, $9, $10) RETURNING ${COLUMNS}`,
-    [scope.couchId, scope.league, event, eventAt, eventName, user.id, name, text, gif ? JSON.stringify(gif) : null, moment]
-  );
-  if (!opts.quiet) notifyLeagueChat({ messageId: rows[0].id, authorId: user.id, authorName: name, text, couchId: scope.couchId, league: scope.league, event, eventName });
-  return (await linesOf(rows))[0];
+  const line = await writeLine(pool, {
+    user: user as { id: string; name: string; username?: string | null },
+    couchId: scope.couchId,
+    saidIn: "show",
+    episode: null,
+    text,
+    gif,
+    sport: { league: scope.league, event, eventAt, eventName, moment },
+  });
+  if (!opts.quiet) notifyLeagueChat({ messageId: line.id, authorId: user.id, authorName: name, text, couchId: scope.couchId, league: scope.league, event, eventName });
+  return (await linesOf([line]))[0];
 }
 
 /**
@@ -196,11 +198,14 @@ export async function postRoom(
  * thread the game's.
  */
 export async function postCall(o: { couchId: string; league: string; event: string; eventAt: string | null; eventName: string | null; userId: string; name: string; text: string; leagueId: string; moment: number | null }): Promise<void> {
-  await pool.query(
-    `INSERT INTO chat_messages (couch_id, sports_league, sports_event, sports_event_at, sports_event_name, user_id, author_name, type, text, sports_moment, sports_call)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, 'message', $8, $9, $10)`,
-    [o.couchId, o.league, o.event, o.eventAt, o.eventName, o.userId, o.name, messageText(o.text), o.moment, o.leagueId]
-  );
+  await writeLine(pool, {
+    user: { id: o.userId, name: o.name },
+    couchId: o.couchId,
+    saidIn: "show",
+    episode: null,
+    text: messageText(o.text),
+    sport: { league: o.league, event: o.event, eventAt: o.eventAt, eventName: o.eventName, moment: o.moment, call: o.leagueId },
+  });
 }
 
 /** A message of this room, for reacting, editing or removing; 404 when it isn't one, or it waits for you. */

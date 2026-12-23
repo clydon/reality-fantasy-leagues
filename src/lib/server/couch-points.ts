@@ -1,5 +1,6 @@
 import type { PointCount, PointKind } from "@/lib/game/couch-standings";
 import { pool } from "./db";
+import { inChat, inNight, quickOf } from "./said";
 
 // Couch points (the user, 2026-10-31; what each is worth: couch-standings.ts COUCH_POINTS): what everyone on a couch has done, by
 // kind, counted from what the database already keeps, for the hub's power rankings (couch-hub.ts). In one read when the hub
@@ -62,10 +63,12 @@ export async function couchPointCounts(couchId: string, people: string[]): Promi
                         SELECT c.user_id, c.created_at AS at,
                                row_number() OVER (PARTITION BY c.user_id, (c.created_at AT TIME ZONE '${ZONE}')::date ORDER BY c.created_at) AS n
                           FROM chat_messages c JOIN members USING (user_id)
-                         WHERE c.type = 'message' AND (c.league_id IN (SELECT id FROM games) OR (c.league_id IS NULL AND c.couch_id = $1))) x WHERE n <= 10
+                         WHERE c.type = 'message' AND ${inChat("c")} AND (c.league_id IN (SELECT id FROM games) OR (c.league_id IS NULL AND c.couch_id = $1))) x WHERE n <= 10
             UNION ALL SELECT user_id, 'reaction', at FROM (
                         SELECT r.user_id, r.created_at AS at, row_number() OVER (PARTITION BY r.user_id, r.season_id, r.episode ORDER BY r.created_at) AS n
-                          FROM watch_reactions r JOIN members USING (user_id) WHERE r.couch_id = $1) x WHERE n <= 5
+                          FROM (SELECT c.user_id, c.season_id, c.episode, c.created_at FROM chat_messages c WHERE c.couch_id = $1 AND ${inNight("c")}
+                                UNION ALL SELECT w.user_id, w.season_id, w.episode, w.created_at FROM watch_reactions w WHERE w.couch_id = $1 AND ${quickOf("w")}) r
+                          JOIN members USING (user_id)) x WHERE n <= 5
             UNION ALL SELECT d.user_id, 'day', d.day::timestamp AT TIME ZONE '${ZONE}' FROM user_days d JOIN members m USING (user_id)
                        WHERE d.day >= (m.joined_at AT TIME ZONE '${ZONE}')::date
           ),
