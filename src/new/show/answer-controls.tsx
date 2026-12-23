@@ -10,6 +10,7 @@ import { useSeasonStats, type QuestionFace, type QuestionView } from "../data";
 import { Chip } from "../ui/parts";
 import { FitName } from "../ui/fit-line";
 import { toast } from "../ui/toast";
+import { CrowdPick, isCrowd } from "./crowd";
 import { Face } from "./parts";
 import { TeamMark } from "../sports/parts";
 import { clockOf, dayOf, useHideSports, useNow } from "../sports/scores";
@@ -251,7 +252,9 @@ function Faces({ q, value, onValue, onPlayer, plain = false }: Props) {
     if (chosen.length >= pick) return toast.quiet(`${pick} at most: take one off first`);
     onValue([...chosen, id]);
   };
-  const plates = (
+  const plates = q.answer === "person" && isCrowd(q.faces ?? []) ? (
+    <CrowdPick people={q.faces ?? []} chosen={chosen} onTap={tap} attrs={(id, name) => ({ "data-answer-face": id, "data-answer-name": name })} label={q.ask} />
+  ) : (
     <div className="grid grid-cols-4 gap-2" role="group" aria-label={q.ask}>
       {(q.faces ?? []).map((f) => (
         <FaceButton key={f.id} f={f} label={short(f.name)} on={chosen.includes(f.id)} dim={!!chosen.length && !chosen.includes(f.id)} badge={chosen.includes(f.id) && !plain ? "✓" : null} onClick={() => tap(f.id)} group={q.answer === "group"} />

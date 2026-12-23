@@ -28,6 +28,7 @@ import { crowded, HelpSomeone, TeamRows, WaitingOn } from "./draft-people";
 import { andList } from "@/lib/game/modules";
 import { Segmented } from "../settings/controls";
 import { useCastNames } from "../sports/faces";
+import { CrowdPick, isCrowd } from "./crowd";
 import { Face } from "./parts";
 import { AthleteSheetBody, CastSheetBody } from "./cast-sheet";
 import { PlayerRow } from "../stats/pick-list";
@@ -392,7 +393,16 @@ function WallTile({ face, selected, price, taken, starred, onTap, onStar, disabl
 }
 
 /** Who's free, on a show: the wall by tribe (step 5), taken ones only when asked. */
-function Wall({ list, tribes, render, aside }: { list: DraftFace[]; tribes: boolean; render: (c: DraftFace) => ReactNode; aside?: ReactNode }) {
+function Wall({ list, tribes, render, aside, crowd }: { list: DraftFace[]; tribes: boolean; render: (c: DraftFace) => ReactNode; aside?: ReactNode; /** A cast too big for faces (crowd.tsx): who's chosen, what a tap does, what's said of each, and the star. */ crowd: { on: string[]; onTap: (c: DraftFace) => void; line?: (c: DraftFace) => string | null; end?: (c: DraftFace) => ReactNode } }) {
+  if (isCrowd(list)) {
+    const of = new Map(list.map((c) => [c.id, c]));
+    return (
+      <div data-draft-wall className="px-4 pb-5 pt-3">
+        {aside && <div className="-mt-2 flex justify-end">{aside}</div>}
+        <CrowdPick people={list.map((c) => ({ id: c.id, name: c.name, line: crowd.line?.(c) ?? (tribes ? (c.tribe?.name ?? null) : null) }))} chosen={crowd.on} say={false} onTap={(id) => crowd.onTap(of.get(id)!)} end={crowd.end ? (id) => crowd.end!(of.get(id)!) : undefined} attrs={(id) => ({ "data-tile": id })} label="Who's free" />
+      </div>
+    );
+  }
   const groups: [string, string | null, DraftFace[]][] = [];
   for (const c of list) {
     const key = tribes ? (c.tribe?.name ?? "") : "";
@@ -939,6 +949,19 @@ function SnakeRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
               list={list}
               tribes
               render={tile}
+              crowd={{
+                on: selected ? [selected.id] : [],
+                onTap: tap,
+                line: (c) => (ownerOf(c.id) ? `Taken by ${seatName(game, ownerOf(c.id)!)}` : (c.tribe?.name ?? null)),
+                end: game.you
+                  ? (c) =>
+                      ownerOf(c.id) ? null : (
+                        <button type="button" data-star={c.id} aria-pressed={queue.includes(c.id)} aria-label={queue.includes(c.id) ? `Take ${c.name} out of your queue` : `Queue ${c.name}`} onClick={() => void toggle(c.id, c.name)} className="grid size-11 place-items-center">
+                          <Star className={`size-[18px] ${queue.includes(c.id) ? "text-chyron-line" : "text-muted-foreground"}`} fill={queue.includes(c.id) ? "currentColor" : "none"} aria-hidden />
+                        </button>
+                      )
+                  : undefined,
+              }}
               aside={
                 game.made > 0 ? (
                   <button type="button" data-show-taken aria-pressed={showTaken} onClick={() => setShowTaken((v) => !v)} className="h-9 text-detail font-bold text-muted-foreground aria-pressed:text-foreground">
@@ -1354,7 +1377,7 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
       {sport ? (
         <DraftList league={show.header?.sportsLeague ?? null} scoring={game.scoring} list={game.cast} selected={(c) => shown.includes(c.id)} onTap={setLooking} />
       ) : (
-        <Wall list={game.cast} tribes render={(c) => <WallTile key={c.id} face={c} selected={shown.includes(c.id)} onTap={() => setLooking(c)} />} />
+        <Wall list={game.cast} tribes crowd={{ on: shown, onTap: setLooking }} render={(c) => <WallTile key={c.id} face={c} selected={shown.includes(c.id)} onTap={() => setLooking(c)} />} />
       )}
       <DraftFaceSheet
         seasonId={seasonId}
@@ -1703,7 +1726,7 @@ function ShowAuction({ seasonId, show, game, onSettings, sport }: { seasonId: st
       {done ? null : sport ? (
         <DraftList league={show.header?.sportsLeague ?? null} scoring={game.scoring} list={game.cast} selected={(c) => rows.some((r) => r.castawayId === c.id)} onTap={setLooking} />
       ) : (
-        <Wall list={game.cast} tribes render={(c) => <WallTile key={c.id} face={c} price={rows.find((r) => r.castawayId === c.id)?.bid} onTap={() => setLooking(c)} />} />
+        <Wall list={game.cast} tribes crowd={{ on: rows.map((x) => x.castawayId), onTap: setLooking, line: (c) => ((b) => (b === undefined ? (c.tribe?.name ?? null) : `$${b}`))(rows.find((x) => x.castawayId === c.id)?.bid) }} render={(c) => <WallTile key={c.id} face={c} price={rows.find((r) => r.castawayId === c.id)?.bid} onTap={() => setLooking(c)} />} />
       )}
 
       <DraftFaceSheet

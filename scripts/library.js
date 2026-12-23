@@ -208,17 +208,25 @@ const commands = {
     const f = load(name);
     const S = season();
     const out = S.fileProblems(f);
+    // A file that only gives a season its name, for one the site has already (this fall's Traitors, "New Blood").
+    const nameOnly = !!f.season.called && !f.rules && !f.scores && !f.cast && !f.episodes.length;
     const warn = [];
     const M = make();
     const aired = M.airedIn(f);
     const lack = (what, ns) => ns.length && out.push(`${what}: Episode ${ns.join(", ")}`);
     // Ready to play is a depth of its own: nothing of what's aired is in it, and our bot looks that up once somebody follows it.
-    if (aired.length && !f.episodes.length) warn.push(`Ready to play, not whole: ${aired.length} aired ${aired.length === 1 ? "episode isn't" : "episodes aren't"} in it`);
+    if (nameOnly) warn.push(`Only its name: "${f.season.called}"`);
+    else if (aired.length && !f.episodes.length) warn.push(`Ready to play, not whole: ${aired.length} aired ${aired.length === 1 ? "episode isn't" : "episodes aren't"} in it`);
     else {
-      if (f.cast) lack("Nobody's looked up", aired.filter((n) => !f.episodes.find((e) => e.n === n)?.readers.length));
-      lack("No write-up", aired.filter((n) => !f.episodes.find((e) => e.n === n)?.recap));
+      // One that's aired since the file was made is our bot's, once somebody follows the season; a hole before the last one here is ours.
+      const last = Math.max(...f.episodes.map((e) => e.n));
+      const since = aired.filter((n) => n > last);
+      if (since.length) warn.push(`Aired since it was made, and not in it: Episode ${since.join(", ")}. Our bot looks them up once somebody follows it`);
+      const ours = aired.filter((n) => n <= last);
+      if (f.cast) lack("Nobody's looked up", ours.filter((n) => !f.episodes.find((e) => e.n === n)?.readers.length));
+      lack("No write-up", ours.filter((n) => !f.episodes.find((e) => e.n === n)?.recap));
     }
-    if (!f.cast && !f.unknown.some((u) => /cast|who's in it/i.test(u))) out.push("Nobody's in it, and `unknown` doesn't say why");
+    if (!nameOnly && !f.cast && !f.unknown.some((u) => /cast|who's in it/i.test(u))) out.push("Nobody's in it, and `unknown` doesn't say why");
     // The listing as it is today: an episode moved, or added since.
     const now = await M.begin(f.show.tv.id, f.season.tv.number);
     for (const e of now.season.episodes.filter((x) => x.number)) {

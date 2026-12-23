@@ -40,6 +40,7 @@ import { GameSlide, hasSlides, podiumsOf, Tight, WinnerSlide, YourSeasonSlide, t
 import { whoAt } from "@/lib/game/next-up";
 import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
 import { exitTag } from "@/lib/game/exits";
+import { alike } from "./crowd";
 import { rowsShown, someNamed } from "@/lib/game/people-named";
 import { nightsHead } from "@/lib/game/night-words";
 import { nightLines, runLines } from "@/lib/game/your-night";
@@ -1364,6 +1365,28 @@ function VoteCards({ r }: { r: SeasonReveal }) {
             </div>
           ))}
         </div>
+      </div>
+    );
+  }
+  // A night dozens go (Beast Games): how many, then who, yours first. Fourteen screens of plates say nothing.
+  if (r.out.length > 8) {
+    const how = alike(r.out);
+    const sorted = [...r.out].sort((a, b) => Number(!!b.mine) - Number(!!a.mine) || a.name.localeCompare(b.name));
+    const shown = sorted.length > 32 ? sorted.slice(0, 30) : sorted;
+    return (
+      <div data-out-crowd={r.out.length}>
+        <Kicker>Episode {r.episode}</Kicker>
+        <h2 className="type-caption text-[48px] italic leading-[.95]">{r.out.length} went home</h2>
+        {how && <p className="mt-1.5 text-body text-muted-foreground">{how}</p>}
+        <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1">
+          {shown.map((c) => (
+            <li key={c.id} data-out={c.name} className={`min-w-0 text-body-small leading-snug ${c.mine ? "font-extrabold" : "text-foreground/85"}`}>
+              {c.name}
+              {c.mine && <small className="block text-detail font-semibold text-muted-foreground">On your team</small>}
+            </li>
+          ))}
+        </ul>
+        {shown.length < sorted.length && <p className="mt-2 text-body-small text-muted-foreground">And {sorted.length - shown.length} more</p>}
       </div>
     );
   }

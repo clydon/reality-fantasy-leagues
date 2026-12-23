@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Shuffle } from "lucide-react";
 import { BusyBits, useHeld } from "../../ui/busy";
 import { Btn } from "../../ui/parts";
+import { CrowdPick, isCrowd } from "../../show/crowd";
 import { Face } from "../../show/parts";
 import { FitName } from "../../ui/fit-line";
 import { Pictogram } from "../gallery-bold/icons";
@@ -131,7 +132,27 @@ export function ReadyCard(p: ReadyCardProps) {
       </div>
       {beside && startButton("h-11 w-auto min-w-[104px] flex-none px-3 text-body")}
       </div>
-      {faces.length > 0 && (
+      {/* A cast too big for faces is names, with a way to find one. */}
+      {isCrowd(faces) && (
+        <div className={`mt-2.5 ${p.busy ? "opacity-40" : ""}`}>
+          <CrowdPick
+            people={faces.map((c) => ({ id: c.name, name: c.name.includes(c.first) ? c.name : `${c.name} (${c.first})`, line: scored && typeof c.points === "number" ? `${Math.round(c.points * 10) / 10} pts` : null, off: p.off ? "Not now" : null }))}
+            chosen={several ? chosen : tapped ? [tapped] : []}
+            onTap={(id) => {
+              if (p.busy) return;
+              if (!several) {
+                setTapped(id);
+                return move([id], null);
+              }
+              setChosen(chosen.includes(id) ? chosen.filter((x) => x !== id) : left > 0 ? [...chosen, id] : chosen);
+            }}
+            first={small ? 4 : 24}
+            attrs={(id) => ({ "data-ready-face": id })}
+            label={p.question}
+          />
+        </div>
+      )}
+      {faces.length > 0 && !isCrowd(faces) && (
         <div role="group" aria-label={p.question} className={small ? `mt-2 grid gap-x-1.5 gap-y-1.5 ${faces.length > 10 ? `${ROWS} grid-rows-[auto_auto]` : `grid-cols-5 ${SHORT}`}` : `mt-3.5 grid ${faces.length > 12 ? "grid-cols-5" : "grid-cols-4"} gap-x-2 gap-y-2.5`}>
           {faces.map((c) => {
             const at = chosen.indexOf(c.name);

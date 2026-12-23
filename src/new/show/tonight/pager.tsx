@@ -15,6 +15,7 @@ import { Photo, Tag } from "./parts";
 import { EASE, STEP, T, useLook } from "./motion";
 import { mentionOrder, useEpisodeFocus } from "./strip";
 import { writeUpOf } from "./words";
+import { alike, Crowd } from "../crowd";
 import { NavLink } from "../../nav";
 
 const DEPTH = `
@@ -202,7 +203,13 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
       {/* Who left; nobody, only where the results say so (an episode with none yet says nothing) and people usually do (never Below Deck). */}
       {(outs.length > 0 || (e.out && lab.leaves)) && (
       <div className="mt-3 border-t border-border pt-3">
-        {outs.length ? (
+        {outs.length > 8 ? (
+          <>
+            {/* A night dozens go (Beast Games): their names, and how, said once where it's the same for all of them. */}
+            {alike(outs) && <p className="type-small text-muted-foreground">{alike(outs)}</p>}
+            <Crowd people={outs} first={12} onOpen={(c) => open(c.name)} line={(c) => (alike(outs) ? null : (c.method ?? null))} label={`All ${outs.length}`} />
+          </>
+        ) : outs.length ? (
           <ul className="flex flex-col gap-2">
             {outs.map((c) => {
               const k = kind(c);
