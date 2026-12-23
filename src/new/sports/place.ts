@@ -60,6 +60,11 @@ const clockKey = (league: string, event: string) => `gys-sport-clock:${league}:$
 let moved: ((behind: boolean) => void) | null = null;
 export const setPlaceMoved = (f: ((behind: boolean) => void) | null) => void (moved = f);
 
+// Watching a game live here is seeing it (scores.tsx noteSeen), so its score shows wherever it's listed; gone behind on it, what's happened since
+// isn't yours yet: told at once (the live test of 12-22: at Q1 4:03 on Alex's clock, the cards still said 27–29 in the 2nd).
+let behind: ((event: string) => void) | null = null;
+export const onBehind = (f: (event: string) => void) => void (behind = f);
+
 /** Send a place to your account (fire and forget: kept on this phone either way). `turned`: it says whether you're behind live anew. */
 function send(event: string, league: string, v: Left | null, turned: boolean) {
   let clock: unknown = null;
@@ -91,6 +96,7 @@ export function writeLeft(event: string, v: Left | null, sync?: { league: string
     /* storage off */
   }
   const said = (x: Left | null) => (x ? `${x.mode}|${x.words}|${x.running}` : "");
+  if (was?.mode !== "synced" && v?.mode === "synced") behind?.(event);
   if (sync && (sync.flush || said(was) !== said(v)) && (v || was)) send(event, sync.league, v, (was?.mode === "synced") !== (v?.mode === "synced"));
   if (said(was) === said(v)) {
     // Only the time moved: the same snapshot, updated in place (no screen redraws for it).
