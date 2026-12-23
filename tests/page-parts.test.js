@@ -134,7 +134,7 @@ test("how it was won, one line: the game's own terms, since when they led, whose
   const ep = (n) => `Ep ${n}`;
   assert.equal(howTheyWon(wg, a, b, { ep }), "Won by 3 points · took 1st in the finale · Ada's best night: the finale, +8");
   assert.equal(howTheyWon(wg, { ...a, you: true }, b, { ep, how: "won by 3 points" }), "Won by 3 points · took 1st in the finale · your best night: the finale, +8");
-  assert.equal(howTheyWon(wg, a, b, { ep, how: "won by 3 points", bot: true }), "Ada, the computer, won by 3 points · took 1st in the finale · Ada's best night: the finale, +8");
+  assert.equal(howTheyWon(wg, a, b, { ep, how: "won by 3 points", bot: true }), "Ada, a bot, won by 3 points · took 1st in the finale · Ada's best night: the finale, +8");
   assert.equal(howTheyWon(wg, a, b, { ep, how: "won · last one standing" }).split(" · ")[0], "Last one standing");
   assert.equal(howTheyWon(wg, a, b, { ep, how: "reached 12 first", reached: 2 }), "Reached 12 first, in Ep 2");
   assert.equal(howTheyWon(wg, a, b, { ep, reached: 2 }), "Won by 3 points · got there in Ep 2");

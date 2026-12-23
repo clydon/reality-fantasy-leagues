@@ -102,6 +102,9 @@ const GROUP_SLICES = {
       AND season_id = ANY($S::uuid[]))`,
   // Make it ours (0114): what the group's couches answered for their own moments on its seasons.
   couch_answers: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])) AND season_id = ANY($S::uuid[])",
+  // And what our AI found about them, with its check of each (0506).
+  couch_moment_checks: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])) AND season_id = ANY($S::uuid[])",
+  couch_moment_looks: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])) AND season_id = ANY($S::uuid[])",
   // How results get in (0115): One tap unlocked for the group's couches on its seasons, and who unlocked it.
   results_plans: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])) AND season_id = ANY($S::uuid[])",
   admin_changes: `entity = 'settings'

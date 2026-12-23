@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Bell, BookOpen, Check, Eye, ListChecks, Plus, ShieldCheck, Trophy, Users, X } from "lucide-react";
+import { Bell, BookOpen, Check, Eye, ListChecks, Plus, Search, ShieldCheck, Trophy, Users, X } from "lucide-react";
 import { backstage, ourRules, ourScores, useAfterResults, useOurScores, useScoringRules, type GameRules, type OurRules, type OurScores, type PreviewLine } from "../data";
 import { AskAiPasteSheet } from "./ask-ai";
+import { COUNTED } from "../couch/gallery-bold/own-moments";
 import { gameColour } from "../games";
 import type { ShowData } from "../screens/show-space";
 import { HowItWorksPage } from "../show/how-it-works";
@@ -17,7 +18,7 @@ import { Stepper } from "./waivers";
 
 // This season's rules (Backstage › Scoring rules until settings Round 3a; the mock's backstage.js bsRules with rulebook.js's rbBsHead, docs/PLAN-new-design.md steps 6a
 // and 6b part 3): which rulebook these games follow, or the couch's own copy (Customize the rulebook, Make it ours until settings Round 4: choose what counts, add moments
-// the couch answers, the show's changes asked first, Follow it again), How it works, and each game's points as it counts
+// of your own for our AI to look for, the show's changes asked first, Follow it again), How it works, and each game's points as it counts
 // them, which a Commissioner can change (the season is scored again). Anything that can move standings is previewed
 // first; every change has its Undo on the toast and in Recent changes.
 
@@ -125,7 +126,7 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
             </span>
           </button>
           {ours.own.map((m) => (
-            <OwnMoment key={m.id} seasonId={seasonId} couchId={couchId} m={m} canChange={ours.canChange} done={done} />
+            <OwnMoment key={m.id} seasonId={seasonId} couchId={couchId} m={m} canChange={ours.canChange} canLook={ours.canLook} done={done} />
           ))}
           {ours.canChange && (
             <button type="button" data-our-scores onClick={() => setSheet("scores")} className="nd-press flex min-h-[60px] w-full items-center gap-3 border-b border-border py-2 text-left">
@@ -138,7 +139,7 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
                   {scores.data?.answer && <i data-scores-dot className="ml-2 inline-block size-2 rounded-full bg-chyron align-[2px]" aria-label="An answer waits" />}
                 </b>
                 <small className="block text-detail leading-snug text-muted-foreground">
-                  {scores.data?.asking ? `${scores.data.asking} · its answer shows here` : scores.data?.answer ? `${scores.data.answer.title} · accept, adjust or decline each` : "Research puts every moment on one ladder and finds what's missing"}
+                  {scores.data?.asking ? `${scores.data.asking} · its answer shows here` : scores.data?.answer ? `${scores.data.answer.title} · accept, adjust or decline each` : "Our AI suggests points for every moment and finds what's missing"}
                 </small>
               </span>
             </button>
@@ -148,7 +149,7 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
               <Plus className="size-5 flex-none" aria-hidden />
               <span className="min-w-0">
                 <b className="block text-row">Add a moment</b>
-                <small className="block text-detail leading-snug text-muted-foreground">Something the show doesn&apos;t track. The couch answers it each episode.</small>
+                <small className="block text-detail leading-snug text-muted-foreground">Something the show doesn&apos;t track. {ours.canLook ? "Our AI looks for it each episode." : "Say who did it on each episode's page."}</small>
               </span>
             </button>
           )}
@@ -166,7 +167,7 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
       {sheet === "ours" && <OursSheet seasonId={seasonId} couchId={couchId} name={rulebook.name} onClose={() => setSheet(null)} done={done} />}
       {sheet === "follow" && copy && <FollowSheet seasonId={seasonId} couchId={couchId} from={copy.from} onClose={() => setSheet(null)} done={done} />}
       {sheet === "counts" && <CountsSheet seasonId={seasonId} couchId={couchId} ours={ours} onClose={() => setSheet(null)} done={done} />}
-      {sheet === "add" && <AddMomentSheet seasonId={seasonId} couchId={couchId} onClose={() => setSheet(null)} done={done} />}
+      {sheet === "add" && <AddMomentSheet seasonId={seasonId} couchId={couchId} looks={ours.canLook} onClose={() => setSheet(null)} done={done} />}
       {sheet === "scores" && scores.data && <OurScoresSheet seasonId={seasonId} couchId={couchId} state={scores.data} onClose={() => setSheet(null)} onPaste={() => setSheet("scoresPaste")} done={done} />}
       {(sheet === "scores" || sheet === "scoresPaste") && (
         <AskAiPasteSheet
@@ -174,7 +175,7 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
           onOpenChange={(o) => !o && setSheet("scores")}
           title="What scores"
           subtitle="Ask an AI · about 2 minutes"
-          what="Your AI puts every moment on our ladder (the same moment lands on the same rung every time) and lists what the show has that none of them cover. Paste it back and say yes or no to each."
+          what="Your AI suggests points for every moment and lists what the show has that none of them cover. Paste it back and say yes or no to each."
           check={(text) => (text.includes("{") && text.includes('"scores"') ? { ok: true, line: "Looks right" } : { ok: false, line: "That doesn't look like the whole answer. Copy all of it, from { to }." })}
           tag="our-scores"
           question={{ key: ["new-design", "our-scores-question", seasonId, couchId], load: () => ourScores.prompt(seasonId, couchId) }}
@@ -202,7 +203,7 @@ function OursSheet({ seasonId, couchId, name, onClose, done }: { seasonId: strin
       <ul data-ours-sheet className="flex flex-col gap-3">
         {(
           [
-            [Check, "Choose what counts", "Turn moments off, or add your own that the couch answers"],
+            [Check, "Choose what counts", "Turn moments off, or add your own"],
             [ShieldCheck, "Fixes still reach you", "When a result or a rule is corrected, your copy gets it too"],
             [Bell, "Show changes ask first", "A new twist comes as a suggestion: add it or skip it"],
           ] as const
@@ -387,18 +388,44 @@ function PreviewGuard({ title, subtitle, load, cta, onClose, onConfirm }: { titl
   );
 }
 
-function OwnMoment({ seasonId, couchId, m, canChange, done }: { seasonId: string; couchId: string; m: Ours["own"][number]; canChange: boolean; done: Done }) {
+/** What our AI does about one of the couch's own, as its check left it (own-looks.ts), or that the couch says it alone. */
+const ownLine = (m: Ours["own"][number]) => {
+  if (!m.ai) return "Say who did it on each episode's page";
+  if (m.ai.check === "rare") return "Recaps rarely mention this. Keep it, and say so yourself when you see it";
+  if (m.ai.check === "episode") return "This is about the episode, not a person, so nobody would score it";
+  return "Our AI looks for it each episode";
+};
+
+function OwnMoment({ seasonId, couchId, m, canChange, canLook, done }: { seasonId: string; couchId: string; m: Ours["own"][number]; canChange: boolean; canLook: boolean; done: Done }) {
   const [removing, setRemoving] = useState(false);
+  const better = m.ai?.better;
   return (
-    <div data-own-moment={m.id} className="flex min-h-[60px] items-center gap-3 border-b border-border py-2">
-      <span className="grid size-9 flex-none place-items-center rounded-[3px] bg-secondary">
-        <Users className="size-[18px]" aria-hidden />
+    <div data-own-moment={m.id} data-own-ai={m.ai?.check ?? "couch"} className="flex min-h-[60px] items-start gap-3 border-b border-border py-2">
+      <span className="mt-1 grid size-9 flex-none place-items-center rounded-[3px] bg-secondary">
+        {m.ai ? <Search className="size-[18px]" aria-hidden /> : <Users className="size-[18px]" aria-hidden />}
       </span>
       <span className="min-w-0 flex-1">
         <b className="block text-row">{m.label}</b>
-        <small className="text-detail text-muted-foreground">
-          Yours · the couch answers{m.counted === "eachTime" ? ", each time" : ""} · {pts(m.points)}
+        <small data-own-line className="block text-detail leading-snug text-muted-foreground">
+          {ownLine(m)}
         </small>
+        <small className="block text-detail text-muted-foreground">
+          {pts(m.points)} {m.counted === "eachTime" ? "every time it happens" : "once an episode"}
+        </small>
+        {canChange && better && (
+          <Btn
+            data-own-better
+            className="mt-2 h-auto min-h-11 whitespace-normal px-3 py-2 text-left leading-snug"
+            action={async () => done((await ourRules.better(seasonId, couchId, m.id)).batch, `Now it's “${better}”`)}
+          >
+            Make it &ldquo;{better}&rdquo;
+          </Btn>
+        )}
+        {canChange && !m.ai && canLook && (
+          <Btn data-own-look className="mt-2 h-11 px-3" action={async () => done((await ourRules.look(seasonId, couchId, m.id)).batch, "Our AI looks for it from the next episode")}>
+            Let our AI look for it
+          </Btn>
+        )}
       </span>
       {canChange && (
         <button type="button" data-own-remove aria-label={`Take out ${m.label}`} onClick={() => setRemoving(true)} className="grid size-11 flex-none place-items-center rounded-[3px] text-muted-foreground">
@@ -408,7 +435,7 @@ function OwnMoment({ seasonId, couchId, m, canChange, done }: { seasonId: string
       {removing && (
         <PreviewGuard
           title={`Take out ${m.label}?`}
-          subtitle="The couch stops answering it, and it stops counting in every game."
+          subtitle="Nobody looks for it any more, and it stops counting in every game."
           load={() => ourRules.remove(seasonId, couchId, m.id, true)}
           cta="Take it out"
           onClose={() => setRemoving(false)}
@@ -490,7 +517,7 @@ function CountsSheet({ seasonId, couchId, ours, onClose, done }: { seasonId: str
   );
 }
 
-function AddMomentSheet({ seasonId, couchId, onClose, done }: { seasonId: string; couchId: string; onClose: () => void; done: Done }) {
+function AddMomentSheet({ seasonId, couchId, looks, onClose, done }: { seasonId: string; couchId: string; looks: boolean; onClose: () => void; done: Done }) {
   const [label, setLabel] = useState("");
   const [counted, setCounted] = useState<"yesNo" | "eachTime">("yesNo");
   const [points, setPoints] = useState(1);
@@ -508,21 +535,16 @@ function AddMomentSheet({ seasonId, couchId, onClose, done }: { seasonId: string
             className="h-12 rounded-[3px] bg-background px-3 text-base outline-1 -outline-offset-1 outline-input"
           />
         </label>
-        <p className="type-label mb-1.5 mt-4 text-muted-foreground">Counted</p>
+        <p className="type-label mb-1.5 mt-4 text-muted-foreground">It scores</p>
         <div className="grid grid-cols-2 gap-2">
-          {(
-            [
-              ["yesNo", "Yes or no, each episode"],
-              ["eachTime", "Every time it happens"],
-            ] as const
-          ).map(([k, l]) => (
+          {COUNTED.map(([k, l]) => (
             <button
               key={k}
               type="button"
               data-counted={k}
               aria-pressed={counted === k}
               onClick={() => setCounted(k)}
-              className={`nd-press min-h-12 rounded-[3px] px-3 text-body-small font-semibold ${counted === k ? "bg-foreground text-background" : "bg-background"}`}
+              className={`nd-press min-h-12 rounded-[3px] px-3 text-body-small font-semibold ${counted === k ? "bg-foreground/[0.12] outline-[1.5px] -outline-offset-[1.5px] outline-foreground" : "bg-background text-muted-foreground"}`}
             >
               {l}
             </button>
@@ -532,10 +554,12 @@ function AddMomentSheet({ seasonId, couchId, onClose, done }: { seasonId: string
           <Stepper title="Points" line="Suggested: each game's points can differ" value={pts(points)} onStep={(d) => setPoints((p) => Math.max(-5, Math.min(5, p + d)) || (d > 0 ? 1 : -1))} />
         </div>
         <p className="mt-3 flex items-start gap-2 text-detail leading-snug text-muted-foreground">
-          <Users className="mt-0.5 size-4 flex-none" aria-hidden />
+          {looks ? <Search className="mt-0.5 size-4 flex-none" aria-hidden /> : <Users className="mt-0.5 size-4 flex-none" aria-hidden />}
           <span>
-            The couch answers it after each episode: anyone who&apos;s seen it can tick who did it, and two agreeing settles it (whoever runs the games settles it alone). Things you can see,
-            not judgement calls like &ldquo;funniest moment&rdquo;.
+            {looks
+              ? "From the next episode on, our AI reads the recaps and says who did it. If it's wrong, or can't tell, you say so on the episode's page."
+              : "Say who did it on each episode's page once you've seen it."}{" "}
+            Things you can see happen, not judgement calls like &ldquo;funniest moment&rdquo;.
           </span>
         </p>
         <Btn
@@ -549,7 +573,7 @@ function AddMomentSheet({ seasonId, couchId, onClose, done }: { seasonId: string
             try {
               const r = await ourRules.add(seasonId, couchId, { label: label.trim(), counted, points });
               onClose();
-              await done(r.batch, "Added · the couch answers it from the episode page");
+              await done(r.batch, r.looks ? "Added · our AI looks for it from the next episode" : "Added · say who did it on the episode's page");
             } catch (e) {
               toast.quiet((e as Error).message);
               setBusy(false);
@@ -592,7 +616,7 @@ function GamePoints({ g, seasonId, couchId, canChange, done }: { g: GameRules; s
                     <div key={i.id} data-points-item={i.id} className="border-b border-border py-1.5">
                       <Stepper
                         title={i.label}
-                        line={i.league ? "The couch answers" : changed[i.id] !== undefined ? `Was ${pts(i.points!)}` : undefined}
+                        line={i.ai ? "Our AI looks for it" : i.league ? "Said on the episode's page" : changed[i.id] !== undefined ? `Was ${pts(i.points!)}` : undefined}
                         value={pts(v)}
                         onStep={(d) => setDraft((x) => ({ ...x, [i.id]: Math.max(-50, Math.min(50, v + d)) }))}
                       />
@@ -601,7 +625,7 @@ function GamePoints({ g, seasonId, couchId, canChange, done }: { g: GameRules; s
                     <div key={i.id} data-points-item={i.id} className="flex min-h-[48px] items-center justify-between gap-3 border-b border-border py-1.5">
                       <span className="text-row font-semibold">
                         {i.label}
-                        {i.league && <small className="ml-2 rounded-[2px] bg-secondary px-1.5 py-px text-badge font-bold text-muted-foreground">The couch answers</small>}
+                        {i.league && <small className="ml-2 rounded-[2px] bg-secondary px-1.5 py-px text-badge font-bold text-muted-foreground">{i.ai ? "Our AI looks for it" : "Said on the episode's page"}</small>}
                       </span>
                       <b className={`type-num flex-none text-num ${i.points! < 0 ? "text-muted-foreground" : ""}`}>{pts(i.points!)}</b>
                     </div>
@@ -747,14 +771,14 @@ function OurScoresSheet({ seasonId, couchId, state, onClose, onPaste, done }: { 
         <div className="flex gap-1.5">{drop ? [btn("accept", "Drop it"), btn("decline", "Keep it")] : [btn("accept", "Accept"), btn("adjust", "Adjust"), btn("decline", "Decline")]}</div>
         {c.kind === "adjust" && (
           <div className="mt-2">
-            <Stepper title="Points" line={`The ladder says ${pts(value)}`} value={pts(c.points)} onStep={(d) => set(id, { kind: "adjust", points: Math.max(-20, Math.min(20, c.points + d * 0.5)) })} />
+            <Stepper title="Points" line={`Suggested: ${pts(value)}`} value={pts(c.points)} onStep={(d) => set(id, { kind: "adjust", points: Math.max(-20, Math.min(20, c.points + d * 0.5)) })} />
           </div>
         )}
       </div>
     );
   };
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()} title="What scores" subtitle={a ? `An answer ${a.source === "bot" ? "from our bot" : "pasted"} · say yes or no to each` : "Every moment on one ladder, and what the show has that's missing"}>
+    <Sheet open onOpenChange={(o) => !o && onClose()} title="What scores" subtitle={a ? `An answer ${a.source === "bot" ? "from our bot" : "pasted"} · say yes or no to each` : "Points for every moment, and what the show has that's missing"}>
       <div data-our-scores-sheet>
         {a ? (
           <div data-our-scores-answer={a.id}>
@@ -770,7 +794,7 @@ function OurScoresSheet({ seasonId, couchId, state, onClose, onPaste, done }: { 
                   <span className="min-w-0 flex-1">
                     <b className="block text-body-small leading-snug">{m.label}</b>
                     <small className="block text-[12px] leading-snug text-muted-foreground">
-                      New, the couch answers it · {words(m.rung)}
+                      New, one of your own · {words(m.rung)}
                       {m.rarity ? ` · ${words(m.rarity)}` : ""}
                       {m.pointsShared !== m.points ? ` · ${pts(m.pointsShared)} in a shared league` : ""}
                     </small>
@@ -826,7 +850,7 @@ function OurScoresSheet({ seasonId, couchId, state, onClose, onPaste, done }: { 
             <Btn data-our-scores-ask tone="must" wide disabled={busy} onClick={() => void run(async () => { const r = await ourScores.ask(seasonId, couchId); await after(); toast(r.waits ? `${r.text} · ${r.waits}` : r.text); })}>
               Ask our bot
             </Btn>
-            <small className="mt-1.5 block text-detail leading-snug text-muted-foreground">ChatGPT reads how the show is played and scores every moment on our ladder. Nothing changes until you say yes.</small>
+            <small className="mt-1.5 block text-detail leading-snug text-muted-foreground">ChatGPT reads how the show is played and suggests points for every moment. Nothing changes until you say yes.</small>
             <Btn data-our-scores-paste wide className="mt-3" onClick={onPaste}>
               Paste it
             </Btn>

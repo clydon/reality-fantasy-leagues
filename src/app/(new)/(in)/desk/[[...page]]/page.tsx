@@ -21,14 +21,16 @@ export default async function DeskRoute({ params }: PageProps<"/desk/[[...page]]
   const castaway = page.length === 4 && first === "season" && sub === "c" && /^[0-9a-f-]{36}$/i.test(n) ? n : null;
   // A page under a show: /desk/show/<id>/sites (part 7a).
   const showPage = page.length === 3 && first === "show" && isDeskShowPage(sub) ? sub : undefined;
-  if (page.length > 4 || (page.length === 4 && !episode && !castaway) || (page.length === 3 && !(first === "season" && isDeskSeasonPage(sub)) && !showPage)) notFound();
+  // What somebody's been doing: /desk/person/<id>/visits (docs/RELEASE-ARRIVALS.md).
+  const visits = page.length === 3 && first === "person" && sub === "visits";
+  if (page.length > 4 || (page.length === 4 && !episode && !castaway) || (page.length === 3 && !(first === "season" && isDeskSeasonPage(sub)) && !showPage && !visits)) notFound();
   if (page.length >= 2 && !isDeskKind(first)) notFound();
   const pages: readonly string[] = [...DESK_TABS, ...DESK_PAGES];
   if (page.length === 1 && !pages.includes(first)) notFound();
   return (
     <DeskScreen
       tab={page.length >= 2 ? null : ((first as (typeof DESK_TABS)[number] | (typeof DESK_PAGES)[number]) ?? "inbox")}
-      item={page.length >= 2 && isDeskKind(first) ? { kind: first, id, sub: first === "season" && isDeskSeasonPage(sub) ? sub : undefined, showPage, episode: episode ?? undefined, castaway: castaway ?? undefined } : null}
+      item={page.length >= 2 && isDeskKind(first) ? { kind: first, id, sub: first === "season" && isDeskSeasonPage(sub) ? sub : undefined, showPage, episode: episode ?? undefined, castaway: castaway ?? undefined, visits } : null}
     />
   );
 }

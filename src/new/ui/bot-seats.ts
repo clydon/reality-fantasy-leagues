@@ -2,7 +2,8 @@
 // icon"). A computer player has a seat and no account, so wherever a face is drawn for it the id is the seat's (`userId ??
 // playerId`). The games read marks which seats are computer players (game-view.ts's rows: `bot`); they're kept here as they arrive
 // (data.ts registers them as the read lands, before anything draws), and Avatar draws the robot for any of them. A seat id is
-// unique across every game, so a set of them is safe to share.
+// unique across every game, so a set of them is safe to share. A season played for the wall or a preview (tools/gameplay-bench/preview/what-if.cjs)
+// seats its own as "bot-ada", with no game read to say so.
 
 const seats = new Set<string>();
 
@@ -12,4 +13,4 @@ export function markBotSeats(ids: Iterable<string>): void {
 }
 
 /** Whether a face's id is a computer player's seat. */
-export const isBotSeat = (id: string | null | undefined): boolean => !!id && seats.has(id);
+export const isBotSeat = (id: string | null | undefined): boolean => !!id && (id.startsWith("bot-") || seats.has(id));

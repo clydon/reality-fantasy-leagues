@@ -38,6 +38,8 @@ export interface Moment {
   uses?: string;
   /** G1 part 4: a season's added moment, asked from this episode on (formats/added-moments.js). */
   addedFrom?: number;
+  /** A couch's own moment our AI looks up from this episode on; a person's answer stands over it. */
+  aiFrom?: number;
   answeredBy?: "research" | "league";
   reliability?: "reliable" | "usually" | "patchy";
   /** What it says about someone's place in the game (moment-tags.js): its structure's, or the rulebook's own for it. */

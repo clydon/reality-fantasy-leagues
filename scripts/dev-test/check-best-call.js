@@ -47,7 +47,7 @@ async function as(who, w) {
 }
 async function goLive(p, w, synced = false) {
   await p.goto(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}${synced ? "" : "&go=live"}`, { waitUntil: "load" });
-  const ready = p.locator("[data-sport-chat-send]");
+  const ready = p.locator("[data-sport-chat-input]");
   const pick = p.locator('[data-watch-other="live"]');
   await ready.or(pick).first().waitFor({ timeout: 60000 });
   if (!synced) {

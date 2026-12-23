@@ -25,6 +25,7 @@ export type { DeskShow, ShowDelete, ShowFilter, ShowRow, ShowSort, ShowsList, Sh
 export type { ArtFrameKey, DeskFrame } from "@/lib/server/show-art";
 export type { DeskGame, GameFilter, GameOpen, GameRow, GameSort, GamesList } from "@/lib/server/desk-games";
 export type { DeskPerson, DeskSeatGame, PeopleList, PersonRow, PeopleFilter, PeopleSort } from "@/lib/server/desk-people";
+export type { HereNow, PersonVisits } from "@/lib/server/desk-visits";
 export type { HandOnCandidate, HandOnGame } from "@/lib/server/desk-seats";
 export type { GameSeats, LinkCandidate, SeatEmpty, SeatIn, SeatOut, SeatPerson } from "@/lib/server/desk-seat-moves";
 export type { DeskRulebook, DeskRulebookEdit, ResearchKind, RulebookAnswerCard, RulebookResearch, ScoringPlay } from "@/lib/server/desk-rulebooks";

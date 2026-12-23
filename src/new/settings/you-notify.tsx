@@ -2,9 +2,10 @@
 
 import { Fragment, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { BarChart3, CalendarClock, Gamepad2, MessageCircle, Moon, Smartphone, Vibrate, type LucideIcon } from "lucide-react";
+import { BarChart3, CalendarClock, DoorOpen, Gamepad2, MessageCircle, Moon, Smartphone, Vibrate, type LucideIcon } from "lucide-react";
 import { CHAT_CHOICES, type ChatMode, type MomentId } from "@/lib/moments";
 import type { Home, Profile } from "../data";
+import { useMe } from "../session";
 import { setBuzzOn, useBuzzOn } from "../show/buzz";
 import { useNow } from "../ui/bars";
 import { toast } from "../ui/toast";
@@ -32,14 +33,17 @@ export function notifyValue(p: Profile, phone: PhoneState, now: number): string 
 }
 
 /** The kinds, in a few words each (moments.js has them whole, for a show's own sheet). */
-const KINDS: { id: Exclude<MomentId, "chat" | "invites">; title: string; icon: LucideIcon; couch?: boolean }[] = [
+const KINDS: { id: Exclude<MomentId, "chat" | "invites">; title: string; line?: string; icon: LucideIcon; couch?: boolean; admin?: boolean }[] = [
   { id: "lineup", title: "Reminders to make a pick", icon: CalendarClock },
   { id: "results", title: "Results are ready", icon: BarChart3 },
   { id: "couch", title: "New games and watch alongs", icon: Gamepad2, couch: true },
+  // A site admin's alone (server/visits.ts).
+  { id: "arrivals", title: "Somebody's here", line: "Only site admins get this", icon: DoorOpen, admin: true },
 ];
 const CHAT_WORDS: Record<ChatMode, string> = { all: "Every one", quiet: "No spoilers", off: "Off" };
 
 export function NotifyPage({ page, p, home, save, solo, phone, setPhone }: { page: Page; p: Profile | undefined; home: Home | undefined; save: Save; solo: boolean; phone: PhoneState; setPhone: (s: PhoneState) => void }) {
+  const me = useMe();
   const now = useNow(false);
   const qc = useQueryClient();
   const { busy, toggle } = usePhoneToggle(phone, setPhone);
@@ -127,12 +131,13 @@ export function NotifyPage({ page, p, home, save, solo, phone, setPhone }: { pag
       <section>
         <RowsHead>{!asleep ? "What you get" : "What you'd get, once they're on"}</RowsHead>
         <Rows data="kinds" asleep={asleep}>
-          {KINDS.filter((k) => !k.couch || !solo).map((k) => (
+          {KINDS.filter((k) => (!k.couch || !solo) && (!k.admin || me.isSuperAdmin)).map((k) => (
             <ToggleRow
               key={k.id}
               data={`moment-${k.id}`}
               icon={k.icon}
               title={k.title}
+              line={k.line}
               on={n?.moments[k.id] ?? true}
               disabled={!n}
               onChange={(on) => void save({ notify: { moment: k.id, on } }, `${k.title}: ${on ? "on" : "off"}`, { notify: { moment: k.id, on: !on } })}

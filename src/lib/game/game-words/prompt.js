@@ -139,6 +139,18 @@ function momentsPrompt({ pack, moments }) {
   ].join('\n');
 }
 
+/** The short check behind a couch's own moments as they're added (server/own-looks.ts): momentsPrompt's rating, and, where recaps hardly
+ *  ever say such a thing, a wording of it they would. */
+function ownMomentsPrompt({ pack, moments }) {
+  const lines = momentsPrompt({ pack, moments }).split('\n');
+  const at = lines.findIndex((l) => l.startsWith('{ "reliable"'));
+  lines[at] = lines[at].replace(/ \}$/, ', "better": null | { "label": "...", "question": "..." } }');
+  return [
+    ...lines,
+    '- better: only when reliable is "low" and there\'s an obvious moment recaps would report that they most likely mean ("Somebody cries at the Tribal Council" for "sad vibes"): its label, a few plain words, and its question, which asks who. Otherwise null.',
+  ].join('\n');
+}
+
 /** Moments to make up for a game whose words asked for them (BACKLOG 42): the creative quick change's kind, in one short ask, so
  *  inventing never rides on the drafter. The answer: a JSON array of questions, each one research could answer about a person. */
 function inventPrompt({ pack, words, n }) {
@@ -154,4 +166,4 @@ function inventPrompt({ pack, words, n }) {
   ].join('\n');
 }
 
-module.exports = { gamePrompt, changePrompt, momentPrompt, momentsPrompt, inventPrompt, BUTTONS };
+module.exports = { gamePrompt, changePrompt, momentPrompt, momentsPrompt, ownMomentsPrompt, inventPrompt, BUTTONS };

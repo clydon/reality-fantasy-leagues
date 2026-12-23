@@ -27,14 +27,13 @@ import { paths } from "../routes";
 import { LaunchRow, People } from "../show/whats-on";
 import { CouchLine } from "./team-page";
 import { SportsLabel, TeamMark } from "../sports/parts";
-import { begun, clockOf, dayOf, useGameScores, useHideSports, useNow } from "../sports/scores";
+import { begun, clockOf, dayOf, isOn, useGameScores, useHideSports, useNow } from "../sports/scores";
 import { openSports, startOn, useLeagueGames, useLeagueWeek } from "../sports/sheets";
 import { shortDay, useTableTeams, type Team } from "./league-page";
 import { rivalriesOf, type Fan, type Rivalry } from "@/lib/sports/couch-table";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { sportsGameName } from "@/lib/sports/play-name";
-import { ON_FOR } from "@/lib/game/your-row";
 import { openMakeGame } from "../sports/make-open";
 
 const RIVALS_SHOWN = 3;
@@ -225,11 +224,11 @@ function StartTiles({ league, name, lnow, teams, meId, pre = false }: { league: 
   // On now (docs/PLAN-make-a-game.md step 4, the third door): the league's games being played, each one Make a game on the rest of it.
   // Headed as a start ("Make one on a live game"), so it never reads as Your games' Live now above it (BACKLOG 424 l).
   // One whose score is held stays by the clock: going as it ends, it said so.
-  const heldOn = (g: WeekGame) => {
+  const held = (g: WeekGame) => {
     const s = scores({ id: g.id, league, at: g.at, state: g.state, final: g.final });
-    return s.started && !s.open ? !!g.at && now < Date.parse(g.at) + ON_FOR : null;
+    return s.started && !s.open;
   };
-  const onNow = pre ? [] : games.filter((g) => begun(g, now) && (heldOn(g) ?? (!g.final && g.state !== "post"))).slice(0, 4);
+  const onNow = pre ? [] : games.filter((g) => isOn(g, held(g), now)).slice(0, 4);
   return (
     <>
       {onNow.length > 0 && (
@@ -237,7 +236,7 @@ function StartTiles({ league, name, lnow, teams, meId, pre = false }: { league: 
           <SportsLabel aside={<span className="text-detail font-semibold text-muted-foreground">{`${onNow.length} ${onNow.length === 1 ? "game" : "games"} on`}</span>}>Make one on a live game</SportsLabel>
           <GameTiles count={onNow.length}>
             {onNow.map((g) => (
-              <GameTile key={g.id} data={`on-now-${g.id}`} icon="calls" colors={[g.sides[0]?.color, g.sides[1]?.color]} name={`${g.sides[0]?.short ?? "?"} at ${g.sides[1]?.short ?? "?"}`} line="Make a game on the rest of it" length="On now" onClick={() => openMakeGame({ league, event: g.id })} />
+              <GameTile key={g.id} data={`on-now-${g.id}`} icon="calls" colors={[g.sides[0]?.color, g.sides[1]?.color]} name={`${g.sides[0]?.short ?? "?"} at ${g.sides[1]?.short ?? "?"}`} line="Make a game on the rest of it" length={held(g) ? "Started" : "On now"} onClick={() => openMakeGame({ league, event: g.id })} />
             ))}
           </GameTiles>
         </section>

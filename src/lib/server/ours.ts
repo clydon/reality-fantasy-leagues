@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { after } from "next/server";
 import type { PoolClient } from "pg";
 import { momentsFor } from "@/lib/game/formats/rulebook-moments.js";
 import { applyOps, blocksAt, opLines, sameBlocks } from "@/lib/game/formats/rulebook-patch.js";
@@ -14,6 +15,7 @@ import type { ChangeSpec, RulebookUndo } from "./change-log";
 import { pool, withLeagueLock, HttpError } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
 import { leagueStates } from "./league-states";
+import { checkOwn, checksOf, lookFrom, keepCheck, MAX_LOOKED, type OwnCheck } from "./own-looks";
 import type { Game } from "./show-space";
 import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
@@ -26,7 +28,8 @@ import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 //   What counts      a moment switched off (momentNotes[id].off) scores nothing and isn't asked: the engine scores a
 //                    moment a rulebook doesn't have as 0, and the results it had stay, so counting it again is a switch.
 //                    Ways out stay: they're how people leave the game, not something to count.
-//   The couch's own  a moment added by hand that the couch answers (answeredBy 'league'), from the episode page
+//   The couch's own  a moment added by hand (answeredBy 'league'), which our AI looks for from the next episode on (`aiFrom`:
+//                    own-looks.ts) and a person puts right, or answers where it couldn't tell, on the episode's page
 //                    (couch-answers.ts); its suggested points are the rulebook's, a game's own are its points.
 //   Fixes            the desk's Fix a mistake reaches the copy too (reachCopies): its ops on the copy's base, where they
 //                    still apply, the copy's own choices kept.
@@ -47,11 +50,27 @@ export interface OurRules {
   ownRules: string[];
   /** What counts, as far as you've seen: every moment a couch can switch off, grouped as the rulebook reads. */
   moments: { id: string; label: string; group: string; counts: boolean }[];
-  /** The couch's own moments: the couch answers them. */
-  own: { id: string; label: string; counted: "yesNo" | "eachTime"; points: number }[];
+  /** The couch's own moments: `ai`, what our AI does about each (null: the couch answers it alone). */
+  own: { id: string; label: string; counted: "yesNo" | "eachTime"; points: number; ai: OwnAi | null }[];
+  /** Our AI can look for one more (a show with episodes left to look at): one added now, or one the couch answers alone handed over. */
+  canLook: boolean;
   /** The show's changes since: added, skipped, or waiting for you (shown once you've seen its episode). */
   updates: { id: string; from: number; status: "ask" | "added" | "skipped" | "hidden"; lines: string[] }[];
 }
+
+/** Our AI's part in one of the couch's own moments: the first episode it's looked for in, and what the short check said of it. */
+export interface OwnAi {
+  from: number;
+  /** checking; usual: recaps say it; rare: they hardly ever do; episode: about the episode, not a person, so nobody could score it. */
+  check: "checking" | "usual" | "rare" | "episode";
+  /** A wording recaps would report, a tap away. */
+  better: string | null;
+}
+const aiOf = (m: { label: string; aiFrom?: number }, c: OwnCheck | undefined): OwnAi | null => {
+  if (!m.aiFrom) return null;
+  const said = c && c.label === m.label ? c : null;
+  return { from: m.aiFrom, check: !said?.checked ? "checking" : said.reliable !== "low" ? (said.about === "episode" ? "episode" : "usual") : "rare", better: said?.better?.label ?? null };
+};
 
 type Copy = Rulebook;
 
@@ -113,11 +132,50 @@ function switchable(blocks: RulebookBlocks): { id: string; label: string; from: 
 /** The couch's own moments in these blocks: added by hand, answered by the couch. */
 export const ownMoments = (blocks: RulebookBlocks) => (blocks.customMoments ?? []).filter((m) => m.answeredBy === "league");
 
+/** How many of them our AI looks for. */
+const lookedN = (own: { aiFrom?: number }[]) => own.filter((m) => m.aiFrom).length;
+
+/** A moment of the couch's own onto a copy's blocks: an id new against every moment it has (`now`: them as of its edits). -> its id. */
+function putOwn(base: RulebookBlocks, now: RulebookBlocks, m: { label: string; counted: "yesNo" | "eachTime"; points: number; question?: string; from: number | null }): string {
+  const used = new Set(momentsFor(now, { includeOff: true }).map((x) => x.id));
+  const stem = camelId(m.label) || "ourMoment";
+  let id = stem;
+  for (let i = 2; used.has(id); i++) id = `${stem}${i}`;
+  const looks = m.from !== null && lookedN(ownMoments(base)) < MAX_LOOKED;
+  base.customMoments = [...(base.customMoments ?? []), { id, label: m.label, ...(m.question ? { question: m.question } : {}), counted: m.counted, answeredBy: "league", ...(looks ? { aiFrom: m.from } : {}) } as never];
+  base.points = { ...(base.points ?? {}), [id]: Math.round(m.points * 2) / 2 };
+  return id;
+}
+
+/**
+ * A moment typed into a game on a couch that plays by its own copy (added-moments.ts addMoment): onto the copy, worth 0 there, looked for
+ * from `from` by the question it was rated with. The same one added before is that one. Anyone who may start a game here can: it changes
+ * no game but one that names it.
+ */
+export async function addToCopy(copy: Rulebook, couchId: string, seasonId: string, userId: string, m: { label: string; question: string; reliable: "high" | "medium" | "low"; from: number }): Promise<{ id: string; from: number; existing: boolean }> {
+  const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const base = structuredClone(copy.blocks) as RulebookBlocks;
+  const same = ownMoments(base).find((x) => x.aiFrom && (norm(x.label) === norm(m.label) || norm(x.question ?? "") === norm(m.question)));
+  if (same) return { id: same.id, from: same.aiFrom!, existing: true };
+  if (lookedN(ownMoments(base)) >= MAX_LOOKED) throw new HttpError(409, `Your couch has ${MAX_LOOKED} moments of its own our AI looks for already`);
+  const id = putOwn(base, blocksAt(copy.blocks, await inForceEdits(pool, copy.id), Infinity), { label: m.label, question: m.question, counted: "yesNo", points: 0, from: m.from });
+  const saved = await saveChain(pool, copy.id, { blocks: base, userId });
+  if (!saved) throw new HttpError(404, "Rulebook not found");
+  if ("refused" in saved) throw new HttpError(400, saved.refused[0]?.message ?? "That isn't a usable rulebook");
+  await keepCheck(couchId, seasonId, id, m);
+  const batch = crypto.randomUUID();
+  await syncGames(
+    (await gamesOn(copy.id)).map((g) => g.id),
+    () => ({ userId, kind: "rules.ours", tier: 1, text: `Added a moment our AI looks for: ${m.label}`, batch, undo: { type: "rulebook", action: "blocks", rulebookId: copy.id, before: copy.blocks, version: saved.rulebook.version } })
+  );
+  return { id, from: m.from, existing: false };
+}
+
 /** Scoring rules' half on the rulebook: following it or the couch's own, and, when it's yours, what counts and the show's changes. */
 export async function ourRules(scope: BackstageScope): Promise<OurRules> {
   const { games, ownRules } = await ruleGames(scope);
   const copy = await copyOf(scope.games.map((g) => g.leagueId));
-  const out: OurRules = { copy: null, canChange: games.length > 0, ownRules, moments: [], own: [], updates: [] };
+  const out: OurRules = { copy: null, canChange: games.length > 0, ownRules, moments: [], own: [], canLook: false, updates: [] };
   if (!copy) return out;
   const seen = await seenThrough(scope.user.id, scope.seasonId);
   const edits = await inForceEdits(pool, copy.id);
@@ -125,12 +183,16 @@ export async function ourRules(scope: BackstageScope): Promise<OurRules> {
   const parent = copy.parentId ? await getRulebook(pool, copy.parentId) : null;
   out.copy = { id: copy.id, name: copy.name, from: parent?.name ?? copy.name, games: (await gamesOn(copy.id)).map((g) => g.name), version: copy.version };
   out.moments = switchable(now).map((m) => ({ id: m.id, label: m.label, group: groupOf(now, m.from), counts: m.counts }));
-  out.own = ownMoments(now).map((m) => ({
+  const own = ownMoments(now);
+  const checks = own.length ? await checksOf(scope.couchId, scope.seasonId) : new Map<string, OwnCheck>();
+  out.own = own.map((m) => ({
     id: m.id,
     label: m.label,
     counted: m.counted === "eachTime" ? "eachTime" : "yesNo",
     points: typeof now.points?.[m.id] === "number" ? (now.points[m.id] as number) : 0,
+    ai: aiOf(m, checks.get(m.id)),
   }));
+  if (out.canChange && lookedN(own) < MAX_LOOKED) out.canLook = (await lookFrom(scope.user, scope.seasonId, now)) !== null;
   // The show's changes the desk made since the copy was made (copied ones are its history, not news).
   const { rows } = await pool.query(
     `SELECT id, from_episode, status, ops FROM rulebook_edits
@@ -259,20 +321,25 @@ export async function followAgain(
 }
 
 /**
- * A change to the copy: `off` (every moment that shouldn't count, in full), `add` (a moment the couch answers: its label,
- * how it's counted, its suggested points) or `remove` (one of the couch's own). `preview` first when it can move standings.
+ * A change to the copy: `off` (every moment that shouldn't count, in full), `add` (a moment of the couch's own: its label, how it's
+ * counted, its suggested points; our AI looks for it from the next episode, or from `opts.from`: a game's own start), `remove` (one of
+ * them), `look` (one the couch answered alone, handed to our AI) or `better` (one in the words the check gave for it). `preview` first
+ * when it can move standings. One our AI looks for is checked behind the answer, unless the caller does it (`opts.check` false).
  */
 export async function changeOurs(
   scope: BackstageScope,
-  body: { off?: unknown; add?: { label?: unknown; counted?: unknown; points?: unknown }; remove?: unknown },
-  opts: { preview?: boolean } = {}
-): Promise<{ lines: PreviewLine[] } | { batch: string | null; added?: string }> {
+  body: { off?: unknown; add?: { label?: unknown; counted?: unknown; points?: unknown }; remove?: unknown; look?: unknown; better?: unknown },
+  opts: { preview?: boolean; from?: number | null; check?: boolean; bot?: string } = {}
+): Promise<{ lines: PreviewLine[] } | { batch: string | null; added?: string; looks?: boolean }> {
   const { games } = await ruleGames(scope);
   if (!games.length) throw new HttpError(403, "Only a Commissioner changes the rules");
   const copy = await copyOf(games.map((g) => g.leagueId));
   if (!copy) throw new HttpError(409, "Make it ours first");
   // The moment `add` made (its id), for a game that gives it points of its own (Start a game's own moments, own-moments.ts).
   let added: string | undefined;
+  // Our AI looks for the moment this added or handed over.
+  let looks: boolean | undefined;
+  let reworded: { id: string; label: string; question: string } | null = null;
   const edits = await inForceEdits(pool, copy.id);
   const now = blocksAt(copy.blocks, edits, Infinity);
   const base = structuredClone(copy.blocks) as RulebookBlocks & { momentNotes?: Record<string, Record<string, unknown>> };
@@ -302,19 +369,33 @@ export async function changeOurs(
     const n = (k: number, w: string) => `${k} ${w}${k === 1 ? "" : "s"}`;
     text = stopped && back ? `Changed what counts: ${n(stopped, "moment")} off, ${back} back on` : stopped ? `Stopped counting ${n(stopped, "moment")}` : `Counts ${n(back, "moment")} again`;
   } else if (body.add && typeof body.add === "object") {
-    const label = typeof body.add.label === "string" ? body.add.label.trim().slice(0, 80) : "";
+    const label = typeof body.add.label === "string" ? body.add.label.replace(/\s+/g, " ").trim().slice(0, 80) : "";
     if (!label) throw new HttpError(400, "Say what happens");
     const counted = body.add.counted === "eachTime" ? "eachTime" : "yesNo";
     const points = Number(body.add.points ?? 1);
     if (!Number.isFinite(points) || points < -20 || points > 20) throw new HttpError(400, "Points are -20 to 20");
-    const used = new Set(momentsFor(now, { includeOff: true }).map((m) => m.id));
-    const stem = camelId(label) || "ourMoment";
-    let id = stem;
-    for (let i = 2; used.has(id); i++) id = `${stem}${i}`;
-    base.customMoments = [...(base.customMoments ?? []), { id, label, counted, answeredBy: "league" } as never];
-    base.points = { ...(base.points ?? {}), [id]: Math.round(points * 2) / 2 };
-    added = id;
-    text = `Added a moment the couch answers: ${label}`;
+    added = putOwn(base, now, { label, counted, points, from: opts.from === undefined ? await lookFrom(scope.user, scope.seasonId, now) : opts.from });
+    looks = ownMoments(base).some((m) => m.id === added && m.aiFrom);
+    text = looks ? `Added a moment our AI looks for: ${label}` : `Added a moment the couch answers: ${label}`;
+    tier = 1;
+  } else if (typeof body.look === "string") {
+    const m = ownMoments(base).find((x) => x.id === body.look);
+    if (!m) throw new HttpError(404, "That isn't one of the couch's own moments");
+    if (m.aiFrom) throw new HttpError(409, "Our AI looks for it already");
+    if (lookedN(ownMoments(base)) >= MAX_LOOKED) throw new HttpError(409, `Our AI looks for ${MAX_LOOKED} of your own at most`);
+    const from = await lookFrom(scope.user, scope.seasonId, now);
+    if (from === null) throw new HttpError(409, "There's no episode left for our AI to look at");
+    base.customMoments = (base.customMoments ?? []).map((x) => (x.id === m.id ? { ...x, aiFrom: from } : x));
+    looks = true;
+    text = `Our AI looks for one of the couch's own moments now: ${m.label}`;
+    tier = 1;
+  } else if (typeof body.better === "string") {
+    const m = ownMoments(base).find((x) => x.id === body.better);
+    const c = m && (await checksOf(scope.couchId, scope.seasonId)).get(m.id);
+    if (!m || !c?.better || c.label !== m.label) throw new HttpError(404, "There's no other wording for that one");
+    reworded = { id: m.id, ...c.better };
+    base.customMoments = (base.customMoments ?? []).map((x) => (x.id === m.id ? { ...x, label: c.better!.label, question: c.better!.question } : x));
+    text = `Reworded a moment of the couch's own: ${c.better.label}`;
     tier = 1;
   } else if (typeof body.remove === "string") {
     const m = ownMoments(base).find((x) => x.id === body.remove);
@@ -326,7 +407,7 @@ export async function changeOurs(
       base.points = rest;
     }
     text = `Took out a moment of the couch's own: ${m.label}`;
-  } else throw new HttpError(400, "off, add or remove");
+  } else throw new HttpError(400, "off, add, remove, look or better");
 
   const on = (await gamesOn(copy.id)).map((g) => g.id);
   if (opts.preview) {
@@ -346,7 +427,10 @@ export async function changeOurs(
     batch,
     undo: { type: "rulebook", action: "blocks", rulebookId: copy.id, before: copy.blocks, version: saved.rulebook.version },
   }));
-  return { batch, ...(added ? { added } : {}) };
+  // Its new words are ones recaps report, by the check that gave them.
+  if (reworded) await keepCheck(scope.couchId, scope.seasonId, reworded.id, { ...reworded, reliable: "medium" });
+  if (looks && opts.check !== false) after(() => checkOwn(scope.user, scope.couchId, scope.seasonId, { bot: opts.bot }));
+  return { batch, ...(added ? { added } : {}), ...(looks !== undefined ? { looks } : {}) };
 }
 
 /** A show change waiting on the copy: Add it (in force from its episode, previewed first) or Skip it. */

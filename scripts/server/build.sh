@@ -16,6 +16,13 @@ work="$(cd "$out" && pwd)/work-$rev"
 rm -rf "$work" && mkdir -p "$work"
 git archive --format=tar.gz -o "$work/src.tgz" HEAD
 [ -n "$settings" ] && cp "$settings" "$work/build.env"
+# The front page's pictures: the shows' own, so not in the repo, which is public (scripts/front/live.js). Said here if they aren't as they should be, before
+# twenty minutes of building.
+front="${FRONT_PICTURES:-$HOME/.gys/front-page}"
+if grep -q "^const FRONT_PAGE = true" scripts/play/build.js; then
+  node scripts/front/live.js check
+  mkdir -p "$work/front" && cp -r "$front/." "$work/front/"
+fi
 # Docker on Windows wants a Windows path for the folder it shares.
 host_work="$work"; command -v cygpath >/dev/null && host_work="$(cygpath -w "$work")"
 MSYS_NO_PATHCONV=1 docker run --rm --platform "$platform" -v "$host_work:/work" \
@@ -34,12 +41,13 @@ MSYS_NO_PATHCONV=1 docker run --rm --platform "$platform" -v "$host_work:/work" 
   cp -r .next/static/. "$s/.next/static/"
   cp -r public/. "$s/public/"
   # gameyourshow.com/play: its own files, handed out by Caddy (scripts/play/build.js), in the release so a rollback takes them too.
-  node scripts/play/build.js --out="$s/play"
+  # And the front page, with its pictures (FRONT_PAGE in there).
+  FRONT_PICTURES=/work/front node scripts/play/build.js --out="$s/play"
   mkdir -p "$s/db" && cp -r db/migrate.js db/migrations "$s/db/"
   tar -czf /work/release.tgz -C "$s" .
   du -sh "$s" | cut -f1 > /work/size
 '
-rm -f "$work/build.env" "$work/src.tgz"
+rm -rf "$work/build.env" "$work/src.tgz" "$work/front"
 mv "$work/release.tgz" "$out/gys-$rev-$arch.tgz"
 echo "release $out/gys-$rev-$arch.tgz ($(cat "$work/size") unpacked)"
 rm -rf "$work"

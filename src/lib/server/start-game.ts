@@ -713,8 +713,8 @@ export async function startGame(
   const when = phase ? ` from when ${phase.name} starts` : span ? ` for ${span}` : opts.from > opts.nextEpisode ? ` from ${partAt(opts)}${pace === "own" ? ", at their own pace" : ""}` : pace === "own" ? ` from ${partAt(opts)}, at their own pace` : "";
   // Computer players in the seats (computer-players.ts), seated before anyone joins, at one level.
   const bots = typeof body.bots === "number" && Number.isInteger(body.bots) ? body.bots : 0;
-  if (bots < 0 || bots > MAX_BOTS) throw new HttpError(400, `Up to ${MAX_BOTS} computer players`);
-  if (bots && !choice.bots) throw new HttpError(409, `Computer players don't play ${choice.name}`);
+  if (bots < 0 || bots > MAX_BOTS) throw new HttpError(400, `Up to ${MAX_BOTS} bots`);
+  if (bots && !choice.bots) throw new HttpError(409, `Bots don't play ${choice.name}`);
   const level: BotLevel = body.level === "easy" || body.level === "sharp" ? body.level : "normal";
   const couch = opts.couch.id;
   // The season games' sheet is a couch's (your own sports games start from a spec: start-spec.ts).

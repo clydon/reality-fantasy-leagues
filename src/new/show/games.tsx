@@ -497,7 +497,7 @@ function Standings({
                     {" · "}
                   </b>
                 )}
-                {g.solo === "public" ? `Everyone · ${g.players} ${g.players === 1 ? "person" : "people"}` : g.solo === "practice" ? "Practice couch · against computer players" : twin(g) ? g.name : lineOf(g)}
+                {g.solo === "public" ? `Everyone · ${g.players} ${g.players === 1 ? "person" : "people"}` : g.solo === "practice" ? "Practice couch · against bots" : twin(g) ? g.name : lineOf(g)}
               </small>
               {g.archived && <Archived g={g} scope={scope} />}
             </div>

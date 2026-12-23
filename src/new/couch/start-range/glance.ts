@@ -120,7 +120,7 @@ const SAYS: Record<string, [string, string]> = {
   jackpot: ["A jackpot", "Nobody right? It grows"],
   pot: ["Split the pot", "Everyone right shares it"],
   early: ["Early pays more", "Sooner you say it, the more it’s worth"],
-  bot: ["A computer player", "Takes a seat beside you"],
+  bot: ["A bot", "Takes a seat beside you"],
 };
 /** What a turn sets once it's on, past the change itself. */
 const SETS: Record<string, [string, unknown]> = { race: ["to", 50], traitors: ["count", 1], standing: ["lives", 2] };

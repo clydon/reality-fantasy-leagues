@@ -32,9 +32,9 @@ type GM = typeof GalleryModule;
 /** A tile held off by the couch's size says its way in where computer players make up the count (round e3o: Outlast alone read
  *  "Needs 2 of you" as a dead end, while "Play it with a computer player" was one tap in). */
 const smallWhy = (v: { need?: number; bots?: number } | undefined) =>
-  v?.bots ? `With ${v.bots === 1 ? "a computer player" : `${v.bots} computer players`}` : `Needs ${v?.need ?? 2} of you`;
+  v?.bots ? `With ${v.bots === 1 ? "a bot" : `${v.bots} bots`}` : `Needs ${v?.need ?? 2} of you`;
 
-const playWith = (bots: number) => `Play it with ${bots === 1 ? "a computer player" : `${bots} computer players`}`;
+const playWith = (bots: number) => `Play it with ${bots === 1 ? "a bot" : `${bots} bots`}`;
 
 // ---------- say it ----------
 

@@ -2,7 +2,7 @@
 
 import { called as first } from "@/lib/game/cast-name.js";
 import { useState } from "react";
-import { Check, Users } from "lucide-react";
+import { Check, Minus, Search, Users } from "lucide-react";
 import { answerCouchMoment, useAfterResults, useCouchMoments, type CouchMoments } from "../data";
 import { Btn } from "../ui/parts";
 import { FitName } from "../ui/fit-line";
@@ -11,11 +11,27 @@ import { toast } from "../ui/toast";
 import { Face } from "./parts";
 
 // The couch's own moments on an episode's page (docs/PLAN-new-design.md step 6b part 3; the mock's rulebook.js "The
-// couch answers"): the moments a couch added to its own rulebook (Backstage › Scoring rules, Make it ours), for anyone
-// who plays here once they've seen the episode. Tick who did it; whoever runs the games settles it alone, otherwise two
-// agreeing do, and every game on the couch counts it then. Only this couch sees it.
+// couch answers"): the moments a couch added of its own, for anyone who plays here once they've seen the episode. Our AI looks for each
+// first (server/own-looks.ts): what it found, with Fix it; where it couldn't tell, the couch is asked, first in the list. One
+// person's word does either. One our AI doesn't look for (a sport's) is settled by whoever runs the games, or two agreeing. Every game on
+// the couch counts it then. Only this couch sees it.
 
 type Moment = CouchMoments["moments"][number];
+/** Nobody has settled it and our AI couldn't: the couch's to say. */
+const asksYou = (m: Moment) => m.ai === "unsure" && !m.by;
+const waitingLine = (m: Moment) => m.waiting.map((w) => first(w.name)).join(", ");
+/** Where one stands, and who said so. */
+function statusOf(m: Moment): string {
+  if (m.by === "ai") return m.settled.length ? `${pickLine(m.settled)} · our AI found it` : "Nobody · our AI checked";
+  if (m.by === "person" || (m.ai && m.by)) return `${pickLine(m.settled)} · one of you said so`;
+  if (m.by) return `${pickLine(m.settled)}${m.by === "runner" ? " · settled by whoever runs the games" : " · two of you agree"}`;
+  if (m.waiting.length) return `${waitingLine(m)} · one says so, waiting for a second`;
+  if (m.answers) return "Answers don't agree yet";
+  if (m.ai === "unsure") return "Our AI couldn't tell. Who did it?";
+  if (m.ai === "before") return "Added after this one. Did you see it?";
+  if (m.ai && m.rare) return "Recaps rarely mention this. Did you see it?";
+  return m.ai ? "Our AI hasn't looked yet" : "Nobody's answered yet";
+}
 const pickLine = (picks: { name: string; times?: number }[]) => (picks.length ? picks.map((p) => `${first(p.name)}${p.times ? ` ×${p.times}` : ""}`).join(", ") : "Nobody");
 
 export function CouchMomentsCard({ seasonId, couchId, episode }: { seasonId: string; couchId: string | null; episode: number }) {
@@ -27,23 +43,18 @@ export function CouchMomentsCard({ seasonId, couchId, episode }: { seasonId: str
     <section data-couch-moments={episode} className="mt-[26px]">
       <div className="mb-3 flex items-baseline justify-between gap-3">
         <h2 className="type-caption text-[24px]">Your couch&apos;s moments</h2>
-        <span className="text-detail text-muted-foreground">The couch answers</span>
+        <span className="text-detail text-muted-foreground">Just your couch</span>
       </div>
-      {data.moments.map((m) => (
-        <div key={m.id} data-couch-moment={m.id} className="flex min-h-[64px] items-center gap-3 border-t border-border py-2">
-          <span className={`grid size-9 flex-none place-items-center rounded-[3px] ${m.by ? "bg-good text-background" : "bg-secondary"}`}>
-            {m.by ? <Check className="size-[18px]" strokeWidth={3} aria-hidden /> : <Users className="size-[18px]" aria-hidden />}
+      {[...data.moments].sort((a, b) => Number(asksYou(b)) - Number(asksYou(a))).map((m) => (
+        <div key={m.id} data-couch-moment={m.id} data-couch-ai={m.ai} className="flex min-h-[64px] items-center gap-3 border-t border-border py-2">
+          {/* Green is for what happened: nobody did it is known too, and quiet. */}
+          <span data-couch-mark={!m.by ? "open" : m.settled.length ? "happened" : "nobody"} className={`grid size-9 flex-none place-items-center rounded-[3px] ${m.by && m.settled.length ? "bg-good text-background" : "bg-secondary"}`}>
+            {m.by && !m.settled.length ? <Minus className="size-[18px] text-muted-foreground" aria-hidden /> : m.by ? <Check className="size-[18px]" strokeWidth={3} aria-hidden /> : m.ai === "waiting" ? <Search className="size-[18px]" aria-hidden /> : <Users className="size-[18px]" aria-hidden />}
           </span>
           <span className="min-w-0 flex-1">
             <b className="block text-row leading-snug">{m.label}</b>
             <small data-couch-status className="block text-detail leading-snug text-muted-foreground">
-              {m.by
-                ? `${pickLine(m.settled)}${m.by === "runner" ? " · settled by whoever runs the games" : " · two of you agree"}`
-                : m.waiting.length
-                  ? `${m.waiting.map((w) => first(w.name)).join(", ")} · one says so, waiting for a second`
-                  : m.answers
-                    ? "Answers don't agree yet"
-                    : "Nobody's answered yet"}
+              {statusOf(m)}
             </small>
             {m.yours && (
               <small className="block text-detail text-muted-foreground">
@@ -52,7 +63,7 @@ export function CouchMomentsCard({ seasonId, couchId, episode }: { seasonId: str
             )}
           </span>
           <Btn data-couch-answer={m.id} className="h-10 flex-none px-3" onClick={() => setAnswering(m)}>
-            {m.yours ? "Change" : "Answer"}
+            {m.yours ? "Change" : m.by ? "Fix it" : "Answer"}
           </Btn>
         </div>
       ))}
@@ -63,7 +74,7 @@ export function CouchMomentsCard({ seasonId, couchId, episode }: { seasonId: str
 
 function AnswerSheet({ seasonId, couchId, episode, m, data, onClose }: { seasonId: string; couchId: string; episode: number; m: Moment; data: CouchMoments; onClose: () => void }) {
   const refresh = useAfterResults();
-  const [picks, setPicks] = useState<Map<string, number>>(() => new Map((m.yours ?? []).map((p) => [p.name, p.times ?? 1])));
+  const [picks, setPicks] = useState<Map<string, number>>(() => new Map((m.yours ?? (m.by === "ai" ? m.settled : [])).map((p) => [p.name, p.times ?? 1])));
   const [busy, setBusy] = useState(false);
   const each = m.counted === "eachTime";
   const toggle = (name: string) =>
@@ -126,7 +137,7 @@ function AnswerSheet({ seasonId, couchId, episode, m, data, onClose }: { seasonI
           Send
         </Btn>
       </div>
-      <p className="mt-2 text-center text-detail text-muted-foreground">{data.runs ? "You run the games here: your answer settles it." : "Two of you agreeing settles it. Only this couch sees it."}</p>
+      <p className="mt-2 text-center text-detail text-muted-foreground">{m.ai ? "Every game on the couch counts it. Only this couch sees it." : data.runs ? "You run the games here: your answer stands." : "Two of you agreeing settles it. Only this couch sees it."}</p>
     </Sheet>
   );
 }

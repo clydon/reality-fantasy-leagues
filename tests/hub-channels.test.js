@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
-const { hubOf, gamesOf, nightOf, stopsOf, lineOf, lifeOf, canAsk, canWrite, questionsFor, steady, placeSentence, stepAside } = jiti("../src/lib/hub/channels.ts");
+const { hubOf, gamesOf, nightOf, stopsOf, lineOf, lifeOf, canAsk, canWrite, questionsFor, steady, placeSentence, stepAside, outWords } = jiti("../src/lib/hub/channels.ts");
 const { matchOf, clockWords, scoredWords, runsFor } = jiti("../src/lib/hub/sports.ts");
 const { agoOf, byWords, when, startsIn, cutAt } = jiti("../src/lib/hub/words.ts");
 const { isReadyQuestion, readyQuestions } = jiti("../src/lib/hub/questions.ts");
@@ -354,13 +354,24 @@ test("two seasons of one show are told apart; a finished one a friend has just f
   // With what the network calls them (season-name.js): the fall's by its name, January's by its number, Australia's by where, said once.
   const all = make({ shows: [t("nb", 5, { seasonCalled: "New Blood" }), t("jan", 6, { seasonCalled: "5" }), show("au", { seasonNumber: 3, show: { name: "The Traitors", country: "AU" } }), show("uk", { seasonNumber: 5, show: { name: "The Traitors UK", country: "GB" } })] });
   assert.deepEqual(all.watches.map((w) => [w.name, w.full]), [["The Traitors: New Blood", "The Traitors: New Blood"], ["The Traitors 5", "The Traitors 5"], ["The Traitors Australia", "The Traitors Australia 3"], ["The Traitors UK", "The Traitors UK 5"]]);
-  assert.equal(the(make({ couchShows: [show("s", over)], people: [member("casey", { s: 4 })] }), "s").tag, "All 13 out");
+  assert.equal(the(make({ couchShows: [show("s", over)], people: [member("casey", { s: 4 })] }), "s").tag, "13 episodes", "never All 13 out: out is who's gone home");
   const done = make({ shows: [show("s", over)], people: [member("casey", { s: 13 }, { s: at(0, 19) })] });
   assert.equal(the(done, "s").tag, "Finished", "how it stands for me: that Casey has just finished it is their face on it");
   // Last week's finale, one behind: only finishing it. Weeks after, the season's back; a long name's left to its face.
   const late = (id, out) => the(make({ shows: [show("s", { ...over, latestAt: out })], people: [member(id, { s: 12 }, { s: at(0, 19) })] }), "s");
   assert.deepEqual([late("casey", at(-3)).head, late("casey", at(-3)).tag], ["You finished it", "Finished"]);
   assert.deepEqual([late("casey", at(-30)).tag, late("bernadette", at(-30)).tag], ["Casey’s on it", "Watching it"]);
+});
+
+test("how much of a show there is to watch is said of its episodes, never a bare number out", () => {
+  const theirs = (o) => the(make({ couchShows: [show("s", o)], people: [member("casey", { s: 4 })] }), "s");
+  const says = (o) => ((c) => [outWords(c.w), c.act.line])(theirs(o));
+  assert.deepEqual(says({}), ["7 of 13 episodes out", "7 of 13 episodes out"]);
+  assert.deepEqual(says(over), ["all 13 episodes are out", "All 13 episodes are out"]);
+  assert.deepEqual(says({ ...over, show: { terms: { episode: "Race" } } })[0], "all 13 races are out");
+  assert.deepEqual(says({ episodeCount: null }), ["7 episodes out", "7 episodes out"], "nobody knows how many there'll be: not all of them");
+  assert.deepEqual(says({ ...over, episodeCount: 1, latestAired: 1 }), ["1 episode out", "1 episode out"]);
+  assert.deepEqual(says({ status: "upcoming", latestAired: 0 }), ["no episodes out yet", "Before it begins"]);
 });
 
 test("two of us on it and no game: making one is what there is to do; not where it's over, played, asked before, or I'm alone or behind", () => {

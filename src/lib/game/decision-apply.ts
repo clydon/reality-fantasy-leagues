@@ -161,7 +161,8 @@ export function ownResults(state: LeagueState, details: LedgerDetail[], n: numbe
   const out: OwnResult[] = [];
   if (ep.noExit && !mine.some((d) => d.kind === "noexit")) out.push({ kind: "noexit", castawayId: "" });
   for (const e of ep.events || []) if (!has("elimination", e.castawayId)) out.push({ kind: "elimination", castawayId: e.castawayId });
-  for (const e of ep.scoringEvents || []) if (!eventIds.has(e.id)) out.push({ kind: "event", castawayId: e.castawayId, eventType: e.type, eventId: e.id });
+  // The couch's own moments (couch-answers.ts) are its own to say, never results apart from the season's.
+  for (const e of ep.scoringEvents || []) if (!eventIds.has(e.id) && !e.couch) out.push({ kind: "event", castawayId: e.castawayId, eventType: e.type, eventId: e.id });
   for (const x of ep.exiled || []) if (!has("exiled", x.castawayId)) out.push({ kind: "exiled", castawayId: x.castawayId });
   for (const r of ep.roles || []) if (!has("role", r.castawayId)) out.push({ kind: "role", castawayId: r.castawayId });
   for (const g of ep.groups || []) if (!has("group", g.castawayId)) out.push({ kind: "group", castawayId: g.castawayId });

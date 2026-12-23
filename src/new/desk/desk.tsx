@@ -37,6 +37,7 @@ import { CastPage } from "./cast";
 import { CastawayPage, OldCastawayPage } from "./castaway";
 import { ResearchPage } from "./research";
 import { SetupPage } from "./setup";
+import { VisitsPage } from "./visits";
 
 // The admin's desk (docs/PLAN-new-design.md step 6b part 2; the mock's community.js admin), from the profile menu: Inbox
 // (only what the community couldn't settle, and what settled on its own this week), Find (one search; each thing has a
@@ -49,7 +50,7 @@ type Page = Tab | "library" | "new" | "people" | "reports" | "games" | "couches"
 
 const TAB_NAMES: Record<Tab, string> = { inbox: "Inbox", find: "Find", settings: "Settings" };
 
-export function DeskScreen({ tab, item }: { tab: Page | null; item: { kind: DeskKind; id: string; sub?: DeskSeasonPage; showPage?: DeskShowPage; episode?: number; castaway?: string } | null }) {
+export function DeskScreen({ tab, item }: { tab: Page | null; item: { kind: DeskKind; id: string; sub?: DeskSeasonPage; showPage?: DeskShowPage; episode?: number; castaway?: string; visits?: boolean } | null }) {
   const me = useMe();
   useDeskStay();
   if (!me.isSuperAdmin) {
@@ -68,6 +69,7 @@ export function DeskScreen({ tab, item }: { tab: Page | null; item: { kind: Desk
   if (item?.sub === "cast") return <CastPage id={item.id} />;
   if (item?.showPage === "sites") return <SitesPage id={item.id} />;
   if (item?.showPage === "art") return <ArtPage id={item.id} />;
+  if (item?.visits) return <VisitsPage id={item.id} />;
   if (item) {
     const page = { fact: FactPage, season: SeasonPage, castaway: OldCastawayPage, couch: CouchPage, person: PersonPage, show: ShowPage, rulebook: RulebookPage, report: ReportPage, game: GamePage }[item.kind];
     const Page = page;

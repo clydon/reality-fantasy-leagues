@@ -4,6 +4,7 @@ import type { BotSend } from "@db/bot-research.js";
 import { researchItems } from "@db/episode-research.js";
 import { fullCovers, sendResults, withNobodyOut, type SubmittedFact } from "./community-results";
 import { pool } from "./db";
+import { lookFor } from "./own-looks";
 import { closeWaits, keepWait } from "./quick-waits";
 
 // The bot's own scheduled runs as sources (docs/PLAN-new-design.md step 6c; db/bot-research.js runJob's `send`): what
@@ -76,4 +77,7 @@ export const botSend: BotSend = {
     );
     return { researchId: sent.researchId, facts: facts.length, count: sent.count };
   },
+
+  /** The moments couches on this season added of their own, looked for once its results are in (own-looks.ts). */
+  own: ({ seasonId, episode, again, ask }) => lookFor({ seasonId, episode, again, ask }),
 };

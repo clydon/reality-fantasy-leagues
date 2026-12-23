@@ -183,7 +183,7 @@ export function championsOf(wg: GameView, gl: GlanceM): Champs {
 }
 
 // A computer player is named whole where it wins (e3r §8; the pool's review: "Final · Ada won" said nothing of Ada).
-export const wonBy = (ps: GPerson[]) => andList(ps.map((p) => (p.you ? "You" : p.bot ? `${p.first}, the computer player,` : p.first))).replace(/,$/, ",");
+export const wonBy = (ps: GPerson[]) => andList(ps.map((p) => (p.you ? "You" : p.bot ? `${p.first}, a bot,` : p.first))).replace(/,$/, ",");
 const placeWords = (p: GPerson) => (p.tied ? `tied ${ord(p.place)}` : ord(p.place));
 
 /** A one-episode game's header line before it counts: "One episode · Ep 9 · it's over when Ep 9 is". */
@@ -1315,7 +1315,7 @@ function DraftWaiting({ show, d }: { show: ShowData; d: DraftGame }) {
     <div data-draft-tab="waiting">
       <section data-mine-panel="draft-waiting" data-due={d.startDue ? "yes" : "no"} className={`rounded-[4px] bg-card p-3.5 ${d.startDue ? "shadow-[inset_0_0_0_2px_var(--chyron-line)]" : "shadow-[inset_0_0_0_1.5px_var(--edge)]"}`}>
         <b className="block text-[19px]">{nobody ? `Waiting for the ${show.words.people.toLowerCase()}` : d.runs ? "The draft is yours to start" : `Waiting for ${d.runBy ? firstName(d.runBy) : "whoever runs it"} to start the draft`}</b>
-        <p className="mt-1 text-detail text-muted-foreground">{nobody ? "You draft once the show says who's in it. They join this game the same day." : needsPlayer ? "It needs a second player: someone on the couch joins it, or add a computer player." : d.waits ?? (d.kind === "blind" ? `Everyone picks ${d.size} in private once it starts.` : `${d.seats.length === 1 ? "1 person" : `${d.seats.length} people`}, ${d.size} ${d.size === 1 ? "round" : "rounds"}, in turn.`)}</p>
+        <p className="mt-1 text-detail text-muted-foreground">{nobody ? "You draft once the show says who's in it. They join this game the same day." : needsPlayer ? "It needs a second player: someone on the couch joins it, or add a bot." : d.waits ?? (d.kind === "blind" ? `Everyone picks ${d.size} in private once it starts.` : `${d.seats.length === 1 ? "1 person" : `${d.seats.length} people`}, ${d.size} ${d.size === 1 ? "round" : "rounds"}, in turn.`)}</p>
         <div className="mt-3 flex gap-2">
           {d.seats.map((x) => (
             <PersonTile key={x.playerId} id={x.userId ?? x.playerId} name={x.name} size={34} you={x.you} bot={x.bot} />
@@ -1324,7 +1324,7 @@ function DraftWaiting({ show, d }: { show: ShowData; d: DraftGame }) {
         {needsPlayer && (
           <button type="button" data-draft-add-bot onClick={() => settings.showWith({ game: d.leagueId, from: "game" })} className="nd-press mt-3 flex h-[50px] w-full items-center justify-center gap-2 rounded-[10px] bg-chyron text-body font-extrabold text-chyron-foreground">
             <Bot className="size-5" aria-hidden />
-            Add a computer player
+            Add a bot
           </button>
         )}
         {d.runs && !nobody && (

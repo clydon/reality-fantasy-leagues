@@ -7,6 +7,7 @@ import {
   draftAct,
   useGameQuestions,
   useSeasonDraft,
+  useSetRecording,
   type MakePlayer,
   type SportStarted,
 } from "../data";
@@ -14,6 +15,7 @@ import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { Btn } from "../ui/parts";
 import * as MG from "@/lib/sports/make-game";
 import { useMakeModel, type Art, type Draft } from "./make-model";
 import { BestCall } from "./best-call";
@@ -23,6 +25,8 @@ const ord = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : (["th"
 import { Glyph } from "./make-glyphs";
 import { makeOpen, openMakeGame, subscribeMake, type MakeTarget } from "./make-open";
 import { openSports } from "./sheets";
+import { showScore, useGameScore } from "./scores";
+import { useOpenSportLive } from "./live-view";
 import { SportPick } from "../stats/sport-pick";
 import { CallFace } from "./call-card";
 import { Face } from "../show/parts";
@@ -65,6 +69,12 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
   const M = useMakeModel(league, event, d);
   const { game, sides, ordered, couch, behind, m, at, choices, def, callOf, players, midGame, pick, missing, moved, chosen, ofP, autoLine, lineNow, askOf, busy, playerOf } = M;
   void def;
+  // Its score held from you, and no clock of yours on it: what's still to start would say how far along it is, or that it's over. So it asks
+  // first, in the same words either way (it said "Q3 4:12", then "This game is over").
+  const openLive = useOpenSportLive();
+  const setRecording = useSetRecording();
+  const score = useGameScore(game ? { id: event, league, at: game.startsAt ? new Date(game.startsAt).toISOString() : null, state: game.status, final: game.status === "post" } : null);
+  const held = !behind && view !== "started" && score.started && !score.open;
   // The best call right now, over the squares (best-call.tsx): football's so far, as the calls that come up are.
   const best = league.startsWith("football/");
 
@@ -111,21 +121,21 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
   return (
     <Sheet
       open
-      tall
+      tall={!held}
       onOpenChange={(o) => !o && onClose()}
       title={view === "started" && made ? (made.d.kind === "pool" ? (made.d.how === "draft" ? "The draft" : "Your pick") : "Your call") : view === "setup" && d ? titleOf(d) : view === "stats" ? "What counts" : view === "player" ? "Whose number" : "Make a game"}
       subtitle={
         <span data-make-sub className="flex items-center gap-1.5">
           {sides.length === 2 && <TeamCodes sides={sides} />}
           <span className="truncate">
-            {matchup} · {at.words}
+            {matchup} · {held ? score.when : at.words}
             {behind ? " on your clock" : ""}
           </span>
         </span>
       }
       back={backTo ? { label: "Back", onClick: () => setView(backTo) } : undefined}
       foot={
-        view === "setup" && d ? (
+        view === "setup" && d && !held ? (
           <div data-make-foot data-toast-floor className="flex flex-col gap-2">
             <p data-make-said aria-live="polite" className={`${d.kind === "call" && !moved ? "hidden" : "min-h-[60px]"} text-body-small leading-snug text-muted-foreground`}>
               {moved && <b className="block font-semibold text-chyron-line">{moved}</b>}
@@ -146,7 +156,33 @@ function MakeGame({ target, onClose }: { target: MakeTarget; onClose: () => void
       }
     >
       <div data-make-game={event} data-make-view={view} className="flex min-h-full flex-col pb-2">
-        {at.status === "post" ? (
+        {held ? (
+          <div data-make-held className="flex flex-col gap-4 pt-1">
+            <p className="text-row text-muted-foreground">What you can still make depends on where the game is now, and you&rsquo;re hiding its score.</p>
+            <div className="flex flex-wrap gap-2">
+              <Btn
+                data-make-watch
+                className="h-11 px-4"
+                onClick={() => {
+                  onClose();
+                  openLive(league, event);
+                }}
+              >
+                Watch along
+              </Btn>
+              <Btn
+                data-make-show
+                className="h-11 px-4"
+                busyLabel="Showing…"
+                action={async () => {
+                  if (await showScore(event, league)) void setRecording(event, league, false).catch(() => {});
+                }}
+              >
+                Show the score
+              </Btn>
+            </div>
+          </div>
+        ) : at.status === "post" ? (
           <p className="text-row text-muted-foreground">This game is over: nothing left to make a game on.</p>
         ) : view === "menu" ? (
           <>

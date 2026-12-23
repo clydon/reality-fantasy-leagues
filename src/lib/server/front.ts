@@ -9,11 +9,11 @@ import { signupMode } from "./way-in";
 
 /** Where the pages were built: in a release beside server.js, on a development PC under .play. */
 const DIRS = () => ["play", ".play"].map((d) => path.join(/* turbopackIgnore: true */ process.cwd(), d));
-const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8" };
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8" };
 
 /** One of the built files, or null: a name inside the folder and nowhere else. */
 async function built(name: string): Promise<{ body: Buffer; type: string } | null> {
-  if (!/^[\w-]+(\/[\w-]+)*\.\w+$/.test(name)) return null;
+  if (!/^[\w-]+(\/[\w-]+)*(\.[\w-]+)+$/.test(name)) return null;
   for (const dir of DIRS()) {
     const file = path.join(/* turbopackIgnore: true */ dir, name);
     const is = await stat(/* turbopackIgnore: true */ file).catch(() => null);
@@ -34,6 +34,10 @@ async function mode(): Promise<SignupMode> {
   return who.mode;
 }
 
+/** Whether friends can start a room at /play right now: the one switch Caddy goes by too (scripts/server/Caddyfile), a file on the machine. */
+const ROOMS_ON = process.env.ROOMS_ON_FILE || "/opt/gys/rooms-on";
+const roomsOn = () => stat(/* turbopackIgnore: true */ ROOMS_ON).then(() => true, () => false);
+
 /** Whether there's a front page to hand out. Taken away (docs/RELEASE-FRONT-DOOR.md, "To take it down"), the page before it is back. */
 export const hasFrontPage = async () => !!(await built("front.html"));
 
@@ -41,7 +45,7 @@ export const hasFrontPage = async () => !!(await built("front.html"));
 export async function frontPage(): Promise<Response | null> {
   const html = (await built("front.html"))?.body.toString("utf8");
   if (!html) return null;
-  return new Response(html.replace("<html ", `<html data-signups="${await mode()}" `), {
+  return new Response(html.replace("<html ", `<html data-signups="${await mode()}"${(await roomsOn()) ? " data-rooms" : ""} `), {
     headers: { "content-type": TYPES[".html"], "cache-control": "no-cache, private", vary: "Cookie", "x-content-type-options": "nosniff", "x-frame-options": "DENY" },
   });
 }

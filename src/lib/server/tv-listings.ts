@@ -5,6 +5,7 @@ import { listedSeason, termsOf } from "./add-show";
 import { remindLibrary } from "./library/fresh";
 import { sweepArt, type ArtSweep } from "./show-art";
 import { pruneSportsCache } from "./sports/cache";
+import { pruneSteps } from "./visits";
 import { refreshSportsEvents } from "./sports/matchup";
 import { linkSportSeasons } from "./sports/season";
 import { pool } from "./db";
@@ -366,6 +367,12 @@ export async function refreshListings(base: string, opts: { now?: Date; force?: 
     run.library = (await remindLibrary(now))?.why;
   } catch (e) {
     note("the library", e);
+  }
+  // Where people have been, past its thirty days (visits.ts).
+  try {
+    await pruneSteps();
+  } catch (e) {
+    note("visits", e);
   }
   run.errors = errors;
   run.ok = !errors.length && !failed.length;

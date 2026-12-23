@@ -88,7 +88,7 @@ export async function readProfile(user: SessionUser): Promise<Profile> {
         ORDER BY ss.premiere_date NULLS LAST, ss.season_number LIMIT 1`,
       [user.id]
     ),
-    readNotify(user.id),
+    readNotify(user.id, isSuperAdminUser(user)),
     facesNear(user.id),
   ]);
   // Every animal someone else near you wears, picked or by default (one each: lib/faces.ts resolveFaces).
@@ -194,7 +194,7 @@ export async function saveSettings(
   mayChange(session, Object.keys(body).every((k) => k === "colour" || k === "face"));
   if (body.notify !== undefined) {
     if (!body.notify || typeof body.notify !== "object") throw new HttpError(400, "notify: { moment, on }, { chat } or { pause }");
-    await saveNotify(session.user.id, body.notify as { moment?: unknown; on?: unknown; chat?: unknown; pause?: unknown });
+    await saveNotify(session.user.id, body.notify as { moment?: unknown; on?: unknown; chat?: unknown; pause?: unknown }, isSuperAdminUser(session.user));
     if (Object.keys(body).length === 1) return;
   }
   const sets: string[] = [];

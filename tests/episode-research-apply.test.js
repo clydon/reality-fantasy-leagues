@@ -62,6 +62,8 @@ function fakeClient(world) {
       if (/^(SAVEPOINT|RELEASE SAVEPOINT|ROLLBACK TO SAVEPOINT|INSERT INTO league_changes)/.test(q)) return { rows: [] };
       // No season cast rows: names resolve by the loose fallback, as before the links existed.
       if (q.startsWith("SELECT id, name FROM season_cast WHERE season_id")) return { rows: [] };
+      // A game on no couch's own copy has no moments of its own (own-settled.ts).
+      if (q.includes("FROM leagues l JOIN rulebooks r")) return { rows: [] };
       throw new Error("unexpected query: " + q.slice(0, 120));
     },
   };
