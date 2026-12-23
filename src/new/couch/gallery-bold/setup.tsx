@@ -931,7 +931,7 @@ export function OwnQuestionBody({ draft, setDraft, input, alone, why }: { draft:
                 <ChevronDown className="size-4" aria-hidden />
               </button>
             )}
-            {!couchSays && research && <div className="mt-2.5"><SettleLine data="own" by="research" lead="Research checks it" rest={` after each ${input.ep}. If it can't be sure, nobody scores it.`} /></div>}
+            {!couchSays && research && <div className="mt-2.5"><SettleLine data="own" by="research" lead="Research checks it" rest={` after each ${input.ep}, by "${research.label}". If it can't be sure, nobody scores it.`} /></div>}
           </div>
         )}
       </div>

@@ -35,7 +35,13 @@ export function firstShow(shows: HomeShow[]): HomeShow | null {
 
 export function FirstGame({ me, Heading, Foot }: { me: NonNullable<WayIn["me"]>; Heading: (p: { children: React.ReactNode }) => React.ReactNode; Foot: (p: { children: React.ReactNode }) => React.ReactNode }) {
   const nav = useNav();
-  const { data: home } = useHome();
+  const { data: kept, refetch } = useHome();
+  // The couch was made a moment ago: what this phone has read of home may be from before it.
+  const [fresh, setFresh] = useState(false);
+  useEffect(() => {
+    void refetch().finally(() => setFresh(true));
+  }, [refetch]);
+  const home = fresh ? kept : undefined;
   const couch = useCurrentCouch(home);
   const show = home ? firstShow(home.shows) : null;
   const on = () => nav.push(paths.home);
