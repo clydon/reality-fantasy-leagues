@@ -76,13 +76,14 @@ export interface DraftClock {
 }
 
 /** One castaway at the auction's opening: who got them, the price (the lowest, for a place no bid filled), and the bids they beat,
- *  highest first. `why`: a bid as high that couldn't be used, their team already full or the money spent on others. */
+ *  highest first. `why`: a bid as high that couldn't be used, their team already full or the money spent on others; in a sport's, a backup whose
+ *  place they'd won, or one that would have left them short of a position (AuctionLogic). */
 export interface AuctionLot {
   castawayId: string;
   playerId: string;
   price: number;
   filled: boolean;
-  others: { playerId: string; bid: number; why?: "full" | "spent" }[];
+  others: { playerId: string; bid: number; why?: "full" | "spent" | "behind" | "place" }[];
   /** The next highest bid was the same: a draw decided it. */
   tied: boolean;
 }
@@ -96,6 +97,7 @@ export function auctionLots(state: LeagueState): AuctionLot[] {
   // A keeper came with its price but was never bid for.
   const kept = new Set(Object.entries(state.keepers?.kept ?? {}).flatMap(([p, ks]) => ks.map((k) => `${p}|${k.castawayId}`)));
   const won = log.filter((e) => typeof e.price === "number" && !kept.has(`${e.playerId}|${e.castawayId}`));
+  const passed = new Map((a.passed ?? []).map((x) => [`${x.playerId}|${x.castawayId}`, x.why]));
   return won
     .map((e, i) => {
       const others = (a.bids?.[e.castawayId] ?? [])
@@ -103,11 +105,26 @@ export function auctionLots(state: LeagueState): AuctionLot[] {
         .map(([playerId, bid]): AuctionLot["others"][number] => {
           // Bids are settled from the highest down, so a higher one that lost had a full team by then, or not enough left to pay.
           const full = won.slice(0, i).filter((x) => x.playerId === playerId && !x.filled).length >= each;
-          return { playerId, bid, ...(full && bid >= e.price! ? { why: "full" as const } : bid > e.price! ? { why: "spent" as const } : {}) };
+          const why = passed.get(`${playerId}|${e.castawayId}`);
+          return { playerId, bid, ...(why ? { why } : full && bid >= e.price! ? { why: "full" as const } : bid > e.price! ? { why: "spent" as const } : {}) };
         });
       return { castawayId: e.castawayId, playerId: e.playerId, price: e.price!, filled: !!e.filled, others, tied: others.some((o) => o.bid === e.price && !o.why) };
     })
     .sort((x, y) => Number(x.filled) - Number(y.filled) || y.price - x.price);
+}
+
+/** A sport's lineup places, and each of the cast's by the set he belongs to (hundreds of players, a dozen sets). */
+function placesFor(state: LeagueState, ids: string[]): { labels: string[]; kinds: number[][]; of: number[] } {
+  const { labels, kindOf } = StateLogic.AuctionLogic.places(state);
+  const kinds: number[][] = [];
+  const at = new Map<string, number>();
+  const of = ids.map((id) => {
+    const kind = kindOf(id);
+    const key = kind.join();
+    if (!at.has(key)) at.set(key, kinds.push(kind) - 1);
+    return at.get(key)!;
+  });
+  return { labels, kinds, of };
 }
 
 export interface DraftGame extends GameRefIn {
@@ -178,7 +195,10 @@ export interface DraftGame extends GameRefIn {
     /** When the bidding closes with sheets still out: the game's first episode's start; null when that isn't known. */
     closesAt: string | null;
     /** Your own sheet, once it's locked in and till it settles (nobody else's is ever read). */
-    mine: { castawayId: string; bid: number }[] | null;
+    mine: { castawayId: string; bid: number; place?: number }[] | null;
+    /** A sport's (lane 7 part 21): the lineup's places by their words, and which of them each of the cast can start in (`kinds`, the sets of
+     *  places there are, by index into `labels`; `of`, whose is whose in the cast's order). While it can be bid in only. */
+    places?: { labels: string[]; kinds: number[][]; of: number[] };
     /** Once it's settled: who went to whom and for how much, dearest first, with every other bid on them (lane 7 part 15). */
     lots: AuctionLot[];
     /** Everyone's bids are kept with it (false for one settled before they were): it can be told one castaway at a time. */
@@ -254,7 +274,7 @@ export function draftView(
   playerId: string | null,
   seen: number | null,
   userOf: UserOf,
-  own: { queue: string[]; mine: string[] | null; bids?: { castawayId: string; bid: number }[] | null },
+  own: { queue: string[]; mine: string[] | null; bids?: { castawayId: string; bid: number; place?: number }[] | null },
   nameOfUser: (userId: string) => string | null
 ): DraftGame | null {
   const kind = draftKind(full);
@@ -368,6 +388,7 @@ export function draftView(
         most: A.maxBids(full),
         closesAt: phase === "live" ? (full.episodes.find((e) => e.number === StateLogic.startEpisode(full))?.airsAt ?? null) : null,
         mine: phase === "live" ? (own.bids ?? null) : null,
+        ...(phase !== "done" && A.byPosition(full) ? { places: placesFor(full, cast.map((c) => c.id)) } : {}),
         lots: phase === "done" ? auctionLots(full) : [],
         opened: phase === "done" && !!full.auction?.bids,
       },

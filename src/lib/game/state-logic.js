@@ -86,6 +86,9 @@ const { fromName } = require('./cast-name.js');
 // A copy as JSON gives it back, a roster person by person (docs/PLAN-settle-once.md step 1c).
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, as group-colour.js above
 const { copyJson } = require('./copy-state.js');
+// A sport's auction by position (AuctionLogic): what each player's worth, who fills a place, a whole sheet.
+// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see the file's top
+const AuctionTeam = require('./auction-team.js');
 const groupColour = (state, name) => colourInName(name) || PALETTE[state.tribes.length % PALETTE.length];
 // A name as a cast import matches it: trimmed, any case (RosterLogic.applyCastImport's sameName).
 const nameKey = (name) => String(name||'').trim().toLowerCase();
@@ -4109,6 +4112,11 @@ function draftFitsFor(state, playerId, candidates){
 // highest down, each won at what was bid (ties: a seeded order, recorded, so the same bids settle the same way), and a team its
 // bids didn't fill is filled from what's left at the lowest price, or left short (the spec's fallback). Someone who joins after
 // it joins as after any finished draft.
+// A sport's auction (lane 7 part 21) goes by position, for a team of fifteen can't be left without a quarterback: a bid that would
+// leave the lineup a place nobody could fill any more is passed over, and what the bids didn't win is filled a place in the lineup
+// first, best first by the season's points at the game's table (auction-team.js; state.castValues, stamped on every write). A bid can
+// carry its `place` on the team: one win a place, so a lower bid there is a backup, in only if the one over it was lost. A show's
+// auction settles as it always has.
 class AuctionLogic {
   static on(state){ const g = gameOf(state).get; return g.by === 'draft' && g.order === 'auction'; }
   static settled(state){ return !!(state.auction && state.auction.at); }
@@ -4134,6 +4142,29 @@ class AuctionLogic {
     const b = PriceLogic.config(state);
     if(playerId === undefined) return b.total - b.floor * Math.max(0, rosterSize(state) - 1);
     return b.total - KeeperLogic.paid(state, playerId) - b.floor * Math.max(0, KeeperLogic.places(state, playerId) - 1);
+  }
+  // Whether it goes by position: a sport's players, scored by its stats.
+  static byPosition(state){ return AuctionLogic.on(state) && StatsLogic.on(state); }
+  // The lineup's places as a team fills them: { labels, kindOf(id): the places someone can start in }. A game with no positions has as
+  // many places as it drafts, anyone in any.
+  static places(state){
+    if(!SlotLogic.on(state)){
+      const all = Array.from({ length: rosterSize(state) }, (_, i) => i);
+      return { labels: all.map(() => ''), kindOf: () => all };
+    }
+    const slots = SlotLogic.expanded(state);
+    return { labels: slots.map(s => s.label), kindOf: id => slots.map((s, i) => (SlotLogic.fits(state, id, s) ? i : -1)).filter(i => i >= 0) };
+  }
+  // What everyone who can be bid on is worth here (auction-team.js auctionTable), by the season's points at the game's table.
+  static table(state){
+    const { labels, kindOf } = AuctionLogic.places(state);
+    const values = state.castValues && typeof state.castValues === 'object' ? state.castValues : {};
+    const person = c => ({ id: c.id, value: typeof values[c.id] === 'number' ? values[c.id] : null, pos: CastPropLogic.valueOf(state, c, 'position') || (state.statGroups && state.statGroups[c.id]) || '', kind: kindOf(c.id) });
+    const aside = ownersAside(state);
+    const free = PoolLogic.offered(state).filter(c => !leagueOwnersOf(state, c, aside).length);
+    const ids = new Set(free.map(c => c.id));
+    const also = (state.castaways || []).filter(c => !ids.has(c.id) && leagueOwnersOf(state, c, aside).length);
+    return AuctionTeam.auctionTable({ labels, free: free.map(person), also: also.map(person), seats: AuctionLogic.eligiblePlayers(state).length });
   }
   // How many bids a sheet holds: three for each place on the team (backups), up to the spec's most.
   static maxBids(state){ return Math.min(Spec.MAX_BIDS, Math.max(1, rosterSize(state) * 3)); }
@@ -4164,6 +4195,7 @@ class AuctionLogic {
       // G3 part 3b: only those in the game's pool (PoolLogic).
       if(!inPool(c)) return PoolLogic.reason(state, c);
       if(leagueOwnersOf(state, c).length) return `${c.name} is on a team already`;
+      if(x.place !== undefined && !(Number.isInteger(x.place) && x.place >= 0 && x.place < rosterSize(state) * 2)) return "A bid's place is one on your team";
       if(!Number.isInteger(x.bid) || x.bid < b.floor || x.bid > max) return `A bid is a whole number from ${b.floor} to ${max} (you need ${b.floor} for each other place on your team)`;
     }
     return null;
@@ -4182,12 +4214,28 @@ class AuctionLogic {
     const spare = b.total - (playerId === undefined ? 0 : KeeperLogic.paid(state, playerId)) - b.floor * size;
     return list.map((id, i) => ({ castawayId: id, bid: i < size ? Math.min(max, b.floor + Math.floor((spare * weights[i]) / sum)) : b.floor }));
   }
+  // A whole legal team as a sheet (auction-team.js wholeSheet), for a computer player: the stars it goes for and each price turned by
+  // its own chance (`roll`), a backup behind each dear one.
+  static wholeSheetFor(state, playerId, roll){
+    const b = PriceLogic.config(state);
+    const t = AuctionLogic.table(state);
+    const size = rosterSize(state);
+    const kept = KeeperLogic.keptIds(state, playerId);
+    const max = AuctionLogic.maxBid(state, playerId);
+    const total = b.total - KeeperLogic.paid(state, playerId);
+    const prices = AuctionTeam.pricesOf(t, { size, total: b.total, floor: b.floor, max });
+    // Its keepers have their places already, and cost what they cost.
+    const rows = kept.map((id, i) => ({ castawayId: id, bid: 0, place: i }));
+    return AuctionTeam.wholeSheet(t, { rows, size, total, floor: b.floor, max, most: AuctionLogic.maxBids(state), prices, roll }).filter(x => !kept.includes(x.castawayId));
+  }
   // Who wins whom from everyone's sealed bids ({ playerId: [{ castawayId, bid }] }), changing nothing: { order (the seats in the
   // seed's order, the order a fill goes round in), won: [{ playerId, castawayId, price, filled? }] in the order settled, spent:
   // { playerId: n }, short: the seats with fewer than a team }. Every bid from the highest down, ties in the seed's order; each
   // won at what was bid while its castaway is still free, the bidder's team has a place, they can still pay the lowest price
   // for every place after it, and it keeps a spread team spread. Then, with the fallback 'fill', every team still short takes,
-  // a round at a time, the first in a seeded hat of what's left that keeps it spread, at the lowest price.
+  // a round at a time, the first in a seeded hat of what's left that keeps it spread, at the lowest price (a sport's: by position,
+  // best first, round by round and back again). `passed`, when a sport's bid that could have won was passed over: [{ playerId,
+  // castawayId, why: 'behind' (a backup, and the one over it was won) | 'place' (it would have left a position nobody could fill) }].
   static outcome(state, bidsByPlayer, seed){
     const b = PriceLogic.config(state);
     const each = rosterSize(state);
@@ -4209,17 +4257,35 @@ class AuctionLogic {
       free.delete(cid);
       won.push(filled ? { playerId: pid, castawayId: cid, price, filled: true } : { playerId: pid, castawayId: cid, price });
     };
+    const table = AuctionLogic.byPosition(state) ? AuctionLogic.table(state) : null;
+    const passed = [];
+    const placed = new Set();
     const bids = [];
     order.forEach(pid => ((bidsByPlayer && bidsByPlayer[pid]) || []).forEach(x => {
-      if(x && free.has(x.castawayId) && Number.isInteger(x.bid) && x.bid >= b.floor) bids.push({ pid, cid: x.castawayId, bid: x.bid });
+      if(x && free.has(x.castawayId) && Number.isInteger(x.bid) && x.bid >= b.floor) bids.push({ pid, cid: x.castawayId, bid: x.bid, place: table && Number.isInteger(x.place) ? `${pid}|${x.place}` : null });
     }));
     bids.sort((x, y) => y.bid - x.bid || rank(`bid|${x.cid}|${x.pid}`) - rank(`bid|${y.cid}|${y.pid}`));
     bids.forEach(x => {
       if(!free.has(x.cid) || teams[x.pid].length >= each || !canPay(x.pid, x.bid)) return;
       if(!SpreadLogic.allowed(state, teams[x.pid], [...free], g).includes(x.cid)) return;
+      if(x.place !== null && placed.has(x.place)) return;
+      if(table && !AuctionTeam.keepsRoom(table, teams[x.pid], x.cid, each - teams[x.pid].length, [...free])){ passed.push({ playerId: x.pid, castawayId: x.cid, why: 'place' }); return; }
+      if(x.place !== null) placed.add(x.place);
       take(x.pid, x.cid, x.bid, false);
     });
-    if(b.fallback === 'fill'){
+    // A backup whose place was won was never needed, whoever got them in the end.
+    const mine = new Set(won.map(x => `${x.playerId}|${x.castawayId}`));
+    bids.forEach(x => { if(x.place !== null && placed.has(x.place) && !mine.has(`${x.pid}|${x.cid}`)) passed.push({ playerId: x.pid, castawayId: x.cid, why: 'behind' }); });
+    if(b.fallback === 'fill' && table){
+      const hat = [...free].sort(byRank('hat'));
+      for(let round = 0; round < each; round++){
+        (round % 2 ? [...order].reverse() : order).forEach(pid => {
+          if(teams[pid].length >= each || !canPay(pid, b.floor)) return;
+          const next = AuctionTeam.nextFor(table, teams[pid], SpreadLogic.allowed(state, teams[pid], hat.filter(id => free.has(id)), g));
+          if(next) take(pid, next, b.floor, true);
+        });
+      }
+    } else if(b.fallback === 'fill'){
       const hat = [...free].sort(byRank('hat'));
       for(let round = 0; round < each; round++){
         order.forEach(pid => {
@@ -4229,7 +4295,7 @@ class AuctionLogic {
         });
       }
     }
-    return { order, won, spent, short: order.filter(id => teams[id].length < each) };
+    return { order, won, spent, short: order.filter(id => teams[id].length < each), ...(passed.length ? { passed } : {}) };
   }
   // Settles it, once: ownership as the outcome says, each a line in the draft's log in the order settled (its price, and filled:
   // true for one the bids didn't win), the seed's seat order as the draft's (the waivers' priority reads it), and state.auction's
@@ -4263,7 +4329,7 @@ class AuctionLogic {
       if(x && Number.isInteger(x.bid) && x.bid >= floor && Core.getCastaway(state, x.castawayId)) (bids[x.castawayId] = bids[x.castawayId] || []).push([pid, x.bid]);
     }));
     Object.entries(bids).forEach(([cid, list]) => list.sort((x, y) => y[1] - x[1] || hashUnit(`${s}|bid|${cid}|${x[0]}`) - hashUnit(`${s}|bid|${cid}|${y[0]}`)));
-    state.auction = { lockedPlayerIds: [], at, seed: s, order: out.order, spent: out.spent, short: out.short, bids };
+    state.auction = { lockedPlayerIds: [], at, seed: s, order: out.order, spent: out.spent, short: out.short, bids, ...(out.passed ? { passed: out.passed } : {}) };
     stampDraftTurn(state, true);
     return true;
   }

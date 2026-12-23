@@ -307,15 +307,24 @@ designing the game types and modifiers out overnight; the list is docs/design-ro
 open` rewrites it from the catalog). 543 open at the lane's start (348 missing, 186 partly after part 1: 534; after part 2: 512; after part 3: 500; after part 4: 465; after part 5: 433; after part 6: 397; after part 7 (2): 388; after part 8: 381; after part 9: 368; after part 10: 352; after part 11: 347; after part 12: 316; after part 13: 221; with lane 8's parts 1 and 2: 188; after part 14: 168; after part 15: 147; with lane 8's parts 3 and 4: 59; after part 16: 0; the cells outside the list, 94 to 50 after part 17). From part 13 the grid is split with lane 8 (the main session,
 2026-12-21): this lane has the bell and push, Home's plate and strip, and the Games row; lane 8 (C:\\Users\\conor\\rfl-release, branch
 grid-8) has the reveal's slide, the watch along and the game page.
+- **Part 21 done (session 71): a sport's auction, its engine by position and its sheet, on in Start a game for the NFL, NBA, MLB and NHL; a full-width button that grows with its words** (decisions.md "Lane 7, part
+  21"; no cell of the grid moves). That was the last of part 18's order: what's left of this lane is small, below and under each part. Left from it:
+  - Hockey's auction was proved by the engine's tests only: ESPN gave no leaders for the NHL that night, so nobody has looked at its sheet with numbers. `draft-rooms-shots.js --only=bids --league=hockey/nhl`. [XS]
+  - A category or roto league's auction has no prices of its own: castValues scores by points, and there are none, so every price is an even share and computer players bid flat. [S · cast-values.ts, the sports lane's]
+  - Soccer's tile stays held until its sheet has been looked at (eleven places, one of them any outfielder). [S]
+  - A player's card says "On nobody's team · 0" in the game before it has started, on every sport's draft. [XS · cast-sheet.tsx]
+  - At 320 px a long name is cut in the players' list (every list of players: pick-list.tsx PlayerRow). [XS]
+  - Keepers with a sport's auction: the engine counts them; the sheet doesn't show their places as taken. Nothing offers the two together. [S]
+  - With no numbers, Fill it for me bids the same on a kicker as on a running back. [XS]
 - **Part 20 done (session 70): twelve people on Tonight, the couch's chat, a planned night and the draft rooms, one colour a game, a guillotine's cut by what the engine cuts by, and a season call's count kept till it
-  locks** (decisions.md "Lane 7, part 20"; no cell of the grid moves). Next, on its own: the sports auction (part 18's order, 5, below).
+  locks** (decisions.md "Lane 7, part 20"; no cell of the grid moves).
   Left from this part:
   - The market's slide says "Team up $15 from $100" and never what moved it (carried from part 19). [S]
   - At 320 px the matchup's reasons are cut ("Receive…") and the other games' records stand a word a line (carried from part 19). [S]
   - Your profile, Backstage's lists and a game's invite still mark a game by its kind's colour, not its own. [XS · game-mark.ts knows only the show that's open]
-  - "6 replacements due 8 PM tonight · See who" opens the game's settings, not the six who owe one. [S · manage/jobs.tsx]
+  - "6 replacements due 8 PM tonight · See who" opens the game's settings, not the six who owe one. The job carries how many, not who: it needs their names from backstage.ts (the speed lane's), then a list. [S · looked at in part 21]
   - The order in Draft settings is faces with no names; the page behind it has both. [XS]
-  - A large phone text (200%) still cuts what a full-width button says ("Open the watch along", "Start the draft now"): Btn is 52 px tall whatever its words need. [S · every page]
+  - (Done, part 21.) A large phone text (200%) still cuts what a full-width button says. One given its own height (`h-12`) still does. [XS]
   - Where everyone is says "Watching Episode 6 now" for anyone whose watch along is open, before it airs too; Tonight waits for it to be out. The fixture put them there; a real one can be early by minutes. [XS]
   - A cut after a night nobody went home, set to skip it: the next one is still said for its own window. The engine agrees. Not shot. [XS]
   - Not shot: twelve on a couch where several watch together (one clock for all of them); more than twelve.
@@ -343,7 +352,7 @@ grid-8) has the reveal's slide, the watch along and the game page.
   2. (Done, part 19.) **Alone:** one person, no computer players, every way to win. Shaped once, as twelve was. [L]
   3. (Done, part 19.) **Light mode on the cards and the game page, then 320 px and 200% text on the same.** Fix what breaks, don't redraw. [M]
   4. (Done, part 20.) **Twelve on Tonight, the watch along's chat and its people sheet, and the draft rooms.** The auction's and the blind draft's row of who's in is twelve faces with names in 358 px. [M]
-  5. **The sports auction,** a part of its own. Its engine: SlotLogic.draftKeeps already picks for a legal team; AuctionLogic.outcome's fill, bot-logic.js auctionBids and a winning
+  5. (Done, part 21.) **The sports auction,** a part of its own. Its engine: SlotLogic.draftKeeps already picks for a legal team; AuctionLogic.outcome's fill, bot-logic.js auctionBids and a winning
      bid that would leave a position empty should use it, best first by `castValues` (stamped on every write: db.ts), a show's fill untouched. Its sheet: l7-p18-sheet-intent.md and
      l7-p18-sheet-pfd.md (Players and Your team, the need in the position's filter, a first price from the season's points at the game's table, ten beats at the opening); Impeccable
      shape is next. [L]
@@ -357,7 +366,7 @@ grid-8) has the reveal's slide, the watch along and the game page.
   - Bingo's and Weekly Calls' ends wait by watching; Weekly Calls is settled by what the couch says too, and isn't waited for. Not decided. [XS]
 - **Part 17 done (session 67): who's just above by their place, a captain, double points, bingo and trivia** (decisions.md "Lane 7, part 17"; 94 open cells to 50, all
   sport: categories 22, a bracket 13, a slate 9, squares 6, lane 6's). Left from it:
-  - **The sports auction (part 18).** Its engine first: AuctionLogic.outcome's fill draws the places nobody bid for at random, so a team of 15 can end with no quarterback; it should fill the
+  - (Done, part 21.) **The sports auction (part 18).** Its engine first: AuctionLogic.outcome's fill draws the places nobody bid for at random, so a team of 15 can end with no quarterback; it should fill the
     lineup's slots first, best first. Then the sheet. The room already draws DraftList (search, positions, best first by the season's numbers); Sleeper projects a week, not a season, so a
     price to start from has no source yet: say nothing, or work it from last season's points at the game's table. [M engine + L screens]
   - (Done, part 18.) **A bingo game's end says two things:** Home and the Games row wait for the last of you ("You lead · Sam still has to watch"), the game page, the Games tab's card and the reveal say "You
@@ -390,7 +399,7 @@ grid-8) has the reveal's slide, the watch along and the game page.
   - walks/glance-app.js looks for a goals game's old card on Scores (`[data-card-strip="played"]`); it's `[data-goals-night]` now. [XS]
 - **Part 15 done (session 65): the auction, and Home's and the Games row's last cells** (decisions.md "Lane 7, part 15"; 168 open to 147, 8 by a frame and
   13 marked as not applying). Home's, the Games row's and the bell's columns are closed: this lane's three views are done. Left from it:
-  - **A sport's auction** isn't offered in Start a game (sports.json `held`; draft-control.tsx `bids`): its sheet needs a search and positions (SportPick), fifteen
+  - (Done, part 21.) **A sport's auction** isn't offered in Start a game (sports.json `held`; draft-control.tsx `bids`): its sheet needs a search and positions (SportPick), fifteen
     places, and prices to start from (projections). One already made opens the room with the sport's list, not reviewed.
   - An auction on a season that's aired still settles the moment it opens (BACKLOG 482), and its bids would say who's out.
   - "You win if Mike wins" on the finale's eve, on Home and the Games row.

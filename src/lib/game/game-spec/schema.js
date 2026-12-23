@@ -404,9 +404,9 @@ const VOCAB = {
   'extras.changes.unanswered': { start: 'now', 'carry-on': 'now' },
 };
 
-/** What plays on a show and waits on a sport, for want of a sport's own screen: an auction, whose room is a show's (new/show/draft.tsx
- *  AuctionRoom, lane 7 part 15); a sport's whole league of players has no sheet of bids yet (start-gallery/sports.json `held`). */
-const SPORT_WAITS = { 'get.order': { auction: 'later' } };
+/** What plays on a show and could wait on a sport for want of a sport's own screen: nothing now. An auction did, till it had a sheet for a
+ *  whole league of players (new/show/auction-sport.tsx, lane 7 part 21; start-gallery/sports.json `held` for a sport it isn't offered on). */
+const SPORT_WAITS = { 'get.order': { auction: 'now' } };
 
 // A question in `ask` (A4; A6 added who a moment happened to, groups, roles and questions about each person):
 //   { id, ask: 'Who goes home?', answer, points, settle, asked, closes, pick?, from?, line?, options?, each? }

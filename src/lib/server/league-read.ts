@@ -9,6 +9,7 @@ import { draftOver, notifyDraftDone, notifyDraftOpen, notifyDraftTurn } from "./
 import { stampStats } from "./sports/score";
 import { stampProjections } from "./sports/projections";
 import { stampCastProps } from "./cast-props";
+import { stampPositionGroups } from "./sports/position-groups";
 import { botsDue } from "./bots";
 import { seatsShowing } from "./sport-pace";
 import { stopwatch } from "./timing";
@@ -80,7 +81,7 @@ export async function stampedLeague(leagueId: string, state: LeagueState, o: { l
 async function stamped(state: LeagueState, o: { live?: boolean; at?: At }, sw: ReturnType<typeof stopwatch>): Promise<LeagueState> {
   const a = await stampStats(state, o);
   sw.mark("stats");
-  const b = await stampCastProps(a);
+  const b = await stampPositionGroups(await stampCastProps(a));
   sw.mark("props");
   const c = await stampProjections(b);
   sw.mark("proj");

@@ -274,16 +274,18 @@ function blindSubmissions(state) {
 
 // What each bot would bid in an auction that's open and waiting on it (step A10 part 3b): its favourites by its own ratings, a
 // team's worth and as many again as backups, as a sheet (AuctionLogic.sheetFor: the budget over the team it wants by rank, the
-// backups at the lowest price). The server locks them in (src/lib/server/bots.ts), since bids are kept out of `state`.
+// backups at the lowest price); a sport's, a whole legal team by position at what each player's worth, moved by the seat's own chance
+// (AuctionLogic.wholeSheetFor), so no computer player ends with fifteen receivers. The server locks them in (src/lib/server/bots.ts), since bids are kept out of `state`.
 function auctionBids(state) {
   if (!botIds(state).length || !AuctionLogic.on(state) || !piecesOf(state).hasRoster) return [];
   if (!DraftLogic.isStarted(state) || !AuctionLogic.ready(state)) return [];
   // G3 part 3b: only those in the game's pool (PoolLogic).
   const free = PoolLogic.offered(state).filter((c) => !(c.ownerIds || []).length).map((c) => c.id);
+  const byPosition = AuctionLogic.byPosition(state);
   return botIds(state)
     .filter((pid) => !AuctionLogic.hasLocked(state, pid))
     // Step A10 part 4: a sheet for the places its keepers leave.
-    .map((pid) => ({ playerId: pid, bids: AuctionLogic.sheetFor(state, draftOrderFor(state, pid, free, []).slice(0, KeeperLogic.places(state, pid) * 2), pid) }))
+    .map((pid) => ({ playerId: pid, bids: byPosition ? AuctionLogic.wholeSheetFor(state, pid, (key) => hashOf(`${pid}|${key}`)) : AuctionLogic.sheetFor(state, draftOrderFor(state, pid, free, []).slice(0, KeeperLogic.places(state, pid) * 2), pid) }))
     .filter((x) => !AuctionLogic.validateBids(state, x.playerId, x.bids));
 }
 

@@ -1489,7 +1489,9 @@ function drawRules(s, w) {
     out.push(`It's an auction: everyone has ${b.total} to spend, and bids in private on the ${w.castaway}s they want (backups too), each bid ${b.floor} or more, keeping ${b.floor} for each other place on the team.`);
     out.push(`When everyone has bid, or when the first ${w.part} starts, the bids are settled at once: the highest bid wins its ${w.castaway} at what was bid, then the next highest, and so on. Equal bids are settled by a draw, recorded so it's the same whenever anyone looks.`);
     out.push(b.fallback === 'fill'
-      ? `A team the bids didn't fill (or someone who didn't bid) is filled from who's left, at random, at ${b.floor} each.`
+      ? isObj(s.score) && s.score.by === 'stats'
+        ? `A place no bid won is filled from who's left at ${b.floor}: the lineup's positions first, then the bench, the best by the season so far. No team is left without a position.`
+        : `A team the bids didn't fill (or someone who didn't bid) is filled from who's left, at random, at ${b.floor} each.`
       : `A team the bids didn't fill stays short.`);
   } else if (b && b.trade) {
     out.push(`It's a stock market: everyone has ${b.total} to buy a team. Each ${w.castaway} costs ${b.floor} to ${b.ceiling} by how they're doing, their points so far by this game's rules (the best costs most), and prices move after every ${w.part}. Before anyone's scored, everyone costs the same.`);

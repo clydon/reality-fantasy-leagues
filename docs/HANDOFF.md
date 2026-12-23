@@ -771,11 +771,19 @@ No migration from lane 5: release 1 migrates 0485 (faces) and 0486 (Hide names i
   Passing: tsc; eslint at or under both sides on every file touched; the unit files 3,712 of 3,714 (2 skipped); check-auction, check-tonight-look (and
   `--reveal`), check-tonight-homes (its two trivia lines need a round played first), check-end-slides, and check-gallery-start, whose auction step starts one here.
   check-start-a-game passes 49 steps and stops at Computer players' controls, as before (BACKLOG 618). Noticed and left: BACKLOG 622, "The merge".
+  **Session 71, 2026-12-22: lane 7, part 21, a sport's auction** (BACKLOG 622; decisions.md "Lane 7, part 21"; shape l7-p21-sheet-shape.md; the check 27/40, PFD 72, a cold read, one batch after them; story
+  https://claude.ai/artifact/S1xvDVi4BRK64Sp4pFVPeM). New: src/lib/game/auction-team.js (what a player's worth, a price, a whole sheet, who fills a place: the engine's and the room's one rule), src/new/show/auction-sport.tsx,
+  src/lib/server/sports/position-groups.ts. AuctionLogic by position for a sport; a bid's `place`; castValues by how often a position plays. CARDS_FORMAT 34; no migration. **At its merge:** release-5 and the sports lane
+  changed cast-values.ts, season-draft.ts, draft.tsx and state-logic.js too (cast-values: keep both `backup` and `pos`). Tools: `check-auction-sport.js`, `draft-rooms-shots.js --only=bids`, `draft-fixture.js --sport --auction`.
+  Long checks on 9399a8027: golden.js against ebda96601, 118 games, 14,140 reads, every one the same (Below Deck 11 and 12 can't start a game in this lane's database, as before); blind.js run survivor 49 --bots,
+  166 games, 165 played through (BACKLOG 571's trivia, as before); the season-forward rehearsal not run (it needs a production backup: the main session's).
+  **Next:** nothing big is left on the show side: BACKLOG 622's leftovers are small ones; the main session's newest orders say what this lane takes.
+
   **Session 70, 2026-12-22: lane 7, part 20, twelve people outside a game** (BACKLOG 622; decisions.md "Lane 7, part 20"; the rule is T10 to T16 in l7-p18-twelve-shape.md; the check 26/40, PFD 69, a cold
   read, one batch after them; story https://claude.ai/artifact/1r6qAoSBPsc5xKoPhLn6mx). New: src/new/show/draft-people.tsx (a draft room past five people), src/new/ui/game-mark.ts (one colour a game), src/lib/game/cut-stand.ts with KnockoutLogic.standing
   (what the next cut goes by; every view's "At risk"), src/lib/game/season-picks.ts (a season call's count, once it has locked). CARDS_FORMAT 33; no migration. The last two are commits of their own (37dc34d6f, e1bf839dc).
   Tools: `couch-night.js`, `draft-rooms-shots.js --people=N`, and game-types-shots.js's views of the couch.
-  Long checks: @@LONG@@ **Next:** the sports auction, a part of its own (BACKLOG 622, part 18's order, 5: l7-p18-sheet-intent.md and l7-p18-sheet-pfd.md are written; Impeccable shape is next; tell the sports lane first).
+  Long checks: golden.js on 3afc867bb against 4ddea37e4, 118 games, 14,140 reads, every one the same (Below Deck 11 and 12 can't start a game in this lane's database, as before); blind.js run survivor 49 --bots, 166 games, 165 played through (BACKLOG 571's trivia, as before); the season-forward rehearsal not run (it needs a production backup: the main session's). **Next:** the sports auction, a part of its own (BACKLOG 622, part 18's order, 5: l7-p18-sheet-intent.md and l7-p18-sheet-pfd.md are written; Impeccable shape is next; tell the sports lane first).
 
   **Session 69, 2026-12-22: lane 7, part 19, three that are how a game works, and one person in a game** (BACKLOG 622; decisions.md "Lane 7, part 19"; shape l7-p19-alone-shape.md; the check 27/40, PFD 66,
   cold read, one batch after them; story https://claude.ai/artifact/B4AS26wXEr64R8HzbJECZ1). New: src/lib/game/alone.ts (one person: the number, the yardstick, the nights), src/lib/game/level-split.ts (what split two level), both read off a table's row

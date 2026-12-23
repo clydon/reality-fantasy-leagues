@@ -104,7 +104,7 @@ export function DraftControl({ spec, pool, couch, person, people, controls, appl
   /** On Describe, under its question: the question names it (and the group), so the heading is for screen readers. */
   asked?: boolean;
   label?: string;
-  /** Whether bids can be a way here: a sport has no sheet to bid on yet (lane 7 part 15); one made of bids already keeps the way. */
+  /** Whether bids can be a way here: a sport's only where its sheet is made for it (draft-words.ts bidsOn); one made of bids already keeps the way. */
   bids?: boolean;
 }) {
   const ids = useId();
