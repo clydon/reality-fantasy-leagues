@@ -1,5 +1,5 @@
 /* Yours: the page is whatever show you named. Its picture stands still behind everything; its people stand in front of its name. */
-:root { --c: #e0561f; --deep: #1a0c08; --glow: #ff8a3c; }
+:root { --top: .94; --c: #e0561f; --deep: #1a0c08; --glow: #ff8a3c; }
 body { background: var(--deep); }
 .worlds { position: fixed; inset: 0; z-index: 0; overflow: hidden; height: 100lvh; }
 .world { position: absolute; inset: 0; overflow: hidden; background: var(--deep); }
@@ -78,7 +78,7 @@ body { background: var(--deep); }
 .y-whole { position: absolute; z-index: 3; left: 16px; right: 0; top: 82px; font-size: min(10.9vw, 62px); }
 
 /* The games */
-.y-games { height: 700svh; }
+.y-games { height: 560svh; }
 .y-kinds > div { position: absolute; inset: 74px 16px auto; }
 .y-kinds h2 { font-size: 66px; }
 .y-kinds p { margin-top: 10px; font-size: 18px; font-weight: 500; line-height: 1.35; color: #eef1f7; }
@@ -96,7 +96,7 @@ body { background: var(--deep); }
 /* Watch along */
 .y-along { height: 420svh; }
 .y-along .y-say { position: absolute; inset: 74px 16px auto; z-index: 2; }
-.y-along .pin::before { content: ""; position: absolute; inset: 0 0 auto; height: 46%; background: linear-gradient(180deg, color-mix(in oklab, var(--deep) 94%, transparent) 42%, transparent); z-index: 1; }
+.y-along .pin::before { content: ""; position: absolute; inset: 0 0 auto; height: 46%; background: linear-gradient(180deg, color-mix(in oklab, var(--deep) 94%, transparent) 58%, transparent); z-index: 1; }
 .y-talk { position: absolute !important; left: 16px; right: 16px; bottom: 176px; top: 330px; }
 .y-talk { -webkit-mask: linear-gradient(180deg, transparent, #000 22%); mask: linear-gradient(180deg, transparent, #000 22%); }
 .y-clock { position: absolute; inset: auto 16px 96px; z-index: 2; display: flex; align-items: center; gap: 14px; }
@@ -131,7 +131,7 @@ body { background: var(--deep); }
 .y-sport { height: 230svh; }
 .m-field { position: absolute; inset: 0; }
 .m-half { padding: 0 16px 47svh; display: flex; flex-direction: column; justify-content: flex-end; }
-.m-half b { font-size: 16.4vw; line-height: .84; }
+.m-half b { font-size: 14.2vw; line-height: .84; }
 /* The score bug: what it says is what you get, till you've watched. */
 .m-bug { position: absolute; z-index: 3; left: 50%; top: 53.6svh; translate: -50% 0; display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 22px; background: #0b0e15; font-size: 16px; font-weight: 700; white-space: nowrap; clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
 .m-bug i { font-size: 26px; }

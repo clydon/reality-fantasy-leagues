@@ -122,7 +122,7 @@ const games = (p) => {
     const d = t - i;
     put(k, { y: d > 0 ? mix(0, -30, between(d, 0.5, 0.74)) : mix(30, 0, between(d, -0.26, -0.02)), o: i === 0 && d < 0.5 ? 1 : during(d, -0.26, -0.04, 0.5, 0.72) });
   });
-  put($(".y-count"), { s: mix(0.7, 1, out(between(t, 4.62, 5))), o: between(t, 4.62, 4.9) });
+  put($(".y-count"), { s: mix(0.7, 1, out(between(t, 4.78, 5.05))), o: between(t, 4.78, 4.97) });
 };
 
 const along = (p) => {
@@ -161,19 +161,19 @@ const clock = scroller([
     if (t > 0 && p < 1) at({ near: { x: wide ? -innerWidth * 0.06 * t : mix(side, 0, t), y: mix(wide ? 0 : H() * 0.05, wide ? 0 : -H() * 0.02, t), s: mix(1, 1.07, p), o: 1 }, name: { o: 0 }, veil: mix(0.36, 0, t), far: 1.08, foot: mix(1, 0.8, t) });
     pace(p);
   } },
-  { el: part("games"), run: (p, px) => {
-    const t = come(px);
-    if (t > 0 && p < 1) at({ near: { x: wide ? -innerWidth * 0.06 : 0, y: t * H() * 0.3, s: 1.07, o: 1 - between(t, 0.4, 0.9) }, name: { o: 0 }, veil: mix(0, 0.88, t), foot: 0.8, far: 1.08 });
-    games(p);
-  } },
   { el: part("along"), run: (p, px) => {
     const t = come(px);
-    if (t > 0 && p < 1) at({ near: { x: wide ? 0 : innerWidth * 0.1, y: mix(H() * 0.3, 0, t), s: mix(1.04, 1.16, p), o: t }, name: { o: 0 }, veil: mix(0.88, 0.3, t), foot: 1, far: 1.1 });
+    if (t > 0 && p < 1) at({ near: { x: wide ? -innerWidth * 0.06 * (1 - t) : innerWidth * 0.1 * t, y: 0, s: mix(1.07, 1.16, p), o: 1 }, name: { o: 0 }, veil: mix(0, 0.3, t), foot: mix(0.8, 1, t), far: 1.09 });
     along(p);
   } },
   { el: part("night"), run: (p, px) => {
     const t = come(px);
     if (t > 0) at({ near: { x: wide ? 0 : innerWidth * 0.1, y: 0, s: 1.16, o: 1 - t }, name: { o: 0 }, veil: mix(0.3, 0.88, t), foot: 1 });
+  } },
+  { el: part("games"), run: (p, px) => {
+    const t = come(px);
+    if (t > 0 && p < 1) at({ near: { x: 0, y: 0, s: 1.16, o: 0 }, name: { o: 0 }, veil: 0.88, foot: 1, far: 1.08 });
+    games(p);
   } },
   { el: part("sport"), run: (p, px) => {
     // The two sides come in from their own ends and meet.

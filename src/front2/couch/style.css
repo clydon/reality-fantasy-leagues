@@ -73,6 +73,7 @@ body { background: #07080c; }
 .b-say { position: fixed; left: 16px; right: 16px; bottom: max(84px, calc(env(safe-area-inset-bottom) + 74px)); opacity: 0; }
 .b-hero .b-say { bottom: max(16px, env(safe-area-inset-bottom)); opacity: 1; }
 .b-say h2 { font-size: 45px; text-wrap: balance; }
+.b-two h2 { font-size: min(10.8vw, 45px); }
 .b-say p { margin-top: 9px; font-size: 17px; line-height: 1.34; font-weight: 500; color: #e8ecf5; text-wrap: pretty; }
 .b-line b, .b-say p b { color: #fff; }
 .b-doors { display: flex; margin-top: 16px; }

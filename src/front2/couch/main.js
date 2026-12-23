@@ -180,7 +180,7 @@ function seatSays() {
 $(".tp-made ol").innerHTML = SHOWS.survivor.score.map(([n, t]) => `<li${n.startsWith("−") ? ' class="bad"' : ""}><b class="wide">${n}</b><span class="cap">${t}</span></li>`).join("");
 const scores = $$(".tp-made li");
 const table = deal($(".deal"), { faces: FACES49.map((n) => `a/cast/survivor-49/${n}.webp`), squares: SHOWS.survivor.bingo });
-$(".b-says").innerHTML = [...GAMES.slice(0, 5), { name: "Over 5,000 ways to play Survivor.", line: "Then change the points. Then change the show." }].map((g) => `<div class="b-say"><h2 class="cap">${g.name}</h2><p>${g.line}</p></div>`).join("");
+$(".b-says").innerHTML = [...GAMES.slice(0, 5), { name: "Over 5,000 ways to play Survivor alone.", line: "Then change the points. Then change the show." }].map((g) => `<div class="b-say"><h2 class="cap">${g.name}</h2><p>${g.line}</p></div>`).join("");
 const kinds = $$(".b-says > div");
 const art = SHOWS.loveisland;
 const type = typed(pieces.typed);

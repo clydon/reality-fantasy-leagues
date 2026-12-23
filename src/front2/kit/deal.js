@@ -19,7 +19,7 @@ const H0 = 118;
 /** Every game: its name, how it's played in a breath, and where twelve people stand in a box of w by h: { x, y } is their middle, `s` how many times 100 wide. */
 export const GAMES = [
   {
-    id: "teams", name: "Fantasy league", line: "Draft a team. Every week they score, or they don’t.",
+    id: "teams", name: "Fantasy league", line: "Pick a team of them. When they do well, you score.",
     at(i, w, h) {
       const [col, row] = [i % 3, Math.floor(i / 3)];
       const s = Math.min(w / 3 - 12, (h - 56) / 3.1) / W0;
@@ -27,7 +27,7 @@ export const GAMES = [
     },
   },
   {
-    id: "pool", name: "Survival pool", line: "One pick a week. Get it wrong and you’re out.",
+    id: "pool", name: "Survival pool", line: "Say who’s safe this week. Get it wrong and you’re out.",
     at(i, w, h) {
       if (i === 4) return { x: w / 2, y: h * 0.36, s: Math.min(w * 0.5, h * 0.5) / W0, tag: "Safe", z: 20 };
       const past = [1, 7, 9].indexOf(i);
@@ -44,7 +44,7 @@ export const GAMES = [
     },
   },
   {
-    id: "bracket", name: "Bracket", line: "Fill it in once. Watch it fall apart with everybody else’s.",
+    id: "bracket", name: "Bracket", line: "Guess who beats who, all the way to the winner.",
     at(i, w, h) {
       // Eight of them, each as far as they got: the slots are drawn behind (slots below).
       const to = { 0: [0, 0], 1: [0, 3], 5: [0, 4], 10: [0, 7], 9: [1, 1], 7: [1, 2], 2: [2, 1], 4: [3, 0] }[i];
@@ -53,7 +53,7 @@ export const GAMES = [
     },
   },
   {
-    id: "bingo", name: "Bingo", line: "The things that always happen. First line wins.",
+    id: "bingo", name: "Bingo", line: "Tick off what always happens. First line wins.",
     at(i, w, h) {
       if (i > 8) return { x: w * (0.2 + (i - 9) * 0.3), y: h * 1.25, s: 0.5, o: 0 };
       const g = Math.min(w, h * 0.98);
