@@ -199,19 +199,44 @@ export interface Hub {
 
 const time = (s: string | null | undefined) => (s ? Date.parse(s) : null);
 
-/** Your place in a game as a sentence ("You're 2nd, 7 points behind Riley"), or how it stands where a place isn't the point. */
+/** Words of ours a fact can open on, small inside a sentence; anything else (somebody's name, "Ep 6") keeps its capital. */
+const OURS = /^(?:with|tied|level|leading|ahead|behind|safe|at risk|out|still|starts|through|finale|bank|worth|beat|lost|playing|up|down|in|missed|nobody|you|your|the|one|no|last)\b/i;
+const small = (s: string) => (OURS.test(s) ? `${s.charAt(0).toLowerCase()}${s.slice(1)}` : s);
+/** What's coming, never how you stand ("Finale next", "Ep 6 counts double"): last, and only where it fits. */
+const COMING = /^(?:Finale (?:next|counts\b.*)|\S+ \d+ counts\b.*)$/;
+/** About what one line takes. */
+const SENTENCE = 50;
+const partsOf = (fact: string | null | undefined) => (fact ?? "").split(" · ").filter(Boolean);
+
+/** Your place in a game as a sentence ("You're 2nd, 7 points behind Riley", "You and Jordan are 1st, 1.75 points ahead"), or how it stands where a
+ *  place isn't the point ("2 lives, safe"). */
 export function placeSentence(g: Pick<PlayingGame, "rank" | "chip" | "fact">): string | null {
-  const fact = (g.fact ?? "").replace(/ · /g, ", ");
-  if (!fact) return null;
-  const low = `${fact.charAt(0).toLowerCase()}${fact.slice(1)}`;
-  if (g.rank && /^with /i.test(fact)) return `You’re tied ${ordinal(Number(g.rank.replace(/^T/, "")))} ${low}`;
-  if (g.rank && /^(\d|tied|level|leading|ahead)/i.test(fact)) return `You’re ${g.rank.startsWith("T") && !/^tied/i.test(fact) ? "tied " : ""}${ordinal(Number(g.rank.replace(/^T/, "")))}, ${low}`;
-  return g.chip && !low.includes(g.chip.toLowerCase()) ? `${g.chip}, ${low}` : fact;
+  const all = partsOf(g.fact);
+  if (!all.length) return null;
+  const own = all.filter((x) => !COMING.test(x));
+  const coming = all.filter((x) => COMING.test(x));
+  let lead: string;
+  let rest = own;
+  if (g.rank && /^(?:tied )?\d+(?:st|nd|rd|th)$/i.test(g.chip ?? "")) {
+    const place = `${g.rank.startsWith("T") && !/^tied/i.test(own[0] ?? "") ? "tied " : ""}${ordinal(Number(g.rank.replace(/^T/, "")))}`;
+    const overall = /^overall$/i.test(own[0] ?? "") ? " overall" : "";
+    if (overall) rest = own.slice(1);
+    // Couch teams: yours by its people. A tie: with whom, before anything else.
+    if (/^You(?:,| and) /.test(rest[0] ?? "")) lead = `${rest.shift()} are ${place}`;
+    else if (/^with /i.test(rest[0] ?? "")) lead = `You’re ${place}${overall} ${small(rest.shift()!)}`;
+    else lead = `You’re ${place}${overall}`;
+  } else {
+    if (g.chip && !all.join(", ").toLowerCase().includes(g.chip.toLowerCase())) lead = g.chip;
+    else lead = rest.shift() ?? coming.shift()!;
+  }
+  let said = [lead, ...rest.slice(0, 1).map(small)].join(", ");
+  for (const x of [...rest.slice(1), ...coming].map(small)) if (said.length + x.length + 2 <= SENTENCE) said += `, ${x}`;
+  return said;
 }
 
 /** What's said of a game beside its place: its fact; with no place to say (playing alone, nobody to be ahead of: lane 7 part 19), its own number first
  *  ("24 points, through Ep 5"). */
-export const factOf = (g: Pick<PlayingGame, "rank" | "chip" | "fact" | "line">): string => ((g.rank ? null : placeSentence(g)) || g.fact || g.line || "").replace(/ · /g, ", ");
+export const factOf = (g: Pick<PlayingGame, "rank" | "chip" | "fact" | "line">): string => (g.rank ? null : placeSentence(g)) || partsOf(g.fact || g.line).map((x, i) => (i ? small(x) : x)).join(", ");
 
 // ---------- the shows ----------
 
@@ -496,8 +521,10 @@ function actOf(w: Watch, x: Ctx): Act | null {
   if (draft?.draftSoon) {
     // One that's mine to start is a move (above); this one waits for its time, for someone else, or for what it needs.
     const { at: starts, needs, runBy, kind } = draft.draftSoon;
-    const wait = draft.yourRole === "commissioner" && needs ? (needs === "players" ? "It needs one more person" : "It needs the cast first") : `${runBy ?? "Whoever runs it"} starts it`;
-    return { kind: "draft", due: false, title: "The draft", line: starts ? `${draft.name}, ${when(Date.parse(starts), now)}` : wait, href: draft.yourRole === "commissioner" && needs ? paths.backstage(w.id) : `${paths.showPage(w.id, draftRoomPage(kind))}?game=${draft.leagueId}` };
+    // Names out of a hat are drawn: nobody drafts (show/draft-words.ts says it so everywhere).
+    const draw = kind === "draw";
+    const wait = draft.yourRole === "commissioner" && needs ? (needs === "players" ? "It needs one more person" : "It needs the cast first") : `${runBy ?? "Whoever runs it"} ${draw ? "draws the teams" : "starts it"}`;
+    return { kind: "draft", due: false, title: draw ? "The draw" : "The draft", line: starts ? `${draft.name}, ${when(Date.parse(starts), now)}` : wait, href: draft.yourRole === "commissioner" && needs ? paths.backstage(w.id) : `${paths.showPage(w.id, draftRoomPage(kind))}?game=${draft.leagueId}` };
   }
   const open = w.over || w.games.length ? undefined : x.couch?.games.find((g) => g.seasonId === w.id && !g.archived && !g.yourRole && !g.solo);
   return open ? { kind: "game", due: false, title: `Join ${ownName(open)}`, line: "The couch is playing it", href: paths.gamePage(w.id, open.leagueId) } : null;

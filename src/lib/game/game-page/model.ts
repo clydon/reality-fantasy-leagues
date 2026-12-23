@@ -232,9 +232,9 @@ function standLine(g: GameView, page: GamePage, you: TableRow): string {
 const faceOf = (g: GameView, id: string): CastFace | null => g.cast.find((c) => c.id === id) ?? null;
 
 function castFace(c: CastFace | null, id: string, o: Partial<FaceM> = {}): FaceM {
-  // The qualifier (a position, a role) keeps its place beside whatever state takes the line ("WR Â· Starting").
+  // The qualifier (a position, a role) keeps its place beside whatever state takes the line ("WR · Starting").
   const said = o.line ?? c?.tribe?.name ?? null;
-  const line = c?.role ? (said ? `${c.role} Â· ${said}` : c.role) : said;
+  const line = c?.role ? (said ? `${c.role} · ${said}` : c.role) : said;
   return { id, name: c ? calledOf(c) : "Someone", photo: c?.photo ?? null, line, badge: o.badge ?? null, out: o.out ?? !!c?.knocked, on: o.on ?? false };
 }
 

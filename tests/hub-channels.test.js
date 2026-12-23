@@ -548,6 +548,31 @@ test("my place, as a sentence", () => {
   assert.equal(placeSentence({ rank: null, chip: null, fact: "" }), null);
 });
 
+test("my place, in every kind of game's own words (game/modules.ts leadWords)", () => {
+  const says = (rank, chip, fact) => placeSentence({ rank, chip, fact });
+  // Head to head: whoever's next is somebody's name, never small.
+  assert.equal(says("T1", "Tied 1st", "Riley next"), "You’re tied 1st, Riley next");
+  assert.equal(says("1", "1st", "Beat Sam in Ep 5 · Riley next"), "You’re 1st, beat Sam in Ep 5, Riley next");
+  assert.equal(says("1", "Up 3", "Up 3 on Riley"), "Up 3 on Riley");
+  // Couch teams, by the people on yours; a game in stages, its own place.
+  assert.equal(says("1", "1st", "You and Jordan · 1.75 points ahead"), "You and Jordan are 1st, 1.75 points ahead");
+  assert.equal(says("2", "2nd", "Overall · 4 points behind Jordan"), "You’re 2nd overall, 4 points behind Jordan");
+  // Money, a streak shared.
+  assert.equal(says("2", "2nd", "Worth $106 · $74 behind Riley"), "You’re 2nd, worth $106, $74 behind Riley");
+  assert.equal(says("T1", "Tied 1st", "With Riley · 5 episodes survived"), "You’re tied 1st with Riley, 5 episodes survived");
+  // How I stand first, then what's coming, where there's room for it.
+  assert.equal(says("2", "2nd", "Ep 6 counts double · 4.5 behind Jordan"), "You’re 2nd, 4.5 behind Jordan, Ep 6 counts double");
+  assert.equal(says("2", "2nd", "Finale next · 3 episodes won · Riley has 5"), "You’re 2nd, 3 episodes won, Riley has 5");
+  assert.equal(says(null, null, "No points yet"), "No points yet");
+});
+
+test("names out of a hat are drawn, never drafted", () => {
+  const soon = (kind) => ({ kind, at: null, waits: null, runBy: "Riley", startDue: false, late: null, needs: null });
+  const act = (kind) => the(make({ shows: [show("a", { games: [game({ draftSoon: soon(kind) })] })] }), "a").act;
+  assert.deepEqual([act("draw").title, act("draw").line], ["The draw", "Riley draws the teams"]);
+  assert.deepEqual([act("auction").title, act("auction").line], ["The draft", "Riley starts it"]);
+});
+
 test("playing alone: the game's own number, never a place (lane 7 part 19)", () => {
   const alone = { leagueId: "l1", seasonId: "a", name: "Lineup League", rank: null, of: 1, chip: "24 points", fact: "Through Ep 5" };
   assert.equal(placeSentence(alone), "24 points, through Ep 5");
