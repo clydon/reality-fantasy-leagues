@@ -125,7 +125,7 @@ export function LoginScreen({
                 required
                 {...invalid}
                 labelAside={
-                  <Link href="/forgot-password" className="text-[13px] font-semibold text-chyron-line underline-offset-2 hover:underline">
+                  <Link href="/signin?forgot=1" className="text-[13px] font-semibold text-chyron-line underline-offset-2 hover:underline">
                     Forgot password?
                   </Link>
                 }
