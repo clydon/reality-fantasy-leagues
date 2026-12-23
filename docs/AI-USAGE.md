@@ -18,6 +18,7 @@ run only from its command line on our machines. `@anthropic-ai/sdk` is still a d
 | Ask ChatGPT for me (any Copy prompt step) | /api/ask-ai | super-admins and commissioners | the bot | our subscriptions |
 | Scheduled research: quick, full, schedule, facts, trivia, bingo, tie-break, card, call | /api/cron/bot-research → db/bot-research.js runJob | the bot's clock | the bot (each kind's AI: desk Settings) | ours |
 | Someone's asked episode (results looked up for a show they watch) | research_asks → the same runJob, slot `asked` | any signed-in follower (60 a day) | the bot | ours |
+| An episode nobody asked about, on a show somebody watches or plays | watched-results.ts → the same runJob, slot `watched` | the bot's clock (40 a day at most) | the bot | ours |
 | The desk's Run now, and a player's season bingo bank | desk_runs → desk-research.ts drainDeskRuns | site admins; anyone starting an own-pace game (season bingo) | the bot | ours |
 | Cast, rulebook check and What scores (desk, Getting it ready, the catch-up) | desk-cast-page.ts, desk-rulebooks.ts, season-fill.ts | site admins; whoever fills a season; the clock | the bot | ours |
 | The catch-up's episode research | catch-up.ts | the clock; site admins | the bot (Codex first) | ours |

@@ -118,6 +118,41 @@ test("nextRunAt: when to come back, by the same rules", () => {
   assert.deepEqual(next(min(-60), [], { since: min(120) }), min(150), "switched on later: earlier runs never come due");
 });
 
+test("resultsAhead: when a season's own schedule still means to ask about an episode's results; off, over or done, never", () => {
+  const season = (o = {}) => ({
+    status: "airing",
+    bot_research_on: true,
+    bot_research_schedule: [{ kind: "quick", after: 0 }, { kind: "full", after: 60 }, { kind: "full", after: 720 }, { kind: "trivia", after: 1440 }],
+    bot_research_episodes: {},
+    bot_research_since: null,
+    episode_count: 12,
+    finale_date: null,
+    air_tz: "America/New_York",
+    schedule: { premiereDate: "2026-09-23", airTime: "20:05", airTz: "America/New_York" },
+    wikiAirDates: {},
+    ...o,
+  });
+  const ran = (slot, ok, at) => ({ episode_number: 5, slot, started_at: at, ok });
+  const ahead = (now, history = [], o = {}) => Bot.resultsAhead(season(o), 5, history, now);
+  // Episode 5 is the one at AIRED, an hour long: who went home at its end, everything 1 and 12 hours after.
+  assert.deepEqual(ahead(min(0)), min(60));
+  assert.deepEqual(ahead(min(125), [ran("quick@0", true, min(61))]), min(125), "one that's due counts as ahead");
+  const one = [ran("quick@0", true, min(61)), ran("full@60", true, min(121))];
+  assert.deepEqual(ahead(min(200), one), min(780), "the next morning's");
+  assert.equal(ahead(min(900), [...one, ran("full@720", true, min(781))]), null, "all asked: trivia isn't results");
+  const tries = [0, 20, 40].map((m) => ran("full@720", false, min(781 + m)));
+  assert.equal(ahead(min(900), [...one, ...tries]), null, "three tries in vain, and it's done with it");
+  // Off, over, or switched on after those runs came due.
+  assert.equal(ahead(min(200), [], { bot_research_on: false }), null);
+  assert.equal(ahead(min(200), [], { status: "ended" }), null);
+  assert.equal(ahead(min(200), [], { bot_research_since: min(3000).toISOString() }), null);
+  // No schedule of its own: our usual, or the desk's.
+  assert.deepEqual(Bot.resultsAhead(season({ bot_research_schedule: null }), 5, one, min(200)), min(780));
+  assert.deepEqual(Bot.resultsAhead(season({ bot_research_schedule: null }), 5, [], min(0), Bot.normalizeSchedule([{ kind: "full", after: 30 }])), min(90));
+  // Runs of its own, for that episode alone.
+  assert.deepEqual(ahead(min(0), [], { bot_research_episodes: { 5: [{ kind: "full", after: 300 }] } }), min(360));
+});
+
 test("an episode night: the VM calls only when told, and the quick check lands within 5 minutes of a source", () => {
   // The bot finds a source from 22 minutes after the episode ends (95 + 17 = 112); full runs always work.
   const history = [];

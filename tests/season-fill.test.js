@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { stepAction, stepsShown, tileState, fillLine } = jiti("../src/lib/season-fill.ts");
+const { stepAction, stepsShown, tileIn, tileState, fillLine, restToCome } = jiti("../src/lib/season-fill.ts");
 
 const facts = (o = {}) => ({ kind: "competition", setUp: true, hasRulebook: false, cast: 0, games: 0, episodes: true, recapsMissing: 0, resultsMissing: 0, ...o });
 
@@ -75,7 +75,8 @@ test("tiles: what happened is everything when results aren't ours; else half lit
 
 test("the call sheet's line says what's happening, in the show's words", () => {
   const w = { people: "Challengers", episode: "Episode", episodes: "Episodes" };
-  const line = (o) => fillLine({ step: null, status: "going", tiles: [], away: false, ...o }, w);
+  const ours = (t) => tileIn(t, { results: false, notFound: false });
+  const line = (o) => fillLine({ step: null, status: "going", tiles: [], full: (o.tiles ?? []).filter(ours).length, away: false, ...o }, w);
   assert.equal(line({ step: "rules" }), "Reading how it's played");
   assert.equal(line({ step: "cast" }), "Finding the challengers");
   assert.equal(line({ step: "episodes", tiles: ["done", "done", "asking", "waiting"] }), "Catching up on Episode 3 of 4");
@@ -85,6 +86,25 @@ test("the call sheet's line says what's happening, in the show's words", () => {
   assert.equal(line({ step: "cast", away: true }), "Waiting for our bot to come back");
   assert.equal(line({ status: "stuck" }), "Stopped partway. Try again.");
   assert.equal(line({ status: "done" }), "All set");
+  assert.equal(line({ status: "done", tiles: ["done", "none"] }), "All set", "a sport's older game nobody wrote up: nothing more is coming");
+});
+
+test("an episode our bot couldn't find isn't in, and the job says so: how many are, and the rest come by themselves", () => {
+  const w = { people: "Players", episode: "Episode", episodes: "Episodes" };
+  // The Traitors Australia 3 on 2026-12-14: twelve aired, 9 and 10 asked twice in vain, a write-up in for every one.
+  const ours = { results: true, notFound: false };
+  assert.equal(tileIn("done", ours), true);
+  assert.equal(tileIn("half", { results: true, notFound: true }), false);
+  // A game started on the season before the job was done: its results aren't ours to look up any more, so its tile reads done.
+  assert.equal(tileIn("done", { results: false, notFound: true }), false);
+  // Nothing in and nobody's asked: it's looked up by itself, so it's still to come; where results aren't ours, that's all there'll be.
+  assert.equal(tileIn("none", ours), false);
+  assert.equal(tileIn("none", { results: false, notFound: false }), true);
+  const tiles = [...Array(8).fill("done"), "half", "half", "done", "done"];
+  assert.equal(fillLine({ step: null, status: "done", tiles, full: 10, away: false }, w), "10 of 12 episodes are in. The rest come in by themselves.");
+  assert.equal(fillLine({ step: null, status: "done", tiles: tiles.map(() => "done"), full: 12, away: false }, w), "All set");
+  assert.equal(restToCome(10, 12, w, ", each there once you've seen it"), "10 of 12 episodes are in, each there once you've seen it. The rest come in by themselves.");
+  assert.equal(restToCome(0, 1, w), "Episode 1 isn't in yet. It comes in by itself.");
 });
 
 test("the estimate: steady to 85% by the usual time, then slower, never done; its words honest when it runs long", () => {

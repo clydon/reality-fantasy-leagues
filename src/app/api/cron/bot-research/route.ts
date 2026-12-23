@@ -15,6 +15,7 @@ import { catchUpsNextAt, runDueCatchUp } from "@/lib/server/catch-up";
 import { fixesNextAt, runDueFix } from "@/lib/server/result-fixes";
 import { askedBeforeRecaps, recapsNextAt, runDueRecaps } from "@/lib/server/episode-recaps";
 import { goesByNextAt, runDueGoesBy } from "@/lib/server/goes-by";
+import { lookUpsPlan, runDueLookUp } from "@/lib/server/watched-results";
 
 // The bot research clock (db/bot-research.js): the ask-AI bot's VM calls this, and each call runs at most
 // one due run. Vercel's own cron can't run minutes after an episode airs on this plan, and the VM is up
@@ -23,7 +24,7 @@ import { goesByNextAt, runDueGoesBy } from "@/lib/server/goes-by";
 // couple of minutes kept the database awake around the clock (docs/HOSTING.md).
 //
 //   POST            run the earliest due run, if any; { job, ..., next }
-//   GET ?dry=1      what's due and `next`, run nothing
+//   GET ?dry=1      what's due (`lookUps`: the clock's own) and `next`, run nothing
 //
 // Each answer is a source like anyone's (step 6c, src/lib/server/bot-results.ts): what's trusted reaches every league on
 // the season on its own, and who went home that can't be trusted yet waits in Backstage and is asked again.
@@ -47,6 +48,10 @@ import { goesByNextAt, runDueGoesBy } from "@/lib/server/goes-by";
 // those asks for the earliest season someone follows or plays whose newest aired episodes lack a write-up and headline
 // (`recaps`: its season and how many it filled), two hours after an episode ends; `next` counts it.
 //
+// Then an episode's results nobody asked for, on a show somebody watches or plays (watched-results.ts runDueLookUp, 2026-12-22): one full
+// research a call, the first that's due by where people are. It's answered as a research run is (`job`, slot 'watched'), so a queue of
+// them goes back to back; `next` counts the next one.
+//
 // Before all of those but the research, a fix someone sent from an Episodes tab that our bot couldn't check when it was sent
 // (result-fixes.ts runDueFix; `fix`: its id): a person is waiting on it. `next` counts it.
 // Last, what a season's people go by (goes-by.ts runDueGoesBy, migration 0494): a call that asked nothing else looks it up for the
@@ -65,14 +70,22 @@ function nowFrom(req: Request): Date {
 }
 
 const earliest = (...at: (Date | null)[]) => at.reduce((a, b) => (a && b ? (a < b ? a : b) : (a ?? b)), null);
+/** When the bot next calls: now when something's due, never a time that's gone. */
+const nextOf = (now: Date, ...at: (Date | null)[]) => {
+  const next = earliest(...at);
+  return next && next < now ? now : next;
+};
 
 export const GET = apiRoute(async (req) => {
   requireCron(req);
   const now = nowFrom(req);
   const { due, next: research } = await planRuns(pool, { now });
-  const next = earliest(research, await fixesNextAt(), await fillsNextAt(), await catchUpsNextAt(), await recapsNextAt(now), await goesByNextAt());
+  const lookUps = await lookUpsPlan(now);
+  const next = nextOf(now, research, await fixesNextAt(), await fillsNextAt(), await catchUpsNextAt(), await recapsNextAt(now), lookUps.next, await goesByNextAt());
   return NextResponse.json({
     due: due.map((d) => ({ season: d.season.slug, seasonNumber: d.season.season_number, episode: d.episode, slot: d.slot, at: d.at })),
+    // The clock's own (watched-results.ts), in the order it would ask: after everything in `due`.
+    lookUps: lookUps.due.map((l) => ({ seasonId: l.seasonId, episode: l.episode })),
     next,
   });
 });
@@ -93,11 +106,15 @@ export const POST = apiRoute(async (req) => {
   const fill = out.job || fix ? null : await runDueFill({ base, bot, budgetMs: 280_000 - (Date.now() - t0) });
   const catchup = out.job || fix || fill ? null : await runDueCatchUp({ bot, budgetMs: 280_000 - (Date.now() - t0) });
   const recaps = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) ? null : await runDueRecaps({ bot, budgetMs: 280_000 - (Date.now() - t0), now: nowFrom(req) });
-  const names = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps ? null : await runDueGoesBy({ bot, budgetMs: 280_000 - (Date.now() - t0) });
-  const next = earliest(out.next, await fixesNextAt(), await fillsNextAt(), await catchUpsNextAt(), await recapsNextAt(nowFrom(req)), await goesByNextAt());
-  const listings = !out.job && (await listingsDue());
+  const lookUp = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps ? null : await runDueLookUp({ bot, budgetMs: 280_000 - (Date.now() - t0), now: nowFrom(req) });
+  const names = fix || askedBeforeRecaps({ job: out.job, fill, catchup }) || recaps || lookUp ? null : await runDueGoesBy({ bot, budgetMs: 280_000 - (Date.now() - t0) });
+  const now = nowFrom(req);
+  // A look-up can bring a run with it (its answer split a result: the tie-break is an hour on), so what's scheduled is planned again after one.
+  const research = lookUp ? (await planRuns(pool, { now })).next : out.next;
+  const next = nextOf(now, research, await fixesNextAt(), await fillsNextAt(), await catchUpsNextAt(), await recapsNextAt(now), (await lookUpsPlan(now)).next, await goesByNextAt());
+  const listings = !out.job && !lookUp && (await listingsDue());
   if (listings) after(() => refreshListings(base, { how: "clock" }).catch((e) => console.error("[listings] the daily run:", e)));
   // Shows set to move along by themselves (keep-up.ts): marks moved for everyone, so a couch sees each other where they are.
   after(() => advanceAllAuto().catch((e) => console.error("[keep-up] auto:", e)));
-  return NextResponse.json({ ...out, next, fix, fill, catchup, recaps, names, listings });
+  return NextResponse.json({ ...out, ...lookUp, next, fix, fill, catchup, recaps, names, listings });
 });

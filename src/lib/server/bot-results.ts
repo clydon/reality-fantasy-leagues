@@ -1,4 +1,5 @@
 import { QUICK_DOUBTS, quickVerdict } from "@/lib/game/results-changes";
+import { saysNobodyLeft } from "@/lib/game/formats/answer-says.js";
 import type { BotSend } from "@db/bot-research.js";
 import { researchItems } from "@db/episode-research.js";
 import { sendResults, withNobodyOut, type SubmittedFact } from "./community-results";
@@ -31,7 +32,8 @@ export async function factsOfRun(seasonId: string, run: unknown): Promise<Submit
   const items = await researchItems(pool, seasonId, r, r.submitted);
   return withNobodyOut(
     items.map((i) => ({ kind: i.kind, castawayName: i.name, method: i.method, eventType: i.eventType, units: i.units, juryVotes: i.juryVotes, postMerge: i.postMerge, confidence: i.confidence, sources: i.sources })),
-    r.format as { exitMethods?: string[] }
+    r.format as { exitMethods?: string[] },
+    saysNobodyLeft(r.submitted)
   );
 }
 
@@ -52,7 +54,7 @@ export const botSend: BotSend = {
     return { applied: true, leagues: sent.leagues, researchId: sent.researchId };
   },
 
-  async full({ seasonId, episode, run, source, replaces }) {
+  async full({ seasonId, episode, run, source, replaces, reached }) {
     const r = run as PastedRun;
     const facts = await factsOfRun(seasonId, run);
     const { pastedNotes, ...provenance } = r.provenance;
@@ -69,7 +71,8 @@ export const botSend: BotSend = {
         payload: r.submitted,
         provenance: { ...provenance, run: source === "tiebreak" ? "tiebreak" : "full", pasted: typeof pastedNotes === "string" ? pastedNotes.length : null },
       },
-      { kind: "results.full", text: (count) => `Episode ${episode}'s results came in on their own (${count})`, detail: { own: true, via: source } }
+      { kind: "results.full", text: (count) => `Episode ${episode}'s results came in on their own (${count})`, detail: { own: true, via: source } },
+      { reached }
     );
     return { researchId: sent.researchId, facts: facts.length, count: sent.count };
   },

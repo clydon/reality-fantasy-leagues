@@ -83,8 +83,10 @@ export interface BotSend {
   >;
   /** The full results (researchFromPaste's run): sent as one source, the scheduled runs' (autopilot) or a tie-break's. */
   /** `replaces`: the answer carries everything the bot said about the episode before (asked again, merged): its earlier ones
-   *  stop counting. */
-  full(input: { seasonId: string; episode: number; run: unknown; source: "autopilot" | "tiebreak"; replaces?: boolean }): Promise<{ researchId: string; facts: number; count: number }>;
+   *  stop counting. `reached`: only people who have come to the episode are told its results are in (the clock's own look-ups). */
+  full(input: { seasonId: string; episode: number; run: unknown; source: "autopilot" | "tiebreak"; replaces?: boolean; reached?: boolean }): Promise<{ researchId: string; facts: number; count: number }>;
+  /** The clock's own look-up (watched-results.ts), read with nothing stored yet: whether it's filed; if not, how its run ends, and why. */
+  mayFile?(input: { seasonId: string; episode: number; run: unknown }): Promise<{ file: boolean; ok: boolean; message: string }>;
 }
 
 export const DEFAULT_SCHEDULE: BotScheduleRun[];
@@ -138,6 +140,17 @@ export function loadSeasonForJob(pool: Pool, seasonId: string): Promise<unknown>
 /** An asked episode's run rows carry this slot (db/migrations/0152); two tries each. */
 export const ASKED_SLOT: string;
 export const ASKED_TRIES: number;
+/** The clock's own look-ups' (src/lib/server/watched-results.ts): one try each. */
+export const WATCHED_SLOT: string;
+/** When a season's own schedule next asks about one episode's results, or null when it won't. `season`: loadSeasonForJob's; `history`: its
+ *  runs; `usual`: usualSchedule's. Pure. */
+export function resultsAhead(
+  season: unknown,
+  episode: number,
+  history: { episode_number: number; slot: string; started_at: Date | string; ok: boolean | null }[],
+  now: Date,
+  usual?: BotScheduleRun[]
+): Date | null;
 type RunTry = { started_at: Date | string; ok: boolean | null };
 /** One season's next asked run (each episode's full results in order), a hold, or null. */
 export function seasonAskNext(

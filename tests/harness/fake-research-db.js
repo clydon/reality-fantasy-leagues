@@ -80,6 +80,16 @@ function fakeResearchDb({ shows = [], seasons = [], seasonCast = [], leagues = [
     if (s.startsWith("SELECT payload FROM episode_research WHERE show_id=$1 AND season_number=$2 AND episode_number < $3")) {
       return rows(db.research.filter((r) => r.show_id === params[0] && r.season_number === params[1] && r.episode_number < params[2]));
     }
+    // Who the accepted results of an earlier episode with no research of its own say left (episode-research.js stillInGame).
+    if (s.startsWith("SELECT DISTINCT COALESCE(d.applied->>'castawayName', d.castaway_name) AS name FROM season_decisions d")) {
+      const season = db.seasons.find((x) => x.show_id === params[0] && x.season_number === params[1]);
+      const stored = (n) => db.research.some((r) => r.show_id === params[0] && r.season_number === params[1] && r.episode_number === n);
+      return rows(
+        db.decisions
+          .filter((d) => season && d.season_id === season.id && d.kind === "elimination" && d.status === "accepted" && d.episode_number < params[2] && !stored(d.episode_number))
+          .map((d) => ({ name: (d.applied && d.applied.castawayName) || d.castaway_name }))
+      );
+    }
     // The season's format state over time (db/format-timeline.js REPORTS, F3 part 2): each earlier combined answer's format
     // section, `merged` and who it has going home, in order.
     if (s.startsWith("SELECT episode_number, payload->'formatState' AS state, payload->>'merged' AS merged,")) {

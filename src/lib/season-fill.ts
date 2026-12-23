@@ -82,20 +82,34 @@ export function tileState(o: {
   return o.summary ? "half" : o.settled && !o.ask ? "none" : "waiting";
 }
 
-/** The line under the call sheet (and the show header's chip): what's happening now, in the show's own words. */
+/**
+ * Whether an episode counts as in: everything it's going to have is there. One our bot couldn't find isn't, whatever else is there (a game
+ * started on the season since, say): it's looked up again by itself (server/watched-results.ts). `none` counts where results aren't ours to
+ * look up (a sport's older games, never written up): nothing more is coming.
+ */
+export const tileIn = (state: TileState, o: { results: boolean; notFound: boolean }) => !o.notFound && (state === "done" || (state === "none" && !o.results));
+
+/** How many episodes are in once the job's done, with some still to come: they come by themselves. `how`: more about the ones that are in
+ *  (", each there once you've seen it"). */
+export function restToCome(full: number, all: number, w: { episode: string; episodes: string }, how = ""): string {
+  return all === 1 ? `${w.episode} 1 isn't in yet. It comes in by itself.` : `${full} of ${all} ${w.episodes.toLowerCase()} are in${how}. The rest come in by themselves.`;
+}
+
+/** The line under the call sheet (and the show header's chip): what's happening now, in the show's own words. `full`: how many episodes
+ *  are in (tileIn). */
 export function fillLine(
-  o: { step: FillStep | null; status: "none" | "going" | "stuck" | "done"; tiles: TileState[]; away: boolean },
+  o: { step: FillStep | null; status: "none" | "going" | "stuck" | "done"; tiles: TileState[]; full: number; away: boolean },
   w: { people: string; episode: string; episodes: string }
 ): string {
   if (o.status === "stuck") return "Stopped partway. Try again.";
-  if (o.status !== "going") return "All set";
+  if (o.status !== "going") return o.full < o.tiles.length ? restToCome(o.full, o.tiles.length, w) : "All set";
   if (o.away) return "Waiting for our bot to come back";
   if (o.step === "rules") return "Reading how it's played";
   if (o.step === "scores") return "Scoring every moment on the ladder";
   if (o.step === "cast") return `Finding the ${w.people.toLowerCase()}`;
   if (o.tiles.length) {
     const n = o.tiles.length;
-    const full = o.tiles.filter((t) => t === "done" || t === "none").length;
+    const full = o.full;
     const asking = o.tiles.filter((t) => t === "asking").length;
     // One ask covers every recap still missing; results come one episode at a time.
     if (asking > 1) return `Looking up what happened in ${asking} ${w.episodes.toLowerCase()}`;

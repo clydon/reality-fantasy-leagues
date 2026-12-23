@@ -1,5 +1,5 @@
 import { compileChain, getRulebook, inForceEdits, saveChain } from "@db/rulebooks.js";
-import { buildPasteImportPrompt, researchFromPaste } from "@db/episode-research.js";
+import { buildPasteImportPrompt, isBlankAnswer, researchFromPaste } from "@db/episode-research.js";
 import { parseRulebookAnswer } from "@/lib/game/formats/rulebook-research.js";
 import { askBot, botLanes, tellBotClock, type BotLane } from "./ask-bot";
 import type { SessionUser } from "./auth-helpers";
@@ -448,8 +448,11 @@ async function episodeStep(
   lane?: BotLane,
   left: () => number = () => budgetMs
 ): Promise<{ status: "sent" | "held"; line: string }> {
-  // Dry: read and checked, nothing stored or staged; the original answer stays as it was.
-  const read = (answer: string) => researchFromPaste(pool, s.slug, s.season_number, n, answer, { structured: true, dry: true, via: "bot", checkEpisode: true });
+  // Dry: read and checked, nothing stored or staged; the original answer stays as it was. One that couldn't tell anything isn't one.
+  const read = async (answer: string) => {
+    if (isBlankAnswer(answer)) throw new Error(`Nothing found about Episode ${n}: the answer couldn't tell about anybody`);
+    return researchFromPaste(pool, s.slug, s.season_number, n, answer, { structured: true, dry: true, via: "bot", checkEpisode: true });
+  };
   let run: unknown = null;
   // A rehearsal's answer, loaded: read here with this database's cast and rules, and tried against its games like any other.
   const given = await loadedAnswer(s.id, "episode", n);

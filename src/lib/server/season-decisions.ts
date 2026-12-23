@@ -94,6 +94,8 @@ export interface SyncOptions {
   quiet?: boolean;
   /** The notice waits this long, and goes only if `still` says the change stands (its Undo wasn't used). */
   hold?: { ms: number; still: () => Promise<boolean> };
+  /** An episode's results that nobody asked for (the clock's own look-up, watched-results.ts): told only to people who have come to it. */
+  reached?: boolean;
 }
 
 type SyncResult = {
@@ -619,7 +621,7 @@ export async function syncSeasonLeagues(seasonId: string, actorUserId: string | 
       const newest = Math.max(0, ...state.episodes.filter((e) => StateLogic.resultsStage(e)).map((e) => e.number));
       for (const ep of state.episodes) {
         const stage = StateLogic.resultsStage(ep);
-        if (stage && ep.number === newest && stage !== (before.get(ep.number) ?? null)) notifyEpisodeResults(league.id, state, ep.id, actorUserId);
+        if (stage && ep.number === newest && stage !== (before.get(ep.number) ?? null)) notifyEpisodeResults(league.id, state, ep.id, actorUserId, { reached: opts.reached });
       }
       for (const n of r.episodes) if (n === newest) bingoAfter.add(n);
       results.push({ leagueId: league.id, leagueName: league.name, couchId: league.couch_id, applied: r.applied, undone: r.undone, skipped: r.skipped, episodes: r.episodes });

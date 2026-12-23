@@ -178,6 +178,9 @@ before any push.
     say when they're all in.
   - **One notification:** to whoever added it, when everything's in (`notifyReady`, the clock's `tellAllReady` sweep). The job's
     episode asks are quiet (`research_asks.quiet`), so it's not one per episode.
+  - **An episode our bot couldn't find** (2026-12-22: The Traitors 3's 9 and 10 were given up after two tries, and its player was told
+    everything was ready): the job's done all the same, but the notification and the call sheet say how many are in ("10 of 12 episodes are
+    in. The rest come in by themselves."), and the clock looks it up again by itself, with no more said (`server/watched-results.ts`).
   - **Contestants:** while it's getting ready it shows the filmstrip card in place of the old results card (the user: "kinda
     ugly"). That card's roll call no longer says "No head count before you've seen it".
 
