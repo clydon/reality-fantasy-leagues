@@ -1,0 +1,39 @@
+/* Yours: the page is whatever show you named. Its picture stands still behind everything; its people stand in front of its name. */
+:root { --c: #e0561f; --deep: #1a0c08; --glow: #ff8a3c; }
+body { background: var(--deep); }
+.worlds { position: fixed; inset: 0; z-index: 0; overflow: hidden; height: 100lvh; }
+.world { position: absolute; inset: 0; overflow: hidden; background: var(--deep); }
+/* The next show comes in over the last on the house's slant. */
+.world.coming { animation: y-in .82s var(--both) both; }
+@keyframes y-in { from { clip-path: polygon(130% 0, 130% 0, 100% 100%, 100% 100%); } to { clip-path: polygon(-30% 0, 130% 0, 130% 100%, -60% 100%); } }
+.w-far { position: absolute; left: 50%; top: 0; height: 100%; max-width: none; }
+.w-light { position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in oklab, var(--deep) 62%, transparent), transparent 34%), radial-gradient(90% 46% at 50% 47%, color-mix(in oklab, var(--c) 62%, transparent), transparent), linear-gradient(0deg, var(--deep) 13%, color-mix(in oklab, var(--deep) 55%, transparent) 34%, transparent 60%); }
+.w-name { position: absolute; inset: 0; transform-origin: 50% 20%; }
+.w-name span { position: absolute; left: 16px; white-space: nowrap; transform-origin: 0 0; color: #fff; }
+.w-name .turn { font-size: 40px; top: 66px; }
+.w-near { position: absolute; max-width: none; transform-origin: 50% 100%; filter: drop-shadow(0 18px 40px rgba(0, 0, 0, .45)); }
+.coming .w-near { animation: y-up 1s .22s var(--out) both; }
+.coming .w-name .big { animation: y-name .8s .2s var(--out) both; }
+@keyframes y-up { from { translate: 26% 6%; opacity: 0; } }
+@keyframes y-name { from { translate: -34% 0; opacity: 0; } }
+/* In front of them, so the words across them are read whatever they wear. */
+.w-foot { position: absolute; inset: auto 0 0; height: 46%; background: linear-gradient(0deg, var(--deep) 22%, color-mix(in oklab, var(--deep) 78%, transparent) 46%, transparent); }
+.y-hero { position: relative; z-index: 2; height: 100svh; min-height: 620px; display: flex; flex-direction: column; justify-content: flex-end; padding: 0 16px max(16px, env(safe-area-inset-bottom)); }
+.y-into { font-size: min(19.2vw, 96px); white-space: nowrap; margin-bottom: 16px; text-shadow: 0 2px 26px color-mix(in oklab, var(--deep) 70%, transparent); }
+.y-field { display: flex; align-items: center; height: 60px; background: rgba(255, 255, 255, .96); color: #121018; border-radius: 3px; }
+.y-field input { flex: 1; min-width: 0; height: 100%; padding: 0 6px 0 16px; background: none; border: 0; outline: 0; font-weight: 700; font-size: 19px; caret-color: var(--c); }
+.y-field input::placeholder { color: #4a4558; opacity: 1; }
+.y-field:focus-within { outline: 3px solid var(--glow); outline-offset: 2px; }
+.y-make { width: 60px; height: 60px; display: grid; place-items: center; }
+.y-make svg { width: 26px; fill: none; stroke: #121018; stroke-width: 3; }
+.y-doors { display: flex; gap: 4px; margin-top: 10px; }
+.y-doors .k-go { flex: 1; }
+.y-doors .k-alt { flex: 1; }
+@media (min-width: 900px) {
+  .w-light { background: linear-gradient(90deg, var(--deep) 4%, color-mix(in oklab, var(--deep) 60%, transparent) 38%, transparent 66%), linear-gradient(0deg, var(--deep), transparent 40%); }
+  .w-name span { left: 48px; }
+  .w-name .turn { font-size: 72px; top: 108px; }
+  .y-hero { padding: 0 48px 48px; align-items: flex-start; }
+  .y-into { font-size: 104px; text-align: left; margin-bottom: 26px; }
+  .y-ask { width: 480px; }
+}
