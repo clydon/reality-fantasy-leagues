@@ -133,14 +133,14 @@ const toastText = (page) => page.getByRole("status").last().innerText().catch(()
     const seasons = (await cat.json()).seasons || [];
     const ours = (id) => seasons.find((s) => s.seasonId === id);
     check(cat.status === 200 && /public/.test(cat.headers.get("cache-control") || ""), "the catalog answers signed out, cached at the edge", cat.headers.get("cache-control"));
-    check(ours(on)?.label === "ZT Way In 7" && ours(on).aired === 5 && ours(on).wall && ours(on).status === "airing", "ZT Way In 7: on now, Episode 5 aired, on the wall", JSON.stringify(ours(on)));
-    check(ours(soon)?.aired === 0 && ours(soon).wall && ours(soon).status === "upcoming", "ZT Way In 8: coming up, nothing aired", JSON.stringify(ours(soon)));
-    // Since step 10 the catalog has every show (Add a show and first run's search), first run's wall only the curated.
+    check(ours(on)?.label === "ZT Way In 7" && ours(on).aired === 5 && ours(on).shelf === "now" && ours(on).status === "airing", "ZT Way In 7: on now, Episode 5 aired, on the wall", JSON.stringify(ours(on)));
+    check(ours(soon)?.aired === 0 && ours(soon).shelf === "soon" && ours(soon).status === "upcoming", "ZT Way In 8: coming up, nothing aired", JSON.stringify(ours(soon)));
+    // Since step 10 the catalog has every show (Add a show and first run's search), first run's shelves only what's a game and either curated or in the TV listings (lib/shelf.ts).
     const own = seasons.find((s) => s.seasonId === fx.seasonId);
-    check(!!own && own.curated === false && own.wall === false, "a player's own show (the fixture's ZT Survivor) is in it, not on the wall", JSON.stringify(own));
+    check(!!own && own.curated === false && own.shelf === null, "a player's own show the TV listings don't know (the fixture's ZT Survivor) is in it, not on a shelf", JSON.stringify(own));
     const keys = new Set(seasons.flatMap((s) => Object.keys(s)));
     check(
-      [...keys].every((k) => ["seasonId", "show", "label", "season", "artUrl", "artPosition", "status", "premiere", "aired", "airsOn", "wall", "ready", "curated", "tvmazeId", "network", "country"].includes(k)),
+      [...keys].every((k) => ["seasonId", "show", "label", "season", "seasonNumber", "seasonCalled", "artUrl", "artPosition", "status", "premiere", "aired", "airsOn", "shelf", "ready", "curated", "tvmazeId", "network", "country"].includes(k)),
       "nothing about any episode in it",
       [...keys].join()
     );
