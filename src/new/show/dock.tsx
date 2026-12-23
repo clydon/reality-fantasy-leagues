@@ -34,7 +34,7 @@ import { fitsWith, matchSlots } from "@/lib/lineup-slots";
 import { hurtWord } from "@/lib/sports/lineup-words";
 import { slotWord } from "./slot-words";
 import { Tally } from "../ui/tally";
-import { phaseWord } from "@/components/waivers/waivers-words";
+import { phaseWord } from "@/lib/game/waiver-sentences";
 import { RunBar, runSaved, runStop } from "./moves-run-store";
 
 // "Your moves": one sheet with a tab per game you play here (Weekly Lineup, Survival Pool, Outlast's team) and Predictions, which

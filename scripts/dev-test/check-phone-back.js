@@ -1,4 +1,4 @@
-// Dev-only check for the phone's back in the installed app (src/components/phone-back.tsx), in a real browser against
+// Dev-only check for the phone's back in the installed app (src/new/app/phone-back.tsx), in a real browser against
 // the dev server, as new-fixture.js's alex. Each launch is a fresh tab with navigator.standalone set (the fallback iOS
 // reads, as check-last-page.js does) on a touch screen:
 //   - a browser tab keeps the browser's own back: nothing is put under its first page;

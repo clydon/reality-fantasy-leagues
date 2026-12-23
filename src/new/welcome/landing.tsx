@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import showcase from "@/components/landing/showcase.json";
+import showcase from "@/new/welcome/showcase.json";
 import SMALL from "@/lib/small-print.json";
-import { colourTag } from "@/components/ui/caption-plate";
+import { colourTag } from "@/new/ui/caption-plate";
 import { frameStyle, splitFrame } from "@/lib/art-frame";
 import { useCatalog, type CatalogSeason } from "../data";
 import { GAME_STYLE } from "../games";

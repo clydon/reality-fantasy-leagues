@@ -248,7 +248,7 @@ export function depthOf(href: string): number {
 }
 
 /**
- * Up from a page: where its own Back button leads, without the page you came from (src/components/phone-back.tsx,
+ * Up from a page: where its own Back button leads, without the page you came from (src/new/app/phone-back.tsx,
  * the phone's back once the trail has run out). Null at the top: the hub, the landing. A page pushed over the screen
  * (`?page=`) is up to the screen under it. A show's tabs are all up to the hub, as the show bar's Back says. Classic's
  * pages aren't here (lib/nav-trail.ts has theirs).

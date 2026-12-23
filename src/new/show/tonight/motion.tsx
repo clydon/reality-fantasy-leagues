@@ -11,7 +11,7 @@
 // 100th look paints settled, as DESIGN.md's "nothing plays on first paint" asks of every ordinary paint. Under reduced motion, nothing
 // moves: one short fade, end states shown. Nothing here waits on a tap: every control is in place and live from the first frame.
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { m, MotionConfig, motionLoaded, useInView, useReducedMotion } from "@/components/motion";
+import { m, MotionConfig, motionLoaded, useInView, useReducedMotion } from "@/new/ui/motion";
 import { decideLook, type LastLook, type Look } from "./look";
 
 export type { Look } from "./look";

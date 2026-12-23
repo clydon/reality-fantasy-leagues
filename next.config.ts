@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { UI_COOKIE } from "./src/new/routes";
+import { OLD_OVERVIEW, OLD_PAGES } from "./src/lib/old-addresses";
 
 // Live previews (docs/PLAN-preview-release.md, step 6): their routes load the gameplay bench's runtime from disk at run time
 // (src/lib/server/preview-live.ts and preview-definition.ts, createRequire), outside what the bundler sees, and the engine it plays
@@ -36,6 +36,8 @@ const { engineHash } = require("./scripts/cards-engine.js");
 
 /** Better Auth's session cookie, whichever name it has on http and https. */
 const SESSIONS = ["better-auth.session_token", "__Secure-better-auth.session_token"];
+/** An old notification's link names its game (`/?league=<id>`). */
+const LEAGUE = { type: "query" as const, key: "league" };
 
 const nextConfig: NextConfig = {
   env: { CARDS_ENGINE: engineHash() },
@@ -52,26 +54,28 @@ const nextConfig: NextConfig = {
   htmlLimitedBots: /.*/,
   // What a preview's routes load from disk ships with them.
   outputFileTracingIncludes: Object.fromEntries(PREVIEW_ROUTES.map((route) => [route.replace(/[[\]]/g, "\\$&"), PREVIEW_FILES])),
-  // An account on the new design opens on /home (docs/PLAN-new-design.md step 0c): signed in (a session cookie,
-  // whichever name it has on http and https) and this device's copy of the choice (src/lib/server/ui-choice.ts).
-  // Here rather than in the page, so it's answered before anything renders; /home checks the session itself. A
-  // device without the cookie yet gets there through AuthGate, which asks /api/me (and that sets the cookie).
+  // Signed in, "/" is Home (a session cookie, whichever name it has on http and https). Here rather than in a page, so it's answered before
+  // anything renders; Home checks the session itself, and one that has run out signs in again. An old link about one game ("/?league=")
+  // is the rewrite's, below.
   async redirects() {
-    return SESSIONS.map((session) => ({
-      source: "/",
-      has: [
-        { type: "cookie" as const, key: UI_COOKIE, value: "new" },
-        { type: "cookie" as const, key: session },
-      ],
-      destination: "/home",
-      permanent: false,
-    }));
+    return [
+      ...SESSIONS.map((session) => ({ source: "/", has: [{ type: "cookie" as const, key: session }], missing: [LEAGUE], destination: "/home", permanent: false })),
+      // The older design's list of your games was only ever what Home is: the one old address that's the same for everybody.
+      { source: "/dashboard", destination: "/home", permanent: true },
+    ];
   },
   async rewrites() {
     return {
-      // Nobody's signed in: the front page (src/lib/server/front.ts), at gameyourshow.com itself. A session that has run out still has its
-      // cookie: the app finds out and sends them there (AuthGate).
-      beforeFiles: [{ source: "/", missing: SESSIONS.map((key) => ({ type: "cookie" as const, key })), destination: "/welcome" }],
+      beforeFiles: [
+        // Nobody's signed in: the front page (src/lib/server/front.ts), at gameyourshow.com itself.
+        { source: "/", missing: [...SESSIONS.map((key) => ({ type: "cookie" as const, key })), LEAGUE], destination: "/welcome" },
+        // The older design's addresses, each to the page that does its job now, by who's asking (src/lib/old-addresses.ts).
+        { source: "/", has: [LEAGUE], destination: `/was/${OLD_OVERVIEW}` },
+        ...OLD_PAGES.flatMap((page) => [
+          { source: `/${page}`, destination: `/was/${page}` },
+          { source: `/${page}/:rest+`, destination: `/was/${page}/:rest+` },
+        ]),
+      ],
     };
   },
   // The service worker must never be served from a cache: browsers only pick up a new sw.js when

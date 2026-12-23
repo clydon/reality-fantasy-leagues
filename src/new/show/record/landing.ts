@@ -6,7 +6,7 @@
 //   so nobody reads Fixed over a number that's still wrong. 900 ms in all, from the moment the record is in.
 //   An episode arrives: the first time it's news to you on this device, and never again (`useArrival`).
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { motionLoaded, useReducedMotion } from "@/components/motion";
+import { motionLoaded, useReducedMotion } from "@/new/ui/motion";
 import { useMe } from "../../session";
 import type { FixView } from "../../data";
 import { heldOrder, knownOf, saidOf, type Known } from "./fixes";

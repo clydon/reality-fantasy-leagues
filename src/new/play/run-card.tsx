@@ -4,7 +4,7 @@
 // (board.tsx GameCard), handed Episode 1's game, then 2's, then 3's, as the engine played them (tools/gameplay-bench/preview/what-if.cjs).
 // Used by the wall (wall.tsx) and Play's lab (../dev/play-lab).
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { m, AnimatePresence, useReducedMotion } from "@/components/motion";
+import { m, AnimatePresence, useReducedMotion } from "@/new/ui/motion";
 import { sportOf } from "@/lib/sports";
 import { pictureOf } from "@/lib/game/card-picture";
 import { epName } from "@/lib/game/show-words";

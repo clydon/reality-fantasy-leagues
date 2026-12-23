@@ -82,7 +82,7 @@ test("the hub and a show: the channel change when there's art to grow, and alway
   assert.equal(R.navKind(`${S}/backstage`, "/home"), "pop");
 });
 
-test("up from a page: where its own Back leads, on up to the hub (the phone's back, components/phone-back.tsx)", () => {
+test("up from a page: where its own Back leads, on up to the hub (the phone's back, new/app/phone-back.tsx)", () => {
   assert.equal(R.upFrom("/home"), null);
   assert.equal(R.upFrom("/welcome"), null);
   for (const tab of R.SHOW_TABS) assert.equal(R.upFrom(`${S}/${tab}`), "/home", tab);

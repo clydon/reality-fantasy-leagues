@@ -308,7 +308,7 @@ test("window open: the sheet's line to the rotation, no names, reveal first if y
   assert.equal(msgs["u-josie"].body, "Couch Crew: claims due Mon 8:00 PM EDT. Reveal Episode 3 first to make yours.");
   assert.doesNotMatch(JSON.stringify(msgs), NAMES);
   // The sheet (and the commissioner's plate) say it the same way: waivers-words.ts re-exports this line.
-  assert.equal(jiti("../src/components/waivers/waivers-words.ts").windowLine(s, period), line);
+  assert.equal(jiti("../src/lib/game/waiver-sentences.ts").windowLine(s, period), line);
 });
 
 test("window changed: told again only if the line or the deadline moved", () => {

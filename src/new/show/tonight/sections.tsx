@@ -6,7 +6,7 @@
 // side, names whole). Dev only (the lab).
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
-import { m, useInView } from "@/components/motion";
+import { m, useInView } from "@/new/ui/motion";
 import { newsOf, numberOf, unitOf, type Standing, type Stat } from "@/lib/stats/every";
 import { useTrivia, type SeasonStats } from "../../data";
 import { Avatar } from "../../ui/bars";

@@ -3,7 +3,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { cn } from "cn";
-import { m, useReducedMotion } from "@/components/motion";
+import { m, useReducedMotion } from "@/new/ui/motion";
 import { Wordmark } from "./wordmark";
 
 // The signed-out screens (sign in / create account, forgot and reset password) share one layout,

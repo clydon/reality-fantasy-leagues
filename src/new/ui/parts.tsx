@@ -11,7 +11,7 @@ import { BusyBits, useAction, type ActionOpts } from "./busy";
 // 2026-10-23/24): yellow only for what you must do (an optional action is an outline); one spoiler chip
 // everywhere; plates are for single moments, never stacked as list items (CaptionPlate is classic's, re-exported).
 
-export { CaptionPlate } from "@/components/ui/caption-plate";
+export { CaptionPlate } from "@/new/ui/caption-plate";
 
 const BTN = {
   /** You need to do it: the one yellow on the screen. */

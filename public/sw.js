@@ -1,4 +1,4 @@
-// Service worker, registered by src/components/service-worker-registrar.tsx.
+// Service worker, registered by src/new/app/service-worker-registrar.tsx.
 //
 // Deliberately minimal. It does NOT cache pages, JS or API responses: league state, scores and chat
 // have to be live, and a cache-first service worker serving yesterday's standings is the classic PWA
