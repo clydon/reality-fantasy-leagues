@@ -215,7 +215,8 @@ const SHOTS = arg("shots", "");
     console.log(lines(m).map((l) => `       ${l}`).join("\n"));
     if (KEEP) return;
     const next = await shot(alex, "3-next-morning");
-    if (next) say(/Bills at Chiefs is over/.test(next.words) && next.fresh === 1 && !TOLD.test(next.words.replace(/\d+[mhd]\b/g, "")), `on his phone, one row: ${next.words.slice(0, 90)}`, next);
+    // (The new row alone: an older one may say a place of another kind, "Riley's draft has started · you're 2nd".)
+    if (next) say(/Bills at Chiefs is over/.test(next.words) && next.fresh === 1 && !TOLD.test(next.words.split(" · EARLIER")[0].replace(/\d+[mhd]\b/g, "")), `on his phone, one row: ${next.words.slice(0, 90)}`, next);
     await show(alex, true);
     const s = await bell(alex);
     say(s.length === games.length && s.every((n) => !n.held), "shown: how each went", lines(s));
