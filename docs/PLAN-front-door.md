@@ -72,7 +72,7 @@ altogether is the user's to say (BACKLOG 692).
 
 ## What's left
 
-1. **Release 4.3's last pass** on the joined build ([RELEASE-FRONT-DOOR.md](RELEASE-FRONT-DOOR.md)).
+1. Done: release 4.3's last pass on the joined build ([RELEASE-4.3.md](RELEASE-4.3.md)).
 2. **The season, on the front page,** and first run's fourth question. One piece, the wall's card, in two places. Its place on the page is held in
    `src/front/page.tsx`, between who goes home and watch it when you like.
    - **From release 5:** the card's picture and what makes it (`src/lib/game/card-picture.ts`, `src/new/show/card-picture*.tsx`,

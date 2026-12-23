@@ -1,5 +1,7 @@
 # The front page, and a new person's first evening
 
+> It goes live with settings and one fix as release 4.3: [RELEASE-4.3.md](RELEASE-4.3.md). This page is the front door's own, on 4.1.
+
 Branch `front-door` (folder `C:\Users\conor\rfl-release`), over release 4.1. **No migration, no setting, no new account, no DNS, no change to Caddy's
 file.** The release is the main session's, on the user's word ([DEPLOY.md](DEPLOY.md)). How it's made and what was decided:
 [PLAN-front-door.md](PLAN-front-door.md).
@@ -16,7 +18,8 @@ file.** The release is the main session's, on the user's word ([DEPLOY.md](DEPLO
   two friends an episode apart with nobody spoiled, and the doors: play now, start with your friends, a code, Sign in, and one address for a stream.
 - **What it replaces:** the page at / (the classic one, with the five-minute tour) and the one at /welcome. Both are kept in the code, at
   /welcome/old, for development only.
-- **Signed in, nothing changes.** Somebody whose sign-in has run out gets the app's loading screen for a moment, then the front page.
+- **Signed in, nothing changes.** Somebody whose sign-in has run out gets Sign in, as before; on a phone that's never
+  opened today's design, the loading screen for a moment, then the front page.
 - **A link sent in a text** shows the page's own first screen, and so does every page of the app that had no picture of its own (a couch's invite
   keeps its words). It was a yellow line on plum: "Draft, score and trash-talk your reality TV fantasy league".
 - **What it says happens after signing up** is read from the desk's Who gets in, at most half a minute behind it. While there's a list, Play now
