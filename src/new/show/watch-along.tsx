@@ -485,6 +485,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const held = useWakeLock(phase !== "start", WATCHING);
   const seen = useRef(new Set<string>());
   const since = useRef(-1);
+  /** The server's time as of the last read (its `asOf`). */
+  const heard = useRef<number | null>(null);
   const loads = useRef(0);
   const opening = useRef(0);
   // The buzz (buzz.ts): what's reached you already, so only what's new buzzes; a jump of the clock (or opening it) reads a stretch
@@ -617,8 +619,9 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         // The running poll is also the watch along's heartbeat for the couch (who's on now); watching together, it asks whether the
         // session moved too, and what its people said comes without the wait.
         const s = tgRef.current?.you ? tgRef.current : null;
-        const r = await watchApi.read(seasonId, couchId, n, at, from, open, !open && !!couchId, s ? { id: s.id, version: open ? null : s.version } : null, open ? "" : rvRef.current);
+        const r = await watchApi.read(seasonId, couchId, n, at, from, open, !open && !!couchId, s ? { id: s.id, version: open ? null : s.version } : null, open ? "" : rvRef.current, open ? null : heard.current);
         if (id !== loads.current) return;
+        heard.current = r.asOf ?? null;
         if (open) quietUntil.current = Date.now() + 4000;
         // The night's ask (step 4a): a fresh ticket each read, the version the first read saw, when this one next changes.
         if (r.night) {
@@ -645,9 +648,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
           // Text and GIFs only: a quick reaction from before they went (W1) stays in its row, unshown.
           const added = r.reactions.filter((x) => !seen.current.has(x.id) && isLine(x));
           for (const x of r.reactions) seen.current.add(x.id);
-          if (added.some((x) => !x.mine) && Date.now() > quietUntil.current) buzz("chat");
+          // One from a moment you'd passed (a slow signal, a friend behind you) goes in at it, quietly: there's nothing new at the foot.
+          const news = (x: Reaction) => x.runtimeMs > from;
+          if (added.some((x) => !x.mine && news(x)) && Date.now() > quietUntil.current) buzz("chat");
           if (added.length) {
-            setLines((l) => [...l, ...added.map((x) => ({ ...x, fresh: true }))]);
+            setLines((l) => [...l, ...added.filter((x) => !l.some((y) => y.id === x.id)).map((x) => ({ ...x, fresh: news(x) }))].sort((a, b) => a.runtimeMs - b.runtimeMs));
             setPins((p) => [...p, ...added.map((x) => x.runtimeMs)]);
           }
         }
@@ -1070,7 +1075,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       const { reaction } = await watchApi.say(seasonId, couchId, n, { at, kind, text: extra.text, gif });
       seen.current.add(reaction.id);
       if (isLine(reaction)) {
-        setLines((l) => [...l, { ...reaction, fresh: true }].sort((a, b) => a.runtimeMs - b.runtimeMs));
+        setLines((l) => [...l.filter((x) => x.id !== reaction.id), { ...reaction, fresh: true }].sort((a, b) => a.runtimeMs - b.runtimeMs));
         setPins((p) => [...p, reaction.runtimeMs]);
       }
       // A note (Score it, typed) is a one-tap save: its Undo takes it back whole.

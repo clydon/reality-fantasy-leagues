@@ -125,6 +125,8 @@ export interface WatchRead {
   /** Where your clock was read at (ms), and how far into the episode the couch's reactions were sent (-1: none yet). */
   at: number;
   through: number;
+  /** The server's time as it read them (ms), to send back as `heard`. */
+  asOf: number;
   reactions: Reaction[];
   /** With `open`: the moments of the comments and GIFs you've passed (the couch's through `through`, yours through `at`). */
   pins: number[] | null;
@@ -209,6 +211,7 @@ export interface TogetherAnswer {
 
 /** At most this many a read, and on an episode from one person. */
 const READ_MAX = 300;
+const HEARD_OVER_MS = 5000;
 const PINS_MAX = 600;
 const PER_EPISODE_MAX = 1500;
 /** Quick taps are fine, a flood isn't: this many in ten seconds. */
@@ -377,7 +380,7 @@ export async function watchRead(
   seasonId: string,
   couchId: string | null,
   nIn: unknown,
-  q: { at?: unknown; since?: unknown; open?: boolean; beat?: boolean; together?: string | null; sv?: unknown; rv?: string | null },
+  q: { at?: unknown; since?: unknown; heard?: unknown; open?: boolean; beat?: boolean; together?: string | null; sv?: unknown; rv?: string | null },
   gifs: boolean,
   now = new Date()
 ): Promise<WatchRead> {
@@ -385,6 +388,9 @@ export async function watchRead(
   const at = q.at === undefined || q.at === null || q.at === "" ? 0 : msParam(q.at, "at");
   // Exclusive: what's after `since` (-1, or nothing: from the start).
   const since = q.since === undefined || q.since === null || q.since === "" ? -1 : Number(q.since) === -1 ? -1 : msParam(q.since, "since");
+  // Said at a moment you'd already passed when it was sent (a slow signal, a friend behind you), it isn't after `since`: it's what's come since
+  // you last asked. A few seconds over, for one being written as you did; the phone knows what it has.
+  const heard = since >= 0 && Number(q.heard) > 0 && Number.isFinite(Number(q.heard)) ? Number(q.heard) - HEARD_OVER_MS : null;
   // The night's version, read before anything it covers (night.ts): whatever's written after it moves it past what the phone has.
   const version = isUuid(seasonId) ? roomVersion(seasonId, couchId && isUuid(couchId) ? couchId : null) : null;
   const ctx = await context(user, seasonId, couchId, now, !!q.open);
@@ -411,6 +417,7 @@ export async function watchRead(
     airAt: airAtOf(ctx.schedule, n),
     runtimeMin: runtimeOf(ctx.schedule, n),
     at,
+    asOf: now.getTime(),
     scope: (ctx.others ? "couch" : "solo") as "couch" | "solo",
     you,
     gifs,
@@ -428,20 +435,20 @@ export async function watchRead(
   const scope = `r.season_id = $1 AND r.episode = $2 AND r.kind IN ('text', 'gif', 'note') AND (
       (r.user_id = $3 AND r.couch_id IS NOT DISTINCT FROM $4::uuid AND r.runtime_ms <= $6)
       OR (${COUCH_MATE("$4::uuid", "$3")} AND ((${sharesSql("reactions", "r.user_id", "r.season_id")} AND r.runtime_ms <= $7)
-        OR (${sharesSql("play", "r.user_id", "r.season_id")} AND r.runtime_ms <= $6 AND ${SAID_TOGETHER("$8::uuid")})))) AND r.runtime_ms > $5`;
+        OR (${sharesSql("play", "r.user_id", "r.season_id")} AND r.runtime_ms <= $6 AND ${SAID_TOGETHER("$8::uuid")}))))`;
   const [{ rows }, pins, left, results, saidAhead, scoredAhead] = await Promise.all([
     pool.query(
       `SELECT * FROM (
          SELECT r.id, r.runtime_ms, r.user_id, left(split_part(COALESCE(NULLIF(trim(u.name), ''), u.username), ' ', 1), 15) AS name, r.kind, r.text, r.gif, r.created_at
            FROM watch_reactions r JOIN "user" u ON u.id = r.user_id
-          WHERE ${scope}
+          WHERE ${scope} AND (r.runtime_ms > $5 OR r.created_at > to_timestamp($9::float8 / 1000))
           ORDER BY r.runtime_ms DESC, r.created_at DESC LIMIT ${READ_MAX}
        ) x ORDER BY x.runtime_ms, x.created_at`,
-      params
+      [...params, heard]
     ),
     q.open
       ? pool
-          .query(`SELECT r.runtime_ms FROM watch_reactions r WHERE ${scope} ORDER BY r.runtime_ms DESC LIMIT ${PINS_MAX}`, [
+          .query(`SELECT r.runtime_ms FROM watch_reactions r WHERE ${scope} AND r.runtime_ms > $5 ORDER BY r.runtime_ms DESC LIMIT ${PINS_MAX}`, [
             seasonId,
             n,
             user.id,

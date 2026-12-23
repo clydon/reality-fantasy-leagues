@@ -2861,12 +2861,14 @@ export function useOnNow(couchId: string | null) {
 
 export const watchApi = {
   /** The reactions on an episode after `since` (ms; -1 from the start) through your clock's `at`; `open` adds pins and the count. */
-  read: (seasonId: string, couchId: string | null, episode: number, at: number, since: number, open = false, beat = false, together: { id: string; version: number | null } | null = null, rv: string | null = null) =>
+  read: (seasonId: string, couchId: string | null, episode: number, at: number, since: number, open = false, beat = false, together: { id: string; version: number | null } | null = null, rv: string | null = null, heard: number | null = null) =>
     get<WatchRead>(
       seasonUrl(seasonId, `/watch/${episode}`, {
         ...couchQuery(couchId),
         at: String(Math.floor(at)),
         since: String(Math.floor(since)),
+        // The last answer's own time: what's been said since at a moment already passed comes too.
+        ...(heard !== null ? { heard: String(heard) } : {}),
         ...(open ? { open: "1" } : {}),
         ...(beat ? { beat: "1" } : {}),
         ...(together ? { together: together.id, ...(together.version != null ? { sv: String(together.version) } : {}) } : {}),
