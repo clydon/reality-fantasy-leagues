@@ -125,11 +125,12 @@ const tilesOf = (o) => M.tileGroups(o).flatMap((g) => g.bases.map((b) => b.id));
 test("a tile that can't play here but folds an option that does shows that option in its place, and isn't one of its own ways", () => {
   // (Below Deck's Fantasy league stands for itself: the one moment only the couch can say is left out of its points, never the tile.)
   assert.equal(menuOf(Samples.belowDeck).state("fantasy"), "plays");
-  const stand = { belowDeck: ["calls", "most"], pluribus: ["calls", "most"], snl: ["majority"] };
+  // (A show nobody goes home on has its Prediction sheet since 2026-12-23, asked about its own moments: fitResults.)
+  const stand = { belowDeck: ["most"], pluribus: ["most"], snl: ["majority"] };
   for (const [show, want] of Object.entries(stand)) {
     const o = menuOf(Samples[show]);
     const tiles = tilesOf(o);
-    assert.equal(o.state("sheet"), "off", `${show}: nobody goes home, so no Prediction sheet`);
+    assert.equal(o.state("sheet"), show === "snl" ? "off" : "plays", `${show}: a Prediction sheet where research answers who does something`);
     assert.deepEqual(tiles.filter((id) => !M.TILES.includes(id)), want, show);
     for (const id of want) {
       assert.equal(o.state(id), "plays", `${show}: ${id}`);
@@ -139,6 +140,32 @@ test("a tile that can't play here but folds an option that does shows that optio
     // Every option that plays is on the first view or a way of one that is.
     for (const id of Object.keys(M.FOLDS).filter((x) => o.state(x) === "plays")) assert.ok(tiles.some((t) => M.tileOf(t) === M.tileOf(id)), `${show}: ${id} is reachable`);
   }
+});
+
+test("a show whose results don't say who goes home asks about its own moments: a sheet, bets and playing together, never the same moment twice", () => {
+  const page = C.pageFacts({ ctx: { ...contextOf({ blocks: Samples.belowDeck, aliases: {} }), show: "the show", couch: 4 }, pack: { cast: [], episodes: { aired: 3, next: { number: 4 }, total: 12 } } });
+  for (const id of ["sheet", "bank", "double", "pot", "jackpot", "coop"]) {
+    const s = C.baseSpec(C.baseById(id), { from: 4, to: null }, page);
+    assert.ok(C.check(s, page).ok, `${id}: ${C.check(s, page).problems}`);
+    const about = s.ask.map((q) => q.settle.moment).filter(Boolean);
+    assert.ok(!s.ask.some((q) => q.settle.by === "results"), id);
+    assert.equal(new Set(about).size, about.length, `${id}: ${about}`);
+    assert.doesNotMatch(s.ask[0].ask, /Who does it:/, id);
+  }
+  // The stake, the split and the rollover are the kind's own still; a call on who wins has nothing to stand in for it.
+  assert.equal(C.baseSpec(C.baseById("pot"), { from: 4, to: null }, page).ask[0].share, "split");
+  assert.equal(C.baseSpec(C.baseById("jackpot"), { from: 4, to: null }, page).ask[0].rollover, true);
+  assert.equal(C.galleryFor(page, { from: 4, to: null }).find((x) => x.id === "seasonpred").state, "off");
+  // Survivor's own is as it was.
+  assert.equal(C.baseSpec(C.baseById("sheet"), { from: pg.from, to: null }, pg).ask[0].ask, "Who goes home?");
+});
+
+test("every kind is in one group, once, with a line that fits under its picture", () => {
+  const all = M.KIND_GROUPS.flatMap((g) => g.kinds);
+  assert.equal(new Set(all).size, all.length);
+  assert.deepEqual([...M.TILES, ...Object.keys(M.FOLDS)].filter((id) => !all.includes(id)), []);
+  for (const id of all) assert.ok(M.KIND_LINES[id] && M.KIND_LINES[id].length <= 16, `${id}: ${M.KIND_LINES[id]}`);
+  assert.deepEqual(M.kindGroups(show).map((g) => g.id), ["team", "each", "bets", "season", "twist"]);
 });
 
 // Rotating host waits for a screen its host can set the questions on (start-gallery/no-screen.js).

@@ -44,6 +44,8 @@ const worth = (m) => (m.defaultPoints && typeof m.defaultPoints === "object" ? m
 const biggest = (pg) => pg.moments.map((m, i) => ({ m, i })).sort((a, b) => worth(b.m) - worth(a.m) || a.i - b.i).map((x) => x.m);
 const labelOf = (pg, id) => pg.moments.find((m) => m.id === id).label;
 
+/** Who does a moment, as it's asked: a label that says what somebody did reads as that. */
+const whoAsks = (label) => (/^(was|won|lost|got|had|made|found|gave|took|went|left|led|held|told|sent|said|broke|did|ran|became|[a-z]{2,}ed)\b/i.test(label) ? `Who ${label[0].toLowerCase()}${label.slice(1)}?` : `Who does it: ${label}?`);
 test("Survivor 51: every base's game is exactly the base's own, nothing taken from the season (the fit names nothing it lacks)", () => {
   for (const b of [...C.BASES, ...C.SPORT].filter((x) => x.spec)) {
     for (const span of [{ from: 1, to: null }, { from: 1, to: 1 }, { from: 3, to: 8 }]) {
@@ -104,7 +106,7 @@ test("Parlay keeps both legs: who goes home, and who does the season's biggest m
     assert.deepEqual(s.score.parlays, [{ of: ["out", "imm"], times: 3 }], name);
     const imm = s.ask.find((q) => q.id === "imm");
     assert.equal(imm.settle.moment, biggest(pg)[0].id, name);
-    assert.equal(imm.ask, `Who does it: ${labelOf(pg, imm.settle.moment)}?`, name);
+    assert.equal(imm.ask, whoAsks(labelOf(pg, imm.settle.moment)), name);
     assert.deepEqual([imm.answer, imm.settle.take, imm.asked], ["person", "who", "each"], name);
   }
   // On Survivor this rule is the base's own choice: its biggest moment is Individual Immunity.
@@ -117,10 +119,10 @@ test("The Prediction sheet and the Betting pool still ask three things each epis
     const sheet = plays("sheet", pg);
     // A show with two ways to send someone home asks them apart (docs/PLAN-at-risk.md), and its last moment makes room.
     if (pg.ways.length) {
-      assert.deepEqual(sheet.ask.map((q) => q.ask), ["Who's murdered?", "Who's banished?", `Who does it: ${first.label}?`], name);
+      assert.deepEqual(sheet.ask.map((q) => q.ask), ["Who's murdered?", "Who's banished?", whoAsks(first.label)], name);
     } else {
       assert.deepEqual(sheet.ask.map((q) => q.id), ["boot", "imm", "idol"], name);
-      assert.deepEqual(sheet.ask.slice(1).map((q) => [q.settle.moment, q.ask]), [[first.id, `Who does it: ${first.label}?`], [second.id, `Does it happen: ${second.label}?`]], name);
+      assert.deepEqual(sheet.ask.slice(1).map((q) => [q.settle.moment, q.ask]), [[first.id, whoAsks(first.label)], [second.id, `Does it happen: ${second.label}?`]], name);
     }
     const bank = plays("bank", pg);
     assert.deepEqual(bank.ask.map((q) => q.id), ["boot", "imm", "idol", "ticket"], name);

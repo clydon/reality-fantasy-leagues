@@ -231,12 +231,15 @@ function fitCouchWord(s, pg) {
 const biggestFirst = (pg) => pg.moments.map((m, i) => ({ m, i })).sort((a, b) => worthOf(b.m) - worthOf(a.m) || a.i - b.i).map((x) => x.m);
 /** What a question about a moment asks, in the engine's words for it (describe.js's card lines: "who does it"). */
 const MOMENT_ASKS = { who: 'Who does it', most: 'Who does it most', first: 'Who does it first', happened: 'Does it happen', count: 'How many times' };
+const DID = /^(was|won|lost|got|had|made|found|gave|took|went|left|led|held|told|sent|said|broke|did|ran|became|[a-z]{2,}ed)\b/i;
 /** A question asked about another moment, in that moment's own words, as a card's line says its moment ("<what it asks>: <the
  *  moment>"): "Who does it: Won the Elimination?", an over or under "Won the Elimination: over or under 6.5 times?". Its id stays, so
  *  a parlay's or a ticket's legs still name it. */
 function askAbout(q, m) {
   const label = String(m.label || m.id).replace(/[.?!]\s*$/, '').trim();
-  const ask = q.answer === 'overUnder' && typeof q.line === 'number' ? `${label}: over or under ${q.line} times?` : `${MOMENT_ASKS[q.settle.take] || MOMENT_ASKS.who}: ${label}?`;
+  // A moment that says what somebody did is asked as that ("Who received praise from a charter guest?").
+  const did = q.settle.take === 'who' && DID.test(label);
+  const ask = q.answer === 'overUnder' && typeof q.line === 'number' ? `${label}: over or under ${q.line} times?` : did ? `Who ${label[0].toLowerCase()}${label.slice(1)}?` : `${MOMENT_ASKS[q.settle.take] || MOMENT_ASKS.who}: ${label}?`;
   return { ...q, ask: ask.slice(0, 200), settle: { ...q.settle, moment: m.id } };
 }
 
@@ -435,11 +438,31 @@ function unfitWhy(s, pg) {
 /** A base's game on a span: its spec expanded, the span set unless it's a game in stages (each stage has its own); its moments held
  *  to the season's; a base that leaves its moment open starts on `moment` (or the season's first); a draft fitted to who's left; a
  *  stage of the season it names that this season doesn't have, at the season's own (fitPhases), and why not when it can't be. */
+/**
+ * A show whose results don't say who goes home (Below Deck: people leave, nobody's voted out) asks about what its own episodes do hold:
+ * each "Who goes home?" becomes who does one of the season's moments, a different one each time, with the question's own stakes, shares and
+ * rollovers kept. So a sheet, a bank, a pot or playing together is there on any show (the user, 2026-12-23: "the user doesn't have a glance
+ * of what's possible"), never only on one with a vote. A call on who wins has nothing to stand in for it: its game stays off.
+ */
+function fitResults(s, pg) {
+  if (pg.results || pg.sport || !isObj(s) || !Array.isArray(s.ask)) return;
+  const used = new Set(asks(s).map((q) => isObj(q.settle) && q.settle.moment).filter(Boolean));
+  const said = biggestFirst(pg).filter((m) => m.answeredBy === 'research' && m.label && worthOf(m) > 0);
+  if (!said.length) return;
+  for (const q of asks(s)) {
+    if (!isObj(q.settle) || q.settle.by !== 'results' || q.settle.take !== 'out' || q.asked !== 'each' || q.answer !== 'person') continue;
+    const next = said.find((m) => !used.has(m.id)) || said[0];
+    used.add(next.id);
+    Object.assign(q, askAbout({ ...q, settle: { by: 'moment', take: 'who' } }, next));
+  }
+}
+
 function baseSpec(base, span, pg, moment) {
   if (!base || !base.spec) return null;
   let s = expand(base.spec);
   const open = base.moment ? moment || (pg && pg.moments[0] && pg.moments[0].id) || null : null;
   if (base.moment) s = openMoment(s, open);
+  if (pg) fitResults(s, pg);
   if (pg) fitMoments(s, pg, open);
   if (pg) fitWays(s, pg);
   // How a draft was fitted to who's left: the screen's note (Your team's line), never part of the game.

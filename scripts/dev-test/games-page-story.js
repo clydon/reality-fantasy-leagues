@@ -64,25 +64,22 @@ const SHOW = arg("show");
       await shot(me, "a0-tab");
       await p.locator("button").filter({ hasText: /Start a game/ }).first().click();
       await p.waitForSelector("[data-ready-face]");
-      for (let i = 0; i < 20 && (await ready(me)) !== "pool"; i++) await p.locator("[data-ready-another]").click();
+      if ((await ready(me)) !== "pool") throw new Error("Start a game opens on another kind than a pool here");
       await p.waitForTimeout(1500);
       await shot(me, "a1-front");
       // Every still before or after a film, never in it: a screenshot puts the film's double size back to one.
-      await p.locator("[data-ready-another]").click();
+      await p.locator('[data-range-row] [data-range-kind]').nth(1).click();
       await p.waitForTimeout(1300);
       await shot(me, "a1b-another");
-      for (let i = 0; i < 20 && (await ready(me)) !== "pool"; i++) await p.locator("[data-ready-another]").click();
+      await p.locator('[data-range-kind="pool"]').click();
       await p.waitForTimeout(900);
       const t = await thumb(p);
       const f = await film(p);
       await p.waitForTimeout(900);
-      // Another game and back round, so the deal's seen; then the face.
-      await t.tap("[data-ready-another]");
+      // Another kind and back, so the game changing under the row is seen; then the face.
+      await t.tap("[data-range-row] [data-range-kind]:nth-child(2)");
       await p.waitForTimeout(1300);
-      for (let i = 0; i < 20 && (await ready(me)) !== "pool"; i++) {
-        await p.locator("[data-ready-another]").evaluate((e) => e.click());
-        await p.waitForTimeout(120);
-      }
+      await t.tap('[data-range-kind="pool"]');
       await t.lift();
       await p.waitForTimeout(900);
       await t.tap("[data-ready-face]:nth-of-type(2)");
@@ -138,10 +135,11 @@ const SHOW = arg("show");
       await go(me, `/show/${SHOW}/games`);
       await p.locator("button").filter({ hasText: /Start a game/ }).first().click();
       await p.waitForSelector("[data-ready-face]");
-      for (let i = 0; i < 20 && (await ready(me)) !== "fantasy"; i++) await p.locator("[data-ready-another]").click();
+      await p.locator('[data-range-group="team"]').click();
+      await p.locator('[data-range-kind="fantasy"]').click();
       await p.waitForTimeout(900);
       await shot(me, "d1-team");
-      await p.locator("[data-ready-change]").click();
+      await p.locator("[data-range-more]").click();
       const scoring = p.locator("[role=dialog] button").filter({ hasText: /^Scoring/ }).first();
       await scoring.scrollIntoViewIfNeeded();
       await p.waitForTimeout(700);

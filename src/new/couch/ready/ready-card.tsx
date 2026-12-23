@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { Shuffle, SlidersHorizontal } from "lucide-react";
+import { useState } from "react";
+import { Shuffle } from "lucide-react";
 import { BusyBits, useHeld } from "../../ui/busy";
 import { Btn } from "../../ui/parts";
 import { Face } from "../../show/parts";
@@ -52,21 +52,27 @@ export interface ReadyCardProps {
   off?: string | null;
   /** With no move to make yet, what it waits for ("The cast isn't out yet"). */
   wait?: string | null;
-  /** It played back on this season (play/replay.tsx): in the picture's place where there's no move to make, else under the card. */
-  replay?: ReactNode;
   onAnother?: (() => void) | null;
-  onChange?: (() => void) | null;
+  /** Beside everything else there is (start-range/): the question smaller, two rows of faces that run off the edge where there are more than ten
+   *  (one row on a short phone), a team's start up beside the question, and nothing under the faces. */
+  compact?: boolean;
 }
 
+/** A big cast beside everything else: two rows, five and a bit across, the rest a swipe away and plainly cut off; one row on a short phone. */
+const ROWS = "-mx-4 grid-flow-col auto-cols-[62px] overflow-x-auto px-4 [scrollbar-width:none] [@media(max-height:700px)]:grid-rows-1";
+/** Ten or fewer, on a short phone: the same one row. */
+const SHORT = "[@media(max-height:700px)]:-mx-4 [@media(max-height:700px)]:grid-flow-col [@media(max-height:700px)]:auto-cols-[62px] [@media(max-height:700px)]:grid-cols-none [@media(max-height:700px)]:overflow-x-auto [@media(max-height:700px)]:px-4 [scrollbar-width:none]";
 const pts = (n: number) => `${n > 0 ? "+" : ""}${Math.round(n * 10) / 10}`;
 
 export function ReadyCard(p: ReadyCardProps) {
   const { ask, people } = p;
-  const [chosen, setChosen] = useState<string[]>([]);
+  const [taken, setChosen] = useState<string[]>([]);
   const [tapped, setTapped] = useState<string | null>(null);
   const held = useHeld(p.busy);
   const n = ask?.kind === "pick" || ask?.kind === "team" ? ask.n : 1;
   const several = n > 1;
+  // A team made smaller while it was being picked keeps its first ones.
+  const chosen = taken.slice(0, n);
   const faces = ask && (ask.kind !== "question" || ask.answer === "person") ? people : [];
   const move = (names: string[], from: DOMRect | null) => {
     if (!ask || p.busy) return;
@@ -79,6 +85,25 @@ export function ReadyCard(p: ReadyCardProps) {
     p.onMove({ first: { answers: { [ask.id]: value } }, people: [], word, from: null });
   };
   const left = n - chosen.length;
+  const small = !!p.compact;
+  // A team's start, where it's always in sight: beside the question, counting up.
+  const beside = small && several && !p.off;
+  const startButton = (size: string) => (
+    <button
+      type="button"
+      data-ready-start
+      data-busy={p.busy || undefined}
+      aria-busy={p.busy || undefined}
+      disabled={!p.busy && (!!p.off || (several && left > 0))}
+      onClick={() => !p.busy && (ask ? move(chosen, null) : p.onMove(null))}
+      className={`nd-press type-caption relative flex items-center justify-center overflow-hidden rounded-[3px] bg-chyron text-chyron-foreground disabled:bg-secondary disabled:text-muted-foreground ${size} ${p.busy ? "nd-held" : ""}`}
+    >
+      <BusyBits {...held} />
+      <span className="relative">{p.busy ? "Starting…" : several ? (left > 0 ? (small ? `Start ${chosen.length}/${n}` : `${chosen.length} of ${n}`) : small ? "Start it" : `Start with these ${n}`) : "Start it"}</span>
+    </button>
+  );
+  // Nothing scored yet says nothing about anybody.
+  const scored = ask?.kind === "team" && ask.scored && people.some((c) => c.points);
   return (
     <section data-ready={p.id} data-ready-ask={ask?.kind ?? "none"} aria-labelledby={`ready-${p.id}`} className="flex flex-col">
       {p.why && (
@@ -86,20 +111,26 @@ export function ReadyCard(p: ReadyCardProps) {
           {p.why}
         </p>
       )}
-      <h3 id={`ready-${p.id}`} className="text-balance text-num-lead font-extrabold leading-[1.08] tracking-[-0.01em]">
+      <div className={beside ? "flex items-start justify-between gap-3" : "contents"}>
+      <div className={beside ? "min-w-0" : "contents"}>
+      <h3 id={`ready-${p.id}`} className={`text-balance tracking-[-0.01em] ${small ? "type-head" : "text-num-lead font-extrabold leading-[1.08]"}`}>
         {p.question}
       </h3>
       {!ask && <p className="mt-1.5 text-body leading-snug text-muted-foreground">{p.line}</p>}
       {/* What the tap does, said before it and over the faces, so a cast of twenty-four doesn't push it off a small phone. */}
       {ask && !p.off && (
-        <p data-ready-how role="status" className="mt-1.5 text-body font-bold leading-snug">
+        <p data-ready-how role="status" className={`font-bold leading-snug ${small ? "mt-1 text-body-small" : "mt-1.5 text-body"}`}>
           {p.busy ? "Starting your game…" : !several ? "Tap one and it’s started." : left === n ? `Tap ${n}.` : left > 0 ? `${left} more.` : ask.kind === "team" ? "That’s your team." : "That’s your picks."}
-          {!p.busy && ask.kind === "team" && ask.starts > 0 && left > 0 ? <span className="font-medium text-muted-foreground"> Your first {ask.starts} play, the rest wait on the bench.</span> : null}
-          {!p.busy && !several && p.tells ? <span className="font-medium text-muted-foreground"> Then {p.tells} hear{/ and /.test(p.tells) ? "" : "s"} about it.</span> : null}
+          {!p.busy && ask.kind === "team" && ask.starts > 0 && left > 0 ? <span className="font-medium text-muted-foreground">{small ? ` The first ${ask.starts} score for you.` : ` Your first ${ask.starts} play, the rest wait on the bench.`}</span> : null}
+          {!p.busy && !several && small ? <span className="font-medium text-muted-foreground"> You can take it back.</span> : null}
+          {!p.busy && !several && !small && p.tells ? <span className="font-medium text-muted-foreground"> Then {p.tells} hear{/ and /.test(p.tells) ? "" : "s"} about it.</span> : null}
         </p>
       )}
+      </div>
+      {beside && startButton("h-11 w-auto min-w-[104px] flex-none px-3 text-body")}
+      </div>
       {faces.length > 0 && (
-        <div role="group" aria-label={p.question} className={`mt-3.5 grid ${faces.length > 12 ? "grid-cols-5" : "grid-cols-4"} gap-x-2 gap-y-2.5`}>
+        <div role="group" aria-label={p.question} className={small ? `mt-2 grid gap-x-1.5 gap-y-1.5 ${faces.length > 10 ? `${ROWS} grid-rows-[auto_auto]` : `grid-cols-5 ${SHORT}`}` : `mt-3.5 grid ${faces.length > 12 ? "grid-cols-5" : "grid-cols-4"} gap-x-2 gap-y-2.5`}>
           {faces.map((c) => {
             const at = chosen.indexOf(c.name);
             const on = several ? at >= 0 : tapped === c.name;
@@ -120,11 +151,12 @@ export function ReadyCard(p: ReadyCardProps) {
                   }
                   setChosen(on ? chosen.filter((x) => x !== c.name) : left > 0 ? [...chosen, c.name] : chosen);
                 }}
-                className={`nd-press flex min-w-0 flex-col items-center gap-1 rounded-[4px] text-center transition-opacity duration-200 ${FOCUS} ${quiet ? "opacity-40" : ""}`}
+                className={`nd-press flex flex-col items-center gap-1 rounded-[4px] text-center transition-opacity duration-200 min-w-0 ${FOCUS} ${quiet ? "opacity-40" : ""}`}
               >
-                <span className="relative block aspect-square w-full overflow-hidden rounded-[3px] bg-secondary">
+                <span className={`relative block w-full overflow-hidden ${small ? "aspect-[4/3]" : "aspect-square"} rounded-[3px] bg-secondary`}>
                   <Face src={c.photo} name={c.first} className="size-full text-num-lead" />
                   {c.colour && <i aria-hidden className="absolute inset-x-0 bottom-0 h-[3px]" style={{ background: c.colour }} />}
+                  {small && scored && typeof c.points === "number" && <span className="type-num absolute bottom-0 right-0 rounded-tl-[3px] bg-black/75 px-1 text-badge leading-[16px] text-white">{Math.round(c.points * 10) / 10} pts</span>}
                   {on && <i aria-hidden className="absolute inset-0 rounded-[3px] outline outline-[3px] -outline-offset-[3px] outline-foreground" />}
                   {several && on && (
                     <b aria-hidden className="type-num absolute left-0 top-0 grid h-[24px] min-w-[24px] place-items-center rounded-br-[3px] bg-foreground px-1 text-row text-background">
@@ -135,7 +167,7 @@ export function ReadyCard(p: ReadyCardProps) {
                 <span className="w-full text-body-small font-semibold leading-tight">
                   <FitName px={14}>{c.first}</FitName>
                 </span>
-                {ask?.kind === "team" && ask.scored && typeof c.points === "number" && <span className="type-num -mt-0.5 text-detail text-muted-foreground">{pts(c.points)}</span>}
+                {!small && ask?.kind === "team" && ask.scored && typeof c.points === "number" && <span className="type-num -mt-0.5 text-detail text-muted-foreground">{pts(c.points)}</span>}
               </button>
             );
           })}
@@ -159,48 +191,24 @@ export function ReadyCard(p: ReadyCardProps) {
           ))}
         </div>
       )}
-      {!ask && p.replay}
-      {!ask && (
-        <div className="mt-4 flex [[data-replay-of]+&]:hidden items-center gap-4 rounded-[4px] bg-secondary p-4">
+      {!ask && !small && (
+        <div className="mt-4 flex items-center gap-4 rounded-[4px] bg-secondary p-4">
           <Pictogram id={p.id} className="size-14 flex-none" />
         </div>
       )}
 
-      {(p.off || ask || p.wait) && (
+      {(small ? p.off || (!ask && p.wait) : p.off || ask || p.wait) && (
         <p data-ready-line className="mt-3.5 text-body-small leading-snug text-muted-foreground">
           {p.off ?? (ask ? `${ask.kind === "team" && ask.scored && people.some((c) => typeof c.points === "number") ? "Under each name, their points so far by the show’s scoring. " : ""}${p.name}: ${p.line}` : p.wait)}
         </p>
       )}
-      {(several || !ask) && (
-        <button
-          type="button"
-          data-ready-start
-          data-busy={p.busy || undefined}
-          aria-busy={p.busy || undefined}
-          disabled={!p.busy && (!!p.off || (several && left > 0))}
-          onClick={() => !p.busy && (ask ? move(chosen, null) : p.onMove(null))}
-          className={`nd-press type-caption relative mt-3 flex h-[52px] w-full items-center justify-center overflow-hidden rounded-[3px] bg-chyron px-4 text-num text-chyron-foreground disabled:bg-secondary disabled:text-muted-foreground ${p.busy ? "nd-held" : ""}`}
-        >
-          <BusyBits {...held} />
-          <span className="relative">{p.busy ? "Starting…" : several ? (left > 0 ? `${chosen.length} of ${n}` : `Start with these ${n}`) : "Start it"}</span>
-        </button>
-      )}
+      {(several || !ask) && !beside && startButton("mt-3 h-[52px] w-full px-4 text-num")}
 
-      {(p.onAnother || p.onChange) && (
-        <div className="mt-4 flex gap-2">
-          {p.onAnother && (
-            <Btn data-ready-another disabled={p.busy} onClick={p.onAnother} className="min-w-0 flex-1 max-[359px]:px-2 max-[359px]:text-body-small">
-              <Shuffle className="size-[18px]" aria-hidden />
-              Another game
-            </Btn>
-          )}
-          {p.onChange && (
-            <Btn data-ready-change disabled={p.busy} onClick={p.onChange} className="min-w-0 flex-1 max-[359px]:px-2 max-[359px]:text-body-small">
-              <SlidersHorizontal className="size-[18px]" aria-hidden />
-              Change it
-            </Btn>
-          )}
-        </div>
+      {p.onAnother && (
+        <Btn data-ready-another wide disabled={p.busy} onClick={p.onAnother} className="mt-4">
+          <Shuffle className="size-[18px]" aria-hidden />
+          Another game
+        </Btn>
       )}
     </section>
   );
