@@ -65,6 +65,7 @@ const NOT_KEPT = {
     schema_migrations: "db/migrate.js writes it; a backup's manifest lists them",
     demo_seasons: "migration 0026's own rows",
     game_cards: "a game as last worked out, from the game's rows at its next look (src/lib/server/cards.ts)",
+    what_ifs: "a season played back as each kind of game, made again whenever someone looks (src/lib/server/what-ifs.ts)",
     season_marks: "how far someone is, worked out from their follows, settings and seats at the next look (src/lib/server/marks.ts)",
     league_versions: "0480's triggers, as rows go in",
     season_versions: "0480's triggers, as rows go in",

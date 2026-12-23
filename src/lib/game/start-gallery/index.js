@@ -1229,7 +1229,8 @@ const CHANGES = [
     id: 'only', row: 'scoring', kinds: ['draft', 'pick'], name: 'Only some moments', line: 'Pick the moments that count', icon: 'check',
     fits: (s, pg) => fitsOr(byMoments(s) && pg.moments.length >= 1, 'This game scores by lasting'),
     on: (s) => byMoments(s) && Array.isArray(s.score.only),
-    apply: (s, pg) => ({ ...s, score: { ...s.score, only: pg.moments.slice(0, 3).map((m) => m.id) } }),
+    // The three it scores highest, never whichever come first in the rulebook; the list under it says which, and changes them.
+    apply: (s, pg) => ({ ...s, score: { ...s.score, only: biggestFirst(pg).slice(0, 3).map((m) => m.id) } }),
     off: (s) => ({ ...s, score: Object.fromEntries(Object.entries(s.score).filter(([k]) => !['only', 'hits'].includes(k))) }),
     controls: [segment('hits', 'Each moment counts', 'score.hits', [['every', 'Every time'], ['pick', 'Once for each of yours'], ['objective', 'Once for you']], 'every', { read: (s) => (s.score && s.score.hits) || 'every', write: (s, v) => pathSet(clone(s), 'score.hits', v === 'every' ? undefined : v) }, true)],
   },
@@ -1864,7 +1865,10 @@ function makeItFor(spec, pg) {
     if (!c) continue;
     const st = changeStates(spec, c.row, pg).find((x) => x.id === id);
     if (!st || st.on || st.why || st.coming) continue;
-    const name = MAKE_IT_SAYS[id][0];
+    // A race wants the room to be one: with a few episodes left nobody would get there.
+    if (id === 'race' && pg && isInt(pg.left, 1) && pg.left < 8) continue;
+    // Nobody plays against a show on a football game.
+    const name = id === 'coop' && pg && pg.sport ? 'Together' : MAKE_IT_SAYS[id][0];
     if (name.includes('{later}') && !later) continue;
     out.push({ id, name: name.replace('{later}', later), row: c.row });
   }

@@ -13,7 +13,7 @@ import { showWords } from "@/lib/game/show-words";
 import type { HubModel } from "../home-lab/data";
 import { byWords, type Overlay } from "../home-lab/r3/kit";
 import { picture, type Run } from "../../play/run-card";
-import { Reel } from "./what-if";
+import { Reel } from "../../play/what-if";
 
 /** A tile's episodes, by number: no show's own words at this size. */
 const EPS = showWords({});

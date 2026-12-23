@@ -40,6 +40,8 @@ import type { ResultsDue } from "@/lib/game/results-due";
 import type { CouchInvite, CouchSeason, JoinGame, JoinOptions, LeaveCouch } from "@/lib/server/couch-joins";
 import type { SportsOn } from "@/lib/sports/game-title";
 import type { CatchUpMany, CatchUpReveal } from "@/lib/server/season-episodes";
+import type { FirstMove } from "@/lib/server/first-move";
+import type { WhatIfs } from "@/lib/server/what-ifs";
 import type { ListingHit } from "@/lib/game/listing";
 import type { AddedShow } from "@/lib/server/add-show";
 import type { KeepUp } from "@/lib/server/keep-up";
@@ -2240,7 +2242,7 @@ export function useStartOptions(seasonId: string | null, couchId: string | null,
 /** Start a game (docs/PLAN-start-a-game-redo.md B1; start-spec.ts): startOptions plus the page the sheet checks and words games on.
  *  `wizard` is null only when the season can't start a game (`blocked`). `late`: from the episode on now; `start`: an aired episode
  *  to start from at your own pace; `again`: Run it back's game (its spec in `againSpec`). */
-export function useWizardOptions(seasonId: string | null, couchId: string | null, enabled = true, late = false, start: number | null = null, again: string | null = null) {
+export function useWizardOptions(seasonId: string | null, couchId: string | null, enabled = true, late = false, start: number | "here" | null = null, again: string | null = null) {
   return useQuery({
     queryKey: ["new-design", "start-wizard", seasonId, couchId, late, start, again],
     queryFn: () =>
@@ -2252,6 +2254,27 @@ export function useWizardOptions(seasonId: string | null, couchId: string | null
     // A team's season just added fills its players after the add: read again until they're in, so the sheet can count them.
     refetchInterval: (q) => (q.state.data?.wizard?.scope?.filling ? 3000 : false),
     refetchIntervalInBackground: false,
+  });
+}
+
+/** What if you'd played it (server/what-ifs.ts): the kinds of game there are to see on a season you watch, and one kind's season week by
+ *  week, never past your own mark. While more are being made it looks again. */
+export function useWhatIfs(seasonId: string | null, couchId: string | null) {
+  return useQuery({
+    queryKey: ["new-design", "what-ifs", seasonId, couchId],
+    queryFn: () => get<WhatIfs>(seasonUrl(seasonId!, "/what-ifs", { couch: couchId! })),
+    enabled: !!seasonId && !!couchId,
+    staleTime: 5 * 60_000,
+    refetchInterval: (q) => (q.state.data?.making ? (q.state.data.kinds.length ? 20_000 : 4_000) : false),
+    refetchIntervalInBackground: false,
+  });
+}
+export function useWhatIf(seasonId: string | null, couchId: string | null, kind: string | null) {
+  return useQuery({
+    queryKey: ["new-design", "what-if", seasonId, couchId, kind],
+    queryFn: () => get<unknown>(seasonUrl(seasonId!, "/what-ifs", { couch: couchId!, kind: kind! })),
+    enabled: !!seasonId && !!couchId && !!kind,
+    staleTime: 30 * 60_000,
   });
 }
 
@@ -2269,7 +2292,7 @@ export const savedApi = {
 export const wizardApi = {
   /** Start from a spec: the wizard's game, checked again on the server; the couch hears after the hold. */
   // C4: couchId null starts your own game (a sport's, on no couch).
-  start: (seasonId: string, couchId: string | null, body: { spec: unknown; name?: string; tell: boolean; bots?: number; level?: BotLevel; late?: boolean; made?: Record<string, unknown>; pace?: "own" | "live" | "strict"; timing?: "final"; another?: boolean; own?: { label: string; counted: "yesNo" | "eachTime"; points: number }[] }) =>
+  start: (seasonId: string, couchId: string | null, body: { spec: unknown; name?: string; tell: boolean; bots?: number; level?: BotLevel; late?: boolean; made?: Record<string, unknown>; pace?: "own" | "live" | "strict"; timing?: "final"; another?: boolean; own?: { label: string; counted: "yesNo" | "eachTime"; points: number }[]; first?: FirstMove }) =>
     post<SpecStarted>(seasonUrl(seasonId, "/start", couchId ? { couch: couchId } : {}), body),
   /** Take back a game you just started (inside the hold, nobody hears). */
   undo: (seasonId: string, couchId: string | null, leagueId: string) => post<{ undone: true }>(seasonUrl(seasonId, "/start", couchId ? { couch: couchId } : {}), { undo: leagueId }),

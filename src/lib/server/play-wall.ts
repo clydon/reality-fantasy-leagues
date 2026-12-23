@@ -25,11 +25,12 @@ export type WhatIfSeason = PreviewSeason & { rulebook?: { data: Parameters<typeo
 export async function whatIfSeason(user: SessionUser, seasonId: string, couchId: string | null): Promise<WhatIfSeason> {
   const season: WhatIfSeason = await previewSeason(user, seasonId, couchId);
   // The season's own rulebook, as the server puts it on a game (the preview's reader doesn't send it: the preview service may be older).
+  // Survivor's too: a season's research has added moments the built-in format never had, and every kind on it was refused for them.
   const { rows: [s] } = await pool.query(
     "SELECT s.show_id, s.season_number, r.compiled AS data, r.reader FROM show_seasons s LEFT JOIN rulebooks r ON r.id = s.rulebook_id WHERE s.id = $1",
     [seasonId]
   );
-  if (s?.data && season.format !== "survivor") season.rulebook = { data: s.data, reader: s.reader };
+  if (s?.data) season.rulebook = { data: s.data, reader: s.reader };
   // Who voted for whom, for a bounty (vote-records.ts reads the same answers for a real game).
   const format = season.rulebook ? Formats.formatForRulebook(season.rulebook.data, season.rulebook.reader) : Formats.formatFor(season.format);
   const vote = Formats.votesOf(format)[0];

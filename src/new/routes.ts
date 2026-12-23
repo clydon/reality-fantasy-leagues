@@ -34,7 +34,7 @@
 export const UI_COOKIE = "gys_ui";
 
 /** The paths the new design owns. AuthGate (classic's shell) leaves these alone. */
-export const NEW_DESIGN_PREFIXES = ["/home", "/show", "/league", "/settings", "/start", "/join", "/desk", "/welcome", "/signin"] as const;
+export const NEW_DESIGN_PREFIXES = ["/home", "/games", "/show", "/league", "/settings", "/start", "/join", "/desk", "/welcome", "/signin"] as const;
 
 export function isNewDesignRoute(pathname: string): boolean {
   return NEW_DESIGN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -76,6 +76,8 @@ export const START_STEPS = 3;
 
 export const paths = {
   home: "/home",
+  /** Games (docs/PLAN-play.md): your games in a row, then the wall. */
+  games: "/games",
   welcome: "/welcome",
   /** Signing in, then on to `next` (a path of this site) once you're in. */
   signin: (next?: string) => (next ? `/signin?next=${encodeURIComponent(next)}` : "/signin"),
@@ -129,6 +131,8 @@ export const paths = {
   gameOn: (seasonId: string, leagueId: string, event: string) => `/show/${seasonId}/game/${leagueId}?on=${encodeURIComponent(event)}`,
   start: (step: number) => `/start/${step}`,
   join: (code: string) => `/join/${code}`,
+  /** A game's own link: the couch's code with the game on it (welcome/game-invite.tsx). */
+  joinGame: (code: string, leagueId: string) => `/join/${code}?game=${leagueId}`,
   desk: (tab?: "find" | "settings" | "library") => `/desk${tab ? `/${tab}` : ""}`,
   /** Find › People, searched or filtered from the start (Browse's "N waiting", Find's "All N people matching"). */
   deskPeople: (o: { q?: string; f?: string } = {}) => {
@@ -226,6 +230,7 @@ export function depthOf(href: string): number {
     case "league":
       // A team's page (B2) and a game's matchup screen are a level under its league's tabs.
       return (p[3] === "team" || p[3] === "game") && p[4] ? 2 : 1;
+    case "games":
     case "settings":
     case "start":
     case "join":

@@ -13,6 +13,7 @@ import { gameFingerprint } from "@/lib/game/game-rules";
 import { baseSizes } from "@/lib/game/recommended";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { recordChange } from "./change-log";
+import { firstMoveOf, makeFirstMove } from "./first-move";
 import { couchMembers } from "./couches";
 import { HttpError, pool, withLeagueLock } from "./db";
 import { deleteLeague } from "./end-game";
@@ -45,7 +46,8 @@ import { applyPace, couchGamesOn, gameName, linkIn, locksByGame, paceAsked, star
 //   GET  /api/seasons/[id]/start?couch=&wizard=1   startOptions, plus `wizard`: the page, the season's last episode when it's
 //                                                   known, and the asks of our bot left today
 //   POST /api/seasons/[id]/start?couch=  { spec, name?, tell?, bots?, level?, late?, made?, own? }   Start from a spec (own: your
-//                                        own moments, [{ label, counted, points }], onto the couch's copy: own-moments.ts)
+//                                        own moments, [{ label, counted, points }], onto the couch's copy: own-moments.ts;
+//                                        first: the maker's first move, { people } or { answers }, made with the game: first-move.ts)
 //   POST /api/seasons/[id]/start?couch=  { undo: leagueId }                                     the 10-second Undo
 //
 // Start it tells the couch (only those who watch the show or play it there: U1's note) after a 10-second hold: the push waits in
@@ -86,8 +88,8 @@ export type WizardOptions = StartOptions & {
 const teamScopeOf = (seasonId: string) => scopeTeams(seasonId, null, null).catch(() => null);
 
 /** What can start, and (for a season set up) the page Start a game checks and words games on. */
-export async function wizardOptions(user: SessionUser, seasonId: string, couchId: string | null, now = new Date(), late = false, start: number | null = null, again: string | null = null): Promise<WizardOptions> {
-  // `start`: an episode that's aired, to catch up from at your own pace (where you are, on a season still airing).
+export async function wizardOptions(user: SessionUser, seasonId: string, couchId: string | null, now = new Date(), late = false, start: number | "here" | null = null, again: string | null = null): Promise<WizardOptions> {
+  // `start`: an episode that's aired, to catch up from at your own pace (where you are, on a season still airing); "here": where you are.
   const opts = await startOptions(user, seasonId, couchId, again, now, late, start);
   // An aired season at your own pace takes the wizard too (the user, 2026-11-09): it starts where the season's starts say.
   if (opts.blocked) return { ...opts, wizard: null, againSpec: null };
@@ -175,12 +177,13 @@ export async function startFromSpec(
   user: SessionUser,
   seasonId: string,
   couchId: string | null,
-  body: { spec?: unknown; name?: unknown; typed?: unknown; tell?: unknown; bots?: unknown; level?: unknown; late?: unknown; made?: unknown; pace?: unknown; timing?: unknown; at?: unknown; another?: unknown; own?: unknown },
+  body: { spec?: unknown; name?: unknown; typed?: unknown; tell?: unknown; bots?: unknown; level?: unknown; late?: unknown; made?: unknown; pace?: unknown; timing?: unknown; at?: unknown; another?: unknown; own?: unknown; first?: unknown },
   now = new Date(),
   o: { origin?: string; bot?: string; providers?: SportsProvider[] } = {}
 ): Promise<SpecStarted> {
   if (!isObj(body.spec)) throw new HttpError(400, "spec: the game to start");
   const late = body.late === true;
+  const first = firstMoveOf(body.first);
   // A start on an episode that's aired is a catch-up at your own pace (startOptions' `start`); any other start is checked below.
   const asked = isObj(body.spec) && isObj(body.spec.span) && typeof body.spec.span.from === "number" ? body.spec.span.from : null;
   const opts = await startOptions(user, seasonId, couchId, null, now, late, asked);
@@ -397,6 +400,13 @@ export async function startFromSpec(
   }
   if (own) {
     await addOwnMoments(user, seasonId, couch!, leagueId, own).catch(async (e) => {
+      await pool.query("DELETE FROM leagues WHERE id = $1 AND created_by = $2", [leagueId, user.id]);
+      throw e;
+    });
+  }
+  // The maker's first move, made with the game (first-move.ts): refused, the game goes too, so none is left without the move that made it.
+  if (first) {
+    await makeFirstMove(user, seasonId, leagueId, seat, first).catch(async (e) => {
       await pool.query("DELETE FROM leagues WHERE id = $1 AND created_by = $2", [leagueId, user.id]);
       throw e;
     });

@@ -1,0 +1,133 @@
+import type * as GalleryModule from "@/lib/game/start-gallery/index.js";
+import type { Base, PageFacts, Spec } from "@/lib/game/start-gallery/index.js";
+
+// A game, ready (docs/design-round/first-card-shape.md): which kinds a show's Start a game offers already made, in what order, and the
+// first move one person can make in each by themselves. Pure: read from each game's own spec, never its name, so a game changed on the
+// setup screen keeps the first move it has. The card draws it (ready-card.tsx) and Start sends it with the game (first-move.ts).
+
+type GM = typeof GalleryModule;
+
+export type FirstAsk =
+  /** One person (or a few) who stays, or whose points count, for the first episode. */
+  | { kind: "pick"; n: number; stays: boolean }
+  /** A team anybody can share: how many, how many of them start (0: all of them count), and whether what each has scored so far says anything (not where
+   *  lasting is what scores). */
+  | { kind: "team"; n: number; starts: number; scored: boolean }
+  /** The first of its questions, whole, and how many more wait on the game's page. */
+  | { kind: "question"; id: string; ask: string; answer: "person" | "yesNo" | "overUnder"; line: number | null; more: number; /** Asked once, settled at the end of the season. */ once: boolean };
+
+type Loose = {
+  stages?: unknown;
+  get?: { by?: string; each?: number; own?: string; order?: string; budget?: unknown; across?: unknown };
+  count?: { start?: number; best?: number } | null;
+  score?: { by?: string };
+  ask?: { id?: string; ask?: string; answer?: string; line?: unknown; from?: unknown; each?: unknown; pick?: number; wager?: unknown; asked?: string }[];
+};
+
+/** The first move someone can make alone in this game, or null where it needs the others first (a draft in turns, an auction), is
+ *  dealt, or asks more than a tap (a budget, a ranking). `left`: how many are still in, as far as they've seen. */
+export function firstAsk(gm: GM, spec: Spec, left: number): FirstAsk | null {
+  // In stages, or on a card somebody else fills in each episode: nothing to answer yet.
+  if (Array.isArray(spec.stages) || (spec as { card?: unknown }).card) return null;
+  const s = gm.expand(spec) as Loose;
+  const by = s.get?.by;
+  if (by === "pick") {
+    const n = Math.max(1, s.get?.each ?? 1);
+    return n < left ? { kind: "pick", n, stays: s.score?.by === "survive" } : null;
+  }
+  if (by === "draft") {
+    if (s.get?.own !== "shared" || s.get.budget || s.get.across || (s.get.order && s.get.order !== "blind")) return null;
+    const n = s.get.each ?? 0;
+    return n > 0 && n <= left ? { kind: "team", n, starts: typeof s.count?.start === "number" ? s.count.start : 0, scored: !s.score?.by || s.score.by === "moments" } : null;
+  }
+  const asks = Array.isArray(s.ask) ? s.ask : [];
+  const q = asks[0];
+  if (!q?.id || !q.ask || q.from || q.each || q.wager || (q.pick ?? 1) > 1) return null;
+  if (q.answer !== "person" && q.answer !== "yesNo" && q.answer !== "overUnder") return null;
+  const line = typeof q.line === "number" ? q.line : null;
+  if (q.answer === "overUnder" && line === null) return null;
+  return { kind: "question", id: q.id, ask: q.ask, answer: q.answer, line, more: asks.length - 1, once: q.asked === "once" };
+}
+
+/** The order the kinds come in: one face first, then a team, a guess at the end, and ways to play they may not know. Each asks something
+ *  the ones before it don't (a pool with two lives is a pool's setting). A kind that can't play here is passed over, so a show where
+ *  nobody goes home still opens on a question about its own people. */
+const ORDER = ["pool", "outlast", "seasonpred", "fantasy", "coop", "hat", "most", "bank", "picks", "guillotine", "majority", "sheet", "traitors", "confidence", "host", "cap", "calls"];
+
+/** A draft anybody can join any time: everyone picks from the whole cast, so nobody waits for a turn. The catalog's own draft is each
+ *  person's alone, which needs them all there; a game made by one person before anyone's heard of it opens on this. */
+export function sharedDraft(gm: GM, spec: Spec, base: Base): Spec {
+  const s = gm.expand(spec) as Loose;
+  if (s.get?.by !== "draft" || s.get.own === "shared" || s.get.budget || s.get.across || (s.get.order && s.get.order !== "snake")) return spec;
+  // As many each as the game's own way has it: only an exclusive draft had to be cut to the cast.
+  const each = base.spec ? (gm.expand(base.spec) as Loose).get?.each : null;
+  return { ...spec, get: { ...(s.get as Record<string, unknown>), own: "shared", order: "blind", ...(each ? { each } : {}) } } as Spec;
+}
+
+/** A kind's one line on a show watched at your own pace: by the episode, never the week ("Pick who stays, once an episode."). */
+export const byEpisode = (line: string, ep: string) =>
+  line.replace(/\ba week\b/g, `${/^[aeiou]/i.test(ep) ? "an" : "a"} ${ep}`).replace(/\b(each|every) week\b/g, `$1 ${ep}`).replace(/\bweek's/g, `${ep}'s`);
+
+/** The kinds that need a few episodes to be a game at all: somebody out each time, a price that moves, a run of matchups. */
+export const LONG_KINDS = new Set(["guillotine", "market", "h2h", "coop", "hat", "fantasy", "cap"]);
+
+/** The kinds about who goes home, or who lasts: nothing to say on a show nobody leaves. */
+const LEAVING = new Set(["pool", "outlast", "coop", "hat", "bank", "majority", "sheet", "traitors", "confidence"]);
+
+export interface Ready {
+  base: Base;
+  bots: number;
+}
+
+/** The games to offer already made, best first: what plays here (with computer players where the couch is short of people), the couch's
+ *  own kinds here last. */
+export function readyGames(bases: Base[], verdicts: Map<string, { state: string; bots?: number }>, playing: Set<string>, pg: PageFacts, leaves: boolean, left: number | null): Ready[] {
+  // Two episodes to go or fewer: the end is what's left to guess.
+  const order = left != null && left <= 2 ? [...ORDER].sort((a, b) => Number(b === "seasonpred") - Number(a === "seasonpred")) : ORDER;
+  const byId = new Map(bases.map((b) => [b.id, b]));
+  const out: Ready[] = [];
+  for (const id of order) {
+    const b = byId.get(id);
+    const v = verdicts.get(id);
+    if (!b?.spec || !v || (!leaves && LEAVING.has(id))) continue;
+    if (v.state === "plays") out.push({ base: b, bots: 0 });
+    else if (v.state === "small" && v.bots && (pg.couch ?? 1) + v.bots <= 8) out.push({ base: b, bots: v.bots });
+  }
+  const mine = (r: Ready) => playing.has(r.base.id);
+  return [...out.filter((r) => !mine(r)), ...out.filter(mine)];
+}
+
+/** Why this one, in a few words: how it feels to play, which is how the wall sorts them too (by feel). `couch`: how many of you. */
+export function whyWords(id: string, couch: number, ep: string): string {
+  if (WHY[id]) return WHY[id].replace(/episode/, ep);
+  if (id === "coop") return couch > 1 ? `All ${couch} of you against the show` : "You against the show";
+  return "Another way to play";
+}
+const WHY: Record<string, string> = {
+  pool: "One tap an episode",
+  outlast: "Pick once, then just watch",
+  seasonpred: "Say it now, find out at the end",
+  fantasy: "For people who love numbers",
+  hat: "No choosing at all",
+  most: "One guess, all season to wait",
+  bank: "Bets, never money",
+  picks: "A fresh pick every episode",
+  guillotine: "Somebody goes every episode",
+  majority: "How well do you know your couch?",
+  sheet: "A few quick guesses",
+  traitors: "Two of you have a secret",
+  confidence: "How sure are you?",
+  host: "You ask the questions",
+  cap: "A team on a budget",
+  calls: "Two calls an episode",
+  market: "Trade as you watch",
+  h2h: "You against one of your people each episode",
+};
+
+/** The question on the card, in the show's words: "Who's still aboard after Episode 7?", "Pick your 5", "Who wins?". */
+export function askWords(a: FirstAsk, ep: string, people: string, still: string): string {
+  if (a.kind === "pick") return a.n > 1 ? `Pick ${a.n} for ${ep}` : a.stays ? `Who’s still ${still} after ${ep}?` : `Whose ${ep} will be the best?`;
+  if (a.kind === "team") return a.n === 1 ? `Pick your one` : `Pick your ${a.n} ${people}`;
+  const q = a.ask.replace(/:\s*over or under.*$/i, "");
+  return /[?.!]$/.test(q) ? q : /\?/.test(q) ? `${q}.` : `${q}?`;
+}

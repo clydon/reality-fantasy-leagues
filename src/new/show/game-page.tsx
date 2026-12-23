@@ -1,5 +1,6 @@
 "use client";
 
+import { SendGame } from "../couch/ready/send-it";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { useNow } from "../sports/scores";
 import { goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk } from "./pace-plate";
@@ -512,7 +513,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const leagueReveal =
     week && (week.tone === "behind" || week.tone === "early") && revealEp !== null
       ? {
-          label: paced ? `I've watched ${epName(show.words, revealEp, "short")} · Reveal` : week.tone === "early" ? `Reveal ${epName(show.words, revealEp, "short")}'s early results` : `Reveal ${epName(show.words, revealEp, "short")}`,
+          // (Nothing to reveal in the episodes before your first here.)
+          label: paced ? `I've watched ${epName(show.words, revealEp, "short")}${wg.catchUp && typeof wg.from === "number" && wg.from > revealEp ? "" : " · Reveal"}` : week.tone === "early" ? `Reveal ${epName(show.words, revealEp, "short")}'s early results` : `Reveal ${epName(show.words, revealEp, "short")}`,
           note: paced ? "this game only" : `one reveal for every game you play on ${show.header?.show.name ?? "this show"}`,
           busy: revealing,
           go: () => (paced ? setAsking(moveDue ? "move" : "watched") : airAsk.ask(revealEp)),
@@ -797,11 +799,17 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       )}
       </>
       )}
+      {/* A sport's game with nobody else in it yet: Send it, as a show's has under its move (league-page.tsx). */}
+      {show.header?.show.kind === "sport" && show.couch && !g.solo && !g.over && !g.archived && g.yourRole && g.table.filter((r) => !r.bot).length === 1 && (
+        <div className="px-4 pb-6 pt-4">
+          <SendGame couchId={show.couch.id} leagueId={g.leagueId} show={null} tone="optional" />
+        </div>
+      )}
       {/* Your moves (dock.tsx), as the show's tabs have it: the move opens it on this game. */}
       {show.header && <MovesSheet show={show} seasonId={seasonId} />}
       <DrillSheets drill={drill} g={wg} wg={wg} runs={runs} show={show} seasonId={seasonId} rules={m.rules} />
       {/* The game's options (docs/design-round/settings-one-door.md): its ⋯, the one sign on its bar. Running it is a row here, first, for
-          whoever does (it was a gear beside the ⋯); leaving it, last and red, held. Where you are is the show's, on the show's ⋯. */}
+          whoever does (it was a gear beside the ⋯); then Send it; leaving it, last and red, held. Where you are is the show's, on the show's ⋯. */}
       <OptionsSheet open={menu} onOpenChange={setMenu} name={g.name} line={[g.name !== m.title.name ? m.title.name : null, show.header?.show.name].filter(Boolean).join(" · ")} cover={art ? <ShowArt seasonId={`game-options-${g.leagueId}`} artUrl={art} name={g.name} bare className="size-full" /> : undefined}>
         <div data-game-menu>
           <Rows flat data="game">
@@ -809,6 +817,11 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
             <ValueRow data="rules" icon={BookOpen} title="How it plays" value={`${m.rules.length} rules`} onClick={() => (setMenu(false), drill.open({ kind: "rules" }))} />
             {wg.you && <ValueRow data="sheet" icon={ChartColumn} title="Your weeks" onClick={() => (setMenu(false), drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null }))} />}
           </Rows>
+          {show.couch && !g.solo && !g.archived && !g.over && (
+            <div className="mt-3 empty:hidden">
+              <SendGame couchId={show.couch.id} leagueId={g.leagueId} show={null} tone="optional" />
+            </div>
+          )}
           {show.couch && g.yourRole && !g.solo && !g.archived && (
             <Rows flat data="leave" className="mt-3">
               <ActionRow

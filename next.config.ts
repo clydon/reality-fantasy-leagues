@@ -30,7 +30,7 @@ const NO_MODEL_ROUTES = apiRoutes().filter((r) => !EMBEDS.test(r) && !EMBEDDING_
 // (src/lib/game, some of it TypeScript compiled as it loads, by jiti). Shipped with those routes only.
 // scripts/dev-test/preview-trace-check.js checks a build's trace holds everything a preview loads.
 // The wall's route (src/lib/server/play-wall.ts) starts the same runtime in a process of its own.
-const PREVIEW_ROUTES = ["/api/previews", "/api/preview-live", "/api/preview-live/make", "/api/preview-live/[id]", "/api/preview-live/sweep", "/api/desk/wall"];
+const PREVIEW_ROUTES = ["/api/previews", "/api/preview-live", "/api/preview-live/make", "/api/preview-live/[id]", "/api/preview-live/sweep", "/api/desk/wall", "/api/seasons/[seasonId]/what-ifs"];
 const PREVIEW_FILES = [
   "./tools/gameplay-bench/**/*.{cjs,js,json}",
   "./tools/ui-atlas/**/*.{cjs,js,json}",

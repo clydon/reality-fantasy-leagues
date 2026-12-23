@@ -20,9 +20,13 @@ import { episodesOf } from "../screens/show-space";
 import { bestLineup, finishLine, slotsOf } from "./season-story";
 import { type LeagueRoles, moves as write, nudges, useAfterSave, useNudgeable, useCouchGames, useGameQuestions, type LeagueTwist, type WaiverWeek } from "../data";
 import { JoinStart } from "../couch/join-game";
+import { Arrivals } from "../couch/ready/arrivals";
+import { SendGame } from "../couch/ready/send-it";
+import { useMeMaybe } from "../session";
 import { toast } from "../ui/toast";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
+import { Btn, BtnLink } from "../ui/parts";
 import type { ShowData } from "../screens/show-space";
 import { kickerOf, LEAGUE_STEPS } from "../ui/title-card";
 import { BingoNight, CardResultLine, MyCard } from "./bingo";
@@ -116,6 +120,8 @@ function firstOf(wg: GameView, show: ShowData): { title: string; line: string } 
   const ep = (n: number) => epName(show.words, n, "short");
   // Lane 5, C16: a move of this game's that's open (the strip over this tab draws it) is never "Nothing open".
   if (show.moves.some((m) => m.leagueId === wg.leagueId)) return null;
+  // Joined further on than the game has got to: their first is theirs, once the episodes before it have their results.
+  if (wg.ownPace && typeof wg.from === "number" && wg.from > wg.through) return { title: `You start with ${ep(wg.from)}`, line: wg.catchUp ? `Your first move opens once you've watched ${ep(wg.from - 1)}` : `It opens as soon as the results before it are in` };
   // Round e3b: past the first results (a seat behind, playing together, once every move has locked), never "your first move opens".
   // No explaining (the main session, 2026-12-20): when the next episode is, or nothing more.
   if (wg.through >= 1) return { title: "Nothing open right now", line: show.upNext?.airAt ? `${ep(show.upNext.number)} airs ${when(show.upNext.airAt)}` : "" };
@@ -125,6 +131,7 @@ function firstOf(wg: GameView, show: ShowData): { title: string; line: string } 
 }
 
 export function LeaguePage(p: LeagueProps) {
+  const me = useMeMaybe();
   const { show, wg } = p;
   const gl = glanceOf(wg, { next: show.upNext?.number ?? null, watcher: !!p.watcher });
   const behind = !!p.reveal && (p.week?.tone === "behind" || p.week?.tone === "early");
@@ -193,6 +200,7 @@ export function LeaguePage(p: LeagueProps) {
       {behind && <BehindAlert {...p} gl={gl} />}
       {/* Before the start (part 6: the card folded into the plate, type-intent.md): when it starts and who's in, a door to Who's in. */}
       {lifeCard === "before" && <BeforeLine show={show} wg={wg} onWho={() => setTab("standings")} />}
+      {!p.watcher && !final && !show.solo && <Arrivals leagueId={p.g.leagueId} seats={p.g.table.flatMap((r) => (r.userId && !r.bot ? [{ userId: r.userId, name: r.name }] : []))} me={me?.id ?? null} />}
       {lifeCard === "finale" && (
         <div className="mx-4 mt-3">
           <FinaleCard show={show} wg={wg} gl={gl} />
@@ -238,11 +246,20 @@ export function LeaguePage(p: LeagueProps) {
         {on === "couch" && <CouchTab {...p} gl={gl} />}
         {on === "standings" && (before ? <WhoIsInTab show={show} wg={staged ? p.g : wg} gl={staged ? glanceOf(p.g, { next: show.upNext?.number ?? null, watcher: !!p.watcher }) : gl} stages={staged ? stageStepsOf(show, p.g, stagesOf(show, p.g)) : []} lines={staged ? stageLinesOf(show, stagesOf(show, p.g)) : []} drill={p.drill} /> : p.g.plays.kind === "staged" ? <StagedStandings show={show} g={p.g} drill={p.drill} /> : <StandingsTab {...p} gl={gl} onTab={setTab} />)}
         {on === "castaways" && <CastawaysTab {...p} gl={gl} />}
+        {/* Nobody but you in it yet: the one thing it's short of, under your move (docs/design-round/first-card-shape.md). */}
+        {on === "mine" && !final && !p.watcher && p.g.table.filter((r) => !r.bot).length === 1 && (
+          <div className="mt-4">
+            <SendGame couchId={show.couch?.id ?? null} leagueId={p.g.leagueId} show={kickerShow(show)} tone="optional" />
+          </div>
+        )}
       </div>
       <div className="h-10" />
     </div>
   );
 }
+
+/** "Below Deck 13". */
+const kickerShow = (show: ShowData) => [(show.header?.show.name ?? "").replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, ""), show.header?.seasonNumber].filter(Boolean).join(" ");
 
 // ---------- the header ----------
 
@@ -556,6 +573,8 @@ function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
   const out = Math.max(show.latestAired ?? 0, wg.through + 1);
   const from = wg.through + 1;
   const left = out - wg.through;
+  // Joined from further back than your first episode here: nothing of the game's to see before it.
+  const first = wg.ownPace && wg.catchUp && typeof wg.from === "number" && wg.from > from ? wg.from : null;
   return (
     <div data-behind-alert className="mx-4 mt-2.5 grid gap-2 rounded-[12px] bg-chyron/10 px-3 py-2.5 shadow-[inset_0_0_0_1.5px_var(--chyron-line)]">
       <span>
@@ -564,7 +583,7 @@ function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
         <small className="text-detail text-muted-foreground">
           {/* One short line (BACKLOG 466: two muted clauses sat above the move saying the same thing; "your team" in a game of bets). */}
           {left} to watch ·{" "}
-          {wg.through > 0 ? <>results wait for you</> : <>watch it to see how you did</>} · {reveal.note}
+          {first ? <>you play from {epName(show.words, first, "long")}</> : wg.through > 0 ? <>results wait for you</> : <>watch it to see how you did</>} · {reveal.note}
         </small>
       </span>
       {/* Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): your move for the episode first, while it's still yours (open
@@ -807,6 +826,13 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       <Panel data="first">
         <b className="type-head block">{firstOf(wg, show)!.title}</b>
         {firstOf(wg, show)!.line && <small className="text-detail text-muted-foreground">{firstOf(wg, show)!.line}</small>}
+        {/* Joined from further back: their pick's episodes away, so what there is to do meanwhile (docs/design-round/first-card-shape.md). */}
+        {wg.ownPace && wg.catchUp && typeof wg.from === "number" && wg.from > wg.through && (
+          <span data-meanwhile className="mt-3 grid grid-cols-2 gap-2">
+            <BtnLink href={paths.show(seasonId, "chat")}>Say hello</BtnLink>
+            <Btn onClick={() => p.onTab("standings")}>See who&rsquo;s in</Btn>
+          </span>
+        )}
       </Panel>
     ) : null;
   return (
@@ -919,10 +945,11 @@ function lockWords(p: LeagueProps): string {
   // Out of the playoffs, a lineup still theirs to look at counts for nothing (lane 7 part 12).
   if (wg.done) return "";
   if (wg.revealFirst) return `Reveal ${epName(show.words, wg.revealFirst, "short")} first`;
-  if (wg.late) return "Until you start watching";
-  if (n.ep <= (show.latestAired ?? 0)) return "Until you start watching";
+  const own = n.state === "due" ? "Until you start watching" : "Change it until you start watching";
+  if (wg.late) return own;
+  if (n.ep <= (show.latestAired ?? 0)) return own;
   // At your own pace a move locks when you start watching it, never at airtime (E3, BACKLOG 448: the page said airtime).
-  if (wg.ownPace) return "Until you start watching";
+  if (wg.ownPace) return own;
   return n.locks ? `Locks ${when(n.locks)}` : "";
 }
 
