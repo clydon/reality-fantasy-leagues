@@ -114,8 +114,9 @@ export function homeMark(seat: { playerId: string | null; marked: number | null;
 // would take by what it goes by, the points since the last one (`cut`: cut-stand.ts, lane 7 part 20).
 // 33, on two branches again: those two as one; and who picked whom to win is counted only once that call has locked (`winners`:
 // season-picks.ts), so no kept card says it early.
-// 34: all of it as one (release 5), so a card made by any of them is made again.
-export const CARDS_FORMAT = 34;
+// 34, on two branches once more: all of it as one (release 5), and the redesign's part 21 (a sport's auction), not merged here yet.
+// 35: above both, so a card made by any of them is made again.
+export const CARDS_FORMAT = 35;
 
 /** What made the cards and marks this server makes: the build's hash of the code (scripts/cards-engine.js, put in CARDS_ENGINE by
  *  next.config.ts at the build; under `next dev`, when the server started, so an edit to the engine keeps older cards until a restart).
