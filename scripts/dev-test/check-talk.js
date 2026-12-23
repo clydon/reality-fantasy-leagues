@@ -9,6 +9,8 @@
 //             nothing from after there; a count never above what's reached you; paused, nothing comes; a spoiler tag's words are in
 //             no folded row
 //   off       Off takes Reddit out and leaves the friends; still Off after a reload
+//   room      the talk has its share of the phone (52% at 844, 39% at 667), and keeps enough with a show night's row of glasses where the
+//             cast's strip is, 30 px taller (48% and 35%: rfl-calls' PLAN-show-night.md); who's here is on its edge, one hold button
 //   said      a screen reader is told a friend's message and never one of Reddit's
 //
 //   node scripts/dev-test/watch-along-world.js up --into=44 --friends=3 --tags      (leave it running)
@@ -160,7 +162,7 @@ const drawn = (p) =>
 
   for (const height of args.includes("--game") ? [] : arg("heights", "844,667").split(",").map(Number)) {
     const at = `at ${height}`;
-    if (["loud", "back", "stretch", "spoilers", "finger", "off", "said"].some(on)) {
+    if (["room", "loud", "back", "stretch", "spoilers", "finger", "off", "said"].some(on)) {
       const { b, p, w } = await enter(height);
       const errors = b.errors;
       try {
@@ -188,6 +190,27 @@ const drawn = (p) =>
           check(d.people.every((x) => !(x.tight && x.before === "reddit")), `loud, ${at}: nothing comes between a burst's messages`);
           check(d.counts.reduce((a, c) => a + c, 0) > 1000, `loud, ${at}: the counts are the thread's (${d.counts.join(", ")})`);
           check(d.wide <= 0, `loud, ${at}: nothing wider than the phone`);
+        }
+        if (on("room")) {
+          const share = () => p.evaluate(() => (100 * document.querySelector("[data-talk]").getBoundingClientRect().height) / innerHeight);
+          const now = await share();
+          await p.locator("[data-wa-reference]").evaluate((el) => (el.style.paddingBottom = "30px"));
+          await wait(500);
+          const glasses = await share();
+          await p.screenshot({ path: path.join(OUT, `glasses-${height}.png`) });
+          await p.locator("[data-wa-reference]").evaluate((el) => (el.style.paddingBottom = ""));
+          const [a, c] = height < 700 ? [38, 34] : [51, 47];
+          check(now >= a && glasses >= c, `room, ${at}: the talk has ${now.toFixed(1)}% of the phone, ${glasses.toFixed(1)}% under a row of glasses`);
+          const holds = await p.locator("[data-watch-head] [data-watch-ad], [data-watch-head] [data-watch-pause]").count();
+          check(holds === 1 && (await p.locator("[data-watch-ad]").count()) === 1 && (await p.locator("[data-watch-head][data-wake-lock]").count()) === 1, `room, ${at}: live, one button holds the clock, an ad break; the screen stays on`);
+          await p.locator("[data-talk-here]").click();
+          await wait(400);
+          const friends = await p.locator("[data-talk-friend]").allInnerTexts();
+          await p.screenshot({ path: path.join(OUT, `here-${height}.png`) });
+          check(friends.length === 3, `room, ${at}: who's here, a tap away (${friends.map((x) => x.replace(/\s+/g, " ")).join(" · ")})`);
+          await p.keyboard.press("Escape");
+          await p.mouse.click(200, 90);
+          await wait(300);
         }
         if (on("said")) check([...heard].some(Boolean) && [...heard].filter(Boolean).every((x) => d.people.some((y) => y.words.includes(x.split(": ")[1]))), `said, ${at}: a screen reader hears friends alone (${[...heard].filter(Boolean).join(" · ")})`);
         if (on("spoilers")) {

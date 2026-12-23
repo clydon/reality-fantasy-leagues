@@ -110,7 +110,7 @@ function Face({ p, sc, n, size, onOpen, lift = false, did = null }: { p: Person;
         data-out={out ? (p.out === n ? "tonight" : "1") : undefined}
         onClick={() => onOpen(p.name)}
         aria-label={`${p.name}${out ? (p.out === n ? ", out tonight" : `, out in episode ${p.out}`) : ""}${did ? `, ${did} tonight` : ""}`}
-        className="nd-press flex w-full flex-col items-center gap-[3px] text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
+        className="nd-press relative flex w-full flex-col items-center gap-[3px] text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground"
       >
         <span className={`relative block size-[46px] overflow-hidden rounded-[2px] bg-secondary ${out ? "grayscale" : ""}`}>
           {p.photo ? (
@@ -126,7 +126,8 @@ function Face({ p, sc, n, size, onOpen, lift = false, did = null }: { p: Person;
         <b className={`-mx-[3px] block min-h-[16px] w-[56px] font-semibold leading-[16px] ${out ? "text-muted-foreground" : ""}`}>
           <FitLine two sizes={[12.5, 11.5, 10.5, 9.5]}>{first}</FitLine>
         </b>
-        <span className="-mx-[3px] flex h-[14px] w-[56px] items-center justify-center">
+        {/* Tonight's word, on the foot of their face: a strip of its own under the names was empty most of the night. */}
+        <span className="absolute inset-x-0 top-8 flex h-[14px] items-center justify-center [&>*]:rounded-[2px] [&>*]:bg-card [&>*]:px-1 [&>*]:leading-[14px]">
           {p.out === n ? (
             <b data-cast-ep className="out-wipe text-[10.5px] font-extrabold uppercase tracking-[0.06em] text-live">Out</b>
           ) : out ? (

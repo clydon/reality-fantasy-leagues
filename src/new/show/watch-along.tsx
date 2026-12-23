@@ -4,7 +4,7 @@ import { called } from "@/lib/game/cast-name.js";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronRight, Lock, Pause, Play, Plus, Send, Tv, Undo2, Users, X, Zap, type LucideIcon } from "lucide-react";
+import { ChevronRight, Lock, Pause, Play, Plus, Send, Tv, Undo2, Users, X, type LucideIcon } from "lucide-react";
 import {
   adoptClock,
   airedWithAds,
@@ -92,6 +92,7 @@ import { ChatCallLine, ChatNote, RedditThreads, Seam, useStopLayout, useStops, t
 import { useAmount } from "../ui/reddit-panel";
 import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
 import { Talk, type TalkLine } from "../ui/talk";
+import { Here, type InIt } from "../ui/here";
 import { REDDIT_DELAY } from "@/lib/sports/reddit-delay";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { NightNext, NightStart } from "@/lib/server/night";
@@ -179,8 +180,6 @@ const wallClock = () => Date.now();
 const POLL_MS = 5000;
 const NO_COMMENTS: RedditComment[] = [];
 const NO_SUBS: string[] = [];
-/** Catch up is offered once someone's this far ahead of you. */
-const CATCH_UP_MS = 5000;
 
 // ---------- Tonight's card ----------
 
@@ -308,8 +307,8 @@ function carryClock(s: Saved): Clock | null {
 type Mode = "stream" | "live";
 
 /** How far back the pacer looks when you open or jump: past the whole minute the history stops at (useRedditHistory), so nothing
- *  between it and your moment is skipped. */
-const REDDIT_CATCH_UP = 75_000;
+ *  between it and your moment is skipped, however slow the first read was. */
+const REDDIT_CATCH_UP = 150_000;
 
 /** Whether your copy of this season has the ads, kept on this phone: you watch a show the same way each week. `lengths`: an
  *  episode's length as your player has it (ms), typed; without one it's guessed. */
@@ -404,6 +403,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   // poll's `rv` keeps them: nothing new while their version holds), where Score it is open, and the reactions you haven't seen.
   const [sc, setSc] = useState<ScoreIt | null>(null);
   const [scTried, setScTried] = useState(0);
+  // The first answer about it is in: until then its place is held, and after it a show with nothing to score has none.
+  const [scAsked, setScAsked] = useState(false);
   const [results, setResults] = useState<LiveSeen[]>([]);
   const [games, setGames] = useState<LiveGames | null>(null);
   // The overview's chips: each game's change for 8 s (watch-overview.tsx).
@@ -1137,8 +1138,13 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     }
     let live = true;
     scoreApi.shapes(seasonId, couchId, n).then(
-      (x) => live && setSc(x),
+      (x) => {
+        if (!live) return;
+        setSc(x);
+        setScAsked(true);
+      },
       () => {
+        if (live) setScAsked(true);
         const t = setTimeout(() => live && setScTried((k) => k + 1), 60_000);
         return () => clearTimeout(t);
       }
@@ -1467,20 +1473,24 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             ? "Just you on this couch so far: what you say waits for whoever joins"
             : "Just you here: what you say stays yours"
           : null;
+  /** What you say goes to nobody else here. */
+  const toYourself = !couchId || (!!info && (info.you.private || !info.you.following));
   const pct = (ms: number) => `${Math.min(100, (ms / runtimeMs) * 100)}%`;
-  // Who else is on it, each where their clock has got to since it was read; the one furthest ahead leads the line. Together, the
-  // people in it are with you (they're on its clock): the line names them, and the marks are everyone else's.
+  // Who else is on it, each where their clock has got to since it was read; said on the talk's edge. Together, the people in it
+  // are with you (they're on its clock).
   const inIt = new Set((tg?.people ?? []).map((p) => p.userId));
   const others = phase === "start" ? [] : watchers.list.filter((w) => !together || !inIt.has(w.userId)).map((w) => ({ ...w, pos: watcherAt(w, Math.max(0, now - watchers.at)) }));
-  const lead = others.length ? others.reduce((a, b) => (b.pos > a.pos ? b : a)) : null;
-  const gap = lead ? lead.pos - pos : 0;
-  const nearLine = lead
-    ? `${nowLine(others.map((o) => o.name))} · ${others.length > 1 ? `${lead.name} ` : ""}${lead.ad ? "in an ad break" : `${lead.running ? "" : "paused, "}${offsetText(gap)}`}`
-    : null;
-  const catchUp = lead && gap > CATCH_UP_MS && !together ? lead : null;
   // Together: who's here with you, and what the last change to the clock says (a pause or an ad break stays until it's undone).
   const here = (tg?.people ?? []).filter((p) => p.here && p.userId !== me).map((p) => p.name);
   const nightIn = (night?.in ?? []).filter((p) => p.userId !== me).map((p) => p.name);
+  const inHere: InIt[] = [
+    ...(tg?.people ?? []).filter((p) => p.here && p.userId !== me).map((p): InIt => ({ id: p.userId, name: p.name, where: "with you", state: "with" })),
+    ...others.map((o): InIt => {
+      const apart = o.pos - pos;
+      const state = o.ad ? "ad" : !o.running ? "paused" : Math.abs(apart) > 3000 ? "apart" : "with";
+      return { id: o.userId, name: o.name, state, where: o.ad ? "in an ad break" : state === "paused" ? `paused at ${runtimeText(o.pos)}` : offsetText(apart), ahead: together ? 0 : apart };
+    }),
+  ];
   const withLine = here.length ? namesLine(here) : nightIn.length ? namesLine(nightIn) : "";
   const hold = tg?.change && (paused || ad) && (tg.change.what === "pause" || tg.change.what === "ad") ? tg.change : null;
   const holdLine = hold ? changeLine({ what: hold.what, by: hold.by, mine: hold.userId === me, at: pos }) : null;
@@ -1779,8 +1789,11 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       {/* The top (Round 2b): the episode and one word for the clock you're on, the clock as a chip you fix, and pause. */}
       <header
         data-watch-head
+        // The screen's held on for as long as it's open: said to nobody (it always is), read by the checks.
+        data-wake-lock={held || undefined}
         style={{ background: `linear-gradient(90deg, ${colourField(showColour, "rest")} 0%, color-mix(in oklab, ${colourField(showColour, "rest")} 45%, transparent) 38%, transparent 72%)` }}
-        className={`grid items-center px-4 pb-2 pt-2.5 ${mode === "live" && !together ? "grid-cols-[44px_1fr_auto_44px_44px] gap-2" : "grid-cols-[44px_1fr_auto_44px] gap-2.5"}`}>
+        className="grid grid-cols-[44px_1fr_auto_44px] items-center gap-2.5 px-4 pb-2 pt-2.5"
+      >
         <button type="button" aria-label="Close" onClick={close} className="grid size-11 place-items-center rounded-[3px] bg-card">
           <X className="size-5" aria-hidden />
         </button>
@@ -1792,11 +1805,6 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             <i className={`size-2 flex-none rounded-full ${ad || paused || counting ? "bg-muted-foreground" : mode === "live" || together ? "bg-live" : "bg-good"}`} aria-hidden />
             {stateWord}
             {together && withLine ? <span className="font-medium text-muted-foreground"> · {withLine}</span> : null}
-            {held && (
-              <span data-wake-lock title="Screen stays on" aria-label="Screen stays on" className="ml-1 inline-flex flex-none items-center text-muted-foreground">
-                <Zap className="size-3" aria-hidden />
-              </span>
-            )}
           </small>
         </div>
         <button
@@ -1810,18 +1818,25 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         >
           {preAir ? hourOf(clock.since!) : counting ? Math.ceil((clock.since! - now) / 1000) : runtimeText(pos)}
         </button>
-        {mode === "live" && !together && (
-          <button type="button" data-watch-ad aria-pressed={ad} onClick={adBreak} aria-label={ad ? "Back to the show" : "Ad break"} className={`grid size-11 place-items-center rounded-[3px] ${ad ? "chosen" : "outline-1 -outline-offset-1 outline-border"}`}>
-            <Tv className="size-5" aria-hidden />
+        {/* One button to hold the clock: an ad break on live TV, pause on your own clock (the other's in the clock's sheet), and the way back
+            from either. */}
+        {mode === "live" && !together && !paused ? (
+          <button type="button" data-watch-ad onClick={adBreak} disabled={counting} className="type-caption grid size-11 place-items-center rounded-[3px] text-center text-detail leading-[13px] outline-1 -outline-offset-1 outline-border disabled:opacity-50">
+            <span>
+              Ad
+              <br />
+              break
+            </span>
           </button>
-        )}
+        ) : (
           <button type="button" data-watch-pause onClick={ad && redditLive ? adBreak : pause} disabled={counting} aria-label={paused || ad ? `Resume${together ? " for everyone" : ""}` : `Pause${together ? " for everyone" : ""}`} className="grid size-11 place-items-center rounded-[3px] outline-1 -outline-offset-1 outline-border disabled:opacity-50">
             {paused || ad ? <Play className="size-5" aria-hidden /> : <Pause className="size-5" aria-hidden />}
           </button>
+        )}
       </header>
 
       {/* The bar: how far in, and tonight's results where they happened (yours, the couch's, and covered ones). */}
-      <div className={overviewOn ? "mx-4 mt-1 flex h-8 flex-none items-center gap-3" : "contents"}>
+      <div className={overviewOn ? "mx-4 flex h-8 flex-none items-center gap-3" : "contents"}>
       <div className={`relative h-4 ${overviewOn ? "min-w-0 flex-1" : "mx-4 mt-3"}`} aria-hidden data-watch-bar>
         <span className="absolute inset-x-0 top-[7px] h-[3px] rounded-sm bg-card" />
         <span className="absolute left-0 top-[7px] h-[3px] rounded-sm bg-edge" style={{ width: pct(pos) }} />
@@ -1857,34 +1872,6 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
           )}
         </div>
       )}
-      {together && phase === "on" && (
-        <div data-watch-together={here.length} className="mx-4 mt-1 flex min-h-8 items-center gap-2 text-detail text-muted-foreground">
-          <Users className="size-3.5 flex-none text-good" aria-hidden />
-          <span className="min-w-0 flex-1 truncate">
-            {here.length ? `${namesLine(here)} ${here.length === 1 ? "is" : "are"} here` : `Just you so far${nightIn.length ? ` · ${namesLine(nightIn)} ${nightIn.length === 1 ? "is" : "are"} in` : ""}`}
-          </span>
-        </div>
-      )}
-      {nearLine && (
-        <div data-watch-near className="mx-4 mt-1 flex min-h-8 items-center gap-2 text-detail text-muted-foreground">
-          <i className="size-[7px] flex-none animate-pulse rounded-full bg-good" aria-hidden />
-          <span className="min-w-0 flex-1">{nearLine}</span>
-          {catchUp && (
-            <button
-              type="button"
-              data-watch-catch-up={catchUp.name}
-              onClick={() => {
-                jump({ toMs: catchUp.pos });
-                toast(`Caught up with ${catchUp.name}`);
-              }}
-              className="-my-1 h-8 flex-none rounded-[3px] px-2.5 text-detail font-bold text-good outline-1 -outline-offset-1 outline-good/50"
-            >
-              Catch up
-            </button>
-          )}
-        </div>
-      )}
-
       {/* The split (W1; the overview round, wa-overview-shape.md): on top the overview, pinned (Yours, then the cast rail), at its own
           height so the seam never cuts a row; the deeper parts (a waiting call, the games' cards, Tonight, the cast card) scroll under it
           once the split's open; the chat under the seam with about two thirds of the phone. */}
@@ -1897,7 +1884,10 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
         {overviewOn && (
           <div ref={overRef} data-wa-overview className="sticky top-0 z-[3] flex flex-col gap-1.5 bg-background pb-1.5 before:absolute before:inset-x-0 before:-top-4 before:h-4 before:bg-background">
             {/* Its ground reaches up over the pane's top padding (lane 7 part 4: a card's words showed through above the chips). */}
-            {lensIds.length > 0 && (
+            {/* What isn't read yet holds its place, without a word, so nothing on the screen changes what it is (Bingo stood alone where your
+                games would be). */}
+            {!info && <div aria-busy data-wa-waiting="yours" className="mx-4 h-[107px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />}
+            {!!info && lensIds.length > 0 && (
               <YoursPanel
                 rowRef={rowRef}
                 chips={<GameChips games={gamesShown} calls={yourCalls.length ? { right: callsDecided.filter((c) => c.decision!.answer === c.yours).length, decided: callsDecided.length } : null} bingo={bingoChip} chosen={chosen} onChoose={setLens} fresh={chipChanges.fresh} waiting={!!waiting} />}
@@ -1919,8 +1909,12 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
                 said={chipChanges.line}
               />
             )}
+            {/* The reference's place (wa-overview-shape.md): the cast's strip here, a game's field on its own view. As tall as what's in it: the
+                split measures it (useStopLayout), so a show night's row of glasses, 30 px taller, takes its room from the talk and from
+                nothing else (check-talk.js --only=room). */}
+            {!sc && !scAsked && <div aria-busy data-wa-waiting="cast" className="mx-4 h-[82px] animate-pulse rounded-[4px] bg-card motion-reduce:animate-none" />}
             {sc && (
-              <div className="mx-4">
+              <div data-wa-reference className="mx-4">
                 <CastRail sc={sc} results={shown} n={n} onOpen={(name) => drill.open({ kind: "cast", name })} onCard={() => lookInto("stack", "cast")} />
               </div>
             )}
@@ -2000,11 +1994,15 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             }}
             panel={<RedditThreads threads={reddit?.threads ?? []} pick={redditPick} />}
             left={
-              scopeLine && (
-                <small data-watch-scope className="line-clamp-2 min-w-0 text-detail leading-tight text-muted-foreground">
-                  {scopeLine}
-                </small>
-              )
+              <Here
+                here={inHere}
+                note={scopeLine}
+                alone={scopeLine ?? (!watchers.at && !tg ? null : together && nightIn.length ? `Just you so far · ${namesLine(nightIn)} ${nightIn.length === 1 ? "is" : "are"} in` : "Just you so far")}
+                onCatchUp={(h) => {
+                  jump({ toMs: pos + (h.ahead ?? 0) });
+                  toast(`Caught up with ${h.name}`);
+                }}
+              />
             }
             before={
               histFilling && (
@@ -2095,6 +2093,8 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             }}
             waiting={calls ? waitingOf(calls.calls).length : 0}
           />
+        ) : !scAsked ? (
+          <i aria-hidden data-wa-waiting="score" className="h-[43px] w-[95px] flex-none rounded-[10px] bg-card" />
         ) : null}
         <span className="flex h-11 min-w-0 flex-1 items-center gap-1 rounded-full bg-card pl-4 pr-1.5 focus-within:outline-1 focus-within:outline-foreground">
           <input
@@ -2103,7 +2103,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             maxLength={TEXT_MAX}
             onChange={(e) => setText(e.target.value)}
             disabled={phase !== "on"}
-            placeholder={`Chat at ${runtimeText(pos)}…`}
+            placeholder={toYourself ? "Say something…" : "Tell your friends…"}
             aria-label="Chat at this moment"
             enterKeyHint="send"
             className="h-full min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-muted-foreground disabled:opacity-60"
@@ -2118,6 +2118,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             </button>
           )}
         </span>
+        {!sc && !scAsked && !preAir && <i aria-hidden className="size-11 flex-none rounded-full bg-card" />}
         {sc && !preAir && (
           <GameButton
             bar

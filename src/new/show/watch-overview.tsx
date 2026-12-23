@@ -1022,7 +1022,7 @@ export function YoursRow({
   const nextSaid = sheetOn && /^You said /.test(kicker) ? kicker.replace(/^You said (.+) goes next$/, "you said $1 next") : null;
   if (game?.call && game.life?.state !== "end" && game.life?.state !== "archived") kicker = [`Your pick to win: ${called(game.call.name)} · ${game.call.out ? "out" : "still in"}`, nextSaid ?? (game.life ? null : game.lead.fact)].filter(Boolean).join(" · ");
   return (
-    <div data-wa-row={bingo ? "bingo" : calls ? "calls" : (game?.leagueId ?? "")} role="tabpanel" aria-label={kicker} className="relative flex h-[52px] items-stretch">
+    <div data-wa-row={bingo ? "bingo" : calls ? "calls" : (game?.leagueId ?? "")} role="tabpanel" aria-label={kicker} className={`relative flex items-stretch ${people.length ? "h-[58px]" : "h-10"}`}>
       <div className="flex min-w-0 flex-1 flex-col justify-center pl-3">
         {/* A part that doesn't fit goes whole, from the end (it wraps under the line, out of sight); a word is never cut in two. */}
         <small className="flex h-[15px] min-w-0 flex-wrap items-center overflow-hidden text-detail font-medium leading-[15px] text-muted-foreground">

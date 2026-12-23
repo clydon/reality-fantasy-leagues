@@ -1056,7 +1056,6 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
           }}
           paused={sync}
           stamp={(at) => gameTimeAt(league, game.plays, at)}
-          where={started && !atEnd ? here : null}
           over={atEnd}
           mid={mid}
           tally={atEnd && mid.up?.phase !== "tally" && mid.up?.phase !== "result" ? night : []}
@@ -2103,8 +2102,6 @@ function LiveChat(p: {
   /** Setting where you are: nothing new comes, and the chat's out of sight (it could be ahead of your screen). */
   paused: boolean;
   stamp: (at: number) => string | null;
-  /** Where the game is at your moment ("Q2 12:30"), for the input's words. */
-  where: string | null;
   /** The game's over at your moment (the empty chat says so). */
   over: boolean;
   above?: React.ReactNode;
@@ -2279,23 +2276,23 @@ function LiveChat(p: {
           e.preventDefault();
           void send();
         }}
-        className="relative z-20 grid flex-none grid-cols-[1fr_44px_44px] items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2"
+        className="relative z-20 grid flex-none grid-cols-[1fr_44px] items-center gap-2 border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+12px)] pt-2"
       >
         <input
           data-sport-chat-input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           disabled={!p.couchId}
-          placeholder={!p.couchId ? "Chat's for a couch's games" : p.where ? `Chat at ${p.where}…` : "Chat about the game…"}
+          placeholder={!p.couchId ? "Chat's for a couch's games" : "Tell your friends…"}
           maxLength={500}
           aria-label="Chat"
           className="h-11 min-w-0 rounded-full bg-card px-4 text-body outline-none placeholder:text-muted-foreground focus:outline-1 focus:outline-foreground disabled:opacity-60"
         />
         {/* Make a game at your moment (docs/PLAN-make-a-game.md step 4: the live view's door; its calls come with step 5). */}
-        <button type="button" data-live-calls data-make-door={p.event} aria-label="Make a game on this" onClick={() => openMakeGame({ league: p.league, event: p.event })} className="nd-press grid size-11 place-items-center rounded-full bg-card text-foreground">
+        <button type="button" hidden={!!draft.trim()} data-live-calls data-make-door={p.event} aria-label="Make a game on this" onClick={() => openMakeGame({ league: p.league, event: p.event })} className="nd-press grid size-11 place-items-center rounded-full bg-card text-foreground">
           <Gamepad2 className="size-[22px]" aria-hidden />
         </button>
-        <button type="submit" data-sport-chat-send aria-label="Send" disabled={!draft.trim() || busy || !p.couchId} className="grid size-11 place-items-center rounded-full bg-plate text-plate-foreground disabled:bg-card disabled:text-muted-foreground">
+        <button type="submit" hidden={!draft.trim()} data-sport-chat-send aria-label="Send" disabled={!draft.trim() || busy || !p.couchId} className="grid size-11 place-items-center rounded-full bg-plate text-plate-foreground disabled:bg-card disabled:text-muted-foreground">
           <Send className="size-5" aria-hidden />
         </button>
       </form>

@@ -723,7 +723,7 @@ export function SportsYoursRow({ id, kicker, answers, league, waiting, door, onD
     ...answers.map((a) => <AnswerChip key={a.key} a={a} league={league} onOpen={() => onOpen(a)} />),
   ];
   return (
-    <div data-wa-row={id} role="tabpanel" aria-label={kicker} className="relative flex h-[52px] items-stretch">
+    <div data-wa-row={id} role="tabpanel" aria-label={kicker} className={`relative flex items-stretch ${items.length ? "h-[58px]" : "h-10"}`}>
       <div className="flex min-w-0 flex-1 flex-col justify-center pl-3">
         {/* A fact, so sentence case as the show row's kicker (lane 7 part 5: caps are for a short label only; DESIGN.md's type roles). */}
         <small className="block truncate text-detail font-medium leading-none text-muted-foreground">{kicker.charAt(0).toUpperCase() + kicker.slice(1)}</small>

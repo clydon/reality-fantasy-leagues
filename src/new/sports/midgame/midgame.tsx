@@ -451,7 +451,7 @@ export function MidRow({ mid, sides, league, callsOn, more, onDoor, onAsk, onCar
     );
   }
   return (
-    <div data-wa-row="calls" data-mid-row={key} role="tabpanel" aria-label="Your calls" className="relative flex h-[52px] items-center overflow-hidden pl-3">
+    <div data-wa-row="calls" data-mid-row={key} role="tabpanel" aria-label="Your calls" className="relative flex h-[58px] items-center overflow-hidden pl-3">
       <div key={key} className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch motion-safe:animate-[count-roll_.42s_cubic-bezier(.16,1,.3,1)_both]">
         {body}
       </div>
