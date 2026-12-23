@@ -84,7 +84,7 @@ async function main() {
           await p.locator("[data-sport-chat-input]").waitFor({ timeout: 90000 });
         },
         shot: async (name) => (await p.waitForTimeout(500), await p.screenshot({ path: path.join(OUT, `${name}.png`) }), console.log(`   ${name}`)),
-        calls: () => p.locator('[data-wa-chip="calls"]').click({ timeout: 5000 }).catch(() => console.log("   no Calls chip")),
+        calls: () => p.locator('[data-wa-chip="calls"]:not([aria-selected="true"])').click({ timeout: 5000 }).catch(() => console.log("   no Calls chip")),
         wait: (sel, timeout = 45000) => p.locator(sel).first().waitFor({ timeout }).catch(() => console.log(`   never came: ${sel}`)),
       };
     };

@@ -1,7 +1,7 @@
 "use client";
 
 import { called } from "@/lib/game/cast-name.js";
-import { chipWord, hiddenPast } from "@/lib/game/chip-word";
+import { chipWord } from "@/lib/game/chip-word";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronRight, Plus, X } from "lucide-react";
 import { fullLines } from "@/lib/game/bingo";
@@ -90,29 +90,39 @@ const chipName = (name: string): string => (name.includes(" · ") ? name.split("
  *  names", never a first word: "CALLED" or "LONG" said nothing), a matchup's game by its kind (`chipName`). The chip is sized to it,
  *  so it never cuts. `square`: the game's colour before the name. `wrap`: a narrow column (the champion plate's) takes the name on two
  *  lines, centred. */
-export function Tag({ id, name, on = false, square = false, wrap = false }: { id: string; name: string; on?: boolean; square?: boolean; wrap?: boolean }) {
+export function Tag({ id, name, on = false, square = false, wrap = false, cut = false }: { id: string; name: string; on?: boolean; square?: boolean; wrap?: boolean; /** On a chip, where a long name is cut before the row is. */ cut?: boolean }) {
   const { color } = gameMark(id, name);
   return (
-    <span aria-hidden className="flex min-w-0 max-w-full items-center justify-center gap-1 px-0.5">
+    <span aria-hidden className={`flex min-w-0 max-w-full items-center justify-center gap-1 ${cut ? "" : "px-0.5"}`}>
       {square && <i className="size-[7px] flex-none rounded-[1px]" style={{ background: color }} />}
-      <span className={`type-caption min-w-0 text-badge ${wrap ? "text-center leading-[1.05]" : "whitespace-nowrap"} ${on ? "text-foreground" : "text-muted-foreground"}`}>{chipName(name)}</span>
+      <span className={`type-caption min-w-0 text-badge ${wrap ? "text-center leading-[1.05]" : cut ? "truncate" : "whitespace-nowrap"} ${on ? "text-foreground" : "text-muted-foreground"}`}>{chipName(name)}</span>
     </span>
   );
 }
 
-/** About how wide a chip is with its whole name (condensed caps at 11 px, about 5.6 px a letter, plus its padding; at least 60 px): a name
- *  of several words takes two lines, so three or four games fit beside the shelf's own doors. */
-const chipWidth = (name: string) => {
-  const words = chipName(name).split(" ");
-  const longest = Math.max(...words.map((w) => w.length));
-  const half = Math.min(...words.map((_, i) => Math.max(words.slice(0, i).join(" ").length, words.slice(i).join(" ").length)));
-  return Math.max(60, Math.round(Math.max(longest, half) * 5.6 + 27));
-};
+/** About how wide a chip is with its whole name on one line (condensed caps at 11 px, about 4.8 px a letter, plus its padding):
+ *  never narrower than its place ("TIED 2ND"), and past the widest a long name is cut at a word's room, never the row. */
+const chipWidth = (name: string) => Math.min(118, Math.max(58, Math.round(chipName(name).length * 4.8 + 13)));
+/** The cell for the games there's no room for: "+2" under GAMES. */
+const MORE_W = 46;
+/** Your games in turns of what fits whole, each turn with its MORE cell where there's more than one. */
+function turnsOf(games: Game[], room: number): Game[][] {
+  const w = games.map((g) => chipWidth(g.name));
+  if (w.reduce((a, x) => a + x, 0) <= room) return [games];
+  const turns: Game[][] = [];
+  for (let i = 0; i < games.length; ) {
+    let [n, used] = [1, w[i]];
+    while (i + n < games.length && used + w[i + n] <= room - MORE_W) used += w[i + n++];
+    turns.push(games.slice(i, i + n));
+    i += n;
+  }
+  return turns;
+}
 
 /**
  * Row 1: your games as chips, one connected strip (a tablist): the game's tag over your place, the chosen one lifted. One game is
  * one wide chip with its whole name. The Calls chip is pinned at the end (your right calls tonight, the needs-you dot while one waits
- * on you). Past what fits at 44 px a chip, the games scroll under a fade; Calls stays put. A change: the place rolls, "+1.5" rises beside it,
+ * on you). What doesn't fit whole is behind one cell ("+2", GAMES), which brings the next ones in: nothing's ever half there. A change: the place rolls, "+1.5" rises beside it,
  * a green rule along the chip's foot for 8 s. They're the shelf's doors (ui/shelf.tsx): the one that's open is lifted, none while it's
  * closed, and `doors` are the others pinned after your games (Tonight, the cast).
  */
@@ -164,38 +174,29 @@ export function GameChips({
   }
   const unseen = new Set(dots.ids);
   const box = useRef<HTMLDivElement>(null);
-  // The chosen chip in view on open (at 8 games the strip scrolls).
-  useEffect(() => {
-    box.current?.querySelector<HTMLElement>("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, []);
-  // Past the strip's room, how many games sit beyond its right edge (the main session, 2026-12-21: the next tab showed as a lone
-  // colour square under the fade, never read as a tab): "+2" over the fade says it, and a tap scrolls them in.
-  const [more, setMore] = useState(0);
+  // How much room your games have: the row's, less what's pinned after them.
+  const [width, setWidth] = useState(358);
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const count = () => setMore(hiddenRight(el));
-    count();
-    const ro = new ResizeObserver(count);
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
     ro.observe(el);
-    el.addEventListener("scroll", count, { passive: true });
-    return () => {
-      ro.disconnect();
-      el.removeEventListener("scroll", count);
-    };
-  }, [games.length]);
-  // Once the count is up, the chosen chip clear of it (its scroll padding).
-  const counted = more > 0;
-  useEffect(() => {
-    if (counted) box.current?.querySelector<HTMLElement>("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [counted]);
+    return () => ro.disconnect();
+  }, []);
+  const turns = turnsOf(games, width - (calls ? (callsWide ? 76 : 56) : 0) - doors.reduce((t, d) => t + (d.width ?? DOOR_W), 0));
+  const turnOf = (id: string | null) => Math.max(0, turns.findIndex((t) => t.some((g) => g.leagueId === id)));
+  // The turn with the open one in it, till you ask for the rest; opening another takes you to its own.
+  const [turn, setTurn] = useState<{ at: number; chosen: string | null }>(() => ({ at: turnOf(chosen), chosen }));
+  if (turn.chosen !== chosen) setTurn({ at: games.some((g) => g.leagueId === chosen) ? turnOf(chosen) : turn.at, chosen });
+  const here = turns[turn.at % Math.max(1, turns.length)] ?? [];
+  const others = games.filter((g) => !here.includes(g));
   const key = (e: React.KeyboardEvent) => {
     const at = ids.indexOf(chosen ?? "");
     const to = e.key === "ArrowRight" ? at + 1 : e.key === "ArrowLeft" ? at - 1 : e.key === "Home" ? 0 : e.key === "End" ? ids.length - 1 : null;
     if (to == null || to < 0 || to >= ids.length) return;
     e.preventDefault();
     onChoose(ids[to]);
-    requestAnimationFrame(() => box.current?.parentElement?.querySelector<HTMLElement>(`[data-wa-chip="${CSS.escape(ids[to])}"]`)?.focus());
+    requestAnimationFrame(() => box.current?.querySelector<HTMLElement>(`[data-wa-chip="${CSS.escape(ids[to])}"]`)?.focus());
   };
   const wide = games.length === 1;
   const chip = (g: Game) => {
@@ -260,39 +261,35 @@ export function GameChips({
         aria-label={label}
         onClick={() => onChoose(g.leagueId)}
         style={{ flexBasis: chipWidth(g.name) }}
-        className={`nd-press relative flex h-12 flex-1 shrink-0 snap-start flex-col items-center justify-center gap-[3px] px-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${on ? "chosen" : ""}`}
+        className={`nd-press relative flex h-12 min-w-0 flex-1 flex-col items-center justify-center gap-[3px] px-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${on ? "chosen" : ""}`}
       >
-        <Tag id={g.leagueId} name={g.name} on={on} square wrap />
-        {numeral}
+        <Tag id={g.leagueId} name={g.name} on={on} cut />
+        <span className="flex h-5 items-center">{numeral}</span>
         {rise}
         {foot}
       </button>
     );
   };
-  // Each chip its whole name's width, at least 72 px; few fill the row. Past what fits, the next chip peeks under a 24 px fade, so the
-  // row plainly scrolls (the user: sideways only where plain to see).
   const callsOn = chosen === "calls";
-  const over = games.reduce((w, g) => w + chipWidth(g.name), 0) + (calls ? 56 : 0) + doors.length * DOOR_W > 358;
   return (
-    <div className="flex min-w-0" role={wide && !pinned ? undefined : "tablist"} aria-label="Your games" onKeyDown={key}>
-      {games.length > 0 && <div
-        ref={box}
-        data-wa-chips={games.length}
-        className={`${callsFill && !games.length ? "hidden" : "flex"} min-w-0 flex-1 snap-x overflow-x-auto overscroll-x-contain ${more ? "scroll-pr-9" : ""} [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*+*]:border-l [&>*+*]:border-border`}
-        style={over ? { maskImage: "linear-gradient(to right, #000 calc(100% - 24px), transparent)", WebkitMaskImage: "linear-gradient(to right, #000 calc(100% - 24px), transparent)" } : undefined}
-      >
-        {games.map(chip)}
-      </div>}
-      {games.length > 0 && more > 0 && (
+    <div ref={box} className="flex min-w-0" role={wide && !pinned ? undefined : "tablist"} aria-label="Your games" onKeyDown={key}>
+      {games.length > 0 && (
+        <div key={turn.at} data-wa-chips={games.length} className={`flex min-w-0 flex-1 [&>*+*]:border-l [&>*+*]:border-border ${turns.length > 1 ? "motion-safe:animate-[chat-in_.2s_cubic-bezier(.16,1,.3,1)_both] [--rise:0px]" : ""}`}>
+          {here.map(chip)}
+        </div>
+      )}
+      {others.length > 0 && (
         <button
           type="button"
-          tabIndex={-1}
-          aria-hidden
-          data-wa-more={more}
-          onClick={() => box.current?.scrollBy({ left: box.current.clientWidth * 0.8, behavior: "smooth" })}
-          className="nd-press relative -ml-9 flex h-12 w-9 flex-none items-center justify-end bg-gradient-to-r from-transparent via-card via-45% to-card pr-1.5"
+          data-wa-more={others.length}
+          aria-label={`${others.length} more ${others.length === 1 ? "game" : "games"}: ${others.map((g) => g.name).join(", ")}`}
+          onClick={() => setTurn({ at: (turn.at + 1) % turns.length, chosen })}
+          style={{ width: MORE_W }}
+          className="nd-press relative flex h-12 flex-none flex-col items-center justify-center gap-[3px] border-l border-border focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
         >
-          <b className="type-num text-badge font-bold text-muted-foreground">+{more}</b>
+          <small className="type-caption text-badge text-muted-foreground">{others.length === 1 ? "Game" : "Games"}</small>
+          <b className="type-num flex h-5 items-center text-num leading-none text-muted-foreground">+{others.length}</b>
+          {others.some((g) => unseen.has(g.leagueId)) && <i aria-hidden data-wa-unseen className="absolute right-1 top-1 size-1.5 rounded-full bg-good" />}
         </button>
       )}
       {calls && callsBet ? (
@@ -329,8 +326,8 @@ export function GameChips({
 
 /** One of the shelf's other doors: its word over what it has to say (`value`), a dot while something there waits on you. `news` changes when
  *  something in it does: the value rolls, and a door that isn't open keeps the quiet dot till it is. */
-export type ShelfDoor = { id: string; label: string; value: React.ReactNode; aria: string; news: string; waiting?: boolean };
-const DOOR_W = 60;
+export type ShelfDoor = { id: string; label: string; value: React.ReactNode; aria: string; news: string; waiting?: boolean; width?: number };
+const DOOR_W = 58;
 function DoorChip({ door, on, tab, fill, onChoose }: { door: ShelfDoor; on: boolean; tab: boolean; fill: boolean; onChoose: () => void }) {
   const [was, setWas] = useState({ news: door.news, on, dot: false, moved: false });
   if (was.news !== door.news || was.on !== on) setWas({ news: door.news, on, dot: !on && (was.dot || was.news !== door.news), moved: was.moved || was.news !== door.news });
@@ -343,11 +340,11 @@ function DoorChip({ door, on, tab, fill, onChoose }: { door: ShelfDoor; on: bool
       data-wa-chip={door.id}
       aria-label={`${door.aria}${was.dot ? ", new" : ""}`}
       onClick={onChoose}
-      style={fill ? undefined : { width: DOOR_W }}
+      style={fill ? undefined : { width: door.width ?? DOOR_W }}
       className={`nd-press relative flex h-12 ${fill ? "flex-1 border-l first:border-l-0" : "flex-none border-l"} flex-col items-center justify-center gap-[3px] border-border focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${on ? "chosen" : ""}`}
     >
       <small className={`type-caption text-badge ${on ? "text-foreground" : "text-muted-foreground"}`}>{door.label}</small>
-      <b key={was.news} className={`flex h-5 items-baseline gap-1 leading-none ${was.moved ? "motion-safe:animate-[count-roll_.2s_cubic-bezier(.16,1,.3,1)_both]" : ""}`}>
+      <b key={was.news} className={`flex h-5 items-center gap-1 leading-none ${was.moved ? "motion-safe:animate-[count-roll_.2s_cubic-bezier(.16,1,.3,1)_both]" : ""}`}>
         {door.value}
       </b>
       {door.waiting ? (
@@ -385,8 +382,6 @@ function Person({ name, sc, second, tone = "rest", onOpen, label, times = null }
     </button>
   );
 }
-
-const hiddenRight = (el: HTMLElement) => hiddenPast(el.getBoundingClientRect().right, [...el.children].map((c) => c.getBoundingClientRect()));
 
 /** What a game's own rule brings to your row (lane 8 part 3, A2), pinned in view beside your people as the bench is, a name over its number:
  *  your tribe slot with its colour, a bounty that moved. They count, so their number is in the ink; a tap opens the door. */
@@ -1078,7 +1073,7 @@ export function TonightPanel({ calls, bingo, results, sc, stages, onStage, onCov
   return (
     <div data-wa-tonight-panel className="[&>*+*]:border-t [&>*+*]:border-border">
       {calls}
-      <RowFrame id="tonight" kicker={results.length ? `${results.length} so far, the newest first` : stages.length ? "Nothing scored yet. Tap one when you see it" : "Nothing yet"} people={cells} door="Open everything tonight" onDoor={onAll} />
+      <RowFrame id="tonight" kicker={results.length ? `${results.length} ${results.length === 1 ? "result" : "results"}, the newest first` : stages.length ? "Nothing scored yet. Tap one when you see it" : "Nothing yet"} people={cells} door="Open everything tonight" onDoor={onAll} />
       {bingo}
     </div>
   );

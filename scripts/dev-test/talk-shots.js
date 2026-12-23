@@ -59,6 +59,7 @@ const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length 
     calls: () => door("calls"),
     players: () => door("players"),
     closed: () => door("closed"),
+    more: () => p.locator("[data-wa-more]").click().then(() => p.waitForTimeout(400)),
     // Reddit's panel: one thread switched off (--off=<sub>), adding one (what's busy now, words, a link that's no thread, one picked).
     silenceall: async () => {
       if (!(await p.locator("[data-reddit-panel]").count())) await amount(null);

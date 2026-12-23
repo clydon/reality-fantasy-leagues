@@ -1815,12 +1815,14 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       {
         id: "tonight",
         label: "Tonight",
-        value: callsDecided.length ? <DoorCount n={right} unit="right" /> : <DoorCount n={shown.length} unit="so far" />,
-        aria: `Tonight, ${callsDecided.length ? `${right} of ${callsDecided.length} right` : `${shown.length} so far`}${waiting ? ", one waits for your answer" : ""}`,
+        width: 64,
+        // What it counts, in words: your calls once they've come in, else what's happened.
+        value: callsDecided.length ? <DoorCount n={right} unit="right" /> : shown.length ? <DoorCount n={shown.length} unit={shown.length === 1 ? "result" : "results"} /> : <small className="self-center whitespace-nowrap text-badge font-semibold text-muted-foreground">Nothing yet</small>,
+        aria: `Tonight, ${callsDecided.length ? `${right} of ${callsDecided.length} right` : shown.length ? `${shown.length} ${shown.length === 1 ? "result" : "results"}` : "nothing yet"}${waiting ? ", one waits for your answer" : ""}`,
         news: `${shown.length}|${callsDecided.length}|${lines}`,
         waiting: !!waiting,
       },
-      { id: "cast", label: "Cast", value: <DoorCount {...cast} />, aria: `The ${sc.words.people}, ${cast.n}${cast.unit ? " still in" : ""}`, news: String(cast.n) }
+      { id: "cast", label: "Cast", width: 52, value: <DoorCount {...cast} />, aria: `The ${sc.words.people}, ${cast.n}${cast.unit ? " still in" : ""}`, news: String(cast.n) }
     );
     panels.tonight = (
       <TonightPanel
@@ -2028,7 +2030,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
               <Here
                 here={inHere}
                 note={scopeLine}
-                alone={scopeLine ?? (!watchers.at && !tg ? null : together && nightIn.length ? `Just you so far · ${namesLine(nightIn)} ${nightIn.length === 1 ? "is" : "are"} in` : "Just you so far")}
+                alone={scopeLine ?? (!watchers.at && !tg ? null : together && nightIn.length ? `Just you so far · ${namesLine(nightIn)} ${nightIn.length === 1 ? "is" : "are"} in` : talk.some((t) => "line" in t && !t.line.mine) ? "Just you now" : "Just you so far")}
                 onCatchUp={(h) => {
                   jump({ toMs: pos + (h.ahead ?? 0) });
                   toast(`Caught up with ${h.name}`);

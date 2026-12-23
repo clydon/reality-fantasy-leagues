@@ -16,6 +16,8 @@ import { PlayerSheet } from "../stats/player-sheet";
 import { SpanFilling, SpanPanel, spanLabel } from "../stats/span-range";
 import { StatsTableView, TableChips, firstSort, type TableSort } from "../stats/stats-table";
 import { useHeldFrom } from "./scores";
+import type { ShelfDoor } from "../show/watch-overview";
+import { headshotOf } from "./midgame/parts";
 import { lineAt, SportsYoursRow, type Answer } from "./watch-yours";
 import { useLeagueWeek } from "./sheets";
 import type { Side } from "./live-strip";
@@ -129,6 +131,30 @@ const gameChips = (chips: TableChip[]): TableChip[] =>
 /** The numbers of a line's words added up, for who's done the most ("212 pass yds · 2 pass TD"). Kicks and returns are long yards that
  *  aren't what anybody means by it. */
 const sizeOf = (line: string) => line.split(" · ").reduce((t, x) => t + (/punt|kick|ret\b/i.test(x) ? 0 : Number(/\d+(\.\d+)?/.exec(x)?.[0] ?? 0)), 0);
+/** Whoever's played by your moment, whoever's done the most first. */
+const byNight = (league: string, now: PlayersNow, lines: Record<string, Stats>) =>
+  now.played
+    .map((id) => ({ id, line: lineAt(id, lines, league, 3) }))
+    .filter((x): x is { id: string; line: string } => !!x.line)
+    .sort((a, b) => sizeOf(b.line) - sizeOf(a.line));
+/** The players' door on the shelf: who's having the night, with their number ("Cousins 176"). */
+export function playersDoor(league: string, game: LiveGame, now: PlayersNow, lines: Record<string, Stats>): ShelfDoor {
+  const best = byNight(league, now, lines)[0] ?? null;
+  const name = best ? surname(game.people[best.id].name) : null;
+  return {
+    id: "players",
+    label: "Players",
+    width: best ? 96 : undefined,
+    value: best ? (
+      <>
+        <span className="max-w-[60px] truncate text-detail font-semibold">{name}</span>
+        <span className="type-num text-num-row">{/\d+(\.\d+)?/.exec(best.line)?.[0]}</span>
+      </>
+    ) : null,
+    aria: best ? `The players. ${game.people[best.id].name} leads: ${best.line}` : "The players",
+    news: now.change?.key ?? "",
+  };
+}
 /** The players on the shelf (ui/shelf.tsx), both sides in one row (the field over it stays, so there's a row's room): whoever's done the
  *  most by your moment first, each their face, surname, number, side and line. A tap opens Stats. */
 export function PlayersPanel({ league, game, sides, now, lines, onOpen }: { league: string; game: LiveGame; sides: Side[]; now: PlayersNow; lines: Record<string, Stats>; onOpen: () => void }) {
@@ -136,19 +162,15 @@ export function PlayersPanel({ league, game, sides, now, lines, onOpen }: { leag
   const held = useHeldFrom(games);
   const season = useLeaguePlayers(league, held.from, held.known, null).data ?? null;
   const byId = useMemo(() => new Map((season?.rows ?? []).map((r) => [r.id, r])), [season]);
-  const answers = now.played
-    .map((id) => ({ id, line: lineAt(id, lines, league, 3) }))
-    .filter((x): x is { id: string; line: string } => !!x.line)
-    .sort((a, b) => sizeOf(b.line) - sizeOf(a.line))
+  const answers = byNight(league, now, lines)
     .slice(0, 16)
     .map(({ id, line }): Answer => {
       const [p, r] = [game.people[id], byId.get(id)];
       const side = sides.find((s) => s.id === p.team);
       const name = surname(p.name);
-      return { key: `p:${id}`, label: `${name}${r?.number ? ` #${r.number}` : ""}`, second: [side?.abbr, line.split(" · ")[0]].filter(Boolean).join(" · "), state: null, mark: { photo: r?.photo ?? null, name: p.name }, opens: "stats", person: { name, number: r?.number ?? null }, aria: `${p.name}, ${side?.short ?? ""}, ${line}` };
+      return { key: `p:${id}`, label: `${name}${r?.number ? ` #${r.number}` : ""}`, second: [side?.abbr, line.split(" · ")[0]].filter(Boolean).join(" · "), state: null, mark: { photo: r?.photo ?? headshotOf(league, id), name }, opens: "stats", person: { name, number: r?.number ?? null }, aria: `${p.name}, ${side?.short ?? ""}, ${line}` };
     });
-  const per = sides.map((s) => `${now.played.filter((id) => game.people[id].team === s.id).length} ${s.short}`).join(" · ");
-  return <SportsYoursRow id="players" kicker={`${per} in it so far`} answers={answers} league={league} waiting={null} door="Open Stats" onDoor={onOpen} onOpen={onOpen} onAnswer={onOpen} />;
+  return <SportsYoursRow id="players" kicker="" answers={answers} league={league} waiting={null} door="Open Stats" onDoor={onOpen} onOpen={onOpen} onAnswer={onOpen} />;
 }
 
 export function PlayersCard({

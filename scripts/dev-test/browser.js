@@ -110,6 +110,8 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hide);
     else hide();
   });
+  // A replayed game is in a made-up league (football/zt-live) with real players: their real pictures.
+  await context.route(/headshots\/zt-live\//, (r) => r.continue({ url: r.request().url().replace("headshots/zt-live/", "headshots/nfl/") }));
   if (headers) await context.setExtraHTTPHeaders(headers);
   if (!tour) await context.addCookies([{ name: "gys_tour", value: "off", url: BASE }]);
   if (!beside) await context.addCookies([{ name: "gys_beside", value: "off", url: BASE }]);

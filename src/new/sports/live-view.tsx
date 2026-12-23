@@ -46,7 +46,7 @@ import { startMoment, viewAtMoment } from "@/lib/sports/moment-read";
 import { redditDelay } from "@/lib/sports/reddit-delay";
 import { CallCard, CallTally, useGameCalls } from "./call-card";
 import { tableOf, topOf, type NightRow } from "@/lib/sports/call-points";
-import { PlayersCard, playersLine, PlayersPanel, playersAt, usePlayersNow } from "./live-players";
+import { PlayersCard, playersLine, playersDoor, PlayersPanel, playersAt, usePlayersNow } from "./live-players";
 import { MidChip, MidPlate, MidRow, midRowOn } from "./midgame/midgame";
 import { NightTable, Tray } from "./midgame/parts";
 import { midAnswers, nightOf, pointOf, useMidgame, type Midgame } from "./midgame/use-midgame";
@@ -62,7 +62,7 @@ import { noteSeen, showScore, useHideSports, useHideSportsKnown, useNow, useShow
 import { LiveTabs, WatchStats } from "./watch-stats";
 import { EndStrip, Stage } from "./end-strip";
 import { useMe } from "../session";
-import { DoorCount, GameChips, YoursPanel, type ShelfDoor } from "../show/watch-overview";
+import { GameChips, YoursPanel, type ShelfDoor } from "../show/watch-overview";
 import { useMatchupModel } from "./matchup/model";
 import { sideAhead, tableAtMoment } from "@/lib/sports/moment-table";
 import { catsLead, matchHere, matchLead, matchNow, recordStarts, recordWords, stakeWords, tallyWords, weekRace, weeksSeason } from "@/lib/sports/game-glance";
@@ -820,7 +820,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
     const chip = bank ? bankSaid(bank, at).chip : squaresWords(g, at, league)?.chip;
     return chip ? { ...g, lead: { ...g.lead, chip } } : g;
   });
-  const doors: ShelfDoor[] = playersNow.played.length ? [{ id: "players", label: "Players", value: <DoorCount n={playersNow.played.length} unit="in" />, aria: `The players, ${playersNow.played.length} in it so far`, news: playersNow.change?.key ?? "" }] : [];
+  const doors: ShelfDoor[] = playersNow.played.length ? [playersDoor(league, game, playersNow, st.lines)] : [];
   const panelOf = (id: string) => {
     if ((midRow && id === shelfOpen) || (id === "calls" && midRowOn(mid, true))) return <MidRow mid={mid} sides={sides} league={league} callsOn={id === "calls"} more={yourCalls.length - 1} onDoor={() => lookInto("plays", "calls")} onAsk={mid.reopen} onCard={answerCall} />;
     if (id === "players") return <PlayersPanel league={league} game={game} sides={sides} now={playersNow} lines={st.lines} onOpen={() => lookInto("stats")} />;
@@ -2249,7 +2249,7 @@ function LiveChat(p: {
           mine: yourTeam ? subredditOf(p.league, yourTeam.abbreviation) : null,
         }}
         onPanel={p.mid.setPanel}
-        left={<Here here={inHere} alone={!p.couchId || !room ? null : "Just you so far"} />}
+        left={<Here here={inHere} alone={!p.couchId || !room ? null : lines.some((l) => l.person && !l.person.mine) ? "Just you now" : "Just you so far"} />}
         finder={{
           subs: p.reddit?.subs ?? [],
           at: p.eventAt ? Date.parse(p.eventAt) : null,
