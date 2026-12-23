@@ -190,11 +190,11 @@ const REAL_RESULTS = `SELECT md5(string_agg(d.id::text || d.status || COALESCE(d
     };
     const toasted = async (page, re) => {
       try {
-        await page.waitForFunction((src) => new RegExp(src).test(document.querySelector("[role=status]")?.textContent || ""), re.source, { timeout: 20000 });
+        await page.waitForFunction((src) => new RegExp(src).test([...document.querySelectorAll("[role=status]")].map((e) => e.textContent).join(" ")), re.source, { timeout: 20000 });
       } catch {
         /* read what's there */
       }
-      return ((await page.locator("[role=status]").textContent().catch(() => "")) || "").trim();
+      return ((await page.locator("[role=status]").last().textContent().catch(() => "")) || "").trim();
     };
     const closeSheet = async (page) => {
       await page.keyboard.press("Escape");
@@ -260,15 +260,16 @@ const REAL_RESULTS = `SELECT md5(string_agg(d.id::text || d.status || COALESCE(d
     await d.page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: d.BASE });
     await d.page.goto(`${d.BASE}/`);
     // A tap before the page has hydrated (a cold dev compile) opens nothing: tap again until the sheet's there.
-    for (let i = 0; i < 6 && !(await d.page.locator("[data-admin-row]").isVisible()); i++) {
-      await d.page.getByRole("button", { name: "Your profile" }).click();
-      await d.page.locator("[data-admin-row]").waitFor({ timeout: 5000 }).catch(() => {});
+    const adminRow = '[data-you] [data-row="desk"]';
+    for (let i = 0; i < 6 && !(await d.page.locator(adminRow).isVisible()); i++) {
+      await d.page.locator("[data-you-door]").click().catch(() => {});
+      await d.page.locator(adminRow).waitFor({ timeout: 5000 }).catch(() => {});
     }
-    await d.page.locator("[data-admin-row]").waitFor({ timeout: 20000 });
-    await d.page.waitForFunction(() => /need/.test(document.querySelector("[data-admin-row]")?.textContent || ""), null, { timeout: 15000 }).catch(() => {});
-    check(new RegExp(`${inbox.items.length} needs? you`).test(await d.page.locator("[data-admin-row]").innerText()), "the profile menu's Admin row says how many need you", await d.page.locator("[data-admin-row]").innerText());
+    await d.page.locator(adminRow).waitFor({ timeout: 20000 });
+    await d.page.waitForFunction((s) => /to do/.test(document.querySelector(s)?.textContent || ""), adminRow, { timeout: 15000 }).catch(() => {});
+    check(new RegExp(`${inbox.items.length} to do`).test(await d.page.locator(adminRow).innerText()), "your page's Site admin row says how many need you", await d.page.locator(adminRow).innerText());
     await shot(d.page, "profile-admin-row");
-    await d.page.locator("[data-admin-row]").click();
+    await d.page.locator(adminRow).click();
     await d.page.waitForURL(/\/desk$/);
     await d.page.locator("[data-inbox]").waitFor({ timeout: 20000 });
     for (const k of [split?.kind ?? "split", "stranded", "phase", "suggestion"]) check((await d.page.locator(`[data-inbox] [data-desk-item='${k}']`).count()) >= 1, `the Inbox screen lists the ${k}`);

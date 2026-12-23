@@ -324,7 +324,7 @@ export function WhereAsk({
             : keepUp === "off" && ledger
               ? `When a new ${word} airs, nothing changes here until you move it.`
               : `When a new ${word} airs, Tonight asks if you've seen it.`}
-          {fromSettings ? null : " Change it in the show's settings, under the gear."}
+          {fromSettings ? null : " Change it on the show's ⋯."}
         </p>
       )}
       {couch && (

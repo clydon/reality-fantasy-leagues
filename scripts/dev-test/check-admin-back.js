@@ -81,7 +81,7 @@ const fine = (seen) => {
     const b = await open({ user: ADMIN, pass: fixture.PASSWORD, width: WIDTH, height: 844, motion: "reduce" });
     try {
       await b.page.goto(`${BASE}/show/${S}/tonight`);
-      const menu = b.page.locator('button[aria-label^="Show menu"]').first();
+      const menu = b.page.locator("[data-show-options]").first();
       await menu.waitFor({ timeout: 45000 });
       await b.page.waitForTimeout(1200);
       await menu.click();

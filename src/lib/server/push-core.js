@@ -102,13 +102,15 @@ function ensureConfigured() {
 /**
  * The people a notice is for, with what decides their words and whether it's pushed: the design they're on, their time zone
  * (kept from their phone), their switches, Couch chat's choice (this couch's own, when `couchId` is the chat's couch and they've
- * set one: settings Round 1, A9), what they've turned off for this season's show, and whether they've muted that show (A6).
+ * set one: settings Round 1, A9), what they've turned off for this season's show, whether they've muted that show (A6), and whether
+ * they've turned everything off until morning.
  */
 async function readersOf(db, ids, seasonId, couchId) {
   const { rows } = await db.query(
     `SELECT u.id AS user_id, s.ui, s.tz, p.disabled, p.chat,
             CASE WHEN $2::uuid IS NULL THEN NULL ELSE p.shows -> (SELECT show_id::text FROM show_seasons WHERE id = $2::uuid) END AS show_off,
             CASE WHEN $2::uuid IS NULL THEN NULL ELSE p.muted ->> (SELECT show_id::text FROM show_seasons WHERE id = $2::uuid) END AS muted,
+            p.muted ->> 'all' AS paused,
             CASE WHEN $3::uuid IS NULL THEN NULL ELSE (SELECT cm.chat_notify FROM couch_members cm WHERE cm.couch_id = $3::uuid AND cm.user_id = u.id) END AS couch_chat
        FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id LEFT JOIN notification_prefs p ON p.user_id = u.id
       WHERE u.id = ANY($1::text[])`,
@@ -127,6 +129,7 @@ async function readersOf(db, ids, seasonId, couchId) {
         disabled: r.disabled || {},
         showOff: Array.isArray(r.show_off) ? r.show_off : [],
         muted: mutedNow(r.muted),
+        paused: mutedNow(r.paused),
       };
     });
 }
@@ -233,7 +236,7 @@ async function sendPush(pool, userIds, type, message, opts) {
       }
       if (o.push === false || words.bellOnly) continue;
       if (!o.ignorePrefs) {
-        if (!pushAllowed(type, reader.disabled, reader.showOff, words.anyOf, { muted: reader.muted, chat: type === "chat" ? reader.chat : null })) continue;
+        if (!pushAllowed(type, reader.disabled, reader.showOff, words.anyOf, { muted: reader.muted, paused: reader.paused, chat: type === "chat" ? reader.chat : null })) continue;
         // Something only the new design can open isn't pushed to someone on classic (it's in their bell for later).
         if (NEW_ONLY.has(type) && reader.ui !== "new") continue;
       }

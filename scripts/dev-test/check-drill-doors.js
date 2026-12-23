@@ -485,36 +485,23 @@ const wanted = (id) => !ONLY || new RegExp(ONLY).test(id);
         await shot("chat-episode", "back");
         return p.url() === chatUrl ? null : `back landed on ${p.url()}, not the chat`;
       });
-      // The hub (step 4a). The profile's numbers open the page each is compared on: the sheet closes in the same tap (a page can't
-      // open over a sheet), and back lands on Home.
-      const profileRow = (id, attr, page) =>
-        step(id, async () => {
-          await p.goto(`${BASE}/home`, { waitUntil: "domcontentloaded" });
-          await p.locator('button[aria-label="Your profile"]').first().waitFor({ timeout: 45000 });
-          await wait(p, 1200);
-          await p.locator('button[aria-label="Your profile"]').first().click();
-          const row = p.locator(`[${attr}] :is(button, a)`).first();
-          await row.waitFor({ timeout: 15000 }).catch(() => {});
-          if (!(await row.count())) return `SKIP: no ${attr.replace("data-your-", "")} row for alex`;
-          await wait(p, 700);
-          await shot(id, "before");
-          await row.click();
-          const target = page.startsWith("[") ? page : `[data-couch-page="${page}"]`;
-          await p.locator(target).first().waitFor({ timeout: 20000 });
-          await wait(p, 900);
-          await shot(id, "after");
-          // (A pushed page is a dialog too: the profile sheet's own content is what mustn't be up.)
-          if (await p.locator("[data-your-numbers]").first().isVisible().catch(() => false)) return "the profile sheet is still up over the page";
-          await p.goBack();
-          await wait(p, 1200);
-          await shot(id, "back");
-          const home = new URL(p.url());
-          const stillUp = await p.locator(`${target}, [data-your-numbers]`).first().isVisible().catch(() => false);
-          return home.pathname === "/home" && !home.searchParams.get("page") && !stillUp ? null : `back landed on ${p.url()}${stillUp ? " with something still up" : ""}`;
-        });
-      await profileRow("profile-place", "data-your-place", "rankings");
-      await profileRow("profile-called", "data-your-called", "numbers");
-      await profileRow("profile-finish", "data-your-finish", "[data-game-page]");
+      // Your record (settings/you-record.tsx): a game on it opens that game, and back lands on the record.
+      await step("record-game", async () => {
+        await p.goto(`${BASE}/settings?page=record`, { waitUntil: "domcontentloaded" });
+        const row = p.locator('[data-you-page="Your record"] [data-row^="game-"]').first();
+        await row.waitFor({ timeout: 45000 }).catch(() => {});
+        if (!(await row.count())) return "SKIP: no game on alex's record";
+        await wait(p, 700);
+        await shot("record-game", "before");
+        await row.click();
+        await p.locator("[data-game-page]").first().waitFor({ timeout: 30000 });
+        await wait(p, 900);
+        await shot("record-game", "after");
+        await p.goBack();
+        await wait(p, 1200);
+        await shot("record-game", "back");
+        return new URL(p.url()).searchParams.get("page") === "record" ? null : `back landed on ${p.url()}`;
+      });
       // Previously on: the show's own drill over the page. A face opens their sheet, an episode the night.
       const previously = async () => {
         await p.goto(`${BASE}/home?page=previously`, { waitUntil: "domcontentloaded" });

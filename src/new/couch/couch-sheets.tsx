@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronRight, Copy, Crown, KeyRound, LogOut, PenLine, Plus, RefreshCw, Share2 } from "lucide-react";
+import { Check, ChevronRight, Copy, Crown, KeyRound, LogOut, PenLine, Plus, RefreshCw, Repeat, Share2, UserPlus } from "lucide-react";
 import { couches, setCouch, useAfterCouch, useCurrentCouch, useHome, useInviteCode, type Couch, type LeaveCouch } from "../data";
 import { useMe } from "../session";
 import { useNav } from "../nav";
@@ -12,7 +12,10 @@ import { HoldSheet } from "../ui/guards";
 import { Btn, Row } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
+import { Ask } from "../settings/controls";
 import { CouchChatRow } from "../settings/couch-chat";
+import { Rows, Under, ValueRow } from "../settings/rows";
+import { Tile, Tiles } from "../ui/options";
 import { PersonSheet } from "./person-sheet";
 import { WhereSheet } from "./where-sheet";
 import { ownName } from "../games";
@@ -135,8 +138,9 @@ function SwitchSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
       {/* The couch shown first, as a card with its settings (settings Round 2); the others switch with a tap; start and join last. */}
       <div className="flex flex-col" data-couch-switcher>
         {couch && (
-          <div data-couch={couch.name} aria-current className="rounded-[4px] bg-secondary p-3">
-            <div className="flex items-center gap-3">
+          <div data-couch={couch.name} aria-current className="rounded-[6px] bg-secondary p-3">
+            {/* The whole card opens it (the cold walk tapped the card, and only the button under it answered). */}
+            <button type="button" data-couch-settings onClick={() => openCouchSheet({ kind: "details", couchId: couch.id })} className="nd-press flex w-full items-center gap-3 text-left">
               <FaceStack people={couch.members} />
               <span className="min-w-0 flex-1">
                 <b className="block truncate text-row font-semibold">{couch.name}</b>
@@ -145,17 +149,13 @@ function SwitchSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
                   {couch.yourRole === "owner" ? " · you own it" : ""}
                 </small>
               </span>
-              {list.length > 1 && <Check className="size-5 flex-none" aria-label="On the hub now" />}
-            </div>
-            <button
-              type="button"
-              data-couch-settings
-              onClick={() => openCouchSheet({ kind: "details", couchId: couch.id })}
-              className="nd-press mt-2 flex h-11 w-full items-center justify-between rounded-[3px] bg-card px-3 text-row font-semibold outline-1 -outline-offset-1 outline-edge"
-            >
-              Couch settings
-              <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
+              {list.length > 1 && <Check className="size-5 flex-none" aria-label="On Home now" />}
+              <ChevronRight className="size-5 flex-none text-muted-foreground" aria-hidden />
             </button>
+            <Btn wide className="mt-3 h-11" data-couch-invite onClick={() => openCouchSheet({ kind: "invite", couchId: couch.id })}>
+              <UserPlus className="size-5" aria-hidden />
+              Invite a friend
+            </Btn>
           </div>
         )}
         {list.length > 1 && <p className="type-label mb-0.5 mt-4 text-muted-foreground">Switch the hub to</p>}
@@ -217,7 +217,8 @@ export async function sendInvite(code: string, couchName: string) {
   }
 }
 
-/** The code on a bone plate, with Copy; and Send the link (the phone's share sheet, else the link copied). */
+/** Send the link first (the phone's share sheet, else the link copied), then the code to read out, with Copy: the code led, and someone
+ *  told to invite a friend thought they had to do something with the letters (the cold walk). */
 export function InviteCode({ code, couchName }: { code: string | null; couchName: string }) {
   const copy = async (text: string, said: string) => {
     try {
@@ -229,21 +230,9 @@ export function InviteCode({ code, couchName }: { code: string | null; couchName
   };
   return (
     <>
-      <div data-invite-code={code ?? ""} className="flex h-[72px] items-center justify-between rounded-[3px] bg-plate pl-4 pr-3 text-plate-foreground">
-        {code ? <b className="type-num text-[40px] tracking-[0.14em]">{code}</b> : <span aria-busy className="h-9 w-40 animate-pulse rounded-[3px] bg-plate-muted/30" />}
-        <button
-          type="button"
-          aria-label="Copy the code"
-          disabled={!code}
-          onClick={() => code && copy(code, "Invite code copied")}
-          className="grid size-12 place-items-center rounded-[3px] bg-plate-foreground text-plate"
-        >
-          <Copy className="size-5" aria-hidden />
-        </button>
-      </div>
       <Btn
+        tone="ink"
         wide
-        className="mt-2.5"
         data-share-invite
         disabled={!code}
         onClick={async () => {
@@ -254,6 +243,14 @@ export function InviteCode({ code, couchName }: { code: string | null; couchName
         <Share2 className="size-5" aria-hidden />
         Send the link
       </Btn>
+      <p className="mb-1.5 mt-4 text-detail font-semibold text-muted-foreground">Or tell them the code</p>
+      <div data-invite-code={code ?? ""} className="flex h-14 items-center justify-between rounded-[3px] bg-secondary pl-4 pr-1.5">
+        {code ? <b className="type-num text-num-lead tracking-[0.14em]">{code}</b> : <span aria-busy className="h-7 w-32 animate-pulse rounded-[3px] bg-muted-foreground/20" />}
+        <button type="button" disabled={!code} onClick={() => code && copy(code, "Invite code copied")} className="nd-press flex h-11 items-center gap-1.5 rounded-[3px] px-3 text-body-small font-semibold">
+          <Copy className="size-4" aria-hidden />
+          Copy
+        </button>
+      </div>
     </>
   );
 }
@@ -308,8 +305,8 @@ function DetailsSheet({ couchId, onOpenChange }: { couchId: string | null; onOpe
     >
       {couch && (
         <div data-couch-details={couch.name}>
-          <div className="grid grid-cols-4 gap-x-2 gap-y-3">
-            {/* A face opens what that person watches and how far they are (person-sheet.tsx), with a way back here. */}
+          {/* Its people first, each opening what they watch and how far they are (person-sheet.tsx), with a way back here. */}
+          <div className="mb-3.5 grid grid-cols-4 gap-x-2 gap-y-3">
             {couch.members.map((m) => (
               <button
                 key={m.userId}
@@ -324,46 +321,33 @@ function DetailsSheet({ couchId, onOpenChange }: { couchId: string | null; onOpe
                 {m.role === "owner" && <small className="-mt-1 text-badge text-muted-foreground">Runs it</small>}
               </button>
             ))}
-            <button type="button" data-invite-tile onClick={() => openCouchSheet({ kind: "invite", couchId: couch.id })} className="flex flex-col items-center gap-1 text-center">
-              <span className="grid size-[52px] place-items-center rounded-[3px] outline-[1.5px] -outline-offset-[1.5px] outline-dashed outline-input">
-                <Plus className="size-5" aria-hidden />
-              </span>
-              <span className="text-detail">Invite</span>
-            </button>
           </div>
-          <p className="type-label mb-2 mt-5 text-muted-foreground">Your invite code</p>
-          <InviteCode code={code} couchName={couch.name} />
-          {renewing === "ask" ? (
-            <div data-new-code="ask" className="mt-2 rounded-[3px] bg-background p-3 text-detail leading-snug">
-              {code} stops working, and anyone you sent it to needs the new one. Everyone already on the couch stays.
-              <div className="mt-2.5 flex gap-2">
-                <Btn className="h-11 flex-1" onClick={() => setRenewing(null)}>
-                  Keep it
-                </Btn>
-                <Btn tone="ink" className="h-11 flex-1" data-new-code-make onClick={renew}>
-                  Make a new code
-                </Btn>
-              </div>
-            </div>
-          ) : (
-            <button
-              type="button"
-              data-new-code
-              disabled={!code || renewing === "busy"}
-              onClick={() => setRenewing("ask")}
-              className="mt-1.5 flex h-11 items-center gap-2 text-body-small font-semibold text-muted-foreground disabled:opacity-50"
-            >
-              <RefreshCw className="size-4" aria-hidden />
-              {renewing === "busy" ? "Making one…" : "Get a new code"}
-            </button>
-          )}
-          {/* A setting about you on this couch (settings Round 1, A9): with the couch's own facts, above leaving. */}
-          <div className="mt-4">
+          {/* What you'd do with it, then how it's set (docs/design-round/settings-one-door.md): the same sheet a show's ⋯ opens. */}
+          <Tiles>
+            <Tile data="invite" icon={UserPlus} label="Invite" onClick={() => openCouchSheet({ kind: "invite", couchId: couch.id })} />
+            {couch.yourRole === "owner" && <Tile data="rename" icon={PenLine} label="Rename" onClick={() => openCouchSheet({ kind: "rename", couchId: couch.id })} />}
+            <Tile data="switch" icon={(home?.couches.length ?? 1) > 1 ? Repeat : Plus} label={(home?.couches.length ?? 1) > 1 ? "Switch couch" : "Another couch"} onClick={() => openCouchSheet({ kind: "switch" })} />
+          </Tiles>
+          <Rows flat data="couch">
             <CouchChatRow couchId={couch.id} couchName={couch.name} />
-          </div>
+            {couch.yourRole === "owner" && couch.members.length > 1 && <ValueRow data="owner" icon={Crown} title="Who runs it" value="You" onClick={() => openCouchSheet({ kind: "handOn", couchId: couch.id })} />}
+            <ValueRow
+              data="code"
+              icon={RefreshCw}
+              title={renewing === "busy" ? "Making one…" : "New invite code"}
+              value={code}
+              busy={!code || renewing === "busy"}
+              onClick={() => setRenewing(renewing === "ask" ? null : "ask")}
+            />
+            {renewing === "ask" && (
+              <Under data="new-code">
+                <Ask data="new-code" title={`Stop ${code} working?`} line="Anyone you sent it to needs the new one." keep="Keep it" go="New code" onKeep={() => setRenewing(null)} onGo={() => void renew()} />
+              </Under>
+            )}
+          </Rows>
           {couch.seasons.length > 0 && (
             <>
-              <p className="type-label mb-2 mt-5 text-muted-foreground">Seasons together</p>
+              <p className="mb-2 mt-5 text-detail font-semibold text-muted-foreground">Seasons together</p>
               <ol className="relative ml-2 border-l-2 border-border pl-5">
                 {couch.seasons.map((s) => {
                   const games = couch.games.filter((g) => g.seasonId === s.seasonId);
@@ -381,17 +365,9 @@ function DetailsSheet({ couchId, onOpenChange }: { couchId: string | null; onOpe
               </ol>
             </>
           )}
-          <div className="mt-4 flex flex-col">
-            {couch.yourRole === "owner" && (
-              <>
-                <Row icon={PenLine} title="Rename the couch" detail={`It's ${couch.name} for everyone on it`} onClick={() => openCouchSheet({ kind: "rename", couchId: couch.id })} />
-                {couch.members.length > 1 && (
-                  <Row icon={Crown} title="Make someone else the owner" detail="They rename it, make new codes and can hand it on" onClick={() => openCouchSheet({ kind: "handOn", couchId: couch.id })} />
-                )}
-              </>
-            )}
-            <Row icon={LogOut} title="Leave this couch" detail="Its games too. Come back any time with a code." onClick={() => openCouchSheet({ kind: "leave", couchId: couch.id })} />
-          </div>
+          <Rows flat data="leave" className="mt-3">
+            <ValueRow leave data="leave-couch" icon={LogOut} title="Leave this couch" onClick={() => openCouchSheet({ kind: "leave", couchId: couch.id })} />
+          </Rows>
         </div>
       )}
     </Sheet>

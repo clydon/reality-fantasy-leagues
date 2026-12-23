@@ -89,6 +89,47 @@ Thien An Nguyen on the desk. [M · redesign]
 - **"This page could not be found" has no way on** (release 4.2, 2026-12-23): Next's own words, dark now, with no Home to tap. Signed in, on an address nothing answers. [S · words and a button]
 - **`preview-trace-check.js`** says fantasy with the redraft change isn't previewable (4.2); what previews load is in the package and loads. Previews are off since the move to Oracle. [S · with previews]
 - **Three checks to mend:** `check-reveal-asks.js` (a refused write), `check-watch-return.js` (Back to Episode 3), `check-new-tour.js` (a copy with a real Saturday Night Live). [S]
+**682. One door: what each kind of notification still can't say** (2026-12-23; docs/design-round/settings-one-door.md). The kinds are four lumps:
+"New games and watch alongs" is two or three things, and a sport has no switch of its own for a start, a lead change or a final. The data lover
+in the walk wanted exactly those. Needs a kind per notification in push-core and `notification_prefs`, and a shape that doesn't turn four rows
+into fourteen. [M · notifications, a design first]
+
+**683. Your record, for someone who loves numbers** (the same round; the next thing worth doing on that page). The data lover came for these and
+left without them.
+- **Counted today, and shown:** wins, best finish, each game with your place, how many played and your points, your record against each friend,
+  Couch points by where they came from, predictions you got right, bingo lines (couch-hub.ts CouchHub `games`, `you`, `rankings`).
+- **Counted, not shown across games:** average finish and points by season. Both can be worked out from `games` as the page has it, once it's
+  settled how a place out of 2 weighs against one out of 8.
+- **Not counted anywhere across games:** your best and worst nights (each game knows its own episodes, nothing adds them up), how often a pick is
+  right (`you.called` counts the right ones; the wrong ones aren't kept beside it), and what you've watched.
+- **Sports on their own:** a sport's games sit among the shows' with nothing to tell them apart but the name. The page needs them split first,
+  then wins and losses by league.
+- Every number stops at where you've watched, as the page does now, or a season average gives a result away. [M · a read across games, then the page]
+
+**684. One door: small things left** (the same round):
+- Holding a finger on a show's poster doesn't open its options. Both walkers half expected it. [S]
+- The bell isn't on a show's own page, only on Home. [S]
+- A phone keeps its read of your account up to 5 minutes, so a change made on another phone shows late on your page. [S]
+- Nothing on Home says "settings": someone who doesn't know a picture is a button has no word to find. The tour points at it. [watch for it]
+- The redesigned watch along (branch watch-along) moves its sliders; Reddit comments stays on your page and must keep saying the same as it.
+  [when it merges]
+
+**685. Next's own error page follows a light phone.** Light mode is retired everywhere we draw; the page Next shows when ours can't draw at all
+is still white on a phone set to light. [S]
+
+**686. Light mode's leftovers.** `user_settings.appearance` is read by nobody now, and the desk's Studio still has its light tokens. Drop the
+column in a later release than the one that stops reading it, after a backup. [S · cleanup]
+
+**687. Dev checks that stop on earlier redesigns** (found 2026-12-23, none by this round): check-new-watching.js at `[data-couch-watching]`,
+check-new-shell.js at `[data-poster]`, check-new-hub.js's grow part (`[data-grow]`) and "five episodes", check-new-couches.js at
+`[data-foot-join]` and its two Recent changes lines; and, the same lines failing on the commit this round began from (43f750d68):
+check-new-draft.js (Backstage's Start the draft jobs), check-new-backstage.js (the quick job, Games you run), check-new-plans.js (six),
+check-sports-couch.js (six), check-episode-lock.js (Include Episode 6), check-face-first-paint.js (its game page, six), check-sheet-back.js (one), check-drill-doors.js (seven doors on the game page and an episode); redesign-map-walk.js's route u and story-settings.js still tap the gear. Most are a selector
+gone from the app; none has been looked into. With 665. [S each · tooling]
+
+**688. Undo after Archive all may not bring the games back** (2026-12-23). check-game-settings.js archives 57 finished games and taps Undo on the toast:
+20 seconds on they're still archived. The same on 43f750d68, before this round. Not looked into: it may be the app, since every other Undo in
+that check now works. [S · look first]
 
 **673. Results looked up by themselves: what it noticed and left** (2026-12-22; src/lib/server/watched-results.ts):
 - (An answer that couldn't tell counting as one that says it didn't happen: done for new answers, 2026-12-23, PLAN-results-settle.md. The next three are

@@ -96,10 +96,10 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
             )}
           </div>
         ))}
-        <p className="mt-4 text-detail leading-snug text-muted-foreground">
+        <p className={`mt-4 text-detail leading-snug text-muted-foreground ${you && list.length ? "hidden" : ""}`}>
           {you
             ? list.length
-              ? "Change what your couches see in Your settings › Privacy, or hide a show from its ⋯ menu."
+              ? null
               : "Add a show and the couch sees how far you are in it."
             : list.length
               ? `Only what ${name} shares. A show watched privately never shows here.`
@@ -107,7 +107,7 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
         </p>
         {you && (
           <NavLink href={`${paths.settings}?page=privacy`} className="mt-1 inline-flex h-11 items-center text-row font-semibold underline underline-offset-[3px]">
-            What your couch sees
+            Who sees what I watch
           </NavLink>
         )}
       </div>

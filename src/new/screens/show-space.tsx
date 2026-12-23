@@ -4,9 +4,9 @@ import { MovesListSheet } from "../show/moves-list";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { usePathname, useSearchParams } from "next/navigation";
-import { BookOpen, ChevronRight, Ellipsis, KeyRound, Lock, RotateCcw, Settings, Tv, UserPlus, Users } from "lucide-react";
-import { airTime, calm, clockFor, justAired, ticks } from "../clock";
-import { chatCouch, fill, useFill, useBackstage, useChatBadge, useCouchForSeason, useAiredEpisodes, useHome, useMomentVotes, useSeasonDraft, useSeasonEpisodes, useSeasonGames, useSpace, type Couch, type DraftGame, type GameRef, type GameView, type Need, type SeasonEpisodes, type SeasonHeader, type Space } from "../data";
+import { ChevronRight, Ellipsis, Tv } from "lucide-react";
+import { calm, clockFor, justAired, ticks } from "../clock";
+import { chatCouch, fill, useFill, useBackstage, useChatBadge, useCouchForSeason, useAiredEpisodes, useHome, useMomentVotes, useSeasonEpisodes, useSeasonGames, useSpace, type Couch, type DraftGame, type GameRef, type GameView, type Need, type SeasonEpisodes, type SeasonHeader, type Space } from "../data";
 import { leaveToDesk, ReadOnlyPanel, useReadOnly, type ReadOnlyGame } from "../read-only";
 import { READ_ONLY_SAYS } from "@/lib/read-only";
 import { movesByDue } from "../hub/sections";
@@ -33,10 +33,8 @@ import { WaiverOverlays } from "../show/waivers";
 import { Avatar, useNow } from "../ui/bars";
 import { Loaded, useShown } from "../ui/loaded";
 import { toast } from "../ui/toast";
-import { usePushedPage } from "../ui/page";
-import { EmptyState, GuardChip, Row } from "../ui/parts";
+import { EmptyState, GuardChip } from "../ui/parts";
 import { RUNNER_JOBS } from "../manage/jobs";
-import { Sheet } from "../ui/sheet";
 import { ShowBar, TabBar } from "../ui/show-bar";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { atEnd, caughtUpLine, knownMark, marksOf, plainName, type Mark, type Pace, type Where } from "../couch/where";
@@ -44,11 +42,10 @@ import { PoolPage } from "../show/solo";
 import { MakeGamePage } from "../show/make-game";
 import { GettingReadySheet, ReadyChip, ReadyLine, useFillSync } from "../show/getting-ready";
 import { openWatching, type WhereTarget } from "../watching/sheets";
-import { openPlan, PlanIcon } from "../couch/watch-plans";
 import { WatchAlongPage } from "../show/watch-along";
 import { EpisodeAskHost } from "../show/episode-ask";
 import { ShowNotifySheet } from "../show/notify-sheet";
-import { ShowSettingsPage, useShowSettings } from "../settings/show-page";
+import { openShowOptions, ShowOptionsButton } from "../settings/show-options";
 import { ownPace } from "@/lib/game/streaming";
 import { epName, showWords } from "@/lib/game/show-words";
 import { MovesRun } from "../show/moves-run";
@@ -426,7 +423,6 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
           <MorningSheet show={show} seasonId={seasonId} />
           <GettingReadySheet seasonId={seasonId} />
           <EpisodeAskHost show={show} seasonId={seasonId} />
-          <ShowSettingsPage seasonId={seasonId} show={show} />
         </>
       )}
       {show.header && (
@@ -577,156 +573,40 @@ function WhereLine({ known, quiet, pace, couchId, seasonId }: { known: Where[]; 
 
 /** What needs whoever runs a game here (a runner's jobs: settings Round 3a dropped the results jobs, which the bot settles): a dot
  *  on the ⋯ menu and its Games you run row. */
-function useBackstageNeeds(seasonId: string, show: ShowData): Need[] {
+export function useBackstageNeeds(seasonId: string, show: ShowData): Need[] {
   const runs = show.runs.length > 0;
   const bs = useBackstage(seasonId, show.couch?.id ?? null, null, { enabled: runs });
   return runs ? (bs.data?.needs ?? []).filter((n) => RUNNER_JOBS.has(n.id)) : [];
 }
 
-/** A draft's line on the ⋯ menu: where it stands for you. */
-function draftLine(g: DraftGame): string {
-  const at = g.scheduledAt ? Date.parse(g.scheduledAt) : null;
-  if (g.phase === "waiting") return at ? `${g.name} · starts ${airTime(at)}` : `${g.name} · not started yet`;
-  if (g.phase === "done") return `${g.name} · done`;
-  if (g.kind === "blind") {
-    const left = g.seats.length - g.locked.length;
-    return g.you && g.locked.includes(g.you) ? `You're in · waiting for ${left}` : "Pick your team in private";
-  }
-  if (g.clock?.playerId === g.you) return "You're up";
-  const who = g.seats.find((s) => s.playerId === g.clock?.playerId)?.name ?? "someone";
-  return `${who} is picking · round ${g.clock?.round ?? 1}`;
-}
-
 /** A draft that's waiting on you: it's your pick, or your blind team isn't in yet. */
-function draftNeedsYou(g: DraftGame | undefined): boolean {
+export function draftNeedsYou(g: DraftGame | undefined): boolean {
   if (!g || g.phase !== "live") return false;
   if (g.kind === "blind") return !(g.you && g.locked.includes(g.you));
   return !!g.you && g.clock?.playerId === g.you;
 }
 
-/** The show's ⋯ menu: things to do (settings Round 2, docs/design-round/settings-r2-spec.md). Settings about you on this show are
- *  under the gear beside it (settings/show-page.tsx), and the menu's foot says so once, for anyone whose habit still lands here.
- *  Up top, for whoever runs a game, Games you run here (settings Round 3a: Backstage retired) and, for a site admin, this
- *  season in Admin. Then Invite a friend, Plan a watch along, How it works, the drafts and Recent changes. What a show offers is on
- *  its tabs already (Start a game, Make it a game, Add to my shows), so it isn't repeated here. */
+/** The show's ⋯, the one sign on its bar (docs/design-round/settings-one-door.md): its options (settings/show-options.tsx), which the
+ *  signed-in layout hosts, so Your shows opens the same sheet. A link can open them (`?page=you`, `?menu=1`: Your settings' Your shows
+ *  before the round) or this show's Notifications (`?notify=1`: a push's Notification settings button). Read once, then the URL drops
+ *  them, so back and a reload don't open them again. */
 function ShowMenu({ seasonId, show }: { seasonId: string; show: ShowData }) {
-  // A link can open the menu (`?menu=1`) or this show's Notifications (`?notify=1`: a push's Notification settings button, Your
-  // settings' list of what's set on a show): settings Round 1. Read once, then the URL drops them, so back and a reload don't open
-  // them again. The show's settings page opens from its own address (`?page=you`: Your settings' Your shows, couches and games).
   const params = useSearchParams();
-  const settings = useShowSettings();
-  const [open, setOpen] = useState(() => params.get("menu") === "1");
   const [notify, setNotify] = useState(() => params.get("notify") === "1");
   const linked = useRef(false);
   useEffect(() => {
-    if (linked.current || (!params.get("menu") && !params.get("notify"))) return;
+    const you = params.get("page") === "you" || params.get("menu") === "1";
+    if (linked.current || (!you && !params.get("notify"))) return;
     linked.current = true;
     const url = new URL(window.location.href);
-    url.searchParams.delete("menu");
-    url.searchParams.delete("notify");
+    for (const k of ["menu", "notify", ...(you ? ["page"] : [])]) url.searchParams.delete(k);
     window.history.replaceState(null, "", url);
-  }, [params]);
-  const me = useMe();
-  const how = usePushedPage("how-it-works");
-  const needs = useBackstageNeeds(seasonId, show);
-  // The drafts, read when the menu opens (a game with a team to draft: Outlast, Weekly Lineup).
-  const drafting = show.games.some((g) => g.yourRole && (g.gameType === "classic-draft" || g.gameType === "active-roster"));
-  const drafts = useSeasonDraft(seasonId, show.couch?.id ?? null, { enabled: open && drafting }).data?.games ?? [];
-  const room = drafts.filter((g) => g.kind === "snake");
-  const blind = drafts.filter((g) => g.kind === "blind");
-  const lead = (list: DraftGame[]) => list.find((g) => g.phase === "live") ?? list.find((g) => g.phase === "waiting") ?? list[0];
-  const name = show.header?.show.name ?? "This show";
-  const runList = [...new Set(show.runs.map((g) => g.name))];
-  const runNames = runList.length < 3 ? runList.join(" and ") : `${runList.slice(0, -1).join(", ")} and ${runList[runList.length - 1]}`;
-  const runCount = show.runs.length === 1 ? "1 game" : `${show.runs.length} games`;
-  const subtitle = [show.header?.seasonNumber ? `Season ${show.header.seasonNumber}` : null, show.couch?.name].filter(Boolean).join(" · ");
-  const canPlan = !!show.couch && !show.solo;
-  const canHistory = !!show.couch && show.games.length > 0;
+    if (you) openShowOptions(seasonId);
+  }, [params, seasonId]);
   const nextAt = show.upNext && !show.upNext.live ? (show.upNext.airAt ?? null) : null;
   return (
     <>
-      <span className="flex items-center">
-        {/* The gear: this show's settings for you (Round 0's one gear on every bar). */}
-        <button type="button" aria-label="Your settings for this show" data-show-gear onClick={() => settings.show()} className="grid size-11 place-items-center rounded-[3px] text-white">
-          <Settings className="size-5" aria-hidden />
-        </button>
-        <button type="button" aria-label={needs.length ? "Show menu: a game you run needs you" : "Show menu"} onClick={() => setOpen(true)} className="relative grid size-11 place-items-center rounded-[3px] text-white">
-          <Ellipsis className="size-5" aria-hidden />
-          {needs.length > 0 && <i data-menu-dot className="absolute right-1.5 top-2 size-2.5 rounded-full bg-chyron ring-2 ring-[rgba(16,14,21,.9)]" aria-hidden />}
-        </button>
-      </span>
-      <Sheet open={open} onOpenChange={setOpen} title={name} subtitle={subtitle}>
-        {/* A row that goes somewhere leaves the sheet open: the show's frame (and the sheet with it) slides away with
-            the screen. Closing it first would cut the move short (Base UI closes synchronously). */}
-        <div className="flex flex-col" data-menu-main>
-          {/* Games you run here (settings Round 3a: Backstage retired): an index of your games, each opening its Manage this game. */}
-          {show.runs.length > 0 && (
-            <Row
-              href={paths.backstage(seasonId)}
-              icon={KeyRound}
-              iconClass="bg-foreground text-background"
-              title="Games you run here"
-              detail={needs.length ? `${needs[0].title}${needs.length > 1 ? ` · ${needs.length - 1} more` : ""}` : `${runCount} · ${runNames}`}
-              dot={needs.length > 0}
-            />
-          )}
-          {me.isSuperAdmin && (
-            <Row href={paths.deskItem("season", seasonId)} icon={Tv} iconClass="bg-foreground text-background" title="This season in Admin" detail="Cast, episodes and rules" />
-          )}
-          {show.couch && (
-            <Row
-              icon={UserPlus}
-              title="Invite a friend"
-              detail={`They join ${show.couch.name} with a code`}
-              onClick={() => {
-                setOpen(false);
-                openCouchSheet({ kind: "invite", couchId: show.couch!.id, show: [name.replace(/^The /, ""), show.header?.seasonNumber].filter(Boolean).join(" ") });
-              }}
-            />
-          )}
-          {canPlan && (
-            <Row
-              icon={PlanIcon}
-              title="Plan a watch along"
-              detail={show.streaming ? "Pick a time and start together" : "Invite the couch to watch together"}
-              onClick={() => {
-                setOpen(false);
-                openPlan({ kind: "new", seasonId, couchId: show.couch!.id });
-              }}
-            />
-          )}
-          {show.ready && (
-            <Row
-              icon={BookOpen}
-              title="How it works"
-              detail="Games and scoring, in plain words"
-              onClick={() => {
-                setOpen(false);
-                how.show();
-              }}
-            />
-          )}
-          {room.length > 0 && (
-            <Row href={`${paths.showPage(seasonId, "draft")}?game=${lead(room).leagueId}`} icon={Users} title="Draft room" detail={draftLine(lead(room))} dot={draftNeedsYou(lead(room))} />
-          )}
-          {blind.length > 0 && (
-            <Row href={`${paths.showPage(seasonId, "blind")}?game=${lead(blind).leagueId}`} icon={Lock} title="Blind draft" detail={draftLine(lead(blind))} dot={draftNeedsYou(lead(blind))} />
-          )}
-          {canHistory && <Row href={paths.backstage(seasonId, "history")} icon={RotateCcw} title="Recent changes" detail="Who changed what in these games" />}
-          {/* Where the settings went (PFD's gap: the old habit lands here, so the new way is taught here). */}
-          <div data-menu-gear-line className="mt-3 border-t-2 border-border pt-1">
-            <Row
-              icon={Settings}
-              title="Your settings for this show"
-              detail="Notifications, how far you've watched, leaving · also under the gear"
-              onClick={() => {
-                setOpen(false);
-                settings.show();
-              }}
-            />
-          </div>
-        </div>
-      </Sheet>
+      <ShowOptionsButton seasonId={seasonId} show={show} />
       <ShowNotifySheet seasonId={seasonId} open={notify} onOpenChange={setNotify} nextAt={nextAt} finished={show.header?.status === "completed"} />
     </>
   );

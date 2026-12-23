@@ -1,7 +1,7 @@
 "use client";
 
 // Tonight A 2.0's header (docs/PLAN-tonight-a2.md part 1; the design: docs/design-round/tonight-a2/, the homes: frame-shape.md): over
-// the show's art, the glass bar (Back, the show's name, the gear and the ⋯ menu), the answer (what's next for you at the title's size,
+// the show's art, the glass bar (Back, the show's name, the ⋯), the answer (what's next for you at the title's size,
 // then your mark as the door to Where you are), the season strip at the art's foot, and the couch in words under it. It takes the tall
 // show bar's and the progress control's place on a show's Tonight (a sport's keeps them). Its frame paints from the first frame on
 // the cached show; the answer and the strip hold their places until the page is known, never a guess.

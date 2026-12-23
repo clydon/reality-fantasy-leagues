@@ -4,7 +4,7 @@ import { calledOf } from "@/lib/game/cast-name.js";
 import { timesWords } from "@/lib/game/game-plays";
 import { epName } from "@/lib/game/show-words";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Heart, Hourglass, Minus, MoreHorizontal, Settings } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Heart, Hourglass, Minus } from "lucide-react";
 import { LATE_SET, LateMark } from "./lineup-sheet";
 import { useQueryClient } from "@tanstack/react-query";
 import { chooseTwist, setGroupSlot, useGameQuestions, type GameView, type LeagueTwist } from "../data";
@@ -19,6 +19,7 @@ import { toast } from "../ui/toast";
 import { splitFrame, frameStyle } from "@/lib/art-frame";
 import { type HeroM, type PageModel, type StripM, type Tone } from "@/lib/game/game-page/model";
 import { nightKind, type Square } from "@/lib/game/game-plays";
+import { OptionsButton } from "../ui/options";
 import { openBingo } from "./bingo";
 import { openCall } from "./calls";
 import { GroupRows, groupShort } from "./dock";
@@ -32,7 +33,7 @@ import { NightBadge, PersonBody, totalWords, type DrillState } from "./game-shee
 // Today's game page's parts (moved out of game-page.tsx so the league page, league-page.tsx, draws the same ones in their new homes:
 // docs/design-round/show-games-build.md, "Nothing today's page has is lost"). What each does is said on it.
 
-export function TopBar({ onBack, show, game, onMenu, onManage }: { onBack: () => void; show: string; game?: string; onMenu?: () => void; onManage?: () => void }) {
+export function TopBar({ onBack, show, game, onMenu }: { onBack: () => void; show: string; game?: string; onMenu?: () => void }) {
   return (
     <div className="relative grid h-14 grid-cols-[auto_1fr_auto] items-center gap-1 px-2.5">
       <button type="button" onClick={onBack} data-game-back className="nd-press flex h-11 items-center gap-0.5 rounded-[3px] pl-1 pr-2 text-row font-semibold">
@@ -44,17 +45,7 @@ export function TopBar({ onBack, show, game, onMenu, onManage }: { onBack: () =>
         {(game ?? show) && <b className="type-bar-title block truncate leading-[1.05]">{game ?? show}</b>}
       </span>
       {onMenu ? (
-        <span className="flex items-center">
-          {/* The gear (settings Round 3a): Manage this game, for whoever runs it; the ⋯ stays things about the game. */}
-          {onManage && (
-            <button type="button" onClick={onManage} aria-label="Manage this game" data-game-manage className="nd-press grid size-11 place-items-center rounded-[3px]">
-              <Settings className="size-5" aria-hidden />
-            </button>
-          )}
-          <button type="button" onClick={onMenu} aria-label="About this game" data-game-menu-open className="nd-press grid size-11 place-items-center rounded-[3px]">
-            <MoreHorizontal className="size-5" aria-hidden />
-          </button>
-        </span>
+        <OptionsButton of={game ?? "This game"} data-game-menu-open onClick={onMenu} className="nd-press grid size-11 place-items-center rounded-[3px]" />
       ) : (
         <span className="size-11" />
       )}

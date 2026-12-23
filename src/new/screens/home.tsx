@@ -9,7 +9,6 @@ import { openStartGame } from "../couch/start-game";
 import { Channels, ChannelsLoading, hasChannels } from "../hub/channels/channels";
 import { CouchPages, MoreOnTheCouch } from "../hub/couch-pages";
 import { GuidePage, OnTvRow } from "../hub/guide";
-import { ProfileSheet } from "../hub/profile";
 import { Feed, nextShow, StatusLine, UpNext } from "../hub/sections";
 import { ChampionPlate, championOf } from "../hub/champion";
 import { NextUp } from "../hub/next-thing";
@@ -58,8 +57,6 @@ export function HomeScreen() {
   useEarlyCouchReads(read, me.hub === "channels");
   const { data: hub } = useCouchHub(couch?.id ?? null);
   const asked = useSearchParams().get("hub");
-  const [profile, setProfile] = useState(false);
-  const openProfile = useCallback(() => setProfile(true), []);
   const shape = home && home.couches.length === 0 ? "solo" : asked === "grow" || asked === "focus" ? asked : asked === "new" || grows(couch, me.id) ? "grow" : "focus";
   const newCouch = asked === "new" || (asked !== "grow" && (!couch || couch.games.length === 0));
   // BACKLOG 471 (12): one colour each for the couch's people on Home, and two letters where two share one (two blues, two F's on Your
@@ -95,17 +92,16 @@ export function HomeScreen() {
     return (
       <div className="pb-[110px]" data-hub={home ? "channels" : undefined}>
         <LookProvider look={look}>
-          {home ? <Channels home={home} couch={couch} hub={hub} onProfile={openProfile} onNone={onNone} /> : <ChannelsLoading />}
+          {home ? <Channels home={home} couch={couch} hub={hub} onNone={onNone} /> : <ChannelsLoading />}
           <Tour home={home} hub={hub} solo={shape === "solo"} />
         </LookProvider>
-        <ProfileSheet open={profile} onOpenChange={setProfile} me={me} couch={couch} hub={hub} />
         <CouchPages home={home} couch={couch} hub={hub} />
         {home && <GuidePage home={home} couch={couch} />}
       </div>
     );
   return (
     <div className="pb-[110px]" data-hub={home ? shape : undefined}>
-      <TopBar me={me} onProfile={() => setProfile(true)} bell={<NotesBell />} couch={couch ? { name: couch.name, onClick: () => openCouchSheet({ kind: "switch" }) } : null} onStart={() => home && openStartGame({ couchId: couch?.id ?? null })} />
+      <TopBar me={me} bell={<NotesBell />} couch={couch ? { name: couch.name, onClick: () => openCouchSheet((home?.couches.length ?? 1) > 1 ? { kind: "switch" } : { kind: "details", couchId: couch.id }) } : null} onStart={() => home && openStartGame({ couchId: couch?.id ?? null })} />
       {error ? (
         <EmptyState title="Couldn't load your couch" line={error.message} action={<Btn wide onClick={() => refetch()}>Try again</Btn>} />
       ) : (
@@ -126,7 +122,6 @@ export function HomeScreen() {
           </LookProvider>
         </Loaded>
       )}
-      <ProfileSheet open={profile} onOpenChange={setProfile} me={me} couch={couch} hub={hub} />
       <CouchPages home={home} couch={couch} hub={hub} />
       {home && <GuidePage home={home} couch={couch} />}
     </div>

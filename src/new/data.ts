@@ -1793,7 +1793,7 @@ export const profileApi = {
     hideSportsScores?: boolean;
     redditSwearing?: boolean;
     redditNamesHidden?: boolean;
-    notify?: { moment: MomentId; on: boolean } | { chat: ChatMode };
+    notify?: { moment: MomentId; on: boolean } | { chat: ChatMode } | { pause: boolean };
     sharing?: { preset: SharePreset } | Partial<Sharing>;
     hub?: "channels" | null;
   }) => sendJson<Profile>("/api/me/profile", "PUT", body),

@@ -11,9 +11,9 @@
 // Every result on it (a record, a score, the table) goes through Hide sports scores: a card says Started with Show the score, and the
 // table holds itself until shown (league-standings.tsx).
 
-import { useEffect, useMemo, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronLeft, ChevronRight, Gamepad2, ListOrdered, MessageCircle, Settings, Users, type LucideIcon } from "lucide-react";
+import { ChevronLeft, ChevronRight, Gamepad2, Image as ImageIcon, ListOrdered, MessageCircle, Star, Users, type LucideIcon } from "lucide-react";
 import { sportOf } from "@/lib/sports";
 import { LeaguePlayers } from "../stats/league-players";
 import { useCouchTeams, useCurrentCouch, useGameCall, useHome, useLeaguesNow, useLeagueArt, useOwnPick, useRoomBadge, useSetWatching, useYourTeams, useOwnCalls, type WeekGame, type WeekSide } from "../data";
@@ -35,6 +35,8 @@ import { LeagueChat } from "./league-chat";
 import { artInUse } from "@/lib/sports/league-art";
 import { ShowArt } from "../ui/show-bar";
 import { LeagueSettingsPage, useLeagueSettings } from "../settings/league-page";
+import { Rows, ToggleRow, ValueRow } from "../settings/rows";
+import { OptionsButton, OptionsSheet } from "../ui/options";
 
 const TABS: Record<LeagueTab, { label: string; icon: LucideIcon }> = {
   schedule: { label: "Schedule", icon: ListOrdered },
@@ -96,6 +98,7 @@ export function LeagueFrame({ league, children }: { league: string; children: Re
   const teamParam = useSearchParams().get("team");
   const teamOpen = tab === "schedule" && !!teamParam;
   const settings = useLeagueSettings();
+  const [options, setOptions] = useState(false);
   // The league's art for you (league-art.ts artInUse: yours, else the couch's, else its own), once its read says which: a band's art
   // carried onto its page, as a show's is.
   const home = useHome().data;
@@ -149,20 +152,12 @@ export function LeagueFrame({ league, children }: { league: string; children: Re
             <ChevronLeft className="size-5" aria-hidden />
             Home
           </button>
-          {/* 8 px between Follow and the gear: a slip onto Following unfollows (the check). */}
+          {/* 8 px between Follow and the ⋯: a slip onto Following unfollows (the check). */}
           <span className="ml-auto flex items-center gap-2">
             {!teamOpen && <FollowToggle on={f.on} disabled={!f.ready || f.busy} onClick={() => void f.toggle()} label={theLeague(name)} data="league-bar" />}
-            {/* The gear: this league's settings for you (Round 0's one gear on every bar; its art first). Last, so it stays put
-                while Follow's width changes. */}
-            <button
-              type="button"
-              aria-label="Your settings for this league"
-              data-league-gear
-              onClick={() => settings.show()}
-              className="grid size-11 place-items-center rounded-[3px] text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground"
-            >
-              <Settings className="size-5" aria-hidden />
-            </button>
+            {/* Its options, the one sign on every thing's bar (docs/design-round/settings-one-door.md). Last, so it stays put while Follow's
+                width changes. */}
+            <OptionsButton of={name} data-league-options={league} onClick={() => setOptions(true)} className="grid size-11 place-items-center rounded-[3px] text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground" />
           </span>
         </div>
         <h1 className="type-caption truncate px-2 pt-2 text-[28px] leading-none">{loading ? " " : name}</h1>
@@ -173,6 +168,12 @@ export function LeagueFrame({ league, children }: { league: string; children: Re
       </header>
       <main style={{ paddingBottom: "calc(96px + env(safe-area-inset-bottom, 0px))" }}>{children}</main>
       <LeagueTabBar league={league} current={tab} />
+      <OptionsSheet open={options} onOpenChange={setOptions} name={name} cover={art ? <ShowArt seasonId={`league-options-${league}`} artUrl={art.src} name={name} position={art.position} bare className="size-full" /> : undefined}>
+        <Rows flat data="league">
+          <ToggleRow data="follow" icon={Star} title={`Follow ${theLeague(name)}`} on={f.on} disabled={!f.ready || f.busy} onChange={() => void f.toggle()} />
+          <ValueRow data="picture" icon={ImageIcon} title="Change the picture" onClick={() => (setOptions(false), settings.show())} />
+        </Rows>
+      </OptionsSheet>
       <LeagueSettingsPage league={league} name={name} now={now} />
     </>
   );

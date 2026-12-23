@@ -55,6 +55,14 @@ async function as(who, go, fn) {
   }
 }
 
+// A toast's Undo takes no tap in its first half second (it can rise where the finger already is: ui/toast.tsx).
+async function undo(p) {
+  const button = p.locator("[role=status]").getByRole("button", { name: "Undo" });
+  await button.waitFor({ timeout: 10000 });
+  await p.waitForTimeout(800);
+  await button.click();
+}
+
 async function main() {
   const pool = new Pool({ connectionString: DB });
   const state = async (id) => (await pool.query("SELECT state FROM leagues WHERE id = $1", [id])).rows[0].state;
@@ -82,6 +90,7 @@ async function main() {
       // Round 3a's new parts of the page.
       const page = p.locator(`[data-game-settings="${L.lineup}"]`);
       check((await p.getByText("Manage this game", { exact: true }).count()) >= 1, "alex · the page is titled Manage this game");
+      await page.locator(`[data-who-plays="${L.lineup}"] [data-person]`).nth(3).waitFor({ timeout: 10000 }).catch(() => {});
       check((await page.locator(`[data-who-plays="${L.lineup}"] [data-person]`).count()) === 4, "alex · Who's playing: the game's four people");
       check((await page.locator("[data-freeze] [data-setting=freeze]").count()) === 1 && !(await page.locator("[data-freeze] [data-setting=freeze]").isDisabled()), "alex · Freeze rules and joining, his to switch");
       check((await page.locator('[data-setting-line="rulebook"] a, [data-setting-line="changes"] a').count()) === 2, "alex · the rulebook and Recent changes, as links");
@@ -94,7 +103,7 @@ async function main() {
       await p.getByText("Renamed ZT Tuesday League").first().waitFor({ timeout: 15000 });
       const renamed = (await pool.query("SELECT name FROM leagues WHERE id = $1", [L.lineup])).rows[0].name;
       check(renamed === "ZT Tuesday League", "alex · renamed, saved at once", renamed);
-      await p.locator("[role=status]").getByRole("button", { name: "Undo" }).click();
+      await undo(p);
       await p.getByText(`Back to ${was}`).first().waitFor({ timeout: 15000 }).catch(() => {});
       check((await pool.query("SELECT name FROM leagues WHERE id = $1", [L.lineup])).rows[0].name === was, "alex · the toast's Undo puts the name back");
       check(!(await wide(p)), "alex · the game's page fits the screen");
@@ -106,15 +115,12 @@ async function main() {
       await p.locator(`[data-game-settings="${L.lineup}"]`).waitFor({ timeout: 20000 });
       check(/Lineup League/.test(await p.locator("[data-pushed-back], button:has-text('Lineup League')").first().innerText().catch(() => "")), "alex · from the game's ⋯ menu (Manage this game), Back named for the game");
     });
-    await as("alex", `/show/${S}/game/${L.lineup}`, async (p) => {
-      await p.locator("[data-game-page]").waitFor({ timeout: 45000 });
-      await p.locator("[data-game-title] [data-game-manage]").click();
-      await p.locator(`[data-game-settings="${L.lineup}"]`).waitFor({ timeout: 20000 });
-      check(true, "alex · the gear on the game's bar opens Manage this game");
-    });
     await as("jordan", `/show/${S}/game/${L.lineup}`, async (p) => {
       await p.locator("[data-game-page]").waitFor({ timeout: 45000 });
-      check((await p.locator("[data-game-manage]").count()) === 0, "jordan (a player) · no gear on the game's bar");
+      check((await p.locator("[data-game-title] [data-options]").count()) === 1, "jordan (a player) · one sign on the game's bar, the ⋯");
+      await p.locator("[data-game-title] [data-game-menu-open]").click();
+      await p.locator('[data-game-menu] [data-row="rules"]').waitFor({ timeout: 10000 });
+      check((await p.locator('[data-game-menu] [data-row="manage"]').count()) === 0, "and no Manage this game in it");
     });
     await as("alex", `/show/${S}/backstage/settings?page=game-settings&game=${L.outlast}&line=joining`, async (p) => {
       await p.locator('[data-settings-game="Outlast"] [data-join=locked]').waitFor({ timeout: 45000 });
@@ -123,7 +129,7 @@ async function main() {
       await p.getByText(/Nobody new/).first().waitFor({ timeout: 10000 });
       await p.waitForTimeout(800);
       check((await state(L.outlast)).settings.allowLateJoiners === false, "alex · Nobody new, saved at once");
-      await p.locator("[role=status]").getByRole("button", { name: "Undo" }).click();
+      await undo(p);
       await p.waitForTimeout(1500);
       check((await state(L.outlast)).settings.allowLateJoiners !== false, "alex · the toast's Undo puts it back");
     });
@@ -176,7 +182,7 @@ async function main() {
       await p.getByText(/Archived 57 finished games/).first().waitFor({ timeout: 30000 });
       const archived = async () => (await pool.query("SELECT count(*)::int AS n FROM leagues WHERE slug LIKE 'zt-nd-short-%' AND (state->'settings'->>'archivedAt') IS NOT NULL")).rows[0].n;
       check((await archived()) === 57, "busy · every finished game archived, at once");
-      await p.locator("[role=status]").getByRole("button", { name: "Undo" }).click();
+      await undo(p);
       for (let i = 0; i < 40 && (await archived()) > 0; i++) await p.waitForTimeout(500);
       check((await archived()) === 0, "busy · the toast's Undo brings them all back");
       check(!(await wide(p)), "busy · the list fits the screen");

@@ -38,6 +38,7 @@ export function Sheet({
   low,
   bar,
   busy,
+  cover,
   children,
 }: {
   open: boolean;
@@ -59,6 +60,8 @@ export function Sheet({
   bar?: ReactNode;
   /** Something it started is under way (a reveal's write): its close looks and is blocked (the owner ignores the close too). */
   busy?: boolean;
+  /** The picture of what the sheet is about, across its top with the title over it (a show's options: ui/options.tsx). */
+  cover?: ReactNode;
   children: ReactNode;
 }) {
   const popupRef = useRef<HTMLDivElement>(null);
@@ -95,13 +98,19 @@ export function Sheet({
               : { paddingBottom: "env(safe-area-inset-bottom, 0px)" }
           }
         >
-          <div data-sheet-handle className="flex-none cursor-grab pb-1.5 pt-2.5" style={{ touchAction: "none" }} aria-hidden>
-            <i className="mx-auto block h-1 w-10 rounded-full bg-input" />
+          {cover && (
+            <div aria-hidden data-sheet-cover className="pointer-events-none absolute inset-x-0 top-0 h-[132px] overflow-hidden rounded-t-[14px]">
+              {cover}
+              <span className="absolute inset-0 bg-[linear-gradient(180deg,rgba(16,14,21,.3),rgba(16,14,21,.62)_45%,var(--card)_96%)]" />
+            </div>
+          )}
+          <div data-sheet-handle className="relative flex-none cursor-grab pb-1.5 pt-2.5" style={{ touchAction: "none" }} aria-hidden>
+            <i className={`mx-auto block h-1 w-10 rounded-full ${cover ? "bg-white/50" : "bg-input"}`} />
           </div>
           {crumb && <nav aria-label="Back to" data-sheet-crumb className="flex-none truncate px-4 pb-1.5 pt-0.5 text-detail text-muted-foreground">{crumb}</nav>}
           <div
             {...(stepper ? step.handlers : {})}
-            className={`relative flex flex-none items-center justify-between gap-3 px-4 pb-2.5 pt-1 ${stepper ? "touch-pan-y overflow-x-clip" : ""}`}
+            className={`relative flex flex-none justify-between gap-3 px-4 pb-2.5 pt-1 ${cover ? "min-h-[104px] items-end" : "items-center"} ${stepper ? "touch-pan-y overflow-x-clip" : ""}`}
           >
             {stepper && (
               // Who's next, coming in at the edge on the subtitle's line as the header moves.

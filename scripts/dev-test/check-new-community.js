@@ -177,11 +177,11 @@ function fullAnswer(prompt, { danny = true, eric = true, devin = true } = {}) {
     };
     const toasted = async (page, re) => {
       try {
-        await page.waitForFunction((src) => new RegExp(src).test(document.querySelector("[role=status]")?.textContent || ""), re.source, { timeout: 20000 });
+        await page.waitForFunction((src) => new RegExp(src).test([...document.querySelectorAll("[role=status]")].map((e) => e.textContent).join(" ")), re.source, { timeout: 20000 });
       } catch {
         /* read what's there */
       }
-      return ((await page.locator("[role=status]").textContent().catch(() => "")) || "").trim();
+      return ((await page.locator("[role=status]").last().textContent().catch(() => "")) || "").trim();
     };
 
     await j.page.goto(`${j.BASE}/show/${sid}/tonight`);

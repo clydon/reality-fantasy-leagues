@@ -542,7 +542,7 @@ async function person(pool, who, role = null) {
       };
       const toasted = async (re) => {
         try {
-          await pg.waitForFunction((src) => new RegExp(src, "i").test(document.querySelector("[role=status]")?.textContent || ""), re.source, { timeout: 15000 });
+          await pg.waitForFunction((src) => new RegExp(src, "i").test([...document.querySelectorAll("[role=status]")].map((e) => e.textContent).join(" ")), re.source, { timeout: 15000 });
           return true;
         } catch {
           return false;
@@ -556,91 +556,82 @@ async function person(pool, who, role = null) {
       };
       const sheet = pg.locator("[role=dialog][data-open]");
 
-      // Your settings' Notifications (piece 5, on the page itself): On this phone, the kinds once a phone of his gets them (three
-      // switches; invites always come, unsaid), Couch chat, and what's set on a show or a couch under what it overrides. His other
-      // phone gets them (the API half's subscription).
+      // His page's Notifications (docs/design-round/settings-one-door.md): this phone and his other ones, all off until morning, each kind,
+      // Couch chat, each show. His other phone gets them (the API half's subscription).
       const muted = async () => (await pool.query("SELECT muted FROM notification_prefs WHERE user_id = $1", [U.alex])).rows[0]?.muted ?? {};
-      const N = '[data-section="notifications"]';
+      const N = '[data-you-page="Notifications"]';
       const notifyPage = async () => {
         await pg.goto(`${BASE}/settings?page=notifications`, { waitUntil: "load" });
-        await pg.locator(N).waitFor({ timeout: 30000 });
-        await pg.locator(`${N} [data-phone]:not([aria-busy])`).first().waitFor({ timeout: 15000 });
-        await pg.waitForTimeout(600);
+        await pg.locator(`${N} [data-rows="kinds"] [role=switch]:not([disabled])`).first().waitFor({ timeout: 30000 });
+        await pg.waitForTimeout(700);
       };
+      const nrow = (id) => pg.locator(`${N} [data-row="${id}"]`);
+      const on = (id) => nrow(id).getAttribute("aria-checked");
+      const reads = (id, v) => pg.waitForFunction(([r, x]) => document.querySelector(`[data-you-page="Notifications"] [data-row="${r}"]`)?.getAttribute("aria-checked") === x, [id, v], { timeout: 15000 }).catch(() => {});
       await notifyPage();
-      check((await pg.locator(`${N} [data-phone=off]`).count()) === 1 && (await pg.locator("[data-phone-plate]").count()) === 0, "On this phone: off, and no plate (his other phone gets them)");
-      await pg.waitForFunction(() => /gets these/.test(document.querySelector("[data-kinds-to]")?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
-      check(/gets these/.test(await pg.locator("[data-kinds-to]").innerText()), "the kinds' head: his other phone gets these", await pg.locator("[data-kinds-to]").innerText());
-      const switches = await pg.locator("[data-settings-kinds] [data-setting]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-setting")}:${e.getAttribute("aria-checked")}`));
-      check(
-        switches.join() === "moment-lineup:true,moment-results:true,moment-couch:true",
-        "three kinds in their own panel, all on: Reminders before your moves lock, Results, New games, watch alongs and polls",
-        switches.join()
-      );
-      check((await pg.locator("[data-moment-fixed]").count()) === 0 && !/Always on/.test(await pg.locator(N).innerText()), "Invites: not a setting, so not said");
-      check((await pg.locator("[data-choice=chat-quiet]").getAttribute("aria-checked")) === "true", "Couch chat, on every couch: Skip possible spoilers");
-      check((await pg.locator("[data-exception-show], [data-exception-couch]").count()) === 0, "nothing set on a show or a couch: no rows for it");
+      check((await on("this-phone")) === "false" && (await pg.locator(`${N} [data-row^="phone-"]`).count()) === 1, "On this phone: off; his other phone under it, on");
+      const switches = await pg.locator(`${N} [data-rows="kinds"] [data-setting]`).evaluateAll((els) => els.map((e) => `${e.getAttribute("data-setting")}:${e.getAttribute("aria-checked")}`));
+      check(switches.join() === "moment-lineup:true,moment-results:true,moment-couch:true", "three kinds, each its own switch, all on", switches.join());
+      check(/^What you get$/m.test(await pg.locator(N).innerText()) && !/invite/i.test(await pg.locator(N).innerText()), "headed What you get (a phone of his gets them); invites aren't a setting, so not said");
+      check((await pg.locator("[data-choice=chat-quiet]").getAttribute("aria-checked")) === "true", "Couch chat, on every couch: No spoilers");
       await wide("Notifications");
-      await shot("settings-notify");
-      await pg.locator(`${N} [data-setting=this-phone]`).click();
-      check(await toasted(/On for this phone/i), "Turn on: this phone is subscribed");
-      await pg.locator(`${N} [data-phone=on]`).waitFor({ timeout: 10000 });
+      await shot("notify");
+      await nrow("this-phone").click();
+      check(await toasted(/On for this phone|on for this phone/i), "turned on: this phone is subscribed");
+      await reads("this-phone", "true");
       const subRow = (await pool.query("SELECT user_id FROM push_subscriptions WHERE endpoint = $1", [phone.endpoint])).rows[0];
       check(subRow?.user_id === U.alex, "its subscription is his (the stand-in's endpoint)");
       push.clear();
       await as.alex.call("POST", "/api/me/push-test", {});
       await expect((rs) => rs.some((x) => x.who === "alex-phone"));
-      check(got("alex-phone").length === 1 && got("alex-phone")[0].url === "/settings", "a test push reaches this phone, opening Your settings (he's on the new design)");
-      await shot("settings-phone-on");
-      await pg.locator("[data-setting=moment-couch]").click();
-      check(await toasted(/New games, watch alongs and polls: off\. They still land in the bell/), "New games, watch alongs and polls off: saved, saying what's left");
-      check((await pg.locator("[data-setting=moment-couch]").getAttribute("aria-checked")) === "false", "its switch reads off");
+      check(got("alex-phone").length === 1 && got("alex-phone")[0].url === "/settings", "a test push reaches this phone, opening his page (he's on the new design)");
+      // All off until morning: nothing rings, an invite and a pick's reminder neither, and it's all in the bell.
+      await nrow("pause").click();
+      check(await toasted(/Nothing buzzes until morning/), "All off until morning: said");
+      push.clear();
+      const { sendPush } = require("../../src/lib/server/push-core.js");
+      const quietly = [];
+      for (const type of ["reminder", "episodeResults", "invite"]) quietly.push(await sendPush(pool, [U.alex], type, { title: "zt pause", body: type, key: `zt-pause-${type}` }));
+      check(quietly.every((r) => r.sent === 0 && r.kept === 1), "a reminder, results and an invite: none sent, each kept in the bell", JSON.stringify(quietly));
+      await pool.query("DELETE FROM notifications WHERE user_id = $1 AND key LIKE 'zt-pause-%'", [U.alex]);
+      await undoToast();
+      await reads("pause", "false");
+      check(!(await muted()).all, "Undo: they're back");
+      await nrow("moment-couch").click();
+      check(await toasted(/New games and watch alongs: off/), "New games and watch alongs: off, saved");
       const offTypes = (await prefs("alex")).disabled;
       check(["gameStarted", "planned", "planOff", "poll", "opinion", "liveCall", "bingoLine"].every((t) => offTypes[t] === true), "its seven types are off on his account (moments.js: side bets' newBet left with them)", JSON.stringify(offTypes));
       await undoToast();
-      await pg.waitForFunction(() => document.querySelector("[data-setting=moment-couch]")?.getAttribute("aria-checked") === "true", null, { timeout: 15000 }).catch(() => {});
+      await reads("moment-couch", "true");
       check(!(await prefs("alex")).disabled.poll, "Undo: on again");
       await pg.locator("[data-choice=chat-all]").click();
-      check(await toasted(/Couch chat: Every message/), "Couch chat: Every message, saved");
+      check(await toasted(/Couch chat: every one/), "Couch chat: Every one, saved");
       check((await prefs("alex")).chat === "all", "kept");
-      check((await pg.locator('[data-reset="chat"]').count()) === 0, "no Reset to recommended: the panel takes it back in one tap");
       await undoToast();
       await pg.waitForFunction(() => document.querySelector("[data-choice=chat-quiet]")?.getAttribute("aria-checked") === "true", null, { timeout: 15000 }).catch(() => {});
-      check([null, "quiet"].includes((await prefs("alex")).chat), "Undo: back to Skip possible spoilers");
-      await pg.locator(`${N} [data-setting=this-phone]`).click();
-      check(await toasted(/Off on this phone\. Everything still lands in the bell/), "Turn off: this phone only, saying what's left");
+      check([null, "quiet"].includes((await prefs("alex")).chat), "Undo: back to No spoilers");
+      await nrow("this-phone").click();
+      check(await toasted(/Off on this phone\. Everything still lands in the bell/), "turned off: this phone only, saying what's left");
       check((await pool.query("SELECT 1 FROM push_subscriptions WHERE endpoint = $1", [phone.endpoint])).rows.length === 0, "its subscription is gone; his other phone's stays");
-      check((await pg.locator("[data-settings-kinds]").count()) === 1 && (await pg.locator("[data-phone-plate]").count()) === 0, "his other phone still gets them: the kinds stay, no plate");
-
-      // Nothing reaching him (this phone off, his other one gone for a moment): the plate, and no kinds (nothing reads as on and off).
+      // His other phone, from here: Undo can't reach it, so it asks.
+      await pg.locator(`${N} [data-row^="phone-"]`).click();
+      await pg.locator('[data-ask="phone-off"]').waitFor({ timeout: 5000 });
+      await pg.locator('[data-ask="phone-off"] [data-ask-keep]').click();
+      check((await pool.query("SELECT count(*)::int AS n FROM push_subscriptions WHERE user_id = $1", [U.alex])).rows[0].n === 1, "his other phone asks before it's turned off; Keep them leaves it");
+      // Nothing reaching him: the kinds stay in sight, under words that say when they'd count.
       const other = push.subscription("alex");
       await pool.query("DELETE FROM push_subscriptions WHERE endpoint = $1", [other.endpoint]);
       await notifyPage();
-      await pg.locator("[data-phone-plate][data-phone=off]").waitFor({ timeout: 15000 }).catch(() => {});
-      check(/This phone gets nothing/i.test((await pg.locator("[data-phone-plate]").textContent().catch(() => "")) || ""), "nothing reaches him: the plate, This phone gets nothing, with Turn on notifications");
-      check((await pg.locator("[data-settings-kinds], [data-settings-chat]").count()) === 0, "and no kinds or Couch chat under it");
-      const top = await pg.locator(`${N} h2`).evaluate((h) => Math.round(h.getBoundingClientRect().top));
-      check(top >= 56 && top <= 80, "?page=notifications: the group under the bar", String(top));
-      await shot("settings-plate");
-      await pg.locator("[data-phone-plate] [data-phone-toggle]").click();
-      await pg.locator("[data-phone-plate]").waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
-      await pg.locator("[data-settings-kinds]").waitFor({ timeout: 10000 }).catch(() => {});
-      check((await pg.locator("[data-phone-plate]").count()) === 0 && (await pg.locator(`${N} [data-phone=on]`).count()) === 1 && (await pg.locator("[data-settings-kinds]").count()) === 1, "turned on from the plate: On this phone, on, in its place, and the kinds under it");
-      await pg.locator("[data-sign-out]").click();
-      await pg.locator('[data-ask="sign-out"]').waitFor({ timeout: 5000 });
-      check(/notifications stop here/.test(await pg.locator('[data-ask="sign-out"]').innerText()), "Sign out's ask says notifications stop here (BACKLOG 237)");
-      await pg.locator('[data-ask="sign-out"] [data-ask-keep]').click();
-      await notifyPage();
-      await pg.locator(`${N} [data-setting=this-phone]`).click();
-      await pg.locator("[data-phone-plate][data-phone=off]").waitFor({ timeout: 10000 });
-      // No thanks: his choice, on this device; the plate goes, On this phone (off) takes its place, still after a reload.
-      await pg.locator("[data-phone-not-now]").click();
-      await pg.locator("[data-phone-plate]").waitFor({ state: "detached", timeout: 5000 });
-      await pg.reload({ waitUntil: "load" });
-      await pg.locator(`${N} [data-phone]`).first().waitFor({ timeout: 15000 });
-      await pg.waitForTimeout(600);
-      check((await pg.locator("[data-phone-plate]").count()) === 0 && (await pg.locator(`${N} [data-phone=off]`).count()) === 1, "No thanks: no plate, and On this phone reads off, still after a reload");
-      await shot("settings-not-now");
+      // (What this phone knows of him is kept a few minutes: any change he makes brings the rest with it.)
+      await nrow("moment-couch").click();
+      await reads("moment-couch", "false");
+      await nrow("moment-couch").click();
+      await reads("moment-couch", "true");
+      check(/What you'd get, once they're on/.test(await pg.locator(N).innerText()) && (await pg.locator(`${N} [data-rows="kinds"] [role=switch]`).count()) === 3, "nothing reaches him: the kinds still there to see, under What you'd get, once they're on");
+      await pg.goto(`${BASE}/settings`, { waitUntil: "load" });
+      await pg.waitForFunction(() => /Off/.test(document.querySelector('[data-row="notifications"] [data-row-value]')?.textContent || ""), null, { timeout: 20000 }).catch(() => {});
+      check(/Off/.test(await pg.locator('[data-row="notifications"]').innerText()) && (await pg.locator('[data-row="notifications"] [data-bell-mark=off]').count()) === 1, "his page's row says Off, its bell with its line through it");
+      await shot("notify-off");
       await pool.query("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, user_agent) VALUES ($1, $2, $3, $4, 'zt notify check')", [U.alex, other.endpoint, other.p256dh, other.auth]);
 
       // The hub's bell.
@@ -666,8 +657,8 @@ async function person(pool, who, role = null) {
       await pg.waitForFunction(() => document.querySelector("[data-bell]")?.getAttribute("data-unread") === "0", null, { timeout: 15000 }).catch(() => {});
       check((await pg.locator("[data-bell]").getAttribute("data-unread")) === "0" && (await home("alex")).notes.unread === 0, "opening it reads them: the dot goes");
       await pg.locator("[data-notes-settings]").click();
-      await pg.locator('[data-section="notifications"]').waitFor({ timeout: 20000 }).catch(() => {});
-      check(new URL(pg.url()).pathname === "/settings" && new URL(pg.url()).searchParams.get("page") === "notifications", "Notification settings opens Your settings' Notifications", pg.url());
+      await pg.locator(N).waitFor({ timeout: 20000 }).catch(() => {});
+      check(new URL(pg.url()).pathname === "/settings" && new URL(pg.url()).searchParams.get("page") === "notifications", "Notification settings opens his page's Notifications", pg.url());
       await pg.goto(`${BASE}/home?hub=focus`, { waitUntil: "load" });
       await pg.locator("[data-bell]").click();
       await pg.locator("[data-notes-sheet] [data-note]").first().waitFor({ timeout: 15000 });
@@ -676,103 +667,66 @@ async function person(pool, who, role = null) {
       await pg.waitForURL((u) => u.pathname === `/show/${sid}/tonight`, { timeout: 20000 }).catch(() => {});
       check(new URL(pg.url()).pathname === `/show/${sid}/tonight`, "a row opens where it's about (the poll: the show's Tonight)", pg.url());
 
-      // A show's Notifications: Mute first (until the next episode, a day, a week, until I turn it back on), then Just this show.
-      // It's behind the show's gear since settings Round 2 (its settings page's Notifications row), not in the ⋯.
-      await pg.locator("[data-show-gear]").waitFor({ timeout: 30000 });
-      await pg.waitForTimeout(800);
-      await pg.locator("[data-show-gear]").click();
-      await pg.locator(`[data-show-settings="${sid}"] [data-show-row="notify"]`).click();
-      await pg.locator("[data-show-notify] [data-setting=show-lineup]").waitFor({ timeout: 15000 });
+      // A show's Notifications, from its ⋯: all of them, quiet for a while, each kind.
+      await pg.locator("[data-show-options]").waitFor({ timeout: 30000 });
+      await pg.waitForTimeout(1200);
+      await pg.locator("[data-show-options]").click();
+      await pg.locator('[data-options-sheet] [data-row="notify"]').click();
+      const S = "[data-show-notify]";
+      const srow = (id) => pg.locator(`${S} [data-row="${id}"]`);
+      await srow("show-lineup").waitFor({ timeout: 15000 });
       await pg.waitForTimeout(500);
-      const showSwitches = await pg.locator("[data-show-notify] [data-setting]").evaluateAll((els) => els.map((e) => e.getAttribute("data-setting")));
-      check(showSwitches.join() === "show-lineup,show-results,show-couch,show-chat", "its sheet: the show's four kinds", showSwitches.join());
-      check((await pg.locator("[data-show-notify]").getAttribute("data-muted")) === "no" && /reminders before your moves lock still come/.test(await pg.locator("[data-mute]").innerText()), "Mute leads, not muted, saying reminders still come");
-      check(/Skip possible spoilers is your choice for every couch/.test(await pg.locator("[data-setting=show-chat]").innerText()), "its chat row says what Your settings has it on");
+      const kindsHere = await pg.locator(`${S} [data-rows="kinds"] [data-setting]`).evaluateAll((els) => els.map((e) => e.getAttribute("data-setting")));
+      check(kindsHere.join() === "show-lineup,show-results,show-couch,show-chat", "its sheet: the show's four kinds", kindsHere.join());
+      check((await srow("show-all").getAttribute("aria-checked")) === "true" && (await pg.locator(S).getAttribute("data-muted")) === "no", "From ZT Survivor: on");
       await wide("a show's Notifications");
       await shot("show-notify");
-      await pg.locator("[data-mute]").click();
-      await pg.locator("[data-mute-choices]").waitFor();
-      const muteFor = await pg.locator("[data-mute-for]").evaluateAll((els) => els.map((e) => e.getAttribute("data-mute-for")));
-      check(muteFor.join() === "next,day,week,forever", "Mute's choices: until the next episode first (one's scheduled), then a day, a week, until I turn it back on", muteFor.join());
-      // Each choice says when it would end: the next episode is a moment, its day and time.
-      const nextWhen = await pg.locator('[data-mute-for="next"] small').innerText().catch(() => "");
-      check(/^Until the next episode/.test(await pg.locator('[data-mute-for="next"]').innerText()) && /^Until \w{3} \d/.test(nextWhen), "each choice says when it would end (Until the next episode: its day and time)", nextWhen);
-      await shot("show-mute");
-      await pg.locator('[data-mute-for="week"]').click();
-      check(await toasted(/ZT Survivor: muted until/), "a week: muted, saying until when");
+      await srow("quiet").click();
+      const quietFor = await pg.locator(`${S} [data-row^="quiet-"]`).evaluateAll((els) => els.map((e) => e.getAttribute("data-row")));
+      check(/^quiet-next,(quiet-day,)?quiet-week$/.test(quietFor.join()), "Quiet for a while: until the next episode first (one's scheduled), a day unless that's the same time, a week", quietFor.join());
+      check(/\d/.test(await srow("quiet-next").locator("[data-row-value]").innerText()), "each says when it would end", await srow("quiet-next").innerText());
+      await shot("show-quiet");
+      await srow("quiet-week").click();
       await pg.waitForFunction(() => document.querySelector("[data-show-notify]")?.getAttribute("data-muted") === "yes", null, { timeout: 10000 }).catch(() => {});
       const m1 = (await muted())[showId];
       check(!!m1 && Math.abs(Date.parse(m1) - Date.now() - 7 * 86400000) < 3700000, "kept on his account, a week on", JSON.stringify(m1));
-      const mutedSw = await pg.locator("[data-show-notify] [data-setting]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-setting")}:${e.getAttribute("aria-checked")}:${e.hasAttribute("data-still")}`));
-      check(
-        mutedSw.join() === "show-lineup:true:false,show-results:false:true,show-couch:false:true,show-chat:false:true",
-        "muted: everything but the reminders reads off and can't be changed; the reminders still come",
-        mutedSw.join()
-      );
-      check(/Still comes while it's muted/.test(await pg.locator("[data-setting=show-lineup]").innerText()), "the reminders' line: still comes while it's muted");
-      await shot("show-muted");
+      check(/Quiet until/.test(await srow("quiet").innerText()) && /Reminders to make a pick still come/.test(await srow("quiet").innerText()), "the row says until when, and what still comes", await srow("quiet").innerText());
       await undoToast();
       await pg.waitForFunction(() => document.querySelector("[data-show-notify]")?.getAttribute("data-muted") === "no", null, { timeout: 10000 }).catch(() => {});
-      check(!(await muted())[showId], "Undo: not muted");
-      await pg.locator("[data-mute]").click();
-      await pg.locator('[data-mute-for="forever"]').click();
-      await pg.locator("[data-unmute]").waitFor({ timeout: 10000 });
-      check((await muted())[showId] === "forever" && /Muted until you turn it back on/.test(await pg.locator("[data-show-mute]").innerText()), "until I turn it back on: Muted, with Unmute");
-      // Your settings' Notifications lists it, a link back to the show.
+      check(!(await muted())[showId], "Undo: not quiet");
+      await srow("show-all").click();
+      await pg.waitForFunction(() => document.querySelector('[data-show-notify] [data-row="show-all"]')?.getAttribute("aria-checked") === "false", null, { timeout: 10000 }).catch(() => {});
+      check((await muted())[showId] === "forever" && JSON.stringify((await prefs("alex")).shows[showId]) === '["lineup"]', "off is off: muted, its reminders too", JSON.stringify((await prefs("alex")).shows));
+      check((await pg.locator(`${S} [data-rows="kinds"]`).count()) === 0, "and nothing under it reads as on");
+      // His own Notifications says so, on the same show, and turns it on again.
       await pg.keyboard.press("Escape");
       await notifyPage();
-      const ex = pg.locator('[data-exception-show="ZT Survivor"]');
-      await ex.waitFor({ timeout: 10000 }).catch(() => {});
-      check(/muted until you turn it back on/i.test((await ex.innerText().catch(() => "")) || "") && (await ex.getAttribute("href").catch(() => "")) === `/show/${sid}/tonight?notify=1`, "Your settings' Notifications: the show, muted, a link to its Notifications (on its Tonight)", `${await ex.innerText().catch(() => "")} → ${await ex.getAttribute("href").catch(() => "")}`);
-      await shot("settings-elsewhere");
-      await ex.click();
-      await pg.locator("[data-show-notify]").waitFor({ timeout: 20000 });
-      await pg.locator("[data-unmute]").click();
-      check(await toasted(/ZT Survivor: unmuted/), "the link opens it; Unmute");
-      check(!(await muted())[showId], "kept: not muted");
-      await pg.locator("[data-setting=show-chat]").click();
-      check(await toasted(/Couch chat: off for ZT Survivor/), "chat off for ZT Survivor: saved");
-      check(JSON.stringify((await prefs("alex")).shows[showId]) === '["chat"]', "kept for this show alone");
-      await undoToast();
-      await pg.waitForFunction(() => document.querySelector("[data-setting=show-chat]")?.getAttribute("aria-checked") === "true", null, { timeout: 15000 }).catch(() => {});
-      check(!(await prefs("alex")).shows[showId], "Undo: on again");
-      await pg.keyboard.press("Escape");
+      const mine = `show-${showId}`;
+      check((await on(mine)) === "false" && (await nrow(mine).locator("[data-bell-mark=off]").count()) === 1, "his page's Notifications: ZT Survivor, off, its bell with its line");
+      await shot("notify-show-off");
+      await nrow(mine).click();
+      await reads(mine, "true");
+      check(!(await muted())[showId] && !(await prefs("alex")).shows[showId], "on again from there: all of it");
 
-      // A couch's chat chatRow (A9), on its page from Your couches: My default first, then the three.
+      // A couch's own chat (A9), on its sheet: as usual, or this couch's own.
       const couchChat = async () => (await pool.query("SELECT chat_notify FROM couch_members WHERE couch_id = $1 AND user_id = $2", [fx.extraCouchId, U.alex])).rows[0].chat_notify;
-      await pg.goto(`${BASE}/settings?page=privacy`, { waitUntil: "load" });
-      await pg.locator('[data-yours-couch="ZT Extra"]').waitFor({ timeout: 30000 });
-      await pg.locator('[data-yours-couch="ZT Extra"]').click();
+      await pg.goto(`${BASE}/settings`, { waitUntil: "load" });
+      await pg.locator(`[data-row="couch-${fx.extraCouchId}"]`).click({ timeout: 30000 });
       const chatRow = pg.locator("[data-couch-chat]");
       await chatRow.waitFor({ timeout: 15000 });
-      await pg.waitForFunction(() => /Your default|just this couch/.test(document.querySelector("[data-couch-chat]")?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
-      check((await chatRow.getAttribute("data-couch-chat")) === "default" && /Your default · skip possible spoilers/.test(await chatRow.innerText()), "ZT Extra's chat row: Your default · skip possible spoilers", await chatRow.innerText());
-      await chatRow.locator("button").first().click();
-      await chatRow.locator('[data-choice="couch-chat-default"]').waitFor();
+      await pg.waitForFunction(() => /No spoilers/.test(document.querySelector("[data-couch-chat] [data-row-value]")?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
+      check((await chatRow.getAttribute("data-couch-chat")) === "default" && /No spoilers/.test(await chatRow.innerText()), "ZT Extra's chat row: No spoilers, as usual", await chatRow.innerText());
+      await chatRow.locator('[data-row="couch-chat"]').click();
       const chatChoices = await chatRow.locator("[data-choice]").evaluateAll((els) => els.map((e) => `${e.getAttribute("data-choice")}:${e.getAttribute("aria-checked")}`));
-      check(chatChoices.join() === "couch-chat-default:true,couch-chat-all:false,couch-chat-quiet:false,couch-chat-off:false", "opened: My default first and chosen, then the three", chatChoices.join());
-      await chatRow.scrollIntoViewIfNeeded();
-      await wide("a couch's chat chatRow");
+      check(chatChoices.join() === "couch-chat-default:true,couch-chat-all:false,couch-chat-quiet:false,couch-chat-off:false", "opened: As usual first and chosen, then the three", chatChoices.join());
+      await wide("a couch's chat row");
       await shot("couch-chat");
       await chatRow.locator('[data-choice="couch-chat-off"]').click();
-      check(await toasted(/ZT Extra's chat: never/), "Never on ZT Extra: saved");
+      check(await toasted(/ZT Extra's chat: off/), "off on ZT Extra: saved");
       check((await couchChat()) === "off", "kept on his seat on that couch alone");
-      await pg.waitForFunction(() => document.querySelector("[data-couch-chat]")?.getAttribute("data-couch-chat") === "off", null, { timeout: 10000 }).catch(() => {});
-      check(/Never · just this couch/.test(await chatRow.innerText()), "its value: Never · just this couch");
       await undoToast();
       await pg.waitForFunction(() => document.querySelector("[data-couch-chat]")?.getAttribute("data-couch-chat") === "default", null, { timeout: 10000 }).catch(() => {});
-      check((await couchChat()) === null, "Undo: his default again");
-      await chatRow.locator('[data-choice="couch-chat-all"]').click();
-      await toasted(/ZT Extra's chat: every message/);
-      await pg.keyboard.press("Escape");
-      await notifyPage();
-      const exc = pg.locator('[data-exception-couch="ZT Extra"]');
-      await exc.waitFor({ timeout: 10000 }).catch(() => {});
-      check(/ZT Extra · Every message/.test((await exc.innerText().catch(() => "")) || ""), "Your settings' Couch chat lists it under the choice: ZT Extra · Every message", await exc.innerText().catch(() => ""));
-      await exc.click();
-      await pg.waitForFunction(() => document.querySelector("[data-couch-chat]")?.getAttribute("data-couch-chat") === "all", null, { timeout: 15000 }).catch(() => {});
-      check((await pg.locator("[data-couch-chat]").getAttribute("data-couch-chat").catch(() => null)) === "all", "and opens the couch's page, where it's set");
-      await pool.query("UPDATE couch_members SET chat_notify = NULL WHERE couch_id = $1 AND user_id = $2", [fx.extraCouchId, U.alex]);
+      check((await couchChat()) === null, "Undo: as usual again");
       await pg.keyboard.press("Escape");
       // The reminder ask. His other phone gets them (it's back), so a save here doesn't ask.
       const changePick = async (p) => {
@@ -848,19 +802,15 @@ async function person(pool, who, role = null) {
       check((await ask.getAttribute("data-remind-sheet").catch(() => null)) === "install", "the row's Turn on shows the pictures again");
       await ask.locator("[data-remind-later]").click();
       await ask.waitFor({ state: "hidden", timeout: 10000 });
-      // Your settings in Safari on the iPhone: nothing reaches him, so the plate says Add it to your Home Screen, and Show me how
-      // opens Install the app on the iPhone's steps, never a Turn on that can't work.
-      await ip.goto(`${BASE}/settings`, { waitUntil: "load" });
-      await ip.locator("[data-phone-plate][data-phone=install]").waitFor({ timeout: 15000 }).catch(() => {});
-      check(
-        (await ip.locator("[data-phone-plate][data-phone=install]").count()) === 1 &&
-          /Needs the app on your Home Screen/i.test((await ip.locator("[data-phone-plate]").textContent().catch(() => "")) || "") &&
-          (await ip.locator("[data-phone-toggle]").count()) === 0,
-        "Your settings on the iPhone in Safari: the plate, Needs the app on your Home Screen, no Turn on"
-      );
+      // His page in Safari on the iPhone: On this phone says Show me how, which opens Install the app on the iPhone's steps, never a
+      // switch that can't work.
+      await ip.goto(`${BASE}/settings?page=notifications`, { waitUntil: "load" });
+      const ipPhone = ip.locator('[data-you-page="Notifications"] [data-row="this-phone"]');
+      await ip.waitForFunction(() => /Show me how/.test(document.querySelector('[data-you-page="Notifications"] [data-row="this-phone"]')?.textContent || ""), null, { timeout: 20000 }).catch(() => {});
+      check(/Show me how/.test(await ipPhone.innerText()) && (await ipPhone.getAttribute("role")) !== "switch", "on the iPhone in Safari: On this phone, Show me how, no switch");
       await ip.waitForTimeout(400);
       await ip.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-alex-settings-iphone.png`) });
-      await ip.locator("[data-phone-plate] [data-phone-install]").click();
+      await ipPhone.click();
       const install = ip.locator("[data-install-sheet]");
       await install.waitFor({ timeout: 10000 }).catch(() => {});
       await ip.waitForFunction(() => document.querySelector("[data-install-sheet] img")?.complete, null, { timeout: 10000 }).catch(() => {});
@@ -880,7 +830,7 @@ async function person(pool, who, role = null) {
       await ip.waitForTimeout(400);
       await ip.screenshot({ path: path.join(out, `${String(++n).padStart(2, "0")}-alex-remind-installed.png`) });
       await ask.locator("[data-remind-on]").click();
-      await ip.waitForFunction(() => /On for this phone/.test(document.querySelector("[role=status]")?.textContent || ""), null, { timeout: 15000 }).catch(() => {});
+      await ip.waitForFunction(() => /On for this phone/.test([...document.querySelectorAll("[role=status]")].map((e) => e.textContent).join(" ")), null, { timeout: 15000 }).catch(() => {});
       await ask.waitFor({ state: "hidden", timeout: 10000 }).catch(() => {});
       check((await pool.query("SELECT user_id FROM push_subscriptions WHERE endpoint = $1", [iphone.endpoint])).rows[0]?.user_id === U.alex, "Turn on: this iPhone is subscribed");
       check((await row.count()) === 0, "and the row goes");
@@ -889,14 +839,13 @@ async function person(pool, who, role = null) {
       await expect((rs) => rs.some((x) => x.who === "alex-iphone"));
       check(got("alex-iphone").length === 1, "a test push reaches it");
       await ip.goto(`${BASE}/settings?page=notifications`, { waitUntil: "load" });
-      await ip.locator('[data-section="notifications"] [data-phone=on]').waitFor({ timeout: 15000 }).catch(() => {});
-      check((await ip.locator('[data-section="notifications"] [data-phone=on]').count()) === 1 && (await ip.locator("[data-phone-plate]").count()) === 0, "Notifications agrees: On this phone, on, and no plate");
+      await ip.waitForFunction(() => document.querySelector('[data-you-page="Notifications"] [data-row="this-phone"]')?.getAttribute("aria-checked") === "true", null, { timeout: 15000 }).catch(() => {});
+      check((await ip.locator('[data-you-page="Notifications"] [data-row="this-phone"]').getAttribute("aria-checked")) === "true", "Notifications agrees: On this phone, on");
       // Signing out turns this phone's notifications off too (BACKLOG 237): its subscription goes; nobody else's.
       await ip.goto(`${BASE}/settings`, { waitUntil: "load" });
       await ip.locator("[data-sign-out]").waitFor({ timeout: 15000 });
       await ip.locator("[data-sign-out]").click();
       await ip.locator('[data-ask="sign-out"]').waitFor({ timeout: 5000 });
-      check(/notifications stop here/.test(await ip.locator('[data-ask="sign-out"]').innerText()), "Sign out asks first, saying notifications stop here");
       const errorsBefore = b2.errors.length;
       await ip.locator('[data-ask="sign-out"] [data-ask-go]').click();
       await ip.waitForURL((u) => !u.pathname.startsWith("/settings"), { timeout: 20000 }).catch(() => {});
