@@ -11,7 +11,9 @@ import type { RedditComment, RedditCounts } from "@/lib/server/reddit";
 /** One that's come. `place`: where it sits in the list, fixed as it comes; null where it's worked out as it's drawn (your own clock,
  *  whose copy's length can change). */
 export type Came = RedditComment & { stamp: number | null };
-type CameTick = { at: number; stamp: number | null; sub: string; more?: boolean };
+type CameTick = { at: number; stamp: number | null; sub: string; thread: string; more?: boolean };
+/** The thread a comment is of, by its link: one swapped for another takes its comments with it. */
+const threadOf = (c: RedditComment) => /\/comments\/([a-z0-9]+)/i.exec(c.url)?.[1] ?? "";
 
 type Pace = {
   pool: RedditComment[];
@@ -76,14 +78,14 @@ export function useRedditPacer(p: Pace): { came: Came[]; ticks: CameTick[] } {
       }
       for (const [id, c] of kept) if (c.at < cut - LOOK_BACK || c.at > cut + 10 * MINUTE) kept.delete(id);
       if (held) return;
-      const subs = new Set(pool.map((c) => c.sub));
-      const due = [...kept.values()].filter((c) => c.at > from! && c.at <= cut && !sent.has(c.id) && subs.has(c.sub) && c.score > -3).sort((a, b) => a.at - b.at);
+      const threads = new Set(pool.map(threadOf));
+      const due = [...kept.values()].filter((c) => c.at > from! && c.at <= cut && !sent.has(c.id) && threads.has(threadOf(c)) && c.score > -3).sort((a, b) => a.at - b.at);
       if (!due.length) return;
       const came = due.map((c): Came => ({ ...c, stamp: stamp ? stamp(c, now) : null }));
       for (const c of due) sent.add(c.id);
       setOut((x) => ({
         came: thin([...x.came, ...came], WORDS_MOST),
-        ticks: [...x.ticks, ...came.map((c) => ({ at: c.at, stamp: c.stamp, sub: c.sub, ...(after.has(c.id) ? { more: true } : {}) }))],
+        ticks: [...x.ticks, ...came.map((c) => ({ at: c.at, stamp: c.stamp, sub: c.sub, thread: threadOf(c), ...(after.has(c.id) ? { more: true } : {}) }))],
       }));
     };
     const loop = () => {
@@ -101,25 +103,28 @@ export type History = { history: RedditComment[]; upto?: number; counts?: Reddit
 /**
  * All that's come of the thread, in the list's order, and how many: what was said before you came in (`before`, a show's: the best of
  * each minute, and every one counted) and what's come since. `placeOf`: where a moment of the thread's sits in the list. `end`: nothing
- * from there on is in it (your moment; a covered result's). `off`: the subreddits you've switched off.
+ * from there on is in it (your moment; a covered result's). `off`: the subreddits you've switched off. `threads`: the ids of those in use.
  */
-export function useRedditTalk({ came, before, placeOf, end, off }: { came: { came: Came[]; ticks: CameTick[] }; before?: History | null; placeOf: (at: number) => number; end: number; off: string[] }) {
+export function useRedditTalk({ came, before, placeOf, end, off, threads }: { threads: string[]; came: { came: Came[]; ticks: CameTick[] }; before?: History | null; placeOf: (at: number) => number; end: number; off: string[] }) {
   const quiet = off.join(",");
+  const inUse = threads.join(",");
   const all = useMemo(() => {
+    const ids = new Set(inUse.split(","));
+    const mine = (thread: string) => ids.has(thread);
     const here = new Set(came.came.map((c) => c.id));
     const said: Placed[] = [
-      ...(before?.history ?? []).filter((c) => !here.has(c.id)).map((c) => ({ ...c, place: placeOf(c.at) })),
-      ...came.came.map((c) => ({ ...c, place: c.stamp ?? placeOf(c.at) })),
+      ...(before?.history ?? []).filter((c) => !here.has(c.id) && mine(threadOf(c))).map((c) => ({ ...c, place: placeOf(c.at) })),
+      ...came.came.filter((c) => mine(threadOf(c))).map((c) => ({ ...c, place: c.stamp ?? placeOf(c.at) })),
     ].sort((a, b) => a.place - b.place || a.at - b.at);
     // Up to its mark the history has counted everyone, those that came here too.
     const counted = before?.counts?.length ? (before.upto ?? -Infinity) : -Infinity;
     const ticks: Tick[] = [
       // (Ten seconds' worth, spread over them: a stretch that starts or ends inside them has its share.)
       ...(before?.counts ?? []).flatMap((s) => s.n.flatMap((n, i) => Array.from({ length: n }, (_, k) => ({ place: placeOf(s.from + (i + (k + 0.5) / n) * s.every), sub: s.sub, n: 1 })))),
-      ...came.ticks.filter((t) => t.at >= counted).map((t) => ({ place: t.stamp ?? placeOf(t.at), sub: t.sub, n: 1, more: t.more })),
+      ...came.ticks.filter((t) => t.at >= counted && mine(t.thread)).map((t) => ({ place: t.stamp ?? placeOf(t.at), sub: t.sub, n: 1, more: t.more })),
     ];
     return { said, ticks };
-  }, [came, before, placeOf]);
+  }, [came, before, placeOf, inUse]);
   const shown = useMemo(() => {
     const names = quiet ? quiet.split(",") : [];
     return { said: names.length ? all.said.filter((c) => !names.includes(c.sub.toLowerCase())) : all.said, count: counter(all.ticks, names) };

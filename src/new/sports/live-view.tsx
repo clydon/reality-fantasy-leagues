@@ -13,15 +13,15 @@ import { BEHIND_EVERY_MS, EVERY_MS, LiveGame } from "@/lib/sports/live";
 import { liveNflClock, nflSeconds } from "@/lib/sports/nfl-clock";
 import { estimateNbaClock, nbaSeconds } from "@/lib/sports/nba-clock";
 import { TeamSport, type GameState, type Play, type Stats } from "@/lib/sports/sport";
-import { useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRedditPick, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
+import { useYourTeams, readReddit, useCouchGames, useGameQuestions, useGamesQuestions, redditWindow, useProfile, useCurrentCouch, useEpisodeGames, useHome, useLeagueRoom, useMySportsGames, useRedditGame, useRedditAdded, useRoomActions, useGamesAt, useSeasonsGames, useSetRecording, useSportsRecordings, useTeamSchedule } from "../data";
 import type { RedditComment } from "@/lib/server/reddit";
-import type { MatchupCouchGame, ThreadInUse } from "../data";
+import type { MatchupCouchGame, RedditPlace, ThreadInUse } from "../data";
 import { useNav } from "../nav";
 import { paths } from "../routes";
 import { Layer } from "../ui/live-layer";
 import { Avatar } from "../ui/bars";
-import { FilterSwitch, PasteThread, Seam, useStopLayout, useStops } from "../ui/live-chat";
-import { useAmount, useSilenced } from "../ui/reddit-panel";
+import { FilterSwitch, Seam, useStopLayout, useStops } from "../ui/live-chat";
+import { panelThreads, useAmount, useSilenced } from "../ui/reddit-panel";
 import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
 import { Talk, type TalkLine } from "../ui/talk";
 import { LookProvider, usePeopleLook } from "../show/people-look";
@@ -547,7 +547,9 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   // Reddit's game threads (slices 3-4): the teams' subreddits' threads, brought into the chat a comment at a time. Behind live,
   // the kept copy around your moment (whole minutes); live, the newest.
   const win = clock?.mode === "synced" ? redditWindow(momentOf(clock, now)) : null;
-  const reddit = useRedditGame(league, sides.map((x) => x.abbr ?? "").filter(Boolean), sides.map((x) => x.short), game?.startsAt ? new Date(game.startsAt).toISOString() : null, !!game, win).data;
+  const redditPlace = { league, teams: sides.map((x) => x.abbr ?? "").filter(Boolean), names: sides.map((x) => x.short), at: game?.startsAt ? new Date(game.startsAt).toISOString() : "" };
+  const redditAdded = useRedditAdded(redditPlace, couch?.id ?? null, !!redditPlace.at && redditPlace.teams.length > 0);
+  const reddit = useRedditGame(league, redditPlace.teams, redditPlace.names, redditPlace.at || null, !!game && redditAdded.ready, win, redditAdded.ids).data;
   const m = !clock ? -Infinity : clock.mode === "live" ? Infinity : momentOf(clock, now);
   // The calls that come up by themselves, and the couch's own beside them (midgame/use-midgame.ts).
   const mid = useMidgame({ league, event, game, sides, moment: away ? -Infinity : m, seen: places[event]?.seen ?? 0, now, over: endedOnClock || (!!game && clock?.mode === "live" && (game.final || game.status === "post")), drawing: !!field?.hold, paused: sync || !!away, couchId: couch?.id ?? null, meId: read.meId || null, matchup: read.matchup, made: dueCalls });
@@ -1045,6 +1047,8 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
           name={name}
           couchId={couch?.id ?? null}
           reddit={reddit}
+          place={redditPlace}
+          added={redditAdded}
           live={clock.mode === "live"}
           moment={m}
           momentAt={(pool, wall) => {
@@ -2046,6 +2050,9 @@ function LiveChat(p: {
   name: string;
   couchId: string | null;
   reddit: { threads: ThreadInUse[]; subs: string[]; comments: RedditComment[] } | undefined;
+  /** Where its threads are for, and the ones people added by hand. */
+  place: RedditPlace;
+  added: ReturnType<typeof useRedditAdded>;
   live: boolean;
   /** Your moment now (Infinity live). */
   moment: number;
@@ -2072,8 +2079,6 @@ function LiveChat(p: {
   overview: { stops: ReturnType<typeof useStops>; top: React.RefObject<HTMLDivElement | null>; over: React.RefObject<HTMLDivElement | null>; row: React.RefObject<HTMLDivElement | null>; text: string; onDrag: () => void };
 }) {
   const room = useLeagueRoom(p.league, p.couchId).data;
-  // A thread pasted for the game (/api/reddit/pick): the same teams and start the threads are read by.
-  const redditPick = useRedditPick({ league: p.league, teams: p.sides.map((x) => x.abbr ?? "").filter(Boolean), at: p.eventAt ?? "" });
   // The calls on this game (step 5): each a card in the line.
   const callIds = new Set((room?.messages ?? []).filter((m) => m.event === p.event && m.call).map((m) => m.call as string));
   const couchGames = useCouchGames(p.couchId, !!p.couchId && callIds.size > 0, { calls: true }).data?.games ?? [];
@@ -2103,7 +2108,7 @@ function LiveChat(p: {
   const came = useRedditPacer({ pool: !p.reddit || off || p.paused ? NO_COMMENTS : p.reddit.comments, live: p.live, moment: p.momentAt, delay: redditDelay(p.live), catchUp: REDDIT_BACK });
   // One that came while you were live is out of sight once you've set your place earlier in the game, a minute short of there.
   const end = p.live ? Infinity : p.moment - redditDelay(false) + 1000;
-  const reached = useRedditTalk({ came, placeOf: itself, end, off: silenced });
+  const reached = useRedditTalk({ came, placeOf: itself, end, off: silenced, threads: (p.reddit?.threads ?? []).map((t) => t.id) });
 
   // What's arrived since the chat opened rises in; what was there when it opened doesn't.
   const [openedAt] = useState(() => Date.now());
@@ -2188,16 +2193,23 @@ function LiveChat(p: {
           said: reached.said,
           count: reached.count,
           end,
-          threads: (p.reddit?.threads ?? []).map((t) => ({ ...t, line: t.title, by: t.pasted ? "Pasted" : null, onTakeOut: t.pasted ? () => void redditPick.putBack(t.sub) : undefined })),
+          threads: panelThreads(p.reddit?.threads ?? [], p.added.added, { behind: !p.live, takeOut: p.added.takeOut }),
           ready: !!p.reddit,
           momentOf: itself,
           placeOf: itself,
-          read: (win) => readReddit({ league: p.league, teams: p.sides.map((x) => x.abbr ?? "").filter(Boolean), names: p.sides.map((x) => x.short), at: p.eventAt ?? "" }, win),
+          read: (win) => readReddit(p.place, p.added.ids, win),
           tints,
           mine: yourTeam ? subredditOf(p.league, yourTeam.abbreviation) : null,
         }}
         onPanel={p.mid.setPanel}
-        add={p.eventAt && <PasteThread threads={p.reddit?.threads ?? []} pick={redditPick} game />}
+        finder={{
+          subs: p.reddit?.subs ?? [],
+          at: p.eventAt ? Date.parse(p.eventAt) : null,
+          couch: !!p.couchId,
+          behind: !p.live,
+          look: (ask) => p.added.look(ask, p.live ? null : p.moment),
+          add: (t) => p.added.add(t.url),
+        }}
         over={p.mid.here ? <MidPlate mid={p.mid} sides={p.sides} league={p.league} onCalls={p.onCalls} /> : null}
         empty={
           <li data-sport-chat-empty className="px-1 pb-1 text-detail leading-snug text-muted-foreground">

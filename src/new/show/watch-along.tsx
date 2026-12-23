@@ -59,7 +59,7 @@ import {
   redditWindow,
   useRedditEpisode,
   useRedditHistory,
-  useRedditPick,
+  useRedditAdded,
   useEpisodeBingo,
   useRefreshBingo,
   useRefreshChatBadge,
@@ -88,8 +88,8 @@ import { Avatar, useNow } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
 import { Layer } from "../ui/live-layer";
 import { SportLiveForEpisode, useNameCover, useRedditText } from "../sports/live-view";
-import { ChatCallLine, ChatNote, PasteThread, Seam, useStopLayout, useStops, type CallLineStatus } from "../ui/live-chat";
-import { useAmount, useSilenced } from "../ui/reddit-panel";
+import { ChatCallLine, ChatNote, Seam, useStopLayout, useStops, type CallLineStatus } from "../ui/live-chat";
+import { panelThreads, useAmount, useSilenced } from "../ui/reddit-panel";
 import { useRedditPacer, useRedditTalk } from "../ui/reddit-pacer";
 import { Talk, type TalkLine } from "../ui/talk";
 import { Here, type InIt } from "../ui/here";
@@ -464,15 +464,15 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   const copyMs = ownClock && withAds !== false && ads.none ? (ads.lengths[n] ?? copyGuess) : null;
   const redditWin = redditAir != null && ownClock ? redditWindow(redditAir + broadcastAt(pos, runtimeMs, copyMs)) : lagAt(lag, now) > 3 * 60_000 ? redditWindow(now - lagAt(lag, now)) : null;
   // Read from the Start on, so the chat has its comments as it opens.
-  const redditRead = useRedditEpisode(seasonId, n, phase !== "end", redditWin);
+  const redditAdded = useRedditAdded({ season: seasonId, n }, couchId, phase !== "end");
+  const redditRead = useRedditEpisode(seasonId, n, phase !== "end" && redditAdded.ready, redditWin, redditAdded.ids);
   const reddit = redditRead.data;
-  const redditPick = useRedditPick({ season: seasonId ?? "", n });
   if (reddit?.airAt != null && reddit.airAt !== redditAir) setRedditAir(reddit.airAt);
   // The thread up to your mark (the user, 2026-12-20: "the previous comments to show up from my starting time"): read when you open
   // the watch along or jump (`upto`: your moment less the minute every comment waits, a whole minute). `off`: live, how far your clock
   // was from the airing's then, so each sits that far before it.
   const [histMark, setHistMark] = useState<{ upto: number; off: number } | null>(null);
-  const histRead = useRedditHistory(seasonId, n, histMark?.upto ?? null, phase === "on" && !redditOff);
+  const histRead = useRedditHistory(seasonId, n, histMark?.upto ?? null, phase === "on" && !redditOff && redditAdded.ready, redditAdded.ids);
   const histFilling = !redditOff && !!histRead.data?.filling;
   const held = useWakeLock(phase !== "start", WATCHING);
   const seen = useRef(new Set<string>());
@@ -1545,7 +1545,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
   // How far of it has reached you: on your own clock, a minute short of your moment, those that came before you went back too.
   const redditTo = redditLive ? upTo : Math.min(upTo, placeOf(airAt + broadcastAt(pos, runtimeMs, copyMs) - REDDIT_DELAY) + 1000);
   const redditEnd = heldAt == null ? redditTo : Math.min(heldAt, redditTo);
-  const reached = useRedditTalk({ came, before: redditOff ? null : histRead.data, placeOf, end: redditEnd, off: silenced });
+  const reached = useRedditTalk({ came, before: redditOff ? null : histRead.data, placeOf, end: redditEnd, off: silenced, threads: (reddit?.threads ?? []).map((t) => t.id) });
   const heldCount = heldAt == null ? 0 : allTalk.length - talk.length + (redditOff ? 0 : reached.count(heldAt, redditTo).n);
   // Opened, or your moment jumped (a seek; never a pause, which only stands still): the history for where you are now.
   const momentRef = useRef<(wall: number) => number>(() => 0);
@@ -1985,14 +1985,21 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
               said: reached.said,
               count: reached.count,
               end: redditEnd,
-              threads: (reddit?.threads ?? []).map((t) => ({ ...t, line: t.title, by: t.pasted ? "Pasted" : null, onTakeOut: t.pasted ? () => void redditPick.putBack(t.sub) : undefined })),
+              threads: panelThreads(reddit?.threads ?? [], redditAdded.added, { behind: !redditLive, takeOut: redditAdded.takeOut }),
               ready: !!reddit,
               failed: redditRead.isError,
               momentOf: (place) => (liveOff != null ? place - liveOff : airAt + broadcastAt(place, runtimeMs, copyMs)),
               placeOf,
-              read: (win) => readReddit({ season: seasonId, n }, win),
+              read: (win) => readReddit({ season: seasonId, n }, redditAdded.ids, win),
             }}
-            add={<PasteThread threads={reddit?.threads ?? []} pick={redditPick} />}
+            finder={{
+              subs: reddit?.subs ?? [],
+              at: reddit?.airAt ?? null,
+              couch: !!couchId,
+              behind: !redditLive,
+              look: (ask) => redditAdded.look(ask, redditLive ? null : airAt + broadcastAt(pos, runtimeMs, copyMs)),
+              add: (t) => redditAdded.add(t.url),
+            }}
             left={
               <Here
                 here={inHere}

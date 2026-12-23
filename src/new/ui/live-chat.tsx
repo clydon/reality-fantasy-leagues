@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronUp, X } from "lucide-react";
-import type { ThreadInUse, useRedditPick } from "../data";
 import { inkOf } from "../games";
 import { pieces, type NameCover } from "./name-cover";
 import { Avatar, usePersonColour } from "./bars";
@@ -386,72 +385,5 @@ export function FilterSwitch({ data, label, line, on, busy, onToggle }: { data: 
         <i className={`absolute top-[3px] size-5 rounded-full transition-transform motion-reduce:transition-none ${on ? "translate-x-[21px] bg-white" : "translate-x-[3px] bg-muted-foreground"}`} />
       </span>
     </button>
-  );
-}
-
-/**
- * A field to paste a Reddit thread the finder missed (the user, 2026-12-09: "Says there isn't a reddit thread. Definitely is. We should
- * have a way to manually enter in one. Or two if opposing teams for sports"). Pasting a link checks it at once (no Add to find); Add is
- * there for a typed one.
- */
-export function PasteThread({ threads, pick, game }: { threads: ThreadInUse[]; pick: ReturnType<typeof useRedditPick>; game?: boolean }) {
-  const [link, setLink] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const add = async (raw: string) => {
-    const l = raw.trim();
-    if (!l || busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await pick.paste(l);
-      setLink("");
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div data-reddit-threads className="border-b border-border pb-3 last:border-b-0">
-      <form
-        className="mt-1 flex gap-2"
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault();
-          void add(link);
-        }}
-      >
-        <input
-          data-reddit-link
-          type="url"
-          inputMode="url"
-          value={link}
-          disabled={busy}
-          onChange={(e) => setLink(e.target.value)}
-          onPaste={(e) => {
-            const got = e.clipboardData.getData("text");
-            if (/reddit\.com|redd\.it/i.test(got)) {
-              e.preventDefault();
-              setLink(got.trim());
-              void add(got);
-            }
-          }}
-          placeholder={game ? "Paste a team's game thread link" : threads.length ? "Paste a different thread's link" : "Paste the episode thread's link"}
-          aria-label={game ? "A team's Reddit game thread link" : "The episode's Reddit thread link"}
-          autoComplete="off"
-          enterKeyHint="go"
-          className="h-11 min-w-0 flex-1 rounded-[10px] border border-input bg-background px-3 text-body outline-none placeholder:text-muted-foreground focus:border-foreground disabled:opacity-60"
-        />
-        <button type="submit" disabled={busy || !link.trim()} className="nd-press h-11 flex-none rounded-[10px] bg-secondary px-4 text-body-small font-bold disabled:opacity-50">
-          {busy ? "Checking…" : "Add"}
-        </button>
-      </form>
-      {error && (
-        <p role="alert" data-reddit-error className="pt-2 text-[12.5px] text-live">
-          {error}
-        </p>
-      )}
-    </div>
   );
 }

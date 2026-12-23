@@ -3470,35 +3470,65 @@ export function useCallPick(couchId: string | null, league: string) {
 export type RedditWindow = { from: number; to: number };
 export const redditWindow = (moment: number): RedditWindow => ({ from: Math.floor((moment - 5 * 60_000) / 60_000) * 60_000, to: Math.ceil((moment + 60_000) / 60_000) * 60_000 });
 
-/** Where a Reddit thread is pasted for (/api/reddit/pick): an episode, or a game (its teams' abbreviations and its start, ISO). */
-export type RedditPlace = { season: string; n: number } | { league: string; teams: string[]; at: string };
-export type ThreadInUse = import("@/lib/server/reddit").RedditThread & { pasted?: true };
+/** Where a Reddit thread is for: an episode, or a game (its teams' abbreviations and short names, and its start, ISO). */
+export type RedditPlace = { season: string; n: number } | { league: string; teams: string[]; names?: string[]; at: string };
+export type ThreadInUse = import("@/lib/server/reddit").RedditThread & { added?: true };
+export type AddedThread = import("@/lib/server/reddit-place").AddedThread;
+type OfferedThread = import("@/lib/server/reddit").OfferedThread;
 const placeKey = (p: RedditPlace) => ("season" in p ? `ep:${p.season}:${p.n}` : `game:${p.league}:${[...p.teams].sort().join(",")}:${p.at}`);
-/** When you last pasted or put back a thread here: sent as `v`, a fresh key at the edge, so your own change shows at once (everyone
+const placeQuery = (p: RedditPlace) => new URLSearchParams("season" in p ? { season: p.season, n: String(p.n) } : { league: p.league, teams: p.teams.join(","), names: (p.names ?? []).join(","), at: p.at });
+/** When you last added a thread here or took one out: sent as `v`, a fresh key at the edge, so your own change shows at once (everyone
  *  else's within the edge's minute). */
 const pickedAt = new Map<string, number>();
-const pickedV = (p: RedditPlace) => (pickedAt.has(placeKey(p)) ? `&v=${pickedAt.get(placeKey(p))}` : "");
+/** ...with the threads your couch added (`t`, their ids), read in the finder's place. */
+const pickedV = (p: RedditPlace, t = "") => `${t ? `&t=${t}` : ""}${pickedAt.has(placeKey(p)) ? `&v=${pickedAt.get(placeKey(p))}` : ""}`;
 
-async function pickSend<T>(method: "POST" | "DELETE", place: RedditPlace, extra: Record<string, string>): Promise<T> {
-  const res = await fetch("/api/reddit/pick", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...place, ...extra }) });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error || "Reddit didn't answer. Try again.");
-  pickedAt.set(placeKey(place), Date.now());
-  return body as T;
+async function pickSend<T>(method: "POST" | "DELETE", body: Record<string, unknown>): Promise<T> {
+  const res = await fetch("/api/reddit/pick", { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const got = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(got.error || "Reddit didn't answer. Try again.");
+  return got as T;
 }
 
-/** Paste a Reddit thread's link for an episode or a game; it stands for its subreddit there, for everyone watching. */
-export function useRedditPick(place: RedditPlace) {
+/**
+ * The threads people added here by hand that you see (/api/reddit/pick): your couch's and yours, and which of everyone's are yours to take
+ * out. Read as the talk opens and once a minute (a friend may add one). `ids`: what the reads below ask for in the finder's place;
+ * `ready`: they're known, so the first read is the right one. And finding one, adding it, taking it out.
+ */
+export function useRedditAdded(place: RedditPlace, couchId: string | null, on: boolean) {
   const client = useQueryClient();
-  const again = () => client.invalidateQueries({ queryKey: ["new-design", "season" in place ? "reddit-episode" : "reddit-game"] });
+  const q = useQuery({
+    queryKey: ["new-design", "reddit-added", placeKey(place), couchId],
+    queryFn: () => get<{ added: AddedThread[] }>(`/api/reddit/pick?${placeQuery(place)}${couchId ? `&couch=${couchId}` : ""}`),
+    enabled: on,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    staleTime: 50_000,
+    retry: 0,
+  });
+  const added = q.data?.added ?? [];
+  const again = async () => {
+    pickedAt.set(placeKey(place), Date.now());
+    await client.invalidateQueries({ queryKey: ["new-design", "reddit-added"] });
+    await client.invalidateQueries({ queryKey: ["new-design", "season" in place ? "reddit-episode" : "reddit-game"] });
+  };
   return {
-    paste: async (link: string) => {
-      const r = await pickSend<{ thread: ThreadInUse }>("POST", place, { link });
+    ready: !on || q.isFetched,
+    added,
+    ids: added
+      .filter((t) => t.whose !== "everyone")
+      .map((t) => t.id)
+      .join(","),
+    /** `upto`: behind live, your moment in the thread's own time. */
+    look: (ask: { q?: string; link?: string }, upto: number | null) =>
+      get<{ threads: OfferedThread[]; why: string | null }>(`/api/reddit/find?${placeQuery(place)}${ask.q ? `&q=${encodeURIComponent(ask.q)}` : ""}${ask.link ? `&link=${encodeURIComponent(ask.link)}` : ""}${upto != null ? `&upto=${Math.round(upto)}` : ""}`),
+    add: async (link: string) => {
+      const r = await pickSend<{ whose: AddedThread["whose"] }>("POST", { ...place, couch: couchId, link });
       await again();
-      return r.thread;
+      return r.whose;
     },
-    putBack: async (sub: string) => {
-      await pickSend("DELETE", place, { sub });
+    takeOut: async (t: AddedThread) => {
+      await pickSend("DELETE", { ...place, couch: couchId, sub: t.sub, whose: t.whose });
       await again();
     },
   };
@@ -3506,14 +3536,15 @@ export function useRedditPick(place: RedditPlace) {
 
 /** A game's Reddit threads and their newest comments (docs/PLAN-live-view.md slices 3-4; /api/reddit/game), asked every 10 s while
  *  the live view's open live, 20 s behind (shared at the edge: one read a game, whoever's watching). */
-export function useRedditGame(league: string, teams: string[], names: string[], startsAt: string | null, on: boolean, win: RedditWindow | null = null) {
+export function useRedditGame(league: string, teams: string[], names: string[], startsAt: string | null, on: boolean, win: RedditWindow | null = null, theirs = "") {
   const q = new URLSearchParams({ league, teams: teams.join(","), names: names.join(","), at: startsAt ?? "", ...(win ? { from: String(win.from), to: String(win.to) } : {}) });
   return useQuery({
-    queryKey: ["new-design", "reddit-game", league, teams.join(","), startsAt, win?.from ?? null],
+    queryKey: ["new-design", "reddit-game", league, teams.join(","), startsAt, win?.from ?? null, theirs],
     queryFn: () =>
       get<{ threads: ThreadInUse[]; comments: import("@/lib/server/reddit").RedditComment[]; subs: string[] }>(
-        `/api/reddit/game?${q}${pickedV({ league, teams, at: startsAt ?? "" })}`
+        `/api/reddit/game?${q}${pickedV({ league, teams, at: startsAt ?? "" }, theirs)}`
       ),
+    placeholderData: keepPreviousData,
     enabled: on && !!startsAt && teams.length > 0,
     refetchInterval: win ? 20_000 : 10_000,
     refetchIntervalInBackground: false,
@@ -3543,12 +3574,12 @@ const HISTORY_A_MINUTE = 5;
 /** An episode's Reddit thread up to your mark (the user, 2026-12-20: "the previous comments to show up from my starting time"): the
  *  best of each minute and how many there were, asked once when you open the watch along or jump (`upto`, a whole minute, shared at the
  *  edge), and again every few seconds only while the server's still reading the thread in (`filling`). */
-export function useRedditHistory(seasonId: string | null, n: number, upto: number | null, on: boolean) {
+export function useRedditHistory(seasonId: string | null, n: number, upto: number | null, on: boolean, theirs = "") {
   return useQuery({
-    queryKey: ["new-design", "reddit-history", seasonId, n, upto],
+    queryKey: ["new-design", "reddit-history", seasonId, n, upto, theirs],
     queryFn: () =>
       get<{ threads: ThreadInUse[]; history: import("@/lib/server/reddit").RedditComment[]; filling: boolean; upto?: number; counts?: import("@/lib/server/reddit").RedditCounts[]; subs: string[]; airAt: number | null; names?: string[] }>(
-        `/api/reddit/episode?season=${seasonId}&n=${n}&upto=${upto}&pace=${HISTORY_A_MINUTE}${seasonId ? pickedV({ season: seasonId, n }) : ""}`
+        `/api/reddit/episode?season=${seasonId}&n=${n}&upto=${upto}&pace=${HISTORY_A_MINUTE}${seasonId ? pickedV({ season: seasonId, n }, theirs) : ""}`
       ),
     placeholderData: keepPreviousData,
     enabled: on && !!seasonId && upto != null,
@@ -3560,21 +3591,17 @@ export function useRedditHistory(seasonId: string | null, n: number, upto: numbe
 }
 
 /** Part of a thread, whole, for a stretch of the talk opened whole ("See all 77"): the same reads someone at that moment has. */
-export const readReddit = (place: RedditPlace & { names?: string[] }, win: RedditWindow) => {
-  const at = `&from=${win.from}&to=${win.to}&whole=1${pickedV(place)}`;
-  return get<{ comments: import("@/lib/server/reddit").RedditComment[] }>(
-    "season" in place ? `/api/reddit/episode?season=${place.season}&n=${place.n}${at}` : `/api/reddit/game?${new URLSearchParams({ league: place.league, teams: place.teams.join(","), names: (place.names ?? []).join(","), at: place.at })}${at}`
-  ).then((r) => r.comments);
-};
+export const readReddit = (place: RedditPlace, theirs: string, win: RedditWindow) =>
+  get<{ comments: import("@/lib/server/reddit").RedditComment[] }>(`/api/reddit/${"season" in place ? "episode" : "game"}?${placeQuery(place)}&from=${win.from}&to=${win.to}&whole=1${pickedV(place, theirs)}`).then((r) => r.comments);
 
 /** An episode's Reddit thread and its newest comments (Reddit for shows; /api/reddit/episode), with the episode's airtime, asked
  *  every 20 s while the watch along's on (shared at the edge). */
-export function useRedditEpisode(seasonId: string | null, n: number, on: boolean, win: RedditWindow | null = null) {
+export function useRedditEpisode(seasonId: string | null, n: number, on: boolean, win: RedditWindow | null = null, theirs = "") {
   return useQuery({
-    queryKey: ["new-design", "reddit-episode", seasonId, n, win?.from ?? null],
+    queryKey: ["new-design", "reddit-episode", seasonId, n, win?.from ?? null, theirs],
     queryFn: () =>
       get<{ threads: ThreadInUse[]; comments: import("@/lib/server/reddit").RedditComment[]; subs: string[]; airAt: number | null; names?: string[] }>(
-        `/api/reddit/episode?season=${seasonId}&n=${n}${win ? `&from=${win.from}&to=${win.to}` : ""}${seasonId ? pickedV({ season: seasonId, n }) : ""}`
+        `/api/reddit/episode?season=${seasonId}&n=${n}${win ? `&from=${win.from}&to=${win.to}` : ""}${seasonId ? pickedV({ season: seasonId, n }, theirs) : ""}`
       ),
     placeholderData: keepPreviousData,
     enabled: on && !!seasonId,

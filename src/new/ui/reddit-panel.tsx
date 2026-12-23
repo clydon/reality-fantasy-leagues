@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
-import { X } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Plus, X } from "lucide-react";
 import { flipThread } from "@/lib/reddit-added";
 import type { RedditAmount } from "@/lib/talk";
-import type { ThreadInUse } from "../data";
+import type { AddedThread, ThreadInUse } from "../data";
 import { Switch } from "../settings/controls";
+import { useAction } from "./busy";
+import { commentsWords, FindThread, type Finder } from "./reddit-find";
 import { useSheetHistory } from "./sheet-history";
 
 // What's behind "Reddit a few" on the talk's edge (docs/PLAN-watch-along-talk.md; the user, 2026-12-22: "we need a way to manually add a
@@ -54,10 +56,34 @@ export function useSilenced(): [string[], (list: string[]) => void] {
 }
 
 /** A thread as the panel has it. `line`: what's under its name (its title, unless that's past where you are). */
-export type PanelThread = ThreadInUse & { line: string; /** Added by hand: who by, and taking it out again where it's yours to. */ by?: string | null; onTakeOut?: () => void };
+export type PanelThread = ThreadInUse & { line: string; /** Its title may be said. */ told: boolean; /** The finder's, or everyone's. */ real: boolean; /** Added by hand: who by, and taking it out again where it's yours to. */ by: string | null; onTakeOut?: () => Promise<unknown> };
 
-/** Over the talk, from its edge. A tap outside closes it, and so does Back. `add`: the way to another thread. */
-export function RedditPanel({ amount, setAmount, threads, dotOf, add, onClose }: { amount: RedditAmount; setAmount: (a: RedditAmount) => void; threads: PanelThread[]; dotOf: (sub: string) => string; add: React.ReactNode; onClose: () => void }) {
+/**
+ * The threads in use as the panel says them. `behind`: you're not at the live moment, so a thread a friend added isn't named (they may be
+ * ahead of you, and a title can tell what happens), and nobody's told how many comments there are by now.
+ */
+export function panelThreads(threads: ThreadInUse[], added: AddedThread[], { behind, takeOut }: { behind: boolean; takeOut: (t: AddedThread) => Promise<unknown> }): PanelThread[] {
+  return threads.map((t) => {
+    const a = t.added ? added.find((x) => x.id === t.id) : undefined;
+    const told = !behind || !t.added || !!a?.yours;
+    const line = !told ? "Its title waits until you're live" : t.count && !behind ? `${commentsWords(t.count)} · ${t.title}` : t.title;
+    const by = !t.added ? null : a?.yours ? (a.whose === "everyone" ? "You added this for everyone" : a.whose === "couch" ? "You added this for your couch" : "You added this") : a?.whose === "couch" ? `${a.by ?? "A friend"} added this for your couch` : "Added by someone watching";
+    return { ...t, line, told, real: !t.added || !a || a.whose === "everyone", by, onTakeOut: a && (a.yours || a.whose === "couch") ? () => takeOut(a) : undefined };
+  });
+}
+
+function TakeOut({ sub, onTakeOut }: { sub: string; onTakeOut: () => Promise<unknown> }) {
+  const { state, run } = useAction();
+  return (
+    <button type="button" data-reddit-take-out={sub} disabled={state !== "idle"} onClick={() => void run(onTakeOut)} className="relative h-9 px-2 font-bold text-foreground underline underline-offset-[3px] before:absolute before:-inset-y-1 before:inset-x-0 before:content-[''] disabled:opacity-50">
+      Take it out
+    </button>
+  );
+}
+
+/** Over the talk, from its edge. A tap outside closes it, and so does Back. `start`: where it opens (finding a thread, with none here). */
+export function RedditPanel({ amount, setAmount, threads, dotOf, finder, start = "main", onClose }: { amount: RedditAmount; setAmount: (a: RedditAmount) => void; threads: PanelThread[]; dotOf: (sub: string) => string; finder: Finder; start?: "main" | "find"; onClose: () => void }) {
+  const [step, setStep] = useState(start);
   useSheetHistory(true, onClose);
   const [silenced, setSilenced] = useSilenced();
   const box = useRef<HTMLDivElement>(null);
@@ -80,9 +106,22 @@ export function RedditPanel({ amount, setAmount, threads, dotOf, add, onClose }:
         tabIndex={-1}
         role="dialog"
         aria-label="Reddit in your chat"
-        data-reddit-panel
+        data-reddit-panel={step}
         className="absolute inset-x-3 top-1 z-20 flex max-h-[calc(100%-0.5rem)] flex-col overflow-hidden rounded-[6px] bg-card shadow-[0_18px_40px_rgba(0,0,0,.55)] outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.2s_cubic-bezier(.2,.8,.3,1)_both]"
       >
+        {step === "find" ? (
+          <FindThread
+            finder={finder}
+            have={threads.map((t) => ({ id: t.id, sub: t.sub, title: t.told ? t.title : null, real: t.real }))}
+            dotOf={dotOf}
+            onBack={() => (start === "find" ? onClose() : setStep("main"))}
+            onAdded={() => {
+              if (amount === "off") setAmount("few");
+              setStep("main");
+            }}
+          />
+        ) : (
+        <>
         <div className="flex h-11 flex-none items-center pl-3">
           <b className="min-w-0 flex-1 text-row font-semibold">
             Reddit in your chat <span className="text-detail font-normal text-muted-foreground">just for you</span>
@@ -111,21 +150,22 @@ export function RedditPanel({ amount, setAmount, threads, dotOf, add, onClose }:
                 </span>
                 <Switch on={on(t.sub)} />
               </button>
-              {(t.by || t.onTakeOut) && (
+              {t.by && (
                 <p className="-mt-2.5 flex min-h-9 items-center pl-5 text-detail text-muted-foreground">
-                  {t.by ?? "Added by hand"}
-                  {t.onTakeOut && (
-                    <button type="button" data-reddit-take-out={t.sub} onClick={t.onTakeOut} className="relative h-9 px-2 font-bold text-foreground underline underline-offset-[3px] before:absolute before:-inset-y-1 before:inset-x-0 before:content-['']">
-                      Take it out
-                    </button>
-                  )}
+                  {t.by}
+                  {t.onTakeOut && <TakeOut sub={t.sub} onTakeOut={t.onTakeOut} />}
                 </p>
               )}
             </div>
           ))}
           {!threads.length && <p className="border-t border-border py-3 text-body-small text-muted-foreground">No Reddit thread found for this one yet.</p>}
-          {add}
+          <button type="button" data-reddit-find onClick={() => setStep("find")} className="flex min-h-12 w-full items-center gap-3 border-t border-border text-left text-row font-semibold">
+            <Plus className="-ml-1 size-4 flex-none" aria-hidden />
+            Find another thread
+          </button>
         </div>
+        </>
+        )}
       </div>
     </>
   );

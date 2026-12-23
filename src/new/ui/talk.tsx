@@ -9,6 +9,7 @@ import { inkOf } from "../games";
 import { Avatar, usePersonColour } from "./bars";
 import { RedditBody } from "./live-chat";
 import { pieces, type NameCover } from "./name-cover";
+import type { Finder } from "./reddit-find";
 import { AMOUNTS, RedditPanel, useAmount, useSilenced, type PanelThread } from "./reddit-panel";
 
 // The watch along's talk (docs/PLAN-watch-along-talk.md): one conversation, and people always win. A show's watch along and a game's draw
@@ -327,7 +328,7 @@ export function Talk({
   over,
   hidden = false,
   still = false,
-  add,
+  finder,
   onPanel,
 }: {
   lines: TalkLine[];
@@ -348,18 +349,18 @@ export function Talk({
   hidden?: boolean;
   /** Paused: what Reddit's saying now stands still too. */
   still?: boolean;
-  /** In Reddit's panel under its threads: the way to another. */
-  add: React.ReactNode;
+  /** Finding another thread, in Reddit's panel. */
+  finder: Finder;
   onPanel?: (open: boolean) => void;
 } & Words) {
   const [amount, setAmount] = useAmount();
   const [silenced] = useSilenced();
   // Every thread here switched off: Reddit's off, for as long as that's so.
   const allOff = reddit.threads.length > 0 && reddit.threads.every((t) => silenced.includes(t.sub.toLowerCase()));
-  const [panel, setPanel] = useState(false);
-  const openPanel = (x: boolean) => {
+  const [panel, setPanel] = useState<"main" | "find" | null>(null);
+  const openPanel = (x: "main" | "find" | null) => {
     setPanel(x);
-    onPanel?.(x);
+    onPanel?.(x != null);
   };
   const inks = JSON.stringify(reddit.tints ?? {});
   const mine = reddit.mine ?? null;
@@ -521,7 +522,7 @@ export function Talk({
       </li>
     ) : amount !== "off" && none ? (
       <li data-talk-none="none" className="flex-none">
-        <button type="button" onClick={() => openPanel(true)} className="flex h-11 w-full items-center gap-2 px-1 text-left text-body-small text-muted-foreground">
+        <button type="button" onClick={() => openPanel("find")} className="flex h-11 w-full items-center gap-2 px-1 text-left text-body-small text-muted-foreground">
           <i aria-hidden className="size-1.5 flex-none rounded-full bg-edge" />
           No Reddit thread found
           <span className="font-bold text-foreground underline underline-offset-[3px]">Add one</span>
@@ -529,7 +530,7 @@ export function Talk({
       </li>
     ) : amount !== "off" && allOff ? (
       <li data-talk-none="off" className="flex-none">
-        <button type="button" onClick={() => openPanel(true)} className="flex h-11 w-full items-center gap-2 px-1 text-left text-body-small text-muted-foreground">
+        <button type="button" onClick={() => openPanel("main")} className="flex h-11 w-full items-center gap-2 px-1 text-left text-body-small text-muted-foreground">
           <i aria-hidden className="size-1.5 flex-none rounded-full bg-edge" />
           {reddit.threads.length > 1 ? (reddit.threads.length === 2 ? "Both threads are off" : "Every thread is off") : `r/${reddit.threads[0].sub} is off`}
           <span className="font-bold text-foreground underline underline-offset-[3px]">Turn on</span>
@@ -542,7 +543,7 @@ export function Talk({
       <div ref={pane} style={{ flex: "1 1 0" }} className="relative flex min-h-0 flex-col">
         <div data-talk-head className="flex h-10 flex-none items-center gap-2 px-3">
           {left}
-          <AmountWord amount={allOff ? "off" : amount} none={none && amount !== "off"} open={panel} onOpen={() => openPanel(true)} />
+          <AmountWord amount={allOff ? "off" : amount} none={none && amount !== "off"} open={panel != null} onOpen={() => openPanel("main")} />
         </div>
         {/* What friends say, said once to a screen reader; Reddit's lines never interrupt it. */}
         <p aria-live="polite" data-talk-said className="sr-only">
@@ -612,8 +613,9 @@ export function Talk({
             }}
             threads={reddit.threads}
             dotOf={dots.of}
-            add={add}
-            onClose={() => openPanel(false)}
+            finder={finder}
+            start={panel}
+            onClose={() => openPanel(null)}
           />
         )}
         {over}
