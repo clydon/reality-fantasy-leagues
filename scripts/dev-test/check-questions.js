@@ -401,8 +401,6 @@ function check(ok, what, detail = "") {
     const still = (await league(outlast)).state.castaways.filter((c) => c.status === "active");
     r = await as.riley.call("PATCH", `/api/leagues/${outlast}/finale/predictions/${await pid(outlast, "riley")}`, { idx: 0, value: still[0].id });
     check(r.status === 200, "  riley picks one of her final three in classic (the season's last episode hasn't started)", `${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
-    r = await as.alex.call("PATCH", `/api/leagues/${outlast}/finale/actual/winner`, { value: still[0].id });
-    check(r.status === 409 && /results settle the finale/.test(r.body?.error ?? ""), "  typing the result in is refused: the results settle it", `${r.status} ${JSON.stringify(r.body)}`);
     const fin = (await as.jordan.call("GET", `/api/seasons/${sid}/answers?league=${outlast}`)).body;
     check(fin.questions?.map((x) => x.id).join() === "top3,winner" && fin.questions.every((x) => x.status === "open" && x.closes === "finale"), "the answers API shows them as the game's two questions, open until the finale", JSON.stringify(fin.questions?.map((x) => [x.id, x.status, x.closes])));
     const three = fin.questions[0].faces.slice(0, 3).map((f) => f.id);

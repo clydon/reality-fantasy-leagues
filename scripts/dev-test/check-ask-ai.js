@@ -2,8 +2,7 @@
 // isn't here (the research panel classic admin's New show shared, until docs/PLAN-desk-parity.md step 8). Types a show
 // name, waits for the brief to be parked, checks the one "Open in ChatGPT" link carries the one-liner
 // pointing at /b/<code> (and no other chat's link is left), fetches that page the way ChatGPT's fetcher
-// would (its user agent) and checks the read was logged as ChatGPT's. Also checks the brief's JSON twin
-// (the custom GPT's action) and that a made-up code 404s. With --bot, also presses "Ask ChatGPT for me"
+// would (its user agent) and checks the read was logged. Also checks that a made-up code 404s. With --bot, also presses "Ask ChatGPT for me"
 // (marked Experimental) and checks the answer lands in the paste box (needs the ask-AI bot running:
 // lib/server/ask-bot.ts; takes up to 5 min).
 //
@@ -75,13 +74,12 @@ async function run(out, width, flags) {
   expect(res.headers.get("x-robots-tag")?.includes("noindex"), "the brief is noindex");
   expect(body.length > 2000, `the brief is the full prompt (${body.length} chars)`);
   const code = briefUrl.split("/b/")[1];
-  const json = await (await fetch(`${BASE}/api/briefs/${code}`)).json();
-  expect(json.instructions === body, "the GPT action's JSON carries the same text");
   expect((await fetch(`${BASE}/b/AAAAAAAAAAAAAAAA`)).status === 404, "an unknown code 404s");
 
-  // The read log is no longer on the page; it's still kept, for an admin asking the API.
-  const reads = await page.evaluate((c) => fetch(`/api/briefs/${c}/fetches`).then((r) => r.json()), code);
-  expect((reads.fetches || []).some((f) => f.reader === "ChatGPT"), `the read was logged as ChatGPT's (${(reads.fetches || []).map((f) => f.reader).join(", ")})`);
+  // Who read it is kept, with nobody asking for it on a screen.
+  const pool = new Pool({ connectionString: process.env.AUTH_DATABASE_URL });
+  const { rows: reads } = await pool.query("SELECT user_agent FROM ai_brief_fetches WHERE code = $1", [code]).finally(() => pool.end());
+  expect(reads.some((f) => f.user_agent === CHATGPT_UA), `the read was logged (${reads.length})`);
 
   if (flags.includes("--bot")) {
     const ask = page.getByRole("button", { name: "Ask ChatGPT for me" });

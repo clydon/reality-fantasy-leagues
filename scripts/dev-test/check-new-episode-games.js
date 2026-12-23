@@ -10,11 +10,11 @@
 //   (an episode not open yet, someone already out, a call that isn't one, maybe, saying what happened before it airs, a couch
 //   you're not on, sam behind: no faces, can't call), the couch's calls private until airtime (riley sees a count), taking a call
 //   back; polls (start on the cast or your own options, the refusals, votes hidden until it closes, three at most on an episode,
-//   only its starter takes it down, sam behind sees none); Commercial break's This week only; predictions' chips (a Who
+//   only its starter takes it down, sam behind sees none); predictions' chips (a Who
 //   question gets who's still in, a Will question Yes and No, anything else words); Weekly Calls on the talk show (startable
 //   now, and Weekly Bingo since part 3; riley joins; its move on the hub until both calls are made; its game at 0; out of classic's
 //   list). In the browser before it airs: alex's Call it from Tonight (faces, Yes / No, Lock in), the Games tab's This week (Call
-//   it, the polls, Start a poll with options of his own), a vote changed, the Predictions tab's chips, Commercial break's cards,
+//   it, the polls, Start a poll with options of his own), a vote changed, the Predictions tab's chips,
 //   the talk show's Weekly Calls card and Start a game sheet.
 //   Then Episode 6 (and the talk show's 4) air: nobody calls it any more; alex sees his calls but nothing of the couch's until
 //   he's seen it; then waiting, who went home (early) and every result (final) settle them, the couch's calls beside his, sam
@@ -23,7 +23,7 @@
 //   Who goes home? and Call it's are the same call, counted once its person goes home. In the browser: Tonight's row for how
 //   Episode 6's calls went and the sheet, the poll's results, the talk show's row and the Weekly Calls table.
 //
-// Part 3 is bingo, trivia, Commercial break's This week only and Weekly Bingo (bingo.ts, trivia.ts), on the same fixtures plus
+// Part 3 is bingo, trivia and Weekly Bingo (bingo.ts, trivia.ts), on the same fixtures plus
 // hub-fixture.js (ZT Survivor 49 and 50, finished and seen to the end):
 //   API: a card for the next episode (three by three, the centre free, dealt from the fixture's bank, no names, dealt the same way
 //   twice, each person's own, nothing to tick until it airs, nothing kept until a first tick); on Episode 6 (aired): ticks, a line
@@ -34,9 +34,9 @@
 //   ready then open, lines counting once both have seen the episode, the hub), both talk games ending with the season's last show
 //   (on the trophy shelf, nobody new joins) and running on in a longer one; trivia (three questions about Survivor 50 for alex,
 //   Survivor 49 for sam who hasn't finished 50, Survivor 51 so far for casey with nothing past her mark, riley's 1 of 3 kept as the
-//   week's first play, the refusals); Commercial break's cards and rounds. In the browser: alex's Tonight (your bingo card, ready;
+//   week's first play, the refusals). In the browser: alex's Tonight (your bingo card, ready;
 //   Episode 6's line), the seen sheet and the ready one, the Games tab's This week (the card, trivia), playing trivia to 3/3,
-//   Commercial break's cards, the talk show's Weekly Bingo card in Your moves and its table, Episode 7 on air (Tonight's card,
+//   the talk show's Weekly Bingo card in Your moves and its table, Episode 7 on air (Tonight's card,
 //   ticking a line, Bingo!, Tell the couch); and zt_so_alex's solo hub trivia.
 //
 //   npm run dev                                                  (in another terminal)
@@ -222,12 +222,6 @@ async function part(name, fn) {
     r = await answer("alex", P3, { remove: true });
     check(r.status === 200 && !pollIn(r.body, P3), "alex takes his down");
 
-    // ---------- Commercial break's This week only ----------
-    r = await as.alex.call("GET", `/api/couches/${A}/this-week`);
-    const wk = r.body.shows?.find((s) => s.seasonId === sid);
-    check(r.status === 200 && wk?.episode === 6 && wk.calls?.of === 2 && wk.calls.made === Object.keys(await storedCalls("alex", 6)).length, "This week only: ZT Survivor 51's Call it, and how far he's got", JSON.stringify(wk));
-    check(r.body.polls.map((p) => p.id).sort().join() === [P1, P2].sort().join(), "and the couch's two polls");
-
     // ---------- side bets: none since the redesign's release (the user, 2026-12-21) ----------
     r = await as.alex.call("POST", `/api/leagues/${fx.leagues.lineup}/episodes/upcoming/bets`, { label: "Who wins immunity?", points: 2 });
     check(r.status === 410, "no new prediction can be proposed (410)", `${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
@@ -385,19 +379,6 @@ async function part(name, fn) {
         await cp.locator(`[data-poll-row="${made.id}"]`).waitFor({ timeout: 10_000 });
         await pool.query("DELETE FROM couch_polls WHERE id = $1", [made.id]);
       }
-
-      // Commercial break's This week only.
-      await cp.goto(`${BASE}/home?hub=focus`, { waitUntil: "load" });
-      const brk = cp.locator('[data-more="break"] button');
-      await brk.waitFor({ timeout: 30_000 });
-      await brk.scrollIntoViewIfNeeded();
-      await brk.click();
-      await cp.locator(`[data-couch-page="break"] [data-week-call="${sid}"]`).waitFor({ timeout: 20_000 });
-      await cp.waitForTimeout(600);
-      check(/Called it/i.test(await cp.locator(`[data-week-call="${sid}"]`).innerText()) && (await cp.locator("[data-week-poll]").count()) === 2, "Commercial break: ZT Survivor 51's Call it (called) and the couch's two polls", await cp.locator("[data-break-week]").innerText());
-      await cp.locator("[data-break-week]").scrollIntoViewIfNeeded();
-      await C1.shot("break-this-week");
-      await C1.wide("Commercial break");
 
       // The talk show: Weekly Calls' card on Tonight, and Start a game's sheet.
       await cp.goto(`${BASE}/show/${tk.seasonId}/tonight`, { waitUntil: "load" });
@@ -580,7 +561,7 @@ async function part(name, fn) {
       check(C2.errors().length === 0, "no page errors (alex, after the episode)", C2.errors().join(" | "));
     });
 
-    // ================= part 3: bingo, trivia, Commercial break's This week only, Weekly Bingo =================
+    // ================= part 3: bingo, trivia, Weekly Bingo =================
     // Survivor: Episode 6 aired a day ago (alex, riley and jordan have seen it, sam is on 3), 7 is in three days. The talk show's 4
     // aired a day ago (alex and riley have seen it). hub-fixture.js adds ZT Survivor 49 and 50, finished, seen to the end.
     const hubFx = await hubFixture.up(pool, fx);
@@ -799,13 +780,9 @@ async function part(name, fn) {
       check(r.body.played?.score === 3 && r.body.couch[0]?.name === u("riley") && r.body.couch[0].score === 1, "alex plays: 3 of 3, beside riley's 1", JSON.stringify(r.body));
     }
 
-    // ---------- Commercial break's This week only ----------
-    const wk3 = (await as.alex.call("GET", `/api/couches/${A}/this-week`)).body;
-    const wSurv = wk3.shows.find((s) => s.seasonId === sid);
-    const wTalk = wk3.shows.find((s) => s.seasonId === tk.seasonId);
-    check(wSurv?.bingo?.episode === 7 && wSurv.bingo.open === false && wTalk?.bingo?.episode === 6, "This week only: each show's card for its next episode", JSON.stringify(wk3.shows.map((s) => [s.label, s.bingo])));
+    // ---------- the week's trivia ----------
     const mine3 = (await as.alex.call("GET", `/api/me/trivia${q(A)}`)).body.rounds;
-    check(mine3.some((x) => x.title === "ZT Survivor 50 trivia" && x.best?.name === u("riley") && x.best.score === 1 && x.questions === 3), "and this week's trivia, with riley's 1", JSON.stringify(mine3));
+    check(mine3.some((x) => x.title === "ZT Survivor 50 trivia" && x.best?.name === u("riley") && x.best.score === 1 && x.questions === 3), "this week's trivia, with riley's 1", JSON.stringify(mine3));
 
     if (!apiOnly) await part("browser half 3", async () => {
       // ================= part 3 in the browser =================
@@ -873,20 +850,6 @@ async function part(name, fn) {
       await D.closed();
       const alexPlay = (await pool.query("SELECT score FROM trivia_plays WHERE user_id = $1", [U.alex])).rows[0];
       check(alexPlay?.score === 3, "his play is kept: 3", JSON.stringify(alexPlay));
-      // Commercial break.
-      await dp.goto(`${BASE}/home?hub=focus`, { waitUntil: "load" });
-      const brk = dp.locator('[data-more="break"] button').first();
-      await brk.waitFor({ timeout: 30_000 });
-      await dp.waitForTimeout(800);
-      await brk.click();
-      const cardB = dp.locator(`[data-week-bingo="${sid}"]`);
-      await cardB.waitFor({ timeout: 30_000 });
-      await dp.locator("[data-week-trivia]").first().waitFor({ timeout: 20_000 });
-      await dp.waitForTimeout(800);
-      check(/Episode 7 bingo/i.test(await cardB.innerText()) && /You got 3 of 3/.test(await dp.locator("[data-week-trivia]").first().innerText()) && (await dp.locator(`[data-week-bingo="${tk.seasonId}"]`).count()) === 1, "Commercial break: each show's card, and trivia (you got 3 of 3)", await dp.locator("[data-break-week]").innerText());
-      await dp.locator("[data-break-week]").scrollIntoViewIfNeeded();
-      await D.shot("break-this-week");
-      await D.wide("Commercial break");
       // The talk show: Weekly Bingo's card in Your moves, and its table.
       await dp.goto(`${BASE}/show/${tk.seasonId}/tonight`, { waitUntil: "load" });
       const wcard = dp.locator(`[data-done="bingo-${WB}"]`);

@@ -32,11 +32,6 @@ const rowOut = (r) => ({
   createdBy: r.created_by, createdAt: r.created_at, updatedAt: r.updated_at,
 });
 
-async function getRuleset(db, id) {
-  const { rows } = await db.query("SELECT * FROM league_rulesets WHERE id=$1", [id]);
-  return rows.length ? rowOut(rows[0]) : null;
-}
-
 /** The ruleset a league is currently using, or null if it's following its show's format as-is. */
 async function getLeagueRuleset(db, leagueId) {
   const { rows } = await db.query(
@@ -44,18 +39,6 @@ async function getLeagueRuleset(db, leagueId) {
     [leagueId]
   );
   return rows.length ? rowOut(rows[0]) : null;
-}
-
-/** Shared rulesets from other leagues, for a future copy-browsing screen -- nothing calls this yet. */
-async function listShared(db, { excludeLeagueId } = {}) {
-  const { rows } = await db.query(
-    `SELECT r.*, l.name AS league_name
-       FROM league_rulesets r JOIN leagues l ON l.id = r.league_id
-      WHERE r.visibility = 'shared' AND r.league_id <> COALESCE($1, '00000000-0000-0000-0000-000000000000')
-      ORDER BY r.updated_at DESC`,
-    [excludeLeagueId || null]
-  );
-  return rows.map((r) => ({ ...rowOut(r), leagueName: r.league_name }));
 }
 
 /**
@@ -99,11 +82,6 @@ async function updateRulesetData(db, id, data, name) {
   return rows.length ? rowOut(rows[0]) : null;
 }
 
-async function setVisibility(db, id, visibility) {
-  const { rows } = await db.query("UPDATE league_rulesets SET visibility=$2, updated_at=now() WHERE id=$1 RETURNING *", [id, visibility]);
-  return rows.length ? rowOut(rows[0]) : null;
-}
-
 /** Deletes a ruleset only if no other row still forks from it (mirrors show-formats.js's deleteFormat
  *  "refuse while in use" check, auto-resolved here instead of surfaced -- see abandonLeagueRuleset). */
 async function deleteIfUnreferenced(db, id) {
@@ -117,6 +95,6 @@ async function deleteIfUnreferenced(db, id) {
 }
 
 module.exports = {
-  rulesetProblems, setLeagueRuleset, getRuleset, getLeagueRuleset, listShared, sourceDataFor,
-  insertRuleset, updateRulesetData, setVisibility, deleteIfUnreferenced,
+  rulesetProblems, setLeagueRuleset, getLeagueRuleset, sourceDataFor,
+  insertRuleset, updateRulesetData, deleteIfUnreferenced,
 };

@@ -668,20 +668,6 @@ export interface LeagueRuleset {
   updatedAt: string;
 }
 
-/** A row of GET /api/leagues/:leagueId/ruleset/shared. */
-export interface SharedLeagueRuleset extends LeagueRuleset {
-  leagueName: string;
-}
-
-// One person in a catalogued season's admin-reviewed cast (db/migrations/0011). Season data, not
-// league data: approving it is what creates castaways in every league tracking that season.
-export interface SeasonCastMember {
-  id: string;
-  name: string;
-  tribeName: string | null;
-  photoUrl: string | null;
-}
-
 /** Token counts as the Anthropic API reports them, plus web searches for research. */
 export interface ModelUsage {
   input_tokens: number;

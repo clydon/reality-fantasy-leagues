@@ -41,7 +41,7 @@ function plan(o, { skip = ["fantasy", "solo"], only = null } = {}) {
 }
 
 /** This person's team in a game at its own pace, through the API: null when there's one (or the game has no teams), else why not. */
-async function draftAs(me, leagueId, row) {
+async function draftAs(me, leagueId, row, season) {
   const S = require("../../src/lib/game/state-logic.js");
   const GL = S.GhostLogic;
   const base = `/api/leagues/${leagueId}`;
@@ -60,7 +60,7 @@ async function draftAs(me, leagueId, row) {
   if (!GL.draftsTogether(state)) return null;
   // An auction's sealed bids come first: the last sheet in settles it, and starting it by hand closes it.
   if (S.AuctionLogic.on(state)) {
-    const r = await me.call("POST", `${base}/draft/bids`, { bids: [] });
+    const r = await me.call("POST", `/api/seasons/${season}/draft`, { leagueId, action: "bid", bids: [] });
     if (r.status !== 200) return `bids: ${JSON.stringify(r.body).slice(0, 200)}`;
     ({ state } = await row());
     return GL.draftDone(state) ? null : "the auction never settled";
@@ -177,7 +177,7 @@ async function rehearse(args) {
     // Your team in each draft game, as you'd make it: picked whole where teams are shared, else the draft (turns, sealed bids, a hat).
     for (const g of made) {
       const row = async () => (await pool.query("SELECT l.state, m.player_id FROM leagues l JOIN league_memberships m ON m.league_id = l.id WHERE l.id = $1 AND m.user_id = $2", [g.leagueId, fx.users.alex])).rows[0];
-      const why = await draftAs(me, g.leagueId, row);
+      const why = await draftAs(me, g.leagueId, row, season);
       if (why) { bad++; console.log(`FAIL ${g.id}: your team: ${why}`); }
     }
     const askedSpoilers = args.includes("--spoilers");
