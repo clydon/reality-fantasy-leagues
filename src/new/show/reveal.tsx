@@ -669,6 +669,13 @@ function Beats({
       return !over.has(s.leagueId) || !!s.lineup?.starters.length || !!s.goals || !!s.stages || (s.game?.answers ?? s.answers ?? []).length > 0;
     });
   const inAll = together && !league && !podiums.length ? runLines(together.nights) : [];
+  // Where the lines are, and a tap on one.
+  const linesAt = night.length + (r && gifs && !noGifs ? 1 : 0) + (r?.nights?.length ? 1 : 0);
+  const openLine = (id: string) => {
+    if (swiped.current || secondTap()) return;
+    setOpened(id);
+    setK(linesAt + 1 + told(id).findIndex((s) => s.leagueId === id));
+  };
   const yours: Beat[] = !r
     ? []
     : hasSlides(r)
@@ -701,7 +708,6 @@ function Beats({
   const beats: Beat[] = [...night, ...(r && gifs && !noGifs ? [{ key: "gifs", node: gifs.node, action: gifs.action }] : []), ...yours];
   const last = k >= beats.length - 1;
   const at = Math.min(k, beats.length - 1);
-  const linesAt = beats.findIndex((b) => b.key === "yours");
   const back = () => {
     // From a slide its line opened, back to the lines.
     if (opened && beats[at].key === `slide-${opened}`) {
@@ -709,11 +715,6 @@ function Beats({
       setK(linesAt);
     } else if (at > 0) setK(at - 1);
     else onPrev?.();
-  };
-  const openLine = (id: string) => {
-    if (swiped.current || secondTap()) return;
-    setOpened(id);
-    setK(linesAt + 1 + told(id).findIndex((s) => s.leagueId === id));
   };
   const on = () => {
     // (Nothing to go on to until it's here: taps while it loaded used to skip the slides they never saw.)
