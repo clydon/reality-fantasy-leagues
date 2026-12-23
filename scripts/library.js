@@ -13,6 +13,7 @@
 //   node scripts/library.js check <name>                       everything missing or odd, before anyone sees it (exits 1 if it can't go in)
 //   node scripts/library.js try <name> [--go]                  what an import would add here; --go puts it in this local database
 //   node scripts/library.js set <name> [--called="5"] [--show="Love Island USA"]   what its network calls the season; what people call the show
+//   node scripts/library.js art <name>                         every wide picture of the show; then set <name> --backdrop=<one of them>
 //   node scripts/library.js list                               every file, and how far it is
 //   node scripts/library.js front                              what the front page is made from (docs/FRONT-SHOWS.md): <library>/front/seasons.json, each
 //                                                              season's dates by its own episodes, and casts.json, who's in it with a photo each
@@ -250,8 +251,16 @@ const commands = {
     const f = load(name);
     if (arg("called") != null) f.season.called = arg("called") || null;
     if (arg("show")) f.show.tv.name = arg("show");
+    if (arg("backdrop") != null) {
+      if (arg("backdrop") && !/^https:\/\/image\.tmdb\.org\//.test(arg("backdrop"))) throw new Error("--backdrop is one of `art`'s addresses, or nothing at all");
+      f.show.art.backdrop = arg("backdrop") || null;
+    }
     save(name, f);
     console.log(season().fileLabel(f));
+  },
+
+  async art() {
+    for (const u of await make().pictures(load(name))) console.log(u);
   },
 
   async front() {

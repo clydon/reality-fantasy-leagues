@@ -14,7 +14,7 @@ import { recapQuestion } from "../episode-recaps";
 import { seasonListing, showCast, showListing } from "../listings";
 import { makePrompt } from "../make-game";
 import { castFromListing } from "@/lib/game/make-game";
-import { castAnchor, fillSeasonArt, fillShowArt } from "../show-art";
+import { artChoices, castAnchor, fillSeasonArt, fillShowArt } from "../show-art";
 import { layDown, putEpisode, type Laid } from "./import";
 import { inOneTx } from "./one-tx";
 
@@ -298,6 +298,14 @@ export async function readAnswers(file: SeasonFile, answers: Map<number, Partial
 export const listedCast = async (file: SeasonFile) => castFromListing(await showCast(file.show.tv.id), "scripted");
 /** Who's in it is the listings' to say: nobody looks it up. */
 export const isScripted = (file: SeasonFile) => /^(scripted|animation)$/i.test(file.show.tv.type ?? "");
+
+/** Every wide picture TMDB has of the show, most liked first: the first can be years old, with somebody in it who isn't. */
+export const pictures = (file: SeasonFile) =>
+  inOneTx(async (db) => {
+    const at = await bare(db, file);
+    if (file.show.tmdb) await db.query("UPDATE shows SET tmdb_id = COALESCE(tmdb_id, $2) WHERE id = $1", [at.showId, file.show.tmdb]);
+    return (await artChoices(at.showId, null)).show.filter((a) => a.kind === "backdrop").map((a) => a.url);
+  }, never);
 
 /** Who the TV listings credit in the season: what a cast is held against. */
 export const creditsOf = (file: SeasonFile) =>

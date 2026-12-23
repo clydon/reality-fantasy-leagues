@@ -3210,6 +3210,22 @@ The engine plays each and nobody could press its next move, so no new game is of
 - **753** Keepers: last season's team with who's back, choosing who to keep before the draft (`/api/leagues/[id]/keepers` works); Start a game also has to find the couch's last game. [M]
 - **754** A new draft at a shake-up that waits for a yes: whoever runs it, or everyone's vote, asked where the change is told (`/api/leagues/[id]/stage-changes` works). [S]
 
+### The show library (2026-12-23, branch `show-library`; 770 to 779; [PLAN-show-library.md](PLAN-show-library.md))
+- **770. The page of a season that hasn't started**, as drawn ([design-round/coming-season.md](design-round/coming-season.md)). Waits on the user's look.
+- **771. "Play it" promises games that don't fit.** On a show's Tonight with no game, `PLAY_LINE` (src/new/show/games.tsx) says "Survival Pool starts from the next
+  episode, no draft. Or draft a team from this cast" whatever the show: American Idol's rules don't fit a Survival Pool, and it may have no cast. 770 replaces it
+  before a season starts; after, it should say what Start a game offers.
+- **772. A draft with nobody to draft.** Before anybody's announced, a drafted game's own page says "The draft is yours to start · Set up the draft"; the Games tab says
+  "The draft needs its cast", which is right. Part of 770.
+- **773. "Who was picked first" where one is picked.** A segment that picks one person (`picks: 1`) still asks who was picked first. Harmless in what scores; a question
+  readers answer for nothing.
+- **774. A finale one person decides** has no choice of its own in a rulebook's `finale` (The Bachelor): the nearest is written in, with a line in `leftOut`.
+- **775. The Masked Singer's cast** is costumes: the cast question's `known` names are the panel, and its readers had to be told to leave them out.
+- **776. A long season's import** (36 episodes) hasn't been timed: 384 results take 99 s with the database 16 ms away. Results are written one at a time by the code an
+  answer from our bot goes through; writing an episode's together would cut most of it.
+- **777. A coming season's picture** can be years old, with somebody in it who isn't: TMDB's first wide picture of the show. The library's files are chosen by hand
+  (`library.js set --backdrop=`); a show somebody adds by themselves still takes the first. The daily art sweep (`fillShowArt`) may fill a blank one again: check that before relying on it.
+
 ### Sports
 
 **547. "You" in white on every show screen, never the action yellow** (the redesign lane, 2026-12-19, session 5: Prime Time's check,

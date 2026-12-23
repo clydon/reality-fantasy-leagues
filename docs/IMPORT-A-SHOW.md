@@ -34,6 +34,8 @@ node scripts/library.js ask <name> --db=restore_library
 
 `start` reads the listings and TMDB: dates, episodes, art. `ask` writes the next questions to `<folder>/ask/` and says which. Run it again after each answer.
 
+- **Its wide picture:** look at `show.art.backdrop`. It has to belong to this season or to the show: the first TMDB gives can be years old, with a host or somebody in it who
+  left. `art <name>` lists the others, `set <name> --backdrop=<address>` picks one (nothing after the `=`: none, and the page uses the poster).
 - **"The Traitors 6" or "5"?** The number is TVmaze's. Where the show's own network calls the season something else, say so: `set <name> --called="5"`, or `--called="New Blood"`. That's
   what people read; the number stays what it's known by. `--show="Love Island USA"` does the same for a show people know by another name.
 - **A show the site already has as a game** has no `rules` question: it plays as it does there. You start at the cast.
@@ -115,3 +117,14 @@ Several names go one after another. Where the file and the site differ, it's a l
 - **New episodes air:** nothing to do. Once somebody follows it, our bot looks each one up.
 - **The cast is announced:** make the cast (section 2), import the file again.
 - **It was wrong:** put it right on the desk, like anything else. The file never overwrites that.
+
+## Measured (2026-12-23)
+
+| Season | How deep | Took | Tokens |
+| --- | --- | --- | --- |
+| Bake Off 17 | 115 results, 10 episodes | 20 min | 1.3 million |
+| Hell's Kitchen 25 | 384 results, 11 episodes | 29 min | 1.0 million |
+| Canada's Drag Race 7 | 108 results, 5 episodes | 17 min | its owner's alone 0.2 million; its readers' weren't counted |
+| A cast alone | 14 to 24 people, two readers | 2 min | 0.2 million |
+
+What ran out first was web searches: about 200 a turn, shared by every agent in it. Have readers open the pages they know, and search only for what those don't have.
