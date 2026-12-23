@@ -12,7 +12,7 @@ import { buildQuickPrompt, parseQuickAnswer, tiebreakNext, tiebreakOn, tiebreakQ
 import { isBlankAnswer, leagueResearchStatus, researchFromPasteForLeague, researchItems, resolveResearchContext } from "@db/episode-research.js";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { requestsFor } from "./couch-joins";
-import { couchFillsResults, couchFlags, factLabel, fillState, openQuestions, sendResults, withNobodyOut, type SubmittedFact } from "./community-results";
+import { couchFillsResults, couchFlags, factLabel, fillState, fullCovers, openQuestions, sendResults, withNobodyOut, type SubmittedFact } from "./community-results";
 import { pool, HttpError } from "./db";
 import { inLeague, stagedForEpisode } from "./episode-research-apply";
 import { seenThrough } from "./guard";
@@ -656,7 +656,7 @@ export async function pasteResults(scope: BackstageScope, n: number, kind: "quic
     scope,
     n,
     opts.via ? "bot" : "paste",
-    { people: run.castNames, kinds: null },
+    fullCovers(run, run.submitted),
     facts,
     { kind: "results.full", text: (count) => WORDS.full(n, true, count), detail: { own: true, via: opts.via ?? "paste" } },
     { payload: run.submitted, provenance: { ...provenance, pasted: typeof pastedNotes === "string" ? pastedNotes.length : null } }

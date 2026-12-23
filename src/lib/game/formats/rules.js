@@ -63,6 +63,11 @@
 // award shows up in review, a retroactive one silently rescores a league. A format with neither (every
 // format's own rules) behaves exactly as it did.
 //
+// WHAT AN ANSWER COULDN'T TELL -- "unknown" (null for a count or a name) is an answer's word for that, and a question it was never
+// asked has no answer at all: neither says a thing didn't happen (answer-says.js). researchUnsureFrom reads the same research rules for
+// that: the moments a person's answers don't report and don't rule out either. "No", 0, another name, or not having been at the vote rule
+// one out; so does any other part of its condition that fails. A new built-in says which it can't tell in `could`, beside its `run`.
+//
 // rulesProblems says why a set of rules isn't usable, each with a reason, as formatProblems does for
 // the rest of a format. Plain CommonJS with no dependencies, like everything in formats/.
 
@@ -119,6 +124,24 @@ function test(cond, read) {
 }
 const answers = (entry) => (leaf) => entry[leaf.answer];
 
+// As `test`, in three values: null where it turns on an answer that couldn't tell. `said(key)`: whether that answer is one.
+function testSaid(cond, entry, said) {
+  const each = (list) => list.map((c) => testSaid(c, entry, said));
+  if ('all' in cond) {
+    const r = each(cond.all);
+    return r.includes(false) ? false : r.includes(null) ? null : true;
+  }
+  if ('any' in cond) {
+    const r = each(cond.any);
+    return r.includes(true) ? true : r.includes(null) ? null : false;
+  }
+  if ('not' in cond) {
+    const [r] = each([cond.not]);
+    return r === null ? null : !r;
+  }
+  return said(cond.answer) || cond.is === 'unknown' || cond.isNot === 'unknown' ? test(cond, answers(entry)) : null;
+}
+
 // ---------- the built-in library ----------
 //
 // Each one: where it runs, the params a rule gives it (validated by rulesProblems), a description for
@@ -139,8 +162,14 @@ function byRole(rule, actor, target) {
   return target ? rule.otherOnRole : rule.otherOnOther;
 }
 
-// Everyone whose answers say they left this episode by `exitMethod`.
+// Everyone whose answers say they left this episode by `exitMethod`; and those who may have, for all the answers could tell.
 const leavers = (env, exitMethod) => env.everyone.filter((c) => c.leftTheGame === 'yes' && c.exitMethod === exitMethod);
+const mightHaveLeft = (env, said) => env.everyone.filter((c) => !said(c, 'leftTheGame') || (c.leftTheGame === 'yes' && !said(c, 'exitMethod')));
+// byRole's events with a side that isn't known read either way.
+const byRoleEither = (rule, actor, target) => {
+  const sides = (x) => (x === null ? [true, false] : [x]);
+  return sides(actor).flatMap((a) => sides(target).map((t) => byRole(rule, a, t))).filter(Boolean);
+};
 
 // The four pairings are each optional (a compiled rulebook scores only some: a Faithful catching a
 // Traitor, a Traitor fooling the table), but a rule needs at least one (`oneOf`).
@@ -154,6 +183,18 @@ const ROLE_PARAMS = {
   otherOnOther: { type: 'event', optional: true },
 };
 const ROLE_EVENTS = ['roleOnRole', 'otherOnRole', 'roleOnOther', 'otherOnOther'];
+
+// What a vote (or votes) that couldn't be told could have been: with whoever left or against, unless nobody did.
+function couldHaveVoted(entry, env, rule, said, key) {
+  const left = leavers(env, rule.exitMethod);
+  const might = mightHaveLeft(env, said);
+  if (!left.length && !might.length) return [];
+  if (!said(entry, key)) return [rule.award, rule.otherwise];
+  const votes = listOf(entry[key]);
+  // Who they voted for is known: only whether that person left can be in doubt, or whether anybody did.
+  if (votes.some((v) => might.some((c) => env.same(c.name, v)))) return [rule.award, rule.otherwise];
+  return votes.length && !left.length ? [rule.otherwise] : [];
+}
 
 const BUILT_INS = {
   votedForLeaver: {
@@ -169,6 +210,7 @@ const BUILT_INS = {
       if (out.some((n) => env.same(n, vote))) return [rule.award];
       return out.length ? [rule.otherwise] : [];
     },
+    could: (entry, env, rule, said) => couldHaveVoted(entry, env, rule, said, rule.vote),
   },
   // Same idea as votedForLeaver, for a mechanic votedForLeaver can't express: naming more than one
   // person (an extra vote, a vote nullified and redone, two couples voting as one) with no secret
@@ -187,6 +229,7 @@ const BUILT_INS = {
       if (votes.some((v) => out.some((n) => env.same(n, v)))) return [rule.award];
       return out.length ? [rule.otherwise] : [];
     },
+    could: (entry, env, rule, said) => couldHaveVoted(entry, env, rule, said, rule.votes),
   },
   voteByRole: {
     context: 'research',
@@ -206,6 +249,11 @@ const BUILT_INS = {
       }
       return ids;
     },
+    could(entry, env, rule, said) {
+      const votes = listOf(entry[rule.votes]);
+      const on = [...leavers(env, rule.exitMethod), ...mightHaveLeft(env, said)].filter((c) => !said(entry, rule.votes) || votes.some((v) => env.same(c.name, v)));
+      return on.flatMap((c) => byRoleEither(rule, sideOf(rule, entry), sideOf(rule, c)));
+    },
   },
   caseLeadByRole: {
     context: 'research',
@@ -223,6 +271,12 @@ const BUILT_INS = {
         if (type) ids.push(type);
       }
       return ids;
+    },
+    could(entry, env, rule, said) {
+      const by = [...leavers(env, rule.exitMethod), ...mightHaveLeft(env, said)].filter(
+        (b) => !env.same(b.name, entry.name) && (!said(b, rule.accusations) || listOf(b[rule.accusations]).some((a) => env.same(a, entry.name)))
+      );
+      return by.flatMap((b) => byRoleEither(rule, sideOf(rule, entry), sideOf(rule, b)));
     },
   },
   roleWonEpisode: {
@@ -284,6 +338,61 @@ function researchItemsFrom(rules, data) {
         if (units != null) award(rule.award, units);
       } else award(rule.award);
     }
+  };
+}
+
+// No answer in it: "unknown", null, nothing (an empty list too), or never asked.
+const unsaid = (v) => v == null || v === '' || v === 'unknown' || (Array.isArray(v) && !v.length);
+
+/** By a vote's ballot or its count of votes against ("roundTableVotedFor", "votesReceived"), the question that says who was there to vote. */
+function attendanceOf(data) {
+  const asked = (data && data.research && Array.isArray(data.research.checklist) ? data.research.checklist : []).map((f) => f && f.key).filter(Boolean);
+  const out = new Map();
+  for (const key of asked) {
+    const m = /^(.*?)[vV]ote(?:sReceived|dFor)$/.exec(key);
+    const at = m && (m[1] ? asked.find((k) => k === `${m[1]}Attended`) : asked.find((k) => /^attended[A-Z]/.test(k)));
+    if (at) out.set(key, at);
+  }
+  return out;
+}
+
+/** The moments a format's research rules can award in episode `n`, by event id ("exiled" for an exile record): what research was asked about at all. */
+function researchAwards(rules, data, n) {
+  const awardable = awardableAt(data);
+  const out = new Set();
+  for (const rule of rules) {
+    if (!ruleRuns(rule, n) || rule.stage === 'role') continue;
+    const params = rule.builtIn ? Object.entries(BUILT_INS[rule.builtIn].params).filter(([k, p]) => p.type === 'event' && rule[k]).map(([k]) => rule[k]) : [rule.stage === 'exiled' ? 'exiled' : rule.award];
+    for (const id of params) if (id === 'exiled' || !awardable || awardable(id, n)) out.add(id);
+  }
+  return [...out];
+}
+
+/**
+ * What one person's answers couldn't tell, from the same rules as research.items: (entry, ctx) -> the event ids ("exiled" for an exile record) they
+ * leave open, the ones they report among them where a second rule for the same moment is open. Never a role: who somebody is stays a yes or not.
+ */
+function researchUnsureFrom(rules, data) {
+  const there = attendanceOf(data);
+  // Whether an answer is one. How someone left, of a person who didn't, and the votes of a person who wasn't there, are: there's nothing to say.
+  const said = (entry, key) =>
+    !unsaid(entry[key]) || (key === 'exitMethod' && entry.leftTheGame === 'no') || (there.has(key) && entry[there.get(key)] === 'no');
+  return function researchUnsure(entry, ctx) {
+    const c = ctx || {};
+    const env = { everyone: (c.payload && c.payload.castaways) || [], same: c.same || sameName };
+    const asked = new Set(researchAwards(rules, data, c.episode));
+    const out = new Set();
+    for (const rule of rules) {
+      if (!ruleRuns(rule, c.episode) || rule.stage === 'role') continue;
+      const holds = rule.when ? testSaid(rule.when, entry, (key) => said(entry, key)) : true;
+      if (holds === false) continue;
+      if (rule.builtIn) {
+        const b = BUILT_INS[rule.builtIn];
+        // Its own condition in doubt: whatever it would award is.
+        for (const id of [...(holds === null ? b.run(entry, env, rule) : []), ...b.could(entry, env, rule, said)]) out.add(id);
+      } else if (holds === null || (rule.per && !said(entry, rule.per))) out.add(rule.stage === 'exiled' ? 'exiled' : rule.award);
+    }
+    return [...out].filter((id) => asked.has(id));
   };
 }
 
@@ -614,6 +723,6 @@ function answerConditionProblems(cond, data) {
 }
 
 module.exports = {
-  BUILT_INS, EXIT_FACTS, COUNT_TYPES, OPS, OPS_FOR, researchItemsFrom, impliedEventsFrom, rulesProblems, ruleCounts, describeRule, describeCondition, listOf,
+  BUILT_INS, EXIT_FACTS, COUNT_TYPES, OPS, OPS_FOR, researchItemsFrom, researchUnsureFrom, researchAwards, impliedEventsFrom, rulesProblems, ruleCounts, describeRule, describeCondition, listOf,
   isWinnerExit, test, answerConditionProblems, words,
 };

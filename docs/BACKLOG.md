@@ -118,13 +118,16 @@ And at the second join (2026-12-23: part 21, the live test, release 4.1):
 - **Channels says one line of how you stand,** so the rest of a long one is left out ("Riley needs 29", after "40 points to the finish"). [XS]
 
 **673. Results looked up by themselves: what it noticed and left** (2026-12-22; src/lib/server/watched-results.ts):
-- **An answer that couldn't tell counts as one that says it didn't happen.** Each full answer speaks for everyone it was asked about, and a
-  moment it doesn't report counts against it, "no" and "unknown" alike (fact-status.ts coversFact, settleFact). In the backup of 2026-12-22,
-  of 746 moments the answers settled out (nobody decided them), 183 are out only because the other answer said "unknown": Below Deck 13 23 of
-  115 (18 of them Episode 2's), Survivor 51 6 of 38, The Challenge 42 47 of 187, The Traitors 5 81 of 350 (44 are Episode 3's), The Traitors 3
-  26 of 56 (all Episode 1's; 672 has those). To fix: keep in each new answer's `covers` what it couldn't tell, a person's moments, and have it
-  say nothing of those; only for answers from then on, or games already scored would move. More would stand on one answer, and a split that
-  only a tie-break settles now would go. [M · changes how results settle, so the user's to decide]
+- (An answer that couldn't tell counting as one that says it didn't happen: done for new answers, 2026-12-23, PLAN-results-settle.md. The next three are
+  what it noticed.)
+- **Questions a look can't answer the same way twice.** About half of what couldn't be told looks like the question, not the sources: whether "Won the Mission", "Won the
+  Daily Challenge" and "Shared the reward" count a whole team's win is said nowhere, so one look says yes for everybody and the next "unknown". The Challenge 42
+  has the second in for the whole team in four episodes and out in three. "Became a team captain" is answered of whoever is one. Say it in each question, as
+  2026-12-15's fix did for picks (rulebook-compile.js). [M · research words, so the user's to see]
+- **A look taken weeks on can say what a later episode told.** The Traitors 5's Episode 7: one answer named who had won the power, which the show kept for
+  Episode 8. What people hold is asked for "only what has aired"; the moments aren't. [S · research words]
+- **What nobody can say about a vote reads as an answer.** A missing ballot is the same null whether nobody knows it or the person had no vote (they'd given it up),
+  so a wrong ballot from another answer stands. Two of Survivor 51's three wrong ones. [S · a question of its own, or "no vote" as a choice]
 - **While the clock looks one up, Fill in what happened's card says "We'll tell you as each one comes in"** (src/new/show/recaps.tsx), and it
   tells nobody: they never asked. It shows only while one's going. [S · words]
 - **The Inbox has no tag of its own for one it couldn't find:** it wears "Research", the tag a missing run wears (src/new/desk). [S]
