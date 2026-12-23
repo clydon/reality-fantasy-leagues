@@ -150,7 +150,7 @@ function LeagueRow({ l, name, art }: { l: PersonLeague; name: string | null; art
                   <TeamMark key={t.id} abbr={t.abbreviation ?? t.short} color={t.color} size="xs" team={teamKeyOf(t.league, t.id)} />
                 ))}
               </span>
-              <small className="min-w-0 text-detail">{namesLine(l.teams.map((t) => t.short))}</small>
+              <small className="min-w-0 text-balance text-detail">{namesLine(l.teams.map((t) => t.short))}</small>
             </span>
           )}
           {l.line && (

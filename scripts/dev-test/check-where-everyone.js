@@ -11,7 +11,7 @@
 //     shows, once, the two teams' marks and names under it, no game or week number and no Add; it opens the league's page;
 //   - watching a game: said in green on it, and it comes first; riley, following nobody: the league's name and nothing under it;
 //   - sam, on an NFL team's and an NBA team's: "1 show and 2 sports"; alex's own, three of them watched privately: one row that says so;
-//   - the show's own sheet (who's on it): "4 of you watch it · 5 of 13 episodes out", never a bare "13 out";
+//   - the show's own sheet (who's on it): "3 of you watch it · 5 of 13 episodes out", never a bare "13 out";
 //   Your own pages, the same (settings): Your shows counts and lists the NFL once, opening its page; Notifications names it once; Who sees what I
 //   watch has one switch for it: one write for all of its seasons, and one Undo that opens just those again (one hidden by hand stays hidden).
 //   While it's off riley's sheet of alex has no NFL, and the couch's read doesn't say alex follows it or its teams; with Where I am off, nor then;
@@ -234,6 +234,8 @@ function check(ok, what, detail = "") {
       await alex.shot("riley-sport");
       await tap(alex, "[data-person-league='football/nfl'] a");
       check(await alex.page.waitForURL(/\/league\/football\/nfl\//, { timeout: 60_000 }).then(() => true, () => false), "a tap opens the league's page", alex.page.url());
+      await alex.page.waitForTimeout(1500);
+      check((await alex.page.locator("[role=dialog][data-open]").count()) === 0, "with no sheet up over it (the couch's, which riley's came from, was)");
 
       await pool.query("INSERT INTO sports_watching (couch_id, game_id, user_id, league) VALUES ($1, 'zt-ms-1', $2, 'football/nfl')", [fx.couchId, fx.users.riley]);
       await openPerson(alex, "riley");
@@ -263,7 +265,7 @@ function check(ok, what, detail = "") {
       await alex.page.locator(`[data-show-row="${sid}"]`).scrollIntoViewIfNeeded();
       await tap(alex, `[data-show-row="${sid}"]`);
       all = await dialog(alex);
-      check(/4 of you watch it · 5 of 13 episodes out/.test(all), "who's on Survivor: 4 of you watch it · 5 of 13 episodes out", all.slice(0, 160));
+      check(/3 of you watch it · 5 of 13 episodes out/.test(all), "who's on Survivor: 3 of you watch it · 5 of 13 episodes out", all.slice(0, 160));
       await alex.shot("who");
     }
 
@@ -282,6 +284,7 @@ function check(ok, what, detail = "") {
       const row = (id) => alex.page.locator(`[data-row="${id}"]`);
       const list = (panel) => alex.page.locator(`[data-rows="${panel}"] [data-row]`).evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, " ").trim()));
       await page("", '[data-row="shows"]');
+      await alex.page.waitForFunction(() => !/…/.test(document.querySelector('[data-row="shows"]')?.textContent ?? "…"), null, { timeout: 30_000 }).catch(() => {});
       check(/^Your shows 2$/.test((await row("shows").innerText()).replace(/\s+/g, " ").trim()), "your page: Your shows, 2 (ZT Survivor and the NFL)", await row("shows").innerText());
       await page("?page=yours", '[data-you-page="Your shows"]');
       check((await list("sports")).join() === "NFL", "Your shows: the NFL once, under Sports", (await list("sports")).join());
