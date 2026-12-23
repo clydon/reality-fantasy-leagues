@@ -337,14 +337,15 @@ const PARTS = {
     const team = await fetch("https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/17/schedule").then((r) => r.json());
     const next = team.events.find((e) => Date.parse(e.date) > Date.now() && Date.parse(e.date) < Date.now() + 6 * 86_400_000);
     if (!next) return console.log("SKIP  the Patriots have no game this week: nothing to be due on");
-    const b = await phone("alex");
+    let b = await phone("alex");
     try {
       await warm(b.page);
       const tune = async () => (await tile(b.page).evaluate((e) => !e.hasAttribute("aria-current") && e.click()), await b.page.waitForTimeout(700));
       const made = await b.page.evaluate(async ([couch, game]) => (await fetch(`/api/sports/start?couch=${couch}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ league: "football/nfl", team: "17", games: [game], game: "pickem", tell: false }) })).json(), [world.couchId, next.id]);
       check(!!made.leagueId, "(a Pick'em on it)", made);
-      // (Started behind the app's back: what it kept a moment ago would be taken for the latest.)
-      await b.page.evaluate(() => localStorage.removeItem("gys.kept-reads"));
+      // (Started behind the app's back: what this phone kept a moment ago it takes for the latest. Another phone.)
+      await b.close();
+      b = await phone("alex");
       await home(b.page);
       await tune();
       check((await b.page.locator("[data-act]").getAttribute("data-act")) === "move" && /Who wins\?\s+(Pick'em|Patriots at \w+|\w+ at Patriots), (by|locks) /i.test(await b.page.locator("[data-act]").innerText()), "a pick due on it is its bar", await b.page.locator("[data-act]").innerText());

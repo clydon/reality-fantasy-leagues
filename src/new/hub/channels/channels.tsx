@@ -61,6 +61,7 @@ export const hasChannels = (home: Home, couch: Couch | null) => {
 /** How long a phone that's never been here waits for my sport before the page goes up without it: it can hold what the page opens on. */
 const SPORT_MS = 1500;
 
+/** What it's all of, worked out apart from the page that shows it: a thumb on the row draws that page again, and none of this. */
 export function Channels({ home: read, couch, hub, onProfile, onNone }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; onProfile: () => void; /** There's nothing to put on after all (a sport out of season, no show). */ onNone: () => void }) {
   // With what the first-time tour's practice added, for the tour alone (tour/practice-shows.ts).
   const practice = usePracticeShows();
@@ -68,6 +69,10 @@ export function Channels({ home: read, couch, hub, onProfile, onNone }: { home: 
   const now = useMinute();
   const { sports, ready } = useSports(home, couch, now);
   const h = useMemo(() => hubOf(home, couch, hub, now, sports), [home, couch, hub, now, sports]);
+  return <Page h={h} home={home} couch={couch} hub={hub} ready={ready} onProfile={onProfile} onNone={onNone} />;
+}
+
+const Page = memo(function Page({ h, home, couch, hub, ready, onProfile, onNone }: { h: Hub; home: Home; couch: Couch | null; hub: CouchHub | undefined; /** My sport's reads are in, or aren't coming. */ ready: boolean; onProfile: () => void; onNone: () => void }) {
   // Null: untouched, on what can't wait, wherever that is once the server has answered. Touched, it stays: so does the row's order.
   const [sel, setSel] = useState<{ id: string | null; dir: number; order: string[] | null }>(() => ({ ...left, dir: 0 }));
   const row = useMemo(() => steady(h.row, sel.order), [h.row, sel.order]);
@@ -193,7 +198,7 @@ export function Channels({ home: read, couch, hub, onProfile, onNone }: { home: 
       <ShelfSheet watches={h.finished} now={h.now} open={shelf} onOpenChange={setShelf} />
     </SinceProvider>
   );
-}
+});
 
 /** My mark, moved from here. `from`: where my face steps from. */
 interface Stepped {

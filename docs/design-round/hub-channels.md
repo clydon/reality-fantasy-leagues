@@ -97,7 +97,7 @@ Everything moves by transform and opacity, under half a second a move; only what
 | The champion plate | the finished show's channel | not drawn |
 | Rows of how each game stands | a line on each show's channel; all of them in Games | moved |
 | On TV and the guide | every poster's word says when; the guide is under More | moved down |
-| Scores strip | my team is a channel; the league is one line, two rows taller while games are on (scores only if asked for) | replaced |
+| Scores strip | my team is a channel (built: slice 4); the league is one line, two rows taller while games are on (scores only if asked for) | replaced |
 | Your games on a sport | the team's channel | not drawn past a match-up |
 | Your shows (bands, the faces' ruler) | the row, and Where everyone is under it | replaced |
 | Start a game on a show's band | Games | moved |

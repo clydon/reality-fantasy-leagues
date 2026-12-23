@@ -12,6 +12,7 @@
 .ch-big { font-size: 96px; line-height: 0.86; }
 .ch-half { font-size: 28px; }
 .ch-flash { font-size: 54px; }
+.ch-sweep { height: 96px; }
 .ch-name { text-shadow: 0 6px 26px rgba(0, 0, 0, 0.45); }
 
 /* On a short phone the words ride up the picture: they bring their own shade. */
@@ -20,6 +21,8 @@
   .ch-shade { display: block; }
   .ch-big { font-size: 72px; }
   .ch-half { font-size: 24px; }
+  /* Between the name and the number, and no taller. */
+  .ch-sweep { height: 60px; }
 }
 [data-stage] :is(a, button):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 [data-under] :is(a, button):focus-visible { outline: 2px solid var(--foreground); outline-offset: -2px; }

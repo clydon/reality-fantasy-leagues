@@ -1,7 +1,7 @@
 # Plan: Channels, the hub
 
 > **Status (2026-12-22): the user said yes to the drawing ([design-round/hub-channels.md](design-round/hub-channels.md): the rules, the
-> states, where today's things went). Slices 1, 2 and 3 are built on branch `hub`, not released ("as built", below); slice 4 is next.** Its
+> states, where today's things went). Slices 1 to 4 are built on branch `hub` ("as built", below); slice 5 is next.** Its
 > sibling, the place Games opens, is being built by another session; today's Games sheet stays behind the button until then.
 
 One show fills the phone and a row of posters changes it: what's due, where everyone is and the newest thing anyone did, with no scroll.
@@ -76,9 +76,9 @@ Decided while building:
 - **A season I played and just finished** stays in the row two weeks, says "You won Lineup League" as a title, and its bar is See how it ended.
   That's today's champion plate; there's no close.
 - **Someone who stopped partway doesn't hold a season in the row:** two months over with nobody moving in it, it's on the shelf.
-- **A sport's due move** has no channel yet, so the first channel's fifth line says it. A planned night is on its show's fifth line, with I'm in.
+- **A sport's due move** had no channel yet, so the first channel's fifth line said it (slice 4 gives it one). A planned night is on its show's fifth line, with I'm in.
 - **A talk show** is only ever tonight's; someone with no spoiler protection is never behind.
-- **Nobody here watches a show yet** (only sports, or nothing): today's Home, until slice 4 and 7.
+- **Nobody here watches a show yet** (nothing at all, or a sport out of season): today's Home, until slice 7.
 - **On no couch:** the same page, the season in place of the faces, and today's solo ways under it.
 
 Measured (2026-12-22, a production build on this PC, the database 28 ms away, alex of the lab's world; the PC was busy):
@@ -163,3 +163,64 @@ Decided while building:
 - **Left:** a GIF in the first view loops (hidden where motion's reduced). Someone who starts hiding is still said by a phone that
   read the hub in the last minute, as before.
 - No long checks: nothing here scores a game.
+
+## Slice 4, as built: my team, and the league (2026-12-22, branch `hub`)
+
+`src/lib/hub/sports.ts` says it, pure (`tests/hub-channels.test.js`): which game a team's channel is on, what it may say, the league's channel
+and its line; `channels.ts hubOf` takes it as one more input and puts it in the row by the same rules. `src/new/hub/channels/`: `sports.ts` (the
+reads), `team.tsx` (what it says, Show the score, a score as it happens), `team-picture.tsx`, `league-line.tsx`, `enter.tsx`.
+
+- **A team's channel:** before, the time is the number, then the day, the city and who shows it; on, the score takes its place once it's asked
+  for; over, who won, and the next one. The bar: a pick that's due, else See the matchup, Watch along (yellow; it opens the live view over Home
+  and says I'm in it), or nothing. The fifth line: a due move, who's watching, my place in a game there, who else follows them.
+- **A league is a channel** when I follow it, or play in it, with no team of mine in it: its next games as bands of the two teams' colours, each
+  one its game's way in, Show the scores, its due move.
+- **Each league in a line** under the row, two rows taller for the games I've asked for. The scores strip, Your sport games and the league cards
+  are gone from under Channels; with the switch off, today's Home has them as it did.
+
+Decided while building:
+- **Held says nothing of how it stands, nor whether it's still on.** "On now" is by the clock alone, for as long as a game of that sport runs
+  (football 3¼ hours, basketball under 2½); then "Since 1 PM", the way in still there with no yellow, for 1¾ hours; then "Final". Overtime and a
+  blowout read the same. In the playoffs a held one doesn't say who's next, since that there's a next one is the result.
+- **Which game:** the one that's on; else today's; else the last one, for a day and a half or until it's been seen; else the next. One that's over
+  and held is lit: how it went is waiting.
+- **Two teams** are two posters; two of mine in one game, one. **No game this week:** the next one, dim ("Jan 3"). **Nothing in two weeks**
+  (out of season): no channel, and its league's line says "Back August 5".
+- **A move** is on the team whose game it's on, else my first team in its league, else the league. Anywhere but its own game's channel it says which
+  game ("Pistons at Thunder, by 8 PM"): "Who wins?" alone would be asked of whatever is on the page.
+- **The page order:** a game that's on leads, before a show that is. One today is up four hours before it starts.
+- **Showing a score never moves the page.** It can stop being what can't wait; the page stays where it was tapped.
+- **A first visit** waits for my sport's reads 1.5 s at most ("Loading your couch"), for someone who follows one: they can hold what it opens on.
+  Later visits have them from the phone. A day's first visit starts from yesterday's schedule, which has nearly all of today.
+- **Only sports:** Channels, not today's Home, as long as something's on in the days ahead.
+- **Only football is said in weeks;** the rest by the day. A line in points is said ("Lions favored by 3"), a price isn't ("Lions favored").
+- **A word on the fifth line is two lines in all,** cut at a word with its episode at its end; whole in the chat (the main session's note).
+
+Fixed on the way, for today's Home and the sports pages too:
+- **A day's scoreboard was kept an hour whatever started in it** (`sports/cache.ts keepDay`): read ten minutes before tip-off it said "to come" of
+  a game most of an hour old, so a score asked for never came. Now to the next start, and no further.
+- **Who's watching a game no season here has** is named from the day someone's phone last read, where it said "a game" (`watching-now.ts`).
+
+Reads: the strip's and the cards' own, none new in a row; the week asked nine days on instead of seven (a Tuesday's football week ends on day
+eight); the results of my sport's games (the hub's slowest read) no longer asked by Channels. The game's own light poll runs only while its
+channel is up; scores asked for are read again each minute while one's on. Someone with no sport asks none of it (checked by the requests).
+
+Measured (a production build on this PC, busy, the database 28 ms away):
+- **A change of channel,** the CPU slowed 4 times: its longest tasks are 52 to 68 ms, a team among the channels (slice 3: 52 to 87). What the row is
+  worked out from now stands apart from the page a thumb draws again (`channels.tsx` Channels and Page): with my sport's reads in the same part it
+  had been 60 to 120.
+- **A phone that's never been here:** 1.2 to 1.4 s with no sport, as before (8 calls); 2.1 s for someone who follows a team (15 calls), who waits for
+  it. Every visit after: 0.33 to 0.47 s from the phone, with or without. To bring that first one down, the home read would have to carry my
+  teams (their follows are one small query it already half makes), so the week is asked beside it, not after.
+
+Checks: `check-hub-sport.js` (new: puts the real NFL week up as it stood at three moments, and tonight's), with `espn-at.js` (new: the real ESPN as it
+stood at a world's minute, which `hub-i-world.js` now follows teams on), `check-hub-channels.js`, `check-couch-talk.js`, the unit set. Looked at on
+tonight's own NHL and NBA games, before and during. No long checks: nothing here scores a game.
+
+**The check** (impeccable: shape, critique by one separate reviewer, 27/40 before the batch; then one batch). Taken: which game a move is about; a
+playoff's next game; one that had ended vanishing from the line as it's shown; the way in as a line with an arrow, as a show's; the league's bands
+with names, times and links; "more" only of what's on; Show scores; letters readable on a light team; short phones; a held final lit; one colour a
+league. Left: the bar stands lower on a channel whose fifth line is empty (slice 2's rule: the room closes); with holding on the record's line is
+empty before a game with no line on it.
+**Left:** the league's marks are the couch's own pictures: without them, our letters. A channel for a tour (golf, tennis, racing) is only its due
+move. Not tried on a real phone.
