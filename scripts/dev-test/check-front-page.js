@@ -7,6 +7,7 @@
 //     line     nothing on a quiet day; a phone that's played gets its own back, Not you? puts it away; a game that's on
 //     asks     what it asks for: itself and its own files, no cookie, and ESPN only while there's a game
 //     words    who gets in: each of the three settings, only its own words
+//     rooms    shut: nobody's told of a room anywhere, and four letters are only a show; open: friends first, both doors, and four letters join one
 //     bare     no JavaScript: it says what it is, and the doors work
 //     shared   what a search and a link in a text show, and that their picture's there
 //     app      --app: / and /welcome signed out, an invitation, every door opened for real, and somebody signed in taken Home
@@ -14,6 +15,9 @@
 // --app needs a local database (a person zt_front is made and taken away). Exits 1 if anything's wrong.
 const fs = require("fs");
 const path = require("path");
+// (Where somebody signed in signs in: browser.js reads it as it's loaded.)
+const AT = (process.argv.find((a) => a.startsWith("--app=")) || "").slice(6);
+if (AT) process.env.BASE = AT;
 const { open } = require("./browser");
 const { serve } = require("../play/serve");
 const ROOT = path.join(__dirname, "..", "..");
@@ -33,7 +37,7 @@ async function visit(fn, { size = [390, 844], before = null, url = site.front, j
   const asked = [];
   page.on("request", (r) => asked.push(r.url()));
   // Where a door goes is looked at, not gone through: the rest of the app isn't here.
-  if (!APP) await page.route(/localhost:\d+\/(start|signin|about|join|play$|play\?)/, (r) => r.fulfill({ contentType: "text/html", body: "<title>there</title>" }));
+  if (!APP) await page.route(/localhost:\d+\/(start|signin|about|join|play$|play\?|KQRM)/, (r) => r.fulfill({ contentType: "text/html", body: "<title>there</title>" }));
   if (at) await page.clock.install({ time: at });
   if (at) await page.clock.resume();
   if (before) await before(page);
@@ -111,7 +115,7 @@ const CHECKS = {
         await p.locator(sel).click();
         await went(p, `the ${sel.includes("party") ? "party game's" : "foot's"} ${to}`, to);
       }
-      const left = await p.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")).filter((h) => !/^(\/(start\/1|play|signin|about)|#\w+)$/.test(h)));
+      const left = await p.evaluate(() => [...document.querySelectorAll("a[href]")].map((a) => a.getAttribute("href")).filter((h) => !/^(\/(start\/1|play(#(start|bots))?|signin|about)|#\w+)$/.test(h)));
       ok(!left.length, "and there's no other door", left);
     }, { at: quiet }),
   box: () =>
@@ -182,6 +186,28 @@ const CHECKS = {
       await s.close();
     }
   },
+  rooms: async () => {
+    for (const rooms of [false, true]) {
+      const s = await serve({ port: 0, rooms });
+      await visit(async (p) => {
+        const party = p.locator('[data-part="party"]');
+        await party.evaluate((e) => scrollTo(0, e.getBoundingClientRect().top + scrollY + (e.offsetHeight - innerHeight) * 0.6));
+        await p.waitForTimeout(900);
+        const words = (await party.innerText()) + (await p.locator(".o-play").evaluate((e) => e.innerText));
+        ok((await party.locator('[data-door="room"]').isVisible()) === rooms && /friends/i.test(words) === rooms && /bots/i.test(words) && !/computer/i.test(words), rooms ? "open: friends first, and the bots beside them" : "shut: you and the bots, and not a word of friends", words.slice(0, 200));
+        await p.evaluate(() => scrollTo(0, 0));
+        await p.waitForTimeout(500);
+        await p.locator("#show").fill("KQRM");
+        await p.waitForTimeout(800);
+        ok((await p.locator(".y-ask.join").count()) === Number(rooms), rooms ? "four letters offer Join" : "four letters are only a show nobody's heard of");
+        if (!rooms) return;
+        await p.locator(".y-make").click();
+        await p.waitForURL((u) => u.pathname === "/KQRM", { timeout: 8000 });
+        ok(true, "and go to the room");
+      }, { url: s.front, at: quiet });
+      await s.close();
+    }
+  },
   bare: async () => {
     const t = await open({ width: 390, height: 844 });
     const c = await t.page.context().browser().newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
@@ -220,6 +246,7 @@ const CHECKS = {
       const f = await fetch(`${APP}${pic}`);
       ok(f.status === 200 && f.headers.get("content-type") === "image/webp" && /immutable/.test(f.headers.get("cache-control") ?? ""), "its pictures are handed out, and kept", [f.status, f.headers.get("content-type"), f.headers.get("cache-control")]);
     }
+    ok(!/<html[^>]*data-rooms/.test(await (await fetch(`${APP}/`)).text()), "rooms are shut where nothing says they're open");
     const old = await fetch(`${APP}/join/KQ7RMX`, { redirect: "manual" });
     ok(old.status === 200 && !isIt(await old.text()), "an invitation is an invitation", old.status);
     const t = await open({ width: 390, height: 844 });

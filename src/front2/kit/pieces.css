@@ -71,6 +71,9 @@
 .o-door span { display: block; font-size: 15.5px; line-height: 1.35; font-weight: 500; max-width: 26em; }
 .o-start { background: var(--go); color: var(--ink); clip-path: polygon(0 0, 100% 0, calc(100% - 20px) 100%, 0 100%); }
 .o-play { background: rgba(255, 255, 255, .14); border-radius: 3px; }
+/* Friends only while there are rooms (kit/party.js ROOMS). */
+.o-door .o-rooms, .rooms-on .o-door .o-bots { display: none; }
+.rooms-on .o-door .o-rooms { display: block; }
 .o-code { margin-top: 22px; }
 .o-code label { display: block; font-weight: 700; font-size: 17px; margin-bottom: 8px; }
 .o-code div { display: flex; gap: 8px; }

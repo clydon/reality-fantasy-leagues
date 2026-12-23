@@ -18,6 +18,7 @@ import { H, set, stage, world, worlds } from "./world.js";
 
 const part = (n) => $(`[data-part="${n}"]`);
 const wide = wideScreen();
+document.documentElement.classList.toggle("rooms-on", ROOMS);
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 // ---------- the list ----------

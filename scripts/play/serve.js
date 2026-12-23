@@ -11,7 +11,7 @@ const zlib = require("zlib");
 const ROOT = path.join(__dirname, "..", "..");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8" };
 
-function serve({ dir = path.join(ROOT, ".play"), port = 3033, base = "/play/", signups = "invites" } = {}) {
+function serve({ dir = path.join(ROOT, ".play"), port = 3033, base = "/play/", signups = "invites", rooms = false } = {}) {
   const asked = [];
   const server = http.createServer((req, res) => {
     const at = new URL(req.url, "http://x").pathname;
@@ -22,7 +22,7 @@ function serve({ dir = path.join(ROOT, ".play"), port = 3033, base = "/play/", s
       res.writeHead(404, { "content-type": "text/plain" });
       return res.end("Not here\n");
     }
-    const body = file === "front.html" ? Buffer.from(fs.readFileSync(full, "utf8").replace("<html ", `<html data-signups="${signups}" `)) : fs.readFileSync(full);
+    const body = file === "front.html" ? Buffer.from(fs.readFileSync(full, "utf8").replace("<html ", `<html data-signups="${signups}"${rooms ? " data-rooms" : ""} `)) : fs.readFileSync(full);
     const ext = path.extname(full);
     const small = /\.(html|js|svg|txt)$/.test(ext) && /gzip/.test(req.headers["accept-encoding"] ?? "");
     res.writeHead(200, { "content-type": TYPES[ext] ?? "application/octet-stream", "cache-control": /^(index|front)\.html$/.test(file) ? "no-cache" : "public, max-age=31536000, immutable", ...(small ? { "content-encoding": "gzip" } : {}) });
