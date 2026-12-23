@@ -395,7 +395,8 @@ export function Recap(p: {
   const items: Item[] = [
     ...scores.map(({ play, by }) => ({ id: `s:${play.id}`, at: playMoment(play) ?? 0, kind: "score" as const, play, by })),
     ...(room?.messages ?? []).filter((m) => m.event === p.event && m.text).map((m) => ({ id: `c:${m.id}`, at: m.moment ?? Date.parse(m.at), kind: "couch" as const, line: m })),
-    ...best.map((c) => ({ id: `r:${c.id}`, at: c.at, kind: "reddit" as const, c })),
+    // (One said where two parts meet is the best of both.)
+    ...best.filter((c, i) => best.findIndex((x) => x.id === c.id) === i).map((c) => ({ id: `r:${c.id}`, at: c.at, kind: "reddit" as const, c })),
   ]
     .filter((it) => only === "all" || (only === "couch" && it.kind === "couch") || (only === "reddit" && it.kind === "reddit") || (only === "scores" && it.kind === "score"))
     .sort((m, n) => m.at - n.at || (m.kind === "score" ? -1 : n.kind === "score" ? 1 : 0));
