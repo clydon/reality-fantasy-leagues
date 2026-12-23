@@ -266,6 +266,9 @@ test("the warm-up after a start runs on production (`next start` on a database t
   const { warmsHere } = jiti("../src/lib/server/cards-warm-start.ts");
   const prod = { NODE_ENV: "production", AUTH_DATABASE_URL: "postgresql://u:p@ep-zt-123.us-east-2.aws.neon.tech/neondb?sslmode=require" };
   const copy = { NODE_ENV: "production", AUTH_DATABASE_URL: "postgres://u:p@localhost:5432/restore_cards_zt" };
+  const { madeAhead } = jiti("../src/lib/server/cards-warm-start.ts");
+  assert.equal(madeAhead(prod), false, "the wall's replays, made ahead only where it's switched on: not by itself on production");
+  assert.equal(madeAhead({ ...prod, WHAT_IFS_AHEAD: "on" }), true, "switched on");
   assert.equal(warmsHere(prod), true, "production, no setting");
   assert.equal(warmsHere({ ...prod, CARDS_WARM: "off" }), false, "production, off");
   for (const host of ["localhost:5432", "127.0.0.1:5432", "[::1]:5432"]) assert.equal(warmsHere({ ...copy, AUTH_DATABASE_URL: `postgres://u:p@${host}/rfl_nights` }), false, `a production build on ${host}`);

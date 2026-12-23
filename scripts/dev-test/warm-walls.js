@@ -6,7 +6,10 @@
 //             takes, the most memory in use. Then somebody opens Home while one's being made: it stops (within two seconds), nothing's made while
 //             they're about, their pages answer as quickly as without it, and it goes on once they've gone
 //
-//   node scripts/dev-test/warm-walls.js --tgz=<release> --db=restore_<name> [--slow=3.2] [--memory=865] [--port=3153] [--nobody=20] [--minutes=6] [--visits=3]
+//   node scripts/dev-test/warm-walls.js --tgz=<release> --db=restore_<name> [--slow=3.2] [--memory=865] [--port=3153] [--nobody=20] [--minutes=6] [--visits=3] [--asked=5]
+//
+// --asked=<n>: instead, the replays somebody asks for by opening Games (made whoever's about): Home opened n times while one's being played and n times
+// in the rest between two, turn about, on one server. It fails if a replay costs Home more than a second.
 //
 // --nobody: how many seconds count as nobody here (five minutes, live). The copy wants its people's cards kept, by looks on the build before (cards on), or the
 // cards' warm-up has nothing to do. It empties that copy's what_ifs and marks its cards as another engine's; its
@@ -19,7 +22,7 @@ const path = require("path");
 const { Client } = require("pg");
 const arg = (k, d) => (process.argv.find((a) => a.startsWith(`--${k}=`)) ?? "").split("=").slice(1).join("=") || d;
 const [TGZ, DB] = [arg("tgz", ""), arg("db", "")];
-const [SLOW, MEMORY, PORT, NOBODY, MINUTES, VISITS] = [["slow", 3.2], ["memory", 865], ["port", 3153], ["nobody", 20], ["minutes", 6], ["visits", 3]].map(([k, d]) => Number(arg(k, d)));
+const [SLOW, MEMORY, PORT, NOBODY, MINUTES, VISITS, ASKED] = [["slow", 3.2], ["memory", 865], ["port", 3153], ["nobody", 20], ["minutes", 6], ["visits", 3], ["asked", 0]].map(([k, d]) => Number(arg(k, d)));
 const url = new URL(process.env.AUTH_DATABASE_URL);
 if (!TGZ || !/^restore_\w+$/.test(DB) || !/^(localhost|127\.0\.0\.1)$/.test(url.hostname)) throw new Error("--tgz and --db=restore_<name>, on this machine");
 url.pathname = `/${DB}`;
@@ -90,6 +93,40 @@ async function up(env) {
       await r.text();
       return { ms: Date.now() - t, ok: r.ok };
     };
+    if (ASKED) {
+      await stale();
+      await up({});
+      await warmed();
+      const [{ season, couch }] = await q(
+        `SELECT f.season_id AS season, (SELECT couch_id FROM couch_members WHERE user_id = $1 AND role <> 'viewer' ORDER BY joined_at LIMIT 1) AS couch
+           FROM show_follows f JOIN show_seasons s ON s.id = f.season_id JOIN shows sh ON sh.id = s.show_id WHERE f.user_id = $1 AND sh.kind <> 'sport' AND f.seen_through >= 2 ORDER BY f.seen_through DESC LIMIT 1`,
+        [who.id]
+      );
+      // The app awake first: a server's own first answers load what they need.
+      for (let i = 0; i < 6; i++) await home();
+      const ask = () => fetch(`${BASE}/api/seasons/${season}/what-ifs?couch=${couch}`, { headers: { cookie } }).then((r) => r.json());
+      const asked = await ask();
+      console.log(`      Games opened: ${asked.kinds?.length} kinds in, more on their way: ${asked.making}`);
+      const [during, between] = [[], []];
+      const stopAt = Date.now() + 15 * 60_000;
+      while (during.length < ASKED && Date.now() < stopAt) {
+        while (!now().playing && Date.now() < stopAt) await wait(100);
+        const x = await home();
+        // Counted only where it was still playing as Home answered, or had been for most of it.
+        during.push({ ...x, still: now().playing });
+        while (now().playing && Date.now() < stopAt) await wait(100);
+        await wait(1500);
+        if (!now().playing) between.push(await home());
+        if (!(await ask()).making) break;
+      }
+      const ms = (xs) => xs.map((x) => x.ms).join(", ");
+      console.log(`      Home while a replay's played: ${ms(during)} ms (${during.filter((x) => x.still).length} of them over before the replay was)`);
+      console.log(`      Home between two: ${ms(between)} ms`);
+      const more = mid(during.map((x) => x.ms)) - mid(between.map((x) => x.ms));
+      check(during.length === ASKED && during.every((x) => x.ok) && between.every((x) => x.ok), `${during.length} looks during, ${between.length} between, all answered`);
+      check(more <= 1000, "a replay somebody asked for costs Home a second at most", `the middle one ${more} ms more`);
+      return;
+    }
     await stale();
     await up({ WHAT_IFS: "off" });
     const a = await warmed();
@@ -102,7 +139,7 @@ async function up(env) {
     console.log(`      without, Home: the first ${alone[0].ms} ms, the middle one ${mid(alone.map((x) => x.ms))}, the slowest tenth ${mid(alone.map((x) => x.ms), 0.9)}`);
 
     await stale();
-    await up({ WHAT_IF_NOBODY_MS: NOBODY * 1000 });
+    await up({ WHAT_IFS_AHEAD: "on", WHAT_IF_NOBODY_MS: NOBODY * 1000 });
     const b = await warmed();
     await wait(8000);
     const put = /\[what-ifs\] (\d+) to make ahead/.exec(logs());
@@ -161,9 +198,10 @@ async function up(env) {
     await c.end();
     if (!process.argv.includes("--keep")) docker("rm", "-f", NAME);
   }
+})().then(() => {
   console.log(failed ? `${failed} failed` : "all passed");
   process.exit(failed ? 1 : 0);
-})().catch((e) => {
+}, (e) => {
   console.error(e);
   process.exit(1);
 });

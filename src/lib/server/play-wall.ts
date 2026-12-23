@@ -1,5 +1,6 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { readFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import * as Gallery from "@/lib/game/start-gallery/index.js";
 import { NO_PICTURE, whyNot } from "@/lib/game/play-notes";
@@ -44,6 +45,17 @@ export async function whatIfSeason(user: SessionUser, seasonId: string, couchId:
     );
   }
   return season;
+}
+
+/** A replay's process, the last in line for the processor: the site always goes first. Set here, as it starts: it lowers itself too, but on Linux that's
+ *  its one thread, and the six Node had begun by then (clearing memory, compiling) went on as the site's equals. */
+export function lastInLine<C extends ChildProcess>(child: C): C {
+  try {
+    if (child.pid) os.setPriority(child.pid, os.constants.priority.PRIORITY_LOW);
+  } catch {
+    // Not allowed here, or gone already: it still has a process of its own.
+  }
+  return child;
 }
 
 const ROOT = () => path.join(/* turbopackIgnore: true */ process.cwd(), ".what-ifs");
@@ -159,7 +171,7 @@ export async function playWall(user: SessionUser, seasonId: string): Promise<voi
     // Its own environment: none of the site's settings, and little memory (the server has 1 GB).
     const env = Object.fromEntries(["PATH", "Path", "SystemRoot", "TEMP", "TMP", "TMPDIR", "HOME", "NODE_ENV"].flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])));
     const script = path.join(/* turbopackIgnore: true */ process.cwd(), "tools", "gameplay-bench", "preview", "what-if-run.cjs");
-    const child = spawn(process.execPath, ["--max-old-space-size=200", script], { env: env as NodeJS.ProcessEnv, stdio: ["pipe", "ignore", "pipe"] });
+    const child = lastInLine(spawn(process.execPath, ["--max-old-space-size=200", script], { env: env as NodeJS.ProcessEnv, stdio: ["pipe", "ignore", "pipe"] }));
     let said = "";
     child.stderr.setEncoding("utf8").on("data", (x: string) => (said = (said + x).slice(-2000)));
     child.stdin.on("error", () => {});

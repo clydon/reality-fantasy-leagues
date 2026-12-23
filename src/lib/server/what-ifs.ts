@@ -10,8 +10,9 @@ import { pool } from "./db";
 import { stageContext } from "./engine-lab";
 import { EVERYTHING, seenThrough } from "./guard";
 import { HttpError } from "./http-error";
+import { madeAhead } from "./cards-warm-start";
 import { personLast } from "./looks";
-import { whatIfSeason, type WhatIfSeason } from "./play-wall";
+import { lastInLine, whatIfSeason, type WhatIfSeason } from "./play-wall";
 
 // What if you'd played it (docs/PLAN-play.md, "Kept for everyone"): a season you watch, played back by the engine as each kind of game, for
 // the wall anybody sees (Games, the front of Start a game). A run belongs to nobody: it's made for a season, a kind and a number of seats, so every
@@ -23,7 +24,7 @@ import { whatIfSeason, type WhatIfSeason } from "./play-wall";
 // behind. Until a kind's is in, the wall shows its first move alone, which needs nothing made. A release with another engine makes them
 // again (`engine`), since the card that draws a run is that release's.
 //
-// Made ahead too (warmWalls), so the first to open Games after a release, or on a show just started, doesn't wait a minute for it: as the
+// Made ahead too, where WHAT_IFS_AHEAD=on (warmWalls; off till it's been tried on the live server), so the first to open Games after a release, or on a show just started, doesn't wait a minute for it: as the
 // server starts and on the bot clock's calls, for what somebody here has watched in the last two weeks. One of these waits until nobody's
 // on the site, and is put back if somebody comes while it's being made.
 
@@ -135,7 +136,7 @@ const somebodyHere = () => Date.now() - personLast() < NOBODY_MS;
  * can't get that far yet (its episode's results aren't in) is tried twice a day. Returns how many it put down to make.
  */
 export async function warmWalls(): Promise<number> {
-  if (process.env.WHAT_IFS === "off") return 0;
+  if (process.env.WHAT_IFS === "off" || !madeAhead()) return 0;
   const { rows } = await pool.query(
     `SELECT f.season_id, to_jsonb(u) AS person, c.couch_id
        FROM show_follows f JOIN "user" u ON u.id = f.user_id JOIN show_seasons s ON s.id = f.season_id JOIN shows sh ON sh.id = s.show_id
@@ -248,7 +249,7 @@ function played(job: object, stop: (() => boolean) | null): Promise<Played | nul
   const env = Object.fromEntries(["PATH", "Path", "SystemRoot", "TEMP", "TMP", "TMPDIR", "HOME", "NODE_ENV"].flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])));
   const script = path.join(/* turbopackIgnore: true */ process.cwd(), "tools", "gameplay-bench", "preview", "what-if-run.cjs");
   return new Promise((done, no) => {
-    const child = spawn(process.execPath, [...HEAP, script, "--stdout"], { env: env as NodeJS.ProcessEnv, stdio: ["pipe", "pipe", "pipe"] });
+    const child = lastInLine(spawn(process.execPath, [...HEAP, script, "--stdout"], { env: env as NodeJS.ProcessEnv, stdio: ["pipe", "pipe", "pipe"] }));
     let said = "", wrong = "";
     const late = setTimeout(() => child.kill(), LONGEST_MS);
     let put = false;
