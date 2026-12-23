@@ -115,9 +115,9 @@ export function RangeFront(p: RangeProps) {
       <div className="mt-2">
         <KindRow kinds={kinds} chosen={p.kind} onPick={p.onKind} />
       </div>
-      <div className="mt-3.5">{p.card}</div>
+      <div className="mt-3">{p.card}</div>
       {p.facts.length > 0 && (
-        <div className="mt-3.5">
+        <div className="mt-3">
           <Facts facts={p.facts} art={p.art} open={at ? open : null} onOpen={setOpen}>
             {at ? p.drawer(at.id) : null}
           </Facts>

@@ -52,11 +52,11 @@ const SHOW = arg("show"), BIG = arg("big"), SPORT = arg("sport");
 if (ONLY.length && arg("who")) step(`return await as(${JSON.stringify(arg("who"))})`);
 if (ONLY.includes("show"))
   run(`await show("${SHOW}"); await looks("first");
-    const room = await seen("[data-range-facts]"); ok(short ? room > -80 : room >= 0, "the settings are in the first view", room);
+    const room = await seen("[data-range-facts]"); ok(short ? room > -80 : room >= 12, "the settings are in the first view", room);
     ok(await page.locator("[data-range-front] ~ *").count() >= 0 && await page.locator("[data-gallery-say]").isVisible(), "say your own is in sight");
     const n = await all();
     await press('[data-range-group="team"]'); await press('[data-range-kind="fantasy"]'); await looks("team");
-    ok(short || (await seen("[data-range-facts]")) >= 0, "a team's settings are in the first view too", await seen("[data-range-facts]"));
+    ok(short || (await seen("[data-range-facts]")) >= 12, "a team's settings are in the first view too", await seen("[data-range-facts]"));
     const was = await text("[data-range-facts]");
     await press('[data-range-fact="team"]'); await shot("team-open" + tag); await press('[data-range-fact="team"]');
     await press('[data-range-fact="compete"]'); await press('[data-range-choice="matchups"]'); await scroll("[data-range-facts]", -200); await looks("open");
@@ -77,14 +77,14 @@ if (ONLY.includes("show"))
         const w = await text("[data-range-front]"), start = await page.locator("[data-ready-face]:enabled, [data-ready-start], [data-ready-answer]:enabled").count(), off = await page.locator("[data-ready-line]").allInnerTexts();
         if (!start || /undefined|object|NaN|null/.test(w) || off.some((x) => /Can.t start/.test(x))) bad.push(k + ": " + off.join(" ")); } }
     ok(!bad.length, "every kind on the dial can be started", bad);`);
-if (ONLY.includes("big") && BIG) run(`await show("${BIG}"); await looks("big"); const room = await seen("[data-range-facts]"); ok(short ? room > -80 : room >= 0, "a big cast: the settings are in the first view", room);
-    await press('[data-range-group="team"]'); await press('[data-range-kind="fantasy"]'); await looks("big-team");`);
+if (ONLY.includes("big") && BIG) run(`await show("${BIG}"); await looks("big"); const room = await seen("[data-range-facts]"); ok(short ? room > -80 : room >= 12, "a big cast: the settings are in the first view", room);
+    await press('[data-range-group="team"]'); await press('[data-range-kind="fantasy"]'); await looks("big-team"); ok(short || (await seen("[data-range-facts]")) >= 12, "and a team's", await seen("[data-range-facts]"));`);
 if (ONLY.includes("sport") && SPORT) run(`await sport("${SPORT}"); await looks("sport"); const n = await all(); await press("[data-range-all]"); await looks("sport-all"); const drawn = await page.locator("[data-range-section] [data-range-kind]").count(); ok(drawn === n, "All's number is what it shows", [n, drawn]);
     await press('[data-range-page] [data-range-kind="ou-score"]'); await looks("sport-total");`);
 if (ONLY.includes("start")) {
   const gone = `for (const id of made) await q("DELETE FROM leagues WHERE id = $1", [id]);`;
   run(`const made = []; await show("${SHOW}"); const who = await page.locator("[data-ready-face]").nth(1).getAttribute("data-ready-face"); await page.locator("[data-ready-face]").nth(1).click(); await page.waitForSelector("[data-made]", { timeout: 60000 }); await page.waitForTimeout(1500); await shot("made" + tag);
     made.push(await page.locator("[data-made]").getAttribute("data-made")); const [g] = await q("SELECT state FROM leagues WHERE id = $1", [made[0]]); ok(JSON.stringify(g.state).includes(g.state.castaways.find((c) => c.name === who)?.id ?? "?") && g.state.episodes.some((e) => JSON.stringify(e.pickEm ?? e.picks ?? e).includes(g.state.castaways.find((c) => c.name === who).id)), "started, with " + who + " picked"); ${gone}`);
-  if (SPORT) run(`const made = []; await sport("${SPORT}"); await page.locator("[data-range-side]").first().click(); await page.waitForURL(/\\/show\\/.*game/, { timeout: 90000 }); await page.waitForTimeout(3500); await shot("sport-made" + tag);
-    const id = page.url().match(/game\\/([0-9a-f-]{36})/)?.[1]; made.push(id); const [g] = await q("SELECT state FROM leagues WHERE id = $1", [id]); ok(/"winner"/.test(JSON.stringify(g.state.episodes)), "the sport's game is started with your side in it", JSON.stringify(g.state.episodes).slice(0, 300)); ${gone}`);
+  if (SPORT) run(`const made = []; await sport("${SPORT}"); await page.locator("[data-range-side]").first().click(); await page.waitForFunction(() => !document.querySelector("[data-range-front]"), null, { timeout: 90000 }); await page.waitForTimeout(3500); await shot("sport-made" + tag);
+    const [g] = await q("SELECT id FROM leagues WHERE created_by = (SELECT id FROM \\"user\\" WHERE username = $1) ORDER BY created_at DESC LIMIT 1", [${JSON.stringify(arg("who"))}]); made.push(g.id); ok(/your pick/i.test(await page.locator("body").innerText()), "the sport's game is started, and its page says that side is your pick"); ${gone}`);
 }

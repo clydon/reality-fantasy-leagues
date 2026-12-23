@@ -1312,7 +1312,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     foot = sayField;
   } else if (level.k === "all") {
     title = "Every kind of game";
-    subtitle = `${input.label} · ${kinds.reduce((n, x) => n + x.kinds.length, 0)} you can play from ${epOf(input, input.from, "long")}`;
+    subtitle = `${input.label} · ${kinds.reduce((n, x) => n + x.kinds.length, 0)} kinds, from ${epOf(input, input.from, "long")}`;
     backTo = { label: "Back to Start a game", onClick: back };
     const more = savedList.filter((r) => !r.why && r.base);
     const pic = (b: Base | null) => <Pictogram id={b?.id ?? "sheet"} className="size-11" />;

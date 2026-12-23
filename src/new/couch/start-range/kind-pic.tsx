@@ -12,7 +12,7 @@ import { Pictogram } from "../gallery-bold/icons";
 // look alike, so a row of them reads before its names do. A kind with no picture of its own keeps its pictogram, which no other kind has.
 // The people are who's left as far as you've seen (PicProvider's), never past your mark.
 
-const H = 50;
+const H = 48;
 
 function Head({ i, size = 26, dim = false }: { i: number; size?: number; dim?: boolean }) {
   const c = usePic();

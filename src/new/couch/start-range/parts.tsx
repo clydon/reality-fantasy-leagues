@@ -76,10 +76,10 @@ export function KindTile({ k, on = false, onPick, className = "" }: { k: Kind; o
       aria-pressed={on}
       aria-label={`${k.name}: ${k.line}`}
       onClick={onPick}
-      className={`nd-press flex min-w-0 flex-col items-stretch rounded-[4px] px-1 pb-1.5 pt-2 text-center ${FOCUS} ${on ? PICKED : "bg-secondary"} ${className}`}
+      className={`nd-press flex min-w-0 flex-col items-stretch rounded-[4px] px-1 pb-1.5 pt-1.5 text-center ${FOCUS} ${on ? PICKED : "bg-secondary"} ${className}`}
     >
-      {k.pic ? <span className="flex h-[52px] items-center justify-center">{k.pic}</span> : <KindPic id={k.id} icon={k.icon} />}
-      <b className="mt-1.5 block text-balance text-body-small font-extrabold leading-[1.15]">{k.name}</b>
+      {k.pic ? <span className="flex h-[48px] items-center justify-center">{k.pic}</span> : <KindPic id={k.id} icon={k.icon} />}
+      <b className="mt-1 block text-balance text-body-small font-extrabold leading-[1.15]">{k.name}</b>
       <span className="mt-[2px] block text-balance text-detail leading-[1.2] text-muted-foreground [@media(max-height:700px)]:group-data-[row]:hidden">{k.line}</span>
     </button>
   );
@@ -95,7 +95,7 @@ export function KindRow({ kinds, chosen, onPick }: { kinds: Kind[]; chosen: stri
   return (
     <div ref={ref} data-range-row data-row className="group relative -mx-4 flex snap-x snap-proximity scroll-px-4 gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
       {kinds.map((k) => (
-        <KindTile key={k.id} k={k} on={k.id === chosen} onPick={() => onPick(k.id)} className="w-[116px] flex-none snap-start" />
+        <KindTile key={k.id} k={k} on={k.id === chosen} onPick={() => onPick(k.id)} className="w-[108px] flex-none snap-start" />
       ))}
     </div>
   );
@@ -124,9 +124,9 @@ export function Facts({ facts, art, open, onOpen, children }: { facts: Fact[]; a
                   aria-expanded={f.label === open}
                   aria-label={`${f.label}: ${f.value}`}
                   onClick={() => onOpen(f.label === open ? null : f.label)}
-                  className={`flex min-h-[70px] min-w-0 flex-col items-center px-1 pb-1.5 pt-1.5 text-center transition-colors duration-150 ${FOCUS} ${f.label === open ? "bg-[color-mix(in_oklab,var(--color-foreground)_16%,var(--color-secondary))]" : "bg-secondary"}`}
+                  className={`flex min-h-[66px] min-w-0 flex-col items-center px-1 pb-1.5 pt-1.5 text-center transition-colors duration-150 ${FOCUS} ${f.label === open ? "bg-[color-mix(in_oklab,var(--color-foreground)_16%,var(--color-secondary))]" : "bg-secondary"}`}
                 >
-                  <span className="flex h-[22px] items-center justify-center" aria-hidden>
+                  <span className="flex h-[20px] items-center justify-center" aria-hidden>
                     {art[f.label] ?? art[f.id] ?? null}
                   </span>
                   <span className={`mt-0.5 flex min-h-[31px] items-center text-detail font-bold leading-[1.2] ${f.plain ? "text-muted-foreground" : ""}`}>{f.value}</span>
