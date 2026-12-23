@@ -52,7 +52,7 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("runs aga
     await b.page.screenshot({ path: path.join(out, "tonight.png") });
     await b.page.screenshot({ path: path.join(out, "tonight.full.png"), fullPage: true });
     if (!args.includes("--no-tap")) {
-      const tap = b.page.locator("[data-progress-pace], [data-progress-reveal], [data-seen-it-yes], [data-start-alt]").first();
+      const tap = b.page.locator("[data-progress-pace], [data-progress-reveal], [data-seen-it-yes], [data-start-seen]").first();
       await tap.click();
       await b.page.waitForTimeout(1500);
       await b.page.screenshot({ path: path.join(out, "tap.png") });

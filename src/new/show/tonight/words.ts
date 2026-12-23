@@ -44,6 +44,18 @@ export function when(at: number | null, now: number): string {
   return `${day} ${time}`;
 }
 
+/** When an episode aired, calmly: "Aired tonight at 8 PM", "Aired last night", "Aired Mon", "Aired Nov 30". */
+export function airedWords(at: number, now: number): string {
+  const d = new Date(at);
+  const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+  const days = Math.round((midnight(now) - midnight(at)) / 86_400_000);
+  const evening = d.getHours() >= 17;
+  if (days <= 0) return `Aired ${evening ? "tonight" : "today"} at ${clock(at)}`;
+  if (days === 1) return `Aired ${evening ? "last night" : "yesterday"}`;
+  if (days < 7) return `Aired ${d.toLocaleDateString("en-US", { weekday: "short" })}`;
+  return `Aired ${d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() !== new Date(now).getFullYear() ? { year: "numeric" } : {}) })}`;
+}
+
 export interface AnswerIn {
   /** The episode you've seen through (0 before the premiere). */
   mark: number;
@@ -54,14 +66,18 @@ export interface AnswerIn {
   next: { n: number; at: number | null; live: boolean } | null;
   /** A season that drops at once, while its drop is still to come (ms). */
   dropAt?: number | null;
-  /** The latest episode out: behind it with nothing left to air (the finale's been on), your next one is out, never "date to come". */
+  /** The latest episode out: behind it with nothing left to air (the finale's been on), there are some to go, never "date to come". */
   aired?: number;
   /** Watched at your own pace with nothing left to air: every episode is out. */
   allOut?: boolean;
+  /** When the first one you haven't seen aired (ms), said when it's the only one. */
+  outAt?: number | null;
 }
 
 /** The answer, in two lines: what's next and when (caps, the title's size), then where you are and how long until. `door` is your
- *  mark, the door to Where you are. */
+ *  mark, the door to Where you are. With some out that you haven't seen it's about you, never the show's news ("Ep 8 is out": the user,
+ *  2026-12-22, "I'm watching at my own pace. I know that episode 8 is out"): how many there are to watch, or once a season is over to go;
+ *  which one is next is on the button under it, once. */
 export function answerOf(a: AnswerIn, now: number): { big: string; door: string; after: string | null } {
   const { total, mark } = a;
   if (a.complete) return { big: "Season over", door: `Watched all ${total}`, after: null };
@@ -69,12 +85,19 @@ export function answerOf(a: AnswerIn, now: number): { big: string; door: string;
   // A streaming season before its drop: when it drops (the old DropPlate's line), every episode at once.
   if (a.dropAt != null && a.dropAt > now) return { big: `Drops ${when(a.dropAt, now)}`, door, after: `${until(a.dropAt, now)} · all ${total || "of it"} at once` };
   const n = a.next;
-  // Your own pace with everything out: the next one for you, now.
-  if (!n && a.allOut) return { big: mark < total ? `Ep ${mark + 1} is out` : "All caught up", door, after: total ? `All ${total} are out` : null };
-  if (!n && mark < (a.aired ?? 0)) return { big: `Ep ${mark + 1} is out`, door, after: null };
+  // What's out before the next to air (one on now is the night's, never one of these).
+  const out = n ? n.n - 1 : a.allOut ? total : (a.aired ?? 0);
+  const left = out - mark;
+  if (left > 0) {
+    const big = `${left === 1 ? "One" : left} to ${!n && (a.allOut || out >= total) ? "go" : "watch"}`;
+    if (left > 1) return { big, door, after: null };
+    // One away, tonight's is news; else when this one aired.
+    if (n?.live) return { big, door, after: `Ep ${n.n} is on now` };
+    const tonight = n?.at != null && new Date(n.at).toDateString() === new Date(now).toDateString();
+    return { big, door, after: a.outAt != null && !tonight ? airedWords(a.outAt, now) : n?.at != null ? `Ep ${n.n} airs ${when(n.at, now)}` : null };
+  }
+  if (!n && a.allOut) return { big: "All caught up", door, after: total ? `All ${total} are out` : null };
   if (!n) return { big: mark ? `Ep ${mark + 1} · date to come` : "Date to come", door, after: null };
-  // Behind the airings: the next one for you is already out.
-  if (n.n > mark + 1) return { big: `Ep ${mark + 1} is out`, door, after: n.live ? `Ep ${n.n} is on now` : `Ep ${n.n} airs ${when(n.at, now)}` };
   const name = n.n === 1 ? "Premiere" : `Ep ${n.n}`;
   if (n.live) return { big: `${name} · on now`, door, after: null };
   if (n.at == null) return { big: `${name} · date to come`, door, after: null };
@@ -84,11 +107,11 @@ export function answerOf(a: AnswerIn, now: number): { big: string; door: string;
 }
 
 /** Where you are, on a show's bar on every tab (PLAN-tonight-a2 part 4: one fact, one phrase), as the answer's door says it: "Watched Ep
- *  8", "Watched Ep 6 · 2 behind", "Watched all 13", "You haven't started" (never "Not started": beside a time it read as the show). `total`: the season's episodes, 0 while nobody knows how many. */
+ *  8", "Watched Ep 6 · 2 to watch" (never "2 behind": at your own pace nobody's late), "Watched all 13", "You haven't started" (never "Not started": beside a time it read as the show). `total`: the season's episodes, 0 while nobody knows how many. */
 export function markWords(mark: number, aired: number, total: number): string {
   if (mark <= 0) return "You haven't started";
   if (total && mark >= total) return `Watched all ${total}`;
-  return mark < aired ? `Watched Ep ${mark} · ${aired - mark} behind` : `Watched Ep ${mark}`;
+  return mark < aired ? `Watched Ep ${mark} · ${aired - mark} to watch` : `Watched Ep ${mark}`;
 }
 
 /**
@@ -197,21 +220,82 @@ export function plateLines(names: string[], fit = 90): string[] {
   return names.length < 2 || wide <= fit ? [one] : [`${names[0]} &`, ...names.slice(1)];
 }
 
+/** Words that begin a new part of a sentence: a line can stop before one, and never on one. */
+const JOINS = /^(and|but|while|as|when|who|that|which|where|because|then|so|on|from|to|at|in|with|for|by|of|during|after|before|into|onto|over|about|against|aboard|amid|among|around|between|through|under|until|without)$/i;
+/** How many lines of `fit` letters these words take, whole words only. */
+const linesOf = (words: string[], fit: number) => {
+  let [n, on] = [1, 0];
+  for (const w of words) {
+    if (on && on + 1 + w.length > fit) [n, on] = [n + 1, 0];
+    on += (on ? 1 : 0) + w.length;
+  }
+  return n;
+};
+
+/** A write-up's own words on a box, whoever it's about picked out of them. */
+export type BoxWords = { before: string; said: string; after: string };
+/**
+ * What a box says of the person its episode's write-up is about (recap-text.ts writtenAbout), in the write-up's own words: the part of the
+ * line that names them ("Matt got a pass", of "The yacht hit the dock, Matt got a pass"), as much of it as three short lines hold, stopped
+ * where it reads whole ("Matt celebrated becoming bosun", before "by drinking heavily"), never an ellipsis. Null when what fits doesn't
+ * name them: then the line isn't about them.
+ */
+export function boxWords(line: string, { at, said }: { at: number; said: string }, fit = 16, lines = 3): BoxWords | null {
+  const opens = [...line.slice(0, at).matchAll(/[,;:.!?–—]["”’]?\s+(?:(?:and|but|so|then|while|as)\s+)?/gi)].at(-1);
+  const start = opens ? opens.index + opens[0].length : 0;
+  let end = line.length;
+  for (const m of line.slice(at + said.length).matchAll(/[,;:.!?–—](?=\s|$)/g)) {
+    const stop = at + said.length + m.index;
+    // (A list of people runs on: "Kristin, Kilby and Jenna were voted out".)
+    if (!/\s\p{Ll}/u.test(line.slice(at + said.length, stop)) && /^,\s+\p{Lu}/u.test(line.slice(stop))) continue;
+    end = stop;
+    break;
+  }
+  const words = line.slice(start, end).trim().split(/\s+/);
+  let n = words.length;
+  if (linesOf(words, fit) > lines) {
+    const fits = words.map((_, i) => i + 1).filter((k) => linesOf(words.slice(0, k), fit) <= lines && !LOOSE.test(words[k - 1]) && !JOINS.test(words[k - 1]) && !/['’]s$/i.test(words[k - 1]));
+    n = fits.filter((k) => k > 1 && JOINS.test(words[k])).at(-1) ?? fits.filter((k) => k > 2).at(-1) ?? 0;
+  }
+  const text = words.slice(0, n).join(" ");
+  const from = at - start;
+  if (n < 2 || text.slice(from, from + said.length) !== said) return null;
+  return { before: text.slice(0, from).replace(/^./, (c) => c.toUpperCase()), said, after: text.slice(from + said.length) };
+}
+
+/** An episode's title as something to set on its box: null for none, or one that only says there isn't one yet. */
+export const boxTitle = (title: string | null | undefined): string | null => (title?.trim() && !/^(tba|tbd|to be announced|(episode|ep\.?|part|week) ?#?\d+)$/i.test(title.trim()) ? title.trim() : null);
+
+/** The size a title takes on a box (px, condensed caps): the largest whose longest word fits its width, and whose lines its height. */
+export function titlePx(title: string, wide = 84, high = 78): number {
+  const words = title.split(/\s+/);
+  for (const px of [26, 23, 20, 18, 16, 14]) {
+    const fit = Math.floor(wide / (px * 0.5));
+    if (words.every((w) => w.length <= fit) && linesOf(words, fit) * px <= high) return px;
+  }
+  return 13;
+}
+
 export type BoxPerson = { id: string; name: string; place?: number | null; knocked?: boolean; method?: string | null };
-export type StripBox =
-  | { kind: "winner"; winner: BoxPerson; label: string }
-  | { kind: "out"; outs: BoxPerson[]; plate: string[] | null; label: string }
-  | { kind: "standout"; name: string; moment: string | null; label: string }
-  | { kind: "quiet"; label: string }
-  | { kind: "watched"; label: string };
+/** `quiet`: nobody left, on a show where people do: said small on whatever the box shows. */
+export type StripBox = { label: string; quiet?: boolean } & (
+  | { kind: "winner"; winner: BoxPerson }
+  | { kind: "out"; outs: BoxPerson[]; plate: string[] | null }
+  | { kind: "standout"; name: string; moment: string | null }
+  | { kind: "about"; name: string; words: BoxWords }
+  | { kind: "title"; title: string }
+);
+/** What else a seen episode has for its box: who its write-up is about, its title, and whether people usually leave this show. */
+export type BoxNight = { about?: { name: string; words: BoxWords } | null; title?: string | null; leaves?: boolean };
 
 /**
- * What a seen episode's box says (spec.md, the season strip): the finale's winner; who left (one face, two side by side, three or more
- * as a count over their faces), in the episode's own order; nobody left: the episode's standout and their moment; else "Nobody left".
- * `called` is the name the season uses for someone ("Kilby"). `left` null: no results say who left (a show nobody plays), so the box
- * says only that you watched it, never "Nobody left".
+ * What a seen episode's box says (spec.md, the season strip), the first of these there is, so it always has something of that night (the
+ * user, 2026-12-22: "some weird timeline tiles", two grey ones): the finale's winner; who left (one face, two side by side, three or more
+ * as a count over their faces), in the episode's own order; the episode's standout and their moment; who its write-up is about, in its
+ * words; its title. `called` is the name the season uses for someone ("Kilby"). That nobody left is said with it, small, only where the
+ * results say so and people usually do leave (`left` null: no results say who left).
  */
-export function stripBox(n: number, left: BoxPerson[] | null, words: string, standout: { name: string; moment: string | null; momentLong?: string | null } | null, called: (name: string) => string): StripBox {
+export function stripBox(n: number, left: BoxPerson[] | null, words: string, standout: { name: string; moment: string | null; momentLong?: string | null } | null, called: (name: string) => string, night: BoxNight = {}): StripBox {
   const out = left ?? [];
   const winner = out.find((o) => o.place === 1);
   if (winner) return { kind: "winner", winner, label: `Episode ${n}: the finale, ${winner.name} won` };
@@ -220,11 +304,24 @@ export function stripBox(n: number, left: BoxPerson[] | null, words: string, sta
     const plate = outs.length <= 2 ? plateLines(outs.map((o) => called(o.name))) : null;
     return { kind: "out", outs, plate, label: `Episode ${n}: ${outs.map((o) => `${o.name}, ${!o.method || /^other$/i.test(o.method) ? "went home" : o.method}`).join("; ")}` };
   }
-  if (standout) {
+  const quiet = !!left && !!night.leaves;
+  const said = `Episode ${n}: ${quiet ? "nobody left; " : ""}`;
+  const moment = standout?.moment ? boxMoment(standout.moment) : null;
+  // (A standout whose moment a box can't say is only a name: the write-up's own person, in its words, says more of the night.)
+  if (standout && (moment || !night.about)) {
     const long = standout.momentLong ?? standout.moment;
-    return { kind: "standout", name: called(standout.name), moment: standout.moment ? boxMoment(standout.moment) : null, label: `Episode ${n}: ${left ? "nobody left; " : ""}${standout.name} stood out${long ? `, ${long}` : ""}` };
+    return { kind: "standout", name: called(standout.name), moment, quiet, label: `${said}${standout.name} stood out${long ? `, ${long}` : ""}` };
   }
-  return left ? { kind: "quiet", label: `Episode ${n}: nobody left` } : { kind: "watched", label: `Episode ${n}: watched` };
+  if (night.about) return { kind: "about", ...night.about, quiet, label: `${said}${night.about.words.before}${night.about.words.said}${night.about.words.after}` };
+  const title = boxTitle(night.title);
+  return { kind: "title", title: title ?? `Episode ${n}`, quiet, label: title ? `${said}“${title}”` : `Episode ${n}${quiet ? ": nobody left" : ", watched"}` };
+}
+
+/** Whether people usually leave this show, by what you've seen of it: in at least half the episodes whose results say (one deckhand sent
+ *  home in ten doesn't make "nobody left" news the other nine: Below Deck). */
+export function usuallyLeave(seen: { out?: unknown[] | null }[]): boolean {
+  const told = seen.filter((e) => e.out);
+  return told.length > 0 && told.filter((e) => e.out!.length).length * 2 >= told.length;
 }
 
 // ---------- the couch in words ----------

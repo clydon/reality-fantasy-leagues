@@ -7,24 +7,87 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { stripBox, shortMoment, boxMoment, couchWords, answerOf, mentionOrder, until, writeUpOf, triviaAnswers, markWords, finalWords, plateLines, agoWords, rosterMarks, castGame } = jiti("../src/new/show/tonight/words.ts");
+const { writtenAbout, namesIn } = jiti("../src/lib/game/recap-text.ts");
+const { boxWords, boxTitle, titlePx, usuallyLeave, airedWords, stripBox, shortMoment, boxMoment, couchWords, answerOf, mentionOrder, until, writeUpOf, triviaAnswers, markWords, finalWords, plateLines, agoWords, rosterMarks, castGame } = jiti("../src/new/show/tonight/words.ts");
 
 const first = (n) => n.split(" ")[0];
 const out = (name, place, method = "Voted Out") => ({ id: name, name, place, knocked: true, method });
 
-test("a box with nobody out says the standout and their moment, or that nobody left", () => {
-  const s = stripBox(5, [], "", { name: "Moe Ali", moment: "Received praise", momentLong: "Received praise from a charter guest" }, first);
-  assert.equal(s.kind, "standout");
-  assert.equal(s.name, "Moe");
-  assert.equal(s.moment, "Received praise");
-  assert.match(s.label, /nobody left; Moe Ali stood out, Received praise from a charter guest/);
-  const q = stripBox(6, [], "", null, first);
-  assert.deepEqual(q, { kind: "quiet", label: "Episode 6: nobody left" });
+// A yacht's crew, as a cast lists them: the write-ups say Matt.
+const CREW = [{ name: "Kerry Hale" }, { name: "Matthew Finch-Barr" }, { name: "Moe Ali" }, { name: "Kaylee Stone" }, { name: "Alex Wren" }, { name: "Jo de Vries" }];
+const about = (headline, summary, cast = CREW, seen = [summary ?? ""]) => {
+  const who = writtenAbout({ headline, summary }, cast, namesIn(seen));
+  const words = who && boxWords(who.line, who);
+  return words ? { name: who.name, text: `${words.before}[${words.said}]${words.after}` } : null;
+};
+
+test("a seen box always has something of its night: who left, the standout, who the write-up is about, the title", () => {
+  const standout = { name: "Moe Ali", moment: "Received praise", momentLong: "Received praise from a charter guest" };
+  const words = { before: "", said: "Matt", after: " took Alex's bosun position" };
+  const night = { about: { name: "Matthew Finch-Barr", words }, title: "Over the Side" };
+  assert.equal(stripBox(6, [out("Kerry Hale", 3)], "", standout, first, night).kind, "out");
+  const s = stripBox(6, [], "", standout, first, night);
+  assert.deepEqual([s.kind, s.name, s.moment, s.label], ["standout", "Moe", "Received praise", "Episode 6: Moe Ali stood out, Received praise from a charter guest"]);
+  const a = stripBox(6, [], "", null, first, night);
+  assert.deepEqual([a.kind, a.name, a.label], ["about", "Matthew Finch-Barr", "Episode 6: Matt took Alex's bosun position"]);
+  // A standout whose moment a box can't say is only a name: the write-up's words first, the name where there are none.
+  const unsaid = { name: "Kerry Hale", moment: "Accompanied guests ashore", momentLong: "Accompanied guests ashore" };
+  assert.equal(stripBox(6, [], "", unsaid, first, night).kind, "about");
+  const k = stripBox(6, [], "", unsaid, first, { title: "Over the Side" });
+  assert.deepEqual([k.kind, k.name, k.moment], ["standout", "Kerry", null]);
+  const t = stripBox(6, [], "", null, first, { title: "Over the Side" });
+  assert.deepEqual([t.kind, t.title, t.label], ["title", "Over the Side", "Episode 6: “Over the Side”"]);
+  // Nothing known at all: the episode itself, set as a title, never a grey box.
+  assert.deepEqual([stripBox(6, null, "", null, first).title, stripBox(6, null, "", null, first, { title: "TBA" }).title], ["Episode 6", "Episode 6"]);
 });
 
-test("a box with no results at all (a show nobody plays) says watched, never that nobody left", () => {
-  assert.deepEqual(stripBox(3, null, "Someone went home.", null, first), { kind: "watched", label: "Episode 3: watched" });
-  assert.equal(stripBox(3, null, "", { name: "Moe Ali", moment: null }, first).label, "Episode 3: Moe Ali stood out");
+test("an episode with a write-up and no results stands on the write-up; once its results come, on them", () => {
+  const night = { about: { name: "Matthew Finch-Barr", words: { before: "", said: "Matt", after: " got a pass" } }, title: "Shape Up" };
+  // No results: nothing says whether anyone left, so nothing does.
+  const before = stripBox(8, null, "Matt got a pass.", null, first, { ...night, leaves: true });
+  assert.deepEqual([before.kind, before.quiet, before.label], ["about", false, "Episode 8: Matt got a pass"]);
+  assert.equal(stripBox(8, [], "Matt got a pass.", { name: "Moe Ali", moment: "Received praise" }, first, night).kind, "standout");
+  assert.equal(stripBox(8, [out("Matthew Finch-Barr", null, "Fired")], "Matt got a pass.", { name: "Moe Ali", moment: "Received praise" }, first, night).kind, "out");
+});
+
+test("nobody left is said, small, only where people usually do", () => {
+  const quiet = (leaves, left = []) => stripBox(9, left, "", null, first, { title: "Smoke", leaves });
+  assert.deepEqual([quiet(true).quiet, quiet(true).label], [true, "Episode 9: nobody left; “Smoke”"]);
+  assert.deepEqual([quiet(false).quiet, quiet(false).label], [false, "Episode 9: “Smoke”"]);
+  assert.equal(quiet(true, null).quiet, false, "no results say so");
+  const eps = (n, gone) => Array.from({ length: n }, (_, i) => ({ out: i < gone ? [{}] : [] }));
+  assert.equal(usuallyLeave(eps(12, 11)), true);
+  assert.equal(usuallyLeave(eps(10, 1)), false, "one deckhand sent home in ten");
+  assert.equal(usuallyLeave([{ out: null }, {}]), false);
+});
+
+test("who a write-up is about: the first its headline names, else its first sentence; by what the show calls them; never a guess between two", () => {
+  assert.deepEqual(about("Matt Took Alex's Bosun Position", "Matt went to Captain Kerry about Alex. Then Matt became bosun."), { name: "Matthew Finch-Barr", text: "[Matt] took Alex's bosun position" });
+  // No headline: its first line, stopped where it reads whole. "Matt" is a name here because the write-ups use it as one.
+  const line = "Matt celebrated becoming bosun by drinking heavily and insulting Kaylee, leaving her upset. Alex stayed.";
+  assert.deepEqual(about(null, line, CREW, [line, "Kaylee and Matt work toward a solution."]), { name: "Matthew Finch-Barr", text: "[Matt] celebrated becoming bosun" });
+  assert.equal(about(null, line, CREW, [line]), null, "a word nobody has used as a name");
+  // The part of the line that names them, and a headline that names nobody.
+  assert.equal(about("The Yacht Hit the Dock, Kaylee Got a Pass", "The yacht hit the dock.").text, "[Kaylee] got a pass");
+  assert.equal(about("Demanding guests, and Kerry doubted the deck", "Guests.").text, "[Kerry] doubted the deck");
+  assert.equal(about("Engine trouble put the charter at risk", "Captain Kerry welcomes a new crew aboard the yacht in Thailand, where it starts.").text, "Captain [Kerry] welcomes a new crew");
+  assert.equal(about("Kaylee, Moe and Alex were sent home", null).text, "[Kaylee], Moe and Alex were sent home");
+  // Two it could be: nobody, not the next one named.
+  const two = [...CREW, { name: "Alex Moran" }];
+  assert.equal(about("Alex cost Kaylee the charter", null, two), null);
+  assert.equal(about("Alex Moran cost Kaylee the charter", null, two).name, "Alex Moran");
+  assert.equal(about("The boss left Kaylee in charge", "The storm.", [{ name: "Theo Lund" }, { name: "Theodora Bell" }, { name: "Kaylee Stone" }], ["On The Yacht"]).name, "Kaylee Stone", "The isn't Theo");
+  // By what the season says they go by, and a nickname in their own name.
+  assert.equal(about("Kilby kept the lamp", null, [{ name: "Danny Kilby", goesBy: "Kilby" }, { name: "Danny Ross" }]).name, "Danny Kilby");
+  assert.equal(about("CT took the final", null, [{ name: "Chris “CT” Tamb" }, { name: "Chris Under" }]).name, "Chris “CT” Tamb");
+  assert.equal(about("A quiet night at sea", "Nothing much happened."), null);
+});
+
+test("a title on its box: none for one that isn't a title yet, and as large as its longest word and its lines allow", () => {
+  assert.deepEqual(["TBA", "Episode 7", " ", null, "Who's the Boss?"].map(boxTitle), [null, null, null, null, "Who's the Boss?"]);
+  assert.equal(titlePx("Who's the Boss?"), 26);
+  assert.ok(titlePx("Mo Preferences, Moe Problems") < titlePx("Smoke and Mirrors"));
+  assert.ok(titlePx("Demoted, Promoted, and Everything in Between") >= 13);
 });
 
 test("a box with one out names them; two sit side by side in the episode's own order", () => {
@@ -123,16 +186,47 @@ test("the answer: next episode and when, behind, on now, own pace, a drop, the s
   assert.deepEqual(answerOf({ mark: 8, total: 13, complete: false, next: { n: 9, at: wed, live: false } }, now), { big: "Ep 9 · Wed 8 PM", door: "Watched Ep 8", after: "in 6 days" });
   const tonight = Date.parse("2026-11-12T20:00:00-05:00");
   assert.equal(answerOf({ mark: 8, total: 13, complete: false, next: { n: 9, at: tonight, live: false } }, now).big, "Ep 9 tonight");
-  assert.equal(answerOf({ mark: 6, total: 13, complete: false, next: { n: 9, at: wed, live: false } }, now).big, "Ep 7 is out");
+  assert.equal(answerOf({ mark: 6, total: 13, complete: false, next: { n: 9, at: wed, live: false } }, now).big, "2 to watch");
   assert.equal(answerOf({ mark: 8, total: 13, complete: false, next: { n: 9, at: tonight, live: true } }, now).big, "Ep 9 · on now");
-  assert.deepEqual(answerOf({ mark: 3, total: 8, complete: false, next: null, allOut: true }, now), { big: "Ep 4 is out", door: "Watched Ep 3", after: "All 8 are out" });
+  assert.deepEqual(answerOf({ mark: 3, total: 8, complete: false, next: null, allOut: true }, now), { big: "5 to go", door: "Watched Ep 3", after: null });
   assert.equal(answerOf({ mark: 0, total: 8, complete: false, next: null, dropAt: wed }, now).big, "Drops Wed 8 PM");
   assert.deepEqual(answerOf({ mark: 13, total: 13, complete: true, next: null }, now), { big: "Season over", door: "Watched all 13", after: null });
   assert.equal(answerOf({ mark: 0, total: 13, complete: false, next: { n: 1, at: wed, live: false } }, now).big, "Premiere · Wed 8 PM");
-  // The finale's been on, nothing left to air, and you're behind: the next one is out, never "date to come".
-  assert.deepEqual(answerOf({ mark: 13, total: 14, complete: false, next: null, aired: 14 }, now), { big: "Ep 14 is out", door: "Watched Ep 13", after: null });
-  assert.equal(answerOf({ mark: 10, total: 14, complete: false, next: null, aired: 14 }, now).big, "Ep 11 is out");
+  // The finale's been on, nothing left to air, and you've some to go: never "date to come".
+  assert.deepEqual(answerOf({ mark: 13, total: 14, complete: false, next: null, aired: 14 }, now), { big: "One to go", door: "Watched Ep 13", after: null });
+  assert.equal(answerOf({ mark: 10, total: 14, complete: false, next: null, aired: 14 }, now).big, "4 to go");
   assert.equal(answerOf({ mark: 8, total: 14, complete: false, next: null, aired: 8 }, now).big, "Ep 9 · date to come", "caught up, no date listed");
+});
+
+test("the answer with some you haven't seen is about you: how many, never that they're out (the user, 2026-12-22)", () => {
+  const now = Date.parse("2026-12-22T19:50:00-05:00");
+  const mon = { n: 12, at: Date.parse("2026-12-28T20:00:00-05:00"), live: false };
+  const at = (mark, over = {}) => answerOf({ mark, total: 16, complete: false, next: mon, aired: 11, ...over }, now);
+  // Four waiting, the season still airing: nothing about an airing four away.
+  assert.deepEqual(at(7), { big: "4 to watch", door: "Watched Ep 7", after: null });
+  // One waiting, the morning after: when it aired.
+  const morning = Date.parse("2026-12-22T08:40:00-05:00");
+  assert.deepEqual(answerOf({ mark: 10, total: 16, complete: false, next: mon, aired: 11, outAt: Date.parse("2026-12-21T20:00:00-05:00") }, morning), { big: "One to watch", door: "Watched Ep 10", after: "Aired last night" });
+  // ... and on the evening the next one is on, that.
+  assert.equal(at(10, { outAt: Date.parse("2026-12-15T20:00:00-05:00"), next: { n: 12, at: Date.parse("2026-12-22T20:00:00-05:00"), live: false } }).after, "Ep 12 airs tonight 8 PM");
+  assert.deepEqual(at(10, { aired: 12, next: { ...mon, live: true } }), { big: "One to watch", door: "Watched Ep 10", after: "Ep 12 is on now" });
+  assert.deepEqual(at(0), { big: "11 to watch", door: "You haven't started", after: null });
+  assert.deepEqual(at(4, { total: 12, next: null, aired: 12, allOut: true }), { big: "8 to go", door: "Watched Ep 4", after: null });
+  // Up to date: as it was.
+  assert.deepEqual(at(11), { big: "Ep 12 · Mon 8 PM", door: "Watched Ep 11", after: "in 6 days" });
+  for (const mark of [0, 4, 7, 10]) assert.doesNotMatch(JSON.stringify(at(mark)), /is out|are out|behind/);
+});
+
+test("when it aired, calmly", () => {
+  const now = Date.parse("2026-12-22T22:30:00-05:00");
+  const said = (iso) => airedWords(Date.parse(iso), now);
+  assert.equal(said("2026-12-22T20:00:00-05:00"), "Aired tonight at 8 PM");
+  assert.equal(said("2026-12-22T14:00:00-05:00"), "Aired today at 2 PM");
+  assert.equal(said("2026-12-21T20:00:00-05:00"), "Aired last night");
+  assert.equal(said("2026-12-21T10:00:00-05:00"), "Aired yesterday");
+  assert.equal(said("2026-12-17T20:00:00-05:00"), "Aired Thu");
+  assert.equal(said("2026-11-30T20:00:00-05:00"), "Aired Nov 30");
+  assert.equal(said("2025-11-30T20:00:00-05:00"), "Aired Nov 30, 2025");
 });
 
 test("the roster's cast is the game furthest along's, never an archived one's that stood still", () => {
@@ -213,7 +307,7 @@ test("trivia's answers: this week's once played (yours said, a skip said), last 
 test("where you are, on every tab of a show, in the answer's words", () => {
   assert.equal(markWords(0, 3, 13), "You haven't started");
   assert.equal(markWords(8, 8, 13), "Watched Ep 8");
-  assert.equal(markWords(6, 8, 13), "Watched Ep 6 · 2 behind");
+  assert.equal(markWords(6, 8, 13), "Watched Ep 6 · 2 to watch");
   assert.equal(markWords(13, 13, 13), "Watched all 13");
   // A season whose length isn't listed is never finished by a guess (Below Deck: "You finished it" with Ep 6 to come).
   assert.equal(markWords(5, 5, 0), "Watched Ep 5");

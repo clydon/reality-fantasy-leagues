@@ -1,7 +1,7 @@
 "use client";
 
 // Tonight A 2.0's header (docs/PLAN-tonight-a2.md part 1; the design: docs/design-round/tonight-a2/, the homes: frame-shape.md): over
-// the show's art, the glass bar (Back, the show's name, the gear and the ⋯ menu), the answer (what's next and when at the title's size,
+// the show's art, the glass bar (Back, the show's name, the gear and the ⋯ menu), the answer (what's next for you at the title's size,
 // then your mark as the door to Where you are), the season strip at the art's foot, and the couch in words under it. It takes the tall
 // show bar's and the progress control's place on a show's Tonight (a sport's keeps them). Its frame paints from the first frame on
 // the cached show; the answer and the strip hold their places until the page is known, never a guess.
@@ -37,9 +37,11 @@ export function useTonightLab(show: ShowData, on = true, titles: Record<number, 
   );
 }
 
-/** The answer's inputs from the lab and the show: a streaming drop still to come, and a season at your own pace with nothing to air. */
+/** The answer's inputs from the lab and the show: a streaming drop still to come, a season at your own pace with nothing to air, and when
+ *  the first one you haven't seen aired (the episodes read has every one that's out, with its day). */
 export function answerFor(show: ShowData, lab: Lab, now: number) {
-  return answerOf({ mark: lab.mark, total: lab.show.total, complete: lab.stage === "complete", next: lab.next, dropAt: show.dropAt, aired: show.latestAired, allOut: show.ownPace && !show.upNext }, now);
+  const outAt = show.episodes?.episodes.find((e) => e.number === lab.mark + 1)?.airAt;
+  return answerOf({ mark: lab.mark, total: lab.show.total, complete: lab.stage === "complete", next: lab.next, dropAt: show.dropAt, aired: show.latestAired, allOut: show.ownPace && !show.upNext, outAt: outAt ? Date.parse(outAt) : null }, now);
 }
 
 export function TonightHeader({
@@ -74,7 +76,7 @@ export function TonightHeader({
       <div key={`answer${play}`} className="px-4 pt-4" data-a2-answer>
         {a ? (
           <>
-            {/* The answer first, at the title's size (PFD R1): the next episode and when. */}
+            {/* The answer first, at the title's size (PFD R1): the next episode and when, or how many wait for you. */}
             <h1 className="type-title [text-shadow:0_2px_20px_rgba(0,0,0,.45)]">
               <Rise delay={0.05}>{a.big}</Rise>
             </h1>

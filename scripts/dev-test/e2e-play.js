@@ -4898,7 +4898,7 @@ const FLOWS = [
           const strip = await textOf(p, "[data-strip]");
           const short = /(\d+) of (\d+) starting/.exec(strip || "");
           if (!short || Number(short[1]) >= Number(short[2])) return void (row.why = "no lineup spot empty for its next episode at this moment");
-          const go = p.getByRole("button", { name: /^(Reveal Ep(isode)? \d+|Catch up|Seen Ep \d+)/i }).locator("visible=true").first();
+          const go = p.getByRole("button", { name: /^(Reveal Ep(isode)? \d+|I.ve seen it|Seen Ep \d+)/i }).locator("visible=true").first();
           if (!(await go.count())) return void (row.why = "no reveal to start on Tonight at this moment");
           await go.click({ timeout: 5000 }).catch(() => null);
           await settle(p, null, { quiet: 400, max: 3000 });

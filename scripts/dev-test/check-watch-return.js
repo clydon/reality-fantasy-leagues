@@ -117,7 +117,7 @@ const check = (ok, what, detail = "") => {
     const pick = await pg.locator("[data-start-pick-time]").inputValue();
     check(/^5:0\d$/.test(pick), "Pick up at: where she left off", pick);
     check((await pg.locator('[data-start="from-start"]').count()) === 1 && (await pg.locator("[data-lock]").count()) === 0, "From the start (not on air); no lock list");
-    check(/You left at 5:0\d/.test(await pg.locator("[data-start-tag]").innerText()), "it says where she left", await pg.locator("[data-start-tag]").innerText());
+    check(/You left 5 min in/i.test(await pg.locator("[data-start-tag]").innerText()), "it says where she left", await pg.locator("[data-start-tag]").innerText());
     await wide("Back to Episode 3");
     await shot("back-choices");
     await pg.locator(`${layer} [data-watch-start] button[aria-label="Close"]`).click();
@@ -205,7 +205,7 @@ const check = (ok, what, detail = "") => {
     await scard.waitFor({ timeout: 30_000 });
     await scard.click();
     await sp.locator('[data-watch-start="start"]').waitFor({ timeout: 20_000 });
-    await sp.waitForTimeout(2500);
+    await sp.locator("[data-lock]").first().waitFor({ timeout: 15_000 }).catch(() => {});
     const before = await sp.locator("[data-lock]").count();
     check(before > 0, "alex's first Start on the night: the games that lock", `${before}`);
     await sp.screenshot({ path: path.join(out, "09-alex-start.png") });

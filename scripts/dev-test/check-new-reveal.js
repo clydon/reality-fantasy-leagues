@@ -121,6 +121,7 @@ function check(ok, what, detail = "") {
         beats.push(beat);
         beatText[beat] = await text("[data-beat]");
         if (beat !== key) ladders[beat] = await reveal.locator("[data-beat] [data-reveal-ladder]").getAttribute("data-reveal-ladder").catch(() => null);
+        check(/Episode 5/i.test(await text("[data-reveal-head]")), `${name} ${k}: the head says it's Episode 5's`, await text("[data-reveal-head]"));
         await shot(`${name}-${k}-${beat}`);
         if ((await reveal.getByRole("button", { name: /^Back to / }).count()) && (await reveal.getByRole("button", { name: /^Back to / }).isVisible())) break;
         await reveal.locator("[data-stage]").click();
@@ -137,8 +138,8 @@ function check(ok, what, detail = "") {
     await go("tonight");
     const seenIt = page.locator("[data-seen-it='5'][data-seen-it-kind='results']");
     check((await seenIt.isVisible()) && /Ep 5.s results are in/.test(await text("[data-seen-it='5']")), "Tonight: Episode 5's results are in", await text("[data-seen-it='5']"));
-    // The answer says what's out and what's next (Tonight A 2.0, docs/PLAN-tonight-a2.md).
-    check(/Ep 5 is out/i.test(await text("[data-a2-answer]")) && /Ep 6 airs/i.test(await text("[data-a2-answer]")), "the answer: Ep 5 is out, and when Ep 6 airs", await text("[data-a2-answer]"));
+    // The answer is about you (the user, 2026-12-22: "I know that episode 8 is out"): how many to watch, and when the one there is aired.
+    check(/One to watch/i.test(await text("[data-a2-answer]")) && /Aired /.test(await text("[data-a2-answer]")) && /Watched Ep 4/.test(await text("[data-a2-answer]")) && !/is out/i.test(await text("[data-a2-answer]")), "the answer: one to watch, and when it aired", await text("[data-a2-answer]"));
     check((await page.locator("[data-tab=tonight] button.bg-chyron").count()) <= 1, "never two yellows", `${await page.locator("[data-tab=tonight] button.bg-chyron").count()}`);
     check(/Choose any replacements by .+ 2 games/.test(await text("[data-seen-it-waivers]")), "the moves that wait on the results say so", await text("[data-seen-it-waivers]"));
     await fits("Tonight, results in");

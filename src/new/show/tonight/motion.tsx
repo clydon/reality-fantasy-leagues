@@ -142,9 +142,11 @@ export function Waits({ children, className, ...data }: { children: ReactNode; c
 export function Enter({ children, delay = 0, x = 0, y = 0, duration = T.standard, className, style, as = "div" }: { children: ReactNode; delay?: number; x?: number; y?: number; duration?: number; className?: string; style?: React.CSSProperties; as?: "div" | "span" | "li" }) {
   const { look, hold } = useLook();
   const M = m[as];
+  // Settled says where it ends, not nothing: news covered partway (a recap opened over it) settles, and what had only half arrived stayed
+  // half there, or invisible, for good.
   if (look === "settled")
     return (
-      <M className={className} style={style}>
+      <M className={className} style={style} initial={false} animate={{ opacity: 1, x: 0, y: 0 }} transition={{ duration: 0 }}>
         {children}
       </M>
     );

@@ -199,8 +199,8 @@ function Card({ e, lab, open, arrive, ask, recap }: { e: EpisodeRow; lab: Lab; o
       ) : (
         !e.summary && ask && <div className="mt-2.5">{ask(e.number)}</div>
       )}
-      {/* Who left; nobody, only where the results say so (an episode with none yet says nothing). */}
-      {(outs.length > 0 || e.out) && (
+      {/* Who left; nobody, only where the results say so (an episode with none yet says nothing) and people usually do (never Below Deck). */}
+      {(outs.length > 0 || (e.out && lab.leaves)) && (
       <div className="mt-3 border-t border-border pt-3">
         {outs.length ? (
           <ul className="flex flex-col gap-2">
