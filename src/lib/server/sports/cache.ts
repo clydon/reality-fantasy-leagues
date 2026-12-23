@@ -108,6 +108,38 @@ export async function keptDay(league: string, date: string, opts: { providerId?:
 }
 
 /**
+ * These leagues' calendars, days and teams (whose colours a day comes without) as they're kept, whatever their age, all read in one go: a
+ * provider that answers from that alone and never asks anyone (a page that can't wait: first.ts). What isn't kept is SportsUnavailable, and so is
+ * every day of a league after its first missing one, so the next game found is the next there is. `fresh`: the days are all there and still in
+ * their time.
+ */
+export async function keptAlone(leagues: string[], days: string[], o: { providerId?: string; prefix?: string; now?: number; db?: Queryable } = {}): Promise<{ provider: SportsProvider; fresh: boolean }> {
+  const db = o.db ?? pool;
+  const id = o.providerId ?? "espn";
+  const key = (...parts: string[]) => `${o.prefix ?? ""}${id}:${parts.join(":")}`;
+  const { rows } = await db.query("SELECT key, value, expires_at FROM sports_cache WHERE key = ANY($1::text[])", [leagues.flatMap((l) => [key("calendar", l), key("teams", l), ...days.map((d) => key("events", l, d))])]);
+  const kept = new Map((rows as { key: string; value: unknown; expires_at: Date | null }[]).map((r) => [r.key, r]));
+  const of = async <T>(k: string): Promise<T> => {
+    const r = kept.get(k);
+    if (!r) throw new SportsUnavailable(`not kept: ${k}`);
+    return r.value as T;
+  };
+  const gap = new Map(leagues.map((l) => [l, days.find((d) => !kept.has(key("events", l, d)))]));
+  const provider: Pick<SportsProvider, "id" | "calendar" | "eventsOn" | "teams"> = {
+    id,
+    calendar: (l) => of(key("calendar", l)),
+    eventsOn: async (l, d) => {
+      const from = gap.get(l);
+      if (from && d >= from) throw new SportsUnavailable(`not kept from ${from}: ${l}`);
+      return of(key("events", l, d));
+    },
+    teams: (l) => of(key("teams", l)),
+  };
+  const now = o.now ?? Date.now();
+  return { provider: provider as SportsProvider, fresh: leagues.every((l) => days.every((d) => ((r) => !!r && (!r.expires_at || r.expires_at.getTime() > now))(kept.get(key("events", l, d))))) };
+}
+
+/**
  * A provider whose every answer goes through the cache. `prefix` keeps a check's rows apart ("zt-sports:"), so it can remove
  * them after; `db` and `now` are for checks too.
  */

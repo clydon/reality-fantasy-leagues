@@ -57,6 +57,7 @@ const { listedAs, listedNote, whoIs, rosterOf, calledIn } = require("../src/lib/
 // coverage rules and the cache are the same for every format.
 const Formats = require("../src/lib/game/formats/index.js");
 const Review = require("../src/lib/game/formats/research-review.js");
+const AnswerSays = require("../src/lib/game/formats/answer-says.js");
 const ShowFormats = require("./show-formats.js");
 // A season's approved rule changes (docs/PLAN-season-rule-changes.md): research asks what the season's
 // rules ask by the episode it's researching, not just what the show's format asks.
@@ -1679,8 +1680,10 @@ function domainsFor(entry) {
 // Only ask about people still in the game at this episode. Asking about the whole cast every week
 // spends output tokens (the checklist is one entry per person) on people who can't have done
 // anything. Who's gone is taken from what this season already knows -- eliminations in the cached
-// wiki extraction, and "left the game" in earlier episodes' research -- matched by name the same
-// forgiving way everything else here matches names.
+// wiki extraction, "left the game" in earlier episodes' research, and, for an earlier episode with no
+// research stored whole (the catch-up's answers aren't, nor what's entered by hand), who its accepted
+// results say left: The Traitors 5's last two episodes would have asked about three people who'd gone
+// (2026-12-22) -- matched by name the same forgiving way everything else here matches names.
 async function stillInGame(pool, showId, season, episodeNumber, castNames, called = {}) {
   const gone = new Set();
   const { rows: ext } = await pool.query(
@@ -1695,6 +1698,14 @@ async function stillInGame(pool, showId, season, episodeNumber, castNames, calle
     [showId, season, episodeNumber]
   );
   for (const r of prior) for (const c of (r.payload && r.payload.castaways) || []) if (c.leftTheGame === "yes") gone.add(c.name);
+  const { rows: filed } = await pool.query(
+    `SELECT DISTINCT COALESCE(d.applied->>'castawayName', d.castaway_name) AS name
+       FROM season_decisions d JOIN show_seasons ss ON ss.id = d.season_id
+      WHERE ss.show_id=$1 AND ss.season_number=$2 AND d.episode_number < $3 AND d.kind='elimination' AND d.status='accepted'
+        AND NOT EXISTS (SELECT 1 FROM episode_research er WHERE er.show_id=$1 AND er.season_number=$2 AND er.episode_number=d.episode_number AND er.source='combined')`,
+    [showId, season, episodeNumber]
+  );
+  for (const r of filed) gone.add(r.name);
 
   const roster = rosterOf(castNames, called);
   const goneIdx = new Set();
@@ -2606,6 +2617,23 @@ function extractJsonObject(text) {
 }
 
 /**
+ * An answer that reads fine and couldn't tell anything about anybody (every question "unknown": formats/answer-says.js), which is no
+ * answer: asked again, never filed. One that can't be read isn't blank: reading it says why.
+ */
+function isBlankAnswer(text) {
+  let raw = null;
+  for (const mend of [(t) => t, unescapeMarkdown]) {
+    try {
+      raw = JSON.parse(mend(extractJsonObject(String(text || ""))));
+      break;
+    } catch {
+      /* as parseJsonAnswer: once more without the copy button's backslashes */
+    }
+  }
+  return !!raw && Array.isArray(raw.castaways) && raw.castaways.length > 0 && !AnswerSays.saysAnything(raw);
+}
+
+/**
  * Season-scoped: builds the paste prompt for one episode, the same way researchSeasonEpisode resolves
  * its context (staged cast, who's still in the game, the season's open side bets). Read-only -- no
  * model call, nothing written; it only assembles text for the admin to copy.
@@ -3197,6 +3225,7 @@ module.exports = {
   buildPastePrompt,
   pasteSkeleton,
   extractJsonObject,
+  isBlankAnswer,
   buildPasteImportPrompt,
   researchFromPaste,
   researchFromPasteForLeague,

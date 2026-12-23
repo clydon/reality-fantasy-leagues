@@ -84,6 +84,8 @@ export function buildPasteImportPrompt(
  * call, no cost -- and throws (never falls back to the paid call) if they aren't. Throws if the notes
  * don't cover the cast.
  */
+/** An answer that reads fine and couldn't tell anything about anybody: no answer, so never filed. */
+export function isBlankAnswer(text: unknown): boolean;
 export function researchFromPaste(
   pool: Pool,
   showSlug: string,

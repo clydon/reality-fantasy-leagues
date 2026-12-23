@@ -9,7 +9,11 @@
 //   are check-desk-research.js's)
 //
 // Never asks the real bot: every call is GET ?dry=1, or a POST when nothing is due. Refuses a non-local
-// database, and stops if any other local season has bot research on (it would share the clock).
+// database, and stops if any other local season has bot research on or results to look up (it would share the clock).
+// This process's clock stands on the night of episode 3, so what research says of the next one is still to come whenever this is run.
+const Clock = require("./sim-clock");
+Clock.install();
+Clock.set("2026-10-22T03:00:00Z");
 require("dotenv").config({ path: ".env.local", quiet: true });
 const assert = require("node:assert/strict");
 const { Pool } = require("pg");
@@ -64,6 +68,7 @@ async function down(pool) {
     // Before episode 3: nothing due, come back 5 minutes after it ends (episodes 1 and 2 aired before the switch-on).
     let r = await clock("GET", "2026-10-21T23:00:00Z");
     assert.equal(r.status, 200, JSON.stringify(r.body));
+    if (r.body.lookUps.length) throw new Error(`${r.body.lookUps.length} episode(s) of other local seasons have results to look up; a call with nothing of this check's due would ask about one`);
     assert.deepEqual(r.body.due, []);
     assert.equal(r.body.next, "2026-10-22T01:35:00.000Z", "quick check 5 minutes after a 90-minute episode ends");
     r = await clock("POST", "2026-10-21T23:00:00Z");

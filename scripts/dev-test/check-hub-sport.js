@@ -3,6 +3,9 @@
 // It puts hub-i-world.js's stages up itself, one after another: G3 (the Patriots on now), O3 (over), M3 (tomorrow), D3 on the real clock.
 //   BASE=http://localhost:3035 node scripts/dev-test/check-hub-sport.js [--only=<words of a part>] [--shots=<dir>]
 //
+//   first      a phone that's never been to Home, two teams in two leagues: up on the home read alone, on the game that's on, and nothing in the first
+//              view moves or changes for another after; no score in that read, holding them or not; with nothing of the leagues' days kept, the teams are
+//              there without their games, whose lines come into room held for them; nobody else's read, nor today's Home's, says any of it
 //   no sport   someone who follows none asks none of sport's reads, and sees only who's watching
 //   held       on now: no score asked for, none on the phone, in the page, its labels, the poster's word or the league's line; the way in is there
 //   kept       opened again with the server 3 s away: it opens on the game, and nothing in the first view moves when the answers land
@@ -24,6 +27,7 @@ const { execFileSync } = require("child_process");
 const { Pool } = require("pg");
 const { open, BASE } = require("./browser");
 const { AHEAD } = require("./espn-at");
+const { watch } = require("./first-visit");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
@@ -79,6 +83,60 @@ const words = (page) => page.locator("[data-channels]").evaluate((e) => [e.inner
 const NE = "team:football/nfl:17";
 
 const PARTS = {
+  first: ["G3", async () => {
+    const me = world.users.alex;
+    await q("INSERT INTO team_follows (user_id, league, team_id, name, short, abbreviation, color, my_team) VALUES ($1, 'hockey/nhl', '1', 'Boston Bruins', 'Bruins', 'BOS', '231f20', true) ON CONFLICT DO NOTHING", [me]);
+    await q("INSERT INTO league_follows (user_id, league) VALUES ($1, 'hockey/nhl') ON CONFLICT DO NOTHING", [me]);
+    /** A new phone's first look at Home: every way its first view was drawn, and its home read. */
+    const visit = async (who, shotAs, sel = "[data-channels]") => {
+      const b = await phone(who);
+      try {
+        await b.page.addInitScript(watch, null);
+        await b.page.goto(`${BASE}/home`, { waitUntil: "commit", timeout: 180000 });
+        await b.page.locator(sel).first().waitFor({ timeout: 60000 });
+        if (shotAs) await shot(b.page, `${shotAs}-first`);
+        await b.page.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
+        await b.page.waitForTimeout(1500);
+        if (shotAs) await shot(b.page, `${shotAs}-after`);
+        const read = b.said.find(([u]) => /\/api\/me\/home/.test(u)) ?? ["", ""];
+        return { seen: await b.page.evaluate(() => window.__seen), url: read[0], home: read[1], first: /"first":\{"couchId"/.test(read[1]) };
+      } finally {
+        await b.close();
+      }
+    };
+    /** What changed of `k` in the first view once it was up, a picture's marks not here yet aside. */
+    const became = (v, k) => [...new Set(v.seen.map((s) => s[k]))];
+    // (Once, so what the server keeps of the week is there and in its time.)
+    await visit("alex");
+    for (const holds of [true, false]) {
+      await q("UPDATE user_settings SET hide_sports_scores = $2 WHERE user_id = $1", [me, holds]);
+      const v = await visit("alex", holds ? "first" : "first-shows");
+      const [a, as] = [v.seen[0], holds ? "holding scores" : "showing them"];
+      check(v.first && a.channel === NE && a.name === "Jets at Patriots" && a.says === "On now", `${as}: up on the home read, on the game that's on`, a);
+      check(/team:football\/nfl:20 team:football\/nfl:17/.test(a.marks) && /team:hockey\/nhl:1/.test(a.row), "its two marks the couch's own pictures at once, and the other team in the row", [a.marks, a.row]);
+      check(["channel", "row", "picture", "marks", "name"].every((k) => became(v, k).length === 1), "after it, no channel has changed place and no picture another", ["channel", "row", "picture", "marks", "name"].map((k) => became(v, k)));
+      const lines = became(v, "places").map((p) => p.split(" "));
+      check([0, 1, 3].every((i) => new Set(lines.map((p) => p[i])).size === 1), "nor has a line of it moved", became(v, "places"));
+      check(!/"score":"|"winner":(true|false)|"record":"|"state":"(in|post)"/.test(v.home), "no score, record or state in the home read");
+      if (!holds) check(!/Show the score/.test(a.words) && /On CBS/.test(a.words) && v.seen.at(-1).words.match(/\d+/), "and it isn't offered to show what's on its way", [a.words, v.seen.at(-1).words]);
+    }
+    await q("UPDATE user_settings SET hide_sports_scores = true WHERE user_id = $1", [me]);
+    // Nobody has asked for these leagues' days: ESPN isn't waited for, and what comes lands in its place.
+    await q("DELETE FROM sports_cache WHERE key LIKE 'zt-tape:%:events:%'");
+    const cold = await visit("alex", "first-cold");
+    const [c, end] = [cold.seen[0], cold.seen.at(-1)];
+    check(cold.first && /team:football\/nfl:17/.test(c.row) && /team:hockey\/nhl:1/.test(c.row), "no days kept: both teams are there without their games", c);
+    check(became(cold, "row").length === 1 && became(cold, "channel").length === 1 && /On now/.test(end.tags), "they come, and nothing changes place", [became(cold, "row"), became(cold, "channel"), end.tags]);
+    const casey = await visit("casey");
+    check(!casey.first && casey.seen[0].row && !/"holds"|"first"/.test(casey.home), "someone with no sport: nothing more in their home read", casey.home.slice(-200));
+    await q("UPDATE user_settings SET hub = NULL WHERE user_id = $1", [me]);
+    const off = await visit("alex", null, "[data-scores-strip]");
+    check(!/first=/.test(off.url) && !off.first && off.home.length > 1000, "the switch off: today's Home asks for none of it and is sent none", off.url);
+    await q("UPDATE user_settings SET hub = 'channels' WHERE user_id = $1", [me]);
+    await q("DELETE FROM team_follows WHERE user_id = $1 AND league = 'hockey/nhl'", [me]);
+    await q("DELETE FROM league_follows WHERE user_id = $1 AND league = 'hockey/nhl'", [me]);
+  }],
+
   held: ["G3", async () => {
     const b = await phone("alex");
     try {
@@ -87,9 +145,11 @@ const PARTS = {
       const says = await b.page.locator("[data-channel]").innerText();
       check(/On now\s+The score’s hidden till you ask\s+Show the score\s+Watch along\s+Riley is in/i.test(says), "on now, held, the way in and who's in it", says);
       check(!b.asked.some((u) => /part=scores|sports\/now|sports\/live/.test(u)), "no score asked for", b.asked);
-      // Nothing of how a held game stands in any answer the phone had: a schedule's games are all still to come, without a score.
-      const games = b.said.filter(([u]) => /part=schedule/.test(u)).flatMap(([, t]) => t.match(/"score":"[^"]+"|"state":"(in|post)"|"winner":(true|false)|"record":"[^"]+"/g) ?? []);
-      check(b.said.some(([u]) => /part=schedule/.test(u)) && !games.length, "none on the phone: the schedule has no score, state, winner or record", games.slice(0, 5));
+      // Nothing of how a held game stands in any answer the phone had: the week's games (with the home read, or asked for) are all still to come,
+      // without a score.
+      const week = b.said.filter(([u, t]) => /part=schedule/.test(u) || (/me\/home/.test(u) && /"first":\{/.test(t)));
+      const games = week.flatMap(([, t]) => t.match(/"score":"[^"]+"|"state":"(in|post)"|"winner":(true|false)|"record":"[^"]+"/g) ?? []);
+      check(week.length > 0 && !games.length, "none on the phone: the week it has says no score, state, winner or record", [week.length, games.slice(0, 5)]);
       const all = await words(b.page);
       check(!/\b(10|17)\b.*\b3\b|left ·|halftime|quarter|2nd\b/i.test(all.replace(/\n/g, " ").replace(/Ep \d+|Episode \d+|Week \d+/g, "").slice(0, 900)) && (await b.page.locator('[data-big="score"]').count()) === 0, "none in the page's words or its labels");
       check((await b.page.locator("[data-league-on]").count()) === 0 && /6 more on now/.test(await b.page.locator("[data-leagues]").innerText()), "the league's line only counts");
@@ -228,7 +288,9 @@ const PARTS = {
       const before = await b.page.locator("[data-row]").evaluate((e) => e.getBoundingClientRect().top + scrollY);
       await b.page.locator("[data-league-show]").evaluate((e) => (e.click(), e.click()));
       await b.page.locator("[data-league-on]").waitFor({ timeout: 15000 });
-      await b.page.waitForTimeout(800);
+      // (They're shown one after another, each told to the server; the toast comes after the last, and takes no tap in its first half second.)
+      await b.page.getByRole("button", { name: "Hide again" }).waitFor({ timeout: 15000 });
+      await b.page.waitForTimeout(1200);
       const cells = await b.page.locator("[data-league-on] a").evaluateAll((es) => es.map((e) => e.getAttribute("aria-label")));
       check(cells.length === 6 && cells.every((c) => /^\w.* \d+, .* \d+, \S/.test(c)), "Show: the six on now, two rows of small scores", cells);
       check((await b.page.locator("[data-row]").evaluate((e) => e.getBoundingClientRect().top + scrollY)) === before && (await b.page.locator("[data-show-score]").count()) === 1, "the row holds still, and my own game is still held");

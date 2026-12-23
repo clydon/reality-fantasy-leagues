@@ -357,6 +357,39 @@ test("in the playoffs a held one says nothing of the next: that there is one is 
   const go = (g, post) => the(make({ sports: sportsOf({ leagues: [nfl({ post })], matches: [g, say(raw("n", "NE", "CHI", at(6)))] }) }), NEID).under;
   const [hid, told] = [held(raw("g", "NYJ", "NE", at(0, 12), { score: [1, 2], final: true })), say(raw("g", "NYJ", "NE", at(0, 12), { score: [1, 2], final: true }))];
   assert.deepEqual([go(hid, false), go(hid, true), go(told, true)], ["Next: at the Bears, Monday", "The score’s hidden till you ask", "Next: at the Bears, Monday"]);
+  assert.equal(go(hid, null), "The score’s hidden till you ask", "nor while the phone doesn't know whether it's the playoffs");
+});
+
+test("a team whose league's days aren't all here is a channel without its game, in its own place, and its game comes to it; never off-season, nor out of the playoffs", () => {
+  const shows = [show("a", { startedAt: at(-90) }), show("b", { startedAt: at(-3) }), show("lead", { seenThrough: 6 })];
+  const go = (o) => make({ shows, sports: sportsOf({ matches: [], coming: new Set([NFL]), ...o }) });
+  const c = the(go(), NEID);
+  assert.deepEqual([order(go()), c.full, c.match, c.head, c.act, c.lit, c.live], [["lead", "a", NEID, "b"], "Patriots", null, "", null, false, false]);
+  assert.equal(go().leagues[0].line, "", "its league's week isn't counted till it's all here");
+  const come = go({ matches: [say(raw("g", "NYJ", "NE", at(5)))], coming: undefined });
+  assert.deepEqual([order(come), the(come, NEID).full], [order(go()), "Jets at Patriots"], "the same channel, where it was");
+  // A game found before the first missing day is its next; what's on is counted whatever's still to come.
+  const on = go({ matches: [held(raw("g", "NYJ", "NE", at(0, 18))), held(raw("k", "KC", "CHI", at(0, 18)))] });
+  assert.deepEqual([on.lead, on.leagues[0].line], [NEID, "1 more on now"]);
+  // One team's week off is its own: its league's days are here, and so are the others' games.
+  const bye = go({ teams: [team("NE"), team("KC", { first: false })], coming: new Set([`${NFL}|17`]), matches: [say(raw("k", "KC", "CHI", at(5)))] });
+  assert.deepEqual([the(bye, NEID).match, the(bye, `team:${NFL}:12`).match.id, bye.leagues[0].line === ""], [null, "k", false]);
+  assert.deepEqual([{ on: false }, { post: true }, { post: null }].map((o) => !!the(go({ leagues: [nfl(o)] }), NEID)), [false, false, true]);
+  // Its due move is its bar all the same, and a league I follow alone is there too, its week by name.
+  const season = show("nfl", { show: { kind: "sport" }, games: [game({ leagueId: "n" })], upNext: null });
+  const picks = lineup({ kind: "questions", text: "Make your picks", leagueId: "n", leagueName: "Week 10 picks", deadline: at(0, 22) });
+  const due = make({ shows: [...shows, season], moves: [picks], sports: sportsOf({ matches: [], coming: new Set([NFL]), plays: new Map([["n", { league: NFL, events: ["g"] }]]) }) });
+  assert.deepEqual([due.lead, the(due, NEID).act.title, order(due).some((id) => id.startsWith("league:"))], [NEID, "Make your picks", false]);
+  const alone = the(go({ teams: [], matches: [say(raw("k", "KC", "CHI", at(2)))] }), `league:${NFL}`);
+  assert.deepEqual([alone.head, alone.under, alone.games.length], ["Week 11", null, 1]);
+});
+
+test("one that's over and I may be told, its score on its way, is already where it will be: nothing moves when it lands", () => {
+  const g = raw("g", "NYJ", "NE", at(-1, 13), { score: [1, 2], final: true });
+  const w = { shows: [show("lead", { startedAt: at(-90) }), show("b", { startedAt: at(-60) })] };
+  const go = (m) => order(make({ ...w, sports: sportsOf({ matches: [m] }) }));
+  assert.deepEqual([go(say(g, { waiting: true })), go(say(g))], [["lead", "b", NEID], ["lead", "b", NEID]]);
+  assert.deepEqual(go(held(g)), ["lead", NEID, "b"], "held, how it went is waiting for me");
 });
 
 test("which game: today's before one that's over; that one a day and a half, till it's been seen; then the next; none in sight, no channel", () => {

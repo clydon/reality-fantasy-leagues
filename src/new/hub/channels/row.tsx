@@ -151,7 +151,7 @@ const Tile = memo(function Tile({ c, here, on, gap, onTile }: { c: Chan; here?: 
           ))}
         </span>
       )}
-      <span className={`ch-tag mt-1.5 block whitespace-nowrap leading-tight ${on || c.lit ? "font-bold text-white" : "font-semibold text-white/85"}`}>{c.tag}</span>
+      <span className={`ch-tag mt-1.5 block whitespace-nowrap leading-tight ${on || c.lit ? "font-bold text-white" : "font-semibold text-white/85"}`}>{c.tag || "\u00a0"}</span>
     </button>
   );
 });

@@ -1,4 +1,4 @@
-import { ASKED_SLOT, RUNNING_STALE_MS, askedNext } from "@db/bot-research.js";
+import { ASKED_SLOT, RUNNING_STALE_MS, WATCHED_SLOT, askedNext } from "@db/bot-research.js";
 import { tellBotClock } from "./ask-bot";
 import { pool, HttpError } from "./db";
 import { latestEnded, seasonSchedules } from "./schedule";
@@ -15,6 +15,9 @@ import { latestEnded, seasonSchedules } from "./schedule";
 //
 // An episode looked up already can be asked again (0154; docs/PLAN-maker-scoring.md step 5): after its maker adds a moment
 // with a question of its own, for just the new question ("missing") or everything ("full"), in the same queue and roll call.
+//
+// Nobody has to ask, since 2026-12-22: the clock looks up what's missing by itself, behind these (watched-results.ts). One of its
+// look-ups going now shows here as any episode being looked up does.
 //
 // A season someone plays a game on is left to its games (Backstage, One tap, Autopilot): the people running them decide
 // when results come in, and an answer filed here would reach every one of those games. A sport's results come from its
@@ -60,13 +63,19 @@ interface Season {
   seasonNumber: number;
 }
 
+/** SQL: somebody plays a game on the season (`ss`, its show `s`). */
+export const SEASON_PLAYED = `EXISTS (SELECT 1 FROM leagues l WHERE l.deleted_at IS NULL AND l.settings->>'showId' = s.slug
+                       AND l.settings->>'wikiSeason' = ss.season_number::text)`;
+
+/** SQL: a result (`d`, season_decisions) that says something. A "nobody went home" taken back leaves nothing said. */
+export const SAYS_SOMETHING = "NOT (d.kind = 'noexit' AND d.status = 'rejected')";
+
 /** The season, when results can be looked up for it here: a show made a game, not a sport, with a cast, that nobody plays. */
 async function researchable(seasonId: string): Promise<Season | null> {
   const { rows } = await pool.query(
     `SELECT s.id AS show_id, ss.season_number, s.kind, s.set_up_at IS NOT NULL AS ready,
             EXISTS (SELECT 1 FROM season_cast sc WHERE sc.season_id = ss.id) AS has_cast,
-            EXISTS (SELECT 1 FROM leagues l WHERE l.deleted_at IS NULL AND l.settings->>'showId' = s.slug
-                       AND l.settings->>'wikiSeason' = ss.season_number::text) AS played
+            ${SEASON_PLAYED} AS played
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
     [seasonId]
   );
@@ -82,7 +91,7 @@ async function withoutResults(seasonId: string, s: Season, episodes: number[]): 
     `SELECT n FROM unnest($4::int[]) AS n
       WHERE NOT EXISTS (SELECT 1 FROM episode_research er WHERE er.show_id = $2 AND er.season_number = $3 AND er.episode_number = n
                            AND er.source <> 'combined' AND er.withdrawn_at IS NULL)
-        AND NOT EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = $1 AND d.episode_number = n)
+        AND NOT EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = $1 AND d.episode_number = n AND ${SAYS_SOMETHING})
       ORDER BY n`,
     [seasonId, s.showId, s.seasonNumber, episodes]
   );
@@ -126,26 +135,27 @@ export async function resultsResearch(seasonId: string, now = new Date()): Promi
         ORDER BY a.episode_number`,
       [seasonId, ASKED_SLOT]
     ),
-    // The run going now, with how far it's got.
+    // The run going now, with how far it's got: one somebody asked for, or the clock's own.
     pool.query(
       `SELECT episode_number, progress FROM bot_research_runs
-        WHERE season_id = $1 AND slot = $2 AND finished_at IS NULL AND started_at > $3
+        WHERE season_id = $1 AND slot = ANY($2::text[]) AND finished_at IS NULL AND started_at > $3
         ORDER BY started_at DESC LIMIT 1`,
-      [seasonId, ASKED_SLOT, new Date(now.getTime() - RUNNING_STALE_MS)]
+      [seasonId, [ASKED_SLOT, WATCHED_SLOT], new Date(now.getTime() - RUNNING_STALE_MS)]
     ),
   ]);
   const schedule = schedules.get(seasonId);
   const ended = latestEnded(schedule, now);
   const aired = (schedule?.episodes ?? []).filter((e) => e.number >= 1 && e.number <= ended).map((e) => e.number);
-  const asked = new Set(rows.map((r) => r.episode_number));
   const g = going[0];
   const p = (g?.progress ?? {}) as { stage?: string; done?: number; of?: number };
+  const asked: AskedEpisode[] = rows.map((r) => {
+    const status = g?.episode_number === r.episode_number ? "asking" : statusOf(r, now);
+    return { episode: r.episode_number, status, found: status === "done" ? r.found : null, again: r.mode ?? null };
+  });
+  if (g && !asked.some((a) => a.episode === g.episode_number)) asked.push({ episode: g.episode_number, status: "asking", found: null, again: null });
   return {
-    missing: await withoutResults(seasonId, s, aired.filter((n) => !asked.has(n))),
-    asked: rows.map((r) => {
-      const status = statusOf(r, now);
-      return { episode: r.episode_number, status, found: status === "done" ? r.found : null, again: r.mode ?? null };
-    }),
+    missing: await withoutResults(seasonId, s, aired.filter((n) => !asked.some((a) => a.episode === n))),
+    asked: asked.sort((a, b) => a.episode - b.episode),
     now: g
       ? {
           episode: g.episode_number,
@@ -182,8 +192,20 @@ export async function askResults(userId: string, seasonId: string, now = new Dat
   return episodes.length;
 }
 
-/** Where our bot's look at one episode's results has got: waiting its turn, being looked up, in, not found; null: never asked. */
+/** Where our bot's look at one episode's results has got: waiting its turn, being looked up (by the clock itself too), in, not found; null:
+ *  never asked. */
 export async function episodeAsked(seasonId: string, n: number, now = new Date()): Promise<AskStatus | null> {
+  const { rows: own } = await pool.query("SELECT 1 FROM bot_research_runs WHERE season_id = $1 AND episode_number = $2 AND slot = $3 AND finished_at IS NULL AND started_at > $4", [
+    seasonId,
+    n,
+    WATCHED_SLOT,
+    new Date(now.getTime() - RUNNING_STALE_MS),
+  ]);
+  if (own.length) return "asking";
+  return askStatus(seasonId, n, now);
+}
+
+async function askStatus(seasonId: string, n: number, now: Date): Promise<AskStatus | null> {
   const { rows } = await pool.query<AskRow>(
     `SELECT a.episode_number, a.mode, a.asked_at, a.done_at, a.ok, a.found,
             COALESCE(json_agg(json_build_object('started_at', r.started_at, 'ok', r.ok)) FILTER (WHERE r.id IS NOT NULL), '[]') AS tries
@@ -194,6 +216,37 @@ export async function episodeAsked(seasonId: string, n: number, now = new Date()
     [seasonId, n, ASKED_SLOT]
   );
   return rows[0] ? statusOf(rows[0], now) : null;
+}
+
+/** An episode's ask that found nothing in its two tries (or whose last was cut off): when it was asked, or null. */
+export async function failedAsk(seasonId: string, n: number, now = new Date()): Promise<Date | null> {
+  if ((await askStatus(seasonId, n, now)) !== "failed") return null;
+  return (await pool.query<{ asked_at: Date }>("SELECT asked_at FROM research_asks WHERE season_id = $1 AND episode_number = $2", [seasonId, n])).rows[0]?.asked_at ?? null;
+}
+
+/** That ask says how the episode stands once the clock has looked it up again itself, so the page doesn't go on saying "not found" of one
+ *  that's in. Nobody's told. One asked again meanwhile is left to its turn. */
+export async function settleFailedAsk(seasonId: string, n: number, askedAt: Date, r: { ok: boolean; found: number | null; message: string }): Promise<void> {
+  await pool.query(
+    `UPDATE research_asks SET done_at = COALESCE(done_at, now()), ok = $4, found = $5, message = $6
+      WHERE season_id = $1 AND episode_number = $2 AND date_trunc('milliseconds', asked_at) = date_trunc('milliseconds', $3::timestamptz)`,
+    [seasonId, n, askedAt, r.ok, r.ok ? r.found : null, r.message.slice(0, 300)]
+  );
+}
+
+/** The aired episodes our bot was asked about and couldn't find, with nothing from anyone since: a game started on the season meanwhile
+ *  or not (Getting it ready says how many are in: season-fill.ts). */
+export async function notFound(seasonId: string): Promise<number[]> {
+  const { rows } = await pool.query<{ n: number }>(
+    `SELECT a.episode_number AS n FROM research_asks a JOIN show_seasons ss ON ss.id = a.season_id
+      WHERE a.season_id = $1 AND a.ok IS FALSE
+        AND NOT EXISTS (SELECT 1 FROM episode_research er WHERE er.show_id = ss.show_id AND er.season_number = ss.season_number AND er.episode_number = a.episode_number
+                           AND er.source <> 'combined' AND er.withdrawn_at IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM season_decisions d WHERE d.season_id = a.season_id AND d.episode_number = a.episode_number AND ${SAYS_SOMETHING})
+      ORDER BY 1`,
+    [seasonId]
+  );
+  return rows.map((r) => r.n);
 }
 
 /** Whether results can be looked up here by someone who only watches: a show made a game that nobody plays (researchable). */

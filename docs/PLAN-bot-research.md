@@ -77,6 +77,9 @@ into a `zt-bot-*` show and drives the schedule with a test clock against the rea
   asked again. A full run's answer about another episode is a failed try. Without `send` (a dry run) it's as above.
 - **One tap** ("Ask ChatGPT for me" for a couch, `src/lib/server/results-ways.ts`) is a run of its own (slot `tap`, with the
   couch and who asked), so the admin's runs list shows it too.
+- **The clock's own look-ups** (2026-12-22, `src/lib/server/watched-results.ts`; slot `watched`): an aired episode of a show somebody
+  watches or plays that has no results, with no schedule or person asking for it. One full run a try, planned from these runs and what's
+  missing (no table of its own). An answer of all "unknown" is a failed try, here and in every other run.
 - A dev server can be pointed at a stand-in bot per request (`x-gys-bot`, `ask-bot.ts` `botFor`; `scripts/dev-test/fake-bot.js`).
 
 ## 3. Researched trivia: built 2026-10-26 (on `new-design`)

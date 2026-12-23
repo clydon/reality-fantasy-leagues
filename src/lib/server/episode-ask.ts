@@ -384,7 +384,9 @@ export async function landEpisodeAsk(ask: Ask): Promise<"in" | "refused"> {
     const out = answer.people.filter((p) => p.leftTheGame === "yes");
     const facts = withNobodyOut(
       out.map((p) => ({ kind: "elimination" as const, castawayName: String(p.name), method: (p.exitMethod as string | null) ?? null, confidence: "high" as const })),
-      ctx.format as { exitMethods?: string[] }
+      ctx.format as { exitMethods?: string[] },
+      // Its link names who left with a code, and one for nobody (answer-codes.js readAnswer): naming nobody is saying so.
+      true
     );
     const r = await sendResults(
       { seasonId: ask.seasonId, episode: n, source: "quick", userId: ask.userId, couchId: about.couchId, covers: { people: answer.people.map((p) => String(p.name)), kinds: ["elimination"] }, facts, provenance: { via: "link" } },
@@ -401,7 +403,7 @@ export async function landEpisodeAsk(ask: Ask): Promise<"in" | "refused"> {
     const { rows: prior } = await pool.query("SELECT 1 FROM episode_research WHERE show_id = $1 AND season_number = $2 AND episode_number = $3 AND source = 'combined'", [s.showId, s.number, n]);
     const again = prior.length > 0;
     const run = await researchFromPaste(pool, s.slug, s.number, n, JSON.stringify({ sourcesRead: [], ...payload }), { structured: true, merge: again, fill: again, via: "link" });
-    const facts = withNobodyOut(factsOf(await researchItems(pool, ask.seasonId, run, run.submitted)), run.format as { exitMethods?: string[] });
+    const facts = withNobodyOut(factsOf(await researchItems(pool, ask.seasonId, run, run.submitted)), run.format as { exitMethods?: string[] }, true);
     const r = await sendResults(
       { seasonId: ask.seasonId, episode: n, source: "paste", userId: ask.userId, couchId: about.couchId, covers: { people: run.castNames, kinds: null }, facts, payload: run.submitted, provenance: { ...(run.provenance as unknown as Record<string, unknown>), pastedNotes: undefined, via: "link", parts: round.about.of } },
       { kind: "results.full", text: (count) => `Episode ${n}'s results came in with ChatGPT (${count})`, detail: { own: true, via: "link" } }

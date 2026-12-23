@@ -5950,3 +5950,17 @@ phone first at 390 and 412, 844 and 667 high. `scripts/dev-test/story-catch-up.j
 Noticed, left alone: a recap with the couch's GIFs shows them twice on its last slide (the slide, and the strip under it); the bar on the other
 tabs still says "I watched Ep 8"; a sport's bar still says "behind" and "are out"; a finished season at your own pace asks "Seen Ep 5?" and has no
 Watch button; the faces over the strip can cover each other's "Ep 4".
+
+## 2026-12-22 · Playing alone at gameyourshow.com/play
+
+[PLAN-guests.md](../PLAN-guests.md), "Slice 1 as built". Built to the approved story; what the lab left open went through Impeccable (shape before,
+one check on the renders, one batch).
+- **The heading says what you do** ("Call what happens next"), where the code will be. The line under it is "Pick an answer, win points" (the main
+  session: "200 points, two answers at a time" doesn't tell a grandma what she'll be doing).
+- **The game and its yellow Play are one thing to tap.** A game that's still to come is a plain row, never something that looks like a button.
+- **No reactions alone.** Their place says when the next question comes, and in a game played back takes you to it.
+- **What you've got riding is always in sight:** one row, how far along in it.
+- **Your name is used:** in the table and over the podium; "You" only where it's a sentence.
+- **A computer is its own animal with a robot at its corner,** and "computer" beside its name in a list.
+- **"No points in the 1st quarter",** never "They got to 0 together, 13 short".
+- **40 seconds for a question in a game that's over,** and the mouse or the focus on it stops its time.

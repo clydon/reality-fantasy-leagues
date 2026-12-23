@@ -96,7 +96,7 @@ test("a total to reach: a round number past what's there, the one nearest even",
     const a = x.make.part.asks;
     if (x.kind === "points") {
       const now = g.sides.reduce((n, s) => n + from(g, x).score[s.id], 0);
-      assert.ok([7, 10, 13, 17, 20, 24, 27, 31, 34].includes(a.to - now), `${a.to} from ${now}`);
+      assert.ok(P.SCORES.includes(a.to - now), `${a.to} from ${now}`);
     }
     if (x.kind === "player") {
       const now = W.statBy(g.plays.slice(0, g.plays.indexOf(from(g, x)) + 1), a.of, a.stat);
@@ -281,11 +281,76 @@ test("the odds lean as the game does", () => {
   assert.ok(O.scoreChance(play(80), "B", "B", line) > O.scoreChance(play(10), "B", "B", line) + 0.2);
   assert.ok(O.halfChance({ homeBy: 7, total: null }) > 0.6 && O.halfChance({ homeBy: -7, total: null }) < 0.4);
   assert.equal(O.halfChance({ homeBy: null, total: 45 }), 0.5, "no line: even");
-  assert.ok(O.reachChance("RYDS", "close", 10, 40) > O.reachChance("RYDS", "close", 40, 40), "further is less likely");
-  const one = (has, base) => ({ has, base, cell: "close" });
+  assert.ok(O.reachChance("RYDS", 10, 40) > O.reachChance("RYDS", 40, 40), "further is less likely");
+  assert.ok(O.touchdownChance(5) > 0.6 && O.touchdownChance(80) < 0.35, "a side at the goal line with two minutes left");
+  assert.ok(O.againChance(true) > O.againChance(false), "the side behind has the ball");
+  assert.ok(O.nextChance(7) > O.nextChance(0) && O.nextChance(0) > 0.6 && O.nextChance(-7) < 0.55, "who's favoured, and who gets the kick");
+  const one = (has, toCome) => ({ has, toCome });
   assert.ok(Math.abs(O.moreChance("RECYDS", one(40, 30), one(40, 30)) - 0.5) < 0.01, "alike: even");
   assert.ok(O.moreChance("RECYDS", one(80, 30), one(20, 30)) > 0.8);
   assert.ok(O.moreChance("RECYDS", one(80, 30), one(20, 30)) + O.moreChance("RECYDS", one(20, 30), one(80, 30)) > 0.999, "the other's is what's left");
+});
+
+test("a quarter's points as the season had them: a 1st quarter's and a 3rd's far fewer than a 2nd's and a 4th's", () => {
+  // Each 2025 game's line, its score at each quarter's end and how far the side with the ball had to go then (scripts/dev-test/call-odds.js
+  // --fit writes it). An even share of the clock said 58 in 100 for 13 points in a 1st quarter; it came in 31.
+  const { games: season } = require("./fixtures/nfl-2025-quarters.json");
+  assert.equal(season.length, 272);
+  const at = (g, q) => (q ? { points: g.score[q - 1][0] + g.score[q - 1][1], apart: Math.abs(g.score[q - 1][0] - g.score[q - 1][1]) } : { points: 0, apart: 0 });
+  const chance = {};
+  for (const [q, name] of ["1st", "2nd", "3rd", "4th"].entries())
+    for (const more of [7, 10, 13, 17]) {
+      const said = season.map((g) => O.pointsChance(more, O.pointsToCome(g.total, q * 900, (q + 1) * 900, at(g, q).apart, { team: null, toGo: g.toGo[q] })));
+      const mean = said.reduce((a, b) => a + b, 0) / season.length;
+      const came = season.filter((g) => at(g, q + 1).points - at(g, q).points >= more).length / season.length;
+      assert.ok(Math.abs(mean - came) < 0.05, `${more} in the ${name} quarter: said ${mean.toFixed(2)}, came ${came.toFixed(2)}`);
+      chance[`${name} ${more}`] = mean;
+    }
+  assert.ok(chance["1st 13"] < 0.35 && chance["2nd 13"] > 0.5, JSON.stringify(chance));
+});
+
+test("what's to come: by the clock, the score and the ball", () => {
+  for (const stat of ["score", "PYDS", "RECYDS", "RYDS"]) {
+    assert.equal(O.shareBy(stat, 0), 0);
+    assert.equal(O.shareBy(stat, 3600), 1);
+    for (let t = 60; t <= 3600; t += 60) assert.ok(O.shareBy(stat, t) >= O.shareBy(stat, t - 60), `${stat} at ${t}`);
+  }
+  const of = (a, b) => O.shareBy("score", b) - O.shareBy("score", a);
+  assert.ok(of(900, 1800) > 1.3 * of(0, 900), "a 2nd quarter's richer than a 1st");
+  assert.ok(of(1680, 1800) > 3 * of(1200, 1320), "a half's last two minutes");
+  const mid = { team: "A", toGo: 60 };
+  const points = (o = {}, from = 2700) => O.pointsToCome(45, from, 3600, o.apart ?? 0, { ...mid, ...o });
+  assert.ok(points({ toGo: 5 }) > points() + 3, "about to score");
+  assert.ok(points({ apart: 28 }) < 0.7 * points(), "a game that's gone");
+  const first = (from) => O.pointsToCome(45, from, from + 900, 0, { team: "A", toGo: 75 });
+  assert.ok(Math.abs(first(0) - 9) < 0.5 && Math.abs(first(1800) - 9.3) < 0.5, "a half's first quarter from its kickoff: what the season had");
+  const yards = (stat, cell, ball = mid) => O.yardsToCome(stat, stat === "RYDS" ? 70 : 240, 2700, 3600, cell, "A", ball);
+  assert.ok(yards("PYDS", "trail") > yards("PYDS", "close") && yards("PYDS", "close") > yards("PYDS", "ahead"), "a side behind throws");
+  assert.ok(yards("RYDS", "ahead") > yards("RYDS", "trail"), "a side ahead runs");
+  assert.ok(yards("PYDS", "close", { team: "A", toGo: 75 }) > yards("PYDS", "close", { team: "B", toGo: 75 }) + 5, "his side gets the kick");
+});
+
+test("a number's chance: less the further it is, more the more's to come, and a quarter's less sure than a half's", () => {
+  for (let m = 4; m <= 30; m += 0.5) {
+    const all = P.SCORES.map((k) => O.pointsChance(k, m));
+    for (let i = 1; i < all.length; i++) assert.ok(all[i] <= all[i - 1], `${P.SCORES[i]} at ${m}: ${all}`);
+    assert.ok(O.pointsChance(13, m + 1) >= O.pointsChance(13, m));
+  }
+  for (const stat of ["PYDS", "RYDS", "RECYDS"]) {
+    assert.ok(Math.abs(O.reachChance(stat, 40, 40) - 0.5) < 1e-9, "what's to come is the middle of it");
+    assert.ok(O.reachChance(stat, 20, 40) > O.reachChance(stat, 10, 20), "half of what's to come: surer of more");
+    assert.ok(O.reachChance(stat, 80, 40) < O.reachChance(stat, 40, 20));
+  }
+});
+
+test("where the ball is: a side's as its last snap left it, whoever gets the kick after a score, through any stoppage", () => {
+  const p = (o) => ({ kind: "rush", period: 2, clock: "8:00", score: { A: 0, B: 0 }, spot: { sport: "football", ball: "A", yardLine: 30 }, ...o });
+  assert.deepEqual(O.ballAt([p({}), p({})], "B", "B"), { team: "A", toGo: 30 }, "the away side goes for the home side's end");
+  assert.deepEqual(O.ballAt([p({}), p({ spot: { sport: "football", ball: "B", yardLine: 30 } })], "B", "A"), { team: "B", toGo: 70 });
+  // After a score the spot's the kick's own: the scoring side's, at its 35.
+  const scored = p({ score: { A: 7, B: 0 }, spot: { sport: "football", ball: "A", yardLine: 65 } });
+  for (const plays of [[p({}), scored], [p({}), scored, { ...scored, kind: "official-timeout" }], [p({}), scored, { ...scored, kind: "end-period" }]]) assert.deepEqual(O.ballAt(plays, "B", "B"), { team: "B", toGo: 75 });
+  assert.deepEqual(O.ballAt([p({}), p({ kind: "end-of-half", clock: "0:00" })], "B", "A"), { team: "A", toGo: 75 });
 });
 
 test("the line: the projection's share, moved by the game so far", () => {
@@ -293,6 +358,7 @@ test("the line: the projection's share, moved by the game so far", () => {
   assert.ok(P.expected(60, 60, 0.5) > 60, "ahead of it at the half: more");
   assert.ok(P.expected(60, 10, 0.5) < 60, "behind it: less");
   assert.ok(P.expected(60, 60, 0.5) < 120, "never just the pace so far");
+  assert.ok(P.expected(60, 60, 0.5, 5) < P.expected(60, 60, 0.5, 1.5), "the more games his projection counts as, the less one says");
 });
 
 // ---- whose drive comes next ----

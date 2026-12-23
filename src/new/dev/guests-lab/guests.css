@@ -1,0 +1,7 @@
+/* The guests lab (local development only: docs/design-round/guests-shape.md): its motion is the page's own (src/play/motion.css). */
+@import "../../../play/motion.css";
+/* The site's front page under the door: today's own sections, its hero gone. */
+[data-root] .lp-top, [data-root] .lp-hero, [data-root] .lp-ticker { display: none; }
+/* The door's Play is the page's one yellow. */
+[data-root] .lp-step .n { background: #2a3040; color: #f3f6fb; }
+[data-root] .lp-steps::before { background: #2a3040; }

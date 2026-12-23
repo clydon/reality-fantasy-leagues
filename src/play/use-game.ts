@@ -1,0 +1,168 @@
+"use client";
+
+// One game on the phone, from ESPN or from the page's own kept one, running (docs/PLAN-guests.md, slice 1): what's asked for and when, the clock,
+// looking away and back, and what's kept. The game itself is alone.ts.
+import { useEffect, useRef, useState } from "react";
+import { LiveGame } from "../lib/sports/live";
+import { Alone, fresh } from "./alone";
+import { averages, linesOf, liveFetch, seasonOf, summary } from "./espn";
+import { factsNow, factsOf, sidesOf, type Facts } from "./facts";
+import { kept, KEPT } from "./kept";
+import { keyOf, merge, onKept, readGame, writeGame } from "./keep";
+import { football, LEAGUE } from "./sports";
+import type { Side } from "../new/sports/live-strip";
+
+/** How often the day's scores are asked for while a game's on. */
+const EVERY_MS = 10_000;
+const TICK_MS = 100;
+
+export type Trouble = "signal" | "plays" | null;
+export interface Playing {
+  game: Alone | null;
+  now: number;
+  /** It can't be had: nothing came for it, or it hasn't begun. */
+  failed: "away" | "early" | null;
+  /** On now, but nothing's coming in. */
+  trouble: Trouble;
+}
+
+export function useGame(event: string, wants: "live" | "back"): Playing {
+  const [game, setGame] = useState<Alone | null>(null);
+  const [failed, setFailed] = useState<Playing["failed"]>(null);
+  const [trouble, setTrouble] = useState<Trouble>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const ref = useRef<Alone | null>(null);
+
+  useEffect(() => {
+    let on = true;
+    const keep = () => ref.current && writeGame(ref.current.save(Date.now()));
+    let poller: LiveGame | null = null;
+    const begin = (g: Alone) => {
+      if (!on) return;
+      ref.current = g;
+      g.tapped = () => {
+        keep();
+        setNow(Date.now());
+      };
+      if (document.visibilityState !== "visible") g.hide(Date.now());
+      setGame(g);
+      setNow(Date.now());
+    };
+    const learn = (g: Alone, sides: Side[], year: number | null, less: Facts | null) =>
+      void averages(sides, year, less && linesOf(less)).then((a) => on && g.learn(a));
+
+    /** One that's over, from its first play; yours, as you left it. */
+    const back = (facts: Facts, year: number | null) => {
+      const g = new Alone({ facts, saved: readGame(event, "back") ?? fresh(event, "back", Date.now()), now: Date.now() });
+      begin(g);
+      learn(g, facts.sides, year, facts);
+    };
+
+    const run = async () => {
+      if (event === KEPT && wants === "back") {
+        const k = await kept();
+        const g = new Alone({ facts: k.facts, averages: k.averages, saved: readGame(event, "back") ?? fresh(event, "back", Date.now()), now: Date.now() });
+        return begin(g);
+      }
+      if (wants === "back") {
+        const s = await summary(event);
+        const facts = factsOf(event, s);
+        if (!facts) throw new Error("no plays");
+        return back(facts, seasonOf(s));
+      }
+      let sides: Side[] = [];
+      let year: number | null = null;
+      const saved = readGame(event, "live");
+      await new Promise<void>((done, fail) => {
+        const g = (poller = new LiveGame({
+          sport: football,
+          league: LEAGUE,
+          event,
+          every: EVERY_MS,
+          visible: () => document.visibilityState === "visible",
+          fetch: liveFetch(event, (s) => {
+            if (sides.length !== 2) sides = sidesOf(s);
+            year ??= seasonOf(s);
+          }),
+          onChange: (x) => {
+            if (!on) return;
+            const at = Date.now();
+            setTrouble(x.failures < 2 ? null : navigator.onLine === false ? "signal" : "plays");
+            if (ref.current) return ref.current.take(factsNow(x, sides), { over: x.final, off: x.status === "post" && !x.final, now: at });
+            if (x.asOf == null) return x.failures ? fail(new Error(x.lastError ?? "")) : undefined;
+            if (x.status === "pre") return done(setFailed("early"));
+            // Over before you ever came in: it's one to play back.
+            if (x.status === "post" && !saved) {
+              x.stop();
+              void summary(event).then((s) => { const f = factsOf(event, s); if (f) back(f, year); else fail(new Error("no plays")); }, fail);
+              return done();
+            }
+            const g = new Alone({ facts: factsNow(x, sides), saved: saved ?? fresh(event, "live", at), now: at });
+            g.take(factsNow(x, sides), { over: x.final, off: x.status === "post" && !x.final, now: at });
+            begin(g);
+            learn(g, sides, year, null);
+            done();
+          },
+        }));
+        g.start();
+      });
+    };
+    run().catch(() => on && setFailed("away"));
+
+    // ---- the clock, and what's kept ----
+    let version = -1;
+    let second = 0;
+    const timer = window.setInterval(() => {
+      const g = ref.current;
+      if (!g) return;
+      const at = Date.now();
+      g.tick(at);
+      const s = Math.floor(at / 1000);
+      if (g.version === version && (g.mode === "back" || s === second)) return;
+      if (g.version !== version) keep();
+      [version, second] = [g.version, s];
+      setNow(at);
+    }, TICK_MS);
+    const seen = () => {
+      const g = ref.current;
+      const visible = document.visibilityState === "visible";
+      if (g && visible) {
+        // Another tab may have gone on with it.
+        merge(g.saved, readGame(event, g.mode));
+        g.show(Date.now());
+      } else if (g) {
+        g.hide(Date.now());
+        keep();
+      }
+      poller?.visibilityChanged();
+    };
+    const signal = () => {
+      if (navigator.onLine === false) setTrouble("signal");
+      else void poller?.poll();
+    };
+    document.addEventListener("visibilitychange", seen);
+    addEventListener("pagehide", keep);
+    addEventListener("online", signal);
+    addEventListener("offline", signal);
+    const other = (["live", "back"] as const).map((mode) =>
+      onKept(keyOf(event, mode), () => {
+        const g = ref.current;
+        if (g?.mode === mode && merge(g.saved, readGame(event, mode))) g.changed(Date.now());
+      })
+    );
+    return () => {
+      on = false;
+      keep();
+      ref.current = null;
+      poller?.stop();
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", seen);
+      removeEventListener("pagehide", keep);
+      removeEventListener("online", signal);
+      removeEventListener("offline", signal);
+      other.forEach((f) => f());
+    };
+  }, [event, wants]);
+
+  return { game, now, failed, trouble };
+}

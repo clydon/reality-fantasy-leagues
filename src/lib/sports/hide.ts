@@ -21,9 +21,15 @@ export const begun = (g: Pick<GameMoment, "state" | "at">, now = Date.now()) => 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+// Kept, till the phone's zone moves: a week's games are asked for theirs each time a page is worked out, and making a formatter for each was a fifth
+// of the wait between the hub's answer and its first picture (docs/PLAN-hub.md, "The first visit").
+let clock: { zone: number; format: Intl.DateTimeFormat } | null = null;
 /** "8:20 PM", in the phone's time. */
 export function clockOf(at: string): string {
-  return new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const [d, zone] = [new Date(at), new Date().getTimezoneOffset()];
+  if (Number.isNaN(d.getTime())) return String(d);
+  if (clock?.zone !== zone) clock = { zone, format: new Intl.DateTimeFormat([], { hour: "numeric", minute: "2-digit" }) };
+  return clock.format.format(d);
 }
 
 /** "Today", "Tomorrow", "Sun", or "Sun, Nov 16" past a week. */

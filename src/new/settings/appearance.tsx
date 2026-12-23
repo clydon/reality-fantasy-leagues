@@ -34,7 +34,7 @@ export function AppearanceGroup({ p }: { p: Profile | undefined }) {
     try {
       await profileApi.save({ hub: to });
       // Again, once it's saved: a home read that was on its way when it was tapped has come back since with the one before.
-      afterHub(to);
+      afterHub(to, true);
       toast(on ? "Home shows one show at a time" : "Home is back as it was", undo ? { undo: () => pickHub(!on, false) } : {});
     } catch (e) {
       afterHub(on ? null : "channels");

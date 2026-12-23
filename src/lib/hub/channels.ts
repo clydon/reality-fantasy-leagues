@@ -657,7 +657,7 @@ export function lineOf(h: Hub, c: Chan): Line | null {
   if (first && s && !s.chan && (s.at == null || !h.due ? true : s.at - h.now < DAY)) return sportLine(h, c, s);
   const join = c.act?.kind === "join";
   // (On a team's, the bar has its own game's; on a league's, anyone in one of its games.)
-  const inThis = (x: Now) => (isShow(c) ? x.w?.id === c.id : c.kind === "team" ? x.game === c.match.id : c.watchers.some((p) => p.id === x.p.id));
+  const inThis = (x: Now) => (isShow(c) ? x.w?.id === c.id : c.kind === "team" ? !!c.match && x.game === c.match.id : c.watchers.some((p) => p.id === x.p.id));
   const here = h.here.filter((x) => (join ? !inThis(x) && first : first || inThis(x)));
   if (here.length) {
     const x = here.find(inThis) ?? here[0];

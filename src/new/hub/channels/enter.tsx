@@ -6,8 +6,8 @@ import { isShow, type Chan } from "@/lib/hub/channels";
 import { NavLink } from "../../nav";
 import { paths } from "../../routes";
 
-/** Where a channel goes: the show; a team's game; a league's page. */
-export const hrefOf = (c: Chan) => (isShow(c) ? paths.show(c.id) : c.kind === "team" ? paths.matchup(c.league, c.match.id) : paths.league(c.league));
+/** Where a channel goes: the show; a team's game (its games, while that one's on its way); a league's page. */
+export const hrefOf = (c: Chan) => (isShow(c) ? paths.show(c.id) : c.kind === "league" ? paths.league(c.league) : c.match ? paths.matchup(c.league, c.match.id) : paths.team(c.league, c.team.id));
 
 /** Into the show, from anywhere on its picture: a link like any other (its page fetched as a finger comes down on it), the tune in its way. */
 export function Enter({ c, enter, className, children }: { c: Chan; enter: () => void; className: string; children?: ReactNode }) {

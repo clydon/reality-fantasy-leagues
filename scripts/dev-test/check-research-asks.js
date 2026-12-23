@@ -288,7 +288,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check((await tick(at(9))) === null, "then nothing's due");
     check(JSON.stringify(statusOf(await recaps())) === JSON.stringify({ 1: "done", 2: "done", 3: "failed", 4: "done" }), "1, 2 and 4 in; 3 not found");
     const b2 = await bellAfter("watcher", 4);
-    check(b2.length === 4 && b2.some((n) => /Ep 3: couldn't find its results/.test(n.title) && n.link === `/show/${sid}/episodes`), "told of each: three in, and Episode 3 not found", JSON.stringify(b2.map((n) => n.title)));
+    check(b2.length === 4 && b2.some((n) => /Ep 3: couldn't find its results/.test(n.title) && /looks again by itself later/.test(n.body) && n.link === `/show/${sid}/episodes?page=ep3`), "told of each: three in, and Episode 3 not found", JSON.stringify(b2.map((n) => [n.title, n.body, n.link])));
 
     // ---- the stats ----
     const s1 = await stats();

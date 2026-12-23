@@ -90,8 +90,8 @@ export interface League {
   week: string | null;
   weeks: { label: string; from: string; to: string }[];
   on: boolean;
-  /** Its playoffs: who plays next is how the last one went. */
-  post: boolean;
+  /** Its playoffs: who plays next is how the last one went. Null while that isn't known. */
+  post: boolean | null;
   back: string | null;
 }
 
@@ -99,6 +99,10 @@ export interface Sports {
   teams: Team[];
   leagues: League[];
   matches: Match[];
+  /** On their way: a league's days ("football/nfl": a first visit, before the server has asked for them all), or one team's next game
+   *  ("football/nfl|17": its week off). A team of mine with none found is a channel all the same, its game's room held; what's counted over a
+   *  league's week waits. */
+  coming?: Set<string>;
   /** Seen on an earlier visit: it's done with. */
   seen: (id: string) => boolean;
   /** Each game of mine's league, and the games it's on. */
@@ -139,7 +143,8 @@ interface Base {
 export interface TeamChannel extends Base {
   kind: "team";
   team: Team;
-  match: Match;
+  /** Null while its league's days are on their way (Sports.coming). */
+  match: Match | null;
   /** Once it's over: the one after it. */
   next: string | null;
 }
@@ -280,8 +285,12 @@ const owesOf = (moves: Move[], x: SportCtx, match: Match | null): Base["owes"] =
 /** Whose line is in points; another's is a price, which says who, not by how much. */
 const BY_POINTS = new Set(["football", "basketball"]);
 
-function teamChannel(t: Team, l: League | undefined, match: Match, next: Match | null, moves: Move[], x: SportCtx): TeamChannel {
+const teamId = (t: Team) => `team:${t.league}:${t.id}`;
+
+function teamChannel(t: Team, l: League | undefined, match: Match | null, next: Match | null, moves: Move[], x: SportCtx): TeamChannel {
   const { now } = x;
+  const said = { ...base, moves, owes: owesOf(moves, x, match), kind: "team", id: teamId(t), name: t.name, league: t.league, leagueName: l?.name ?? "", since: t.since, team: t, standing: x.standing(t.league), fans: t.fans } as const;
+  if (!match) return { ...said, full: t.name, match, next: null, head: "", under: null, act: moveAct(moves, x, null), live: false, calls: moves.length > 0, lit: moves.length > 0, tag: "", watchers: [] };
   const m = match;
   const on = m.moment === "on";
   const begun = m.moment !== "pre";
@@ -292,7 +301,7 @@ function teamChannel(t: Team, l: League | undefined, match: Match, next: Match |
   const won = (own.score ?? 0) - (other.score ?? 0);
   const nextHome = next?.home.id === t.id;
   // (In the playoffs that there's a next one is the result: not while it's held.)
-  const nextLine = next && (m.told || !l?.post) ? `Next: ${nextHome ? "home to" : "at"} ${the(nextHome ? next.away.name : next.home.name)}, ${longDay(next.at, now).replace(/^(Today|Tomorrow|Tonight)/, (d) => d.toLowerCase())}` : null;
+  const nextLine = next && (m.told || l?.post === false) ? `Next: ${nextHome ? "home to" : "at"} ${the(nextHome ? next.away.name : next.home.name)}, ${longDay(next.at, now).replace(/^(Today|Tomorrow|Tonight)/, (d) => d.toLowerCase())}` : null;
   const records = own.record && other.record ? `${own.name} ${own.record}, ${other.name} ${other.record}` : null;
   const favoured = /^(\S+) by ([\d.]+)$/.exec(m.odds ?? "");
   const odds = favoured && [m.away, m.home].find((s) => s.abbr === favoured[1]);
@@ -313,13 +322,13 @@ function teamChannel(t: Team, l: League | undefined, match: Match, next: Match |
     m.moment === "over" ? moveAct(moves, x, m)
     : begun ? { kind: "join", due: on, title: "Watch along", faces: watchers, line: watchers.length ? `${names(watchers)} ${watchers.length > 1 ? "are" : "is"} in` : "The plays, with the couch’s chat", href: x.hrefs.matchup(m.league, m.id) }
     : (moveAct(moves, x, m) ?? { kind: "matchup", due: false, title: "See the matchup", line: "Both teams, side by side", href: x.hrefs.matchup(m.league, m.id) });
-  // (One that's over and still held: how it went is waiting for me.)
-  const calls = on || moves.length > 0 || near === 0 || near === 1 || (m.moment === "over" && !m.told);
+  // (One that's over and still held: how it went is waiting for me. Not one I may be told, its score on its way.)
+  const calls = on || moves.length > 0 || near === 0 || near === 1 || (m.moment === "over" && !m.told && !m.waiting);
   return {
-    ...base, moves, owes: owesOf(moves, x, m), calls, kind: "team", id: `team:${t.league}:${t.id}`, name: t.name, full: versus(m), league: t.league, leagueName: l?.name ?? "", since: t.since, team: t, match: m, next: nextLine,
+    ...said, calls, full: versus(m), match: m, next: nextLine,
     head, under, act, live: on, lit: calls || watchers.length > 0,
     tag: on ? "On now" : m.moment === "since" ? `Since ${hourOf(m.at)}` : m.moment === "over" ? "Final" : soonTag(m, now),
-    standing: x.standing(t.league), fans: t.fans, watchers,
+    watchers,
   };
 }
 
@@ -353,14 +362,16 @@ function leagueChannel(l: League, s: Sports, moves: Move[], x: SportCtx): League
   const { week, on, since, pre } = gamesOf(l, s, new Set());
   const weekly = l.weeks.length > 0;
   const told = toldOf(l.league, s, new Set(), now);
-  if (!moves.length && (!l.on || !(on.length || since.length || pre.length || told.length))) return null;
+  const coming = !!s.coming?.has(l.league);
+  if (!moves.length && (!l.on || !(on.length || since.length || pre.length || told.length || coming))) return null;
   const watchers = x.here.filter((y) => y.game && s.matches.some((m) => m.id === y.game && m.league === l.league)).map((y) => y.p);
   const soon = pre[0] && dayDiff(pre[0].at, now) === 0;
   const calls = moves.length > 0 || on.length > 0 || !!soon;
   return {
     ...base, moves, owes: owesOf(moves, x, null), calls, kind: "league", id: `league:${l.league}`, name: l.name, full: week ? `${l.name}, ${week}` : l.name, league: l.league, leagueName: l.name, since: null, art: l.art, games: (on.length || told.length ? [...on, ...told.filter((m) => m.moment === "over")] : pre).slice(0, 3), held: on.filter((m) => !m.told && !m.waiting && !m.behind).map((m) => m.id),
-    head: on.length ? `${count(on.length, false)} on now` : pre.length ? cap(toCome(pre, weekly, false, now)) : since.length ? `${count(since.length, false)} started earlier` : told.length ? "All over for now" : (week ?? "In season"),
-    under: on.length && pre.length ? toCome(pre, weekly, true, now) : (week ?? (pre.length > 1 && !pre[0].tbd ? `The first at ${hourOf(pre[0].at)}` : null)),
+    // (A week isn't counted till all of its days are here.)
+    head: on.length ? `${count(on.length, false)} on now` : pre.length && !(coming && weekly) ? cap(toCome(pre, weekly, false, now)) : since.length ? `${count(since.length, false)} started earlier` : told.length ? "All over for now" : (week ?? "In season"),
+    under: coming && weekly ? null : on.length && pre.length ? toCome(pre, weekly, true, now) : (week ?? (pre.length > 1 && !pre[0].tbd ? `The first at ${hourOf(pre[0].at)}` : null)),
     act: moveAct(moves, x, null) ?? { kind: "matchup", due: false, title: "See the games", line: watchers.length ? `${names(watchers)} ${watchers.length > 1 ? "are" : "is"} watching one` : on.length ? "Who’s playing now, and what’s next" : "Who plays who, and when", href: x.hrefs.league(l.league) },
     live: false, lit: calls || watchers.length > 0,
     tag: on.length ? `${on.length} on now` : pre.length ? soonTag({ ...pre[0], tbd: true }, now) : week ?? "In season",
@@ -369,27 +380,29 @@ function leagueChannel(l: League, s: Sports, moves: Move[], x: SportCtx): League
 }
 
 /**
- * My sport's channels, in no order. A team I follow, while it has a game in the days ahead or has just had one; two of mine in one game are
- * one channel. A league I follow, or play in, that no team of mine is in. A move of mine is on the team its game is on, else on my first
+ * My sport's channels, in no order. A team I follow, while it has a game in the days ahead or has just had one, or its league's days are still
+ * on their way (in the playoffs a team with none found is out of them, near enough); two of mine in one game are one channel. A league I follow, or play in, that no team of mine is in. A move of mine is on the team its game is on, else on my first
  * team of its league, else on the league.
  */
 export function sportChannels(s: Sports, x: SportCtx): SportChannel[] {
-  const on: { t: Team; match: Match; next: Match | null }[] = [];
+  const league = (k: string) => s.leagues.find((l) => l.league === k);
+  const on: { t: Team; match: Match | null; next: Match | null }[] = [];
   for (const t of [...s.teams].sort((a, b) => Number(b.first) - Number(a.first))) {
     const g = gameOf(t, s, x.now);
-    if (g && !on.some((o) => o.match.id === g.match.id)) on.push({ t, ...g });
+    const l = league(t.league);
+    const coming = !g && !!l?.on && !l.post && !!s.coming && (s.coming.has(t.league) || s.coming.has(`${t.league}|${t.id}`));
+    if (g ? !on.some((o) => o.match?.id === g.match.id) : coming) on.push({ t, ...(g ?? { match: null, next: null }) });
   }
   const homeOf = (m: Move): string | null => {
     const p = s.plays.get(m.leagueId);
     if (!p) return null;
     const mine = on.filter((o) => o.t.league === p.league);
-    const t = (p.events.length === 1 ? mine.find((o) => o.match.id === p.events[0]) : undefined) ?? mine[0];
-    return t ? `team:${t.t.league}:${t.t.id}` : `league:${p.league}`;
+    const t = (p.events.length === 1 ? mine.find((o) => o.match?.id === p.events[0]) : undefined) ?? mine[0];
+    return t ? teamId(t.t) : `league:${p.league}`;
   };
   const movesOn = (id: string) => x.moves.filter((m) => homeOf(m) === id);
-  const league = (k: string) => s.leagues.find((l) => l.league === k);
   return [
-    ...on.map(({ t, match, next }) => teamChannel(t, league(t.league), match, next, movesOn(`team:${t.league}:${t.id}`), x)),
+    ...on.map(({ t, match, next }) => teamChannel(t, league(t.league), match, next, movesOn(teamId(t)), x)),
     ...s.leagues.filter((l) => !on.some((o) => o.t.league === l.league)).flatMap((l) => leagueChannel(l, s, movesOn(`league:${l.league}`), x) ?? []),
   ];
 }
@@ -399,11 +412,11 @@ export function sportChannels(s: Sports, x: SportCtx): SportChannel[] {
 export function rankOf(c: SportChannel, now: number): number | null {
   if (c.live) return -1;
   if (c.act?.kind === "move") return c.act.at != null ? Math.max(now, c.act.at) : now + DAY;
-  if (c.kind === "team" && c.match.moment === "pre" && dayDiff(c.match.at, now) === 0) return c.match.at - 4 * HOUR;
+  if (c.kind === "team" && c.match?.moment === "pre" && dayDiff(c.match.at, now) === 0) return c.match.at - 4 * HOUR;
   return null;
 }
 /** When it next starts, for a page with nothing up. */
-export const startsAt = (c: SportChannel) => (c.kind === "team" && c.match.moment === "pre" ? c.match.at : null);
+export const startsAt = (c: SportChannel) => (c.kind === "team" && c.match?.moment === "pre" ? c.match.at : null);
 
 // ---------- each league in one line ----------
 
@@ -422,7 +435,7 @@ const toldOf = (league: string, s: Sports, skip: Set<string>, now: number) =>
   s.matches.filter((m) => m.league === league && !skip.has(m.id) && m.told && (m.moment === "on" || now - m.at < runsFor(league) + STILL)).sort((a, b) => Number(a.moment === "over") - Number(b.moment === "over") || a.at - b.at || a.id.localeCompare(b.id));
 
 export function leagueLines(s: Sports, channels: SportChannel[], now: number): LeagueLine[] {
-  const own = new Set(channels.flatMap((c) => (c.kind === "team" ? [c.match.id] : [])));
+  const own = new Set(channels.flatMap((c) => (c.kind === "team" && c.match ? [c.match.id] : [])));
   // A league that is a channel says it there; it has its line while its games are on, for their scores.
   const said = new Set(channels.flatMap((c) => (c.kind === "league" ? [c.league] : [])));
   return s.leagues
@@ -433,6 +446,7 @@ export function leagueLines(s: Sports, channels: SportChannel[], now: number): L
       const line = !l.on
         ? l.back ? `Back ${new Date(`${l.back}T12:00:00`).toLocaleDateString("en-US", { month: "long", day: "numeric" })}` : "Off-season"
         : on.length ? `${on.length} ${alsoOn ? "more " : ""}on now`
+        : s.coming?.has(l.league) ? ""
         : pre.length ? toCome(pre, weekly, more, now)
         : since.length ? `${since.length} ${more ? "more " : ""}started earlier`
         : weekly ? "That’s the week" : "Nothing on for now";

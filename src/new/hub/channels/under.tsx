@@ -2,7 +2,7 @@
 
 // The page under Channels' first view (docs/design-round/hub-channels.md), past each league's line (league-line.tsx): where everyone is on
 // everything, the couch's life (talk.tsx), a new couch's first steps, and the hub's other pages, each with what's in it now. All at once when its reads are in (ui/loaded.tsx): it starts under the fold.
-import { memo, type ReactNode } from "react";
+import { memo, startTransition, useEffect, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { isShow, type Hub } from "@/lib/hub/channels";
 import { dayOf } from "../../clock";
@@ -18,6 +18,15 @@ import { Season } from "./sheets";
 import { Life, type Asking } from "./talk";
 
 export const Under = memo(function Under({ home, couch, hub, h, onWho, asking }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; h: Hub; onWho: (id: string) => void; asking: Asking }) {
+  // Half of all there is to draw, out of sight, and on a first visit the couch's read is still to come: made once the first view's on screen.
+  const [made, setMade] = useState(!!hub || !couch);
+  useEffect(() => {
+    if (made) return;
+    let t: ReturnType<typeof setTimeout>;
+    const f = requestAnimationFrame(() => (t = setTimeout(() => startTransition(() => setMade(true)))));
+    return () => (cancelAnimationFrame(f), clearTimeout(t));
+  }, [made]);
+  if (!made) return <UnderLoading />;
   return (
     <Loaded fallback={<UnderLoading />}>
       {/* The first thing under the row shows its head at the screen's foot, where no league's line does: there's more below. */}

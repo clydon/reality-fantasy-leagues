@@ -40,6 +40,15 @@ A check that signs in several times wants `keep: true` (scripts/dev-test/browser
    before by itself. The server keeps three releases. Caddy holds requests during the few seconds of the restart.
 3. **Checks** the public site: `/welcome` (200) and `/api/me` (401 signed out).
 
+## Caddy's own file
+
+`scripts/server/Caddyfile` isn't in a release: it's put live by itself, only when it changes. `bash scripts/server/caddy.sh` shows what would change
+and whether Caddy takes it; `--go` puts it there, and puts the old one back if the site doesn't answer.
+
+**gameyourshow.com/play** is a folder in the release (`/opt/gys/current/play`, made by `scripts/play/build.js`), handed out by Caddy without the app.
+A rollback takes it back too. A release with no such folder has no such page: the app answers its own 404. [RELEASE-PLAY.md](RELEASE-PLAY.md) says
+how to turn it off alone.
+
 ## When something's wrong
 
 | | |

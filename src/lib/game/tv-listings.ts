@@ -49,9 +49,11 @@ export interface ScheduleShow {
 
 const ZONE = "America/New_York";
 
+// (Kept: making one is half a millisecond, and a page's sports ask for the day many times.)
+let eastern: Intl.DateTimeFormat | null = null;
 /** A day's date where the US networks are (TVmaze's schedule dates are theirs), `n` days on from `now`. */
 export function easternDay(now = new Date(), n = 0): string {
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  const today = (eastern ??= new Intl.DateTimeFormat("en-CA", { timeZone: ZONE, year: "numeric", month: "2-digit", day: "2-digit" })).format(now);
   if (!n) return today;
   return new Date(Date.parse(`${today}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 }

@@ -13,6 +13,7 @@ import type { GameView, WeekProgress } from "@/lib/game/game-view";
 import type { HowItWorks } from "@/lib/game/formats/rulebook-describe";
 import type { SeasonEpisodes, SeasonReveal } from "@/lib/server/season-episodes";
 import type { ArchivedGame, SeasonRecord } from "@/lib/server/season-games";
+import type { FirstSport } from "@/lib/server/sports/first";
 import type { ResultGame, SportPick, SportResult } from "@/lib/server/sports/results";
 import type { SeasonStats } from "@/lib/server/season-stats";
 import type { LeagueTable, PlayerGame } from "@/lib/server/sports/leaders";
@@ -415,8 +416,44 @@ const HOME_KEY = ["new-design", "home"] as const;
 /** The home read, saying the time zone this phone is in (kept so a push says your time: step 15 part 2). */
 const homeUrl = () => `/api/me/home?tz=${encodeURIComponent(phoneTimeZone())}`;
 
+/** What came with the home read for Channels' first paint that no other read of the page's says: the real game each of my sports games is on, and
+ *  whether I hold scores. Used till those reads are in. */
+const FIRST_SPORT = ["new-design", "first-sport"] as const;
+export const useFirstSport = () => useQueryClient().getQueryData<Pick<FirstSport, "on" | "holds">>(FIRST_SPORT);
+
+/**
+ * The home read. On Channels, a phone with none of its sport yet says so, and what the page would ask next comes with the answer
+ * (lib/server/sports/first.ts): each part is put where its own hook looks, so the page goes up on this one read. What the phone has already
+ * stays, and days that weren't all in their time are asked for again behind the page.
+ */
+async function readHome(client: QueryClient, hub: string | null | undefined): Promise<Home> {
+  const has = client.getQueryCache().findAll({ queryKey: ["new-design", "sports-schedule"] }).some((q) => q.queryKey.length > 4 && q.state.data !== undefined);
+  const { first, ...home } = await get<Home & { first?: FirstSport }>(`${homeUrl()}${hub === "channels" && !has ? `&first=${readCouch() ?? 1}` : ""}`);
+  if (first) {
+    const put = (key: unknown[], data: unknown, fresh = true) => {
+      if (client.getQueryData(["new-design", ...key]) === undefined) client.setQueryData(["new-design", ...key], data, fresh ? undefined : { updatedAt: 0 });
+    };
+    put(first.couchId ? ["couch-teams", first.couchId] : ["your-teams"], first.follows);
+    put(["sports-schedule", first.from, first.leagues.join(), first.to], first.week, first.fresh);
+    for (const n of first.nows) put(["league-now", n.league], n);
+    put(["team-pictures"], first.pictures);
+    client.setQueryData(FIRST_SPORT, { on: first.on, holds: first.holds });
+  }
+  return home;
+}
+
 export function useHome() {
-  const q = useQuery({ queryKey: HOME_KEY, queryFn: () => get<Home>(homeUrl()), staleTime: 60_000 });
+  const client = useQueryClient();
+  const me = useMeMaybe();
+  const q = useQuery({
+    queryKey: HOME_KEY,
+    queryFn: () => {
+      // The switch as it was last heard: from a home read (or Settings) since the page opened, else from the page itself.
+      const was = client.getQueryState<Home>(HOME_KEY);
+      return readHome(client, was?.data && was.dataUpdatedAt > performance.timeOrigin ? was.data.user.hub : me?.hub);
+    },
+    staleTime: 60_000,
+  });
   for (const s of q.data?.shows ?? []) noteCalled(s.called);
   return q;
 }
@@ -1481,7 +1518,7 @@ function useStoredCouch(): string | null {
  * before the home is in, and almost always the one the hub opens on. While the home is still coming, its hub, On now and teams are
  * asked for at once, under the keys the hub's sections read, so they wait on one round trip, not two. Once the home is in, nothing.
  */
-export function useEarlyCouchReads(home: Home | undefined) {
+export function useEarlyCouchReads(home: Home | undefined, /** On Channels my teams come with the home read (readHome). */ channels = false) {
   const stored = useStoredCouch();
   const early = home ? null : stored;
   useCouchHub(early);
@@ -1489,7 +1526,7 @@ export function useEarlyCouchReads(home: Home | undefined) {
   // The sports reads the strip's week waits on (the couch's teams, your games), unless this phone knows nothing of yours is a sport
   // (the last home's `sports`, kept as a hint: someone with no sports asks neither).
   const maybeSports = sportsHint() !== false;
-  useCouchTeams(maybeSports ? early : null);
+  useCouchTeams(maybeSports && !channels ? early : null);
   useMySportsGames(!!early && maybeSports);
   const sports = home?.sports;
   useEffect(() => {
@@ -1743,10 +1780,17 @@ export function useAfterTheme() {
   );
 }
 
-/** After choosing which Home you see: the home's copy, so Home is that one the next time it's drawn. */
+/** After choosing which Home you see: the home's copy, so Home is that one the next time it's drawn. `saved`: what Channels opens on is asked for
+ *  there and then, so it's on the phone by the time they're back on Home. */
 export function useAfterHub() {
   const qc = useQueryClient();
-  return useCallback((hub: "channels" | null) => qc.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, user: { ...h.user, hub } } : h)), [qc]);
+  return useCallback(
+    (hub: "channels" | null, saved = false) => {
+      qc.setQueryData<Home>(HOME_KEY, (h) => (h ? { ...h, user: { ...h.user, hub } } : h));
+      if (saved && hub) void qc.fetchQuery({ queryKey: HOME_KEY, queryFn: () => readHome(qc, hub) }).catch(() => {});
+    },
+    [qc]
+  );
 }
 
 export const profileApi = {

@@ -26,9 +26,9 @@ const check = (ok, what, extra = "") => {
   execFileSync("node", [path.join(__dirname, "new-fixture.js"), "up"], { stdio: "inherit" });
   const tonightOf = async (p) => {
     await p.goto(BASE + "/home");
-    await p.waitForTimeout(2000);
-    const u = await p.evaluate(() => [...document.querySelectorAll("a")].map((a) => a.href).find((h) => /\/show\/[^/]+\/tonight/.test(h)));
-    await p.goto(u);
+    // (Its link, however long a slow machine takes to have it.)
+    const link = await p.waitForFunction(() => [...document.querySelectorAll("a")].map((a) => a.href).find((h) => /\/show\/[^/]+\/tonight/.test(h)), null, { timeout: 45000 });
+    await p.goto(await link.jsonValue());
     await p.locator("[data-progress], [data-start-card]").first().waitFor({ timeout: 45000 });
     await p.waitForTimeout(1500);
   };
