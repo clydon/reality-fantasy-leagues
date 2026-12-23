@@ -922,6 +922,8 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     setDealt(true);
     setGame(g);
   };
+  // They've seen every episode there is: a game here plays the season again, and their place goes back with it (start-spec.ts).
+  const rewatch = input.ownPace && !!o.pace && o.pace.here === null;
   /** The front with a game up. */
   const rangeOf = (g: Game) => {
     const pgG = { ...pg, bots: g.bots?.n ?? 0 };
@@ -966,6 +968,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
             id={g.base.id}
             name={say(g.name, input.nouns, true)}
             line={lineOf(g.base)}
+            why={rewatch ? `You’ve watched it all. Start one and your place goes back to ${epOf(input, input.from, "long")}.` : null}
             tells={tellsWho}
             ask={people.length ? askOf(g.spec) : null}
             question={questionOf(g.spec, g.span) || say(g.name, input.nouns, true)}
@@ -1301,7 +1304,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   // Say your own: always in reach under the front.
   const sayField = <SayIt value={typed} onChange={setTyped} onGo={sayIt} tries={[]} fieldRef={sayRef} placeholder="Or type the game you want" label="Say the game you want, and our AI sets it up" />;
   if (level.k === "front") {
-    subtitle = `${input.label} · ${input.ownPace ? `from ${epOf(input, input.from, "long")}, where you are` : `from ${epOf(input, input.from, "long")}`}`;
+    subtitle = `${input.label} · ${input.ownPace ? (rewatch ? `a rewatch, from ${epOf(input, input.from, "long")}` : `from ${epOf(input, input.from, "long")}, where you are`) : `from ${epOf(input, input.from, "long")}`}`;
     body = (
       <div data-gallery-front>
         {home?.user && (
