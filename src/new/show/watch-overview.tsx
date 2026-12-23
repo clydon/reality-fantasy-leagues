@@ -200,7 +200,7 @@ export function GameChips({
     const form = chipForm(g);
     const label = `${g.name}, ${g.life?.line ?? g.lead.line}${ch?.plus ? `, up ${ch.plus.replace(/^\+/, "")} tonight` : ""}`;
     const rise = ch?.plus ? (
-      <small key={ch.key} aria-hidden data-wa-plus className="type-num pointer-events-none absolute right-1 top-0.5 text-[12px] leading-none text-good motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both] [--rise:6px]">
+      <small key={`plus-${ch.key}`} aria-hidden data-wa-plus className="type-num pointer-events-none absolute right-1 top-0.5 text-[12px] leading-none text-good motion-safe:animate-[chat-in_.3s_cubic-bezier(.16,1,.3,1)_both] [--rise:6px]">
         {ch.plus}
       </small>
     ) : null;
