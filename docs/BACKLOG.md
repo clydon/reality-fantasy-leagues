@@ -3239,6 +3239,8 @@ The engine plays each and nobody could press its next move, so no new game is of
 - **754** A new draft at a shake-up that waits for a yes: whoever runs it, or everyone's vote, asked where the change is told (`/api/leagues/[id]/stage-changes` works). [S]
 - **800** Two to four of you sharing one team: the second person joining from the couch (the team's own row, or "Play it with Riley" as they join), never by a typed name. The engine, the marks and
   leaving all work; the way onto a team was the older design's invite by name, which went on December 23 (`POST /api/leagues/[id]/invites` with a `playerId`, and `/api/invites/[id]/accept`, still do it). [M]
+- **801** Starting late in a game that's in stages (the show's next season's rules, a new draft at the merge): `/api/leagues/[id]/late-join` still says which stages you can start in and
+  puts you in, and no screen asks it since December 23. An ordinary late join is on the couch's page, as before. Nobody has done it on production. [S]
 
 ### Sports
 
@@ -4515,7 +4517,22 @@ and 2 hours before its lock, with a unit test on the job's due list. [M · notif
 **24. The wiki read's last leftovers.** Its episode check, the formats' wiki code and the `wikiReview` notice went on 2026-12-23 (branch
 clean-up): everything else a format feeds into came out the same, and rulebook-golden and the unit suite pass. What stays is a cast's
 staging in db/wiki-sync.js (the tapes recorder's) and the names in a stored format's `wiki` data, which nothing reads: they go with the wiki
-tables at step C (45). [S · cleanup]
+tables (802). [S · cleanup]
+
+**802. The database's half of the older design (step C's drops).** The code went on 2026-12-23. What nothing reads now is listed, names only, in
+[DEAD-CODE.md](DEAD-CODE.md), "The database": one migration, in a deploy of its own, after a backup and a rehearsal. With it, rulebooks phase 9 (`show_formats`, `league_rulesets`,
+`season_rule_changes`: the rulebooks still fill from them, so that's code first) and the wiki tables (24). [M · cleanup]
+
+**803. Small things left standing by the older design.** `src/lib/game/commissioner-items.ts` (Home's read carries `backstage` for whoever runs a game, and no screen shows it);
+`markRevealed`'s `jump` (always false now); a waiver claim's shape from before 2026-11 in `waiver-worth.ts`; the desk still clears `explainer_seen_at`. [XS each · cleanup]
+
+**804. Home still fetches 1.9 MB of scripts** (zipped; 6.2 MB unpacked, 44 files), Tonight and a game's page as much (`node scripts/dev-test/page-weight.js`, 2026-12-23,
+after the older design's 117 KB went): on a slow phone and a slow 4G the page's words are up in 1.7 s and it's all there after 17 to 20. Find what a page loads and doesn't
+need until it's tapped (Start a game's gallery, a sport's pages, the engine's formats) and load it then. [M to L · speed]
+
+**805. One season's Episodes makes up new ids for its cast at every read** (`/api/seasons/[id]/episodes`, a season whose people aren't on any game: `out` and `happened`'s faces,
+`c_…`; seen 2026-12-23 comparing two builds, both do it). Nothing shows, but the answer is never the same twice, so a phone draws the page again each time. Give them ids that
+come from the name. [XS]
 
 **36. Remove the test couch's backend.** Nothing has reached it since 2026-10-31. Its route and test-couch.ts went on 2026-12-23 (branch
 clean-up). Left, to come out together: test-players.ts, the engine lab's "your test couch", the desk's test-couch marks and Act as's
@@ -4710,16 +4727,11 @@ lands.
 
 ### When we get there: plan-level calls
 
-- **45. When to remove the classic app (the new design's step C).** Classic still ships: its pages, Settings › "Back to the
-  classic design", and the classic league routes. One of them, `GET /api/leagues/{id}/state`, hands any member the whole league
-  (every result and others' open side-bet guesses), whatever their mark. Waiting on step C: that route, rulebooks phase 9, the
-  wiki tables and What's New's popup. *Recommended: after Survivor 51's finale, in two deploys. First count
-  the accounts still on classic.*
 - **177. S3: Survivor 51 off the built-in reader.** Points come from rulebook v3, but research still reads through the built-in
   Survivor reader (`BUILT_IN_READERS`). *Recommended: switch after the finale, proven on the shadow leagues and golden replays,
   then delete the built-in readers and run Survivor 52 on research alone.*
 - **178. R3: the old type code goes.** `LEAGUE_TYPES` is in 8 files and `getLeagueType` in 53. *Recommended: yes, one
-  engine-lane session scoped to the new app's readers; classic's files keep it until step C.*
+  engine-lane session; classic's own readers went with it on 2026-12-23.*
 - **179. A15: live calls on the episode's clock.** *Sports' calls built 2026-11-30 (Make a game step 5: a call's card in the chat,
   settled from the plays). A show's live calls on the episode's clock are still to do.* *Recommended: the next design round after E3, on the 2026-11-08 answers,
   without a fresh concept session.*
@@ -4850,7 +4862,7 @@ Kept so they aren't lost. Each waits for a reason to pick it up.
   is asked questions from later rule changes (17); a rulebook edit records the whole points block, so a later base fix is undone
   from the edit on (18); re-asking's plate cuts off at 390, and a re-ask during a run misses the new question (19).
 - **21.** Session loop guards: a pid lock so one worktree can't run two loops.
-- **22.** What's New in the new design. Paused by the user since 2026-10-27; classic's popup goes with step C.
+- **22.** What's New in the new design. Paused by the user since 2026-10-27; classic's popup went with it on 2026-12-23.
 - **27.** View as: about 35 server reads (couch chat's moderator, a couch owner's rights) still answer as the admin.
 - **33.** Pick games' sheets over time: a Survival Pool's sheet stepping through episodes as Weekly Lineup's does.
 - **90.** A sport's draft ranked by projections (find a source first; never ChatGPT for stats).
@@ -4935,6 +4947,8 @@ longer depends on the wiki.)
 
 ## Closed since the cleanup
 
+- **45** done (2026-12-23, branch `old-design-out`): the older design is out: its pages, components and routes, `GET /api/leagues/{id}/state` among them. Its addresses
+  forward (docs/RELEASE-OLD-DESIGN-OUT.md). The database's half is 802.
 - **546** done (2026-12-19, the redesign lane, session 5, b20e560c and b75dc590): the matchup's words in Prime Time: a record as
   "6W 4L 1T", the clock as "4:12 left · first quarter", "Each team's chance to win", "Saved in this week's Pick'em", a leader's team
   and "Season yds so far", three names before "+N", the change's toast "Now the Cowboys · Back to the Giants", Watch along's line

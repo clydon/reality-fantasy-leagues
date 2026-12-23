@@ -80,8 +80,6 @@ package is a development one now).
 - **`walks/create-a-game.js`:** PLAN-create-a-game.md's step B6, still open, turns its paths into scenarios on the app.
 - **Row 6a's pieces that are unfinished, not old:** `shared-seats.ts` `seatMoves`, `ours.ts` `copiesReach`, `modules.ts` `leadDesign`, `firstNight` and `ViewId`.
 - **The formats' `research.sentences`** (some 110 lines in five files): only the model read them in the app, but the rulebooks' golden test does.
-- **`--dark` in seventeen checks of the older design:** harmless, and those checks go with it. So does the editor's half of the Overview layout
-  (`use-overview-layout.ts`'s four moves, `PATCH /api/app-settings/overview-layout`), whose screen went in 6b.
 - **A theme in saved bench scenarios** (`presentation.theme`): the documents carry it, so the field stays; there's one to choose.
 - **`inkOf`** (`src/new/games.ts`), as the colour itself: three branches in flight say it (`watch-along-build`, `watch-along`, `guests`). Out once they've merged.
 
@@ -126,41 +124,18 @@ Before is release 5 at 2d4bc28a2:
 
 Inside files the app does use, 970 pieces (8,137 lines) were never reached by the app, 498 of them (4,080 lines) by nothing at all; after it 644 pieces (3,762 lines), 207 of them (501 lines) by nothing at all, nearly all of those the names a type file (`.d.ts`) gives for its own module. The engine itself carries almost none: 46 lines of `state-logic.js`.
 
-## Ask the user: the old design
+## The old design: out since 2026-12-23
 
-**The question: shall we take the old design out for good?** A person can still switch to it (Settings, "Switch to the older design").
+The user's yes, the same day. Branch `old-design-out`, five commits named "Old design out ..." ([RELEASE-OLD-DESIGN-OUT.md](RELEASE-OLD-DESIGN-OUT.md) says
+what anybody would notice, how each part was proved, and what a branch that imports from `src/components` changes). It goes live after release 5.
 
-- **Who uses it.** All three accounts in the December 17 backup are on the new design. Since the site moved to our own server that
-  night, nobody signed in has opened one of its pages: what did were scanners, without an account. Only one signed-in phone shows in
-  that log, though, so count the accounts on production once more before cutting (`user_settings.ui`).
-- **How big it is.** 48 pages, 148 components, 60 API routes only it calls, and 48 library files that fall with them: 304 files, about
-  41,000 lines, a tenth of the app (counted before this clean-up took a few of them). With it: 34 demo and tour photos (374 KB), 23 checks and a fixture (3,055 lines),
-  `db/link-season-cast.js` (348), one package, and the empty Preview system (`src/new/preview.ts`, `ui/preview.tsx`, `fixtures/index.ts`,
-  `check-preview.js`, 174 lines), which PLAN-new-design.md:4359 keeps until this day.
-- **What it costs while it stays.** Every page of the new design downloads its shell too: 87 KB zipped of the 544 KB the root layout
-  loads. Every notification carries two addresses, an old page's and a new one's. `GET /api/leagues/[leagueId]/state` hands any member the
-  whole league, whatever they've watched (BACKLOG 45). "Reset all data" in its League Settings wipes a game with no undo and nothing
-  in the desk's History (the audit's O30).
-- **What was agreed.** BACKLOG 45: after Survivor 51's finale, which was December 16, in two deploys, after counting who's still on it.
-
-**What the new design still takes from it:** `motion.tsx`, `motion-features.ts`, `ui/caption-plate.tsx`, `ui/use-sheet-swipe.ts`,
-`waivers/waivers-words.ts` and `landing/showcase.json` (490 lines: they move to `src/new`; the last goes with BACKLOG 691). The root
-layout also uses `no-link-menu.tsx`, `phone-back.tsx` (half of it is the old design's), `query-provider.tsx` and
-`service-worker-registrar.tsx`. From `src/lib/api.ts`: `me`, `stopImpersonating`, `setMySettings`, the two push-subscription calls and
-`phoneTimeZone`.
-
-| Old page with no new one | What the new design would need |
-|---|---|
-| `/reset-password`: where the "forgot your password" email leads, today, for everyone | One new page: the only thing to build |
-| `/` signed out: the old landing | Nothing: release 5 has the new front page |
-| `/setup/backup`: save a game to a file, load one, reset a game | Nothing: the server's backups, and the desk's Delete and Restore |
-| `/setup/linked`: two games sharing one chat and one reveal | Nothing: a couch does that |
-| `/setup/cast`: a game's own cast | Nothing: the season's cast is the desk's |
-| Invite someone by name; the pending invites on `/dashboard` (3 waiting, none since October 12) | Nothing: the couch's link |
-| Side-bet settings; the practice tours, the commissioner's tour and the demo season; the What's New popup | Nothing: dropped, or replaced by the first-time tour |
-
-Every other page (episodes, reveal, lineup, pick, waivers, scoreboard, chat, research, team, draft, the rest of setup, account, sign-in)
-has its twin.
+- **Its addresses forward** (`src/lib/old-addresses.ts`, `src/app/was`); a tab left open since before is brought along by the service worker, and a gone
+  route says to reload (`src/app/api/[...gone]`).
+- **What the app borrowed moved**: motion, the caption plate, the sheet's swipe to `src/new/ui`; the four things the root layout mounts to `src/new/app`;
+  the waivers' words to `src/lib/game/waiver-sentences.ts`; the front page's scene to `src/new/welcome/showcase.json`.
+- **Kept, with nobody asking for them yet:** `/api/leagues/[id]/invites` and `/api/invites/[id]/accept` (the one way onto a shared team: BACKLOG 800), and
+  `/api/leagues/[id]/late-join` (starting late in a game that's in stages: BACKLOG 801).
+- **Standing until release 5 joins it:** `/forgot-password`, `/reset-password` and `src/components/auth` (three files), which its own password page replaces.
 
 ## Keep, and why
 
@@ -182,15 +157,14 @@ Looked dead, isn't, or isn't yet.
 | The old bench page (`/__atlas/bench`), the core game catalog, the coverage ledger | Tests and recipes read them; BACKLOG 151 and 174 |
 | `public/art/generated` | docs/VISUAL-ASSETS.md: old versions are kept |
 | Episode research on a paid AI: Claude, Gemini and Grok (58 pieces of `db/episode-research.js`, 762 lines, and `@anthropic-ai/sdk`) | Decided 2026-12-23: PLAN-monetization.md's paid automation may well run on those keys. Reached only by typing its command today, and no route may call it |
-| The two landings from before the front page (`src/components/landing/`, `src/new/welcome/landing.tsx`, `welcome.css`: some 2,200 lines) | BACKLOG 691 on release 5: out once the user has chosen. Keep `public/landing/` then: the fixtures' faces come from it |
+| The landing from before the front page (`src/new/welcome/landing.tsx`, `showcase.json`, `welcome.css`) | It's what gameyourshow.com shows a stranger while the front page is off. BACKLOG 691: out once the user has chosen. Keep `public/landing/` then: the fixtures' faces come from it. `dead-code.js` calls it a lab (`/welcome/old`): it isn't |
 | The first-time tour (`src/new/tour`) | BACKLOG 692 on release 5: the user's, after a month in which nobody asks for it |
 | `public/photos` | Used today, some of it by rows in the database |
 
 **Checks that are out of date but walk something real.** They fail for a reason, so they're work, not litter: `check-new-hub.js`,
 `check-new-watch-along.js`, `check-sport-week.js` (its This week half is gone, a team's schedule and a series aren't),
 `check-start-a-game.js`, `check-made-games.js`, `wizard-coverage.js`, `check-new-sharing.js`, `check-keep-up.js`, `check-new-guide.js`,
-`check-sports-live-points.js`, `check-own-pace-live.js`, `story-sports-scope.js`, and `check-waivers-ui.js` (the old design's: it goes
-with it).
+`check-sports-live-points.js`, `check-own-pace-live.js`, `story-sports-scope.js`.
 
 ## Alive and broken
 
@@ -207,7 +181,7 @@ with it).
    page is live, it's the last old page somebody new can land on.
 4. **Two tables are filled and shown nowhere:** `ai_brief_fetches` (a row each time an Ask-AI link is read) and `seat_moves` (who made a
    shared team's last move).
-5. **`GET /api/leagues/[leagueId]/state`** gives any member every result, spoilers included (known: BACKLOG 45; goes with the old design).
+5. ~~`GET /api/leagues/[leagueId]/state` gives any member every result, spoilers included.~~ Gone with the old design.
 6. ~~BACKLOG 120 would delete a living file.~~ Put right (4d).
 
 ## The database, names only
@@ -219,8 +193,10 @@ Nobody drops a column in this work; each would be a migration of its own, after 
 - **Filled, never read:** `ai_brief_fetches`, `seat_moves`.
 - **Free since this clean-up:** `sports_suggestion_dismissals` (8) and `episode_text_chunks` (4f; clearing an episode still deletes its rows). `test_couches` and
   `test_players` (4e) once the small guards that ask "is this a test player?" go (BACKLOG 36).
-- **Free with the old design:** `demo_seasons`, `episode_team_notes`, `league_invites`; columns `user_settings.ui`,
-  `user_settings.whats_new_seen`, `league_memberships.results_seen_through`.
+- **Free since the old design went:** `demo_seasons`, `episode_team_notes`; columns `user_settings.ui`, `user_settings.whats_new_seen`,
+  `show_seasons.cast_created_by_league`. **Not free, though this list once said so:** `league_invites` (the two kept
+  routes, and the desk moves a seat's with it) and `league_memberships.results_seen_through` (the cards, the push jobs, Members and the desk still read it, and every
+  reveal writes it beside `show_follows`). `league_memberships.explainer_seen_at` is still written by the desk and joining, and read by no screen.
 - **Columns nothing reads:** `show_seasons.wiki_page_title`, `auto_research`, `auto_research_since`, `research_weekday`,
   `research_time`, `research_model`, `research_delay_hours`, `wiki_url`; `shows.cast_section_heading`;
   `user_settings.theme`, `user_settings.share_ratings`.
@@ -230,8 +206,9 @@ Nobody drops a column in this work; each would be a migration of its own, after 
 Not touched. In docs/ (not docs/archive/), and already saying "Superseded" at their top: LAYOUT-MAP, ADDING-A-SHOW-FORMAT,
 OWN-PACE-UI-INVENTORY, PROMPT-stat-research, RESEARCH-extractable-stats, custom-gpt, the 17 plans under PLANS.md's "Superseded",
 show-soul-review/, own-pace-review/, show-overview-review/. Partly gone: GAMEPLAY-BENCH (the old bench), CORE-GAME-CATALOG (and its
-JSON), GAMEPLAY-COVERAGE (its ledger). Outside docs/: README.md is mostly the old design's history, and AGENTS.md's
-"UI/UX review direction" still points at November's rounds (3): the user's file, so it's theirs to change.
+JSON), GAMEPLAY-COVERAGE (its ledger). Outside docs/: AGENTS.md's
+"UI/UX review direction" still points at November's rounds (3): the user's file, so it's theirs to change. (README.md is a new page since
+2026-12-23; the old one is archive/README-until-2026-12-23.md.)
 
 ## The next one
 

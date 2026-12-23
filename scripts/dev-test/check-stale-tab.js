@@ -4,7 +4,7 @@
 //
 //   node scripts/dev-test/check-stale-tab.js --db=restore_<name> --before=3136 --after=3036 [--at=3140] [--shots=<dir>]
 //
-// For somebody on several games there: the older design's Overview, an episode and a chat, and the app's Home and a game's page. For each: left
+// For somebody on several games there: the older design's scoreboard, an episode and a chat, and the app's Home and a game's page. For each: left
 // alone after the release (the older design's asks for its game every 15 seconds, which the new service worker answers by loading the page
 // again); a link tapped instead of waiting; and a gone route asked straight, which says to reload. A browser looks for a new service worker at
 // most a day after the last look, or on a push or a fresh page; here it's told to look (registration.update()).
@@ -82,19 +82,19 @@ const proxy = http.createServer((req, res) => {
     /** Drawn, by the new build, with nothing gone wrong. */
     async function fine(b, name, want) {
       await b.page.waitForLoadState("load").catch(() => {});
+      await b.page.waitForFunction(() => document.body.innerText.trim().length > 90, null, { timeout: 25000 }).catch(() => {});
       await b.quiet(600, 20000);
-      await b.page.waitForTimeout(800);
       if (SHOTS) await b.page.screenshot({ path: path.join(SHOTS, `${name.replace(/\W+/g, "-")}.png`) });
       const at = short(b.page.url());
       const words = await b.page.evaluate(() => document.body.innerText);
       const lost = /isn't here|not found|could not be found|application error|Request failed/i.test(words);
-      say(want.test(at) && words.length > 60 && !lost, `${name}: ${at}${lost ? `, saying ${JSON.stringify(words.slice(0, 120))}` : ""}`);
+      say(want.test(at) && words.trim().length > 90 && !lost, `${name}: ${at}${lost ? `, saying ${JSON.stringify(words.slice(0, 120))}` : ""}`);
     }
     const told = (page) => page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()).then(() => 1));
 
     // The older design's pages, left alone.
     for (const [name, address, want] of [
-      ["its Overview, left open", `/?league=${game.id}`, /^\/show\/#\/game\/#/],
+      ["its scoreboard, left open", `/scoreboard?league=${game.id}`, /^\/show\/#\/game\/#/],
       ["its Episode 2, left open", `/episodes/2?league=${game.id}`, /^\/show\/#\/episodes/],
       ["its chat, left open", `/chat?league=${game.id}`, /^\/show\/#\/chat/],
     ]) {
@@ -108,12 +108,10 @@ const proxy = http.createServer((req, res) => {
 
     // The older design's, a link tapped before anything told it (its service worker is the old one still).
     {
-      const b = await left(`/?league=${game.id}`);
-      const link = b.page.locator('a[href^="/episodes"]:visible, a[href^="/scoreboard"]:visible, a[href^="/chat"]:visible').first();
-      const to = await link.getAttribute("href", { timeout: 10000 });
-      await link.click({ timeout: 10000 });
+      const b = await left(`/scoreboard?league=${game.id}`);
+      await b.page.getByText("Episodes", { exact: true }).locator("visible=true").last().click({ timeout: 10000 });
       await b.page.waitForURL((u) => /^\/(show|home)/.test(u.pathname), { timeout: 20000 }).catch(() => {});
-      await fine(b, `its Overview, its link to ${short(to)} tapped`, /^\/(show\/#\/|home)/);
+      await fine(b, `its scoreboard, then its Episodes tapped`, /^\/(show\/#\/episodes|home)/);
       await b.close();
     }
 

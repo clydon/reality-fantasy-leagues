@@ -4562,6 +4562,9 @@ runs or is stored on the server (HOSTING.md: the reminder ask's cached read of y
 
 ## Step C: cutover
 
+> **Done in code on 2026-12-23** (branch `old-design-out`, [RELEASE-OLD-DESIGN-OUT.md](RELEASE-OLD-DESIGN-OUT.md)); the contract migrations and phase 9 are BACKLOG 802.
+> `results_seen_through` turned out to be read still, by the cards and the push jobs.
+
 - `ui='new'` for everyone; classic routes and components removed (the shell `auth-gate.tsx`, the league
   pages under `src/app/` that the new routes replaced, `league-strip`, `action-bar`, and so on: list them
   from the import graph, not memory).

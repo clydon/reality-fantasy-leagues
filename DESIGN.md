@@ -82,8 +82,8 @@ components:
 
 <!-- Scope. Night (`:root, .dark` in src/app/globals.css) is Prime Time: the one look. Light mode ("Studio") was retired by the user on
      2026-12-23: dark only, never design or check in light. Component tokens above reference Night.
-     Prime Time is drawn in the new design (src/app/(new), src/new); classic screens
-     (src/components) share the tokens but keep Lower Third's shapes until they are retired. Chosen by the user on 2026-12-19
+     Prime Time is the whole app (src/app/(new), src/new); the older design, which kept Lower Third's shapes, went on 2026-12-23. Chosen by the
+     user on 2026-12-19
      (docs/design-round/decisions.md, "The look round"; the shape: docs/design-round/look-round-shape.md, A). -->
 
 ## Overview

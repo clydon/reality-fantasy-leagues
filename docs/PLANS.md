@@ -29,7 +29,7 @@ The small and medium work is in [BACKLOG.md](BACKLOG.md); what's live and in fli
    `sports-playoffs` (2.7, 2.8) is merged (1484417a, 2026-11-21).
 7. **Design rounds from the explorer's Designs needed:** answers that settle (BACKLOG 139), waivers (140), then a game in
    stages (141, after `preview` merges).
-8. **After the finale:** remove the classic app (step C, BACKLOG 45), then S3 (177) and R3 (178).
+8. ~~After the finale: remove the classic app (step C, BACKLOG 45)~~ done 2026-12-23 (branch `old-design-out`; its database half is 802); then S3 (177) and R3 (178).
 9. **A15, live calls on the episode's clock** (BACKLOG 179), then the watch-along round (built and live 2026-12-04:
    [PLAN-watch-along-split.md](PLAN-watch-along-split.md)).
 10. **The design round's step 11 and the rest of 12:** the story-show flavor (once a story show can be added and played), then
@@ -85,8 +85,8 @@ The gameplay explorer's own steps run alongside, when a step above needs them (t
 | Plan | What's left |
 |---|---|
 | [PLAN-start-a-game-gpt.md](PLAN-start-a-game-gpt.md) | Its "Where this plan stands" table: A15 (179), R3 (178), S3 (177), C8 (next), C9 (172), L9's IR, FAAB, trades and other sports' slots. |
-| [PLAN-new-design.md](PLAN-new-design.md) | Step C, removing the classic app (BACKLOG 45). Everything else is live. |
-| [PLAN-rulebooks-implementation.md](PLAN-rulebooks-implementation.md) | Phase 9 (retiring show_formats, league_rulesets and season_rule_changes), with step C. |
+| [PLAN-new-design.md](PLAN-new-design.md) | Step C's database half (BACKLOG 802). The classic app itself is out (2026-12-23); everything else is live. |
+| [PLAN-rulebooks-implementation.md](PLAN-rulebooks-implementation.md) | Phase 9 (retiring show_formats, league_rulesets and season_rule_changes): BACKLOG 802. |
 | [PLAN-researched-survivor.md](PLAN-researched-survivor.md) | S3: Survivor 51 off the built-in reader (BACKLOG 177). |
 | [PLAN-cast-properties.md](PLAN-cast-properties.md) | Chunk 7 (the redo plan's E3), and BACKLOG 132 and 138. |
 
