@@ -1020,7 +1020,7 @@
   },
   "src/new/sports/fan-call.tsx": {
     "design-system/no-hand-typed-size": {
-      "count": 1
+      "count": 2
     },
     "design-system/waited-write": {
       "count": 5
@@ -1153,14 +1153,6 @@
   "src/new/sports/results.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 2
-    }
-  },
-  "src/new/sports/rivalry.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 5
-    },
-    "design-system/waited-write": {
-      "count": 5
     }
   },
   "src/new/sports/scorebug.tsx": {

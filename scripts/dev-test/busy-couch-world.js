@@ -67,9 +67,10 @@ async function up(pool, o = {}) {
   await start("alex", "squaresCG", { team: C, games: [CG], game: "squares", another: true });
   // A fourth matchup of his to come (Bears at Lions), past the front page's three cards.
   await start("alex", "pickemBL", { team: B, games: [BL], game: "pickem", another: true });
-  // A rivalry: jordan's Giants at alex's Eagles next week (rivalry.ts; sides public).
-  const riv = await (await w.call("jordan")).call("POST", `/api/sports/rivalry?couch=${w.couch}`, { league: FB, event: GE, team: G, side: G });
-  if (riv.status !== 200) console.warn(`(the rivalry didn't start: ${riv.status} ${JSON.stringify(riv.body).slice(0, 200)})`);
+  // A rivalry: jordan's Giants at alex's Eagles next week (src/lib/sports/rivalry.ts; sides public), his side picked.
+  const riv = await start("jordan", "rivalry", { team: G, games: [GE], game: "rivalry", only: true });
+  const side = await (await w.call("jordan")).call("POST", `/api/seasons/${riv.seasonId}/answers?league=${riv.leagueId}`, { episode: riv.from, answers: { winner: G } });
+  if (side.status !== 200) console.warn(`(the rivalry's side didn't take: ${side.status} ${JSON.stringify(side.body).slice(0, 200)})`);
   // Words in the games' chats and the couch's: what a game night's feed fills with.
   const say = async (who, leagueId, text) => {
     const r = await (await w.call(who)).call("POST", `/api/leagues/${leagueId}/chat`, { text });

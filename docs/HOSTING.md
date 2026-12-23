@@ -616,11 +616,8 @@ the same unofficial host):
   summary call a game, once: Last 4 weeks of the NFL is ~64 calls the first time anyone opens it, Last 30 days of the NBA ~210
   (four runs of 60, the phone asking again meanwhile). Nothing polled.
 
-**Rivalries (docs/PLAN-sports-couch.md C1, 2026-11-22, merged and live 2026-11-23)** ask ESPN nothing new. One read of ours, `GET
-/api/sports/rivalry?couch=&league=` (the couch's rivalry games in the league from ten days back to two weeks on and their picks: two
-small queries, a few rows; never edge-kept, it's the couch's), once when This week opens and after a pick. A pick (`POST`) is one
-answer written, and the first tap on a meeting also starts its game on the team's season (Play the next game's path: the team's
-schedule, cached as it is). A fan's first call sends the other fan one push (the invite kind). No migration.
+**Rivalries (docs/PLAN-sports-couch.md C1)** ask nothing any more: the card and its read (`/api/sports/rivalry`) went on 2026-12-23, unseen
+since the league page's redesign.
 
 **A fan's call and I'm watching (docs/PLAN-sports-couch.md C2, 2026-11-22, merged and live 2026-11-23)** ask ESPN nothing new. `GET
 /api/sports/calls?couch=&league=&teams=` (the couch's call and rivalry games this season and their winner picks: two small queries; the

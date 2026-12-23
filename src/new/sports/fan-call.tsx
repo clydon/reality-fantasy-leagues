@@ -18,7 +18,6 @@ import { Avatar } from "../ui/bars";
 import { TeamMark } from "./parts";
 import { clockOf, dayOf, useGameScore } from "./scores";
 import { openSports } from "./sheets";
-import { FaceStack } from "./rivalry";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import type { Fan } from "@/lib/sports/couch-table";
 import { backingOf, callTicks, callsRecord, couchOnCalls, record3Words, type CallPick, type CallTick, type Record3 } from "@/lib/sports/fan-call";
@@ -26,6 +25,20 @@ import type { Team } from "../screens/league-page";
 import { startWord } from "@/lib/sports/make-game";
 
 export { useCallGames };
+
+/** One side's faces, four then a count (the backing line and the watchers). */
+function FaceStack({ xs, right, size = 22, max = 4 }: { xs: { userId: string; name: string }[]; right?: boolean; size?: number; max?: number }) {
+  return (
+    <span className={`flex items-center ${right ? "flex-row-reverse" : ""}`}>
+      {xs.slice(0, max).map((x, i) => (
+        <span key={x.userId} className={`relative rounded-[3px] ${i ? (right ? "-mr-1.5" : "-ml-1.5") : ""}`} style={{ boxShadow: "0 0 0 2px var(--card)" }}>
+          <Avatar id={x.userId} name={x.name} size={size} />
+        </span>
+      ))}
+      {xs.length > max && <span className={`text-[12px] font-semibold text-muted-foreground ${right ? "mr-1.5" : "ml-1.5"}`}>+{xs.length - max}</span>}
+    </span>
+  );
+}
 
 /** A team as a row draws it. */
 export type TeamLite = { id: string; short: string; abbreviation: string | null; color: string | null };
