@@ -23,6 +23,7 @@ import {
   Users,
   Vote,
 } from "lucide-react";
+import { foldNotes } from "@/lib/sports/bell-fold";
 import { notesApi, useAfterNotesRead, useHome, useNotes, type Note } from "../data";
 import { useNav } from "../nav";
 import { turnOn, useReach } from "../show/remind";
@@ -79,28 +80,6 @@ function ago(iso: string, now: number) {
   return new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
-/**
- * The band's rows, a sports game's held ends on one matchup folded into one (lane 6 part 12: sam's bell said "Eagles at Jets is over ·
- * Your pick's result is waiting" four times, one a question): "Eagles at Jets is over · 4 results hidden", opening the newest.
- */
-function folded(notes: Note[]): Note[] {
-  const out: Note[] = [];
-  const at = new Map<string, number>();
-  for (const n of notes) {
-    const key = n.held && n.type === "sportsFinal" ? `${n.title}|${n.body}` : null;
-    const i = key ? at.get(key) : undefined;
-    if (i === undefined) {
-      if (key) at.set(key, out.length);
-      out.push(n);
-      continue;
-    }
-    const was = out[i] as Note & { folded?: number };
-    const count = (was.folded ?? 1) + 1;
-    out[i] = { ...was, folded: count, body: `${count} results hidden`, unread: was.unread || n.unread } as Note;
-  }
-  return out;
-}
-
 function NoteRow({ note, now, fresh, onOpen }: { note: Note; now: number; fresh: boolean; onOpen: () => void }) {
   // A held result says nothing of how it went: the eye shut, never the finish flag (part 11's check: one flag for right, wrong and held).
   const Icon = note.held ? EyeOff : (ICONS[note.type] ?? (note.link.includes("plan") ? CalendarClock : Bell));
@@ -130,7 +109,8 @@ function Band({ label, notes, now, fresh, onGo }: { label: string; notes: Note[]
   return (
     <section data-notes-band={fresh ? "new" : "earlier"} className="[&+&]:mt-5">
       <h3 className="type-caption mb-0.5 text-detail tracking-[0.06em] text-muted-foreground">{label}</h3>
-      {folded(notes).map((n) => (
+      {/* A sports game's held ends on one matchup are one row (sports/bell-fold.ts). */}
+      {foldNotes(notes).map((n) => (
         <NoteRow key={n.id} note={n} now={now} fresh={fresh} onOpen={() => onGo(n.link)} />
       ))}
     </section>
