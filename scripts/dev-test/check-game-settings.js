@@ -183,7 +183,8 @@ async function main() {
       const archived = async () => (await pool.query("SELECT count(*)::int AS n FROM leagues WHERE slug LIKE 'zt-nd-short-%' AND (state->'settings'->>'archivedAt') IS NOT NULL")).rows[0].n;
       check((await archived()) === 57, "busy · every finished game archived, at once");
       await undo(p);
-      for (let i = 0; i < 40 && (await archived()) > 0; i++) await p.waitForTimeout(500);
+      // One game at a time, each settled again: 28 seconds for the 57 on a busy PC (BACKLOG 688).
+      for (let i = 0; i < 180 && (await archived()) > 0; i++) await p.waitForTimeout(500);
       check((await archived()) === 0, "busy · the toast's Undo brings them all back");
       check(!(await wide(p)), "busy · the list fits the screen");
     });

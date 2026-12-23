@@ -142,9 +142,9 @@ check-new-draft.js (Backstage's Start the draft jobs), check-new-backstage.js (t
 check-sports-couch.js (six), check-episode-lock.js (Include Episode 6), check-face-first-paint.js (its game page, six), check-sheet-back.js (one), check-drill-doors.js (seven doors on the game page and an episode); redesign-map-walk.js's route u and story-settings.js still tap the gear. Most are a selector
 gone from the app; none has been looked into. With 665. [S each · tooling]
 
-**688. Undo after Archive all may not bring the games back** (2026-12-23). check-game-settings.js archives 57 finished games and taps Undo on the toast:
-20 seconds on they're still archived. The same on 43f750d68, before this round. Not looked into: it may be the app, since every other Undo in
-that check now works. [S · look first]
+**688. Undo after Archive all is slow on a couch with dozens of games** (2026-12-23). Looked into: it brings every one back. It does them one at a time, each
+settled again: 57 took 28 seconds on a busy PC (archiving them, 13), and check-game-settings.js stopped looking after 20; it waits 90 now. Nothing on the
+screen says it's working meanwhile. Few couches have more than a handful finished. [S · say it's under way]
 
 **680. The live test of 12-22: what it left** (story https://claude.ai/artifact/7cP1tzxEKYFGS5PaJpjByX; the night's note is under 590). In order:
 1. **Pick a few can't be won by picking well:** it asks who has the most and takes three names, so at most one can be right (ties aside), and both games

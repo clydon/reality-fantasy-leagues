@@ -139,9 +139,9 @@ export function TopBar({ me, bell, couch, onStart }: { me: { id: string; name: s
   return (
     <header className="flex items-center justify-between px-4 pb-1 pt-[calc(14px+env(safe-area-inset-top,0px))]">
       {couch ? (
-        <div className="min-w-0">
-          {/* On a phone the wordmark steps down so the bar's Games never meets it (piece 3). */}
-          <div className="origin-left max-[419px]:scale-[0.84]">
+        <div className="mr-2 min-w-0">
+          {/* On a phone the wordmark steps down so the bar's Games never meets it (piece 3), and again on the narrowest (check-home-bar.js). */}
+          <div className="origin-left max-[419px]:scale-[0.84] max-[339px]:scale-[0.7]">
             <Wordmark />
           </div>
           {/* A place, not a headline: muted, small, its tap target the full 44 px (the hub's Up next stays the first thing seen). */}
@@ -150,14 +150,16 @@ export function TopBar({ me, bell, couch, onStart }: { me: { id: string; name: s
             data-hub-couch={couch.name}
             onClick={couch.onClick}
             aria-label={`${couch.name}: your couches`}
-            className="relative -mb-1 flex h-7 max-w-[210px] items-center gap-0.5 text-detail font-semibold text-muted-foreground before:absolute before:inset-x-0 before:-inset-y-2 before:content-['']"
+            className="relative -mb-1 flex h-7 max-w-[min(210px,100%)] items-center gap-0.5 text-detail font-semibold text-muted-foreground before:absolute before:inset-x-0 before:-inset-y-2 before:content-['']"
           >
             <span className="truncate">{couch.name}</span>
             <ChevronDown className="size-4 flex-none" aria-hidden />
           </button>
         </div>
       ) : (
-        <Wordmark />
+        <div className="mr-2 min-w-0 origin-left max-[374px]:scale-[0.84] max-[339px]:scale-[0.7]">
+          <Wordmark />
+        </div>
       )}
       <div className="flex flex-none items-center">
         {/* Round e3y (BACKLOG 474: "you just randomly look up at the tv and want an easy way into a casual game"): one tap from opening
