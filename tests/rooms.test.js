@@ -21,6 +21,13 @@ function room({ mode = "live", host = "Sam", ip = "home" } = {}) {
   const make = () => new Room({ send: (id, t) => r.ends.get(id)?.hear(t), close: (id, code) => r.ends.get(id)?.shut(code), random: Math.random });
   r.room = make();
   r.room.s = Room.fresh({ code: "KQRM", game: { event: "401873137", league: "football/nfl", mode, starts: r.now, teams: [["Broncos", ""], ["Raiders", ""]] }, key: "sam".padEnd(24, "x"), now: r.now });
+  // What's written down is what there is: a room that's slept is made again from its own notes and nothing else (rooms/src/worker.ts send).
+  const kept = structuredClone(r.room.s);
+  r.keep = () => {
+    for (const p of r.room.dirty) kept[p] = structuredClone(r.room.s[p]);
+    r.room.dirty.clear();
+    assert.deepEqual(kept, r.room.s, "all of it's kept");
+  };
   r.run = (ms = 0) => {
     for (const end = r.now + ms; ; ) {
       const next = r.room.nextAt();
@@ -28,6 +35,7 @@ function room({ mode = "live", host = "Sam", ip = "home" } = {}) {
       r.now = Math.max(r.now, next);
       r.room.tick(r.now);
       r.room.flush(r.now);
+      r.keep();
       if (r.room.nextAt() <= r.now) break;
     }
     r.now = Math.max(r.now, r.now + 0);
@@ -39,6 +47,7 @@ function room({ mode = "live", host = "Sam", ip = "home" } = {}) {
     r.now = end;
     r.room.tick(r.now);
     r.room.flush(r.now);
+    r.keep();
   };
   r.phone = (name, o = {}) => {
     const p = { name, key: (o.key ?? `${name}${r.n}`).toLowerCase().padEnd(24, "x"), ip: o.ip ?? `ip${++r.n}`, s: NOTHING, got: [], no: null, closed: null };
@@ -62,9 +71,10 @@ function room({ mode = "live", host = "Sam", ip = "home" } = {}) {
       p.no = null;
       r.room.message(p.id, typeof m === "string" ? m : JSON.stringify(m), r.now);
       r.room.flush(r.now);
+      r.keep();
       return p;
     };
-    p.drop = () => (r.ends.delete(p.id), r.room.gone(p.id, r.now), r.room.flush(r.now), p);
+    p.drop = () => (r.ends.delete(p.id), r.room.gone(p.id, r.now), r.room.flush(r.now), r.keep(), p);
     Object.defineProperty(p, "me", { get: () => p.s.me });
     return p.join(o.join);
   };

@@ -71,6 +71,9 @@ const say = (what) => console.log(what);
     await wait(16_000);
     for (const p of [sam, mo]) p.send({ k: "q", body: body("p1") });
     ok(await mo.until((s) => s.calls.length === 1), "it wakes with everybody still in it");
+    const late = await new Phone(r, { ip: "10.0.0.9", name: "Late" }).join(code);
+    ok(new Set([late, sam, mo].map((p) => p.s.me)).size === 3 && late.s.meta.host === sam.s.me && late.s.who.length === 3, "somebody who comes in after it's slept is somebody new, and not the host");
+    late.send({ k: "leave" });
     mo.send({ k: "a", q: "p1", a: "yes", b: 40 });
     // The clock by itself: nothing's sent till it shuts.
     ok(await sam.until((s) => s.calls[0].shut, 27_500), "and shuts the question by its own clock, with nobody saying anything");

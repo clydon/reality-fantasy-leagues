@@ -52,6 +52,13 @@ function night({ mode, starts = 0, now: from }) {
     n.room.flush(n.now);
   };
   n.play = (p, facts, averages, behind = 0) => (p.game = new Together({ facts, averages, link: p, mine: { answers: {}, told: [], behind }, mode, now: n.now + p.skew }));
+  // What's written down is what there is: a room that's slept is made again from it.
+  const kept = structuredClone(n.room.s);
+  n.keep = () => {
+    for (const p of n.room.dirty) kept[p] = structuredClone(n.room.s[p]);
+    n.room.dirty.clear();
+    assert.deepEqual(kept, n.room.s, "all of it's kept");
+  };
   /** On by `ms`, `step` at a time. */
   n.run = (ms, each, step = 100) => {
     for (const end = n.now + ms; n.now < end; ) {
@@ -60,7 +67,8 @@ function night({ mode, starts = 0, now: from }) {
       n.room.flush(n.now);
       for (const p of n.phones) p.game?.tick(n.now + p.skew);
       n.room.flush(n.now);
-      if (each?.() === false) return;
+      if (n.room.dirty.size) n.keep();
+      if (each?.() === false) return n.keep();
     }
   };
   return n;

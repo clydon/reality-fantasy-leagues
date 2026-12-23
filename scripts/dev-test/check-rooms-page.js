@@ -43,7 +43,7 @@ const text = (p, sel) => p.locator(sel).first().innerText({ timeout: 5_000 }).ca
 const shot = async (p, name) => SHOTS && (await wait(500), await p.screenshot({ path: path.join(SHOTS, `${name}.png`) }));
 
 /** The page on a phone of its own, with an ESPN that answers what it's told to. */
-async function phone(T, { width = 390, height = 844, at = "/play", name = "Theo", espn = null, ip = null } = {}) {
+async function phone(T, { width = 390, height = 844, at = "/play", name = "Theo", espn = null, ip = null, pics = false } = {}) {
   const o = await browser({ width, height });
   const p = o.page;
   const e = { answer: espn, asked: 0 };
@@ -52,7 +52,7 @@ async function phone(T, { width = 390, height = 844, at = "/play", name = "Theo"
     const a = e.answer?.(new URL(route.request().url()));
     return a ? route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "content-type": "application/json" }, body: JSON.stringify(a) }) : route.abort();
   });
-  await p.context().route(/a\.espncdn\.com/, (route) => route.fulfill({ status: 404, body: "" }));
+  if (!pics) await p.context().route(/a\.espncdn\.com/, (route) => route.fulfill({ status: 404, body: "" }));
   // Its own connection, as the rooms would see it.
   if (ip) await p.addInitScript((ip) => {
     const [F, W] = [window.fetch, window.WebSocket];
@@ -703,7 +703,8 @@ RUN.sizes = async (T) => {
   }
 };
 
-(async () => {
+/** The built page and this PC's rooms, for the checks here and for rooms-shots.js. */
+async function stage() {
   const dir = path.resolve(arg("dir", path.join(ROOT, ".play")));
   if (!/data-rooms="http:\/\/localhost/.test(fs.readFileSync(path.join(dir, "rooms.html"), "utf8").slice(0, 300))) throw new Error("build it for this PC first: node scripts/play/build.js --rooms=http://localhost:8787");
   const page = await serve({ port: 0, dir, rooms: true });
@@ -711,6 +712,12 @@ RUN.sizes = async (T) => {
   const r = await rooms({ port: PORT, sites: [site] });
   const T = { r, dir, site, back: { event: "401873137", league: "football/nfl", mode: "back", starts: Date.parse("2026-12-20T21:05Z"), teams: [["Broncos", "fb4f14"], ["Raiders", "101010"]] } };
   T.back.event = JSON.parse(fs.readFileSync(path.join(ROOT, "src/play/kept-card.json"), "utf8")).event;
+  return { T, r, page };
+}
+module.exports = { stage, phone, join, start, guest, liveGame, tap, there, text, wait, jiti };
+
+if (require.main === module) (async () => {
+  const { T, r, page } = await stage();
   try {
     for (const part of PARTS) {
       console.log(part);

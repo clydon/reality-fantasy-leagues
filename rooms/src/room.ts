@@ -155,6 +155,11 @@ export class Room {
     for (const p of parts) this.dirty.add(p);
     this.news.any = true;
   }
+  /** A number nobody and nothing here has had: kept, or a room that's slept hands out the host's again. */
+  private next() {
+    this.touch("n");
+    return ++this.s.n;
+  }
   private tell(p: Person) {
     this.news.who.add(p.id);
     this.touch("people");
@@ -327,7 +332,7 @@ export class Room {
       if (meta.door === "no" && !barred) return this.no(c, "join", "shut", now);
       if (meta.door === "ask" || barred || many) {
         if (this.s.asks.length >= 40) return this.no(c, "join", "shut", now);
-        const a: Asking = { id: `a${++this.s.n}`, key: m.key, ip: c.ip, name, animal, colour, why: barred ? "back" : many ? "many" : "new" };
+        const a: Asking = { id: `a${this.next()}`, key: m.key, ip: c.ip, name, animal, colour, why: barred ? "back" : many ? "many" : "new" };
         this.s.asks.push(a);
         this.news.asks = true;
         this.touch("asks");
@@ -343,7 +348,7 @@ export class Room {
     // No two alike: the next colour of the same animal nobody has.
     const taken = (x: string) => this.s.people.some((p) => p.animal === m.animal && p.colour === x);
     const colour = taken(m.colour) ? (COLOURS.find((x) => !taken(x)) ?? m.colour) : m.colour;
-    const p: Person = { id: `p${++this.s.n}`, ...m, colour, came: now, line: c ? "here" : "lost", since: now, sent: 0, typed: 0, named: 0 };
+    const p: Person = { id: `p${this.next()}`, ...m, colour, came: now, line: c ? "here" : "lost", since: now, sent: 0, typed: 0, named: 0 };
     if (meta.started != null && now > meta.started) p.late = true;
     if (!meta.type) p.mute = true;
     this.s.people.push(p);
@@ -730,7 +735,7 @@ export class Room {
     if ("why" in x) return this.no(c, "say", x.why, now);
     p.saidAt = now;
     p.typed++;
-    const l: Line = { id: ++this.s.n, who: p.id, text: x.text, t: now, ...(p.behind && { b: p.behind }), ...(this.s.meta.started == null && { lobby: true }) };
+    const l: Line = { id: this.next(), who: p.id, text: x.text, t: now, ...(p.behind && { b: p.behind }), ...(this.s.meta.started == null && { lobby: true }) };
     this.s.lines = [...this.s.lines, l].slice(-LINES_KEPT);
     this.news.lines.push(l);
     this.touch("lines");
