@@ -58,7 +58,11 @@ function Dot({ sub, className = "" }: { sub: string; className?: string }) {
 const linked = (t: string) =>
   t.replace(/(?<!!)\[([^\]]+)\]\(https?:[^)\s]+\)/g, "$1").replace(/(?<!\()https?:\/\/(?:www\.)?([^/\s)]+)[^\s)]*/g, (_, site: string) => (/redd\.it$|imgur/.test(site) ? "(a picture)" : site));
 /** Reddit's stars and tildes round a word taken out. */
-const plain = (t: string) => linked(t).replace(/(\*{1,3}|~~)(\S[^*~]*?)\1/g, "$2");
+const plain = (t: string) =>
+  linked(t)
+    .replace(/(?<!\\)(\*{1,3}|~~)(\S[^*~]*?)\1/g, "$2")
+    // The slash that kept a mark from being one ("5\* chef").
+    .replace(/\\([*_~^#>\\])/g, "$1");
 /** A comment's words on one line, its line breaks and markup taken out. */
 const flat = (t: string) =>
   plain(t.replace(/!\[[^\]]*\]\([^)]*\)/g, "GIF"))
