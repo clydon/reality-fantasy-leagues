@@ -209,27 +209,6 @@ const subscribe = (l: () => void) => {
 };
 const NONE = new Set<string>();
 
-/** The games seen on an earlier visit, as this visit began (seen since is in the visit's shown games). */
-function seenEarlier(): Set<string> {
-  if (typeof window === "undefined") return NONE;
-  seenAtLoad ??= new Set(Object.keys(seenStore()));
-  return seenAtLoad;
-}
-const useSeenEarlier = () => useSyncExternalStore(subscribe, seenEarlier, () => NONE);
-/** Whether you've seen a game, as a test for many (a list's rows): its score shown, or watched live, this visit or an earlier one. */
-export function useSeenGames(): (id: string) => boolean {
-  const shown = useShownScores();
-  const seen = useSeenEarlier();
-  return (id) => shown.has(id) || seen.has(id);
-}
-
-/** Whether you've seen this game: its score shown, or watched live, this visit or an earlier one. */
-export function useSeenGame(id: string): boolean {
-  const shown = useShownScores();
-  const seen = useSeenEarlier();
-  return shown.has(id) || seen.has(id);
-}
-
 /** The clock the sports screens are drawn at, moved on each minute (a game begins while you look). */
 export function useNow(): number {
   const [now, setNow] = useState(() => Date.now());

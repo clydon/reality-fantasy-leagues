@@ -627,7 +627,6 @@ export async function artChoices(showId: string, seasonId: string | null, listin
 /** The header (shows.backdrop_url: its page and Up next) and the cards (a season's poster, else the show's: Your shows and the
  *  guide), each with where it's from and its framing (docs/PLAN-desk-parity.md part 7b, Noticed x). */
 export type ArtFrameKey = "header" | "cards";
-export const ART_FRAMES: readonly ArtFrameKey[] = ["header", "cards"];
 
 /** TMDB's or TVmaze's, found on their own; chosen from TMDB by hand; a link by hand; or nothing. */
 export type ArtSource = "tmdb" | "tvmaze" | "chosen" | "link" | "none";

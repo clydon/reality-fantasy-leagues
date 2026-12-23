@@ -154,17 +154,6 @@ export function nightGroups(show: ShowData, n: number, due: Set<string>, replace
 
 const names = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
 
-/** Who you've got, in words, every game: "Starting Kristin, Sam and Joe · picked Maggie" (A's locked line). */
-export function whoWords(groups: NightGroup[]): string | null {
-  const parts = groups
-    .filter((g) => g.faces.length && g.kind !== "replace")
-    .map((g, i) => {
-      const who = names(g.faces.map((f) => firstName(f.name)).filter(Boolean));
-      return g.kind === "lineup" ? `${i ? "starting" : "Starting"} ${who}` : `${i ? "picked" : "Picked"} ${who}`;
-    });
-  return parts.length ? parts.join(" · ") : null;
-}
-
 /** A game's dot on the strip: its colour, deepened on the white plate so it holds 3:1 there (the bright one is under it). */
 export const dotColour = (g: NightGroup, plate: boolean) => (plate ? `color-mix(in oklab, ${g.colour} 68%, var(--plate-foreground))` : g.colour);
 

@@ -6,8 +6,8 @@
 // face and total (ties share a label; labels pushed apart: lib/sports/race.ts spreadLabels). A row of the standings beneath lights a
 // person's line in their colour (`lit`). From 9 people the field is a band. Drawn only from what the viewer has seen: the caller
 // gives it nothing while anything it rests on is hidden. Part 3 (the main session's notes on part 2): the floor drawn 6 px under the
-// data, so a line on 0 never reads as the axis; a step may be labelled by any node (a Pick'em's two logos a game); `RaceSwatch` ties a
-// row elsewhere on the page to its line. The canonical race graph: the show side's season graph is to take it (src/new/show).
+// data, so a line on 0 never reads as the axis; a step may be labelled by any node (a Pick'em's two logos a game). The canonical
+// race graph: the show side's season graph is to take it (src/new/show).
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { nextUp } from "@/lib/game/next-up";
 import { leadersOf, spreadLabels, type Race } from "@/lib/sports/race";
@@ -43,13 +43,6 @@ export function raceTone(race: Race, lit: string | null, colour: (id: string) =>
     if (leaderIds.has(id)) return { stroke: lit ? FIELD_DIM : LEADER, width: 2, drawn: true };
     return { stroke: lit ? FIELD_DIM : FIELD, width: 2, drawn: !band };
   };
-}
-
-/** A row's 20 px piece of its person's line (the main session, part 2's check: rows didn't say they light a line). Retired in lane 6
- *  part 10 for both lanes (beside a total it read as a minus sign): a row's face carries the link, ringed in the couch colour when lit. */
-export function RaceSwatch({ tone }: { tone: { stroke: string; width: number; drawn: boolean } }) {
-  // A short run of the line, set by the row's total (before the name it read as a dash, "1st — Riley"; with an end dot, an arrow).
-  return <span aria-hidden data-race-swatch className="block h-0 w-5 rounded-full transition-[border-color] duration-150 motion-reduce:transition-none" style={{ borderTop: `${tone.width}px solid ${tone.drawn ? tone.stroke : "transparent"}` }} />;
 }
 
 /** The graph's sentence, for its accessible name and the tests: "You're 2nd with 4, 1 behind Jordan." */

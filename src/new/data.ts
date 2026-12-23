@@ -746,16 +746,6 @@ export function useRoomBadge(league: string, couchId: string | null) {
   });
 }
 
-/** The room's newest few, read once (This week's line: never polled). */
-export function useRoomLatest(league: string, couchId: string | null) {
-  return useQuery({
-    queryKey: ["new-design", "room-latest", league, couchId],
-    queryFn: () => get<{ messages: RoomLine[] }>(roomUrl(league, couchId as string, "", { latest: "1" })),
-    enabled: !!couchId,
-    staleTime: 60_000,
-  });
-}
-
 /** How many messages each game's thread in the room has had lately (Scores' link into a thread), kept a minute. */
 export function useRoomCounts(league: string, couchId: string | null) {
   return useQuery({
@@ -2878,10 +2868,7 @@ export const togetherApi = {
 export type { FoundTeams, TeamSchedule } from "@/lib/server/sports/find";
 export type { SportsWeek, WeekGame, WeekSide } from "@/lib/server/sports/week";
 export type { CouchLeague, CouchTeam, FollowedTeam, YourFollows } from "@/lib/server/sports/team-follows";
-export type { RailGame } from "@/lib/sports/start-games";
 export type { SportStarted } from "@/lib/server/sports/start";
-export type { LeagueSlates } from "@/lib/server/sports/slate";
-import type { LeagueSlates } from "@/lib/server/sports/slate";
 import type { FoundTeams, TeamSchedule } from "@/lib/server/sports/find";
 import type { SportsWeek } from "@/lib/server/sports/week";
 import type { CouchLeague, CouchTeam, YourFollows } from "@/lib/server/sports/team-follows";
@@ -2891,7 +2878,6 @@ import type { LeagueNow } from "@/lib/sports/league-now";
 import type { TeamForm } from "@/lib/sports/couch-table";
 import type { Standings } from "@/lib/sports/standings";
 import type { Situation } from "@/lib/sports/situation";
-import type { RailGame } from "@/lib/sports/start-games";
 import type { SportStarted } from "@/lib/server/sports/start";
 
 /** Teams, a matchup and leagues some words name, asked once typing pauses (the edge keeps each an hour). */
@@ -3012,16 +2998,6 @@ export function useAnswerAsk(couchId: string | null, league: string) {
   );
 }
 
-/** What a league's slate can be (its season now, its stages and cadences). */
-export function useLeagueSlates(league: string | null) {
-  return useQuery({
-    queryKey: ["new-design", "league-slates", league],
-    queryFn: () => get<LeagueSlates>(`/api/sports/league?league=${encodeURIComponent(league!)}`),
-    enabled: !!league,
-    staleTime: 10 * 60_000,
-  });
-}
-
 /** A week of games from `from` (a day in the East), the pro leagues and `also`'s. */
 /**
  * A week's schedule for these leagues alone (/api/sports/week?part=schedule; src/lib/sports/week-parts.ts): who plays and when,
@@ -3093,17 +3069,6 @@ export function useCouchTeams(couchId: string | null) {
     enabled: !!couchId,
     // Changed by your own follows and recordings, which refresh it at once (round 475: asked less on each return to the app).
     staleTime: 10 * 60_000,
-  });
-}
-
-/** The sport's standard games for `count` of a league's games (a slate's: `slate`). */
-export function useSportRail(league: string | null, count: number, slate = false) {
-  return useQuery({
-    queryKey: ["new-design", "sport-rail", league, count, slate],
-    queryFn: () => get<{ games: RailGame[] }>(`/api/sports/start?league=${encodeURIComponent(league!)}&count=${count}${slate ? "&slate=1" : ""}`),
-    enabled: !!league && count >= 1,
-    staleTime: 3600_000,
-    placeholderData: keepPreviousData,
   });
 }
 

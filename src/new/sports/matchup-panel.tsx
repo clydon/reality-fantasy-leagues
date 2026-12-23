@@ -10,10 +10,10 @@
 
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { useMatchup, type MatchupSide, type PickMatchup, type WeekGame } from "../data";
+import { useMatchup, type MatchupSide, type PickMatchup } from "../data";
 import { PlayerPlate } from "../ui/plate-parts";
 import { TeamMark } from "./parts";
-import { dayOf, useHideSports } from "./scores";
+import { dayOf } from "./scores";
 
 /** A side as the row above draws it: its id, name, and mark's code and colour. */
 type Side = { id: string; short: string; abbreviation: string | null; color: string | null };
@@ -43,39 +43,6 @@ export function MatchupPanel({ league, event, away, home, id, shown, onShow }: {
       ) : (
         <Body m={q.data} league={league} away={away} home={home} shown={shown} onShow={onShow} />
       )}
-    </div>
-  );
-}
-
-/**
- * A game's matchup, folded under its card on the game's sheet (the week's picks' Matchup, the same read and parts: the user left the
- * call to Claude, 2026-12-06): one row, "Matchup", opening it in place; records held as anywhere for anyone hiding scores.
- */
-export function MatchupFold({ league, g }: { league: string; g: WeekGame }) {
-  const [open, setOpen] = useState(false);
-  const hide = useHideSports();
-  const [records, setRecords] = useState(false);
-  const [away, home] = g.sides;
-  if (!away || !home) return null;
-  const side = (s: typeof away) => ({ id: s.id, short: s.short, abbreviation: s.abbreviation, color: s.color });
-  const id = `sheet-matchup-${g.id}`;
-  return (
-    <div data-matchup-fold={g.id} className="mt-2 rounded-[4px] bg-card px-1.5">
-      <button
-        type="button"
-        data-matchup-open={g.id}
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen((x) => !x)}
-        className="nd-press flex min-h-12 w-full items-center justify-between gap-2 rounded-[3px] pl-2 pr-1 text-left"
-      >
-        <span className="min-w-0">
-          <b className="block text-row font-semibold">Matchup</b>
-          <small className="block truncate text-detail text-muted-foreground">The odds, records, last games, who&rsquo;s hurt</small>
-        </span>
-        <ChevronDown className={`size-5 flex-none transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`} aria-hidden />
-      </button>
-      {open && <MatchupPanel id={id} league={league} event={g.id} away={side(away)} home={side(home)} shown={!hide || records} onShow={() => setRecords(true)} />}
     </div>
   );
 }

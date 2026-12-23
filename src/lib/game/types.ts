@@ -887,41 +887,6 @@ export interface DecisionStageResult {
   dry?: boolean;
 }
 
-export type DecisionStatus = "pending" | "accepted" | "rejected";
-
-export interface SeasonDecision {
-  id: string;
-  episode_number: number;
-  post_merge: boolean;
-  kind: "elimination" | "event" | "exiled" | "role" | "group" | "noexit" | "prop" | "holding";
-  castaway_name: string;
-  /**
-   * The exit method for an elimination; the role value ("Traitor") for a role; the new tribe/team's
-   * name for a group change ("" = no group now).
-   */
-  method: string;
-  event_type: string;
-  /** A finalist elimination's jury votes received (0036), when research found them. */
-  jury_votes?: number | null;
-  /** An event's count (0106), when research reported one: 3 home runs. Postgres NUMERIC, so text. */
-  units?: string | null;
-  confidence: "high" | "medium" | "low";
-  from_wiki: boolean;
-  from_research: boolean;
-  sources: string[];
-  status: DecisionStatus;
-  /** What was actually committed when an admin corrected it before accepting. */
-  applied: { castawayName?: string; method?: string; eventType?: string } | null;
-  decided_at: string | null;
-  /** Display name of whoever decided it. */
-  decided_by_name: string | null;
-  created_at: string;
-  /** How many leagues this accepted decision has been applied to so far. */
-  applied_leagues: number;
-  /** League-decided seasons only (curator mode): the leagues that already have this result. */
-  in_leagues?: string[];
-}
-
 /** One league's result from applying the season's accepted decisions. */
 export interface LeagueDecisionSync {
   leagueId: string;
@@ -1312,18 +1277,6 @@ export interface Notif {
   tab: string;
   kind?: "bet-guess";
   betId?: string;
-}
-
-export interface Report {
-  id: string;
-  user_id: string;
-  username: string;
-  league_id: string | null;
-  league_name: string | null;
-  type: "issue" | "feature";
-  message: string;
-  route: string | null;
-  created_at: string;
 }
 
 export interface ChatReaction {

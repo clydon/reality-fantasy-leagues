@@ -4206,7 +4206,7 @@ game's, and the form draws each game with its time, channel, marks, "Favored by 
 with Go with the favorites (Undo) and a sticky Save your picks. Left:
 - ~~Two ways to save~~: done in round 21 (2026-12-06): a week's picks save on each tap, as a card's do; other questions keep Save.
 - **One name.** The same game reads "Pick'em · ZTCF 2026" (the Games tab, sportsListName), "Pick'em · Week 12" (This week, the
-  strip) and "zt_nd_alex's Pick'em" (a game's sheet, couchName).
+  strip) and "zt_nd_alex's Pick'em" (a game's sheet).
 - **How it plays** says "Week 12 · 1 question" for a week of picks; the "+1" beside "Who wins?" repeats "1 point for each one right".
 - **A couch picture as a mark** has no edge on a dark card (a dark logo sinks): a hairline on TeamMark's picture. The card's chosen
   side is `bg-secondary`, the form's `bg-foreground/[0.08]`: one lift.
@@ -4220,8 +4220,8 @@ with Go with the favorites (Undo) and a sticky Save your picks. Left:
 move lands on the picks, picks save on the tap, and each game's Matchup (GET /api/sports/matchup, src/lib/sports/pick-matchup.ts,
 src/new/sports/matchup-panel.tsx) opens the odds and total, records side by side, the last five, points, who's hurt and their
 meeting, held for anyone hiding scores. Left:
-- ~~The game's sheet~~: decided 2026-12-06 (the user left it to Claude): a folded Matchup under its card (matchup-panel.tsx
-  MatchupFold), before and during the game. A team there opening its schedule is still open.
+- ~~The game's sheet~~: decided 2026-12-06 (the user left it to Claude): a folded Matchup under its card, before and during the game
+  (since December 19 the game's own page has it). A team there opening its schedule is still open.
 - ~~The couch's picks~~: decided 2026-12-06 (the user: "we should see the picks of the game once it starts rather than after the
   week's last game. It adds a layer of 'I'll watch this game because me and X's picks are different'"). Each game's picks show at
   its kickoff (answers.ts: people cut to the started games), on the picks ("Started · you vs Riley", a picks line of nameplates), This

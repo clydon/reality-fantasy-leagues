@@ -551,9 +551,6 @@ export function episodeFit(title: string, ask: EpisodeAsk): 0 | 1 | 2 {
   return ours && named.includes(ours) ? 2 : 1;
 }
 
-/** The old test (an episode's number and a discussion), for callers that know nothing more. */
-export const isEpisodeThread = (title: string, n: number) => episodeFit(title, { n, airAt: 0 }) > 0;
-
 type Found = Post & { stickied?: boolean; distinguished?: string | null; author?: string; num_comments?: number };
 const official = (p: Found) => !!p.stickied || p.distinguished === "moderator" || p.author === "AutoModerator";
 /** A thread for those who already know ("FULL SPOILER Episode Discussion", "SPOILED"), beside the plain one: ranked below it. */

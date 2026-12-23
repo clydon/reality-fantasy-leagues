@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, ChevronRight } from "lucide-react";
 import type { Entry } from "@/lib/game/formats/rulebook-entry.js";
 import { addOrFix, anotherOf, landmarks, nthOf, ordinal, otherMoments, stageMark, stagesOf, timesSeen, type Landing, type Stage } from "@/lib/game/score-stages";
@@ -9,11 +9,10 @@ import type { LiveSeen, ScoreAdd, ScoreIt, StageRead } from "../data";
 import { HoldToSee } from "../ui/hold";
 import { FitName } from "../ui/fit-line";
 import { Sheet } from "../ui/sheet";
-import { useSheetHistory } from "../ui/sheet-history";
 import { CastFace, firstOf, groupOf, whoCan } from "./live-view";
 
 // Score it by stage (docs/PLAN-watch-along-split.md W4; the mock's Score it by stage, ph3 to ph12). The bar's pill opens the
-// episode's stages above it (StagesRow); a stage opens its sheet (StageSheet), which asks one thing by what's known at your moment
+// episode's stages; a stage opens its sheet (StageSheet), which asks one thing by what's known at your moment
 // (the server's stage read, src/lib/server/score-stage.ts): nothing yet (pick who, Score it), a result someone scored or research
 // has (a covered name tag, hold to see, then That's it or Not quite), or yours (Not quite changes it). Other moments are listed
 // whole, never covered. Every save says its time, the moment you started scoring, and Change moves it on a slider in place.
@@ -41,46 +40,6 @@ export type StageOpen = { k: "stage"; stage: Stage; add?: boolean } | { k: "othe
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 // ---- the stages, above the bar ----
-
-/**
- * The pill's stages (the mock's ph3): each stage's tile with ✓ and the time once you've seen something in it (never for a result
- * still covered), "next" outlined on the first you've seen nothing in, Other moments last; and the calls waiting to be scored.
- * Closes on a tap outside, Escape or Back.
- */
-export function StagesRow({ stages, results, next, waiting, twice, onPick, onOther, onWaiting, onClose }: {
-  stages: Stage[];
-  results: LiveSeen[];
-  next: Stage | null;
-  waiting: number;
-  twice?: string[];
-  onPick: (s: Stage, add?: boolean) => void;
-  onOther: () => void;
-  onWaiting: () => void;
-  onClose: () => void;
-}) {
-  const box = useRef<HTMLDivElement>(null);
-  useSheetHistory(true, onClose);
-  useEffect(() => {
-    const out = (e: PointerEvent) => {
-      const t = e.target as Node;
-      if (box.current?.contains(t) || (t instanceof Element && t.closest("[data-score-it]"))) return;
-      onClose();
-    };
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("pointerdown", out);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("pointerdown", out);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [onClose]);
-  return (
-    <div ref={box} data-stages role="dialog" aria-label="Score it: which part?" className="chat-in absolute inset-x-2.5 bottom-full z-30 mb-2 rounded-[12px] bg-secondary px-1.5 pb-1.5 pt-2.5 shadow-sheet [--rise:8px]">
-      <p className="px-2 text-[12.5px] font-bold text-muted-foreground">Score it: which part?</p>
-      <StageChips stages={stages} results={results} next={next} waiting={waiting} twice={twice} onPick={onPick} onOther={onOther} onWaiting={onWaiting} />
-    </div>
-  );
-}
 
 /** The stages as chips (the next one outlined, a seen one ticked with its time), then Other moments; a call waiting under them. The
  *  stages row's, and Score it, typed's before anything's typed. A stage seen twice tonight has a tile a time ("Immunity 2nd ✓"); on a

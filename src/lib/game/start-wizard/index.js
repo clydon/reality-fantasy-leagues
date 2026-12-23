@@ -97,7 +97,6 @@ tw('win', 'With friends', [
   ['finale-picks', 'Finale picks', 'Call the final three and the winner'],
   ['reverse', 'Reverse', 'The first out scores most'],
 ]);
-const TWIST_GROUPS = ['Your team', 'Each episode', 'With friends'];
 
 /** The bets: points, never money. Each is made as a spec the engine checks (moneyOf), not a roll's twist (round F's ask). */
 const MONEY = {
@@ -176,13 +175,6 @@ function episodesOf(input) {
   const out = [];
   for (let n = input.first; n <= last; n++) out.push(n);
   return out;
-}
-
-/** A span as the engine takes it: the season's last episode is "to the end" (null), so a finale that moves still ends it. */
-function normalSpan(span, input) {
-  const s = clone(span);
-  if (input.last && s.to === input.last && s.from !== input.last) s.to = null;
-  return s;
 }
 
 /** How many episodes a span runs, when that's known. */
@@ -959,4 +951,4 @@ function choiceKey(c) {
   return JSON.stringify([c.sel, c.row ? c.row.seed || c.row.id : null, c.win, c.tws, c.bet, c.cnt, c.scoring, c.edits, c.off, c.qedits, (c.added || []).map((a) => [a.id, a.pts])]);
 }
 
-module.exports = { KINDS, WINS, TWISTS, TWIST_GROUPS, MONEY, kindOfSpec, winOfSpec, SCORINGS, fresh, timing, sayRange, nTag, nOf, normalSpan, partsOf, steps, plainLine, twistLabel, scoreKind, moneyOf, keepOf, createWizard, choiceKey };
+module.exports = { KINDS, WINS, TWISTS, MONEY, kindOfSpec, winOfSpec, SCORINGS, fresh, timing, sayRange, nTag, nOf, partsOf, steps, plainLine, twistLabel, scoreKind, moneyOf, keepOf, createWizard, choiceKey };

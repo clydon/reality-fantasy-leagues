@@ -49,35 +49,6 @@ async function localFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json();
 }
 
-/** One bot research attempt (db/migrations/0065). ok is null while it runs. */
-export interface BotResearchRun {
-  id: string;
-  episode: number;
-  slot: string;
-  kind: "quick" | "full" | "schedule" | "trivia" | "bingo" | "facts" | "tiebreak" | "rulebook";
-  startedAt: string;
-  finishedAt: string | null;
-  ok: boolean | null;
-  message: string | null;
-  result: {
-    left?: { name: string; how: string | null; matched: boolean }[];
-    headline?: string | null;
-    sources?: string[];
-    inserted?: number;
-    merged?: boolean;
-    /** Trivia (db/trivia-research.js): every question written, live or dropped by the check, and those the parse dropped. */
-    questions?: { episode: number; question: string; options: string[]; answer: string; source: string; status: "live" | "dropped"; note: string | null }[];
-    dropped?: { index: number; why: string; question: string | null }[];
-    /** Bingo (db/bingo-research.js): every square written, live or dropped (the parse's or the check's) with why; for the season's own bank. */
-    squares?: { label: string; likelihood: "likely" | "maybe" | "longshot"; status: "live" | "dropped"; note: string | null }[];
-    forSeason?: boolean;
-    live?: number;
-    /** A scheduled run that found the squares written already, and left them. */
-    kept?: boolean;
-  } | null;
-  seconds: number | null;
-}
-
 export interface MeResponse {
   /** ui: the design this account opens on (user_settings.ui, docs/PLAN-new-design.md step 0c). */
   user: { id: string; username: string; isSuperAdmin: boolean; approved: boolean; ui: "classic" | "new" };

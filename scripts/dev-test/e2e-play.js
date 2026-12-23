@@ -3212,7 +3212,7 @@ async function watchAlongShots(r, n, dirName = "watch") {
       await p.locator("[role=dialog]:visible").getByRole("button", { name: /^Start Episode \d+$/ }).waitFor({ state: "detached", timeout: 10000 }).catch(() => log(`Ep ${n}: the Start sheet stayed after Start`));
     }
     // The live view's top line (its clock ticks each second, so it settles at its cap).
-    await settle(p, "[data-watch-top], [data-watch-card]", { timeout: 20000, max: 4000 });
+    await settle(p, "[data-watch-top]", { timeout: 20000, max: 4000 });
     await E2E.shot(p, path.join(dir, `ep${n}-watch.jpg`));
     await E2E.shot(p, path.join(dir, `ep${n}-watch-full.jpg`), { whole: true });
   } catch (e) {

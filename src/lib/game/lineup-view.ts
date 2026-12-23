@@ -30,14 +30,6 @@ export function lineupStatus(state: LeagueState, ep: Episode, playerId: string) 
   };
 }
 
-/** Whether your own lineup for this week still has a slot you could fill (the Lineup tab's badge). */
-export function myLineupDue(state: LeagueState, playerId: string | null): boolean {
-  if (!playerId || !StateLogic.piecesOf(state).hasActiveRoster) return false;
-  const ep = StateLogic.currentEpisode(state);
-  if (!ep || StateLogic.ActiveRosterLogic.isLineupLocked(state, ep.id)) return false;
-  return !lineupStatus(state, ep, playerId).set;
-}
-
 /** "Locks Wed, Oct 14, 8:00 PM EDT · in 5 days", in the viewer's own zone. Null with no air time. */
 export function lockLine(ep: Episode, now = Date.now()): string | null {
   if (!ep.airsAt) return null;

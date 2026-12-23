@@ -671,15 +671,3 @@ export async function tellSettledFlags(seasonId: string): Promise<number> {
   notifyFlagsSettled(rows.map((r) => ({ id: r.id, userId: r.user_id, seasonId, episode: r.episode_number, status: r.status, what: r.what ?? null })));
   return rows.length;
 }
-
-/** How many leagues play a season. */
-export async function leagueCountForSeason(seasonId: string): Promise<number> {
-  const { rows } = await pool.query(
-    `SELECT count(*)::int AS n FROM leagues l
-       JOIN shows s ON s.slug = l.settings->>'showId'
-       JOIN show_seasons ss ON ss.show_id = s.id AND ss.season_number::text = l.settings->>'wikiSeason'
-      WHERE ss.id = $1`,
-    [seasonId]
-  );
-  return rows[0].n;
-}

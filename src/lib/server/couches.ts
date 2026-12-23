@@ -125,22 +125,6 @@ export function leftLeague(leagueId: string): Promise<void> {
   );
 }
 
-/** A league was deleted (its memberships went with it): its couch loses whoever that leaves in none, and goes once it has
- *  no games and nobody on it in its own right (a couch someone started or joined stays, games or not). */
-export function leagueDeleted(couchId: string | null): Promise<void> {
-  if (!couchId) return Promise.resolve();
-  return inStep(`deleted league's couch ${couchId}`, () =>
-    tx(async (c) => {
-      await pruneMembers(c, couchId);
-      const { rows } = await c.query(
-        "SELECT EXISTS (SELECT 1 FROM leagues WHERE couch_id = $1) OR EXISTS (SELECT 1 FROM couch_members WHERE couch_id = $1) AS keep",
-        [couchId]
-      );
-      if (!rows[0].keep) await c.query("DELETE FROM couches WHERE id = $1", [couchId]);
-    })
-  );
-}
-
 /**
  * The new design took someone out of a game, or they left it there (backstage-members.ts): they stay on the couch, as
  * the mock has it. Once they're in none of its games they're on it in its own right, so classic's rule never prunes them.

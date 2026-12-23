@@ -30,7 +30,6 @@ export interface FactEntry {
 
 export const SURE: string[];
 export const IS_QUOTE: string[];
-export const RELIABILITY: FactRating[];
 export const BAR: FactRating[];
 export const MEASURED: number;
 export const FACTS: Record<FactId, { label: string; takes: Record<string, string[]> }>;

@@ -447,19 +447,6 @@ export function ChatNote({ when, name, mine, children, ...rest }: { when: string
   );
 }
 
-/** A moment of the night (a result) as a divider across the chat: "15:30 · Eric found a clue". */
-export function ChatDivider({ when, children, ...rest }: { when: string; children: React.ReactNode } & Record<`data-${string}`, string | undefined>) {
-  return (
-    <li {...rest} className="flex items-center gap-2 py-0.5 text-[12px] font-bold text-muted-foreground">
-      <i aria-hidden className="h-px flex-1 bg-border" />
-      <span className="max-w-[80%] truncate">
-        <span className="type-num font-semibold">{when}</span> · {children}
-      </span>
-      <i aria-hidden className="h-px flex-1 bg-border" />
-    </li>
-  );
-}
-
 /** How a call's line ends: what's yours to do ("Answer", outlined in the chyron's line), yours ("Savu" on white), how it went (a
  *  tick when you called it), or a plain word. */
 export type CallLineStatus = { text: string; mark: "ask" | "mine" | "won" | null };
