@@ -1643,6 +1643,14 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
       if (t && el) t.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top - t.getBoundingClientRect().top + t.scrollTop - (overRef.current?.offsetHeight ?? 0) - 6), behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
     }, 60);
   };
+  /** A chip tapped while a game's card is open under it: the card is that game's too (Bingo chosen over the Fantasy league's lineups read as
+   *  a tap that did nothing). A chip with no card of its own shuts the look. */
+  const choose = (id: string) => {
+    setLens(id);
+    if (!sp.looking || !deep?.focus?.startsWith("g:") || deep.focus === `g:${id}`) return;
+    if (gamesShown.some((g) => g.leagueId === id)) lookInto("stack", `g:${id}`);
+    else lookInto("stack", deep.focus);
+  };
   const stackEl = (focus: string | null = null, lead: string | null = null, tail: React.ReactNode = null) => (
     <>
         {/* The stack (W2): the cast card pinned first, the calls, your games, each a fold line unless it waits on you or just changed
@@ -1862,7 +1870,7 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
             {lensIds.length > 0 && (
               <YoursPanel
                 rowRef={rowRef}
-                chips={<GameChips games={gamesShown} calls={yourCalls.length ? { right: callsDecided.filter((c) => c.decision!.answer === c.yours).length, decided: callsDecided.length } : null} bingo={bingoChip} chosen={chosen} onChoose={setLens} fresh={chipChanges.fresh} waiting={!!waiting} />}
+                chips={<GameChips games={gamesShown} calls={yourCalls.length ? { right: callsDecided.filter((c) => c.decision!.answer === c.yours).length, decided: callsDecided.length } : null} bingo={bingoChip} chosen={chosen} onChoose={choose} fresh={chipChanges.fresh} waiting={!!waiting} />}
                 row={
                   sp.stop === "compact" ? null : (
                     <YoursRow
