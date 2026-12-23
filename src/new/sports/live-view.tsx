@@ -1084,6 +1084,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
             const newest = Math.max(lastAt ?? -Infinity, ...pool.map((x) => x.at));
             return Math.min(wall, Number.isFinite(newest) ? newest : wall);
           }}
+          asOf={game.asOf}
           paused={sync}
           stamp={(at) => gameTimeAt(league, game.plays, at)}
           over={atEnd}
@@ -2066,6 +2067,9 @@ const REDDIT_BACK = 3 * 60_000;
 const NO_COMMENTS: RedditComment[] = [];
 const itself = (at: number) => at;
 
+/** Live, a phone that's had the plays this lately knows how the game stands. */
+const TOLD_MS = 20_000;
+
 /**
  * The talk under the game (the user, 2026-11-29: "instead of React it's Chat"; docs/PLAN-watch-along-talk.md: ui/talk.tsx): what friends
  * say, and both teams' Reddit threads folded between them, in the game's own time, all held to your moment. Yours sit on the right,
@@ -2087,6 +2091,8 @@ function LiveChat(p: {
   /** Your moment now (Infinity live). */
   moment: number;
   momentAt: (pool: RedditComment[], wall: number) => number;
+  /** When this phone last had the plays (ms). */
+  asOf: number | null;
   /** Setting where you are: nothing new comes, and the chat's out of sight (it could be ahead of your screen). */
   paused: boolean;
   stamp: (at: number) => string | null;
@@ -2128,7 +2134,7 @@ function LiveChat(p: {
   const hereT = p.live || !Number.isFinite(p.moment) ? nowT : p.moment;
   const stripCalls = new Set(couchGames.filter((g) => g.call && callIds.has(g.leagueId) && g.call.at <= hereT && (g.you?.playing || hereT - g.call.at < 3 * 60_000)).map((g) => g.leagueId));
   // Who else has the game open, on the room's own poll (sports/here.ts): each by how far their clock is from yours, never by what's happened.
-  useOnGame(p.league, p.couchId, p.event, () => ({ clock: p.live || !Number.isFinite(p.moment) ? null : p.moment, running: p.running }));
+  useOnGame(p.league, p.couchId, p.event, () => ({ clock: p.live || !Number.isFinite(p.moment) ? null : p.moment, running: p.running, told: p.live && p.asOf != null && Date.now() - p.asOf < TOLD_MS }));
   // As of the poll's last answer, every 5 s.
   const wall = roomRead.dataUpdatedAt;
   const inHere = (room?.here ?? []).map((h): InIt => {

@@ -787,7 +787,7 @@ const roomUrl = (league: string, couchId: string, rest = "", query: Record<strin
 
 /** The game's watch along open here, by its room: the room's poll says so as it asks (docs/PLAN-watch-along-talk.md, slice 5: who's on it
  *  rides the poll that's there). `clock`: a clock of your own, where it is; null live. */
-type OnGame = { event: string; clock: number | null; running: boolean };
+type OnGame = { event: string; clock: number | null; running: boolean; /** Live, with the plays as of a moment ago: how the game stands has reached this phone. */ told: boolean };
 const onGame = new Map<string, () => OnGame>();
 /** While a game's watch along is open: `place` answers where you are in it, whenever the room asks. */
 export function useOnGame(league: string, couchId: string | null, event: string, place: () => Omit<OnGame, "event">) {
@@ -822,7 +822,7 @@ export function useLeagueRoom(league: string, couchId: string | null, since: Pic
       if (since) Object.assign(query, { since: since.id, at: since.at });
       if (have?.v) query.v = have.v;
       const on = onGame.get(`${league}|${couchId}`)?.();
-      if (on) Object.assign(query, { on: on.event }, on.clock != null ? { clock: String(Math.round(on.clock)) } : {}, on.running ? {} : { still: "1" });
+      if (on) Object.assign(query, { on: on.event }, on.clock != null ? { clock: String(Math.round(on.clock)) } : {}, on.running ? {} : { still: "1" }, on.told ? { told: "1" } : {});
       const body = await get<RoomChat | { unchanged: true; v: string; here?: RoomChat["here"] }>(roomUrl(league, couchId as string, "", query));
       return "unchanged" in body && have ? { ...have, here: body.here } : (body as RoomChat);
     },
