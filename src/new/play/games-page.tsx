@@ -9,17 +9,15 @@ import { FEELS } from "@/lib/game/wall-kinds";
 import { openStartGame } from "../couch/start-game";
 import { byEpisode, LONG_KINDS, whyWords } from "../couch/ready/ready";
 import { useCouchHub, useCurrentCouch, useHome, useWhatIf, useWhatIfs, type Home, type HomeShow } from "../data";
-import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { useShow } from "../screens/show-space";
 import { LookProvider, usePeopleLook } from "../show/people-look";
 import { PageHeader } from "../ui/bars";
 import { Btn } from "../ui/parts";
-import { PlaceChip } from "../ui/place-chip";
 import { ShowArt } from "../ui/show-bar";
-import { isDanger } from "../hub/plate-rows";
 import type { Run } from "./run-card";
 import { WhatIf } from "./what-if";
+import { YourRow, type Hub } from "./your-row";
 
 // Games (docs/PLAN-play.md slice 3; docs/design-round/first-card-shape.md): a place to find something to play. Your games in one row, where
 // you are in each; then the wall, one kind of game at a time, already played by the engine on a show you watch with your couch in it, never
@@ -58,7 +56,7 @@ export function GamesPage() {
   return (
     <div className="pb-24" data-games-page>
       <PageHeader title="Games" back={{ label: "Home", parent: paths.home }} />
-      <YourRow home={home} hub={hub} />
+      <YourRow home={home} hub={hub} couch={couch} />
       <LookProvider look={look}>
         {show && couch ? (
           <Wall key={show.seasonId} show={show} couchId={couch.id} couch={couch.members.length} mine={hub?.games ?? (hubRead.isError ? [] : null)} onShow={shows.length > 1 ? () => setOn((n) => (n + 1) % shows.length) : null} />
@@ -86,49 +84,6 @@ export function GamesPage() {
   );
 }
 
-// ---------- your games ----------
-
-type Hub = NonNullable<ReturnType<typeof useCouchHub>["data"]>;
-
-/** Your games in one row: what each is on, its name, where you are. One that needs you is first and says what it needs, with the app's yellow
- *  dot; the move itself is Home's. (Filling in a result is whoever runs it's, and Home's alone.) */
-function YourRow({ home, hub }: { home: Home | undefined; hub: Hub | undefined }) {
-  const due = new Map((home?.moves ?? []).filter((m) => m.kind !== "results").reverse().map((m) => [m.leagueId, dueWords(m.text)]));
-  // A sport's one-game games come and go by the dozen and live on their matchups: here only while one needs you.
-  const sport = new Set((home?.shows ?? []).filter((s) => s.show.kind === "sport").map((s) => s.seasonId));
-  const games = (hub?.games ?? []).filter((g) => g.life !== "archived" && g.life !== "end" && !g.archived && (due.has(g.leagueId) || (!sport.has(g.seasonId) && !g.when)));
-  const list = [...games].sort((a, b) => Number(due.has(b.leagueId)) - Number(due.has(a.leagueId)));
-  if (!home || !hub) return <div aria-busy className="ml-4 mt-2 flex h-[84px] gap-2 overflow-hidden">{[0, 1].map((i) => <span key={i} className="h-full w-[210px] flex-none animate-pulse rounded-[4px] bg-card" />)}</div>;
-  if (!list.length) return null;
-  return (
-    <section aria-label="Your games" data-games-yours={list.length} className="relative z-10 mt-2">
-      <div className="flex gap-2 overflow-x-auto px-4 pb-1 [scroll-padding-inline:16px] [scrollbar-width:none]">
-        {list.map((g) => (
-          <NavLink key={g.leagueId} href={paths.gamePage(g.seasonId, g.leagueId)} data-games-one={g.leagueId} className={`nd-press relative flex h-[84px] flex-none flex-col justify-between overflow-hidden rounded-[4px] bg-card p-3 ${list.length === 1 ? "w-full" : "w-[238px]"}`}>
-            <span className="flex items-start justify-between gap-2">
-              <span className="min-w-0">
-                <b className="block truncate text-row font-bold leading-tight">{g.name}</b>
-                <span className="block truncate text-detail text-muted-foreground">{g.label}</span>
-              </span>
-            </span>
-            <span className="flex items-baseline justify-between gap-2">
-              {due.has(g.leagueId) ? (
-                <b data-games-due className="flex min-w-0 items-center gap-2 text-body-small font-bold">
-                  <i aria-hidden className="size-2.5 flex-none rounded-full bg-chyron-line" />
-                  <span className="truncate">{due.get(g.leagueId)}</span>
-                </b>
-              ) : (
-                <span className="min-w-0 truncate text-detail text-muted-foreground">{g.fact ? shortFact(g.fact, !!g.chip) : ""}</span>
-              )}
-              {g.chip && <PlaceChip form={g.chip} tone={g.won ? "good" : g.out ? "muted" : isDanger(g.chip) ? "danger" : "ink"} />}
-            </span>
-          </NavLink>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 // ---------- the wall ----------
 
 /** Why this one, one line at 390: how it feels to play, then that it's new to you all where there's room to say it. A game whose own line has
@@ -138,19 +93,6 @@ const whyLine = (feel: string, fresh: string | null, line: string) => {
   const one = /[?!.]$/.test(feel) ? feel : `${feel}.`;
   return fresh && one.length + fresh.length < 52 ? `${one} ${fresh}.` : one;
 };
-/** A game's line under its name, whole in the room it has, never cut: beside where you are in it, the fact that says why you're there
- *  ("669 ahead of Rex", without who past 20 letters); alone, both while they fit. */
-const shortFact = (fact: string, chip: boolean) => {
-  const all = fact.split(" · ");
-  let f = fact;
-  if (chip && f.length > 20) f = all.at(-1)!;
-  if (chip && f.length > 20) f = f.replace(/( ahead) of \S.*$|( behind) \S.*$/, "$1$2");
-  if (!chip && f.length > 30) f = all[0];
-  return f.charAt(0).toUpperCase() + f.slice(1);
-};
-/** What a game needs, short: "Set your episode 8 lineup (1 empty slot)" is "Set your lineup" here. */
-const dueWords = (text: string) => text.replace(/\s*\(.*\)$/, "").replace(/ your episode \d+ /, " your ");
-
 /** The kinds this phone has seen played on a show, oldest first: a visit opens on another one. A convenience of this browser's; with none
  *  kept, the wall's own order. */
 const seenKey = (seasonId: string) => `gys_wall:${seasonId}`;

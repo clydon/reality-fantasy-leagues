@@ -1,5 +1,5 @@
 // What the engine plays and the app has no screen for yet: somebody could choose it in Start a game, and then nobody could press what comes
-// next (docs/BACKLOG.md, "Start a game's held choices": the screen each one wants). So no new game is made with one, whichever way it was
+// next (BACKLOG 750 to 754: the screen each one wants). So no new game is made with one, whichever way it was
 // asked for: the gallery's check says why, its change or control isn't offered, and the bot's menu and manual leave it out. A game that
 // already has one plays on as it did, and its own settings still show it. When a screen is built, its line here goes, and `kept` or
 // `noScreen` where the choice is defined.

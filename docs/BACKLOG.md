@@ -3192,6 +3192,18 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **718** The wall opened cold on a machine as slow as the server hasn't been measured (memory and answers while the first kinds are made). Do it before the release, and again the first evening.
 - **719** Somebody who joins from further back can't pick until they've caught up. If it happens much: let the seat start where they are and play the earlier episodes against the results in.
 
+### Start a game's held choices: the screen each one wants (2026-12-23; 750 to 754)
+
+The engine plays each and nobody could press its next move, so no new game is offered one (`src/lib/game/start-gallery/no-screen.js`: take its line out, and its
+`kept` or `noScreen` where it's defined, once its screen is there). A game that already has one plays on.
+
+- **750** Your own question the couch settles: somewhere to say what happened once you've seen the episode, on the question's card (`POST /api/seasons/[id]/couch-words` works; the
+  mid-episode calls' own way of saying it, calls.tsx, is the pattern). It brings back over/under and your own answers, and a sport's own question. (430 asked for it first.) [M]
+- **751** Teams each of you picks: the teams with who's in each, a tap to join one until the first episode (`/api/leagues/[id]/player-teams` works). [M]
+- **752** Rotating host: whose turn it is, and choosing the episode's moments before it closes (`/api/leagues/[id]/host` works); a move on Home while it's yours. [M]
+- **753** Keepers: last season's team with who's back, choosing who to keep before the draft (`/api/leagues/[id]/keepers` works); Start a game also has to find the couch's last game. [M]
+- **754** A new draft at a shake-up that waits for a yes: whoever runs it, or everyone's vote, asked where the change is told (`/api/leagues/[id]/stage-changes` works). [S]
+
 ### Sports
 
 **547. "You" in white on every show screen, never the action yellow** (the redesign lane, 2026-12-19, session 5: Prime Time's check,
