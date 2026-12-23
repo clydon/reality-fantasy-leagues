@@ -42,7 +42,8 @@ export function PersonPage({ ctx, p }: { ctx: Ctx; p: Person }) {
     <section data-every-stat="person" data-person-page={p.name} className="pb-6">
       <SubBar ctx={ctx} />
       <div className="relative isolate h-[172px] overflow-hidden bg-plate text-white">
-        <Pic p={p} wide gone={p.grey} className="inset-y-0 right-0 w-[68%] [mask-image:linear-gradient(270deg,#000_52%,transparent)] [&>img]:object-[50%_14%]" />
+        {/* Narrow enough that a headshot (two by three) is a whole face: at two thirds of the page it was cut at the nose. */}
+        <Pic p={p} wide gone={p.grey} className="inset-y-0 right-0 w-[54%] [mask-image:linear-gradient(270deg,#000_60%,transparent)] [&>img]:object-[50%_12%]" />
         <span className="absolute inset-x-4 bottom-4 flex flex-col items-start gap-1.5">
           <h1 className="type-title w-[70%] text-headline [text-shadow:0_1px_10px_rgba(0,0,0,.55)]">
             <FitLine two="first" leading={0.86} sizes={[40, 36, 32, 28, 24]}>
