@@ -254,10 +254,10 @@ async function person(pool, who, role = null) {
     await save("jordan", { notify: { chat: "all" } });
     r = await as.jordan.call("POST", `/api/seasons/${fx.traitorsSeasonId}/chat${q}`, { text: "zt notify: the Traitors though" });
     check(r.status === 200, "jordan says something on a show the couch only watches");
-    await expect((rs) => rs.some((x) => x.who === "alex") && rs.some((x) => x.who === "riley"));
+    await expect((rs) => rs.some((x) => x.who === "alex"));
     const tc = got("alex");
     check(tc.length === 1 && tc[0].body === "zt_nd_jordan: zt notify: the Traitors though" && tc[0].url === `/show/${fx.traitorsSeasonId}/chat`, "alex follows it: he hears (watch-only chat pushed nobody before)", JSON.stringify(tc));
-    check(got("riley").length === 1, "and riley, who follows it too");
+    check(got("riley").length === 0, "riley follows it too, is behind on it and hears no spoilers (the usual choice): nothing", JSON.stringify(got("riley")));
     // A show's chat switched off.
     await as.alex.call("PUT", `/api/seasons/${sid}/notifications`, { moment: "chat", on: false });
     push.clear();
