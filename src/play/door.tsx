@@ -121,9 +121,9 @@ function Cells({ title, cards, onPlay }: { title: string; cards: Card[]; onPlay:
       <ul className="grid grid-cols-2 gap-1.5">
         {cards.map((c) => (
           <li key={c.event}>
-            <button type="button" data-game={c.event} onClick={() => onPlay(c)} className="nd-press relative isolate flex h-[84px] w-full flex-col justify-end overflow-hidden rounded-[3px] px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+            <button type="button" data-game={c.event} onClick={() => onPlay(c)} className="nd-press relative isolate flex h-full min-h-[84px] w-full flex-col justify-end overflow-hidden rounded-[3px] px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
               <Halves teams={c.teams} />
-              <b className="type-caption gl-20 line-clamp-2 flex-none leading-none [text-shadow:0_1px_6px_rgba(0,0,0,.5)]">{nameOf(c)}</b>
+              <b className="type-caption gl-20 line-clamp-2 flex-none leading-none max-[349px]:text-[17px]! [text-shadow:0_1px_6px_rgba(0,0,0,.5)]">{nameOf(c)}</b>
               <span className="mt-1.5 flex items-center gap-1.5 text-detail font-semibold">
                 {c.mode === "live" && <Dot />}
                 {c.when}

@@ -15,7 +15,7 @@ export interface Card {
 type Side = { homeAway?: string; score?: string; linescores?: { value?: number }[]; team?: { name?: string; shortDisplayName?: string; color?: string } };
 type Event = { id?: string | number; date?: string; competitions?: { status?: { period?: number; clock?: number; type?: { name?: string; state?: string; completed?: boolean } }; competitors?: Side[]; broadcasts?: { names?: string[] }[] }[] };
 type Week = { value?: string; startDate?: string; endDate?: string };
-export type Board = { events?: Event[]; leagues?: { calendar?: { value?: string; entries?: Week[] }[] }[]; season?: { year?: number } };
+export type Board = { events?: Event[]; leagues?: { season?: { year?: number }; calendar?: { value?: string; entries?: Week[] }[] }[]; season?: { type?: number; year?: number }; week?: { number?: number } };
 
 /** Channels nearly everyone has, first: what leads when several are on. */
 const CHANNELS = ["CBS", "NBC", "FOX", "ABC", "ESPN", "Prime Video", "Netflix"].map((c) => c.toLowerCase());
@@ -35,11 +35,13 @@ const teamsOf = (e: Event) => two(e).map((c) => ({ name: c?.team?.name ?? c?.tea
 const channel = (e: Event) => comp(e)?.broadcasts?.flatMap((b) => b.names ?? [])[0] ?? null;
 const startsAt = (e: Event) => Date.parse(e.date ?? "");
 const card = (e: Event, mode: Card["mode"], when: string): Card => ({ event: String(e.id), mode, teams: teamsOf(e), starts: startsAt(e), when });
-const readable = (e: Event) => !!e.id && teamsOf(e).every((t) => t.name) && Number.isFinite(startsAt(e));
+/** The league's all-star night isn't a game between two teams. */
+const readable = (e: Event) => !!e.id && teamsOf(e).every((t) => t.name && !/^[AN]FC$/.test(t.name)) && Number.isFinite(startsAt(e));
 const say = (ms: number, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", o).format(ms);
 
-/** "Monday’s game", by the day it was on in the East; past a week, its date. */
-export const gameDay = (starts: number, now: number) => (now - starts < 6 * DAY ? `${say(starts, { timeZone: EAST, weekday: "long" })}’s game` : `The game from ${say(starts, { timeZone: EAST, month: "long", day: "numeric" })}`);
+/** "Monday’s game", by the day it was on in the East; past a week, "Dec 13’s game". Short enough for one line of a small card. */
+export const gameDay = (starts: number, now: number) =>
+  `${say(starts, { timeZone: EAST, ...(now - starts < 6 * DAY ? { weekday: "long" } : { month: "short", day: "numeric" }) })}’s game`;
 
 /** When one's on, on this phone's clock: "Today, 1 PM", "Thursday, 8:15 PM". */
 export function startWords(starts: number, now: number): string {
@@ -83,10 +85,19 @@ export function playedBack(b: Board, now: number): Card[] {
   return all.map((x) => card(x.e, "back", gameDay(startsAt(x.e), now)));
 }
 
-/** The weeks either side of now on the league's calendar, as the scoreboard's asked for them. */
-export function weeksOf(b: Board, now: number): { last: string | null; next: string | null } {
-  const year = b.season?.year;
-  const weeks = (b.leagues?.[0]?.calendar ?? []).filter((s) => s.value === "2" || s.value === "3").flatMap((s) => (s.entries ?? []).map((w) => ({ q: `?seasontype=${s.value}&week=${w.value}&dates=${year}`, from: Date.parse(w.startDate ?? ""), to: Date.parse(w.endDate ?? "") })));
-  if (!year) return { last: null, next: null };
-  return { last: weeks.filter((w) => w.to <= now).at(-1)?.q ?? null, next: weeks.find((w) => w.from > now)?.q ?? null };
+/**
+ * The weeks to look in besides the board's own: `back`, those already begun, the newest first, and `next`, the one to come. The board says which
+ * week it's showing and it moves on before the calendar does (Wednesday, a little after midnight in the East), so its own word goes first. Once the
+ * calendar is a season nobody's played yet, last season's end: the final, then the rounds before it.
+ */
+export function weeksOf(b: Board, now: number): { back: string[]; next: string | null } {
+  const year = b.leagues?.[0]?.season?.year ?? b.season?.year;
+  if (!year) return { back: [], next: null };
+  const own = b.week?.number != null && b.season?.type != null ? `${b.season.type}/${b.week.number}` : null;
+  const weeks = (b.leagues?.[0]?.calendar ?? [])
+    .filter((s) => s.value === "2" || s.value === "3")
+    .flatMap((s) => (s.entries ?? []).map((w) => ({ id: `${s.value}/${w.value}`, q: `?seasontype=${s.value}&week=${w.value}&dates=${year}`, from: Date.parse(w.startDate ?? "") })));
+  const begun = weeks.filter((w) => w.from <= now && w.id !== own).map((w) => w.q).reverse();
+  const lastSeason = [5, 4, 3, 2].map((w) => `?seasontype=3&week=${w}&dates=${year - 1}`);
+  return { back: begun.length || !weeks.length ? begun : lastSeason, next: weeks.find((w) => w.from > now && w.id !== own)?.q ?? null };
 }
