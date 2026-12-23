@@ -399,3 +399,64 @@ door answers what both readers with a code said (they went for the big button an
 **Not taken.** The two buttons swapping their yellow (one reader feared starting it by accident: neither moves, and Start it still counts three).
 "Wins 18" and the percentages: the approved graphic. A TV that runs behind the feed: the app's own answer (watching from your own moment) comes with
 rooms, not drawn here.
+
+## The rooms as built: Impeccable's critique, and fifteen people for a whole game (2026-12-23)
+
+> The user: "We should mock real playthroughs of the watch along, with 15 people. Different personas, occasional mistakes, leave app come back. Then subjectively judge the uiux, look for
+> visual and gameplay improvements. Data lover should be satisfied. Grandma should be able to follow along and actively participate."
+
+**First the critique,** by two who couldn't see each other's: a design director's read of every screen (23 of 40), and what a detector and a ruler found. Its batch went in before anybody played.
+**Then a night:** Broncos 31, Raiders 30, all 177 plays in their order with the breaks six times as fast, seven real browsers and eight pretend phones (`scripts/dev-test/watch-night.js`; who they are,
+`night-cast.js`). Five readers who'd never seen it were each given one or two people and those phones' pictures in order, and nothing else. What they found went in, and the same fifteen played it again.
+
+### Wrong, and nobody would have known
+
+| Found | By | Now |
+|---|---|---|
+| **After a room had been quiet a few minutes, the next person in was given the host's own number,** and the host's powers. Its count wasn't written down before it slept | The critique's pictures | It is; and every test of the room now holds its notes to what it is |
+| **Two phones, two winners.** Dee left with 326, came back to 293, and was told Bea had won; everybody else's phone said Dee. A flag or a review moves its play on once the next snap's in, and a phone that came in after that took the question for a made-up one | Dee | Within a few minutes is the same question |
+| **Closing a room in the lobby told nobody,** and nothing could start after it | The critique | "Sam closed the room" |
+| **Ended early, it played the rest out and changed who'd won** | The critique | The points are what they were; what's open counts for nobody |
+| Somebody refused was promised "Back to your place" | The critique | Only somebody it's let in |
+| A question let go by said "Your 20 wins 0" | The first try | It says nothing of a bet |
+
+### What the screens are now
+
+- **Somebody who's just come in is told two things:** "You're in", and who starts it. The letters are large on the host's phone alone; on anybody else's they're small, and large at a tap.
+- **Friends lead the column.** What somebody says has their face and the largest type in it. The newest three plays are a line each; before them a drive's one line ("7 plays, 40 yards, punt"), and a tap
+  opens it. A score or a turnover has a caption. No clock down the side: "Before the game", "End of the 1st quarter" and "Halftime" are lines across.
+- **What a question came to is a sentence, then what you said:** "There was a touchdown before halftime. You said No", −20. Its line in the column has who had it. Never a tick on one you lost.
+- **Several settled by one play are one graphic** with one total. Three in a row was three goes at the same touchdown.
+- **Match your TV** is asked in the lobby, with its reason: Cable, An app, No TV. An app waits forty seconds, which is a guess, so after a minute and a half it asks whether the phone's known first. The two ways
+  to put it right are said as what happened: "My phone knew first", "My phone's too late".
+- **Out by mistake is one tap back in:** the letters stay in the door. Coming back says what you have and what went by.
+- **Whoever's removed, or only watching, is at the foot of the table with no place.** Their answers and points are kept if they're let back in. (It was: they keep their row.)
+- **Nobody waits for somebody who's let two go by.**
+- **A sheet that's open when a question comes says so,** and one tap is back to it. A second tap as a card closes lands on nothing.
+- **The last page is the night as it happened,** in the order things were settled, with your highest place, the answer that cost most, and the talk still going.
+
+**For whoever loves the numbers, a tap under the points,** where somebody who doesn't never goes: what's riding, each question's chance and prize (and what a miss would have paid), your answers by what was on them
+and by what they were about, how far behind the next one up, who's gone up or down since the last, and what anybody's said, at a tap on them (`src/play/record.ts`).
+
+### Trivia's run (the user, on the film: "We don't need to label the time. Just delay animations accordingly to there time to guess")
+
+Each animal sets off as long after as its person took to tap: the real gaps up to about three seconds, squeezed in proportion past that, three and a half in all. The last goes with nobody else moving. Two things set
+here: the first is off within 0.6 s, since nobody watches a still pile, and two who tapped together at the end still go one after the other. The wrong half swings down over its own words, never leaving a hole, and
+whoever fell is back in from the top two seconds later. With less motion they're simply there, in the same order at the same moments; a screen reader is told "Dee, Bea, you, then Mo".
+
+### Is it a good game? (`night-numbers.js`: the fifteen, 120 nights each of 25 real games)
+
+| | Middle game | From, to |
+|---|---|---|
+| Questions | 12, about four an hour | 9 to 14 |
+| **Longest quiet** | **33 minutes** | 21 to 52 |
+| Any ten minutes with a question in it | 59% | 47 to 69% |
+| How long after, the answer's known | 35 minutes | 18 to 57 |
+| Lead changes | 2.9 | 1 to 4.1 |
+| Won for good | 73% of the way through | 21 to 87% |
+| Could still win at the last question, of fourteen | 5 | 1 to 10 |
+
+- **The quiet is round halftime in 17 of 25 games, and after the last question in the other 8:** nothing's asked for the last 24 to 47 minutes of those.
+- **What you put on them decides it more than what you know.** The boldest win about four times as often as whoever leaves it at 20, and somebody careful almost never does, for the same points on average.
+- **Coming in late is fair, or a little kind.** Dee wins one night in eight, against one in fourteen.
+- Nobody runs out of points but the wildest (one night in twelve).

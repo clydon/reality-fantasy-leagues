@@ -9,12 +9,13 @@ Branch `rooms` (folder `C:\Users\conor\rfl-calls`), built 2026-12-23. **No migra
 2. **gameyourshow.com/KQRM** is the same page with the letters in.
 3. **Start a room:** a football game that's on or within the hour, or last Sunday's played back in 20 minutes with no TV.
 4. **The lobby:** everybody's animal, a chat, standing on each other, and trivia about tonight's players. Whoever does best wears a paper crown all night.
-5. **The same questions to everybody at once,** 200 points each, one table, who won. Each shuts as soon as everyone's in.
+5. **The same questions to everybody at once,** 200 points each, one table, who won. Each shuts as soon as everyone who's playing is in. The talk goes on under who won.
 6. **Who's here,** in words. The host removes somebody in two taps, with ten seconds of Undo; anyone else can ask the room.
 7. **The host's two settings:** who can come in, and whether new people can type.
-8. **A television that's behind:** say how far, and nothing on that phone gets ahead of it, whoever typed it.
+8. **A television that's behind:** say you're on an app and nothing on that phone gets ahead of it, whoever typed it. It asks once whether it's waiting long enough.
 9. **No signal:** what you tapped in time counts for five minutes after, and says so.
 10. **Full at 25.** Whoever comes after plays the same game on their own.
+11. **The numbers, for whoever wants them,** a tap under your points: what's riding, every chance and prize, how your answers have gone by stake and by kind, and what anybody's said.
 
 ## What goes where
 
@@ -74,6 +75,7 @@ From this folder. Steps 1 to 4 change nothing anybody can see.
 | `check-rooms.js` | Over the network: other sites turned away, guessing, three rooms a day, a room that's slept, one that's knocked over and comes back with everybody in their seats |
 | `check-rooms-page.js` | In the browser, on the built page: every way out of it to our own routes, the door, names, the host's powers, the talk, trivia, no signal, a reload, a second tab, a live game forty seconds behind read twice a second, 320 to 412 wide |
 | `check-play-release.sh` | Caddy, the switch both ways, the letters in either case, a rollback |
+| `watch-night.js` | It checks nothing: a whole real game with fifteen people in it, seven of them real browsers, for somebody to judge (`night-cast.js`, `night-numbers.js`) |
 | `room-load.js` | 25 phones through a night over WebSockets; the room's own work, for 25 and 100 |
 | `check-play-alone.js` | Playing alone, as before |
 

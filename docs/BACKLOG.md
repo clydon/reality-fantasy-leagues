@@ -3234,12 +3234,15 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **781** Head to head with an odd number of you: the dial doesn't say who sits out a week, nor who you'd face first. Say both where it's turned on.
 - **782** A sport's kinds that need a team's games (a draft, squares, a bank) open their older setup from the dial ("Set it up"), where a show's are set on it.
 - **783** **A page for each family of games, in the Games hub (tabled by the user, 2026-12-23: "until we have proper bandwidth").** "we can have a landing page that is kinda like this homepage for each gametype family, so it highlights what's possible ... Probably belong in our Games hub." Fantasy league, survival pool, betting your points, pick'em and the rest, each played on a show you watch, its switches flipping in front of you (lives, pick two, a captain, one man and one woman) and its true count beside them (scripts/count-games.js), ending on Start it with what you left switched on. Build it from the front page's ways to play (src/front2) and the dial's block (src/new/couch/start-range), once both have settled; familiar games first, never bingo. [L · design first]
-- **790** (S) A room's story hasn't been read cold, nor its new screens put through impeccable's critique: the one column of plays and talk for friends, "Is your TV behind?", Start a room, trivia in a lobby of two (docs/RELEASE-ROOMS.md).
 - **791** (S) "Same again?" after a room's game: today the letters are done and the host starts another. Drawn in the guests lab (`again`).
 - **792** (S) Cloudflare's own check for a person before a room can be opened (PLAN-guests.md, "Use up the day"): it needs a script of theirs on /play, so the page's rule would have to let one more address in.
 - **793** (S) The three reactions in a room, drawn and not built: each one is a message, so capped, and held for a television that's behind like everything else.
-- **794** (S) "Is your TV behind?" set by the game clock on your television (clock.ts momentAtClock has the sum): kinder than tens of seconds, wrong when the clock's stopped.
+- **794** (S) "Match your TV" set by the game clock on your television (clock.ts momentAtClock has the sum): kinder than tens of seconds, wrong when the clock's stopped. It asks once now, after a minute and a half, whether the phone's known first.
 - **795** (S) On the field, a play whose words the log can't take apart ("Direct snap to ...", "reported in as eligible") is cut to fit in a room's column (src/play/room/night.tsx plainly): the play log itself shows it whole (src/lib/sports/football-log.ts).
+- **796** (M, waiting on you) **The long quiet in a game: 33 minutes in the middle one of 25, round halftime in most and after the last question in the rest** (guests-shape.md, "Is it a good game?"). Three ways, drawn: a trivia question at each break nothing's asked at, for the crown and no points (33 to 20 minutes; the 4th quarter's 26 to 14); the lobby again at halftime (with the breaks, 17; by itself hardly any, 31); one last question at the two-minute warning. Recommended: the breaks and halftime. Twelve questions a game stays as it is.
+- **797** (S, waiting on you) The 4th quarter's questions counting double: whoever could still win at the last question goes from 5 of 14 to 11, and more nights are won in the 4th (44% to 53%). `night-numbers.js --late=2`.
+- **798** (S) The question's own words are short for somebody who's never bet: "Do they get to 10 by the end of the 1st quarter?" leaves out who and what, where "Do the two teams get to 10 points between them" is understood at once. They're the app's (src/lib/sports/call-view.ts viewOf), so a couch's change with a room's.
+- **799** (S) For whoever loves the numbers, still not there: both prices while a bet can be changed, where a chance comes from, what the next question could do to the table, and a graph of everybody's places. And the lobby's crown stays on somebody who's 12th all night: it could go to whoever leads.
 
 ### Start a game's held choices: the screen each one wants (2026-12-23; 750 to 754)
 
@@ -4946,6 +4949,7 @@ longer depends on the wiki.)
 
 ## Closed since the cleanup
 
+- **790** done 2026-12-23: impeccable's critique over the rooms, then fifteen people for a whole game, read by five who'd never seen it (branch `rooms`; guests-shape.md, "The rooms as built").
 - **546** done (2026-12-19, the redesign lane, session 5, b20e560c and b75dc590): the matchup's words in Prime Time: a record as
   "6W 4L 1T", the clock as "4:12 left · first quarter", "Each team's chance to win", "Saved in this week's Pick'em", a leader's team
   and "Season yds so far", three names before "+N", the change's toast "Now the Cowboys · Back to the Giants", Watch along's line

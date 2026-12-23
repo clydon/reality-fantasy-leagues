@@ -502,8 +502,12 @@ class Real {
       });
       // The camera had the page at twice its size.
       const cdp = await b.context.newCDPSession(b.page);
+      await cdp.send("Emulation.clearDeviceMetricsOverride").catch(() => {});
+      await cdp.send("Emulation.setVisibleSize", { width, height }).catch(() => {});
       await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: true });
       await cdp.detach();
+      await b.page.setViewportSize({ width, height: height + 1 });
+      await b.page.setViewportSize({ width, height });
     } catch (e) {
       console.log(`  film ${name}: ${String(e).slice(0, 120)}`);
     }
@@ -653,11 +657,15 @@ class Real {
         await live(x);
       })().catch((e) => errors.push(`dee: ${String(e.stack ?? e).slice(0, 300)}`))
     );
-    void (async () => (await wait(75_000), await shoot("sam", "lobby", 26)))();
+    void (async () => (await wait(70_000), await shoot("sam", "lobby", 26)))();
     // Most of them are in: Sam starts it a little before kickoff.
     await wait(Math.max(0, kick - 9_000 - Date.now()));
     night.log(sam.p, "started it");
-    await sam.body.press('[data-bar="start"]');
+    for (let i = 0; i < 6 && !night.watcher.s.meta.started; i++) {
+      if (sam.body.page && (await sam.body.page.locator("dialog[open]").count())) await sam.body.shut();
+      await sam.body.press('[data-bar="start"]');
+      await wait(1_500);
+    }
     // The films, by what's happening.
     const first = (id, name, secs, when) => void (async () => {
       while (!over && !when()) await wait(300);

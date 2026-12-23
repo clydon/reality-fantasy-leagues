@@ -30,6 +30,7 @@ const plainly = (x: string) =>
     .replace(/ (to|at|ob at|pushed ob at|ran ob at) [A-Z]{2,3} \d+ for .*$/, "")
     .replace(/^(\S+) pass (short|deep) (left|middle|right) to (.+)$/, "$1 to $4, $2 $3")
     .replace(/ intended for /, " for ")
+    .replace(/ for -?\d+ yards?, TOUCHDOWN.*$/, "")
     .replace(/\.(,|$)/g, "$1");
 const signed = (y: number) => (y > 0 ? `+${y}` : y < 0 ? `−${-y}` : "0");
 /** The ball gone over, or a kick that missed: said as that, whoever's it was. */
