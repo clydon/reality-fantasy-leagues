@@ -702,16 +702,17 @@ async function stepsFor(page, { solo = false, reminders = "off" } = {}) {
       }
     }
 
-    // ---- K. sam: your picture › Take the tour, on Home itself ----
+    // ---- K. sam: your picture › Help › Take the tour, back on Home ----
     {
       const { page, errors: e, BASE, close } = await session("sam");
       try {
         await page.goto(BASE + "/home", { waitUntil: "domcontentloaded" });
         await noTour(page, "K: sam's seen it, so Home doesn't play it by itself");
-        await page.click('button[aria-label="Your profile"]');
-        await page.click("[role=dialog][data-open] [data-take-tour]", { timeout: 8000 });
+        await page.click("[data-you-door]");
+        await page.click('[data-row="help"]', { timeout: 30000 });
+        await page.click('[data-you-page="Help"] [data-row="tour"]', { timeout: 8000 });
         await welcome(page);
-        check(/\/home$/.test(page.url()) && !(await page.$("[role=dialog][data-open] [data-take-tour]")), "K: your picture › Take the tour: the menu closes and the tour plays on Home", page.url());
+        check(/\/home$/.test(page.url()), "K: your picture › Help › Take the tour: it plays on Home", page.url());
         await shot(page, "sam-picture-tour");
         await page.click("[data-tour-go]");
         await page.waitForFunction(() => document.querySelector('[role="dialog"][data-tour]')?.dataset.tour === "home", null, { timeout: 8000 });

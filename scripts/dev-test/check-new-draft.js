@@ -173,14 +173,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const moves = (await as.alex.call("GET", "/api/me/home")).body.moves ?? [];
     check(moves.some((m) => m.kind === "draftTurn" && m.leagueId === L.outlast), "alex's moves: your turn to draft");
     await page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "networkidle" });
-    // His turn: the ⋯ menu's Draft room row carries the needs-you dot (once the drafts load); it's in the menu itself since
+    // His turn: the ⋯'s Draft room tile carries the needs-you dot (once the drafts load); it's in the menu itself since
     // settings Round 2, with no Everything else.
-    await page.locator('button[aria-label^="Show menu"]').click();
-    const roomRow = page.locator("[data-menu-main] a").filter({ hasText: /^Draft room/ });
-    check(await roomRow.locator("[aria-label='Needs you']").waitFor({ timeout: 8000 }).then(() => true, () => false), "his turn: the ⋯ menu's Draft room row has the needs-you dot");
-    check((await page.locator("[data-menu-main]").getByRole("button", { name: /^Everything else/ }).count()) === 0, "and there's no Everything else in the ⋯");
+    await page.locator("[data-show-options]").click();
+    const roomRow = page.locator('[data-options-sheet] [data-tile="draft"]').filter({ hasText: /Draft room/ });
+    check(await roomRow.locator("[aria-label='Needs you']").waitFor({ timeout: 8000 }).then(() => true, () => false), "his turn: the ⋯'s Draft room tile has the needs-you dot");
+    check((await page.locator("[data-options-sheet]").getByRole("button", { name: /^Everything else/ }).count()) === 0, "and there's no Everything else in the ⋯");
     await page.keyboard.press("Escape");
-    await page.locator("[data-menu-main]").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+    await page.locator("[data-options-sheet]").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
     const card = page.locator(`[data-move="draftTurn-${L.outlast}"]`);
     check(await card.waitFor({ timeout: 8000 }).then(() => true, () => false), "Tonight: Your turn to draft");
     await card.getByRole("link").click();
@@ -195,12 +195,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     check(s.draftPicksMade === 2 && !s.draftLog[1].by, "alex's own pick: no 'by'");
 
     await page.goto(`${BASE}/show/${sid}/tonight`, { waitUntil: "networkidle" });
-    await page.locator('button[aria-label^="Show menu"]').click();
+    await page.locator("[data-show-options]").click();
     // The drafts sit in the menu itself (a live draft is the dock's Draft button too).
-    const menu = page.locator("[data-menu-main]");
+    const menu = page.locator("[data-options-sheet]");
     check(await menu.getByText("Draft room").waitFor({ timeout: 8000 }).then(() => true, () => false), "the ⋯ menu: Draft room");
-    check(!(await menu.locator("a").filter({ hasText: /^Draft room/ }).locator("[aria-label='Needs you']").count()), "and no dot once it's jordan's turn, not his");
-    check(/jordan is picking/i.test(await menu.innerText()) && /Blind draft/.test(await menu.innerText()) && /not started yet/.test(await menu.innerText()), "with where each draft stands (jordan's picking; the blind draft hasn't started)");
+    check(!(await menu.locator('[data-tile="draft"]').filter({ hasText: /Draft room/ }).locator("[aria-label='Needs you']").count()), "and no dot once it's jordan's turn, not his");
+    check(/Blind draft/.test(await menu.innerText()), "and the blind draft beside it");
     await shot(page, "05-show-menu");
     await page.keyboard.press("Escape");
 

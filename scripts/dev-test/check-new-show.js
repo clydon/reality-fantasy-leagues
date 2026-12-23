@@ -129,7 +129,7 @@ function check(ok, what, detail = "") {
       // Your moves itself (the reminder ask's sheet can open as it goes).
       await dialog().filter({ hasText: "Your moves" }).waitFor({ state: "hidden", timeout: 15_000 });
       await page.waitForTimeout(600);
-      return (await page.locator("[role=status]").textContent()) || "";
+      return (await page.locator("[role=status]").last().textContent()) || "";
     };
     const json = async (res) => ({ status: res.status(), body: await res.json().catch(() => null) });
 
@@ -498,7 +498,7 @@ function check(ok, what, detail = "") {
 
     // ---- the ⋯ menu's rows, then every show entry ----
     await part("the menu", async () => {
-      await page.getByRole("button", { name: "Show menu" }).click();
+      await page.locator("[data-show-options]").click();
       await dialog().getByText("How it works").waitFor();
       await page.waitForTimeout(400);
       await collect();

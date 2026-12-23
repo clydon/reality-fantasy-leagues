@@ -5964,3 +5964,21 @@ one check on the renders, one batch).
 - **A computer is its own animal with a robot at its corner,** and "computer" beside its name in a list.
 - **"No points in the 1st quarter",** never "They got to 0 together, 13 short".
 - **40 seconds for a question in a game that's over,** and the mouse or the focus on it stops its time.
+
+## 2026-12-23 · Settings: one door, and one ⋯ on a thing
+- Decided by: Claude (the user's brief, 2026-12-22: "confusing that there are two; the gear and the profile pic"); three cuts wait on the
+  user's yes ([settings-one-door.md](settings-one-door.md), "What goes")
+- Why: the page was controls where every app people know has a list, behind two doors that led with the same face, and one gear opened four
+  pages. Two cold walkers finished 9 and 10 of twelve everyday things before, 12 and 11 after.
+- What: your picture opens your page (rows with their values, one page down and never two, Sign out last and red); a show, a league, a game
+  and a couch each have one ⋯, headed by their own art, leaving last and red. No gear anywhere. All off until morning is new; a show's off is
+  off, its reminders too.
+- Rejected: a gear kept beside the picture (two doors); a search bar (the user: not a solution); a tab for you (the bar is Home, Games, chat);
+  your picture inside a show or a game (that corner is the thing's own ⋯, and two round things there is what we're removing).
+- Supersedes: Round 0's "one gear on every bar", the redesign's piece 5 and step 8.
+
+## 2026-12-23 · Light mode is retired
+- Decided by: the user ("default all the time to the dark mode. Maybe even retire light mode")
+- Why: nobody designed it, and every screen since Prime Time was drawn at night.
+- What: Night in the server's own HTML, whatever the account or the phone says; the choice is gone from both designs.
+- Left: Next's own error page still follows a light phone (BACKLOG 685); the light tokens nobody reaches (686).

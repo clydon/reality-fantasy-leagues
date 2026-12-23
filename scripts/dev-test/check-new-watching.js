@@ -296,11 +296,11 @@ async function newcomer(pool, who, approved = true) {
       };
       const toasted = async (re, p) => {
         try {
-          await p.waitForFunction((src) => new RegExp(src).test(document.querySelector("[role=status]")?.textContent || ""), re.source, { timeout: 15000 });
+          await p.waitForFunction((src) => new RegExp(src).test([...document.querySelectorAll("[role=status]")].map((e) => e.textContent).join(" ")), re.source, { timeout: 15000 });
         } catch {
           /* the text says what came instead */
         }
-        return ((await p.locator("[role=status]").textContent().catch(() => "")) || "").trim();
+        return ((await p.locator("[role=status]").last().textContent().catch(() => "")) || "").trim();
       };
       const sheet = (p) => p.locator("[role=dialog][data-open]");
       const sheetGone = (p) => p.locator("[role=dialog][data-open]").first().waitFor({ state: "hidden", timeout: 8000 }).catch(() => {});
@@ -312,16 +312,14 @@ async function newcomer(pool, who, approved = true) {
       const page = A.page;
       // His own show's marks and tabs first: they need nothing of the hub's below.
       await page.goto(`${BASE}/show/${ss.id}/tonight?page=you`);
-      await page.locator(`[data-show-settings="${ss.id}"] [data-show-row="watched"]`).waitFor({ timeout: 30_000 });
-      // Episodes you've watched opens Where you are, on the episode ledger.
-      await page.locator('[data-show-row="watched"]').click();
+      await page.locator('[data-options-sheet] [data-row="watched"]').waitFor({ timeout: 30_000 });
+      // Watched, on the show's ⋯, opens Where you are, on the episode ledger.
+      await page.locator('[data-options-sheet] [data-row="watched"]').click();
       await sheet(page).locator('[data-ledger-row="1"]').waitFor({ timeout: 15000 });
       await sheet(page).locator('[data-ledger-row="1"]').click();
       await sheet(page).locator("[data-where-save]").click();
       const movedBack = await toasted(/Through Ep 1 on/, page);
       check(/Through Ep 1 on ZT Love Shack/.test(movedBack) && /Undo/.test(movedBack), "where you are, moved back to Episode 1 (\"Through Ep 1 on\" the show, with Undo)", movedBack);
-      await page.waitForFunction(() => /^Through Ep 1/.test(document.querySelector('[data-show-row="watched"] [data-row-value]')?.textContent || ""), null, { timeout: 10000 }).catch(() => {});
-      check(/^Through Ep 1/.test(await page.locator('[data-show-row="watched"] [data-row-value]').innerText()), "the row follows");
       await page.goto(`${BASE}/show/${ss.id}/episodes`);
       // One at a time (docs/PLAN-episodes-tab.md): Episode 1's page, and a box on the strip for each that's aired.
       await page.locator('[data-record="1"]').waitFor({ timeout: 30_000 });
@@ -508,43 +506,34 @@ async function newcomer(pool, who, approved = true) {
       check((await page.locator('[data-play-it="make"] [data-make-it]').count()) === 1, "Make it a game (real since step 10 part 2a)");
       await fits("a show with no game", page);
       await shot("no-game-tonight", page);
-      // The ⋯ is things to do (settings Round 2): the settings rows are behind the gear.
-      await page.getByRole("button", { name: /^Show menu/ }).click();
-      await sheet(page).locator("[data-menu-main]").waitFor();
+      await page.locator("[data-show-options]").click();
+      await sheet(page).locator("[data-options-sheet]").waitFor();
       check((await sheet(page).getByText("How it works").count()) === 0, "no How it works for a show that isn't a game");
       check((await sheet(page).getByText("Add to my shows").count()) === 0 && (await sheet(page).getByText("Make it a game").count()) === 0, "and no Add to my shows or Make it a game: Tonight's card and plate carry them");
-      const settingsRows = await sheet(page).getByRole("button", { name: /^(Everything else|Watch privately|Remove from my shows|Where you are|Notifications\b(?!,))/ }).count();
-      check(settingsRows === 0 && (await sheet(page).locator("[data-menu-gear-line]").count()) === 1, "and no settings rows (Everything else, Watch privately, Remove, Where you are): the foot line points to the gear");
-      await shot("menu", page);
-      // The show's settings page, from the foot line.
-      await sheet(page).locator("[data-menu-gear-line]").click();
-      const showPage = page.locator(`[data-show-settings="${ss.id}"]`);
-      await showPage.waitFor({ timeout: 15000 });
-      check(/^Through Ep 3/.test(await page.locator('[data-show-row="watched"] [data-row-value]').innerText()), "its settings page: Episodes you've watched, through Ep 3");
-      check(/^Ask me if I've seen it$/.test(await page.locator('[data-fold="new-episode"] [data-fold-value]').innerText().catch(() => "")), "When a new episode airs: Ask, where his new follow started");
-      check((await page.locator("[data-show-remove]").count()) === 1 && (await page.locator("[data-show-leave]").count()) === 0, "a show he follows and doesn't play: Remove from my shows (no games to leave)");
-      await fits("a show's settings page", page);
-      await shot("show-settings", page);
-      // Hide this show from my couch (Watch privately, in the ⋯, until settings Round 2).
-      const privSwitch = page.locator('[data-setting="private"]');
-      check((await privSwitch.getAttribute("aria-checked")) === "false" && /Hide this show from my couch/.test(await privSwitch.innerText()), "Hide this show from my couch, off");
+      const opt = (id) => page.locator(`[data-options-sheet] [data-row="${id}"]`);
+      check((await opt("watched").locator("[data-row-value]").innerText()) === "Episode 3", "Watched: Episode 3");
+      check(/Asks if you've seen it/.test(await opt("new-episode").innerText()), "New episodes: Ask, where his new follow started");
+      check((await page.locator("[data-show-remove]").count()) === 1 && (await page.locator("[data-show-leave]").count()) === 0, "a show he follows and doesn't play: Take it off my Home (no games to leave)");
+      await fits("a show's options", page);
+      await shot("show-options", page);
+      // My couch can see I watch it (Hide this show from my couch until 2026-12-23).
+      const privSwitch = opt("shared");
+      check((await privSwitch.getAttribute("aria-checked")) === "true", "My couch can see I watch it: on");
       await privSwitch.click();
-      check(/hidden from your couch/.test(await toasted(/hidden from your couch/, page)), "Hide this show from my couch: on");
-      await page.waitForFunction(() => document.querySelector('[data-setting="private"]')?.getAttribute("aria-checked") === "true", null, { timeout: 10000 }).catch(() => {});
+      check(/only you see it/.test(await toasted(/only you see it/, page)), "off: only he sees it");
+      await page.waitForFunction(() => document.querySelector('[data-options-sheet] [data-row="shared"]')?.getAttribute("aria-checked") === "false", null, { timeout: 10000 }).catch(() => {});
       check((await follow(fx.users.alex, ss.id))?.private === true, "the follow is private");
       const rileySpace = (await as.riley.call("GET", `/api/seasons/${ss.id}/space?couch=${fx.couchId}`)).body;
       check(rileySpace.people.find((p) => p.name === "zt_nd_alex")?.watching === false, "riley no longer sees him watch it");
       await shot("private", page);
       await privSwitch.click();
-      await toasted(/your couch sees it again/, page);
-      await page.waitForFunction(() => document.querySelector('[data-setting="private"]')?.getAttribute("aria-checked") === "false", null, { timeout: 10000 }).catch(() => {});
-      check((await follow(fx.users.alex, ss.id))?.private === false, "and off again");
-      // Remove from my shows: last on the settings page, with Undo.
-      await page.goto(`${BASE}/show/${ss.id}/tonight?page=you`);
-      await page.locator(`[data-show-settings="${ss.id}"] [data-show-remove]`).waitFor({ timeout: 30_000 });
+      await toasted(/your couch sees it/, page);
+      await page.waitForFunction(() => document.querySelector('[data-options-sheet] [data-row="shared"]')?.getAttribute("aria-checked") === "true", null, { timeout: 10000 }).catch(() => {});
+      check((await follow(fx.users.alex, ss.id))?.private === false, "and on again");
+      // Take it off my Home: last, red, with Undo.
       await page.locator("[data-show-remove]").click();
-      const removed = await toasted(/removed from your shows/, page);
-      check(/ZT Love Shack removed from your shows/.test(removed) && /Undo/.test(removed), "Remove from my shows: a toast with Undo", removed);
+      const removed = await toasted(/off your Home/, page);
+      check(/Love Shack is off your Home/.test(removed) && /Undo/.test(removed), "Take it off my Home: a toast with Undo", removed);
       await page.waitForURL("**/home", { timeout: 15000 }).catch(() => {});
       const fr2 = await follow(fx.users.alex, ss.id);
       check(new URL(page.url()).pathname === "/home" && fr2.following === false && fr2.seen_through === 1, "back to the hub; where he was is kept", JSON.stringify(fr2));

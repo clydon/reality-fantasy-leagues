@@ -78,6 +78,34 @@ greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the 
 parts (2026-12-21, tonight-motion): the story is with the main session and the user.** On release: Survivor 51's Goes by for Danny Kilby and
 Thien An Nguyen on the desk. [M · redesign]
 
+**682. One door: what each kind of notification still can't say** (2026-12-23; docs/design-round/settings-one-door.md). The kinds are four lumps:
+"New games and watch alongs" is two or three things, and a sport has no switch of its own for a start, a lead change or a final. The data lover
+in the walk wanted exactly those. Needs a kind per notification in push-core and `notification_prefs`, and a shape that doesn't turn four rows
+into fourteen. [M · notifications, a design first]
+
+**683. Your record, for someone who loves numbers** (the same round). It has what's counted today: seasons, places, points, you against each
+friend, Couch points. Asked for and not counted across games: points by season, average finish, your best night, how often a pick is right,
+what you've watched, sports games by themselves. [M · a new read, then the page]
+
+**684. One door: small things left** (the same round):
+- Holding a finger on a show's poster doesn't open its options. Both walkers half expected it. [S]
+- The bell isn't on a show's own page, only on Home. [S]
+- A phone keeps its read of your account up to 5 minutes, so a change made on another phone shows late on your page. [S]
+- Nothing on Home says "settings": someone who doesn't know a picture is a button has no word to find. The tour points at it. [watch for it]
+- The redesigned watch along (branch watch-along) moves its sliders; Reddit comments stays on your page and must keep saying the same as it.
+  [when it merges]
+
+**685. Next's own error page follows a light phone.** Light mode is retired everywhere we draw; the page Next shows when ours can't draw at all
+is still white on a phone set to light. [S]
+
+**686. Light mode's leftovers.** `user_settings.appearance` is read by nobody now, and the desk's Studio still has its light tokens. Drop the
+column in a later release than the one that stops reading it, after a backup. [S · cleanup]
+
+**687. Dev checks that stop on earlier redesigns** (found 2026-12-23, none by this round): check-new-watching.js at `[data-couch-watching]`,
+check-new-shell.js at `[data-poster]`, check-new-hub.js's grow part (`[data-grow]`) and "five episodes", check-new-couches.js at
+`[data-foot-join]` and its two Recent changes lines; redesign-map-walk.js's route u and story-settings.js still tap the gear. Each is a selector
+gone from the app, not a fault. With 665. [S each · tooling]
+
 **673. Results looked up by themselves: what it noticed and left** (2026-12-22; src/lib/server/watched-results.ts):
 - **An answer that couldn't tell counts as one that says it didn't happen.** Each full answer speaks for everyone it was asked about, and a
   moment it doesn't report counts against it, "no" and "unknown" alike (fact-status.ts coversFact, settleFact). In the backup of 2026-12-22,

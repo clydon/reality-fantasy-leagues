@@ -576,17 +576,17 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       check(!page.url().includes("page=") && new URL(page.url()).pathname === "/home", `back closes ${key}`);
     }
 
-    // ---- the profile sheet ----
-    await page.getByRole("button", { name: "Your profile" }).click();
-    await page.locator("[data-your-numbers]").waitFor();
-    check(/1\s*Title/.test(await text("[data-your-numbers]")) && /3\s*Seasons played/.test(await text("[data-your-numbers]")), "the profile: your titles and seasons played", await text("[data-your-numbers]"));
+    // ---- your page's numbers, and your record behind them (settings/you-record.tsx) ----
+    await page.locator("[data-you-door]").click();
+    await page.locator("[data-your-record]").waitFor({ timeout: 30_000 });
     const me = nowHub.rankings.all.find((r) => r.userId === fx.users.alex);
-    const placeLine = `${me.rank.startsWith("T") ? `Tied ${ordinal(me.place)}` : ordinal(me.place)} on the couch`;
-    check(
-      new RegExp(`${me.total}\\s*Couch points`).test(await text("[data-your-numbers]")) && new RegExp(`^${placeLine}\\s*${me.total} Couch points$`).test(await text("[data-your-place]")),
-      `and your Couch points: "${placeLine} · ${me.total} Couch points", no "this year", no ranking points`,
-      await text("[data-your-place]")
-    );
+    const strip = (await text("[data-your-record]")).replace(/\s+/g, " ");
+    check(new RegExp(`^1 ?Win ?1st ?Best finish ?${me.total} ?Couch points`).test(strip), "your page: 1 win, your best finish, your Couch points", strip);
+    await page.locator("[data-your-record]").click();
+    await page.locator("[data-record-wins]").waitFor();
+    check((await page.locator("[data-record-wins]").getAttribute("data-record-wins")) === "1" && /You won/.test(await text("[data-record-wins]")), "your record: what you won first", await text("[data-record-wins]"));
+    check((await page.locator("[data-record-season]").count()) >= 1, "then every game you've finished, by season");
+    check(new RegExp(`${me.total} points`).test(await text('[data-row="points-all"]')), "and where your Couch points came from", await text('[data-row="points-all"]'));
     await collect();
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(out, "profile.png") });

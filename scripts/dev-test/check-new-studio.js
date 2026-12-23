@@ -318,7 +318,7 @@ const AUDIT = async (shot) => {
         const state = () => pg.evaluate(() => ({ dark: document.documentElement.classList.contains("dark"), attr: document.documentElement.getAttribute("data-nd-theme"), ground: getComputedStyle(document.querySelector(".nd")).backgroundColor, cookie: document.cookie.match(/gys_theme=([^;]*)/)?.[1] ?? null }));
         const toasted = async (re) => {
           try {
-            await pg.waitForFunction((src) => new RegExp(src, "i").test(document.querySelector("[role=status]")?.textContent || ""), re.source, { timeout: 15000 });
+            await pg.waitForFunction((src) => new RegExp(src, "i").test([...document.querySelectorAll("[role=status]")].map((e) => e.textContent).join(" ")), re.source, { timeout: 15000 });
             return true;
           } catch {
             return false;
