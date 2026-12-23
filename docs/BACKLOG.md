@@ -1402,10 +1402,9 @@ a tie: use `leadWorthNaming` (couch-standings.ts:445), as By the numbers does. (
 **64. The engine lab shows a retired spec part.** `when.ownLock` in tests/fixtures/engine-capabilities.json still shows
 `extras.lateLock`, which nothing has read since the pace took over. Point the row at the game's pace, or drop it. [S · engine]
 
-**120. Delete two pieces of dead code.** src/lib/game/episode-team-summary.ts and its test (nothing imports it), and the unused
-`UpNext` component in src/new/show/up-next.tsx (no callers since d91c6807; keep `upNextEpisode`, `askWatched`, `WatchedSheet`
-and `AskSheet` if they're used), with check-tonight-up-next.js retired or repointed. tsc, eslint and the unit suite clean.
-[S · cleanup]
+**120. Delete two pieces of dead code.** *Done 2026-12-23 (branch clean-up, docs/DEAD-CODE.md) for Up next's plate and its check.* The other
+half was wrong, so leave it: `src/lib/game/episode-team-summary.ts` is alive. Eleven files read it: the old design's scoreboard and lineup
+pages, and `game-view.ts` and `lineup-view.ts`, which the new game pages are made of.
 
 **237. Signing out leaves this phone getting the account's notifications.** *Built in settings Round 1 (branch settings-plan, 2026-11-20): close at its merge.* `logOut` and `logOutTo` (src/lib/auth-client.ts)
 end any acting hour and sign out, but never take this phone off `push_subscriptions`, though DELETE /api/me/push-subscriptions

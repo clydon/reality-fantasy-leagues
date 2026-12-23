@@ -958,14 +958,6 @@
       "count": 3
     }
   },
-  "src/new/show/up-next.tsx": {
-    "design-system/no-hand-typed-size": {
-      "count": 1
-    },
-    "design-system/waited-write": {
-      "count": 1
-    }
-  },
   "src/new/show/waivers.tsx": {
     "design-system/no-hand-typed-size": {
       "count": 17
