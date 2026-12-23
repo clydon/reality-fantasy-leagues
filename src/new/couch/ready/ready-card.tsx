@@ -168,7 +168,7 @@ export function ReadyCard(p: ReadyCardProps) {
 
       {(p.off || ask || p.wait) && (
         <p data-ready-line className="mt-3.5 text-body-small leading-snug text-muted-foreground">
-          {p.off ?? (ask ? `${ask.kind === "team" && ask.scored && people.some((c) => typeof c.points === "number") ? "Under each name, their points so far. " : ""}${p.name}: ${p.line}` : p.wait)}
+          {p.off ?? (ask ? `${ask.kind === "team" && ask.scored && people.some((c) => typeof c.points === "number") ? "Under each name, their points so far by the show’s scoring. " : ""}${p.name}: ${p.line}` : p.wait)}
         </p>
       )}
       {(several || !ask) && (

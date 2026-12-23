@@ -51,7 +51,8 @@ export const PAGE_READS: Readonly<Record<string, number>> = {
   // A sport's game page: which of its week's games a season is on, then the game's card (sport-game-page.tsx).
   "episode-games": 1,
   fill: 2,
-  start: 1,
+  // 2: the word for still being in it, whether anybody leaves, a start where you are (Start a game's first card).
+  start: 2,
 };
 
 /** Home's reads, numbered the same way (kept apart, in localStorage, so Home is there before the first paint). */

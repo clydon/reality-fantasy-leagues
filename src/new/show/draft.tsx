@@ -162,8 +162,8 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
   const sub = game && sport ? [draftSaid(game.name).on ?? name, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : game ? [game.name, show.header ? `${name.replace(/^The /, "")}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : null, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : "";
 
   const fresh = !sport && !!game && game.phase !== "done" && game.cast.every((c) => !c.points);
-  const stats = useSeasonStats(seasonId, couchId, null, fresh).data;
-  const soFar = useMemo(() => (fresh && stats?.cast?.some((c) => c.points) ? new Map(stats.cast.map((c) => [c.name, c.points])) : null), [fresh, stats]);
+  const scored = useSeasonStats(seasonId, couchId, null, fresh).data?.cast;
+  const soFar = fresh && scored?.some((c) => c.points) ? new Map(scored.map((c) => [c.name, c.points])) : null;
 
   return (
     <SoFar.Provider value={soFar}>
