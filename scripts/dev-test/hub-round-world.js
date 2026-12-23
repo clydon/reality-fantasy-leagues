@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-// Dev-only: the couch's week for the hub's design round (docs/design-round/hub-r2-*.md; src/new/dev/home-lab/): a zt couch following
+// Dev-only: the couch's week for the hub (made for its design round: docs/design-round/hub-r2-*.md): a zt couch following
 // real seasons as they really went (real-season.js: casts, photos, exits, headlines, air dates from a local copy of the show research),
 // at a real moment of November or December 2026, one situation of the round's at a time:
 //   a       Sunday 15 November, 4:10 PM. A couch of three: Alex and Jordan play Survivor 51 (two moves due by Wednesday), Casey only
@@ -22,7 +22,7 @@
 // On new-fixture.js's zt_nd people (sign in as zt_nd_alex, zt_nd_casey, ...; password zt-pass-12345): local database, zt rows and zt
 // shows only, one world at a time. The shows are zt copies wearing the real ones' names and art. The couch's lines are this fixture's,
 // each about what the research says happened in its episode. Real casts and pictures are read from the local copy and never committed.
-// Writes .ui-atlas/ti/world.json { scene, at, couchId, seasons: { survivor, ... }, users }. Shots: hub-round-shots.js.
+// Writes .ui-atlas/ti/world.json { scene, at, couchId, seasons: { survivor, ... }, users }. Shots: hub-shots.js.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");

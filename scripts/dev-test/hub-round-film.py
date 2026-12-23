@@ -1,4 +1,4 @@
-"""The frames hub-round-film.js took, into looping animated .webp files (one a clip), each frame shown for its real time.
+"""A film's frames (play-lab-shots.js --film), into looping animated .webp files (one a clip), each frame shown for its real time.
 Run: python scripts/dev-test/hub-round-film.py <film dir> [--width=390] [--fps=24] [--quality=72] [--hold=1200]
 --hold: how long the last frame stays before the loop starts again (ms)."""
 import json

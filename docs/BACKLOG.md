@@ -359,7 +359,6 @@ and only the game lacks it, Add says "Here already". It should offer Make every 
 - **The installed app's own Back, with nothing behind an episode the bell opened,** goes to the tab first and Home on the next press (routes.ts upFrom takes `?page=` for a page pushed over the tab, as a
   sport's still is); the header's Back goes Home. [S]
 - **Castaways and Episodes each work the season's facts out more than once in one call** (`seasonFactsFor`, for the stats, every stat and the record): for the speed lane, with BACKLOG 651's. [M · speed]
-- **Can go:** the design lab (`src/new/dev/episodes-lab`, 404 outside development); `DisputeSheet`'s `who` and `missing`, which nothing passes since the fix took them over. [XS]
 - **Home opened again within a minute isn't asked for again** (its reads' own minute, as it is live): a show's pages are, however lately they were kept (kept-reads.tsx `putBack`). [XS · speed]
 
 **667. Fixing a result: what the long checks found and left** (2026-12-22; release 3; scripts/dev-test/fix-rounds.js, check-result-fixes.js). What they found that was wrong for a person is fixed; these stand:
