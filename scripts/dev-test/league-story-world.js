@@ -1,8 +1,8 @@
-// Dev-only: the stand-in world a league's page story and a team's page story share (docs/PLAN-sports-couch.md B1, B2): the ZT
+// Dev-only: the stand-in world the sports stories and worlds share (docs/PLAN-sports-couch.md B1, B2): the ZT
 // football league's teams, a season of finals behind Week 12 (weeks 1 to 11; the Eagles' bye in Week 10), this week's games by
 // world (gameday: the Eagles on now at the Jets; midweek: all to come), the couch's follows, the stand-in's standings, and the real
-// ESPN tables' couch. Times are relative to when this module loads. Required by story-league-page.js and story-team-page.js;
-// nothing here writes anything.
+// ESPN tables' couch. Times are relative to when this module loads. Nothing here
+// writes anything.
 const world = require("./check-sports-couch");
 const { FB, BB, MB } = world;
 const now = Date.now();

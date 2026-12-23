@@ -139,7 +139,7 @@ column in a later release than the one that stops reading it, after a backup. [S
 check-new-shell.js at `[data-poster]`, check-new-hub.js's grow part (`[data-grow]`) and "five episodes", check-new-couches.js at
 `[data-foot-join]` and its two Recent changes lines; and, the same lines failing on the commit this round began from (43f750d68):
 check-new-draft.js (Backstage's Start the draft jobs), check-new-backstage.js (the quick job, Games you run), check-new-plans.js (six),
-check-sports-couch.js (six), check-episode-lock.js (Include Episode 6), check-face-first-paint.js (its game page, six), check-sheet-back.js (one), check-drill-doors.js (seven doors on the game page and an episode); redesign-map-walk.js's route u and story-settings.js still tap the gear. Most are a selector
+check-sports-couch.js (six), check-episode-lock.js (Include Episode 6), check-face-first-paint.js (its game page, six), check-sheet-back.js (one), check-drill-doors.js (seven doors on the game page and an episode); redesign-map-walk.js's route u still taps the gear. Most are a selector
 gone from the app; none has been looked into. With 665. [S each · tooling]
 
 **688. Undo after Archive all is slow on a couch with dozens of games** (2026-12-23). Looked into: it brings every one back. It does them one at a time, each
@@ -1147,8 +1147,7 @@ Describe. With Include it skipped, Describe's own steps all pass; then "Make it 
 (or the screens, if a step names a real regression). [S · checks]
 
 **297. Stale since the sports-polish rounds (noticed 2026-11-29, the league page redo).** check-sports-couch.js: "Settings: Sports
-scores too, on" fails, and a 400 from /api/me/league-art counts as a page error. story-league-page.js's midweek-start clicks the
-rivalry card's "Other games on it", a card This week no longer draws (game-card.tsx carries rivalries). [S · checks]
+scores too, on" fails, and a 400 from /api/me/league-art counts as a page error. [S · checks]
 
 **252. Three steps that fail on master too (found 2026-11-22 in the sports-couch lane, run on master 5cff5288's own code).**
 check-sports-couch.js's browser half stops at "Start a game…" from a team's sheet (`[data-gallery=gallery]` never shows in 30 s,
@@ -3963,8 +3962,8 @@ listed under Spoilers: the home read doesn't carry it. (3) Not shot: held games,
 someone on no couch, the iPhone and blocked plates, a phone's "Add to your Home Screen", light mode. (4) Focus back on the control when an
 ask closes; arrow keys across a Segmented choice; `truncate` on choice labels at large text sizes. (5) Your phones names an unknown user
 agent "A device"; "Signed in on 2" worries someone with one phone. (6) Same as phone, on a computer ("Same as this device"). (7) The cold
-read's words still to weigh: couch, watch along, "your moves lock", "You run it". (8) scripts/dev-test/story-settings.js (settings Round
-0's capture) still drives the old pages: retire it, the walker's route u replaces it. (9) `text-[#121018]` in sheets.tsx's faces, for
+read's words still to weigh: couch, watch along, "your moves lock", "You run it". (8) closed 2026-12-23: story-settings.js
+(settings Round 0's capture) is gone, the walker's route u replaces it. (9) `text-[#121018]` in sheets.tsx's faces, for
 the chyron ink token. [S · redesign]
 
 **573. Home: what piece 4 left** (the redesign lane, session 14, 2026-12-19; the story: https://claude.ai/artifact/JigwZAKpfswNUCfRZRCfby; docs/design-round/home-*.md).
@@ -4301,7 +4300,7 @@ reveals kept on the account, standings counted through seen games, kickoff windo
 - (g) The hub's strip holds by the same rule, but its held tile keeps the eye and its sheet: two taps to Watch along, not the card's one.
 - (h) Standings held whole while a game in the window is; the journey's "through the games you've seen" (records less the held games)
   is still a server step.
-- (i) Sports checks that assumed scores live by default (check-sport-week, check-sports-couch, story-league-page …) will need
+- (i) Sports checks that assumed scores live by default (check-sport-week, check-sports-couch …) will need
   `hideSportsScores: false` set where they mean live; sport-week-world's cleanup now resets to held.
 - (j) A game watched live counts as seen on this phone only (localStorage, 4 days), not yet on the account like a shown one.
 [L · sports · live 2026-12-07 (2877eaf0); (g)-(j) left]

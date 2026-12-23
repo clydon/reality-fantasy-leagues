@@ -1,4 +1,4 @@
-// The glance round's chosen league-page paths (scripts/dev-test/walks/glance.js: league, league-pool, league-stats, and the cut), walked
+// The glance round's chosen league-page paths (walked on the mock first, walks/glance.js, in git until 2026-12-23: league, league-pool, league-stats, and the cut), walked
 // on the BUILT app (docs/design-round/show-games-build.md, slice 1, "The walk"), on glance-world.js's world written to the local database:
 //   node scripts/dev-test/glance-world.js --out=.ui-atlas/glance/world.json --episodes=8 --dress=real --live
 //   node scripts/dev-test/walk-app.js --walk=scripts/dev-test/walks/glance-app.js --base=http://localhost:3022
