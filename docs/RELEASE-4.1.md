@@ -49,6 +49,7 @@ release), `check-reveal-linked`, `check-reveal-wait`, `check-strip-settle`, `che
 | `check-new-reveal` · `check-reveal-first-link` · `check-reveal-linked` · `check-reveal-wait` · `check-strip-settle` · `check-own-pace` | pass |
 | **Behind on a live game** (`check-gone-behind.js`, `check-bell-waits.js`) | live, then back in the 1st quarter, then live again: nothing past his clock on any screen or his other phone. Walked off mid-game: nothing told, his place stays. Somebody live hears how it went at once |
 | **The bot's clock, two days ahead on the copy** (`bot-clock-through.js`) | ten look-ups in the first 40 minutes, then nothing due; never a time that's gone; each moved its own episode and no other |
+| **Reddit through the app,** three of this week's real games (Mavericks at Warriors, Golden Knights at Ducks, Patriots at Chiefs) | both teams' threads found for each, and ten minutes from the middle of each game brings 75, 10 and 148 comments, none from outside those minutes |
 | Phones: what release 4 kept, opened by this, and the other way (`check-kept-version.js`) · `check-kept-pages.js` · `check-hidden-again.js` · `check-seen-at.js` | pass |
 | **Every page** (`crawl-copy.js`), nine people | 941 pages at 844 (`--deep`) and 111 at 667: nothing to look at |
 | **The built release, run as the live server runs it** (`try-release.sh`) | `check-episode-ask.js` whole (brought along to today's Episodes page), a reveal (60 of 60), the new hub, `/welcome`. /play's files are in the release, and the app itself answers 404 for it |
@@ -61,7 +62,7 @@ the tap across the middle of a short phone's first slide: now a tap on it goes o
 `check-sports-own-pace.js`, where a week's lineup is locked once played though the check says it stays yours until you watch it. `check-new-tour.js` fails three, all because the copy
 has a real Saturday Night Live beside its made-up one.
 
-**Not covered:** a real phone; a sport's finale; an own-pace game's finale; Reddit's threads through the app (their own checks and the helper's reading of 124 subreddits stand for it); /play
+**Not covered:** a real phone; a sport's finale; an own-pace game's finale; /play
 itself (its own page has its checks). No long checks: nothing here scores a game.
 
 ## After the release
