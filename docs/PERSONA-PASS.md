@@ -48,7 +48,7 @@ Ranked by how often people are there (5 = every visit) times how far from ten it
 
 ## What runs through all of it
 
-- **The loudest thing is often a chore or a trap.** On most of the unfinished games' pages the yellow button is "I've watched Ep 8 · Reveal", false for whoever's reading it. Both Grandma readers said she'd tap it.
+- **The loudest thing is often a chore or a trap.** On most of the unfinished games' pages the yellow button is "I've watched Ep 8 · Reveal", false for whoever's reading it. Both Grandma readers had her tapping Reveal.
 - **The choice and what you'd choose on are on different tabs.** Votes against somebody are on the bet sheet and not in the survival pool; your record on a question is in Standings, not beside the question; a draft has faces and no numbers.
 - **Words only we know:** stake, claim, lock, waiver, bonus bets, queue, calls, sheet, settling. The same few do most of the losing.
 - **What moves is mostly right.** In the reveal and the setup I filmed, a face lands, a row arrives, words come up in reading order. What sits still and shouldn't: a game being made, a friend joining, your place changing on Home. I found nothing moving for no reason, but I filmed those two and looked at the rest as stills.
@@ -62,7 +62,7 @@ The proof is a folder of pictures an area on this machine, `.session-loop/pp/rea
 say whose. "All set" sits beside a "Lock in" button. With results in, "Seen it, show me / Not yet" is the best pair of buttons in the app, though a bigger "Watch Episode 13" sits right under it.
 
 **The reveal** (g1/reveal-middle-of-a-season before, again/reveal after, reveal-finale). At your own pace it left out the opponent, the why, the tables and the write-up, and ended on ten lines of small print; Replay of the same episode had them all. Fixed tonight. Still: ten verdicts and no answer to "how
-did I do"; Bingo's slide is an empty board; the fantasy slide's last row, yours, is cut at 844; the write-up says Kirby recruited a Traitor while Kirby's points say "Told once they've left"; the finale tells each game twice, then again.
+did I do"; Bingo's slide is an empty board; the fantasy slide's last row, yours, is cut at 844; the write-up can tell a secret role that the points hold back ("Told once they've left"); the finale tells each game twice, then again.
 
 **Watching along, a show** (g1/watching). It starts well, then four rows of small cards over an empty screen. "Level", "Bench 0", "Finale" and "+6" are our words. The yellow "Score it, next: Vote out" sounds as if it votes. The controller opens Make a game, where people look for their games. Two lineups side
 by side, a tap under a game, is one of the data lover's two favourite moments.
@@ -93,7 +93,7 @@ Each its own commit on this branch, or one of a handful of small words together,
 
 | What | Before | Now |
 |---|---|---|
-| **The reveal at your own pace** | "+10.5 points" | "You lost to Ivy by 4 points", why, every table, the write-up; one button at the end |
+| **The reveal at your own pace** | "+3 points" | "You and Rex tied, 3 to 3", why, every table, the write-up; one button at the end |
 | The finale's winners | "Dina", a tribe that had merged away | Sharonda; Eric and Sharonda |
 | Votes against, Voted right | Kirby 2, and "2 of 3", beside a table showing 4 and all right | The table's own count |
 | Tonight, and the line under the bar, partway | "Ep 11 · Waiting for results · Get the results" | Said once you're up to it |
