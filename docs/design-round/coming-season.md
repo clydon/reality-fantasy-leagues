@@ -1,6 +1,7 @@
 # The page of a season that hasn't started (2026-12-23; PLAN-show-library.md, slice 4)
 
-**Drawn, not built: it waits on the user's look.** A show's Tonight from the day it's added until the day it premieres. A sport keeps its own.
+**Built 2026-12-23** on `show-library`, on the user's yes ("yes, build the countdown page"): src/new/show/tonight/coming.tsx, src/lib/game/coming.ts,
+`scripts/dev-test/check-coming-season.js`. A show's Tonight from the day it's added until the day it premieres. A sport keeps its own.
 What it is today, at 390: "PREMIERE · FRI JAN 8 8 PM" and "You haven't started" over the art, one box for Episode 1 saying the date again, then Watch
 along ("Opens Fri, Jan 8"), Plan it, a bingo card that comes later, the cast, and Start a game last, two screens down. With nobody announced it still
 says "Or draft a team from this cast", and offers a Survival Pool to a show whose rules don't fit one.
@@ -66,4 +67,4 @@ dashes, no hourglass, no drawn calendar.
 ## Decided
 
 - When the people are announced, a couch whose game was waiting to draft is told once, and nobody else (the main session, 2026-12-23).
-- The page waits on the user's look: the sheet is `~/.gys/library/sheets/coming-season.png`.
+- The user's yes to the page as drawn (2026-12-23). The sheet and the real page: `~/.gys/library/sheets/coming-season.png`, `coming-season-built.png`.

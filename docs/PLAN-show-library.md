@@ -1,7 +1,6 @@
 # Plan: a library of shows, imported whole
 
-> **Status (2026-12-23):** slices 1, 2, 3 and 5 are built on branch `show-library`; slice 4's page is drawn and waits on the user's look. Nothing's released,
-> nothing's in production. It goes out as a release of its own after release 5 ([RELEASE-LIBRARY.md](RELEASE-LIBRARY.md)).
+> **Status (2026-12-23):** all five slices are built on branch `show-library`. Nothing's released, nothing's in production. It goes out as a release of its own after release 5 ([RELEASE-LIBRARY.md](RELEASE-LIBRARY.md)).
 > How to make a season's file: [IMPORT-A-SHOW.md](IMPORT-A-SHOW.md).
 
 ## The ask (the user, 2026-12-23)
@@ -84,7 +83,9 @@ Proof, on two copies of production: `node scripts/dev-test/names-same.js` (9 peo
 - **Its people.** Nobody's asked who's in it until 45 days before it starts, when shows begin to say; then every three days until somebody can. Quietly.
 - **A game can start first.** Any game that fits the show. It has nobody in it, and gets them the day the season does, whether from a file or our bot. (Before
   2026-12-23 a game on a season kept its people from ever coming.) A Prediction Sheet's yes and no questions can be answered before that; a draft waits.
-- **Its page** is [drawn, not built](design-round/coming-season.md).
+- **Its page** says how long, what's left to be ready for night one, who's in it: [design-round/coming-season.md](design-round/coming-season.md). Somebody can say
+  they're just watching (`show_follows.watch_only`), and it stops asking.
+- **A couch whose game was waiting to draft is told once** when the people are announced (`notifyCastIn`), and nobody else. A try tells nobody (`whenKept`).
 
 ## What's offered before anybody types
 
@@ -119,6 +120,6 @@ It holds one database connection and its show's row for that long. Whatever only
 | 1 | The file, the import, its key, making one | Built. `scripts/dev-test/check-library.js` |
 | 2 | A season by its network's name | Built. `names-same.js` |
 | 3 | It stays fresh; Imported shows on the desk | Built. `daily-quiet.js` |
-| 4 | The page of a season that hasn't started | Drawn; the user's look first |
+| 4 | The page of a season that hasn't started | Built. `check-coming-season.js` |
 | 5 | What do you watch?, on three shelves | Built |
 | | The 35 seasons the user approved | 4 are whole, 9 that haven't started are all they can be. The rest: a makers' session |

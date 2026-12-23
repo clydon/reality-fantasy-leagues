@@ -9,7 +9,8 @@
 2. A show that's coming says the day it starts, wherever it's offered.
 3. A season goes by what its network calls it: this fall's Traitors is "The Traitors: New Blood". Every other name is as it was.
 4. A season that's over says so once its last episode has aired. Survivor 51 still says "on now".
-5. A game can be started before a season's people are announced. They join it the day they're known.
+5. A season that hasn't started has a page of its own: how long until it does, what's left to be ready, who's in it. A game can start before its people are
+   announced; they join it the day they're known, and that couch is told once.
 6. Who's in a coming season is looked up by itself, from 45 days before it starts.
 7. Whole seasons can be brought in at once, and taken back while nobody's used them.
 8. On the desk: Imported shows, under Find, and a line in the Inbox where a file and the site differ.
@@ -18,7 +19,8 @@
 
 ## How it goes up
 
-`bash scripts/server/release.sh`. One migration, 0503, safe to run twice; the release before it runs on it unharmed.
+`bash scripts/server/release.sh`. One migration, 0503, safe to run twice; the release before it runs on it unharmed. The first `library.sh` makes its key on the server and
+restarts the app once, a few seconds.
 
 **Then the first five, on the user's word.** A try first: it writes nothing.
 
@@ -39,8 +41,9 @@ and Dancing with the Stars' results. At a quiet hour.
 
 | | On `show-library` alone | With release 5 joined |
 | --- | --- | --- |
-| Types, lint, the unit set | types clean; 4,370 tests pass and 2 are skipped (two that had to follow the names were put right and run again by themselves); lint has two errors, both in files this branch never touched | to do |
+| Types, lint, the unit set | types clean; 4,381 tests pass and 2 are skipped (the one that keeps the shape of a phone's kept reads was brought up to date and run again by itself); lint has two errors, both in files this branch never touched | to do |
 | The import's own check (`check-library.js`) | all pass | to do |
+| The page of a season that hasn't started (`check-coming-season.js`) | 17 of 17 | to do |
 | The first five, brought in on a copy of production | all in | to do |
 | Every name on 9 people's 393 reads (`names-same.js`) | only New Blood's differs | to do |
 | The daily job run twice (`daily-quiet.js`) | nobody told anything | to do |

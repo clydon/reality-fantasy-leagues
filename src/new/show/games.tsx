@@ -704,7 +704,8 @@ const MAKE_LINE: Record<string, string> = {
 
 /** What a set-up show of each kind plays (the mock's rbPlate in play mode): its recommended game first. */
 const PLAY_LINE: Record<string, string> = {
-  competition: "Survival Pool starts from the next episode, no draft. Or draft a team from this cast.",
+  // (Never a kind by name: which games fit is the show's rules to say, and a Survival Pool fits one where somebody goes home most episodes.)
+  competition: "One episode or the whole season. Start a game offers the ones that fit this show.",
   series: "Weekly Lineup: draft the cast, start three each week, and score what they get up to.",
   talk: "Weekly Bingo and Weekly Calls: a card and two calls every show, all season. Coming with episode games.",
   sport: "Weekly Lineup: draft from the whole field, start some each event. Or Survival Pool: one pick to score each event.",

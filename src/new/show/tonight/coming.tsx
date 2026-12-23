@@ -28,6 +28,7 @@ import { isRequired } from "../moves";
 import { stripState, useStripGo } from "../strip";
 import { IconBox } from "../parts";
 import { HowRow } from "../games";
+import { Crowd, isCrowd } from "../crowd";
 import type { Lab } from "./data";
 import { ArtField, GlassBar, Head, Photo } from "./parts";
 import { Enter, Rise } from "./motion";
@@ -76,7 +77,11 @@ export function ComingPage({ show, lab, open }: { show: ShowData; lab: Lab | nul
       <ReadyCard show={show} people={people.length} />
       <section className="mt-7 px-4" data-coming-people={people.length}>
         <Head aside={people.length ? `${people.length}` : undefined}>{`The ${many}`}</Head>
-        {people.length ? (
+        {isCrowd(people) ? (
+          <div className="mt-2.5">
+            <Crowd people={people} first={12} onOpen={(c) => open(c.name)} label={`All ${people.length} ${many}`} />
+          </div>
+        ) : people.length ? (
           <Faces show={show} people={people} open={open} />
         ) : (
           <div className="mt-2.5">

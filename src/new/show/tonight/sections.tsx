@@ -22,6 +22,7 @@ import { useNav } from "../../nav";
 import { paths } from "../../routes";
 import { first, nth, tribesOf, winnersOf, type Lab, type LabCast } from "./data";
 import { FinalsLine, Head, Photo, Tag } from "./parts";
+import { Crowd, isCrowd } from "../crowd";
 import { rosterMarks, triviaAnswers, type Answered } from "./words";
 import { ColourShift, EASE, Enter, Rise, STEP, T, useLook, Waits } from "./motion";
 
@@ -231,7 +232,7 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
                 </div>
               )}
               {!grouped && said.has(t.name) && <p className="-mt-1.5 mb-2.5 type-small text-muted-foreground">{said.get(t.name)}</p>}
-              <div className="grid grid-cols-5 gap-x-2 gap-y-2.5">{t.people.map((c) => tile(c))}</div>
+              {isCrowd(t.people) ? <Crowd people={t.people} first={12} onOpen={(c) => open(c.name)} label={`All ${t.people.length} ${word}`} /> : <div className="grid grid-cols-5 gap-x-2 gap-y-2.5">{t.people.map((c) => tile(c))}</div>}
             </div>
           ))}
         </div>
@@ -239,7 +240,7 @@ export function Roster({ show, lab, open }: { show: ShowData; lab: Lab; open: (n
       {gone.length > 0 && (
         <section className="mt-7 px-4" data-a2-gone>
           <Head aside={`${gone.length} gone`}>Gone</Head>
-          <div className="mt-3 grid grid-cols-5 gap-x-2 gap-y-2.5">{gone.map((c) => tile(c, true))}</div>
+          <div className="mt-3">{isCrowd(gone) ? <Crowd people={gone} first={12} onOpen={(c) => open(c.name)} line={(c) => (c.out ? `Ep ${c.out}` : null)} label={`All ${gone.length} gone`} /> : <div className="grid grid-cols-5 gap-x-2 gap-y-2.5">{gone.map((c) => tile(c, true))}</div>}</div>
         </section>
       )}
     </>
