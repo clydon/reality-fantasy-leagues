@@ -48,7 +48,7 @@ async function hostForBots(client: PoolClient, leagueId: string, state: LeagueSt
   if (!turn) return;
   const w = await writeHostCard(client, leagueId, state, turn.host, Bots.hostLines(state, turn.host, turn.n), rows);
   // Didn't land (its time closed by the database's clock, or refused): said, and the turn files as a host's that wrote nothing does.
-  if (!("episode" in w)) console.error(`[bots] a computer player couldn't write Episode ${turn.n}'s card in ${leagueId}: ${w.error}`);
+  if (!("episode" in w)) console.error(`[bots] a bot couldn't write Episode ${turn.n}'s card in ${leagueId}: ${w.error}`);
 }
 
 /**

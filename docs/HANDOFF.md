@@ -374,6 +374,8 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **Somebody's here** (2026-12-23, branch `arrivals`, folder rfl-r3, cut from release 5's tip aee17d8fb): a push to site admins when somebody arrives, and what they've been doing on the desk. Built and checked; a release of its own after
+  release 5. Migration 0505 (a new table). BACKLOG 810 to 812. docs/RELEASE-ARRIVALS.md.
 - **A sport's game on one matchup, and placing a bet** (2026-12-23, branch `matchup-page`, folder rfl-redesign, cut from release-5 at 643ae5249; the user looks at the story, https://claude.ai/artifact/CDKy4F9xo3Bbka7v5xLHFR): every kind of game on one real game has one page
   (`src/new/sports/one-matchup.tsx`; a Pick'em somebody made keeps its own page again, the couch's quiet "Who wins" still opens the matchup's screen), bets are placed one question at a time (`src/new/show/bet-flow.tsx`, a show's and a sport's), and
   Waivers opens on who went home and the best people free (`src/lib/game/waiver-worth.ts`). BACKLOG 703, 705, 755 to 759. **No migration; CARDS_FORMAT and the kept reads' numbers unmoved;** one new read, `GET /api/sports/matchup/record`,

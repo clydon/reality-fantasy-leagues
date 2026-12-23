@@ -98,6 +98,7 @@ const NOT_KEPT = {
     live_preview_entries: "a way in to a preview, used once; empty in the app's database",
     live_preview_months: "the preview service's own count; empty in the app's database",
     preview_uses: "a count against the week's allowance",
+    user_steps: "which pages people opened, thirty days at most: a log, and not one to keep copies of (0505)",
     preview_week_shares: "the week's allowance",
     watch_sessions: "a watch along's clock, true for a minute (decided: docs/PLAN-new-design.md step 13; what was said in it is watch_reactions, kept)",
     watch_session_people: "its heartbeats",

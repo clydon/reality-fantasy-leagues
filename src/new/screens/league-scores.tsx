@@ -28,7 +28,7 @@ import { paths } from "../routes";
 import { SportsLabel, TeamMark } from "../sports/parts";
 import { Sheet } from "../ui/sheet";
 import type { Fan } from "../sports/scorebug";
-import { begun, useHideSports, useHideSportsKnown, useNow } from "../sports/scores";
+import { begun, isOver, useGameScores, useHideSports, useHideSportsKnown, useNow } from "../sports/scores";
 import { ShieldRow, ShowAllSheet } from "../sports/shield";
 import { gameName, showGames, useHeldGames } from "../sports/held";
 import { LeagueDays, useLeagueWeek } from "../sports/sheets";
@@ -216,6 +216,7 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
   const hide = useHideSports();
   // Nothing drawn until Hide sports scores is known: a moment's open row would be a spoiler (scores.tsx useHideSportsKnown).
   const known = useHideSportsKnown();
+  const scores = useGameScores();
   const talk = useRoomCounts(league, useCurrentCouch(home)?.id ?? null).data?.counts ?? {};
   const [showing, setShowing] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -371,7 +372,8 @@ function ScoresList({ league, lnow, step, next, onNext, byDay, today, now, filte
               a game sits gives nothing away. */}
           {(() => {
             const order = [...days.filter((d) => d.day >= today), ...days.filter((d) => d.day < today).reverse()];
-            const rank = (g: WeekGame) => (!begun(g, now) ? 1 : g.state === "post" || g.final ? 2 : 0);
+            // (A held one by the clock: sinking to the finals as it ended said it had.)
+            const rank = (g: WeekGame) => (!begun(g, now) ? 1 : isOver(g, !scores(g).open, now) ? 2 : 0);
             const at = (g: WeekGame) => Date.parse(g.at ?? "") || 0;
             const inDay = (a: WeekGame, b: WeekGame) => rank(a) - rank(b) || (rank(a) === 2 ? at(b) - at(a) : at(a) - at(b));
             const followed = (g: WeekGame) => g.sides.some((x) => (fansBy.get(x.id) ?? []).some((f) => f.id === meId));

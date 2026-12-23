@@ -178,7 +178,7 @@ async function dueStamped(leagueId: string, state: LeagueState, sw?: ReturnType<
   // Computer players' answers or a turn to host that came due with no write (E1b: a card that came out, a window the clock opened).
   const botsWaiting = () =>
     botsDue(pool, leagueId, state).catch((e) => {
-      console.error(`[league-read] couldn't tell whether computer players have something due in ${leagueId}:`, e);
+      console.error(`[league-read] couldn't tell whether bots have something due in ${leagueId}:`, e);
       return false;
     });
   // A sport's game whose latest episode's results arrive with no write (its finals, stamped on the read: stampStats): its next episode

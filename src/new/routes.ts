@@ -24,6 +24,7 @@
 //   /desk/season/[id]/cast                   its Cast: getting it, what an answer changes, Send to its games (depth 3: step 5, part 5a)
 //   /desk/season/[id]/e/[n]                  one of its episodes: its results, answers and trivia (depth 4: step 4, part 4b)
 //   /desk/season/[id]/c/[castId]             one of its cast: name, photo, starting group, Lock, Remove (depth 4: step 5, part 5b)
+//   /desk/person/[id]/visits                 what they've been doing: the arrival alert opens it (depth 3: docs/RELEASE-ARRIVALS.md)
 //   /desk/show/[id]/sites                    a page under a show: its Research sites (depth 3: step 7, part 7a)
 //   /desk/show/[id]/art                      its Art and photos: each frame's source and framing, cast photos (depth 3: part 7b)
 //
@@ -172,6 +173,8 @@ export const paths = {
   /** New show; `season`: a season that's here, to set up (How do you want to start?). */
   deskNew: (season?: string) => `/desk/new${season ? `?season=${encodeURIComponent(season)}` : ""}`,
   deskItem: (kind: DeskKind, id: string) => `/desk/${kind}/${id}`,
+  /** What somebody's been doing (docs/RELEASE-ARRIVALS.md), under their page. */
+  deskVisits: (id: string) => `/desk/person/${id}/visits`,
   /** A page under a season (docs/PLAN-desk-parity.md steps 3-5): its Setup, its Research and the bot. */
   deskSeasonPage: (id: string, page: DeskSeasonPage) => `/desk/season/${id}/${page}`,
   /** A season's Bingo bank, on one episode's squares or the season's (docs/PLAN-desk-parity.md part 4c). */
@@ -291,6 +294,7 @@ export function upFrom(href: string, { signedIn = true }: { signedIn?: boolean }
       if (p[1] === "couch") return paths.deskCouches();
       if (p[1] === "show" && p[2] && p[3]) return paths.deskItem("show", p[2]);
       if (p[1] === "show") return paths.deskShows();
+      if (p[1] === "person" && p[2] && p[3]) return paths.deskItem("person", p[2]);
       if (p[1] === "new") return paths.desk("library");
       // The engine lab (step A5 of docs/PLAN-start-a-game-gpt.md): a page of its own under the desk.
       if (p[1] === "lab") return paths.desk();

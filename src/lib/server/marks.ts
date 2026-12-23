@@ -1,4 +1,4 @@
-import { CARDS_FORMAT, ENGINE } from "./cards";
+import { CARDS_FORMAT, ENGINE, heldFor } from "./cards";
 import { pool } from "./db";
 import { EVERYTHING, seenThrough } from "./guard";
 import { LEAGUE_SEASON_JOIN } from "./league-season";
@@ -13,11 +13,11 @@ import { DEFAULT_RUNTIME_MIN, type SeasonSchedule } from "./schedule";
 //   - what worked it out: the engine (the build's hash of the code a card reaches, guard.ts's seenThrough and own-pace-seats.ts among
 //     it) and CARDS_FORMAT, as a card's (cards.ts), so a release that changes how a mark is worked out makes every mark again,
 //   - and its next moment: the season's next episode starting or ending, or its next sports game starting (a mark that keeps up by
-//     itself moves then, and a game begun can be one you've shown), never more than six hours off (a game shown counts for 60 days).
+//     itself moves then, and a game begun can be one you've shown), never more than six hours off, or a week on a season at rest (cards.ts
+//     heldFor; a game shown counts for 60 days).
 // A miss works it out as seenThrough always has, and keeps it (a failure to keep it is logged: the marks worked out are served, and
 // the next read works them out again, as cards.ts keepCards does).
 
-const SIX_HOURS = 6 * 3600_000;
 /** A mark of everything as it comes, as kept (an INT). */
 const ALL = 9999;
 
@@ -92,7 +92,10 @@ export async function seasonMarks(
       const at = e.airAt ? Date.parse(e.airAt) : NaN;
       return [at, at + (e.runtimeMin ?? DEFAULT_RUNTIME_MIN) * 60_000];
     });
-    const nextAt = Math.min(...times.filter((t) => t > now), starts.get(r.season_id) ?? Infinity, now + SIX_HOURS);
+    const games = starts.get(r.season_id);
+    const past = [...times.filter((t) => t <= now), ...(games?.last ? [games.last] : [])];
+    const next = Math.min(...times.filter((t) => t > now), games?.next ?? Infinity);
+    const nextAt = Math.min(next, now + heldFor(past.length && !Number.isFinite(next) ? Math.max(...past) : null, now));
     return { user_id: userId, season_id: r.season_id, mark: Number.isFinite(mark) ? mark : ALL, user_v: r.user_v, season_v: r.season_v, games: r.games, next_at: Number.isFinite(nextAt) ? new Date(nextAt).toISOString() : null };
   });
   await keepMarks(keep);
@@ -121,8 +124,12 @@ export async function keepMarks(keep: KeepMark[], db: Queryable = pool) {
   }
 }
 
-/** Each season's next sports game to start (a game begun can be one you've shown: guard.ts shownBegun), by season. */
-async function nextStarts(seasonIds: string[]): Promise<Map<string, number>> {
-  const { rows } = await pool.query("SELECT season_id, min(starts_at) AS at FROM season_events WHERE season_id = ANY($1::uuid[]) AND starts_at > now() GROUP BY season_id", [seasonIds]);
-  return new Map(rows.map((r) => [r.season_id as string, new Date(r.at).getTime()]));
+/** Each season's next sports game to start (a game begun can be one you've shown: guard.ts shownBegun) and the last that has, by season. */
+async function nextStarts(seasonIds: string[]): Promise<Map<string, { next: number | null; last: number | null }>> {
+  const { rows } = await pool.query(
+    "SELECT season_id, min(starts_at) FILTER (WHERE starts_at > now()) AS next, max(starts_at) FILTER (WHERE starts_at <= now()) AS last FROM season_events WHERE season_id = ANY($1::uuid[]) GROUP BY season_id",
+    [seasonIds]
+  );
+  const ms = (x: Date | null) => (x ? new Date(x).getTime() : null);
+  return new Map(rows.map((r) => [r.season_id as string, { next: ms(r.next), last: ms(r.last) }]));
 }

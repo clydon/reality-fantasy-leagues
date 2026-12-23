@@ -4,7 +4,8 @@ import { READ_ONLY_HEADER, READ_ONLY_SAYS, writableWhileReadOnly } from "@/lib/r
 import { sportsFor } from "./sports";
 import { requestSports } from "./sports/request-sports";
 import { inRequest } from "./request-once";
-import { lookStarted } from "./looks";
+import { inBackground, lookStarted, untilQuiet } from "./looks";
+import { askedAheadFor } from "./ask-ahead";
 import { inAiRequest } from "./ai-usage";
 
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -23,8 +24,11 @@ export function apiRoute<Args extends unknown[]>(
     if (!READS.has(req.method) && req.headers.has(READ_ONLY_HEADER) && !writableWhileReadOnly(new URL(req.url).pathname)) {
       return NextResponse.json({ error: READ_ONLY_SAYS }, { status: 403 });
     }
-    // Counted while it's answered (looks.ts): background work (cards-warm.ts) waits for none to be in flight.
-    const ended = lookStarted();
+    // Counted while it's answered (looks.ts): background work (cards-warm.ts) waits for none to be in flight. A first look the server makes
+    // ahead of somebody (ask-ahead.ts) is background work itself: not counted, and it gives way to anybody's.
+    const ahead = !!askedAheadFor(req);
+    if (ahead) await untilQuiet();
+    const ended = ahead ? () => {} : lookStarted();
     try {
       // Under `next dev`, a check's request (its stand-in ESPN, or a stand-in world's that asks nobody) says so to what runs under
       // it without the request (a league read's live points: sports/live-lines.ts), so a check never reaches the real ESPN.
@@ -34,7 +38,8 @@ export function apiRoute<Args extends unknown[]>(
       // a write reads again after it writes, so its answer is what it wrote (2026-12-18: the reveal read your mark before its write,
       // again after it from the kept answer, and said "Nothing to reveal for that episode yet" with every mark moved).
       // Who and which game, for any AI asked inside it (ai-usage.ts): its row says so without each route passing it.
-      return await inAiRequest(new URL(req.url).pathname, () => (READS.has(req.method) ? inRequest(run) : run()));
+      const answer = () => inAiRequest(new URL(req.url).pathname, () => (READS.has(req.method) ? inRequest(run) : run()));
+      return await (ahead ? inBackground({ promoted: false, pausedMs: 0 }, answer) : answer());
     } catch (e) {
       if (e instanceof HttpError) {
         return NextResponse.json({ error: e.message, ...e.more }, { status: e.status });

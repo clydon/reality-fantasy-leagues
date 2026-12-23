@@ -1,8 +1,8 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { isUuid } from "./auth-helpers";
 import { HttpError, pool } from "./db";
-import { asWatcher, beatOwnSession, beatTogether, watchersOn } from "./watch-sessions";
-import type { Watcher } from "@/lib/game/watch-along";
+import { beatOwnSession, beatTogether, whoIsOn } from "./watch-sessions";
+import type { Dropped, Watcher } from "@/lib/game/watch-along";
 
 // Live nights (docs/PLAN-settle-once.md step 4a): one cheap ask for the night in place of the watch along's polls (its reactions
 // every 5 s, its calls every 8 s, the chat's badge every 30 s). The watch along's full reads (watchRead, callsRead) hand the phone
@@ -86,18 +86,19 @@ export interface NightStart {
 export interface NightAnswer {
   v: string;
   now?: Watcher[];
+  gone?: Dropped[];
 }
 
 /** The night's ask: the room's version, the heartbeat when it's due (`beat`; together, the session's), who's on with `on`. */
 export async function nightAsk(t: NightTicket, q: { beat?: boolean; on?: boolean; together?: string | null }): Promise<NightAnswer> {
   const together = q.together && isUuid(q.together) ? q.together : null;
-  const [v, now] = await Promise.all([
+  const [v, on] = await Promise.all([
     roomVersion(t.s, t.c),
-    q.on && t.c && t.w ? watchersOn(t.u, t.c, { seasonId: t.s, episode: t.n }).then((rows) => rows.map(asWatcher)) : Promise.resolve(undefined),
+    q.on && t.c && t.w ? whoIsOn(t.u, t.c, { seasonId: t.s, episode: t.n }) : Promise.resolve(undefined),
     // The heartbeat writes seen_at, which moves no version (migration 0479): who's on is read every 30 s instead.
     q.beat && t.c ? (together ? beatTogether(t.u, together, false) : beatOwnSession(t.u, t.s, t.n, t.c, false)) : Promise.resolve(false),
   ]);
-  return now ? { v, now } : { v };
+  return { v, ...on };
 }
 
 /**

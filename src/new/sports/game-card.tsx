@@ -82,15 +82,11 @@ export function GameCard({
   const winner = call?.winner ?? (final ? (g.sides.find((x) => x.winner)?.id ?? null) : null);
 
   let top: React.ReactNode;
+  // Held, when it started or where you are, on or over alike: "On now" that turned into "Final · not seen" told you it had ended.
   if (hidden && shield)
-    top = live ? (
-      <span data-card-held="on" className="inline-flex items-center gap-1.5 font-semibold text-foreground">
-        <i className="size-2 flex-none rounded-full bg-live" aria-hidden />
-        On now
-      </span>
-    ) : (
-      <b data-card-held="unseen" className="font-semibold text-foreground">
-        {final ? "Final · not seen" : s.when}
+    top = (
+      <b data-card-held={s.place ? "place" : "started"} className="font-semibold text-foreground">
+        {s.when}
       </b>
     );
   else if (hidden)

@@ -23,10 +23,11 @@ const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)
 const OUT = path.resolve(arg("out", path.join(ROOT, ".play")));
 const BASE = arg("base", "/play/");
 const REPORT = process.argv.includes("--report");
-/** Whether a release has the front page. Off since 2026-12-23, when the user took it down until there's another one they've picked: the page from
- *  before it (/welcome/old) is what somebody signed out sees. The one switch: true brings it back with the next release. */
-const FRONT_PAGE = false;
-const WITH_FRONT = FRONT_PAGE || process.argv.includes("--front");
+/** Whether a release has the front page (src/front2, "Yours": scripts/front/live.js; docs/RELEASE-FRONT-PAGE.md). The one switch: false, and the page from
+ *  before it (/welcome/old) is what somebody signed out sees from the next release on. */
+const FRONT_PAGE = true;
+/** The one before this (src/front), off since 2026-12-23: only to look at, and for check-front.js. */
+const WITH_FRONT = process.argv.includes("--front");
 if (!/^\/([\w-]+\/)*$/.test(BASE)) throw new Error(`--base has a slash at both ends: ${BASE}`);
 
 const at = (f) => path.join(ROOT, "src", f);
@@ -243,6 +244,10 @@ async function pictures() {
   const made = [];
   for (const page of PAGES) made.push(await write(page, all));
 
+  if (FRONT_PAGE && !WITH_FRONT) {
+    const { html, files, bytes } = require("../front/live").build({ out: OUT, base: BASE });
+    console.log(`${path.relative(process.cwd(), OUT) || "."}/front.html: the page ${kb(gz(html))} compressed, and ${files} pictures of ${(bytes / 1048576).toFixed(1)} MB (a phone asks for the ones it comes to)`);
+  }
   const size = (f) => gz(fs.readFileSync(path.join(ROOT, f)));
   const sum = (xs) => xs.reduce((n, x) => n + x, 0);
   for (const m of made) console.log(`${path.relative(process.cwd(), OUT) || "."}/${m.file}: the page ${kb(gz(m.html))} (its styles ${kb(gz(m.css))}), its code ${kb(sum(m.first.map(size)))}, fonts ${kb(sum(m.fonts.map((f) => fs.statSync(path.join(OUT, "_", f)).size)))}, compressed; later: ${m.later.map((f) => `${path.basename(f)} ${kb(size(f))}`).join(", ") || "nothing"}`);
