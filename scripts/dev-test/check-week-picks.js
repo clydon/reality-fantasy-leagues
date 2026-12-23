@@ -59,9 +59,12 @@ const say = (ok, what, x = "") => {
     await b.page.waitForTimeout(900);
     await b.page.getByRole("button", { name: /^Games/ }).first().click();
     await b.quiet(900, 20_000);
+    await b.page.locator("[data-games-page]").waitFor({ timeout: 30_000 });
+    await b.quiet(900, 20_000);
     await b.page.waitForTimeout(700);
-    return flat(await b.page.locator("[role=dialog]").last().innerText());
+    return flat(await b.page.locator("[data-games-yours]").innerText({ timeout: 2000 }).catch(() => ""));
   };
+  const row = `[data-games-one="${g.leagueId}"]`;
 
   // ---- part-way ----
   const b = await open({ ...user, motion: "off" });
@@ -80,7 +83,7 @@ const say = (ok, what, x = "") => {
   const sheetSays = await games(b);
   say(/Pick 2 more/.test(sheetSays), "the Games sheet says two more", sheetSays.slice(0, 600));
   await p.screenshot({ path: path.join(OUT, "1-games-two-more.png") });
-  await p.locator("[role=dialog]").last().getByText(/^(Week \d+|This week.s) picks$/).first().click();
+  await p.locator(row).click();
   await ready(b);
   say(new RegExp(`${n - 2} of ${n} picked`).test(await line(b)), "back on its page from there: still so", await line(b));
   await tap(one.id, one.sides[0]);

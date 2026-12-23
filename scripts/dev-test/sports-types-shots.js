@@ -141,7 +141,9 @@ const STEPS = {
   // Home's sports rows alone (lane 6 part 2): the section scrolled into view; the frame is the phone's view around it.
   "home-sports": { go: async (p) => (await goto(p, "/home"), (await p.locator("[data-your-sport-games]").count()) ? p.locator("[data-your-sport-games]").first().scrollIntoViewIfNeeded().then(() => settle(p, 600)) : "none") },
   // The sheet's rows come after its own reads (a real league's games take a few seconds: the live test, 2026-12-20): past its grey blocks.
-  games: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-top-start]").first())) ? p.waitForFunction(() => { const d = [...document.querySelectorAll("[role=dialog]")].at(-1); return !!d && !d.querySelector("[aria-busy], .animate-pulse") && d.innerText.length > 40; }, null, { timeout: 20000 }).catch(() => {}).then(() => settle(p, 1500)) : "none") },
+  // (Home's Games button opens a page of its own since 2026-12-23, `games-page`; the whole sheet, a sport's matchups in it, is ?page=break's.)
+  "games-page": { whole: true, go: async (p) => (await goto(p, "/games"), settle(p, 3000)) },
+  games: { go: async (p) => (await goto(p, "/home?page=break"), (await p.locator("[role=dialog]").last().waitFor({ timeout: 15000 }).then(() => true, () => false)) ? p.waitForFunction(() => { const d = [...document.querySelectorAll("[role=dialog]")].at(-1); return !!d && !d.querySelector("[aria-busy], .animate-pulse") && d.innerText.length > 40; }, null, { timeout: 20000 }).catch(() => {}).then(() => settle(p, 1500)) : "none") },
   // The bell's list once it's read (its subtitle "…" while the list loads: a cold route takes seconds).
   bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? p.waitForFunction(() => !/Notifications\s*…/i.test(document.body.innerText), null, { timeout: 20000 }).catch(() => {}).then(() => settle(p, 1200)) : "none") },
   // Home's Scores sheet (the strip tapped open: every game on, final or to come) and a player's sheet from the league's Players tab

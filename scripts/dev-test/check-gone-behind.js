@@ -1,6 +1,7 @@
 // Dev-only check, in a real phone-sized browser: one person's own clock on a game that's on now, walked as they'd walk it, on a recorded
 // game replayed as if live (sport-live-fixture.js: the ZT 49ers and Cardinals). Every screen that lists the game is read at each step: Home's
-// strip and its row, the Games sheet, the league's schedule card, the matchup's own page and a Squares game's. The live test of 2026-12-22
+// strip and its row, the Games page and the sheet under it (what else is on), the whole sheet of your games (Home at ?page=break), the league's
+// schedule card, the matchup's own page and a Squares game's. The live test of 2026-12-22
 // (docs/design-round/live-test-2026-12-22.md on redesign-sports) found each of these on real games. Its parts:
 //   behind    alex (shows scores) watches live, then puts his clock back to the 1st quarter: nothing past it on any screen, on a second
 //             phone of his that had it up live either; live again, it's all back
@@ -55,6 +56,25 @@ const check = (ok, what, detail = "") => {
   if (!ok) failed++;
   console.log(`${ok ? "PASS" : "FAIL"}  ${what}${!ok && detail !== "" ? `  (${typeof detail === "string" ? detail : JSON.stringify(detail)})` : ""}`);
 };
+/** Home's Games, both ways in: the page its button opens (your games in a row, over the wall: a show's, so never read) and the sheet under it of what
+ *  else is on; then the whole sheet of your games, a sport's matchups in it, over Home (?page=break). The sheet is left up. */
+async function gamesOf(b, settle) {
+  const p = b.page;
+  const said = async (sel) => (await p.locator(sel).last().innerText({ timeout: 2000 }).catch(() => "")).replace(/\s*\n+\s*/g, " · ");
+  const sheet = () => p.locator("[role=dialog]").last().waitFor({ timeout: 15_000 }).catch(() => {});
+  await p.getByRole("button", { name: /^Games/ }).first().click();
+  await p.locator("[data-games-page]").waitFor({ timeout: 30_000 });
+  await settle();
+  const yours = await said("[data-games-yours]");
+  await p.locator("[data-games-more]").click();
+  await sheet();
+  await settle();
+  const others = await said("[role=dialog]");
+  await p.goto(`${BASE}/home?page=break`, { waitUntil: "load" });
+  await sheet();
+  await settle();
+  return { page: `${yours} | ${others}`, sheet: await said("[role=dialog]") };
+}
 /** Where two texts part, for a line that says so. */
 const apart = (a, b) => {
   let i = 0;
@@ -171,10 +191,9 @@ async function drafted(pool, w, d, jordan) {
       out.strip = (await tile.getAttribute("aria-label").catch(() => null)) ?? "not on it";
       await p.screenshot({ path: path.join(OUT, `${name}-home.png`) });
       out.home = (await p.evaluate(() => document.body.innerText)).replace(/\s*\n+\s*/g, " · ");
-      await p.getByRole("button", { name: /^Games/ }).first().click();
-      await p.locator("[role=dialog]").last().waitFor({ timeout: 10_000 }).catch(() => {});
-      await settle();
-      out.games = (await p.locator("[role=dialog]").last().innerText().catch(() => "")).replace(/\s*\n+\s*/g, " · ");
+      const games = await gamesOf(b, settle);
+      out["the Games page"] = games.page;
+      out.games = games.sheet;
       await p.screenshot({ path: path.join(OUT, `${name}-games.png`) });
       await p.goto(`${BASE}/league/${L}/schedule`, { waitUntil: "load" });
       const card = p.locator(`[data-game-card="${E}"]`).first();
@@ -650,11 +669,12 @@ async function drafted(pool, w, d, jordan) {
           await b.page.waitForTimeout(600);
           const text = async (sel) => (await b.page.locator(sel).last().innerText().catch(() => "")).replace(/\s*\n+\s*/g, " · ");
           out[`${who}, home`] = { words: await text("body"), frame: await b.page.screenshot({ path: path.join(OUT, `6-${name}-${who}-home.png`) }) };
-          await b.page.getByRole("button", { name: /^Games/ }).first().click();
-          await b.page.locator("[role=dialog]").last().waitFor({ timeout: 10_000 }).catch(() => {});
-          await b.quiet(900, 20_000);
-          await b.page.waitForTimeout(600);
-          out[`${who}, games`] = { words: await text("[role=dialog]"), frame: await b.page.screenshot({ path: path.join(OUT, `6-${name}-${who}-games.png`) }) };
+          const games = await gamesOf(b, async () => {
+            await b.quiet(900, 20_000);
+            await b.page.waitForTimeout(600);
+          });
+          out[`${who}, the Games page`] = { words: games.page };
+          out[`${who}, games`] = { words: games.sheet, frame: await b.page.screenshot({ path: path.join(OUT, `6-${name}-${who}-games.png`) }) };
           for (const [k, u] of Object.entries(pages)) {
             await b.page.goto(BASE + u, { waitUntil: "load" });
             await b.page.waitForTimeout(1800);
@@ -690,6 +710,7 @@ async function drafted(pool, w, d, jordan) {
       for (const k of Object.keys(on)) check(!COUNTED.test(on[k].words) && !COUNTED.test(over[k].words), `held: ${k}: nothing counted since`, COUNTED.exec(on[k].words) ?? COUNTED.exec(over[k].words));
       for (const k of Object.keys(on)) {
         check(still(on[k].words) === still(over[k].words), `held: ${k}: the same words before the final and after`, apart(still(on[k].words), still(over[k].words)));
+        if (!on[k].frame) continue;
         const n = await differs(on[k].frame, over[k].frame);
         check(n < 400, `held: ${k}: the same picture`, `${n} pixels apart: see the two frames`);
       }

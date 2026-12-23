@@ -206,8 +206,9 @@ const STEPS = {
   games: {
     sheet: true,
     go: async (p) => {
-      await goto(p, "/home");
-      if (!(await tap(p.locator("[data-top-start]").first()))) return "none";
+      // (Home's Games button opens a page of its own since 2026-12-23; the whole sheet is ?page=break's.)
+      await goto(p, "/home?page=break");
+      if (!(await p.locator("[role=dialog]").last().waitFor({ timeout: 15000 }).then(() => true, () => false))) return "none";
       await settle(p, 1500);
       await loaded(p);
       if (WORLD.state === "archived" && (await tap(p.locator("[data-your-archive]").first()))) await settle(p, 800);
