@@ -49,6 +49,9 @@ for k, (src, box, poster) in SHOWS.items():
     w, h = near.size
     b = (round(box[0] * w), round(box[1] * h), round(box[2] * w), round(box[3] * h))
     near, far = near.crop(b), far.crop(b)
+    if k == "loveisland":
+        # (Its poster's logo, over their head: the sky that's under it instead.)
+        far.paste(far.crop((0, round(far.height * 0.13), far.width, round(far.height * 0.17))).resize((far.width, round(far.height * 0.14)), Image.LANCZOS), (0, 0))
     s = 1080 / near.height
     near, far = (i.resize((round(i.width * s), 1080), Image.LANCZOS) for i in (near, far))
     w, h = near.size

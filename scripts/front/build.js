@@ -30,12 +30,14 @@ function build(name) {
   const out = path.join(SITE, name);
   fs.mkdirSync(out, { recursive: true });
   const js = esbuild.buildSync({ entryPoints: [path.join(SRC, name, "main.js")], bundle: true, minify: true, write: false, format: "iife", target: "es2020", loader: { ".json": "json" } }).outputFiles[0].text;
-  const css = esbuild.transformSync(read("kit", "kit.css") + read(name, "style.css"), { loader: "css", minify: true }).code;
+  const css = esbuild.transformSync(read("kit", "kit.css") + read("kit", "pieces.css") + read(name, "style.css"), { loader: "css", minify: true }).code;
   const parts = Object.fromEntries(fs.readdirSync(path.join(SRC, "kit")).filter((f) => f.endsWith(".html")).map((f) => [f.slice(0, -5), read("kit", f)]));
   const fill = (s) => s.replace(/\{\{([\w-]+)\}\}/g, (_, k) => fill(parts[k] ?? `(${k})`));
   const page = fill(read(name, "page.html"));
   const html = page.replace("/*css*/", () => css).replace("/*js*/", () => js.replace(/<\/script/g, "<\\/script"));
   const files = new Set([...html.matchAll(/\b(a\/[\w./-]+\.(?:webp|svg|woff2|jpg|json))/g)].map((m) => m[1]));
+  // The couch, whose faces are put together by name.
+  for (const f of ["owl", "fox", "bear", "penguin", "tiger"]) files.add(`a/${f}.svg`);
   // A cast is named by its folder: `a/cast/<season>/`.
   for (const m of html.matchAll(/a\/cast\/([\w-]+)\//g)) for (const f of fs.existsSync(path.join(MADE, "a", "cast", m[1])) ? fs.readdirSync(path.join(MADE, "a", "cast", m[1])) : []) files.add(`a/cast/${m[1]}/${f}`);
   // Shows, by name: what of each the page asks for.
