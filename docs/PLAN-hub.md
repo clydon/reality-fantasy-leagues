@@ -131,7 +131,7 @@ Decided while building:
   question's episode, and then it widens.
 - **On a show that isn't mine** Ask stays, as drawn, and the sheet says the chat hides the answer until I ask to see it.
 - **The sheet says first that it's the show's chat** and the couch reads it: under "Ask Casey" it looked like a message to one person.
-- **"Said something"**, never "left you a note"; two or more, "sent 2 things" (a GIF isn't said).
+- **"Said something"**, never "left you a note"; two or more said "sent 2 things" until 2026-12-23, and says the same now: what waits is never counted (PLAN-talk.md).
 - **A season I've finished playing:** one I won before one I lost; lost, "Riley won Pool Party" and where I came. A long game's name takes
   two lines, one small one on a short phone, clear of the arrow (the main session's note 1).
 - **Settings' words:** "The new Home. One show at a time, on the whole screen. Switch back any time."

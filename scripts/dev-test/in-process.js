@@ -14,7 +14,8 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 
-const ROOT = path.join(__dirname, "..", "..");
+/** This checkout; or, to compare with another commit, a copy of its src and db somewhere under this folder (node_modules is found from there). */
+const ROOT = process.env.IN_PROCESS_ROOT ? path.resolve(process.env.IN_PROCESS_ROOT) : path.join(__dirname, "..", "..");
 const API = path.join(ROOT, "src", "app", "api");
 const DB = process.env.AUTH_DATABASE_URL || "";
 if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("in-process.js runs against a local database only");

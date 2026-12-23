@@ -1,7 +1,7 @@
 # Plan: talk as one conversation
 
-> **Status (2026-12-23, evening): picked, nothing built.** Branch `talk-round` (folder rfl-release), joined with what's live (5.3, fc65a2379). BACKLOG 850 to 859, migration **0510**.
-> The order below; slice 1 is next.
+> **Status (2026-12-23, evening): slice 1 is written, on `talk-round` (folder rfl-release), joined with the old design's removal (a433e79ee), which goes live first.** Its door check passes with no server; **types, eslint, the
+> unit set and the browser checks are still to run** (the machine was the basketball's until 10:30 PM). BACKLOG 850 to 859, migration **0510**. Slice 2 is next.
 
 **The user, 2026-12-23:** *"Chat; it feels disjointed. Discussions in watch alongs are lost."* Then, on the three ways: *"Chat Ill take your rec."*
 
@@ -77,10 +77,23 @@ ALTER TABLE chat_messages
 
 Each is a release that could go out alone, shown to the main session (and by them to the user) before it goes up, with its frames at 390 beside the drawing's.
 
-**1. One reader.** The rule is written (`src/lib/game/said.ts`, `tests/said.test.js`, 16 cases) and nothing asks it yet. Left: `src/lib/server/said.ts`, every reader of words asking it, the list and its test. The leaks above closed: the one thing anybody could notice is that a number's gone. No migration.
-*Whole when* `check-said-doors.js` (below) passes and Chat, Home and a watch along are the same to the pixel for somebody who's caught up.
+**1. One reader. Written.** `src/lib/server/said.ts` is the only file that selects anybody's words, and hands on only what `mayRead` allows; `tests/said-one-reader.test.js` keeps the list of who may name the tables. No migration.
+*Whole when* `check-said-doors.js` (below) passes (**it does: 97 checks**) and Chat, Home and a watch along are the same to the pixel for somebody who's caught up (**to look at once a server may run**).
 
-**2. Every line knows its place.** 0510; `writeLine(db, line)` in `src/lib/server/said-write.ts`, the only insert, used by `sayAt`, `postCouchChat` and `postRoom`; the watch along reading and writing `chat_messages`; the 13 and the 42 filled in.
+What it does beyond the list above, and what was decided:
+
+- **What waits isn't sent at all.** Chat's answer has no folded lines any more, only `fold: { who, others, couch }`; a league's room has `held`, whose and on which game. The row stands where the episode aired or the game began, never where the first line was.
+- **The poll's version covers only what you may read,** so one more line that waits moves nothing. The check says fifty more lines and asks for the same answer to the letter.
+- **Two leaks nobody had listed.** Home read the couch's newest 40 lines, so fifty that wait pushed older words off it: the 40 are counted past what waits now. And who waits came newest first, which says who spoke last: the couch's own order now.
+- **A league's Chat is held on the server.** It was the phone's alone, and it went by "hidden and not shown": now it's the shield's whole rule (a game before the league's hold window counts as seen; behind on your own clock, up to the moment you've reached). A lap on a held game isn't sent either.
+  Following the league decides who's told (the push), not who may open its Chat.
+- **"Show them anyway" still works** (`unfold=`, on the reads and on an emoji, edit or delete of what it showed), never past the last episode out. It goes with slice 4.
+- **A ghost** (`late-join.ts`) has no Chat, as today, and still hears a watch along as their own clock reaches it, as today: the table above says never, but nothing past their moment comes that way.
+- **A call's question** (`callLines`) is the one thing that doesn't ask: it's its game's name, told wherever the game is. The line it left in the room is held as any other.
+- **Words** (impeccable clarify): "Riley and Casey talked after Ep 6 aired", "It opens when you've seen it"; "Riley talked about Zetas at Omegas", "Since it started"; Home's "Riley said something" for one thing or ten; Watch from says who, not how many lines.
+- **What it costs** is in HOSTING.md, by `scripts/dev-test/said-cost.js`.
+
+**2. Every line knows its place.** (`nightLines` in said.ts already takes `heard`, the late-line fix's; `lineOf` there is where a row's episode, minute and `said_in` come in.) 0510; `writeLine(db, line)` in `src/lib/server/said-write.ts`, the only insert, used by `sayAt`, `postCouchChat` and `postRoom`; the watch along reading and writing `chat_messages`; the 13 and the 42 filled in.
 **Chat leaves out `said_in` watch and note until slice 4,** or they'd turn up there by date with nothing said about what they're on. Nothing on a screen changes.
 *Whole when* `check-watch-along`, `check-late-line.js`, `check-talk.js` and `check-here.js` pass on the new table and a copy of production has every count it had (points, accolades, badges, visits).
 
@@ -122,7 +135,7 @@ Their yes, 2026-12-23, to who writes what for a line:
 
 ## The check that tries to get past it
 
-`scripts/dev-test/check-said-doors.js`: a zt couch of four on a season (one caught up, one an episode behind, one watching that episode now at 20:00, one who hides where they are), a line of every kind on the next episode, each with a word that appears nowhere else. As the one behind, **every
+`scripts/dev-test/check-said-doors.js` (it calls the routes in its own process, no server: `in-process.js`): a zt couch of four on a season (one caught up, one an episode behind, one watching that episode now at 20:00, one who hides where they are), a line of every kind on the next episode, each with a word that appears nowhere else. As the one behind, **every
 door is asked and the whole answer searched for any of those words, for a count, and for a minute:**
 
 - Chat: plain, `v=`, `since=` (and a made-up one), `before=`, `unfold=`; its unread count; its page
@@ -135,7 +148,7 @@ door is asked and the whole answer searched for any of those words, for a count,
 - asked again after the one behind marks it seen, then **unmarks** it: gone again
 - the row for a held night the same to the letter with one line in it and with fifty, a GIF among them
 
-It must fail when `mayRead` is made to say yes, or it isn't looking. `talk-lab-shots.js held` is the same for the drawing.
+It must fail when `mayRead` is made to say yes, or it isn't looking: it asks every door again with `stand-ins/said-open.ts` in the rule's place, and each must let its word out. (The page itself, drawn on the server, isn't one of its doors yet: `check-couch-talk.js` reads Home's.) `talk-lab-shots.js held` is the same for the drawing.
 
 ## What must not break
 
@@ -145,6 +158,10 @@ It must fail when `mayRead` is made to say yes, or it isn't looking. `talk-lab-s
 - "Waiting to send" is the lost signal's word, and the only one for it. The drawing's "Sending" is retired.
 
 ## Noticed on the way, and whose it is
+
+- **The night's ask still moves the moment anything's written** (`room_versions`, 0479): somebody reading their own phone's traffic can tell that something was said, or scored, or called, just then; not what, whose, or at what minute. Left: it's what brings a line on time. BACKLOG 858.
+- **"Show the score" on a held game you're watching as if live** does nothing in its league's Chat (true before this: the recording holds it, shown or not). BACKLOG 857.
+- **Home still says how many notes wait** ("left you 2 notes"): they're between two people, and go with slice 6.
 
 - **The story counted 17 watch along lines; 13 were typed.** The other four are quick reactions. Told to the main session.
 - `next` can't be exact and also say nothing. Seventy-five seconds is what's left of it: somebody reading their own phone's traffic can learn that a friend spoke in the next minute.

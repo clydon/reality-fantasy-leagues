@@ -28,7 +28,7 @@ import { seasonMarks } from "./marks";
 import { seasonSchedules } from "./schedule";
 import { couchLines, readerAt, SPORT_SEASONS } from "./said";
 import { runItBack } from "./start-game";
-import { followsOf, games, seasonHeaders, type Game } from "./show-space";
+import { followsOf, games, seasonHeaders, type Game, type SeasonHeader } from "./show-space";
 import { plansLately, type PlanHow } from "./watch-plans";
 import { momentsIn } from "./sports/places";
 import type { SportsProvider } from "./sports/types";
@@ -607,13 +607,19 @@ async function feedFor(
   const shows = list.filter((g) => !sport.has(g.seasonId));
   const seasonOf = new Map(shows.map((g) => [g.leagueId, g.seasonId]));
   const ids = shows.map((g) => g.leagueId);
-  // Where I am on each show, asked once a show: a chat may be about one the couch has no game on (it only watches it).
-  const asked = new Map<string, Promise<{ mark: number; airs: AirTime[] }>>();
+  // Where I am on each show, and what it's called, asked once a show: a chat may be about one the couch has no game on (it only watches it).
+  const named = seasonHeaders([...new Set(shows.map((g) => g.seasonId))]);
+  named.catch(() => {}); // awaited below
+  const asked = new Map<string, Promise<{ mark: number; airs: AirTime[]; header: SeasonHeader | undefined }>>();
   const mineOn = (id: string) => {
     if (!asked.has(id))
       asked.set(
         id,
-        Promise.all([marks.get(id) ?? seenThrough(user.id, id), schedules.get(id) ?? seasonSchedules([id]).then((m) => m.get(id))]).then(([mark, s]) => ({ mark, airs: (s?.episodes ?? []).map((e) => ({ number: e.number, airAt: e.airAt })) }))
+        Promise.all([
+          marks.get(id) ?? seenThrough(user.id, id),
+          schedules.get(id) ?? seasonSchedules([id]).then((m) => m.get(id)),
+          named.then((m) => m.get(id) ?? seasonHeaders([id]).then((x) => x.get(id))),
+        ]).then(([mark, s, header]) => ({ mark, airs: (s?.episodes ?? []).map((e) => ({ number: e.number, airAt: e.airAt })), header }))
       );
     return asked.get(id)!;
   };
@@ -635,10 +641,8 @@ async function feedFor(
     couchGifs(user.id, couchId),
   ]);
   const told = [...new Set([...open.map((m) => seasonOfLine(m)!), ...gifs.map((g) => g.seasonId)])];
-  const [on, headers] = await Promise.all([
-    Promise.all(told.map(async (id) => [id, await mineOn(id)] as const)).then((xs) => new Map(xs)),
-    seasonHeaders([...new Set([...shows.map((g) => g.seasonId), ...told])]),
-  ]);
+  const on = new Map(await Promise.all(told.map(async (id) => [id, await mineOn(id)] as const)));
+  const headers = new Map([...(await named), ...[...on].flatMap(([id, x]) => (x.header ? [[id, x.header] as const] : []))]);
   const label = (seasonId: string) => {
     const h = headers.get(seasonId);
     return h ? `${h.show.name.replace(/^The /, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}` : "";

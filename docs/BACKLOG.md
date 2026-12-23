@@ -3291,10 +3291,11 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 The user picked C, one Chat for the couch ("Chat Ill take your rec"). **The build's order is [PLAN-talk.md](PLAN-talk.md); its slices are what's open.** The design: [design-round/talk/intent.md](design-round/talk/intent.md) (what's true, the hard questions, the columns, trying to spoil it), pfd.md, shape.md; the lab `/welcome/talk-lab`, or with no
 server `scripts/dev-test/talk-lab-static.js`.
 
-- **850** The build, in six slices, 1 next: one reader for what's said (`src/lib/server/said.ts`), then 0510 and every line knowing its place, the episode's page, the one Chat, answering, the notes. [L]
+- **850** The build, in six slices. 1 is written on `talk-round` (one reader, `src/lib/server/said.ts`), to be checked on a server and released; 2 is next: 0510 and every line knowing its place, the episode's page, the one Chat, answering, the notes. [L]
 - **851** (slice 3) What's said in a show's watch along is shown nowhere else (`watch_reactions`): not in Chat, on the episode's page, on Home or in the bell. True today whichever way is picked. If the build is far off, one row on the
   episode's page ("What you said") would let it out. [S]
-- **852** (slice 1) The watch along counts what's ahead ("4 more messages wait further on in the episode": watch-along.tsx). A number late in an episode says something's coming. Say nothing, or who. [S]
+- **857** "Show the score" on a held game you're watching as if live does nothing in its league's Chat (league-chat.tsx): the recording holds its talk whether the score's shown or not. Its tap should end the recording, as the watch along's Skip does. [S]
+- **858** The night's ask moves the moment anybody writes (`room_versions`), so a phone's traffic says something was just said, never what. Only worth it if a couch of strangers ever uses it. [S]
 - **853** (slice 6) A poll's push opens Tonight, which doesn't draw it; a poll is seen only in a folded row at the foot of Games (the structure audit's find). Goes with 850: a poll is a line with answers to tap. [S]
 - **854** The ask on a planned watch along promises "a line in the couch chat" (up-next.tsx) and nothing writes one. [S]
 - **855** (slice 4) "riley revealed Episode 5" is two thirds of what's in shows' Chat. The faces on a night say who's seen it. Goes with 850. [S]
@@ -5251,3 +5252,4 @@ One line each: the number, done or dropped, and the commit or the reason.
   read of their games. Release 2.2 had the half for picks games (`behindSeasons`, `waitsBefore`); release 5 keeps the lane's whole one (places.ts `momentsIn`, season-games.ts `behindMark`) everywhere 2.2 guarded.
 - **690, 606, 691** done (2026-12-23, branch watch-along-build): the watch along's talk, all six slices (docs/PLAN-watch-along-talk.md). At All a thread's early part is counted whole
   and opened a read at a time; a comment's stars and tildes are taken out where it's drawn.
+- **852** done (2026-12-23, branch `talk-round`, Talk's slice 1): "N more messages wait further on" is gone from the watch along, and so is every other number of what waits (Chat's held row, a league's, Home's "sent 2 things", Watch from's lines).
