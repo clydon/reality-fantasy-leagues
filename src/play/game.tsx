@@ -6,7 +6,7 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { ChevronRight, X } from "lucide-react";
 import { winOf, type NightRow } from "../lib/sports/call-points";
 import { resultOf, viewOf, type CallView } from "../lib/sports/call-view";
-import { byWords } from "../lib/sports/make-game";
+import { byWords, StartWord } from "../lib/sports/make-game";
 import { ordinal, Sheet, Fields, Fit } from "./parts";
 import { SpotStrip, type FieldState, type Side } from "../new/sports/live-strip";
 import { Big, Climb, Mark, Pair, TimeLeft, Tray, kindOf } from "../new/sports/midgame/parts";
@@ -24,6 +24,8 @@ import { Pet } from "./pet";
 import { LEAGUE } from "./sports";
 import type { Trouble } from "./use-game";
 
+/** What a game of it begins with, where the clock would be. */
+const START = StartWord(LEAGUE);
 const SLANT = "polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)";
 const people = (g: Alone) => g.facts.people as Record<string, { team: string | null }>;
 const viewFor = (g: Alone, a: Asked): CallView => viewOf(a.q.make, a.q.at, g.plays, g.facts.sides, people(g));
@@ -73,7 +75,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave }: { game: Alone;
   const up = g.up;
   const riding = g.saved.asked.filter((x) => x.mine && !x.told && x !== g.current);
   const asked = g.saved.asked.filter((x) => x.seen).length;
-  const where = !last ? "Kickoff" : last.period > 4 ? (last.period > 5 ? `OT ${last.period - 4}` : "OT") : ordinal(last.period);
+  const where = !last ? START : last.period > 4 ? (last.period > 5 ? `OT ${last.period - 4}` : "OT") : ordinal(last.period);
   const between = last && /^end/.test(last.kind);
   return (
     <div data-watch-along data-play={up?.phase ?? "watch"} data-mode={g.mode} data-question={asked} data-reached={plays.length} className="dark absolute inset-0 flex flex-col overflow-hidden bg-[#0b0a10] text-foreground">
@@ -118,7 +120,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave }: { game: Alone;
       {/* Read out in its turn: the question, then its answers (the pair's own labels), then the chips. */}
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="mt-1.5 flex-none [&>section]:mt-0">
-          <SpotStrip sides={sides} plays={plays} lines={{}} people={g.facts.people} onField={setField} rest={{ sport: "football", words: "Kickoff" }} />
+          <SpotStrip sides={sides} plays={plays} lines={{}} people={g.facts.people} onField={setField} rest={{ sport: "football", words: START }} />
         </div>
         <div className="relative mt-1 flex min-h-0 flex-1 flex-col border-t border-border">
           <div data-mid-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10 pl-3">
