@@ -121,7 +121,9 @@ export function writeLeft(event: string, place: Left | null, sync?: { league: st
   // Live had told you it up to the last play you were shown; all of it, seen to its end.
   const seen = !gone ? was?.seen : sync?.again ? Date.now() : was?.mode === "live" && was.moment != null ? was.moment : was?.seen;
   if (gone && !sync?.again) behind?.(event);
-  const v = place && seen ? { ...place, seen } : place;
+  // Two in the same moment (where you were live, then where you are) are told apart by the server by when each was (places.ts setPlace).
+  const wall = place && was && place.wall <= was.wall && was.wall - place.wall < 1000 ? was.wall + 1 : place?.wall;
+  const v = place && { ...place, wall: wall!, ...(seen ? { seen } : {}) };
   const said = (x: Left | null) => (x ? `${x.mode}|${x.words}|${x.running}` : "");
   if (sync && (sync.flush || said(was) !== said(v)) && (v || was)) send(event, sync.league, v, (was?.mode === "synced") !== (v?.mode === "synced"), !gone || sync.again ? null : was?.mode === "live" && Date.now() - was.wall < 60_000 ? "live" : "back");
   if (said(was) === said(v)) {
