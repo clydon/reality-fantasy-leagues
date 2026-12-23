@@ -963,3 +963,8 @@ test("a square after the lock (lane 6 part 35, squares-view.ts cellSays; the NBA
   assert.equal(squaresLead({ ...base, start }).when, "Locks at tip-off, Tue 10:00 PM");
   assert.equal(squaresLead({ ...base, kick: null, start: "puck drop" }).when, "Locks at puck drop");
 });
+
+test("a score counted: one goal is one goal (the live test of 12-22)", () => {
+  const { scoreSaid } = jiti("../src/lib/sports/make-game.ts");
+  assert.deepEqual([scoreSaid(1, "hockey/nhl"), scoreSaid(6, "hockey/nhl"), scoreSaid(1, "baseball/mlb"), scoreSaid(0, "basketball/nba")], ["1 goal", "6 goals", "1 run", "0 points"]);
+});

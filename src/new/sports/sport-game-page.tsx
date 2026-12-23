@@ -12,7 +12,7 @@ import { namedAnswers, namedOf, type AtMoment } from "./watch-yours";
 import { PlayPlate, TeamMark } from "./parts";
 import { clockOf, dayOf, showScore, useGameScore, useGameScores } from "./scores";
 import type { Side } from "./live-strip";
-import { scoreWord, startWord } from "@/lib/sports/make-game";
+import { scoreSaid, startWord } from "@/lib/sports/make-game";
 import { callStanding } from "@/lib/sports/game-glance";
 import { callAt } from "@/lib/sports/call-settle";
 import { behindSaid } from "@/lib/sports/watch-header";
@@ -269,7 +269,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
           <b className={`type-num text-[30px] ${youRight ? "text-good" : "text-muted-foreground"}`}>{youRight ? `+${q.points}` : "0"}</b>
           <span className="min-w-0">
             <b className="block text-body">
-              {winner ? `${winner.short} won ${Math.max(...sides.map((s) => score(s.id)))}–${Math.min(...sides.map((s) => score(s.id)))}` : value !== null && askedAs(q) ? (star ? `${value.toLocaleString("en-US")} ${leaderOfAsk(q.id)?.words ?? ""}` : `${value} ${scoreWord(league)} in all`) : right.length ? `It was ${options.find((o) => right.includes(o.value))?.label ?? right[0]}` : "No winner"}
+              {winner ? `${winner.short} won ${Math.max(...sides.map((s) => score(s.id)))}–${Math.min(...sides.map((s) => score(s.id)))}` : value !== null && askedAs(q) ? (star ? `${value.toLocaleString("en-US")} ${leaderOfAsk(q.id)?.words ?? ""}` : `${scoreSaid(value, league)} in all`) : right.length ? `It was ${options.find((o) => right.includes(o.value))?.label ?? right[0]}` : "No winner"}
               {!right.length ? ": it doesn't count" : mine ? (youRight ? ": you called it" : `: you had ${options.find((o) => o.value === mine)?.label ?? mine}`) : ""}
             </b>
             <small className="mt-0.5 block text-detail text-muted-foreground">
@@ -293,7 +293,7 @@ function PicksOf({ seasonId, leagueId, league, event, q, refetch, part }: { seas
           <span className="min-w-0">
             <b className="block text-body font-semibold">{`You were ${early}`}</b>
             <small className="mt-0.5 block text-detail text-muted-foreground">
-              {`${total} ${scoreWord(league)} so far`}
+              {`${scoreSaid(total ?? 0, league)} so far`}
               {early === "right" ? ` · ${q.points === 1 ? "1 point" : `${q.points} points`} at the final` : ""}
             </small>
           </span>

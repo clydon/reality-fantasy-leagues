@@ -15,7 +15,8 @@ import { SportsUnavailable, type SportsProvider } from "./types";
 
 type Side = { id?: unknown; name?: unknown; abbreviation?: unknown; home?: unknown };
 
-/** "Cincinnati Bengals" as people say it, "Bengals": the provider's short name for it, else its name's last word. */
+/** "Cincinnati Bengals" as people say it, "Bengals": the provider's short name for it, else its name's last word. By its league too: teams'
+ *  ids are each league's own (Kings at Wild was "Pistons at Hornets" beside an NBA game: the live test of 12-22). */
 function nickOf(name: string, nicks: Map<string, string>, id: string): string {
   return nicks.get(id) ?? name.split(" ").slice(-1)[0] ?? name;
 }
@@ -54,7 +55,7 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
     const [pid, league] = key.split("|");
     const p = providers.find((x) => x.id === pid);
     try {
-      for (const t of (await p?.teams(league))?.teams ?? []) if (t.also[0]) nicks.set(t.id, t.also[0]);
+      for (const t of (await p?.teams(league))?.teams ?? []) if (t.also[0]) nicks.set(`${league}|${t.id}`, t.also[0]);
     } catch (e) {
       if (!(e instanceof SportsUnavailable)) console.error("[sports] game names:", e);
     }
@@ -78,7 +79,7 @@ export async function sportsGameNames(seasonIds: string[], providers: SportsProv
       if (!mine || !them) continue;
       // Both teams, away at home, as a scoreboard says it ("Chiefs at Bills"): someone who started a game on a team they don't follow
       // knows the game by its two teams, not by one side's schedule (the user, 2026-11-23). No home side known: the team's, "vs".
-      const nick = (s: Side) => nickOf(s.name as string, nicks, s.id as string);
+      const nick = (s: Side) => nickOf(s.name as string, nicks, `${eps[0].league}|${s.id}`);
       const abbr = (s: Side) => (typeof s.abbreviation === "string" && s.abbreviation ? s.abbreviation : nick(s).slice(0, 3).toUpperCase());
       const home = mine.home === true ? mine : them.home === true ? them : null;
       const [a, b] = home ? [home === mine ? them : mine, home] : [mine, them];
