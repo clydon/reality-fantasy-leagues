@@ -8,8 +8,8 @@
 // matchups only the couch has a stake in fold into one line. The front page draws each matchup as its game card with what you play
 // under it (league-page.tsx); the Games tab as a compact head with its games as rows (MatchupList, below).
 
-import { useMemo, type ReactNode } from "react";
-import { ChevronRight, Gamepad2 } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight, Gamepad2 } from "lucide-react";
 import { useCouchGames, useCurrentCouch, useHome, useMySportsGames, type GameTimes, type JoinGame, type WeekGame } from "../data";
 import { joinable, JoinButton } from "../couch/join-game";
 import { NavLink } from "../nav";
@@ -366,6 +366,9 @@ export function LongerGames({ rows, label = "Longer games", league, lnow }: { ro
   );
 }
 
+/** The last game day's results the tab opens on. */
+const DONE_FEW = 3;
+
 /**
  * The Games tab's Your games here, by matchup: each matchup's head (its teams' marks, when), your games on it as rows by their kind,
  * grouped Live now, Coming up, Finished (folded); then the longer games. A matchup with only your team on it isn't listed here: the
@@ -379,6 +382,7 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
   const scores = useGameScores();
   const picks = usePushedPage("picks", PICKS_KEYS);
   const glance = useGlances(league, res, now);
+  const [allDone, setAllDone] = useState(false);
   if (!ready) return rows.length ? <div aria-busy data-your-games-loading className="mt-6 h-[150px] animate-pulse rounded-[4px] bg-card" /> : null;
   if (!rows.length) return null;
   // BACKLOG 471, 10: a game of places (a draft) being played: your place so far, or Held while its score is (the review: "Live now"
@@ -449,7 +453,7 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
       <LongerGames rows={dueLonger} label="Your move" league={league} lnow={lnow} />
       {dueB.length > 0 && !dueLonger.length && <SportsLabel>Your move</SportsLabel>}
       {dueB}
-      {(liveB.length > 0 || comingB.length > 0 || doneB.length > 0) && <SportsLabel>Your games here</SportsLabel>}
+      {(liveB.length > 0 || comingB.length > 0) && <SportsLabel>Your games here</SportsLabel>}
       {liveB.length > 0 && (
         <>
           <GroupLabel>Live now</GroupLabel>
@@ -476,7 +480,14 @@ export function MatchupList({ league, lnow }: { league: string; lnow: LeagueNow 
           >
             Results
           </SportsLabel>
-          <div className="-mt-3">{doneB}</div>
+          {/* A Sunday of thirteen put what you could play next four screens down: the first few, the rest a tap on, in place. */}
+          <div className="-mt-3">{allDone ? doneB : doneB.slice(0, DONE_FEW)}</div>
+          {doneB.length > DONE_FEW && (
+            <button type="button" data-your-games-more={doneB.length - DONE_FEW} aria-expanded={allDone} onClick={() => setAllDone((a) => !a)} className="nd-press flex min-h-11 w-full items-center gap-1 text-body-small font-semibold text-muted-foreground">
+              {allDone ? "Fewer" : `${doneB.length - DONE_FEW} more results`}
+              <ChevronDown className={`size-4 transition-transform motion-reduce:transition-none ${allDone ? "rotate-180" : ""}`} aria-hidden />
+            </button>
+          )}
         </section>
       )}
     </section>
