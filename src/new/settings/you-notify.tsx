@@ -15,7 +15,7 @@ import { plain } from "./keep-up";
 import { useCanBuzz, usePhoneToggle, type PhoneState } from "./notify";
 import { ActionRow, BellMark, FactRow, Rows, RowsHead, ToggleRow, Under, ValueRow } from "./rows";
 import { AllowSheet, InstallSheet } from "./account";
-import { mineOf, YouPage, type Page, type Save } from "./you-page";
+import { useMine, YouPage, type Page, type Save } from "./you-page";
 
 // Notifications, one row into your page (docs/design-round/settings-one-door.md): this phone, everything off until morning, each kind,
 // and each show, every one its own switch. A show's switch is every one from it (off is off: both cold walkers took "muted" for that, and
@@ -57,20 +57,24 @@ export function NotifyPage({ page, p, home, save, solo, phone, setPhone }: { pag
   const paused = !!n?.paused && Date.parse(n.paused) > now ? n.paused : null;
   const chat = (n?.chat ?? "quiet") as ChatMode;
   const muted = new Map((n?.elsewhere.shows ?? []).map((x) => [x.showId, x]));
-  // One row a show, whatever season of it you're on: a show's switch covers them all.
-  const shows = home ? mineOf(home).filter((s, i, all) => all.findIndex((x) => x.show.id === s.show.id) === i) : [];
+  // One row a show, whatever season of it you're on: a show's switch covers them all, and a league's every team's season in it.
+  const mine = useMine(home);
+  const shows = [
+    ...mine.shows.filter((s, i, all) => all.findIndex((x) => x.show.id === s.show.id) === i).map((s) => ({ id: s.show.id, seasonId: s.seasonId, title: plain(s), name: s.show.name.replace(/^The /, "") })),
+    ...mine.leagues.map((l) => ({ id: l.all[0].show.id, seasonId: l.all[0].seasonId, title: l.name, name: l.name })),
+  ];
   const reached = phone === "on" || (n?.devices ?? 0) > 0;
 
   // Nothing here is on its way: nothing reaches you, or it's all off until morning.
   const asleep = !!p && (!reached || !!paused);
 
   const showAll = async (s: (typeof shows)[number], on: boolean, undo = true, lineup = true) => {
-    const had = !muted.get(s.show.id)?.off.includes("lineup");
+    const had = !muted.get(s.id)?.off.includes("lineup");
     try {
       await muteApi.all(s.seasonId, on, lineup);
       await qc.invalidateQueries({ queryKey: ["new-design", "profile"] });
       void qc.invalidateQueries({ queryKey: ["new-design", "show-notify"] });
-      toast(`${s.show.name.replace(/^The /, "")}: ${on ? "on" : "off"}`, undo ? { undo: () => showAll(s, !on, false, on || had) } : {});
+      toast(`${s.name}: ${on ? "on" : "off"}`, undo ? { undo: () => showAll(s, !on, false, on || had) } : {});
     } catch (e) {
       toast.quiet((e as Error).message);
     }
@@ -165,14 +169,14 @@ export function NotifyPage({ page, p, home, save, solo, phone, setPhone }: { pag
           <RowsHead>From each show</RowsHead>
           <Rows data="shows" asleep={asleep}>
             {shows.map((s) => {
-              const x = muted.get(s.show.id);
+              const x = muted.get(s.id);
               const until = x?.muted && x.muted !== "forever" ? muteEnd(x.muted, now) : null;
               return (
                 <ToggleRow
-                  key={s.show.id}
-                  data={`show-${s.show.id}`}
+                  key={s.id}
+                  data={`show-${s.id}`}
                   mark={<BellMark off={!!x?.muted} />}
-                  title={plain(s)}
+                  title={s.title}
                   // Muted from its own options, its reminders still come; off here, nothing does.
                   line={x?.muted ? [until ? `Off ${until}` : null, x.off.includes("lineup") ? null : "Reminders to make a pick still come"].filter(Boolean).join(" · ") || undefined : x?.off.length ? "Some kinds off" : undefined}
                   on={!x?.muted}

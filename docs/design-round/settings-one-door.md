@@ -55,10 +55,10 @@ First view at 390 x 844, in this order:
 | Notifications | On · Off · Off until 8 AM | its page: this phone, all off until morning, each kind, chat, each show |
 | Hide episode results | a switch | (turning it off asks) |
 | Hide sports scores (someone with sports) | a switch | (turning it off asks) |
-| Who sees what I watch | Your couch · Nobody | its page: their faces, the switch, any show hidden |
+| Who sees what I watch | Your couch · Nobody | its page: their faces, the switch, any show hidden (a sport: one switch a league, over every season of it, 2026-12-23) |
 | Your couch (each by its name, on more than one) | its name | the couch's own sheet |
 | Invite a friend | | the code and Send the link |
-| Your shows | 5 | the list, each opening that show's own options |
+| Your shows | 5 | the list, each opening that show's own options (a sport: one row a league, opening the league's page, 2026-12-23) |
 | The new Home, "Switch back any time" | a switch | goes when today's Home does |
 | Account | your sign-in name | password, Google, where you're signed in, the app on your Home Screen, the older design |
 | Reddit comments | No swearing · Swearing shows · Names covered | swearing, names covered (it was "Watch along" with one phone's buzz in it) |

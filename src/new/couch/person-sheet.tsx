@@ -55,15 +55,14 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
   const games = useGamesOn(member ? couchId : null, useNow(false));
   const you = !!home && member?.userId === home.user.id;
   const youShare = home?.user.shareWhere !== false;
-  // Somebody who shares nothing (Who sees what I watch, off) has a sheet that says nothing, the teams they follow included.
-  const open = you || (member?.watching.length ?? 0) > 0;
-  const { shows, leagues } = home && couch && member ? personSheet(personShows(home, couch, member.userId, on?.now ?? [], youShare), member.userId, open ? follows.data : undefined, open ? games : []) : NOBODY;
+  // (Somebody who shares nothing, Who sees what I watch off, has a sheet that says nothing: the couch's read leaves out the teams they follow too.)
+  const { shows, leagues } = home && couch && member ? personSheet(personShows(home, couch, member.userId, on?.now ?? [], youShare), member.userId, follows.data, games, you && !youShare) : NOBODY;
   const names = useLeagueNames(leagues.map((l) => l.league));
   const artQ = useLeagueArt(couchId, leagues.length > 0);
   const list = shows.length + leagues.length;
   const seen = leagues.filter((l) => !l.private).map((l) => names[l.league]);
   // What they follow, or a league's name, is still on its way (Home has them already, nearly always): nothing's said to be missing till it's here.
-  const coming = (open && !follows.data && follows.fetchStatus === "fetching") || seen.includes(null);
+  const coming = (!follows.data && follows.fetchStatus === "fetching") || seen.includes(null);
   const count = seen.includes(null) ? "" : countWords(shows.filter((p) => !p.private).length, seen as string[]);
   const name = member?.name ?? "";
   const league = (l: PersonLeague) => (
@@ -81,15 +80,7 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
         </span>
       }
       subtitle={
-        you && youShare
-          ? "What the couch sees of you"
-          : count && !you
-            ? cap(count)
-            : coming
-              ? "\u00a0"
-              : you
-                ? `The couch sees ${count ? `only ${count}` : "none of this"}: your Where I am is off`
-                : "Nothing shared yet"
+        you ? (youShare ? "What the couch sees of you" : "The couch sees none of this: your Where I am is off") : count ? cap(count) : coming ? "\u00a0" : "Nothing shared yet"
       }
     >
       <div data-person-sheet={name}>
@@ -159,7 +150,7 @@ function LeagueRow({ l, name, art }: { l: PersonLeague; name: string | null; art
                   <TeamMark key={t.id} abbr={t.abbreviation ?? t.short} color={t.color} size="xs" team={teamKeyOf(t.league, t.id)} />
                 ))}
               </span>
-              <small className="min-w-0 text-detail">{namesLine(l.teams.map((t) => t.short))}</small>
+              <small className="min-w-0 text-balance text-detail">{namesLine(l.teams.map((t) => t.short))}</small>
             </span>
           )}
           {l.line && (
