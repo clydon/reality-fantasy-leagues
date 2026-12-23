@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { LiveGame } from "../../lib/sports/live";
 import type { ProjectedPlayer } from "../../lib/sports/projections";
 import type { Side } from "../../new/sports/live-strip";
-import { averages, linesOf, liveFetch, seasonOf, summary } from "../espn";
+import { averages, linesOf, liveFetch, seasonOf, summary, teamPages } from "../espn";
 import { factsNow, factsOf, sidesOf, type Facts } from "../facts";
 import { kept, KEPT } from "../kept";
 import { readRoom, writeRoom, type Me } from "../keep";
@@ -16,6 +16,7 @@ import type { Trouble } from "../use-game";
 import { RoomLink } from "./link";
 import { listOf } from "./questions";
 import { Together } from "./together";
+import { dealt, poolOf, type Pool } from "./trivia";
 
 const EVERY_MS = 10_000;
 const TICK_MS = 100;
@@ -33,10 +34,14 @@ export interface InRoom {
   ready: boolean;
   /** It can't be had: ESPN isn't answering. */
   away: boolean;
+  /** This season's numbers for tonight's players, for the lobby's trivia; null till ESPN's said. */
+  pool: Pool | null;
   start: () => void;
   /** Another name, after one that wouldn't do. */
   rename: (me: Me) => void;
 }
+/** Which season a day's in: one's named for the year it began. */
+const seasonOfDay = (ms: number | null) => (ms ? ((d) => d.getUTCFullYear() - (d.getUTCMonth() < 6 ? 1 : 0))(new Date(ms)) : null);
 export const joiningOf = (me: Me | null, key: string) => ({ key, name: me?.name.trim() || quick(me?.animal ?? "owl"), animal: me?.animal ?? "owl", colour: me?.colour ?? "#5089c9", auto: !me?.name.trim() });
 
 export function useRoom(base: string, code: string, me: Me | null): InRoom {
@@ -50,6 +55,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
   const [trouble, setTrouble] = useState<Trouble>(null);
   const [ready, setReady] = useState(false);
   const [away, setAway] = useState(false);
+  const [pool, setPool] = useState<Pool | null>(null);
   const ref = useRef<Together | null>(null);
   const read = useRef<{ facts: Facts | null; averages: ProjectedPlayer[] }>({ facts: null, averages: [] });
 
@@ -110,6 +116,13 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
     if (!event || !mode) return;
     let live = true;
     let poller: LiveGame | null = null;
+    // Either page not here, and there's nobody from one side to ask about: asked for again, for as long as there's a lobby to play it in.
+    const trivia = (sides: Side[], year: number | null, tries = 0): void =>
+      void teamPages(sides, year).then((p) => {
+        if (!live) return;
+        if (p.every((x) => x)) setPool(((x) => (x.length ? x : null))(poolOf(p)));
+        else if (tries < 6) window.setTimeout(() => live && trivia(sides, year, tries + 1), 15_000);
+      });
     const learn = (sides: Side[], year: number | null, less: Facts | null) =>
       averages(sides, year, less && linesOf(less)).then((a) => {
         if (!live) return;
@@ -124,11 +137,13 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
         if (event === KEPT) {
           const k = await kept();
           read.current = { facts: k.facts, averages: k.averages };
+          trivia(k.facts.sides, seasonOfDay(k.facts.starts));
         } else {
           const s = await summary(event);
           const facts = factsOf(event, s);
           if (!facts) throw new Error("no plays");
           read.current.facts = facts;
+          trivia(facts.sides, seasonOf(s));
           await patient(learn(facts.sides, seasonOf(s), facts));
         }
         if (live) setReady(true);
@@ -156,6 +171,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
           read.current.facts = facts;
           if (!asked && sides.length === 2) {
             asked = true;
+            trivia(sides, year);
             void patient(learn(sides, year, null)).then(() => live && setReady(true));
           }
           ref.current?.take(facts, { over: x.final, off: x.status === "post" && !x.final, now: Date.now() });
@@ -179,6 +195,14 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
     };
   }, [event, mode]);
 
+  // The host's phone deals the lobby's trivia, by what each is about: every phone writes it out from its own numbers.
+  const [quizless, joined] = [!!link.s.meta && !link.s.quiz && link.s.meta.started == null, link.way === "in"];
+  useEffect(() => {
+    if (!pool || !quizless || !joined || !link.host) return;
+    const ids = dealt(pool, code);
+    if (ids.length >= 3) link.send({ k: "quiz", ids });
+  }, [pool, quizless, joined, link, code]);
+
   // It begins on every phone at the room's own instant, under the count.
   useEffect(() => {
     if (started == null || !ready) return;
@@ -192,5 +216,5 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
     link.send({ k: "start", ...(mode === "back" && listOf(facts, a)) });
   }, [link, mode]);
   const rename = useCallback((m: Me) => link.rename(joiningOf(m, readRoom(code).key)), [link, code]);
-  return { link, game, now, trouble, ready, away, start, rename };
+  return { link, game, now, trouble, ready, away, pool, start, rename };
 }

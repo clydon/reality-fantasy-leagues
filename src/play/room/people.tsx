@@ -177,7 +177,7 @@ export function Person({ w, onClose, line, host, isHost, hostName, said, hidden,
           {host ? (
             <>
               <Act icon={w.hush ? MessageSquare : MessageSquareOff} data="hush" t={w.hush ? "Let them type" : "Stop them typing"} s={w.hush ? "They’re told" : "They’re told, and they can still play"} onClick={onHush} />
-              {!w.out && <Act icon={UserMinus} data="remove" red t={`Remove ${w.name}`} s="For the night. They can’t come back unless you say so" onClick={onOut} />}
+              {!w.out && <Act icon={UserMinus} data="remove" red t={`Remove ${w.name}`} s="For the night, unless you say so" onClick={onOut} />}
             </>
           ) : (
             <>
@@ -272,7 +272,7 @@ export function Rules({ door, onDoor, type, onType }: { door: "yes" | "ask" | "n
         </div>
         <p className="mt-2 text-body-small text-muted-foreground">{DOOR.find((x) => x[0] === door)![2]}</p>
       </div>
-      <Switch id="type" name="New people can type" note={type ? "Everyone can" : "Only whoever was here when you turned it off"} on={type} onChange={onType} />
+      <Switch id="type" name="New people can type" note={type ? "Everyone can" : "Only whoever was here already"} on={type} onChange={onType} />
     </div>
   );
 }

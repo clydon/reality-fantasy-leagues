@@ -13,11 +13,19 @@ export const SETTLED_MS = 1_800;
 export const COUNT_MS = 3_600;
 /** The furthest behind a television can be and still answer in its own time. */
 export const BEHIND_MAX = 60;
+/** An answer tapped in time with no signal counts this long after its question shut, from a phone whose connection was down as it did (the user,
+ *  2026-12-23: "so brief disconnections like this don't ruin their experience"). */
+export const LATE_MS = 5 * 60_000;
 /** Most in a friends' room; past it is the audience. */
 export const FULL = 25;
 export const SAY_EVERY_MS = 5_000;
 export const UNDO_MS = 10_000;
 export const TALL = 5;
+
+/** The lobby's trivia: a question's time, everyone's run to their answers, and how long the answer's up. */
+export const QUIZ = { ask: 12_000, settle: 350, over: 4_300, first: 3_500, most: 40 };
+/** How long they all take to run to their sides: a couple of seconds for a few, three for a crowd. */
+export const runMs = (n: number) => Math.round(1_500 + 260 * Math.log2(Math.max(2, n)));
 
 export type Door = "yes" | "ask" | "no";
 export interface GameOn {
@@ -56,8 +64,10 @@ export interface Said {
   who: string;
   answer: string;
   bet: number;
-  /** When it reached the room. */
+  /** When it was tapped, by the room's clock: as it reached the room, but for one that was held up. */
   t: number;
+  /** Held up by no signal: when it came. */
+  late?: number;
 }
 export interface Call {
   id: string;
@@ -111,11 +121,29 @@ export interface Meta {
   /** Nobody can: the word filter isn't running. */
   mute?: boolean;
   climb: boolean;
+  /** The lobby's trivia is on. */
+  quiz: boolean;
   /** When it starts, on every phone (a moment still to come while it counts down). */
   started: number | null;
   ended: number | null;
   /** Played back: the plays run from `from`, and reach the next question (or the end) at `next`; `skip`: hurried on from then. */
   run?: { from: number; next: number | null; k: number; of: number; skip?: number; list: { body: Body; after: number; quick: number }[] };
+}
+export interface Quiz {
+  /** Which they are, by what each is about: the phones write them out. Given once. */
+  ids: string[];
+  /** The one that's up, or was. */
+  k: number;
+  t: number;
+  closes: number;
+  /** When it shut. */
+  shut?: number;
+  /** Who's tapped, never what. */
+  in: string[];
+  /** What everyone said to each that's shut, and how long into it. */
+  said: Record<number, [who: string, a: 0 | 1, ms: number][]>;
+  /** Nobody's tapped for three of them: it waits to be asked for. */
+  rest?: boolean;
 }
 export interface Asker {
   id: string;
@@ -131,13 +159,16 @@ export type In =
   | { k: "join"; key: string; name: string; animal: string; colour: string; auto?: boolean }
   | { k: "start"; list?: { body: Body; after: number; quick: number }[]; tail?: number }
   | { k: "q"; body: Body; first?: boolean }
-  | { k: "a"; q: string; a: string; b: number }
+  | { k: "a"; q: string; a: string; b: number; /** When it was tapped, by the room's clock: read only where the connection was down. */ at?: number }
   | { k: "say"; x: string }
   | { k: "up"; who: string }
   | { k: "down" }
   | { k: "away"; on: boolean }
   | { k: "behind"; s: number }
-  | { k: "set"; door?: Door; type?: boolean; climb?: boolean }
+  | { k: "set"; door?: Door; type?: boolean; climb?: boolean; quiz?: boolean }
+  | { k: "quiz"; ids: string[] }
+  | { k: "t"; n: number; a: 0 | 1 }
+  | { k: "more" }
   | { k: "out"; who: string[] }
   | { k: "undo" }
   | { k: "hush"; who: string; on: boolean }
@@ -164,6 +195,7 @@ export interface Out {
   meta?: Partial<Meta>;
   on?: Record<string, string>;
   vote?: Vote | null;
+  quiz?: Partial<Quiz>;
   /** The host's: who's at the door, and whether the last removal can be taken back. */
   asks?: Asker[];
   undo?: { who: string[]; until: number } | null;

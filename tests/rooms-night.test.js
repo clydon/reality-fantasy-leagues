@@ -18,7 +18,7 @@ const { ledgerOf, START } = jiti("../src/lib/sports/call-points.ts");
 const replay = require("../scripts/dev-test/espn-replay");
 
 const KEPT = JSON.parse(fs.readFileSync(path.join(__dirname, "../src/play/kept-game.json"), "utf8"));
-const NOTHING = { me: null, you: null, who: [], calls: [], lines: [], meta: null, on: {}, vote: null, asks: [], undo: null };
+const NOTHING = { me: null, you: null, who: [], calls: [], lines: [], meta: null, on: {}, vote: null, quiz: null, asks: [], undo: null };
 
 /** A room and its phones, all on one clock that's ours. */
 function night({ mode, starts = 0, now: from }) {
@@ -31,7 +31,7 @@ function night({ mode, starts = 0, now: from }) {
     // What together.ts reads of link.ts, on a phone whose own clock is wrong by `skew`.
     Object.assign(p, {
       time: (t = n.now + skew) => t - skew,
-      hear: (o) => ((p.s = told(p.s, o)), p.bytes.push(o), p.version++, o.all && (p.way = "in")),
+      hear: (o) => ((p.s = told(p.s, o)), p.bytes.push(o), p.version++, (p.heard = n.now), o.all && (p.way = "in")),
       shut: () => ((p.way = "lost"), n.room.gone(p.id, n.now)),
       send: (m) => p.way === "in" && (n.room.message(p.id, JSON.stringify(m), n.now), true),
       now: () => {},
@@ -42,6 +42,14 @@ function night({ mode, starts = 0, now: from }) {
     p.join();
     n.room.flush(n.now);
     return p;
+  };
+  /** The same phone on another connection. */
+  n.rejoin = (p) => {
+    p.way = "joining";
+    n.room.connect({ id: p.id, ip: p.name, who: null });
+    ends.set(p.id, p);
+    n.room.message(p.id, JSON.stringify({ k: "join", key: p.name.toLowerCase().padEnd(24, "x"), name: p.name, animal: "owl", colour: "#5089c9" }), n.now);
+    n.room.flush(n.now);
   };
   n.play = (p, facts, averages, behind = 0) => (p.game = new Together({ facts, averages, link: p, mine: { answers: {}, told: [], behind }, mode, now: n.now + p.skew }));
   /** On by `ms`, `step` at a time. */
@@ -204,6 +212,64 @@ test("live: the room's questions are the app's, opened as a second phone sees th
   assert.ok(answered(bea) >= sam.s.calls.length - 2, `forty seconds behind, Bea still had ${answered(bea)} of ${sam.s.calls.length}`);
   assert.deepEqual(table(mo, n), table(sam, n));
   assert.deepEqual(table(bea, n), table(sam, n));
+});
+
+test("dead-zone, on the phones: in the dark it shuts on time, counts when it's back, and every table takes it", () => {
+  const n = night({ mode: "back", now: 1_800_000_000_000 });
+  const { facts, averages } = KEPT;
+  const [sam, mo] = [n.phone("Sam"), n.phone("Mo")];
+  for (const p of [sam, mo]) n.play(p, facts, averages);
+  sam.send({ k: "start", ...listOf(facts, averages) });
+  n.run(60_000, () => mo.game.up?.phase !== "ask");
+  assert.equal(mo.game.up.phase, "ask");
+  // The tunnel, then the tap.
+  const lose = () => {
+    n.room.gone(mo.id, n.now);
+    mo.heard = n.now;
+    mo.way = "lost";
+  };
+  const back = () => {
+    mo.id = `m${n.now}`;
+    n.rejoin(mo);
+  };
+  lose();
+  const q = mo.game.current.q;
+  mo.game.choose(Object.keys(q.odds)[0], n.now);
+  assert.equal(mo.game.up.phase, "mine", "the tap lands as it always does");
+  sam.game.choose(Object.keys(q.odds)[1], n.now);
+  n.run(29_000);
+  assert.ok(sam.s.calls[0].shut, "nobody waits for a phone that's gone");
+  n.run(2_500);
+  assert.notEqual(mo.game.up?.phase, "mine", "and it shuts on that phone by its own countdown");
+  assert.ok(mo.game.saved.asked[0].mine, "with its answer still on it");
+  n.run(40_000);
+  back();
+  n.run(3_500);
+  const late = sam.s.calls[0].said.find((x) => x.who === mo.s.me);
+  assert.ok(late?.late, "back, and it's in");
+  assert.equal(mo.game.back?.landed, 1, "and says so");
+  assert.equal(sam.game.lates(n.now).length, 1, "as it does on everyone's");
+  // A missed one costs nothing, and is said once.
+  n.run(5 * 60_000, () => sam.game.up?.phase !== "ask");
+  lose();
+  sam.game.choose(Object.keys(sam.game.current.q.odds)[0], n.now);
+  n.run(80_000);
+  back();
+  n.run(4_000);
+  assert.ok(mo.game.back?.missed >= 1, "one it never answered");
+  assert.equal(mo.game.back.landed, 0);
+  // To the end, both of them, with the same table; and with Mo out at the end, Sam's last page says it could change.
+  const asks = tapsOf(n, (_, x) => ({ answer: Object.keys(x.odds)[0] }));
+  n.run(60 * 60_000, () => (asks(), !(sam.s.meta.run.k === sam.s.meta.run.of && sam.s.calls.at(-1).shut)));
+  lose();
+  n.run(60 * 60_000, () => !sam.game.finished);
+  const o = sam.game.outstanding(n.now);
+  if (n.now < sam.s.calls.at(-1).closes + 5 * 60_000) assert.deepEqual(o.names, ["Mo"]);
+  n.run(6 * 60_000);
+  assert.equal(sam.game.outstanding(n.now), null, "for five minutes and no more");
+  back();
+  n.run(20 * 60_000, () => !mo.game.finished);
+  assert.deepEqual(table(mo, n), table(sam, n));
 });
 
 test("what somebody types waits for your television, unless they're as far behind as you are", () => {

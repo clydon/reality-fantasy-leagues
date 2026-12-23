@@ -68,13 +68,14 @@ class Phone {
     this.fresh();
   }
   fresh() {
-    this.s = { me: null, you: null, who: [], calls: [], lines: [], meta: {}, on: {}, vote: null, asks: [], undo: null, no: null, now: 0 };
+    this.s = { me: null, you: null, who: [], calls: [], lines: [], meta: {}, on: {}, vote: null, quiz: null, asks: [], undo: null, no: null, now: 0 };
   }
   take(o) {
     if (o.all) this.fresh();
     const s = this.s;
     for (const k of ["me", "you", "on", "asks", "undo", "no", "now", "vote"]) if (k in o) s[k] = o[k];
     for (const k of ["who", "calls", "lines"]) if (o[k]) s[k] = put(s[k], o[k]);
+    if (o.quiz) s.quiz = { ids: [], ...s.quiz, ...o.quiz, shut: o.quiz.shut, said: { ...s.quiz?.said, ...o.quiz.said } };
     if (o.meta) s.meta = { ...s.meta, ...o.meta, ...(o.meta.run && { run: { ...s.meta.run, ...o.meta.run } }) };
   }
   /** Connected, and nothing said yet. */

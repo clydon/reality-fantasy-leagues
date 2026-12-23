@@ -115,16 +115,23 @@ export function averagesOf(page: TeamPage, side: string, less: Record<string, St
   return [...by.values()].filter((p) => p.name && all(p) >= 1).sort((a, b) => all(b) - all(a)).slice(0, 12);
 }
 
+/** ESPN's page of what each team's players have done, or null for one that didn't come. Asked for once: the averages and a lobby's trivia
+ *  (room/trivia.ts) are both off it. */
+const teams = new Map<string, Promise<TeamPage>>();
+export function teamPages(sides: { id: string }[], year: number | null): Promise<(TeamPage | null)[]> {
+  return Promise.all(
+    sides.map((s) => {
+      const at = `${PATH}/teams/${s.id}/athletes/statistics${year ? `?season=${year}&seasontype=2` : ""}`;
+      const page = teams.get(at) ?? ask<TeamPage>(at, [...HOSTS].reverse());
+      teams.set(at, page);
+      return page.catch(() => (teams.delete(at), null));
+    })
+  );
+}
 /** Both teams', or whichever came: without them the questions are about the teams alone. */
 export async function averages(sides: Side[], year: number | null, less: Record<string, Stats> | null): Promise<ProjectedPlayer[]> {
-  const pages = await Promise.all(
-    sides.map((s) =>
-      ask<TeamPage>(`${PATH}/teams/${s.id}/athletes/statistics${year ? `?season=${year}&seasontype=2` : ""}`, [...HOSTS].reverse())
-        .then((p) => averagesOf(p, s.id, less))
-        .catch(() => [])
-    )
-  );
-  return pages.flat();
+  const pages = await teamPages(sides, year);
+  return pages.flatMap((p, i) => (p ? averagesOf(p, sides[i].id, less) : []));
 }
 
 /** Everyone's numbers over a game's plays. */

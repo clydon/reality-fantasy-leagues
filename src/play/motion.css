@@ -54,8 +54,26 @@
 .gl-move { transition: transform 0.46s cubic-bezier(0.3, 0, 0.2, 1); }
 .gl-part { transition: transform 0.72s cubic-bezier(0.7, 0, 0.2, 1); }
 .gl-seam { transition: clip-path 0.62s cubic-bezier(0.16, 1, 0.3, 1); }
+/* Somebody says something, over the pile. */
+@keyframes gl-said { from { opacity: 0; transform: translateY(10px); } }
+.gl-said { animation: gl-said 0.26s cubic-bezier(0.16, 1, 0.3, 1) both; }
+/* Trivia: the wrong floor drops open, whoever's on it goes through, and they come back in from the top. */
+@keyframes gl-fall { 0% { transform: none; } 14% { transform: translateY(-10px); } 100% { transform: translateY(430px) rotate(var(--gl-spin, 40deg)); } }
+.gl-fall { animation: gl-fall 0.78s cubic-bezier(0.5, 0, 0.9, 0.6) both; }
+@keyframes gl-trap { 0% { transform: none; } 45% { transform: rotateX(-82deg); opacity: 0.9; } 78% { transform: rotateX(-82deg); opacity: 0.9; } 100% { transform: none; opacity: 0.62; } }
+.gl-trap { animation: gl-trap 1.5s cubic-bezier(0.3, 0, 0.2, 1) both; }
+/* Somebody's still thinking: grey, till they tap. */
+.gl-think { transition: filter 0.28s ease; }
+.gl-think[data-grey] { filter: grayscale(1) brightness(0.62); }
+@keyframes gl-crown { 0% { transform: translateY(-34px) rotate(-30deg) scale(1.5); opacity: 0; } 70% { transform: translateY(1px) rotate(-3deg); opacity: 1; } 100% { transform: rotate(-7deg); } }
+.gl-crown { animation: gl-crown 0.6s cubic-bezier(0.3, 0, 0.2, 1) both; }
 @media (prefers-reduced-motion: reduce) {
   .gl-land, .gl-hop, .gl-cheer, .gl-roll, .gl-count, .gl-rise, .gl-in, .gl-slide, .gl-turn, .gl-fly { animation: gl-fade 0.2s ease both; }
   .gl-cheers { animation: none; opacity: 0; }
   .gl-move, .gl-part, .gl-seam { transition: none; }
+  .gl-said { animation: gl-fade 0.2s ease both; }
+  /* Nobody falls: whoever's wrong goes pale where they stand, and the floor stays shut and dim. */
+  .gl-fall { animation: none; opacity: 0.22; filter: grayscale(1); }
+  .gl-trap { animation: none; opacity: 0.5; }
+  .gl-crown { animation: gl-fade 0.2s ease both; }
 }

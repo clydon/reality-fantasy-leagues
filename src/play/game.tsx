@@ -109,7 +109,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
           <b className="type-caption gl-17 block leading-tight tabular-nums">{g.ended ? "Final" : last?.kind === "end-of-half" && last.period === 2 ? "Half" : between ? `End of ${where}` : last ? `${where} · ${last.clock ?? ""}` : where}</b>
           <small className="flex items-center justify-end gap-1.5 text-detail text-muted-foreground" data-signal={live || (room && trouble) ? (trouble ?? "live") : "back"}>
             {live && !g.ended && <i aria-hidden className={`size-2 rounded-full ${trouble ? "bg-edge" : "bg-live"}`} />}
-            {trouble === "signal" && (live || room) && !g.ended ? "No signal" : !live ? "Played back" : g.ended ? "" : trouble ? "Waiting for plays" : (room?.behind ?? "Live")}
+            {trouble === "signal" && (live || room) && !g.ended ? "No signal" : !live ? (room ? <span className="max-[359px]:hidden">Played back</span> : "Played back") : g.ended ? "" : trouble ? "Waiting for plays" : (room?.behind ?? "Live")}
             {room?.code}
           </small>
         </span>
@@ -241,7 +241,7 @@ function Question({ g, a, now, first }: { g: Alone; a: Asked; now: number; first
       <div className="mb-2.5 flex items-start gap-2.5">
         <Mark v={v} sides={sides} league={LEAGUE} />
         <span className="min-w-0 flex-1" aria-live="polite">
-          <span className="type-small block text-muted-foreground">{closed ? (g.room ? `Closed. ${call!.answers.length} of ${g.others(now).length + 1} answered` : "The computers are in") : v.lead === "No points yet" ? "No points yet, both teams together" : v.lead}</span>
+          <span className="type-small block text-muted-foreground">{closed ? (g.dark ? "Closed" : g.room ? `Closed. ${call!.answers.length} of ${g.others(now).length + 1} answered` : "The computers are in") : v.lead === "No points yet" ? "No points yet, both teams together" : v.lead}</span>
           <b className="type-head mt-0.5 block text-balance font-bold">
             <Big text={v.ask} n={v.track?.to} />
           </b>
@@ -251,7 +251,7 @@ function Question({ g, a, now, first }: { g: Alone; a: Asked; now: number; first
       <div className="-mb-2 mt-1 flex h-11 items-center gap-2.5">
         {!closed && left > 0 && <Tray bet={bet} left={left} onSize={(n) => g.size(n, Date.now())} placed={mine != null} />}
         <small className="type-small min-w-0 text-muted-foreground">
-          {closed ? (`${bet ? `Your ${bet} wins ${wins}. ` : ""}We’ll know ${known(a)}`) : mine ? (waiting.length > 0 && waiting.length < 3 ? `Waiting for ${waiting.join(" and ")}` : "You can still change it") : left <= 0 ? (g.saved.asked.some((x) => x.mine?.bet && !x.told) ? "All your points are on others. This still counts" : "Out of points. This still counts") : first ? "Only points. Gone if it’s wrong" : `${left} to bet with`}
+          {closed ? (`${bet ? `Your ${bet} wins ${wins}. ` : ""}We’ll know ${known(a)}`) : mine ? (g.dark ? "No signal. It’ll count" : waiting.length > 0 && waiting.length < 3 ? `Waiting for ${waiting.join(" and ")}` : "You can still change it") : left <= 0 ? (g.saved.asked.some((x) => x.mine?.bet && !x.told) ? "All your points are on others. This still counts" : "Out of points. This still counts") : first ? "Only points. Gone if it’s wrong" : `${left} to bet with`}
         </small>
       </div>
       {!closed && <TimeLeft key={g.up!.since} ms={g.up!.ms} held={g.held} />}
@@ -362,12 +362,14 @@ function Note({ g, asked, day, trouble }: { g: Alone; asked: number; day: string
   const b = g.back;
   const text = trouble
     ? trouble === "signal"
-      ? "No signal. It picks up where the game is when you’re back, and what goes by costs nothing."
+      ? g.room
+        ? "No signal. Anything you tap in time still counts when it’s back."
+        : "No signal. It picks up where the game is when you’re back, and what goes by costs nothing."
       : "The game’s plays aren’t coming through. It carries on when they do."
     : g.off
       ? "The game’s been called off. What was still open comes back to you."
       : b
-        ? [`You’re back.`, b.missed ? `${b.missed} question${b.missed > 1 ? "s" : ""} went by, and cost you nothing.` : "", b.right + b.wrong ? `Of yours, ${b.right} came right${b.wrong ? ` and ${b.wrong} didn’t` : ""}: ${b.points >= 0 ? "+" : "−"}${Math.abs(b.points)}.` : ""].filter(Boolean).join(" ")
+        ? [b.landed ? `You’re back, and your answer${b.landed > 1 ? "s are" : "’s"} in.` : `You’re back.`, b.missed && g.room ? `You missed ${b.missed} while you were away, and it cost you nothing.` : b.missed ? `${b.missed} question${b.missed > 1 ? "s" : ""} went by, and cost you nothing.` : "", b.right + b.wrong ? `Of yours, ${b.right} came right${b.wrong ? ` and ${b.wrong} didn’t` : ""}: ${b.points >= 0 ? "+" : "−"}${Math.abs(b.points)}.` : ""].filter(Boolean).join(" ")
         : asked < 2 && !g.saved.asked.some((x) => x.told && x.mine)
           ? g.mode === "back"
             ? `${day} from the start, in about 20 minutes. It waits when you look away.`

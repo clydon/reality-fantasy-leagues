@@ -5,7 +5,7 @@
 // Everything waits for your television. How far behind it is, is yours to say (`behind`, seconds), and then nothing reaches this screen before
 // its time on it: a play, so what a play settled, the points, the table and who's in front; and whatever a person did, said or is called
 // (`shown`), unless they were as far behind themselves. A question comes with the break it's asked at, and you've as long to answer as anybody.
-import { ASK_MS, BEHIND_MAX, type Call, type Line, type Who } from "../../../rooms/src/protocol";
+import { ASK_MS, BEHIND_MAX, LATE_MS, type Call, type Line, type Who } from "../../../rooms/src/protocol";
 import { opened, promptNow, promptsOf, SAME_BREAK_MS, type CallPrompt } from "../../lib/sports/call-prompt";
 import { ledgerOf, TAP, type NightRow, type PointAnswer, type PointCall } from "../../lib/sports/call-points";
 import type { ProjectedPlayer } from "../../lib/sports/projections";
@@ -30,7 +30,8 @@ const TURN_MS = 1_600;
 
 /** What's yours of a room's night, kept on the phone (keep.ts). */
 export interface Mine {
-  answers: Record<string, { answer: string; bet: number }>;
+  /** `at`: when it was tapped, by the room's clock. */
+  answers: Record<string, { answer: string; bet: number; at?: number }>;
   /** Told what came of them. */
   told: string[];
   behind: number;
@@ -188,7 +189,7 @@ export class Together extends Alone {
       const said = c.said?.find((x) => x.who === this.link.s.me);
       const own = this.mine.answers[a.q.id];
       // What the room has of yours is what counts; till it shuts, what you've tapped.
-      a.mine = said ? { answer: said.answer, bet: said.bet, t: this.stamp(a, said.t) } : c.shut && !this.owed(a, now) ? null : own ? { ...own, t: this.stamp(a, this.at(now)) } : null;
+      a.mine = said ? { answer: said.answer, bet: said.bet, t: this.stamp(a, said.t) } : c.shut && !this.owed(a, now) && !this.waits(a, now) ? null : own ? { ...own, t: this.stamp(a, this.at(now)) } : null;
       a.gone = !!c.shut && !this.owed(a, now);
     }
     const sig = JSON.stringify([this.link.version, s.asked.length]);
@@ -199,6 +200,24 @@ export class Together extends Alone {
   /** Till when it can be answered here: a television behind has its own seconds more. */
   private till(c: Call): number {
     return c.closes + (this.mode === "live" && c.closes >= c.t + ASK_MS.live ? Math.min(BEHIND_MAX, this.behind) * 1_000 : 0);
+  }
+  /** Tapped, and on its way still: nothing's lost while the room would take it. */
+  waits(a: Asked, now: number): boolean {
+    const c = this.callOf(a);
+    const own = this.mine.answers[a.q.id];
+    return !!c && !!own?.at && (this.dark || this.sent.has(c.id)) && own.at <= this.till(c) && this.at(now) < this.till(c) + LATE_MS && !c.said?.some((x) => x.who === this.link.s.me);
+  }
+  /** Who's off the line and could still change the table, and till when: said on the last page. */
+  outstanding(now: number): { names: string[]; until: number } | null {
+    const at = this.at(now);
+    const last = Math.max(0, ...this.link.s.calls.map((c) => c.closes));
+    const until = last + LATE_MS;
+    const out = this.link.s.who.filter((w) => w.line === "lost" && !w.out && w.id !== this.link.s.me && w.since > last - LATE_MS);
+    return at < until && out.length ? { names: out.map((w) => w.name), until: until - this.at(now) + now } : null;
+  }
+  /** Answers that came late, for the column: whose, to which, and when it was known here. */
+  lates(now: number): { id: string; who: string; at: number }[] {
+    return this.link.s.calls.flatMap((c) => (c.said ?? []).flatMap((x) => (x.late && x.who !== this.link.s.me && this.saved.asked.some((a) => a.q.id === c.id) && this.shown(x.late, now) ? [{ id: c.id, who: x.who, at: x.late + this.behind * 1_000 }] : [])));
   }
   private owed = (a: Asked, now: number) => ((c) => !!c && this.at(now) < this.till(c))(this.callOf(a));
 
@@ -259,6 +278,7 @@ export class Together extends Alone {
   }
 
   protected step(now: number) {
+    this.resend();
     this.name(now);
     if (this.gone != null) this.back2(now);
     const up = this.up;
@@ -278,7 +298,7 @@ export class Together extends Alone {
     }
     if (up?.phase === "closed") {
       // From when everyone's answers are here, and not before.
-      if (c?.said && up.ms > CLOSED_MS) {
+      if ((c?.said || this.dark) && up.ms > CLOSED_MS) {
         this.up = { ...up, since: now, ms: CLOSED_MS };
         return this.touch();
       }
@@ -298,7 +318,8 @@ export class Together extends Alone {
     if (due) {
       due.seen = true;
       this.bet = TAP;
-      this.back = null;
+      // Said as somebody's back, and still there after a question that came straight on top of it.
+      if (now - this.backAt > 5_000) this.back = null;
       const k = this.callOf(due)!;
       return this.raise(due.mine ? "mine" : "ask", due.q.id, now, this.till(k) - this.at(now));
     }
@@ -352,18 +373,24 @@ export class Together extends Alone {
     this.hiddenAt = null;
     this.link.now();
     this.link.send({ k: "away", on: false });
-    if (this.at(now) - from < AWAY_MS) this.gone = null;
+    if (this.at(now) - from < AWAY_MS && !this.dark) this.gone = null;
     // The question that was up is still up if there's time; one that isn't has gone by.
     this.touch();
   }
+  private waited = 0;
+  private backAt = 0;
   /** Here again, once the room's said what's happened: what went by is counted, and cost nothing. */
   private back2(now: number) {
     if (this.link.way !== "in") return;
     const from = this.gone!;
+    // An answer that's been sent again is said to be in once it is, or not at all.
+    const came = [...this.sent].filter((id) => this.link.s.calls.some((c) => c.id === id && c.in.includes(this.link.s.me!)));
+    if (this.sent.size > came.length && this.at(now) - this.link.heard < 3_000 && this.waited < 25) return void this.waited++;
+    this.waited = 0;
+    this.sent.clear();
     this.gone = null;
-    this.up = null;
     const s = this.saved;
-    const missed = s.asked.filter((a) => ((c) => !!c && c.t > from && !a.mine && !this.owed(a, now))(this.callOf(a)));
+    const missed = s.asked.filter((a) => ((c) => !!c && this.till(c) > from && !a.mine && !this.owed(a, now) && !this.passed.has(c.id))(this.callOf(a)));
     const settled = s.asked.filter((a) => a.mine && !a.told && this.standing(a, now).answer);
     for (const a of [...missed, ...settled]) {
       a.seen = true;
@@ -371,7 +398,12 @@ export class Together extends Alone {
     }
     const bets = ledgerOf(this.calls(now), YOU).bets;
     const how = settled.map((a) => bets.get(s.asked.indexOf(a)));
-    if (missed.length || settled.length) this.back = { missed: missed.length, right: how.filter((b) => b?.came === "won").length, wrong: how.filter((b) => b?.came === "lost").length, points: how.reduce((n, b) => n + (b?.came === "won" ? b.win : b?.came === "lost" ? -b.bet : 0), 0) };
+    // Still up, with time to answer it: that's the next thing to look at, not what went by.
+    if (this.up && !(this.current && this.owed(this.current, now))) this.up = null;
+    this.backAt = now;
+    if (missed.length || settled.length || came.length) this.back = {
+      landed: came.length,
+      missed: missed.length, right: how.filter((b) => b?.came === "won").length, wrong: how.filter((b) => b?.came === "lost").length, points: how.reduce((n, b) => n + (b?.came === "won" ? b.win : b?.came === "lost" ? -b.bet : 0), 0) };
     this.touch();
   }
 
@@ -399,7 +431,7 @@ export class Together extends Alone {
     this.tapped?.();
   }
   private answer(a: Asked, x: { answer: string; bet: number }, up: Up, now: number) {
-    this.mine.answers[a.q.id] = x;
+    this.mine.answers[a.q.id] = { ...x, at: Math.round(this.at(now)) };
     a.mine = { ...x, t: this.stamp(a, this.at(now)) };
     // The same few seconds, not a new lot of them.
     this.up = { ...up, phase: "mine" };
@@ -413,12 +445,36 @@ export class Together extends Alone {
   private unsaid: string | null = null;
   /** The last word on it, sent. */
   private flush() {
+    this.resend();
     if (this.saying) clearTimeout(this.saying);
     this.saying = null;
     const id = this.unsaid;
     this.unsaid = null;
     const x = id && this.mine.answers[id];
-    if (x) this.link.send({ k: "a", q: id, a: x.answer, b: x.bet });
+    if (x) this.link.send({ k: "a", q: id, a: x.answer, b: x.bet, at: x.at });
+  }
+  /** Back on the line: whatever was tapped with the connection gone, or going, said again with when it was. The room takes it for five minutes. */
+  private lined = false;
+  private resend() {
+    const on = this.link.way === "in";
+    if (on === this.lined) return;
+    this.lined = on;
+    if (!on) return void (this.gone ??= this.link.heard);
+    const now = this.link.time();
+    for (const c of this.link.s.calls) {
+      const x = this.mine.answers[c.id];
+      if (!x?.at || now > this.till(c) + LATE_MS + 60_000) continue;
+      const said = c.said?.find((w) => w.who === this.link.s.me);
+      if (said ? said.answer === x.answer && said.bet === x.bet : c.in.includes(this.link.s.me!) && x.at < this.gone!) continue;
+      this.link.send({ k: "a", q: c.id, a: x.answer, b: x.bet, at: x.at });
+      this.sent.add(c.id);
+    }
+  }
+  /** Sent again as the signal came back, and not yet said to be in. */
+  private readonly sent = new Set<string>();
+  /** Nobody can hear this phone. */
+  get dark() {
+    return this.link.way !== "in";
   }
   hold() {
     // The room's clock runs, whoever's finger is on it.

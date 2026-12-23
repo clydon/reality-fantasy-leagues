@@ -9,11 +9,11 @@ import { Fit } from "../parts";
 import { Pet } from "../pet";
 
 /** Where to go and what to put in, in the words you'd say it in; the letters as large as the phone is wide. A tap covers them. */
-export function Letters({ code }: { code: string }) {
+export function Letters({ code, onHide }: { code: string; /** Held up, and put back: the page has something else in their place. */ onHide?: () => void }) {
   const [hid, setHid] = useState(false);
   const [short] = useState(() => innerHeight < 740);
   return (
-    <button type="button" data-letters={hid ? "hidden" : code} onClick={() => setHid(!hid)} aria-label={hid ? "Show the letters" : `Go to gameyourshow.com/play and enter ${code.split("").join(" ")}. Tap to hide them`} className="nd-press block w-full text-left focus-visible:outline-2 focus-visible:outline-white">
+    <button type="button" data-letters={hid ? "hidden" : code} onClick={() => (onHide ? onHide() : setHid(!hid))} aria-label={hid ? "Show the letters" : `Go to gameyourshow.com/play and enter ${code.split("").join(" ")}. Tap to hide them`} className="nd-press block w-full text-left focus-visible:outline-2 focus-visible:outline-white">
       <span className="flex items-center justify-between text-body font-bold text-white/90">
         Go to gameyourshow.com/play and enter
         {hid ? <EyeOff className="size-5" aria-hidden /> : <Eye className="size-5" aria-hidden />}

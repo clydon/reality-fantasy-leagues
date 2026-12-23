@@ -12,6 +12,15 @@ const FROM = path.resolve(arg("from", path.join(__dirname, "../../.ui-atlas/stor
 const OUT = path.resolve(arg("out", path.join(FROM, "story.html")));
 
 const PARTS = {
+  trivia: {
+    title: "Waiting for Mo",
+    lead: "The lobby’s trivia with four of you in it: Sam, Mo and Bea on the three phones, and Dee off the screen. Mo is slow every time.",
+    say: "Which season numbers to ask about comes from ESPN, read by each phone, so no question is written and none can be wrong. Everybody’s grey till they’ve tapped. When the time’s up they run in the order they tapped, and the last goes alone.",
+    rows: [
+      { film: "trivia", wide: true, h: "The film", p: "Four questions, then Sam starts the game. Whoever had the most right wears the crown into it." },
+      { shots: [["trivia-ask", "The question sits on its answers. It starts by itself once two of you are here."], ["trivia-waiting", "Three have tapped and are in colour. Nobody can see what they said."], ["trivia-run", "Time’s up, and they’re off to their sides."], ["trivia-over-0", "The answer, both numbers, and how many of you said it. The wrong half drops open."], ["trivia-table", "In the game the crown stays on for the night."]] },
+    ],
+  },
   first: {
     title: "Two Phones, One Drive",
     lead: "Two phones in one room, filmed as they are: Sam starts it, Mo types four letters, and they play the same drive.",

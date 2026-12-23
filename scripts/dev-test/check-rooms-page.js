@@ -1,13 +1,15 @@
 // Dev-only: a room in the browser, on the built page (scripts/play/build.js --rooms=http://localhost:8787), this PC's own rooms (room-stage.js) and a
 // real clock; the other people are pretend phones. docs/PLAN-guests.md, "At the door, and in a room", for the checks' names.
 //
-//   node scripts/dev-test/check-rooms-page.js [parts: lock,door,name,host,room,taken,seat,behind,away,sizes] [--shots=<dir>] [--port=8787]
+//   node scripts/dev-test/check-rooms-page.js [parts: lock,door,name,host,room,taken,seat,trivia,tunnel,behind,away,sizes] [--shots=<dir>] [--port=8787]
 //
 //   lock     play-cannot-ask, play-cannot-act: from the page's own console, signed in to the app beside it, every one of our routes by every way a
 //            page has of reaching one; a window of the app's opened from it; and the build with a route of ours pasted in, which has to fail
 //   door     the letters: found, wrong, a pasted address, the address with them in it; no score of a game that's on; day-gone and no signal, said
 //   name     one that won't do, and the next one that does     host   both switches, who's here, Remove and Undo, asked in, asked back
 //   room     the questions, the talk, what won't go, hidden words, a vote on somebody    taken  taken out: the page, asking, let back
+//   trivia   the lobby's: written from this phone's own numbers, grey till tapped, the run, who was last, the crown, and gone as it starts
+//   tunnel   dead-zone: no signal before a tap, what's said, back; what's typed; a question that was missed; the last page with a phone out
 //   seat     a reload, a second tab, no signal and back, a phone put away: the same seat     behind  a live game with the television forty seconds late:
 //            nothing on the screen from its own future, read twice a second     away  ESPN gone, the rooms gone     sizes  320 to 412, 667 and 844
 // Reads and writes nothing of the app's. Prints what it checked, and fails with what was wrong.
@@ -25,7 +27,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(ROOT, "src") 
 const { football } = jiti("../../src/play/sports.ts");
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
-const PARTS = (args.find((a) => !a.startsWith("--")) ?? "lock,door,name,host,room,taken,seat,behind,away,sizes").split(",");
+const PARTS = (args.find((a) => !a.startsWith("--")) ?? "lock,door,name,host,room,taken,seat,trivia,tunnel,behind,away,sizes").split(",");
 const PORT = Number(arg("port", "8787"));
 const SHOTS = arg("shots", null);
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -56,12 +58,27 @@ async function phone(T, { width = 390, height = 844, at = "/play", name = "Theo"
     const [F, W] = [window.fetch, window.WebSocket];
     const to = (u) => (String(u).includes(":8787") || String(u).includes("/look/") || String(u).includes("/r/") || String(u).endsWith("/open") ? `${u}${String(u).includes("?") ? "&" : "?"}ip=${ip}` : u);
     window.fetch = (u, x) => F(to(u), x);
-    window.WebSocket = class extends W { constructor(u, x) { super(to(u), x); } };
+    // A tunnel: what's open goes dead and nothing new gets through, till it's out the other side.
+    const open = new Set();
+    window.WebSocket = class extends W {
+      constructor(u, x) {
+        super(window.__dark ? "ws://localhost:8787/nowhere" : to(u), x);
+        open.add(this);
+      }
+      send(m) {
+        if (!window.__dark) super.send(m);
+      }
+    };
+    window.__tunnel = (on) => {
+      window.__dark = on;
+      if (on) for (const w of open) w.close();
+      open.clear();
+    };
   }, ip);
   await p.goto(T.site + at);
   await p.waitForSelector("[data-door],[data-lobby],[data-play],[data-page]");
   if (name && (await p.locator("[data-name]").count())) await p.locator("[data-name]").first().fill(name);
-  return { p, espn: e, errors: o.errors, close: o.close, context: p.context() };
+  return (T.last = { p, espn: e, errors: o.errors, close: o.close, context: p.context() });
 }
 /** Into a room by its letters. */
 async function join(s, code) {
@@ -77,7 +94,7 @@ async function start(s) {
   await s.p.waitForSelector("[data-lobby]");
   return s.p.locator("[data-letters]").getAttribute("data-letters");
 }
-const thrown = (s) => s.errors.filter((e) => !/ERR_FAILED|status of 4\d\d/.test(e)).join(" / ");
+const thrown = (s) => s.errors.filter((e) => !/ERR_FAILED|nowhere|status of 4\d\d/.test(e)).join(" / ");
 const guest = (T, name, n, more) => new Phone(T.r, { ip: `10.1.0.${n}`, name, animal: "tiger", ...more });
 
 const RUN = {};
@@ -461,6 +478,125 @@ RUN.seat = async (T) => {
   await s.close();
 };
 
+/** ESPN's pages of what the two teams' players have done, made up: only what trivia reads. */
+const TEAMS = (u) => {
+  const team = /teams\/(\d+)\/athletes\/statistics/.exec(u.pathname)?.[1];
+  if (!team) return null;
+  const n = team === "7" ? 0 : 1;
+  const who = (i, name, stats) => ({ value: 1, athlete: { id: `${team}${i}`, displayName: name }, statistics: [{ name: "all", stats: Object.entries(stats).map(([k, v]) => ({ name: k, value: v })) }] });
+  const names = n ? ["Ty Quill", "Ben Marsh", "Cal Reyes", "Dan Oak", "Eli Frost"] : ["Al Stone", "Bo Rivers", "Cy Banks", "Di Woods", "Ed Hill"];
+  const x = (v) => Math.round(v * (n ? 1.2 : 1));
+  return {
+    results: [
+      { name: "passing", leaders: [who(1, names[0], { passingYards: x(3000), passingTouchdowns: x(20), completions: x(290) })] },
+      { name: "rushing", leaders: [2, 3].map((i) => who(i, names[i - 1], { rushingYards: x(400 + i * 60), rushingAttempts: x(100 + i * 9), rushingTouchdowns: x(4 + i) })) },
+      { name: "receiving", leaders: [3, 4, 5].map((i) => who(i, names[i - 1], { receptions: x(40 + i * 3), receivingYards: x(500 + i * 40), receivingTouchdowns: x(3 + i), receivingYardsAfterCatch: x(150 + i * 12) })) },
+    ],
+  };
+};
+
+RUN.trivia = async (T) => {
+  const s = await phone(T, { name: "Sam", ip: "10.11.0.1", espn: TEAMS });
+  const { p } = s;
+  const code = await start(s);
+  const [mo, dee] = [await guest(T, "Mo", 111).join(code), await guest(T, "Dee", 112).join(code)];
+  ok(await mo.until((x) => x.quiz?.ids.length > 5), "dealt by the host's phone, by what each is about");
+  ok(!/Stone|Quill|catches/.test(mo.got.join("")), "and no name or word of it goes through the room");
+  for (let k = 0; k < 4; k++) {
+    ok(await there(p, '[data-trivia="ask"]', 20_000), `question ${k + 1}`);
+    await mo.until((x) => x.quiz.k === k);
+    const z = await p.evaluate(() => ({ id: document.querySelector("[data-asked]").dataset.asked, labels: [...document.querySelectorAll("[data-answer] b")].map((b) => b.textContent), grey: document.querySelectorAll("[data-crowd] [data-grey]").length }));
+    if (!k) {
+      ok(/^Who has more [\w -]+ this season\?$/.test(await text(p, "[data-asked] b")), "in words", await text(p, "[data-asked] b"));
+      ok(z.labels.length === 2 && z.grey === 3, "two answers, and everybody grey till they've tapped", JSON.stringify(z));
+      await shot(p, "trivia-ask");
+    }
+    // The other side's always more, in these numbers: Sam's right every time, Mo never, and slow.
+    await tap(p, '[data-answer="1"]');
+    dee.send({ k: "t", n: k, a: 1 });
+    await wait(600);
+    if (!k) {
+      ok((await p.locator("[data-crowd] [data-grey]").count()) === 1, "whoever's tapped is in colour");
+      ok(/Waiting for Mo/.test(await text(p, "[data-waiting-for]")), "it says who it's waiting for");
+    }
+    await wait(3_300);
+    mo.send({ k: "t", n: k, a: 0 });
+    ok(await there(p, '[data-trivia="over"]', 12_000), "then it's up");
+    if (!k) {
+      ok(/Mo, \d+ seconds/.test(await text(p, "[data-took]")), "with how long the last one took", await text(p, "[data-took]"));
+      ok((await p.locator('[data-answer="1"][data-right]').count()) === 1 && /2 of you/.test(await text(p, '[data-answer="1"]')), "which was right, and how many said it");
+      ok((await p.locator(".gl-fall").count()) === 1, "and whoever was wrong goes through the floor");
+      await shot(p, "trivia-over");
+    }
+  }
+  ok(await there(p, "[data-front]"), "whoever's in front is named");
+  ok((await p.locator("[data-crowd] [data-crown]").count()) === 1, "with one crown on", String(await p.locator("[data-crowd] [data-crown]").count()));
+  await shot(p, "trivia-crown");
+  await tap(p, "[data-letters-small]");
+  ok(await there(p, "[data-letters]"), "the letters are big again at a tap");
+  await tap(p, '[data-bar="start"]');
+  ok(await there(p, "[data-watch-along]", 12_000), "it's gone as it starts");
+  await tap(p, "[data-you-bar]");
+  await wait(500);
+  ok((await p.locator("[data-table] [data-crown]").count()) === 1, "and the crown stays on for the night");
+  await shot(p, "trivia-table");
+  ok(thrown(s) === "", "nothing thrown", thrown(s));
+  await s.close();
+  // A phone that can't have the numbers has a lobby without it, and nothing broken.
+  const t = await phone(T, { name: "Kit", ip: "10.11.0.2" });
+  const code2 = await start(t);
+  await guest(T, "Mo", 113).join(code2);
+  await wait(5_000);
+  ok((await t.p.locator("[data-trivia]").count()) === 0 && (await t.p.locator("[data-letters]").count()) === 1, "with ESPN away there's none, and the lobby's as it was");
+  await t.close();
+};
+
+RUN.tunnel = async (T) => {
+  const s = await phone(T, { name: "Sam", ip: "10.12.0.1" });
+  const { p } = s;
+  const code = await start(s);
+  const mo = await guest(T, "Mo", 121).join(code);
+  await tap(p, '[data-bar="start"]');
+  await there(p, '[data-play="ask"]', 15_000);
+  await p.evaluate(() => window.__tunnel(true));
+  await tap(p, "[data-mid-answer]");
+  await wait(700);
+  ok(await there(p, '[data-play="mine"]'), "dead-zone: the tap lands as it always does");
+  for (let i = 0; i < 16 && !/No signal/.test(await text(p, "[data-ask]")); i++) await wait(500);
+  ok(/No signal. It’ll count/.test(await text(p, "[data-ask]")), "and says so, small", await text(p, "[data-ask]"));
+  await shot(p, "tunnel-tap");
+  await p.locator("[data-say]").fill("In a tunnel");
+  await tap(p, "[data-send]");
+  ok(await there(p, "[data-unsaid]"), "what's typed waits its turn");
+  mo.send({ k: "a", q: mo.s.calls[0].id, a: "no", b: 10 });
+  ok(await mo.until((x) => x.calls[0].shut, 6_000), "nobody waits for it");
+  ok(await there(p, '[data-play="closed"]', 32_000), "it shuts by this phone's own countdown");
+  await wait(4_500);
+  ok((await p.locator("[data-riding]").count()) === 1, "with the answer still riding");
+  await p.evaluate(() => window.__tunnel(false));
+  ok(await mo.until((x) => x.calls[0].said.some((w) => w.late), 30_000), "back, it's in, whenever it was tapped");
+  ok(await there(p, '[data-note="back"]', 8_000), "and it says so");
+  ok(/your answer’s in/.test(await text(p, "[data-note]")), "in words", await text(p, "[data-note]"));
+  await shot(p, "tunnel-back");
+  ok(await mo.until((x) => x.lines.some((l) => l.text === "In a tunnel"), 12_000), "what was typed went too");
+  ok((await p.locator("[data-unsaid]").count()) === 0, "once");
+  // Mo's own, as Sam sees it.
+  await tap(p, "[data-hurry]").catch(() => {});
+  await there(p, '[data-play="ask"]', 90_000);
+  const c = mo.s.calls.at(-1);
+  const at = Date.now();
+  mo.drop();
+  await tap(p, "[data-mid-answer]");
+  await wait(33_000);
+  await mo.join(code);
+  mo.send({ k: "a", q: c.id, a: Object.keys(c.body.odds)[1], b: 20, at: at + 2_000 });
+  ok(await there(p, '[data-late-line="Mo"]', 40_000), "somebody else's comes in as a line of its own");
+  ok(/Mo’s answer came in/.test(await text(p, '[data-late-line="Mo"]')), "in words", await text(p, '[data-late-line="Mo"]'));
+  await shot(p, "tunnel-late");
+  ok(thrown(s) === "", "nothing thrown", thrown(s));
+  await s.close();
+};
+
 RUN.behind = async (T) => {
   // A quarter of an hour in, for three minutes: a few plays, a break or two.
   const live = liveGame(Number(arg("into", "16")) * 60_000);
@@ -581,7 +717,7 @@ RUN.sizes = async (T) => {
       try {
         await RUN[part](T);
       } catch (e) {
-        ok(false, `${part} ran to its end`, String(e.stack ?? e).split("\n").slice(0, 4).join(" "));
+        ok(false, `${part} ran to its end`, String(e.stack ?? e).split("\n").slice(0, 4).join(" ") + (T.last ? ` ${T.last.errors.slice(-4).join(" / ")} at ${T.last.p.url()}` : ""));
       }
     }
     ok(!/Uncaught|TypeError|ReferenceError/.test(r.said()), "the rooms threw nothing", /.*(Uncaught|TypeError|ReferenceError).*/.exec(r.said())?.[0]);

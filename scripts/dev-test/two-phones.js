@@ -1,10 +1,12 @@
-// Dev-only: two phones side by side in one room, for real: the built page (scripts/play/build.js --rooms=http://localhost:8787), this PC's own rooms
+// Dev-only: two phones (or three) side by side in one room, for real: the built page (scripts/play/build.js --rooms=http://localhost:8787), this PC's own rooms
 // (room-stage.js) and the game that comes with the page, on the real clock. ESPN's scores are turned away (its pictures aren't), so nothing of it changes from one run to the next.
 //
 //   node scripts/dev-test/two-phones.js [--out=.ui-atlas/stories/rooms] [--only=drive] [--width=390] [--height=844] [--port=8787]
 //
 // The films (<name>.webm, and its first frame): drive: Sam starts a room, Mo types the letters, they talk, Sam starts it, and they play till the
 // second question's settled. Stills of both on the way (<name>-<step>.png). Also required by other scripts:
+// trivia: Sam's lobby with Mo and Bea on phones and Dee off the screen; three questions, Mo slow every time; then it starts, somebody in a crown.
+// Its numbers are ESPN's own, today's.
 //   const { twoPhones } = require("./two-phones");  const t = await twoPhones({ names: ["Sam", "Mo"] });  t.a, t.b (Playwright frames), t.page, t.close()
 // Prints console errors. Reads and writes nothing of the app's.
 const fs = require("fs");
@@ -21,18 +23,28 @@ const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)
 async function twoPhones({ width = 390, height = 844, port = 8787, dir = path.join(ROOT, ".play"), espn = null, names = ["a", "b"] } = {}) {
   const site = await serve({ port: 0, dir, rooms: true });
   const base = new URL(site.url).port;
-  const at = [`http://localhost:${base}`, `http://127.0.0.1:${base}`];
+  const at = [`http://localhost:${base}`, `http://127.0.0.1:${base}`, `http://three.localhost:${base}`].slice(0, names.length);
   const r = await rooms({ port, sites: at });
   const gap = 24;
-  const o = await open({ width: width * 2 + gap * 3, height: height + gap * 2 });
+  const o = await open({ width: (width + gap) * names.length + gap, height: height + gap * 2 });
   const { page, errors } = o;
-  await page.context().route(/site(\.web)?\.api\.espn\.com|a\.espncdn\.com/, (route) => (/a\.espncdn\.com/.test(route.request().url()) ? route.continue() : espn ? espn(route) : route.abort()));
+  await page.context().route(/site(\.web)?\.api\.espn\.com|a\.espncdn\.com/, async (route) => {
+    const url = route.request().url();
+    if (/a\.espncdn\.com/.test(url)) return route.continue();
+    // Asked from here: ESPN turns away a browser that says it's automatic.
+    if (/athletes\/statistics/.test(url)) return fetch(url).then(async (r) => route.fulfill({ status: r.status, headers: { "access-control-allow-origin": "*", "content-type": "application/json" }, body: await r.text() }));
+    return espn ? espn(route) : route.abort();
+  });
   const phone = (n, i) => `<iframe name="${n}" src="${at[i]}/play" style="width:${width}px;height:${height}px;border:0;border-radius:18px;background:#06080c;box-shadow:0 0 0 1.5px #39435a"></iframe>`;
   await page.setContent(`<body style="margin:0;background:#151a24;display:flex;gap:${gap}px;padding:${gap}px">${names.map(phone).join("")}</body>`);
-  const [a, b] = names.map((n) => page.frame({ name: n }));
-  for (const f of [a, b]) {
+  const frames = names.map((n) => page.frame({ name: n }));
+  const [a, b, c] = frames;
+  for (const f of frames) {
     await f.waitForSelector("[data-door]");
-    await f.evaluate(() => {
+    await dress(f);
+  }
+  function dress(f) {
+    return f.evaluate(() => {
       const t = document.createElement("i");
       t.style.cssText = "position:fixed;left:-26px;top:-26px;width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.26);box-shadow:0 0 0 1.5px rgba(255,255,255,.6),0 2px 10px rgba(0,0,0,.4);z-index:99999;pointer-events:none;opacity:0;transition:opacity .16s,transform .3s cubic-bezier(.3,0,.2,1)";
       document.body.appendChild(t);
@@ -41,9 +53,11 @@ async function twoPhones({ width = 390, height = 844, port = 8787, dir = path.jo
   }
   const wait = (ms) => page.waitForTimeout(ms);
   return {
+    dress,
     page,
     a,
     b,
+    c,
     r,
     errors,
     wait,
@@ -78,6 +92,62 @@ async function twoPhones({ width = 390, height = 844, port = 8787, dir = path.jo
 }
 
 const FILMS = {
+  trivia: async (t, still) => {
+    const { a, b, c, tap, wait } = t;
+    const into = async (f, code) => {
+      await f.locator("[data-code-box]").fill(code);
+      await f.waitForSelector('[data-door="found"]');
+      await f.locator('[data-bar="join"]').evaluate((e) => e.click());
+      await f.waitForSelector("[data-lobby]");
+    };
+    // Side by side the pages have no storage of their own: they're dressed as a person would do it.
+    for (const [f, animal, colour, name] of [[a, "fox", 3, "Sam"], [b, "bear", 4, "Mo"], [c, "penguin", 1, "Bea"]]) {
+      await f.locator("[data-name]").fill(name);
+      await f.locator("[data-me]").evaluate((e) => e.click());
+      await f.locator('[data-animals] [role="radio"]').nth(colour).evaluate((e) => e.click());
+      await f.locator(`[data-animal="${animal}"]`).evaluate((e) => e.click());
+    }
+    await a.locator('[data-bar="start-one"]').evaluate((e) => e.click());
+    await a.waitForSelector("[data-watching]");
+    await tap(a, "[data-watching]");
+    await a.waitForSelector("[data-lobby]");
+    const code = await a.locator("[data-letters]").getAttribute("data-letters");
+    await into(b, code);
+    await into(c, code);
+    const { Phone } = require("./room-stage");
+    const dee = await new Phone(t.r, { ip: "10.9.0.4", name: "Dee", animal: "cat", colour: "#f2804b" }).join(code);
+    for (let k = 0; k < 4; k++) {
+      await a.waitForSelector('[data-trivia="ask"]', { timeout: 30_000 });
+      await wait(900);
+      const n = dee.s.quiz.k;
+      if (!k) await still("ask", a);
+      await tap(c, `[data-answer="${k % 2}"]`, { beat: 200 });
+      dee.send({ k: "t", n, a: k === 1 ? 0 : 1 });
+      await wait(700);
+      await tap(a, `[data-answer="${k % 2}"]`, { beat: 200 });
+      await wait(2600);
+      if (!k) await still("waiting", a);
+      if (k === 1) dee.send({ k: "say", x: "Every single time, Mo" });
+      await wait(k ? 2200 : 2900);
+      await tap(b, `[data-answer="${(k + 1) % 2}"]`, { beat: 200 });
+      await a.waitForSelector('[data-trivia="run"]', { timeout: 15_000 });
+      await wait(1500);
+      if (!k) await still("run", c);
+      await a.waitForSelector('[data-trivia="over"]', { timeout: 15_000 });
+      await wait(700);
+      await still(`over-${k}`, k % 2 ? b : a);
+      await wait(1500);
+    }
+    await a.waitForSelector('[data-trivia="ask"]', { timeout: 30_000 });
+    await wait(1200);
+    await still("crown", a);
+    await tap(a, '[data-bar="start"]');
+    await a.waitForSelector('[data-play="ask"]', { timeout: 30_000 });
+    await wait(1600);
+    await tap(c, "[data-you-bar]");
+    await wait(1800);
+    await still("table", c);
+  },
   drive: async (t, still) => {
     const { a, b, tap, type, wait } = t;
     await a.locator("[data-name]").fill("Sam");
@@ -155,11 +225,11 @@ if (require.main === module)
     const OUT = path.resolve(arg("out", path.join(ROOT, ".ui-atlas/stories/rooms")));
     fs.mkdirSync(OUT, { recursive: true });
     for (const name of arg("only", Object.keys(FILMS).join()).split(",")) {
-      const t = await twoPhones({ width: Number(arg("width", "390")), height: Number(arg("height", "844")), port: Number(arg("port", "8787")) });
+      const t = await twoPhones({ names: name === "trivia" ? ["a", "b", "c"] : ["a", "b"], width: Number(arg("width", "390")), height: Number(arg("height", "844")), port: Number(arg("port", "8787")) });
       try {
         const f = process.argv.includes("--stills") ? null : await film(t.page);
         await FILMS[name](t, (step, phone) => t.shot(phone, path.join(OUT, `${name}-${step}.png`)));
-        if (f) await f.cut(path.join(OUT, `${name}.webm`), { from: 260 });
+        if (f) await f.cut(path.join(OUT, `${name}.webm`), { from: 260, ...(name === "trivia" && { fps: 30, crf: 35 }) });
         console.log(name, f ? `${f.frames.length} frames` : "stills");
       } catch (e) {
         await t.shot(t.a, path.join(OUT, `${name}-failed-a.png`));

@@ -23,7 +23,7 @@ const STAND = [
   { at: 2, h: 22, face: 66, delay: 0 },
 ];
 
-export function End({ game: g, now, me, next, onAgain, onDoor }: { game: Alone; now: number; me: Me | null; /** What Play another plays. */ next: Card | null; onAgain: (c: Card) => void; onDoor: () => void }) {
+export function End({ game: g, now, me, next, onAgain, onDoor, note }: { /** Said under who won: what could still change it. */ note?: string | null; game: Alone; now: number; me: Me | null; /** What Play another plays. */ next: Card | null; onAgain: (c: Card) => void; onDoor: () => void }) {
   const calls = useMemo(() => g.calls(now), [g, now]);
   const table = g.table(now);
   const you = table.find((r) => r.you)!;
@@ -47,6 +47,11 @@ export function End({ game: g, now, me, next, onAgain, onDoor }: { game: Alone; 
         <p className="mt-3 text-body font-semibold text-white/85" data-final={final.join("-")}>
           {g.off ? "Called off" : "Final"}: {away.short} {final[0]}, {home.short} {final[1]}
         </p>
+        {note && (
+          <p role="status" data-end-note className="mt-2 text-body-small font-semibold text-white/85">
+            {note}
+          </p>
+        )}
         <div className="mx-auto mt-auto flex w-full items-end gap-1.5 pt-6" aria-hidden>
           {STAND.map((s) => {
             const r = table[s.at];

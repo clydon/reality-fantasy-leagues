@@ -12,7 +12,7 @@ const { LETTERS } = jiti("../rooms/src/protocol.ts");
 const { told } = jiti("../src/play/room/link.ts");
 
 const MIN = 60_000;
-const NOTHING = { me: null, you: null, who: [], calls: [], lines: [], meta: null, on: {}, vote: null, asks: [], undo: null };
+const NOTHING = { me: null, you: null, who: [], calls: [], lines: [], meta: null, on: {}, vote: null, quiz: null, asks: [], undo: null };
 const body = (id, more = {}) => ({ id, kind: "drive", at: 1, until: 2, text: "Do the Broncos score on this drive?", odds: { yes: 40, no: 60 }, make: {}, team: null, people: [], ...more });
 
 /** A room on a clock that's ours, and phones that only say what they're told to. Each has a connection of its own unless `ip` says. */
@@ -43,7 +43,7 @@ function room({ mode = "live", host = "Sam", ip = "home" } = {}) {
   r.phone = (name, o = {}) => {
     const p = { name, key: (o.key ?? `${name}${r.n}`).toLowerCase().padEnd(24, "x"), ip: o.ip ?? `ip${++r.n}`, s: NOTHING, got: [], no: null, closed: null };
     p.join = (more = {}) => {
-      p.id = `c${++r.n}`;
+      const id = (p.id = `c${++r.n}`);
       p.closed = null;
       r.ends.set(p.id, {
         hear: (t) => {
@@ -52,7 +52,7 @@ function room({ mode = "live", host = "Sam", ip = "home" } = {}) {
           if (m.no) p.no = m.no;
           p.s = m.you && m.you.at !== "in" ? { ...NOTHING, you: m.you } : told(p.s, m);
         },
-        shut: (code) => ((p.closed = code), r.ends.delete(p.id), r.room.gone(p.id, r.now)),
+        shut: (code) => (id === p.id && (p.closed = code), r.ends.delete(id), r.room.gone(id, r.now)),
       });
       r.room.connect({ id: p.id, ip: p.ip, who: null });
       p.send({ k: "join", key: p.key, name, animal: "owl", colour: "#5089c9", ...more });
@@ -231,6 +231,156 @@ test("closed-is-closed: the room's clock shuts it, and an answer a second late, 
   r.on(86_000);
   dee.send({ k: "a", q: "p3", a: "yes", b: 40 });
   assert.ok(!r.host.s.calls[2].said.some((x) => x.who === dee.me));
+});
+
+test("dead-zone: tapped in time and held up by no signal, it counts for five minutes; a phone that was connected is still late", () => {
+  const MOST = 8;
+  const r = room();
+  const [mo, dee, kit] = ["Mo", "Dee", "Kit"].map((n) => r.phone(n));
+  r.start();
+  const said = (k, p) => r.host.s.calls[k].said?.find((x) => x.who === p.me);
+  const ids = { mo: mo.me, dee: dee.me };
+  // Dropped before the tap: tapped in the dark, back a minute later.
+  r.ask("p0", dee, kit);
+  mo.drop();
+  const t = r.now + 8_000;
+  r.on(60_000);
+  mo.join();
+  mo.send({ k: "a", q: "p0", a: "yes", b: 20, at: t });
+  assert.deepEqual([said(0, mo).answer, said(0, mo).t, said(0, mo).late], ["yes", t, r.now], "it counts, at the moment it was tapped, and says it was late");
+  // Connected all along, and late: refused, whatever moment it gives.
+  dee.send({ k: "a", q: "p0", a: "yes", b: 20, at: t });
+  assert.equal(said(0, dee), undefined);
+  // Between the tap and the send: the room thinks the line's open (nothing's told it otherwise), and the phone comes back on another.
+  r.on(5 * MIN);
+  r.ask("p1", dee, kit);
+  const t1 = r.now + 3_000;
+  r.on(40_000);
+  mo.id = null;
+  mo.join();
+  mo.send({ k: "a", q: "p1", a: "no", b: 40, at: t1 });
+  assert.equal(said(1, mo).bet, 40);
+  // Down across two of them, and one it never saw.
+  r.on(5 * MIN);
+  mo.drop();
+  const two = ["p2", "p3"].map((id) => (r.ask(id, dee, kit), r.on(90_000), r.now - 80_000));
+  mo.join();
+  two.forEach((at, i) => mo.send({ k: "a", q: `p${i + 2}`, a: "yes", b: 10, at }));
+  assert.ok(said(2, mo) && said(3, mo));
+  // A moment that isn't in it: before it opened, after it shut, or none at all.
+  r.on(5 * MIN);
+  r.ask("p4", dee, kit);
+  mo.drop();
+  const open = r.now;
+  r.on(60_000);
+  mo.join();
+  for (const at of [open - 5_000, open + 26_000, r.now, undefined, "soon", NaN]) mo.send({ k: "a", q: "p4", a: "yes", b: 40, at });
+  assert.equal(said(4, mo), undefined);
+  // Six minutes is too long.
+  r.on(5 * MIN);
+  r.ask("p5", dee, kit);
+  mo.drop();
+  const t5 = r.now + 2_000;
+  r.on(6 * MIN);
+  mo.join();
+  mo.send({ k: "a", q: "p5", a: "yes", b: 40, at: t5 });
+  assert.equal(said(5, mo), undefined);
+  // Down and back before it shut, then a second late: that's late.
+  r.ask("p6", dee, kit);
+  mo.drop();
+  r.on(5_000);
+  mo.join();
+  const t6 = r.now;
+  r.on(21_500);
+  mo.send({ k: "a", q: "p6", a: "yes", b: 40, at: t6 });
+  assert.equal(said(6, mo), undefined);
+  // Everybody else was in, so it shut early: a phone in a tunnel couldn't know, and has the whole of its time.
+  r.on(5 * MIN);
+  r.ask("p7", dee, kit);
+  mo.drop();
+  for (const p of [r.host, dee, kit]) p.send({ k: "a", q: "p7", a: "no", b: 10 });
+  const t7 = r.now + 15_000;
+  r.on(60_000);
+  assert.ok(r.host.s.calls[7].closes < t7);
+  mo.join();
+  mo.send({ k: "a", q: "p7", a: "yes", b: 10, at: t7 });
+  assert.equal(said(7, mo).answer, "yes");
+  // After the end, for the same five minutes.
+  r.ask("p8", dee, kit);
+  dee.drop();
+  const t8 = r.now + 1_000;
+  r.on(30_000);
+  r.host.send({ k: "end" });
+  r.on(MIN);
+  dee.join();
+  dee.send({ k: "a", q: "p8", a: "no", b: 20, at: t8 });
+  assert.equal(r.host.s.calls[8].said.find((x) => x.who === ids.dee).late, r.now);
+  // And so many a night.
+  const n = room();
+  const [al, jo, bea] = ["Al", "Jo", "Bea"].map((x) => n.phone(x));
+  n.start();
+  for (let i = 0; i < MOST + 3; i++) {
+    n.ask(`x${i}`, jo, bea);
+    al.drop();
+    const at = n.now + 1_000;
+    n.on(40_000);
+    al.join();
+    al.send({ k: "a", q: `x${i}`, a: "yes", b: 10, at });
+  }
+  assert.equal(n.host.s.calls.filter((c) => c.said.some((x) => x.who === al.me)).length, MOST);
+});
+
+test("trivia: nobody sees what anybody said till it's up, it waits for nobody, and it rests when nobody plays", () => {
+  const r = room();
+  const ids = Array.from({ length: 12 }, (_, i) => `receptions:${i + 1}:${i + 101}`);
+  const mo = r.phone("Mo");
+  mo.send({ k: "quiz", ids });
+  assert.equal(r.room.s.quiz, null, "the host's phone deals it");
+  r.host.send({ k: "quiz", ids: ["<b>x</b>", "drop table", 7, null] });
+  assert.equal(r.room.s.quiz, null);
+  r.host.send({ k: "quiz", ids });
+  assert.equal(mo.s.quiz.ids.length, 12);
+  r.on(3_600);
+  assert.equal(mo.s.quiz.k, 0);
+  const from = mo.got.length;
+  r.on(2_000);
+  r.host.send({ k: "t", n: 0, a: 1 });
+  assert.deepEqual(mo.s.quiz.in, [r.host.me]);
+  assert.ok(!mo.got.slice(from).some((t) => t.includes(`["${r.host.me}",`)), "quiz-hides: that they've tapped, never what");
+  mo.send({ k: "t", n: 1, a: 0 });
+  mo.send({ k: "t", n: 0, a: 5 });
+  assert.equal(mo.s.quiz.in.length, 1);
+  r.on(1_000);
+  mo.send({ k: "t", n: 0, a: 0 });
+  r.on(1_300);
+  assert.ok(mo.s.quiz.shut, "everybody's in, so it's up");
+  assert.deepEqual(mo.s.quiz.said[0].sort(), [[r.host.me, 1, 2_100], [mo.me, 0, 3_100]].sort());
+  mo.send({ k: "t", n: 0, a: 1 });
+  assert.equal(mo.s.quiz.said[0].find((x) => x[0] === mo.me)[1], 0);
+  r.on(8_000);
+  assert.equal(mo.s.quiz.k, 1);
+  // Nobody taps for three: it stops, and costs nothing till somebody asks.
+  r.on(5 * MIN);
+  assert.equal(mo.s.quiz.rest, true);
+  const k = mo.s.quiz.k;
+  assert.ok(k <= 4, `${k}`);
+  mo.send({ k: "more" });
+  r.on(1_000);
+  assert.equal(mo.s.quiz.k, k + 1);
+  // Somebody late has what everybody's said so far, so the same crown.
+  assert.deepEqual(r.phone("Dee").s.quiz.said, r.room.s.quiz.said);
+  // Off for everyone, and gone the moment it starts.
+  r.host.send({ k: "set", quiz: false });
+  r.on(40_000);
+  const at = r.room.s.quiz.k;
+  r.on(60_000);
+  assert.equal(r.room.s.quiz.k, at);
+  r.host.send({ k: "set", quiz: true });
+  r.start();
+  const now = r.room.s.quiz.k;
+  mo.send({ k: "t", n: now, a: 0 });
+  r.on(60_000);
+  assert.equal(r.room.s.quiz.k, now);
 });
 
 test("phone-lies: only a real answer at a real size, the last before it shuts, and none for anybody else", () => {

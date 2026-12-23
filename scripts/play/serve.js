@@ -38,7 +38,7 @@ function serve({ dir = path.join(ROOT, ".play"), port = 3033, base = "/play/", s
     const body = file === "front.html" ? Buffer.from(fs.readFileSync(full, "utf8").replace("<html ", `<html data-signups="${signups}" `)) : fs.readFileSync(full);
     const ext = path.extname(full);
     const small = /\.(html|js|svg|txt)$/.test(ext) && /gzip/.test(req.headers["accept-encoding"] ?? "");
-    res.writeHead(200, { "content-type": TYPES[ext] ?? "application/octet-stream", "cache-control": /^(index|rooms|front)\.html$/.test(file) ? "no-cache" : "public, max-age=31536000, immutable", ...(/^(index|rooms)\.html$/.test(file) ? { "content-security-policy": rule(`http://${req.headers.host}`, body.toString("utf8", 0, 200)).replace("frame-ancestors 'none'", "frame-ancestors *"), "cross-origin-opener-policy": "same-origin" } : {}), ...(small ? { "content-encoding": "gzip" } : {}) });
+    res.writeHead(200, { "content-type": TYPES[ext] ?? "application/octet-stream", "cache-control": /^(index|rooms|front)\.html$/.test(file) ? "no-cache" : "public, max-age=31536000, immutable", ...(/^(index|rooms)\.html$/.test(file) ? { "content-security-policy": rule(`http://${req.headers.host}`, body.toString("utf8", 0, 200)).replace("; frame-ancestors 'none'", ""), "cross-origin-opener-policy": "same-origin" } : {}), ...(small ? { "content-encoding": "gzip" } : {}) });
     res.end(small ? zlib.gzipSync(body) : body);
   });
   return new Promise((ok) => server.listen(port, () => ok({ url: `http://localhost:${server.address().port}${base.slice(0, -1)}`, front: `http://localhost:${server.address().port}/`, asked, close: () => new Promise((d) => (server.closeAllConnections?.(), server.close(d))) })));

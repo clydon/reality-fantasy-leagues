@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronRight, FastForward } from "lucide-react";
 import type { Line, Who } from "../../../rooms/src/protocol";
 import { footballLog, type LogPlay } from "../../lib/sports/football-log";
+import { ledgerOf } from "../../lib/sports/call-points";
 import { viewOf } from "../../lib/sports/call-view";
 import { TeamMark } from "../../new/sports/parts";
 import { cameOf, Table } from "../game";
@@ -68,14 +69,29 @@ function CameLine({ g, id, now }: { g: Together; id: string; now: number }) {
   );
 }
 
-type Item = { t: number; key: string } & ({ k: "play"; r: LogPlay } | { k: "line"; l: Line } | { k: "came"; id: string });
+/** An answer that was tapped in time and held up by no signal: the table's just moved, and this is why. */
+function LateLine({ g, id, who, name, now }: { g: Together; id: string; who: string; name: string; now: number }) {
+  const i = g.saved.asked.findIndex((a) => a.q.id === id);
+  const b = i < 0 ? null : (ledgerOf(g.calls(now), who).bets.get(i) ?? null);
+  const what = b?.came === "won" ? `, +${b.win}` : b?.came === "lost" ? `, −${b.bet}` : "";
+  return (
+    <li data-late-line={name} className="flex flex-none items-center gap-2.5 px-1 text-body-small font-semibold text-muted-foreground">
+      <Pet id={who} size={22} />
+      {name}’s answer came in{what}
+    </li>
+  );
+}
+
+type Item = { t: number; key: string } & ({ k: "play"; r: LogPlay } | { k: "line"; l: Line } | { k: "came"; id: string } | { k: "late"; id: string; who: string });
 /** How much of the night it keeps: enough to scroll back through a drive or two and what was said over it. */
 const PLAYS = 40;
-export function Column({ g, now, names, lines, onOne }: { g: Together; now: number; names: ReadonlyMap<string, Who>; lines: Line[]; onOne: (id: string, line: number) => void }) {
+export function Column({ g, now, names, lines, unsaid, onOne }: { /** Typed with no signal: yours, waiting. */ unsaid: string[]; g: Together; now: number; names: ReadonlyMap<string, Who>; lines: Line[]; onOne: (id: string, line: number) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const stuck = useRef(true);
   const plays = g.plays;
   const told = g.saved.asked.filter((a) => a.told && g.callOf(a)?.said?.length).map((a) => a.q.id).join();
+  const lates = g.lates(now);
+  const held = lates.map((x) => `${x.id}/${x.who}/${x.at}`).join();
   const items = useMemo<Item[]>(() => {
     const last = plays[plays.length - 1];
     const rows = plays.length ? footballLog(plays, g.facts.sides).flatMap((d) => d.rows).filter((r): r is LogPlay => r.kind === "play") : [];
@@ -83,9 +99,10 @@ export function Column({ g, now, names, lines, onOne }: { g: Together; now: numb
       ...rows.slice(-PLAYS).map((r): Item => ({ k: "play", r, t: g.upAt(r.play.id), key: r.play.id })),
       ...lines.map((l): Item => ({ k: "line", l, t: g.lineAt(l), key: `l${l.id}` })),
       ...(told ? told.split(",") : []).map((id): Item => ({ k: "came", id, t: g.toldAt(id), key: `c${id}` })).filter((x) => x.t > 0),
+      ...(held ? held.split(",") : []).map((x): Item => (([id, who, t]) => ({ k: "late", id, who, t: Number(t), key: `w${id}${who}` }))(x.split("/"))),
     ];
     return void last, out.sort((a, b) => a.t - b.t);
-  }, [plays, lines, told, g]);
+  }, [plays, lines, told, held, g]);
   useEffect(() => {
     const el = box.current;
     if (el && stuck.current) el.scrollTop = el.scrollHeight;
@@ -108,6 +125,7 @@ export function Column({ g, now, names, lines, onOne }: { g: Together; now: numb
         {!items.length && <li className="px-1 pb-1 text-body-small text-muted-foreground">The plays come here, and whatever anybody says.</li>}
         {items.map((x) => {
           if (x.k === "play") return <PlayLine key={x.key} r={x.r} g={g} />;
+          if (x.k === "late") return <LateLine key={x.key} g={g} id={x.id} who={x.who} name={names.get(x.who)?.name ?? ""} now={now} />;
           if (x.k === "came") return <CameLine key={x.key} g={g} id={x.id} now={now} />;
           const w = names.get(x.l.who);
           const when = x.l.lobby ? "Lobby" : clockAt(g, x.l) || (at - x.l.t < 60_000 ? "Now" : `${Math.floor((at - x.l.t) / 60_000)}m`);
@@ -134,6 +152,12 @@ export function Column({ g, now, names, lines, onOne }: { g: Together; now: numb
             </li>
           );
         })}
+        {unsaid.map((x, i) => (
+          <li key={`u${i}`} data-unsaid className="flex flex-none flex-col items-end gap-0.5 opacity-70">
+            <span className="chosen max-w-[78%] rounded-[4px] px-2.5 py-1.5 text-row leading-[1.35] [overflow-wrap:anywhere]">{x}</span>
+            <small className="text-detail text-muted-foreground">It goes when you’re back</small>
+          </li>
+        ))}
       </ol>
     </div>
   );

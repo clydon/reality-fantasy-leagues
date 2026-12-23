@@ -6,15 +6,17 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import type { No, Who } from "../../../rooms/src/protocol";
 import { gameDay } from "../board";
+import { YOU } from "../alone";
 import { End } from "../end";
 import { Game } from "../game";
 import { readRoom, writeMe, writeRoom, type Me } from "../keep";
 import { MeRow } from "../me";
 import { Bar, Fields, Fit, Sheet } from "../parts";
-import { FacesContext, Pet } from "../pet";
+import { CrownContext, FacesContext, MeContext, Pet } from "../pet";
 import { About, Btn, Code, Note, Say } from "./kit";
 import { gameLine, Lobby } from "./lobby";
 import { BehindSheet, Column, HostBar, NightSheet, type Tab } from "./night";
+import { scoredOf } from "./quiz";
 import { AskerCard, Everyone, isIn, Person, seenOf, VoteCard, type Room } from "./people";
 import { useRoom } from "./use-room";
 
@@ -53,6 +55,8 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
   const mine = s.me ? names.get(s.me) : null;
   // The room may have given you another colour: nobody's a twin here.
   const seenAs = useMemo<Me | null>(() => (mine && me ? { ...me, animal: mine.animal, colour: mine.colour, name: mine.name } : me), [mine, me]);
+  // Whoever's in front at trivia wears it while it's fought over, and keeps it once it's on.
+  const crowns = useMemo(() => new Set(scoredOf(s.quiz, r.pool, m?.started == null ? s.quiz?.k : undefined).crowns.flatMap((id) => (id === s.me ? [YOU, id] : [id]))), [s.quiz, s.me, r.pool, m?.started]);
   const lines = useMemo(() => (g ? g.lines(now) : s.lines).filter((l) => !hidden.has(l.who)), [g, now, s.lines, hidden]);
 
   const answered = () => {
@@ -79,9 +83,9 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
   const no = link.no?.k === "say" && now - link.no.at < 4_000 ? link.no.why : null;
   const shut = m.mute ? "Typing’s off tonight" : mine?.hush ? `${hostName}’s turned your typing off` : link.no?.k === "say" && link.no.why === "not-now" ? WONT["not-now"]! : null;
   const saying = {
-    onSay: (x: string) => link.send({ k: "say", x }),
+    onSay: (x: string) => link.say(x),
     why: shut ? { text: shut, shut: true } : no ? { text: WONT[no] ?? "That didn’t go" } : null,
-    onType: () => link.heard(),
+    onType: () => link.seenNo(),
   };
 
   // ---- said to everyone, one at a time and in this order, and never over a question ----
@@ -168,6 +172,8 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
 
   return (
     <FacesContext value={faces}>
+      <MeContext value={seenAs}>
+      <CrownContext value={crowns}>
       <div data-room={code} data-way={link.way} data-behind={g?.behind ?? 0} className="relative h-[100dvh] min-h-[520px] overflow-hidden">
         {g && !g.finished && (
           <Game
@@ -185,7 +191,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
                 </button>
               ),
               bar: host ? <HostBar here={inIt.length} lost={who.filter((w) => seenOf(w, at).line === "lost").length} asks={s.asks.length} g={g} onPeople={() => setTab("here")} /> : undefined,
-              column: <Column g={g} now={now} names={names} lines={lines} onOne={(id, line) => id !== s.me && setOne({ id, line })} />,
+              column: <Column g={g} now={now} names={names} lines={lines} unsaid={link.unsaid} onOne={(id, line) => id !== s.me && setOne({ id, line })} />,
               foot: (
                 <div data-foot className="relative z-20 flex-none border-t border-border bg-background px-3 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2">
                   <Say {...saying} />
@@ -197,7 +203,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
             }}
           />
         )}
-        {g?.finished && <End game={g} now={now} me={seenAs} next={null} onAgain={leave} onDoor={leave} />}
+        {g?.finished && <End game={g} now={now} me={seenAs} next={null} note={((o) => o && `${o.names.length > 2 ? `${o.names.length} phones have` : `${o.names.join(" and ")}’s phone${o.names.length > 1 ? "s have" : " has"}`} no signal. The table could still change till ${new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(o.until)}`)(g.outstanding(now))} onAgain={leave} onDoor={leave} />}
         {!g && m.started != null && !r.ready && <Waiting away={r.away} onDoor={leave} />}
         {(!g || (m.started != null && at < m.started + 900)) && !g?.finished && (!m.started || at < m.started + 900) && (
           <div className={g ? "pointer-events-none absolute inset-0 z-40" : "absolute inset-0"}>
@@ -223,6 +229,8 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
         </Sheet>
         {sheet}
       </div>
+      </CrownContext>
+      </MeContext>
     </FacesContext>
   );
 }
@@ -359,10 +367,11 @@ function Full({ code, onDoor, onAlone }: { code: string; onDoor: () => void; onA
 /** Not in it: waiting for the host, turned away, or taken out. Said once, kindly, with one way to ask. */
 function Outside({ r, onDoor }: { r: ReturnType<typeof useRoom>; onDoor: () => void }) {
   const y = r.link.s.you!;
+  const teams = readRoom(r.link.code).game?.teams;
   const host = y.host || "The host";
   if (y.at === "asking")
     return (
-      <Shell data="asking">
+      <Shell data="asking" teams={teams}>
         <h1 className="type-title gl-54">{host}’s been asked</h1>
         <p role="status" className="gl-20 mb-6 mt-3 font-semibold leading-snug">
           Keep this open. If it’s a yes, you’re in.
@@ -374,7 +383,7 @@ function Outside({ r, onDoor }: { r: ReturnType<typeof useRoom>; onDoor: () => v
     );
   if (y.at === "refused") return <Page title="Not tonight" line={`${host} said no this time.`} onDoor={onDoor} />;
   return (
-    <Shell data="out">
+    <Shell data="out" teams={teams}>
       <span className="mb-4 block self-start">
         <Pet id="you" size={76} />
       </span>

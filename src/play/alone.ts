@@ -82,6 +82,8 @@ export interface Back {
   right: number;
   wrong: number;
   points: number;
+  /** Yours that were held up by no signal, and are in. */
+  landed?: number;
 }
 
 export class Alone {
@@ -522,6 +524,10 @@ export class Alone {
   /** Whoever else is playing. */
   others(now: number): { id: string; name: string }[] {
     return void now, COMPUTERS;
+  }
+  /** In a room, and nobody can hear this phone. */
+  get dark() {
+    return false;
   }
   /** In a room, who's still to answer. */
   thinking(now: number): { name: string }[] {
