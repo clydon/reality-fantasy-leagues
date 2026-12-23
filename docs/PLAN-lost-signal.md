@@ -14,7 +14,7 @@ wifi briefly goes out, etc) we want their actions to be able to be submitted a l
    rule already; it's the same one here, to the numbers.
 3. **One quiet line says so,** in the place where who's here is said. Never an error, never a spinner.
 4. **One migration,** a small table. With the signal good nothing's asked more often, and the only new write is one small row a line typed.
-5. **It closes a door that's open today:** the server takes an answer to a football call from any earlier moment, on the phone's word, with no limit.
+5. **Three faults it turned up are fixed first,** apart from the rest: they hurt people with a good signal too ("Found while reading").
 
 ## Every write today
 
@@ -44,16 +44,22 @@ and `src/new/sports/midgame/use-midgame.ts` (MG), through `src/new/data.ts`.
 - **There's no time limit on any send.** In a dead zone a request can hang for minutes and never fail, so today the call's plate just stands there. The queue gives
   each try 8 seconds.
 
-### Found while reading, and wrong today
+### Found while reading
 
-1. **A pause that didn't get through is never sent again.** The server goes on thinking the clock runs, so friends see somebody "3 min ahead" who's paused. Fixed in slice 1:
-   back on the line, the phone says where its clock is, once.
+1, 3 and 4 are fixed on `watch-along-build` (the main session's word, 2026-12-23), to go out before any of this. Checks: `check-late-line.js`, `tests/late-answer.test.js`,
+`check-midgame-people.js --only=rules`. 2 waits for slice 1.
+
+1. **A pause that didn't get through is never sent again.** The server goes on thinking the clock runs, so friends see somebody "3 min ahead" who's paused. **Fixed:** said again
+   every 5 seconds till it's in, as the clock is by then.
 2. **The lock is tried once an episode.** With no signal as the episode starts, the picks stay open all through it for somebody watching, in a game that takes late moves.
    Fixed in slice 1: it's one more thing in the queue.
 3. **A show's message that arrives late never reaches anybody watching.** Friends' phones ask for what was said *after the moment they've got to*
-   (`watchRead`, `r.runtime_ms > since`). Something said at 43:10 and sent at 46:00 only shows once they open the watch along again. Slice 3 sees to it.
-4. **A football call takes any earlier moment.** `moveMoment` believes the phone, and only refuses what live had told somebody *who then put their clock back*. Somebody live could
-   answer after the play, with a page they've rewritten. Slice 2 closes it.
+   (`watchRead`, `r.runtime_ms > since`). Something said at 43:10 and sent at 46:00 only showed once they opened the watch along again, and so did
+   anything said by a friend who's a few minutes behind. **Fixed:** a read also asks what's been written since the last one, whatever its moment. It goes in at its place, without a buzz.
+4. **A football call takes any earlier moment.** `moveMoment` believes the phone. Somebody with the game open live on a laptop could send, by hand, an answer to a break that's long over, or turn a wrong
+   one right. What it's worth: up to 40 on each, paid by the odds, so 80 or so a call at 1 in 3 and a night's table for whoever bothers. Points among friends, never money. **Fixed** for the calls the app
+   asks: refused once the play that closes it has been out for half a minute and a phone of theirs has had the game live since (`src/lib/sports/late.ts`). Still on their word: somebody behind live, as
+   own pace is; and a call a person made (`answers.ts`), which has the same hole and pays one point.
 
 ## The queue on the phone
 
@@ -90,17 +96,14 @@ CREATE TABLE IF NOT EXISTS sent_lines (
   user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
   key uuid NOT NULL,             -- made on the phone, the same for every try
   line uuid NOT NULL,            -- what it made, in whichever table
-  late boolean NOT NULL DEFAULT false,   -- it came more than 30 seconds after it was typed
   at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (user_id, key)
 );
-CREATE INDEX IF NOT EXISTS sent_lines_late ON sent_lines (at) WHERE late;
 ```
 
 - **The row and the line are written together,** in one transaction: both or neither. A second try finds its key and answers with the first's line, and sends no second push. Two tries at once: the second waits
   for the first.
-- **What came late** is read from it: a show's read asks for what's after your moment, *or is in here as late since you last asked*. A game's chat needs neither: the message carries the game's moment already
-  (`sports_moment`), and the room is read whole.
+- **What came late** needs nothing from it: a show's read brings it by when it was written, and a game's chat is read whole, each message with its moment (`sports_moment`).
 - **Rows go after two days,** a few at a time as others are written: nothing waits on a phone longer than one.
 - **The phone knows no table either.** What's kept is "a line, on this night, at this moment", and `sayAt` or `postRoom` puts it where lines go. If a line can answer another, and that one hasn't been sent
   yet, it's sent first, since the queue's in order; the key stands for it till it has an id.
@@ -112,13 +115,15 @@ closed. Eight a night. The numbers go in one file both read (`rooms/src/protocol
 
 | | A game's calls | A show's calls |
 | --- | --- | --- |
-| When it closed | The play that opens its window, by ESPN's time (`windowOpenedAt`) | Its closing moment on their own clock, as the server last had it (`watch_sessions`) |
-| When they were last heard from | `sports/here.ts`: every 5 s, in memory | `watch_session_people.seen_at`: every 15 to 20 s |
+| When it closed | When the play that opens its window *reached our server* (`late.ts` `hadBy`), not when it happened: below | Its closing moment on their own clock, as the server last had it (`watch_sessions`) |
+| When they were last heard from | `sports/here.ts` `toldTill`: every 5 s, in memory, while the phone has the plays live | `watch_session_people.seen_at`: every 15 to 20 s |
 | Behind live | Their own moment, as today. Nothing's late that was still ahead of them | The same |
 | Alone | As today, with no silence asked for: there's nobody to beat but the bots | As today: nothing's kept |
 
-- **Late is worked out by the server, never said by the phone.** An answer that says it was tapped more than 10 seconds before it arrived is held to the rule. Those ten are what a
-  tap has now: three to change your mind, and a slow send.
+- **A game reaches the phone up to a minute after it's played,** and a call is asked by the phone's own plays, so a live answer's moment is already a minute old (`useAskMoment`). Held to the clock on the
+  wall, everybody live would be late. So a call closes for people live when the play that closes it reaches us, and the tap carries two times: its moment in the game, as now, and when the thumb came down.
+- **Late is worked out by the server, never said by the phone.** Up to 30 seconds after the close an answer's taken as it is today: three to change your mind, a slow send, a phone that hears a little after
+  us. Past that it's held to the rule.
 - **Any of their phones counts as hearing from them.** A tablet that was on as the call closed knew.
 - **After a restart of the app** nobody's been heard from, so it's the five minutes and the eight that hold for that moment.
 - **An early close never catches them:** a show's call decided by somebody's Score it while they were in a tunnel still counts, if it was open when they tapped.
@@ -135,7 +140,7 @@ Yes, a little, and less than today. The server can't know when a thumb moved. It
 | They try | What stops it |
 | --- | --- |
 | Set the phone's clock back | The tap's time doesn't come from it |
-| Watch the play, then answer | The phone was heard from as the call closed: refused. **Today it's taken** |
+| Watch the play, then answer | The phone had the game live as the call closed: refused |
 | Turn the signal off, watch the TV, answer, turn it back on | The app stamps the real moment, after the close: refused |
 | The same with a page they've rewritten | Nothing, for five minutes, eight times a night, with two devices silent. What it wins is points among friends |
 | Say it twice for two bets | One answer a person a call |
@@ -230,11 +235,11 @@ The same five minutes would be fair: tapped at 7:58 in a tunnel, sent at 8:02, w
 
 Each can go out alone, in this order.
 
-1. **The queue, and calls and scoring through it.** `outbox.ts`, the steady clock moved, reads that wait for an answer, the server knowing its own first answer again, a clock said again on
-   return, the lock tried again. The one line, and the words on a call. No migration. *After this no tap is lost, and a show's late answers count.*
-2. **The five minutes.** `lateOk()` in `src/lib/late.ts`, pure, with its test; used by `answerMidgame`, `actOnCall` and a person's call on a game (`answerQuestions`, only where the game has
+1. **The queue, and calls and scoring through it.** `outbox.ts`, the steady clock moved, reads that wait for an answer, the server knowing its own first answer again, the lock
+   tried again. The one line, and the words on a call. No migration. *After this no tap is lost, and a show's late answers count.*
+2. **The five minutes.** Beside what's in `src/lib/sports/late.ts` now, for a show's calls too, pure, with its test; used by `answerMidgame`, `actOnCall` and a person's call on a game (`answerQuestions`, only where the game has
    a part). *This is the slice that can refuse something that's taken today, so it's checked hardest.*
-3. **Words,** once the Talk round's been picked. Migration 0508, the keys, late lines in a show's read, a plate that says it's waiting. A flush of more than ten goes one a second: the server refuses more than twelve in ten seconds.
+3. **Words,** once the Talk round's been picked. Migration 0508, the keys, a plate that says it's waiting. A flush of more than ten goes one a second: the server refuses more than twelve in ten seconds.
 4. **Coming back.** What came meanwhile, placed without rising; the header of a game with no signal; bingo and the rest of the table through the queue.
 
 **Later, if a real night asks for it:** Android can send what's waiting with the tab closed (the service worker's background sync). iPhones can't, so nothing may lean on it.
