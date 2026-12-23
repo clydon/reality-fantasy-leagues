@@ -64,6 +64,13 @@
 }
 .ch-near { animation: ch-near 0.48s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .ch-come { animation: ch-fade 0.3s ease both; }
+/* A note I've got to: its envelope a moment, then what's in it. */
+@keyframes ch-seal {
+  0%, 70% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+.ch-seal { animation: ch-seal 1.1s ease both; }
+.ch-unseal { animation: ch-rise 0.44s cubic-bezier(0.16, 1, 0.3, 1) 0.85s both; }
 /* A channel comes in from the side it's on; its light behind it. */
 @keyframes ch-in {
   from { opacity: 0; transform: translate3d(var(--ch-dx, 26px), 0, 0); }
@@ -118,6 +125,8 @@
   .ch-sweep { animation: ch-held 2.4s both; }
   .ch-leave { animation: ch-gone 0.2s both; }
   .ch-rise { animation: ch-fade 0.2s both; }
+  .ch-seal { display: none; }
+  .ch-unseal { animation: none; }
   .ch-t { transition: none !important; }
   .ch-land { display: none; }
   .ch-before { transform: none; }

@@ -153,6 +153,7 @@ const GROUP_SLICES = {
       AND (league_id IS NULL OR league_id = ANY($L::uuid[]))
       AND (user_id IS NULL OR user_id IN (SELECT user_id FROM league_memberships WHERE league_id = ANY($L::uuid[])))`,
   // The couch's polls (0129): the group's couches' polls on its seasons, and their votes.
+  episode_notes: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])) AND season_id = ANY($S::uuid[])",
   couch_polls: "couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[])) AND season_id = ANY($S::uuid[])",
   couch_poll_votes: `poll_id IN (SELECT id FROM couch_polls WHERE couch_id IN (SELECT couch_id FROM leagues WHERE id = ANY($L::uuid[]))
       AND season_id = ANY($S::uuid[]))`,

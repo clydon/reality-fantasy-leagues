@@ -489,6 +489,32 @@ export function useCouchHub(couchId: string | null) {
   });
 }
 
+/** Notes left at an episode (lib/server/episode-notes.ts): leave one, take back one nobody's read, and say one's been shown to me. The couch's
+ *  read, which brings them, is asked again after. */
+export function useEpisodeNotes(couchId: string | null) {
+  const client = useQueryClient();
+  return useMemo(() => {
+    const at = `/api/couches/${couchId}/notes`;
+    const after = () => void client.invalidateQueries({ queryKey: ["new-design", "couch-hub", couchId] });
+    return {
+      leave: async (to: string, seasonId: string, episode: number, text: string) => {
+        const made = await post<{ id: string }>(at, { to, seasonId, episode, text });
+        after();
+        return made.id;
+      },
+      takeBack: async (id: string) => {
+        try {
+          const res = await fetch(`${at}/${id}`, { method: "DELETE" });
+          if (!res.ok) throw new Error("It’s been read already");
+        } finally {
+          after();
+        }
+      },
+      open: (id: string) => void post(`${at}/${id}`).then(after, () => {}),
+    };
+  }, [client, couchId]);
+}
+
 /** The night an episode aired on Reddit (api/reddit/night): whether there was a thread, and, for its sheet, what it liked most. */
 export function useNightThere(seasonId: string | null, n: number | null, on: boolean) {
   return useQuery({ queryKey: ["new-design", "night", seasonId, n], queryFn: () => get<{ there: boolean }>(`/api/reddit/night?season=${seasonId}&n=${n}`), enabled: on, staleTime: 86_400_000, retry: false });

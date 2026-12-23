@@ -353,3 +353,16 @@ What's on today's Home, each looked for on Channels (2026-12-23): the couch swit
 a draft, a game to join; a planned night; who's in something; the season's champions; how each game stands; how many are set; On TV (More, TV guide); scores and leagues; your shows, everyone on them, who hasn't
 been on; the finished fold; Add; the first couch's next step; the solo ways; rankings, numbers, Previously on, trophies; the tour. **Not there, on purpose** (the drawing dropped them): the feed's log lines ("joined",
 "added a show"), league art as cards, closing the champions (they go after two weeks), the strip of posters by air time on Home itself.
+
+## Slice 5, as built: notes left at an episode (2026-12-23, branch `hub-finish`)
+
+- **A table of its own** (`episode_notes`, migration **0501**), not the two columns on `chat_messages` this plan had: about 25 queries read that one (the chat, its earlier pages, unread counts, the
+  feed, pushes, the couch's points, a game's end), and any of them, or the next one written, could have handed a note on. None reads this. `tests/episode-notes.test.js` fails if anything but
+  `lib/server/episode-notes.ts` names the table.
+- **Who's told what** (`lib/game/episode-notes.ts`, pure): whoever it's for, that one waits, from whom and at which episode; its words only once their mark, as the server knows it then, is there. A mark moved
+  back shuts it again. Whoever wrote it reads it always, and hears it's been read from someone who shares where they are. Nobody else is told there is one, an admin looking as either of them included.
+  Someone who keeps where they are to themselves, or watches that show privately, can neither leave one nor be left one, and the refusal doesn't say which; one they left before opens still, and says nothing till then.
+- **It comes with the couch's own read** (one query more, beside the feed's; nothing with none). Leaving one makes no chat line, no notice, no push. `api/couches/[couchId]/notes` leaves one, takes back one not read, and says one's been shown.
+- **On the page:** a sealed envelope on their face on the line, "Riley left you a note, It opens at Episode 9"; I've seen it, and it opens there. One I've reached is on whichever channel Home opens on until it's been read, then a day and a half on its
+  own. Where everyone is has Leave a note for whoever's behind me (Ask for whoever's level), and the notes between us on that show, mine to take back till it's read. A finished show a friend starts has it as its bar.
+- **Checks:** the unit test (first), `check-episode-notes.js` (both people, a third, an admin as one of them, hidden, private and off the couch, over every read that returns the couch's words, and what's refused), `check-hub-channels.js --only=notes`.

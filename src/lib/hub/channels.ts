@@ -105,13 +105,29 @@ export interface Said {
   /** Their GIF for the episode itself, not one sent in the chat. */
   react: boolean;
 }
-/** Someone has something waiting further on than I am in a show of mine: who, at which episode it opens, how many things. Never what. */
+/** Someone has something waiting further on than I am in a show of mine: who, at which episode it opens, how many things. Never what. `note`: a
+ *  note they left there for me. */
 export interface Ahead {
+  note?: true;
   key: string;
   p: Person;
   w: Watch;
   n: number;
   count: number;
+}
+
+/** A note between me and someone, left at an episode: one I've reached (`mine` false), or one of mine. */
+export interface Note {
+  id: string;
+  p: Person;
+  w: Watch;
+  n: number;
+  text: string;
+  at: number;
+  mine: boolean;
+  /** It's been read: by me, or (as far as they let me know) by them. When, for one of theirs. */
+  opened: boolean;
+  openedAt: number | null;
 }
 
 /** Someone's in something this minute: a show's episode, or a game (`w` null; `game`: which). */
@@ -130,6 +146,8 @@ export type Act = { title: string; line: string; href: string; due: boolean } & 
   /** `end`: a season I played has just finished. */
   // `matchup`: a team's game to come, or a league's.
   | { kind: "reveal" | "final" | "draft" | "game" | "end" | "matchup" }
+  /** Someone's into a season I've finished: a word left for them further on. */
+  | { kind: "note"; to: Person }
   | { kind: "join" | "start"; faces: Person[] }
   /** `n`: the one to watch. `seen`: having seen it already. On a show I play, where that goes: its reveal, which asks first, and gets the
    *  results where there are none yet. On one I only watch it steps on the spot (null). `results`: they're in: never the loud thing, since
@@ -197,6 +215,9 @@ export interface Hub {
   said: Said[];
   sent: Said[];
   ahead: Ahead[];
+  /** Notes I've reached, and mine, the newest first; and whether I may leave one (someone who keeps where they are to themselves can't: it says so). */
+  notes: Note[];
+  leaves: boolean;
   /** The couch's read is in: what it says is all there is. */
   read: boolean;
 }
@@ -217,14 +238,14 @@ export function placeSentence(g: Pick<PlayingGame, "rank" | "chip" | "fact">): s
 
 type Raw = Home["shows"][number] | Home["couchShows"][number];
 
-function watchOf(raw: Raw, home: HomeShow | null, people: { p: Person; at: Record<string, number>; away?: string[] }[], now: number, played: boolean): Watch {
+function watchOf(raw: Raw, home: HomeShow | null, people: { p: Person; at: Record<string, number>; moved?: Record<string, string>; away?: string[] }[], now: number, played: boolean): Watch {
   const name = plainName(raw.show.name);
   const words = showWords(raw.show.terms);
   const out = raw.latestAired;
   // Everything as it comes (no spoiler protection): up to the last one out.
   const mine = home ? (home.seenThrough ?? out) : null;
   const who = people
-    .flatMap(({ p, at, away }): Watch["who"] => (p.you ? (mine == null ? [] : [{ p, n: mine }]) : at[raw.seasonId] != null ? [{ p, n: at[raw.seasonId], ...(away?.includes(raw.seasonId) ? { away: true as const } : {}) }] : []))
+    .flatMap(({ p, at, away, moved }): Watch["who"] => (p.you ? (mine == null ? [] : [{ p, n: mine }]) : at[raw.seasonId] != null ? [{ p, n: at[raw.seasonId], ...(away?.includes(raw.seasonId) && !((time(moved?.[raw.seasonId]) ?? 0) > (time(raw.latestAt) ?? 0)) ? { away: true as const } : {}) }] : []))
     .sort((a, b) => Number(b.p.you) - Number(a.p.you) || b.n - a.n);
   // Its last one's out and nothing's to come: over, however long its listing takes to say so (a finale's season stayed "airing" for days).
   const over = raw.status === "completed" || (!raw.upNext && !!raw.episodeCount && out >= raw.episodeCount);
@@ -389,11 +410,26 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
     return [{ key: `${b.userId}|${b.seasonId}|${b.at}`, p, w, n: b.episode, at: Date.parse(b.at), text: b.gif ? null : (b.text ?? ""), gif: b.gif ?? null, react: !!b.react }];
   });
   const ahead: Ahead[] = (hub?.talk?.waiting ?? [])
-    .flatMap((x) => {
+    .flatMap((x): Ahead[] => {
       const [p, w] = [person(x.userId), of(x.seasonId)];
       return p && !p.you && w?.mine != null && x.episode > w.mine ? [{ key: `${x.userId}|${x.seasonId}|${x.episode}`, p, w, n: x.episode, count: x.n }] : [];
     })
-    .sort((a, b) => a.n - a.w.mine! - (b.n - b.w.mine!));
+    .concat(
+      (hub?.notes?.waiting ?? []).flatMap((x) => {
+        const [p, w] = [person(x.userId), of(x.seasonId)];
+        return p && w && x.episode > (w.mine ?? 0) ? [{ note: true as const, key: `note|${x.userId}|${x.seasonId}|${x.episode}`, p, w, n: x.episode, count: x.n }] : [];
+      })
+    )
+    .sort((a, b) => Number(!!b.note) - Number(!!a.note) || a.n - a.w.mine! - (b.n - b.w.mine!));
+  // Never one past my mark, whatever the couch's read said: one kept on the phone can be older than the home read beside it.
+  const notes: Note[] = [
+    ...(hub?.notes?.found ?? []).map((x) => ({ ...x, mine: false, opened: !!x.opened, openedAt: time(x.opened) })),
+    ...(hub?.notes?.left ?? []).map((x) => ({ ...x, mine: true, openedAt: null })),
+  ].flatMap((x) => {
+    const [p, w] = [person(x.userId), of(x.seasonId)];
+    return p && w && (x.mine || w.mine == null || x.episode <= w.mine) ? [{ id: x.id, p, w, n: x.episode, text: x.text, at: Date.parse(x.at), mine: x.mine, opened: x.opened, openedAt: x.openedAt }] : [];
+  });
+  const leaves = !!couch && home.user.shareWhere !== false;
 
   // ---- the row: what it opens on; mine that have something for me; mine that don't; then what only the others watch. Inside each, the
   // order I took them up in, so a poster stays where I left it. By the home read alone: nothing the couch's brings moves one.
@@ -401,7 +437,7 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
   const lit = (w: Watch) => w.left > 0 || w.id === hot?.w.id || liveFor(w) || startsSoon(w, now) || due.some((x) => x.w.id === w.id) || !!w.home?.results?.reveal || !!w.home?.results?.final;
   const theirs = watches.filter((w) => !w.yours && w.who.length).sort((a, b) => b.who.length - a.who.length || (a.next?.at ?? 9e15) - (b.next?.at ?? 9e15) || a.name.localeCompare(b.name));
   const plans = (home.plans ?? []).filter((p) => p.couchId === couch?.id);
-  const x: Ctx = { now, here, news, hot, due, games: (hub?.games ?? []).filter((g) => !g.archived), read: !!hub || !couch, plans, couch, you: you.id };
+  const x: Ctx = { now, here, news, hot, due, games: (hub?.games ?? []).filter((g) => !g.archived), read: !!hub || !couch, plans, couch, you: you.id, leaves };
   const mine = [
     ...yours.filter((w) => !done(w)).map((w) => ({ c: channelOf(w, x, lit(w)) as Chan, calls: lit(w), since: w.startedAt, name: w.name })),
     ...sport.map((c) => ({ c: c as Chan, calls: c.calls, since: c.since, name: c.name })),
@@ -428,6 +464,8 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
     said: bits.filter((b) => !b.p.you),
     sent: bits.filter((b) => b.p.you),
     ahead,
+    notes,
+    leaves,
     read: x.read,
   };
 }
@@ -450,7 +488,18 @@ interface Ctx {
   plans: WatchPlan[];
   couch: Couch | null;
   you: string;
+  leaves: boolean;
 }
+
+/** Someone into a season I finished, a good while after its last one came out: it's back. (Whoever's one behind on last week's finale is only
+ *  finishing it.) Whoever moved last. */
+function starterOf(w: Watch, x: Ctx): Watch["who"][number] | undefined {
+  if (!w.yours || !w.over || w.left > 0) return undefined;
+  const newest = (p: Person) => x.news.find((n) => n.p.id === p.id && n.w.id === w.id)?.at ?? 0;
+  return w.who.filter((y) => !y.p.you && y.n < w.out && newest(y.p) > (w.outAt ?? 0) + 7 * DAY).sort((a, b) => newest(b.p) - newest(a.p))[0];
+}
+/** A note can be left for someone on a show: they're behind me on it, and it's no secret that I watch it. */
+export const canLeave = (leaves: boolean, w: Watch, p: Person, n: number) => leaves && !p.you && n < (w.mine ?? 0) && !w.home?.private;
 
 /** The game of mine a season I've just finished is said by: one I won before any other. */
 const endedOf = (w: Watch, x: Ctx) => ((over) => wonWords(over, x.you)?.game ?? over[0])(x.games.filter((g) => g.seasonId === w.id && g.ended));
@@ -503,6 +552,8 @@ function actOf(w: Watch, x: Ctx): Act | null {
     const results = reveal?.episode === n;
     return { kind: "watch", due: false, seen: seated(w) ? paths.reveal(w.id, n) : null, results, title: `Watch ${ep(n)}`, line: results ? `Your results are in${then}` : seenBy(w, n, now), href: paths.watch(w.id, n), n, faces: others.filter((y) => y.n >= n).map((y) => y.p) };
   }
+  const back = justOver(w, now) ? undefined : starterOf(w, x);
+  if (back && canLeave(x.leaves, w, back.p, back.n)) return { kind: "note", due: false, title: `Leave ${back.p.name} a note`, line: `It waits at the ${w.word.toLowerCase()} you pick`, href: paths.show(w.id), to: back.p };
   if (justOver(w, now)) {
     const g = endedOf(w, x);
     return { kind: "end", due: false, title: "See how it ended", line: g?.line ? endLine(g) : ownName(w.games[0]), href: paths.gamePage(w.id, g?.leagueId ?? w.games[0].leagueId) };
@@ -527,10 +578,7 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
   const act = actOf(w, x);
   const live = liveFor(w);
   const ep = (n: number) => `${w.word} ${n}`;
-  const newest = (p: Person) => x.news.find((n) => n.p.id === p.id && n.w.id === w.id)?.at ?? 0;
-  // Someone's into a season I finished, a good while after its last one came out: it's back. (Whoever's one behind on last week's finale is
-  // only finishing it.)
-  const starter = w.yours && w.over && w.left === 0 ? others.filter((y) => y.n < w.out && newest(y.p) > (w.outAt ?? 0) + 7 * DAY).sort((a, b) => newest(b.p) - newest(a.p))[0] : undefined;
+  const starter = starterOf(w, x);
   const here = x.games.filter((g) => g.seasonId === w.id);
   const playing = here.filter((g) => !g.ended && g.fact);
   // The one the bar's move is for, else the first: with three or more on it, how they stand together (tally).
@@ -679,13 +727,15 @@ export type Line = { title: string; under: string } & (
   | { kind: "news"; news: News; other: boolean }
   | { kind: "said"; said: Said }
   | { kind: "ahead"; ahead: Ahead }
+  // `other`: left on another show than this channel's.
+  | { kind: "note"; note: Note; other: boolean }
 );
 
 /**
  * The newest thing, in this order: a move that's due when something live took the page (or a sport's whose channel isn't known yet); who's in it
- * now; a night planned on it; who just finished one; the last word about it, else the last GIF, with its episode; what waits further on. On
- * the channel it opens on, whatever happened anywhere; on any other, that show's. What the bar has just said isn't said again: its line
- * goes to the last word. (Slice 5 puts notes before that.)
+ * now; a night planned on it; a note I've just reached; who just finished one; a note that waits further on; the last word about it, else the last
+ * GIF, with its episode; what else waits further on. On the channel it opens on, whatever happened anywhere; on any other, that show's. What the bar
+ * has just said isn't said again: its line goes to the last word.
  */
 export function lineOf(h: Hub, c: Chan): Line | null {
   const first = c.id === h.lead;
@@ -703,7 +753,10 @@ export function lineOf(h: Hub, c: Chan): Line | null {
     const who = here.filter((y) => y.what === x.what).map((y) => y.p);
     return { kind: "now", who, w: x.w, n: x.n, title: `${names(who)} ${who.length > 1 ? "are" : "is"} ${x.w ? "in" : "watching"}`, under: x.w ? x.what : cap(x.what) };
   }
+  // One I've reached and not read yet wherever it is, on the first; a day and a half more on its own show's.
+  const found = h.notes.find((x) => !x.mine && !x.opened && (x.w.id === c.id || (first && !c.live))) ?? h.notes.find((x) => !x.mine && x.w.id === c.id && x.openedAt != null && h.now - x.openedAt < WARM);
   if (!isShow(c)) {
+    if (found) return noteLine(found, true);
     if (first && !c.live && h.hot) return newsLine(h.hot, c.id);
     if (c.owes && c.act?.kind !== "move") return { kind: "sport", chan: null, ...c.owes };
     if (c.standing) return { kind: "game", href: c.standing.href, title: c.standing.name, under: c.standing.fact };
@@ -715,17 +768,19 @@ export function lineOf(h: Hub, c: Chan): Line | null {
     const going = plan.people.filter((p) => p.answer === "in").length;
     return { kind: "plan", plan, title: `Watch along, ${going} going`, under: `${c.w.word} ${plan.episode}, ${when(Date.parse(plan.startsAt), h.now)}` };
   }
+  if (found) return noteLine(found, found.w.id !== c.id);
   const told = (n: News) => n.w.id === c.id && ((c.act?.kind === "watch" && !c.act.results && n.n >= c.act.n) || (!!c.act && n.p.id === c.told?.id));
   const n = first ? (h.hot && !told(h.hot) && !(c.live && h.hot.w.id !== c.id) ? h.hot : null) : h.news.find((y) => y.w.id === c.id && !told(y) && h.now - y.at < WARM);
   if (n) return newsLine(n, c.id);
+  const waits = h.ahead.find((x) => x.w.id === c.id);
+  if (waits?.note) return { kind: "ahead", ahead: waits, title: `${waits.p.name} ${leftYou(waits.count)}`, under: `It opens at ${c.w.word} ${waits.n}` };
   const about = h.said.filter((x) => x.w.id === c.id);
   const last = about.find((x) => x.text) ?? about.find((x) => x.gif);
   if (last) {
     // Whose words they are comes first: read alone they'd be the page's own.
     return { kind: "said", said: last, title: last.text ? `${last.p.name}: ${last.text}` : `${last.p.name} sent a GIF`, under: last.n ? `${c.w.word} ${last.n}` : cap(agoOf(last.at, h.now)) };
   }
-  const wait = h.ahead.find((x) => x.w.id === c.id);
-  return wait ? { kind: "ahead", ahead: wait, title: `${wait.p.name} ${somethings(wait.count)}`, under: `Watch ${c.w.word} ${wait.n} to see ${wait.count > 1 ? "them" : "it"}` } : null;
+  return waits ? { kind: "ahead", ahead: waits, title: `${waits.p.name} ${somethings(waits.count)}`, under: `Watch ${c.w.word} ${waits.n} to see ${waits.count > 1 ? "them" : "it"}` } : null;
 }
 
 /** On my own with a show, with nothing else to say of it: the night my last one aired still has its talk, up to where I am and no further. The
@@ -735,6 +790,9 @@ export const nightOf = (h: Hub, c: Chan): number | null => (isShow(c) && !h.frie
 const newsLine = (n: News, on: string): Line => ({ kind: "news", news: n, other: n.w.id !== on, title: `${n.p.name} ${n.verb.replace(/ minutes ago$/, " min ago")}`, under: n.w.id === on ? `${n.w.word} ${n.n}` : ((s) => (s.length <= 28 ? s : `${n.w.name}, ${n.w.ep} ${n.n}`))(`${n.w.name}, ${n.w.word} ${n.n}`) });
 const sportLine = (h: Hub, c: Chan, s: NonNullable<Hub["sportDue"]>): Line => ({ kind: "sport", href: s.href, chan: s.chan && s.chan !== c.id ? (h.row.find((x): x is SportChannel => x.id === s.chan) ?? null) : null, title: s.title, under: `${aboutOf(s.move.leagueName, false)}, ${s.by}` });
 
+const noteLine = (x: Note, other: boolean): Line => ({ kind: "note", note: x, other, title: `${x.p.name}: ${x.text}`, under: other ? `Left at ${x.w.name}, ${x.w.ep} ${x.n}` : `Left at ${x.w.word} ${x.n}` });
+/** Said of a note that waits: that there's one. */
+export const leftYou = (n: number) => (n > 1 ? `left you ${n} notes` : "left you a note");
 /** Said of what waits, a word or a GIF: that there's something, and how much. */
 export const somethings = (n: number) => (n > 1 ? `sent ${n} things` : "said something");
 
@@ -764,7 +822,7 @@ export function lifeOf(h: Hub): Life | null {
     said: once(h.said.filter((x) => x.text && x.key !== first), 2),
     // Nobody I'd have to catch up with first: the show itself says that.
     ask: once(h.news.filter((x) => x.open && !(line?.kind === "news" && line.news.key === x.key)), 2),
-    ahead: once(h.ahead.filter((x) => !(line?.kind === "ahead" && line.ahead.p.id === x.p.id && line.ahead.w.id === x.w.id)), 2),
+    ahead: once(h.ahead.filter((x) => !(line?.kind === "ahead" && line.ahead.p.id === x.p.id && line.ahead.w.id === x.w.id && !!line.ahead.note === !!x.note)), 2),
   };
   return life.gifs || life.said.length || life.ask.length || life.ahead.length ? life : null;
 }

@@ -11,13 +11,13 @@
 // It paints from the home read alone (kept on the phone: kept-reads.tsx). The couch's read brings who's in something now and my place in a
 // game into room already held for them (`Held`), so nothing moves when it lands.
 import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Mail } from "lucide-react";
 import { START_EARLY_MS } from "@/lib/game/watch-along";
-import { fullOf, hubOf, isShow, lineOf, nameOf, nightOf, steady, stopsOf, type Act, type Asked, type Chan, type Channel, type Hub, type Person, type Watch } from "@/lib/hub/channels";
+import { fullOf, hubOf, isShow, lineOf, nameOf, nightOf, steady, stopsOf, type Act, type Asked, type Chan, type Channel, type Hub, type Note, type Person, type Watch } from "@/lib/hub/channels";
 import type { Match } from "@/lib/hub/sports";
 import { cutAt, when } from "@/lib/hub/words";
 import type { Couch, CouchHub, Home, WatchPlan } from "../../data";
-import { plansApi, useSetPlans, useSetWatching, useStepMark } from "../../data";
+import { plansApi, useEpisodeNotes, useSetPlans, useSetWatching, useStepMark } from "../../data";
 import { openCouchSheet } from "../../couch/couch-sheets";
 import { openStartGame } from "../../couch/start-game";
 import { NavLink, useNav } from "../../nav";
@@ -36,6 +36,7 @@ import { NotesBell } from "../notes";
 import "./channels.css";
 import { EASE, Face, Faces, Fit, inTwo, sized, SinceProvider, Steps, useSince } from "./parts";
 import { NightSheet, useNight, type Night } from "./night";
+import { Envelope, LeaveSheet, ReadSheet, type Leaving } from "./notes";
 import { Row } from "./row";
 import { Enter, hrefOf } from "./enter";
 import { LeagueLines } from "./league-line";
@@ -144,6 +145,10 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
   const onAskClose = useCallback(() => setAsk(null), []);
   const [night, setNight] = useState<Night | null>(null);
   const onNightClose = useCallback(() => setNight(null), []);
+  const [leaving, setLeaving] = useState<Leaving | null>(null);
+  const onLeft = useCallback(() => setLeaving(null), []);
+  const [reading, setReading] = useState<Note | null>(null);
+  const onRead = useCallback(() => setReading(null), []);
   const asking = useMemo<Asking>(() => ({ ask: setAsk, asked }), [asked]);
   const { seen, stepped, still, says } = useSeenIt();
   const couchId = couch?.id ?? null;
@@ -179,9 +184,9 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
               ) : (
                 <SportSays c={on} hold={hold} enter={enter} />
               )}
-              <Do c={on} seen={seen} couchId={couchId} />
+              <Do c={on} seen={seen} couchId={couchId} leave={setLeaving} />
             </div>
-            <Living h={h} c={on} go={go} asking={asking} opening={!dir} onNight={setNight} />
+            <Living h={h} c={on} go={go} asking={asking} opening={!dir} onNight={setNight} read={setReading} couchId={couchId} />
             {/* The next one's own I've seen it comes up under the thumb: a second tap of a double one isn't for it. */}
             {still && <span data-still className="pointer-events-auto absolute inset-0 z-10" />}
           </div>
@@ -193,7 +198,9 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
           <Under home={home} couch={couch} hub={hub} h={h} onWho={setWho} asking={asking} />
         </div>
       </div>
-      <WhoSheet h={h} hub={hub} couch={couch} id={who} onClose={onWhoClose} asking={asking} seen={seen} />
+      <WhoSheet h={h} hub={hub} couch={couch} id={who} onClose={onWhoClose} asking={asking} seen={seen} leave={setLeaving} read={setReading} />
+      <LeaveSheet x={leaving} couchId={couchId} onClose={onLeft} />
+      <ReadSheet x={reading} now={h.now} onClose={onRead} />
       <AskSheet a={ask} couchId={couchId} onClose={onAskClose} onAsked={onAsked} />
       <NightSheet x={night} onClose={onNightClose} />
       <ShelfSheet watches={h.finished} now={h.now} open={shelf} onOpenChange={setShelf} />
@@ -411,6 +418,8 @@ const Where = memo(function Where({ h, c, open, stepped }: { h: Hub; c: Channel;
       </span>
     ) : null;
   const live = (p: Person) => h.here.some((x) => x.p.id === p.id && x.w?.id === w.id);
+  // A note of theirs waits for me further on.
+  const sealed = (p: Person) => h.ahead.some((x) => x.note && x.p.id === p.id && x.w.id === w.id);
   const alone = stops.length === 1;
   const n = (p: Person) => w.who.find((x) => x.p.id === p.id)?.n ?? 0;
   const away = (p: Person) => !!w.who.find((x) => x.p.id === p.id)?.away;
@@ -419,7 +428,7 @@ const Where = memo(function Where({ h, c, open, stepped }: { h: Hub; c: Channel;
       type="button"
       data-where={w.who.length}
       onClick={() => open(c.id)}
-      aria-label={`Where everyone is on ${w.name}: ${w.who.map((x) => `${x.p.you ? "you" : x.p.name} ${x.n ? `on ${w.word} ${x.n}` : "not started"}${x.away ? ", not on since the last one came out" : ""}`).join(", ")}`}
+      aria-label={`Where everyone is on ${w.name}: ${w.who.map((x) => `${x.p.you ? "you" : x.p.name} ${x.n ? `on ${w.word} ${x.n}` : "not started"}${x.away ? ", not on since the last one came out" : ""}${sealed(x.p) ? ", with a note waiting for you" : ""}`).join(", ")}`}
       className="nd-press relative mt-3 flex min-h-[60px] w-full items-start justify-between focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
     >
       {(!alone || w.over) && <span aria-hidden className="absolute inset-x-4 top-[18px] h-[2px] bg-white/40" />}
@@ -440,6 +449,7 @@ const Where = memo(function Where({ h, c, open, stepped }: { h: Hub; c: Channel;
                       <Steps dx={steps ? (k > 0 || w.over ? -110 : -46) : 0}>
                         {/* Not on since the last one came out: they may have seen it. */}
                         <Face p={p} size={36} live={live(p)} className={away(p) ? "opacity-60 saturate-50" : ""} />
+                        {sealed(p) && <Envelope className="absolute -right-1.5 -top-1.5" />}
                       </Steps>
                     </span>
                   );
@@ -479,7 +489,7 @@ function Meter({ w }: { w: Watch }) {
 const SLANT = "[clip-path:polygon(0_0,100%_0,calc(100%_-_15px)_100%,0_100%)]";
 
 /** The one thing to do here: due, it's the screen's yellow; something to watch, join or start is glass. With neither, how my game stands. */
-const Do = memo(function Do({ c, seen: onSeen, couchId }: { c: Chan; seen: (w: Watch, n: number) => void; couchId: string | null }) {
+const Do = memo(function Do({ c, seen: onSeen, couchId, leave }: { c: Chan; seen: (w: Watch, n: number) => void; couchId: string | null; leave: (x: Leaving) => void }) {
   const { done, step } = useSince();
   const held = useHeld(c);
   const [coming] = useState(c.kind === "team" && !c.match);
@@ -514,7 +524,11 @@ const Do = memo(function Do({ c, seen: onSeen, couchId }: { c: Chan; seen: (w: W
           {doneWords(gone)}
         </span>
       )}
-      {c.kind === "team" && c.match && a.kind === "join" ? <WatchGame m={c.match} live={c.live} a={a} couchId={couchId} className={bar} /> : (
+      {a.kind === "note" && isShow(c) ? (
+        <button type="button" data-act="note" aria-label={`${a.title}. ${a.line}`} onClick={() => leave({ p: a.to, w: c.w, n: c.w.who.find((x) => x.p.id === a.to.id)?.n ?? 0 })} className={bar}>
+          <Bar a={a} seen={false} />
+        </button>
+      ) : c.kind === "team" && c.match && a.kind === "join" ? <WatchGame m={c.match} live={c.live} a={a} couchId={couchId} className={bar} /> : (
       <NavLink
         href={a.href}
         data-act={a.kind}
@@ -577,12 +591,13 @@ function Bar({ a, seen }: { a: Act; /** It shares the line with I've seen it. */
   const faces = (a.kind === "watch" || a.kind === "join") && a.faces.length > 0;
   // As large as it fits, whole: it's the one thing to do. Worked out from its letters (the condensed caps are under .45 of their height
   // across), never measured: a thumb on the row passes it by.
-  const room = 326 - (faces ? (a.kind === "join" && a.faces.length > 1 ? 72 : 46) : 0) - (seen ? 104 : 52);
+  const room = 326 - (a.kind === "note" ? 36 : 0) - (faces ? (a.kind === "join" && a.faces.length > 1 ? 72 : 46) : 0) - (seen ? 104 : 52);
   const size = Math.min(26, Math.floor(room / (a.title.length * 0.45)));
   return (
     <>
       <span aria-hidden className={`absolute inset-0 -z-10 ${SLANT} ${a.due ? "bg-chyron" : GOOD.has(a.kind) ? "bg-good" : "bg-white/[.24]"}`} />
       {/* Who's seen it, or who's in it: nothing plays here, so nothing looks as if it does. */}
+      {a.kind === "note" && <Mail className="size-6 flex-none" strokeWidth={2.25} aria-hidden />}
       {faces && <Faces who={a.faces} size={34} max={a.kind === "join" ? 2 : 1} count={false} live={a.kind === "join"} />}
       <span className="min-w-0 flex-1 text-left">
         <b className="type-caption block truncate" style={{ fontSize: size }}>
@@ -607,7 +622,7 @@ const ONE_LINE = 36;
 const PILL = "nd-press relative z-10 flex h-11 flex-none items-center gap-1.5 rounded-full bg-white/[.18] px-4 text-row font-bold";
 
 /** The newest thing anyone did, always in the same place, with one way to answer it (lib/hub/channels.ts lineOf says which). */
-const Living = memo(function Living({ h, c, go, asking, opening, onNight }: { h: Hub; c: Chan; go: (id: string) => void; asking: Asking; /** The channel the page opened on: whatever's new is still on its way to it. */ opening: boolean; onNight: (x: Night) => void }) {
+const Living = memo(function Living({ h, c, go, asking, opening, onNight, read, couchId }: { h: Hub; c: Chan; go: (id: string) => void; asking: Asking; /** The channel the page opened on: whatever's new is still on its way to it. */ opening: boolean; onNight: (x: Night) => void; read: (x: Note) => void; couchId: string | null }) {
   const x = lineOf(h, c);
   const ep = nightOf(h, c);
   const night = useNight(isShow(c) ? c.id : null, ep);
@@ -641,6 +656,8 @@ const Living = memo(function Living({ h, c, go, asking, opening, onNight }: { h:
     </div>
   );
   switch (x.kind) {
+    case "note":
+      return <Found key={x.note.id} x={x.note} other={x.other} under={x.under} read={read} couchId={couchId} />;
     case "due":
       return line(
         <SmallPoster w={x.w}>
@@ -739,9 +756,59 @@ const Living = memo(function Living({ h, c, go, asking, opening, onNight }: { h:
       );
     }
     case "ahead":
-      return line(<LockedFace p={x.ahead.p} />, null);
+      return line(
+        x.ahead.note ? (
+          <span className="relative flex-none">
+            <Face p={x.ahead.p} size={40} ring="none" />
+            <Envelope size={22} className="absolute -bottom-1 -right-1.5" />
+          </span>
+        ) : (
+          <LockedFace p={x.ahead.p} />
+        ),
+        null
+      );
   }
 });
+
+/** A note I've just got to: the envelope that waited there opens into what they wrote. It's been read once it's stood here a moment. */
+function Found({ x, other, under, read, couchId }: { x: Note; other: boolean; under: string; read: (x: Note) => void; couchId: string | null }) {
+  const notes = useEpisodeNotes(couchId);
+  const [fresh] = useState(!x.opened);
+  // Two lines in all, as anything said here is; it's whole on a tap.
+  const long = x.p.name.length + x.text.length > ONE_LINE;
+  useEffect(() => {
+    if (x.opened) return;
+    const t = setTimeout(() => notes.open(x.id), 1600);
+    return () => clearTimeout(t);
+  }, [x.opened, x.id, notes]);
+  return (
+    <button type="button" data-living="note" data-note={x.id} onClick={() => read(x)} className="nd-press mt-1.5 flex min-h-[60px] w-full items-center gap-3 px-4 text-left">
+      {other ? (
+        <SmallPoster w={x.w}>
+          <Face p={x.p} size={32} className="!absolute -right-2.5 bottom-0" />
+        </SmallPoster>
+      ) : (
+        <Face p={x.p} size={40} ring="none" />
+      )}
+      <span className="relative min-w-0 flex-1">
+        {fresh && (
+          <span aria-hidden className="ch-seal absolute inset-0 flex items-center gap-2.5">
+            <Envelope size={30} />
+            <b className="text-row font-bold">A note from {x.p.name}</b>
+          </span>
+        )}
+        <span className={`block ${fresh ? "ch-unseal" : ""}`}>
+          <span className="line-clamp-2 text-row leading-tight text-pretty [overflow-wrap:anywhere]">
+            <b className="font-bold">{x.p.name}:</b> {cutAt(x.text, 2 * ONE_LINE - 6 - x.p.name.length - under.length)}
+            {long && <span className="whitespace-nowrap text-body-small text-white/85"> {under}</span>}
+          </span>
+          {!long && <span className="block text-body-small text-white/85">{under}</span>}
+        </span>
+      </span>
+      <ChevronRight className="size-5 flex-none text-white/75" aria-hidden />
+    </button>
+  );
+}
 
 const Words = ({ title, under }: { title: string; under: string }) => (
   <>

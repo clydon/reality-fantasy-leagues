@@ -353,6 +353,36 @@ test("on my own with nothing else to say: the night my last one aired; not with 
   assert.equal(nightOf(two, the(two, "s")), null);
 });
 
+test("notes: one that waits comes before the last word, one I've reached before the news; never past my mark, whatever the phone kept", () => {
+  const shows = (n) => [show("s", { seenThrough: n, latestAired: 9 }), show("t", { seenThrough: 6 })];
+  const talk = { bits: [{ userId: "casey", seasonId: "s", episode: 7, at: at(-3), text: "Eric didn't blink" }], waiting: [] };
+  const people = [member("riley", { s: 9 }, { s: at(0, 19) }), member("casey", { s: 7 })];
+  const waits = make({ shows: shows(7), people, hub: { watching: [], games: [], talk, notes: { waiting: [{ userId: "riley", seasonId: "s", episode: 9, n: 1 }], found: [], left: [] } } });
+  const line = lineOf(waits, the(waits, "s"));
+  assert.deepEqual([line.kind, line.title, line.under], ["ahead", "Riley left you a note", "It opens at Episode 9"]);
+  const found = [{ id: "n1", userId: "riley", seasonId: "s", episode: 9, text: "The feast.", at: at(-1), opened: null }];
+  const got = (n, o = {}) => make({ shows: shows(n), people, hub: { watching: [], games: [], talk, notes: { waiting: [], found: [{ ...found[0], ...o }], left: [] } } });
+  const here = lineOf(got(9), the(got(9), "s"));
+  assert.deepEqual([here.kind, here.title, here.under], ["note", "Riley: The feast.", "Left at Episode 9"]);
+  assert.equal(got(8).notes.length, 0, "the couch's read kept from before my mark went back");
+  // Unread, it's on whichever the page opens on, wearing its show; read, on its own a day and a half.
+  const lead = lineOf(got(9), the(got(9), "t"));
+  assert.deepEqual([got(9).lead, lead.kind, lead.other, lead.under], ["t", "note", true, "Left at s, Ep 9"]);
+  assert.notEqual(lineOf(got(9, { opened: at(-1) }), the(got(9), "t"))?.kind, "note");
+  assert.equal(lineOf(got(9, { opened: at(-1) }), the(got(9), "s")).kind, "note");
+  assert.notEqual(lineOf(got(9, { opened: at(-4) }), the(got(9), "s"))?.kind, "note");
+});
+
+test("a friend starts one I finished: a note further on is what there is to do, unless I keep where I am to myself", () => {
+  const s = (user = {}, o = {}) => {
+    const couch = { id: "c", name: "Couch", members: [member("alex"), member("casey", { s: 2 }, { s: at(0, 19) })], games: [], seasons: [] };
+    return the(hubOf({ user: { id: "alex", name: "Alex", ...user }, couches: [couch], shows: [show("s", { ...over, latestAt: at(-60), finishedAt: at(-58), ...o })], couchShows: [], moves: [], plans: [] }, couch, undefined, NOW, null), "s");
+  };
+  assert.deepEqual([s().act.kind, s().act.title, s().act.to.id], ["note", "Leave Casey a note", "casey"]);
+  assert.equal(s({ shareWhere: false }).act, null);
+  assert.equal(s({}, { private: true }).act, null);
+});
+
 // ---- my sport
 
 const NFL = "football/nfl";

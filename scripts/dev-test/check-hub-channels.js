@@ -19,6 +19,8 @@
 //   on the couch  the GIFs, the words, who to ask, what waits, and each one's way in
 //   seen          I've seen it on a show only watched: at once, once for a double tap, saved, Undo; one that doesn't save goes back; on a show
 //                 played, its reveal, which asks first
+//   notes         one left for me: its envelope, that it waits and where; I've seen it opens it, and it's been read; one of mine: left from Where
+//                 everyone is, at the episode picked, once however often it's tapped, Undo, and taken back
 //   afresh        put away for half an hour, it opens on what can't wait
 //   tour          ?tour=1 plays through, each step lighting something of Channels'
 //   no couch      someone on none: their shows, how to start one, and nothing of a couch's; the night their last one aired on Reddit (made up here),
@@ -550,6 +552,81 @@ const PARTS = {
     }
   },
 
+  notes: async () => {
+    const t = ids["the-traitors"];
+    const marks = await q("SELECT * FROM show_follows WHERE season_id = ANY($1::uuid[])", [[t, ids["below-deck"]]]);
+    const all = () => q("SELECT * FROM episode_notes WHERE couch_id = $1 ORDER BY created_at", [WORLD.couchId]);
+    await q("DELETE FROM episode_notes WHERE couch_id = $1", [WORLD.couchId]);
+    await q("INSERT INTO episode_notes (couch_id, season_id, from_user, to_user, episode, text) VALUES ($1, $2, $3, $4, 9, 'Tell me when you get to the feast. I have thoughts.')", [WORLD.couchId, t, WORLD.users.riley, WORLD.users.alex]);
+    // On its own clock: a note opens, and Undo takes a tap, by the clock.
+    const { page, close } = await phone("alex", { clock: false });
+    try {
+      await home(page);
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(900);
+      const tune = async (id) => (await page.locator(`[data-tile="${id}"]`).evaluate((e) => !e.hasAttribute("aria-current") && e.click()), await page.waitForTimeout(900));
+      await tune(t);
+      const line = () => page.locator("[data-living]").innerText();
+      const until = async (f) => {
+        for (let k = 0; k < 60 && !(await f()); k++) await page.waitForTimeout(200);
+      };
+      const mine = async () => (await all()).filter((x) => x.from_user === WORLD.users.alex);
+      await page.locator("[data-where] [data-envelope]").waitFor({ timeout: 15000 }).catch(() => {});
+      check((await page.locator("[data-where] [data-envelope]").count()) === 1 && /Riley left you a note\s+It opens at Episode 9/.test(await line()), "one waits: its envelope on riley's face, and where it opens", await line());
+      check(!/feast/.test(await page.content()), "  and not a word of it on the page");
+      await shot(page, "note-waits");
+      await page.locator('[data-seen="here"]').tap();
+      await page.locator('[data-living="note"]').waitFor({ timeout: 15000 });
+      await page.waitForTimeout(1500);
+      check(/Riley: Tell me when you get to the feast/.test(await line()) && (await page.locator("[data-where] [data-envelope]").count()) === 0, "I've seen it: it opens", await line());
+      await shot(page, "note-found");
+      await page.waitForTimeout(1800);
+      check(!!(await all())[0].opened_at, "and it's been read");
+      await page.locator('[data-living="note"]').tap();
+      await sheet(page).locator("[data-note-read]").waitFor();
+      await page.waitForTimeout(500);
+      await shot(page, "note-read");
+      await shut(page);
+
+      // Mine, for riley, who's behind me on Below Deck.
+      await tune(ids["below-deck"]);
+      await page.locator("[data-where]").tap();
+      await sheet(page).locator(`[data-leave="${WORLD.users.riley}"]`).tap();
+      await page.locator("[data-leave-note]").waitFor();
+      await page.waitForTimeout(600);
+      check(JSON.stringify(await page.locator("[data-note-at]").evaluateAll((es) => es.map((e) => Number(e.dataset.noteAt)))) === "[4]", "for riley at 3, me at 4: only Episode 4 to pick");
+      await page.locator("[data-note-text]").fill("The dinner. Sit down for it.");
+      await shot(page, "note-leave");
+      const b = await page.locator("[data-note-leave]").boundingBox();
+      await page.touchscreen.tap(b.x + 60, b.y + 20);
+      await page.touchscreen.tap(b.x + 60, b.y + 20);
+      await until(async () => (await mine()).length);
+      await page.waitForTimeout(800);
+      const left = await mine();
+      check(left.length === 1 && left[0].episode === 4 && left[0].text === "The dinner. Sit down for it.", "left, once for a double tap", left);
+      await page.getByRole("button", { name: "Undo" }).tap();
+      await until(async () => !(await mine()).length);
+      check(!(await mine()).length, "Undo: it was never there");
+      await page.locator("[data-where]").tap();
+      await sheet(page).locator(`[data-leave="${WORLD.users.riley}"]`).tap();
+      await page.locator("[data-note-text]").fill("Sit down for it.");
+      await page.locator("[data-note-leave]").tap();
+      await until(async () => (await mine()).length);
+      await page.waitForTimeout(1500);
+      await page.locator("[data-where]").tap();
+      await sheet(page).locator("[data-between]").waitFor({ timeout: 15000 }).catch(() => {});
+      check(/Sit down for it\.\s+For Riley, waits at Episode 4/.test(await sheet(page).innerText()), "mine's in Where everyone is, waiting");
+      await page.waitForTimeout(400);
+      await shot(page, "note-between");
+      await sheet(page).locator("[data-note-back]").tap();
+      await sheet(page).locator("[data-note-back]").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
+      check((await all()).every((x) => x.from_user !== WORLD.users.alex) && (await sheet(page).locator("[data-note-back]").count()) === 0, "and taken back from there");
+    } finally {
+      await close();
+      await q("DELETE FROM episode_notes WHERE couch_id = $1", [WORLD.couchId]);
+      for (const f of [...marks, ...marks]) await q("UPDATE show_follows SET seen_through = $3, seen_at = $4, updated_at = $5, finished_at = $6 WHERE user_id = $1 AND season_id = $2", [f.user_id, f.season_id, f.seen_through, f.seen_at, f.updated_at, f.finished_at]);
+    }
+  },
   afresh: async () => {
     const { page, close } = await phone("alex");
     try {
