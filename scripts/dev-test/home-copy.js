@@ -21,7 +21,7 @@ const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { Client } = require("pg");
-const { open } = require("./browser");
+const { onScreen, open } = require("./browser");
 
 const mode = process.argv[2];
 const args = process.argv.slice(3);
@@ -92,6 +92,7 @@ const differ = (page, a, b) =>
     };
     const phone = async (id, port, height, o = {}) => {
       const b = await open({ width: 390, height, ...o });
+      onScreen(b.page);
       await b.page.context().addCookies([{ name: "better-auth.session_token", value: await signIn(id), url: at(port) }, { name: "gys_tour", value: "off", url: at(port) }]);
       return b;
     };
@@ -266,7 +267,7 @@ const differ = (page, a, b) =>
               const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth && getComputedStyle(e).visibility !== "hidden"; };
               const stage = document.querySelector("[data-channels]");
               return {
-                words: (stage?.querySelector("[data-stage]") ?? stage)?.innerText.replace(/\s*\n\s*/g, " | ").slice(0, 420),
+                words: [stage?.querySelector("h1"), stage?.querySelector("[data-channel]")].map((e) => e?.innerText ?? "").join(" | ").replace(/\s*\n\s*/g, " | ").slice(0, 420),
                 wide: document.documentElement.scrollWidth - innerWidth,
                 cut: [...document.querySelectorAll("[data-channels] *")].filter((e) => seen(e) && !e.closest(".sr-only") && !e.children.length && e.textContent.trim() && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== "visible").map((e) => e.textContent.trim().slice(0, 40)),
                 noPicture: [...document.images].filter((i) => seen(i) && i.complete && !i.naturalWidth).map((i) => i.src.slice(0, 90)),

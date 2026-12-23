@@ -7,6 +7,8 @@ import { memo, useCallback, useEffect, useRef } from "react";
 import { Plus } from "lucide-react";
 import { isShow, type Chan, type Person, type Watch } from "@/lib/hub/channels";
 import { names } from "@/lib/hub/words";
+import { NavLink } from "../../nav";
+import { paths } from "../../routes";
 import { openWatching } from "../../watching/sheets";
 import { EASE, Face, sized, useSince } from "./parts";
 import { plainField } from "./stage";
@@ -49,7 +51,6 @@ export function Row({ row, here, finished, i, go, enter, onShelf, onThumb }: { r
     if (k === at.current) return;
     at.current = k;
     go(row[k].id, "thumb");
-    navigator.vibrate?.(4);
   };
   const down = () => {
     if (rest.current) clearTimeout(rest.current);
@@ -63,20 +64,29 @@ export function Row({ row, here, finished, i, go, enter, onShelf, onThumb }: { r
     else go(id, "tap");
   }, []);
   return (
-    <div ref={box} data-row data-your-shows onScroll={onScroll} onTouchStart={down} onTouchEnd={settle} onTouchCancel={settle} onWheel={(e) => Math.abs(e.deltaX) > Math.abs(e.deltaY) && down()} className="mt-1 flex gap-2 overflow-x-auto overscroll-x-contain px-4 pb-3 pt-3 [scrollbar-width:none]">
+    <div ref={box} data-row data-your-shows onScroll={onScroll} onTouchStart={down} onTouchEnd={settle} onTouchCancel={settle} onWheel={(e) => Math.abs(e.deltaX) > Math.abs(e.deltaY) && down()} className="mt-1 flex touch-pan-x touch-pan-y touch-pinch-zoom gap-2 overflow-x-auto overscroll-x-contain px-4 pb-3 pt-3 [scrollbar-width:none]">
       {row.map((c, k) => (
-        <Tile key={c.id} c={c} here={here.get(c.id)} on={k === i} gap={k > 0 && c.theirs && !row[k - 1].theirs} onTile={onTile} />
+        <Tile key={c.id} c={c} here={here.get(c.id)} on={k === i} by={Math.abs(k - i) <= 1} gap={k > 0 && c.theirs && !row[k - 1].theirs} onTile={onTile} />
       ))}
-      {finished.length > 0 && (
-        <button type="button" data-tile="finished" onClick={onShelf} className="nd-press relative ml-3 w-[70px] flex-none text-center">
+      {/* One is that show, with the word for it, and its own page behind it. More are a pile, fanned out so no one of them is the poster its words are under. */}
+      {finished.length === 1 && (
+        <NavLink href={paths.show(finished[0].id)} data-tile="finished" data-finished="1" aria-label={`${finished[0].full}, finished`} className="nd-press ml-3 block w-[70px] flex-none text-center">
+          <span className="relative block h-[98px] overflow-hidden rounded-[4px] bg-card">
+            <Poster w={finished[0]} dim={0.4} />
+          </span>
+          <span className="ch-tag mt-1.5 block whitespace-nowrap font-semibold text-white/80">Finished</span>
+        </NavLink>
+      )}
+      {finished.length > 1 && (
+        <button type="button" data-tile="finished" data-finished={finished.length} onClick={onShelf} aria-label={`${finished.length} finished shows: ${finished.map((w) => w.full).join(", ")}`} className="nd-press ml-3 block w-[112px] flex-none text-center">
           <span className="relative block h-[98px]">
-            {finished.slice(0, 3).map((w, k) => (
-              <span key={w.id} className="absolute inset-x-0 block h-[90px] overflow-hidden rounded-[4px] bg-card shadow-[0_2px_8px_rgba(0,0,0,.6)]" style={{ top: 8 - k * 4, left: k * 4, right: -k * 4, zIndex: 3 - k }}>
-                <Poster w={w} dim={0.6} />
+            {finished.slice(0, 3).map((w, k, all) => (
+              <span key={w.id} className="absolute left-1/2 top-3 block h-[78px] w-[54px] origin-[50%_130%] overflow-hidden rounded-[4px] bg-card shadow-[0_2px_8px_rgba(0,0,0,.65)]" style={{ marginLeft: -27, transform: `rotate(${(k - (all.length - 1) / 2) * 17}deg)` }}>
+                <Poster w={w} dim={0.3} />
               </span>
             ))}
           </span>
-          <span className="ch-tag mt-1.5 block whitespace-nowrap font-semibold text-white/80">{finished.length > 1 ? `${finished.length} finished` : "Finished"}</span>
+          <span className="ch-tag mt-1.5 block whitespace-nowrap font-semibold text-white/80">{finished.length} finished shows</span>
         </button>
       )}
       <button type="button" data-add data-add-show-poster aria-label="Add a show" onClick={() => openWatching({ kind: "add" })} className="nd-press w-[70px] flex-none text-center">
@@ -101,12 +111,17 @@ export function Poster({ w, dim = 0 }: { w: Watch; dim?: number }) {
           {w.name}
         </span>
       )}
+      {w.place && (
+        <span aria-hidden className="absolute inset-x-0 top-0 truncate bg-[rgba(6,8,12,.78)] px-1 pb-0.5 pt-1.5 text-center text-badge font-bold text-white">
+          {w.place}
+        </span>
+      )}
       <span aria-hidden className="ch-t absolute inset-0 bg-[#0a0d13]" style={{ opacity: dim, transition: "opacity .3s ease" }} />
     </>
   );
 }
 
-const Tile = memo(function Tile({ c, here, on, gap, onTile }: { c: Chan; here?: Person[]; on: boolean; gap: boolean; onTile: (id: string) => void }) {
+const Tile = memo(function Tile({ c, here, on, by, gap, onTile }: { c: Chan; here?: Person[]; on: boolean; /** On, or beside it: a thumb can move it, so it's on layers of its own (all of the row's were a third of the page's, sorted again each frame). */ by: boolean; gap: boolean; onTile: (id: string) => void }) {
   const { step, arrived, from } = useSince();
   const w = isShow(c) ? c.w : null;
   const was = c.hot && w ? from(c.hot.p.id, w.id) : null;
@@ -132,9 +147,11 @@ const Tile = memo(function Tile({ c, here, on, gap, onTile }: { c: Chan; here?: 
         // eslint-disable-next-line @next/next/no-img-element -- the poster's smallest file, as its light
         <img src={sized(w.poster, 92)} alt="" aria-hidden draggable={false} className="absolute inset-x-0 top-3 -z-10 h-[100px] w-full scale-x-110 object-cover opacity-90 blur-[13px] brightness-150 saturate-[1.9]" />
       )}
-      <span className="ch-t relative block h-[98px] overflow-hidden rounded-[4px] bg-card" style={{ transform: on ? "translateY(-7px)" : "none", transition: `transform .3s ${EASE}` }}>
-        {isShow(c) ? <Poster w={c.w} dim={c.lit || on ? 0 : 0.52} /> : <SportPoster c={c} dim={c.lit || on ? 0 : 0.52} />}
-        <span aria-hidden className={`ch-t absolute inset-x-0 top-0 h-[3px] bg-white ${on ? "" : "opacity-0"}`} style={{ transition: "opacity .2s" }} />
+      {/* Up and lit as its channel comes to the middle, by as much as it has (turn.ts). */}
+      <span data-part="body" data-of={c.id} className={`relative block h-[98px] overflow-hidden rounded-[4px] bg-card ${by ? "will-change-transform" : ""}`}>
+        {isShow(c) ? <Poster w={c.w} /> : <SportPoster c={c} dim={0} />}
+        <span aria-hidden data-part="dim" data-of={c.id} className={`absolute inset-0 bg-[#0a0d13] ${by ? "will-change-[opacity]" : ""}`} />
+        <span aria-hidden data-part="edge" data-of={c.id} className={`absolute inset-x-0 top-0 h-[3px] bg-white ${by ? "will-change-[opacity]" : ""}`} />
         {w && arrived(w.id) && <span aria-hidden className="ch-t absolute inset-0 bg-white" style={{ opacity: step ? 0 : 0.4, transition: "opacity .45s ease" }} />}
       </span>
       {(due || c.live) && !(due && on) && (

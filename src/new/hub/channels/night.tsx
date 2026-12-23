@@ -29,10 +29,10 @@ function known(season: string, n: number): boolean | null {
 }
 
 /** Whether Reddit talked about it that night; null while that isn't known. Asked for a moment after the channel's up, never in its way. */
-export function useNight(season: string | null, n: number | null): boolean | null {
+export function useNight(season: string | null, n: number | null, on: boolean): boolean | null {
   const [was] = useState(() => (season && n && typeof window !== "undefined" ? known(season, n) : null));
   const [asked, setAsked] = useState(false);
-  const want = !!season && !!n && was == null;
+  const want = on && !!season && !!n && was == null;
   useEffect(() => {
     if (!want) return;
     const t = setTimeout(() => setAsked(true), 1200);

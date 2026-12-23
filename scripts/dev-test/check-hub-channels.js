@@ -7,6 +7,8 @@
 //   row           a tap tunes; the lit poster's second tap goes in; back from the show lands on the channel it was left by, the row as it was
 //   thumb         a finger slid along the row (real touches, the CPU slowed 4 times): the channels it tunes through, how many frames came late
 //                 and that nothing but transforms and opacity moved
+//   swipe         a thumb across the page above the row (real touches): each part at its own speed, on, back, caught, one a flick, the ends, the
+//                 phone's own edges, up and down, nothing under it tapped; a poster, the arrow keys, less motion, and the lean once a phone
 //   in front      the person cut out of the picture stands in front of the name: whole letters in sight, never without what's behind them; a crowd,
 //                 a name on two lines, the desk's switch, another picture since, and pictures that don't come: the name in front
 //   twice         a double tap on the row or the bar does one thing
@@ -32,7 +34,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
-const { open, BASE } = require("./browser");
+const { finger, onScreen, open, BASE } = require("./browser");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
@@ -54,6 +56,7 @@ const shot = async (page, name) => SHOTS && (fs.mkdirSync(SHOTS, { recursive: tr
 
 async function phone(who, o = {}) {
   const b = await open({ user: `zt_hi_${who}`, pass: "zt-pass-12345", width: 390, height: 844, motion: "on", keep: true, ...o });
+  onScreen(b.page);
   if (o.clock !== false) await b.page.clock.setFixedTime(Date.parse(clock.at) + (Date.now() - clock.set));
   b.page.on("pageerror", (e) => check(false, "no page error", String(e).slice(0, 200)));
   return b;
@@ -88,7 +91,7 @@ const PARTS = {
       await page.locator("[data-channels]").waitFor({ timeout: 2900 }).catch(() => {});
       const there = Date.now() - t;
       check(there < 2900 && (await page.locator("[data-channels]").count()) === 1, `the page from the phone, every read 3 s away (${there} ms on this server)`);
-      const places = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-says],[data-where],[data-act],[data-living],[data-row]")].map((e) => [Object.keys(e.dataset)[0] + e.textContent.slice(0, 30), Math.round(e.getBoundingClientRect().top * 2) / 2])));
+      const places = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-says],[data-where],[data-act],[data-living],[data-row]")].filter((e) => !e.closest("[data-beside]")).map((e) => [Object.keys(e.dataset)[0] + e.textContent.slice(0, 30), Math.round(e.getBoundingClientRect().top * 2) / 2])));
       const before = await places();
       await shot(page, "kept");
       await page.waitForTimeout(5500);
@@ -219,6 +222,154 @@ const PARTS = {
       const long = events.filter((e) => /RunTask/.test(e.name) && e.dur > 50_000).map((e) => Math.round(e.dur / 1000)).sort((a, b) => b - a);
       const layout = events.filter((e) => e.name === "Layout").reduce((t, e) => t + (e.dur || 0), 0) / 1000;
       console.log(`      at a ${arg("cpu", "4")}x slower CPU: ${gaps.length} frames, half within ${Math.round(gaps[gaps.length >> 1])} ms, 19 in 20 within ${Math.round(gaps[Math.floor(gaps.length * 0.95)])} ms, the longest ${Math.round(gaps.at(-1))} ms; tasks over 50 ms: ${long.length ? long.join(", ") : "none"}; layout ${Math.round(layout)} ms of ${Math.round(busy)} ms of work (no graphics card in a headless browser: a phone's own draws the pictures and their blur)`);
+    } finally {
+      await close();
+    }
+  },
+
+  swipe: async () => {
+    const { page, close } = await phone("alex");
+    try {
+      await home(page);
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      await page.waitForTimeout(1200);
+      const f = await finger(page);
+      const row = await order(page);
+      const on = () => channel(page);
+      const rested = async () => {
+        await page.waitForFunction(() => !("turning" in document.querySelector("[data-stage]").dataset), null, { timeout: 8000, polling: 60 });
+        await page.waitForTimeout(250);
+      };
+      const flick = async (from, to, ms = 90) => (await f.drag([from, 320], [to, 326], { ms, steps: 6 }), await rested());
+      /** Where the parts of one stand, px off their place, and how much of them is there. */
+      const stands = (id) => page.evaluate((id) => Object.fromEntries([...document.querySelectorAll(`[data-stage] [data-part][data-of="${id}"]`)].map((e) => [e.dataset.part, [Math.round(new DOMMatrix(getComputedStyle(e).transform).m41), Number(getComputedStyle(e).opacity)]])), id);
+      check((await on()) === row[0], "it opens on the first");
+
+      // Under the thumb.
+      await f.drag([340, 320], [180, 326], { ms: 400, steps: 20, keep: true });
+      await page.waitForTimeout(80);
+      const [a, b] = [await stands(row[0]), await stands(row[1])];
+      check(a.name[0] < -120 && a.name[0] > -165 && (!a.near || a.near[0] < a.name[0]) && (!a.far || Math.abs(a.far[0]) < 45), "the name goes with the thumb, the person ahead of it, what's behind them hardly at all", a);
+      check(b.words[1] > 0.3 && a.words[1] > 0.3 && Math.abs(b.words[0] - a.words[0] - 390) < 3, "the next one's words come in beside this one's: something to read all the way", [a.words, b.words]);
+      check((await on()) === row[0], "and nothing's the next one's until it has turned");
+      await shot(page, "swipe-half");
+      await f.up();
+      await rested();
+      check((await on()) === row[0], "let go short of half way, slowly: it goes back", await on());
+
+      await f.drag([340, 320], [90, 326], { ms: 500, steps: 20, hold: 150 });
+      await rested();
+      check((await on()) === row[1], "past half way: on to the next", await on());
+      const words = await page.locator("[data-stage] > [role=status]").innerText();
+      check(words.length > 4, "and a screen reader's told which", words);
+      const lit = await page.evaluate(() => {
+        const t = document.querySelector("[data-tile][aria-current]");
+        const r = t.getBoundingClientRect();
+        return [t.dataset.tile, r.left >= 0 && r.right <= innerWidth, Number(getComputedStyle(t.querySelector("[data-part=edge]")).opacity)];
+      });
+      check(lit[0] === row[1] && lit[1] && lit[2] === 1, "the row's lit poster went with it, whole in sight", lit);
+
+      await flick(100, 220);
+      check((await on()) === row[0], "a short flick the other way: back to the one before", await on());
+      await flick(360, 30, 70);
+      check((await on()) === row[1], "the hardest flick crosses one show, never two", await on());
+
+      // Caught on its way.
+      await f.drag([300, 320], [150, 326], { ms: 90, steps: 6 });
+      await page.waitForTimeout(70);
+      await f.down(200, 320);
+      const held = await stands(row[1]);
+      await page.waitForTimeout(160);
+      const later = await stands(row[1]);
+      check(Math.abs(held.name[0] - later.name[0]) < 2, "a finger on it on the way: it stops there", [held.name, later.name]);
+      await f.up();
+      await rested();
+      check([row[1], row[2]].includes(await on()), "and let go, it comes to rest on one of the two", await on());
+      for (let k = 0; k < 4 && (await on()) !== row[1]; k++) await flick(100, 280);
+      await f.drag([300, 320], [150, 326], { ms: 80, steps: 6 });
+      await page.waitForTimeout(140);
+      await flick(300, 150, 80);
+      check((await on()) === row[3], "two quick flicks: two shows", [await on(), row]);
+
+      // The ends, the phone's own edges, the page's own way.
+      for (let k = 0; k < 6 && (await on()) !== row[0]; k++) await flick(80, 280);
+      check((await on()) === row[0], "back along to the first", await on());
+      await f.drag([60, 320], [330, 326], { ms: 300, steps: 14, keep: true });
+      await page.waitForTimeout(60);
+      const end = await stands(row[0]);
+      check(end.name[0] > 8 && end.name[0] < 64, "before the first there's nothing: it gives a little", end.name);
+      await f.up();
+      await rested();
+      check((await on()) === row[0] && (await stands(row[0])).name[0] === 0, "and comes back");
+      await flick(386, 120, 150);
+      check((await on()) === row[0], "from the screen's own edge it's the phone's Back, not a turn");
+      await f.drag([200, 560], [204, 260], { ms: 250, steps: 14 });
+      await page.waitForTimeout(900);
+      const down = await page.evaluate(() => scrollY);
+      check((await on()) === row[0] && down > 60, "up and down is the page", down);
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.waitForTimeout(300);
+
+      // What's under the thumb isn't tapped.
+      const bar = await page.locator("[data-act]").first().boundingBox();
+      await f.drag([bar.x + 260, bar.y + 30], [bar.x + 60, bar.y + 34], { ms: 120, steps: 8 });
+      await rested();
+      check(/\/home/.test(page.url()) && (await on()) === row[1], "a swipe that begins on the bar turns the show, and isn't a tap on it", page.url());
+
+      // A poster further along, the keys, and a team's own channel.
+      await page.locator(`[data-tile="${row[3]}"]`).tap();
+      await page.waitForTimeout(140);
+      const mid = await stands(row[1]);
+      check(mid.name[0] < -4 && mid.name[0] >= -390, "a tap on a poster further along makes the same journey", mid.name);
+      await rested();
+      check((await on()) === row[3], "and gets there");
+      await page.keyboard.press("ArrowLeft");
+      await rested();
+      check((await on()) === row[2], "the arrow keys go one at a time");
+      const sport = await page.evaluate((ids) => [...document.querySelectorAll("[data-tile]")].findIndex((t) => t.dataset.tile !== "finished" && !ids.includes(t.dataset.tile)), Object.values(ids));
+      if (sport > 0) {
+        await page.locator("[data-tile]").nth(sport - 1).evaluate((e) => e.click());
+        await rested();
+        await flick(320, 90, 150);
+        check((await on()) === row[sport], "a team's channel is swiped to like any other", await on());
+        await shot(page, "swipe-sport");
+      }
+      const wide = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+      check(wide[0] <= wide[1], "what waits beside the page makes it no wider", wide);
+      check(await page.evaluate(() => [...document.querySelectorAll("[data-beside]")].every((e) => e.inert && e.getAttribute("aria-hidden") === "true" && Number(e.style.opacity) === 0)), "and is out of reach and out of sight");
+
+      // Less motion: a short fade, nothing slid.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const was = await on();
+      await f.drag([80, 320], [280, 326], { ms: 150, steps: 8, keep: true });
+      check((await stands(was)).name[0] === 0, "asked for less motion, nothing goes with the thumb");
+      await f.up();
+      await page.waitForTimeout(500);
+      check((await on()) === row[row.indexOf(was) - 1], "and it still turns", await on());
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+
+      // Once a phone, the next one leans in.
+      await page.context().clearCookies({ name: "gys_tour" });
+      await page.evaluate(() => localStorage.removeItem("gys.hub-lean"));
+      const leans = async () => {
+        await home(page);
+        let far = 0;
+        for (let k = 0; k < 45; k++) {
+          far = Math.min(
+            far,
+            await page.evaluate(() => {
+              const c = document.querySelector("[data-channel]");
+              return c ? new DOMMatrix(getComputedStyle(c).transform).m41 : 0;
+            })
+          );
+          await page.waitForTimeout(80);
+        }
+        return Math.round(far);
+      };
+      const once = await leans();
+      check(once < -30 && once > -60, "the first time, the next show leans in and goes back", once);
+      const twice = await leans();
+      check(twice === 0, "once", twice);
     } finally {
       await close();
     }

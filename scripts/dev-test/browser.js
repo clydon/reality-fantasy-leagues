@@ -259,4 +259,12 @@ async function openFold(page, id) {
   await page.waitForFunction((i) => document.querySelector(`[data-fold="${i}"]`)?.getAttribute("data-open") === "open", id, { timeout: 5000 });
 }
 
-module.exports = { open, api, launch, BASE, openFold, finger };
+/** Channels draws the show either side of the one on screen as well (hub/channels/channels.tsx `data-beside`): what's looked for on this page by a
+ *  mark of its own (`[data-act]`, `[data-where] …`) is the one on screen's. */
+function onScreen(page) {
+  const all = page.locator.bind(page);
+  page.locator = (sel, o) => all(typeof sel === "string" ? sel.replace(/^((?:\[data-[^\]]+\])+)(?=$|[ :,>])/, "$1:not([data-beside] *)") : sel, o);
+  return page;
+}
+
+module.exports = { onScreen, open, api, launch, BASE, openFold, finger };

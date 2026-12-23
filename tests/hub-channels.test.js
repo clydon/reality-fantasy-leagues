@@ -116,6 +116,27 @@ test("the bar says what else is due here, and when it locks once that's close", 
   assert.equal(the(make({ shows: [s], moves: [lineup({ deadline: at(0, 20, 10) })] }), "s").act.line, "Lineup League, locks in 40 minutes");
 });
 
+test("one word for each way a show of mine can stand, on its poster and in its line", () => {
+  const says = (o) => ((c) => [c.head, c.tag])(the(make({ shows: [show("s", o)] }), "s"));
+  assert.deepEqual(says({ seenThrough: 4 }), ["3 episodes to watch", "3 to watch"]);
+  assert.deepEqual(says({ seenThrough: 0 }), ["7 episodes to watch", "7 to watch"]);
+  assert.equal(says({ seenThrough: 6 })[1], "1 to watch");
+  assert.deepEqual(says({}), ["You’re up to date", "Sun 8 PM"], "more to come, and when");
+  assert.deepEqual(says({ upNext: null, episodeCount: null }), ["You’re up to date", "Up to date"], "more to come, nobody knows when");
+  assert.deepEqual(says({ ...over, games: [game()], finishedAt: at(-2) }), ["You finished it", "Finished"], "the last one's out, and I've seen it");
+  assert.deepEqual(says({ status: "airing", upNext: null, latestAired: 13, seenThrough: 13, games: [game()], finishedAt: at(-2) }), ["You finished it", "Finished"], "whatever its listing still says");
+});
+
+test("something else first, and there's one to watch: it's said under the bar, with I've seen it", () => {
+  const h = (o, m = {}) => make({ shows: [show("s", { latestAired: 8, games: [game()], ...o })], moves: [lineup({ deadline: at(0, 22), ...m })], people: [member("casey", { s: 8 }, { s: at(0, 19) })] });
+  const c = the(h({}), "s");
+  assert.deepEqual([c.act.kind, c.also.title, c.also.line], ["move", "Watch Episode 8", "Casey has seen it"]);
+  assert.match(c.also.seen, /page=reveal&ep=8$/, "a show I play: its reveal, which asks first");
+  assert.equal(lineOf(h({}), c).kind, "watch");
+  assert.equal(the(h({ seenThrough: 8 }), "s").also, null, "nothing to watch");
+  assert.equal(the(make({ shows: [show("s", { latestAired: 8 })] }), "s").also, null, "the bar has it");
+});
+
 test("a finished season goes to the shelf once everyone's through it, and comes back when someone starts it", () => {
   const s = show("s", over);
   assert.deepEqual(make({ shows: [s], people: [member("casey", { s: 13 })] }).finished.map((w) => w.id), ["s"]);
@@ -137,7 +158,7 @@ test("someone with no spoiler protection is never behind; a talk show is only ev
   assert.equal(the(make({ shows: [show("s", { seenThrough: null })] }), "s").act, null);
   const talk = the(make({ shows: [show("t", { seenThrough: 10, latestAired: 50, show: { kind: "talk" } })] }), "t");
   assert.equal(talk.act.n, 50);
-  assert.equal(talk.tag, "Ep 50 out");
+  assert.equal(talk.tag, "1 to watch");
 });
 
 test("a show I play and don't follow is still mine", () => {
@@ -325,10 +346,10 @@ test("two seasons of one show are told apart; a finished one a friend has just f
   const h = make({ shows: [t("t5", 5), t("t3", 3, { seenThrough: 4 }), show("other")] });
   assert.deepEqual(h.watches.map((w) => w.name), ["The Traitors 5", "The Traitors 3", "other"]);
   const au = make({ shows: [t("us", 5), show("au", { seasonNumber: 3, show: { name: "The Traitors", country: "AU" } })] });
-  assert.deepEqual(au.watches.map((w) => [w.name, w.full]), [["The Traitors", "The Traitors 5"], ["The Traitors Australia", "The Traitors Australia 3"]]);
+  assert.deepEqual(au.watches.map((w) => [w.name, w.full, w.place]), [["The Traitors", "The Traitors 5", null], ["The Traitors Australia", "The Traitors Australia 3", "Australia"]]);
   assert.equal(the(make({ couchShows: [show("s", over)], people: [member("casey", { s: 4 })] }), "s").tag, "All 13 out");
   const done = make({ shows: [show("s", over)], people: [member("casey", { s: 13 }, { s: at(0, 19) })] });
-  assert.equal(the(done, "s").tag, "Casey’s done");
+  assert.equal(the(done, "s").tag, "Finished", "how it stands for me: that Casey has just finished it is their face on it");
   // Last week's finale, one behind: only finishing it. Weeks after, the season's back; a long name's left to its face.
   const late = (id, out) => the(make({ shows: [show("s", { ...over, latestAt: out })], people: [member(id, { s: 12 }, { s: at(0, 19) })] }), "s");
   assert.deepEqual([late("casey", at(-3)).head, late("casey", at(-3)).tag], ["You finished it", "Finished"]);

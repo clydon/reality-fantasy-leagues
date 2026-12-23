@@ -25,7 +25,7 @@ const fs = require("fs");
 const path = require("path");
 const { execFileSync } = require("child_process");
 const { Pool } = require("pg");
-const { open, BASE } = require("./browser");
+const { onScreen, open, BASE } = require("./browser");
 const { AHEAD } = require("./espn-at");
 const { watch } = require("./first-visit");
 
@@ -59,6 +59,7 @@ async function stage(name) {
 /** A phone, its clock the world's and running; what it asked of sport, and every answer it got. */
 async function phone(who, o = {}) {
   const b = await open({ user: `zt_hi_${who}`, pass: "zt-pass-12345", width: 390, height: 844, motion: "on", keep: true, ...o });
+  onScreen(b.page);
   await b.page.clock.install({ time: Date.parse(clock.at) + (Date.now() - clock.set) });
   await b.page.clock.resume();
   b.asked = [];
@@ -80,7 +81,7 @@ const channel = (page) => page.locator("[data-channel]").getAttribute("data-chan
 const tile = (page) => page.locator('[data-tile^="team:"]');
 /** Every word of the page, and every label a screen reader has. */
 /** (But for how I stand in my own games, whose places read like downs.) */
-const words = (page) => page.locator("[data-channels]").evaluate((e) => [e.innerText.replace(e.querySelector("[data-my-games]")?.innerText ?? "\0", ""), ...[...e.querySelectorAll("[aria-label],[alt],[title]")].map((x) => `${x.getAttribute("aria-label") ?? ""} ${x.getAttribute("alt") ?? ""} ${x.getAttribute("title") ?? ""}`), ...[...e.querySelectorAll(".sr-only")].map((x) => x.textContent)].join("\n"));
+const words = (page) => page.locator("[data-channels]").evaluate((e) => [[...e.querySelectorAll("[data-beside]")].reduce((t, x) => t.replace(x.innerText, ""), e.innerText).replace(e.querySelector("[data-my-games]")?.innerText ?? "\0", ""), ...[...e.querySelectorAll("[aria-label],[alt],[title]")].filter((x) => !x.closest("[data-beside]")).map((x) => `${x.getAttribute("aria-label") ?? ""} ${x.getAttribute("alt") ?? ""} ${x.getAttribute("title") ?? ""}`), ...[...e.querySelectorAll(".sr-only")].map((x) => x.textContent)].join("\n"));
 const NE = "team:football/nfl:17";
 
 const PARTS = {
@@ -193,7 +194,7 @@ const PARTS = {
       await b.page.goto(`${BASE}/home`, { waitUntil: "commit" });
       const there = await b.page.locator("[data-channels]").waitFor({ timeout: 2900 }).then(() => true, () => false);
       check(there && (await channel(b.page)) === NE, "every read 3 s away: the page, on the game");
-      const places = () => b.page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-says],[data-act],[data-living],[data-row],[data-tile],[data-show-score],[data-leagues]")].map((e) => [Object.keys(e.dataset)[0] + e.textContent.slice(0, 40), Math.round(e.getBoundingClientRect().top * 2) / 2])));
+      const places = () => b.page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-says],[data-act],[data-living],[data-row],[data-tile],[data-show-score],[data-leagues]")].filter((e) => !e.closest("[data-beside]")).map((e) => [Object.keys(e.dataset)[0] + e.textContent.slice(0, 40), Math.round(e.getBoundingClientRect().top * 2) / 2])));
       const before = await places();
       await b.page.waitForTimeout(5500);
       const after = await places();
