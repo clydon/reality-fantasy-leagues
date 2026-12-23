@@ -83,9 +83,17 @@ Thien An Nguyen on the desk. [M · redesign]
 in the walk wanted exactly those. Needs a kind per notification in push-core and `notification_prefs`, and a shape that doesn't turn four rows
 into fourteen. [M · notifications, a design first]
 
-**683. Your record, for someone who loves numbers** (the same round). It has what's counted today: seasons, places, points, you against each
-friend, Couch points. Asked for and not counted across games: points by season, average finish, your best night, how often a pick is right,
-what you've watched, sports games by themselves. [M · a new read, then the page]
+**683. Your record, for someone who loves numbers** (the same round; the next thing worth doing on that page). The data lover came for these and
+left without them.
+- **Counted today, and shown:** wins, best finish, each game with your place, how many played and your points, your record against each friend,
+  Couch points by where they came from, predictions you got right, bingo lines (couch-hub.ts CouchHub `games`, `you`, `rankings`).
+- **Counted, not shown across games:** average finish and points by season. Both can be worked out from `games` as the page has it, once it's
+  settled how a place out of 2 weighs against one out of 8.
+- **Not counted anywhere across games:** your best and worst nights (each game knows its own episodes, nothing adds them up), how often a pick is
+  right (`you.called` counts the right ones; the wrong ones aren't kept beside it), and what you've watched.
+- **Sports on their own:** a sport's games sit among the shows' with nothing to tell them apart but the name. The page needs them split first,
+  then wins and losses by league.
+- Every number stops at where you've watched, as the page does now, or a season average gives a result away. [M · a read across games, then the page]
 
 **684. One door: small things left** (the same round):
 - Holding a finger on a show's poster doesn't open its options. Both walkers half expected it. [S]
@@ -103,8 +111,10 @@ column in a later release than the one that stops reading it, after a backup. [S
 
 **687. Dev checks that stop on earlier redesigns** (found 2026-12-23, none by this round): check-new-watching.js at `[data-couch-watching]`,
 check-new-shell.js at `[data-poster]`, check-new-hub.js's grow part (`[data-grow]`) and "five episodes", check-new-couches.js at
-`[data-foot-join]` and its two Recent changes lines; redesign-map-walk.js's route u and story-settings.js still tap the gear. Each is a selector
-gone from the app, not a fault. With 665. [S each · tooling]
+`[data-foot-join]` and its two Recent changes lines; and, the same lines failing on the commit this round began from (43f750d68):
+check-new-draft.js (Backstage's Start the draft jobs), check-new-backstage.js (the quick job, Games you run), check-new-plans.js (six),
+check-sports-couch.js (six), check-episode-lock.js (Include Episode 6), check-face-first-paint.js (its game page, six), check-sheet-back.js (one); redesign-map-walk.js's route u and story-settings.js still tap the gear. Most are a selector
+gone from the app; none has been looked into. With 665. [S each · tooling]
 
 **673. Results looked up by themselves: what it noticed and left** (2026-12-22; src/lib/server/watched-results.ts):
 - **An answer that couldn't tell counts as one that says it didn't happen.** Each full answer speaks for everyone it was asked about, and a
