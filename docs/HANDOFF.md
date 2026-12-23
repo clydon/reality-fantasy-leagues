@@ -375,7 +375,9 @@ Newest first. The plan or archive section named holds the detail.
   merged or released. **Next:** the user's order for BACKLOG 700 to 709.
 - **Somebody partway through a season** (2026-12-23, the same branch over the persona pass, each part its own commits: 700 first, then 701): the yellow button is Watch Episode 8 or the move due before it, never the results
   ([partway-spec.md](design-round/partway-spec.md); one part for it, `src/new/show/next-watch.tsx`), and the reveal has "Your night" ([your-night-spec.md](design-round/your-night-spec.md); its words `src/lib/game/your-night.ts`). No migration; CARDS_FORMAT stays
-  37 (nothing kept changed). The story: https://claude.ai/artifact/Ben6GXnpjVvfy5vnc9BjDz. **Next:** the user's look, then the merge.
+  37 (nothing kept changed). The story: https://claude.ai/artifact/Ben6GXnpjVvfy5vnc9BjDz. Checks: tsc and lint (`src`) clean, 4,284 unit tests on a migrated copy; `check-your-night` (new), `check-own-pace`, `check-step-through`,
+  `check-strip-settle`, `check-reveal-wait`, `check-reveal-linked`, `check-reveal-first-link`, `check-new-reveal`, `check-end-slides` and `check-final-results` pass. Fail on something else: `check-reveal-asks` (as before, 681), `check-new-show`, `check-new-hub`,
+  `check-gif-reactions` (one row and a screenshot that timed out), `check-keep-up` (a saved toast) and `check-new-tour` (the copy's real Saturday Night Live). No long checks: nothing here scores a game. **Next:** the user's look, then the merge.
 - **Release 5, joined with everything since** (2026-12-23, branch `release-5`, folder rfl-nba): the redesign's part 21, a sport's auction (291759dd8); the sports redesign's live test of two real games (8bf54aa04); and
   release-4.1, with GitHub's master, Channels, catching up, results looked up by themselves, the calls' odds and Play alone (24bafe3bd). The reveal is one story of several episodes with every kind of game's slide in it
   (`check-run-slides.js`). What git joined by itself and wrongly is in the merges' messages and 20ff28d35. CARDS_FORMAT 36; migrations 0488, 0496 and 0497; kept reads: home, games, a game, others' games, the sports week and
