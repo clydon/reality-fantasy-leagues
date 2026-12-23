@@ -55,13 +55,15 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
   const games = useGamesOn(member ? couchId : null, useNow(false));
   const you = !!home && member?.userId === home.user.id;
   const youShare = home?.user.shareWhere !== false;
-  const { shows, leagues } = home && couch && member ? personSheet(personShows(home, couch, member.userId, on?.now ?? [], youShare), member.userId, follows.data, games) : NOBODY;
+  // Somebody who shares nothing (Who sees what I watch, off) has a sheet that says nothing, the teams they follow included.
+  const open = you || (member?.watching.length ?? 0) > 0;
+  const { shows, leagues } = home && couch && member ? personSheet(personShows(home, couch, member.userId, on?.now ?? [], youShare), member.userId, open ? follows.data : undefined, open ? games : []) : NOBODY;
   const names = useLeagueNames(leagues.map((l) => l.league));
   const artQ = useLeagueArt(couchId, leagues.length > 0);
   const list = shows.length + leagues.length;
   const seen = leagues.filter((l) => !l.private).map((l) => names[l.league]);
   // What they follow, or a league's name, is still on its way (Home has them already, nearly always): nothing's said to be missing till it's here.
-  const coming = (!follows.data && follows.fetchStatus === "fetching") || seen.includes(null);
+  const coming = (open && !follows.data && follows.fetchStatus === "fetching") || seen.includes(null);
   const count = seen.includes(null) ? "" : countWords(shows.filter((p) => !p.private).length, seen as string[]);
   const name = member?.name ?? "";
   const league = (l: PersonLeague) => (
