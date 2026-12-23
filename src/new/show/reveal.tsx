@@ -895,6 +895,7 @@ export function PaceRevealScreen({ show, reveals, night = null, end, onClose }: 
           season={show.header?.seasonNumber ?? null}
           n={reveals[0].episode}
           r={paceBeats(reveals, night)}
+          airAt={night?.airAt ?? null}
           endings={endingsOf(play, Math.max(...reveals.map((x) => x.episode)))}
           podiums={podiumsOf(play, Math.max(...reveals.map((x) => x.episode)), endWords(show))}
           error={null}
@@ -974,7 +975,9 @@ function Kicker({ children }: { children: ReactNode }) {
 
 /** Every game an episode's reveal covers, once each, in the order its beats play. */
 export function gamesIn(r: SeasonReveal): string[] {
-  const names = [r.lineup?.gameName, ...r.games.map((g) => g.gameName), ...r.predictions.map((g) => g.gameName), r.table?.gameName];
+  // A slide a game is the whole list, in its own order (Bingo and a second lineup game were left off).
+  const slides = (r.slides ?? []).map((x) => x.table?.gameName ?? x.game?.gameName ?? x.lineup?.gameName);
+  const names = [...(slides.length && slides.every(Boolean) ? slides : [r.lineup?.gameName, ...r.games.map((g) => g.gameName)]), ...r.predictions.map((g) => g.gameName), r.table?.gameName];
   return [...new Set(names.filter((x): x is string => !!x))];
 }
 

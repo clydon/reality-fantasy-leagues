@@ -1298,7 +1298,8 @@ export function teamNightWords(
   const score = part.match?.score ? `You ${num(part.match.score.you)}, ${part.match.score.vs} ${num(part.match.score.them)}` : part.match?.record;
   if (part.match) return { head: lower(part.match.words).replace(/ by ([\d.]+)$/, (_, d) => ` by ${d} ${d === "1" ? "point" : "points"}`), body: [cap(change), score].filter(Boolean).join(" · ") };
   const scored = me.after.total - me.before.total;
-  const night = scored === 0 ? `No ${amountOf(2, unitOf(t.unit)).replace(/^2 /, "")}` : `${scored < 0 ? "−" : "+"}${amountOf(Math.abs(Math.round(scored * 10) / 10), unitOf(t.unit))}`;
+  // A bank or a portfolio's number is its own unit, so there's no word to have none of ("No 2", "No $2").
+  const night = scored === 0 ? (["bank", "worth"].includes(unitOf(t.unit) ?? "") ? "No change" : `No ${amountOf(2, unitOf(t.unit)).replace(/^2 /, "")}`) : `${scored < 0 ? "−" : "+"}${amountOf(Math.abs(Math.round(scored * 10) / 10), unitOf(t.unit))}`;
   const cut = extra.cut?.names.length ? `${andNames(extra.cut.names)} ${extra.cut.names.length > 1 ? "were" : "was"} cut` : null;
   // One of yours going home, in the pools' words ("Carter went home"), never "you lost Carter" beside head to head's "you lost to".
   const gone = extra.gone ?? (!part.game?.streak ? (part.game?.faces ?? []).filter((f) => f.fate === "out").map((f) => calledOf(f)) : []);
