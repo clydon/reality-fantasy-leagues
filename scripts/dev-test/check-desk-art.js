@@ -11,6 +11,7 @@
 //      header, the catalog, classic's own only for its own poster), a new image starting unframed, classic's colour kept.
 //   5. TMDB, on its own: a link goes, the finder's pick comes; refused when it's on its own already. Choose one from TMDB
 //      (the header's backdrops, a season's poster), held by hand. Undo, refused once something's changed since.
+//      The person in front of the name (0499): told only of the picture they were cut from, switched off and back, Undo; taken down with the art.
 //   6. No art or photos: everything down (found photos too), every reader empty; Undo brings the art back and looks again.
 //      Find art and photos again: a line in History.
 //   7. Screens at --width: the show's About row; the art page (both frames' crops, Where it's from, Framing, Cast photos to
@@ -309,6 +310,25 @@ const REAL_SHOWS = `SELECT md5(string_agg(s.id || s.name || coalesce(s.art_url, 
     r = await undo(headerLinkId);
     check(r.status === 409, "an old Undo stays refused", String(r.status));
 
+    // ---- the person in front of its name ----
+    const stand = async (of) => {
+      await pool.query("UPDATE shows SET cut = $2::jsonb WHERE id = $1", [ids.isle, JSON.stringify({ of, v: "zt1", x: 0.5, top: 0.12, crowd: false, cover: 0.1 })]);
+      await pool.query("INSERT INTO show_cuts (show_id, v, near, far) VALUES ($1, 'zt1', $2, $2) ON CONFLICT (show_id) DO NOTHING", [ids.isle, Buffer.from("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==", "base64")]);
+    };
+    check((await header()).cut === undefined && (await get()).art.cut === null, "nobody cut out of its header yet: none told");
+    r = await art({ cut: false });
+    check(r.status === 409, "nor switched", JSON.stringify(r.body));
+    await stand(sr.backdrop_url);
+    check((await header()).cut?.v === "zt1" && (await get()).art.cut?.off === false, "cut out of it: told", JSON.stringify((await header()).cut));
+    r = await art({ cut: false });
+    const cutId = r.body.changeId;
+    check(r.status === 200 && r.body.text === "The name is in front, whole" && (await header()).cut === undefined && r.body.art.cut.off === true, "switched off: no phone's told, and the desk says it's off", JSON.stringify(r.body.art?.cut));
+    r = await undo(cutId);
+    check(r.status === 200 && (await header()).cut?.v === "zt1", "Undo: they stand there again", JSON.stringify(r.body));
+    await stand(`${sr.backdrop_url}?another`);
+    check((await header()).cut === undefined && (await get()).art.cut === null, "cut out of another picture: none told");
+    await stand(sr.backdrop_url);
+
     // ---- 6. No art or photos, Undo, Find again ----
     tmdb.cast = ["Zed Vee", "Zoe Vale", "Zack Vo"];
     r = await art({ off: true });
@@ -329,6 +349,7 @@ const REAL_SHOWS = `SELECT md5(string_agg(s.id || s.name || coalesce(s.art_url, 
     r = await art({ off: true });
     r = await art({ off: false });
     sr = await row();
+    check((await pool.query("SELECT (SELECT cut FROM shows WHERE id = $1) IS NULL AND NOT EXISTS (SELECT 1 FROM show_cuts WHERE show_id = $1) AS gone", [ids.isle])).rows[0].gone, "whoever was cut out of it went with it");
     check(r.status === 200 && !sr.art_off && sr.backdrop_url === `${IMG}/w1280/zt-da-back-1.jpg` && sr.art_url === `${IMG}/w500/zt-da-poster-1.jpg`, "off, then back on: the finder's art again", JSON.stringify([sr.backdrop_url, sr.art_url]));
     r = await art({ off: false });
     check(r.status === 409, "on when it's on: refused", String(r.status));
@@ -388,6 +409,15 @@ const REAL_SHOWS = `SELECT md5(string_agg(s.id || s.name || coalesce(s.art_url, 
     await pg.locator("[data-desk-art]").waitFor({ timeout: 30000 });
     check(pg.url().endsWith(`/desk/show/${ids.isle}/art`), "it opens the show's Art and photos page", pg.url());
     await pg.waitForFunction(() => [...document.querySelectorAll("[data-crops] img")].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 15000 }).catch(() => {});
+    await stand((await row()).backdrop_url);
+    await pg.reload();
+    await pg.locator("[data-art-front='on']").waitFor({ timeout: 30000 });
+    const switched = pg.locator("[data-switch='art-front']");
+    await switched.click();
+    check(/The name is in front, whole/.test(await toasted(/in front, whole/)), "the person in front of its name, switched off: its toast");
+    await pg.locator("[data-art-front='off']").waitFor({ timeout: 15000 });
+    await switched.click();
+    await pg.locator("[data-art-front='on']").waitFor({ timeout: 15000 });
     check((await pg.locator("[data-crops='header'] figure").count()) === 2 && (await pg.locator("[data-crops='cards'] figure").count()) === 2, "each frame drawn in the two crops it's used in");
     check(
       /Its page\s*Up next/i.test(await pg.locator("[data-crops='header']").innerText()) && /Your shows\s*The guide/i.test(await pg.locator("[data-crops='cards']").innerText()),

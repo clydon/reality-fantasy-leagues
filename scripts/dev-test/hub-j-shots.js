@@ -14,6 +14,7 @@
 //       note   a note left for someone at an episode they haven't reached
 //       ask    someone asked about what they just watched
 //       written as <out>/<stage>-<who>-<view>-<take>.mp4 (hub-j-film.py: OpenCV) with frames beside it, and a line saying what animated (transform and opacity only)
+//       --real   the page itself, Channels on /home (its takes: open, dial, into, seen), not the lab's
 //   [--out=.ui-atlas/hub-j/shots]
 // Needs the world up and the app at BASE with its clock (hub-i-world.js's header). The frames and films carry real show pictures and team
 // marks, so they stay in .ui-atlas and are never committed. zt people only.
@@ -32,7 +33,9 @@ const H = Number(arg("height", "844"));
 const OUT = arg("out", path.join(".ui-atlas", "hub-j", "shots"));
 const VIEWS = arg("views", "open").split(",");
 const TAG = arg("tag", "") ? `-${arg("tag", "")}` : "";
-const url = (v, q) => (v === "today" ? "/home" : `/home/hub-stage?${[v === "open" ? "" : `ch=${encodeURIComponent(v)}`, q, arg("q", "")].filter(Boolean).join("&")}`);
+const REAL = args.includes("--real");
+const READY = REAL ? "[data-channels]" : "[data-direction]";
+const url = (v, q) => (v === "today" || REAL ? "/home" : `/home/hub-stage?${[v === "open" ? "" : `ch=${encodeURIComponent(v)}`, q, arg("q", "")].filter(Boolean).join("&")}`);
 const ready = (v) => (v === "today" ? "[data-your-shows]" : "[data-direction]");
 
 async function phone(o) {
@@ -105,6 +108,17 @@ const TAKES = {
   open: async (page) => wait(page, 3200),
   live: async (page) => wait(page, 6200),
   into: async (page) => {
+    if (REAL) {
+      // The lit poster's second tap goes in; back lands on the channel it was left by.
+      await wait(page, 900);
+      await page.locator("[data-tile][aria-current]").tap();
+      await wait(page, 1700);
+      await off(page, () => page.waitForFunction(() => /\/show\//.test(location.pathname) && document.querySelector(".nd-showbar"), null, { timeout: 90000 }));
+      await wait(page, 2400);
+      await page.locator(".nd-showbar a, .nd-showbar button").first().tap();
+      await off(page, () => page.locator(READY).waitFor({ timeout: 90000 }));
+      return wait(page, 1800);
+    }
     await wait(page, 700);
     await page.locator("[data-tile]").nth(1).tap();
     await wait(page, 1100);
@@ -116,7 +130,7 @@ const TAKES = {
       window.__hubBack(location.pathname.split("/")[2]);
       history.back();
     });
-    await off(page, () => page.locator("[data-direction]").waitFor({ timeout: 90000 }));
+    await off(page, () => page.locator(READY).waitFor({ timeout: 90000 }));
     await wait(page, 1800);
   },
   ask: async (page) => {
@@ -151,7 +165,7 @@ const TAKES = {
     await wait(page, 900);
     await slide(1, 0.36, 150, 1500);
     await wait(page, 1000);
-    await page.evaluate(() => document.querySelector('[data-tile="Below Deck 13"]').click());
+    await page.evaluate(() => document.querySelector('[data-tile="Below Deck 13"], [data-tile][aria-label^="Below Deck"]').click());
     await wait(page, 1300);
   },
   // An episode seen, said from the hub: my face steps along, and the note that waited there opens.
@@ -159,7 +173,7 @@ const TAKES = {
     await wait(page, 1100);
     await page.locator("[data-seen]").click();
     await wait(page, 1300);
-    await off(page, () => page.locator("[data-living=found][data-open]").waitFor({ timeout: 90000 }));
+    if (!REAL) await off(page, () => page.locator("[data-living=found][data-open]").waitFor({ timeout: 90000 }));
     await wait(page, 2600);
   },
   // Someone's note: left at an episode they haven't reached.
@@ -187,7 +201,7 @@ const TAKES = {
         await page.goBack();
         await page.waitForTimeout(900);
       }
-      await page.locator("[data-direction]").waitFor({ timeout: 90000 });
+      await page.locator(READY).waitFor({ timeout: 90000 });
     });
     await wait(page, 4200);
   },
@@ -270,11 +284,11 @@ async function film() {
     await page.addInitScript(SLOW, K);
     // Through once, so its pictures are the phone's already (a second visit, as nearly every one is).
     await page.goto(BASE + url(v, "since=settled"), { waitUntil: "load", timeout: 180000 });
-    await page.locator("[data-direction]").waitFor({ timeout: 120000 });
+    await page.locator(READY).waitFor({ timeout: 120000 });
     await page.waitForLoadState("networkidle", { timeout: 9000 }).catch(() => {});
     await page.goto(BASE + url(v, take === "live" ? "since=settled&play=1800&scores=1" : take === "move" || take === "seen" ? "" : "since=replay"), { waitUntil: "commit" });
     // Rolling from the moment there's a page: its first paint is the film's first frame.
-    await page.waitForFunction(() => !!document.querySelector("[data-direction]"), null, { timeout: 60000, polling: 10 });
+    await page.waitForFunction(() => !!document.querySelector("[data-direction], [data-channels]"), null, { timeout: 60000, polling: 10 });
     const name = `${WORLD.stage}-${WHO}-${v}-${take}${TAG}${reduce ? "-reduced" : ""}`;
     const dir = path.resolve(OUT, `.raw-${name}`);
     const cut = await roll(page, dir);

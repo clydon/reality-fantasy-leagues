@@ -27,7 +27,7 @@ const LEAGUE_TABLES = [
   "midgame_calls", "midgame_call_answers", "sports_laps", "league_chat_reads", "couch_pictures", "test_couches", "test_players",
 ];
 const SEASON_TABLES = [
-  "shows", "show_formats", "show_seasons", "season_cast", "season_cast_changes", "season_decisions",
+  "shows", "show_cuts", "show_formats", "show_seasons", "season_cast", "season_cast_changes", "season_decisions",
   "season_rule_changes", "episode_research", "episode_research_items", "wiki_extractions", "season_episodes", "show_follows",
   "fact_sources", "fact_disputes",
   // A result put right from the Episodes tab: who sent it, who settled it and why, and what someone said they saw.
@@ -166,6 +166,7 @@ const LATER_TABLES = {
   result_fixes: { since: "0492", fill: null },
   result_fix_people: { since: "0492", fill: null },
   result_opinions: { since: "0492", fill: null },
+  show_cuts: { since: "0499", fill: null },
 };
 // Missed until 2026-12-22, when the list was held against every migration: each with the migration that made it.
 const MISSED = {

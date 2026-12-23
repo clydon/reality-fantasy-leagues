@@ -57,6 +57,12 @@
   from { transform: translate3d(var(--ch-dx, 0), 0, 0) scale(1.05); }
 }
 .ch-slide { animation: ch-slide 0.48s cubic-bezier(0.16, 1, 0.3, 1) both; }
+/* Whoever stands in front of it comes further than it, and is never seen through; their picture landing after the page, they come up over it. */
+@keyframes ch-near {
+  from { transform: translate3d(var(--ch-dx, 0), 0, 0); }
+}
+.ch-near { animation: ch-near 0.48s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.ch-come { animation: ch-fade 0.3s ease both; }
 /* A channel comes in from the side it's on; its light behind it. */
 @keyframes ch-in {
   from { opacity: 0; transform: translate3d(var(--ch-dx, 26px), 0, 0); }
@@ -107,7 +113,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ch-breathe, .ch-blink { animation: none; opacity: 0.8; }
-  .ch-in, .ch-step, .ch-slide, .ch-roll { animation: none; }
+  .ch-in, .ch-step, .ch-slide, .ch-near, .ch-roll { animation: none; }
   .ch-sweep { animation: ch-held 2.4s both; }
   .ch-leave { animation: ch-gone 0.2s both; }
   .ch-rise { animation: ch-fade 0.2s both; }

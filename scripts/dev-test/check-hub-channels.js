@@ -7,6 +7,8 @@
 //   row           a tap tunes; the lit poster's second tap goes in; back from the show lands on the channel it was left by, the row as it was
 //   thumb         a finger slid along the row (real touches, the CPU slowed 4 times): the channels it tunes through, how many frames came late
 //                 and that nothing but transforms and opacity moved
+//   in front      the person cut out of the picture stands in front of the name: whole letters in sight, never without what's behind them; a crowd,
+//                 a name on two lines, the desk's switch, another picture since, and pictures that don't come: the name in front
 //   twice         a double tap on the row or the bar does one thing
 //   addresses     ?start=1, ?page=break, ?page=guide, ?page=rankings; the bell, the couch switcher, your picture
 //   where         everyone on it, and someone opened from there
@@ -219,6 +221,59 @@ const PARTS = {
     }
   },
 
+  "in front": async () => {
+    const at = (k) => page.evaluate(() => {
+      const on = document.querySelector('[data-picture="on"]');
+      const near = on.querySelector("[data-near]");
+      const name = on.querySelector("[data-fit]");
+      const after = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return { near: !!near, front: !!near && after(name, near), here: !near || [...near.querySelectorAll("img"), ...on.querySelectorAll("img")].every((i) => i.complete && i.naturalWidth > 0), name: name.textContent, top: Math.round(name.getBoundingClientRect().top) };
+    }, k);
+    const tune = async (k) => (await page.locator(`[data-tile="${ids[k]}"]`).evaluate((e) => !e.hasAttribute("aria-current") && e.click()), await page.waitForTimeout(1500));
+    const { page, close } = await phone("alex");
+    const show = `zt-hi-survivor`;
+    const was = (await q("SELECT cut, backdrop_url FROM shows WHERE slug = $1", [show]))[0];
+    if (!was.cut) return void (check(false, "the world has its cut-outs (hub-i-world.js up)"), await close());
+    try {
+      await home(page);
+      await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+      await tune("survivor");
+      const s = await at();
+      check(s.near && s.front && s.here, "one person, a name on one line: they stand in front of it, and every picture is here", s);
+      await shot(page, "in-front");
+      await tune("the-traitors");
+      const t = await at();
+      check(!t.near && t.top - s.top < 40, "a crowd: the name in front, in the same place", t);
+      if (ids["the-amazing-race"]) {
+        await tune("the-amazing-race");
+        const r = await at();
+        check(r.near && !r.front, "a name on two lines: in front, whoever's there standing forward of the picture behind it", r);
+      }
+      const again = async (what, shape) => {
+        // Not what the phone kept: what a phone is told now. (From a page with none of it open, or it's only put off.)
+        await page.goto(`${BASE}/icon1.png`);
+        await page.evaluate(() => (localStorage.clear(), new Promise((f) => Object.assign(indexedDB.deleteDatabase("gys-kept"), { onsuccess: f, onerror: f, onblocked: f }))));
+        await home(page);
+        await page.waitForLoadState("networkidle", { timeout: 15000 }).catch(() => {});
+        await tune("survivor");
+        const x = await at();
+        check(shape(x), what, x);
+      };
+      await q(`UPDATE shows SET cut = cut || '{"off": true}' WHERE slug = $1`, [show]);
+      await again("switched off on the desk: the name in front, whole", (x) => !x.near && x.here && x.top === s.top);
+      await q("UPDATE shows SET cut = $2::jsonb WHERE slug = $1", [show, JSON.stringify({ ...was.cut, of: `${was.backdrop_url}?another` })]);
+      await again("another picture since: nobody of the old one's on it", (x) => !x.near);
+      await q("UPDATE shows SET cut = $2::jsonb WHERE slug = $1", [show, JSON.stringify(was.cut)]);
+      await page.route(/\/cut\?side=far/, (r) => r.abort());
+      await again("half of it doesn't come: no second person, the picture whole", (x) => !x.near && x.here);
+    } finally {
+      await q("UPDATE shows SET cut = $2::jsonb WHERE slug = $1", [show, JSON.stringify(was.cut)]);
+      await close();
+    }
+    const got = await fetch(`${BASE}/api/shows/${(await q("SELECT id FROM shows WHERE slug = $1", [show]))[0].id}/cut?side=near&v=${was.cut.v}`);
+    const old = await fetch(got.url.replace(/v=.*/, "v=another"));
+    check(got.status === 200 && /immutable/.test(got.headers.get("cache-control")) && old.status === 404, "its picture is kept for good by its version; another version's is none", [got.status, old.status]);
+  },
   twice: async () => {
     const { page, close } = await phone("alex");
     try {

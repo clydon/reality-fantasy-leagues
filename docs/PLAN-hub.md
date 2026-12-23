@@ -295,3 +295,27 @@ What somebody would meet in their first five minutes, found on a copy of product
 - **Two seasons of one show** are "The Traitors 3" and "The Traitors 5" everywhere on the page.
 - **Under a poster:** "Casey's done" where a friend has just finished what I had; a long name is left to its face. A friend one behind on last week's
   finale no longer reads as the season coming back.
+
+## Slice 6, as built: the person in front of the name (2026-12-23, branch `hub-finish`)
+
+Migration **0499** (adds only: `shows.cut`, and `show_cuts`, the two pictures). After the release, one run on our machine makes the cut-outs:
+`AUTH_DATABASE_URL=<production> node scripts/show-cuts.js --production` (`--dry-run` first). Until it has run, every name stands in front, as today.
+
+- **`scripts/show-cuts.js` and `.py`:** each show's header picture, BiRefNet on our own graphics card, and two pictures back: the person alone, and what's
+  behind them filled in, only where they stood. 27 to 56 KB and 17 to 24 KB a show, each the size of the picture itself, so one place on the page
+  is right for all three. It asks for shows with none of their picture as it is now, keeps what it's made on this machine (again in a second), and
+  writes to a database that isn't on this machine only with `--production`. Never committed. The app's server never runs the model.
+- **Who stands in front** (`stage.tsx behindIt`): one person, a name on one line, no more than a quarter of its letters hidden, their head whole in
+  the picture. Their head comes to three tenths of the way down the letters. A crowd, a name on two lines ("Amazing Race"), a head the picture cuts
+  off (The Challenge's) have the name in front, and the picture is still set by where the head is: no more names across a face.
+- **Never two of them:** the two pictures go up together, once both are here and decoded. Till then, and where one doesn't come, it's the whole picture
+  with the name over it. As a channel comes in, they come further than what's behind them; the page scrolled away, what's behind lags.
+- **Another picture since,** chosen on the desk or found: `shows.cut` says which picture it's of, so the old one is never used. No art or photos takes
+  the cut-out down with the rest.
+- **The desk** (a show's Art and photos): how it looks on the new Home, why nobody stands in front where nobody does, and one switch, with Undo and a
+  line in History. It makes no game's card again.
+- **Measured** (a production build, this PC busy, the CPU slowed 4 times, the cut-outs off, on, off, on): half the frames within 18 ms either way, 19 in 20
+  within 61 to 63 ms off and 51 to 52 ms on, only transforms and opacity move, nothing laid out anew. Not tried on a real phone. The home read: no query
+  added, about 70 bytes a show.
+- **Checks:** `check-hub-channels.js --only="in front"` (new), `check-desk-art.js` (the switch, Undo, another picture, taken down), `hub-j-shots.js film --real`
+  (new: films the page itself). `hub-i-world.js` puts the cut-outs up with its shows.

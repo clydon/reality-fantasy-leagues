@@ -35,6 +35,7 @@ import type { RemindPreview, RemindResult } from "@/lib/server/backstage-remind"
 import type { AskRun, Ways } from "@/lib/server/results-ways";
 import type { SeasonDraft } from "@/lib/server/season-draft";
 import type { CouchHub } from "@/lib/server/couch-hub";
+import type { ShowCut } from "@/lib/server/show-cuts";
 import type { ResultsDue } from "@/lib/game/results-due";
 import type { CouchInvite, CouchSeason, JoinGame, JoinOptions, LeaveCouch } from "@/lib/server/couch-joins";
 import type { SportsOn } from "@/lib/sports/game-title";
@@ -209,6 +210,8 @@ export interface SeasonHeader {
     artUrl: string | null;
     /** A landscape image for the show bar (TMDB's backdrop), else null: the bar uses the poster. */
     backdropUrl?: string | null;
+    /** The person cut out of it, for Channels: where their head is, how much of the name they'd hide, their pictures' version (show-cuts.ts). */
+    cut?: ShowCut;
     terms: { castaway: string | null; tribe: string | null };
     /** Its TV listing (step 10), so the guide knows the same show in the listings (step 11). */
     tvmazeId?: number | null;

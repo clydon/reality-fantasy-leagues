@@ -1,9 +1,9 @@
 "use client";
 
 // The picture a channel fills the phone with, and the light it throws down the page (docs/design-round/hub-channels.md). The name is at the
-// top, in the same place on every channel: the picture is set to it, never it to the picture. (The person standing in front of the name is
-// slice 6: until then every name is in front, whole.)
-import { memo, useEffect, type CSSProperties, type ReactNode } from "react";
+// top, in the same place on every channel: the picture is set to it, never it to the picture. Where our machine has cut the person in it out
+// (scripts/show-cuts.js), they stand nearer than what's behind them, and in front of the name wherever it can still be read.
+import { memo, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { isShow, type Chan, type Watch } from "@/lib/hub/channels";
 import { versusLines, type SportChannel } from "@/lib/hub/sports";
 import { colourField } from "../../sports/team-field";
@@ -17,8 +17,16 @@ const NAME = 88;
 /** A short phone (its own bars showing, or a small one: channels.css has the same line): the name and the picture are smaller, so the words
  *  that stand on the row stay clear of both. */
 export const isShort = () => phoneSize().h < 740;
-/** How far down a 16:9 picture its faces start, near enough. */
+/** How far down a 16:9 picture its faces start, near enough, where nobody's been cut out of it. */
 const FACES = 0.14;
+/** How far down a name's letters a head comes to: they're read by their tops. */
+const HEAD = 0.3;
+/** How much of a name may stand behind someone, and how far down their picture a head has to be: one its own top edge cuts off fades out there. */
+const COVER = 0.25;
+const CLEAR = 0.08;
+/** Why nobody stands in front of a show's name, or null where they do: one person, their head whole, a name on one line and most of it in sight. */
+export const behindIt = (cut: Watch["cut"], name: string): "none" | "crowd" | "lines" | "edge" | "cover" | null =>
+  !cut ? "none" : !cut.near ? "crowd" : nameLines(name).lines.length > 1 ? "lines" : cut.top < CLEAR ? "edge" : cut.cover > COVER ? "cover" : null;
 
 /** A show with no picture has a colour of its own, the same every time: its field, its poster, its light. */
 const HUES = ["#a76bb0", "#5089c9", "#35a596", "#e0703f", "#d1567f", "#6f77d6"];
@@ -58,7 +66,7 @@ export function Pictures({ row, i, dir }: { row: Chan[]; i: number; dir: number 
 }
 
 /** A channel's name as it's set: its lines, and the most each may stand. */
-function nameOf(w: Watch, short: boolean) {
+function nameOf(w: Pick<Watch, "old" | "full" | "name">, short: boolean) {
   if (w.old) return { the: null, lines: [w.full], max: short ? 52 : 64 };
   const { the, lines } = nameLines(w.name);
   return { the, lines, max: lines.length > 1 ? (short ? 58 : 84) : short ? 92 : 118 };
@@ -82,15 +90,49 @@ const SportPicture = memo(function SportPicture({ c, on, dir }: { c: SportChanne
   );
 });
 
-const Picture = memo(function Picture({ w, on, dir }: { w: Watch; on: boolean; dir: number }) {
+/** Pictures that are here, decoded: a person is never put up without what's behind them, or there'd be two of them. */
+const here = new Set<string>();
+const bring = (src: string) => {
+  const img = new Image();
+  img.src = src;
+  return img.decode().then(() => here.add(src));
+};
+/** Both of a cut-out's pictures, once they're here; null before that, and where they don't come: the picture's whole without them. */
+function useCut(cut: Watch["cut"]) {
+  const [near, far] = [cut?.near, cut?.far];
+  const [, came] = useState(0);
+  const ready = !!near && !!far && here.has(near) && here.has(far);
+  // (Here as the channel was put up, they're simply there; later, they come up over the picture.)
+  const [late] = useState(!ready);
+  useEffect(() => {
+    if (!near || !far || (here.has(near) && here.has(far))) return;
+    let off = false;
+    void Promise.all([bring(near), bring(far)]).then(() => !off && came((n) => n + 1), () => {});
+    return () => {
+      off = true;
+    };
+  }, [near, far]);
+  return ready ? { near, far, late } : null;
+}
+
+/** All a picture is made of. */
+type Pictured = Pick<Watch, "id" | "name" | "full" | "old" | "art" | "poster" | "cut">;
+
+export const Picture = memo(function Picture({ w, on, dir }: { w: Pictured; on: boolean; dir: number }) {
   const short = isShort();
   const { the, lines, max } = nameOf(w, short);
-  // How far down the name reaches, near enough: the picture starts its faces under it.
-  const foot = NAME + (the ? 24 : 0) + lines.reduce((t, l) => t + Math.min(max, 358 / (l.length * 0.47)) * 0.84, 0);
   const zoom = short ? 0.92 : 1.2;
-  const y = Math.min(170, foot - 8 - FACES * H * zoom);
-  const name = <Name the={the} lines={lines} max={max} />;
   const wide = !w.old && !!w.art;
+  const top = NAME + (the ? 24 : 0);
+  const tall = lines.reduce((t, l) => t + Math.min(max, 358 / (l.length * 0.47)) * 0.84, 0);
+  const cut = useCut(wide ? w.cut : null);
+  // One person, a name on one line, most of it still in sight: their head comes up over the lower part of its letters. Anyone else's faces start
+  // under it. The place is the same before their pictures are here: nothing moves when they come.
+  const front = wide && !behindIt(w.cut, w.name);
+  const y = (front ? top + HEAD * tall : Math.min(170 + (w.cut?.top ?? FACES) * H * zoom, top + tall - 8)) - (w.cut?.top ?? FACES) * H * zoom;
+  const name = <Name the={the} lines={lines} max={max} />;
+  const edge = y > 0 ? { maskImage: `linear-gradient(180deg, transparent ${y}px, #000 ${y + 64}px)` } : undefined;
+  const slide = { "--ch-dx": `${dir * 24}px` } as CSSProperties;
   return (
     <span data-picture={on ? "on" : ""} data-art-scope={on || undefined} className="ch-t absolute inset-0 block" style={over(on)}>
       {/* Its own colours above a picture that starts lower down, so there's no edge. */}
@@ -99,10 +141,13 @@ const Picture = memo(function Picture({ w, on, dir }: { w: Watch; on: boolean; d
         <img src={sized(wide ? w.art!.src : w.poster!, 300)} alt="" aria-hidden decoding="async" className="absolute -inset-x-6 -top-[calc(24px+env(safe-area-inset-top,0px))] h-[calc(340px+env(safe-area-inset-top,0px))] w-[calc(100%+48px)] max-w-none object-cover object-top blur-[22px]" />
       )}
       {wide ? (
-        <span className={`absolute inset-0 block ${on ? "ch-slide" : ""}`} style={{ "--ch-dx": `${dir * 54}px` } as CSSProperties}>
-          <span className="ch-far absolute inset-0 block" style={y > 0 ? { maskImage: `linear-gradient(180deg, transparent ${y}px, #000 ${y + 64}px)` } : undefined}>
+        // Whole, it comes in from the side; with someone standing forward of it, they do, and it stays.
+        <span className={`absolute inset-0 block ${on && !cut ? "ch-slide" : ""}`} style={{ "--ch-dx": `${dir * 54}px` } as CSSProperties}>
+          <span className="ch-far absolute inset-0 block" style={edge}>
             {/* eslint-disable-next-line @next/next/no-img-element -- the show's own art, any host; the tune in carries it into the show */}
             <img src={w.art!.src} alt="" draggable={false} decoding="async" data-art={w.id} style={placed(w.art!.x, zoom, y)} />
+            {/* eslint-disable-next-line @next/next/no-img-element -- what's behind the person, over them */}
+            {cut && <img src={cut.far} alt="" aria-hidden draggable={false} className={cut.late ? "ch-come" : ""} style={placed(w.art!.x, zoom, y)} />}
           </span>
           <Shade />
         </span>
@@ -116,13 +161,23 @@ const Picture = memo(function Picture({ w, on, dir }: { w: Watch; on: boolean; d
       ) : (
         <span data-art={w.id} className="absolute inset-0" style={{ background: plainField(w.id) }} />
       )}
-      {/* The name slides a little as the channel comes in. */}
-      <span className={`block ${on && dir ? "ch-in" : ""}`} style={{ "--ch-dx": `${dir * 24}px` } as CSSProperties}>
+      {/* The name slides a little as the channel comes in; whoever's in front of it, further. */}
+      {!front && cut && <Near cut={cut} x={w.art!.x} zoom={zoom} y={y} edge={edge} dx={on ? dir * 54 : null} />}
+      <span className={`block ${on && dir ? "ch-in" : ""}`} style={slide}>
         {name}
       </span>
+      {front && cut && <Near cut={cut} x={w.art!.x} zoom={zoom} y={y} edge={edge} dx={on ? dir * 54 : null} />}
     </span>
   );
 });
+
+/** The person alone, nearer than their picture: as a channel comes in they come further than what's behind them. */
+const Near = ({ cut, x, zoom, y, edge, dx }: { cut: { near: string; late: boolean }; x: number; zoom: number; y: number; edge: CSSProperties | undefined; /** How far they come; null off the channel. */ dx: number | null }) => (
+  <span data-near aria-hidden className={`pointer-events-none absolute inset-0 block ${cut.late ? "ch-come" : dx ? "ch-near" : ""}`} style={{ ...edge, "--ch-dx": `${dx ?? 0}px` } as CSSProperties}>
+    {/* eslint-disable-next-line @next/next/no-img-element -- the same art, the person alone */}
+    <img src={cut.near} alt="" draggable={false} style={placed(x, zoom, y)} />
+  </span>
+);
 
 const Shade = () => <span aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,rgba(6,8,12,.5),rgba(6,8,12,.36)_30%,transparent_48%)]" />;
 
@@ -179,9 +234,8 @@ export function usePicturesAhead(row: Chan[], i: number, on: boolean) {
         if (off) return;
         if (!src || asked.has(src)) continue;
         asked.add(src);
-        const img = new Image();
-        img.src = src;
-        await img.decode().catch(() => {});
+        const cut = isShow(c) && !c.w.old ? c.w.cut : null;
+        await Promise.all([src, cut?.near, cut?.far].flatMap((s) => (s ? [bring(s).catch(() => {})] : [])));
       }
     })();
     return () => {

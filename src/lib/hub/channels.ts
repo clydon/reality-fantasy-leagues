@@ -47,6 +47,9 @@ export interface Watch {
   ep: string;
   /** Its wide picture (never a poster in its place), and where across it the middle of what matters is (0 to 1); its poster. */
   art: { src: string; x: number } | null;
+  /** Who stands in that picture, cut out of it on our machine: how far down it their head is, how much of the name's letters they'd hide (0 to 1),
+   *  and the two pictures it takes for them to stand in front of it; none of a crowd (`near` null), nor where there's no cut-out. */
+  cut: { top: number; cover: number; near: string | null; far: string | null } | null;
   poster: string | null;
   yours: boolean;
   /** Your mark; null on what only the others watch. */
@@ -231,13 +234,16 @@ function watchOf(raw: Raw, home: HomeShow | null, people: { p: Person; at: Recor
   const wide = splitFrame(raw.show.backdropUrl);
   // What the desk framed, in a crop as tall as the phone's.
   const seen = wide.frame && frameWindow(wide.frame, 16 / 9, 390 / 640);
+  const cut = wide.src ? raw.show.cut : undefined;
+  const cutSrc = (side: "near" | "far") => (cut?.v ? `/api/shows/${raw.show.id}/cut?side=${side}&v=${cut.v}` : null);
   return {
     id: raw.seasonId,
     name,
     full: `${name}${raw.seasonNumber ? ` ${raw.seasonNumber}` : ""}`,
     word: words.episode,
     ep: words.ep.length > 1 ? words.ep : words.episode,
-    art: wide.src ? { src: wide.src, x: seen ? seen.left + seen.width / 2 : 0.5 } : null,
+    art: wide.src ? { src: wide.src, x: seen ? seen.left + seen.width / 2 : (cut?.x ?? 0.5) } : null,
+    cut: cut ? { top: cut.top, cover: cut.cover, near: cutSrc("near"), far: cutSrc("far") } : null,
     poster: splitFrame(raw.show.artUrl).src,
     yours: !!home,
     mine,
@@ -716,7 +722,7 @@ export function lineOf(h: Hub, c: Chan): Line | null {
   return wait ? { kind: "ahead", ahead: wait, title: `${wait.p.name} ${somethings(wait.count)}`, under: `Watch ${c.w.word} ${wait.n} to see ${wait.count > 1 ? "them" : "it"}` } : null;
 }
 
-const newsLine = (n: News, on: string): Line => ({ kind: "news", news: n, other: n.w.id !== on, title: `${n.p.name} ${n.verb}`, under: n.w.id !== on ? `${n.w.name}, ${n.w.word} ${n.n}` : `${n.w.word} ${n.n}` });
+const newsLine = (n: News, on: string): Line => ({ kind: "news", news: n, other: n.w.id !== on, title: `${n.p.name} ${n.verb.replace(/ minutes ago$/, " min ago")}`, under: n.w.id !== on ? `${n.w.name}, ${n.w.word} ${n.n}` : `${n.w.word} ${n.n}` });
 const sportLine = (h: Hub, c: Chan, s: NonNullable<Hub["sportDue"]>): Line => ({ kind: "sport", href: s.href, chan: s.chan && s.chan !== c.id ? (h.row.find((x): x is SportChannel => x.id === s.chan) ?? null) : null, title: s.title, under: `${aboutOf(s.move.leagueName, false)}, ${s.by}` });
 
 /** Said of what waits, a word or a GIF: that there's something, and how much. */
