@@ -63,7 +63,7 @@ export function Show({ me }: { me: Me | null }) {
                   className="nd-press group relative block aspect-[3/4] w-full overflow-hidden rounded-[3px] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element -- a file of the page's own */}
-                  <img src={`${BASE}a/s49/${g.id}.jpg`} alt="" width={300} height={400} className={`absolute inset-0 size-full object-cover transition-[filter,transform] duration-700 ease-[cubic-bezier(.16,1,.3,1)] ${gone ? "brightness-[.55] grayscale" : done ? "brightness-[.8]" : ""}`} />
+                  <img loading="lazy" src={`${BASE}a/s49/${g.id}.jpg`} alt="" width={300} height={400} className={`absolute inset-0 size-full object-cover transition-[filter,transform] duration-700 ease-[cubic-bezier(.16,1,.3,1)] ${gone ? "brightness-[.55] grayscale" : done ? "brightness-[.8]" : ""}`} />
                   <span aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,transparent_46%,rgba(6,8,12,.86))]" />
                   {on && <i aria-hidden className={`absolute inset-x-0 top-0 h-[3px] ${done && right ? "bg-good" : "bg-white"}`} />}
                   {on && (

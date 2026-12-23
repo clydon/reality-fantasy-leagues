@@ -14,7 +14,7 @@ const FRIENDS = [
 const LINE = [3, 4, 5, 6];
 
 // eslint-disable-next-line @next/next/no-img-element -- a drawing the page ships
-const Face = ({ f, size }: { f: (typeof FRIENDS)[number]; size: number }) => <img src={`${BASE}a/${f.animal}.svg`} alt="" width={size} height={size} className="block flex-none rounded-[3px]" style={{ background: f.colour, width: size, height: size }} />;
+const Face = ({ f, size }: { f: (typeof FRIENDS)[number]; size: number }) => <img loading="lazy" src={`${BASE}a/${f.animal}.svg`} alt="" width={size} height={size} className="block flex-none rounded-[3px]" style={{ background: f.colour, width: size, height: size }} />;
 
 export function Pace() {
   const [there, setThere] = useState(false);
@@ -56,7 +56,7 @@ export function Pace() {
                   </p>
                   <span className="relative block aspect-[5/6]">
                     {/* eslint-disable-next-line @next/next/no-img-element -- a file of the page's own */}
-                    <img src={`${BASE}a/s49/${NEXT.out}.jpg`} alt="" className={`absolute inset-0 size-full object-cover transition-[filter] duration-700 ${seen ? "brightness-[.6] grayscale" : ""}`} />
+                    <img loading="lazy" src={`${BASE}a/s49/${NEXT.out}.jpg`} alt="" className={`absolute inset-0 size-full object-cover transition-[filter] duration-700 ${seen ? "brightness-[.6] grayscale" : ""}`} />
                     <span aria-hidden className="absolute inset-0 bg-[linear-gradient(180deg,transparent_50%,rgba(6,8,12,.86))]" />
                     {seen && <span className="gl-in type-caption absolute right-0 top-3 bg-live py-1.5 pl-3 pr-2 text-body-small text-live-foreground [clip-path:polygon(7px_0,100%_0,100%_100%,0_100%)]">Voted out</span>}
                     <b className="type-caption gl-22 absolute bottom-3 left-2.5 text-white">{NEXT.name}</b>
