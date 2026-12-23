@@ -55,8 +55,7 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
       const r = await couchApi.join(code);
       setCouch(r.couchId);
       setPhase("idle");
-      toast(`Welcome to ${r.name}`);
-      // The page reads the invite again: you're on it, and its games are yours to join.
+      // The page reads the invite again and says it itself: you're on it, and its games are yours to join.
       await qc.invalidateQueries({ queryKey: ["new-design"] });
     } catch (e) {
       if ((e as { status?: number }).status === 403) setPhase("waiting");
@@ -82,7 +81,7 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
 
   return (
     <div data-invite-way-in>
-      <p className="type-body text-muted-foreground">You&rsquo;re invited to {name}: its chat, its TV guide, its watch alongs. Each game decides who can play.</p>
+      <p className="type-body text-muted-foreground">See what everyone&rsquo;s watching, talk about it with nothing spoiled, and play along.</p>
       <Btn tone="must" wide className="mt-3" data-join-couch disabled={busy} onClick={() => setPhase(signedIn ? "where" : "account")}>
         {busy ? "Joining…" : `Join ${name}`}
       </Btn>

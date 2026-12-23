@@ -28,7 +28,8 @@ function readAway(): ReadonlySet<string> {
   if (raw !== kept.raw) kept = { raw, set: new Set(raw.split(",").filter(Boolean)) };
   return kept.set;
 }
-function putAway(kind: string) {
+/** Asked and answered: not again on this phone (first run's "Just me for now" answers "people"). */
+export function putAway(kind: string) {
   try {
     localStorage.setItem(KEY, [...new Set([...readAway(), kind])].join(","));
   } catch {
@@ -50,9 +51,9 @@ const withWho = (names: string[]) => (names.length < 3 ? names.join(" and ") : `
 /** "Episode 9 is on Wednesday". */
 function whenOf(s: HomeShow | undefined): string {
   const at = s?.upNext?.airAt ? new Date(s.upNext.airAt) : null;
-  if (!at || !s?.upNext || +at < Date.now()) return "It can start with the next episode.";
+  if (!at || !s?.upNext || +at < Date.now()) return "Guess who goes home, draft a team, and more. It can start with the next episode.";
   const day = at.toDateString() === new Date().toDateString() ? "tonight" : `on ${at.toLocaleDateString("en-US", +at - Date.now() < 6 * 86_400_000 ? { weekday: "long" } : { month: "long", day: "numeric" })}`;
-  return `Set one up in a minute. Episode ${s.upNext.number} is ${day}.`;
+  return `Guess who goes home, draft a team, and more. Episode ${s.upNext.number} is ${day}.`;
 }
 
 export function NextUp({ home, couch, className = "mx-4 mt-3" }: { home: Home; couch: Couch | null; className?: string }) {

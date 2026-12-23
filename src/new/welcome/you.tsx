@@ -100,7 +100,7 @@ const signInName = (name: string) => usernameFrom(name.normalize("NFD").replace(
  * agree to it. Signed in already (back from Google), it's the name and the animal alone. `back`: where Google comes back to; `verified`: where an
  * emailed link does. `foot`: where its button goes.
  */
-export function WhoForm({ way, back, verified, signIn, problem: first = null, cta = "That’s me", onIn, onCheck, foot }: { way: WayIn; back: { to: string; error: string }; verified: string; signIn: string; problem?: string | null; cta?: string; onIn: () => unknown; onCheck: (email: string) => void; foot?: (button: ReactNode) => ReactNode }) {
+export function WhoForm({ way, back, verified, signIn, problem: first = null, cta = "That’s me", emailHint = "if you’d like, in case you forget it", onIn, onCheck, foot }: { way: WayIn; back: { to: string; error: string }; verified: string; signIn: string; problem?: string | null; cta?: string; /** Why they'd give it, beside the field. */ emailHint?: string; onIn: () => unknown; onCheck: (email: string) => void; foot?: (button: ReactNode) => ReactNode }) {
   const [me, setMe] = useState<Someone | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -135,7 +135,7 @@ export function WhoForm({ way, back, verified, signIn, problem: first = null, ct
         // With Google or an email there's another way in, so the name is only a name. Without, it's said and agreed to first.
         if (way.me || em) continue;
         setTaken(tries[i + 1]);
-        return setProblem(`There’s a ${username} here already, so you’d sign in as ${tries[i + 1]}. Tap again if that’s fine.`);
+        return setProblem(`There’s a ${username} here already, so your username would be ${tries[i + 1]}. Tap again if that’s fine.`);
       }
       if (!way.me) {
         // An email has to be verified before the account signs in (auth.ts requireEmailVerification).
@@ -162,7 +162,7 @@ export function WhoForm({ way, back, verified, signIn, problem: first = null, ct
         go();
       }}
     >
-      <YouRow me={me} onMe={setMe} hint={!way.me && login ? `You’ll sign in as ${login}` : undefined} />
+      <YouRow me={me} onMe={setMe} hint={!way.me && login ? `Your username is ${login}` : undefined} />
       {!way.me && (
         <div className="mt-6 flex flex-col gap-3">
           <h2 className="type-head">So you can get back in, on any phone</h2>
@@ -175,7 +175,7 @@ export function WhoForm({ way, back, verified, signIn, problem: first = null, ct
           {/* What a password manager keeps beside the password. */}
           <input type="text" name="username" autoComplete="username" value={login} readOnly tabIndex={-1} aria-hidden className="sr-only" />
           <Field id="you-password" label="A password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" placeholder="8 characters or more" />
-          <Field id="you-email" label="Your email" hint="if you’d like, in case you forget it" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" />
+          <Field id="you-email" label="Your email" hint={emailHint} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" />
         </div>
       )}
       <p role="alert" data-who-problem className="mt-3 min-h-[20px] type-sub font-semibold text-live">

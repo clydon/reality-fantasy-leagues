@@ -51,7 +51,7 @@ not answered yet, on any phone: the answers are the account's own (its shows, it
 4. **A first game for tonight?** *To come:* two or three that fit the show, how many they are and where the season is, on the wall's card.
 
 **Then Home, and one next thing at a time** (`src/lib/hub/next-thing.ts`, `src/new/hub/next-thing.tsx`), on both Homes: what they watch, who with, a game with them,
-the next show once theirs are over. Never beside something that's due; gone once it's done; "It's just me" and "Not now" are kept on the phone. A game picked by somebody
+the next show once theirs are over. Never beside something that's due; gone once it's done; "Just me for now" (first run), "It's just me" and "Not now" are kept on the phone. A game picked by somebody
 on no couch gets one of their own, with nothing explained.
 
 **The tour doesn't start by itself any more.** What it taught is where it's needed: what they watch and who with are the questions themselves; results waiting says so
@@ -63,7 +63,7 @@ altogether is the user's to say (BACKLOG 692).
 | Walked as | What was wrong before | Now |
 |---|---|---|
 | Alone | Ten steps of tour, then a page selling the app to somebody in it | Their show, and one question |
-| Invited | Began at "0" in the couch's show unless they noticed | Asked in words, and the answer is the way in |
+| Invited | Began at "0" in the couch's show unless they noticed; each game said "Shared" and the same sentence | Asked in words, and the answer is the way in; each game says what you do in it, off its own spec (`src/lib/game/does-line.ts`) |
 | From /play | Their name and animal thrown away | Brought along |
 | Waiting | A dead end with Sign out | Something to play, and a friend's code |
 | Only watches | "Start a game" at the foot of every page | Asked twice, says no twice, and it stops |

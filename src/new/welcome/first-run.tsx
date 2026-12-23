@@ -5,12 +5,14 @@ import { useRouter } from "next/navigation";
 import { Check, ChevronLeft, ChevronRight, Pencil, Plus, Search, Share2 } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { logOutTo } from "@/lib/auth-client";
+import { splitFrame } from "@/lib/art-frame";
 import { invitesLetIn } from "@/lib/signups";
 import type { WayIn } from "@/lib/server/way-in";
 import { couches, saveEarlyAccess, saveFirstRun, setCouch, useCatalog, useEarlyAccess, useHome, useListingSeason, type CatalogSeason } from "../data";
 import { HEARD, OTHER_MAX, SHOW_MAX, SHOWS_MAX, type EarlyAccessAnswers, type HeardKey } from "@/lib/early-access";
 import { GROUP, PICKED, ROW, Radio } from "../couch/gallery-bold/parts";
 import { JoinCouchSheet, sendInvite } from "../couch/couch-sheets";
+import { putAway } from "../hub/next-thing";
 import { useNav } from "../nav";
 import { paths, START_STEPS } from "../routes";
 import { Avatar } from "../ui/bars";
@@ -70,11 +72,11 @@ export function StartScreen({ step, way, error }: { step: number; way: WayIn; er
   return (
     <div className="flex min-h-dvh flex-col px-4 pb-[calc(112px+env(safe-area-inset-bottom,0px))]" data-first-run={step}>
       <header className="-mx-1.5 flex h-14 items-center gap-3 pt-[env(safe-area-inset-top,0px)]">
-        {step < START_STEPS ? (
+        {step < START_STEPS || way.me?.approved ? (
           <button
             type="button"
             aria-label="Back"
-            onClick={() => (step > 1 ? nav.back(paths.start(step - 1)) : way.me ? nav.back(paths.home) : window.location.assign(paths.welcome))}
+            onClick={() => (step === START_STEPS ? nav.back(paths.start(1)) : step > 1 ? nav.back(paths.start(step - 1)) : way.me ? nav.back(paths.home) : window.location.assign(paths.welcome))}
             className="grid size-11 place-items-center rounded-[3px]"
           >
             <ChevronLeft className="size-5" aria-hidden />
@@ -89,7 +91,7 @@ export function StartScreen({ step, way, error }: { step: number; way: WayIn; er
         </div>
         <span className="w-8" />
       </header>
-      {step === 1 && <PickShows catalog={catalog} picks={picks} update={update} openSearch={loaded && new URLSearchParams(window.location.search).has("search")} onNext={goOn} />}
+      {step === 1 && <PickShows list={!way.me && way.signups !== "open"} catalog={catalog} picks={picks} update={update} openSearch={loaded && new URLSearchParams(window.location.search).has("search")} onNext={goOn} />}
       {step === 2 && <WhoAreYou way={way} chosen={chosen} byId={byId} picks={picks} error={error} />}
       {step === START_STEPS && way.me && <WhoWith way={way} picks={picks} byId={byId} loaded={loaded} catalogReady={!!catalog} />}
     </div>
@@ -101,19 +103,22 @@ const Heading = ({ children }: { children: React.ReactNode }) => <h1 className="
 /** The step's one button, at the foot of the phone over a fade. */
 function Foot({ children }: { children: React.ReactNode }) {
   return (
-    <div className="nd-fixed-x fixed bottom-0 z-10 bg-[linear-gradient(transparent,var(--background)_30%)] px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] pt-3">{children}</div>
+    <div className="nd-fixed-x fixed bottom-0 z-10 bg-[linear-gradient(transparent,var(--background)_24px)] px-4 pb-[calc(20px+env(safe-area-inset-bottom,0px))] pt-7">{children}</div>
   );
 }
 
 // ---------- 1: what are you watching ----------
 
 function PickShows({
+  list,
   catalog,
   picks,
   update,
   openSearch,
   onNext,
 }: {
+  /** There's a list to get in: said first, before anything's asked. */
+  list: boolean;
   catalog: CatalogSeason[] | null;
   picks: FirstRunPicks;
   update: (p: Omit<FirstRunPicks, "at">) => void;
@@ -174,6 +179,7 @@ function PickShows({
   return (
     <>
       <Heading>What do you watch?</Heading>
+      {list && <p className="mt-2.5 type-sub text-muted-foreground">There&rsquo;s a list to get in. Three questions put you on it.</p>}
       <button
         type="button"
         data-search-shows
@@ -183,9 +189,9 @@ function PickShows({
         <Search className="size-[18px]" aria-hidden />
         Search shows and teams
       </button>
-      <div className="mt-3 grid grid-cols-2 gap-2.5" data-show-wall>
+      <div className="mt-4 grid grid-cols-3 gap-x-2 gap-y-4" data-show-wall>
         {shown === null
-          ? Array.from({ length: 4 }, (_, i) => <span key={i} aria-busy className="aspect-[3/4] animate-pulse rounded-[4px] bg-card" />)
+          ? Array.from({ length: 6 }, (_, i) => <span key={i} aria-busy className="aspect-[2/3] animate-pulse rounded-[4px] bg-card" />)
           : shown.map((s) => (
               <button
                 key={s.seasonId}
@@ -194,21 +200,14 @@ function PickShows({
                 data-season={s.seasonId}
                 aria-pressed={on.has(s.seasonId)}
                 onClick={() => toggle(s.seasonId)}
-                className={`relative isolate flex aspect-[3/4] flex-col justify-end overflow-hidden rounded-[4px] p-2.5 text-left text-white transition-[transform,box-shadow] duration-300 ${
-                  on.has(s.seasonId) ? "scale-[.97] shadow-[0_0_0_3px_var(--chyron-line)]" : ""
-                }`}
+                className="flex flex-col text-left"
               >
-                <ShowArt seasonId={s.seasonId} artUrl={s.artUrl} name={s.show} position={s.artPosition} className="absolute inset-0 -z-[2] size-full" />
-                <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,transparent_40%,rgba(10,8,14,.92))]" />
-                <span
-                  aria-hidden
-                  className={`absolute right-2 top-2 grid size-[30px] place-items-center rounded-full transition-all duration-300 ${on.has(s.seasonId) ? "scale-110 bg-chyron text-chyron-foreground" : "bg-[rgba(10,8,14,.55)] text-transparent"}`}
-                >
-                  <Check className="size-4" strokeWidth={3} />
-                </span>
-                <b className="type-caption text-[20px]">{s.show}</b>
-                <small className="text-detail opacity-85" data-pick-line>
-                  {on.has(s.seasonId) && !unsaid.includes(s.seasonId) && s.aired !== 0 ? farOf(picks.where[s.seasonId] ?? 0, s.aired) : `${s.season} · ${status(s)}`}
+                <Poster on={on.has(s.seasonId)}>
+                  <ShowArt seasonId={s.seasonId} artUrl={splitFrame(s.artUrl).src} name={s.show} className="size-full text-[20px]" />
+                </Poster>
+                <b className="mt-2 line-clamp-2 type-row font-semibold leading-tight">{s.label}</b>
+                <small className="mt-0.5 block type-small text-muted-foreground" data-pick-line>
+                  {on.has(s.seasonId) && !unsaid.includes(s.seasonId) && s.aired !== 0 ? farOf(picks.where[s.seasonId] ?? 0, s.aired) : status(s)}
                 </small>
               </button>
             ))}
@@ -220,15 +219,13 @@ function PickShows({
               data-pick={picks.extra![id].name}
               aria-pressed
               onClick={() => toggle(id)}
-              className="relative isolate flex aspect-[3/4] scale-[.97] flex-col justify-end overflow-hidden rounded-[4px] p-2.5 text-left text-white shadow-[0_0_0_3px_var(--chyron-line)]"
+              className="flex flex-col text-left"
             >
-              <ShowArt seasonId={`extra-${id}`} artUrl={picks.extra![id].artUrl} name={picks.extra![id].name} className="absolute inset-0 -z-[2] size-full" />
-              <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,transparent_40%,rgba(10,8,14,.92))]" />
-              <span aria-hidden className="absolute right-2 top-2 grid size-[30px] scale-110 place-items-center rounded-full bg-chyron text-chyron-foreground">
-                <Check className="size-4" strokeWidth={3} />
-              </span>
-              <b className="type-caption text-[20px]">{picks.extra![id].name}</b>
-              <small className="text-[12px] opacity-85">{id.startsWith("tv:") ? "From the TV listings" : "Added by name"} · not a game yet</small>
+              <Poster on>
+                <ShowArt seasonId={`extra-${id}`} artUrl={picks.extra![id].artUrl} name={picks.extra![id].name} className="size-full text-[20px]" />
+              </Poster>
+              <b className="mt-2 line-clamp-2 type-row font-semibold leading-tight">{picks.extra![id].name}</b>
+              <small className="mt-0.5 block type-small text-muted-foreground">{!unsaid.includes(id) && picks.where[id] ? `Through Episode ${picks.where[id]}` : "Not a game yet"}</small>
             </button>
           ))}
         {shown &&
@@ -240,28 +237,28 @@ function PickShows({
               data-pick-team={k}
               aria-pressed
               onClick={() => picking.toggle(t.team ? { kind: "team", league: t.league, team: t.team, name: t.name } : { kind: "league", league: t.league, leagueName: t.name })}
-              className="relative isolate flex aspect-[3/4] scale-[.97] flex-col justify-end overflow-hidden rounded-[4px] bg-card p-2.5 text-left shadow-[0_0_0_3px_var(--chyron-line)]"
-              style={t.color ? { background: `linear-gradient(160deg, ${teamBg(t.color)} 0%, ${teamBg(t.color)} 45%, var(--card) 100%)` } : undefined}
+              className="flex flex-col text-left"
             >
-              <span className="absolute left-2.5 top-2.5">
-                {t.team ? <TeamMark abbr={t.abbr ?? t.name.slice(0, 3)} color={t.color} size="lg" /> : <span className="type-caption grid size-16 place-items-center rounded-[6px] bg-secondary text-[20px]">{t.name.slice(0, 4)}</span>}
-              </span>
-              <span aria-hidden className="absolute right-2 top-2 grid size-[30px] scale-110 place-items-center rounded-full bg-chyron text-chyron-foreground">
-                <Check className="size-4" strokeWidth={3} />
-              </span>
-              <b className="type-caption text-[20px]">{t.name}</b>
-              <small className="text-[12px] text-muted-foreground">{t.team ? "A team to follow" : "A league to follow"}</small>
+              <Poster on>
+                <span className="grid size-full place-items-center bg-card" style={t.color ? { background: `linear-gradient(160deg, ${teamBg(t.color)} 0%, ${teamBg(t.color)} 45%, var(--card) 100%)` } : undefined}>
+                  {t.team ? <TeamMark abbr={t.abbr ?? t.name.slice(0, 3)} color={t.color} size="lg" /> : <span className="type-caption text-[26px]">{t.name.slice(0, 4)}</span>}
+                </span>
+              </Poster>
+              <b className="mt-2 line-clamp-2 type-row font-semibold leading-tight">{t.name}</b>
+              <small className="mt-0.5 block type-small text-muted-foreground">{t.team ? "Your team" : "Every game"}</small>
             </button>
           ))}
         {shown && (
           <button
             type="button"
             onClick={() => setSearching(true)}
-            className="flex aspect-[3/4] flex-col items-center justify-center gap-1.5 rounded-[4px] bg-card text-center outline-2 -outline-offset-2 outline-dashed outline-input"
+            className="flex flex-col text-left"
           >
-            <Search className="size-6" aria-hidden />
-            <b className="type-caption text-[20px]">Something else</b>
-            <small className="text-[12px] text-muted-foreground">Any show at all</small>
+            <span aria-hidden className="grid aspect-[2/3] w-full place-items-center rounded-[4px] bg-card text-muted-foreground">
+              <Search className="size-7" />
+            </span>
+            <b className="mt-2 block type-row font-semibold leading-tight">Something else</b>
+            <small className="mt-0.5 block type-small text-muted-foreground">Any show or team</small>
           </button>
         )}
       </div>
@@ -301,6 +298,18 @@ function PickShows({
   );
 }
 
+/** A pick's picture: the show's own poster, whole, with nothing of ours over it but the tick. */
+const Poster = ({ on, children }: { on: boolean; children: React.ReactNode }) => (
+  <span className={`relative block aspect-[2/3] w-full overflow-hidden rounded-[4px] transition-[transform,box-shadow] duration-300 ${on ? "scale-[.96] shadow-[0_0_0_3px_var(--chyron-line)]" : ""}`}>
+    {children}
+    {on && (
+      <span aria-hidden className="absolute right-1.5 top-1.5 grid size-[30px] place-items-center rounded-full bg-chyron text-chyron-foreground shadow-[0_1px_8px_rgba(0,0,0,.5)] motion-safe:animate-[chip-land_.24s_cubic-bezier(.16,1,.3,1)_both]">
+        <Check className="size-4" strokeWidth={3} />
+      </span>
+    )}
+  </span>
+);
+
 /** The one thing that keeps a show unspoiled, asked at the foot as it's picked: caught up, partway, or not started. */
 function HowFar({ id, s, e, seen, said, onSay, onDone, onDrop }: { id: string; s: CatalogSeason | null; e: ExtraPick | null; seen: number; said: boolean; onSay: (seen: number) => void; onDone: () => void; onDrop: () => void }) {
   const tv = !s && id.startsWith("tv:") ? Number(id.slice(3)) : null;
@@ -314,9 +323,10 @@ function HowFar({ id, s, e, seen, said, onSay, onDone, onDrop }: { id: string; s
       <div className="mb-2.5 flex items-start justify-between gap-3">
         <p className="type-head" role="status">
           {none ? `${label} hasn’t started yet` : `How far are you in ${label}?`}
+          {!none && <span className="mt-0.5 block type-small font-normal text-muted-foreground">So nothing here spoils it</span>}
         </p>
         <button type="button" data-drop onClick={onDrop} className="nd-press -my-2 -mr-1 flex h-11 flex-none items-center px-1 type-small underline underline-offset-4">
-          Take it off
+          Remove
         </button>
       </div>
       {aired === undefined ? (
@@ -452,7 +462,7 @@ function WhoAreYou({ way, chosen, byId, picks, error }: { way: WayIn; chosen: st
     <>
       <Heading>Who are you?</Heading>
       <p className="mt-2.5 mb-5 type-body text-muted-foreground">What your friends will see.</p>
-      <WhoForm way={way} back={{ to: paths.start(2), error: `${paths.start(2)}?error=google` }} verified={next} signIn={paths.signin(next)} problem={error ? "Couldn’t sign in with Google. Try again, or pick a password below." : null} onIn={keep} onCheck={setCheck} foot={(b) => <Foot>{b}</Foot>} />
+      <WhoForm way={way} back={{ to: paths.start(2), error: `${paths.start(2)}?error=google` }} verified={next} signIn={paths.signin(next)} problem={error ? "Couldn’t sign in with Google. Try again, or pick a password below." : null} emailHint={way.signups === "open" ? undefined : "so we can tell you when you’re in"} onIn={keep} onCheck={setCheck} foot={(b) => <Foot>{b}</Foot>} />
     </>
   );
 }
@@ -508,7 +518,7 @@ function WhoWith({ way, picks, byId, loaded, catalogReady }: { way: WayIn; picks
       ) : waiting ? (
         <div data-waiting>
           <Heading>You&rsquo;re on the list, {me.name}</Heading>
-          <p className="mt-2.5 type-body text-muted-foreground">We&rsquo;re letting people in a few at a time. Your shows are saved, and where you are in each.</p>
+          <p className="mt-2.5 type-body text-muted-foreground">We&rsquo;re letting people in a few at a time. {me.email ? <>We&rsquo;ll email {me.email} when it&rsquo;s your turn.</> : <>Sign in here now and then to see whether it&rsquo;s your turn.</>} Your shows are saved.</p>
           {answers && (
             <p data-asked className="mt-4 rounded-[4px] bg-card px-3.5 py-3 text-row leading-[1.45]">
               <span className="text-muted-foreground">You&rsquo;d make a game of </span>
@@ -519,23 +529,22 @@ function WhoWith({ way, picks, byId, loaded, catalogReady }: { way: WayIn; picks
             </p>
           )}
           {/* What there is to do meanwhile: it needs no letting in. A page of its own (src/play). */}
-          <Btn tone="must" wide className="mt-5 h-14 text-body" data-play-now onClick={() => window.location.assign("/play")}>
-            Play some football now
+          <p className="mt-6 type-body">There&rsquo;s one game that needs no waiting: guess what happens next in a real football game.</p>
+          <Btn tone="must" wide className="mt-3 h-14 text-body" data-play-now onClick={() => window.location.assign("/play")}>
+            Play it now
             <ChevronRight className="size-5" strokeWidth={2.5} aria-hidden />
           </Btn>
-          {invitesLetIn(way.signups) ? (
+          {invitesLetIn(way.signups) && (
             <Btn wide className="mt-2" data-choice="join" onClick={() => setJoining(true)}>
               I have a friend&rsquo;s code. It lets you straight in
             </Btn>
-          ) : (
-            <p className="mt-4 type-body">Once you&rsquo;re in, signing in takes you straight to your shows.</p>
           )}
           <button type="button" onClick={() => logOutTo(paths.welcome)} className="mt-4 min-h-11 type-row underline underline-offset-[3px]">
             Sign out
           </button>
         </div>
       ) : (
-        <SendThem me={me} onCode={() => setJoining(true)} onNext={() => nav.push(paths.home)} />
+        <SendThem me={me} onCode={() => setJoining(true)} onNext={(alone) => (alone && putAway("people"), nav.push(paths.home))} />
       )}
       <JoinCouchSheet open={joining} onOpenChange={(o) => !o && setJoining(false)} />
     </>
@@ -544,7 +553,7 @@ function WhoWith({ way, picks, byId, loaded, catalogReady }: { way: WayIn; picks
 
 /** Four seats, yours taken: a link that fills them. The couch is made as the link's sent, so nobody has one they didn't ask for; its code is
  *  there to read out, and whoever comes in while you're looking sits down. */
-function SendThem({ me, onCode, onNext }: { me: NonNullable<WayIn["me"]>; onCode: () => void; onNext: () => void }) {
+function SendThem({ me, onCode, onNext }: { me: NonNullable<WayIn["me"]>; onCode: () => void; onNext: (alone: boolean) => void }) {
   const [name, setName] = useState(couchFor(me.name));
   const [naming, setNaming] = useState(false);
   const [couch, setMade] = useState<{ id: string; name: string; code: string } | null>(null);
@@ -613,7 +622,7 @@ function SendThem({ me, onCode, onNext }: { me: NonNullable<WayIn["me"]>; onCode
         </button>
       )}
       <Foot>
-        <Btn tone={couch ? "must" : "optional"} wide className={`h-14 ${couch ? "text-body" : ""}`} data-choice="solo" onClick={onNext}>
+        <Btn tone={couch ? "must" : "optional"} wide className={`h-14 ${couch ? "text-body" : ""}`} data-choice="solo" onClick={() => onNext(!couch)}>
           {couch ? "On to my shows" : "Just me for now"}
         </Btn>
       </Foot>

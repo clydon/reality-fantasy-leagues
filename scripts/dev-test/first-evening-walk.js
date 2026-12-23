@@ -4,7 +4,7 @@
 //
 //   node --env-file=.env.local scripts/dev-test/first-evening-walk.js [--only=alone,invited,play,waiting,watcher] [--out=.ui-atlas/front-door/evening]
 //        [--w=390] [--h=844] [--hub=channels] [--film]
-//     alone     nobody to play with: two shows, a name, Just me, then Home and its one next thing, put away, and a game asked of them alone
+//     alone     nobody to play with: two shows, a name, Just me, then Home and its one next thing: a game, asked of them alone
 //     invited   a friend's link: their name, how far they are, the couch, and nothing asked twice
 //     play      came from gameyourshow.com/play: the same name and animal, a link sent, the code to say
 //     waiting   not let in yet: the two questions, the list, and something to do meanwhile
@@ -22,6 +22,7 @@ const OUT = path.resolve(arg("out", ".ui-atlas/front-door/evening"));
 const [W, H] = [Number(arg("w", "390")), Number(arg("h", "844"))];
 const ONLY = arg("only", null)?.split(",");
 const FILM = process.argv.includes("--film");
+const HUB = arg("hub", null);
 const PASS = "zt-pass-12345";
 const TAG = "zt_fd_";
 let off = 0;
@@ -39,7 +40,7 @@ const ok = (is, what, saw = "") => {
 const signups = (mode) => pool.query("INSERT INTO app_settings (key, value) VALUES ('signups', $1) ON CONFLICT (key) DO UPDATE SET value = $1", [JSON.stringify(mode)]);
 
 /** A phone of theirs. `kept`: what's on it already. */
-async function phone(name, { kept = {}, hub = null } = {}) {
+async function phone(name, { kept = {} } = {}) {
   const t = await open({ width: W, height: H, tour: true, video: FILM ? path.join(OUT, "film") : null });
   const p = t.page;
   await p.clock.install({ time: Date.now() + off });
@@ -64,7 +65,6 @@ async function phone(name, { kept = {}, hub = null } = {}) {
     await t.close();
     if (video) fs.renameSync(video, path.join(OUT, "film", `${name}.webm`));
   };
-  void hub;
   return { p, shot, at, see, end };
 }
 const tag = () => TAG + Math.random().toString(36).slice(2, 7);
@@ -115,6 +115,12 @@ const WALKS = {
     await x.p.locator('[data-choice="solo"]').click();
     await x.at(/\/home/);
     await x.see("[data-next-thing]");
+    if (HUB) {
+      // The other Home, which a setting turns on.
+      await pool.query('UPDATE user_settings SET hub = $2 WHERE user_id = (SELECT id FROM "user" WHERE username = $1)', [name, HUB]);
+      await x.p.reload({ waitUntil: "load" });
+      await x.see("[data-next-thing]");
+    }
     await x.p.waitForTimeout(2500);
     ok(!(await x.p.locator("[data-tour-welcome]").count()), "no tour comes up by itself");
     await x.shot("home");
@@ -122,11 +128,7 @@ const WALKS = {
     const u = await user(name);
     const { rows } = await pool.query("SELECT f.seen_through AS n, s.name FROM show_follows f JOIN show_seasons ss ON ss.id = f.season_id JOIN shows s ON s.id = ss.show_id WHERE f.user_id = $1 ORDER BY 2", [u.id]);
     ok(rows.length === 2 && rows[0].n > 0 && rows[1].n === 6, "both shows are there, as far as they said", rows);
-    ok((await x.p.locator('[data-next-thing="people"]').count()) === 1, "it asks who they watch with");
-    await x.p.locator("[data-next-no]").click();
-    await x.see('[data-next-thing="game"]');
-    ok(true, "just them: it asks for a game instead");
-    await x.shot("home-game");
+    ok((await x.p.locator('[data-next-thing="game"]').count()) === 1, "just them, they've said: it asks for a game, not who with again");
     await x.p.locator("[data-next-go]").click();
     await x.p.locator('[role="dialog"]:visible').first().waitFor({ timeout: 30_000 });
     await x.shot("game", { wait: 2500 });
@@ -239,12 +241,10 @@ const WALKS = {
     await y.see('[data-people="ask"]');
     await y.p.locator('[data-choice="solo"]').click();
     await y.at(/\/home/);
-    for (const kind of ["people", "game"]) {
-      await y.see(`[data-next-thing="${kind}"]`);
-      await y.p.locator("[data-next-no]").click();
-    }
+    await y.see('[data-next-thing="game"]');
+    await y.p.locator("[data-next-no]").click();
     await y.p.waitForTimeout(500);
-    ok(!(await y.p.locator("[data-next-thing]").count()), "asked twice, told no twice: nothing more is asked");
+    ok(!(await y.p.locator("[data-next-thing]").count()), "told no: nothing more is asked");
     await y.p.reload({ waitUntil: "load" });
     await y.see("[data-hub]");
     await y.p.waitForTimeout(3000);
