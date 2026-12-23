@@ -127,7 +127,7 @@ export async function libraryPage(now = new Date()): Promise<LibraryPage> {
     made: r.made,
     status: r.status,
     premiere: r.premiere,
-    depth: r.episodes > 0 || (r.ready && r.status === "completed") ? "whole" : r.ready ? "ready" : "listed",
+    depth: r.episodes > 0 ? "whole" : r.ready ? "ready" : "listed",
     people: r.people,
     episodes: r.episodes,
     differs: r.differs,

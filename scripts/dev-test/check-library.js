@@ -253,6 +253,18 @@ async function main() {
   out = await I.importSeason(early8, { go: true });
   const [u] = await q("SELECT s.set_up_at IS NOT NULL AS game, ss.status, ss.cast_approved_at, ss.cast_size, (SELECT count(*)::int FROM season_cast c WHERE c.season_id = ss.id) AS cast FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1", [out.seasonId]);
   check(out.kept && u.game && u.status === "upcoming" && u.cast === 0 && u.cast_approved_at === null && u.cast_size === null, "a season that hasn't started goes in without its people", { out, u });
+  // Somebody follows it with nobody announced: our bot's asked who's in it only once shows say, and again every few days, never on their account.
+  await own.query(`INSERT INTO "user" (id, name, email, "emailVerified", username, "displayUsername", approved, "createdAt", "updatedAt") VALUES ($1, 'Ann', 'zt_lib_ann@example.com', true, $1, $1, true, now(), now())`, [uid]);
+  await own.query("INSERT INTO show_follows (user_id, season_id, following, seen_through) VALUES ($1, $2, true, 0)", [uid, out.seasonId]);
+  await own.query("UPDATE show_seasons SET premiere_date = current_date + 60 WHERE id = $1", [out.seasonId]);
+  check((await Fill.fillsNextAt()) === null && (await Fill.startFill({ id: uid }, out.seasonId, {}, { base: "http://127.0.0.1:9" })).status === "none", "two months before it starts, nobody's asked who's in it");
+  await own.query("UPDATE show_seasons SET premiere_date = current_date + 20 WHERE id = $1", [out.seasonId]);
+  check((await Fill.fillsNextAt()) !== null, "three weeks before, our bot is");
+  await own.query("INSERT INTO season_fills (season_id, started_by, step, message, done_at, told_at) VALUES ($1, $2, 'cast', 'Who''s in it hasn''t been announced yet.', now(), now())", [out.seasonId, uid]);
+  const again = await Fill.fillsNextAt();
+  check(again && again.getTime() > Date.now() + 2.9 * DAY && again.getTime() < Date.now() + 3.1 * DAY, "not announced: asked again in three days", again);
+  await own.query("DELETE FROM season_fills");
+  await own.query(`DELETE FROM "user" WHERE id = $1`, [uid]);
   const announced = { ...early8, cast: fileOf().cast, unknown: [] };
   out = await I.importSeason(announced, { go: true });
   check(out.kept && out.adds.join() === "10 people in it" && (await q("SELECT cast_size FROM show_seasons WHERE id = $1", [out.seasonId]))[0].cast_size === 10, "announced, a later file puts them in", out);

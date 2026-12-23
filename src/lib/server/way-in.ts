@@ -13,7 +13,8 @@ import { setFollow } from "./follows";
 import { addShow } from "./add-show";
 import { setLeagueFollow, setTeamFollow } from "./sports/team-follows";
 import type { SportsProvider } from "./sports/types";
-import { latestAired, seasonSchedules, upNext } from "./schedule";
+import { shelfOf, type Shelf } from "@/lib/shelf";
+import { latestAired, seasonSchedules, upNext, type SeasonSchedule } from "./schedule";
 import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 
 // The way in (docs/PLAN-new-design.md step 9 part 2; the mock's landing.js): what the landing, first run, sign-in and a
@@ -97,8 +98,8 @@ export interface CatalogSeason {
   aired: number | null;
   /** The weekday it airs on next, in its own time zone ("Wed"). */
   airsOn: string | null;
-  /** First run's wall: the curated seasons on now or coming up. The rest are found by searching. */
-  wall: boolean;
+  /** Which shelf it's offered on before anybody types (lib/shelf.ts): on now, starting soon, just finished. Null: found by searching. */
+  shelf: Shelf | null;
   /** Set up as a game (step 10): false is "Not a game yet", a show someone added to follow. */
   ready: boolean;
   /** An admin set the show up (shows.created_by NULL), rather than someone adding it. */
@@ -116,11 +117,17 @@ export const plainShow = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").
 /**
  * Every season someone can follow (first run, Add a show): every show's seasons, the curated ones (an admin set them up)
  * and those someone added (step 10: from the TV listings or by name, "Not a game yet" until someone makes them one). On
- * now or coming up first, then the rest newest first. First run's wall is only the curated ones on now or coming up.
+ * now or coming up first, then the rest newest first. The curated ones on now, starting soon or just over are on a shelf (lib/shelf.ts).
  */
+/** When its last episode aired, once its schedule says. */
+const endedAt = (schedule: SeasonSchedule | undefined): string | null => {
+  const at = (schedule?.episodes ?? []).map((e) => e.airAt).filter((a): a is string => !!a).sort();
+  return at[at.length - 1] ?? null;
+};
+
 export async function catalog(now = new Date()): Promise<CatalogSeason[]> {
   const { rows } = await pool.query(
-    `SELECT ss.id, ss.season_number, ss.called, ss.name, ss.status, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere,
+    `SELECT ss.id, ss.season_number, ss.called, ss.name, ss.status, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere, to_char(ss.finale_date, 'YYYY-MM-DD') AS finale, s.kind,
             s.name AS show_name, ${cardArtSql()} AS art_url, s.art_url AS own_art, s.art_style, s.created_by IS NULL AS curated, s.set_up_at IS NOT NULL AS ready, s.tvmaze_id,
             s.listing->>'network' AS network, s.listing->>'country' AS country
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
@@ -148,7 +155,7 @@ export async function catalog(now = new Date()): Promise<CatalogSeason[]> {
       premiere: r.premiere,
       aired: done ? (aired || schedule?.episodeCount || schedule?.episodes.length || null) : aired,
       airsOn: next?.airAt && schedule ? new Date(next.airAt).toLocaleDateString("en-US", { weekday: "short", timeZone: schedule.airTz }) : null,
-      wall: !done && r.curated && r.ready,
+      shelf: r.curated && r.ready && r.kind !== "sport" ? shelfOf({ status: r.status, premiere: r.premiere, ended: endedAt(schedule) ?? r.finale }, now.getTime()) : null,
       ready: r.ready,
       curated: r.curated,
       tvmazeId: r.tvmaze_id ?? null,

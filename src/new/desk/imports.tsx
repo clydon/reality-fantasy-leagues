@@ -17,7 +17,7 @@ const day = (iso: string | null) => (iso ? `${MONTHS[Number(iso.slice(5, 7)) - 1
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 function lineOf(r: ImportedRow): string {
-  const far = r.depth === "whole" ? `results for ${plural(r.episodes, "episode", "episodes")}` : r.depth === "ready" ? "ready to play" : "no game on it yet: how it’s played is still to come";
+  const far = r.depth === "whole" ? `results for ${plural(r.episodes, "episode", "episodes")}` : r.depth === "ready" ? (r.status === "upcoming" ? "ready to play" : "ready to play, no results yet") : "how it’s played is still to come";
   return [r.status === "upcoming" ? `Starts ${day(r.premiere)}` : null, r.people ? plural(r.people, "person", "people") : "nobody announced", far].filter(Boolean).join(" · ");
 }
 

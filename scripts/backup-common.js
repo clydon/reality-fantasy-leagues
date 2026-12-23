@@ -47,6 +47,8 @@ const SEASON_TABLES = [
   "season_moment_suggestions", "season_game_ideas", "bot_research_episodes", "season_cast_answers", "rulebook_answers", "rulebook_notices",
   "rulebook_notice_votes", "show_setups", "season_fills", "research_asks", "season_catchups", "catchup_episodes", "catchup_holds",
   "catchup_answers", "game_word_asks", "reddit_picks", "issue_reports",
+  // What each import of a season brought in, which taking it back goes by, and where it and the site differed.
+  "library_imports",
   // The site's switches, two of which a score hangs on: whether games play by their rulebooks, and how many sources settle a result.
   "app_settings",
 ];
@@ -167,6 +169,7 @@ const LATER_TABLES = {
   result_fixes: { since: "0492", fill: null },
   result_fix_people: { since: "0492", fill: null },
   result_opinions: { since: "0492", fill: null },
+  library_imports: { since: "0503", fill: null },
 };
 // Missed until 2026-12-22, when the list was held against every migration: each with the migration that made it.
 const MISSED = {

@@ -243,7 +243,7 @@ const toastText = (page) => page.getByRole("status").last().innerText().catch(()
     p = F.page;
     await p.goto(`${BASE}/start/1`);
     await p.locator("[data-show-wall] [data-pick='ZT Way In 7']").waitFor();
-    check((await p.locator("[data-show-wall] [data-pick]").count()) === seasons.filter((s) => s.wall).length, "the wall: every season on now or coming up");
+    check((await p.locator("[data-show-wall] [data-pick]").count()) === seasons.filter((s) => s.shelf).length, "the wall: every season on now, starting soon or just over");
     check(await p.locator("[data-next]").isDisabled(), "nothing picked: Pick at least one");
     await p.locator("[data-show-wall] [data-pick='ZT Way In 7']").click();
     await shot(p, "03-start-1");

@@ -105,7 +105,7 @@ export async function questions(file: SeasonFile, want: string[] = []): Promise<
       const { rows: rb } = await db.query("SELECT rulebook_id FROM show_seasons WHERE id = $1", [laid.seasonId]);
       ask.push({ name: "scores", text: (await rulebookPrompt(rb[0].rulebook_id, "scores")).prompt });
     }
-    if (wants("cast", !file.cast)) ask.push({ name: "cast", text: (await castQuestion(laid.seasonId)).prompt });
+    if (wants("cast", !file.cast)) ask.push({ name: "cast", text: asBilled((await castQuestion(laid.seasonId)).prompt) });
     const eps = airedIn(file);
     if (file.cast && eps.length) {
       out.people = (await db.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY sort_order", [laid.seasonId])).rows.map((r) => r.name);
@@ -117,6 +117,13 @@ export async function questions(file: SeasonFile, want: string[] = []): Promise<
     return out;
   }, never);
 }
+
+/** Who's in it, without the one guess the app's question allows our bot: a gender is what the show's billing says, or nothing. */
+const asBilled = (q: string) =>
+  q
+    .replace("else your best inference from their name and photo", "else blank, never inferred")
+    .replace(/Gender is the one exception: [^\n]*/, "Gender too: only where the billing states it for that person, else blank.")
+    .replace(/, [^,]*when you inferred it/, ", else blank");
 
 /** The app's own question for an episode, turned into one for the whole season, answered by what happened. */
 async function seasonQuestion(at: Laid, file: SeasonFile, eps: number[]): Promise<string> {
@@ -195,6 +202,7 @@ export async function readAnswers(file: SeasonFile, answers: Map<number, Partial
   return inOneTx(async (db) => {
     const at = await layDown(db, { ...file, episodes: [] });
     const { rows: rb } = await db.query("SELECT r.blocks FROM show_seasons ss JOIN rulebooks r ON r.id = ss.rulebook_id WHERE ss.id = $1", [at.seasonId]);
+    if (at.otherRules) out.problems.push("This database plays the show its own way, so these are read by its rules and not the file's: is it the database you meant (--db=)?");
     const couchSays = new Set(((rb[0]?.blocks?.customMoments ?? []) as { id: string; answeredBy?: string }[]).filter((m) => m.answeredBy === "league").map((m) => m.id));
     for (const n of airedIn(file)) {
       const given = answers.get(n);
@@ -273,7 +281,7 @@ export async function readAnswers(file: SeasonFile, answers: Map<number, Partial
       out.results.push({ n, by: Object.fromEntries(now.map((r) => [r.by, r.said.length])), agreed: held.agreed.length });
       // One reader alone, the third saying nothing of it, and no field of theirs to take back.
       if (third) {
-        const agreed = new Set(held.agreed.map(saidKey));
+        const agreed = new Set(held.agreed.map((x) => saidKey(x)));
         for (const s of held.alone) if (s.by === "c" && !agreed.has(saidKey(s))) out.problems.push(`Episode ${n}: the third reader says something neither of the first two did: ${s.name}, ${s.eventType || s.method || s.kind}`);
       }
       const e = { n, recap: had?.recap ?? null, readers: READERS.filter((by) => full[by]).map((by) => ({ by, answer: full[by]! })) };

@@ -1,7 +1,7 @@
-import { seasonWord, type SeasonNamed } from "@/lib/game/season-name.js";
 "use client";
 
 import { useLayoutEffect, useState, type RefObject } from "react";
+import { seasonWord, type SeasonNamed } from "@/lib/game/season-name.js";
 
 // One title card, two places (B1; the check's fix: docs/design-round/b1-title-card-pfd-eval.md, -critique.md): the setup screen's
 // card in Start a game (gallery-bold/parts.tsx TitleCard) and the started game's own page (show/game-title.tsx) are the same object:

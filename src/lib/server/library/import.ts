@@ -1,6 +1,7 @@
 import type { PoolClient } from "pg";
 import crypto from "node:crypto";
 import { diffBlocks } from "@/lib/game/formats/rulebook-patch.js";
+import { parseCastImport } from "@/lib/game/formats/cast-prompt.js";
 import { castProperties, type RulebookBlocks } from "@/lib/game/formats/rulebook-schema.js";
 import { hitOf } from "@/lib/game/listing";
 import { canonical, fileLabel, fileProblems, heldTogether, saidKey, type FileEpisode, type Reader, type Said, type SeasonFile } from "@/lib/game/season-file";
@@ -127,6 +128,8 @@ export interface Laid {
   showId: string;
   seasonId: string;
   number: number;
+  /** How it's played is this database's own, not the file's: what's asked and read is in its words. */
+  otherRules: boolean;
 }
 
 /** A file laid down in the caller's transaction, for what the app would ask next (library/make.ts): a file still being made. */
@@ -134,7 +137,7 @@ export async function layDown(db: PoolClient, file: SeasonFile): Promise<Laid> {
   const r: ImportReport = { label: "", hash: "", kept: false, importId: null, seasonId: null, adds: [], leaves: [], differs: [], problems: [] };
   await write(db, file, r, new Date());
   const { rows } = await db.query("SELECT s.id, s.slug FROM shows s JOIN show_seasons ss ON ss.show_id = s.id WHERE ss.id = $1", [r.seasonId]);
-  return { slug: rows[0].slug, showId: rows[0].id, seasonId: r.seasonId!, number: file.season.tv.number };
+  return { slug: rows[0].slug, showId: rows[0].id, seasonId: r.seasonId!, number: file.season.tv.number, otherRules: r.differs.some((d) => d.what === "rules") };
 }
 
 async function write(db: PoolClient, file: SeasonFile, r: ImportReport, now: Date): Promise<void> {
@@ -219,7 +222,7 @@ async function write(db: PoolClient, file: SeasonFile, r: ImportReport, now: Dat
   if (file.cast) await castIn(db, seasonId, file, r, added, played, listed);
 
   // ---- what happened ----
-  if (file.episodes.length) await episodesIn(db, { slug: show.slug, showId, seasonId, number: file.season.tv.number }, file, r, added, played);
+  if (file.episodes.length) await episodesIn(db, { slug: show.slug, showId, seasonId, number: file.season.tv.number, otherRules: false }, file, r, added, played);
 
   if (!r.adds.length && !r.differs.length) return;
   // The same file again says the same differences: one line on the desk, not two.
@@ -272,7 +275,9 @@ async function castIn(db: PoolClient, seasonId: string, file: SeasonFile, r: Imp
   type Theirs = { name?: string; photoUrl?: string; goesBy?: string; bio?: Record<string, unknown>; properties?: Record<string, unknown> };
   const people = async () => (await db.query<{ id: string; name: string; photo_url: string | null; goes_by: string | null; props: Record<string, unknown>; locked: boolean }>("SELECT id, name, photo_url, goes_by, props, locked_at IS NOT NULL AS locked FROM season_cast WHERE season_id = $1", [seasonId])).rows;
   let ours = await people();
-  const theirs = (file.cast!.from === "chat" ? ((file.cast!.answer as { castaways?: Theirs[] }).castaways ?? []) : file.cast!.answer) as Theirs[];
+  // A name they go by is only one where it says more than their first name does (cast-prompt.js cleanGoesBy), as an answer's is.
+  const clean = file.cast!.from === "chat" ? new Map(parseCastImport(file.cast!.answer, {} as never).castaways.map((c) => [c.name, c.goesBy])) : null;
+  const theirs = ((file.cast!.from === "chat" ? ((file.cast!.answer as { castaways?: Theirs[] }).castaways ?? []) : file.cast!.answer) as Theirs[]).map((t) => (clean ? { ...t, goesBy: clean.get(String(t.name ?? "").trim().replace(/\s+/g, " ")) } : t));
   if (!ours.length && !played) {
     // A scripted show's people, as its listing has them (make-game.ts castFromListing): they come with how it's played, but for a season only listed.
     if (file.cast!.from !== "chat")
