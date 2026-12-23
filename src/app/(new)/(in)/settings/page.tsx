@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { SettingsScreen } from "@/new/settings/settings";
+import { YouScreen } from "@/new/settings/you";
 
-export const metadata: Metadata = { title: "Settings" };
+export const metadata: Metadata = { title: "You" };
 
 export default function SettingsPage() {
-  return <SettingsScreen />;
+  return <YouScreen />;
 }

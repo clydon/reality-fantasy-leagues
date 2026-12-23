@@ -63,7 +63,7 @@ export const hasChannels = (home: Home, couch: Couch | null) => {
 const SPORT_MS = 1500;
 
 /** What it's all of, worked out apart from the page that shows it: a thumb on the row draws that page again, and none of this. */
-export function Channels({ home: read, couch, hub, onProfile, onNone }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; onProfile: () => void; /** There's nothing to put on after all (a sport out of season, no show). */ onNone: () => void }) {
+export function Channels({ home: read, couch, hub, onNone }: { home: Home; couch: Couch | null; hub: CouchHub | undefined; /** There's nothing to put on after all (a sport out of season, no show). */ onNone: () => void }) {
   // With what the first-time tour's practice added, for the tour alone (tour/practice-shows.ts).
   const practice = usePracticeShows();
   const home = useMemo(() => (practice.length ? { ...read, shows: [...read.shows, ...practice] } : read), [read, practice]);
@@ -82,10 +82,10 @@ export function Channels({ home: read, couch, hub, onProfile, onNone }: { home: 
     if (empty) onNone();
   }, [empty, onNone]);
   // (Made only once it goes up, so the first channel it draws is the one it opens on.)
-  return up && !empty ? <Page h={h} home={home} couch={couch} hub={hub} sure={sure} waiting={!ready} onProfile={onProfile} /> : <ChannelsLoading />;
+  return up && !empty ? <Page h={h} home={home} couch={couch} hub={hub} sure={sure} waiting={!ready} /> : <ChannelsLoading />;
 }
 
-const Page = memo(function Page({ h, home, couch, hub, sure, waiting, onProfile }: { h: Hub; home: Home; couch: Couch | null; hub: CouchHub | undefined; /** Nothing's still to come that could move a channel. */ sure: boolean; /** My leagues are still on their way. */ waiting: boolean; onProfile: () => void }) {
+const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub; home: Home; couch: Couch | null; hub: CouchHub | undefined; /** Nothing's still to come that could move a channel. */ sure: boolean; /** My leagues are still on their way. */ waiting: boolean; }) {
   // Null: untouched, on what can't wait, wherever that is once the server has answered. Touched, it stays: so does the row's order. And on a first
   // visit, whose last few reads can still say otherwise, it stays as it went up.
   const [sel, setSel] = useState<{ id: string | null; dir: number; order: string[] | null }>(() => ({ id: left.id, order: left.order ?? (sure ? null : h.row.map((x) => x.id)), dir: 0 }));
@@ -158,7 +158,7 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting, onProfile 
           <Light c={on} moved={!!dir} />
           <Pictures row={row} i={shown} dir={dir} />
           <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,transparent_30%,rgba(6,8,12,.5)_52%,rgba(6,8,12,.7)_70%,rgba(6,8,12,.46)_100%)]" />
-          <Top you={h.you} couch={couch} due={h.dueCount} yellow={!!on.act?.due} onProfile={onProfile} onStart={onStart} />
+          <Top you={h.you} couch={couch} many={home.couches.length > 1} due={h.dueCount} yellow={!!on.act?.due} onStart={onStart} />
           {on.kind === "league" && on.games.length ? <BandLinks c={on} short={isShort()} /> : <Enter c={on} enter={enter} className="absolute inset-x-0 top-[88px] h-[42%]" />}
           <h1 className="sr-only">{fullOf(on)}</h1>
           {/* Heard when the channel changes, never as Home opens. */}
@@ -275,7 +275,7 @@ function useAfresh(again: () => void) {
 
 // ---------- the top, over the picture ----------
 
-const Top = memo(function Top({ you, couch, due, yellow, onProfile, onStart }: { you: Person; couch: Couch | null; due: number; /** The bar has the screen's yellow; else the count of what's due wears it, on every channel. */ yellow: boolean; onProfile: () => void; onStart: () => void }) {
+const Top = memo(function Top({ you, couch, many, due, yellow, onStart }: { you: Person; couch: Couch | null; /** They're on more than one, so its name opens the switcher; else the couch itself. */ many: boolean; due: number; /** The bar has the screen's yellow; else the count of what's due wears it, on every channel. */ yellow: boolean; onStart: () => void }) {
   return (
     <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between bg-[linear-gradient(180deg,rgba(6,8,12,.78),rgba(6,8,12,.62)_58%,transparent)] px-4 pb-6 pt-[calc(12px+env(safe-area-inset-top,0px))] text-white">
       <span className="min-w-0">
@@ -283,7 +283,7 @@ const Top = memo(function Top({ you, couch, due, yellow, onProfile, onStart }: {
           <Wordmark />
         </span>
         {couch && (
-          <button type="button" data-hub-couch={couch.name} aria-label={`${couch.name}: your couches`} onClick={() => openCouchSheet({ kind: "switch" })} className="relative -mb-1 flex h-6 max-w-[190px] items-center gap-0.5 text-detail font-semibold text-white/90 before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-['']">
+          <button type="button" data-hub-couch={couch.name} aria-label={many ? `${couch.name}: your couches` : `${couch.name}: your couch`} onClick={() => openCouchSheet(many ? { kind: "switch" } : { kind: "details", couchId: couch.id })} className="relative -mb-1 flex h-6 max-w-[190px] items-center gap-0.5 text-detail font-semibold text-white/90 before:absolute before:-inset-y-2.5 before:inset-x-0 before:content-['']">
             <span className="truncate">{couch.name}</span>
             <ChevronDown className="size-4 flex-none" aria-hidden />
           </button>
@@ -297,9 +297,12 @@ const Top = memo(function Top({ you, couch, due, yellow, onProfile, onStart }: {
           </span>
         </button>
         <NotesBell />
-        <button type="button" onClick={onProfile} aria-label="Your profile" data-tour="you" className="nd-press grid size-11 place-items-center">
-          <Face p={you} size={34} ring="none" />
-        </button>
+        {/* The one door to everything about you, the same as today's Home's (ui/bars.tsx YouDoor; docs/design-round/settings-one-door.md). */}
+        <NavLink href={paths.settings} aria-label="You: your settings and your record" data-you-door data-tour="you" className="nd-press grid size-11 place-items-center">
+          <span data-me-face className="block">
+            <Face p={you} size={34} ring="none" />
+          </span>
+        </NavLink>
       </span>
     </header>
   );

@@ -15,8 +15,6 @@ import { useCouchHub, useCurrentCouch, useHome, watching } from "../../data";
 import { toast } from "../../ui/toast";
 import { CouchPages } from "../../hub/couch-pages";
 import { GuidePage } from "../../hub/guide";
-import { ProfileSheet } from "../../hub/profile";
-import { useMe } from "../../session";
 import { LookProvider, usePeopleLook } from "../../show/people-look";
 import { startTuneBack } from "../../tune-in";
 import { Channels } from "./channels";
@@ -30,13 +28,11 @@ import "./stage.css";
 export function HubStage({ extra }: { extra: StageExtra }) {
   const params = useSearchParams();
   const since = params.get("since");
-  const me = useMe();
   const { data: read } = useHome();
   const [said, setSaid] = useState<Record<string, number>>({});
   const home = useMemo(() => (read ? { ...read, shows: read.shows.map((s) => (said[s.seasonId] > (s.seenThrough ?? 0) ? { ...s, seenThrough: said[s.seasonId] } : s)) } : read), [read, said]);
   const couch = useCurrentCouch(home);
   const { data: hub } = useCouchHub(couch?.id ?? null);
-  const [profile, setProfile] = useState(false);
   const [yellow, setYellow] = useState(true);
   // I've seen it: saved as the app saves it, the page read again, and what changed plays (my own face, this time).
   const [look2, setLook2] = useState(0);
@@ -78,13 +74,12 @@ export function HubStage({ extra }: { extra: StageExtra }) {
               <LiveProvider g={st.team?.mine ?? null}>
                 <AskHost>
                   <Sheets st={st} onSeen={onSeen}>
-                    <Top st={st} yellow={yellow} onProfile={() => setProfile(true)} onStart={() => openStartGame({ couchId: couch.id })} />
+                    <Top st={st} yellow={yellow} onProfile={() => window.location.assign("/settings")} onStart={() => openStartGame({ couchId: couch.id })} />
                     <Channels st={st} onYellow={setYellow} onSeen={onSeen} start={params.get("ch")} onStart={() => openStartGame({ couchId: couch.id })} />
                   </Sheets>
                 </AskHost>
               </LiveProvider>
             </SinceProvider>
-            <ProfileSheet open={profile} onOpenChange={setProfile} me={me} couch={couch} hub={hub} />
             <CouchPages home={home} couch={couch} hub={hub} />
             <GuidePage home={home} couch={couch} />
           </>

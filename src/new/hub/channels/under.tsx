@@ -9,6 +9,8 @@ import { dayOf } from "../../clock";
 import type { Couch, CouchHub, Home } from "../../data";
 import { openCouchSheet } from "../../couch/couch-sheets";
 import { openStartGame } from "../../couch/start-game";
+import { useNav } from "../../nav";
+import { paths } from "../../routes";
 import { Loaded } from "../../ui/loaded";
 import { usePushedPage } from "../../ui/page";
 import { openWatching } from "../../watching/sheets";
@@ -124,6 +126,7 @@ function PageWay({ k, title, line }: { k: string; title: string; line: string })
 
 /** Each of the hub's own pages with what's in it now, once it has something. Games has its place at the top of the page. */
 function More({ home, hub, h }: { home: Home; hub: CouchHub | undefined; h: Hub }) {
+  const nav = useNav();
   const r = hub?.rankings;
   const top = r ? (r.year ?? r.all)[0] : null;
   const t = hub?.trophies;
@@ -135,6 +138,7 @@ function More({ home, hub, h }: { home: Home; hub: CouchHub | undefined; h: Hub 
       <div className="mt-2">
         <PageWay k="guide" title="TV guide" line={week.length ? week.map((w) => `${w.name} ${dayOf(w.next!.at!)}`).join(", ") : "The week, on every channel"} />
         <Way k="add" title="Add a show" line="Or a team" onClick={() => openWatching({ kind: "add" })} />
+        <Way k="yours" title="Your shows" line="Take one off, or hide it" onClick={() => nav.push(`${paths.settings}?page=yours`)} />
         {r && <PageWay k="rankings" title="Couch points" line={top?.total ? `${top.userId === h.you.id ? "You lead" : `${top.name} leads`} with ${top.total}` : "Who joins in most"} />}
         {started > 0 && <PageWay k="previously" title="Previously on" line="The story, up to where you are" />}
         <PageWay k="numbers" title="By the numbers" line="Who leads every stat" />
