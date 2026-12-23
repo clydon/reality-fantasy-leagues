@@ -47,6 +47,14 @@ test("yours only, in the strip's order: live by kickoff, today's by kickoff, eac
   assert.deepEqual(ids(run(SLATE, { played })), ["pit-phi:live", "ten-dal:live", "nyj-lac:today", "jax-nyg:today", "ne-lac:next"]);
 });
 
+test("on now, a game of your own comes before one of a week's picks (the live test of 12-22)", () => {
+  const games = [game("slate-1", "STL", "TB", -0.5 * H, "in"), game("own", "TOR", "WSH", -0.2 * H, "in"), game("slate-2", "BOS", "NYI", -0.4 * H, "in")];
+  const played = { "slate-1": { seasonId: "s", episode: 1, games: 34 }, own: { seasonId: "o", episode: 9, games: 1 }, "slate-2": { seasonId: "s", episode: 1, games: 34 } };
+  assert.deepEqual(ids(run(games, { yours: [], played })), ["own:live", "slate-1:live", "slate-2:live"]);
+  // Held, the same places: where it sits says nothing of how it's going.
+  assert.deepEqual(ids(run(games, { yours: [], played, hidden: () => true })), ["own:started", "slate-1:started", "slate-2:started"]);
+});
+
 test("a game you play that isn't the next of its season, on a later day, waits", () => {
   const games = [game("a", "X", "Y", 30 * H), game("b", "X", "Y", 54 * H)];
   assert.deepEqual(ids(run(games, { yours: [], played: { a: { seasonId: "s", episode: 1 }, b: { seasonId: "s", episode: 2 } } })), ["a:next"]);

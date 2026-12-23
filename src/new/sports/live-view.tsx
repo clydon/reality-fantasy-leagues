@@ -804,6 +804,8 @@ function SportLive({ league, event, goLive: openLive = false, onClose }: { leagu
   // with no plays in (a provider with none yet), the score in words when you see it ("Liberty lead 61–58"), and that none are in.
   const restWords = (() => {
     if (!started) return game.startsAt ? `${StartWord(league)} ${new Date(game.startsAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : "Starts soon";
+    // On your own clock, short of the first play: it hasn't begun where you are ("Under way" said it had: the live test of 12-22).
+    if (!atEnd && clock?.mode === "synced" && !seenPlays.length && game.plays.length) return `${StartWord(league)} hasn't reached you yet`;
     const [a, b] = sides;
     const seen = scoresOpen && a && b && (atEnd || sit?.status === "in") ? [score[a.id], score[b.id]] : null;
     const said = seen && seen[0] != null && seen[1] != null
