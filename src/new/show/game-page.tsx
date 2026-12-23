@@ -1,5 +1,6 @@
 "use client";
 
+import { SendGame } from "../couch/ready/send-it";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { useNow } from "../sports/scores";
 import { goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk } from "./pace-plate";
@@ -803,6 +804,11 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
           {/* Manage this game (settings Round 3a; Round 4's settings page, grown), for whoever runs it: also the bar's gear. */}
           {show.couch && !g.archived && (g.yourRole === "commissioner" || g.yourRole === "admin") && (
             <Row title="Manage this game" detail={g.yourRole === "commissioner" ? "How it plays, who's playing, its name" : "This episode's lock, waivers and join requests"} onClick={() => (setMenu(false), settingsPage.showWith({ game: g.leagueId, from: "game" }))} />
+          )}
+          {show.couch && !g.solo && !g.archived && !g.over && (
+            <div className="border-t border-border py-3 first:border-t-0 empty:hidden">
+              <SendGame couchId={show.couch.id} leagueId={g.leagueId} show={null} tone="optional" />
+            </div>
           )}
           <Row title="How it plays" detail={`${m.rules.length} rules${m.chips.length ? ` · ${m.chips.join(", ").toLowerCase()}` : ""}`} onClick={() => (setMenu(false), drill.open({ kind: "rules" }))} />
           {wg.you && <Row title="Your sheet" detail="Week by week" onClick={() => (setMenu(false), drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null }))} />}

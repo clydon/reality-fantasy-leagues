@@ -152,6 +152,8 @@ export interface StartOptions {
   noFit: string | null;
   /** A Prediction Sheet's questions on this show, from its moments (step A4 part 2): only what data settles. */
   questions: StartQuestion[];
+  /** How this show says someone's still in it ("aboard" a crew's boat, "in the race", else "in"): the ready game's question. */
+  stillWord: string;
   /** Others on the couch who watch it or play it (Tell the couch's line). */
   watchers: string[];
   /** Why nothing can start here, or null. */
@@ -276,6 +278,15 @@ const PACED = new Set<StartKey>(["survivalPool", "outlast", "weeklyLineup"]);
 /** The games computer players play (bot-logic.js): the drafts and Survival Pool. */
 const BOT_GAMES = new Set<SeasonGameKey>(["survivalPool", "weeklyLineup", "outlast"]);
 
+/** How a show says someone's still in it, from its own rulebook's premise: a crew that lives and works aboard is still aboard, racers
+ *  are still in the race; anywhere else, still in. */
+export function stillWord(premise: string | null | undefined): string {
+  const p = premise ?? "";
+  if (/\b(aboard|on board)\b/i.test(p)) return "aboard";
+  if (/\brac(e|ers|ing)\b[^.]*\b(around|across|legs?|finish)\b|\blegs?\b[^.]*\bPit Stop\b/i.test(p)) return "in the race";
+  return "in";
+}
+
 /** "Survivor", "Formula 1": a show as people say it. */
 const plain = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, "").trim() || name;
 
@@ -320,7 +331,8 @@ export async function watchersOf(user: SessionUser, people: { userId: string; na
 
 /**
  * What can be started on a season for a couch (GET /api/seasons/[id]/start?couch=&again=&late=&start=): `late` from the episode
- * on now (Include it), else `start` a later listed episode to start with (Starts), else the next to air.
+ * on now (Include it), else `start` a later listed episode to start with (Starts), or "here": your own next episode where you're
+ * behind on a show (docs/design-round/first-card-shape.md, "It starts where they are"), else the next to air.
  */
 export async function startOptions(
   user: SessionUser,
@@ -329,7 +341,7 @@ export async function startOptions(
   againId?: string | null,
   now = new Date(),
   late = false,
-  start: number | null = null
+  start: number | "here" | null = null
 ): Promise<StartOptions> {
   if (!isUuid(seasonId)) throw new HttpError(404, "Season not found");
   // C4 (docs/PLAN-sports-couch.md, solo): a sport's game can be your own, on no couch (leagues.solo 'own'); every other start is a
@@ -403,7 +415,7 @@ export async function startOptions(
   const spanEps = await spanEpisodes(seasonId, schedule, (blocks.kind ?? h.show.kind) === "sport");
   const airAt = new Map(eps.map((e) => [e.number, e.airAt ?? null]));
   const starts = spanEps.filter((e) => e.number >= next).map((e) => ({ number: e.number, title: e.title, airAt: airAt.get(e.number) ?? null }));
-  const later = !late && start !== null && starts.some((e) => e.number === start) ? start : null;
+  const later = !late && typeof start === "number" && starts.some((e) => e.number === start) ? start : null;
   const over = h.status === "completed" || (h.status !== "upcoming" && eps.length > 0 && eps.every((e) => e.airAt && new Date(e.airAt).getTime() <= now.getTime()));
   // A game at your own pace (docs/PLAN-own-pace-games.md): from an episode that's aired, where you are (your mark plus one) or the
   // top; the only kind of start on a finished season, and a start on one you're behind on. Everyone in it plays one episode
@@ -417,7 +429,7 @@ export async function startOptions(
   // plain own pace. Replaying a past season alone is another thing (raised with the user, not planned).
   const keeps = sportLeague ? paceBy(sportLeague) !== null : false;
   const pace = aired >= 1 && !(keeps && over) ? { here: mark + 1 <= aired ? (keeps ? aired : mark + 1) : null, top: keeps ? aired : 1, aired } : null;
-  const paced = !late && start !== null && pace && (keeps ? start === aired : start >= 1 && start <= aired) ? start : null;
+  const paced = late || !pace ? null : start === "here" ? (sporting ? null : pace.here) : start !== null && (keeps ? start === aired : start >= 1 && start <= aired) ? start : null;
   const from = late && lateAt ? lateAt.number : (later ?? paced ?? (over && pace ? (pace.here ?? pace.top) : next));
   const ownPace = !(late && lateAt) && from <= aired;
   // The phases still to come (step A3), by the rules its games here play by (the couch's own copy, else the season's): not the
@@ -513,6 +525,7 @@ export async function startOptions(
     // At your own pace the games that can't play it yet aren't listed at all (the mock): no line about them either.
     noFit: ownPace ? null : noFitLine(fits, blocks, show),
     questions: asks.map((c) => ({ id: c.question.id, ask: c.question.ask, line: c.line, on: c.on, season: c.season })),
+    stillWord: stillWord(blocks.premise),
     watchers,
     blocked,
     sport: sportLeague ? { league: sportLeague, playoffs: sportPlayoffs } : null,

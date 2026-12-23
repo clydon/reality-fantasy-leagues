@@ -60,6 +60,8 @@ export type StartTarget = {
   event?: string | null;
   /** Round e3y: the team a one-game draft is drafted from (its Draft from, set before it opens: the draft card's Patriots). */
   pickFrom?: string | null;
+  /** The door it was opened from, kept with the game it leads to ("games": the Games page; none: anywhere else). */
+  door?: string | null;
   /** Where its first step's back goes (the sheet it was opened from: a game's, docs/PLAN-sports-polish.md step 3); none: it closes. */
   back?: (() => void) | null;
 };
@@ -136,7 +138,8 @@ function StartRouter({ target: asked, onOpenChange }: { target: StartTarget | nu
   // Include it: from the episode on now (its results not in yet).
   const [late, setLate] = useState(false);
   // At your own pace: where it starts (an episode that's aired; null: where the options say).
-  const [catchUp, setCatchUp] = useState<number | null>(null);
+  // A show's opens where you are (your own next episode, when you're behind); Run it back and the practice, where the options say.
+  const [catchUp, setCatchUp] = useState<number | "here" | null>(asked?.again || asked?.practice ? null : "here");
   const wiz = useWizardOptions(target?.seasonId ?? null, couchId, !!target?.seasonId, late, catchUp, target?.again ?? null);
   if (!target?.seasonId) return null;
   return (
@@ -147,7 +150,7 @@ function StartRouter({ target: asked, onOpenChange }: { target: StartTarget | nu
       loading={wiz.isLoading || (wiz.isPlaceholderData && wiz.isFetching)}
       error={(wiz.error as Error | null) ?? null}
       couchId={couchId}
-      start={{ late, setLate, catchUp, setCatchUp, practice: target.practice, again: target.again ?? null, screen: target.screen ?? null, length: target.length ?? null, base: target.base ?? null, bots: target.bots ?? null, back: target.back ?? null, event: target.event ?? null, pickFrom: target.pickFrom ?? null }}
+      start={{ late, setLate, catchUp, setCatchUp, practice: target.practice, again: target.again ?? null, screen: target.screen ?? null, length: target.length ?? null, base: target.base ?? null, bots: target.bots ?? null, back: target.back ?? null, event: target.event ?? null, pickFrom: target.pickFrom ?? null, door: target.door ?? null }}
     />
   );
 }

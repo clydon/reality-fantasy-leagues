@@ -11248,6 +11248,17 @@ class GhostLogic {
     p.lateJoin = { startEpisode: start, catchingUp: start - 1 < SpoilerLogic.latestWithResults(state), seenThrough: start - 1 };
     return null;
   }
+  // Someone joining a game made on an aired episode (paceAll) before any of its results are in: a seat like the maker's, from their own
+  // next episode (`seen`: how far they've watched), never the game's start when they've seen it. With results in, begin does this.
+  static paceJoin(state, playerId, seen){
+    const p = Core.getPlayer(state, playerId);
+    const first = startEpisode(state);
+    if(!p || p.lateJoin || isGhost(p) || p.active === false || first === null || !GhostLogic.ownPace(state) || (state.settings && state.settings.startedTogether)) return null;
+    const end = lastEpisode(state);
+    const start = GhostLogic.draftsTogether(state) ? first : Math.min(Math.max(first, (Number.isInteger(seen) ? seen : 0) + 1), end === null ? Infinity : end);
+    p.lateJoin = { startEpisode: start, catchingUp: start - 1 < SpoilerLogic.latestWithResults(state), seenThrough: start - 1 };
+    return start - 1;
+  }
   // That seat picks its team from who was in before its start: begin's checks, its start left as it is. A reason, or null.
   static pickTeam(state, playerId, castawayIds){
     if(GhostLogic.draftsTogether(state)) return 'Teams here come from the draft';

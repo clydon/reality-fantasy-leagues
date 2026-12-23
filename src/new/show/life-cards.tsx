@@ -11,6 +11,7 @@
 //   WhoIsInTab  Standings before the start: the game's own part at zero, then everyone and whom they hold; no places, no zeros.
 // Nothing here is a result past the reader's mark: every card reads the page's own copy of the game (wg, the person's).
 
+import { SendGame } from "../couch/ready/send-it";
 import { useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import type { GameView } from "@/lib/game/game-view";
@@ -113,6 +114,11 @@ export function WhoIsInTab({ show, wg, gl, stages, lines, drill }: { show: ShowD
         <OwnBefore show={show} wg={wg} gl={gl} stages={stages} lines={lines} drill={drill} />
         <WhoHolds wg={wg} gl={gl} drill={drill} />
       </div>
+      {show.couch && !show.solo && (
+        <div className="mt-4">
+          <SendGame couchId={show.couch.id} leagueId={wg.leagueId} show={[(show.header?.show.name ?? "").replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, ""), show.header?.seasonNumber].filter(Boolean).join(" ")} tone="optional" />
+        </div>
+      )}
       {notIn.length > 0 && (
         <>
           <p className="mb-2 mt-5 type-label text-muted-foreground">Not in yet</p>

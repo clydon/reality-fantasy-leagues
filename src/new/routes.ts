@@ -129,6 +129,8 @@ export const paths = {
   gameOn: (seasonId: string, leagueId: string, event: string) => `/show/${seasonId}/game/${leagueId}?on=${encodeURIComponent(event)}`,
   start: (step: number) => `/start/${step}`,
   join: (code: string) => `/join/${code}`,
+  /** A game's own link: the couch's code with the game on it (welcome/game-invite.tsx). */
+  joinGame: (code: string, leagueId: string) => `/join/${code}?game=${leagueId}`,
   desk: (tab?: "find" | "settings" | "library") => `/desk${tab ? `/${tab}` : ""}`,
   /** Find › People, searched or filtered from the start (Browse's "N waiting", Find's "All N people matching"). */
   deskPeople: (o: { q?: string; f?: string } = {}) => {

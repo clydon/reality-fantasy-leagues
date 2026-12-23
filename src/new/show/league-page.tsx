@@ -19,6 +19,9 @@ import { episodesOf } from "../screens/show-space";
 import { bestLineup, finishLine, slotsOf } from "./season-story";
 import { type LeagueRoles, moves as write, nudges, useAfterSave, useNudgeable, useCouchGames, useGameQuestions, type LeagueTwist, type WaiverWeek } from "../data";
 import { JoinStart } from "../couch/join-game";
+import { Arrivals } from "../couch/ready/arrivals";
+import { SendGame } from "../couch/ready/send-it";
+import { useMeMaybe } from "../session";
 import { toast } from "../ui/toast";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
@@ -116,6 +119,8 @@ function firstOf(wg: GameView, show: ShowData): { title: string; line: string } 
   const ep = (n: number) => epName(show.words, n, "short");
   // Lane 5, C16: a move of this game's that's open (the strip over this tab draws it) is never "Nothing open".
   if (show.moves.some((m) => m.leagueId === wg.leagueId)) return null;
+  // Joined further on than the game has got to: their first is theirs, once the episodes before it have their results.
+  if (wg.ownPace && typeof wg.from === "number" && wg.from > wg.through) return { title: `You start with ${ep(wg.from)}`, line: `It opens as soon as the results before it are in` };
   // Round e3b: past the first results (a seat behind, playing together, once every move has locked), never "your first move opens".
   // No explaining (the main session, 2026-12-20): when the next episode is, or nothing more.
   if (wg.through >= 1) return { title: "Nothing open right now", line: show.upNext?.airAt ? `${ep(show.upNext.number)} airs ${when(show.upNext.airAt)}` : "" };
@@ -125,6 +130,7 @@ function firstOf(wg: GameView, show: ShowData): { title: string; line: string } 
 }
 
 export function LeaguePage(p: LeagueProps) {
+  const me = useMeMaybe();
   const { show, wg } = p;
   const gl = glanceOf(wg, { next: show.upNext?.number ?? null, watcher: !!p.watcher });
   const behind = !!p.reveal && (p.week?.tone === "behind" || p.week?.tone === "early");
@@ -192,6 +198,7 @@ export function LeaguePage(p: LeagueProps) {
       {behind && <BehindAlert {...p} gl={gl} />}
       {/* Before the start (part 6: the card folded into the plate, type-intent.md): when it starts and who's in, a door to Who's in. */}
       {lifeCard === "before" && <BeforeLine show={show} wg={wg} onWho={() => setTab("standings")} />}
+      {!p.watcher && !final && !show.solo && <Arrivals leagueId={p.g.leagueId} seats={p.g.table.flatMap((r) => (r.userId && !r.bot ? [{ userId: r.userId, name: r.name }] : []))} me={me?.id ?? null} />}
       {lifeCard === "finale" && (
         <div className="mx-4 mt-3">
           <FinaleCard show={show} wg={wg} gl={gl} />
@@ -229,6 +236,12 @@ export function LeaguePage(p: LeagueProps) {
             <DraftRoomLink show={show} d={drafting} />
           </>
         )}
+        {/* Nobody but you in it yet: the one thing it's short of, under your move (docs/design-round/first-card-shape.md). */}
+        {on === "mine" && !final && !p.watcher && p.g.table.filter((r) => !r.bot).length === 1 && (
+          <div className="mt-4">
+            <SendGame couchId={show.couch?.id ?? null} leagueId={p.g.leagueId} show={kickerShow(show)} tone="optional" />
+          </div>
+        )}
         {on === "board" && drafting && <DraftBoardTab d={drafting} onCast={(name) => p.drill.open({ kind: "cast", name, lens: null })} />}
         {on === "mine" && !drafting && (final ? <FinalTab show={show} wg={wg} gl={gl} drill={p.drill} again={wg.to !== null && !archived && !p.watcher ? <AgainRow show={show} g={wg} /> : null} recap={oneEp ? <RecapLine {...p} gl={gl} second={tabs[1]?.key ?? "scores"} onTab={setTab} /> : null} standings={endCard ? staged ? <div className="grid gap-3"><StagesPart steps={stageStepsOf(show, p.g, stagesOf(show, p.g))} /><StagedStandings show={show} g={p.g} drill={p.drill} /></div> : <StandingsTab {...p} gl={gl} atEnd onTab={setTab} /> : null} /> : p.watcher ? <JoinTab {...p} gl={gl} faces={!before} /> : <MineTab {...p} gl={gl} second={tabs[1]?.key ?? "standings"} onTab={setTab} />)}
         {/* At a stage's draft its own episodes haven't started: Scores is the stage just played. */}
@@ -242,6 +255,9 @@ export function LeaguePage(p: LeagueProps) {
     </div>
   );
 }
+
+/** "Below Deck 13". */
+const kickerShow = (show: ShowData) => [(show.header?.show.name ?? "").replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, ""), show.header?.seasonNumber].filter(Boolean).join(" ");
 
 // ---------- the header ----------
 

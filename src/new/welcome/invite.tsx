@@ -21,7 +21,8 @@ import { WhereRow } from "../watching/where";
 
 type Phase = "idle" | "account" | "where" | "waiting";
 
-export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: CouchInvite; way: WayIn; welcome: boolean }) {
+/** `game`: a game's own link (game-invite.tsx): its button's words, and where to go once you're on the couch. */
+export function InviteWayIn({ code, inv, way, welcome, game }: { code: string; inv: CouchInvite; way: WayIn; welcome: boolean; game?: { leagueId: string; label: string; open: (couchId: string) => Promise<void> } }) {
   const qc = useQueryClient();
   const [signedIn, setSignedIn] = useState(!!way.me);
   const [named, setNamed] = useState(!way.me || !!way.me.username);
@@ -29,7 +30,8 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
   const [check, setCheck] = useState<string | null>(null);
   const [where, setWhere] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
-  const here = `${paths.join(code)}?welcome=1`;
+  const link = game ? paths.joinGame(code, game.leagueId) : paths.join(code);
+  const here = `${link}${game ? "&" : "?"}welcome=1`;
   const name = inv.couch.name;
 
   // Back from Google or an emailed link: on to where you are.
@@ -50,6 +52,7 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
       const r = await couchApi.join(code);
       setCouch(r.couchId);
       setPhase("idle");
+      if (game) return void (await game.open(r.couchId));
       toast(`Welcome to ${r.name}`);
       // The page reads the invite again: you're on it, and its games are yours to join.
       await qc.invalidateQueries({ queryKey: ["new-design"] });
@@ -77,20 +80,20 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
 
   return (
     <div data-invite-way-in>
-      <p className="type-body text-muted-foreground">You&rsquo;re invited to {name}: its chat, its TV guide, its watch alongs. Each game decides who can play.</p>
-      <Btn tone="must" wide className="mt-3" data-join-couch disabled={busy} onClick={() => setPhase(signedIn ? "where" : "account")}>
-        {busy ? "Joining…" : `Join ${name}`}
+      {!game && <p className="type-body text-muted-foreground">You&rsquo;re invited to {name}: its chat, its TV guide, its watch alongs. Each game decides who can play.</p>}
+      <Btn tone="must" wide className={game ? "" : "mt-3"} data-join-couch disabled={busy} onClick={() => setPhase(signedIn ? "where" : "account")}>
+        {busy ? "Joining…" : (game?.label ?? `Join ${name}`)}
       </Btn>
       {!signedIn && (
         <p className="mt-3 text-center text-detail text-muted-foreground">
           Already have an account?{" "}
-          <a href={paths.signin(paths.join(code))} className="font-bold text-foreground underline underline-offset-[3px]">
+          <a href={paths.signin(link)} className="font-bold text-foreground underline underline-offset-[3px]">
             Sign in
           </a>
         </p>
       )}
 
-      <Sheet open={phase === "account"} onOpenChange={(o) => !o && setPhase("idle")} title="Make an account" subtitle={`Free. Then you're on ${name}.`}>
+      <Sheet open={phase === "account"} onOpenChange={(o) => !o && setPhase("idle")} title="Make an account" subtitle={game ? "Free. Then you're playing." : `Free. Then you're on ${name}.`}>
         <div className="flex flex-col gap-2.5" data-invite-account>
           {check ? (
             <CheckEmail email={check} line={`Open it on this phone to finish joining ${name}.`} />
@@ -98,7 +101,7 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
             <>
               {way.google && (
                 <>
-                  <GoogleButton callbackURL={here} errorCallbackURL={`${paths.join(code)}?error=google`} />
+                  <GoogleButton callbackURL={here} errorCallbackURL={`${link}${game ? "&" : "?"}error=google`} />
                   <OrLine />
                 </>
               )}
@@ -121,7 +124,7 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
         open={phase === "where"}
         onOpenChange={(o) => !o && setPhase("idle")}
         title={inv.seasons.length === 1 ? `Where are you in ${inv.seasons[0].name.replace(/^The /, "")}${inv.seasons[0].seasonNumber ? ` ${inv.seasons[0].seasonNumber}` : ""}?` : "Where are you in its shows?"}
-        subtitle="So nothing on the couch spoils it"
+        subtitle={game ? "You play from there, and nothing past it shows" : "So nothing on the couch spoils it"}
       >
         <div data-invite-where>
           {inv.seasons.map((s) => {
@@ -137,7 +140,7 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
           })}
           {!inv.seasons.length && <p className="text-row text-muted-foreground">{name} isn&rsquo;t playing anything right now.</p>}
           <Btn tone="must" wide className="mt-4" data-where-go disabled={busy} action={join}>
-            {busy ? "Joining…" : "Continue"}
+            {busy ? "Joining…" : game ? "Play" : "Continue"}
           </Btn>
         </div>
       </Sheet>
