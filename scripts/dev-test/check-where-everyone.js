@@ -12,6 +12,8 @@
 //   - watching a game: said in green on it, and it comes first; riley, following nobody: the league's name and nothing under it;
 //   - sam, on an NFL team's and an NBA team's: "1 show and 2 sports"; alex's own, three of them watched privately: one row that says so;
 //   - the show's own sheet (who's on it): "3 of you watch it · 5 of 13 episodes out", never a bare "13 out";
+//   - the couch's own sheet, What you play together: with games on nine of those teams' seasons, Survivor, then the NFL once, with riley's teams and what
+//     they play there by kind, the most played first; "since" is Survivor's, or not said;
 //   Your own pages, the same (settings): Your shows counts and lists the NFL once, opening its page; Notifications names it once; Who sees what I
 //   watch has one switch for it: one write for all of its seasons, and one Undo that opens just those again (one hidden by hand stays hidden).
 //   While it's off riley's sheet of alex has no NFL, and the couch's read doesn't say alex follows it or its teams; with Where I am off, nor then;
@@ -219,7 +221,7 @@ function check(ok, what, detail = "") {
 
     if (only.includes("sport")) {
       // ---- sport: one row a league, however many of its teams' seasons somebody's on ----
-      await sports.up(pool, fx.users.riley, { teams: 12, follows: ["17", "2"] });
+      await sports.up(pool, fx.users.riley, { teams: 12, follows: ["17", "2"], games: 9 });
       await sports.up(pool, fx.users.sam, { teams: 1, slate: false, nba: 1, follows: [] });
       await sports.up(pool, fx.users.alex, { teams: 3, slate: false, follows: [], priv: true });
       const SHOWS = "ZT Survivor 51, ZT Traitors 5";
@@ -258,6 +260,23 @@ function check(ok, what, detail = "") {
       check(got === "ZT Survivor 51, NFL Watching privately: only you see it", "your own three, watched privately: one row that says so", got);
       await alex.fits("your own sheet with sport");
       await alex.shot("you-sport");
+
+      // ---- the couch's own sheet, by the same fold and the same rule for whose teams: a line a show, then the NFL once ----
+      await alex.page.goto(`${alex.BASE}/home`);
+      await alex.page.locator("[data-hub-couch]").waitFor({ timeout: 60_000 });
+      const details = alex.page.locator("[data-couch-details]");
+      for (let i = 0; i < 6 && !(await details.isVisible()); i++) await tap(alex, (await alex.page.locator("[data-couch-settings]").first().isVisible()) ? "[data-couch-settings]" : "[data-hub-couch]");
+      await alex.quiet();
+      await alex.page.locator("[data-couch-plays]").scrollIntoViewIfNeeded();
+      const plays = await alex.page
+        .locator("[data-couch-plays] > li")
+        .evaluateAll((els) => els.map((e) => [e.querySelector("b"), e.querySelector("[data-person-teams] small"), e.querySelector(":scope > small")].flatMap((x) => (x ? [x.textContent] : [])).join(" / ")));
+      check(plays.length === 2 && /^ZT Survivor 51 \/ Now · /.test(plays[0]), "the couch's own sheet: Survivor, then football, two lines in all", plays.join(" | "));
+      check(plays[1] === "NFL / Patriots and Bills / Now · Who wins, Pick'em and 3 more", "the NFL once: the teams riley follows there, and what they play, the most played first", plays[1]);
+      all = await dialog(alex);
+      check(!/2026 season|Week \d/.test(all) && !/since (?!ZT Survivor 51)/.test(all), "no team's season on it anywhere, nor in \"since\"", all.slice(0, 160));
+      await alex.fits("the couch's own sheet with sport");
+      await alex.shot("couch-sport");
 
       // ---- who's on a show: its episodes, said as episodes ----
       await alex.page.goto(`${alex.BASE}/home`);

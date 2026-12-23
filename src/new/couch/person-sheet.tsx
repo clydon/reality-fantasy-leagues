@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { cap } from "@/lib/hub/words";
 import { artInUse, type LeagueArt } from "@/lib/sports/league-art";
 import { teamKeyOf } from "@/lib/sports/team-badge";
-import { useCouchTeams, useGamesOn, useHome, useLeagueArt, useLeagueNames, useOnNow } from "../data";
+import { useCouchTeams, useGamesOn, useHome, useLeagueArt, useLeagueNames, useOnNow, type CouchTeam } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
 import { TeamMark } from "../sports/parts";
@@ -133,28 +133,33 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
 
 const NOBODY: ReturnType<typeof personSheet> = { shows: [], leagues: [] };
 
+/** The teams followed in a league, under its name: their marks, then who they are ("Patriots and Bills"). A person's here, the couch's on its own sheet. */
+export function TeamsFollowed({ teams }: { teams: CouchTeam[] }) {
+  // The ones the words name, so no mark stands there without a name.
+  const marks = teams.slice(0, teams.length > 3 ? 2 : 3);
+  return (
+    <span data-person-teams className="mt-1 flex items-center gap-2">
+      <span className="flex flex-none gap-1">
+        {marks.map((t) => (
+          <TeamMark key={t.id} abbr={t.abbreviation ?? t.short} color={t.color} size="xs" team={teamKeyOf(t.league, t.id)} />
+        ))}
+      </span>
+      <small className="min-w-0 text-balance text-detail">{namesLine(teams.map((t) => t.short))}</small>
+    </span>
+  );
+}
+
 /** A sport they watch: the league, and the teams they follow there, their own first. It opens the league's page, which has Follow. */
 function LeagueRow({ l, name, art }: { l: PersonLeague; name: string | null; art: LeagueArt | null }) {
-  // The ones the words name, so no mark stands there without a name.
-  const marks = l.teams.slice(0, l.teams.length > 3 ? 2 : 3);
   return (
     <div data-person-league={l.league} className="flex min-h-[68px] items-center border-t border-border py-2 first:border-t-0">
       <NavLink href={paths.league(l.league)} className="nd-press flex min-w-0 flex-1 items-center gap-3 text-left">
         <ShowArt seasonId={`person-${l.league}`} artUrl={art?.src ?? null} position={art?.position} name={l.name} bare className="h-10 w-14 flex-none rounded-[3px]" />
         <span className="min-w-0 flex-1">
           <b className="block truncate text-row font-semibold">{name ?? "\u00a0"}</b>
-          {marks.length > 0 && (
-            <span data-person-teams className="mt-1 flex items-center gap-2">
-              <span className="flex flex-none gap-1">
-                {marks.map((t) => (
-                  <TeamMark key={t.id} abbr={t.abbreviation ?? t.short} color={t.color} size="xs" team={teamKeyOf(t.league, t.id)} />
-                ))}
-              </span>
-              <small className="min-w-0 text-balance text-detail">{namesLine(l.teams.map((t) => t.short))}</small>
-            </span>
-          )}
+          {l.teams.length > 0 && <TeamsFollowed teams={l.teams} />}
           {l.line && (
-            <small data-person-line className={`block text-detail ${marks.length ? "mt-1" : ""} ${l.now ? "font-semibold text-good" : "text-muted-foreground"}`}>
+            <small data-person-line className={`block text-detail ${l.teams.length ? "mt-1" : ""} ${l.now ? "font-semibold text-good" : "text-muted-foreground"}`}>
               {l.line}
             </small>
           )}

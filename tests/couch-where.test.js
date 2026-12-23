@@ -6,7 +6,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { personShows, personSheet, foldSports, countWords, episodeMarks, marksLine, namesLine, seasonLabel, marksOf, whereGroups, caughtUpLine, knownMark } = jiti("../src/new/couch/where.ts");
+const { personShows, personSheet, foldSports, leagueOf, playedRows, followedHere, couchLine, countWords, episodeMarks, marksLine, namesLine, seasonLabel, marksOf, whereGroups, caughtUpLine, knownMark } = jiti("../src/new/couch/where.ts");
 const { theLeague } = jiti("../src/lib/sports/matchup.ts");
 const { whereWords } = jiti("../src/lib/sharing.ts");
 const whereLong = (seen, o) => whereWords(seen, o, "full");
@@ -198,9 +198,80 @@ test("the count: what a person would count", () => {
 
 test("the same fold over any list with a season to each: the shows in their order, a league's rows together", () => {
   const xs = [mine("surv", "Survivor"), ...clubSeasons.slice(0, 2), sport("sixers", "76ers, 2026-27 season", NBA), mine("trait", "The Traitors")];
-  const f = foldSports(xs, (s) => s);
+  const f = foldSports(xs, leagueOf);
   assert.deepEqual(f.shows.map((s) => s.seasonId), ["surv", "trait"]);
   assert.deepEqual(f.leagues.map((l) => [l.league, l.name, l.all.map((s) => s.seasonId)]), [[NBA, "NBA", ["sixers"]], [NFL, "NFL", ["Bills", "Buccaneers"]]]);
+});
+
+// ---- the couch's own sheet: what it plays, by the same fold and the same rule for whose teams (BACKLOG 822) ----
+
+/** A game on a season, as Home's read has it: a show's by its own name, a sport's by its kind too (`gameName`, server's kindOf). */
+const game = (seasonId, name, gameName = name) => ({ leagueId: `${seasonId}-${name}`, seasonId, name, gameName });
+/** A couch as Home has it: its seasons newest first, a team's with its league. */
+const on = (seasonId, label, status = "airing", league) => ({ seasonId, label, status, ...(league ? { league } : {}) });
+const footballCouch = {
+  members: couch.members,
+  seasons: [on("49ers", "49ers, 2026 season", "completed", NFL), on("surv", "Survivor 51"), ...CLUBS.map((t) => on(t, `${t}, 2026 season`, "airing", NFL)), on("race", "Amazing Race 39", "completed"), on("trait", "Traitors 5", "completed")],
+  games: [
+    game("surv", "Lineup League", "Weekly Lineup"), game("surv", "Pool Party", "Survival Pool"), game("race", "Outlast"), game("trait", "Outlast"), game("trait", "Betting pool"),
+    game("Bills", "Betting pool"), game("Bills", "Call it · Bills at Jets, Week 12", "Call it"), game("Jets", "Call it · Jets at Lions, Week 13", "Call it"), game("Rams", "Call it · Rams at Eagles, Week 14", "Call it"),
+    game("49ers", "Pick'em · Week 13", "Pick'em"), game("Lions", "Pick'em · Week 14", "Pick'em"), game("Eagles", "Squares · Rams at Eagles, Week 14", "Squares"),
+  ],
+};
+
+test("the couch's own sheet: its shows, newest first, then the league once, however many teams' seasons its games are on", () => {
+  const rows = playedRows(footballCouch);
+  assert.deepEqual(
+    rows.map((r) => [r.name, r.line, r.over]),
+    [
+      ["Survivor 51", "Now · Lineup League, Pool Party", false],
+      ["Amazing Race 39", "Finished · Outlast", true],
+      ["Traitors 5", "Finished · Outlast, Betting pool", true],
+      // Its games by what you do in each, by the app's one name for it ("Who wins"), the most played first; never the match or the week.
+      ["NFL", "Now · Who wins, Pick'em and 2 more", false],
+    ]
+  );
+  assert.deepEqual(rows.map((r) => r.league), [null, null, null, NFL]);
+  assert.ok(!/season|Week|Bills/.test(JSON.stringify(rows.map((r) => [r.name, r.line]))));
+});
+
+test("a league's row: now while any season of it is on, to come when all that's left is, finished when none is; three names in full", () => {
+  const row = (...seasons) => playedRows({ seasons, games: [game("a", "Squares · Jets at Lions, Week 1", "Squares"), game("b", "Squares · Jets at Rams, Week 2", "Squares"), game("b", "Prop sheet")] })[0];
+  assert.deepEqual([row(on("a", "", "completed", NFL), on("b", "", "airing", NFL)).line, row(on("a", "", "completed", NFL), on("b", "", "upcoming", NFL)).line, row(on("a", "", "completed", NFL)).line], ["Now · Squares, Prop sheet", "Coming up · Squares, Prop sheet", "Finished · Squares"]);
+  assert.equal(row(on("a", "", "completed", NFL)).over, true);
+  // Two leagues, by name. A show the read says no league of (one kept from before it was sent, or a sport on its TV listing alone) is a row of its own.
+  const two = playedRows({ seasons: [on("a", "Bills, 2026 season", "airing", NFL), on("f1", "Formula 1 2026"), on("b", "76ers, 2026-27 season", "airing", NBA)], games: [] });
+  assert.deepEqual(two.map((r) => [r.name, r.line]), [["Formula 1 2026", "Now"], ["NBA", "Now"], ["NFL", "Now"]]);
+});
+
+test("the teams on it: anybody's on the couch, each once, somebody's own first, then in the order they were followed", () => {
+  const follows = {
+    teams: [
+      team("1", "Jets", NFL, ["alex", false, "2026-09-04"], ["riley", false, "2026-09-02"]), team("2", "Bills", NFL, ["jamie", true, "2026-10-09"]), team("3", "Lions", NFL, ["riley", false, "2026-09-03"]),
+      team("4", "Patriots", NFL, ["riley", true, "2026-10-01"], ["alex", false, "2026-09-01"]),
+      // One in a game the couch plays that nobody follows isn't said to be followed; another league's is for that league's row.
+      team("5", "Rams", NFL), team("20", "76ers", NBA, ["alex", true, "2026-10-02"]),
+    ],
+    leagues: leagues({ [NFL]: ["alex", "riley", "jamie"], [NBA]: ["alex"] }),
+  };
+  const here = (h = nflHome, c = couch) => followedHere(h, c, follows).map((t) => t.short);
+  assert.deepEqual(here(), ["Patriots", "76ers", "Bills", "Jets", "Lions"]);
+  // What only you know you follow isn't on the couch's sheet: with your Where I am off, none of yours; with the NFL hidden, none of that.
+  assert.deepEqual(here({ ...nflHome, user: { id: "alex", shareWhere: false } }), ["Patriots", "Bills", "Jets", "Lions"], "the 76ers are alex's alone");
+  const hidden = { ...nflHome, shows: [...nflHome.shows, { ...clubSeasons[0], following: true, private: true, seenThrough: 13, games: [], keepUp: "off" }] };
+  const only = { ...follows, teams: [...follows.teams, team("6", "Giants", NFL, ["alex", true, "2026-08-01"])] };
+  assert.deepEqual(followedHere(hidden, couch, only).map((t) => t.short), ["Patriots", "76ers", "Bills", "Jets", "Lions"], "the Giants are alex's, and the NFL is hidden");
+  assert.equal(followedHere(nflHome, couch, only)[0].short, "Giants");
+});
+
+test("a couch in the switcher: the first two things it's playing now, a league as one, else the last it played", () => {
+  assert.equal(couchLine(footballCouch), "Survivor 51 · NFL · 3 people");
+  assert.equal(couchLine({ ...footballCouch, seasons: footballCouch.seasons.filter((s) => s.league) }), "NFL · 3 people");
+  assert.equal(couchLine({ ...footballCouch, seasons: footballCouch.seasons.filter((s) => s.status === "completed" && !s.league) }), "Amazing Race 39 · 3 people");
+  assert.equal(couchLine({ seasons: [], games: [], members: [couch.members[0]] }), "1 person");
+  // A league by the name people know it by, once that's in: nothing's said of it till then.
+  const cup = { ...footballCouch, seasons: [on("a", "Arsenal, 2026-27 season", "airing", "soccer/eng.1")] };
+  assert.deepEqual([couchLine(cup, { "soccer/eng.1": "Premier League" }), couchLine(cup, { "soccer/eng.1": null })], ["Premier League · 3 people", "3 people"]);
 });
 
 test("who's up to which episode: you first, not started apart, a player who doesn't share said so, a quiet follower left out", () => {
