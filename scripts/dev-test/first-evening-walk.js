@@ -3,7 +3,7 @@
 // be true of. Against a dev server on a local database with the hub round's world up (hub-round-world.js, scene a) and its moment on the server's clock:
 //
 //   node --env-file=.env.local scripts/dev-test/first-evening-walk.js [--only=alone,invited,play,waiting,watcher] [--out=.ui-atlas/front-door/evening]
-//        [--w=390] [--h=844] [--hub=channels] [--film]
+//        [--w=390] [--h=844] [--hub=channels] [--film] [--as=Theo,Mia]
 //     alone     nobody to play with: two shows, a name, Just me, then Home and its one next thing: a game, asked of them alone
 //     invited   a friend's link: their name, how far they are, the couch, and nothing asked twice
 //     play      came from gameyourshow.com/play: the same name and animal, a link sent, the code to say
@@ -67,7 +67,14 @@ async function phone(name, { kept = {} } = {}) {
   };
   return { p, shot, at, see, end };
 }
-const tag = () => TAG + Math.random().toString(36).slice(2, 7);
+/** `--as=Theo,Mia,Ana`: names people have, for pictures (taken out the same). */
+const AS = arg("as", "").split(",").filter(Boolean);
+const made = [];
+const tag = () => {
+  const name = AS.shift() ?? TAG + Math.random().toString(36).slice(2, 7);
+  made.push(name.toLowerCase());
+  return name;
+};
 const pick = (p, name) => p.locator(`[data-show-wall] [data-pick^="${name}"]`).first().click();
 /** Step 1: shows, each with how far. */
 async function shows(x, picks) {
@@ -100,7 +107,7 @@ async function who(x, name) {
   await x.p.fill("#you-password", PASS);
   await x.p.locator("[data-next]").click();
 }
-const user = async (username) => (await pool.query('SELECT u.id, u.name, u.approved, s.face, s.colour FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id WHERE u.username = $1', [username])).rows[0];
+const user = async (username) => (await pool.query('SELECT u.id, u.name, u.approved, s.face, s.colour FROM "user" u LEFT JOIN user_settings s ON s.user_id = u.id WHERE u.username = $1', [username.toLowerCase()])).rows[0];
 
 const WALKS = {
   async alone() {
@@ -255,7 +262,7 @@ const WALKS = {
 };
 
 async function down() {
-  const { rows } = await pool.query('SELECT id FROM "user" WHERE username LIKE $1', [`${TAG}%`]);
+  const { rows } = await pool.query('SELECT id FROM "user" WHERE username LIKE $1 OR username = ANY($2)', [`${TAG}%`, made]);
   const ids = rows.map((r) => r.id);
   if (!ids.length) return;
   const couches = (await pool.query("SELECT id FROM couches WHERE owner_id = ANY($1) OR created_by = ANY($1)", [ids]).catch(() => pool.query("SELECT DISTINCT couch_id AS id FROM couch_members WHERE user_id = ANY($1) AND role = 'owner'", [ids]))).rows.map((r) => r.id);
