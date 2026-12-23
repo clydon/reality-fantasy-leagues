@@ -29,5 +29,5 @@ export function pushAllowed(
   disabled: Record<string, boolean> | null | undefined,
   showOff: unknown,
   anyOf?: string[] | null,
-  extra?: { muted?: boolean; chat?: ChatMode | null }
+  extra?: { muted?: boolean; paused?: boolean; chat?: ChatMode | null }
 ): boolean;

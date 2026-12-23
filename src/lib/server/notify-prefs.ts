@@ -1,4 +1,5 @@
 import { CHAT_CHOICES, chatMode, MOMENTS, momentOn, momentOf, mutedNow, showOffSet, type ChatMode, type MomentId } from "@/lib/moments";
+import { nextMorning } from "@/lib/next-morning";
 import { cardArtSql } from "./art-sql";
 import { pool, HttpError } from "./db";
 import { immediateOn, seenThroughAll } from "./guard";
@@ -46,6 +47,8 @@ export interface CouchException {
 export interface NotifySettings {
   moments: Record<Exclude<MomentId, "chat">, boolean>;
   chat: ChatMode;
+  /** Everything's off until this time (ISO; "All off until morning"), else null. */
+  paused: string | null;
   /** How many devices you've turned notifications on for (this one's own state is the browser's). */
   devices: number;
   /** What you've set on a show or a couch (Your settings lists them, each a link). */
@@ -73,6 +76,7 @@ export async function readNotify(userId: string): Promise<NotifySettings> {
   return {
     moments,
     chat: chatMode(disabled, rows[0]?.chat),
+    paused: mutedNow(rows[0]?.muted?.all) ? (rows[0].muted.all as string) : null,
     devices: rows[0]?.devices ?? 0,
     elsewhere: {
       shows: await showExceptions(userId, (rows[0]?.shows as Record<string, unknown> | null) ?? {}, (rows[0]?.muted as Record<string, string> | null) ?? {}),
@@ -111,8 +115,23 @@ async function setTypes(userId: string, types: string[], on: boolean) {
   );
 }
 
-/** A moment on or off (all of its types), or Couch chat's choice (PUT /api/me/profile { notify }). */
-export async function saveNotify(userId: string, body: { moment?: unknown; on?: unknown; chat?: unknown }): Promise<void> {
+/** A moment on or off (all of its types), Couch chat's choice, or everything off until morning (`pause`: kept beside the shows' mutes, as
+ *  "all") (PUT /api/me/profile { notify }). */
+export async function saveNotify(userId: string, body: { moment?: unknown; on?: unknown; chat?: unknown; pause?: unknown }): Promise<void> {
+  if (body.pause !== undefined) {
+    if (typeof body.pause !== "boolean") throw new HttpError(400, "pause must be true or false");
+    if (!body.pause) {
+      await pool.query("UPDATE notification_prefs SET muted = muted - 'all', updated_at = now() WHERE user_id = $1", [userId]);
+      return;
+    }
+    const { rows } = await pool.query("SELECT tz FROM user_settings WHERE user_id = $1", [userId]);
+    await pool.query(
+      `INSERT INTO notification_prefs (user_id, muted) VALUES ($1, jsonb_build_object('all', $2::text))
+       ON CONFLICT (user_id) DO UPDATE SET muted = notification_prefs.muted || jsonb_build_object('all', $2::text), updated_at = now()`,
+      [userId, nextMorning(rows[0]?.tz)]
+    );
+    return;
+  }
   if (body.chat !== undefined) {
     if (!CHAT_CHOICES.some((c) => c.id === body.chat)) throw new HttpError(400, "chat must be all, quiet or off");
     await setTypes(userId, ["chat"], body.chat !== "off");
@@ -191,6 +210,17 @@ export async function muteShow(userId: string, seasonId: string, mute: unknown):
     await pool.query("UPDATE notification_prefs SET muted = muted - $2, updated_at = now() WHERE user_id = $1", [userId, show.id]);
   }
   return readShowNotify(userId, seasonId);
+}
+
+/**
+ * Every notification from a show, off or on at once (your page's Notifications, a switch a show; PUT /api/seasons/[id]/notifications
+ * { all }). Off is off: the mute, and the reminders a mute lets through too (both cold walkers of 2026-12-23 took "muted" for off). On
+ * brings both back; `lineup: false` keeps the reminders off, for an Undo of someone who had them off already.
+ */
+export async function setShowAll(userId: string, seasonId: string, on: unknown, lineup: unknown = true): Promise<ShowNotify> {
+  if (typeof on !== "boolean") throw new HttpError(400, "all must be true or false");
+  await muteShow(userId, seasonId, on ? null : "forever");
+  return saveShowNotify(userId, seasonId, { moment: "lineup", on: on && lineup !== false });
 }
 
 /** When this season's next episode starts (the first that hasn't begun), or null when none is scheduled. */

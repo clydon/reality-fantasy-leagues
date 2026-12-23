@@ -192,8 +192,8 @@ export async function saveSettings(
 ): Promise<void> {
   mayChange(session, Object.keys(body).every((k) => k === "colour" || k === "face"));
   if (body.notify !== undefined) {
-    if (!body.notify || typeof body.notify !== "object") throw new HttpError(400, "notify: { moment, on } or { chat }");
-    await saveNotify(session.user.id, body.notify as { moment?: unknown; on?: unknown; chat?: unknown });
+    if (!body.notify || typeof body.notify !== "object") throw new HttpError(400, "notify: { moment, on }, { chat } or { pause }");
+    await saveNotify(session.user.id, body.notify as { moment?: unknown; on?: unknown; chat?: unknown; pause?: unknown });
     if (Object.keys(body).length === 1) return;
   }
   const sets: string[] = [];
