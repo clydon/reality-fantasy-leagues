@@ -155,7 +155,12 @@ function patientOn(page, quiet) {
   if (!locator.click.patient) {
     const click = locator.click;
     locator.click = async function (...a) {
-      await PATIENT.get(this.page())?.();
+      const quiet = PATIENT.get(this.page());
+      if (quiet) {
+        // There first (a page just opened hasn't asked for anything yet), then its reads in, and half a second after them.
+        await this.first().waitFor({ state: "attached", timeout: a[0]?.timeout ?? 30000 }).catch(() => {});
+        await quiet();
+      }
       return click.apply(this, a);
     };
     locator.click.patient = true;
