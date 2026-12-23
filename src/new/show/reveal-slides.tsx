@@ -561,7 +561,26 @@ function PoolNight({ g, lost }: { g: NonNullable<RevealSlide["game"]>; lost: boo
   );
 }
 
-/** Everyone, up to six rows of 36 px (place, face, name, the episode's change, total), yours lifted; it reorders once after 600 ms. */
+/** What's left of the stage under where something on a slide begins (px; `first` until it's measured): a phone can be short, a line can wrap, and a
+ *  reveal's last slide has its buttons under it. From the slide itself: it and all of it move together as it comes in. */
+function useRoom(slide: string, first: number) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState(first);
+  useEffect(() => {
+    const el = ref.current;
+    const stage = el?.closest<HTMLElement>("[data-stage]");
+    const root = el?.closest<HTMLElement>(slide);
+    if (!el || !stage || !root) return;
+    const ro = new ResizeObserver(() => setRoom(Math.floor(stage.clientHeight - parseFloat(getComputedStyle(stage).paddingTop) - (el.getBoundingClientRect().top - root.getBoundingClientRect().top))));
+    ro.observe(stage);
+    ro.observe(root);
+    return () => ro.disconnect();
+  }, [slide]);
+  return [ref, room] as const;
+}
+
+/** Everyone, up to six rows of 36 px (place, face, name, the episode's change, total), yours lifted; it reorders once after 600 ms. As many as the
+ *  stage has the height for, a little closer together before one goes: never a row cut by the marks at the foot. */
 function Ladder({ t, say = (x) => x, figures = false }: { t: NonNullable<RevealSlide["table"]>; /** Its words in a sport's own (GameSlide's). */ say?: (x: string) => string; /** By categories: the record in figures ("28–25–1" counts categories, not wins). */ figures?: boolean }) {
   const [moved, setMoved] = useState(false);
   useEffect(() => {
@@ -571,33 +590,41 @@ function Ladder({ t, say = (x) => x, figures = false }: { t: NonNullable<RevealS
   const look = usePeopleLook(t.rows.map((x) => ({ id: x.userId ?? x.playerId, name: x.name })));
   const key = moved ? "after" : "before";
   const by = (k: "before" | "after") => [...t.rows].sort((a, b) => a[k].place - b[k].place || a.name.localeCompare(b.name));
-  // Six rows, you always one of them (l7-p18-twelve-shape.md T2: "You finished 7th" stood over six other people), the same six before and after.
-  const shown = new Set(rowsShown(by("after"), (x) => x.you).map((x) => x.playerId));
-  const order = by(key).filter((x) => shown.has(x.playerId)).map((x) => x.playerId);
-  const ROW = 40;
-  const n = order.length;
-  const more = t.rows.length - n;
-  // Where places are skipped, a break: "and 6 more" alone read as six below you (the check).
-  const whole = by("after").map((x) => x.playerId);
-  const jump = more > 0 ? [...shown].map((id) => whole.indexOf(id)).sort((a, b) => a - b).findIndex((p, i) => p !== i) : -1;
+  const [box, room] = useRoom("[data-reveal-slide]", Infinity);
   // The game's own unit (lane 7 part 2): worth in dollars, episodes won as a bare count, points otherwise.
   const $ = t.unit === "worth";
   const val = (v: number) => ($ ? `$${total(v)}` : total(v, t.unit === "bank"));
   const delta = (d: number) => `${d > 0 ? "+" : "−"}${$ ? "$" : ""}${Math.abs(d) >= 100 ? Math.round(Math.abs(d)).toLocaleString("en-US") : Math.round(Math.abs(d) * 10) / 10}`;
   if (t.teams?.length) return <TeamLadder t={t} moved={moved} />;
+  const whole = by("after").map((x) => x.playerId);
   // Knockouts' next cut: a Live Red rule over the first seat below it, once the ladder has moved.
   const going = new Set(t.cut?.going ?? []);
   const cutOut = new Set(t.outs ?? []);
   // (Under a line where they're the bottom of the ladder; else each is said on its row: the ladder is the season's, the cut the points since
   // the last one.)
   const lined = cutLineAt(whole.filter((id) => !cutOut.has(id)), t.cut?.going) != null;
-  const line = lined ? order.findIndex((id) => going.has(id)) : -1;
-  // The cut's own room: the seats under it move down to make it, its words above the rule at the right.
-  const GAP = line > 0 ? 22 : 0;
-  const BREAK = jump > 0 ? 14 : 0;
+  // Six rows, you always one of them (l7-p18-twelve-shape.md T2: "You finished 7th" stood over six other people), the same six before and after.
+  const laid = (most: number) => {
+    const shown = new Set(rowsShown(by("after"), (x) => x.you, most).map((x) => x.playerId));
+    const more = whole.length - shown.size;
+    // Where places are skipped, a break: "and 6 more" alone read as six below you (the check).
+    const jump = more > 0 ? whole.flatMap((id, i) => (shown.has(id) ? [i] : [])).findIndex((p, i) => p !== i) : -1;
+    const order = by(key).filter((x) => shown.has(x.playerId)).map((x) => x.playerId);
+    const line = lined ? order.findIndex((id) => going.has(id)) : -1;
+    // The cut's own room: the seats under it move down to make it, its words above the rule at the right.
+    const GAP = line > 0 ? 22 : 0;
+    const BREAK = jump > 0 ? 14 : 0;
+    return { order, more, jump, line, GAP, BREAK, rest: GAP + BREAK + (more > 0 ? 24 : 0) };
+  };
+  let most = Math.min(6, whole.length);
+  while (most > 0 && (most - 1) * CLOSE + TALL + laid(most).rest > room) most--;
+  const { order, more, jump, line, GAP, BREAK, rest } = laid(most);
+  const n = order.length;
+  const ROW = n > 1 && Number.isFinite(room) ? Math.min(40, Math.floor((room - rest - TALL) / (n - 1))) : 40;
   const y = (i: number) => i * ROW + (GAP && i >= line ? GAP : 0) + (BREAK && i >= jump ? BREAK : 0);
+  if (!n) return <div ref={box} data-reveal-ladder="none" className="mt-5" />;
   return (
-    <div data-reveal-ladder={moved ? "after" : "before"} className="relative mt-5" style={{ height: n * ROW + GAP + BREAK + (more > 0 ? 24 : 0) }}>
+    <div ref={box} data-reveal-ladder={moved ? "after" : "before"} className="relative mt-5" style={{ height: (n - 1) * ROW + TALL + rest }}>
       {BREAK > 0 && (
         <span aria-hidden data-ladder-break className="absolute left-[15px] flex flex-col items-center gap-[3px]" style={{ top: y(jump) - BREAK - 2 }}>
           {[0, 1, 2].map((k) => (
@@ -660,19 +687,27 @@ function Ladder({ t, say = (x) => x, figures = false }: { t: NonNullable<RevealS
   );
 }
 
+/** A row of the ladder's height, and the least from one to the next (px). */
+const TALL = 36;
+const CLOSE = 37;
+
 /** Couch teams' ladder (lane 7 part 2): a row a team (its name, its people's faces, its points), yours lifted; it reorders as the
  *  people's ladder does. */
 function TeamLadder({ t, moved }: { t: NonNullable<RevealSlide["table"]>; moved: boolean }) {
   const teams = t.teams!;
   const look = usePeopleLook(teams.flatMap((x) => x.members));
   const key = moved ? "after" : "before";
-  const order = [...teams].sort((a, b) => a[key].place - b[key].place || a.name.localeCompare(b.name)).map((x) => x.id);
+  const by = (k: "before" | "after") => [...teams].sort((a, b) => a[k].place - b[k].place || a.name.localeCompare(b.name));
+  const [box, room] = useRoom("[data-reveal-slide]", Infinity);
   const ROW = 48;
+  const most = Math.max(0, Math.min(6, Number.isFinite(room) ? Math.floor((room + 4) / ROW) : 6));
+  const shown = new Set(rowsShown(by("after"), (x) => x.you, most).map((x) => x.id));
+  const order = by(key).filter((x) => shown.has(x.id)).map((x) => x.id);
   return (
-    <div data-reveal-ladder={moved ? "after" : "before"} data-reveal-teams className="relative mt-5" style={{ height: Math.min(6, teams.length) * ROW }}>
+    <div ref={box} data-reveal-ladder={moved ? "after" : "before"} data-reveal-teams className="relative mt-5" style={{ height: Math.max(0, order.length * ROW - 4) }}>
       {teams.map((x) => {
         const i = order.indexOf(x.id);
-        if (i >= 6) return null;
+        if (i < 0) return null;
         const at = x[key];
         const d = Math.round((x.after.total - x.before.total) * 10) / 10;
         return (
@@ -872,19 +907,8 @@ export function WinnerSlide({ p }: { p: Podium }) {
   const lost = !!p.together && !p.together.won && p.seats.every((x) => !x.won);
   const winners = p.seats.filter((x) => x.won).sort((a, b) => Number(b.you) - Number(a.you));
   const rest = lost ? [] : p.seats.filter((x) => !x.won);
-  // What's left of the stage under everything over the picture (measured: a line may wrap, the phone's browser takes its own bars).
-  const pictured = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState(0);
-  useEffect(() => {
-    const el = pictured.current;
-    const stage = el?.closest<HTMLElement>("[data-stage]");
-    if (!el || !stage) return;
-    const root = el.closest<HTMLElement>("[data-reveal-winner]")!;
-    // The slide and all of it move together as it comes in, so its own offsets are measured from itself.
-    const ro = new ResizeObserver(() => setRoom(Math.floor(stage.clientHeight - parseFloat(getComputedStyle(stage).paddingTop) - (el.getBoundingClientRect().top - root.getBoundingClientRect().top) - 8)));
-    ro.observe(stage);
-    return () => ro.disconnect();
-  }, []);
+  // What's left of the stage under everything over the picture.
+  const [pictured, room] = useRoom("[data-reveal-winner]", 0);
   return (
     <div data-reveal-winner={p.leagueId}>
       <Kicker id={p.leagueId} name={p.name} tail="Final" />
@@ -909,7 +933,7 @@ export function WinnerSlide({ p }: { p: Podium }) {
           </p>
         )}
         {p.story?.turn && <p data-won-turn className="type-body nd-rise font-semibold" style={{ animationDelay: `${land + 180}ms` }}>{p.story.turn.words}</p>}
-        <div ref={pictured}>{pic && <WonPicture picture={pic} turn={p.story?.turn ?? null} seats={p.seats} look={look} room={room} ep={p.ep} />}</div>
+        <div ref={pictured}>{pic && <WonPicture picture={pic} turn={p.story?.turn ?? null} seats={p.seats} look={look} room={room - 8} ep={p.ep} />}</div>
       </div>
       <p className="sr-only">{p.seats.map((x) => `${ordinal(x.place)}: ${x.you ? "you" : x.name}`).join(", ")}</p>
     </div>

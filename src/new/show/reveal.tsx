@@ -970,9 +970,12 @@ function Kicker({ children }: { children: ReactNode }) {
   return <span className="type-kicker mb-3 block text-muted-foreground">{children}</span>;
 }
 
-/** Every game an episode's reveal covers, once each, in the order its beats play. */
+/** Every game an episode's reveal covers, once each, in the order its beats play: a slide a game says them all (a second game with a lineup, or one
+ *  by its table alone, isn't in the lists apart). */
 export function gamesIn(r: SeasonReveal): string[] {
-  const names = [r.lineup?.gameName, ...r.games.map((g) => g.gameName), ...r.predictions.map((g) => g.gameName), r.table?.gameName];
+  const names = hasSlides(r)
+    ? [...(r.nights ?? []).map((g) => g.name), ...r.slides!.map((s) => s.name ?? s.table?.gameName ?? s.lineup?.gameName ?? s.game?.gameName), ...r.predictions.map((g) => g.gameName)]
+    : [r.lineup?.gameName, ...r.games.map((g) => g.gameName), ...r.predictions.map((g) => g.gameName), r.table?.gameName];
   return [...new Set(names.filter((x): x is string => !!x))];
 }
 

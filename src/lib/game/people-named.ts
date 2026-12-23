@@ -23,11 +23,13 @@ export function teamNamed(xs: string[]): string {
 }
 
 /** The rows of a list in its order that a glance shows: everyone up to `most`; past it, the first ones, then whoever is just above you, you,
- *  and whoever is just below, so the list always says who leads and where you are. */
+ *  and whoever is just below, so the list always says who leads and where you are. With room for three or fewer: who leads, then whoever is just
+ *  above you, and you; for one, you. */
 export function rowsShown<T>(rows: T[], isYou: (x: T) => boolean, most = 6): T[] {
   if (rows.length <= most) return rows;
   const at = rows.findIndex(isYou);
   if (at < most - 1) return rows.slice(0, most);
+  if (most < 4) return most < 1 ? [] : most === 1 ? [rows[at]] : [rows[0], ...rows.slice(at - most + 2, at + 1)];
   const from = Math.min(at - 1, rows.length - 3);
   return [...rows.slice(0, most - 3), ...rows.slice(from, from + 3)];
 }

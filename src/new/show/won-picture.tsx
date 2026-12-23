@@ -131,10 +131,14 @@ export function TheRest({ seats, look, land, short }: { seats: StorySeat[]; look
   );
 }
 
+/** The least a race can be drawn in and still be read (px). */
+const LEAST = 52;
+
 /** How it was won, drawn: `room` the height it has (px), its caption and steps' labels included; nothing where that's too little to read. */
 export function WonPicture({ picture: p, turn, seats, look, room, ep }: { picture: StoryPicture; turn: Turn | null; seats: StorySeat[]; look: Look; room: number; ep: (n: number) => string }) {
   const who = turn?.who ?? [];
-  if (room < 96) return null;
+  // (A race's caption and its steps' labels take 72 of it: under them the graph itself, never the labels cut off its foot.)
+  if (room < (p.kind === "race" ? 72 + LEAST : 96)) return null;
   const { draw, steps } = paceOf(p);
   // An episode at a time, left to right, as the season went; the ends land with the last.
   const wipe = { animation: `out-wipe ${draw}ms steps(${steps}, jump-end) 120ms both` };
@@ -151,7 +155,7 @@ export function WonPicture({ picture: p, turn, seats, look, room, ep }: { pictur
           xLabels={p.race.steps.map((s, i) => (labelled(i, n) ? s : null))}
           lit={null}
           paint={paint}
-          height={Math.min(232, Math.max(72, room - 72))}
+          height={Math.min(232, room - 72)}
         />
       </div>
     );
