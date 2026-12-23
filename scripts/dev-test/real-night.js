@@ -101,8 +101,15 @@ const has = (words, [a, h]) => new RegExp(`(?<![\\d.])(${a}\\D{1,40}${h}|${h}\\D
         const seen = () => (last = Date.now());
         page.on("requestfinished", seen);
         await page.goto(BASE + to, { waitUntil: "load", timeout: 60_000 }).catch((e) => p.errors.push(`didn't open: ${e.message.slice(0, 80)}`));
-        await p.b.quiet?.(900, 15_000);
-        await page.waitForTimeout(500);
+        // As it stays: nothing on it still loading, its words the same for a second. (A live page's clock never stands still: ten seconds of that is enough.)
+        let was = "";
+        let since = Date.now();
+        for (const end = Date.now() + 30_000; Date.now() < end; await page.waitForTimeout(250)) {
+          const at = await page.evaluate(() => `${document.querySelectorAll('[aria-busy="true"], .animate-pulse').length}|${document.body.innerText.replace(/\d+/g, "")}`).catch(() => "");
+          if (at !== was || !at.startsWith("0|")) (was = at), (since = Date.now());
+          if (Date.now() - since > 1000 || (at.startsWith("0|") && Date.now() - t0 > 12_000)) break;
+        }
+        if (Date.now() - t0 > 30_000) p.errors.push("still loading after 30 s");
         page.off("requestfinished", seen);
         if (last - t0 > 5000) slow.push(`${who} ${name} ${((last - t0) / 1000).toFixed(1)} s`);
         const words = (await page.evaluate(() => document.body.innerText).catch(() => "")).replace(/\s*\n+\s*/g, " · ");
