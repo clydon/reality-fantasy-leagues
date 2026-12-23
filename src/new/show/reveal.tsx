@@ -768,6 +768,11 @@ function Beats({
   const opening = beats[at].key === "open" && !!art?.artUrl;
   const lined = beats[at].key === "yours";
   const Stage = (lined ? "div" : "button") as ElementType;
+  // Your night's stage is another element: the keys carry on across it.
+  const keyed = useRef(false);
+  useEffect(() => {
+    if (keyed.current) stage.current?.focus({ preventScroll: true });
+  }, [lined]);
   return (
     <>
       {art?.artUrl && (
@@ -828,6 +833,7 @@ function Beats({
         aria-label={!r ? episode : !last ? `${episode}: next` : onNext ? "Next episode" : beats[at].key === "season" && !allGames ? "Show every game" : `${episode}: the last one`}
         aria-keyshortcuts="ArrowLeft ArrowRight"
         onPointerDown={(e: PointerEvent<HTMLElement>) => {
+          keyed.current = false;
           swipe.current = { x: e.clientX, y: e.clientY };
           // Its end lands here even if the finger slides off the stage. (A line's tap is the line's.)
           if (!(e.target as Element).closest?.("[data-night-line]")) e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -845,10 +851,11 @@ function Beats({
         }}
         onPointerCancel={() => (swipe.current = null)}
         onKeyDown={(e: KeyboardEvent<HTMLElement>) => {
+          keyed.current = true;
           if (e.key === "ArrowLeft") {
             e.preventDefault();
             back();
-          } else if (e.key === "ArrowRight" && (!last || onNext)) {
+          } else if ((e.key === "ArrowRight" && (!last || onNext)) || (lined && (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget)) {
             e.preventDefault();
             on();
           }
