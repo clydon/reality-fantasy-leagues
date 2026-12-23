@@ -78,15 +78,15 @@ greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the 
 parts (2026-12-21, tonight-motion): the story is with the main session and the user.** On release: Survivor 51's Goes by for Danny Kilby and
 Thien An Nguyen on the desk. [M · redesign]
 
-**840 to 849. Should each of these screens exist, and where?** (2026-12-23; [STRUCTURE-AUDIT.md](STRUCTURE-AUDIT.md) has the verdicts, how often each is opened, and the reasons; drawn: https://claude.ai/artifact/E57aBZ7oa5v2cFAKJDUHNj). **Answered December 23:** 843 and 846 yes, 841 yes to its aim; **840, 842, 844, 845 and 847 not now** ("I'm not sold on more drastic changes"): not to be drawn, built or offered again unless the user brings them up.
-- **840. (Not now.) Tonight stops at last time:** what's under the recap card is whole on Episodes and Castaways; trivia to Games; one row for the talk (the talk round's). [M · redesign]
+**840 to 849. Should each of these screens exist, and where?** (2026-12-23; [STRUCTURE-AUDIT.md](STRUCTURE-AUDIT.md) has the verdicts, how often each is opened, and the reasons; drawn: https://claude.ai/artifact/E57aBZ7oa5v2cFAKJDUHNj). **Answered December 23:** 843 and 846 yes, 841 yes to its aim; **840, 842, 844, 845 and 847 not picked on 2026-12-23** ("I'm not sold on more drastic changes") and still open: bring one back when something new speaks for it (the page has changed, somebody trips over it, a neighbouring piece makes it cheap).
+- **840. (Not picked on 2026-12-23.) Tonight stops at last time:** what's under the recap card is whole on Episodes and Castaways; trivia to Games; one row for the talk (the talk round's). [M · redesign]
 - **841. (Yes to the aim: Joanna's "what to do, what's due, and where to go"; branch `games-due`.) A show's Games tab is a line a game,** the one that needs you open; three or fewer stay cards; "Quick ones for Episode 9" unfolded. Takes PERSONA-PASS 16. [M · redesign]
-- **842. (Not now.) An episode is told in one place:** the older episode page, Previously on and Results go; Episodes you've watched and Where everyone is are one sheet. Takes PERSONA-PASS 20. [M · redesign]
+- **842. (Not picked on 2026-12-23.) An episode is told in one place:** the older episode page, Previously on and Results go; Episodes you've watched and Where everyone is are one sheet. Takes PERSONA-PASS 20. [M · redesign]
 - **843. (Yes, "especially 4 for consistency and predictability"; branch `one-face`.) A face opens the same card everywhere,** opened on what was tapped; an athlete's too, with their position's line. Takes PERSONA-PASS 15 and 21. [L · redesign]
-- **844. (Not now.) A league's week holds your games:** Week · Standings · Players · Chat; the league's Games tab goes. Changes the tabs approved on December 6. Takes PERSONA-PASS 9 and 18. [L · redesign]
-- **845. (Not now.) Who's the best of us is one page** behind the couch's name. The user says whether winning or joining in leads. Takes PERSONA-PASS 23. [M · redesign]
+- **844. (Not picked on 2026-12-23.) A league's week holds your games:** Week · Standings · Players · Chat; the league's Games tab goes. Changes the tabs approved on December 6. Takes PERSONA-PASS 9 and 18. [L · redesign]
+- **845. (Not picked on 2026-12-23.) Who's the best of us is one page** behind the couch's name. The user says whether winning or joining in leads. Takes PERSONA-PASS 23. [M · redesign]
 - **846. (Yes; branch `home-below`.) The TV guide goes away** into the new Home's week (`home-below`: altogether under way 1; behind the TV button under way 2). Takes PERSONA-PASS 13. [M · redesign]
-- **847. (Not now.) Running a game is one page,** after the scoring round: Games you run and Results go. [M · redesign]
+- **847. (Not picked on 2026-12-23.) Running a game is one page,** after the scoring round: Games you run and Results go. [M · redesign]
 - **848. The small ones that need no pick:** Join and Let in on the bell's own row (PERSONA-PASS 17); one name for Get the results; a number on a draft's faces (24); one bingo card (19); faces before the filters (22); Getting it ready as one line. [S each]
 - **849. The small faults seen on the way, and what nothing reaches,** both listed at the foot of STRUCTURE-AUDIT.md. The worst: the bell's "X started a poll" opens a page with no poll on it. [S · fixes]
 

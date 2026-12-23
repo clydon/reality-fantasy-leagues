@@ -3,7 +3,8 @@
 > **Status (2026-12-23, evening): answered.** The eight were drawn here: https://claude.ai/artifact/E57aBZ7oa5v2cFAKJDUHNj. The user: "I'm not sold on more drastic changes but I generally agree with #4 #7. Especially 4 for consistency and predictability.
 > 2 I get, end goal for games is forgetful people like Joanna who often says 'idk what to do, what's due, and where to go'".
 > **4: yes** (being drawn on branch `one-face`). **7: yes** (built with the new Home, branch `home-below`, way 1). **2: yes to the aim**, seen as Joanna: what do I do, what's due, where do I go (branch `games-due`).
-> **1, 3, 5, 6 and 8: not now.** Don't draw, build or offer them again unless the user brings them up. A league's four tabs of December 6 (Schedule, Games, Players, Chat) stay.
+> **1, 3, 5, 6 and 8: not picked on 2026-12-23, and still open.** Each keeps its reason below. Bring one back when something new speaks for it: the page has changed, somebody trips over it, or a neighbouring piece makes it cheap.
+> Until one is picked, a league's four tabs of December 6 (Schedule, Games, Players, Chat) stay as they are.
 > It covers what [PERSONA-PASS.md](PERSONA-PASS.md) left undone and the screens that pass missed. Talk (chat, GIFs, polls, notes) and Scoring (every page that says
 > what's worth what) are rounds of their own; where one of these screens touches them, it says so.
 
@@ -48,7 +49,7 @@ show opens on Tonight, which is part of why Tonight leads.
 
 ### 1. Tonight stops at last time
 
-**Not now** (the user, 2026-12-23: "I'm not sold on more drastic changes").
+**Not picked on 2026-12-23** (the user: "I'm not sold on more drastic changes"); still open.
 
 - **Here for:** what do I do now, where is everyone, what happened last time. The tab opened most after Home (below).
 - **Today:** up to 18 blocks. After the recap card come calls, the couch's talk, trivia, everyone still in, everyone gone, best on the night, the season's stats. All but trivia are on Episodes or Castaways, whole.
@@ -72,7 +73,7 @@ show opens on Tonight, which is part of why Tonight leads.
 
 ### 3. An episode is told in one place
 
-**Not now** (the user, 2026-12-23: "I'm not sold on more drastic changes").
+**Not picked on 2026-12-23** (the user: "I'm not sold on more drastic changes"); still open.
 
 - **Here for:** what happened, and which one am I on.
 - **Today:** told on Tonight's card, on Episodes, in Previously on, in an older sheet that Previously on and a castaway's story still open, and in the story itself. Where you are is a sheet; where everyone is is another, behind words with no label.
@@ -95,7 +96,7 @@ show opens on Tonight, which is part of why Tonight leads.
 
 ### 5. A sport's week holds your games
 
-**Not now, and the four tabs stay** (the user, 2026-12-23: "I'm not sold on more drastic changes").
+**Not picked on 2026-12-23** (the user: "I'm not sold on more drastic changes"); still open.
 
 - **Here for:** what's on, who did I pick, how did I do.
 - **Today:** Schedule lists the matchups, with a band on the ones you play. Games lists your matchups again, then results, then twelve kinds of thing to start. Standings and Playoffs hide behind pills on Schedule.
@@ -107,7 +108,7 @@ show opens on Tonight, which is part of why Tonight leads.
 
 ### 6. Who's the best of us is one page
 
-**Not now** (the user, 2026-12-23: "I'm not sold on more drastic changes").
+**Not picked on 2026-12-23** (the user: "I'm not sold on more drastic changes"); still open.
 
 - **Here for:** bragging, and settling it.
 - **Today:** Power rankings (who joins in most, with a price list) · Trophy shelf (yours) · By the numbers (the cast's stats again, then five lines about us) · Your record, behind your picture · Head to head, a third tab · bars on a show's Finished games · Against the couch, on a
@@ -131,7 +132,7 @@ show opens on Tonight, which is part of why Tonight leads.
 
 ### 8. Running a game is one page
 
-**Not now** (the user, 2026-12-23: "I'm not sold on more drastic changes").
+**Not picked on 2026-12-23** (the user: "I'm not sold on more drastic changes"); still open.
 
 - **Here for:** something's stuck, or somebody asked.
 - **Today:** Manage this game · Games you run (a list of doors to it) · Results · This season's rules · Recent changes · the maker's Scoring. Four addresses that used to be Backstage all open Games you run.
