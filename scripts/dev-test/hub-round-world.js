@@ -132,7 +132,7 @@ const SAID_12 = [
   ["survivor", 8, "christopher", "Cristian's Shot in the Dark actually worked, I screamed", 2.5],
   ["belowdeck", 5, "nadia", "Matt and Alex can't share a boat", 3],
 ];
-/** Three of KLIPY's GIFs this repo already names (tools/ui-atlas/mocks/tonight-assets/provenance.json). */
+/** Three of KLIPY's GIFs, picked for November's Tonight mocks. */
 const GIF = {
   fall: { id: "zt-fall", url: "https://static.klipy.com/ii/35ccce3d852f7995dd2da910f2abd795/77/6b/ZuakiCL7.gif", w: 498, h: 498, title: "Gaming Chair Fall" },
   sad: { id: "zt-sad", url: "https://static.klipy.com/ii/4493325008d34b7bf8cd6813cd5c1619/ce/d6/P1UD5mURRZYgCHe.gif", w: 320, h: 320, title: "Triste" },

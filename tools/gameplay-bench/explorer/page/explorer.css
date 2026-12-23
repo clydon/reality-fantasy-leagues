@@ -1,4 +1,4 @@
-/* Gameplay explorer: the approved bench-v2 design (tools/gameplay-bench/design/bench-v2.html, 2026-11-12). Operate mode,
+/* Gameplay explorer: the approved bench-v2 design (2026-11-12; its mock in git until 2026-12-23, tools/gameplay-bench/design). Operate mode,
    the Atlas world: ink, warm yellow for the active control, quiet lines, system type, tabular numbers. */
 :root{color-scheme:dark;--bg:#100f14;--panel:#19171f;--raised:#24212c;--sunk:#141219;--ink:#f1edf5;--muted:#b7afc3;--faint:#8c849a;--line:#3c3647;--accent:#ffc531;--accent-ink:#211a06;--good:#9cdbc7;--bad:#ffb2a6;--warn:#f3c98b}
 *{box-sizing:border-box}
