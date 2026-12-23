@@ -410,7 +410,7 @@ export function SwipePages({
 }
 
 /** What a swipe began on isn't being pressed after all: it's the size it was. Returns how to give it back to a press. */
-function unpressed(on: Element): (() => void) | null {
+export function unpressed(on: Element): (() => void) | null {
   const el = on.closest<HTMLElement>(".nd-press");
   if (!el) return null;
   const was = el.style.transform;
@@ -420,7 +420,7 @@ function unpressed(on: Element): (() => void) | null {
 
 /** A swipe may begin here: by a finger, away from the sides of the screen, on nothing that moves sideways itself; never on a sheet over the page
  *  (its touches come through React from outside it), nor with the screen zoomed in. */
-function begins(e: PointerEvent<HTMLElement>): boolean {
+export function begins(e: PointerEvent<HTMLElement>): boolean {
   const el = e.target as Element;
   if (e.pointerType === "mouse" || e.clientX < EDGE || e.clientX > window.innerWidth - EDGE || !e.currentTarget.contains(el) || (window.visualViewport?.scale ?? 1) > 1.01) return false;
   for (let x: Element | null = el; x && x !== e.currentTarget; x = x.parentElement)

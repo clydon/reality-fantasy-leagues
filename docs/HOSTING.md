@@ -1223,6 +1223,10 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-23 11:00 AM ET, released on the user's standing word (ee28ec959, gys-ee28ec959-x64, migrations 0499 and 0501): release 4.4, the new Home finished, behind each person's own switch** ([RELEASE-4.4.md](RELEASE-4.4.md)). Answered 2 s after it started; no error since; 95.5 MB (251 unpacked).
+  - **Two small tables and one column, adding only:** `episode_notes` (a note left for a friend at an episode: a row each, up to 500 letters), `season_numbers` (a season's clear leaders at a mark somebody's at: a row each, made again whenever its results move, so not backed up) and `show_cuts` (a show's person and what's behind them, two pictures a show, kept by our own machine's run and never made on the server) with `shows.cut` saying where to put them. Nothing polls more.
+  - **The turned-down front page is out of a build** (`FRONT_PAGE` in scripts/play/build.js): "/" signed out still goes to /welcome/old, checked from outside. The file moved aside on the server in 4.3's folder doesn't matter any more, but a rollback to 4.3 brings its own copy back.
+  - **To do by the user, once:** the cut-outs' window (`.session-loop\show-cuts-prod.ps1`), which copies the pictures already made. Till then a show's name stands in front of its person, as before.
 - **2026-12-23 5:03 AM ET, released on the user's standing word (b83480449, gys-b83480449-x64, no migration): release 4.3, the new front page and a new person's first evening, settings behind your picture, and a week's Pick'em that keeps every pick** ([RELEASE-4.3.md](RELEASE-4.3.md)). Live 45 s after the upload began; no errors.
   - **gameyourshow.com signed out** is a page of /play's own folder now (`play/front.html`, handed out by Caddy's files or the app): 92 KB, loaded in 0.3 to 0.4 s from outside, asking our server for itself and nothing else. To put the old one back in a second: `. scripts/server/target.sh; gys_ssh 'sudo mv /opt/gys/current/play/front.html /opt/gys/current/play/front.off'`.
   - **The build fetches three cast photos** from TMDB, since the repo is public; it says so if it couldn't.

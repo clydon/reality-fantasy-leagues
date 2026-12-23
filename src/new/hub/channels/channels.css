@@ -11,6 +11,7 @@
 .ch-quote { font-size: 22px; font-weight: 600; line-height: 1.22; letter-spacing: -0.012em; }
 .ch-big { font-size: 96px; line-height: 0.86; }
 .ch-half { font-size: 28px; }
+.ch-number { font-size: 250px; line-height: 0.78; letter-spacing: -0.06em; }
 .ch-flash { font-size: 54px; }
 .ch-sweep { height: 96px; }
 .ch-name { text-shadow: 0 6px 26px rgba(0, 0, 0, 0.45); }
@@ -44,7 +45,7 @@
   45% { transform: translate(calc(var(--ch-from) * 0.42), -22px) scale(1.22); }
   100% { transform: none; }
 }
-.ch-step { animation: ch-step 0.48s cubic-bezier(0.45, 0, 0.2, 1) both; }
+.ch-step { animation: ch-step 0.48s cubic-bezier(0.45, 0, 0.2, 1) backwards; }
 .ch-before { transform: translate(var(--ch-from), 0); }
 @keyframes ch-land {
   from { transform: scale(0.9); opacity: 0.9; }
@@ -52,26 +53,27 @@
 }
 .ch-land { animation: ch-land 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.42s both; }
 
-/* The picture comes further than the words in front of it, and settles once as the page opens. */
-@keyframes ch-slide {
-  from { transform: translate3d(var(--ch-dx, 0), 0, 0) scale(1.05); }
+/* (`backwards`, where it ends as the thing already stands: one held at its end keeps a layer of its own for good, and every layer is sorted again
+   in each frame of a swipe.) */
+/* Whoever stands in front of it, where their picture lands after the page: they come up over it. (How one channel gives way to the next: turn.ts.) */
+.ch-come { animation: ch-fade 0.3s ease backwards; }
+/* A note I've got to: its envelope a moment, then what's in it. */
+@keyframes ch-seal {
+  0%, 70% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(-10px); }
 }
-.ch-slide { animation: ch-slide 0.48s cubic-bezier(0.16, 1, 0.3, 1) both; }
-/* A channel comes in from the side it's on; its light behind it. */
-@keyframes ch-in {
-  from { opacity: 0; transform: translate3d(var(--ch-dx, 26px), 0, 0); }
-}
-.ch-in { animation: ch-in 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.ch-seal { animation: ch-seal 1.1s ease both; }
+.ch-unseal { animation: ch-rise 0.44s cubic-bezier(0.16, 1, 0.3, 1) 0.85s backwards; }
 @keyframes ch-fade {
   from { opacity: 0; }
 }
-.ch-fade { animation: ch-fade 0.36s ease both; }
+.ch-fade { animation: ch-fade 0.36s ease backwards; }
 
 /* A move done: it says so, leaves, and what's next takes its place. */
 @keyframes ch-rise {
   from { opacity: 0; transform: translateY(22px); }
 }
-.ch-rise { animation: ch-rise 0.44s cubic-bezier(0.16, 1, 0.3, 1) 0.95s both; }
+.ch-rise { animation: ch-rise 0.44s cubic-bezier(0.16, 1, 0.3, 1) 0.95s backwards; }
 @keyframes ch-leave {
   to { opacity: 0; transform: translateX(-34px); }
 }
@@ -95,7 +97,7 @@
     @keyframes ch-far {
       to { transform: translateY(70px); }
     }
-    .ch-far { animation: ch-far linear both; animation-timeline: scroll(root); animation-range: 0 520px; }
+    [data-picture="on"] .ch-far { animation: ch-far linear both; animation-timeline: scroll(root); animation-range: 0 520px; }
   }
 }
 @keyframes ch-held {
@@ -107,10 +109,12 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ch-breathe, .ch-blink { animation: none; opacity: 0.8; }
-  .ch-in, .ch-step, .ch-slide, .ch-roll { animation: none; }
+  .ch-step, .ch-roll { animation: none; }
   .ch-sweep { animation: ch-held 2.4s both; }
   .ch-leave { animation: ch-gone 0.2s both; }
   .ch-rise { animation: ch-fade 0.2s both; }
+  .ch-seal { display: none; }
+  .ch-unseal { animation: none; }
   .ch-t { transition: none !important; }
   .ch-land { display: none; }
   .ch-before { transform: none; }

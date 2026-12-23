@@ -15,6 +15,7 @@ import { showScores, unshowScore } from "../../sports/scores";
 import { BusyBits, useAction } from "../../ui/busy";
 import { toast } from "../../ui/toast";
 import { Enter } from "./enter";
+import { useOnScreen } from "./parts";
 import { TeamMarkAt } from "./team-picture";
 
 /** One read's scores, and what's just gone up. */
@@ -31,7 +32,8 @@ interface Told {
 function useTold(m: Match): Told | null {
   // (Asked for as soon as it may be said: the week's own read can be minutes behind a kickoff.)
   const mine = m.told || m.waiting;
-  const on = useLiveNow(m.league, m.id, mine && m.moment !== "over").data;
+  const here = useOnScreen();
+  const on = useLiveNow(m.league, m.id, here && mine && m.moment !== "over").data;
   if (!mine || (!m.told && (!on || on.status === "pre"))) return null;
   if (!on || on.status === "pre") return { away: m.away.score, home: m.home.score, clock: m.clock, over: m.moment === "over", live: false };
   return {

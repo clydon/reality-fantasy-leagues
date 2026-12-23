@@ -12,6 +12,7 @@ import {
   setArtFrame,
   setArtLink,
   setArtOff,
+  setCutOff,
   type ArtFrameKey,
   type ArtSnapshot,
 } from "./show-art";
@@ -50,7 +51,8 @@ const frameKey = (v: unknown): ArtFrameKey => {
 /**
  * `{ art: { … } }` on a show: `{ frame, tmdb: true }` (TMDB, on its own), `{ frame, link }` (an image's address),
  * `{ frame, x, y, zoom, url }` (its framing, on the image `url` it was set on), `{ choose: { poster | backdrop |
- * seasonId + seasonPoster } }` (Choose art), `{ find: true }` (Find art and photos again) and `{ off: boolean }`.
+ * seasonId + seasonPoster } }` (Choose art), `{ find: true }` (Find art and photos again), `{ cut: boolean }` (the person in front of the
+ * name on the new Home) and `{ off: boolean }`.
  */
 export async function deskArtAction(user: SessionUser, id: string, a: Record<string, unknown>): Promise<{ changeId?: string; text: string }> {
   if (!isUuid(id)) throw new HttpError(404, "Show not found");
@@ -79,6 +81,13 @@ export async function deskArtAction(user: SessionUser, id: string, a: Record<str
     return { text };
   }
   if (off) throw new HttpError(409, "Its art and photos are off: turn them back on first");
+  if (typeof a.cut === "boolean")
+    return changed(user, id, "artCut", async () => {
+      await setCutOff(id, !a.cut).catch((e) => {
+        throw new HttpError(409, (e as Error).message);
+      });
+      return a.cut ? { line: "The person in front of its name", text: "They stand in front of the name" } : { line: "Its name in front of the person", text: "The name is in front, whole" };
+    });
   if (a.choose && typeof a.choose === "object")
     return changed(user, id, "chooseArt", async () => {
       const what = await chooseArt(id, a.choose as Record<string, unknown>).catch((e) => {
