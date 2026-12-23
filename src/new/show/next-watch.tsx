@@ -31,16 +31,17 @@ export function WatchButton({ show, n, yellow, side, round = "rounded-[4px]", da
   );
 }
 
-/** Seen it already: it, or up to a later one, side by side under the way in, as plain as each other: one connected pair. */
-export function SeenPair({ show, n, round = "rounded-[4px]", one, upTo, busy = false }: { show: ShowData; n: number; round?: string; one: { run: () => void; data?: Record<`data-${string}`, string | number> }; /** Several out that can be said at once. */ upTo?: { run: () => void; data?: Record<`data-${string}`, string | number> } | null; busy?: boolean }) {
-  const btn = "nd-press h-12 bg-card type-button disabled:opacity-60";
+/** Seen it already: it, or up to a later one, side by side under the way in, as plain as each other: one connected pair. `yellow`: they've
+ *  said they're watching it, so having seen it is what's next. */
+export function SeenPair({ show, n, round = "rounded-[4px]", one, upTo, busy = false, yellow = false }: { show: ShowData; n: number; round?: string; yellow?: boolean; one: { run: () => void; data?: Record<`data-${string}`, string | number> }; /** Several out that can be said at once. */ upTo?: { run: () => void; data?: Record<`data-${string}`, string | number> } | null; busy?: boolean }) {
+  const btn = "nd-press h-12 type-button disabled:opacity-60";
   return (
     <div role="group" aria-label={`Seen ${epName(show.words, n)} already?`} className={`mt-2 grid gap-px overflow-hidden bg-border outline-1 -outline-offset-1 outline-input ${upTo ? "grid-cols-2" : ""} ${round}`}>
-      <button type="button" {...one.data} disabled={busy} onClick={one.run} className={btn}>
+      <button type="button" {...one.data} disabled={busy} onClick={one.run} className={`${btn} ${yellow ? "bg-chyron text-chyron-foreground" : "bg-card"}`}>
         I&rsquo;ve seen it
       </button>
       {upTo && (
-        <button type="button" {...upTo.data} disabled={busy} onClick={upTo.run} className={btn}>
+        <button type="button" {...upTo.data} disabled={busy} onClick={upTo.run} className={`${btn} bg-card`}>
           I&rsquo;ve seen up to&hellip;
         </button>
       )}

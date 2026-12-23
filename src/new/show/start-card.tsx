@@ -136,7 +136,8 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
   // Playing together with the newest one's results in, "Seen it?" asks above (seen-it.tsx), so this one's own "I've seen it" steps aside
   // until Not yet. The yellow stays here (partway-spec.md: never on what gives it away) unless they've said they're watching it.
   const asked = resultsAsk(show) != null;
-  const yellow = plate?.tone !== "due" && !(asked && watchingIt(show, sit.n));
+  const mid = watchingIt(show, sit.n);
+  const yellow = plate?.tone !== "due" && !mid;
   // Seen on the TV, last night: it, or up to a later one (with more than one out; one on now isn't out to have seen).
   const saysSeen = !!action && behind && !asked && (sit.kind === "several" || sit.kind === "one");
   const more = sit.latest - (up?.live ? 1 : 0) > sit.n;
@@ -178,6 +179,7 @@ export function StartCard({ show, sit, bare = false }: { show: ShowData; sit: St
           <SeenPair
             show={show}
             n={sit.n}
+            yellow={mid && plate?.tone !== "due"}
             round={bare ? "rounded-[4px]" : "rounded-[10px]"}
             one={{ run: () => setGuard("one"), data: { "data-start-seen": sit.n } }}
             upTo={more ? { run: () => setGuard("pick"), data: { "data-start-upto": sit.latest } } : null}

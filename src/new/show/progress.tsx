@@ -351,6 +351,7 @@ export function ProgressControl({
             show={show}
             n={toWatch}
             busy={paced.busy}
+            yellow={!moveFirst && watchingIt(show, toWatch)}
             one={
               action.kind === "pace"
                 ? { run: paced.start, data: { "data-progress-pace": toWatch } }

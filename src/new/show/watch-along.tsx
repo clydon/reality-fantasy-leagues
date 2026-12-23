@@ -2792,7 +2792,7 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
           <p className="type-kicker truncate ">
             {kickerOf(header.show.name, header.seasonNumber)} · Episode {n}
           </p>
-          <h3 className="type-caption mt-1 text-[44px] font-black italic leading-[0.86] [word-spacing:0.14em]">{nights.length ? "Your night" : `How was Episode ${n}?`}</h3>
+          <h3 className="type-caption mt-1 text-[44px] font-black italic leading-[0.86] [word-spacing:0.14em]">{nights.length ? "Your night so far" : `How was Episode ${n}?`}</h3>
         </hgroup>
       </div>
       <div className="px-4 pt-4">
@@ -2817,7 +2817,8 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
         {nights.length > 0 && (
           <p className="mt-3 flex">
             <span data-watch-draft className="tag-cut inline-flex h-7 items-center bg-quiet-tag pl-2.5 pr-[22px] text-[12px] font-bold uppercase tracking-[0.06em] text-quiet-tag-foreground">
-              Not final yet · noon tomorrow
+              {/* (Its results in already, at your own pace or a day later: the reveal under this has them.) */}
+              {paced || toReveal ? "Before its results" : "Not final yet · noon tomorrow"}
             </span>
           </p>
         )}
@@ -2837,7 +2838,8 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
           </p>
         )}
       </div>
-      <div className="mt-auto grid grid-cols-[1fr_auto] gap-2.5 px-4 pt-6">
+      {/* Held at the foot: ten games' lines pushed the reveal off the phone. */}
+      <div className="sticky mt-auto grid grid-cols-[1fr_auto] gap-2.5 bg-background px-4 pt-4" style={{ bottom: "calc(-16px - env(safe-area-inset-bottom, 0px))", paddingBottom: "calc(16px + env(safe-area-inset-bottom, 0px))" }}>
         {paced ? (
           <Btn tone="must" wide data-watch-reveal-pace disabled={paceRun.busy} onClick={paceRun.start}>
             Reveal Episode {n}
@@ -2858,7 +2860,7 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
           </Btn>
         )}
       </div>
-      <button type="button" data-watch-keep onClick={onKeepWatching} className="mx-4 mt-1 h-11 text-body-small font-semibold text-muted-foreground">
+      <button type="button" data-watch-keep onClick={onKeepWatching} className="mx-4 -mt-2 h-11 flex-none text-body-small font-semibold text-muted-foreground">
         Keep watching
       </button>
       {revealAsk.node}
