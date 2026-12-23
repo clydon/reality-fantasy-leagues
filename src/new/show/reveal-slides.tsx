@@ -1,7 +1,7 @@
 "use client";
 
 import { called as first } from "@/lib/game/cast-name.js";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Heart, ListOrdered, Ticket } from "lucide-react";
 import { Hearts } from "../ui/hearts";
 import { FitLine, FitName } from "../ui/fit-line";
@@ -20,6 +20,7 @@ import { faceLines } from "./moves";
 import { useCastNames } from "../sports/faces";
 import { useParams } from "next/navigation";
 import { recordWords, signed } from "@/lib/game/glance";
+import { rankedHead } from "@/lib/game/night-words";
 import { AlsoHead, GroupTag, Goals, MovedLine, NightRow, SlotLine, StageTrack, Tile, toneOf } from "./night-parts";
 import { rowsShown, someNamed } from "@/lib/game/people-named";
 import { splitOf } from "@/lib/game/lineup-night";
@@ -146,7 +147,7 @@ export function GameSlide({
   // plainNight), the cost in Live Red. A week by categories keeps its own slide (lane 6 part 39: "Took 2 of 9" over the week's strip,
   // never a margin or the starters' points), and a sport's says its season's end and who won its week as above, as its page and bell do.
   const nt = s.night && !m?.cats && !(league && (end || wk || m?.season || (ends && s.seasonEnd))) ? s.night : null;
-  const big = nt ? cap(say(nt.head)) : none ? "Nobody's scored yet" : m ? say(m.words) : own ? own.title : end ? end[0] : wk ? wk.big : lw ? lw.big : (change?.words ?? g?.title ?? scored);
+  const big = nt ? cap(say(rankedHead(nt.head, g?.answers ?? s.answers ?? []))) : none ? "Nobody's scored yet" : m ? say(m.words) : own ? own.title : end ? end[0] : wk ? wk.big : lw ? lw.big : (change?.words ?? g?.title ?? scored);
   // With only who left in, what the night came to is never said as final (BACKLOG 663): "No points so far · full scores to come".
   const soFar = nt && l?.soFar ? cap(`${nt.standing ? `${nt.standing.split(" · ")[0]} so far · ` : ""}full scores to come`) : null;
   // The week that ended it says the season's end in place of the move and the record (the ladder under it has them).
@@ -350,9 +351,10 @@ function Yours({ l, passes, moved = [] }: { l: NonNullable<RevealSlide["lineup"]
   const people = l.starters.flatMap((x) => x.also ?? []);
   const look = usePeopleLook(people);
   // Your bench's best, and whoever went home from it (the check: the news named someone the slide never showed).
-  const bench = (l.bench ?? []).filter((x, i) => i === 0 || x.out);
+  const tight = useContext(Tight);
+  const bench = tight > 1 ? [] : (l.bench ?? []).filter((x, i) => i === 0 || x.out);
   const verb = l.picked ? "Also picked" : "Also started";
-  const most = l.starters.length > 3 ? 3 : 6;
+  const most = tight ? 1 : l.starters.length > 3 ? 3 : 6;
   return (
     <ul data-reveal-yours="rows" className="mt-5 grid gap-3 px-2.5">
       {people.length > 0 && <AlsoHead>{verb}</AlsoHead>}
@@ -490,6 +492,10 @@ function CoopPeople({ list, ask }: { list: NonNullable<NonNullable<NonNullable<R
   );
 }
 
+/** How much less a slide says to stand whole on its stage (reveal.tsx Fitted measures it): 0 as designed, then one reason a starter, then no
+ *  bench. Its ladder has the room that's left (useRoom). A row cut by the phone's edge, yours, was the persona pass's (BACKLOG 701). */
+export const Tight = createContext(0);
+
 /** The slide's change, big: "UP TO 2ND", "Danny stayed", Outlast's "You lost Ori" (Live Red when it cost you). */
 function Big({ lost, won = false, children }: { lost: boolean; /** Your win, in the good green the winner's slide says it in. */ won?: boolean; children: React.ReactNode }) {
   return (
@@ -563,15 +569,18 @@ function PoolNight({ g, lost }: { g: NonNullable<RevealSlide["game"]>; lost: boo
 
 /** What's left of the stage under where something on a slide begins (px; `first` until it's measured): a phone can be short, a line can wrap, and a
  *  reveal's last slide has its buttons under it. From the slide itself: it and all of it move together as it comes in. */
-function useRoom(slide: string, first: number) {
-  const ref = useRef<HTMLDivElement>(null);
+export function useRoom<E extends HTMLElement = HTMLDivElement>(slide: string, first: number) {
+  const ref = useRef<E>(null);
   const [room, setRoom] = useState(first);
-  useEffect(() => {
+  // (Before it's painted: a row is never drawn and taken away.)
+  useLayoutEffect(() => {
     const el = ref.current;
     const stage = el?.closest<HTMLElement>("[data-stage]");
     const root = el?.closest<HTMLElement>(slide);
     if (!el || !stage || !root) return;
-    const ro = new ResizeObserver(() => setRoom(Math.floor(stage.clientHeight - parseFloat(getComputedStyle(stage).paddingTop) - (el.getBoundingClientRect().top - root.getBoundingClientRect().top))));
+    const look = () => setRoom(Math.floor(stage.clientHeight - parseFloat(getComputedStyle(stage).paddingTop) - (el.getBoundingClientRect().top - root.getBoundingClientRect().top)));
+    look();
+    const ro = new ResizeObserver(look);
     ro.observe(stage);
     ro.observe(root);
     return () => ro.disconnect();
@@ -616,15 +625,19 @@ function Ladder({ t, say = (x) => x, figures = false }: { t: NonNullable<RevealS
     const BREAK = jump > 0 ? 14 : 0;
     return { order, more, jump, line, GAP, BREAK, rest: GAP + BREAK + (more > 0 ? 24 : 0) };
   };
+  const needs = (k: number) => (k - 1) * CLOSE + TALL + laid(k).rest;
   let most = Math.min(6, whole.length);
-  while (most > 0 && (most - 1) * CLOSE + TALL + laid(most).rest > room) most--;
+  while (most > 0 && needs(most) > room) most--;
   const { order, more, jump, line, GAP, BREAK, rest } = laid(most);
   const n = order.length;
   const ROW = n > 1 && Number.isFinite(room) ? Math.min(40, Math.floor((room - rest - TALL) / (n - 1))) : 40;
   const y = (i: number) => i * ROW + (GAP && i >= line ? GAP : 0) + (BREAK && i >= jump ? BREAK : 0);
-  if (!n) return <div ref={box} data-reveal-ladder="none" className="mt-5" />;
+  // (All its rows' height, then the least it should have: the slide's Fitted goes by them.)
+  const wants = `${needs(Math.min(6, whole.length))} ${needs(Math.min(4, whole.length))}`;
+  // No room for a row: the slide's own line has said your place.
+  if (!n) return <div ref={box} data-reveal-ladder="none" data-ladder-needs={wants} className="mt-5" />;
   return (
-    <div ref={box} data-reveal-ladder={moved ? "after" : "before"} className="relative mt-5" style={{ height: (n - 1) * ROW + TALL + rest }}>
+    <div ref={box} data-reveal-ladder={moved ? "after" : "before"} data-ladder-needs={wants} className="relative mt-5" style={{ height: (n - 1) * ROW + TALL + rest }}>
       {BREAK > 0 && (
         <span aria-hidden data-ladder-break className="absolute left-[15px] flex flex-col items-center gap-[3px]" style={{ top: y(jump) - BREAK - 2 }}>
           {[0, 1, 2].map((k) => (
@@ -704,7 +717,7 @@ function TeamLadder({ t, moved }: { t: NonNullable<RevealSlide["table"]>; moved:
   const shown = new Set(rowsShown(by("after"), (x) => x.you, most).map((x) => x.id));
   const order = by(key).filter((x) => shown.has(x.id)).map((x) => x.id);
   return (
-    <div ref={box} data-reveal-ladder={moved ? "after" : "before"} data-reveal-teams className="relative mt-5" style={{ height: Math.max(0, order.length * ROW - 4) }}>
+    <div ref={box} data-reveal-ladder={moved ? "after" : "before"} data-reveal-teams data-ladder-needs={`${Math.min(6, teams.length) * ROW - 4} ${Math.min(4, teams.length) * ROW - 4}`} className="relative mt-5" style={{ height: Math.max(0, order.length * ROW - 4) }}>
       {teams.map((x) => {
         const i = order.indexOf(x.id);
         if (i < 0) return null;

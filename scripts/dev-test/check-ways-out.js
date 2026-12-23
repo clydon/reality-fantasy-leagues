@@ -15,7 +15,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
-const { api, open } = require("./browser");
+const { api, open, tapStage } = require("./browser");
 const fixture = require("./new-fixture");
 const jiti = require("jiti")(__filename, {
   alias: { "@": path.join(__dirname, "..", "..", "src"), "@db": path.join(__dirname, "..", "..", "db"), "next/server": path.join(__dirname, "next-after-stub.js") },
@@ -148,13 +148,15 @@ const pool_ = (from, ways) => ({ spec: 1, preset: "survival-pool", span: { from,
     for (let i = 0; i < 30 && (await overlay()); i++) {
       const now = await overlay();
       beats += ` | ${now.slice(0, 220)}`;
-      if (!safe && /your pick is safe/i.test(now)) {
+      // (On the pool's own slide, which has the pick's plate: Your night's line says it too.)
+      if (!safe && /your pick is safe/i.test(now) && (await p.locator('[data-pool-pick="Dev"]').count())) {
         await wait(1200);
         await shot("6-reveal-safe");
         safe = true;
         tag = await p.locator('[data-pool-pick="Dev"]').first().innerText().catch(() => "");
       }
-      await p.mouse.click(Number(opt("width", 390)) - 60, 460); // "Tap anywhere to go on"
+      const stage = p.locator('[aria-label="The reveal"] [data-stage]').first(); // "Tap anywhere to go on"
+      if (await stage.count()) await tapStage(stage).catch(() => {});
       await wait(1300);
     }
     check(/your pick is safe/i.test(beats) && /Murdered, which doesn.t count here/i.test(beats) && !/went home DEV[^|]*ZT BANISHED/i.test(beats), "the reveal says the pick is safe, and why", beats.slice(0, 1500));

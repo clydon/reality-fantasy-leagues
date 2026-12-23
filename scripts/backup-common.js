@@ -18,7 +18,7 @@ const LEAGUE_TABLES = [
   "leagues", "league_memberships", "league_groups", "couches", "couch_members", "couch_invites", "league_invites", "league_rulesets", "waiver_claims",
   "blind_draft_picks", "episode_team_notes", "league_applied_decisions", "chat_messages", "chat_reactions",
   "chat_reads", "couch_chat_reads", "wiki_proposals", "wiki_proposal_items", "league_changes", "league_rulings", "couch_answers",
-  "results_plans", "draft_queues", "game_join_requests", "watch_plans", "watch_plan_people", "couch_polls", "couch_poll_votes",
+  "results_plans", "draft_queues", "game_join_requests", "watch_plans", "watch_plan_people", "couch_polls", "couch_poll_votes", "episode_notes",
   "game_answers",
   // Kept beside a game's state (every route sends the state whole, so a secret can't be in it) and read into its score: who holds a
   // secret role, each episode's twist, the host's card, the couch's word, the line an over/under plays by, the bot's own calls, the votes
@@ -27,7 +27,7 @@ const LEAGUE_TABLES = [
   "midgame_calls", "midgame_call_answers", "sports_laps", "league_chat_reads", "couch_pictures", "test_couches", "test_players",
 ];
 const SEASON_TABLES = [
-  "shows", "show_formats", "show_seasons", "season_cast", "season_cast_changes", "season_decisions",
+  "shows", "show_cuts", "show_formats", "show_seasons", "season_cast", "season_cast_changes", "season_decisions",
   "season_rule_changes", "episode_research", "episode_research_items", "wiki_extractions", "season_episodes", "show_follows",
   "fact_sources", "fact_disputes",
   // A result put right from the Episodes tab: who sent it, who settled it and why, and what someone said they saw.
@@ -65,6 +65,7 @@ const NOT_KEPT = {
     schema_migrations: "db/migrate.js writes it; a backup's manifest lists them",
     demo_seasons: "migration 0026's own rows",
     game_cards: "a game as last worked out, from the game's rows at its next look (src/lib/server/cards.ts)",
+    what_ifs: "a season played back as each kind of game, made again whenever someone looks (src/lib/server/what-ifs.ts)",
     season_marks: "how far someone is, worked out from their follows, settings and seats at the next look (src/lib/server/marks.ts)",
     league_versions: "0480's triggers, as rows go in",
     season_versions: "0480's triggers, as rows go in",
@@ -80,6 +81,7 @@ const NOT_KEPT = {
     episode_fills: "the hold while a season's recaps are asked for: the next ask makes its own",
     stat_fills: "the hold while a season's stats are read: the next read makes its own",
     season_name_asks: "which times the bot has been asked what a season's people go by: it asks again, and only blanks are ever filled (the names are in season_cast, kept)",
+    season_numbers: "a season's clear leaders at a mark, made again from its results at the next look (0499; src/lib/server/season-number.ts)",
     user_last_seen: "stamped again at each person's next visit (the days they came, which count, are user_days, kept)",
   },
   // Left out on purpose.
@@ -166,6 +168,8 @@ const LATER_TABLES = {
   result_fixes: { since: "0492", fill: null },
   result_fix_people: { since: "0492", fill: null },
   result_opinions: { since: "0492", fill: null },
+  show_cuts: { since: "0499", fill: null },
+  episode_notes: { since: "0501", fill: null },
 };
 // Missed until 2026-12-22, when the list was held against every migration: each with the migration that made it.
 const MISSED = {

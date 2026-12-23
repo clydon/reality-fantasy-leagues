@@ -71,7 +71,7 @@ function findChrome() {
 // after the answers land does nothing, by design (src/new/kept-reads.tsx onTap): no person is that quick, and a check is.
 // `beside: true`: a show's Episodes tab draws the episodes either side of the one it's on, for a swipe to bring in, as it does for people. A check
 // that isn't about the swipe has the one page to itself (the gys_beside=off cookie), so each thing on it is there once.
-async function open({ user, pass, width = 390, height = 844, motion = process.env.MOTION || "on", watch = !!process.env.MOTION_WATCH, headers, tour = false, video = null, keep = false, phone = null, patient = false, beside = false } = {}) {
+async function open({ user, pass, width = 390, height = 844, motion = process.env.MOTION || "on", watch = !!process.env.MOTION_WATCH, headers, tour = false, video = null, keep = false, phone = null, patient = false, beside = false, front = process.env.START_FRONT === "1" } = {}) {
   const exe = findChrome();
   const browser = await findPlaywright().chromium.launch(exe ? { executablePath: exe } : {});
   const context = await browser.newContext({
@@ -110,6 +110,9 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hide);
     else hide();
   });
+  // Start a game opens on one game already made, its first move the start (first-card-shape.md); a check that taps through the gallery and
+  // Start it gets those (the page reads this note, bold-sheet.tsx), unless it's about the front (START_FRONT=1, or `front: true`).
+  if (!front) await context.addInitScript(() => { try { localStorage.setItem("gys_start", "gallery"); } catch {} });
   // A replayed game is in a made-up league (football/zt-live) with real players: their real pictures.
   await context.route(/headshots\/zt-live\//, (r) => r.continue({ url: r.request().url().replace("headshots/zt-live/", "headshots/nfl/") }));
   if (headers) await context.setExtraHTTPHeaders(headers);
@@ -281,4 +284,20 @@ async function openFold(page, id) {
   await page.waitForFunction((i) => document.querySelector(`[data-fold="${i}"]`)?.getAttribute("data-open") === "open", id, { timeout: 5000 });
 }
 
-module.exports = { open, api, launch, BASE, openFold, finger };
+/** On through a reveal: a tap at the top edge of its stage ([data-stage]), never its middle, where "Your night" has a line a game, each a
+ *  button that opens that game's slide (src/new/show/your-night.tsx). `x`: how far across; the left (0.1) goes back one. */
+async function tapStage(stage, x = 0.7) {
+  const box = await stage.boundingBox();
+  if (!box) throw new Error("no reveal stage to tap");
+  await stage.click({ position: { x: Math.round(box.width * x), y: 8 } });
+}
+
+/** Channels draws the show either side of the one on screen as well (hub/channels/channels.tsx `data-beside`): what's looked for on this page by a
+ *  mark of its own (`[data-act]`, `[data-where] …`) is the one on screen's. */
+function onScreen(page) {
+  const all = page.locator.bind(page);
+  page.locator = (sel, o) => all(typeof sel === "string" ? sel.replace(/^((?:\[data-[^\]]+\])+)(?=$|[ :,>])/, "$1:not([data-beside] *)") : sel, o);
+  return page;
+}
+
+module.exports = { onScreen, open, api, launch, BASE, openFold, finger, tapStage };

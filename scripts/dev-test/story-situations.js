@@ -26,7 +26,7 @@
 // Nothing here touches a real account: the bench's zt-gb people only, closed after.
 const fs = require("fs");
 const path = require("path");
-const { open } = require("./browser");
+const { open, tapStage } = require("./browser");
 const { overlapsIn } = require("./overlaps");
 
 const args = process.argv.slice(2);
@@ -67,7 +67,7 @@ const TAB_FLOWS = [
   { id: "ledger", tap: "[data-mini-ledger]", wait: "[data-ledger]", inPlace: true },
   // The reveal (a full-screen dialog that stays in the page hidden: wait on one that's showing), then `beats` more of it, each shot
   // (<id>.reveal-2.jpg and on), tapping its stage between.
-  { id: "reveal", tap: "[data-progress-reveal], [data-progress-watched], [data-progress-pace]", wait: '[role="dialog"]:not([aria-hidden="true"])', beats: 5 },
+  { id: "reveal", tap: "[data-progress-reveal], [data-progress-watched], [data-progress-pace], [data-start-seen], [data-seen-it-yes]", wait: '[role="dialog"]:not([aria-hidden="true"])', beats: 5 },
   // Players / Cast (step 5): the numbers table, a game chosen as the lens, and a person's (or an athlete's) sheet.
   { id: "numbers", tap: "[data-numbers-table] [data-sort]", wait: "[data-numbers-table]", scroll: "[data-numbers]" },
   { id: "lens", tap: '[data-lens-option][aria-checked="false"]', wait: "[data-lens-game]", scroll: "[data-numbers], [data-lens]" },
@@ -225,7 +225,7 @@ async function measure(p) {
                   await yes.click();
                   await q.waitForTimeout(1500);
                 } else {
-                  await stage.click();
+                  await tapStage(stage);
                   await q.waitForTimeout(1200);
                 }
                 await shoot(q, `${base}.${f.id}-${b}`, false);

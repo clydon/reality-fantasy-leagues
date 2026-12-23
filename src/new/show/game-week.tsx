@@ -523,7 +523,7 @@ export function WeekBlock({ g, w, colour, note, move, reveal, revealHere = false
 }
 
 /** A sport's game over (lane 6 part 65): who won it, large, and you beside them with where you came. Winners' faces overlap, up to three. */
-function EndLead({ e, label, onOpen }: { e: NonNullable<WeekCard["ended"]>; label: string; onOpen: () => void }) {
+export function EndLead({ e, label, onOpen }: { e: NonNullable<WeekCard["ended"]>; label: string; onOpen: () => void }) {
   const faces = e.winners.slice(0, 3);
   const size = faces.length > 1 ? 40 : 56;
   const names = someNamed(e.winners.map((x) => x.name));

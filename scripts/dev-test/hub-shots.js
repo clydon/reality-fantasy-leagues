@@ -14,7 +14,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
-const { open, BASE } = require("./browser");
+const { onScreen, open, BASE } = require("./browser");
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
@@ -44,6 +44,7 @@ async function beside(browser, a, b, out) {
   await pool.query("UPDATE user_settings SET hub = $2 WHERE user_id = ANY($1::text[])", [Object.values(WORLD.users), has("off") ? null : "channels"]);
   await pool.end();
   const { page, close } = await open({ user: `zt_hi_${WHO}`, pass: "zt-pass-12345", width: 390, height: H, motion: has("reduce") ? "reduce" : "on", keep: true });
+  onScreen(page);
   const browser = page.context().browser();
   let bad = 0;
   try {
@@ -60,7 +61,7 @@ async function beside(browser, a, b, out) {
       const file = path.join(OUT, `${name}.png`);
       await page.goto(`${BASE}/home`, { waitUntil: "load", timeout: 180000 });
       await page.locator(has("cold") ? "[data-home-loading]" : has("off") ? "[data-hub]" : "[data-channels]").first().waitFor({ timeout: 120000 });
-      const places = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-says], [data-where], [data-act], [data-standing], [data-row]")].map((e) => [Object.keys(e.dataset)[0], Math.round(e.getBoundingClientRect().top)])));
+      const places = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-says], [data-where], [data-act], [data-standing], [data-row]")].filter((e) => !e.closest("[data-beside]")).map((e) => [Object.keys(e.dataset)[0], Math.round(e.getBoundingClientRect().top)])));
       if (SLOW) {
         await page.waitForTimeout(700);
         const before = await places();

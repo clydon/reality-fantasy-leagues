@@ -12,6 +12,17 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
+/** One kind, said on stdout in one line: { row, run } (src/lib/server/what-ifs.ts, which keeps it in its table). */
+function one(job) {
+  const W = require('./what-if.cjs');
+  let out = null;
+  W.playAll(job.season, { people: job.people, seed: job.seed, kinds: job.kinds, userOf: (id) => job.users[id] ?? id }, (row, g) => {
+    out = { row, run: g ? { key: `${job.seasonId}-${row.id}`, label: job.label, seasonId: job.seasonId, ...g } : null };
+  });
+  // The most memory it took, for the server's log (docs/HOSTING.md): resourceUsage says kilobytes.
+  process.stdout.write(JSON.stringify(out && { ...out, mb: Math.round(process.resourceUsage().maxRSS / 1024) }));
+}
+
 function run(job) {
   const W = require('./what-if.cjs');
   const G = require('../../../src/lib/game/start-gallery/index.js');
@@ -48,6 +59,6 @@ if (require.main === module) {
   process.stdin
     .setEncoding('utf8')
     .on('data', (x) => (said += x))
-    .on('end', () => run(JSON.parse(said)));
+    .on('end', () => (process.argv.includes('--stdout') ? one : run)(JSON.parse(said)));
 }
 module.exports = { run };

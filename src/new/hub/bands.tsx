@@ -85,10 +85,15 @@ export function ShowBands({ home, couch, hub }: { home: Home; couch: Couch | nul
       <SectionHead
         title="Your shows"
         aside={
-          <button type="button" data-add-show-poster onClick={() => openWatching({ kind: "add" })} className="nd-press -my-2 -mr-2 flex h-11 items-center gap-1 rounded-[2px] px-2 text-[12.5px] font-bold tracking-[0.03em] text-foreground">
+          <span className="flex items-center">
+          <NavLink href={`${paths.settings}?page=yours`} data-edit-shows className="nd-press -my-2 flex h-11 items-center rounded-[2px] px-2.5 text-detail font-bold tracking-[0.03em] text-foreground">
+            Edit
+          </NavLink>
+          <button type="button" data-add-show-poster onClick={() => openWatching({ kind: "add" })} className="nd-press -my-2 -mr-2 flex h-11 items-center gap-1 rounded-[2px] px-2 text-detail font-bold tracking-[0.03em] text-foreground">
             <Plus className="size-4" aria-hidden />
             Add
           </button>
+          </span>
         }
       />
       <div className="flex flex-col gap-2.5 px-4">
@@ -157,10 +162,16 @@ function ShowBand({ home, couch, show, due, hub, quiet = false }: { home: Home; 
     ? null
     : show.upNext?.live
     ? "On now"
+    : show.show.kind !== "sport" && show.seenThrough != null && show.seenThrough < show.latestAired
+    ? // Yours, never the show's next airing ("Ep 12 · Mon 8 PM" to somebody on Ep 4).
+      `${show.latestAired - show.seenThrough} to watch`
     : show.upNext?.airAt
       ? `${ep(show.upNext.number)} · ${comingTime(Date.parse(show.upNext.airAt))}`
       : show.status === "completed"
-        ? `All ${total} out`
+        ? // About you, never "All 14 out": out is somebody who's gone home, everywhere else here.
+          show.seenThrough != null && show.seenThrough < total
+          ? `${total - show.seenThrough} to watch`
+          : `All ${total} ${showWords(show.show.terms).episodes.toLowerCase()}`
         : null;
   return (
     <NavLink
@@ -184,7 +195,7 @@ function ShowBand({ home, couch, show, due, hub, quiet = false }: { home: Home; 
         )}
         {best != null && (
           <span className="type-caption flex-none bg-plate py-1 pl-2 pr-3 text-detail text-plate-foreground [clip-path:polygon(0_0,100%_0,calc(100%_-_7px)_100%,0_100%)]">
-            {ordinal(best)}
+            {/^T/.test(here[0].rank ?? "") ? `Tied ${ordinal(best)}` : ordinal(best)}
           </span>
         )}
         {show.games.length > 0 && <GamesMark due={due} className="relative -mr-1 -mt-0.5 flex-none" />}

@@ -11,18 +11,17 @@
 //   - hiding scores is the guard's own setting (show_results_immediately): seenThrough null while off;
 //   - the couch: only whoever runs it renames it or hands it on (refused for anyone else, and for someone not on it), a
 //     new code retires your old one (it stops opening the couch) and leaves everyone else's.
-//   In a real browser at --width (390 by default), as alex: Your settings as piece 5 restructured it (docs/design-round/settings-
-//   intent.md: you, your name as typed; then the groups in order, Notifications, Spoilers, Home, Your couches, Watch along,
-//   Account, Help, each on the page itself; the plate while nothing reaches him and no kinds under it; Sign out last, asking first;
-//   no Your AI, How each game works or folds; 44px targets); Spoilers (Straight away asks first: Keep them hidden, then Show them
-//   with Undo); a group by its address (?page=privacy, ?page=account) painted under the bar; Your shows a page by its address,
-//   closed by the phone's back gesture; the profile sheet (a colour with Undo, a picture shrunk
-//   in the browser and shown on every face of his, a taken name refused, a new one saved and shown at once); the hub's gear and
-//   the picture's sheet (a Your settings row, no tour); Ask an AI's one ChatGPT link and Copy the question (C8); Your couches,
-//   on the page, opening the couch's page (its chat row, Rename with Undo, a new code, Make someone else the
-//   owner: its confirm, then Keep it); Your shows (shows only, no games); Account (Change password, with Forgot it?: a wrong one
-//   refused, then changed and changed back; Your phones and computers); Report a problem (a row kept for us). As riley: the map's couch not his to run,
-//   alex's picture on his face, no Rename or Make someone else the owner.
+//   In a real browser at --width (390 by default), as alex: your page (docs/design-round/settings-one-door.md), behind his picture on
+//   Home and nowhere else (no gear): his picture and his name as typed, the three numbers opening his record, then the rows with how each
+//   is set, Sign out last and red, asking first; 44px targets; Hide episode results (turning it off asks first: Keep them hidden, then
+//   Show them with Undo); each row's page by its address (?page=notifications, privacy, yours, account, help, record, and the old
+//   ?page=phones), closed by the phone's back; Notifications (this phone, all off until morning with Undo, each kind, each show off and on
+//   with its reminders); Who sees what I watch (the switch, a show hidden with Undo); Your shows, a show's own options over it (as its
+//   ⋯); the profile sheet (a colour with Undo, a picture shrunk in the browser and shown on every face of his, a taken name refused, a
+//   new one saved and shown at once); Ask an AI's one ChatGPT link and Copy the question (C8); his couches, each a row opening its sheet
+//   (its chat row, Rename with Undo, a new code, Who runs it: its confirm, then Keep it); Account (Change password, with Forgot it?: a
+//   wrong one refused, then changed and changed back; where he's signed in); Report a problem (a row kept for us). As riley: alex's
+//   picture on his face, no Rename and no Who runs it.
 //   Nothing wider than the screen; no page errors. Screenshots go to <outDir>.
 //
 //   npm run dev                                                  (in another terminal)
@@ -148,6 +147,18 @@ function check(ok, what, detail = "") {
     r = await seasonNotify("alex", { muteUntil: until });
     check(r.body.muted === until, "Undo: the mute exactly as it was");
     await seasonNotify("alex", { mute: null });
+    // All off until morning: kept beside the shows' mutes, ended by itself, gone when he turns it off.
+    r = await save("alex", { notify: { pause: true } });
+    const ends = Date.parse(r.body.notify?.paused);
+    check(r.status === 200 && ends - Date.now() >= 3 * 3600000 && ends - Date.now() <= 27 * 3600000 && !r.body.notify.elsewhere.shows.length, "all off until morning: 3 to 27 hours off, and no show listed as muted", JSON.stringify(r.body.notify));
+    r = await save("alex", { notify: { pause: false } });
+    check(r.body.notify.paused === null, "back on");
+    check((await save("alex", { notify: { pause: "tonight" } })).status === 400, "pause must be true or false: 400");
+    // Every one from a show, off or on: the reminders a mute lets through too.
+    r = await seasonNotify("alex", { all: false });
+    check(r.body.muted === "forever" && r.body.moments.find((m) => m.id === "lineup").here === false, "a show off: muted, and its reminders off too", JSON.stringify(r.body));
+    r = await seasonNotify("alex", { all: true });
+    check(r.body.muted === null && r.body.moments.every((m) => m.here), "on again: all of it");
     // A couch's own chat (A9): only someone on it; null goes back to the account's.
     const couchChat = (who, couchId, chat) => as[who].call(chat === undefined ? "GET" : "PUT", `/api/couches/${couchId}/chat-notify`, chat === undefined ? undefined : { chat });
     check((await couchChat("alex", fx.extraCouchId)).body.chat === null, "ZT Extra's chat: his default to start");
@@ -278,7 +289,7 @@ function check(ok, what, detail = "") {
       };
       let n = 0;
       const browse = async (who) => {
-        const b = await open({ user: fixture.username(who), pass: PASSWORD, width, height: 844, motion: "off" });
+        const b = await open({ user: fixture.username(who), pass: PASSWORD, width, height: 844, motion: "off", patient: true });
         closers.push(b.close);
         await b.page.context().addInitScript(noBadge);
         // Notifications allowed but not turned on (a headless browser blocks them otherwise): this phone is Off, and nothing reaches him.
@@ -298,7 +309,7 @@ function check(ok, what, detail = "") {
         };
         const toasted = async (re) => {
           try {
-            await pg.waitForFunction((src) => new RegExp(src, "i").test(document.querySelector("[role=status]")?.textContent || ""), re.source, { timeout: 15000 });
+            await pg.waitForFunction((src) => new RegExp(src, "i").test([...document.querySelectorAll("[role=status]")].map((e) => e.textContent).join(" ")), re.source, { timeout: 15000 });
             return true;
           } catch {
             return false;
@@ -310,106 +321,143 @@ function check(ok, what, detail = "") {
         return { b, pg, shot, wide, toasted, sheet, errors };
       };
 
-      // ---------- alex: Your settings (piece 5) ----------
+      // ---------- alex: his page, behind his picture ----------
       const a = await browse("alex");
       const { pg } = a;
-      // A pushed page (?page=yours, ?page=phones) is a role=dialog over Your settings; its Back is the first button in its bar.
-      const page = (title) => pg.locator("[role=dialog][aria-hidden=false]").filter({ has: pg.locator("h3", { hasText: new RegExp(`^${title}$`) }) });
-      const backFrom = async (title) => {
-        await page(title).locator("button").first().click();
-        await pg.waitForFunction(() => !new URL(location.href).searchParams.get("page"), null, { timeout: 10000 }).catch(() => {});
+      const row = (id) => pg.locator(`[data-row="${id}"]`);
+      /** The page a row opens (role=dialog over his), by its title. */
+      const page = (title) => pg.locator(`[role=dialog][aria-hidden=false] [data-you-page="${title}"]`);
+      const you = async (q = "") => {
+        await pg.goto(`${BASE}/settings${q}`, { waitUntil: "load" });
+        await pg.locator("[data-me-card]").waitFor({ timeout: 30000 });
+        await pg.waitForFunction(() => !/…/.test(document.querySelector('[data-row="account"]')?.textContent ?? "…"), null, { timeout: 30000 }).catch(() => {});
+        await pg.waitForTimeout(600);
       };
-      /** Where a group's heading sits from the top of the screen (the bar is 56px). */
-      const headAt = (id) => pg.locator(`[data-section="${id}"] h2`).evaluate((h) => Math.round(h.getBoundingClientRect().top));
-      await pg.goto(`${BASE}/settings`, { waitUntil: "load" });
-      await pg.locator("[data-me-card]").waitFor({ timeout: 30000 });
-      await pg.locator("[data-settings] [data-section]").first().waitFor({ timeout: 30000 });
-      await pg.waitForTimeout(800);
+      const off = async () => (await pg.locator('[role=dialog][aria-hidden=false] [data-you-page]').waitFor({ state: "detached", timeout: 10000 }).catch(() => {}));
+      const undo = async () => {
+        await pg.waitForTimeout(800);
+        await pg.locator("[role=status] button", { hasText: /undo/i }).click();
+      };
+      await you();
       check((await pg.locator("[data-me-name]").textContent()) === "zt_nd_alex", "you: his name as he signs in with it", await pg.locator("[data-me-name]").textContent());
       check((await pg.locator("[data-me-name]").evaluate((e) => getComputedStyle(e).textTransform)) !== "uppercase", "drawn in its own letters, never upcased");
-      check(/Your settings/.test(await pg.locator("header h1").first().textContent()), "the page is Your settings");
-      // Piece 5's shape: the groups themselves, in the order people worry.
-      const groups = await pg.locator("[data-settings] [data-section]").evaluateAll((els) => els.map((e) => e.getAttribute("data-section")));
-      check(groups.join("|") === "notifications|results|home|privacy|shows|watch|account|help", "the groups: Notifications, Spoilers, Home, Your couches, Your shows, Watch along, Account, Help", groups.join("|"));
-      // Nothing reaches him (this phone off, no other phone of his): the plate, and no kinds under it (nothing reads as on and off at once).
-      check((await pg.locator("[data-phone-plate][data-phone=off]").count()) === 1, "nothing reaches him: the plate");
-      check(/^This phone gets nothing/i.test(await pg.locator("[data-phone-plate]").innerText()), "the plate says the state: This phone gets nothing", await pg.locator("[data-phone-plate]").innerText());
-      check((await pg.locator("[data-settings-kinds], [data-settings-chat]").count()) === 0, "no kinds and no Couch chat while nothing reaches him");
-      const yellow = await pg.locator("[data-settings] .bg-chyron:visible").count();
-      check(yellow === 1, "one yellow on the page: the plate's button", String(yellow));
-      check((await pg.locator('[data-choice="hide-on"]').getAttribute("aria-checked")) === "true", "Spoilers: Episode results, After you've watched");
-      check((await pg.locator('[data-choice-row="sports-scores"]').count()) === 0, "no Sports scores: he follows no sport");
-      check((await pg.locator('[data-choice^="theme-"]').count()) === 0 && (await pg.locator("[data-fold]").count()) === 0, "no Appearance (light mode is retired), no fold");
-      const share = await pg.locator('[data-setting="share-where"]').innerText();
-      const shareOn = await pg.locator('[data-setting="share-where"]').getAttribute("aria-checked");
-      check(shareOn === "true" && /\bsees? you've watched\b/.test(share), "Your couches: Share how far you've watched, on, its line naming who sees what", `${shareOn} · ${share}`);
-      check(/you run it/i.test(await pg.locator('[data-yours-couch="ZT Survivor 51"]').innerText()) && (await pg.locator('[data-yours-couch="ZT Extra"]').count()) === 1, "his two couches on the page, ZT Survivor 51 his to run");
-      check(/ZT Survivor 51/.test(await pg.locator('[data-group="yours"]').innerText()), "Your shows: the door, naming his shows", await pg.locator('[data-group="yours"]').innerText());
-      const account = await pg.locator("[data-settings-account]").innerText();
-      check(
-        /Change password/.test(account) && /Your phones and computers/.test(account) && /Install the app|Add to your Home Screen/.test(account) && /Switch to the older design/.test(account) && !/Site admin|December 16/.test(account),
-        "Account: Change password, Your phones and computers, Install the app, the older design (no date; no Site admin: he isn't one)",
-        account
-      );
-      const help = await pg.locator("[data-settings-help]").innerText();
-      check(/Report a problem/.test(help) && /Take the tour/.test(help) && /Where art and data come from/.test(help), "Help: Report a problem, Take the tour, Where art and data come from", help);
-      const gone = await pg.locator("[data-settings]").innerText();
-      const banned = /Grok|Your AI|How each game works|Quick settings|Everything else|Recommended|Chosen|always on/gi;
-      check(!banned.test(gone), "gone: Your AI (C8), How each game works (C9), Recommended, Chosen, always on", gone.match(banned)?.join());
-      const small = await pg.locator("[data-settings] button:visible, [data-settings] a:visible").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.height < 44).length);
-      check(small === 0, "every button and link on Your settings is at least 44px tall", String(small));
-      await a.wide("Your settings");
-      await a.shot("settings-top");
-      // Sign out: last and quiet, and it asks first.
+      const rows = await pg.locator("[data-you] > div > [data-rows] [data-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-row")));
+      const his = rows.filter((x) => x.startsWith("couch-")).sort();
+      check(his.join() === [`couch-${fx.couchId}`, `couch-${fx.extraCouchId}`].sort().join(), "each of his couches is a row of its own", his.join());
+      check(rows.filter((x) => !x.startsWith("couch-")).join("|") === `notifications|hide-results|hide-scores|sees|invite|shows|hub|account|reddit|help|sign-out`, "the rows, in order, Sign out last", rows.join("|"));
+      check(/Off$/.test((await row("notifications").innerText()).trim()) && /Your couches/.test(await row("sees").innerText()) && /zt_nd_alex/.test(await row("account").innerText()), "each says how it's set: Notifications Off, seen by Your couches, his sign-in name", await pg.locator("[data-you]").innerText());
+      check((await row("hide-results").getAttribute("aria-checked")) === "true" && (await row("hide-scores").getAttribute("aria-checked")) === "true", "Hide episode results and Hide sports scores: on, there though he follows no sport");
+      await pg.locator("[data-your-record]").waitFor({ timeout: 20000 }).catch(() => {});
+      check((await pg.locator("[data-your-record]").count()) === 1 && (await pg.locator("[data-you] .bg-chyron:visible").count()) === 0, "his three numbers, and no yellow: nothing here is due");
+      const said = await pg.locator("[data-you]").innerText();
+      check(!/Appearance|Light|Your AI|Grok|Recommended/i.test(said), "no Appearance, no Your AI");
+      const first = await pg.locator("[data-you] [data-row]").evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().bottom <= 844).length);
+      check(first >= 8, "at least eight rows in the first view at 844", String(first));
+      const small = await pg.locator("[data-you] button:visible, [data-you] a:visible").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.height < 44).length);
+      check(small === 0, "every row is at least 44px tall", String(small));
+      await a.wide("his page");
+      await a.shot("you");
+      // Sign out: last, red, and it asks first.
       await pg.locator("[data-sign-out]").scrollIntoViewIfNeeded();
-      check(!/text-live/.test((await pg.locator('[data-group="sign-out"]').getAttribute("class")) || ""), "Sign out is quiet at rest, never red");
-      await pg.locator("[data-sign-out]").click();
+      await row("sign-out").click();
       await pg.locator('[data-ask="sign-out"]').waitFor({ timeout: 5000 });
       check(/Sign out of this phone\?/.test(await pg.locator('[data-ask="sign-out"]').innerText()), "Sign out asks first, naming what it costs");
-      await a.shot("settings-end");
+      await a.shot("you-end");
       await pg.locator('[data-ask="sign-out"] [data-ask-keep]').click();
-      check((await pg.locator('[data-ask="sign-out"]').count()) === 0 && (await pg.locator("[data-sign-out]").count()) === 1, "Stay signed in: the ask goes, still signed in");
+      check((await pg.locator('[data-ask="sign-out"]').count()) === 0 && (await row("sign-out").count()) === 1, "Stay signed in: the ask goes, still signed in");
 
-      // Spoilers: Straight away asks first (Undo can't unsee a result); Keep them hidden leaves it; Show them saves, with Undo.
-      await pg.locator('[data-choice="hide-off"]').click();
+      // Hide episode results off: asks first (Undo can't unsee a result); Keep them hidden leaves it; Show them saves, with Undo.
+      await row("hide-results").click();
       await pg.locator('[data-ask="hide-warn"]').waitFor({ timeout: 5000 });
-      check(/Show results before you've watched\?/.test(await pg.locator('[data-ask="hide-warn"]').innerText()) && (await immediate()) === false, "Straight away asks first, and nothing's saved yet");
+      check(/Show results before you've watched\?/.test(await pg.locator('[data-ask="hide-warn"]').innerText()) && (await immediate()) === false, "turning it off asks first, and nothing's saved yet");
       await a.shot("results-ask");
       await pg.locator('[data-ask="hide-warn"] [data-ask-keep]').click();
-      check((await pg.locator('[data-ask="hide-warn"]').count()) === 0 && (await pg.locator('[data-choice="hide-on"]').getAttribute("aria-checked")) === "true", "Keep them hidden: still After you've watched");
-      await pg.locator('[data-choice="hide-off"]').click();
+      check((await pg.locator('[data-ask="hide-warn"]').count()) === 0 && (await row("hide-results").getAttribute("aria-checked")) === "true", "Keep them hidden: still on");
+      await row("hide-results").click();
       await pg.locator('[data-ask="hide-warn"] [data-ask-go]').click();
       check(await a.toasted(/Results show straight away/), "Show them: the toast says what it means");
       check((await immediate()) === true, "saved: he sees results straight away");
-      await pg.waitForTimeout(800);
-      await pg.locator("[role=status] button", { hasText: /undo/i }).click();
-      await pg.waitForFunction(() => document.querySelector('[data-choice="hide-on"]')?.getAttribute("aria-checked") === "true", null, { timeout: 15000 });
+      await undo();
+      await pg.waitForFunction(() => document.querySelector('[data-row="hide-results"]')?.getAttribute("aria-checked") === "true", null, { timeout: 15000 });
       check((await immediate()) === false, "Undo: results wait again");
 
-      // A group by its address paints under the bar (PFD R11): Privacy's old address opens Your couches, and so on.
-      for (const [link, id] of [
-        ["privacy", "privacy"],
-        ["notifications", "notifications"],
-        ["account", "account"],
+      // Each row's page has its own address, and the phone's back gesture closes it.
+      for (const [id, key, title] of [
+        ["notifications", "notifications", "Notifications"],
+        ["sees", "privacy", "Who sees what I watch"],
+        ["shows", "yours", "Your shows"],
+        ["account", "account", "Account"],
+        ["reddit", "reddit", "Reddit comments"],
+        ["help", "help", "Help"],
       ]) {
-        await pg.goto(`${BASE}/settings?page=${link}`, { waitUntil: "load" });
-        await pg.locator(`[data-section="${id}"]`).waitFor({ timeout: 30000 });
-        await pg.waitForTimeout(900);
-        const top = await headAt(id);
-        check(top >= 56 && top <= 80, `?page=${link}: its group's heading under the bar`, String(top));
+        await row(id).click();
+        await page(title).waitFor({ timeout: 15000 });
+        await pg.waitForTimeout(500);
+        check(new URL(pg.url()).searchParams.get("page") === key, `${title}: one tap, its own address (?page=${key})`);
+        await a.wide(title);
+        await a.shot(`page-${id}`);
+        await pg.goBack();
+        await off();
+        check((await page(title).count()) === 0 && !new URL(pg.url()).searchParams.get("page"), `${title}: the phone's Back closes it`);
       }
-      // Your shows is a page with its own address; the phone's back gesture closes it.
-      await pg.goto(`${BASE}/settings`, { waitUntil: "load" });
-      await pg.locator('[data-group="yours"]').click();
-      await pg.locator("[data-settings-yours]").waitFor({ timeout: 15000 });
-      check(new URL(pg.url()).searchParams.get("page") === "yours", "Your shows: a page with its own address (?page=yours)");
-      check((await pg.locator("[data-yours-game]").count()) === 0 && (await pg.locator(`[data-yours-show="${sid}"]`).count()) === 1, "shows only: his games aren't listed (Home's Games has them)");
-      await pg.goBack();
-      await pg.locator("[data-settings-yours]").waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
-      check((await pg.locator("[data-settings-yours]").count()) === 0 && /\/settings$/.test(new URL(pg.url()).pathname), "the phone's Back closes it, back on Your settings", pg.url());
+      await you("?page=phones");
+      check((await page("Account").count()) === 1, "an old link to Your phones opens Account, where they are now", pg.url());
+      await you("?page=results");
+      check((await pg.locator("[role=dialog][aria-hidden=false] [data-you-page]").count()) === 0 && (await row("hide-results").isVisible()), "an old link to Spoilers: his page, with the switch in sight");
+
+      // Notifications: all off until morning, and a show off and on.
+      await you("?page=notifications");
+      const kinds = await page("Notifications").locator('[data-rows="kinds"] [role=switch]').count();
+      check(kinds === 3, "each kind its own switch, in sight while this phone is off", String(kinds));
+      check((await row("pause").count()) === 0, "nothing reaches him: no All off until morning beside a switch that's off already");
+      await pool.query("INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, user_agent) VALUES ($1, 'http://127.0.0.1:9/zt-settings', 'k', 'a', 'zt settings check')", [A]);
+      // (What this phone knows of him is kept a few minutes: any change he makes brings the rest with it.)
+      await row("moment-couch").click();
+      await a.toasted(/New games and watch alongs: off/);
+      await row("moment-couch").click();
+      await a.toasted(/New games and watch alongs: on/);
+      await row("pause").waitFor({ timeout: 15000 });
+      await row("pause").click();
+      check(await a.toasted(/Nothing buzzes until morning/), "All off until morning: said");
+      check(!!(await profile("alex")).notify.paused && /Off until/.test(await row("pause").innerText()), "saved, and the row says when it ends", await row("pause").innerText());
+      await a.shot("notify-paused");
+      await undo();
+      await pg.waitForFunction(() => document.querySelector('[data-row="pause"]')?.getAttribute("aria-checked") === "false", null, { timeout: 15000 }).catch(() => {});
+      check((await profile("alex")).notify.paused === null, "Undo: back on");
+      const survivor = page("Notifications").locator('[data-rows="shows"] [data-row]').filter({ hasText: "ZT Survivor" }).first();
+      await survivor.click();
+      check(await a.toasted(/: off/), "ZT Survivor: off");
+      const ex = (await profile("alex")).notify.elsewhere.shows[0];
+      check(ex?.muted === "forever" && ex.off.includes("lineup"), "off is off: its reminders too", JSON.stringify(ex));
+      await undo();
+      await pg.waitForTimeout(1200);
+      check(!(await profile("alex")).notify.elsewhere.shows.length, "Undo: all of it back");
+
+      await pool.query("DELETE FROM push_subscriptions WHERE user_id = $1", [A]);
+
+      // Who sees what I watch: a show hidden, and Undo.
+      await you("?page=privacy");
+      await row(`share-${sid}`).click();
+      check(await a.toasted(/only you see it/), "a show hidden from his couches");
+      const priv = async () => (await pool.query("SELECT private FROM show_follows WHERE user_id = $1 AND season_id = $2", [A, sid])).rows[0]?.private;
+      check((await priv()) === true, "saved on that show alone");
+      await undo();
+      await pg.waitForTimeout(1200);
+      check((await priv()) === false, "Undo: seen again");
+
+      // Your shows: a show's own options, over his page.
+      await you("?page=yours");
+      await row(`show-${sid}`).click();
+      await pg.locator("[data-options-sheet]").waitFor({ timeout: 15000 });
+      await pg.waitForTimeout(900);
+      check(/ZT Survivor 51/i.test(await a.sheet.innerText()) && (await a.sheet.locator("[data-show-leave]").count()) === 1 && new URL(pg.url()).pathname === "/settings", "a show: its options here, headed by its name, leaving last");
+      await a.shot("show-options");
+      await pg.keyboard.press("Escape");
+      await a.sheet.waitFor({ state: "hidden" }).catch(() => {});
+      await you();
 
       // The profile sheet.
-      await pg.locator("[data-edit-profile]").click();
+      await pg.locator("[data-me-card]").click();
       await pg.locator("[data-profile-sheet]").waitFor();
       await pg.waitForTimeout(500);
       await a.shot("profile");
@@ -459,23 +507,17 @@ function check(ok, what, detail = "") {
       await pg.keyboard.press("Escape");
       await a.sheet.waitFor({ state: "hidden" }).catch(() => {});
 
-      // The hub: his face is his picture; the gear opens Your settings; the picture's sheet keeps a quiet row, and no tour (C13).
+      // Home: his face is his picture, and it's the one door (no gear beside it).
       await pg.goto(`${BASE}/home?hub=focus`, { waitUntil: "load" });
       await pg.locator("header [data-face]").first().waitFor({ timeout: 30000 });
       await pg.waitForFunction(() => document.querySelector("header [data-face]")?.getAttribute("data-face") === "picture", null, { timeout: 15000 }).catch(() => {});
-      check((await pg.locator("header [data-face]").first().getAttribute("data-face")) === "picture", "the hub's top: his picture");
+      check((await pg.locator("header [data-face]").first().getAttribute("data-face")) === "picture", "Home's top: his picture");
+      check((await pg.locator('header [aria-label*="ettings"]').count()) === 1 && (await pg.locator("[data-gear]").count()) === 0, "one door up there, no gear");
       await pg.waitForTimeout(800);
       await a.shot("hub");
-      await pg.locator('[data-tour="you"]').click();
-      await a.sheet.waitFor({ timeout: 10000 });
-      await pg.waitForTimeout(500);
-      const youSheet = await a.sheet.innerText();
-      check(/Your settings/.test(youSheet) && !/Take the tour/.test(youSheet), "his picture's sheet: a Your settings row, no Take the tour", youSheet);
-      await pg.keyboard.press("Escape");
-      await a.sheet.waitFor({ state: "hidden" }).catch(() => {});
-      await pg.locator("[data-gear]").click();
+      await pg.locator("[data-you-door]").click();
       await pg.waitForURL((u) => u.pathname === "/settings", { timeout: 20000 }).catch(() => {});
-      check(new URL(pg.url()).pathname === "/settings", "the hub's gear opens Your settings", pg.url());
+      check(new URL(pg.url()).pathname === "/settings", "his picture opens his page", pg.url());
 
       // Ask an AI: one link, Open in ChatGPT, and Copy the question for any other AI (C8: no Grok, no setting). Episode 6 has aired
       // (the season moved back five days).
@@ -495,52 +537,46 @@ function check(ok, what, detail = "") {
       await a.shot("ask-ai");
       await pool.query("UPDATE show_seasons SET premiere_date = premiere_date + 5 WHERE id = $1", [sid]);
 
-      // Your couches, on the page: a couch opens its page (rename with Undo, a new code, Make someone else the owner).
-      await pg.goto(`${BASE}/settings?page=privacy`, { waitUntil: "load" });
-      await pg.locator('[data-yours-couch="ZT Survivor 51"]').waitFor({ timeout: 30000 });
-      await pg.waitForTimeout(600);
-      await a.wide("Your couches");
-      await a.shot("yours");
-      await pg.locator('[data-yours-couch="ZT Survivor 51"]').click();
+      // His couches, a row each: a couch opens its sheet (rename with Undo, a new code, Who runs it).
+      const couchRow = `couch-${fx.couchId}`;
+      await you();
+      await row(couchRow).click();
       await pg.locator("[data-couch-details]").waitFor();
-      await pg.waitForTimeout(600);
-      check(/Runs it/.test(await pg.locator(`[data-member="zt_nd_alexz"]`).innerText()), "the couch's page: Runs it under alex");
-      check((await a.sheet.locator('[data-couch-chat="default"]').count()) === 1, "and its own chat row, on his default");
+      await pg.waitForTimeout(900);
+      check(/Runs it/.test(await pg.locator(`[data-member="zt_nd_alexz"]`).innerText()), "the couch's sheet: Runs it under alex");
+      check((await a.sheet.locator('[data-couch-chat="default"]').count()) === 1, "and its own chat row, as usual");
       await a.shot("couch");
-      const before = await pg.locator("[data-invite-code]").getAttribute("data-invite-code");
-      await pg.locator("[data-new-code]").click();
-      await pg.locator("[data-new-code=ask]").waitFor();
-      check(new RegExp(before).test(await pg.locator("[data-new-code=ask]").innerText()), "a new code asks first, naming the code that stops working");
+      const before = (await as.alex.call("GET", `/api/couches/${fx.couchId}/invite`)).body.code;
+      await a.sheet.locator('[data-row="code"]').click();
+      await pg.locator('[data-ask="new-code"]').waitFor();
+      check(new RegExp(before).test(await pg.locator('[data-ask="new-code"]').innerText()), "a new code asks first, naming the code that stops working");
       await a.shot("couch-new-code");
-      await pg.locator("[data-new-code-make]").click();
+      await pg.locator('[data-ask="new-code"] [data-ask-go]').click();
       check(await a.toasted(/New code/), "made");
-      await pg.waitForFunction((b) => { const c = document.querySelector("[data-invite-code]")?.getAttribute("data-invite-code"); return c && c !== b; }, before, { timeout: 15000 });
-      const after = await pg.locator("[data-invite-code]").getAttribute("data-invite-code");
-      check((await as.casey.call("GET", `/api/couches/invite/${before}`)).status === 404 && (await as.casey.call("GET", `/api/couches/invite/${after}`)).status === 200, "the sheet shows the new one; the old one opens nothing");
-      await a.sheet.getByRole("button", { name: /Rename the couch/ }).click();
+      const after = (await as.alex.call("GET", `/api/couches/${fx.couchId}/invite`)).body.code;
+      check(after !== before && (await as.casey.call("GET", `/api/couches/invite/${before}`)).status === 404 && (await as.casey.call("GET", `/api/couches/invite/${after}`)).status === 200, "the old one opens nothing; the new one does");
+      await a.sheet.locator('[data-tile="rename"]').click();
       await pg.locator("[data-couch-rename]").waitFor();
       await pg.locator("[data-couch-rename]").fill("ZT Couch Council");
       await a.shot("couch-rename");
       await a.sheet.getByRole("button", { name: /Save the name/ }).click();
       check(await a.toasted(/Renamed: ZT Couch Council/), "renamed");
       check((await couchName()) === "ZT Couch Council", "saved for everyone");
-      await pg.waitForTimeout(800);
-      await pg.locator("[role=status] button", { hasText: /undo/i }).click();
-      await pg.waitForFunction(() => !!document.querySelector('[data-yours-couch="ZT Survivor 51"]'), null, { timeout: 15000 }).catch(() => {});
+      await undo();
+      await pg.waitForTimeout(1200);
       check((await couchName()) === "ZT Survivor 51", "Undo: its old name back");
       if (!(await pg.locator("[data-couch-details]").count())) {
-        await pg.locator('[data-yours-couch="ZT Survivor 51"]').click();
+        await row(couchRow).click();
         await pg.locator("[data-couch-details]").waitFor();
       }
-      await a.sheet.getByRole("button", { name: /Make someone else the owner/ }).click();
+      await a.sheet.locator('[data-row="owner"]').click();
       await pg.locator("[data-hand-on]").waitFor();
-      check((await a.sheet.getByText("Make someone else the owner").count()) >= 1, "the owner's row is Make someone else the owner (Hand it on until settings Round 2), its sheet titled the same");
       await pg.locator('[data-hand-to="zt_nd_riley"]').click();
       // A sentence saying what moves, then the confirm: it changes who controls the couch, so there's no Undo.
       await pg.locator("[data-hand-on-next]").click();
       await pg.locator("[data-hand-on-ask]").waitFor();
-      check(/Make zt_nd_riley the owner of ZT Survivor 51\?/.test(await pg.locator("[data-hand-on-ask]").innerText()) && /Make them the owner/.test(await pg.locator("[data-hand-on-go]").innerText()), "picking riley asks first: Keep it, or Make them the owner", await pg.locator("[data-hand-on-ask]").innerText());
-      await a.wide("Make someone else the owner");
+      check(/Make zt_nd_riley the owner of ZT Survivor 51\?/.test(await pg.locator("[data-hand-on-ask]").innerText()) && /Make them the owner/.test(await pg.locator("[data-hand-on-go]").innerText()), "Who runs it, riley: asks first, Keep it or Make them the owner", await pg.locator("[data-hand-on-ask]").innerText());
+      await a.wide("Who runs it");
       await a.shot("hand-on");
       await pg.locator("[data-hand-on-keep]").click();
       check((await pg.locator("[data-hand-on-ask]").count()) === 0 && (await roles())[A] === "owner", "Keep it: the ask goes, the couch still his");
@@ -548,24 +584,12 @@ function check(ok, what, detail = "") {
       check((await roles())[A] === "owner", "closing without making someone else the owner leaves it his");
       await a.sheet.waitFor({ state: "hidden" }).catch(() => {});
 
-      // Account: Change password (with Forgot it?; a wrong one refused, then changed and changed back), Your phones and computers.
-      await pg.goto(`${BASE}/settings?page=account`, { waitUntil: "load" });
-      await pg.locator("[data-settings-account]").waitFor({ timeout: 30000 });
-      await pg.waitForTimeout(600);
-      const acct = await pg.locator("[data-settings-account]").innerText();
+      // Account: where he's signed in, and Change password (with Forgot it?; a wrong one refused, then changed and changed back).
+      await you("?page=account");
+      const acct = await page("Account").innerText();
+      check(/zt_nd_alexz/.test(acct) && /This (phone|computer)/.test(acct) && !/older design/i.test(acct), "Account: his sign-in name, where he's signed in, and no way back to the older design", acct);
       check(!/Google/.test(acct) || !!process.env.GOOGLE_CLIENT_ID, "no Google row while it isn't set up");
-      await a.wide("Account");
-      await a.shot("account");
-      await pg.locator("[data-settings-account] [data-group=phones]").click();
-      await pg.locator("[data-settings-phones]").waitFor({ timeout: 15000 });
-      await pg.waitForTimeout(600);
-      check((await page("Your phones and computers").locator("button").first().innerText()).includes("Your settings"), "Your phones and computers: its Back says Your settings");
-      check(/signed in/i.test(await pg.locator("[data-settings-phones]").innerText()), "Your phones: where he's signed in", await pg.locator("[data-settings-phones]").innerText());
-      await a.shot("phones");
-      await backFrom("Your phones and computers");
-      await pg.goto(`${BASE}/settings?page=account`, { waitUntil: "load" });
-      await pg.locator("[data-settings-account]").waitFor({ timeout: 30000 });
-      await pg.locator("[data-settings-account]").getByRole("button", { name: /Change password/ }).click();
+      await row("password").click();
       await pg.locator("[data-password-sheet]").waitFor();
       await pg.locator("[data-password-forgot]").waitFor({ timeout: 10000 });
       check(/Forgot it\? (Ask for a new one|Email me a link)/.test(await pg.locator("[data-password-forgot]").innerText()), "Forgot it?: no dead end while signed in", await pg.locator("[data-password-forgot]").innerText());
@@ -582,7 +606,7 @@ function check(ok, what, detail = "") {
       const changed = await fetch(BASE + "/api/auth/sign-in/username", { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify({ username: "zt_nd_alexz", password: "zt-pass-67890" }) });
       check(changed.ok, "the new one signs him in");
       await a.sheet.waitFor({ state: "hidden" }).catch(() => {});
-      await pg.locator("[data-settings-account]").getByRole("button", { name: /Change password/ }).click();
+      await row("password").click();
       await pg.locator("#pw-current").fill("zt-pass-67890");
       await pg.locator("#pw-next").fill(PASSWORD);
       await pg.locator("#pw-again").fill(PASSWORD);
@@ -591,10 +615,9 @@ function check(ok, what, detail = "") {
       const back = await fetch(BASE + "/api/auth/sign-in/username", { method: "POST", headers: { "content-type": "application/json", origin: BASE }, body: JSON.stringify({ username: "zt_nd_alexz", password: PASSWORD }) });
       check(back.ok, "and back: the old one signs him in again");
 
-      // Report a problem, from Account and help.
-      await pg.goto(`${BASE}/settings`, { waitUntil: "load" });
-      await pg.locator("[data-settings-help]").waitFor({ timeout: 30000 });
-      await pg.getByRole("button", { name: /Report a problem/ }).click();
+      // Report a problem, from Help.
+      await you("?page=help");
+      await row("report").click();
       await pg.locator("[data-report-sheet]").waitFor();
       await pg.locator("[data-report-type=feature]").click();
       await pg.locator("[data-report-text]").fill("zt settings check: an idea from the check");
@@ -607,18 +630,17 @@ function check(ok, what, detail = "") {
 
       // ---------- riley: alex's face on the couch ----------
       const rr = await browse("riley");
-      await rr.pg.goto(`${BASE}/settings?page=privacy`, { waitUntil: "load" });
-      await rr.pg.locator('[data-yours-couch="ZT Survivor 51"]').waitFor({ timeout: 30000 });
-      check(!/you run it/.test(await rr.pg.locator('[data-yours-couch="ZT Survivor 51"]').innerText()), "riley's Your couches: the couch, not his to run");
-      await rr.pg.locator('[data-yours-couch="ZT Survivor 51"]').click();
+      await rr.pg.goto(`${BASE}/settings`, { waitUntil: "load" });
+      await rr.pg.locator('[data-row="couch"]').waitFor({ timeout: 30000 });
+      await rr.pg.locator('[data-row="couch"]').click();
       await rr.pg.locator("[data-couch-details]").waitFor();
       const face = rr.pg.locator('[data-member="zt_nd_alexz"] [data-face]');
       await rr.pg.waitForFunction(() => document.querySelector('[data-member="zt_nd_alexz"] [data-face]')?.getAttribute("data-face") === "picture", null, { timeout: 15000 }).catch(() => {});
       check((await face.getAttribute("data-face")) === "picture", "riley sees alex's picture on his face");
       await rr.pg.waitForFunction(() => { const i = document.querySelector('[data-member="zt_nd_alexz"] img'); return i && i.complete && i.naturalWidth > 0; }, null, { timeout: 15000 }).catch(() => {});
       check((await rr.pg.locator('[data-member="zt_nd_alexz"] img').evaluate((i) => i.naturalWidth)) === 256, "and it loads for him");
-      check((await rr.sheet.getByRole("button", { name: /Rename the couch|Make someone else the owner/ }).count()) === 0, "riley doesn't run it: no Rename or Make someone else the owner");
-      check((await rr.pg.locator("[data-new-code]").count()) === 1, "but he can get a new code of his own");
+      check((await rr.sheet.locator('[data-tile="rename"], [data-row="owner"]').count()) === 0, "riley doesn't run it: no Rename and no Who runs it");
+      check((await rr.pg.locator('[data-couch-details] [data-row="code"]').count()) === 1, "but he can get a new code of his own");
       await rr.wide("the couch's sheet");
       await rr.shot("couch");
       check(rr.errors().length === 0, "riley: no page errors", rr.errors().join(" | "));

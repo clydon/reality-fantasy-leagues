@@ -4,6 +4,7 @@ import StateLogic from "./state-logic.js";
 import { calledOf } from "./cast-name.js";
 import { extrasHeld, leftWords, poolPicks } from "./slide-rows";
 import { placeWords } from "./modules";
+import { rankedHead } from "./night-words";
 import { teamEpisodeBreakdown } from "./team-episode-breakdown";
 
 // A game's night as the bell says it (lane 7, part 14; docs/design-round/l7-p14-bell-shape.md): one line of news, one of where it left
@@ -143,12 +144,7 @@ function episodeWon(part: RevealPart, n: number): { head: string; yours: boolean
 function asked(part: RevealPart, head: string): string {
   if (/^\d+ (?:of \d+ )?right$/.test(head)) return `you got ${head}`;
   if (/^\d+ of \d+ goals$/.test(head)) return `you hit ${head}`;
-  if (!/^your \S+ went home$/.test(head)) return head;
-  const left = answersOf(part).filter((a) => a.plain);
-  if (!left.length) return head;
-  const got = left.reduce((t, a) => t + (Number((a.amount ?? "0").replace("−", "-").replace(/,/g, "")) || 0), 0);
-  const who = names(left.map((a) => a.said));
-  return got > 0 ? `+${num(got)} for calling ${who}` : `no points for ${who}`;
+  return rankedHead(head, answersOf(part));
 }
 
 /**

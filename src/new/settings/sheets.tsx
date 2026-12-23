@@ -255,7 +255,12 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
           </Btn>
         </div>
       </div>
-    ) : undefined;
+    ) : (
+      // Everything here saves as it's picked (the name by its own button): Done says so, where an X alone left people wondering.
+      <Btn wide data-profile-done onClick={() => onOpenChange(false)}>
+        Done
+      </Btn>
+    );
   return (
     <Sheet
       open={open}
@@ -276,7 +281,7 @@ export function ProfileSheet({ open, onOpenChange }: { open: boolean; onOpenChan
             <input ref={file} type="file" accept="image/*" className="sr-only" data-picture-input onChange={(e) => choosePicture(e.target.files?.[0])} tabIndex={-1} aria-hidden />
             <Btn className="h-11 justify-start" data-picture-choose disabled={!p || busy === "picture"} onClick={() => file.current?.click()}>
               <ImagePlus className="size-5" aria-hidden />
-              {busy === "picture" ? "Saving…" : p?.picture != null ? "Change picture" : "Upload a picture"}
+              {busy === "picture" ? "Saving…" : p?.picture != null ? "Change photo" : "Choose a photo"}
             </Btn>
             {p?.picture != null && (
               <button type="button" data-picture-remove disabled={busy === "picture" || removing} onClick={() => setRemoving(true)} className="flex h-11 items-center gap-2 text-body-small font-semibold text-muted-foreground">

@@ -1,8 +1,9 @@
 "use client";
 
+import { SendGame } from "../couch/ready/send-it";
 import { calledOf } from "@/lib/game/cast-name.js";
 import { useNow } from "../sports/scores";
-import { goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk } from "./pace-plate";
+import { goToMove, madeLabel, movedIn, moveLabel, moveWordOf, PaceAsk, paceRevealOf, usePaceReveal } from "./pace-plate";
 import { playsNextLine, RevealAsk } from "./reveal-ask";
 import { useRevealAsk } from "./reveal";
 import { epName, inShowWords } from "@/lib/game/show-words";
@@ -17,7 +18,7 @@ import { CallPage } from "../sports/call-page";
 import { CategoriesCard } from "../sports/categories";
 import { HeldSheet } from "../sports/held-sheet";
 import { SquaresBoard, SquaresPlate, squaresRule } from "../sports/squares";
-import { sportsTitle } from "@/lib/sports/game-title";
+import { builtName, sportsTitle } from "@/lib/sports/game-title";
 import { ASK_ID } from "@/lib/sports/game-asks";
 import { PickStatsOf, SportGameCard, SportHowItPlays, SportPicks, sportOneQuestion, useBehindIn, useOneGameOpen, type PickStats } from "../sports/sport-game-page";
 import { BracketCard } from "../sports/bracket";
@@ -27,9 +28,9 @@ import { OnThisGame, PickemWeek, useOnGame } from "../sports/on-this-game";
 import { SeasonRace } from "../sports/season-race";
 import { raceStep } from "@/lib/sports/race";
 import { useRegisterWeekShow } from "../sports/week-show";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronRight } from "lucide-react";
+import { BookOpen, ChartColumn, ChevronRight, KeyRound, LogOut } from "lucide-react";
 import { lockTime } from "../clock";
 import { JoinStart } from "../couch/join-game";
 import { setCouch, useHome, couches, gameAdmin, useAfterCouch, useAfterReveal, type OutPreview, useEpisodeGames, useGameQuestions, useLeagueRoles, useLeagueTwist, useSeasonDraft, useSeasonGame, useSeasonWaivers, useCouchGames, useLeaguesNow, type GameView } from "../data";
@@ -38,12 +39,14 @@ import { paths } from "../routes";
 import { isTabOf, useShow, type ShowData } from "../screens/show-space";
 import { HoldSheet } from "../ui/guards";
 import { colourOf } from "../tune-in";
+import { ActionRow, Rows, ValueRow } from "../settings/rows";
+import { OptionsSheet } from "../ui/options";
 import { Btn, EmptyState, Row } from "../ui/parts";
-import { Sheet } from "../ui/sheet";
+import { ShowArt } from "../ui/show-bar";
 import { ordinal } from "../games";
 import { toast } from "../ui/toast";
 import { has } from "@/lib/game/game-page/compile";
-import { pageModel, quietStrip } from "@/lib/game/game-page/model";
+import { pageModel } from "@/lib/game/game-page/model";
 import { MovesSheet } from "./dock";
 import { faceIn, openMoves } from "./moves";
 import { DrillSheets, totalWords, useDrill } from "./game-sheets";
@@ -53,6 +56,10 @@ import { playsWaivers } from "./waivers";
 import { yourMove } from "./your-move";
 import { lineupChangeable, waiverLine, WeekBlock, WeekGames, YourTeam } from "./game-week";
 import { oneGameFinal } from "@/lib/sports/game-glance";
+import { sportOf } from "@/lib/sports";
+import { TeamSport } from "@/lib/sports/sport";
+import { kindOf } from "@/lib/game/spans";
+import { OneMatchup, oneMatchupAsks } from "../sports/one-matchup";
 import { oneGame, thisWeek, weekShowOf } from "./this-week";
 import { AgainRow, finalLine } from "./whats-on";
 import { GameSettingsPage, useGameSettingsPage } from "../backstage/game-settings";
@@ -140,7 +147,12 @@ function Loading({ onBack }: { onBack: () => void }) {
 }
 
 
-function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack: () => void }) {
+/** A sport's game on a season of one game is one game's, whatever its span was stored as: made from the matchup's own page it has no last
+ *  game named ("their games, to the end"), and its page said "Before each of their games", "Your season" and "Game 1" (BACKLOG 703). */
+const oneSpan = (g: GameView, sport: boolean): GameView => (sport && g.from !== null && g.to === null && g.last === g.from ? { ...g, to: g.from } : g);
+
+function GamePageBody({ show, g: asStored, onBack }: { show: ShowData; g: GameView; onBack: () => void }) {
+  const g = useMemo(() => oneSpan(asStored, !!show.header?.sportsLeague), [asStored, show.header?.sportsLeague]);
   const seasonId = show.header?.seasonId ?? g.leagueId;
   const couchId = show.couch?.id ?? null;
   const nav = useNav();
@@ -276,7 +288,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const asksQ = useGameQuestions(seasonId, g.leagueId, null, !!sportLeague && singleGame);
   // Its game's read beside its questions, not after them: a Call it forwards to the matchup on both (ToMatchup reads it from the
   // cache), one wait fewer (release 1.1, the NBA live test: a skeleton for seconds before the matchup).
-  useEpisodeGames(sportLeague && singleGame ? seasonId : null, g.from);
+  const onIt = useEpisodeGames(sportLeague && singleGame ? seasonId : null, g.from);
   const asks = asksQ.data?.questions;
   const sportTitle = sportLeague && show.header
     ? sportsTitle({
@@ -314,6 +326,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         : null;
   // A one-game sports game of one question (a side, over/under, yes/no, a choice): its page is the game (sports/sport-game-page.tsx).
   const sportQ = sportTitle && sportLeague && singleGame ? sportOneQuestion(asks) : null;
+  // A game on one matchup (docs/design-round/one-matchup-spec.md): one page for every kind, the matchup's own head on it (sports/one-matchup.tsx).
+  // Only between two teams, and only where its episode is that one game: a tour's event and a week's games keep their pages below.
+  const oneMatchup = sportLeague && singleGame && sportOf(sportLeague) instanceof TeamSport && oneMatchupAsks(asks) ? (onIt.data ? (onIt.data.games.length === 1 && onIt.data.games[0].league === sportLeague ? onIt.data.games[0].event : null) : onIt.isPending ? "pending" : null) : null;
   // BACKLOG 471, 10: a sport's draft on one game (the Game-night draft): the game itself under your place, its score and clock live
   // (held as the spoiler shield holds it) and its watch along, in the place of the card that said "Under way · Game 1".
   // A week's Pick'em: one question about each game of the week (piece 2's slate page), never a one-game card.
@@ -363,7 +378,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   );
   // `quiet`: the held week's Show is the page's yellow (lane 6 part 55, One yellow a screen): a due call under it keeps its plate, its
   // tag gone quiet, and says its own week where the plate above is another's ("Wk 13 · Who wins?" under Wk 12's matchup).
-  const movePartOf = (quiet: boolean) =>
+  const movePart =
     week && lineupMove && !strip.due ? (
       over || !wmove || !("tab" in wmove.go) || (!!wg.lineup && !lineupChangeable(wg.lineup)) ? (
         // The held week's locked, and a later one's open (rule 2, lane 6 part 57): its lineup, one line, always a way to it.
@@ -396,7 +411,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         <OptionalLine strip={strip} g={wg} show={show} />
       </>
     ) : (
-      <Strip strip={quiet ? quietStrip(strip, wg.sheet?.games ? (wg.sheet.episode ?? null) : null, week?.episode ?? null, show.words) : strip} g={wg} show={show} className="mt-3" />
+      <Strip strip={strip} g={wg} show={show} className="mt-3" />
     );
   const paced = !!wg.catchUp && wg.catchUp.latest >= wg.catchUp.week && wg.revealFirst === null;
   const revealEp = wg.revealFirst ?? (paced ? wg.catchUp!.week : (show.episodes?.reveal?.episode ?? null));
@@ -452,6 +467,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const [asking, setAsking] = useState<"move" | "watched" | null>(null);
   // Not at your own pace: the airing reveal's ask, then the reveal on Tonight (the second review: it opened at once).
   const airAsk = useRevealAsk(show);
+  // A show's, at your own pace: the reveal itself, as Tonight's I've seen it plays it (a note said "revealed" and the page changed under it).
+  const pacedReveal = usePaceReveal(show, paced && !sportLeague ? paceRevealOf(show, wg) : null);
   const epShort = revealEp !== null ? epName(show.words, revealEp, "short") : "";
   const toMove = () => goToMove(wg, seasonId);
   const inFlight = useRef(false);
@@ -487,7 +504,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // the reveal stays but quiet: the card's Watch along is the yellow once it's begun.
   // The held week's one Show (lane 6 part 48): this reveal, and the card's own Show only where there's none.
   const weekRevealHere = !!week && weekShowOf(week.tone, { revealEp, begunHeld: false, oneGameHeld: sportOne && !!liveHeld }) === "reveal";
-  const revealTone = moveDue || (sportOne && begunOne) ? "optional" : sportLeague ? "must" : "ink";
+  // Never the yellow (partway-spec.md: somebody who hasn't seen the week isn't offered its results as the thing to do).
+  const revealTone = moveDue || (sportOne && begunOne) ? "optional" : "ink";
   const reveal =
     week && weekRevealHere && revealEp !== null ? (
       <div className="mt-3" data-week-reveal>
@@ -498,8 +516,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         {!(sportLeague && paced) && <p className="mt-1.5 text-detail text-muted-foreground">{paced ? "Results for this game, at your own pace." : sportLeague ? `It shows for every game you play on ${show.header?.show.name ?? "this league"}.` : `One reveal for every game you play on ${show.header?.show.name ?? "this show"}.`}</p>}
       </div>
     ) : null;
-  const movePart = movePartOf(!!reveal && revealTone === "must" && strip.due);
-  // Manage this game (settings Round 3a): the bar's gear, for whoever runs it.
+  // Manage this game (settings Round 3a): the first row of its ⋯, for whoever runs it.
   // An archived game's page is a look-in (lane 1 part 5): its menu down to the rules and your sheet, no gear.
   const manage = show.couch && !g.archived && (g.yourRole === "commissioner" || g.yourRole === "admin") ? () => settingsPage.showWith({ game: g.leagueId, from: "game" }) : undefined;
   // The league page (docs/design-round/show-games-build.md, slice 1): a show's game, once the header says so. A sport's game, and a
@@ -510,10 +527,9 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const leagueReveal =
     week && (week.tone === "behind" || week.tone === "early") && revealEp !== null
       ? {
-          label: paced ? `I've watched ${epName(show.words, revealEp, "short")} · Reveal` : week.tone === "early" ? `Reveal ${epName(show.words, revealEp, "short")}'s early results` : `Reveal ${epName(show.words, revealEp, "short")}`,
-          note: paced ? "this game only" : `one reveal for every game you play on ${show.header?.show.name ?? "this show"}`,
-          busy: revealing,
-          go: () => (paced ? setAsking(moveDue ? "move" : "watched") : airAsk.ask(revealEp)),
+          early: week.tone === "early",
+          busy: pacedReveal.busy,
+          go: () => (paced ? pacedReveal.start() : airAsk.ask(revealEp)),
           move: moveDue && moveWord ? { label: moveLabel(moveWord, epShort), go: toMove } : null,
           made: !moveDue && moveWord ? { label: madeLabel(moveWord, epShort), go: toMove } : null,
         }
@@ -525,9 +541,12 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // Who's in it with you, by first name up to three ("You, Riley and Sam"), else how many ("You and 5 others").
   const others = wg.table.filter((r) => !r.you).map((r) => r.name.split(" ")[0]);
   const withWhom = !others.length ? "Just you" : others.length <= 3 ? `You${others.length > 1 ? `, ${others.slice(0, -1).join(", ")}` : ""} and ${others.at(-1)}` : `You and ${plural(others.length, "other")}`;
+  const oneTitle = builtName(g.name) ? kindOf(g.name) : g.name;
   const barShow = sportTitle || slateQ || slatePending ? titleKicker : (show.header?.show.name ?? "");
   const ask = !paced ? (
     airAsk.node
+  ) : !sportLeague ? (
+    pacedReveal.node
   ) : (
     <>
       <PaceAsk show={show} open={asking === "move"} onOpenChange={(o) => (setAsking(o ? "move" : null), setRevealError(null))} ep={revealEp} missing={[wg]} reach={revealEp !== null ? playsNextLine({ ...wg, name: "this game" }, epName(show.words, revealEp, "long"), !!sportLeague) : ""} busy={revealing} error={revealError} onReveal={() => void revealHere()} />
@@ -557,7 +576,8 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   // A one-game sports game asking who wins (the couch's Call it, a one-game Pick'em) is its game's matchup screen now (the general
   // redesign's piece 1, docs/design-round/matchup-spec.md: the Call it page and the game's sheet showed one game twice): its page goes
   // there, the address kept as a way in.
-  if (sportQ?.answer === "side" && sportLeague) return <ToMatchup seasonId={seasonId} episode={g.from} league={sportLeague} onBack={onBack} />;
+  if (oneMatchup === "pending") return <Loading onBack={onBack} />;
+  if (!oneMatchup && sportQ?.answer === "side" && sportLeague) return <ToMatchup seasonId={seasonId} episode={g.from} league={sportLeague} onBack={onBack} />;
   return withLook(
     <div data-game-page={g.leagueId} data-game-main={m.main} data-game-phase={m.phase} data-game-layout={league ? "league" : "page"} className="pb-16">
       {ask}
@@ -565,7 +585,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         <>
           <div className="sticky top-0 z-20 h-0" data-game-namebar={away ? "on" : "off"}>
             <div aria-hidden={!away} inert={!away} className={`bg-background/95 shadow-[0_1px_0_var(--border)] backdrop-blur transition-opacity duration-200 motion-reduce:transition-none ${away ? "opacity-100" : "pointer-events-none opacity-0"}`}>
-              <TopBar onBack={onBack} show={show.header?.show.name ?? ""} game={g.name} onMenu={() => setMenu(true)} onManage={manage} />
+              <TopBar onBack={onBack} show={show.header?.show.name ?? ""} game={g.name} onMenu={() => setMenu(true)} />
             </div>
           </div>
           <LeaguePage
@@ -581,7 +601,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
             runs={runs}
             onBack={onBack}
             onMenu={() => setMenu(true)}
-            onManage={manage}
+           
             art={{ src: art, colour, position: photo?.position ?? null }}
             reveal={leagueReveal}
             news={news}
@@ -596,6 +616,33 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
             roles={roles}
           />
         </>
+      ) : oneMatchup && sportLeague ? (
+      <>
+      <div className="sticky top-0 z-20 h-0" data-game-namebar={away ? "on" : "off"}>
+        <div aria-hidden={!away} inert={!away} className={`bg-background/95 shadow-[0_1px_0_var(--border)] backdrop-blur transition-opacity duration-200 motion-reduce:transition-none ${away ? "opacity-100" : "pointer-events-none opacity-0"}`}>
+          <TopBar onBack={onBack} show={titleKicker} game={oneTitle} onMenu={() => setMenu(true)} />
+        </div>
+      </div>
+      <TopBar onBack={onBack} show="" onMenu={() => setMenu(true)} />
+      <OneMatchup
+        show={show}
+        seasonId={seasonId}
+        g={wg}
+        m={wm}
+        strip={strip}
+        week={week}
+        league={sportLeague}
+        event={oneMatchup}
+        title={oneTitle}
+        pending={!asks && !asksQ.isError}
+        d={asksQ.data}
+        drill={drill}
+        reveal={reveal}
+        join={watching && show.couch ? <JoinHere couchId={show.couch.id} leagueId={g.leagueId} /> : null}
+        again={wg.over && !behindIt && wg.to !== null ? <AgainRow show={show} g={wg} /> : null}
+        onAway={setAway}
+      />
+      </>
       ) : (
       <>
       {/* The bar that stays: once the card's name has scrolled under the top, the game's name and the way back (the check's P2). */}
@@ -606,7 +653,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
             show={barShow}
             game={titleName}
             onMenu={() => setMenu(true)}
-            onManage={manage}
+           
           />
         </div>
       </div>
@@ -614,7 +661,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         <Backdrop art={art} colour={colour} position={photo?.position ?? null} />
         <div className="relative">
           {/* The bar's centre stays empty: the card under it names the game, once (b1-title-card-spec.md, "The header"). */}
-          <TopBar onBack={onBack} show="" onMenu={() => setMenu(true)} onManage={manage} />
+          <TopBar onBack={onBack} show="" onMenu={() => setMenu(true)} />
         </div>
         {gameArt?.kind === "logos" && <Logos srcs={gameArt.srcs} />}
         <GameTitleCard
@@ -795,43 +842,46 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       )}
       </>
       )}
+      {/* A sport's game with nobody else in it yet: Send it, as a show's has under its move (league-page.tsx). */}
+      {show.header?.show.kind === "sport" && show.couch && !g.solo && !g.over && !g.archived && g.yourRole && g.table.filter((r) => !r.bot).length === 1 && (
+        <div className="px-4 pb-6 pt-4">
+          <SendGame couchId={show.couch.id} leagueId={g.leagueId} show={null} tone="optional" />
+        </div>
+      )}
       {/* Your moves (dock.tsx), as the show's tabs have it: the move opens it on this game. */}
       {show.header && <MovesSheet show={show} seasonId={seasonId} />}
       <DrillSheets drill={drill} g={wg} wg={wg} runs={runs} show={show} seasonId={seasonId} rules={m.rules} />
-      <Sheet open={menu} onOpenChange={setMenu} title={g.name} subtitle={[g.name !== m.title.name ? m.title.name : null, show.header?.show.name].filter(Boolean).join(" · ")}>
-        <div className="pb-2" data-game-menu>
-          {/* Manage this game (settings Round 3a; Round 4's settings page, grown), for whoever runs it: also the bar's gear. */}
-          {show.couch && !g.archived && (g.yourRole === "commissioner" || g.yourRole === "admin") && (
-            <Row title="Manage this game" detail={g.yourRole === "commissioner" ? "How it plays, who's playing, its name" : "This episode's lock, waivers and join requests"} onClick={() => (setMenu(false), settingsPage.showWith({ game: g.leagueId, from: "game" }))} />
+      {/* The game's options (docs/design-round/settings-one-door.md): its ⋯, the one sign on its bar. Running it is a row here, first, for
+          whoever does (it was a gear beside the ⋯); then Send it; leaving it, last and red, held. Where you are is the show's, on the show's ⋯. */}
+      <OptionsSheet open={menu} onOpenChange={setMenu} name={oneMatchup ? oneTitle : g.name} line={oneMatchup ? titleKicker : [g.name !== m.title.name ? m.title.name : null, show.header?.show.name].filter(Boolean).join(" · ")} cover={art ? <ShowArt seasonId={`game-options-${g.leagueId}`} artUrl={art} name={g.name} bare className="size-full" /> : undefined}>
+        <div data-game-menu>
+          <Rows flat data="game">
+            {manage && <ValueRow data="manage" icon={KeyRound} title="Manage this game" onClick={() => (setMenu(false), manage())} />}
+            <ValueRow data="rules" icon={BookOpen} title="How it plays" value={`${m.rules.length} rules`} onClick={() => (setMenu(false), drill.open({ kind: "rules" }))} />
+            {wg.you && <ValueRow data="sheet" icon={ChartColumn} title={oneMatchup ? "Your picks" : "Your weeks"} onClick={() => (setMenu(false), drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null }))} />}
+          </Rows>
+          {show.couch && !g.solo && !g.archived && !g.over && (
+            <div className="mt-3 empty:hidden">
+              <SendGame couchId={show.couch.id} leagueId={g.leagueId} show={null} tone="optional" />
+            </div>
           )}
-          <Row title="How it plays" detail={`${m.rules.length} rules${m.chips.length ? ` · ${m.chips.join(", ").toLowerCase()}` : ""}`} onClick={() => (setMenu(false), drill.open({ kind: "rules" }))} />
-          {wg.you && <Row title="Your sheet" detail="Week by week" onClick={() => (setMenu(false), drill.open({ kind: "person", playerId: wg.you!.playerId, episode: null }))} />}
-          {/* Where you are left this menu in settings Round 2 (C19): it's the show's, under the show's gear. */}
-          {/* Leave just this game (settings Round 2, A11): last, quiet, held: the hold carries the red (the user's pick, 2026-11-21). */}
           {show.couch && g.yourRole && !g.solo && !g.archived && (
-            <button
-              type="button"
-              data-leave-game
-              onClick={async () => {
-                setMenu(false);
-                setLeaving(null);
-                try {
-                  setLeaving(await gameAdmin.leave(seasonId, show.couch!.id, true, g.leagueId));
-                } catch (e) {
-                  setLeaving(false);
-                  toast.quiet((e as Error).message);
-                }
-              }}
-              className="nd-press mt-1 flex min-h-[60px] w-full items-center gap-3 border-t border-border py-2 text-left"
-            >
-              <span className="min-w-0 flex-1">
-                <b className="block text-row font-semibold">Leave this game</b>
-                <small className="mt-0.5 block text-detail text-muted-foreground">Your other games here and the couch stay</small>
-              </span>
-            </button>
+            <Rows flat data="leave" className="mt-3">
+              <ActionRow
+                leave
+                data="leave-game"
+                icon={LogOut}
+                title={<span data-leave-game>Leave this game</span>}
+                action={async () => {
+                  const out = await gameAdmin.leave(seasonId, show.couch!.id, true, g.leagueId);
+                  setMenu(false);
+                  setLeaving(out);
+                }}
+              />
+            </Rows>
           )}
         </div>
-      </Sheet>
+      </OptionsSheet>
       {/* Tier 3: hard to undo, so a hold; never as its last Commissioner. */}
       <HoldSheet
         open={leaving !== false}

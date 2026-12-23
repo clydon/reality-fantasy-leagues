@@ -1,3 +1,5 @@
+import type { HubNotes } from "@/lib/game/episode-notes";
+import { hubNotes } from "./episode-notes";
 import StateLogic from "@/lib/game/state-logic.js";
 import { asItStands } from "./answer-points";
 import { foldFor, isFolded, repeatedReveals, revealedThrough } from "@/lib/game/chat-fold";
@@ -59,7 +61,11 @@ export interface PlayingGame {
   /** Your place as far as you've seen ("T2"), and of how many; null before anything has scored, and in a game with nobody else in it. */
   rank: string | null;
   of: number;
+  /** Your points in it, in a game counted in points (your record's rows: settings/you-record.tsx); null in any other. */
+  points?: number | null;
   through: number;
+  /** How many places you went up (down: under 0) with the last episode you've seen; absent where you held, or there was none before it. */
+  moved?: number;
   /** Its season has ended, as far as you've seen: the place is where you finished. */
   ended: boolean;
   /** A game at your own pace (docs/PLAN-own-pace-games.md): its season stays watched at your own pace. */
@@ -124,6 +130,9 @@ export interface CouchHub {
   feed: FeedItem[];
   /** The same talk by show, for Channels (couch-talk.ts): words and GIFs up to where you are, and who has something waiting past it. */
   talk?: CouchTalk;
+  /** Notes left at an episode, mine alone (episode-notes.ts): what waits for me, what I've reached, what I left. Absent with none, and to an admin
+   *  looking as someone. */
+  notes?: HubNotes;
   /** Who on the couch is watching something right now, a show or a game, live or at their own pace (watching-now.ts): the top of On
    *  the couch, and the one piece of sports activity it carries (docs/design-round/couch-quiet-journey.md). */
   watching: WatchingNow[];
@@ -295,7 +304,7 @@ export async function gameWordsAt(userId: string, leagueId: string, seen: number
   return { ...standingWords({ ...standing, ended: s.ended }, userId, false, schedules.get(on.seasonId)?.episodeCount ?? null), standing, name: g.name };
 }
 
-export async function couchHub(user: SessionUser, couchId: string, opts:{ providers?: SportsProvider[]; cards?: HubVia; quiet?: boolean } = {}): Promise<CouchHub> {
+export async function couchHub(user: SessionUser, couchId: string, opts:{ providers?: SportsProvider[]; cards?: HubVia; quiet?: boolean; /** Theirs to read: not an admin looking as them. */ notes?: boolean } = {}): Promise<CouchHub> {
   const sw = opts.quiet ? stopwatch("hub-shadow", Infinity) : stopwatch("hub");
   await requireCouch(user, couchId);
   const [members, everything] = await Promise.all([couchMembers([couchId]), games(user.id, { couchIds: [couchId] })]);
@@ -405,6 +414,9 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
     .map((g) => {
       const me = g.rows.find((r) => r.userId === user.id);
       const glance = glanceOfStanding(g, user.id, !!list.find((x) => x.leagueId === g.leagueId)?.archived, schedules.get(g.seasonId)?.episodeCount ?? null);
+      // From the second episode it counts: before the first everyone's level.
+      const was = me && g.from != null && g.through > g.from ? g.before?.find((r) => r.userId === user.id) : undefined;
+      const moved = was ? was.place - me!.place : 0;
       return {
         leagueId: g.leagueId,
         seasonId: g.seasonId,
@@ -420,7 +432,9 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
         rank: me && g.rows.length > 1 && g.from != null && g.through >= g.from && !((glance.life === "mid" || glance.life === "final") && !glance.chip) ? me.rank : null,
         // Teams, not rows: a team two people share is one (step A10 part 4b).
         of: fieldOf(g.rows),
+        points: me && g.from != null && g.through >= g.from && !g.pool && !g.coop && (g.lead?.unit ?? "points") === "points" ? Math.round(me.total * 10) / 10 : null,
         through: g.through,
+        ...(moved ? { moved } : {}),
         ended: g.ended,
         ownPace: g.ownPace,
         coop: g.coop ?? null,
@@ -431,7 +445,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
 
   const finished = standings.filter((g) => g.ended && yours.some((y) => y.leagueId === g.leagueId));
   sw.mark("rank");
-  const [accolades, { feed, talk }, again, watching, lined] = await Promise.all([
+  const [accolades, { feed, talk }, again, watching, lined, notes] = await Promise.all([
     sw.time("accolades", accoladesFor(user, couchId, people, list, standings)),
     sw.time("feed", feedFor(user, couchId, people, list, marks, schedules)),
     sw.time("again", runItBack(user, couchId, finished.map((g) => ({ leagueId: g.leagueId, seasonId: g.seasonId, gameType: g.gameType, span: g.span ?? null })))),
@@ -444,6 +458,12 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
     ),
     // Your bingos (the gallery pass, part 3): every line you've called, on any show's card (bingo comes with every episode, not a game).
     pool.query<{ n: string | null }>("SELECT sum(jsonb_array_length(called_lines))::text AS n FROM bingo_cards WHERE user_id = $1", [user.id]),
+    opts.notes
+      ? sw.time("notes", hubNotes(user, couchId)).catch((e) => {
+          console.error("[couch-hub] notes:", (e as Error).message);
+          return null;
+        })
+      : null,
   ]);
   sw.done();
   return {
@@ -455,6 +475,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
     you: { ...yourNumbers(standings, rankings, trophies, user.id), bingos: Number(lined.rows[0]?.n ?? 0) },
     feed,
     talk,
+    ...(notes ? { notes } : {}),
     watching,
     again,
   };

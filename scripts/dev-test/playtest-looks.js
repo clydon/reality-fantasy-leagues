@@ -76,7 +76,7 @@ async function main() {
   const Tapes = require("./tapes");
   const dir = path.join(Tapes.TAPES, "replays", "shots");
   fs.mkdirSync(dir, { recursive: true });
-  const { open } = require("./browser");
+  const { open, tapStage } = require("./browser");
   const { page, errors, BASE, close, settle } = await open({ user, pass: "zt-pass-12345", width, height: 844, motion: "off" });
   const done = async () => {
     await close();
@@ -118,16 +118,19 @@ async function main() {
       if (reveal !== null) {
         await page.goto(`${BASE}/show/${r.season}/tonight`, { waitUntil: "networkidle" });
         await settle();
-        const go = page.getByRole("button", { name: new RegExp(`^Reveal Episode ${reveal}\\b`) }).first();
+        const go = page.locator(`[data-start-seen="${reveal}"], [data-seen-it="${reveal}"] [data-seen-it-yes], [data-progress-pace="${reveal}"], [data-progress-reveal="${reveal}"]`).first();
         if (!(await go.count())) {
-          console.log(`${base}: Tonight offers no "Reveal Episode ${reveal}" to ${user}`);
+          console.log(`${base}: Tonight offers no "I've seen it" for Episode ${reveal} to ${user}`);
           await shot(base, "reveal-none");
           continue;
         }
         await go.click();
+        // It asks once (the newest one's "Seen it, show me" is its own ask).
+        const yes = page.locator("[data-step-guard-yes]:visible, [data-pace-reveal-anyway]:visible, [role=dialog] [data-reveal-yes]:visible").first();
+        if (await yes.waitFor({ timeout: 5000 }).then(() => true, () => false)) await yes.click();
         // Each beat: once its key (data-beat) is a new one, a screenshot, then the stage to go on, until the last.
         let prev = null;
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < 24; i++) {
           await page.waitForFunction((p) => {
             const b = document.querySelector("[data-beat]");
             return !!b && b.getAttribute("data-beat") !== p;
@@ -139,10 +142,10 @@ async function main() {
           await shot(base, `reveal-${i + 1}-${beat}`);
           // The reveal's own stage (waivers.tsx has one too).
           const stage = page.locator('[aria-label="The reveal"] [data-stage]');
-          if (/: the last one$/.test((await stage.getAttribute("aria-label")) ?? "")) break;
-          if (i === 9) console.log(`${base}: the reveal didn't reach its last beat in 10`);
+          if (/(: the last one|^Show every game)$/.test((await stage.getAttribute("aria-label")) ?? "")) break;
+          if (i === 23) console.log(`${base}: the reveal didn't reach its last beat in 24`);
           prev = beat;
-          await stage.click();
+          await tapStage(stage);
         }
       }
     }

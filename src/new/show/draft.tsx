@@ -3,11 +3,12 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Check, Eye, EyeOff, Hand, Lock, Minus, Plus, Search, Settings, Shuffle, Star, Undo2, Users, X } from "lucide-react";
+import { Check, Eye, EyeOff, Hand, Lock, Minus, Plus, Search, Shuffle, Star, Undo2, Users, X } from "lucide-react";
+import { OptionsButton } from "../ui/options";
 import { airTime, calm, lockTime, timeOf, ticks } from "../clock";
 import { epName } from "@/lib/game/show-words";
 import { backupsOf as bidBackups, lower, moneyLeft, openingBid, raise, sheetWords, type BidMoney, type BidRow } from "@/lib/game/auction-sheet";
-import { backstage, draftAct, useSeasonDraft, type DraftAction, type DraftFace, type DraftGame, type DraftSeat } from "../data";
+import { backstage, draftAct, useSeasonDraft, useSeasonStats, type DraftAction, type DraftFace, type DraftGame, type DraftSeat } from "../data";
 import { gameMark } from "../ui/game-mark";
 import { POSITION_ORDER, slotWord } from "./game-week";
 import { useNav } from "../nav";
@@ -59,6 +60,10 @@ const SLOW_MS = 3 * 60 * 1000;
 // game page names them (sports/faces.ts useCastNames); a show's cast by first name, no position.
 const NO_CAST: DraftFace[] = [];
 const CastNames = createContext<{ name: (n: string | null | undefined) => string; role: (n: string | null | undefined) => string | null }>({ name: (n) => (n ? first(n) : ""), role: () => null });
+/** What each of a show's cast has scored so far by the show's own points, as far as you've seen, while the game itself has scored nothing
+ *  ("+11 so far": ten people all on "0 points" told nobody apart). Null once the game's own points say it, and on a sport. */
+const SoFar = createContext<Map<string, number> | null>(null);
+const soFarWords = (n: number) => `${n > 0 ? "+" : ""}${Math.round(n * 10) / 10} so far`;
 const pts = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("en-US")} ${Math.abs(n) === 1 ? "point" : "points"}`;
 
 /** A sport's draft by its name's two parts: what it is ("A draft", "Jordan's draft") and what it's on ("Cowboys at Giants, Week 12"). */
@@ -156,7 +161,12 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
   const head = game ? (sport ? draftSaid(game.name).head : game.name) : "";
   const sub = game && sport ? [draftSaid(game.name).on ?? name, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : game ? [game.name, show.header ? `${name.replace(/^The /, "")}${show.header.seasonNumber ? ` ${show.header.seasonNumber}` : ""}` : null, game.kind === "auction" ? null : kind === "snake" ? "in turns" : (game.seats?.length ?? 2) > 1 ? "shared" : null].filter(Boolean).join(" · ") : "";
 
+  const fresh = !sport && !!game && game.phase !== "done" && game.cast.every((c) => !c.points);
+  const scored = useSeasonStats(seasonId, couchId, null, fresh).data?.cast;
+  const soFar = fresh && scored?.some((c) => c.points) ? new Map(scored.map((c) => [c.name, c.points])) : null;
+
   return (
+    <SoFar.Provider value={soFar}>
     <CastNames.Provider value={names}>
     {/* Opaque (round e3r §7: it slid in see-through over the game page, two layers of words at once). */}
     <div className="flex min-h-dvh flex-col bg-background pb-28" data-draft={kind}>
@@ -169,9 +179,7 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
           <small className="block truncate text-xs text-muted-foreground">{sub}</small>
         </div>
         {game?.commissioner && game.phase !== "done" ? (
-          <button type="button" onClick={() => setSettings(true)} aria-label="Draft settings" data-draft-settings className="grid size-11 place-items-center rounded-[3px]">
-            <Settings className="size-5" aria-hidden />
-          </button>
+          <OptionsButton of="The draft" data-draft-settings onClick={() => setSettings(true)} />
         ) : (
           <span />
         )}
@@ -211,12 +219,12 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
       ) : game.revealFirst ? (
         <EmptyState
           icon={Eye}
-          title={`Reveal Episode ${game.revealFirst} first`}
+          title={`Episode ${game.revealFirst} comes first`}
           line="Who's left to draft would give away who went home."
           action={
             // Ways out of the draft replace it (back to the show's tab when it's right behind): back from the show never returns here.
             <BtnLink tone="must" wide href={paths.show(seasonId)} replace>
-              To Episode {game.revealFirst}&apos;s results
+              Go to Episode {game.revealFirst}
             </BtnLink>
           }
         />
@@ -243,6 +251,7 @@ export function DraftScreen({ seasonId, kind }: { seasonId: string; kind: "snake
       {game && <DraftSettings seasonId={seasonId} show={show} game={game} open={settings} onOpenChange={setSettings} />}
     </div>
     </CastNames.Provider>
+    </SoFar.Provider>
   );
 }
 
@@ -339,7 +348,8 @@ function holds(ids: string[], cast: DraftFace[], role: (n: string) => string | n
 /** A castaway on the wall (step 5's face wall, four to a row): the photo, a star on its corner, the first name, and a line. */
 function WallTile({ face, selected, price, taken, starred, onTap, onStar, disabled }: { face: DraftFace; selected?: boolean; /** Your bid on them (an auction): the price on their photo, and the white ring that says yours. */ price?: number; taken?: { name: string; id: string } | null; starred?: boolean; onTap?: () => void; onStar?: () => void; disabled?: boolean }) {
   const nm = useContext(CastNames);
-  const sub = taken ? first(taken.name) : face.points != null ? pts(face.points) : nm.role(face.name);
+  const been = useContext(SoFar)?.get(face.name);
+  const sub = taken ? first(taken.name) : been !== undefined ? soFarWords(been) : face.points != null ? pts(face.points) : nm.role(face.name);
   return (
     <div className="relative min-w-0">
       <button
@@ -1339,7 +1349,7 @@ function BlindRoom({ seasonId, show, game, onSettings, sport }: { seasonId: stri
         </div>
       )}
 
-      <p className="px-4 pt-3 text-detail text-muted-foreground">Shared ownership: the same castaway can be on several teams.</p>
+      <p className="px-4 pt-3 text-detail text-muted-foreground">The same {show.words.person.toLowerCase()} can be on several teams.</p>
       {sport ? (
         <DraftList league={show.header?.sportsLeague ?? null} scoring={game.scoring} list={game.cast} selected={(c) => shown.includes(c.id)} onTap={setLooking} />
       ) : (

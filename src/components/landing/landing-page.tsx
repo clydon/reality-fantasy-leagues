@@ -65,7 +65,7 @@ function Photo({ c, size = 240, className }: { c: Castaway; size?: number; class
   return c.photo ? <Image src={c.photo} alt="" width={size} height={size} sizes={`${size}px`} className={className} /> : null;
 }
 
-export function LandingPage({ onTour }: { onTour: () => void }) {
+export function LandingPage({ onTour = () => {} }: { onTour?: () => void }) {
   const root = useRef<HTMLDivElement>(null);
   const [scrolled, setScrolled] = useState(false);
 

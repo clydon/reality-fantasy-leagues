@@ -6875,6 +6875,97 @@ counting against a moment, for new episodes only, so no score they've already se
 
 Checks: tsc, eslint, the unit set, check-couldnt-tell, replay-answers and settle-copy on a copy of 2026-12-22's backup, bot-clock-through,
 check-watched-results.
+
+## 2026-12-23 · The front door, and a new person's first evening
+
+[PLAN-front-door.md](../PLAN-front-door.md); [front-door-spec.md](front-door-spec.md). Intent, Perception-First Design and Impeccable once, then one check (a cold read by
+four people, and one design check) and one batch.
+- **"Make a game of anything on TV",** two lines, in place of the brief's "whatever you're watching": shorter by a line, and the line bought the answers their place in the
+  first view at 667 high.
+- **The game isn't Sunday's best, it's the best question:** Broncos at Raiders over fourteen others, for a lead that changes with 29 seconds left. Its colours fill the
+  screen, so the Broncos wear their orange. "Lit means yours" is broken on purpose there: nobody's in the game yet, and the two colours are the poster.
+- **Keep playing takes the answers' own place.** The thumb's there, a phone's own bars can't cover it, and nothing on the page moves. Before that there's no yellow on the screen.
+- **A wrong guess is "So close",** with how long it was right for and how many of the computers said it too. Never "Not this time".
+- **No percentages, no chips to size.** "wins 27", "wins 15", and in words that you have 200 points and it's never money. /play has the rest.
+- **While there's a list, Play now leads the doors.** A yellow Start that ends in a waiting list was the cold read's first complaint.
+- **The doors say nothing about rooms or playing together at /play:** there are none yet. For a stream: "However many open it, each plays their own game".
+- **Together is said in the two phones, not in a section of its own** (the main session: one more beat after them, the season, and stop).
+- **How far you are is asked in words, as a show's picked:** caught up, partway, not started. Nothing's assumed.
+- **What you sign in with is made from your name,** and your animal where somebody has it. Said under the name; agreed to first when it changes.
+- **The couch is made by sending its link.** Nobody's asked to name one; the pencil's there.
+- **One next thing on Home, never a list of steps.** Yellow, since nothing else there is due when it shows.
+- **The tour never starts by itself.** Everything it had people act out is now the thing itself.
+
+Noticed, left alone: on the field, "TOUCHDOWN" runs in from the edge and is half off it for a moment; the wordmark and Games touch on today's Home at 390 with no couch's name
+under it; Start a game on a couch of one shows half its kinds faded ("With a computer player").
+
+## 2026-12-23 · Settings: one door, and one ⋯ on a thing
+- Decided by: Claude (the user's brief, 2026-12-22: "confusing that there are two; the gear and the profile pic"); three cuts wait on the
+  user's yes ([settings-one-door.md](settings-one-door.md), "What goes")
+- Why: the page was controls where every app people know has a list, behind two doors that led with the same face, and one gear opened four
+  pages. Two cold walkers finished 9 and 10 of twelve everyday things before, 12 and 11 after.
+- What: your picture opens your page (rows with their values, one page down and never two, Sign out last and red); a show, a league, a game
+  and a couch each have one ⋯, headed by their own art, leaving last and red. No gear anywhere. All off until morning is new; a show's off is
+  off, its reminders too.
+- Rejected: a gear kept beside the picture (two doors); a search bar (the user: not a solution); a tab for you (the bar is Home, Games, chat);
+  your picture inside a show or a game (that corner is the thing's own ⋯, and two round things there is what we're removing).
+- Supersedes: Round 0's "one gear on every bar", the redesign's piece 5 and step 8.
+
+## 2026-12-23 · Light mode is retired
+- Decided by: the user ("default all the time to the dark mode. Maybe even retire light mode")
+- Why: nobody designed it, and every screen since Prime Time was drawn at night.
+- What: Night in the server's own HTML, whatever the account or the phone says; the choice is gone from both designs.
+- Left: Next's own error page still follows a light phone (BACKLOG 685); the light tokens nobody reaches (686).
+
+## 2026-12-23 · Games is a place to find something to play, never a second home
+- Decided by: Claude, on the user's words (2026-12-22/23: "almost a second hub", "your opinion on if a games launcher is the correct choice"); the user hasn't seen it yet
+- Why: Home keeps what's due; nothing on it answers "what could we play?". The wall is Start a game's own front with the picture first, so the page is one more door to something that's kept either way.
+- How: `/games`: your games in one row (one that needs you first, saying what it needs), one kind of game at a time played back on a show you watch, Surprise me, moods, one row for everything else.
+- Kept or folded: a game remembers its door (`made.door`). No new game from it in a month and it's folded into Start a game (PLAN-play.md has the query).
+- Rejected: a second hub with its own list of what's due; a grid of tiles (it's what Start a game's gallery is, and it asks somebody to know the names).
+
+## 2026-12-23 · Start a game opens on one game already made, and its first move starts it
+- Decided by: Claude (the create-a-game verdict, 2026-12-23)
+- Why: eleven to eighteen taps and a wrong starting episode before the first pick; a first pick is the only thing a person came to do.
+- How: `ready/ready.ts` reads the first move from the game's own spec, never its name. Ten seconds' Undo before anybody hears, and who'll hear is said before the tap.
+- Rejected: a wizard with fewer steps (still settings before play); a Start button under a finished setup (the pick and the start would be two things that mean one).
+
+## 2026-12-23 · A game made on a show starts from the maker's own next episode, at your own pace
+- Decided by: Claude, waiting on the user's yes in the story
+- Why: somebody seven episodes in was offered a game from Episode 12. No existing game's points change: own pace has started everyone at their own next episode since November; only what Start a game proposes is new.
+- And: joining such a game from further back than its start keeps your own mark. It used to move you, and the show, on to the game's start and name everyone who'd left in between (`GhostLogic.paceJoin`, couch-joins.ts).
+
+## 2026-12-23 · Replays are made on the server when somebody first looks, and kept for everyone
+- Decided by: Claude, by measuring (PLAN-play.md, "Where the replays come from"); the main session agreed
+- Rejected: a finished season shipped with the release (tells whoever hasn't watched it how it ended, and isn't their show); the phone (455 KB and 8 to 20 seconds on a slow one); a nightly job (shows nobody opens).
+- One that stops partway is kept as that until a new episode or a new engine, so it's never tried on every look.
+
+## 2026-12-23 · What's made up says so over the picture
+- Decided by: the cold read (somebody who'd never seen it, read as Grandma and as the data lover)
+- Why: she thought she was in a game with strangers and coming second; he took the place for his own. "If you three had played · made up" is over every replay on the wall.
+- With it: pretend money is called that; nothing that wants a season is dealt with two episodes to go; a game just made reads as it stands, and asks "Have you started watching?" only once you go to change your pick.
+
+## 2026-12-23 · Your sports games are in Games' row by their matchup, and tonight decides the order
+- Decided by: the main session (the merge had left them off: "on a Thursday night somebody with a draft, Squares and a pick'em on Texans at Eagles can't find them"), after the user's "organize by the game" (2026-12-06)
+- How: one card a matchup, both marks, when it's played, how many games of yours, how they stand (never that it's on or over where its score is held). On now first, the latest to start leading; then what closes and what starts tonight by the clock, a show's and a sport's alike; then what's just over; tomorrow's; your other games; three further off. A tap opens the matchup.
+- A sport's longer game (a week's picks, a season) is a card too; it was there only while it needed you.
+- Rejected: a second row for sports (two places to look on the night both are due); a card a game (twelve cards of one evening).
+
+## 2026-12-23 · Start a game offers nothing whose next move has no screen
+- Decided by: the main session, from the dead-code list ("Alive and broken")
+- How: one list, `start-gallery/no-screen.js`, read by the gallery's check, its changes, the bot's menu and manual; the screens are BACKLOG 750 to 754. Asked for by name, a rotating host or a keeper league says it isn't ready and offers the closest.
+- Your own question on a show is a yes or no, or a person, about one of the show's moments, which research settles. On a sport it isn't offered: nothing could settle it.
+
+## 2026-12-23 · The front page plays a season with the app's real card, kept as markup
+- Decided by: Claude, on the main session's brief (Survivor 49, nobody real, nothing asked of our server)
+- How: Knockouts, since its picture is the plainest (the lowest falls) and names nobody on the show, so it can't tell somebody who hasn't watched. The engine played it on the real results; the card's markup is kept at each step and one is turned into the next in place. 3 KB, against the 40 KB allowed.
+- It stops with two left and an episode to go: what's open is the reason to start one.
+- Rejected: the app's card bundled into the page (its reads, its session and some hundreds of KB with it); a film of it (heavier, no sharper than the phone, and it can't have your own animal in it).
+
+## 2026-12-23 · A first game is asked of somebody whose couch is made, never of somebody alone
+- Decided by: Claude
+- Why: a game lives on a couch, and somebody who said "Just me for now" has none; making one behind that answer would be an answer to another question. Home's one next thing already asks them, and says so as it makes it.
+- How: `/start/4`, the ready card with only games one person's first move starts, and no computer players in the seats: the first game is theirs and their people's.
 ## 2026-12-22 · The watch along's talk: one conversation, and people always win
 
 - **The user picked A** (the first sheet, about 8:30 PM, relayed by the main session): "For the reddit decision, I agree A I best. However we need a way to manually add a reddit thread, and

@@ -13,6 +13,7 @@ import { gameFingerprint } from "@/lib/game/game-rules";
 import { baseSizes } from "@/lib/game/recommended";
 import { isUuid, type SessionUser } from "./auth-helpers";
 import { recordChange } from "./change-log";
+import { firstMoveOf, makeFirstMove } from "./first-move";
 import { couchMembers } from "./couches";
 import { HttpError, pool, withLeagueLock } from "./db";
 import { deleteLeague } from "./end-game";
@@ -45,7 +46,8 @@ import { applyPace, couchGamesOn, gameName, linkIn, locksByGame, paceAsked, star
 //   GET  /api/seasons/[id]/start?couch=&wizard=1   startOptions, plus `wizard`: the page, the season's last episode when it's
 //                                                   known, and the asks of our bot left today
 //   POST /api/seasons/[id]/start?couch=  { spec, name?, tell?, bots?, level?, late?, made?, own? }   Start from a spec (own: your
-//                                        own moments, [{ label, counted, points }], onto the couch's copy: own-moments.ts)
+//                                        own moments, [{ label, counted, points }], onto the couch's copy: own-moments.ts;
+//                                        first: the maker's first move, { people } or { answers }, made with the game: first-move.ts)
 //   POST /api/seasons/[id]/start?couch=  { undo: leagueId }                                     the 10-second Undo
 //
 // Start it tells the couch (only those who watch the show or play it there: U1's note) after a 10-second hold: the push waits in
@@ -86,12 +88,12 @@ export type WizardOptions = StartOptions & {
 const teamScopeOf = (seasonId: string) => scopeTeams(seasonId, null, null).catch(() => null);
 
 /** What can start, and (for a season set up) the page Start a game checks and words games on. */
-export async function wizardOptions(user: SessionUser, seasonId: string, couchId: string | null, now = new Date(), late = false, start: number | null = null, again: string | null = null): Promise<WizardOptions> {
-  // `start`: an episode that's aired, to catch up from at your own pace (where you are, on a season still airing).
+export async function wizardOptions(user: SessionUser, seasonId: string, couchId: string | null, now = new Date(), late = false, start: number | "here" | null = null, again: string | null = null): Promise<WizardOptions> {
+  // `start`: an episode that's aired, to catch up from at your own pace (where you are, on a season still airing); "here": where you are.
   const opts = await startOptions(user, seasonId, couchId, again, now, late, start);
   // An aired season at your own pace takes the wizard too (the user, 2026-11-09): it starts where the season's starts say.
   if (opts.blocked) return { ...opts, wizard: null, againSpec: null };
-  const [{ pack, ctx }, asks, tells, made, teams, suggested] = await Promise.all([packFor(user, seasonId, opts.couch.id, now), asksToday(user), (opts.couch.id ? audience(user, opts.couch.id, seasonId) : Promise.resolve([])), madeGames(seasonId), teamScopeOf(seasonId), suggestedMoments(seasonId)]);
+  const [{ pack, ctx }, asks, tells, made, teams, suggested] = await Promise.all([packFor(user, seasonId, opts.couch.id, now, opts.ownPace ? opts.from : null), asksToday(user), (opts.couch.id ? audience(user, opts.couch.id, seasonId) : Promise.resolve([])), madeGames(seasonId), teamScopeOf(seasonId), suggestedMoments(seasonId)]);
   const scope = pack.kind === "sport" ? { team: teams && teams.length === 1 ? teams[0] : null, filling: !(Array.isArray(ctx.poolOf) && ctx.poolOf.length) } : null;
   const listed = Math.max(0, ...opts.starts.map((e) => e.number));
   const last = pack.episodes.total ?? (listed >= opts.from ? listed : null);
@@ -175,19 +177,20 @@ export async function startFromSpec(
   user: SessionUser,
   seasonId: string,
   couchId: string | null,
-  body: { spec?: unknown; name?: unknown; typed?: unknown; tell?: unknown; bots?: unknown; level?: unknown; late?: unknown; made?: unknown; pace?: unknown; timing?: unknown; at?: unknown; another?: unknown; own?: unknown },
+  body: { spec?: unknown; name?: unknown; typed?: unknown; tell?: unknown; bots?: unknown; level?: unknown; late?: unknown; made?: unknown; pace?: unknown; timing?: unknown; at?: unknown; another?: unknown; own?: unknown; first?: unknown },
   now = new Date(),
   o: { origin?: string; bot?: string; providers?: SportsProvider[] } = {}
 ): Promise<SpecStarted> {
   if (!isObj(body.spec)) throw new HttpError(400, "spec: the game to start");
   const late = body.late === true;
+  const first = firstMoveOf(body.first);
   // A start on an episode that's aired is a catch-up at your own pace (startOptions' `start`); any other start is checked below.
   const asked = isObj(body.spec) && isObj(body.spec.span) && typeof body.spec.span.from === "number" ? body.spec.span.from : null;
   const opts = await startOptions(user, seasonId, couchId, null, now, late, asked);
   if (opts.blocked) throw new HttpError(409, opts.blocked);
   if (late && !opts.late) throw new HttpError(409, `Nothing's on now to include: it starts with ${opts.part.singular} ${opts.from}`);
   const couch = opts.couch.id;
-  const { ctx } = await packFor(user, seasonId, couch, now);
+  const { ctx } = await packFor(user, seasonId, couch, now, opts.ownPace ? opts.from : null);
   const spec = structuredClone(body.spec) as Record<string, unknown>;
   // Side bets went (BACKLOG 607; the user, 2026-12-20): no game starts with them, typed, made again or from the gallery, whatever its
   // preset carries (an Outlast's and a Weekly Lineup's did), in the game and each of its stages.
@@ -308,6 +311,7 @@ export async function startFromSpec(
 
   let seat = "";
   let leagueMade: string | null = null;
+  let placeWas: PlaceWas | null = null;
   let settled: number | null = null;
   const leagueId = await makeLeague(row, {
     name,
@@ -365,10 +369,13 @@ export async function startFromSpec(
         StateLogic.GhostLogic.paceAll(s, typeof span.from === "number" ? span.from : opts.from);
         // Your spoiler mark follows the game: no further on than the episode before its start, and it stops moving by itself (the
         // user, 2026-11-09: a game from Episode 4 had the show's page showing Episode 14).
+        const before = await client.query("SELECT seen_through, keep_up, seen_at FROM show_follows WHERE user_id = $1 AND season_id = $2 FOR UPDATE", [user.id, seasonId]);
+        const to = (typeof span.from === "number" ? span.from : opts.from) - 1;
+        if (before.rows[0] && (before.rows[0].seen_through > to || before.rows[0].keep_up !== "off")) placeWas = { seen: before.rows[0].seen_through, keepUp: before.rows[0].keep_up, seenAt: before.rows[0].seen_at ? new Date(before.rows[0].seen_at).toISOString() : null, to };
         await client.query(
           `INSERT INTO show_follows (user_id, season_id, seen_through) VALUES ($1, $2, $3)
            ON CONFLICT (user_id, season_id) DO UPDATE SET seen_through = LEAST(COALESCE(show_follows.seen_through, $3), $3), keep_up = 'off', updated_at = now()`,
-          [user.id, seasonId, (typeof span.from === "number" ? span.from : opts.from) - 1]
+          [user.id, seasonId, to]
         );
         Bots.paceTeams(s);
       }
@@ -380,24 +387,37 @@ export async function startFromSpec(
         kind: "game.start",
         tier: 1,
         text: `${starter} started ${name}${when}${pace === "own" ? ", at their own pace" : ""}${bots ? ` with ${bots} computer ${bots === 1 ? "player" : "players"}` : ""}`,
-        detail: { spec: true, from: fromPhase ? settled : span.from, ...(fromPhase ? { phase: fromPhase } : {}), to, bots, ...(made ? { made } : {}) },
+        detail: { spec: true, from: fromPhase ? settled : span.from, ...(fromPhase ? { phase: fromPhase } : {}), to, bots, ...(made ? { made } : {}), ...(placeWas ? { placeWas } : {}) },
       });
     },
   }).catch(async (e) => {
     // A refused setup leaves its half-made league behind: take it away.
-    if (leagueMade) await pool.query("DELETE FROM leagues WHERE id = $1 AND created_by = $2", [leagueMade, user.id]);
+    if (leagueMade) {
+      await pool.query("DELETE FROM leagues WHERE id = $1 AND created_by = $2", [leagueMade, user.id]);
+      await placeBack(user.id, seasonId, placeWas);
+    }
     throw e;
   });
   if (!leagueId) throw new HttpError(500, "Couldn't make the game, try again");
   if (staged) {
     await makeStages(user, leagueId, name, spec, { ...row, label: opts.label }, couch!, copy?.id ?? null, ctx, new Map(), false).catch(async (e) => {
       await pool.query("DELETE FROM leagues WHERE id = $1 AND created_by = $2", [leagueId, user.id]);
+      await placeBack(user.id, seasonId, placeWas);
       throw e;
     });
   }
   if (own) {
     await addOwnMoments(user, seasonId, couch!, leagueId, own).catch(async (e) => {
       await pool.query("DELETE FROM leagues WHERE id = $1 AND created_by = $2", [leagueId, user.id]);
+      await placeBack(user.id, seasonId, placeWas);
+      throw e;
+    });
+  }
+  // The maker's first move, made with the game (first-move.ts): refused, the game goes too, so none is left without the move that made it.
+  if (first) {
+    await makeFirstMove(user, seasonId, leagueId, seat, first).catch(async (e) => {
+      await pool.query("DELETE FROM leagues WHERE id = $1 AND created_by = $2", [leagueId, user.id]);
+      await placeBack(user.id, seasonId, placeWas);
       throw e;
     });
   }
@@ -429,6 +449,22 @@ export async function startFromSpec(
   return { leagueId, name, from: fromPhase ? settled : (span.from as number), to, linked, told: told.length, holdMs: TELL_HOLD_MS };
 }
 
+/** Where someone was on a season before a game at their own pace took their place back to its start (`to`), kept with the start. */
+interface PlaceWas {
+  seen: number;
+  keepUp: string;
+  seenAt: string | null;
+  to: number;
+}
+
+/** That place given back: the game was taken back, or never came to be. Not if it's moved since: that's theirs. */
+async function placeBack(userId: string, seasonId: string, was: PlaceWas | null) {
+  if (!was) return;
+  const { rowCount } = await pool.query("UPDATE show_follows SET seen_through = $3, keep_up = $4, updated_at = now() WHERE user_id = $1 AND season_id = $2 AND seen_through = $5", [userId, seasonId, was.seen, was.keepUp, was.to]);
+  // By itself (0497's trigger says a mark that moves on is an episode just watched, and nobody has watched anything).
+  if (rowCount) await pool.query("UPDATE show_follows SET seen_at = $3 WHERE user_id = $1 AND season_id = $2", [userId, seasonId, was.seenAt]);
+}
+
 /**
  * Undo (POST { undo: leagueId }): a game you started a moment ago, taken back before anyone joined. It goes the way a deleted game
  * goes (restorable from Recent changes for 30 days), its line saying it was taken back; the held push then never goes.
@@ -445,7 +481,9 @@ export async function undoStart(user: SessionUser, seasonId: string, leagueId: u
   if (now.getTime() - new Date(r.created_at).getTime() > UNDO_MS) throw new HttpError(409, "Too late to undo: delete it on Manage this game instead");
   if (r.others > 0) throw new HttpError(409, "Someone's joined it already: delete it on Manage this game instead");
   const starter = personName(user);
+  const { rows: how } = await pool.query("SELECT detail->'placeWas' AS was FROM league_changes WHERE league_id = $1 AND kind = 'game.start' ORDER BY id LIMIT 1", [leagueId]);
   await deleteLeague(user, { leagueId, gameName: r.name as string, couchId: (r.couch_id as string | null) ?? null, seasonId, text: `${starter} took back ${r.name} just after starting it` });
+  await placeBack(user.id, seasonId, (how[0]?.was as PlaceWas | null) ?? null);
   return { undone: true };
 }
 

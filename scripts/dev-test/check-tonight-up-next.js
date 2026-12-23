@@ -31,7 +31,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
-const { open, api, BASE } = require("./browser");
+const { open, api, BASE, tapStage } = require("./browser");
 const fixture = require("./new-fixture");
 const fakeGifs = require("./fake-gifs");
 
@@ -163,11 +163,11 @@ function check(ok, what, detail = "") {
       const b = await xreveal.locator("[data-beat]").getAttribute("data-beat").catch(() => null);
       if (xbeats.at(-1) !== b) xbeats.push(b);
       if ((await xreveal.getByRole("button", { name: /^Back to / }).count()) > 0) break;
-      await xreveal.locator("[data-stage]").click();
+      await tapStage(xreveal.locator("[data-stage]"));
     }
-    // Who went home, then a slide for each of his games here.
-    check(xbeats[0] === "open" && xbeats.includes("out") && xbeats.filter((b) => /^slide-/.test(b)).length === 3 && /^slide-/.test(xbeats.at(-1)), "the replay plays its beats: the opener, who went home, a slide for each of his games", xbeats.join(" > "));
-    check((await xreveal.getByRole("button", { name: /^Reveal Episode/ }).count()) === 0, "a replay ends on Back to the show, no Reveal Episode N");
+    // Who went home, Your night, then the slides of his games here (one that would only say its line again is left out).
+    check(xbeats[0] === "open" && xbeats.includes("out") && xbeats.includes("yours") && /^slide-/.test(xbeats.at(-1)), "the replay plays its beats: the opener, who went home, Your night, his games' slides", xbeats.join(" > "));
+    check((await xreveal.getByRole("button", { name: /^(Reveal|Watch) Episode/ }).count()) === 0, "a replay ends on Back to the show, no next episode");
     // Swiping back (the user, 2026-11-02): a swipe right goes back a beat (the tap it ends in isn't a Next), and the arrow keys too.
     const beatNow = async () => xreveal.locator("[data-beat]").getAttribute("data-beat").catch(() => null);
     const stage = await xreveal.locator("[data-stage]").boundingBox();
@@ -269,7 +269,7 @@ function check(ok, what, detail = "") {
         await R.shot("reveal-recap");
       }
       if (b === "gifs") break;
-      await rreveal.locator("[data-stage]").click();
+      await tapStage(rreveal.locator("[data-stage]"));
     }
     check(rbeats[0] === "open" && rbeats.includes("recap") && rbeats.at(-1) === "gifs" && !rbeats.some((b) => ["lineup", "games", "table"].includes(b)), "her beats: the opener, In this episode, … The couch reacts, no games", rbeats.join(" > "));
     await rp.waitForFunction(() => (document.querySelector("[data-gifs-beat]")?.getAttribute("data-gifs-beat") ?? "loading") !== "loading", null, { timeout: 15_000 }).catch(() => {});

@@ -15,6 +15,8 @@ import { RowTag } from "./stats-table";
 // table was: nothing from a game you're hiding.
 
 const FORM = 5;
+/** "1 receiving touchdown", never "1 receiving touchdowns". */
+const oneOf = (words: string, n: number) => (n === 1 ? words.replace(/(ch|sh|ss|x)es$/, "$1").replace(/([^s])s$/, "$1") : words);
 
 /** One game's number in a column: its keys added up, over the game (a count) or over its own keys (a rate that game). */
 function gameValue(col: TableCol, stats: Record<string, number>): number | null {
@@ -177,7 +179,9 @@ export function PlayerSheet({
               <ul className="mt-2">
                 {[...games].reverse().map((g) => {
                   const { when, vs } = gameLabel(g);
-                  const said = keys.filter((k) => g.stats[k]).map((k) => ({ v: g.stats[k], s: names[k]?.short ?? k }));
+                  // Two kinds under one short name (a running back's rushing and receiving touchdowns, "2 TD · 1 TD") say which each is.
+                  const twice = (k: string) => keys.some((o) => o !== k && names[o]?.short === names[k]?.short && g.stats[o]);
+                  const said = keys.filter((k) => g.stats[k]).map((k) => ({ v: g.stats[k], s: twice(k) ? oneOf((names[k]?.label ?? k).toLowerCase(), g.stats[k]) : (names[k]?.short ?? k) }));
                   return (
                     <li key={g.event} data-game-line={g.event} className="grid min-h-12 grid-cols-[52px_1fr_auto] items-center gap-2 border-b border-border text-body-small">
                       <span className="text-detail text-muted-foreground">{when}</span>
@@ -191,7 +195,10 @@ export function PlayerSheet({
                             </span>
                           ))
                         ) : (
-                          <span className="text-muted-foreground">Nothing counted</span>
+                          // A game with none is a nought, as it reads in any box score.
+                          <span className="text-muted-foreground">
+                            <b className="font-bold tabular-nums">0</b> {names[keys[0]]?.short ?? ""}
+                          </span>
                         )}
                       </span>
                     </li>

@@ -254,7 +254,7 @@ function check(ok, what, detail = "") {
     await sb.page.waitForTimeout(800);
     const foldText = await text("[data-fold]", sb.page);
     const samFold = (await chat("sam", sid)).body.fold;
-    check((await sb.page.locator("[data-fold]").count()) === 1 && foldText.includes(`${samFold.count} messages since Episode 4 aired`) && /riley and jordan have revealed it/.test(foldText) && /Reveal Episode 4/.test(foldText), "sam's chat: one fold for all of them, who has revealed, Reveal Episode 4", foldText);
+    check((await sb.page.locator("[data-fold]").count()) === 1 && foldText.includes(`${samFold.count} messages since Episode 4 aired`) && /riley and jordan have revealed it/.test(foldText) && /I.ve seen Ep 4/.test(foldText), "sam's chat: one fold for all of them, who has revealed, I've seen Ep 4", foldText);
     const pageText = await sb.page.locator("[data-chat]").textContent();
     check(!/blindside|never safe|so due/.test(pageText) && /running this camp/.test(pageText), "what's folded isn't on the page; what came before is");
     await fits("sam's chat", sb.page);
@@ -272,7 +272,7 @@ function check(ok, what, detail = "") {
     await rb.page.goto(`${rb.BASE}/show/${tid}/chat`, { waitUntil: "networkidle" });
     await rb.page.locator("[data-fold]").first().waitFor({ timeout: 20_000 });
     const tFold = await text("[data-fold]", rb.page);
-    check(/2 messages since Episode 3 aired/.test(tFold) && /From jordan/.test(tFold) && !/Reveal Episode/.test(tFold), "the Traitors' chat: jordan's two folded, no Reveal (no game)", tFold);
+    check(/2 messages since Episode 3 aired/.test(tFold) && /From jordan/.test(tFold) && !/I.ve seen/.test(tFold), "the Traitors' chat: jordan's two folded, no I've seen it (no game)", tFold);
     check((await rb.page.locator('textarea[aria-label="Message"]').getAttribute("placeholder")) === "Message the couch about ZT Traitors 5", "its composer: Message the couch about ZT Traitors 5");
     await fits("the Traitors' chat", rb.page);
     await shot("chat-traitors", rb.page);

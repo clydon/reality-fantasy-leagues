@@ -20,11 +20,12 @@ import { AsyncLocalStorage } from "node:async_hooks";
 export const QUIET_MS = 2000;
 const POLL_MS = 200;
 
-/** The process's count of requests in flight and when the last one ended, and its background work's context, whichever copy of this
- *  module asks. */
-const shared = ((globalThis as { __gysLooks?: { inFlight: number; lastEnded: number; background: AsyncLocalStorage<Background> } }).__gysLooks ??= {
+/** The process's count of requests in flight, when the last one ended and when somebody signed in last asked for anything, and its background
+ *  work's context, whichever copy of this module asks. */
+const shared = ((globalThis as { __gysLooks?: { inFlight: number; lastEnded: number; person: number; background: AsyncLocalStorage<Background> } }).__gysLooks ??= {
   inFlight: 0,
   lastEnded: 0,
+  person: Date.now(),
   background: new AsyncLocalStorage<Background>(),
 });
 
@@ -51,6 +52,11 @@ export function counted<A extends unknown[]>(handler: (...a: A) => Response | Pr
     }
   };
 }
+
+/** Somebody signed in has asked for something (auth-helpers.ts): a person, where the bot's clock and a check of the site are requests too. */
+export const personHere = () => void (shared.person = Date.now());
+/** When somebody last did (as the server starts, now: a restart holds whoever's here at the door). */
+export const personLast = () => shared.person;
 
 /** Whether a request is in flight, or one ended within QUIET_MS. */
 export const looking = () => shared.inFlight > 0 || Date.now() - shared.lastEnded < QUIET_MS;

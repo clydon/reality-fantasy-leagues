@@ -39,7 +39,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
-const { open, api, BASE } = require("./browser");
+const { open, api, BASE, tapStage } = require("./browser");
 const { cutIn, offLine, overlapsDown, overlapsIn } = require("./overlaps");
 
 const args = process.argv.slice(2);
@@ -206,8 +206,9 @@ const STEPS = {
   games: {
     sheet: true,
     go: async (p) => {
-      await goto(p, "/home");
-      if (!(await tap(p.locator("[data-top-start]").first()))) return "none";
+      // (Home's Games button opens a page of its own since 2026-12-23; the whole sheet is ?page=break's.)
+      await goto(p, "/home?page=break");
+      if (!(await p.locator("[role=dialog]").last().waitFor({ timeout: 15000 }).then(() => true, () => false))) return "none";
       await settle(p, 1500);
       await loaded(p);
       if (WORLD.state === "archived" && (await tap(p.locator("[data-your-archive]").first()))) await settle(p, 800);
@@ -609,7 +610,7 @@ const STEPS = {
         if (words === last) break;
         last = words;
         await p.screenshot({ path: path.join(dir, `beats-${k}.png`) });
-        await p.mouse.click(Math.round(W / 2), Math.round(H * 0.55));
+        await tapStage(p.locator('[aria-label="The reveal"] [data-stage]').first());
       }
     },
   },

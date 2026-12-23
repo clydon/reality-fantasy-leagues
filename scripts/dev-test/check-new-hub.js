@@ -19,7 +19,7 @@
 //   - /api/me/home: a show's results ask you to reveal (sam) or nothing (alex).
 //   In a real browser as alex, at --width (390 by default):
 //   - the hub in each shape (?hub=focus, grow, new); the status line and Up next lead with results to reveal once alex
-//     is a week behind (and Up next's plate opens the show's Results are in); posters carry your best place and flip to
+//     is a week behind (and Up next's plate, Watch Episode 5, opens the show's Tonight, which asks); posters carry your best place and flip to
 //     your games; the feed; More on the couch's rows say your place and titles, and each page opens over the hub (?page=)
 //     with real data (rankings: All time and Head to head, no This year, the one-line explainer, How you earn them;
 //     Commercial break; By the numbers: a headline card only for a stat with one leader, rows only for leads worth naming
@@ -576,17 +576,17 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
       check(!page.url().includes("page=") && new URL(page.url()).pathname === "/home", `back closes ${key}`);
     }
 
-    // ---- the profile sheet ----
-    await page.getByRole("button", { name: "Your profile" }).click();
-    await page.locator("[data-your-numbers]").waitFor();
-    check(/1\s*Title/.test(await text("[data-your-numbers]")) && /3\s*Seasons played/.test(await text("[data-your-numbers]")), "the profile: your titles and seasons played", await text("[data-your-numbers]"));
+    // ---- your page's numbers, and your record behind them (settings/you-record.tsx) ----
+    await page.locator("[data-you-door]").click();
+    await page.locator("[data-your-record]").waitFor({ timeout: 30_000 });
     const me = nowHub.rankings.all.find((r) => r.userId === fx.users.alex);
-    const placeLine = `${me.rank.startsWith("T") ? `Tied ${ordinal(me.place)}` : ordinal(me.place)} on the couch`;
-    check(
-      new RegExp(`${me.total}\\s*Couch points`).test(await text("[data-your-numbers]")) && new RegExp(`^${placeLine}\\s*${me.total} Couch points$`).test(await text("[data-your-place]")),
-      `and your Couch points: "${placeLine} · ${me.total} Couch points", no "this year", no ranking points`,
-      await text("[data-your-place]")
-    );
+    const strip = (await text("[data-your-record]")).replace(/\s+/g, " ");
+    check(new RegExp(`^1 ?Win ?1st ?Best finish ?${me.total} ?Couch points`).test(strip), "your page: 1 win, your best finish, your Couch points", strip);
+    await page.locator("[data-your-record]").click();
+    await page.locator("[data-record-wins]").waitFor();
+    check((await page.locator("[data-record-wins]").getAttribute("data-record-wins")) === "1" && /You won/.test(await text("[data-record-wins]")), "your record: what you won first", await text("[data-record-wins]"));
+    check((await page.locator("[data-record-season]").count()) >= 1, "then every game you've finished, by season");
+    check(new RegExp(`${me.total} points`).test(await text('[data-row="points-all"]')), "and where your Couch points came from", await text('[data-row="points-all"]'));
     await collect();
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(out, "profile.png") });
@@ -608,13 +608,13 @@ const EASTERN_TODAY = "(now() AT TIME ZONE 'America/New_York')::date";
     // ---- a week behind: results lead ----
     await markTo("alex", 4);
     await hubReady();
-    check((await page.locator("[data-hub] [data-status]").getAttribute("data-status")) === "reveal" && /Final results are in · ZT Survivor Episode 5/.test(await text("[data-hub] [data-status]")), "a week behind: the status line leads with the results", await text("[data-hub] [data-status]"));
-    check((await page.locator("[data-upnext]").getAttribute("data-upnext")) === "reveal" && /Episode 5 final results are in/i.test(await text("[data-upnext]")), "and so does Up next, with Reveal on its plate");
+    check((await page.locator("[data-hub] [data-status]").getAttribute("data-status")) === "reveal" && /Watch Ep(isode)? 5/.test(await text("[data-hub] [data-status]")), "a week behind: what's first is the one to watch", await text("[data-hub] [data-status]"));
+    check((await page.locator("[data-upnext]").getAttribute("data-upnext")) === "reveal" && /Results wait until you've seen it/.test(await text("[data-upnext-plate]")), "on Up next's plate, its results waiting", await text("[data-upnext]"));
     await page.screenshot({ path: path.join(out, "hub-results-in.png") });
-    await page.locator("[data-upnext] a.nd-press").click();
+    await page.locator('[data-upnext-plate="reveal"]').click();
     await page.waitForURL(`**/show/${sid}/tonight`);
-    await page.locator("[data-results-in='5']").waitFor({ timeout: 20_000 });
-    check(true, "its plate opens the show at Results are in");
+    await page.locator("[data-seen-it='5']").waitFor({ timeout: 20_000 });
+    check(!/page=reveal/.test(page.url()), "its plate opens the show's Tonight, never the reveal: Seen it? is asked there", page.url());
     await markTo("alex", 5);
 
     // ---- every hub entry showed somewhere ----

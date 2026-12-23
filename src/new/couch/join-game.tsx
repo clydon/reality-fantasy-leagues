@@ -102,10 +102,10 @@ export function JoinButton({ couchId, g, onJoin }: { couchId: string; g: JoinGam
 }
 
 /**
- * One game you might join: its colour and name, shared or exclusive, who may join, and its button (Join, Ask to join,
- * Asked, Locked, or Open once you're in). `strong`: Join is the one yellow (the invite page, where joining is the point).
+ * One game you might join, on an invite: its colour and name, what you do in it, who may join (`said`: the page has said it once for all of them), and its button (Join, Ask to join,
+ * Asked, Locked, or Open once you're in). `strong`: Join is the one yellow.
  */
-export function JoinGameRow({ couchId, g, strong, onJoin }: { couchId: string; g: JoinGame; strong?: boolean; onJoin: (g: JoinGame) => void }) {
+export function JoinGameRow({ couchId, g, strong, said, onJoin }: { couchId: string; g: JoinGame; strong?: boolean; said?: boolean; onJoin: (g: JoinGame) => void }) {
   const after = useAfterCouch();
   const [busy, setBusy] = useState(false);
   const runner = g.runners[0] ?? "whoever runs it";
@@ -127,9 +127,10 @@ export function JoinGameRow({ couchId, g, strong, onJoin }: { couchId: string; g
       <div className="flex items-center gap-2.5">
         <i className="size-3 flex-none rounded-full" style={{ background: gameColour(g.gameName) }} aria-hidden />
         <b className="type-head flex-1">{ownName(g)}</b>
-        <span className="rounded-[2px] bg-secondary px-2 py-0.5 text-[12px] font-semibold text-muted-foreground">{g.shared ? "Shared" : "Exclusive"}</span>
+        {g.players > 0 && <span className="type-small text-muted-foreground">{g.players} playing</span>}
       </div>
-      <p className="mt-1.5 text-detail leading-snug text-muted-foreground">{joinLine(g)}</p>
+      {g.does && <p className="mt-1.5 type-sub">{g.does}</p>}
+      {!said && <p className="mt-1 type-small text-muted-foreground">{joinLine(g)}</p>}
       <div className="mt-2.5 flex items-center gap-3">
         {g.you?.playing ? (
           g.seasonId && (

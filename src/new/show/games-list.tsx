@@ -221,7 +221,7 @@ export function ShowGames({ show, moves, drafts, extras: oneNight, open, asked }
           {/* Behind, or at your own pace: no card asks for a move until the next results are seen, so it's said once. */}
           {revealFirst !== null && (
             <p className="type-small -mt-1 mb-3 text-muted-foreground">
-              {`Your next moves open once you reveal ${epName(show.words, revealFirst, "short")}: who went home decides who you can pick.`}
+              {`Your next moves open once you've seen ${epName(show.words, revealFirst, "short")}: who went home decides who you can pick.`}
               {stakes && (
                 <span data-games-stakes className="mt-1 block">
                   {stakes.lead}

@@ -14,8 +14,9 @@ import { Sheet } from "../ui/sheet";
 import { SwipePager, type PagerHandle } from "../ui/swipe-pager";
 import { toast } from "../ui/toast";
 import { ordinal } from "../games";
+import { WatchOrSeen } from "./next-watch";
 import { castName, closeMoves, faceIn, first, openMoves, sheetTabs, useMovesSheet, type MovesTab, type SheetTab } from "./moves";
-import { catchingUpIn } from "./pace-plate";
+import { catchingUpIn, movedIn } from "./pace-plate";
 import { called } from "@/lib/game/cast-name.js";
 import { epName } from "@/lib/game/show-words";
 import { Face, IconBox } from "./parts";
@@ -303,6 +304,8 @@ function MovesBody({
   // Episode night: in the window the sheet first asks whether you've started watching (the user, 2026-11-18: nobody watching live
   // may read the window as theirs). Not yet opens the moves; Yes locks them in every game (the server's lock: strip-night.ts).
   const [notYet, setNotYet] = useState(false);
+  // On a game's own page with your move in, nothing's asked until you go to change it: it's read as it stands.
+  const [changing, setChanging] = useState(false);
   const lateEp = play.find((g) => g.late && (g.lineup?.episode === g.late.episode || g.pick?.episode === g.late.episode))?.late?.episode ?? null;
   // Locked in already (GameView.watching): the moves read, closed.
   const inEp = lateEp == null ? (play.find((g) => g.watching != null && (g.lineup?.episode === g.watching || g.pick?.episode === g.watching))?.watching ?? null) : null;
@@ -557,14 +560,15 @@ function MovesBody({
   // Moves still open after their episode aired (a live game's, while you haven't started watching it): asked about once for the
   // sheet, since watching an episode is across all your games.
   const lateMoves = play.filter((g) => g.late && (g.lineup?.episode === g.late.episode || g.pick?.episode === g.late.episode));
-  const gated = lateEp != null && !notYet;
+  const quiet = lateEp != null && !notYet && !changing && place === "page" && play.length === 1 && movedIn(play[0]);
+  const gated = lateEp != null && !notYet && !quiet;
   // Nothing here can change (every game locked at airtime): the sheet reads, it doesn't offer a Save (the check).
   const editable = play.some((g) => lineupOpen(g) || pickOpen(g));
   const lockedIn = inEp != null;
   const onAir = !!show.upNext?.live && show.upNext.number === lateEp;
   const resultsIn = lateEp != null && show.episodes?.reveal?.episode === lateEp;
   return (
-    <RevealFirstAsk.Provider value={revealAsk.ask}>
+    <RevealFirstAsk.Provider value={{ show, ask: revealAsk.ask }}>
       {lockedIn ? (
         <Note>Locked in for Episode {inEp}. You said you&rsquo;re watching it.</Note>
       ) : gated ? (
@@ -588,13 +592,24 @@ function MovesBody({
           }}
         />
       ) : (
-        lateEp != null && (
+        lateEp != null && !quiet && (
           <p data-not-started className="mb-3 text-detail leading-snug text-muted-foreground">
             Not started Episode {lateEp} · change anything until you do.
           </p>
         )
       )}
-      <div inert={gated || lockedIn} data-moves-gated={gated || lockedIn || undefined} className={gated || lockedIn ? "opacity-50 saturate-[.7]" : undefined}>
+      <div
+        inert={gated || lockedIn}
+        data-moves-gated={gated || lockedIn || undefined}
+        data-moves-quiet={quiet || undefined}
+        className={gated || lockedIn ? "opacity-50 saturate-[.7]" : undefined}
+        onClickCapture={(e) => {
+          if (!quiet || !(e.target as HTMLElement).closest("button")) return;
+          e.preventDefault();
+          e.stopPropagation();
+          setChanging(true);
+        }}
+      >
       {tabs.length > 1 && (
         <div ref={bar} className="relative mb-3.5 flex gap-[3px] overflow-x-auto rounded-[3px] bg-background p-[3px] [scrollbar-width:none]" role="tablist">
           <span ref={lit} data-tabs-lit aria-hidden className="pointer-events-none absolute left-0 top-[3px] h-9 rounded-[2px] bg-foreground" />
@@ -632,7 +647,7 @@ function MovesBody({
       </div>
 
       {/* The started gate up, the moves locked in, or nothing here that can change: no Save. */}
-      {!(gated || lockedIn || !editable) && place === "page" && !(play.length === 1 && show.header?.show.kind !== "sport" && tapSaves(play[0])) && <PlaceSave play={play} picks={picks} seconds={seconds} saving={saving} onSave={save} />}
+      {!(gated || quiet || lockedIn || !editable) && place === "page" && !(play.length === 1 && show.header?.show.kind !== "sport" && tapSaves(play[0])) && <PlaceSave play={play} picks={picks} seconds={seconds} saving={saving} onSave={save} />}
       {!(gated || lockedIn || !editable) && place === "sheet" && (
       <div data-moves-save data-toast-floor className="sticky bottom-0 z-[2] -mx-4 mt-1.5 bg-card px-4 pb-1 pt-2 shadow-[0_24px_0_0_var(--card)] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-gradient-to-t before:from-card before:to-transparent">
       {tabs.some((t) => t.kind !== "outlast" || (t.leagueId && pickup(t.leagueId))) && (
@@ -748,22 +763,21 @@ function StartedGate({ episode, resultsIn, onResults, onNotYet, onWatching }: { 
   );
 }
 
-/** The moves body's Reveal: the airing reveal's ask, then the reveal on Tonight (useRevealAsk). */
-const RevealFirstAsk = createContext<(n: number) => void>(() => {});
+/** The moves body's I've seen it: the airing reveal's ask, then the reveal on Tonight (useRevealAsk). */
+const RevealFirstAsk = createContext<{ show: ShowData | null; ask: (n: number) => void }>({ show: null, ask: () => {} });
 
 /**
  * Results you haven't revealed stand in the way: who went home decides what you can choose. Its Reveal asks first (BACKLOG 524), then
  * goes to Tonight's reveal (BACKLOG 66: on a game's own page, which doesn't mount the show's reveal, opening it in place showed nothing).
  */
 function RevealFirst({ episode, what }: { episode: number; what: string }) {
-  const ask = useContext(RevealFirstAsk);
+  const { show, ask } = useContext(RevealFirstAsk);
+  if (!show) return null;
   return (
     <div className="rounded-[4px] bg-background p-4 outline-1 -outline-offset-1 outline-border">
-      <b className="type-caption block text-[22px] leading-none">Reveal Episode {episode} first</b>
+      <b className="type-caption block text-[22px] leading-none">{epName(show.words, episode)} comes first</b>
       <small className="mt-1.5 block text-sm leading-snug text-muted-foreground">Who went home decides {what}.</small>
-      <Btn data-reveal-first={episode} wide className="mt-3" onClick={() => ask(episode)}>
-        Reveal Episode {episode}
-      </Btn>
+      <WatchOrSeen show={show} n={episode} yellow={false} className="mt-3" before={closeMoves} seen={{ "data-reveal-first": episode }} onSeen={() => ask(episode)} />
     </div>
   );
 }

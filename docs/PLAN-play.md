@@ -1,6 +1,9 @@
 # Play: the games' own place
 
-> **Status (2026-12-22): slices 1 and 2 are built on branch `play`, not merged.** Slice 1: the card's one slot, a picture for every kind that has
+> **Status (2026-12-23): slices 3, 4 and most of 5 are built on branch `games-page`, over release 5, not merged** ("Games, as built", below;
+> [design-round/first-card-shape.md](design-round/first-card-shape.md)). Slices 6 and 7 are open; 7 is the front door's session's.
+>
+> **(2026-12-22) Slices 1 and 2 are built on branch `play`, not merged.** Slice 1: the card's one slot, a picture for every kind that has
 > something to draw, and the step after a reveal ([design-round/card-picture-shape.md](design-round/card-picture-shape.md)). Slice 2: every
 > kind's line, the wall at `/desk/wall` ([design-round/wall-shape.md](design-round/wall-shape.md)) and its release check.
 > Next: the user looks through the wall. Slices 3 on wait for that. The shape and its reasons:
@@ -20,6 +23,66 @@ watching."
 - **Any show with a rulebook.** The runtime took only the four built-in formats; it now takes a season's own researched rulebook (commit
   af0a08b50, mergeable alone). The Traitors 5 and Below Deck 13 play.
 - **A sport by categories,** on a real NBA week of box scores.
+
+## Games, as built (2026-12-23, branch `games-page`)
+
+**The page** (`/games`, `src/new/play/games-page.tsx`), what the user described and no more: your games in one row, where you are in each (one that needs
+you first, with its dot: the move itself stays Home's; **a sport's games on one matchup are one card**, both teams' marks and how many of your games are on it, first while it's on, and by its start
+beside whatever's due that night; the whole list at the row's end: `src/lib/game/your-row.ts` has the order, `scripts/dev-test/games-row.js` looks at it); then the wall, one kind of game at a time playing itself out on a show you watch with your
+couch in it, never past your own mark; **Surprise me** deals another; five moods deal by feel; one row down, everything the old Games sheet had. Home's Games button opens it.
+**Play it for real is Start a game's own card**, opened on that kind with everything set.
+
+**The front of Start a game is the same wall with the move first** ([first-card-shape.md](design-round/first-card-shape.md)): one game already made for this show
+and where you are; its first move starts it (`src/lib/server/first-move.ts`); then you and what you picked, who hears, Undo, Send it to someone. "Every game" under it is the
+gallery as it was.
+
+**Which one is dealt:** a kind nobody on the couch has played, first; then what's been dealt least; chance between equals; never the one just seen. Only where something has happened
+by your own mark (`what_ifs.happens`), so no card stands still. The show is the one that's on, else the one you're furthest along; a tap on its name takes the next.
+
+### Where the replays come from, decided by measuring (2026-12-23)
+
+`node scripts/dev-test/what-if-cost.js`, on this PC; the live server takes 3.2 times as long.
+
+| | Here | On the server |
+|---|---|---|
+| One kind, a season of 6 to 14 episodes, three people | 0.3 to 1.5 s of processor (Survivor, with who voted for whom, 0.5 to 4 s) | 1 to 5 s (Survivor 2 to 13) |
+| Starting a process and reading the engine | 0.7 s | 2 s |
+| Memory: a process playing one kind | 135 MB at its most (168 before its space for new objects was held small), 98 of them the engine itself | the same |
+| Memory: a process playing seventeen | 258 to 372 MB | too much beside the app |
+| Kept | 3 to 12 KB a kind (Survivor's largest 40 KB) | about 80 KB a season for a couch of three |
+
+**Tried on a machine the live one's size** (HOSTING.md has the table): the first kind is in about a minute after somebody opens the wall on a new show, all eleven in five to six and a
+half with the app busy the whole time, 40 seconds the slowest, 621 MB of 887 at the most, and Home answers as it did.
+
+**Chosen: made on the server, when somebody first opens the wall on a show, one kind at a time in a process of its own at the lowest priority, 8 seconds' rest between, and kept in a table for
+everybody** (`what_ifs`, migration 0498; `src/lib/server/what-ifs.ts`). Eleven kinds are in within about six minutes on the server and the first within a minute or so.
+Nothing's made for a show nobody opens, and after an episode the next look asks for it again while the last one still shows.
+
+- **A run belongs to nobody.** It's made for a season, a kind and a number of seats, its people named Seatone and Seattwo; each couch's names and faces go on as it's read, you first,
+  and it's cut at your own mark as it's read. So every couch of three reads the same dozen, and a couch of its own rules or moments never shows in anyone else's (the season's rules alone are played).
+- **Not a finished season shipped with the release,** which was the first idea: whoever hadn't watched it would have been told how it ended, and a replay of a show nobody here watches isn't "a
+  game on your own show". Until a show's first is in, the wall shows the game's first move, which needs nothing made.
+- **Not on the phone:** 455 KB and 8 to 20 seconds on a slow one. It stays the way to replay a changed setting, if that's ever wanted (slice 5's last part).
+- A release with another engine makes them again, since the card that draws a run is that release's. `WHAT_IFS=off` stops the making.
+- **Made ahead, built and off** (2026-12-23, release 5): with `WHAT_IFS_AHEAD=on` the walls of whatever somebody here has watched in the last two weeks are made before anybody opens them, after a
+  release and on the bot clock's calls, one at a time and only once nobody's been on the site for five minutes; somebody coming puts the one being made back. Off until the main session has turned it on one
+  quiet night with `status.sh` open. `scripts/dev-test/warm-walls.js` measures it, and what a replay somebody asked for costs Home (`--asked=5`).
+- **Last in line for the processor:** the server lowers a replay as it starts it (play-wall.ts `lastInLine`). It lowered only itself before, which on Linux is one of its seven threads.
+
+### Whether it's worth keeping
+
+**If it hasn't led to a new game within a month, it's folded into Start a game.** A game remembers the door it was made from (`made.door`, in its first line of Recent changes); this answers it, and nothing else is tracked:
+
+```sql
+SELECT coalesce(detail->'made'->>'door', 'elsewhere') AS door, count(*) FROM league_changes
+ WHERE kind = 'game.start' AND created_at > now() - interval '30 days' GROUP BY 1 ORDER BY 2 DESC;
+```
+
+### The seam for the front door's session
+
+`ReadyCard` (`src/new/couch/ready/ready-card.tsx`) draws a game and its first move and reads nothing: hand it the question, the people and what to do with the move. `Replay` (`src/new/play/replay.tsx`) is a kind played back
+on a season; signed out there's no couch or mark to cut it at, so the front page has a file of its own: that card, drawn an episode at a time over Survivor 49 and
+kept as markup (`src/front/season.tsx`; `scripts/play/keep-season.js` makes it).
 
 ## Where it runs
 
@@ -75,10 +138,10 @@ Each stands on its own. The user says yes before any is built.
    wall shows was played by the code that's live. 35 to 60 seconds here for all 57, so about 2 to 3 minutes on the server, and about 270 MB of its memory
    while it runs. Slice 4 is this process with the table in place of the files; its seats are already the seat's own (`seat-1`), never a person's id.
    **The release check:** `scripts/dev-test/check-wall.js` (DEPLOY.md, "Before a release").
-3. **Games, the page.** What's due, my games. The hub's Games button opens it. Replaces the Games sheet.
-4. **What-ifs, kept.** The run after an episode, the table that keeps them, one at a time on Games, "Play it for real" making the game for these
+3. **Games, the page. Done** ("Games, as built"). What's due, my games. The hub's Games button opens it. Replaces the Games sheet.
+4. **What-ifs, kept. Done,** made when somebody looks rather than after every episode. The run after an episode, the table that keeps them, one at a time on Games, "Play it for real" making the game for these
    people from the next episode with what matters set right, Undo for a minute.
-5. **By feel, and on the phone.** The rows, and the engine as a worker for any kind and any change.
+5. **By feel, and on the phone. The moods are done;** the phone's engine isn't started. The rows, and the engine as a worker for any kind and any change.
 6. **Met in the hub.** On a show's channel, in the one place news goes, only when there's no news; never the same one twice.
 7. **Somebody with no show:** the front page and a guest's invite, on the show their link is about or a finished season everyone knows.
 

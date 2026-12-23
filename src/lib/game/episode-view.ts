@@ -145,7 +145,8 @@ export function outsOf(view: LeagueState, ep: Episode): OutFace[] {
 }
 
 function happenedIn(view: LeagueState, ep: Episode): Happened[] {
-  return episodeRecapWins(view, ep).map((w) => ({
+  // Once the groups are over nobody wins as one, recorded or not (one-group.ts): the finale's immunity said "Dina" over Sharonda and Eric.
+  return episodeRecapWins(shownGroups(view), ep).map((w) => ({
     label: w.label,
     winners: [
       ...w.tribes.map((t) => ({ name: t.tribe.name, colour: t.tribe.color, members: t.members.map((c) => faceIn(view, c, ep.number)) })),
@@ -701,7 +702,7 @@ export function revealIn(game: GameRefIn, full: LeagueState, me: string, n: numb
     }
   } else if (pieces.hasQuestions && sheet && StateLogic.inPlay(after, n)) {
     const night = nightIn(game, after, me, ep, sheet?.nights);
-    part = { ...base, title: night.big === "No sheet" ? "No sheet from you" : night.big === "Waiting" ? "Your sheet waits" : `${night.big} on your sheet`, line: night.line, ...(sheet.answers?.length ? { answers: sheet.answers } : {}) };
+    part = { ...base, title: night.big === "No sheet" ? "No sheet from you" : night.big === "Waiting" ? "Your sheet waits" : night.big === "—" ? "Your calls for the season" : `${night.big} on your sheet`, line: night.line, ...(sheet.answers?.length ? { answers: sheet.answers } : {}) };
   }
   // A pool on lives, the night in words (A15): "3 lives left", "You lost a life · 2 left", "Your mulligan saved you", "Your lives ran
   // out · bought back in · −2 points".
@@ -1297,7 +1298,8 @@ export function teamNightWords(
   const score = part.match?.score ? `You ${num(part.match.score.you)}, ${part.match.score.vs} ${num(part.match.score.them)}` : part.match?.record;
   if (part.match) return { head: lower(part.match.words).replace(/ by ([\d.]+)$/, (_, d) => ` by ${d} ${d === "1" ? "point" : "points"}`), body: [cap(change), score].filter(Boolean).join(" · ") };
   const scored = me.after.total - me.before.total;
-  const night = scored === 0 ? `No ${amountOf(2, unitOf(t.unit)).replace(/^2 /, "")}` : `${scored < 0 ? "−" : "+"}${amountOf(Math.abs(Math.round(scored * 10) / 10), unitOf(t.unit))}`;
+  // A bank or a portfolio's number is its own unit, so there's no word to have none of ("No 2", "No $2").
+  const night = scored === 0 ? (["bank", "worth"].includes(unitOf(t.unit) ?? "") ? "No change" : `No ${amountOf(2, unitOf(t.unit)).replace(/^2 /, "")}`) : `${scored < 0 ? "−" : "+"}${amountOf(Math.abs(Math.round(scored * 10) / 10), unitOf(t.unit))}`;
   const cut = extra.cut?.names.length ? `${andNames(extra.cut.names)} ${extra.cut.names.length > 1 ? "were" : "was"} cut` : null;
   // One of yours going home, in the pools' words ("Carter went home"), never "you lost Carter" beside head to head's "you lost to".
   const gone = extra.gone ?? (!part.game?.streak ? (part.game?.faces ?? []).filter((f) => f.fate === "out").map((f) => calledOf(f)) : []);

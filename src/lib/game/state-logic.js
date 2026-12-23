@@ -11233,7 +11233,8 @@ class GhostLogic {
     return GhostLogic.ownPace(state) && !GhostLogic.sharedJoin(state) && GhostLogic.teamSize(state) > 0;
   }
   static draftDone(state){
-    const turn = DraftLogic.currentTurn(state);
+    // On a copy: whoever joined since the order was kept is put in it as it's asked (syncOrder), and this is a look, at a state many looks share.
+    const turn = DraftLogic.currentTurn({ ...state });
     return !!(turn && turn.isComplete);
   }
   // Someone joining an exclusive game at your own pace before its draft: a seat in the draft, on the game's start with everyone
@@ -11247,6 +11248,19 @@ class GhostLogic {
     p.active = true;
     p.lateJoin = { startEpisode: start, catchingUp: start - 1 < SpoilerLogic.latestWithResults(state), seenThrough: start - 1 };
     return null;
+  }
+  // Someone joining a game made on an aired episode (paceAll) before any of its results are in: a seat like the maker's, from their own
+  // next episode (`seen`: how far they've watched), never the game's start when they've seen it. With results in, begin does this.
+  static paceJoin(state, playerId, seen){
+    const p = Core.getPlayer(state, playerId);
+    const first = startEpisode(state);
+    if(!p || p.lateJoin || isGhost(p) || p.active === false || first === null || !GhostLogic.ownPace(state) || (state.settings && state.settings.startedTogether)) return null;
+    const end = lastEpisode(state);
+    const start = GhostLogic.draftsTogether(state) ? first : Math.min(Math.max(first, (Number.isInteger(seen) ? seen : 0) + 1), end === null ? Infinity : end);
+    // Further back than the start: where they are, so the game never moves the show on for them.
+    const at = Number.isInteger(seen) ? Math.min(start - 1, seen) : start - 1;
+    p.lateJoin = { startEpisode: start, catchingUp: at < SpoilerLogic.latestWithResults(state), seenThrough: at };
+    return at;
   }
   // That seat picks its team from who was in before its start: begin's checks, its start left as it is. A reason, or null.
   static pickTeam(state, playerId, castawayIds){

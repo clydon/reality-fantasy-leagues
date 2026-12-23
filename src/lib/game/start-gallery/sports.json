@@ -81,7 +81,7 @@
       "by": { "football": { "effort": "Set your lineup each week" }, "soccer": { "effort": "Pick your 11 each round" } }
     },
     {
-      "id": "sp-keeper", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "fantasy", "on": ["slate"],
+      "id": "sp-keeper", "noScreen": "There's nowhere to choose who you keep yet", "sports": ["football", "basketball", "baseball", "hockey", "soccer"], "cat": "fantasy", "on": ["slate"],
       "name": "Keeper league", "aka": ["keepers"], "plain": "Keep two from last season's team",
       "about": "Keep two players from your team in this couch's game last season, each costing one of your earliest draft rounds, then draft the rest. Then face one of the couch each week.",
       "effort": "Set your lineup each day", "len": "Season",

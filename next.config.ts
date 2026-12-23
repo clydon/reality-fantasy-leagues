@@ -30,7 +30,7 @@ const NO_MODEL_ROUTES = apiRoutes().filter((r) => !EMBEDS.test(r) && !EMBEDDING_
 // (src/lib/game, some of it TypeScript compiled as it loads, by jiti). Shipped with those routes only.
 // scripts/dev-test/preview-trace-check.js checks a build's trace holds everything a preview loads.
 // The wall's route (src/lib/server/play-wall.ts) starts the same runtime in a process of its own.
-const PREVIEW_ROUTES = ["/api/previews", "/api/preview-live", "/api/preview-live/make", "/api/preview-live/[id]", "/api/preview-live/sweep", "/api/desk/wall"];
+const PREVIEW_ROUTES = ["/api/previews", "/api/preview-live", "/api/preview-live/make", "/api/preview-live/[id]", "/api/preview-live/sweep", "/api/desk/wall", "/api/seasons/[seasonId]/what-ifs"];
 const PREVIEW_FILES = [
   "./tools/gameplay-bench/**/*.{cjs,js,json}",
   "./tools/ui-atlas/**/*.{cjs,js,json}",
@@ -63,7 +63,12 @@ const OTHER_ARCH = ARCH === "arm64" ? "x64" : "arm64";
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- a plain CommonJS script, also run alone (node scripts/cards-engine.js)
 const { engineHash } = require("./scripts/cards-engine.js");
 
+/** Better Auth's session cookie, whichever name it has on http and https. */
+const SESSIONS = ["better-auth.session_token", "__Secure-better-auth.session_token"];
+
 const nextConfig: NextConfig = {
+  // An address that isn't one of ours is a page by itself (app/global-not-found.tsx), never inside the layout and the old design's frame.
+  experimental: { globalNotFound: true },
   env: { CARDS_ENGINE: engineHash() },
   // A server build (NEXT_OUTPUT=standalone, scripts/server/build.sh) is one folder with its own server.js and only the node_modules
   // its routes use, copied to the Oracle machine as it is (docs/HOSTING.md, "Oracle"). Vercel's builds leave it unset.
@@ -112,7 +117,9 @@ const nextConfig: NextConfig = {
   // Here rather than in the page, so it's answered before anything renders; /home checks the session itself. A
   // device without the cookie yet gets there through AuthGate, which asks /api/me (and that sets the cookie).
   async redirects() {
-    return ["better-auth.session_token", "__Secure-better-auth.session_token"].map((session) => ({
+    // The old design's page for asking: sign-in's own sheet asks now.
+    const forgot = { source: "/forgot-password", destination: "/signin?forgot=1", permanent: false };
+    const home = SESSIONS.map((session) => ({
       source: "/",
       has: [
         { type: "cookie" as const, key: UI_COOKIE, value: "new" },
@@ -121,12 +128,18 @@ const nextConfig: NextConfig = {
       destination: "/home",
       permanent: false,
     }));
+    return [forgot, ...home];
   },
   async rewrites() {
-    return [
-      { source: "/mock", destination: "/mock/site/index.html" },
-      { source: "/mock/hub", destination: "/mock/site/index.html" },
-    ];
+    return {
+      // Nobody's signed in: the front page (src/lib/server/front.ts), at gameyourshow.com itself. A session that has run out still has its
+      // cookie: the app finds out and sends them there (AuthGate).
+      beforeFiles: [{ source: "/", missing: SESSIONS.map((key) => ({ type: "cookie" as const, key })), destination: "/welcome" }],
+      afterFiles: [
+        { source: "/mock", destination: "/mock/site/index.html" },
+        { source: "/mock/hub", destination: "/mock/site/index.html" },
+      ],
+    };
   },
   // The service worker must never be served from a cache: browsers only pick up a new sw.js when
   // they can fetch it fresh, so a cached copy would pin every installed phone to an old worker.

@@ -168,7 +168,7 @@ async function gameTab(c, name) {
 /** Route u: Your settings opened from Home's gear (so a step's taps count from Home). */
 async function settingsHome(c) {
   await c.home();
-  await c.tap(c.p.locator("[data-gear]").first());
+  await c.tap(c.p.locator("[data-you-door]").first());
   await c.p.locator("[data-settings]").first().waitFor({ timeout: 20000 }).catch(() => {});
   await settle(c.p, 1500);
 }
@@ -728,7 +728,7 @@ const ROUTES = {
       { id: "home-5", say: "Home", do: (c) => c.home() },
       { id: "bell", say: "Tap the bell", do: (c) => c.tap(c.p.locator("[data-bell]").first()) },
       { id: "home-6", say: "Home", do: (c) => c.home() },
-      { id: "settings", say: "Tap the gear", do: (c) => c.tap(c.p.locator("[data-gear]").first()) },
+      { id: "settings", say: "Tap your picture", do: (c) => c.tap(c.p.locator("[data-you-door]").first()) },
       { id: "home-7", say: "Home", do: (c) => c.home() },
       { id: "couches", say: "Tap the couch's name (switch couches)", do: (c) => c.tap(c.p.locator("[data-hub-couch]").first()) },
     ],
@@ -755,7 +755,7 @@ const ROUTES = {
   u: {
     title: "Your settings: from Home's gear, the first view and the whole, and each thing a person comes to change",
     steps: [
-      { id: "settings", say: "Tap the gear on Home", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-gear]").first()); await c.p.locator("[data-settings]").first().waitFor({ timeout: 20000 }).catch(() => {}); await settle(c.p, 2500); } },
+      { id: "settings", say: "Tap your picture on Home", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-you-door]").first()); await c.p.locator("[data-settings]").first().waitFor({ timeout: 20000 }).catch(() => {}); await settle(c.p, 2500); } },
       { id: "settings-down", say: "Look down Your settings", do: (c) => c.scroll(700) },
       { id: "notifications", say: "Tap Notifications", do: (c) => settingsRow(c, "notifications", /^Notifications/) },
       { id: "notifications-down", say: "Look down Notifications", do: (c) => c.scroll(700) },
@@ -960,7 +960,7 @@ const ROUTES = {
       { id: "home-down", say: "Look down Home", do: (c) => c.scroll(700) },
       { id: "guide", say: "Tap On TV (the guide)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-on-tv-open]").first()); } },
       { id: "start", say: "Tap + (Start a game)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-top-start]").first()); } },
-      { id: "settings", say: "Tap the gear", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-gear]").first()); } },
+      { id: "settings", say: "Tap your picture", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-you-door]").first()); } },
       { id: "couches", say: "Tap the couch's name (switch couches)", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-hub-couch]").first()); } },
       { id: "league", say: "Tap the football card in Your shows", do: async (c) => { await c.home(); await c.tap(c.p.locator("[data-league-card]").first()); } },
       { id: "league-down", say: "Look down the league", do: (c) => c.scroll(700) },

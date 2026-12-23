@@ -61,6 +61,7 @@ how to turn it off alone.
 | `bash scripts/server/logs.sh [minutes]` | The app's errors grouped, failed (5xx) requests, the slowest requests (60 minutes by default) |
 | `bash scripts/server/rollback.sh` | Back to the release before. It doesn't undo a migration |
 | `CARDS_VERSIONS=off` (copy `off`, then `set-setting.ps1 CARDS_VERSIONS`) | Migration 0480's triggers off and no card served, with no release (docs/HOSTING.md, "Cards' way back") |
+| `WHAT_IFS=quiet` or `off` (copy the word, then `set-setting.ps1 WHAT_IFS`) | Games' replays: `quiet`, what somebody asks for is made once nobody's been here for five minutes, so nobody's page is slowed; `off`, none is made. What's kept still shows, else a way to start a game. `WHAT_IFS_AHEAD=on` makes them before anybody asks, while nobody's here (off by itself) |
 | `journalctl -u gys-app \| grep play-wall` | Why the wall's replays stopped partway (Find › The wall). They're made again with a tap, and a release starts with none |
 | `journalctl -u gys-app \| grep "cards\] warmed"` | After a release: the cards it made stale made again before anyone looked, and how long it took (`CARDS_WARM=off` turns it off) |
 

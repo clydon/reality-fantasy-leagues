@@ -13,3 +13,13 @@ export const OWN_MOMENTS = true;
 
 /** A season's suggested moments (crying, a blindside) one tap from a moment game (the plan's E5: rated at the season's setup). */
 export const SUGGESTED_MOMENTS = false;
+
+/** A check that walks the gallery and Start it asks for them as they were, from the next to air (scripts/dev-test/browser.js leaves this note on
+ *  its own phone; nobody else has it). */
+export function plainStart(): boolean {
+  try {
+    return window.localStorage.getItem("gys_start") === "gallery";
+  } catch {
+    return false;
+  }
+}

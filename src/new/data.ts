@@ -36,10 +36,14 @@ import type { RemindPreview, RemindResult } from "@/lib/server/backstage-remind"
 import type { AskRun, Ways } from "@/lib/server/results-ways";
 import type { SeasonDraft } from "@/lib/server/season-draft";
 import type { CouchHub } from "@/lib/server/couch-hub";
+import type { HubNumber } from "@/lib/hub/number";
+import type { ShowCut } from "@/lib/server/show-cuts";
 import type { ResultsDue } from "@/lib/game/results-due";
 import type { CouchInvite, CouchSeason, JoinGame, JoinOptions, LeaveCouch } from "@/lib/server/couch-joins";
 import type { SportsOn } from "@/lib/sports/game-title";
 import type { CatchUpMany, CatchUpReveal } from "@/lib/server/season-episodes";
+import type { FirstMove } from "@/lib/server/first-move";
+import type { WhatIfs } from "@/lib/server/what-ifs";
 import type { ListingHit } from "@/lib/game/listing";
 import type { AddedShow } from "@/lib/server/add-show";
 import type { KeepUp } from "@/lib/server/keep-up";
@@ -109,7 +113,7 @@ export type { WatchingNow } from "@/lib/server/watching-now";
 export type { Accolade, CouchRecord, HeadToHead, Plaque, RankRow, Rankings, TrophyShelf, YourNumbers } from "@/lib/game/couch-standings";
 export type { EarlyNight } from "@/lib/server/season-episodes";
 export type { CouchInvite, CouchSeason, JoinGame, JoinOptions, LeaveCouch } from "@/lib/server/couch-joins";
-export type { CatchUpMany, CatchUpReveal } from "@/lib/server/season-episodes";
+export type { CatchUpMany, CatchUpReveal, PaceNight } from "@/lib/server/season-episodes";
 export type { CallMove } from "@/lib/game/game-view";
 export type { BotLevel, PoolInfo, SoloSeason } from "@/lib/server/solo";
 export type { MakeReview, MakeState } from "@/lib/server/make-game";
@@ -210,6 +214,10 @@ export interface SeasonHeader {
     artUrl: string | null;
     /** A landscape image for the show bar (TMDB's backdrop), else null: the bar uses the poster. */
     backdropUrl?: string | null;
+    /** Whose edition it is ("AU"), where its listing says. */
+    country?: string;
+    /** The person cut out of it, for Channels: where their head is, how much of the name they'd hide, their pictures' version (show-cuts.ts). */
+    cut?: ShowCut;
     terms: { castaway: string | null; tribe: string | null };
     /** Its TV listing (step 10), so the guide knows the same show in the listings (step 11). */
     tvmazeId?: number | null;
@@ -492,6 +500,54 @@ export function useCouchHub(couchId: string | null) {
     queryFn: () => get<CouchHub>(`/api/couches/${couchId}/hub`),
     staleTime: 60_000,
     enabled: !!couchId,
+  });
+}
+
+/** Notes left at an episode (lib/server/episode-notes.ts): leave one, take back one nobody's read, and say one's been shown to me. The couch's
+ *  read, which brings them, is asked again after. */
+export function useEpisodeNotes(couchId: string | null) {
+  const client = useQueryClient();
+  return useMemo(() => {
+    const at = `/api/couches/${couchId}/notes`;
+    const after = () => void client.invalidateQueries({ queryKey: ["new-design", "couch-hub", couchId] });
+    return {
+      leave: async (to: string, seasonId: string, episode: number, text: string) => {
+        const made = await post<{ id: string }>(at, { to, seasonId, episode, text });
+        after();
+        return made.id;
+      },
+      takeBack: async (id: string) => {
+        try {
+          const res = await fetch(`${at}/${id}`, { method: "DELETE" });
+          if (!res.ok) throw new Error("It’s been read already");
+        } finally {
+          after();
+        }
+      },
+      open: (id: string) => void post(`${at}/${id}`).then(after, () => {}),
+    };
+  }, [client, couchId]);
+}
+
+/** The night an episode aired on Reddit (api/reddit/night): whether there was a thread, and, for its sheet, what it liked most. */
+export function useNightThere(seasonId: string | null, n: number | null, on: boolean) {
+  return useQuery({ queryKey: ["new-design", "night", seasonId, n], queryFn: () => get<{ there: boolean }>(`/api/reddit/night?season=${seasonId}&n=${n}`), enabled: on, staleTime: 86_400_000, retry: false });
+}
+export function useNightSaid(seasonId: string, n: number) {
+  return useQuery({
+    queryKey: ["new-design", "night-said", seasonId, n],
+    queryFn: () => get<{ there: boolean; said?: import("@/lib/server/reddit").RedditComment[]; names?: string[] }>(`/api/reddit/night?season=${seasonId}&n=${n}&said=1`),
+    staleTime: 86_400_000,
+    retry: 1,
+  });
+}
+
+/** The number that surprises, under Channels' first view (lib/server/season-number.ts); null most days. */
+export function useHubNumber() {
+  return useQuery({
+    queryKey: ["new-design", "hub-number"],
+    queryFn: () => get<{ number: HubNumber | null }>("/api/me/number"),
+    staleTime: 10 * 60_000,
   });
 }
 
@@ -1633,11 +1689,11 @@ export function useCouchForSeason(home: Home | undefined, seasonId: string): Cou
   return busiest(playing) ?? current;
 }
 
-/** Which design this account opens on; switching designs is a full page load, so each shell starts clean. */
-export async function switchDesign(ui: "classic" | "new") {
+/** The older design's way out (its own menus still have it, till its pages go): a full load, so this one's shell starts clean. There's no way
+ *  back in (the user, 2026-12-23: "definitely retire that!"). */
+export async function switchDesign(ui: "new") {
   await api.setMySettings({ ui });
-  // A full load, on purpose: each design has its own shell.
-  window.location.assign(ui === "new" ? "/home" : "/");
+  window.location.assign("/home");
 }
 
 // ---- couches and joining their games (step 9; couch-joins.ts). Read when a sheet or page opens; nothing polls. ----
@@ -1847,7 +1903,7 @@ export const profileApi = {
     hideSportsScores?: boolean;
     redditSwearing?: boolean;
     redditNamesHidden?: boolean;
-    notify?: { moment: MomentId; on: boolean } | { chat: ChatMode };
+    notify?: { moment: MomentId; on: boolean } | { chat: ChatMode } | { pause: boolean };
     sharing?: { preset: SharePreset } | Partial<Sharing>;
     hub?: "channels" | null;
   }) => sendJson<Profile>("/api/me/profile", "PUT", body),
@@ -1940,6 +1996,9 @@ export function useCatalog(enabled = true) {
  *  TV listings, or one added by name (step 10), is made if it has to be. */
 export const saveFirstRun = (follows: FirstRunFollow[], teams: { league: string; team?: string }[] = []) => post<{ saved: number }>("/api/me/first-run", { follows, teams, ui: "new" });
 export type FirstRunFollow = ({ seasonId: string } | { listing: number } | { name: string }) & { seenThrough: number };
+
+/** The animal and colour a new account was made with, waiting to be let in or not. */
+export const saveWho = (me: { face: string; colour: string }) => post<{ saved: number }>("/api/me/first-run", { follows: [], teams: [], ui: "new", ...me });
 
 /** Early access's two questions (src/lib/server/early-access.ts): their answers (null until said) and the shows they follow. */
 export function useEarlyAccess(enabled = true) {
@@ -2263,7 +2322,7 @@ export function useStartOptions(seasonId: string | null, couchId: string | null,
 /** Start a game (docs/PLAN-start-a-game-redo.md B1; start-spec.ts): startOptions plus the page the sheet checks and words games on.
  *  `wizard` is null only when the season can't start a game (`blocked`). `late`: from the episode on now; `start`: an aired episode
  *  to start from at your own pace; `again`: Run it back's game (its spec in `againSpec`). */
-export function useWizardOptions(seasonId: string | null, couchId: string | null, enabled = true, late = false, start: number | null = null, again: string | null = null) {
+export function useWizardOptions(seasonId: string | null, couchId: string | null, enabled = true, late = false, start: number | "here" | null = null, again: string | null = null) {
   return useQuery({
     queryKey: ["new-design", "start-wizard", seasonId, couchId, late, start, again],
     queryFn: () =>
@@ -2275,6 +2334,27 @@ export function useWizardOptions(seasonId: string | null, couchId: string | null
     // A team's season just added fills its players after the add: read again until they're in, so the sheet can count them.
     refetchInterval: (q) => (q.state.data?.wizard?.scope?.filling ? 3000 : false),
     refetchIntervalInBackground: false,
+  });
+}
+
+/** What if you'd played it (server/what-ifs.ts): the kinds of game there are to see on a season you watch, and one kind's season week by
+ *  week, never past your own mark. While more are being made it looks again. */
+export function useWhatIfs(seasonId: string | null, couchId: string | null) {
+  return useQuery({
+    queryKey: ["new-design", "what-ifs", seasonId, couchId],
+    queryFn: () => get<WhatIfs>(seasonUrl(seasonId!, "/what-ifs", { couch: couchId! })),
+    enabled: !!seasonId && !!couchId,
+    staleTime: 5 * 60_000,
+    refetchInterval: (q) => (q.state.data?.making ? (q.state.data.kinds.length ? 20_000 : 4_000) : false),
+    refetchIntervalInBackground: false,
+  });
+}
+export function useWhatIf(seasonId: string | null, couchId: string | null, kind: string | null) {
+  return useQuery({
+    queryKey: ["new-design", "what-if", seasonId, couchId, kind],
+    queryFn: () => get<unknown>(seasonUrl(seasonId!, "/what-ifs", { couch: couchId!, kind: kind! })),
+    enabled: !!seasonId && !!couchId && !!kind,
+    staleTime: 30 * 60_000,
   });
 }
 
@@ -2292,7 +2372,7 @@ export const savedApi = {
 export const wizardApi = {
   /** Start from a spec: the wizard's game, checked again on the server; the couch hears after the hold. */
   // C4: couchId null starts your own game (a sport's, on no couch).
-  start: (seasonId: string, couchId: string | null, body: { spec: unknown; name?: string; tell: boolean; bots?: number; level?: BotLevel; late?: boolean; made?: Record<string, unknown>; pace?: "own" | "live" | "strict"; timing?: "final"; another?: boolean; own?: { label: string; counted: "yesNo" | "eachTime"; points: number }[] }) =>
+  start: (seasonId: string, couchId: string | null, body: { spec: unknown; name?: string; tell: boolean; bots?: number; level?: BotLevel; late?: boolean; made?: Record<string, unknown>; pace?: "own" | "live" | "strict"; timing?: "final"; another?: boolean; own?: { label: string; counted: "yesNo" | "eachTime"; points: number }[]; first?: FirstMove }) =>
     post<SpecStarted>(seasonUrl(seasonId, "/start", couchId ? { couch: couchId } : {}), body),
   /** Take back a game you just started (inside the hold, nobody hears). */
   undo: (seasonId: string, couchId: string | null, leagueId: string) => post<{ undone: true }>(seasonUrl(seasonId, "/start", couchId ? { couch: couchId } : {}), { undo: leagueId }),
@@ -2578,7 +2658,10 @@ export function useAfterAnswers() {
   const client = useQueryClient();
   return useCallback(
     (g: GameQuestions, seasonId: string, episode: number | null) => {
-      client.setQueryData(["new-design", "answers", seasonId, g.leagueId, episode], g);
+      // What comes back is this week's sheet, as a read with no episode has it (answers.ts answerQuestions), so it's put there as well: a week's Pick'em reads
+      // that one, and without it the page went back to the sheet before the tap until it was read again. The pick vanished for a second, and the next one
+      // tapped meanwhile was saved without it (2026-12-23; check-week-picks.js).
+      for (const at of new Set([episode, null])) client.setQueryData(["new-design", "answers", seasonId, g.leagueId, at], g);
       void client.invalidateQueries({ queryKey: ["new-design", "answers", seasonId, g.leagueId] });
       void client.invalidateQueries({ queryKey: ["new-design", "games", seasonId] });
       void client.invalidateQueries({ queryKey: HOME_KEY });
@@ -2988,6 +3071,16 @@ export function useMatchupCouch(couchId: string | null, league: string | null, e
     refetchInterval: 30_000,
   });
 }
+/** The couch's record on who wins in a league (GET /api/sports/matchup/record: src/lib/server/sports/pick-record.ts), read when it's opened. */
+export function usePickRecord(couchId: string | null, league: string) {
+  return useQuery({
+    queryKey: ["new-design", "pick-record", couchId, league],
+    queryFn: () => get<{ people: PickRecord[] }>(`/api/sports/matchup/record?couch=${couchId}&league=${encodeURIComponent(league)}`),
+    enabled: !!couchId,
+    staleTime: 10 * 60_000,
+  });
+}
+import type { PickRecord } from "@/lib/sports/pick-record";
 export type { MatchupCouchGame, MatchupPick } from "@/lib/server/sports/matchup-couch";
 import type { MatchupCouchGame } from "@/lib/server/sports/matchup-couch";
 export type { CouchAsk } from "@/lib/server/sports/asks";
@@ -3286,7 +3379,7 @@ export const sportsApi = {
   /** Add a league's slate. */
   addSlate: (league: string, slate: { stage?: string; cadence?: string }, follow = true) => sendJson<{ seasonId: string; name: string; episodes: number }>("/api/sports/add", "POST", { league, slate, follow }),
   /** Start one of the sport's standard games on a team's games, or on a sport's season that's here; Undo is wizardApi.undo. */
-  start: (couchId: string, body: { game: string; tell: boolean; league?: string; team?: string; games?: string[]; whole?: "season" | "meetings"; against?: string; slate?: { stage?: string; cadence?: string }; seasonId?: string; from?: number; to?: number; only?: boolean; make?: MakeAsk; at?: number; another?: boolean }) =>
+  start: (couchId: string, body: { game: string; tell: boolean; league?: string; team?: string; games?: string[]; whole?: "season" | "meetings"; against?: string; slate?: { stage?: string; cadence?: string }; seasonId?: string; from?: number; to?: number; only?: boolean; make?: MakeAsk; first?: FirstMove; at?: number; another?: boolean }) =>
     sendJson<SportStarted>(`/api/sports/start?couch=${couchId}`, "POST", body),
   /** A made call taken back by its maker while it's still open (BACKLOG 346): its game and its line in the chat, for everyone. */
   deleteCall: async (couchId: string, leagueId: string) => {

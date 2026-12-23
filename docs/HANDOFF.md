@@ -370,13 +370,38 @@ Newest first. The plan or archive section named holds the detail.
 
 ## In flight
 
+- **A sport's game on one matchup, and placing a bet** (2026-12-23, branch `matchup-page`, folder rfl-redesign, cut from release-5 at 643ae5249; the user looks at the story, https://claude.ai/artifact/CDKy4F9xo3Bbka7v5xLHFR): every kind of game on one real game has one page
+  (`src/new/sports/one-matchup.tsx`; a Pick'em somebody made keeps its own page again, the couch's quiet "Who wins" still opens the matchup's screen), bets are placed one question at a time (`src/new/show/bet-flow.tsx`, a show's and a sport's), and
+  Waivers opens on who went home and the best people free (`src/lib/game/waiver-worth.ts`). BACKLOG 703, 705, 755 to 759. **No migration; CARDS_FORMAT and the kept reads' numbers unmoved;** one new read, `GET /api/sports/matchup/record`,
+  asked only when Help me choose is opened. It joins release-5 (3a4b7ea67) with no conflicts; onto the live 4.3 alone it needs nine small joins by hand in five files (game-page, game-week, matchup/games, hero, screen). Checks: tsc clean, no new lint, 4,359 unit tests pass, `check-one-matchup.js` (new) passes; no long checks, nothing here scores a game.
+  **Next:** the user's look, and its two questions (a Pick'em's own page; "Pick a few"'s rule).
+- **Games, and Start a game's first card** (2026-12-23, branch `games-page`, folder rfl-sports-l6; in release-5, and the user looks at the story): Start a game opens on one game already made, whose first
+  move starts it from your own next episode; Send it to someone (a link to the game, on the made moment, the game's page and Manage this game); `/games`, your games in a row and the wall; every moment's points where Scoring
+  first says them. PLAN-play.md "Games, as built", design-round/first-card-shape.md, BACKLOG 710 to 719. **The release needs migration 0498** (`what_ifs`, one new table); `WHAT_IFS=off` stops the replays being made.
+  Kept read: start at 2. Walk it: `games-page-story.js`. Cost of a replay: `what-if-cost.js`. **Next:** the three things in its hand-off prompt.
+- **The whole app as two people** (2026-12-23, branch `persona-pass`, folder rfl-redesign, cut from release-5 at 457a30afe): scored and ranked in [PERSONA-PASS.md](PERSONA-PASS.md), story
+  https://claude.ai/artifact/7e5hrbdLrCcmCvqMuzigYf. Small fixes, and one that's more than small: the own-pace reveal plays every slide Replay does (`catchUpRevealMany`'s `night`). No migration; CARDS_FORMAT 37. In
+  release-5, all of it (up to 036816c3b). **Next:** the user's order for BACKLOG 700 to 709.
+- **Somebody partway through a season** (2026-12-23, the same branch over the persona pass, each part its own commits: 700 first, then 701): the yellow button is Watch Episode 8 or the move due before it, never the results
+  ([partway-spec.md](design-round/partway-spec.md); one part for it, `src/new/show/next-watch.tsx`), and the reveal has "Your night" ([your-night-spec.md](design-round/your-night-spec.md); its words `src/lib/game/your-night.ts`). No migration; CARDS_FORMAT stays
+  37 (nothing kept changed). The story: https://claude.ai/artifact/Ben6GXnpjVvfy5vnc9BjDz. Checks: tsc and lint (`src`) clean, 4,284 unit tests on a migrated copy; `check-your-night` (new), `check-own-pace`, `check-step-through`,
+  `check-strip-settle`, `check-reveal-wait`, `check-reveal-linked`, `check-reveal-first-link`, `check-new-reveal`, `check-end-slides` and `check-final-results` pass. Fail on something else: `check-reveal-asks` (as before, 681), `check-new-show`, `check-new-hub`,
+  `check-gif-reactions` (one row and a screenshot that timed out), `check-keep-up` (a saved toast) and `check-new-tour` (the copy's real Saturday Night Live). No long checks: nothing here scores a game. It's in release-5
+  (up to 036816c3b). **Next:** the user's look at its story.
 - **Release 5, joined with everything since** (2026-12-23, branch `release-5`, folder rfl-nba): the redesign's part 21, a sport's auction (291759dd8); the sports redesign's live test of two real games (8bf54aa04); and
   release-4.1, with GitHub's master, Channels, catching up, results looked up by themselves, the calls' odds and Play alone (24bafe3bd). The reveal is one story of several episodes with every kind of game's slide in it
-  (`check-run-slides.js`). What git joined by itself and wrongly is in the merges' messages and 20ff28d35. CARDS_FORMAT 36; migrations 0488, 0496 and 0497; kept reads: home, games, a game, others' games, the sports week and
+  (`check-run-slides.js`). What git joined by itself and wrongly is in the merges' messages and 20ff28d35. CARDS_FORMAT 38; migrations 0488, 0496, 0497 and 0498; kept reads: home, games, a game, others' games, the sports week and
   its schedule at 3. What 4.1 brings by itself is [RELEASE-4.1.md](RELEASE-4.1.md)'s and [RELEASE-PLAY.md](RELEASE-PLAY.md)'s.
   Then release-4.2: swiping between episodes, light mode gone, /play's two faults, a lighter package, and the last doors a live game's score reached somebody behind on it by. Both sides had mended those; this
   branch's reading at your moment (places.ts `momentsIn`) stays, with 4.2's rules on it: going behind takes back a score you'd asked for on every phone, nothing live had closed opens again (`seenTo`), and what's said of a
-  game waits too (push-events.ts `waitingOn`). Its proofs: `check-gone-behind.js`, `check-bell-waits.js`, `check-season-behind.js`, `check-picks-behind.js`.
+  game waits too (push-events.ts `waitingOn`). Its proofs, all passing with the kept cards on: `check-gone-behind.js`, `check-bell-waits.js`, `check-season-behind.js`, `check-picks-behind.js`.
+  Found on the way: a week's Pick'em lost a pick tapped soon after another (d919801f4, live too: `check-week-picks.js`), and one final buzzed somebody holding scores twice (946714ed8). And with the last joins: "Your night"
+  at the end of several episodes lost games under the reveal's buttons (b1dd6711e), and asking whether a draft's done wrote on what a page's reads share (dfcf1937c).
+  Then the persona pass (036816c3b), whose own-pace reveal plays this branch's slides, with Watch as the yellow and "Your night" after the recap (a slide too long for its phone says less over the ladder first, then
+  the ladder shows the rows that fit: reveal.tsx `Fitted`, reveal-slides.tsx `Tight` and `useRoom`); and release-4.3 (3f93a4657): the front page, a new person's first evening, and one door to your settings, so no gear on any bar
+  here either (a game's ⋯ opens with Manage this game); and games-page (7daa6a249), whose engine changes (`GhostLogic.paceJoin`, where a joiner's seat starts; game-view.ts, no move before your own start) the long
+  checks have to cover. Migration 0498 with it; kept read `start` at 2. GitHub's master as release 4.3 went live (d3961b901) is all in it. A longer game's card in Games' row goes by the clock, as a matchup's does
+  (your-row.ts), so it never leaves the moment its last game ends.
   **Next, the main session's:** the long checks, the copies of production (`reveal-copy.js` and `home-copy.js` too), the release.
 - **Release 5, merged and walked** (2026-12-22, branch `release-5`, folder rfl-nba, over release-4's cd158d11d): the redesign to part 20 (3afc867bb), the sports redesign's 65 parts (f6032cf9f) and Play's pictures
   and wall (d26ea5a32) as one. Walked at 390 x 844, the main screens at 667 too; the branches' own checks pass on it (`check-start-a-game.js` stops where it did, at Computer players' controls: 618), on a server that freezes what's shared, with the kept

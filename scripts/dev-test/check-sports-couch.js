@@ -690,16 +690,17 @@ async function browserChecks(pool, headers, couch) {
     check(lead.mine && lead.onNow, "This week: your team's live game leads, On now, as its card", lead);
     await wide("the league's page");
     await shot("6b-league-page");
-    // League art (docs/design-round/league-art-spec.md): the bar wears the band's art; its gear opens Your settings for the league,
+    // League art (docs/design-round/league-art-spec.md): the bar wears the band's art; its ⋯ › Its picture opens
     // your band as Your shows has it over the art's choices (football: Under the lights, then Arena); a tap repaints the band and
     // the bar and saves it (GET /api/me/league-art's `mine`), and the choice is put back after. The couch's pick and uploads have
     // their own check (check-league-art.js).
     const barArt = await page.getAttribute(`[data-league-bar="${FB}"]`, "data-art");
     check(barArt === "football-night-v1" && (await page.locator(`[data-league-bar="${FB}"] img`).count()) === 1, "the league's bar wears its art", barArt);
-    await page.click("[data-league-gear]");
+    await page.click("[data-league-options]");
+    await page.click('[data-options-sheet] [data-row="picture"]');
     const opened = await page.locator("[data-league-settings-band] [data-league-preview]").waitFor({ timeout: 15000 }).then(() => true, () => false);
     const choices = await page.$$eval("[data-art-choice]", (els) => els.map((e) => `${e.getAttribute("data-art-choice")}${e.getAttribute("aria-pressed") === "true" ? "*" : ""}`));
-    check(opened && page.url().includes("page=you") && choices.join() === "football-night-v1*,event-night-v1", "the gear opens Your settings: your band, then the art's choices, the one in use checked", { url: page.url(), choices });
+    check(opened && page.url().includes("page=you") && choices.join() === "football-night-v1*,event-night-v1", "the league's ⋯ › Its picture: your band, then the art's choices, the one in use checked", { url: page.url(), choices });
     await shot("6c-league-settings");
     await page.click('[data-art-choice="event-night-v1"]');
     await page.locator('[data-league-settings-band] [data-league-preview][data-art="event-night-v1"]').waitFor({ timeout: 10000 }).catch(() => {});

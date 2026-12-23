@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, Settings } from "lucide-react";
+import { ChevronDown, ChevronLeft } from "lucide-react";
 import { isBotSeat } from "./bot-seats";
 import { colourOf, pictureUrl } from "@/lib/people";
 import { BOT_FACE, faceSeed } from "@/lib/faces";
@@ -121,16 +121,27 @@ export function Wordmark() {
   );
 }
 
-/** The hub's top: the wordmark, notifications (`bell`: the hub's NotesBell), the gear (Your settings: settings Round 0's "one gear
- *  on every bar"), and you (your picture: your couch and your numbers). */
+/** You, the one door to everything about you: your picture, top right on every Home (docs/design-round/settings-one-door.md). It opens
+ *  your page, and grows into its head on the way (nav.tsx, new.css nd-me). */
+export function YouDoor({ me, round }: { me: { id: string; name: string }; round?: boolean }) {
+  return (
+    <NavLink href={paths.settings} aria-label="You: your settings and your record" data-you-door data-tour="you" className="nd-press grid size-11 flex-none place-items-center rounded-[3px]">
+      <span data-me-face className={`block ${round ? "overflow-hidden rounded-full" : ""}`}>
+        <Avatar id={me.id} name={me.name} />
+      </span>
+    </NavLink>
+  );
+}
+
+/** The hub's top: the wordmark, notifications (`bell`: the hub's NotesBell), and you. */
 /** `couch`: the couch the hub shows, named under the wordmark (settings Round 2, C25): a tap opens Your couches. None solo. */
-export function TopBar({ me, onProfile, bell, couch, onStart }: { me: { id: string; name: string }; onProfile: () => void; bell?: ReactNode; couch?: { name: string; onClick: () => void } | null; onStart?: () => void }) {
+export function TopBar({ me, bell, couch, onStart }: { me: { id: string; name: string }; bell?: ReactNode; couch?: { name: string; onClick: () => void } | null; onStart?: () => void }) {
   return (
     <header className="flex items-center justify-between px-4 pb-1 pt-[calc(14px+env(safe-area-inset-top,0px))]">
       {couch ? (
-        <div className="min-w-0">
-          {/* On a phone the wordmark steps down so the bar's Games never meets it (piece 3). */}
-          <div className="origin-left max-[419px]:scale-[0.84]">
+        <div className="mr-2 min-w-0">
+          {/* On a phone the wordmark steps down so the bar's Games never meets it (piece 3), and again on the narrowest (check-home-bar.js). */}
+          <div className="origin-left max-[419px]:scale-[0.84] max-[339px]:scale-[0.7]">
             <Wordmark />
           </div>
           {/* A place, not a headline: muted, small, its tap target the full 44 px (the hub's Up next stays the first thing seen). */}
@@ -139,14 +150,16 @@ export function TopBar({ me, onProfile, bell, couch, onStart }: { me: { id: stri
             data-hub-couch={couch.name}
             onClick={couch.onClick}
             aria-label={`${couch.name}: your couches`}
-            className="relative -mb-1 flex h-7 max-w-[210px] items-center gap-0.5 text-detail font-semibold text-muted-foreground before:absolute before:inset-x-0 before:-inset-y-2 before:content-['']"
+            className="relative -mb-1 flex h-7 max-w-[min(210px,100%)] items-center gap-0.5 text-detail font-semibold text-muted-foreground before:absolute before:inset-x-0 before:-inset-y-2 before:content-['']"
           >
             <span className="truncate">{couch.name}</span>
             <ChevronDown className="size-4 flex-none" aria-hidden />
           </button>
         </div>
       ) : (
-        <Wordmark />
+        <div className="mr-2 min-w-0 origin-left max-[374px]:scale-[0.84] max-[339px]:scale-[0.7]">
+          <Wordmark />
+        </div>
       )}
       <div className="flex flex-none items-center">
         {/* Round e3y (BACKLOG 474: "you just randomly look up at the tv and want an easy way into a casual game"): one tap from opening
@@ -158,12 +171,7 @@ export function TopBar({ me, onProfile, bell, couch, onStart }: { me: { id: stri
           </button>
         )}
         {bell}
-        <NavLink href={paths.settings} aria-label="Your settings" data-gear className="nd-press grid size-11 place-items-center rounded-[3px] hover:bg-card">
-          <Settings className="size-5" aria-hidden />
-        </NavLink>
-        <button type="button" onClick={onProfile} aria-label="Your profile" data-tour="you" className="nd-press grid size-11 place-items-center rounded-[3px]">
-          <Avatar id={me.id} name={me.name} />
-        </button>
+        <YouDoor me={me} />
       </div>
     </header>
   );

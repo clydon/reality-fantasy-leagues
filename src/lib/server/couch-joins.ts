@@ -5,6 +5,8 @@ import { askIdOf } from "@/lib/sports/game-asks";
 import type { PoolClient } from "pg";
 import StateLogic from "@/lib/game/state-logic.js";
 import { castOf } from "@/lib/game/game-view";
+import { doesLine } from "@/lib/game/does-line";
+import { resolveFaces } from "@/lib/faces";
 import type { LeagueState } from "@/lib/game/types";
 import { asItStands } from "./answer-points";
 import { isUuid, type SessionUser } from "./auth-helpers";
@@ -180,7 +182,7 @@ async function couchOfCode(code: string): Promise<{ couchId: string; from: strin
 
 export interface CouchInvite {
   code: string;
-  couch: { id: string; name: string; size: number; faces: { userId: string; name: string }[] };
+  couch: { id: string; name: string; size: number; faces: { userId: string; name: string; /** As drawn; null where theirs is a picture, which only their couches see. */ face: string | null; colour: string | null }[] };
   /** Whoever's code it is: "riley saved you a seat". */
   from: string | null;
   signedIn: boolean;
@@ -209,10 +211,11 @@ export async function couchInvite(rawCode: unknown, viewer: SessionUser | null):
   const { rows } = await pool.query("SELECT id, name FROM couches WHERE id = $1 AND deleted_at IS NULL", [found.couchId]);
   if (!rows.length) throw new HttpError(404, "No couch with that code. Check it with whoever sent it.");
   const members = (await couchMembers([found.couchId])).get(found.couchId) ?? [];
-  const list = await couchGameList(viewer, found.couchId);
+  const list = await couchGameList(viewer, found.couchId, true);
+  const faces = resolveFaces(members.map((m) => ({ id: m.userId, face: m.face })));
   return {
     code,
-    couch: { id: rows[0].id, name: rows[0].name, size: members.length, faces: members.slice(0, 6).map((m) => ({ userId: m.userId, name: m.name })) },
+    couch: { id: rows[0].id, name: rows[0].name, size: members.length, faces: members.slice(0, 6).map((m) => ({ userId: m.userId, name: m.name, face: m.picture != null ? null : (faces.get(m.userId) ?? null), colour: m.colour })) },
     from: found.from,
     signedIn: !!viewer,
     onIt: !!viewer && members.some((m) => m.userId === viewer.id),
@@ -297,6 +300,8 @@ export interface JoinGame {
   /** A sport's game: what it's on (show-space.ts Game.on; BACKLOG 305). */
   on: SportsOn | null;
   gameType: string;
+  /** What it has you do, in a line (does-line.ts): only on an invite, which somebody who's never played reads. */
+  does?: string | null;
   /** A game of public picks (docs/PLAN-sports-couch.md C1, C2): a rivalry's or a fan's call, joined by picking on its card. */
   picked?: "rivalry" | "call" | null;
   /** A question on one game (src/lib/sports/game-asks.ts: the total, a part's winner, the most): its question's id, joined by answering. */
@@ -375,7 +380,7 @@ function lateFromOf(s: LeagueState, schedule: SeasonSchedule | undefined): numbe
 }
 
 /** Every game on a couch with who may join it, in the couch's order. */
-async function couchGameList(viewer: SessionUser | null, couchId: string): Promise<JoinGame[]> {
+async function couchGameList(viewer: SessionUser | null, couchId: string, says = false): Promise<JoinGame[]> {
   // A stage of a game in stages is part of its game (joined with it, opened from its page's stages), never a game of its own on the
   // couch: lane 3 part 4's redraft listed "Cut & Redraft · Guillotine" and "· New draft" as blank rows of Home's Games sheet.
   const list = (await games(viewer?.id ?? "", { couchIds: [couchId] })).filter((g) => !g.stageOf);
@@ -430,6 +435,7 @@ async function couchGameList(viewer: SessionUser | null, couchId: string): Promi
       gameName: g.gameName,
       on: g.on,
       gameType: g.gameType,
+      ...(says ? { does: doesLine(StateLogic.gameOf(s), g.on || StateLogic.endEpisode(s) === StateLogic.startEpisode(s) ? null : "episode") } : {}),
       picked: pickedKindOfGame(StateLogic.gameOf(s), StateLogic.AnswerLogic.questions(s)),
       ask: askIdOf(StateLogic.gameOf(s)),
       seasonId: g.seasonId,
@@ -800,7 +806,9 @@ export async function joinGame(user: SessionUser, couchId: string, leagueId: str
   const catchingUp = start - 1 < latest;
   // Catching up: your league starts at the episode before your start. Live: where you are, so anything since stays for
   // your reveal, as for anyone behind.
-  const mark = catchingUp ? start - 1 : Math.min(start - 1, seasonMark === EVERYTHING ? start - 1 : seasonMark);
+  // At your own pace, further back than the game's start: where you are too. The game waits for you there: starting it at the episode before
+  // its first moved the show itself on, and named everyone who'd left in the ones between (found 2026-12-23, joining by a link).
+  const mark = catchingUp && !G.ownPace(state) ? start - 1 : Math.min(start - 1, seasonMark === EVERYTHING ? start - 1 : seasonMark);
   const from = await joinEp(game.seasonId, start);
   const text = `${name} joined ${joinedName(game)}${catchingUp ? `, catching up from ${from}` : ` from ${from}`}`;
   await withLeagueLock(

@@ -1,5 +1,6 @@
 "use client";
 
+import { SendGame } from "../couch/ready/send-it";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight } from "lucide-react";
@@ -120,6 +121,10 @@ export function WhoIsPlaying({
           </Tag>
           );
         })}
+      </div>
+      {/* Anyone else, by the game's own link: who may join is the game's Who can join, above. */}
+      <div className="mt-3">
+        <SendGame couchId={couchId} leagueId={leagueId} show={null} tone="optional" />
       </div>
       {game && (
         <div className="-mx-4">

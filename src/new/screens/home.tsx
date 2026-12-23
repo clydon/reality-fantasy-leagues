@@ -6,12 +6,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCouchHub, useCurrentCouch, useEarlyCouchReads, useHome, type Couch, type CouchHub, type Home } from "../data";
 import { openCouchSheet } from "../couch/couch-sheets";
 import { openStartGame } from "../couch/start-game";
+import { useNav } from "../nav";
+import { paths } from "../routes";
 import { Channels, ChannelsLoading, hasChannels } from "../hub/channels/channels";
 import { CouchPages, MoreOnTheCouch } from "../hub/couch-pages";
 import { GuidePage, OnTvRow } from "../hub/guide";
-import { ProfileSheet } from "../hub/profile";
-import { Feed, GetGoing, nextShow, StatusLine, UpNext } from "../hub/sections";
+import { Feed, nextShow, StatusLine, UpNext } from "../hub/sections";
 import { ChampionPlate, championOf } from "../hub/champion";
+import { NextUp } from "../hub/next-thing";
 import { SoloHub } from "../hub/solo-hub";
 import { YourSportGames } from "../hub/your-sport-games";
 import { LookProvider, usePeopleLook } from "../show/people-look";
@@ -26,7 +28,7 @@ import { Loaded } from "../ui/loaded";
 import { Btn, EmptyState } from "../ui/parts";
 
 // The hub (/home; the mock's refine.js wireHub), in its two shapes, or solo (on no couch: hub/solo-hub.tsx, step 9 part 3):
-//   grows with you: a new member's first week, or a couch with no games yet. The status line, Get the couch going
+//   grows with you: a new member's first week, or a couch with no games yet. The status line, the one next thing
 //     (a new couch), the couch's faces, Up next, your shows, the "you both watch" nudge, the guide and the streaming rail (step
 //     14), what the couch is watching (step 10: where games start), the feed, and a note of what shows up as the couch plays.
 //   focus first: the status line, the couch's faces (2026-11-01: each opens what they watch and how far they are), Up next,
@@ -57,8 +59,6 @@ export function HomeScreen() {
   useEarlyCouchReads(read, me.hub === "channels");
   const { data: hub } = useCouchHub(couch?.id ?? null);
   const asked = useSearchParams().get("hub");
-  const [profile, setProfile] = useState(false);
-  const openProfile = useCallback(() => setProfile(true), []);
   const shape = home && home.couches.length === 0 ? "solo" : asked === "grow" || asked === "focus" ? asked : asked === "new" || grows(couch, me.id) ? "grow" : "focus";
   const newCouch = asked === "new" || (asked !== "grow" && (!couch || couch.games.length === 0));
   // BACKLOG 471 (12): one colour each for the couch's people on Home, and two letters where two share one (two blues, two F's on Your
@@ -70,6 +70,7 @@ export function HomeScreen() {
   // on Home, in the address's place.
   const allGamesAsked = useSearchParams().get("page") === "break";
   const router = useRouter();
+  const nav = useNav();
   const ready = !!home;
   useEffect(() => {
     if (!allGamesAsked || !ready) return;
@@ -94,17 +95,16 @@ export function HomeScreen() {
     return (
       <div className="pb-[110px]" data-hub={home ? "channels" : undefined}>
         <LookProvider look={look}>
-          {home ? <Channels home={home} couch={couch} hub={hub} onProfile={openProfile} onNone={onNone} /> : <ChannelsLoading />}
+          {home ? <Channels home={home} couch={couch} hub={hub} onNone={onNone} /> : <ChannelsLoading />}
           <Tour home={home} hub={hub} solo={shape === "solo"} />
         </LookProvider>
-        <ProfileSheet open={profile} onOpenChange={setProfile} me={me} couch={couch} hub={hub} />
         <CouchPages home={home} couch={couch} hub={hub} />
         {home && <GuidePage home={home} couch={couch} />}
       </div>
     );
   return (
     <div className="pb-[110px]" data-hub={home ? shape : undefined}>
-      <TopBar me={me} onProfile={() => setProfile(true)} bell={<NotesBell />} couch={couch ? { name: couch.name, onClick: () => openCouchSheet({ kind: "switch" }) } : null} onStart={() => home && openStartGame({ couchId: couch?.id ?? null })} />
+      <TopBar me={me} bell={<NotesBell />} couch={couch ? { name: couch.name, onClick: () => openCouchSheet((home?.couches.length ?? 1) > 1 ? { kind: "switch" } : { kind: "details", couchId: couch.id }) } : null} onStart={() => nav.push(paths.games)} />
       {error ? (
         <EmptyState title="Couldn't load your couch" line={error.message} action={<Btn wide onClick={() => refetch()}>Try again</Btn>} />
       ) : (
@@ -125,7 +125,6 @@ export function HomeScreen() {
           </LookProvider>
         </Loaded>
       )}
-      <ProfileSheet open={profile} onOpenChange={setProfile} me={me} couch={couch} hub={hub} />
       <CouchPages home={home} couch={couch} hub={hub} />
       {home && <GuidePage home={home} couch={couch} />}
     </div>
@@ -192,8 +191,9 @@ function GrowHub({ home, couch, hub, newCouch }: { home: Home; couch: Couch | nu
   return (
     <>
       <Hero home={home} couch={couch} hub={hub} />
-      {/* A new couch's first steps, under its people (step 7's check: above, they pushed On TV and the faces out of view). */}
-      <Middle home={home} couch={couch} hub={hub} after={newCouch ? <GetGoing home={home} couch={couch} /> : undefined} />
+      {/* The one next thing while it's still filling up (hub/next-thing.tsx); three numbered steps before it. */}
+      {newCouch && <NextUp home={home} couch={couch} />}
+      <Middle home={home} couch={couch} hub={hub} />
       <Feed hub={hub} sports={home.shows.some((s) => s.show.kind === "sport")} />
       {/* Home's round: one More on the couch in every shape, its rows as their pages have something (the grow note's promises went). */}
       <MoreOnTheCouch home={home} hub={hub} />

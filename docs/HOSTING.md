@@ -59,6 +59,20 @@ Vercel paused the team for its free CPU limit on 2026-12-17 (every page 402 `DEP
   5 minutes with no active query, and an idle connection isn't one ("If there are no active queries for 5 minutes [...] your compute is
   automatically placed into an idle state", its docs, Compute lifecycle), so this shouldn't cost compute hours: compare a day's before and
   after. `[db] an idle connection closed` in the log is the pool replacing one, not a failure.
+- **Games played back for the wall** (2026-12-23, branch `games-page`, not released): the first time somebody opens Games or Start a game on a show, the server plays its season back as
+  eleven kinds of game, one at a time in a process of its own at the lowest priority: 135 MB while one plays (1 to 13 seconds of the core each), 8 seconds' rest between, so about four minutes a season for a size of couch, and
+  again after each episode when someone looks. **Measured on a machine the live one's size** (2026-12-23, `scripts/dev-test/cold-wall.js`: a built release in a
+  container on 1/3.2 of a core, 555 MB free with the app up, 16 ms to the database, the wall opened cold while Home and a show were asked for without a pause):
+  | | The Traitors 3, a couch of 3 | The Challenge 42, a couch of 3 | The Traitors 3, a couch of 6 |
+  |---|---|---|---|
+  | The first kind in, and all eleven | 56 s, 5 min 10 s | 101 s, 4 min 35 s | 49 s, 6 min 25 s |
+  | The slowest kind | Knockouts, 18 s | Picks for points, 8 s | Betting pool, 40 s |
+  | The app and a replay together, of | 535 of 865 MB | 521 of 861 MB | 621 of 887 MB |
+  | Home, before and meanwhile (the middle one; the slowest tenth) | 1.4 s, 1.5 s; 1.6 s, 2.3 s | 2.9 s, 1.6 s; this PC was busy before it began | 1.7 s, 1.6 s; 2.3 s, 2.4 s |
+
+  Nothing was stopped, no swap was used, nothing was killed for memory. The heap, the eight seconds' rest and the eleven kinds stay as they are; the longest a kind may take went
+  from 90 seconds to 180, for a core that has used up its burst (1/8 of one). What it can't say: how the real machine's burst holds. Kept in `what_ifs`, 3 to 40 KB a run, about 80 KB a season for each size of couch: 10 seasons and three sizes are 2.4 MB in Neon. `WHAT_IFS=off` in the app's settings stops it;
+  what's kept still shows. Watch the machine's memory the first evening it's live (`scripts/server/status.sh`).
 - **Pages kept on the phone** (PLAN-speed step 2, not released yet): a show's pages are kept in the browser (IndexedDB `gys-kept`, about 0.4 MB
   a show, six shows), nothing on the server but migration 0493's `user_hidden_again` (and 0496's, a sports game watched behind live): a row each time something is hidden from a person
   again, a few a season. No new read: its count rides on the signed-in layout's and the home read's.
@@ -1209,6 +1223,24 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-23 1:38 PM ET, released on the user's word (152fdc7d1, gys-152fdc7d1-x64, migrations 0488, 0496 and 0498): release 5, the redesign of every game and of sports, the Games page and one-tap starts** ([RELEASE-5.md](RELEASE-5.md)). Live 45 s after the upload began, answered 3 s after it started, no error; 97.6 MB. Every address answered from outside as before, `/about` and a page for an address that isn't there among them.
+  - **A new setting on the server, `WHAT_IFS=quiet`** (/etc/gys/app.env, put there at 1:17 PM): the Games page's replays are made only once nobody has been on the site for five minutes, since a replay made beside somebody makes their Home 1.4 s slower on a machine this size. `off` stops them, no setting makes them at once. Older releases don't read it.
+  - **What it adds to the database:** `what_ifs` (a replay a row, made again whenever it's lost, so not backed up), a nullable `season_cast.last_name`, and two small triggers on `sports_places`. Nothing polls more; the Games page asks for its replays every four seconds only while they're being made.
+  - **The hourly job on GitHub runs this code from the push after it:** it also opens a draft at its set time and reminds whoever has a twist to choose. A rollback doesn't touch it: stop it first (`gh workflow disable "Reminders and waivers"`), as RELEASE-5.md says.
+  - **After the start,** 17 of the shows' cards made again in 16.4 s, none failed.
+- **2026-12-23 11:00 AM ET, released on the user's standing word (ee28ec959, gys-ee28ec959-x64, migrations 0499 and 0501): release 4.4, the new Home finished, behind each person's own switch** ([RELEASE-4.4.md](RELEASE-4.4.md)). Answered 2 s after it started; no error since; 95.5 MB (251 unpacked).
+  - **Two small tables and one column, adding only:** `episode_notes` (a note left for a friend at an episode: a row each, up to 500 letters), `season_numbers` (a season's clear leaders at a mark somebody's at: a row each, made again whenever its results move, so not backed up) and `show_cuts` (a show's person and what's behind them, two pictures a show, kept by our own machine's run and never made on the server) with `shows.cut` saying where to put them. Nothing polls more.
+  - **The turned-down front page is out of a build** (`FRONT_PAGE` in scripts/play/build.js): "/" signed out still goes to /welcome/old, checked from outside. The file moved aside on the server in 4.3's folder doesn't matter any more, but a rollback to 4.3 brings its own copy back.
+  - **To do by the user, once:** the cut-outs' window (`.session-loop\show-cuts-prod.ps1`), which copies the pictures already made. Till then a show's name stands in front of its person, as before.
+- **2026-12-23 5:03 AM ET, released on the user's standing word (b83480449, gys-b83480449-x64, no migration): release 4.3, the new front page and a new person's first evening, settings behind your picture, and a week's Pick'em that keeps every pick** ([RELEASE-4.3.md](RELEASE-4.3.md)). Live 45 s after the upload began; no errors.
+  - **gameyourshow.com signed out** is a page of /play's own folder now (`play/front.html`, handed out by Caddy's files or the app): 92 KB, loaded in 0.3 to 0.4 s from outside, asking our server for itself and nothing else. To put the old one back in a second: `. scripts/server/target.sh; gys_ssh 'sudo mv /opt/gys/current/play/front.html /opt/gys/current/play/front.off'`.
+  - **The build fetches three cast photos** from TMDB, since the repo is public; it says so if it couldn't.
+  - **The bot's clock,** 4:14 to 4:26 AM: five older episodes looked up under 4.2's rule (Below Deck 13's 6, The Traitors 5's 11 and 12, The Traitors Australia 3's 9 and 10), 127 to 159 s each, no error. The rest of 4.1's list comes at its next calls.
+- **2026-12-23 3:32 AM ET, released on the user's standing word (270ba0cea, gys-270ba0cea-x64, no migration): release 4.2, swiping between episodes, no score reaching somebody behind on a game by any door, "couldn't tell" said of nothing in new answers, dark for everyone** ([RELEASE-4.2.md](RELEASE-4.2.md)). Live 49 s after the upload began; no errors; the app holds 223 MB.
+  - **The build is 96 MB again (254 unpacked; 4.1's was 130):** two development-only reads no longer have the whole repo traced into it (`turbopackIgnore` beside `process.cwd()`), and `build.sh` copies public/ into its folder, not beneath it.
+  - **gameyourshow.com/play** offers last weekend's games now, not the week before's (ESPN's board moves on a day before its calendar does), and no name on a card is cut. Looked at from outside at 390.
+  - **The bot's clock** asks at least every six hours and when the app tells it: 4.1's older episodes hadn't been asked for by 3:30 AM, so they're answered under the new rule. Look after 5 AM: `/api/cron/bot-research` in Caddy's log, and a new answer's `covers` has `moments`.
+  - **If it's rolled back:** 4.1's code counts new answers' couldn't-tells as noes at the next settle; nothing else to undo.
 - **Branch `watch-along-build`, 2026-12-23, not released: the watch along's talk** ([PLAN-watch-along-talk.md](PLAN-watch-along-talk.md)). No migration, no new service, nothing on a
   schedule. **Reads:** `/api/reddit/pick` when a watch along opens and once a minute (one small indexed query: a friend may add a thread); `/api/reddit/find` only while somebody's finding
   one, Reddit's answers kept a minute for everyone; an opened stretch reads its few minutes once (edge-cached 20 s). An episode's history does one query more, a count by ten

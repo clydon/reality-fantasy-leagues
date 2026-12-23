@@ -519,6 +519,7 @@ declare const StateLogic: {
     draftDone(state: LeagueState): boolean;
     /** A seat joining an exclusive own-pace game before its draft; a reason on refusal, else null. */
     paceSeat(state: LeagueState, playerId: string): string | null;
+    paceJoin(state: LeagueState, playerId: string, seen: number): number | null;
     /** A seat at your own pace in a game with teams that has none yet. */
     needsTeam(state: LeagueState, playerId: string): boolean;
     /** That seat picks its team from who was in before its start; a reason on refusal, else null. */

@@ -481,6 +481,18 @@ export async function bestComments(t: RedditThread, windows: { from: number; to:
   return rows.map((r) => ({ window: Number(r.window) - 1, id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string }));
 }
 
+/** What a thread liked most between two times (ms), as it was said: its most upvoted read once (readTop), the oldest first. For a night long
+ *  over (Channels: what Reddit said the night an episode aired). */
+export async function likedComments(t: RedditThread, from: number, to: number, most: number, base?: string): Promise<RedditComment[]> {
+  await readTop(t, base);
+  const { rows } = await pool.query(
+    `SELECT * FROM (SELECT id, extract(epoch FROM at) * 1000 AS at, score, body, url FROM reddit_comments
+        WHERE thread_id = $1 AND at >= to_timestamp($2 / 1000.0) AND at < to_timestamp($3 / 1000.0) AND score > 1 ORDER BY score DESC LIMIT $4) liked ORDER BY at`,
+    [t.id, from, to, most]
+  );
+  return rows.map((r) => ({ id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string }));
+}
+
 /**
  * A show's episode thread (Reddit for shows): a discussion or live thread naming episode `n` ("Survivor 51 | E10 | Eastern Time
  * Discussion", "The Traitors (Australia) S03E11 Discussion Thread", "Episodes 11 + 12"), not a post-episode, day-after, survey, exit

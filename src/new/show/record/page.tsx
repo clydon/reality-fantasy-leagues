@@ -36,6 +36,8 @@ import type { Lab } from "../tonight/data";
 import { useTonightLab } from "../tonight/header";
 import { T } from "../tonight/motion";
 import { useOpenWatch } from "../watch-along";
+import { WatchOrSeen } from "../next-watch";
+import { stripState } from "../strip";
 import { Foot } from "./foot";
 import { useEpisodeOn } from "./header";
 import { useArrival, useHeldOrder, useLanding } from "./landing";
@@ -471,12 +473,13 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab,
   // What's known of one still to air: that it's the last, how long until it's on, and who's set for it.
   const last = !!show.header?.episodeCount && n === show.header.episodeCount;
   const ahead = [last ? "The finale" : null, at != null && at > now ? soon(at, now) : null, progressLine(show)].filter(Boolean).join(" · ");
-  const s: { icon: typeof Eye; big: string; small: string | null; act?: { label: string; yellow?: boolean; run: () => void } } = hidden
+  // Not watched yet, however far its results are: the next one to watch, and I've seen it beside it (partway-spec.md), never a yellow Reveal.
+  const s: { icon: typeof Eye; big: string; small: string | null; act?: { label: string; yellow?: boolean; run: () => void }; watch?: { n: number; seen: () => void } } = hidden
     ? {
         icon: Eye,
-        big: row?.stage === "early" ? "Early results are in" : "Results are in",
-        small: n > first ? `Hidden until you’ve revealed Episode ${first}` : row?.stage === "early" && final ? `Hidden until you reveal · ${midLine(final)}` : "Hidden until you reveal",
-        act: { label: `Reveal Episode ${first}`, yellow: true, run: reveal },
+        big: "You haven’t seen this one",
+        small: n > first ? `Episode ${first} comes first` : row?.stage === "early" && final ? `What happened shows here once you have · ${midLine(final)}` : "What happened shows here once you have",
+        ...(ro ? { act: { label: `Reveal Episode ${first}`, run: reveal } } : { watch: { n: first, seen: reveal } }),
       }
     : row?.status === "waiting"
       ? { icon: Clock, big: "Waiting for results", small: row.airAt ? `Aired ${airedAt(Date.parse(row.airAt))}` : "It’s out", act: ro ? undefined : { label: "Get them", run: () => openEpisodeAsk(n) } }
@@ -487,7 +490,7 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab,
               icon: Eye,
               big: "You haven’t seen this one",
               small: n === mark + 1 ? "What happened shows here once you have" : `Episode ${mark + 1} comes first`,
-              act: ro || !(show.following || show.plays) ? undefined : { label: `I’ve watched Episode ${mark + 1}`, run: () => setAsking({ n: mark + 1, play: false }) },
+              watch: ro || !(show.following || show.plays) ? undefined : { n: mark + 1, seen: () => setAsking({ n: mark + 1, play: false }) },
             }
           : { icon: Clock, big: at != null ? `${show.streaming ? "Drops" : "Airs"} ${lockTime(at, now)}` : "Date to come", small: ahead || null };
   const Icon = s.icon;
@@ -504,6 +507,7 @@ const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab,
           {s.act.label}
         </Btn>
       )}
+      {s.watch && <WatchOrSeen show={show} n={s.watch.n} yellow={stripState(show)?.tone !== "due"} className="mt-5" seen={{ "data-not-seen-act": true, ...(hidden ? { "data-reveal-plate": true } : {}) }} busy={paced.busy} onSeen={s.watch.seen} />}
       {out && !ro && knownMark(show) != null && (
         <button type="button" data-where-door onClick={() => openWhere(show, openReveal)} className="nd-press type-row mt-3 flex min-h-11 items-center font-semibold text-muted-foreground underline decoration-border underline-offset-4">
           {mark ? `You’re on Episode ${mark}. Change it` : "You haven’t started. Change it"}

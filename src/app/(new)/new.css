@@ -364,7 +364,63 @@ html[data-nav="right"] .nd-dock {
   animation: nd-beat-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: calc(var(--i, 0) * 380ms + 180ms);
 }
+/* Your night (your-night.tsx; docs/design-round/your-night-spec.md): a line a game comes in, top to bottom; the places that changed turn over
+   from the old to the new, the way they went; then the big line lands on what they add up to. `--n`: how many lines. */
+@keyframes nd-yn-was {
+  to {
+    transform: translateY(calc(var(--way, -1) * 100%));
+    opacity: 0;
+  }
+}
+@keyframes nd-yn-now {
+  from {
+    transform: translateY(calc(var(--way, -1) * -100%));
+    opacity: 0;
+  }
+}
+@keyframes nd-yn-says {
+  from {
+    transform: scale(1.09);
+    opacity: 0;
+  }
+}
+@keyframes nd-yn-lift {
+  from {
+    background-color: transparent;
+  }
+}
+.nd-yn-row {
+  animation: nd-beat-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 45ms + 60ms);
+}
+.nd-yn-lift,
+.nd-yn-was,
+.nd-yn-now {
+  animation: nd-yn-now 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--n, 0) * 45ms + 360ms);
+}
+.nd-yn-lift {
+  animation-name: nd-yn-lift;
+}
+.nd-yn-was {
+  animation-name: nd-yn-was;
+}
+.nd-yn-says {
+  transform-origin: left bottom;
+  animation: nd-yn-says 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--n, 0) * 45ms + 600ms);
+}
 @media (prefers-reduced-motion: reduce) {
+  .nd-yn-row,
+  .nd-yn-lift,
+  .nd-yn-was,
+  .nd-yn-now,
+  .nd-yn-says {
+    animation: none;
+  }
+  .nd-yn-was {
+    opacity: 0;
+  }
   .nd-beat,
   .nd-beat-row,
   .nd-recap-line,
@@ -771,6 +827,93 @@ html[data-nav="right"] .nd-dock {
 @media (prefers-reduced-motion: reduce) {
   .nd-unfold {
     animation: none;
+  }
+}
+
+/* Your page (src/new/settings/, docs/design-round/settings-one-door.md). Your picture carries the move: one picture, from the hub's
+   corner into the page's head and back (nav.tsx markFace). */
+html[data-nav-me] [data-me-face] {
+  view-transition-name: nd-me;
+}
+::view-transition-group(nd-me) {
+  animation-duration: 450ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 2;
+}
+::view-transition-old(nd-me),
+::view-transition-new(nd-me) {
+  width: 100%;
+  height: 100%;
+}
+/* Its pencil comes in once the picture's there (over it, or it would sit under the picture until the last frame), and goes first. */
+html[data-nav-me] [data-edit-profile] {
+  view-transition-name: nd-me-edit;
+}
+::view-transition-group(nd-me-edit) {
+  z-index: 3;
+}
+@keyframes nd-me-edit-in {
+  from { opacity: 0; transform: scale(0.4); }
+}
+::view-transition-new(nd-me-edit) {
+  animation: nd-me-edit-in 220ms cubic-bezier(0.16, 1, 0.3, 1) 320ms backwards;
+}
+::view-transition-old(nd-me-edit) {
+  animation: none;
+  opacity: 0;
+}
+/* A value that changed: the old word out over the top, the new one up into its place. */
+@keyframes nd-swap-in {
+  from { opacity: 0; transform: translateY(70%); }
+}
+@keyframes nd-swap-out {
+  to { opacity: 0; transform: translateY(-70%); }
+}
+.nd-swap-in {
+  animation: nd-swap-in 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.nd-swap-out {
+  animation: nd-swap-out 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+/* The rows' marks: a line drawn through what's off, a scoreboard's numbers under their covers, a bell that swings as it comes back. */
+.nd-slash {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition: stroke-dashoffset 260ms cubic-bezier(0.16, 1, 0.3, 1), opacity 60ms linear;
+}
+.nd-slash[data-on] {
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+.nd-cover {
+  transform: translateY(-105%);
+  transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.nd-cover[data-on] {
+  transform: none;
+}
+@keyframes nd-swing {
+  0% { transform: rotate(0); }
+  25% { transform: rotate(14deg); }
+  55% { transform: rotate(-10deg); }
+  80% { transform: rotate(4deg); }
+}
+.nd-swing {
+  transform-origin: 12px 3px;
+  animation: nd-swing 520ms cubic-bezier(0.3, 0, 0.3, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .nd-swap-in,
+  .nd-swing {
+    animation: none;
+  }
+  .nd-swap-out {
+    display: none;
+  }
+  .nd-slash,
+  .nd-cover {
+    transition: none;
   }
 }
 
@@ -1461,4 +1604,26 @@ h2.type-caption,
 .pt-tab-out { transform-origin: bottom center; animation: pt-tab-out 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
 @media (prefers-reduced-motion: reduce) {
   .pt-tab-out { animation: none; }
+}
+
+/* Start a game's first view: another card dealt in the last one's place, and the game just made: a face taking its place. */
+@keyframes nd-dealt {
+  from { transform: translateX(36px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.nd-dealt { animation: nd-dealt 260ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes nd-made-in {
+  from { transform: translateY(10px) scale(0.86); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.nd-made-in { animation: nd-made-in 320ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+/* A friend's in: their face drops into its place and settles. */
+@keyframes nd-arrived {
+  from { transform: translateY(-22px) rotate(-6deg); opacity: 0; }
+  60% { transform: translateY(2px) rotate(1deg); opacity: 1; }
+  to { transform: none; opacity: 1; }
+}
+.nd-arrived { animation: nd-arrived 420ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .nd-dealt, .nd-made-in, .nd-arrived { animation: none; }
 }

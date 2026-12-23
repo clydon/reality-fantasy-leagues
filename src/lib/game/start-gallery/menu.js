@@ -127,21 +127,94 @@ const wayName = (id) => {
 const TILE_LINES = {
   fantasy: 'Set a lineup each week',
   h2h: 'Vs a friend each week',
-  outlast: 'Cheer them to last',
-  bestball: 'No lineups to set',
+  outlast: 'See who lasts',
+  bestball: 'No lineup to set',
   cap: 'A team on a budget',
   hat: 'Dealt at random',
   pool: 'Pick 1 who stays',
   sheet: 'A few guesses a week',
   confidence: 'Rank who goes home',
   bank: 'Bet on your guesses',
-  host: 'Take turns asking',
+  host: 'You ask',
   seasonpred: 'Guess who wins it all',
   coop: 'All of you vs the show',
   traitors: '2 of you are traitors',
 };
 
 const tileOf = (id) => (TILES.includes(id) ? id : FOLDS[id] ? FOLDS[id].into : null);
+
+/**
+ * Every kind there is, each in one group, once, by what a person would say they want to do (docs/design-round/start-range-shape.md; the
+ * user, 2026-12-23: "the user doesn't have a glance of what's possible"). In each, the ones to reach for first lead; a group's number
+ * counts every kind of it that plays here, a tile's folded ways (FOLDS) among them.
+ */
+const KIND_GROUPS = [
+  { id: 'team', name: 'Pick a team', kinds: ['outlast', 'fantasy', 'cap', 'bestball', 'hat', 'auction', 'market', 'race', 'spread', 'reverse', 'bounty', 'onemoment', 'keeper'] },
+  { id: 'each', name: 'Each episode', kinds: ['pool', 'sheet', 'picks', 'lives', 'confidence', 'overunder', 'majority', 'norepeat', 'objectives', 'calls', 'beatbot', 'solo', 'host'] },
+  { id: 'bets', name: 'Bets', kinds: ['bank', 'double', 'pot', 'jackpot', 'props', 'parlay'] },
+  { id: 'season', name: 'Guess the season', kinds: ['seasonpred', 'most', 'bootorder', 'pairs', 'seal', 'split', 'callearly'] },
+  { id: 'twist', name: 'With a twist', kinds: ['h2h', 'guillotine', 'traitors', 'coop', 'teams', 'h2hpicks', 'twovone', 'minis', 'halves', 'redraft', 'twoshows'] },
+];
+
+/** The groups with the kinds that can be started here (they play, or play with computer players to make up the count). */
+function kindGroups({ bases, state }) {
+  const byId = new Map(bases.map((b) => [b.id, b]));
+  return KIND_GROUPS.map((g) => ({ id: g.id, name: g.name, bases: g.kinds.filter((id) => byId.has(id) && ['plays', 'small'].includes(state(id))).map((id) => byId.get(id)) })).filter((g) => g.bases.length);
+}
+
+/** A kind's one plain line wherever it's drawn small: whole on one line under its picture. */
+const KIND_LINES = {
+  outlast: 'See who lasts',
+  fantasy: 'Set a lineup',
+  cap: 'Stay on a budget',
+  bestball: 'No lineup to set',
+  hat: 'Dealt at random',
+  auction: 'Bid for people',
+  market: 'Trade people',
+  race: 'First to 50 wins',
+  spread: 'One a side',
+  reverse: 'First out scores',
+  bounty: 'Vote theirs out',
+  onemoment: 'One thing scores',
+  keeper: 'Keep your people',
+  pool: 'Pick 1 who stays',
+  sheet: 'A few questions',
+  picks: 'Get their points',
+  lives: 'Two misses: out',
+  confidence: 'Rank who goes',
+  overunder: 'Higher or lower?',
+  majority: 'Read each other',
+  norepeat: 'Never one twice',
+  objectives: 'Hit the goals',
+  calls: 'You all decide',
+  beatbot: 'Outguess it',
+  solo: 'Just you',
+  host: 'You ask',
+  bank: 'Bet on guesses',
+  double: 'Risk your points',
+  pot: 'Right ones share',
+  jackpot: 'It keeps growing',
+  props: 'New bets often',
+  parlay: 'Both right: ×3',
+  seasonpred: 'Who wins it all?',
+  most: 'Name one person',
+  bootorder: 'Who goes when',
+  pairs: 'Who outlasts?',
+  seal: 'Sooner pays more',
+  split: 'How many votes?',
+  callearly: 'Before the end',
+  h2h: 'You vs a friend',
+  guillotine: 'Lowest is out',
+  traitors: 'Two have secrets',
+  coop: 'All vs the show',
+  teams: 'Split into sides',
+  h2hpicks: 'Pick vs pick',
+  twovone: 'Two against one',
+  minis: 'A new game often',
+  halves: 'New team halfway',
+  redraft: 'Pick again later',
+  twoshows: 'Both count',
+};
 
 /** A sport's chips, by how long a game runs (its `len` in sports.json): one game, this week, or the season. */
 const SPORT_CHIPS = [
@@ -225,4 +298,4 @@ function everyCount({ bases, state }) {
   return bases.filter((b) => ['plays', 'small', 'needs', 'coming'].includes(state(b.id))).length;
 }
 
-module.exports = { SHOW_CHIPS, SPORT_CHIPS, NOW, TILE_GROUPS, TILES, TILE_LINES, FOLDS, MOVED, wayName, tileBase, tileGroups, foldsOf, tileOf, chipBases, chipsFor, everyKind, everyCount };
+module.exports = { KIND_GROUPS, KIND_LINES, kindGroups, SHOW_CHIPS, SPORT_CHIPS, NOW, TILE_GROUPS, TILES, TILE_LINES, FOLDS, MOVED, wayName, tileBase, tileGroups, foldsOf, tileOf, chipBases, chipsFor, everyKind, everyCount };

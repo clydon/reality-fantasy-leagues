@@ -41,6 +41,8 @@ export interface Base {
   ref: string;
   coming?: string;
   needs?: string;
+  /** Why it isn't offered: the engine plays it and the app has no screen for its next move yet (no-screen.js). */
+  noScreen?: string;
   from?: string;
   moment?: boolean;
   spec: Spec | null;

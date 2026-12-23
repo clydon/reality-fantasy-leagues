@@ -3,9 +3,10 @@
 // through Episode 5, Episode 6 in three days):
 //   1. Results in: alex is set back to Episode 4. Tonight says Episode 5's results are in (Seen it?), with the
 //      replacements that wait on them; the Episodes tab opens on Episode 4 (who went home, your games that night), and
-//      Episode 5's box on its strip has a page that says "Results are in" and Reveal, and nothing that happened; Games
-//      stands at Episode 4, its bar with Reveal.
-//   2. The reveal, from Episode 5's page: Reveal plays the beats (opener, who went home, then a slide a game with its own table moving),
+//      Episode 5's box on its strip has a page that says it isn't seen yet, Watch Episode 5 and I've seen it, and nothing
+//      that happened; Games stands at Episode 4, its bar with Watch Ep 5.
+//   2. The reveal, from Episode 5's page: I've seen it asks, then plays the beats (opener, who went home, Your night with a line a game, each opening
+//      that game's slide, then the slides with something of their own, their tables moving),
 //      and moves alex to Episode 5 in every league of theirs on the season (the other couch's too) and in
 //      show_follows, with one chat line per chat; Share your night leaves out who went home until switched on, posts
 //      to the couch, and saves the card as an image; back, the tab is on Episode 5, and Tonight has its recap.
@@ -28,7 +29,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
-const { open } = require("./browser");
+const { open, tapStage } = require("./browser");
 const fixture = require("./new-fixture");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
@@ -107,24 +108,42 @@ function check(ok, what, detail = "") {
     };
     const text = async (sel) => ((await page.locator(sel).first().textContent().catch(() => "")) || "").replace(/\s+/g, " ");
     const reveal = page.locator("[role=dialog][aria-label='The reveal']");
-    /** Taps through the beats to the last, screenshotting each; returns the beats seen. */
+    /** Taps through the beats to the last, screenshotting each; returns the beats seen. On Your night each line is opened too, and back (a game
+     *  whose slide would only say its line again is left out of the tap through), so beatText has every game's slide. */
     const beatText = {};
     const ladders = {};
     const playBeats = async (name) => {
+      for (const k of Object.keys(beatText)) delete beatText[k];
+      const stage = reveal.locator("[data-stage]");
+      // A game's slide is keyed by its league: named here by which of the couch's three it is.
+      const read = async () => {
+        const key = await reveal.locator("[data-beat]").getAttribute("data-beat");
+        const beat = Object.keys(L).find((k) => key === `slide-${L[k]}`) ?? key;
+        beatText[beat] = await text("[data-beat]");
+        if (beat !== key) ladders[beat] = await reveal.locator("[data-beat] [data-reveal-ladder]").getAttribute("data-reveal-ladder").catch(() => null);
+        return beat;
+      };
       const beats = [];
       await reveal.locator("[data-beat]").first().waitFor({ timeout: 20_000 });
       for (let k = 0; k < 10; k++) {
         await page.waitForTimeout(900);
-        // A game's slide is keyed by its league: named here by which of the couch's three it is.
-        const key = await reveal.locator("[data-beat]").getAttribute("data-beat");
-        const beat = Object.keys(L).find((k) => key === `slide-${L[k]}`) ?? key;
+        const beat = await read();
         beats.push(beat);
-        beatText[beat] = await text("[data-beat]");
-        if (beat !== key) ladders[beat] = await reveal.locator("[data-beat] [data-reveal-ladder]").getAttribute("data-reveal-ladder").catch(() => null);
         check(/Episode 5/i.test(await text("[data-reveal-head]")), `${name} ${k}: the head says it's Episode 5's`, await text("[data-reveal-head]"));
         await shot(`${name}-${k}-${beat}`);
         if ((await reveal.getByRole("button", { name: /^Back to / }).count()) && (await reveal.getByRole("button", { name: /^Back to / }).isVisible())) break;
-        await reveal.locator("[data-stage]").click();
+        if (beat === "yours")
+          for (const id of await reveal.locator("[data-night-line]").evaluateAll((els) => els.map((e) => e.dataset.nightLine))) {
+            await reveal.locator(`[data-night-line="${id}"]`).click();
+            const opened = await reveal.locator(`[data-beat="slide-${id}"]`).waitFor({ timeout: 5000 }).then(() => true, () => false);
+            await page.waitForTimeout(700);
+            const at = await read();
+            check(opened, `${name}: Your night's line opens its game's slide (${at})`, id);
+            await tapStage(stage, 0.1);
+            await reveal.locator('[data-beat="yours"]').waitFor({ timeout: 5000 }).catch(() => {});
+            await page.waitForTimeout(700);
+          }
+        await tapStage(stage);
       }
       return beats;
     };
@@ -138,6 +157,10 @@ function check(ok, what, detail = "") {
     await go("tonight");
     const seenIt = page.locator("[data-seen-it='5'][data-seen-it-kind='results']");
     check((await seenIt.isVisible()) && /Ep 5.s results are in/.test(await text("[data-seen-it='5']")), "Tonight: Episode 5's results are in", await text("[data-seen-it='5']"));
+    check(await page.evaluate(() => {
+      const [watch, ask] = [document.querySelector("[data-start-go='5']"), document.querySelector("[data-seen-it='5']")];
+      return !!watch && !!ask && !!(watch.compareDocumentPosition(ask) & Node.DOCUMENT_POSITION_FOLLOWING);
+    }), "Watch Episode 5 comes first, the question under it");
     // The answer is about you (the user, 2026-12-22: "I know that episode 8 is out"): how many to watch, and when the one there is aired.
     check(/One to watch/i.test(await text("[data-a2-answer]")) && /Aired /.test(await text("[data-a2-answer]")) && /Watched Ep 4/.test(await text("[data-a2-answer]")) && !/is out/i.test(await text("[data-a2-answer]")), "the answer: one to watch, and when it aired", await text("[data-a2-answer]"));
     check((await page.locator("[data-tab=tonight] button.bg-chyron").count()) <= 1, "never two yellows", `${await page.locator("[data-tab=tonight] button.bg-chyron").count()}`);
@@ -162,24 +185,24 @@ function check(ok, what, detail = "") {
     await page.locator('[data-strip-ep="5"]').click();
     await page.locator('[data-not-seen="hidden"]').waitFor({ timeout: 10_000 });
     const page5 = await text("[data-tab=episodes]");
-    check(/Results are in/i.test(page5) && /Reveal Episode 5/.test(await text("[data-not-seen-act][data-reveal-plate]")), "Episode 5's page: results are in, and Reveal", page5.slice(0, 160));
+    check(/You haven.t seen this one/i.test(page5) && /Watch Episode 5/.test(await text("[data-not-seen] [data-watch-next='5']")) && /I.ve seen it/.test(await text("[data-not-seen-act][data-reveal-plate]")), "Episode 5's page: not seen yet, Watch Episode 5 and I've seen it", page5.slice(0, 160));
     check(!/\bout\b|voted out/i.test(page5) && /Carter/.test(await text("[data-still-in]")), "nothing on it says who left: Carter's still among who's in it");
     await fits("Episodes, results in");
     await shot("1-episodes-results-in");
 
     await go("games");
-    check(/at Ep 4/.test(await text("[data-tab=games]")) && (await page.locator("[data-progress-reveal='5']").isVisible()), "Games: at Ep 4, Reveal Ep 5 in its bar", (await text("[data-tab=games]")).slice(0, 80));
+    check(/at Ep 4/.test(await text("[data-tab=games]")) && (await page.locator("[data-progress-next-watch='5']").isVisible()) && (await page.locator("[data-progress-reveal]").count()) === 0, "Games: at Ep 4, Watch Ep 5 in its bar", (await text("[data-tab=games]")).slice(0, 80));
     await shot("1-games-as-of");
 
     // ---- 2. the reveal ----
     await go("episodes");
-    // Episode 5's own page: Reveal, then Yes, show me.
+    // Episode 5's own page: I've seen it, then Yes, show me.
     await page.locator('[data-strip-ep="5"]').click();
     await page.locator("[data-not-seen-act][data-reveal-plate]").click();
     await page.locator("[data-watched-yes]").click();
     await page.waitForURL(/\?page=reveal/);
     const beats = await playBeats("2-beat");
-    check(beats[0] === "open" && beats[1] === "out" && beats.length === 5 && ["lineup", "outlast", "pool"].every((k) => beats.includes(k)), "the beats: opener, who went home, then a slide for each of your games", beats.join(" > "));
+    check(beats[0] === "open" && beats[1] === "out" && beats.indexOf("yours") > 1 && beats.length > beats.indexOf("yours") + 1 && ["lineup", "outlast", "pool"].every((k) => beatText[k]), "the beats: opener, who went home, your night, and a slide for each of your games", `${beats.join(" > ")} | ${Object.keys(beatText).join()}`);
     await page.waitForTimeout(800);
     check((await reveal.locator("[data-reveal-ladder=after]").count()) === 1, "a slide's table moves to after the episode");
     const after = await marks("alex");
@@ -204,8 +227,12 @@ function check(ok, what, detail = "") {
     check(shared.length === 1 && shared[0].type === "image/png" && shared[0].size > 20_000, "Share image hands the phone's share sheet the card as a PNG", JSON.stringify(shared));
     await sheet.getByRole("switch").click();
     await sheet.getByRole("button", { name: "Post to the couch" }).click();
-    await page.waitForTimeout(1200);
-    const posts = await chatLines("message");
+    // (There once the server has it: a busy machine takes longer than a moment.)
+    let posts = [];
+    for (let i = 0; i < 20 && !posts.length; i++) {
+      await page.waitForTimeout(600);
+      posts = await chatLines("message");
+    }
     check(posts.length === 1 && !/Carter/.test(posts[0].text) && /Episode 5/.test(posts[0].text), "Post to the couch: one message, no spoiler", JSON.stringify(posts.map((p) => p.text)));
     await backFromReveal();
     check(!page.url().includes("page=reveal"), "Back closes the reveal");
@@ -226,12 +253,12 @@ function check(ok, what, detail = "") {
     await shot("3-tonight-early");
     await page.goto(`${BASE}/show/${sid}/episodes?page=ep5`, { waitUntil: "networkidle" });
     await page.locator('[data-not-seen="hidden"]').waitFor({ timeout: 20_000 });
-    check(/Early results are in/i.test(await text("[data-not-seen]")), "and Episode 5's page: Early results are in", await text("[data-not-seen]"));
+    check(/You haven.t seen this one/i.test(await text("[data-not-seen]")), "and Episode 5's page: not seen yet", await text("[data-not-seen]"));
     await shot("3-episodes-early");
     await go("tonight");
     await page.locator("[data-seen-it='5'] [data-seen-it-yes]").click();
     const early = await playBeats("3-beat");
-    const lineupBeat = early.includes("lineup");
+    const lineupBeat = early.includes("yours") && !!beatText.lineup;
     check(lineupBeat, "the early reveal still shows your lineup");
     check(/so far|to come/i.test(beatText.lineup || ""), "and says its points are only so far", beatText.lineup);
     check(/5\s*in a row/.test(beatText.pool || ""), "early: the pool's run moves, not the lineup's", beatText.pool);

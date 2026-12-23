@@ -12,7 +12,6 @@ import { TourHost } from "@/components/tour/tour-host";
 import { DemoBar } from "@/components/demo-bar";
 import { Sidebar } from "@/components/sidebar";
 import { LoginScreen } from "@/components/login-screen";
-import { LandingPage } from "@/components/landing/landing-page";
 import { PendingApprovalScreen } from "@/components/pending-approval-screen";
 import { MobileNav } from "@/components/mobile-nav/mobile-nav";
 import { ReportModal } from "@/components/report-modal";
@@ -36,10 +35,6 @@ import { useRecordNavTrail } from "@/lib/nav-trail";
 import { isNewDesignRoute } from "@/new/routes";
 
 type Status = "checking" | "idle" | "loading";
-
-// Password recovery bypasses this gate entirely: both are reached from an emailed link with no
-// session, and neither has anything to do with a league.
-const BARE_ROUTES = ["/forgot-password", "/reset-password"];
 
 // Routes that mean something without a league loaded, so the zero-leagues case below leaves them
 // alone instead of substituting the Dashboard: the Dashboard itself, the admin pages a leagueless
@@ -259,15 +254,10 @@ export function AuthGate({ children, hasSession }: { children: ReactNode; hasSes
     return <BootOverlay />;
   }
 
-  // Forgot / reset password bring their own full-screen layout (auth/front-door.tsx).
-  if (BARE_ROUTES.includes(pathname)) {
-    return children;
-  }
-
-  // No session cookie at "/": the landing page, from the very first (server) render, so neither a
-  // first-time visitor nor a crawler waits on the boot overlay. Also where signing out lands.
+  // Nobody's signed in at "/" after all: a session that ran out, or just signed out. Without the cookie "/" is the front page before
+  // any of this loads (next.config.ts), so this is the way there for a phone that still had one.
   if (pathname === LANDING && !entered && (status !== "checking" || !hasSession) && !loadingLeague) {
-    return <LandingPage onTour={handleSkip} />;
+    return <ToFrontPage />;
   }
 
   // One loading screen for both "we don't know who you are yet" and "a league is on its way".
@@ -400,4 +390,10 @@ export function AuthGate({ children, hasSession }: { children: ReactNode; hasSes
       </div>
     </>
   );
+}
+
+/** To gameyourshow.com's front page (src/lib/server/front.ts): a file of its own, so a full load. */
+function ToFrontPage() {
+  useEffect(() => window.location.replace("/welcome"), []);
+  return <BootOverlay />;
 }

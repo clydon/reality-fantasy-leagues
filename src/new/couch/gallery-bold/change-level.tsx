@@ -205,7 +205,7 @@ function Ways({ items, value, onPick, label, data }: { items: { id: string; name
 // ---------- how you win ----------
 
 const WIN_ORDER = ["total", "matchups", "race", "standing", "knockouts", "weeks", "coop", "worth", "streak", "categories", "roto"];
-const WIN_LINE: Record<string, string> = { total: "The highest total", matchups: "You vs one of the couch each week", race: "The first to the target wins", standing: "A wrong pick costs a life", knockouts: "The lowest score is out", weeks: "Each week's top score wins it", coop: "All of you against the show", worth: "Cash plus your team's value", streak: "The longest run of right picks" };
+const WIN_LINE: Record<string, string> = { total: "The highest total", matchups: "You vs one of the couch each week", race: "The first to the target wins", standing: "A wrong pick costs a life", knockouts: "The lowest score is out", weeks: "Each week's top score wins it", coop: "All of you on one side, sharing lives", worth: "Cash plus your team's value", streak: "The longest run of right picks" };
 
 /** How you win (d-win): every way as a small picture of how it ends, in one panel; the chosen way's picture and values under it. */
 function WinPart({ states, spec, onPick, onSet }: { states: ChangeState[]; spec: Spec; onPick: (c: ChangeState) => void; onSet: (c: ChangeState, id: string, v: unknown) => void }) {
@@ -280,6 +280,8 @@ export interface LevelProps {
   stage: { at: number | null; name: string | null };
   /** How you get them's own top (the draft's ways), drawn by the level's caller. */
   top?: ReactNode;
+  /** After the level's settings, before its changes (Scoring's moments and their points). */
+  after?: ReactNode;
 }
 
 /** A part's level (B3): How you win's tiles; Who's playing's and Over the season's ways; every other row's changes as toggle rows. */
@@ -350,6 +352,7 @@ export function ChangeLevel(p: LevelProps) {
           </div>
         </section>
       ))}
+      {p.after}
       {groups
         .filter((g) => g.list.length)
         .map((g, i) => (

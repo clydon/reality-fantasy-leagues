@@ -85,6 +85,8 @@ export async function joinLeague(
       return { league: { id: league.id, name: league.name }, reclaimed: false, shared: true };
     }
     let playerId: string;
+    // Where a seat in a game made on an aired episode starts, kept as its mark in the game too (null: any other game's).
+    let mark: number | null = null;
     if (seat) {
       // Taking over a seat (an invite that hands one over): they become that player, team, points and
       // history included, under their own name. A computer player stops playing it.
@@ -100,6 +102,11 @@ export async function joinLeague(
       // A game in stages has nobody out of it (its stages' knockouts are theirs): no walk to read.
       const someoneOut = StateLogic.StageLogic.on(state) ? false : StateLogic.GhostLogic.someoneOut((await asItStands(league.id, state)).state);
       playerId = StateLogic.addPlayer(state, personName(user), { someoneOut }).id;
+      if (StateLogic.GhostLogic.ownPace(state)) {
+        const { seasonId } = await leagueSeason(league.id);
+        const seen = seasonId ? await seenThrough(user.id, seasonId, client) : 0;
+        mark = StateLogic.GhostLogic.paceJoin(state, playerId, seen === EVERYTHING ? 0 : seen);
+      }
     }
 
     // Head to head: when the seat joins the schedule, kept on this write as on every other (db.ts withLeagueLock: MatchupLogic.settle).
@@ -109,8 +116,8 @@ export async function joinLeague(
     await client.query("UPDATE leagues SET state=$1, updated_at=now() WHERE id=$2", [JSON.stringify(state), league.id]);
     // "How this league works" opens once for someone new to it; reclaiming your own old seat isn't.
     await client.query(
-      "INSERT INTO league_memberships (league_id, user_id, player_id, role, explainer_seen_at) VALUES ($1,$2,$3,'member',$4)",
-      [league.id, user.id, playerId, disabledOwn ? new Date() : null]
+      "INSERT INTO league_memberships (league_id, user_id, player_id, role, explainer_seen_at, results_seen_through) VALUES ($1,$2,$3,'member',$4,$5)",
+      [league.id, user.id, playerId, disabledOwn ? new Date() : null, mark]
     );
     if (afterJoin) await afterJoin(client);
     await client.query("COMMIT");

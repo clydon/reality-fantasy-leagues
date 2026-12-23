@@ -402,7 +402,8 @@ export function VoteBoard({ moments, ctx, onOpen }: { moments: Moment[]; ctx: Ct
     <div data-votes className="rounded-[4px] bg-card px-3.5">
       {parts.map((p, at) => (
         <section key={p.head} className={at ? "border-t border-border" : ""}>
-          <h3 className="type-label pt-3 text-muted-foreground">{p.head}</h3>
+          {/* "Who got votes" over a line that says who didn't: said only when somebody named did. */}
+          {!p.rows.every((x) => /\b(no|zero) votes/i.test(voteWords(x))) && <h3 className="type-label pt-3 text-muted-foreground">{p.head}</h3>}
           {p.rows.map((mo, i) => {
         const names = mo.units.flatMap((u) => u.people);
         const each = worthOf(mo, ctx.night, ctx.facts);

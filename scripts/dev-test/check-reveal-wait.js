@@ -11,9 +11,9 @@
 //      is kept awake (navigator.wakeLock.request, stubbed and counted);
 //   3. no gap: every frame shows the ask or a reveal card ([data-beat]); never the page bare, never the reveal's loading frame (its
 //      "Episode N" pulse); the first card the moment the ask goes.
-// Paths (--path): pace (the default; the user's: own-pace games, pace-night-fixture.js, casey, Tonight's "Reveal Ep 4" -> "Watched all of
-// Episode 4?"), airing (game-types-world.js mid --held, alex one behind, Tonight's "Reveal Ep 5" -> the airing reveal's ask, played by
-// the reveal screen) and steps (game-types-world.js mid, sam two behind: Tonight's "Seen Ep 4" -> the one-at-a-time guard, step-through.tsx
+// Paths (--path): pace (the default; the user's: own-pace games, pace-night-fixture.js, casey, Tonight's "I've seen it" -> "Watched all of
+// Episode 4?"), airing (game-types-world.js mid --held, alex one behind, Tonight's "Seen it, show me" -> the airing reveal, played by
+// the reveal screen) and steps (game-types-world.js mid, sam two behind: Tonight's "I've seen it" -> the one-at-a-time guard, step-through.tsx
 // StepGuard, its "Yes, Ep 4"). On today's master: no motion, the ask closes before the cards (the page live under the thumb for the reads'
 // seconds), and the airing reveal and the guard open on the reveal's loading frame: 2 and 3 fail.
 //
@@ -47,7 +47,7 @@ const ok = (cond, what) => {
 const frame = (p) =>
   p.evaluate(() => {
     const vis = (el) => !!el && el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) && el.getBoundingClientRect().height > 0;
-    // An ask in a sheet first (the guard opens over the card whose "Seen Ep 4" opened it).
+    // An ask in a sheet first (the guard opens over the way in whose "I've seen it" opened it).
     const all = [...document.querySelectorAll("[data-reveal-yes],[data-pace-reveal-anyway],[data-seen-it-yes]")].filter(vis);
     const yes = all.find((el) => el.closest('[role="dialog"]')) || all[0] || null;
     const dialog = yes?.closest('[role="dialog"]') || null;
@@ -120,8 +120,8 @@ async function main() {
   const openAsk = async () => {
     await p.goto(BASE + w.tonight, { waitUntil: "load" });
     if (PATH === "steps") {
-      // Two behind: "Seen Ep 4" (the card's, or the control's Yes) opens the guard, whose "Yes, Ep 4" is the reveal's.
-      const seen = p.locator("[data-seen-it-yes]:visible, [data-ask-yes]:visible, [data-step-seen]:visible").first();
+      // Two behind: the way in's "I've seen it" opens the guard, whose "Yes, Ep 4" is the reveal's.
+      const seen = p.locator("[data-start-seen]:visible, [data-seen-it-yes]:visible").first();
       await seen.waitFor({ timeout: 25000 });
       await p.waitForTimeout(1200);
       await seen.click();
@@ -129,13 +129,13 @@ async function main() {
       await p.waitForTimeout(500);
       return;
     }
-    // The airing reveal is asked on Tonight's card itself ("Seen it, show me"); the control's Reveal opens its ask otherwise.
+    // The airing reveal is asked on Tonight's card itself ("Seen it, show me"); the control's I've seen it opens its ask otherwise.
     const control = p.locator("[data-seen-it-yes]:visible, [data-progress-pace]:visible, [data-progress-reveal]:visible").first();
     await control.waitFor({ timeout: 25000 });
     await p.waitForTimeout(1200);
     if (await p.locator("[data-seen-it-yes]:visible").count()) return;
     await control.click();
-    // An own-pace ask with a move undone first asks whether you've started it; either ask's Yes is the reveal's.
+    // An own-pace ask with a move undone says it isn't in; either ask's Yes is the reveal's.
     await p.locator("[data-reveal-yes]:visible, [data-pace-reveal-anyway]:visible").first().waitFor({ timeout: 8000 });
     await p.waitForTimeout(500);
   };
@@ -161,9 +161,9 @@ async function main() {
     writes = 0;
     const behind = await p
       .evaluate(() => {
-        const el = [...document.querySelectorAll("main button, main a")].find((b) => /^Watch along/i.test((b.textContent || "").trim()) && b.getBoundingClientRect().height > 0);
+        const el = [...document.querySelectorAll("main button, main a")].find((b) => /^Watch (along|Episode)/i.test((b.textContent || "").trim()) && b.getBoundingClientRect().height > 0);
         const r = (el || document.querySelector("nav a"))?.getBoundingClientRect();
-        return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2, what: el ? "Watch along" : "the tab bar" } : null;
+        return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2, what: el ? "the way in to watch" : "the tab bar" } : null;
       })
       .catch(() => null);
     const url0 = p.url();

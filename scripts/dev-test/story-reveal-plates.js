@@ -26,7 +26,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
-const { open } = require("./browser");
+const { open, tapStage } = require("./browser");
 const { overlapsIn } = require("./overlaps");
 const fx = require("./new-fixture");
 
@@ -162,7 +162,7 @@ function shape(st, s, kind) {
             }
             break;
           }
-          await reveal.locator("[data-stage]").click();
+          await tapStage(reveal.locator("[data-stage]"));
           await page.waitForTimeout(80);
         }
         if (b.errors?.length) console.log(`ERRORS ${name}: ${b.errors.join(" | ")}`);

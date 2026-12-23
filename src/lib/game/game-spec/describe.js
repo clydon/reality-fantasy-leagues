@@ -320,7 +320,9 @@ function changedPoints(points, own, moments) {
   if (!isObj(points)) return 0;
   if (!moments) return null;
   const def = new Map(moments.filter((m) => !m.off).map((m) => [m.id, isObj(m.defaultPoints) ? m.defaultPoints[own === 'shared' ? 'shared' : 'exclusive'] || 0 : m.defaultPoints || 0]));
-  return Object.entries(points).filter(([id, p]) => def.has(id) && def.get(id) !== p).length;
+  // One only the couch can say, held at 0 so the game plays (start-gallery's fitCouchWord), is nobody's change.
+  const couch = new Set(moments.filter((m) => m.answeredBy === 'league').map((m) => m.id));
+  return Object.entries(points).filter(([id, p]) => def.has(id) && def.get(id) !== p && !(p === 0 && couch.has(id))).length;
 }
 
 /** Whether the spec takes away every point the rulebook would cost (each moment worth less than 0 now 0 or more, none made

@@ -50,9 +50,10 @@ export function usePracticeReveal(): PracticeReveal {
   );
 }
 
-/** Home with that show's results waiting: its final results in for the episode the replay plays. */
+/** Home with that show's results waiting: its final results in for the episode the replay plays, the one out they haven't seen (further
+ *  behind, Home says the one to watch, not that results are in). */
 export function withPracticeReveal(home: Home, r: NonNullable<PracticeReveal>): Home {
-  return { ...home, shows: home.shows.map((s) => (s.seasonId === r.seasonId ? { ...s, results: { reveal: { episode: r.episode, stage: "final", finalAt: null }, final: null } } : s)) };
+  return { ...home, shows: home.shows.map((s) => (s.seasonId === r.seasonId ? { ...s, seenThrough: r.episode - 1, latestAired: r.episode, results: { reveal: { episode: r.episode, stage: "final", finalAt: null }, final: null } } : s)) };
 }
 
 /** The guide's week: from a day and a bit back to eight days on (server/guide.ts weekOf). */

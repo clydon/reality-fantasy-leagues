@@ -229,6 +229,8 @@ export async function startSport(
     late: onNow || restWeek || undefined,
     // BACKLOG 344: the couch's same game opens instead of a second, unless this asks for another.
     another: body.another,
+    // The maker's own pick, made with it (first-move.ts), as a show's start takes it.
+    first: body.first,
     at: body.at,
   }, now, { providers: opts.providers });
   // A call (step 5): its line in the game's chat, a card everyone answers, once Start's Undo has passed and the call's still there.

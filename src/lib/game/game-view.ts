@@ -648,8 +648,11 @@ export function gameView(game: GameRefIn, full: LeagueState, playerId: string | 
   const drafting = draftingNow(full);
   // A seat catching up at its own pace reads its week's games from the whole game (its copy stops at what it has seen), shown and never
   // locked: the week stays open until it shows the results (round e3n).
-  const lineup = seat && pieces.hasActiveRoster && !drafting ? lineupOf(view, me, now, catchingUp ? full : undefined) : null;
-  const pick0 = seat && pieces.hasWeeklyPicks ? pickOf(view, me, now) : null;
+  // A seat that starts further on than the week its game is on (joined at your own pace, further ahead than whoever made it) has nothing
+  // to do for the weeks before its own.
+  const mine = <M extends { episode: number }>(m: M | null): M | null => (m && StateLogic.GhostLogic.ownPace(full) && (StateLogic.GhostLogic.startFor(full, me) ?? 0) > m.episode ? null : m);
+  const lineup = seat && pieces.hasActiveRoster && !drafting ? mine(lineupOf(view, me, now, catchingUp ? full : undefined)) : null;
+  const pick0 = seat && pieces.hasWeeklyPicks ? mine(pickOf(view, me, now)) : null;
   // A pool's pick open ahead of the week the seat is on, the same way (E3's pool, the user 2026-12-09).
   const ahead0 =
     lineup && lineup.locked && (sportLineup(full) || !StateLogic.GhostLogic.ownPace(full))

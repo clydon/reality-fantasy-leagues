@@ -135,14 +135,14 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
       // Squares (one game): its final line (tellSquares). Any other game with nothing to pick, a Game-night draft: how it ended, as a
       // season's last week is told (lane 6 part 59: its bell said nothing at all).
       if (!StateLogic.SquaresLogic.on(state)) {
-        const w = await tellWeek({ r, state, from, to, now, db, send, names: listed });
+        const w = await tellWeek({ r, state, from, to, now, db, send, names: listed, into: (words) => said.push({ words, seasonId: r.season_id, league: r.league }) });
         games += w.games;
         told += w.told;
         continue;
       }
       const { rows: sq } = await db.query("SELECT event_id FROM season_events WHERE season_id = $1 AND episode = $2", [r.season_id, from]);
       if (!sq.length) continue;
-      const w = await tellSquares({ r, state, ep: from, ids: sq.map((e) => e.event_id as string), final: true, db, send, teams: squareTeams });
+      const w = await tellSquares({ r, state, ep: from, ids: sq.map((e) => e.event_id as string), final: true, db, send, teams: squareTeams, into: (words) => said.push({ words, seasonId: r.season_id, league: r.league }) });
       games += w.games;
       told += w.told;
       continue;
@@ -253,7 +253,8 @@ export async function pushSportsFinals(opts: { now?: Date; only?: string[]; prov
     }
     if (words.size) said.push({ words, seasonId: r.season_id, league: r.league });
   }
-  // Sent once every game of the run is worded: someone's finals on one matchup are one push (lane 6 part 61), each still kept.
+  // Sent once every game of the run is worded: someone's finals on one matchup are one push (lane 6 part 61), each still kept. Squares' and a
+  // Game-night draft's with them: somebody holding scores heard "Bills at Chiefs is over" twice, where their bell has it in one row.
   for (const league of new Set(said.map((x) => x.league)))
     for (const user of new Set(said.flatMap((x) => [...x.words.keys()])))
       foldPushes(said.flatMap((x) => (x.league === league ? (x.words.get(user) ?? []) : [])), league);
@@ -274,9 +275,10 @@ export const weekName = (term: unknown, n: number) => `${typeof term === "string
  * shown every game of the week, else "Week 4's result is ready", which the bell turns into the result once they show them.
  * A seat behind at its own pace is told too (rule 2, 2026-12-20: its lineup locked at each kickoff as everyone's, so its week is the
  * box score's; part 16 found Fan and Drive-by told nothing): its read is the whole game's, always held, and its bell turns into the
- * result once its mark passes the week (the notice's `spoils`), whatever it sees elsewhere on the season.
+ * result once its mark passes the week (the notice's `spoils`), whatever it sees elsewhere on the season. `into`: its words go with the run's
+ * other finals instead of being sent here (a Game-night draft: one matchup, one push).
  */
-async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; from: number; to: number | null; now: number; db: Queryable; send: typeof sendPush; names?: (league: string) => Promise<Teams> }): Promise<{ games: number; told: number }> {
+async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; from: number; to: number | null; now: number; db: Queryable; send: typeof sendPush; names?: (league: string) => Promise<Teams>; into?: (words: Map<string, PushMessage>) => void }): Promise<{ games: number; told: number }> {
   const { r, state, from, to, now, db, send } = o;
   const { rows: eps } = await db.query(
     `SELECT e.episode, bool_and(COALESCE(f.final, false)) AS final, max(f.final_at) AS last, array_agg(e.event_id) AS ids,
@@ -343,6 +345,7 @@ async function tellWeek(o: { r: Record<string, unknown>; state: LeagueState; fro
     words.set(m.user_id, { ...base, ...(await heldOn(m.user_id, ids, sees, said.held, db)) });
   }
   if (!words.size) return { games: 0, told: 0 };
+  if (o.into) return (o.into(words), { games: 1, told: 0 });
   const out = await send(pool, [...words.keys()], "finalScores", (reader) => words.get(reader.userId) ?? null, { seasonId: r.season_id as string });
   return { games: 1, told: out.kept };
 }
@@ -379,9 +382,9 @@ function periodsOf(league: string): { word: string; regulation: number } {
  * score (told to them alone, a held winner's push would itself say they'd won); the final's pay is the final line's. A winner behind
  * live on their own clock (lane 6 part 34, the NFL live test's bug 3) isn't pushed: the pay goes in their bell kept with its period's
  * end on the game's clock (the next period's first play: moment-table.ts periodEndAt), which leaves it out till their clock gets
- * there (notify-prefs.ts readNotes, `safe.until`).
+ * there (notify-prefs.ts readNotes, `safe.until`). `into`: as tellWeek's.
  */
-async function tellSquares(o: { r: Record<string, unknown>; state: LeagueState; ep: number; ids: string[]; final: boolean; db: Queryable; send: typeof sendPush; teams: (league: string) => Promise<Teams> }): Promise<{ games: number; told: number }> {
+async function tellSquares(o: { r: Record<string, unknown>; state: LeagueState; ep: number; ids: string[]; final: boolean; db: Queryable; send: typeof sendPush; teams: (league: string) => Promise<Teams>; into?: (words: Map<string, PushMessage>) => void }): Promise<{ games: number; told: number }> {
   const { r, state, ep, ids, db, send } = o;
   const { rows: members } = await db.query(
     `SELECT m.user_id, m.player_id, u.name FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = $1 AND m.player_id IS NOT NULL`,
@@ -444,6 +447,7 @@ async function tellSquares(o: { r: Record<string, unknown>; state: LeagueState; 
     words.set(m.user_id, { ...said, ...base, tag: `sportssq-${r.league_id}-${ep}-${p.at}`, key, ...held });
   }
   if (!words.size) return { games: 0, told: 0 };
+  if (o.into) return (o.into(words), { games: 1, told: 0 });
   const out = await send(pool, [...words.keys()], "finalScores", (reader) => words.get(reader.userId) ?? null, { seasonId: r.season_id as string });
   return { games: 1, told: out.kept };
 }

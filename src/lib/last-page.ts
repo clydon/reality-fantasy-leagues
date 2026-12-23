@@ -24,7 +24,7 @@ const RESTORE_WINDOW = 6 * 60 * 60 * 1000;
 
 // Never returned to: flows you finish and leave (creating a league, choosing where to start), and
 // the reveal, which plays results you've already seen by the time you could come back to it.
-const NOT_RESTORED = ["/new-league", "/late-join", "/reveal", "/forgot-password", "/reset-password"];
+const NOT_RESTORED = ["/new-league", "/late-join", "/reveal"];
 
 export interface LastPage {
   userId: string;

@@ -37,7 +37,7 @@ test("a couch member: up top, down Home a section a beat, then hands on, each re
 
 test("real results waiting past the replay's episode: the reveal step says they stay sealed", () => {
   const s = byId(tourSteps(at({ sealed: { now: 4, replays: 3 } })));
-  assert.equal(s.reveal.line, "Nothing shows until you tap Reveal. Episode 4 stays sealed: this replays Episode 3.");
+  assert.equal(s.reveal.line, "Nothing shows until you say you've seen it. Episode 4 stays sealed: this replays Episode 3.");
 });
 
 test("the count: down Home's beats share one number, ten in all", () => {
@@ -70,7 +70,7 @@ test("solo: no game to start without a couch, so the start step pitches one and 
   const s = byId(tourSteps(at({ solo: true })));
   assert.equal(s.start.act, undefined);
   assert.match(s.start.line, /couch/);
-  assert.equal(s.start.targets[0], "[data-solo-start-couch]");
+  assert.equal(s.start.targets[0], "[data-next-thing]");
 });
 
 test("the last step asks about reminders only while this phone could get them", () => {

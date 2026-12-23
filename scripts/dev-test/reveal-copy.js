@@ -166,7 +166,8 @@ const plain = (t) => t.replace(/\s+/g, " ").trim();
               await back.last().click();
             } else {
               const box = await page.locator(`${top} [data-stage]`).first().boundingBox();
-              await page.mouse.click(box.x + box.width * 0.7, box.y + box.height * 0.55);
+              // (At its top: Your night's lines are buttons of their own.)
+              await page.mouse.click(box.x + box.width * 0.7, box.y + 8);
             }
           }
           if (!ended) wrong(`${tag}: it never came to its end`);

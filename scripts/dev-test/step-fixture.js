@@ -170,8 +170,8 @@ async function up(pool, { aired = 10, seen = 8, count = 11, yacht = 4, art = tru
     [tShow, count]
   )).id;
   const real = (await pool.query(
-    `SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = $1 AND ss.season_number = $2`,
-    [REAL_TRAITORS.show, REAL_TRAITORS.season]
+    `SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.slug = ANY($1) AND ss.season_number = $2`,
+    [[REAL_TRAITORS.show, "the-traitors"], REAL_TRAITORS.season] // (a copy of production's slug is the shorter one)
   )).rows[0];
   const cast = real ? (await pool.query(`SELECT name, tribe_name, photo_url, sort_order FROM season_cast WHERE season_id = $1 ORDER BY sort_order`, [real.id])).rows : [];
   if (!cast.length) throw new Error("no Traitors 5 cast in the local database to dress ZT Traitors with");

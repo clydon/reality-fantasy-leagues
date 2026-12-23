@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { waitingWords } from "./waiting-words";
-import { BellRing, Bot as BotIcon, Check, ChevronLeft, ChevronRight, MoreHorizontal, Settings, X } from "lucide-react";
+import { BellRing, Bot as BotIcon, Check, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { OptionsButton } from "../ui/options";
 import { Hearts } from "../ui/hearts";
 import { FitLine, FitName } from "../ui/fit-line";
 import { epName } from "@/lib/game/show-words";
@@ -19,9 +20,13 @@ import { episodesOf } from "../screens/show-space";
 import { bestLineup, finishLine, slotsOf } from "./season-story";
 import { type LeagueRoles, moves as write, nudges, useAfterSave, useNudgeable, useCouchGames, useGameQuestions, type LeagueTwist, type WaiverWeek } from "../data";
 import { JoinStart } from "../couch/join-game";
+import { Arrivals } from "../couch/ready/arrivals";
+import { SendGame } from "../couch/ready/send-it";
+import { useMeMaybe } from "../session";
 import { toast } from "../ui/toast";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
+import { Btn, BtnLink } from "../ui/parts";
 import type { ShowData } from "../screens/show-space";
 import { kickerOf, LEAGUE_STEPS } from "../ui/title-card";
 import { BingoNight, CardResultLine, MyCard } from "./bingo";
@@ -31,7 +36,8 @@ import type { Door, DrillState } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
 import { EpisodeGames, waiverLine, WeekGames } from "./game-week";
 import { openMove } from "./moves";
-import { answerWords, BankRows, CallsBoard, rankingOf, RankingRows, offReason, rowsFit, SeasonCalls, SheetResultRow, SheetRows, StillInPlay, verdictLine, verdictWords } from "./questions";
+import { BetFlow } from "./bet-flow";
+import { answerWords, CallsBoard, rankingOf, RankingRows, offReason, rowsFit, SeasonCalls, SheetResultRow, SheetRows, StillInPlay, verdictLine, verdictWords } from "./questions";
 import { CallResultLine, CallRows, CallsSaid, type CallTarget } from "./calls";
 import { Face } from "./parts";
 import { YourAnswers } from "./your-answers";
@@ -59,10 +65,11 @@ import { someNamed, teamNamed } from "@/lib/game/people-named";
 import { twistWhy } from "@/lib/game/move-words";
 import { aheadWords } from "@/lib/game/level-split";
 import { AloneSeason, isAlone, YoursOnTheShow } from "./alone-season";
+import { WatchOrSeen } from "./next-watch";
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
-// words, your line under it ("6th of 6 · 3.5 pts · 2 pts to catch Alex"), Rules, the gear and ⋯; an alert only when you're behind (with
+// words, your line under it ("6th of 6 · 3.5 pts · 2 pts to catch Alex"), Rules and ⋯; an alert only when you're behind (with
 // today's reveal); pill tabs named by job and generated from the game (glance.ts tabsOf), yours first with the one yellow dot when a
 // move is due; then everyone's results (Scores, Matchup, Picks, Answers, The couch), Standings (the ladder, then the season grid) and
 // Castaways (the stats table). Familiar navigation; the new ideas live inside the tabs. Everything today's page had keeps a home here
@@ -84,12 +91,11 @@ export interface LeagueProps {
   runs: boolean;
   onBack: () => void;
   onMenu: () => void;
-  onManage?: () => void;
   art: { src: string | null; colour: string | null; position: string | null };
   /** Today's reveal, for the behind alert's button: its words, its action, its note. */
   /** The behind card's reveal; at your own pace, the episode's move first while it's undone (`move`) or its line once it's in
    *  (`made`): round e3b, the reveal. */
-  reveal: { label: string; note: string; busy: boolean; go: () => void; move?: { label: string; go: () => void } | null; made?: { label: string; go: () => void } | null } | null;
+  reveal: { /** Its results so far are the early ones. */ early: boolean; busy: boolean; go: () => void; move?: { label: string; go: () => void } | null; made?: { label: string; go: () => void } | null } | null;
   news: boolean;
   firstVisit: boolean;
   waivers: WaiverWeek | undefined;
@@ -116,6 +122,8 @@ function firstOf(wg: GameView, show: ShowData): { title: string; line: string } 
   const ep = (n: number) => epName(show.words, n, "short");
   // Lane 5, C16: a move of this game's that's open (the strip over this tab draws it) is never "Nothing open".
   if (show.moves.some((m) => m.leagueId === wg.leagueId)) return null;
+  // Joined further on than the game has got to: their first is theirs, once the episodes before it have their results.
+  if (wg.ownPace && typeof wg.from === "number" && wg.from > wg.through) return { title: `You start with ${ep(wg.from)}`, line: wg.catchUp ? `Your first move opens once you've watched ${ep(wg.from - 1)}` : `It opens as soon as the results before it are in` };
   // Round e3b: past the first results (a seat behind, playing together, once every move has locked), never "your first move opens".
   // No explaining (the main session, 2026-12-20): when the next episode is, or nothing more.
   if (wg.through >= 1) return { title: "Nothing open right now", line: show.upNext?.airAt ? `${ep(show.upNext.number)} airs ${when(show.upNext.airAt)}` : "" };
@@ -125,6 +133,7 @@ function firstOf(wg: GameView, show: ShowData): { title: string; line: string } 
 }
 
 export function LeaguePage(p: LeagueProps) {
+  const me = useMeMaybe();
   const { show, wg } = p;
   const gl = glanceOf(wg, { next: show.upNext?.number ?? null, watcher: !!p.watcher });
   const behind = !!p.reveal && (p.week?.tone === "behind" || p.week?.tone === "early");
@@ -148,11 +157,12 @@ export function LeaguePage(p: LeagueProps) {
   // A stage's draft once an earlier stage has counted (the merge's draft): the game's Scores and Standings stay beside the Draft.
   const counted = !!drafting && p.g.plays.kind === "staged" && p.stageDone.length > 0;
   const tabs = drafting
-    ? [{ key: "mine" as TabKey, label: "Draft" }, ...(drafting.kind === "snake" ? [{ key: "board" as TabKey, label: "Board" }] : []), ...(counted ? [{ key: "scores" as TabKey, label: "Scores" }, { key: "standings" as TabKey, label: "Standings" }] : []), { key: "castaways" as TabKey, label: "Castaways" }]
+    ? [{ key: "mine" as TabKey, label: "Draft" }, ...(drafting.kind === "snake" ? [{ key: "board" as TabKey, label: "Board" }] : []), ...(counted ? [{ key: "scores" as TabKey, label: "Scores" }, { key: "standings" as TabKey, label: "Standings" }] : []), { key: "castaways" as TabKey, label: show.words.peopleTab }]
     : tabsOf(gl, wg)
         // Once over, Final is the final standings (the end card says the rest): no Standings tab beside it.
         .filter((t) => !(oneEp && t.key === "standings") && !(endCard && t.key === "standings"))
-        .map((t, i) => (final && i === 0 ? { ...t, label: "Final" } : oneEpBefore && t.key === "scores" ? { ...t, label: "Picks" } : before && t.key === "standings" ? { ...t, label: "Who's in" } : t));
+        // Its people by the show's own word, as the show's tab beside it says them ("Players" on The Traitors, "Cast" on Below Deck).
+        .map((t, i) => (t.key === "castaways" ? { ...t, label: show.words.peopleTab } : final && i === 0 ? { ...t, label: "Final" } : oneEpBefore && t.key === "scores" ? { ...t, label: "Picks" } : before && t.key === "standings" ? { ...t, label: "Who's in" } : t));
   const [tab, setTabState] = useState<TabKey>(() => {
     if (typeof window === "undefined") return "mine";
     const asked = new URL(window.location.href).searchParams;
@@ -192,6 +202,7 @@ export function LeaguePage(p: LeagueProps) {
       {behind && <BehindAlert {...p} gl={gl} />}
       {/* Before the start (part 6: the card folded into the plate, type-intent.md): when it starts and who's in, a door to Who's in. */}
       {lifeCard === "before" && <BeforeLine show={show} wg={wg} onWho={() => setTab("standings")} />}
+      {!p.watcher && !final && !show.solo && <Arrivals leagueId={p.g.leagueId} seats={p.g.table.flatMap((r) => (r.userId && !r.bot ? [{ userId: r.userId, name: r.name }] : []))} me={me?.id ?? null} />}
       {lifeCard === "finale" && (
         <div className="mx-4 mt-3">
           <FinaleCard show={show} wg={wg} gl={gl} />
@@ -237,11 +248,20 @@ export function LeaguePage(p: LeagueProps) {
         {on === "couch" && <CouchTab {...p} gl={gl} />}
         {on === "standings" && (before ? <WhoIsInTab show={show} wg={staged ? p.g : wg} gl={staged ? glanceOf(p.g, { next: show.upNext?.number ?? null, watcher: !!p.watcher }) : gl} stages={staged ? stageStepsOf(show, p.g, stagesOf(show, p.g)) : []} lines={staged ? stageLinesOf(show, stagesOf(show, p.g)) : []} drill={p.drill} /> : p.g.plays.kind === "staged" ? <StagedStandings show={show} g={p.g} drill={p.drill} /> : <StandingsTab {...p} gl={gl} onTab={setTab} />)}
         {on === "castaways" && <CastawaysTab {...p} gl={gl} />}
+        {/* Nobody but you in it yet: the one thing it's short of, under your move (docs/design-round/first-card-shape.md). */}
+        {on === "mine" && !final && !p.watcher && p.g.table.filter((r) => !r.bot).length === 1 && (
+          <div className="mt-4">
+            <SendGame couchId={show.couch?.id ?? null} leagueId={p.g.leagueId} show={kickerShow(show)} tone="optional" />
+          </div>
+        )}
       </div>
       <div className="h-10" />
     </div>
   );
 }
+
+/** "Below Deck 13". */
+const kickerShow = (show: ShowData) => [(show.header?.show.name ?? "").replace(/\s*\([^)]*\)\s*$/, "").replace(/^The /, ""), show.header?.seasonNumber].filter(Boolean).join(" ");
 
 // ---------- the header ----------
 
@@ -270,15 +290,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
           <button type="button" data-game-rules onClick={() => p.drill.open({ kind: "league-rules", waiverNote })} className={`${BAR_BTN} px-3`}>
             Rules
           </button>
-          {/* The gear (settings Round 3a): Manage this game, for whoever runs it; the ⋯ stays things about the game, Leave last. */}
-          {p.onManage && (
-            <button type="button" onClick={p.onManage} aria-label="Manage this game" data-game-manage className={`${BAR_BTN} w-11 justify-center`}>
-              <Settings className="size-5" aria-hidden />
-            </button>
-          )}
-          <button type="button" onClick={p.onMenu} aria-label="About this game" data-game-menu-open className={`${BAR_BTN} w-11 justify-center`}>
-            <MoreHorizontal className="size-5" aria-hidden />
-          </button>
+          <OptionsButton of={g.name} data-game-menu-open onClick={p.onMenu} className={`${BAR_BTN} w-11 justify-center`} />
         </span>
       </div>
       {/* On the art, so Night in both themes (its name stood dark on the dark picture in Studio). */}
@@ -556,26 +568,25 @@ function WaitingLine({ show, wg }: { show: ShowData; wg: GameView }) {
   );
 }
 
-/** Behind: the episodes out past your mark, with today's reveal as the button (own pace: "I've watched Ep 7 · Reveal", in place; else
- *  "Reveal Ep 7", the episode's reveal across your games). The page holds at your mark. */
+/** Behind: the next episode to watch, and I've seen it beside it (partway-spec.md: the yellow is what they'll really do next, never the one
+ *  that gives it away), which asks and plays its reveal. The page holds at your mark, and this is short so the game stays on the screen. */
 function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
   if (!reveal) return null;
   const out = Math.max(show.latestAired ?? 0, wg.through + 1);
   const from = wg.through + 1;
-  const eps = out > from ? (out === from + 1 ? `${epName(show.words, from, "short")} and ${out}` : `${epName(show.words, from, "short")} to ${out}`) : epName(show.words, from, "short");
+  const left = out - wg.through;
+  // Joined from further back than your first episode here: nothing of the game's to see before it.
+  const first = wg.ownPace && wg.catchUp && typeof wg.from === "number" && wg.from > from ? wg.from : null;
+  const seen = { "data-week-reveal": true };
   return (
-    <div data-behind-alert className="mx-4 mt-2.5 grid gap-2 rounded-[12px] bg-chyron/10 px-3 py-2.5 shadow-[inset_0_0_0_1.5px_var(--chyron-line)]">
-      <span>
-        <b className="block text-row">
-          {eps} {out > from ? "are" : "is"} out
-        </b>
-        <small className="text-detail text-muted-foreground">
-          {/* One short line (BACKLOG 466: two muted clauses sat above the move saying the same thing; "your team" in a game of bets). */}
-          {wg.through > 0 ? <>Results wait until you&apos;ve watched</> : <>Watch it to see how you did</>} · {reveal.note}
-        </small>
+    <div data-behind-alert className="mx-4 mt-2.5 grid gap-2 rounded-[12px] bg-card px-3 py-2.5">
+      {/* About you, never that they're out (the user, 2026-12-22: "I know that episode 8 is out"); which one is the button's to say. */}
+      <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <b className="text-row">{left} to watch</b>
+        <small className="text-detail text-muted-foreground">{reveal.early ? "Early results are in" : "Results wait until you've seen it"}</small>
       </span>
       {/* Round e3b, the reveal (docs/design-round/e3b-reveal-spec.md): your move for the episode first, while it's still yours (open
-          until you start watching), the reveal under it, plain; once the move's in, the reveal is the yellow again with the move's line. */}
+          until you start watching), then watching it; once the move's in, watching it is the yellow, with the move's line. */}
       {reveal.move ? (
         <>
           <span>
@@ -584,9 +595,7 @@ function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
             </button>
             <small className="mt-1 block text-center text-detail text-muted-foreground">Open until you start watching</small>
           </span>
-          <button type="button" data-week-reveal disabled={reveal.busy} onClick={reveal.go} className="nd-press h-10 rounded-[8px] bg-secondary px-4 text-row font-semibold disabled:opacity-60">
-            {reveal.busy ? "Revealing…" : reveal.label}
-          </button>
+          <WatchOrSeen show={show} n={from} yellow={false} onSeen={reveal.go} seen={seen} busy={reveal.busy} />
         </>
       ) : (
         <>
@@ -598,11 +607,10 @@ function BehindAlert({ show, wg, reveal }: LeagueProps & { gl: GlanceM }) {
               </button>
             </p>
           )}
-          <button type="button" data-week-reveal disabled={reveal.busy} onClick={reveal.go} className="nd-press h-10 rounded-[8px] bg-chyron px-4 text-row font-extrabold text-chyron-foreground disabled:opacity-60">
-            {reveal.busy ? "Revealing…" : reveal.label}
-          </button>
+          <WatchOrSeen show={show} n={from} yellow onSeen={reveal.go} seen={seen} busy={reveal.busy} />
         </>
       )}
+      {first && <small data-behind-first className="text-center text-detail text-muted-foreground">You play from {epName(show.words, first, "long")}</small>}
     </div>
   );
 }
@@ -739,9 +747,9 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
         </div>
       </Panel>
     ) : bankRows ? (
-      // Lane 5, C26: a bank's bets as rows: the bank, your slip, the pot, what's on offer; each bet its own sheet (C27).
+      // A bank's bets, one at a time (bet-flow.tsx): the same flow as the moves sheet's.
       <Panel due={n.state === "due"} data="bets">
-        <BankRows target={{ seasonId, leagueId: wg.leagueId, episode: null, game: wg.name }} d={bankRows} lock={lockWords(p).replace(/^Locks/, "locks")} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
+        <BetFlow place="page" target={{ seasonId, leagueId: wg.leagueId, episode: null, game: wg.name }} d={bankRows} onDone={() => {}} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
       </Panel>
     ) : ranking ? (
       // Lane 5, C31: a ranking, the rule its head, filled with the likely order, saved when you say.
@@ -814,6 +822,13 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
       <Panel data="first">
         <b className="type-head block">{firstOf(wg, show)!.title}</b>
         {firstOf(wg, show)!.line && <small className="text-detail text-muted-foreground">{firstOf(wg, show)!.line}</small>}
+        {/* Joined from further back: their pick's episodes away, so what there is to do meanwhile (docs/design-round/first-card-shape.md). */}
+        {wg.ownPace && wg.catchUp && typeof wg.from === "number" && wg.from > wg.through && (
+          <span data-meanwhile className="mt-3 grid grid-cols-2 gap-2">
+            <BtnLink href={paths.show(seasonId, "chat")}>Say hello</BtnLink>
+            <Btn onClick={() => p.onTab("standings")}>See who&rsquo;s in</Btn>
+          </span>
+        )}
       </Panel>
     ) : null;
   return (
@@ -926,10 +941,11 @@ function lockWords(p: LeagueProps): string {
   // Out of the playoffs, a lineup still theirs to look at counts for nothing (lane 7 part 12).
   if (wg.done) return "";
   if (wg.revealFirst) return `Reveal ${epName(show.words, wg.revealFirst, "short")} first`;
-  if (wg.late) return "Until you start watching";
-  if (n.ep <= (show.latestAired ?? 0)) return "Until you start watching";
+  const own = n.state === "due" ? "Until you start watching" : "Change it until you start watching";
+  if (wg.late) return own;
+  if (n.ep <= (show.latestAired ?? 0)) return own;
   // At your own pace a move locks when you start watching it, never at airtime (E3, BACKLOG 448: the page said airtime).
-  if (wg.ownPace) return "Until you start watching";
+  if (wg.ownPace) return own;
   return n.locks ? `Locks ${when(n.locks)}` : "";
 }
 
@@ -2330,7 +2346,8 @@ function MatchupTab(p: LeagueProps & { gl: GlanceM }) {
           <b className="block text-[13.5px]">
             <FitName px={13.5}>{firstName(castOf(x.id)?.name)}</FitName>
           </b>
-          <small className="block truncate text-badge text-muted-foreground">{x.why[0] ?? "—"}</small>
+          {/* Two lines: every one of six read "Zero votes at Rou…". */}
+          <small className="line-clamp-2 text-badge leading-tight text-muted-foreground">{x.why[0] ?? "—"}</small>
         </span>
         <b className={`type-num text-num-row ${x.pts > 0 ? "text-good" : "text-muted-foreground"}`}>{x.pts ? signed(x.pts) : "0"}</b>
       </button>

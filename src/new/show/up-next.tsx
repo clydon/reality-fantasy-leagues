@@ -36,8 +36,10 @@ export function upNextEpisode(show: ShowData): { n: number; play: boolean } | nu
     if (!r || (show.play ?? []).some((g) => g.catchUp?.week === r.episode)) return null;
     return { n: r.episode, play: true };
   }
-  if (!show.following || show.seenIt != null || show.seenThrough == null) return null;
+  if (!show.following || show.seenThrough == null) return null;
   const n = show.seenThrough + 1;
+  // (Live's "Seen it?" asks about the newest alone: seen-it.tsx. Further behind, the way in does.)
+  if (show.seenIt != null && (show.seenIt === n || show.header.show.kind === "sport")) return null;
   return n <= show.latestAired ? { n, play: false } : null;
 }
 

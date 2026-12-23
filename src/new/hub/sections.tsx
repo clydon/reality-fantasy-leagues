@@ -236,6 +236,10 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
   // A night the couch planned on this show (the soonest you can watch: never past your next episode) takes Watch along's place.
   const next = show.seenThrough == null ? Number.POSITIVE_INFINITY : show.seenThrough + 1;
   const night = couch ? ((home.plans ?? []).find((p) => p.seasonId === show.seasonId && p.couchId === couch.id && p.episode <= next) ?? null) : null;
+  // Partway through a show, what's next is yours, never the show's next airing (docs/design-round/partway-spec.md: "Ep 12 · Mon 8 PM" to
+  // somebody on Ep 4). A sport's games aren't watched in turn.
+  const behindBy = show.show.kind !== "sport" && show.seenThrough != null && !live ? show.latestAired - show.seenThrough : 0;
+  const mineNext = behindBy > 0 ? show.seenThrough! + 1 : null;
   // Something out to watch: on now, or an aired episode past your mark.
   const toWatch = live || (show.seenThrough != null && show.seenThrough < show.latestAired);
   const card = move ? moveCard(move, show.seasonId, false, false, words.episode, words.names) : null;
@@ -249,16 +253,17 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
   if (reveal) {
     const waiting = due.filter(here).length;
     const then = waiting ? `then ${waiting} ${waiting === 1 ? "move" : "moves"}` : null;
-    // Two or more behind: say so (Joanna, back after a week).
-    const behind = show.seenThrough != null && show.latestAired - show.seenThrough >= 2 ? `You're ${show.latestAired - show.seenThrough} behind` : null;
     // How many games it reveals (l1-views-shape.md §4: "3 games · every game at once"); one game by its own name.
     const yours = show.games.filter((g) => !g.archived);
     const count = yours.length > 1 ? `${yours.length} games` : (yours[0] ? ownName(yours[0]) : null);
-    const why = reveal.stage === "early" ? (finalWords ? midLine(finalWords) : "Final results later") : (behind ?? (yours.length > 1 ? "every game at once" : null));
-    plate = {
+    const why = reveal.stage === "early" ? (finalWords ? midLine(finalWords) : "Final results later") : yours.length > 1 ? "every game at once" : null;
+    // The next one to watch, on Tonight, with having seen it beside it (partway-spec.md: the yellow is never the one that gives it away). A
+    // sport's week, or a mark that isn't known: the results, never the yellow; its tap asks before anything shows.
+    if (mineNext != null) plate = { tag: tagOf(mineNext), tone: "due", title: `Watch ${epName({ ...words, ep }, mineNext)}`, line: [behindBy > 1 ? `${behindBy} to watch` : reveal.stage === "early" ? "Early results wait until you've seen it" : "Results wait until you've seen it", behindBy > 1 ? count : null].filter(Boolean).join(" · "), to: paths.show(show.seasonId, "tonight") };
+    else plate = {
       tag: tagOf(reveal.episode),
-      tone: "due",
-      title: reveal.stage === "early" ? "Reveal the early results" : "Reveal the results",
+      tone: "good",
+      title: show.show.kind === "sport" ? (reveal.stage === "early" ? "Show the early results" : "Show the results") : reveal.stage === "early" ? "Early results are in. Seen it?" : "Results are in. Seen it?",
       line: [count, why, then].filter(Boolean).join(" · "),
       to: `${paths.show(show.seasonId, "tonight")}?page=reveal&ep=${reveal.episode}`,
     };
@@ -360,7 +365,7 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
       plate.more = Math.max(0, here_ - most);
     }
   }
-  const head = game ? null : reveal ? tagOf(reveal.episode) : up ? tagOf(up.number) : null;
+  const head = game ? null : mineNext != null ? tagOf(mineNext) : reveal ? tagOf(reveal.episode) : up ? tagOf(up.number) : null;
   // The season line, unless it only repeats the name (a sport's game: "Cowboys at Eagles, Nov 17").
   const season = game ? "" : show.seasonNumber ? `Season ${show.seasonNumber}` : show.seasonName && show.seasonName !== show.show.name ? show.seasonName : "";
   // More moves: the show's own (Tonight's strip lists them) and other shows' (the first one's move, or that show).
@@ -418,7 +423,7 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
             }`}
           >
             {live && <i className="size-1.5 animate-pulse rounded-full bg-current motion-reduce:animate-none" aria-hidden />}
-            {reveal ? "Results are in" : live ? "On now" : "Up next"}
+            {reveal && mineNext == null ? "Results are in" : live ? "On now" : "Up next"}
           </span>
           {/* One episode in the hero (PFD R1): the plate's own when it names one. */}
           <span className="text-detail font-semibold text-white [text-shadow:0_1px_6px_rgba(0,0,0,.6)]">{[season, plate && /\d/.test(plate.tag) ? null : head].filter(Boolean).join(" · ")}</span>
@@ -442,8 +447,12 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
             </NavLink>
           </h2>
         )}
-        {!reveal && t != null && !live && (
-          <div className="type-caption -mt-1.5 text-[20px] tracking-[0.02em]" data-upnext-when>
+        {!reveal && mineNext != null && !plate && (
+          <div className="type-caption -mt-1.5 text-num tracking-[0.02em]" data-upnext-to-watch={behindBy}>
+            {behindBy} to watch
+          </div>
+        )}
+        {!reveal && t != null && !live && mineNext == null && (          <div className="type-caption -mt-1.5 text-[20px] tracking-[0.02em]" data-upnext-when>
             {/* The day and time, no countdown beside it (PFD R1: each time once, in one form). */}
             {comingTime(t)}
           </div>
@@ -493,7 +502,7 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
             <PlannedNight plan={night} me={home.user.id} names={show.gameNames} />
           </div>
         )}
-        {(more > 0 || (!night && toWatch)) && (
+        {(more > 0 || (!night && toWatch && !(reveal && mineNext != null))) && (
           <div className="flex min-h-11 items-center justify-between gap-2.5">
             {more > 0 ? (
               <NavLink
@@ -508,14 +517,15 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
             ) : (
               <span />
             )}
-            {!night && toWatch && (
+            {/* (Not when the plate over it says it already.) */}
+            {!night && toWatch && !(reveal && mineNext != null) && (
               <NavLink
                 href={paths.watch(show.seasonId)}
                 data-upnext-watch
                 className="relative z-[1] flex h-11 flex-none items-center gap-1.5 whitespace-nowrap rounded-[3px] bg-[rgba(16,14,21,.7)] px-3 text-row font-bold text-white outline-1 -outline-offset-1 outline-white/25 backdrop-blur-sm"
               >
                 <Tv className="size-4" aria-hidden />
-                Watch along
+                {mineNext != null ? `Watch ${tagOf(mineNext, "short")}` : "Watch along"}
               </NavLink>
             )}
           </div>
@@ -885,7 +895,8 @@ function ago(iso: string, now = Date.now()) {
   return new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
-function FeedRow({ e }: { e: FeedItem }) {
+/** `mine`: your games on the couch, by id: one you're already in (your own, or a friend's you joined) is no invitation. */
+function FeedRow({ e, mine }: { e: FeedItem; mine: Set<string> }) {
   const did =
     e.kind === "revealed"
       ? `revealed Episode ${e.episode}`
@@ -895,7 +906,7 @@ function FeedRow({ e }: { e: FeedItem }) {
           ? // "added", not "started watching": "is watching" is someone watching now (the critique: three meanings of watching).
             `added ${e.label}`
           : e.kind === "started"
-            ? `started ${/^[AEIOU]/.test(e.text ?? "") ? "an " : "a "}${e.text} · tap to join`
+            ? `started ${/^[AEIOU]/.test(e.text ?? "") ? "an " : "a "}${e.text}${mine.has(e.id.replace(/^start-/, "")) ? "" : " · tap to join"}`
             : e.kind === "planned"
               ? "planned a watch along"
               : e.kind === "bingo"
@@ -1034,6 +1045,7 @@ export function Feed({ hub, sports = false }: { hub: CouchHub | undefined; sport
   // "Revealed Ep 5" lines are where everyone is, which the hub shows already (the people row, a band's faces): left out.
   const feed = (hub?.feed ?? []).filter((e) => e.kind !== "revealed");
   const shown = all ? feed : feed.slice(0, FEED_FEW);
+  const mine = new Set((hub?.games ?? []).map((g) => g.leagueId));
   const now = hub?.watching ?? [];
   const nowShown = allWatching ? now : now.slice(0, WATCHING_FEW);
   return (
@@ -1075,7 +1087,7 @@ export function Feed({ hub, sports = false }: { hub: CouchHub | undefined; sport
             )}
             <div className={`flex flex-col ${now.length && feed.length ? "border-t border-border" : ""}`}>
               {shown.map((e) => (
-                <FeedRow key={e.id} e={e} />
+                <FeedRow key={e.id} e={e} mine={mine} />
               ))}
             </div>
             {feed.length > FEED_FEW && (

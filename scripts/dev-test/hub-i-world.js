@@ -515,6 +515,14 @@ if (require.main === module) {
     }
     if (args[0] !== "up") throw new Error("usage: up --stage=A|B|D|D2|E|E2|F|G, or round 3's A3|B3|B4|C3|D3|E3|F3|F4|G3|L3|M3|N3|O3|R3|S3|T3|W3 | down");
     const w = await up(pool, STAGE);
+    // The people cut out of their shows' pictures, as our machine makes them; from what it kept, so only a first time takes a while.
+    if (!args.includes("--nocuts")) {
+      try {
+        require("child_process").execFileSync(process.execPath, [path.join(__dirname, "..", "show-cuts.js"), `--show=${Object.keys(w.seasons).map((k) => `zt-hi-${k}`).join(",")}`], { stdio: ["ignore", "ignore", "inherit"] });
+      } catch {
+        console.log("[hub-i] no cut-outs: scripts/show-cuts.py says what it needs");
+      }
+    }
     console.log(`[hub-i] ${w.stage} up at ${w.at}: ${Object.entries(w.seasons).map(([k, s]) => `${k} ${s.through}/${s.count}`).join(", ")}; sign in as zt_hi_${Object.keys(w.users)[0]}`);
   })()
     .catch((e) => {

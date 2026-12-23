@@ -1,16 +1,22 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { wayIn } from "@/lib/server/way-in";
-import { START_STEPS } from "@/new/routes";
+import { notFound, redirect } from "next/navigation";
+import { onACouch, wayIn } from "@/lib/server/way-in";
+import { paths, START_GAME, START_STEPS } from "@/new/routes";
 import { StartScreen } from "@/new/welcome/first-run";
 
 export const metadata: Metadata = { title: "Get started" };
 
-// First run: shows, where you are, your account, your people (step 9 part 2). Open signed out too. ?error= back from
+// First run: what you watch, who you are, who with, a first game (docs/PLAN-front-door.md part 2). Open signed out too. ?error= back from
 // Google without a session; ?search opens the search on step 1.
 export default async function StartPage({ params, searchParams }: PageProps<"/start/[step]">) {
   const step = Number((await params).step);
-  if (!Number.isInteger(step) || step < 1 || step > START_STEPS) notFound();
+  if (!Number.isInteger(step) || step < 1 || step > START_GAME) notFound();
   const { error } = await searchParams;
-  return <StartScreen step={step} way={await wayIn()} error={typeof error === "string" ? error : null} />;
+  const way = await wayIn();
+  // Who with is asked of somebody with nobody yet; and of nobody at all till there's an account.
+  if (step === START_STEPS && !way.me) redirect(paths.start(2));
+  if (step === START_STEPS && way.me?.approved && (await onACouch(way.me.id))) redirect(paths.home);
+  // A first game is asked of somebody whose couch is made.
+  if (step === START_GAME && !(way.me?.approved && (await onACouch(way.me.id)))) redirect(way.me ? paths.home : paths.start(1));
+  return <StartScreen step={step} way={way} error={typeof error === "string" ? error : null} />;
 }

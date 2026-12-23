@@ -32,3 +32,15 @@ export function nightsHead(nights: NightSum[]): string {
         ? `No wins for you in ${nights.length}`
         : "Nobody won outright";
 }
+
+/** A ranking's news as what the one who left earned you ("+34 for calling Alexis"): "your 4th went home" is a loss's words in every other
+ *  game, and here it's good (part 14's check; the slide said it still: BACKLOG 701). Any other headline stands. */
+export function rankedHead(head: string, answers: { plain?: boolean; amount?: string | null; said: string }[]): string {
+  if (!/^your \S+ went home$/i.test(head)) return head;
+  const left = answers.filter((a) => a.plain);
+  if (!left.length) return head;
+  const got = left.reduce((t, a) => t + (Number((a.amount ?? "0").replace("−", "-").replace(/,/g, "")) || 0), 0);
+  const names = left.map((a) => a.said);
+  const who = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+  return got > 0 ? `+${Math.round(got * 10) / 10} for calling ${who}` : `no points for ${who}`;
+}

@@ -250,7 +250,7 @@ function Plate({ kind, title, line, faces }: { kind: string; title: string; line
       <span className="min-w-0">
         <span className="type-kicker block text-plate-muted">{kind}</span>
         <b className="block text-[17px] leading-tight">{title}</b>
-        <small className="block text-[12px] font-bold text-[#0b7568]">{line}</small>
+        <small className="block text-[12px] font-bold text-good">{line}</small>
       </span>
     </div>
   );

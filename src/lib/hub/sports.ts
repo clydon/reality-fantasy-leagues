@@ -6,7 +6,7 @@
 // now" is by the clock alone, for as long as a game like it runs, so overtime and a blowout both read the same. After that it's only
 // "since 1 PM", with the way in still there, until no game could still be going.
 import type { Move } from "@/new/data";
-import { dayDiff, hourOf } from "@/new/clock";
+import { airTime, dayDiff, hourOf } from "@/new/clock";
 import { begun } from "@/lib/sports/hide";
 import type { Act, Now, Person } from "./channels";
 import { cap, DAY, HOUR, names, shortDay } from "./words";
@@ -33,6 +33,8 @@ export interface Match {
   at: number;
   /** Its day is known and its time isn't. */
   tbd: boolean;
+  /** Not today: its day is said with its time wherever it stands beside others. */
+  day: boolean;
   network: string | null;
   /** The city, where neither team is at home. */
   place: string | null;
@@ -182,7 +184,7 @@ export function clockWords(league: string, c: { period: number | null; display: 
 
 /** How it stands in the least room: "3:31 · 2nd", "End 1st", "Final", its time before it starts. */
 export const shortState = (m: Match): string =>
-  m.moment === "pre" ? (m.tbd ? "To be set" : hourOf(m.at))
+  m.moment === "pre" ? (m.tbd ? "To be set" : m.day ? airTime(m.at) : hourOf(m.at))
   : m.moment === "over" ? "Final"
   : m.moment === "since" ? `Since ${hourOf(m.at)}`
   : (m.clock?.replace(" left", "").replace("End of the ", "End ").replace("overtime", "OT") ?? "On now");
@@ -206,7 +208,7 @@ export function matchOf(g: RawGame, o: { open: boolean; waiting: boolean; place:
     record: started ? null : x.record,
   });
   return {
-    id: g.id, league: g.league, at, tbd: !!g.tbd, network: g.network, place: g.place ?? null, odds: started ? null : g.line,
+    id: g.id, league: g.league, at, tbd: !!g.tbd, day: dayDiff(at, o.now) !== 0, network: g.network, place: g.place ?? null, odds: started ? null : g.line,
     away: side(a, false), home: side(h, true), moment, told, waiting: started && o.open && !told,
     clock: told && moment === "on" ? clockWords(g.league, g.clock) : null, behind: o.place,
   };

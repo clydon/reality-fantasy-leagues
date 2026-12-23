@@ -24,7 +24,7 @@
 //   page-<key>  any game's page by its key in world.json (page-callEJ: Eagles at Jets' Call it; page-week: the Pick'em);
 //               page-<key>@<event> opened from one of its games (page-h2h@EJ, or an event's own id: `?on=`, lane 6 part 63)
 //   draft-<key> a world game's draft room (its season's: lane 6 part 59)
-//   bar-<key>   a game's page scrolled past its title card (the bar that stays)    settings-<key>  its Game settings (the gear)
+//   bar-<key>   a game's page scrolled past its title card (the bar that stays)    settings-<key>  its Game settings (the first row of its ⋯)
 //   lineup-<key> a world game's lineup sheet (Change your lineup), as `lineup` the Season league's
 //   page-S5-final, page-S5-live, page-S5-before   the Squares games' pages (redesign-map-world.js --squares): Bills at Chiefs (final),
 //               Eagles at Jets (live), Cowboys at Giants (to come)
@@ -141,7 +141,9 @@ const STEPS = {
   // Home's sports rows alone (lane 6 part 2): the section scrolled into view; the frame is the phone's view around it.
   "home-sports": { go: async (p) => (await goto(p, "/home"), (await p.locator("[data-your-sport-games]").count()) ? p.locator("[data-your-sport-games]").first().scrollIntoViewIfNeeded().then(() => settle(p, 600)) : "none") },
   // The sheet's rows come after its own reads (a real league's games take a few seconds: the live test, 2026-12-20): past its grey blocks.
-  games: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-top-start]").first())) ? p.waitForFunction(() => { const d = [...document.querySelectorAll("[role=dialog]")].at(-1); return !!d && !d.querySelector("[aria-busy], .animate-pulse") && d.innerText.length > 40; }, null, { timeout: 20000 }).catch(() => {}).then(() => settle(p, 1500)) : "none") },
+  // (Home's Games button opens a page of its own since 2026-12-23, `games-page`; the whole sheet, a sport's matchups in it, is ?page=break's.)
+  "games-page": { whole: true, go: async (p) => (await goto(p, "/games"), settle(p, 3000)) },
+  games: { go: async (p) => (await goto(p, "/home?page=break"), (await p.locator("[role=dialog]").last().waitFor({ timeout: 15000 }).then(() => true, () => false)) ? p.waitForFunction(() => { const d = [...document.querySelectorAll("[role=dialog]")].at(-1); return !!d && !d.querySelector("[aria-busy], .animate-pulse") && d.innerText.length > 40; }, null, { timeout: 20000 }).catch(() => {}).then(() => settle(p, 1500)) : "none") },
   // The bell's list once it's read (its subtitle "…" while the list loads: a cold route takes seconds).
   bell: { go: async (p) => (await goto(p, "/home"), (await tap(p.locator("[data-bell]").first())) ? p.waitForFunction(() => !/Notifications\s*…/i.test(document.body.innerText), null, { timeout: 20000 }).catch(() => {}).then(() => settle(p, 1200)) : "none") },
   // Home's Scores sheet (the strip tapped open: every game on, final or to come) and a player's sheet from the league's Players tab
@@ -414,7 +416,7 @@ async function sheetWhole(p, file) {
               : v.startsWith("lineup-") && game(v.slice(7))
               ? { sheet: true, go: (q) => lineupOf(q, v.slice(7)) }
               : v.startsWith("settings-") && game(v.slice(9))
-              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(9))), (await tapAny(q.locator("[data-game-manage]"))) ? settle(q, 3000) : "none") }
+              ? { whole: true, go: async (q) => (await goto(q, page(v.slice(9))), (await tapAny(q.locator("[data-game-menu-open]"))) && (await settle(q, 900), await tapAny(q.locator('[data-game-menu] [data-row="manage"]'))) ? settle(q, 3000) : "none") }
               : v.startsWith("player-") && game(v.slice(7))
               ? { sheet: true, go: async (q) => ((await liveOf(q, v.slice(7), false)) === "none" ? "none" : (await tap(q.locator("[data-players-fold] button").first()), await settle(q, 1500), (await tap(q.locator("[data-player-row]").first())) ? settle(q, 3000) : "none")) }
               : /^scrub-\d+-\d{3,4}$/.test(v)

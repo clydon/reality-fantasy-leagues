@@ -1,0 +1,163 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { colourOf } from "@/lib/people";
+import type { WayIn } from "@/lib/server/way-in";
+import { couches as couchApi, setCouch, useAfterCouch, useHome, type CouchInvite, type JoinGame } from "../data";
+import { ownName, verbLine } from "../games";
+import { NavLink, useNav } from "../nav";
+import { paths } from "../routes";
+import { Avatar, Wordmark } from "../ui/bars";
+import { Btn, BtnLink } from "../ui/parts";
+import { ShowArt } from "../ui/show-bar";
+import { toast } from "../ui/toast";
+import { InviteWayIn } from "./invite";
+
+// A game's link (/join/CODE?game=<id>; docs/design-round/first-card-shape.md, "Send it"): the game first, whoever sent it, one button. The
+// button takes someone new through an account and where they are in this one show (welcome/invite.tsx, the couch's own way in), puts them on
+// the couch, and into the game where the game lets anyone in with nothing to pick; else its page says the next thing. What the link never
+// does: name anybody who's still in the show (a face there is a spoiler for someone behind), or change who the game lets join.
+
+type Season = CouchInvite["seasons"][number];
+
+/** The invite's game, while it can still be joined or opened; null: the couch's own invite stands. */
+export function invitedGame(inv: CouchInvite | undefined, leagueId: string | null): { g: JoinGame; season: Season } | null {
+  if (!inv || !leagueId) return null;
+  for (const season of inv.seasons) {
+    const g = season.games.find((x) => x.leagueId === leagueId);
+    if (g) return { g, season };
+  }
+  return null;
+}
+
+/** Into the game: at once where anyone may join and there's nothing to choose first; else its own page asks (a team, where to start, a yes
+ *  from whoever runs it). */
+export async function intoGame(couchId: string, g: JoinGame): Promise<{ joined: boolean; asked: boolean }> {
+  if (g.you?.playing) return { joined: false, asked: false };
+  if (g.mode === "ask" && !g.you?.letIn) {
+    await couchApi.ask(couchId, g.leagueId);
+    return { joined: false, asked: true };
+  }
+  if (g.mode !== "open" || g.teamSize > 0 || (g.underway && !g.ownPace)) return { joined: false, asked: false };
+  await couchApi.joinGame(couchId, g.leagueId, { start: null, team: [] });
+  return { joined: true, asked: false };
+}
+
+/** A game's link while it's read: the page's own shape, wordless. */
+export function GameInviteLoading({ home }: { home: string }) {
+  return (
+    <div aria-busy className="min-h-dvh" data-game-invite="loading">
+      <div className="flex min-h-[56dvh] flex-col px-4 pb-5 pt-[calc(14px+env(safe-area-inset-top,0px))]">
+        <NavLink href={home} aria-label="Home" className="inline-block self-start">
+          <Wordmark />
+        </NavLink>
+        <span className="mt-auto h-5 w-44 animate-pulse rounded-[2px] bg-card" />
+        <span className="mt-2.5 h-11 w-64 animate-pulse rounded-[2px] bg-card" />
+        <span className="mt-2.5 h-5 w-28 animate-pulse rounded-[2px] bg-card" />
+      </div>
+      <div className="px-4 pt-2">
+        <span className="block h-7 w-72 animate-pulse rounded-[2px] bg-card" />
+        <span className="mt-[70px] block h-[52px] animate-pulse rounded-[3px] bg-card" />
+      </div>
+    </div>
+  );
+}
+
+/** Signed in: whether they've said where they are in this show already (then nothing's asked). */
+function KnowsTheShow({ seasonId, yes, no }: { seasonId: string; yes: ReactNode; no: ReactNode }) {
+  const { data: home, isError } = useHome();
+  if (!home && !isError) return <div aria-busy className="h-[52px] animate-pulse rounded-[3px] bg-secondary" />;
+  return typeof home?.shows.find((s) => s.seasonId === seasonId)?.seenThrough === "number" ? yes : no;
+}
+
+export function GameInvite({ code, inv, g, season, way, welcome }: { code: string; inv: CouchInvite; g: JoinGame; season: Season; way: WayIn; welcome: boolean }) {
+  const nav = useNav();
+  const after = useAfterCouch();
+  const show = `${season.name.replace(/^The /, "")}${season.seasonNumber ? ` ${season.seasonNumber}` : ""}`;
+  const runner = g.runners[0] ?? "whoever runs it";
+  const playing = !!g.you?.playing;
+  const closed = g.mode === "locked" && !playing;
+  // Someone new, or on this show for the first time: where they are comes first, so nothing on it spoils them.
+  const newcomer = !way.me || welcome || !way.me.approved;
+  const open = () => nav.push(paths.gamePage(season.seasonId, g.leagueId));
+  const enter = async (couchId: string) => {
+    const r = await intoGame(couchId, g);
+    await after();
+    toast(r.joined ? `You're in ${ownName(g)}` : r.asked ? `Asked ${runner} to let you in` : `Welcome to ${inv.couch.name}`);
+    open();
+  };
+  const play = async () => {
+    if (playing) return open();
+    if (!inv.onIt) setCouch((await couchApi.join(code)).couchId);
+    await enter(inv.couch.id);
+  };
+  const label = playing ? "Open it" : g.mode === "ask" && !g.you?.letIn ? `Ask ${runner} to let you in` : "Play it";
+  const wayInto = <InviteWayIn code={code} inv={{ ...inv, seasons: [season] }} way={way} welcome={welcome} game={{ leagueId: g.leagueId, label, from: g.ownPace && !g.sport ? g.start : null, open: enter }} />;
+  const playNow = (
+    <Btn tone="must" wide data-invite-play action={play} busyLabel="Getting you in…">
+      {label}
+    </Btn>
+  );
+  // At your own pace it's played from the episode it was made on: said before anyone says where they are.
+  const from = g.ownPace && !g.sport && typeof g.start === "number" && g.start > 1 ? g.start : null;
+  const faces = g.faces.slice(0, 5);
+  const names = g.faces.map((f) => f.name);
+  const who = !names.length ? null : names.length === 1 ? `${names[0]} is playing` : names.length === 2 ? `${names[0]} and ${names[1]} are playing` : `${names[0]}, ${names[1]} and ${names.length - 2} more are playing`;
+  return (
+    <div className="min-h-dvh pb-16" data-game-invite={g.leagueId}>
+      <section className="dark relative isolate flex min-h-[56dvh] flex-col overflow-hidden px-4 pb-5 pt-[calc(14px+env(safe-area-inset-top,0px))] text-foreground">
+        <ShowArt seasonId={season.seasonId} artUrl={season.artUrl} name={season.name} bare className="absolute inset-x-0 top-14 -z-[2] h-[calc(100%-56px)] w-full" />
+        <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,var(--background)_60px,rgba(11,14,21,.25)_38%,rgba(11,14,21,.86)_78%,var(--background))]" />
+        <NavLink href={way.me ? paths.home : paths.welcome} aria-label="Home" className="inline-block self-start">
+          <Wordmark />
+        </NavLink>
+        <div className="mt-auto pt-24">
+          <p className="text-body font-semibold">{inv.from ? `${inv.from} wants you in this one` : "You're invited to this one"}</p>
+          <h1 className="type-caption mt-1.5 text-balance text-headline italic leading-[.9]">{ownName(g)}</h1>
+          <p className="mt-2 text-body text-foreground/85">{show}</p>
+        </div>
+      </section>
+      <section className="px-4 pt-2">
+        {verbLine(g.gameType) && <p className="text-num font-extrabold leading-tight tracking-[-0.01em]">{verbLine(g.gameType)}.</p>}
+        {who && (
+          <p data-invite-playing className="mt-3 flex items-center gap-2.5 text-body-small text-muted-foreground">
+            <span className="flex gap-1">
+              {faces.map((f) =>
+                way.me ? (
+                  <Avatar key={f.userId} id={f.userId} name={f.name} size={30} />
+                ) : (
+                  // Signed out, whose picture is whose isn't ours to say: their colour and initial.
+                  <b key={f.userId} aria-hidden className="type-num grid size-[30px] place-items-center rounded-[3px] text-body text-[#0b0e15]" style={{ background: colourOf(f.userId) }}>
+                    {f.name.slice(0, 1).toUpperCase()}
+                  </b>
+                )
+              )}
+            </span>
+            {who}
+          </p>
+        )}
+        <div className="mt-5">
+          {closed ? (
+            <>
+              <p data-invite-closed className="text-body text-muted-foreground">Nobody new can join this one now. {inv.onIt ? "" : `${inv.couch.name} is still open to you.`}</p>
+              <BtnLink tone="must" wide className="mt-3" href={inv.onIt ? paths.gamePage(season.seasonId, g.leagueId) : paths.join(code)}>
+                {inv.onIt ? "See how it's going" : `Join ${inv.couch.name}`}
+              </BtnLink>
+            </>
+          ) : newcomer ? (
+            wayInto
+          ) : inv.onIt || g.sport ? (
+            playNow
+          ) : (
+            <KnowsTheShow seasonId={season.seasonId} yes={playNow} no={wayInto} />
+          )}
+          {!playing && !closed && (
+            <p className="mt-3 text-center text-body-small leading-snug text-muted-foreground">
+              {from ? `It starts with Episode ${from}. ` : ""}Nothing past the episode you&rsquo;re on ever shows.{inv.onIt ? "" : ` You'll join ${inv.couch.name}, the group playing it.`}
+            </p>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

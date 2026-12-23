@@ -21,6 +21,7 @@
 const S = { ...require('../game-spec/schema.js'), ...require('../game-spec/answers.js') };
 const { describeSpec } = require('../game-spec/describe.js');
 const R = require('../game-spec/roll.js');
+const { noScreen } = require('./no-screen.js');
 // Round e3b: a bank's arithmetic (bankExample's numbers) is the wallet's.
 const Wallet = require('../wallet/index.js');
 /** A waiver feel's name, as Manage this game says it (settings Round 0's names; backstage-games.ts FEEL_NAMES). */
@@ -112,6 +113,11 @@ function check(spec, pg) {
   if (!problems.length) {
     const small = couchProblem(spec, pg);
     if (small) problems = [small];
+  }
+  // What nobody could play once it's made (no-screen.js): never a new game.
+  if (!problems.length) {
+    const none = noScreen(spec);
+    if (none) problems = [none.why];
   }
   const waits = problems.length ? [] : S.specWaitsFor(spec).map((w) => w.problem || w.step || String(w));
   const type = !problems.length && !waits.length ? S.typeOf(spec) : null;
@@ -225,12 +231,15 @@ function fitCouchWord(s, pg) {
 const biggestFirst = (pg) => pg.moments.map((m, i) => ({ m, i })).sort((a, b) => worthOf(b.m) - worthOf(a.m) || a.i - b.i).map((x) => x.m);
 /** What a question about a moment asks, in the engine's words for it (describe.js's card lines: "who does it"). */
 const MOMENT_ASKS = { who: 'Who does it', most: 'Who does it most', first: 'Who does it first', happened: 'Does it happen', count: 'How many times' };
+const DID = /^(was|won|lost|got|had|made|found|gave|took|went|left|led|held|told|sent|said|broke|did|ran|became|[a-z]{2,}ed)\b/i;
 /** A question asked about another moment, in that moment's own words, as a card's line says its moment ("<what it asks>: <the
  *  moment>"): "Who does it: Won the Elimination?", an over or under "Won the Elimination: over or under 6.5 times?". Its id stays, so
  *  a parlay's or a ticket's legs still name it. */
 function askAbout(q, m) {
   const label = String(m.label || m.id).replace(/[.?!]\s*$/, '').trim();
-  const ask = q.answer === 'overUnder' && typeof q.line === 'number' ? `${label}: over or under ${q.line} times?` : `${MOMENT_ASKS[q.settle.take] || MOMENT_ASKS.who}: ${label}?`;
+  // A moment that says what somebody did is asked as that ("Who received praise from a charter guest?").
+  const did = q.settle.take === 'who' && DID.test(label);
+  const ask = q.answer === 'overUnder' && typeof q.line === 'number' ? `${label}: over or under ${q.line} times?` : did ? `Who ${label[0].toLowerCase()}${label.slice(1)}?` : `${MOMENT_ASKS[q.settle.take] || MOMENT_ASKS.who}: ${label}?`;
   return { ...q, ask: ask.slice(0, 200), settle: { ...q.settle, moment: m.id } };
 }
 
@@ -429,11 +438,31 @@ function unfitWhy(s, pg) {
 /** A base's game on a span: its spec expanded, the span set unless it's a game in stages (each stage has its own); its moments held
  *  to the season's; a base that leaves its moment open starts on `moment` (or the season's first); a draft fitted to who's left; a
  *  stage of the season it names that this season doesn't have, at the season's own (fitPhases), and why not when it can't be. */
+/**
+ * A show whose results don't say who goes home (Below Deck: people leave, nobody's voted out) asks about what its own episodes do hold:
+ * each "Who goes home?" becomes who does one of the season's moments, a different one each time, with the question's own stakes, shares and
+ * rollovers kept. So a sheet, a bank, a pot or playing together is there on any show (the user, 2026-12-23: "the user doesn't have a glance
+ * of what's possible"), never only on one with a vote. A call on who wins has nothing to stand in for it: its game stays off.
+ */
+function fitResults(s, pg) {
+  if (pg.results || pg.sport || !isObj(s) || !Array.isArray(s.ask)) return;
+  const used = new Set(asks(s).map((q) => isObj(q.settle) && q.settle.moment).filter(Boolean));
+  const said = biggestFirst(pg).filter((m) => m.answeredBy === 'research' && m.label && worthOf(m) > 0);
+  if (!said.length) return;
+  for (const q of asks(s)) {
+    if (!isObj(q.settle) || q.settle.by !== 'results' || q.settle.take !== 'out' || q.asked !== 'each' || q.answer !== 'person') continue;
+    const next = said.find((m) => !used.has(m.id)) || said[0];
+    used.add(next.id);
+    Object.assign(q, askAbout({ ...q, settle: { by: 'moment', take: 'who' } }, next));
+  }
+}
+
 function baseSpec(base, span, pg, moment) {
   if (!base || !base.spec) return null;
   let s = expand(base.spec);
   const open = base.moment ? moment || (pg && pg.moments[0] && pg.moments[0].id) || null : null;
   if (base.moment) s = openMoment(s, open);
+  if (pg) fitResults(s, pg);
   if (pg) fitMoments(s, pg, open);
   if (pg) fitWays(s, pg);
   // How a draft was fitted to who's left: the screen's note (Your team's line), never part of the game.
@@ -481,6 +510,7 @@ function galleryFor(page, span) {
   const season = span || { from: pg.from, to: null };
   const next = { from: pg.from, to: pg.from };
   return BASES.map((b) => {
+    if (b.noScreen) return { id: b.id, state: 'off', why: b.noScreen };
     if (b.coming) return { id: b.id, state: 'coming', why: `Coming: ${b.coming}` };
     if (!b.spec) return { id: b.id, state: 'needs', why: b.needs ? `Needs ${b.needs}` : 'Needs its own setup' };
     const spec = baseSpec(b, b.len === '1 episode' ? next : season, pg);
@@ -578,6 +608,8 @@ const room = (key, def) => ({
 // ---------- the changes ----------
 
 const SEASON_SPAN = (s) => (isObj(s.span) ? s.span : null);
+/** A game whose redraft waits for somebody's word (no-screen.js). */
+const askedChange = (s) => ['maker', 'vote'].includes(pathGet(s, 'extras.changes.ok'));
 const toEnd = (s) => isObj(s.span) && s.span.to === null;
 const lengthOf = (s, pg) => {
   const sp = SEASON_SPAN(s) || {};
@@ -605,7 +637,8 @@ const plainRank = (s) => dropRank(s.rank, 'by', 'race', 'cut', 'playoffs', 'odd'
  * Every change. Each: its id, row, name, line (its effect, in plain words), an icon word, whether it fits this game (null, or why
  * not), whether this game has it (on), how it's made (apply, with its controls on their defaults), how it's taken off (off), its
  * controls, the VOCAB values it sets by itself (homes; a control's options name the rest), and `coming` for one the engine doesn't
- * make yet. Controls run in the order people change them; `more` ones sit under More options.
+ * make yet. Controls run in the order people change them; `more` ones sit under More options. `kept` (a change's, or a control's test of
+ * the game) is for one with no screen for its next move yet (no-screen.js): shown only on a game that already has it.
  */
 const CHANGES = [
   // ---- Who's playing ----
@@ -622,7 +655,7 @@ const CHANGES = [
     off: (s) => ({ ...s, rank: dropRank(s.rank, 'teams') }),
     controls: [
       stepper('of', 'How many teams', [2, S.MAX_PLAYER_TEAMS], 2, field('rank.teams.of', 2)),
-      segment('made', 'Teams are', 'rank.teams.made', [['draw', 'Drawn at the start', 'Seeded at random, said to everyone'], ['choose', 'Chosen', 'Each of you picks a team before it starts']], S.TEAMS.made, field('rank.teams.made', S.TEAMS.made)),
+      segment('made', 'Teams are', 'rank.teams.made', [['draw', 'Drawn at the start', 'Seeded at random, said to everyone'], ['choose', 'Chosen', 'Each of you picks a team before it starts']], S.TEAMS.made, { ...field('rank.teams.made', S.TEAMS.made), kept: (s) => pathGet(s, 'rank.teams.made') === 'choose' }),
       segment('score', "A team's points", 'rank.teams.score', [['mean', 'Their average', 'Fair whatever the team sizes'], ['sum', 'Added up', 'A bigger team scores more']], S.TEAMS.score, field('rank.teams.score', S.TEAMS.score)),
       segment('unplaced', 'Someone on no team', 'rank.teams.unplaced', [['smallest', 'Onto the smallest team'], ['none', 'Plays for nobody']], S.TEAMS.unplaced, field('rank.teams.unplaced', S.TEAMS.unplaced), true),
       text('names', "Teams' names", S.MAX_TEAM_NAME, null, field('rank.teams.names', null), true),
@@ -1083,7 +1116,7 @@ const CHANGES = [
     ],
   },
   {
-    id: 'keepers', row: 'play', kinds: ['draft'], name: 'Keepers', line: "Keep some of last season's team", icon: 'keep',
+    id: 'keepers', row: 'play', kept: true, kinds: ['draft'], name: 'Keepers', line: "Keep some of last season's team", icon: 'keep',
     needs: 'a game on this couch last season',
     fits: (s, pg) => fitsOr(isDraft(s) && pg.lastSeason, "Keepers need this couch's game on the show's last season"),
     on: (s) => isDraft(s) && isObj(s.get.keep),
@@ -1229,7 +1262,8 @@ const CHANGES = [
     id: 'only', row: 'scoring', kinds: ['draft', 'pick'], name: 'Only some moments', line: 'Pick the moments that count', icon: 'check',
     fits: (s, pg) => fitsOr(byMoments(s) && pg.moments.length >= 1, 'This game scores by lasting'),
     on: (s) => byMoments(s) && Array.isArray(s.score.only),
-    apply: (s, pg) => ({ ...s, score: { ...s.score, only: pg.moments.slice(0, 3).map((m) => m.id) } }),
+    // The three it scores highest, never whichever come first in the rulebook; the list under it says which, and changes them.
+    apply: (s, pg) => ({ ...s, score: { ...s.score, only: biggestFirst(pg).slice(0, 3).map((m) => m.id) } }),
     off: (s) => ({ ...s, score: Object.fromEntries(Object.entries(s.score).filter(([k]) => !['only', 'hits'].includes(k))) }),
     controls: [segment('hits', 'Each moment counts', 'score.hits', [['every', 'Every time'], ['pick', 'Once for each of yours'], ['objective', 'Once for you']], 'every', { read: (s) => (s.score && s.score.hits) || 'every', write: (s, v) => pathSet(clone(s), 'score.hits', v === 'every' ? undefined : v) }, true)],
   },
@@ -1351,7 +1385,7 @@ const CHANGES = [
     ],
   },
   {
-    id: 'host', row: 'twists', kinds: ['questions'], name: 'Rotating host', line: 'Each episode one of you sets the questions', icon: 'mic',
+    id: 'host', row: 'twists', kept: true, kinds: ['questions'], name: 'Rotating host', line: 'Each episode one of you sets the questions', icon: 'mic',
     homes: { 'card.from': ['host'] },
     fits: (s, pg) => needCouch(2, pg, 'A rotating host') || fitsOr(isQuestions(s) && pg.moments.length >= 2, 'A host needs moments to choose from'),
     on: (s) => isObj(s.card) && s.card.from === 'host',
@@ -1464,8 +1498,8 @@ const CHANGES = [
         options: [['teams-formed', 'Teams are formed'], ['pairs-formed', 'Pairs are formed'], ['split-into-individuals', 'Everyone plays alone'], ['merge', 'The merge'], ['swap', 'A swap'], ['swap-all', 'A swap that changes every tribe'], ['newcomer', 'Someone new arrives'], ['new-phase', 'A new stage starts']],
         read: (s) => { const st = Array.isArray(s.stages) && s.stages.find((x) => isObj(x.on)); return st && Array.isArray(st.on.change) ? st.on.change : S.ON_CHANGE.change; },
         write: (s, v) => ({ ...s, stages: s.stages.map((x) => (isObj(x.on) ? { ...x, on: { change: Array.isArray(v) ? v : [v], again: true } } : x)) }) },
-      segment('ok', 'A change is taken', 'extras.changes.ok', [['auto', 'By itself, with Undo'], ['maker', 'When I say so'], ['vote', 'When the couch votes']], S.CHANGES.ok, field('extras.changes.ok', S.CHANGES.ok)),
-      segment('unanswered', 'Nobody answers in time', 'extras.changes.unanswered', [['start', 'It starts anyway'], ['carry-on', 'The old teams carry on']], S.CHANGES.unanswered, field('extras.changes.unanswered', S.CHANGES.unanswered), true),
+      segment('ok', 'A change is taken', 'extras.changes.ok', [['auto', 'By itself, with Undo'], ['maker', 'When I say so'], ['vote', 'When the couch votes']], S.CHANGES.ok, { ...field('extras.changes.ok', S.CHANGES.ok), kept: askedChange }),
+      segment('unanswered', 'Nobody answers in time', 'extras.changes.unanswered', [['start', 'It starts anyway'], ['carry-on', 'The old teams carry on']], S.CHANGES.unanswered, { ...field('extras.changes.unanswered', S.CHANGES.unanswered), kept: askedChange }, true),
     ],
   },
   {
@@ -1864,7 +1898,10 @@ function makeItFor(spec, pg) {
     if (!c) continue;
     const st = changeStates(spec, c.row, pg).find((x) => x.id === id);
     if (!st || st.on || st.why || st.coming) continue;
-    const name = MAKE_IT_SAYS[id][0];
+    // A race wants the room to be one: with a few episodes left nobody would get there.
+    if (id === 'race' && pg && isInt(pg.left, 1) && pg.left < 8) continue;
+    // Nobody plays against a show on a football game.
+    const name = id === 'coop' && pg && pg.sport ? 'Together' : MAKE_IT_SAYS[id][0];
     if (name.includes('{later}') && !later) continue;
     out.push({ id, name: name.replace('{later}', later), row: c.row });
   }
@@ -1989,7 +2026,7 @@ function fitToLimits(spec, pg) {
 /** A row's changes for this game: each with whether it's on, whether it fits (null, or why not), and its controls' values. */
 function changeStates(spec, row, pg) {
   const kind = kindOf(spec);
-  return CHANGES.filter((c) => c.row === row && (!c.kinds || c.kinds.includes(kind)) && (!c.sport || (pg && pg.sport))).map((c) => {
+  return CHANGES.filter((c) => c.row === row && (!c.kinds || c.kinds.includes(kind)) && (!c.sport || (pg && pg.sport)) && (!c.kept || c.on(spec, pg))).map((c) => {
     const on = !!(c.on && c.on(spec, pg));
     let why = c.coming ? (c.coming === 'later' ? 'Coming' : `Coming (${c.coming})`) : null;
     if (!why && !on && c.fits) why = c.fits(spec, pg) || null;
@@ -2000,7 +2037,7 @@ function changeStates(spec, row, pg) {
     if (!why && !on && !c.apply && !c.sheet && !c.start) why = null;
     // B0: a control a limit of this couch or cast holds says so (limitsFor): its max, and why under its label.
     const lim = limitsFor(spec, pg);
-    const controls = (c.controls || []).filter((k) => !k.when || (on && k.when(spec, pg))).map((k) => ({ ...k, value: on ? k.read(spec, pg) : k.def, ...(k.optionsFor ? { options: k.optionsFor(pg, spec) } : {}), ...(lim[`${c.id}.${k.id}`] ? { limit: lim[`${c.id}.${k.id}`] } : {}) }));
+    const controls = (c.controls || []).filter((k) => (!k.when || (on && k.when(spec, pg))) && (!k.kept || (on && k.kept(spec)))).map((k) => ({ ...k, value: on ? k.read(spec, pg) : k.def, ...(k.optionsFor ? { options: k.optionsFor(pg, spec) } : {}), ...(lim[`${c.id}.${k.id}`] ? { limit: lim[`${c.id}.${k.id}`] } : {}) }));
     return { id: c.id, name: c.name, line: c.line, icon: c.icon, on, why, coming: c.coming || null, sheet: c.sheet || null, start: c.start || null, controls };
   });
 }
@@ -2084,7 +2121,7 @@ function homesOf() {
     for (const k of c.controls || []) if (k.vocab) for (const [v] of k.options) add(k.vocab, String(v), c.row, c.id, k.id);
   }
   for (const k of QUESTION_CONTROLS) if (k.vocab) for (const [v] of k.options) add(k.vocab, String(v), 'play', 'addq', k.id);
-  // B0: your own question (ownQuestion) is Add a question's too: the couch's word settles it.
+  // B0: your own question (ownQuestion) is Add a question's too. The couch's word settles it, once there's a screen to say it (no-screen.js).
   add('ask.settle', 'couch', 'play', 'addq', 'own');
   for (const q of QUESTION_KINDS) {
     add('ask.answer', q.answer, 'play', 'addq', q.id);
