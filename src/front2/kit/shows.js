@@ -50,7 +50,7 @@ export const SHOWS = {
     name: "The Bear", lines: ["The", "Bear"], who: "people in that kitchen", one: "cook", ask: "Who loses it first?", gone: "Walked out", colour: "#2d5bd0", deep: "#060d24", glow: "#8fb4ff",
     score: [["+5", "A perfect plate"], ["+3", "“Yes, chef!”"], ["+3", "Says sorry and means it"], ["+1", "“Corner!”"], ["−2", "Walks into the fridge to scream"]],
     bingo: ["“Corner!”", "“Heard”", "Something burns", "Clock close-up", "A guest star", "A phone nobody answers", "Somebody cries", "A perfect fork", "Tape, cut straight"],
-    say: ["Bingo, but the first one to shout ‘yes chef’ gets a free square", "Yes, chef", "Bingo · a free square for the quickest"],
+    say: ["Bet your points on who walks out first. Right pays triple", "Boiling over", "Bet your points · right pays triple"],
     chat: [["riley", 4, "my heart rate. already"], ["r", 9, "one shot. they did it in one shot"], ["dev", 18, "HEARD"], ["maya", 29, "somebody hug him"], ["r", 30, "nobody hug him he’s holding a knife"], ["riley", 41, "ok now I’m hungry"]],
   },
   whitelotus: {
@@ -160,7 +160,7 @@ export const KINDS = {
     who: "characters", one: "character", ask: "Who says it first?", gone: "Left the room",
     score: [["+5", "Learns something, briefly"], ["+3", "The catchphrase"], ["+3", "Makes it so much worse"], ["+1", "Looks at the camera"], ["−2", "Says sorry, badly"]],
     bingo: ["The catchphrase", "A terrible plan", "Someone overhears", "A costume", "A door at the wrong time", "The plan works?!", "An ex", "Food, thrown", "A quiet nice bit"],
-    say: ["Bingo with everybody’s catchphrases. First line picks next week’s snacks", "Line!", "Bingo · first line picks the snacks"],
+    say: ["Guess how many times they say the catchphrase. Closest picks the snacks", "Say the line", "Guess how many · closest picks the snacks"],
     chat: [["riley", 3, "here we go"], ["r", 8, "the look to camera. every time"], ["maya", 12, "THE PLAN"], ["dev", 16, "that’s a bingo"], ["r", 17, "rewound it twice"], ["riley", 21, "one more? one more"]],
   },
 };

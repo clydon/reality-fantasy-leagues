@@ -1,12 +1,14 @@
 // The shows' worlds, behind the whole page: each one's picture, its name and its people, each at its own depth. The page is a row of stops, each a show's, and
 // the next show's world comes in over the last on the house's slant, exactly as far as you've scrolled.
-import { $, $$, both, clamp, fade, make, mix, put, reduce, shortScreen, wideScreen } from "../kit/kit.js";
+import { $, $$, both, clamp, fade, make, mix, put, reduce, shortScreen, view, wideScreen } from "../kit/kit.js";
 import { own, side } from "../kit/marks.js";
 
 export const worlds = $(".worlds");
 
 const wide = wideScreen();
-const H = () => worlds.clientHeight;
+let tall = worlds.clientHeight;
+addEventListener("resize", () => (tall = worlds.clientHeight));
+export const H = () => tall;
 
 /** A line of the name as wide as the page lets it be. */
 function fit(el, width, most) {
@@ -37,7 +39,7 @@ export function world(s) {
 export function set(el, s) {
   let y = wide ? 176 : 104;
   $$(".big", el).forEach((x) => {
-    const size = fit(x, wide ? innerWidth * 0.5 : innerWidth - 32, wide ? 210 : s.lines.length > 1 ? (shortScreen() && s.kind === "sport" ? 88 : 132) : 150);
+    const size = fit(x, wide ? view.w * 0.5 : view.w - 32, wide ? 210 : s.lines.length > 1 ? (shortScreen() && s.kind === "sport" ? 88 : 132) : 150);
     x.style.top = `${y}px`;
     y += size * 0.83;
   });
@@ -49,22 +51,22 @@ export function set(el, s) {
     // The letters have what's between the name's foot and "into a game", in its middle.
     const two = s.kind === "sport";
     const box = wide ? H() * 0.62 : H() * 0.66 - y - ($(".y-line") ? 58 : 0);
-    const w = wide ? innerWidth * (two ? 0.36 : 0.44) : Math.min(innerWidth * (two ? 0.74 : 0.9), box / (two ? 1.2 : 0.8));
-    return Object.assign(near.style, { width: `${w}px`, height: "auto", top: `${wide ? H() * 0.2 : y + (box - w * (two ? 1.16 : 0.75)) / 2}px`, left: `${wide ? innerWidth * (two ? 0.57 : 0.52) : (innerWidth - w) / 2}px` });
+    const w = wide ? view.w * (two ? 0.36 : 0.44) : Math.min(view.w * (two ? 0.74 : 0.9), box / (two ? 1.2 : 0.8));
+    return Object.assign(near.style, { width: `${w}px`, height: "auto", top: `${wide ? H() * 0.2 : y + (box - w * (two ? 1.16 : 0.75)) / 2}px`, left: `${wide ? view.w * (two ? 0.57 : 0.52) : (view.w - w) / 2}px` });
   }
   const [, , nw, nh] = s.art.at;
   const shape = (s.art.size[0] * nw) / (s.art.size[1] * nh);
   if (wide) {
-    const h = Math.min(H() * 0.9, (innerWidth * 0.62) / shape);
+    const h = Math.min(H() * 0.9, (view.w * 0.62) / shape);
     near.classList.toggle("short", shape > 1.9);
-    return Object.assign(near.style, { height: `${h}px`, bottom: shape > 1.9 ? `${H() * 0.2}px` : "0", left: `${Math.min(innerWidth - h * shape - 10, innerWidth * 0.72 - (h * shape) / 2)}px` });
+    return Object.assign(near.style, { height: `${h}px`, bottom: shape > 1.9 ? `${H() * 0.2}px` : "0", left: `${Math.min(view.w - h * shape - 10, view.w * 0.72 - (h * shape) / 2)}px` });
   }
   // From the name's foot to the bottom of the screen; a crowd is as wide as it can be and a bit, and stands on the line under them, never in the air.
   // (Wider than it's tall is faces, and they're seen whole: down to the line, not behind it.)
-  const h = Math.min(H() - top, (innerWidth * (shape > 1.6 ? 1.95 : 1.5)) / shape, shape > 1.6 ? (H() * 0.7 - top) * 1.04 : 1e4);
+  const h = Math.min(H() - top, (view.w * (shape > 1.6 ? 1.95 : 1.5)) / shape, shape > 1.6 ? (H() * 0.7 - top) * 1.04 : 1e4);
   const down = Math.max(0, H() * 0.7 - top - h);
   near.classList.toggle("short", top + down + h < H() * 0.94);
-  Object.assign(near.style, { height: `${h}px`, top: `${top + down}px`, left: `${innerWidth * (0.5 + (s.art.over ?? 0)) - (h * shape) / 2}px` });
+  Object.assign(near.style, { height: `${h}px`, top: `${top + down}px`, left: `${view.w * (0.5 + (s.art.over ?? 0)) - (h * shape) / 2}px` });
 }
 
 const REST = { x: 0, y: 0, s: 1, o: 1, name: 0, nameY: 0, veil: 0, far: 1, foot: 1 };
@@ -72,8 +74,8 @@ const REST = { x: 0, y: 0, s: 1, o: 1, name: 0, nameY: 0, veil: 0, far: 1, foot:
 export function pose(el, p, come = 1) {
   const q = { ...REST, ...p };
   const late = 1 - come;
-  put($(".w-near", el), { x: q.x + late * innerWidth * 0.34, y: q.y, s: q.s, o: q.o });
-  put($(".w-name", el), { x: late * innerWidth * 0.2, y: q.nameY, o: q.name });
+  put($(".w-near", el), { x: q.x + late * view.w * 0.34, y: q.y, s: q.s, o: q.o });
+  put($(".w-name", el), { x: late * view.w * 0.2, y: q.nameY, o: q.name });
   put($(".w-far", el), { s: q.far });
   fade($(".w-veil", el), q.veil);
   fade($(".w-foot", el), q.foot);
@@ -100,7 +102,7 @@ export function stage(stops, told) {
     return el;
   };
   function draw(y) {
-    const vh = innerHeight;
+    const vh = view.h;
     let j = stops.length - 1;
     while (j > 0 && y < marks[j] - vh * 0.72) j--;
     const w = j ? both(clamp((y - marks[j] + vh * 0.72) / (vh * 0.6))) : 1;

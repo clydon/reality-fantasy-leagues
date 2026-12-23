@@ -17,9 +17,12 @@ export const make = (html) => {
   t.innerHTML = html.trim();
   return t.content.firstElementChild;
 };
-export const wideScreen = () => innerWidth >= 900;
+/** The screen's size, kept: asked of the browser in the middle of a frame, it works the whole page out again to answer. */
+export const view = { w: innerWidth, h: innerHeight };
+addEventListener("resize", () => Object.assign(view, { w: innerWidth, h: innerHeight }));
+export const wideScreen = () => view.w >= 900;
 /** A phone with little height: the words are smaller and stand nearer what they're about. */
-export const shortScreen = () => innerHeight < 740 && innerWidth < 900;
+export const shortScreen = () => view.h < 740 && view.w < 900;
 
 /** A picture from further down the page: asked for once everything on the first screen is in. `src(...)` goes where an <img>'s src would. */
 let ready = document.readyState === "complete";
@@ -64,10 +67,10 @@ export function scroller(parts) {
   const draw = (all) =>
     parts.forEach((part, i) => {
       const { top, h } = tops[i];
-      const near = at + innerHeight * 1.2 > top && at < top + h + innerHeight * 0.2;
+      const near = at + view.h * 1.2 > top && at < top + h + view.h * 0.2;
       if (!near && !all && !part.near) return;
       part.near = near;
-      part.run(clamp((at - top) / Math.max(1, h - innerHeight)), at - top);
+      part.run(clamp((at - top) / Math.max(1, h - view.h)), at - top);
     });
   const size = () => {
     tops = parts.map(({ el }) => {

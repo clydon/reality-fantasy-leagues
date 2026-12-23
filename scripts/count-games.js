@@ -6,6 +6,7 @@
 //   node scripts/count-games.js --book=<key>    on another show's rulebook (challenge, traitors, amazingRace, belowDeck, ...: the capability
 //                                               tracker's samples); fewer where nobody votes or nobody goes home
 //   node scripts/count-games.js --json=<file>   also every game counted: its parts and the app's own words for it
+//   node scripts/count-games.js --page=src/front2/counts.json   how many there are with what the front page has shown so far, a step at a time (games.js)
 //   node scripts/count-games.js --over=<n>      exit 1 when the total isn't over <n> (a check that the page's claim is still true)
 //
 // How: it starts from every ready-made game the gallery offers a show (start-gallery/bases.json, by menu.js's tiles and their options) and
@@ -308,6 +309,37 @@ console.log(`Took                      ${((Date.now() - T0) / 1000).toFixed(1)} 
 
 const file = opt("json", null);
 if (file) fs.writeFileSync(path.resolve(file), JSON.stringify(list.map((g) => ({ like: g.like, parts: g.parts, says: C.check(g.spec, pg).sentence })), null, 1));
+const page = opt("page", null);
+if (page) {
+  // What the page shows, in its order, each step taking in the ones before it: the game as it's first drawn, then with each switch on; and when it's gone by,
+  // everything else that can be changed about that kind.
+  const NO = "no extra";
+  const bare = (p) => p.bets === "no bets" && p.extra === NO;
+  const weekly = (p, ...more) => ["guesses each episode", ...more].includes(p.guess);
+  const stays = (p) => p.kind === "pick" && p.what === "pick who stays";
+  const lives = (p) => p.win === "longest streak" || p.win.startsWith("last one standing");
+  const drafted = (p, who, ...extra) => p.kind === "draft" && who.includes(p.who) && [NO, ...extra].includes(p.extra);
+  const ALL = ["everyone counts", "your best few count", "you choose who plays"];
+  const asked = (p) => p.kind === "questions";
+  const noBets = (p) => asked(p) && p.bets === "no bets";
+  const picks = (p) => p.kind === "pick";
+  const before = { pickem: picks, bracket: (p) => picks(p) || noBets(p), bets: (p) => picks(p) || noBets(p), teams: (p) => picks(p) || asked(p) };
+  const steps = {
+    pool: [(p) => stays(p) && p.win === "longest streak" && p.extra === NO, (p) => stays(p) && lives(p) && p.extra === NO, (p) => stays(p) && lives(p) && [NO, "a second pick when two go"].includes(p.extra)],
+    pickem: [(p) => asked(p) && bare(p) && weekly(p) && p.win === "most points", (p) => asked(p) && bare(p) && weekly(p, "confidence each episode") && p.win === "most points", (p) => asked(p) && bare(p) && weekly(p, "confidence each episode") && ["most points", "the lowest is knocked out"].includes(p.win)],
+    bracket: [() => false],
+    bets: [(p) => asked(p) && p.bets === "a bank", (p) => asked(p) && ["a bank", "double or nothing"].includes(p.bets), (p) => asked(p) && ["a bank", "double or nothing", "a parlay"].includes(p.bets)],
+    teams: [(p) => drafted(p, ALL.slice(0, 2)), (p) => drafted(p, ALL), (p) => drafted(p, ALL, "a captain"), (p) => drafted(p, ALL, "a captain", "one from each tribe")],
+  };
+  const count = (is) => list.filter((g) => is(g.parts)).length;
+  const out = Object.fromEntries(Object.entries(steps).map(([id, l]) => {
+    const sums = l.map((is) => count((p) => (before[id] ? before[id](p) : false) || is(p)));
+    // The first, then what each switch adds.
+    return [id, sums.map((n, i) => (i ? n - sums[i - 1] : n))];
+  }));
+  fs.writeFileSync(path.resolve(page), `${JSON.stringify({ total, steps: out })}\n`);
+  console.log(`\nFor the page: ${Object.entries(out).map(([k, l]) => `${k} ${l.join(" + ")}`).join(", ")}; ${N(total)} in all`);
+}
 const over = Number(opt("over", "0"));
 if (over && total <= over) {
   console.error(`\nThe page says over ${N(over)}, and there are ${N(total)}.`);

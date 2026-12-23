@@ -119,7 +119,7 @@ async function rule() {
     const w = SHOWS[key];
     const has = STALE.has(key) ? null : where[key];
     const a = (f) => (fs.existsSync(path.join(MADE, "a", f)) ? `a/${f}` : undefined);
-    const words = w && Object.fromEntries(["lines", "who", "one", "ask", "gone", "score", "bingo", "say", "chat"].map((k) => [k, w[k]]));
+    const words = w && Object.fromEntries(["lines", "who", "one", "ask", "gone", "score", "say", "chat"].map((k) => [k, w[k]]));
     shows.push({
       key, name: called ?? w?.name ?? t.name, kind, ...(first ? { front: first } : {}), ...(TURN[key] ? { turn: TURN[key] } : {}), seasons,
       art: { poster: a(`${key}.small.webp`), ...(has ? { near: a(`${key}.near.s.webp`), nearWide: a(`${key}.near.webp`), far: a(`${key}.far.webp`), wide: a(`${key}.wide.webp`), size: [has.w, has.h], at: has.near, over: { severance: -0.17, survivor: 0.02, bakeoff: 0.1, taskmaster: -0.02, pitt: -0.1, hellskitchen: 0 }[key] ?? 0 } : { big: a(`${key}.big.webp`) }) },

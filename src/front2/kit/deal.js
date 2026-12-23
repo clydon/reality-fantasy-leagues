@@ -78,7 +78,7 @@ function slot(round, n, w, h) {
 
 /** Puts them in a box and says how to move them. `faces`: twelve pictures, or none for shapes. Or `sets`: twelve pieces of markup a set, for games that aren't all
  *  on one show: a game says which (`set`), and a card whose set changes on the way turns over as it goes. */
-export function deal(box, { faces = null, sets = null, squares, colour, games = GAMES, now = false }) {
+export function deal(box, { faces = null, sets = null, squares = [], colour, games = GAMES, now = false, on = null }) {
   box.classList.add("d-box");
   box.innerHTML = `<svg class="d-lines" aria-hidden="true"></svg><div class="d-heads">${["you", "maya", "dev"].map((p, i) => `<span>${face(p, 34)}<b class="num" data-to="${[31, 24, 19][i]}">0</b></span>`).join("")}</div>`;
   const toks = Array.from({ length: 12 }, (_, i) => {
@@ -90,8 +90,10 @@ export function deal(box, { faces = null, sets = null, squares, colour, games = 
   const lines = box.querySelector(".d-lines");
   const heads = box.querySelector(".d-heads");
   const points = [...heads.querySelectorAll("b")];
-  const words = (list) => toks.forEach((t, i) => i < 9 && (t.sq.firstChild.textContent = list[i]));
+  const words = (list) => toks.forEach((t, i) => i < 9 && list[i] && (t.sq.firstChild.textContent = list[i]));
   words(squares);
+  // What's drawn with them: a game's own, there while it is.
+  const over = games.map((g) => (g.over ? box.appendChild(make(`<div class="d-over v-${g.id}">${g.over}</div>`)) : null));
   if (colour) box.style.setProperty("--c", colour);
   let size = [0, 0];
   const measure = () => {
@@ -111,6 +113,7 @@ export function deal(box, { faces = null, sets = null, squares, colour, games = 
   };
   measure();
   let tags = -1;
+  let was = null;
   /** `t`: which game, and how far on the way to the next: 1.0 is the second one, standing still. */
   function run(t) {
     const a = clamp(Math.floor(t), 0, games.length - 1);
@@ -120,8 +123,16 @@ export function deal(box, { faces = null, sets = null, squares, colour, games = 
   function go(a, b, f, t = a + f, more = 0) {
     const [w, h] = size;
     const near = f > 0.5 ? b : a;
+    was = [a, b, f, t, more];
+    const at = (g, i) => (on ? games[g].at(i, w, h, on[g] ?? []) : games[g].at(i, w, h, more));
+    over.forEach((el, g) => {
+      if (!el) return;
+      const o = g === a ? 1 - clamp(f * 3) : g === b ? clamp(f * 3 - 2) : 0;
+      fade(el, o);
+      if (o) games[g].moved(el, w, h, on[g]);
+    });
     toks.forEach((k, i) => {
-      const [p, q] = [games[a].at(i, w, h, more), games[b].at(i, w, h, more)];
+      const [p, q] = [at(a, i), at(b, i)];
       const g = reduce ? f : both(clamp(f * 1.45 - (i / 12) * 0.45));
       const arc = Math.sin(g * Math.PI);
       // Face down is a card's back: it turns on its middle.
@@ -139,21 +150,28 @@ export function deal(box, { faces = null, sets = null, squares, colour, games = 
       fade(k.plate, mix(p.plate ?? 1, q.plate ?? 1, g));
       fade(k.dim, mix(p.dim ?? 0, q.dim ?? 0, g));
       fade(k.sq, mix(p.sq ? 1 : 0, q.sq ? 1 : 0, g));
-      if (near !== tags) {
-        const s = games[near].at(i, w, h, more);
-        k.tag.textContent = s.tag ?? "";
+      const s = near === a ? p : q;
+      if (k.said !== (s.tag ?? "")) {
+        k.said = s.tag ?? "";
+        k.tag.textContent = k.said;
         k.tag.hidden = !s.tag;
+      }
+      if (near !== tags) {
         k.el.style.zIndex = s.z ?? 1;
         k.el.classList.toggle("hit", s.sq === 2);
       }
     });
     tags = near;
-    const on = (id) => clamp(1 - Math.abs(t - games.findIndex((x) => x.id === id)) * 2.4);
-    fade(lines, on("bracket"));
+    const seen = (id) => clamp(1 - Math.abs(t - games.findIndex((x) => x.id === id)) * 2.4);
+    fade(lines, seen("bracket"));
     const first = games[0].id === "teams";
-    fade(heads, first ? clamp(1.4 - t * 2.6) : on("teams"));
+    fade(heads, on ? 0 : first ? clamp(1.4 - t * 2.6) : seen("teams"));
     const n = first ? clamp(t * 2.4 + 0.25) : clamp(more * 2);
-    points.forEach((p) => (p.textContent = Math.round(p.dataset.to * n)));
+    if (!on)
+      points.forEach((p) => {
+        const v = String(Math.round(p.dataset.to * n));
+        if (p.textContent !== v) p.textContent = v;
+      });
   }
-  return { run, go, measure, words, lines: draw };
+  return { run, go, measure, words, lines: draw, again: () => was && go(...was) };
 }

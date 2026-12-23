@@ -88,17 +88,6 @@
      "In the bottom two"
     ]
    ],
-   "bingo": [
-    "A death drop",
-    "A wig comes off",
-    "Tears at the mirror",
-    "“Shantay, you stay”",
-    "A judge gasps",
-    "A read",
-    "Glue where it shouldn’t be",
-    "A reveal",
-    "“Amen!”"
-   ],
    "say": [
     "Rank the queens each week. Closest to the judges wins",
     "Second panel",
@@ -251,17 +240,6 @@
      "Murdered in plain sight"
     ]
    ],
-   "bingo": [
-    "“I’m 100% Faithful”",
-    "The wrong one goes",
-    "A knowing look",
-    "A dramatic cape",
-    "Late to breakfast",
-    "A shield",
-    "“Turret”",
-    "Somebody whispers",
-    "A theory on a napkin"
-   ],
    "say": [
     "Two of us are secretly traitors and want the others’ picks to lose",
     "Secret Traitors",
@@ -392,17 +370,6 @@
      "Voted out"
     ]
    ],
-   "bingo": [
-    "“Blindside”",
-    "A fake idol",
-    "Rain at camp",
-    "“Dig deep”",
-    "Rice runs low",
-    "Somebody cries",
-    "A secret trip",
-    "Whispers at the well",
-    "Torch snuffed"
-   ],
    "say": [
     "Pick three people each. Whoever’s team scores the least is out every week",
     "Last one standing",
@@ -520,17 +487,6 @@
      "Raw in the middle"
     ]
    ],
-   "bingo": [
-    "A soggy bottom",
-    "Something falls",
-    "“Claggy”",
-    "A handshake",
-    "Rain on the tent",
-    "Ice cream won’t set",
-    "“On your marks”",
-    "Tears by the oven",
-    "Too much lavender"
-   ],
    "say": [
     "Guess the technical’s order each week. Closest wins",
     "The technical",
@@ -625,17 +581,6 @@
      "−2",
      "Sent to the break room"
     ]
-   ],
-   "bingo": [
-    "A long white hall",
-    "An elevator ding",
-    "A strange painting",
-    "Someone says “work-life”",
-    "The numbers look scary",
-    "A party nobody wanted",
-    "A goat, somehow",
-    "Two people in one",
-    "Snow"
    ],
    "say": [
     "Everyone writes one theory a week. Right ones pay double the earlier you called it",
@@ -752,17 +697,6 @@
      "−6",
      "Dumped from the island"
     ]
-   ],
-   "bingo": [
-    "“I’ve got a text!”",
-    "A bombshell",
-    "“Pull you for a chat?”",
-    "Slow-mo walk-in",
-    "Tears by the pool",
-    "The Hideaway",
-    "“It is what it is”",
-    "A kissing game",
-    "Heads turn"
    ],
    "say": [
     "Pick a couple. You’re out when they are",
@@ -893,17 +827,6 @@
      "Raw. In the middle"
     ]
    ],
-   "bingo": [
-    "“It’s RAW!”",
-    "Out of the kitchen",
-    "A wellington",
-    "Scallops, again",
-    "Someone hides a pan",
-    "“Yes, chef!”",
-    "A punishment",
-    "Tables walk out",
-    "A long stare"
-   ],
    "say": [
     "Everyone gets one chef out of a hat. Yours goes home, you make dinner",
     "Chef’s hat",
@@ -1026,17 +949,6 @@
      "The judges say a movie star"
     ]
    ],
-   "bingo": [
-    "A wild guess",
-    "A clue in a clue",
-    "“Take it off!”",
-    "A key change",
-    "The head won’t come off",
-    "A judge is sure",
-    "A judge is wrong",
-    "Confetti",
-    "Somebody’s dad"
-   ],
    "say": [
     "Everybody names a face for every mask. The earlier you’re right, the more it’s worth",
     "Under there",
@@ -1147,17 +1059,6 @@
      "Snaps at a student"
     ]
    ],
-   "bingo": [
-    "The waiting room’s full",
-    "A student goes pale",
-    "No beds",
-    "A family in the hall",
-    "Somebody runs",
-    "Coffee, cold",
-    "A bad pun",
-    "An hour’s gone",
-    "Hands, washed hard"
-   ],
    "say": [
     "Pick one doctor each. A point every time yours gets it right",
     "On shift",
@@ -1264,17 +1165,6 @@
      "−2",
      "Disqualified"
     ]
-   ],
-   "bingo": [
-    "Disqualified",
-    "“All the information’s on the task”",
-    "A potato",
-    "Somebody sprints",
-    "Wet, for no reason",
-    "A lie",
-    "An odd hat",
-    "Five points for nothing",
-    "The shed"
    ],
    "say": [
     "Each week one of us sets the rest a task. The setter gives out the points",
@@ -1387,17 +1277,6 @@
      "Sent home"
     ]
    ],
-   "bingo": [
-    "An impossible order",
-    "The anchor slips",
-    "Late for the shift",
-    "A theme night",
-    "Laundry, everywhere",
-    "“Copy that”",
-    "A slide goes up",
-    "Tears in a cabin",
-    "The tip"
-   ],
    "say": [
     "Guess the tip every charter. Closest wins the pot",
     "The tip",
@@ -1500,21 +1379,10 @@
      "Walks into the fridge to scream"
     ]
    ],
-   "bingo": [
-    "“Corner!”",
-    "“Heard”",
-    "Something burns",
-    "Clock close-up",
-    "A guest star",
-    "A phone nobody answers",
-    "Somebody cries",
-    "A perfect fork",
-    "Tape, cut straight"
-   ],
    "say": [
-    "Bingo, but the first one to shout ‘yes chef’ gets a free square",
-    "Yes, chef",
-    "Bingo · a free square for the quickest"
+    "Bet your points on who walks out first. Right pays triple",
+    "Boiling over",
+    "Bet your points · right pays triple"
    ],
    "chat": [
     [
@@ -1606,17 +1474,6 @@
      "−6",
      "Doesn’t check out"
     ]
-   ],
-   "bingo": [
-    "A long look at the sea",
-    "A drink before noon",
-    "An animal, staring",
-    "“We’re very private people”",
-    "Someone’s phone, read",
-    "A bad massage",
-    "Money, mentioned",
-    "A boat",
-    "That music"
    ],
    "say": [
     "Everyone picks who doesn’t make it. Change it any week but it pays less",
@@ -1735,17 +1592,6 @@
      "Eliminated"
     ]
    ],
-   "bingo": [
-    "A perfect ten",
-    "A wardrobe slip",
-    "Tears",
-    "A lift",
-    "“This journey”",
-    "Boos for a judge",
-    "Glitter, everywhere",
-    "A shirt comes off",
-    "Theme night"
-   ],
    "say": [
     "Be the fourth judge. Closest to the real scores each dance wins",
     "Fourth judge",
@@ -1862,17 +1708,6 @@
      "Last to the mat"
     ]
    ],
-   "bingo": [
-    "A wrong turn",
-    "“Go go go!”",
-    "A taxi won’t start",
-    "Eats something awful",
-    "Fights over a map",
-    "Heights",
-    "A missed clue",
-    "A dance, taught fast",
-    "To the mat"
-   ],
    "say": [
     "Draft a team each. Points for the place they land in every week",
     "First to the mat",
@@ -1988,17 +1823,6 @@
      "−3",
      "On the block"
     ]
-   ],
-   "bingo": [
-    "“Expect the unexpected”",
-    "A final two deal",
-    "Whispering in the pantry",
-    "Costumes",
-    "Slop",
-    "“Backdoor”",
-    "Crying in the bathroom",
-    "A blindside",
-    "“It’s just a game”"
    ],
    "say": [
     "Pick who’s safe each week, never the same person twice",
@@ -2145,17 +1969,6 @@
      "−6",
      "Sent home"
     ]
-   ],
-   "bingo": [
-    "A helicopter",
-    "“I’m coming for you”",
-    "Someone’s partner quits",
-    "A truck, moving",
-    "Yelling at a bar",
-    "Water, very cold",
-    "An old grudge",
-    "The whole house votes",
-    "A bus ride home"
    ],
    "say": [
     "Draft two each. If yours wins an elimination, steal one of mine",
@@ -2317,17 +2130,6 @@
      "No rose"
     ]
    ],
-   "bingo": [
-    "“The right reasons”",
-    "A limo entrance",
-    "“Can I steal you?”",
-    "Tears in a hallway",
-    "A helicopter",
-    "Rose petals",
-    "“Connection”",
-    "Wine, thrown",
-    "“Most dramatic ever”"
-   ],
    "say": [
     "Pick your final four on night one and never change it",
     "Night one",
@@ -2414,17 +2216,6 @@
      "−6",
      "Packs their knives"
     ]
-   ],
-   "bingo": [
-    "Risotto",
-    "Undercooked",
-    "“It needs acid”",
-    "A cut finger",
-    "“Hands up!”",
-    "A dish for grandma",
-    "Something’s missing",
-    "Dessert, bravely",
-    "A judge says nothing"
    ],
    "say": [
     "Draft two chefs. Win a quickfire and you steal one of mine",
