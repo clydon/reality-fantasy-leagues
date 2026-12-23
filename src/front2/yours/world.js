@@ -37,7 +37,7 @@ export function world(s) {
 }
 /** Where they stand: their head just over the foot of the name, so it's read and they're in front of it. */
 export function set(el, s) {
-  let y = wide ? 176 : 104;
+  let y = wide ? 176 : 110;
   $$(".big", el).forEach((x) => {
     const size = fit(x, wide ? view.w * 0.5 : view.w - 32, wide ? 210 : s.lines.length > 1 ? (shortScreen() && s.kind === "sport" ? 88 : 132) : 150);
     x.style.top = `${y}px`;
@@ -70,15 +70,19 @@ export function set(el, s) {
 }
 
 const REST = { x: 0, y: 0, s: 1, o: 1, name: 0, nameY: 0, veil: 0, far: 1, foot: 1 };
+const pieces = new WeakMap();
 /** How a world stands: `x`, `y`, `s` and `o` are its people's; `in`: how much of it has come in yet. */
 export function pose(el, p, come = 1) {
   const q = { ...REST, ...p };
   const late = 1 - come;
-  put($(".w-near", el), { x: q.x + late * view.w * 0.34, y: q.y, s: q.s, o: q.o });
-  put($(".w-name", el), { x: late * view.w * 0.2, y: q.nameY, o: q.name });
-  put($(".w-far", el), { s: q.far });
-  fade($(".w-veil", el), q.veil);
-  fade($(".w-foot", el), q.foot);
+  let at = pieces.get(el);
+  if (!at) pieces.set(el, (at = [".w-near", ".w-name", ".w-far", ".w-veil", ".w-foot"].map((x) => $(x, el))));
+  const [near, name, far, veil, foot] = at;
+  put(near, { x: q.x + late * view.w * 0.34, y: q.y, s: q.s, o: q.o });
+  put(name, { x: late * view.w * 0.2, y: q.nameY, o: q.name });
+  put(far, { s: q.far });
+  fade(veil, q.veil);
+  fade(foot, q.foot);
 }
 
 /** `stops`: [{ id, show, pose(p), at() }], where `at()` is the y it comes in at. `told(i)`: another one has the screen. */

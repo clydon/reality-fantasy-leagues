@@ -20,23 +20,29 @@ const args = process.argv.slice(2);
 const named = args.filter((a) => !a.startsWith("--"));
 const NAMES = named.length ? named : ["cast", "couch", "yours"];
 const port = Number((args.find((a) => a.startsWith("--serve=")) || "").slice(8));
-const read = (...p) => fs.readFileSync(path.join(SRC, ...p), "utf8");
+/** (With one kind of line end, whichever this PC's git writes: what's built here and on Linux is the same.) */
+const read = (...p) => fs.readFileSync(path.join(SRC, ...p), "utf8").replaceAll(String.fromCharCode(13), "");
 
 /** Where a page's `a/...` comes from: a picture made for it, or one the app has already. */
 const from = (f) => [path.join(MADE, f), path.join(ROOT, "public", "art", "faces", "animals-v1", path.basename(f)), path.join(ROOT, "src", "play", "fonts", path.basename(f))].find((p) => fs.existsSync(p));
+
+/** A page before it's put together: its words, its code, its style and the shows it knows. (scripts/front/live.js makes the one that's handed out of it.) */
+function parts(name) {
+  const js = esbuild.buildSync({ entryPoints: [path.join(SRC, name, "main.js")], bundle: true, minify: !process.env.PLAIN, write: false, format: "iife", target: "es2020", loader: { ".json": "json", ".html": "text" } }).outputFiles[0].text;
+  const css = esbuild.transformSync(read("kit", "kit.css") + read("kit", "pieces.css") + read(name, "style.css"), { loader: "css", minify: true }).code;
+  const bits = Object.fromEntries(fs.readdirSync(path.join(SRC, "kit")).filter((f) => f.endsWith(".html")).map((f) => [f.slice(0, -5), read("kit", f)]));
+  // The small print is one string each, for every page that has it (src/lib/small-print.json).
+  Object.assign(bits, JSON.parse(fs.readFileSync(path.join(ROOT, "src", "lib", "small-print.json"), "utf8")));
+  const fill = (s) => s.replace(/\{\{([\w-]+)\}\}/g, (_, k) => fill(bits[k] ?? `(${k})`));
+  return { html: fill(read(name, "page.html")), js, css, words: JSON.stringify(JSON.parse(read("shows.json"))).replace(/</g, "\\u003c") };
+}
 
 function build(name) {
   if (!fs.existsSync(path.join(SRC, name, "page.html"))) return;
   const out = path.join(SITE, name);
   fs.mkdirSync(out, { recursive: true });
-  const js = esbuild.buildSync({ entryPoints: [path.join(SRC, name, "main.js")], bundle: true, minify: !process.env.PLAIN, write: false, format: "iife", target: "es2020", loader: { ".json": "json", ".html": "text" } }).outputFiles[0].text;
-  const css = esbuild.transformSync(read("kit", "kit.css") + read("kit", "pieces.css") + read(name, "style.css"), { loader: "css", minify: true }).code;
-  const parts = Object.fromEntries(fs.readdirSync(path.join(SRC, "kit")).filter((f) => f.endsWith(".html")).map((f) => [f.slice(0, -5), read("kit", f)]));
-  // The small print is one string each, for every page that has it (src/lib/small-print.json).
-  Object.assign(parts, JSON.parse(fs.readFileSync(path.join(ROOT, "src", "lib", "small-print.json"), "utf8")));
-  const fill = (s) => s.replace(/\{\{([\w-]+)\}\}/g, (_, k) => fill(parts[k] ?? `(${k})`));
-  const page = fill(read(name, "page.html")).replace("/*shows*/", () => JSON.stringify(JSON.parse(read("shows.json"))).replace(/</g, "\\u003c"));
-  const html = page.replace("/*css*/", () => css).replace("/*js*/", () => js.replace(/<\/script/g, "<\\/script"));
+  const { html: page, js, css, words } = parts(name);
+  const html = page.replace("/*shows*/", () => words).replace("/*css*/", () => css).replace("/*js*/", () => js.replace(/<\/script/g, "<\\/script"));
   const files = new Set([...html.matchAll(/\b(a\/[\w./-]+\.(?:webp|svg|woff2|jpg|json))/g)].map((m) => m[1]));
   // The couch, whose faces are put together by name.
   for (const f of ["owl", "fox", "bear", "penguin", "tiger"]) files.add(`a/${f}.svg`);
@@ -62,8 +68,9 @@ function build(name) {
   console.log(`${name}: ${(zlib.gzipSync(html).length / 1024).toFixed(0)} KB, and ${files.size} files of ${(bytes / 1024).toFixed(0)} KB`);
 }
 
-for (const n of NAMES) build(n);
-if (port) {
+module.exports = { parts };
+if (require.main === module) for (const n of NAMES) build(n);
+if (require.main === module && port) {
   const TYPES = { html: "text/html; charset=utf-8", webp: "image/webp", svg: "image/svg+xml", woff2: "font/woff2", jpg: "image/jpeg", json: "application/json", webm: "video/webm", mp4: "video/mp4" };
   http
     .createServer((q, r) => {

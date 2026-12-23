@@ -114,6 +114,7 @@ export function deal(box, { faces = null, sets = null, squares = [], colour, gam
   measure();
   let tags = -1;
   let was = null;
+  let stood = null;
   /** `t`: which game, and how far on the way to the next: 1.0 is the second one, standing still. */
   function run(t) {
     const a = clamp(Math.floor(t), 0, games.length - 1);
@@ -123,6 +124,10 @@ export function deal(box, { faces = null, sets = null, squares = [], colour, gam
   function go(a, b, f, t = a + f, more = 0) {
     const [w, h] = size;
     const near = f > 0.5 ? b : a;
+    // Standing still, there's nothing to work out again: most of a game's time is that.
+    const key = on ? `${a} ${b} ${f} ${on[a]} ${on[b]} ${w} ${h}` : null;
+    if (key && key === stood) return;
+    stood = key;
     was = [a, b, f, t, more];
     const at = (g, i) => (on ? games[g].at(i, w, h, on[g] ?? []) : games[g].at(i, w, h, more));
     over.forEach((el, g) => {
@@ -163,7 +168,7 @@ export function deal(box, { faces = null, sets = null, squares = [], colour, gam
     });
     tags = near;
     const seen = (id) => clamp(1 - Math.abs(t - games.findIndex((x) => x.id === id)) * 2.4);
-    fade(lines, seen("bracket"));
+    fade(lines, on ? (games[a].id === "bracket" ? 1 - clamp(f * 3) : games[b].id === "bracket" ? clamp(f * 3 - 2) : 0) : seen("bracket"));
     const first = games[0].id === "teams";
     fade(heads, on ? 0 : first ? clamp(1.4 - t * 2.6) : seen("teams"));
     const n = first ? clamp(t * 2.4 + 0.25) : clamp(more * 2);

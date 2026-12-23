@@ -9,7 +9,7 @@ import { signupMode } from "./way-in";
 
 /** Where the pages were built: in a release beside server.js, on a development PC under .play. */
 const DIRS = () => ["play", ".play"].map((d) => path.join(/* turbopackIgnore: true */ process.cwd(), d));
-const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8" };
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8" };
 
 /** One of the built files, or null: a name inside the folder and nowhere else. */
 async function built(name: string): Promise<{ body: Buffer; type: string } | null> {

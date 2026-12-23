@@ -7,14 +7,14 @@ body { background: #07080d; }
 .world.coming { animation: y-in .56s var(--both) both; }
 .heroes { position: absolute; inset: 0; }
 /* When it's on: only ever of one that is, or is coming. */
-.w-name .when { position: absolute; left: 122px; top: 72px; font-size: 16px; line-height: 1; font-style: normal; padding: 7px 14px 6px 11px; background: #fff; color: #121018; white-space: nowrap; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+.w-name .when { position: absolute; left: 122px; top: 78px; font-size: 16px; line-height: 1; font-style: normal; padding: 7px 14px 6px 11px; background: #fff; color: #121018; white-space: nowrap; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
 @keyframes y-in { from { clip-path: polygon(130% 0, 130% 0, 100% 100%, 100% 100%); } to { clip-path: polygon(-30% 0, 130% 0, 130% 100%, -60% 100%); } }
 .w-far { position: absolute; left: 50%; top: 0; height: 100%; max-width: none; translate: -50% 0; }
 .w-beams { width: 160%; background: repeating-linear-gradient(105deg, transparent 0 7%, color-mix(in oklab, var(--glow) 26%, transparent) 9% 11%, transparent 14% 19%), radial-gradient(70% 60% at 50% 52%, var(--c), color-mix(in oklab, var(--c) 46%, var(--deep)) 60%, var(--deep)); }
 .w-light { position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in oklab, var(--deep) 62%, transparent), transparent 34%), radial-gradient(90% 46% at 50% 47%, color-mix(in oklab, var(--c) 62%, transparent), transparent); }
 .w-name { position: absolute; inset: 0; transform-origin: 50% 20%; }
 .w-name span { position: absolute; left: 16px; white-space: nowrap; transform-origin: 0 0; color: #fff; }
-.w-name .turn { font-size: 40px; top: 66px; }
+.w-name .turn { font-size: 40px; top: 73px; }
 .w-veil, .w-foot { will-change: opacity; }
 .w-near, .w-far, .w-name { will-change: transform, opacity; }
 .w-near { position: absolute; max-width: none; transform-origin: 50% 100%; }
@@ -354,8 +354,11 @@ body { background: #07080d; }
 .y-steps { position: fixed; z-index: 61; left: 14px; right: 14px; top: calc(50px + env(safe-area-inset-top, 0px)); display: flex; gap: 3px; }
 .y-steps button { flex: 1; height: 22px; display: grid; align-items: center; }
 .y-steps button[hidden] { display: none; }
-.y-steps i { display: block; height: 3px; border-radius: 2px; overflow: hidden; background: rgba(255, 255, 255, .3); transition: transform .25s var(--out); }
-.y-steps [aria-current] i { transform: scaleY(1.7); }
+.y-steps i { display: block; height: 5px; border-radius: 2.5px; overflow: hidden; background: rgba(255, 255, 255, .34); transition: transform .25s var(--out); }
+.y-steps [aria-current] i { transform: scaleY(1.4); background: rgba(255, 255, 255, .42); }
+.y-steps .was u { opacity: .72; }
+/* What goes by up there goes behind it, never through it. */
+.k-top::before { inset: 0 0 -20px !important; background: linear-gradient(180deg, var(--deep) 84%, transparent) !important; opacity: 1 !important; }
 .y-steps u { display: block; height: 100%; background: #fff; transform-origin: 0 50%; transform: scaleX(0); }
 /* The next one, by name, as this one ends. */
 .y-next { position: fixed; z-index: 49; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 9px; height: 44px; padding: 0 12px 0 16px; background: #fff; color: #121018; font-size: 15.5px; white-space: nowrap; clip-path: polygon(9px 0, 100% 0, calc(100% - 9px) 100%, 0 100%); transform: translate3d(-50%, 90px, 0); opacity: 0; visibility: hidden; transition: transform .35s var(--out), opacity .2s, visibility 0s .35s; }
@@ -369,7 +372,8 @@ body { background: #07080d; }
 
 @media (min-width: 900px) {
   .y-steps { left: 48px; right: 48px; top: 72px; gap: 6px; }
-  .y-steps i { height: 4px; }
+  .y-steps i { height: 6px; }
+  .k-top::before { inset: 0 0 -14px !important; }
   .y-next { bottom: 34px; height: 54px; font-size: 19px; padding: 0 18px 0 24px; }
   .w-name .when { left: 220px; top: 122px; font-size: 24px; padding: 11px 22px 10px 18px; }
   .y-wall .y-say, .y-soon .y-say { inset: 120px auto auto 48px; width: 50vw; }
