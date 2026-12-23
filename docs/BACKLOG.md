@@ -116,6 +116,10 @@ check-new-draft.js (Backstage's Start the draft jobs), check-new-backstage.js (t
 check-sports-couch.js (six), check-episode-lock.js (Include Episode 6), check-face-first-paint.js (its game page, six), check-sheet-back.js (one), check-drill-doors.js (seven doors on the game page and an episode); redesign-map-walk.js's route u and story-settings.js still tap the gear. Most are a selector
 gone from the app; none has been looked into. With 665. [S each · tooling]
 
+**688. Undo after Archive all may not bring the games back** (2026-12-23). check-game-settings.js archives 57 finished games and taps Undo on the toast:
+20 seconds on they're still archived. The same on 43f750d68, before this round. Not looked into: it may be the app, since every other Undo in
+that check now works. [S · look first]
+
 **673. Results looked up by themselves: what it noticed and left** (2026-12-22; src/lib/server/watched-results.ts):
 - **An answer that couldn't tell counts as one that says it didn't happen.** Each full answer speaks for everyone it was asked about, and a
   moment it doesn't report counts against it, "no" and "unknown" alike (fact-status.ts coversFact, settleFact). In the backup of 2026-12-22,
