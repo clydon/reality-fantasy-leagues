@@ -47,3 +47,13 @@ test("a longer game is its own card: by tonight's while its week is on, with you
   assert.deepEqual(keys(row({ shows: [show("s1")], sports: [game("w", "Week 16")], times: [{ ...t, next: at(80) }] })), ["w", "s1"]);
   assert.deepEqual(row({ sports: [game("w", "Week 16")], times: [{ ...t, next: null, ended: true }] }), []);
 });
+
+test("a week's picks card says nothing of its last game's end: the same place as it's played and once it's final, gone by the next day", () => {
+  const t = (h, o) => ({ leagueId: "w", league: "football/nfl", live: [], next: null, ended: true, event: null, last: at(h), ...o });
+  const over = (h) => keys(row({ shows: [show("s1")], sports: [game("w", "Week 16")], times: [t(h)] }));
+  const playing = (h) => keys(row({ shows: [show("s1")], sports: [game("w", "Week 16")], times: [t(h, { live: ["e9"], ended: false })] }));
+  for (const h of [-0.5, -3, -4]) assert.deepEqual([over(h), playing(h)], [["w", "s1"], ["w", "s1"]], `begun ${-h} hours ago`);
+  // The morning after a late one, with your other games; then it's on the whole list.
+  assert.deepEqual(over(-12), ["w", "s1"]);
+  assert.deepEqual(over(-20), ["s1"]);
+});

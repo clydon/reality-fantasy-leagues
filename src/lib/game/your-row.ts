@@ -36,6 +36,8 @@ export interface RowTimes {
   /** The one real game it's on, and when that starts; null for a game over several. */
   event: string | null;
   at?: string | null;
+  /** When the latest of its games to have begun did (sports/mine.ts). */
+  last?: string | null;
 }
 export interface RowDue {
   leagueId: string;
@@ -72,10 +74,14 @@ export function yourRow(o: { shows: RowGame[]; sports: RowGame[]; times: RowTime
       const at = time(t.at) || time(t.next);
       if (at) m.ats.push(at);
       m.live ||= t.live.length > 0;
-    } else if (t && (!t.ended || due.length)) {
+    } else if (t) {
+      // By the clock, as a matchup is: whether its last game's over is never said by its card going, or moving, as that ends.
+      const last = time(t.last);
+      if (t.ended && !due.length && !(last >= now - AFTER)) continue;
+      const playing = t.last === undefined ? t.live.length > 0 : last >= now - ON_FOR;
       const next = time(t.next);
-      const near = t.live.length > 0 || (!!next && sameDay(next, now));
-      put({ kind: "sport", key: g.leagueId, league: t.league, game: g, next: t.next, due }, due.length || near ? 1 : 3, due.length ? closes(due) : near ? (t.live.length ? now : next) : 0);
+      const near = playing || (!!next && sameDay(next, now));
+      put({ kind: "sport", key: g.leagueId, league: t.league, game: g, next: t.next, due }, due.length || near ? 1 : 3, due.length ? closes(due) : near ? (playing ? now : next) : 0);
     }
   }
   for (const m of on.values()) {

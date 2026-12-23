@@ -179,7 +179,8 @@ And at the second join (2026-12-23: part 21, the live test, release 4.1):
 - **A one-week game's Standings cut a first name past about nine letters** with half the row empty beside it (game-page-parts.tsx SeasonGrid, the names' column at most 108 px). [XS]
 - **A week's picks made from the games' cards** (week-picks.ts) still take one at a time: a second card tapped while the first saves is refused, with a word. On the week's own page each is kept (d919801f4). [S]
 - **A sport's one-game game says its kind twice over its options:** "Squares · Cowboys at Giants, Week 12" over "Squares · Cowboys, 2026 season" (game-page.tsx OptionsSheet), and "Your weeks" where there's one game. [XS]
-- **Home's Games lists a sport's matchup only while it needs you** (play/games-page.tsx): the whole list, Eagles at Jets and Week 12 picks in it, opens from ?page=break and two buttons now. The games-page branch has it next. [S]
+- **A league's own Games tab says a held game's over by where it puts it** (sports/your-games.tsx `useMatchups`): from Live now to Results as it ends, its score still hidden. Home, the Games page and the
+  games' own pages say nothing till you've shown it; dev-test/check-gone-behind.js doesn't read this tab. Live. [S]
 
 **673. Results looked up by themselves: what it noticed and left** (2026-12-22; src/lib/server/watched-results.ts):
 - (An answer that couldn't tell counting as one that says it didn't happen: done for new answers, 2026-12-23, PLAN-results-settle.md. The next three are

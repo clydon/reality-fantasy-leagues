@@ -97,6 +97,9 @@ export interface GameTimes {
   event: string | null;
   /** When that one game starts (ISO), begun or not (Games' row keeps it a while after); absent in a read a phone kept from before. */
   at?: string | null;
+  /** When the latest of its games to have begun did (ISO), over or not: what Games' row goes by, since a card that went as its last game ended
+   *  would say so to somebody holding the score; absent in a read a phone kept from before. */
+  last?: string | null;
   /** How many games it's on, inside its span. */
   games: number;
 }
@@ -124,7 +127,7 @@ export async function myGameTimes(userId: string, now = new Date()): Promise<Gam
     if (!state) continue;
     const from = StateLogic.startEpisode(state);
     const to = StateLogic.endEpisode(state);
-    const g = out.get(r.league_id) ?? { leagueId: r.league_id as string, league: r.league as string, live: [], next: null, ended: true, event: null, at: null, games: 0 };
+    const g = out.get(r.league_id) ?? { leagueId: r.league_id as string, league: r.league as string, live: [], next: null, ended: true, event: null, at: null, last: null, games: 0 };
     out.set(r.league_id, g);
     if ((from != null && r.episode < from) || (to != null && r.episode > to) || !r.starts_at) continue;
     // Distinct games: an episode's game may be linked once a part (Make a game's halves and quarters).
@@ -140,7 +143,10 @@ export async function myGameTimes(userId: string, now = new Date()): Promise<Gam
     else if (!g.at || at < Date.parse(g.at)) g.at = new Date(at).toISOString();
     if (at > t) {
       if (!g.next || at < Date.parse(g.next)) g.next = new Date(at).toISOString();
-    } else if (!r.final && r.ev_state !== "post" && (r.ev_state === "in" || t - at < ON_FOR_MS)) g.live.push(r.event_id as string);
+    } else {
+      if (!g.last || at > Date.parse(g.last)) g.last = new Date(at).toISOString();
+      if (!r.final && r.ev_state !== "post" && (r.ev_state === "in" || t - at < ON_FOR_MS)) g.live.push(r.event_id as string);
+    }
   }
   for (const g of out.values()) g.ended = !g.live.length && !g.next;
   return [...out.values()];
