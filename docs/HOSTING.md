@@ -1223,6 +1223,8 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **Not released yet (branch `arrivals`, 2026-12-23): somebody's here** ([RELEASE-ARRIVALS.md](RELEASE-ARRIVALS.md)), migration 0505. One table, `user_steps`: a row as somebody goes to another page, kept 30 days, cleared by the daily listings job,
+  never backed up. Written five seconds after, one statement for everybody (a trip), at most once a minute while people stay put; no trip of its own on any request. About 10 MB for ten busy people (an estimate). `ARRIVALS=off` turns it off.
 - **2026-12-23 1:38 PM ET, released on the user's word (152fdc7d1, gys-152fdc7d1-x64, migrations 0488, 0496 and 0498): release 5, the redesign of every game and of sports, the Games page and one-tap starts** ([RELEASE-5.md](RELEASE-5.md)). Live 45 s after the upload began, answered 3 s after it started, no error; 97.6 MB. Every address answered from outside as before, `/about` and a page for an address that isn't there among them.
   - **A new setting on the server, `WHAT_IFS=quiet`** (/etc/gys/app.env, put there at 1:17 PM): the Games page's replays are made only once nobody has been on the site for five minutes, since a replay made beside somebody makes their Home 1.4 s slower on a machine this size. `off` stops them, no setting makes them at once. Older releases don't read it.
   - **What it adds to the database:** `what_ifs` (a replay a row, made again whenever it's lost, so not backed up), a nullable `season_cast.last_name`, and two small triggers on `sports_places`. Nothing polls more; the Games page asks for its replays every four seconds only while they're being made.
