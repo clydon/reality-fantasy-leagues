@@ -1,42 +1,17 @@
-// The commissioner's "Remind everyone" (Backstage's home; backstage-remind.ts, the route
-// /api/seasons/[seasonId]/backstage/remind): one push to each person with a move still open in a game they run, on
-// demand, between the hourly job's own reminders (db/reminders.js: a day and two hours before an episode airs). The
-// pure half: who gets one, and what it says. Plain CommonJS like waiver-pushes.js, so a unit test can require it
-// under bare node; types in remind-moves.d.ts.
+// What a reminder about someone's open moves says: the hourly job's (db/reminders.js: a day and two hours before an episode airs) and a
+// friend's Nudge (move-nudge.ts). Pure, and plain CommonJS like waiver-pushes.js, so a unit test can require it under bare node; types in
+// remind-moves.d.ts. (A commissioner's "Remind everyone" was the third, off every screen since 2026-11-21 and gone since 2026-12-23.)
 //
 // What counts as "open" is the app's own to-do (due-moves.ts, the same read as Up next and the classic action bar),
 // so a reminder never says something the app doesn't. One push per person listing every game's moves, never one per
 // game: someone with a lineup in one game and a pick in another hears once.
-//
-// Once every few hours (COOLDOWN): a second tap inside that window skips whoever already heard, and the button says
-// so. Recorded in reminder_log (db/migrations/0033) as kind "manual", its window the time it was sent, so the hourly
-// job's rows (24h, 2h) and these never collide.
 
 const HOUR = 60 * 60 * 1000;
-/** How long after a reminder from here the same person isn't reminded from here again. */
-const COOLDOWN = 4 * HOUR;
-/** reminder_log.kind for the commissioner's own. */
-const KIND = "manual";
 
 /** The hourly job's words for how far off an airing is: "in about 3 hours". */
 function whenText(airAt, now) {
   const hours = Math.max(1, Math.round((airAt.getTime() - now.getTime()) / HOUR));
   return hours === 1 ? "in about an hour" : `in about ${hours} hours`;
-}
-
-/**
- * Who hears, and who doesn't: `moves` is each person's open moves in the games being reminded (user id -> moves, empty
- * for nobody), `recent` the user ids reminded from here inside the cooldown, `actor` whoever's tapping (never reminded
- * about their own moves by themselves). Returns { due: [userId...], skipped: [userId...] } -- due in the order given.
- */
-function splitDue(moves, recent, actor) {
-  const due = [];
-  const skipped = [];
-  for (const [userId, items] of moves) {
-    if (!items.length || userId === actor) continue;
-    (recent.has(userId) ? skipped : due).push(userId);
-  }
-  return { due, skipped };
 }
 
 /**
@@ -57,7 +32,7 @@ const TAB = { lineup: "lineup", pick: "pool" };
 const plain = (text) => text.replace(/ episode \d+/i, "");
 
 /**
- * One person's push about their open moves on one show, for the hourly job and a commissioner's Remind everyone alike (the
+ * One person's push about their open moves on one show, for the hourly job and a friend's Nudge alike (the
  * design round's step 8, docs/design-round/step8-notify-spec.md: one grammar for every push). The title is the news, number
  * first, inside what a phone shows: when the episode's moves lock ("Ep 6 locks in about 3 hours"), or, when every one of them
  * locks only as you watch (at your own pace), when it airs; with no time to give, that a move is still open. The body says
@@ -103,4 +78,4 @@ function remindMessage(moves, season, next, byName, now = new Date(), verb = "se
   };
 }
 
-module.exports = { COOLDOWN, KIND, TAB, shortEp, whenText, splitDue, remindMessage };
+module.exports = { TAB, shortEp, whenText, remindMessage };

@@ -1248,9 +1248,9 @@ Tonight's card does" failed on fixes (2026-12-04, 233's run): the strip's first 
 the page on /episodes. Nothing on this branch touches the strip; find whether the tap opens Your moves now, or the check's wait
 is short. (91's feel Undo failed in the same run.) [S · checks]
 
-**117. Run the two checks that were never run.** check-new-watching.js (the season picker, add by number) and
-check-backstage-remind.js (the Reminders card, the four-hour limit) came from cloud sessions and have no record of a run,
-though their features are live. Run each once on the dev server, fix what fails, and record it. [S · checks]
+**117. Run the check that was never run.** check-new-watching.js (the season picker, add by number) came from a cloud session and has no
+record of a run, though its feature is live. Run it once on the dev server, fix what fails, and record it. (The other one,
+check-backstage-remind.js, went with Remind everyone on 2026-12-23.) [S · checks]
 
 **485. Four sports checks fail on production's own code** (found 2026-12-17, with the CPU fixes; the same on both, so not theirs).
 check-slate-pickem.js and check-slate-midweek.js read a week's points as someone whose scores the spoiler shield holds (on for everyone since
@@ -2113,7 +2113,7 @@ tag, col, narrow), pushes and timeline lines too; a prop sheet's picked player o
 
 **264. Left over from naming sports games (262).** Each small; review at 390 on a team's season (scripts/dev-test/story-props-table.js):
 - The hourly move reminder push ("Ep 6 locks in about 3 hours", remind-moves.js remindMessage) still takes the season's `ep`: its
-  callers (the reminder job in db/, backstage-remind.ts) need to pass the game names.
+  callers (the reminder job in db/, move-nudge.ts) need to pass the game names.
 - The couch hub's feed (couch-hub.ts FeedItem: "revealed Episode N", "called BINGO on Episode N") carries no names.
 - Ranges stay numbers ("Ep 4 to 6 are out", "Episodes 2–4's stats", a span's "Eps 4–9"); cast-sheet.tsx BoardRow's "Out · Ep N" has no
   words; game-week.tsx AthleteChart's fallback axis label; getting-ready's FillState words.
