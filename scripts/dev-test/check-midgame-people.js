@@ -63,7 +63,7 @@ async function watch(b, w, clock = null) {
   await p.goto(`${BASE}/offline.html`, { waitUntil: "load" });
   await p.evaluate(([k, c]) => (c ? localStorage.setItem(k, JSON.stringify(c)) : localStorage.removeItem(k)), [`gys-sport-clock:${w.league}:${w.event}`, clock]);
   await p.goto(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}${clock ? "" : "&go=live"}`, { waitUntil: "load" });
-  const ready = p.locator("[data-sport-chat-send]");
+  const ready = p.locator("[data-sport-chat-input]");
   const pick = p.locator('[data-watch-other="live"]');
   await ready.or(pick).first().waitFor({ timeout: 90000 });
   if (!clock) {
@@ -108,7 +108,7 @@ const covers = (p) =>
     const plate = all ? { left: all.left, right: all.right, bottom: all.bottom, top: Math.max(all.top, el.closest("[data-mid-place]").getBoundingClientRect().top), height: all.height } : null;
     if (!plate) return { row: !!document.querySelector("[data-mid-row] [data-mid-ask]"), over: [] };
     const over = [];
-    for (const sel of ["[data-sport-top]", "[data-wa-overview]", "[data-wa-row]", "[data-wa-chip]", "[data-sport-chat-input]", "[data-sport-chat-send]", "[data-chat-filter]"])
+    for (const sel of ["[data-sport-top]", "[data-wa-overview]", "[data-wa-row]", "[data-wa-chip]", "[data-sport-chat-input]", "[data-sport-chat-send]"])
       for (const el of document.querySelectorAll(sel)) {
         const r = el.getBoundingClientRect();
         if (r.width && r.height && r.left < plate.right - 1 && r.right > plate.left + 1 && r.top < plate.bottom - 1 && r.bottom > plate.top + 1) over.push(sel);
@@ -280,7 +280,7 @@ async function both() {
     ok(said.length === 1 && Object.keys(said[0].said).filter((k) => !k.startsWith("bot:")).length === 2, "one call, both answers", JSON.stringify(said));
     await a.page.waitForTimeout(8000);
     for (const b of [a, r]) {
-      await b.page.locator('[data-wa-chip="calls"]').click({ timeout: 3000 }).catch(() => {});
+      await b.page.locator('[data-wa-chip="calls"]:not([aria-selected="true"])').click({ timeout: 3000 }).catch(() => {});
       await b.page.waitForTimeout(600);
     }
     await shot(a.page, "both-alex-row");
@@ -516,7 +516,7 @@ async function points() {
       const [has, want] = [await bankOn(riley.page), sumOf(await betsIn(w), plan, settles, fixture.username("riley"), x.at)];
       // No game of her own here: the chip comes with her first answer.
       if (has !== want && !(has == null && want === 200)) late.push(`at ${n + 1} hers is ${has}, not ${want}`);
-      await riley.page.locator('[data-wa-chip="calls"]').click({ timeout: 800 }).catch(() => {});
+      await riley.page.locator('[data-wa-chip="calls"]:not([aria-selected="true"])').click({ timeout: 800 }).catch(() => {});
       await riley.page.waitForTimeout(300);
       await shot(riley.page, `points-behind-${String(n + 1).padStart(2, "0")}`);
       // Everyone's, at her moment: her row's line has the first three.
@@ -734,8 +734,8 @@ async function others(sport) {
       }
       ok(reads === 0, "nothing asks, and nothing's read for it");
       await shot(b.page, `other-${sport}`);
-      await b.page.locator("[data-chat-filter]").click();
-      await b.page.waitForTimeout(400);
+      await b.page.locator('[data-sport-door="plays"]').click();
+      await b.page.waitForTimeout(700);
       ok((await b.page.locator('[data-chat-switch="prompts"]').count()) === 0, "no switch for it");
       await shot(b.page, `other-${sport}-panel`);
       w.replay.set(w.last + 70_000);

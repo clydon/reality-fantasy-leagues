@@ -30,8 +30,6 @@ async function main() {
   const t = await r.threadById(id);
   console.log("byId:", t ? `${t.sub} ${t.title} posted ${new Date(t.at).toISOString()}` : "none");
   console.log("byId missing:", await r.threadById("zzzzzzz9"));
-  const merged = r.withPicks([{ sub: "SurvivorUncensored", id: "x1", title: "t", url: "u" }], [found, null]);
-  console.log("withPicks:", merged.map((m) => `${m.sub}${m.pasted ? " (pasted)" : ""}`).join(", "));
   console.log("gameKey:", r.gameKey("football/nfl", ["pit", "DEN"], Date.parse("2026-12-07T18:00:00Z")), "=", r.gameKey("football/nfl", ["DEN", "PIT"], Date.parse("2026-12-07T18:00:10Z")));
   process.exit(0);
 }

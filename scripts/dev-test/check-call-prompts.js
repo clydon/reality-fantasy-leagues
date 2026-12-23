@@ -62,7 +62,7 @@ async function goLive(p, w, clock = null) {
   await p.goto(`${BASE}/offline.html`, { waitUntil: "load" });
   await p.evaluate(([k, c]) => (c ? localStorage.setItem(k, JSON.stringify(c)) : localStorage.removeItem(k)), [`gys-sport-clock:${w.league}:${w.event}`, clock]);
   await p.goto(`${BASE}/league/${w.league}/week?page=live&league=${encodeURIComponent(w.league)}&event=${w.event}${clock ? "" : "&go=live"}`, { waitUntil: "load" });
-  const ready = p.locator("[data-sport-chat-send]");
+  const ready = p.locator("[data-sport-chat-input]");
   const pick = p.locator('[data-watch-other="live"]');
   // The view opens as a game to come until its first read says it's on.
   await ready.or(pick).first().waitFor({ timeout: 90000 });
@@ -188,7 +188,8 @@ async function main() {
       ok(await goes(p, PLATE, 8000), "the plate goes");
       ok(await there(p, "[data-mid-chip]", 4000), "...whose it is in the Calls chip");
       const mine = Object.entries(r[0].said).find(([k]) => !k.startsWith("bot:"))[1];
-      await p.locator('[data-wa-chip="calls"]').click();
+      // (The shelf's door: open already, a tap would close it.)
+      if ((await p.locator('[data-wa-chip="calls"]').getAttribute("aria-selected")) !== "true") await p.locator('[data-wa-chip="calls"]').click();
       ok(await there(p, "[data-mid-watch]", 4000), "Calls chosen, the row watches it", await said(p, "[data-mid-row]"));
       ok(/20 on (Yes|No) · wins \d+/.test(await said(p, "[data-mid-watch]")) && (await p.locator("[data-mid-row] [data-mid-climb]").count()) === 1, "...the number so far, the one to reach, what he said");
       // Something gained since, and it's on the bar.
@@ -223,7 +224,7 @@ async function main() {
       ok(tally.includes(`You${right ? 1 : 0} of 1 right${bank}`) && (right ? Number(bank) > 200 : Number(bank) === 180), "the chip and the table say the same", `${chip} | ${tally}`);
       await p.waitForTimeout(900);
       await shot(p, "6b-the-calls");
-      await p.locator('[data-wa-door="calls"]').click();
+      await p.locator('[data-wa-chip="calls"]').click();
       await p.waitForTimeout(900);
       await shot(p, "6-counted");
 
@@ -258,14 +259,24 @@ async function main() {
       await p.locator("[data-mid-off]").click();
       await p.waitForTimeout(300);
       ok(/Off/.test(await said(p, "[data-mid-put]")), "...and turns them off", await said(p, "[data-mid-put]"));
-      await p.locator("[data-chat-filter]").click();
+      // Whether they come up is with your calls: the Plays door, your calls' card (its own, with none yet).
+      const toCalls = async () => {
+        if (!(await p.locator('[data-chat-switch="prompts"]').count())) await p.locator('[data-sport-door="plays"]').click();
+        await p.waitForTimeout(700);
+        if (!(await p.locator('[data-chat-switch="prompts"]').count())) await p.locator("[data-sport-yours-calls] button").first().click();
+        await p.waitForTimeout(500);
+        // Out from under the pinned overview, for the tap.
+        await p.locator('[data-chat-switch="prompts"]').evaluate((el) => el.scrollIntoView({ block: "end" }));
+        await p.waitForTimeout(300);
+      };
+      await toCalls();
       const sw = p.locator('[data-chat-switch="prompts"]');
-      ok((await sw.getAttribute("aria-checked")) === "false", "the same switch, first in the sliders' panel");
-      await sw.click();
+      ok((await sw.getAttribute("aria-checked")) === "false", "the same switch, with your calls");
+      await sw.evaluate((el) => el.click());
       ok((await sw.getAttribute("aria-checked")) === "true", "...back on");
       await p.waitForTimeout(300);
       await shot(p, "11-switch");
-      await p.locator("[data-chat-filter]").click();
+      await p.locator('[data-sport-door="plays"]').click();
       // To the end: the night's count.
       w.replay.set(w.last + 60_000);
       await there(p, "[data-mid-tally], [data-sport-recap]", 40000);
