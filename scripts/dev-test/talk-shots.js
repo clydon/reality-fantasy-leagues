@@ -1,8 +1,7 @@
-// Dev-only: the watch along's second round, as drawn (src/new/dev/watch-lab, ?wa=new), a frame at a time: what's under
-// each tap. On watch-along-world.js (up, or again) for a show, or a game's own page.
+// Dev-only: the watch along's talk (src/new/ui/talk.tsx), a frame at a time: what's under each tap. On watch-along-world.js (up, or again) for a show, or a game's own page.
 //
-//   node scripts/dev-test/watch-lab-shots.js --steps=first,stretch,pick,all,off,people [--height=844] [--name=four] [--wait=0]
-//        [--url=<path>] [--headers='{}'] [--click=live] [--out=.ui-atlas/stories/watch-along-2/new]
+//   node scripts/dev-test/talk-shots.js --steps=first,stretch,pick,all,off,people [--height=844] [--name=four] [--wait=0]
+//        [--url=<path>] [--headers='{}'] [--click=live] [--out=.ui-atlas/stories/watch-along-2/built]
 //   steps: first; stretch (a folded stretch opened, then back up between people); pick (how much of Reddit); all; off; people (who's here);
 //          silence, add, words, wrong, choose, added, close (Reddit's panel); lost; back; --wait: seconds before the first (100: the couch has gone quiet)
 require("dotenv").config({ path: ".env.local", quiet: true });
@@ -13,69 +12,67 @@ const args = process.argv.slice(2);
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 
 (async () => {
-  const way = "new";
   // --game: watch-along-game.js's replay.
   const game = args.includes("--game") ? JSON.parse(fs.readFileSync(path.join(".ui-atlas", "watch-along-2", "game.json"), "utf8")) : null;
   const show = game ? { url: game.headers["x-gys-reddit"] } : opt("url") ? null : JSON.parse(fs.readFileSync(path.join(".ui-atlas", "watch-along-2", "show.json"), "utf8"));
   const url = game ? game.url : opt("url", show && `/show/${show.seasonId}/tonight?page=watch&ep=${show.episode}`);
   const headers = game ? { ...game.headers, ...(args.includes("--no-thread") ? { "x-gys-reddit": "http://127.0.0.1:9" } : {}) } : args.includes("--no-thread") ? { "x-gys-reddit": "http://127.0.0.1:9" } : opt("headers") ? JSON.parse(opt("headers")) : show ? { "x-gys-reddit": show.url } : undefined;
-  const OUT = path.resolve(opt("out", `.ui-atlas/stories/watch-along-2/${way}`));
+  const OUT = path.resolve(opt("out", ".ui-atlas/stories/watch-along-2/built"));
   const name = opt("name", "x");
   fs.mkdirSync(OUT, { recursive: true });
   const b = await open({ user: opt("user", "zt_nd_alex"), pass: "zt-pass-12345", width: Number(opt("width", "390")), height: Number(opt("height", "844")), headers });
   const p = b.page;
-  await p.context().addInitScript(() => localStorage.setItem("gys-reddit-pace", "all"));
   const shot = async (s) => {
     await p.screenshot({ path: path.join(OUT, `${name}-${s}.png`) });
     console.log(`${name}-${s}`);
   };
   const amount = async (k) => {
-    await p.locator("[data-lab-reddit]").click();
+    await p.locator("[data-talk-reddit]").click();
     await p.waitForTimeout(400);
-    if (k) await p.locator(`[data-lab-amount=${k}]`).click();
+    if (k) await p.locator(`[data-reddit-amount=${k}]`).click();
   };
   const STEPS = {
     first: async () => {},
     stretch: async () => {
-      if (await p.locator("[data-lab-here-list]").count()) await p.mouse.click(200, 90);
-      const all = p.locator("[data-lab-stretch]");
+      if (await p.locator("[data-talk-here-list]").count()) await p.mouse.click(200, 90);
+      const all = p.locator("[data-talk-stretch]");
       await all.nth(Math.max(0, (await all.count()) - 2)).click();
       await p.waitForTimeout(500);
-      await p.locator("[data-lab-stretch-open]").evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await p.locator("[data-talk-stretch-open]").evaluate((el) => el.scrollIntoView({ block: "start" }));
     },
     pick: () => amount(null),
     // Reddit's panel: one thread switched off (--off=<sub>), adding one (what's busy now, words, a link that's no thread, one picked).
     silenceall: async () => {
-      if (!(await p.locator("[data-lab-panel]").count())) await amount(null);
-      await p.evaluate(() => localStorage.setItem("gys-reddit-silenced", [...document.querySelectorAll("[data-lab-thread]")].map((x) => x.dataset.labThread.toLowerCase()).join(",")));
+      if (!(await p.locator("[data-reddit-panel]").count())) await amount(null);
+      await p.evaluate(() => localStorage.setItem("gys-reddit-silenced", [...document.querySelectorAll("[data-reddit-switch]")].map((x) => x.dataset.redditSwitch.toLowerCase()).join(",")));
       await p.reload({ waitUntil: "load" });
-      await p.locator("[data-lab-none]").waitFor({ timeout: 60000 }).catch(() => {});
+      await p.locator("[data-talk-none]").waitFor({ timeout: 60000 }).catch(() => {});
     },
-    silence: () => p.locator(`[data-lab-thread="${opt("off")}"]`).click(),
+    silence: () => p.locator(`[data-reddit-switch="${opt("off")}"]`).click(),
     add: async () => {
-      if (!(await p.locator("[data-lab-panel]").count())) await amount(null);
-      await p.locator("[data-lab-add]").click();
-      await p.locator("[data-lab-offer]").first().waitFor({ timeout: 20000 });
+      if (!(await p.locator("[data-reddit-panel]").count())) await amount(null);
+      await p.locator("[data-reddit-find]").click();
+      await p.locator("[data-reddit-offer]").first().waitFor({ timeout: 20000 });
     },
     words: async () => {
-      await p.locator("[data-lab-words]").fill(opt("words", "episode 12"));
+      await p.locator("[data-reddit-words]").fill(opt("words", "episode 12"));
       await p.waitForTimeout(3500);
     },
     wrong: async () => {
-      await p.locator("[data-lab-words]").fill("https://www.reddit.com/r/survivor/");
-      await p.locator("[data-lab-why]").waitFor({ timeout: 20000 });
+      await p.locator("[data-reddit-words]").fill("https://www.reddit.com/r/survivor/");
+      await p.locator("[data-reddit-why]").waitFor({ timeout: 20000 });
     },
     choose: async () => {
-      await p.locator("[data-lab-words]").fill("");
-      await p.locator("[data-lab-offer]").first().click({ timeout: 20000 });
+      await p.locator("[data-reddit-words]").fill("");
+      await p.locator("[data-reddit-offer]").first().click({ timeout: 20000 });
     },
-    added: () => p.locator("[data-lab-add-this]").click(),
+    added: () => p.locator("[data-reddit-add-this]").click(),
     close: async () => {
       await p.mouse.click(200, 300);
       await p.waitForTimeout(6000);
     },
-    all: async () => ((await p.locator("[data-lab-amount]").count()) ? p.locator("[data-lab-amount=all]").click() : amount("all")),
-    off: async () => ((await p.locator("[data-lab-amount]").count()) ? p.locator("[data-lab-amount=off]").click() : amount("off")),
+    all: async () => ((await p.locator("[data-reddit-amount]").count()) ? p.locator("[data-reddit-amount=all]").click() : amount("all")),
+    off: async () => ((await p.locator("[data-reddit-amount]").count()) ? p.locator("[data-reddit-amount=off]").click() : amount("off")),
     // Someone's phone drops off (their heartbeat old): the next read hasn't got them.
     lost: async () => {
       const pool = new (require("pg").Pool)({ connectionString: process.env.AUTH_DATABASE_URL });
@@ -85,21 +82,21 @@ const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length 
     },
     // Scrolled back, twenty seconds of comments: how far what's being read moves (it shouldn't).
     back: async () => {
-      const top = () => p.evaluate(() => document.querySelector("[data-lab-person]")?.getBoundingClientRect().top);
-      await p.locator("[data-lab-list]").evaluate((el) => el.scrollBy(0, -260));
+      const top = () => p.evaluate(() => document.querySelector("[data-talk-person]")?.getBoundingClientRect().top);
+      await p.locator("[data-talk]").evaluate((el) => el.scrollBy(0, -260));
       await p.waitForTimeout(600);
       const was = await top();
       await p.waitForTimeout(20000);
       console.log(`   scrolled back 260: what's read moved ${Math.round((await top()) - was)} px in 20 s`);
     },
-    people: () => p.locator("[data-lab-here]").click(),
+    people: () => p.locator("[data-talk-here]").click(),
   };
   try {
-    await p.goto(`${BASE}${url}${url.includes("?") ? "&" : "?"}wa=${way}`, { waitUntil: "load", timeout: 120000 });
+    await p.goto(BASE + url, { waitUntil: "load", timeout: 120000 });
     if (args.includes("--slow")) await p.getByRole("button", { name: /live/i }).first().waitFor({ timeout: 60000 });
     if (args.includes("--slow")) await p.route(/\/api\/(seasons|reddit|night|couches|screen)/, async (r) => (await new Promise((ok) => setTimeout(ok, 15000)), r.continue().catch(() => {})));
     for (const c of opt("click", game ? "jump to live>show it" : "live").split(">")) await p.getByRole("button", { name: new RegExp(c, "i") }).first().click({ timeout: 12000 }).catch(() => {});
-    await p.locator("[data-lab-head]").waitFor({ timeout: 90000 });
+    await p.locator("[data-talk-head]").waitFor({ timeout: 90000 });
     // --slow: every read from here on takes 15 s; frames at 1, 4 and 10 s, then loaded (docs/DESIGN-PROCESS.md, the slow filmstrip).
     if (args.includes("--slow")) {
       const t0 = Date.now();

@@ -78,7 +78,8 @@ export const GET = apiRoute(async (req) => {
     const reads = await Promise.all(threads.map((t) => historyComments(t, hist.upto, hist.pace, base)));
     const history = reads.flatMap((r) => r.list).sort((a, b) => a.at - b.at);
     const filling = reads.some((r) => r.filling);
-    return NextResponse.json({ threads, history, filling, subs: subsNow, airAt: at, names }, { headers: { "Cache-Control": filling ? "public, s-maxage=3" : "public, s-maxage=300, stale-while-revalidate=600" } });
+    // `upto` and `counts` (ten seconds at a time, every comment): what a folded stretch of the talk says it holds.
+    return NextResponse.json({ threads, history, filling, upto: hist.upto, counts: reads.map((r) => r.counts), subs: subsNow, airAt: at, names }, { headers: { "Cache-Control": filling ? "public, s-maxage=3" : "public, s-maxage=300, stale-while-revalidate=600" } });
   }
   // Behind live (`from`, `to`): the kept copy around their place in the episode (migration 0461), else the newest.
   const win = windowOf(q);

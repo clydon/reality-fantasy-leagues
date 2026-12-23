@@ -389,6 +389,11 @@ export const HISTORY_MOST = 1500;
 /** The asks a history request makes (each about half a second; Reddit's 1,000 asks a 10 minutes is the app's, so a long thread is
  *  read over several requests, its top comments first: historyComments). */
 const HISTORY_PIECES = 6;
+/** A thread's comments counted `every` ms, from `from` (ms). */
+export type RedditCounts = { sub: string; from: number; every: number; n: number[] };
+const COUNTS_EVERY_MS = 10_000;
+/** What's longer ago than this before the mark (a thread posted the day before) is counted together at its start. */
+const COUNTS_BACK_MS = 8 * 3_600_000;
 
 /**
  * A thread's comments up to `upto` (ms), for someone opening the watch along at their mark (the user, 2026-12-20: "when I load into a
@@ -397,21 +402,31 @@ const HISTORY_PIECES = 6;
  * brought them). One shared read: the thread's top 500 by votes once (so a long thread watched later opens full), then the rest from
  * their mark back (readFor, HISTORY_PIECES a request); all of it kept for everyone. `filling`: some of it isn't read yet, so asking
  * again brings more (never after a failed read: the phone stops asking every 4 s, useRedditHistory, and opening it again reads on).
+ * `counts`: how many there were in all, ten seconds at a time, for the talk's folded stretches ("77 from Reddit": src/lib/talk.ts).
  */
-export async function historyComments(t: RedditThread, upto: number, pace: "all" | number, base?: string): Promise<{ list: RedditComment[]; filling: boolean }> {
+export async function historyComments(t: RedditThread, upto: number, pace: "all" | number, base?: string): Promise<{ list: RedditComment[]; filling: boolean; counts: RedditCounts }> {
   await readTop(t, base);
   const filling = await readFor(t, 0, upto, base, HISTORY_PIECES);
-  const { rows } = await pool.query(
-    `SELECT id, at, score, body, url FROM (
-       SELECT id, extract(epoch FROM at) * 1000 AS at, score, body, url,
-              row_number() OVER (PARTITION BY floor(extract(epoch FROM at) / 60) ORDER BY score DESC, at) AS rank
-         FROM reddit_comments WHERE thread_id = $1 AND at < to_timestamp($2 / 1000.0) AND score > -3) x
-      WHERE $3::int IS NULL OR rank <= $3
-      ORDER BY at DESC LIMIT $4`,
-    [t.id, upto, pace === "all" ? null : pace, HISTORY_MOST]
-  );
+  const [{ rows }, { rows: by }] = await Promise.all([
+    pool.query(
+      `SELECT id, at, score, body, url FROM (
+         SELECT id, extract(epoch FROM at) * 1000 AS at, score, body, url,
+                row_number() OVER (PARTITION BY floor(extract(epoch FROM at) / 60) ORDER BY score DESC, at) AS rank
+           FROM reddit_comments WHERE thread_id = $1 AND at < to_timestamp($2 / 1000.0) AND score > -3) x
+        WHERE $3::int IS NULL OR rank <= $3
+        ORDER BY at DESC LIMIT $4`,
+      [t.id, upto, pace === "all" ? null : pace, HISTORY_MOST]
+    ),
+    pool.query(
+      `SELECT greatest(floor(extract(epoch FROM at) * 1000 / $3::float8), floor(($2::float8 - ${COUNTS_BACK_MS}) / $3::float8))::float8 AS b, count(*)::int AS n
+         FROM reddit_comments WHERE thread_id = $1 AND at < to_timestamp($2::float8 / 1000.0) AND score > -3 GROUP BY 1 ORDER BY 1`,
+      [t.id, upto, COUNTS_EVERY_MS]
+    ),
+  ]);
   const list = rows.reverse().map((r) => ({ id: r.id as string, sub: t.sub, at: Math.round(Number(r.at)), score: r.score as number, body: r.body as string, url: r.url as string }));
-  return { list, filling };
+  const n = by.length ? new Array<number>(by[by.length - 1].b - by[0].b + 1).fill(0) : [];
+  for (const x of by) n[x.b - by[0].b] = x.n;
+  return { list, filling, counts: { sub: t.sub, from: (by[0]?.b ?? 0) * COUNTS_EVERY_MS, every: COUNTS_EVERY_MS, n } };
 }
 
 /**

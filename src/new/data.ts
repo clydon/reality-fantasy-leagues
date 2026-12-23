@@ -3538,15 +3538,17 @@ export function useRedditBest(league: string, teams: string[], names: string[], 
   });
 }
 
-/** An episode's Reddit thread up to your mark (the user, 2026-12-20: "the previous comments to show up from my starting time"), at
- *  your pace: asked once when you open the watch along or jump (`upto`, a whole minute, shared at the edge), and again every few
- *  seconds only while the server's still reading the thread in (`filling`). */
-export function useRedditHistory(seasonId: string | null, n: number, upto: number | null, pace: "all" | number, on: boolean) {
+/** The words a history brings: the best few of each minute (the rest are counted, and read when a stretch is opened whole). */
+const HISTORY_A_MINUTE = 5;
+/** An episode's Reddit thread up to your mark (the user, 2026-12-20: "the previous comments to show up from my starting time"): the
+ *  best of each minute and how many there were, asked once when you open the watch along or jump (`upto`, a whole minute, shared at the
+ *  edge), and again every few seconds only while the server's still reading the thread in (`filling`). */
+export function useRedditHistory(seasonId: string | null, n: number, upto: number | null, on: boolean) {
   return useQuery({
-    queryKey: ["new-design", "reddit-history", seasonId, n, upto, pace],
+    queryKey: ["new-design", "reddit-history", seasonId, n, upto],
     queryFn: () =>
-      get<{ threads: ThreadInUse[]; history: import("@/lib/server/reddit").RedditComment[]; filling: boolean; subs: string[]; airAt: number | null; names?: string[] }>(
-        `/api/reddit/episode?season=${seasonId}&n=${n}&upto=${upto}&pace=${pace}${seasonId ? pickedV({ season: seasonId, n }) : ""}`
+      get<{ threads: ThreadInUse[]; history: import("@/lib/server/reddit").RedditComment[]; filling: boolean; upto?: number; counts?: import("@/lib/server/reddit").RedditCounts[]; subs: string[]; airAt: number | null; names?: string[] }>(
+        `/api/reddit/episode?season=${seasonId}&n=${n}&upto=${upto}&pace=${HISTORY_A_MINUTE}${seasonId ? pickedV({ season: seasonId, n }) : ""}`
       ),
     placeholderData: keepPreviousData,
     enabled: on && !!seasonId && upto != null,
@@ -3556,6 +3558,14 @@ export function useRedditHistory(seasonId: string | null, n: number, upto: numbe
     retry: 1,
   });
 }
+
+/** Part of a thread, whole, for a stretch of the talk opened whole ("See all 77"): the same reads someone at that moment has. */
+export const readReddit = (place: RedditPlace & { names?: string[] }, win: RedditWindow) => {
+  const at = `&from=${win.from}&to=${win.to}${pickedV(place)}`;
+  return get<{ comments: import("@/lib/server/reddit").RedditComment[] }>(
+    "season" in place ? `/api/reddit/episode?season=${place.season}&n=${place.n}${at}` : `/api/reddit/game?${new URLSearchParams({ league: place.league, teams: place.teams.join(","), names: (place.names ?? []).join(","), at: place.at })}${at}`
+  ).then((r) => r.comments);
+};
 
 /** An episode's Reddit thread and its newest comments (Reddit for shows; /api/reddit/episode), with the episode's airtime, asked
  *  every 20 s while the watch along's on (shared at the edge). */

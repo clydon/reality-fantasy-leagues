@@ -4,7 +4,7 @@
 // would have by then (one at first, its own after ten minutes: what tonight's threads measured).
 //
 //   node scripts/dev-test/watch-along-world.js up [--thread=1yh5oq1] [--air=2026-12-10T01:00:00Z] [--into=44] [--friends=3|11|0]
-//        runs until it's stopped: the stand-in Reddit is in it. Writes .ui-atlas/watch-along-2/show.json: { url, seasonId, couchId, episode }
+//        [--tags] runs until it's stopped: the stand-in Reddit is in it. Writes .ui-atlas/watch-along-2/show.json: { url, seasonId, couchId, episode }
 //   node scripts/dev-test/watch-along-world.js again [--into=44]     the airing moved so the episode is that far in again, and the friends' lines (--hush: none lately; --burst: a dozen at once)
 //   node scripts/dev-test/watch-along-world.js down                  the season's days and its subreddit put back
 //
@@ -98,10 +98,15 @@ async function main() {
   // The app keeps a comment by its id, at the time it was first read: each airing's are new ones.
   let gen = 0;
   const replay = "wa2" + Date.now().toString(36).slice(-5);
+  // --tags: a comment a minute whose words are in Reddit's spoiler tag, the most upvoted of its minute (check-talk.js).
+  if (args.includes("--tags")) for (let m = 0; m < 180; m++) said.push({ at: from + m * MIN + 30_000, score: 900, body: ">!ZTBOOT goes home!< said out loud", url: "" });
+  said.sort((a, b) => a.at - b.at);
   const comments = said.map((c, i) => ({
+    // Its moment, as Reddit's own are (fake-reddit.js gives a comment its id once: each airing's are new here).
     get id() {
-      return `${replay}${gen}x${i}`;
+      return fakeReddit.idOf(this.at, i);
     },
+    set id(_) {},
     get at() {
       return airAt + (Number(c.at) - from);
     },

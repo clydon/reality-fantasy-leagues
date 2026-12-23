@@ -1,19 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronUp, X } from "lucide-react";
-import type { RedditComment } from "@/lib/server/reddit";
 import type { ThreadInUse, useRedditPick } from "../data";
 import { inkOf } from "../games";
 import { pieces, type NameCover } from "./name-cover";
 import { Avatar, usePersonColour } from "./bars";
-import { useSheetHistory } from "./sheet-history";
 
 // The live views' split and chat, one set of parts for a show's watch along (src/new/show/watch-along.tsx) and a sport's live view
 // (src/new/sports/live-view.tsx) (docs/PLAN-watch-along-split.md W1: "where the show and sports views need the same part, make it one
 // shared part both use"). The split: the night on top ([data-live-top]), a seam you drag, the chat under it, held to your moment.
-// The chat's lines: Reddit's (its badge), the couch's own on a plate with a face and a name, yours on the right, a result as a
-// divider, a call as a line that brings its card into view. Each view gathers its own lines; these draw them.
+// The chat's own lines are ui/talk.tsx's (docs/PLAN-watch-along-talk.md); here, a result as a divider, a note, a call as a line that
+// brings its card into view, and a comment's words with its covers.
 
 // ---- the split ----
 
@@ -138,7 +136,7 @@ function useSeamDrag(seam: React.RefObject<HTMLDivElement | null>, pane: React.R
       if (pinned && list.current) list.current.scrollTop = list.current.scrollHeight;
     };
     const down = (e: PointerEvent) => {
-      // The chip on the seam is a button of its own, not a handle.
+      // A button over the seam is a button, not a handle.
       if (e.button !== 0 || (e.target as HTMLElement).closest("button")) return;
       el.setPointerCapture(e.pointerId);
       const l = list.current;
@@ -179,40 +177,11 @@ function useSeamDrag(seam: React.RefObject<HTMLDivElement | null>, pane: React.R
   }, [seam, pane, list]);
 }
 
-/** What the chat holds as you read it: at the newest while you're there; read back and it stays put, with a way down when
- *  something new comes. */
-export function useChatScroll(count: number) {
-  const list = useRef<HTMLOListElement>(null);
-  const pane = useRef<HTMLDivElement>(null);
-  const [atBottom, setAtBottom] = useState(true);
-  const [leftAt, setLeftAt] = useState(0);
-  const missed = atBottom ? 0 : count - leftAt;
-  useEffect(() => {
-    const el = list.current;
-    if (el && atBottom) el.scrollTop = el.scrollHeight;
-  }, [count, atBottom]);
-  const onScroll = (e: React.UIEvent<HTMLOListElement>) => {
-    const el = e.currentTarget;
-    const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
-    if (bottom === atBottom) return;
-    setAtBottom(bottom);
-    if (!bottom) setLeftAt(count);
-  };
-  const down = () => {
-    const el = list.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    setAtBottom(true);
-  };
-  return { list, pane, missed, onScroll, down, toBottom: () => setAtBottom(true) };
-}
-
 /**
  * The seam between the night and the talk: a handle to drag, up for more chat, down for more of the night. A 25px band over a 1px
- * line (it takes no height of its own); arrow keys move it, a double tap puts it back to 60/40. With a `chip` (the show's chat
- * filter, "Couch · r/survivor") it's 30px tall, the line and handle on its top edge and the chip inside it, so no chat line ever
- * sits under the chip (the main session's W1 review; the mock's .seam.tall).
+ * line (it takes no height of its own); arrow keys move it, a double tap puts it back.
  */
-export function Seam({ split, onKeep, chat, chip, stops }: { split: number; onKeep: (v: number, px: number) => void; chat: ReturnType<typeof useChatScroll>; chip?: React.ReactNode; stops?: { reset: () => void; step: (dir: -1 | 1) => void; home: () => void; end: () => void; text: string } }) {
+export function Seam({ split, onKeep, chat, stops }: { split: number; onKeep: (v: number, px: number) => void; chat: { pane: React.RefObject<HTMLDivElement | null>; list: React.RefObject<HTMLOListElement | null> }; stops?: { reset: () => void; step: (dir: -1 | 1) => void; home: () => void; end: () => void; text: string } }) {
   const seam = useRef<HTMLDivElement>(null);
   useSeamDrag(seam, chat.pane, chat.list, onKeep);
   return (
@@ -247,33 +216,10 @@ export function Seam({ split, onKeep, chat, chip, stops }: { split: number; onKe
           onKeep(e.key === "Home" ? 0.2 : 0.8, 0);
         }
       }}
-      className={`group relative z-[5] flex flex-none cursor-row-resize touch-none select-none justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${chip ? "-mt-3 h-[42px] items-start pt-[10px]" : "-my-3 h-[25px] items-center"}`}
+      className="group relative z-[5] flex flex-none cursor-row-resize touch-none select-none justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground -my-3 h-[25px] items-center"
     >
-      <span aria-hidden className={`absolute inset-x-0 h-px bg-border ${chip ? "top-3" : "top-1/2"}`} />
+      <span aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-border" />
       <span aria-hidden className="relative h-[5px] w-10 rounded-full bg-edge transition-colors group-active:bg-muted-foreground" />
-      {chip && <span className="absolute right-3 top-[14px] cursor-default">{chip}</span>}
-    </div>
-  );
-}
-
-/** The chat's pane: its list, held at the newest, fading in at the top, and New messages when you've read back. The list's own
- *  data attributes (the checks' handles) come through `attrs`. Setting where you are hides it (it could be ahead of your screen). */
-export function ChatPane({ chat, split, paused, children, over, attrs }: { chat: ReturnType<typeof useChatScroll>; split: number | null; paused?: boolean; children: React.ReactNode; over?: React.ReactNode; attrs?: Record<string, string | boolean | undefined> }) {
-  const { pane, list, onScroll, missed, down } = chat;
-  // With the overview's stops (split null) its size is set by hand (useStopLayout), as the seam's drag sets it.
-  return (
-    <div ref={pane} style={split == null ? { flex: "1 1 0" } : { flex: `${1 - split} 1 0` }} className="relative flex min-h-0 flex-col">
-      <ol ref={list} {...attrs} aria-label="Chat" aria-live="polite" onScroll={onScroll} className={`flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-2 pt-3 [mask-image:linear-gradient(transparent,#000_24px)] ${paused ? "invisible" : ""}`}>
-        {/* Short of a full pane, the run starts under the seam (the overview round: lines held at the foot left an empty band that read
-            as broken under the field); full, it keeps to the newest as it scrolls. */}
-        {children}
-      </ol>
-      {missed > 0 && (
-        <button type="button" data-chat-new onClick={down} className="nd-press absolute bottom-2 left-1/2 h-9 -translate-x-1/2 rounded-full bg-plate px-3.5 text-detail font-bold text-plate-foreground shadow-lg">
-          New messages
-        </button>
-      )}
-      {over}
     </div>
   );
 }
@@ -333,65 +279,6 @@ export function RedditBody({ body, text, cover = null }: { body: string; text: (
         ) : null;
       })}
     </>
-  );
-}
-
-/** A comment's upvotes worth showing: 5 and up, so most say nothing and the ones people liked stand out. */
-export const VOTES_FROM = 5;
-/** 214, 1.2k, 12k. */
-const votesWords = (n: number) => (n >= 10_000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(n));
-
-/**
- * A comment's upvotes after its last word, small and grey (the user's B, 2026-12-06: .impeccable/mocks/reddit-votes/), and the one
- * way to answer it: a tap opens the comment on Reddit, where you upvote or reply with your own account (the user, 2026-12-19: "log
- * into reddit so we can upvote and maybe even reply"; Reddit's Responsible Builder Policy allows no voting or posting through its API
- * outside Devvit). The arrow alone under 5 votes; a small arrow out says it leaves the app. No words.
- */
-function Votes({ score, url }: { score: number; url: string }) {
-  const counted = score >= VOTES_FROM;
-  return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      data-reddit-votes={score}
-      data-reddit-out
-      aria-label={`${counted ? `${score} upvotes. ` : ""}Upvote or reply on Reddit`}
-      className="type-num relative flex h-5 min-w-11 items-center justify-end gap-0.5 self-start whitespace-nowrap text-[12px] text-muted-foreground after:absolute after:-inset-x-1 after:-inset-y-3 after:content-['']"
-    >
-      {counted && (
-        <svg viewBox="0 0 10 10" aria-hidden className="size-[9px] fill-current">
-          <path d="M5 1.5 9.2 8.2H.8z" />
-        </svg>
-      )}
-      {counted && votesWords(score)}
-      <svg viewBox="0 0 10 10" aria-hidden className="ml-0.5 size-[8px] fill-none stroke-current stroke-[1.6]">
-        <path d="M3 7 7.5 2.5M4 2.5h3.5V6" />
-      </svg>
-    </a>
-  );
-}
-
-/** Reddit's: its badge (a link to the comment), its words and its upvotes. */
-export function RedditChatLine({ c, when, text, fresh, run = false, cover = null }: { c: RedditComment; when: string; text: (t: string) => string; fresh: boolean; run?: boolean; cover?: NameCover | null }) {
-  // The layout round's check (wa-layout-critique.md: "the orange wall"): the sub says itself once per run of its lines, as a quiet tag
-  // with Reddit's orange as a dot, so the couch's lines are the louder voice; the mark that opens it on Reddit sits in its own column.
-  return (
-    <li data-chat-reddit={c.sub} data-reddit-id={c.id} data-reddit-at={c.at} className={`grid grid-cols-[50px_1fr_auto] gap-2 ${rise(fresh)}`}>
-      <span data-reddit-stamp className="contents">
-        <Stamp when={when} />
-      </span>
-      <span className="min-w-0 text-[14.5px] leading-[1.35] [overflow-wrap:anywhere]">
-        {!run && (
-          <span data-reddit-sub className="mb-0.5 flex items-center gap-1 text-badge font-bold text-muted-foreground">
-            <i aria-hidden className="size-1.5 rounded-full bg-[#ff4500]" />
-            r/{c.sub}
-          </span>
-        )}
-        <RedditBody body={c.body} text={text} cover={cover} />
-      </span>
-      <Votes score={c.score} url={c.url} />
-    </li>
   );
 }
 
@@ -487,26 +374,6 @@ export function ChatCallLine({ by, ask, status, onClick, attrs }: { by: { userId
 
 // ---- the filter ----
 
-// Reddit's threads shown or not, per game or episode for the visit (the chat's filter; the couch's messages always show).
-const redditOff = new Set<string>();
-const offListeners = new Set<() => void>();
-export function useRedditOff(key: string): [boolean, () => void] {
-  const off = useSyncExternalStore(
-    (l) => {
-      offListeners.add(l);
-      return () => offListeners.delete(l);
-    },
-    () => redditOff.has(key),
-    () => false
-  );
-  const toggle = () => {
-    if (redditOff.has(key)) redditOff.delete(key);
-    else redditOff.add(key);
-    offListeners.forEach((l) => l());
-  };
-  return [off, toggle];
-}
-
 /** A switch row of the chat's filter. */
 export function FilterSwitch({ data, label, line, on, busy, onToggle }: { data: string; label: string; line: string; on: boolean; busy?: boolean; onToggle: () => void }) {
   return (
@@ -519,72 +386,6 @@ export function FilterSwitch({ data, label, line, on, busy, onToggle }: { data: 
         <i className={`absolute top-[3px] size-5 rounded-full transition-transform motion-reduce:transition-none ${on ? "translate-x-[21px] bg-white" : "translate-x-[3px] bg-muted-foreground"}`} />
       </span>
     </button>
-  );
-}
-
-// ---- Reddit's pace ----
-
-/** How many of Reddit's comments come (the user, 2026-12-09: "Like live, or X per minute only getting top"): every one, or the top N
- *  of each minute. Kept on this phone for every show and game. */
-export type RedditPaceValue = "all" | 2 | 5 | 10;
-const PACE_KEY = "gys-reddit-pace";
-const PACES: RedditPaceValue[] = ["all", 10, 5, 2];
-const PACE_DEFAULT: RedditPaceValue = 5;
-const paceListeners = new Set<() => void>();
-
-function readPace(): RedditPaceValue {
-  try {
-    const v = localStorage.getItem(PACE_KEY);
-    return PACES.find((x) => String(x) === v) ?? PACE_DEFAULT;
-  } catch {
-    return PACE_DEFAULT;
-  }
-}
-
-export function useRedditPace(): [RedditPaceValue, (v: RedditPaceValue) => void] {
-  const pace = useSyncExternalStore(
-    (l) => {
-      paceListeners.add(l);
-      return () => paceListeners.delete(l);
-    },
-    readPace,
-    () => PACE_DEFAULT
-  );
-  const set = (v: RedditPaceValue) => {
-    try {
-      localStorage.setItem(PACE_KEY, String(v));
-    } catch {
-      /* private mode: this visit only */
-    }
-    paceListeners.forEach((l) => l());
-  };
-  return [pace, set];
-}
-
-/** The panel's pace row: every comment, or the top of each minute. A comment is a minute behind (useRedditPacer), but a game watched
- *  live has them as they're posted (`live`: lib/sports/reddit-delay.ts). */
-export function RedditPaceRow({ live = false }: { live?: boolean } = {}) {
-  const [pace, setPace] = useRedditPace();
-  return (
-    <div data-reddit-pace className="border-b border-border py-2.5 last:border-b-0">
-      <b className="block text-row font-semibold">Reddit&apos;s pace</b>
-      <small className="block text-detail text-muted-foreground">{pace === "all" ? "Every comment" : `The ${pace} most upvoted each minute`} · {!live ? "a minute behind, once the votes are in" : pace === "all" ? "as they're posted" : "a few seconds behind, for the votes"}</small>
-      <div role="radiogroup" aria-label="Reddit's pace" className="mt-2 grid grid-cols-4 gap-1 rounded-full bg-background p-1">
-        {PACES.map((v) => (
-          <button
-            key={v}
-            type="button"
-            role="radio"
-            aria-checked={pace === v}
-            data-reddit-pace-option={v}
-            onClick={() => setPace(v)}
-            className={`nd-press h-9 rounded-full text-detail font-bold transition-colors ${pace === v ? "bg-secondary text-foreground" : "text-muted-foreground"}`}
-          >
-            {v === "all" ? "All" : `Top ${v}`}
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -699,24 +500,5 @@ export function RedditThreads({ threads, pick, game }: { threads: ThreadInUse[];
         </p>
       )}
     </div>
-  );
-}
-
-/** What shows in the chat: a panel of switches, over the chat (`place`: where it opens from, the bar or the seam's chip). A tap
- *  outside it closes it, and so does Back (a sheet's rule: it never leaves the live view). */
-export function ChatFilterPanel({ place, onClose, children }: { place: "bar" | "seam"; onClose: () => void; children: React.ReactNode }) {
-  useSheetHistory(true, onClose);
-  return (
-    <>
-      <button type="button" aria-label="Close" onClick={onClose} className="fixed inset-0 z-10 cursor-default" />
-      <div
-        data-chat-filter-panel
-        role="dialog"
-        aria-label="What shows in the chat"
-        className={`absolute inset-x-3 z-20 max-h-[calc(100%-1.5rem)] overflow-y-auto overscroll-contain rounded-[12px] bg-card px-3 pb-1 pt-1 shadow-[0_18px_40px_rgba(0,0,0,.55)] outline-1 -outline-offset-1 outline-border motion-safe:animate-[chat-in_.22s_cubic-bezier(.2,.8,.3,1)_both] ${place === "bar" ? "bottom-[calc(env(safe-area-inset-bottom,0px)+72px)]" : "top-4"}`}
-      >
-        {children}
-      </div>
-    </>
   );
 }

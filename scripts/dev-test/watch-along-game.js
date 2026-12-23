@@ -9,7 +9,7 @@
 //        --at=2026-12-21T03:38:20Z [--in=90] [--sport=nfl] [--quiet]
 //        runs until it's stopped. --at: the moment, --in: seconds from now it comes (from when the world's ready). --quiet: nobody types.
 //        Writes .ui-atlas/watch-along-2/game.json: { headers, league, event, couchId, url, moment }, for watch-along-look.js and
-//        watch-lab-shots.js --game. Run it again for the moment again.
+//        talk-shots.js --game. Run it again for the moment again.
 //   node scripts/dev-test/watch-along-game.js --down
 //
 // new-fixture.js's couch (one world at a time), a local database only.

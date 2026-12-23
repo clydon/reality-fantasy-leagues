@@ -29,7 +29,8 @@ const http = require("http");
 /** reddit.ts's own (ID_START): the milliseconds an id counts from. */
 const ID_START = 1_079_538_455_554;
 let seq = 0;
-const timedId = (at) => ((BigInt(Math.round(at) + ID_START) << 21n) + BigInt(++seq % 2_000_000)).toString(36);
+const idOf = (at, n) => ((BigInt(Math.round(at) + ID_START) << 21n) + BigInt(n % 2_000_000)).toString(36);
+const timedId = (at) => idOf(at, ++seq);
 /** The list as a heap's array: heap order, never sorted. */
 function heaped(list, before) {
   const h = [];
@@ -113,4 +114,4 @@ async function start(opts = {}) {
   return r;
 }
 
-module.exports = { start };
+module.exports = { start, idOf };
