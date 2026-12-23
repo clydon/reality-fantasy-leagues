@@ -1,0 +1,283 @@
+import type { PoolClient } from "pg";
+import { buildCastPrompt } from "@/lib/game/formats/cast-prompt.js";
+import { episodesOf, pickSeason, seasonSpan, seasonStatus, type TvEpisode, type TvSeason, type TvShow } from "@/lib/game/listing";
+import { FILE_VERSION, fileLabel, heldTogether, openAnswer, READERS, saidKey, type Compact, type Full, type Reader, type Said, type SeasonFile } from "@/lib/game/season-file";
+import { askedAs } from "@/lib/game/show-asked.js";
+import { buildPasteImportPrompt, pasteSkeleton, researchFromPaste, resolveSeasonResearchContext } from "@db/episode-research.js";
+import { listedSeason, makeShow, showForListing } from "../add-show";
+import type { SessionUser } from "../auth-helpers";
+import { factsOfRun } from "../bot-results";
+import { pool } from "../db";
+import { castQuestion } from "../desk-cast-page";
+import { rulebookPrompt } from "../desk-rulebooks";
+import { recapQuestion } from "../episode-recaps";
+import { seasonListing, showListing } from "../listings";
+import { makePrompt } from "../make-game";
+import { castAnchor, fillSeasonArt, fillShowArt } from "../show-art";
+import { layDown, putEpisode, type Laid } from "./import";
+import { inOneTx } from "./one-tx";
+
+// Making a season's file, on our side (docs/IMPORT-A-SHOW.md; scripts/library.js, never a route: nothing in the app calls this). A file is laid
+// down whole in a local database, inside a transaction that's always taken back, and the app is asked what it would ask our bot next: so a
+// file's questions are the app's own, word for word, with a year of lessons in them, and nothing's left behind. The readers' answers come back
+// here to be opened out (openAnswer), held beside each other, and put in the file.
+
+const NOBODY = { id: null as unknown as string } as SessionUser;
+const never = () => false;
+const today = () => new Date().toISOString().slice(0, 10);
+
+const trimShow = (s: TvShow): TvShow => ({
+  id: s.id, name: s.name, type: s.type, language: s.language, genres: s.genres, status: s.status, premiered: s.premiered, ended: s.ended, url: s.url, averageRuntime: s.averageRuntime,
+  runtime: s.runtime, schedule: s.schedule, network: s.network && { name: s.network.name, country: s.network.country }, webChannel: s.webChannel && { name: s.webChannel.name, country: s.webChannel.country },
+  image: s.image, externals: s.externals,
+});
+const trimSeason = (s: TvSeason): TvSeason => ({ id: s.id, number: s.number, name: s.name, episodeOrder: s.episodeOrder, premiereDate: s.premiereDate, endDate: s.endDate, image: s.image });
+const trimEpisode = (e: TvEpisode): TvEpisode => ({ id: e.id, season: e.season, number: e.number, type: e.type, name: e.name, airdate: e.airdate, airtime: e.airtime, airstamp: e.airstamp, runtime: e.runtime });
+
+/** A file with everything the listings and TMDB know of a season, and nothing else yet. */
+export async function begin(tvmaze: number, number: number | null): Promise<SeasonFile> {
+  const found = await showListing(tvmaze);
+  if (!found) throw new Error("TVmaze has no such show");
+  const season = number != null ? found.seasons.find((s) => s.number === number) : pickSeason(found.seasons);
+  if (!season) throw new Error(`TVmaze has no season ${number} of ${found.show.name}`);
+  const episodes = (await seasonListing(season.id)).map(trimEpisode);
+  const file: SeasonFile = {
+    v: FILE_VERSION, made: today(), show: { tv: trimShow(found.show), tmdb: null, art: { poster: null, backdrop: null, logo: null }, subreddit: null }, season: { tv: trimSeason(season), episodes, art: null },
+    rules: null, scores: null, cast: null, episodes: [], unknown: [],
+  };
+  return inOneTx(async (db) => {
+    const { showId, seasonId } = await bare(db, file);
+    await fillShowArt(showId);
+    await fillSeasonArt(seasonId);
+    const { rows } = await db.query("SELECT s.tmdb_id, s.art_url, s.backdrop_url, s.logo_url, s.subreddit, ss.art_url AS season_art FROM shows s JOIN show_seasons ss ON ss.show_id = s.id WHERE ss.id = $1", [seasonId]);
+    const r = rows[0];
+    const https = (u: string | null) => (u && u.startsWith("https://") ? u : null);
+    file.show.tmdb = r.tmdb_id;
+    file.show.art = { poster: https(r.art_url), backdrop: https(r.backdrop_url), logo: https(r.logo_url) };
+    file.show.subreddit = r.subreddit;
+    file.season.art = https(r.season_art);
+    return file;
+  }, never);
+}
+
+/** The show and its season alone, as they'd be made. */
+async function bare(db: PoolClient, file: SeasonFile): Promise<{ showId: string; seasonId: string; slug: string }> {
+  const { hitOf } = await import("@/lib/game/listing");
+  const hit = hitOf(file.show.tv);
+  const showId = (await showForListing(hit, new Date().toISOString())) ?? (await makeShow(db, null, hit.name, { hit, fetchedAt: new Date().toISOString() }, false));
+  const { rows } = await db.query("SELECT id FROM show_seasons WHERE show_id = $1 AND season_number = $2", [showId, file.season.tv.number]);
+  const seasonId = rows[0]?.id ?? (await listedSeason(showId, file.show.tv, file.season.tv, "", new Date(), null, file.season.episodes));
+  const { rows: s } = await db.query("SELECT slug FROM shows WHERE id = $1", [showId]);
+  return { showId, seasonId, slug: s[0].slug };
+}
+
+/** The regular episodes that have aired, by the day the file was made. */
+export const airedIn = (file: SeasonFile) => episodesOf(file.season.episodes).filter((e) => e.airAt && Date.parse(e.airAt) + 6 * 3600_000 < Date.now()).map((e) => e.number);
+
+export interface Question {
+  name: "rules" | "scores" | "cast" | "episodes" | "recaps";
+  text: string;
+}
+
+/** What the file still needs, as the app asks it. In order: how it's played before what scores and who's in it, and those before its episodes. */
+export async function questions(file: SeasonFile, want: string[] = []): Promise<{ label: string; status: string; ask: Question[]; people: string[] }> {
+  return inOneTx(async (db) => {
+    const at = await bare(db, file);
+    const { rows } = await db.query("SELECT set_up_at IS NOT NULL AS up FROM shows WHERE id = $1", [at.showId]);
+    const ask: Question[] = [];
+    const wants = (n: string, missing: boolean) => (want.length ? want.includes(n) : missing);
+    const status = seasonStatus({ ...seasonSpan(file.season.tv, file.season.episodes) });
+    const out = { label: fileLabel(file), status, ask, people: [] as string[] };
+    if (!rows[0].up && !file.rules) {
+      if (wants("rules", true)) ask.push({ name: "rules", text: (await makePrompt(NOBODY, at.seasonId, "rules")).prompt });
+      // Who's in it alone, before how it's played (a season that's only listed): with no groups, roles or properties, which its rulebook says.
+      if (want.includes("cast")) {
+        const a = await castAnchor(at.seasonId);
+        const { rows: s } = await db.query("SELECT name, listing FROM shows WHERE id = $1", [at.showId]);
+        const format = { terms: { castaway: "Contestant" } } as Parameters<typeof buildCastPrompt>[0];
+        ask.push({ name: "cast", text: buildCastPrompt(format, { seasonName: a.season ?? `season ${file.season.tv.number}`, showName: askedAs(s[0]), year: a.year, known: a.credits.map((c) => c.names[0]) }) });
+      }
+      return out;
+    }
+    if (!rows[0].up && want.includes("rules")) ask.push({ name: "rules", text: (await makePrompt(NOBODY, at.seasonId, "rules")).prompt });
+    const laid = await layDown(db, { ...file, episodes: [] });
+    if (wants("scores", !!file.rules && !file.scores)) {
+      const { rows: rb } = await db.query("SELECT rulebook_id FROM show_seasons WHERE id = $1", [laid.seasonId]);
+      ask.push({ name: "scores", text: (await rulebookPrompt(rb[0].rulebook_id, "scores")).prompt });
+    }
+    if (wants("cast", !file.cast)) ask.push({ name: "cast", text: (await castQuestion(laid.seasonId)).prompt });
+    const eps = airedIn(file);
+    if (file.cast && eps.length) {
+      out.people = (await db.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY sort_order", [laid.seasonId])).rows.map((r) => r.name);
+      const lacking = eps.filter((n) => !file.episodes.some((e) => e.n === n && e.readers.length));
+      if (lacking.length && wants("episodes", true)) ask.push({ name: "episodes", text: await seasonQuestion(laid, file, lacking) });
+      const unwritten = eps.filter((n) => !file.episodes.some((e) => e.n === n && e.recap));
+      if (unwritten.length && wants("recaps", true)) ask.push({ name: "recaps", text: await recapQuestion(laid.seasonId, unwritten) });
+    }
+    return out;
+  }, never);
+}
+
+/** The app's own question for an episode, turned into one for the whole season, answered by what happened. */
+async function seasonQuestion(at: Laid, file: SeasonFile, eps: number[]): Promise<string> {
+  const { prompt } = await buildPasteImportPrompt(pool, at.slug, at.number, eps[0], { structured: true });
+  const own = String(prompt);
+  // The app's skeleton (a "don't know" for everybody) and what follows it are left out: a reader here says only what happened.
+  const cut = own.search(/^Start from this skeleton/m);
+  const listed = episodesOf(file.season.episodes).filter((e) => eps.includes(e.number));
+  return [
+    `This is one season's worth of the question below: ${plural(eps.length, "episode")} of ${file.show.tv.name}, season ${file.season.tv.number}. The question is written for Episode ${eps[0]}; ask yourself the same of each of these:`,
+    ...listed.map((e) => `  Episode ${e.number}${e.title ? ` "${e.title}"` : ""}, aired ${e.airAt?.slice(0, 10)}`),
+    "",
+    "HOW TO ANSWER (this replaces what the question says about its answer's form)",
+    "One JSON file an episode, saying only what happened:",
+    "{",
+    '  "episode": 3, "title": "...", "airDate": "October 6, 2026",',
+    '  "top": { any of the answer\'s own fields that aren\'t about one person, as the schema has them: summary always; formatState in full when the show plays in groups; the yes/no ones },',
+    '  "people": { "Full Name": { only the fields that are yes, a number, a name or words; "sources": ["https://..."], "confidence": "high|medium|low" } },',
+    '  "unsure": { "Full Name": ["field", ...], "*": ["field", ...] },',
+    '  "sources": ["every page you read for this episode"]',
+    "}",
+    "- Whatever you leave out is a NO that you looked for. What you couldn't establish goes under unsure (\"*\": nobody could be told). Never leave a doubt out: a silent no and a silent don't-know can't be told apart.",
+    "- Only people still in as the episode begins. Whoever leaves is in that episode's file and in none after it.",
+    "- Everybody who scored anything has a source beside their name.",
+    "- Use the names exactly as listed. Quote no page at length: facts, in your own words.",
+    "",
+    "THE QUESTION",
+    (cut > 0 ? own.slice(0, cut) : own).trim(),
+  ].join("\n");
+}
+const plural = (n: number, one: string) => `${n} ${n === 1 ? one : `${one}s`}`;
+
+/** One thing the two first readers don't both say, to ask a third. */
+export interface Open {
+  n: number;
+  /** "Nancy", or null for the episode's own fields. */
+  who: string | null;
+  field: string;
+  a: unknown;
+  b: unknown;
+  /** What it decides ("event star-baker"). */
+  decides: string[];
+}
+
+export interface Read {
+  file: SeasonFile;
+  /** What's still to ask a third reader. */
+  open: Open[];
+  /** Answers that can't be read, by episode and reader. */
+  problems: string[];
+  /** What nobody could settle: taken out of both answers and said as not known. */
+  dropped: string[];
+  /** Small things only one of them noticed, out of the answers with no third asked. */
+  small: number;
+  results: { n: number; by: Record<string, number>; agreed: number }[];
+}
+
+const NOTES = new Set(["name", "sources", "confidence", "notableTwist"]);
+const same = (x: unknown, y: unknown) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
+const saidOf = (f: { kind: string; castawayName: string; method?: string | null; eventType?: string | null }): Said => ({ kind: f.kind, name: f.castawayName, method: f.method ?? "", eventType: f.eventType ?? "" });
+
+/**
+ * The readers' answers, episode by episode in order (who's in one follows from who left before it), opened out, read by the app's own code and
+ * held beside each other. Where two agree they go in the file. Where they don't, the fields they differ on are the third reader's to answer;
+ * what the third couldn't tell either comes out of both, and is said as not known. Who left has to be settled: an episode can't stand on it.
+ *
+ * A moment the rulebook leaves to the couch ("the league says": a bake that collapsed, somebody in tears) is one recaps mention by chance, so
+ * where only one reader has it nobody's sent to look again: it's left as not known, and a couch that saw it says so.
+ */
+export async function readAnswers(file: SeasonFile, answers: Map<number, Partial<Record<Reader, Compact>>>): Promise<Read> {
+  const out: Read = { file: structuredClone(file), open: [], problems: [], dropped: [], small: 0, results: [] };
+  return inOneTx(async (db) => {
+    const at = await layDown(db, { ...file, episodes: [] });
+    const { rows: rb } = await db.query("SELECT r.blocks FROM show_seasons ss JOIN rulebooks r ON r.id = ss.rulebook_id WHERE ss.id = $1", [at.seasonId]);
+    const couchSays = new Set(((rb[0]?.blocks?.customMoments ?? []) as { id: string; answeredBy?: string }[]).filter((m) => m.answeredBy === "league").map((m) => m.id));
+    for (const n of airedIn(file)) {
+      const given = answers.get(n);
+      const had = file.episodes.find((e) => e.n === n);
+      if (!given?.a || !given?.b) {
+        if (had?.readers.length) await putEpisode(db, at, had, file.made);
+        else out.problems.push(`Episode ${n}: ${!given?.a && !given?.b ? "nobody has answered" : `reader ${given.a ? "b" : "a"} hasn't answered`}`);
+        continue;
+      }
+      const ctx = await resolveSeasonResearchContext(pool, at.slug, at.number, n);
+      const skeleton = pasteSkeleton(ctx, []) as Full;
+      const full: Partial<Record<Reader, Full>> = {};
+      const said = async (by: Reader): Promise<Said[]> => {
+        const run = await researchFromPaste(pool, at.slug, at.number, n, JSON.stringify(full[by]), { structured: true, dry: true, via: "library", checkEpisode: true });
+        for (const p of (run as unknown as { problems: string[] }).problems) if (!/no source cited|isn't in the cast|^formatState/.test(p)) out.problems.push(`Episode ${n}, reader ${by}: ${p}`);
+        return (await factsOfRun(at.seasonId, run)).map(saidOf);
+      };
+      let stop = false;
+      const reads = new Map<Reader, Said[]>();
+      for (const by of READERS) {
+        if (!given[by]) continue;
+        const o = openAnswer(skeleton, given[by]!, { third: by === "c" });
+        full[by] = o.full;
+        out.problems.push(...o.problems.map((p) => `Episode ${n}, reader ${by}: ${p}`));
+        try {
+          reads.set(by, await said(by));
+        } catch (e) {
+          out.problems.push(`Episode ${n}, reader ${by}: ${(e as Error).message}`);
+          stop = true;
+        }
+      }
+      if (stop) break;
+      // Who's concerned in anything only one of the first two says, and the fields they differ on there.
+      const { alone } = heldTogether([{ by: "a", said: reads.get("a")! }, { by: "b", said: reads.get("b")! }]);
+      const third = given.c && full.c;
+      const about = new Map<string, string[]>();
+      for (const s of alone) about.set(s.name.toLowerCase(), [...(about.get(s.name.toLowerCase()) ?? []), [s.kind, s.eventType || s.method].filter(Boolean).join(" ")]);
+      const [A, B] = [full.a!, full.b!];
+      for (const [who, decides] of about) {
+        const [x, y] = [A, B].map((f) => f.castaways.find((c) => c.name.toLowerCase() === who));
+        const differ = x && y ? Object.keys(x).filter((k) => !NOTES.has(k) && !same(x[k], y[k])) : [];
+        for (const k of differ.filter((d) => couchSays.has(d))) {
+          x![k] = y![k] = skeleton.castaways.find((c) => c.name.toLowerCase() === who)![k];
+          out.small++;
+        }
+        // A moment is asked about by its own field, where it has one: a count they differ on beside it decides nothing.
+        const left = differ.filter((k) => !couchSays.has(k));
+        const own = left.filter((k) => decides.some((d) => d.endsWith(` ${k}`)));
+        const settled = decides.every((d) => couchSays.has(d.split(" ").pop()!));
+        const fields = settled ? [] : own.length && own.length === decides.length ? own : left;
+        // Decided by the episode's own fields (its groups, what people hold), not by theirs.
+        const whole = fields.length || settled ? [] : Object.keys(A).filter((k) => !["castaways", "summary", "episodeTitle", "airDate", "sourcesRead", "episodeFacts", "rulesNote", "nextEpisode"].includes(k) && !same(A[k], B[k]));
+        for (const field of fields) {
+          const theirs = third?.castaways.find((c) => c.name.toLowerCase() === who)?.[field];
+          if (!third) out.open.push({ n, who: x!.name, field, a: x![field], b: y![field], decides });
+          else if (theirs === "unknown" || theirs == null) {
+            if (["leftTheGame", "exitMethod"].includes(field) && !(field === "exitMethod" && theirs === null && third.castaways.find((c) => c.name.toLowerCase() === who)?.leftTheGame === "no")) out.problems.push(`Episode ${n}: whether ${x!.name} left (${field}) has to be settled`);
+            const blank = skeleton.castaways.find((c) => c.name.toLowerCase() === who)![field];
+            if (blank !== "unknown" && blank !== null) continue;
+            if (blank === "unknown") out.dropped.push(`Episode ${n}: ${field} for ${x!.name}`);
+            x![field] = blank;
+            y![field] = blank;
+          }
+        }
+        for (const field of whole) if (!third) out.open.push({ n, who: null, field, a: A[field], b: B[field], decides: [`${who}: ${decides.join(", ")}`] });
+      }
+      for (const by of ["a", "b"] as const) reads.set(by, await said(by));
+      const now = [...reads].map(([by, s]) => ({ by, said: s }));
+      const held = heldTogether(now);
+      out.results.push({ n, by: Object.fromEntries(now.map((r) => [r.by, r.said.length])), agreed: held.agreed.length });
+      // One reader alone, the third saying nothing of it, and no field of theirs to take back.
+      if (third) {
+        const agreed = new Set(held.agreed.map(saidKey));
+        for (const s of held.alone) if (s.by === "c" && !agreed.has(saidKey(s))) out.problems.push(`Episode ${n}: the third reader says something neither of the first two did: ${s.name}, ${s.eventType || s.method || s.kind}`);
+      }
+      const e = { n, recap: had?.recap ?? null, readers: READERS.filter((by) => full[by]).map((by) => ({ by, answer: full[by]! })) };
+      await putEpisode(db, at, e, file.made);
+      out.file.episodes = [...out.file.episodes.filter((x) => x.n !== n), e].sort((p, q) => p.n - q.n);
+    }
+    return out;
+  }, never);
+}
+
+/** Who the TV listings credit in the season: what a cast is held against. */
+export const creditsOf = (file: SeasonFile) =>
+  inOneTx(async (db) => {
+    const at = await bare(db, file);
+    if (file.show.tmdb) await db.query("UPDATE shows SET tmdb_id = COALESCE(tmdb_id, $2) WHERE id = $1", [at.showId, file.show.tmdb]);
+    return (await castAnchor(at.seasonId)).credits;
+  }, never);

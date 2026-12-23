@@ -1,0 +1,205 @@
+// A season as one file (docs/PLAN-show-library.md, docs/IMPORT-A-SHOW.md): everything the app would have after Getting it ready ran its course,
+// made on our side by Claude sessions and imported whole (server/library/import.ts). The show and its season as TVmaze has them, its art and
+// photos by address, and the answers themselves, in the shapes our bot's are in: how it's played, what scores, who's in it, and what happened
+// in each episode that's aired, by each reader who looked it up. So the import reads them with the same code, and the same checks, as an
+// answer from our bot or a person. No real season's file is ever in this repo (it's public, and results are spoilers); tests make one up.
+//
+// Pure: the shape, what's wrong with one before anything's asked of the database, and its hash. tests/season-file.test.js.
+
+import type { TvEpisode, TvSeason, TvShow } from "./listing";
+
+export const FILE_VERSION = 1;
+/** The readers of an episode: two who looked it up each on their own, and a third asked only where they disagreed. */
+export const READERS = ["a", "b", "c"] as const;
+export type Reader = (typeof READERS)[number];
+
+export interface FileEpisode {
+  n: number;
+  /** What happened, as the write-ups say it: one line of 45 letters, and two or three sentences. */
+  recap: { headline: string | null; summary: string } | null;
+  /** Each reader's answer, in the shape the episode's own question asks for (db/episode-research.js). None: not known, and said in `unknown`. */
+  readers: { by: Reader; answer: Record<string, unknown> }[];
+}
+
+export interface SeasonFile {
+  v: number;
+  /** The day it was made: what aired after it isn't in it. */
+  made: string;
+  show: {
+    tv: TvShow;
+    tmdb: number | null;
+    art: { poster: string | null; backdrop: string | null; logo: string | null };
+    subreddit?: string | null;
+  };
+  season: { tv: TvSeason; episodes: TvEpisode[]; art: string | null };
+  /** How it's played and what scores, for a show that isn't a game here yet; null: it plays as the show's other seasons do. */
+  rules: { answer: Record<string, unknown>; sources?: string[] } | null;
+  scores: { answer: Record<string, unknown> } | null;
+  /** Who's in it (photos by address in the answer); null: nobody's said yet, and why in `unknown`. `credits`: who the TV listings credit. */
+  cast: { from: "chat" | "listing"; answer: unknown; credits: { names: string[]; photo: string | null }[] } | null;
+  episodes: FileEpisode[];
+  /** What couldn't be found, said as not known. */
+  unknown: string[];
+  /** The front page's words for the show, when it has its own (docs/FRONT-SHOWS.md on the front page's branch). */
+  front?: Record<string, unknown>;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const HTTPS = /^https:\/\/[^\s"'<>]+$/;
+
+/** What's wrong with a file, a line each (none: it can be tried). It says nothing yet of whether its answers can be read: the import does. */
+export function fileProblems(raw: unknown): string[] {
+  const out: string[] = [];
+  if (!isObj(raw)) return ["It isn't a season's file"];
+  if (raw.v !== FILE_VERSION) return [`It's version ${String(raw.v)}, and this reads version ${FILE_VERSION}`];
+  const f = raw as unknown as SeasonFile;
+  if (!DAY.test(String(f.made))) out.push("made: the day it was made");
+  if (!isObj(f.show) || !isObj(f.show.tv) || !Number.isInteger(f.show.tv.id) || !f.show.tv.name) return [...out, "show.tv: the show as TVmaze has it"];
+  if (!isObj(f.season) || !isObj(f.season.tv) || !Number.isInteger(f.season.tv.id) || !Number.isInteger(f.season.tv.number) || !Array.isArray(f.season.episodes)) return [...out, "season.tv: the season as TVmaze has it, with its episodes"];
+  const art = { ...(f.show.art ?? {}), season: f.season.art };
+  for (const [k, v] of Object.entries(art)) if (v != null && !HTTPS.test(String(v))) out.push(`art.${k} isn't an https address`);
+  if (f.rules && !isObj(f.rules.answer)) out.push("rules.answer: how it's played");
+  if (f.scores && !isObj(f.scores.answer)) out.push("scores.answer: what scores");
+  if (f.rules && !f.scores) out.push("It says how it's played and not what scores");
+  if (f.cast && (f.cast.from === "chat" ? !isObj(f.cast.answer) : !Array.isArray(f.cast.answer))) out.push("cast.answer: who's in it");
+  if (!Array.isArray(f.unknown)) out.push("unknown: what couldn't be found (none: [])");
+  if (!Array.isArray(f.episodes)) return [...out, "episodes: a list"];
+  const seen = new Set<number>();
+  for (const e of f.episodes) {
+    const at = `Episode ${String(e?.n)}`;
+    if (!isObj(e) || !Number.isInteger(e.n) || e.n < 1) return [...out, "An episode without its number"];
+    if (seen.has(e.n)) out.push(`${at} is there twice`);
+    seen.add(e.n);
+    const listed = f.season.episodes.find((x) => x.number === e.n && (!x.type || x.type === "regular"));
+    if (!listed) out.push(`${at} isn't in the season's listing`);
+    else if (!listed.airdate || listed.airdate > f.made) out.push(`${at} hadn't aired when the file was made`);
+    const by = (e.readers ?? []).map((r) => r?.by);
+    if (new Set(by).size !== by.length || by.some((b) => !READERS.includes(b))) out.push(`${at}: its readers are a, b and c, once each`);
+    if (by.length && !(by.includes("a") && by.includes("b"))) out.push(`${at} was looked up by one reader: it takes two`);
+    if ((e.readers ?? []).some((r) => !isObj(r.answer) || !Array.isArray(r.answer.castaways))) out.push(`${at}: an answer that isn't one`);
+    if (e.recap && (!e.recap.summary || (e.recap.headline ?? "").length > 45)) out.push(`${at}: its write-up needs a summary, and a headline of 45 letters or fewer`);
+  }
+  if (f.episodes.some((e) => e.readers?.length) && !f.cast) out.push("It has results and nobody in it");
+  return out;
+}
+
+/** "The Great British Bake Off 17", as people say it. */
+export const fileLabel = (f: Pick<SeasonFile, "show" | "season">) => `${f.show.tv.name.replace(/\s*\([^)]*\)\s*$/, "").trim() || f.show.tv.name} ${f.season.tv.number}`;
+
+/** The same whatever order its keys are in: what an import is known by. */
+export const canonical = (v: unknown): string =>
+  Array.isArray(v) ? `[${v.map(canonical).join(",")}]` : isObj(v) ? `{${Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canonical(v[k])}`).join(",")}}` : JSON.stringify(v ?? null);
+
+/** Something one reader said happened, as it's held beside another's: what, who and how. */
+export interface Said {
+  kind: string;
+  name: string;
+  method: string;
+  eventType: string;
+}
+export const saidKey = (s: Said) => `${s.kind}|${s.name.trim().toLowerCase()}|${s.eventType}|${["elimination", "role", "group", "prop", "holding"].includes(s.kind) ? s.method : ""}`;
+
+/** What two readers of an episode at least say (`agreed`), and what only one does (`alone`, with who): the third reader's questions. */
+export function heldTogether(readers: { by: Reader; said: Said[] }[]): { agreed: Said[]; alone: (Said & { by: Reader })[] } {
+  const all = new Map<string, { said: Said; by: Set<Reader> }>();
+  for (const r of readers)
+    for (const s of r.said) {
+      const k = saidKey(s);
+      const at = all.get(k) ?? { said: s, by: new Set<Reader>() };
+      at.by.add(r.by);
+      all.set(k, at);
+    }
+  const each = [...all.values()];
+  return { agreed: each.filter((x) => x.by.size >= 2).map((x) => x.said), alone: each.filter((x) => x.by.size === 1).map((x) => ({ ...x.said, by: [...x.by][0] })) };
+}
+
+// A reader answers a whole season at once and says only what happened: an answer of "no" for each of twenty people and thirty questions is a page
+// of nothing, and most of what an answer costs. openAnswer writes it out in full again: everything not mentioned is a no the reader looked for,
+// everything named under `unsure` is one they couldn't tell.
+
+/** A reader's answer about one episode, as it's written. */
+export interface Compact {
+  episode: number;
+  title?: string | null;
+  airDate?: string | null;
+  top?: Record<string, unknown>;
+  people?: Record<string, Record<string, unknown>>;
+  unsure?: Record<string, string[]>;
+  sources?: string[];
+}
+
+export type Person = Record<string, unknown> & { name: string };
+export type Full = Record<string, unknown> & { castaways: Person[] };
+
+/** It written out in full, for the people asked about: no where nothing's said, "unknown" where they couldn't tell. `third`: everything they
+ *  weren't asked is unknown, so it says nothing of it. */
+export function openAnswer(skeleton: Full, a: Compact, o: { third?: boolean } = {}): { full: Full; problems: string[] } {
+  const problems: string[] = [];
+  const full = structuredClone(skeleton);
+  const top = a.top ?? {};
+  for (const [k, v] of Object.entries(top)) {
+    if (!(k in full) || k === "castaways") problems.push(`"${k}" isn't one of the answer's fields`);
+    else full[k] = v;
+  }
+  if ("episodeTitle" in full) full.episodeTitle = a.title ?? null;
+  if ("airDate" in full) full.airDate = a.airDate ?? null;
+  if ("sourcesRead" in full) full.sourcesRead = (a.sources ?? []).map((url) => ({ url, published: null, updated: null }));
+  // When the next one airs is the listing's to say: these have all aired.
+  if (full.nextEpisode && typeof full.nextEpisode === "object") full.nextEpisode = Object.fromEntries(Object.keys(full.nextEpisode).map((k) => [k, null]));
+  const key = (s: string) => s.trim().toLowerCase();
+  const said = new Map(Object.entries(a.people ?? {}).map(([n, v]) => [key(n), v]));
+  const unsure = new Map(Object.entries(a.unsure ?? {}).map(([n, v]) => [key(n), new Set(v)]));
+  for (const c of full.castaways) {
+    const mine = said.get(key(c.name)) ?? {};
+    const doubts = new Set([...(unsure.get(key(c.name)) ?? []), ...(unsure.get("*") ?? [])]);
+    for (const [k, v] of Object.entries(c)) if (v === "unknown" && !o.third && !doubts.has(k)) c[k] = "no";
+    for (const [k, v] of Object.entries(mine)) {
+      if (!(k in c)) problems.push(`${c.name}: "${k}" isn't one of the fields`);
+      else c[k] = v === true ? "yes" : v === false ? "no" : v;
+    }
+    if ("confidence" in c && !mine.confidence) c.confidence = o.third ? "low" : "high";
+    said.delete(key(c.name));
+  }
+  for (const [n] of said) problems.push(`${n} isn't in the episode: already gone, or not a name on the list`);
+  return { full, problems };
+}
+
+type CastRow = { name: string; goesBy?: string; photoUrl?: string; startingGroup?: string; startingRole?: string; properties?: Record<string, unknown>; bio?: Record<string, unknown> };
+
+/**
+ * Two readers' casts as one: the same people, or it can't be (`apart`: who's only in one). What's asked of a game, or said of a person, is only
+ * what both found: a group, a role, a property, a name they go by, an age. Where they don't agree it's left blank and said (`blank`). A photo or
+ * a line about them is either's, the first reader's before the second's.
+ */
+export function castOfTwo(a: { castaways?: CastRow[]; sources?: string[] }, b: { castaways?: CastRow[]; sources?: string[] }): { cast: { castaways: CastRow[]; sources: string[] }; apart: string[]; blank: string[] } {
+  const key = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const [xs, ys] = [a.castaways ?? [], b.castaways ?? []];
+  const apart = [...xs.filter((x) => !ys.some((y) => key(y.name) === key(x.name))), ...ys.filter((y) => !xs.some((x) => key(x.name) === key(y.name)))].map((c) => c.name);
+  const blank: string[] = [];
+  const castaways = xs.flatMap((x) => {
+    const y = ys.find((c) => key(c.name) === key(x.name));
+    if (!y) return [];
+    const both = (what: string, p: unknown, q: unknown, none: unknown) => {
+      if (key(p) === key(q)) return p ?? none;
+      blank.push(`${x.name}: ${what} ("${String(p ?? "")}" and "${String(q ?? "")}")`);
+      return none;
+    };
+    const props = Object.fromEntries(
+      [...new Set([...Object.keys(x.properties ?? {}), ...Object.keys(y.properties ?? {})])].filter((k) => k !== "genderFrom").map((k) => [k, both(k, x.properties?.[k], y.properties?.[k], "")])
+    );
+    if (props.gender) props.genderFrom = "billed";
+    return [
+      {
+        ...x,
+        goesBy: String(both("goes by", x.goesBy, y.goesBy, "")),
+        photoUrl: x.photoUrl || y.photoUrl || "",
+        ...(x.startingGroup != null || y.startingGroup != null ? { startingGroup: String(both("group", x.startingGroup, y.startingGroup, "")) } : {}),
+        ...(x.startingRole != null || y.startingRole != null ? { startingRole: String(both("role", x.startingRole, y.startingRole, "")) } : {}),
+        properties: props,
+        bio: { ...(y.bio ?? {}), ...Object.fromEntries(Object.entries(x.bio ?? {}).filter(([, v]) => v !== "" && v != null)), age: both("age", x.bio?.age, y.bio?.age, null) },
+      },
+    ];
+  });
+  return { cast: { castaways, sources: [...new Set([...(a.sources ?? []), ...(b.sources ?? [])])] }, apart, blank };
+}

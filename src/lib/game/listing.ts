@@ -126,12 +126,43 @@ const dayOf = (now: Date) => now.toISOString().slice(0, 10);
 
 export type SeasonStatus = "upcoming" | "airing" | "completed";
 
-/** A season's status on `now`'s date: no premiere yet (or none known) is upcoming; past its end date, completed. */
-export function seasonStatus(season: TvSeason, now = new Date()): SeasonStatus {
+/** After the last episode has started: it's over, its morning after too (recaps, the results run). */
+const OVER_MS = 36 * 3600_000;
+
+/**
+ * On now, coming or finished: the one place it's decided, from a season's own dates and episodes. No premiere yet (or none known) is upcoming.
+ * Finished is past its last day, or, whatever that says, once the last episode it's known to have has aired (`lastAt`: when that one did): a
+ * season whose dates nobody closed, or that a listing still calls running after its finale, isn't on now (Survivor 51, 2026-12-23).
+ */
+export function seasonStatus(season: Pick<TvSeason, "premiereDate" | "endDate"> & { lastAt?: string | Date | null }, now = new Date()): SeasonStatus {
   const today = dayOf(now);
   if (!season.premiereDate || season.premiereDate > today) return "upcoming";
   if (season.endDate && season.endDate < today) return "completed";
+  if (season.lastAt && new Date(season.lastAt).getTime() + OVER_MS < now.getTime()) return "completed";
   return "airing";
+}
+
+/**
+ * A season's first and last day by its own episodes. The listing's own dates run from its first special to its last (2026-12-23: Bake Off 17 was
+ * "on now" till New Year's Day for its holiday specials, five weeks after its final; Drag Race 19 since a cast special five weeks before it
+ * starts). The last day moves back only once every episode the season has is listed: until then there may be more to come after the special.
+ */
+export function seasonSpan(season: TvSeason, episodes: TvEpisode[]): { premiereDate: string | null; endDate: string | null } {
+  const premiere = season.premiereDate ?? null;
+  const end = season.endDate ?? null;
+  const regular = episodes.filter((e) => Number.isInteger(e.number) && (e.number as number) > 0 && (!e.type || e.type === "regular"));
+  const days = regular
+    .map((e) => e.airdate)
+    .filter((d): d is string => !!d)
+    .sort();
+  if (!days.length) return { premiereDate: premiere, endDate: end };
+  const [first, last] = [days[0], days[days.length - 1]];
+  const special = (day: string) => !days.includes(day) && episodes.some((e) => e.airdate === day);
+  const whole = !!season.episodeOrder && days.length >= season.episodeOrder;
+  return {
+    premiereDate: premiere && premiere < first && special(premiere) ? first : premiere,
+    endDate: end && end > last && whole && special(end) ? last : end,
+  };
 }
 
 /**

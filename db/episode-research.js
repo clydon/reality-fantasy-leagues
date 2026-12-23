@@ -3065,7 +3065,8 @@ async function pastedRun(pool, ctx, episodeNumber, trimmed, opts) {
   const stored = await storeResearch(pool, ctx, parsed, provenance, opts);
   const payload = stored.payload;
 
-  if (!opts.dry && stored.id) {
+  // (embed: false, an import's: the search is for a game's side bets, and nobody plays it yet.)
+  if (!opts.dry && stored.id && opts.embed !== false) {
     try {
       const { stored: chunkCount } = await embeddings.storeChunksForEpisode(pool, ctx, payload);
       console.log(`[research] embedded ${chunkCount} chunk(s) for semantic search`);

@@ -7,11 +7,13 @@ import {
   pickSeason,
   releaseOf,
   sameShow,
+  seasonSpan,
   seasonStatus,
   slugOf,
   zoneOf,
   type ListingHit,
   type ShowKind,
+  type TvEpisode,
   type TvSeason,
   type TvShow,
 } from "@/lib/game/listing";
@@ -75,14 +77,14 @@ async function madeToday(userId: string): Promise<number> {
   return rows[0].n as number;
 }
 
-async function makeShow(
+export async function makeShow(
   db: Db,
-  userId: string,
+  userId: string | null,
   name: string,
   listing: { hit: ListingHit; fetchedAt: string } | null,
   cap = true
 ): Promise<string> {
-  if (cap && (await madeToday(userId)) >= NEW_SHOWS_A_DAY) throw new HttpError(429, `You've added ${NEW_SHOWS_A_DAY} new shows today. Try again tomorrow.`);
+  if (cap && userId && (await madeToday(userId)) >= NEW_SHOWS_A_DAY) throw new HttpError(429, `You've added ${NEW_SHOWS_A_DAY} new shows today. Try again tomorrow.`);
   const kind = listing?.hit.kind ?? "competition";
   const t = termsOf(kind);
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -104,7 +106,7 @@ async function makeShow(
 }
 
 /** The show already here that this listing is: by its TVmaze id, else by name and country (and then it's linked). */
-async function showForListing(hit: ListingHit, fetchedAt: string): Promise<string | null> {
+export async function showForListing(hit: ListingHit, fetchedAt: string): Promise<string | null> {
   const { rows } = await pool.query("SELECT id FROM shows WHERE tvmaze_id = $1", [hit.tvmazeId]);
   if (rows.length) return rows[0].id as string;
   const { rows: named } = await pool.query("SELECT id, name, created_by IS NULL AS curated FROM shows WHERE tvmaze_id IS NULL AND archived = false");
@@ -132,7 +134,8 @@ async function seasonHere(showId: string, number: number | null, chosen = false)
 }
 
 /** A season's row from its listing (status, dates, how it's released, its air time and zone). */
-function seasonRow(show: TvShow, season: TvSeason, episodes: ReturnType<typeof episodesOf>, raw: Parameters<typeof releaseOf>[0], now: Date) {
+function seasonRow(show: TvShow, listed: TvSeason, episodes: ReturnType<typeof episodesOf>, raw: TvEpisode[], now: Date) {
+  const season = { ...listed, ...seasonSpan(listed, raw) };
   const status = seasonStatus(season, now);
   const { release, dropAt } = releaseOf(raw);
   const count = season.episodeOrder && season.episodeOrder > 0 ? season.episodeOrder : status === "completed" && episodes.length ? episodes.length : null;
@@ -163,9 +166,10 @@ async function writeEpisodes(db: Db, seasonId: string, episodes: ReturnType<type
   }
 }
 
-/** Make (or read again: `existing`) a season from its listing: the season's row and every regular episode's air time. */
-export async function listedSeason(showId: string, show: TvShow, season: TvSeason, base: string, now: Date, existing: string | null): Promise<string> {
-  const raw = await seasonListing(season.id, base);
+/** Make (or read again: `existing`) a season from its listing: the season's row and every regular episode's air time.
+ *  `given`: its episodes, when they're in hand (an import's file: library/import.ts). */
+export async function listedSeason(showId: string, show: TvShow, season: TvSeason, base: string, now: Date, existing: string | null, given?: TvEpisode[]): Promise<string> {
+  const raw = given ?? (await seasonListing(season.id, base));
   const episodes = episodesOf(raw);
   const row = seasonRow(show, season, episodes, raw, now);
   const c = await pool.connect();

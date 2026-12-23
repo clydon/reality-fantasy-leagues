@@ -1,0 +1,107 @@
+# Import a show: making one season's file, start to finish
+
+For a fresh Claude session. Follow it for one season without asking anybody. It makes a file in `~/.gys/library/<name>/`, checked and ready;
+putting it on the live site is the last section, and needs the user's word. Why it's built like this: [PLAN-show-library.md](PLAN-show-library.md).
+
+**What you need:** this repo, Docker's local databases up, `TMDB_READ_TOKEN` in `.env.local`, web search. Nothing asks our bot or a paid key.
+**What it takes:** see "Measured", at the end.
+
+Four rules:
+
+1. **Never put a season's file, or anything from one, in this repo.** It's public, and results are spoilers. That folder is private.
+2. **The questions are the app's own.** The script writes them; give them to the readers as they are. Don't write your own.
+3. **Two readers who haven't seen each other's answers,** for who's in it and for every episode. You settle nothing yourself.
+4. **Not known is a good answer.** It's said in the file and left out of the results. A wrong yes is worse than a blank.
+
+Say "they" of anyone whose pronouns the show doesn't state. A reader gives a gender only where the show's own billing says it.
+
+## Which database
+
+Commands take `--db=<name>`: a local one, best a restored copy of production, so a show the site already has is asked about the way the site plays it:
+
+```
+node scripts/restore-leagues.js <main folder>/backups/<newest prod-…> --into=restore_library
+```
+
+Nothing is written there but by `try --go`.
+
+## 1. Begin
+
+```
+node scripts/library.js start --tv=<TVmaze show id> --season=<n> --db=restore_library
+node scripts/library.js ask <name> --db=restore_library
+```
+
+`start` reads the listings and TMDB: dates, episodes, art. `ask` writes the next questions to `<folder>/ask/` and says which. Run it again after each answer.
+
+- **"The Traitors 6" or "5"?** The number is TVmaze's. Where the show's own network counts another way, note it in `unknown` and tell the user.
+- **A show the site already has as a game** has no `rules` question: it plays as it does there. You start at the cast.
+
+## 2. How it's played, what scores, who's in it
+
+Use an agent for each reader (Opus for the rulebook). Tell it: the question's path, "read it whole and follow it exactly", where to write its JSON, to check it parses,
+to touch no repository, and to finish with what it was unsure of.
+
+| Question | Readers | Then |
+| --- | --- | --- |
+| `rules.txt` | one | `take <name> rules answers/rules.json` |
+| `scores.txt` | the same one, carried on | `take <name> scores answers/scores.json` |
+| `cast.txt` | two, apart | `take <name> cast answers/cast-a.json answers/cast-b.json` |
+
+Add to the cast's readers: "give gender only where the show's own billing states it, and leave it blank otherwise, whatever the question says; photos must be https image
+addresses you've checked answer with an image, all from one official set if you can."
+
+`take` holds the two casts together. Different people: settle who's in it (a third reader, or the network's own announcement) and take it again. Anything only one of
+them found, a nickname or an age, is left blank and said.
+
+**Nobody announced yet:** leave the cast out and add a line to `unknown` in `season.json`: `"Who's in it hasn't been announced"`. The season goes in as a game with nobody in it.
+Make the cast later and import the file again: it only adds what's missing.
+
+## 3. What happened (a season that's aired)
+
+`episodes.txt` asks the whole season at once. Two agents, apart, each writing `answers/a/e01.json` … and `answers/b/e01.json` …. Send them to different pages first: one starts
+from the season's own page and tables, the other from week-by-week recaps. One of them also answers `recaps.txt` into `answers/recaps.json`.
+
+More than about 14 episodes: give each reader a run of them at a time, in order.
+
+```
+node scripts/library.js read <name> --db=restore_library
+```
+
+It reads both answers as the app would, episode by episode, and holds them together.
+
+- **They agree:** the episodes go in the file.
+- **They don't:** it writes `ask/third.txt`, only what they differ on, not saying who said what. A third agent answers it into `answers/c/`. Run `read` again. What the third
+  couldn't tell either is taken out and said in `unknown`. Who left has to be settled.
+- **`!` lines** are answers it can't read: a field that isn't one, somebody already gone. Send them back to that reader.
+
+Then `take <name> recaps answers/recaps.json`.
+
+## 4. Check it
+
+```
+node scripts/library.js check <name> --db=restore_library
+```
+
+It fails on anything missing, on dates that moved, and on anything the import would refuse; it tries the import for real and takes it back. `~` lines are worth a look:
+nobody credited, photos missing. Read the write-ups yourself: nothing from a later episode in an earlier one.
+
+Then `git add -A && git commit` in `~/.gys/library`.
+
+## 5. Put it on the live site
+
+**Ask the user first, each time.** Then, from this repo:
+
+```
+bash scripts/server/library.sh <name>          # a try: what it would add, and where the site says otherwise
+bash scripts/server/library.sh --go <name>     # the same, kept; it prints the import's id
+bash scripts/server/library.sh --back <id>     # taken back, while nobody's used it
+```
+
+Several names go one after another. Where the file and the site differ, it's a line in the desk's Inbox: nothing's overwritten.
+
+## When a season changes after it's in
+
+- **New episodes air:** nothing to do. Once somebody follows it, our bot looks each one up.
+- **The cast is announced:** make the cast (section 2), import the file again.
+- **It was wrong:** put it right on the desk, like anything else. The file never overwrites that.

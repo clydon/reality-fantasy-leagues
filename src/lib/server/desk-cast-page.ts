@@ -484,17 +484,21 @@ export async function castPastedByItself(id: string, user: SessionUser, raw: unk
   return firstCast(id, user, "paste", answer, listings);
 }
 
+/** A season's file from the show library (library/import.ts): its cast answer, with the photos and the season's credits that came in it. */
+export const castFromFile = (id: string, answer: string, credits: Parameters<typeof notThisSeason>[1]) =>
+  firstCast(id, { id: null as unknown as string } as SessionUser, "paste", answer, undefined, credits);
+
 /** An answer read, staged and sent as the season's first cast. How many joined (0 when a cast came in meanwhile). */
-async function firstCast(id: string, user: SessionUser, source: "bot" | "paste", answer: string, listings?: string): Promise<number> {
+async function firstCast(id: string, user: SessionUser, source: "bot" | "paste", answer: string, listings?: string, credits?: Parameters<typeof notThisSeason>[1]): Promise<number> {
   const s = await seasonRow(id);
   const people = await readAnswer(s, answer);
   // Another season's cast (one with the same name, years before) is refused: the bot's is asked again, a paste says why.
-  const wrong = notThisSeason(people.map((p) => p.name), (await castAnchor(id, listings)).credits);
+  const wrong = notThisSeason(people.map((p) => p.name), credits ?? (await castAnchor(id, listings)).credits);
   if (wrong) throw new HttpError(400, wrong);
   await stage(s, source, answer, people, user.id);
   const r = await reviewOf(id);
   if (!r.open || !r.pending || r.ours.length) return 0;
-  await sendCast(user, id, { answer: r.pending.id, picks: {} }, { listings });
+  await sendCast(user, id, { answer: r.pending.id, picks: {} }, { listings, photos: !credits });
   return people.length;
 }
 
@@ -530,7 +534,7 @@ export async function sendCast(
   user: SessionUser,
   id: string,
   body: { answer?: unknown; picks?: unknown; preview?: unknown },
-  o: { listings?: string } = {}
+  o: { listings?: string; photos?: boolean } = {}
 ): Promise<{ lines: MoveLine[]; title: string } | { changeId: string; text: string }> {
   const r = await reviewOf(id);
   const { s, terms, ours } = r;
@@ -567,7 +571,7 @@ export async function sendCast(
   }
   // Photos for people joining with none: the season's credits' (show-art.ts castPhotosFor). The answer's own come first: the
   // listings keep one headshot a person, however old, and the answer's are this season's (the user, 2026-11-05).
-  const want = plan.add.filter((a) => !a.photo).map((a) => a.name);
+  const want = o.photos === false ? [] : plan.add.filter((a) => !a.photo).map((a) => a.name);
   const found = want.length ? await castPhotosFor(id, want, o.listings) : new Map<string, string>();
   const summary = [
     plan.rename.length && plural(plan.rename.length, "rename"),
