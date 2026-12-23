@@ -11233,7 +11233,8 @@ class GhostLogic {
     return GhostLogic.ownPace(state) && !GhostLogic.sharedJoin(state) && GhostLogic.teamSize(state) > 0;
   }
   static draftDone(state){
-    const turn = DraftLogic.currentTurn(state);
+    // On a copy: whoever joined since the order was kept is put in it as it's asked (syncOrder), and this is a look, at a state many looks share.
+    const turn = DraftLogic.currentTurn({ ...state });
     return !!(turn && turn.isComplete);
   }
   // Someone joining an exclusive game at your own pace before its draft: a seat in the draft, on the game's start with everyone

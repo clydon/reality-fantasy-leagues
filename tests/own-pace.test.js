@@ -258,6 +258,19 @@ test("sync point 1: exclusive teams draft together, the bot drafting from the ca
   assert.equal(ownedBy(s, "bot").length, 2);
 });
 
+test("asking whether the draft's done writes nothing: whoever joined before it is put in its order on a copy (a page's reads share the state)", () => {
+  const s = exclusiveOutlast();
+  s.draftOrder = ["ann", "bot"];
+  s.players.push({ id: "cy", name: "cy", color: "#0f0", active: true, disabled: false });
+  assert.equal(GhostLogic.paceSeat(s, "cy"), null);
+  const freeze = (x) => {
+    if (x && typeof x === "object" && !Object.isFrozen(x)) Object.values(Object.freeze(x)).forEach(freeze);
+    return x;
+  };
+  assert.equal(GhostLogic.draftDone(freeze(s)), false);
+  assert.deepEqual(s.draftOrder, ["ann", "bot"]);
+});
+
 test("sync point 2: a waiver moment opens a week on the cast as it stood then, only once everyone's there, and settles", async () => {
   const s = exclusiveOutlast({ waivers: true });
   s.draftOrder = ["ann", "bot"];
