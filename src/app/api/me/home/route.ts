@@ -157,6 +157,8 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
   // When each last moved on in it (0497), this last week's: Channels' "Riley just watched" (docs/PLAN-hub.md).
   const weekAgo = Date.now() - 7 * 86_400_000;
   const moved = (userId: string) => Object.fromEntries(open(userId).flatMap((f) => (f.movedAt && f.movedAt.getTime() > weekAgo ? [[f.seasonId, f.movedAt.toISOString()]] : [])));
+  // What each took up this last week, and when: said below Home's first screen.
+  const began = (userId: string) => Object.fromEntries(open(userId).flatMap((f) => (f.startedAt.getTime() > weekAgo ? [[f.seasonId, f.startedAt.toISOString()]] : [])));
   // Away (the design round's step 7, the user's Joanna: "she hasn't recorded a watched episode, but she also hasn't logged in since
   // the new one aired, maybe she's up to date, who knows"): the shows someone shares where they're behind the latest aired episode
   // and haven't been on the app since it aired. Only that list leaves the server, never when anyone was last on.
@@ -336,6 +338,7 @@ async function home(req: Request, session: Awaited<ReturnType<typeof requireAuth
         at: at(m.userId),
         away: away(m.userId),
         moved: moved(m.userId),
+        began: began(m.userId),
       })),
       games: couchGames.filter((g) => g.couchId === c.id).map((g) => gameOut(g)),
       seasons: [...new Set(couchGames.filter((g) => g.couchId === c.id && g.seasonId).map((g) => g.seasonId as string))]

@@ -137,10 +137,11 @@ export const LockedFace = ({ p, page }: { p: Person; /** On the page under the p
 
 /** What the others are up to past the first thing: the faces they pulled at the last one we've both seen, what they said about it, who I
  *  could ask, and what waits for me further on (whose, never what). */
-export function Life({ h, asking }: { h: Hub; asking: Asking }) {
+export function Life({ h, asking, people }: { h: Hub; asking: Asking; /** Each of us and what we're on, over what was said: who there is to ask is in it. */ people?: ReactNode }) {
   const life = lifeOf(h);
-  if (!life) return null;
-  const { gifs, said, ask, ahead } = life;
+  if (!life && !people) return null;
+  const { gifs, said, ahead } = life ?? { gifs: null, said: [], ahead: [] };
+  const ask = people === undefined ? (life?.ask ?? []) : [];
   const chat = (said[0] ?? gifs?.who[0])?.w;
   return (
     <section data-life data-feed-list className="pt-14">
@@ -152,6 +153,7 @@ export function Life({ h, asking }: { h: Hub; asking: Asking }) {
           </NavLink>
         )}
       </div>
+      {people}
       {gifs && (
         // (One alone is half as wide, its words beside it: blown up, it's only its dots.)
         <NavLink href={placeOf(gifs.who[0])} data-gifs={gifs.who.length} className={`nd-press mt-4 ${gifs.who.length > 1 ? "block" : "flex items-center"}`}>

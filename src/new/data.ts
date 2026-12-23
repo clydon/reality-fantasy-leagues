@@ -308,6 +308,8 @@ export interface Couch {
     away?: string[];
     /** When their mark last moved on in each, this last week's (0497). */
     moved?: Record<string, string>;
+    /** What they took up this last week, and when. */
+    began?: Record<string, string>;
   }[];
   games: GameRef[];
   /** The seasons its games are on, newest first ("Survivor 51"), for its line in the switcher. */
