@@ -193,8 +193,9 @@ export function paceRevealOf(show: ShowData, g: GameView): PaceReveal | null {
  *  first) moves none: the note says what to do, with Show me when its plate is on the page. Should some games not move (a write
  *  failing part way), the reveal plays for the ones that did and a note names the rest and why, with Try again only where asking
  *  again can work; the control's Reveal still offers the episode for them, so nothing is left behind. One write at a time, whatever
- *  is tapped (a ref: a toast's Try again holds an older render's state). `node` holds the asks and what the reveal did. */
-export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
+ *  is tapped (a ref: a toast's Try again holds an older render's state). `node` holds the asks and what the reveal did; `onDone`, once
+ *  that's closed. */
+export function usePaceReveal(show: ShowData, r: PaceReveal | null, onDone?: () => void) {
   const after = useAfterCouch();
   const nav = useNav();
   const [busy, setBusy] = useState(false);
@@ -280,7 +281,7 @@ export function usePaceReveal(show: ShowData, r: PaceReveal | null) {
           onYes={() => void run()}
         />
       )}
-      <RevealedSheet show={show} done={done} onClose={() => setDone(null)} />
+      <RevealedSheet show={show} done={done} onClose={() => (setDone(null), onDone?.())} />
     </>
   );
   return { start, busy, node };
