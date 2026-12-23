@@ -5011,7 +5011,10 @@ l7-p20-pfd-eval.md (69), l7-p20-cold-read.md, one batch after it. Story https://
   a secret draft and an auction's are the same rows, with yours large and first.
 - **Twelve teams are all in by two seconds.** They turned over one by one for eleven.
 - **Doing it for someone is one button and a list** past three people away.
-- "×3" (on three teams) was a yellow tag on nearly every photo: yellow is the one move, so it's a quiet tag, at every size.
+- "×3" (on three teams) was a yellow tag on nearly every photo, and read as three times the points. It's "On 3 teams", quiet, at every size, on the large cards only.
+- **From the check, in one batch:** an outline on the board is yellow only on your own turn; from Picks or Queue the bar takes you to who's free; twelve teams keep "Set your lineup" at the foot; a price won on a tie
+  says "tie · $36"; a draw says "Draw the teams", never "Nobody can pick until you do"; a planned night says "You're in · it opens Wed 8 PM" until it can be opened (it offered a button that led to one that
+  couldn't start), and how many are in; past six people everyone keeps their own colour, since two share one whatever's done.
 - A game whose names come out of a hat said "None of yours still in" before the draw. It says nothing until there's a team.
 
 **A game's colour is one colour** (src/new/ui/game-mark.ts). It was worked out over the games still going, so one that ended moved another's; the strip, the dock, the draft's tabs and a player's sheet used the
