@@ -20,6 +20,8 @@ puts its build notes in its plan, not here.
 ## Live (production = origin/master: the clock's episode write-ups fixed, pushed 2026-12-06 night)
 
 Newest first. The plan or archive section named holds the detail.
+- **One Scoring page: drawn three ways, waiting for the user's pick** (2026-12-23, branch `scoring-round`, from own-moments; [scoring-spec.md](design-round/scoring-spec.md), the story and
+  a page to tap through linked at its top). A round of drawings: nothing in the app changed. Next is BACKLOG 831, once picked.
 - **A moment you add is our AI's to look up: built, not released** (2026-12-23, branch `own-moments`, over release 5; [RELEASE-OWN-MOMENTS.md](RELEASE-OWN-MOMENTS.md),
   migration 0506). Start a game's Scoring, a show's rules and a typed game on a couch with its own rules, all one way. Left: BACKLOG 815 to 818.
 - **Release 2 is checked and ready, not released** (2026-12-22, branch `release-2`; docs/RELEASE-2.md has what changes, every check, what's
