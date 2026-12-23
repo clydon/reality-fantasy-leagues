@@ -127,9 +127,6 @@ export const api = {
   // begun on the desk in that person's History and answers where to go back to (their desk page, or null for the front
   // door; docs/PLAN-desk-parity.md part 1b).
   stopImpersonating: () => localFetch<{ back: string | null }>("/api/desk/acting", { method: "DELETE" }),
-  // Settings › Test couch's switches: Act as them on the desk's route, logged in their History, its return going home.
-  actAsTestPlayer: (userId: string) =>
-    localFetch<{ go: string }>(`/api/desk/people/${encodeURIComponent(userId)}/act`, { method: "POST", body: JSON.stringify({ from: "test-couch" }) }),
   leagueState: (leagueId: string) =>
     localFetch<LeagueStateResponse>(`/api/leagues/${leagueId}/state`),
   // Linked leagues (league-groups.ts): one shared chat and reveal for the same friends' leagues.

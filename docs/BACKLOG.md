@@ -4466,9 +4466,9 @@ and 2 hours before its lock, with a unit test on the job's due list. [M · notif
 regression harness's "wiki validate". Delete them (check `roles` first), along with the `wikiReview` notification type
 (moments.js:35). Done when rulebook-golden and the unit suite pass unchanged. The wiki tables go with step C (45). [M · cleanup]
 
-**36. Remove the test couch's backend.** Nothing has reached it since 2026-10-31: /api/test-couch, test-couch.ts,
-test-players.ts, the engine lab's "your test couch", the desk's test-couch marks and Act as's `from: "test-couch"`. Keep
-src/lib/game/shadow.ts. Drop the tables later, in a deploy of their own, after a backup. [M · cleanup]
+**36. Remove the test couch's backend.** Nothing has reached it since 2026-10-31. Its route and test-couch.ts went on 2026-12-23 (branch
+clean-up). Left, to come out together: test-players.ts, the engine lab's "your test couch", the desk's test-couch marks and Act as's
+`from: "test-couch"`; then the two tables, in a deploy of their own, after a backup. Keep src/lib/game/shadow.ts. [S · cleanup]
 
 ### Docs and tooling
 
