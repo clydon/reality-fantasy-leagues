@@ -413,7 +413,10 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   }, [widen, scrollUnder]);
   // No clock of yours on the game yet: Watch from, held (BACKLOG 306, the user's answer 3: a game that's on too, the first time in).
   // A game that hasn't begun has nothing to hold.
-  const clock: GameClock | null = kept ?? (game?.status === "pre" ? live() : null);
+  // Until ESPN's first answer a game reads as one to come, whatever it is: with its score held, nothing of it's drawn till then. Taken as to come,
+  // its whole chat stood there, to the last word, until the answer came and Watch from took its place (2026-12-23).
+  const unsure = !!game && !kept && hidden && game.asOf == null;
+  const clock: GameClock | null = kept ?? (game?.status === "pre" && !unsure ? live() : null);
   // The same games for the door's cards (the chips' list: every game of yours this game counts in, the calls aside).
   const matchupGames = model.games.filter((g) => g.you.playing && g.kind !== "call" && g.kind !== "rivalry").map((g) => ({ leagueId: g.leagueId, seasonId: g.seasonId, episode: g.episode, pick: g.you.pick, named: g.named, counted: g.counted ?? null, matchup: g }));
   // The score held for you here (hidden, or watching it as if live): Go live and Skip to the end ask first.
@@ -612,7 +615,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
   const over = game.final || game.status === "post";
   // The header's two words (where the game is, what your clock is doing): one rule in watch-header.ts. Nothing said until ESPN's first
   // answer is in (a game on would read "Starts soon" for a moment); before the start, the start in the sport's word, never "Live".
-  const { where, state: stateWord } = headerWords({
+  const words = headerWords({
     league,
     clock,
     awayMs: away ? away.ms : null,
@@ -625,6 +628,7 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
     here,
     behindMs,
   });
+  const { where, state: stateWord } = unsure ? { where: "", state: "" } : words;
   const reg = game.sport.periods.regulation;
   const sportId = league.split("/")[0];
   const baseball = sportId === "baseball";
@@ -1001,7 +1005,12 @@ function LiveGameView({ league, event, goLive: openLive = false, onClose }: { le
         data-live-top
         className={overviewOn ? "relative min-h-0 pt-1.5" : "relative mt-2 min-h-0 flex-1 overflow-y-auto pb-3"}
       >
-        {!clock ? (
+        {unsure ? (
+          // Said once it's taken a moment: most answers are in before it would be read.
+          <p data-sport-unsure role="status" className="mx-4 mt-24 animate-[mid-fade_.2s_.7s_both] text-center text-detail text-muted-foreground">
+            {game.failures > 0 ? <>The game isn&rsquo;t answering yet. Trying again</> : <>Getting the game&hellip;</>}
+          </p>
+        ) : !clock ? (
           // Watch from (BACKLOG 306, round 2: "just give them the time picker up front and set to start-of-game by default"): the game
           // clock, set to the start, and one button; Go live or Skip to the end under it. Nothing of the game shown until you start.
           <WatchFrom
