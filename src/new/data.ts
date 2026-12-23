@@ -39,7 +39,7 @@ import type { CouchHub } from "@/lib/server/couch-hub";
 import type { ResultsDue } from "@/lib/game/results-due";
 import type { CouchInvite, CouchSeason, JoinGame, JoinOptions, LeaveCouch } from "@/lib/server/couch-joins";
 import type { SportsOn } from "@/lib/sports/game-title";
-import type { CatchUpMany, CatchUpReveal, PaceNight } from "@/lib/server/season-episodes";
+import type { CatchUpMany, CatchUpReveal } from "@/lib/server/season-episodes";
 import type { ListingHit } from "@/lib/game/listing";
 import type { AddedShow } from "@/lib/server/add-show";
 import type { KeepUp } from "@/lib/server/keep-up";

@@ -78,6 +78,20 @@ greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the 
 parts (2026-12-21, tonight-motion): the story is with the main session and the user.** On release: Survivor 51's Goes by for Danny Kilby and
 Thien An Nguyen on the desk. [M · redesign]
 
+**700 to 709. The whole app walked as two people: what it left** (2026-12-23; [PERSONA-PASS.md](PERSONA-PASS.md) has the ranked list, the scores and the proof). Create a game's own list is
+[create-a-game-verdict.md](design-round/create-a-game-verdict.md), with the Games session.
+- **700. The yellow button for somebody who hasn't watched yet.** On Tonight with own-pace games the biggest button is Reveal; on their games' pages it's "I've watched Ep 8 · Reveal". "Watch Episode 8" leads, as it does on a show with fewer games; the reveal comes after. One decision for both. [M · design]
+- **701. The reveal: "Your night"** after the recap, a line a game (place, moved, points) led by one sentence. With it: Bingo's slide when nobody has a line (an empty board), the fantasy slide's last row cut at 844, the finale telling each game twice, "Your 4th went home" for good news. [M · design]
+- **702. The watch along's field, show and sport:** one line on how you're doing where the dashes are; what each pick is, in words; the controller opening Make a game where people look for their games; "On nobody's square · 7–7" without its quarter. After the talk's redraw. [L · design]
+- **703. A sport's game on one matchup, its page:** two team buttons on top, everyone's picks, no "Your season", "Game 1" or "Before each of their games"; the matchup's own team names as buttons before kickoff. [M · design]
+- **704. A show's Chat fills itself:** what happened each episode, and one thing to answer, where there are only "revealed" lines. [M · design]
+- **705. Placing bets, and replacing somebody:** one question at a time with the amount beside the faces, and Place this bet; "Jelly went home. Pick someone new" with the free people under it, each with a number. The ticket's first box comes ticked with no pick made. [M · design]
+- **706. Home's first line,** if today's Home stays: what you owe or "Nothing to do", and each place with how it moved; "and 7 more games" opening those; "771 back" said to be Couch points. [M]
+- **707. The numbers beside the choice:** votes against and who's left for each rival in a survival pool; your record on a question beside it; points or episodes on a draft's faces; "could reach 46" on Outlast's first tab; Season predictions saying who has the best chance. [M]
+- **708. An hour or two each:** the TV guide's week as a list; Join on the bell's item; seeds and the cut line in Standings, "Scores hidden" only when some are; "What happened" under an episode's title and who voted for whom; a person's two sentences first; a running back's whole line. [S each]
+- **709. Small, seen and left:** a bingo square cut at its quote ("Someone says “this is a game"); "1 team is short" without whose; "NFL Week 16 · 21 games" (a week has 16); the cast's filters adding to 24 of 22, under an empty bar; Trophy shelf's "3 seasons played" for three games of one season
+  (`seasonsOf`); the write-up telling who recruited a Traitor while the points hold it back; the couch's first screen for somebody alone in an older hand. `check-reveal-asks.js` still fails (681). [S]
+
 **681. Release 4.1's checks: what they noticed and left** (2026-12-23; docs/RELEASE-4.1.md). None held it:
 - **A finished season you only watch** still asks "Seen Ep 3? Yes / Not yet" on Tonight, with no "Watch Episode 3" or "I've seen up to…" (Yes offers it). [S]
 - **Channels: Show scores on a league's line** fills one game at a time (six in 1.2 s), each saved before the next shows (`scores.ts showScores`; a week's Show does it too). [S]

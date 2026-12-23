@@ -45,6 +45,7 @@ The gameplay explorer's own steps run alongside, when a step above needs them (t
 
 | Plan | Status | What's next |
 |---|---|---|
+| [PERSONA-PASS.md](PERSONA-PASS.md) | The whole app walked as Grandma and the data lover, scored and ranked (2026-12-23); its small fixes, and the own-pace reveal's full night, are on branch `persona-pass`, not released | The user's order for the list: 700 to 709 in BACKLOG, first the yellow button for somebody who hasn't watched yet |
 | [PLAN-game-types.md](PLAN-game-types.md) | Lanes 1 to 5 built on `redesign` (2026-12-21, lane 5's end cuts release 1); lane 6 (sports) on its branch; the grid https://claude.ai/artifact/Dmy16PfBUqTyrGPPx4U7bd | The gallery pass and short games (BACKLOG 614) on `redesign`; lane 6's remaining parts |
 | [design-round/redesign-map.md](design-round/redesign-map.md) | The general redesign (the user, 2026-12-18): the map of today done 2026-12-19, nothing designed yet | Piece 1, the sports game you tap, then the other five pieces in the map's order; each a design round (DESIGN-PROCESS.md) and a pause |
 | [PLAN-speed.md](PLAN-speed.md) | Steps 1 and 2 live (release 2.1); steps 3 to 8 built and proven with release 3 merged in, on branch `speed` (2026-12-22): the release after release 3 | Home, Tonight and Games well under 2 seconds on the live server: connections kept open, pages kept on the phone, less work a read, fewer waves. |
