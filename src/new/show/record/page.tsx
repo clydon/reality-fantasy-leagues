@@ -1,17 +1,18 @@
 "use client";
 
 // A show's Episodes tab (docs/PLAN-episodes-tab.md; the design: docs/design-round/episodes-round2.md, section 8): one episode at a time,
-// the one its header is on. Who left, at the size of the news; who won, in lower thirds; your team, then everyone, each with their night on
-// their face; how they voted; then what else the night holds (foot.tsx). An episode you haven't seen says when it's on, or how to reveal it,
-// and nothing else. A sport keeps its own tab (episodes.tsx).
-import { useCallback, useEffect, useMemo, useState } from "react";
+// the one its header is on, a swipe either way from the next (ui/swipe-pages.tsx, beside.tsx). Who left, at the size of the news; who won, in
+// lower thirds; your team, then everyone, each with their night on their face; how they voted; then what else the night holds (foot.tsx). An
+// episode you haven't seen says when it's on, or how to reveal it, and nothing else. A sport keeps its own tab (episodes.tsx).
+import { createContext, memo, useCallback, useContext, useDeferredValue, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Plus } from "lucide-react";
 import { m } from "@/components/motion";
 import { Clock, Eye, Tv } from "lucide-react";
 import { called } from "@/lib/game/cast-name.js";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
 import { airedAt, dayDiff, lockTime } from "../../clock";
-import { useAfterResults, useEpisodeShapes, useFill, useResultFixes, useResultsRecord, useSeasonStats, type FixView, type OpinionView } from "../../data";
+import { useAfterResults, useEpisodeShapes, useFill, useSeasonStats, type FixesRead, type FixView, type OpinionView } from "../../data";
 import { midLine, useFinalLine } from "../../final-words";
 import { knownMark } from "../../couch/where";
 import { useNav } from "../../nav";
@@ -21,11 +22,13 @@ import { useTuningIn } from "../../tune-in";
 import { useNow } from "../../ui/bars";
 import { useShown } from "../../ui/loaded";
 import { Btn } from "../../ui/parts";
+import { OnlyOnScreen, SwipePages, useOnScreen } from "../../ui/swipe-pages";
 import { openEpisodeAsk } from "../episode-ask";
 import { useGameDrill } from "../game-sheets";
 import { EpisodesComing } from "../getting-ready";
 import { paceReveal, usePaceReveal } from "../pace-plate";
 import { RecapsCard } from "../recaps";
+import { latestSeen } from "../night";
 import { useOpenReveal } from "../reveal";
 import { WatchedSheet } from "../reveal-ask";
 import { rowReveal } from "../reveal-route";
@@ -36,10 +39,11 @@ import { useOpenWatch } from "../watch-along";
 import { Foot } from "./foot";
 import { useEpisodeOn } from "./header";
 import { useArrival, useHeldOrder, useLanding } from "./landing";
-import { ended, isOutcome, isVote, nightOf, partsOf, together, wonWord, worthOf, type Moment } from "./moments";
+import { ended, isOutcome, isVote, nightOf, partsOf, together, wonWord, worthOf, type Moment, type ResultsRecord } from "./moments";
 import { FaceCard, Line, Num, Plate, Third, VoteBoard, type Ctx } from "./pieces";
 import { AddHost } from "./add-sheet";
 import { useFirstReads } from "./ahead";
+import { Neighbours, overPages, turning, UnderTheFold, useBeside, WholePage } from "./beside";
 import { newsOf } from "./fixes";
 import { LowerThird, useFixing, useLookedFixes } from "./fixing";
 import { MomentSheet } from "./moment-sheet";
@@ -49,14 +53,109 @@ import { StillIn } from "./still-in";
 
 export function ShowEpisodes({ seasonId, show }: { seasonId: string; show: ShowData }) {
   const lab = useTonightLab(show);
-  const [n] = useEpisodeOn(seasonId, show, lab);
-  useFirstReads(seasonId, show, n);
-  const row = show.episodes?.episodes.find((e) => e.number === n) ?? null;
+  const [n, pick, last] = useEpisodeOn(seasonId, show, lab);
+  const mark = lab?.mark ?? latestSeen(show) ?? 0;
+  const rows = show.episodes?.episodes;
+  const rowOf = (k: number) => rows?.find((e) => e.number === k) ?? null;
+  // Seen: with results, or (a show nobody plays) aired and watched with none in yet.
+  const seen = (k: number) => {
+    const row = rowOf(k);
+    return row?.status === "seen" || (row?.status === "aired" && !!row.watched) || k <= mark;
+  };
+  const season = useSeason(seasonId, show, n, seen(n));
+  const beside = useBeside({ seasonId, couchId: show.couch?.id ?? null, n, last, mark, seen, record: !!season.rec, on: useShown() && !!lab });
+  useArrowKeys(n);
+  // Add goes with the episode it was opened on; Fix stays on from one to the next, and goes with the tab.
+  const { closeAdd, setOn } = useFixing();
+  useEffect(() => closeAdd, [n, closeAdd]);
+  useEffect(() => () => setOn(false), [setOn]);
+  const [fixed, setFixed] = useState<HTMLElement | null>(null);
   // The episodes or your games didn't come back: said, with a way on, never a wait for something that isn't coming.
   if (!lab) return show.stuck ? <Failed retry={async () => show.retry()} /> : <Held />;
-  // Seen: with results, or (a show nobody plays) aired and watched with none in yet.
-  const seen = row?.status === "seen" || (row?.status === "aired" && !!row.watched) || n <= lab.mark;
-  return seen ? <SeenEpisode key={n} seasonId={seasonId} show={show} n={n} row={row} lab={lab} /> : <NotSeen key={n} seasonId={seasonId} show={show} n={n} row={row} lab={lab} />;
+  return (
+    <Fixed.Provider value={fixed}>
+      <SwipePages
+        ref={turning}
+        count={last}
+        index={n - 1}
+        onIndex={(i) => {
+          beside.turned(i + 1);
+          pick(i + 1);
+        }}
+        drawn={(i) => beside.drawn(i + 1)}
+        onWant={(i) => beside.want(i + 1)}
+        onTurning={(i) => beside.toward(i + 1)}
+        over={overPages}
+        still={!beside.slides}
+        page={(i) => (
+          <WholePage value={beside.whole(i + 1)}>
+            {/* (Another page once it's seen: opened, not drawn beside, whichever this one was.) */}
+            <EpisodePage key={seen(i + 1) ? "seen" : "not"} seen={seen(i + 1)} seasonId={seasonId} show={show} n={i + 1} last={last} row={rowOf(i + 1)} lab={lab} season={season} />
+          </WholePage>
+        )}
+      />
+      <div ref={setFixed} />
+      <Said n={n} title={(n <= lab.mark && lab.titles[n]) || null} />
+    </Fixed.Provider>
+  );
+}
+
+/** What's fixed to the screen stands outside the pages, which move. */
+const Fixed = createContext<HTMLElement | null>(null);
+function FixedToScreen({ children }: { children: ReactNode }) {
+  const place = useContext(Fixed);
+  return place && createPortal(children, place);
+}
+
+/** What every episode's page is drawn from, read once for all that are drawn. */
+interface Season {
+  rec: ResultsRecord | null;
+  /** The results didn't come back; and asking for them again. */
+  failed: boolean;
+  again: () => Promise<unknown>;
+  turns: { from: number; label: string | null }[];
+  /** Something's been counted: a person has a page under Castaways. */
+  counted: boolean;
+  fix: FixesRead | null;
+  fixes: FixView[];
+}
+function useSeason(seasonId: string, show: ShowData, n: number, seen: boolean): Season {
+  const { rec, fixes } = useFirstReads(seasonId, show, n, seen);
+  const stats = useSeasonStats(seasonId, show.couch?.id ?? null).data;
+  // A settled fix has changed the record (and every game's screens): read again as one lands, its word a beat after its numbers.
+  const refresh = useAfterResults();
+  const { refetch } = rec;
+  const said = useLanding(fixes.data?.fixes, useCallback(() => refetch({ cancelRefetch: false }), [refetch]), refresh);
+  const [data, failed, fix] = [rec.data ?? null, !!rec.error && !rec.data, fixes.data ?? null];
+  return useMemo(() => ({ rec: data, failed, again: refetch, turns: stats?.turns ?? [], counted: !!stats?.through, fix, fixes: said }), [data, failed, refetch, stats, fix, said]);
+}
+
+/** The arrow keys turn the page on a computer, one for each press: not in a box being typed in, on something with arrows of its own, or under
+ *  anything over the page. */
+function useArrowKeys(n: number) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const by = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (!by || e.repeat || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if ((e.target as Element).closest?.("input, textarea, select, [contenteditable], [role=dialog], [role=tablist], [role=radiogroup], [role=slider]")) return;
+      if (document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest("[data-swipe-pages], .nd-showbar") == null) return;
+      e.preventDefault();
+      turning.current?.go(n - 1 + by, true);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [n]);
+}
+
+/** The episode it has turned to, for whoever hears the page. */
+function Said({ n, title }: { n: number; title: string | null }) {
+  const [was, setWas] = useState({ n, turned: false });
+  if (was.n !== n) setWas({ n, turned: true });
+  return (
+    <p aria-live="polite" data-said className="sr-only">
+      {was.turned && `Episode ${n}${title ? `: ${title}` : ""}`}
+    </p>
+  );
 }
 
 function Failed({ retry }: { retry: () => Promise<unknown> }) {
@@ -73,33 +172,48 @@ function Failed({ retry }: { retry: () => Promise<unknown> }) {
 
 // ---------- an episode you've seen ----------
 
-function SeenEpisode({ seasonId, show, n, row, lab: { mark, short } }: { seasonId: string; show: ShowData; n: number; row: EpisodeRow | null; lab: Lab }) {
-  const couchId = show.couch?.id ?? null;
-  const rec = useResultsRecord(seasonId, couchId);
-  const shapes = useEpisodeShapes(seasonId, n);
-  const stats = useSeasonStats(seasonId, couchId);
-  // A settled fix has changed the record (and every game's screens): read again as one lands, its word a beat after its numbers.
-  const fixes = useResultFixes(seasonId, couchId, !show.readOnly);
-  const refresh = useAfterResults();
-  const { refetch } = rec;
-  const said = useLanding(fixes.data?.fixes, useCallback(() => refetch({ cancelRefetch: false }), [refetch]), refresh);
-  const turn = stats.data?.turns.find((t) => t.from === n)?.label ?? null;
-  const e: EpisodeRow = row ?? { number: n, airAt: null, status: "seen", stage: null };
-  if ((rec.error && !rec.data) || (shapes.error && !shapes.data)) return <Failed retry={() => Promise.all([rec.refetch(), shapes.refetch()])} />;
-  if (!rec.data || !shapes.data) return <Held />;
-  const ctx: Ctx = { seasonId, couchId, show, rec: rec.data, facts: rec.data.facts, sc: shapes.data, ep: n, night: rec.data.game?.nights[n] ?? null, call: (name) => short[name] ?? called(name), play: false, fixes: said, fix: fixes.data ?? null };
-  return <Record ctx={ctx} e={e} turn={turn} mark={mark} />;
+interface PageProps {
+  seasonId: string;
+  show: ShowData;
+  n: number;
+  /** The last episode with a page. */
+  last: number;
+  row: EpisodeRow | null;
+  lab: Lab;
+  season: Season;
+  /** Drawn beside another page, not opened: it's still, follows no link, and asks for what's under it once you're on your way there. */
+  beside: boolean;
+}
+/** An episode's page keeps what it was drawn as when it changes places: going on screen, or off, draws nothing in it again. What changes meanwhile (a
+ *  fix landing, the show read again) is drawn on the page you're looking at first, and on one beside it when the phone has a moment. */
+function EpisodePage({ seen, ...now }: Omit<PageProps, "beside"> & { seen: boolean }) {
+  const here = useOnScreen();
+  const [beside] = useState(!here);
+  const later = useDeferredValue(now);
+  const page = here ? now : later;
+  return seen ? <SeenEpisode {...page} beside={beside} /> : <NotSeen {...page} beside={beside} />;
 }
 
-function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: string | null; mark: number }) {
+const SeenEpisode = memo(function SeenEpisode({ seasonId, show, n, last, row, lab: { mark, short }, season, beside }: PageProps) {
+  // (Asked for by the tab, for the one on screen, or beside.tsx, for the next.)
+  const shapes = useEpisodeShapes(seasonId, n, false);
+  const { rec } = season;
+  const e: EpisodeRow = row ?? { number: n, airAt: null, status: "seen", stage: null };
+  if (season.failed || (shapes.error && !shapes.data)) return <Failed retry={() => Promise.all([season.again(), shapes.refetch()])} />;
+  if (!rec || !shapes.data) return <Held />;
+  const ctx: Ctx = { seasonId, couchId: show.couch?.id ?? null, show, rec, facts: rec.facts, sc: shapes.data, ep: n, night: rec.game?.nights[n] ?? null, call: (name) => short[name] ?? called(name), play: false, fixes: season.fixes, fix: season.fix };
+  return <Record ctx={ctx} e={e} turn={season.turns.find((t) => t.from === n)?.label ?? null} mark={mark} last={last} beside={beside} />;
+});
+
+function Record({ ctx: read0, e, turn, mark, last, beside }: { ctx: Ctx; e: EpisodeRow; turn: string | null; mark: number; last: number; beside: boolean }) {
   const { show, sc, facts, night, ep } = read0;
   const ro = !!show.readOnly;
   // A link may name someone (?who=: a castaway's story, a stat's night), a question (?asked=) or open Add (?add=1: "When did Drew go home?").
-  const link = useLinkAsk(ep);
+  const link = useLinkAsk(ep, beside);
   const nav = useNav();
   // Its parts arrive once, the first time it's news to you; never under a sheet or the Tune in, where nobody would see it.
   const tuning = useTuningIn(read0.seasonId);
-  const arrival = useArrival({ seasonId: read0.seasonId, ep, mark, early: e.stage === "early", off: ro || !!link || tuning });
+  const arrival = useArrival({ seasonId: read0.seasonId, ep, mark, early: e.stage === "early", off: ro || !!link || tuning || beside });
   const ctx: Ctx = { ...read0, play: arrival.play };
   const read = useMemo(() => {
     const parts = partsOf(facts, ep, sc, night, turn);
@@ -115,14 +229,10 @@ function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: 
   const others = useHeldOrder(read.others);
   const [moment, setMoment] = useState<{ mo: Moment; who?: string; asked?: OpinionView } | null>(null);
   const [person, setPerson] = useState<string | null>(() => (link?.who && !link.add ? ([...sc.cast, ...sc.gone].find((c) => c.name === link.who)?.name ?? null) : null));
-  const { openAdd, closeAdd, setOn } = useFixing();
+  const openAdd = useFixing((s) => s.openAdd);
   const [changes, setChanges] = useState(false);
   useEffect(() => {
     if (link?.add && !ro) openAdd(link.who ? `${read0.call(link.who)} ` : "");
-    return () => {
-      closeAdd();
-      setOn(false);
-    };
     // The link is followed once, as the episode opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -153,12 +263,7 @@ function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: 
     const mo = about(linkedAsk);
     if (mo) setMoment({ mo, who: linkedAsk.name, asked: linkedAsk.who.you && !linkedAsk.answer ? linkedAsk : undefined });
   }
-  // Its fixes are on this page: Tonight has no need to say them (tonight/fixed-line.tsx).
-  const [, looked] = useLookedFixes();
   const settled = ctx.fixes.filter((f) => f.ep === ep && f.state === "fixed").map((f) => f.id).join();
-  useEffect(() => {
-    if (settled) looked(settled.split(","));
-  }, [settled, looked]);
   // A fix opens on its moment; one whose moment is gone, in the episode's changes.
   const openFix = (f: FixView) => {
     const mo = moments.find((x) => newsOf(ctx.fixes, x)?.id === f.id);
@@ -169,6 +274,8 @@ function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: 
   const partOf = (m: Moment) => wonWord(m, parts.find((p) => p.id === m.part)!, sc);
   const board = "grid grid-cols-3 gap-1.5";
   const card = (name: string, i: number) => <FaceCard key={name} i={i} name={name} night={read.nightBy(name)} ctx={ctx} onOpen={() => setPerson(name)} />;
+  // Two rows of faces are as far down as any phone's first screen goes: the rest is drawn after it, where the page was drawn beside another.
+  const top = Math.max(0, 6 - yours.length);
   const roGame = ro ? show.play?.find((g) => g.leagueId === show.readOnly!.leagueId) : undefined;
   const coming = filling?.status === "going" && filling.steps.some((s) => s.key === "episodes") ? <EpisodesComing f={filling} /> : !ro ? <RecapsCard seasonId={ctx.seasonId} show={show} eps={show.episodes} /> : null;
   return (
@@ -224,14 +331,19 @@ function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: 
             </>
           )}
           <h2 className={`type-section mb-3 ${read.yours.length ? "mt-7" : ""}`}>{read.yours.length ? "Everyone else" : "Everyone"}</h2>
-          <div className={board}>{others.map(card)}</div>
+          <div className={board}>
+            {others.slice(0, top).map(card)}
+            <UnderTheFold>{others.slice(top).map((name, i) => card(name, i + top))}</UnderTheFold>
+          </div>
         </section>
       )}
       {votes.length > 0 && (
-        <section className="px-4 pt-8">
-          <h2 className="type-section mb-3">The vote</h2>
-          <VoteBoard moments={votes} ctx={ctx} onOpen={open} />
-        </section>
+        <UnderTheFold>
+          <section className="px-4 pt-8">
+            <h2 className="type-section mb-3">The vote</h2>
+            <VoteBoard moments={votes} ctx={ctx} onOpen={open} />
+          </section>
+        </UnderTheFold>
       )}
       {!moments.length && (
         <div data-record-empty className="px-4 pt-8">
@@ -243,53 +355,72 @@ function Record({ ctx: read0, e, turn, mark }: { ctx: Ctx; e: EpisodeRow; turn: 
           )}
         </div>
       )}
-      <div className="pt-8">
-        {!ro && moments.length > 0 && (
-          <div className="px-4 pb-3">
-            <button type="button" data-add-moment onClick={() => openAdd()} className="nd-press type-button flex h-[52px] w-full items-center justify-center gap-2 rounded-[3px] border border-edge bg-card">
-              <Plus className="size-5" aria-hidden />
-              Add something missing
-            </button>
-          </div>
-        )}
-        <Foot ctx={ctx} e={e} changes={changes} setChanges={setChanges} />
-      </div>
-      {!!moments.length && shown && coming}
+      <UnderTheFold>
+        <div className="pt-8">
+          {!ro && moments.length > 0 && (
+            <div className="px-4 pb-3">
+              <button type="button" data-add-moment onClick={() => openAdd()} className="nd-press type-button flex h-[52px] w-full items-center justify-center gap-2 rounded-[3px] border border-edge bg-card">
+                <Plus className="size-5" aria-hidden />
+                Add something missing
+              </button>
+            </div>
+          )}
+          <Foot ctx={ctx} e={e} changes={changes} setChanges={setChanges} last={last} beside={beside} />
+        </div>
+        {!!moments.length && shown && coming}
+      </UnderTheFold>
       {/* Room under the last row for the lower third. */}
       {!ro && <div aria-hidden className="h-[76px]" />}
-      {!ro && <LowerThird ctx={ctx} asked={asked} onAnswer={(o) => setMoment({ mo: about(o)!, who: o.name, asked: o })} onOpen={openFix} />}
-      {!ro && <AddHost ctx={ctx} />}
-      {moment ? (
-        <MomentSheet
-          ctx={ctx}
-          moment={moment.mo}
-          who={moment.who}
-          asked={moment.asked}
-          onBack={moment.who && person ? () => setMoment(null) : undefined}
-          onNight={(name) => {
-            setMoment(null);
-            setPerson(name);
-          }}
-          onClose={() => {
-            setMoment(null);
-            setPerson(null);
-          }}
-        />
-      ) : (
-        person && (
-          <NightSheet
+      <OnlyOnScreen>
+        {!ro && <Looked settled={settled} landed={beside ? arrival.landed : undefined} />}
+        {!ro && (
+          <FixedToScreen>
+            <LowerThird ctx={ctx} asked={asked} onAnswer={(o) => setMoment({ mo: about(o)!, who: o.name, asked: o })} onOpen={openFix} />
+          </FixedToScreen>
+        )}
+        {!ro && <AddHost ctx={ctx} />}
+        {moment ? (
+          <MomentSheet
             ctx={ctx}
-            name={person}
-            night={read.nightBy(person)}
-            onMoment={(mo) => setMoment({ mo, who: person })}
-            // Their own page under Castaways: the sheet goes with this one, and Back comes to the night's page.
-            onSeason={() => nav.push(paths.person(ctx.seasonId, person))}
-            onClose={() => setPerson(null)}
+            moment={moment.mo}
+            who={moment.who}
+            asked={moment.asked}
+            onBack={moment.who && person ? () => setMoment(null) : undefined}
+            onNight={(name) => {
+              setMoment(null);
+              setPerson(name);
+            }}
+            onClose={() => {
+              setMoment(null);
+              setPerson(null);
+            }}
           />
-        )
-      )}
+        ) : (
+          person && (
+            <NightSheet
+              ctx={ctx}
+              name={person}
+              night={read.nightBy(person)}
+              onMoment={(mo) => setMoment({ mo, who: person })}
+              // Their own page under Castaways: the sheet goes with this one, and Back comes to the night's page.
+              onSeason={() => nav.push(paths.person(ctx.seasonId, person))}
+              onClose={() => setPerson(null)}
+            />
+          )
+        )}
+      </OnlyOnScreen>
     </m.div>
   );
+}
+
+/** What being on screen settles: its fixes are on this page, so Tonight has no need to say them (tonight/fixed-line.tsx); and it's news no more. */
+function Looked({ settled, landed }: { settled: string; landed?: () => void }) {
+  const [, looked] = useLookedFixes();
+  useEffect(() => {
+    if (settled) looked(settled.split(","));
+  }, [settled, looked]);
+  useEffect(() => landed?.(), [landed]);
+  return null;
 }
 
 // ---------- one you haven't ----------
@@ -312,13 +443,12 @@ function progressLine(show: ShowData): string | null {
 
 /** Past your mark: what may be said of it, and the one thing to do; then who's still in it, as far as you've seen. Never what happened, or a
  *  title (one can give it away). */
-function NotSeen({ seasonId, show, n, row, lab }: { seasonId: string; show: ShowData; n: number; row: EpisodeRow | null; lab: Lab }) {
+const NotSeen = memo(function NotSeen({ seasonId, show, n, last: ends, row, lab, season: { counted } }: PageProps) {
   const { mark } = lab;
   const now = useNow(false);
   const nav = useNav();
   // Someone's own page under Castaways, all of it on the phone already; before anything's counted, who they are (as Castaways' own faces do).
   const drill = useGameDrill(show);
-  const counted = !!useSeasonStats(seasonId, show.couch?.id ?? null).data?.through;
   const openReveal = useOpenReveal();
   const openWatch = useOpenWatch();
   const pace = paceReveal(show);
@@ -383,10 +513,13 @@ function NotSeen({ seasonId, show, n, row, lab }: { seasonId: string; show: Show
       {asking && <WatchedSheet open onOpenChange={(o) => !o && setAsking(null)} show={show} seasonId={seasonId} n={asking.n} play={asking.play} onReveal={() => openReveal(asking.n)} />}
     </div>
     {faces && <StillIn show={show} lab={lab} open={(name) => (counted ? nav.open(paths.person(seasonId, name)) : drill.open({ kind: "cast", name }))} />}
+    <div className="pt-6">
+      <Neighbours n={n} last={ends} />
+    </div>
     {drill.sheets}
     </>
   );
-}
+});
 /** "In 3 days", "Tomorrow", "In 9 hours", "In 40 minutes": how long until it's on. */
 const soon = (at: number, now: number) => {
   const d = dayDiff(at, now);

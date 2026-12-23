@@ -10,6 +10,7 @@ import { Btn, CaptionPlate } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
 import { useWakeLock } from "../ui/keep-awake";
+import { useOnScreen } from "../ui/swipe-pages";
 
 // Fill in what happened (episode-recaps.ts, db/migrations/0143) on a show's Episodes tab: when episodes you've seen only say when
 // they aired, one card asks ChatGPT what happened in each (our bot, else copy and paste the same prompt). The recaps are the
@@ -31,7 +32,9 @@ export function RecapsCard({ seasonId, show, eps }: { seasonId: string; show: Sh
   const blank = eps ? eps.episodes.filter((e) => e.status === "aired" && e.watched && !e.summary).map((e) => e.number) : [];
   // A show made a game (not a sport) may have results to look up; the server says whether it's ours to (nobody plays it).
   const game = show.ready && show.header?.show.kind !== "sport";
-  const state = useRecaps(seasonId, blank.length > 0 || game);
+  // On an episode's page drawn beside the one on screen it only looks as it does there: that one's asks, and says when it's done.
+  const here = useOnScreen();
+  const state = useRecaps(seasonId, here && (blank.length > 0 || game));
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [paste, setPaste] = useState(false);
@@ -45,30 +48,30 @@ export function RecapsCard({ seasonId, show, eps }: { seasonId: string; show: Sh
   const was = useRef(asking);
   // The recaps' ask finished: read the episodes again, and say how it went.
   useEffect(() => {
-    if (was.current && !asking) {
+    if (here && was.current && !asking) {
       qc.invalidateQueries({ queryKey: ["new-design", "episodes", seasonId] });
       if (state.data?.message) toast.quiet(state.data.message);
       else toast("Filled in what happened");
     }
     was.current = asking;
-  }, [asking, qc, seasonId, state.data?.message]);
+  }, [here, asking, qc, seasonId, state.data?.message]);
   // An episode's results came in: the stats, the episodes and the Episodes tab's record read again; the last one says so.
   const doneCount = done.length;
   const wasDone = useRef<number | null>(null);
   const stillGoing = going.length;
   useEffect(() => {
-    if (wasDone.current !== null && doneCount > wasDone.current) {
+    if (here && wasDone.current !== null && doneCount > wasDone.current) {
       qc.invalidateQueries({ queryKey: ["new-design", "episodes", seasonId] });
       qc.invalidateQueries({ queryKey: ["new-design", "stats", seasonId] });
       qc.invalidateQueries({ queryKey: ["new-design", "record", seasonId] });
       if (!stillGoing) toast("Every episode's results are in");
     }
     if (state.data) wasDone.current = doneCount;
-  }, [doneCount, stillGoing, qc, seasonId, state.data]);
+  }, [here, doneCount, stillGoing, qc, seasonId, state.data]);
 
   const resultsToAsk = missing.length + failed.length;
   const busyNow = asking || going.length > 0;
-  useWakeLock(busy || busyNow);
+  useWakeLock(here && (busy || busyNow));
   if (!blank.length && !busyNow && !resultsToAsk) return null;
   const w = show.words;
   const ep = w.episode.toLowerCase();

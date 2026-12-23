@@ -3,7 +3,7 @@
 // Under an episode's page: what else today's episode page held, a row each (docs/PLAN-episodes-tab.md, part 0). What happened in words, your
 // games that night, the couch's GIFs and talk, the waiver week it opened, its corrections, and the reveal again. A row with nothing in it
 // isn't there.
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from "react";
 import { ChevronRight, FileText, Gamepad2, History, MessageCircle, Play, RotateCcw, Smile } from "lucide-react";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
 import { useCouchMoments, useEpisodeResults, useSeasonWaivers, useShowChange } from "../../data";
@@ -11,6 +11,7 @@ import { NavLink } from "../../nav";
 import { paths } from "../../routes";
 import { useShown } from "../../ui/loaded";
 import { Sheet } from "../../ui/sheet";
+import { useOnScreen } from "../../ui/swipe-pages";
 import { BingoResults } from "../bingo";
 import { CallResults } from "../calls";
 import { CouchMomentsCard } from "../couch-moments";
@@ -23,6 +24,7 @@ import { useOpenReveal } from "../reveal";
 import { ShowChangeCard } from "../show-change";
 import { CallsOn, useCallsBefore } from "../show-calls";
 import { CorrectionPlate, CorrectionsPlate } from "../something-wrong";
+import { Neighbours } from "./beside";
 import { fixedBy } from "./fixes";
 import { Stands } from "./moment-sheet";
 import type { Ctx } from "./pieces";
@@ -50,14 +52,36 @@ function RowInside({ icon: Icon, small, end, children }: { icon: typeof Play; sm
   );
 }
 
-type FootProps = { ctx: Ctx; e: EpisodeRow; /** Its changes are open. */ changes: boolean; setChanges: (open: boolean) => void };
+type FootProps = { ctx: Ctx; e: EpisodeRow; /** Its changes are open. */ changes: boolean; setChanges: (open: boolean) => void; /** The last episode with a page. */ last: number; /** Its page was drawn beside another (page.tsx). */ beside: boolean };
 /** Under the episode, and read after it: its place is held until all of it is in, so a row never moves under a thumb. */
 export function Foot(props: FootProps) {
-  return useShown() ? <FootRows {...props} /> : <FootHeld />;
+  const { place, reached } = useReached(props.beside, props.changes);
+  return useShown() && reached ? <FootRows {...props} /> : <FootHeld ref={place} />;
 }
-function FootHeld() {
+/** A page swiped to asks for what's under it once you're on your way down there, or have stayed a moment: it's four reads, and one you only pass
+ *  on the way to another asks for none of them. `now`: something of it has been opened from above. */
+function useReached(beside: boolean, now: boolean) {
+  const here = useOnScreen();
+  const place = useRef<HTMLDivElement>(null);
+  const [reached, setReached] = useState(!beside);
+  if (now && !reached) setReached(true);
+  useEffect(() => {
+    if (reached || !here) return;
+    const yes = () => setReached(true);
+    const near = new IntersectionObserver((seen) => seen.some((x) => x.isIntersecting) && yes(), { rootMargin: "0px 0px 500px 0px" });
+    const look = setTimeout(() => place.current && near.observe(place.current), 500);
+    const stayed = setTimeout(yes, 2500);
+    return () => {
+      clearTimeout(look);
+      clearTimeout(stayed);
+      near.disconnect();
+    };
+  }, [reached, here]);
+  return { place, reached };
+}
+function FootHeld({ ref }: { ref?: Ref<HTMLDivElement> }) {
   return (
-    <div data-foot-held aria-hidden className="mx-4 mt-3 rounded-[4px] bg-card px-3.5">
+    <div ref={ref} data-foot-held aria-hidden className="mx-4 mt-3 rounded-[4px] bg-card px-3.5">
       {[84, 52, 52, 52, 52].map((h, i) => (
         <div key={i} className="flex items-center gap-3 border-b border-border last:border-b-0" style={{ height: h }}>
           <span className="size-5 flex-none rounded-[2px] bg-secondary" />
@@ -67,7 +91,7 @@ function FootHeld() {
     </div>
   );
 }
-function FootRows({ ctx, e, changes, setChanges }: FootProps) {
+function FootRows({ ctx, e, changes, setChanges, last }: FootProps) {
   const show = ctx.show;
   const seasonId = show.header!.seasonId;
   const couchId = show.couch?.id ?? null;
@@ -75,9 +99,12 @@ function FootRows({ ctx, e, changes, setChanges }: FootProps) {
   const openReveal = useOpenReveal();
   const [open, setOpen] = useState<"story" | "games" | null>(null);
   const ro = !!show.readOnly;
-  const results = useEpisodeResults(seasonId, couchId, n);
+  // One you've swiped on from stays drawn beside the next, and asks for nothing more.
+  const here = useOnScreen();
+  const results = useEpisodeResults(seasonId, couchId, n, here);
   const calls = useCallsBefore(seasonId, couchId, n);
-  const waivers = useSeasonWaivers(seasonId, couchId, playsWaivers(show) && !ro).data?.games ?? [];
+  const moves = useSeasonWaivers(seasonId, couchId, playsWaivers(show) && !ro);
+  const waivers = moves.data?.games ?? [];
   const target: GifTarget = { seasonId, couchId, episode: n, label: showLabel(show), solo: show.solo };
   const sheets = show.games.filter((g) => g.yourRole && g.gameType === "questions" && !g.archived);
   const lines = e.lines ?? [];
@@ -86,8 +113,8 @@ function FootRows({ ctx, e, changes, setChanges }: FootProps) {
     ...(w.stage === "open" && w.period?.episode === n && (w.replace.length || w.swapsAllowed) ? [{ w, r: null }] : []),
   ]);
   const plays = !ro && show.games.some((g) => g.yourRole);
-  const added = useCouchMoments(seasonId, couchId, n, plays);
-  const change = useShowChange(seasonId, couchId, n, plays);
+  const added = useCouchMoments(seasonId, couchId, n, plays && here);
+  const change = useShowChange(seasonId, couchId, n, plays && here);
   const waiting = results.isLoading || added.isLoading || change.isLoading;
   // Here already (come back to, or kept on this phone), it's drawn at once and the calls join it: they're asked for each time.
   const [had] = useState(!waiting);
@@ -157,6 +184,8 @@ function FootRows({ ctx, e, changes, setChanges }: FootProps) {
           ))}
         </section>
       )}
+      {/* Once all that's over it is in, so it never moves under a thumb either. */}
+      {!moves.isLoading && <Neighbours n={n} last={last} />}
       {changes && (
         <Sheet open onOpenChange={(o) => !o && setChanges(false)} title="Changes" subtitle={`Episode ${n}`}>
           <div data-changes className="flex flex-col gap-2.5 pb-2">

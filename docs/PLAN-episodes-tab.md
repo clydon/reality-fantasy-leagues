@@ -332,6 +332,63 @@ Every one now waits for the new tab, and each one's Episodes part passes (run on
 - **They found two faults here, fixed:** Add couldn't record a finale's ways out ("Lost fire-making" was "No game scores that"), and that answer was a dead end. It reads every way
   out by its own words now, and "Pick from a list" has everything the show counts, ways out included.
 
+## The swipe, as built (2026-12-23, branch episodes-swipe)
+
+The user, 2026-12-22: "The Episodes tab, swiping left and right should navigate between episodes."
+
+**Shape:** an episode is a photo in a roll. Its page, its title and the strip's lit box go together, under the thumb; the show's art holds still. 16 px of ground stands
+between two nights, or their pictures and rows read as one. The next one is whole when it comes in, and nothing is drawn, asked for or laid out under a thumb.
+
+- **What it does** (`ui/swipe-pages.tsx`, for pages as long as the screen scrolls; what a thumb means is `ui/page-turn.ts`, which SwipePager uses too):
+  - A sideways swipe on the page or its title turns it. Let go, it goes where it was heading: far, or fast. The first and the last give a little and come back.
+  - Which way a thumb is going is decided once, at the start. The strip, anything that scrolls sideways, a box being typed in, a sheet over the page and the 24 px at
+    each side of the screen (the phone's own Back) keep their own.
+  - It lands at the top of the new one, its title and picture in view. Swiped back to, the one you've just left is where you left it. From near the top the header stays
+    while its title changes; from far down, the new one's header comes in with it.
+  - Back is untouched: which episode is on was never in the history (`pick.ts`).
+  - **At the foot of every episode, the ones either side by name** ("Episode 7", "Episode 9", 56 px): the way on for someone who'd never think to swipe, and what says
+    there's more. A box on the strip beside the lit one slides too; one further off changes at once, as it did. On a computer the arrow keys, an episode a press.
+  - One you haven't seen is a page like any other, by its number, and nothing is asked about it.
+  - Less motion: nothing's drawn beside, and a swipe changes the page with a short fade. Whoever hears the page hears the new episode, and a focus that was in the page
+    that left goes to the new title.
+- **Fix stays on** from one episode to the next (it used to end with the episode), and goes with the tab. Add closes: it was opened on that episode. A fix being checked
+  lands on its own episode, whichever you're on.
+- **Never more than three drawn, a bit at a time, while the phone is quiet** (`record/beside.tsx`): the next one's first screen, the rest of it, then the one behind. A
+  finger coming down calls off a drawing under way. A page keeps what it was drawn as when it comes on screen or leaves it.
+- **What's asked for:** one episode's shapes once the tab is quiet (the one before your last; reading an older one, the one after). Once you've swiped, two at a time
+  the way you're going, whenever fewer than two are in hand. A page you swipe to asks for its foot's four reads when you're on your way down there, or have stayed 2.5 s.
+
+**What it costs the live server** (`episode-swipes.js --only=server`: Survivor 51, a player, a phone that has kept nothing; a trip 16 ms, processor x 3.2):
+
+| | Before (a tap on the strip each time) | Now |
+|---|---|---|
+| Opening the tab | 8 calls | the same 8, and one episode's shapes: 8 queries, 3 trips in a row, 0.1 s |
+| Five episodes back, one after another | 25 calls, 290 queries, about 135 in a row, 3.9 s | **3 calls, 36 queries, 9 in a row, 0.4 s** |
+| Then staying on the last of them | (in the 25) | its foot: 4 calls, 54 queries, about 26 in a row, 0.8 s |
+
+**What it costs the phone** (`--only=phone`: a processor 4 times slower, a real finger, the longest it's held in one go, the median and the worst of 8 turns):
+
+| | By its own processor time | By the clock, on a busy PC |
+|---|---|---|
+| While a finger drags | **18 ms, 21** | 34, 46 |
+| From letting go to being there (the slide itself is the browser's) | 56, 66 | 74, 86 |
+| Drawing the next ones, in the quiet after | 36, 50 | 154, 172 |
+
+A tap on the strip held the phone 440 to 610 ms by the clock, drawing the episode. What made the difference, each measured: a class, a variable or `inert` on a page's own
+element works out all of its 575 elements' styles again, and so does putting a page in beside another (so: transforms only, and five places that are always there); a header
+that grows a frame at a time is 30 to 47 ms each (so it lands at its new height, and the art eases after it).
+
+- **Looked at** at 390 by 844 on the final build: Survivor (two out in one night), The Traitors, Below Deck, a player, a watcher, someone a night behind, one still to air. Before
+  the check's fixes: a season of 30, 667 high, 320, 430, before the premiere, one episode of one, the finale. At a computer's width it's the same column.
+- **Its one check** found the title and the lit box standing still when a tap or a key turned the page (only a thumb moved them). Put right with it: a longer title can't show
+  beside the column on a computer, a key's press right after a swipe isn't lost, and a held arrow key turns one page, not every one it could ask for.
+- **Checks:** `check-episodes-tab.js` (`--only=swipe` for these alone), `check-episodes-fix.js --only=swiped`, `tests/episode-turns.test.js`. A check that isn't about the swipe
+  has the page to itself (browser.js `beside`, the `gys_beside=off` cookie).
+- **Left alone:** in the emulated phone a sideways swipe over an open sheet is the browser's own Back, which closes the sheet and what was being typed in it, with this or
+  without. Whether a real Android does it away from the sides of the screen wasn't tried. [whoever next works on sheets]
+- **Not looked at:** a real phone, a real screen reader, the desk's read-only look.
+- **For the user:** nothing shows the swipe itself the first time (the guide's days peek in once on each phone; this doesn't).
+
 ## For the merge with episodes-round and release 2.1
 
 **Changed under src/new outside the tab's own files** (`show/record/` is all its own; nav.tsx is untouched here):
