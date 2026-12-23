@@ -80,7 +80,7 @@ const say = (ok, what, x = "") => {
   const sheetSays = await games(b);
   say(/Pick 2 more/.test(sheetSays), "the Games sheet says two more", sheetSays.slice(0, 600));
   await p.screenshot({ path: path.join(OUT, "1-games-two-more.png") });
-  await p.locator("[role=dialog]").last().getByText(/^Week \d+ picks$/).first().click();
+  await p.locator("[role=dialog]").last().getByText(/^(Week \d+|This week.s) picks$/).first().click();
   await ready(b);
   say(new RegExp(`${n - 2} of ${n} picked`).test(await line(b)), "back on its page from there: still so", await line(b));
   await tap(one.id, one.sides[0]);
