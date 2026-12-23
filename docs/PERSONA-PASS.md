@@ -1,7 +1,7 @@
 # The whole app, as two people (2026-12-23)
 
 > **Status (2026-12-23): Done as a review; its small fixes are on branch `persona-pass`, not released.** The list below waits on the user's order. Create a game has its own page:
-> [design-round/create-a-game-verdict.md](design-round/create-a-game-verdict.md) (4 and 4). What it leaves is BACKLOG 700 to 709. The story: https://claude.ai/artifact/7e5hrbdLrCcmCvqMuzigYf.
+> [design-round/create-a-game-verdict.md](design-round/create-a-game-verdict.md) (4 and 4). What it leaves is BACKLOG 700 to 709; 1 with 7, and 5, were built later the same night ([partway-spec.md](design-round/partway-spec.md), [your-night-spec.md](design-round/your-night-spec.md)), and the scores below are from before them. The story: https://claude.ai/artifact/7e5hrbdLrCcmCvqMuzigYf.
 
 **Grandma** can't open a PDF, reads the biggest thing on the screen and taps it. **The data lover** wants every number behind a number, one tap away. A nine means you'd show it to a stranger as the reason to join.
 
