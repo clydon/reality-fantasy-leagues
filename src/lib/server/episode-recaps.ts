@@ -125,6 +125,9 @@ async function planOf(seasonId: string, db: Queryable = pool, only: number[] | n
   };
 }
 
+/** The question for these episodes of a season, whoever's asking (the show library's, library/make.ts). */
+export const recapQuestion = async (seasonId: string, episodes: number[]): Promise<string> => recapPrompt(await planOf(seasonId, pool, episodes));
+
 /** The most names a question carries. */
 const CAST_ASKED = 40;
 

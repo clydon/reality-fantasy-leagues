@@ -18,6 +18,7 @@ import { toast } from "../ui/toast";
 import { useWakeLock } from "../ui/keep-awake";
 import { HowItWorksBody } from "./how-it-works";
 import { Face } from "./parts";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Make it a game (docs/PLAN-new-design.md step 10 part 2a; the mock's rulebook.js makeGame and rbKindSheet): a page pushed
 // over a show that isn't a game yet (?page=make), from the Games tab's and Tonight's plate and the show's ⋯ menu. It leads
@@ -131,7 +132,7 @@ export function MakeGamePage({ show }: { show: ShowData }) {
     setTimeout(() => handOff.current(), 1200);
   }, [thenStart, page.open, ready]);
 
-  const label = m?.label ?? (h ? `${h.show.name}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}` : "");
+  const label = m?.label ?? (h ? `${h.show.name}${seasonTail(h)}` : "");
   const pasting = mode === "paste" || (s?.via === "paste" && mode !== "review" && s.stage !== "ready");
   let body: React.ReactNode;
   if (!m) body = <div aria-busy className="h-72 animate-pulse rounded-[4px] bg-card" />;
@@ -204,6 +205,7 @@ export function MakeGamePage({ show }: { show: ShowData }) {
                 seasonId={seasonId}
                 name={h.show.name}
                 seasonNumber={h.seasonNumber}
+                seasonCalled={h.seasonCalled}
                 artUrl={h.show.artUrl}
               />
             ) : (

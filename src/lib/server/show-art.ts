@@ -10,6 +10,7 @@ import {
   normName,
   pickArt,
   replaceablePhoto,
+  seasonCharacters,
   tmdbCredits,
   tvmazeCredits,
   wikiHitIs,
@@ -23,6 +24,7 @@ import { pool, withLeagueLock } from "./db";
 import { cutFor, type ShowCut, type StoredCut } from "./show-cuts";
 import { episodeGuestCast, ListingsUnavailable, seasonListing, showCast, showListing } from "./listings";
 import { applyApprovedCastToLeagues, seasonCastRows } from "./season-cast";
+import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // Show and season art and cast photos, found on their own (docs/RESEARCH-show-art-and-cast-photos.md; migration 0139; the
 // pure half is src/lib/game/show-art.ts). When a show or season is made, its cast arrives, an admin asks, or the daily
@@ -257,6 +259,14 @@ async function tmdbSeasonCredits(s: SeasonRow): Promise<Credit[]> {
   if (!s.tmdb_id) return [];
   const r = await tmdb<{ cast?: TmdbAggregateCast[] }>(`/tv/${s.tmdb_id}/season/${tmdbSeason(s)}/aggregate_credits`);
   return tmdbCredits(r?.cast);
+}
+
+/** Who's in a scripted season: its regulars by TMDB's credits for that season ([] when it has none, or TMDB isn't there). */
+export async function charactersOf(seasonId: string, listingsBase?: string): Promise<ReturnType<typeof seasonCharacters>> {
+  const s = await linkedSeason(seasonId, listingsBase);
+  if (!s?.tmdb_id || !tmdbOn()) return [];
+  const r = await tmdb<{ cast?: TmdbAggregateCast[] }>(`/tv/${s.tmdb_id}/season/${tmdbSeason(s)}/aggregate_credits`);
+  return seasonCharacters(r?.cast);
 }
 
 /** TVmaze's guest cast of a season's first two episodes (how it lists a reality season's people). */
@@ -729,7 +739,7 @@ async function artRows(showId: string, db: Pick<PoolClient, "query"> = pool, loc
   const { rows } = await db.query(`SELECT ${ART_COLUMNS} FROM shows WHERE id = $1${lock ? " FOR UPDATE" : ""}`, [showId]);
   if (!rows.length) throw new Error("Show not found");
   const { rows: seasons } = await db.query(
-    `SELECT ss.id, COALESCE(ss.name, s.name || ' ' || ss.season_number) AS name, ss.season_number, ss.art_url, ss.art_by_hand
+    `SELECT ss.id, ${SEASON_NAME_SQL} AS name, ss.season_number, ss.art_url, ss.art_by_hand
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.show_id = $1 ORDER BY ss.season_number DESC`,
     [showId]
   );

@@ -95,7 +95,7 @@ export function researchFromPaste(
   /** Always read as JSON, never by a paid model (`model` and `structured` are ignored); one that isn't JSON is refused.
    *  merge/fill: folded into the stored answers field by field (an episode answered before); checkEpisode: refused with code
    *  "EPISODE_MISMATCH" when it reads like another episode's (as researchFromPasteForLeague); via: who pasted ("bot"). */
-  opts?: { model?: string; dry?: boolean; structured?: boolean; merge?: boolean; fill?: boolean; checkEpisode?: boolean; via?: string }
+  opts?: { model?: string; dry?: boolean; structured?: boolean; merge?: boolean; fill?: boolean; checkEpisode?: boolean; via?: string; embed?: boolean }
 ): Promise<EpisodeResearchRun & { id: string | null; format: unknown; submitted: EpisodeResearch }>;
 
 /**
@@ -201,3 +201,8 @@ export function resolveSeasonResearchContext(
   season: number,
   episodeNumber: number
 ): Promise<{ showName: string; season: number; episodeNumber: number; castNames: string[]; called: Record<string, string>; terms: { castaways: string; castaway: string }; format: { id: string; exitMethods: string[] } }>;
+
+/** The questions about each person a rulebook's checklist asks (never the name, the sources or the notes). */
+export function checklistKeys(format: unknown): string[];
+/** An answer about an episode with everything at its "don't know" value, an entry for each person asked about. */
+export function pasteSkeleton(ctx: unknown, bets: unknown[]): Record<string, unknown>;

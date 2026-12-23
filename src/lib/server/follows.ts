@@ -71,6 +71,8 @@ export interface FollowChange {
   notYet?: unknown;
   /** When results show on this season (settings Round 2, A7): "wait", "now", or null for your account's choice (guard.ts). */
   results?: unknown;
+  /** "Just watching": you don't mean to play this season, so its page stops asking (0503; the page of a season that hasn't started). */
+  watchOnly?: unknown;
 }
 
 export interface Follow {
@@ -103,10 +105,10 @@ export async function setFollow(userId: string, seasonId: string, change: Follow
   const { rows: season } = await pool.query("SELECT id, episode_count, status FROM show_seasons WHERE id = $1", [seasonId]);
   if (!season.length) throw new HttpError(404, "Season not found");
   const fields: Record<string, boolean | number> = {};
-  for (const key of ["following", "private"] as const) {
+  for (const [key, col] of [["following", "following"], ["private", "private"], ["watchOnly", "watch_only"]] as const) {
     if (change[key] === undefined) continue;
     if (typeof change[key] !== "boolean") throw new HttpError(400, `${key} must be true or false`);
-    fields[key] = change[key] as boolean;
+    fields[col] = change[key] as boolean;
   }
   const set: Record<string, string> = {};
   // What an existing follow's row takes instead, where that differs from a new one's.

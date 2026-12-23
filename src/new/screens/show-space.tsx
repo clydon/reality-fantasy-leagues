@@ -57,6 +57,8 @@ import { Held as EpisodeHeld, ShowEpisodes } from "../show/record/page";
 import { LookProvider } from "../show/tonight/motion";
 import { EpisodeFocus } from "../show/tonight/strip";
 import { TonightAction } from "../show/tonight/action";
+import { comingNow, ComingHeader } from "../show/tonight/coming";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // A show space (/show/[seasonId]/[tab]): the show bar (the show's art, where the next episode is, the ⋯ menu), the
 // five tabs (Tonight · Episodes · Games · Cast · Chat; solo drops Chat; each in src/new/show/), the moves dock above
@@ -141,6 +143,8 @@ export function useShow(seasonId: string) {
     /** "Not yet" to the behind question (behind-ask.tsx): the latest aired episode then, so it isn't asked again until a newer
      *  one airs. Kept with your mark on the server (show_follows.not_yet), so every phone of yours knows. */
     notYet: space.data?.you.notYet ?? null,
+    /** "Just watching": you've said you don't mean to play this season. */
+    watchOnly: !!space.data?.you.watchOnly,
     /** You play this season (here or elsewhere): where you are moves with your games' reveals. */
     plays: space.data ? !!space.data.you.plays : !!cached?.games.length,
     /** Set up as a game (step 10): false is "Not a game yet". */
@@ -201,7 +205,7 @@ export function whereTarget(show: ShowData): WhereTarget | null {
   const name = plainName(h.show.name);
   return {
     seasonId: h.seasonId,
-    label: `${name}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`,
+    label: `${name}${seasonTail(h)}`,
     show: name,
     artUrl: h.show.artUrl,
     artPosition: "center",
@@ -338,6 +342,9 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
   const a2 = tab === "tonight" && !!show.header && show.header.show.kind !== "sport";
   // A show's Episodes is an episode at a time (docs/PLAN-episodes-tab.md): its header holds the season's strip, Tonight's own, and the
   // episode the page under it is on. A sport's keeps the bar.
+  // A season that hasn't started: how long until it does, in the answer's place, and its own page under it (show/tonight/coming.tsx).
+  const minute = useNow(false);
+  const coming = a2 && !sitAny && comingNow(show, minute);
   const eps = tab === "episodes" && !!show.header && show.header.show.kind !== "sport";
   const lab = useTonightLab(show, a2 || eps);
   // Its motion (show/tonight/motion.tsx): news since your last look, once Tonight is whole and nothing covers it (the Tune in bumper; a
@@ -366,14 +373,16 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
     <LookProvider {...looking} people={people}>
     {/* The strip and Last time's pager (part 2) on one episode (A 2.0: a tap on a box opens its card; the pager moves the ring). */}
     <EpisodeFocus start={a2 ? (lab?.last?.number ?? null) : null}>
-      {a2 ? (
+      {coming ? (
+        <ComingHeader show={show} back={back} menu={menu} chip={fillOn ? <ReadyChip f={f} /> : undefined} line={fillOn ? <ReadyLine f={f} /> : undefined} />
+      ) : a2 ? (
         // The page appears once (the user, 2026-12-18): the answer and the strip with the rest of Tonight, their places held till then.
         <TonightHeader show={show} lab={known ? lab : null} back={back} menu={menu} chip={fillOn ? <ReadyChip f={f} /> : undefined} line={fillOn ? <ReadyLine f={f} /> : undefined} />
       ) : eps ? (
         <EpisodesHeader show={show} lab={lab} back={back} menu={menu} chip={fillOn ? <ReadyChip f={f} /> : undefined} line={fillOn ? <ReadyLine f={f} /> : undefined} />
       ) : inner ? null : show.header ? (
         <ShowBar
-          show={{ seasonId, name: show.header.show.name, seasonNumber: show.header.seasonNumber, artUrl: show.header.show.artUrl, backdropUrl: show.header.show.backdropUrl }}
+          show={{ seasonId, name: show.header.show.name, seasonNumber: show.header.seasonNumber, seasonCalled: show.header.seasonCalled, artUrl: show.header.show.artUrl, backdropUrl: show.header.show.backdropUrl }}
           tall={tab === "tonight"}
           back={back}
           // On Tonight the progress control says where the show is (step 3); the chip is the other tabs' short form of it.
@@ -390,8 +399,8 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
         {!ro && tab !== "tonight" && !eps && !cast && !inner && show.header && <ProgressControl show={show} compact />}
         <div data-under-control hidden={tab === "tonight" && !known}>
           {/* A 2.0: Due (the strip; under a Start card its Before you watch is the card's), then the one action. */}
-          {a2 && !ro && <MovesStrip show={show} tab={tab} night={!sit} jobs={false} />}
-          {a2 && !ro && <TonightAction show={show} sit={sit} />}
+          {a2 && !ro && !coming && <MovesStrip show={show} tab={tab} night={!sit} jobs={false} />}
+          {a2 && !ro && !coming && <TonightAction show={show} sit={sit} />}
           {a2 && !ro && <RunnerJobs show={show} />}
           {/* A reveal you left early comes before the episode up next: it's the one before (BACKLOG 291). */}
           {tab === "tonight" && !a2 && !ro && <LeftRevealRow show={show} />}
@@ -427,7 +436,7 @@ export function SpaceFrame({ seasonId, children }: { seasonId: string; children:
         </>
       )}
       {show.header && (
-        <HowItWorksPage seasonId={seasonId} couchId={show.couch?.id ?? null} name={show.header.show.name} seasonNumber={show.header.seasonNumber} artUrl={show.header.show.artUrl} />
+        <HowItWorksPage seasonId={seasonId} couchId={show.couch?.id ?? null} name={show.header.show.name} seasonNumber={show.header.seasonNumber} seasonCalled={show.header.seasonCalled} artUrl={show.header.show.artUrl} />
       )}
       {show.header?.show.kind === "sport" && <ShowStatsPage seasonId={seasonId} couchId={show.couch?.id ?? null} name={show.header.show.name} show={show} />}
       {!ro && (

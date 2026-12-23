@@ -22,6 +22,8 @@ import { sportsOn, type SportsOn } from "@/lib/sports/game-title";
 export interface SeasonHeader {
   seasonId: string;
   seasonNumber: number;
+  /** What its network calls it, where that isn't its number: \"5\", \"New Blood\" (season-name.js). */
+  seasonCalled: string | null;
   seasonName: string | null;
   status: "upcoming" | "airing" | "completed";
   episodeCount: number | null;
@@ -81,7 +83,7 @@ export async function seasonHeaders(seasonIds: string[], providers?: SportsProvi
   const naming = sportsGameNames(ids, providers);
   naming.catch(() => {}); // awaited below
   const { rows } = await pool.query(
-    `SELECT ss.id, ss.season_number, ss.name, ss.status, ss.episode_count, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere_date,
+    `SELECT ss.id, ss.season_number, ss.called, ss.name, ss.status, ss.episode_count, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere_date,
             ss.release, ss.drop_at, s.set_up_at IS NOT NULL AS ready, s.sports_league IS NOT NULL AND s.kind = 'sport' AS league_season,
             CASE WHEN f.stuck_at IS NOT NULL THEN 'stuck'
                  WHEN (f.season_id IS NOT NULL AND f.done_at IS NULL) OR EXISTS (SELECT 1 FROM research_asks a WHERE a.season_id = ss.id AND a.done_at IS NULL) THEN 'going'
@@ -91,7 +93,7 @@ export async function seasonHeaders(seasonIds: string[], providers?: SportsProvi
             s.id AS show_id, s.slug, s.name AS show_name, s.kind, ${cardArtSql()} AS art_url, s.art_url AS own_art, s.art_style,
             CASE WHEN s.art_off THEN NULL ELSE s.backdrop_url END AS backdrop_url, s.backdrop_style, s.cut, s.castaway_term, s.castaway_plural, s.tribe_term, s.episode_term, s.tvmaze_id, s.listing->>'network' AS network, s.listing->>'country' AS country, s.sports_league,
             (SELECT x.cadence FROM sports_slates x WHERE x.season_id = ss.id LIMIT 1) AS slate,
-            CASE WHEN s.kind <> 'sport' THEN (SELECT json_object_agg(c.name, c.goes_by) FROM season_cast c WHERE c.season_id = ss.id AND c.goes_by IS NOT NULL) END AS called
+            CASE WHEN s.kind <> 'sport' THEN (SELECT json_object_agg(c.name, c.goes_by) FROM season_cast c WHERE c.season_id = ss.id AND c.goes_by IS NOT NULL) END AS go_by
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id LEFT JOIN season_fills f ON f.season_id = ss.id
       WHERE ss.id = ANY($1::uuid[])`,
     [ids]
@@ -108,6 +110,7 @@ export async function seasonHeaders(seasonIds: string[], providers?: SportsProvi
     out.set(r.id, {
       seasonId: r.id,
       seasonNumber: own ? null : r.season_number,
+      seasonCalled: own ? null : (r.called ?? null),
       seasonName: r.name,
       status: r.status,
       episodeCount: r.episode_count,
@@ -132,7 +135,7 @@ export async function seasonHeaders(seasonIds: string[], providers?: SportsProvi
         tvmazeId: r.tvmaze_id ?? null,
         network: r.network ?? null,
       },
-      ...(r.called ? { called: r.called as Record<string, string> } : {}),
+      ...(r.go_by ? { called: r.go_by as Record<string, string> } : {}),
       ...(league ? { sportsLeague: league } : {}),
       ...(league && r.slate ? { sportsSlate: true as const } : {}),
     });

@@ -50,6 +50,8 @@ export interface CastApplyResult {
   needsReview?: string[];
   /** Castaways taken out because their season row was removed while the cast was being created. */
   removed?: string[];
+  /** It had nobody in it until now: started before anybody was announced (docs/PLAN-show-library.md). */
+  first?: boolean;
   error?: string;
 }
 
@@ -257,6 +259,7 @@ export async function applyApprovedCastToLeagues(
         synced: done?.synced,
         needsReview: done?.needsReview ?? [],
         removed,
+        first: !league.people && !!done?.castaways.length,
       });
     } catch (e) {
       results.push({

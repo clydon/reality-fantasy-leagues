@@ -250,7 +250,7 @@ const sportSay = (input: Input, t: string) => (input.sport ? t.replace(/the fina
 function whereLine(input: Input): string {
   if (input.sport) return `${input.label} · ${epOf(input, input.from, "long")}`;
   const left = input.total != null ? input.total - input.from + 1 : null;
-  if (left != null && left > 0) return `${input.label} · ${left === 1 ? "the finale left" : `${left} ${input.eps} left`}`;
+  if (left != null && left > 0) return `${input.label} · ${left === 1 ? "the finale left" : `${left} ${input.eps}${input.from > 1 ? " left" : ""}`}`;
   return `${input.label} · ${epOf(input, input.from, "long")} next`;
 }
 

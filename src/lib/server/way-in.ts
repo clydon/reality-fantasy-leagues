@@ -13,7 +13,9 @@ import { setFollow } from "./follows";
 import { addShow } from "./add-show";
 import { setLeagueFollow, setTeamFollow } from "./sports/team-follows";
 import type { SportsProvider } from "./sports/types";
-import { latestAired, seasonSchedules, upNext } from "./schedule";
+import { shelfOf, type Shelf } from "@/lib/shelf";
+import { latestAired, seasonSchedules, upNext, type SeasonSchedule } from "./schedule";
+import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 
 // The way in (docs/PLAN-new-design.md step 9 part 2; the mock's landing.js): what the landing, first run, sign-in and a
 // signed-out invite need from the server. The catalog first run picks from (open signed out: show and season names,
@@ -84,6 +86,8 @@ export interface CatalogSeason {
   season: string;
   /** Its number (Where are you's season picker starts from it); null for a season with none. */
   seasonNumber: number | null;
+  /** What its network calls it, where that isn't its number (season-name.js). */
+  seasonCalled: string | null;
   /** Its cards' art, carrying its framing (src/lib/art-frame.ts). */
   artUrl: string | null;
   /** Where the art's crop centres (its framing's point: shows.art_style), for a plain img. */
@@ -94,8 +98,8 @@ export interface CatalogSeason {
   aired: number | null;
   /** The weekday it airs on next, in its own time zone ("Wed"). */
   airsOn: string | null;
-  /** First run's wall: the curated seasons on now or coming up. The rest are found by searching. */
-  wall: boolean;
+  /** Which shelf it's offered on before anybody types (lib/shelf.ts): on now, starting soon, just finished. Null: found by searching. */
+  shelf: Shelf | null;
   /** Set up as a game (step 10): false is "Not a game yet", a show someone added to follow. */
   ready: boolean;
   /** An admin set the show up (shows.created_by NULL), rather than someone adding it. */
@@ -113,11 +117,18 @@ export const plainShow = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").
 /**
  * Every season someone can follow (first run, Add a show): every show's seasons, the curated ones (an admin set them up)
  * and those someone added (step 10: from the TV listings or by name, "Not a game yet" until someone makes them one). On
- * now or coming up first, then the rest newest first. First run's wall is only the curated ones on now or coming up.
+ * now or coming up first, then the rest newest first. Every one that's a game and is on
+ * now, starting soon or just over is on a shelf (lib/shelf.ts), whoever added it: a curated show, or one the TV listings know.
  */
+/** When its last episode aired, once its schedule says. */
+const endedAt = (schedule: SeasonSchedule | undefined): string | null => {
+  const at = (schedule?.episodes ?? []).map((e) => e.airAt).filter((a): a is string => !!a).sort();
+  return at[at.length - 1] ?? null;
+};
+
 export async function catalog(now = new Date()): Promise<CatalogSeason[]> {
   const { rows } = await pool.query(
-    `SELECT ss.id, ss.season_number, ss.name, ss.status, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere,
+    `SELECT ss.id, ss.season_number, ss.called, ss.name, ss.status, to_char(ss.premiere_date, 'YYYY-MM-DD') AS premiere, to_char(ss.finale_date, 'YYYY-MM-DD') AS finale, s.kind,
             s.name AS show_name, ${cardArtSql()} AS art_url, s.art_url AS own_art, s.art_style, s.created_by IS NULL AS curated, s.set_up_at IS NOT NULL AS ready, s.tvmaze_id,
             s.listing->>'network' AS network, s.listing->>'country' AS country
        FROM show_seasons ss JOIN shows s ON s.id = ss.show_id
@@ -135,16 +146,17 @@ export async function catalog(now = new Date()): Promise<CatalogSeason[]> {
     return {
       seasonId: r.id,
       show,
-      label: `${show}${r.season_number ? ` ${r.season_number}` : ""}`,
-      season: r.name && !/^\s*$/.test(r.name) && !r.name.startsWith(r.show_name) ? r.name : `Season ${r.season_number}`,
+      label: `${show}${seasonTail({ seasonNumber: r.season_number, seasonCalled: r.called })}`,
+      season: r.called ? seasonWord({ seasonNumber: r.season_number, seasonCalled: r.called }) : r.name && !/^\s*$/.test(r.name) && !r.name.startsWith(r.show_name) ? r.name : `Season ${r.season_number}`,
       seasonNumber: r.season_number ?? null,
+      seasonCalled: r.called ?? null,
       artUrl: framedUrl(r.art_url || null, framed),
       artPosition: `${frame.x}% ${frame.y}%`,
       status: r.status,
       premiere: r.premiere,
       aired: done ? (aired || schedule?.episodeCount || schedule?.episodes.length || null) : aired,
       airsOn: next?.airAt && schedule ? new Date(next.airAt).toLocaleDateString("en-US", { weekday: "short", timeZone: schedule.airTz }) : null,
-      wall: !done && r.curated && r.ready,
+      shelf: (r.curated || r.tvmaze_id != null) && r.ready && r.kind !== "sport" ? shelfOf({ status: r.status, premiere: r.premiere, ended: endedAt(schedule) ?? r.finale }, now.getTime()) : null,
       ready: r.ready,
       curated: r.curated,
       tvmazeId: r.tvmaze_id ?? null,

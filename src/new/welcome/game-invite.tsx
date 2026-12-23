@@ -12,6 +12,7 @@ import { Btn, BtnLink } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { InviteWayIn } from "./invite";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // A game's link (/join/CODE?game=<id>; docs/design-round/first-card-shape.md, "Send it"): the game first, whoever sent it, one button. The
 // button takes someone new through an account and where they are in this one show (welcome/invite.tsx, the couch's own way in), puts them on
@@ -73,7 +74,7 @@ function KnowsTheShow({ seasonId, yes, no }: { seasonId: string; yes: ReactNode;
 export function GameInvite({ code, inv, g, season, way, welcome }: { code: string; inv: CouchInvite; g: JoinGame; season: Season; way: WayIn; welcome: boolean }) {
   const nav = useNav();
   const after = useAfterCouch();
-  const show = `${season.name.replace(/^The /, "")}${season.seasonNumber ? ` ${season.seasonNumber}` : ""}`;
+  const show = `${season.name.replace(/^The /, "")}${seasonTail(season)}`;
   const runner = g.runners[0] ?? "whoever runs it";
   const playing = !!g.you?.playing;
   const closed = g.mode === "locked" && !playing;

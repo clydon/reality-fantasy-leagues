@@ -28,7 +28,8 @@ import { refuseTestPlayer } from "./test-players";
 // result in one couch's games. Taking your answer back (Undo) withdraws the submission and settles everything again.
 
 // catchup: the catch-up's answers for a season played before cast properties (catch-up.ts, docs/PLAN-cast-properties.md 6c).
-export type SubmissionSource = "paste" | "quick" | "hand" | "bot" | "autopilot" | "tiebreak" | "catchup";
+// library-a, -b, -c: an imported season's readers, a voice each (library/import.ts, docs/PLAN-show-library.md).
+export type SubmissionSource = "paste" | "quick" | "hand" | "bot" | "autopilot" | "tiebreak" | "catchup" | "library-a" | "library-b" | "library-c";
 
 /** One result a submission reports. `noexit`: nobody went home in the episode (no castaway: castawayName ''). */
 export interface SubmittedFact {
@@ -565,7 +566,7 @@ export async function restageSeason(seasonId: string, fromEpisode: number, actor
   const { rows: subs } = await pool.query<{ id: string; episode_number: number; payload: unknown; covers: Exclude<Covers, { only: true }>; show_id: string; season_number: number }>(
     `SELECT er.id, er.episode_number, er.payload, er.covers, er.show_id, er.season_number FROM episode_research er
        JOIN show_seasons ss ON ss.show_id = er.show_id AND ss.season_number = er.season_number
-      WHERE ss.id = $1 AND er.episode_number >= $2 AND er.withdrawn_at IS NULL AND er.source IN ('paste', 'bot', 'autopilot', 'tiebreak')
+      WHERE ss.id = $1 AND er.episode_number >= $2 AND er.withdrawn_at IS NULL AND er.source IN ('paste', 'bot', 'autopilot', 'tiebreak', 'library-a', 'library-b', 'library-c')
         AND er.covers IS NOT NULL AND NOT (er.covers ? 'only') AND jsonb_typeof(er.covers->'kinds') = 'null'
       ORDER BY er.episode_number, er.researched_at`,
     [seasonId, Math.max(1, fromEpisode)]

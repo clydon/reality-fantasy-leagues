@@ -26,6 +26,7 @@ import { SportsGuide } from "../sports/guide";
 import { useHideSports } from "../sports/scores";
 import { namesOf, showOfMove } from "./sections";
 import { StreamingRail } from "./streaming";
+import { seasonTail, seasonWord } from "@/lib/game/season-name.js";
 
 // The TV guide, its own place since the design round's step 7 (docs/design-round/step7-hub-spec.md; Phase 0's decision 7): a page
 // pushed over the hub (GuidePage: the week as seven cells, the day as a rundown, Also on, At your own pace), opened from the hub's
@@ -156,7 +157,7 @@ export function guideShows(home: Home, couch: Couch | null): GuideShow[] {
     .map((s) => ({
       seasonId: s.seasonId,
       name: plain(s.show.name),
-      seasonNumber: s.seasonNumber,
+      seasonNumber: s.seasonNumber, seasonCalled: s.seasonCalled,
       artUrl: s.show.artUrl,
       release: s.release,
       week: s.week ?? [],
@@ -172,7 +173,7 @@ export function guideShows(home: Home, couch: Couch | null): GuideShow[] {
     .map((s) => ({
       seasonId: s.seasonId,
       name: plain(s.show.name),
-      seasonNumber: s.seasonNumber,
+      seasonNumber: s.seasonNumber, seasonCalled: s.seasonCalled,
       artUrl: s.show.artUrl,
       release: s.release,
       week: s.week ?? [],
@@ -195,7 +196,7 @@ export function guidePlans(home: Home, couch: Couch | null): GuidePlan[] {
       id: p.id,
       seasonId: p.seasonId,
       name: p.name,
-      seasonNumber: p.seasonNumber,
+      seasonNumber: p.seasonNumber, seasonCalled: p.seasonCalled,
       artUrl: p.artUrl,
       episode: p.episode,
       how: p.how,
@@ -887,7 +888,7 @@ function CouchShowSheet({ home, couch, card, onOpenChange }: { home: Home; couch
   const c = card ?? shown;
   const show: CouchShow | undefined = c ? home.couchShows.find((s) => s.seasonId === c.seasonId) : undefined;
   const who = c ? (couch?.members ?? []).filter((m) => m.userId !== home.user.id && m.watching.includes(c.seasonId)).map((m) => m.name) : [];
-  const when = c ? `${c.drop ? `All ${c.drop} drop` : "On"} ${airTime(c.at)} · ${c.seasonNumber != null ? `Season ${c.seasonNumber} · ` : ""}${c.drop ? `${c.drop} episodes` : `Episode ${c.numbers[0]}`}` : undefined;
+  const when = c ? `${c.drop ? `All ${c.drop} drop` : "On"} ${airTime(c.at)} · ${c.seasonNumber != null ? `${seasonWord(c)} · ` : ""}${c.drop ? `${c.drop} episodes` : `Episode ${c.numbers[0]}`}` : undefined;
   const plans = c && couch ? (home.plans ?? []).filter((p) => p.couchId === couch.id && p.seasonId === c.seasonId) : [];
   return (
     <Sheet open={!!card} onOpenChange={onOpenChange} title={c?.name ?? ""} subtitle={when}>
@@ -924,7 +925,7 @@ function CouchShowSheet({ home, couch, card, onOpenChange }: { home: Home; couch
                   kind: "where",
                   target: {
                     seasonId: show.seasonId,
-                    label: `${plain(show.show.name)}${show.seasonNumber ? ` ${show.seasonNumber}` : ""}`,
+                    label: `${plain(show.show.name)}${seasonTail(show)}`,
                     show: plain(show.show.name),
                     artUrl: show.show.artUrl,
                     artPosition: "center",

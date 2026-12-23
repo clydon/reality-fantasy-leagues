@@ -21,6 +21,7 @@ import { latestSeen } from "../night";
 import { overPages, turning, useSlides } from "./beside";
 import { FixButton } from "./fixing";
 import { usePickedEpisode } from "./pick";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 /** The episode the tab is on, for the header and the page alike: your last one to begin with, or before you've seen any, the first out. Until the
  *  show's own reads are in (no `lab`), by your mark as Home has it: which episode to ask for beside them (ahead.ts). And the last with a page. */
@@ -52,7 +53,7 @@ export function EpisodesHeader({ show, lab, back, menu, chip, line }: { show: Sh
   const known = !show.readOnly && !!from && from !== paths.show(h.seasonId, "episodes") && isTabOf(h.seasonId)(from);
   const { ctx: stats } = useEvery(h.seasonId, show, known && from!.startsWith(`${paths.show(h.seasonId, "cast")}/`));
   const to = known ? { label: from === paths.show(h.seasonId, "cast") ? show.words.peopleTab : nameOf(address, h.seasonId, show, stats?.book ?? null), onClick: () => nav.back(from!) } : back;
-  const title = `${h.show.name.replace(/^ZT\s+/, "")}${h.seasonNumber ? ` ${h.seasonNumber}` : ""}`;
+  const title = `${h.show.name.replace(/^ZT\s+/, "")}${seasonTail(h)}`;
   const slides = useSlides();
   const [strip, lit, head, titles] = [useRef<HTMLDivElement>(null), useRef<HTMLElement>(null), useRef<HTMLDivElement>(null), useRef<HTMLDivElement>(null)];
   useTurning(n, { strip, lit, head, titles });

@@ -13,6 +13,7 @@ import { pushRulebook } from "./desk-rulebooks";
 import { seenThrough } from "./guard";
 import { couchGames } from "./league-changes";
 import { reachCopies } from "./ours";
+import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // Something the rulebook doesn't have (docs/PLAN-new-design.md step 6c part 2; rulebooks phase 5, community-confirmed;
 // the mock's rulebook.js rbNewCard). When an answer for an episode says the show changed how it's played (research's
@@ -317,7 +318,7 @@ export interface DeskNotice {
 /** The couches' show changes the desk decides: one sent there, and a split (as many say it's new as say it isn't). */
 export async function deskNotices(): Promise<DeskNotice[]> {
   const { rows } = await pool.query(
-    `SELECT n.id, n.season_id, n.episode_number, n.note, n.status, n.line, COALESCE(ss.name, s.name || ' ' || ss.season_number) AS season, ss.rulebook_id
+    `SELECT n.id, n.season_id, n.episode_number, n.note, n.status, n.line, ${SEASON_NAME_SQL} AS season, ss.rulebook_id
        FROM rulebook_notices n JOIN show_seasons ss ON ss.id = n.season_id JOIN shows s ON s.id = ss.show_id
       WHERE n.status IN ('open', 'desk') ORDER BY n.created_at`
   );

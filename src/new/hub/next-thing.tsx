@@ -13,6 +13,7 @@ import { paths } from "../routes";
 import { Avatar } from "../ui/bars";
 import { Btn, BtnLink } from "../ui/parts";
 import { openWatching } from "../watching/sheets";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 const KEY = "gys.nextThing.away";
 const listeners = new Set<() => void>();
@@ -45,7 +46,7 @@ const useAway = () =>
   );
 
 /** "Survivor 51", "The Traitors 5"; a sport's season by its name alone. */
-const labelOf = (s: HomeShow) => `${plainName(s.show.name)}${s.show.kind !== "sport" && s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
+const labelOf = (s: HomeShow) => `${plainName(s.show.name)}${s.show.kind !== "sport" ? seasonTail(s) : ""}`;
 /** "Riley", "Riley and Sam", "Riley and 3 others". */
 const withWho = (names: string[]) => (names.length < 3 ? names.join(" and ") : `${names[0]} and ${names.length - 1} others`);
 /** "Episode 9 is on Wednesday". */

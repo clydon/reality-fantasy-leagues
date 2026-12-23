@@ -2,6 +2,7 @@ import { ownPace } from "@/lib/game/streaming";
 import { epName, showWords } from "@/lib/game/show-words";
 import { whereWords } from "@/lib/sharing";
 import type { Couch, CouchShow, Home, HomeShow, OnNow, Space } from "../data";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Where everyone is (the user's picks of the 2026-11-01 mocks, F, C and B): what one person on the couch watches and how far they
 // are in each (the hub's couch row opens it: person-sheet.tsx), who's up to which episode on a show's Episodes tab, and Tonight's
@@ -16,7 +17,7 @@ type Season = HomeShow | CouchShow;
 export const plainName = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").trim() || name;
 
 /** "Survivor 51", "The Traitors 5": the show as people say it, and its season. */
-export const seasonLabel = (s: Pick<Season, "show" | "seasonNumber">) => `${plainName(s.show.name)}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
+export const seasonLabel = (s: Pick<Season, "show" | "seasonNumber" | "seasonCalled">) => `${plainName(s.show.name)}${seasonTail(s)}`;
 
 export interface PersonShow {
   seasonId: string;

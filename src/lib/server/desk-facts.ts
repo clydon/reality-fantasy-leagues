@@ -8,6 +8,7 @@ import { settleNow } from "./community-results";
 import { pool, HttpError } from "./db";
 import { byNewest, deskLines, logDesk, readable, type DeskLine } from "./desk";
 import { syncSeasonLeagues } from "./season-decisions";
+import { SEASON_NAME_SQL } from "@/lib/game/season-name.js";
 
 // A fact on the desk (docs/PLAN-new-design.md step 6b part 2; the mock's community.js adminFact): what each source said,
 // and the people who flagged it, where it counts, and the admin's decision. Deciding makes it canonical and locked
@@ -58,7 +59,7 @@ const SOURCE: Record<string, string> = { paste: "pasted the results", quick: "ch
 export async function deskFact(id: string): Promise<DeskFact> {
   if (!isUuid(id)) throw new HttpError(404, "Fact not found");
   const { rows } = await pool.query(
-    `SELECT d.*, ss.show_id, ss.season_number, COALESCE(ss.name, s.name || ' ' || ss.season_number) AS season_name, s.slug,
+    `SELECT d.*, ss.show_id, ss.season_number, ${SEASON_NAME_SQL} AS season_name, s.slug,
             left(split_part(COALESCE(NULLIF(trim(lu.name), ''), lu.username), ' ', 1), 15) AS locked_name, sc.photo_url
        FROM season_decisions d JOIN show_seasons ss ON ss.id = d.season_id JOIN shows s ON s.id = ss.show_id
        LEFT JOIN "user" lu ON lu.id = d.locked_by

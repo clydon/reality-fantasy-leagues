@@ -27,6 +27,7 @@ import { epName, type GameLabel, type ShowWords } from "@/lib/game/show-words";
 import { someNamed } from "@/lib/game/people-named";
 import { catsTally } from "@/lib/sports/game-glance";
 import { glanceCats } from "@/lib/sports/categories-view";
+import { seasonWord } from "@/lib/game/season-name.js";
 
 /** A run of episodes as a tag: "Eps 4 to 8", a team's games by name ("KC @ BUF to NYJ @ BUF"); one alone is its tag. */
 const runTag = (w: ShowWords, a: number, b: number, W = w.ep) => (a === b ? epName({ ...w, ep: W }, a, "tag") : w.names ? `${epName(w, a, "tag")} to ${epName(w, b, "tag")}` : `${W}s ${a} to ${b}`);
@@ -692,7 +693,7 @@ export function ArchivePage({ show, open, onClose }: { show: ShowData; open: boo
   const range = q.hasNextPage && cursor !== null ? nextRange(rec, cursor) : null;
   const E = show.words.episode;
   const most = t ? Math.max(1, ...t.people.map((p) => p.above + p.level + p.below)) : 1;
-  const label = show.header ? `${(show.header.show.name ?? "").replace(/^The /, "")}${show.header.seasonNumber ? ` · Season ${show.header.seasonNumber}` : ""}` : "";
+  const label = show.header ? `${(show.header.show.name ?? "").replace(/^The /, "")}${show.header.seasonNumber ? ` · ${seasonWord(show.header)}` : ""}` : "";
   const aired = (n: number) => dateOf(show.episodes?.episodes.find((e) => e.number === n)?.airAt);
   return (
     <PushedPage open={open} onClose={onClose} title="Finished games" back="Games">

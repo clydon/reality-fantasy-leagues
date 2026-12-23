@@ -2352,7 +2352,7 @@ function StartFrame({ show, n, tag, live = false, onClose, children, ...rest }: 
         </button>
         <hgroup className="relative px-4">
           <p data-start-kicker className="type-kicker truncate ">
-            {kickerOf(header.show.name, header.seasonNumber)}
+            {kickerOf(header.show.name, header)}
           </p>
           <h3 className="type-caption mt-1 text-[48px] font-black italic leading-[0.86] [word-spacing:0.14em]">Episode {n}</h3>
           {/* The tag's place is held before it's known, so nothing under it moves when it comes (the slow filmstrip's rule). */}
@@ -2804,7 +2804,7 @@ function EndPanel({ show, episode: n, info, games, onBack, onKeepWatching }: { s
         <Backdrop art={art} colour={colour} />
         <hgroup className="relative px-4">
           <p className="type-kicker truncate ">
-            {kickerOf(header.show.name, header.seasonNumber)} · Episode {n}
+            {kickerOf(header.show.name, header)} · Episode {n}
           </p>
           <h3 className="type-caption mt-1 text-[44px] font-black italic leading-[0.86] [word-spacing:0.14em]">{nights.length ? "Your night so far" : `How was Episode ${n}?`}</h3>
         </hgroup>

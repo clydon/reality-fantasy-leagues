@@ -128,7 +128,7 @@ const show = (seasonId, o = {}) => ({ seasonId, show: { name: `Show ${seasonId}`
 
 test("the last episode you revealed on a show you play, one on now first", () => {
   const r = replayOf({ shows: [show("old", { status: "completed", latestAired: 13, seenThrough: 13 }), show("now", { seenThrough: 4 })] });
-  assert.deepEqual(r, { seasonId: "now", n: 4, name: "Show now", season: 1 });
+  assert.deepEqual(r, { seasonId: "now", n: 4, name: "Show now", season: "Season 1" });
 });
 
 test("nothing revealed, or no game on any show: nothing to replay", () => {

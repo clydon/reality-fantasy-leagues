@@ -186,7 +186,7 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
           }}
         />
       )}
-      {show.header && <HowItWorksPage seasonId={seasonId} couchId={couchId} name={show.header.show.name} seasonNumber={show.header.seasonNumber} artUrl={show.header.show.artUrl} />}
+      {show.header && <HowItWorksPage seasonId={seasonId} couchId={couchId} name={show.header.show.name} seasonNumber={show.header.seasonNumber} seasonCalled={show.header.seasonCalled} artUrl={show.header.show.artUrl} />}
     </div>
   );
 }

@@ -11,6 +11,7 @@ import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { ScoringLink } from "./scoring";
 import { Face, IconBox } from "./parts";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // How it works (the mock's rulebook.js howPage), for everyone: a page pushed over the show from its ⋯ menu and the
 // Games tab (?page=how-it-works). It draws R1's view model (formats/rulebook-describe.js howItWorks): the premise,
@@ -34,12 +35,15 @@ export function HowItWorksPage({
   couchId,
   name,
   seasonNumber,
+  seasonCalled,
   artUrl,
 }: {
   seasonId: string;
   couchId: string | null;
   name: string;
   seasonNumber: number | null;
+  /** What its network calls it, where that isn't its number (season-name.js). */
+  seasonCalled: string | null;
   artUrl: string | null;
 }) {
   const how = usePushedPage("how-it-works");
@@ -48,7 +52,7 @@ export function HowItWorksPage({
     <PushedPage open={how.open} onClose={how.close} title="How it works" back={name.replace(/^The /, "")}>
       <div data-how className="mx-2 mb-10 mt-3 pb-6">
         {page.data ? (
-          <HowItWorksBody page={page.data} seasonId={seasonId} name={name} seasonNumber={seasonNumber} artUrl={artUrl} suggest={{ couchId }} />
+          <HowItWorksBody page={page.data} seasonId={seasonId} name={name} seasonNumber={seasonNumber} seasonCalled={seasonCalled} artUrl={artUrl} suggest={{ couchId }} />
         ) : page.error ? (
           <p className="px-2 pt-6 text-sm text-muted-foreground">How it works didn&rsquo;t load. Try again in a moment.</p>
         ) : (
@@ -92,6 +96,7 @@ export function HowItWorksBody({
   seasonId,
   name,
   seasonNumber,
+  seasonCalled,
   artUrl,
   suggest,
 }: {
@@ -99,6 +104,8 @@ export function HowItWorksBody({
   seasonId: string;
   name: string;
   seasonNumber: number | null;
+  /** What its network calls it, where that isn't its number (season-name.js). */
+  seasonCalled: string | null;
   artUrl: string | null;
   suggest?: { couchId: string | null };
 }) {
@@ -134,7 +141,7 @@ export function HowItWorksBody({
         <span aria-hidden className="absolute inset-0 -z-[1] bg-[linear-gradient(180deg,transparent_40%,var(--background)_100%)]" />
         <h2 className="type-caption text-[56px] leading-[.9] [text-shadow:0_2px_20px_rgba(0,0,0,.5)]">
           {short}
-          {seasonNumber ? ` ${seasonNumber}` : ""}
+          {seasonTail({ seasonNumber, seasonCalled })}
         </h2>
         <span className="mt-3 flex max-w-full items-stretch self-start">
           <span className="type-caption flex flex-none items-center gap-1.5 whitespace-nowrap bg-secondary py-1.5 pl-2.5 pr-5 text-sm tracking-[0.04em] [clip-path:polygon(0_0,100%_0,calc(100%_-_10px)_100%,0_100%)]">

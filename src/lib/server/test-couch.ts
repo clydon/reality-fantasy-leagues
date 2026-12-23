@@ -11,6 +11,7 @@ import { isImpersonating, isSuperAdminUser, type Session } from "./auth-helpers"
 import { newCouch } from "./couches";
 import { HttpError, pool } from "./db";
 import { games } from "./show-space";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // A super admin's test couch (db/migrations/0151; docs/PLAN-researched-survivor.md). Temporary tooling for testing during a
 // season without touching the real games: one of your couches' games on a season, copied (src/lib/game/shadow.ts: every move
@@ -82,7 +83,7 @@ export async function tester(session: Session, o: { asSelf?: boolean } = {}): Pr
 export async function testCouchOf(adminId: string, viewingAs: string | null): Promise<TestCouch> {
   const row = await one(
     pool,
-    `SELECT t.*, c.name, sc.name AS source_couch, s.name AS show, ss.season_number
+    `SELECT t.*, c.name, sc.name AS source_couch, s.name AS show, ss.season_number, ss.called
        FROM test_couches t JOIN couches c ON c.id = t.couch_id
        LEFT JOIN couches sc ON sc.id = t.source_couch_id
        LEFT JOIN show_seasons ss ON ss.id = t.source_season_id LEFT JOIN shows s ON s.id = ss.show_id
@@ -107,7 +108,7 @@ export async function testCouchOf(adminId: string, viewingAs: string | null): Pr
       ? {
           id: row.couch_id,
           name: row.name,
-          from: [row.source_couch, row.show ? `${(row.show as string).replace(/^The /, "")}${row.season_number ? ` ${row.season_number}` : ""}` : null].filter(Boolean).join(" · "),
+          from: [row.source_couch, row.show ? `${(row.show as string).replace(/^The /, "")}${seasonTail({ seasonNumber: row.season_number, seasonCalled: row.called })}` : null].filter(Boolean).join(" · "),
           rules: row.rules,
           researching: !!row.researching_at && Date.now() - new Date(row.researching_at).getTime() < RESEARCH_STALE_MS,
           message: row.message,
@@ -139,7 +140,7 @@ async function sourcesOf(adminId: string, testCouch: string | null): Promise<Tes
   const list = await games(adminId, { couchIds: rows.map((r) => r.couch_id as string) });
   const out = new Map<string, TestCouch["sources"][number]>();
   const { rows: seasons } = await pool.query(
-    "SELECT ss.id, ss.season_number, s.name FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = ANY($1::uuid[])",
+    "SELECT ss.id, ss.season_number, ss.called, s.name FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = ANY($1::uuid[])",
     [[...new Set(list.map((g) => g.seasonId).filter(Boolean))]]
   );
   for (const g of list) {
@@ -147,7 +148,7 @@ async function sourcesOf(adminId: string, testCouch: string | null): Promise<Tes
     const key = `${g.couchId}/${g.seasonId}`;
     const s = seasons.find((x) => x.id === g.seasonId);
     const couch = rows.find((r) => r.couch_id === g.couchId)?.couch as string;
-    const label = `${couch} · ${s ? `${(s.name as string).replace(/^The /, "")}${s.season_number ? ` ${s.season_number}` : ""}` : "a season"}`;
+    const label = `${couch} · ${s ? `${(s.name as string).replace(/^The /, "")}${seasonTail({ seasonNumber: s.season_number, seasonCalled: s.called })}` : "a season"}`;
     out.set(key, { couchId: g.couchId, seasonId: g.seasonId, label, games: (out.get(key)?.games ?? 0) + 1 });
   }
   return [...out.values()];

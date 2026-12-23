@@ -7,11 +7,13 @@ import {
   pickSeason,
   releaseOf,
   sameShow,
+  seasonSpan,
   seasonStatus,
   slugOf,
   zoneOf,
   type ListingHit,
   type ShowKind,
+  type TvEpisode,
   type TvSeason,
   type TvShow,
 } from "@/lib/game/listing";
@@ -22,6 +24,7 @@ import { findArtLater } from "./show-art";
 import { latestAired, seasonSchedules } from "./schedule";
 import { isTvmaze, ListingsUnavailable, seasonListing, showListing } from "./listings";
 import { linkLater } from "./sports/season";
+import { seasonTail } from "@/lib/game/season-name.js";
 
 // Add a show (docs/PLAN-new-design.md step 10 part 1; the mock's refine.js addShowSheet): follow a show from its TV listing,
 // or by name when the listings don't have it. A show is made once for everyone: found by its TVmaze id, else by its name
@@ -75,14 +78,14 @@ async function madeToday(userId: string): Promise<number> {
   return rows[0].n as number;
 }
 
-async function makeShow(
+export async function makeShow(
   db: Db,
-  userId: string,
+  userId: string | null,
   name: string,
   listing: { hit: ListingHit; fetchedAt: string } | null,
   cap = true
 ): Promise<string> {
-  if (cap && (await madeToday(userId)) >= NEW_SHOWS_A_DAY) throw new HttpError(429, `You've added ${NEW_SHOWS_A_DAY} new shows today. Try again tomorrow.`);
+  if (cap && userId && (await madeToday(userId)) >= NEW_SHOWS_A_DAY) throw new HttpError(429, `You've added ${NEW_SHOWS_A_DAY} new shows today. Try again tomorrow.`);
   const kind = listing?.hit.kind ?? "competition";
   const t = termsOf(kind);
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -104,7 +107,7 @@ async function makeShow(
 }
 
 /** The show already here that this listing is: by its TVmaze id, else by name and country (and then it's linked). */
-async function showForListing(hit: ListingHit, fetchedAt: string): Promise<string | null> {
+export async function showForListing(hit: ListingHit, fetchedAt: string): Promise<string | null> {
   const { rows } = await pool.query("SELECT id FROM shows WHERE tvmaze_id = $1", [hit.tvmazeId]);
   if (rows.length) return rows[0].id as string;
   const { rows: named } = await pool.query("SELECT id, name, created_by IS NULL AS curated FROM shows WHERE tvmaze_id IS NULL AND archived = false");
@@ -132,10 +135,12 @@ async function seasonHere(showId: string, number: number | null, chosen = false)
 }
 
 /** A season's row from its listing (status, dates, how it's released, its air time and zone). */
-function seasonRow(show: TvShow, season: TvSeason, episodes: ReturnType<typeof episodesOf>, raw: Parameters<typeof releaseOf>[0], now: Date) {
+function seasonRow(show: TvShow, listed: TvSeason, episodes: ReturnType<typeof episodesOf>, raw: TvEpisode[], now: Date) {
+  const season = { ...listed, ...seasonSpan(listed, raw) };
   const status = seasonStatus(season, now);
   const { release, dropAt } = releaseOf(raw);
-  const count = season.episodeOrder && season.episodeOrder > 0 ? season.episodeOrder : status === "completed" && episodes.length ? episodes.length : null;
+  // Over: as many as there were, whatever was ordered (Dancing with the Stars 35: thirteen, and twelve aired).
+  const count = status === "completed" && episodes.length ? episodes.length : season.episodeOrder && season.episodeOrder > 0 ? season.episodeOrder : null;
   return {
     status,
     premiere: season.premiereDate ?? null,
@@ -163,9 +168,10 @@ async function writeEpisodes(db: Db, seasonId: string, episodes: ReturnType<type
   }
 }
 
-/** Make (or read again: `existing`) a season from its listing: the season's row and every regular episode's air time. */
-export async function listedSeason(showId: string, show: TvShow, season: TvSeason, base: string, now: Date, existing: string | null): Promise<string> {
-  const raw = await seasonListing(season.id, base);
+/** Make (or read again: `existing`) a season from its listing: the season's row and every regular episode's air time.
+ *  `given`: its episodes, when they're in hand (an import's file: library/import.ts). */
+export async function listedSeason(showId: string, show: TvShow, season: TvSeason, base: string, now: Date, existing: string | null, given?: TvEpisode[]): Promise<string> {
+  const raw = given ?? (await seasonListing(season.id, base));
   const episodes = episodesOf(raw);
   const row = seasonRow(show, season, episodes, raw, now);
   const c = await pool.connect();
@@ -226,7 +232,7 @@ async function followAt(userId: string, seasonId: string, seen: number | undefin
   const [schedules, { rows }] = await Promise.all([
     seasonSchedules([seasonId], now),
     pool.query(
-      `SELECT s.name, ss.season_number, s.set_up_at IS NOT NULL AS ready FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
+      `SELECT s.name, ss.season_number, ss.called, s.set_up_at IS NOT NULL AS ready FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE ss.id = $1`,
       [seasonId]
     ),
   ]);
@@ -243,7 +249,7 @@ async function followAt(userId: string, seasonId: string, seen: number | undefin
   const r = rows[0];
   // As people say it: "The Traitors", not "The Traitors (US)" (way-in.ts plainShow).
   const show = r.name.replace(/\s*\([^)]*\)\s*$/, "").trim() || r.name;
-  return { seasonId, label: `${show}${r.season_number ? ` ${r.season_number}` : ""}`, made: false, ready: !!r.ready, aired, seenThrough: mark };
+  return { seasonId, label: `${show}${seasonTail({ seasonNumber: r.season_number, seasonCalled: r.called })}`, made: false, ready: !!r.ready, aired, seenThrough: mark };
 }
 
 /**
