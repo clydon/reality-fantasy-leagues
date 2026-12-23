@@ -317,7 +317,12 @@ export class Together extends Alone {
     const news = this.news(now);
     if (news) {
       this.tell(news);
-      return this.raise("result", news.q.id, now, RESULT_MS);
+      // Whatever else the same play settled is said with it, once: three in a row was three goes at the same touchdown.
+      const also: string[] = [];
+      for (let x = this.news(now); x && also.length < 4; x = this.news(now)) (this.tell(x), also.push(x.q.id));
+      this.raise("result", news.q.id, now, RESULT_MS + also.length * 1_300);
+      if (also.length && this.up) this.up = { ...this.up, also };
+      return;
     }
     const due = this.saved.asked.find((x) => !x.seen && !this.passed.has(x.q.id) && this.open(x, now));
     if (due) {
@@ -511,8 +516,28 @@ export class Together extends Alone {
       return { at: a.q.at, odds: a.q.odds, right: known ? [st.answer!] : null, off: !!known && st.answer === "off", settled: known ? (st.at ?? a.q.at) : null, answers };
     });
   }
+  /** Everybody's points. Whoever's been taken out, and whoever's let every one go by, is in it at the foot with no place: nobody loses to somebody
+   *  who isn't playing. Let back in, or once they've tapped one, they're where their points put them. */
   table(now: number): NightRow[] {
-    return standings(this.calls(now), this.others(now));
+    const { all, inIt, not } = this.split(now);
+    return [
+      ...standings(all, inIt),
+      ...not.map((w): NightRow => {
+        const mine = this.calls(now).flatMap((c) => ((a) => (a && c.right && !c.off ? [c.right.includes(a.answer)] : []))(c.answers.find((a) => a.who === w.id)));
+        return { who: w.id, name: w.name, you: w.id === YOU, bank: ledgerOf(this.calls(now), w.id).bank, right: mine.filter(Boolean).length, of: mine.length, place: null };
+      }),
+    ];
+  }
+  /** Who's in the running, and the list with only their answers in it. */
+  split(now: number): { all: PointCall[]; inIt: { id: string; name: string }[]; not: { id: string; name: string }[] } {
+    const out = new Set(this.link.s.who.filter((w) => w.out).map((w) => w.id));
+    const calls = this.calls(now);
+    const said = new Set(calls.flatMap((c) => c.answers.map((a) => a.who)));
+    const idle = (id: string) => !said.has(id) && this.missedBy(id) >= 2;
+    const others = this.others(now);
+    const not = others.filter((w) => out.has(w.id) || idle(w.id));
+    const gone = new Set(not.map((w) => w.id));
+    return { all: calls.map((c) => ({ ...c, answers: c.answers.filter((a) => !gone.has(a.who)) })), inIt: others.filter((w) => !gone.has(w.id)), not };
   }
   /** Who's still to answer the one that's up, of whoever's playing: somebody who's let two go by is watching (room.ts). */
   thinking(now: number): Who[] {

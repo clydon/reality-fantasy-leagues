@@ -50,6 +50,13 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
   }, [near]);
   const [hops, setHops] = useState<Record<string, number>>({});
   const [read, setRead] = useState(0);
+  /** Just said they're on an app: what that does, for a few seconds. */
+  const [late, setLate] = useState(0);
+  useEffect(() => {
+    if (!late) return;
+    const id = window.setTimeout(() => setLate(0), 7_000);
+    return () => window.clearTimeout(id);
+  }, [late]);
   const left = m.started == null ? null : m.started - at;
   const tick = left == null ? null : Math.ceil(left / 1000);
   const going = tick != null;
@@ -61,7 +68,11 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
     const you = id === link.s.me;
     if (you && (link.s.on[id] || Object.values(link.s.on).includes(id))) link.send({ k: "down" });
     else if (you || !m.climb) setHops((x) => ({ ...x, [link.s.me!]: (x[link.s.me!] ?? 0) + 1 }));
-    else link.send({ k: "up", who: id });
+    else {
+      // It does something under a thumb whatever the room makes of it.
+      setHops((x) => ({ ...x, [id]: (x[id] ?? 0) + 1 }));
+      link.send({ k: "up", who: id });
+    }
     setNear(you ? null : id);
   };
   // Trivia while they wait: nobody starts it, and nobody has to play.
@@ -78,6 +89,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
   const still = z?.phase === "ask" ? who.filter((w) => z.grey.has(w.id) && w.line === "here" && (z.k < 2 || [1, 2].some((n) => link.s.quiz?.said[z.k - n]?.some((x) => x[0] === w.id)))) : [];
   const wait = still.length > 0 && still.length <= 2 && who.length > still.length ? still.map((w) => (w.id === link.s.me ? "you" : w.name)) : null;
   const top = z?.table[0] && z.table[0].right >= 3 ? z.table[0] : null;
+  const ownRight = z?.table.find((x) => x.id === link.s.me)?.right ?? 0;
   const who1 = near ? who.find((w) => w.id === near) : null;
   const { sent, send } = useSend(m.code, gameLine(m.game.teams));
   const canStart = r.ready && (host || mine);
@@ -107,7 +119,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
                 // No room for it under here: the two things somebody who's just come in has to know.
                 <span data-in className="min-w-0 leading-tight">
                   <h1 className="truncate text-body font-bold">You&rsquo;re in</h1>
-                  <span className="block truncate text-body-small font-semibold text-white/90">{mine ? "You can start it" : `${name} starts it`}</span>
+                  <span className="line-clamp-2 text-body-small font-semibold text-white/90">{mine ? "You can start it" : `${name} starts it`}</span>
                 </span>
               )}
             </span>
@@ -161,7 +173,12 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
             </button>
           </>
         )}
-        {onTv && <HowWatching className={`mx-4 ${low && quiz ? "mt-1.5" : "mt-3"} ${quiet}`} row={low && quiz} onSay={onTv} />}
+        {late > 0 && (
+          <p role="status" data-tv-told className={`gl-in mx-4 mt-3 text-body-small font-bold ${quiet}`}>
+            Your phone will wait {late} seconds for your TV. You can match it once it’s on
+          </p>
+        )}
+        {onTv && <HowWatching className={`mx-4 ${low && quiz ? "mt-1.5" : "mt-3"} ${quiet}`} row={low && quiz} onSay={(x) => (onTv(x), x && setLate(40))} />}
         <div className={`mt-3 flex items-baseline justify-between gap-3 px-4 text-body font-bold ${quiet}`}>
           <button type="button" data-people-open onClick={onPeople} className="nd-press relative flex flex-none items-baseline gap-1.5 after:absolute after:-inset-x-2 after:-inset-y-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-white">
             <b className="type-num gl-26">{who.length}</b> here
@@ -175,6 +192,10 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
             <span key={wait.join()} data-waiting-for={wait.join(" and ")} className="gl-roll min-w-0 truncate text-body-small font-bold">
               Waiting for {wait.join(" and ")}
             </span>
+          ) : quiz && z!.phase === "over" && (z!.mine != null || z!.k > 0) ? (
+            <span key={`o${z!.k}`} data-own={z!.mine == null ? "late" : z!.mine === z!.q!.right ? "right" : "wrong"} className="gl-roll min-w-0 truncate text-body-small font-bold">
+              {z!.mine == null ? "Nothing from you in time" : z!.mine === z!.q!.right ? `You got it. ${ownRight} right` : `Not that one. ${ownRight} right`}
+            </span>
           ) : quiz && top ? (
             <span key={top.id} data-front={top.id} className="gl-roll flex min-w-0 items-center gap-2 text-body-small font-bold">
               <Pet id={top.id} size={24} />
@@ -183,7 +204,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
               </span>
             </span>
           ) : quiz ? (
-            <span className="min-w-0 truncate text-body-small font-semibold text-white/85">Most right gets a crown</span>
+            <span className="min-w-0 truncate text-body-small font-semibold text-white/85">Just for fun. Most right gets a crown</span>
           ) : high > 2 ? (
             <span key={high} className="gl-roll" data-high={high}>
               <b className="type-num gl-26">{high}</b> high
@@ -267,21 +288,23 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
   return quiz ? <CrownContext value={crowned}>{page}</CrownContext> : page;
 }
 
+export const WHY_TV = "An app like YouTube TV runs up to a minute late. Say so, and your phone waits for it.";
 /** Asked while there's time to answer it: a television that's late is told what happened by a phone that isn't. */
 export function HowWatching({ onSay, row = false, className = "" }: { onSay: (late: boolean) => void; /** On one line, where a question has the room. */ row?: boolean; className?: string }) {
+  const three: [string, string, boolean][] = [["tv-level", "Cable", false], ["tv-behind", "An app", true], ["tv-none", "No TV", false]];
   const b = `nd-press min-w-0 rounded-[3px] bg-white/[.16] font-bold focus-visible:outline-2 focus-visible:outline-white ${row ? "min-h-11 flex-none px-3 text-body-small" : "min-h-12 flex-1 px-2 py-1 text-row leading-tight"}`;
   return (
     <div data-how-watching role="group" aria-labelledby="how-watching" className={`${row ? "flex items-center gap-1.5" : ""} ${className}`}>
       <p id="how-watching" className={row ? "min-w-0 flex-1 text-body-small font-bold leading-tight" : "text-body font-bold"}>
         {row ? "Watching on" : "How are you watching?"}
       </p>
-      <div className={row ? "contents" : "mt-1.5 flex gap-1.5"}>
-        <button type="button" data-btn="tv-level" onClick={() => onSay(false)} className={b}>
-          {row ? "Cable, antenna" : "Cable or antenna"}
-        </button>
-        <button type="button" data-btn="tv-behind" onClick={() => onSay(true)} className={b}>
-          {row ? "An app" : "An app or a stream"}
-        </button>
+      {!row && <p className="text-body-small leading-snug text-white/85">{WHY_TV}</p>}
+      <div className={row ? "contents" : "mt-2 flex gap-1.5"}>
+        {three.map(([id, name, late]) => (
+          <button key={id} type="button" data-btn={id} onClick={() => onSay(late)} className={b}>
+            {name}
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -308,7 +331,7 @@ export function How({ back }: { back: boolean }) {
       {[
         ["A question every few minutes", back ? "About what happens next. The game stops for it" : "About what happens next, while the teams take a break"],
         ["You get 200 points to bet", "Tap an answer to put 20 on it. The less likely it is, the more it wins"],
-        ["The most points at the end wins", "Miss one, and it costs you nothing"],
+        ["The most points at the end wins", "Get one wrong and you lose what you put on it. Skip one and it costs nothing"],
       ].map(([t, s]) => (
         <li key={t} className="border-t border-border py-3 first:border-t-0">
           <b className="type-head block">{t}</b>

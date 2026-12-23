@@ -10,7 +10,7 @@ const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, ".
 const { Room } = jiti("../rooms/src/room.ts");
 const { told } = jiti("../src/play/room/link.ts");
 const { Together } = jiti("../src/play/room/together.ts");
-const { listOf, questionsOf } = jiti("../src/play/room/questions.ts");
+const { bodyOf, checked, listOf, questionsOf } = jiti("../src/play/room/questions.ts");
 const { factsOf } = jiti("../src/play/facts.ts");
 const { football } = jiti("../src/play/sports.ts");
 const { standingOf } = jiti("../src/lib/sports/call-view.ts");
@@ -109,7 +109,7 @@ test("played back: three phones, one with its clock four minutes out, are at the
       p.last = `${up.key}${up.phase}`;
       if (up.phase === "ask") seen.set(p.name, [...(seen.get(p.name) ?? []), p.game.current.q.text]);
       if (up.phase === "result") {
-        results++;
+        results += 1 + (up.also?.length ?? 0);
         // Never before its play.
         assert.ok(standingOf(p.game.current.q.make, p.game.plays, p.game.ended).answer, "a result's known from the plays that are up");
       }
@@ -352,5 +352,18 @@ test("ended early: the points are what they were, nothing's settled by what nobo
     assert.ok(p.game.finished && p.game.stopped && !p.game.ended, "it's the last page, and not the final");
     assert.equal(p.game.plays.length, at, "with no more plays than there were");
     assert.deepEqual(table(p, n), before, "and the points as they stood");
+  }
+});
+
+test("a play a flag or a review held is later once the next snap's in: whoever comes in then has the same questions as whoever was asked them", () => {
+  const { facts, averages } = KEPT;
+  const qs = questionsOf(facts, averages);
+  const first = { at: qs[0].q.at, text: qs[0].q.text };
+  for (const { q } of qs.slice(1)) {
+    const i = facts.plays.findIndex((p) => p.id === q.id);
+    // Asked when it was stamped, and moved on by up to a couple of minutes since (sport.ts holdOutcomes).
+    for (const ms of [0, 5_000, 29_300, 110_000]) assert.equal(checked({ ...bodyOf(q), at: q.at - ms }, false, facts, averages, first), true, `${q.text}, ${ms / 1000} s on`);
+    assert.equal(checked({ ...bodyOf(q), at: q.at - 20 * 60_000 }, false, facts, averages, first), false, "a time that's nowhere near it is somebody's own");
+    assert.ok(i >= 0);
   }
 });

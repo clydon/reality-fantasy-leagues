@@ -50,6 +50,8 @@ export interface Up {
   key: string;
   since: number;
   ms: number;
+  /** Settled by the same play, and said with it. */
+  also?: string[];
 }
 
 /** How long each is up. Played back nothing's hurrying anyone, so a question has longer. */

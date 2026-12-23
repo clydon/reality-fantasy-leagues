@@ -162,6 +162,8 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
         }),
         onChange: (x) => {
           if (!live) return;
+          // ESPN or the whole line? The room's the one to ask: no answer from it either, and it's no signal.
+          if (x.failures) link.now();
           setTrouble(x.failures < 2 ? null : navigator.onLine === false ? "signal" : "plays");
           if (x.asOf == null) return void (x.failures > 2 && setAway(true));
           setAway(false);
@@ -191,7 +193,7 @@ export function useRoom(base: string, code: string, me: Me | null): InRoom {
       poller?.stop();
       document.removeEventListener("visibilitychange", seen);
     };
-  }, [event, mode]);
+  }, [event, mode, link]);
 
   // The host's phone deals the lobby's trivia, by what each is about: every phone writes it out from its own numbers.
   const [quizless, joined] = [!!link.s.meta && !link.s.quiz && link.s.meta.started == null, link.way === "in"];

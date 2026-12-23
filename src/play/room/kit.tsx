@@ -2,7 +2,7 @@
 
 // Parts of a room that more than one of its screens has (docs/design-round/guests-shape.md, "Running a room"): the letters, large and small, a
 // button of two the same weight, a line you type in, and a card said to everyone. Drawn in the lab (src/new/dev/guests-lab).
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Eye, EyeOff, Send } from "lucide-react";
 import { TEXT_MAX } from "../../../rooms/src/protocol";
 import { Fit, Sheet } from "../parts";
@@ -90,6 +90,21 @@ export function Note({ children, data, urgent = false, label }: { children: Reac
     </div>
   );
 }
+/** Where a card comes, over the talk. A second tap as one goes would land on whatever was under it, so for a moment it lands on nothing. */
+export function Over({ card }: { card: ReactNode }) {
+  const [had, setHad] = useState(false);
+  const [shield, setShield] = useState(false);
+  if (!!card !== had) {
+    setHad(!!card);
+    setShield(!card);
+  }
+  useEffect(() => {
+    if (!shield) return;
+    const id = window.setTimeout(() => setShield(false), 600);
+    return () => window.clearTimeout(id);
+  }, [shield]);
+  return card || (shield ? <span aria-hidden data-shield className="absolute inset-0 z-20 block" /> : null);
+}
 export const About = ({ id, t, s, off = false, end }: { id: string; t: string; s?: ReactNode; off?: boolean; end?: ReactNode }) => (
   <span className="flex items-center gap-3">
     <span className={off ? "opacity-45 grayscale" : ""}>
@@ -104,7 +119,7 @@ export const About = ({ id, t, s, off = false, end }: { id: string; t: string; s
 );
 
 /** What you say: the same box in the same place, before it starts and all night. What wouldn't go stays in it, and says why over it. */
-export function Say({ onSay, why, onType, dark = false, children }: { /** True once it's gone. */ onSay: (text: string) => boolean; /** Why the last one didn't go, or why nobody can. */ why: { text: string; shut?: boolean } | null; onType?: () => void; /** On the two teams' ground. */ dark?: boolean; children?: ReactNode }) {
+export function Say({ onSay, why, onType, dark = false, ask = "Say something", children }: { /** What the box says, empty. */ ask?: string; /** True once it's gone. */ onSay: (text: string) => boolean; /** Why the last one didn't go, or why nobody can. */ why: { text: string; shut?: boolean } | null; onType?: () => void; /** On the two teams' ground. */ dark?: boolean; children?: ReactNode }) {
   const [text, setText] = useState("");
   /** The last thing sent: back in the box if it wouldn't go. */
   const [last, setLast] = useState("");
@@ -139,7 +154,7 @@ export function Say({ onSay, why, onType, dark = false, children }: { /** True o
             onType?.();
           }}
           maxLength={TEXT_MAX}
-          placeholder={shut ? why!.text : "Say something"}
+          placeholder={shut ? why!.text : ask}
           aria-label="Say something"
           autoComplete="off"
           enterKeyHint="send"

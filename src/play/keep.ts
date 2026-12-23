@@ -92,6 +92,8 @@ export interface KeptRoom {
   was?: boolean;
   /** Said whether its television's behind. */
   asked?: boolean;
+  /** And whether the wait for it's right. */
+  matched?: boolean;
 }
 const ROOMS = 6;
 export const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), (x) => x.toString(36).padStart(2, "0")).join("").slice(0, 32);

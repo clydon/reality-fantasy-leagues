@@ -406,7 +406,10 @@ class Real {
       await this.frame("tapped My phone knew first");
       await this.press('[data-btn="matched"]');
     } else if (what === "scroll") {
-      await this.page.locator("[data-column]").evaluate((e) => e.scrollTo({ top: Math.max(0, e.scrollHeight - e.clientHeight - 700) }));
+      const b = await this.page.locator("[data-column]").boundingBox();
+      if (!b) return;
+      await this.page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      for (let i = 0; i < 5; i++) (await this.page.mouse.wheel(0, -140), await wait(120));
       await wait(1_000);
       await this.frame("scrolled back up the plays");
       await wait(14_000);

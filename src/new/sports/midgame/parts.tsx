@@ -184,14 +184,15 @@ export const names = (xs: { you: boolean; name: string; bet?: number | null }[])
 /** How likely an answer is, quieter than the answer; with points on it, what it would win. */
 function Odds({ pc, bet }: { pc: number; bet: number | null }) {
   return (
-    <span data-mid-odds={pc} data-mid-wins={bet ? winOf(bet, pc) : undefined} className="type-small flex-none whitespace-nowrap tabular-nums text-muted-foreground">
-      {bet ? <>{pc}% · <Wins n={winOf(bet, pc)} /></> : `${pc}% likely`}
+    <span data-mid-odds={pc} data-mid-wins={bet ? winOf(bet, pc) : undefined} className="type-small max-w-full tabular-nums text-muted-foreground">
+      {/* What it wins goes under, never off the edge, for somebody with their text set large. */}
+      <span className="whitespace-nowrap">{bet ? `${pc}% ·` : `${pc}% likely`}</span> {bet ? <Wins n={winOf(bet, pc)} /> : null}
     </span>
   );
 }
 /** "wins 41", the number rolled as what's on it changes. */
 export const Wins = ({ n }: { n: number }) => (
-  <span className="text-foreground">
+  <span className="whitespace-nowrap text-foreground">
     wins <b key={n} className="inline-block font-bold motion-safe:animate-[count-roll_.2s_cubic-bezier(.16,1,.3,1)_both]">{n}</b>
   </span>
 );

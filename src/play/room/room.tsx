@@ -11,11 +11,11 @@ import { End } from "../end";
 import { Game } from "../game";
 import { readRoom, writeMe, writeRoom, type Me } from "../keep";
 import { MeRow } from "../me";
-import { Bar, Fields, Fit, Sheet } from "../parts";
+import { AskingContext, Bar, Fields, Fit, ordinal, Sheet } from "../parts";
 import { CrownContext, FacesContext, MeContext, Pet } from "../pet";
-import { About, Btn, Code, CodeSheet, Note, Say } from "./kit";
-import { gameLine, Lobby } from "./lobby";
-import { BehindSheet, Column, HostBar, NightSheet, type Tab } from "./night";
+import { About, Btn, Code, CodeSheet, Note, Over, Say } from "./kit";
+import { gameLine, Lobby, WHY_TV } from "./lobby";
+import { BehindSheet, Column, Goodnight, HostBar, NightSheet, type Tab } from "./night";
 import { scoredOf } from "./quiz";
 import { AskerCard, Everyone, isIn, Person, seenOf, VoteCard, type Room } from "./people";
 import { useRoom } from "./use-room";
@@ -28,6 +28,8 @@ const SHOWN_MS = 6_000;
 const SETTLED_IN_MS = 5_000;
 /** What an app's stream is taken to run behind, till they've put it right (seconds). */
 const LATE_S = 40;
+/** Long enough to have seen a few plays on both. */
+const CHECK_MS = 90_000;
 
 const WONT: Partial<Record<No, string>> = {
   word: "That one won’t go. Try other words",
@@ -53,6 +55,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
   const [since] = useState(() => Date.now());
   const [covered, setCovered] = useState(false);
   const [letters, setLetters] = useState(false);
+  const [matched, setMatched] = useState(() => !!readRoom(code).matched);
 
   // Whatever a person did waits for this television: their name on the list too.
   const who = useMemo(() => (g ? g.people(now) : s.who), [g, now, s.who]);
@@ -98,6 +101,18 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
   const fresh = ((xs) => (xs.length >= FLOOD ? xs : []))(inIt.filter((w) => w.id !== s.me && at - w.came < FRESH_MS && w.came - (names.get(m.host)?.came ?? 0) > FRESH_MS));
   const no = link.no?.k === "say" && now - link.no.at < 4_000 ? link.no.why : null;
   const shut = m.mute ? "Typing’s off tonight" : mine?.hush ? `${hostName}’s turned your typing off` : link.no?.k === "say" && link.no.why === "not-now" ? WONT["not-now"]! : null;
+  const match = () => {
+    setMatched(true);
+    writeRoom(code, { matched: true });
+  };
+  // Here before, and gone since: what they come back to is theirs, not a newcomer's.
+  const back = ((had) => {
+    if (!g || !had || !mine || at - mine.came < 90_000) return null;
+    const rows = g.table(now);
+    const you = rows.find((x) => x.you)!;
+    const missed = g.saved.asked.filter((a) => !a.mine && a.gone && (g.callOf(a)?.t ?? 0) > mine.came).length;
+    return { bank: you.bank, place: you.place, of: rows.filter((x) => x.place != null).length, missed };
+  })(g && now - since < SHOWN_MS + 3_000 && g.saved.asked.some((a) => a.mine));
   const saying = {
     onSay: (x: string) => link.say(x),
     why: shut ? { text: shut, shut: true } : no ? { text: WONT[no] ?? "That didn’t go" } : null,
@@ -111,7 +126,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
   const undo = s.undo && s.undo.until > at ? s.undo : null;
   let card: ReactNode = null;
   if (g?.up || (m.started != null && !g)) card = null;
-  else if (v && about && !v.came && at >= v.t && (host || v.you)) card = <VoteCard key={`${v.who}${v.t}`} v={v} w={about} by={nameOf(v.by)} host={host} hostName={hostName} left={v.ends - at} onSay={(out) => link.send({ k: "ballot", out })} />;
+  else if (v && about && !v.came && at >= v.t && (host || v.you)) card = <VoteCard key={`${v.who}${v.t}`} v={lines.some((l) => l.text === v.about) || host ? v : { ...v, about: undefined }} w={about} by={nameOf(v.by)} host={host} hostName={hostName} left={v.ends - at} onSay={(out) => link.send({ k: "ballot", out })} />;
   else if (host && undo)
     card = (
       <Note data="removed">
@@ -136,18 +151,47 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
     card = (
       <Note data="tv" urgent label="How are you watching?">
         <b className="type-head block">How are you watching?</b>
-        <span className="mt-0.5 block text-body-small text-muted-foreground">An app like YouTube TV runs up to a minute late. Say so, and your phone waits for your TV.</span>
+        <span className="mt-0.5 block text-body-small text-muted-foreground">{WHY_TV}</span>
         <div className="mt-3 flex gap-2.5">
           <Btn data="tv-level" onClick={answered}>
-            Cable or antenna
+            Cable
           </Btn>
           <Btn data="tv-behind" onClick={() => (answered(), g.setBehind(LATE_S, Date.now()), setBehind(true))}>
-            An app or a stream
+            An app
+          </Btn>
+          <Btn data="tv-none" onClick={answered}>
+            No TV
           </Btn>
         </div>
       </Note>
     );
-  else if (g && mine?.late && now - since < SHOWN_MS + 3_000)
+  // The wait's a guess till they've seen a play on both: asked once, after the first few.
+  else if (g && g.behind > 0 && !g.ended && !matched && at > (m.started ?? 0) + g.behind * 1_000 + CHECK_MS)
+    card = (
+      <Note data="tv-check" urgent label="Is your phone waiting long enough?">
+        <b className="type-head block">Has your phone known before your TV?</b>
+        <span className="mt-0.5 block text-body-small text-muted-foreground">It’s waiting {g.behind} seconds, which is a guess.</span>
+        <div className="mt-3 flex gap-2.5">
+          <Btn data="tv-early" onClick={() => (match(), g.setBehind(g.behind + 10, Date.now()), setBehind(true))}>
+            Yes, it has
+          </Btn>
+          <Btn data="tv-fine" onClick={match}>
+            No, it’s right
+          </Btn>
+        </div>
+      </Note>
+    );
+  else if (g && back && now - since < SHOWN_MS + 3_000)
+    card = (
+      <Note data="came-back">
+        <b className="type-head block">
+          You’re back, with {back.bank} points
+          {back.place ? `, ${ordinal(back.place)} of ${back.of}` : ""}
+        </b>
+        <span className="mt-0.5 block text-body-small text-muted-foreground">{back.missed ? `${back.missed} question${back.missed > 1 ? "s" : ""} went by, and cost you nothing.` : "You haven’t missed a question."}</span>
+      </Note>
+    );
+  else if (g && mine?.late && now - since < SHOWN_MS + 3_000 && !g.saved.asked.some((a) => a.mine))
     card = (
       <Note data="came-late">
         <b className="type-head block">You’ve got 200 points, and every question from here</b>
@@ -190,6 +234,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
     <FacesContext value={faces}>
       <MeContext value={seenAs}>
       <CrownContext value={crowns}>
+      <AskingContext value={g?.up?.phase === "ask"}>
       <div data-room={code} data-way={link.way} data-behind={g?.behind ?? 0} className="relative h-[100dvh] min-h-[520px] overflow-hidden">
         {g && !g.finished && (
           <Game
@@ -214,13 +259,13 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
                   <Say {...saying} />
                 </div>
               ),
-              card,
+              card: <Over card={card} />,
               onTable: () => setTab("points"),
               of: inIt.length,
             }}
           />
         )}
-        {g?.finished && <End game={g} now={now} me={seenAs} next={null} note={((o) => o && `${o.names.length > 2 ? `${o.names.length} phones have` : `${o.names.join(" and ")}’s phone${o.names.length > 1 ? "s have" : " has"}`} no signal. The points could still change till ${new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(o.until)}`)(g.outstanding(now))} onAgain={done} onDoor={done} />}
+        {g?.finished && <End game={g} now={now} me={seenAs} next={null} note={((o) => o && `${o.names.length > 2 ? `${o.names.length} phones have` : `${o.names.join(" and ")}’s phone${o.names.length > 1 ? "s have" : " has"}`} no signal. The points could still change till ${new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(o.until)}`)(g.outstanding(now))} onAgain={done} onDoor={done} talk={<Goodnight names={names} lines={lines} me={s.me} saying={saying} onOne={(id, line) => setOne({ id, line })} />} />}
         {!g && m.started != null && !r.ready && <Waiting away={r.away} teams={m.game.teams} onDoor={leave} />}
         {(!g || (m.started != null && at < m.started + 900)) && !g?.finished && (!m.started || at < m.started + 900) && (
           <div className={g ? "pointer-events-none absolute inset-0 z-40" : "absolute inset-0"}>
@@ -247,6 +292,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
         </Sheet>
         {sheet}
       </div>
+      </AskingContext>
       </CrownContext>
       </MeContext>
     </FacesContext>

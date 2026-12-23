@@ -2,16 +2,17 @@
 
 // How you did (docs/design-round/guests-shape.md, the podium and Your night, drawn for a room): who won, where you came, your points through the
 // game, your best answer, then another one. One quiet line says what else there is; nothing asks for anything.
-import { useContext, useMemo } from "react";
+import { useContext, useMemo, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import { ledgerOf, START, type PointCall } from "../lib/sports/call-points";
+import { START, type PointCall } from "../lib/sports/call-points";
 import { viewOf } from "../lib/sports/call-view";
 import { colourField } from "../new/sports/team-field";
 import { YOU, type Alone } from "./alone";
 import { SITE } from "./base";
 import type { Card } from "./board";
 import { COMPUTERS } from "./computers";
-import { cameOf, Table } from "./game";
+import { cameOf, label, Record, SaidBy, Table } from "./game";
+import { turnsOf } from "./record";
 import type { Me } from "./keep";
 import { calledOf } from "./me";
 import { Bar, Fit, ordinal } from "./parts";
@@ -23,13 +24,14 @@ const STAND = [
   { at: 2, h: 22, face: 66, delay: 0 },
 ];
 
-export function End({ game: g, now, me, next, onAgain, onDoor, note }: { /** Said under who won: what could still change it. */ note?: string | null; game: Alone; now: number; me: Me | null; /** What Play another plays. */ next: Card | null; onAgain: (c: Card) => void; onDoor: () => void }) {
+export function End({ game: g, now, me, next, onAgain, onDoor, note, talk }: { /** A room's: it goes on under who won. */ talk?: ReactNode; /** Said under who won: what could still change it. */ note?: string | null; game: Alone; now: number; me: Me | null; /** What Play another plays. */ next: Card | null; onAgain: (c: Card) => void; onDoor: () => void }) {
   const calls = useMemo(() => g.calls(now), [g, now]);
   const table = g.table(now);
   const you = table.find((r) => r.you)!;
   const played = g.saved.asked.some((a) => a.mine);
   const won = table[0];
   const level = won.place == null;
+  const ranked = table.filter((r) => r.place != null).length;
   const faces = useContext(FacesContext);
   const colour = ((c) => (c === "#cfc8bb" ? "#7c86a3" : c))((won.you ? me?.colour : (faces.get(won.who)?.colour ?? COMPUTERS.find((c) => c.id === won.who)?.colour)) ?? "#39435a");
   const name = (r: typeof won) => (r.you ? calledOf(me) : r.name);
@@ -55,7 +57,7 @@ export function End({ game: g, now, me, next, onAgain, onDoor, note }: { /** Sai
         <div className="mx-auto mt-auto flex w-full items-end gap-1.5 pt-6" aria-hidden>
           {STAND.map((s) => {
             const r = table[s.at];
-            if (!r) return null;
+            if (!r || (!level && r.place == null)) return null;
             // Level with somebody is on the same step as them.
             const h = STAND.find((x) => x.at === (s.at && table[1]?.place === r.place ? 1 : s.at))!.h;
             return (
@@ -75,7 +77,7 @@ export function End({ game: g, now, me, next, onAgain, onDoor, note }: { /** Sai
         </div>
         <p className="mt-3 flex min-h-[58px] items-center gap-3 border-t-[3px] border-white bg-[rgba(6,8,12,.55)] px-3" data-came-in={you.place ?? ""}>
           <Pet id={YOU} size={34} />
-          <b className="gl-20 min-w-0 flex-1 font-bold leading-tight">{!played ? (g.room ? "You watched this one" : "You let them all go by") : you.place === 1 ? "That’s you" : you.place ? `${table.some((r) => !r.you && r.place === you.place) ? "You tied for" : "You came"} ${ordinal(you.place)} of ${table.length}` : "Everyone finished level"}</b>
+          <b className="gl-20 min-w-0 flex-1 font-bold leading-tight">{!played ? (g.room ? "You watched this one" : "You let them all go by") : you.place === 1 ? "That’s you" : you.place ? `${table.some((r) => !r.you && r.place === you.place) ? "You tied for" : "You came"} ${ordinal(you.place)} of ${ranked}` : "Everyone finished level"}</b>
           {you.place !== 1 && (
             <b className="type-num gl-30" data-final-bank>
               {you.bank}
@@ -83,7 +85,8 @@ export function End({ game: g, now, me, next, onAgain, onDoor, note }: { /** Sai
           )}
         </p>
       </section>
-      {played && <YourGame g={g} calls={calls} now={now} />}
+      {talk}
+      {played && <YourGame g={g} calls={calls} now={now} place={you.place} />}
       <div className="px-4 pt-7">
         <Bar data="again" title={g.room ? "Play something else" : "Play another"} line={next ? `${next.teams.map((t) => t.name).join(" at ")}, ${next.mode === "live" ? "on now" : next.when}` : "See what there is"} onClick={() => (next ? onAgain(next) : onDoor())} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />
         {next && (
@@ -95,7 +98,7 @@ export function End({ game: g, now, me, next, onAgain, onDoor, note }: { /** Sai
       <section className="px-4 pt-8">
         <h2 className="type-section mb-2">Everyone</h2>
         <div className="dark text-foreground">
-          <Table rows={table} me={me} room={g.room} />
+          <Table rows={table} me={me} room={g.room} notes={g.room ? new Map(table.filter((r) => r.place == null && !level).map((r) => [r.who, r.of ? "removed" : "watched"])) : undefined} who={(id) => <SaidBy g={g} id={id} now={now} />} />
         </div>
       </section>
       <p className="px-4 pb-[calc(28px+env(safe-area-inset-bottom,0px))] pt-8 text-body-small text-white/75">
@@ -110,19 +113,16 @@ export function End({ game: g, now, me, next, onAgain, onDoor, note }: { /** Sai
 }
 
 /** Your points after each question, over the middle of the computers'; and the one you had that fewest of them did. */
-function YourGame({ g, calls, now }: { g: Alone; calls: PointCall[]; now: number }) {
+function YourGame({ g, calls, now, place }: { g: Alone; calls: PointCall[]; now: number; /** Where you finished. */ place: number | null }) {
   const others = g.others(now);
-  const them = !g.room ? "Bots" : others.length === 1 ? others[0].name : "Room";
-  const steps = useMemo(
-    () =>
-      calls.map((c, k) => {
-        const done = calls.slice(0, k + 1);
-        const banks = others.map((c) => ledgerOf(done, c.id).bank).sort((a, b) => a - b);
-        const mine = c.answers.find((x) => x.you);
-        return { bank: ledgerOf(done, YOU).bank, mid: banks[Math.floor(banks.length / 2)] ?? START, right: mine && !c.off ? !!c.right?.includes(mine.answer) : null };
-      }),
-    [calls, others]
-  );
+  const them = !g.room ? "Bots" : others.length === 1 ? others[0].name : "The rest";
+  // As it was settled, which is the night you had; never as it was asked.
+  const steps = useMemo(() => turnsOf(calls, others), [calls, others]);
+  const top = steps.reduce<(typeof steps)[number] | null>((a, x) => (x.place != null && (!a || x.place < a.place!) ? x : a), null);
+  const worst = useMemo(() => {
+    const of = calls.flatMap((c, k) => ((b) => (b?.came === "lost" ? [{ k, bet: b.bet }] : []))(g.saved.asked[k] && g.betOn(g.saved.asked[k], now)));
+    return of.sort((a, b) => b.bet - a.bet || b.k - a.k)[0] ?? null;
+  }, [calls, g, now]);
   const best = useMemo(() => {
     const of = calls.flatMap((c, k) => {
       const mine = c.answers.find((x) => x.you);
@@ -152,8 +152,9 @@ function YourGame({ g, calls, now }: { g: Alone; calls: PointCall[]; now: number
       <h2 className="type-title gl-44">Your game</h2>
       <p className="gl-20 mt-2 font-semibold" data-right={`${right}/${of}`}>
         {right} of {of} right
+        {top && place != null && top.place! < place && <span data-top={top.place}>. You were {ordinal(top.place!)} for a while, with {top.bank}</span>}
       </p>
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 block w-full" role="img" aria-label={`Your points after each of ${calls.length} questions, from 200 to ${end.bank}. The middle one of ${g.room ? "the room" : "the bots"} ended on ${end.mid}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 block w-full" role="img" aria-label={`Your points as each of ${calls.length} questions was settled, from 200 to ${end.bank}. The middle one of ${g.room ? "the room" : "the bots"} ended on ${end.mid}`}>
         <path d={line("mid")} fill="none" stroke="rgba(255,255,255,.42)" strokeWidth="1.5" />
         <path d={line("bank")} fill="none" stroke="#fff" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
         {pts.map((p, i) => i > 0 && p.right != null && <circle key={i} cx={x(i)} cy={y(p.bank)} r={5} fill={p.right ? "var(--good)" : "#06080c"} stroke={p.right ? "#06080c" : "#fff"} strokeWidth="2" />)}
@@ -173,6 +174,26 @@ function YourGame({ g, calls, now }: { g: Alone; calls: PointCall[]; now: number
           </span>
         </div>
       )}
+      {worst && a && worst.bet >= 20 && <Costly g={g} k={worst.k} bet={worst.bet} now={now} />}
+      {g.room && (
+        <div className="mt-5 text-foreground">
+          <Record g={g} now={now} />
+        </div>
+      )}
     </section>
+  );
+}
+/** The one that cost the most, by the one that did best. */
+function Costly({ g, k, bet, now }: { g: Alone; k: number; bet: number; now: number }) {
+  const a = g.saved.asked[k];
+  const v = viewOf(a.q.make, a.q.at, g.plays, g.facts.sides, g.facts.people);
+  return (
+    <div data-costly={a.q.id} className="mt-5 border-t border-white/20 pt-5">
+      <h3 className="text-body font-semibold text-white/80">The one that cost you most</h3>
+      <b className="gl-20 mt-1.5 block font-bold leading-snug">{cameOf(g, a, v, now).what}</b>
+      <span className="mt-1.5 block text-body text-white/85">
+        You said {label(v, a.mine!.answer)}, for −{bet}.
+      </span>
+    </div>
   );
 }

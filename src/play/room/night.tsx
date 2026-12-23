@@ -10,11 +10,13 @@ import { footballLog, type LogPlay } from "../../lib/sports/football-log";
 import { ledgerOf } from "../../lib/sports/call-points";
 import { viewOf } from "../../lib/sports/call-view";
 import { TeamMark } from "../../new/sports/parts";
-import { label, shortOf, Table, Yours } from "../game";
+import { label, SaidBy, shortOf, Table, Yours } from "../game";
+import { movedOf } from "../record";
 import type { Me } from "../keep";
 import { Sheet } from "../parts";
 import { Pet } from "../pet";
-import { Btn } from "./kit";
+import { Btn, Say } from "./kit";
+import type { Saying } from "./lobby";
 import { Everyone, isIn, Rules, seenOf, type Room } from "./people";
 import type { Together } from "./together";
 
@@ -66,8 +68,8 @@ function PlayLine({ r, g }: { r: LogPlay; g: Together }) {
   const side = g.facts.sides.find((s) => s.id === r.play.team);
   return (
     <li data-play-line={r.play.id} className="flex flex-none items-baseline gap-2 text-body-small text-muted-foreground">
-      <span className={`type-num w-[34px] flex-none text-right text-num-row ${(r.yards ?? 0) > 0 ? "text-good" : (r.yards ?? 0) < 0 ? "text-live" : ""}`}>{r.icon || r.yards == null ? "" : signed(r.yards)}</span>
-      {side && <span className="w-8 flex-none font-bold">{side.abbr}</span>}
+      <span className={`type-num min-w-[34px] flex-none text-right text-num-row ${(r.yards ?? 0) > 0 ? "text-good" : (r.yards ?? 0) < 0 ? "text-live" : ""}`}>{r.icon || r.yards == null ? "" : signed(r.yards)}</span>
+      {side && <span className="min-w-8 flex-none font-bold">{side.abbr}</span>}
       <span className="min-w-0 truncate">
         {r.note === "incomplete" ? "No catch" : r.type}
         {r.who ? `, ${plainly(r.who)}` : ""}
@@ -89,7 +91,7 @@ function Drive({ f, onOpen }: { f: Fold; onOpen: () => void }) {
     <li className="flex-none">
       <button type="button" data-drive={f.plays.length} onClick={onOpen} aria-label={`${f.abbr ?? ""} ${words}. Show each one`} className="nd-press relative flex w-full items-baseline gap-2 text-left text-body-small text-muted-foreground after:absolute after:inset-x-0 after:-inset-y-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-foreground">
         <span className="w-[34px] flex-none" />
-        <span className="w-8 flex-none font-bold">{f.abbr}</span>
+        <span className="min-w-8 flex-none font-bold">{f.abbr}</span>
         <span className="min-w-0 truncate">{words.replace(/^./, (x) => x.toUpperCase())}</span>
         <ChevronDown className="size-3.5 flex-none self-center" aria-hidden />
       </button>
@@ -172,14 +174,16 @@ function folded(items: Item[], abbrOf: (unit: string | null | undefined) => stri
 export function Column({ g, now, names, lines, unsaid, onOne }: { /** Typed with no signal: yours, waiting. */ unsaid: string[]; g: Together; now: number; names: ReadonlyMap<string, Who>; lines: Line[]; onOne: (id: string, line: number) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const stuck = useRef(true);
+  /** When a hand was last on it: only that takes it off what's newest. A question coming up over it moves it too. */
+  const held = useRef(0);
   /** Scrolled back up it: what's new is a tap away, and nothing moves under them. */
   const [up, setUp] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const plays = g.plays;
   // Not while the graphic's still saying it, over this.
-  const told = g.saved.asked.filter((a) => a.told && g.callOf(a)?.said?.length && !(g.up?.phase === "result" && g.up.key === a.q.id)).map((a) => a.q.id).join();
+  const told = g.saved.asked.filter((a) => a.told && g.callOf(a)?.said?.length && !(g.up?.phase === "result" && (g.up.key === a.q.id || g.up.also?.includes(a.q.id)))).map((a) => a.q.id).join();
   const lates = g.lates(now);
-  const held = lates.map((x) => `${x.id}/${x.who}/${x.at}`).join();
+  const late = lates.map((x) => `${x.id}/${x.who}/${x.at}`).join();
   const items = useMemo<Item[]>(() => {
     const log = plays.length ? footballLog(plays, g.facts.sides) : [];
     const out: Item[] = [
@@ -189,13 +193,13 @@ export function Column({ g, now, names, lines, unsaid, onOne }: { /** Typed with
         .flatMap((r): Item[] => (r.kind === "play" ? [{ k: "play", r, t: g.upAt(r.play.id), key: r.play.id }] : /^(End of|Halftime)/.test(r.words) ? [{ k: "part", words: r.words, t: g.upAt(r.play.id), key: `p${r.play.id}` }] : [])),
       ...lines.map((l): Item => ({ k: "line", l, t: g.lineAt(l), key: `l${l.id}` })),
       ...(told ? told.split(",") : []).map((id): Item => ({ k: "came", id, t: g.toldAt(id), key: `c${id}` })).filter((x) => x.t > 0),
-      ...(held ? held.split(",") : []).map((x): Item => (([id, who, t]) => ({ k: "late", id, who, t: Number(t), key: `w${id}${who}` }))(x.split("/"))),
+      ...(late ? late.split(",") : []).map((x): Item => (([id, who, t]) => ({ k: "late", id, who, t: Number(t), key: `w${id}${who}` }))(x.split("/"))),
     ];
     out.sort((a, b) => a.t - b.t);
     if (lines[0]?.lobby) out.unshift({ k: "part", words: "Before the game", t: 0, key: "before" });
     const team = new Map(log.map((d) => [d.unit, d.team]));
     return folded(out, (unit) => g.facts.sides.find((s) => s.id === team.get(unit ?? ""))?.abbr ?? null, open);
-  }, [plays, lines, told, held, g, open]);
+  }, [plays, lines, told, late, g, open]);
   useEffect(() => {
     const el = box.current;
     if (el && stuck.current) el.scrollTop = el.scrollHeight;
@@ -221,10 +225,16 @@ export function Column({ g, now, names, lines, unsaid, onOne }: { /** Typed with
         data-column={items.length}
         onScroll={(e) => {
           const el = e.currentTarget;
-          stuck.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+          const foot = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+          if (!foot && stuck.current && e.timeStamp - held.current > 1_500) return void (el.scrollTop = el.scrollHeight);
+          stuck.current = foot;
           setUp(!stuck.current);
           if (!stuck.current) setRead((n) => n + 1);
         }}
+        onTouchMove={(e) => (held.current = e.timeStamp)}
+        onWheel={(e) => (held.current = e.timeStamp)}
+        onKeyDown={(e) => (held.current = e.timeStamp)}
+        onPointerDown={(e) => (held.current = e.timeStamp)}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none]"
         tabIndex={0}
         role="log"
@@ -253,15 +263,7 @@ export function Column({ g, now, names, lines, unsaid, onOne }: { /** Typed with
               );
             return (
               <li key={x.key} data-line-of={w?.name} className={`flex-none py-0.5 ${rise(fresh)}`}>
-                <button type="button" onClick={() => onOne(x.l.who, x.l.id)} className="grid w-full grid-cols-[34px_1fr] items-start gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-foreground">
-                  <Pet id={x.l.who} size={34} />
-                  <span className="min-w-0">
-                    <b className="block text-body-small font-bold leading-none" style={{ color: `color-mix(in oklab, ${w?.colour ?? "#fff"} 78%, var(--foreground))` }}>
-                      {w?.name}
-                    </b>
-                    <span className="mt-1 block text-body leading-[1.3] [overflow-wrap:anywhere]">{x.l.text}</span>
-                  </span>
-                </button>
+                <Friend w={w} l={x.l} onOne={onOne} />
               </li>
             );
           })}
@@ -287,8 +289,42 @@ export function Column({ g, now, names, lines, unsaid, onOne }: { /** Typed with
     </div>
   );
 }
+/** What a friend's said: the brightest thing in the column. A tap is who they are. */
+const Friend = ({ w, l, onOne }: { w: Who | undefined; l: Line; onOne: (id: string, line: number) => void }) => (
+  <button type="button" onClick={() => onOne(l.who, l.id)} className="grid w-full grid-cols-[34px_1fr] items-start gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-foreground">
+    <Pet id={l.who} size={34} />
+    <span className="min-w-0">
+      <b className="block text-body-small font-bold leading-none" style={{ color: `color-mix(in oklab, ${w?.colour ?? "#fff"} 78%, var(--foreground))` }}>
+        {w?.name}
+      </b>
+      <span className="mt-1 block text-body leading-[1.3] [overflow-wrap:anywhere]">{l.text}</span>
+    </span>
+  </button>
+);
 /** The app's own way with a line of the talk (new/ui/live-chat.tsx). */
 const rise = (fresh: boolean) => (fresh ? "motion-safe:animate-[chat-in_.22s_cubic-bezier(.2,.8,.3,1)_both]" : "");
+
+/** The talk goes on under who won: that's when there's most to say. */
+export function Goodnight({ names, lines, me, saying, onOne }: { names: ReadonlyMap<string, Who>; lines: Line[]; me: string; saying: Saying; onOne: (id: string, line: number) => void }) {
+  return (
+    <section data-goodnight className="px-4 pt-6 text-foreground">
+      <ol className="mb-3 flex flex-col gap-2.5">
+        {lines.slice(-4).map((l) =>
+          l.who === me ? (
+            <li key={l.id} className="flex justify-end">
+              <span className="chosen max-w-[82%] rounded-[4px] px-3 py-1.5 text-body leading-[1.3] [overflow-wrap:anywhere]">{l.text}</span>
+            </li>
+          ) : (
+            <li key={l.id}>
+              <Friend w={names.get(l.who)} l={l} onOne={onOne} />
+            </li>
+          )
+        )}
+      </ol>
+      <Say {...saying} ask="Say goodnight" />
+    </section>
+  );
+}
 
 // ---- the host's row, and the night's one sheet ----
 
@@ -318,7 +354,10 @@ export function NightSheet({ open, tab, onTab, onClose, g, now, me, room, host, 
   const m = g.link.s.meta!;
   const seen = new Map(room.who.map((w) => [w.id, seenOf(w, room.at)]));
   const here = room.who.filter((w) => isIn(seen.get(w.id)!)).length;
-  const notes = new Map(room.who.filter((w) => !isIn(seen.get(w.id)!)).map((w) => [w.id, w.out ? "removed" : "left"]));
+  const rows = g.table(now);
+  const level = rows.every((r) => r.place == null);
+  const notes = new Map([...rows.filter((r) => r.place == null && !level).map((r): [string, string] => [r.who, "watching"]), ...room.who.filter((w) => !isIn(seen.get(w.id)!)).map((w): [string, string] => [w.id, w.out ? "removed" : "left"])]);
+  const { all, inIt } = g.split(now);
   return (
     <Sheet open={open} onClose={onClose} title="Tonight" line={tab === "points" ? "Everyone started with 200 points" : undefined}>
       <div role="tablist" data-tab={tab} className="-mx-1 mb-2 flex gap-[3px]">
@@ -335,7 +374,7 @@ export function NightSheet({ open, tab, onTab, onClose, g, now, me, room, host, 
       </div>
       {tab === "points" ? (
         <>
-          <Table rows={g.table(now)} me={me} room notes={notes} />
+          <Table rows={rows} me={me} room notes={notes} moved={movedOf(all, inIt, rows)} who={(id) => <SaidBy g={g} id={id} now={now} />} />
           <Yours g={g} now={now} />
           {onWatching && (
             <button type="button" data-watching-row onClick={onWatching} className="nd-press mt-4 flex min-h-[56px] w-full items-center gap-3 rounded-[4px] bg-background px-3.5 py-2 text-left focus-visible:outline-2 focus-visible:outline-foreground">

@@ -211,11 +211,11 @@ export function VoteCard({ v, w, by, host, hostName, left, onSay }: { v: Vote; w
   );
   return (
     <Note data="vote" urgent label={`Remove ${w.name}?`}>
-      <About id={w.id} t={`Remove ${w.name}?`} s={host ? `${by} asked the room. You’re the host: what you say settles it` : mine != null ? `You said ${mine ? "remove them" : "keep them"}. You can still change it` : `${by} asked. ${v.needs} of you have to say so, or ${hostName}`} />
+      <About id={w.id} t={`Remove ${w.name}?`} s={host ? `${by} asked the room. You’re the host: what you say settles it` : mine != null ? `You said ${mine ? "remove" : "keep"}. You can still change it` : `${by} asked. It takes ${v.needs} votes, or ${hostName}`} />
       {v.about && <p className="mt-2.5 border-t border-border pt-2.5 text-body leading-snug [overflow-wrap:anywhere]">&ldquo;{v.about}&rdquo;</p>}
       <div className="mt-3 flex gap-2">
-        {btn(false, "Keep them")}
-        {btn(true, "Remove them")}
+        {btn(false, "Keep")}
+        {btn(true, "Remove")}
       </div>
       <TimeLeft ms={ms} held={false} />
     </Note>

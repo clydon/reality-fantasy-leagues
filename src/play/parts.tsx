@@ -2,7 +2,7 @@
 
 // Parts the page shares with the rooms still to come (the guests round's lab draws with them: src/new/dev/guests-lab): one line as wide as it
 // can be, two teams' fields, the one thing to do, and a sheet.
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { colourField } from "../new/sports/team-field";
 
@@ -71,10 +71,13 @@ export function Bar({ title, line, tone = "must", onClick, end, disabled, type =
   );
 }
 
+/** A question's up behind whatever's open: every sheet says so, since it won't wait. */
+export const AskingContext = createContext(false);
 /** A sheet from the foot: the browser's own dialog, so the focus, Escape and what's behind it are the browser's to keep. A swipe down on its
  *  top closes it, as the app's do. */
 export function Sheet({ open, onClose, title, line, children }: { open: boolean; onClose: () => void; title: string; line?: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const asking = useContext(AskingContext);
   const [drag, setDrag] = useState<{ y: number; by: number } | null>(null);
   useEffect(() => {
     const d = ref.current;
@@ -123,6 +126,12 @@ export function Sheet({ open, onClose, title, line, children }: { open: boolean;
               </button>
             </div>
           </div>
+          {asking && (
+            <button type="button" data-asking onClick={onClose} className="gl-in nd-press mx-4 mb-3 flex min-h-12 flex-none items-center justify-between gap-3 rounded-[3px] bg-foreground px-3.5 text-left text-row font-bold text-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground">
+              There’s a question up
+              <span className="underline underline-offset-4">Answer it</span>
+            </button>
+          )}
           <div className="min-h-0 overflow-y-auto overscroll-contain px-4 pb-[calc(22px+env(safe-area-inset-bottom,0px))]">{children}</div>
         </>
       )}

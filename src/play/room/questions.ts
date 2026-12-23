@@ -5,7 +5,7 @@
 // Played back, whoever starts it hands the room the whole night's questions with how long the plays between them run (`listOf`), and every phone
 // reads where it is from the room's clock alone (`reachedAt`): nobody waits for anybody's phone, and somebody walking in late is where the rest are.
 import type { Body, Call, Meta } from "../../../rooms/src/protocol";
-import { askable, bestCalls, promptsOf, SETTLE_MS, FAIR, type CallPrompt, type PromptIn } from "../../lib/sports/call-prompt";
+import { askable, bestCalls, promptsOf, SAME_BREAK_MS, SETTLE_MS, FAIR, type CallPrompt, type PromptIn } from "../../lib/sports/call-prompt";
 import { standingOf } from "../../lib/sports/call-view";
 import type { ProjectedPlayer } from "../../lib/sports/projections";
 import type { Play } from "../../lib/sports/sport";
@@ -38,7 +38,9 @@ export function checked(b: Body, first: boolean, facts: Facts, averages: Project
     const o: PromptIn = inputOf(facts, upTo, averages, before ? [before] : []);
     const near = (x: CallPrompt) => x.kind === q.kind && x.team === q.team && x.people.join() === q.people.join() && JSON.stringify(shape(x)) === JSON.stringify(shape(q)) && (x.text !== q.text || Object.entries(x.odds ?? {}).every(([k, n]) => Math.abs(n - (q.odds![k] ?? -99)) <= 8));
     if (first) return Math.abs(q.at - timeOf(facts.plays[i])) < 15 * 60_000 && bestCalls(o, q.at, []).filter(two).some(near);
-    if (q.at !== timeOf(facts.plays[i])) return false;
+    // A flag or a review moves its play on to when it was announced, once the next snap's in (sport.ts holdOutcomes): somebody who comes in after
+    // that, or comes back, has it later than whoever was asked it, and it's the same question.
+    if (!(Math.abs(q.at - timeOf(facts.plays[i])) <= SAME_BREAK_MS)) return false;
     return promptsOf(o).some((x) => x.id === q.id && near(x)) || !!askable(o, i)?.calls.some(near);
   } catch {
     return false;

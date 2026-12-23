@@ -21,6 +21,7 @@ import { COMPUTERS } from "./computers";
 import type { Me } from "./keep";
 import { calledOf } from "./me";
 import { Pet } from "./pet";
+import { recordOf, saidBy, type Tally } from "./record";
 import { LEAGUE } from "./sports";
 import type { Trouble } from "./use-game";
 
@@ -85,6 +86,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
   const table = g.table(now);
   const you = table.find((r) => r.you)!;
   const lead = table[0];
+  const ranked = table.filter((r) => r.place != null).length;
   // A score comes up as the ball lands, never before it (the field says when).
   const score = field?.hold ?? last?.score ?? {};
   const [a, h] = [score[away.id] ?? 0, score[home.id] ?? 0];
@@ -117,7 +119,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
 
       {room?.bar}
       {/* You: your points, your place, and the way to everything of yours. */}
-      <button type="button" data-you-bar onClick={() => (room ? room.onTable() : setOpen(true))} aria-label={`${you.bank} points${you.place ? `, ${ordinal(you.place)} of ${table.length}` : ""}. Points and your questions`} className="nd-press mx-4 mt-2 flex h-[52px] flex-none items-center gap-2.5 rounded-[4px] bg-card px-3 text-left focus-visible:outline-2 focus-visible:outline-foreground">
+      <button type="button" data-you-bar onClick={() => (room ? room.onTable() : setOpen(true))} aria-label={`${you.bank} points${you.place ? `, ${ordinal(you.place)} of ${ranked}` : ""}. Points and your questions`} className="nd-press mx-4 mt-2 flex h-[52px] flex-none items-center gap-2.5 rounded-[4px] bg-card px-3 text-left focus-visible:outline-2 focus-visible:outline-foreground">
         <span className="rounded-[3px] outline-2 outline-offset-1 outline-foreground">
           <Pet id={YOU} size={28} />
         </span>
@@ -125,13 +127,17 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
         <b key={you.bank} data-bank={you.bank ?? 0} className="type-num gl-26 gl-roll leading-none">
           {you.bank}
         </b>
-        <span className="min-w-0 flex-1 truncate text-row font-semibold text-muted-foreground">{you.place ? `${ordinal(you.place)} of ${table.length}` : room && room.of > 1 ? `points, ${room.of} playing` : "points"}</span>
-        {lead.place && !lead.you && (
-          <span className="flex flex-none items-center gap-2 text-body-small font-semibold text-muted-foreground">
-            <Pet id={lead.who} size={22} />
-            {lead.name} {lead.bank}
-          </span>
-        )}
+        <span data-place={you.place ?? ""} className={`flex-none whitespace-nowrap text-row ${you.place === 1 ? "font-extrabold" : "font-semibold text-muted-foreground"}`}>{you.place ? `${ordinal(you.place)} of ${ranked}` : room && room.of > 1 ? `points, ${room.of} playing` : "points"}</span>
+        <span className="flex min-w-0 flex-1 items-center justify-end gap-2 text-body-small font-semibold text-muted-foreground">
+          {lead.place && !lead.you && (
+            <>
+              <Pet id={lead.who} size={22} />
+              <span className="min-w-0 truncate">
+                {lead.name} {lead.bank}
+              </span>
+            </>
+          )}
+        </span>
         <ChevronRight className="size-4 flex-none text-muted-foreground" aria-hidden />
       </button>
 
@@ -144,7 +150,7 @@ export function Game({ game: g, now, me, trouble, day, onLeave, room }: { room?:
           <div data-mid-place className="pointer-events-none absolute inset-x-0 top-px z-10 overflow-hidden pb-10 pl-3">
             {up && g.current && (
               <Plate key={`${up.key}:${up.phase === "result"}`} onTall={setTall}>
-                {up.phase === "result" ? <Came g={g} a={g.current} now={now} /> : <Question g={g} a={g.current} now={now} first={asked <= 2} />}
+                {up.phase === "result" ? up.also?.length ? <CameAll g={g} ids={[up.key, ...up.also]} now={now} /> : <Came g={g} a={g.current} now={now} /> : <Question g={g} a={g.current} now={now} first={asked <= 2} />}
               </Plate>
             )}
           </div>
@@ -241,7 +247,7 @@ function Question({ g, a, now, first }: { g: Alone; a: Asked; now: number; first
       <div className="mb-2.5 flex items-start gap-2.5">
         <Mark v={v} sides={sides} league={LEAGUE} />
         <span className="min-w-0 flex-1" aria-live="polite">
-          <span className="type-small block text-muted-foreground">{closed ? (g.dark ? "Closed" : g.room ? `Closed. ${call!.answers.length} of ${g.others(now).length + 1} answered` : "The bots are in") : v.lead === "No points yet" ? "No points yet, both teams together" : v.lead}</span>
+          <span className="type-small block font-semibold text-plate-muted">{v.lead === "No points yet" ? "No points yet, both teams together" : v.lead}</span>
           <b className="type-head mt-0.5 block text-balance font-bold">
             <Big text={v.ask} n={v.track?.to} />
           </b>
@@ -251,7 +257,7 @@ function Question({ g, a, now, first }: { g: Alone; a: Asked; now: number; first
       <div className="-mb-2 mt-1 flex h-11 items-center gap-2.5">
         {!closed && left > 0 && <Tray bet={bet} left={left} onSize={(n) => g.size(n, Date.now())} placed={mine != null} />}
         <small className="type-small min-w-0 text-muted-foreground">
-          {closed ? (`${mine && bet ? `Your ${bet} wins ${wins}. ` : ""}We’ll know ${known(a)}`) : mine ? (g.dark ? "No signal. It’ll count" : waiting.length > 0 && waiting.length < 3 ? `Waiting for ${waiting.join(" and ")}` : "You can still change it") : left <= 0 ? (g.saved.asked.some((x) => x.mine?.bet && !x.told) ? "All your points are on others. This still counts" : "Out of points. This still counts") : first ? "Only points. Gone if it’s wrong" : `${left} to bet with`}
+          {closed ? `${g.dark ? "Closed" : g.room ? `${call!.answers.length} of ${g.others(now).length + 1} answered` : "The bots are in"}. ${mine && bet ? `Right, you win ${wins}. ` : ""}We’ll know ${known(a)}` : mine ? (g.dark ? "No signal. It’ll count" : waiting.length > 0 && waiting.length < 3 ? `Waiting for ${waiting.join(" and ")}` : "You can still change it") : left <= 0 ? (g.saved.asked.some((x) => x.mine?.bet && !x.told) ? "All your points are on others. This still counts" : "Out of points. This still counts") : first ? `${bet} of your ${left} points on it. Wrong, they’re gone` : left < 100 ? `${left} left to put on one` : "Skip it, and it costs nothing"}
         </small>
       </div>
       {!closed && <TimeLeft key={g.up!.since} ms={g.up!.ms} held={g.held} />}
@@ -262,7 +268,9 @@ function Question({ g, a, now, first }: { g: Alone; a: Asked; now: number; first
 /** What came of it (call-view.ts resultOf), and a part nobody scored in said as that. */
 export function cameOf(g: Alone, a: Asked, v: CallView, now: number): ReturnType<typeof resultOf> {
   const st = g.standing(a, now);
-  const r = resultOf(v, a.q.make, st, g.facts.sides, a.mine?.answer ?? null);
+  const was = resultOf(v, a.q.make, st, g.facts.sides, a.mine?.answer ?? null);
+  // What happened as a sentence, and what you said beside it: "A touchdown before halftime. Not this time. You said No" reads as if there wasn't one.
+  const r = { ...was, what: was.what.replace(/^A touchdown/, "There was a touchdown"), how: was.how.replace(/^Not this time\. /, "") };
   const w = a.q.make.part;
   if (w?.asks?.kind !== "total" || w.asks.of || st.answer !== "no" || st.now !== 0) return r;
   return { ...r, what: w.to.kind !== "period" ? "Nobody scored" : w.to.period === 1 ? "No points in the 1st quarter" : w.to.period === 2 ? "No points by halftime" : `No points by the end of the ${ordinal(w.to.period)}` };
@@ -312,6 +320,38 @@ function Came({ g, a, now }: { g: Alone; a: Asked; now: number }) {
         )}
         <small className="type-small text-muted-foreground">{line}</small>
       </span>
+    </div>
+  );
+}
+
+/** Several settled by the same play: one graphic, each on its line, and what they did for you together. */
+function CameAll({ g, ids, now }: { g: Alone; ids: string[]; now: number }) {
+  const all = ids.flatMap((id) => g.saved.asked.find((a) => a.q.id === id) ?? []);
+  const calls = g.calls(now);
+  const rows = all.map((a) => {
+    const c = calls[g.saved.asked.indexOf(a)];
+    const v = viewFor(g, a);
+    const b = g.betOn(a, now);
+    return { a, v, off: c.off, answer: label(v, c.right?.[0]), points: !b?.bet || c.off ? null : b.came === "won" ? b.win : -b.bet, yes: c.right && a.mine ? c.right.includes(a.mine.answer) : null };
+  });
+  const sum = rows.reduce((n, r) => n + (r.points ?? 0), 0);
+  const mine = rows.some((r) => r.points != null);
+  return (
+    <div role="status" data-came={!mine ? "off" : sum > 0 ? "won" : "lost"} data-came-of={ids.join(" ")} className="pb-3 pl-3 pr-5 pt-2.5">
+      <div className="flex items-baseline justify-between gap-3">
+        <b className="type-head">{["Two", "Three", "Four", "Five"][ids.length - 2] ?? ids.length} settled at once</b>
+        {mine && <b className={`type-num gl-26 ${sum > 0 ? "text-good" : "text-muted-foreground"}`}>{sum > 0 ? `+${sum}` : sum < 0 ? `−${-sum}` : "0"}</b>}
+      </div>
+      <ul className="mt-1">
+        {rows.map((r) => (
+          <li key={r.a.q.id} className="flex items-baseline justify-between gap-3 border-t border-[color-mix(in_oklab,var(--foreground)_14%,transparent)] py-1.5">
+            <span className="type-small min-w-0">
+              {shortOf(r.a, r.v, g.facts.sides)} <b className="font-bold">{r.off ? "It counts for nobody" : r.answer}</b>
+            </span>
+            {r.points != null && <b className={`type-num text-num-row flex-none ${r.points > 0 ? "text-good" : "text-muted-foreground"}`}>{r.points > 0 ? `+${r.points}` : `−${-r.points}`}</b>}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -405,35 +445,129 @@ function Foot({ g, asked, trouble }: { g: Alone; asked: number; trouble: Trouble
   );
 }
 
-/** Everyone's points: you by the name you gave, the computers by theirs with a robot at their corner. */
-export function Table({ rows, me, room = false, notes }: { rows: NightRow[]; me: Me | null; /** People, not computers. */ room?: boolean; /** Said beside a name: gone, or left. */ notes?: ReadonlyMap<string, string> }) {
+/** Everyone's points: you by the name you gave, the computers by theirs with a robot at their corner. `moved`: places since the last one settled;
+ *  `who`: a tap on somebody has what they've said. */
+export function Table({ rows, me, room = false, notes, moved, who }: { rows: NightRow[]; me: Me | null; /** People, not computers. */ room?: boolean; /** Said beside a name: gone, left, or only watching. */ notes?: ReadonlyMap<string, string>; moved?: ReadonlyMap<string, number>; who?: (id: string) => ReactNode }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const at = rows.findIndex((r) => r.you);
+  const over = rows.slice(0, Math.max(0, at)).reverse().find((r) => r.place != null && rows[at].place != null && r.bank! > rows[at].bank!);
   return (
     <ol className="-mx-4" data-table={rows.length}>
-      {rows.map((r) => (
-        <li key={r.who} data-row={r.name} className={`flex h-11 items-center gap-3 px-4 ${r.you ? "chosen" : ""}`}>
-          <span className="type-num w-5 flex-none text-num-row text-muted-foreground">{r.place ?? ""}</span>
-          <span className={notes?.has(r.who) ? "opacity-45 grayscale" : ""}>
-            <Pet id={r.who} size={26} />
-          </span>
-          <b className={`type-row min-w-0 flex-1 truncate ${r.you ? "font-extrabold" : ""}`}>
-            {r.you ? calledOf(me) : r.name}
-            <span className="type-small ml-2 font-normal text-muted-foreground max-[359px]:hidden">{r.you ? "you" : room ? notes?.get(r.who) : "bot"}</span>
-          </b>
-          <small className="type-small flex-none tabular-nums text-muted-foreground">{r.of ? `${r.right} of ${r.of} right` : ""}</small>
-          <b className={`type-num gl-22 w-11 flex-none text-right leading-none ${r.place === 1 || r.you ? "" : "text-muted-foreground"}`}>{r.bank}</b>
-        </li>
-      ))}
+      {rows.map((r) => {
+        const by = moved?.get(r.who) ?? 0;
+        const tap = !!who && r.of > 0;
+        const line = (
+          <>
+            <span className="type-num w-5 flex-none text-num-row text-muted-foreground">{r.place ?? ""}</span>
+            <span className={notes?.has(r.who) ? "opacity-45 grayscale" : ""}>
+              <Pet id={r.who} size={26} />
+            </span>
+            <b className={`type-row min-w-0 flex-1 truncate ${r.you ? "font-extrabold" : ""}`}>
+              {r.you ? calledOf(me) : r.name}
+              <span className="type-small ml-2 font-normal text-muted-foreground max-[359px]:hidden">{r.you ? "you" : room ? notes?.get(r.who) : "bot"}</span>
+              {by !== 0 && (
+                <span data-moved={by} className="type-small ml-2 whitespace-nowrap font-semibold text-muted-foreground" aria-label={`${by > 0 ? "up" : "down"} ${Math.abs(by)}`}>
+                  {by > 0 ? "↑" : "↓"}
+                  {Math.abs(by)}
+                </span>
+              )}
+            </b>
+            <small className="type-small flex-none tabular-nums text-muted-foreground">{r.of ? `${r.right} of ${r.of} right` : ""}</small>
+            <b className={`type-num gl-22 w-11 flex-none text-right leading-none ${r.place === 1 || r.you ? "" : "text-muted-foreground"}`}>{r.bank}</b>
+          </>
+        );
+        const row = "flex min-h-11 w-full items-center gap-3 px-4 text-left";
+        return (
+          <li key={r.who} data-row={r.name} className={r.you ? "chosen" : ""}>
+            {tap ? (
+              <button type="button" aria-expanded={open === r.who} onClick={() => setOpen(open === r.who ? null : r.who)} className={`nd-press focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground ${row}`}>
+                {line}
+              </button>
+            ) : (
+              <span className={row}>{line}</span>
+            )}
+            {r.you && over && (
+              <span data-gap={over.bank! - r.bank!} className="type-small block pb-2.5 pl-[73px] pr-4 text-muted-foreground">
+                {over.bank! - r.bank!} behind {over.name}
+              </span>
+            )}
+            {open === r.who && who && <div className="pb-2.5 pl-[73px] pr-4">{who(r.who)}</div>}
+          </li>
+        );
+      })}
     </ol>
+  );
+}
+/** What one of them's said tonight, once it's settled: which, what they said, and what it did. */
+export function SaidBy({ g, id, now }: { g: Alone; id: string; now: number }) {
+  return (
+    <ul data-said-by={id}>
+      {saidBy(g.calls(now), id).map((x) => {
+        const a = g.saved.asked[x.i];
+        const v = viewFor(g, a);
+        return (
+          <li key={x.i} className="flex items-baseline justify-between gap-3 py-1">
+            <span className="type-small min-w-0 text-muted-foreground">
+              {shortOf(a, v, g.facts.sides)} <b className="font-bold text-foreground">{label(v, x.answer)}</b>
+            </span>
+            <b className={`type-num text-num-row flex-none ${x.right ? "text-good" : "text-muted-foreground"}`}>{x.points > 0 ? `+${x.points}` : `−${-x.points}`}</b>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** How your answers have gone, for whoever wants it: by what was on them, and by what they were about. Shut till it's asked for. */
+export function Record({ g, now }: { g: Alone; now: number }) {
+  const r = recordOf(g.calls(now), g.saved.asked);
+  if (r.stakes.reduce((n, t) => n + t.of, 0) < 2) return null;
+  const table = (name: string, xs: Tally[]) => (
+    <table className="w-full border-collapse">
+      <caption className="type-small pb-1 pt-2.5 text-left text-muted-foreground">{name}</caption>
+      <tbody>
+        {xs.map((t) => (
+          <tr key={t.name} className="border-t border-border">
+            <th scope="row" className="type-row py-2 text-left font-semibold">
+              {t.name}
+            </th>
+            <td className="type-small px-3 text-right tabular-nums text-muted-foreground">
+              {t.right} of {t.of}
+            </td>
+            <td className={`type-num text-num-row w-14 text-right ${t.points > 0 ? "text-good" : "text-muted-foreground"}`}>{t.points > 0 ? `+${t.points}` : t.points < 0 ? `−${-t.points}` : "0"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+  return (
+    <details data-record className="group mt-2 rounded-[4px] bg-background px-3.5">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 focus-visible:outline-2 focus-visible:outline-foreground [&::-webkit-details-marker]:hidden">
+        <b className="type-row">How your answers have gone</b>
+        <ChevronRight className="size-4 flex-none text-muted-foreground transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden />
+      </summary>
+      <div className="pb-3">
+        {table("By what you put on them", r.stakes)}
+        {table("By what they were about", r.kinds)}
+      </div>
+    </details>
   );
 }
 
 /** Every question you've had, the newest first: what you said, and what it came to or how it stands. */
 export function Yours({ g, now, bare = false }: { g: Alone; now: number; /** Under a heading that says so already. */ bare?: boolean }) {
   const list = [...g.saved.asked].reverse().filter((a) => a.mine);
+  const { riding, open } = recordOf(g.calls(now), g.saved.asked);
   if (!list.length) return null;
   return (
     <section className={bare ? "" : "mt-6"} data-yours={list.length}>
       {!bare && <h3 className="type-section mb-1">Your questions</h3>}
+      {riding > 0 && (
+        <p data-riding-on={riding} className="type-small pb-1 text-muted-foreground">
+          {riding} of your points on {open} still to be settled
+        </p>
+      )}
+      {g.room && <Record g={g} now={now} />}
       <ul>
         {list.map((a) => {
           const v = viewFor(g, a);
@@ -448,6 +582,7 @@ export function Yours({ g, now, bare = false }: { g: Alone; now: number; /** Und
                 <b className="type-row block">{a.q.text}</b>
                 <span className="type-small block text-muted-foreground">
                   You said {label(v, a.mine!.answer)}
+                  {bet?.bet && a.q.odds?.[a.mine!.answer] ? (r?.right === false ? `, a ${a.q.odds[a.mine!.answer]}% chance. It would have won ${bet.win}` : `, a ${a.q.odds[a.mine!.answer]}% chance${r ? "" : `, to win ${bet.win}`}`) : ""}
                   {r ? `. ${r.what}` : ""}
                   {!r && !v.track && !st.both ? `. We’ll know ${known(a)}` : ""}
                 </span>
@@ -457,7 +592,7 @@ export function Yours({ g, now, bare = false }: { g: Alone; now: number; /** Und
                   </span>
                 )}
               </span>
-              <b className={`type-num gl-22 flex-none ${r?.right ? "text-good" : "text-muted-foreground"}`}>{!bet?.bet ? "" : !r ? bet.bet : r.right == null ? "back" : r.right ? `+${netOf(bet)}` : `−${bet.bet}`}</b>
+              <b className={`type-num gl-22 flex-none ${r?.right ? "text-good" : "text-muted-foreground"}`}>{!bet?.bet ? "" : !r ? <span className="type-small whitespace-nowrap font-semibold">{bet.bet} on it</span> : r.right == null ? "back" : r.right ? `+${netOf(bet)}` : `−${bet.bet}`}</b>
             </li>
           );
         })}
