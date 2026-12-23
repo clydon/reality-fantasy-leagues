@@ -703,7 +703,7 @@ function Beats({
                 const same = first && s.night ? (first.name ?? first.lineup?.gameName ?? null) : null;
                 return { key: `slide-${s.leagueId}`, node: <GameSlide s={s} n={r.episode} same={same} league={league} episode={episodeName} ends={podiums.some((p) => p.leagueId === s.leagueId)} card={cards?.leagues.has(s.leagueId) ? { seasonId: cards.seasonId, couchId: cards.couchId } : null} /> };
               }),
-              ...r.predictions.map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
+              ...onceEach(r.predictions).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               // A season's end: a winner's slide a game (every kind), then your season when there's more than one.
               ...podiums.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
               ...(inAll.length ? [{ key: "together", node: <YourNight run lines={inAll} title={`Episodes ${together!.from} to ${n}`} onOpen={null} /> }] : []),
@@ -714,7 +714,7 @@ function Beats({
               // Round 3: the night's one-episode games, ended tonight, one beat between them.
               ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} episode={episodeName} /> }] : []),
               // Each other game a beat of its own, in its own measure (never one list of everything else).
-              ...[...r.games, ...r.predictions].filter((g) => !nightIds.has(g.leagueId)).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
+              ...[...r.games, ...onceEach(r.predictions)].filter((g) => !nightIds.has(g.leagueId)).map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               ...(r.table ? [{ key: "table", node: <TableBeat r={r} ending={ending} toPlay={toPlay} endings={endings} /> }] : []),
             ];
   const beats: Beat[] = [...night, ...(r && gifs && !noGifs ? [{ key: "gifs", node: gifs.node, action: gifs.action }] : []), ...yours];
@@ -1502,6 +1502,13 @@ function NightBeat({ r, episode = null }: { r: SeasonReveal; episode?: string | 
       </div>
     </div>
   );
+}
+
+/** The couch's predictions, asked in every game of a season it plays: said once where they went the same in each, with how many games they're in. */
+function onceEach(all: SeasonReveal["predictions"]): SeasonReveal["predictions"] {
+  const said = new Map<string, SeasonReveal["predictions"]>();
+  for (const g of all) said.set(`${g.title}|${g.line}`, [...(said.get(`${g.title}|${g.line}`) ?? []), g]);
+  return [...said.values()].map((same) => (same.length > 1 ? { ...same[0], gameName: `${same[0].gameName} · in ${same.length} games` } : same[0]));
 }
 
 /** One of your other games, its own beat: its name, its result big, a streak as numbers that move. A pick or a team comes as plates
