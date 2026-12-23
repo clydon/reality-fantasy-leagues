@@ -1,4 +1,4 @@
-// Dev-only: gameyourshow.com's front page as built (node scripts/play/build.js), shot at each thing that can happen on it, and filmed. The page asks
+// Dev-only: gameyourshow.com's front page as built (node scripts/play/build.js --front), shot at each thing that can happen on it, and filmed. The page asks
 // nothing of anyone, so there's nothing to stand in for: a real phone's clock, and the page's own time.
 //
 //   node scripts/dev-test/front-shots.js [--only=first,yes,...] [--w=390] [--h=844] [--out=.ui-atlas/front-door/shots] [--signups=invites|open|approve]

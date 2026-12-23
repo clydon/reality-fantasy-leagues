@@ -1,4 +1,4 @@
-// Dev-only: gameyourshow.com's front page as built (node scripts/play/build.js), before it's released (docs/RELEASE-FRONT-DOOR.md). A few minutes; no
+// Dev-only: gameyourshow.com's front page as built (node scripts/play/build.js --front), before it's released (docs/RELEASE-FRONT-DOOR.md). A few minutes; no
 // database. Exits 1 if anything's wrong.
 //
 //   node scripts/dev-test/check-front.js [--only=bytes,tap,...] [--app=http://localhost:3033]
@@ -271,7 +271,7 @@ const CHECKS = {
 const KEPT_DRIVE = require("../../src/play/kept-card.json").drive;
 
 (async () => {
-  if (!fs.existsSync(path.join(ROOT, ".play", "front.html"))) throw new Error("build it first: node scripts/play/build.js");
+  if (!fs.existsSync(path.join(ROOT, ".play", "front.html"))) throw new Error("build it first: node scripts/play/build.js --front");
   site = await serve({ port: 0 });
   for (const [name, run] of Object.entries(CHECKS)) {
     if (ONLY && !ONLY.includes(name)) continue;
