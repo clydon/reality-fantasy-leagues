@@ -27,13 +27,14 @@ import { paths } from "../routes";
 import { LaunchRow, People } from "../show/whats-on";
 import { CouchLine } from "./team-page";
 import { SportsLabel, TeamMark } from "../sports/parts";
-import { begun, clockOf, dayOf, useHideSports, useNow } from "../sports/scores";
+import { begun, clockOf, dayOf, useGameScores, useHideSports, useNow } from "../sports/scores";
 import { openSports, startOn, useLeagueGames, useLeagueWeek } from "../sports/sheets";
 import { shortDay, useTableTeams, type Team } from "./league-page";
 import { rivalriesOf, type Fan, type Rivalry } from "@/lib/sports/couch-table";
 import type { LeagueNow } from "@/lib/sports/league-now";
 import { teamKeyOf } from "@/lib/sports/team-badge";
 import { sportsGameName } from "@/lib/sports/play-name";
+import { ON_FOR } from "@/lib/game/your-row";
 import { openMakeGame } from "../sports/make-open";
 
 const RIVALS_SHOWN = 3;
@@ -188,6 +189,7 @@ function StartTiles({ league, name, lnow, teams, meId, pre = false }: { league: 
   const [calling, setCalling] = useState(false);
   // The record is a result: held while you hide sports scores (as the season call's row held it).
   const hide = useHideSports();
+  const scores = useGameScores();
   const season = team ? (own?.schedules[team.id] ?? []) : [];
   const toGo = season.filter((x) => !x.result && !x.off && (!x.at || Date.parse(x.at) > now)).length;
   const called = team ? own?.seasons.find((x) => x.team === team.id) : undefined;
@@ -222,7 +224,12 @@ function StartTiles({ league, name, lnow, teams, meId, pre = false }: { league: 
   ];
   // On now (docs/PLAN-make-a-game.md step 4, the third door): the league's games being played, each one Make a game on the rest of it.
   // Headed as a start ("Make one on a live game"), so it never reads as Your games' Live now above it (BACKLOG 424 l).
-  const onNow = pre ? [] : games.filter((g) => begun(g, now) && !g.final && g.state !== "post").slice(0, 4);
+  // One whose score is held stays by the clock: going as it ends, it said so.
+  const heldOn = (g: WeekGame) => {
+    const s = scores({ id: g.id, league, at: g.at, state: g.state, final: g.final });
+    return s.started && !s.open ? !!g.at && now < Date.parse(g.at) + ON_FOR : null;
+  };
+  const onNow = pre ? [] : games.filter((g) => begun(g, now) && (heldOn(g) ?? (!g.final && g.state !== "post"))).slice(0, 4);
   return (
     <>
       {onNow.length > 0 && (
