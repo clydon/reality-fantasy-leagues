@@ -1,21 +1,27 @@
 "use client";
 
 import { Plus } from "lucide-react";
-import { useHome, useOnNow } from "../data";
+import { cap } from "@/lib/hub/words";
+import { artInUse, type LeagueArt } from "@/lib/sports/league-art";
+import { teamKeyOf } from "@/lib/sports/team-badge";
+import { useCouchTeams, useGamesOn, useHome, useLeagueArt, useLeagueNames, useOnNow } from "../data";
 import { NavLink } from "../nav";
 import { paths } from "../routes";
-import { Avatar } from "../ui/bars";
+import { TeamMark } from "../sports/parts";
+import { Avatar, useNow } from "../ui/bars";
 import { Btn } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { Sheet } from "../ui/sheet";
 import { openWatching } from "../watching/sheets";
-import { personShows, plainName, type PersonShow } from "./where";
+import { countWords, namesLine, personSheet, personShows, plainName, type PersonLeague, type PersonShow } from "./where";
 
 // Someone on the couch (the user's pick F of the 2026-11-01 "Where everyone is" mocks: "we don't really have a view of the full
 // couch yet"): every show they share Where I am on, how far they are in each ("Caught up · Episode 7", "Up to Episode 5 of 7"),
-// who's watching along now, how far ahead of you, and Add to my shows on one you don't watch. Your own is what the couch sees
-// of you, with the shows you watch privately marked as only yours. Opened from the hub's couch row and the couch's details
-// (couch-sheets.tsx: openCouchSheet({ kind: "person" })). A row opens the show; nothing here moves anyone's mark.
+// who's watching along now, how far ahead of you, and Add to my shows on one you don't watch. Then the sports they watch, a row a
+// league with the teams they follow there (the user, 2026-12-23: "it should show he watches NFL and if he follows any specific
+// teams"; before it, every game they'd played on had put a team's season in the list). Your own is what the couch sees of you, with
+// what you watch privately marked as only yours. Opened from the hub's couch row and the couch's details (couch-sheets.tsx:
+// openCouchSheet({ kind: "person" })). A row opens the show, or the league's page; nothing here moves anyone's mark.
 
 /** Add a show they watch to yours: the where sheet asks how far you are (as The couch is watching's Add does). */
 function addIt(p: PersonShow, close: () => void) {
@@ -45,11 +51,22 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
   const couch = home?.couches.find((c) => c.id === couchId) ?? null;
   const member = couch?.members.find((m) => m.userId === userId) ?? null;
   const { data: on } = useOnNow(member ? couchId : null);
+  const follows = useCouchTeams(member ? couchId : null);
+  const games = useGamesOn(member ? couchId : null, useNow(false));
   const you = !!home && member?.userId === home.user.id;
   const youShare = home?.user.shareWhere !== false;
-  const list = home && couch && member ? personShows(home, couch, member.userId, on?.now ?? [], youShare) : [];
-  const shared = list.filter((p) => !p.private).length;
+  const { shows, leagues } = home && couch && member ? personSheet(personShows(home, couch, member.userId, on?.now ?? [], youShare), member.userId, follows.data, games) : NOBODY;
+  const names = useLeagueNames(leagues.map((l) => l.league));
+  const artQ = useLeagueArt(couchId, leagues.length > 0);
+  const list = shows.length + leagues.length;
+  const seen = leagues.filter((l) => !l.private).map((l) => names[l.league]);
+  // What they follow, or a league's name, is still on its way (Home has them already, nearly always): nothing's said to be missing till it's here.
+  const coming = (!follows.data && follows.fetchStatus === "fetching") || seen.includes(null);
+  const count = seen.includes(null) ? "" : countWords(shows.filter((p) => !p.private).length, seen as string[]);
   const name = member?.name ?? "";
+  const league = (l: PersonLeague) => (
+    <LeagueRow key={l.league} l={l} name={names[l.league]} art={home && (artQ.data || artQ.isError) ? artInUse(l.league, artQ.data, home.user).art : null} />
+  );
   return (
     <Sheet
       open={!!member}
@@ -62,17 +79,20 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
         </span>
       }
       subtitle={
-        you
-          ? youShare
-            ? "What the couch sees of you"
-            : "The couch sees none of this: your Where I am is off"
-          : shared
-            ? `${shared} ${shared === 1 ? "show" : "shows"} shared with the couch`
-            : "Nothing shared yet"
+        you && youShare
+          ? "What the couch sees of you"
+          : count && !you
+            ? cap(count)
+            : coming
+              ? "\u00a0"
+              : you
+                ? `The couch sees ${count ? `only ${count}` : "none of this"}: your Where I am is off`
+                : "Nothing shared yet"
       }
     >
       <div data-person-sheet={name}>
-        {list.map((p) => (
+        {leagues.filter((l) => l.now).map(league)}
+        {shows.map((p) => (
           <div key={p.seasonId} data-person-show={p.label} className="flex min-h-[68px] items-center gap-3 border-t border-border py-2 first:border-t-0">
             <NavLink href={paths.show(p.seasonId)} channel className="nd-press flex min-w-0 flex-1 items-center gap-3 text-left">
               <ShowArt seasonId={`person-${p.seasonId}`} artUrl={p.season.show.artUrl} name={plainName(p.season.show.name)} className="h-10 w-14 flex-none rounded-[3px] text-[15px]" />
@@ -96,14 +116,17 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
             )}
           </div>
         ))}
-        <p className={`mt-4 text-detail leading-snug text-muted-foreground ${you && list.length ? "hidden" : ""}`}>
+        {leagues.filter((l) => !l.now).map(league)}
+        <p className={`mt-4 text-detail leading-snug text-muted-foreground ${you && list ? "hidden" : ""}`}>
           {you
-            ? list.length
+            ? list
               ? null
               : "Add a show and the couch sees how far you are in it."
-            : list.length
+            : list
               ? `Only what ${name} shares. A show watched privately never shows here.`
-              : `${name} hasn't shared a show with the couch yet.`}
+              : coming
+                ? null
+                : `${name} hasn't shared a show with the couch yet.`}
         </p>
         {you && (
           <NavLink href={`${paths.settings}?page=privacy`} className="mt-1 inline-flex h-11 items-center text-row font-semibold underline underline-offset-[3px]">
@@ -112,5 +135,38 @@ export function PersonSheet({ couchId, userId, back, onOpenChange }: { couchId: 
         )}
       </div>
     </Sheet>
+  );
+}
+
+const NOBODY: ReturnType<typeof personSheet> = { shows: [], leagues: [] };
+
+/** A sport they watch: the league, and the teams they follow there, their own first. It opens the league's page, which has Follow. */
+function LeagueRow({ l, name, art }: { l: PersonLeague; name: string | null; art: LeagueArt | null }) {
+  // The ones the words name, so no mark stands there without a name.
+  const marks = l.teams.slice(0, l.teams.length > 3 ? 2 : 3);
+  return (
+    <div data-person-league={l.league} className="flex min-h-[68px] items-center border-t border-border py-2 first:border-t-0">
+      <NavLink href={paths.league(l.league)} className="nd-press flex min-w-0 flex-1 items-center gap-3 text-left">
+        <ShowArt seasonId={`person-${l.league}`} artUrl={art?.src ?? null} position={art?.position} name={l.name} bare className="h-10 w-14 flex-none rounded-[3px]" />
+        <span className="min-w-0 flex-1">
+          <b className="block truncate text-row font-semibold">{name ?? "\u00a0"}</b>
+          {marks.length > 0 && (
+            <span data-person-teams className="mt-1 flex items-center gap-2">
+              <span className="flex flex-none gap-1">
+                {marks.map((t) => (
+                  <TeamMark key={t.id} abbr={t.abbreviation ?? t.short} color={t.color} size="xs" team={teamKeyOf(t.league, t.id)} />
+                ))}
+              </span>
+              <small className="min-w-0 text-detail">{namesLine(l.teams.map((t) => t.short))}</small>
+            </span>
+          )}
+          {l.line && (
+            <small data-person-line className={`block text-detail ${marks.length ? "mt-1" : ""} ${l.now ? "font-semibold text-good" : "text-muted-foreground"}`}>
+              {l.line}
+            </small>
+          )}
+        </span>
+      </NavLink>
+    </div>
   );
 }
