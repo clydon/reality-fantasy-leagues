@@ -70,7 +70,7 @@ const CAST = [
     screen: { width: 375, height: 620 },
     think: [3_000, 8_000], first: 1.2, pick: "likely", stake: "leave", slips: {},
     chat: 0.15, says: { won: ["Got it from a tunnel"], lost: ["Tunnel says no"], score: ["Did they score?"] },
-    plan: [{ at: ["ask", 3], do: "tunnel", after: 3, for: 40 }, { at: ["ask", 6], do: "tunnel", after: 12, for: 75 }, { at: ["play", 4, "2:30"], do: "tunnel", for: 45 }],
+    plan: [{ at: ["lobby", 14], do: "late-tv", none: true }, { at: ["ask", 3], do: "tunnel", after: 3, for: 40 }, { at: ["ask", 6], do: "tunnel", after: 12, for: 75 }, { at: ["play", 4, "2:30"], do: "tunnel", for: 45 }],
   },
   {
     id: "bea", name: "Bea", animal: "penguin", colour: "#5089c9",
@@ -78,7 +78,7 @@ const CAST = [
     screen: { width: 390, height: 664 },
     think: [3_000, 9_000], first: 1.2, pick: "gut", stake: "leave", slips: {},
     chat: 0.3, says: { lobby: ["Mine's on an app, no spoilers please"], score: ["There it is!"], won: ["Called it"], lost: ["Ugh"] },
-    plan: [{ at: ["lobby", 12], do: "late-tv" }, { at: ["play", 1, "9:00"], do: "match", taps: 1 }],
+    plan: [{ at: ["lobby", 12], do: "late-tv" }],
   },
   {
     id: "tomas", name: "Tomas", animal: "panda", colour: "#9a9aa8",

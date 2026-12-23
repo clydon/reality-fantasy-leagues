@@ -397,7 +397,7 @@ class Real {
       await wait(2_000);
       await this.shut();
     } else if (what === "late-tv") {
-      if (await this.there("[data-how-watching]", 4_000)) (await this.frame("reading it"), await this.press('[data-btn="tv-behind"]'), await wait(700), await this.frame("tapped An app or a stream"));
+      if (await this.there("[data-how-watching]", 4_000)) (await this.frame("reading how they’re watching"), await this.press(`[data-btn="${o.none ? "tv-none" : "tv-behind"}"]`), await wait(700), await this.frame(o.none ? "tapped No TV" : "tapped An app"));
     } else if (what === "match") {
       await this.press("[data-tv]");
       await wait(1_000);
@@ -588,7 +588,8 @@ class Real {
           await wait(s.came || s.over ? 1_300 : 700);
           const what = has[0] !== had[0] ? { end: "it ended", play: "the game came up", lobby: "in the lobby" }[has[0]] ?? has[0] : has[2] && has[2] !== had[2] ? `a card came up: ${has[2]}` : has[4] && has[4] !== had[4] ? "a question was settled" : has[1] === "closed" ? "everyone’s answers came up" : has[3] && has[3] !== had[3] ? "a line came up over the plays" : has[5] && has[5] !== had[5] ? "the trivia’s answer came up" : null;
           if (what) await b.frame(what);
-          if (s.card === "tv") go("tv", async () => (await wait(p.think[0]), await b.press(`[data-btn="${p.id === "bea" ? "tv-behind" : "tv-level"}"]`), await wait(800), await b.frame("tapped how they’re watching"), p.id === "bea" && (await b.press('[data-btn="matched"]'))));
+          if (s.card === "tv") go("tv", async () => (await wait(p.think[0]), await b.press(`[data-btn="${p.id === "bea" ? "tv-behind" : p.id === "ari" ? "tv-none" : "tv-level"}"]`), await wait(800), await b.frame("tapped how they’re watching"), p.id === "bea" && (await b.press('[data-btn="matched"]'))));
+          if (s.card === "tv-check") go("check", async () => (await wait(p.think[0]), await b.press('[data-btn="tv-early"]'), await wait(1_000), await b.frame("tapped Yes, it has"), await wait(2_000), await b.press('[data-btn="matched"]')));
           if (s.card === "vote" && !me.voted && p.id !== "sam") (me.voted = true, go("ballot", async () => (await wait(p.think[0]), await b.ballot(p.id !== "rose"))));
           if (s.card === "asks" && p.id === "sam") go("asks", async () => (await wait(9_000), await b.press('[data-btn="let-no"]')));
           if (s.came) {
