@@ -78,6 +78,16 @@ greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the 
 parts (2026-12-21, tonight-motion): the story is with the main session and the user.** On release: Survivor 51's Goes by for Danny Kilby and
 Thien An Nguyen on the desk. [M · redesign]
 
+**672. Release 4's checks: what they noticed and left** (2026-12-22; docs/RELEASE-4.md). None held it, and the first four are live today:
+- **A finale with many people runs off the reveal:** The Challenge 42's has nine, and the last two's names are under the progress bars at 390 x 844
+  (reveal.tsx VoteCards). Five won, and one is shown as the winner with the others "2nd" to "5th". [S · design]
+- **A team's name is cut in What happened** ("ORANGE TE..."), beside its five faces. [S]
+- **Five winners on the Episodes tab** are "5 people" over a big empty green plate, their faces small at its foot (record/pieces.tsx). [S · design]
+- **The Traitors 3's Episode 1** has 30 results that were out turn into questions the next time everything's settled. No game counts them. [S · see what they are]
+- **`time-taps.js` waits 40 s for three games on the Games tab** and stops on a busy PC. [S]
+- **Someone with no picture:** two side by side draws the name over their stand-in letter, and Together's reveal puts a two-word name in a square
+  too small for it ("Johnny Bananas"). [S]
+
 **671. What the speed work noticed and left** (docs/PLAN-speed.md, 2026-12-22):
 - **Someone behind can see that a later exit was taken back:** when a fix takes out who went home in an episode they haven't seen, Home's "Set your
   lineup (1 empty slot)" becomes 2, and a game says somebody else's lineup is or isn't whole. Release 3's code does the same (`fix-rounds.js
