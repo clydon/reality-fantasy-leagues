@@ -1,6 +1,8 @@
 // Builds gameyourshow.com/play (src/play; docs/PLAN-guests.md, slice 1) as a folder of static files: one page with its styles in it, its code,
 // the game that comes with it, two fonts and the animals. Nothing in it needs a server but to be handed out, by any (Caddy on the app's
 // machine today: scripts/server/Caddyfile). scripts/server/build.sh runs this into the release.
+// Beside it, front.html: gameyourshow.com for somebody who isn't signed in (src/front; docs/PLAN-front-door.md), of the same parts and with the
+// same files, so Keep playing has nothing left to fetch. The app hands that one out (src/lib/server/front.ts), at its own address.
 //
 //   node scripts/play/build.js [--out=.play] [--base=/play/]     (--base: where it'll be, a slash at both ends)
 //   --report: what's in the code, biggest first
@@ -15,6 +17,7 @@ const esbuild = require("esbuild");
 
 const ROOT = path.join(__dirname, "..", "..");
 const PLAY = path.join(ROOT, "src", "play");
+const FRONT = path.join(ROOT, "src", "front");
 const arg = (k, d) => (process.argv.slice(2).find((a) => a.startsWith(`--${k}=`)) || "").slice(k.length + 3) || d;
 const OUT = path.resolve(arg("out", path.join(ROOT, ".play")));
 const BASE = arg("base", "/play/");
@@ -39,7 +42,7 @@ const ours = {
       if (to.errors.length) return to;
       if (NOTHING.includes(to.path)) return { path: to.path, namespace: "nothing", sideEffects: false };
       const instead = INSTEAD.get(to.path);
-      return { ...to, path: instead && instead !== a.importer ? instead : to.path, sideEffects: to.path === path.join(PLAY, "main.tsx") };
+      return { ...to, path: instead && instead !== a.importer ? instead : to.path, sideEffects: path.basename(to.path) === "main.tsx" };
     });
     b.onLoad({ filter: /./, namespace: "nothing" }, () => ({ contents: "module.exports = {};" }));
   },
@@ -59,14 +62,14 @@ const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 const gz = (buf) => zlib.gzipSync(buf, { level: 9 }).length;
 
 /** The app's own stylesheet, its tokens and roles, over the page's files alone; then only the rules whose classes are in the page. */
-async function styles(files, js) {
+async function styles(files, js, own) {
   const postcss = require("postcss");
   const tailwind = require("@tailwindcss/postcss");
   const from = path.join(ROOT, "src", "app", "globals.css");
   const read = (f) => fs.readFileSync(f, "utf8");
   const app = read(from).replace(/^@import .*$/gm, "");
   const sources = files.map((f) => `@source "${f.replace(/\\/g, "/")}";`).join("\n");
-  const css = `@import "tailwindcss" source(none);\n${sources}\n${app}\n${read(path.join(PLAY, "motion.css"))}\n${read(path.join(PLAY, "play.css"))}`;
+  const css = `@import "tailwindcss" source(none);\n${sources}\n${app}\n${read(path.join(PLAY, "motion.css"))}\n${[path.join(PLAY, "play.css"), ...own].map(read).join("\n")}`;
   const out = await postcss([tailwind({ base: ROOT, optimize: { minify: true } })]).process(css, { from });
   const root = postcss.parse(out.css);
   const has = (cls) => js.includes(cls) || /^(dark|group)/.test(cls);
@@ -88,15 +91,51 @@ async function styles(files, js) {
   return root.toString();
 }
 
-(async () => {
-  fs.rmSync(OUT, { recursive: true, force: true });
-  fs.mkdirSync(path.join(OUT, "_"), { recursive: true });
-  const code = await esbuild.build({ ...common, entryPoints: { play: path.join(PLAY, "main.tsx") }, outdir: path.join(OUT, "_"), format: "esm", splitting: true, minify: true, target: ["es2021", "safari16.4"], entryNames: "[name]-[hash]", chunkNames: "[name]-[hash]", metafile: true, publicPath: `${BASE}_/` });
-  const outs = Object.entries(code.metafile.outputs);
-  const entry = outs.find(([, o]) => o.entryPoint?.endsWith("main.tsx"));
-  const js = outs.map(([f]) => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n");
-  const used = [...new Set(outs.flatMap(([, o]) => Object.entries(o.inputs).filter(([f, i]) => i.bytesInOutput > 0 && /^src\/.*\.(tsx|js)$/.test(f)).map(([f]) => path.join(ROOT, f))))];
-  let css = await styles(used, js);
+/** What each page is, and who it may ask anything of: /play, ESPN and its own folder; the front page, its own folder alone. Our API is on neither. */
+const PAGES = [
+  {
+    file: "index.html",
+    dir: PLAY,
+    id: "play",
+    title: "Play · Game Your Show",
+    line: "Call what happens next in the game. Pick an answer, win points. Nothing to sign up for.",
+    head: ['<meta name="robots" content="noindex">', '<link rel="preconnect" href="https://site.api.espn.com" crossorigin>'],
+    img: "'self' data: https://a.espncdn.com",
+    connect: "https://site.api.espn.com https://site.web.api.espn.com",
+    without: "This page needs JavaScript to play.",
+    css: [],
+    ahead: [],
+  },
+  {
+    file: "front.html",
+    dir: FRONT,
+    id: "front",
+    title: "Game Your Show: make a game of anything on TV",
+    line: "Any show, any sport, with your friends or on your own. Call what happens next, pick who goes home, play a whole season. Free, on any phone.",
+    head: ['<link rel="canonical" href="https://www.gameyourshow.com/">'],
+    img: "'self' data:",
+    connect: "'none'",
+    without: "This page needs JavaScript to play. You can still <a href='/signin' style='color:#fff'>sign in</a>.",
+    css: [path.join(FRONT, "front.css")],
+    // Its question's own game: asked for with the code, not after it.
+    ahead: [/^kept-game-/],
+  },
+];
+
+/** One page: the code it starts with, its styles, itself as it stands before any of that code has come, and the lot written down. */
+async function write(page, all) {
+  const entry = Object.keys(all).find((f) => all[f].entryPoint && path.join(ROOT, all[f].entryPoint) === path.join(page.dir, "main.tsx"));
+  const reach = (from, kinds, seen = new Set()) => {
+    if (seen.has(from)) return seen;
+    seen.add(from);
+    for (const x of all[from].imports) if (!x.external && kinds.includes(x.kind)) reach(x.path, kinds, seen);
+    return seen;
+  };
+  const whole = [...reach(entry, ["import-statement", "dynamic-import"])];
+  const first = [...reach(entry, ["import-statement"]), ...whole.filter((f) => page.ahead.some((a) => a.test(path.basename(f))))];
+  const js = whole.map((f) => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n");
+  const used = [...new Set(whole.flatMap((f) => Object.entries(all[f].inputs).filter(([x, i]) => i.bytesInOutput > 0 && /^src\/.*\.(tsx|js)$/.test(x)).map(([x]) => path.join(ROOT, x))))];
+  let css = await styles(used, js, page.css);
 
   // The fonts, by their contents' name, so a phone keeps them for good.
   const fonts = [];
@@ -107,54 +146,70 @@ async function styles(files, js) {
     fs.writeFileSync(path.join(OUT, "_", name), buf);
     return `url(${BASE}_/${name})`;
   });
-  const faces = path.join(ROOT, "public", "art", "faces", "animals-v1");
-  fs.cpSync(faces, path.join(OUT, "a"), { recursive: true });
-  fs.copyFileSync(at("app/icon1.png"), path.join(OUT, "a", "icon.png"));
-  fs.copyFileSync(at("app/apple-icon.png"), path.join(OUT, "a", "apple-icon.png"));
 
-  // The page before anything's arrived: the door, drawn here once.
-  const ssr = path.join(OUT, "server.cjs");
-  await esbuild.build({ ...common, entryPoints: [path.join(PLAY, "server.tsx")], outfile: ssr, format: "cjs", platform: "node" });
-  const body = require(ssr).html();
+  // The page before anything's arrived, drawn here once.
+  const ssr = path.join(OUT, `${page.id}-server.cjs`);
+  await esbuild.build({ ...common, entryPoints: [path.join(page.dir, "server.tsx")], outfile: ssr, format: "cjs", platform: "node" });
+  const drawn = require(ssr);
+  const body = drawn.html();
   fs.rmSync(ssr);
+  // A line of its own before the code, where a page has one (a tap that comes first): the page's rule for scripts names it by its hash.
+  const line = drawn.TAPS ?? "";
+  const sha = line && ` 'sha256-${crypto.createHash("sha256").update(line).digest("base64")}'`;
 
-  const src = `${BASE}_/${path.basename(entry[0])}`;
-  // Where the page may ask anything of anyone: ESPN, and its own folder's files. Our own API isn't on it, wherever the page is.
-  const csp = ["default-src 'none'", "script-src 'self'", "style-src 'unsafe-inline'", "font-src 'self'", "img-src 'self' data: https://a.espncdn.com", "connect-src https://site.api.espn.com https://site.web.api.espn.com", "base-uri 'none'", "form-action 'none'"].join("; ");
-  const page = `<!doctype html>
+  const src = `${BASE}_/${path.basename(entry)}`;
+  const csp = ["default-src 'none'", `script-src 'self'${sha}`, "style-src 'unsafe-inline'", "font-src 'self'", `img-src ${page.img}`, `connect-src ${page.connect}`, "base-uri 'none'", "form-action 'none'"].join("; ");
+  const html = `<!doctype html>
 <html lang="en" class="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
-<title>Play · Game Your Show</title>
-<meta name="description" content="Call what happens next in the game. Pick an answer, win points. Nothing to sign up for.">
-<meta name="robots" content="noindex">
+<title>${page.title}</title>
+<meta name="description" content="${page.line}">
 <meta name="theme-color" content="#06080c">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="${BASE}a/icon.png">
 <link rel="apple-touch-icon" href="${BASE}a/apple-icon.png">
-<link rel="modulepreload" href="${src}">
+${first.map((f) => `<link rel="modulepreload" href="${BASE}_/${path.basename(f)}">`).join("\n")}
 ${fonts.map((f) => `<link rel="preload" href="${BASE}_/${f}" as="font" type="font/woff2" crossorigin>`).join("\n")}
-<link rel="preconnect" href="https://site.api.espn.com" crossorigin>
+${page.head.join("\n")}
 <style>${css}</style>
 </head>
 <body>
-<div id="play">${body}</div>
-<noscript><p style="padding:16px;color:#fff;font:16px sans-serif">This page needs JavaScript to play.</p></noscript>
-<script type="module" src="${src}"></script>
+<div id="${page.id}">${body}</div>
+<noscript><p style="padding:16px;color:#fff;font:16px sans-serif">${page.without}</p></noscript>
+${line ? `<script>${line}</script>\n` : ""}<script type="module" src="${src}"></script>
 </body>
 </html>
 `;
-  fs.writeFileSync(path.join(OUT, "index.html"), page);
+  fs.writeFileSync(path.join(OUT, page.file), html);
+  return { file: page.file, html, css, fonts, first, later: whole.filter((f) => !first.includes(f)) };
+}
 
-  const size = (f) => gz(fs.readFileSync(f));
-  const codeSize = size(path.join(ROOT, entry[0]));
-  const rest = outs.filter(([f]) => f !== entry[0]).map(([f]) => [path.basename(f), size(path.join(ROOT, f))]);
-  console.log(`${path.relative(process.cwd(), OUT) || "."}: the page ${kb(gz(page))} (its styles ${kb(gz(css))}), its code ${kb(codeSize)}, fonts ${kb(fonts.reduce((n, f) => n + fs.statSync(path.join(OUT, "_", f)).size, 0))}, compressed; later: ${rest.map(([f, n]) => `${f} ${kb(n)}`).join(", ")}`);
+(async () => {
+  fs.rmSync(OUT, { recursive: true, force: true });
+  fs.mkdirSync(path.join(OUT, "_"), { recursive: true });
+  const code = await esbuild.build({ ...common, entryPoints: { play: path.join(PLAY, "main.tsx"), front: path.join(FRONT, "main.tsx") }, outdir: path.join(OUT, "_"), format: "esm", splitting: true, minify: true, target: ["es2021", "safari16.4"], entryNames: "[name]-[hash]", chunkNames: "[name]-[hash]", metafile: true, publicPath: `${BASE}_/` });
+  const all = code.metafile.outputs;
+
+  const faces = path.join(ROOT, "public", "art", "faces", "animals-v1");
+  fs.cpSync(faces, path.join(OUT, "a"), { recursive: true });
+  // The cast the landing has always shown (public/landing): the front page's one night of a show.
+  fs.cpSync(path.join(ROOT, "public", "landing", "survivor-49"), path.join(OUT, "a", "s49"), { recursive: true });
+  fs.copyFileSync(at("app/icon1.png"), path.join(OUT, "a", "icon.png"));
+  fs.copyFileSync(at("app/apple-icon.png"), path.join(OUT, "a", "apple-icon.png"));
+
+  const made = [];
+  for (const page of PAGES) made.push(await write(page, all));
+
+  const size = (f) => gz(fs.readFileSync(path.join(ROOT, f)));
+  const sum = (xs) => xs.reduce((n, x) => n + x, 0);
+  for (const m of made) console.log(`${path.relative(process.cwd(), OUT) || "."}/${m.file}: the page ${kb(gz(m.html))} (its styles ${kb(gz(m.css))}), its code ${kb(sum(m.first.map(size)))}, fonts ${kb(sum(m.fonts.map((f) => fs.statSync(path.join(OUT, "_", f)).size)))}, compressed; later: ${m.later.map((f) => `${path.basename(f)} ${kb(size(f))}`).join(", ") || "nothing"}`);
   if (REPORT) {
     const by = {};
-    for (const [f, i] of Object.entries(entry[1].inputs)) by[f.replace(/^node_modules\/((@[^/]+\/)?[^/]+)\/.*/, "$1")] = (by[f.replace(/^node_modules\/((@[^/]+\/)?[^/]+)\/.*/, "$1")] ?? 0) + i.bytesInOutput;
+    const whose = (f) => f.replace(/^node_modules\/((@[^/]+\/)?[^/]+)\/.*/, "$1");
+    for (const f of new Set(made.flatMap((m) => m.first))) for (const [x, i] of Object.entries(all[f].inputs)) by[whose(x)] = (by[whose(x)] ?? 0) + i.bytesInOutput;
     for (const [f, n] of Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 40)) console.log(`  ${kb(n).padStart(10)}  ${f}`);
   }
 })().catch((e) => {

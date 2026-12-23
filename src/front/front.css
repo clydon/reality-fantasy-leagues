@@ -1,0 +1,31 @@
+/* The front page's own sizes and its two shapes, a phone's and a wide screen's (docs/design-round/front-door-spec.md, "Shape"). The rest is the
+   app's (globals.css), the guests round's motion and /play's. */
+.fd-h1 { font-size: clamp(38px, 12.7vw, 66px); }
+.fd-h2 { font-size: clamp(38px, 12vw, 56px); text-wrap: balance; }
+.fd-ask { font-size: clamp(28px, 8.6vw, 36px); line-height: 0.9; }
+.fd-team { font-size: clamp(18px, 6.6vw, 27px); text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45); }
+.fd-score { font-size: 38px; }
+.fd-foot { max-width: 720px; margin-inline: auto; }
+/* The field's own head says a down and a distance: nobody needs it before they've answered. Its place is kept. */
+.fd-strip .fp-head > * { transition: opacity 0.3s ease; }
+.fd-strip[data-quiet] .fp-head > * { opacity: 0; }
+.fd-strip:not([data-quiet]) .fd-where { opacity: 0; }
+/* The next kickoff is nobody's news once it's settled. */
+[data-football="came"] .fp-snap { visibility: hidden; }
+@media (max-width: 349px) { .fd-bug { padding-inline: 14px; } .fd-score { font-size: 32px; } }
+.fd-strip .fp-field { min-height: 88px; }
+.fd-strip .fp-replay { display: none; }
+[data-kept] { outline: 3px solid #fff; outline-offset: -3px; }
+[data-after] [data-when] { display: none; }
+html[data-signups="open"] [data-when="open"], html[data-signups="invites"] [data-when="invites"], html[data-signups="approve"] [data-when="approve"] { display: inline; }
+@media (min-width: 900px) {
+  .fd-two { display: grid; grid-template-columns: minmax(0, 1fr) 430px; gap: clamp(48px, 7vw, 112px); align-items: center; max-width: 1180px; margin-inline: auto; }
+  .fd-part { padding-block: 104px; }
+  .fd-two:not(.fd-hero) > .fd-say { max-width: 560px; }
+  .fd-top { max-width: 1212px; margin-inline: auto; padding-top: 22px; }
+  .fd-hero > .fd-say { padding-inline: 0; }
+  .fd-hero { min-height: min(760px, calc(100svh - 72px)); }
+  .fd-h1 { font-size: clamp(56px, 6.6vw, 96px); }
+  .fd-h2 { font-size: clamp(56px, 5.8vw, 80px); }
+  .fd-lede { font-size: 20px; }
+}

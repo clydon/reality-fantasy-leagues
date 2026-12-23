@@ -1,6 +1,7 @@
 // Dev-only: keeps one finished NFL game with the page at gameyourshow.com/play (src/play/kept.ts), read as the page reads one: its plays, who's
 // who, the line, and what its players had made a game before it. For when ESPN's away. Reads ESPN, or a folder of answers kept already.
-//   node scripts/play/keep-game.js --event=401873137 [--from=<dir with <event>.json>]
+//   node scripts/play/keep-game.js --event=401873137 [--from=<dir with <event>.json>] [--colour=DEN:fc4c02]
+//   --colour: a team by its other colour (ESPN's alternate), where the first is too dark to fill a screen: the front page is this game's.
 // Writes src/play/kept-card.json and kept-game.json (ESPN's own public play-by-play, as tests/fixtures/espn has it).
 const fs = require("fs");
 const path = require("path");
@@ -21,6 +22,8 @@ const get = async (url) => {
   const s = from ? JSON.parse(fs.readFileSync(path.join(from, `${event}.json`), "utf8")) : await get(`${WEB}/summary?event=${event}`);
   const facts = factsOf(event, s);
   if (!facts) throw new Error("no plays to keep");
+  const [abbr, colour] = arg("colour", "").split(":");
+  for (const x of facts.sides) if (x.abbr === abbr) x.color = colour;
   const less = linesOf(facts);
   const averages = (await Promise.all(facts.sides.map(async (x) => averagesOf(await get(`${WEB}/teams/${x.id}/athletes/statistics?season=${seasonOf(s)}&seasontype=2`), x.id, less)))).flat().map((p) => ({ ...p, PYDS: +p.PYDS.toFixed(1), RYDS: +p.RYDS.toFixed(1), RECYDS: +p.RECYDS.toFixed(1) }));
   // Only who's in a play or an average: the rest of two rosters is never drawn.
