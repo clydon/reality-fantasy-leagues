@@ -3226,7 +3226,7 @@ that slept through the wait still gets its game; check with scripts/dev-test/che
 - **782** A sport's kinds that need a team's games (a draft, squares, a bank) open their older setup from the dial ("Set it up"), where a show's are set on it.
 - **783** **A page for each family of games, in the Games hub (tabled by the user, 2026-12-23: "until we have proper bandwidth").** "we can have a landing page that is kinda like this homepage for each gametype family, so it highlights what's possible ... Probably belong in our Games hub." Fantasy league, survival pool, betting your points, pick'em and the rest, each played on a show you watch, its switches flipping in front of you (lives, pick two, a captain, one man and one woman) and its true count beside them (scripts/count-games.js), ending on Start it with what you left switched on. Build it from the front page's ways to play (src/front2) and the dial's block (src/new/couch/start-range), once both have settled; familiar games first, never bingo. [L · design first]
 
-### Start a game's held choices: the screen each one wants (2026-12-23; 750 to 754)
+### Start a game's held choices: the screen each one wants (2026-12-23; 750 to 754, and 800)
 
 The engine plays each and nobody could press its next move, so no new game is offered one (`src/lib/game/start-gallery/no-screen.js`: take its line out, and its
 `kept` or `noScreen` where it's defined, once its screen is there). A game that already has one plays on.
@@ -3237,6 +3237,8 @@ The engine plays each and nobody could press its next move, so no new game is of
 - **752** Rotating host: whose turn it is, and choosing the episode's moments before it closes (`/api/leagues/[id]/host` works); a move on Home while it's yours. [M]
 - **753** Keepers: last season's team with who's back, choosing who to keep before the draft (`/api/leagues/[id]/keepers` works); Start a game also has to find the couch's last game. [M]
 - **754** A new draft at a shake-up that waits for a yes: whoever runs it, or everyone's vote, asked where the change is told (`/api/leagues/[id]/stage-changes` works). [S]
+- **800** Two to four of you sharing one team: the second person joining from the couch (the team's own row, or "Play it with Riley" as they join), never by a typed name. The engine, the marks and
+  leaving all work; the way onto a team was the older design's invite by name, which went on December 23 (`POST /api/leagues/[id]/invites` with a `playerId`, and `/api/invites/[id]/accept`, still do it). [M]
 
 ### Sports
 

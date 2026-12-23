@@ -392,7 +392,7 @@ async function remindLate(pool, league, seasons, now, opts, queue = null) {
       if (!rowCount) continue;
     }
     const airAt = Air.episodeAirTime(season.schedule, w.episode, season.wikiAirDates);
-    const moves = due.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.text, href: it.href || "/", kind: it.kind, episode: w.episode, ownPace: true }));
+    const moves = due.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.text, kind: it.kind, episode: w.episode, ownPace: true }));
     if (queue) enqueue(queue, { userId: m.user_id, season, episode: w.episode, airAt, window: "late", moves });
     else await sendOne(pool, { userId: m.user_id, season, episode: w.episode, airAt, window: "late", moves }, now, opts);
     sent++;
@@ -434,7 +434,7 @@ async function remindLeague(pool, league, seasons, now, opts, queue = null) {
     // Everything still open, gathered with their other games on the show (sendQueued sends one push for them all). Someone at
     // their own pace locks as they watch, so their reminder says when it airs rather than when it locks.
     const ownPace = !!StateLogic.GhostLogic.playsOwnPace(state, m.player_id);
-    const moves = fresh.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.remind || it.text, href: it.href || "/", kind: it.kind, episode: ep.number, ownPace }));
+    const moves = fresh.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.remind || it.text, kind: it.kind, episode: ep.number, ownPace }));
     if (queue) enqueue(queue, { userId: m.user_id, season, episode: ep.number, airAt, window: win.id, moves });
     else await sendOne(pool, { userId: m.user_id, season, episode: ep.number, airAt, window: win.id, moves }, now, opts);
     sent++;

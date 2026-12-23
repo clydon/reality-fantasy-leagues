@@ -69,20 +69,6 @@ function forgetKept() {
   }
 }
 
-export async function logOut() {
-  forgetKept();
-  try {
-    await endAnyHour();
-    await phoneOff();
-    await signOut();
-    forgetResumePage();
-  } catch {
-    // ignored on purpose -- see above
-  }
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-  window.location.href = "/";
-}
-
 /** logOut, landing somewhere else: the new design's front door is /welcome (docs/PLAN-new-design.md step 9 part 2). */
 export async function logOutTo(to: string) {
   forgetKept();

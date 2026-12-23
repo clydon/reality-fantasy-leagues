@@ -143,14 +143,12 @@ export function useLeagueGames(league: string) {
   const here = new Set((seasons ?? []).filter((s) => s.league === league).map((s) => s.seasonId));
   const yours = (home?.shows ?? []).filter((s) => here.has(s.seasonId)).flatMap((s) => s.games.filter((g) => !g.archived).map((g) => ({ g, seasonId: s.seasonId })));
   const seasonOf = new Map(yours.map(({ g, seasonId }) => [g.leagueId, seasonId]));
-  // A move's own href is the classic app's, inside "the league you're in" ("/lineup", "/episodes/10/research"): from a sports page that
-  // league is whichever you last opened (a Survivor game's results page, 2026-11-23). Here it goes to its game's own door instead: the
-  // show strip's (a draft room, waivers), else the game's page, which says the move.
+  // A move with no page of its own goes to its game's door: the show strip's (a draft room, waivers), else the game's page, which says it.
   const moveOf = (leagueId: string) => {
     const m = home?.moves.find((x) => x.leagueId === leagueId);
     const seasonId = seasonOf.get(leagueId);
     if (!m || !seasonId) return null;
-    const href = toTheMove(gameDoor(m.href?.startsWith("/show/") ? m.href : (moveCard(m, seasonId, false).href ?? paths.gamePage(seasonId, leagueId)), seasonId, leagueId), m.kind);
+    const href = toTheMove(gameDoor(m.href ?? moveCard(m, seasonId, false).href ?? paths.gamePage(seasonId, leagueId), seasonId, leagueId), m.kind);
     return { ...m, href };
   };
   const moves = yours.map(({ g }) => moveOf(g.leagueId)).filter((m): m is NonNullable<typeof m> => !!m);

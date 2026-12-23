@@ -15,7 +15,6 @@
 // every week, owed or not, so even being sent one gives nothing away.
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 const StateLogic = require("../game/state-logic.js");
-// eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { calledOf } = require("../game/cast-name.js");
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- CommonJS on purpose, see above

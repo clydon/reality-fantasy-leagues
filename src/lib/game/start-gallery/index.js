@@ -662,7 +662,7 @@ const CHANGES = [
     ],
   },
   {
-    id: 'share', row: 'who', name: 'Share a team', line: 'Two to four of you hold one team', icon: 'pair',
+    id: 'share', row: 'who', kept: true, name: 'Share a team', line: 'Two to four of you hold one team', icon: 'pair',
     fits: (s) => fitsOr(isDraft(s) || isQuestions(s) || isPick(s), 'A shared team needs something to share'),
     on: (s) => isObj(s.extras) && isObj(s.extras.seats),
     apply: (s) => ({ ...s, extras: openJoin({ ...(s.extras || {}), seats: { people: S.SEATS.people } }) }),

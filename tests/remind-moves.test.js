@@ -9,22 +9,20 @@ test("shortEp: a show's Ep, a sport's Wk or G, an unknown word as it is", () => 
 
 const SEASON = { id: "s51", label: "Survivor 51" };
 const NOW = new Date("2026-11-04T20:00:00Z");
-const lineup = { leagueId: "L1", leagueName: "Lineup League", text: "Set your episode 6 lineup (1 empty slot)", href: "/lineup", episode: 6 };
-const pick = { leagueId: "L2", leagueName: "Pool", text: "Make your episode 6 pick", href: "/pick", episode: 6 };
+const lineup = { leagueId: "L1", leagueName: "Lineup League", text: "Set your episode 6 lineup (1 empty slot)", episode: 6 };
+const pick = { leagueId: "L2", leagueName: "Pool", text: "Make your episode 6 pick", episode: 6 };
 
 test("one push per person: the news first (when the episode's moves lock), the season, the games named when there's more than one", () => {
   const next = { number: 6, airAt: new Date(NOW.getTime() + 3 * 3600 * 1000).toISOString() };
   const m = remindMessage([{ ...lineup, kind: "lineup" }, { ...pick, kind: "pick" }], SEASON, next, "alex", NOW);
   assert.equal(m.title, "Ep 6 locks in about 3 hours");
   assert.equal(m.body, "Survivor 51 · alex sent a reminder · Lineup League: set your lineup (1 empty slot) · Pool: make your pick");
-  assert.equal(m.url, "/lineup?league=L1");
   // A tap opens Your moves on the first move's tab (src/new/show/dock.tsx reads ?moves=).
   assert.equal(m.next, "/show/s51/tonight?moves=lineup&game=L1");
   assert.equal(m.tag, "reminder-s51");
 
   const one = remindMessage([{ ...pick, kind: "pick" }], SEASON, next, "alex", NOW);
   assert.equal(one.body, "Survivor 51 · alex sent a reminder · Make your pick");
-  assert.equal(one.url, "/pick?league=L2");
   assert.equal(one.next, "/show/s51/tonight?moves=pool&game=L2");
 
   // The hourly job's own: no sender.

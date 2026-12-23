@@ -244,7 +244,10 @@ export interface UpNext {
 export interface Move {
   kind: string;
   text: string;
-  href: string;
+  /** "pickup": who left, whose place it is to fill (a castaway's id). */
+  drop?: string;
+  /** Its own page, for a move that has one of its own (Weekly Calls, a sheet of questions); any other goes where its card does (show/moves.ts). */
+  href?: string;
   leagueId: string;
   leagueName: string;
   episode?: number;
