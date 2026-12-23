@@ -227,8 +227,12 @@ function check(ok, what, detail = "") {
     check(shared.length === 1 && shared[0].type === "image/png" && shared[0].size > 20_000, "Share image hands the phone's share sheet the card as a PNG", JSON.stringify(shared));
     await sheet.getByRole("switch").click();
     await sheet.getByRole("button", { name: "Post to the couch" }).click();
-    await page.waitForTimeout(1200);
-    const posts = await chatLines("message");
+    // (There once the server has it: a busy machine takes longer than a moment.)
+    let posts = [];
+    for (let i = 0; i < 20 && !posts.length; i++) {
+      await page.waitForTimeout(600);
+      posts = await chatLines("message");
+    }
     check(posts.length === 1 && !/Carter/.test(posts[0].text) && /Episode 5/.test(posts[0].text), "Post to the couch: one message, no spoiler", JSON.stringify(posts.map((p) => p.text)));
     await backFromReveal();
     check(!page.url().includes("page=reveal"), "Back closes the reveal");
