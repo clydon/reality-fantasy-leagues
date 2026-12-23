@@ -177,11 +177,12 @@ screen says it's working meanwhile. Few couches have more than a handful finishe
 league you're on, and a game on a new matchup puts you on a new season, which starts open: the NFL hidden on Monday is seen again once you play a new game. Wanted: a new
 season of a league you watch only privately starts private too. Ten places start a follow, so a trigger on `show_follows` (as migration 0496's) is the one place for it. And
 a league you follow with no season of it has no switch there, though your sheet says it: a flag of its own on `league_follows` would hide both. [S · sports]
+**What I'd do:** a list of the leagues you've hidden on your settings row, written by that one switch and read by guard.ts wherever it asks who follows what: it holds for a season that
+starts later, a league with none, and somebody who plays there without following it, with no trigger and no seasons to rewrite.
 
-**822. The couch's own sheet lists every team's season too** (2026-12-23). "Seasons together" is a line a season its games are on, and a game on a matchup is on its team's: a
-couch that plays every week has 19 lines of football under 3 shows ("Bills, 2026 season · Now · Pick'em"), and the switcher's line under another couch names the first
-two. A friend's sheet and your own pages fold them to the league (couch/where.ts foldSports); this list comes with a label and no league, so `couches[].seasons` in the
-home read needs one, or the phone finds it among its own seasons. [S · couch]
+**823. Trophies' "3 seasons played" counts every football team's season as one** (2026-12-23). `seasonsOf` (couch-standings.ts, your own page's number too) counts seasons, and a game on a
+matchup is on its team's: two people who play a few weeks of matchups together have played as many "seasons". (The real couch's copy says 3, as many as its shows.) It wants the couch's
+sheet's fold (couch/where.ts foldSports), so a standing has to carry its league. [XS · couch]
 
 **740. Release 5's proof: what it noticed and left** (2026-12-23):
 - ~~The Schedule says "Final · not seen" on a held game~~ **done** (2026-12-23), and eight more like it: one rule now (lib/sports/hide.ts `isOn`, `isOver`: a held game is on, and over, by the clock alone) for the
@@ -5232,3 +5233,6 @@ One line each: the number, done or dropped, and the commit or the reason.
   (src/new/ui/sheet-history.ts onPop and `shut`; tests/sheet-history.test.js, check-sheet-back.js, whose old parts are today's again).
 - **690, 606, 691** done (2026-12-23, branch watch-along-build): the watch along's talk, all six slices (docs/PLAN-watch-along-talk.md). At All a thread's early part is counted whole
   and opened a read at a time; a comment's stars and tildes are taken out where it's drawn.
+- **822** done (2026-12-23, branch sports-one-line): the couch's own sheet is folded as a friend's is, by the same functions (couch/where.ts foldSports, and followedBy for whose teams):
+  "What you play together", which was "Seasons together", has a line a show, then a line a league with the teams somebody there follows and what they play, by kind, the most played first.
+  Home's read says each season's league. "since" under the couch's name is a show or isn't said, and the switcher's line under another couch names the league.

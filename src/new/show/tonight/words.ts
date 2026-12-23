@@ -4,6 +4,7 @@
 import { called as shownAs, plainName } from "@/lib/game/cast-name.js";
 import { headlineAgrees, keepCounts, namesAnyone, onlyWhoLeft, sentenceCase } from "@/lib/game/recap-text";
 import { someNamed } from "@/lib/game/people-named";
+import { allOutWords } from "@/lib/game/show-words";
 
 /** "8 PM", "8:30 PM". */
 export const clock = (at: number) => new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(":00", "");
@@ -73,6 +74,8 @@ export interface AnswerIn {
   allOut?: boolean;
   /** When the first one you haven't seen aired (ms), said when it's the only one. */
   outAt?: number | null;
+  /** What the show calls an episode ("Episode" unless it's told). */
+  word?: string;
 }
 
 /** The answer, in two lines: what's next and when (caps, the title's size), then where you are and how long until. `door` is your
@@ -97,7 +100,7 @@ export function answerOf(a: AnswerIn, now: number): { big: string; door: string;
     const tonight = n?.at != null && new Date(n.at).toDateString() === new Date(now).toDateString();
     return { big, door, after: a.outAt != null && !tonight ? airedWords(a.outAt, now) : n?.at != null ? `Ep ${n.n} airs ${when(n.at, now)}` : null };
   }
-  if (!n && a.allOut) return { big: "All caught up", door, after: total ? `All ${total} are out` : null };
+  if (!n && a.allOut) return { big: "All caught up", door, after: total ? allOutWords(a.word ?? "Episode", total) : null };
   if (!n) return { big: mark ? `Ep ${mark + 1} · date to come` : "Date to come", door, after: null };
   const name = n.n === 1 ? "Premiere" : `Ep ${n.n}`;
   if (n.live) return { big: `${name} · on now`, door, after: null };

@@ -4,19 +4,23 @@
 // another fixture has up (new-fixture.js's, hub-i-world.js's): anybody zt_ on it.
 //
 //   node scripts/dev-test/new-fixture.js up
-//   node scripts/dev-test/many-sports.js up --who=zt_nd_riley [--teams=12] [--slate=no] [--nba=1] [--follows=17,2] [--private] [--pictures]
+//   node scripts/dev-test/many-sports.js up --who=zt_nd_riley [--teams=12] [--slate=no] [--nba=1] [--follows=17,2] [--private] [--games=9] [--pictures]
 //   node scripts/dev-test/many-sports.js down
 //
 //   --teams     how many NFL teams' seasons they're on ("Bills, 2026 season", up to Game 13 of 14); --slate=no: not the league's own (Week 14 of 15)
 //   --nba       how many NBA teams'
 //   --follows   the NFL teams they follow, their own first, by ESPN's ids (17 the Patriots, 2 the Bills); --follows= for none; --league: the league itself
 //   --private   all of it watched privately
+//   --games     so many of their couches' games on those NFL seasons, a season each, as a few weeks of playing leave them ("Call it · Bills at Jets, Week
+//               12"), so the couch's own sheet has them too. Put away, with the couch's first game's table: nobody's to move, nothing scores them
 //   --pictures  their couches' own pictures of the teams, from .ui-atlas/real-pictures (hub-i-world.js downloads them; never committed)
 //
-// A module too: `up(pool, userId, { teams, slate, nba, follows, league, priv, pictures })` gives { nfl: [seasonId], slate, nba: [seasonId] }; `down(pool)`.
-// Everything is on zt-ms- shows, and only a zt_ person is given any; `down` takes those shows and every zt_ person's follows of a team or a league.
+// A module too: `up(pool, userId, { teams, slate, nba, follows, league, priv, games, pictures })` gives { nfl: [seasonId], slate, nba: [seasonId] }; `down(pool)`.
+// Everything is on zt-ms- shows, and only a zt_ person is given any; `down` takes those shows, the games on them and every zt_ person's follows of a team
+// or a league.
 // Refuses a database that isn't on this machine.
 require("dotenv").config({ path: ".env.local", quiet: true });
+const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
@@ -34,12 +38,19 @@ const TEAMS = {
   [NBA]: [["20", "Philadelphia", "76ers", "PHI", "1d428a"], ["2", "Boston", "Celtics", "BOS", "008348"], ["18", "New York", "Knicks", "NY", "1d428a"]],
 };
 
+/** What a couch's games on a few weeks of football are called: what you do in it, then what it's on. */
+const GAMES = [
+  "Call it · Bills at Jets, Week 12", "Pick'em · Week 13", "Call it · Rams at Eagles, Week 13", "Squares · Cowboys at Giants, Week 13", "Call it · Chiefs at Lions, Week 14",
+  "Pick'em · Week 14", "Call it · Packers at Rams, Week 14", "Betting pool", "Prop sheet",
+];
+
 async function down(pool) {
+  await pool.query("DELETE FROM leagues WHERE slug LIKE 'zt-ms-%'");
   await pool.query("DELETE FROM shows WHERE slug LIKE 'zt-ms-%'"); // their seasons and everybody's follows of them go too
   for (const t of ["team_follows", "league_follows"]) await pool.query(`DELETE FROM ${t} WHERE user_id IN (SELECT id FROM "user" WHERE username LIKE 'zt\\_%')`);
 }
 
-async function up(pool, userId, { teams = 12, slate = true, nba = 0, follows = ["17", "2"], league = follows.length > 0, priv = false, pictures = false } = {}) {
+async function up(pool, userId, { teams = 12, slate = true, nba = 0, follows = ["17", "2"], league = follows.length > 0, priv = false, games = 0, pictures = false } = {}) {
   const one = async (sql, params) => (await pool.query(sql, params)).rows[0];
   const who = await one(`SELECT username FROM "user" WHERE id = $1`, [userId]);
   if (!/^zt_/.test(who?.username ?? "")) throw new Error("many-sports gives a zt_ person their sport, nobody else");
@@ -80,8 +91,21 @@ async function up(pool, userId, { teams = 12, slate = true, nba = 0, follows = [
     );
   }
   if (league) await pool.query("INSERT INTO league_follows (user_id, league) VALUES ($1, $2) ON CONFLICT DO NOTHING", [userId, NFL]);
+  const { rows: couches } = await pool.query("SELECT couch_id FROM couch_members WHERE user_id = $1", [userId]);
+  if (games && got.nfl.length)
+    for (const c of couches) {
+      const from = await one("SELECT state FROM leagues WHERE couch_id = $1 AND deleted_at IS NULL AND slug NOT LIKE 'zt-ms-%' ORDER BY created_at, slug LIMIT 1", [c.couch_id]);
+      if (!from) continue;
+      for (let i = 0; i < games; i++) {
+        const { season_number: n } = await one("SELECT season_number FROM show_seasons WHERE id = $1", [got.nfl[i % got.nfl.length]]);
+        const state = { ...from.state, settings: { ...from.state.settings, showId: "zt-ms-nfl", wikiSeason: n, archivedAt: new Date().toISOString() } };
+        await pool.query(
+          "INSERT INTO leagues (name, slug, join_code, state, created_by, couch_id) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING",
+          [GAMES[i % GAMES.length], `zt-ms-${c.couch_id.slice(0, 8)}-${i}`, crypto.randomBytes(4).toString("hex").toUpperCase(), JSON.stringify(state), userId, c.couch_id]
+        );
+      }
+    }
   if (pictures) {
-    const { rows: couches } = await pool.query("SELECT couch_id FROM couch_members WHERE user_id = $1", [userId]);
     for (const l of [NFL, NBA]) {
       const dir = path.join(".ui-atlas", "real-pictures", l.replace("/", "-"));
       for (const f of fs.existsSync(dir) ? fs.readdirSync(dir).filter((x) => x.endsWith(".webp")) : [])
@@ -105,8 +129,8 @@ if (require.main === module)
         const { rows } = await pool.query(`SELECT id FROM "user" WHERE username = $1`, [arg("who", "zt_nd_riley")]);
         if (!rows[0]) throw new Error(`nobody called ${arg("who", "zt_nd_riley")}: put new-fixture.js up first`);
         const follows = arg("follows", "17,2").split(",").filter(Boolean);
-        const got = await up(pool, rows[0].id, { teams: Number(arg("teams", "12")), slate: arg("slate", "yes") !== "no", nba: Number(arg("nba", "0")), follows, league: follows.length > 0 || args.includes("--league"), priv: args.includes("--private"), pictures: args.includes("--pictures") });
-        console.log(`[zt] ${arg("who", "zt_nd_riley")}: ${got.nfl.length} NFL teams' seasons${got.slate ? " and the league's own" : ""}, ${got.nba.length} NBA teams', following ${follows.length} teams`);
+        const got = await up(pool, rows[0].id, { teams: Number(arg("teams", "12")), slate: arg("slate", "yes") !== "no", nba: Number(arg("nba", "0")), follows, league: follows.length > 0 || args.includes("--league"), priv: args.includes("--private"), games: Number(arg("games", "0")), pictures: args.includes("--pictures") });
+        console.log(`[zt] ${arg("who", "zt_nd_riley")}: ${got.nfl.length} NFL teams' seasons${got.slate ? " and the league's own" : ""}, ${got.nba.length} NBA teams', following ${follows.length} teams, ${arg("games", "0")} games on their couches`);
       } else throw new Error("up or down");
     } finally {
       await pool.end();

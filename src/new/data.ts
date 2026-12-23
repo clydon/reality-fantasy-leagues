@@ -324,8 +324,9 @@ export interface Couch {
     moved?: Record<string, string>;
   }[];
   games: GameRef[];
-  /** The seasons its games are on, newest first ("Survivor 51"), for its line in the switcher. */
-  seasons: { seasonId: string; label: string; status: string | null }[];
+  /** The seasons its games are on, newest first ("Survivor 51"), for its sheet and its line in the switcher (couch/where.ts playedRows). `league`: a
+   *  sport's season's ("football/nfl"), absent on a home kept from before it was sent. */
+  seasons: { seasonId: string; label: string; status: string | null; league?: string }[];
 }
 
 export interface CouchShow extends SeasonHeader {

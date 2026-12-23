@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { showWords, pluralWord, episodeWordFromTitles, epName } = jiti("../src/lib/game/show-words.ts");
+const { showWords, pluralWord, episodeWordFromTitles, epName, epCount, allOutWords } = jiti("../src/lib/game/show-words.ts");
 
 test("a show made of episodes keeps Episode, Ep and its people's word", () => {
   const w = showWords({ castaway: "Castaway", episode: "Episode" });
@@ -46,6 +46,11 @@ test("the show's own word for many (0429): People for Person, else worked out", 
 
 test("plurals, and a word that's already plural", () => {
   assert.deepEqual(["Celebrity", "Match", "Contestants", "Houseguest"].map(pluralWord), ["Celebrities", "Matches", "Contestants", "Houseguests"]);
+});
+
+test("a season with every episode out says episodes: \"13 out\", on Survivor, is thirteen people gone home", () => {
+  assert.deepEqual([allOutWords("Episode", 13), allOutWords("Race", 24), allOutWords("Match", 5), allOutWords("Episode", 1)], ["all 13 episodes are out", "all 24 races are out", "all 5 matches are out", "1 episode out"]);
+  assert.deepEqual([epCount("Episode", 13), epCount("Episode", 1), epCount("Night", 0)], ["13 episodes", "1 episode", "0 nights"]);
 });
 
 test("a sport's word from its titles: more than half start with it before a number", () => {
