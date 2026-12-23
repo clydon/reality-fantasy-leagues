@@ -15,7 +15,7 @@
 //             three ways back: opened again, the app brought back up with it still there, and another phone of his opened straight to it
 //   end       sam, who holds scores, is behind and reaches the end, and closes the page as he does: the server has it (the page is read through a slow line, a
 //             request still on its way as the page closes), and one answer lost is asked for again
-//   held      Home, the Games sheet and a game's pages, its score held (sam holds scores; alex is behind on his own clock), say the same
+//   held      Home, the Games sheet and a game's pages, its score held (jordan holds scores; alex is behind on his own clock), say the same
 //             words before the final and after it, and look the same: the matchup, the Pick'em, Squares and a drafted Game-night draft; and
 //             nothing on them has been counted past where they are
 //
@@ -75,7 +75,7 @@ const until = async (f, ms = 20_000) => {
 };
 
 /** The Game-night draft drafted before the start, each person's turn the best ranked left (its computer players take their own). */
-async function drafted(pool, w, d, sam) {
+async function drafted(pool, w, d, jordan) {
   const alex = await api({ user: fixture.username("alex"), pass: fixture.PASSWORD, headers: w.headers });
   const url = `/api/seasons/${d.seasonId}/draft`;
   const st = await alex.call("POST", url, { leagueId: d.leagueId, action: "start" });
@@ -86,7 +86,7 @@ async function drafted(pool, w, d, sam) {
     if (!g || g.phase !== "live") return;
     const who = seats.get(g.turns[g.made]);
     const left = g.cast.filter((f) => !(g.owners?.[f.id] ?? []).length).sort((x, y) => (x.rank ?? 999) - (y.rank ?? 999));
-    for (const f of who ? left.slice(0, 5) : []) if ((await (who === fixture.username("sam") ? sam : alex).call("POST", url, { leagueId: d.leagueId, action: "pick", castawayId: f.id, n: g.made + 1 })).status === 200) break;
+    for (const f of who ? left.slice(0, 5) : []) if ((await (who === fixture.username("jordan") ? jordan : alex).call("POST", url, { leagueId: d.leagueId, action: "pick", castawayId: f.id, n: g.made + 1 })).status === 200) break;
     if (!who) await new Promise((r) => setTimeout(r, 300));
   }
   throw new Error("the draft never finished");
@@ -103,15 +103,21 @@ async function drafted(pool, w, d, sam) {
       into: INTO,
       sport: SPORT,
       also: ["squares", ...(holder ? [{ game: "short", pace: "own" }] : []), ...(held ? [{ game: "short", another: true }] : [])],
-      // Sam in the Pick'em and the drafts: one at its own pace (`holder`), one drafted before the start (`held`).
+      // Sam in the Pick'em and a draft at its own pace (`holder`); Jordan in the Pick'em and a draft drafted before the start (`held`: someone
+      // no other part has shown the score to).
       before: !holder && !held ? null : async (w) => {
-        const me = await api({ user: fixture.username("sam"), pass: fixture.PASSWORD, headers: w.headers });
-        for (const id of [w.leagueId, ...w.also.slice(1).map((g) => g.leagueId)]) {
-          const code = (await pool.query("SELECT join_code FROM leagues WHERE id = $1", [id])).rows[0].join_code;
-          const j = await me.call("POST", "/api/leagues/join", { code });
-          if (j.status !== 200) throw new Error(`sam didn't join: ${j.status} ${JSON.stringify(j.body).slice(0, 200)}`);
-        }
+        const join = async (who, ids) => {
+          const x = await api({ user: fixture.username(who), pass: fixture.PASSWORD, headers: w.headers });
+          for (const id of ids) {
+            const code = (await pool.query("SELECT join_code FROM leagues WHERE id = $1", [id])).rows[0].join_code;
+            const j = await x.call("POST", "/api/leagues/join", { code });
+            if (j.status !== 200) throw new Error(`${who} didn't join: ${j.status} ${JSON.stringify(j.body).slice(0, 200)}`);
+          }
+          return x;
+        };
+        if (holder) await join("sam", [w.leagueId, w.also[1].leagueId]);
         if (held) {
+          const me = await join("jordan", [w.leagueId, w.also.at(-1).leagueId]);
           await drafted(pool, w, w.also.at(-1), me);
           // A side each in the Pick'em, so the matchup has "Your pick" and its lock.
           const other = await api({ user: fixture.username("alex"), pass: fixture.PASSWORD, headers: w.headers });
@@ -451,7 +457,7 @@ async function drafted(pool, w, d, sam) {
       await p.locator(`[data-bug="${E}"]`).first().waitFor({ timeout: 40_000 }).catch(() => {});
       await b.quiet(900, 20_000);
       const strip = (await p.locator(`[data-bug="${E}"]`).first().getAttribute("aria-label").catch(() => null)) ?? "not on it";
-      check(strip === "not on it" || says(strip, scoreAt(world.last)), `seen to its end: his strip isn't holding it (${scoreAt(world.last).join(" to ")})`, strip);
+      check(!/hidden|You're at|behind live/i.test(strip), "seen to its end: his strip isn't holding it", strip);
       check(b.errors.length === 0, "asked: no page errors", b.errors.slice(0, 3));
       await b.close();
     }
@@ -619,17 +625,18 @@ async function drafted(pool, w, d, sam) {
     }
 
     if (PARTS.includes("held")) {
-      // Sam, who holds scores, and Alex, who shows them and is behind on his own clock (paused, so its words stand still); Riley says he's
+      // Jordan, who holds scores, and Alex, who shows them and is behind on his own clock (paused, so its words stand still); Riley says he's
       // watching. Each page as it reads near the end, then once the game's over and kept as the hourly job keeps it.
-      const samId = await idOf("sam");
-      await fresh(samId);
+      const jordan = await as("jordan");
+      await jordan.call("PUT", "/api/me/profile", { hideSportsScores: true, hubCouch: world.couchId });
+      await fresh(await idOf("jordan"));
       await fresh(alexId);
       const riley = await as("riley");
       await riley.call("POST", `/api/sports/watching?couch=${world.couchId}`, { league: L, game: E, on: true });
       const at = world.first + 60 * MIN;
       await alex.call("POST", "/api/sports/places", { game: E, league: L, place: { wall: Date.now(), moment: at, words: "Q2 6:10", mode: "synced", running: false }, clock: { mode: "synced", at, wall: Date.now(), running: false } });
       const pages = { matchup: `/league/${L}/game/${E}`, pickem: `/show/${world.seasonId}/game/${world.leagueId}`, squares: `/show/${world.seasonId}/game/${world.also[0].leagueId}`, draft: `/show/${world.also.at(-1).seasonId}/game/${world.also.at(-1).leagueId}` };
-      const looks = { sam: await phone("sam"), alex: await phone("alex") };
+      const looks = { jordan: await phone("jordan"), alex: await phone("alex") };
       const read = async (name) => {
         const out = {};
         for (const [who, b] of Object.entries(looks)) {

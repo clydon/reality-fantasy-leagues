@@ -63,7 +63,8 @@ async function cleanup(pool) {
     await pool.query("DELETE FROM season_events WHERE league = ANY($1::text[])", [LEAGUES]);
     await pool.query("DELETE FROM shows WHERE id = ANY($1::uuid[])", [shows.map((s) => s.id)]);
   }
-  for (const t of ["sports_events", "team_follows", "league_follows", "sports_recordings", "league_chat_reads"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]);
+  // (sports_plays: a check that keeps the final leaves the whole game's plays, and the next one's parts would have begun before it did.)
+  for (const t of ["sports_events", "sports_plays", "team_follows", "league_follows", "sports_recordings", "league_chat_reads"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]);
   for (const t of ["sports_watching", "sports_laps", "midgame_calls"]) await pool.query(`DELETE FROM ${t} WHERE league = ANY($1::text[])`, [LEAGUES]).catch(() => {});
   await pool.query("DELETE FROM chat_messages WHERE sports_league = ANY($1::text[])", [LEAGUES]);
   // The stand-in Reddit's threads, kept by the reader (migration 0461): ids start "zt".
