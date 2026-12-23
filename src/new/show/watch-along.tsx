@@ -182,6 +182,8 @@ type Line = Reaction & { fresh?: boolean };
 /** The wall clock, read when something's said (a handler a sheet calls back, never while drawing). */
 const wallClock = () => Date.now();
 const POLL_MS = 5000;
+/** Your clock said to the couch again, when it didn't get through. */
+const AGAIN_MS = 5000;
 const NO_COMMENTS: RedditComment[] = [];
 
 // ---------- Tonight's card ----------
@@ -714,14 +716,20 @@ function WatchAlong({ show, episode: n, planId: planAsked, make: makeAsked = fal
     if (!couchId || phase !== "on" || together) return;
     // Counting down to airtime: nothing to keep until it starts.
     if (clock.since !== null && clock.since > Date.now()) return;
-    const t = setTimeout(() => {
+    // One that didn't get through is said again till it has, as the clock is by then: a pause lost on the way had the couch see them running on,
+    // minutes ahead of where they'd stopped.
+    let gone = false;
+    let t = setTimeout(function put() {
       const c = clockRef.current;
-      watchApi
-        .session(seasonId, couchId, n, { at: clockAt(c, Date.now()), mode, running: c.since !== null, ad })
-        .then(seeWatchers)
-        .catch(() => {});
+      watchApi.session(seasonId, couchId, n, { at: clockAt(c, Date.now()), mode, running: c.since !== null, ad }).then(seeWatchers, (e) => {
+        const status = (e as { status?: number }).status ?? 0;
+        if (!gone && (!status || status === 429 || status >= 500)) t = setTimeout(put, AGAIN_MS);
+      });
     }, 300);
-    return () => clearTimeout(t);
+    return () => {
+      gone = true;
+      clearTimeout(t);
+    };
   }, [couchId, phase, clock, ad, mode, seasonId, n, seeWatchers, together]);
 
   // Paused (or in an ad break), it says it's still open every 20 s for ten minutes, then drops out of who's on now until it runs.
