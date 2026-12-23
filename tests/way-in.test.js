@@ -22,6 +22,13 @@ test("first run's stored picks: kept a week, cleaned, where you are defaults to 
   assert.deepEqual(W.parseFirstRun(null, now).picked, []);
 });
 
+test("a show picked and not answered for is kept as that, so it's asked before going on", () => {
+  const now = Date.now();
+  const kept = W.parseFirstRun(JSON.stringify({ picked: [A, B], where: {}, unsaid: [B, "gone"], at: now }), now);
+  assert.deepEqual(kept.unsaid, [B]);
+  assert.equal("unsaid" in W.parseFirstRun(JSON.stringify({ picked: [A], where: {}, at: now }), now), false);
+});
+
 test("what first run saves never goes past what's aired", () => {
   const p = { picked: [A, B], where: { [A]: 9, [B]: 2 }, at: 0 };
   const aired = { [A]: 5, [B]: null };

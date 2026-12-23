@@ -9,8 +9,9 @@ import { paths } from "../routes";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
 import { toast } from "../ui/toast";
-import { AccountForm, CheckEmail, GoogleButton, OrLine, UsernameSheet } from "./account";
-import { WhereRow } from "../watching/where";
+import { CheckEmail } from "./account";
+import { WhoForm } from "./you";
+import { FarChoices } from "./how-far";
 
 // An invite for someone new (docs/PLAN-new-design.md step 9 part 2; the mock's landing.js joinRoute, joinAccount and
 // joinWhereSheet): the couch is on the page first (JoinScreen), then joining asks for an account (a sheet: Google when
@@ -28,6 +29,10 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
   const [phase, setPhase] = useState<Phase>("idle");
   const [check, setCheck] = useState<string | null>(null);
   const [where, setWhere] = useState<Record<string, number>>({});
+  /** Which of the couch's shows they've answered for; one that hasn't begun has nothing to ask. */
+  const [said, setSaid] = useState<string[]>([]);
+  const asks = inv.seasons.filter((s) => s.aired > 0);
+  const all = asks.every((s) => said.includes(s.seasonId));
   const [busy, setBusy] = useState(false);
   const here = `${paths.join(code)}?welcome=1`;
   const name = inv.couch.name;
@@ -41,11 +46,11 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
     }
   }, [welcome, way.me, named]);
 
-  async function join() {
+  async function join(at = where) {
     setBusy(true);
     try {
       if (inv.seasons.length) {
-        await saveFirstRun(inv.seasons.map((s) => ({ seasonId: s.seasonId, seenThrough: Math.min(where[s.seasonId] ?? 0, s.aired) })));
+        await saveFirstRun(inv.seasons.map((s) => ({ seasonId: s.seasonId, seenThrough: Math.min(at[s.seasonId] ?? 0, s.aired) })));
       }
       const r = await couchApi.join(code);
       setCouch(r.couchId);
@@ -90,29 +95,25 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
         </p>
       )}
 
-      <Sheet open={phase === "account"} onOpenChange={(o) => !o && setPhase("idle")} title="Make an account" subtitle={`Free. Then you're on ${name}.`}>
+      <Sheet open={phase === "account"} onOpenChange={(o) => !o && setPhase("idle")} title="Who are you?" subtitle={`What ${name} will see`}>
         <div className="flex flex-col gap-2.5" data-invite-account>
           {check ? (
             <CheckEmail email={check} line={`Open it on this phone to finish joining ${name}.`} />
           ) : (
-            <>
-              {way.google && (
-                <>
-                  <GoogleButton callbackURL={here} errorCallbackURL={`${paths.join(code)}?error=google`} />
-                  <OrLine />
-                </>
-              )}
-              <AccountForm
-                callbackURL={here}
-                onMade={(m) => {
-                  if ("checkEmail" in m) return setCheck(m.checkEmail);
-                  setSignedIn(true);
-                  setPhase("idle");
-                  // One sheet down, the next up.
-                  setTimeout(() => setPhase("where"), 300);
-                }}
-              />
-            </>
+            <WhoForm
+              way={way}
+              back={{ to: here, error: `${paths.join(code)}?error=google` }}
+              verified={here}
+              signIn={paths.signin(paths.join(code))}
+              onCheck={setCheck}
+              onIn={() => {
+                setSignedIn(true);
+                setNamed(true);
+                setPhase("idle");
+                // One sheet down, the next up.
+                setTimeout(() => setPhase("where"), 300);
+              }}
+            />
           )}
         </div>
       </Sheet>
@@ -120,29 +121,46 @@ export function InviteWayIn({ code, inv, way, welcome }: { code: string; inv: Co
       <Sheet
         open={phase === "where"}
         onOpenChange={(o) => !o && setPhase("idle")}
-        title={inv.seasons.length === 1 ? `Where are you in ${inv.seasons[0].name.replace(/^The /, "")}${inv.seasons[0].seasonNumber ? ` ${inv.seasons[0].seasonNumber}` : ""}?` : "Where are you in its shows?"}
+        title={inv.seasons.length === 1 ? `How far are you in ${inv.seasons[0].name.replace(/^The /, "")}${inv.seasons[0].seasonNumber ? ` ${inv.seasons[0].seasonNumber}` : ""}?` : "How far are you in its shows?"}
         subtitle="So nothing on the couch spoils it"
       >
         <div data-invite-where>
-          {inv.seasons.map((s) => {
+          {asks.map((s) => {
             const label = `${s.name.replace(/^The /, "")}${s.seasonNumber ? ` ${s.seasonNumber}` : ""}`;
             return (
-              <WhereRow
-                key={s.seasonId}
-                s={{ seasonId: s.seasonId, label, show: s.name, artUrl: s.artUrl, artPosition: "center", aired: s.aired, status: s.aired ? "airing" : "upcoming", premiere: null }}
-                seen={where[s.seasonId] ?? 0}
-                onChange={(n) => setWhere({ ...where, [s.seasonId]: n })}
-              />
+              <div key={s.seasonId} data-where={label} className="mt-4 first:mt-1">
+                {asks.length > 1 && <h3 className="mb-2 type-head">{label}</h3>}
+                <FarChoices
+                  label={label}
+                  aired={s.aired}
+                  seen={where[s.seasonId] ?? 0}
+                  said={said.includes(s.seasonId)}
+                  onSay={(n) => setWhere((w) => ({ ...w, [s.seasonId]: n }))}
+                  onDone={(n) => {
+                    const at = { ...where, [s.seasonId]: n };
+                    const now = [...new Set([...said, s.seasonId])];
+                    setWhere(at);
+                    setSaid(now);
+                    // The last one answered is the way in: there's nothing left to press.
+                    if (asks.every((x) => now.includes(x.seasonId))) void join(at);
+                  }}
+                />
+              </div>
             );
           })}
           {!inv.seasons.length && <p className="text-row text-muted-foreground">{name} isn&rsquo;t playing anything right now.</p>}
-          <Btn tone="must" wide className="mt-4" data-where-go disabled={busy} action={join}>
-            {busy ? "Joining…" : "Continue"}
-          </Btn>
+          {(busy || all) && (
+            <Btn tone="must" wide className="mt-4" data-where-go disabled={busy} action={() => join()}>
+              {busy ? "Joining…" : "Continue"}
+            </Btn>
+          )}
         </div>
       </Sheet>
 
-      <UsernameSheet open={!named} email={way.me?.email ?? null} onDone={() => setNamed(true)} />
+      {/* Back from Google, with no name of theirs yet. */}
+      <Sheet open={!named && !!way.me} onOpenChange={() => {}} title="Who are you?" subtitle={`What ${name} will see`}>
+        <WhoForm way={way} back={{ to: here, error: here }} verified={here} signIn={paths.signin(paths.join(code))} onCheck={setCheck} onIn={() => setNamed(true)} />
+      </Sheet>
     </div>
   );
 }

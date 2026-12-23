@@ -6,7 +6,7 @@ import { api } from "@/lib/api";
 import { logOutTo, requestPasswordReset, signInWithIdentifier } from "@/lib/auth-client";
 import type { WayIn } from "@/lib/server/way-in";
 import { NavLink, useNav } from "../nav";
-import { paths, safeNext } from "../routes";
+import { paths, safeNext, START_STEPS } from "../routes";
 import { Wordmark } from "../ui/bars";
 import { Btn } from "../ui/parts";
 import { Sheet } from "../ui/sheet";
@@ -30,7 +30,7 @@ export function SignInScreen({ way, next, error }: { way: WayIn; next: string | 
   async function arrive() {
     // Which design this account opens on, and whether it's been let in yet (early access).
     const me = await api.me().catch(() => null);
-    const dest = to ?? (me && !me.user.approved ? paths.start(4) : me?.user.ui === "new" ? paths.home : "/");
+    const dest = to ?? (me && !me.user.approved ? paths.start(START_STEPS) : me?.user.ui === "new" ? paths.home : "/");
     // A full load: each design reads who's signed in for itself.
     window.location.assign(dest);
   }

@@ -852,6 +852,20 @@ look-before-anything walks (night-tonight, night-games-tab, night-chat) fail as 
 /api/seasons/<id>/watch/6/calls, twice, on Tonight after the finale; seen 2026-12-04 by check-never-left.js). For the calls lane
 (show-calls.ts / watch-along.tsx): don't ask once the episode's over, or answer it quietly. [S · calls]
 
+### The front door's leftovers (2026-12-23, branch `front-door`; PLAN-front-door.md)
+
+- **691. The pages before the front page, taken out.** Once the user has chosen: `/welcome/old`, `src/new/welcome/landing.tsx`, `welcome.css`,
+  `src/components/landing` (its `showcase.json` is read by tests/front-door.test.js and names who went when: keep that much), the classic tour's
+  demo season behind it, and `startWith` in way-in.ts. The fallback when the front page's file is taken away (docs/RELEASE-FRONT-DOOR.md) needs
+  something else to show first: `/signin` would do. [S]
+- **692. The first-time tour: keep it behind your picture, or take it out?** It doesn't start by itself any more. Recommended: out, with its practice
+  sheets and stand-in reveal (src/new/tour, some 1,900 lines), after a month in which nobody asks for it. **For the user.** [S to take out]
+- **693. The old checks that walk first run by its old four steps:** check-new-way-in.js, check-new-shell.js, check-new-watching.js,
+  check-new-tour.js, story-early-access.js. What they covered that `first-evening-walk.js` doesn't: an email sign-up verified by its link, first run's
+  search for a show that isn't there, the desk's Who gets in. Move those three in, and let the rest go. [S to M]
+- **694. `GetGoing` in hub/sections.tsx has no caller** (three numbered steps on a new couch; next-thing.tsx took its place). Left in while release 5
+  is being joined, which changes that file. [XS]
+
 ### Fix the stale and flaky checks
 
 **525. Tonight's "You last watched" chapter shows for about 120 ms on a fresh load, then goes** (check-flashes.js load-tonight and

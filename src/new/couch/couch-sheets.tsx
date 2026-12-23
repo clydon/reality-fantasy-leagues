@@ -198,6 +198,25 @@ function SwitchSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: 
 
 const linkOf = (code: string) => (typeof window === "undefined" ? `/join/${code}` : `${window.location.origin}/join/${code}`);
 
+/** Sends a couch's link: the phone's share sheet, else the link copied, and said. */
+export async function sendInvite(code: string, couchName: string) {
+  const url = linkOf(code);
+  if (typeof navigator.share === "function") {
+    try {
+      await navigator.share({ title: couchName, text: `Pull up a seat on ${couchName}: ${url}`, url });
+      return;
+    } catch (e) {
+      if ((e as Error).name === "AbortError") return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    toast("Link copied. Paste it to your friends");
+  } catch {
+    toast.quiet(`Couldn't copy. The code is ${code}`);
+  }
+}
+
 /** The code on a bone plate, with Copy; and Send the link (the phone's share sheet, else the link copied). */
 export function InviteCode({ code, couchName }: { code: string | null; couchName: string }) {
   const copy = async (text: string, said: string) => {
@@ -229,17 +248,7 @@ export function InviteCode({ code, couchName }: { code: string | null; couchName
         disabled={!code}
         onClick={async () => {
           if (!code) return;
-          const url = linkOf(code);
-          const text = `Pull up a seat on ${couchName}: ${url}`;
-          if (typeof navigator.share === "function") {
-            try {
-              await navigator.share({ title: couchName, text, url });
-              return;
-            } catch (e) {
-              if ((e as Error).name === "AbortError") return;
-            }
-          }
-          await copy(url, "Invite link copied");
+          await sendInvite(code, couchName);
         }}
       >
         <Share2 className="size-5" aria-hidden />

@@ -2,18 +2,12 @@
 
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { MailCheck } from "lucide-react";
-import { signIn, signInWithIdentifier, signUp, updateUser } from "@/lib/auth-client";
-import { placeholderEmail } from "@/lib/no-email";
-import { usernameFrom } from "../way-in";
+import { signIn } from "@/lib/auth-client";
 import { Btn } from "../ui/parts";
-import { Sheet } from "../ui/sheet";
 
-// Making an account in the new design (docs/PLAN-new-design.md step 9 part 2; the mock's landing.js socialHTML,
-// formHTML and usernameSheet): Continue with Google when its OAuth app is set up (no keys, no button: way-in.ts
-// googleOn), else a username, an optional email and a password through Better Auth's username plugin, the way
-// classic's sign-up makes them (a username alone is stored with a stand-in email, no-email.ts). Apple needs a paid
-// developer account, so it isn't offered. An email given has to be verified before the account signs in (auth.ts):
-// the link comes back to `callbackURL` signed in.
+// The parts of making an account and signing in (the form itself: you.tsx, sign-in.tsx): Continue with Google when its OAuth app is set up (no
+// keys, no button: way-in.ts googleOn), a field, Better Auth's words in ours, and the wait for an emailed link. Apple needs a paid developer
+// account, so it isn't offered.
 
 const GOOGLE = (
   <svg viewBox="0 0 48 48" className="size-5" aria-hidden>
@@ -98,62 +92,6 @@ export function authError(e: { code?: string; message?: string } | null | undefi
   }
 }
 
-export type Made = { signedIn: true } | { checkEmail: string };
-
-/**
- * The account form: a username (the name the couch sees), an email if you'd like one (for resetting a password), a
- * password. Made: signed in at once (a username alone), or waiting on the emailed link.
- */
-export function AccountForm({ callbackURL, cta = "Create account", onMade }: { callbackURL: string; cta?: string; onMade: (m: Made) => void }) {
-  const [username, setUsername] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const invalid = error ? { "aria-invalid": true, "aria-describedby": "acct-error" } : {};
-  return (
-    <form
-      className="flex flex-col gap-3"
-      data-account-form
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (busy) return;
-        const u = username.trim();
-        const em = email.trim();
-        if (!u) return setError("Pick a username: it's the name your couch sees.");
-        if (password.length < 8) return setError("Make the password at least 8 characters.");
-        setBusy(true);
-        setError(null);
-        try {
-          const made = await signUp.email({ name: u, username: u, email: em || placeholderEmail(u), password, callbackURL });
-          if (made.error) return setError(authError(made.error, "Couldn't make the account. Try again."));
-          // An email has to be verified before the account signs in (auth.ts requireEmailVerification).
-          if (!made.data.user.emailVerified) return onMade({ checkEmail: em });
-          const signedIn = await signInWithIdentifier(u, password);
-          if (signedIn.error) return setError(authError(signedIn.error, "Made the account, but couldn't sign you in. Try signing in."));
-          onMade({ signedIn: true });
-        } catch {
-          setError("Couldn't reach the server. Try again.");
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      <Field id="acct-username" label="Username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} placeholder="alex" maxLength={20} {...invalid} />
-      <Field id="acct-email" label="Email" hint="(optional, for resetting your password)" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" />
-      <Field id="acct-password" label="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" placeholder="At least 8 characters" {...invalid} />
-      {error && (
-        <p id="acct-error" role="alert" className="text-body-small font-semibold text-live">
-          {error}
-        </p>
-      )}
-      <Btn type="submit" tone="must" wide className="type-caption mt-1 h-14 text-[20px]" disabled={busy}>
-        {busy ? "Making it…" : cta}
-      </Btn>
-    </form>
-  );
-}
-
 /** The emailed link's wait: where it went, and that it comes back here signed in. */
 export function CheckEmail({ email, line }: { email: string; line: string }) {
   return (
@@ -163,42 +101,5 @@ export function CheckEmail({ email, line }: { email: string; line: string }) {
         Check <b className="break-all">{email}</b> for a link to confirm it. {line}
       </p>
     </div>
-  );
-}
-
-/** After Google: the name the couch sees (Google gives a name, not a username). Closing it keeps Google's name for now. */
-export function UsernameSheet({ open, email, onDone }: { open: boolean; email: string | null; onDone: (username: string | null) => void }) {
-  const [username, setUsername] = useState(() => usernameFrom(email ?? ""));
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  return (
-    <Sheet open={open} onOpenChange={(o) => !o && onDone(null)} title="Pick a username" subtitle={email ? `Signed in with Google as ${email}` : "Signed in with Google"}>
-      <form
-        className="flex flex-col gap-3"
-        data-username-sheet
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const u = username.trim();
-          if (busy || !u) return;
-          setBusy(true);
-          setError(null);
-          const r = await updateUser({ username: u } as Parameters<typeof updateUser>[0]).catch(() => null);
-          setBusy(false);
-          if (!r || r.error) return setError(authError(r?.error, "Couldn't save it. Try again."));
-          onDone(u);
-        }}
-      >
-        <Field id="pick-username" label="Username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={20} aria-invalid={!!error} />
-        <p className="text-detail leading-snug text-muted-foreground">This is the name your couch sees.</p>
-        {error && (
-          <p role="alert" className="text-body-small font-semibold text-live">
-            {error}
-          </p>
-        )}
-        <Btn type="submit" tone="must" wide disabled={busy || !username.trim()}>
-          {busy ? "Saving…" : "Continue"}
-        </Btn>
-      </form>
-    </Sheet>
   );
 }
