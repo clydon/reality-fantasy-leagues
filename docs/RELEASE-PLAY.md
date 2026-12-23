@@ -16,7 +16,7 @@ Built 2026-12-22. The release is the main session's, on the user's word ([DEPLOY
 
 ## Before it goes
 
-`node scripts/play/build.js && node scripts/dev-test/check-play-alone.js` (about 20 minutes; it needs the recorded week in
+`node scripts/play/build.js && node scripts/dev-test/check-play-alone.js` (about 7 minutes; it needs the recorded week in
 `C:\Users\conor\rfl-calls\.ui-atlas\midgame\week15`), then `node --test tests/play-alone.test.js`.
 
 ## To put it live
@@ -39,13 +39,21 @@ Built 2026-12-22. The release is the main session's, on the user's word ([DEPLOY
 
 | Check | Result |
 |---|---|
-| **CHECKS** | |
-| tsc · eslint on what changed · the page's unit cases | clean · clean · 11 pass |
+| **The page as built, played at speed** (`check-play-alone.js`, whole), every question, result and point held against the app's own code over the same plays | 214 of 214 |
+| · two games played back whole, some answered, some let go, the phone put down twice | every question is the one the app asks at that play; every result the app's, and never before its play; the bank is the app's sum; it waits while the phone's down; 18.2 and 18.3 minutes |
+| · a whole game live, a quarter of an hour of it with the phone down | the same, by the game's clock; a phone that's down asks for nothing; "You're back. 1 question went by, and cost you nothing" |
+| · reload in your three seconds, and with a question up; two tabs; no signal for a minute; ESPN gone for five and back; over while you're away | right |
+| · overtime, and a tie (Ravens at Steelers, 13-13) · called off in the 2nd quarter | no questions in overtime, and it says so; both end right; what was open comes back |
+| · ESPN down, ESPN refusing, nothing on and nothing finished | the page's own game plays |
+| · every request of every game | the page's own files or ESPN's, nothing else |
+| · the door, with a game on and others over | no score, no player, no number that isn't a time, no word that hints |
+| · the computers, over 7,200 dealt nights | each ends at 199 to 202 on average, so none beats its odds. Rex ends ahead of someone tapping 20 on 56 nights in 100, Joy on 43 |
+| tsc · eslint on what changed · the unit set | clean · clean · 3,836 tests: 3,828 pass, 7 skipped, and one failed: the page typed "kickoff" itself. It says the app's start word now, and that test passes |
 | The page built in the release's own container (node 24, `npm ci`) | the same files, to the byte's name, as on this PC |
 | **Caddy, deploy.sh and rollback.sh** on a stand-in machine (`check-play-release.sh`): a release without the page, one with it, rolled back | 17 of 17: /play and its files from Caddy, nothing of it reaching the app, everything else the app's, gone with the rollback |
 | Against ESPN itself (2026-12-22, 9:45 PM ET, the built page) | Patriots at Chiefs from Monday led; Play ready in 1.1 s, a question 3.1 s after it. ESPN's first address refused a browser that says it's automatic, and the page went to the second by itself |
-| **Speed,** a slow 4G line and a quarter of this PC's processor | painted 0.7 s, Play ready 2.9 s, a question up 6.8 s, answered 7.3 s |
-| **Weight** | the page 12 KB, its code 154 KB, fonts 81 KB, compressed. A whole live game: about 20 MB of ESPN's, by its feeds' sizes |
+| **Speed,** a slow 4G line and a quarter of this PC's processor | painted 0.6 s, Play ready 2.6 s, a question up 6.2 s, answered 6.7 s |
+| **Weight** | the page 12 KB, its code 154 KB, fonts 81 KB, compressed. A whole live game: about 19 MB of ESPN's, by its feeds' sizes |
 | By eye | 19 screens at 390 by 844, eight at 320 and at 667 high: no word cut or run into another. One cold read; what it changed is in the commit |
 
 ## Not covered

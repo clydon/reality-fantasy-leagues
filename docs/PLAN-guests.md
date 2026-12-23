@@ -95,7 +95,7 @@ folder, so a line of code that asked our API would fail. Caddy hands it out (scr
 - **No reactions:** nobody would see them. **No code box,** no "coming soon": the code's place is the heading's (`Door`'s `code`).
 - **The computers go on without you** in a live game, as people in a room would. What you missed costs nothing.
 - **How hard they are:** every bet's fair, so nobody can be far better than anybody. Rex ends ahead of someone tapping 20 on 56 nights in 100,
-  Joy on 42.
+  Joy on 43.
 - **`noindex`,** until it's linked from somewhere.
 
 **Its checks:** `scripts/dev-test/check-play-alone.js` (the built page, recorded games, a clock and an ESPN of ours), `check-play-release.sh` (Caddy,

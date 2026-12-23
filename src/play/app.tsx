@@ -4,6 +4,7 @@
 // yours stays on the phone. Which game you're in is in the address (#401873137), so Back leaves it, a reload comes back to it and a link opens it.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
+import { startWord } from "../lib/sports/make-game";
 import { gameDay, nextOn, onNow, playedBack, weeksOf, type Board, type Card } from "./board";
 import { Door, type Offer } from "./door";
 import { End } from "./end";
@@ -14,6 +15,7 @@ import { lastGame, played, readGame, readMe, writeMe, type Me } from "./keep";
 import { anyone } from "./me";
 import { Bar } from "./parts";
 import { MeContext } from "./pet";
+import { LEAGUE } from "./sports";
 import { useGame } from "./use-game";
 
 /** ESPN has this long before the door offers the game that came with the page; a list that comes later still goes on it, under that. */
@@ -200,7 +202,7 @@ function Missing({ early, own, onOwn, onRetry, onLeave }: { onRetry: () => void;
   return (
     <main data-missing={early ? "early" : "away"} className="flex min-h-[100svh] flex-col justify-end px-4 pb-[calc(28px+env(safe-area-inset-bottom,0px))] text-white">
       <h1 className="type-title gl-54">{early ? "It hasn’t started" : "That one isn’t coming through"}</h1>
-      <p className="gl-20 mb-6 mt-3 font-semibold leading-snug">{early ? "Come back at kickoff. There’s one to play till then." : own ? "Try again once there’s a signal." : "Its plays come from ESPN, and ESPN isn’t answering. You can play this one instead."}</p>
+      <p className="gl-20 mb-6 mt-3 font-semibold leading-snug">{early ? `Come back at ${startWord(LEAGUE)}. There’s one to play till then.` : own ? "Try again once there’s a signal." : "Its plays come from ESPN, and ESPN isn’t answering. You can play this one instead."}</p>
       {!own && <Bar data="own" title="Play" line={`${c.teams.map((t) => t.name).join(" at ")}, from the start`} onClick={onOwn} end={<ChevronRight className="size-7" strokeWidth={2.75} aria-hidden />} />}
       <div className="mt-1.5 grid grid-cols-2 gap-1.5">
         {[["Try it again", onRetry] as const, ["Pick another game", onLeave] as const].map(([say, run]) => (

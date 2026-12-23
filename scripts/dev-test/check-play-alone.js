@@ -409,7 +409,7 @@ RUN.tie = async () => {
   let x = await look(s.page);
   for (let i = 0; i < 4000 && x.at === "game"; i++) {
     if (x.play === "ask") await tap(s.page, "[data-mid-answer]", i % 2);
-    else if (x.play === "watch") await tap(s.page, "[data-act]").catch(() => {});
+    else if (x.play === "watch" && (await s.page.locator("[data-act]").count())) await tap(s.page, "[data-act]");
     await s.run(1000, { step: 500 });
     x = await look(s.page);
   }
