@@ -3,7 +3,7 @@
 // Channels' sheets (docs/design-round/hub-channels.md): everyone on one show, and the shelf of finished seasons.
 import { memo, useState, type ReactNode } from "react";
 import { ArrowUpRight, BarChart3, ChevronRight } from "lucide-react";
-import { canAsk, type Hub, type Person, type Watch } from "@/lib/hub/channels";
+import { canAsk, stepAside, type Hub, type Person, type Watch } from "@/lib/hub/channels";
 import { finishedWords } from "@/lib/hub/words";
 import type { Couch, CouchHub } from "../../data";
 import { openCouchSheet } from "../../couch/couch-sheets";
@@ -139,19 +139,24 @@ export function Season({ w, size = 30 }: { w: Watch; size?: number }) {
   for (const x of w.who) groups.set(x.n, [...(groups.get(x.n) ?? []), x]);
   const total = Math.max(1, w.total);
   const pct = (n: number) => (Math.min(n, total) / total) * 100;
+  // A crowd: one face a stop, its count on it, so two episodes side by side are two faces.
+  const crowd = w.who.length > 5;
+  const stops = [...groups.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([n, xs]) => {
+      const few = crowd ? [xs.find((x) => x.p.you) ?? xs[0]] : xs.length > 3 ? [...xs].sort((a, b) => Number(b.p.you) - Number(a.p.you)).slice(0, 2) : xs;
+      return { n, xs, few, wide: size + (few.length - 1) * (size * 0.6) + (xs.length > few.length && !crowd ? 22 : 0) };
+    });
+  const aside = stepAside(stops.map((s) => pct(s.n) / 100), stops.map((s) => s.wide), size < 30 ? 270 : 300);
   return (
     <span className="relative block h-[52px]" role="img" aria-label={w.who.map((x) => `${x.p.you ? "You" : x.p.name} on ${w.word} ${x.n}`).join("; ")}>
       <span className="absolute inset-x-0 bottom-[18px] h-[2px] rounded-full bg-foreground/20" />
       <span className="absolute bottom-[18px] left-0 h-[2px] rounded-full bg-foreground/80" style={{ width: `${pct(w.out)}%` }} />
       {pct(Math.max(...groups.keys())) < 90 && <span className="type-num absolute bottom-0 right-0 text-num-row leading-none text-muted-foreground">{w.total}</span>}
-      {[...groups.entries()].map(([n, xs]) => {
-        // A crowd: one face a stop, its count on it, so two episodes side by side are two faces.
-        const crowd = w.who.length > 5;
-        const few = crowd ? [xs.find((x) => x.p.you) ?? xs[0]] : xs.length > 3 ? [...xs].sort((a, b) => Number(b.p.you) - Number(a.p.you)).slice(0, 2) : xs;
-        const wide = size + (few.length - 1) * (size * 0.6) + (xs.length > few.length && !crowd ? 22 : 0);
+      {stops.map(({ n, xs, few, wide }, k) => {
         return (
-          // Its middle on the episode, held inside the line at either end.
-          <span key={n} className="absolute bottom-0 flex flex-col items-center" style={{ left: `clamp(0px, calc(${pct(n)}% - ${wide / 2}px), calc(100% - ${wide}px))`, width: wide, zIndex: xs.some((x) => x.p.you) ? 2 : 1 }}>
+          // Its middle on the episode, held inside the line at either end, and clear of the next one's.
+          <span key={n} className="absolute bottom-0 flex flex-col items-center" style={{ left: `calc(clamp(0px, calc(${pct(n)}% - ${wide / 2}px), calc(100% - ${wide}px)) + ${aside[k]}px)`, width: wide, zIndex: xs.some((x) => x.p.you) ? 2 : 1 }}>
             <span className="flex items-center">
               {few.map((x, j) => (
                 <Face key={x.p.id} p={x.p} size={size} className={`${j ? "-ml-3" : ""} ${x.p.you ? "z-[1]" : ""}`} />
