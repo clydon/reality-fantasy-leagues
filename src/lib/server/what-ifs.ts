@@ -72,13 +72,13 @@ export async function readWhatIfs(user: SessionUser, seasonId: string, couchId: 
   const [mark, seats] = await Promise.all([markOf(user, seasonId), seatsOf(user, couchId)]);
   const n = seats.length;
   if (!mark || !n) return { through: mark, seats: n, kinds: [], making: false };
-  const { rows } = await pool.query("SELECT base, through, picture, why, engine FROM what_ifs WHERE season_id = $1 AND seats = $2", [seasonId, n]);
+  const { rows } = await pool.query("SELECT base, through, picture, happens, why, engine FROM what_ifs WHERE season_id = $1 AND seats = $2", [seasonId, n]);
   const now = rows.filter((r) => r.engine === ENGINE);
   const have = new Map(now.map((r) => [r.base as string, r]));
   const wanted = WALL_KINDS.filter((id) => (have.get(id)?.through ?? 0) < mark);
   for (const base of wanted) ask({ seasonId, base, seats: n, user, couchId });
-  // Two episodes at least: before that nothing has happened to look back on.
-  const kinds = mark < 2 ? [] : WALL_KINDS.flatMap((id) => (have.has(id) && !have.get(id)!.why ? [{ id, picture: (have.get(id)!.picture as string | null) ?? null }] : []));
+  // Two episodes at least, and something has happened by the reader's own mark: nobody's shown a game standing still.
+  const kinds = mark < 2 ? [] : WALL_KINDS.flatMap((id) => (have.has(id) && !have.get(id)!.why && (have.get(id)!.happens ?? Infinity) <= mark ? [{ id, picture: (have.get(id)!.picture as string | null) ?? null }] : []));
   return { through: mark, seats: n, kinds, making: wanted.length > 0 };
 }
 
@@ -147,10 +147,25 @@ async function make(job: Job) {
   const out = await played({ season, seasonId: job.seasonId, label: season.label, seed: 51, people, users: Object.fromEntries(people.map((p) => [p.id, `${p.id}-user`])), kinds: [job.base], now: Date.now() });
   const run = out?.run ? gzipSync(JSON.stringify(out.run)) : null;
   await pool.query(
-    `INSERT INTO what_ifs (season_id, base, seats, through, picture, why, engine, run, made_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, now())
-     ON CONFLICT (season_id, base, seats) DO UPDATE SET through = $4, picture = $5, why = $6, engine = $7, run = $8, made_at = now()`,
-    [job.seasonId, job.base, job.seats, season.mark, out?.row.picture ?? null, run ? null : (out?.row.why ?? "It stopped").slice(0, 300), ENGINE, run]
+    `INSERT INTO what_ifs (season_id, base, seats, through, picture, why, engine, run, happens, made_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())
+     ON CONFLICT (season_id, base, seats) DO UPDATE SET through = $4, picture = $5, why = $6, engine = $7, run = $8, happens = $9, made_at = now()`,
+    [job.seasonId, job.base, job.seats, season.mark, out?.row.picture ?? null, run ? null : (out?.row.why ?? "It stopped").slice(0, 300), ENGINE, run, out?.run ? happensAt(out.run as Run, out.row.picture) : null]
   );
+}
+
+type Week = { table?: { playerId: string; total?: number; outAt?: number | null }[]; coop?: { lives: number; of: number } | null };
+/** The first episode by which something has happened: a cut has sent somebody out, the couch has lost a life, or anybody's score has moved from
+ *  where it started; null while the game's standing still (an Outlast on a show nobody has left). */
+export function happensAt(run: Run, picture: string | null): number | null {
+  const weeks = run.weeks as Week[];
+  const start = new Map((weeks[0]?.table ?? []).map((r) => [r.playerId, r.total ?? 0]));
+  const k = weeks.findIndex((w, i) => {
+    if (!i) return false;
+    const table = w.table ?? [];
+    if (picture === "cut") return table.some((r) => r.outAt != null);
+    return (!!w.coop && w.coop.lives < w.coop.of) || table.some((r) => (r.total ?? 0) !== (start.get(r.playerId) ?? 0));
+  });
+  return k < 1 ? null : run.from + k - 1;
 }
 
 interface Played {

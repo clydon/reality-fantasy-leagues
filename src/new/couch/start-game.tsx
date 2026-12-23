@@ -11,6 +11,7 @@ import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
 import { resumeJobs, setReopen } from "./gallery-bold/ai-jobs";
 import { BoldSheet } from "./gallery-bold/bold-sheet";
+import { plainStart } from "./gallery-bold/flags";
 import { lockWords } from "./gallery-bold/model";
 import { TeamMark } from "../sports/parts";
 import { openSports, startOn } from "../sports/sheets";
@@ -141,7 +142,7 @@ function StartRouter({ target: asked, onOpenChange }: { target: StartTarget | nu
   const [late, setLate] = useState(false);
   // At your own pace: where it starts (an episode that's aired; null: where the options say).
   // A show's opens where you are (your own next episode, when you're behind); Run it back and the practice, where the options say.
-  const [catchUp, setCatchUp] = useState<number | "here" | null>(asked?.again || asked?.practice ? null : "here");
+  const [catchUp, setCatchUp] = useState<number | "here" | null>(() => (asked?.again || asked?.practice || plainStart() ? null : "here"));
   const wiz = useWizardOptions(target?.seasonId ?? null, couchId, !!target?.seasonId, late, catchUp, target?.again ?? null);
   if (!target?.seasonId) return null;
   return (

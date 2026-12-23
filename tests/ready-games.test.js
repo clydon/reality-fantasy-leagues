@@ -1,8 +1,8 @@
 // A game, ready (docs/design-round/first-card-shape.md): the first move one person can make alone in each kind, which kinds a show's front deals,
 // and the wall's kinds and moods (src/lib/game/wall-kinds.ts).
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other tests */
 const test = require("node:test");
 const assert = require("node:assert/strict");
-/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the other tests */
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "../src") } });
 const G = require("../src/lib/game/start-gallery/index.js");

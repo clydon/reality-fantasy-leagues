@@ -120,7 +120,7 @@ function firstOf(wg: GameView, show: ShowData): { title: string; line: string } 
   // Lane 5, C16: a move of this game's that's open (the strip over this tab draws it) is never "Nothing open".
   if (show.moves.some((m) => m.leagueId === wg.leagueId)) return null;
   // Joined further on than the game has got to: their first is theirs, once the episodes before it have their results.
-  if (wg.ownPace && typeof wg.from === "number" && wg.from > wg.through) return { title: `You start with ${ep(wg.from)}`, line: `It opens as soon as the results before it are in` };
+  if (wg.ownPace && typeof wg.from === "number" && wg.from > wg.through) return { title: `You start with ${ep(wg.from)}`, line: wg.catchUp ? `Your first move opens once you've watched ${ep(wg.from - 1)}` : `It opens as soon as the results before it are in` };
   // Round e3b: past the first results (a seat behind, playing together, once every move has locked), never "your first move opens".
   // No explaining (the main session, 2026-12-20): when the next episode is, or nothing more.
   if (wg.through >= 1) return { title: "Nothing open right now", line: show.upNext?.airAt ? `${ep(show.upNext.number)} airs ${when(show.upNext.airAt)}` : "" };
@@ -238,12 +238,6 @@ export function LeaguePage(p: LeagueProps) {
             <DraftRoomLink show={show} d={drafting} />
           </>
         )}
-        {/* Nobody but you in it yet: the one thing it's short of, under your move (docs/design-round/first-card-shape.md). */}
-        {on === "mine" && !final && !p.watcher && p.g.table.filter((r) => !r.bot).length === 1 && (
-          <div className="mt-4">
-            <SendGame couchId={show.couch?.id ?? null} leagueId={p.g.leagueId} show={kickerShow(show)} tone="optional" />
-          </div>
-        )}
         {on === "board" && drafting && <DraftBoardTab d={drafting} onCast={(name) => p.drill.open({ kind: "cast", name, lens: null })} />}
         {on === "mine" && !drafting && (final ? <FinalTab show={show} wg={wg} gl={gl} drill={p.drill} again={wg.to !== null && !archived && !p.watcher ? <AgainRow show={show} g={wg} /> : null} recap={oneEp ? <RecapLine {...p} gl={gl} second={tabs[1]?.key ?? "scores"} onTab={setTab} /> : null} standings={endCard ? staged ? <div className="grid gap-3"><StagesPart steps={stageStepsOf(show, p.g, stagesOf(show, p.g))} /><StagedStandings show={show} g={p.g} drill={p.drill} /></div> : <StandingsTab {...p} gl={gl} atEnd onTab={setTab} /> : null} /> : p.watcher ? <JoinTab {...p} gl={gl} faces={!before} /> : <MineTab {...p} gl={gl} second={tabs[1]?.key ?? "standings"} onTab={setTab} />)}
         {/* At a stage's draft its own episodes haven't started: Scores is the stage just played. */}
@@ -252,6 +246,12 @@ export function LeaguePage(p: LeagueProps) {
         {on === "couch" && <CouchTab {...p} gl={gl} />}
         {on === "standings" && (before ? <WhoIsInTab show={show} wg={staged ? p.g : wg} gl={staged ? glanceOf(p.g, { next: show.upNext?.number ?? null, watcher: !!p.watcher }) : gl} stages={staged ? stageStepsOf(show, p.g, stagesOf(show, p.g)) : []} lines={staged ? stageLinesOf(show, stagesOf(show, p.g)) : []} drill={p.drill} /> : p.g.plays.kind === "staged" ? <StagedStandings show={show} g={p.g} drill={p.drill} /> : <StandingsTab {...p} gl={gl} onTab={setTab} />)}
         {on === "castaways" && <CastawaysTab {...p} gl={gl} />}
+        {/* Nobody but you in it yet: the one thing it's short of, under your move (docs/design-round/first-card-shape.md). */}
+        {on === "mine" && !final && !p.watcher && p.g.table.filter((r) => !r.bot).length === 1 && (
+          <div className="mt-4">
+            <SendGame couchId={show.couch?.id ?? null} leagueId={p.g.leagueId} show={kickerShow(show)} tone="optional" />
+          </div>
+        )}
       </div>
       <div className="h-10" />
     </div>

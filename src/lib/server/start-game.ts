@@ -592,7 +592,12 @@ export function gameName(
   // numbered ("Jordan's draft 2", "A draft 2"), never after the episode ("…, Week 12 2"), so the kind says which.
   const used = new Set(here.map((g) => g.name.toLowerCase()));
   // A number goes after the kind as fitted, so a cut never drops it (and two never read the same).
-  const named = (kind: string, n?: number) => `${fitKind(kind, Math.max(1, 60 - suffix.length - (n ? ` ${n}`.length : 0)))}${n ? ` ${n}` : ""}${suffix}`;
+  // A question cut to fit reads as another ("Who scores more in the 1st"): the week goes first, since the matchup says which game it is.
+  const short = suffix.replace(/, [^,·]+$/, "");
+  const named = (kind: string, n?: number) => {
+    const tail = kind.trim().length + (n ? ` ${n}`.length : 0) + suffix.length > 60 && kind.trim().endsWith("?") && short !== suffix ? short : suffix;
+    return `${fitKind(kind, Math.max(1, 60 - tail.length - (n ? ` ${n}`.length : 0)))}${n ? ` ${n}` : ""}${tail}`;
+  };
   if (!used.has(named(want).toLowerCase())) return named(want);
   const theirs = maker?.name ? `${maker.name}'s ${want.replace(/^(?:a|an|the)\s+/i, "")}` : null;
   const same = (g: Pick<Game, "name" | "madeBy">) => g.name.toLowerCase().endsWith(suffix.toLowerCase()) && sameKind(kindOf(g.name), want, theirs);

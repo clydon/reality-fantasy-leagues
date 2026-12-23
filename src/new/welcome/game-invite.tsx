@@ -43,6 +43,26 @@ export async function intoGame(couchId: string, g: JoinGame): Promise<{ joined: 
   return { joined: true, asked: false };
 }
 
+/** A game's link while it's read: the page's own shape, wordless. */
+export function GameInviteLoading({ home }: { home: string }) {
+  return (
+    <div aria-busy className="min-h-dvh" data-game-invite="loading">
+      <div className="flex min-h-[56dvh] flex-col px-4 pb-5 pt-[calc(14px+env(safe-area-inset-top,0px))]">
+        <NavLink href={home} aria-label="Home" className="inline-block self-start">
+          <Wordmark />
+        </NavLink>
+        <span className="mt-auto h-5 w-44 animate-pulse rounded-[2px] bg-card" />
+        <span className="mt-2.5 h-11 w-64 animate-pulse rounded-[2px] bg-card" />
+        <span className="mt-2.5 h-5 w-28 animate-pulse rounded-[2px] bg-card" />
+      </div>
+      <div className="px-4 pt-2">
+        <span className="block h-7 w-72 animate-pulse rounded-[2px] bg-card" />
+        <span className="mt-[70px] block h-[52px] animate-pulse rounded-[3px] bg-card" />
+      </div>
+    </div>
+  );
+}
+
 /** Signed in: whether they've said where they are in this show already (then nothing's asked). */
 function KnowsTheShow({ seasonId, yes, no }: { seasonId: string; yes: ReactNode; no: ReactNode }) {
   const { data: home, isError } = useHome();

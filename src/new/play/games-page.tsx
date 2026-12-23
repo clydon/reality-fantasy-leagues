@@ -119,6 +119,9 @@ function YourRow({ home, hub }: { home: Home | undefined; hub: Hub | undefined }
 
 // ---------- the wall ----------
 
+/** A few words after another, each a sentence of its own. */
+const sentences = (...xs: (string | null)[]) => xs.filter(Boolean).map((x) => (/[?!.]$/.test(x!) ? x : `${x}.`)).join(" ");
+
 /** What to deal next: a kind nobody on the couch has played first, of the feel asked for, never the one just seen, the ones already
  *  dealt last. Which of the equals is chance: it's a surprise. */
 function dealFrom(ids: string[], o: { last: string | null; dealt: string[]; played: Set<string>; feel: string[] | null }): string | null {
@@ -186,7 +189,7 @@ function Wall({ show, couchId, couch, mine, onShow }: { show: HomeShow; couchId:
       </div>
       {kind && run && data.header && data.space ? (
         <div key={id} className={dealt.length ? "nd-dealt" : ""}>
-          <WhatIf run={{ ...(run as Run), name: kind.name }} show={data} art={art} from={from} on under yellow why={`${whyWords(kind.id, couch, data.words.episode.toLowerCase())}${played.has(kind.id) || couch < 2 ? "" : ". Nobody here has played it"}`} onPlay={play} />
+          <WhatIf run={{ ...(run as Run), name: kind.name }} show={data} art={art} from={from} on under yellow why={sentences(whyWords(kind.id, couch, data.words.episode.toLowerCase()), played.has(kind.id) || couch < 2 ? null : "Nobody here has played it")} onPlay={play} />
         </div>
       ) : list && !list.kinds.length ? (
         // Nothing made for this show yet: the game itself, which needs nothing made.

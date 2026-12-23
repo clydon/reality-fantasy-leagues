@@ -11256,8 +11256,10 @@ class GhostLogic {
     if(!p || p.lateJoin || isGhost(p) || p.active === false || first === null || !GhostLogic.ownPace(state) || (state.settings && state.settings.startedTogether)) return null;
     const end = lastEpisode(state);
     const start = GhostLogic.draftsTogether(state) ? first : Math.min(Math.max(first, (Number.isInteger(seen) ? seen : 0) + 1), end === null ? Infinity : end);
-    p.lateJoin = { startEpisode: start, catchingUp: start - 1 < SpoilerLogic.latestWithResults(state), seenThrough: start - 1 };
-    return start - 1;
+    // Further back than the start: where they are, so the game never moves the show on for them.
+    const at = Number.isInteger(seen) ? Math.min(start - 1, seen) : start - 1;
+    p.lateJoin = { startEpisode: start, catchingUp: at < SpoilerLogic.latestWithResults(state), seenThrough: at };
+    return at;
   }
   // That seat picks its team from who was in before its start: begin's checks, its start left as it is. A reason, or null.
   static pickTeam(state, playerId, castawayIds){

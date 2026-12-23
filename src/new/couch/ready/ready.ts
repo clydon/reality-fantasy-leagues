@@ -13,14 +13,14 @@ export type FirstAsk =
   /** A team anybody can share: how many, how many of them start (0: all of them count). */
   | { kind: "team"; n: number; starts: number }
   /** The first of its questions, whole, and how many more wait on the game's page. */
-  | { kind: "question"; id: string; ask: string; answer: "person" | "yesNo" | "overUnder"; line: number | null; more: number };
+  | { kind: "question"; id: string; ask: string; answer: "person" | "yesNo" | "overUnder"; line: number | null; more: number; /** Asked once, settled at the end of the season. */ once: boolean };
 
 type Loose = {
   stages?: unknown;
   get?: { by?: string; each?: number; own?: string; order?: string; budget?: unknown; across?: unknown };
   count?: { start?: number; best?: number } | null;
   score?: { by?: string };
-  ask?: { id?: string; ask?: string; answer?: string; line?: unknown; from?: unknown; each?: unknown; pick?: number; wager?: unknown }[];
+  ask?: { id?: string; ask?: string; answer?: string; line?: unknown; from?: unknown; each?: unknown; pick?: number; wager?: unknown; asked?: string }[];
 };
 
 /** The first move someone can make alone in this game, or null where it needs the others first (a draft in turns, an auction), is
@@ -45,7 +45,7 @@ export function firstAsk(gm: GM, spec: Spec, left: number): FirstAsk | null {
   if (q.answer !== "person" && q.answer !== "yesNo" && q.answer !== "overUnder") return null;
   const line = typeof q.line === "number" ? q.line : null;
   if (q.answer === "overUnder" && line === null) return null;
-  return { kind: "question", id: q.id, ask: q.ask, answer: q.answer, line, more: asks.length - 1 };
+  return { kind: "question", id: q.id, ask: q.ask, answer: q.answer, line, more: asks.length - 1, once: q.asked === "once" };
 }
 
 /** The order the kinds come in: one face first, then a team, a guess at the end, and ways to play they may not know. Each asks something
@@ -112,7 +112,7 @@ const WHY: Record<string, string> = {
   host: "You ask the questions",
   cap: "A team on a budget",
   calls: "Two calls an episode",
-  market: "Buy low, sell before they go home",
+  market: "Trade as you watch",
   h2h: "You against one of your people each week",
 };
 
@@ -121,5 +121,5 @@ export function askWords(a: FirstAsk, ep: string, people: string, still: string)
   if (a.kind === "pick") return a.n > 1 ? `Pick ${a.n} for ${ep}` : a.stays ? `Who’s still ${still} after ${ep}?` : `Whose ${ep} will be the best?`;
   if (a.kind === "team") return a.n === 1 ? `Pick your one` : `Pick your ${a.n} ${people}`;
   const q = a.ask.replace(/:\s*over or under.*$/i, "");
-  return /[?.]/.test(q) ? q : `${q}?`;
+  return /[?.!]$/.test(q) ? q : /\?/.test(q) ? `${q}.` : `${q}?`;
 }

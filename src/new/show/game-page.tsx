@@ -796,6 +796,12 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
       )}
       </>
       )}
+      {/* A sport's game with nobody else in it yet: Send it, as a show's has under its move (league-page.tsx). */}
+      {show.header?.show.kind === "sport" && show.couch && !g.solo && !g.over && !g.archived && g.yourRole && g.table.filter((r) => !r.bot).length === 1 && (
+        <div className="px-4 pb-6 pt-4">
+          <SendGame couchId={show.couch.id} leagueId={g.leagueId} show={null} tone="optional" />
+        </div>
+      )}
       {/* Your moves (dock.tsx), as the show's tabs have it: the move opens it on this game. */}
       {show.header && <MovesSheet show={show} seasonId={seasonId} />}
       <DrillSheets drill={drill} g={wg} wg={wg} runs={runs} show={show} seasonId={seasonId} rules={m.rules} />

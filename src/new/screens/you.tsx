@@ -13,7 +13,7 @@ import { PageHeader, Wordmark } from "../ui/bars";
 import { Btn, BtnLink, EmptyState, SectionHead } from "../ui/parts";
 import { ShowArt } from "../ui/show-bar";
 import { toast } from "../ui/toast";
-import { GameInvite, invitedGame } from "../welcome/game-invite";
+import { GameInvite, GameInviteLoading, invitedGame } from "../welcome/game-invite";
 import { InviteWayIn } from "../welcome/invite";
 
 // Joining a couch (/join/[code]): real signed in (step 9 part 1) and for someone new (part 2: welcome/invite.tsx makes the
@@ -46,6 +46,8 @@ export function JoinScreen({ code, way, welcome, game = null }: { code: string; 
   }
   const lead = inv?.seasons[0];
   const invited = invitedGame(inv, game);
+  // Its own place held while it's read, never the couch's page first and the game's after.
+  if (game && !inv && !q.error) return <GameInviteLoading home={way.me ? paths.home : paths.welcome} />;
   if (inv && invited) return <GameInvite code={code.toUpperCase()} inv={inv} g={invited.g} season={invited.season} way={way} welcome={welcome} />;
   // Someone new: signed out, back from making an account, or not let in yet (early access).
   const newcomer = !way.me || welcome || !way.me.approved;

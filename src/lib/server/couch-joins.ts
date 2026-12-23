@@ -800,7 +800,9 @@ export async function joinGame(user: SessionUser, couchId: string, leagueId: str
   const catchingUp = start - 1 < latest;
   // Catching up: your league starts at the episode before your start. Live: where you are, so anything since stays for
   // your reveal, as for anyone behind.
-  const mark = catchingUp ? start - 1 : Math.min(start - 1, seasonMark === EVERYTHING ? start - 1 : seasonMark);
+  // At your own pace, further back than the game's start: where you are too. The game waits for you there: starting it at the episode before
+  // its first moved the show itself on, and named everyone who'd left in the ones between (found 2026-12-23, joining by a link).
+  const mark = catchingUp && !G.ownPace(state) ? start - 1 : Math.min(start - 1, seasonMark === EVERYTHING ? start - 1 : seasonMark);
   const from = await joinEp(game.seasonId, start);
   const text = `${name} joined ${joinedName(game)}${catchingUp ? `, catching up from ${from}` : ` from ${from}`}`;
   await withLeagueLock(

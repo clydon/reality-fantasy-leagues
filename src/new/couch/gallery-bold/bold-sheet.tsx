@@ -29,7 +29,7 @@ import { BankTop, ChangeLevel, DraftWayPart, PicAndCtls, TeamPart, WaysToBet, pe
 import { DraftControl, type Setting } from "./draft-control";
 import { bidsOn, draftLine } from "./draft-words";
 import { FoldedQuestion } from "./open-fold";
-import { ASK_FIRST, OWN_MOMENTS, SUGGESTED_MOMENTS, TRY_IT } from "./flags";
+import { ASK_FIRST, OWN_MOMENTS, plainStart, SUGGESTED_MOMENTS, TRY_IT } from "./flags";
 import { AddButton, AddQuestionBody, Group, NEW_OWN, Opened, OwnQuestionBody, ownOptions, PartLabel, QuestionList, QuestionSetup, Row, SettleLine, Stepper, kindOfQuestion, type OwnDraft } from "./setup";
 import type { CastStats } from "@/lib/game/cast-stats";
 import { Pictogram } from "./icons";
@@ -381,8 +381,9 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     return m;
   }, [marks0, soon.games]);
   const flavorKind = sport ? "sport" : showInfo?.kind ?? "competition";
+  const [plain] = useState(plainStart);
   // A show opens on a game already made; a sport's sheet, a run back and the tour's practice on their own first view, as ever.
-  const front: "front" | "gallery" = sport || input.sport || start.again || start.practice || start.screen === "own" ? "gallery" : "front";
+  const front: "front" | "gallery" = plain || sport || input.sport || start.again || start.practice || start.screen === "own" ? "gallery" : "front";
   const [levels, setLevels] = useState<Level[]>(() => (start.screen === "describe" ? [{ k: front }, { k: "describe" }] : [{ k: front }]));
   const level = levels[levels.length - 1];
   // Each level opens at its top, and Back returns to where you were on the one before (the gallery's scroll and chip, a game's
@@ -507,7 +508,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     return ((stats?.cast ?? []) as CastStats["cast"]).filter((c) => c.out == null).map((c) => ({ name: c.name, first: c.first, photo: c.photo, colour: c.group ? (colour.get(c.group) ?? null) : null, points: c.points ?? null }));
   }, [stats]);
   /** The first move of a game one person can make alone (never in the tour's practice, nor a sport's), or null: its Start is its start. */
-  const askOf = (spec: Spec) => (sport || input.sport || start.practice ? null : firstAsk(gm, spec, people.length));
+  const askOf = (spec: Spec) => (plain || sport || input.sport || start.practice ? null : firstAsk(gm, spec, people.length));
   const epAt = (g: { span: Span }) => epOf(input, typeof g.span.from === "number" ? g.span.from : input.from, "long");
   // Your code, read while you choose: Send it has it the moment the game's made.
   useInviteCode(input.couch.id, front === "front" && !!input.couch.id);
@@ -520,13 +521,17 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
     const airs = input.listed.find((e) => e.number === g.span.from);
     const when = input.ownPace ? `Watch ${ep} when you like, then see if you were right.` : airs?.airAt ? `${ep} airs ${lockWords(airs.airAt)}. Change it until then.` : `Change it until ${ep} airs.`;
     if (!moved || !ask) {
-      const exclusive = gm.kindOf(g.spec) === "draft";
-      return exclusive ? { said: "Your game’s made. Next, the draft.", next: "Everyone picks at the same time, so get your people in first." } : { said: "Your game’s made.", next: `It starts with ${ep}.` };
+      // No move one person makes alone: the one true thing that's next, by how you get what you play with.
+      const get = (gm.expand(g.spec).get ?? {}) as { by?: string; order?: string; own?: string };
+      if (get.by !== "draft") return { said: "Your game’s made.", next: people.length ? `Your first move is on its page. It starts with ${ep}.` : `It starts with ${ep}.` };
+      if (get.order === "draw") return { said: "Your game’s made.", next: "Get your people in first: everyone’s dealt theirs at the same time." };
+      if (get.own === "shared") return { said: "Your game’s made.", next: `Pick your team on its page before you watch ${ep}.` };
+      return { said: "Your game’s made. Next, the draft.", next: "Everyone picks together, so get your people in first." };
     }
     const list = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
-    if (ask.kind === "pick") return { said: ask.stays ? `You said ${list(moved.people.map((c) => c.first))}${moved.people.length > 1 ? " are" : "’s"} still ${o.stillWord} after ${ep}.` : `${list(moved.people.map((c) => c.first))} scores for you in ${ep}.`, next: when };
+    if (ask.kind === "pick") return { said: ask.stays ? `You said ${list(moved.people.map((c) => c.first))}${moved.people.length > 1 ? " are" : "’s"} still ${o.stillWord} after ${ep}.` : `${list(moved.people.map((c) => c.first))} scores for you in ${ep}.`, next: ask.stays || !input.ownPace ? when : `Watch ${ep} when you like, then see what they made.` };
     if (ask.kind === "team") return { said: "That’s your team.", next: ask.starts ? `${list(moved.people.slice(0, ask.starts).map((c) => c.first))} play first, in ${ep}. Swap them any time before you watch.` : `They score for you from ${ep}.` };
-    return { said: `You said ${moved.people[0]?.first ?? moved.word ?? ""}.`, next: ask.more ? `${ask.more === 1 ? "One more question is" : `${ask.more} more questions are`} on the game’s page.` : when };
+    return { said: `${questionOf(g.spec, g.span).replace(/^([^?]*\?).*$/, "$1")} You said ${moved.people[0]?.first ?? moved.word ?? ""}.`, next: ask.more ? `${ask.more === 1 ? "One more question is" : `${ask.more} more questions are`} on the game’s page.` : ask.once ? "The end of the season settles it." : when };
   };
   /** Start, from anywhere: a game with a first move of its own goes to it (the move starts it: one start, never two), any other starts. */
   const begin = (g: Game, extra: Record<string, unknown> = {}) => {
@@ -566,7 +571,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
         ...(moved ? { first: moved.first } : {}),
       });
       // A show's game has a view of its own the moment it's made; the pages behind it read again meanwhile.
-      const own = !sport && !input.sport && !r.already;
+      const own = !plain && !sport && !input.sport && !r.already;
       const reads = refresh();
       if (!own) await reads;
       setKept(null);

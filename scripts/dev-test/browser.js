@@ -69,7 +69,7 @@ function findChrome() {
 // `quiet` (what open gives back): waits until the page's own reads are in, and none has gone out for half a second. `patient: true`: every click
 // waits for that first. A phone that kept a page shows it at once and asks again behind it, and a tap on something new in the third of a second
 // after the answers land does nothing, by design (src/new/kept-reads.tsx onTap): no person is that quick, and a check is.
-async function open({ user, pass, width = 390, height = 844, motion = process.env.MOTION || "on", watch = !!process.env.MOTION_WATCH, headers, tour = false, video = null, keep = false, phone = null, patient = false } = {}) {
+async function open({ user, pass, width = 390, height = 844, motion = process.env.MOTION || "on", watch = !!process.env.MOTION_WATCH, headers, tour = false, video = null, keep = false, phone = null, patient = false, front = process.env.START_FRONT === "1" } = {}) {
   const exe = findChrome();
   const browser = await findPlaywright().chromium.launch(exe ? { executablePath: exe } : {});
   const context = await browser.newContext({
@@ -108,6 +108,9 @@ async function open({ user, pass, width = 390, height = 844, motion = process.en
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hide);
     else hide();
   });
+  // Start a game opens on one game already made, its first move the start (first-card-shape.md); a check that taps through the gallery and
+  // Start it gets those (the page reads this note, bold-sheet.tsx), unless it's about the front (START_FRONT=1, or `front: true`).
+  if (!front) await context.addInitScript(() => { try { localStorage.setItem("gys_start", "gallery"); } catch {} });
   if (headers) await context.setExtraHTTPHeaders(headers);
   if (!tour) await context.addCookies([{ name: "gys_tour", value: "off", url: BASE }]);
   if (user && keep) {
