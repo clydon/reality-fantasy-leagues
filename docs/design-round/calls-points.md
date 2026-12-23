@@ -32,6 +32,9 @@ for two minutes after a friend comes, and in the first walk Max was third on a c
 
 ## Where the banks end
 
+The odds these were played at were mended the same night (a 1st or a 3rd quarter's were far off, and always No to its points made 36% of what was
+staked): midgame-calls-build.md, "The odds by the part of the game", has a whole season of each habit, before and after.
+
 `node scripts/dev-test/call-points-economy.js` plays each way through 18 recorded games' own calls (217 of them, 12.1 a game, 1.9 in the 4th
 quarter), opened and settled when they were, and bet by the app's own ledger.
 
