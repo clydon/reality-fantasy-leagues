@@ -117,7 +117,7 @@ function YourGame({ g, calls, now, place }: { g: Alone; calls: PointCall[]; now:
   const others = g.others(now);
   const them = !g.room ? "Bots" : others.length === 1 ? others[0].name : "The rest";
   // As it was settled, which is the night you had; never as it was asked.
-  const steps = useMemo(() => turnsOf(calls, others), [calls, others]);
+  const steps = useMemo(() => ((x) => turnsOf(x.all, x.inIt))(g.split(now)), [g, now]);
   const top = steps.reduce<(typeof steps)[number] | null>((a, x) => (x.place != null && (!a || x.place < a.place!) ? x : a), null);
   const worst = useMemo(() => {
     const of = calls.flatMap((c, k) => ((b) => (b?.came === "lost" ? [{ k, bet: b.bet }] : []))(g.saved.asked[k] && g.betOn(g.saved.asked[k], now)));
@@ -167,7 +167,7 @@ function YourGame({ g, calls, now, place }: { g: Alone; calls: PointCall[]; now:
       </svg>
       {a && v && best && (
         <div className="mt-5 border-t border-white/20 pt-5" data-best={a.q.id}>
-          <h3 className="text-body font-semibold text-white/80">Your best answer</h3>
+          <h3 className="text-body font-semibold text-white/80">The longest shot you had right</h3>
           <b className="gl-20 mt-1.5 block font-bold leading-snug">{cameOf(g, a, v, now).what}</b>
           <span className="mt-1.5 block text-body text-white/85">
             You said {said}, a {best.pc}% chance{won?.bet ? `, for +${won.win}` : ""}. {g.room ? (best.others === 0 ? "Nobody else did" : `So did ${best.others} of the other ${others.length}`) : best.others === 0 ? "None of the bots did" : best.others === COMPUTERS.length ? "So did all of them" : `So did ${best.others} of the ${COMPUTERS.length} bots`}.

@@ -257,7 +257,7 @@ function Question({ g, a, now, first }: { g: Alone; a: Asked; now: number; first
       <div className="-mb-2 mt-1 flex h-11 items-center gap-2.5">
         {!closed && left > 0 && <Tray bet={bet} left={left} onSize={(n) => g.size(n, Date.now())} placed={mine != null} />}
         <small className="type-small min-w-0 text-muted-foreground">
-          {closed ? `${g.dark ? "Closed" : g.room ? `${call!.answers.length} of ${g.others(now).length + 1} answered` : "The bots are in"}. ${mine && bet ? `Right, you win ${wins}. ` : ""}We’ll know ${known(a)}` : mine ? (g.dark ? "No signal. It’ll count" : waiting.length > 0 && waiting.length < 3 ? `Waiting for ${waiting.join(" and ")}` : "You can still change it") : left <= 0 ? (g.saved.asked.some((x) => x.mine?.bet && !x.told) ? "All your points are on others. This still counts" : "Out of points. This still counts") : first ? `${bet} of your ${left} points on it. Wrong, they’re gone` : left < 100 ? `${left} left to put on one` : "Skip it, and it costs nothing"}
+          {closed ? `${g.dark ? "Closed" : g.room ? `${call!.answers.length} of ${g.others(now).length + 1} answered` : "The bots are in"}. ${mine && bet ? `If you’re right, you win ${wins}. ` : ""}We’ll know ${known(a)}` : mine ? (g.dark ? "No signal. It’ll count" : waiting.length > 0 && waiting.length < 3 ? `Waiting for ${waiting.join(" and ")}` : "You can still change it") : left <= 0 ? (g.saved.asked.some((x) => x.mine?.bet && !x.told) ? "All your points are on others. This still counts" : "Out of points. This still counts") : first ? `${bet} of your ${left} points on it. Wrong, they’re gone` : left < 100 ? `${left} left to put on one` : "Skip it, and it costs nothing"}
         </small>
       </div>
       {!closed && <TimeLeft key={g.up!.since} ms={g.up!.ms} held={g.held} />}
@@ -332,7 +332,7 @@ function CameAll({ g, ids, now }: { g: Alone; ids: string[]; now: number }) {
     const c = calls[g.saved.asked.indexOf(a)];
     const v = viewFor(g, a);
     const b = g.betOn(a, now);
-    return { a, v, off: c.off, answer: label(v, c.right?.[0]), points: !b?.bet || c.off ? null : b.came === "won" ? b.win : -b.bet, yes: c.right && a.mine ? c.right.includes(a.mine.answer) : null };
+    return { a, v, said: a.mine ? label(v, a.mine.answer) : null, off: c.off, answer: label(v, c.right?.[0]), points: !b?.bet || c.off ? null : b.came === "won" ? b.win : -b.bet, yes: c.right && a.mine ? c.right.includes(a.mine.answer) : null };
   });
   const sum = rows.reduce((n, r) => n + (r.points ?? 0), 0);
   const mine = rows.some((r) => r.points != null);
@@ -347,6 +347,7 @@ function CameAll({ g, ids, now }: { g: Alone; ids: string[]; now: number }) {
           <li key={r.a.q.id} className="flex items-baseline justify-between gap-3 border-t border-[color-mix(in_oklab,var(--foreground)_14%,transparent)] py-1.5">
             <span className="type-small min-w-0">
               {shortOf(r.a, r.v, g.facts.sides)} <b className="font-bold">{r.off ? "It counts for nobody" : r.answer}</b>
+              {r.said && !r.off && <span className="block text-plate-muted">{r.yes ? "You called it" : `You said ${r.said}`}</span>}
             </span>
             {r.points != null && <b className={`type-num text-num-row flex-none ${r.points > 0 ? "text-good" : "text-muted-foreground"}`}>{r.points > 0 ? `+${r.points}` : `−${-r.points}`}</b>}
           </li>
@@ -473,7 +474,7 @@ export function Table({ rows, me, room = false, notes, moved, who }: { rows: Nig
               )}
             </b>
             <small className="type-small flex-none tabular-nums text-muted-foreground">{r.of ? `${r.right} of ${r.of} right` : ""}</small>
-            <b className={`type-num gl-22 w-11 flex-none text-right leading-none ${r.place === 1 || r.you ? "" : "text-muted-foreground"}`}>{r.bank}</b>
+            <b className={`type-num gl-22 w-11 flex-none text-right leading-none ${r.place === 1 || r.you ? "" : "text-muted-foreground"}`}>{notes?.get(r.who) === "removed" ? "" : r.bank}</b>
           </>
         );
         const row = "flex min-h-11 w-full items-center gap-3 px-4 text-left";

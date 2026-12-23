@@ -528,6 +528,10 @@ export class Alone {
   }
 
   /** Whoever else is playing. */
+  /** Who's in the running, and the list with only their answers in it: here, everybody. */
+  split(now: number): { all: PointCall[]; inIt: { id: string; name: string }[]; not: { id: string; name: string }[] } {
+    return { all: this.calls(now), inIt: this.others(now), not: [] };
+  }
   others(now: number): { id: string; name: string }[] {
     return void now, COMPUTERS;
   }
@@ -562,7 +566,7 @@ export function standings(calls: PointCall[], others: { id: string; name: string
   const level = rows.every((r) => r.bank === rows[0].bank);
   rows.forEach((r, i) => {
     const over = rows[i - 1];
-    r.place = level ? null : over && over.bank === r.bank && over.right === r.right ? over.place : i + 1;
+    r.place = level ? null : over && over.bank === r.bank ? over.place : i + 1;
   });
   return rows;
 }

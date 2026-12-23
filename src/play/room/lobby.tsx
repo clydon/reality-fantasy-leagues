@@ -192,7 +192,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
             <span key={wait.join()} data-waiting-for={wait.join(" and ")} className="gl-roll min-w-0 truncate text-body-small font-bold">
               Waiting for {wait.join(" and ")}
             </span>
-          ) : quiz && z!.phase === "over" && (z!.mine != null || z!.k > 0) ? (
+          ) : quiz && z!.phase === "over" && (z!.mine != null || (link.s.who.find((w) => w.id === link.s.me)?.came ?? Infinity) < (link.s.quiz?.t ?? 0)) ? (
             <span key={`o${z!.k}`} data-own={z!.mine == null ? "late" : z!.mine === z!.q!.right ? "right" : "wrong"} className="gl-roll min-w-0 truncate text-body-small font-bold">
               {z!.mine == null ? "Nothing from you in time" : z!.mine === z!.q!.right ? `You got it. ${ownRight} right` : `Not that one. ${ownRight} right`}
             </span>

@@ -268,6 +268,11 @@ export function Column({ g, now, names, lines, unsaid, onOne }: { /** Typed with
               </li>
             );
           })}
+          {!g.saved.asked.length && (
+            <li data-first-line className="py-1 text-body leading-snug">
+              Everyone starts with 200 points. A question comes when the teams take a break: tap an answer, win some or lose some.
+            </li>
+          )}
           {unsaid.map((x, i) => (
             <li key={`u${i}`} data-unsaid className="flex flex-none flex-col items-end gap-0.5 opacity-70">
               <span className="chosen max-w-[82%] rounded-[4px] px-3 py-1.5 text-body leading-[1.3] [overflow-wrap:anywhere]">{x}</span>
@@ -360,7 +365,7 @@ export function NightSheet({ open, tab, onTab, onClose, g, now, me, room, host, 
   const notes = new Map([...rows.filter((r) => r.place == null && !level).map((r): [string, string] => [r.who, "watching"]), ...room.who.filter((w) => !isIn(seen.get(w.id)!)).map((w): [string, string] => [w.id, w.out ? "removed" : "left"])]);
   const { all, inIt } = g.split(now);
   return (
-    <Sheet open={open} onClose={onClose} title="Tonight" line={tab === "points" ? "Everyone started with 200 points" : undefined}>
+    <Sheet open={open} onClose={onClose} title="Tonight" line={tab === "points" ? (g.saved.asked.some((a) => a.told) ? "Everyone started with 200. Arrows are since the last one was settled" : "Everyone started with 200 points") : undefined}>
       <div role="tablist" data-tab={tab} className="-mx-1 mb-2 flex gap-[3px]">
         {(
           [
