@@ -51,6 +51,9 @@ file.** The release is the main session's, on the user's word ([DEPLOY.md](DEPLO
 
 ## To take it down
 
+**Down since 2026-12-23** (the user, that morning, until there's another they've picked), and no release brings it back by itself: `FRONT_PAGE` in `scripts/play/build.js` is the
+one switch. With it off, `/play` is in the release and the front page isn't, and gameyourshow.com signed out is `/welcome/old`. To look at it: `node scripts/play/build.js --front`.
+
 - **The page alone,** in a second, with nobody else noticing: `. scripts/server/target.sh; gys_ssh 'sudo mv /opt/gys/current/play/front.html /opt/gys/current/play/front.off'`.
   gameyourshow.com is the page that was at /welcome from the next visit on; /play stays. `mv` it back to bring it back.
 - **The release:** `bash scripts/server/rollback.sh`.
