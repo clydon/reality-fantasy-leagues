@@ -722,6 +722,17 @@ function matchupSaid(all: SportGlance[]): string {
   // lines, and its "1 point" beside the picks' tally read as theirs): "You won the half", "Sam won 2 points"; alone it keeps it all.
   const won = (s: string) => s.replace(/^(.+? won [^·]+?) · .+$/, "$1");
   const beside = places.map((x, i) => (/^On your square /.test(rest[i] ?? "") ? "on your square" : /^On /.test(rest[i] ?? "") ? (x.mine ?? "") : won(rest[i] ?? ""))).filter(Boolean);
+  // Four of your games or more on one matchup, picks among others: how many, then one fact, never each game's (the live test of 12-22: "5 picks
+  // · Raptors lead by 2 · on your square · 1st · 9.1 points ahead of Sam", and whose 1st?). The square the score is on when it's yours, which
+  // pays as the period ends; else how the picks went, or how the game stands.
+  if (all.length >= 4 && xs.length && (rest.length || heldPlace)) {
+    const n = `${all.length} games`;
+    const picks = xs.length === 1 ? xs[0].line : matchupSaid(xs);
+    if (heldPlace || / score hidden$/.test(picks)) return `${n} · game score hidden`;
+    if (beside.includes("on your square")) return `${n} · on your square`;
+    const said = picks.split(" · ").filter((x) => !/^\d+ picks?( in)?$/.test(x));
+    return `${n} · ${said[0] ?? "all set"}`;
+  }
   if (rest.length || heldPlace) {
     // A missed pick beside your squares leads ("No pick · 22 squares").
     if (!xs.length) {
