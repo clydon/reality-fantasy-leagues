@@ -82,11 +82,11 @@ const uri = (file, type) => `data:${type};base64,${fs.readFileSync(file).toStrin
       continue;
     }
     const figs = [];
-    for (const [name, line] of r.shots) {
+    for (const [name, line] of r.shots ?? []) {
       const src = await pic(name);
       if (src) figs.push(`<figure><img src="${src}" alt="" loading="lazy"><figcaption>${line}</figcaption></figure>`);
     }
-    rows.push(`<section>${head}<div class="shots">${figs.join("")}</div></section>`);
+    rows.push(`<section>${head}${figs.length ? `<div class="shots">${figs.join("")}</div>` : ""}</section>`);
   }
   const html = `<title>${part.title}</title>
 <meta name="claude:viewport-fit-sides" content="cover">

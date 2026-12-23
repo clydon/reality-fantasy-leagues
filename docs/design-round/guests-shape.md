@@ -440,6 +440,12 @@ rooms, not drawn here.
 **For whoever loves the numbers, a tap under the points,** where somebody who doesn't never goes: what's riding, each question's chance and prize (and what a miss would have paid), your answers by what was on them
 and by what they were about, how far behind the next one up, who's gone up or down since the last, and what anybody's said, at a tap on them (`src/play/record.ts`).
 
+### Would Rose and Priya be happy? (the second night)
+
+Rose got in alone, knew how she stood, talked and stayed. She didn't know what her first question was asking (it says who and what since), and three settled at once lost her (each says what she'd said since). No reader has
+seen those two in a night. Priya passed two of her four: what each answer pays and why, just, and who's been right. Her answers by stake and by kind were there, shut, and she missed them; what the next question could do to the
+table isn't there (799). The story, with what's for the user to decide: https://claude.ai/artifact/Ep5LbCfUrTdXpkkQaSCjF3.
+
 ### Trivia's run (the user, on the film: "We don't need to label the time. Just delay animations accordingly to there time to guess")
 
 Each animal sets off as long after as its person took to tap: the real gaps up to about three seconds, squeezed in proportion past that, three and a half in all. The last goes with nobody else moving. Two things set
