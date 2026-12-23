@@ -53,7 +53,8 @@ export function foldNotes<N extends FoldNote>(notes: N[]): N[] {
     // One called off counts neither way, and says why (lane 6 part 63).
     const off = [...new Set(said.flatMap((x) => (x?.off ? [x.what] : [])))];
     const counted = said.filter((x) => !x?.off).length;
-    const how = !counted ? null : right.length ? `Right on ${list(right)}` : "None of your picks came in";
+    // (Two games that asked the same, a Call it and a Prop sheet: "Right on Bills to win", said once.)
+    const how = !counted ? null : right.length ? `Right on ${list([...new Set(right)])}` : "None of your picks came in";
     const words = n.held
       ? { title: `${on.name} is over`, body: !g.every((x) => x.waited) ? `${g.length} results hidden` : g.every((x) => /pick is in$/i.test(x.body)) ? "Your picks are in" : `${g.length} results are in` }
       : { title: counted ? `${on.name}: ${right.length} of ${counted} right` : `${on.name}: called off`, body: [how, off.length ? `${counted ? `${said.length - counted} called off: ` : ""}${list(off)}` : null].filter(Boolean).join(" · ") };
