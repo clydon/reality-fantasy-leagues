@@ -65,7 +65,7 @@ import { castName } from "../show/moves";
 import { StartWord } from "@/lib/sports/make-game";
 import { headerWords } from "@/lib/sports/watch-header";
 import { subredditOf } from "@/lib/sports/subreddits";
-import { LabChat, LabTidy, useLabTidy, useWatchLab, type LabItem } from "../dev/watch-lab/chat";
+import { LabChat, LabTidy, useWatchLab, type LabItem } from "../dev/watch-lab/chat";
 
 // A sport's live view (docs/PLAN-live-view.md slice 1; the design: Round 2m, .impeccable/mocks/casual-r2g/sports.part.js, decisions.md
 // 2026-11-28 "Sports during a live game"): the same live view as a show's, with the game as its clock. Across the top the score and
@@ -2312,7 +2312,7 @@ function LiveChat(p: {
   const filtered = off || hiddenSides.length > 0;
   // The second round's two ways for the talk, on this machine only (docs/design-round/watch-along-2/).
   const lab = useWatchLab();
-  const tidy = useLabTidy();
+  const tidy = lab;
   const follows = useYourTeams().data;
   const shownSwearing = profile?.redditSwearing === true;
 
@@ -2335,22 +2335,31 @@ function LiveChat(p: {
       />
       {lab ? (
         <LabChat
-          way={lab}
           threads={p.reddit?.threads ?? []}
           subs={p.reddit?.subs ?? []}
           ready={!!p.reddit}
+          asOf={p.live || !Number.isFinite(p.moment) ? null : p.moment}
           tints={Object.fromEntries(p.sides.flatMap((x) => { const s = subredditOf(p.league, x.abbr); return s ? [[s.toLowerCase(), x.color]] : []; }))}
           mine={(() => { const t = follows?.teams.find((x) => p.sides.some((q) => q.id === x.id)); return t ? subredditOf(p.league, t.abbreviation) : null; })()}
           pane={chat.pane}
-          sub={subs[0] ?? null}
           text={text}
           cover={cover}
-          here={[...new Map((room?.messages ?? []).filter((x) => x.event === p.event && x.userId && x.userId !== me).map((x) => [x.userId!, { id: x.userId!, name: x.name, where: "with you", state: "with" as const }])).values()]}
+          here={[...new Map((room?.messages ?? []).filter((x) => x.event === p.event && x.userId && x.userId !== me).map((x) => [x.userId!, { id: x.userId!, name: x.name, where: "", state: "with" as const }])).values()]}
           over={p.mid.here ? <MidPlate mid={p.mid} sides={p.sides} league={p.league} onCalls={p.onCalls} /> : null}
           items={items.map((it): LabItem => {
             const when = p.stamp(it.at) ?? "Pre";
             if (it.kind === "reddit") return { key: `r:${it.id}`, when, fresh: it.fresh, reddit: it.c };
-            if (it.call) return { key: `c:${it.id}`, when, fresh: it.fresh, node: null };
+            if (it.call)
+              return {
+                key: `c:${it.id}`,
+                when,
+                fresh: it.fresh,
+                node: (
+                  <li key={`c:${it.id}`} data-chat-call>
+                    <CallCard league={p.league} leagueId={it.call} couchId={p.couchId} sides={p.sides} text={it.text} by={{ name: it.name, userId: it.userId, mine: it.mine }} when={when} at={p.live || !Number.isFinite(p.moment) ? null : Math.round(p.moment)} line={{ onShow: showCall, inStrip: stripCalls.has(it.call) }} />
+                  </li>
+                ),
+              };
             return { key: `c:${it.id}`, when, fresh: it.fresh, person: { id: it.userId ?? it.id, name: it.name, mine: it.mine, body: it.text, said: nowT - Math.max(0, items[items.length - 1].at - it.at) } };
           })}
         />
@@ -2457,7 +2466,7 @@ function LiveChat(p: {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           disabled={!p.couchId}
-          placeholder={!p.couchId ? "Chat's for a couch's games" : tidy ? "Say something…" : p.where ? `Chat at ${p.where}…` : "Chat about the game…"}
+          placeholder={!p.couchId ? "Chat's for a couch's games" : tidy ? "Tell your friends…" : p.where ? `Chat at ${p.where}…` : "Chat about the game…"}
           maxLength={500}
           aria-label="Chat"
           className="h-11 min-w-0 rounded-full bg-card px-4 text-body outline-none placeholder:text-muted-foreground focus:outline-1 focus:outline-foreground disabled:opacity-60"

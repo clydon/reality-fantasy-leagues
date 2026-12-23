@@ -50,7 +50,8 @@ always in sight as faces, and a person who's gone quiet says why (paused, an ad,
 | to 783 | Reddit's line, two lines tall | the same |
 | to 844 | Score it, the box, make a game | the box, make a game |
 
-- The chat goes from 397 to about 495 px at 844, and from 220 to about 318 at 667 (a show with four games).
+- The chat's list goes from 397 to 437 px at 844, and from 220 to 260 at 667 (a show with four games), measured on what was drawn. The bar kept its row and its doors (Tonight; Plays and
+  Stats): taking them to the field's caption put three things on a line that has two.
 - **At two seconds:** the friends' newest line (plate, face, at the foot of the list), then the clock, then your place. Reddit's line is seen when the
   first three are done.
 - **At 667** the order holds; the list is what gets shorter.

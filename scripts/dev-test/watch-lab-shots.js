@@ -1,10 +1,10 @@
-// Dev-only: the watch along's second round, its two ways for the talk (src/new/dev/watch-lab, ?wa=a|b), a frame at a time: what's under
+// Dev-only: the watch along's second round, as drawn (src/new/dev/watch-lab, ?wa=new), a frame at a time: what's under
 // each tap. On watch-along-world.js (up, or again) for a show, or a game's own page.
 //
-//   node scripts/dev-test/watch-lab-shots.js --way=a --steps=first,stretch,pick,all,off,people [--height=844] [--name=four] [--wait=0]
-//        [--url=<path>] [--headers='{}'] [--click=live] [--out=.ui-atlas/stories/watch-along-2/<way>]
+//   node scripts/dev-test/watch-lab-shots.js --steps=first,stretch,pick,all,off,people [--height=844] [--name=four] [--wait=0]
+//        [--url=<path>] [--headers='{}'] [--click=live] [--out=.ui-atlas/stories/watch-along-2/new]
 //   steps: first; stretch (a folded stretch opened, then back up between people); pick (how much of Reddit); all; off; people (who's here);
-//          thread (b: the subreddit's tab); --wait: seconds before the first (100: the couch has gone quiet)
+//          silence, add, words, wrong, choose, added, close (Reddit's panel); lost; back; --wait: seconds before the first (100: the couch has gone quiet)
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
@@ -13,7 +13,7 @@ const args = process.argv.slice(2);
 const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 
 (async () => {
-  const way = opt("way", "a");
+  const way = "new";
   // --game: watch-along-game.js's replay.
   const game = args.includes("--game") ? JSON.parse(fs.readFileSync(path.join(".ui-atlas", "watch-along-2", "game.json"), "utf8")) : null;
   const show = game ? { url: game.headers["x-gys-reddit"] } : opt("url") ? null : JSON.parse(fs.readFileSync(path.join(".ui-atlas", "watch-along-2", "show.json"), "utf8"));
@@ -45,6 +45,12 @@ const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length 
     },
     pick: () => amount(null),
     // Reddit's panel: one thread switched off (--off=<sub>), adding one (what's busy now, words, a link that's no thread, one picked).
+    silenceall: async () => {
+      if (!(await p.locator("[data-lab-panel]").count())) await amount(null);
+      await p.evaluate(() => localStorage.setItem("gys-reddit-silenced", [...document.querySelectorAll("[data-lab-thread]")].map((x) => x.dataset.labThread.toLowerCase()).join(",")));
+      await p.reload({ waitUntil: "load" });
+      await p.locator("[data-lab-none]").waitFor({ timeout: 60000 }).catch(() => {});
+    },
     silence: () => p.locator(`[data-lab-thread="${opt("off")}"]`).click(),
     add: async () => {
       if (!(await p.locator("[data-lab-panel]").count())) await amount(null);
@@ -87,12 +93,22 @@ const opt = (k, d) => args.find((a) => a.startsWith(`--${k}=`))?.slice(k.length 
       console.log(`   scrolled back 260: what's read moved ${Math.round((await top()) - was)} px in 20 s`);
     },
     people: () => p.locator("[data-lab-here]").click(),
-    thread: () => p.locator("[data-lab-tab=reddit]").click(),
   };
   try {
     await p.goto(`${BASE}${url}${url.includes("?") ? "&" : "?"}wa=${way}`, { waitUntil: "load", timeout: 120000 });
+    if (args.includes("--slow")) await p.getByRole("button", { name: /live/i }).first().waitFor({ timeout: 60000 });
+    if (args.includes("--slow")) await p.route(/\/api\/(seasons|reddit|night|couches|screen)/, async (r) => (await new Promise((ok) => setTimeout(ok, 15000)), r.continue().catch(() => {})));
     for (const c of opt("click", game ? "jump to live>show it" : "live").split(">")) await p.getByRole("button", { name: new RegExp(c, "i") }).first().click({ timeout: 12000 }).catch(() => {});
     await p.locator("[data-lab-head]").waitFor({ timeout: 90000 });
+    // --slow: every read from here on takes 15 s; frames at 1, 4 and 10 s, then loaded (docs/DESIGN-PROCESS.md, the slow filmstrip).
+    if (args.includes("--slow")) {
+      const t0 = Date.now();
+      for (const s of [1, 4, 10, 22]) {
+        await p.waitForTimeout(Math.max(0, t0 + s * 1000 - Date.now()));
+        await shot(`slow-${s}`);
+      }
+      return b.close();
+    }
     await b.quiet();
     await p.waitForTimeout(12000 + Number(opt("wait", "0")) * 1000);
     for (const s of opt("steps", "first").split(",")) {

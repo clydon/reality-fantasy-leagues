@@ -6768,3 +6768,14 @@ people: of its five P1s, three are fixed (a champion's record, Squares' digits, 
 Checks: tsc, eslint (style baseline); the full unit set 3,929 pass, 0 fail, 2 skip (the last changes after it: check-bell-waits' and check-picks-behind's own runs, tsc);
 check-hidden-again, check-kept-pages (a sports world, its behind-live part, and a show's four tabs), check-picks-behind, check-bell-waits, check-players-sheet on three
 real games, check-call-prompts (one line failed at this machine's full load on a 3 s wait; it waits longer now and that part passes). No long checks: nothing scores differently.
+
+## 2026-12-22 · The watch along's talk: one conversation, and people always win
+
+- **The user picked A** (the first sheet, about 8:30 PM, relayed by the main session): "For the reddit decision, I agree A I best. However we need a way to manually add a reddit thread, and
+  optionally silence one thread (for sports teamA vs teamB), or turn it off all together." B (Couch and the subreddit as two tabs) is out.
+- **No ready-made lines** (the user, 8 PM: "canned responses in the party watch along should stay out. I feel it lessens the authenticity"). The fold is Reddit's alone.
+- **Decided in the round, for the user to overrule:** 90 seconds is quiet; Reddit's share of the chat (two lines, 60% when quiet, a third at All while people talk); which comment stands for a stretch
+  (live, the newest with something to say; later, the most upvoted; never called best); a switch is by subreddit and lasts; who gets an added thread, with one row the user didn't ask for:
+  where there's already a thread from that subreddit, another one is for you and your couch, never everyone.
+- **Numbers it rests on:** the Survivor 51 finale's thread ran 392 comments a minute at the reveal; the most a couch has written in one episode is seven lines.
+- The plan: [PLAN-watch-along-talk.md](../PLAN-watch-along-talk.md). The story: https://claude.ai/artifact/DNhoUsp5U41Yg548u7SYB9. Nothing in the app has changed: waiting on the user's look.
