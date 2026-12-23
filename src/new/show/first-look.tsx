@@ -156,7 +156,7 @@ export function WhoIsIn({ show, wg }: { show: ShowData; wg: GameView }) {
   const names = (xs: string[]) => (xs.length <= 2 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
   const bold = alone
     ? bots.length
-      ? `You and ${plural(bots.length, "computer player")}`
+      ? `You and ${plural(bots.length, "bot")}`
       : "Just you"
     : bots.length
       ? `${people.length + bots.length} playing`
@@ -164,7 +164,7 @@ export function WhoIsIn({ show, wg }: { show: ShowData; wg: GameView }) {
   const rest = alone
     ? soloTarget(wg)
     : bots.length && !notIn.length
-      ? `${plural(people.length, "person", "people")} and ${plural(bots.length, "computer player")}`
+      ? `${plural(people.length, "person", "people")} and ${plural(bots.length, "bot")}`
       : notIn.length
       ? `${names(notIn.map((p) => first(p.name)).slice(0, 3))}${notIn.length > 3 ? ` and ${notIn.length - 3} more` : ""} ${notIn.length === 1 ? "hasn't" : "haven't"} joined`
       : wg.through >= Math.max(1, wg.from ?? 1)
@@ -179,7 +179,7 @@ export function WhoIsIn({ show, wg }: { show: ShowData; wg: GameView }) {
           </span>
         ))}
         {bots.slice(0, 2).map((r) => (
-          <span key={r.playerId} data-bot-seat className="relative -ml-1.5" title={`${r.name}: a computer player`}>
+          <span key={r.playerId} data-bot-seat className="relative -ml-1.5" title={`${r.name}: a bot`}>
             <PersonTile id={r.playerId} name={r.name} size={30} bot />
           </span>
         ))}
@@ -194,7 +194,7 @@ export function WhoIsIn({ show, wg }: { show: ShowData; wg: GameView }) {
         {bots.length > 0 && (
           <span data-bot-names className="mt-0.5 flex items-center gap-1 text-detail">
             <Bot className="size-3.5 flex-none" aria-hidden />
-            {names(bots.map((b) => first(b.name)))} {bots.length === 1 ? "is a computer player" : "are computer players"}
+            {names(bots.map((b) => first(b.name)))} {bots.length === 1 ? "is a bot" : "are bots"}
           </span>
         )}
       </span>

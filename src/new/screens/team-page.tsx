@@ -424,7 +424,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
           <OpenRow
             data="solo-draft"
             title={`A draft of ${s.team.short} players`}
-            line="You and computer players · the rest of the season"
+            line="You and bots · the rest of the season"
             onClick={() => openSports({ kind: "start", target: { kind: "team", league, team, teamName: s.team.short, when: { kind: "season" }, base: SOLO_DRAFT, bots: SOLO_BOTS } })}
           />
           <CouchLine />

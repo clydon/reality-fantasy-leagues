@@ -213,7 +213,7 @@ export function LiveStory({ game, name, back, ask }: { game: string; name?: stri
     : {
         state: "working",
         title: `Playing a season of ${name ?? NAMES[game] ?? "this game"}`,
-        line: <p>On the app&apos;s real screens, with every move but yours made by the computer players. Real up to where you&apos;ve watched; made up after that.</p>,
+        line: <p>On the app&apos;s real screens, with every move but yours made by the bots. Real up to where you&apos;ve watched; made up after that.</p>,
         after: slow ? (
           <p className="type-body text-muted-foreground" data-frame-slow>
             Still going: a long season takes up to half a minute.

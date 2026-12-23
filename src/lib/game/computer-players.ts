@@ -65,10 +65,10 @@ export function draftOpen(s: LeagueState): boolean {
 
 /** Why a computer player can't join now, or null. */
 export function addProblem(s: LeagueState): string | null {
-  if (botsIn(s).length >= MAX_BOTS) return `A game takes up to ${MAX_BOTS} computer players`;
+  if (botsIn(s).length >= MAX_BOTS) return `A game takes up to ${MAX_BOTS} bots`;
   if (StateLogic.piecesOf(s).hasRoster) {
-    if (StateLogic.isDraftStarted(s)) return "The draft has started: computer players join before it does";
-  } else if (StateLogic.GhostLogic.isUnderway(s)) return "It's under way: computer players join before its first results";
+    if (StateLogic.isDraftStarted(s)) return "The draft has started: bots join before it does";
+  } else if (StateLogic.GhostLogic.isUnderway(s)) return "It's under way: bots join before its first results";
   return null;
 }
 
@@ -120,7 +120,7 @@ export function restoreProblem(s: LeagueState, seats: BotSeatSnapshot[]): string
   const open = removeProblem(s);
   if (open) return open;
   if (seats.some((x) => s.players.some((p) => p.id === (x.seat as { id: string }).id))) return "They're back in already";
-  if (botsIn(s).length + seats.length > MAX_BOTS) return `A game takes up to ${MAX_BOTS} computer players`;
+  if (botsIn(s).length + seats.length > MAX_BOTS) return `A game takes up to ${MAX_BOTS} bots`;
   const moved = seats.some((x) =>
     x.owned.some((cid) => {
       const now = [...(s.castaways.find((c) => c.id === cid)?.ownerIds ?? [])].sort().join();

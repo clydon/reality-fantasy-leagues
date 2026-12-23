@@ -760,7 +760,7 @@ export function GameSeatsSection({ g, seats }: { g: SeatsGame; seats: GameSeats 
             </span>
             <span className="min-w-0 flex-1">
               <b className="block text-row font-semibold leading-snug [overflow-wrap:anywhere]">{c.name}</b>
-              <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">Computer player · {c.level} · plays on its own</small>
+              <small className="mt-0.5 block text-detail leading-snug text-muted-foreground">Bot · {c.level} · plays on its own</small>
             </span>
           </div>
         ))}

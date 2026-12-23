@@ -312,7 +312,7 @@ function GameRow({ r, name, meId, faces, couch, now, matchup = false, so = null,
       second={
         <>
           {alone ? (
-            <small className="flex-none text-detail font-semibold text-muted-foreground">{bots ? `You and ${bots === 1 ? "a computer player" : `${bots} computer players`} ·` : "Just you ·"}</small>
+            <small className="flex-none text-detail font-semibold text-muted-foreground">{bots ? `You and ${bots === 1 ? "a bot" : `${bots} bots`} ·` : "Just you ·"}</small>
           ) : (
             faces && faces.length > 0 && <People faces={faces.map((f) => ({ id: f.userId, name: f.name }))} you={{ id: meId, in: true }} />
           )}

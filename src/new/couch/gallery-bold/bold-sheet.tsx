@@ -1069,7 +1069,7 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
                 line={on ? turnLine(on.id, say(on.line, input.nouns), input.ep) : all.length ? "Tap one to add it." : `Nothing here goes with ${say(g.name, input.nouns, true)}.`}
                 onPick={(x) => {
                   const c = all.find((y) => y.id === x)!;
-                  if (c.start === "bot") return put({ ...g, bots: g.bots ? null : { n: 1, level: "normal" } }, "a computer player");
+                  if (c.start === "bot") return put({ ...g, bots: g.bots ? null : { n: 1, level: "normal" } }, "a bot");
                   if (c.on) return onOff ? set(gm.dropChange(g.spec, x, pgG), rowOf(x), nameOf(c).toLowerCase()) : undefined;
                   const next = turned(gm, g.spec, x, pgG);
                   if (next) set(next, rowOf(x), nameOf(c).toLowerCase());
