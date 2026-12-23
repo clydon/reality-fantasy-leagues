@@ -510,11 +510,13 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   const starting = useRef(false);
   // The tour's practice: Start makes nothing; its finish says so.
   const [practiced, setPracticed] = useState<string | null>(null);
+  // A rewatch: every episode there is has been seen, so a game here starts the season over (the ask is by startGame), with everybody in it again.
+  const rewatch = input.ownPace && !!o.pace && o.pace.here === null;
   // Who's still in as far as you've seen, for a first move's faces: with their group's colour and what they've scored by the show's points.
   const people = useMemo<Person[]>(() => {
     const colour = new Map(((stats?.groups ?? []) as { name: string; colour: string }[]).map((g) => [g.name, g.colour]));
-    return ((stats?.cast ?? []) as CastStats["cast"]).filter((c) => c.out == null).map((c) => ({ name: c.name, first: c.first, photo: c.photo, colour: c.group ? (colour.get(c.group) ?? null) : null, points: c.points ?? null }));
-  }, [stats]);
+    return ((stats?.cast ?? []) as CastStats["cast"]).filter((c) => rewatch || c.out == null).map((c) => ({ name: c.name, first: c.first, photo: c.photo, colour: c.group ? (colour.get(c.group) ?? null) : null, points: rewatch ? null : (c.points ?? null) }));
+  }, [stats, rewatch]);
   /** The first move of a game one person can make alone (never in the tour's practice, nor a sport's), or null: its Start is its start. */
   const askOf = (spec: Spec) => (plain || sport || input.sport || start.practice ? null : firstAsk(gm, spec, people.length));
   const epAt = (g: { span: Span }) => epOf(input, typeof g.span.from === "number" ? g.span.from : input.from, "long");
@@ -532,7 +534,6 @@ function Gallery({ open, onOpenChange, gm, o, input, sport, start, refreshing }:
   };
   // They've seen every episode there is: a game here plays the season again, and their place goes back with it (start-spec.ts). The one start
   // that asks first: ten seconds on, the couch has seen them back at the beginning and Undo's gone.
-  const rewatch = input.ownPace && !!o.pace && o.pace.here === null;
   const [again, setAgain] = useState<{ go: () => void } | null>(null);
   const agreed = useRef(false);
   /** Start, from anywhere: a game with a first move of its own goes to it (the move starts it: one start, never two), any other starts. */
