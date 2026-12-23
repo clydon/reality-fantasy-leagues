@@ -376,6 +376,8 @@ async function main() {
       ok(await p.locator("[data-mid-row] [data-mid-answer]").evaluateAll((els) => els.length === 2 && els.every((e) => e.getBoundingClientRect().height >= 44 && e.getBoundingClientRect().width >= 44)), "both answers 44 px");
       await p.locator("[data-mid-row] [data-mid-answer]").first().click();
       await p.waitForTimeout(3300);
+      // (Three seconds are his to change it; theirs show once the server has his, which a busy PC is slower to say.)
+      for (const until = Date.now() + 7000; Date.now() < until && !/Ada|Max/.test(await said(p, "[data-mid-row]")); ) await p.waitForTimeout(250);
       await shot(p, "31-short-said");
       ok(/Ada|Max/.test(await said(p, "[data-mid-row]")), "...then what they said", await said(p, "[data-mid-row]"));
       const end = settles(x);

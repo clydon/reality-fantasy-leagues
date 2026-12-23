@@ -78,6 +78,16 @@ greyed, never "Out Ep 4" for weeks; the strip's "1 more move"; no white See the 
 parts (2026-12-21, tonight-motion): the story is with the main session and the user.** On release: Survivor 51's Goes by for Danny Kilby and
 Thien An Nguyen on the desk. [M · redesign]
 
+**674. Release 5's merge: what it noticed and left** (2026-12-22; the redesign, the sports redesign and Play over release 4, branch `release-5`). Each was there before the merge, on one branch or live:
+- **"Optional: up to add/drop"** on a game's page, for someone an episode behind with one add/drop to use: the number's missing (league-moments.tsx `swapWord(1)`). Live. [XS]
+- **A sport's game on one match-up opens as "Week 12 picks"** (a Prop sheet, Pick a few, the Betting pool) until its questions have come, then takes its own name: game-page.tsx `slatePending` titles every
+  one-week game as a week's picks while it waits. The game's own read already says which it is (`page.questions`, the two teams). Live. [XS]
+- **An episode behind, a pool's Picks opens on the wrong night:** My pick is about Ep 6, still to watch, and Picks opens on Ep 7 with "You: Not yet" (league-page.tsx ResultsTab, `ahead`). [S]
+- **An episode behind, a page says two things of the same waivers:** "Add/drops open after Episode 6" over "Waivers open until 8 PM tonight" (your-move.ts's `lanes`, the season as they've seen it, beside the week
+  that's open). [S]
+- **A guillotine that cuts every two episodes or more says nothing of its next cut** until that episode is in the game: game-twists.ts `nextCut` stops at the last episode the game holds, not the season's. "1st" stood
+  alone on the plate. [S]
+
 **671. What the speed work noticed and left** (docs/PLAN-speed.md, 2026-12-22):
 - **Someone behind can see that a later exit was taken back:** when a fix takes out who went home in an episode they haven't seen, Home's "Set your
   lineup (1 empty slot)" becomes 2, and a game says somebody else's lineup is or isn't whole. Release 3's code does the same (`fix-rounds.js

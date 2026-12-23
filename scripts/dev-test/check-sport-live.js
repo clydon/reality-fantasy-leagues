@@ -163,7 +163,7 @@ const check = (ok, what, detail = "") => {
     check(lines >= 1 && Math.abs(lines - scoredSoFar) <= 1 && (await p.locator("[data-sport-feed] [data-sport-play]").count()) === lines, `feed: Just the scores, the scores as lines (${lines})`);
     await shot("scores");
     await p.locator("[data-sport-all]").click();
-    check((await p.locator("[data-sport-feed] [data-sport-play]").count()) === every, "feed: and back to every play");
+    check((await p.locator("[data-sport-feed] [data-sport-play]").count()) >= every, "feed: and back to every play"); // (more, when one came in meanwhile)
 
     // The same door shuts the look: the chat has the phone again.
     await p.locator('[data-sport-door="plays"]').click();

@@ -19,8 +19,9 @@
 //
 // A sport's week (lane 6 part 65), on redesign-map-world.js's football one, the person showing its scores (--shown=alex --off=alex):
 //   ... --world=.ui-atlas/redesign-map/world.json --who=alex --keys=callBK,squaresBK,propsBK,nightBK --event=BK
-//       --tabs=home:/home,league:/league/football~zt-scf/games
+//       --tabs=home:/home,league:/league/football/zt-scf/games
 //   takes the user, the season and the games' pages from the world; a tab as name:/path is any page (a sport's week has no Tonight).
+//   Its parts are `--only=opened` and `--only=behind` (a run each): the others move a show's own things, on the first page named.
 //
 // Needs a server (a production build shows real times) on a local copy: a restore_ database, or zt- rows of your own. It moves the user's
 // mark back and forward again in that database, and its sessions go when it ends. Exit 1 on a failure.
@@ -36,6 +37,7 @@ if (!/^(localhost|127\.0\.0\.1)$/.test(url.hostname)) throw new Error("local dat
 url.pathname = `/${arg("db", "")}`;
 process.env.BASE = `http://localhost:${arg("port", "3034")}`;
 const { open, BASE } = require("./browser");
+const { HOME_READS } = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "..", "src") } })("../../src/lib/kept-pages.ts");
 const WORLD = arg("world", "") ? JSON.parse(fs.readFileSync(arg("world", ""), "utf8")) : null;
 const KEYS = arg("keys", "").split(",").filter(Boolean);
 const EVENT = WORLD && arg("event", "") ? String(WORLD.events[arg("event", "")]) : "";
@@ -95,18 +97,18 @@ const rest = (ms) => new Promise((r) => setTimeout(r, ms));
   const words = () =>
     page
       .evaluate(() => {
-        const game = document.querySelector("[data-game-page]");
+        const game = document.querySelector("[data-game-page], [data-matchup-screen]"); // (a Call it's page is its match-up)
         const up = game ? !game.querySelector("[aria-busy]:not([aria-busy=false]):not([data-sport-game-card])") : !!(document.querySelector("[data-tab]")?.closest("[data-loaded]") ?? (/^\/show/.test(location.pathname) ? null : document.querySelector("[data-loaded], main:not(:has([aria-busy]))")));
         return (up && (game ?? document.querySelector("main") ?? document.querySelector("[data-loaded]"))?.innerText) || "";
       })
       .catch(() => "");
-  /** The kept reads the page shows and hasn't asked for again since it opened. */
+  /** The kept reads the page shows and hasn't asked for again since it opened. (Home and a game's page have no <main>.) */
   await page.addInitScript(() => {
     window.__opened = Date.now();
   });
   const notAsked = () =>
     page.evaluate(() => {
-      let f = document.querySelector("main");
+      let f = document.querySelector("main, [data-loaded], [data-game-page], [data-matchup-screen]");
       f = f[Object.keys(f).find((k) => k.startsWith("__reactFiber"))];
       while (f && !f.memoizedProps?.client?.getQueryCache) f = f.return;
       return f.memoizedProps.client.getQueryCache().getAll().filter((q) => q.queryKey[0] === "new-design" && q.queryKey.length > 2 && q.getObserversCount() > 0 && !q.isDisabled() && q.state.dataUpdatedAt && q.state.dataUpdatedAt < window.__opened).map((q) => String(q.queryKey[1]));
@@ -204,7 +206,8 @@ const rest = (ms) => new Promise((r) => setTimeout(r, ms));
         }
         say(line, `${name}: the line of light while it updates`);
         say(!(await page.evaluate(() => !!document.querySelector("[data-updating]"))), `${name}: gone after`);
-        const old = await notAsked();
+        // (Home's own reads, kept apart, are asked again after their own minute, as ever, on a sport's pages too: BACKLOG 666.)
+        const old = (await notAsked()).filter((n) => !(n in HOME_READS));
         say(!old.length, `${name}: every read it shows asked again${old.length ? `, but ${old.join(", ")}` : ""}`);
         slow = 0;
       }
@@ -238,9 +241,9 @@ const rest = (ms) => new Promise((r) => setTimeout(r, ms));
         b.style.cssText = "position:fixed;top:300px;left:20px;z-index:200";
         b.textContent = "Pick";
         b.onclick = () => fetch("/api/zt-kept-check", { method: "POST" }).then(() => (window.__said = "sent"), (e) => (window.__said = e.message));
-        document.querySelector("main").append(b);
+        document.querySelector("main, [data-loaded], [data-game-page], [data-matchup-screen]").append(b);
         // The answer landing takes it away: React Query's own cache, reached through the page, says when.
-        let f = document.querySelector("main");
+        let f = document.querySelector("main, [data-loaded], [data-game-page], [data-matchup-screen]");
         f = f[Object.keys(f).find((k) => k.startsWith("__reactFiber"))];
         while (f && !f.memoizedProps?.client?.getQueryCache) f = f.return;
         f.memoizedProps.client.getQueryCache().subscribe((e) => e.type === "updated" && e.action.type === "success" && !e.action.manual && requestAnimationFrame(() => b.remove()));
