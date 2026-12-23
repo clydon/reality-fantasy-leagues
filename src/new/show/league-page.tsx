@@ -36,7 +36,8 @@ import type { Door, DrillState } from "./game-sheets";
 import { GameTitleCard } from "./game-title";
 import { EpisodeGames, waiverLine, WeekGames } from "./game-week";
 import { openMove } from "./moves";
-import { answerWords, BankRows, CallsBoard, rankingOf, RankingRows, offReason, rowsFit, SeasonCalls, SheetResultRow, SheetRows, StillInPlay, verdictLine, verdictWords } from "./questions";
+import { BetFlow } from "./bet-flow";
+import { answerWords, CallsBoard, rankingOf, RankingRows, offReason, rowsFit, SeasonCalls, SheetResultRow, SheetRows, StillInPlay, verdictLine, verdictWords } from "./questions";
 import { CallResultLine, CallRows, CallsSaid, type CallTarget } from "./calls";
 import { Face } from "./parts";
 import { YourAnswers } from "./your-answers";
@@ -746,9 +747,9 @@ function MineTab(p: LeagueProps & { gl: GlanceM; second: TabKey; onTab: (t: TabK
         </div>
       </Panel>
     ) : bankRows ? (
-      // Lane 5, C26: a bank's bets as rows: the bank, your slip, the pot, what's on offer; each bet its own sheet (C27).
+      // A bank's bets, one at a time (bet-flow.tsx): the same flow as the moves sheet's.
       <Panel due={n.state === "due"} data="bets">
-        <BankRows target={{ seasonId, leagueId: wg.leagueId, episode: null, game: wg.name }} d={bankRows} lock={lockWords(p).replace(/^Locks/, "locks")} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
+        <BetFlow place="page" target={{ seasonId, leagueId: wg.leagueId, episode: null, game: wg.name }} d={bankRows} onDone={() => {}} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />
       </Panel>
     ) : ranking ? (
       // Lane 5, C31: a ranking, the rule its head, filled with the likely order, saved when you say.

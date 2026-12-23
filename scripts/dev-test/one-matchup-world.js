@@ -9,6 +9,10 @@
 //
 //   node scripts/dev-test/one-matchup-world.js add [--world=.ui-atlas/redesign-map/world.json] [--on=BK,EJ,CG] [--kinds=pickem,ou,margin,parlay]
 //
+//   node scripts/dev-test/one-matchup-world.js record      nine weeks of the couch's picks before this one, each game final (Help me choose's
+//                "Your couch on who wins": alex 6 of 9, riley 5, jordan 3, sam 7), straight into the rows, as nobody can pick the past;
+//                `record-down` takes them out
+//
 // Writes the games' ids into world.json (sports-types-shots.js's page-<key>). redesign-map-world.js down takes them with the rest: every row
 // is on its stand-in league and its zt_nd couch. A local database only. Needs the app at BASE.
 /* eslint-disable @typescript-eslint/no-require-imports -- CommonJS, like the rest of the test bank */
@@ -27,7 +31,34 @@ const LEAGUE = arg("league", "football/zt-scf");
 const BASES = { pickem: "sp-pickem-team", ou: "sp-ou", margin: "sp-margin", parlay: "sp-parlay" };
 const said = (r) => `${r.status} ${JSON.stringify(r.body).slice(0, 240)}`;
 
+/** Past weeks' picks on the couch's week-by-week Pick'em, and their finals: `on` puts them in, else out. */
+async function record(w, on) {
+  const pool = new Pool({ connectionString: DB });
+  const { leagueId, seasonId } = w.games.week;
+  try {
+    await pool.query("DELETE FROM game_answers WHERE league_id = $1 AND episode <= 9", [leagueId]);
+    for (const t of ["season_events", "sports_events"]) await pool.query(`DELETE FROM ${t} WHERE league = $1 AND event_id LIKE 'ztrec%'`, [LEAGUE]);
+    if (!on) return console.log("record out");
+    const { rows: seats } = await pool.query(`SELECT m.player_id, u.username FROM league_memberships m JOIN "user" u ON u.id = m.user_id WHERE m.league_id = $1`, [leagueId]);
+    const right = { alex: "110110110", riley: "101010101", jordan: "001001001", sam: "111011101" };
+    for (let n = 1; n <= 9; n++) {
+      const event = `ztrec${n}`;
+      const teams = JSON.stringify([{ id: "9302", name: "Dallas Cowboys", score: 24, winner: true, home: true }, { id: "9303", name: "New York Giants", score: 17, winner: false, home: false }]);
+      await pool.query("INSERT INTO sports_events (provider, league, event_id, name, starts_at, state, teams, final) VALUES ('espn', $1, $2, 'ZT past', now() - ($3 || ' days')::interval, 'post', $4, true)", [LEAGUE, event, String(80 - n * 7), teams]);
+      await pool.query("INSERT INTO season_events (season_id, episode, provider, league, event_id, name, starts_at, teams) VALUES ($1, $2, 'espn', $3, $4, 'ZT past', now() - ($5 || ' days')::interval, $6)", [seasonId, n, LEAGUE, event, String(80 - n * 7), teams]);
+      for (const s of seats) {
+        const r = right[s.username.replace("zt_nd_", "")];
+        if (r) await pool.query("INSERT INTO game_answers (league_id, player_id, question, episode, answer) VALUES ($1, $2, 'winner', $3, $4)", [leagueId, s.player_id, n, JSON.stringify({ [event]: r[n - 1] === "1" ? "9302" : "9303" })]);
+      }
+    }
+    console.log("record in");
+  } finally {
+    await pool.end();
+  }
+}
+
 (async () => {
+  if (/^record/.test(process.argv[2] ?? "")) return record(JSON.parse(fs.readFileSync(FILE, "utf8")), process.argv[2] === "record");
   const w = JSON.parse(fs.readFileSync(FILE, "utf8"));
   const pool = new Pool({ connectionString: DB });
   const notes = [];

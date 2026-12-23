@@ -406,21 +406,8 @@ export function MatchupHero({ g, league, event, moment, held, recordsHeld, games
         </p>
       ) : canPick ? (
         <p data-matchup-payoff className="mt-2 flex min-h-11 flex-wrap items-center justify-center gap-x-1 text-center text-detail text-muted-foreground">
-          {plan.viaCall ? (
-            <>
-              {/* Until you've picked, the line says the tap itself (the cold read: nothing said a team box picks). */}
-              {/* What joining means, said as what she'd see (the cold read: "joins the couch's Call it" read as signing up to something). */}
-              <b className="font-semibold text-foreground">Tap who wins</b> · the couch sees your pick · +1 if right
-            </>
-          ) : where.length > 1 ? (
-            <>
-              <b className="font-semibold text-foreground">Tap who wins</b> · counts in {where.length} games · +{plan.targets[0]?.points ?? 1} each
-            </>
-          ) : (
-            <>
-              <b className="font-semibold text-foreground">Tap who wins</b> · counts in {where[0]} · +{plan.targets[0]?.points ?? 1} if right
-            </>
-          )}
+          {/* The bars say the tap; this, what it's worth and where it counts (one-matchup-spec.md: once, before the tap). */}
+          {plan.viaCall ? `The couch sees your pick · +1 if you're right` : where.length > 1 ? `+${plan.targets[0]?.points ?? 1} in each of ${where.length} games if you're right` : `Counts in ${where[0]} · +${plan.targets[0]?.points ?? 1} if you're right`}
         </p>
       ) : null}
       {!!waiting?.length && (

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
-import { answersApi, useAfterAnswers, type GameQuestions, type GameView, type MatchupGame, type QuestionView } from "../data";
+import { answersApi, useAfterAnswers, type GameQuestions, type GameView, type MatchupGame, type QuestionFace, type QuestionView } from "../data";
+import { answerWords, stakeIn } from "../show/questions";
 import { Avatar } from "../ui/bars";
 import { FitLine } from "../ui/fit-line";
 import { toast } from "../ui/toast";
@@ -349,6 +350,57 @@ export function OneAsks({ d, skip, g, view, league, moment, held, me, mineOf, on
       })}
     </section>
   );
+}
+
+/** A betting pool once it's closed: each person's bets, how the game stands on each, what each won or lost once it's settled. */
+export function EveryonesBets({ d, g, game, held, order, onOpen }: { d: GameQuestions; g: GameView; game: MatchupGame; held: boolean; order: GameView["table"]; onOpen: (playerId: string) => () => void }) {
+  const cast = new Map([...d.cast, ...(d.groups ?? [])].map((c) => [c.id, { ...c, number: g.cast.find((x) => x.id === c.id)?.number ?? null }]));
+  const qs = d.questions.filter((q) => q.wager !== null && q.answer !== "ticket");
+  const tickets = d.questions.filter((q) => q.answer === "ticket");
+  const now = held ? [] : qs.flatMap((q) => { const n = soFar(q, game); return n === null || q.verdict?.state === "known" ? [] : [`${n} ${(q.settle as { take?: string }).take === "margin" ? "apart" : "points"} so far`]; });
+  return (
+    <section data-one-bets className="mt-4 px-4">
+      {now.length > 0 && <p className="mb-1 text-body-small font-semibold tabular-nums">{now.join(" · ")}</p>}
+      <ul>
+        {order.map((r) => {
+          const bets = [...qs, ...tickets].flatMap((q) => { const p = q.people.find((x) => x.playerId === r.playerId); return p && stakeIn(p.answer) > 0 ? [{ q, p }] : []; });
+          return (
+            <li key={r.playerId} data-one-person={r.name} className="border-b border-border py-3 last:border-b-0">
+              <button type="button" onClick={onOpen(r.playerId)} className="nd-press flex min-h-9 w-full items-center gap-2.5 text-left">
+                <span className={`flex-none rounded-[3px] ${r.you ? "outline-2 outline-offset-1 outline-foreground" : ""}`}>
+                  <Avatar id={r.userId ?? r.playerId} name={r.name} size={28} />
+                </span>
+                <b className="min-w-0 flex-1 truncate text-row font-semibold">{r.you ? "You" : r.name.split(" ")[0]}</b>
+                {!bets.length && <span className="text-detail text-muted-foreground">No bets</span>}
+              </button>
+              {bets.length > 0 && (
+                <ul className="mt-1.5 space-y-1.5 pl-[38px]">
+                  {bets.map(({ q, p }) => {
+                    const settled = !held && q.verdict?.state === "known";
+                    return (
+                      <li key={q.id} data-one-bet={q.id} className={`flex items-baseline gap-3 text-body-small ${settled && !p.right ? "text-muted-foreground" : ""}`}>
+                        <span className="min-w-0 flex-1">
+                          {q.answer === "ticket" ? "A ticket on two" : betSaid(q, p.answer, cast)}
+                          <span className="tabular-nums text-muted-foreground"> · {stakeIn(p.answer)}</span>
+                        </span>
+                        {settled && <b className={`type-num flex-none text-num-row ${p.earned > 0 ? "text-good" : "text-muted-foreground"}`}>{p.earned > 0 ? `+${p.earned}` : p.earned < 0 ? `−${Math.abs(p.earned)}` : "0"}</b>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** A sport's bet in a few words: "Under 47.5", "By 1-6", "Mahomes, most yards". */
+function betSaid(q: QuestionView, v: unknown, cast: Map<string, QuestionFace>): string {
+  const said = answerWords({ ...q, wager: null }, (v as { answer?: unknown }).answer, cast);
+  return q.answer === "choice" && /how many/i.test(q.ask) ? `By ${said}` : q.answer === "person" ? `${said} ${q.ask.replace(/^Who /i, "").replace(/\?$/, "")}` : said;
 }
 
 /** One named player as a pick draws them. */

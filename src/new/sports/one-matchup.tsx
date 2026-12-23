@@ -26,7 +26,7 @@ import { HelpMeChoose } from "./matchup-panel";
 import { MatchupHead, MatchupHero } from "./matchup/hero";
 import { useMatchupModel, type MatchupModel } from "./matchup/model";
 import { QuietRow, ShowAsk, WatchPlate } from "./matchup/ways";
-import { OneAsks, paysLine, PersonPicks, pickOf, useTapAnswers } from "./one-matchup-asks";
+import { EveryonesBets, OneAsks, paysLine, PersonPicks, pickOf, useTapAnswers } from "./one-matchup-asks";
 import { useHideSports } from "./scores";
 import { NamedStatsOf, type PickStats } from "./sport-game-page";
 import { SquaresBoard } from "./squares";
@@ -119,7 +119,7 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
   const inSoFar = sealed.length ? Math.max(...sealed.map((q) => q.answered)) : 0;
 
   const drafts = draft ? /\bDraft (\d+)\b/.exec(m.title.line)?.[1] : null;
-  const pays = begun || !g.you ? null : drafts ? `Take turns: ${drafts} players each · the most points wins` : bank ? `${num(bank.start)} to bet with · bets close at ${start}` : headQ ? null : rest.length ? `${paysLine(rest)} · change ${rest.length > 1 || (rest[0].pick ?? 1) > 1 ? "them" : "it"} until ${start}` : null;
+  const pays = begun || !g.you ? null : drafts ? `Take turns: ${drafts} players each · the most points wins` : bank ? null : headQ ? null : rest.length ? `${paysLine(rest)} · change ${rest.length > 1 || (rest[0].pick ?? 1) > 1 ? "them" : "it"} until ${start}` : null;
   // Named players a stat settles: everyone's, their numbers so far, while the score is open to you.
   const named = qs.some((q) => q.answer === "person" && q.settle?.by === "stat");
   const several = rest.find((q) => q.answer === "person" && (q.pick ?? 1) > 1) ?? null;
@@ -187,6 +187,7 @@ function Page({ show, seasonId, g, m, strip, week, league, event, title, d, dril
       {named && begun && !held && <NamedStatsOf league={league} event={event} couchId={mm.couchId} g={g} onStats={setStats} />}
       {d && !bank && <OneAsks d={d} skip={headQ?.id ?? null} g={game} view={g} league={league} moment={moment} held={held || !!reveal} me={mm.meId} mineOf={mineOf} onAnswer={answer} stats={stats} projected={projected} onPlayer={(name) => drill.open({ kind: "cast", name, lens: null })} />}
       {bank && !begun && g.you && <InPlaceQuestions seasonId={seasonId} g={g} onPlayer={(_, name) => drill.open({ kind: "cast", name, lens: null })} />}
+      {bank && begun && d && <EveryonesBets d={d} g={g} game={game} held={held || !!reveal} order={order} onOpen={person} />}
       {/* Several players each (Pick a few): everyone's, once they can't change. */}
       {several && several.status === "closed" && (
         <ul className="mx-4" data-one-everyone="picks">
