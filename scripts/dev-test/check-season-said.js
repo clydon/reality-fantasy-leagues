@@ -51,9 +51,11 @@ const ok = (c, what, more = "") => { if (!c) bad++; console.log(`${c ? "PASS" : 
     const text = (await box.innerText()).replace(/\s+/g, " ");
     ok(!/\["|show-participant|\[object|\b(over|under)\b(?! or| 5|:)/.test(text.replace(new RegExp(ASK, "ig"), "")), `${name}: answers in words`, text);
     ok(/over or under 5\.5/i.test(text) && /Over 5\.5/.test(text), `${name}: the long question and its answers show`, text);
-    if (!SETTLED) ok(!/saw it coming|To settle/.test(text) && /Settles when the season ends/.test(text), `${name}: still to settle says so`, text);
-    else ok(/✓/.test(text) && /The final 3:/.test(text), `${name}: what was right`, text);
-    if (!SETTLED) ok((text.match(/Morgan/g) ?? []).length === 1, `${name}: Morgan's blank said once`, text);
+    // The calls' own board (questions.tsx CallsBoard): a call a section, everyone under it once, what it paid once it's settled.
+    if (!SETTLED) ok(!/saw it coming|To settle/.test(text) && !/\+\d/.test(text), `${name}: nothing settled yet, nothing paid`, text);
+    else ok(/\+\d/.test(text), `${name}: what a call paid`, text);
+    const calls = await box.locator("[data-calls]").count();
+    ok(calls >= 2 && (text.match(/Morgan/g) ?? []).length === calls && (text.match(/No call/g) ?? []).length >= calls, `${name}: Morgan's blank said once a call`, text);
     const over = await box.evaluate((el) => { const R = el.getBoundingClientRect().right + 0.5; return [...el.querySelectorAll("*")].filter((x) => x.getBoundingClientRect().right > R + 8).map((x) => x.textContent.slice(0, 40)); });
     ok(!over.length, `${name}: nothing past the card's edge`, over.join(" | "));
     await box.screenshot({ path: path.join(OUT, `${name}-${WIDTH}${SETTLED ? "-settled" : ""}.png`) });
@@ -70,7 +72,7 @@ const ok = (c, what, more = "") => { if (!c) bad++; console.log(`${c ? "PASS" : 
     ok(/to win|points/i.test(await row.innerText()), "Games: the opened card is a row a person", (await row.innerText()).slice(0, 300));
   } else ok(false, "Games has the game's card", (await page.locator("body").innerText()).slice(0, 400));
   await page.goto(`${BASE}/show/${w.live.seasonId}/game/${league}?tab=answers`);
-  await page.locator("[data-said]").first().waitFor({ timeout: 60000 });
+  await page.locator("[data-calls-board]").first().waitFor({ timeout: 60000 });
   await look(page.locator("[data-results]").first(), "answers");
   await page.goto(`${BASE}/show/${w.live.seasonId}/chat`);
   await page.locator("[data-reveal-line]").first().waitFor({ timeout: 60000 });
