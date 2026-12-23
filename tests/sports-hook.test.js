@@ -192,11 +192,10 @@ test("one game's draft: everyone in it is its two teams' (and anyone on a team),
   const s = league(base({ count: { all: true }, pool: { of: "cast", where: { teams: ["20"] } } }), { ...CTX, teamList: { 20: "76ers", 5: "Cavaliers" } });
   s.castaways[1].ownerIds = [];
   s.castaways[4].ownerIds = [];
-  s.statTeams = Object.fromEntries(s.castaways.map((c, i) => [c.id, i < 3 ? "20" : "5"]));
   const lines = linesIn(s);
   delete lines[s.castaways[0].id];
   delete lines[s.castaways[1].id];
-  S.StatsLogic.stamp(s, { lines: { 1: lines } });
+  S.StatsLogic.stamp(s, { lines: { 1: lines }, teams: Object.fromEntries(s.castaways.map((c, i) => [c.id, i < 3 ? "20" : "5"])) });
   const ids = Object.keys(castWeeks(s).points);
   assert.deepEqual(s.castaways.map((c) => ids.includes(c.id)), [true, true, true, true, false, true], "a Cavalier nobody has isn't in it");
   assert.deepEqual(castOf(s).map((c) => !!c.didntPlay), [true, false, false, false, false, false], "only someone on a team");
