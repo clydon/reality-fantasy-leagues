@@ -1,6 +1,6 @@
 import { auth } from "@/lib/auth";
 import { realEmail } from "@/lib/no-email";
-import { HttpError } from "./db";
+import { HttpError, pool } from "./db";
 
 // Setting a new password from an emailed link (the page: welcome/password.tsx). Better Auth makes the link's token, keeps it an hour and takes it
 // once; what's here is what its own endpoint leaves out: whether the link is still good before anything's typed, whose it is, and being signed in
@@ -30,8 +30,9 @@ export async function resetLink(token: string | null): Promise<ResetLink | null>
 
 export const GONE = "That link has been used, or it’s over an hour old.";
 
-/** The new password, and in: the session's cookies, or null where it's set but they have to sign in themselves. */
-export async function setNewPassword(token: string, password: string, headers: Headers): Promise<string[] | null> {
+/** The new password, and in: the session's cookies, or null where it's set but they have to sign in themselves. Every phone that was in is out
+ *  (auth.ts revokeSessionsOnPasswordReset) and hears nothing more, but this one (`here`: its push endpoint), as Your phones does it (phones.ts). */
+export async function setNewPassword(token: string, password: string, headers: Headers, here: string | null): Promise<string[] | null> {
   const v = await verificationOf(token);
   if (!v) throw new HttpError(410, GONE);
   if (password.length < 8) throw new HttpError(400, "Make it 8 characters or more.");
@@ -42,6 +43,7 @@ export async function setNewPassword(token: string, password: string, headers: H
   });
   const user = (await v.adapter.findUserById(v.userId)) as { id: string; email: string; emailVerified: boolean };
   if (!user.emailVerified) await v.adapter.updateUser(user.id, { emailVerified: true });
+  await pool.query("DELETE FROM push_subscriptions WHERE user_id = $1 AND endpoint IS DISTINCT FROM $2", [user.id, here]);
   const res = await auth.api.signInEmail({ body: { email: user.email, password }, headers, asResponse: true }).catch((e) => {
     console.error("[new password] set, but not signed in:", (e as Error).message);
     return null;

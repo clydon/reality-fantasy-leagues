@@ -103,19 +103,34 @@ async function password() {
       if (h === 667) continue;
       await page.getByText("Show it").click();
       ok((await box.getAttribute("type")) === "text", "Show it shows it");
+      ok(/other phones will need the new one/.test(await page.locator("[data-new-password]").innerText()), "it says the other phones go");
+      // Another phone of theirs, in with the old one and getting notifications.
+      await pool.query(`UPDATE "user" SET "emailVerified" = true WHERE username = 'zt_door'`);
+      const other = await open({ user: "zt_door", pass: OLD, width: 390, height: 844, motion: "reduce" });
+      await pool.query(`UPDATE "user" SET "emailVerified" = false WHERE username = 'zt_door'`);
+      await pool.query(`INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth) SELECT id, 'https://example.invalid/zt-door', 'x', 'x' FROM "user" WHERE username = 'zt_door'`);
       await box.fill(NEW);
       await page.locator("[data-save]").dblclick();
       await page.waitForURL(/\/home/, { timeout: 60000 });
       ok(true, "saved with a double tap, and straight in at Home");
       ok((await page.evaluate(() => fetch("/api/me").then((r) => r.json()))).user?.username === "zt_door", "signed in as them");
       ok((await canSignIn(OLD)) === 401 && (await canSignIn(NEW)) === 200, "the new one works and the old one doesn't");
+      await other.page.goto(`${BASE}/home`, { waitUntil: "load" });
+      await other.page.locator("[data-signin]").waitFor({ timeout: 45000 });
+      ok(true, "the other phone is out, and at sign-in", other.page.url());
+      await shot(other.page, "password-other-phone");
+      await other.close();
+      const { rows: rings } = await pool.query(`SELECT 1 FROM push_subscriptions p JOIN "user" u ON u.id = p.user_id WHERE u.username = 'zt_door'`);
+      ok(!rings.length, "and it hears nothing more");
+      ok((await page.evaluate(() => fetch("/api/me").then((r) => r.status))) === 200, "this one's still in");
       const { rows } = await pool.query(`SELECT "emailVerified" v FROM "user" WHERE username = 'zt_door'`);
       ok(rows[0].v, "their address counts as confirmed: they've just used it");
       await page.goto(`${BASE}/reset-password?token=${t}`, { waitUntil: "load" });
       await page.locator('[data-new-password="gone"]').waitFor();
       ok(true, "the same link again says it's finished");
       await shot(page, "password-gone");
-      ok(!errors.filter((e) => !/40[14]|410/.test(e)).length, "no errors", errors.slice(0, 2));
+      const real = errors.filter((e) => !/40[14]|410/.test(e));
+      ok(!real.length, "no errors", real.slice(0, 3));
     } finally {
       await close();
     }

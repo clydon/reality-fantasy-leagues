@@ -7,6 +7,7 @@ import type { ResetLink } from "@/lib/server/new-password";
 import type { WayIn } from "@/lib/server/way-in";
 import { NavLink } from "../nav";
 import { paths, START_STEPS } from "../routes";
+import { thisEndpoint } from "../settings/api";
 import { Wordmark } from "../ui/bars";
 import { useAction } from "../ui/busy";
 import { Btn, BtnLink } from "../ui/parts";
@@ -37,7 +38,7 @@ export function NewPassword({ token, link, reset }: { token: string | null; link
   const save = async () => {
     setProblem(null);
     if (password.length < 8) return setProblem("Make it 8 characters or more.");
-    const res = await fetch("/api/password", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, password }) });
+    const res = await fetch("/api/password", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token, password, here: await thisEndpoint() }) });
     if (res.status === 410) return setGone(true);
     const out = (await res.json().catch(() => ({}))) as { error?: string; in?: boolean };
     if (!res.ok) return setProblem(res.status < 500 && out.error ? out.error : "Couldn’t save it. Try again.");
@@ -101,6 +102,7 @@ export function NewPassword({ token, link, reset }: { token: string | null; link
                   {problem}
                 </p>
               )}
+              <p className="mt-2 text-body-small text-muted-foreground">Your other phones will need the new one too.</p>
             </div>
             <Btn type="submit" tone="must" wide className="h-14 text-body" data-save disabled={!password || state !== "idle"} aria-busy={state === "busy" || undefined}>
               {state === "idle" ? "Save it and go in" : "Saving"}

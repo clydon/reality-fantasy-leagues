@@ -21,7 +21,8 @@ too, so the page says it. What can go wrong: too short; the link's an hour old; 
 - What's wrong is said under the field, before anything's sent where it can be. Whether the link's still good is known before anything's typed.
 - Having the inbox is having the address: setting a password from an email confirms it too.
 - One look for our emails (`src/lib/server/letter.ts`): a few plain lines and a button. The link goes straight to our page at the site's own address.
-- Decided: other phones stay signed in after a new password. Your phones, in Account, signs them out.
+- **Every other phone is signed out, and stops getting notifications** (the main session, 2026-12-23): the other person who uses this page is getting
+  somebody out of their account. It's said under the field. Changing it in Settings, knowing the old one, leaves them in.
 
 ## Where
 

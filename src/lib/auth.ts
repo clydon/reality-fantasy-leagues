@@ -110,6 +110,9 @@ export const auth = betterAuth({
     // db/migrations/0059_backfill_email_verified.sql, which grandfathers in every account that
     // existed before this was turned on.
     requireEmailVerification: true,
+    // Set from an email: every phone that was signed in is out, since it may be somebody getting another person out of their account. This one signs
+    // in after (server/new-password.ts). Changed in Settings, knowing the old one, the others stay.
+    revokeSessionsOnPasswordReset: true,
     async sendResetPassword({ user, token }) {
       // A username-only account has no real address to send to (see no-email.ts).
       if (isPlaceholderEmail(user.email)) return;
