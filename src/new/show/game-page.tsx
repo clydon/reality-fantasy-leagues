@@ -393,10 +393,13 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
   const notYet = sportOne && begunOne && !wg.squares && wg.early == null && !wg.over && wg.through < (wg.from ?? 1);
   // Over, and you're behind it on your own clock, or hold its score: the page told how it ended, under "Score hidden".
   const behindIt = sportOne && begunOne && !wg.squares && wg.over && oneOpen === false;
-  const liveHeld = notYet && oneOpen === false ? "Hidden: show the score to count the points as it goes." : behindIt ? "Hidden: show the score to see how it ended." : null;
+  const heldLabel = `${epName(show.words, g.from ?? 1, "tag")} · Under way`;
+  // The same words from the start on, over or not: a page that changes at the final says it's over, and that there's no overtime (the live test of 12-22).
+  const oneHeldWords = "Hidden: show the score to count the points.";
+  const liveHeld = (notYet && oneOpen === false) || behindIt ? oneHeldWords : null;
   const liveLater = notYet && oneOpen === true ? "Points count at the final." : null;
   // A sport's one game says the score, never its episode's short name (the NBA live test: "Hidden until you show G 1's results").
-  const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? (sportOne ? "Hidden until you show the score." : `Hidden until you show ${possessive(epName(show.words, revealEp, "short"))} results.`) : (liveHeld ?? liveLater);
+  const heldWords = revealEp !== null && wg.through < (wg.from ?? 1) && revealEp >= (wg.from ?? 1) ? (sportOne ? oneHeldWords : `Hidden until you show ${possessive(epName(show.words, revealEp, "short"))} results.`) : (liveHeld ?? liveLater);
   // Lane 6 part 32: a sport's one-game draft, done, has your team as named faces in its card, as Pick a few's picks are (who you have
   // isn't a spoiler); each one's points once they count as far as you've seen, nothing under them while held.
   const teamRow =
@@ -624,14 +627,14 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
                   : bracketQ?.bracket && !wg.over && week.kind === "standing"
                   ? { ...week, state: bracketPlate({ champion: bracketQ.bracket.champion?.name ?? null, held: bracketQ.bracket.held, tally: tallyOf(bracketQ.bracket.standing) }, wg.players) }
                   : behindIt && week.kind === "standing"
-                    ? { ...week, label: "Your clock is behind", tone: "behind", state: `${wg.players} playing · result hidden`, ...(plateFaces ? { picks: plateFaces.map((p) => ({ ...p, right: null })) } : {}) }
+                    ? { ...week, label: heldLabel, tone: "plain", state: plateFaces ? withWhom : `${wg.players} playing · score hidden`, ...(plateFaces ? { picks: plateFaces.map((p) => ({ ...p, right: null })) } : {}) }
                   : wg.over && week.kind === "standing"
                     ? { ...week, state: sportFinal ?? finalLine(wg), ...(plateFaces ? { picks: plateFaces } : {}) }
                     : // BACKLOG 471: held for you (its score, or its result at your own pace), never "nothing counted yet".
                       // Under your picked players' faces, the people in it by name, never "3 playing" (read as three of your picks: lane 6
                       // part 26), and no "hidden" a third time (the score's card under it says so).
                       heldWords && week.kind === "standing" && /nothing counted yet/.test(week.state)
-                      ? { ...week, state: plateFaces ? withWhom : `${wg.players} playing · ${liveHeld ? "score hidden" : liveLater ? "points at the final" : "result hidden"}`, ...(plateFaces ? { picks: plateFaces } : {}) }
+                      ? { ...week, ...(liveHeld ? { label: heldLabel } : {}), state: plateFaces ? withWhom : `${wg.players} playing · ${liveHeld ? "score hidden" : liveLater ? "points at the final" : "result hidden"}`, ...(plateFaces ? { picks: plateFaces } : {}) }
                       : plateFaces
                         ? { ...week, picks: plateFaces }
                         : week
@@ -697,7 +700,7 @@ function GamePageBody({ show, g, onBack }: { show: ShowData; g: GameView; onBack
         </p>
       )}
       {/* Round 3: Again, the same game on what comes next, once it's over (offered, never made for you). */}
-      {wg.over && wg.to !== null && <AgainRow show={show} g={wg} />}
+      {wg.over && !behindIt && wg.to !== null && <AgainRow show={show} g={wg} />}
       {/* One game between two: the card above is the whole of it, so no grid of one column. Round 3: nor a one-episode game once it's
           over (its card says how it ended). */}
       {/* Lane 6: a sport's season race week by week, yours white over the field, inside the season's card (sports/season-race.tsx). */}

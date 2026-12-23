@@ -188,6 +188,8 @@ async function up(pool, { into: asked = 70, speed = 1, sport: which = "nfl", gam
   // Now it's on: started `into` minutes before the replay's moment, the stand-in and the stored rows agreeing.
   const sport = jiti("../../src/lib/sports/index.ts").sportOf(LEAGUE);
   const b = bounds(s, sport);
+  // The recording has no start of its own; ESPN's summary always does, over or not (espn-replay.js asOf adds one only while it's on).
+  s.header.competitions[0].date ??= new Date(b.first).toISOString().replace(/:\d\d\.\d+Z$/, "Z");
   // Over: its last play `over` minutes ago, so its replay is past the end (the whole recording) and it's final.
   if (over != null) into = (b.end - b.first) / MIN + over;
   const from = b.first + into * MIN;
