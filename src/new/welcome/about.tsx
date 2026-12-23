@@ -82,7 +82,7 @@ export function About({ onReport }: { onReport?: () => void }) {
     <div data-about className="mx-auto max-w-[640px]">
       <Part id="fun" title="Points, not money">
         <p>{SMALL.fun}</p>
-        <p>There’s nothing to bet and no prize to win. Any odds you see are only for points.</p>
+        <p>No money to bet, and no prize to win. Any odds you see are only for points.</p>
       </Part>
       <Part id="ai" title="You have the last word">
         <p>{SMALL.ai}</p>
