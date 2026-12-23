@@ -2,7 +2,8 @@
 
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { waitingWords } from "./waiting-words";
-import { BellRing, Bot as BotIcon, Check, ChevronLeft, ChevronRight, MoreHorizontal, Settings, X } from "lucide-react";
+import { BellRing, Bot as BotIcon, Check, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { OptionsButton } from "../ui/options";
 import { Hearts } from "../ui/hearts";
 import { FitName } from "../ui/fit-line";
 import { epName } from "@/lib/game/show-words";
@@ -53,7 +54,7 @@ import { CardStrip, OutlastNight, OutlastStandings, outlastOf, BountyPanel, Pair
 
 // The game page as a fantasy league page, yours first (docs/design-round/game-page-league.md; show-games-build.md, slice 1; the mock's
 // leaguePage2, mineTab, castawaysTab2): the shape Sleeper, ESPN, Yahoo and FPL share. A header with the game's name and its kind in two
-// words, your line under it ("6th of 6 · 3.5 pts · 2 pts to catch Alex"), Rules, the gear and ⋯; an alert only when you're behind (with
+// words, your line under it ("6th of 6 · 3.5 pts · 2 pts to catch Alex"), Rules and ⋯; an alert only when you're behind (with
 // today's reveal); pill tabs named by job and generated from the game (glance.ts tabsOf), yours first with the one yellow dot when a
 // move is due; then everyone's results (Scores, Matchup, Picks, Answers, The couch), Standings (the ladder, then the season grid) and
 // Castaways (the stats table). Familiar navigation; the new ideas live inside the tabs. Everything today's page had keeps a home here
@@ -75,7 +76,6 @@ export interface LeagueProps {
   runs: boolean;
   onBack: () => void;
   onMenu: () => void;
-  onManage?: () => void;
   art: { src: string | null; colour: string | null; position: string | null };
   /** Today's reveal, for the behind alert's button: its words, its action, its note. */
   /** The behind card's reveal; at your own pace, the episode's move first while it's undone (`move`) or its line once it's in
@@ -244,15 +244,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
           <button type="button" data-game-rules onClick={() => p.drill.open({ kind: "league-rules", waiverNote })} className={`${BAR_BTN} px-3`}>
             Rules
           </button>
-          {/* The gear (settings Round 3a): Manage this game, for whoever runs it; the ⋯ stays things about the game, Leave last. */}
-          {p.onManage && (
-            <button type="button" onClick={p.onManage} aria-label="Manage this game" data-game-manage className={`${BAR_BTN} w-11 justify-center`}>
-              <Settings className="size-5" aria-hidden />
-            </button>
-          )}
-          <button type="button" onClick={p.onMenu} aria-label="About this game" data-game-menu-open className={`${BAR_BTN} w-11 justify-center`}>
-            <MoreHorizontal className="size-5" aria-hidden />
-          </button>
+          <OptionsButton of={g.name} data-game-menu-open onClick={p.onMenu} className={`${BAR_BTN} w-11 justify-center`} />
         </span>
       </div>
       <div className="relative mt-3">
