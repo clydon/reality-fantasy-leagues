@@ -2,7 +2,7 @@
 
 // How you did (docs/design-round/guests-shape.md, the podium and Your night, drawn for a room): who won, where you came, your points through the
 // game, your best answer, then another one. One quiet line says what else there is; nothing asks for anything.
-import { useContext, useMemo, type ReactNode } from "react";
+import { useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
 import { START, type PointCall } from "../lib/sports/call-points";
 import { viewOf } from "../lib/sports/call-view";
@@ -130,7 +130,10 @@ function YourGame({ g, calls, now, place }: { g: Alone; calls: PointCall[]; now:
     });
     return of.sort((a, b) => a.pc - b.pc || a.others - b.others)[0] ?? null;
   }, [calls]);
-  const [W, H, L, R, T, B] = [358, 168, 8, 106, 14, 14];
+  // The names at the end of the lines take what they need: large text needs more.
+  const names = useRef<SVGGElement>(null);
+  const [R, setR] = useState(106);
+  const [W, H, L, T, B] = [358, 168, 8, 14, 14];
   const pts = [{ bank: START, mid: START, right: null as boolean | null }, ...steps];
   const all = pts.flatMap((p) => [p.bank, p.mid]);
   const [min, max] = [Math.min(...all) - 12, Math.max(...all) + 12];
@@ -142,6 +145,10 @@ function YourGame({ g, calls, now, place }: { g: Alone; calls: PointCall[]; now:
   const [ye, ym] = [y(end.bank), y(end.mid)];
   const gap = 19 - Math.abs(ye - ym);
   const apart = gap > 0 ? (ye <= ym ? [ye - gap / 2, ym + gap / 2] : [ye + gap / 2, ym - gap / 2]) : [ye, ym];
+  useLayoutEffect(() => {
+    const wide = Math.max(0, ...[...(names.current?.children ?? [])].map((t) => (t as SVGTextElement).getComputedTextLength()));
+    setR(Math.min(180, Math.max(106, Math.ceil(wide) + 11)));
+  }, [end.bank, end.mid, them]);
   const { right, of } = g.count(now);
   const a = best && g.saved.asked[best.k];
   const v = a && viewOf(a.q.make, a.q.at, g.plays, g.facts.sides, g.facts.people);
@@ -158,12 +165,14 @@ function YourGame({ g, calls, now, place }: { g: Alone; calls: PointCall[]; now:
         <path d={line("mid")} fill="none" stroke="rgba(255,255,255,.42)" strokeWidth="1.5" />
         <path d={line("bank")} fill="none" stroke="#fff" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
         {pts.map((p, i) => i > 0 && p.right != null && <circle key={i} cx={x(i)} cy={y(p.bank)} r={5} fill={p.right ? "var(--good)" : "#06080c"} stroke={p.right ? "#06080c" : "#fff"} strokeWidth="2" />)}
-        <text x={W - R + 9} y={apart[0] + 5} className="text-body font-bold" fill="#fff">
-          You {end.bank}
-        </text>
-        <text x={W - R + 9} y={apart[1] + 5} className="text-body-small" fill="rgba(255,255,255,.72)">
-          {them} {end.mid}
-        </text>
+        <g ref={names}>
+          <text x={W - R + 9} y={apart[0] + 5} className="text-body font-bold" fill="#fff">
+            You {end.bank}
+          </text>
+          <text x={W - R + 9} y={apart[1] + 5} className="text-body-small" fill="rgba(255,255,255,.72)">
+            {them} {end.mid}
+          </text>
+        </g>
       </svg>
       {a && v && best && (
         <div className="mt-5 border-t border-white/20 pt-5" data-best={a.q.id}>

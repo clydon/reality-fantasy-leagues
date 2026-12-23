@@ -7,7 +7,7 @@
 //   --event   a finished NFL game at ESPN: read from there once and kept in .ui-atlas/night. It's played as if it were on now, in its own order, with
 //             its breaks and its waits six times as fast; a break that can have a question lasts as long as answering one does, so half an hour in all
 //   --seed    everybody's chances; the same seed is the same night
-//   --only    of the people with screens, these have one and the rest are pretend phones
+//   --only    of the people with screens, these have one (and Sam, who starts it) and the rest are pretend phones
 //   --stop    end it early: q1 to q4
 //
 // Leaves, in --out: <person>/NNN.jpg and frames.json (each frame: seconds in, the game's clock, what they'd just done, what was up); films/*.webm; and
@@ -386,6 +386,12 @@ class Real {
       const box = this.page.locator("dialog[open] > div").last();
       const more = await box.evaluate((e) => (e.scrollHeight > e.clientHeight + 40 ? (e.scrollTo({ top: e.scrollHeight }), true) : false)).catch(() => false);
       if (more) (await wait(1_200), await this.frame("scrolled down it"));
+      if (this.p.id === "priya" && (await this.page.locator("[data-record]").count())) {
+        await this.press("[data-record] summary");
+        await this.page.locator("[data-record]").evaluate((e) => e.scrollIntoView({ block: "start" })).catch(() => {});
+        await wait(900);
+        await this.frame("opened how their answers have gone");
+      }
       await wait(2_500);
       await this.shut();
     } else if (what === "here") {
@@ -428,7 +434,7 @@ class Real {
 (async () => {
   const free = os.freemem() / 2 ** 30;
   if (free < 3) throw new Error(`${free.toFixed(1)} GB free, and this wants 3: close something, or wait`);
-  const only = arg("only", null)?.split(",");
+  const only = arg("only", null)?.split(",").concat("sam");
   fs.mkdirSync(path.join(OUT, "films"), { recursive: true });
   const summary = JSON.parse(await espn(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=${EVENT}`, `summary-${EVENT}.json`));
   const dir = path.join(ROOT, ".play-night");

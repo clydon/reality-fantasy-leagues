@@ -4,7 +4,7 @@
 //   node scripts/dev-test/story-rooms.js [--from=.ui-atlas/stories/rooms] [--out=<from>/story.html] [--part=first | --spec=<file.json>]
 //
 // PARTS below says what's on it, or a file of the same shape (--spec), for a story written about one night (watch-night.js). A row is a film, some
-// pictures (each a name in --from, or a path from it with its ending), two pictures side by side (pairs: before and after), who somebody is and what
+// pictures (each a name in --from, or a path from it with its ending), two pictures side by side (pairs: before and now, or two names of its own), who somebody is and what
 // they'd say (person), or a list (list: [[what, why, size]]).
 // A picture that isn't there is left out and named. Reads and writes only that folder.
 const fs = require("fs");
@@ -64,9 +64,9 @@ const uri = (file, type) => `data:${type};base64,${fs.readFileSync(file).toStrin
     }
     if (r.pairs) {
       const two = [];
-      for (const [a, b, line] of r.pairs) {
+      for (const [a, b, line, was = "Before", is = "Now"] of r.pairs) {
         const [x, y] = [await pic(a), await pic(b)];
-        if (x && y) two.push(`<figure class="pair"><div><span><img src="${x}" alt="" loading="lazy"><em>Before</em></span><span><img src="${y}" alt="" loading="lazy"><em>Now</em></span></div><figcaption>${line}</figcaption></figure>`);
+        if (x && y) two.push(`<figure class="pair"><div><span><img src="${x}" alt="" loading="lazy"><em>${was}</em></span><span><img src="${y}" alt="" loading="lazy"><em>${is}</em></span></div><figcaption>${line}</figcaption></figure>`);
       }
       rows.push(`<section>${head}<div class="pairs">${two.join("")}</div></section>`);
       continue;

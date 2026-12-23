@@ -391,8 +391,7 @@ RUN.room = async (T) => {
   ok(/Waiting for Sam/.test(await text(p, "[data-ask]")), "it says who it's waiting for");
   sam.send({ k: "a", q, a: Object.keys(sam.s.calls[0].body.odds)[1], b: 40 });
   ok(await there(p, '[data-phase="closed"]', 6_000), "everyone's in, so it shuts");
-  await wait(900);
-  ok(/2 of 2 answered/.test(await text(p, "[data-ask]")), "and says how many");
+  ok(await there(p, '[data-ask]:has-text("2 of 2 answered")', 3_000), "and says how many");
   ok((await p.locator("[data-column] [data-line-of='you']").count()) === 1, "the lobby's talk is still there");
   await wait(4_000);
   sam.send({ k: "say", x: "Told you" });
