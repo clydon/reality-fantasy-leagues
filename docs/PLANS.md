@@ -92,7 +92,7 @@ The gameplay explorer's own steps run alongside, when a step above needs them (t
 | Plan | Why |
 |---|---|
 | [PLAN-ai-access.md](PLAN-ai-access.md) | Tabled by the user (2026-11-16) until charging or ads are on the table, the bot is blocked or slow, or the couches pass a few dozen (BACKLOG 113). |
-| [PLAN-guests.md](PLAN-guests.md) | A draft (2026-12-13): guests by QR in a game or a watch along, merged into an account later; paused by the user for review, four decisions open. |
+| [PLAN-guests.md](PLAN-guests.md) | **Slice 1, playing alone, is built (2026-12-22, branch `party`), not released: [RELEASE-PLAY.md](RELEASE-PLAY.md).** The rest is designed and drawn: gameyourshow.com/play, four letters and you're in, with no account and nothing asked of our server (the phone does the work, a room is a small notebook at Cloudflare); then a game's link, shows' rooms, public rooms (after advice on children), drafts. What a room can play (a blind draft, taking turns, squares, three picks), who's here, removing and votes. Slices, every threat with its check, what it costs. Still to draw: a show's night (Survivor first) and your own league games in it, only for you. Then the user: build it, or change it. |
 
 ## Done (history, kept for the reasoning)
 

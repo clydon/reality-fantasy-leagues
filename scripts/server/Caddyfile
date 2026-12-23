@@ -3,6 +3,28 @@
 # Every request is logged as one JSON line to journald (journalctl -u caddy), kept 30 days: status, duration, size, path.
 www.gameyourshow.com {
 	encode zstd gzip
+	# Playing alone (docs/PLAN-guests.md, slice 1): a folder of files in the release (scripts/play/build.js), handed out from here, so
+	# nobody playing ever reaches the app. A release without the folder has no such page, and the app says so as for any other.
+	@play {
+		path /play /play/*
+		file {
+			root /opt/gys/current
+			try_files /play/index.html
+		}
+	}
+	handle @play {
+		root * /opt/gys/current
+		redir /play/ /play 308
+		@page path /play
+		rewrite @page /play/index.html
+		# What's in it is named by its contents, and kept for good; the page itself is asked for each time.
+		header /play/_/* Cache-Control "public, max-age=31536000, immutable"
+		header /play/a/* Cache-Control "public, max-age=2592000"
+		header @page Cache-Control "no-cache"
+		header X-Content-Type-Options nosniff
+		header X-Frame-Options DENY
+		file_server
+	}
 	# While the app restarts (a deploy: a few seconds), hold each request and try again rather than answer 502.
 	reverse_proxy 127.0.0.1:3000 {
 		lb_try_duration 15s
