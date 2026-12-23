@@ -86,6 +86,8 @@ Thien An Nguyen on the desk. [M · redesign]
 - **A sport's reveal** still says "In this episode" and "Episode 14's games". [S · words]
 - **A game at your own pace whose week has been played:** `check-sports-own-pace.js` expects its lineup to stay open until you watch it; the app locks it. One of them is
   wrong. Live today. [S · which is right is a rule]
+- **"This page could not be found" has no way on** (release 4.2, 2026-12-23): Next's own words, dark now, with no Home to tap. Signed in, on an address nothing answers. [S · words and a button]
+- **`preview-trace-check.js`** says fantasy with the redraft change isn't previewable (4.2); what previews load is in the package and loads. Previews are off since the move to Oracle. [S · with previews]
 - **Three checks to mend:** `check-reveal-asks.js` (a refused write), `check-watch-return.js` (Back to Episode 3), `check-new-tour.js` (a copy with a real Saturday Night Live). [S]
 
 **673. Results looked up by themselves: what it noticed and left** (2026-12-22; src/lib/server/watched-results.ts):
