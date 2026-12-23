@@ -100,6 +100,7 @@ function thirdQuestion(f, open) {
     "- Read at least two pages about each episode concerned: recaps, the show's own site, the season's Wikipedia page or fan wiki.",
     "- Answer only what's asked. If you can't establish it, say \"unknown\": that's a good answer, and it's then left out as not known.",
     "- A field that's a name, a number or words: give the value itself, or null if there's none.",
+    "- Nothing else goes in the file: no notes, no field that isn't listed below.",
     "",
     `One JSON file an episode, at answers/c/e<NN>.json:`,
     '{ "episode": 3, "people": { "Full Name": { "<field>": "yes|no|unknown or the value", "sources": ["https://..."] } }, "top": { "<field>": ... }, "sources": ["every page you read"] }',
@@ -148,6 +149,7 @@ const commands = {
       if (two.apart.length) throw new Error(`The two casts aren't the same people: ${two.apart.join(", ")}. Settle who's in it, and take it again`);
       for (const b of two.named) console.log(`  one person: ${b}`);
       if (two.blank.length) console.log(`  left blank: ${two.blank.join("; ")}`);
+      if (two.one.length) console.log(`  only one of them found it, and it's kept: ${two.one.join("; ")}`);
       a = two.cast;
       f.cast = { from: "chat", answer: a, credits: await make().creditsOf(f) };
     } else if (what === "recaps") {
@@ -174,6 +176,13 @@ const commands = {
     }
     if (bad.length || r.problems.some((p) => /has to be settled|hasn't answered|nobody has answered|third reader says/.test(p))) return void (process.exitCode = 1);
     r.file.unknown = [...f.unknown.filter((u) => !/^Episode \d+: /.test(u)), ...r.dropped];
+    // As an import reads it: three answers can still split two ways and one.
+    const { problems } = await server()(path.join(ROOT, "src/lib/server/library/import.ts")).importSeason(r.file, { go: false });
+    if (problems.length) {
+      for (const p of problems) console.log(`  ! ${p}`);
+      console.log("Not in the file yet: send each back to the reader whose own answers don't hold together, and read again");
+      return void (process.exitCode = 1);
+    }
     save(name, r.file);
     console.log(`In the file${r.dropped.length ? `; not known: ${r.dropped.join("; ")}` : ""}`);
   },

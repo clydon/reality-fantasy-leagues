@@ -191,7 +191,7 @@ type CastRow = { name: string; goesBy?: string; photoUrl?: string; photoFrom?: s
  * game, or said of a person, is only what both found: a group, a role, a property, a name they go by, an age. Where they don't agree it's left blank and said (`blank`). A photo or
  * a line about them is either's, the first reader's before the second's.
  */
-export function castOfTwo(a: { castaways?: CastRow[]; sources?: string[] }, b: { castaways?: CastRow[]; sources?: string[] }): { cast: { castaways: CastRow[]; sources: string[] }; apart: string[]; blank: string[]; named: string[] } {
+export function castOfTwo(a: { castaways?: CastRow[]; sources?: string[] }, b: { castaways?: CastRow[]; sources?: string[] }): { cast: { castaways: CastRow[]; sources: string[] }; apart: string[]; blank: string[]; named: string[]; one: string[] } {
   const key = (s: unknown) => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const [xs, ys] = [a.castaways ?? [], b.castaways ?? []];
   // Who's who, by the plainest way first: each way only takes a pair when it's the one it could be.
@@ -214,6 +214,7 @@ export function castOfTwo(a: { castaways?: CastRow[]; sources?: string[] }, b: {
   const apart = [...xs.filter((x) => !pairs.has(x)), ...ys.filter((y) => ![...pairs.values()].includes(y))].map((c) => c.name);
   const blank: string[] = [];
   const named: string[] = [];
+  const one: string[] = [];
   const castaways = xs.flatMap((x) => {
     const y = pairs.get(x);
     if (!y) return [];
@@ -228,6 +229,8 @@ export function castOfTwo(a: { castaways?: CastRow[]; sources?: string[] }, b: {
       [...new Set([...Object.keys(x.properties ?? {}), ...Object.keys(y.properties ?? {})])].filter((k) => k !== "genderFrom").map((k) => [k, both(k, x.properties?.[k], y.properties?.[k], "")])
     );
     if (props.gender) props.genderFrom = "billed";
+    // Where they're from and what they do: kept from whoever found it, and said.
+    for (const k of new Set([...Object.keys(x.bio ?? {}), ...Object.keys(y.bio ?? {})])) if (k !== "age" && !key(x.bio?.[k as "age"]) !== !key(y.bio?.[k as "age"])) one.push(`${name}: ${k}`);
     return [
       {
         ...x,
@@ -242,5 +245,5 @@ export function castOfTwo(a: { castaways?: CastRow[]; sources?: string[] }, b: {
       },
     ];
   });
-  return { cast: { castaways, sources: [...new Set([...(a.sources ?? []), ...(b.sources ?? [])])] }, apart, blank, named };
+  return { cast: { castaways, sources: [...new Set([...(a.sources ?? []), ...(b.sources ?? [])])] }, apart, blank, named, one };
 }

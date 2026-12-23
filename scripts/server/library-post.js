@@ -4,13 +4,27 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
+const http = require("http");
 const [dir, go, back] = process.argv.slice(2);
 const base = process.env.LIBRARY_BASE || "http://127.0.0.1:3000";
 const keep = process.env.LIBRARY_KEEP || "/opt/gys/library";
 
+/** By hand and not fetch, which gives up at five minutes: a season with 400 results takes a minute and a half, a long one several. */
+const send = (body) =>
+  new Promise((done, fail) => {
+    const req = http.request(`${base}/api/library/import`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${process.env.LIBRARY_KEY}` } }, (res) => {
+      let text = "";
+      res.setEncoding("utf8");
+      res.on("data", (d) => (text += d));
+      res.on("end", () => done({ status: res.statusCode, text }));
+    });
+    req.on("error", fail);
+    req.end(JSON.stringify(body));
+  });
+
 async function post(body) {
-  const res = await fetch(`${base}/api/library/import`, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${process.env.LIBRARY_KEY}` }, body: JSON.stringify(body) });
-  const text = await res.text();
+  const res = await send(body);
+  const { text } = res;
   let out;
   try {
     out = JSON.parse(text);

@@ -107,7 +107,8 @@ export async function questions(file: SeasonFile, want: string[] = []): Promise<
     }
     if (wants("cast", !file.cast)) ask.push({ name: "cast", text: asBilled((await castQuestion(laid.seasonId)).prompt) });
     const eps = airedIn(file);
-    if (file.cast && eps.length) {
+    // What scores comes first: it adds moments to the question.
+    if (file.cast && eps.length && (rows[0].up || file.scores || want.includes("episodes"))) {
       out.people = (await db.query("SELECT name FROM season_cast WHERE season_id = $1 ORDER BY sort_order", [laid.seasonId])).rows.map((r) => r.name);
       const lacking = eps.filter((n) => !file.episodes.some((e) => e.n === n && e.readers.length));
       if (lacking.length && wants("episodes", true)) ask.push({ name: "episodes", text: await seasonQuestion(laid, file, lacking) });

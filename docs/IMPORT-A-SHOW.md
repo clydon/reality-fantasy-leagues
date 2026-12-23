@@ -52,11 +52,13 @@ to touch no repository, and to finish with what it was unsure of.
 
 (`<folder>` is the season's own, `~/.gys/library/<name>`: a path is read from where you run the command.)
 
-Add to the cast's readers: "give gender only where the show's own billing states it, and leave it blank otherwise, whatever the question says; photos must be https image
+Take `scores` before anything about an episode: it adds moments to that question.
+
+Add to the cast's readers: "photos must be https image
 addresses you've checked answer with an image, all from one official set if you can, the largest clean portrait, with `photoFrom`: the page each is on."
 
 `take` holds the two casts together. Different people: settle who's in it (a third reader, or the network's own announcement) and take it again. Anything only one of
-them found, a nickname or an age, is left blank and said.
+them found, a nickname or an age, is left blank and said; a hometown or a job only one found is kept, and said.
 
 **Nobody announced yet:** leave the cast out and add a line to `unknown` in `season.json`: `"Who's in it hasn't been announced"`. The season goes in as a game with nobody in it.
 Make the cast later and import the file again: it only adds what's missing.
@@ -79,7 +81,9 @@ It reads both answers as the app would, episode by episode, and holds them toget
   couldn't tell either is taken out and said in `unknown`. Who left has to be settled.
 - **`!` lines** are answers it can't read: a field that isn't one, somebody already gone. Send them back to that reader.
 
-Then `take <name> recaps <folder>/answers/recaps.json`.
+- **"The readers split":** three answers, no two the same. Send it back to the reader whose own answers don't hold together from one episode to the next.
+
+Run `read` only once a reader has finished: it reads whatever is there. Then `take <name> recaps <folder>/answers/recaps.json`.
 
 ## 4. Check it
 

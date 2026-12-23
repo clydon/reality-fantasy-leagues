@@ -151,7 +151,8 @@ async function write(db: PoolClient, file: SeasonFile, r: ImportReport, now: Dat
     added.show = true;
     r.adds.push(`${hit.name}, with its art`);
   }
-  const { rows: shows } = await db.query("SELECT * FROM shows WHERE id = $1 FOR UPDATE", [showId]);
+  // Held to the end, a minute or two on the server: nobody else changes the show meanwhile, and whatever only points at it goes on.
+  const { rows: shows } = await db.query("SELECT * FROM shows WHERE id = $1 FOR NO KEY UPDATE", [showId]);
   const show = shows[0];
   if (show.kind === "sport") throw new Refused([`${hit.name} is a sport: its people and results come from the sports data`]);
   // Its art, where there's none: never over one somebody chose, nor any while it's off.

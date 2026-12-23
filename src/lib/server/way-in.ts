@@ -117,7 +117,8 @@ export const plainShow = (name: string) => name.replace(/\s*\([^)]*\)\s*$/, "").
 /**
  * Every season someone can follow (first run, Add a show): every show's seasons, the curated ones (an admin set them up)
  * and those someone added (step 10: from the TV listings or by name, "Not a game yet" until someone makes them one). On
- * now or coming up first, then the rest newest first. The curated ones on now, starting soon or just over are on a shelf (lib/shelf.ts).
+ * now or coming up first, then the rest newest first. Every one that's a game and is on
+ * now, starting soon or just over is on a shelf (lib/shelf.ts), whoever added it: a curated show, or one the TV listings know.
  */
 /** When its last episode aired, once its schedule says. */
 const endedAt = (schedule: SeasonSchedule | undefined): string | null => {
@@ -155,7 +156,7 @@ export async function catalog(now = new Date()): Promise<CatalogSeason[]> {
       premiere: r.premiere,
       aired: done ? (aired || schedule?.episodeCount || schedule?.episodes.length || null) : aired,
       airsOn: next?.airAt && schedule ? new Date(next.airAt).toLocaleDateString("en-US", { weekday: "short", timeZone: schedule.airTz }) : null,
-      shelf: r.curated && r.ready && r.kind !== "sport" ? shelfOf({ status: r.status, premiere: r.premiere, ended: endedAt(schedule) ?? r.finale }, now.getTime()) : null,
+      shelf: (r.curated || r.tvmaze_id != null) && r.ready && r.kind !== "sport" ? shelfOf({ status: r.status, premiere: r.premiere, ended: endedAt(schedule) ?? r.finale }, now.getTime()) : null,
       ready: r.ready,
       curated: r.curated,
       tvmazeId: r.tvmaze_id ?? null,

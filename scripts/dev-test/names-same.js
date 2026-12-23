@@ -51,7 +51,7 @@ async function side(spec) {
 function strings(x, at = "", out = new Map()) {
   if (typeof x === "string") out.set(at, x);
   else if (Array.isArray(x)) x.forEach((v, i) => strings(v, `${at}[${i}]`, out));
-  else if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) if (k !== "seasonCalled") strings(v, `${at}.${k}`, out);
+  else if (x && typeof x === "object") for (const [k, v] of Object.entries(x)) strings(v, `${at}.${k}`, out);
   return out;
 }
 const TIME = /^\d{4}-\d{2}-\d{2}T/;
@@ -93,6 +93,7 @@ const CODE = /\.(id|kind|key)$/;
       for (const at of new Set([...p1.keys(), ...p2.keys()])) {
         const [m, n] = [p1.get(at), p2.get(at)];
         if (m === n || CODE.test(at) || (TIME.test(m ?? "") && TIME.test(n ?? ""))) continue;
+        if (m === undefined && ((/\.seasonCalled$/.test(at) && n === renamed?.called) || /\.shelf$/.test(at))) continue; // new since the build before: its name, and which shelf
         off++;
         const itsName = renamed && n?.includes(renamed.called) && m?.replace(/\s\d+\b|Season \d+/, "~") !== n;
         const place = `${where} ${at.replace(/\[\d+\]/g, "[]")}`;
