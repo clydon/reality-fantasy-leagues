@@ -24,7 +24,8 @@ import { floor, FLOOR, putEntry, SHEET } from "@/lib/history-entries";
 // The installed app's floor (components/phone-back.tsx) stays under the page: a sheet opening while "Press back again
 // to exit" is up puts the page back above the floor first. scripts/dev-test/check-sheet-back.js checks it in a browser.
 
-type Open = { id: string; close: () => void; leaving: boolean; put: boolean; reput?: boolean };
+/** `close`: what Back does to it (its own arrow, where it has one). `shut`: it goes, its page being left. */
+type Open = { id: string; close: () => void; shut: () => void; leaving: boolean; put: boolean; reput?: boolean };
 
 /** Open sheets, oldest first. */
 const stack: Open[] = [];
@@ -123,7 +124,7 @@ function onPop(e: PopStateEvent) {
       onScreen();
     }
   }
-  for (const s of above.reverse()) s.close();
+  for (const s of above.reverse()) (samePage ? s.close : s.shut)();
   if (pendingPops === 0) flush();
 }
 
@@ -169,8 +170,9 @@ function install() {
     }
     onScreen();
     const gone = stack.splice(stack.indexOf(top)).reverse();
-    // Next pushes from an insertion effect, where React takes no updates.
-    queueMicrotask(() => gone.forEach((s) => s.close()));
+    // Next pushes from an insertion effect, where React takes no updates. (Shut, not its way back: a row in a friend's sheet opened its page with
+    // the couch's sheet, which theirs came from, up over it.)
+    queueMicrotask(() => gone.forEach((s) => s.shut()));
   } as History["pushState"];
   const ourReplace = function (this: History, data: unknown, unused: string, url?: string | URL | null) {
     if (pendingPops > 0) {
@@ -189,7 +191,7 @@ function install() {
       onScreen();
       if (top) {
         const gone = stack.splice(stack.indexOf(top)).reverse();
-        queueMicrotask(() => gone.forEach((s) => s.close()));
+        queueMicrotask(() => gone.forEach((s) => s.shut()));
       }
       return;
     }
@@ -306,6 +308,7 @@ export function useSheetHistory(open: boolean, close: () => void, back?: () => v
           made.reput = true;
           step();
         },
+        shut: () => closeRef.current(),
         leaving: false,
         put: false,
       };

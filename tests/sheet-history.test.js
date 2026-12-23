@@ -106,6 +106,17 @@ test("with one still up under them, neither it nor the new one goes; then Back c
   assert.deepEqual([said, history.at], [["next closed", "under closed"], 0]);
 });
 
+test("a link in a sheet that has a way back goes where it goes, with no sheet up over it", async () => {
+  const { history, said, sheet } = sheets(0);
+  const friend = sheet("friend", true);
+  friend(true);
+  // As Next's router puts the page on.
+  window.history.pushState({ page: "the NFL" }, "", "/league/football/nfl/schedule");
+  await wait(30);
+  assert.deepEqual(said, ["friend closed"], "shut, not gone back from: that opened the couch's sheet on the NFL's page");
+  assert.deepEqual([history.at, history.state], [1, { page: "the NFL" }], "the page has the sheet's entry, so Back is Home");
+});
+
 test("a sheet closed by its own button takes its entry with it: no dead Back", async () => {
   const { history, said, sheet } = sheets(80);
   const one = sheet("one");

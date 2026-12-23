@@ -154,7 +154,7 @@ column in a later release than the one that stops reading it, after a backup. [S
 check-new-shell.js at `[data-poster]`, check-new-hub.js's grow part (`[data-grow]`) and "five episodes", check-new-couches.js at
 `[data-foot-join]` and its two Recent changes lines; and, the same lines failing on the commit this round began from (43f750d68):
 check-new-draft.js (Backstage's Start the draft jobs), check-new-backstage.js (the quick job, Games you run), check-new-plans.js (six),
-check-sports-couch.js (six), check-episode-lock.js (Include Episode 6), check-face-first-paint.js (its game page, six), check-sheet-back.js (one), check-drill-doors.js (seven doors on the game page and an episode); redesign-map-walk.js's route u and story-settings.js still tap the gear. Most are a selector
+check-sports-couch.js (six), check-episode-lock.js (Include Episode 6), check-face-first-paint.js (its game page, six), check-drill-doors.js (seven doors on the game page and an episode); redesign-map-walk.js's route u and story-settings.js still tap the gear. Most are a selector
 gone from the app; none has been looked into. With 665. [S each · tooling]
 
 **688. Undo after Archive all is slow on a couch with dozens of games** (2026-12-23). Looked into: it brings every one back. It does them one at a time, each
@@ -5212,7 +5212,8 @@ One line each: the number, done or dropped, and the commit or the reason.
 - **676** done (2026-12-22, lane 6 part 64; numbered 653 on redesign-sports, where every stat's build had it on the live line, and 673 for an afternoon on release-5): someone behind live on their own clock is never told more than they've reached, on any
   read of their games. Release 2.2 had the half for picks games (`behindSeasons`, `waitsBefore`); release 5 keeps the lane's whole one (places.ts `momentsIn`, season-games.ts `behindMark`) everywhere 2.2 guarded.
 - **820** done (2026-12-23, found on a friend's sheet): on a phone slow with its history, a sheet opened from another shut again, or went back to the first: the first one's own
-  `history.back()` landed after the next was up, and took down with it a sheet that was only waiting for that to put its entry on. It stays now
-  (src/new/ui/sheet-history.ts onPop; tests/sheet-history.test.js, check-sheet-back.js --only=friend).
+  `history.back()` landed after the next was up, and took down with it a sheet that was only waiting for that to put its entry on. It stays now.
+  And a row in that sheet opened its page with the couch's sheet up over it (its own way back was taken as the page was left): it's only shut now
+  (src/new/ui/sheet-history.ts onPop and `shut`; tests/sheet-history.test.js, check-sheet-back.js, whose old parts are today's again).
 - **690, 606, 691** done (2026-12-23, branch watch-along-build): the watch along's talk, all six slices (docs/PLAN-watch-along-talk.md). At All a thread's early part is counted whole
   and opened a read at a time; a comment's stars and tildes are taken out where it's drawn.
