@@ -4,8 +4,6 @@
 // truth generated from it.
 import type { FormatData, SeasonChange } from "./formats/index";
 import type { ArtStyle } from "@/lib/show-art-style";
-// Season rule changes as the admin API returns them (db/season-rule-changes.js).
-export type { SeasonRuleChange, SeasonRuleChangeStatus, SeasonRuleChangeWithReview } from "@db/season-rule-changes";
 import type { Proposal, Review, ReviewNote } from "./formats/proposal";
 
 export interface Player {
@@ -99,29 +97,6 @@ export interface Bet {
   ai?: { answer: string | null; right: string[]; evidence: string | null; confidence: "high" | "medium" | "low"; settled: boolean; at: string };
   /** Who marked it last: "ai", or the seat of the person who marked it by hand (BetLogic.setPredictionCorrect's `by`). */
   settledBy?: string;
-}
-
-// GET .../bets/:id/suggested-answer (db/embeddings.js's suggestAnswer) -- a semantic-search grading
-// aid for a bet's free-text question. Never a fabricated guess: 'answer' is the closest matching
-// research chunk's text verbatim, or null when nothing cleared the confidence floor (see `status`).
-export interface SuggestedBetAnswer {
-  status: "no-research" | "unconfident" | "ok";
-  answer: string | null;
-  confidence: "high" | "medium" | "low" | null;
-  castawayName: string | null;
-  similarity: number | null;
-  /**
-   * Where it came from. "research": the episode's research settled this bet directly (BetAnswer) --
-   * with which guesses are right. "search": the closest research note, found by semantic search, for
-   * a bet the research wasn't asked about.
-   */
-  source?: "research" | "search";
-  /** research only: the guesses the research judged right (exact guess text). */
-  correctGuesses?: string[];
-  evidence?: string | null;
-  sources?: string[];
-  /** search only: true when the bet was made after its episode was researched -- re-run to settle it. */
-  askedAfterResearch?: boolean;
 }
 
 /**
@@ -693,20 +668,6 @@ export interface LeagueRuleset {
   updatedAt: string;
 }
 
-/** A row of GET /api/leagues/:leagueId/ruleset/shared. */
-export interface SharedLeagueRuleset extends LeagueRuleset {
-  leagueName: string;
-}
-
-// One person in a catalogued season's admin-reviewed cast (db/migrations/0011). Season data, not
-// league data: approving it is what creates castaways in every league tracking that season.
-export interface SeasonCastMember {
-  id: string;
-  name: string;
-  tribeName: string | null;
-  photoUrl: string | null;
-}
-
 /** Token counts as the Anthropic API reports them, plus web searches for research. */
 export interface ModelUsage {
   input_tokens: number;
@@ -910,41 +871,6 @@ export interface DecisionStageResult {
   unmatched?: string[];
   dropped?: { name: string; episode: number; why: string }[];
   dry?: boolean;
-}
-
-export type DecisionStatus = "pending" | "accepted" | "rejected";
-
-export interface SeasonDecision {
-  id: string;
-  episode_number: number;
-  post_merge: boolean;
-  kind: "elimination" | "event" | "exiled" | "role" | "group" | "noexit" | "prop" | "holding";
-  castaway_name: string;
-  /**
-   * The exit method for an elimination; the role value ("Traitor") for a role; the new tribe/team's
-   * name for a group change ("" = no group now).
-   */
-  method: string;
-  event_type: string;
-  /** A finalist elimination's jury votes received (0036), when research found them. */
-  jury_votes?: number | null;
-  /** An event's count (0106), when research reported one: 3 home runs. Postgres NUMERIC, so text. */
-  units?: string | null;
-  confidence: "high" | "medium" | "low";
-  from_wiki: boolean;
-  from_research: boolean;
-  sources: string[];
-  status: DecisionStatus;
-  /** What was actually committed when an admin corrected it before accepting. */
-  applied: { castawayName?: string; method?: string; eventType?: string } | null;
-  decided_at: string | null;
-  /** Display name of whoever decided it. */
-  decided_by_name: string | null;
-  created_at: string;
-  /** How many leagues this accepted decision has been applied to so far. */
-  applied_leagues: number;
-  /** League-decided seasons only (curator mode): the leagues that already have this result. */
-  in_leagues?: string[];
 }
 
 /** One league's result from applying the season's accepted decisions. */
@@ -1337,18 +1263,6 @@ export interface Notif {
   tab: string;
   kind?: "bet-guess";
   betId?: string;
-}
-
-export interface Report {
-  id: string;
-  user_id: string;
-  username: string;
-  league_id: string | null;
-  league_name: string | null;
-  type: "issue" | "feature";
-  message: string;
-  route: string | null;
-  created_at: string;
 }
 
 export interface ChatReaction {

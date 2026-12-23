@@ -221,7 +221,7 @@ function analyze(changes) {
     }
     if (ENGINE_FILES.test(f)) return is("engine", "the engine's scoring, spec or results", { bases: "every" });
     if (/^(src\/lib\/server\/(waivers\.js|waiver-actor|waiver-pushes)|db\/waivers\.js)/.test(f)) return is("waivers", "waivers' claims, runs or pushes", { screens: screensOfFile(f), bases: ["fantasy", "bestball", "h2h", "guillotine"] });
-    if (/^(src\/lib\/server\/(push-|remind-moves|backstage-remind|notify-prefs)|db\/reminders\.js)/.test(f)) return is("pushes", "what a notification says, or when it's sent", { screens: ["Notifications"] });
+    if (/^(src\/lib\/server\/(push-|remind-moves|notify-prefs)|db\/reminders\.js)/.test(f)) return is("pushes", "what a notification says, or when it's sent", { screens: ["Notifications"] });
     if (/^(src\/lib\/game\/start-gallery\/|src\/new\/couch\/gallery-bold\/|src\/lib\/game\/start-wizard\/|src\/lib\/game\/make-game\.ts)/.test(f)) return is("making", "Start a game", { screens: ["Start a game, Game settings"] });
     if (/^src\/app\/api\/.*route\.ts$/.test(f)) {
       const writes = decls.filter((d) => /^(POST|PUT|PATCH|DELETE)$/.test(d));

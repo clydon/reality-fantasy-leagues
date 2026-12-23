@@ -5,7 +5,7 @@
 // names one in a game's settings (tribes-section.tsx). Migration 0469 holds a copy of this table for the groups made before.
 // CommonJS, as fnv.js: state-logic.js requires it.
 
-/** Each colour word and the colour it draws: the named colour, toned to sit with the app's palette on the dark and light themes. */
+/** Each colour word and the colour it draws: the named colour, toned to sit with the app's palette. */
 const COLOUR_WORDS = [
   ["red", "#d4483f"], ["crimson", "#c23a48"], ["scarlet", "#d4403a"], ["maroon", "#8a3040"],
   ["orange", "#e0803a"], ["yellow", "#e3c13b"], ["gold", "#d1a33a"], ["golden", "#d1a33a"], ["brown", "#8f6040"],

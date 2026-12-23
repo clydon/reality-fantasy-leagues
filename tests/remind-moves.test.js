@@ -1,8 +1,7 @@
-// The commissioner's Remind everyone (src/lib/server/remind-moves.js, the pure half of backstage-remind.ts): who hears, who's
-// skipped inside the cooldown, and what one person's push says. Run with `npm test`.
+// What a reminder about open moves says (src/lib/server/remind-moves.js: the hourly job's and a friend's Nudge). Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { COOLDOWN, KIND, splitDue, remindMessage, whenText, shortEp } = require("../src/lib/server/remind-moves.js");
+const { remindMessage, whenText, shortEp } = require("../src/lib/server/remind-moves.js");
 
 test("shortEp: a show's Ep, a sport's Wk or G, an unknown word as it is", () => {
   assert.deepEqual([shortEp(null), shortEp("Week"), shortEp("game"), shortEp("Leg")], ["Ep", "Wk", "G", "Leg"]);
@@ -12,21 +11,6 @@ const SEASON = { id: "s51", label: "Survivor 51" };
 const NOW = new Date("2026-11-04T20:00:00Z");
 const lineup = { leagueId: "L1", leagueName: "Lineup League", text: "Set your episode 6 lineup (1 empty slot)", href: "/lineup", episode: 6 };
 const pick = { leagueId: "L2", leagueName: "Pool", text: "Make your episode 6 pick", href: "/pick", episode: 6 };
-
-test("the cooldown is a few hours and the log's kind is its own", () => {
-  assert.equal(COOLDOWN, 4 * 3600 * 1000);
-  assert.equal(KIND, "manual");
-});
-
-test("who hears: anyone with a move open, except the one tapping and anyone reminded from here lately", () => {
-  const moves = new Map([
-    ["alex", [lineup]], // tapping
-    ["riley", [lineup, pick]],
-    ["jordan", []], // nothing open
-    ["sam", [pick]], // heard an hour ago
-  ]);
-  assert.deepEqual(splitDue(moves, new Set(["sam"]), "alex"), { due: ["riley"], skipped: ["sam"] });
-});
 
 test("one push per person: the news first (when the episode's moves lock), the season, the games named when there's more than one", () => {
   const next = { number: 6, airAt: new Date(NOW.getTime() + 3 * 3600 * 1000).toISOString() };

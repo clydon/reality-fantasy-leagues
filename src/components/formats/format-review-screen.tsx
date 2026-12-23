@@ -6,7 +6,6 @@ import { api, ApiError } from "@/lib/api";
 import type { Proposal, StoredFormat } from "@/lib/game/types";
 import { reviewProposal, camelId } from "@/lib/game/formats/proposal.js";
 import { BUILT_INS } from "@/lib/game/formats/rules.js";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -17,7 +16,7 @@ import { confirm } from "@/lib/confirm-store";
 import { ActButton, Notice, Rows, Section, Segmented, StickyBar, count } from "@/components/ui/act-ui";
 import { cn } from "cn";
 
-// The row pieces (RuleLine, Notes, TierChip, CategorySelect, ...) are exported for the season "check
+// The row pieces (RuleLine, Notes, CategorySelect, ...) are exported for the season "check
 // for rule changes" review (season-rule-check.tsx), which edits the same kinds of rows.
 //
 // Step 3's review screen (docs/PLAN-stage-3-format-proposals.md): everything is built from
@@ -563,25 +562,6 @@ function RuleFields({
         );
       })}
     </div>
-  );
-}
-
-export function TierChip({ tier }: { tier: "A" | "B" | "C" | null }) {
-  if (!tier) return null;
-  return (
-    <Badge
-      variant="outline"
-      className={cn("h-4 text-[11px]", tier === "C" && "border-accent-2/60 text-accent-2")}
-      title={
-        tier === "A"
-          ? "Stated plainly every episode"
-          : tier === "B"
-            ? "Worked out from other answers"
-            : "Reported often but not always, or only in some seasons"
-      }
-    >
-      {tier}
-    </Badge>
   );
 }
 

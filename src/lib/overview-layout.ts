@@ -110,25 +110,3 @@ export function isOverviewSectionEligible(id: OverviewSectionId, state: LeagueSt
       return true;
   }
 }
-
-// The same rules as isOverviewSectionEligible, answered for a league TYPE rather than one league --
-// for Admin's layout editor, which has no league in hand. The before-the-draft sections are offered
-// to the roster types; Eliminator Pool has no draft.
-export function isOverviewSectionForType(id: OverviewSectionId, typeId: OverviewLeagueTypeId): boolean {
-  const activeRoster = typeId === "active-roster";
-  const picks = typeId === "pickem";
-  switch (id) {
-    case "draftOrder":
-    case "board":
-      return !picks;
-    case "pickGrid":
-      return picks;
-    case "lineupGrid":
-    case "yourLine":
-      return activeRoster;
-    case "yourTeam":
-      return !activeRoster && !picks;
-    default:
-      return true;
-  }
-}

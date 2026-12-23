@@ -61,7 +61,7 @@ Cells show Unreviewed, Partial, Verified, Failing, Blocked, Stale or Engine-gate
 
 Thirty stress profiles include long labels, empty/one/many/maximum quantities, hidden opponents, insufficient choices, lifecycle transitions, own-pace/live-only timing, partial/corrected results, ties, missing data, dense grids, allocation, stage changes, keyboard, large text and reduced motion. Arrays in a recipe create independent subcases; themes and viewports also remain independent.
 
-This deliberately conservative plan initially expands to 1,784 cells and 492,392 units. That is a coverage backlog, not a request for half a million manual screenshots. Build parameterized fixtures and batch checks; one recorded case can support multiple capabilities it actually exercises. Refine overly broad applicability in `contracts.cjs` with a documented engine/UI reason. Never reduce scope merely to obtain a green score.
+This deliberately conservative plan initially expands to 1,784 cells and 492,392 units (half as many units since light mode went, 2026-12-23: one theme). That is a coverage backlog, not a request for half a million manual screenshots. Build parameterized fixtures and batch checks; one recorded case can support multiple capabilities it actually exercises. Refine overly broad applicability in `contracts.cjs` with a documented engine/UI reason. Never reduce scope merely to obtain a green score.
 
 ## Recommended design workflow
 

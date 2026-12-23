@@ -4,7 +4,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { Check, ChevronUp, X } from "lucide-react";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { ThreadInUse, useRedditPick } from "../data";
-import { inkOf } from "../games";
 import { pieces, type NameCover } from "./name-cover";
 import { Avatar, usePersonColour } from "./bars";
 import { useSheetHistory } from "./sheet-history";
@@ -403,7 +402,7 @@ export function CouchPlate({ userId, name, when, fresh, children }: { userId: st
     <li data-chat-couch className={`${GRID} ${rise(fresh)}`}>
       <Stamp when={when} />
       <span className="min-w-0 rounded-[4px] bg-card px-2.5 py-1.5">
-        <span className="flex items-center gap-1.5 text-[12.5px] font-bold" style={{ color: inkOf(colour) }}>
+        <span className="flex items-center gap-1.5 text-[12.5px] font-bold" style={{ color: colour }}>
           <Avatar id={userId} name={name} size={20} />
           {name}
         </span>
@@ -443,19 +442,6 @@ export function ChatNote({ when, name, mine, children, ...rest }: { when: string
           <span className="text-muted-foreground"> · {mine ? "you" : name}</span>
         </span>
       </span>
-    </li>
-  );
-}
-
-/** A moment of the night (a result) as a divider across the chat: "15:30 · Eric found a clue". */
-export function ChatDivider({ when, children, ...rest }: { when: string; children: React.ReactNode } & Record<`data-${string}`, string | undefined>) {
-  return (
-    <li {...rest} className="flex items-center gap-2 py-0.5 text-[12px] font-bold text-muted-foreground">
-      <i aria-hidden className="h-px flex-1 bg-border" />
-      <span className="max-w-[80%] truncate">
-        <span className="type-num font-semibold">{when}</span> · {children}
-      </span>
-      <i aria-hidden className="h-px flex-1 bg-border" />
     </li>
   );
 }

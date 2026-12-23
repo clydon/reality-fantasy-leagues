@@ -796,9 +796,6 @@ export function GameButton({ onClick, left, of, bar = false }: { onClick: () => 
   );
 }
 
-/** Undo's toast for a call just made, read by the caller. */
-export const UNDO_WORDS = { made: "Made · the couch hears in 10 s", alone: "Made", carried: "Carried to the next episode · the couch is told" };
-
 /**
  * The couch's calls on an episode you haven't started (Tonight, behind; the journey's "Behind without the live view"): read with no
  * clock (open until you start watching), the ones still waiting on you counted for Tonight's row. `asked`: it has been answered, or won't be.

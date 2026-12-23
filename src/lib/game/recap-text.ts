@@ -54,9 +54,8 @@ export function namesAnyone(text: string, names: string[]): boolean {
 
 /**
  * An episode headline's limit: 45 characters, the one number everything uses (the user, 2026-11-23: "a stated character limit so
- * we aren't struggling with formatting down the line"). The recap search is asked for it (episode-recaps.ts recapPrompt), so is
- * the one-time ask (scripts/headlines-once.js), readHeadlines and the one-time apply drop anything longer, and the database refuses
- * it (season_episodes.headline's check, migration 0456). Last time's caption caps (18 px) hold about 44 characters on the panel's
+ * we aren't struggling with formatting down the line"). The recap search is asked for it (episode-recaps.ts recapPrompt),
+ * readHeadlines drops anything longer, and the database refuses it (season_episodes.headline's check, migration 0456). Last time's caption caps (18 px) hold about 44 characters on the panel's
  * 330 px at a 390 px phone and about 35 on its 260 px at 320, so 45 is one line on an ordinary phone and never more than two (the
  * bolder round's check measured 60 wrapping to two lines at 390: tonight-writeup-bolder.md).
  */

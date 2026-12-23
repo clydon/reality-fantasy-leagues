@@ -514,16 +514,6 @@ export function communityOf(input: Input, bases: Base[], gm: G): Community[] {
   });
 }
 
-// ---------- what everyone does ----------
-
-/** How much a base asks of everyone each week, 0 to 3, for the effort mark. */
-export function effortOf(effort: string): 0 | 1 | 2 | 3 {
-  if (/nothing/i.test(effort)) return 0;
-  if (/once|just watch|change it/i.test(effort)) return 1;
-  if (/^1 (pick|guess)|a card while|a quiz/i.test(effort)) return 2;
-  return 3;
-}
-
 // ---------- a fitted draft's number ----------
 
 const WORD_N: Record<number, string> = { 1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight" };

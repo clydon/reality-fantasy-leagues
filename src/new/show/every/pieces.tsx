@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { ChevronLeft, ChevronRight, type LucideIcon } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { called } from "@/lib/game/cast-name.js";
-import type { Book, Person, Stat } from "@/lib/stats/every";
+import type { Book, Person } from "@/lib/stats/every";
 import type { ShowData } from "../../screens/show-space";
 import { useCameFromAddress, useNav } from "../../nav";
 import { isShowTab, paths } from "../../routes";
@@ -253,5 +253,3 @@ export function useBring(on: boolean) {
   }, [on]);
   return ref;
 }
-
-export const byStat = (ctx: Ctx, key: string | null | undefined): Stat | undefined => (key ? ctx.book.statOf(key) : undefined);

@@ -247,7 +247,7 @@ The user's decision (plan §3.4): no duplicated response layer, so new screens, 
 
 ### The explorer page (2026-11-12)
 
-`http://127.0.0.1:4400/__atlas/explorer` builds the approved bench-v2 design (mock and shots: `tools/gameplay-bench/design/`; the old bench stays at `/__atlas/bench` until the explorer covers its checks). Code: `tools/gameplay-bench/explorer/page/`.
+`http://127.0.0.1:4400/__atlas/explorer` builds the approved bench-v2 design (its mock and shots, `tools/gameplay-bench/design/`, are in git until 2026-12-23; the old bench stays at `/__atlas/bench` until the explorer covers its checks). Code: `tools/gameplay-bench/explorer/page/`.
 
 - **Open…:** a file (definition, saved explorer run, execution or `execute` result, campaign reproducer, which is replayed with its recorded outcomes so its steps can be walked), the built-in three-game example (`GET runtime/example`), or "Start from a recipe" (the old bench).
 - **Who's watching:** people with their marks, Viewing, and "Reveal N", which opens the real reveal as them.

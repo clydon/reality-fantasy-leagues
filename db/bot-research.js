@@ -85,7 +85,7 @@ const CardResearch = require("./card-research.js");
 const CallResearch = require("./call-research.js");
 const BotCalls = require("./bot-calls.js");
 // The schedule's shapes and its cleaning (db/bot-schedule.js): there so a route that only reads the schedule (the hub's trivia
-// key) needn't load research and its embedding model.
+// key) needn't load research.
 const { KINDS, DEFAULT_SCHEDULE, USUAL_KEY, MAX_WAS, SLOT_RE, MAX_RUNS, MAX_AFTER, slotOf, normalizeSchedule, usualSchedule } = require("./bot-schedule.js");
 
 // A tie-break's run rows (kind 'tiebreak', 0116) carry this slot.

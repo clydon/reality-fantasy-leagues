@@ -67,7 +67,6 @@ const ICONS: Record<string, typeof Bell> = {
   couchJoined: Users,
   gameStarted: Users,
   resultsDue: KeyRound,
-  wikiReview: KeyRound,
 };
 
 /** "now", "5m", "3h", "2d", then the date. */

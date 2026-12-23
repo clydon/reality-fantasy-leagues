@@ -50,8 +50,6 @@ const NOTIFICATION_TYPES = [
     sample: { title: "New league member", body: "Alex joined Sample League." } },
   { id: "couchJoined", label: "New on your couch", description: "When someone joins a couch you're on.",
     sample: { title: "kat joined Couch Council", body: "Say hi in the chat." } },
-  { id: "wikiReview", label: "Results ready to review", description: "Commissioners: when new episode results arrive from the wiki.",
-    sample: { title: "Results ready to review", body: "Episode 9 results for Sample League are waiting for you." } },
   // The new design's own (moments.js NEW_ONLY): classic's Account settings doesn't list them.
   { id: "gameStarted", label: "A game started", description: "When someone on your couch starts a game, and when a game of yours is drafted.",
     sample: { title: "alex started a game for Survivor", body: "Weekly Lineup on Survivor 50, from Episode 5. Join from the Games tab." } },

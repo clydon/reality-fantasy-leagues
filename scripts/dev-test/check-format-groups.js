@@ -29,8 +29,6 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const path = require("path");
 const { Pool } = require("pg");
-// No embedding model for a paste here (episode_text_chunks): stubbed before the research module binds it.
-require("../../tests/harness/fake-research-db.js").stubEmbeddings();
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const S = require("../../src/lib/game/state-logic.js");

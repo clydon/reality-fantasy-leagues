@@ -194,6 +194,3 @@ export function Pictogram({ id, className = "size-11" }: { id: string; className
     </svg>
   );
 }
-
-/** Every pictogram's id, for the contact sheet the round's check draws. */
-export const PICTOGRAMS = Object.keys(ART);

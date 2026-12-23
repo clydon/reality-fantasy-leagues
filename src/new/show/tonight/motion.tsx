@@ -209,20 +209,6 @@ export function Roll({ from, to, delay = 0, lh = 1.3 }: { from: number | null; t
   );
 }
 
-/** A value that changes while you look (the countdown's minutes): the new one rolls up over the old. Never on the first paint. */
-export function Ticker({ value, className = "" }: { value: string; className?: string }) {
-  const { look } = useLook();
-  // The value it painted with doesn't roll in; every later one does.
-  const [painted] = useState(value);
-  return (
-    <span className={`relative inline-block overflow-hidden align-bottom ${className}`}>
-      <m.span key={value} className="block" initial={value === painted || look !== "news" ? false : { y: "70%", opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: T.standard, ease: EASE }}>
-        {value}
-      </m.span>
-    </span>
-  );
-}
-
 /**
  * A photo whose colour drains (who left: the weight of a departure, slow and smooth) or blooms (the winner: colour arriving). Two
  * layers, the greyed photo under the full one, and only the top layer's opacity moves. `to` is where the colour settles.

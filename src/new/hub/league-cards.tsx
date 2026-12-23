@@ -315,7 +315,7 @@ export function LeagueCard({ card, preview }: { card: LeagueCardData; preview?: 
       // Its page (docs/PLAN-sports-couch.md B1), on This week.
       onClick={() => nav.push(paths.league(league))}
       aria-label={label}
-      // The band is Night in both themes (its art's own dark), so its focus ring is the band's foreground, inside its edge: an
+      // The band is on its art's own dark, so its focus ring is the band's foreground, inside its edge: an
       // outline, which paints over the art (an inset shadow paints under it: the check found no ring at all).
       className={`nd-press ${frame} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground`}
     >

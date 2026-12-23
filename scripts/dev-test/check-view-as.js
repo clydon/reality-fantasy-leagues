@@ -102,7 +102,7 @@ function check(ok, what, detail = "") {
     check((await get("/api/desk/inbox")).status === 403, "player: the desk's reads refused");
     const pr = await roles();
     check(pr.length === 3 && pr.every((r) => r === "member"), "player: a member in each of his games", JSON.stringify(pr));
-    check((await get(`/api/leagues/${fx.leagues.lineup}/ruleset/shared`)).status === 403, "player: a commissioner's read refused (shared rulesets)");
+    check((await get(`/api/leagues/${fx.leagues.lineup}/episodes/none/research`)).status === 403, "player: a commissioner's read refused (an episode's research)");
     await profile();
     await page.locator('[data-view-as-back="player"]').waitFor({ timeout: 15000 });
     check((await page.locator("[data-admin-row]").count()) === 0, "player: the profile menu has no Admin row");
@@ -121,9 +121,9 @@ function check(ok, what, detail = "") {
     check((await get("/api/me")).body?.user?.isSuperAdmin === false && (await get("/api/desk/inbox")).status === 403, "commissioner: no site admin, the desk refused");
     const cr = await roles();
     check(cr.length === 3 && cr.every((r) => r === "commissioner"), "commissioner: his own role in each game", JSON.stringify(cr));
-    const shared = await get(`/api/leagues/${fx.leagues.lineup}/ruleset/shared`);
-    // Not refused (a 403); it answers 500 for any commissioner on the local DB today (BACKLOG), lens or not.
-    check(shared.status !== 403, "commissioner: a commissioner's read not refused (shared rulesets)", `${shared.status} ${JSON.stringify(shared.body)}`);
+    // Past the door (no such episode, never a 403).
+    const read = await get(`/api/leagues/${fx.leagues.lineup}/episodes/none/research`);
+    check(read.status !== 403, "commissioner: a commissioner's read not refused (an episode's research)", `${read.status} ${JSON.stringify(read.body)}`);
     await profile();
     await page.locator('[data-view-as-back="commissioner"]').waitFor({ timeout: 15000 });
     await page.screenshot({ path: path.join(out, "commissioner-profile.png") });

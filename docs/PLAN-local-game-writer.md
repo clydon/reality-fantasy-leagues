@@ -51,8 +51,9 @@ Each reader returns an order and whether it's sure of it. When it isn't sure, th
 1. **Words.** The menu's own words (names, plain lines, a synonym list), with numbers bound to their controls ("3 each", "2 lives",
    "first to 50"). Runs in the phone and on the server in milliseconds: free, offline, nothing to host.
 2. **Meaning.** The app's own embedding model ranks the menu's entries by what a clause means, so "whoever's castaway lasts longest
-   wins" puts Outlast first. It's already in the deployed functions (`db/embeddings.js`: bge-small-en-v1.5, 8-bit, 34 MB, loads in
-   about 0.3 s, today used for side bets' suggested answers). No new service. The spike showed it shouldn't settle a game by
+   wins" puts Outlast first. It's bge-small-en-v1.5, 8-bit, 34 MB, loads in about 0.3 s (`scripts/dev-test/writer-spike/embed.js`). (It was
+   in the deployed app too, for the old side bets' suggested answers, until 2026-12-23: W2 would bring it back, with the reader or beside
+   our own model.) No new service. The spike showed it shouldn't settle a game by
    itself (below): it narrows the menu for reader 3 and offers "Did you mean" choices.
 3. **Composition.** A small open model (1 to 4 billion parameters) for long requests: several rules in one sentence, conditions
    ("double in the finale"), numbers the first two readers bind to the wrong control. It writes the order, held to the
@@ -142,7 +143,7 @@ Not recommended: free hosted model APIs. They rate-limit, some train on what's s
   from your words" in under a second); unsure goes to today's path. Proof: when sure, right at least 95% of the time on the corpus
   (the spike: 100% on 13 of 39); no edit read wrong. With it, the menu's missing controls (points per moment, automatic moments,
   a cut's episode, a top-N question) and its colliding names.
-- **W2. Reader 2 on the server,** one route using `db/embeddings.js`: "Did you mean" choices when reader 1 isn't sure, and the
+- **W2. Reader 2 on the server,** one route using the spike's `embed.js`: "Did you mean" choices when reader 1 isn't sure, and the
   short list of menu entries reader 3 is given. Never a game by itself.
 - **W3. The training data,** generated from the catalog (orders and edits in the engine's words), plus the one-time paraphrase.
   Proof: every generated pair's order passes our check; the held-out sets aren't in it.

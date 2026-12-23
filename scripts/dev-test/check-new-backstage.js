@@ -310,7 +310,7 @@ function fullAnswer(prompt) {
     const { rows: [lineupRow] } = await pool.query("SELECT state FROM leagues WHERE id = $1", [L.lineup]);
     const pointsBefore = lineupRow.state.settings.defaultBetPoints;
     await as.alex.call("PATCH", `/api/leagues/${L.lineup}/settings`, { field: "defaultBetPoints", value: (pointsBefore || 1) + 2 });
-    await as.alex.call("PUT", `/api/leagues/${L.outlast}/members/${fx.users.riley}/role`, { role: "admin" });
+    await as.alex.call("PUT", `/api/seasons/${sid}/backstage/members/${fx.users.riley}${q}`, { role: "admin", leagueIds: [L.outlast] });
     const ep7 = lineupRow.state.episodes.find((e) => e.number === 7);
     const samSeat = lineupRow.state.players.find((p) => p.name === "sam").id;
     const alexSeat = lineupRow.state.players.find((p) => p.name === "alex").id;

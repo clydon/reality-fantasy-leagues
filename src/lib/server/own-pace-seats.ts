@@ -73,6 +73,3 @@ export async function lateMark(leagueId: string, state: LeagueState, playerId: s
   const w = StateLogic.GhostLogic.lateWindow(state, playerId, await watchMark(leagueId, playerId, db), Date.now());
   return w && w.epId === epId ? w.episode - 1 : null;
 }
-
-/** Whether the mark says they see everything (results as they come in): the switch does nothing for them. */
-export const seesEverything = (mark: number) => mark === EVERYTHING;

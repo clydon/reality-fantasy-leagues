@@ -37,7 +37,7 @@ const sourceUrl = (base, source) => {
   return u.toString();
 };
 
-async function load({ show = "survivor", season = 51, source = null, fill = null, photos = (name) => `/mock/showcase/img/survivor-51/${slug(name)}.jpg` } = {}) {
+async function load({ show = "survivor", season = 51, source = null, fill = null, photos = (name) => `/landing/survivor-51/${slug(name)}.jpg` } = {}) {
   const base = process.env.AUTH_DATABASE_URL || "";
   if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(base)) throw new Error("a local database only");
   const pool = new Pool({ connectionString: sourceUrl(base, source) });

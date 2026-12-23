@@ -257,13 +257,6 @@ function tally(picks: Counted[], seen: Seen[]) {
   return { right, wrong, decided, rate: decided ? Math.round((right / decided) * 100) : null, run, missed };
 }
 
-/** This week's right and picked, as far as you've seen (This week's fold says it). */
-export function useWeekTally(league: string, lnow: LeagueNow | null) {
-  const res = useResults(league, lnow);
-  const key = weekOf(new Date().toISOString(), lnow).key;
-  return tally(res.counted.filter((c) => c.week.key === key), []);
-}
-
 /** What an answer named, in words: a side's name, "Over 47.5", a person's name. */
 export function answerWords(p: SportPick, sides: Map<string, Side>): string {
   if (p.mine == null) return "No pick";

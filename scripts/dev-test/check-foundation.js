@@ -97,7 +97,7 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-fo
     assert.equal((await as.alex.call("PUT", `/api/me/follows/${f.traitorsSeasonId}`, { seenThrough: "3" })).status, 400);
     assert.equal((await as.alex.call("PUT", `/api/me/follows/${f.traitorsSeasonId}`, {})).status, 400, "nothing to change");
     r = ok(await as.alex.call("PUT", `/api/me/follows/${f.traitorsSeasonId}`, { seenThrough: 3, private: true }), "follow");
-    assert.deepEqual(r, { seenThrough: 3, following: true, private: true });
+    assert.deepEqual([r.seenThrough, r.following, r.private], [3, true, true]);
     const rileysView = ok(await as.riley.call("GET", `/api/seasons/${f.traitorsSeasonId}/space?couch=${f.couchId}`), "riley's view");
     assert.equal(rileysView.people.find((p) => p.userId === f.users.alex).watching, false, "alex watches it privately");
     r = ok(await as.alex.call("PUT", `/api/me/follows/${f.traitorsSeasonId}`, { seenThrough: 1, private: false }), "back a step");
@@ -111,15 +111,15 @@ if (!/@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(DB)) throw new Error("check-fo
 
     // Roles: riley is a Game admin in the lineup league: a member as far as classic goes.
     assert.equal((await as.riley.call("POST", `/api/leagues/${f.leagues.lineup}/reveal-next`)).status, 403, "a Game admin isn't a commissioner in classic");
-    const role = (who, leagueId, target, value) => as[who].call("PUT", `/api/leagues/${leagueId}/members/${f.users[target]}/role`, { role: value });
+    const role = (who, leagueId, target, value) => as[who].call("PUT", `/api/seasons/${f.seasonId}/backstage/members/${f.users[target]}?couch=${f.couchId}`, { role: value, leagueIds: [leagueId] });
     r = await role("alex", f.leagues.pool, "alex", "member");
     assert.equal(r.status, 409, "the last Commissioner can't step down");
     assert.match(r.body.error, /Every game needs a Commissioner/);
     assert.equal((await role("sam", f.leagues.pool, "sam", "commissioner")).status, 403, "only a Commissioner changes roles");
     assert.equal((await role("alex", f.leagues.pool, "riley", "owner")).status, 400);
-    assert.equal(ok(await role("alex", f.leagues.pool, "riley", "commissioner"), "share it").role, "commissioner");
-    assert.equal(ok(await role("alex", f.leagues.pool, "alex", "admin"), "step down").role, "admin", "with another Commissioner, alex can step down");
-    assert.equal((await role("alex", f.leagues.pool, "riley", "member")).status, 403, "and is no longer a Commissioner there");
+    assert.equal(ok(await role("alex", f.leagues.pool, "riley", "commissioner"), "share it").games, 1);
+    assert.equal(ok(await role("alex", f.leagues.pool, "alex", "admin"), "step down").games, 1, "with another Commissioner, alex can step down");
+    assert.equal(ok(await role("alex", f.leagues.pool, "riley", "member"), "no longer a Commissioner there").games, 0, "and changes nobody's role in that game any more");
     ok(await role("riley", f.leagues.pool, "alex", "commissioner"), "hand it back");
 
     // Classic keeps couches in step. Make a league: a couch of its own, alex the owner.

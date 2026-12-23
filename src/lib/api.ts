@@ -1,4 +1,4 @@
-import type { LeagueState, Membership, ChatMessage, ChatRead, LeagueInvite, MyInvite, CatalogShow, SuggestedBetAnswer, StoredFormat, Proposal, EpisodeResearchPanel, ResearchApplySummary, LeagueRuleset, WaiverClaim } from "@/lib/game/types";
+import type { LeagueState, Membership, ChatMessage, ChatRead, LeagueInvite, MyInvite, CatalogShow, StoredFormat, Proposal, EpisodeResearchPanel, ResearchApplySummary, LeagueRuleset, WaiverClaim } from "@/lib/game/types";
 import type { FormatData } from "@/lib/game/formats/index";
 import type { ArtStyle } from "@/lib/show-art-style";
 import type { DemoSeasonData } from "@/lib/game/demo-season-builder";
@@ -47,35 +47,6 @@ async function localFetch<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(res.status, body.error || `Request failed (${res.status})`);
   }
   return res.json();
-}
-
-/** One bot research attempt (db/migrations/0065). ok is null while it runs. */
-export interface BotResearchRun {
-  id: string;
-  episode: number;
-  slot: string;
-  kind: "quick" | "full" | "schedule" | "trivia" | "bingo" | "facts" | "tiebreak" | "rulebook";
-  startedAt: string;
-  finishedAt: string | null;
-  ok: boolean | null;
-  message: string | null;
-  result: {
-    left?: { name: string; how: string | null; matched: boolean }[];
-    headline?: string | null;
-    sources?: string[];
-    inserted?: number;
-    merged?: boolean;
-    /** Trivia (db/trivia-research.js): every question written, live or dropped by the check, and those the parse dropped. */
-    questions?: { episode: number; question: string; options: string[]; answer: string; source: string; status: "live" | "dropped"; note: string | null }[];
-    dropped?: { index: number; why: string; question: string | null }[];
-    /** Bingo (db/bingo-research.js): every square written, live or dropped (the parse's or the check's) with why; for the season's own bank. */
-    squares?: { label: string; likelihood: "likely" | "maybe" | "longshot"; status: "live" | "dropped"; note: string | null }[];
-    forSeason?: boolean;
-    live?: number;
-    /** A scheduled run that found the squares written already, and left them. */
-    kept?: boolean;
-  } | null;
-  seconds: number | null;
 }
 
 export interface MeResponse {
@@ -127,9 +98,6 @@ export const api = {
   // begun on the desk in that person's History and answers where to go back to (their desk page, or null for the front
   // door; docs/PLAN-desk-parity.md part 1b).
   stopImpersonating: () => localFetch<{ back: string | null }>("/api/desk/acting", { method: "DELETE" }),
-  // Settings › Test couch's switches: Act as them on the desk's route, logged in their History, its return going home.
-  actAsTestPlayer: (userId: string) =>
-    localFetch<{ go: string }>(`/api/desk/people/${encodeURIComponent(userId)}/act`, { method: "POST", body: JSON.stringify({ from: "test-couch" }) }),
   leagueState: (leagueId: string) =>
     localFetch<LeagueStateResponse>(`/api/leagues/${leagueId}/state`),
   // Linked leagues (league-groups.ts): one shared chat and reveal for the same friends' leagues.
@@ -223,10 +191,6 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ value }),
     }),
-  // Semantic-search grading aid (db/embeddings.js). Fetched on demand -- see the route's own comment
-  // on why this isn't joined into every episode-card render.
-  suggestBetAnswer: (leagueId: string, epId: string, betId: string) =>
-    localFetch<SuggestedBetAnswer>(`/api/leagues/${leagueId}/episodes/${epId}/bets/${betId}/suggested-answer`),
 
   // Scoreboard "why it mattered" lines: everyone's saved line, plus (commissioner only) the one prompt
   // that writes them all. Saving is commissioner-only: { playerId: text }, empty text clears a line.
@@ -244,8 +208,6 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ playerId, castawayId }),
     }),
-  removePickEmPick: (leagueId: string, epId: string, playerId: string) =>
-    localFetch<LeagueState>(`/api/leagues/${leagueId}/episodes/${epId}/picks/${playerId}`, { method: "DELETE" }),
 
   // Active Roster only: per-episode lineups, the commissioner lineup lock, and the scoring-event log.
   setActiveRosterLineup: (leagueId: string, epId: string, playerId: string, castawayIds: string[]) =>
@@ -294,13 +256,6 @@ export const api = {
   myBlindPicks: (leagueId: string, playerId: string) =>
     localFetch<{ castawayIds: string[] | null }>(`/api/leagues/${leagueId}/draft/blind/lock/${playerId}`),
 
-  // `number` opens one specific episode (catch-up mode's "Open episode N"); omitted, it appends the
-  // next one, which is what the Episodes tab's own button does.
-  addEpisode: (leagueId: string, number?: number) =>
-    localFetch<LeagueState>(`/api/leagues/${leagueId}/episodes`, {
-      method: "POST",
-      body: JSON.stringify(number ? { number } : {}),
-    }),
   removeEpisode: (leagueId: string, epId: string) =>
     localFetch<LeagueState>(`/api/leagues/${leagueId}/episodes/${epId}`, { method: "DELETE" }),
   updateEpisode: (leagueId: string, epId: string, field: string, value: unknown) =>
@@ -559,13 +514,8 @@ export const api = {
     localFetch<{ prompt: string }>(
       `/api/formats/prompt?${new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]).toString()}`
     ),
-  // A prompt parked at /b/<code> for the "Open in ChatGPT/Claude/..." links (components/ask-ai.tsx),
-  // and (admin) who has read it.
+  // A prompt parked at /b/<code> for the "Open in ChatGPT" link (components/ask-ai.tsx).
   createBrief: (text: string) => localFetch<{ code: string }>("/api/briefs", { method: "POST", body: JSON.stringify({ text }) }),
-  briefFetches: (code: string) =>
-    localFetch<{ fetches: { reader: string; userAgent: string | null; via: "page" | "action"; at: string }[] }>(
-      `/api/briefs/${encodeURIComponent(code)}/fetches`
-    ),
   // The ask-AI bot (lib/server/ask-bot.ts), for admins and commissioners: whether this user may use it
   // and it's up, and running a prompt through it.
   askAiStatus: () => localFetch<{ allowed: boolean; available: boolean; busy: boolean }>("/api/ask-ai"),
@@ -584,7 +534,6 @@ export const api = {
       `/api/formats/${encodeURIComponent(id)}/create-show`,
       { method: "POST", body: JSON.stringify(body) }
     ),
-  deleteFormat: (id: string) => localFetch<{ ok: true }>(`/api/formats/${encodeURIComponent(id)}`, { method: "DELETE" }),
 
   // Web Push (src/lib/push-client.ts calls these; src/lib/server/push-core.js sends).
   registerPushSubscription: (sub: { endpoint: string; keys: { p256dh: string; auth: string } }) =>

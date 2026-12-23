@@ -339,15 +339,6 @@ export function TeamSeasonSquares({ league, chosen, marks, onEvery }: { league: 
 
 // ---------- a square's setup ----------
 
-/** A setup's title, by what's being made (b-player's PLAYER OVER/UNDER). */
-export function makeTitle(league: string, d: Draft): string {
-  if (d.kind === "winner") return "Pick'em";
-  if (d.kind === "ou") return d.stat === "score" ? `Total ${MG.scoreWord(league)}` : "Player over/under";
-  if (d.kind === "pool") return `${MG.countedOf(league, d.stat)?.label ?? "Stat"} ${d.how === "draft" ? "draft" : "pool"}`;
-  if (d.kind === "most") return `Most ${MG.pluralOf(league, d.stat)}`;
-  return "Call it";
-}
-
 /** A stat's grain for the line's stepper: 5 for yards (and minutes), 1 for counts (the journey's Interaction). */
 const grainOf = (stat: string, line: number) => (/YDS$|YDS\b|^YDS/i.test(stat) || line >= 60 ? 5 : 1);
 

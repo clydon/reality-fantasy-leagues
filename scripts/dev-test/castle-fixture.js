@@ -23,7 +23,7 @@ const SLUG = "zt-castle-game";
 const SHOW = "ZT Castle Game";
 const CAST = ["Ada Moat", "Bea Tower", "Cal Keep", "Dot Gate", "Eli Hall", "Fay Spire"];
 // Stand-in faces (the showcase's, already in the repo), by the cast's made-up names.
-const PHOTOS = ["abbey-benjamin", "abby-lee", "arisa-thomas", "ben-mcdonnell", "clyde-moser", "jay-vinnedge"].map((f) => `/mock/showcase/img/the-traitors-us-5/${f}.jpg`);
+const PHOTOS = ["abbey-benjamin", "abby-lee", "arisa-thomas", "ben-mcdonnell", "clyde-moser", "jay-vinnedge"].map((f) => `/landing/the-traitors-us-5/${f}.jpg`);
 // Who goes in each episode (murdered: the researched rulebook's way out).
 const OUT = { 1: "Ada Moat", 2: "Bea Tower", 3: "Dot Gate", 4: "Cal Keep" };
 const RULEBOOK = require("./researched-traitors.json");

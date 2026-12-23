@@ -53,4 +53,4 @@ The final visual inspection confirms the repaired game-icon sizing, readable por
 
 Use short task-based sessions to test identification of the current episode, action discovery, safe friend-chat selection, optional game entry, stats return and delayed sports viewing. Ask about the emotional response as well as task completion. This is not an accessibility certification, production performance test or measured increase in retention, enjoyment or dopamine.
 
-To reopen: `node scripts/dev-test/serve-captures.js captures/show-soul-2026-11-10 --port=4302`. To capture: `node scripts/dev-test/check-show-soul-mock.js --capture`. To verify the simulated interactions: `node scripts/dev-test/check-show-soul-mock.js`.
+(These scripts are in git until 2026-12-23.) To reopen: `node scripts/dev-test/serve-captures.js captures/show-soul-2026-11-10 --port=4302`. To capture: `node scripts/dev-test/check-show-soul-mock.js --capture`. To verify the simulated interactions: `node scripts/dev-test/check-show-soul-mock.js`.

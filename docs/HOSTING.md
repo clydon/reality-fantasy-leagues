@@ -146,8 +146,8 @@ Checks, both local: `node scripts/dev-test/check-backup-restore.js` (a made-up g
   Paused, every deployment answers 503 until the team upgrades or support lifts it: it doesn't resume by itself, and the free Pro
   trial (14 days, 16 CPU hours, one per account) is no longer offered. Cause, fixes and the hosts compared: Changelog, 2026-12-17.
 - **Vercel Hobby: "Exceeded free resources"**, Functions Storage 14.52 GB of 10 GB (seen 2026-10-24). Cause not
-  looked into; a likely suspect is every retained deployment keeping its function bundles (the embedding
-  model under `.models/` is fetched at build). Check Vercel › Usage and deployment retention.
+  looked into; a likely suspect is every retained deployment keeping its function bundles (with, until 2026-12-23, the
+  embedding model under `.models/`). Check Vercel › Usage and deployment retention.
 - **The Neon password hasn't been rotated** since it was pasted into a chat on 2026-10-18 (a precaution, not a
   known leak; the user deferred it on 2026-10-24). Steps under "Rotating the database password".
 
@@ -626,11 +626,8 @@ the same unofficial host):
   summary call a game, once: Last 4 weeks of the NFL is ~64 calls the first time anyone opens it, Last 30 days of the NBA ~210
   (four runs of 60, the phone asking again meanwhile). Nothing polled.
 
-**Rivalries (docs/PLAN-sports-couch.md C1, 2026-11-22, merged and live 2026-11-23)** ask ESPN nothing new. One read of ours, `GET
-/api/sports/rivalry?couch=&league=` (the couch's rivalry games in the league from ten days back to two weeks on and their picks: two
-small queries, a few rows; never edge-kept, it's the couch's), once when This week opens and after a pick. A pick (`POST`) is one
-answer written, and the first tap on a meeting also starts its game on the team's season (Play the next game's path: the team's
-schedule, cached as it is). A fan's first call sends the other fan one push (the invite kind). No migration.
+**Rivalries (docs/PLAN-sports-couch.md C1)** ask nothing any more: the card and its read (`/api/sports/rivalry`) went on 2026-12-23, unseen
+since the league page's redesign.
 
 **A fan's call and I'm watching (docs/PLAN-sports-couch.md C2, 2026-11-22, merged and live 2026-11-23)** ask ESPN nothing new. `GET
 /api/sports/calls?couch=&league=&teams=` (the couch's call and rivalry games this season and their winner picks: two small queries; the
@@ -1223,6 +1220,13 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-23 (branch `clean-up`, cut from release 5 at 2d4bc28a2, not released; no migration): code nobody uses taken out** ([DEAD-CODE.md](DEAD-CODE.md)). It goes live after release 5, never with it.
+  - **The language model is gone from the server.** After every stored episode it turned the research into vectors for one button of the old design (7 s of the one
+    core the first time, 2 to 3 s after, for nobody). Nothing fetches it at build, nothing traces it into a route, and `episode_text_chunks` gets no new rows (the old ones stay).
+  - **A release is 44.8 MB zipped and 161 MB unpacked** (release 5 as it was built the same way: 97.8 MB and 264 MB): the model 35 MB, its runtime 44, its library 19, and the old `/mock` 4.
+  - Eleven API routes, a push nobody could send (Remind everyone) and `/mock` answer 404 now. No clock, job, table or service is new; nothing polls more.
+  - **Look the day it's released:** every kept card of a game still being played is made again once (the packages and the engine's files are part of what they're kept by):
+    `[cards] warmed after the start` says how many. After the next episode is stored, its research is there and the log says nothing of `embedded`.
 - **2026-12-23 5:03 AM ET, released on the user's standing word (b83480449, gys-b83480449-x64, no migration): release 4.3, the new front page and a new person's first evening, settings behind your picture, and a week's Pick'em that keeps every pick** ([RELEASE-4.3.md](RELEASE-4.3.md)). Live 45 s after the upload began; no errors.
   - **gameyourshow.com signed out** is a page of /play's own folder now (`play/front.html`, handed out by Caddy's files or the app): 92 KB, loaded in 0.3 to 0.4 s from outside, asking our server for itself and nothing else. To put the old one back in a second: `. scripts/server/target.sh; gys_ssh 'sudo mv /opt/gys/current/play/front.html /opt/gys/current/play/front.off'`.
   - **The build fetches three cast photos** from TMDB, since the repo is public; it says so if it couldn't.

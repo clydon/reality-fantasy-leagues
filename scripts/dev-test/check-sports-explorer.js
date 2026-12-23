@@ -791,18 +791,15 @@ const CASES = {
     const fs = require('fs'), dirs = [['src/app/api/seasons/[seasonId]', '/api/seasons/[seasonId]'], ['src/app/api/leagues/[leagueId]', '/api/leagues/[leagueId]']];
     const walk = (dir, base) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(d => d.isDirectory() ? walk(path.join(dir, d.name), base + '/' + d.name) : d.name === 'route.ts' && /export const GET/.test(fs.readFileSync(path.join(dir, d.name), 'utf8')) ? [base] : []);
     const routes = [...dirs.flatMap(([dir, base]) => walk(path.join(root, dir), base)), '/api/me/home'];
-    // Known (BACKLOG 73): a classic route nothing links to, failing for every league, a show's too.
-    const KNOWN = new Set(['/api/leagues/[leagueId]/ruleset/shared']);
     const s = R.open(proof({ league: 'football/nfl', game: 'short', timing: 'live-only', hides: ['bo'] }));
     try {
       await withRows(s, async ({ ids, as }) => {
         const season = ids.seasons.sport.id, league = ids.leagues.g;
         const fill = r => r.replace('[seasonId]', season).replace('[leagueId]', league).replace(/\[\[?\.\.\.[a-zA-Z]+\]\]?/, '').replace(/\[[a-zA-Z]+\]/g, '1');
         for (const who of ['ann', 'bo']) {
-          const broken = [], known = [];
-          for (const r of routes) { const x = await as(who, 'GET', fill(r) + '?couch=' + ids.couchId + '&league=' + league + '&name=Avery%20Alvarez'); if (x.status >= 500) (KNOWN.has(r) ? known : broken).push(r + ' ' + x.status); }
+          const broken = [];
+          for (const r of routes) { const x = await as(who, 'GET', fill(r) + '?couch=' + ids.couchId + '&league=' + league + '&name=Avery%20Alvarez'); if (x.status >= 500) broken.push(r + ' ' + x.status); }
           check((who === 'ann' ? 'Ann, told everything' : 'Bo, with "Sports scores too" on') + ': none of the ' + routes.length + ' season and league read routes answers with a server error', !broken.length, broken);
-          if (known.length && who === 'ann') note('still failing, known (BACKLOG 73): ' + known.join(', '));
         }
       });
     } finally { s.dispose(); }

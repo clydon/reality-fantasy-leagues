@@ -2,7 +2,7 @@
 // 243): an empty slot filled from the bench, and when a moment the show adds mid-season counts. Start a game says a running game's
 // words (the waiver feels as Relaxed · Standard · Strict), no longer offers Lineups hidden (the app hides others' lineups until the
 // lock whatever it says), and its Waivers can be turned on from off (it set a window "every 1 episode", which the schema refuses, and
-// showed the schema's rule as the reason). The screens are in scripts/dev-test/story-settings.js `--only=^r4-`. Run with `npm test`.
+// showed the schema's rule as the reason). Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");

@@ -1393,32 +1393,6 @@ export function SideSwitch({ subs, hidden, onToggle }: { subs: string[]; hidden:
   );
 }
 
-export function SwearSwitch() {
-  const p = useProfile().data;
-  const after = useAfterProfile();
-  const [busy, setBusy] = useState(false);
-  if (!p) return null;
-  const shown = p.redditSwearing;
-  return (
-    <button
-      type="button"
-      data-reddit-swearing={shown ? "shown" : "hidden"}
-      disabled={busy}
-      onClick={async () => {
-        setBusy(true);
-        try {
-          await after(await profileApi.save({ redditSwearing: !shown }));
-        } finally {
-          setBusy(false);
-        }
-      }}
-      className="flex h-11 items-center gap-1 self-start text-detail text-muted-foreground"
-    >
-      Swearing {shown ? "shown" : "hidden"} · <span className="font-semibold text-foreground underline underline-offset-[3px]">{shown ? "Hide it" : "Show it"}</span>
-    </button>
-  );
-}
-
 /** What paces Reddit's comments in: the pool, your moment, what's been said. How many come is the phone's Reddit pace
  *  (useRedditPace: every comment, or the top few of each minute). */
 type RedditPace = {

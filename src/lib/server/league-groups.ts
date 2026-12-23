@@ -16,13 +16,6 @@ export async function groupLeagueIds(leagueId: string): Promise<string[]> {
   return rows.map((r) => r.id as string);
 }
 
-/** Everyone in any linked league (the shared chat's audience), optionally minus one. */
-export async function groupMemberUserIds(leagueId: string, except?: string | null): Promise<string[]> {
-  const ids = await groupLeagueIds(leagueId);
-  const { rows } = await pool.query("SELECT DISTINCT user_id FROM league_memberships WHERE league_id = ANY($1::uuid[])", [ids]);
-  return rows.map((r) => r.user_id as string).filter((id) => id !== except);
-}
-
 /**
  * Why two leagues can't share a chat and a reveal, or null if they can: they must be on the same
  * show and season, and reveal in step -- both live, or both catching up at the same episode.

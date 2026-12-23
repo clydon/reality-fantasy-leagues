@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Check, X } from "lucide-react";
 import type { AskedNight } from "@/lib/game/asked-nights";
-import type { PicPerson, PicSeat, PicWeek, Picture, PictureOf, Weekly } from "@/lib/game/card-picture";
+import type { PicPerson, PicSeat, PicWeek, PictureOf, Weekly } from "@/lib/game/card-picture";
 import { timesWords } from "@/lib/game/game-plays";
 import type { GameView } from "@/lib/game/game-view";
 import { roundName } from "@/lib/game/playoff-runs";
@@ -657,4 +657,3 @@ export function Reversed({ p, g, i }: Drawn<PictureOf<"team">>) {
     </div>
   );
 }
-export type WeeklyPicture = Extract<Picture, Weekly>;

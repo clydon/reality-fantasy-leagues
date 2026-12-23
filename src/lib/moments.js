@@ -49,9 +49,9 @@ const MOMENTS = [
   { id: "chat", title: "Couch chat", line: "Every message, skip possible spoilers, or never", types: ["chat"], perShow: true },
 ];
 
-/** Types no moment covers any more, and that are never sent: Backstage's results to fill in, and wiki results to review (C4). */
+/** Types no moment covers any more, and that are never sent: Backstage's results to fill in (C4). */
 // newBet: side bets were dropped (BACKLOG 607, the user 2026-12-20), so nobody posts one and nothing sends it; the bell keeps old ones.
-const RETIRED = new Set(["resultsDue", "wikiReview", "newBet"]);
+const RETIRED = new Set(["resultsDue", "newBet"]);
 
 /** Couch chat's three choices. */
 const CHAT_CHOICES = [

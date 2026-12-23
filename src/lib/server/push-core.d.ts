@@ -16,7 +16,6 @@ export type NotificationType =
   | "invite"
   | "memberJoined"
   | "couchJoined"
-  | "wikiReview"
   | "gameStarted"
   | "planned"
   | "planOff"

@@ -11,7 +11,7 @@ import { FEELS, FEEL_LABEL, swapsLabel, type shapeBullets } from "./waivers-word
 // Suggested card with its Casual · Balanced · Competitive switch. League Settings › Waivers, the Open a
 // waiver window sheet and the create wizard all use these.
 
-/** A row of equal segments; the chosen one is You-filled (bone in Night, ink in Studio). */
+/** A row of equal segments; the chosen one is You-filled (bone). */
 export function Segmented<T extends string>({
   options,
   value,

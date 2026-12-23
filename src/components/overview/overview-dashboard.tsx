@@ -70,9 +70,9 @@ function groupSections(sections: OverviewSectionId[], state: LeagueState): Overv
 // Direct port of renderOverview() (public/app.js): Notifications banner, Side Bets section, the
 // dash-grid of cards, and the post-draft Board grid -- now driven by an ordered, hide-able section
 // list (src/lib/overview-layout.ts) rather than a fixed sequence. The order/hidden set itself is an
-// APP-WIDE setting (useOverviewLayout, db/migrations/0027_app_settings.sql): a super admin's edits
-// in overview-customize-panel.tsx apply to every user's Overview, in every league and in demo mode
-// alike, not just their own browser -- see that hook's comment.
+// APP-WIDE setting (useOverviewLayout, db/migrations/0027_app_settings.sql): what a super admin
+// saved applies to every user's Overview, in every league and in demo mode alike, not just their
+// own browser -- see that hook's comment.
 //
 // Notifications is populated by use-league-poll.ts (mounted once in AuthGate), not by this
 // component -- it just reads the resulting list.

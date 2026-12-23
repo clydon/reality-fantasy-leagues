@@ -43,7 +43,6 @@ export function GuessLine({
   grading,
   onGrade,
   onRemove,
-  suggested,
   showPending = true,
 }: {
   state: LeagueState;
@@ -53,8 +52,6 @@ export function GuessLine({
   grading?: boolean;
   onGrade?: (correct: boolean) => void;
   onRemove?: () => void;
-  /** What research suggests for this guess, while grading. */
-  suggested?: boolean | null;
   /** "Not graded" for a guess with no grade yet; off where nothing could be graded yet (Overview). */
   showPending?: boolean;
 }) {
@@ -68,11 +65,6 @@ export function GuessLine({
         <span className="font-semibold">{p?.name || "?"}</span>
         <span className="text-muted-foreground"> · </span>
         <span className="break-words">{pred.guess}</span>
-        {grading && suggested != null && (
-          <span className={cn("ml-1.5 text-[13px]", suggested ? "font-semibold text-good" : "text-muted-foreground")} title="What the episode's research suggests: check it before grading">
-            {suggested ? "Research: right" : "Research: wrong"}
-          </span>
-        )}
       </span>
       {grading && onGrade ? (
         <span className="flex shrink-0 items-center gap-1">

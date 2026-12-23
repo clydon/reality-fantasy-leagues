@@ -203,8 +203,6 @@ test("an approved proposal runs through research and scoring end to end", () => 
   assert.deepEqual(format.research.notes(review.entries[0]), ["won the challenge", "at risk", "dumping votes: 1", "voted to dump: Molly-Mae"]);
   assert.deepEqual(format.research.notes(review.entries[2]), ["OUT — Dumped", "at risk", "dumping votes: 3"]);
 
-  // Exits score through the implied rules; the wiki read knows this format's exits.
+  // Exits score through the implied rules.
   assert.deepEqual(format.impliedEvents({ number: 41, events: [{ castawayId: "g", method: "Finalist" }, { castawayId: "a", method: "Winner" }, { castawayId: "t", method: "Walked" }] }, {}).map((e) => `${e.type}:${e.castawayId}`), ["reachedFinal:g", "reachedFinal:a", "wonSeries:a"]);
-  const { z } = require("zod");
-  assert.deepEqual(z.toJSONSchema(format.wiki.episodesSchema(z)).properties.episodes.items.properties.eliminations.items.properties.method.enum, data.exitMethods);
 });

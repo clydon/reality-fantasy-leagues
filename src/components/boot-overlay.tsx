@@ -1,7 +1,7 @@
 // AuthGate's initial-load and league-switch screen (auth-gate.tsx): the app's lower-third mark built
 // the way a broadcast chyron comes on. The plate wipes in, the yellow tag drops onto it, a light
 // sweep crosses the plate, then it all clears and runs again. Same shapes as the app icon
-// (public/icons, wordmark.tsx), drawn in theme colours so it sits right on either ground. The
+// (public/icons, wordmark.tsx), drawn in the app's own colours. The
 // keyframes live in globals.css; with reduced motion it's the finished mark, still.
 export function BootOverlay() {
   return (

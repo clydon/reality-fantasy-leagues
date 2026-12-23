@@ -684,7 +684,7 @@ function WatchPhone({ reduce }: { reduce: boolean }) {
     return { n, line: COUCH[n % COUCH.length] };
   });
   return (
-    // A phone in a watch along: Night in both themes, as the watch along is (step 15 part 4).
+    // A phone in a watch along.
     <div className="lp-waphone dark text-foreground" aria-hidden>
       <div className="bar">
         <b className="cap">Survivor 51</b>

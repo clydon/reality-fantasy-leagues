@@ -237,16 +237,4 @@ function fakeResearchDb({ shows = [], seasons = [], seasonCast = [], leagues = [
   return { db, pool };
 }
 
-// db/episode-research.js indexes every stored run for semantic search, which loads a local embedding
-// model -- slow, and beside the point here. Swapped for a no-op before the module is first required.
-function stubEmbeddings() {
-  const path = require.resolve("../../db/embeddings.js");
-  const Module = require("module");
-  const stub = new Module(path);
-  stub.filename = path;
-  stub.loaded = true;
-  stub.exports = { storeChunksForEpisode: async () => ({ stored: 0 }) };
-  require.cache[path] = stub;
-}
-
-module.exports = { fakeResearchDb, stubEmbeddings };
+module.exports = { fakeResearchDb };

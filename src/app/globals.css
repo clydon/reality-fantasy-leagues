@@ -1,8 +1,5 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "shadcn/tailwind.css";
-
-@custom-variant dark (&:is(.dark *));
 
 /* Matches public/styles.css's single mobile-nav breakpoint exactly (@media (max-width:880px)) --
    generates `nav:*` (min-width:880px, desktop) and `max-nav:*` (below 880px, mobile) variants. */
@@ -45,8 +42,8 @@
   --font-heading: var(--font-display);
   /* The caption-plate vocabulary (Lower Third's, kept by Prime Time). Chyron is the "this is happening
      now" accent (alerts, your turn, the current tab); plate is the caption bar names and moments sit on
-     (white on Studio, a lifted surface on Night); live is the elimination red. chyron-line is the chyron as
-     text, an outline or a dot (see the comment above :root). */
+     (a lifted surface); live is the elimination red. chyron-line is the chyron as text, an outline or a dot
+     (see the comment above :root). */
   --color-chyron: var(--chyron);
   --color-chyron-foreground: var(--chyron-foreground);
   --color-chyron-line: var(--chyron-line);
@@ -63,7 +60,7 @@
   --shadow-bar: var(--bar-shadow);
   /* Brand tokens ported 1:1 from the live app's public/styles.css :root block — a translation,
      not a redesign (see docs/ARCHITECTURE.md). Kept as their own --color-* theme entries rather
-     than overloaded onto shadcn's generic slots, so utility classes read the same as the CSS
+     than overloaded onto the generic slots, so utility classes read the same as the CSS
      variable names they came from (bg-panel-menu, text-accent2, bg-good, bg-danger, ...). */
   --color-panel: var(--panel);
   --color-panel-2: var(--panel-2);
@@ -113,132 +110,59 @@
 /* Prime Time (the look round, 2026-12-19, DESIGN.md; it replaced "Lower Third"): the app speaks as a broadcast package. Each team's
    or show's own colour is a field, meeting its opponent on a slanted seam; numbers are Archivo's italic (the score bug's wide black for
    the one big number); names stay the condensed caps; chyron yellow is the one action colour; live red only for live and eliminations.
-   Two grounds for the same graphics: dark (.dark, src/lib/theme.ts) is "Night", the studio black, the look's home; light (:root) is
-   "Studio", a pale set (its own step, not yet redrawn: these values are Lower Third's, kept coherent). Every component is the same in
-   both; only these values change.
+   One ground, "Night": a studio black with a blue cast (docs/design-round/look-round-shape.md, A), so a team's colour field and a show's
+   art are the brightest things on it; the chrome steps up from it in one cool ramp. Light mode ("Studio") was retired on 2026-12-23.
+   `dark` on an element says the same values again (the root layout has it on <html>, and about forty pieces carry it), so what's inside
+   it is on Night's own whatever a piece around it set.
 
-   Yellow can fill a button behind ink in either mode, but as text, a line or a dot it disappears on
-   a light ground. So it has two tokens: --chyron is the fill (always the broadcast yellow, with
-   --chyron-foreground ink on it) and --chyron-line is yellow used as text, an outline, a border or
-   a small dot (the yellow itself on Night, a deep amber on Studio). Same split for safe/good:
-   --good is the colour, --good-foreground the ink on a --good fill. */
-:root {
-  /* ---- brand tokens (names kept from the original public/styles.css port) ---- */
-  --panel: #f8f7fb;
-  --panel-2: #e1dfe8;
-  --panel-menu: #f8f7fb; /* header, tab bar and sidebar: a step brighter than the ground */
-  --accent-2: #85601a;
-  --good: #0b7568;
-  --good-foreground: #ffffff;
-
-  /* ---- caption-plate vocabulary ---- */
-  --chyron: #ffc531;
-  --chyron-foreground: #121018;
-  --chyron-line: #845800;
-  /* Your line and its number on a race graph: the ink of the ground (white on white in Studio: lane 7 part 19). */
-  --race-you: #14131a;
-  --plate: #ffffff;
-  --plate-foreground: #121018;
-  --plate-muted: #4a4558;
-  /* chyron-line on a plate: the plate is white on Night too, where chyron-line is the yellow itself. */
-  --plate-line: #845800;
-  --live: #c02a34;
-  --live-foreground: #ffffff;
-  /* A caption tag that says something without saying "now": ink with white on Studio, where a pale
-     raised fill would melt into the white plate beside it. */
-  --quiet-tag: #16141d;
-  --quiet-tag-foreground: #ffffff;
-  /* The show's art behind a league page's header (.show-art): washed out on Studio, the name's side
-     lightened most. How much color comes through is the show's own (--art-grey, set inline). */
-  --art-opacity: 0.3;
-  --art-filter: contrast(0.8) brightness(1.2);
-  --art-side: linear-gradient(90deg, rgba(236, 235, 241, 0.9) 0%, rgba(236, 235, 241, 0.85) 38%, rgba(236, 235, 241, 0.3) 68%, rgba(236, 235, 241, 0) 100%);
-  /* A titled page centres its name and may have a back on the left, so there all but the right edge
-     is lightened (.show-art-middle). */
-  --art-middle: linear-gradient(90deg, rgba(236, 235, 241, 0.85) 0%, rgba(236, 235, 241, 0.88) 22%, rgba(236, 235, 241, 0.88) 78%, rgba(236, 235, 241, 0.35) 100%);
-
-  /* ---- depth: only plates, sheets, sticky bars and popovers float ---- */
-  --plate-shadow: 0 1px 2px rgba(22, 20, 29, 0.1), 0 4px 14px rgba(22, 20, 29, 0.14);
-  --sheet-shadow: 0 -10px 30px rgba(22, 20, 29, 0.16);
-  --bar-shadow: 0 -6px 18px rgba(22, 20, 29, 0.1);
-  --scrim: rgba(22, 20, 29, 0.45);
-  --focus-halo: rgba(132, 88, 0, 0.16);
-
-  /* ---- shadcn semantic slots ---- */
-  --background: #ecebf1;
-  --foreground: #16141d;
-  --card: #f8f7fb;
-  --card-foreground: #16141d;
-  --popover: #f8f7fb;
-  --popover-foreground: #16141d;
-  --primary: #ffc531;
-  --primary-foreground: #121018;
-  --secondary: #e1dfe8;
-  --secondary-foreground: #16141d;
-  --muted: #e1dfe8;
-  --muted-foreground: #5d586b;
-  --accent: #dcd9e4;
-  --accent-foreground: #845800;
-  --destructive: #c02a34;
-  --border: #d6d3de;
-  --input: #b9b4c6;
-  /* A control's edge that has to be seen (an outlined button, an empty radio, an off switch): 3:1 on the ground and the
-     panel (WCAG 1.4.11), where --input is a field's quieter line. */
-  --edge: #7a748a;
-  --ring: #845800;
-  --chart-1: #e0703f;
-  --chart-2: #1f9a8a;
-  --chart-3: #9a5ea3;
-  --chart-4: #4a7fc0;
-  --chart-5: #d29b00;
-  --radius: 4px;
-  --sidebar: #f8f7fb;
-  --sidebar-foreground: #16141d;
-  --sidebar-primary: #ffc531;
-  --sidebar-primary-foreground: #121018;
-  --sidebar-accent: #e1dfe8;
-  --sidebar-accent-foreground: #16141d;
-  --sidebar-border: #d6d3de;
-  --sidebar-ring: #845800;
-}
-
+   Yellow has two tokens: --chyron is the fill, with --chyron-foreground ink on it, and --chyron-line is yellow as text, an outline, a
+   border or a small dot. Same split for safe/good: --good is the colour, --good-foreground the ink on a --good fill. */
+:root,
 .dark {
   color-scheme: dark;
-  /* Night is Prime Time (the look round, 2026-12-19: docs/design-round/look-round-shape.md, A): a studio black with a blue cast, so a
-     team's colour field and a show's art are the brightest things on it; the chrome steps up from it in one cool ramp. */
+  /* ---- brand tokens (names kept from the original public/styles.css port) ---- */
   --panel: #131824;
   --panel-2: #1a2030;
-  --panel-menu: #080a10;
+  --panel-menu: #080a10; /* header, tab bar and sidebar */
   --accent-2: #e0b23a;
   --good: #3fd69b;
   --good-foreground: #04281a;
 
+  /* ---- caption-plate vocabulary ---- */
   --chyron: #ffc531;
   --chyron-foreground: #121018;
   --chyron-line: #ffc531;
+  /* Your line and its number on a race graph. */
   --race-you: #fff;
-  /* A plate on Night is a lifted studio surface, never a white slab (the look round's check: at night a white block is the brightest
-     thing after the hero and reads as chosen); its yellow tag still says "now". */
+  /* A plate is a lifted studio surface, never a white slab (the look round's check: at night a white block is the brightest thing after
+     the hero and reads as chosen); its yellow tag still says "now". */
   --plate: #1e2534;
   --plate-foreground: #f3f6fb;
   --plate-muted: #aab3c6;
+  /* chyron-line on a plate. */
   --plate-line: #ffc531;
   --live: #ff4d5e;
   --live-foreground: #2a060b;
+  /* A caption tag that says something without saying "now". */
   --quiet-tag: #222a3b;
   --quiet-tag-foreground: #f3f6fb;
-  /* A show's art comes through stronger on Night: it's the field behind a show's title (Prime Time: colour, show art, logos). */
+  /* The show's art behind a league page's header (.show-art): the field behind a show's title (Prime Time: colour, show art, logos),
+     the name's side darkened most. How much color comes through is the show's own (--art-grey, set inline). */
   --art-opacity: 0.55;
   --art-filter: contrast(1.1) saturate(1.1) brightness(0.92);
   --art-side: linear-gradient(90deg, rgba(11, 14, 21, 0.9) 0%, rgba(11, 14, 21, 0.8) 38%, rgba(11, 14, 21, 0.2) 68%, rgba(11, 14, 21, 0) 100%);
+  /* A titled page centres its name and may have a back on the left, so there all but the right edge
+     is darkened (.show-art-middle). */
   --art-middle: linear-gradient(90deg, rgba(11, 14, 21, 0.8) 0%, rgba(11, 14, 21, 0.86) 22%, rgba(11, 14, 21, 0.86) 78%, rgba(11, 14, 21, 0.3) 100%);
 
+  /* ---- depth: only plates, sheets, sticky bars and popovers float ---- */
   --plate-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
   --sheet-shadow: 0 -12px 30px rgba(0, 0, 0, 0.5);
   --bar-shadow: 0 -10px 24px rgba(0, 0, 0, 0.4);
   --scrim: rgba(4, 6, 10, 0.62);
   --focus-halo: rgba(255, 197, 49, 0.18);
 
+  /* ---- the generic slots (shadcn's names) ---- */
   --background: #0b0e15;
   --foreground: #f3f6fb;
   --card: #131824;
@@ -256,6 +180,8 @@
   --destructive: #ff4d5e;
   --border: #212839;
   --input: #2c3448;
+  /* A control's edge that has to be seen (an outlined button, an empty radio, an off switch): 3:1 on the ground and the
+     panel (WCAG 1.4.11), where --input is a field's quieter line. */
   --edge: #6b778f;
   --ring: #ffc531;
   --chart-1: #f2804b;
@@ -813,7 +739,7 @@ html body {
 }
 /* The live view's football field, play by play (live-strip.tsx's Field, drawn by field-motion.js): the header (the snap, then
    the play's result), the field from above at 358 by 96 scaled to its width, and what's laid over it (the possession tag, the
-   yards, the plates, the lower third). Its colours are the field's own, the same in either theme. */
+   yards, the plates, the lower third). Its colours are the field's own. */
 .fp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 28px; }
 .fp-snap { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .fp-mark { width: 26px; height: 26px; flex: none; display: grid; place-items: center; border-radius: 3px; font-size: 11px; font-stretch: 62%; font-weight: 800; text-transform: uppercase; letter-spacing: 0.02em; line-height: 1; clip-path: polygon(0 0, 100% 0, 100% 68%, 76% 100%, 0 100%); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 32%, transparent); }
