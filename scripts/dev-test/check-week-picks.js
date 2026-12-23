@@ -1,7 +1,7 @@
 // Dev-only check, in a real phone-sized browser: a week's Pick'em (one sheet, one move) made part-way and made quickly. The page (sports/slate.tsx) saves
 // the whole sheet at each tap, one save at a time; a tap made while one was on its way did nothing and said nothing, so a thumb going down the week at a
 // tap every 450 ms kept two picks of five (2026-12-23). What it walks, as alex, three picks short:
-//   part-way   one more pick: the count, the server and the Games sheet say so; back on the page from there, still so; the other side of it is one pick
+//   part-way   one more pick: the count and the server say so, and Home's Games that they're not done; back on the page from there, still so; the other side of it is one pick
 //              changed, not two; two taps in the same instant on two games are both kept; a double tap is one pick, not one taken back; then none is left
 //   quickly    five games picked from nothing, a tap every --gap ms with the phone --far ms from the server, each pairing: all five kept, and the page
 //              agrees with the server. Whatever's kept, the last save has every tap in it: never more than one asked for a tap
@@ -65,6 +65,11 @@ const say = (ok, what, x = "") => {
     return flat(await b.page.locator("[data-games-yours]").innerText({ timeout: 2000 }).catch(() => ""));
   };
   const row = `[data-games-one="${g.leagueId}"]`;
+  const DUE = /Finish your picks|Make your picks|Pick \d+ more/;
+
+  // Three picks short, whatever an earlier run left.
+  const from = await sheet();
+  await me.call("POST", url, { answers: { [from.id]: Object.fromEntries(from.games.slice(0, -3).map((x) => [x.id, x.sides[0].id])) } });
 
   // ---- part-way ----
   const b = await open({ ...user, motion: "off" });
@@ -81,7 +86,8 @@ const say = (ok, what, x = "") => {
   await p.waitForTimeout(1500);
   say(new RegExp(`${n - 2} of ${n} picked`).test(await line(b)) && (await mine())[one.id] === one.sides[1], "one more: the count and the server say so", [await line(b), await mine()]);
   const sheetSays = await games(b);
-  say(/Pick 2 more/.test(sheetSays), "the Games sheet says two more", sheetSays.slice(0, 600));
+  // (The page says it's not done, without how many: "Finish your picks"; the whole sheet, "Pick 2 more".)
+  say(DUE.test(sheetSays), "Home's Games says they're not done", sheetSays.slice(0, 600));
   await p.screenshot({ path: path.join(OUT, "1-games-two-more.png") });
   await p.locator(row).click();
   await ready(b);
@@ -103,7 +109,7 @@ const say = (ok, what, x = "") => {
   await p.waitForTimeout(2500);
   say((await mine())[three.id] === three.sides[0], "a double tap is one pick, never one taken back", await mine());
   const done = await games(b);
-  say(!/Pick \d+ more/.test(done), "the Games sheet has nothing left to pick", done.slice(0, 600));
+  say(!DUE.test(done), "Home's Games asks for no more", done.slice(0, 600));
   say(!b.errors.length, "no page errors", b.errors.slice(0, 3));
   await b.close();
 
