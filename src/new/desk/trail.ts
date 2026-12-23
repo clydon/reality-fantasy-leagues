@@ -120,6 +120,13 @@ export function useDeskStay() {
   }, []);
 }
 
+/** Back from a page a link opened (a notification), to its parent: off the trail, or the parent's own Back would lead here again. */
+export function leaveDeskPage(path: string) {
+  const trail = useTrailStore.getState().trail.filter((c) => c.path !== path);
+  useTrailStore.setState({ trail });
+  write(session(), TRAIL, trail);
+}
+
 /** A page whose thing is gone (an account deleted): off the trail and Recently opened, so nothing goes back to it. */
 export function forgetDeskPage(path: string) {
   const { trail, recent } = useTrailStore.getState();

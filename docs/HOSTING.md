@@ -1223,6 +1223,8 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **Not released yet (branch `arrivals`, 2026-12-23): somebody's here** ([RELEASE-ARRIVALS.md](RELEASE-ARRIVALS.md)), migration 0505. One table, `user_steps`: a row as somebody goes to another page, kept 30 days, cleared by the daily listings job,
+  never backed up. Written five seconds after, one statement for everybody (a trip), at most once a minute while people stay put; no trip of its own on any request. About 10 MB for ten busy people (an estimate). `ARRIVALS=off` turns it off.
 - **2026-12-23 11:00 AM ET, released on the user's standing word (ee28ec959, gys-ee28ec959-x64, migrations 0499 and 0501): release 4.4, the new Home finished, behind each person's own switch** ([RELEASE-4.4.md](RELEASE-4.4.md)). Answered 2 s after it started; no error since; 95.5 MB (251 unpacked).
   - **Two small tables and one column, adding only:** `episode_notes` (a note left for a friend at an episode: a row each, up to 500 letters), `season_numbers` (a season's clear leaders at a mark somebody's at: a row each, made again whenever its results move, so not backed up) and `show_cuts` (a show's person and what's behind them, two pictures a show, kept by our own machine's run and never made on the server) with `shows.cut` saying where to put them. Nothing polls more.
   - **The turned-down front page is out of a build** (`FRONT_PAGE` in scripts/play/build.js): "/" signed out still goes to /welcome/old, checked from outside. The file moved aside on the server in 4.3's folder doesn't matter any more, but a rollback to 4.3 brings its own copy back.

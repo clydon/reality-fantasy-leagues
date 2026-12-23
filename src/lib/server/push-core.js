@@ -74,6 +74,9 @@ const NOTIFICATION_TYPES = [
     sample: { title: "Ep 5 results changed", body: "Survivor 50 · Kyle: Found an idol added. Your points: +2 in Sample League." } },
   { id: "researchDone", label: "Results you asked for", description: "As each episode's results come in, when you asked our bot to look them up.",
     sample: { title: "Episode 5's results are in", body: "Traitors 5 · 12 results. The Players tab counts them now." } },
+  // Site admins alone (visits.ts): sent to nobody else, its switch shown to nobody else, never kept in the bell.
+  { id: "arrival", label: "Somebody's here", description: "Site admins: when somebody opens the site after an hour or more away, signs in on something new or makes an account.",
+    sample: { title: "Sam's here", body: "11:24 AM. First time since Sunday" } },
 ];
 const TYPE_IDS = new Set(NOTIFICATION_TYPES.map((t) => t.id));
 
@@ -262,11 +265,13 @@ async function sendPush(pool, userIds, type, message, opts) {
           // The design they're on (step 15 part 2): the new design's page, or classic's.
           url: reader.ui === "new" ? (words.push && words.push.next) || words.next || "/home" : words.url || "/",
           tag: words.tag || type,
+          // Takes the place of the one before it on the phone without buzzing again (public/sw.js): an alert that grew.
+          ...(words.quiet ? { quiet: true } : {}),
           settings: reader.ui === "new" ? settingsFor(words.seasonId || o.seasonId) : null,
         });
         try {
-          // A day is plenty: "it's your turn" delivered two days late is noise, not news.
-          await deliver(sub, payload, { TTL: 60 * 60 * 24, urgency: type === "draftTurn" ? "high" : "normal" });
+          // A day is plenty: "it's your turn" delivered two days late is noise, not news. Somebody's here, an hour.
+          await deliver(sub, payload, { TTL: type === "arrival" ? 60 * 60 : 60 * 60 * 24, urgency: type === "draftTurn" ? "high" : "normal" });
           result.sent++;
           await pool.query("UPDATE push_subscriptions SET last_success_at=now() WHERE id=$1", [sub.id]).catch(() => {});
         } catch (e) {
