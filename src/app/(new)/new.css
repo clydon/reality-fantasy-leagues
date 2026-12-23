@@ -293,12 +293,6 @@ html[data-nav="calm"]::view-transition-new(root) {
   animation: nd-fade-in 0.2s ease-out both;
 }
 
-/* Same people, new places (the Cast explorer's re-sorts, step 3: src/new/ui/flip.tsx). */
-::view-transition-group(.nd-flip) {
-  animation-duration: 0.34s;
-  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-}
-
 /* Reduced motion: nothing moves; navigation is a short crossfade. */
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
