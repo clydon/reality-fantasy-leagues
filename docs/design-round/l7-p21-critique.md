@@ -33,26 +33,26 @@ auction-opening.tsx and the sums in lib/game/auction-team.js. No browser, as ask
 2. **Nothing shows that a backup exists** (four-2-first, four-5-team). The only way in is to tap the name of someone you've already bid on, then the card's last button. Three
    stars are nine taps, each ending on the other tab. *Fix:* on Your team, a quiet 44 px "Add a backup" line where the backup would stand, under a place in the lineup bid over $10
    with none.
-3. **A second bid at a place you've met doesn't say where it goes** (four-2-first, four-3-met). QB is ticked and Burrow still says "Bid $21": that's a bench place and $21 more,
-   not a second name behind Allen. The word only changes to Backup when places run out.
+3. **A second bid at a place you've met doesn't say where it goes** (four-2-first, four-3-met). QB is ticked and the second quarterback still says "Bid $21": that's a bench place and $21 more,
+   not a second name behind the first quarterback. The word only changes to Backup when places run out.
    *Fix:* the button's small word names the place when it isn't the one being looked at: "Bench $21", "W/R/T $67". It fits 68 px, as "Backup" does.
 
 ## P2
 
-4. **Fill the rest hands you stars you can't win** (twelve-9-filled). After three dear bids, $21 covers twelve places: Nacua at $6, Lamb behind him at $5. Lamb went for $55
+4. **Fill the rest hands you stars you can't win** (twelve-9-filled). After three dear bids, $21 covers twelve places: a star receiver at $6, another star receiver behind him at $5. another star receiver went for $55
    (twelve-15). The foot says "Every place has a bid" and turns yellow. *Fix:* under a bid less than half his price, his second line adds "priced at" and the price.
 5. **Once it's filled, every plus is dead with no reason** (four-9-filled, twelve-9-filled). Fill spends it all, so the first thing someone wants, a little more on a star, is
    greyed on every row. *Fix:* with nothing spare the foot's line says "Every place has a bid. Lower one to raise another".
 6. **"The price comes from it" isn't what the list shows** (four-4-all). 21.8 is $63, 14.7 is $35 and a 24.3 quarterback is $30. Everyone is also shown the same first price, so
    two people who tap once tie and it's drawn at random, unsaid. *Fix:* "Priced against others at his position. Everyone sees the same price", and in the rule "a tie is drawn".
-7. **The card for weighing a bid opens on the wrong things** (four-6-card). "QB · Buffalo Bills" twice, "On nobody's team, 0", then white bars of old yards. The 24.3 a game his
+7. **The card for weighing a bid opens on the wrong things** (four-6-card). "QB · the team" twice, "On nobody's team, 0", then white bars of old yards. The 24.3 a game his
    price rests on isn't in view, and the steps go by $5 unsaid. *Fix:* the foot's line: "24.3 a game · priced at $30 · $78 left". Leave out In your games until the auction's done.
 8. **Grandma's button is the faintest on the page** (four-1-empty, twelve-1-empty). Six Bid buttons have the Control Edge outline; "Fill it for me" has the darker field line, and
    the rule never mentions it. *Fix:* the Control Edge outline on it while there are no bids, and end the rule with "Tap a price to bid, or have it filled for you."
 9. **The places are only ever codes** (four-1-empty, four-5-team). Nowhere, screen readers included, says TE is a tight end or that W/R/T takes any of three. It opens on one of
    seven. *Fix:* the line over the list starts with the chosen place in words: "Quarterbacks", "Any receiver, running back or tight end"; the same words in the chip's label.
 10. **The teams don't say who you won and who you were given** (four-15-teams, twelve-15-teams). Eleven or twelve faces at $1 look alike, bid for or not, and someone who bid on
-    Nacua has to work out where he went. *Fix:* "Given" in place of "$1" on a filled one (`lots.filled` is on the read).
+    a star receiver has to work out where he went. *Fix:* "Given" in place of "$1" on a filled one (`lots.filled` is on the read).
 
 ## P3
 

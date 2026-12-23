@@ -52,3 +52,18 @@ session runs unattended, so the choices are the builder's and the assumptions ar
 - **Untouched:** a show's auction, the turn-based and blind rooms, DraftList, the players' row everywhere else.
 - **Anti-goals.** Fifteen steppers on the players' list; a typed number; a warning about too many receivers (it can't happen); a yellow anything but Lock in.
 - **Assumptions (unconfirmed).** Opening on the first short place rather than on All. The lowest price for a defense, which has no number of its own. Ten beats.
+
+## After the check (one batch: l7-p21-critique.md 27/40, l7-p21-pfd-eval.md 72, l7-p21-cold-read.md)
+
+- **B21, over B2:** the second view is "Your bids", not "Your team": three of fifteen read as players already owned.
+- **B22, over B5:** the button's small word says where a tap goes: "Bid" at the place being looked at, else the place ("W/R/T", "Bench"), "Backup", or "Your most" where the money left can't
+  reach the price. The figure is the 22 px one.
+- **B23, over B8:** the line over the list is "Points a game. Priced against the rest at the position": a quarterback with more points costs less than a tight end, and "the price comes from it"
+  was contradicted by the list. A place several positions fill says which ("W/R/T takes RB, WR or TE").
+- **B24, over B12:** "Add a backup" is a row of its own under any bid of $10 or more with nobody behind it. It took nine taps to find for three stars.
+- **B25, over B16:** the fill goes for players it can pay for. It had spread what was left thinly over stars: $6 on a $49 receiver. A bid of your own under half a player's price says "priced at $49".
+- **B26:** the rule says you pay what you bid and that a tie is drawn. The foot, with everything spent, says how to raise someone. An empty place has a chevron; a plus only ever raises a bid.
+- **B27, over B19:** a backup that wasn't needed says so whoever got the player in the end ("a backup, not needed"): your own second choice opening before your first read as a loss.
+- **B28, over B20:** your team says "9 of your bids won. 6 were given at $1, and $65 went unused", and the ones given say "given", not "$1". A show's auction says it too.
+- **B29:** Lock in takes the sheet's Undo down with it.
+- **Not taken:** the points smaller than the price (one player row everywhere); "In your games: 0" on a player's card before a game has started (every sport's card, not this room's).

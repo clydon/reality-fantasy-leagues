@@ -4991,6 +4991,34 @@ Impeccable critique of the frames (sam on a delay at Q3 8:42, riley's bell), pho
 Checks: tsc, eslint (style baseline) on touched files, the sports unit set (my list) 1,009 pass, 1 skip (1,005 at e1576eeb + 4 cases).
 No long checks: no scoring, rulebook or engine-scored results read changed.
 
+## 2026-12-22 · Lane 7, part 21: a sport's auction (the redesign lane, session 71; BACKLOG 622)
+
+Part 18's order, 5. Intent l7-p18-sheet-intent.md and PFD l7-p18-sheet-pfd.md (part 18's), Impeccable shape l7-p21-sheet-shape.md (B1 to B29); the check l7-p21-critique.md (27/40), l7-p21-pfd-eval.md (72),
+l7-p21-cold-read.md, one batch after it. Story https://claude.ai/artifact/S1xvDVi4BRK64Sp4pFVPeM.
+
+**The engine goes by position for a sport** (state-logic.js AuctionLogic, lib/game/auction-team.js; tests/auction-team.test.js, 13 cases over the NFL, NBA, MLB and NHL). A show's auction settles as it did: golden.
+- **A bid is for a place on the team.** You win one player a place, so a lower bid at the same place is that one's backup, and a sheet costs its highest bid at each place. **Decided here,** over the intent: with the
+  show's rule (backups under your lowest bid) losing three stars left $150 unspent, since a fifteen-player sheet's lowest bid is $1. A bid's optional `place` goes with it to the server; none means the show's rule.
+- **A bid that would leave a position nobody could fill any more is passed over** (SlotLogic.draftKeeps' rule for one player), so fifteen receivers can't happen.
+- **What no bid won is filled for the lineup first, then the bench,** best first by what each player adds over the best at the position nobody would start; the bench by the places a position starts in, so it isn't
+  six quarterbacks. The rounds go back and forth. The order's still drawn.
+- **Computer players bid a whole legal team** at those prices, each turned by its own chance.
+- **How often a position plays counts** (playsOf): 20 points a game for a pitcher who starts one day in five isn't five hitters. castValues carries it, so computer players' drafts in baseball and hockey change too.
+- **A place that takes a group ("Util", "G", "P") works before a season has a game linked** (server/sports/position-groups.ts): the groups came with the games' stamp, so a preseason draft had places nobody could fill.
+  castValues finds its league from the season too. CARDS_FORMAT 34.
+
+**The sheet** (new/show/auction-sport.tsx)
+- **Players and Your bids, one tap apart.** The row of places is both what's still needed and the filter; a price is the button; Your bids is the lineup with a backup under whoever it's behind.
+- **A price is what a player adds here,** with this many people and this money. "Your most" where the money left can't reach it. No numbers (hidden scores, ESPN not answering): an even share, and it says so.
+- **Fill it for me** bids at every place left with all the money, on players it can pay for, with backups. Two people who both ask go for different stars.
+- **The opening tells ten,** then the teams, which say how many of your bids won, who was given and what went unused. A show's auction says that line too.
+
+**It's on in Start a game for the NFL, NBA, MLB and NHL,** as its tile and as a way to draft a team by position. Soccer's tile waits (sports.json `held`); typed or sent, any sport's plays (schema.js SPORT_WAITS).
+
+**Also:** a full-width button is at least 52 px and grows with its words (ui/parts.tsx), so a phone's larger text isn't cut.
+
+**Tools.** `check-auction-sport.js` (a whole one through the app: `--people`, `--league`, `--nonumbers`), `draft-fixture.js up --sport --auction [--league=]`, `draft-rooms-shots.js --only=bids`.
+
 ## 2026-12-22 · Lane 7, part 20: twelve people outside a game (the redesign lane, session 70; BACKLOG 622)
 
 The main session's order (10:16 AM's 4), with two of its own while it ran: a guillotine's cut, and a season call's secret. Intent l7-p20-twelve-intent.md (intent:organize), PFD
