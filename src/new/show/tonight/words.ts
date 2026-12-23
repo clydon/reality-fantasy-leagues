@@ -197,6 +197,13 @@ export function shortMoment(label: string, short?: string | null): string {
   return kept.join(" ");
 }
 
+/** A moment whose short name leans on its twist's ("Got one": moment-mark.ts leans) says nothing on a box: what was got, by its last word ("Got
+ *  a Hidden Immunity Idol": "Got an Idol"). */
+export function saysWhat(label: string): string {
+  const m = /^(.+?) an? (?:.*\s)?(\S+)$/.exec(label.trim().split(/ or /)[0]);
+  return m ? `${m[1]} ${/^[aeiou]/i.test(m[2]) ? "an" : "a"} ${m[2]}` : label;
+}
+
 /** A box's moment line (fix 3): whole words that fit its one line (a box is 84 px of type, about 16 letters), never an ellipsis;
  *  never ending on a small word, and nothing where only its first word would fit ("Accompanied" whom?). The box's label keeps the
  *  moment whole. */

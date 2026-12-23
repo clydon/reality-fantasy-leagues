@@ -7,7 +7,8 @@ import type { EpisodeRow } from "@/lib/server/season-episodes";
 import type { CastFace, CastStat, GameView, SeasonStats } from "../../data";
 import { latestSeen } from "../../show/night";
 import type { ShowData } from "../../screens/show-space";
-import { boxMoment, boxWords, castGame, finalWords, shortMoment, usuallyLeave, type BoxWords } from "./words";
+import { boxMoment, boxWords, castGame, finalWords, saysWhat, shortMoment, usuallyLeave, type BoxWords } from "./words";
+import { leans } from "@/lib/game/moment-mark";
 import { namesIn, writtenAbout, type Named } from "@/lib/game/recap-text";
 import { glanceOf } from "@/lib/game/glance";
 import { glanceHow } from "@/lib/game/modules";
@@ -181,7 +182,7 @@ const calledBy = (cast: CastStat[]): Record<string, string> => Object.fromEntrie
 function standoutsOf(book: SeasonStats | null, mark: number): Lab["standouts"] {
   if (!book) return {};
   const name = new Map(book.stats.map((s) => [s.key, s.name]));
-  const short = new Map(book.stats.map((s) => [s.key, shortMoment(s.name, s.short)]));
+  const short = new Map(book.stats.map((s) => [s.key, shortMoment(s.name, s.short && leans(s.short) ? saysWhat(s.name) : s.short)]));
   // How many had each stat each episode: the rarer, the more it says about the night.
   const seen = new Map<string, number>();
   for (const c of book.cast) for (const [ep, key] of c.events ?? []) if (ep <= mark) seen.set(`${ep}:${key}`, (seen.get(`${ep}:${key}`) ?? 0) + 1);

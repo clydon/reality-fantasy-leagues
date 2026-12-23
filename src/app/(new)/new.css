@@ -866,6 +866,11 @@ html[data-nav="right"] .nd-dock {
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--foreground) 18%, transparent), transparent);
   animation: nd-sweep 1.6s ease-in-out var(--d, 0s) infinite;
 }
+/* A toast over a page that goes on at a tap anywhere (the reveal): on a short phone "You're through Episode 7" lies across the middle of its first
+   slide, right where a thumb goes, and a tap on it did nothing. The plate lets it by; Undo still takes its own (ui/toast.tsx). */
+body:has([data-taps-through]) [data-toast] {
+  pointer-events: none;
+}
 /* Busy buttons (src/new/ui/busy.tsx, docs/design-round/busy-buttons-shape.md): a waited write's button held pressed from the tap,
    Reveal's band crossing it after a beat (in the button's own ink, so it reads on the yellow, the bone and the outline), and the
    ring a tap blocked by it sends out. Reduced motion: no band or ring; static dots after the label. */

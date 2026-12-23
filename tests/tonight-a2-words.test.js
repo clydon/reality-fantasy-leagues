@@ -8,7 +8,7 @@ const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { writtenAbout, namesIn } = jiti("../src/lib/game/recap-text.ts");
-const { boxWords, boxTitle, titlePx, usuallyLeave, airedWords, stripBox, shortMoment, boxMoment, couchWords, answerOf, mentionOrder, until, writeUpOf, triviaAnswers, markWords, finalWords, plateLines, agoWords, rosterMarks, castGame } = jiti("../src/new/show/tonight/words.ts");
+const { boxWords, boxTitle, titlePx, usuallyLeave, airedWords, stripBox, shortMoment, boxMoment, saysWhat, couchWords, answerOf, mentionOrder, until, writeUpOf, triviaAnswers, markWords, finalWords, plateLines, agoWords, rosterMarks, castGame } = jiti("../src/new/show/tonight/words.ts");
 
 const first = (n) => n.split(" ")[0];
 const out = (name, place, method = "Voted Out") => ({ id: name, name, place, knocked: true, method });
@@ -20,6 +20,11 @@ const about = (headline, summary, cast = CREW, seen = [summary ?? ""]) => {
   const words = who && boxWords(who.line, who);
   return words ? { name: who.name, text: `${words.before}[${words.said}]${words.after}` } : null;
 };
+
+test("a box says what somebody got, never that they got one", () => {
+  const of = (l) => boxMoment(shortMoment(l, saysWhat(l)));
+  assert.deepEqual(["Got a Shield", "Got an idol or advantage", "Got a Hidden Immunity Idol", "Played a Shield"].map(of), ["Got a Shield", "Got an idol", "Got an Idol", "Played a Shield"]);
+});
 
 test("a seen box always has something of its night: who left, the standout, who the write-up is about, the title", () => {
   const standout = { name: "Moe Ali", moment: "Received praise", momentLong: "Received praise from a charter guest" };

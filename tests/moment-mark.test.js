@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const jiti = require("jiti")(__filename, { interopDefault: true });
-const { markOf, markWords, thingOf } = jiti("../src/lib/game/moment-mark.ts");
+const { leans, markOf, markWords, thingOf } = jiti("../src/lib/game/moment-mark.ts");
 
 test("a twist's name as the one thing it is", () => {
   assert.equal(thingOf("Idols and advantages"), "Idol");
@@ -29,4 +29,8 @@ test("whole words only, never ending on a small one", () => {
   assert.equal(markWords("Lost their vote"), "Lost vote");
   assert.equal(markWords("Shared information"), "Shared");
   assert.equal(markWords("Extraordinarily long"), "Extraordinarily");
+});
+
+test("a short name that leans on its twist's says nothing by itself (a box on Tonight's strip says its own words instead)", () => {
+  assert.deepEqual(["Got one", "Went", "Went home with one", "Learned", "Alone", "Went first"].map(leans), [true, true, true, false, false, false]);
 });

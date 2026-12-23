@@ -5,6 +5,7 @@ import { create } from "zustand";
 import { Check, Info } from "lucide-react";
 import { useWakeLock } from "./keep-awake";
 
+// (Over a page that goes on at a tap anywhere, `data-taps-through`, the plate lets the tap by and only Undo takes one: new.css.)
 // The toast (the mock's .toast): a caption plate (white on Studio, the lifted studio surface on Night) that rises in from the bottom, a lower third, with a teal check tag,
 // says what just happened, and goes after a few seconds. It sits just above whatever holds the bottom of the screen (a tab bar,
 // the live view's controls, a page's save bar: its floor), so it never covers the top bar's back, X or clock (the user's pick,
@@ -110,7 +111,7 @@ export function ToastHost() {
           {current?.undo && (
             <button
               type="button"
-              className="relative h-7 shrink-0 rounded-[3px] bg-plate-foreground px-2.5 text-detail font-extrabold text-plate before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plate-foreground"
+              className="pointer-events-auto relative h-7 shrink-0 rounded-[3px] bg-plate-foreground px-2.5 text-detail font-extrabold text-plate before:absolute before:-inset-x-1 before:-inset-y-2 before:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plate-foreground"
               // Held while focused (piece 6's critique: it left under a screen reader reaching it), then gone a moment after.
               onFocus={() => clearTimeout(hideTimer)}
               onBlur={() => {

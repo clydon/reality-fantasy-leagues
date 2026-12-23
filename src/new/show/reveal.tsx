@@ -755,6 +755,7 @@ function Beats({
         ref={stage}
         type="button"
         data-stage
+        data-taps-through
         aria-label={!r ? episode : !last ? `${episode}: next` : onNext ? "Next episode" : beats[at].key === "season" && !allGames ? "Show every game" : `${episode}: the last one`}
         aria-keyshortcuts="ArrowLeft ArrowRight"
         onPointerDown={(e) => {

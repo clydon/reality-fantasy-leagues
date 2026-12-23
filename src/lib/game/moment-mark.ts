@@ -10,12 +10,15 @@ export function thingOf(twist: string): string {
   return first.replace(/([a-z]{3,})s$/, (w, stem: string) => (/(ss|us|is)$/.test(w) ? w : /ie$/.test(stem) ? `${stem.slice(0, -2)}y` : /(sh|ch|x|ss)e$/.test(stem) ? stem.slice(0, -1) : stem));
 }
 
+/** A short name that leans on its twist's: "Got one", "Went". */
+export const leans = (short: string) => /(^| )one$|^went$/i.test(short.trim());
+
 export function markOf(m: { label: string; short?: string | null; from?: { segment?: string; twist?: string } | null }, twists: { id: string; name?: string | null; type?: string | null }[] = []): string {
   const t = m.from?.twist ? twists.find((x) => x.id === m.from!.twist) : null;
   const own = m.short?.trim() || m.label;
   // Its short name leans on the twist's ("Got one", "Went"): the thing says it. One that reads alone says what happened ("Learned",
   // "Lost their vote": never "Idol" under someone who only heard of one).
-  if (t?.name && t.type !== "secretRole" && /(^| )one$|^went$/i.test(own)) return thingOf(t.name);
+  if (t?.name && t.type !== "secretRole" && leans(own)) return thingOf(t.name);
   return own;
 }
 

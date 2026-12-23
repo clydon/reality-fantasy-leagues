@@ -199,7 +199,7 @@ function check(ok, what, detail = "") {
     check(/Carter Krull/.test(await text("[data-share-out]")), "Say who went home puts them on the card");
     await shot("2-share-on");
     await sheet.getByRole("button", { name: "Share image" }).click();
-    await page.waitForTimeout(1500);
+    await page.waitForFunction(() => window.__shared.length > 0, null, { timeout: 15000 }).catch(() => {});
     const shared = await page.evaluate(() => window.__shared);
     check(shared.length === 1 && shared[0].type === "image/png" && shared[0].size > 20_000, "Share image hands the phone's share sheet the card as a PNG", JSON.stringify(shared));
     await sheet.getByRole("switch").click();
