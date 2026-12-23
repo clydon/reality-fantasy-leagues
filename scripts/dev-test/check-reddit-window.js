@@ -1,7 +1,8 @@
 // Dev-only check of a later watch's Reddit window (src/lib/server/reddit.ts windowComments; the user, 2026-12-06: "comments don't
 // seem to be coming in as frequent as I'd hope"): a busy thread's kept copy, more comments in a window than it answers with, keeps
 // the newest (someone's moment is near the window's end: data.ts redditWindow, five minutes before it and one after), in time order.
-// No server, no Reddit: a zt- thread already read to its end (backfilled), so nothing is asked of Reddit.
+// No server, no Reddit: a zt- thread with nothing left to read and its ids just asked for (more_ids empty, read_to now), so nothing is
+// asked of Reddit.
 //
 //   node scripts/dev-test/check-reddit-window.js [--per-minute=100] [--keep]
 //
@@ -25,7 +26,7 @@ async function down(pool) {
 
 async function up(pool, start) {
   await down(pool);
-  await pool.query("INSERT INTO reddit_threads (id, sub, title, backfilled_at) VALUES ($1, $2, $3, now())", [THREAD.id, THREAD.sub, THREAD.title]);
+  await pool.query("INSERT INTO reddit_threads (id, sub, title, more_ids, read_to) VALUES ($1, $2, $3, '{}', now())", [THREAD.id, THREAD.sub, THREAD.title]);
   // Ten minutes of a busy thread, PER_MINUTE comments a minute, evenly spread.
   const n = 10 * PER_MINUTE;
   const ids = [], at = [], score = [], body = [], url = [];
