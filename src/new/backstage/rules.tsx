@@ -139,7 +139,7 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
                   {scores.data?.answer && <i data-scores-dot className="ml-2 inline-block size-2 rounded-full bg-chyron align-[2px]" aria-label="An answer waits" />}
                 </b>
                 <small className="block text-detail leading-snug text-muted-foreground">
-                  {scores.data?.asking ? `${scores.data.asking} · its answer shows here` : scores.data?.answer ? `${scores.data.answer.title} · accept, adjust or decline each` : "Research puts every moment on one ladder and finds what's missing"}
+                  {scores.data?.asking ? `${scores.data.asking} · its answer shows here` : scores.data?.answer ? `${scores.data.answer.title} · accept, adjust or decline each` : "Our AI suggests points for every moment and finds what's missing"}
                 </small>
               </span>
             </button>
@@ -175,7 +175,7 @@ export function RulesPage({ seasonId, show }: { seasonId: string; show: ShowData
           onOpenChange={(o) => !o && setSheet("scores")}
           title="What scores"
           subtitle="Ask an AI · about 2 minutes"
-          what="Your AI puts every moment on our ladder (the same moment lands on the same rung every time) and lists what the show has that none of them cover. Paste it back and say yes or no to each."
+          what="Your AI suggests points for every moment and lists what the show has that none of them cover. Paste it back and say yes or no to each."
           check={(text) => (text.includes("{") && text.includes('"scores"') ? { ok: true, line: "Looks right" } : { ok: false, line: "That doesn't look like the whole answer. Copy all of it, from { to }." })}
           tag="our-scores"
           question={{ key: ["new-design", "our-scores-question", seasonId, couchId], load: () => ourScores.prompt(seasonId, couchId) }}
@@ -771,14 +771,14 @@ function OurScoresSheet({ seasonId, couchId, state, onClose, onPaste, done }: { 
         <div className="flex gap-1.5">{drop ? [btn("accept", "Drop it"), btn("decline", "Keep it")] : [btn("accept", "Accept"), btn("adjust", "Adjust"), btn("decline", "Decline")]}</div>
         {c.kind === "adjust" && (
           <div className="mt-2">
-            <Stepper title="Points" line={`The ladder says ${pts(value)}`} value={pts(c.points)} onStep={(d) => set(id, { kind: "adjust", points: Math.max(-20, Math.min(20, c.points + d * 0.5)) })} />
+            <Stepper title="Points" line={`Suggested: ${pts(value)}`} value={pts(c.points)} onStep={(d) => set(id, { kind: "adjust", points: Math.max(-20, Math.min(20, c.points + d * 0.5)) })} />
           </div>
         )}
       </div>
     );
   };
   return (
-    <Sheet open onOpenChange={(o) => !o && onClose()} title="What scores" subtitle={a ? `An answer ${a.source === "bot" ? "from our bot" : "pasted"} · say yes or no to each` : "Every moment on one ladder, and what the show has that's missing"}>
+    <Sheet open onOpenChange={(o) => !o && onClose()} title="What scores" subtitle={a ? `An answer ${a.source === "bot" ? "from our bot" : "pasted"} · say yes or no to each` : "Points for every moment, and what the show has that's missing"}>
       <div data-our-scores-sheet>
         {a ? (
           <div data-our-scores-answer={a.id}>
@@ -850,7 +850,7 @@ function OurScoresSheet({ seasonId, couchId, state, onClose, onPaste, done }: { 
             <Btn data-our-scores-ask tone="must" wide disabled={busy} onClick={() => void run(async () => { const r = await ourScores.ask(seasonId, couchId); await after(); toast(r.waits ? `${r.text} · ${r.waits}` : r.text); })}>
               Ask our bot
             </Btn>
-            <small className="mt-1.5 block text-detail leading-snug text-muted-foreground">ChatGPT reads how the show is played and scores every moment on our ladder. Nothing changes until you say yes.</small>
+            <small className="mt-1.5 block text-detail leading-snug text-muted-foreground">ChatGPT reads how the show is played and suggests points for every moment. Nothing changes until you say yes.</small>
             <Btn data-our-scores-paste wide className="mt-3" onClick={onPaste}>
               Paste it
             </Btn>

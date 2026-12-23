@@ -135,6 +135,7 @@ const COUCH_SAYS = /the couch (answers|settles|says|confirms)|two (of you )?agre
     await shot("6-episode", "[data-couch-moments='5']");
     const first = await p.locator("[data-couch-moment]").first().innerText();
     check(/Tribal Council[\s\S]*couldn't tell/i.test(first), "what our AI couldn't tell is asked first", first);
+    check((await p.locator("[data-couch-moment]:has-text('Falls in the water') [data-couch-mark]").getAttribute("data-couch-mark")) === "nobody", "nobody did it: no green tick");
     await tap("[data-couch-ai=found] [data-couch-answer]");
     await p.locator("[data-answer-sheet]").waitFor();
     check((await p.locator("[data-answer-sheet] [aria-pressed=true]").count()) === 2, "Fix it opens on what our AI found");

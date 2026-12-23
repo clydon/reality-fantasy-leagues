@@ -2,7 +2,7 @@
 
 import { called as first } from "@/lib/game/cast-name.js";
 import { useState } from "react";
-import { Check, Search, Users } from "lucide-react";
+import { Check, Minus, Search, Users } from "lucide-react";
 import { answerCouchMoment, useAfterResults, useCouchMoments, type CouchMoments } from "../data";
 import { Btn } from "../ui/parts";
 import { FitName } from "../ui/fit-line";
@@ -47,8 +47,9 @@ export function CouchMomentsCard({ seasonId, couchId, episode }: { seasonId: str
       </div>
       {[...data.moments].sort((a, b) => Number(asksYou(b)) - Number(asksYou(a))).map((m) => (
         <div key={m.id} data-couch-moment={m.id} data-couch-ai={m.ai} className="flex min-h-[64px] items-center gap-3 border-t border-border py-2">
-          <span className={`grid size-9 flex-none place-items-center rounded-[3px] ${m.by ? "bg-good text-background" : "bg-secondary"}`}>
-            {m.by ? <Check className="size-[18px]" strokeWidth={3} aria-hidden /> : m.ai === "waiting" ? <Search className="size-[18px]" aria-hidden /> : <Users className="size-[18px]" aria-hidden />}
+          {/* Green is for what happened: nobody did it is known too, and quiet. */}
+          <span data-couch-mark={!m.by ? "open" : m.settled.length ? "happened" : "nobody"} className={`grid size-9 flex-none place-items-center rounded-[3px] ${m.by && m.settled.length ? "bg-good text-background" : "bg-secondary"}`}>
+            {m.by && !m.settled.length ? <Minus className="size-[18px] text-muted-foreground" aria-hidden /> : m.by ? <Check className="size-[18px]" strokeWidth={3} aria-hidden /> : m.ai === "waiting" ? <Search className="size-[18px]" aria-hidden /> : <Users className="size-[18px]" aria-hidden />}
           </span>
           <span className="min-w-0 flex-1">
             <b className="block text-row leading-snug">{m.label}</b>
