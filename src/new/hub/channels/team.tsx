@@ -60,7 +60,7 @@ function useScored(m: Match, t: Told | null) {
 }
 
 export const SportSays = memo(function SportSays({ c, hold, enter }: { c: SportChannel; /** The page stays on this channel, whatever showing a score changes. */ hold: () => void; enter: () => void }) {
-  if (c.kind === "team") return <TeamSays c={c} hold={hold} enter={enter} />;
+  if (c.kind === "team") return c.match ? <TeamSays c={c} m={c.match} hold={hold} enter={enter} /> : <Coming />;
   return (
     <span className="flex min-h-11 items-center justify-between gap-3">
       <span className="min-w-0">
@@ -86,8 +86,20 @@ function Head({ c, enter, text, live, before }: { c: SportChannel; enter: () => 
   );
 }
 
-function TeamSays({ c, hold, enter }: { c: TeamChannel; hold: () => void; enter: () => void }) {
-  const m = c.match;
+/** Its game's still on its way from the server: the line's place, and the one under it, held. */
+const Coming = () => (
+  <span data-coming role="status" className="block min-h-11">
+    <span className="sr-only">Finding their next game</span>
+    <span aria-hidden className="flex h-[26px] items-center">
+      <span className="block h-4 w-44 animate-pulse rounded-[3px] bg-white/[.16] motion-reduce:animate-none" />
+    </span>
+    <span aria-hidden className="mt-0.5 block text-row">
+      &nbsp;
+    </span>
+  </span>
+);
+
+function TeamSays({ c, m, hold, enter }: { c: TeamChannel; m: Match; hold: () => void; enter: () => void }) {
   const t = useTold(m);
   const { flash, gone } = useScored(m, t);
   const shows = t && t.away != null && t.home != null;

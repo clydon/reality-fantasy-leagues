@@ -64,8 +64,8 @@ function nameOf(w: Watch, short: boolean) {
   return { the, lines, max: lines.length > 1 ? (short ? 58 : 84) : short ? 92 : 118 };
 }
 
-/** A sport's: a team's game as its name, both teams whole at any length; a league by its own. */
-const sportNameOf = (c: SportChannel, short: boolean) => (c.kind === "team" ? ((lines) => ({ lines, max: short ? (lines.length > 1 ? 44 : 52) : 64 }))(versusLines(c.match)) : { lines: nameLines(c.name).lines, max: short ? 92 : 118 });
+/** A sport's: a team's game as its name, both teams whole at any length (its own, while its game's on its way); a league by its own. */
+const sportNameOf = (c: SportChannel, short: boolean) => (c.kind === "team" && c.match ? ((lines) => ({ lines, max: short ? (lines.length > 1 ? 44 : 52) : 64 }))(versusLines(c.match)) : { lines: nameLines(c.name).lines, max: short ? 92 : 118 });
 
 // The next picture comes in over the last, which stays whole under it: a fade through black is a flicker under a thumb.
 const over = (on: boolean) => ({ opacity: on ? 1 : 0, transition: on ? "opacity .24s ease" : "opacity 0s linear .26s", zIndex: on ? 2 : 1 }) as const;

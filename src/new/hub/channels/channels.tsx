@@ -14,6 +14,7 @@ import { memo, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMem
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import { START_EARLY_MS } from "@/lib/game/watch-along";
 import { fullOf, hubOf, isShow, lineOf, nameOf, steady, stopsOf, type Act, type Asked, type Chan, type Channel, type Hub, type Person, type Watch } from "@/lib/hub/channels";
+import type { Match } from "@/lib/hub/sports";
 import { cutAt, when } from "@/lib/hub/words";
 import type { Couch, CouchHub, Home, WatchPlan } from "../../data";
 import { plansApi, useSetPlans, useSetWatching, useStepMark } from "../../data";
@@ -58,7 +59,7 @@ export const hasChannels = (home: Home, couch: Couch | null) => {
   return home.sports === true || home.shows.some((s) => s.show.kind !== "sport") || home.couchShows.some((s) => s.show.kind !== "sport" && on.has(s.seasonId));
 };
 
-/** How long a phone that's never been here waits for my sport before the page goes up without it: it can hold what the page opens on. */
+/** How long the page waits for my sport where neither the phone nor the home read had it, before it goes up without: it can hold what it opens on. */
 const SPORT_MS = 1500;
 
 /** What it's all of, worked out apart from the page that shows it: a thumb on the row draws that page again, and none of this. */
@@ -67,14 +68,27 @@ export function Channels({ home: read, couch, hub, onProfile, onNone }: { home: 
   const practice = usePracticeShows();
   const home = useMemo(() => (practice.length ? { ...read, shows: [...read.shows, ...practice] } : read), [read, practice]);
   const now = useMinute();
-  const { sports, ready } = useSports(home, couch, now);
+  const { sports, ready, sure } = useSports(home, couch, now);
   const h = useMemo(() => hubOf(home, couch, hub, now, sports), [home, couch, hub, now, sports]);
-  return <Page h={h} home={home} couch={couch} hub={hub} ready={ready} onProfile={onProfile} onNone={onNone} />;
+  const [up, setUp] = useState(ready);
+  if (ready && !up) setUp(true);
+  useEffect(() => {
+    if (up) return;
+    const t = setTimeout(() => setUp(true), SPORT_MS);
+    return () => clearTimeout(t);
+  }, [up]);
+  const empty = up && !h.row.length;
+  useEffect(() => {
+    if (empty) onNone();
+  }, [empty, onNone]);
+  // (Made only once it goes up, so the first channel it draws is the one it opens on.)
+  return up && !empty ? <Page h={h} home={home} couch={couch} hub={hub} sure={sure} waiting={!ready} onProfile={onProfile} /> : <ChannelsLoading />;
 }
 
-const Page = memo(function Page({ h, home, couch, hub, ready, onProfile, onNone }: { h: Hub; home: Home; couch: Couch | null; hub: CouchHub | undefined; /** My sport's reads are in, or aren't coming. */ ready: boolean; onProfile: () => void; onNone: () => void }) {
-  // Null: untouched, on what can't wait, wherever that is once the server has answered. Touched, it stays: so does the row's order.
-  const [sel, setSel] = useState<{ id: string | null; dir: number; order: string[] | null }>(() => ({ ...left, dir: 0 }));
+const Page = memo(function Page({ h, home, couch, hub, sure, waiting, onProfile }: { h: Hub; home: Home; couch: Couch | null; hub: CouchHub | undefined; /** Nothing's still to come that could move a channel. */ sure: boolean; /** My leagues are still on their way. */ waiting: boolean; onProfile: () => void }) {
+  // Null: untouched, on what can't wait, wherever that is once the server has answered. Touched, it stays: so does the row's order. And on a first
+  // visit, whose last few reads can still say otherwise, it stays as it went up.
+  const [sel, setSel] = useState<{ id: string | null; dir: number; order: string[] | null }>(() => ({ id: left.id, order: left.order ?? (sure ? null : h.row.map((x) => x.id)), dir: 0 }));
   const row = useMemo(() => steady(h.row, sel.order), [h.row, sel.order]);
   const i = Math.max(0, row.findIndex((c) => c.id === sel.id));
   const c = row[i];
@@ -93,22 +107,6 @@ const Page = memo(function Page({ h, home, couch, hub, ready, onProfile, onNone 
     intoChan.current = c;
     left = { id: sel.id, order: sel.order };
   });
-  // My sport's reads are kept on the phone too, so this is a first visit's: the page waits a moment for them, then goes up without, and
-  // stays on what it opened on when they come.
-  const [waited, setWaited] = useState(ready);
-  if (ready && !waited) setWaited(true);
-  useEffect(() => {
-    if (waited || ready) return;
-    const t = setTimeout(() => {
-      setSel((s) => (s.order ? s : { id: rowRef.current[0]?.id ?? null, dir: 0, order: rowRef.current.map((x) => x.id) }));
-      setWaited(true);
-    }, SPORT_MS);
-    return () => clearTimeout(t);
-  }, [ready, waited]);
-  const empty = (waited || ready) && !c;
-  useEffect(() => {
-    if (empty) onNone();
-  }, [empty, onNone]);
   /** The page stays where it is, whatever what's tapped changes: a score shown can make it no longer what can't wait. */
   const hold = useCallback(() => setSel((s) => (s.order ? s : { id: into.current ?? null, dir: 0, order: rowRef.current.map((x) => x.id) })), []);
   const go = useCallback((id: string) => {
@@ -152,7 +150,6 @@ const Page = memo(function Page({ h, home, couch, hub, ready, onProfile, onNone 
     for (const x of h.here) if (x.w) by.set(x.w.id, [...(by.get(x.w.id) ?? []), x.p]);
     return by;
   }, [h.here]);
-  if (!waited && !ready) return <ChannelsLoading />;
   if (!c || !on) return <ChannelsLoading />;
   return (
     <SinceProvider h={h}>
@@ -166,7 +163,7 @@ const Page = memo(function Page({ h, home, couch, hub, ready, onProfile, onNone 
           <h1 className="sr-only">{fullOf(on)}</h1>
           {/* Heard when the channel changes, never as Home opens. */}
           <p role="status" className="sr-only">
-            {dir ? [fullOf(on), on.kind === "team" && on.match.moment === "pre" && !on.match.tbd && hourOf(on.match.at), on.head, on.act?.title].filter(Boolean).join(". ") : ""}
+            {dir ? [fullOf(on), on.kind === "team" && on.match?.moment === "pre" && !on.match.tbd && hourOf(on.match.at), on.head, on.act?.title].filter(Boolean).join(". ") : ""}
           </p>
           <div key={on.id} data-channel={on.id} className={`pointer-events-none relative [&_a]:pointer-events-auto [&_button]:pointer-events-auto ${dir ? "ch-in" : ""}`} style={{ "--ch-dx": `${dir * 26}px` } as CSSProperties}>
             <span aria-hidden className="ch-shade absolute inset-x-0 -top-14 bottom-0 -z-10 bg-[linear-gradient(180deg,transparent,rgba(6,8,12,.52)_34%)]" />
@@ -189,7 +186,7 @@ const Page = memo(function Page({ h, home, couch, hub, ready, onProfile, onNone 
         </section>
         {/* The page under the picture: the light still falls on it at night, and by day it's paper. */}
         <div data-under className="relative bg-background dark:bg-transparent">
-          <LeagueLines lines={h.leagues} waiting={!ready} />
+          <LeagueLines lines={h.leagues} waiting={waiting} />
           <Under home={home} couch={couch} hub={hub} h={h} onWho={setWho} asking={asking} />
         </div>
       </div>
@@ -476,6 +473,7 @@ const SLANT = "[clip-path:polygon(0_0,100%_0,calc(100%_-_15px)_100%,0_100%)]";
 const Do = memo(function Do({ c, seen: onSeen, couchId }: { c: Chan; seen: (w: Watch, n: number) => void; couchId: string | null }) {
   const { done, step } = useSince();
   const held = useHeld(c);
+  const [coming] = useState(c.kind === "team" && !c.match);
   const first = useFirst(`do:${c.id}`);
   const made = first ? done(c.id) : null;
   const [left, setLeft] = useState(false);
@@ -493,7 +491,7 @@ const Do = memo(function Do({ c, seen: onSeen, couchId }: { c: Chan; seen: (w: W
         <ChevronRight className="size-4 flex-none text-white/80" aria-hidden />
       </NavLink>
     ) : (
-      <span className={`block ${held ? "mt-2.5 h-11" : "h-1.5"}`} />
+      <span className={`block ${coming ? "mt-3 h-[70px]" : held ? "mt-2.5 h-11" : "h-1.5"}`} />
     );
   const seen = a.kind === "watch";
   const bar = `nd-press absolute inset-y-0 left-0 isolate flex items-center gap-3 px-4 ${seen ? "right-[104px]" : "right-0"} ${a.due ? "text-chyron-foreground" : GOOD.has(a.kind) ? "text-good-foreground" : "text-white"} ${made ? (step ? "ch-rise" : "opacity-0") : ""}`;
@@ -507,7 +505,7 @@ const Do = memo(function Do({ c, seen: onSeen, couchId }: { c: Chan; seen: (w: W
           {doneWords(gone)}
         </span>
       )}
-      {c.kind === "team" && a.kind === "join" ? <WatchGame c={c} a={a} couchId={couchId} className={bar} /> : (
+      {c.kind === "team" && c.match && a.kind === "join" ? <WatchGame m={c.match} live={c.live} a={a} couchId={couchId} className={bar} /> : (
       <NavLink
         href={a.href}
         data-act={a.kind}
@@ -535,12 +533,12 @@ const Do = memo(function Do({ c, seen: onSeen, couchId }: { c: Chan; seen: (w: W
 });
 
 /** A team's game, watched along from here: its live view opens over Home, and the couch can see I'm in it (only while it's on). */
-function WatchGame({ c, a, couchId, className }: { c: Extract<Chan, { kind: "team" }>; a: Act; couchId: string | null; className: string }) {
+function WatchGame({ m, live, a, couchId, className }: { m: Match; live: boolean; a: Act; couchId: string | null; className: string }) {
   const open = useOpenSportLive();
-  const setWatching = useSetWatching(couchId, c.league);
+  const setWatching = useSetWatching(couchId, m.league);
   const watch = () => {
-    if (couchId && c.live) void setWatching(c.match.id, true).catch(() => {});
-    open(c.league, c.match.id);
+    if (couchId && live) void setWatching(m.id, true).catch(() => {});
+    open(m.league, m.id);
   };
   return (
     <button

@@ -496,7 +496,7 @@ async function up(pool, stage) {
   const follows = arg("teams", "") ? arg("teams", "").split(",").map((x) => x.split(":")) : S1.sport ? [] : fans.map((w) => [w, "football/nfl", "17"]);
   const alone = arg("leagues", "").split(",").filter(Boolean).map((x) => x.split(":"));
   const own = await sport(pool, { couchId, users, owner, follows, alone, watching: S1.team, at: now });
-  if (arg("holds", "yes") === "no") await pool.query("UPDATE user_settings SET sports_hidden = false WHERE user_id = $1", [owner]);
+  if (arg("holds", "yes") === "no") await pool.query("UPDATE user_settings SET hide_sports_scores = false WHERE user_id = $1", [owner]);
   const out = { stage, at: S1.at, couchId, users, leagues, seasons: Object.fromEntries(Object.values(seasons).map((s) => [s.key, { seasonId: s.seasonId, through: s.through, count: s.count }])), fans, game: own, watchingTeam: S1.team ?? null };
   fs.writeFileSync(path.join(DIR, "world.json"), JSON.stringify(out, null, 2));
   return out;

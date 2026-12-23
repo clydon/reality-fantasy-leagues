@@ -3,7 +3,7 @@
 // A sport's picture (docs/design-round/hub-channels.md): the two teams' colours meeting on the house's slant, each one's mark as large as a
 // show's face; a league's own photo; and the same small, for the row. A mark is only ever the couch's own picture for the team, or our
 // letters (docs/PLAN-team-logos.md): never a league's logo.
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { shortState, versusLines, type LeagueChannel, type Match, type SportChannel, type TeamChannel } from "@/lib/hub/sports";
 import { teamBg, teamInk } from "@/lib/sports/team-badge";
 import { NavLink } from "../../nav";
@@ -37,11 +37,12 @@ export function TeamMarkAt({ t, size, plain = false, className = "", style }: { 
 const ground = (t: Mark, at: string, size: number, angle: number) => `radial-gradient(circle at ${at}, ${teamBg(t.color)} ${Math.round(size * 0.38)}px, transparent ${Math.round(size * 0.92)}px), linear-gradient(${angle}deg, ${colourField(teamBg(t.color), "lit")}, ${colourField(teamBg(t.color), "rest")} 85%)`;
 
 /** The two of them, each mark at its outer edge, part of it off the phone. On a short phone they're smaller and higher: the time or the score
- *  stands under them, never on them. */
+ *  stands under them, never on them. While its game's on its way, my team's own colour alone; the two come in over it. */
 export function Fields({ c, short }: { c: TeamChannel; short: boolean }) {
-  const { away, home } = c.match;
+  const [late] = useState(!c.match);
+  const { away, home } = c.match ?? { away: c.team, home: c.team };
   // Between the name, one line or two, and the number.
-  const two = versusLines(c.match).length > 1;
+  const two = !!c.match && versusLines(c.match).length > 1;
   const [size, y, off] = short ? [150, 180, 12] : two ? [200, 280, 14] : [238, 266, 32];
   const x = size / 2 - off;
   // (Under a phone's notch the picture starts higher, and they don't.)
@@ -50,17 +51,21 @@ export function Fields({ c, short }: { c: TeamChannel; short: boolean }) {
   // A short phone's two lines leave them no room: small, past the time, till a score wants the place.
   const small = short && two;
   return (
-    <span aria-hidden className="absolute inset-0 block overflow-hidden">
-      <span className="absolute inset-0 overflow-hidden" style={{ background: ground(away, `${x}px ${down(y)}`, size, 110) }}>
-        {!small && <TeamMarkAt t={away} size={size} className="absolute" style={{ ...mark, left: -off }} />}
-      </span>
-      <span className="absolute inset-y-0 left-[43%] right-0 overflow-hidden [clip-path:polygon(56px_0,100%_0,100%_100%,0_100%)]" style={{ background: ground(home, `calc(100% - ${x}px) ${down(y)}`, size, 250) }}>
-        {!small && <TeamMarkAt t={home} size={size} className="absolute" style={{ ...mark, right: -off }} />}
-      </span>
-      {small && !c.match.told && (
-        <span className="absolute right-3 flex gap-1.5" style={{ top: down(204) }}>
-          <TeamMarkAt t={away} size={46} plain />
-          <TeamMarkAt t={home} size={46} plain />
+    <span aria-hidden className="absolute inset-0 block overflow-hidden" style={late ? { background: ground(c.team, `50% ${down(y)}`, size, 110) } : undefined}>
+      {c.match && (
+        <span className={`absolute inset-0 block ${late ? "ch-fade" : ""}`}>
+          <span className="absolute inset-0 overflow-hidden" style={{ background: ground(away, `${x}px ${down(y)}`, size, 110) }}>
+            {!small && <TeamMarkAt t={away} size={size} className="absolute" style={{ ...mark, left: -off }} />}
+          </span>
+          <span className="absolute inset-y-0 left-[43%] right-0 overflow-hidden [clip-path:polygon(56px_0,100%_0,100%_100%,0_100%)]" style={{ background: ground(home, `calc(100% - ${x}px) ${down(y)}`, size, 250) }}>
+            {!small && <TeamMarkAt t={home} size={size} className="absolute" style={{ ...mark, right: -off }} />}
+          </span>
+          {small && !c.match.told && (
+            <span className="absolute right-3 flex gap-1.5" style={{ top: down(204) }}>
+              <TeamMarkAt t={away} size={46} plain />
+              <TeamMarkAt t={home} size={46} plain />
+            </span>
+          )}
         </span>
       )}
     </span>
@@ -115,7 +120,7 @@ const Half = ({ m }: { m: Match }) => (
 
 /** What a sport throws down the page: its teams' colours, one each side; a league's photo's. */
 export function SportLight({ c }: { c: SportChannel }) {
-  const m = c.kind === "team" ? c.match : c.games[0];
+  const m = c.kind === "team" ? (c.match ?? { away: c.team, home: c.team }) : c.games[0];
   if (!m) return <LeaguePhoto c={c as LeagueChannel} className="opacity-60 blur-[34px] brightness-[1.15] saturate-[1.5]" />;
   const [a, h] = [m.away, m.home].map((t) => colourField(teamBg(t.color), "lit"));
   return <span className="absolute inset-0 block opacity-70" style={{ background: `radial-gradient(120% 70% at 20% 30%, ${a}, transparent 70%), radial-gradient(120% 70% at 90% 40%, ${h}, transparent 70%)` }} />;

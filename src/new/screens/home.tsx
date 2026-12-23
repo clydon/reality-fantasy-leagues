@@ -54,7 +54,7 @@ export function HomeScreen() {
   const home = useMemo(() => (read && practiceReveal ? withPracticeReveal(read, practiceReveal) : read), [read, practiceReveal]);
   const couch = useCurrentCouch(home);
   // The couch's reads alongside the home's, not after it (data.ts).
-  useEarlyCouchReads(read);
+  useEarlyCouchReads(read, me.hub === "channels");
   const { data: hub } = useCouchHub(couch?.id ?? null);
   const asked = useSearchParams().get("hub");
   const [profile, setProfile] = useState(false);
