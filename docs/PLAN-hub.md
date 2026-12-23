@@ -279,3 +279,19 @@ couch's read shares its work); asking it beside the couch's (no sooner: one core
 **Left:** `/api/sports/mine` is still asked by Channels for one thing, the real game each of my sports games is on; a move that said it itself would save
 that read on every visit. Showing a whole league's scores tells the server a game at a time, each after the one before, and asks for all the scores again
 each time (`scores.tsx showScores`): a dozen on a Sunday. A league I follow alone, with none of its days in hand, is a plain colour and then its games.
+
+## What slices 1 to 4 left, as built (2026-12-23, branch `hub-finish`)
+
+What somebody would meet in their first five minutes, found on a copy of production as each of the couch's three people:
+
+- **A season whose finale is out was "You're up to date"**, since its listing said "airing" for days after: its last one out with nothing to come is over
+  now (`watchOf`). So the season says how it went, in the champion plate's own words ("You won Lineup League and 2 more": `lib/hub/ended.ts`, one
+  wording for both Homes), and its bar is See how it ended.
+- **Ten games on one show had one line, of which game it didn't say.** Two: it's named ("Pool Party: you're 2nd, 4 points behind Riley"), unless the bar
+  names it. Three or more: "You're 1st in 4 of your 10 games", else "2nd in Confidence picks, your best of 10". A line of standing is never cut short.
+- **Your games,** first under the first view (the persona pass: "your place and how it moved in each game"): each show I play on, my best three
+  there with place, gap and how far I moved with the last episode, and a way to the rest, which opens that show's. The move is a new optional field
+  of the couch's read (`PlayingGame.moved`), from the standing it reads already: no query. Not for one game in all; not a sport's (its channel says it).
+- **Two seasons of one show** are "The Traitors 3" and "The Traitors 5" everywhere on the page.
+- **Under a poster:** "Casey's done" where a friend has just finished what I had; a long name is left to its face. A friend one behind on last week's
+  finale no longer reads as the season coming back.

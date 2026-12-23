@@ -1,18 +1,20 @@
 "use client";
 
-// The page under Channels' first view (docs/design-round/hub-channels.md), past each league's line (league-line.tsx): where everyone is on
-// everything, the couch's life (talk.tsx), the one next thing while it's still filling up, and the hub's other pages, each with what's in it now. All at once when its reads are in (ui/loaded.tsx): it starts under the fold.
+// The page under Channels' first view (docs/design-round/hub-channels.md), past each league's line (league-line.tsx): how I stand in each game of
+// mine, where everyone is on everything, the couch's life (talk.tsx), the one next thing while it's still filling up, and the hub's other pages, each with what's in it now. All at once when its reads are in (ui/loaded.tsx): it starts under the fold.
 import { memo, startTransition, useEffect, useState, type ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import { isShow, type Hub } from "@/lib/hub/channels";
+import { gamesOf, isShow, type Hub } from "@/lib/hub/channels";
 import { dayOf } from "../../clock";
 import type { Couch, CouchHub, Home } from "../../data";
-import { useNav } from "../../nav";
+import { NavLink, useNav } from "../../nav";
 import { paths } from "../../routes";
 import { Loaded } from "../../ui/loaded";
 import { usePushedPage } from "../../ui/page";
 import { openWatching } from "../../watching/sheets";
+import { PlaceChip } from "../../ui/place-chip";
 import { NextUp } from "../next-thing";
+import { isDanger } from "../plate-rows";
 import { PlayOnYourOwn } from "../solo-hub";
 import { sized } from "./parts";
 import { Season } from "./sheets";
@@ -32,6 +34,7 @@ export const Under = memo(function Under({ home, couch, hub, h, onWho, asking }:
     <Loaded fallback={<UnderLoading />}>
       {/* The first thing under the row shows its head at the screen's foot, where no league's line does: there's more below. */}
       <div className={h.leagues.length ? "" : "[&>:first-child]:!mt-0 [&>:first-child]:!pt-2"}>
+      <Games h={h} hub={hub} />
       <Everyone h={h} onWho={onWho} />
       {couch && <Life h={h} asking={asking} />}
       <NextUp home={home} couch={couch} className="mx-4 mt-12" />
@@ -52,6 +55,57 @@ const UnderLoading = () => (
       </div>
     ))}
   </div>
+);
+
+/** Each show I play on, and how I stand in each game there: my place, what's between me and the next, how far I moved with the last episode
+ *  I've seen. The first view has one line for all of them. */
+function Games({ h, hub }: { h: Hub; hub: CouchHub | undefined }) {
+  const on = gamesOf(h, hub?.games ?? []);
+  if (!on.length) return null;
+  return (
+    <section data-my-games className="px-4 pt-12">
+      <h2 className="type-section ch-head">Your games</h2>
+      {on.map(({ w, over, games, rest }) => (
+        <div key={w.id} data-my-games-on={w.id} className="mt-4 flex items-start gap-4">
+          <span className="mt-1 h-[63px] w-[42px] flex-none overflow-hidden rounded-[3px] bg-card">
+            {/* eslint-disable-next-line @next/next/no-img-element -- the season's own poster */}
+            {w.poster && <img src={sized(w.poster, 154)} alt="" loading="lazy" draggable={false} className="size-full object-cover" />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <span className="block text-detail font-semibold text-foreground/80">{over ? `${w.full}, how it ended` : w.name}</span>
+            {games.map((g) => (
+              <NavLink key={g.leagueId} href={paths.gamePage(g.seasonId, g.leagueId)} data-my-game={g.leagueId} className="nd-press flex min-h-[56px] items-center gap-3 border-t border-border py-2 [span+&]:border-t-0">
+                <span className="min-w-0 flex-1">
+                  <b className="block truncate text-row font-bold">{g.name}</b>
+                  <span className="line-clamp-2 text-detail leading-snug text-muted-foreground">{(g.fact || g.line || "").replace(/ · /g, ", ")}</span>
+                </span>
+                {!!g.moved && !g.ended && <Moved by={g.moved} />}
+                {g.chip && <PlaceChip form={g.chip} tone={g.won ? "good" : g.out || g.ended ? "muted" : isDanger(g.chip) ? "danger" : "ink"} />}
+                {g.chip && <span className="sr-only">{g.chip}</span>}
+              </NavLink>
+            ))}
+            {rest > 0 && (
+              <NavLink href={paths.show(w.id, "games")} data-my-games-more className="nd-press flex min-h-11 items-center gap-1 border-t border-border text-body-small font-semibold text-muted-foreground">
+                {rest} more here
+                <ChevronRight className="size-4 flex-none" aria-hidden />
+              </NavLink>
+            )}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** How far my place moved: a caret and how many, up in green. */
+const Moved = ({ by }: { by: number }) => (
+  <span data-moved={by} className={`type-num flex flex-none items-center gap-1 text-detail ${by > 0 ? "text-good" : "text-muted-foreground"}`}>
+    <svg viewBox="0 0 10 8" aria-hidden className={`size-2 ${by > 0 ? "" : "rotate-180"}`}>
+      <path d="M5 0 10 8H0z" fill="currentColor" />
+    </svg>
+    <span className="sr-only">{by > 0 ? "up" : "down"} </span>
+    {Math.abs(by)}
+  </span>
 );
 
 /** Every show with somebody on it, its season as a line and us along it. Not for one show, nor for someone on their own: it's said above. */

@@ -5,7 +5,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { interopDefault: true, alias: { "@": path.join(__dirname, "..", "src") } });
-const { hubOf, stopsOf, lineOf, lifeOf, canAsk, canWrite, questionsFor, steady, placeSentence, stepAside } = jiti("../src/lib/hub/channels.ts");
+const { hubOf, gamesOf, stopsOf, lineOf, lifeOf, canAsk, canWrite, questionsFor, steady, placeSentence, stepAside } = jiti("../src/lib/hub/channels.ts");
 const { matchOf, clockWords, scoredWords, runsFor } = jiti("../src/lib/hub/sports.ts");
 const { byWords, when, startsIn, cutAt } = jiti("../src/lib/hub/words.ts");
 const { isReadyQuestion, readyQuestions } = jiti("../src/lib/hub/questions.ts");
@@ -287,6 +287,46 @@ test("a season I played and lost: who won it, and where I came; one I won before
   assert.deepEqual([h([lost]).head, h([lost]).act.line, h([lost]).won], ["Riley won Pool Party", "You were 2nd", false]);
   const both = h([lost, { leagueId: "l2", seasonId: "s", name: "Lineup League", ended: true, won: true, fact: "You won", line: "You won by 20 points" }]);
   assert.deepEqual([both.head, both.act.line, both.won], ["You won Lineup League", "You won by 20 points", true]);
+});
+
+test("the finale's out and the listing still says it's airing: the season's over, and how it went leads", () => {
+  const aired = { status: "airing", upNext: null, latestAired: 13, seenThrough: 13, latestAt: at(-6), finishedAt: at(-5), games: [game()] };
+  const won = (id, o = {}) => ({ leagueId: id, seasonId: "s", name: id, ended: true, won: true, fact: "You won", line: "You won", ...o });
+  const h = make({ shows: [show("s", aired)], hub: { watching: [], games: [won("Lineup League"), won("Pool Party"), won("Bank Night", { won: false })] } });
+  assert.deepEqual([the(h, "s").w.over, the(h, "s").head, the(h, "s").act.title], [true, "You won Lineup League and 1 more", "See how it ended"]);
+  // One that's on now, or a count that's behind the season, isn't.
+  assert.equal(the(make({ shows: [show("s", { ...aired, upNext: { number: 14, airAt: at(1), runtimeMin: 60, live: false } })] }), "s").w.over, false);
+});
+
+test("my games: one named by the bar goes unnamed, two say which, three are a tally; under the page each stands by itself", () => {
+  const g = (id, rank, o = {}) => ({ leagueId: id, seasonId: "s", name: id, ended: false, rank, chip: `${rank}nd`, fact: "4 points behind Ivy", ...o });
+  const s = (games, o = {}) => make({ shows: [show("s", { seenThrough: 6, games: [game()], ...o.show })], moves: o.moves ?? [], hub: { watching: [], games } });
+  assert.equal(the(s([g("A", "2")]), "s").under, "You’re 2nd, 4 points behind Ivy");
+  assert.equal(the(s([g("A", "2"), g("B", "3")]), "s").under, "A: you’re 2nd, 4 points behind Ivy");
+  assert.equal(the(s([g("A", "2"), g("l1", "3")], { moves: [lineup()] }), "s").under, "You’re 3rd, 4 points behind Ivy", "the game the bar's move is for");
+  const three = [g("A", "2", { out: true }), g("B", "3"), g("C", "1"), g("D", "T1")];
+  const h = s(three);
+  assert.equal(the(h, "s").under, "You’re 1st in 2 of your 4 games");
+  assert.equal(the(s(three.slice(0, 3).map((x) => (x.name === "C" ? g("C", "4") : x))), "s").under, "3rd in B, your best of 3");
+  const [on] = gamesOf(h, three);
+  assert.deepEqual([on.games.map((x) => x.name), on.rest, on.over], [["C", "D", "B"], 1, false]);
+  assert.equal(the(s([g("A", "1", { chip: null, fact: "No points yet" }), g("B", "2"), g("C", "4")]), "s").under, "2nd in B, your best of 3", "everyone level is no place");
+  assert.deepEqual(gamesOf(h, [three[0]]), [], "one in all: the page has said it");
+  // Nothing on: its place is a line of its own, and the tally opens the show's games.
+  const quiet = the(s(three, { show: { seenThrough: 7 } }), "s");
+  assert.deepEqual([quiet.standing.name, quiet.standing.fact, quiet.standing.href], ["You’re 1st in 2 of your 4 games", "", "/show/s/games"]);
+});
+
+test("two seasons of one show are told apart; a finished one a friend has just finished says so", () => {
+  const t = (id, n, o = {}) => show(id, { seasonNumber: n, ...o, show: { name: "The Traitors" } });
+  const h = make({ shows: [t("t5", 5), t("t3", 3, { seenThrough: 4 }), show("other")] });
+  assert.deepEqual(h.watches.map((w) => w.name), ["The Traitors 5", "The Traitors 3", "other"]);
+  const done = make({ shows: [show("s", over)], people: [member("casey", { s: 13 }, { s: at(0, 19) })] });
+  assert.equal(the(done, "s").tag, "Casey’s done");
+  // Last week's finale, one behind: only finishing it. Weeks after, the season's back; a long name's left to its face.
+  const late = (id, out) => the(make({ shows: [show("s", { ...over, latestAt: out })], people: [member(id, { s: 12 }, { s: at(0, 19) })] }), "s");
+  assert.deepEqual([late("casey", at(-3)).head, late("casey", at(-3)).tag], ["You finished it", "Finished"]);
+  assert.deepEqual([late("casey", at(-30)).tag, late("bernadette", at(-30)).tag], ["Casey’s on it", "Watching it"]);
 });
 
 // ---- my sport

@@ -18,6 +18,7 @@ import { paths } from "@/new/routes";
 import { draftRoomPage } from "@/new/show/draft-words";
 import { moveCard } from "@/new/show/moves";
 import { gameDoor, toTheMove } from "@/new/sports/door";
+import { wonWords } from "./ended";
 import { readyQuestions } from "./questions";
 import { aboutOf, leagueLines, rankOf, sportChannels, startsAt, theTeam, type LeagueLine, type SportChannel, type Sports } from "./sports";
 import { agoOf, byWords, cap, DAY, finishedWords, HOUR, JUST, MIN, names, NOW_KINDS, outSince, shortDay, SOON, startsIn, when } from "./words";
@@ -222,7 +223,8 @@ function watchOf(raw: Raw, home: HomeShow | null, people: { p: Person; at: Recor
   const who = people
     .flatMap(({ p, at }) => (p.you ? (mine == null ? [] : [{ p, n: mine }]) : at[raw.seasonId] != null ? [{ p, n: at[raw.seasonId] }] : []))
     .sort((a, b) => Number(b.p.you) - Number(a.p.you) || b.n - a.n);
-  const over = raw.status === "completed";
+  // Its last one's out and nothing's to come: over, however long its listing takes to say so (a finale's season stayed "airing" for days).
+  const over = raw.status === "completed" || (!raw.upNext && !!raw.episodeCount && out >= raw.episodeCount);
   const at = time(raw.upNext?.airAt);
   const began = raw.premiereDate ? Date.parse(`${raw.premiereDate.slice(0, 10)}T12:00:00Z`) : null;
   const behind = mine == null ? 0 : Math.max(0, out - mine);
@@ -240,7 +242,7 @@ function watchOf(raw: Raw, home: HomeShow | null, people: { p: Person; at: Recor
     yours: !!home,
     mine,
     who,
-    paced: raw.release === "binge" || (over && !played && raw.latestAt != null && now - Date.parse(raw.latestAt) >= SETTLED_MS),
+    paced: raw.release === "binge" || (raw.status === "completed" && !played && raw.latestAt != null && now - Date.parse(raw.latestAt) >= SETTLED_MS),
     out,
     total: Math.max(raw.episodeCount ?? 0, out),
     // A talk show is tonight's: nobody catches up on forty of them.
@@ -300,6 +302,9 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
     ...own.map((s) => watchOf(s, s, all, now, played.has(s.seasonId))),
     ...home.couchShows.filter((s) => s.show.kind !== "sport" && !own.some((m) => m.seasonId === s.seasonId)).map((s) => watchOf(s, null, all, now, played.has(s.seasonId))),
   ];
+  // Two seasons of one show here: each by its season too ("The Traitors 3"), or nothing on the page says which is which.
+  const twins = watches.filter((w) => watches.some((y) => y.id !== w.id && y.name === w.name));
+  for (const w of twins) w.name = w.full;
   const of = (id: string | undefined) => watches.find((w) => w.id === id) ?? null;
   const yours = watches.filter((w) => w.yours);
   const moves = movesByDue(home.moves);
@@ -390,7 +395,7 @@ export function hubOf(home: Home, couch: Couch | null, hub: CouchHub | undefined
   const lit = (w: Watch) => w.left > 0 || w.id === hot?.w.id || liveFor(w) || startsSoon(w, now) || due.some((x) => x.w.id === w.id) || !!w.home?.results?.reveal || !!w.home?.results?.final;
   const theirs = watches.filter((w) => !w.yours && w.who.length).sort((a, b) => b.who.length - a.who.length || (a.next?.at ?? 9e15) - (b.next?.at ?? 9e15) || a.name.localeCompare(b.name));
   const plans = (home.plans ?? []).filter((p) => p.couchId === couch?.id);
-  const x: Ctx = { now, here, news, hot, due, games: (hub?.games ?? []).filter((g) => !g.archived), read: !!hub || !couch, plans, couch };
+  const x: Ctx = { now, here, news, hot, due, games: (hub?.games ?? []).filter((g) => !g.archived), read: !!hub || !couch, plans, couch, you: you.id };
   const mine = [
     ...yours.filter((w) => !done(w)).map((w) => ({ c: channelOf(w, x, lit(w)) as Chan, calls: lit(w), since: w.startedAt, name: w.name })),
     ...sport.map((c) => ({ c: c as Chan, calls: c.calls, since: c.since, name: c.name })),
@@ -438,10 +443,24 @@ interface Ctx {
   read: boolean;
   plans: WatchPlan[];
   couch: Couch | null;
+  you: string;
 }
 
 /** The game of mine a season I've just finished is said by: one I won before any other. */
-const endedOf = (w: Watch, x: Ctx) => ((over) => over.find((g) => g.won) ?? over[0])(x.games.filter((g) => g.seasonId === w.id && g.ended));
+const endedOf = (w: Watch, x: Ctx) => ((over) => wonWords(over, x.you)?.game ?? over[0])(x.games.filter((g) => g.seasonId === w.id && g.ended));
+/** My place in a game, where it says one: a game with no points yet, or asked once and still open, has everyone level (no `chip`). */
+const placeOf = (g: Pick<PlayingGame, "rank" | "chip">) => (g.chip ? Number(g.rank?.replace(/^T/, "")) || null : null);
+/** Under a poster there's room for a short name; a longer one is its face's to say. */
+const tagOf = (name: string, does: string, alone: string) => ((s) => (s.length <= 13 ? s : alone))(`${name}${does}`);
+/** Three games or more on one show, in a line: where I lead ("You're 1st in 3 of your 10 games"), else my best ("2nd in Confidence picks,
+ *  your best of 10"). Null before any has a place. */
+function tally(games: PlayingGame[]): string | null {
+  const placed = games.filter((g) => !g.out && placeOf(g) && !g.coop);
+  const first = placed.filter((g) => placeOf(g) === 1).length;
+  if (first) return `You’re 1st in ${first} of your ${games.length} games`;
+  const best = placed.sort((a, b) => placeOf(a)! - placeOf(b)!)[0];
+  return best ? `${ordinal(placeOf(best)!)} in ${best.name}, your best of ${games.length}` : null;
+}
 /** How it ended, in a line: "You won by 20 points"; where I didn't, only where I came (who won is the page's own headline). */
 const endLine = (g: PlayingGame) => ((parts) => (g.won ? parts.join(", ") : cap(parts[parts.length - 1])))((g.line ?? "").split(" · "));
 
@@ -500,10 +519,15 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
   const live = liveFor(w);
   const ep = (n: number) => `${w.word} ${n}`;
   const newest = (p: Person) => x.news.find((n) => n.p.id === p.id && n.w.id === w.id)?.at ?? 0;
-  // Someone's into a season I finished: it's back.
-  const starter = w.yours && w.over && w.left === 0 ? others.filter((y) => y.n < w.out && newest(y.p) > 0).sort((a, b) => newest(b.p) - newest(a.p))[0] : undefined;
+  // Someone's into a season I finished, a good while after its last one came out: it's back. (Whoever's one behind on last week's finale is
+  // only finishing it.)
+  const starter = w.yours && w.over && w.left === 0 ? others.filter((y) => y.n < w.out && newest(y.p) > (w.outAt ?? 0) + 7 * DAY).sort((a, b) => newest(b.p) - newest(a.p))[0] : undefined;
   const here = x.games.filter((g) => g.seasonId === w.id);
-  const game = here.find((g) => !g.ended && g.fact) ?? here.find((g) => g.fact || g.line) ?? null;
+  const playing = here.filter((g) => !g.ended && g.fact);
+  // The one the bar's move is for, else the first: with three or more on it, how they stand together (tally).
+  const due = act?.kind === "move" ? x.due.find((y) => y.w.id === w.id)?.m.leagueId : undefined;
+  const game = playing.find((g) => g.leagueId === due) ?? playing[0] ?? here.find((g) => g.fact || g.line) ?? null;
+  const many = playing.length > 2 ? tally(playing) : null;
   const near = !w.over && w.next?.at != null && w.next.at > now ? w.next.at : null;
   const tonight = near != null && dayDiff(near, now) === 0;
   const said = near != null ? when(near, now) : "";
@@ -517,7 +541,8 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
     : "You’re up to date";
   // How my game on it ended ("You won Lineup League"), once the couch's read has it.
   const last = justOver(w, now) ? endedOf(w, x) : undefined;
-  const ended = !last ? null : last.won ? `You won ${last.name}` : last.winners?.length === 1 ? `${last.winners[0].name} won ${last.name}` : null;
+  const mine = last ? wonWords(here.filter((g) => g.ended), x.you) : null;
+  const ended = !last ? null : mine ? mine.text : last.winners?.length === 1 ? `${last.winners[0].name} won ${last.name}` : null;
   const head =
     starter ? `${starter.p.name} ${starter.n > 3 ? "is watching" : "just started"} it`
     : live ? ep(w.next!.n)
@@ -525,7 +550,9 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
     : act?.kind === "reveal" ? state
     : (act?.kind === "move" || startsSoon(w, now) || (w.left === 0 && tonight)) && nextLine && w.out > 0 ? nextLine
     : (ended ?? state);
-  const place = game && !game.ended ? placeSentence(game) : null;
+  const how = game && !game.ended ? placeSentence(game) : null;
+  // Said of which game, where the bar doesn't name the one it's of.
+  const place = many ?? (how && playing.length > 1 && game!.leagueId !== due ? `${game!.name}: ${how.replace(/^You’re/, "you’re")}` : how);
   const under =
     starter ? (w.finishedAt ? `You finished it ${finishedWords(w.finishedAt, now)}` : null)
     : live ? (w.next!.at != null ? `Since ${hourOf(w.next!.at)}` : null)
@@ -538,11 +565,11 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
   if (w.old && w.left > 0 && w.startedAt && w.mine! > 1) pace = `At your pace, done by ${new Date(now + ((now - w.startedAt) / w.mine!) * w.left).toLocaleDateString("en-US", { month: "long", day: "numeric" })}`;
   else if (near != null && w.out > 0) pace = `Next: ${shortDay(near, now)}`;
   const tag =
-    starter ? `${starter.p.name} started`
+    starter ? (starter.n > 3 ? tagOf(starter.p.name, "’s on it", "Watching it") : tagOf(starter.p.name, " started", "Started it"))
     : live ? "On now"
     : w.left > 0 ? (w.old ? `${w.ep} ${w.mine! + 1} next` : w.left === 1 ? `${w.ep} ${w.out} out` : `${w.left} to watch`)
     : near != null ? (tonight ? (new Date(near).getHours() >= 17 ? "Tonight" : "Today") : shortDay(near, now))
-    : w.over ? "Finished"
+    : w.over ? (x.hot?.w.id === w.id && x.hot.n >= w.out ? tagOf(x.hot.p.name, "’s done", "Just done") : "Finished")
     : w.out ? "Up to date"
     : "Soon";
   return {
@@ -559,9 +586,9 @@ function channelOf(w: Watch, x: Ctx, lit: boolean): Channel {
     theirs: !w.yours,
     hot: x.hot?.w.id === w.id ? x.hot : null,
     told: starter?.p ?? null,
-    standing: !act && game && (game.fact || game.line) ? { name: game.name, fact: (game.fact || game.line || "").replace(/ · /g, ", "), place: game.rank && !game.ended ? ordinal(Number(game.rank.replace(/^T/, ""))) : null, href: paths.gamePage(w.id, game.leagueId) } : null,
+    standing: !act && many ? { name: many, fact: "", place: null, href: paths.show(w.id, "games") } : !act && game && (game.fact || game.line) ? { name: game.name, fact: (game.fact || game.line || "").replace(/ · /g, ", ").replace(/^(You|Your|The couch) /, (s) => s.toLowerCase()), place: game.rank && !game.ended ? ordinal(Number(game.rank.replace(/^T/, ""))) : null, href: paths.gamePage(w.id, game.leagueId) } : null,
     waits: !x.read && w.games.length > 0,
-    won: !!last?.won,
+    won: !!mine,
   };
 }
 
@@ -724,6 +751,33 @@ export function lifeOf(h: Hub): Life | null {
     ahead: once(h.ahead.filter((x) => !(line?.kind === "ahead" && line.ahead.p.id === x.p.id && line.ahead.w.id === x.w.id)), 2),
   };
   return life.gifs || life.said.length || life.ask.length || life.ahead.length ? life : null;
+}
+
+// ---------- my games ----------
+
+/** One show's games of mine, how each stands. `rest`: how many more there are. */
+export interface GamesOn {
+  w: Watch;
+  /** They ended, with its season. */
+  over: boolean;
+  games: PlayingGame[];
+  rest: number;
+}
+/** How many of a show's games are named. */
+const NAMED = 3;
+
+/** Each show I play on, in the row's order, and how I stand in each game there: the ones still going, my best first, whichever I'm out of
+ *  last; on a season I've just finished, how they ended. Nothing for one game in all: the page has said it. */
+export function gamesOf(h: Hub, games: PlayingGame[]): GamesOn[] {
+  const rank = (g: PlayingGame) => (g.out ? 100 : 0) + (g.won ? 0 : (placeOf(g) ?? (Number.parseInt(g.chip ?? "", 10) || 90)));
+  const on = h.row.flatMap((c): GamesOn[] => {
+    if (!isShow(c) || !c.w.yours) return [];
+    const here = games.filter((g) => g.seasonId === c.id && !g.archived && (g.fact || g.line));
+    const going = here.filter((g) => !g.ended);
+    const mine = going.length ? going : justOver(c.w, h.now) ? here : [];
+    return mine.length ? [{ w: c.w, over: !going.length, games: [...mine].sort((a, b) => rank(a) - rank(b)).slice(0, NAMED), rest: Math.max(0, mine.length - NAMED) }] : [];
+  });
+  return on.reduce((n, x) => n + x.games.length, 0) > 1 ? on : [];
 }
 
 // ---------- asking someone ----------

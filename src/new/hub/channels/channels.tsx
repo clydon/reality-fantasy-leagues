@@ -487,9 +487,9 @@ const Do = memo(function Do({ c, seen: onSeen, couchId }: { c: Chan; seen: (w: W
     return c.standing && isShow(c) ? (
       <NavLink href={c.standing.href} data-standing className="nd-press mt-2.5 flex min-h-11 items-center gap-2.5 text-row">
         {c.standing.place && <span className="type-num text-num">{c.standing.place}</span>}
-        <span className="min-w-0 flex-1 truncate">
+        <span className="line-clamp-2 min-w-0 flex-1 leading-snug">
           <b className="font-bold">{c.standing.name}</b>
-          <span className="text-white/80">, {c.standing.fact}</span>
+          {c.standing.fact && <span className="text-white/85">, {c.standing.fact}</span>}
         </span>
         <ChevronRight className="size-4 flex-none text-white/80" aria-hidden />
       </NavLink>

@@ -58,6 +58,8 @@ export interface PlayingGame {
   /** Your points in it, in a game counted in points (your record's rows: settings/you-record.tsx); null in any other. */
   points?: number | null;
   through: number;
+  /** How many places you went up (down: under 0) with the last episode you've seen; absent where you held, or there was none before it. */
+  moved?: number;
   /** Its season has ended, as far as you've seen: the place is where you finished. */
   ended: boolean;
   /** A game at your own pace (docs/PLAN-own-pace-games.md): its season stays watched at your own pace. */
@@ -398,6 +400,9 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
     .filter((g) => mine.has(g.leagueId))
     .map((g) => {
       const me = g.rows.find((r) => r.userId === user.id);
+      // From the second episode it counts: before the first everyone's level.
+      const was = me && g.from != null && g.through > g.from ? g.before?.find((r) => r.userId === user.id) : undefined;
+      const moved = was ? was.place - me!.place : 0;
       return {
         leagueId: g.leagueId,
         seasonId: g.seasonId,
@@ -413,6 +418,7 @@ export async function couchHub(user: SessionUser, couchId: string, opts:{ provid
         of: fieldOf(g.rows),
         points: me && g.from != null && g.through >= g.from && !g.pool && !g.coop && (g.lead?.unit ?? "points") === "points" ? Math.round(me.total * 10) / 10 : null,
         through: g.through,
+        ...(moved ? { moved } : {}),
         ended: g.ended,
         ownPace: g.ownPace,
         coop: g.coop ?? null,
