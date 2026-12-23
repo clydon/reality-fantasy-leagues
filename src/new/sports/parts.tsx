@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import { clockOf, dayOf, ShowScore, useGameScore, type GameMoment } from "./scores";
+import { clockOf, ShowScore, useGameScore, type GameMoment } from "./scores";
 import { useTeamPicture } from "../ui/team-pictures";
 
 // The sports screens' parts (docs/PLAN-start-a-game-gpt.md U1's sports slice; U0's boards "Find a team", "The guide's Sports",
@@ -130,34 +130,6 @@ export type TeamGame = GameMoment & {
   result: "W" | "L" | "T" | null;
   note?: string | null;
 };
-
-/**
- * One of a team's games from its side: its day and time, the opponent's mark, "vs Cowboys" or "at Cowboys", and, only when the
- * game may be told (useGameScore), its result and score; hidden, "Started 8:20 PM" and nothing else.
- */
-export function GameRow({ g, league, onClick }: { g: TeamGame; league: string; onClick: () => void }) {
-  const s = useGameScore(g);
-  const result = s.open && s.started && g.score ? `${g.result ?? ""} ${g.score[0]}–${g.score[1]}`.trim() : null;
-  return (
-    <div className="flex items-center border-b border-border" data-game-row={g.id}>
-      <button type="button" onClick={onClick} className="nd-press flex min-h-[58px] min-w-0 flex-1 items-center gap-2.5 py-1.5 text-left">
-        <span className="flex w-[84px] flex-none flex-col gap-0.5">
-          <span className="text-detail font-bold">{g.at ? dayOf(g.at) : "To be set"}</span>
-          <span className="text-[12px] text-muted-foreground">{s.started && !s.open ? s.when : s.started ? s.when : g.at ? clockOf(g.at) : ""}</span>
-        </span>
-        <TeamMark abbr={g.opponent?.abbreviation ?? g.opponent?.short.slice(0, 3)} color={g.opponent?.color} size="sm" team={g.opponent && teamKeyOf(league, g.opponent.id)} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-row font-semibold">
-            {g.home === false ? "at" : "vs"} {g.opponent?.short ?? "To be decided"}
-          </span>
-          {g.note && <span className="mt-0.5 block truncate text-detail text-muted-foreground">{g.note}</span>}
-        </span>
-        {result && <span className={`flex-none text-detail font-bold tabular-nums ${g.result === "W" ? "text-(--nd-good)" : "text-muted-foreground"}`}>{result}</span>}
-      </button>
-      {s.started && !s.open && <ShowScore id={g.id} league={league} className="ml-2" />}
-    </div>
-  );
-}
 
 export type WeekRowGame = GameMoment & {
   league: string;

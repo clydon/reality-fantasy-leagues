@@ -21,7 +21,7 @@ import { floor, FLOOR, putEntry, SHEET } from "@/lib/history-entries";
 // that's gone (one closed under a push, a reload) is passed over, the way the history was going. nav.tsx's back
 // leaves the page through the open sheets' entries (leaveThroughSheets).
 //
-// The installed app's floor (components/phone-back.tsx) stays under the page: a sheet opening while "Press back again
+// The installed app's floor (new/app/phone-back.tsx) stays under the page: a sheet opening while "Press back again
 // to exit" is up puts the page back above the floor first. scripts/dev-test/check-sheet-back.js checks it in a browser.
 
 type Open = { id: string; close: () => void; leaving: boolean; put: boolean; reput?: boolean };

@@ -49,7 +49,6 @@ function check(ok, what, detail = "") {
     await pool.query(
       `UPDATE shows SET art_url = '/mock/showcase/art/amazing-race.jpg', backdrop_url = '/mock/showcase/art/amazing-race-left.jpg' WHERE slug = 'zt-nd-survivor'`
     );
-    await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [fx.users.alex]);
     const hideBadge = () =>
       document.addEventListener("DOMContentLoaded", () => {
         const s = document.createElement("style");

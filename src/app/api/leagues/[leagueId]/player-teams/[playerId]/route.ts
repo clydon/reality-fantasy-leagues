@@ -1,5 +1,5 @@
 import StateLogic from "@/lib/game/state-logic.js";
-import { apiRoute, stateResponse } from "@/lib/server/api-route";
+import { apiRoute, saved } from "@/lib/server/api-route";
 import { requireLeagueRole } from "@/lib/server/auth-helpers";
 import { forPlayerChange } from "@/lib/server/change-log";
 import { withLeagueLock, HttpError } from "@/lib/server/db";
@@ -24,7 +24,7 @@ export const PUT = apiRoute(async (req, { params }: { params: Promise<{ leagueId
   // Whoever runs the game picking their own team picks it as anyone would (before the start, in a game whose teams are chosen),
   // unless they're moving it once the game has started.
   const by = runs && playerId !== membership.playerId ? "runs" : "self";
-  const state = await withLeagueLock(
+  await withLeagueLock(
     leagueId,
     (s) => {
       const now = Date.now();
@@ -36,5 +36,5 @@ export const PUT = apiRoute(async (req, { params }: { params: Promise<{ leagueId
     },
     forPlayerChange(user.id, membership.playerId, playerId, "lineup", (name) => `Put ${name} on a team`)
   );
-  return stateResponse(req, state);
+  return saved(req);
 });

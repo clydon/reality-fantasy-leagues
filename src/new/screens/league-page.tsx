@@ -128,7 +128,7 @@ export function LeagueFrame({ league, children }: { league: string; children: Re
   return (
     <>
       {/* The show bar's compact form, with the league's art behind it under the show bar's own fade (league-art.ts: the app's own
-          photos, never a logo), Night in both themes. */}
+          photos, never a logo). */}
       <header
         ref={bar}
         data-league-bar={league}

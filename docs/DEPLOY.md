@@ -37,8 +37,8 @@ ten seconds.
 
 ## What the release does
 
-1. **Builds** the commit in a Linux container (`build.sh`): Next's standalone server (`NEXT_OUTPUT=standalone`), the embedding model,
-   `public/`, and `db/` for the migrations. Nothing on the server changes if this fails.
+1. **Builds** the commit in a Linux container (`build.sh`): Next's standalone server (`NEXT_OUTPUT=standalone`), `public/` (but the checks'
+   pictures, `public/mock`), and `db/` for the migrations. Nothing on the server changes if this fails.
 2. **Deploys** (`deploy.sh`): copies the release to `/opt/gys/releases/`, runs `db/migrate.js` with the server's settings, points
    `/opt/gys/current` at it, restarts `gys-app` and waits for `/api/me` to answer. If it doesn't, the server goes back to the release
    before by itself. The server keeps three releases. Caddy holds requests during the few seconds of the restart.

@@ -25,13 +25,6 @@ export interface ScheduleLine {
   called?: string;
 }
 
-/** A team as a page names it: its id, its name, and as people say it ("76ers"). */
-export interface PageTeam {
-  id: string;
-  name: string;
-  short: string;
-}
-
 const opponentOf = (g: Game, team: string) => g.competitors.find((c) => c.team && c.team.id !== team)?.team ?? null;
 const homeOf = (g: Game, team: string) => g.competitors.find((c) => c.team?.id === team)?.home ?? null;
 /** Over without being played (postponed or canceled): never picked, never listed. */

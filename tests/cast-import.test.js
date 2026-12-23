@@ -1,6 +1,5 @@
-// The "Import a cast" paste flow (docs/PLAN-cast-import-prompt.md): formats/cast-prompt.js's prompt and
-// parser, and StateLogic.applyCastRoles, composed with the existing applyCastImport the way the route
-// composes them. Run with `npm test`.
+// A cast pasted from an AI (docs/PLAN-cast-import-prompt.md): formats/cast-prompt.js's prompt and parser, and what a parsed cast does in a
+// game (StateLogic.applyCastImport, then applyCastRoles). Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const C = require("../src/lib/game/formats/cast-prompt.js");
@@ -17,11 +16,16 @@ const league = (showFormat) => {
   return s;
 };
 
-// What the route does: people/photos/groups first, then roles, which match by name.
+// People, photos and groups first, then roles, which match by name.
+const rolesOf = (parsed, format) => ({ castaways: format.roles ? parsed.castaways.filter((c) => c.name && format.roles.values.includes(c.startingRole)).map((c) => ({ name: c.name, role: c.startingRole })) : [] });
 function apply(state, answer, format) {
   const parsed = C.parseCastImport(answer, format);
-  const added = StateLogic.applyCastImport(state, C.toCastImport(parsed));
-  const roles = StateLogic.applyCastRoles(state, C.toCastRoles(parsed, format));
+  const rows = parsed.castaways.filter((c) => c.name && !(c.problems || []).length);
+  const added = StateLogic.applyCastImport(state, {
+    tribes: [...new Set(rows.map((c) => c.startingGroup).filter(Boolean))].map((name) => ({ name })),
+    castaways: rows.map((c) => ({ name: c.name, photoUrl: c.photoUrl || "", tribeName: c.startingGroup || null, props: c.props || {}, bio: c.bio || null })),
+  });
+  const roles = StateLogic.applyCastRoles(state, rolesOf(parsed, format));
   return { parsed, added, roles };
 }
 
@@ -91,7 +95,7 @@ test("parse: a role must be one of the format's values -- an unknown one is drop
   assert.equal(p.castaways[1].startingRole, "Faithful");
   assert.ok(p.repairs.some((r) => /Dropped the role "Seer"/.test(r.message)));
   assert.equal("startingGroup" in p.castaways[2], false);
-  assert.deepEqual(C.toCastRoles(p, traitors).castaways, [{ name: "A", role: "Traitor" }], "the default records nothing");
+  assert.deepEqual(rolesOf(p, traitors).castaways, [{ name: "A", role: "Traitor" }], "the default records nothing");
 });
 
 test("groups-only show: applyCastImport creates tribes, people and photos; no role facts", () => {
@@ -170,27 +174,4 @@ test("an imported role is spoiler-gated like a wiki one: hidden from a viewer wh
   assert.equal(StateLogic.roleOf(unseen, rob.id), "Faithful");
   const seen = StateLogic.SpoilerLogic.viewThrough(s, 1);
   assert.equal(StateLogic.roleOf(seen, rob.id), "Traitor");
-});
-
-// The route's write (src/lib/server/cast-import.ts), without the database: it re-parses against the
-// LEAGUE's format, so a role the client sent for a show without roles never lands.
-const path = require("path");
-const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { importCast } = jiti("../src/lib/server/cast-import.ts");
-
-test("route write, traitors league: people then roles, in one call", () => {
-  const s = league("traitors");
-  const r = importCast(s, '```json\n{"castaways":[{"name":"Rob","photoUrl":"https://x/r.png","startingRole":"Traitor"},{"name":"Eric","photoUrl":"","startingRole":"Faithful"},{"name":"Zed","photoUrl":"","startingRole":"Mole"}]}\n```');
-  assert.deepEqual(r.added.castaways, ["Rob", "Eric", "Zed"]);
-  assert.deepEqual(r.roles.recorded, ["Rob"]);
-  assert.equal(s.episodes.flatMap((e) => e.roles || []).length, 1);
-});
-
-test("route write, survivor league: groups only, a stray startingRole never reaches state", () => {
-  const s = league("survivor");
-  const r = importCast(s, { castaways: [{ name: "Jo", photoUrl: "", startingGroup: "Kele", startingRole: "Traitor" }] });
-  assert.deepEqual(r.added.tribes, ["Kele"]);
-  assert.deepEqual(r.roles.recorded, []);
-  assert.equal(s.episodes.flatMap((e) => e.roles || []).length, 0);
-  assert.throws(() => importCast(s, "nope"), /no JSON object/);
 });

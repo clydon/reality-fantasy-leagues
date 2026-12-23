@@ -60,7 +60,6 @@ async function main() {
     const fx = await fixture.up(pool);
     const sid = fx.seasonId;
     const A = `?couch=${fx.couchId}`;
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [Object.values(fx.users)]);
     const bot = await fakeBot.start({ delayMs: 1500, answer: () => "{}" });
     closers.push(bot.close);
     const headers = { "x-gys-bot": bot.url };

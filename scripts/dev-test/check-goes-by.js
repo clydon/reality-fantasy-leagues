@@ -52,7 +52,7 @@ const U = (k) => `zt_gn_${k}`;
 const SHOW = "zt-gn-show";
 const NAME = "ZT GN Show";
 const HELD = "zt-gn-held";
-const PHOTO = (slug) => `/mock/showcase/img/survivor-51/${slug}.jpg`;
+const PHOTO = (slug) => `/landing/survivor-51/${slug}.jpg`;
 const CAST = [
   ["Aaliyah Puglia", "aaliyah-puglia"], ["Danny Kilby", "danny-kilby"], ["Thien An Nguyen", null], ["Brady Booker", "brady-booker"], ["Ana Sani", "ana-sani"],
   ["Chris “CT” Tamburello", null], ["Jenna Doore", "jenna-doore"], ["Mike Pinsky", "mike-pinsky"], ["Devin Way", "devin-way"], ["Eric Macksoud", "eric-macksoud"],

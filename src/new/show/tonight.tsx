@@ -575,8 +575,8 @@ const LEANS = new Set(["a", "an", "the", "and", "or", "but", "of", "to", "in", "
 
 /**
  * An episode's write-up in Last time: "In this episode" (docs/design-round/tonight-writeup-bolder.md, the user's pick B,
- * 2026-11-23). The stat plate's sibling, built the same way: a raised panel (Night's raised fill, Studio's raised grey, so it
- * stays apart from the white plates in both), the system's angled caption tag in the show's own word ("In this game"), the
+ * 2026-11-23). The stat plate's sibling, built the same way: a raised panel (the raised fill, so it
+ * stays apart from the plates), the system's angled caption tag in the show's own word ("In this game"), the
  * headline in the caption caps at the stat title's size, never more than two lines (HEADLINE_MAX, 45 characters, is one on an
  * ordinary phone), then the write-up. Under a headline it's quiet and two lines; alone, or once opened, the foreground. A vote
  * count never breaks at its dash. The lines end on "… more", which opens the rest in place, ending in "less". The cut is measured

@@ -146,8 +146,8 @@ Checks, both local: `node scripts/dev-test/check-backup-restore.js` (a made-up g
   Paused, every deployment answers 503 until the team upgrades or support lifts it: it doesn't resume by itself, and the free Pro
   trial (14 days, 16 CPU hours, one per account) is no longer offered. Cause, fixes and the hosts compared: Changelog, 2026-12-17.
 - **Vercel Hobby: "Exceeded free resources"**, Functions Storage 14.52 GB of 10 GB (seen 2026-10-24). Cause not
-  looked into; a likely suspect is every retained deployment keeping its function bundles (the embedding
-  model under `.models/` is fetched at build). Check Vercel › Usage and deployment retention.
+  looked into; a likely suspect is every retained deployment keeping its function bundles (with, until 2026-12-23, the
+  embedding model under `.models/`). Check Vercel › Usage and deployment retention.
 - **The Neon password hasn't been rotated** since it was pasted into a chat on 2026-10-18 (a precaution, not a
   known leak; the user deferred it on 2026-10-24). Steps under "Rotating the database password".
 
@@ -626,11 +626,8 @@ the same unofficial host):
   summary call a game, once: Last 4 weeks of the NFL is ~64 calls the first time anyone opens it, Last 30 days of the NBA ~210
   (four runs of 60, the phone asking again meanwhile). Nothing polled.
 
-**Rivalries (docs/PLAN-sports-couch.md C1, 2026-11-22, merged and live 2026-11-23)** ask ESPN nothing new. One read of ours, `GET
-/api/sports/rivalry?couch=&league=` (the couch's rivalry games in the league from ten days back to two weeks on and their picks: two
-small queries, a few rows; never edge-kept, it's the couch's), once when This week opens and after a pick. A pick (`POST`) is one
-answer written, and the first tap on a meeting also starts its game on the team's season (Play the next game's path: the team's
-schedule, cached as it is). A fan's first call sends the other fan one push (the invite kind). No migration.
+**Rivalries (docs/PLAN-sports-couch.md C1)** ask nothing any more: the card and its read (`/api/sports/rivalry`) went on 2026-12-23, unseen
+since the league page's redesign.
 
 **A fan's call and I'm watching (docs/PLAN-sports-couch.md C2, 2026-11-22, merged and live 2026-11-23)** ask ESPN nothing new. `GET
 /api/sports/calls?couch=&league=&teams=` (the couch's call and rivalry games this season and their winner picks: two small queries; the
@@ -1223,6 +1220,20 @@ never handles it: the user does the reset and the pasting.
 
 ## Changelog
 
+- **2026-12-23 (branch `old-design-out`, over release 5, the arrivals alert and the clean-up; not released; no migration of its own): the older design taken out** ([RELEASE-OLD-DESIGN-OUT.md](RELEASE-OLD-DESIGN-OUT.md)).
+  - **Less asked of the server:** its pages asked for a whole game every 15 seconds while one was open, and that route is gone. An old address costs one session read, one query and a redirect
+    (`/was/…`); an /api address with no route answers in words with no database at all.
+  - **Less to send:** 137 KB fewer of scripts (zipped) on every signed-in page; the package is 41.7 MB (the live one 97.6, the clean-up's part included).
+  - **Look the day it's released:** every kept card is made again once; `/was/` in the log says who still comes by an old address.
+- **2026-12-23 (branch `clean-up`, cut from release 5 at 2d4bc28a2, not released; no migration): code nobody uses taken out** ([DEAD-CODE.md](DEAD-CODE.md)). It goes live after release 5, never with it.
+  - **The language model is gone from the server.** After every stored episode it turned the research into vectors for one button of the old design (7 s of the one
+    core the first time, 2 to 3 s after, for nobody). Nothing fetches it at build, nothing traces it into a route, and `episode_text_chunks` gets no new rows (the old ones stay).
+  - **A release is 44.8 MB zipped and 161 MB unpacked** (release 5 as it was built the same way: 97.8 MB and 264 MB): the model 35 MB, its runtime 44, its library 19, and the old `/mock` 4.
+  - Eleven API routes, a push nobody could send (Remind everyone) and `/mock` answer 404 now. No clock, job, table or service is new; nothing polls more.
+  - **Look the day it's released:** every kept card of a game still being played is made again once (the packages and the engine's files are part of what they're kept by):
+    `[cards] warmed after the start` says how many. After the next episode is stored, its research is there and the log says nothing of `embedded`.
+- **Not released yet (branch `arrivals`, 2026-12-23): somebody's here** ([RELEASE-ARRIVALS.md](RELEASE-ARRIVALS.md)), migration 0505. One table, `user_steps`: a row as somebody goes to another page, kept 30 days, cleared by the daily listings job,
+  never backed up. Written five seconds after, one statement for everybody (a trip), at most once a minute while people stay put; no trip of its own on any request. About 10 MB for ten busy people (an estimate). `ARRIVALS=off` turns it off.
 - **2026-12-23 5:12 PM ET, released on the user's standing word (242cffe47, gys-242cffe47-x64, no migration): release 5.3, a sport's game that's over keeps its cards, last week's scores let go, plainer words.** Answered 2 s after it started; no error; 105 MB. 4,477 tests pass; walked first as a built release on a copy of the couch.
   - **Why:** a week of the log had 33 returns to Home after half an hour or more away, and nearly every one took 6 to 21 s, release or not: most of a Home's cards were being made again. **One cause is mended here:** a finished one-week sports game never knew it was over, so its cards lapsed every six hours for good; now they're kept a week, and a correction or a change still makes them again at once (14 kinds of write on 24 finished games, 336 in all, each card then the same as one made from nothing). On a copy, a Home after a night away: 8.3 s before, 1.0 after.
   - **A second cause isn't found yet:** something in or around the hourly job moves the couch's seasons on the live database and not on a copy. So the log says it now: `[cards] home: 19 of 35 to make: 19 its season moved` on the server, and `[sports-refresh] seasons and games moved: ...` by step in the job. Not the betting lines (`odds_at` is ignored, one line moved one season), not the clock, not ESPN's second address.

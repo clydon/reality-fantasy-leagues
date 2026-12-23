@@ -7,7 +7,6 @@ const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
 const { buildDemoState } = jiti("../src/lib/game/demo-season-builder.ts");
 const { applyDecision, orderPlacementsByEpisode, finishRank } = jiti("../src/lib/game/decision-apply.ts");
-const { medalFor } = jiti("../src/lib/game/selectors.ts");
 const S = require("../src/lib/game/state-logic.js");
 
 const EPISODES = 16; // one boot an episode, the final three at the finale
@@ -35,7 +34,6 @@ test("a finale filed winner first still places the winner first", () => {
   const winner = s.castaways.find((c) => c.name === "Castaway 17");
   assert.equal(S.seasonWinner(s)?.name, "Castaway 17");
   assert.equal(winner.placementOrder, s.castaways.length, "the winner's place is 1st");
-  assert.equal(medalFor(s, winner.placementOrder), "gold");
   // The two who lost the vote keep the order they were filed in between them.
   assert.ok(place(s, "Castaway 15") < place(s, "Castaway 16"));
 });

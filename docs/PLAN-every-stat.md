@@ -2,7 +2,7 @@
 
 The user, 2026-12-21, on the story: "Yes build stats as shown." Before it: "I don't see ways to see specific stats such as votes against and
 survived, went on a journey, etc." And for every door in the app: "the tap in should be contextual." The design is settled:
-[design-round/every-stat.md](design-round/every-stat.md) (sections 1 to 6), the lab `src/new/dev/episodes-lab`, its frames in
+[design-round/every-stat.md](design-round/every-stat.md) (sections 1 to 6), the lab `src/new/dev/episodes-lab` (in git until 2026-12-23), its frames in
 `.ui-atlas/every-stat/shots`. This plan builds it on branch `episodes-round` (C:\Users\conor\rfl-nba), part by part. It ships in release 2
 with Tonight A 2.0 and the Episodes tab; nothing here is released by these sessions.
 

@@ -131,7 +131,6 @@ async function remindKickoff(pool, leagues, now, opts) {
         const words = {
           title: `${what} kicks off ${soonText(new Date(game.air_at), now)}`,
           body: `Your team: ${andList(team.map((c) => surname(c.name)))}${capName ? `. ${capName} is your captain: change it until kickoff` : ""}.`,
-          url: `/?league=${encodeURIComponent(league.id)}`,
           next: `/show/${game.season_id}/game/${league.id}`,
           tag: `kickoff-${league.id}-${game.number}`,
           key: `kickoff:${league.id}:${game.number}`,
@@ -229,7 +228,6 @@ async function remindTwist(pool, league, seasons, now, opts) {
     const words = {
       title: `${w.ep} ${it.episode}'s twist is yours to choose`,
       body: `${league.name} · ${it.detail} · closes ${whenText(closes, now)}`,
-      url: `/?league=${encodeURIComponent(league.id)}`,
       next: `/show/${season.id}/game/${league.id}`,
       tag: `twist-${league.id}`,
       // The bell drops it once it has closed (notify-prefs.ts reminderHolds) or their choice is in (readNotes).
@@ -269,7 +267,7 @@ async function runReminders(pool, opts = {}) {
   const { rows: leagues } = await pool.query(`SELECT id, name, state FROM leagues WHERE deleted_at IS NULL AND COALESCE(state->'settings'->>'archivedAt', '') = ''${only ? " AND id = ANY($1::uuid[])" : ""}`, only ? [only] : []);
   let sent = kicked;
   // The players' reminders are gathered across leagues first, then sent one per person, show and episode (the design round's
-  // step 8: three linked games are one push, not three), worded by remind-moves.js like a commissioner's own.
+  // step 8: three linked games are one push, not three), worded by remind-moves.js like a friend's Nudge.
   const queue = new Map();
   for (const league of leagues) {
     try {
@@ -340,7 +338,6 @@ async function finalResults(pool, season, leagues, now, opts) {
       return {
         title: `Ep ${n} final results are in`,
         body: `${label} · ${sees ? "Every point's in. Watch the final results." : "Reveal when you've watched."}`,
-        url: `${sees ? "/episodes" : "/"}?league=${encodeURIComponent(gameOf.get(reader.userId) ?? leagueIds[0])}`,
         next: sees ? `/show/${season.id}/tonight?page=reveal&ep=${n}` : `/show/${season.id}/tonight`,
         tag: `results-${season.id}-${n}`,
         key: F,
@@ -396,7 +393,7 @@ async function remindLate(pool, league, seasons, now, opts, queue = null) {
       if (!rowCount) continue;
     }
     const airAt = Air.episodeAirTime(season.schedule, w.episode, season.wikiAirDates);
-    const moves = due.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.text, href: it.href || "/", kind: it.kind, episode: w.episode, ownPace: true }));
+    const moves = due.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.text, kind: it.kind, episode: w.episode, ownPace: true }));
     if (queue) enqueue(queue, { userId: m.user_id, season, episode: w.episode, airAt, window: "late", moves });
     else await sendOne(pool, { userId: m.user_id, season, episode: w.episode, airAt, window: "late", moves }, now, opts);
     sent++;
@@ -438,7 +435,7 @@ async function remindLeague(pool, league, seasons, now, opts, queue = null) {
     // Everything still open, gathered with their other games on the show (sendQueued sends one push for them all). Someone at
     // their own pace locks as they watch, so their reminder says when it airs rather than when it locks.
     const ownPace = !!StateLogic.GhostLogic.playsOwnPace(state, m.player_id);
-    const moves = fresh.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.remind || it.text, href: it.href || "/", kind: it.kind, episode: ep.number, ownPace }));
+    const moves = fresh.map((it) => ({ leagueId: league.id, leagueName: league.name, text: it.remind || it.text, kind: it.kind, episode: ep.number, ownPace }));
     if (queue) enqueue(queue, { userId: m.user_id, season, episode: ep.number, airAt, window: win.id, moves });
     else await sendOne(pool, { userId: m.user_id, season, episode: ep.number, airAt, window: win.id, moves }, now, opts);
     sent++;

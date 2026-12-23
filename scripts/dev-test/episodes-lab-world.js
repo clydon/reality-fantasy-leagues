@@ -1,4 +1,4 @@
-// Dev-only world for the Episodes round's lab (docs/design-round/episodes-*.md; src/new/dev/episodes-lab/): tonight-lab-world.js's stage
+// Dev-only world for a show's Episodes tab and Castaways' Stats (docs/PLAN-episodes-tab.md, PLAN-every-stat.md): tonight-lab-world.js's stage
 // (Survivor 51 as it happened on the zt_nd couch, The Traitors 5, Below Deck 13), then what a record needs that Tonight didn't: each
 // accepted result's sources (the pages that reported it), the real tribe changes (Dina, Ep 4), who was sent to Exile, who voted for
 // whom, and the season's own rulebook, copied from the same local database onto the zt season.

@@ -25,6 +25,7 @@ const HAS = {
   host: { spec: gameOf("host"), row: "twists", change: "host" },
   keepers: { spec: C.applyChange(gameOf("outlast"), "keepers", people), row: "play", change: "keepers" },
   askedChange: { spec: put("shakeup", "ok", "maker", "outlast"), row: "season", change: "shakeup", control: "ok" },
+  share: { spec: C.applyChange(gameOf("fantasy"), "share", people), row: "who", change: "share" },
 };
 
 test("each held choice is a game the engine plays, refused for a new one with why, and still shown on a game that has it", () => {
@@ -50,7 +51,7 @@ test("no new game is offered one: the gallery, its tiles, every change and contr
     const spec = gameOf(id);
     for (const row of C.ROWS)
       for (const c of C.changeStates(spec, row.id, people)) {
-        assert.ok(!["host", "keepers"].includes(c.id), `${id}: ${c.id}`);
+        assert.ok(!["host", "keepers", "share"].includes(c.id), `${id}: ${c.id}`);
         if (c.why || !C.changeById(c.id).apply) continue;
         // Turned on, no control or option of it leads to one.
         const on = C.changeStates(C.applyChange(spec, c.id, people), row.id, people).find((x) => x.id === c.id);
@@ -63,7 +64,7 @@ test("no new game is offered one: the gallery, its tiles, every change and contr
 
 test("the bot isn't told of them, and a game asked for by name says it isn't ready", () => {
   const m = M.menu();
-  assert.ok(!m.changes.some((c) => ["host", "keepers"].includes(c.id)));
+  assert.ok(!m.changes.some((c) => ["host", "keepers", "share"].includes(c.id)));
   assert.equal(M.controlOf("teams", "made"), null);
   assert.equal(M.controlOf("shakeup", "ok"), null);
   assert.equal(O.build({ base: "fantasy", changes: [{ id: "teams", controls: { made: "choose" } }] }, people).ok, false);
@@ -73,7 +74,7 @@ test("the bot isn't told of them, and a game asked for by name says it isn't rea
 });
 
 test("a typed game keeps the rest where it still plays without one", () => {
-  for (const id of ["chosenTeams", "keepers", "askedChange"]) {
+  for (const id of ["chosenTeams", "keepers", "askedChange", "share"]) {
     const { spec, out } = withoutHeld(HAS[id].spec);
     assert.equal(noScreen(spec), null, id);
     assert.deepEqual(S.specProblems(spec, { ...pg.ctx, couch: 6 }), [], id);

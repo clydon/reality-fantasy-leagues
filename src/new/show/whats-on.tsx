@@ -13,7 +13,7 @@ import { finishWords, howWonWords, lastedWords, poolSeat } from "@/lib/game/pool
 import { quickName } from "./night";
 import { NavLink, useNav } from "../nav";
 import { paths } from "../routes";
-import { gameInk, ordinal } from "../games";
+import { gameColour, ordinal } from "../games";
 import { episodesOf, type ShowData } from "../screens/show-space";
 import { Avatar } from "../ui/bars";
 import { PushedPage, usePushedPage } from "../ui/page";
@@ -408,7 +408,7 @@ export function WhatsOn({ show, moves, row, oneNight, start }: { show: ShowData;
               <LaunchRow
                 key={g.leagueId}
                 data={{ "data-join-row": g.leagueId, "data-join-game": g.gameName }}
-                dot={gameInk(g.gameName)}
+                dot={gameColour(g.gameName)}
                 name={joinName(g)}
                 // Its page opens for someone not in it (slice 3, BACKLOG 319): look before joining.
                 href={paths.gamePage(seasonId, g.leagueId)}

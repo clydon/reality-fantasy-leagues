@@ -221,7 +221,7 @@ test("defineFormat builds items and impliedEvents from the rules; code can't sup
   const f = Formats.formatFor("traitors");
   assert.equal(f.research.items.name, "researchItems");
   assert.equal(f.impliedEvents.name, "impliedEvents");
-  const code = { wiki: { episodesSchema: () => null, episodesPrompt: () => null, rejectEvent: () => null }, research: { entryProblems: () => [], notes: () => [], sentences: () => [] } };
+  const code = { research: { entryProblems: () => [], notes: () => [], sentences: () => [] } };
   const data = shipped("generic");
   assert.throws(() => defineFormat(data, { ...code, impliedEvents: () => [] }), /code can't supply "impliedEvents"/);
   assert.throws(() => defineFormat(data, { ...code, research: { ...code.research, items: () => {} } }), /"items" isn't something code supplies/);
@@ -301,7 +301,6 @@ const loveIsland = {
   },
 };
 const loveIslandCode = {
-  wiki: { episodesSchema: (z) => z.object({ episodes: z.array(z.object({ number: z.number() })) }), episodesPrompt: () => ({ system: "s", user: "u" }), rejectEvent: () => null },
   research: { entryProblems: () => [], notes: () => [], sentences: () => [] },
 };
 

@@ -121,7 +121,6 @@ const bigBrother = {
   },
 };
 const bigBrotherCode = {
-  wiki: { episodesSchema: (zz) => zz.object({ episodes: zz.array(zz.object({ number: zz.number() })) }), episodesPrompt: () => ({ system: "s", user: "u" }), rejectEvent: () => null },
   research: {
     entryProblems: () => [],
     notes: () => [],
@@ -148,9 +147,9 @@ test("a format's data half is checked: plain JSON, and every list refers to some
 test("defineFormat refuses overlapping or misplaced halves", () => {
   assert.throws(() => defineFormat({ ...bigBrother, winnerExitMethod: "Champion" }, bigBrotherCode), /winnerExitMethod/);
   assert.throws(() => defineFormat(bigBrother, { ...bigBrotherCode, events: [] }), /code can't supply "events"/);
-  assert.throws(() => defineFormat(bigBrother, { ...bigBrotherCode, wiki: { ...bigBrotherCode.wiki, voteSections: () => [] } }), /isn't something code supplies/);
+  assert.throws(() => defineFormat(bigBrother, { research: { ...bigBrotherCode.research, claims: () => [] } }), /isn't something code supplies/);
   assert.throws(() => defineFormat(bigBrother, { ...bigBrotherCode, roles: { roleFor: () => "x" } }), /roles needs both/);
-  assert.throws(() => defineFormat(bigBrother, { wiki: bigBrotherCode.wiki, research: { ...bigBrotherCode.research, notes: undefined } }), /notes/);
+  assert.throws(() => defineFormat(bigBrother, { research: { ...bigBrotherCode.research, notes: undefined } }), /notes/);
 });
 
 test("the data stays reachable on the built format without changing what it looks like", () => {

@@ -129,7 +129,7 @@ const GAPS = [
   ["Your own question in a season game: its words, an over/under with a unit", typeof G.ownQuestion !== "function", "the catalog makes no own question (start-gallery has no ownQuestion)", "a-own, a-ou-ownwords"],
   ["Add a question opens what it added, never a silent duplicate", typeof G.addQuestion !== "function", "the catalog has no addQuestion: the sheet appends a default and opens nothing", "a-add"],
   ["Computer players' seats and how sharp, as the catalog's controls", !((G.changeById("bot") || {}).controls || []).length, "the bot change has no controls (the sheet draws its own)", "d-who-teams"],
-  ["Make it…: four shortcuts for each kind of game, then More ways", !G.MAKE_IT, "the catalog has no MAKE_IT (ladders.ts climbs by goal)", "d-fantasy"],
+  ["Make it…: four shortcuts for each kind of game, then More ways", !G.MAKE_IT, "the catalog has no MAKE_IT", "d-fantasy"],
   ["Limits that follow this couch and this cast (a team, Traitors, teams, sharing, keepers)", typeof G.limitsFor !== "function", "the catalog has no limitsFor: steppers stop only at the engine's own limits (BACKLOG 413)", "d-fantasy, d-traitors, d-who-teams"],
 ];
 

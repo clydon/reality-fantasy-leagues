@@ -266,7 +266,6 @@ async function deskUser() {
     id,
     await hashPassword(P.PASSWORD),
   ]);
-  await app().pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [id]).catch(() => {});
   return q1(`SELECT * FROM "user" WHERE id = $1`, [id]);
 }
 

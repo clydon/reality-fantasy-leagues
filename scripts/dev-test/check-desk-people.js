@@ -104,7 +104,6 @@ async function up(pool) {
   await add("gone", { age: 60 * 24 * 3, seen: 60 * 24 * 3 });
   for (let i = 1; i <= CROWD; i++) await add(`c${String(i).padStart(2, "0")}`, { age: 60 * 24 * 2 + i * 7, seen: 60 * 24 + i * 13 });
   // kat is on the new design (Act as opens it)
-  await pool.query("INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new')", [ids.kat]);
   // kat signed in on two devices
   for (let i = 0; i < 2; i++)
     await pool.query(`INSERT INTO session (id, token, "expiresAt", "createdAt", "updatedAt", "userId") VALUES ($1, $2, $3, now(), now(), $4)`, [

@@ -94,6 +94,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const nf = require("./new-fixture");
 const S = require("../../src/lib/game/state-logic.js");
 const rp = require("./real-pictures");
@@ -1163,7 +1164,7 @@ async function waivers(pool, world) {
     const p = S.WaiverLogic.enabled(state) ? S.WaiverLogic.current(state) : null;
     if (!p || p.phase !== "open" || !p.processAt) continue;
     const sent = await WP.remindWaivers(pool, { id, name: rows[0].name, state }, Date.parse(p.processAt) - 3 * 3600_000);
-    const r = await a.call("POST", `/api/leagues/${id}/waivers/process`, {});
+    const r = await Ways.runWaivers(a, id);
     out.push(`${w} ${rows[0].name}: ${sent} reminded, run ${r.status}${r.status === 200 ? "" : ` ${JSON.stringify(r.body).slice(0, 120)}`}`);
   }
   await new Promise((ok) => setTimeout(ok, 3000));

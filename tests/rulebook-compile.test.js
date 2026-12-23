@@ -335,12 +335,11 @@ test("every kind of show plays ten episodes: a winner ends it, nobody left ends 
   assert.deepEqual([S.seasonEnded(race), S.seasonWinner(race).name, lastEpisode(race)], [true, "Cy Example", 3]);
 });
 
-test("a built-in's reader: its code half, its roles only with roles, and what its wiki can't see", () => {
+test("a built-in's reader: its code half, and its roles only with roles", () => {
   const { blocks, aliases } = BUILT_IN_BLOCKS.traitors;
   const { data } = compileRulebook(blocks, { aliases, reader: "traitors" });
   const f = formatForRulebook(data, "traitors");
   assert.equal(f.research.notes, Formats.FORMATS.traitors.research.notes, "the family's own reviewer notes");
-  assert.equal(f.wiki.episodesSchema, Formats.FORMATS.traitors.wiki.episodesSchema, "and its wiki read");
   assert.equal(formatForRulebook(data, "traitors"), f, "built once per data and reader");
   assert.notEqual(formatForRulebook(data), f, "with no reader, a data-only format");
   assert.equal(f.roles.roleFor("Recruited Traitor"), "Traitor");
@@ -361,7 +360,7 @@ test("a built-in's reader: its code half, its roles only with roles, and what it
 
   const removed = { id: "removed", name: "Removed for conduct", means: "out", cause: "removed" };
   const extra = compileRulebook({ ...survivor.blocks, waysOut: [...survivor.blocks.waysOut, removed] }, { aliases: survivor.aliases, reader: "survivor" });
-  assert.deepEqual(extra.warnings, ["The Survivor wiki connector won't report \"Removed for conduct\"; research will"]);
+  assert.deepEqual(extra.warnings, []);
   assert.deepEqual(extra.data.exitMethods.slice(-2), ["Removed for conduct", "Other"]);
   assert.deepEqual(extra.data.rules.implied.slice(-1), [{ whenExit: "Removed for conduct", award: "removed" }], "a new way out brings its own rule");
 });

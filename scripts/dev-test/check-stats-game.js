@@ -36,7 +36,7 @@
 // G3 part 3b: a pool of the 76ers' guards (an eighth season, nothing kept): a read stamps each castaway's team as its ESPN id (their
 // group's name as the linked game names it) and position group (their role), only the 76ers' guard is free, a write refuses anyone
 // else and saves none of the stamp.
-// No app server: readyLeague is what GET /api/leagues/[id]/state and season-games.ts read through. Every row it makes is keyed
+// No app server: readyLeague is what season-games.ts reads through. Every row it makes is keyed
 // "zt-stats-game" (the show's slug, the league's slug, its user "zt-stats-game-user") or provider "zt-espn-stats"; it removes them at the end (--keep leaves
 // them; the next run removes them first). Refuses a non-local database. Prints PASS/FAIL.
 //

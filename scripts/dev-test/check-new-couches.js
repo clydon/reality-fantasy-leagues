@@ -88,7 +88,6 @@ async function newcomer(pool, who) {
     const couch = fx.couchId;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
     const katId = await newcomer(pool, "kat");
-    for (const u of [fx.users.alex, katId]) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     const as = {};
     for (const who of ["alex", "riley", "jordan", "sam", "kat"]) as[who] = await api({ user: `zt_nd_${who}`, pass: PASSWORD });
     const state = async (key) => (await pool.query("SELECT state FROM leagues WHERE id = $1", [L[key]])).rows[0].state;
@@ -234,7 +233,6 @@ async function newcomer(pool, who) {
 
     if (!apiOnly) {
       const lee = await newcomer(pool, "lee");
-      await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [lee]);
       // Someone not in Outlast asks (jordan, taken out of the games above), and kat's pick for her Episode 2.
       await as.jordan.call("POST", `/api/couches/${couch}/games/${L.outlast}`, { action: "ask" });
       const kv = (await as.kat.call("GET", `/api/seasons/${sid}/games?couch=${couch}`)).body.games.find((g) => g.leagueId === L.pool);

@@ -495,7 +495,7 @@ export function ProgressControl({
   );
 }
 
-/** The one action on the page's ground (Tonight A 2.0): the one yellow (`primary`), else the foreground's plate; either theme. */
+/** The one action on the page's ground (Tonight A 2.0): the one yellow (`primary`), else the foreground's plate. */
 function GroundButton({ primary, className = "", children, ...props }: React.ComponentProps<"button"> & { primary?: boolean }) {
   return (
     <button

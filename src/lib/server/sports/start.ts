@@ -177,7 +177,7 @@ export async function startSport(
   const from = nowOpts ? nowOpts.from : (teamEpisode ?? (typeof body.from === "number" && listed.includes(body.from) ? body.from : o.from));
   const last = Math.max(from, ...listed);
   const rail = sportRail(o.sport.league, { count: last, slate: slates.length > 0 });
-  // C1: a rivalry's game (Winner and margin with public sides) is never on the rail; only rivalry.ts starts it, on one game.
+  // C1: a rivalry's game (Winner and margin with public sides) is never on the rail; its card went on 2026-12-23 (lib/sports/rivalry.ts).
   // C2: a fan's call (Pick'em on one game with public picks) likewise, only from calls.ts.
   // C4: your own calls on a team (Pick'em on its games) and the season call (its wins over the rest), only from own.ts.
   const ownTeam = typeof body.team === "string" && /^[\w.-]{1,40}$/.test(body.team) ? body.team : null;

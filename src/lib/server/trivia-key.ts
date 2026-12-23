@@ -96,8 +96,7 @@ export async function triviaKeyFor(state: LeagueState): Promise<Map<number, Triv
 export async function triviaWritten(seasonId: string): Promise<boolean> {
   const { rows } = await pool.query("SELECT bot_research_schedule FROM show_seasons WHERE id = $1", [seasonId]);
   if (!rows[0]) return true;
-  // The schedule alone (db/bot-schedule.js): bot-research.js would bring research and its 34 MB embedding model into every route
-  // that reads this (the hub's, 2026-12-13).
+  // The schedule alone (db/bot-schedule.js): bot-research.js would bring research into every route that reads this (the hub's, 2026-12-13).
   const BotResearch = await import("@db/bot-schedule.js");
   const own = rows[0].bot_research_schedule;
   const runs = BotResearch.normalizeSchedule(own, own == null ? await BotResearch.usualSchedule(pool) : undefined);

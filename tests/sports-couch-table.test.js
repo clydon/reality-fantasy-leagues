@@ -1,12 +1,12 @@
 // The couch's teams in a league, ranked, and its rivalries (src/lib/sports/couch-table.ts; docs/PLAN-sports-couch.md B1, a
 // league's This week): records from the finals (a tie counting half), the last five, meetings among the couch's teams, places
-// with ties, no places while scores are hidden, rivalries only between different people's teams, and each fan's rivalry record.
+// with ties, no places while scores are hidden, and rivalries only between different people's teams.
 // Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { formOf, rankTeams, recordWords, rivalriesOf, rivalryRecords, winShare } = jiti("../src/lib/sports/couch-table.ts");
+const { formOf, rankTeams, recordWords, rivalriesOf, winShare } = jiti("../src/lib/sports/couch-table.ts");
 
 const opp = (id) => ({ id, name: `T${id}`, short: `T${id}`, abbreviation: null });
 let n = 0;
@@ -91,6 +91,4 @@ test("a rivalry needs a different person on each side; a shared fan is a teammat
   assert.deepEqual(r.map((x) => x.id), ["w7", "w9", "w18"]);
   // The Eagles stand for Riley (whose team it is), not me.
   assert.deepEqual(r.find((x) => x.id === "w9").fans.map((x) => x.id), ["andrew", "riley"]);
-  const rec = rivalryRecords(r);
-  assert.deepEqual(rec.map((x) => [x.fan.id, x.w, x.l]), [["andrew", 1, 0], ["joanna", 1, 0], ["riley", 0, 2]]);
 });

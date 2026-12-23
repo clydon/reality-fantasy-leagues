@@ -22,7 +22,7 @@ require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const path = require("path");
 const { Pool } = require("pg");
-const { open, openFold } = require("./browser");
+const { open } = require("./browser");
 const fixture = require("./new-fixture");
 
 const DB = process.env.AUTH_DATABASE_URL || "";
@@ -114,26 +114,9 @@ function recordTransitions() {
       if (!reduce) for (const a of also) check(ran(a), `${what}: ${a} ran`, vt ? vt.anims.join(", ") : "none");
       await page.evaluate(() => (window.__vt.length = 0));
     }
-    const cookie = async () => (await page.context().cookies()).find((c) => c.name === "gys_ui")?.value ?? null;
-
-    // ---- everyone's on the new design (0155, 2026-10-31): an account that never chose opens on /home ----
-    await page.goto(BASE + "/", { waitUntil: "networkidle" });
-    await page.waitForURL("**/home", { timeout: 30_000 }).catch(() => {});
-    check(new URL(page.url()).pathname === "/home", "an account with no design chosen opens on the new design", page.url());
-    // The older design is retired (the user, 2026-12-23): there's no way back to it, from Settings or by asking.
-    const toClassic = await page.request.put(BASE + "/api/me/settings", { data: { ui: "classic" }, headers: { origin: BASE } });
-    check(toClassic.status() === 410, "the older design can't be asked for", String(toClassic.status()));
-    await page.goto(BASE + "/", { waitUntil: "networkidle" });
-    await page.waitForURL("**/home", { timeout: 30_000 }).catch(() => {});
-    check(new URL(page.url()).pathname === "/home", "and / still opens on /home", page.url());
-    check((await cookie()) === "new", "this device remembers the choice (gys_ui cookie)");
+    // ---- signed in, "/" is Home, on a device that has never been here too ----
     await page.goto(BASE + "/", { waitUntil: "networkidle" });
     check(new URL(page.url()).pathname === "/home", `"/" goes to /home`, page.url());
-    // Another device: no cookie yet. AuthGate asks /api/me, goes on to /home and the cookie comes back.
-    await page.context().clearCookies({ name: "gys_ui" });
-    await page.goto(BASE + "/", { waitUntil: "networkidle" });
-    await page.waitForURL("**/home", { timeout: 30_000 });
-    check(new URL(page.url()).pathname === "/home" && (await cookie()) === "new", "a device without the cookie gets there too, and gets the cookie");
 
     // ---- the hub ----
     // The show's card on Your shows: the link holding its art (Up next and the status line link there too, and since step 11
@@ -274,14 +257,6 @@ function recordTransitions() {
     await snap("start-2");
     await page.goto(BASE + "/settings", { waitUntil: "networkidle" });
 
-    // ---- back to classic (Settings › Your account, a fold since the 2026-10-31 redesign) ----
-    await openFold(page, "account");
-    await page.getByText("Back to the classic design").click();
-    await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 30_000 });
-    await page.waitForTimeout(1500);
-    check(new URL(page.url()).pathname === "/" && (await cookie()) === null, "Back to the classic design lands on classic's / and forgets the cookie");
-    check(await page.locator("main").first().isVisible(), "classic's shell is back");
-    await snap("classic");
 
     const real = errors.filter((e) => !/Download the React DevTools|\[HMR\]|\[Fast Refresh\]/.test(e));
     check(real.length === 0, "no page errors", real.slice(0, 3).join(" | "));

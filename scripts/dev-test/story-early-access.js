@@ -67,7 +67,6 @@ async function up(pool) {
     if (p.asked)
       await pool.query(`INSERT INTO early_access_answers (user_id, shows, heard, heard_other) VALUES ($1, $2, $3, $4)`, [ids[p.who], p.asked.shows, p.asked.heard, p.asked.other ?? null]);
     // The new design (first run sets it): a waiting account's pages are first run's.
-    await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [ids[p.who]]);
   }
   const show = (await pool.query(`INSERT INTO shows (slug, name, created_by) VALUES ($1, 'ZT Love Island', $2) RETURNING id`, [SLUG, ids.desk])).rows[0].id;
   const season = (await pool.query(

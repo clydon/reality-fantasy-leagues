@@ -4,7 +4,7 @@
 // game-types-world.js's (every kind of game at once: `--pairwise --pools --predict`), whichever wrote --world.
 //
 //   BASE=http://localhost:3033 node scripts/dev-test/card-picture-shots.js [--world=.ui-atlas/ti/world.json] [--season=survivor] [--who=alex]
-//        [--open] [--step] [--check] [--light] [--width=390] [--all] [--only=W1,W4+W5,W6] [--out=.ui-atlas/play/cards]
+//        [--open] [--step] [--check] [--width=390] [--all] [--only=W1,W4+W5,W6] [--out=.ui-atlas/play/cards]
 //
 //   (none)    the tab whole, as it stands, and each card alone
 //   --open    each card again, opened
@@ -57,7 +57,6 @@ const main = async (OUT) => {
     requestAnimationFrame(look);
   });
   // The page the server draws reads the cookie, so it's there before the first load.
-  if (has("light")) await page.context().addCookies([{ name: "gys_theme", value: "studio", url: BASE }]);
   const url = `${BASE}/show/${seasonId}/games`;
   const settle = async () => {
     await page.locator("[data-game-card]").first().waitFor({ timeout: 180_000 });
@@ -80,18 +79,17 @@ const main = async (OUT) => {
     await settle();
     const cards = await page.locator("[data-game-card]").evaluateAll((els) => els.map((e) => ({ id: e.dataset.gameCard, name: e.querySelector("[data-launch-name]")?.textContent ?? "", picture: e.querySelector("[data-picture]")?.dataset.picture ?? null, h: Math.round(e.getBoundingClientRect().height), old: !!e.querySelector("[data-archived]") }))).then((xs) => xs.filter((x) => !x.old));
     for (const c of cards) console.log(`${c.name.padEnd(24)} ${String(c.h).padStart(4)}px  ${c.picture ?? "-"}`);
-    const tag = has("light") ? "-light" : "";
-    await page.screenshot({ path: path.join(OUT, `tab${tag}.png`), fullPage: true });
-    await page.screenshot({ path: path.join(OUT, `first${tag}.png`) });
+    await page.screenshot({ path: path.join(OUT, `tab.png`), fullPage: true });
+    await page.screenshot({ path: path.join(OUT, `first.png`) });
     const card = (id) => page.locator(`[data-game-card="${id}"]`);
-    if (!has("step") && !has("check")) for (const c of cards) await card(c.id).screenshot({ path: path.join(OUT, `${name(c.name)}${tag}.png`) });
+    if (!has("step") && !has("check")) for (const c of cards) await card(c.id).screenshot({ path: path.join(OUT, `${name(c.name)}.png`) });
     if (has("open"))
       for (const c of cards) {
         const t = card(c.id).locator("[data-board-toggle]");
         if (!(await t.count())) continue;
         await t.click();
         await page.waitForTimeout(900);
-        await card(c.id).screenshot({ path: path.join(OUT, `${name(c.name)}-open${tag}.png`) });
+        await card(c.id).screenshot({ path: path.join(OUT, `${name(c.name)}-open.png`) });
         await t.click();
       }
     if (has("step") || has("check")) {

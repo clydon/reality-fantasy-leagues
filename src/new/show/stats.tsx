@@ -2,7 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { ChevronRight } from "lucide-react";
-import { useSeasonStats, type CastStat, type GameView, type SeasonStats, type StatDef } from "../data";
+import { useSeasonStats, type CastStat, type SeasonStats, type StatDef } from "../data";
 import type { ShowData } from "../screens/show-space";
 import { PushedPage, usePushedPage } from "../ui/page";
 import { GuardChip } from "../ui/parts";
@@ -33,20 +33,6 @@ export function statBoard(d: SeasonStats, key: string) {
     .map((c) => ({ c, n: statValue(c, key) }))
     .filter((r) => r.n > 0)
     .sort((a, b) => b.n - a.n || Number(goneHome(a.c)) - Number(goneHome(b.c)));
-}
-
-/** The castaways on your teams here (Outlast's, Weekly Lineup's), by name: the explorer's "Your team". */
-export function yourTeam(play: GameView[] | null): Set<string> {
-  const out = new Set<string>();
-  for (const g of play ?? []) {
-    if (!g.you) continue;
-    const names = new Map(g.cast.map((c) => [c.id, c.name]));
-    for (const id of g.you.team) {
-      const n = names.get(id);
-      if (n) out.add(n);
-    }
-  }
-  return out;
 }
 
 /** The stats page (?page=stats&stat=<key>, and &season=<id> over the hub), opened at a stat or at the top. */

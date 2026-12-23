@@ -256,7 +256,6 @@ test("a life riding on it: a wrong pick costs one; a void episode costs nothing"
 });
 
 test("the research section: every show's research asks it beside the format section, its skeleton, and a second pass filling in", () => {
-  require("./harness/fake-research-db.js").stubEmbeddings();
   const Research = require("../db/episode-research.js");
   const format = require("../src/lib/game/formats/index.js").formatFor("survivor");
   const shape = Research.researchSchemaFor(format, false).shape;

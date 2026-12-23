@@ -72,7 +72,7 @@ export function JoinScreen({ code, way, welcome, game = null }: { code: string; 
   const newcomer = !way.me || welcome || !way.me.approved;
   return (
     <div className="pb-16" data-join-page={inv?.couch.name ?? ""}>
-      {/* Over the couch's show's art: Night in both themes (step 15 part 4). */}
+      {/* Over the couch's show's art. */}
       <section className="dark relative isolate overflow-hidden px-4 pb-6 pt-[calc(14px+env(safe-area-inset-top,0px))] text-foreground">
         {lead && (
           <>
@@ -98,7 +98,7 @@ export function JoinScreen({ code, way, welcome, game = null }: { code: string; 
         <div aria-busy className="mx-4 h-60 animate-pulse rounded-[4px] bg-card" />
       ) : (
         <>
-          {/* Clear of the header, which ends in a hard edge on Studio. */}
+          {/* Clear of the header. */}
           <section className="px-4 pt-4">
             {inv.onIt ? (
               <div data-on-couch>

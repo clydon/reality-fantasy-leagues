@@ -576,7 +576,6 @@ async function viaServer() {
   const here = await pool.query("SELECT id FROM shows WHERE tvmaze_id = $1", [WORLD_SERIES]);
   if (here.rows.length) return console.log("  skipped: this database already has the World Series (a real show is never touched)");
   const userId = await makeUser(true);
-  await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [userId]);
   serverStart = new Date();
   const { api, open, BASE } = require("./browser");
   const me = await api({ user: USER, pass: PASSWORD });

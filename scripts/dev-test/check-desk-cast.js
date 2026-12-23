@@ -123,7 +123,7 @@ async function up(pool) {
   ids.s3 = (await one("INSERT INTO show_seasons (show_id, season_number, status, episode_count) VALUES ($1, 3, 'upcoming', 10) RETURNING id", [ids.show])).id;
   ids.cast = {};
   for (const [i, slug] of FACES.entries())
-    ids.cast[CAST[i]] = (await one("INSERT INTO season_cast (season_id, name, tribe_name, photo_url, sort_order) VALUES ($1, $2, $3, $4, $5) RETURNING id", [ids.s1, CAST[i], tribeOf(i), `/mock/showcase/img/survivor-51/${slug}.jpg`, i])).id;
+    ids.cast[CAST[i]] = (await one("INSERT INTO season_cast (season_id, name, tribe_name, photo_url, sort_order) VALUES ($1, $2, $3, $4, $5) RETURNING id", [ids.s1, CAST[i], tribeOf(i), `/landing/survivor-51/${slug}.jpg`, i])).id;
   for (const [i, n] of ["Ada Example", "Bo Example", "Cy Example"].entries()) await pool.query("INSERT INTO season_cast (season_id, name, sort_order) VALUES ($1, $2, $3)", [ids.s3, n, i]);
   // Season 4 (part 5b): sent, no games, linked to the stand-in TV listing; Faithful and Traitor (named like secret roles) and Savu.
   ids.s4 = (await one("INSERT INTO show_seasons (show_id, season_number, status, episode_count, cast_approved_at, cast_approved_by, listing_id) VALUES ($1, 4, 'upcoming', 10, now() - interval '5 days', $2, $3) RETURNING id", [ids.show, ids.desk, LISTING])).id;
@@ -141,7 +141,7 @@ async function up(pool) {
     id: "zt-dc", showId: SHOW, showName: NAME, seasonName: `${NAME} 1`, episodeCount: 10,
     players: [{ key: "jo", name: "jo", color: "#888" }, { key: "sam", name: "sam", color: "#888" }],
     groups: TRIBES.map(([key, name, color]) => ({ key, name, color })),
-    castaways: FACES.map((slug, i) => ({ key: `k${i}`, name: CAST[i], placement: i + 1, photoUrl: `/mock/showcase/img/survivor-51/${slug}.jpg`, groupKey: TRIBES[i % 2][0], ...(i === 0 ? { exitEpisode: 1, exitMethod: "Voted Out" } : {}) })),
+    castaways: FACES.map((slug, i) => ({ key: `k${i}`, name: CAST[i], placement: i + 1, photoUrl: `/landing/survivor-51/${slug}.jpg`, groupKey: TRIBES[i % 2][0], ...(i === 0 ? { exitEpisode: 1, exitMethod: "Voted Out" } : {}) })),
   }, "pickem", 1)));
   S.migrateLeagueState(state);
   state.settings.showId = SHOW;
@@ -166,7 +166,7 @@ const PASTE = castAnswer([...CAST.filter((n) => n !== "Devin Way").map((n) => [n
 // The cast as the second send left it (Kristian, Zed joined; Brady kept on Savu): a paste of it changes nothing.
 const SAME = castAnswer([...CAST.map((n, i) => [n === "Cristian Chavez" ? "Kristian Chavez" : n, tribeOf(i)]), ["Zed Newman", "Toka"]]);
 /** Season 4's TV listing: a weekly season whose every episode's guest cast is Remy and Sol (TVmaze's shape), Remy with a photo. */
-const REMY_PHOTO = () => `${BASE}/mock/showcase/img/survivor-51/devin-way.jpg?from=tvmaze`;
+const REMY_PHOTO = () => `${BASE}/landing/survivor-51/devin-way.jpg?from=tvmaze`;
 const listingShow = () => {
   const season = fakeListings.weekly(LISTING, 4, 10, 2);
   return {

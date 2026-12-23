@@ -14,7 +14,7 @@ import { paths } from "../routes";
 import { openStartGame } from "../couch/start-game";
 import { toast } from "../ui/toast";
 import { spanName } from "@/lib/game/spans";
-import { gameColour, gameInk, GAME_STYLE, isGameName, ordinal, ownName } from "../games";
+import { gameColour, GAME_STYLE, isGameName, ordinal, ownName } from "../games";
 import type { ShowData } from "../screens/show-space";
 import { Avatar } from "../ui/bars";
 import { usePushedPage } from "../ui/page";
@@ -283,7 +283,7 @@ function LongRow({ show, g, name, move, draft }: { show: ShowData; g: GameView; 
   return (
     <LaunchRow
       data={{ id: anchor(g), "data-table": g.leagueId, "data-game-row": ds ? "draft" : "standing", "data-game-open": g.leagueId, "data-due": due ? "yes" : undefined }}
-      dot={gameInk(g.gameName)}
+      dot={gameColour(g.gameName)}
       name={name}
       length={length}
       href={href}

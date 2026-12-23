@@ -112,17 +112,6 @@ export function frameAt(f: Frame, image: number, crop: number, cx: number, cy: n
   return { ...f, x: along(cx, width), y: along(cy, height) };
 }
 
-/** The style as classic reads it (x, y, zoom, colour and strength, on the show's own poster): the desk's framing in place of
- *  classic's when the desk framed that same poster, else classic's own as it was. */
-export function classicArtStyle<T>(style: T, artUrl: string | null | undefined): T {
-  if (!style || typeof style !== "object") return style;
-  const { frame, ...own } = style as Record<string, unknown>;
-  if (!frame || typeof frame !== "object") return style;
-  const f = frame as Record<string, unknown>;
-  const out = f.url === artUrl && artUrl ? { ...own, x: f.x, y: f.y, zoom: f.zoom } : own;
-  return (Object.keys(out).length ? out : null) as T;
-}
-
 /** An image's address the desk takes for a link: https, a host with a dot, a path, no spaces, 2,000 characters at most. */
 export function cleanArtLink(v: unknown): string | null {
   if (typeof v !== "string") return null;

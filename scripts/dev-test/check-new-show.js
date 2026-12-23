@@ -68,7 +68,6 @@ function check(ok, what, detail = "") {
     const fx = await fixture.up(pool);
     const sid = fx.seasonId;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new'), ($2, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [fx.users.alex, fx.users.sam]);
     const stateOf = async (leagueId) => (await pool.query("SELECT state FROM leagues WHERE id = $1", [leagueId])).rows[0].state;
 
     const b = await open({ user: fixture.username("alex"), pass: fixture.PASSWORD, width, height: 844 });
@@ -146,9 +145,6 @@ function check(ok, what, detail = "") {
       await page.request.put(`${BASE}/api/leagues/${lineupGame.leagueId}/episodes/${lineupGame.lineup.epId}/lineups/${lineupGame.playerId}?quiet`, { data: { castawayIds: [] } })
     );
     check(cleared.status === 200 && cleared.body && cleared.body.ok === true && !("castaways" in cleared.body), "a write asked ?quiet answers { ok }, not the league's state", JSON.stringify(cleared).slice(0, 120));
-    const proposed = await page.request.post(`${BASE}/api/leagues/${outlastGame.leagueId}/episodes/upcoming/bets`, { data: { label: BET, points: 2 } });
-    // Side bets went with the redesign's release (the user, 2026-12-21).
-    check(proposed.status() === 410, "no new side bet on the next episode", `${proposed.status()}`);
 
     // What the server says now: the moves due in this couch's games here, and the next episode.
     home = await (await page.request.get(`${BASE}/api/me/home`)).json();

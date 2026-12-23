@@ -34,7 +34,7 @@ No fresh Neon production snapshot was downloaded or restored. No configured prod
 - Decided by: Codex default, based on the standing 390px phone-first direction.
 - Why: it supports a concrete comparison with the existing capture set and a testable first-view requirement.
 - Rejected: asserting that every possible number of games or messages must fit without any scrolling, or cutting touch targets below 44px to fit more material.
-- Rests on: the user's latest brief and [concept browser checks](../../scripts/dev-test/check-show-overview-mock.js).
+- Rests on: the user's latest brief and concept browser checks (scripts/dev-test/check-show-overview-mock.js, in git until 2026-12-23).
 
 Representative hub and non-chat overviews fit in one 844px-tall viewport in both appearances. Main actions were checked for being inside the viewport and unobscured at their centers. Chat history intentionally scrolls while its composer remains fixed. Smaller screens, browser toolbars, safe areas, large text, keyboard behavior and unusually many tasks require further validation. More than a short action list needs an explicit counted all-actions route.
 
