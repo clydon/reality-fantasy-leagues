@@ -364,7 +364,63 @@ html[data-nav="right"] .nd-dock {
   animation: nd-beat-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: calc(var(--i, 0) * 380ms + 180ms);
 }
+/* Your night (your-night.tsx; docs/design-round/your-night-spec.md): a line a game comes in, top to bottom; the places that changed turn over
+   from the old to the new, the way they went; then the big line lands on what they add up to. `--n`: how many lines. */
+@keyframes nd-yn-was {
+  to {
+    transform: translateY(calc(var(--way, -1) * 100%));
+    opacity: 0;
+  }
+}
+@keyframes nd-yn-now {
+  from {
+    transform: translateY(calc(var(--way, -1) * -100%));
+    opacity: 0;
+  }
+}
+@keyframes nd-yn-says {
+  from {
+    transform: scale(1.09);
+    opacity: 0;
+  }
+}
+@keyframes nd-yn-lift {
+  from {
+    background-color: transparent;
+  }
+}
+.nd-yn-row {
+  animation: nd-beat-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 45ms + 60ms);
+}
+.nd-yn-lift,
+.nd-yn-was,
+.nd-yn-now {
+  animation: nd-yn-now 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--n, 0) * 45ms + 360ms);
+}
+.nd-yn-lift {
+  animation-name: nd-yn-lift;
+}
+.nd-yn-was {
+  animation-name: nd-yn-was;
+}
+.nd-yn-says {
+  transform-origin: left bottom;
+  animation: nd-yn-says 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--n, 0) * 45ms + 600ms);
+}
 @media (prefers-reduced-motion: reduce) {
+  .nd-yn-row,
+  .nd-yn-lift,
+  .nd-yn-was,
+  .nd-yn-now,
+  .nd-yn-says {
+    animation: none;
+  }
+  .nd-yn-was {
+    opacity: 0;
+  }
   .nd-beat,
   .nd-beat-row,
   .nd-recap-line,

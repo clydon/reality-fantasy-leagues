@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ElementType, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useParams, useSearchParams } from "next/navigation";
 import { ChevronRight, Eye, Send, X } from "lucide-react";
@@ -36,12 +36,14 @@ import { Tally } from "../ui/tally";
 import { usePeopleLook } from "./people-look";
 import { locksUnset, stripState, useStripGo } from "./strip";
 import { endingWords, waitingWords } from "./waiting-words";
-import { GameSlide, hasSlides, podiumsOf, WinnerSlide, YourSeasonSlide, type Podium } from "./reveal-slides";
+import { GameSlide, hasSlides, podiumsOf, Tight, WinnerSlide, YourSeasonSlide, type Podium } from "./reveal-slides";
 import { whoAt } from "@/lib/game/next-up";
 import { finishWords, howWonWords, poolSeatsOf } from "@/lib/game/pool-words";
 import { exitTag } from "@/lib/game/exits";
 import { rowsShown, someNamed } from "@/lib/game/people-named";
 import { nightsHead } from "@/lib/game/night-words";
+import { nightLines, runLines } from "@/lib/game/your-night";
+import { YourNight } from "./your-night";
 
 // The one reveal (the mock's episode.js revealPlay, stages.js, share.js; docs/PLAN-new-design.md step 2): one
 // broadcast per episode for every game you play on the show. Tapping Reveal asks the server to reveal it in all of
@@ -426,6 +428,8 @@ function Broadcast({ show, seasonId, n, replay, run, atEnd, onClose }: { show: S
         // Its games, from the one before it in the run while its own are on the way: they come in where they stand.
         covers={r || !run || n <= run.from ? [] : gamesOf(inTurn(seasonId, n - 1))}
         run={run ? { at: n - run.from + 1, of: run.to - run.from + 1, first: n === run.from } : null}
+        // The last of several told in a row ends on what they came to together.
+        together={run && n === run.to && n > run.from && r ? { from: run.from, nights: [...Array.from({ length: n - run.from }, (_, i) => inTurn(seasonId, run.from + i)?.slides), r.slides] } : null}
         atEnd={atEnd}
         onNext={next != null && !stops ? goOn : undefined}
         onPrev={run && n > run.from ? () => askNext(seasonId, n - 1, { run, end: true }) : undefined}
@@ -551,6 +555,7 @@ function Beats({
   airAt = null,
   covers = [],
   run = null,
+  together = null,
   atEnd = false,
   onNext,
   onPrev,
@@ -581,6 +586,8 @@ function Beats({
   airAt?: string | null;
   covers?: string[];
   run?: { at: number; of: number; first: boolean } | null;
+  /** On the last of several told in a row: the first of them, and each one's slides in order. */
+  together?: { from: number; nights: (SeasonReveal["slides"] | undefined)[] } | null;
   /** It opens on its last beat (come back to from the episode after). */
   atEnd?: boolean;
   onNext?: () => void;
@@ -619,6 +626,8 @@ function Beats({
 }) {
   const [k, setK] = useState(atEnd ? Infinity : 0);
   const [allGames, setAllGames] = useState(false);
+  // Your night's line tapped (your-night.tsx): that game's slide, a quiet one's too; the left edge goes back to the lines.
+  const [opened, setOpened] = useState<string | null>(null);
   // The couch's GIFs come in on their own: once you're past where their slide goes, or on the last one, they stay in the end's strip, never
   // a slide pushed in under a thumb.
   const [noGifs, setNoGifs] = useState(false);
@@ -645,6 +654,21 @@ function Beats({
       ]
     : // Its first card stands while its answer is on the way: which episode, and when it aired, are known already.
       [{ key: "open", node: opener }];
+  // "Your night" before the games' own slides, with two of them or more (a sport's week has its own order). At a season's end each game's
+  // winner slide says how it ended and Your season adds them up, so it's there only while some game goes on.
+  const over = new Set(podiums.map((p) => p.leagueId));
+  const slides = !r || !hasSlides(r) ? [] : r.slides!.filter((s) => !nightIds.has(s.leagueId) && (s.table || s.lineup || s.game));
+  const lines = league ? [] : nightLines(slides);
+  const yourNight = lines.length > 0 && !lines.every((x) => over.has(x.leagueId));
+  // The slides a tap goes through: not one that would only say its line again, nor an ended game's where its winner's slide says it all. A
+  // line tapped lets its own in.
+  const told = (open: string | null) =>
+    slides.filter((s) => {
+      if (s.leagueId === open || league) return true;
+      if (yourNight && lines.find((x) => x.leagueId === s.leagueId)?.quiet) return false;
+      return !over.has(s.leagueId) || !!s.lineup?.starters.length || !!s.goals || !!s.stages || (s.game?.answers ?? s.answers ?? []).length > 0;
+    });
+  const inAll = together && !league && !podiums.length ? runLines(together.nights) : [];
   const yours: Beat[] = !r
     ? []
     : hasSlides(r)
@@ -652,7 +676,8 @@ function Beats({
               // Round 3: the night's one-episode games, ended tonight, one beat between them.
               ...(r.nights?.length ? [{ key: "nights", node: <NightBeat r={r} episode={episodeName} /> }] : []),
               // A slide a game, every game in the page's order, each with its own lineup and table (l1-views-shape.md §6).
-              ...r.slides!.filter((s) => !nightIds.has(s.leagueId) && (s.table || s.lineup || s.game)).map((s, i, all) => {
+              ...(yourNight ? [{ key: "yours", node: <YourNight lines={lines} title={`Your night · ${lines.length} games`} onOpen={(id) => openLine(id)} /> }] : []),
+              ...told(opened).map((s, i, all) => {
                 // A lineup shared across games shows its rows once; a later slide names the first (the check's cold read).
                 const key = (x: typeof s) => x.lineup?.starters.map((y) => `${y.name}:${y.points}`).join("|") ?? "";
                 const first = key(s) ? all.slice(0, i).find((x) => key(x) === key(s) && x.night) : undefined;
@@ -662,6 +687,7 @@ function Beats({
               ...r.predictions.map((g) => ({ key: `game-${g.leagueId}-${g.gameType}`, node: <GameBeat g={g} /> })),
               // A season's end: a winner's slide a game (every kind), then your season when there's more than one.
               ...podiums.map((p) => ({ key: `winner-${p.leagueId}`, node: <WinnerSlide p={p} /> })),
+              ...(inAll.length ? [{ key: "together", node: <YourNight run lines={inAll} title={`Episodes ${together!.from} to ${n}`} onOpen={null} /> }] : []),
               ...(podiums.length > 1 ? [{ key: "season", node: <YourSeasonSlide podiums={podiums} season={season ? `Season ${season}` : name} all={allGames} /> }] : []),
             ]
           : [
@@ -675,7 +701,20 @@ function Beats({
   const beats: Beat[] = [...night, ...(r && gifs && !noGifs ? [{ key: "gifs", node: gifs.node, action: gifs.action }] : []), ...yours];
   const last = k >= beats.length - 1;
   const at = Math.min(k, beats.length - 1);
-  const back = () => (at > 0 ? setK(at - 1) : onPrev?.());
+  const linesAt = beats.findIndex((b) => b.key === "yours");
+  const back = () => {
+    // From a slide its line opened, back to the lines.
+    if (opened && beats[at].key === `slide-${opened}`) {
+      setOpened(null);
+      setK(linesAt);
+    } else if (at > 0) setK(at - 1);
+    else onPrev?.();
+  };
+  const openLine = (id: string) => {
+    if (swiped.current || secondTap()) return;
+    setOpened(id);
+    setK(linesAt + 1 + told(id).findIndex((s) => s.leagueId === id));
+  };
   const on = () => {
     // (Nothing to go on to until it's here: taps while it loaded used to skip the slides they never saw.)
     if (!r) return;
@@ -707,13 +746,15 @@ function Beats({
     []
   );
   // The keys carry on from one episode of a run to the next.
-  const stage = useRef<HTMLButtonElement>(null);
+  const stage = useRef<HTMLElement>(null);
   const [cameOn] = useState(!!run && (!run.first || atEnd));
   useEffect(() => {
     if (cameOn) stage.current?.focus({ preventScroll: true });
   }, [cameOn]);
 
   const opening = beats[at].key === "open" && !!art?.artUrl;
+  const lined = beats[at].key === "yours";
+  const Stage = (lined ? "div" : "button") as ElementType;
   return (
     <>
       {art?.artUrl && (
@@ -765,19 +806,20 @@ function Beats({
           </button>
         )}
       </div>
-      <button
+      <Stage
         ref={stage}
-        type="button"
+        // Your night's lines are buttons of their own, so its stage isn't one (the keys, and a tap anywhere else, still go on).
+        {...(lined ? { role: "group", tabIndex: 0 } : { type: "button" as const })}
         data-stage
         data-taps-through
         aria-label={!r ? episode : !last ? `${episode}: next` : onNext ? "Next episode" : beats[at].key === "season" && !allGames ? "Show every game" : `${episode}: the last one`}
         aria-keyshortcuts="ArrowLeft ArrowRight"
-        onPointerDown={(e) => {
+        onPointerDown={(e: PointerEvent<HTMLElement>) => {
           swipe.current = { x: e.clientX, y: e.clientY };
-          // Its end lands here even if the finger slides off the stage.
-          e.currentTarget.setPointerCapture?.(e.pointerId);
+          // Its end lands here even if the finger slides off the stage. (A line's tap is the line's.)
+          if (!(e.target as Element).closest?.("[data-night-line]")) e.currentTarget.setPointerCapture?.(e.pointerId);
         }}
-        onPointerUp={(e) => {
+        onPointerUp={(e: PointerEvent<HTMLElement>) => {
           const from = swipe.current;
           swipe.current = null;
           if (!from) return;
@@ -789,7 +831,7 @@ function Beats({
           else if (!last || onNext) on();
         }}
         onPointerCancel={() => (swipe.current = null)}
-        onKeyDown={(e) => {
+        onKeyDown={(e: KeyboardEvent<HTMLElement>) => {
           if (e.key === "ArrowLeft") {
             e.preventDefault();
             back();
@@ -798,22 +840,23 @@ function Beats({
             on();
           }
         }}
-        onClick={(e) => {
+        onClick={(e: MouseEvent<HTMLElement>) => {
           if (swiped.current) {
             swiped.current = false;
             return;
           }
+          if ((e.target as Element).closest?.("button[data-night-line]")) return;
           // At the left, back one; with nothing before it (or from the keyboard, which has no place), on, as anywhere else.
           const box = e.currentTarget.getBoundingClientRect();
           if (e.detail > 0 && e.clientX - box.left < box.width * BACK_ZONE && (at > 0 || onPrev)) back();
           else on();
         }}
-        className={`flex min-h-0 flex-1 touch-pan-y flex-col overflow-hidden px-4 text-left ${beats[at].key === "open" ? "justify-end pb-6" : beats[at].key === "lineup" || /^(slide|winner|season)/.test(beats[at].key) ? "justify-start pt-6" : "justify-center"}`}
+        className={`flex min-h-0 flex-1 touch-pan-y flex-col overflow-hidden px-4 text-left ${beats[at].key === "open" ? "justify-end pb-6" : beats[at].key === "lineup" || /^(slide|winner|season|yours|together)/.test(beats[at].key) ? "justify-start pt-6" : "justify-center"}`}
       >
         <div key={beats[at].key} data-beat={beats[at].key} aria-busy={(!r && !error) || undefined} className="nd-beat w-full">
-          {beats[at].node}
+          {beats[at].key.startsWith("slide-") ? <Fitted>{beats[at].node}</Fitted> : beats[at].node}
         </div>
-      </button>
+      </Stage>
       {/* What's here comes up under a thumb that's tapping through: the second of a double tap isn't for it. */}
       <div data-toast-floor onClickCapture={(e) => secondTap() && (e.preventDefault(), e.stopPropagation())} className="flex flex-none flex-col gap-2.5 px-4 pb-[calc(16px+env(safe-area-inset-bottom,0px))]">
         {(beats.length > 1 || nextUp) && (
@@ -840,6 +883,30 @@ function Beats({
         {last && r && end}
       </div>
     </>
+  );
+}
+
+/** A game's slide, whole on the stage it's given: measured before it's painted, it says less while it runs past the foot (reveal-slides.tsx
+ *  Tight), and again if the stage gets shorter under it (the last slide's buttons coming in). */
+function Fitted({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [tight, setTight] = useState(0);
+  useLayoutEffect(() => {
+    const el = box.current;
+    const stage = el?.closest<HTMLElement>("[data-stage]");
+    if (!el || !stage) return;
+    const look = () => {
+      if (tight < 4 && el.offsetHeight > stage.clientHeight - parseFloat(getComputedStyle(stage).paddingTop)) setTight(tight + 1);
+    };
+    look();
+    const ro = new ResizeObserver(look);
+    ro.observe(stage);
+    return () => ro.disconnect();
+  }, [tight]);
+  return (
+    <div ref={box} data-tight={tight || undefined}>
+      <Tight.Provider value={tight}>{children}</Tight.Provider>
+    </div>
   );
 }
 

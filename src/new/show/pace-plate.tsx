@@ -560,9 +560,9 @@ function RevealedSheet({ show, done, onClose }: { show: ShowData; done: { games:
   const end =
     r && g ? (
       <div data-pace-revealed={r.episode} className="flex flex-col gap-2.5">
-        {/* Where each leaves you, for the ones whose own slide didn't just say it with its table (ten games were ten lines of small print). */}
+        {/* Where it leaves you, with one game (several said it on Your night, a line each: ten games were ten lines of small print here). */}
         {games.map((x, i) =>
-          x.you && !(games.length > 1 && done?.night?.slides?.some((s) => s.leagueId === x.leagueId && s.table)) ? (
+          x.you && games.length === 1 ? (
             <p key={x.leagueId} data-pace-where className={`text-center leading-snug ${x.over ? "type-caption text-[26px]" : "text-row font-semibold"}`}>
               {games.length > 1 ? `${x.name} · ` : ""}
               {where(x)}

@@ -1,7 +1,7 @@
 "use client";
 
 import { called as first } from "@/lib/game/cast-name.js";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Heart, ListOrdered, Ticket } from "lucide-react";
 import { Hearts } from "../ui/hearts";
 import { FitLine, FitName } from "../ui/fit-line";
@@ -20,6 +20,7 @@ import { faceLines } from "./moves";
 import { useCastNames } from "../sports/faces";
 import { useParams } from "next/navigation";
 import { recordWords, signed } from "@/lib/game/glance";
+import { rankedHead } from "@/lib/game/night-words";
 import { AlsoHead, GroupTag, Goals, MovedLine, NightRow, SlotLine, StageTrack, Tile, toneOf } from "./night-parts";
 import { rowsShown, someNamed } from "@/lib/game/people-named";
 import { splitOf } from "@/lib/game/lineup-night";
@@ -146,7 +147,7 @@ export function GameSlide({
   // plainNight), the cost in Live Red. A week by categories keeps its own slide (lane 6 part 39: "Took 2 of 9" over the week's strip,
   // never a margin or the starters' points), and a sport's says its season's end and who won its week as above, as its page and bell do.
   const nt = s.night && !m?.cats && !(league && (end || wk || m?.season || (ends && s.seasonEnd))) ? s.night : null;
-  const big = nt ? cap(say(nt.head)) : none ? "Nobody's scored yet" : m ? say(m.words) : own ? own.title : end ? end[0] : wk ? wk.big : lw ? lw.big : (change?.words ?? g?.title ?? scored);
+  const big = nt ? cap(say(rankedHead(nt.head, g?.answers ?? s.answers ?? []))) : none ? "Nobody's scored yet" : m ? say(m.words) : own ? own.title : end ? end[0] : wk ? wk.big : lw ? lw.big : (change?.words ?? g?.title ?? scored);
   // With only who left in, what the night came to is never said as final (BACKLOG 663): "No points so far · full scores to come".
   const soFar = nt && l?.soFar ? cap(`${nt.standing ? `${nt.standing.split(" · ")[0]} so far · ` : ""}full scores to come`) : null;
   // The week that ended it says the season's end in place of the move and the record (the ladder under it has them).
@@ -350,9 +351,10 @@ function Yours({ l, passes, moved = [] }: { l: NonNullable<RevealSlide["lineup"]
   const people = l.starters.flatMap((x) => x.also ?? []);
   const look = usePeopleLook(people);
   // Your bench's best, and whoever went home from it (the check: the news named someone the slide never showed).
-  const bench = (l.bench ?? []).filter((x, i) => i === 0 || x.out);
+  const tight = useContext(Tight);
+  const bench = tight > 2 ? [] : (l.bench ?? []).filter((x, i) => i === 0 || x.out);
   const verb = l.picked ? "Also picked" : "Also started";
-  const most = l.starters.length > 3 ? 3 : 6;
+  const most = tight ? 1 : l.starters.length > 3 ? 3 : 6;
   return (
     <ul data-reveal-yours="rows" className="mt-5 grid gap-3 px-2.5">
       {people.length > 0 && <AlsoHead>{verb}</AlsoHead>}
@@ -490,6 +492,10 @@ function CoopPeople({ list, ask }: { list: NonNullable<NonNullable<NonNullable<R
   );
 }
 
+/** How short a slide has to be to stand whole on its stage (reveal.tsx measures it): 0 as designed, then fewer reasons a starter, then the
+ *  ladder around you, then no bench, then no ladder. A row cut by the phone's edge, yours, was the persona pass's (BACKLOG 701). */
+export const Tight = createContext(0);
+
 /** The slide's change, big: "UP TO 2ND", "Danny stayed", Outlast's "You lost Ori" (Live Red when it cost you). */
 function Big({ lost, won = false, children }: { lost: boolean; /** Your win, in the good green the winner's slide says it in. */ won?: boolean; children: React.ReactNode }) {
   return (
@@ -572,7 +578,8 @@ function Ladder({ t, say = (x) => x, figures = false }: { t: NonNullable<RevealS
   const key = moved ? "after" : "before";
   const by = (k: "before" | "after") => [...t.rows].sort((a, b) => a[k].place - b[k].place || a.name.localeCompare(b.name));
   // Six rows, you always one of them (l7-p18-twelve-shape.md T2: "You finished 7th" stood over six other people), the same six before and after.
-  const shown = new Set(rowsShown(by("after"), (x) => x.you).map((x) => x.playerId));
+  const tight = useContext(Tight);
+  const shown = new Set(rowsShown(by("after"), (x) => x.you, tight > 1 ? 4 : 6).map((x) => x.playerId));
   const order = by(key).filter((x) => shown.has(x.playerId)).map((x) => x.playerId);
   const ROW = 40;
   const n = order.length;
@@ -584,6 +591,8 @@ function Ladder({ t, say = (x) => x, figures = false }: { t: NonNullable<RevealS
   const $ = t.unit === "worth";
   const val = (v: number) => ($ ? `$${total(v)}` : total(v, t.unit === "bank"));
   const delta = (d: number) => `${d > 0 ? "+" : "−"}${$ ? "$" : ""}${Math.abs(d) >= 100 ? Math.round(Math.abs(d)).toLocaleString("en-US") : Math.round(Math.abs(d) * 10) / 10}`;
+  // No room even for the rows around you: the slide's own line has said your place.
+  if (tight > 3) return null;
   if (t.teams?.length) return <TeamLadder t={t} moved={moved} />;
   // Knockouts' next cut: a Live Red rule over the first seat below it, once the ladder has moved.
   const going = new Set(t.cut?.going ?? []);
