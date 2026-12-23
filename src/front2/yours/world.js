@@ -4,7 +4,7 @@ import { $, $$, both, clamp, fade, make, mix, put, reduce, wideScreen } from "..
 import { pal } from "../kit/deal.js";
 
 export const worlds = $(".worlds");
-const root = document.documentElement;
+
 const wide = wideScreen();
 const H = () => worlds.clientHeight;
 
@@ -116,8 +116,6 @@ export function stage(stops, told) {
     const seen = w > 0.5 ? j : j - 1;
     if (seen !== now) {
       now = seen;
-      const s = stops[seen].show;
-      for (const [k, v] of [["--c", s.c], ["--deep", s.deep], ["--glow", s.glow]]) root.style.setProperty(k, v);
       told(seen);
       // The next two are drawn once while this one's looked at, so none's drawn for the first time as it comes in.
       for (const k of [seen + 1, seen + 2]) if (stops[k]) (up.get(k) ?? away(k)).querySelectorAll("img").forEach((x) => x.decode?.().catch(() => {}));

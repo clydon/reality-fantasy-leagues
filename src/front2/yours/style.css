@@ -1,6 +1,6 @@
 /* Yours: the page is whatever show you named. Its picture stands still behind everything; its people stand in front of its name. */
 :root { --top: .94; --c: #e0561f; --deep: #1a0c08; --glow: #ff8a3c; }
-body { background: var(--deep); }
+body { background: #07080d; }
 .worlds { position: fixed; inset: 0; z-index: 0; overflow: hidden; height: 100lvh; }
 .world { position: absolute; inset: 0; overflow: hidden; background: var(--deep); }
 /* The next show comes in over the last on the house's slant: the light, the name and the people as one. */
@@ -129,7 +129,7 @@ body { background: var(--deep); }
 .y-along { height: 300svh; }
 .y-along .y-say { position: absolute; inset: 74px 16px auto; z-index: 2; }
 .y-along .pin::before { content: ""; position: absolute; inset: 0 0 auto; height: 46%; background: linear-gradient(180deg, color-mix(in oklab, var(--deep) 94%, transparent) 58%, transparent); z-index: 1; }
-.y-talk { position: absolute !important; left: 16px; right: 16px; bottom: 176px; top: 330px; }
+.y-talk { position: absolute !important; z-index: 2; left: 16px; right: 16px; bottom: 176px; top: 330px; }
 .y-talk { -webkit-mask: linear-gradient(180deg, transparent, #000 22%); mask: linear-gradient(180deg, transparent, #000 22%); }
 .y-clock { position: absolute; inset: auto 16px 96px; z-index: 2; display: flex; align-items: center; gap: 14px; }
 .y-clock b { font-size: 34px; min-width: 3.1em; }
@@ -248,9 +248,11 @@ body { background: var(--deep); }
   .y-talk { left: 48px; right: 50%; top: 420px; bottom: 170px; }
   .y-clock { inset: auto 48px 100px; }
   .y-clock b { font-size: 60px; }
-  .n-box { height: 74svh; margin: 0 48px; }
+  .y-night { padding: 18svh 0 16svh; }
+  .n-box { height: 62svh; margin: 0 48px; width: 54vw; }
+  .y-soon .y-say h2, .y-soon .y-say h2.long { font-size: 82px; }
   .n-ask, .n-slide { padding: 60px; }
-  .n-ask h2 { font-size: 104px; max-width: 9em; }
+  .n-ask h2 { font-size: 92px; max-width: 9em; }
   .n-go { width: 320px; }
   .n-big { font-size: 170px; }
   .n-num { font-size: 260px; }

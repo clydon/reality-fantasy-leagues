@@ -109,11 +109,14 @@ const rank = (s) => s.front ?? (s.art?.near ? 50 : 99);
 // (A phone's has sixty: as many as go past, and no more to fetch.)
 const posters = list.filter((s) => s.art?.poster).sort((a, b) => rank(a) - rank(b)).slice(0, wide ? 200 : 60);
 const LANES = wide ? 4 : 6;
-$(".y-rows").innerHTML = Array.from({ length: LANES }, (_, r) => {
+let lanes = [];
+const hang = () => {
+  $(".y-rows").innerHTML = Array.from({ length: LANES }, (_, r) => {
   const row = posters.filter((_, i) => i % LANES === r);
   return `<div class="y-lane"><div>${[...row, ...row, ...(wide ? row : [])].map((s) => `<img ${src(s.art.poster)} alt="" fetchpriority="low" decoding="async">`).join("")}</div></div>`;
 }).join("");
-const lanes = $$(".y-lane");
+  lanes = $$(".y-lane");
+};
 const box = $("[data-name-one] span");
 const wall = (p) => {
   lanes.forEach((l, i) => put(l, { x: (i % 2 ? -1 : 1) * (p - 0.5) * innerWidth * (0.7 + (i % 3) * 0.16) }));
@@ -213,6 +216,7 @@ function stock() {
   runs = $$(".y-run span", shelf).map((el) => ({ el, to: Number(el.dataset.to) }));
 }
 const couch = () => {
+  if (!rows.length) return;
   const t = clamp((innerHeight * 0.95 - shelf.getBoundingClientRect().top) / (innerHeight * 0.7));
   const w = $(".y-run").clientWidth - 34;
   runs.forEach((r, i) => put(r.el, { x: w * r.to * out(clamp(t * 1.5 - (i % 5) * 0.08)) }));
@@ -239,6 +243,7 @@ function hero(s) {
     }, 620);
   };
   stops[0].show = s;
+  coat($("#hero"), s);
   if (first) return come();
   // Once its people can be drawn, so nobody's late to their own entrance.
   const near = $(".w-near", el);
@@ -271,15 +276,18 @@ function lay() {
   stops.push({ id: "end", get show() { return show.end ?? stops[0].show; }, at: top("end"), pose: () => ({ x: wide ? 0 : innerWidth * 0.14, y: wide ? 0 : -H() * 0.12, veil: wide ? 0.1 : 0.24 }) });
 }
 const showing = $("[data-showing]");
+const roof = $(".k-top");
 const page = stage(stops, (i) => {
   const s = stops[i].show;
+  // Only what's drawn in the show's own light and isn't in a part of its own: said to the whole page, every element on it would be worked out again as you go.
+  roof.style.setProperty("--deep", s.deep);
+  if (stops[i].id.startsWith("games")) coat($(".y-deal"), s);
+  if (stops[i].id === "end") coat(part("end"), s);
   showing.textContent = mine?.name ?? (i > 1 && s.name ? s.name : "Any show");
 });
 
 plan();
 lay();
-say();
-stock();
 const clock = scroller([
   { el: $("#page"), run: (_, y) => page.draw(y) },
   { el: part("wall"), run: wall },
@@ -375,7 +383,7 @@ const open = (o) => {
   strip.inert = !o;
 };
 nowBtn.addEventListener("click", () => open(!bar.classList.contains("open")));
-strip.innerHTML = `<button type="button" class="y-other" data-type>Type<br>any<br>show</button>${lead.filter((s) => s.art.poster).map((s) => `<button type="button" data-k="${s.key}" aria-label="${s.name}"><img ${src(s.art.poster)} alt="" width="72" height="104"></button>`).join("")}`;
+const fillStrip = () => (strip.innerHTML = `<button type="button" class="y-other" data-type>Type<br>any<br>show</button>${lead.filter((s) => s.art.poster).map((s) => `<button type="button" data-k="${s.key}" aria-label="${s.name}"><img ${src(s.art.poster)} alt="" width="72" height="104"></button>`).join("")}`);
 strip.addEventListener("click", (e) => {
   if (e.target.closest("[data-type]")) return open(false), nameIt();
   const b = e.target.closest("[data-k]");
@@ -430,3 +438,15 @@ whileSeen($(".y-type"), () => {
   played = true;
   type.play(show.typed.say);
 }, null, 0.3);
+
+// The first screen's drawn before anything under it is made.
+requestAnimationFrame(() =>
+  setTimeout(() => {
+    say();
+    stock();
+    hang();
+    fillStrip();
+    measure();
+    clock.size();
+  })
+);
