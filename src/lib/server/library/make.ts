@@ -124,10 +124,13 @@ async function seasonQuestion(at: Laid, file: SeasonFile, eps: number[]): Promis
   const own = String(prompt);
   // The app's skeleton (a "don't know" for everybody) and what follows it are left out: a reader here says only what happened.
   const cut = own.search(/^Start from this skeleton/m);
-  const listed = episodesOf(file.season.episodes).filter((e) => eps.includes(e.number));
+  const listed = file.season.episodes.filter((e) => (!e.type || e.type === "regular") && eps.includes(e.number as number));
+  // What its rulebook means by each part of an episode: the checklist only has their names.
+  const { rows } = await pool.query("SELECT r.blocks FROM show_seasons ss JOIN rulebooks r ON r.id = ss.rulebook_id WHERE ss.id = $1", [at.seasonId]);
+  const means = ((rows[0]?.blocks?.segments ?? []) as { name?: string; summary?: string }[]).filter((s) => s.name && s.summary).map((s) => `  ${s.name}: ${s.summary}`);
   return [
     `This is one season's worth of the question below: ${plural(eps.length, "episode")} of ${file.show.tv.name}, season ${file.season.tv.number}. The question is written for Episode ${eps[0]}; ask yourself the same of each of these:`,
-    ...listed.map((e) => `  Episode ${e.number}${e.title ? ` "${e.title}"` : ""}, aired ${e.airAt?.slice(0, 10)}`),
+    ...listed.map((e) => `  Episode ${e.number}${e.name ? ` "${e.name}"` : ""}, aired ${e.airdate}`),
     "",
     "HOW TO ANSWER (this replaces what the question says about its answer's form)",
     "One JSON file an episode, saying only what happened:",
@@ -143,6 +146,7 @@ async function seasonQuestion(at: Laid, file: SeasonFile, eps: number[]): Promis
     "- Everybody who scored anything has a source beside their name.",
     "- Use the names exactly as listed. Quote no page at length: facts, in your own words.",
     "",
+    ...(means.length ? ["WHAT THE RULEBOOK MEANS BY EACH PART OF AN EPISODE", ...means, ""] : []),
     "THE QUESTION",
     (cut > 0 ? own.slice(0, cut) : own).trim(),
   ].join("\n");
@@ -176,7 +180,7 @@ export interface Read {
 
 const NOTES = new Set(["name", "sources", "confidence", "notableTwist"]);
 const same = (x: unknown, y: unknown) => JSON.stringify(x ?? null) === JSON.stringify(y ?? null);
-const saidOf = (f: { kind: string; castawayName: string; method?: string | null; eventType?: string | null }): Said => ({ kind: f.kind, name: f.castawayName, method: f.method ?? "", eventType: f.eventType ?? "" });
+const saidOf = (f: { kind: string; castawayName: string; method?: string | null; eventType?: string | null; units?: number | null }): Said => ({ kind: f.kind, name: f.castawayName, method: f.method ?? "", eventType: f.eventType ?? "", units: f.units ?? null });
 
 /**
  * The readers' answers, episode by episode in order (who's in one follows from who left before it), opened out, read by the app's own code and
@@ -233,7 +237,9 @@ export async function readAnswers(file: SeasonFile, answers: Map<number, Partial
         const [x, y] = [A, B].map((f) => f.castaways.find((c) => c.name.toLowerCase() === who));
         const differ = x && y ? Object.keys(x).filter((k) => !NOTES.has(k) && !same(x[k], y[k])) : [];
         for (const k of differ.filter((d) => couchSays.has(d))) {
-          x![k] = y![k] = skeleton.castaways.find((c) => c.name.toLowerCase() === who)![k];
+          // Both have it, and count it differently: at least the fewer. Only one has it: not known.
+          const [p, q] = [x![k], y![k]];
+          x![k] = y![k] = typeof p === "number" && typeof q === "number" && p > 0 && q > 0 ? Math.min(p, q) : skeleton.castaways.find((c) => c.name.toLowerCase() === who)![k];
           out.small++;
         }
         // A moment is asked about by its own field, where it has one: a count they differ on beside it decides nothing.
@@ -253,6 +259,10 @@ export async function readAnswers(file: SeasonFile, answers: Map<number, Partial
             if (blank === "unknown") out.dropped.push(`Episode ${n}: ${field} for ${x!.name}`);
             x![field] = blank;
             y![field] = blank;
+          } else if (typeof theirs === "number" && (same(x![field], theirs) || same(y![field], theirs))) {
+            // A number two of the three have: the odd one out takes it, so whoever's answer is read first says the same.
+            x![field] = theirs;
+            y![field] = theirs;
           }
         }
         for (const field of whole) if (!third) out.open.push({ n, who: null, field, a: A[field], b: B[field], decides: [`${who}: ${decides.join(", ")}`] });

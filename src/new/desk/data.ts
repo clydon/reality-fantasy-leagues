@@ -28,6 +28,7 @@ export type { DeskPerson, DeskSeatGame, PeopleList, PersonRow, PeopleFilter, Peo
 export type { HandOnCandidate, HandOnGame } from "@/lib/server/desk-seats";
 export type { GameSeats, LinkCandidate, SeatEmpty, SeatIn, SeatOut, SeatPerson } from "@/lib/server/desk-seat-moves";
 export type { DeskRulebook, DeskRulebookEdit, ResearchKind, RulebookAnswerCard, RulebookResearch, ScoringPlay } from "@/lib/server/desk-rulebooks";
+export type { LibraryPage, LibraryRow as ImportedRow } from "@/lib/server/library/fresh";
 export type { DeskLibrary, LibraryTemplateCard, ProposedShape, LibraryRow, MadeRow } from "@/lib/server/desk-library";
 
 const KEY = ["new-design", "desk"] as const;

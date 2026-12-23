@@ -116,7 +116,9 @@ const slug = (s) => s.toLowerCase().replace(/['’]/g, "").replace(/&/g, " and "
 const commands = {
   async start() {
     const f = await make().begin(Number(arg("tv")), arg("season") ? Number(arg("season")) : null);
-    const n = `${slug(f.show.tv.name)}-${f.season.tv.number}`;
+    let n = `${slug(f.show.tv.name)}-${f.season.tv.number}`;
+    // Another country's show of the same name (The Traitors): its country goes in.
+    if (fs.existsSync(fileOf(n)) && load(n).show.tv.id !== f.show.tv.id) n = `${slug(f.show.tv.name)}-${((f.show.tv.network ?? f.show.tv.webChannel)?.country?.code ?? "x").toLowerCase()}-${f.season.tv.number}`;
     if (fs.existsSync(fileOf(n)) && !process.argv.includes("--again")) throw new Error(`${n} is there already (--again starts it over)`);
     if (arg("called")) f.season.called = arg("called");
     save(n, f);

@@ -101,8 +101,11 @@ export interface Said {
   name: string;
   method: string;
   eventType: string;
+  /** How many, of a moment that's counted (a judges' total, three handshakes): two readers with two numbers haven't said the same. */
+  units?: number | null;
 }
-export const saidKey = (s: Said) => `${s.kind}|${s.name.trim().toLowerCase()}|${s.eventType}|${["elimination", "role", "group", "prop", "holding"].includes(s.kind) ? s.method : ""}`;
+export const saidKey = (s: Said, counted = true) =>
+  `${s.kind}|${s.name.trim().toLowerCase()}|${s.eventType}|${["elimination", "role", "group", "prop", "holding"].includes(s.kind) ? s.method : ""}${counted && s.units != null ? `|${s.units}` : ""}`;
 
 /** What two readers of an episode at least say (`agreed`), and what only one does (`alone`, with who): the third reader's questions. */
 export function heldTogether(readers: { by: Reader; said: Said[] }[]): { agreed: Said[]; alone: (Said & { by: Reader })[] } {

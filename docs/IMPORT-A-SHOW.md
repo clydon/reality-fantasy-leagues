@@ -34,22 +34,26 @@ node scripts/library.js ask <name> --db=restore_library
 
 `start` reads the listings and TMDB: dates, episodes, art. `ask` writes the next questions to `<folder>/ask/` and says which. Run it again after each answer.
 
-- **"The Traitors 6" or "5"?** The number is TVmaze's. Where the show's own network counts another way, note it in `unknown` and tell the user.
+- **"The Traitors 6" or "5"?** The number is TVmaze's. Where the show's own network calls the season something else, say so: `set <name> --called="5"`, or `--called="New Blood"`. That's
+  what people read; the number stays what it's known by. `--show="Love Island USA"` does the same for a show people know by another name.
 - **A show the site already has as a game** has no `rules` question: it plays as it does there. You start at the cast.
 
 ## 2. How it's played, what scores, who's in it
 
-Use an agent for each reader (Opus for the rulebook). Tell it: the question's path, "read it whole and follow it exactly", where to write its JSON, to check it parses,
+Use an agent for each reader (Opus for the rulebook, Sonnet for the rest). Two at once go in one message, each with `run_in_background: false`, so you're there when
+they finish: a reader left in the background ends when you do. Tell it: the question's path, "read it whole and follow it exactly", where to write its JSON, to check it parses,
 to touch no repository, and to finish with what it was unsure of.
 
 | Question | Readers | Then |
 | --- | --- | --- |
-| `rules.txt` | one | `take <name> rules answers/rules.json` |
-| `scores.txt` | the same one, carried on | `take <name> scores answers/scores.json` |
-| `cast.txt` | two, apart | `take <name> cast answers/cast-a.json answers/cast-b.json` |
+| `rules.txt` | one | `take <name> rules <folder>/answers/rules.json` |
+| `scores.txt` | the same one, carried on | `take <name> scores <folder>/answers/scores.json` |
+| `cast.txt` | two, apart | `take <name> cast <folder>/answers/cast-a.json <folder>/answers/cast-b.json` |
+
+(`<folder>` is the season's own, `~/.gys/library/<name>`: a path is read from where you run the command.)
 
 Add to the cast's readers: "give gender only where the show's own billing states it, and leave it blank otherwise, whatever the question says; photos must be https image
-addresses you've checked answer with an image, all from one official set if you can."
+addresses you've checked answer with an image, all from one official set if you can, the largest clean portrait, with `photoFrom`: the page each is on."
 
 `take` holds the two casts together. Different people: settle who's in it (a third reader, or the network's own announcement) and take it again. Anything only one of
 them found, a nickname or an age, is left blank and said.
@@ -75,7 +79,7 @@ It reads both answers as the app would, episode by episode, and holds them toget
   couldn't tell either is taken out and said in `unknown`. Who left has to be settled.
 - **`!` lines** are answers it can't read: a field that isn't one, somebody already gone. Send them back to that reader.
 
-Then `take <name> recaps answers/recaps.json`.
+Then `take <name> recaps <folder>/answers/recaps.json`.
 
 ## 4. Check it
 

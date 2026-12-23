@@ -139,7 +139,8 @@ function seasonRow(show: TvShow, listed: TvSeason, episodes: ReturnType<typeof e
   const season = { ...listed, ...seasonSpan(listed, raw) };
   const status = seasonStatus(season, now);
   const { release, dropAt } = releaseOf(raw);
-  const count = season.episodeOrder && season.episodeOrder > 0 ? season.episodeOrder : status === "completed" && episodes.length ? episodes.length : null;
+  // Over: as many as there were, whatever was ordered (Dancing with the Stars 35: thirteen, and twelve aired).
+  const count = status === "completed" && episodes.length ? episodes.length : season.episodeOrder && season.episodeOrder > 0 ? season.episodeOrder : null;
   return {
     status,
     premiere: season.premiereDate ?? null,

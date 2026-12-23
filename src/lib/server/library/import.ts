@@ -394,11 +394,11 @@ async function episodesIn(db: PoolClient, s: Laid, file: SeasonFile, r: ImportRe
       const said: { by: Reader; said: Said[] }[] = [];
       for (const x of e.readers) said.push({ by: x.by, said: (await factsOfRun(s.seasonId, await readOf(s, e, x.by, true))).map(saidOf) });
       const agreed = new Map(heldTogether(said).agreed.map((x) => [saidKey(x), x]));
-      const { rows: ours } = await db.query<{ kind: string; name: string; method: string; event: string }>(
-        "SELECT kind, castaway_name AS name, method, event_type AS event FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted'",
+      const { rows: ours } = await db.query<{ kind: string; name: string; method: string; event: string; units: number | null }>(
+        "SELECT kind, castaway_name AS name, method, event_type AS event, units::float AS units FROM season_decisions WHERE season_id = $1 AND episode_number = $2 AND status = 'accepted'",
         [s.seasonId, e.n]
       );
-      const site = new Set(ours.map((x) => saidKey({ kind: x.kind, name: x.name, method: x.method, eventType: x.event })));
+      const site = new Set(ours.map((x) => saidKey({ kind: x.kind, name: x.name, method: x.method, eventType: x.event, units: x.units })));
       const onlyFile = [...agreed.keys()].filter((k) => !site.has(k)).length;
       const onlySite = [...site].filter((k) => !agreed.has(k)).length;
       if (onlyFile || onlySite) r.differs.push({ what: "episode", episode: e.n, file: onlyFile, site: onlySite, line: `Episode ${e.n}: ${onlyFile} in the file and not here, ${onlySite} here and not in the file` });
@@ -432,7 +432,7 @@ async function episodesIn(db: PoolClient, s: Laid, file: SeasonFile, r: ImportRe
   r.adds.push(plural(want.length, "write-up"));
 }
 
-const saidOf = (f: { kind: string; castawayName: string; method?: string | null; eventType?: string | null }): Said => ({ kind: f.kind, name: f.castawayName, method: f.method ?? "", eventType: f.eventType ?? "" });
+const saidOf = (f: { kind: string; castawayName: string; method?: string | null; eventType?: string | null; units?: number | null }): Said => ({ kind: f.kind, name: f.castawayName, method: f.method ?? "", eventType: f.eventType ?? "", units: f.units ?? null });
 
 // ---------- taking it back ----------
 
