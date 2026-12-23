@@ -569,8 +569,8 @@ function PoolNight({ g, lost }: { g: NonNullable<RevealSlide["game"]>; lost: boo
 
 /** What's left of the stage under where something on a slide begins (px; `first` until it's measured): a phone can be short, a line can wrap, and a
  *  reveal's last slide has its buttons under it. From the slide itself: it and all of it move together as it comes in. */
-function useRoom(slide: string, first: number) {
-  const ref = useRef<HTMLDivElement>(null);
+export function useRoom<E extends HTMLElement = HTMLDivElement>(slide: string, first: number) {
+  const ref = useRef<E>(null);
   const [room, setRoom] = useState(first);
   // (Before it's painted: a row is never drawn and taken away.)
   useLayoutEffect(() => {
