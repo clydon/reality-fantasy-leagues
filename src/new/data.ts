@@ -3299,7 +3299,7 @@ export const sportsApi = {
   /** Add a league's slate. */
   addSlate: (league: string, slate: { stage?: string; cadence?: string }, follow = true) => sendJson<{ seasonId: string; name: string; episodes: number }>("/api/sports/add", "POST", { league, slate, follow }),
   /** Start one of the sport's standard games on a team's games, or on a sport's season that's here; Undo is wizardApi.undo. */
-  start: (couchId: string, body: { game: string; tell: boolean; league?: string; team?: string; games?: string[]; whole?: "season" | "meetings"; against?: string; slate?: { stage?: string; cadence?: string }; seasonId?: string; from?: number; to?: number; only?: boolean; make?: MakeAsk; at?: number; another?: boolean }) =>
+  start: (couchId: string, body: { game: string; tell: boolean; league?: string; team?: string; games?: string[]; whole?: "season" | "meetings"; against?: string; slate?: { stage?: string; cadence?: string }; seasonId?: string; from?: number; to?: number; only?: boolean; make?: MakeAsk; first?: FirstMove; at?: number; another?: boolean }) =>
     sendJson<SportStarted>(`/api/sports/start?couch=${couchId}`, "POST", body),
   /** A made call taken back by its maker while it's still open (BACKLOG 346): its game and its line in the chat, for everyone. */
   deleteCall: async (couchId: string, leagueId: string) => {

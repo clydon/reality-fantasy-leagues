@@ -81,7 +81,7 @@ const PICS: Record<string, () => ReactNode> = {
       ).map(([i, t]) => (
         <span key={i} className="flex flex-col items-center gap-[3px]">
           <Head i={i} size={32} />
-          <span className="type-num rounded-[2px] bg-foreground px-1 text-[12px] leading-[15px] text-background">{t}</span>
+          <span className="type-num rounded-[2px] bg-foreground px-1 text-badge leading-[15px] text-background">{t}</span>
         </span>
       ))}
     </span>
@@ -174,7 +174,7 @@ const PICS: Record<string, () => ReactNode> = {
         <You i={0} size={24} />
         <You i={1} size={24} />
       </span>
-      <span className="text-[17px] font-extrabold">=</span>
+      <span className="text-body font-extrabold">=</span>
       <Head i={3} size={28} />
     </span>
   ),
@@ -255,7 +255,7 @@ const PICS: Record<string, () => ReactNode> = {
   pairs: () => (
     <span className="flex items-center gap-1.5">
       <Head i={2} size={36} />
-      <span className="text-[22px] font-extrabold leading-none">›</span>
+      <span className="text-num font-extrabold leading-none">›</span>
       <Head i={7} size={26} dim />
     </span>
   ),
@@ -279,7 +279,7 @@ const PICS: Record<string, () => ReactNode> = {
   h2h: () => (
     <span className="flex items-center gap-1.5">
       <You i={0} size={34} />
-      <span className="type-caption text-[17px] text-foreground/70">vs</span>
+      <span className="type-caption text-body text-foreground/70">vs</span>
       <You i={1} size={34} />
     </span>
   ),

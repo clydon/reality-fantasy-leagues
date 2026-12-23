@@ -164,7 +164,7 @@ test("every kind is in one group, once, with a line that fits under its picture"
   const all = M.KIND_GROUPS.flatMap((g) => g.kinds);
   assert.equal(new Set(all).size, all.length);
   assert.deepEqual([...M.TILES, ...Object.keys(M.FOLDS)].filter((id) => !all.includes(id)), []);
-  for (const id of all) assert.ok(M.KIND_LINES[id] && M.KIND_LINES[id].length <= 19, `${id}: ${M.KIND_LINES[id]}`);
+  for (const id of all) assert.ok(M.KIND_LINES[id] && M.KIND_LINES[id].length <= 16, `${id}: ${M.KIND_LINES[id]}`);
   assert.deepEqual(M.kindGroups(show).map((g) => g.id), ["team", "each", "bets", "season", "twist"]);
 });
 

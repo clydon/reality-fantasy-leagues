@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useEffect, useRef, type ReactNode } from "react";
-import { Check, Sparkles } from "lucide-react";
+import { Check, Undo2 } from "lucide-react";
 import { Pictogram } from "../gallery-bold/icons";
 import { FOCUS, PICKED } from "../gallery-bold/parts";
 import type { Fact, Turn } from "./glance";
@@ -24,16 +24,45 @@ export interface KindGroup {
   kinds: Kind[];
 }
 
-/** The groups, each with its number: a tap shows that one's. */
-export function GroupChips({ groups, value, onPick }: { groups: KindGroup[]; value: string | null; onPick: (id: string) => void }) {
+const CHIP = "nd-press flex h-11 flex-none items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 text-row font-bold";
+/** All of them, then the groups, each with its number: a tap on a group shows its kinds in the row, on All every kind there is. */
+export function GroupChips({ groups, value, onPick, onAll }: { groups: KindGroup[]; value: string | null; onPick: (id: string) => void; onAll: () => void }) {
   return (
-    <div role="tablist" aria-label="Kinds of game" data-range-groups className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
+    <div data-range-groups className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
+      <button type="button" data-range-all onClick={onAll} aria-label={`All ${groups.reduce((n, g) => n + g.kinds.length, 0)} kinds of game`} className={`${CHIP} bg-secondary ${FOCUS}`}>
+        All
+        <span className="type-num text-row font-semibold text-muted-foreground">{groups.reduce((n, g) => n + g.kinds.length, 0)}</span>
+      </button>
+      <div role="tablist" aria-label="Kinds of game" className="flex gap-1.5">
+        {groups.map((g) => (
+          <button key={g.id} type="button" role="tab" aria-selected={g.id === value} data-range-group={g.id} onClick={() => onPick(g.id)} className={`${CHIP} ${FOCUS} ${g.id === value ? PICKED : "bg-secondary"}`}>
+            {g.name}
+            <span className="type-num text-row font-semibold text-muted-foreground">{g.kinds.length}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Every kind there is, by group, on a page of its own: a tap puts it up on the dial. `after`: what else there is to start from. */
+export function AllKinds({ groups, chosen, onPick, after }: { groups: KindGroup[]; chosen: string | null; onPick: (id: string) => void; after?: ReactNode }) {
+  return (
+    <div data-range-page className="flex flex-col gap-6">
       {groups.map((g) => (
-        <button key={g.id} type="button" role="tab" aria-selected={g.id === value} data-range-group={g.id} onClick={() => onPick(g.id)} className={`nd-press flex h-11 flex-none items-center gap-1.5 whitespace-nowrap rounded-[4px] px-3 text-row font-bold ${FOCUS} ${g.id === value ? PICKED : "bg-secondary"}`}>
-          {g.name}
-          <span className="type-num text-row font-semibold text-muted-foreground">{g.kinds.length}</span>
-        </button>
+        <section key={g.id} data-range-section={g.id} aria-labelledby={`range-${g.id}`}>
+          <h3 id={`range-${g.id}`} className="mb-2 flex items-baseline gap-2 text-body font-bold">
+            {g.name}
+            <span className="type-num text-body font-semibold text-muted-foreground">{g.kinds.length}</span>
+          </h3>
+          <div className="grid grid-cols-3 gap-1.5">
+            {g.kinds.map((k) => (
+              <KindTile key={k.id} k={k} on={k.id === chosen} onPick={() => onPick(k.id)} />
+            ))}
+          </div>
+        </section>
       ))}
+      {after}
     </div>
   );
 }
@@ -50,8 +79,8 @@ export function KindTile({ k, on = false, onPick, className = "" }: { k: Kind; o
       className={`nd-press flex min-w-0 flex-col items-stretch rounded-[4px] px-1 pb-1.5 pt-2 text-center ${FOCUS} ${on ? PICKED : "bg-secondary"} ${className}`}
     >
       {k.pic ? <span className="flex h-[52px] items-center justify-center">{k.pic}</span> : <KindPic id={k.id} icon={k.icon} />}
-      <b className="mt-1.5 block text-balance text-[14px] font-extrabold leading-[1.15]">{k.name}</b>
-      <span className="mt-[2px] block text-[12px] leading-[1.25] text-muted-foreground">{k.line}</span>
+      <b className="mt-1.5 block text-balance text-body-small font-extrabold leading-[1.15]">{k.name}</b>
+      <span className="mt-[2px] block text-balance text-detail leading-[1.2] text-muted-foreground [@media(max-height:700px)]:group-data-[row]:hidden">{k.line}</span>
     </button>
   );
 }
@@ -64,9 +93,9 @@ export function KindRow({ kinds, chosen, onPick }: { kinds: Kind[]; chosen: stri
     if (el && ref.current) ref.current.scrollTo({ left: Math.max(0, el.offsetLeft - 16), behavior: "smooth" });
   }, [chosen, kinds]);
   return (
-    <div ref={ref} data-range-row className="relative -mx-4 flex snap-x snap-proximity scroll-px-4 gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
+    <div ref={ref} data-range-row data-row className="group relative -mx-4 flex snap-x snap-proximity scroll-px-4 gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
       {kinds.map((k) => (
-        <KindTile key={k.id} k={k} on={k.id === chosen} onPick={() => onPick(k.id)} className="w-[110px] flex-none snap-start" />
+        <KindTile key={k.id} k={k} on={k.id === chosen} onPick={() => onPick(k.id)} className="w-[116px] flex-none snap-start" />
       ))}
     </div>
   );
@@ -75,40 +104,44 @@ export function KindRow({ kinds, chosen, onPick }: { kinds: Kind[]; chosen: stri
 /** A small drawing of a fact, where drawing it says it: who's playing, how far it runs, how you each go. */
 export type FactArt = Partial<Record<string, ReactNode>>;
 
-/** The game's facts in one block, four across: each how it's set. A tap opens it under its own row; the game over it changes with it. */
-export function Facts({ facts, art, open, onOpen, changed, children }: { facts: Fact[]; art: FactArt; open: string | null; onOpen: (id: string | null) => void; changed: Set<string>; children: ReactNode }) {
-  const at = facts.findIndex((f) => f.label === open);
-  const COLS = 4;
-  const end = at < 0 ? -1 : Math.min(facts.length - 1, Math.floor(at / COLS) * COLS + COLS - 1);
+/** The game's facts in one block, on two rows that fill it: each how it's set. A tap opens it under its own row; the game over it changes
+ *  with it. */
+export function Facts({ facts, art, open, onOpen, children }: { facts: Fact[]; art: FactArt; open: string | null; onOpen: (id: string | null) => void; children: ReactNode }) {
+  const top = facts.length > 4 ? Math.ceil(facts.length / 2) : facts.length;
+  const rows = [facts.slice(0, top), facts.slice(top)].filter((r) => r.length);
   return (
-    <div data-range-facts className="grid grid-cols-4 gap-px overflow-hidden rounded-[4px] bg-border">
-      {facts.map((f, i) => (
-        <Fragment key={f.label}>
-          <button
-            type="button"
-            data-range-fact={f.id}
-            aria-expanded={f.label === open}
-            aria-label={`${f.label}: ${f.value}`}
-            onClick={() => onOpen(f.label === open ? null : f.label)}
-            className={`flex min-h-[70px] min-w-0 flex-col items-center px-1 pb-1.5 pt-1.5 text-center transition-colors duration-150 ${FOCUS} ${f.label === open ? "bg-[color-mix(in_oklab,var(--color-foreground)_16%,var(--color-secondary))]" : "bg-secondary"}`}
-          >
-            <span className="flex h-[22px] items-center justify-center" aria-hidden>
-              {art[f.label] ?? art[f.id] ?? null}
-            </span>
-            <span className={`mt-0.5 flex min-h-[31px] items-center text-[13px] font-bold leading-[1.2] ${f.plain ? "text-muted-foreground" : ""} ${changed.has(f.id) ? "text-chyron-line" : ""}`}>{f.value}</span>
-            <span className="text-[11px] leading-none text-muted-foreground">{f.label}</span>
-          </button>
-          {i === end && (
-            <div data-range-open={facts[at].id} className="col-span-4 bg-secondary p-3 animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none">
-              {children}
+    <div data-range-facts className="flex flex-col gap-px overflow-hidden rounded-[4px] bg-border">
+      {rows.map((row, k) => {
+        const at = row.find((f) => f.label === open);
+        return (
+          <Fragment key={k}>
+            <div className="grid gap-px" style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
+              {row.map((f) => (
+                <button
+                  key={f.label}
+                  type="button"
+                  data-range-fact={f.id}
+                  aria-expanded={f.label === open}
+                  aria-label={`${f.label}: ${f.value}`}
+                  onClick={() => onOpen(f.label === open ? null : f.label)}
+                  className={`flex min-h-[70px] min-w-0 flex-col items-center px-1 pb-1.5 pt-1.5 text-center transition-colors duration-150 ${FOCUS} ${f.label === open ? "bg-[color-mix(in_oklab,var(--color-foreground)_16%,var(--color-secondary))]" : "bg-secondary"}`}
+                >
+                  <span className="flex h-[22px] items-center justify-center" aria-hidden>
+                    {art[f.label] ?? art[f.id] ?? null}
+                  </span>
+                  <span className={`mt-0.5 flex min-h-[31px] items-center text-detail font-bold leading-[1.2] ${f.plain ? "text-muted-foreground" : ""}`}>{f.value}</span>
+                  <span className="text-badge leading-none text-muted-foreground">{f.label}</span>
+                </button>
+              ))}
             </div>
-          )}
-        </Fragment>
-      ))}
-      {/* The last row filled, so the block stays one block. */}
-      {Array.from({ length: (COLS - (facts.length % COLS)) % COLS }, (_, i) => (
-        <span key={i} className="bg-secondary" />
-      ))}
+            {at && (
+              <div data-range-open={at.id} className="bg-secondary p-3 animate-in fade-in slide-in-from-top-1 duration-200 motion-reduce:animate-none">
+                {children}
+              </div>
+            )}
+          </Fragment>
+        );
+      })}
     </div>
   );
 }
@@ -119,7 +152,7 @@ export function Choices({ list, onPick, line, children }: { list: { id: string; 
     <>
       <div className="flex flex-wrap gap-1.5">
         {list.map((c) => (
-          <button key={c.id} type="button" data-range-choice={c.id} aria-pressed={c.on} onClick={() => onPick(c.id)} className={`nd-press flex min-h-11 items-center gap-1.5 rounded-[4px] pl-2 pr-3 text-[14px] font-bold ${FOCUS} ${c.on ? PICKED : "bg-foreground/[0.07]"}`}>
+          <button key={c.id} type="button" data-range-choice={c.id} aria-pressed={c.on} onClick={() => onPick(c.id)} className={`nd-press flex min-h-11 items-center gap-1.5 rounded-[4px] pl-2 pr-3 text-body-small font-bold ${FOCUS} ${c.on ? PICKED : "bg-foreground/[0.07]"}`}>
             <Pictogram id={c.icon} className="size-6" />
             {c.name}
           </button>
@@ -131,63 +164,41 @@ export function Choices({ list, onPick, line, children }: { list: { id: string; 
   );
 }
 
-/** What it could become: one tap each, on or off, with what it does. */
-export function Turns({ turns, onTurn, wrap = false }: { turns: Turn[]; onTurn: (id: string) => void; wrap?: boolean }) {
-  if (!turns.length) return null;
+/** What it could become: one tap each, on or off, with what it does. Undo takes back the last thing changed, here or in the block. */
+export function Turns({ turns, onTurn, onUndo }: { turns: Turn[]; onTurn: (id: string) => void; onUndo?: (() => void) | null }) {
+  if (!turns.length && !onUndo) return null;
   return (
     <section data-range-turns aria-labelledby="range-turns">
-      <h4 id="range-turns" className="mb-2 text-row font-bold">
-        Make it…
-      </h4>
-      <div className={wrap ? "grid grid-cols-2 gap-1.5" : "-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]"}>
+      <div className="mb-1 flex min-h-9 items-center justify-between gap-3">
+        <h4 id="range-turns" className="text-row font-bold">
+          {turns.length ? "Make it…" : ""}
+        </h4>
+        {onUndo && (
+          <button type="button" data-range-undo onClick={onUndo} className={`-my-1 flex min-h-11 items-center gap-1.5 rounded-[4px] px-1 text-body-small font-bold ${FOCUS}`}>
+            <Undo2 className="size-4" aria-hidden />
+            Undo
+          </button>
+        )}
+      </div>
+      <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
         {turns.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            data-range-turn={t.id}
-            aria-pressed={t.on}
-            onClick={() => onTurn(t.id)}
-            className={`nd-press flex min-h-[62px] items-center gap-2.5 rounded-[4px] py-2 pl-2.5 pr-3 text-left ${wrap ? "min-w-0" : "w-[196px] flex-none"} ${FOCUS} ${t.on ? PICKED : "bg-secondary"}`}
-          >
-            <span className="relative flex-none" aria-hidden>
-              <Pictogram id={t.icon} className="size-8" />
-              {t.on && (
-                <span className="absolute -right-1.5 -top-1.5 grid size-4 place-items-center rounded-full bg-foreground text-background">
-                  <Check className="size-2.5" strokeWidth={5} />
+          <button key={t.id} type="button" data-range-turn={t.id} aria-pressed={t.on} onClick={() => onTurn(t.id)} className={`nd-press flex min-h-[62px] w-[196px] flex-none items-center gap-2.5 rounded-[4px] py-2 pl-2.5 pr-3 text-left ${FOCUS} ${t.on ? PICKED : "bg-secondary"}`}>
+            <span className="grid size-8 flex-none place-items-center" aria-hidden>
+              {t.on ? (
+                <span className="grid size-6 place-items-center rounded-full bg-foreground text-background">
+                  <Check className="size-3.5" strokeWidth={4} />
                 </span>
+              ) : (
+                <Pictogram id={t.icon} className="size-8" />
               )}
             </span>
             <span className="min-w-0">
-              <b className="block text-[14px] font-extrabold leading-tight">{t.name}</b>
-              <span className="mt-0.5 block text-[12px] leading-[1.25] text-muted-foreground">{t.line}</span>
+              <b className="block text-body-small font-extrabold leading-tight">{t.name}</b>
+              <span className="mt-0.5 block text-detail leading-[1.2] text-muted-foreground">{t.line}</span>
             </span>
           </button>
         ))}
       </div>
     </section>
-  );
-}
-
-/** Say your own, always in reach: it opens where you say it. */
-export function SayDock({ onSay, children = "Or say the game you want" }: { onSay: () => void; children?: ReactNode }) {
-  return (
-    <button type="button" data-range-say onClick={onSay} className={`flex h-12 w-full items-center gap-2.5 rounded-[4px] px-3.5 text-left text-body text-muted-foreground outline-[1.5px] -outline-offset-[1.5px] outline-edge/70 ${FOCUS}`}>
-      <Sparkles className="size-5 flex-none" aria-hidden />
-      {children}
-    </button>
-  );
-}
-
-/** A word of the sentence that's a setting: tap it. */
-export function Word({ id, open, onOpen, changed, after = "", children }: { id: string; open: boolean; onOpen: () => void; changed: boolean; after?: string; children: string }) {
-  const cut = children.lastIndexOf(" ") + 1;
-  return (
-    <button type="button" data-range-word={id} aria-expanded={open} onClick={onOpen} className={`rounded-[2px] font-extrabold underline decoration-2 underline-offset-[5px] ${FOCUS} ${open ? "bg-foreground/[0.18] decoration-foreground" : "decoration-foreground/45"} ${changed ? "text-chyron-line" : ""}`}>
-      {children.slice(0, cut)}
-      <span className="whitespace-nowrap">
-        {children.slice(cut)}
-        {after && <span className="inline-block font-medium no-underline">{after}</span>}
-      </span>
-    </button>
   );
 }

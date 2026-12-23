@@ -12,16 +12,17 @@ import { TeamMark } from "../../sports/parts";
 import { useMakeModel, type Draft, type SquareData } from "../../sports/make-model";
 import { startWord } from "@/lib/sports/make-game";
 import { gameInput } from "../gallery-bold/menu";
-import { matchName, type MatchGame } from "../gallery-bold/matchup";
+import type { MatchGame } from "../gallery-bold/matchup";
 import { Pictogram } from "../gallery-bold/icons";
 import { FOCUS } from "../gallery-bold/parts";
 import { Seg, Stepper } from "../gallery-bold/setup";
 import { sportIcon, type Mark, type SportView } from "../gallery-bold/sport";
 import type { Input } from "../gallery-bold/model";
 import { ReadyCard, type Person } from "../ready/ready-card";
-import { factArt, RangeFront, type RangeWay } from "./front";
+import { factArt, RangeFront } from "./front";
+import type { FirstMove } from "@/lib/server/first-move";
 import { factsOf, type Fact, type Turn } from "./glance";
-import type { Kind, KindGroup } from "./parts";
+import { AllKinds, type Kind, type KindGroup } from "./parts";
 
 // A sport's Start a game, the same way as a show's (docs/design-round/start-range-shape.md): tonight's game already asked, every kind there
 // is by how long it runs (This game, This week, The season), the facts of the one that's up, and what it could become. This game's own
@@ -40,7 +41,7 @@ const NEXT: Record<string, [string, string, string][]> = {
   ],
 };
 
-export function SportRange({ way, gm, input, sport, bases, marks, game, tells, onOpen, onTeamGame, onTeamSeason, onSetup, onSay, onMade }: { way: RangeWay; gm: GM; input: Input; sport: SportView; bases: Base[]; marks: Map<string, Mark>; game: MatchGame; tells: string | null; onOpen: (b: Base, spec: Spec) => void; onTeamGame: (id: string) => void; onTeamSeason: () => void; onSetup: (d: Draft, title: string) => void; onSay: () => void; onMade: (r: { seasonId: string; leagueId: string }) => void }) {
+export function SportRange({ gm, input, sport, bases, marks, game, tells, onOpen, onTeamGame, onTeamSeason, onAll, all, onMade }: { gm: GM; input: Input; sport: SportView; bases: Base[]; marks: Map<string, Mark>; game: MatchGame; tells: string | null; onOpen: (b: Base, spec: Spec) => void; onTeamGame: (id: string) => void; onTeamSeason: () => void; /** Every kind on a page of its own, and whether it's the one open. */ onAll: (open: boolean) => void; all: boolean; onMade: (r: { seasonId: string; leagueId: string }) => void }) {
   const league = sport.league;
   const couch = useCurrentCouch(useHome().data)?.members.map((m) => ({ id: m.userId, name: m.name })) ?? [];
   const [d, setD] = useState<Draft | null>(null);
@@ -55,13 +56,13 @@ export function SportRange({ way, gm, input, sport, bases, marks, game, tells, o
     </span>
   );
   const teams = M.ordered.map((s) => <TeamMark key={s.id} abbr={s.abbr ?? s.short.slice(0, 3).toUpperCase()} color={s.color ?? null} size="sm" />);
-  const num = (n: ReactNode) => <b className="type-num text-[26px] leading-none">{n}</b>;
+  const num = (n: ReactNode) => <b className="type-num text-num-lead leading-none">{n}</b>;
 
   // This game's own kinds, each asked about somebody or something on tonight.
   const own: (Kind & { d: Draft })[] = [];
   const add = (s: SquareData | null, id: string, name: string, line: string, pic: ReactNode) => s && own.push({ id, name, line, pic, d: s.d });
   const total = find((s) => s.id === "ou-score");
-  add(find((s) => s.id === "winner"), "winner", "Pick’em", "Who wins?", <span className="flex items-center gap-1.5">{teams[0]}<b className="type-caption text-[14px] text-foreground/60">or</b>{teams[1]}</span>);
+  add(find((s) => s.id === "winner"), "winner", "Pick’em", "Who wins?", <span className="flex items-center gap-1.5">{teams[0]}<b className="type-caption text-body-small text-foreground/60">or</b>{teams[1]}</span>);
   add(total, "ou-score", `Total ${MG.scoreWord(league)}`, "Over or under", total ? num(M.autoLine(total.d)) : null);
   const ou = lead ? find((s) => s.id === `ou-${lead}`) : null;
   const star = ou ? M.playerOf(ou.d.of) : null;
@@ -123,8 +124,7 @@ export function SportRange({ way, gm, input, sport, bases, marks, game, tells, o
         ask: <Pictogram id="target" className="size-[22px]" />,
         part: (
           <span className="flex gap-[2px]">
-            {M.choices.filter((c) => /^q\d|^p\d|^i\d/.test(c.id)).length >= 0 &&
-              [0, 1, 2, 3].map((i) => <i key={i} className={`h-4 w-[9px] rounded-[1px] ${part?.id === "whole" || !part || (part.id === "h1" && i < 2) || part.id === `q${i + 1}` ? "bg-foreground" : "bg-foreground/25"}`} />)}
+            {[0, 1, 2, 3].map((i) => <i key={i} className={`h-4 w-[9px] rounded-[1px] ${part?.id === "whole" || !part || (part.id === "h1" && i < 2) || part.id === `q${i + 1}` ? "bg-foreground" : "bg-foreground/25"}`} />)}
           </span>
         ),
         worth: <Pictogram id="star" className="size-[22px]" />,
@@ -134,12 +134,12 @@ export function SportRange({ way, gm, input, sport, bases, marks, game, tells, o
 
   // ---- the game that's up ----
   const people: Person[] = likely.slice(0, 10).map((p) => ({ name: p.name, first: p.short, photo: p.headshot ?? null, colour: null, points: null }));
-  const begin = () => now && void M.start(now, { onMade: (r) => onMade(r) });
+  const begin = (first: FirstMove | null) => now && void M.start(now, { first, onMade: (r) => onMade(r) });
   const card = !M.ready ? (
     <div aria-busy className="h-[150px] animate-pulse rounded-[4px] bg-secondary" />
   ) : mine && now?.kind === "winner" ? (
     <section data-ready="sport-winner" className="flex flex-col">
-      <h3 className="text-[19px] font-extrabold leading-[1.15] tracking-[-0.01em]">
+      <h3 className="type-head font-extrabold tracking-[-0.01em]">
         Who wins {part?.id === "whole" ? "tonight" : part?.the}?
       </h3>
       <p className="mt-1 text-body-small font-bold leading-snug">
@@ -147,7 +147,7 @@ export function SportRange({ way, gm, input, sport, bases, marks, game, tells, o
       </p>
       <div className="mt-2.5 grid grid-cols-2 gap-1.5">
         {M.ordered.map((s) => (
-          <button key={s.id} type="button" data-range-side={s.id} disabled={M.busy} onClick={begin} className={`nd-press flex h-[92px] flex-col items-center justify-center gap-2 rounded-[4px] bg-secondary ${FOCUS}`}>
+          <button key={s.id} type="button" data-range-side={s.id} disabled={M.busy} aria-label={`Start with the ${s.short}`} onClick={() => begin({ answers: { winner: s.id } })} className={`nd-press flex h-[92px] flex-col items-center justify-center gap-2 rounded-[4px] bg-secondary ${FOCUS}`}>
             <TeamMark abbr={s.abbr ?? s.short.slice(0, 3).toUpperCase()} color={s.color ?? null} size="md" />
             <b className="text-body font-extrabold leading-none">{s.short}</b>
           </button>
@@ -161,19 +161,19 @@ export function SportRange({ way, gm, input, sport, bases, marks, game, tells, o
       name={mine.name}
       line={words?.sentence ?? ""}
       tells={tells}
-      ask={now.kind === "ou" ? { kind: "question", id: "q", ask: "", answer: "overUnder", line: now.line ?? M.autoLine(now), more: 0, once: true } : { kind: "pick", n: now.kind === "pool" ? now.count : 1, stays: false }}
+      ask={now.kind === "ou" ? { kind: "question", id: now.kind, ask: "", answer: "overUnder", line: now.line ?? M.autoLine(now), more: 0, once: true } : now.kind === "most" ? { kind: "question", id: now.kind, ask: "", answer: "person", line: null, more: 0, once: true } : { kind: "pick", n: now.count, stays: false }}
       question={now.kind === "ou" ? (now.stat === "score" ? `Both teams’ ${MG.scoreWord(league)}, added up` : `${star?.name ?? "A player"}’s ${MG.pluralOf(league, now.stat)} tonight`) : now.kind === "pool" ? `Who’ll ${counted?.verb ?? "score"} tonight?` : `Who gets the most ${MG.pluralOf(league, now.stat)} tonight?`}
       people={people}
       busy={M.busy}
-      onMove={begin}
-      compact={way === "b" ? "row" : true}
+      onMove={(m) => begin(m?.first ?? null)}
+      compact
     />
   ) : (
     <section data-ready={up} className="flex flex-col">
-      <h3 className="text-[19px] font-extrabold leading-[1.15] tracking-[-0.01em]">{base?.name}</h3>
+      <h3 className="type-head font-extrabold tracking-[-0.01em]">{base?.name}</h3>
       <p className="mt-1 text-body-small leading-snug text-muted-foreground">{base?.plain}</p>
       <button type="button" data-range-setup onClick={() => base && (one ? onTeamGame(base.id) : spec && onOpen(base, spec))} className={`nd-press type-caption mt-3 grid h-[52px] place-items-center rounded-[3px] bg-chyron text-num text-chyron-foreground ${FOCUS}`}>
-        Pick your players
+        Set it up
       </button>
     </section>
   );
@@ -184,38 +184,18 @@ export function SportRange({ way, gm, input, sport, bases, marks, game, tells, o
     setD(own.find((k) => k.id === id)?.d ?? null);
     setUp(id);
   };
-  const word = (id: string, text: string, after = "") => ({ id, text, after });
-  const sentence = now
-    ? [who, " call ", word(now.kind === "pool" ? "count" : now.kind === "ou" ? "line" : "ask", now.kind === "winner" ? "who wins" : now.kind === "ou" ? `over or under ${now.line ?? M.autoLine(now)}` : now.kind === "pool" ? `${now.count} ${now.count === 1 ? "player" : "players"}` : "one player"), " for ", word("part", part?.id === "whole" ? "the whole game" : (part?.the ?? "the whole game"), "."), " A right one’s ", word("worth", "1 point", "."), " Picks lock ", word("lock", `at ${startWord(league)}${when ? `, ${when}` : ""}`, ".")]
-    : null;
-
+  if (all) return <AllKinds groups={groups} chosen={up} onPick={(id) => (id !== "season" && onAll(false), pick(id))} />;
   return (
     <RangeFront
-      way={way}
       groups={groups}
       kind={up}
       onKind={pick}
-      onOpenKind={(id) => {
-        const k = own.find((x) => x.id === id);
-        if (id === "season") return onTeamSeason();
-        if (k) return onSetup(k.d, k.name);
-        const b = bases.find((x) => x.id === id);
-        if (!b) return;
-        if (sport.away.has(id)) return onTeamGame(id);
-        const s = sport.specs.get(id);
-        if (s) onOpen(b, s);
-      }}
+      onAll={() => onAll(true)}
       card={card}
-      shape="questions"
-      sentence={sentence}
       facts={facts}
       art={art}
-      changed={new Set(now && mine && now.partId !== mine.d.partId ? ["part"] : [])}
       turns={turns}
       onTurn={pick}
-      ep={input.ep}
-      from={matchName(game, marks)}
-      onSay={onSay}
       drawer={(id) => {
         if (!now) return <p className="text-body-small leading-snug text-muted-foreground">{base?.about}</p>;
         if (id === "part") return <Seg data="range-part" label="Which part" options={M.choices.slice(0, 3).map((c) => [c.id, c.label] as [string, string])} value={part?.id ?? null} onPick={(x) => setD({ ...now, partId: x, line: null })} />;
