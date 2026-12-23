@@ -61,14 +61,14 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
   // Trivia while they wait: nobody starts it, and nobody has to play.
   const [mineQ, setMineQ] = useState<{ n: number; a: 0 | 1 } | null>(null);
   const clock = useCallback(() => link.time(), [link]);
-  const [short, tall] = [innerHeight < 740, innerHeight >= TALL_PX];
+  const [short, tall, low] = [innerHeight < 740, innerHeight >= TALL_PX, innerHeight < (who.length > 8 ? 720 : 620)];
   const [big, setBig] = useState(false);
   const z = useQuiz({ told: link.s, pool: r.pool, at: clock, who, mine: mineQ, on: m.quiz && m.started == null });
   const quiz = !!z?.q;
   const tight = quiz && !big && (!tall || who.length > 12);
   // Nobody who's in needs telling how to get in: theirs are small, and large at a tap, to hold up for somebody else.
   const small = !big && (tight || !host);
-  const still = z?.phase === "ask" ? who.filter((w) => z.grey.has(w.id) && w.line === "here") : [];
+  const still = z?.phase === "ask" ? who.filter((w) => z.grey.has(w.id) && w.line === "here" && (z.k < 2 || [1, 2].some((n) => link.s.quiz?.said[z.k - n]?.some((x) => x[0] === w.id)))) : [];
   const wait = still.length > 0 && still.length <= 2 && who.length > still.length ? still.map((w) => (w.id === link.s.me ? "you" : w.name)) : null;
   const top = z?.table[0] && z.table[0].right >= 3 ? z.table[0] : null;
   const who1 = near ? who.find((w) => w.id === near) : null;
@@ -134,13 +134,13 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
           </>
         ) : (
           <>
-            {small && !(short && quiz) && (
+            {small && !(low && quiz) && (
               <div data-in className={`px-4 pt-3 ${quiet}`}>
                 <h1 className="type-title gl-44 leading-none">You&rsquo;re in</h1>
                 <p className="gl-20 mt-1.5 font-semibold leading-snug">{mine ? "You can start it" : `${name} starts it when everyone’s here`}</p>
               </div>
             )}
-            <button type="button" data-how onClick={() => setHow(true)} className={`nd-press mx-4 mt-2.5 flex h-11 items-center justify-between gap-3 border-y border-white/25 text-left focus-visible:outline-2 focus-visible:outline-white ${quiet}`}>
+            <button type="button" data-how onClick={() => setHow(true)} className={`nd-press mx-4 ${low && quiz ? "mt-1" : "mt-2.5"} flex h-11 items-center justify-between gap-3 border-y border-white/25 text-left focus-visible:outline-2 focus-visible:outline-white ${quiet}`}>
               <b className="min-w-0 truncate text-body font-bold">
                 {gameLine(m.game.teams)}, {whenLine(m.game, now)}
               </b>
@@ -148,7 +148,7 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
             </button>
           </>
         )}
-        {onTv && !(short && quiz) && <HowWatching className={`mx-4 mt-3 ${quiet}`} onSay={onTv} />}
+        {onTv && <HowWatching className={`mx-4 ${low && quiz ? "mt-1.5" : "mt-3"} ${quiet}`} row={low && quiz} onSay={onTv} />}
         <div className={`mt-3 flex items-baseline justify-between gap-3 px-4 text-body font-bold ${quiet}`}>
           <button type="button" data-people-open onClick={onPeople} className="nd-press relative flex flex-none items-baseline gap-1.5 after:absolute after:-inset-x-2 after:-inset-y-2.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-white">
             <b className="type-num gl-26">{who.length}</b> here
@@ -255,17 +255,19 @@ export function Lobby({ r, who, hidden, saying, onPeople, onOne, onTalk, onLeave
 }
 
 /** Asked while there's time to answer it: a television that's late is told what happened by a phone that isn't. */
-export function HowWatching({ onSay, className = "" }: { onSay: (late: boolean) => void; className?: string }) {
-  const b = "nd-press h-12 min-w-0 flex-1 rounded-[3px] bg-white/[.16] px-2 text-row font-bold focus-visible:outline-2 focus-visible:outline-white";
+export function HowWatching({ onSay, row = false, className = "" }: { onSay: (late: boolean) => void; /** On one line, where a question has the room. */ row?: boolean; className?: string }) {
+  const b = `nd-press min-w-0 rounded-[3px] bg-white/[.16] font-bold focus-visible:outline-2 focus-visible:outline-white ${row ? "h-11 flex-none px-3 text-body-small" : "h-12 flex-1 px-2 text-row"}`;
   return (
-    <div data-how-watching role="group" aria-labelledby="how-watching" className={className}>
-      <p id="how-watching" className="text-body font-bold">How are you watching?</p>
-      <div className="mt-1.5 flex gap-1.5">
+    <div data-how-watching role="group" aria-labelledby="how-watching" className={`${row ? "flex items-center gap-1.5" : ""} ${className}`}>
+      <p id="how-watching" className={row ? "min-w-0 flex-1 text-body-small font-bold leading-tight" : "text-body font-bold"}>
+        {row ? "Watching on" : "How are you watching?"}
+      </p>
+      <div className={row ? "contents" : "mt-1.5 flex gap-1.5"}>
         <button type="button" data-btn="tv-level" onClick={() => onSay(false)} className={b}>
-          Cable or antenna
+          {row ? "Cable, antenna" : "Cable or antenna"}
         </button>
         <button type="button" data-btn="tv-behind" onClick={() => onSay(true)} className={b}>
-          An app or a stream
+          {row ? "An app" : "An app or a stream"}
         </button>
       </div>
     </div>

@@ -24,6 +24,8 @@ const FRESH_MS = 5 * 60_000;
 /** A lot of people at once, from a code that's got about. */
 const FLOOD = 8;
 const SHOWN_MS = 6_000;
+/** The curtain's up, and the first question's had its turn: nothing's asked over it, or taken away from under a thumb by it. */
+const SETTLED_IN_MS = 5_000;
 /** What an app's stream is taken to run behind, till they've put it right (seconds). */
 const LATE_S = 40;
 
@@ -130,7 +132,7 @@ export function RoomPage({ base, code, me, onMe, onDoor, onAlone }: { base: stri
   else if (v?.came && about && at - (v.done ?? 0) < SHOWN_MS)
     card = <Note data={v.came === "out" ? "voted-out" : "voted-kept"}>{v.came === "out" ? <About id={v.who} off t={`${about.name}’s been removed`} s={v.yes ? `${v.yes} of ${v.of} said so. For the night` : "For the night"} /> : <About id={v.who} t={`${about.name} stays`} />}</Note>;
   else if (voteNo) card = <Note data="vote-no"><b className="type-head block">{voteNo === "vote-few" ? "There aren’t enough of you to ask" : voteNo === "vote-kept" ? "The room’s kept them tonight" : "There was one just now. Try again in a few minutes"}</b></Note>;
-  else if (g && m.game.mode === "live" && !asked && !g.ended)
+  else if (g && m.game.mode === "live" && !asked && !g.ended && at > (m.started ?? 0) + SETTLED_IN_MS)
     card = (
       <Note data="tv" urgent label="How are you watching?">
         <b className="type-head block">How are you watching?</b>

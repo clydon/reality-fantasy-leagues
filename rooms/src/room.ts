@@ -135,6 +135,11 @@ export class Room {
   }
   /** Whoever could answer something now: connected, looking at it, not taken out. */
   private present = () => this.s.people.filter((p) => p.line === "here" && !p.out);
+  /** Let the last two go by: only watching, and not waited for again till they've tapped something. */
+  private watching(p: Person): boolean {
+    const had = this.s.calls.filter((c) => c.shut && c.t >= p.came).slice(-2);
+    return had.length === 2 && !had.some((c) => c.ans[p.id]);
+  }
   private inIt = () => this.s.people.filter((p) => (p.line === "here" || p.line === "away" || p.line === "lost") && !p.out);
   /** Two people ever came: the letters aren't used again for a good while. */
   get used() {
@@ -698,7 +703,7 @@ export class Room {
   private settleEarly(now: number) {
     for (const c of this.s.calls) {
       if (c.shut) continue;
-      const here = this.present();
+      const here = this.present().filter((p) => c.ans[p.id] || !this.watching(p));
       if (here.length && here.every((p) => c.ans[p.id])) {
         const closes = Math.min(c.latest, now + SETTLED_MS);
         if (closes !== c.closes) (c.closes = closes), (c.early = closes < c.latest), this.tellCall(c);
@@ -755,7 +760,9 @@ export class Room {
     if (!q || q.shut || m.n !== q.k || (m.a !== 0 && m.a !== 1) || now > q.closes + GRACE_MS || this.s.meta.started != null) return;
     q.ans[p.id] = [m.a, Math.max(0, Math.min(QUIZ.ask, now - q.t))];
     if (!q.in.includes(p.id)) q.in.push(p.id);
-    const here = this.present();
+    // Two gone by without them, and they were here for both: they're watching.
+    const by = (k: number, p: Person) => q.said[k]?.some((x) => x[0] === p.id);
+    const here = this.present().filter((p) => q.in.includes(p.id) || q.k < 2 || by(q.k - 1, p) || by(q.k - 2, p) || q.t - p.came < 3 * QUIZ.ask);
     // Everybody's in: nobody waits out a clock.
     if (here.every((x) => q.ans[x.id])) q.closes = Math.min(q.closes, now + 700);
     this.tellQuiz();

@@ -157,16 +157,19 @@ class Real {
         try {
           if (!localStorage.getItem("gys-play:me")) localStorage.setItem("gys-play:me", JSON.stringify(me));
         } catch {}
-        // The size they have their text at.
-        const size = () => {
-          if (text === 1 || !document.head || document.getElementById("zt-text")) return;
-          const s = document.createElement("style");
-          s.id = "zt-text";
-          s.textContent = `html { -webkit-text-size-adjust: ${text * 100}% !important; text-size-adjust: ${text * 100}% !important; }`;
-          document.head.appendChild(s);
-        };
-        size();
-        document.addEventListener("DOMContentLoaded", size);
+        // The size they have their text at: every size the page names, as a phone's own setting does it (Chromium has no way to be told).
+        document.addEventListener("DOMContentLoaded", () => {
+          if (text === 1) return;
+          const bigger = (v) => v.replace(/([\d.]+)(px|rem)/g, (_, n, u) => `${n * text}${u}`);
+          const walk = (rules) => {
+            for (const r of rules) {
+              if (r.cssRules) walk(r.cssRules);
+              if (!r.style) continue;
+              for (const k of [...r.style]) if (k === "font-size" || (/^--text-/.test(k) && !/--(line-height|letter-spacing|font-weight)$/.test(k))) r.style.setProperty(k, bigger(r.style.getPropertyValue(k)), r.style.getPropertyPriority(k));
+            }
+          };
+          for (const s of document.styleSheets) walk(s.cssRules);
+        });
         // Their own connection, as the rooms see it; and a tunnel.
         const [F, W] = [window.fetch, window.WebSocket];
         const to = (u) => (String(u).includes(":8787") ? `${u}${String(u).includes("?") ? "&" : "?"}ip=${ip}` : u);
@@ -478,7 +481,20 @@ class Real {
       await wait(secs * 1000);
       await f.stop();
       const { width, height } = b.p.screen;
-      films.push(f.cut(path.join(OUT, "films", `${name}.webm`), { fps: 30, crf: 33 }).then((x) => console.log(`  film: ${name}, ${x.ms} ms`), (e) => console.log(`  film ${name}: ${e.message}`)));
+      // Its frames to the disk, and cut when the night's over: cutting stops everybody's clock.
+      const raw = path.join(OUT, "films", name);
+      fs.rmSync(raw, { recursive: true, force: true });
+      fs.mkdirSync(raw, { recursive: true });
+      f.frames.forEach((x, i) => {
+        const file = path.join(raw, `${i}.jpg`);
+        fs.writeFileSync(file, x.jpg);
+        Object.defineProperty(x, "jpg", { get: () => fs.readFileSync(file) });
+      });
+      films.push(async () => {
+        const x = await f.cut(path.join(OUT, "films", `${name}.webm`), { fps: 30, crf: 33 });
+        fs.rmSync(raw, { recursive: true, force: true });
+        console.log(`  film: ${name}, ${x.ms} ms`);
+      });
       // The camera had the page at twice its size.
       const cdp = await b.context.newCDPSession(b.page);
       await cdp.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile: true });
@@ -656,11 +672,12 @@ class Real {
     over = true;
     clearInterval(tell);
     await Promise.race([Promise.all(all), wait(60_000)]);
-    await Promise.all(films);
     const s = night.watcher.s;
     fs.writeFileSync(path.join(OUT, "night.json"), JSON.stringify({ event: EVENT, seed: SEED, code: night.code, kick: Math.round((kick - t0) / 1000), t0, sides: game.sides, plays: game.plays.map((p) => ({ ...p, at: Math.round((p.at - t0) / 1000) })), who: s.who, calls: s.calls, lines: s.lines, quiz: s.quiz, log, errors: [...errors, ...people.flatMap((x) => (x.body.errors ?? []).map((e) => `${x.p.id}: ${e}`))] }, null, 1));
     console.log(`${s.calls.length} questions; ${s.lines.length} lines typed; frames: ${people.filter((x) => x.body instanceof Real).map((x) => `${x.p.id} ${x.body.frames.length}`).join(", ")}`);
     for (const e of new Set(errors)) console.log(`  ${e}`);
+    await browser.close().catch(() => {});
+    for (const cut of films) await cut().catch((e) => console.log(`  a film: ${e.message}`));
   } finally {
     await browser.close().catch(() => {});
     await page.close();

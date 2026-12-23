@@ -434,6 +434,29 @@ test("everyone in, it shuts at once; a phone that's put away isn't waited for", 
   assert.equal(r.host.s.calls[0].said.find((x) => x.who === mo.me).answer, "no", "still theirs to change, for a moment");
 });
 
+test("somebody who only watches isn't waited for after two, and is again once they've tapped one", () => {
+  const r = room();
+  const [mo, nan] = [r.phone("Mo"), r.phone("Nan")];
+  r.start();
+  const both = (id) => {
+    r.ask(id, mo, nan);
+    for (const p of [r.host, mo]) p.send({ k: "a", q: id, a: "yes", b: 10 });
+    r.on(3_000);
+    const shut = !!r.host.s.calls.find((c) => c.id === id).shut;
+    r.on(40_000);
+    return shut;
+  };
+  assert.equal(both("p1"), false, "Nan might be about to");
+  assert.equal(both("p2"), false);
+  assert.equal(both("p3"), true, "two gone by: everyone who's playing is in");
+  r.ask("p4", mo, nan);
+  nan.send({ k: "a", q: "p4", a: "no", b: 10 });
+  r.on(3_000);
+  assert.ok(!r.host.s.calls.at(-1).shut, "Nan's tapping doesn't shut it on the others");
+  r.on(40_000);
+  assert.equal(both("p5"), false, "and Nan's playing");
+});
+
 test("host-gone: a stand-in can start it, after three minutes, and nothing else; the host's phone has its room back with nothing to do", () => {
   const r = room();
   const [mo, dee] = [r.phone("Mo"), r.phone("Dee")];

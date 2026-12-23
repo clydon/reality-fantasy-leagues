@@ -514,11 +514,11 @@ export class Together extends Alone {
   table(now: number): NightRow[] {
     return standings(this.calls(now), this.others(now));
   }
-  /** Who's still to answer the one that's up, of whoever's looking. */
+  /** Who's still to answer the one that's up, of whoever's playing: somebody who's let two go by is watching (room.ts). */
   thinking(now: number): Who[] {
     const c = this.current && this.callOf(this.current);
     if (!c) return [];
-    return this.people(now).filter((w) => w.id !== this.link.s.me && w.line === "here" && !w.out && !c.in.includes(w.id));
+    return this.people(now).filter((w) => w.id !== this.link.s.me && w.line === "here" && !w.out && !c.in.includes(w.id) && this.missedBy(w.id) < 2);
   }
   /** Questions gone by that somebody here hasn't answered, in a row up to now. */
   missedBy(id: string): number {

@@ -20,7 +20,8 @@ const WHOLE =
 /** In a name only. */
 const NAMES =
   "c2hpdCBjcmFwIHBpc3MgYXNzIGFzc2hvbGUgYXJzZSBiYXN0YXJkIGRhbW4gZGFtbml0IGRvdWNoZSB0dXJkIGZhcnQgcG9vcCBzYXRhbiBhZG1pbiBtb2Rl" +
-  "cmF0b3Igc3VwcG9ydCBzdGFmZiBvZmZpY2lhbCBnYW1leW91cnNob3cgc3lzdGVtIGNvbXB1dGVyIHNleHk=";
+  "cmF0b3Igc3VwcG9ydCBzdGFmZiBvZmZpY2lhbCBnYW1leW91cnNob3cgc3lzdGVtIGNvbXB1dGVyIHNleHkgc2hpdGhlYWQgYnVsbHNoaXQgZGlwc2hpdCBz" +
+  "aGl0ZmFjZSBiYXRzaGl0IGhvcnNlc2hpdCBzaGl0YmFnIGphY2thc3MgZHVtYmFzcyBkdW1iYXJzZSBmYXRhc3MgZG91Y2hlYmFnIHBpc3NoZWFk";
 /** Words with one of those inside them that are nobody's business. */
 const FINE =
   "c2N1bnRob3JwZSByYWNjb29uIHJhY2Nvb25zIHR5Y29vbiB0eWNvb25zIGNvY29vbiBjb2Nvb25zIHN3YW5rIHN3YW5reSB3YW5rZWwgaGFuY29jayBwZWFj" +

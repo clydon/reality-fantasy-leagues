@@ -251,7 +251,7 @@ function Question({ g, a, now, first }: { g: Alone; a: Asked; now: number; first
       <div className="-mb-2 mt-1 flex h-11 items-center gap-2.5">
         {!closed && left > 0 && <Tray bet={bet} left={left} onSize={(n) => g.size(n, Date.now())} placed={mine != null} />}
         <small className="type-small min-w-0 text-muted-foreground">
-          {closed ? (`${bet ? `Your ${bet} wins ${wins}. ` : ""}We’ll know ${known(a)}`) : mine ? (g.dark ? "No signal. It’ll count" : waiting.length > 0 && waiting.length < 3 ? `Waiting for ${waiting.join(" and ")}` : "You can still change it") : left <= 0 ? (g.saved.asked.some((x) => x.mine?.bet && !x.told) ? "All your points are on others. This still counts" : "Out of points. This still counts") : first ? "Only points. Gone if it’s wrong" : `${left} to bet with`}
+          {closed ? (`${mine && bet ? `Your ${bet} wins ${wins}. ` : ""}We’ll know ${known(a)}`) : mine ? (g.dark ? "No signal. It’ll count" : waiting.length > 0 && waiting.length < 3 ? `Waiting for ${waiting.join(" and ")}` : "You can still change it") : left <= 0 ? (g.saved.asked.some((x) => x.mine?.bet && !x.told) ? "All your points are on others. This still counts" : "Out of points. This still counts") : first ? "Only points. Gone if it’s wrong" : `${left} to bet with`}
         </small>
       </div>
       {!closed && <TimeLeft key={g.up!.since} ms={g.up!.ms} held={g.held} />}
