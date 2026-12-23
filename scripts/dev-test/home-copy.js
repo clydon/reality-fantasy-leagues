@@ -5,7 +5,7 @@
 //       today's Home drawn by both builds on the same copy at the same minute, the whole page, dot for dot; the pictures of one that differs are
 //       kept, with what differs in red. Their Channels switch is put off first
 //   node scripts/dev-test/home-copy.js look --db=restore_<name> --port=<build> --shots=<dir> [--who=1,2,3] [--heights=844] [--light]
-//       Channels, turned on as they'd turn it on (Settings, Appearance): every channel of the row in turn, what each says, then the page under
+//       Channels, turned on as they'd turn it on (Settings, Home): every channel of the row in turn, what each says, then the page under
 //       the first view, whole; anything cut short, wider than the phone, with no picture, or an error. Then turned off again: today's Home,
 //       word for word as before
 //   node scripts/dev-test/home-copy.js walk --db=restore_<name> --port=<build> --shots=<dir> [--who=1,2,3]

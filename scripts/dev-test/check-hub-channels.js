@@ -578,7 +578,7 @@ const PARTS = {
       const row = page.locator('[data-setting="hub"]');
       await row.waitFor({ timeout: 60000 });
       await row.scrollIntoViewIfNeeded();
-      check((await row.getAttribute("aria-checked")) === "false", "its row in Settings, Appearance: off");
+      check((await row.getAttribute("aria-checked")) === "false", "its row in Settings, Home: off");
       await row.tap();
       await page.waitForTimeout(900);
       await shot(page, "settings");

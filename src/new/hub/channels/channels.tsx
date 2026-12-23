@@ -3,7 +3,7 @@
 // Channels, the hub (docs/PLAN-hub.md; its rules: docs/design-round/hub-channels.md): one thing I watch fills the phone, and the row of
 // posters under it changes the channel, by a tap or by sliding a thumb along it. The page is always the same five lines, and what's true of
 // the show fills them: its name, what it says, where everyone is on it, one thing to do, the newest thing anyone did; then the row. What
-// they say is lib/hub/channels.ts's; this draws it. Behind each person's own switch (user_settings.hub; Settings, Appearance).
+// they say is lib/hub/channels.ts's; this draws it. Behind each person's own switch (user_settings.hub; Settings, Home).
 //
 // A thumb on the row draws only what changes: each part here is kept as it was unless what it says did (memo), and the page under the row isn't
 // touched at all.

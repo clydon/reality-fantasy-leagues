@@ -21,7 +21,6 @@
 //                    --shots=12 a game. Works on a game that's over too. Checks errors and width only; read the shots.
 //   --replay=300,900 with --match: football's field tapped to draw the play again, its strip shot at each of those ms
 //                    (<game>-at-NN-replay-0300.png): the animation, frame by frame
-//   --theme=studio   the light look, set as Settings' Appearance does (the account's, PUT /api/me/profile, put back after)
 //
 // Needs the dev server (BASE, http://localhost:3000 by default) and a local database; real ESPN and, with .env.local's keys,
 // Reddit. Reusable: point it at any game while one's on (or, with --match, any game ESPN has the plays of).
@@ -43,7 +42,6 @@ const MAX = Number(arg("max", "4"));
 const MATCH = arg("match", "") ? new RegExp(arg("match", "")) : null;
 const SHOTS = Number(arg("shots", "12"));
 const REPLAY = arg("replay", "").split(",").filter(Boolean).map(Number);
-const THEME = arg("theme", "");
 const OUT = arg("out", path.join(os.tmpdir(), "watch-live"));
 fs.mkdirSync(OUT, { recursive: true });
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports";
@@ -86,9 +84,6 @@ async function atPlays(g) {
   p.on("pageerror", (e) => errors.push(e.message));
   p.on("response", (r) => r.status() >= 500 && r.url().startsWith(BASE) && errors.push(`${r.status()} ${r.url().replace(BASE, "")}`));
   if (!p.url().startsWith(BASE)) await p.goto(`${BASE}/home`, { waitUntil: "load" });
-  // The account's look is the truth (src/lib/appearance.ts): set it as Settings does, and put it back after.
-  const wasTheme = THEME ? (await (await p.request.get(`${BASE}/api/me/profile`)).json()).theme : null;
-  if (THEME) await p.request.put(`${BASE}/api/me/profile`, { data: { theme: THEME } });
   const key = `gys-sport-clock:${g.league}:${g.event}`;
   const url = `${BASE}/home?page=live&league=${encodeURIComponent(g.league)}&event=${g.event}`;
   for (const [i, play] of hits.entries()) {
@@ -120,7 +115,6 @@ async function atPlays(g) {
     if (look.over > 0) flag(slug, shot, `${look.over} px wider than the screen`);
     if (errors.length) flag(slug, shot, `errors: ${errors.splice(0).join(" | ").slice(0, 300)}`);
   }
-  if (THEME && wasTheme) await p.request.put(`${BASE}/api/me/profile`, { data: { theme: wasTheme } });
   await b.close();
 }
 

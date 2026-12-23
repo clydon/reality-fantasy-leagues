@@ -18,7 +18,6 @@ import { useShowTerms } from "@/lib/use-show-terms";
 import { useClickOutside } from "@/lib/use-click-outside";
 import { LeagueMenu, LeagueMenuActions } from "@/components/league-menu";
 import { LeagueStrip, useLinkedGroup } from "@/components/league-strip";
-import { ThemePicker } from "@/components/theme-picker";
 import { useWhatsNewCount, useWhatsNewPreview } from "@/components/whats-new-modal";
 import {
   TvIcon,
@@ -28,7 +27,6 @@ import {
   GearIcon,
   LineupIcon,
   LogoutIcon,
-  MoonIcon,
   OverviewIcon,
   PickIcon,
   ResearchIcon,
@@ -51,7 +49,7 @@ type Icon = ComponentType<{ className?: string }>;
 // Overview · Episodes · Scoreboard · slot 4 · Research), then the rows the phone keeps on its header
 // and in More (the finished Draft board, Chat, League Settings). At the bottom: Admin for
 // super-admins, then one account row whose ⋯ opens a menu above it with everything account-level
-// (settings, appearance, What's new, report, demo, log out), instead of a column of yellow links.
+// (settings, What's new, report, demo, log out), instead of a column of yellow links.
 // Mobile chrome is mobile-nav/mobile-nav.tsx, shown below the same breakpoint.
 export function Sidebar() {
   const pathname = usePathname();
@@ -323,7 +321,6 @@ function AccountRow() {
               <MenuRow href="/account" icon={UserIcon} onClick={close}>
                 Account settings
               </MenuRow>
-              <AppearanceRow />
               <MenuRow
                 icon={SparklesIcon}
                 detail={newCount > 0 ? `${newCount} new` : undefined}
@@ -415,7 +412,6 @@ function AccountRow() {
               >
                 {touring ? "Replay the tour" : "Take the tour"}
               </MenuRow>
-              <AppearanceRow />
             </>
           )}
         </div>
@@ -433,7 +429,7 @@ function AccountRow() {
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[15px] font-semibold">{name}</span>
-          <span className="truncate text-[12px] text-muted-foreground">{isAuthenticated ? "Account, help, log out" : "Sign in, appearance"}</span>
+          <span className="truncate text-[12px] text-muted-foreground">{isAuthenticated ? "Account, help, log out" : "Sign in, help"}</span>
         </span>
         <MoreHorizontal className="size-5 shrink-0 text-muted-foreground" aria-hidden />
       </button>
@@ -478,15 +474,3 @@ function MenuRow({
   );
 }
 
-// The theme lives in the account menu (and on Account settings): Light, Dark or the device's.
-function AppearanceRow() {
-  return (
-    <div className="flex flex-col gap-1.5 px-3.5 pb-2 pt-2.5 text-sm font-semibold text-foreground">
-      <span className="flex items-center gap-3">
-        <MoonIcon className="size-[18px] shrink-0" />
-        Appearance
-      </span>
-      <ThemePicker className="ml-[30px]" />
-    </div>
-  );
-}
