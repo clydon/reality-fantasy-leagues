@@ -1961,7 +1961,7 @@ function NextPicks({ show, wg, gl, ep, onMine, said = false }: PlaysProps & { on
   return (
     <div data-next-picks={ep} className="nd-nudge-in-r">
       {/* One gate with the watch along's door (A4): everyone's pick shows at the lock, as the episode plays. */}
-      <p className="mb-1 text-detail text-muted-foreground">{gl.now.state === "locked" || gl.now.state === "none" ? `Locked · ${said ? noun : "picks"} show as it plays` : said ? `${noun.charAt(0).toUpperCase()}${noun.slice(1)} show at the lock` : "Picks show when it locks"}</p>
+      <p className="mb-1 text-detail text-muted-foreground">{gl.now.state === "locked" || gl.now.state === "none" ? `Locked · ${said ? noun : "picks"} show as it plays` : said ? `${noun.charAt(0).toUpperCase()}${noun.slice(1)} show once it starts` : "Picks show once it starts"}</p>
       {rows.map((q) => {
         const picked = !!set[q.playerId];
         const body = (

@@ -59,7 +59,7 @@ export function RivalryCard(p: {
   const pickOn = useRivalryPick(couchId, league);
   const game: RivalryGame | null = q.data?.games.find((x) => x.event === r.id) ?? null;
   const picks = game?.picks ?? [];
-  const moment = g ?? { id: r.id, at: r.at, state: r.state, final: r.final };
+  const moment = g ?? { id: r.id, league, at: r.at, state: r.state, final: r.final };
   const s = useGameScore(moment);
   const open = s.open && !hidden;
   const final = !!g && (g.state === "post" || g.final);

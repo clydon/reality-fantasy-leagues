@@ -94,7 +94,7 @@ export function useMatchupModel(league: string, event: string): MatchupModel {
   const gq = useMatchupGame(league, event);
   const game = gq.data?.game ?? null;
   const cq = useMatchupCouch(couchId, league, event);
-  const sc = useGameScore(game ? { id: event, at: game.at, state: game.state, final: game.state === "post" } : null);
+  const sc = useGameScore(game ? { id: event, league, at: game.at, state: game.state, final: game.state === "post" } : null);
   const mq = useMatchup(league, event, game?.sides[0].id ?? "", game?.sides[1].id ?? "", !!game);
   const wq = useWatching(couchId, league);
   const now = useLeaguesNow([league])[0]?.data ?? null;

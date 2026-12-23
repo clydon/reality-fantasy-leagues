@@ -626,7 +626,7 @@ export function useSeenFinals(): (m: Pick<MatchupCouchGame, "week">) => (id: str
   const score = useGameScores();
   return (m) => (id) => {
     const g = m.week?.games.find((x) => x.id === id);
-    return !!g && (g.final || !!g.called) && score({ id: g.id, league: g.league ?? undefined, at: g.at, state: g.state, final: g.final, called: g.called }).open;
+    return !!g && (g.final || !!g.called) && score({ id: g.id, league: g.league ?? null, at: g.at, state: g.state, final: g.final, called: g.called }).open;
   };
 }
 
@@ -673,7 +673,7 @@ export function weekEnded(g: Game, over: boolean): Game {
 export function useHeldInWeek(): (m: Pick<MatchupCouchGame, "week">, event: string) => number {
   const score = useGameScores();
   return (m, event) =>
-    (m.week?.games ?? []).filter((g) => g.id !== event && (g.final || g.state === "post") && !g.called && !score({ id: g.id, league: g.league ?? undefined, at: g.at, state: g.state, final: g.final, called: g.called }).open).length;
+    (m.week?.games ?? []).filter((g) => g.id !== event && (g.final || g.state === "post") && !g.called && !score({ id: g.id, league: g.league ?? null, at: g.at, state: g.state, final: g.final, called: g.called }).open).length;
 }
 
 function AnswerChip({ a, league, onOpen }: { a: Answer; league: string; onOpen: () => void }) {

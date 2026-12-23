@@ -29,7 +29,7 @@ export function OnThisGame({ seasonId, league, g, event }: { seasonId: string; l
   const game = useLiveGame(league, event);
   const sides = useSides(league, game);
   const at = game?.startsAt != null ? new Date(game.startsAt).toISOString() : null;
-  const sc = useGameScore(game ? { id: event, at, state: game.status, final: game.status === "post" } : null);
+  const sc = useGameScore(game ? { id: event, league, at, state: game.status, final: game.status === "post" } : null);
   if (episode === null) return null;
   return (
     <section data-on-game={event} aria-label="The game you came from">

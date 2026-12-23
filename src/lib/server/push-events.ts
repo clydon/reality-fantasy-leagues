@@ -1368,7 +1368,8 @@ export function notifyPoll(o: { pollId: string; couchId: string; seasonId: strin
           ? {
               title: `${o.byName} started a poll`,
               body: truncate(`${info.label} · ${ep}: ${o.question}`),
-              next: `/show/${o.seasonId}/tonight`,
+              // The poll itself, up over the tab its row is on (show/polls.tsx PollSheets): Tonight, where this went, has no polls.
+              next: `/show/${o.seasonId}/games?poll=${o.pollId}&couch=${o.couchId}`,
               tag: `poll-${o.pollId}`,
               key: `poll:${o.pollId}`,
               seasonId: o.seasonId,

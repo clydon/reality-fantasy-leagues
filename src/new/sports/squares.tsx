@@ -57,7 +57,7 @@ function Board({ g, v, seasonId, league, ev, inset, moment }: { g: GameView; v: 
   const game = useLiveGame(league, ev.event);
   const sides = useSides(league, game);
   const at = game?.startsAt != null ? new Date(game.startsAt).toISOString() : null;
-  const sc = useGameScore(game ? { id: ev.event, at, state: game.status, final: game.status === "post" } : null);
+  const sc = useGameScore(game ? { id: ev.event, league, at, state: game.status, final: game.status === "post" } : null);
   const after = useAfterSquares();
   const [draft, setDraft] = useState<Set<number> | null>(null);
   const [saving, setSaving] = useState(false);
