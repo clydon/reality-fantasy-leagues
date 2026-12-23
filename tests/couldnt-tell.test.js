@@ -113,15 +113,15 @@ test("a full answer keeps, by person, what it couldn't tell, and which moments i
 
 // ---------- what they come to ----------
 
-const CAST = ["Brady", "Devin", "Kristin"];
+const CAST = ["Ada", "Ben", "Cy"];
 const M = "idolFound";
 /** An answer from `key` at a time: "yes", "no", "unsure" (couldn't tell), "unasked"; `old`: filed before what it couldn't tell was kept. */
 const answer = (key, at, says, old = false) => ({
   says,
-  sub: { id: `${key}@${at}`, key, at, covers: { people: CAST, kinds: null, ...(old ? {} : { moments: { asked: says === "unasked" ? ["satOut"] : [M, "satOut"], unsure: says === "unsure" ? { brady: [M] } : {} } }) } },
+  sub: { id: `${key}@${at}`, key, at, covers: { people: CAST, kinds: null, ...(old ? {} : { moments: { asked: says === "unasked" ? ["satOut"] : [M, "satOut"], unsure: says === "unsure" ? { ada: [M] } : {} } }) } },
 });
 const settle = (answers, extra = {}, opts = {}) => {
-  const fact = { id: "f", kind: "event", castawayName: "Brady", method: "", eventType: M, live: false, factStatus: "reported", locked: false, flags: [], sources: answers.filter((a) => a.says === "yes").map((a) => ({ researchId: a.sub.id, method: "", confidence: "high" })), ...extra };
+  const fact = { id: "f", kind: "event", castawayName: "Ada", method: "", eventType: M, live: false, factStatus: "reported", locked: false, flags: [], sources: answers.filter((a) => a.says === "yes").map((a) => ({ researchId: a.sub.id, method: "", confidence: "high" })), ...extra };
   return settleEpisode([fact], answers.map((a) => a.sub), opts)[0];
 };
 const stand = (o) => `${o.factStatus} ${o.live ? "in" : "out"}`;
@@ -224,12 +224,12 @@ test("a flag is answered by an answer that speaks of it, or by the tie-break's l
 test("who went home, nobody going home, a role, a tribe move and a property: couldn't tell counts against them as it did", () => {
   const { sub: unsure } = answer("riley", 2, "unsure");
   for (const kind of ["elimination", "role", "group", "prop", "holding", "noexit"]) {
-    const about = { kind, castawayName: kind === "noexit" ? "" : "Brady", eventType: "" };
+    const about = { kind, castawayName: kind === "noexit" ? "" : "Ada", eventType: "" };
     assert.equal(silentOn(unsure.covers, about), null, kind);
     assert.equal(coversFact(unsure.covers, about), true, kind);
   }
-  assert.equal(silentOn(unsure.covers, { kind: "exiled", castawayName: "Brady", eventType: "" }), "unasked");
-  const out = { id: "e", kind: "elimination", castawayName: "Brady", method: "Voted Out", eventType: "", live: false, factStatus: "reported", locked: false, flags: [], sources: [{ researchId: "alex@1", method: "Voted Out", confidence: "high" }] };
+  assert.equal(silentOn(unsure.covers, { kind: "exiled", castawayName: "Ada", eventType: "" }), "unasked");
+  const out = { id: "e", kind: "elimination", castawayName: "Ada", method: "Voted Out", eventType: "", live: false, factStatus: "reported", locked: false, flags: [], sources: [{ researchId: "alex@1", method: "Voted Out", confidence: "high" }] };
   assert.equal(stand(settleEpisode([out], [answer("alex", 1, "yes").sub, unsure])[0]), "disputed out");
 });
 
