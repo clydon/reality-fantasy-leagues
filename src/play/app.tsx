@@ -2,21 +2,28 @@
 
 // gameyourshow.com/play (docs/PLAN-guests.md, slice 1): the door, a game, how you did. One page, no server of ours: what's on comes from ESPN, what's
 // yours stays on the phone. Which game you're in is in the address (#401873137), so Back leaves it, a reload comes back to it and a link opens it.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { startWord } from "../lib/sports/make-game";
 import { gameDay, nextOn, onNow, playedBack, weeksOf, type Board, type Card } from "./board";
-import { Door, type Offer } from "./door";
+import { useCode } from "./code";
+import { CodeDoor, Door, type Offer } from "./door";
 import { End } from "./end";
 import { scoreboard } from "./espn";
 import { Game, Landing } from "./game";
 import { KEPT, kept, keptCard } from "./kept";
-import { lastGame, played, readGame, readMe, writeMe, type Me } from "./keep";
+import { lastGame, newKey, played, readGame, readMe, writeMe, writeRoom, type Me } from "./keep";
 import { anyone } from "./me";
+import { BASE } from "./base";
 import { Bar } from "./parts";
 import { MeContext } from "./pet";
 import { LEAGUE } from "./sports";
+import { openRoom, tidy } from "./room/link";
 import { useGame } from "./use-game";
+
+/** A room's own screens: fetched when there's one to be in. */
+const RoomPage = lazy(() => import("./room/room").then((m) => ({ default: m.RoomPage })));
+const StartRoom = lazy(() => import("./room/start").then((m) => ({ default: m.StartRoom })));
 
 /** ESPN has this long before the door offers the game that came with the page; a list that comes later still goes on it, under that. */
 const PATIENCE_MS = 2_500;
@@ -30,6 +37,9 @@ export interface List {
   back: Card[];
   next: Card[];
 }
+
+/** The door's own address, wherever this was opened. */
+const DOOR = BASE.replace(/\/$/, "");
 
 /** Enough finished games to choose from, and how many weeks back to look for them. */
 const ENOUGH = 3;
@@ -93,18 +103,27 @@ function toPlay(list: List | null): Card[] {
 }
 
 const eventIn = () => /^#(\d{6,12})$/.exec(location.hash)?.[1] ?? null;
+/** The letters in the address: gameyourshow.com/KQRM is the door with them in (scripts/server/Caddyfile). */
+const lettersIn = () => /^\/([b-df-hj-np-rtwxz]{4})$/i.exec(location.pathname)?.[1].toUpperCase() ?? "";
+/** Where somebody is with rooms: at the door, starting one, or in one. */
+type Where = { at: "door" } | { at: "start" } | { at: "room"; code: string };
+const whereIn = (): Where => ((s) => (s?.room ? { at: "room", code: s.room } : s?.start ? { at: "start" } : { at: "door" }))(history.state as { room?: string; start?: boolean } | null);
 
-export function App() {
+export function App({ rooms }: { /** Where the rooms are, once they're open: scripts/play/build.js. */ rooms: string | null }) {
   const [me, setMe] = useState<Me | null>(null);
   const [event, setEvent] = useState<string | null>(null);
   /** Asked for again, after it couldn't be had. */
   const [tries, setTries] = useState(0);
   const [card, setCard] = useState<Card | null>(null);
   const [ready, setReady] = useState(false);
+  const [where, setWhere] = useState<Where>({ at: "door" });
   /* eslint-disable react-hooks/set-state-in-effect -- the phone's own: who you were, and the game in the address, known only once it's here */
   useEffect(() => {
     setMe(readMe() ?? anyone());
-    const go = () => setEvent(eventIn());
+    const go = () => {
+      setEvent(eventIn());
+      if (rooms) setWhere(whereIn());
+    };
     go();
     setReady(true);
     addEventListener("popstate", go);
@@ -113,9 +132,9 @@ export function App() {
       removeEventListener("popstate", go);
       removeEventListener("hashchange", go);
     };
-  }, []);
+  }, [rooms]);
   /* eslint-enable react-hooks/set-state-in-effect */
-  const list = useList(ready && !event);
+  const list = useList(ready && !event && where.at !== "room");
   const onMe = (m: Me) => {
     setMe(m);
     writeMe(m);
@@ -126,15 +145,27 @@ export function App() {
       setCard(c);
       history[instead ? "replaceState" : "pushState"]({ play: true }, "", `#${c.event}`);
       setEvent(c.event);
+      setWhere({ at: "door" });
       scrollTo(0, 0);
     },
     [me]
   );
+  /** Into a room: its own address, so a reload or a tab opened again comes back to the same seat. */
+  const enter = useCallback((code: string, instead = false) => {
+    history[instead ? "replaceState" : "pushState"]({ room: code }, "", `/${code}`);
+    setWhere({ at: "room", code });
+    scrollTo(0, 0);
+  }, []);
+  const toDoor = useCallback(() => {
+    history.replaceState(null, "", DOOR);
+    setWhere({ at: "door" });
+    setEvent(null);
+  }, []);
   const leave = useCallback(() => {
     // Back to the door that's behind it; one opened by its address has none.
     if (history.state?.play) history.back();
     else {
-      history.replaceState(null, "", location.pathname + location.search);
+      history.replaceState(null, "", lettersIn() ? DOOR : location.pathname + location.search);
       setEvent(null);
     }
   }, []);
@@ -147,7 +178,7 @@ export function App() {
     return () => document.removeEventListener("visibilitychange", back);
   }, []);
   const offer = useMemo<Offer | null>(() => {
-    if (!list || event) return null;
+    if (!list || event || where.at !== "door") return null;
     const live = [...list.live];
     const back = toPlay(list);
     // One you're in the middle of leads, if it can still be played.
@@ -156,16 +187,89 @@ export function App() {
     const lead = going || [...live, ...back].find((c) => c.event === held) || live[0] || back[0];
     const rest = (xs: Card[]) => xs.filter((c) => c.event !== lead.event);
     return { lead, going: going && saved ? pointsOf(saved.event, saved.mode) : null, live: rest(live), back: even(rest(back).slice(0, live.length ? 2 : 4)), next: list.next.slice(0, live.length ? 2 : 3) };
-  }, [list, event, held]);
+  }, [list, event, held, where.at]);
   if (event ? held : offer?.lead && offer.lead.event !== held) setHeld(event ? null : offer!.lead!.event);
 
   return (
     <MeContext value={me}>
       <div className="dark relative mx-auto min-h-[100svh] w-full max-w-[430px] bg-[#06080c]">
-        {event ? <Playing key={`${event}:${tries}`} event={event} card={card?.event === event ? card : null} me={me} onPlay={play} onLeave={leave} onRetry={() => setTries(tries + 1)} /> : <Door me={me} onMe={onMe} offer={offer} onPlay={play} />}
+        {event ? (
+          <Playing key={`${event}:${tries}`} event={event} card={card?.event === event ? card : null} me={me} onPlay={play} onLeave={leave} onRetry={() => setTries(tries + 1)} />
+        ) : !rooms ? (
+          <Door me={me} onMe={onMe} offer={offer} onPlay={play} />
+        ) : (
+          <Suspense fallback={<div className="min-h-[100svh]" />}>
+            {where.at === "room" ? (
+              <RoomPage key={where.code} base={rooms} code={where.code} me={me} onMe={onMe} onDoor={toDoor} onAlone={(e, mode) => (toDoor(), play({ event: e, mode, teams: [], starts: 0, when: "" }))} />
+            ) : where.at === "start" ? (
+              <Starting base={rooms} me={me} list={list} onBack={() => history.back()} onRoom={(code) => enter(code, true)} />
+            ) : (
+              <Coded
+                base={rooms}
+                me={me}
+                onMe={onMe}
+                offer={offer}
+                onPlay={play}
+                onJoin={enter}
+                onStart={() => {
+                  if (me) writeMe(me);
+                  history.pushState({ start: true }, "", DOOR);
+                  setWhere({ at: "start" });
+                }}
+              />
+            )}
+          </Suspense>
+        )}
       </div>
     </MeContext>
   );
+}
+
+/** The door with the code first. */
+function Coded({ base, me, onMe, offer, onPlay, onJoin, onStart }: { base: string; me: Me | null; onMe: (m: Me) => void; offer: Offer | null; onPlay: (c: Card) => void; onJoin: (code: string) => void; onStart: () => void }) {
+  const { code, setCode, look } = useCode(base);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the address's own letters, once: after that they're whoever's typing
+  useEffect(() => setCode(lettersIn()), []);
+  return (
+    <CodeDoor
+      me={me}
+      onMe={onMe}
+      offer={offer}
+      onPlay={onPlay}
+      code={code}
+      onCode={setCode}
+      look={look}
+      onStart={onStart}
+      onJoin={() => {
+        if (me) writeMe(me);
+        // Which game it's on, for whoever finds it full.
+        if (look && "found" in look) writeRoom(code, { game: look.found.game });
+        onJoin(tidy(code));
+      }}
+    />
+  );
+}
+
+const WHY = { lots: "That’s three rooms today from here, which is as many as anyone gets. Somebody else can start this one.", "full-day": "Rooms are full for today. You can still play on your own.", signal: "No signal. Try again once it’s back." };
+function Starting({ base, me, list, onBack, onRoom }: { base: string; me: Me | null; list: List | null; onBack: () => void; onRoom: (code: string) => void }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [why, setWhy] = useState<string | null>(null);
+  const start = async (c: Card) => {
+    if (busy) return;
+    setBusy(c.event);
+    setWhy(null);
+    if (me) writeMe(me);
+    const [{ gameOf }, key] = [await import("./room/start"), newKey()];
+    const r = await openRoom(base, gameOf(c), key);
+    if ("code" in r) {
+      writeRoom(r.code, { key, game: gameOf(c) });
+      return onRoom(r.code);
+    }
+    setBusy(null);
+    setWhy(WHY[r.why]);
+    scrollTo(0, 0);
+  };
+  return <StartRoom list={list && { ...list, back: [...list.back.filter((c) => c.event !== KEPT), ours()] }} busy={busy} why={why} onBack={onBack} onPick={(c) => void start(c)} />;
 }
 
 /** Your points in a game you left, from what's kept: its answers that you've been told of. Nothing of the game is read for it. */

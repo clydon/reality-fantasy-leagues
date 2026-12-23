@@ -5,11 +5,12 @@
 //
 // Whatever it's told changes `s`, notes what changed, and `flush` hands that round in one go. Nothing here waits: what's due later is `nextAt`,
 // and whoever runs it calls `tick` then.
-import { alike, nameOf, textOf, works } from "./filter.ts";
+import { alike, nameOf, textOf, works } from "./filter";
+import { climb, off, topOf } from "./piles";
 import {
-  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, FULL, SAY_EVERY_MS, SETTLED_MS, TALL, UNDO_MS,
+  ASK_MS, BEHIND_MAX, CLOSED, COUNT_MS, FULL, SAY_EVERY_MS, SETTLED_MS, UNDO_MS,
   type Asker, type Body, type Call, type Door, type Found, type GameOn, type In, type Line, type Meta, type No, type Out, type Vote, type Who,
-} from "./protocol.ts";
+} from "./protocol";
 
 /** An answer on its way as a question shuts still counts; phones stop asking for one at `closes` itself. */
 const GRACE_MS = 500;
@@ -77,7 +78,7 @@ export interface RoomState {
   barred: { key: string; name: string; ip: string | null; who: string }[];
   refused: string[];
   named: { id: string; t: number; first?: boolean; bodies: { h: string; body: Body; by: string[] }[] }[];
-  vote: (Omit<Vote, "you"> & { electors: string[]; ballots: Record<string, boolean>; doneAt?: number }) | null;
+  vote: (Omit<Vote, "you"> & { electors: string[]; ballots: Record<string, boolean> }) | null;
   /** Nobody asked about twice. */
   voted: string[];
   votedAt: number;
@@ -174,8 +175,8 @@ export class Room {
   private pubVote(to: string): Vote | null {
     const v = this.s.vote;
     if (!v || v.who === to) return null;
-    const { electors, ballots, doneAt, ...rest } = v;
-    void ballots, void doneAt;
+    const { electors, ballots, ...rest } = v;
+    void ballots;
     return { ...rest, you: electors.includes(to) };
   }
   private say(conn: string, o: Omit<Out, "now">, now: number) {
@@ -553,7 +554,7 @@ export class Room {
     const v = this.s.vote!;
     v.came = out ? "out" : "kept";
     v.yes = this.yeses();
-    v.doneAt = now;
+    v.done = now;
     this.s.voted.push(v.who);
     this.news.vote = true;
     this.touch("vote", "voted");
@@ -753,39 +754,4 @@ function sane(b: unknown): b is Body {
   if (!x || typeof x !== "object" || !said(x.id, 40) || !said(x.text, 160) || !Number.isFinite(x.at)) return false;
   const odds = Object.values((x.odds ?? {}) as Record<string, unknown>);
   return odds.length === 2 && odds.every((n) => whole(n, 1, 99)) && (odds[0] as number) + (odds[1] as number) === 100 && JSON.stringify(x).length < 1_600;
-}
-
-export type Piles = Record<string, string>;
-export function heightOf(on: Piles, id: string): number {
-  let h = 0;
-  for (let at: string | undefined = on[id]; at && h < 40; at = on[at]) h++;
-  return h;
-}
-/** The top of the pile somebody's in: where you land when you tap any of them. */
-export function topOf(on: Piles, id: string): string {
-  let at = id;
-  for (let i = 0; i < 40; i++) {
-    const up = Object.keys(on).find((k) => on[k] === at);
-    if (!up) return at;
-    at = up;
-  }
-  return at;
-}
-/** Off whoever you're on; whoever's on you comes down to where you were. */
-export function off(m: Piles, id: string): Piles {
-  const under = m[id];
-  const next = { ...m };
-  delete next[id];
-  for (const k of Object.keys(next))
-    if (next[k] === id) {
-      if (under) next[k] = under;
-      else delete next[k];
-    }
-  return next;
-}
-/** Up onto the top of the pile somebody's in, while there's room on it. */
-export function climb(m: Piles, id: string, onto: string): Piles {
-  const free = off(m, id);
-  const top = topOf(free, onto);
-  return top === id || heightOf(free, top) >= TALL - 1 ? free : { ...free, [id]: top };
 }

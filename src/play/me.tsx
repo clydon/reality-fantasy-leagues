@@ -19,7 +19,7 @@ export const anyone = (): Me => ({ animal: ANIMALS[Math.floor(Math.random() * AN
 
 const RING = "outline-[2.5px] outline-offset-2 outline-white";
 
-export function MeRow({ me, onMe }: { /** Null until the phone's said. */ me: Me | null; onMe: (me: Me) => void }) {
+export function MeRow({ me, onMe, bad = false }: { /** The name won't do. */ bad?: boolean; /** Null until the phone's said. */ me: Me | null; onMe: (me: Me) => void }) {
   const [open, setOpen] = useState(false);
   const face = (animal: string, cls: string) => (
     // eslint-disable-next-line @next/next/no-img-element -- a drawing the page ships
@@ -33,9 +33,9 @@ export function MeRow({ me, onMe }: { /** Null until the phone's said. */ me: Me
           <ChevronDown className="size-4" strokeWidth={2.75} aria-hidden />
         </span>
       </button>
-      <label className="flex h-[60px] min-w-0 flex-1 flex-col justify-center rounded-[3px] bg-[rgba(6,8,12,.62)] px-3.5 outline-1 -outline-offset-1 outline-white/50 focus-within:outline-2 focus-within:outline-white">
-        <span className="text-detail text-white/80">Your name</span>
-        <input data-name value={me?.name ?? ""} placeholder={me ? quick(me.animal) : ""} onChange={(e) => me && onMe({ ...me, name: e.target.value })} maxLength={15} autoComplete="given-name" enterKeyHint="go" spellCheck={false} className="w-full bg-transparent font-bold text-white outline-none placeholder:text-white/65" style={{ fontSize: 21 }} />
+      <label className={`flex h-[60px] min-w-0 flex-1 flex-col justify-center rounded-[3px] bg-[rgba(6,8,12,.62)] px-3.5 outline-1 -outline-offset-1 focus-within:outline-2 focus-within:outline-white ${bad ? "outline-live" : "outline-white/50"}`}>
+        <span className={`text-detail ${bad ? "font-bold" : "text-white/80"}`}>{bad ? "Try another name" : "Your name"}</span>
+        <input data-name aria-invalid={bad || undefined} value={me?.name ?? ""} placeholder={me ? quick(me.animal) : ""} onChange={(e) => me && onMe({ ...me, name: e.target.value })} maxLength={15} autoComplete="given-name" enterKeyHint="go" spellCheck={false} className="w-full bg-transparent font-bold text-white outline-none placeholder:text-white/65" style={{ fontSize: 21 }} />
       </label>
       <Sheet open={open} onClose={() => setOpen(false)} title="Pick an animal">
         {me && (

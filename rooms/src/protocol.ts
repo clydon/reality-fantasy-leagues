@@ -94,7 +94,9 @@ export interface Vote {
   of: number;
   /** Whether you're one who can answer. */
   you?: boolean;
+  /** How it went, and when. */
   came?: "out" | "kept";
+  done?: number;
   yes?: number;
 }
 export interface Meta {

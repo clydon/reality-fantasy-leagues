@@ -2,7 +2,7 @@
 // doubled letters and the spaces between are undone. No AI, which would cost by the message. A room whose filter doesn't answer as it should has
 // no typing at all (works, room.ts). Slurs, sex, threats and the worst of the swearing; "damn, he dropped it" is a football night, and a
 // name's held to more. The lists are kept encoded, since the repo's public: Buffer.from(<one>, "base64").toString() reads it.
-import { LETTERS, NAME_MAX, TEXT_MAX } from "./protocol.ts";
+import { LETTERS, NAME_MAX, TEXT_MAX } from "./protocol";
 
 /** Refused wherever it's found inside a word. */
 const ANYWHERE =

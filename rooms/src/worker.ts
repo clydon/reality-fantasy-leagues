@@ -7,9 +7,9 @@
 // A room sleeps between messages and isn't charged for it, so nothing here uses a timer for longer than a second: what's due later is an alarm.
 // What it holds is written before anybody's told it, one row a part, so a room that's woken is the room it was.
 import { DurableObject } from "cloudflare:workers";
-import { codeFrom, codeOk } from "./filter.ts";
-import { FULL, type GameOn } from "./protocol.ts";
-import { Room, type Conn, type RoomState } from "./room.ts";
+import { codeFrom, codeOk } from "./filter";
+import { FULL, type GameOn } from "./protocol";
+import { Room, type Conn, type RoomState } from "./room";
 
 interface Env {
   ROOMS: DurableObjectNamespace<RoomObject>;

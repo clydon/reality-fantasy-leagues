@@ -92,7 +92,7 @@ export class Alone {
   /** On its way to the next question. */
   skipping = false;
   /** A finger or the focus is on the question, since then: its time waits. */
-  private heldAt: number | null = null;
+  protected heldAt: number | null = null;
   /** What the next tap puts on it. */
   bet = TAP;
   /** The game's over, live: its last play is in. */
@@ -104,19 +104,21 @@ export class Alone {
   /** Everything's told: the end. */
   finished = false;
   version = 0;
+  /** With people, over a room (room/together.ts), and not with the computers. */
+  readonly room: boolean = false;
   /** A tap's answered at once, not at the clock's next step: the screen's to set. */
   tapped: (() => void) | null = null;
   /** Live: when the newest play came in while you were here (this phone's clock), and when this began. */
-  private came: { id: string; at: number } | null = null;
+  protected came: { id: string; at: number } | null = null;
   private readonly opened: number;
-  private playAt: number;
-  private hiddenAt: number | null = null;
+  protected playAt: number;
+  protected hiddenAt: number | null = null;
   /** Live: back after a while, and the game as it is now hasn't come yet: since then you've been away. */
-  private awayFrom: number | null = null;
-  private lookedAt = 0;
-  private stands = new Map<string, Standing>();
-  private standsOf = "";
-  private asks: { sig: string; all: CallPrompt[] } | null = null;
+  protected awayFrom: number | null = null;
+  protected lookedAt = 0;
+  protected stands = new Map<string, Standing>();
+  protected standsOf = "";
+  protected asks: { sig: string; all: CallPrompt[] } | null = null;
 
   constructor(o: { facts: Facts; averages?: ProjectedPlayer[]; saved: Saved; now: number }) {
     this.facts = o.facts;
@@ -152,7 +154,7 @@ export class Alone {
   }
 
   /** The plays a result may be told from: those you've seen drawn. */
-  private drawn(now: number): Play[] {
+  protected drawn(now: number): Play[] {
     const plays = this.plays;
     if (this.mode === "back") return now - this.playAt >= BEAT_MS || this.skipping || this.up ? plays : plays.slice(0, -1);
     const until = this.moment(now) - DRAWN_MS;
@@ -160,10 +162,10 @@ export class Alone {
   }
 
   /** What's asked, from the plays reached. */
-  private input(plays = this.plays): PromptIn {
+  protected input(plays = this.plays): PromptIn {
     return inputOf(this.facts, plays, this.averages, this.saved.first ? [this.saved.first] : []);
   }
-  private prompts(): CallPrompt[] {
+  protected prompts(): CallPrompt[] {
     const p = this.plays;
     const last = p[p.length - 1];
     const sig = `${p.length}:${last?.id}:${last?.text.length}:${Object.values(last?.score ?? {})}:${this.averages.length}:${this.saved.first?.at}`;
@@ -212,7 +214,7 @@ export class Alone {
   }
 
   /** Here again, and the game's here: what went by while you weren't is counted, and costs nothing. */
-  private caughtUp(from: number, now: number) {
+  protected caughtUp(from: number, now: number) {
     const s = this.saved;
     this.awayFrom = null;
     this.gather();
@@ -227,7 +229,7 @@ export class Alone {
   }
 
   /** Live: the breaks' questions nobody was here for, in their places. The last is left alone while it could still be asked. */
-  private gather() {
+  protected gather() {
     const s = this.saved;
     const last = Math.max(s.joined, ...s.asked.map((a) => a.q.at));
     for (const q of this.prompts()) {
@@ -257,7 +259,7 @@ export class Alone {
     return this.version !== was;
   }
 
-  private step(now: number) {
+  protected step(now: number) {
     const up = this.up;
     const a = this.current;
     if (up?.phase === "ask") {
@@ -306,7 +308,7 @@ export class Alone {
   }
 
   /** How long the play you're on is up: a score longer, a stoppage less, and the whole game about what the door says. */
-  private dwell(): number {
+  protected dwell(): number {
     if (this.skipping) return SKIP_MS;
     const plays = this.facts.plays;
     const at = this.saved.upTo - 1;
@@ -318,17 +320,17 @@ export class Alone {
     return Object.values(p.score).reduce((n, v) => n + v, 0) !== before ? each * 1.5 : each;
   }
 
-  private touch = () => void this.version++;
-  private raise(phase: Phase, key: string, now: number, ms: number) {
+  protected touch = () => void this.version++;
+  protected raise(phase: Phase, key: string, now: number, ms: number) {
     this.up = { phase, key, since: now, ms };
     this.touch();
   }
-  private put(now: number) {
+  protected put(now: number) {
     this.up = null;
     this.playAt = Math.max(this.playAt, now - BEAT_MS);
     this.touch();
   }
-  private finish() {
+  protected finish() {
     this.finished = true;
     this.saved.done = true;
     this.touch();
@@ -342,7 +344,7 @@ export class Alone {
   }
 
   /** What's to be asked now. */
-  private due(now: number): CallPrompt | null {
+  protected due(now: number): CallPrompt | null {
     const s = this.saved;
     if (this.ended) return null;
     if (this.mode === "back" && !this.skipping && now - this.playAt < BEAT_MS) return null;
@@ -372,7 +374,7 @@ export class Alone {
     return q;
   }
 
-  private ask(q: CallPrompt, now: number) {
+  protected ask(q: CallPrompt, now: number) {
     const s = this.saved;
     const had = s.asked.find((a) => a.q.id === q.id);
     if (had) had.seen = true;
@@ -385,14 +387,14 @@ export class Alone {
   }
 
   /** Whether an answer still counts: none of its own plays is in, and nothing's scored since it was asked. */
-  private answerable(a: Asked, now: number): boolean {
+  protected answerable(a: Asked, now: number): boolean {
     if (this.ended && this.mode === "live") return false;
     if (opened(this.plays, a.q.make.part)) return false;
     if (this.mode === "back" || !Number.isFinite(a.q.until)) return true;
     return promptNow(this.input(), Math.max(this.moment(now), a.q.at + SETTLE_MS), a.q)?.id === a.q.id;
   }
 
-  private letGo() {
+  protected letGo() {
     const a = this.current;
     if (a) {
       a.gone = true;
@@ -464,7 +466,7 @@ export class Alone {
   }
 
   /** One of yours that's just settled and hasn't been told, the first to. */
-  private news(now: number): Asked | null {
+  protected news(now: number): Asked | null {
     const of = this.saved.asked.filter((a) => a.mine && !a.told && this.standing(a, now).answer);
     const first = of.sort((a, b) => (this.standing(a, now).at ?? 0) - (this.standing(b, now).at ?? 0))[0] ?? null;
     const at = first && this.standing(first, now).at;
@@ -472,7 +474,7 @@ export class Alone {
     return first?.told ? null : first;
   }
   /** Results nobody has to be told: of the ones you let go by. */
-  private settleQuietly(now: number) {
+  protected settleQuietly(now: number) {
     for (const a of this.saved.asked) if (!a.mine && !a.told && a.gone && this.standing(a, now).answer) a.told = true;
   }
 
@@ -517,9 +519,17 @@ export class Alone {
     return ledgerOf(this.calls(now), YOU).bets.get(this.saved.asked.indexOf(a)) ?? null;
   }
 
+  /** Whoever else is playing. */
+  others(now: number): { id: string; name: string }[] {
+    return void now, COMPUTERS;
+  }
+  /** In a room, who's still to answer. */
+  thinking(now: number): { name: string }[] {
+    return void now, [];
+  }
   /** The table: everyone who's playing, you and every computer in it from the start. */
   table(now: number): NightRow[] {
-    return standings(this.calls(now));
+    return standings(this.calls(now), this.others(now));
   }
   /** How many of yours are settled, and right. */
   count(now: number) {
@@ -532,9 +542,9 @@ export class Alone {
 export const netOf = (b: Bet | null | undefined) => (b?.came === "won" ? b.win : b?.came === "lost" ? -b.bet : 0);
 
 /** call-points.ts tableOf, with whoever hasn't answered yet in it at 200: here everyone's playing from the start. */
-export function standings(calls: PointCall[]): NightRow[] {
+export function standings(calls: PointCall[], others: { id: string; name: string }[] = COMPUTERS): NightRow[] {
   const rows = tableOf(calls);
-  for (const p of [...COMPUTERS, { id: YOU, name: "You" }])
+  for (const p of [...others, { id: YOU, name: "You" }])
     if (!rows.some((r) => r.who === p.id)) rows.push({ who: p.id, name: p.name, you: p.id === YOU, bank: START, right: 0, of: 0, place: null });
   rows.sort((a, b) => b.bank! - a.bank! || b.right - a.right || Number(b.you) - Number(a.you) || a.name.localeCompare(b.name));
   const level = rows.every((r) => r.bank === rows[0].bank);
