@@ -4,7 +4,6 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExter
 import { Check, ChevronUp, X } from "lucide-react";
 import type { RedditComment } from "@/lib/server/reddit";
 import type { ThreadInUse, useRedditPick } from "../data";
-import { inkOf } from "../games";
 import { pieces, type NameCover } from "./name-cover";
 import { Avatar, usePersonColour } from "./bars";
 import { useSheetHistory } from "./sheet-history";
@@ -403,7 +402,7 @@ export function CouchPlate({ userId, name, when, fresh, children }: { userId: st
     <li data-chat-couch className={`${GRID} ${rise(fresh)}`}>
       <Stamp when={when} />
       <span className="min-w-0 rounded-[4px] bg-card px-2.5 py-1.5">
-        <span className="flex items-center gap-1.5 text-[12.5px] font-bold" style={{ color: inkOf(colour) }}>
+        <span className="flex items-center gap-1.5 text-[12.5px] font-bold" style={{ color: colour }}>
           <Avatar id={userId} name={name} size={20} />
           {name}
         </span>

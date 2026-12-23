@@ -36,7 +36,7 @@
 //     and his winner goes into the league's state; Game settings' questions are read only.
 //
 //   node scripts/lane.js dev   (or npm run dev; in another terminal)
-//   node scripts/dev-test/check-questions.js <outDir> [--width=390] [--theme=light|dark] [--keep] [--api]
+//   node scripts/dev-test/check-questions.js <outDir> [--width=390] [--keep] [--api]
 //
 // --api: the API half only. Brings new-fixture.js up and takes it down (--keep leaves it); touches zt rows only; refuses a
 // non-local database. Shares new-fixture's zt_nd_ couch with other checks: never run two at once. Prints PASS/FAIL.
@@ -62,8 +62,6 @@ const out = args.find((a) => !a.startsWith("--"));
 if (!out) throw new Error("usage: check-questions.js <outDir> [--width=390] [--keep] [--api]");
 const width = Number((args.find((a) => a.startsWith("--width=")) || "--width=390").slice(8));
 const apiOnly = args.includes("--api");
-// --theme=light: jordan's browser on Studio (dark: Night); none, as his settings say (Night by default).
-const theme = (args.find((a) => a.startsWith("--theme=")) || "").slice(8) || null;
 const PASSWORD = fixture.PASSWORD;
 
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -100,13 +98,8 @@ function check(ok, what, detail = "") {
     const errors = [];
     const browser = async () => {
       if (!b) {
-        if (theme) {
-          const t = theme === "light" ? "studio" : "night";
-          await pool.query("INSERT INTO user_settings (user_id, theme) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET theme = $2", [fx.users.jordan, t]);
-        }
         b = await open({ user: "zt_nd_jordan", pass: PASSWORD, width, height: 844 });
         closers.push(b.close);
-        if (theme) await b.page.context().addCookies([{ name: "gys_theme", value: theme === "light" ? "studio" : "night", url: BASE }]);
         b.page.on("pageerror", (e) => errors.push(e.message));
       }
       return b.page;

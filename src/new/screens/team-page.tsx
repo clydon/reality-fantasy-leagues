@@ -249,7 +249,7 @@ function TeamPageBody({ league, team, s, against: firstAgainst, pane = false }: 
           color={s.team.color}
           sub={sub}
           action={
-            // On the team's own dark field in both themes.
+            // On the team's own dark field.
             <span className="dark flex-none text-foreground">
               <FollowToggle on={f.on} disabled={!f.ready} onClick={() => void f.toggle()} label={`the ${s.team.short}`} data="team" />
             </span>

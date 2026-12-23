@@ -44,7 +44,7 @@ export const ACTION_TAGS: Record<string, string> = {
 const FOCUS = "focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-chyron-line";
 // On a white plate chyron-line is the yellow itself on Night, which vanishes: the plate's own amber.
 const FOCUS_PLATE = "focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-plate-line";
-// On the control room's inverse strip the ring is the strip's own ink: chyron-line (a deep amber on Studio) is too dark on it.
+// On the control room's inverse strip the ring is the strip's own ink.
 const FOCUS_STRIP = "focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-quiet-tag-foreground";
 const RISE: CSSProperties = { "--rise": "6px", "--dur": "160ms" } as CSSProperties;
 const rowIn = (i: number): CSSProperties => ({ "--rise": "-6px", "--dur": "160ms", animationDelay: `${Math.min(i, 3) * 25}ms` }) as CSSProperties;
@@ -156,7 +156,7 @@ export function UpNext({
 
   const control = jobs.length > 0 && (
     <div className="mb-2" data-control-room>
-      <div className="flex min-h-11 items-stretch overflow-hidden rounded-[3px] bg-quiet-tag text-quiet-tag-foreground dark:ring-1 dark:ring-inset dark:ring-input">
+      <div className="flex min-h-11 items-stretch overflow-hidden rounded-[3px] bg-quiet-tag text-quiet-tag-foreground ring-1 ring-inset ring-input">
         <button
           type="button"
           onClick={() => go(jobs[0].leagueId, jobs[0].href)}

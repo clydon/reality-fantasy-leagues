@@ -96,7 +96,7 @@ export function ShowBar({
   const field = colourField(colour, "rest");
   return (
     <header
-      // Night in both themes (step 15 part 4): it's the show's art, on its own dark plate; on Studio a dark band over the light page.
+      // The show's art, on its own dark plate.
       className={`nd-showbar dark isolate z-20 flex flex-col overflow-hidden px-2 pb-2.5 pt-[calc(8px+env(safe-area-inset-top,0px))] text-white ${
         tall ? "relative min-h-[250px] pb-4" : "sticky top-[var(--nd-top,0px)] min-h-[96px]"
       }`}

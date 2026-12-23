@@ -22,7 +22,7 @@ import { cn } from "cn";
 //
 // Direction A (DESIGN.md, Chat): flat on the ground, no box. Messages run in groups -- one author,
 // one sitting -- under the author's name and colour; your own sit on the right in the "You" fill
-// (bone on Night, ink on Studio), never chyron, so yellow keeps meaning "now". A day changing is a
+// (bone), never chyron, so yellow keeps meaning "now". A day changing is a
 // small caps divider. Everything you can do to a message is in its sheet (chat-message-row.tsx).
 export function ChatTab() {
   const lateJoin = useLateJoin();

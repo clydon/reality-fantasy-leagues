@@ -291,7 +291,7 @@ function LeagueHeader(p: LeagueProps & { gl: GlanceM; final: boolean; drafting: 
           <OptionsButton of={g.name} data-game-menu-open onClick={p.onMenu} className={`${BAR_BTN} w-11 justify-center`} />
         </span>
       </div>
-      {/* On the art, so Night in both themes (its name stood dark on the dark picture in Studio). */}
+      {/* On the art. */}
       <div className="dark relative mt-3 text-foreground">
         <GameTitleCard
           kicker={show.header ? kickerOf(show.header.show.name, show.header.seasonNumber) : ""}

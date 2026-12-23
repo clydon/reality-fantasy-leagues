@@ -184,7 +184,7 @@ export function ChatMessageRow({
               onEmojiClick={(data) => toggle(data.emoji)}
               width="100%"
               height={320}
-              theme={typeof document !== "undefined" && document.documentElement.classList.contains("dark") ? Theme.DARK : Theme.LIGHT}
+              theme={Theme.DARK}
               previewConfig={{ showPreview: false }}
               lazyLoadEmojis
             />

@@ -3,8 +3,8 @@ import { cn } from "cn";
 // The product name (PRODUCT.md, Brand Commitments): GAME SHOW with YOUR inserted on a slanted wedge,
 // so any show becomes your own game show. Every letter is outlined from Archivo at width 62, weight
 // 800 (the caption style), so the mark never waits on a font. This is the in-app version: the wedge
-// is a foreground fill with YOUR knocked out in the ground colour, like the You badge, and inverts
-// with the theme. Never chyron here: yellow on this screen belongs to its one action. The yellow
+// is a foreground fill with YOUR knocked out in the ground colour, like the You badge.
+// Never chyron here: yellow on this screen belongs to its one action. The yellow
 // wedge is for the app icon and marketing (src/app/icon1.png, src/app/apple-icon.png, public/icons/).
 export const PRODUCT_NAME = "Game Your Show";
 

@@ -20,7 +20,6 @@
 //   wizard         "A draft of Lions players": the wizard open on the draft with three computer players
 //   draft-started  after Start: the draft's own page (his own game, three computer players)
 //   hidden         hiding sports scores: the call and the called record stay; the record, ticks and how it's going wait
-//   studio         the team page in the light theme
 //   over           Bears at Lions final, 27-20: "You called it", the record moved
 //   settled        the Lions' season over: the season call's verdict
 //   couch-fan      a couch member (zt_nd alex) on his Eagles: C2's card, his season call row (when the zt_nd couch is up)
@@ -283,9 +282,6 @@ async function main() {
     const hd = await shoot("hidden", null, { full: true });
     if (hd) check(!/\d+–\d+/.test(hd.fan ?? "") && !/\d+–\d+/.test(hd.season ?? "") && /hidden/.test(hd.season ?? ""), "hidden: no record anywhere, how it's going hidden", `${hd.fan} | ${hd.season}`);
     await setting(pool, so, "hide_sports_scores", false);
-    await setting(pool, so, "theme", "studio");
-    await shoot("studio");
-    await setting(pool, so, "theme", "night");
 
     // Bears at Lions final: Lions 27-20 (a final's score is home first).
     Object.assign(bl, { state: "post", at: new Date(now - 3.5 * HR).toISOString(), score: [27, 20] });

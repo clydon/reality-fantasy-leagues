@@ -186,8 +186,8 @@ const Page = memo(function Page({ h, home, couch, hub, sure, waiting }: { h: Hub
           </div>
           <Row row={row} here={here} finished={h.finished} i={i} go={go} enter={enter} onShelf={onShelf} onThumb={onThumb} />
         </section>
-        {/* The page under the picture: the light still falls on it at night, and by day it's paper. */}
-        <div data-under className="relative bg-background dark:bg-transparent">
+        {/* The page under the picture: the light still falls on it. */}
+        <div data-under className="relative">
           <LeagueLines lines={h.leagues} waiting={waiting} />
           <Under home={home} couch={couch} hub={hub} h={h} onWho={setWho} asking={asking} />
         </div>

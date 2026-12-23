@@ -11,7 +11,7 @@
 //        [--shots=<folder> [--kinds=fantasy,pot]]
 //
 // --kept: what's there already, not played again. --shots: the first view, and each kind's card in both its forms (all of them, or
-// --kinds'), kept in .ui-atlas: they show real casts. THEME=studio for light. It makes `who` a site admin while it runs and puts them back. zt people only.
+// --kinds'), kept in .ui-atlas: they show real casts. It makes `who` a site admin while it runs and puts them back. zt people only.
 const fs = require("fs");
 const path = require("path");
 require("dotenv").config({ path: ".env.local", quiet: true });

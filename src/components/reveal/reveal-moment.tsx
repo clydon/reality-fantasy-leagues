@@ -95,8 +95,6 @@ export function RevealMoment({ through: asked }: { through: number }) {
   // stacking its lower thirds.
   const earlier = beat.kind === "win" || beat.kind === "exit" ? beats.slice(0, step).filter((b) => "ep" in b && b.ep === beat.ep) : [];
 
-  // `dark` whatever the theme: the reveal is the broadcast itself, so it always plays on Night, like
-  // the TV coming on. The rest of the app follows the viewer's choice.
   return (
     <div className="dark relative flex min-h-dvh flex-col overflow-hidden bg-background text-foreground">
       {/* The whole screen is the "next" button; links inside the beat sit above it. */}

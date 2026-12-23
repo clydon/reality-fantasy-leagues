@@ -132,7 +132,7 @@ left without them.
 **685. Next's own error page follows a light phone.** Light mode is retired everywhere we draw; the page Next shows when ours can't draw at all
 is still white on a phone set to light. [S]
 
-**686. Light mode's leftovers.** `user_settings.appearance` is read by nobody now, and the desk's Studio still has its light tokens. Drop the
+**686. Light mode's leftovers.** `user_settings.theme` is read by nobody now (the light colours went 2026-12-23). Drop the
 column in a later release than the one that stops reading it, after a backup. [S · cleanup]
 
 **687. Dev checks that stop on earlier redesigns** (found 2026-12-23, none by this round): check-new-watching.js at `[data-couch-watching]`,
@@ -1157,8 +1157,8 @@ the checks (or the screens). **The first step moved in B2** (sports-couch lane, 
 team's page (Start a game on › The next game) and reaches the gallery; it stops at the next stale step, `[data-gallery-option=length-rest]`
 (no "rest of the season" length on a one-game start). [S · checks]
 
-**244. Run the two checks settings Round 3a moved but never ran.** check-explorer-page.js's Waivers step and check-new-studio.js's
-list were moved to Manage this game in 3a (2026-11-21) but need UI Atlas on the main app, so they haven't run since. Run each once
+**244. Run the two checks settings Round 3a moved but never ran.** check-explorer-page.js's Waivers step and check-every-screen.js's
+list (check-new-studio.js until 2026-12-23) were moved to Manage this game in 3a (2026-11-21) but need UI Atlas on the main app, so they haven't run since. Run each once
 and fix what's stale. [S · checks]
 
 **224. The engine campaign's four standing failures (found 2026-11-19, on master f1488cf1 as on sports-phase0).** A 60-case
@@ -1199,7 +1199,7 @@ commit each:
 - check-new-hub (wait for `[data-stat-deck]` before reading the deck), check-new-way-in, check-new-stats, check-where-everyone,
   check-new-reveal, check-gif-reactions, check-game-page ("Close didn't shut them all"), check-group-slots (five old FAILs from
   Episode 6 on), check-desk-shows ("Show 5 more"), check-new-desk's rulebook section, check-new-listings' art race and
-  check-new-studio's reels.
+  check-every-screen's reels.
 - check-own-pace-live.js (found by step 2.6 of PLAN-sports-ready.md, failing the same before it): "the home's moves list the
   Episode 6 lineup as late" and "the reminders job would tell jordan once" (most likely since a full lineup carried in counts as
   set, 7cfb1bb5: give jordan a lineup a starter short), and its browser step's `[data-move='lineup-…']` selector (nothing renders
@@ -1602,7 +1602,7 @@ way to take back a game just made. [S · craft]
 
 **34. The optional button's edge is too faint, app-wide.** `Btn`'s optional tone (src/new/ui/parts.tsx:19) uses the faint
 `outline-input` edge (1.2–1.6:1). Move it to `outline-edge`, the Control Edge token Settings already uses, at least 44 px tall.
-A visible change everywhere, so show the user a before/after at 390 in Night and Studio first, then look at the other
+A visible change everywhere, so show the user a before/after at 390 first, then look at the other
 `outline-input` uses on controls. [S–M · craft]
 
 **122. Small UI fixes found in the cleanup.** Each is S:
@@ -3111,7 +3111,6 @@ Decide which it is: a lineup (3 of 4, the effort line's), or everyone counts wit
 **411. The team control's situations not rendered yet.**
 - Late in a season with few still in (the limit leads the line).
 - A team past eight, or a lit group past five.
-- Studio (light).
 - Describe's team question on a draft nobody shares (words that make an Outlast).
 
 The fixture's season has 13 still in for 4 of you. A pool option on new-fixture.js, or the bench's worlds, would give the rest to
@@ -4821,7 +4820,7 @@ Kept so they aren't lost. Each waits for a reason to pick it up.
 - **194.** First run's picks surviving an emailed link opened on another phone.
 - **195.** Polish lists for watch along, TV listings, streaming drops and notifications, in PLAN-new-design.md's Noticed
   (archived as history): take one when its area is next touched.
-- **196.** Studio, a light theme with personality, as its own design round. Not until someone asks for light.
+- ~~**196.** A light theme with personality.~~ The user retired light mode, 2026-12-23.
 - **197.** Desktop layouts, the desk first.
 - **199.** A schema tidy for the next migration that's going out anyway: `season_air_dates` refuses writes; drop the unread
   `cast_stats` and `user_settings.share_ratings`.

@@ -3,7 +3,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { ChevronRight, Minus, Plus, ShieldCheck } from "lucide-react";
-import { inkOf } from "../games";
 import { epName, type GameLabel } from "@/lib/game/show-words";
 import { NavLink } from "../nav";
 import { BusyBits, useAction, type ActionOpts } from "./busy";
@@ -200,8 +199,7 @@ export function GuardChip({ seenThrough, onChange, ep = "Ep", names, className =
       type="button"
       onClick={onChange}
       className={`flex h-9 w-full items-center gap-[7px] rounded-[3px] bg-good/10 px-2.5 text-left text-xs font-bold ${className}`}
-      // The good colour as text: deeper on Studio (games.ts inkOf), where the tint behind it takes it under 4.5:1.
-      style={{ color: inkOf("var(--good)") }}
+      style={{ color: "var(--good)" }}
     >
       <ShieldCheck className="size-[15px] flex-none" aria-hidden />
       <span className="flex-1">

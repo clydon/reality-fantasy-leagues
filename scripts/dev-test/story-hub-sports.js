@@ -15,14 +15,13 @@
 //   basketball    a basketball game on (Q4 2:31, three digits): the status column outside football
 //   solo          the solo hub (solo-fixture.js's zt_so_alex, on no couch: up for the run, down after), following the Eagles and
 //                 the Sixers
-//   studio        many and hidden in the light theme (Studio): studio-hub, studio-hidden
 //   one           one league (A2): alex follows only the Eagles, every game of the couch's teams still to come today, so the
 //                 card's line can say who leads the couch's teams by record
 //   follow        following a league (A3): alex follows the Eagles then the Lions, Riley the basketball league alone: search's
 //                 league row (follow-search), Follow tapped (follow-search-on), the card with no team (follow-cards), its sheet
 //                 (follow-league-alone), Unfollow there (follow-unfollowed), the football sheet (follow-league), the Lions' sheet
-//                 offering Make them your team (follow-team), made (follow-team-mine), the Eagles' sheet after (follow-team-eagles),
-//                 and the football sheet on Studio (follow-league-studio); --before shoots the first three on the old code
+//                 offering Make them your team (follow-team), made (follow-team-mine), the Eagles' sheet after (follow-team-eagles);
+//                 --before shoots the first three on the old code
 // The league cards in Your shows (A2: hub/league-cards.tsx): each world also shoots <world>-cards (scrolled to Your shows) and
 // each card alone at twice the size (<world>-cards.card-N.png); many also the card's tap (many-league, the league's page). In
 // many alex also follows the ZT Yankees (a stand-in baseball league in its off-season), and Riley and Sam join the Pick'em. The
@@ -85,7 +84,7 @@ const TEAMS = [
 
 /** A scenario's games, with ids of its own (the live route keeps a game's answer 10 s: a new world gets new games). */
 function eventsFor(name) {
-  const n = { many: 1, pick: 2, hidden: 3, recording: 4, bye: 5, none: 6, basketball: 7, solo: 8, studio: 9, one: 10, follow: 11 }[name];
+  const n = { many: 1, pick: 2, hidden: 3, recording: 4, bye: 5, none: 6, basketball: 7, solo: 8, one: 10, follow: 11 }[name];
   const id = (k) => `95${n}${k}`;
   // Following a league (A3): the football league's games later today, and a basketball game in two days for the league followed alone.
   if (name === "follow")
@@ -118,11 +117,6 @@ function eventsFor(name) {
 const ALEX = { many: [[FB, "9301"], [BB, "9401"], [FB, "9306"], [MB, "9501"]], bye: [[FB, "9301"]], basketball: [[BB, "9401"]], one: [[FB, "9301"]] };
 const OTHERS = [["riley", FB, "9304"], ["sam", FB, "9302"], ["jordan", FB, "9303"]];
 const alexIn = (w) => (ALEX[w] ?? ALEX.many).map(([l, t]) => ["alex", l, t]);
-
-async function theme(pool, user, t) {
-  await pool.query('INSERT INTO user_settings (user_id) SELECT id FROM "user" WHERE username = $1 ON CONFLICT (user_id) DO NOTHING', [user]);
-  await pool.query('UPDATE user_settings SET theme = $2 WHERE user_id = (SELECT id FROM "user" WHERE username = $1)', [user, t]);
-}
 
 async function hideScores(pool, user, on) {
   await pool.query('INSERT INTO user_settings (user_id) SELECT id FROM "user" WHERE username = $1 ON CONFLICT (user_id) DO NOTHING', [user]);
@@ -489,25 +483,11 @@ async function main() {
           sheet
         );
         await shoot("follow-team-eagles", (pg) => openTeam(pg, "ZT Eagles"), sheet);
-        await theme(pool, alex, "studio");
-        await shoot("follow-league-studio", (pg) => openCard(pg, FB), sheet);
-        await theme(pool, alex, "night");
       }
     }
     if (run("basketball") && !BEFORE) {
       await setWorld("basketball", alexIn("basketball"));
       await shoot("basketball-hub", toStrip);
-    }
-    if (run("studio") && !BEFORE) {
-      await setWorld("studio", [...alexIn("many"), ...OTHERS]);
-      await pickem(eventsFor("studio")[2].id);
-      await theme(pool, alex, "studio");
-      await shoot("studio-hub", toStrip);
-      await cardsOf("studio");
-      await hideScores(pool, alex, true);
-      await shoot("studio-hidden", toStrip);
-      await hideScores(pool, alex, false);
-      await theme(pool, alex, "night");
     }
     if (run("solo")) {
       // Someone truly on no couch: solo-fixture.js's zt_so_alex (the zt_nd people play the couch's games, and the home read puts
@@ -525,7 +505,6 @@ async function main() {
     if (soloUp) await soloFx.down(pool).catch((e) => console.log(`solo fixture not taken down: ${e.message}`));
     fs.writeFileSync(path.join(OUT, "overlaps.json"), JSON.stringify(OVERLAPS, null, 1));
     await hideScores(pool, alex, false).catch(() => {});
-    await theme(pool, alex, "night").catch(() => {});
     await espn.close();
     await appPool.end?.().catch(() => {});
     if (!has("keep")) await world.cleanup(pool);

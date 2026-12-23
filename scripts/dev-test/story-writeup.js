@@ -15,7 +15,6 @@
 //   reveal-survivor   casey replays the real Survivor 51's Ep 3 reveal (two out): In this episode must come after the vote cards.
 //   reveal-story      alex replays ZT Yacht's Ep 2 reveal (nobody out): In this episode stays first.
 //                     Each records its slides in order (index.json `<id>.beats`) and shoots the vote and recap slides.
-// `--theme=studio` draws each page in Studio (light), in the page only (appearance.tsx paint's classes; nothing saved).
 // Frames per situation, under --out: <situation>.first.jpg (the page's top), .last.jpg (scrolled to Last time), .open.jpg (the
 // write-up opened; not with --before), .episodes.jpg (survivor-watcher only), .full.jpg; each one's words in a .txt; index.json
 // with where Last time, the write-up and Your night sit on the first view (R5 of the first-view requirements); overlaps.json.
@@ -49,8 +48,6 @@ const OUT = path.resolve(opt("out", `.ui-atlas/stories/tonight-writeup/${BEFORE 
 const ZT_EP6_HEADLINE = "Cristian out 5–2, his Shot in the Dark missed";
 // A headline that disagrees with its write-up (a count the write-up doesn't have): Tonight leaves it off, the write-up shows alone.
 const WRONG_HEADLINE = "Cristian out 7–1, his Shot in the Dark missed";
-// --theme=studio: the page drawn in Studio (light) as appearance.tsx paint() draws it, in the page only, nothing saved.
-const THEME = opt("theme", null);
 const YACHT_HEADLINES = { 2: "Aesha's rules split the interior" };
 const W = Number(opt("width", 390)), H = Number(opt("height", 844));
 const ONLY = opt("only", null);
@@ -179,11 +176,6 @@ async function tonight(state, { id, who, season }) {
     await p.goto(`${process.env.BASE || "http://localhost:3000"}/show/${season}/tonight`, { waitUntil: "domcontentloaded" });
     await p.locator("[data-progress]").first().waitFor({ timeout: 90000 });
     await p.locator("[data-last-time]").first().waitFor({ timeout: 30000 });
-    if (THEME === "studio")
-      await p.evaluate(() => {
-        document.documentElement.classList.remove("dark");
-        document.documentElement.setAttribute("data-nd-theme", "studio");
-      });
     await p.waitForTimeout(2500);
     const m = await measure(p);
     console.log(`[writeup] ${id}: ${JSON.stringify(m)}`);

@@ -16,7 +16,7 @@ import { whenOf } from "./play-words";
 
 const signed = (y: number) => (y > 0 ? `+${y}` : y < 0 ? `−${-y}` : "0");
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-/** A yard count's colour: on the ground, and on a white plate (the deeper teal and red Studio uses, readable on white). */
+/** A yard count's colour: on the ground, and on a white plate (a deeper teal and red, readable on white). */
 const tone = (y: number, plate: boolean) => (y > 0 ? (plate ? "text-[#0b7568]" : "text-good") : y < 0 ? (plate ? "text-[#c02a34]" : "text-live") : plate ? "text-plate-muted" : "text-muted-foreground");
 
 /** A kick's arc and a field goal's posts, drawn in lucide's stroke so they sit with its icons. */
