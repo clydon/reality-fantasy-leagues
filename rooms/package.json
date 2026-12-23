@@ -1,0 +1,14 @@
+{
+  "name": "gys-rooms",
+  "private": true,
+  "description": "The party's rooms: a Cloudflare Worker and one Durable Object a room (docs/PLAN-guests.md, \"How it runs\"). On its own: the app's build and install never read this folder.",
+  "scripts": {
+    "dev": "wrangler dev --port 8787",
+    "types": "tsc -p ."
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261217.1",
+    "typescript": "7.1.2",
+    "wrangler": "4.177.0"
+  }
+}
