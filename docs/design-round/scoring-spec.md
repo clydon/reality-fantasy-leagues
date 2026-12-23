@@ -1,7 +1,7 @@
 # Scoring: one page, everywhere (the page spec)
 
-> **Status (2026-12-23): Drawn three ways in a lab, waiting for the user's pick. Nothing is built for real.** The brief: the user's words of 2:33 PM, and their four of about 3:20 (below). BACKLOG 830 to 836.
-> The story: https://claude.ai/artifact/Dsyyc6U1qtLSjDgPY19Mug. To tap through: https://claude.ai/artifact/MgBEGvchu5mGE6bBwBA2tm. **Recommended: By worth**, with Your episode's receipt behind See why.
+> **Status (2026-12-23, evening): Picked, not built yet.** The user: "Scoring I pick Big Numbers." Release 1 of "The build, in order" is next, as "Big numbers, as it's built" says. The brief: the user's words of 2:33 PM, and their four of about 3:20 (below). BACKLOG 830 to 836.
+> The story: https://claude.ai/artifact/Dsyyc6U1qtLSjDgPY19Mug. To tap through: https://claude.ai/artifact/MgBEGvchu5mGE6bBwBA2tm. The recommendation was By worth; the user picked Big numbers, so that's what's built.
 > The lab: `src/new/dev/scoring-lab/` (`/home/scoring-lab`), or with no server `scripts/dev-test/scoring-lab-world.js`, then `scoring-lab-static.js [--try]` and `scoring-lab-shots.js`. Today's screens: `scoring-before-shots.js`.
 
 ## The page's one job
@@ -109,7 +109,38 @@ They answer the same spec and differ in **what the page is organised by**, and i
 
 - The page while it loads: the build's (a list waits as wordless bars, never a guess).
 
-## The build, in order (once a way is picked; the smallest useful release first)
+## Big numbers, as it's built (the user's pick, 2026-12-23)
+
+The front page's look: a bar for each thing, the number on its slanted plate, best at the top, what costs you under it. Draw it from the lab's `board.tsx`, `receipt.tsx`, `parts.tsx` and `scoring.css`.
+
+**Kept from the round:** See why with the receipt behind it (`receipt.tsx`, by person, earlier episodes a tap on) · a bar opens where it is, no sheet · the large plus and minus · sentence case · every bar one length · "Pick another set", Reset, Clear all, Save with a name,
+No negative points. **Assumed, told to the user and not objected to:** a saved set is its maker's to change and anybody's on the couch to use; a game keeps the points it has; what a set has never seen scores what it was made from.
+
+**The long list** (the readers' one complaint left: 14 bars that pay, 7 that cost, on Survivor). It stays bars, never grouped into By worth again:
+- **The top is worth the most and is all most people read.** Everything worth 1 or more shows, the smallest fold together: never some of what's worth the same.
+- **A fold says what's in it:** "4 more, worth +½" over the first names in it ("Voted with the majority, Went on a journey…"), so nobody opens it to find out. The same for what costs: the big ones, then "5 more, −½ each".
+- **The eye gets steps.** Bars of one worth sit 3 px apart, and 10 px where the number changes. Same bars, no headings.
+- **Within one worth, what happens most comes first** (how often it's happened this season as far as the reader's watched; before one starts, the show's own order), so the line somebody came for is the higher one.
+- **Yours are findable:** where one of yours did it in the last episode you've watched, their small face sits at the bar's right end, ringed in white. At most two, and "+1".
+- Measure: at 390 on Survivor, the first view holds every bar worth 2 or more and the start of the 1s, and the page is under two screens before any fold is opened.
+
+## Release 1, "See it", in detail
+
+**What it is:** Scoring, for everybody in a game scored by moments, changing nothing. **Not in it:** plus and minus, Pick another set, Reset, Undo, Save, Ask, Add your own, sports, games with no moments. Whoever runs the game keeps today's way to change points
+(This season's rules, `backstage/rules`) as one plain row, "Change the points", until release 2 takes it over. Never a control that does nothing.
+- **Where it opens:** the game page's header button and its picture row (`show/league-page.tsx:290`, `:309`, drill `league-rules`), the ⋯'s How it plays (`game-page.tsx:836`, `:860`, drill `rules`) and How it works (`how-it-works.tsx`, What scores).
+  The header button becomes How to play, with one row to Scoring; its list goes. How it works is a show's with no game: its list stays there, as bars, and is headed Scoring. A tap on your episode's points in a game opens Scoring on See why.
+- **The list:** `GET /api/leagues/[leagueId]/points` already gives each moment and its points here, at the reader's mark (`pointGroups`).
+- **Who's done each, and the receipt:** the same route's `view` (`GhostLogic.viewFor` at the reader's mark) has every episode's `scoringEvents` as this game has them, a couch's own changes in, and secret roles held back by the engine's own guard. Read it there, never from
+  the season's results, which know neither the game's changes nor the reader's mark. A moment whose results hide a role is left out of who's done it exactly where the stats leave it out.
+- **The receipt has to add up to the engine's number.** `ActiveRosterLogic.episodeScore(state, ep, playerId)` gives the total, each person's line, the captain and the episode's multiplier; `scoredEvents` each moment's points. A captain's double, a double night, a late joiner's factor, a hit counted once,
+  the top scorer's twist, best ball's uncounted people and a group slot all change a line, so each says why ("Captain, ×2", "Double points tonight", "Not counted: your best 3 are"). A unit test holds the lines' sum to `episodeScore().total` over every kind of game in the fixtures. If a line can't be
+  explained, show that person's total alone, never lines that don't add up.
+- **States:** nothing played yet ("It starts Friday, January 8"), somebody watching who isn't playing (no See why), a knocked-out player, a season nobody's drafted, own pace (the reader's own mark), a reader further behind than the game, a season over, and a list still loading (bars with no words).
+- **Checks:** a new `check-scoring-page.js` on new-fixture's couch (what each person sees at their own mark: sam is at 3, the others at 5), the receipt against the standings, 390 and 320, no request failed; `check-explorer-page.js:415` and `gameplay-bench` read "What scores"; docs/UI-REVIEW-MAP.md for what else draws rules.
+  It scores nothing differently, so no golden, blind or rehearsal.
+
+## The build, in order (the smallest useful release first)
 
 Each is a release of its own, and leaves nothing half there: the old screen it replaces goes in the same one.
 

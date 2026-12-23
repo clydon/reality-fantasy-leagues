@@ -4630,7 +4630,7 @@ with no bot run gets them from the clock's own look, twelve hours after it airs.
 
 **830. The screens with no design pass since Prime Time.** Twenty-two, by how often somebody meets them: PERSONA-PASS.md, "What it missed". The Scoring page takes 2's points, 20 and 22. [L, one screen at a time · design]
 
-**831. Build the picked Scoring page.** After the user picks (scoring-spec.md): one component where six draw the list today (show/how-it-works.tsx, league-sheets.tsx, backstage/rules.tsx, show/scoring.tsx, gallery-bold/moment-points.tsx,
+**831. Build the picked Scoring page: Big numbers** (the user, 2026-12-23; scoring-spec.md, "Big numbers, as it's built" and "Release 1"): one component where six draw the list today (show/how-it-works.tsx, league-sheets.tsx, backstage/rules.tsx, show/scoring.tsx, gallery-bold/moment-points.tsx,
 show/make-game.tsx) and one Add your own where there are three; the old names gone; "Rules" becomes How to play, with one row to Scoring. In six releases, the first one read only: scoring-spec.md, "The build, in order". [L · create + show]
 
 **832. Points saved with a name.** A new table of the couch's: its maker, its show, what it was made from, its numbers and its own moments. A game keeps a copy of the numbers. Needs a migration, and the route for picking one in Start a game. With 831. [M · engine + create]
@@ -4644,8 +4644,6 @@ show/make-game.tsx) and one Add your own where there are three; the old names go
 **836. Points by position, and a bonus at 100 yards.** Fantasy players expect both; the engine has neither, and the exact table has room. [M · sports engine]
 
 ## Waiting on you
-
-**831 first: which way to draw Scoring** (2026-12-23). By worth (recommended), Your episode, or Big numbers. The story: https://claude.ai/artifact/Dsyyc6U1qtLSjDgPY19Mug. Also yours to overturn: whose a saved set of points is, and that a game never moves when one changes.
 
 **276. Casual first Round 2's questions** (2026-11-27; the stories hold the detail). **Answered 2026-11-29** (the user: "yes to all
 except big brother"; decisions.md): 1-4 yes, 5 no (Big Brother's rulebook review first), 6 as the Round 1 specs drew them.
