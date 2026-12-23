@@ -4,7 +4,7 @@
 //
 //   BASE=http://localhost:3033 node --env-file=.env.local scripts/dev-test/check-small-doors.js [--only=gone,password] [--shots=<folder>]
 //
-// Against a dev server or a built release (scripts/server/try-release.sh, with BASE its address) on a local database. The person is zt_door, made and
+// Against a dev server or a built release (scripts/server/try-release.sh, with BASE its address and SIGN_IN_RETRY=1) on a local database. The person is zt_door, made and
 // taken away here; nothing's mailed (example.invalid, and no key locally). Exits 1 if anything's wrong.
 const fs = require("fs");
 const path = require("path");
@@ -39,7 +39,14 @@ async function person() {
   if (!r.ok) throw new Error(`zt_door wasn't made: ${r.status}`);
   await pool.query(`UPDATE "user" SET approved = true WHERE username = 'zt_door'`);
 }
+/** A built release lets three links a minute be asked for, and this walk asks for more. */
+let asked = 0;
+const slowly = async () => {
+  await new Promise((r) => setTimeout(r, Math.max(0, asked + (process.env.SIGN_IN_RETRY ? 21_000 : 0) - Date.now())));
+  asked = Date.now();
+};
 async function token() {
+  await slowly();
   await post("/api/auth/request-password-reset", { email: EMAIL, redirectTo: "/reset-password" });
   const { rows } = await pool.query(`SELECT identifier FROM verification WHERE identifier LIKE 'reset-password:%' AND value = (SELECT id FROM "user" WHERE username = 'zt_door') ORDER BY "createdAt" DESC LIMIT 1`);
   return rows[0].identifier.split(":")[1];
@@ -142,6 +149,7 @@ async function password() {
     ok(new URL(page.url()).pathname === "/signin", "the old page for asking is sign-in's sheet");
     await shot(page, "forgot");
     await page.locator("#reset-email").fill(EMAIL);
+    await slowly();
     await page.locator("[data-send-link]").click();
     await page.locator("[data-reset-sent]").waitFor();
     // Too old: an hour and a minute.
@@ -153,6 +161,7 @@ async function password() {
     await page.waitForTimeout(300);
     ok((await again.innerText()).includes(EMAIL), "too old: another, to the same address, in one tap", await again.innerText());
     await shot(page, "password-old");
+    await slowly();
     await again.click();
     await page.locator("[data-reset-sent]").waitFor();
     ok(true, "and it's sent");
