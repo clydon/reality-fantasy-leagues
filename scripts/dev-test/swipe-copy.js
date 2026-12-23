@@ -48,7 +48,9 @@ const say = (ok, what, more) => {
         await b.quiet(800, 20000);
         const get = async (p) => (await page.context().request.get(BASE + p)).json();
         const home = await get("/api/me/home");
-        for (const [k, s] of home.shows.slice(0, Number(arg("shows", "4"))).entries()) {
+        // (A sport has tabs of its own.)
+        const tv = (await q("SELECT ss.id FROM show_seasons ss JOIN shows s ON s.id = ss.show_id WHERE s.kind <> 'sport'")).map((r) => r.id);
+        for (const [k, s] of home.shows.filter((x) => tv.includes(x.seasonId ?? x.id)).slice(0, Number(arg("shows", "4"))).entries()) {
           const id = s.seasonId ?? s.id;
           const eps = (await get(`/api/seasons/${id}/episodes?couch=${couch}`)).episodes ?? [];
           const T = `person ${w}, ${height}, show ${k + 1}`;
@@ -71,7 +73,7 @@ const say = (ok, what, more) => {
           const shot = (n) => page.screenshot({ path: path.join(SHOTS, `p${w}-${height}-${k + 1}-${n}.png`) });
           const n0 = await on();
           // As it opens: your last one, or the first when you've seen none.
-          const mark = (await page.locator("[data-not-seen]").count()) ? 0 : n0;
+          const mark = (await page.locator(`[data-page="${n0 - 1}"] [data-not-seen]`).count()) ? 0 : n0;
           say((await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 1, `${T}: opens on ${n0} of ${last} (seen up to ${mark}), no wider than the phone`);
           for (const [way, x0, x1] of [["next", 330, 130], ["before", 60, 260]]) {
             await f.drag([x0, y], [x1, y], { ms: 350, keep: true });
@@ -147,8 +149,9 @@ const say = (ok, what, more) => {
             say((await on()) === last - 5, `${T}: five swipes, five episodes`, { on: await on(), last });
           }
           await page.goBack();
-          await page.waitForURL(/\/tonight/, { timeout: 15000 }).catch(() => {});
-          say(/\/tonight/.test(page.url()), `${T}: the browser's own Back leaves the tab, for Tonight`, new URL(page.url()).pathname.replace(/[0-9a-f-]{36}/, "#"));
+          await page.waitForURL((u) => !/episodes/.test(u.pathname), { timeout: 15000 }).catch(() => {});
+          // (The tab bar takes the tab's place in the history, so what's behind it is Home.)
+          say(/^\/home/.test(new URL(page.url()).pathname), `${T}: the browser's own Back leaves the show, for Home`, new URL(page.url()).pathname.replace(/[0-9a-f-]{36}/, "#"));
         }
         const real = b.errors.filter((e) => !/blocked by CORS policy|net::ERR_FAILED https:\/\/image\.tmdb\.org/.test(e));
         say(!real.length, `person ${w}, ${height}: no error`, real.slice(0, 3));
