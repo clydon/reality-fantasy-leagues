@@ -3,7 +3,7 @@
 // kept 3 days (nobody comes back to a game much past that); now and then the older rows go.
 import { HttpError, pool } from "@/lib/server/db";
 import { once } from "@/lib/server/request-once";
-import { behindAt, ownMoment, seenAt, waitsBefore, type BehindRow, type Waits } from "@/lib/sports/moment-table";
+import { behindAt, ownMoment, seenAt, waitsAlone, waitsBefore, type BehindRow, type Waits } from "@/lib/sports/moment-table";
 import { morningAfter } from "@/lib/sports/morning-after";
 
 export interface PlaceRow {
@@ -151,15 +151,22 @@ export async function momentsOn(userId: string, events: string[], now = Date.now
   return out;
 }
 
+/** Where a season waits for someone behind live on its games: the mark its picks wait at, and the episodes that are one of those games alone. */
+export interface SeasonWaits {
+  before: number;
+  alone: number[];
+}
+
 /**
  * Each season of someone's with a game they're behind live on, on their own clock or watching it as if live, and the mark its picks wait
  * at (moment-table.ts waitsBefore): a game over live told its page, its sheets and its row how it ended to someone at its 2nd quarter.
  * A game shown isn't one of them. One read a request, both tables by their person's key: nothing for anyone with no clock kept.
  */
-export function behindSeasons(userId: string, now = Date.now()): Promise<Map<string, number>> {
+export function behindSeasons(userId: string, now = Date.now()): Promise<Map<string, SeasonWaits>> {
   return once(`behind-seasons:${userId}`, async () => {
     const { rows } = await pool.query(
-      `SELECT e.season_id, e.episode, k.place, k.clock, k.taped, COALESCE(f.starts_at, e.starts_at) AS starts_at, CASE WHEN f.final THEN f.final_at END AS final_at
+      `SELECT e.season_id, e.episode, k.place, k.clock, k.taped, COALESCE(f.starts_at, e.starts_at) AS starts_at, CASE WHEN f.final THEN f.final_at END AS final_at,
+              NOT EXISTS (SELECT 1 FROM season_events o WHERE o.season_id = e.season_id AND o.episode = e.episode AND o.event_id <> e.event_id) AS alone
          FROM (SELECT COALESCE(p.game_id, r.game_id) AS game_id, COALESCE(p.league, r.league) AS league, p.place, p.clock, r.game_id IS NOT NULL AS taped
                  FROM (SELECT * FROM sports_places WHERE user_id = $1 AND updated_at > now() - interval '${KEEP}') p
                  FULL JOIN (SELECT * FROM sports_recordings WHERE user_id = $1) r ON r.game_id = p.game_id) k
@@ -171,9 +178,9 @@ export function behindSeasons(userId: string, now = Date.now()): Promise<Map<str
     const time = (x: unknown) => (x ? new Date(x as string).getTime() : null);
     const seasons = new Map<string, BehindRow[]>();
     for (const r of rows) {
-      const row: BehindRow = { episode: Number(r.episode), clock: clockOf(r.clock) as BehindRow["clock"], place: placeOf(r.place), taped: !!r.taped, startsAt: time(r.starts_at), finalAt: time(r.final_at) };
+      const row: BehindRow = { episode: Number(r.episode), alone: !!r.alone, clock: clockOf(r.clock) as BehindRow["clock"], place: placeOf(r.place), taped: !!r.taped, startsAt: time(r.starts_at), finalAt: time(r.final_at) };
       seasons.set(r.season_id, [...(seasons.get(r.season_id) ?? []), row]);
     }
-    return new Map([...seasons].flatMap(([id, list]) => ((m) => (m === null ? [] : [[id, m] as const]))(waitsBefore(list, now))));
+    return new Map([...seasons].flatMap(([id, list]) => ((m) => (m === null ? [] : [[id, { before: m, alone: waitsAlone(list, now) }] as const]))(waitsBefore(list, now))));
   });
 }

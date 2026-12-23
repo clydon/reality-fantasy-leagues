@@ -192,6 +192,15 @@ test("a season's picks wait at the week before the first game you're behind on; 
   assert.equal(waitsBefore([], now), null);
 });
 
+test("a season's episode that's the one game you're behind on waits whole: a draft on it, never a week of several", () => {
+  const { waitsAlone } = jiti("../src/lib/sports/moment-table.ts");
+  const MIN = 60_000;
+  const now = Date.parse("2026-12-20T20:00:00Z");
+  const row = (o) => ({ episode: 5, alone: true, clock: { mode: "synced", at: now - 90 * MIN, wall: now, running: true }, place: null, taped: false, startsAt: now - 200 * MIN, finalAt: now - 10 * MIN, ...o });
+  assert.deepEqual(waitsAlone([row({}), row({ episode: 7, alone: false })], now), [5]);
+  assert.deepEqual(waitsAlone([row({ clock: { mode: "live" } }), row({ startsAt: now + MIN })], now), []);
+});
+
 test("walked off with the clock running, you're where you left it, not where the clock ran on to by itself (lane 6 parts 64 and 65)", () => {
   const { behindAt, seenAt, waitsBefore } = jiti("../src/lib/sports/moment-table.ts");
   const MIN = 60_000;
