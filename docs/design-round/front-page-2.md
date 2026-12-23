@@ -73,3 +73,17 @@ than one extra at a time are left out. The page says **more than 5,000, and of S
 
 Friends, their words and the Reddit lines are made up and the page says so. Survivor 49's results stop at Episode 4 unless somebody taps on. What signing up
 does is the site's own setting (`data-signups`), in each of its three. No people from two shows are put in one picture.
+
+## C, as it goes live (2026-12-23)
+
+The user's yes: "yes, put front page C live after release 5". What they asked for on the way, and where it went:
+
+- **"highlight how we automatically score moments ... And the ability to add your own moment":** "Every moment scores itself" (`src/front2/yours/scores.js`): seven of them,
+  each by its own rulebook's points (`tests/front-scores.test.js`), then a place for one of your own, always on a show and never on a game, where nobody'd look it up.
+- **"remove the hint button I crossed out":** no "Next" chip anywhere. The strip at the top says there's more.
+- **"Make that a button with a shuffle icon ... use some more examples":** eighteen ideas (`ideas.js`), each a game the app makes today, checked by its own validator
+  (`tests/front-ideas.test.js`); never two of a kind in a row, none again till all are seen; each on its own show.
+- **"I want more popular shows shown first":** `turn` in the list: Big Brother, The Amazing Race, Survivor, Dancing with the Stars, The Challenge, with the sport in season
+  second. They lead the first screen, the shelf, the wall, the scoring, the ideas and most of the later parts.
+- **Nobody's face is under the words** on a phone: where a part's words end is measured, and its people stand under that (`under()` in main.js).
+- **What's there before any code runs is the whole sentence,** "Turn any show into a game", in lettering as narrow as ours; the first show comes in over it.

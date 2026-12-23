@@ -18,8 +18,8 @@ const args = process.argv.slice(2);
 const arg = (k, d) => (args.find((a) => a.startsWith(`--${k}=`)) ?? `--${k}=${d}`).slice(k.length + 3);
 const FILE = arg("file", path.join(ROOT, "src", "front2", "shows.json"));
 
-/** The ones that are always early on the first screen, whatever's on: third and fourth. */
-const TURN = { survivor: 3, challenge: 4 };
+/** The ones that are always first, whatever's on (the user, 2026-12-23: "more popular shows shown first"): on the first screen, the shelf and the wall. */
+const TURN = { bigbrother: 1, amazingrace: 2, survivor: 3, dwts: 4, challenge: 5 };
 /** Cut out of a picture with people in it who've left the show since: its poster does instead. */
 const STALE = new Set(["topchef", "bachelor"]);
 /** key: [TVmaze's number, kind, name if it's said otherwise here] */
@@ -122,7 +122,7 @@ async function rule() {
     const words = w && Object.fromEntries(["lines", "who", "one", "ask", "gone", "score", "say", "chat"].map((k) => [k, w[k]]));
     shows.push({
       key, name: called ?? w?.name ?? t.name, kind, ...(first ? { front: first } : {}), ...(TURN[key] ? { turn: TURN[key] } : {}), seasons,
-      art: { poster: a(`${key}.small.webp`), ...(has ? { near: a(`${key}.near.s.webp`), nearWide: a(`${key}.near.webp`), far: a(`${key}.far.webp`), wide: a(`${key}.wide.webp`), size: [has.w, has.h], at: has.near, over: { severance: -0.17, survivor: 0.02, bakeoff: 0.1, taskmaster: -0.02, pitt: -0.1, hellskitchen: 0 }[key] ?? 0 } : { big: a(`${key}.big.webp`) }) },
+      art: { poster: a(`${key}.small.webp`), ...(has ? { scene: a(`${key}.scene.webp`), near: a(`${key}.near.s.webp`), nearWide: a(`${key}.near.webp`), far: a(`${key}.far.webp`), wide: a(`${key}.wide.webp`), size: [has.w, has.h], at: has.near, over: { severance: -0.17, survivor: 0.02, bakeoff: 0.1, taskmaster: -0.02, pitt: -0.1, hellskitchen: 0 }[key] ?? 0 } : { big: a(`${key}.big.webp`) }) },
       look: w ? { c: w.colour, deep: w.deep, glow: w.glow } : looks[key],
       ...words,
 

@@ -19,7 +19,11 @@ const of = (key, words) => BOOKS[key].find((r) => r[1] === words)?.[0];
 
 const book = (show, rulebook) => Object.fromEntries(pageCtx({ show, season: 9, rulebook }).moments.map((x) => [x.label, typeof x.defaultPoints === "object" ? x.defaultPoints.exclusive : x.defaultPoints]));
 
-test("Survivor's and Below Deck's are the app's own", () => {
+test("Survivor's, Below Deck's, The Challenge's and The Amazing Race's are the app's own", () => {
+  const C = book("The Challenge", "challenge");
+  for (const [words, label] of [["Wins an elimination", "Won the Elimination"], ["Wins the daily", "Won the Daily challenge"], ["Nominated, and survives", "Nominated for elimination and survived"], ["Sent home", "Eliminated"]]) assert.equal(of("challenge", words), C[label], words);
+  const A = book("The Amazing Race", "amazingRace");
+  for (const [words, label] of [["First to the mat", "First in the Pit Stop"], ["Wins the Roadblock", "Won the Roadblock"], ["Plays a U-Turn", "Played a U-Turn"], ["Last to the mat", "Last in the Pit Stop"]]) assert.equal(of("amazingrace", words), A[label], words);
   const S = book("Survivor", "survivor");
   for (const [words, label] of [["Wins immunity", "Won the Immunity challenge"], ["Gets an idol", "Got an idol or advantage"], ["Survives the vote", "Received votes at Tribal Council and survived"], ["Voted out", "Voted out"]]) assert.equal(of("survivor", words), S[label], words);
   const B = book("Below Deck", "belowDeck");
@@ -27,7 +31,7 @@ test("Survivor's and Below Deck's are the app's own", () => {
 });
 
 test("football's are its own defaults", () => {
-  for (const [words, k] of [["A touchdown", "RTD"], ["A field goal from 50", "FGM50"], ["An interception", "DSTINT"], ["Throws one away", "INT"]]) assert.equal(of("nfl", words), FOOTBALL[k], words);
+  for (const [words, k] of [["A touchdown", "RTD"], ["A field goal from 50", "FGM50"], ["Picks off a pass", "DSTINT"], ["Loses a fumble", "FUML"]]) assert.equal(of("nfl", words), FOOTBALL[k], words);
 });
 
 test("the researched ones stand on the ladder: a rung, and more for what's rare", () => {
@@ -35,6 +39,8 @@ test("the researched ones stand on the ladder: a rung, and more for what's rare"
   const rare = Object.fromEntries([...LADDER.matchAll(/\{ id: '(\w+)', bump: ([\d.]+)/g)].map((x) => [x[1], Number(x[2])]));
   // As each season's research put it (the library's season.json, December 2026).
   const SAID = {
+    bigbrother: { "Head of Household": ["wonAlone"], "Wins the veto": ["earned"], "Put on the block": ["slip"], Evicted: ["out"] },
+    dwts: { "A perfect score": ["earned", "someEpisodes"], "Top of the board": ["earned"], "A standing ovation": ["edge"], "Misses a step": ["slip"] },
     bakeoff: { "Star Baker": ["wonAlone"], "A Hollywood handshake": ["earned", "someEpisodes"], "Wins the technical": ["earned"], "A soggy bottom": ["slip"] },
     dragrace: { "Wins the lip sync": ["wonAlone"], "Wins the mini challenge": ["earned", "someEpisodes"], "A reveal on the runway": ["along"], "The wig comes off": ["slip"] },
     pitt: { "Spots what nobody else did": ["earned", "someEpisodes"], "Saves a patient": ["earned"], "Stands up to the boss": ["edge"], "Makes a mistake": ["lost"] },

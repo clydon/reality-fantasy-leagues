@@ -1,5 +1,7 @@
 @font-face { font-family: Archivo; src: url(a/archivo.woff2) format("woff2"); font-weight: 400 900; font-stretch: 62% 100%; font-display: swap; }
 @font-face { font-family: Archivo; src: url(a/archivo-italic.woff2) format("woff2"); font-weight: 800 900; font-stretch: 62% 125%; font-style: italic; font-display: swap; }
+/* Till our own lettering's here: the phone's, as narrow, so nothing runs off the edge or jumps when it comes. */
+@font-face { font-family: Soon; src: local("Roboto Bold"), local("Roboto-Bold"), local("HelveticaNeue-Bold"), local("Arial Bold"), local("Arial-BoldMT"), local("Arial"); size-adjust: 72%; ascent-override: 120%; descent-override: 30%; line-gap-override: 0%; }
 :root {
   --ground: #0b0e15; --panel: #131824; --plate: #1e2534; --lift: #222a3b; --line: #2c3448; --text: #f3f6fb; --muted: #aab3c6;
   --go: #ffc531; --ink: #121018; --live: #ff4d5e; --good: #3fd69b;
@@ -17,7 +19,7 @@ ul, ol { list-style: none; padding: 0; }
 ::selection { background: var(--go); color: var(--ink); }
 :focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 /* A name, a heading: condensed caps. A number: its italic. */
-.cap { font-weight: 900; font-stretch: 62%; font-variation-settings: "wdth" 62; text-transform: uppercase; line-height: .84; letter-spacing: -.005em; }
+.cap { font-family: Archivo, Soon, sans-serif; font-weight: 900; font-stretch: 62%; font-variation-settings: "wdth" 62; text-transform: uppercase; line-height: .84; letter-spacing: -.005em; }
 .num { font-style: italic; font-weight: 900; font-stretch: 62%; font-variation-settings: "wdth" 62; font-feature-settings: "tnum"; line-height: .9; }
 .wide { font-style: italic; font-weight: 900; font-stretch: 125%; font-variation-settings: "wdth" 125; font-feature-settings: "tnum"; letter-spacing: -.03em; line-height: .86; }
 .k-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

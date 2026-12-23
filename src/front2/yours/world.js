@@ -22,7 +22,7 @@ export function world(s) {
   const a = s.art ?? {};
   const far = wide ? a.wide : a.far;
   const near = wide ? (a.nearWide ?? a.near) : a.near;
-  const el = make(`<div class="world" style="--c:${s.c};--deep:${s.deep};--glow:${s.glow}">
+  const el = make(`<div class="world${s.scene ? " scene" : ""}" style="--c:${s.c};--deep:${s.deep};--glow:${s.glow}">
     ${far ? `<img class="w-far" src="${far}" alt="">` : `<div class="w-far w-beams"></div>`}
     <div class="w-light"></div>
     <div class="w-name cap"><span class="turn">Turn</span><em class="when"></em>${s.lines.map(() => `<span class="big"></span>`).join("")}</div>
@@ -44,6 +44,7 @@ export function set(el, s) {
     y += size * 0.83;
   });
   const near = $(".w-near", el);
+  el.stands = null;
   if (!near) return;
   near.classList.toggle("short", !!s.art?.near && !wide);
   const top = y - (s.lines.length > 1 ? 34 : 26);
@@ -66,6 +67,7 @@ export function set(el, s) {
   const h = Math.min(H() - top, (view.w * (shape > 1.6 ? 1.95 : 1.5)) / shape, shape > 1.6 ? (H() * 0.7 - top) * 1.04 : 1e4);
   const down = Math.max(0, H() * 0.7 - top - h);
   near.classList.toggle("short", top + down + h < H() * 0.94);
+  if (s.art?.near) el.stands = { top: top + down, h };
   Object.assign(near.style, { height: `${h}px`, top: `${top + down}px`, left: `${view.w * (0.5 + (s.art.over ?? 0)) - (h * shape) / 2}px` });
 }
 
@@ -85,7 +87,7 @@ export function pose(el, p, come = 1) {
   fade(foot, q.foot);
 }
 
-/** `stops`: [{ id, show, pose(p), at() }], where `at()` is the y it comes in at. `told(i)`: another one has the screen. */
+/** `stops`: [{ id, show, pose(p, screens, stands), at() }], where `at()` is the y it comes in at, and `stands` is where its people do on a phone. `told(i)`: another one has the screen. */
 export function stage(stops, told) {
   let marks = [];
   const up = new Map();
@@ -124,13 +126,13 @@ export function stage(stops, told) {
     }
     const on = mount(j);
     on.style.display = "";
-    pose(stops[j].world ? on.lastElementChild : on, stops[j].pose(p, (y - marks[j]) / vh), w);
+    pose(stops[j].world ? on.lastElementChild : on, stops[j].pose(p, (y - marks[j]) / vh, on.stands), w);
     if (w < 1) {
       const under = mount(j - 1);
       under.style.display = "";
       // (A quick flick goes past the last of its own coming in.)
       if (under.style.clipPath) under.style.clipPath = "";
-      pose(stops[j - 1].world ? under.lastElementChild : under, stops[j - 1].pose(1, (y - marks[j - 1]) / vh));
+      pose(stops[j - 1].world ? under.lastElementChild : under, stops[j - 1].pose(1, (y - marks[j - 1]) / vh, under.stands));
       const x = mix(130, 0, w);
       on.style.clipPath = `polygon(${x}% 0, 130% 0, 130% 100%, ${x - 30}% 100%)`;
     } else if (on.style.clipPath) on.style.clipPath = "";
@@ -154,6 +156,20 @@ export function stage(stops, told) {
     away(k);
     (window.requestIdleCallback ?? ((f) => setTimeout(f, 60)))(ahead, { timeout: 900 });
   }
+  /** One stop's another show from now on; looked at, that comes in over it. */
+  function swap(id, s) {
+    const i = stops.findIndex((x) => x.id === id);
+    if (i < 0) return;
+    stops[i].show = s;
+    const old = up.get(i);
+    if (i !== now || !old || old.of === s) return;
+    up.delete(i);
+    const el = mount(i);
+    if (!reduce) el.classList.add("coming");
+    setTimeout(() => (old.remove(), el.classList.remove("coming")), reduce ? 0 : 620);
+    now = -1;
+    draw(scrollY);
+  }
   /** Every world made again: somebody's named their own show. The one on the screen goes over what was there. */
   function again() {
     const old = [...worlds.children];
@@ -171,5 +187,5 @@ export function stage(stops, told) {
   }
   /** Where each comes in over the last. */
   const wipes = () => spans.slice(1);
-  return { draw, ahead, measure, again, wipes, resize: () => up.forEach((el, i) => stops[i].world || set(el, stops[i].show)) };
+  return { draw, ahead, measure, again, swap, wipes, resize: () => up.forEach((el, i) => stops[i].world || set(el, stops[i].show)) };
 }

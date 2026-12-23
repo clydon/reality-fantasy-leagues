@@ -1,11 +1,12 @@
 <title>Yours</title>
 <link rel="preload" href="a/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <style>/*css*/</style>
-<noscript><style>.y-part{height:auto!important}.pin{height:auto;position:static}.y-say,.y-kinds>div,.y-diy,.y-count,.y-whole{position:static!important;padding:30px 16px 0}.y-bar,.y-strips,.y-day,.y-clock,.s-card,.s-line,.y-rows,.c-rail,.q-box,.g-scene{display:none}</style></noscript>
+<noscript><style>.y-part>.pin{content-visibility:visible!important}.y-part{height:auto!important}.pin{height:auto;position:static}.y-say,.y-kinds>div,.y-diy,.y-count,.y-whole{position:static!important;padding:30px 16px 0}.y-bar,.y-strips,.y-day,.y-clock,.s-card,.s-line,.y-rows,.c-rail,.q-box,.g-scene{display:none}</style></noscript>
 {{top}}
 <main id="page">
   <h1 class="k-sr">Turn any show into a game</h1>
-  <div class="worlds" aria-hidden="true"></div>
+  <!-- What's there before any code runs is the whole sentence; the first show comes in over it. -->
+  <div class="worlds" aria-hidden="true"><div class="heroes"><div class="world y-any"><div class="w-name cap"><span class="turn">Turn</span><span class="big">Any</span><span class="big">show</span></div></div></div></div>
 
   <section class="y-hero" id="hero">
     <p class="cap y-into" aria-hidden="true">into a game.</p>
@@ -78,10 +79,10 @@
         <div class="s-art"><b class="s-name cap"></b></div>
         <div class="s-body">
           <p class="s-how"></p>
-          <p class="s-row"><span class="s-who"></span><b class="s-first">Ready to play</b></p>
+          <p class="s-row"><span class="s-who"></span><b class="s-first"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7" /></svg>Ready to play</b></p>
         </div>
       </div>
-      <div class="y-more"><button type="button" class="k-alt k-press" data-again>Try another idea</button></div>
+      <div class="y-more"><button type="button" class="y-shuffle" data-again><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h4.5l9 12H22M2 18h4.5l2.4-3.2M13.1 9.2 15.5 6H22M18.5 2.5 22 6l-3.5 3.5M18.5 14.5 22 18l-3.5 3.5" /></svg>Try another idea</button></div>
     </div>
   </section>
 

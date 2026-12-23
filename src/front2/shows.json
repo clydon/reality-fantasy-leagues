@@ -1226,6 +1226,7 @@
    ],
    "art": {
     "poster": "a/belowdeck.small.webp",
+    "scene": "a/belowdeck.scene.webp",
     "near": "a/belowdeck.near.s.webp",
     "nearWide": "a/belowdeck.near.webp",
     "far": "a/belowdeck.far.webp",
@@ -1518,6 +1519,7 @@
    "name": "Dancing with the Stars",
    "kind": "competition",
    "front": 9,
+   "turn": 4,
    "seasons": [
     {
      "n": 35,
@@ -1634,6 +1636,7 @@
    "key": "amazingrace",
    "name": "The Amazing Race",
    "kind": "competition",
+   "turn": 2,
    "seasons": [
     {
      "n": 39,
@@ -1750,6 +1753,7 @@
    "key": "bigbrother",
    "name": "Big Brother",
    "kind": "competition",
+   "turn": 1,
    "seasons": [
     {
      "n": 28,
@@ -1895,7 +1899,7 @@
    "key": "challenge",
    "name": "The Challenge",
    "kind": "competition",
-   "turn": 4,
+   "turn": 5,
    "seasons": [
     {
      "n": 42,

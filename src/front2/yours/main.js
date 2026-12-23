@@ -4,18 +4,19 @@ import { $, $$, between, both, clamp, during, fade, go, make, mix, out, put, red
 import { deal } from "../kit/deal.js";
 import { PLAYS, changing } from "./games.js";
 import { ROOMS, party as partyOf } from "../kit/party.js";
-import { SAYINGS, doors, follow, night, talk, typed } from "../kit/pieces.js";
+import { doors, follow, night, talk, typed } from "../kit/pieces.js";
 import { sports } from "../kit/seasons.js";
 import { KINDS, anyShow, face, ours } from "../kit/shows.js";
 import { LEAGUES, SPOKEN } from "../kit/sports.js";
-import { SIDES, cityOf, lightOf, side } from "../kit/marks.js";
+import { SIDES, cityOf, lightOf, own, side } from "../kit/marks.js";
 import { codeOf, doorOf } from "./codes.js";
 import { castOf, lineup, standing } from "./lead.js";
+import { IDEAS, dealt as inTurn } from "./ideas.js";
 import { line } from "./line.js";
 import { lift, steps } from "./steps.js";
 import { BOOKS, ROUND, scoring } from "./scores.js";
 import { channels, stats as statsOf } from "./watch.js";
-import { H, set, stage, world, worlds } from "./world.js";
+import { H, set, stage, world } from "./world.js";
 
 const part = (n) => $(`[data-part="${n}"]`);
 const wide = wideScreen();
@@ -38,8 +39,8 @@ const SPORTS = sports(today).map((x) => ({ ...dress(LEAGUES[x.league]), at: { is
 // One of the first four is a sport; the next ones come round later.
 const lead = lineup(list, today);
 SPORTS.filter((s) => s.on).forEach((s, i) => lead.splice(1 + i * 6, 0, s));
-/** The one the page types and makes as you watch: people know it, it has a picture, and it isn't one of the first few they've just seen. */
-const TYPED = ["bakeoff", "whitelotus", "amazingrace", "bigbrother", "taskmaster"].map((k) => list.find((s) => s.key === k)).find((s) => s?.art?.near && !lead.slice(0, 5).includes(s)) ?? lead[5];
+/** The one the page types and makes as you watch: people know it, it has a picture, and it isn't one of the first few they've just seen (nor on the wall). */
+const TYPED = ["challenge", "bakeoff", "whitelotus", "taskmaster"].map((k) => list.find((s) => s.key === k)).find((s) => s?.art?.near && !lead.slice(0, 5).includes(s)) ?? lead[5];
 const ownOf = (name) => dress({ ...anyShow(name) });
 
 /** Somebody's own, once they've said. */
@@ -59,7 +60,7 @@ function plan() {
   const only = (s) => mine ?? s;
   // The first screen has the first six to itself; the parts take theirs so that no two together are alike.
   const has = (k) => (s) => s.kind === k;
-  const soon = lead.find((s) => s.at.is === "soon" && s.score !== KINDS[s.kind].score) ?? lead.find((s) => s.at.is === "soon");
+  const soon = lead.find((s) => s.at.is === "soon" && !s.turn && s.score !== KINDS[s.kind].score) ?? lead.find((s) => s.at.is === "soon");
   if (soon) used.add(soon.key);
   // Whoever's in a game is somebody: a show whose people we can show, a different one each time.
   // Survivor's always one: the number's Survivor's.
@@ -69,16 +70,18 @@ function plan() {
   // What's just been typed, then one after another, the last with a place for a moment of your own (so never a sport: nobody looks a play up).
   const by = (k) => SPORTS.find((x) => x.key === k) ?? list.find((x) => x.key === k);
   used.add(TYPED.key);
-  show.made = [...new Set([mine ?? TYPED, ...ROUND.map(by).filter(Boolean)])].slice(0, 6);
-  if (mine && mine.kind !== "sport") show.made = [...show.made.slice(1, 5), mine];
+  show.made = [...new Set([mine ?? TYPED, ...ROUND.map(by).filter(Boolean)])].slice(0, 7);
+  if (mine && mine.kind !== "sport") show.made = [...show.made.slice(1, 6), mine];
   show.along = only(next(has("drama")));
-  show.pace = only(next((s) => s.at.is === "on" && s.kind !== "sport"));
-  show.night = only(next((s) => s.kind === "baking" || s.kind === "competition"));
-  show.typed = only(next(has("comedy")));
+  // The big ones again where a part's one show long (the user, 2026-12-23: "I want more popular shows shown first").
+  const big = (k) => list.find((x) => x.key === k);
+  show.pace = only(big("amazingrace") ?? next((s) => s.at.is === "on" && s.kind !== "sport"));
+  show.night = only(big("dwts") ?? next((s) => s.kind === "baking" || s.kind === "competition"));
+  show.typed = mine ?? list.find((s) => s.key === "bigbrother") ?? lead[0];
   show.games = [only(cast[1] ?? cast[0]), only(cast[2] ?? cast[0]), only(SPORTS[0]), only(cast[3] ?? cast[1] ?? cast[0]), only(cast[0]), only(cast[0])];
   show.soon = mine ? (mine.at?.is === "soon" ? mine : null) : (soon ?? null);
-  // Four that anybody might have on: one that's on, one from any time, one that's coming, and one you'd never heard of.
-  const watched = [next((s) => s.at.is === "on" && s.kind !== "sport"), number, soon ?? lead.find((s) => s.kind === "drama"), list.find((s) => s.key === "taskmaster")].filter(Boolean);
+  // Four that anybody might have on: two everybody knows, one that's coming, and one you'd never heard of.
+  const watched = [big("bigbrother") ?? next((s) => s.at.is === "on" && s.kind !== "sport"), number, soon ?? lead.find((s) => s.kind === "drama"), list.find((s) => s.key === "taskmaster")].filter(Boolean);
   show.watch = mine ? [mine, ...watched.filter((s) => s.key !== mine.key)].slice(0, 4) : watched;
   show.end = mine;
 }
@@ -96,7 +99,6 @@ const setsOf = () => {
 let table;
 let tallied;
 let chat;
-let said = 0;
 let played = false;
 const type = typed(part("typed"));
 const coat = (el, s) => [["--c", s.c], ["--deep", s.deep], ["--glow", s.glow]].forEach(([k, v]) => el.style.setProperty(k, v));
@@ -104,7 +106,7 @@ function say() {
   for (const n of ["pace", "along", "night", "typed"]) coat(part(n), show[n]);
   coat(part("made"), show.made[0]);
   tallied?.stop();
-  tallied = scoring(part("made"), show.made.map((x) => ({ name: x.name, rows: BOOKS[x.key] ?? x.score.map(([n, words]) => [Number(n.replace("−", "-")), words]), from: x.kind === "sport" ? "Straight from the game" : "" })));
+  tallied = scoring(part("made"), show.made.map((x) => ({ name: x.name, rows: BOOKS[x.key] ?? x.score.map(([n, words]) => [Number(n.replace("−", "-")), words]), from: x.kind === "sport" ? "Straight from the game" : "", sides: x.pair?.map((k) => [x.league, k]) })));
   chat = talk($(".y-talk"), show.along.chat);
   $("[data-gone]").textContent = show.night.gone;
   home = channels(part("watch"), show.watch);
@@ -121,13 +123,9 @@ function say() {
   coat($(".y-deal"), mine ?? SPORTS[0]);
   // Who's a man and who's a woman is said only of the cast the show itself says it of.
   changes.drop((i, k) => i === 4 && k === 2 && !!mine && mine.key !== "survivor");
-  const art = $(".s-art");
-  $("img", art)?.remove();
-  const a = show.typed.art;
-  if (a?.near) art.append(make(`<img alt="" ${src(a.near)} style="width:176px;height:${(176 * a.size[1] * a.at[3]) / (a.size[0] * a.at[2])}px;right:-6px;top:8px">`));
   words();
-  said = 0;
-  if (played) type.play(show.typed.say);
+  ideas = [];
+  another(!played);
 }
 /** Where what's true of a show isn't of a sport: its scores are the league's, not our AI's, and it has no episodes. */
 const OTHERWISE = {
@@ -143,14 +141,43 @@ function words() {
   DAYS = sport ? LEAGUES[mine.league].days : ["Wed", "Thu", "Sat"];
   strips.forEach((s) => s.eps.forEach((e, i) => (e.textContent = sport ? ["Later", "Seen"][i] : `Ep ${4 + i}`)));
 }
-$("[data-again]").addEventListener("click", () => type.play([show.typed.say, ...SAYINGS][++said % (SAYINGS.length + 1)]));
+let ideas = [];
+let last;
+/** The next idea, on its own show, and none comes round again till they've all been seen; on somebody's own page, the ones that are true of any show, on
+ *  theirs. `quietly`: got ready, and not typed yet. */
+function another(quietly) {
+  if (!ideas.length) ideas = inTurn(mine ? IDEAS.filter((x) => x.any === "all" || (x.any && mine.kind !== "sport")) : IDEAS, last);
+  last = ideas.shift();
+  const s = mine ?? SPORTS.find((x) => x.key === last.show) ?? list.find((x) => x.key === last.show) ?? lead[0];
+  const idea = [last.words, last.name, last.how];
+  show.typed = s;
+  coat(part("typed"), s);
+  page?.swap("typed", s);
+  const art = $(".s-art");
+  $$("img, .mark", art).forEach((x) => x.remove());
+  const a = s.art;
+  if (a?.near) art.append(make(`<img alt="" ${src(a.near)} style="width:176px;height:${(176 * a.size[1] * a.at[3]) / (a.size[0] * a.at[2])}px;right:-6px;top:8px">`));
+  else if (!s.pair) art.insertAdjacentHTML("beforeend", own(s));
+  else art.insertAdjacentHTML("beforeend", side(s.league, (!mine && last.side) || s.pair[0]));
+  held = idea;
+  if (!quietly) type.play(idea);
+}
+let held;
+$("[data-again]").addEventListener("click", (e) => {
+  const icon = $("svg", e.currentTarget);
+  if (!reduce) icon.animate([{ transform: "none" }, { transform: "rotate(180deg) scale(1.15)" }, { transform: "rotate(360deg)" }], { duration: 420, easing: "cubic-bezier(.16,1,.3,1)" });
+  // What's typed is what there is to see: up it comes, if it's gone by.
+  const at = $(".s-line").getBoundingClientRect().top;
+  if (at < 84) go(scrollY + at - 96);
+  another();
+});
 
 // ---------- the parts, as you go through them ----------
 
 // Posters by the dozen, each row its own way; then a name that isn't on any of them goes into the box.
-const rank = (s) => s.front ?? (s.art?.near ? 50 : 99);
+const rank = (s) => s.turn ?? (s.front ? 9 + s.front : s.art?.near ? 50 : 99);
 // (A phone's has sixty: as many as go past, and no more to fetch.)
-const posters = list.filter((s) => s.art?.poster).sort((a, b) => rank(a) - rank(b)).slice(0, wide ? 160 : 50);
+const posters = list.filter((s) => s.art?.poster && s !== TYPED).sort((a, b) => rank(a) - rank(b)).slice(0, wide ? 160 : 50);
 /** A side's letters as a tile, as big as a poster: every sixth one on the wall. */
 const tile = (l, k) => `<div class="y-tile" style="--b:${lightOf(l, k)}">${side(l, k)}<small class="cap">${LEAGUES[l].short}</small></div>`;
 const tiles = [0, 1, 2, 3].flatMap((i) => SPORTS.filter((s) => s.on).map((s) => tile(s.league, LEAGUES[s.league].tiles[i])));
@@ -180,6 +207,19 @@ const nameIt = () => {
 };
 $("[data-name-one]").addEventListener("click", nameIt);
 
+/** Where a part's words end, on a phone: nobody's face is under them. */
+const saidTo = {};
+/** How far down somebody has to stand for their hair to be just under those words, drawn at `size` of themself. */
+const under = (id, stands, size) => (wide || !stands ? 0 : saidTo[id] + 2 - stands.top - stands.h * (1 - size));
+const room = () => {
+  for (const id of ["made", "pace", "watch"]) {
+    const words = $(".y-say", part(id));
+    saidTo[id] = words.offsetTop + words.offsetHeight;
+  }
+  // What's from there to the list is a game's two sides'.
+  const sport = $(".a-sides", part("made"));
+  if (sport) scoreList.style.setProperty("--room", `${Math.max(0, scoreList.offsetTop + scoreList.offsetHeight - sport.parentElement.offsetHeight - saidTo.made - 12)}px`);
+};
 const scoreList = $(".a-lists");
 const scoresIn = (p, _, __, real) => {
   give(scoreList, real);
@@ -316,16 +356,15 @@ const stats = (p, _, __, real) => {
 // ---------- the stops ----------
 
 const top = (n) => () => part(n).getBoundingClientRect().top + scrollY;
-/** The first screen's world is several by turns, each going over the last. */
-const heroes = make(`<div class="heroes"></div>`);
+/** The first screen's world is several by turns, each going over the last; the page comes with "any show" in it. */
+const heroes = $(".heroes");
 let turn = -1;
 function hero(s) {
   const el = world(s);
-  const first = !heroes.firstElementChild;
   const come = () => {
     heroes.append(el);
     set(el, s);
-    if (first || reduce) return $$(".world", heroes).slice(0, -1).forEach((o) => o.remove());
+    if (reduce) return $$(".world", heroes).slice(0, -1).forEach((o) => o.remove());
     el.classList.add("coming");
     setTimeout(() => {
       el.classList.remove("coming");
@@ -334,7 +373,6 @@ function hero(s) {
   };
   stops[0].show = s;
   coat($("#hero"), s);
-  if (first) return come();
   // Once its people can be drawn, so nobody's late to their own entrance.
   const near = $(".w-near", el);
   return Promise.race([near?.decode ? near.decode().catch(() => {}) : null, new Promise((r) => setTimeout(r, 900))]).then(() => stops[0].show === s && (come(), clock.draw()));
@@ -356,22 +394,28 @@ function lay() {
   const add = (id, s, pose, at = top(id), over = null) => stops.push({ id, show: s, at, pose, over });
   // Inside a held part, the next one's comes in with it.
   const within = (id, a, b) => () => [a, b].map((x) => top(id)() + (part(id).offsetHeight - view.h) * x);
-  // Whoever's in it stands over what scores: beside the list if there's one of them, over it if there are more.
+  // Whoever's in it is seen between the words and the list, their hair just under the words: one of them to the left, more across. A poster that's a scene of
+  // its own is shown as it is (pictures.py, SCENES), and a game's two sides are the list's own (scores.js).
+  const whole = (s) => (wide || !s.art?.scene ? s : { ...s, scene: true, lines: [], art: { far: s.art.scene } });
   const n = show.made.length + 1;
   const turnAt = (i) => (i - 0.5) / (n - 0.4);
-  [...show.made, show.made.at(-1)].forEach((s, i) => {
+  [...show.made, show.made.at(-1)].map(whole).forEach((s, i) => {
     const a = s.art;
     const crowd = a?.near && (a.size[0] * a.at[2]) / (a.size[1] * a.at[3]) > 1.6;
-    add(`made${i}`, s, () => ({ x: a?.near && !crowd ? aside * 0.55 : 0, o: s.kind === "sport" ? 0.9 : a?.near ? 1 : 0.6, y: wide ? 0 : H() * (crowd ? -0.15 : s.kind === "sport" ? -0.15 : -0.02), s: s.kind === "sport" && !wide ? 0.76 : 1, veil: 0.18, far: 1.04 }), i ? () => within("made", turnAt(i) + 0.5 / (n - 0.4), 1)()[0] : top("made"), i ? within("made", turnAt(i), turnAt(i) + 0.5 / (n - 0.4)) : null);
+    add(`made${i}`, s, (p, _, stands) => {
+      const size = wide || !stands ? 1 : crowd ? 0.88 : 0.72;
+      const y = under("made", stands, size);
+      return { x: a?.near && !crowd ? aside * 0.62 : 0, y, s: size, o: s.kind === "sport" ? (wide ? 0.9 : 0) : a?.near ? 1 : 0.6, veil: s.scene ? 0 : 0.18, far: s.scene ? 1 : 1.04 };
+    }, i ? () => within("made", turnAt(i) + 0.5 / (n - 0.4), 1)()[0] : top("made"), i ? within("made", turnAt(i), turnAt(i) + 0.5 / (n - 0.4)) : null);
   });
   show.games.forEach((s, i) => add(`games${i}`, s, () => ({ x: wide ? 0 : view.w * 0.2, o: s.art?.near ? 0.34 : 0, veil: 0.72 }), i ? () => within("games", partAt(i), 1)()[0] : top("games"), i ? within("games", partAt(i - 0.59), partAt(i)) : null));
   add("typed", show.typed, () => ({ x: wide ? -view.w * 0.3 : view.w * 0.1, o: 0.3, veil: 0.74 }));
   add("sport", { ...lead[0], c: "#123", deep: "#07080c", glow: "#fff", kind: "sport", lines: [], art: null, when: "", name: "Any game" }, () => ({ o: 0 }));
   add("party", { ...lead[0], c: "#2f7d3a", deep: "#06120c", glow: "#d9f27a", kind: "sport", lines: [], when: "", name: "Football", art: SPORTS.find((x) => x.league === "nfl").art }, (p) => ({ o: 0, far: mix(1.02, 1.12, p), foot: 0.5, veil: 0.2 }));
-  add("pace", show.pace, (p) => ({ x: wide ? -view.w * 0.06 : 0, y: wide ? 0 : -H() * 0.02, s: mix(1, 1.07, p), foot: 0.8 }));
+  add("pace", show.pace, (p, _, stands) => ({ x: wide ? -view.w * 0.06 : 0, y: under("pace", stands, 0.9), s: wide ? mix(1, 1.07, p) : 0.9, foot: 0.8 }));
   add("along", show.along, (p) => ({ x: wide ? 0 : view.w * 0.1, s: mix(1.02, 1.14, p), veil: 0.22 }));
   add("night", show.night, () => ({ x: 0, y: wide ? 0 : -H() * 0.2, veil: 0.1 }));
-  show.watch.forEach((s, i) => add(`watch${i}`, s, (p) => ({ x: wide ? view.w * 0.1 : view.w * 0.08, y: wide ? 0 : -H() * 0.03, s: mix(1, 1.05, p), veil: 0.06 }), i ? () => within("watch", (i + 0.03) / 3.25, 1)()[0] : top("watch"), i ? within("watch", (i - 0.65) / 3.25, (i + 0.03) / 3.25) : null));
+  show.watch.forEach((s, i) => add(`watch${i}`, s, (p, _, stands) => ({ x: wide ? view.w * 0.1 : view.w * 0.08, y: under("watch", stands, 0.84), s: wide ? mix(1, 1.05, p) : 0.84, veil: 0.06 }), i ? () => within("watch", (i + 0.03) / 3.25, 1)()[0] : top("watch"), i ? within("watch", (i - 0.65) / 3.25, (i + 0.03) / 3.25) : null));
   add("stats", { ...lead[0], c: "#23315c", deep: "#080c18", glow: "#ffb45a", kind: "sport", lines: [], art: null, when: "", name: "Survivor" }, () => ({ veil: 0 }));
   if (show.soon) add("soon", show.soon, (p) => ({ x: wide ? 0 : view.w * 0.16, s: mix(1, 1.05, p), veil: 0.12 }));
   stops.push({ id: "end", get show() { return show.end ?? stops[0].show; }, at: top("end"), pose: () => ({ x: wide ? 0 : view.w * 0.14, y: wide ? 0 : -H() * 0.12, veil: wide ? 0.1 : 0.24 }) });
@@ -383,7 +427,10 @@ const page = stage(stops, (i) => {
   // Only what's drawn in the show's own light and isn't in a part of its own: said to the whole page, every element on it would be worked out again as you go.
   roof.style.setProperty("--deep", s.deep);
   if (stops[i].id === "end") coat(part("end"), s);
-  showing.textContent = mine?.name ?? (i > 1 && s.name ? s.name : "Any show");
+  const name = mine?.name ?? (i > 1 && s.name ? s.name : "Any show");
+  showing.textContent = name;
+  // One that's wider than the button has two lines of it, smaller: nothing's cut.
+  showing.classList.toggle("long", name.length * (wide ? 13.5 : 11.3) > (wide ? 200 : view.w * 0.5 - 64));
 });
 
 plan();
@@ -517,7 +564,7 @@ const named = (on) => {
   input.blur();
   // To where it's scoring.
   const made = part("made");
-  go(top("made")() + (made.offsetHeight - view.h) * (s.kind === "sport" ? 0.02 : 0.74));
+  go(top("made")() + (made.offsetHeight - view.h) * tallied.at(show.made.indexOf(s)) + 2);
 };
 input.addEventListener("input", () => {
   clearTimeout(pause);
@@ -574,6 +621,7 @@ doors(part("end"));
 barAt = follow(bar, $("#hero"), part("end"));
 
 const measure = () => {
+  room();
   page.measure();
   where.measure();
   table?.measure();
@@ -596,6 +644,9 @@ addEventListener("load", () => setTimeout(page.ahead, 700));
 measure();
 clock.size();
 document.fonts.ready.then(again);
+// (That's said at once when nothing's asked for the lettering yet: this is when it's here, and a name can be made to fit.)
+document.fonts.load('900 99px Archivo').then(again, () => {});
+document.body.classList.add("up");
 addEventListener("resize", again);
 const shown = decodeURIComponent(location.hash.slice(1)).replace(/[+-]/g, " ");
 if (shown && !shown.startsWith("see ") && !document.getElementById(location.hash.slice(1))) {
@@ -615,7 +666,7 @@ if (shownPart && $(`[data-part="${shownPart}"]`)) addEventListener("load", () =>
 whileSeen($(".y-type"), () => {
   if (played) return;
   played = true;
-  type.play(show.typed.say);
+  type.play(held);
 }, null, 0.3);
 
 // The first screen's drawn before anything under it is made.

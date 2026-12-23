@@ -10,7 +10,7 @@ import { PEOPLE, face } from "../kit/shows.js";
 
 /** What's said of each of the four by where it stands, and who else is on it. */
 const SAID = [
-  { you: (s) => (s.at?.is === "soon" ? s.at.says : `${s.at?.says || "On now"}. You’re one behind`), who: ["maya", "dev"], words: (s) => (s.at?.is === "soon" ? "Maya’s seen the first season twice" : "Maya’s two ahead of you, and not saying a word") },
+  { you: (s) => (s.at?.is === "soon" ? s.at.says : `${s.at?.is === "on" ? `${s.at.says}. ` : ""}You’re one behind`), who: ["maya", "dev"], words: (s) => (s.at?.is === "soon" ? "Maya’s seen the first season twice" : "Maya’s two ahead of you, and not saying a word") },
   { you: () => "You left off at Episode 3", who: ["sam"], words: "Sam just started this one too" },
   { you: (s) => (s.at?.is === "soon" ? s.at.says : "Whenever you like"), who: ["riley", "maya", "dev"], words: "Everybody’s waiting for this one" },
   { you: () => "Riley’s on Episode 2", who: ["riley"], words: "You’d never heard of it. Riley can’t stop" },

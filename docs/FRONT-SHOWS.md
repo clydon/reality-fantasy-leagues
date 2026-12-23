@@ -41,10 +41,9 @@ and fails when there'd be nothing on now or starting within a month.
       "ask": "Who’s murdered tonight?",
       "gone": "Murdered",                // what's said of whoever goes, under 16 letters
       "score": [["+5", "Banishes a Traitor"], ["−6", "Murdered in plain sight"]], // five, under 24 letters each, a real minus
-      "bingo": ["A dramatic cape"],      // nine, under 22 letters
       "say": ["Two of us are secretly traitors…", "Secret Traitors", "Pick three · two of you are lying"], // a game as typed; its name; how it goes
       "chat": [["dev", 6, "count the chairs at breakfast"]], // six: maya, dev, riley, sam or r (Reddit); the minute; the words
-      "turn": 3                          // always third on the first screen, whatever's on. Only for the few that must be early
+      "turn": 3                          // always third, whatever's on: the first screen, the shelf, the wall. Only the big ones (seed-shows.js, TURN)
     }
   ]
 }
@@ -54,11 +53,13 @@ and fails when there'd be nothing on now or starting within a month.
 final, and called Survivor 51 running a week after its own. *On now*: a season that isn't over, with an episode in the last eight days or the next. *Back January 7*: one that's
 begun, and its next is further off than that. *Starting soon*: its first night is within ten weeks. *Just finished*: its last was less than sixty days ago. Anything else is a show
 with no season said. Leading: on now and starting soon by turns, a show of another kind each time; one with no season every third. When nothing's on or coming, shows by name alone.
+Before any of that come the big ones, in the user's order (2026-12-23: "I want more popular shows shown first"): Big Brother, The Amazing Race, Survivor, Dancing with the
+Stars and The Challenge, with the sport in season second.
 
 **Whose faces:** the latest season's that has twelve photos, by its dates, never an older one's: a season that's coming takes over the day its cast is in the file. A game that
 needs people only ever has a show with some. A show with none is named, typed, on the wall, or leads a part that needs no faces; one nobody's told us about stands as its initials.
 
-**What may not be in it:** a result, a winner, who's out, or anybody's fate on a season that's on or just finished. Chat and bingo are what always happens, never what did.
+**What may not be in it:** a result, a winner, who's out, or anybody's fate on a season that's on or just finished. Chat is what always happens, never what did.
 Friends' and Reddit's lines are made up, and the page says so.
 
 **How many:** at least 8 with a cut-out and 36 with a poster, among them something on now, something coming within a month, two dramas, a dating show, a baking show and one

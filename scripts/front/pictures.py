@@ -1,5 +1,6 @@
 # The front page's pictures, cut to the size they're drawn at, from what fetch-art.js and cut-art.py left in .ui-atlas/front2 (never committed).
 #   python scripts/front/pictures.py [<show> ...]      (only those, and the casts)
+#   python scripts/front/pictures.py --scenes          only the posters that are scenes of their own (SCENES)
 #   python scripts/front/pictures.py --tv              the list's posters (seed-shows.js fetched them): <show>.small.webp, a bigger one for a show with no
 #                                                      cut-out, a lighter cut-out for a phone (<show>.near.s.webp), and each poster's own light (tv/looks.json)
 # Writes .ui-atlas/front2/a: <show>.near.webp (the person alone, to their edges), <show>.far.webp (what's behind, a phone's width of it), <show>.wide.webp
@@ -77,6 +78,21 @@ if "--tv" in sys.argv:
         i.resize((round(i.width * 0.78), round(i.height * 0.78)), Image.LANCZOS).save(f[:-5] + ".s.webp", quality=72, method=6)
         print(os.path.basename(f), os.path.getsize(f[:-5] + ".s.webp") // 1024, end="  ")
     sys.exit()
+# One picture of it all, for a phone's "Every moment scores itself": a poster from under its logo down, its sky drawn on up behind the words, so whoever's on it
+# has their head just under them. The poster, from what share of it down, how much more sky, and which share of its width.
+SCENES = {"belowdeck": ("tv/belowdeck.jpg", 0.345, 0.136, (0.323, 1))}
+for k, (src, top, sky, (x0, x1)) in SCENES.items():
+    p = Image.open(f"{R}/{src}").convert("RGB")
+    w, h = p.size
+    x0, x1 = round(w * x0), round(w * x1)
+    rest = p.crop((x0, round(h * top), x1, h))
+    more = p.crop((x0, round(h * top), x1, round(h * (top + 0.02)))).resize((x1 - x0, round(h * sky)), Image.BICUBIC)
+    s = Image.new("RGB", (x1 - x0, more.height + rest.height))
+    s.paste(more, (0, 0))
+    s.paste(rest, (0, more.height))
+    s.resize((round(s.width * 1080 / s.height), 1080), Image.LANCZOS).save(f"{A}/{k}.scene.webp", quality=72, method=6)
+if "--scenes" in sys.argv:
+    sys.exit()
 where = {}
 ONLY = sys.argv[1:]
 if ONLY:
@@ -96,6 +112,14 @@ for k, (src, box, poster) in SHOWS.items():
     if k == "loveisland":
         # (Its poster's logo, over their head: the sky that's under it instead.)
         far.paste(far.crop((0, round(far.height * 0.13), far.width, round(far.height * 0.17))).resize((far.width, round(far.height * 0.14)), Image.LANCZOS), (0, 0))
+    if k == "amazingrace":
+        # (The show's own title, big and black beside them: the sky that's to their right, the other way round, over all of it.)
+        fw, fh = far.size
+        sky = far.crop((round(fw * 0.8), 0, fw, fh)).transpose(Image.FLIP_LEFT_RIGHT).resize((round(fw * 0.82), fh), Image.LANCZOS)
+        mask = Image.linear_gradient("L").rotate(-90).resize((round(fw * 0.06), fh))
+        whole = Image.new("L", sky.size, 255)
+        whole.paste(mask, (sky.width - mask.width, 0))
+        far.paste(sky, (0, 0), whole)
     s = 1080 / near.height
     near, far = (i.resize((round(i.width * s), 1080), Image.LANCZOS) for i in (near, far))
     w, h = near.size

@@ -22,7 +22,7 @@ const [STEP, LEAST] = [Number(arg("step", 120)), Number(arg("least", 0.3))];
   try {
     await page.goto("http://localhost:3033/yours/");
     await page.waitForTimeout(3500);
-    await page.addStyleTag({ content: ".y-steps,.y-next,.y-bar,.k-top{visibility:hidden!important}.y-lane>div,.lift{animation:none!important}" });
+    await page.addStyleTag({ content: ".y-steps,.y-bar,.k-top{visibility:hidden!important}.y-lane>div,.lift{animation:none!important}" });
     if (errors.length) throw new Error(`the page has an error of its own: ${errors[0]}`);
     const parts = await page.evaluate(() => [...document.querySelectorAll("[data-part]")].filter((e) => !e.hidden).map((e) => [e.dataset.part, e.getBoundingClientRect().top + scrollY, e.offsetHeight]));
     const cdp = await page.context().newCDPSession(page);
