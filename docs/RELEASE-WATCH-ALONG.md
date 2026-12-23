@@ -1,7 +1,8 @@
 # Release: the watch along, new
 
 > **The user's yes: 2026-12-23** ("release the watch along"), to the story at https://claude.ai/artifact/3K3TLSeupxETJsrvYrBFxG as it is. Branch
-> `watch-along-build`, joined with release 5 as it's live (189dff324). The joined code is what's checked below.
+> `watch-along-build`, joined with release 5.1 as it's live (65bb52ae8) and the bots' wording (d77cadd3a), which go out together. What's below was run on that
+> code (5dc4e5024), but for what says otherwise.
 > The plan and what was decided: [PLAN-watch-along-talk.md](PLAN-watch-along-talk.md).
 
 ## What changes for people
@@ -41,21 +42,24 @@ It keeps the old screen, and keeps working, until the page is loaded again: the 
 
 ## What was tried
 
-On the joined code, 2026-12-23, on a PC at 100% with other work on it.
+2026-12-23, on a PC with other work on it. **(a)**: on release 5's join an hour before (3c484aa57); release 5.1 touched none of what they walk.
 
 | Check | Result |
 |---|---|
 | tsc · eslint on `src/new`, `src/lib/server` and `src/app/api`, with the style baseline | clean. The join had one real clash: the hub's "What Reddit said" used two pieces this replaced, and now reads an episode's threads as the watch along does |
-| Unit set | 4,428 tests: 4,425 pass, 2 skipped. One failed, the gameplay campaign's crash-and-resume (136 s on that PC), and passes alone |
-| `check-talk.js`, a real loud minute (Survivor 51 Episode 12's boot, 6,000 comments said again in time), at 844 and 667 | 51 of 51 in one run: friends stay, the shelf and the talk's share, every spoiler rule live and behind, off after a reload |
-| `check-added-thread.js` · `check-here.js` | 32 · 10, all pass |
-| `check-live-split.js --show` · `story-live-view.js --cast` (a covered vote-out revealed, the cast one fewer) | pass |
-| Football, replayed: `check-call-prompts.js` whole (somebody live, somebody behind on their own clock, a short phone) | 68 pass |
-| `check-sport-live.js`, football | passes. Its first run missed two on the way in, before the PC had room |
-| The same on basketball (Cavaliers at 76ers), live and on your own clock | 46 pass. Three more look for a football field and score pins, which basketball hasn't got; one was pictures asked for under the replay's made-up league. Its frames were looked at |
+| Unit set | 4,476 tests: 4,474 pass, 0 fail, 2 skipped |
+| `check-talk.js`, a real loud minute (Survivor 51 Episode 12's boot, 6,000 comments said again in time), at 844 and 667 | (a) 51 of 51 in one run at both heights; 25 of 25 again on the release's code at 844: friends stay, the shelf and the talk's share, every spoiler rule live and behind, off after a reload |
+| `check-added-thread.js` · `check-here.js` | (a) 32 · 10, all pass |
+| `check-live-split.js --show` · `story-live-view.js --cast` (a covered vote-out revealed, the cast one fewer) | (a) pass |
+| Football, replayed: `check-call-prompts.js` whole (somebody live, somebody behind on their own clock, a short phone) | (a) 68 pass |
+| `check-sport-live.js`, football | (a) passes. Its first run missed two on the way in, before the PC had room |
+| The same on basketball (Cavaliers at 76ers), live and on your own clock | (a) 46 pass. Three more look for a football field and score pins, which basketball hasn't got; one was pictures asked for under the replay's made-up league. Its frames were looked at |
 | Twelve friends at the finale's reveal, 844 and 667 | looked at: every message on the screen or a scroll away, the cast open or shut |
 | Somebody who'd never seen it, nine pictures (before the join) | eight things. This screen's small ones are fixed: Reddit's line says "Reddit", "2 more" games (it was "+2", which reads as points), "Cousins 176 yds", "8 friends here", "Not scored". The older ones are BACKLOG 729 |
-| `check-midgame-people.js` | MPROWS |
+| `check-midgame-people.js`, a whole football game on four phones, one of them short | asked at all eleven breaks on each phone, covered nothing, went by itself; every answer kept |
+| The same: hockey and basketball | nothing asks there, no errors. Hockey had found one fault, older than this: the recap at a final drew the best comment of two parts twice. Fixed |
+| The same: two answers at once, somebody twenty minutes behind, a game watched later, the route's rules | (a) pass |
+| The hub's "What Reddit said" (`check-hub-channels.js --only="no couch"`, Channels on) | 7 pass, and its sheet looked at |
 
 Before the join: `check-talk.js --game` (Lions at Vikings, both teams' real threads) and `check-here.js --game`'s part.
 
@@ -64,7 +68,7 @@ Before the join: `check-talk.js --game` (Lions at Vikings, both teams' real thre
 - **A real night.** Every loud minute was a real one said again; the app has never read a live thread with this screen. A real game before it goes up is
   the main session's plan.
 - **Baseball and hockey** on the new screen.
-- **The hub's "What Reddit said" sheet as drawn:** its read was asked and answers right, but the sheet is on Channels, which is behind its switch.
+- **The points on the calls through a whole game** (`check-midgame-people.js --only=points,twelve`): the whole game's banks were read as it went, and `check-call-prompts.js` checks a bet's sum.
 - **A desk or a tablet.** Designed and looked at at 390 wide.
 - **The old screen open while the new server answers** was read in the code and asked for by hand, not left running on a phone.
 - **Golden, blind and the rehearsal:** nothing here touches scoring, a rulebook or a result, so they weren't run.

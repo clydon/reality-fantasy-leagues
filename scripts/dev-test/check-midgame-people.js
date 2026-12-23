@@ -248,7 +248,8 @@ async function whole() {
     }
     console.log(`       asked: ${JSON.stringify(came)} of ${plan.length}`);
     await toMoment(w, w.last + 70_000);
-    await alex.page.waitForTimeout(20000);
+    // (Looked for as anybody would: past "Welcome back", which the jump brings.)
+    for (const b of here()) await there(b.page, "[data-mid-tally], [data-call-tally]", 20000);
     for (const b of here()) {
       console.log(`       ${b.who} at the end: ${(await text(b.page, "[data-mid-tally], [data-call-tally]")) || "nothing of calls"}`);
       await shot(b.page, `whole-end-${b.who}`);
