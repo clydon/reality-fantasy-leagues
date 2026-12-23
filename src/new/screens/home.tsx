@@ -10,8 +10,9 @@ import { Channels, ChannelsLoading, hasChannels } from "../hub/channels/channels
 import { CouchPages, MoreOnTheCouch } from "../hub/couch-pages";
 import { GuidePage, OnTvRow } from "../hub/guide";
 import { ProfileSheet } from "../hub/profile";
-import { Feed, GetGoing, nextShow, StatusLine, UpNext } from "../hub/sections";
+import { Feed, nextShow, StatusLine, UpNext } from "../hub/sections";
 import { ChampionPlate, championOf } from "../hub/champion";
+import { NextUp } from "../hub/next-thing";
 import { SoloHub } from "../hub/solo-hub";
 import { YourSportGames } from "../hub/your-sport-games";
 import { LookProvider, usePeopleLook } from "../show/people-look";
@@ -26,7 +27,7 @@ import { Loaded } from "../ui/loaded";
 import { Btn, EmptyState } from "../ui/parts";
 
 // The hub (/home; the mock's refine.js wireHub), in its two shapes, or solo (on no couch: hub/solo-hub.tsx, step 9 part 3):
-//   grows with you: a new member's first week, or a couch with no games yet. The status line, Get the couch going
+//   grows with you: a new member's first week, or a couch with no games yet. The status line, the one next thing
 //     (a new couch), the couch's faces, Up next, your shows, the "you both watch" nudge, the guide and the streaming rail (step
 //     14), what the couch is watching (step 10: where games start), the feed, and a note of what shows up as the couch plays.
 //   focus first: the status line, the couch's faces (2026-11-01: each opens what they watch and how far they are), Up next,
@@ -192,8 +193,9 @@ function GrowHub({ home, couch, hub, newCouch }: { home: Home; couch: Couch | nu
   return (
     <>
       <Hero home={home} couch={couch} hub={hub} />
-      {/* A new couch's first steps, under its people (step 7's check: above, they pushed On TV and the faces out of view). */}
-      <Middle home={home} couch={couch} hub={hub} after={newCouch ? <GetGoing home={home} couch={couch} /> : undefined} />
+      {/* The one next thing while it's still filling up (hub/next-thing.tsx); three numbered steps before it. */}
+      {newCouch && <NextUp home={home} couch={couch} />}
+      <Middle home={home} couch={couch} hub={hub} />
       <Feed hub={hub} sports={home.shows.some((s) => s.show.kind === "sport")} />
       {/* Home's round: one More on the couch in every shape, its rows as their pages have something (the grow note's promises went). */}
       <MoreOnTheCouch home={home} hub={hub} />

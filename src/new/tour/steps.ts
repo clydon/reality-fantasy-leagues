@@ -115,7 +115,7 @@ export function tourSteps({ solo, reminders, show, replay, sealed = null, moves,
       act: { kind: "reveal", label: "Tap it", skip: "Skip the reveal" },
     },
     solo
-      ? { id: "start", title: "Start a game", line: "Games are played on a couch: start one, and bring your people.", targets: ["[data-solo-start-couch]", "[data-solo-invite]"] }
+      ? { id: "start", title: "Start a game", line: "Games are played on a couch: start one, and bring your people.", targets: ["[data-next-thing]", "[data-foot-join]"] }
       : {
           id: "start",
           title: "Start a game",

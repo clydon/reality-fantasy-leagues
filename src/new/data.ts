@@ -1887,6 +1887,9 @@ export function useCatalog(enabled = true) {
 export const saveFirstRun = (follows: FirstRunFollow[], teams: { league: string; team?: string }[] = []) => post<{ saved: number }>("/api/me/first-run", { follows, teams, ui: "new" });
 export type FirstRunFollow = ({ seasonId: string } | { listing: number } | { name: string }) & { seenThrough: number };
 
+/** The animal and colour a new account was made with, waiting to be let in or not. */
+export const saveWho = (me: { face: string; colour: string }) => post<{ saved: number }>("/api/me/first-run", { follows: [], teams: [], ui: "new", ...me });
+
 /** Early access's two questions (src/lib/server/early-access.ts): their answers (null until said) and the shows they follow. */
 export function useEarlyAccess(enabled = true) {
   return useQuery({ queryKey: ["new-design", "early-access"], queryFn: () => get<{ answers: EarlyAccessAnswers | null; watching: string[] }>("/api/me/early-access"), enabled });

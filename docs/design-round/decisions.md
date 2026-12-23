@@ -5982,3 +5982,25 @@ counting against a moment, for new episodes only, so no score they've already se
 
 Checks: tsc, eslint, the unit set, check-couldnt-tell, replay-answers and settle-copy on a copy of 2026-12-22's backup, bot-clock-through,
 check-watched-results.
+## 2026-12-23 · The front door, and a new person's first evening
+
+[PLAN-front-door.md](../PLAN-front-door.md); [front-door-spec.md](front-door-spec.md). Intent, Perception-First Design and Impeccable once, then one check (a cold read by
+four people, and one design check) and one batch.
+- **"Make a game of anything on TV",** two lines, in place of the brief's "whatever you're watching": shorter by a line, and the line bought the answers their place in the
+  first view at 667 high.
+- **The game isn't Sunday's best, it's the best question:** Broncos at Raiders over fourteen others, for a lead that changes with 29 seconds left. Its colours fill the
+  screen, so the Broncos wear their orange. "Lit means yours" is broken on purpose there: nobody's in the game yet, and the two colours are the poster.
+- **Keep playing takes the answers' own place.** The thumb's there, a phone's own bars can't cover it, and nothing on the page moves. Before that there's no yellow on the screen.
+- **A wrong guess is "So close",** with how long it was right for and how many of the computers said it too. Never "Not this time".
+- **No percentages, no chips to size.** "wins 27", "wins 15", and in words that you have 200 points and it's never money. /play has the rest.
+- **While there's a list, Play now leads the doors.** A yellow Start that ends in a waiting list was the cold read's first complaint.
+- **The doors say nothing about rooms or playing together at /play:** there are none yet. For a stream: "However many open it, each plays their own game".
+- **Together is said in the two phones, not in a section of its own** (the main session: one more beat after them, the season, and stop).
+- **How far you are is asked in words, as a show's picked:** caught up, partway, not started. Nothing's assumed.
+- **What you sign in with is made from your name,** and your animal where somebody has it. Said under the name; agreed to first when it changes.
+- **The couch is made by sending its link.** Nobody's asked to name one; the pencil's there.
+- **One next thing on Home, never a list of steps.** Yellow, since nothing else there is due when it shows.
+- **The tour never starts by itself.** Everything it had people act out is now the thing itself.
+
+Noticed, left alone: on the field, "TOUCHDOWN" runs in from the edge and is half off it for a moment; the wordmark and Games touch on today's Home at 390 with no couch's name
+under it; Start a game on a couch of one shows half its kinds faded ("With a computer player").

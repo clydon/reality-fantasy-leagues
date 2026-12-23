@@ -26,7 +26,7 @@ const plexMono = IBM_Plex_Mono({
   weight: ["400", "700"],
 });
 
-const DESCRIPTION = "Draft, score and trash-talk your reality TV fantasy league.";
+const DESCRIPTION = "Make a game of anything on TV: any show or sport, with friends or just you.";
 
 export const metadata: Metadata = {
   // Resolves relative URLs below (and the opengraph-image.tsx route) against the real domain --
@@ -39,7 +39,7 @@ export const metadata: Metadata = {
     template: "%s · Game Your Show",
   },
   description: DESCRIPTION,
-  keywords: ["reality TV fantasy league", "fantasy draft", "Survivor fantasy league", "reality TV game"],
+  keywords: ["games to play while watching TV", "reality TV fantasy league", "Survivor fantasy league", "football prediction game"],
   openGraph: {
     title: "Game Your Show",
     description: DESCRIPTION,

@@ -70,7 +70,7 @@ test("solo: no game to start without a couch, so the start step pitches one and 
   const s = byId(tourSteps(at({ solo: true })));
   assert.equal(s.start.act, undefined);
   assert.match(s.start.line, /couch/);
-  assert.equal(s.start.targets[0], "[data-solo-start-couch]");
+  assert.equal(s.start.targets[0], "[data-next-thing]");
 });
 
 test("the last step asks about reminders only while this phone could get them", () => {
