@@ -494,7 +494,11 @@ async function drafted(pool, w, d, jordan) {
       await b.quiet(900, 20_000);
       check(kept(await placeOf(alexId), wall) && !(await shownBy(alexId)), "welcome, opened again: left without an answer, the same", (await placeOf(alexId))?.place ?? "forgotten");
       await p.goto(watch(b), { waitUntil: "load" });
-      await p.locator('[data-play="welcome-back"]').click({ timeout: 40_000 });
+      // As a person would, once it's been there a moment: a tap within a third of a second of something being drawn does nothing (kept-reads.tsx onTap).
+      await p.locator('[data-play="welcome-back"]').waitFor({ timeout: 40_000 });
+      await b.quiet(600, 15_000);
+      await p.waitForTimeout(800);
+      await p.locator('[data-play="welcome-back"]').click();
       const goesOn = await until(async () => ((x) => !!x && x.place.wall > wall + MIN && Math.abs(x.place.moment - at) < 2 * MIN)(await placeOf(alexId)), 15_000);
       check(goesOn, "welcome: Back where you left off goes on from there", (await placeOf(alexId))?.place ?? "forgotten");
       check(!(await shownBy(alexId)), "welcome: still nothing shown");
