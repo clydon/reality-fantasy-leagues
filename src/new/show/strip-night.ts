@@ -96,8 +96,6 @@ export interface NightGroup {
   go?: () => void;
   /** Where you stand going in ("1st" of 4, "5" in a row): the first row of each game carries it (the Start card's plate). */
   stat?: { big: string; of: string } | null;
-  /** Where a replacement is made (the waivers page): it isn't a tab of Your moves. */
-  href?: string;
   /** A replacement's: whoever left, by first name (words only: the strip draws the empty place, never their face, which would
    *  read as a locked one). */
   left?: string;
@@ -119,7 +117,7 @@ export interface NightGroup {
 /** Your moves for episode `n`, game by game: a lineup's starters and its open slots, a pick or its empty place, then anyone owed a
  *  replacement (`replace`: the pickup moves due, from the home's list). `due`: the games with a move due (by league). A game with
  *  no move for that episode (an Outlast team) isn't drawn unless it owes you a replacement. */
-export function nightGroups(show: ShowData, n: number, due: Set<string>, replace: { leagueId: string; href: string }[] = []): NightGroup[] {
+export function nightGroups(show: ShowData, n: number, due: Set<string>, replace: { leagueId: string; drop?: string }[] = []): NightGroup[] {
   const play = (show.play ?? []).filter((g) => !g.stageOf && !g.archived && !g.over);
   const out: NightGroup[] = [];
   for (const g of play) {
@@ -143,27 +141,14 @@ export function nightGroups(show: ShowData, n: number, due: Set<string>, replace
   for (const r of replace) {
     const g = play.find((x) => x.leagueId === r.leagueId);
     if (!g) continue;
-    // The castaway who left, from the move's own link (`?drop=<id>`), as the claim page reads it.
-    const id = decodeURIComponent(/[?&]drop=([^&]+)/.exec(r.href)?.[1] ?? "");
-    const c = g.cast.find((x) => x.id === id);
+    const c = g.cast.find((x) => x.id === r.drop);
     const name = g.name || (GAME_NAMES[g.gameName] ?? g.gameName);
-    out.push({ key: `replace-${g.leagueId}`, leagueId: g.leagueId, name, colour: gameMark(g.leagueId, name).color, tab: "outlast", kind: "replace", href: r.href, faces: [], left: c ? firstName(c.name) : undefined, open: 1, due: true, locked: false });
+    out.push({ key: `replace-${g.leagueId}`, leagueId: g.leagueId, name, colour: gameMark(g.leagueId, name).color, tab: "outlast", kind: "replace", faces: [], left: c ? firstName(c.name) : undefined, open: 1, due: true, locked: false });
   }
   return out;
 }
 
 const names = (xs: string[]) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
-
-/** Who you've got, in words, every game: "Starting Kristin, Sam and Joe · picked Maggie" (A's locked line). */
-export function whoWords(groups: NightGroup[]): string | null {
-  const parts = groups
-    .filter((g) => g.faces.length && g.kind !== "replace")
-    .map((g, i) => {
-      const who = names(g.faces.map((f) => firstName(f.name)).filter(Boolean));
-      return g.kind === "lineup" ? `${i ? "starting" : "Starting"} ${who}` : `${i ? "picked" : "Picked"} ${who}`;
-    });
-  return parts.length ? parts.join(" · ") : null;
-}
 
 /** A game's dot on the strip: its colour, deepened on the white plate so it holds 3:1 there (the bright one is under it). */
 export const dotColour = (g: NightGroup, plate: boolean) => (plate ? `color-mix(in oklab, ${g.colour} 68%, var(--plate-foreground))` : g.colour);

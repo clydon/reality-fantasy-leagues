@@ -6,7 +6,7 @@ import { Check, Info } from "lucide-react";
 import { useWakeLock } from "./keep-awake";
 
 // (Over a page that goes on at a tap anywhere, `data-taps-through`, the plate lets the tap by and only Undo takes one: new.css.)
-// The toast (the mock's .toast): a caption plate (white on Studio, the lifted studio surface on Night) that rises in from the bottom, a lower third, with a teal check tag,
+// The toast (the mock's .toast): a caption plate (the lifted studio surface) that rises in from the bottom, a lower third, with a teal check tag,
 // says what just happened, and goes after a few seconds. It sits just above whatever holds the bottom of the screen (a tab bar,
 // the live view's controls, a page's save bar: its floor), so it never covers the top bar's back, X or clock (the user's pick,
 // 2026-11-29, BACKLOG 284: at the top it hid the live view's X for the ten seconds someone who mis-tapped wanted out). An action can carry Undo (guards by blast radius, tier 1: instant,
@@ -90,7 +90,7 @@ export function ToastHost() {
       <div
         data-toast={current?.working ? "working" : current?.quiet ? "quiet" : "done"}
         className={`pointer-events-auto flex w-full max-w-[358px] items-stretch overflow-hidden rounded-[3px] bg-plate text-plate-foreground shadow-[0_12px_30px_rgba(0,0,0,.45)] transition-[transform,opacity,visibility] duration-500 ease-[cubic-bezier(.16,1,.3,1)] motion-reduce:transition-none ${
-          // Hidden once it's gone down, or its shadow shows at the bottom of a Studio screen (step 15 part 4). It fades as it goes: over a
+          // Hidden once it's gone down, or its shadow shows at the bottom of the screen (step 15 part 4). It fades as it goes: over a
           // floor high up the screen (a recap's title) it came to rest on the words a moment before it was gone.
           shown && current ? "visible translate-y-0 opacity-100" : "invisible translate-y-[160%] opacity-0"
         }`}

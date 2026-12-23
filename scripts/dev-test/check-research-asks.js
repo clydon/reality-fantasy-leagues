@@ -25,7 +25,7 @@
 //   Try again for the one not found. No page errors; nothing wider than the screen. Screenshots go to <outDir>.
 //
 //   npm run dev                                                  (in another terminal; CRON_SECRET in .env.local)
-//   node scripts/dev-test/check-research-asks.js <outDir> [--width=390] [--theme=light|dark] [--keep] [--api]
+//   node scripts/dev-test/check-research-asks.js <outDir> [--width=390] [--keep] [--api]
 //   node scripts/dev-test/check-research-asks.js down            (removes what it made: zt_ra_ people, the show 990041)
 //
 // It drives the bot's clock route, which plans every season: it stops before calling it if anything that isn't its own is
@@ -48,8 +48,6 @@ if (!out) throw new Error("usage: check-research-asks.js <outDir> [--width=390] 
 const width = Number((args.find((a) => a.startsWith("--width=")) || "--width=390").slice(8));
 const apiOnly = args.includes("--api");
 const keep = args.includes("--keep");
-// --theme=light (Studio) or dark (Night) for the browser's screenshots; the app's own default otherwise.
-const theme = (args.find((a) => a.startsWith("--theme=")) || "").slice(8) || null;
 
 const fx = require("./castle-fixture");
 const { PASSWORD, PEOPLE, TV_ID, SLUG, CAST, PHOTOS, down, up, castleShow, fullAnswer, recapAnswer, RULEBOOK } = fx;
@@ -135,12 +133,6 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     if (!apiOnly) {
       browser = await open({ user: "zt_ra_watcher", pass: PASSWORD, width, headers });
       browser.page.on("pageerror", (e) => check(false, "no page errors", e.message));
-      // The new design's theme is the account's (user_settings.theme, 0138), copied to the gys_theme cookie for the first paint.
-      if (theme) {
-        const t = theme === "light" ? "studio" : "night";
-        await pool.query("UPDATE user_settings SET theme = $2 WHERE user_id = $1", [users.watcher, t]);
-        await browser.page.context().addCookies([{ name: "gys_theme", value: t, url: BASE }]);
-      }
     }
 
     // ---- Make it a game: photos before Looks right ----

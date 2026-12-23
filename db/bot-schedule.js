@@ -1,7 +1,6 @@
 // The bot's run schedule: its kinds, our usual runs, and a schedule cleaned up (normalizeSchedule) or read (usualSchedule).
 // Out of db/bot-research.js (which re-exports these) so a route that only reads the schedule (the hub's trivia key,
-// src/lib/server/trivia-key.ts) doesn't load research, and with it the embedding model (db/embeddings.js): every function
-// that reached it shipped the 34 MB model, a slow cold start (the hub's speed pass, 2026-12-13).
+// src/lib/server/trivia-key.ts) doesn't load research with it (the hub's speed pass, 2026-12-13).
 
 const KINDS = ["quick", "full", "schedule", "trivia", "bingo", "facts"];
 // Our usual runs (the user, 2026-10-29: early results right after the episode, final ones at 12:00 noon the next day,

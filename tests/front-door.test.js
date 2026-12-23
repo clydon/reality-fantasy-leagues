@@ -10,7 +10,7 @@ const { SIGNUP_MODES } = jiti("../src/lib/signups.ts");
 const { Alone } = jiti("../src/play/alone.ts");
 const { standingOf } = jiti("../src/lib/sports/call-view.ts");
 const KEPT = require("../src/play/kept-game.json");
-const showcase = require("../src/components/landing/showcase.json");
+const showcase = require("../src/new/welcome/showcase.json");
 
 const drive = () => new Drive(KEPT.facts, KEPT.averages);
 /** To the end, a step at a time, as the page goes. */

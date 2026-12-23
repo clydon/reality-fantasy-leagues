@@ -1,6 +1,6 @@
 // Dev-only test bank for the new design's draft room and blind draft (docs/PLAN-new-design.md step 7): a zt couch about
 // to draft. A zt Survivor season 52 that premieres in a week (8 PM Eastern, weekly), its cast approved (Survivor 51's
-// faces from public/mock/showcase, three tribes), and a couch "ZT Draft Night" with two linked games on it, neither
+// faces from public/landing, three tribes), and a couch "ZT Draft Night" with two linked games on it, neither
 // drafted yet and neither scheduled:
 //   - "Couch Cup", Outlast with each castaway on one team: a turn-based (snake) draft of 4 each, in the mock's order
 //     riley, alex, jordan, sam. alex is its Commissioner, riley a Game admin.
@@ -208,9 +208,9 @@ async function up(pool, opts = {}) {
     const props = was?.props?.gender ? { gender: was.props.gender, genderFrom: was.props.genderFrom ?? "billed" } : {};
     const row = await one(
       `INSERT INTO season_cast (season_id, name, tribe_name, photo_url, sort_order, bio, props) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-      [season, nameOf(slug), TRIBES[i % 3][0], `/mock/showcase/img/survivor-51/${slug}.jpg`, i, bio ? JSON.stringify(bio) : null, JSON.stringify(props)]
+      [season, nameOf(slug), TRIBES[i % 3][0], `/landing/survivor-51/${slug}.jpg`, i, bio ? JSON.stringify(bio) : null, JSON.stringify(props)]
     );
-    cast.push({ id: row.id, name: nameOf(slug), tribe: TRIBES[i % 3][0], photo: `/mock/showcase/img/survivor-51/${slug}.jpg` });
+    cast.push({ id: row.id, name: nameOf(slug), tribe: TRIBES[i % 3][0], photo: `/landing/survivor-51/${slug}.jpg` });
   }
   await pool.query(`UPDATE show_seasons SET cast_approved_at = now() WHERE id = $1`, [season]);
 

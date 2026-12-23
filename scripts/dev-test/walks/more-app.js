@@ -1,4 +1,4 @@
-// Lane B round 3's paths (walks/more.js on the mock; docs/design-round/game-page-dials.md section 6), walked on the BUILT app
+// Lane B round 3's paths (walked on the mock first, walks/more.js, in git until 2026-12-23; docs/design-round/game-page-dials.md section 6), walked on the BUILT app
 // (show-games-build.md, slice 6). One world in the local database holds every subject:
 //   node scripts/dev-test/glance-world.js --state=more --dress=real --live --out=.ui-atlas/glance/world-more.json
 //   node scripts/dev-test/walk-app.js --walk=scripts/dev-test/walks/more-app.js --base=http://localhost:3022

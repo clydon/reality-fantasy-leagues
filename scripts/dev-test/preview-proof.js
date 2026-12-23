@@ -369,7 +369,7 @@ async function story() {
     await p.locator("[data-lock]").first().click(); await p.waitForTimeout(2500);
     await shoot(p, "05f-room-locked", "Alex locked in; waiting on the couch");
     for (const who2 of ["riley", "jordan", "sam"]) {
-      const r = await c.call(who2, "POST", `/api/leagues/${c.league("fantasy~after")}/draft/blind/lock`, { playerId: who2, castawayIds: want[who2] });
+      const r = await c.call(who2, "POST", `/api/seasons/${c.season}/draft`, { leagueId: c.league("fantasy~after"), action: "lock", playerId: who2, castawayIds: want[who2] });
       if (r.status !== 200) c.comparisons.push({ step: who2 + " locks in", status: r.status, body: JSON.stringify(r.body).slice(0, 200), agree: false });
     }
     {

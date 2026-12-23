@@ -12,8 +12,6 @@
 //               and --game narrow it): the shared route checks (api-checks.cjs) are clean for every person: tables, the season
 //               grid week by week, nothing of a game past Ann's mark in her tables, grids or any answer, the after-air chat line
 //               hidden from her and shown to the others. Ann's table differs from Bo's (her mark matters) and nobody's is empty.
-//               The box-score probe's control is the classic state route, which still returns the whole league (known:
-//               classic-state-spoiler: the probe must see Ann's unseen box score there).
 //   locks       a lock by the week and by the day (the NFL's and the NBA's rule; a lineup of two from four). A week and a day
 //               are the real calendar's (Eastern time, a week Tuesday to Monday), and where a written game falls in it is how
 //               far it is from now: so the games are placed from where now is in the week (day). A game begun earlier this
@@ -155,9 +153,8 @@ const CASES = {
       try {
         await withRows(s, async ({ routes }) => {
           const found = await routes(), bad = real(found), ann = table(s, 'ann'), bo = table(s, 'bo');
-          const probe = found.some(x => x.signature === 'known:classic-state-spoiler' && x.person === 'ann' && x.detail.results > 0);
-          check(league + ' ' + game + ': tables, grids and privacy agree for Ann (a game behind), Bo and Cy', !bad.length && JSON.stringify(ann) !== JSON.stringify(bo) && (bo.every(([, t]) => t !== 0) || bo.some(([, , rec]) => rec && rec !== '0-0-0')) && probe,
-            bad.length ? bad.slice(0, 3) : { ann, bo, probe: probe || 'the box-score probe saw nothing on the classic state route (its control; if that route is fixed, drop this)' });
+          check(league + ' ' + game + ': tables, grids and privacy agree for Ann (a game behind), Bo and Cy', !bad.length && JSON.stringify(ann) !== JSON.stringify(bo) && (bo.every(([, t]) => t !== 0) || bo.some(([, , rec]) => rec && rec !== '0-0-0')),
+            bad.length ? bad.slice(0, 3) : { ann, bo });
         });
       } finally { s.dispose(); }
     }
@@ -791,18 +788,15 @@ const CASES = {
     const fs = require('fs'), dirs = [['src/app/api/seasons/[seasonId]', '/api/seasons/[seasonId]'], ['src/app/api/leagues/[leagueId]', '/api/leagues/[leagueId]']];
     const walk = (dir, base) => fs.readdirSync(dir, { withFileTypes: true }).flatMap(d => d.isDirectory() ? walk(path.join(dir, d.name), base + '/' + d.name) : d.name === 'route.ts' && /export const GET/.test(fs.readFileSync(path.join(dir, d.name), 'utf8')) ? [base] : []);
     const routes = [...dirs.flatMap(([dir, base]) => walk(path.join(root, dir), base)), '/api/me/home'];
-    // Known (BACKLOG 73): a classic route nothing links to, failing for every league, a show's too.
-    const KNOWN = new Set(['/api/leagues/[leagueId]/ruleset/shared']);
     const s = R.open(proof({ league: 'football/nfl', game: 'short', timing: 'live-only', hides: ['bo'] }));
     try {
       await withRows(s, async ({ ids, as }) => {
         const season = ids.seasons.sport.id, league = ids.leagues.g;
         const fill = r => r.replace('[seasonId]', season).replace('[leagueId]', league).replace(/\[\[?\.\.\.[a-zA-Z]+\]\]?/, '').replace(/\[[a-zA-Z]+\]/g, '1');
         for (const who of ['ann', 'bo']) {
-          const broken = [], known = [];
-          for (const r of routes) { const x = await as(who, 'GET', fill(r) + '?couch=' + ids.couchId + '&league=' + league + '&name=Avery%20Alvarez'); if (x.status >= 500) (KNOWN.has(r) ? known : broken).push(r + ' ' + x.status); }
+          const broken = [];
+          for (const r of routes) { const x = await as(who, 'GET', fill(r) + '?couch=' + ids.couchId + '&league=' + league + '&name=Avery%20Alvarez'); if (x.status >= 500) broken.push(r + ' ' + x.status); }
           check((who === 'ann' ? 'Ann, told everything' : 'Bo, with "Sports scores too" on') + ': none of the ' + routes.length + ' season and league read routes answers with a server error', !broken.length, broken);
-          if (known.length && who === 'ann') note('still failing, known (BACKLOG 73): ' + known.join(', '));
         }
       });
     } finally { s.dispose(); }

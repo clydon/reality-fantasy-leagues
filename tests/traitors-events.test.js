@@ -1,5 +1,5 @@
-// The Traitors catalog from docs/RESEARCH-traitors-events.md: what research (recaps) stages, what the
-// wiki read derives from votes, and the implied Traitor win. Run with `npm test`.
+// The Traitors catalog from docs/RESEARCH-traitors-events.md: what research (recaps) stages, and the
+// implied Traitor win. Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const R = require("../db/episode-research.js");
@@ -120,36 +120,6 @@ test("research: original and recruited Traitors stage as roles", () => {
 
 test("research: a Traitor marked as in murder danger is flagged for the reviewer", () => {
   assert.ok(traitors.research.entryProblems({ name: "Rob", isTraitor: "yes", onMurderShortlist: "yes" }).some((p) => p.includes("for a Traitor")));
-});
-
-test("wiki: vote outcomes split by role, and zero votes for voters nobody named", () => {
-  const same = (a, b) => a.toLowerCase() === b.toLowerCase();
-  const extracted = { originalTraitors: [{ name: "Rob" }, { name: "Candiace" }], episodes: [] };
-  const ep = {
-    number: 8,
-    eliminations: [{ name: "Candiace", method: "Banished" }],
-    roundTables: [{
-      banished: "Candiace",
-      votes: [
-        { voter: "Rob", votedFor: "Candiace" },
-        { voter: "Maura", votedFor: "Candiace" },
-        { voter: "Candiace", votedFor: "Rob" },
-        { voter: "Natalie", votedFor: "Maura" },
-      ],
-    }],
-  };
-  const got = traitors.wiki.derivedEvents(ep, extracted, same).map((e) => `${e.name}:${e.type}`).sort();
-  assert.deepEqual(got, [
-    "Maura:survivedRoundTable",
-    "Maura:votedOutTraitor",
-    "Natalie:zeroVotes",
-    "Rob:survivedRoundTable",
-    "Rob:turnedOnTraitor",
-  ]);
-  // Banishing a Faithful instead: the Traitor's vote is their job, the Faithful's is just a vote.
-  const faithfulOut = { ...extracted, originalTraitors: [{ name: "Rob" }] };
-  const types = traitors.wiki.derivedEvents(ep, faithfulOut, same).filter((e) => e.type.includes("Faithful")).map((e) => `${e.name}:${e.type}`).sort();
-  assert.deepEqual(types, ["Maura:votedOutFaithful", "Rob:traitorVotedOutFaithful"]);
 });
 
 test("winning as a Traitor adds a bonus on top of the win", () => {

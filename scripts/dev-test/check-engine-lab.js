@@ -76,7 +76,6 @@ function check(ok, what, detail = "") {
     await pool.query(`INSERT INTO account (id, "accountId", "providerId", "userId", password, "createdAt", "updatedAt") VALUES ($1, $2, 'credential', $2, $3, now(), now())`, [
       crypto.randomUUID(), deskId, await hashPassword(PASSWORD),
     ]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [deskId]);
     await pool.query("INSERT INTO couch_members (couch_id, user_id, role, via) VALUES ($1, $2, 'member', 'couch')", [couch, deskId]);
     const desk = await api({ user: DESK, pass: PASSWORD });
     const jordan = await api({ user: "zt_nd_jordan", pass: PASSWORD });

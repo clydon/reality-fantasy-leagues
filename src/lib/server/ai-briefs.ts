@@ -27,13 +27,13 @@ export async function saveBrief(body: string, userId: string): Promise<string> {
 }
 
 /** The brief's text, logging who asked; null when there's no such brief or it's expired. */
-export async function readBrief(code: string, userAgent: string | null, via: "page" | "action"): Promise<string | null> {
+export async function readBrief(code: string, userAgent: string | null): Promise<string | null> {
   const { rows } = await pool.query("SELECT body, created_by FROM ai_briefs WHERE code=$1 AND expires_at > now()", [code]);
   if (!rows.length) return null;
   pool
-    .query("INSERT INTO ai_brief_fetches (code, user_agent, via) VALUES ($1, $2, $3)", [code, userAgent?.slice(0, 500) ?? null, via])
+    .query("INSERT INTO ai_brief_fetches (code, user_agent, via) VALUES ($1, $2, 'page')", [code, userAgent?.slice(0, 500) ?? null])
     .catch(() => {});
-  void recordBriefAsk(code, rows[0].body.length, rows[0].created_by, readerOf(userAgent, via));
+  void recordBriefAsk(code, rows[0].body.length, rows[0].created_by, readerOf(userAgent));
   return rows[0].body;
 }
 
@@ -58,21 +58,6 @@ async function recordBriefAsk(code: string, promptChars: number, userId: string 
   }
 }
 
-export interface BriefFetch {
-  reader: string;
-  userAgent: string | null;
-  via: "page" | "action";
-  at: string;
-}
-
-export async function briefFetches(code: string): Promise<BriefFetch[]> {
-  const { rows } = await pool.query(
-    "SELECT user_agent, via, fetched_at FROM ai_brief_fetches WHERE code=$1 ORDER BY fetched_at DESC LIMIT 50",
-    [code]
-  );
-  return rows.map((r) => ({ reader: readerOf(r.user_agent, r.via), userAgent: r.user_agent, via: r.via, at: r.fetched_at.toISOString() }));
-}
-
 // Which chat a fetch came from, by the user agents the vendors publish for their fetchers. Anything
 // else that looks like a browser is a person opening the link themselves.
 const READERS: [RegExp, string][] = [
@@ -84,8 +69,7 @@ const READERS: [RegExp, string][] = [
   [/bing|Copilot|Microsoft/i, "Copilot"],
 ];
 
-export function readerOf(userAgent: string | null, via: "page" | "action"): string {
-  if (via === "action") return "Custom GPT";
+function readerOf(userAgent: string | null): string {
   if (!userAgent) return "Unknown";
   for (const [re, name] of READERS) if (re.test(userAgent)) return name;
   if (/Mozilla\//.test(userAgent)) return "A browser";

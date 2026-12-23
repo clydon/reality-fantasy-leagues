@@ -384,8 +384,7 @@ function UpNextOf({ home, show, couch, hub, sportRows }: UpNextIn & { sportRows:
   // A long name (past 14 letters) at 34 px, DESIGN.md's title card rule.
   const long = name.length > 14;
   return (
-    // Over the show's header art, as its page's show bar (desk parity 7b: the Header's Up next crop), else its cards': Night in
-    // both themes (step 15 part 4).
+    // Over the show's header art, as its page's show bar (desk parity 7b: the Header's Up next crop), else its cards'.
     <section
       data-art-scope
       data-upnext={kind}

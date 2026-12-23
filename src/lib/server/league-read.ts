@@ -15,8 +15,8 @@ import { seatsShowing } from "./sport-pace";
 import { stopwatch } from "./timing";
 import { note, once } from "./request-once";
 
-// What a league read does before it answers: the classic league load (GET /api/leagues/[id]/state) and the new
-// design's show space (season-games.ts) both read through here, so a league moves on whichever design is open.
+// What a league read does before it answers: a show's games (season-games.ts) read through here, so a league moves on when anybody
+// opens it.
 
 // Who's on the clock in the draft, to tell whether a bot's picks passed the turn on to someone (read
 // on a copy: currentDraftTurn tidies draftOrder as it goes).

@@ -1,5 +1,5 @@
 // The app's own marks on history entries, and writing entries past Next's router. Two parts of the app put entries on
-// the history that Next's router didn't write: the installed app's floor under the first page (components/phone-back.tsx)
+// the history that Next's router didn't write: the installed app's floor under the first page (new/app/phone-back.tsx)
 // and an open sheet's entry (new/ui/sheet-history.ts). Each marks its entries in their state; each reads the other's.
 
 /** phone-back.tsx's entry under the first page of the visit. */

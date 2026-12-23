@@ -12,7 +12,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Crown } from "lucide-react";
 import type { EpisodeRow } from "@/lib/server/season-episodes";
-import { m } from "@/components/motion";
+import { m } from "@/new/ui/motion";
 import { useWatchCard } from "../../data";
 import { useStartSituation } from "../start-card";
 import { Avatar } from "../../ui/bars";

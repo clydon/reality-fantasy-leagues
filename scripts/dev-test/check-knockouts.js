@@ -32,6 +32,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const path = require("path");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const S = require("../../src/lib/game/state-logic.js");
@@ -163,7 +164,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     const sixth = Object.keys(outs).filter((w) => outs[w] === 6);
     check(S.EpisodeLogic.hasResults(st.episodes.find((e) => e.number === 6)) && sixth.length === 1 && ["alex", "jordan"].includes(sixth[0]) && S.gameOver(st) && S.KnockoutLogic.endsAt(st) === 6,
       `the full results (${star.name} wins immunity): the cut after 6 leaves one (${sixth[0]} goes), and it's over at 6`, JSON.stringify({ outs, ends: S.KnockoutLogic.endsAt(st) }));
-    r = await as.alex.call("POST", `/api/leagues/${L}/results-seen`, { through: 6 });
+    r = await Ways.reveal(as.alex, L, 6);
     g = await gameIn("alex", L);
     const left = ["alex", "jordan"].find((w) => w !== sixth[0]);
     check(r.status === 200 && g?.over === true && Object.keys(fx.users).find((k) => fx.users[k] === g?.table?.[0]?.userId) === left, `  alex reveals 6: the Games tab agrees, ${left} first, over`, JSON.stringify({ over: g?.over, first: g?.table?.[0] }));

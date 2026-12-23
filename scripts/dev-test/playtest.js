@@ -46,8 +46,6 @@
 //   node scripts/dev-test/playtest.js compare <variant> [--base=variants/<v>]
 //                                                 a variant's replays beside the whole set's (or another variant's), and by
 //                                                 game (winners, points, who went home; COMPARE.md, or COMPARE-<v>.md)
-//   node scripts/dev-test/playtest.js says <episode>                on kept replays, each seat's lineup for an episode and
-//                                                 what the app says to them about it (the reveal's lines)
 //   node scripts/dev-test/playtest.js exits <show> <season>         who left by the quick check and by the full research, per
 //                                                 episode, and where they disagree (the tape only; replays\exits-<show>-<season>.md)
 //   node scripts/dev-test/playtest.js down                          take out everything a replay made (zt-pt- keyed)
@@ -351,7 +349,6 @@ function appCode() {
     draft: ts("draft"),
     botSend: ts("bot-results").botSend,
     breakdown: tsApp("lib/game/team-episode-breakdown").teamEpisodeBreakdown,
-    bullets: tsApp("lib/game/episode-team-summary").episodeTeamBullets,
   };
   return app;
 }
@@ -455,7 +452,6 @@ async function userFor(seat) {
     id,
     await hashPassword(PASSWORD),
   ]);
-  await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [id]);
   return one(`SELECT * FROM "user" WHERE id = $1`, [id]);
 }
 
@@ -1534,11 +1530,11 @@ const rankKey = (x) => (x.streak !== undefined ? x.streak * 1000 + x.total : x.t
 
 /**
  * One episode in one game: standings, points and why, who went home, teams with nobody left, the lead, ties. Each in
- * words for reading (`out`, a line's `started`, `bench`, `says`, `pick`, `team`) and, for the measures, as data beside
- * them (`left`, a line's `starters`, `benched`, `saysKinds`, `picked`, `members`: ids, points, flags).
+ * words for reading (`out`, a line's `started`, `bench`, `pick`, `team`) and, for the measures, as data beside
+ * them (`left`, a line's `starters`, `benched`, `picked`, `members`: ids, points, flags).
  */
 function look(r, s, n, prev) {
-  const { S, breakdown, bullets } = appCode();
+  const { S, breakdown } = appCode();
   const view = S.SpoilerLogic.viewThrough(s, n);
   // Seats by their role's label ("Forgetter 2"), computer players by their own names.
   const label = (name) => r.seats.find((x) => x.username === name)?.label ?? name;
@@ -1560,14 +1556,11 @@ function look(r, s, n, prev) {
     const line = { gained };
     if (ep && type.hasActiveRoster) {
       const b = breakdown(view, ep.id, x.playerId);
-      const said = bullets(view, ep.id, x.playerId);
       line.started = b.started.map((l) => `${l.c.name} ${l.points}${l.items.length ? ` (${l.items.map((i) => `${i.label} ${i.points}`).join(", ")})` : ""}`);
       line.bench = b.benched.filter((l) => l.points).map((l) => `${l.c.name} would have scored ${l.points}`);
-      line.says = said.map((b2) => b2.text);
       line.starters = b.started.map((l) => ({ id: l.c.id, name: l.c.name, points: l.points, items: l.items.map((i) => ({ label: i.label, points: i.points })) }));
       // Everyone on the bench, those who'd have scored nothing too (the words list only those who would have).
       line.benched = b.benched.map((l) => ({ id: l.c.id, name: l.c.name, points: l.points }));
-      line.saysKinds = said.map((b2) => b2.kind);
     } else if (ep && type.hasWeeklyPicks) {
       const pick = S.PickEmLogic.pickFor(view, ep.id, x.playerId);
       line.pick = pick ? `${castName(s, pick.castawayId)}${pick.correct === false ? " (went home)" : pick.correct === true ? " (survived)" : ""}` : "none";
@@ -2054,7 +2047,8 @@ function pickOf(w) {
 }
 /** An Outlast line's team: how many of them are still in. */
 const stillInOf = (w) => (!w ? 0 : w.members ? w.members.filter((c) => !c.out).length : (w.team || []).filter((t) => !/ \(out\)$/.test(t)).length);
-/** Whether the app praised a lineup line's calls ("Good call benching ...", "Perfect lineup"). */
+/** Whether the app praised a lineup line's calls ("Good call benching ...", "Perfect lineup"): the older design's lines, in replays from before it
+ *  went (December 2026). */
 const praisedOf = (w) => !!w && (w.saysKinds ? w.saysKinds.some((k) => k === "benchSaved" || k === "perfect") : (w.says || []).some((t) => /^(Good call benching|Perfect lineup)/.test(t)));
 /**
  * A pool seat's move in an episode: { pick (a key, or null), forgot }, or null (no move that week). The data's pick is the
@@ -2850,31 +2844,6 @@ function exitsMarkdown(show, season, x) {
   return lines.join("\n") + "\n";
 }
 
-// ---------- what the app says to each seat (kept replays) ----------
-
-/**
- * `says <episode>`: on the replays kept with run --keep, each seat's lineup for an episode and the lines the app shows them
- * about it (episode-team-summary.ts episodeTeamBullets, the reveal's), for Weekly Lineup games. A repro for what a player
- * reads (PLAYTEST-REPORT.md finding 11).
- */
-async function says(n) {
-  const { pool, S, bullets } = appCode();
-  const { rows } = await pool.query(
-    `SELECT l.slug, l.state, m.player_id, u.username FROM leagues l JOIN league_memberships m ON m.league_id = l.id JOIN "user" u ON u.id = m.user_id
-      WHERE l.slug LIKE 'zt-pt-%' AND u.username LIKE 'zt\\_pt\\_%' ORDER BY l.slug, u.username`
-  );
-  if (!rows.length) return console.log("No kept replays: run <show> <season> --keep first");
-  for (const { slug, state, player_id: pid, username } of rows) {
-    if (!S.getLeagueType(state).hasActiveRoster) continue;
-    // As the replay's look() reads it: the game through that episode, nothing after.
-    const view = S.SpoilerLogic.viewThrough(state, n);
-    const ep = view.episodes.find((e) => e.number === n);
-    if (!ep) continue;
-    const lineup = (S.ActiveRosterLogic.lineupFor(view, ep.id, pid) || []).map((id) => castName(view, id));
-    console.log(`${slug} ${username}, episode ${n}: lineup ${lineup.length ? lineup.join(", ") : "none"}; says ${JSON.stringify(bullets(view, ep.id, pid).map((b) => b.text))}`);
-  }
-}
-
 // ---------- the command line ----------
 
 function argsOf(argv) {
@@ -2922,11 +2891,7 @@ async function main() {
   if (cmd === "summary") return summary();
   if (cmd === "judge") return judge(flags.dir);
   if (cmd === "compare") return compare(rest[0], flags.base);
-  if (cmd === "says") {
-    if (!(Number(rest[0]) >= 1)) throw new Error("says <episode>: an episode number");
-    return says(Number(rest[0]));
-  }
-  console.log("Usage: node scripts/dev-test/playtest.js matrix|run|exits|summary|judge|compare|says|down <show> <season> (see the header comment)");
+  console.log("Usage: node scripts/dev-test/playtest.js matrix|run|exits|summary|judge|compare|down <show> <season> (see the header comment)");
 }
 
 // The harness itself, for blind.js (F4's blind replays): the season's copy, the players, a game's draft and weekly moves, and

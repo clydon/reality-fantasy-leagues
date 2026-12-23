@@ -12,7 +12,7 @@ import { stampAirTimes } from "./air-times";
 // each of your games that has waivers, as waiver-view.ts words it, from your copy at your mark. Your own claim comes from
 // waiver_claims for you alone (src/lib/server/waivers.js readOwnClaim), and only once you've revealed the week's
 // episode: a claim made for you would say one of yours left. The writes go through the league routes the classic app
-// uses (/waivers/claims, /waivers/free-agency, asked `?quiet`). Not polled: read on opening the page and after a save.
+// uses (/waivers/claims, /waivers/free-agency). Not polled: read on opening the page and after a save.
 //
 // `seen`: the runs you've watched (step 15 part 2: per account, so Tonight's "Waivers ran" plate goes on every phone once you've
 // watched it on one; waiver_runs_seen), as "<leagueId>:<periodId>".

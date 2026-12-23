@@ -59,7 +59,6 @@ const seasonSays = (rows, n) => rows.filter((d) => d.episode_number === n).map((
   try {
     const fx = await fixture.up(pool);
     A = fx.users.alex;
-    for (const u of Object.values(fx.users)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     await pool.query(`UPDATE "user" SET role = 'admin' WHERE id = $1`, [A]);
     const season = fx.seasonId;
     const games = [fx.leagues.outlast, fx.leagues.lineup, fx.leagues.pool, fx.leagues.extra];

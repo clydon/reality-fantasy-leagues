@@ -20,6 +20,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const path = require("path");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const S = require("../../src/lib/game/state-logic.js");
@@ -47,7 +48,6 @@ function check(ok, label, detail) {
     const fx = await fixture.up(pool);
     const sid = fx.seasonId;
     const P = fx.leagues.pool;
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [Object.values(fx.users)]);
     const as = {};
     for (const who of ["alex", "riley", "jordan", "sam"]) as[who] = await api({ user: `zt_nd_${who}`, pass: PASSWORD });
     const league = async () => (await pool.query("SELECT state FROM leagues WHERE id = $1", [P])).rows[0].state;
@@ -129,7 +129,7 @@ function check(ok, label, detail) {
     st = await league();
     check(same(mine("riley"), [C(10), C(12), C(14)]), "  and one added back while there's room", JSON.stringify(mine("riley")));
     // The state every route returns carries the picks, nothing private (a pick isn't hidden before its lock: as a pool's).
-    const state = ((await as.sam.call("GET", `/api/leagues/${P}/state`)).body || {}).state;
+    const state = ((await Ways.look(as.sam, P)).body || {}).state;
     const seen = state && state.episodes ? S.PickEmLogic.picked((state.episodes.find((e) => e.id === ep6.id).picks || []).find((p) => p.playerId === pid.riley)) : null;
     check(same(seen, [C(10), C(12), C(14)]), "  the league's state as sam reads it has riley's picks", JSON.stringify(seen));
     gv = await gameOf("riley");

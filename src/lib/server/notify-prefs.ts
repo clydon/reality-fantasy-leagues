@@ -297,7 +297,7 @@ export interface Note {
   seasonId: string | null;
   /** The show's art (the bell no longer draws it on every row: step 8; kept for other readers). */
   art: string | null;
-  /** Its push type (push-core.js NOTIFICATION_TYPES), for the row's icon. */
+  /** Its push type (push-core.js TYPE_IDS), for the row's icon. */
   type: string;
   /** It asks you to decide something (a join request): it leads the new ones. */
   needs: boolean;
@@ -316,7 +316,7 @@ const ASKED = /^opinion:([^:]+):ask$/;
 
 /**
  * Whether a reminder still holds (the design round's step 8: an instruction for a moment that's gone is noise). Its key says what
- * it's about (db/reminders.js and backstage-remind.ts: `remind:<season>:<episode>:before|aired:<window>`; waiver-pushes.js:
+ * it's about (db/reminders.js and move-nudge.ts: `remind:<season>:<episode>:before|aired:<window>`; waiver-pushes.js:
  * `wremind:<league>:<week>:<claims due, ms>`): a "before" one goes once that episode has aired or you've watched it, an "aired" one
  * once you've watched it, a waiver one once its claims were due. Anything else always holds.
  */

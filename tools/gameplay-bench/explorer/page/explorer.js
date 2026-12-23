@@ -167,7 +167,7 @@
     $('game').classList.toggle('on', ui.surface === 'full');
     $('more').value = ['quick', 'detail', 'reveal', 'wizard'].includes(ui.surface) ? ui.surface : '';
     $('app-b').hidden = !ui.compare; $('compare').setAttribute('aria-checked', String(ui.compare));
-    for (const el of document.querySelectorAll('#tabs button,#tabs select,#app,#app-b,#compare,#size,#theme')) el.disabled = !s;
+    for (const el of document.querySelectorAll('#tabs button,#tabs select,#app,#app-b,#compare,#size')) el.disabled = !s;
   }
   function renderStepper(s) {
     const st = s?.steps; $('stepper').hidden = !st || !st.recorded;
@@ -196,7 +196,7 @@
       dev.querySelector('.checks').innerHTML = side.oracles ? (side.oracles.found.length ? side.oracles.found.map(f => '<span class="no" title="' + esc(f.detail) + '"><svg><use href="#i-x"/></svg>' + esc(ORACLES[f.oracle] || f.oracle) + '</span>').join('') : '<span class="ok"><svg><use href="#i-check"/></svg>No sideways scroll</span><span class="ok"><svg><use href="#i-check"/></svg>Choices read differently</span><span class="ok"><svg><use href="#i-check"/></svg>Every control named</span>') : '<span class="wait">Checking this screen…</span>';
     }
   }
-  const KNOWN = { 'known:classic-state-spoiler': 'The classic league state route (GET /api/leagues/{id}/state) returns the whole league: results past a person’s mark, and others’ open guesses. The app doesn’t read it; anyone calling it directly would see them.' };
+  const KNOWN = {};
   const ORACLES = { overflow: 'Scrolls sideways', indistinct: 'Choices read the same', unnamed: 'A control has no name', 'due-offscreen': 'Due move below the first screen' };
   const surfaceName = () => ({ tonight: 'Tonight', episodes: 'Episodes', hub: 'Hub', chat: 'Chat', full: (sides.a?.state.games.find(g => g.id === ui.gameId)?.name || 'Game'), quick: 'Quick action', detail: 'Player detail', reveal: 'Episode reveal', wizard: 'Create game' })[ui.surface] || ui.surface;
   function renderEvidence() {
@@ -257,7 +257,6 @@
   document.addEventListener('keydown', e => { const p = e.target.closest?.('[data-viewer]'); if (p && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); p.click(); } });
   $('game').onchange = () => { if (!$('game').value) return; ui.surface = 'full'; ui.gameId = $('game').value; task(frames); };
   $('more').onchange = () => { if (!$('more').value) return; ui.surface = $('more').value; if (ui.surface === 'reveal') { const me = sides.a.state.people.find(p => p.id === ui.viewerId); ui.episode = Math.max(1, Math.min(me.seen + 1, sides.a.state.latest)); } task(frames); };
-  $('theme').onchange = () => { ui.theme = $('theme').value; task(frames); };
   $('size').onchange = () => { ui.size = $('size').value; render(); };
   $('app').onchange = () => task(async () => {
     ui.app = $('app').value; if (!sides.a) return; await api('runtime/close', { id: sides.a.id }).catch(() => {}); sides.a = null;

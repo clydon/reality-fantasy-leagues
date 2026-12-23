@@ -260,29 +260,4 @@ function parseCastImport(raw, format) {
   return { castaways, repairs, sources: list(answer.sources).map(text).filter(Boolean) };
 }
 
-/** The importable rows as StateLogic.applyCastImport's proposal: { tribes, castaways }. */
-function toCastImport(parsed) {
-  const rows = list(parsed && parsed.castaways).filter((c) => c && c.name && !(c.problems || []).length);
-  const tribes = [];
-  rows.forEach((c) => {
-    const g = text(c.startingGroup);
-    if (g && !tribes.some((t) => sameName(t.name, g))) tribes.push({ name: g });
-  });
-  return {
-    tribes,
-    castaways: rows.map((c) => ({ name: c.name, photoUrl: text(c.photoUrl), tribeName: text(c.startingGroup) || null, props: isObj(c.props) ? c.props : {}, bio: c.bio || null })),
-  };
-}
-
-/** The importable rows' non-default roles as StateLogic.applyCastRoles' input: { castaways: [{ name, role }] }. */
-function toCastRoles(parsed, format) {
-  if (!format || !format.roles) return { castaways: [] };
-  const rows = list(parsed && parsed.castaways).filter((c) => c && c.name && !(c.problems || []).length);
-  return {
-    castaways: rows
-      .filter((c) => format.roles.values.includes(c.startingRole))
-      .map((c) => ({ name: c.name, role: c.startingRole })),
-  };
-}
-
-module.exports = { buildCastPrompt, parseCastImport, toCastImport, toCastRoles, roleChoices, cleanBio, cleanGoesBy, setGoesBy, cleanProps, BIO_KEYS, GOES_BY };
+module.exports = { buildCastPrompt, parseCastImport, roleChoices, cleanBio, cleanGoesBy, setGoesBy, cleanProps, BIO_KEYS, GOES_BY };

@@ -325,7 +325,7 @@ function plateOf(show: ShowData, sit: StartSit, open: { game: (leagueId: string)
   if (!play.length) return null;
   const moves = show.moves.filter(isRequired);
   const due = new Set(moves.filter((m) => m.kind !== "pickup" && m.episode === sit.n).map((m) => m.leagueId));
-  const replace = moves.filter((m) => m.kind === "pickup").map((m) => ({ leagueId: m.leagueId, href: m.href }));
+  const replace = moves.filter((m) => m.kind === "pickup").map((m) => ({ leagueId: m.leagueId, drop: m.drop }));
   const night = nightGroups(show, sit.n, due, replace);
   const bingo = bingoEpisode(show);
   const groups: NightGroup[] = [];

@@ -1,7 +1,7 @@
 import type { BotSeatSnapshot } from "@/lib/game/computer-players";
 import crypto from "crypto";
 import type { Pool, PoolClient } from "pg";
-import { resultsDiff, type ResultsUndo } from "@/lib/game/results-changes";
+import { type ResultsUndo } from "@/lib/game/results-changes";
 import type { LeagueState } from "@/lib/game/types";
 import type { SeatMoveKind } from "./shared-seats";
 
@@ -222,44 +222,6 @@ export async function recordChange(client: PoolClient, leagueId: string, state: 
 
 // ---- what the routes pass ----
 
-/** A results change to the episode `epId` (or numbered `episode`): the line, and the exact undo from the diff. */
-export function resultsChange(
-  userId: string | null,
-  episode: { epId: string } | { number: number },
-  text: (n: number) => string,
-  more: Partial<Pick<ChangeSpec, "kind" | "batch" | "detail">> = {}
-): ChangeOf {
-  return (before, after) => {
-    const n = "number" in episode ? episode.number : (after.episodes.find((e) => e.id === episode.epId) ?? before.episodes.find((e) => e.id === episode.epId))?.number;
-    if (n == null) return null;
-    const undo = resultsDiff(before, after, n);
-    if (!undo) return null;
-    return { userId, kind: more.kind ?? "results", tier: 2, episode: n, text: text(n), undo, batch: more.batch, detail: more.detail };
-  };
-}
-
-// Settings whose change does more than set a value (a show, a season, the reveal pointer, the waiver suggestion sync
-// casts, results and rules): logged, but put back by hand, not by Undo.
-const SIDE_EFFECTS = new Set(["showId", "wikiSeason", "revealedThroughEpisode", "waiverRecommendation"]);
-const words = (field: string) => field.replace(/([A-Z])/g, " $1").toLowerCase().trim();
-
-/** A settings change (tier 1), with Undo where putting the old value back does nothing else. */
-export function settingsChange(userId: string, field: string): ChangeOf {
-  return (before, after) => {
-    const was = (before.settings as unknown as Record<string, unknown>)[field];
-    const now = (after.settings as unknown as Record<string, unknown>)[field];
-    if (JSON.stringify(was) === JSON.stringify(now)) return null;
-    return {
-      userId,
-      kind: "settings",
-      tier: SIDE_EFFECTS.has(field) ? 2 : 1,
-      text: `Changed the game's settings (${words(field)})`,
-      detail: { field },
-      undo: SIDE_EFFECTS.has(field) ? null : { type: "settings", field, before: was ?? null, after: now ?? null },
-    };
-  };
-}
-
 // Settings Backstage never changes as a set, and the big ones a settings diff shouldn't carry. The game's spec (settings.game,
 // the game-specs flag) follows its fields: an Undo puts the fields back and the spec with them (StateLogic.syncGame).
 const NOT_A_SETTING = new Set(["showFormat", "showFormatData", "leagueRulesetData", "seasonRuleChanges", "adoptedRuleChanges", "declinedRuleChanges", "rulebook", "eventPoints", "game"]);
@@ -279,14 +241,6 @@ export function settingsSetChange(userId: string, text: string, opts: { kind?: s
 /** A change made for the game that isn't results or settings: the line only (`tier` 1 unless it moves standings). */
 export function plainChange(userId: string, kind: string, text: string, tier: Tier = 1): ChangeSpec {
   return { userId, kind, tier, text };
-}
-
-/** A change to one episode that isn't its results (its lineups locked, the episode edited or deleted): the line only. */
-export function episodeChange(userId: string, epId: string, kind: string, text: (n: number) => string, tier: Tier = 1): ChangeOf {
-  return (before, after) => {
-    const n = (before.episodes.find((e) => e.id === epId) ?? after.episodes.find((e) => e.id === epId))?.number;
-    return n == null ? null : { userId, kind, tier, text: text(n) };
-  };
 }
 
 /** Something done for one player (their lineup, their pick, their draft pick): a change only when it's someone else's seat. */

@@ -29,49 +29,9 @@ const impliedRules = [
   { whenExit: 'Removed', award: 'removed' },
 ];
 
-// ---------- wiki (db/wiki-sync.js) ----------
-// No show-specific vocabulary to read a table by, so the connector is only asked for the one thing
-// every reality competition reports: who left, and how.
-
+// ---------- wiki ----------
+// What's left for the old wiki read (gone 2026-10-29; its code 2026-12-23): the names stored formats and rulebooks still carry.
 const wikiEventTypes = [];
-
-function episodesSchema(z) {
-  return z.object({
-    episodes: z.array(
-      z.object({
-        number: z.number().int().describe('Episode number, starting at 1.'),
-        title: z.string().nullable().describe("Episode title, if given. Null if absent."),
-        airDate: z.string().nullable().describe('Air date exactly as printed. Null if absent.'),
-        eliminations: z
-          .array(
-            z.object({
-              name: z.string().describe("The person's FULL name."),
-              method: z
-                .enum(exitMethods)
-                .describe(
-                  'How they left: lost a challenge or vote and left the game -> Eliminated; withdrew ' +
-                    '-> Quit; removed for conduct or medical reasons -> Removed; won the season -> ' +
-                    'Winner. Use Other only if none fit.'
-                ),
-            })
-          )
-          .describe('Everyone who left the game PERMANENTLY in THIS episode, in the order they left.'),
-        events: z.array(z.object({ type: z.enum(['placeholder']), name: z.string() })).describe('Unused for this format.'),
-      })
-    ),
-  });
-}
-
-function episodesPrompt() {
-  return {
-    system:
-      'You extract structured data from wiki or recap text about a season of a reality competition ' +
-      "show. Report only what the text actually states. Never infer, complete or correct anything " +
-      "from outside knowledge of the show -- if a field isn't in the text, return null, and if you " +
-      'cannot tell whether someone left this episode, omit them rather than guessing.',
-    user: 'Extract the per-episode record for this season: who left each episode and how.',
-  };
-}
 
 // ---------- research (db/episode-research.js) ----------
 // Only the two things every show this format covers can reliably report: did they leave, and were
@@ -185,11 +145,6 @@ const data = {
 };
 
 module.exports = defineFormat(data, {
-  wiki: {
-    episodesSchema,
-    episodesPrompt,
-    rejectEvent: () => null,
-  },
   research: {
     entryProblems: researchEntryProblems,
     notes: researchNotes,

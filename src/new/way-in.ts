@@ -77,14 +77,6 @@ export function parseFirstRun(raw: string | null, now = Date.now()): FirstRunPic
   }
 }
 
-export function readFirstRun(): FirstRunPicks {
-  try {
-    return parseFirstRun(localStorage.getItem(KEY));
-  } catch {
-    return EMPTY();
-  }
-}
-
 export function writeFirstRun(p: Omit<FirstRunPicks, "at">) {
   try {
     localStorage.setItem(KEY, JSON.stringify({ ...p, at: Date.now() }));

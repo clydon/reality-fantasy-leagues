@@ -1,12 +1,12 @@
 // One look, Night (light mode retired by the user, 2026-12-23), and Lock it down, the pure halves (docs/PLAN-new-design.md step 15
-// part 4): nothing left that could draw a page light, a game colour as text (src/new/games.ts), and the engine's competitive mode
+// part 4): nothing left that could draw a page light, a game's colour (src/new/games.ts), and the engine's competitive mode
 // (GhostLogic.lockedDown: nobody new joins, and Who can join comes back as it was). Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { gameInk, inkOf } = jiti("../src/new/games.ts");
+const { gameColour } = jiti("../src/new/games.ts");
 const StateLogic = require("../src/lib/game/state-logic.js");
 const { GhostLogic } = StateLogic;
 
@@ -18,13 +18,17 @@ test("light mode is retired: every page's HTML is Night from the server, and not
   for (const f of files) {
     const text = fs.readFileSync(path.join(src, f), "utf8");
     assert.ok(!/gys_theme|rfl\.theme|classList\.(toggle|remove)\("dark"|prefers-color-scheme/.test(text), `${f} still chooses a theme`);
+    assert.ok(!/["'`\s]dark:[\w[-]/.test(text), `${f} still has a dark: class (there's one look: write its value plainly)`);
+  }
+  for (const f of ["app/globals.css", "app/(new)/new.css"]) {
+    const css = fs.readFileSync(path.join(src, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    assert.ok(!/(^|\n):root \{[^}]*--(background|nd-dim):/.test(css) && !/custom-variant dark|html\.dark/.test(css), `${f} has one set of colours, said for :root and .dark together`);
   }
 });
 
-test("a game's colour as text: mixed with the ink by --nd-ink-mix (62% on Studio, all of it on Night)", () => {
-  assert.equal(gameInk("Outlast"), "color-mix(in oklab, #f2804b var(--nd-ink-mix, 100%), var(--foreground))");
-  assert.equal(gameInk("Something new"), "var(--muted-foreground)");
-  assert.equal(inkOf("var(--good)"), "color-mix(in oklab, var(--good) var(--nd-ink-mix, 100%), var(--foreground))");
+test("a game's colour: its own, or a quiet one for a game the new design doesn't know yet", () => {
+  assert.equal(gameColour("Outlast"), "#f2804b");
+  assert.equal(gameColour("Something new"), "var(--muted-foreground)");
 });
 
 function shared(settings = {}) {

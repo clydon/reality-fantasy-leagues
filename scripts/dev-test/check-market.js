@@ -27,6 +27,7 @@
 // other checks: never run two at once. Prints PASS/FAIL, then ALL PASS or how many failed.
 require("dotenv").config({ path: ".env.local", quiet: true });
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api } = require("./browser");
 const fixture = require("./new-fixture");
 const S = require("../../src/lib/game/state-logic.js");
@@ -98,7 +99,7 @@ const week = (st) => S.WaiverLogic.current(st);
     let st = await league(L);
     check(!problems.length && st.settings.draftRank === "worth" && S.MarketLogic.on(st) && G.sameValue(S.WaiverLogic.windows(st), { schedule: "everyEpisode", every: 3, swaps: 2 }) && S.WaiverLogic.replaceRule(st) === "always",
       "Lineup League made a shared market of two (30 each, a trade 1), ranked by worth: a window after every episode, both tradeable", JSON.stringify([problems, st.settings.draftRank, S.WaiverLogic.windows(st)]));
-    let r = await as.alex.call("POST", `/api/leagues/${L}/draft/force-start`, {});
+    let r = await Ways.startDraft(as.alex, L);
     st = await league(L);
     const p = S.PriceLogic.prices(st);
     const still = st.castaways.filter((c) => c.status === "active").map((c) => c.id).sort((a, b) => p.get(b) - p.get(a) || (a < b ? -1 : 1));
@@ -109,7 +110,7 @@ const week = (st) => S.WaiverLogic.current(st);
     const teams = { alex: [dearest, cheap[3]], riley: [second, rileyMate], jordan: [cheap[0], cheap[1]], sam: [cheap[2], cheap[3]] };
     check(r.status === 200 && p.get(dearest) === 20 && p.get(dearest) > p.get(cheap[0]), `  the prices come from the results: ${p.get(dearest)} for the dearest down to ${p.get(cheap[3])}`, JSON.stringify([r.status, [...p.values()]]));
     for (const who of ["alex", "riley", "jordan", "sam"]) {
-      r = await as[who].call("POST", `/api/leagues/${L}/draft/blind/lock`, { playerId: pL[who], castawayIds: teams[who] });
+      r = await Ways.lock(as[who], L, { playerId: pL[who], castawayIds: teams[who] });
       if (r.status !== 200) check(false, `  ${who} locks in a team`, `${r.status} ${errorOf(r)}`);
     }
     st = await league(L);
@@ -127,9 +128,9 @@ const week = (st) => S.WaiverLogic.current(st);
     const rileyBuy = still.find((id) => !teams.riley.includes(id) && p.get(id) + 1 <= rileyCash + p.get(rileyMate) && id !== dearest);
     r = await as.riley.call("PUT", `/api/leagues/${L}/waivers/claims`, { pairs: [{ addId: rileyBuy, dropId: rileyMate }] });
     check(r.status === 200, "  a cheaper one is claimed", `${r.status} ${errorOf(r)}`);
-    r = await as.riley.call("POST", `/api/leagues/${L}/waivers/process`, {});
-    check(r.status === 403, "  riley can't run waivers (she doesn't run the game)", `${r.status}`);
-    r = await as.alex.call("POST", `/api/leagues/${L}/waivers/process`, {});
+    r = await Ways.runWaivers(as.jordan, L);
+    check(r.status === 403, "  jordan can't run waivers (they don't run the game)", `${r.status}`);
+    r = await Ways.runWaivers(as.alex, L);
     st = await league(L);
     const tx = (st.midSeason.log || []).find((x) => x.playerId === pL.riley);
     check(r.status === 200 && !!tx && tx.sold === p.get(rileyMate) && tx.paid === p.get(rileyBuy) && tx.fee === 1 && cash(st, "riley") === rileyCash + p.get(rileyMate) - p.get(rileyBuy) - 1 && teamOf(st, pL.riley).includes(rileyBuy),
@@ -154,7 +155,7 @@ const week = (st) => S.WaiverLogic.current(st);
     const samView = S.GhostLogic.viewFor(st, pL.sam, 3);
     check(!(samView.midSeason.log || []).length && cash(samView, "riley") === rileyCash && teamOf(samView, pL.riley).includes(rileyMate), "  sam's copy (seen through 3) has none of the week's trades: riley's cash as after the draft", JSON.stringify(samView.midSeason.log));
     // Undo last waiver run takes the week's trades back, and the cash with them.
-    r = await as.alex.call("POST", `/api/leagues/${L}/waivers/undo`, {});
+    r = await Ways.undoWaivers(as.alex, L);
     st = await league(L);
     check(r.status === 200 && !(st.midSeason.log || []).length && cash(st, "riley") === rileyCash && cash(st, "jordan") === jordanCash && teamOf(st, pL.riley).includes(rileyMate) && !teamOf(st, pL.jordan).includes(dearest),
       "  alex's Undo last waiver run takes the trades back, and the cash with them", `${r.status} ${errorOf(r)}`);
@@ -175,11 +176,11 @@ const week = (st) => S.WaiverLogic.current(st);
     const ranked = st.castaways.filter((c) => c.status === "active").map((c) => c.id).sort((a, b) => xp.get(b) - xp.get(a) || (a < b ? -1 : 1));
     const [xDear, xNext] = ranked;
     const [xCheap1, xCheap2, xCheap3] = ranked.slice(-3);
-    await as.alex.call("POST", `/api/leagues/${X}/draft/force-start`, {});
+    await Ways.startDraft(as.alex, X);
     const picks = [[as.alex, xCheap1], [as.casey, xDear], [as.casey, xCheap2], [as.alex, xNext]];
     let picked = true;
     for (const [who, id] of picks) {
-      r = await who.call("POST", `/api/leagues/${X}/draft/pick`, { castawayId: id });
+      r = await Ways.pick(who, X, id);
       if (r.status !== 200) {
         picked = false;
         check(false, "  a pick goes through", `${r.status} ${errorOf(r)}`);
@@ -188,7 +189,7 @@ const week = (st) => S.WaiverLogic.current(st);
     st = await league(X);
     check(!problems.length && picked && G.sameValue(st.draftLog.map((e) => e.price), picks.map(([, id]) => xp.get(id))) && S.MarketLogic.cash(st, pX.casey) === 40 - xp.get(xDear) - xp.get(xCheap2),
       `ZT Extra made an exclusive snake market of two (40 each): the draft's log records each price (${st.draftLog.map((e) => e.price).join(", ")}), casey's cash the rest`, JSON.stringify([problems, st.draftLog]));
-    r = await as.alex.call("POST", `/api/leagues/${X}/waivers/process`, {});
+    r = await Ways.runWaivers(as.alex, X);
     const rc = await as.casey.call("POST", `/api/leagues/${X}/waivers/free-agency`, { addId: xNext, dropId: xCheap2 });
     check(r.status === 200 && rc.status === 409 && /not a free agent/.test(errorOf(rc)), "  after Process now, casey can't buy one of alex's (409: not a free agent)", `${r.status} ${rc.status} ${errorOf(rc)}`);
     r = await as.casey.call("POST", `/api/leagues/${X}/waivers/free-agency`, { addId: xCheap3, dropId: xCheap2 });
@@ -199,8 +200,8 @@ const week = (st) => S.WaiverLogic.current(st);
     const P = fx.leagues.pool;
     const pP = await pidsOf(P);
     problems = await remake(P, { preset: "weekly-lineup", get: { by: "draft", each: 2, order: "auction", budget: { total: 20, trade: {} } }, count: { start: 1 } });
-    r = await as.alex.call("POST", `/api/leagues/${P}/draft/force-start`, {});
-    r = await as.jordan.call("GET", `/api/leagues/${P}/state`);
+    r = await Ways.startDraft(as.alex, P);
+    r = await Ways.look(as.jordan, P);
     st = await league(P);
     check(!problems.length && S.AuctionLogic.settled(st) && Object.values(pP).every((pid) => teamOf(st, pid).length === 2 && S.MarketLogic.cash(st, pid) === 18) && S.PriceLogic.prices(st).size > 0,
       "Pool Party made an auction that trades from Episode 1: jordan's read settles it, everyone filled at 1 each, 18 left to trade with; prices from the data after it", JSON.stringify([problems, r.status, Object.values(pP).map((pid) => S.MarketLogic.cash(st, pid))]));

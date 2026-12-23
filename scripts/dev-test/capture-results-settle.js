@@ -91,7 +91,6 @@ function fullAnswer(prompt, { eric = true, devin = true } = {}) {
       deskId,
       await hashPassword(fixture.PASSWORD),
     ]);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [[...Object.values(fx.users), deskId]]);
     await pool.query("DELETE FROM app_settings WHERE key = 'tiebreak'");
     // Episode 6 (weekly from the premiere) aired two days ago: its final results have passed.
     await pool.query(

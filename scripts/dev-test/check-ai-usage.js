@@ -143,33 +143,8 @@ const rowsOf = (pool, where, params = []) => pool.query(`SELECT * FROM ai_usage 
     const headers = { "x-gys-bot": bot.url };
     const as = { desk: await api({ user: U("desk"), pass: PASSWORD, headers }), jo: await api({ user: U("jo"), pass: PASSWORD, headers }) };
 
-    // 1. Ask ChatGPT for me, answered, then with the bot down.
-    const prompt = "zt-au: a question of 54 characters for the stand-in bot";
-    let r = await as.desk.call("POST", "/api/ask-ai", { prompt });
-    check(r.status === 200 && r.body.answer === "Here is the answer you asked for.", "Ask ChatGPT for me answers through the stand-in", JSON.stringify(r.body).slice(0, 120));
-    await sleep(300);
-    let rows = await rowsOf(pool, "user_id = $1 AND feature = 'ask-for-me'", [ids.desk]);
-    const a = rows[0];
-    check(rows.length === 1, "one row for the ask", `${rows.length}`);
-    if (a) {
-      check(a.way === "bot" && a.provider === "chatgpt" && a.model === "gpt-5.5", "a bot row: ChatGPT, priced as GPT-5.5", `${a.way} ${a.provider} ${a.model}`);
-      check(a.trigger === "check", "the stand-in's ask is a check's", a.trigger);
-      check(a.prompt_chars === prompt.length && a.answer_chars === "Here is the answer you asked for.".length, "the prompt's and answer's sizes", `${a.prompt_chars} ${a.answer_chars}`);
-      check(a.ok === true && a.seconds > 0 && a.error === null, "ok, with its seconds", `${a.ok} ${a.seconds}`);
-      check(Number(a.est_usd) > 0 && Number(a.est_pass_usd) > 0 && Number(a.est_pass_usd) < Number(a.est_usd), "both prices, the paid pass's the lower", `${a.est_usd} ${a.est_pass_usd}`);
-      check(a.tokens_basis === "chars/4" && a.web_searches === 5 && a.price_table, "tokens by characters, the assumed searches, the table's date", `${a.tokens_basis} ${a.web_searches} ${a.price_table}`);
-      check(!Object.values(a).some((v) => typeof v === "string" && v.includes("zt-au: a question")), "no text of the prompt or answer in the row");
-    }
-    bot.down = true;
-    r = await as.desk.call("POST", "/api/ask-ai", { prompt });
-    check(r.status === 502, "the bot down: the route's own error", `${r.status}`);
-    await sleep(300);
-    rows = await rowsOf(pool, "user_id = $1 AND feature = 'ask-for-me' AND ok = false", [ids.desk]);
-    check(rows.length === 1 && /not answering/.test(rows[0]?.error ?? ""), "a failed row with its error", rows[0]?.error ?? "none");
-    bot.down = false;
-
-    // 2. The desk's Run now: the schedule check on episode 2.
-    r = await as.desk.call("POST", `/api/desk/seasons/${ids.season}/runs`, { kind: "schedule", episode: 2 });
+    // 1. The desk's Run now: the schedule check on episode 2.
+    let r = await as.desk.call("POST", `/api/desk/seasons/${ids.season}/runs`, { kind: "schedule", episode: 2 });
     check(r.status === 200, "Run now queued", `${r.status} ${JSON.stringify(r.body).slice(0, 160)}`);
     let run = [];
     for (let t = 0; t < 60 && !run.length; t++) {
@@ -196,7 +171,7 @@ const rowsOf = (pool, where, params = []) => pool.query(`SELECT * FROM ai_usage 
     await read("Mozilla/5.0 AppleWebKit/537.36; compatible; ChatGPT-User/1.0; +https://openai.com/bot");
     await read("Mozilla/5.0 AppleWebKit/537.36; compatible; ChatGPT-User/1.0; +https://openai.com/bot");
     await sleep(800);
-    rows = await rowsOf(pool, "ref = $1", [`brief:${code}`]);
+    let rows = await rowsOf(pool, "ref = $1", [`brief:${code}`]);
     check(rows.length === 1, "ChatGPT reading it: one row, however often it reads", `${rows.length}`);
     if (rows[0]) check(rows[0].way === "diy" && rows[0].feature === "copy-prompt" && rows[0].user_id === ids.jo && rows[0].ok === null && rows[0].trigger === "person", "a do-it-yourself row, the person's, its answer unknown", `${rows[0].way} ${rows[0].feature} ${rows[0].ok}`);
 

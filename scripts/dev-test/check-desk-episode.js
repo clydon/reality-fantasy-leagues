@@ -115,7 +115,7 @@ async function up(pool) {
   )).id;
   for (const [i, slug] of FACES.entries()) {
     await pool.query("INSERT INTO season_cast (season_id, name, tribe_name, photo_url, sort_order) VALUES ($1, $2, $3, $4, $5)", [
-      ids.season, nameOf(slug), TRIBES[i % 3][1], `/mock/showcase/img/survivor-51/${slug}.jpg`, i,
+      ids.season, nameOf(slug), TRIBES[i % 3][1], `/landing/survivor-51/${slug}.jpg`, i,
     ]);
   }
   // The couch and its one game, results through Episode 4 (the demo builder's: the i-th of the cast out in Episode i+1).
@@ -124,7 +124,7 @@ async function up(pool) {
     id: "zt-de", showId: SHOW, showName: NAME, seasonName: SEASON, episodeCount: 10,
     players: [{ key: "jo", name: "jo", color: "#888" }, { key: "sam", name: "sam", color: "#888" }],
     groups: TRIBES.map(([key, name, color]) => ({ key, name, color })),
-    castaways: FACES.map((slug, i) => ({ key: `k${i}`, name: nameOf(slug), placement: i + 1, photoUrl: `/mock/showcase/img/survivor-51/${slug}.jpg`, groupKey: TRIBES[i % 3][0], exitEpisode: Math.min(i + 1, 10), exitMethod: "Voted Out" })),
+    castaways: FACES.map((slug, i) => ({ key: `k${i}`, name: nameOf(slug), placement: i + 1, photoUrl: `/landing/survivor-51/${slug}.jpg`, groupKey: TRIBES[i % 3][0], exitEpisode: Math.min(i + 1, 10), exitMethod: "Voted Out" })),
   }, "pickem", 4)));
   S.migrateLeagueState(state);
   state.settings.showId = SHOW;

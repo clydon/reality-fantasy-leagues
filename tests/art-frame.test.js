@@ -1,12 +1,11 @@
 // A show's art, framed (docs/PLAN-desk-parity.md part 7b; src/lib/art-frame.ts): a framing set for one image frames that image
 // only (classic's, with no image of its own, framed the show's poster), it rides on the image's address and comes back off it,
-// the window over the whole image follows the point the crops keep, and classic never reads one set for another image.
-// Run with `npm test`.
+// and the window over the whole image follows the point the crops keep. Run with `npm test`.
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("path");
 const jiti = require("jiti")(__filename, { alias: { "@": path.join(__dirname, "..", "src") } });
-const { cleanArtLink, cleanFrame, classicArtStyle, frameAt, frameFor, frameLine, frameStyle, framedUrl, frameWindow, splitFrame } = jiti("../src/lib/art-frame.ts");
+const { cleanArtLink, cleanFrame, frameAt, frameFor, frameLine, frameStyle, framedUrl, frameWindow, splitFrame } = jiti("../src/lib/art-frame.ts");
 
 const POSTER = "https://image.tmdb.org/t/p/w500/s51.jpg";
 const SHOW = "https://example.com/key-art.jpg";
@@ -80,15 +79,6 @@ test("the window over the whole image is what the main crop keeps", () => {
   // A finger at the image's left edge puts the window there; at its centre, the middle; the axis it can't move stays 50.
   assert.deepEqual(frameAt({ x: 50, y: 50, zoom: 1 }, 16 / 9, 0.707, 0, 0.9), { x: 0, y: 50, zoom: 1 });
   assert.deepEqual(frameAt({ x: 10, y: 50, zoom: 1 }, 16 / 9, 0.707, 0.5, 0.5), { x: 50, y: 50, zoom: 1 });
-});
-
-test("classic reads the desk's framing of its own poster, and never one set for another image", () => {
-  assert.deepEqual(classicArtStyle({ y: 88, color: 1, frame: { x: 8, y: 50, zoom: 2, url: POSTER } }, SHOW), { y: 88, color: 1 });
-  assert.equal(classicArtStyle({ frame: { x: 8, y: 50, zoom: 2, url: POSTER } }, SHOW), null);
-  assert.deepEqual(classicArtStyle({ y: 88, color: 1, frame: { x: 8, y: 50, zoom: 2, url: SHOW } }, SHOW), { x: 8, y: 50, zoom: 2, color: 1 });
-  // Classic's own (no image) is as it was.
-  assert.deepEqual(classicArtStyle({ x: 55, y: 0, zoom: 1.9, color: 0.85 }, SHOW), { x: 55, y: 0, zoom: 1.9, color: 0.85 });
-  assert.equal(classicArtStyle(null, SHOW), null);
 });
 
 test("a link is an image's https address, nothing else", () => {

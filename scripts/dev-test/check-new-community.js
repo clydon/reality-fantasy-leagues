@@ -91,7 +91,6 @@ function fullAnswer(prompt, { danny = true, eric = true, devin = true } = {}) {
     const A = `?couch=${fx.couchId}`;
     const B = `?couch=${fx.extraCouchId}`;
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/survivor.jpg' WHERE slug = 'zt-nd-survivor'`);
-    await pool.query(`INSERT INTO user_settings (user_id, ui) SELECT unnest($1::text[]), 'new' ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [Object.values(fx.users)]);
     await pool.query("UPDATE show_seasons SET premiere_date = premiere_date - 5 WHERE id = $1", [sid]);
     // Staged before 6b and never reviewed: never carried over.
     await pool.query(

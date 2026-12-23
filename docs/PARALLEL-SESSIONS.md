@@ -68,14 +68,12 @@ What `new` does, by hand, for the engine lane (take each lane's name, branch and
 6. **Its checks:** run `$env:BASE = "http://localhost:3002"` in the lane's terminal first. Every `scripts/dev-test/` check reads
    `BASE`, and reads the database from the `.env.local` of the folder it runs in.
 
-It also links `.models/` (the embedding model) to the main folder's, adds `BASE` to `.env.local` for the checks, and links
-the memory. The database copy takes about a second (all 99 tables, pgvector included) and `npm ci` about 50 s.
+It also adds `BASE` to `.env.local` for the checks, and links the memory. The database copy takes about a second (all 99 tables, pgvector included) and `npm ci` about 50 s.
 
 **What a worktree doesn't have:** anything git ignores. That means the production backups (`backups/`), the mocks
 (`.impeccable/mocks/`) and `.env.local`. A lane reaches the backups by full path (e.g. `shadow-leagues.js sync
 --from=C:\Users\conor\reality-fantasy-leagues\backups\<backup>`). Design work, which lives in the mocks, stays in the main folder.
-A lane that builds to the mock reads it there by full path, read only, and shoots its scenarios with
-`shoot-mock-scenarios.js --mock=C:\Users\conor\reality-fantasy-leagues\.impeccable\mocks\site`.
+A lane that builds to a mock reads it there by full path, read only, and shoots its frames with `story-mock.js`.
 
 ## Work in a lane
 

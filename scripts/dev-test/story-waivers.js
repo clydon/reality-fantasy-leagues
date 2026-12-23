@@ -1,5 +1,5 @@
 // Dev-only test bank: the new design's Waivers page through a waiver week, for a design round's screenshot story (step 8).
-// For each phase it brings waivers-fixture.js up on the new design (--ui=new: its season followed, its people opening on the new
+// For each phase it brings waivers-fixture.js up (its season followed, its people on the new
 // design), then shoots /show/<season>/waivers at --width as each person, in each of the fixture's two games (Classic, exclusive;
 // Roster, shared), with the page's words and an overlap report beside each frame:
 //   sam   (zt_wplayer)  owed a replacement for Jelly: the page, its claim picker (Replace), and claims saved (phase claimed)
@@ -56,7 +56,7 @@ const tapText = async (page, text) => {
   const errors = [];
   try {
     for (const phase of PHASES) {
-      await fixture.up(pool, [`--phase=${phase}`, "--ui=new"]);
+      await fixture.up(pool, [`--phase=${phase}`]);
       const { rows } = await pool.query(`SELECT id FROM show_seasons WHERE name = 'zt-waivers' ORDER BY season_number DESC LIMIT 1`);
       const season = rows[0].id;
       for (const who of WHO) {

@@ -5,7 +5,7 @@
 // it for (alsoCouldBe).
 //
 // The cascade it measures, cheapest first: the reader's game when it's sure; else a choice of the top CHOICES games the meaning
-// reader ranks (the app's own bge-small embeddings, db/embeddings.js), the no-AI stand-in for "did you want this, or that?". Later
+// reader ranks (a small local model's, writer-spike/embed.js), the no-AI stand-in for "did you want this, or that?". Later
 // readers (our model, GPT) plug in as --reader values. Each base row's class:
 //   right       sure, and the game it means
 //   choice      not sure, and the game it means is among the choices

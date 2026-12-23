@@ -4163,8 +4163,8 @@ CC0) from the sample sheet. The story: https://claude.ai/artifact/7whn8ampbC1ZYj
 ## 2026-12-20 · The type scale: the twelve decisions applied (BACKLOG 601)
 
 The user, on the specimen (https://claude.ai/artifact/Kumqh9wTSP2VmAkBUNtk4y): "take your recommendations on all 12". Applied in one
-commit (7e442cba): the roles' values, the hand-typed places moved by scripts/design-system/apply-scale.js (a one-off kept as the
-record), the ratchet pruned. The story: https://claude.ai/artifact/KzjDndoKtCrZqBQmMSFfih; what each became: named-styles-inventory.md
+commit (7e442cba): the roles' values, the hand-typed places moved by scripts/design-system/apply-scale.js (a one-off, in git
+until 2026-12-23), the ratchet pruned. The story: https://claude.ai/artifact/KzjDndoKtCrZqBQmMSFfih; what each became: named-styles-inventory.md
 "Settled"; DESIGN.md's Typography and Named styles. Decided in the session loop:
 
 1. **Only intrinsic elements were moved.** A named step beside a component's own size can flip which one wins (Tailwind sorts named

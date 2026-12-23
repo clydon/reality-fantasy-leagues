@@ -4,7 +4,7 @@
 // draft route, as alex (who runs them all).
 //
 //   BASE=http://localhost:3027 node scripts/dev-test/draft-rooms-shots.js --label=before-12 --people=12 [--out=.ui-atlas/stories/draft-rooms]
-//        [--width=390 --height=844] [--only=snake,blind,auction,draw,sport,around|bids] [--theme=studio] [--keep]
+//        [--width=390 --height=844] [--only=snake,blind,auction,draw,sport,around|bids] [--keep]
 //        [--league=baseball/mlb] [--nonumbers]   (`bids` only, and on its own: the sport's game is then an auction)
 //
 // Frames: <out>/<label>/<view>.png (the first phone view) and <view>-whole.png, and words.json (each view's words, any words over
@@ -39,7 +39,6 @@ const has = (k) => ONLY.includes(k);
   try {
     const w = await df.up(pool, { people: N, auction: true, draw: true, sport: has("sport") || has("bids"), league: arg("league", undefined), numbers: !args.includes("--nonumbers"), live: 0 });
     const L = w.leagues;
-    if (arg("theme", "")) await pool.query(`INSERT INTO user_settings (user_id, theme) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET theme = $2`, [w.users.alex, arg("theme", "")]);
     const me = await api({ user: df.username("alex"), pass: df.PASSWORD });
     const act = async (leagueId, body, season = w.seasonId) => {
       const r = await me.call("POST", `/api/seasons/${season}/draft`, { leagueId, ...body });

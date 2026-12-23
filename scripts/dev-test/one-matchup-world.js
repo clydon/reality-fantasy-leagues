@@ -19,6 +19,7 @@
 require("dotenv").config({ path: ".env.local", quiet: true });
 const fs = require("fs");
 const { Pool } = require("pg");
+const Ways = require("./game-ways");
 const { api: signIn } = require("./browser");
 const { moveStart, setKeptAside } = require("./real-game-world");
 const { sportSpec, SPORT_BASES } = require("../../src/lib/game/start-gallery/sports.js");
@@ -99,7 +100,7 @@ async function record(w, on) {
           for (const [i, who] of ["riley", "jordan", "sam", "alex"].entries()) {
             const me = await as(who);
             if (who !== "alex") {
-              const j = await me.call("POST", "/api/leagues/join", { code: rows[0].join_code });
+              const j = await Ways.join(me, { code: rows[0].join_code });
               if (j.status !== 200) { notes.push(`${who} didn't join ${kind}${on}: ${said(j)}`); continue; }
             }
             // His move, and jordan's: in it with no pick yet (who's in and hasn't picked).

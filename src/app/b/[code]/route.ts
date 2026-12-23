@@ -8,7 +8,7 @@ import { counted } from "@/lib/server/looks";
 export const GET = counted(async (req: Request, { params }: { params: Promise<{ code: string }> }) => {
   const { code } = await params;
   const headers = { "Content-Type": "text/plain; charset=utf-8", "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store" };
-  const body = /^[A-Za-z0-9_-]{16}$/.test(code) ? await readBrief(code, req.headers.get("user-agent"), "page") : null;
+  const body = /^[A-Za-z0-9_-]{16}$/.test(code) ? await readBrief(code, req.headers.get("user-agent")) : null;
   if (body === null) return new Response("This brief has expired. Go back to Game Your Show and ask again.\n", { status: 404, headers });
   return new Response(body, { headers });
 });

@@ -57,7 +57,6 @@ function check(ok, what, detail = "") {
     const fx = await fixture.up(pool);
     const sid = fx.seasonId;
     const tsid = fx.traitorsSeasonId;
-    for (const u of Object.values(fx.users)) await pool.query(`INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'`, [u]);
     await pool.query(`UPDATE shows SET art_url = '/mock/showcase/art/traitors.jpg' WHERE slug = 'zt-nd-traitors'`);
     for (const n of [1, 2, 3]) {
       await pool.query(`INSERT INTO season_episodes (season_id, number, title, source) VALUES ($1, $2, $3, 'listing')`, [tsid, n, `ZT Title ${n}`]);

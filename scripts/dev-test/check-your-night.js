@@ -53,7 +53,6 @@ const state = (page) =>
   try {
     const fx = await fixture.up(pool);
     const sid = fx.seasonId;
-    await pool.query("INSERT INTO user_settings (user_id, ui) VALUES ($1, 'new'), ($2, 'new') ON CONFLICT (user_id) DO UPDATE SET ui = 'new'", [fx.users.alex, fx.users.sam]);
     const phone = async (who, motion, height = 844) => {
       const b = await open({ user: fixture.username(who), pass: fixture.PASSWORD, width, height, motion });
       closers.push(b.close);

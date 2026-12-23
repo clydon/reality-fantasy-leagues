@@ -81,8 +81,7 @@ const downWords = (d: string) => d.replace("&", "and");
  * says Final alone. `finalsOpen`: a final shows its score unless hidden (the sports pages' rule: B1's decision 2); without it, a
  * final asks first (the hub's: A1). `pollOnScreen`: a live game asks for its clock only while on screen (a list of many).
  */
-/** A side's tag on the bug: the team's colour as a slab (a tag, never a fill; its edge from the foreground so a pale colour holds on
- *  Studio too), or your couch's picture for the team in its place, a 22 px square that carries the colour on its own cut corner
+/** A side's tag on the bug: the team's colour as a slab (a tag, never a fill; its edge from the foreground), or your couch's picture for the team in its place, a 22 px square that carries the colour on its own cut corner
  *  (docs/PLAN-team-logos.md). */
 function TeamSlab({ team, color }: { team: string; color: string | null | undefined }) {
   const picture = useTeamPicture(team);

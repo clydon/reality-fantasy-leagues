@@ -1,7 +1,7 @@
 // Review contracts, not new engine restrictions. Engine bounds come from exports.
 const surfaces=[['create','Create / preview'],['mini','Overview / mini'],['quick','Quick action'],['full','Full game'],['detail','Detail / scoring'],['reveal','Episode reveal']].map(([id,name])=>({id,name}));
 const viewports=[{id:'small-phone',width:360,height:700,textScale:1},{id:'phone',width:390,height:844,textScale:1},{id:'desktop',width:1280,height:900,textScale:1},{id:'large-text',width:390,height:844,textScale:2}];
-const themes=['night','studio'];
+const themes=['night'];
 const common=['Recognizable game/episode context; a visible next action when required.','Permitted people, picks, scores and cast open their corresponding detail directly.','Preserve draft choices, filters, episode, disclosure and return context.','Do not expose outcomes or choices past the viewing and game-sharing boundary.','Scales, units, zero and missing values must be truthful. Never add unrelated game metrics.'];
 const main={
   team:{graphic:'Roster plus contribution comparison',data:['held participants','counted starters / best N','bench excluded','episode and overall points'],overflow:'Compact participant strip with an explicit count; expand the complete roster and scoring ledger.',tags:['roster','counts','points','history']},
