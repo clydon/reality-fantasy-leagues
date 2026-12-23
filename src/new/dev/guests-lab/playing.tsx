@@ -3,10 +3,11 @@
 // What are we playing? (docs/design-round/guests-shape.md, "Running a room"): the host's one list, how tonight works for everyone else, and
 // making a season of it. The calls are always on; one more can go beside them, and it pays into the same points. Local development only.
 import { useState, type ReactNode } from "react";
-import { ChevronRight, EyeOff, Grid3x3, ListChecks, ListOrdered, UserMinus, type LucideIcon } from "lucide-react";
+import { ChevronDown, ChevronRight, EyeOff, Grid3x3, ListChecks, ListOrdered, UserMinus, type LucideIcon } from "lucide-react";
 import { Chip } from "../../ui/chip";
+import { Btn } from "../../ui/parts";
 import { Sheet } from "../../ui/sheet";
-import { eachOf, offeredOf, PAYS, type GameId } from "./games";
+import { eachOf, kindsOf, needed, offeredOf, PAYS, whoCan, without, type GameId } from "./games";
 import { Pet } from "./pet";
 import { Bar } from "./room";
 import type { Night } from "./night";
@@ -19,21 +20,36 @@ const Mark = ({ id }: { id: GameId }) => {
 };
 
 /** The host's: one tap picks it, and the lobby says so on every phone. */
-export function Playing({ open, onClose, night, n, value, onPick, begun = false, show = false, season = false }: { open: boolean; onClose: () => void; night: Night; n: number; value: GameId; onPick: (g: GameId) => void; begun?: boolean; show?: boolean; /** Opened on the season's page. */ season?: boolean }) {
+export function Playing({ open, onClose, night, n, value, onPick, begun = false, show = false, season = false, out = [], onOut = () => {}, who = false }: { /** Left out of a draft. */ out?: string[]; onOut?: (x: string[]) => void; /** Opened on who can be picked. */ who?: boolean; open: boolean; onClose: () => void; night: Night; n: number; value: GameId; onPick: (g: GameId) => void; begun?: boolean; show?: boolean; /** Opened on the season's page. */ season?: boolean }) {
   const [page, setPage] = useState(season);
   const list = offeredOf({ night, n, begun, show });
+  const drafts = (g: GameId) => g === "blind" || g === "turns";
   return page ? (
     <Sheet open={open} onOpenChange={(o) => !o && onClose()} title="Make it a season" back={{ label: "Back to tonight’s games", onClick: () => setPage(false) }}>
       <Season />
     </Sheet>
   ) : (
-    <Sheet open={open} onOpenChange={(o) => !o && onClose()} title="What are we playing?" subtitle="Questions all game. Add one more if you like">
+    <Sheet
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      title="What are we playing?"
+      subtitle={show ? "Questions all night. Add one more if you like" : "Questions all game. Add one more if you like"}
+      foot={
+        drafts(value) ? (
+          <Btn wide tone="ink" onClick={onClose} data-done>
+            Done
+          </Btn>
+        ) : undefined
+      }
+    >
       <div data-playing={value}>
         <div role="radiogroup" aria-label="Tonight’s game" className="overflow-hidden rounded-[4px] bg-background">
           {list.map((g) => {
             const on = g.id === value;
             return (
-              <button key={g.id} type="button" role="radio" aria-checked={on} disabled={!!g.off} data-game={g.id} onClick={() => (onPick(g.id), onClose())} className={`nd-press flex min-h-[66px] w-full items-center gap-3 border-t border-border px-3 py-2.5 text-left first:border-t-0 ${on ? "chosen" : ""}`}>
+              <div key={g.id} className="border-t border-border first:border-t-0">
+              {/* A draft stays open for the one thing it might want set; anything else is one tap and gone. */}
+              <button type="button" role="radio" aria-checked={on} disabled={!!g.off} data-game={g.id} onClick={() => (onPick(g.id), !drafts(g.id) && onClose())} className={`nd-press flex min-h-[66px] w-full items-center gap-3 px-3 py-2.5 text-left ${on ? "chosen" : ""}`}>
                 <span className={g.off ? "opacity-45" : ""}>
                   <Mark id={g.id} />
                 </span>
@@ -43,6 +59,8 @@ export function Playing({ open, onClose, night, n, value, onPick, begun = false,
                 </span>
                 {g.takes && !g.off && <span className="flex-none text-body-small font-semibold text-muted-foreground">{g.takes}</span>}
               </button>
+              {on && drafts(g.id) && <WhoCan night={night} n={n} game={g.id} out={out} onOut={onOut} opened={who} />}
+              </div>
             );
           })}
         </div>
@@ -56,6 +74,40 @@ export function Playing({ open, onClose, night, n, value, onPick, begun = false,
         </button>
       </div>
     </Sheet>
+  );
+}
+
+/** Who a draft can be picked from, under the draft itself: a kind of player, on or off, in the sport's own words. One that would leave too few
+ *  to go round can't be left out, and says why in its own place. */
+function WhoCan({ night, n, game, out, onOut, opened }: { night: Night; n: number; game: GameId; out: string[]; onOut: (x: string[]) => void; opened: boolean }) {
+  const [open, setOpen] = useState(opened);
+  const need = needed(game, n);
+  const left = without(night, out).pool.length;
+  return (
+    <div data-who-can={out.join(",")} className="border-t border-border bg-foreground/[.05]">
+      <button type="button" data-who-open aria-expanded={open} onClick={() => setOpen(!open)} className="nd-press flex min-h-[52px] w-full items-center gap-3 px-3 text-left">
+        <span className="flex-none text-row font-semibold">Who you can pick</span>
+        <b key={out.join()} className="gl-roll min-w-0 flex-1 text-right text-body-small font-bold leading-tight">{whoCan(night, out)}</b>
+        <ChevronDown className={`size-4 flex-none text-muted-foreground transition-transform duration-200 ${open ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+      {open && (
+        <div className="px-3 pb-3">
+          <div className="grid grid-cols-2 gap-[3px]">
+            {kindsOf(night).map((k) => {
+              const on = !out.includes(k.id);
+              const few = on && without(night, [...out, k.id]).pool.length < need;
+              return (
+                <button key={k.id} type="button" role="switch" aria-checked={on} data-kind={k.id} disabled={few} onClick={() => onOut(on ? [...out, k.id] : out.filter((x) => x !== k.id))} className={`nd-press flex min-h-[46px] items-center gap-2 rounded-[2px] px-2.5 text-left ${on ? "bg-foreground/[.12]" : "bg-background"} ${few ? "opacity-60" : ""}`}>
+                  <span className={`min-w-0 flex-1 text-body-small font-bold leading-tight ${on ? "" : "text-muted-foreground line-through"}`}>{k.name}</span>
+                  {k.n > 0 && <b className={`type-num text-num-row ${on ? "" : "text-muted-foreground"}`}>{k.n}</b>}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-body-small text-muted-foreground">{left - need < 2 ? `That’s as few as there can be: ${left} players, and ${n} of you take ${need}` : `${left} players to pick from. Tap any to leave them out`}</p>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -108,16 +160,16 @@ export function SeasonAsk() {
 }
 
 /** How tonight goes, for whoever isn't the host: what happens, in the order it happens. */
-export function How({ open, onClose, night, n, game }: { open: boolean; onClose: () => void; night: Night; n: number; game: GameId }) {
+export function How({ open, onClose, night, n, game, out = [] }: { out?: string[]; open: boolean; onClose: () => void; night: Night; n: number; game: GameId }) {
   const pay = `Most at the end gets ${PAYS[0]} points, then ${PAYS[1]}, then ${PAYS[2]}`;
   const stats = { t: "What they do in the game scores", s: `A touchdown is 6, or 4 if it’s thrown. Ten yards is 1, a catch is half, a field goal is 3 to 5. ${pay}` };
   const steps: Record<GameId, { t: string; s: string }[]> = {
     calls: [],
-    blind: [{ t: "Pick 3 players in secret", s: "You get two minutes. A lot of you can have the same one" }, { t: "See everyone’s at once", s: "As soon as the last person’s in" }, stats],
+    blind: [{ t: out.length ? `Pick 3 players, ${whoCan(night, out, "no ")}`.replace("Pick 3 players, Only", "Pick 3, only") : "Pick 3 players in secret", s: "In secret, in two minutes. A lot of you can have the same one" }, { t: "See everyone’s at once", s: "As soon as the last person’s in" }, stats],
     turns: [{ t: `Take turns, ${eachOf("turns", n)} players each`, s: "Across, then back. Twenty seconds each, and if you run out it takes the first on your list" }, stats],
     squares: [{ t: "Take some squares", s: "Each one is a pair of numbers, drawn once everybody has theirs" }, { t: "Watch the score’s last digits", s: "Your square at the end of a quarter gets 20 points, and 40 at the final" }],
     sheet: [{ t: "Make three picks", s: `Who wins, who throws for the most yards, and over or under ${night.total}` }, { t: "Each one you get right", s: "Is 30 points, once it’s over" }],
-    home: [{ t: "Pick who goes home", s: "Before it starts" }, { t: "Get it right", s: "And split 100 points with everyone else who did" }],
+    home: [{ t: "Say who goes home", s: "Before it starts" }, { t: "Get it right", s: "And split 100 points with everyone else who did" }],
     bingo: [{ t: "You each get nine squares", s: "Things that could happen tonight. No two cards are alike" }, { t: "Tap one as you see it", s: "It counts once two of you have. The first line gets 100 points, then 50, then 25" }],
   };
   return (

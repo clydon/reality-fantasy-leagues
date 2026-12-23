@@ -221,7 +221,8 @@ export function Watched() {
   return (
     <Page h={700}>
       <Asker />
-      <h1 className="type-title mt-3 [text-shadow:0_6px_26px_rgba(0,0,0,.45)]">
+      {/* The question's over its answers, not at the other end of the page from them. */}
+      <h1 className="type-title mt-auto [text-shadow:0_6px_26px_rgba(0,0,0,.45)]">
         <span className="block">
           <Fit max={74}>Have you seen</Fit>
         </span>
@@ -230,7 +231,7 @@ export function Watched() {
         </span>
       </h1>
       <p className="gl-20 mt-3 max-w-[28ch] font-semibold leading-snug">Episode 12. Your pick, and who went home, are on the next page.</p>
-      <div className="mt-auto flex flex-col gap-[3px] pb-3">
+      <div className="mt-5 flex flex-col gap-[3px] pb-3">
         {["Yes, show me", "Not yet"].map((x) => (
           <button key={x} type="button" className={b}>
             <span aria-hidden className="absolute inset-0 -z-10 bg-white/[.22] [clip-path:polygon(0_0,100%_0,calc(100%_-_15px)_100%,0_100%)]" />

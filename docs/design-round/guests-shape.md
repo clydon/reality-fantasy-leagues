@@ -192,6 +192,143 @@ for a minute, once in ten. *Somebody could guess there's a vote on them from "Th
 **Left as seen.** Sixty-one animals on one row are specks: at that size it's the number you read, and yours is ringed at the front. Removed is still a hard page to land on; it says so
 once and moves on. Three people in a public room on a slow drive is thin: honest, and what computer players and joining rooms are for.
 
+## A guess, and what happened (the user, 2026-12-23, 7:50 AM on; Impeccable's shape. It replaces "the glasses", below, on every point where they differ)
+
+**What they said.** On the glasses: "Hourglass looks tacky. It was a figurative design pattern, not literal. Also the UI looks misleading, you make your prediction and it looks like it's the definitive answer rather than a prediction you made. The lobby question is too separated from the answers below, the design splits the vision too much." On the
+next one: "each show has 3 main things to predict. Then the fourth tile is an 'other'. Essentially a way for the more obscure moments to be tracked." "Other predictions that players manually make could appear." "They need to be able to collapse when game tiles open and vise versa." "How does a user get to the cast view (who's in)... It's very good for users who don't know
+the entire cast." "**We are still in the spitballing phase so nothing is concrete.**"
+
+**Settled:** no hourglass, sand or clock picture, nor the words. A guess never looks like what happened. About three main things from the show, and an Other. Everything folds. The cast is always reachable. Trivia as below. **Open:** how many tiles and how they're laid out, where people's own predictions live, what Other opens. Sketches: https://claude.ai/artifact/SmtX8fnaaxVJs2rHSaHov2
+
+**The rule for a tile, in any layout:**
+
+| | It says | The big place holds |
+|---|---|---|
+| Not guessed | the question, plainly ahead of time: "Who gets voted out?" (never "Who's", which could be last week) | what it's worth |
+| Guessed | the same, and your own animal saying a name | still the number: nobody's picture |
+| It happened | the tile turns over: "Thien voted out" | whoever it happened to, for the first time |
+| And you | "You had it, +50", or "You said Mike" | |
+
+- **The number is the thing that falls.** "now +65", a bar shortening under it; "at the end +70" waits; before it starts, "up to +100". It goes green for the moment it's gone back up.
+- **Checked cold,** a reader each on three layouts, "has this happened?" for every tile: twelve of twelve right. None of them could tell what the number was, so it got its plus and its "now". Read again by somebody new: right, and they thought it would be smaller later (about 65% sure). A name crossed out read as "went home", so a miss says "You said Eric". "Guesses 79" read as a
+  count, so it says "79 pts".
+- **The three, for any show, in a line:** who goes home, then what's won, then what people do, out of what happens in most episodes; the three worth most to the season's own scoring. (`tilesOf`, glass.ts. On a last episode, who wins it all comes first.) Every one is a who, so there's no yes or no left. Never what only a secret role can do: "Who votes out a Faithful?" names a Traitor.
+
+| As the data stands | The three | Other has |
+|---|---|---|
+| Survivor 51, Episode 12 | Reward, Immunity, voted out | an advantage got, sat out, a journey, and 16 more |
+| Its finale | Immunity, voted out, the winner | fire-making, and the rest |
+| Traitors Australia 3, Episode 6 | banished, murdered, got a Shield | recruited, and the rest |
+| The Traitors 6, its premiere, by last season | Mission, banished, murdered | accused and stayed, a secret mission... |
+| The Challenge 42, Episode 9 | Daily (a team), Gulag, became a captain | put at risk, in a fight... |
+| Below Deck 13, Episode 7 | praised by a guest, an excursion, called out at work | a mistake, a captain's warning... |
+| The Amazing Race 39, no results at all | eliminated, the Pit Stop: two | everything in its rulebook |
+
+- **Somebody who calls everything** (four people as good as each other at guessing, one of them first to say every single thing; a fair share is 25 wins in 100): 10 each with no limit, 98. 10 each for the first three, 48. 5 each with no limit, 64. **5 each for the first three of the night, the tiles' own included, 33.** The limit does more than the amount.
+
+**Trivia, picked: the question on its answers, one block under the thumb,** its time along its own top edge. The code and what's on are one line while there's a question. **Grey till you tap,** then your own colours, so everybody sees who's still thinking and never what anybody said. Down to one or two, "Waiting for Mo". When it's up they run **in the order they tapped, as far apart as they
+tapped,** sped up (two seconds for four, three for sixty-one), and the last goes alone with "Mo, 10 seconds" over them. Whoever never answers stays grey where they are. `runsOf` (trivia.ts), `running` (room.tsx).
+
+**The same split, found and mended elsewhere:** "Have you seen Wednesday's?" had its two answers at the other end of the page; Press play had its button there; a card about the tiles sat at the bottom of the talk; the picks page's one line was four hundred pixels from the tiles it's about.
+
+## A show's night: the glasses (the user, 2026-12-22, ~11 PM; Impeccable's shape. It replaces the first one, of ~7:55 PM: a host's yellow button and "tonight's four")
+
+**Who and when.** Somebody on a couch on a Wednesday with the lights down, or on their own with a show that aired in the spring. For half an hour nothing happens that a game could ask about, then somebody wins, and once in the night somebody goes home. Nobody sends us any of it.
+
+**Outcome and proof.** They look down for a second and know what they said, what it's worth and whether it's running out; when something happens they tap it before they've thought about it; and at the end somebody's won. Proved on the minutes of two real nights and the rulebooks of four real seasons, unedited.
+
+**The idea: three to five hourglasses in a row, and nothing else.** The user's own picture, taken literally: a glass is a glass, sand in the top, a heap below, and it turns over. Each has your pick's face beside it and its points under it, as large as the page's clock. It's in the place a game has its field, on a couch and in a party.
+
+- **The number is what's read, the sand is what's felt.** At arm's length, 74 and a half-empty glass say the same thing.
+- **The one big movement on the page is all of them turning over at once,** when somebody says something happened. It's cause and effect with no words. A small "+26" comes up beside each as it does.
+- **One thing to press, and it asks:** "Has it happened?", *Yes, Mike won Immunity*, 74 points and 5 for saying so. Behind it, quieter: somebody else won; change it.
+- **The picks page is the same row,** full, with faces under it for whichever is next. You learn the control by filling it. Four taps.
+- **Said, a tile is whoever it was,** what it did for you, and yours small in its corner if you were wrong. Green is for being right. Five for saying so, when you were wrong, is white.
+- **Your pick can't happen any more** (Mike's just won Immunity, so nobody can vote for Mike): the face goes grey and it says *Pick again*, in the two minutes that's free. The rulebook says what a win keeps you safe from; nothing here knows it's Survivor.
+- **Somebody's out is still the biggest thing the room draws:** in colour for a moment, then grey, their name as large as the title card.
+- **On your own,** where the talk would be is who's still in, going grey as you say it.
+
+**Assumed, with nobody to ask:** a point a minute; twenty at the least; two minutes; five for saying so; nobody bets on a show's night, and everybody starts at nothing; the couch's glasses stand where its cast strip does.
+
+**Sand is its own colour** (`--sand`, #dcbf8f): not the one yellow, which is for the thing to press, and not gold, which is for winning. **With less motion asked for,** nothing turns: the numbers and the sand are simply where they'd end up.
+
+### The page, top to bottom
+
+It's the couch's watch along's own order (the watch-along branch, direction A): the episode and your clock; your line, or your own games; **the glasses**; the talk's edge, with who's here on it; the talk; what you type. What a tile opens hangs over the talk, as a game's question does.
+
+- **The start is a line of animals,** first to last, a crowd in blocks. It teaches why the clock says what it says.
+- **Before anybody's face:** "Episode 12. The next page shows who's left after Episode 11." The app already knows for somebody signed in, so theirs says where they are. Late, it's "It's already on" first.
+
+### The glasses, checked: a cold read of 25 screens, and somebody trying to wreck it with the sums in hand
+
+| Found | Now |
+|---|---|
+| **The big yellow "MIKE WON IMMUNITY" read as the news, not a button** | "Has it happened?" over it, and it answers: "Yes, Mike won Immunity". Under the question: "Say it wrong, and Immunity pays you nothing", which was nowhere |
+| **The sand rose slowly over two minutes after a mark: "that isn't a point a minute"** | Over and full at once, "+26" beside it, and it stands for two minutes |
+| "60" on the picks page was sixty seconds to choose | "60 pts", till it's begun |
+| "Say so" sounded like speaking aloud | "See it happen? Tap its picture. Sooner pays more." One line, and nothing else on the page: three paragraphs of rules were there first (the user: "wordy does not solve the issue"). The first glass running and the first time they turn over teach the rest |
+| "+7" by the animals was points; "4 playing" but "3 here" | "12 here", you with them |
+| "Dee says Mike won Immunity. Same, +10": pressed for the ten from the kitchen (both) | Gone. Nobody's told what one person says, in a room past six |
+| The tile showed Mike and said "Said by you", when you'd said Devin | "You said Devin" |
+| A second Immunity had the first winner stuck to its corner, "like a mistake" | "Immunity 2" |
+| A green "+10" under somebody they hadn't picked | White, and five |
+| **Ten for tapping beat guessing right** (30 a night against 25 at random) | Five |
+| **A coin flip between two tribes was worth as much as one face in nineteen** | A glass is smaller the easier it is |
+| **Set your clock back and pick the winner; "again" as a free refill; swap Yes for No at the end; six trolls in fifty; No a worse bet than Yes** | Each has its rule in the plan |
+| A changed pick's half was halved again on its button | Worked out in one place |
+| A tribe that won wasn't kept safe, only its name | Its people are |
+
+**Not taken.** *Keep somebody who's seen it off first place:* nobody can tell, and it's a couch. **Left as seen.** The first half hour is the talk and nothing else. "Bench 0" on the couch's own chips. A show whose rulebook has no words short enough shows them cut off, till the bot's asked.
+
+### Trivia, rooting and the crown (the user, ~11:30 PM; shape)
+
+**Job:** the ten minutes before it starts, for people who don't all know each other, without asking anything of anybody who'd rather not. **The idea: the two halves of the page are already the two answers, so the answers are the floor.** Everybody runs at once, the wrong floor drops open, they go through it, they come back in at the top. Who was right is who's still
+standing: at sixty-one it needs no names and no list.
+
+- **What's asked is over their heads, the floor's under their feet,** and nothing between: the question was under the pile at first, and they stood on the words.
+- **The visitors' player is on the visitors' half,** always.
+- **"Who are you rooting for?" is asked once in the same place,** then it's the line under the answers: each side's share right, yours underlined, a tap to change it.
+- **The crown is drawn,** not an emoji: five points, a little crooked, overlapping the head, read at 20 px. Whoever's in front has theirs up by the count while it's still being fought over.
+- **With less motion asked for,** whoever's wrong goes pale where they stand and the floor stays shut and dim. The answer is as plain.
+
+| Found | Now |
+|---|---|
+| **Copying the crowd at the last second was right 94 times in 100 at twenty-five** | They all run when the time's up |
+| **"Who selected as an original Traitor more often?"** Bad grammar, a wrong count, and it named one | Only what can happen more than once, and never a role |
+| "Rams 95%" was the chance of winning, or votes | "Rams fans, 95% right" |
+| "Most right wears the crown": whoever's furthest right | "Get the most right, get a crown" |
+| A bare "7" and "6" were how many stood on each | They're centred, as the words are; the counts say "of you" |
+| The show's real game was a small link, "Make yours" | "Make your picks", the lobby's one yellow |
+| Two players called Williams | Never two of a name |
+
+### Your own games, only for you
+
+The couch's own panel in its own place, unchanged: a chip a league with your place, the chosen one's people under it. *This room* is the chip pinned at the end, where a couch's calls are, and what's chosen when you come in, so a member's first view is a guest's with
+two more numbers on it. The eye that covers the letters covers them. A guest's phone at the same moment (`my-guest`) has nothing where they'd be, and nothing to say so.
+
+### Leaving players out of a draft
+
+A row under the draft that's chosen, in the list it's chosen from: "Who you can pick, Anyone". It opens in place to the kinds of player, all on; a tap crosses one out. A draft keeps the list open for it, with Done; everything else is still one tap and gone.
+The words are written once, for this and for Start a game's: *Who you can pick* · *Anyone* · *Anyone but quarterbacks* · *Only running backs and tight ends* · *Each team's best* · *A blind draft, no quarterbacks*.
+
+### Two small ones on what stood
+
+- **In a public room the three reactions lead,** a thumb each, and "Sign in to type" is a quiet line at the end. It was the whole box.
+- **The lobby says "Waiting? Tap an animal to stand on it".** "Tap an animal to climb on it", straight after "12 here", read as an instruction. The host's says "Tap anyone to see who they are".
+
+### The lobby talks (the user, ~9:35 PM: "Could help sus out people who shouldn't be there")
+
+The box is at the foot, where it'll be all night; *Send it* and *Start it* are over it on the host's phone, as the yellow button is later. "You're in. Sam starts it" is on the line with what's on.
+
+- **Words go over the pile, never on a face:** a strip at the top of the ground is kept for them, and everyone's sized to leave it. The newest is lowest, the one before it over it and faint, five seconds each.
+- **Whoever's talking is bigger for as long as it's up.** A line from the words down to them was drawn first: at twenty-five it cut through four faces. In a crowd, where nobody has a name under them, it's in the bubble.
+- **A tap still stands you on somebody,** and then their name is where the hint was: "BigTuna. *Who's that?*" One toy, and one way in to who they are.
+- **A short phone** has smaller letters and lower halves so the pile has its ground, and leaves the names off when there isn't room to read them.
+- **While you type,** the trivia and the buttons go and the pile stands on the keyboard. *Not drawn.*
+
+*Read cold, on twelve screens:* the line through the faces, nobody named in a crowd, "hop on" (hop on what?), a microphone for typing, "Before" (before what?), and "So far". All changed. *Left as seen:* the loudest thing on the page for five seconds is whoever talks last, which is what
+a nuisance would want; it's a line long, it's one at a time, and they're two taps from gone.
+
 ## Rules the build keeps
 
 - **Up to 12 people have their names; a crowd is animals.** Past that a name shows only on the table and in the talk. **Nobody's own photo is in any
@@ -235,7 +372,7 @@ party's names aren't theirs to read. "+22" for "wins 22": the words are approved
 graphic, the same for a couch.
 
 **Left as seen.** Before anyone answers, a party's name page has an empty middle: that's where a phone's keyboard comes up. The season's end for a
-game's link uses the party's winners. A show's party, the desk's reports and the organizer's line inside a game's own page aren't drawn.
+game's link uses the party's winners. The organizer's line inside a game's own page isn't drawn.
 
 ## The door's checks
 

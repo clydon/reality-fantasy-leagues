@@ -5,7 +5,7 @@
 > /play". The story:
 > https://claude.ai/artifact/W5U9bgMypR5kZLkdvfC1jK (private). Every screen: `/welcome/guests-lab` (development only, 404 anywhere else),
 > `scripts/dev-test/guests-lab-shots.js --list`. The design's papers: [guests-intent.md](design-round/guests-intent.md),
-> [guests-first-view.md](design-round/guests-first-view.md), [guests-shape.md](design-round/guests-shape.md). What the user has said:
+> [guests-first-view.md](design-round/guests-first-view.md), [guests-shape.md](design-round/guests-shape.md). A show's night: the same lab (`g-*`), its seasons from `scripts/dev-test/glass-seasons.js`, its sums `glass-nights.js`. Trivia: `quiz-*`. A member's own games: `my-*`. What the user has said:
 > [PLAN-walkthrough-games.md](PLAN-walkthrough-games.md) and the two below, which win.
 > This replaces the plan of 2026-12-13; what still holds from it is under "Kept".
 
@@ -28,9 +28,21 @@ by default) who can just play the 200 point betting. There'll need to be a way f
 or see if they disconnected, etc." · (~7:25 PM) "We can do drafts too, exclusive or blind shared". · (~7:40 PM) "Also canned responses in the party watch along
 should stay out. I feel it lessens the authenticity."
 
-**Asked for since, and not drawn yet** (the next session's; the user, ~7:55 PM): "We want this party watch along to work with survivor too. I'm also thinking if a
-user's account has any games on this show/game it shows up just for them in the watch along. That way they don't have to leave the party watch along to know
-how they are doing in there league games."
+**A show's night, and your own games in it** (the user, ~7:55 PM): "We want this party watch along to work with survivor too. I'm also thinking if a user's account has
+any games on this show/game it shows up just for them in the watch along. That way they don't have to leave the party watch along to know how they are doing in
+there league games." · **Leaving positions out** (the user, ~9 PM, through the main session): "For the NFL, host should be able to optionally exclude positions. For
+instance exclude QBs. Sometimes this would add more variety."
+
+**The lobby talks** (the user, ~9:35 PM, through the main session): "Btw the / play waiting room should have a chat. Could help sus out people who shouldn't be there." They asked for a small
+game to pass the time too, and a minute later: "Eh forget the game for now, it's something we can revisit". So the climbing animals stay, and there's no game.
+
+**A show's night again, with an hourglass** (the user, ~11 PM to 12 AM, through the main session). "Shows need a more nuanced approach since we don't get results in automatically at real time. And moments don't always happen ... we want it to be fun regardless." · "I'm okay with predicting moments, but it
+worries me because shows like Traitors Australia has a much less active subreddit." · "**You make predictions at the start of the show. Once the show starts the points awarded are like a sand hour glass, more the time passes the less you make from that. So that incentives you to settle yourself.** Settling acts as a
+marker ... We can maybe have a little game control at the top with all the main moments." · "It'll throw off points and make early game moments worth more automatically, what can we do about this scoring inconsistency issue" · On an order (reward, immunity, vote): "sometimes that order is repeated (finale) or there's reward and immunity in the same challenge.
+And this has to work for all shows, we can't have custom code for every new show." The secret cards are tabled.
+
+**Trivia in the lobby, and rooting** (the same evening): "Trivia! Sports would be strictly stat based. And related to players in the game your watching. Shows could just use the three we typically ask, plus the rest in the bank. We would interactively show who guess right, wron. Animated. Also for sports, it can be team based trivia by who you are rooting for
+(Rooting for vs who you think will win, I kinda think we should have a rooting for, and a middle ground of you aren't rooting for anyone)" · "Shows could use stats too" · "top 5 percent of trivia gets a crown drawn on their animal for the remainder of the watch along."
 
 **Is it possible securely? Yes.** Someone with no account never reaches our server at all, so there's nothing of ours for them to get at. What
 they can still do to each other, and to the free allowance the rooms run on, is in the table below.
@@ -51,17 +63,36 @@ after it is better for there being people at the door.
 
 | | What ships | Needs |
 |---|---|---|
-| **1. Play** (built, not released) | gameyourshow.com/play with no code yet: you in one row, what's on now, its calls and points with computer players, how you did. A game played back when nothing's on | the static page (below), football's calls run on the phone, one finished game kept with it |
-| **2. A room** | The code, first on the door: the fourth letter says whose room it is. Start a room (every game on or within the hour), the lobby, climbing, the start, the table, who won, and the audience past the limit. **Who's here, removing, the vote, who has the room when its host's gone, and the host's two settings.** Typing, for the people with the code. 25 people, football first, then each sport as its calls exist | the room (below), the code's rules, the limits on opening, the word filter (typing doesn't ship without it) |
+| **1. Play** (live since 2026-12-23) | gameyourshow.com/play with no code yet: you in one row, what's on now, its calls and points with computer players, how you did. A game played back when nothing's on | the static page (below), football's calls run on the phone, one finished game kept with it |
+| **2. A room** | The code, first on the door: the fourth letter says whose room it is. Start a room (every game on or within the hour), the lobby, climbing, the start, the table, who won, and the audience past the limit. **Who's here, removing, the vote, who has the room when its host's gone, and the host's two settings.** Typing, for the people with the code, from the lobby on. 25 people, football first, then each sport as its calls exist | the room (below), the code's rules, the limits on opening, the word filter (typing doesn't ship without it) |
 | **2b. One more for the night** | What are we playing: the blind draft first, then three picks and squares, then taking turns | the day's players file, the room keeping a secret till everyone's in, and its own clock for a turn |
 | **3. Sign in** | Google and an email link as the app's sign-in, for everyone. With it: up to 250, opening early, the letters again next week, and keeping your night | `magicLink` (Better Auth), the user's Google keys (below), our own page for the email's link, the name check, a signed ticket for the room, a place on the desk for reports |
 | **4. A game's link** | Ask someone (one person, or anyone), the link's own picture, the page, the pick, saving it, the same link on Thursday. First for who goes home, pools and shared teams | `guest_links`, `waiting_picks`; for one-person links, `anonymous` (Better Auth) and its fence |
-| **5. A show's room** | Start a room's search, the shows file, a show's questions, the host saying what happened | slice 2; `callOffers` (src/lib/game/show-calls.ts) written out per season |
+| **2c. While you wait** | Trivia in the lobby, who you're rooting for, the crown. Football's first, then each sport as its players file exists | slice 2; the players file with each one's season counts |
+| **5. A show's room** | Start a room's search, the shows file, an episode's file, **tonight's glasses**, whose TV is where, the check afterwards. With it, trivia for shows | slice 2; `tilesOf` (glass.ts) written out an episode at a time; the bot's two asks below |
+| **5b. Your own games** | The same room from inside the app, with your leagues in their own place, only yours; Reddit there | slice 2, and slice 3's ticket |
 | **6. Public rooms** | One a game, 50 people, a board of plays, reactions and settled calls, and typing for whoever's signed in | slice 3, the desk's page for them, and **advice on children first** (below) |
 | **7. The offer** | The night's last screen, starting a show from it, and the night coming with them. **Make it a season,** from the lobby. gameyourshow.com signed out becomes the same door | slice 3, and the hub's slice 1 (PLAN-hub.md) |
 | **8. Drafts** | Seats, asking without being on the couch, the waiting room, the organizer's one line; your own team beside theirs; whose team wins | `game_join_requests` opened to people off the couch; a shared-pick game made beside the draft from its rules |
 
-4 and 8 need nothing from the party and can go beside it. **Everything here can open without public rooms, and they open last of all if that's how
+**Each a release small enough to prove in an evening:**
+
+| Step | What's live after it | Proved that evening by |
+|---|---|---|
+| 1a | The page and its two redirects, playing Sunday's game back alone | Playing it on a phone with our server's log open: one redirect, nothing else |
+| 1b | Tonight's real game, alone | One game, from the kickoff to the final |
+| 2a | A room: the code, the lobby, Start it, the questions, the table. Two of us | Two phones, one on mobile data; then 25 pretend ones |
+| 2b | Who's here, removing, new people, the host's phone dying | The table's checks for those, and one friend trying to spoil it |
+| 2c | Typing, with the filter, from the lobby on | `talk`, `filter-closed`, `lobby-talk`; and a stranger let in on purpose, to see how long the room takes |
+| 2d | A blind draft, with who you can pick | One game, four friends |
+| 2e | Three picks and squares, then taking turns | The same |
+| 2f | Rooting, trivia, the crown | Four friends ten minutes early; then 61 pretend ones on an old phone |
+| 5a | The glasses, alone, on an episode that's aired: picks, the sand, saying so, the check at the end | Traitors Australia, one evening, and `glass-nights` |
+| 5b | The same with two to six, live | A finished episode off a recording, two TVs forty seconds apart on purpose |
+| 5b2 | Twelve and fifty: how many have to say it, late, tomorrow | A Wednesday; then 50 pretend ones, six of them trolls |
+| 5c | Your own games, in the app's door | `same-bytes`, `play-cannot-ask`, and a Wednesday with three leagues |
+
+Then 3, 4, 6, 7 and 8 as above. 4 and 8 need nothing from the party and can go beside it. **Everything here can open without public rooms, and they open last of all if that's how
 long the advice takes.** Until they do, Play goes into the game with computer players, and the door says where the game is, not how many are playing.
 
 ## Slice 1 as built (2026-12-22)
@@ -212,11 +243,12 @@ A game can run in a room if the answer's a small thing the room can stamp, and i
 | **Take turns** (exclusive) | Yes, up to 8 | The same, with whose turn it is and who's taken kept by the room |
 | **Three picks** (the app's prop sheet) | Yes | The winner, the most passing yards, over or under. The line's read once by the host's phone and kept by the room, so it's the same for everyone |
 | **Squares** | Yes, any time before the 4th | First to a square by the room's stamp. The room draws the digits' seed once they're locked; `digitsOf` and `squaresPays` are pure already |
-| **Who goes home** (a show) | Yes, once shows are in | One name each; the host says who |
+| **Tonight's glasses** (a show) | Always, in place of the calls | A name each before it starts; whoever sees it says it. "A show's night", below |
 | **Bingo** (a show) | Yes, once shows are in | Dealt from a seed; its squares come in the season's file; two people have to see one |
 | Winner and margin, over / under, pick a few, scorer pool | They could. Not offered | Each is one of the above, smaller |
 | Betting pool | It could. Not offered | A second bank beside the 200 |
-| A show's draft or lineup scored from the whole rulebook | **No** | Dozens of moments a person an episode, each looked up by our research. Nobody in a room can log that. A short one scored from what the room taps is the next session's |
+| **A draft of whoever's left** (a show) | Yes, once shows are in. Not the preset | Three each, shared, scored from the three or four things a room says anyway, by the show's own table (Survivor: wins Immunity 4, wins Reward 1.5, plays an idol 1, voted out −3). The glasses already ask about the same things |
+| A show's draft or lineup scored from the whole rulebook | **No** | Dozens of moments a person an episode, each looked up by our research. Nobody in a room can log that |
 | Pick'em for the week, one-week draft, survivor pool, brackets | **No** | More than the one game the room's on. That's a season |
 | Score it, typed moments | **No** | It asks our server to read them |
 
@@ -224,6 +256,16 @@ A game can run in a room if the answer's a small thing the room can stamp, and i
 
 **Make it a season** says it before asking: everyone signs up; the room becomes the host's couch, with whoever says yes; the game's picked next (Start a game, as
 it is). The host signs in, everyone there is asked once, and tonight goes on for all of them either way.
+
+**Who you can pick** (the user's): a row under either draft, "Anyone", that opens to the kinds of player in tonight's two teams, in the sport's own words
+(`positions`: quarterbacks, goalies, pitchers), and *Each team's best*. A tap leaves one out; the row says it ("Anyone but quarterbacks"), and so does everyone's lobby
+("A blind draft, no quarterbacks"). The pick page simply hasn't got them. It stops where there'd be too few to go round: six for a shared draft, everyone's turns for the
+other. *Three picks* swaps its passing yards for receiving yards when quarterbacks are out.
+
+*Does it spread a draft out? No, and it's worth knowing.* Two hundred made-up rooms of 61 on this game: with everybody in it, the most picked is on 46% of teams; without
+quarterbacks, 51%; without each team's best as well, 58%. The pile moves to the next best and there are fewer to go to; it's the same however strongly people lean to who
+makes more. (The rooms are made up; real ones could differ.) **What it does is change who the night's about,** which is the variety that was asked for. If spreading out is ever the point, a
+player's points split between whoever has them would do it.
 
 ### Drafts
 
@@ -289,6 +331,45 @@ check took a room with each: two phones and three minutes.)*
 - **In a draft** the computer finishes a removed person's turns, so nobody's team changes. In a blind one theirs is left out.
 - **They keep their points, their place and their row in the table,** gone grey, so nobody can win by having the leader taken out.
 - **A public room has reports instead,** and no votes: strangers would use them for sport.
+
+### The lobby talks
+
+**It's the night's own chat, open from the first person in,** and what's said there is still there once it starts, marked *Lobby*. Same box, same place at the foot of the page before and after. What somebody types is over the pile for five seconds, the newest and the one before it, where nobody
+stands; whoever said it stands out in the pile, and where a crowd has no names under it the bubble has theirs. Everything's a tap away as a list.
+
+**It's how you find out who doesn't belong.** Tap an animal, or what they said, or their line in the list: when they came, that it was with the code, the last three things they've said, or that they've said nothing. Then the same as all night: the host removes them, anyone else asks the
+room. *In the lobby, those who can answer are everyone who was there before them,* since nobody's been in five minutes yet.
+
+Its rules are the night's (below), from the first minute. A show's lobby is behind the same page as its room ("I've seen Episode 9"), so what's said about last week is said to people who've seen it. A public room has no lobby. *It costs about ten more messages a person; the cap goes from 40 typed to 50 for the night.*
+
+### Trivia in the lobby
+
+> **Changed 2026-12-23, by the user:** the question sits on its answers under the thumb; everybody's grey till they've tapped; then they run in the order and timing they tapped, the last one alone with how long they took. [guests-shape.md](design-round/guests-shape.md), "A guess, and what happened". It costs one number more a
+> person a question: how long into it they tapped, sent with the answer at the close, so nobody's phone knows anybody's answer before then.
+
+**It runs by itself, for whoever's there.** A question, twelve seconds, two answers, and they're the two halves of the page. Tap one and your animal hops; when the time's up **everybody runs at once**, the wrong half drops open and whoever's on it goes through it, and whoever's right jumps. Then the numbers
+("22" and "14"), how many said each, and everyone who fell comes back in from the top. Nobody starts it, nobody has to play (tap nothing and you stand at the back), and the talk and climbing go on beside it. It's gone the moment the host starts.
+
+*Why nobody runs till the end:* running as they answered was drawn first. The check worked out that whoever copies the crowd at the last second is right 73 times in 100 with four people, 94 with twenty-five, 99 with sixty-one, and has the crown nearly half the time.
+
+**Made on the phone, from what it already has, so never written and never wrong:**
+
+- **A game:** one player from each side, on whatever the sport counts (`sport.stats`: counts, more is better, nobody's judgment), before tonight. Both have to have some, and neither more than 1.75 times the other's: "Who has more receiving touchdowns this season?" The visitors' player is always on the visitors' half. No line of it knows a sport. It
+  needs each player's counts in the day's players file: about 1 KB more a game.
+- **A show:** turn about, the season's own results ("Who won Immunity more often this season?", for two who are still in) and its bank, cut to two answers that fit. Only from episodes before tonight's, behind the same "I've seen Episode 11". Never what happens once, and never a secret role: the first draft asked who'd been picked as a Traitor, and named one.
+  *Only Survivor 51 has a bank (40 of its questions are old enough for Episode 12, about half are short enough).* Everything else is the results alone, and a season with no results yet has no trivia.
+- **Everyone gets the same ones in the same order,** dealt from the room's letters. The room's sent nothing but the answers.
+
+**The crown.** The most right, then the quickest: five in a hundred of whoever's played, always at least one, once somebody has three. It moves while they play and **stays where it is when it starts: drawn on their animal everywhere that animal is,** for the rest of the night. No points: the night starts level.
+
+### Who you're rooting for
+
+**Asked once, on the way in, in the place the warm-up had:** Cowboys, Nobody, Rams. One tap, remembered for next time, already set for somebody signed in who follows one of them, and changed from the line under the answers. **"Who wins? Just a warm-up" is gone:** it was a question that counted for nothing, and who'll win is one of the night's own.
+
+- **It's never your guess.** You can root for the Cowboys all night and bet on the Rams.
+- **Trivia by sides:** each side's share right, on its average, so four against forty is fair. Nobody's is a side too ("Neutral").
+- **Once it's on:** your side's letters on its colour by your name in the talk, and confetti when it scores, on your phone alone.
+- **On a show it's a person, or nobody:** their face, small, by your name; confetti when they win something. When they've gone it asks once for another. It's in the lobby's file already, so it costs one tap and nothing else.
 
 ### Who can type
 
@@ -360,16 +441,165 @@ What Start a room's search reads, so that nobody signed out asks our server for 
 number, its channel, the name of its picture, and its next three airings (when, how long, which episode). Nothing about a couch, who follows
 what, a cast or a result. Forty shows made up at that shape came to 7 KB, **under 2 KB sent.** The pictures sit beside it, small, and load only when shown.
 
-Our server writes it when something in it changes, once an hour at most, and sends it to Cloudflare; Cloudflare serves it. A show's questions and
-its cast are a second file for each season, read only by a room on that show: who's still in is a spoiler, so it's never in the first one.
+Our server writes it when something in it changes, once an hour at most, and sends it to Cloudflare; Cloudflare serves it.
+
+**An episode's own file,** a second one, read only by a room on that episode, and only after "I've seen Episode 9": who's still in (a name, the short one, their picture, their
+tribe), tonight's questions, and what each is worth. **One file an episode, never a season:** who's left is a spoiler, so a room on Episode 10 is never sent Episode
+11's, and a phone that asks for one finds nothing till it's written, once the results before it are in. Survivor 49's Episode 10, eight people, is 1.7 KB, **600 bytes sent**; The Traitors'
+first, with 22, is 3.2 KB and 1.2 sent. Their pictures are copied beside it, so the page still asks nobody else for anything.
 
 A show on now or within the hour is also in Start a room's list, ahead of the games: nobody should have to know to search. Any
 other is found and says when it's back. A host who's signed in may open a room for later, so a streamer can give the letters out ahead.
 
-### A show has no feed, so its host says
+### A show's night
 
-"Someone played an idol", "Nobody did", "Kelly's out". It goes through the room with the room's stamp, everyone's phone settles on it, and the
-host can take it back for a minute. If the host's gone, whoever has been there longest is asked. It's friends: a host who lies is told so.
+> **The drawing below is the first one's, and it's gone** (the user, 2026-12-23: no hourglass, a guess that looks like a guess, about three things from the show and an Other, people's own predictions). What's settled and what's open: [guests-shape.md](design-round/guests-shape.md), "A guess, and what happened". The rules and
+> their sums below stand; the glasses, the yes or no and the row of three to five don't.
+
+**Before it starts, a pick each on three to five things. Then every one is an hourglass.** They're one row at the top, all night, in the place a game has its field: your pick's face, its glass, and what's in it now. It replaces the host's yellow button and "tonight's four". Nobody bets and nobody loses: everyone starts at nothing.
+
+**The rules, all of them:**
+
+1. **Every glass loses a point a minute,** never under twenty. Only a paused TV stops it.
+2. **Whoever sees something happen says so:** tap the tile, "Yes, Mike won Immunity". It's settled for everybody at that moment. Whoever had it gets what was in the glass.
+3. **The rest turn over, full,** and stand for two minutes before they run again. What a moment pays goes by how long since anything was last said, never by when in the night it came.
+4. **Five points to anybody who says it themselves,** before their own phone fills it in. Others' word reaches a phone ten seconds after they said it, on that phone's own clock, so everybody has their chance and nobody's word can come early.
+5. **Say it wrong, and that one pays you nothing.** "Not what I saw" is on everything that's been said.
+6. **Change a pick any time.** Till it starts, and in the two minutes after the glasses turn over, it's free. Otherwise it pays half. It always counts from two minutes after. A yes or no is picked before it starts and stays.
+7. **Another one the same night** (a finale's second Immunity, two votes): a tile that's done offers it, and a fresh glass opens. It takes two of you to say it, whatever the room.
+8. **Never came:** it pays nobody, except No, which pays what it said it would at the end.
+9. **What the room says is for now.** The results put it right: at the end if they're known already, in the morning if not, with one quiet line. Only the night's points ever move. A league never does.
+
+**So Traitors Australia, alone, months later, is the same night.** No crowd and no Reddit: you say what you see, and at the end it's checked. It never says "wrong" during the episode, because that would tell somebody who tapped early what's coming.
+
+#### What each moment pays
+
+Three rules on real nights (`glass-nights.js`). Survivor's two are timed from r/survivor's own threads. **The other three have no times anywhere: usual order, minutes guessed.** *In order* is one glass at a time by the rulebook's order.
+
+| | Minute | Full | From the start | In order | **This** |
+|---|---|---|---|---|---|
+| **Survivor 51, Episode 12:** Reward | 31 | 60 | 29 | 29 | **29** |
+| Immunity | 60 | 100 | 40 | 72 | **74** |
+| Voted out | 86 | 70 | 20 | 43 | **45** |
+| **The finale:** Immunity | 27 | 100 | 73 | 73 | **73** |
+| Voted out | 52 | 70 | 20 | 45 | **47** |
+| Immunity, again | 66 | 100 | no glass | no glass | **88** |
+| Fire-making | 111 | 70 | 20 | 20 | **27** |
+| Winner | 157 | 90 | 20 | 45 | **47** |
+| **Traitors Australia 3, Episode 6:** Murdered | 7 | 100 | 93 | no glass | **93** |
+| Shield | 38 | 80 | 42 | no glass | **51** |
+| Banished | 78 | 100 | 22 | 22 | **62** |
+| **The Challenge 42, Episode 9:** Daily | 18 | 60 | 42 | 42 | **42** |
+| Nominated | 33 | 50 | 20 | no glass | **37** |
+| Gulag | 46 | 100 | 54 | 72 | **89** |
+| **Below Deck 13, Episode 7:** praise | 14 | 100 | 86 | 86 | **86** |
+| a telling-off | 25 | 50 | 25 | no glass | **41** |
+| a day out | 41 | 50 | 20 | 23 | **36** |
+
+*The brief gave Episode 12's Immunity as 45:00. The thread does jump there, but at people rounding on Mike; the words say he won at 59:35.* An order fails as the user said it would: on a finale, and on every show here that isn't Survivor. **What's still uneven:** a long gap costs whoever comes after it (the finale's fire, 45 minutes after anything else).
+
+#### The holes, and what closes them
+
+*"Turns every other one back over, full" had one:* say nothing all night, then say all three at 89 minutes. The first pays 20 and turns the rest over full: 190, against 148 for playing it straight. So:
+
+- **A mark only gives the others back what its own glass had lost.** On an ordinary night that's full. Saved up, there isn't enough to go round: 60 in all, at once at the end; 147 three minutes apart. The sand's never gained, only moved, so **holding one back can't pay, nor can a small one said to fill the rest.**
+- **Two things a second apart** (one challenge for both) have run down the same, whichever's said first: the second pays what it held before the first turned it over.
+- **Every glass drips at the same speed, whatever its size.** If a big one ran faster, holding back a small one would pay.
+- **Yes or No isn't left out of it.** It was to fall from Yes to No all night. Idols are played at the vote, so Yes would nearly always have paid twenty. Its glass is like any other, and No is a set number, as good a bet as Yes: `0.7 x size x p / (1 - p)`, never more than the glass.
+- **A second of its kind needs two people,** or "again" is a way to turn everything over every three minutes. **Half is worked out from what's been said, never kept,** so taking back a lie takes back the free change it gave.
+- **A pick that reaches the room after it's been said is too late,** by the room's own time, or setting your clock back to before the show would win everything. Somebody watching tomorrow is on their word, and their line says the day.
+- **Nobody marks anything:** the results do, and whoever was right gets twenty each.
+
+#### Which tiles, for any show
+
+`tilesOf` (src/new/dev/guests-lab/glass.ts) names no show, no moment and no order. It reads what `callOffers` already gives, the season's results so far, and its scoring:
+
+- whatever **sends somebody home or is won**, in at least half the episodes so far, or only in this part of the season;
+- **one yes or no** that could go either way (between a fifth and four fifths of episodes);
+- on the last episode, **who wins it all**;
+- and only where that leaves fewer than three, **what people do** that the rulebook records, in at least half the episodes and by three people or fewer at a time.
+- Five at most, the most worth first. **A glass is as big as the season's own scoring says it's worth, times how easy it is to be wrong:** one of two tribes is half of one in a crowd. 40 to 100.
+
+| As the data stands, unedited | |
+|---|---|
+| Survivor 51, Episode 12 | Reward 60, Immunity 100, Voted out 70, Idol 70 |
+| Survivor 51, the finale | Immunity 100, Voted out 70, Fire-making 70, Winner 90, Idol 70 |
+| Traitors Australia 3, Episode 6 | Banished 100, Murdered 100, Shield 80 |
+| The Challenge 42, Episode 9 | Daily 60 (three teams), Gulag 100, Nominated for the Arena 50 |
+| **Below Deck 13, Episode 7** | **Received praise 100, Accompanied charter guests 50, Was criticized 50** |
+
+Two of them were poor before the rule was mended, not the show: the finale never asked who wins it, and **Below Deck had nothing at all.** `callOffers` should give both to the couch too. **What the data still lacks:**
+
+- **A word short enough for a tile.** Below Deck's are its first two words cut off ("Accompanied charter"). The question for the bot is written, and tried on all four (PLAN-show-night.md, "The bot's question"): it's "Shore trip" now.
+- **The Challenge's teams after they merged:** one person's still down as Blue. Three of the moves were recorded, not all.
+- **Below Deck's results stop at Episode 6,** so there's nothing to check that night against.
+- **The names people go by** aren't in this copy for these seasons: "Thien" is Thien An.
+- *For whoever builds it:* a way out is kept by its name in some seasons ("Banished as a Faithful") and by its id in the rulebook. The lab's reader matches either; `tilesOf`'s caller has to.
+
+#### How many of you it takes
+
+| In it | Has to be said by | |
+|---|---|---|
+| 1 to 6 | one | They'd be told by the shout from the kitchen |
+| 7 to 20 | two | |
+| more | a tenth: five of fifty | |
+
+**Till then nobody else is told,** so somebody who shouts everything is shouting at their own phone, and it costs them that glass each time. It stands while more say it than say *Not what I saw*; level, it waits for the results. One connection is one voice. Nobody's in charge of it, the host least of all.
+
+- **Forty seconds behind:** you're told nothing, and you can say it first on your own clock, for the same five.
+- **A friend tomorrow:** the same night at their own pace, everybody's words at their minutes, and what was said fills in as they get there. They land in the same table.
+- **Late:** pick what's left, free for two minutes, once a night.
+- **Somebody goes another way** (hurt, they quit): it's the same tile, "It was somebody else". **Nobody goes:** it's there too.
+
+**The couch has it first: [PLAN-show-night.md](PLAN-show-night.md).** On the couch it's the same row, in the same place (the watch-along branch's own order): your leagues, the glasses, the talk with Reddit folded in it. *Shared, from one folder:* `glass.ts`, the tiles and what they open, the picks page, the line you have in it. *The couch's own:* it asks our server instead of a room, saying it there **is** Score it (a `live_results` row, so its leagues'
+draft score moves as it does today), Reddit's own rows, and Score it for everything that isn't a tile. The cast strip it stands in place of is one tap away in Score it. **A show whose rulebook gives no tiles** keeps bingo and the host's own question.
+
+### Whose TV is where
+
+**Everybody taps once, as it starts on their own TV.** It's also what starts the sand. TVs on the air are a second or two apart, a stream 20 to 60 behind. Their animal lands where their tap did, first to last, so the room can see it, and the room keeps one number a person.
+**The room's clock is the middle tap, not the first:** one thumb four minutes early would otherwise put everyone late.
+
+- **Everything waits for your TV:** what's happened, what's closed, the points, who's in front, what people type and what they react with, a name somebody's just come in under, a card, a vote, the title of a thread. *One rule: if a person wrote it or did it, it's held.* Each phone
+  holds its own.
+- **It never says something's waiting.** "Two things held for you" would be the spoiler.
+- **It says so, once:** "Your TV's 40 seconds behind", and then a grey "40 s behind" where Live was. The clock opens *Something came too soon* and *It's all late*, ten seconds a tap, and *I've paused it*.
+- **Further behind than sixty seconds,** you can still say what you see and be paid for what you'd picked, but not for a pick you make after the room's said it.
+- **A recording or a stream, together:** the host counts everybody in, and the last number is *Press play*. Adverts only you get: Pause, on this page.
+- **Each at your own time:** the same room with nobody level. What the first of you says waits for the last.
+- **Late:** it's asked before there's anything to see: "It's already on. I'm watching it live, or I'm behind". Live, you're set to the slowest of the room who's within the minute. What's happened already is on the tiles; what hasn't is theirs to pick.
+- **Another feed three hours off** is another room. The door says when this one's on, in your own time.
+
+### Your own games, only for you
+
+**One room, two doors.** Somebody signed in who opens gameyourshow.com/TKHP goes to the room inside the app: its own page, their own session, their own reads. Anybody else goes to the party's address. *Who decides:* Caddy, by whether the phone has our session's cookie at all; it doesn't look inside
+it, and asks our server nothing. A stale one lands on the app's page, which sends them on.
+
+**On their phone it's their watch along, with other people in it.** What's the same and what isn't:
+
+| | |
+|---|---|
+| **The app's own parts, unchanged** | Your games (`YoursPanel`, `GameChips`, `YoursRow`; `SportsYoursRow` on a game), in the watch along's own place, right under the clock. A game's card, a castaway's page, Score it. The talk's edge, Reddit and its panel |
+| **The party's** | Everything else: the glasses or the field, the talk, who's here. The same code as a guest's, from one folder |
+| **Where they meet** | The chips' last place, where a couch's calls are, is *This room*: your points in it. Chosen, the row under it is a guest's own line |
+
+- **The first time,** it says whose they are to see. **The eye that covers the letters covers them too,** for a phone that's held up or on a stream.
+- **"Saw it too? Score it for your couch"** is on what's just happened, on that phone alone. It's the app's own Score it, for a couch that has it, with its Undo. **A room's word never scores a league by itself.**
+- **Being in one shows in the couch as watching Episode 10,** as it does today, and never whose room.
+
+**What stops the party's page asking for them:**
+
+1. **The browser.** The page's own rules let it reach ESPN and the room and nothing else (`connect-src`), so a request to gameyourshow.com isn't refused by us: it never leaves.
+2. **It isn't signed in.** Our cookie is for gameyourshow.com alone, and no route of ours answers another address.
+3. **The code isn't in it.** The party's build fails if anything in it names one of our routes, or brings in a file that does.
+
+**What stops a member's phone telling the room:** it speaks to the room through one small file, the same one a guest's uses, which has about a dozen messages and nowhere to put anything else. Its ticket has a new random number for each room, never an account's. The room passes on that somebody may
+type in a public room, and never that they're signed in or have games. *Cloudflare could tell a member's connection from a guest's; nobody in the room can.*
+
+### Reddit in a party
+
+The couch's own control, on the talk's edge: Off, A few, All, a switch for each thread, Add a thread. **It starts off:** twelve friends fill a talk that four don't. **Only somebody signed in has it.** Reddit refuses a page that isn't its own (asked from a phone's browser on 2026-12-22: 403, and
+no leave for other pages), so a guest's phone can't read it, and ours reading it for them is our server working for people with no account. Nothing on a guest's phone says there's something they haven't got. A thread the host adds is for everyone in the room with an
+account, a thread anybody else adds is for their own phone, and both wait for your TV.
 
 ## What it costs
 
@@ -386,7 +616,7 @@ out from the feeds' sizes, not measured over a game.
 | Time a room is working | 13,000 GB-s, about 29 hours of one room | 25 to 50 minutes | up to the whole 3.5 hours | the same |
 | What it sends back | free | | | |
 
-A person sends about 60 messages in a night: joining, 12 to 24 answers, some reactions, some climbing (each capped). In a friends' room they also type: 40 more at
+A person sends about 60 messages in a night: joining, 12 to 24 answers, some reactions, some climbing (each capped). In a friends' room they also type (the lobby too): 50 more at
 most. Cloudflare counts twenty
 messages in as one request, and doesn't say whether that's so on the free plan: this is without it. A room is charged only while it's doing something, if
 it's built the way they ask (their WebSocket hibernation); ours gathers a second's messages before it hands them round, so that's a second a message at most.
@@ -400,6 +630,11 @@ it's built the way they ask (their WebSocket hibernation); ours gathers a second
 - **The shows file** is one write an hour of a thousand a day, and a read each time the door opens, of a hundred thousand.
 - **If a night ever fills it:** $5 a month, then about two cents for a room that works a whole game. The user has said $0 while nobody pays, and the free plan
   can't surprise anyone, so it stays free until then.
+- **A show's night is lighter than a game's.** The picks are one message, a change one, what you see three or four, one tap for your TV. With talk, about 30 messages a person and 70 at most, so 750 to 1,750 for a room of 25, and it works for an hour and a half, not three and a half. The sand costs nothing: every phone works it out from the same list of what was said and when.
+  Its file is one write an episode; its faces, 6 to 22 small pictures, are Cloudflare's to serve, free. The check afterwards is one read of a file our server writes with the results.
+- **Trivia is what costs.** One message an answer, a question every twenty seconds: about 15 a person for the five minutes most people wait, capped at 30, so 350 to 750 for a room of 25 and up to 7,500 for 250. It takes the day from about 40 full rooms to about 30, and at 250 it's the first thing to go. Rooting is one message, and the crown none.
+- **What a phone draws:** held to a quarter of this PC's speed, on the development build (`guests-lab-draws.js`): the glasses turning over, 135 frames a second, and idle they cost nothing, since the sand moves once a minute. A floor opening under 61 people is 74 a second with one hitch of two thirds of a second as they're all told to run; under 100 it's 17, too slow. It's transforms alone, so that's the page working, not drawing: the build moves
+  each animal without working the rest of the page out again, and past sixty only the sixty nearest you run. 2f proves it on an old phone.
 - **A full public room** talks more: with reactions capped at sixty each and typing at forty for the few who can, up to 5,000 messages, and it never rests. Eight of them for a
   whole game each is all of a day's time, and stopping new ones at half wouldn't stop the ones already open. So each sets aside its whole game as it opens, and there are **four a
   day**, the biggest games. Friends' rooms always have the other half.
@@ -474,6 +709,7 @@ to one person, the board gone after. What isn't ours to guess, and goes to them:
 | Pick on one person: climb them, hide them, hop off, again | One climb every two seconds, five high, and once you've hopped off nobody can climb you for half a minute. The host can turn climbing off | `climb` |
 | Take over a room when the host drops, or end it for everyone | A stand-in can start it from the lobby after three minutes, and nothing else, ever. The rest stays with the host's first phone, or their account | `host-gone`: a stand-in trying each of the host's powers, and a second phone saying it's Sam |
 | Come back after being taken out | That phone, that name and, for the night, that connection need the host's yes, and can ask once. Next week the letters are new, and only whoever was still there is told them. A new phone on mobile data and a new name gets in, and Remove is one tap | `out-is-out` |
+| Be a nuisance in the lobby: shout over everyone's heads, or pose as Sam | One bubble a person at a time, five seconds between, cut to a line; the host's name and its look-alikes can't be taken; the filter. Two taps from what they said to Remove | `lobby-talk`: one phone sending as fast as it can, and one called "Sarn" |
 | **Pass the code on, and strangers walk in and type** | There's no list of rooms and nothing to search, so somebody has to have posted it. The host's list says "14 people just came in", first. Then it's three taps: they can't join, new people can't type, Remove all 14. Friends already in keep talking. And new letters. The filter, no links and no numbers hold before any of that | `code-posted`: thirty phones arriving in a minute and typing; the host's three taps; who's left |
 | **Get people voted out for fun, or a gang of phones does** | The host settles any vote at once. Only people in five minutes answer, three from one connection, and only they're counted; three yeses at least; one a room every ten minutes; nobody's asked about twice | `vote-gang`: six phones on one connection against each person in turn |
 | Vote the leader out before the final | Their row, points and place stay in the table | `vote-leader` |
@@ -496,6 +732,36 @@ to one person, the board gone after. What isn't ours to guess, and goes to them:
 | Gang up to silence somebody | It takes a tenth of the room from different connections, ten minutes in; it's for this game; Undo is on the desk; and they don't know, so there's nothing to enjoy | `gang` |
 | Find out they're silenced | Only by looking from a second phone, which is silenced too | `silenced-same-bytes`: what the room sends a silenced phone and any other |
 
+### On a show's night
+
+| They try | What stops it | Check |
+|---|---|---|
+| Save it all up and say it at the end, or say something small to fill the rest | A mark gives back only what its own glass lost | `glass-nights`: six ways of saying the same night, none above straight |
+| Hold one back | Somebody else says it, and it only moves the sand | the same: ten minutes late is 15 points a night worse |
+| Change after it's happened | Two minutes before it counts; half; and a pick that reaches the room after it was said is too late | `too-late`: a clock set back an hour, a phone paused at the vote, a change ten seconds before |
+| Change after it's happened, with nobody quick enough to say so, and say it themselves | A pick changed since it began isn't paid on that person's own word: somebody else's, or the results' | `own-word` |
+| Hold Yes all night and swap to No | A yes or no stays as it was | `yes-to-no` |
+| "Again", and again | It takes two of you, and it's put right | `again-farm`: one phone, forty taps |
+| Say it early, or wrong, to spoil it or for the five | Past six people, nobody's told till it's backed. In a couch they are, and "Not what I saw" puts back every point as if it had never been said. That one pays them nothing | `shouter`; `take-back`: every bank after, against a night without it |
+| Bring five friends to fifty | More have to say it than say no; one connection is one voice; the results have the last word | `trolls`: six of fifty, against forty who saw it |
+| Set the price with a wrong clock | The room's middle clock, and never before the last thing said | `clocks` |
+| Pick after they've seen it, since it aired this morning | It can't be stopped. It never could | said below |
+| Hear it from a phone that's ahead | Everything a person wrote or did is held, and what's said waits ten seconds more: `held` plays a night on a phone forty seconds behind and reads its screen every second for a word, a name, a number, a face or a glass turning over from its own future | `held` |
+| Be told by the page that somebody's wrong, before it's happened | It never says so till the end | `never-wrong-yet` |
+| Hear it by coming in late | They're asked before the page has anything on it | `late-gate`: the bytes before the answer |
+| See who's left, from the door | It says the episode. The file with the faces is asked for after the yes, and only that episode's | `one-episode`: every name in it against who was in at Episode 12, and Episode 13's not there |
+| Win the crown by copying, or by reading the answers in the page | Nobody runs till the time's up. Reading them can't be stopped; it's a paper hat | `quiz-hides`: nothing about anybody's answer is sent before the time's up |
+
+### On your own games
+
+| They try | What stops it | Check |
+|---|---|---|
+| Read a member's leagues from the party's page | Its own rules, our cookie, and nothing in it to do it with (above) | `play-cannot-ask`: the page made to call each of our reads from its own console, signed in to the app beside it; and the build with one of our routes pasted in, which has to fail |
+| Tell from the room that somebody has leagues | A member's messages are a guest's | `same-bytes`: one night on two phones, one with three leagues and one with none, everything each sends and everything each is sent, side by side. No league's name, number or points in any of it |
+| Know the same person in two rooms | The ticket's number is new each time | the same check, its second half |
+| Score a league from a room | It takes a member's own tap, on their own phone, and it's their Score it with everything that already guards it | `room-never-scores`: a night of lies, then every league as it was |
+| Read them over a shoulder, or on a stream | The eye covers them with the letters. A friend looking at your phone can't be stopped | by hand |
+
 ### On a game's link, and in the post
 
 | They try | What stops it | Check |
@@ -508,7 +774,8 @@ to one person, the board gone after. What isn't ours to guess, and goes to them:
 | Use up our 100 emails a day | At 70, Google only; 30 kept for people signing back in and password resets | `mail-limits`, its second half |
 
 **Can't be stopped, and said so:** someone who's already seen the episode, is at the game, or has a faster stream; one person playing both answers
-on two phones (one loses what the other wins, and there's nothing to win but the table).
+on two phones (one loses what the other wins, and there's nothing to win but the table); a host who lies to a room that doesn't argue; more than half a room lying together; somebody well ahead
+who types what they've seen after saying they're behind; somebody reading their own phone's traffic for what it's holding; and whoever's shouting in the same living room.
 
 ## What our server keeps
 
@@ -538,6 +805,9 @@ once the day's gone. ESPN's sizes and the 22 ms were measured here.
 - **Someone's phone dies in a draft:** in turns the computer takes theirs, from their own list first; in a blind one it fills the gaps at 0:00.
 - **ESPN's away before a draft:** it can't open, and says so. Away after, the points wait and catch up.
 - **The game's postponed:** no calls come; the lobby stays.
+- **An episode's file isn't there yet** (last week's results aren't in): the room opens and talks, and says so. "Who's still in comes once last week's results are."
+- **A phone locked through a challenge:** your pick was already in, so it counted, and it says that when you're back.
+- **The host falls asleep:** nothing changes. They've no job in it, and it ends when the episode does.
 
 ## Kept from the first plan (the user, 2026-12-13)
 
@@ -545,5 +815,5 @@ A guest never sees the couch: no hub, feed, chat or members. A guest who makes a
 the early-access list, and so does the sign-up after it. A guest is tidied 30 days after their last game, their seat kept as "Guest · Sam".
 Nothing a guest does can spend a paid key.
 
-Changed since: a show's room can be watched together or each at your own pace (it was live only); a game on TV is always together; talk takes an
+Changed since: a show's room is live, pressed play together, or each at your own time (it was live only); a game on TV is always together; talk takes an
 account in a public room; an account is asked for after the first pick in a game; a room is outside our server altogether, so its people aren't rows to tidy.
