@@ -103,20 +103,67 @@ deploy and rollback in a container), `play-shots.js`, `tests/play-alone.test.js`
 
 ### What basketball and hockey would need
 
-They're on every night, so they're next. The page needs one more line in `sports.ts` and its row on the door. What's missing is the asking, in the
-app too: `call-prompt.ts` is football's alone. For each:
+On paper only (the main session, 2026-12-22: for the couch's own questions as much as for /play). They're on nearly every night and football isn't. The
+page itself needs a line in `sports.ts` and a row on the door; what's missing is the asking, in the app too, since `call-prompt.ts` is football's alone.
 
-| | NBA | NHL |
+**A quarter isn't a quarter of a game: measured first.** Football's odds spread a game's points evenly over its clock, and they aren't. The same look at
+this season's regular games so far, from ESPN's scoreboards (both teams' points or goals, average give or take):
+
+| | 1st | 2nd | 3rd | 4th | |
+|---|---|---|---|---|---|
+| NFL, 2025 (the main session's count) | 9.2 | 13.9 | 9.3 | 13.4 | the half's end and the game's are worth half as much again |
+| **NBA**, 421 games | 56.0 ± 8.0 | 56.5 ± 8.4 | 57.0 ± 8.7 | 54.6 ± 8.7 | a team's quarter **is** a quarter. **A player's isn't:** someone who ends with 15 or more made 5.2, 5.8, 6.2 and 5.5 (134 of them, 24 games), since he sits for part of the 2nd and the 4th |
+| **NHL**, 533 games | 1.87 ± 1.3 | 2.09 ± 1.4 | 2.16 ± 1.3 | | 31%, 34% and 35%. The last three minutes are a twentieth of the game and had 9% of its goals (24 games: few), with a net empty |
+
+So no share of a clock is assumed again: every number's fitted by the period it's asked in and how much of it is left, and held against that period's own
+count before it ships.
+
+**When a break comes.** All of these are in ESPN's plays today, with their own times:
+
+| | NBA (24 games read whole) | NHL (24 games) |
 |---|---|---|
-| **The breaks** | Timeouts and the quarters' ends, both in ESPN's plays | The two intermissions. Whether the stops for television are in ESPN's plays isn't known: look first, on a recorded game. Without them questions have to come at whistles |
-| **Questions** | A player to a number by a quarter's end; one player against another; both teams' points by then; who scores more in the quarter; first to a score | Who scores next; a goal in what's left of the period; shots on goal by its end; a goalie's saves |
-| **Honest odds** | A season of games kept (only the NFL's 2025 is on this PC), then what `call-odds.js` does: fitted on one half, held against the other. How many minutes a player gets matters, so fouls and a rout do | The same. Goals are rare, so how much of the period is left does most of the work |
-| **What players make** | ESPN's page for a team, as here: to be looked at | The same |
-| **Settling** | `window.ts` knows a period, a next score and a number reached. A drive has no twin | The same |
-| **A game played back** | Several hundred plays: misses and free throws have to go by fast | The same, mostly shots and whistles |
-| **The picture** | The app's court strip; a play log of its own | The app's rink strip; the same |
+| The breaks | 10.9 timeouts a game, 3 quarter ends. The next play comes 194 seconds after one, in the middle; one in ten in 22, so a question has to close with the next play, as football's do | **"TV Timeout" is a stoppage of its own,** 4.6 a game, near 14, 10 and 6 minutes left, and the next play is 139 seconds or more after nine in ten of them. Two intermissions |
+| Enough for about 12 a game? | Yes: the pace rule would choose among them | No: about 7, and a goal or a penalty makes 9 or so. Whistles come 46 a game and are over in seconds: not breaks |
+| What hides it | A 4th quarter has nearly twice the timeouts of any other, close together | A playoff overtime has no television breaks at all |
 
-Basketball first: more breaks, and numbers that climb.
+**What to ask, and what settles it.** `window.ts` has nearly all of it already (`total`, `more`, `outscores`, `scores`, the next score, first to a number):
+
+| NBA | Settled by | How fair |
+|---|---|---|
+| A scorer to a number by the half or the end ("Gets to 20 by halftime?") | `total` of his PTS, on the play | set by the number, as football's |
+| One team's scorer against the other's | `more` | the same |
+| Both teams to a number by the quarter's end | `total`; the quarter's average moves by 8 points, so the number has to be near it | the same |
+| Who scores more in the next quarter, or the 2nd half | `outscores`, with a quarter for its window (it's built for a half) | very even: a team up 10 or more at the half scored more in the 2nd half 40% of the time (176 games). 6 quarters in 100 are level, and count for nobody |
+| First to 60, or to 100 | `reach` | by the score |
+| *A run* ("on a 9-0 run: do they score in the next two minutes?") | nothing: a window that ends on the clock is new | 3.7 runs of 8 or more a game, often why a timeout's called. The best thing here to add |
+| *The next basket* | the next score | **no:** it's over in fifteen seconds, before anybody's looked up |
+
+| NHL | Settled by | How fair |
+|---|---|---|
+| **A goal before the period ends?** | `scores`, either side | made for the television stops: it came in 22 of 31 asked with 8 to 12 minutes left, 17 of 33 with 4 to 8, 5 of 14 under 4. At the first one it's nearly sure (31 of 33), so not there |
+| Who scores next | the next score; nobody, if the game ends first | near even, by the line and the shots |
+| Who scores more in the next period | `outscores` | 25 to 35 periods in 100 are level: too many that count for nobody, unless "level" is a third answer |
+| Both teams' shots by the period's end | `total` of a team's own count: new, since today it knows only points | about 18 or 19 a period, even across the three: a number that climbs, which goals don't |
+| A goalie to 25 saves, a player to 3 shots | `total` of SV or SOG | the same. Both are judged calls, and ESPN sometimes changes one after |
+| *Do they score on this power play?* | the penalty's end: new | **not by our own rule:** 1.3 goals on 7.9 penalties is about one in six, and nothing likelier than two in three is asked. It's what everybody in the room is wondering, so it might be worth breaking the rule for once: the user's call |
+
+**What the odds would be fitted on.** We have none of these games: `rfl-tapes\sports` is the NFL's 2025 alone. ESPN has them: a day's games and 48 whole ones came
+in six seconds here, about half a megabyte each, so last season's (some 1,230 and 1,310) and this one's so far are a few minutes and well under a gigabyte packed.
+Fit on last season, then held against this one, which it never saw: by kind, by period, by how much is left. Each game's line comes with it. What players make a game
+is on the same page of ESPN's for both sports (looked at: it has them), so nothing's needed from Sleeper. What the fit has to know that football's doesn't:
+
+- **NBA:** minutes. A player's next quarter depends on when he sits, on four or five fouls, and on a rout: his usual minutes by quarter, and the margin.
+- **NHL:** how much of the period's left (nearly everything), who's a man up, and the empty net at the end.
+
+**Then the screens:** the court and the rink's strips are the app's already. The play log is football's own; each needs its own, and played back, 500 plays (NBA) or 320
+(NHL) in 20 minutes means misses, faceoffs and whistles go by without stopping. A played-back NBA game would be better at its shots alone.
+
+**How long, for me:** about an hour and a half to two hours each, most of it runs and checks, going by this page (built and checked in about two hours, on football
+whose odds were done). The odds and their proof are half of it. **Basketball first:** twice the breaks, numbers that climb, and quarters that are quarters. For hockey, start with
+three questions: a goal before the period ends, who scores next, and shots.
+
+*Where these are from:* read 2026-12-22 from ESPN's scoreboards (NBA from October 22, NHL from October 8, to December 21) and 24 whole games of each, one in eighteen or
+twenty-three through the season. The last-minutes and by-minutes-left counts are small: enough to say what to ask, not to set odds by.
 
 ## How it runs: the phone does the work
 

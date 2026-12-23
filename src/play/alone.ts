@@ -5,7 +5,7 @@
 //
 // Two clocks. Live, it's the game's own: a break's question comes 8 seconds after it and goes at the next play. Played back, the plays are
 // given out one at a time (the whole game in about 20 minutes), and they wait: for a question, for its result, and for you when you look away.
-import { bestCalls, opened, openPrompt, promptNow, promptsOf, SAME_BREAK_MS, SETTLE_MS, type CallPrompt, type PromptIn } from "../lib/sports/call-prompt";
+import { bestCalls, opened, promptNow, promptsOf, SAME_BREAK_MS, SETTLE_MS, type CallPrompt, type PromptIn } from "../lib/sports/call-prompt";
 import { countOf, standingOf, type Standing } from "../lib/sports/call-view";
 import { fits, ledgerOf, START, TAP, tableOf, type Bet, type NightRow, type PointAnswer, type PointCall } from "../lib/sports/call-points";
 import type { ProjectedPlayer } from "../lib/sports/projections";
@@ -113,6 +113,7 @@ export class Alone {
   private hiddenAt: number | null = null;
   /** Live: back after a while, and the game as it is now hasn't come yet: since then you've been away. */
   private awayFrom: number | null = null;
+  private lookedAt = 0;
   private stands = new Map<string, Standing>();
   private standsOf = "";
   private asks: { sig: string; all: CallPrompt[] } | null = null;
@@ -271,6 +272,11 @@ export class Alone {
       if (now - up.since >= up.ms) this.put(now);
       return;
     }
+    // Live, a game moves by the second: twice in one is often enough to look, and a phone's battery has to last it.
+    if (this.mode === "live") {
+      if (now - this.lookedAt < 500 && now >= this.lookedAt) return;
+      this.lookedAt = now;
+    }
     const s = this.saved;
     if (!Number.isFinite(s.joined)) s.joined = this.moment(now);
     if (this.mode === "live") this.gather();
@@ -353,12 +359,13 @@ export class Alone {
       const q = all[all.length - 1];
       if (q && q.id === last?.id && !this.askedAt(q)) return q;
     } else {
-      const input = this.input();
-      const q = promptNow(input, at, all.length ? openPrompt(input) : null);
+      const last = all[all.length - 1];
+      const q = last && at < last.until ? promptNow(this.input(), at, opened(this.plays, last.make.part) ? null : last) : null;
       if (q && !this.askedAt(q)) return q;
     }
     // Nothing's been asked yet: the best there is this moment, never five minutes of waiting for the next break.
     if (s.asked.some((a) => a.seen)) return null;
+    if (last && last.period > 4) return null;
     const q = bestCalls(this.input(), at, []).find((x) => x.odds && Object.keys(x.odds).length === 2);
     if (!q) return null;
     s.first = { at: q.at, text: q.text };
